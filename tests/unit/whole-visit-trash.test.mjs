@@ -2,6 +2,7 @@ import { czytnikRekordowTegoKonta, profilTegoSamegoKonta } from '../support/prof
 import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { urzadzenie, sprzatnij } from './sesja-zapisu-uprzaz.mjs';
+import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { drugieOkno, oknoMagazynu, przechwycZadaniaWTle } from '../support/okno-magazynu.mjs';
 
 const DAY = 86400000;
@@ -419,5 +420,113 @@ describe('whole-visit write boundary', () => {
     expect(restorers.filter(r => r.status === 'fulfilled')).toHaveLength(1);
     expect(await history(v, pid)).toEqual(before);
     expect(await v.listTrashedVisits(pid)).toEqual([]);
+  });
+});
+
+// P-OTYLOSC-DO-KARTY, etap 4, PR A: wpis leczenia otyłości zostaje po przeniesieniu jego wizyty do Kosza.
+describe('wpis leczenia otyłości a Kosz wizyty', () => {
+  const dane = (dzien, nad = {}) => ({ type: 'continue', dateISO: dzien, ageYears: 35, ageMonths: 8, weight: 91.5, weightSource: 'gabinet',
+    height: 168, heightSource: 'gabinet', drug: 'Wegovy (semaglutyd) – s.c. 1×/tydz.', dose: '1 mg / tydz.', ...nad });
+  async function gabinet() {
+    const d = await urzadzenie();
+    loadBrowserScript('vilda_cykle_leczenia.js', d.win);
+    loadBrowserScript('vilda_home_visit_history.js', d.win);
+    const D = d.win.VildaDziennikOtylosci, H = d.win.VildaHomeVisitHistory;
+    const wizyta = appointment(firstDay), inna = appointment(laterDay);
+    const { patientId: pid } = await save(d.v, wizyta, null, 91.5);
+    await save(d.v, inna, pid, 91);
+    const wpis = async (akcja, visit) => {
+      advance();
+      const stan = D.zloz(await d.v.listPatientNotesForPatient(pid), []);
+      const plan = D.planDzialania(stan, pid, akcja, { wizyta: visit && { visitId: visit.visitId, clinicalDateISO: visit.clinicalDateISO } });
+      expect(plan.ok, JSON.stringify(plan.bledy)).toBe(true);
+      await D.zapisz(pid, plan.wersje, { vault: d.v, isCurrent: () => true });
+      return plan.entryId;
+    };
+    return { v: d.v, baza: d.baza, userId: d.A.userId, win: d.win, D, H, pid, wizyta, inna, wpis };
+  }
+
+  it('ostrzega o żywych wpisach dodanych w tej wizycie; bez wpisów od pacjenta, usuniętych i tylko poprawionych', async () => {
+    const { H, pid, wizyta, inna, wpis } = await gabinet();
+    const doKosza = (visit) => H.wpisyDoKosza(pid, visit.visitId);
+    expect(await doKosza(wizyta)).toEqual([]);
+    const id = await wpis({ rodzaj: 'dodaj', dane: dane(firstDay) }, wizyta);
+    await wpis({ rodzaj: 'dodaj', dane: dane('2025-10-20') }, wizyta);
+    await wpis({ rodzaj: 'dodaj', dane: dane('2025-11-10', { weightSource: 'pacjent' }) }, null);
+    await wpis({ rodzaj: 'popraw', id, dane: dane(firstDay, { weight: 91.2 }) }, inna);
+    expect(await doKosza(wizyta)).toEqual(['Kontynuacja z 20.10.2025', 'Kontynuacja z 03.11.2025']);
+    expect(await doKosza(inna)).toEqual([]);
+    await wpis({ rodzaj: 'usun', id }, wizyta);
+    expect(await doKosza(wizyta)).toEqual(['Kontynuacja z 20.10.2025']);
+  });
+
+  it('gdy odczyt się nie uda, notatka z tej wizyty jest nieczytelna albo brakuje modułu — null, nigdy „nie ma wpisów”', async () => {
+    const { v, win, D, H, pid, wizyta, inna, wpis } = await gabinet();
+    await wpis({ rodzaj: 'dodaj', dane: dane(firstDay) }, wizyta);
+    const notatki = await v.listPatientNotesForPatient(pid);
+    const odczyt = (listPatientNotesForPatient) => { win.VildaVault = { ...v, listPatientNotesForPatient }; };
+    odczyt(async () => notatki.map((n) => ({ ...n, body: 'uszkodzona' })));
+    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toBeNull();
+    expect(await H.wpisyDoKosza(pid, inna.visitId)).toEqual([]);
+    odczyt(async () => { throw new Error('fikcyjny błąd'); });
+    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toBeNull();
+    odczyt(async () => notatki);
+    win.VildaDziennikOtylosci = undefined;
+    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toBeNull();
+    win.VildaDziennikOtylosci = D;
+    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toEqual(['Kontynuacja z 03.11.2025']);
+  });
+
+  it('nieczytelna notatka, o której nie wiadomo, z której jest wizyty — null, także przy drugim, czytelnym wpisie', async () => {
+    const { v, baza, userId, win, H, pid, wizyta, inna, wpis } = await gabinet();
+    await wpis({ rodzaj: 'dodaj', dane: dane('2025-10-20') }, wizyta);
+    const id = await wpis({ rodzaj: 'dodaj', dane: dane(firstDay) }, wizyta);
+    const obie = ['Kontynuacja z 20.10.2025', 'Kontynuacja z 03.11.2025'];
+    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toEqual(obie);
+    const notatki = await v.listPatientNotesForPatient(pid);
+    const odczyt = (zmien) => { win.VildaVault = { ...v, listPatientNotesForPatient: async () => notatki.map((n) => n.id === id ? zmien(n) : n) }; };
+    // Uszkodzona treść, oznaczenie wizyty zachowane: drugi wpis jest czytelny, ale lista byłaby niepełna.
+    odczyt((n) => ({ ...n, body: 'uszkodzona' }));
+    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toBeNull();
+    expect(await H.wpisyDoKosza(pid, inna.visitId)).toEqual([]);
+    // Uszkodzona treść, a starszy sejf zgubił visitContext.
+    odczyt(({ visitContext: _zgubione, ...n }) => ({ ...n, body: n.body.replace('"op":', '"op') }));
+    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toBeNull();
+    // Nieczytelny przeniesiony dawny punkt nie ma wizyty, więc nie budzi wątpliwości.
+    win.VildaVault = { ...v, listPatientNotesForPatient: async () => [...notatki,
+      { id: 'otylm-abcdefg-dawny', patientId: pid, category: 'leczenie-otylosci', title: '(błąd odczytu)', body: '' }] };
+    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toEqual(obie);
+    // Prawdziwe nieudane odszyfrowanie: sejf nie zgłasza błędu, tylko oddaje notatkę bez treści i bez visitContext.
+    win.VildaVault = v;
+    const zepsuj = (o) => Object.fromEntries(Object.entries(o).map(([k, x]) => [k,
+      typeof x === 'string' && x.length > 200 ? x.slice(0, 20) + (x[20] === 'A' ? 'B' : 'A') + x.slice(21)
+        : x && typeof x === 'object' && !Array.isArray(x) ? zepsuj(x) : x]));
+    await baza.putPatientNoteForUser(userId, zepsuj(await baza.getPatientNoteForUser(userId, id)));
+    const zepsuta = (await v.listPatientNotesForPatient(pid)).find((n) => n.id === id);
+    expect(zepsuta).toMatchObject({ category: 'leczenie-otylosci', title: '(błąd odczytu)', body: '' });
+    expect(zepsuta.visitContext).toBeUndefined();
+    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toBeNull();
+  });
+
+  it('Kosz i przywrócenie wizyty nie zmieniają wpisu; stan wizyty: jest → kosz → jest → kosz → usunięta po 30 dniach', async () => {
+    const { v, D, pid, wizyta, wpis } = await gabinet();
+    const id = await wpis({ rodzaj: 'dodaj', dane: dane(firstDay) }, wizyta);
+    const nieznana = globalThis.crypto.randomUUID();
+    const stany = async (vault = v) => Object.fromEntries(await D.stanyWizyt(pid, [wizyta.visitId, nieznana], { vault }));
+    const doKosza = async () => { const row = (await active(v, pid)).find((r) => r.visitId === wizyta.visitId); advance(); return move(v, row); };
+    const przed = await v.listPatientNotesForPatient(pid);
+    expect(await stany()).toEqual({ [wizyta.visitId]: 'jest', [nieznana]: 'brak' });
+    await doKosza();
+    expect(await stany()).toEqual({ [wizyta.visitId]: 'kosz', [nieznana]: 'brak' });
+    expect(await stany({ ...v, getPatientVisits: async () => { throw new Error('fikcyjny błąd'); } })).toEqual({});
+    expect(await v.listPatientNotesForPatient(pid)).toEqual(przed);
+    expect(D.zloz(przed, []).punkty.map((p) => p.dziennik.entryId)).toEqual([id]);
+    advance();
+    await restore(v, (await v.listTrashedVisits(pid))[0]);
+    expect(await stany()).toEqual({ [wizyta.visitId]: 'jest', [nieznana]: 'brak' });
+    await doKosza();
+    advance(31 * DAY);
+    expect(await stany()).toEqual({ [wizyta.visitId]: 'usunieta', [nieznana]: 'brak' });
+    expect(await v.listPatientNotesForPatient(pid)).toEqual(przed);
   });
 });

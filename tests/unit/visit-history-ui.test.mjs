@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
+import { krok, urzadzenie, ustawZegar } from '../support/flota-dziennika.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // Synthetic patients only. Execute the actual view; no extracted functions or
@@ -329,5 +330,143 @@ describe('Porównanie zachowanych korekt w Gabinecie', () => {
     expect(doc.body.textContent).toContain('30,2 kg · 147 cm');
     expect(doc.body.textContent).toContain('41 kg · 139 cm');
     expect(doc.body.querySelector('button')).toBeNull();
+  });
+});
+
+// P-OTYLOSC-DO-KARTY, etap 4, PR A: wpisy dziennika leczenia otyłości z oznaczeniem wizyty. Notatki zapisuje PRAWDZIWY sejf
+// przez produkcyjne `zapisz`; dane wyłącznie fikcyjne.
+describe('Wpis leczenia otyłości w historii wizyt', () => {
+  const SUROWA = /vildaOtylosc|[{}]|nie edytuj|entryId/;
+  const dane = (nad = {}) => ({ type: 'continue', dateISO: '2026-11-10', ageYears: 13, ageMonths: 7, weight: 74.6,
+    weightSource: 'gabinet', height: 163, heightSource: 'gabinet', drug: 'Wegovy (semaglutyd) – s.c. 1×/tydz.',
+    dose: '1 mg / tydz.', comment: 'Fikcyjny komentarz', ...nad });
+  let U, pid, pierwsza, druga;
+  const zaloguj = async () => { ustawZegar(); U = await urzadzenie('Historia'); pid = null; };
+  async function wizyta(dzien) {
+    krok();
+    const visit = { version: 1, visitId: crypto.randomUUID(), patientId: null, createdAtISO: `${dzien}T10:00:00.000Z`, clinicalDateISO: dzien, origin: 'explicit' };
+    const zapis = await U.vault.savePatient({ name: 'Próbna Zofia', visit, user: { firstName: 'Zofia', lastName: 'Próbna', sex: 'F',
+      dobISO: '2013-04-10', measuredAtISO: dzien, height: 163, weight: 74.6 } }, { dedup: false, patientId: pid });
+    pid = zapis.patientId;
+    return { visitId: visit.visitId, clinicalDateISO: dzien };
+  }
+  const notatki = () => U.vault.listPatientNotesForPatient(pid);
+  async function dziennik(akcja, wiz) {
+    krok();
+    const plan = U.D.planDzialania(U.D.zloz(await notatki(), []), pid, akcja, { wizyta: wiz });
+    expect(plan.ok, JSON.stringify(plan.bledy)).toBe(true);
+    await U.D.zapisz(pid, plan.wersje, { vault: U.vault, isCurrent: () => true });
+    return plan.entryId;
+  }
+  const notatkaLekarza = (wiz, body) => { krok(); return U.vault.savePatientNoteOnce({ id: crypto.randomUUID(), patientId: pid, title: 'Fikcyjna notatka lekarza', body,
+    category: 'observation', clinicalDateISO: wiz.clinicalDateISO, visitContext: { version: 1, ...wiz } }, { requireActiveVisit: true, isCurrent: () => true }); };
+  async function szczegoly(zmien = (n) => n, modul = true) {
+    const wiersze = await U.vault.getPatientVisits(pid), wpisy = (await notatki()).map(zmien);
+    const env = setup(wiersze);
+    env.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    if (modul) env.win.VildaDziennikOtylosci = U.D;
+    env.vault.listPatientNotesForPatient = vi.fn(async () => structuredClone(wpisy));
+    await env.win.VildaVisitHistory.open(pid, { onEdit: vi.fn() });
+    return (wiz) => {
+      env.buttons()[wiersze.findIndex(row => row.visitId === wiz.visitId)].click();
+      expect(env.detail().textContent).not.toMatch(SUROWA);
+      return env.detail().querySelectorAll('.vvisit-documents').map(grupa => [grupa.querySelector('h4').textContent,
+        ...grupa.querySelectorAll('li').map(li => li.children.map(x => x.textContent))]);
+    };
+  }
+  const LECZENIE = ['Leczenie otyłości', ['Kontynuacja z 10.11.2026 · Wegovy 1\u00a0mg\u00a0/\u00a0tydz.', '74,6 kg · 163 cm (gabinet)\nFikcyjny komentarz']];
+  const bezWizytyWNotatce = ({ visitContext: _zgubiony, ...n }) => n;
+  const uszkodzona = (n) => n.category === 'leczenie-otylosci' ? { ...n, body: n.body.replace('"op":', '"op') } : n;
+
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['visitContext i metadane', undefined, true, true],
+    ['tylko metadane (starsza wersja aplikacji zgubiła visitContext)', bezWizytyWNotatce, true, true],
+    ['uszkodzony JSON', uszkodzona, true, false],
+    ['strona bez modułu dziennika', undefined, false, false],
+  ])('szczegóły wizyty: %s', async (_nazwa, zmien, modul, jest) => {
+    await zaloguj();
+    pierwsza = await wizyta('2026-11-10');
+    await dziennik({ rodzaj: 'dodaj', dane: dane() }, pierwsza);
+    expect((await szczegoly(zmien, modul))(pierwsza)).toEqual(jest ? [LECZENIE] : []);
+  });
+
+  it('osobna grupa po notatkach lekarza; druga wizyta pokazuje poprawkę, a potem usunięcie, pierwsza bez zmian', async () => {
+    await zaloguj();
+    pierwsza = await wizyta('2026-11-10'); druga = await wizyta('2026-11-17');
+    const id = await dziennik({ rodzaj: 'dodaj', dane: dane() }, pierwsza);
+    await notatkaLekarza(pierwsza, 'Fikcyjna obserwacja');
+    await dziennik({ rodzaj: 'dodaj', dane: dane({ dateISO: '2026-11-12', weightSource: 'pacjent', heightSource: 'pacjent' }) }, null);
+    const pierwszaGrupy = [['Notatki', ['Fikcyjna notatka lekarza', 'Fikcyjna obserwacja', 'Data zdarzenia · 10.11.2026']], LECZENIE];
+    let grupy = await szczegoly();
+    expect(grupy(pierwsza)).toEqual(pierwszaGrupy);
+    expect(grupy(druga)).toEqual([]);
+    await dziennik({ rodzaj: 'popraw', id, dane: dane({ weight: 74.1 }) }, druga);
+    grupy = await szczegoly();
+    expect(grupy(druga)).toEqual([['Leczenie otyłości', ['Poprawka: Kontynuacja z 10.11.2026', '74,1 kg · 163 cm (gabinet)\nFikcyjny komentarz']]]);
+    await dziennik({ rodzaj: 'usun', id }, druga);
+    grupy = await szczegoly();
+    expect(grupy(druga)).toEqual([['Leczenie otyłości', ['Usunięto: Kontynuacja z 10.11.2026']]]);
+    expect(grupy(pierwsza)).toEqual(pierwszaGrupy);
+  });
+
+  it('kartka historii pokazuje notatkę lekarza, a przy samym wpisie leczenia nie ma opisu', async () => {
+    await zaloguj();
+    pierwsza = await wizyta('2026-11-10'); druga = await wizyta('2026-11-17');
+    await notatkaLekarza(pierwsza, 'Fikcyjna obserwacja');
+    await dziennik({ rodzaj: 'dodaj', dane: dane() }, pierwsza); // nowszy niż notatka, więc sejf oddaje go przed nią
+    await dziennik({ rodzaj: 'dodaj', dane: dane({ dateISO: '2026-11-17' }) }, druga);
+    const doc = atrapaDokumentu(), kartki = vi.fn(() => ({ destroy() {}, select() {} }));
+    doc.removeEventListener = () => {};
+    const win = { document: doc, VildaVault: { ...U.vault, listCarePlans: async () => [] }, setInterval, clearInterval, addEventListener() {}, removeEventListener() {},
+      VildaHomeVisitScene: { mount: kartki } };
+    loadBrowserScript('vilda_home_visit_projection.js', win);
+    loadBrowserScript('vilda_home_visit_history.js', win);
+    const host = doc.body.appendChild(doc.createElement('section'));
+    host.replaceChildren = () => { host.textContent = ''; };
+    host.append = (...x) => x.forEach(n => host.appendChild(n));
+    const widok = win.VildaHomeVisitHistory.mount(host, { patientId: pid, patientName: 'Zofia', isCurrent: () => true, onBack: vi.fn() });
+    await vi.waitFor(() => expect(kartki).toHaveBeenCalledOnce());
+    const { rows } = kartki.mock.calls[0][1];
+    expect(rows.map(row => [row.visitId, row.description])).toEqual([[druga.visitId, ''], [pierwsza.visitId, 'Fikcyjna obserwacja']]);
+    widok.destroy();
+  });
+});
+
+describe('Potwierdzenie przeniesienia wizyty do Kosza', () => {
+  function okno() {
+    const doc = atrapaDokumentu();
+    const klasa = nazwa => { const x = doc.createElement('div'); x.className = nazwa; x.replaceChildren = () => { x.textContent = ''; }; x.append = (...n) => n.forEach(y => x.appendChild(y)); return x; };
+    const win = { document: doc, VildaVault: {}, setInterval, clearInterval, addEventListener() {}, removeEventListener() {},
+      sessionStorage: { getItem: () => 'fictional' }, VildaSaveStatusIndicator: { getCurrentDecision: () => ({ state: 'dirty' }) },
+      VildaHomeWorkspace: { fitDialog() {}, createDialog({ onApply }) {
+        const dialog = klasa('okno');
+        dialog.showModal = () => { dialog.open = true; };
+        dialog.close = () => { dialog.open = false; };
+        ['vhome-dialog-body', 'vhome-dialog-cancel', 'vhome-dialog-close', 'vhome-dialog-apply'].forEach(n => dialog.appendChild(klasa(n)));
+        dialog.potwierdz = onApply;
+        return doc.body.appendChild(dialog);
+      } } };
+    loadBrowserScript('vilda_home_visit_history.js', win);
+    return { doc, win };
+  }
+  const DOTAD = 'Niezapisane zmiany w tej wizycie zostaną odrzucone.';
+  it.each([
+    ['bez informacji o wpisach (dotychczasowe wywołanie)', undefined, DOTAD],
+    ['bez wpisów', { wpisy: [] }, DOTAD],
+    ['jeden wpis', { wpisy: ['Kontynuacja z 24.11.2026'] }, 'W tej wizycie dodano wpis leczenia otyłości: Kontynuacja z 24.11.2026. Wpis zostanie i nadal będzie się liczył. Jeśli jest błędny, najpierw usuń go w tej wizycie.'],
+    ['trzy wpisy', { wpisy: ['Kontynuacja z 17.09.2026', 'Kontynuacja z 20.10.2026', 'Kontynuacja z 24.11.2026'] },
+      'W tej wizycie dodano wpisy leczenia otyłości: Kontynuacja z 17.09.2026, Kontynuacja z 20.10.2026 i Kontynuacja z 24.11.2026. Wpisy zostaną i nadal będą się liczyły. Jeśli któryś jest błędny, najpierw usuń go w tej wizycie.'],
+    ['wpisów nie da się odczytać', { wpisy: null }, 'Nie udało się sprawdzić, czy w tej wizycie dodano wpis leczenia otyłości. Jeśli tak, wpis zostanie i nadal będzie się liczył.'],
+  ])('ostatni akapit: %s', async (_nazwa, dodatek, ostatni) => {
+    const { doc, win } = okno();
+    const args = [{ patientName: 'Fikcyjna Zofia', date: '2026-11-24', dateCertain: true }, () => true, { isConnected: false }];
+    const decyzja = win.VildaHomeVisitHistory.confirmRemoval(...args, ...(dodatek ? [dodatek] : []));
+    const akapity = doc.body.querySelector('.vhome-dialog-body').querySelectorAll('p').map(p => p.textContent);
+    expect(akapity.at(-1)).toBe(ostatni);
+    expect(akapity.indexOf(DOTAD)).toBe(akapity.length - (ostatni === DOTAD ? 1 : 2));
+    doc.body.querySelector('.okno').potwierdz();
+    expect(await decyzja).toBe(true);
   });
 });

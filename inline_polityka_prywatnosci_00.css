@@ -97,6 +97,24 @@
       .privacy-card {
         padding: var(--space-1-25) var(--space-1) 1.75rem;
       }
+      .privacy-card thead {
+        display: none;
+      }
+      .privacy-card table,
+      .privacy-card tbody,
+      .privacy-card tr,
+      .privacy-card td {
+        display: block;
+      }
+      .privacy-card td {
+        overflow-wrap: anywhere;
+      }
+      .privacy-card td::before {
+        content: attr(data-label);
+        display: block;
+        font-weight: 600;
+        color: var(--primary);
+      }
       .privacy-card table {
         font-size: 0.8rem;
       }
