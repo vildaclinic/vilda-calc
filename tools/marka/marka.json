@@ -1,0 +1,17 @@
+{
+  "opis": "Jedno miejsce na nazwę produktu na stronach HTML i w manifest.json. Zasady: docs/MARKA.md.",
+  "wartosci": {
+    "nazwa": "Waga i wzrost",
+    "krotka": "Waga i wzrost",
+    "etykieta": "wagaiwzrost.pl",
+    "program": "Vilda",
+    "planPro": "Vilda PRO"
+  },
+  "znane": {
+    "nazwa": ["Waga i wzrost"],
+    "krotka": ["Waga i wzrost"],
+    "etykieta": ["wagaiwzrost.pl"],
+    "program": ["Vilda"],
+    "planPro": ["Vilda PRO"]
+  }
+}
