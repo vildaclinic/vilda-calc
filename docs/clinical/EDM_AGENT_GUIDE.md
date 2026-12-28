@@ -269,7 +269,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Zachowaj dzień oraz pochodzenie obserwacji. Rozbieżne dane tego samego
     pomiaru wymagają sprawdzenia przed zapisem. Nie łącz niezależnych wpisów
     na podstawie ich wartości. Nadal obowiązują pkt 33 i P-PRO-HISTORY.
-    **Jedyny wyjątek (K13, decyzja właściciela z 2026-12-22).** „Zastosuj dane”
+    **Pierwszy wyjątek (K13, decyzja właściciela z 2026-12-22).** „Zastosuj dane”
     w oknie „Zaawansowane obliczenia wzrostowe” Gabinetu łączy poprawiany albo
     usuwany wiersz z jego kopią w „Szacowanym spożyciu energii” bez
     identyfikatora. Warunki obowiązują razem. Lekarz widzi przed kliknięciem,
@@ -285,6 +285,16 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     z nim w tej samej wizycie, a gdy nie jest pewna, zostaje bez zmian. Wcześniej
     zapisanych wizyt nie poprawiaj (P-PARA-POMIARU w ALGORITHMS.md).
     Odczytu, synchronizacji ani otwarcia nowej wizyty wyjątek nie obejmuje.
+    Drugi wyjątek dotyczy okna „Szacowane spożycie energii” (decyzja właściciela
+    z 2026-12-24, P-SPOZYCIE-OKNO w ALGORITHMS.md). Lekarz wpisuje w nim pomiar,
+    którego okno nie pokazało. We „Wzrastaniu” tej samej wizyty jest już pomiar
+    z tym samym wiekiem w miesiącach, wzrostem i masą. Zostaje wtedy jeden.
+    Masa wpisana do samego wzrostu go uzupełnia. Różne wartości zostają osobnymi
+    pomiarami. Nie dotyczy to punktów GH.
+    Granica: dotyczy to tylko pomiarów, które pojawiają się w tabeli spożycia przy
+    tym dodaniu, czyli nowego pacjenta. Gdy wizyta ma już wczytaną historię
+    spożycia (także pustą), ten sam pomiar zostaje dwa razy. Zmieni to osobna,
+    przyjęta zmiana: okno od razu pokaże pomiary z „Wzrastania”.
     Szczegóły są w sekcjach „K13” i „K13 w Karcie pacjenta” przy P-PRO-HISTORY
     w ALGORITHMS.md. Różnicę kopii w wizycie osoby dorosłej opisuje
     pkt 40.
@@ -384,6 +394,21 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     wieku kostnego albo komentarza zostaw oba. Dawne wersje obu kart zostają
     bez zmian. Kart połączonych przed tą zmianą nie poprawiaj.
     Reguła: P-LACZENIE-POMIAROW w ALGORITHMS.md.
+
+44. **Odświeżenie strony przy niezapisanym wpisie (24.12.2026).** Decyzja
+    właściciela. Odświeżenie niczego nie rozstrzyga i nie ukrywa wpisu.
+    Gdy po otwarciu nowej wizyty poprawiono wizytę źródłową, przywróć nową
+    wizytę z pierwotną wersją jako podstawą. O zmienione pomiary zapyta zapis
+    (pkt 42). Nigdy nie podstawiaj bieżącej wersji: zapis cofnąłby wtedy cudzą
+    zmianę bez pytania. To samo grozi, gdy inna strona podmieniła już wczytane
+    dane na nową wersję albo na inną wizytę: wtedy też nie wznawiaj zapisu, nawet
+    gdy sama wizyta źródłowa się nie zmieniła. Bez pewnej podstawy oraz
+    przy korekcie zmienionej wizyty, zmianie kartoteki i wizycie już zapisanej lub
+    usuniętej do kosza nie wznawiaj zapisu. Pokaż wtedy formularz z wpisem i powód,
+    także po kolejnym odświeżeniu. Komunikat nie może twierdzić, że są niezapisane
+    wpisy, gdy tego nie sprawdzono: lekarz mógłby wpisać zapisaną wizytę drugi raz.
+    Nadal obowiązują pkt 14, 17, 18 i 19.
+    Reguła: P-WIZYTA-F5-DWA-OKNA w ALGORITHMS.md.
 
 ## 3. Reguły do brania pod uwagę
 
