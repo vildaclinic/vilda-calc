@@ -391,6 +391,7 @@ describe('P-SESJA-ZAPISU: rejestr okien zapisu w UI', () => {
 // ── Ekrany „Dodaj pacjenta”, „Dodaj do bazy” i „Importuj pacjentów” ───────────────────────────────────────────────────
 const KOTWICE_EKRANOW = [
   'function backupExportDate(review){', 'function acceptBackupReview(review,action){',
+  'function importErrorText(error) {',
   'function homePatientRoute() {', 'function ss(t,a,n){', 'function ds(t,a,n){', 'function zi(t,a){',
 ];
 const TYTUL_DUPLIKATU = /Ten pacjent może już być w bazie/;
@@ -414,7 +415,8 @@ class CzytnikPlikow {
 // karty (se), lista pacjentów (ze) i wskaźnik pracy (Kt) zapisywane w `slad`.
 function ekranyUi(win, sejf) {
   const src = zrodlo(PLIK_UI);
-  const kod = [blokGs(src), ...KOTWICE.map((k) => wytnijPoKotwicy(src, k)), ...KOTWICE_EKRANOW.map((k) => wytnijPoKotwicy(src, k))].join('\n');
+  const teksty = src.slice(src.indexOf('const IMPORT_ERROR_TEXT'), src.indexOf('function importErrorText('));
+  const kod = [blokGs(src), teksty, ...KOTWICE.map((k) => wytnijPoKotwicy(src, k)), ...KOTWICE_EKRANOW.map((k) => wytnijPoKotwicy(src, k))].join('\n');
   const doc = win.document;
   const korzen = doc.createElement('div');
   korzen.id = 'vilda-auth-ui-root';
