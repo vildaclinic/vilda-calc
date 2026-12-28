@@ -377,6 +377,56 @@ describe('P-WYLOGUJ-PYTANIE — kliknięcie tuż po odświeżeniu strony', () =>
     }
   });
 
+  // Zanim konto otworzy się w panelu, pusty formularz zgłasza gotowy odczyt „brak danych”.
+  it.each(['konto w panelu jeszcze się otwiera', 'panel kończy uruchamianie'])('%s: pusty formularz nie jest odpowiedzią', async etap => {
+    for (const [stan, pyta] of [['dirty', true], ['saved', false]]) {
+      const panel = {};
+      const h = poOdswiezeniu({ odtwarza: false, powloka: win => ({ win: Object.assign(panel, { ...win, ...panel }), visible: true, klirens: null, save: null }) });
+      let otwarty = false;
+      if (etap.startsWith('konto')) panel.VildaVault = { ...h.vault, isUnlocked: () => otwarty };
+      else panel.VildaAuthUI = { isBootReady: () => otwarty };
+      h.nowyStan('hidden'); h.kliknij(); await chwila(1000);
+      expect(h.wynik.wyloguj).not.toHaveBeenCalled();
+      expect(h.tresc()).toContain('Nie można jeszcze potwierdzić zapisu');
+      // Przejście do odtwarzania nie może zamknąć okna wylogowaniem.
+      otwarty = true; h.odtwarza = true; h.nowyStan('hidden', false); await chwila(600);
+      expect(h.wynik.wyloguj).not.toHaveBeenCalled();
+      h.odtwarza = false; h.nowyStan(stan); await chwila(300);
+      expect([h.przyciski().includes('Zapisz i wyloguj się'), h.wynik.wyloguj.mock.calls.length]).toEqual([pyta, pyta ? 0 : 1]);
+    }
+  });
+
+  it('powłoka z Klirensem na ekranie: rozstrzyga formularz Klirensu, a nie schowany Start', async () => {
+    for (const start of ['saved', 'hidden']) for (const [stan, pyta] of [['dirty', true], ['saved', false]]) {
+      let odtwarza = true, gotowy = false;
+      const klirens = { document: { readyState: 'complete', URL: 'https://vilda.test/kalkulator-klirens.html', getElementById: id => id === 'weight' ? { value: odtwarza ? '' : '31.5' } : null },
+        VildaDataImportExport: { isMainSessionRestorePending: () => odtwarza },
+        VildaSaveStatusIndicator: { getCurrentDecision: () => ({ ready: gotowy, state: gotowy ? stan : 'hidden', scope: {} }) } };
+      const h = poOdswiezeniu({ odtwarza: false, powloka: win => ({ win, visible: false, klirens, save: null }) });
+      h.vault.isCloudOnlyMode = () => true;
+      h.nowyStan(start); h.kliknij(); await chwila(1000);
+      expect(h.wynik.wyloguj).not.toHaveBeenCalled();
+      expect(h.tresc()).toContain('Nie można jeszcze potwierdzić zapisu');
+      // Pola już wróciły, a porównanie z zapisem jeszcze trwa.
+      odtwarza = false; await chwila(600);
+      expect(h.wynik.wyloguj).not.toHaveBeenCalled();
+      gotowy = true; await chwila(300);
+      expect([h.okno() !== null, h.wynik.wyloguj.mock.calls.length]).toEqual([pyta, pyta ? 0 : 1]);
+      if (pyta) expect(h.tresc()).toContain('Niezapisane zmiany');
+    }
+  });
+
+  it('pola wypełnione tuż przed końcem odtwarzania to jeszcze nie zapis: bez zbędnego okna wysyłania do chmury', async () => {
+    const h = poOdswiezeniu();
+    h.vault.isCloudOnlyMode = () => true;
+    h.win.VildaSync = { syncPush: vi.fn() };
+    h.doc.getElementById = id => id === 'weight' ? { value: '29.5' } : null;
+    h.kliknij(); await chwila(1000);
+    h.odtwarza = false; await chwila(300);
+    h.nowyStan('saved'); await chwila(300);
+    expect([h.okno(), h.wynik.wyloguj.mock.calls.length, h.win.VildaSync.syncPush.mock.calls.length]).toEqual([null, 1, 0]);
+  });
+
   it('strona z formularzem dopiero się wczytuje i nie ma jeszcze modułu zapisu: też czeka', async () => {
     const h = poOdswiezeniu();
     delete h.win.VildaSaveStatusIndicator; delete h.win.VildaDataImportExport; h.doc.readyState = 'loading';

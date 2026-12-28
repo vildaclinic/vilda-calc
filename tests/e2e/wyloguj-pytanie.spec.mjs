@@ -148,6 +148,77 @@ test('Odświeżenie bez zmian: „Wróć” działa, a gdy formularz wraca bez z
   expect(await savedWeights(page)).toEqual([SAVED]);
 });
 
+// Plan fikcyjnego konta wraca sam, zaraz po otwarciu konta w danym dokumencie, także w dopiero otwieranym panelu.
+async function planReturns(page) {
+  await page.addInitScript(() => {
+    const plan = setInterval(() => {
+      if (!window.VildaProAccess || !window.VildaVault?.isUnlocked?.() || !window.VildaAuthUI?.isBootReady?.()) return;
+      clearInterval(plan); window.useFictionalPlan(window.VildaProAccess).setPlan('pro', '2099-12-31T23:59:59.000Z');
+    }, 20);
+  });
+}
+// Najwcześniejsza chwila po odświeżeniu: konto jest już otwarte w głównym oknie, a panel z formularzem jeszcze je
+// otwiera. Kliknięcie trafia w widoczny, niezasłonięty przycisk. Formularz wraca potem sam, bez przytrzymywania.
+// Zwraca tytuły pokazanych okien. Zbiera je test, bo wylogowanie potrafi od razu otworzyć stronę od nowa.
+async function signOutRightAfterReload(page, title) {
+  const seen = { early: null, asked: [] };
+  await page.exposeFunction('e2eNote', note => { if ('early' in note) seen.early = note.early; else seen.asked.push(note.asked); });
+  await page.addInitScript(title => {
+    if (window.top !== window) return;
+    // Znacznik zapisu powstaje z opóźnieniem, więc przy szybkim odświeżeniu nie zna ostatniego wpisu.
+    const key = 'vilda-save-ref-v1', saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+    if (saved) sessionStorage.setItem(key, JSON.stringify({ ...saved, dirty: false }));
+    let clicked = false, last = '';
+    setInterval(() => {
+      const asked = document.querySelector('[data-vilda-sign-out] [role="dialog"]')?.getAttribute('aria-label');
+      if (asked && asked !== last) window.e2eNote({ asked: last = asked });
+      if (clicked || !window.VildaVault?.isUnlocked?.()) return;
+      const button = [...document.querySelectorAll('button.chrome-menu-logout')].find(node => {
+        const box = node.getBoundingClientRect();
+        return box.width && node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      });
+      if (!button) return;
+      const pane = document.querySelector(`#appPanes iframe.app-pane[title="${title}"]`)?.contentWindow;
+      clicked = true;
+      window.e2eNote({ early: !(pane?.VildaVault?.isUnlocked?.() && pane.VildaAuthUI?.isBootReady?.() && !pane.VildaDataImportExport?.isMainSessionRestorePending?.()) });
+      button.click();
+    }, 10);
+  }, title);
+  await page.reload({ waitUntil: 'commit' });
+  await expect.poll(() => seen.early, { message: 'kliknięcie przed powrotem formularza', timeout: 20_000 }).toBe(true);
+  return seen.asked;
+}
+for (const [panel, title, asks] of [['Start', 'Start', 'Zapisać zmiany przed wylogowaniem?'], ['Klirens', 'Kalkulator klirensu', 'Wylogować się bez zapisania zmian?']]) {
+  for (const typed of [true, false]) {
+    test(`${panel}: „Wyloguj się” zaraz po otwarciu konta, ${typed ? 'wpis tuż przed odświeżeniem nie przepada' : 'bez zmian wylogowuje bez pytania o zapis'}`, async ({ page }) => {
+      page.on('dialog', dialog => dialog.accept().catch(() => {}));
+      let { frame } = await openVisit(page);
+      await planReturns(page);
+      if (panel === 'Klirens') {
+        await page.evaluate(() => window.VildaShell.navigate('klirens'));
+        frame = await shellFrame(page, title);
+        await frame.waitForFunction(() => { const now = window.VildaSaveStatusIndicator?.getCurrentDecision(); return now?.ready && now.state === 'saved'; });
+      }
+      if (typed && panel === 'Klirens') {
+        await frame.evaluate(() => window.ClcrUiWorkflow.selectFormula('cg'));
+        await frame.getByRole('button', { name: /^Dane pacjenta/ }).click();
+      }
+      if (typed) { await frame.locator('#weight').click({ clickCount: 3 }); await page.keyboard.type(TYPED); }
+      const asked = await signOutRightAfterReload(page, title);
+      if (!typed) {
+        await expectSignedOut(page);
+        expect(asked.filter(name => name !== 'Nie można jeszcze potwierdzić zapisu')).toEqual([]);
+        return;
+      }
+      const question = signOutQuestion(page);
+      await expect(question).toHaveAccessibleName(asks, { timeout: 30_000 });
+      expect(await unlocked(page)).toBe(true);
+      await question.getByRole('button', { name: 'Wróć', exact: true }).click();
+      await expect((await shellFrame(page, title)).locator('#weight')).toHaveValue(TYPED);
+    });
+  }
+}
+
 test('Podwójne kliknięcie „Wyloguj się” zostawia pytanie na ekranie', async ({ page }) => {
   const { frame } = await openVisit(page);
   await typeWeight(page, frame);

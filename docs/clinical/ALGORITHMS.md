@@ -63444,8 +63444,9 @@ bezpośrednio.
   otwarta strona nie pokazuje. Oba pozwalają tylko odrzucić dane albo wrócić
   przyciskiem „Anuluj”.
 - Po odświeżeniu strony na formularz czeka się tylko przy otwartym pacjencie
-  i widocznym formularzu. Gdy odtwarzanie się nie kończy, „Wyloguj się mimo to”
-  działa.
+  i widocznym formularzu, także w panelu Klirensu. Pusty formularz nie jest
+  odpowiedzią, dopóki panel otwiera konto i odtwarza pracę. Gdy odtwarzanie się
+  nie kończy, „Wyloguj się mimo to” działa.
 - Poza tymi oknami zmiana zrobiona samym przyciskiem, bez pola, nie jest
   wykrywana. Wartości wpisane tylko do kalkulatora, który nie należy do karty
   pacjenta (np. dawkowanie antybiotyku), nie są niezapisaną zmianą.

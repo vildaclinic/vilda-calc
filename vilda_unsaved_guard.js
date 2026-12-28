@@ -317,10 +317,11 @@ function VildaGuardSessionState() {
       user.age != null && user.age !== "") ? "new_patient" : "hidden";
   } catch (_) { return "unknown"; }
 }
-// Strona z formularzem dopiero się wczytuje albo odtwarza pracę sprzed odświeżenia.
+// Strona z formularzem dopiero się wczytuje, otwiera konto albo odtwarza pracę sprzed odświeżenia.
 function VildaGuardRestoring(win) {
   try {
     return /^(loading|interactive)$/.test(win.document.readyState) || win.document.URL === "about:blank" ||
+      win.VildaVault?.isUnlocked?.() === false || win.VildaAuthUI?.isBootReady?.() === false ||
       win.VildaDataImportExport?.isMainSessionRestorePending?.() === true;
   } catch (_) { return false; }
 }
@@ -335,7 +336,7 @@ function VildaGuardSignOutWork() {
   var shell = f.VildaShell, source = null, work = { state: "saved" };
   try { source = shell ? shell.getSignOutSource() : { win: f, visible: true, save: null, klirens: null,
     busy: f.VildaHomeEncounter?.state(null)?.busy === true }; } catch (_) {}
-  var win = source && source.win, decision = null, pending = false, session = VildaGuardSessionState();
+  var win = source && source.win, decision = null, renal = null, pending = false, session = VildaGuardSessionState();
   try { if (win) decision = VildaGuardCurrentDecision(win); } catch (_) {}
   try { pending = shell?.isMenuSaving?.() === true || win?.VildaDataImportExport?.isSaveUserDataPending?.() === true; } catch (_) {}
   var readable = !!(decision && decision.ready && !decision.legacy);
@@ -356,7 +357,6 @@ function VildaGuardSignOutWork() {
   } else {
     // Formularz jest schowany albo go nie ma. Klirens pisze do tej samej pracy, a znacznik
     // sesji pamięta niezapisane zmiany także wtedy, gdy panel się nie wczytał.
-    var renal = null;
     try { if (source && source.klirens) renal = VildaGuardCurrentDecision(source.klirens); } catch (_) {}
     if (renal && renal.ready && !renal.legacy && k(renal.state)) work.state = renal.state;
     // Samo obliczenie Klirensu też oznacza sesję jako zmienioną. Okno nazywa je osobno.
@@ -364,9 +364,14 @@ function VildaGuardSignOutWork() {
     else if (session === "unknown" && !readable) work.uncertain = true;
     work.unreadable = k(work.state);
   }
-  // Tuż po odświeżeniu strony znacznik otwartego pacjenta może nie znać ostatniego wpisu. Rozstrzyga odtworzony formularz.
-  if (!readable && session === "saved" && !k(work.state) && !work.plan && !work.uncertain && source && source.visible && VildaGuardRestoring(win))
-    work.uncertain = work.restoring = true;
+  // Tuż po odświeżeniu strony znacznik otwartego pacjenta może nie znać ostatniego wpisu. Rozstrzyga odtworzony formularz,
+  // na który patrzy lekarz (także Klirens). Pusty formularz przed końcem wczytywania nie jest jeszcze odpowiedzią.
+  var form = source && (source.visible ? win : source.klirens), shown = source && source.visible ? decision : renal;
+  if (form && session === "saved" && !pending && !k(work.state) && !work.plan && !(shown && shown.ready && !shown.legacy && shown.state !== "hidden")) {
+    if (VildaGuardRestoring(form)) work.uncertain = work.restoring = true;
+    // Pola Klirensu już wróciły, ale ich porównanie z zapisem jeszcze trwa. Start ma ten warunek wyżej.
+    else if (shown && !shown.ready && !shown.legacy && VildaGuardFormFilled(form)) work.uncertain = true;
+  }
   work.decision = decision && !work.unreadable ? decision : { ready: false, state: work.state, win: f, legacy: false };
   work.save = source && source.save || null;
   try { work.rapid = win?.VildaHomeGabinet?.captureRapidClear?.() || null; } catch (_) { work.rapid = null; }
@@ -463,8 +468,11 @@ function VildaGuardSignOut(options) {
     ask({ state: "saved", saved: true, decision: work.decision });
   }
   function stay() { end(options.onCancel); }
-  // Samo odtwarzanie formularza po odświeżeniu strony nie jest zapisem, na który trzeba czekać.
-  function note(work) { if (work.fresh || work.uncertain && !work.restoring) run.fresh = true; }
+  // Samo odtwarzanie formularza po odświeżeniu strony, do końca porównania z zapisem, nie jest zapisem, na który trzeba czekać.
+  function note(work) {
+    if (work.restoring) run.restoring = true;
+    if (work.fresh || work.uncertain && !run.restoring) run.fresh = true;
+  }
   function unknown() { return { state: "saved", uncertain: true, any: true, plain: true, decision: { ready: false, state: "error", win: f, legacy: false } }; }
   function look() { try { return VildaGuardSignOutWork(); } catch (_) { return unknown(); } }
   function ask(work, replaced) {
@@ -515,6 +523,7 @@ function VildaGuardSignOut(options) {
     var work = look();
     if (!work.any) { done(work); return; }
     if (work.fresh) run.fresh = true;
+    if (work.restoring) run.restoring = true;
     if (work.uncertain && waited < 600) { waited += 100; run.timer = f.setTimeout(check, 100); return; }
     ask(work);
   }
