@@ -60,6 +60,9 @@ const uids = h => adv(h)?.measurements?.map(r => r.uid) ?? null;
 const edit = (h, uid, change) => { for (const list of [h.win.intakeHistory, h.intakeDom]) for (const r of list) if (r.uid === uid) Object.assign(r, change); };
 const remove = (h, uid) => { for (const k of ['intakeDom', 'table']) h[k] = h[k].filter(r => r.uid !== uid); h.win.intakeHistory = h.win.intakeHistory?.filter(r => r.uid !== uid) ?? null; if (h.win.advancedGrowthData?.measurements) h.win.advancedGrowthData.measurements = h.win.advancedGrowthData.measurements.filter(r => r.uid !== uid); h.api.forgetVisitGrowthRow(uid); };
 const clear = (h, uid, change) => { h.win.intakeHistory = h.win.intakeHistory.filter(r => r.uid !== uid); for (const r of h.intakeDom) if (r.uid === uid) Object.assign(r, change); };
+// „Usuń z obliczenia” i „Dodaj do obliczenia” w kolejności z app.js: moduł zapisu dostaje polecenie, gdy kopia jest jeszcze w formularzu.
+const withdraw = (h, uid) => { h.api.keepVisitGrowthRow(uid); for (const k of ['intakeDom', 'table']) h[k] = h[k].filter(r => r.uid !== uid); h.win.intakeHistory = h.win.intakeHistory.filter(r => r.uid !== uid); };
+const addBack = (h, uid) => { const r = plain(h.api.visitGrowthRows().find(x => x.uid === uid)); h.win.intakeHistory.push(clone(r)); h.intakeDom.push(clone(r)); };
 function vault(h, onSave = p => p) {
   const committed = new WeakMap(), v = h.win.VildaVault, out = { saved: null };
   v.getCommittedSavePayload = r => clone(committed.get(r));
@@ -131,6 +134,51 @@ describe('nic nie przechodzi poza tę samą wizytę', () => {
   it('plan nieustalony i odnowienie PRO: po powrocie PRO wiersze są, w międzyczasie odczyt ich nie dodaje', () => {
     const h = env(); open(h, record(h)); h.mode = 'pending'; const during = adv(h); h.mode = 'pro';
     expect([during, uids(h)]).toEqual([null, ['m-1', 'm-2', 'm-3', 'm-4']]);
+  });
+});
+// P-SPOZYCIE-WZRASTANIE, decyzja 3B: wycofanie z obliczenia zostawia pomiar we „Wzrastaniu” z ostatnią zatwierdzoną wartością.
+describe('„Usuń z obliczenia” po poprawce, która nie jest jeszcze zapisana', () => {
+  const m3 = h => adv(h).measurements.find(r => r.uid === 'm-3'), POPRAWIONY = { ...HIST[2], weight: 35 };
+  const start = () => { const h = env(), rec = withCopies(h); open(h, rec); return { h, rec }; };
+  it('poprawka zostaje w wierszu z wiekiem kostnym i komentarzem, także po F5 i zapisie', async () => {
+    const { h, rec } = start(); edit(h, 'm-3', { weight: 35 }); expect(m3(h)).toEqual(POPRAWIONY);
+    withdraw(h, 'm-3'); expect(m3(h)).toEqual(POPRAWIONY); expect(uids(h)).toEqual(['m-1', 'm-2', 'm-3', 'm-4']);
+    const n = f5(h, rec); expect(m3(n)).toEqual(POPRAWIONY);
+    const v = vault(h); expect(await v.save()).toMatchObject({ saved: true });
+    expect(v.saved.advanced.data.measurements[2]).toEqual(POPRAWIONY); expect(v.saved.intake.history.map(r => r.uid)).toEqual(['m-1', 'm-2', 'm-4']);
+    expect(m3(h)).toEqual(POPRAWIONY);
+  });
+  it('poprawiony wiek i wzrost; pomiar bez poprawki zostaje bez zmian', () => {
+    const { h } = start(); edit(h, 'm-3', { ageMonths: 122, ageYears: 122 / 12, height: 142 }); withdraw(h, 'm-3'); withdraw(h, 'm-2');
+    const want = clone(HIST); Object.assign(want[2], { ageMonths: 122, ageYears: 122 / 12, height: 142 }); expect(adv(h)).toEqual({ measurements: want });
+  });
+  it('masa dopisana do samego wzrostu nie ginie', () => {
+    const h = env(), rec = withCopies(h); rec.advanced.data.measurements[2].weight = null; rec.intake.history[2].weight = null; open(h, rec);
+    edit(h, 'm-3', { weight: 33 }); withdraw(h, 'm-3'); expect(m3(h).weight).toBe(33);
+  });
+  it.each([['bez zapisu', false], ['z zapisem po wycofaniu', true]])('dodanie z powrotem i powrót do pierwotnej wartości, %s', async (_, zapis) => {
+    const { h } = start(), v = vault(h); edit(h, 'm-3', { weight: 35 }); withdraw(h, 'm-3');
+    if (zapis) expect(await v.save()).toMatchObject({ saved: true });
+    addBack(h, 'm-3'); expect(m3(h).weight).toBe(35);
+    edit(h, 'm-3', { weight: 33 }); expect(m3(h)).toEqual(HIST[2]);
+    expect(await v.save()).toMatchObject({ saved: true });
+    expect(v.saved.advanced.data.measurements[2]).toEqual(HIST[2]); expect(m3(h)).toEqual(HIST[2]);
+    withdraw(h, 'm-3'); expect(m3(h)).toEqual(HIST[2]);
+  });
+  it('poprawka i wycofanie w trakcie zapisu nie giną po jego zakończeniu', async () => {
+    const { h } = start(), v = vault(h, p => { edit(h, 'm-3', { weight: 35 }); withdraw(h, 'm-3'); return p; }); await v.save();
+    expect(v.saved.advanced.data.measurements[2].weight).toBe(33); expect(m3(h)).toEqual(POPRAWIONY);
+  });
+  it('korekta w Karcie: innego pomiaru nie cofa poprawki, tego samego ma pierwszeństwo', () => {
+    for (const back of [false, true]) {
+      const { h, rec } = start(), next = clone(rec); edit(h, 'm-3', { weight: 35 }); withdraw(h, 'm-3'); if (back) addBack(h, 'm-3');
+      next.advanced.data.measurements[1].height = 136; h.win.lastLoadedData = next; h.api.refreshVisitGrowth(next);
+      expect(m3(h)).toEqual(POPRAWIONY);
+      const last = clone(next); last.advanced.data.measurements[2].weight = 34; h.win.lastLoadedData = last; h.api.refreshVisitGrowth(last);
+      expect(m3(h).weight).toBe(34);
+      if (!back) addBack(h, 'm-3');
+      edit(h, 'm-3', { weight: 33 }); expect(m3(h).weight).toBe(33);
+    }
   });
 });
 describe('usunięcie i poprawka widocznej kopii', () => {

@@ -6484,6 +6484,9 @@ identyfikatorem wizyty sprawdza `powloka-powrot-bez-animacji.spec.mjs`.
 Tuż po F5 Start nie ma jeszcze żadnej diety, bo listę wypełnia pierwsze
 przeliczenie planu. `sameKeptVisitForm` pomija wtedy dietę domyślną z sesji,
 ale nie dietę wybraną przez lekarza (P-SPOZYCIE-F5-PAL w `ALGORITHMS.md`).
+Dietę wybraną przez lekarza oddaje od razu wspólny stan (`keepChosenDiet`),
+a kopia nazwiska w wynikach wzrastania ma w szkicu i w zapisie zawsze wartość
+z pola (P-SPOZYCIE-F5-DIETA).
 Po zmianie tego fragmentu aktualizujemy też wzorzec w
 `tools/apply_restore_result_batching.mjs` i sprawdzamy go z opcją `--check`.
 
@@ -7485,6 +7488,70 @@ Format klucza i siła hasła są sprawdzane przed odtworzeniem, więc błąd w p
 zmienia wcześniejszych plików kopii. Format pliku i `vilda_vault.js` pozostają bez zmian.
 
 **Testy.** `tests/e2e/odtworzenie-kluczem.spec.mjs`.
+
+## Wizyta przy wpisie leczenia otyłości — odczyt (P-OTYLOSC-DO-KARTY, etap 4, PR A, 2026-12-28)
+
+Zakres i teksty: `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Etap 4”. Zmiana wprost w czytelnych źródłach: `vilda_cykle_leczenia.js` (oznaczenie wizyty
+przy wersji wpisu, znaki przy wpisie), `vilda_visit_history_ui.js` (grupa „Leczenie otyłości”), `vilda_home_visit_history.js` (opis kartki,
+`wpisyDoKosza`, `confirmRemoval`), `vilda_home_gabinet.js` (odczyt wpisów przed oknem Kosza) i `vilda_auth_ui.css` (`.vdo-znak`).
+
+**Granice.** Bez nowego pliku ładowanego przez strony. Sejf, manifest natywny, eksport, import i monitor DocPro bez zmian; obliczenia i
+interpretacje kliniczne też. Wzorzec sprzed zmiany do testów: `tests/fixtures/otylosc-dziennik-przed-wizyta.js.txt` (kopia modułu
+`vilda_cykle_leczenia.js` z `3dae35b2e`, nie jest ładowana) — tak czyta i poprawia wpisy urządzenie bez tej zmiany. Takie urządzenie pokaże
+oznaczony wpis w szczegółach wizyty na surowo; danych nie zmienia.
+
+**Testy.** `tests/unit/dziennik-otylosci-wizyta.test.mjs`, `tests/unit/visit-history-ui.test.mjs`, `tests/unit/whole-visit-trash.test.mjs` i
+`tests/e2e/home-gabinet-visit-trash.spec.mjs`.
+
+## Opisy klucza odzyskiwania i informacja o kopii konta (P-KLUCZ-OPISY, 2026-12-28)
+
+**Po co.** Teksty o kluczu odzyskiwania nie mówiły, że sam klucz nie zawiera danych i że wcześniejszy plik kopii otwiera klucz z dnia jego
+utworzenia. Opis „Wyloguj wszystkie urządzenia” zapowiadał nowy klucz odzyskiwania, a operacja daje kod odzyskiwania synchronizacji.
+
+**Reguła.** Kreator, pobierana kartka, ekrany odzyskiwania i Ustawienia mówią, co klucz otwiera, a czego nie.
+
+- **Sprawdź zapisany klucz.** Ustawienia porównują wpisany klucz z kontem na tym urządzeniu (`confirmCredentialOperation`). Niczego nie
+  zmieniają, nie zachowują wyniku potwierdzenia i czyszczą pole po użyciu oraz po zablokowaniu konta.
+- **Informacja o pliku.** Po udanym eksporcie konta `vilda_file_export.js` zapisuje w ustawieniach kopii datę i nazwę pliku
+  (`accountFileAtISO`, `accountFileName`). Eksport pacjenta i przerwany eksport niczego nie zapisują. Nieudany
+  zapis tej informacji nie psuje gotowego pliku. Kopia ręczna nie odsuwa kopii automatycznej.
+- **Zmiana klucza.** `changeRecoveryKey()` wykonuje zmianę w kolejce eksportów, więc nie nakłada się na zapis kopii. Datę
+  (`recoveryKeyChangedAtISO`) zapisuje przed zmianą, żeby blokada konta jej nie zgubiła, a po nieudanej zmianie cofa. Każdy następny
+  eksport konta ją czyści. Awaria tego zapisu nie zatrzymuje zmiany klucza. Blokada konta w trakcie zmiany zachowuje błąd
+  „klucz mógł zostać zmieniony”. Bez znanego pliku kopii nie ma ostrzeżenia o kluczu,
+  tylko o braku kopii.
+- **Brak świeżej kopii.** `getAccountFileAdvice()` ostrzega, gdy są pacjenci lub osoby spoza bazy, a chmura jest wyłączona lub bez potwierdzenia i nie ma
+  informacji o pliku albo plik ma ponad 7 dni i jest starszy niż ostatni zapis pacjenta. Ustawienia sprawdzają to
+  ponownie po powrocie do karty lub panelu powłoki.
+
+**Granice.** Informacja dotyczy jednego konta w jednej przeglądarce. Aplikacja nie wie, czy plik nadal istnieje ani czy pobieranie
+anulowano w przeglądarce. Przeglądarka bez Web Locks nie wyklucza zmiany klucza i eksportu w dwóch kartach naraz. Ostrzeżenia są tylko
+w Ustawieniach; nie ma ich w sesji jednorazowej, na koncie tylko w chmurze ani w kartotece chronionej. Format pliku, `vilda_vault.js`
+i synchronizacja pozostają bez zmian.
+
+**Odtworzenie.** Warstwa `tests/fixtures/recovery-key-source-delta.json` odtwarza poprzednie `vilda_file_export.js`
+i `inline_ustawienia_04.js`.
+
+**Testy.** `tests/unit/klucz-opisy-kopia.test.mjs`, `tests/e2e/klucz-opisy.spec.mjs`.
+
+## Fakty techniczne w regulaminie i polityce prywatności (P-DOKUMENTY-FAKTY, 2026-12-28)
+
+**Po co.** Część zdań o działaniu aplikacji nie zgadzała się z kodem albo z innym miejscem tego samego dokumentu.
+
+**Reguła.** `regulamin.html` i `polityka-prywatnosci.html` opisują stan faktyczny:
+
+- dane konta szyfruje losowy klucz, a hasło, klucz odzyskiwania i klucz dostępu urządzenia tylko go zabezpieczają;
+- bez konta dane kalkulatorów nie są wysyłane, a synchronizacja i tryb chmurowy wysyłają zaszyfrowaną treść oraz jawne dane techniczne;
+- polityka wymienia zapisy niezaszyfrowane, bazy pomocnicze konta i pliki tworzone przez użytkownika;
+- klucz odzyskiwania nie zawiera danych i nie otwiera danych na serwerze.
+
+**Telefon.** Na wąskim ekranie komórki tabel polityki układają się jedna pod drugą. Wcześniej prawa część tabeli była ucięta.
+
+**Granice.** Podstawy prawne, okresy przechowywania, odpowiedzialność, ceny, żółte miejsca do uzupełnienia i ostrzeżenie o wersji roboczej
+pozostają bez zmian. Wersja akceptacji regulaminu w `vilda_terms_gate.js` też się nie zmienia. Zmiana magazynu danych lub sposobu
+szyfrowania wymaga sprawdzenia obu dokumentów.
+
+**Testy.** `tests/unit/dokumenty-fakty.test.mjs`.
 
 ## Poprawka po #1420 — wiek kostny na siatce tylko z migawki (`vilda_centile_live_data.js`, `vilda_centile_live_render.js`)
 

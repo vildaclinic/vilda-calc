@@ -587,8 +587,9 @@ function vildaWithdrawMeasurementFromIntake(intake){
     state.createdPairs.splice(state.createdPairs.indexOf(pair),1);
     _setAdvIntakeSyncId(pair.advanced,"");
   }
-  _runWithAdvIntakeSyncSuspended(()=>intake.remove());
+  // Before the removal: an adult's correction that is not saved yet is only in this row.
   window.VildaDataImportExport?.keepVisitGrowthRow?.(intake.dataset.measurementUid);
+  _runWithAdvIntakeSyncSuspended(()=>intake.remove());
   _pairAdvancedAndIntakeRowsByOrder();
   // An empty table keeps one row for the next entry.
   _ensureAtLeastOneIntakeHistoryRow();

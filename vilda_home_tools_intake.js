@@ -248,9 +248,11 @@
         // The growth history or the treatment point keeps the measurement, so a correction typed here is dropped too.
         if (row.kept) {
           const withdraw = element(doc, 'button', 'vhome-tool-action', 'Usuń z obliczenia');
+          const { values } = draft.rows.find(({ id }) => id === row.id);
           withdraw.type = 'button';
+          withdraw.setAttribute('aria-label', withdraw.textContent + ': ' + describe(values));
           withdraw.addEventListener('click', () => {
-            rows = rows.map((item, i) => i === index ? { ...item, values: draft.rows.find(({ id }) => id === row.id).values, withdrawn: true } : item);
+            rows = rows.map((item, i) => i === index ? { ...item, values, withdrawn: true } : item);
             draw();
             updateRows();
             outside.querySelector('[data-index="' + index + '"] button')?.focus();

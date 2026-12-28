@@ -795,7 +795,73 @@ Co zostaje na dalsze etapy (propozycje wykonawcy, do makiet):
 ### Etap 4 — Karta pisze lustro; Kontynuacja z pomiarem wizyty
 
 To pierwszy etap, w którym Karta zmienia listę w wizycie. Celowo zaczyna od najprostszego wpisu, żeby sprawdzić drogę
-lustra w praktyce, zanim pójdą nią zdarzenia przebiegu. Zakres (makieta przed kodem):
+lustra w praktyce, zanim pójdą nią zdarzenia przebiegu. **Makieta przyjęta 2026-12-28** („ok, ale dawne wpisy mieszane zostają ale liczą się jako pomiary od pacjenta. reszta
+ok.”). Tego samego dnia właściciel potwierdził DO11 (a) dla wersji z etapu 1: „Tak, wszystkie aktualne”. Ustalenia z
+makiety; przy różnicy z dalszym opisem etapu obowiązują one:
+
+1. **Jedno źródło na wpis** — wybór na górze okna: „Z tej wizyty”, „Od pacjenta”, „Wcześniejszy z gabinetu” (trzeciego
+   nie ma w starszej edytowanej wizycie). **Dawny wpis mieszany** (inne źródło masy, inne wzrostu) zostaje bez zmian i
+   liczy się jako pomiar od pacjenta: wystarczy, że jedna z wartości jest „pacjent”. „Popraw”, „Usuń”, „Cofnij” i
+   „Przywróć” działają więc przy nim także poza wizytą, a wpis nie dostaje oznaczenia wizyty. Zapisane źródła masy i
+   wzrostu się nie zmieniają, także po „Popraw”, i nadal widać je przy wartościach.
+2. **Drugi wpis z pomiarem tej samej wizyty** jest zablokowany i odsyła do „Popraw”. Nie dotyczy to pomiaru od pacjenta
+   ani wcześniejszego pomiaru z gabinetu.
+3. **Lek i dawka** są podpowiadane z ostatniego wpisu przed datą pomiaru, także w starszej wizycie i przy pomiarze od
+   pacjenta. Doprecyzowuje DO5 (b).
+4. **Żółta linia** ma cztery treści (zapis otwartej wizyty zmieni listy, zapis otwartej ich nie zmieni, żadna wizyta nie
+   jest otwarta, jedyna wizyta w koszu) i dwa rzadkie warianty (zegar innego urządzenia, dwie wizyty z tą samą datą).
+   Stoi pod nagłówkiem karty w każdym widoku.
+5. **„Zakończ wizytę” bez zmian w formularzu** zapisuje wizytę, gdy jej zapis naprawdę zmieni listy pacjentów. Powstaje
+   nowa wersja wizyty z tymi samymi pomiarami. Pusta nowa wizyta nadal się nie zapisuje. To jedyny wyjątek od zdania
+   „samo odświeżenie lustra nigdy nie zapisuje wizyty” („Ochrona decyzji nr 2”).
+6. **Pomiar wizyty zmieniony po dodaniu wpisu:** ostrzeżenie z obiema wartościami, wpis nie zmienia się sam; „Popraw”
+   podstawia nowy pomiar z wizyty.
+7. **Znak przy wpisie** pochodzi od wizyty, w której wpis dodano, nie od wizyty poprawki: „ta wizyta” przy pomiarze z tej
+   wizyty, „dodano w tej wizycie” przy wcześniejszej dacie. Wpisy z DocPro i od pacjenta znaku nie mają.
+8. **Szczegóły wizyty** pokazują wpis w osobnej grupie „Leczenie otyłości”, czytelnie.
+9. **Okno odrzucenia zmian wizyty** dostaje zdanie „Dodany wpis leczenia otyłości zostanie.”
+
+Do projektu kodu właściciel przyjął tego samego dnia („Przyjmuję sześć”):
+
+10. Lek i dawkę podpowiada też Włączenie z tego samego dnia co pomiar (wyjątek od ustalenia 3).
+11. Lek ustawiony tylko przyciskiem „Ustaw” w DocPro nie przechodzi do Kontynuacji dodanej w Karcie, dopóki okno nie ma
+    wyboru leku (etap 5). Pacjent zostaje na liście „aktualnie leczeni”, a po wybraniu leku z niej znika; przed zapisem
+    pokazuje się żółta linia.
+12. Gdy przy otwieraniu wizyty nie da się odczytać dziennika, wizyta otwiera się z dotychczasową listą, a odczyt jest
+    ponawiany przed zapisem.
+13. „Wybierz wersję” użyte w otwartej wizycie nie dostaje jej oznaczenia. Zawęża DO4 („każda wersja zrobiona w wizycie”).
+14. Szczegóły dawnej wizyty pokazują wartość wpisu z tamtej wizyty, bez dopisku o późniejszej poprawce.
+15. Masa skasowana w wizycie po dodaniu wpisu nie daje ostrzeżenia z ustalenia 6.
+
+Kolejność PR: A (oznaczenie wizyty: odczyt i opis), B (listy z dziennika i żółta linia; akceptacja kliniczna na tabeli
+przypadków), C (okno z pomiarem wizyty; akceptacja kliniczna podpowiedzi leku i dawki). Zapis wizyty nie może usunąć z
+listy tego, czego dziennik nie zna: leku z „Ustaw”, wpisu nieprzyjętego jeszcze przez dziennik, treści brakującej wersji
+ani dawnego punktu z wizyty, z której powstaje szkic.
+
+**PR A przygotowany 2026-12-28** (gałąź `agent/otylosc-etap4-a`; czytnik przed pisarzem). Aplikacja nie zapisuje jeszcze żadnego wpisu z
+oznaczeniem wizyty, więc jego skutki lekarz zobaczy dopiero po PR C. Wpisy bez wizyty i przeniesione dawne punkty (`otylm-…`) zapisują się
+bajt w bajt jak dotąd. Gotowe są:
+
+- pole `wizyta` w metadanych wersji i `visitContext` w notatce, z zapisem tylko do istniejącej wizyty (`requireActiveVisit`);
+- znak przy wpisie z gabinetu: „wizyta w koszu”, „wizyta usunięta”, „wizyty nie ma na tym urządzeniu”; gdy stanu wizyty nie da się
+  odczytać, znaku nie ma;
+- grupa „Leczenie otyłości” w szczegółach wizyty (ustalenia 8 i 14), a na kartce historii notatka lekarza zamiast wpisu. Surowa treść
+  notatki dziennika nie wychodzi także bez modułu dziennika i przy uszkodzonej notatce — wpisu wtedy w szczegółach nie widać;
+- ostrzeżenie przed przeniesieniem wizyty do Kosza, gdy dodano w niej wpis, który nadal się liczy. Brzmienie dla jednego wpisu jest z
+  makiety. Dwa teksty spoza makiety właściciel przyjął 2026-12-28 („akceptuję komunikaty”): dla kilku wpisów („W tej wizycie dodano wpisy leczenia
+  otyłości: X i Y. Wpisy zostaną i nadal będą się liczyły. Jeśli któryś jest błędny, najpierw usuń go w tej wizycie.”) i dla nieudanego
+  odczytu („Nie udało się sprawdzić, czy w tej wizycie dodano wpis leczenia otyłości. Jeśli tak, wpis zostanie i nadal będzie się
+  liczył.”). Drugi może się pokazać już po PR A, bo przy nieudanym odczycie nie wiadomo, czy wpis jest. Pokazuje się też, gdy nie da się
+  odczytać jednej z notatek dziennika, która może być z tej wizyty, nawet jeśli inny wpis z niej jest czytelny: lista byłaby niepełna.
+  Przeniesienie wizyty zostaje możliwe.
+
+**Znane ograniczenie, do rozstrzygnięcia przed PR C.** „Scal pacjentów” przenosi wpisy i wizyty, ale wizyta z Kosza zostaje pod dawną
+kartą (tak działa sejf sprzed zmiany). Wpis z takiej wizyty dostanie po scaleniu znak „wizyty nie ma na tym urządzeniu”, choć wizyta
+jest w Koszu tego urządzenia. Dane wpisu i ich liczenie są poprawne.
+
+Wpis przywrócony w wizycie ma w jej szczegółach tytuł „Przywrócono: …” (tekst spoza makiety, przyjęty przez właściciela 2026-12-28).
+
+Zakres:
 
 - **Która wizyta.** Lustro i zdarzenia przebiegu są tylko w nowej (rozpoczętej) wizycie albo w edycji najpóźniej
   zapisanej wizyty. W starszej edytowanej wizycie Karta nie odświeża lustra i nie przyjmuje zdarzeń przebiegu (U3,
@@ -836,12 +902,12 @@ lustra w praktyce, zanim pójdą nią zdarzenia przebiegu. Zakres (makieta przed
   pierwszym wpisie, przed „Zapisz zmiany” i po nim.
 - **Ochrona decyzji nr 2.** Kontynuacja ze źródłem „Pacjent” zostaje poza wizytą. Nie uruchamia zapisu wizyty i nie
   oznacza formularza jako zmienionego, także gdy akurat trwa edycja wizyty. Samo odświeżenie lustra też nigdy nie
-  zapisuje wizyty — lustro jedzie tylko z zapisem, który lekarz i tak wykonuje. Test: wpis od pacjenta przy edytowanej
+  zapisuje wizyty — lustro jedzie tylko z zapisem, który lekarz i tak wykonuje (wyjątek: ustalenie 5 z makiety). Test: wpis od pacjenta przy edytowanej
   wizycie nie podnosi jej rewizji.
 - **Okno „+ Kontynuacja” poza wizytą** (DO2, przyjęta 2026-12-16). Zostaje w nim tylko źródło „Pacjent”. „Popraw”,
   „Usuń”, „Cofnij” i „Przywróć” działają poza wizytą tylko dla Kontynuacji ze źródłem „Pacjent”. Kontynuację ze źródłem
   „Gabinet” (dawną i tę z pomiarem wizyty) poprawia się i usuwa w otwartej wizycie — DO2 (e). „Wybierz wersję” zostaje
-  poza wizytą jak dziś. To wyjątek od zasady 3: wybór wersji Włączenia albo Zakończenia może zmienić rodzaj albo lek
+  poza wizytą jak dziś. Dawny wpis mieszany liczy się tu jako „Pacjent” (ustalenie 1 z makiety). To wyjątek od zasady 3: wybór wersji Włączenia albo Zakończenia może zmienić rodzaj albo lek
   wpisu, usunąć go albo przywrócić — DO2 (f).
 - **Żółta linia.** Gdy fakty list w najpóźniej zapisanej wizycie różnią się od projekcji, Karta pokazuje stałą
   informację „Listy pacjentów zobaczą zmianę po zapisie wizyty.” Obejmuje to nieudany zapis wizyty, Kosz, przywrócenie

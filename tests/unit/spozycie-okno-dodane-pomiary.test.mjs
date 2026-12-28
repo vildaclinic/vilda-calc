@@ -590,13 +590,15 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
       it('osoba dorosła: kopia znika, zapisany pomiar zostaje, a moduł zapisu nie dostaje polecenia usunięcia', () => {
         const P39 = ['39', '6', '170', '70'], zapisane = [{ ageMonths: 474, height: 170, weight: 70, uid: 'fikcyjny-dorosly' }];
         const test = formularz({ wzrastanie: [PUSTY], wizyta: [[P39, 'fikcyjny-dorosly']], wiek: [40, 170, 58], zapisane });
-        const zapomnij = test.win.VildaDataImportExport.forgetVisitGrowthRow = vi.fn(), zachowaj = test.win.VildaDataImportExport.keepVisitGrowthRow = vi.fn();
+        const zapomnij = test.win.VildaDataImportExport.forgetVisitGrowthRow = vi.fn(), wtedy = [],
+          zachowaj = test.win.VildaDataImportExport.keepVisitGrowthRow = vi.fn(() => wtedy.push(wartosci(test, 'spozycie')));
         expect(test.polaczone()).toEqual(tekst(P39));
         expect(test.zastosuj(wycofaj('39'))).toBe(true);
         expect(test.tylkoWzrastanie()).toEqual(tekst(P39));
         expect(test.stan('spozycie')).toEqual([]);
         expect(zapomnij).not.toHaveBeenCalled();
         expect(zachowaj).toHaveBeenCalledWith('fikcyjny-dorosly');
+        expect(wtedy, 'moduł zapisu odczytuje poprawkę z kopii, zanim ona zniknie').toEqual([tekst(P39)]);
       });
 
       it.each([
