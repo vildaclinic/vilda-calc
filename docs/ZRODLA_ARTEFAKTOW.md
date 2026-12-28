@@ -7150,6 +7150,23 @@ jeden komentarz.
 
 Strażnicy źródła w `tests/unit/monitor-otylosci-lek.test.mjs` (P-LEK) znają podział `Eg()` / `Lkopcja()`.
 
+### Uzupełnienie: kopia robocza trzyma niedodaną wizytę (2026-12-24)
+
+Zmiana wprost w publikowanym pliku, bez ponownej minifikacji, tylko w `obesity_therapy_monitor.js`. Opis i przypadki ML-9–ML-12:
+`docs/clinical/ALGORITHMS.md`, P-OTYLOSC-MONITOR-LEK, „Uzupełnienie”. `vilda_persist_runtime.js` bez zmian: jest wspólny dla wszystkich
+stron, a jego kolejka czyta pola w kolejności zgłoszeń, więc wystarcza zgłoszenie monitora po zdarzeniu pola.
+
+| Miejsce w `obesity_therapy_monitor.js` | Było | Jest |
+|---|---|---|
+| `Ee()`, początek edycji | `Es\|\|(Lkprzed=Lkwybor());…Es=String(e.id);Dzwid=` | `Es\|\|(Lkprzed=Lkpola());…Es=String(e.id);Fkopia();Dzwid=` — zgłoszenie niedodanej wizyty, zanim w polach stanie wpis |
+| `Ep()` „Uzupełnij z formularza”, koniec | `h&&Eg(…),CyS(),!0` | `h&&Eg(…),Fkopia(),CyS(),!0` |
+| `j()`, nasłuchy | — | `input` i `change` na każdym polu z `EDPOLA`: `Es&&Fkopia([Fkp])` — w trakcie edycji po zdarzeniu pola kopia dostaje z powrotem niedodaną wizytę |
+| `Lkwybor()` → `Lkpola()`, `Lkprzed` | `{ wybor, pid }` — sam lek z listy | `{ pola, pid }` — siedem pól sprzed edycji; `Ec()` bierze z nich lek |
+| `Fkzglos()` | `dispatchEvent` na prawdziwym polu | zdarzenie `input` na dokumencie, którego `target` to pole zastępcze (poza stroną) o tym samym `id` i z wartością z `Fkwizyta()`; prawdziwe pola i kursor zostają nietknięte |
+| `Fkwizyta()` (nowa) | — | wartość pola w niedodanej wizycie: w trakcie edycji z `Lkprzed.pola`, poza nią z ekranu |
+| `Fkpuste()` → `Fkstan()`, `Fksprawdz()` | po przerwie autozapisu tylko pola puste | po przerwie całe `EDPOLA`, potem pola, które w kopii różnią się od `Fkwizyta()` |
+| `Edoddaj()` | w pola wraca edytowany wpis | przed tym `Lkprzed.pola` bierze wartości właśnie odtworzone z kopii (edycja ze skoku z Karty mogła zacząć się przy pustych polach) |
+
 ## `obesity_therapy.js` — czytelne źródło zamiast artefaktu (P-OTYLOSC-DO-KARTY, etap 3, krok 2b; 2026-12-23)
 
 Decyzje właściciela: 2026-12-16 (DO9 b–d: dowód maszynowy wystarcza, czytelny plik jest wdrażany wprost, narzędzie
