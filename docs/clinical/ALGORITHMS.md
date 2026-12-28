@@ -63099,7 +63099,9 @@ bezpośrednio.
 | Nowy pacjent bez karty | „Zapisz nowego i wyloguj się”, „Odrzuć dane i wyloguj się”, „Wróć” |
 | Tylko inna praca: obliczenie Klirensu, wyniki w Jednostkach lab., otwarte okno edycji | Okno wymienia tę pracę: „Wyloguj się bez zapisu”, „Wróć” |
 | Trwa zapis lub wczytywanie, także zwykłe „Zapisz” wybrane tuż przed „Wyloguj się” | Do 0,6 s czekania, potem ostrzeżenie. Po potwierdzeniu zapisu wylogowanie następuje samo |
-| Dane z innego planu lub sprzed zalogowania (P-PRO-HISTORY) | Jedno pytanie: „Odrzucić te dane i wylogować się?” |
+| Strona otwartego pacjenta dopiero się wczytuje po odświeżeniu | Tak samo: krótkie czekanie, potem ostrzeżenie. Gdy w odtworzonym formularzu nie ma zmian, wylogowanie następuje samo, a gdy są, okno proponuje zapis |
+| W formularzu są dane z innego planu lub sprzed zalogowania (P-PRO-HISTORY) | „Odrzucić te dane i wylogować się?”: „Odrzuć dane i wyloguj się”, „Anuluj” |
+| W karcie przeglądarki czeka szkic z innego planu lub sprzed zalogowania, zachowany przyciskiem „Zostaw” albo jeszcze bez odpowiedzi (P-PRO-HISTORY) | „Odrzucić szkic i wylogować się?”: „Odrzuć szkic i wyloguj się”, „Anuluj” |
 
 **Zasady.**
 
@@ -63141,6 +63143,15 @@ bezpośrednio.
   wpisany, ale niedodany punkt leczenia GH, otyłości lub bisfosfonianem.
 - Korekta pomiaru w historii Karty i wpis w dzienniku leczenia otyłości
   zamykają się bez pytania, ale przy wylogowaniu zmiana w nich pyta.
+- Gdy stanu jednego okna nie da się odczytać, liczy się ono jak zmienione,
+  a pozostałe okna sprawdza się normalnie.
+- O dane z innego planu pada jedno pytanie w jednym z dwóch brzmień. „Odrzucić te
+  dane…” dotyczy danych widocznych w formularzu, „Odrzucić szkic…” szkicu, którego
+  otwarta strona nie pokazuje. Oba pozwalają tylko odrzucić dane albo wrócić
+  przyciskiem „Anuluj”.
+- Po odświeżeniu strony na formularz czeka się tylko przy otwartym pacjencie
+  i widocznym formularzu. Gdy odtwarzanie się nie kończy, „Wyloguj się mimo to”
+  działa.
 - Poza tymi oknami zmiana zrobiona samym przyciskiem, bez pola, nie jest
   wykrywana. Wartości wpisane tylko do kalkulatora, który nie należy do karty
   pacjenta (np. dawkowanie antybiotyku), nie są niezapisaną zmianą.

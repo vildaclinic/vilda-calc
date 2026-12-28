@@ -293,12 +293,15 @@ function VildaGuardOpenEditor() {
       if (win.document.querySelector('[data-pne-dirty="1"]')) return true;
       var editors = win.VildaChrome.editors;
       return Array.from(win.document.querySelectorAll(editors)).some(function (editor) {
-        if (editor.closest("[hidden],.vug-backdrop")) return false;
-        if (typeof editor.vildaUnsaved === "function") return editor.vildaUnsaved();
-        var view = editor.matches(VildaGuardViews);
-        return editor.vildaTouched === true && Array.from(editor.querySelectorAll("textarea,input,select")).some(function (field) {
-          return field.closest(editors) === editor && VildaGuardFieldChanged(field, view);
-        });
+        // Okno, którego stanu nie da się odczytać, liczy się jak zmienione. Pozostałe sprawdza się dalej.
+        try {
+          if (editor.closest("[hidden],.vug-backdrop")) return false;
+          if (typeof editor.vildaUnsaved === "function") return editor.vildaUnsaved();
+          var view = editor.matches(VildaGuardViews);
+          return editor.vildaTouched === true && Array.from(editor.querySelectorAll("textarea,input,select")).some(function (field) {
+            return field.closest(editors) === editor && VildaGuardFieldChanged(field, view);
+          });
+        } catch (_) { return true; }
       });
     } catch (_) { return false; }
   });
@@ -313,6 +316,13 @@ function VildaGuardSessionState() {
     return session && (session.name || user.firstName || user.lastName || user.dobISO || user.weight || user.height ||
       user.age != null && user.age !== "") ? "new_patient" : "hidden";
   } catch (_) { return "unknown"; }
+}
+// Strona z formularzem dopiero się wczytuje albo odtwarza pracę sprzed odświeżenia.
+function VildaGuardRestoring(win) {
+  try {
+    return /^(loading|interactive)$/.test(win.document.readyState) || win.document.URL === "about:blank" ||
+      win.VildaDataImportExport?.isMainSessionRestorePending?.() === true;
+  } catch (_) { return false; }
 }
 function VildaGuardFormFilled(win) {
   try {
@@ -354,6 +364,9 @@ function VildaGuardSignOutWork() {
     else if (session === "unknown" && !readable) work.uncertain = true;
     work.unreadable = k(work.state);
   }
+  // Tuż po odświeżeniu strony znacznik otwartego pacjenta może nie znać ostatniego wpisu. Rozstrzyga odtworzony formularz.
+  if (!readable && session === "saved" && !k(work.state) && !work.plan && !work.uncertain && source && source.visible && VildaGuardRestoring(win))
+    work.uncertain = work.restoring = true;
   work.decision = decision && !work.unreadable ? decision : { ready: false, state: work.state, win: f, legacy: false };
   work.save = source && source.save || null;
   try { work.rapid = win?.VildaHomeGabinet?.captureRapidClear?.() || null; } catch (_) { work.rapid = null; }
@@ -450,12 +463,14 @@ function VildaGuardSignOut(options) {
     ask({ state: "saved", saved: true, decision: work.decision });
   }
   function stay() { end(options.onCancel); }
+  // Samo odtwarzanie formularza po odświeżeniu strony nie jest zapisem, na który trzeba czekać.
+  function note(work) { if (work.fresh || work.uncertain && !work.restoring) run.fresh = true; }
   function unknown() { return { state: "saved", uncertain: true, any: true, plain: true, decision: { ready: false, state: "error", win: f, legacy: false } }; }
   function look() { try { return VildaGuardSignOutWork(); } catch (_) { return unknown(); } }
   function ask(work, replaced) {
     run.close = null;
     // Okno niepewnego stanu obiecuje zapis, a odrzucenie samej reszty nie dotyczy zapisanej wizyty.
-    if (work.uncertain) run.fresh = true;
+    note(work);
     var rest = !work.saved && !work.uncertain && !work.plan && !k(work.state);
     // Formularza nadal nie da się odczytać, ale sesja pamięta niezapisane zmiany.
     if (work.hint) {
@@ -489,7 +504,7 @@ function VildaGuardSignOut(options) {
     run.timer = f.setTimeout(function () {
       if (!active()) return;
       var work = look();
-      if (work.uncertain) { watch(); return; }
+      if (work.uncertain) { note(work); watch(); return; }
       if (!work.any) { done(work); return; }
       var close = run.close; run.close = null; if (close) close();
       ask(work, true);

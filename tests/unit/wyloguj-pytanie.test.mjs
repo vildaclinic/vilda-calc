@@ -115,6 +115,24 @@ describe('P-WYLOGUJ-PYTANIE — kiedy pyta', () => {
   });
 });
 
+describe('P-WYLOGUJ-PYTANIE — szkic z innego planu', () => {
+  it.each([
+    [{ from: 'pro' }, 'W tej karcie przeglądarki czeka niezapisany szkic z planu PRO. Dopóki go nie odrzucisz, nie zapiszesz nowych danych. '],
+    [{ from: 'free', returned: true }, 'W tej karcie przeglądarki czeka niezapisany szkic. Aby do niego wrócić, wybierz „Anuluj” i odśwież stronę. '],
+  ])('%o: okno mówi o szkicu, a nie o danych w formularzu', (szkic, poczatek) => {
+    const h = srodowisko({ stan: 'hidden', gotowy: false, konflikt: 'draft' });
+    h.win.VildaPersistence.keptGrowthDraft = () => ({ id: 'fikcyjny', ...szkic });
+    h.kliknij();
+    expect(h.okno().getAttribute('aria-label')).toBe('Odrzucić szkic i wylogować się?');
+    expect(h.tresc()).toContain(poczatek + 'Odrzucenie usunie szkic i wszystko, co jest teraz w formularzu. Zapisane karty pacjentów się nie zmienią.');
+    expect(h.przyciski()).toEqual(['Odrzuć szkic i wyloguj się', 'Anuluj']);
+    h.nacisnij('Anuluj');
+    expect([h.wynik.zostan.mock.calls.length, h.wynik.wyloguj.mock.calls.length]).toEqual([1, 0]);
+    h.kliknij(); h.nacisnij('Odrzuć szkic i wyloguj się');
+    expect(h.wynik.wyloguj).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('P-WYLOGUJ-PYTANIE — zapis', () => {
   it('wylogowuje dopiero po potwierdzonym zapisie', async () => {
     let potwierdz;
@@ -308,6 +326,64 @@ describe('P-WYLOGUJ-PYTANIE — niepewny stan', () => {
     expect(h.wynik.wyloguj).not.toHaveBeenCalled();
     h.nacisnij('Wyloguj się mimo to');
     expect(h.wynik.wyloguj).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('P-WYLOGUJ-PYTANIE — kliknięcie tuż po odświeżeniu strony', () => {
+  const otwarty = { vildaCurrentPatientId: 'fikcyjna', 'vilda-save-ref-v1': '{"fp":"x","dirty":false}' };
+  // Formularz jest jeszcze pusty, a znacznik mówi „zapisano”.
+  function poOdswiezeniu({ pamiec = otwarty, odtwarza = true, powloka = null } = {}) {
+    const h = srodowisko({ stan: 'hidden', gotowy: false, pamiec, powloka });
+    h.odtwarza = odtwarza;
+    h.win.VildaDataImportExport.isMainSessionRestorePending = () => h.odtwarza;
+    return h;
+  }
+  it.each([['strona', null], ['powłoka', win => ({ win, visible: true, klirens: null, save: null })]])(
+    '%s: czeka na formularz, a gdy wrócił w nim niezapisany wpis, proponuje zapis', async (_, powloka) => {
+      const h = poOdswiezeniu({ powloka });
+      h.kliknij(); await chwila(1000);
+      expect(h.wynik.wyloguj).not.toHaveBeenCalled();
+      expect(h.tresc()).toContain('Nie można jeszcze potwierdzić zapisu');
+      h.odtwarza = false; h.nowyStan('dirty'); await chwila(300);
+      expect(h.przyciski()).toEqual(['Zapisz i wyloguj się', 'Odrzuć zmiany i wyloguj się', 'Wróć']);
+      expect(h.wynik.wyloguj).not.toHaveBeenCalled();
+    });
+
+  it('bez zmian: szybkie odtworzenie nie pokazuje okna, przy długim okno samo znika; niczego nie wysyła do chmury', async () => {
+    for (const [ms, bylo] of [[300, false], [3000, true]]) {
+      const h = poOdswiezeniu();
+      h.vault.isCloudOnlyMode = () => true;
+      h.win.VildaSync = { syncPush: vi.fn() };
+      h.kliknij(); await chwila(ms);
+      expect(h.okno() !== null).toBe(bylo);
+      h.odtwarza = false; h.nowyStan('saved'); await chwila(300);
+      expect([h.okno(), h.wynik.wyloguj.mock.calls.length, h.win.VildaSync.syncPush.mock.calls.length]).toEqual([null, 1, 0]);
+    }
+  });
+
+  it('odtwarzanie, które się nie kończy, nie zamyka drogi do wylogowania', async () => {
+    const h = poOdswiezeniu();
+    h.kliknij(); await chwila(120_000);
+    expect(h.przyciski()).toEqual(['Wyloguj się mimo to', 'Wróć']);
+    h.nacisnij('Wyloguj się mimo to');
+    expect(h.wynik.wyloguj).toHaveBeenCalledTimes(1);
+  });
+
+  it('bez otwartego pacjenta, po zakończonym odtwarzaniu i przy schowanym formularzu wylogowuje od razu', () => {
+    for (const opcje of [{ pamiec: {} }, { odtwarza: false }, { powloka: win => ({ win, visible: false, klirens: null, save: null }) }]) {
+      const h = poOdswiezeniu(opcje);
+      h.kliknij();
+      expect([h.okno(), h.wynik.wyloguj.mock.calls.length]).toEqual([null, 1]);
+    }
+  });
+
+  it('strona z formularzem dopiero się wczytuje i nie ma jeszcze modułu zapisu: też czeka', async () => {
+    const h = poOdswiezeniu();
+    delete h.win.VildaSaveStatusIndicator; delete h.win.VildaDataImportExport; h.doc.readyState = 'loading';
+    h.kliknij(); await chwila(1000);
+    expect(h.tresc()).toContain('Nie można jeszcze potwierdzić zapisu');
+    h.doc.readyState = 'complete'; h.win.VildaSaveStatusIndicator = h.indicator; h.nowyStan('dirty'); await chwila(300);
+    expect(h.przyciski()).toContain('Zapisz i wyloguj się');
   });
 });
 
@@ -595,6 +671,20 @@ describe('P-WYLOGUJ-PYTANIE — inne niezapisane rzeczy', () => {
     expect(h.wynik.wyloguj).toHaveBeenCalledTimes(1);
     expect(lab.mock.calls.length).toBeGreaterThan(0);
     expect(lab.mock.calls.every(([wylogowanie]) => wylogowanie === true)).toBe(true);
+  });
+
+  it('błąd odczytu jednego okna nie wycisza pozostałych: to okno liczy się jak zmienione', () => {
+    const h = srodowisko({ stan: 'saved' }), zepsute = okno(h, [{}]), zwykle = okno(h, [{}]);
+    const drugie = vi.fn(() => false); zwykle.vildaUnsaved = drugie;
+    zepsute.vildaUnsaved = () => { throw new Error('Fikcyjna awaria okna'); };
+    h.doc.edytory = [zwykle, zepsute];
+    expect(pytaTeraz(h)).toBe(true);
+    expect(drugie).toHaveBeenCalled();
+    // Okno schowane nie jest otwarte, więc jego błąd niczego nie zmienia.
+    zepsute.closest = () => ({});
+    expect(pytaTeraz(h)).toBe(false);
+    h.doc.edytory = [zepsute, zwykle]; drugie.mockReturnValue(true);
+    expect(pytaTeraz(h)).toBe(true);
   });
 
   it('notatka pacjenta sama oznacza niezapisaną treść', () => {

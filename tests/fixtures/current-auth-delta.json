@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "18acfc4222cdd0b5888d68cee340ca185a6953bb4ccf885b37d5c2f08fe7fb8b",
+  "integratedSHA256": "abec996d62f5ecf9b2e8f3b4e007015fc05935d7bd5c3baa9614e608f079c569",
   "changes": [
     {
       "offset": 2607,
@@ -496,6 +496,11 @@
       "offset": 580007,
       "before": "6",
       "after": "3"
+    },
+    {
+      "offset": 592134,
+      "before": "",
+      "after": "  nakladka.vildaUnsaved = function () { return !zamkniete && (zmienione || zapis || niepewne); }; // P-WYLOGUJ-PYTANIE: jak w zamknij()\n"
     },
     {
       "offset": 604880,

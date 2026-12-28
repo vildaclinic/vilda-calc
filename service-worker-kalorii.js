@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.908';
+const SW_VERSION = '1.1.909';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2503,6 +2503,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_growth.js?v=21',
   '/vilda_home_growth.js?v=22',
   '/vilda_home_growth.js?v=23',
+  '/vilda_home_growth.js?v=24',
   '/vilda_home_dialog_history.js?v=1',
   '/vilda_home_dialog_history.js?v=2',
   '/vilda_home_dialog_history.js?v=3',
@@ -3086,6 +3087,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=473',
   '/vilda_chrome.js?v=474',
   '/vilda_chrome.js?v=475',
+  '/vilda_chrome.js?v=476',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -4198,6 +4200,7 @@ const CORE_SHELL_URLS = [
   '/vilda_patient_treatment_ui.js?v=44',
   '/vilda_patient_treatment_ui.js?v=45',
   '/vilda_patient_treatment_ui.js?v=46',
+  '/vilda_patient_treatment_ui.js?v=47',
   '/vilda_patient_treatment_ui.css?v=1',
   '/vilda_patient_treatment_ui.css?v=2',
   '/vilda_patient_treatment_ui.css?v=3',
@@ -4255,6 +4258,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_punkty_karta.js?v=27',
   '/vilda_gh_punkty_karta.js?v=28',
   '/vilda_gh_punkty_karta.js?v=29',
+  '/vilda_gh_punkty_karta.js?v=30',
   '/vilda_gh_wydanie.js?v=1',
   '/vilda_gh_wydanie_karta.js?v=1',
   '/vilda_gh_wydanie_karta.js?v=2',
@@ -4542,6 +4546,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=640',
   '/vilda_auth_ui.js?v=641',
   '/vilda_auth_ui.js?v=642',
+  '/vilda_auth_ui.js?v=643',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -4773,6 +4778,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=376',
   '/vilda_session_bridge.js?v=377',
   '/vilda_session_bridge.js?v=378',
+  '/vilda_session_bridge.js?v=379',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -5811,6 +5817,7 @@ const OPTIONAL_ASSETS = [
   '/obesity_therapy_monitor.js?v=41',
   '/obesity_therapy_monitor.js?v=42',
   '/obesity_therapy_monitor.js?v=43',
+  '/obesity_therapy_monitor.js?v=44',
   '/vilda_cykle_leczenia.js?v=1',
   '/vilda_cykle_leczenia.js?v=2',
   '/vilda_cykle_leczenia.js?v=3',
@@ -6423,6 +6430,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_epicrisis_ui.js?v=36',
   '/vilda_epicrisis_ui.js?v=37',
   '/vilda_epicrisis_ui.js?v=38',
+  '/vilda_epicrisis_ui.js?v=39',
   '/vilda_patient_report.js?v=18',
   '/vilda_patient_report.js?v=19',
   '/vilda_patient_report.js?v=20',
@@ -6610,6 +6618,7 @@ const OPTIONAL_ASSETS = [
   '/gh_therapy_monitor.js?v=84',
   '/gh_therapy_monitor.js?v=85',
   '/gh_therapy_monitor.js?v=86',
+  '/gh_therapy_monitor.js?v=87',
   '/gh_therapy_segments.js?v=4',
   '/gh_therapy_segments.js?v=5',
   '/gh_therapy_segments.js?v=6',
@@ -9360,8 +9369,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-60d38c81eec7.json",
-  "sha256": "60d38c81eec7c475fed760165685780d9cfc812c17fdf0ab7cb63e9b7873fc2f",
+  "url": "/runtime/visit-ui-precache/precache-51bfd6206f95.json",
+  "sha256": "51bfd6206f95986c3b7e98f8ae5b9ea555606ce5abddf209829962de9dd021a0",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9420,8 +9429,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "6c52060e02ab5d263d954ba6ef2664a818fe7bc4267b91be5dc52ccf19919fce"
     },
     {
-      "url": "/vilda_home_growth.js?v=23",
-      "sha256": "8046ea76a066b35fbc0a235dae8f037f2574d967c23921f60ddbca10a042c02f"
+      "url": "/vilda_home_growth.js?v=24",
+      "sha256": "cabd17983759f668f93e477f65925d40e5b717caad4820311ef1914ae52c6655"
     },
     {
       "url": "/vilda_home_growth_views.js?v=9",
@@ -9504,16 +9513,16 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "297494d0e6e61ecde548a36cf8d1d449ca28089432147f40c2bb8989d7151a16"
     },
     {
-      "url": "/vilda_patient_treatment_ui.js?v=46",
-      "sha256": "15f2761b266e35043ec0961f18b65ca2fe6cf8e537cef909caddf8469bfd5d53"
+      "url": "/vilda_patient_treatment_ui.js?v=47",
+      "sha256": "0acf7731851c549e4f484f33b5f57d350358d9fa8bf3b2a06151210faba42a82"
     },
     {
       "url": "/vilda_patient_treatment_ui.css?v=28",
       "sha256": "5fc0be67e8e81c136bf217c4877515f5a4f5e3cf0d3911b61dac7f8066a83e0f"
     },
     {
-      "url": "/vilda_gh_punkty_karta.js?v=29",
-      "sha256": "616c92ebc7b7f15910e0135732f561bc4d4b1a1092a2db9b6cffe805316dd653"
+      "url": "/vilda_gh_punkty_karta.js?v=30",
+      "sha256": "c033d0a9d62e184cb87b36d23a18329423f7704ef103f6036800514a7ee6d261"
     },
     {
       "url": "/vilda_gh_wydanie.js?v=1",

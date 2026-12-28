@@ -70,6 +70,84 @@ test('Gabinet: bez zmian nie pyta; „Wróć” i Escape niczego nie zmieniają,
   await expectSignedOut(page);
 });
 
+// Plan konta potwierdza się dopiero po odpowiedzi usługi, a formularz wraca po odświeżeniu dopiero wtedy.
+// Do tej chwili jest pusty. Test przytrzymuje ten moment, żeby kliknięcie zawsze trafiło przed odtworzeniem.
+async function holdRestore(page) {
+  await page.addInitScript(() => {
+    let real = window.useFictionalPlan;
+    const held = access => {
+      const plan = real(access), state = plan.getDisplayState;
+      plan.getDisplayState = () => window.top.e2eRestore ? state() : 'unknown';
+      return plan;
+    };
+    Object.defineProperty(window, 'useFictionalPlan', { configurable: true, get: () => real && held, set: value => { real = value; } });
+  });
+}
+async function reloadHeld(page) {
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  const frame = await shellFrame(page);
+  await frame.waitForFunction(() => window.VildaDataImportExport?.isMainSessionRestorePending() && window.VildaAuthUI?.isBootReady());
+  await expect(frame.locator('#weight')).toHaveValue('');
+  // Znacznik zapisu powstaje z opóźnieniem, więc przy szybkim odświeżeniu nie zna ostatniego wpisu.
+  await page.evaluate(() => {
+    const key = 'vilda-save-ref-v1', saved = JSON.parse(sessionStorage.getItem(key));
+    sessionStorage.setItem(key, JSON.stringify({ ...saved, dirty: false }));
+  });
+  return frame;
+}
+async function releaseRestore(page) {
+  await page.evaluate(() => {
+    window.e2eRestore = true;
+    for (const view of [window, ...[...document.querySelectorAll('iframe.app-pane')].map(pane => pane.contentWindow)]) {
+      if (view.VildaProAccess) view.useFictionalPlan(view.VildaProAccess).setPlan('pro', '2099-12-31T23:59:59.000Z');
+    }
+  });
+}
+test('Wpis i natychmiastowe odświeżenie: „Wyloguj się” przed powrotem formularza czeka na niego i proponuje zapis', async ({ page }) => {
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  const { frame } = await openVisit(page);
+  await holdRestore(page);
+  await frame.locator('#weight').click({ clickCount: 3 });
+  await page.keyboard.type(TYPED);
+  await reloadHeld(page);
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaMainSessionV1'))).toContain('31.5');
+  await clickSignOut(page);
+  const question = signOutQuestion(page);
+  await expect(question).toHaveAccessibleName('Nie można jeszcze potwierdzić zapisu');
+  expect(await unlocked(page)).toBe(true);
+  await releaseRestore(page);
+  await expect(question).toHaveAccessibleName('Zapisać zmiany przed wylogowaniem?', { timeout: 30_000 });
+  expect(await unlocked(page)).toBe(true);
+  await question.getByRole('button', { name: SAVE }).click();
+  await expectSignedOut(page);
+  expect(await savedWeights(page)).toEqual([31.5]);
+});
+
+test('Odświeżenie bez zmian: „Wróć” działa, a gdy formularz wraca bez zmian, okno znika i wylogowuje samo', async ({ page }) => {
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  await openVisit(page);
+  await holdRestore(page);
+  await reloadHeld(page);
+  await clickSignOut(page);
+  const question = signOutQuestion(page);
+  await expect(question).toHaveAccessibleName('Nie można jeszcze potwierdzić zapisu');
+  await question.getByRole('button', { name: 'Wróć', exact: true }).click();
+  await expect(question).toHaveCount(0);
+  expect(await unlocked(page)).toBe(true);
+  await clickSignOut(page);
+  await expect(question).toHaveAccessibleName('Nie można jeszcze potwierdzić zapisu');
+  // Od tej chwili żadne inne pytanie nie może się pojawić.
+  await page.evaluate(() => new MutationObserver(() => {
+    const name = document.querySelector('[data-vilda-sign-out] [role="dialog"]')?.getAttribute('aria-label');
+    if (name && name !== 'Nie można jeszcze potwierdzić zapisu') sessionStorage.setItem('__e2eAsked', name);
+  }).observe(document.body, { childList: true, subtree: true }));
+  await releaseRestore(page);
+  await expectSignedOut(page);
+  expect(await page.evaluate(() => sessionStorage.getItem('__e2eAsked'))).toBeNull();
+  expect(await savedWeights(page)).toEqual([SAVED]);
+});
+
 test('Podwójne kliknięcie „Wyloguj się” zostawia pytanie na ekranie', async ({ page }) => {
   const { frame } = await openVisit(page);
   await typeWeight(page, frame);
