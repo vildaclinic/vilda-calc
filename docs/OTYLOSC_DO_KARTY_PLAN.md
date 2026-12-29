@@ -1878,6 +1878,9 @@ ChPL (Z10). Na pytanie prawne z DO2 (d) odpowiada prawnik albo właściciel.
   (nic się nie zmienia, ale nie zwalnia się miejsce na nowy plik) albo usunąć opisaną migracją. Propozycja: zostawić,
   jak w GH (`AGENTS.md` § 6). **Przyjęta 2026-12-16 według propozycji** w punktach (b)–(e); punkt (a) to potwierdzenia
   właściciela w trzech momentach wdrożenia.
+  **2026-12-29 właściciel potwierdził stan docelowy: „tak, w DocPro zostają tylko „Zalecenia” bez zapisu”** (pytanie zadane, bo
+  docelowo w DocPro ma nie być głównego formularza). „Zalecenia” przy Włączeniu wchodzą też do Karty (etap 7b). Gdy
+  formularz DocPro zniknie, „Zalecenia” dostaną własne pola na dane pacjenta — do makiety w tamtej pracy. Terminy 8a i 8b bez zmian.
 - **DO12** — kolejność prac: czy otyłość idzie równolegle z etapem 5b GH i czy bisfosfoniany czekają do 8a tego planu
   (propozycja: tak w obu sprawach). **Przyjęta 2026-12-15:** tak w obu sprawach.
 - **DO13** — kolejność wpisów z tą samą datą (zmiana kliniczna). Cel: przy zmianie leku jednego dnia najpierw kończy
