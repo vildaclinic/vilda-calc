@@ -153,7 +153,7 @@ test('Lab wczytany w tle przywraca sesję raz po „Dodaj wyniki badań”, nawe
     }))).toEqual({ hasScript: false, unlocked: false, calls: [] });
     release();
     await lab.waitForFunction(() => window.VildaAuthUI?.isBootReady(), null, { timeout: 30_000 });
-    await expect(lab.getByText('Kto się loguje?', { exact: true })).toBeHidden();
+    await expect(lab.getByText('Wybierz profil', { exact: true })).toBeHidden();
     // Sejf już odblokowany, a skrypt sprawdzający plan jeszcze nie dotarł.
     expect(await lab.evaluate(() => !window.VildaGrowthMode && !!window.VildaSession.getPendingAuthLoad())).toBe(true);
     // Powłoka może czekać z przełączeniem zakładki do zdarzenia load.

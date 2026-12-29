@@ -235,9 +235,8 @@ test('Gość w aplikacji widzi od razu kartę planu PRO', async ({ page }) => {
   await page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).first().click();
   const wGoscia = strona => strona.waitForFunction(() => window.VildaGuestMode === true && !document.documentElement.classList.contains('vilda-auth-locked'));
   await wGoscia(page);
-  // Panel Startu pyta o to samo w swoim oknie.
+  // Panel Startu nie pyta drugi raz.
   const start = await shellFrame(page);
-  await start.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).click();
   await wGoscia(start);
   await wybierzZMenu(page);
   // Panel gościa nie wczytuje sejfu, więc nie ma na co czekać poza samą stroną.

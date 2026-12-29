@@ -105,8 +105,8 @@ for (const legacy of [false, true]) {
     try {
       const target = await restoredProfile.newPage();
       await start(target);
-      await target.getByRole('button', { name: /Opcje dodatkowe/ }).click();
-      await target.getByRole('button', { name: 'Odtwórz konto z pliku kopii (.wiw)' }).click();
+      await target.getByRole('button', { name: 'Mam już konto', exact: true }).click();
+      await target.getByRole('button', { name: /^Odtwórz konto z pliku kopii/ }).click();
       const screen = target.locator('.vilda-auth-restore');
       await screen.locator('input[type=file]').setInputFiles(files['vault-backup']);
       await expect(screen).toContainText('Podaj hasło, aby sprawdzić');
@@ -125,6 +125,10 @@ for (const legacy of [false, true]) {
       await confirmDialog(target, restore, accountDate, true);
       await expect(screen).toContainText('Konto odtworzone');
       expect(await patients(target)).toEqual([[patientName, [27, 26]]]);
+      // Przycisk prowadzi do aplikacji, a nie z powrotem na listę kont.
+      await screen.getByRole('button', { name: 'Przejdź do aplikacji', exact: true }).click();
+      await expect(target.locator('#vilda-auth-ui-root')).toBeHidden();
+      expect(await target.evaluate(() => window.VildaVault.isUnlocked())).toBe(true);
     } finally { await restoredProfile.close(); }
 
     const other = await browser.newContext(profile);
