@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.939';
+const SW_VERSION = '1.1.940';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -101,6 +101,8 @@ const CORE_SHELL_URLS = [
   // P-POWLOKA-DOMYSLNA: index.html sends bare visits to app.html#/start, so the shell document is required too.
   '/app.html',
   '/inter-font.css?v=1',
+  '/inline_o_aplikacji_00.css?v=2',
+  '/o-aplikacji.js?v=1',
   '/vilda_clinical_crypto.js?v=1',
   '/vilda_clinical_crypto.js?v=2',
   '/vilda_patient_checkpoint_store.js?v=1',
@@ -7297,6 +7299,7 @@ const OPTIONAL_ASSETS = [
   '/inline_notatki_00.css?v=2',
   '/inline_notatki_00.css?v=3',
   '/inline_o_aplikacji_00.css?v=1',
+  '/o-aplikacji/rozmowa.webp',
   '/inline_polityka_prywatnosci_00.css?v=1',
   '/inline_polityka_prywatnosci_00.css?v=2',
   '/inline_przelicznik_jednostek_00.css?v=1',
@@ -9477,8 +9480,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-29fbd253ddd1.json",
-  "sha256": "29fbd253ddd152e747f5c4bd5651e49185f683fd8e0734e9c82828c2fb30d566",
+  "url": "/runtime/visit-ui-precache/precache-6c126b435b9a.json",
+  "sha256": "6c126b435b9a2454cfdaef7fed05178218927cbf23d0798d172d0e0539fbe28f",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9791,6 +9794,14 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     {
       "url": "/vilda_wejscie.css?v=4",
       "sha256": "5be3fd7b113f87c12a6184ba3f276491df30cf1e66c7d6b71998c8526fc70298"
+    },
+    {
+      "url": "/inline_o_aplikacji_00.css?v=2",
+      "sha256": "9d4421eec0a9e066b1a1a80936ac72dfb9d22995762639e3c2d93c1381044f48"
+    },
+    {
+      "url": "/o-aplikacji.js?v=1",
+      "sha256": "3273e0b9a00d5f889f947c23d67edf63eff331717a43ca533882096eea1d5e09"
     }
   ]
 });
@@ -9908,6 +9919,8 @@ function createClinicalWorkspacePrecacheState(config = CLINICAL_WORKSPACE_PRECAC
 function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShellCaches = []) {
   const types = new Map([
     ['/inter-font.css', 'text/css; charset=utf-8'],
+    ['/inline_o_aplikacji_00.css', 'text/css; charset=utf-8'],
+    ['/o-aplikacji.js', 'text/javascript; charset=utf-8'],
     ['/vilda_ui_intents.js', 'text/javascript; charset=utf-8'],
     ['/vilda_przerwana_praca.js', 'text/javascript; charset=utf-8'],
     ['/vilda_clear_recovery.js', 'text/javascript; charset=utf-8'],
