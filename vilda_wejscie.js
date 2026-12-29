@@ -1,6 +1,6 @@
-/* P-NOWE-WEJSCIE: nowe ekrany wejscia za wylacznikiem, domyslnie WYLACZONE.
-   Wlacznik jest osobny dla przegladarki: localStorage „vilda-nowe-wejscie” = „1”. Adres z „?nowe-wejscie=1” go wlacza,
-   „?nowe-wejscie=0” wylacza. Wylaczony: modul nie dodaje klas, nasluchow, zadan ani zapisow, a haki w vilda_auth_ui.js
+/* P-NOWE-WEJSCIE: nowe ekrany wejscia, domyslnie WLACZONE.
+   Powrot do poprzednich ekranow jest osobny dla przegladarki: adres z „?nowe-wejscie=0” zapisuje localStorage
+   „vilda-nowe-wejscie” = „0”, „?nowe-wejscie=1” usuwa ten zapis. Po powrocie do poprzednich: modul nie dodaje klas, nasluchow, zadan ani zapisow, a haki w vilda_auth_ui.js
    (`i.VildaWejscie?.…`) trafiaja w brakujace metody i dziala dotychczasowy kod.
    Modul rysuje ekrany i teksty. Logowanie, zakladanie konta i odtwarzanie wykonuja funkcje vilda_auth_ui.js,
    przekazane przez podlacz(). Tego pliku trzeba uzyc PRZED vilda_auth_ui.js: klasa na <html> musi byc ustawiona,
@@ -16,13 +16,13 @@
     try {
       const adres = new URL(w.location.href), wybor = adres.searchParams.get(KLUCZ.slice(6));
       if (wybor === '1' || wybor === '0') {
-        if (wybor === '1') w.localStorage.setItem(KLUCZ, '1');
+        if (wybor === '0') w.localStorage.setItem(KLUCZ, '0');
         else w.localStorage.removeItem(KLUCZ);
         adres.searchParams.delete(KLUCZ.slice(6));
         w.history.replaceState(w.history.state, '', adres);
       }
-      return w.localStorage.getItem(KLUCZ) === '1';
-    } catch { return false; }
+      return w.localStorage.getItem(KLUCZ) !== '0';
+    } catch { return true; }
   }
   if (!wlaczone()) {
     w.VildaWejscie = Object.freeze({ on: () => false });
@@ -59,6 +59,23 @@
       d.body.appendChild(okno);
     };
     d.head.appendChild(skrypt);
+  }
+
+  // Wejscie bez konta w powloce (app.html) dotyczy tez otwartych juz ramek: inaczej ten sam ekran startu pokazalby sie drugi raz.
+  let goscPoStarcie = false;
+  const ekranStartu = () => d.querySelector('#vilda-auth-ui-root :is(.vilda-auth-startup, .vilda-auth-picker)');
+  function goscZPowloki() {
+    try {
+      if (w.parent === w) return;
+      const powloka = w.parent.document;
+      const wejdz = zdarzenie => {
+        if (zdarzenie.detail?.guest !== true || w.VildaAuthUI?.isGuestMode?.() || api.sejf()?.isUnlocked?.() || !zaakceptowany()) return;
+        if (ekranStartu()) api.wejdzJakoGosc();
+        else goscPoStarcie = w.VildaAuthUI?.isBootReady?.() !== true; // ramka dopiero startuje: ekran moze sie zaraz pokazac
+      };
+      powloka.addEventListener('vilda:guest-mode-changed', wejdz);
+      w.addEventListener('pagehide', () => powloka.removeEventListener('vilda:guest-mode-changed', wejdz), { once: true });
+    } catch { /* ramka z innej domeny: bez wspolnego wejscia */ }
   }
 
   // ---- Budowanie ekranow -----------------------------------------------------------------------------------------
@@ -214,7 +231,7 @@
   }
   /** Tekst bledu albo pusty napis. Akceptacja zapisana przed utworzeniem konta. */
   function sprawdzZgode() {
-    if (!zgodaKonta?.pole.checked) return 'Aby założyć konto, zaakceptuj regulamin.';
+    if (!zgodaKonta?.pole.checked) { zgodaKonta?.pole.focus(); return 'Aby założyć konto, zaakceptuj regulamin.'; }
     zaakceptuj();
     return '';
   }
@@ -380,8 +397,11 @@
         : ekran.querySelector('.vilda-auth-recovery-key') || rodzaj === 'recovery' ? 'klucz.svg'
           : ekran.classList.contains('vilda-wejscie-gosc') || rodzaj === 'restore' ? 'tarcza.svg' : 'urzadzenia.svg';
       const obraz = el('img', { loading: 'lazy', src: 'wejscie/' + plik, alt: '', decoding: 'async' });
-      obraz.addEventListener('error', () => obraz.remove());
-      nakladka.append(el('figure', { class: 'vilda-wejscie-obraz' }, [obraz, zdjecie ? el('figcaption', { text: 'Ilustracja wygenerowana przez AI' }) : null]));
+      const podpis = zdjecie ? el('figcaption', { text: 'Ilustracja wygenerowana przez AI' }) : null;
+      obraz.addEventListener('error', () => { obraz.remove(); podpis?.remove(); });
+      // Grafik nie ma w precache: bez sieci zostaje samo tlo, bez zapytania skazanego na blad.
+      const bezSieci = w.navigator?.onLine === false;
+      nakladka.append(el('figure', { class: 'vilda-wejscie-obraz' }, bezSieci ? [] : [obraz, podpis]));
     }
     nakladka.append(el('footer', { class: 'vilda-wejscie-stopka' }, [
       odnosnik('Regulamin', 'regulamin.html'), odnosnik('Prywatność', 'polityka-prywatnosci.html'),
@@ -391,6 +411,10 @@
 
   /** Kazdy ekran od gory i z fokusem na tytule; ekran z polem ustawia fokus sam chwile pozniej. */
   function pokazano(nakladka) {
+    if (goscPoStarcie && ekranStartu()) {
+      goscPoStarcie = false;
+      w.setTimeout(() => { if (ekranStartu() && !api.sejf()?.isUnlocked?.()) api.wejdzJakoGosc(); }, 0);
+    }
     if (!nakladka.classList.contains('vilda-wejscie')) return;
     const tytulEkranu = nakladka.querySelector('.vilda-auth-title');
     if (nakladka.parentNode) nakladka.parentNode.scrollTop = 0;
@@ -406,7 +430,7 @@
   });
 
   w.VildaWejscie = Object.freeze({
-    on: () => true, podlacz(funkcje) { api = funkcje; dolaczRegulamin(); obserwujSejf(); }, t: klucz => TEKSTY[klucz],
+    on: () => true, podlacz(funkcje) { api = funkcje; dolaczRegulamin(); obserwujSejf(); goscZPowloki(); }, t: klucz => TEKSTY[klucz],
     powitanie, gosc, zgodaKrok1, sprawdzZgode, krok3, tekst4, aktywujPro, ozdoba, pokazano
   });
   d.addEventListener('vildaProAccessChanged', poZmianiePlanu);

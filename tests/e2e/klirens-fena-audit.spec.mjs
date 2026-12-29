@@ -2,6 +2,10 @@ import { withKlirensPatient } from '../support/klirens-synthetic-patient.mjs';
 import { expect, test } from '@playwright/test';
 import { readVisibleSavedHistory } from '../support/klirens-saved-history.mjs';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // Wyłącznie fikcyjne stężenia. Prawdziwy sejf pozostaje zamknięty. Zapis
 // przechodzi przez produkcyjny kolektor i sanitizery, z adapterem w pamięci.
