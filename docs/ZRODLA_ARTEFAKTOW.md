@@ -7560,3 +7560,13 @@ wyłącznie z migawki. Wiek kostny tej wizyty liczy teraz `boneAgeForChart` w `v
 migawki (pole `boneAgeMonths`), z tej samej reguły P-WIEK-KOSTNY-ODCZYT. Reguła, wartości i zapis bez zmian.
 Test granicy: `centile-live-render-adapter.spec.mjs`; pole migawki: `centile-live-data.test.mjs`.
 `header-patient-status-offline.spec.mjs` porównuje sesję ze starszym wydaniem i zna teraz końcówkę klucza obliczeń z #1420.
+
+## Zapis czeka na potwierdzenie serwera (P-WYSLANIE-POTWIERDZONE, 2026-12-28)
+
+`vilda_session_bridge.js`, `vilda_unsaved_guard.js`, `vilda_chrome.js`, `vilda_shell.js`, `vilda_pro_access.js`
+i `vilda_auth_ui.js` (`Gsz_serwer`) zmieniono wprost w czytelnym źródle. Zasady i granice:
+`docs/clinical/ALGORITHMS.md`. `vilda_sync.js`, `vilda_epoch_sync.js` i `vilda_vault.js` bez zmian: potwierdzenie zgłasza istniejące
+wywołanie `beginCloudPublication()`.
+
+**Odtworzenie.** Warstwa `tests/fixtures/session-publication-source-delta.json` (`transformSource` z `tools/source-byte-delta.mjs`)
+odtwarza `vilda_sync_integration.js` w obu kierunkach. Sprawdza to `tests/unit/wyslanie-potwierdzone.test.mjs`.

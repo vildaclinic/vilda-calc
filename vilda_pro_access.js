@@ -272,7 +272,14 @@ function ensureEntitled(expectedSlot){
   }
   return task.done.then(ok=>ok && T() && (expectedSlot==null || expectedSlot===confirmed.slot));
 }
-function serverAllowed(){try{return r.VildaSyncIntegration?.serverContactAllowed?.()!==false;}catch{return false;}}
+// A page marked vilda-sync-on-demand may reach the server only after its session bridge has
+// attached the sync modules (PRO). Before that it must not check a plan on its own.
+function serverAllowed(){
+  try{
+    const sync=r.VildaSyncIntegration;
+    return sync?sync.serverContactAllowed?.()!==false:!r.document?.querySelector?.('meta[name="vilda-sync-on-demand"]');
+  }catch{return false;}
+}
 // Only the shell and its own same-origin panes participate. No bearer,
 // patient data or pending decision leaves this group of documents.
 function shellWindow(){

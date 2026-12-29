@@ -1,0 +1,369 @@
+// P-WYSLANIE-POTWIERDZONE (docs/clinical/ALGORITHMS.md): w trybach, które trzymają konto tylko w karcie
+// przeglądarki, zapis jest pamiętany do potwierdzenia przez serwer. Prawdziwe vilda_session_bridge.js,
+// vilda_sync_integration.js i vilda_unsaved_guard.js; sejf, serwer i dokument to atrapy. Dane fikcyjne.
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
+import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { transformSource } from '../../tools/source-byte-delta.mjs';
+import { priorSyncImportSource } from '../../tools/sync-import-source-delta.mjs';
+
+const tick = ms => vi.advanceTimersByTimeAsync(ms);
+const PREFIX = 'vilda-session-unsent-v1:';
+const magazyn = mapa => ({ key: i => [...mapa.keys()][i] ?? null, get length() { return mapa.size; },
+  getItem: k => mapa.get(k) ?? null, setItem: (k, v) => mapa.set(k, String(v)), removeItem: k => mapa.delete(k) });
+
+// Jedna strona karty przeglądarki. `sesja` to wspólne dla jej stron sessionStorage.
+function strona({ tryb = 'cloud-only', plik = 'app.html', sesja = new Map(), rodzic = null, synchronizacja = true, wlaczona = true, konto = 'konto-A', pro = true, nawigacja = false } = {}) {
+  const nasluchy = {}, zdarzenia = new EventTarget(), doc = new EventTarget(), lokalne = new Map(wlaczona ? [['vilda-sync-enabled-v1', 'true']] : []);
+  const stan = { konto: null, sesja: 0, pro }, nawigacje = new EventTarget();
+  const on = nazwa => fn => { (nasluchy[nazwa] ||= []).push(fn); };
+  const emituj = (nazwa, zdarzenie) => (nasluchy[nazwa] || []).forEach(fn => fn(zdarzenie));
+  const vault = {
+    getCurrentUser: () => stan.konto ? { userId: stan.konto } : null, isUnlocked: () => !!stan.konto,
+    isCloudOnlyMode: () => tryb === 'cloud-only', isEphemeralMode: () => tryb === 'ephemeral', isCloudOnlyAdapterActive: () => false,
+    canWarmStartCloudOnly: async () => true, epochSyncRequired: () => false,
+    selectPatientClinicalRoute: () => ({ mode: 'legacy', writeAvailable: false }), preparePatientClinicalRoute: async () => ({ mode: 'legacy' }),
+    captureSyncOperationSession: () => stan.sesja, assertSyncOperationSession: s => { if (s !== stan.sesja) throw Error('session'); return true; },
+    onPatientSaved: on('saved'), onPatientDeleted: on('deleted'), onPatientNoteChanged: on('note'), onNoteChanged: on('library'),
+    onPatientListChanged: on('list'), onUnlock: on('unlock'), onLock: on('lock'),
+  };
+  const serwer = vi.fn(async () => ({ action: 'uploaded' }));
+  const VildaSync = {
+    async syncPush() {
+      const potwierdz = win.VildaSyncIntegration.beginCloudPublication?.();
+      const wynik = await serwer(); potwierdz?.(); return wynik;
+    },
+    async syncPull() { const wynik = { action: 'up-to-date' }; emituj('complete', { operation: 'pull', result: wynik }); return wynik; },
+    syncFull: async () => ({}), isEventLogEnabled: () => false, onSyncStart() {}, onSyncComplete: on('complete'), onSyncError: on('error'),
+  };
+  doc.hidden = false; doc.readyState = 'complete';
+  doc.documentElement = { classList: { contains: () => true } };
+  doc.querySelector = () => null; doc.querySelectorAll = () => []; doc.getElementById = () => null;
+  doc.createElement = typ => ({ typ, addEventListener() {}, remove() {} });
+  doc.head = { dolaczone: [], appendChild(el) { this.dolaczone.push((el.src || el.href || '').split('?')[0]); } };
+  const win = {
+    document: doc, VildaVault: vault, location: { pathname: '/' + plik, origin: 'https://aplikacja.test', href: 'https://aplikacja.test/' + plik }, navigator: { onLine: true }, localStorage: magazyn(lokalne), sessionStorage: magazyn(sesja),
+    setTimeout, clearTimeout, setInterval, clearInterval, CustomEvent,
+    addEventListener: zdarzenia.addEventListener.bind(zdarzenia), removeEventListener: zdarzenia.removeEventListener.bind(zdarzenia),
+  };
+  win.VildaProAccess = { hasAccess: () => stan.pro, isRenewing: () => false };
+  if (nawigacja) win.navigation = nawigacje;
+  win.parent = rodzic || win; win.top = rodzic || win; win.self = win.window = win;
+  if (synchronizacja) win.VildaSync = VildaSync;
+  loadBrowserScript('vilda_session_bridge.js', win);
+  if (synchronizacja) loadBrowserScript('vilda_sync_integration.js', win);
+  const odblokuj = () => { stan.konto = konto; stan.sesja++; emituj('unlock', {}); };
+  odblokuj();
+  const dolacz = () => { win.VildaSync = VildaSync; loadBrowserScript('vilda_sync_integration.js', win); };
+  return { win, sesja, serwer, emituj, vault, odblokuj, VildaSync, dolacz,
+    ustawPlan: wartosc => { stan.pro = wartosc; doc.dispatchEvent(new Event('vildaProAccessChanged')); },
+    // Zamknięcie albo odświeżenie karty: czy przeglądarka zapyta „Opuścić stronę?”.
+    zamknij: () => !zdarzenia.dispatchEvent(new Event('beforeunload', { cancelable: true })),
+    przejdz: (url, reszta = {}) => nawigacje.dispatchEvent(Object.assign(new Event('navigate'), { navigationType: 'push', destination: { url, sameDocument: false }, ...reszta })),
+    zablokuj: () => { stan.konto = null; stan.sesja++; emituj('lock'); },
+    czeka: () => win.VildaSession.hasUnsentChanges(), slady: () => [...sesja.keys()].filter(k => k.startsWith(PREFIX)) };
+}
+
+beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-28T10:00:00Z')); });
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
+
+describe('pamięć o zapisie do potwierdzonego wysłania', () => {
+  it.each(['cloud-only', 'ephemeral'])('tryb %s: zapis, korekta, usunięcie, notatka i zmiana listy czekają na potwierdzenie', async tryb => {
+    for (const [nazwa, zdarzenie] of [['saved', {}], ['deleted', {}], ['note', { action: 'save' }], ['note', { action: 'delete' }], ['library', { action: 'save' }], ['list', {}]]) {
+      const s = strona({ tryb }); await tick(100);
+      expect(s.czeka()).toBe(false);
+      s.emituj(nazwa, zdarzenie);
+      expect([nazwa, s.czeka()]).toEqual([nazwa, true]);
+      await tick(5000);
+      expect([nazwa, s.czeka(), s.serwer.mock.calls.length > 0, s.slady()]).toEqual([nazwa, false, true, []]);
+    }
+  });
+
+  it('zmiana tylko w karcie przeglądarki wychodzi po kilku sekundach, a na „Komputerze prywatnym” jak dotąd po minucie', async () => {
+    const chmura = strona(); await tick(100); chmura.emituj('saved', {}); await tick(3500);
+    expect(chmura.serwer).toHaveBeenCalledTimes(1);
+    const prywatny = strona({ tryb: 'local' }); await tick(2000); prywatny.emituj('saved', {}); await tick(50_000);
+    expect([prywatny.serwer.mock.calls.length, prywatny.czeka(), prywatny.slady()]).toEqual([0, false, []]);
+    await tick(15_000); expect(prywatny.serwer).toHaveBeenCalledTimes(1);
+  });
+
+  it('„Zaloguj jednorazowo” nie włącza synchronizacji w przeglądarce, a zmiana i tak wychodzi sama', async () => {
+    for (const nazwa of ['saved', 'deleted', 'note', 'library', 'list']) {
+      const s = strona({ tryb: 'ephemeral', wlaczona: false }); await tick(100);
+      s.emituj(nazwa, { action: 'save' }); await tick(4000);
+      expect([nazwa, s.serwer.mock.calls.length, s.czeka(), s.slady()]).toEqual([nazwa, 1, false, []]);
+      s.emituj(nazwa, { action: 'merge' }); await tick(5000); expect(s.serwer).toHaveBeenCalledTimes(1);
+    }
+    const prywatny = strona({ tryb: 'local', wlaczona: false }); await tick(100); prywatny.emituj('saved', {}); await tick(120_000);
+    expect(prywatny.serwer).not.toHaveBeenCalled();
+  });
+
+  it('synchronizacja dołączona po zmianie wysyła ją także wtedy, gdy pierwsze pobranie się nie uda', async () => {
+    const lab = strona({ plik: 'przelicznik-jednostek.html', synchronizacja: false }); await tick(10);
+    lab.VildaSync.syncPull = async () => { throw Error('503'); };
+    lab.emituj('note', { action: 'save' }); lab.dolacz(); await tick(4000);
+    expect([lab.serwer.mock.calls.length, lab.czeka()]).toEqual([1, false]);
+  });
+
+  it('dane pobrane z chmury nie są zmianą do wysłania', async () => {
+    const s = strona(); await tick(100);
+    s.emituj('note', { action: 'merge' }); s.emituj('list', { action: 'merge' });
+    expect(s.czeka()).toBe(false);
+  });
+
+  it('zmiana zapisana w trakcie wysyłania zostaje niepotwierdzona do następnego wysłania', async () => {
+    const s = strona(), koniec = []; await tick(100);
+    s.serwer.mockImplementation(() => new Promise(resolve => { koniec.push(resolve); }));
+    s.emituj('saved', {}); await tick(3500); expect(koniec).toHaveLength(1);
+    s.emituj('saved', {}); await tick(10); koniec[0]({ action: 'uploaded' }); await tick(1);
+    expect([s.czeka(), s.slady()]).toEqual([true, [PREFIX + 'app.html']]);
+    koniec[1]({ action: 'uploaded' }); await tick(1); expect([s.czeka(), s.slady()]).toEqual([false, []]);
+  });
+
+  it('brak sieci: zmiana czeka i wychodzi po pierwszym udanym pobraniu', async () => {
+    const s = strona(); await tick(100);
+    s.serwer.mockRejectedValue(Error('offline')); s.emituj('saved', {}); await tick(120_000);
+    expect(s.czeka()).toBe(true);
+    s.serwer.mockResolvedValue({ action: 'uploaded' }); await s.VildaSync.syncPull(); await tick(3000);
+    expect(s.czeka()).toBe(false);
+  });
+
+  it('zapamiętany jest wyłącznie identyfikator konta; blokada i wylogowanie kasują ślad, a spóźnione potwierdzenie niczego nie zmienia', async () => {
+    const s = strona(); await tick(100); let koniec;
+    s.serwer.mockImplementationOnce(() => new Promise(resolve => { koniec = resolve; }));
+    s.emituj('saved', { patientId: 'fikcyjna-karta' }); expect([...s.sesja]).toEqual([[PREFIX + 'app.html', 'konto-A']]);
+    await tick(3500); s.zablokuj();
+    expect([s.czeka(), [...s.sesja]]).toEqual([false, []]);
+    s.odblokuj(); expect(s.czeka()).toBe(false); s.emituj('saved', {});
+    koniec({ action: 'uploaded' }); await tick(1); expect(s.czeka()).toBe(true);
+  });
+});
+
+describe('odświeżenie strony i inne strony tej karty', () => {
+  it('po odświeżeniu strona pamięta o zmianie i wysyła ją zaraz po pobraniu', async () => {
+    const przed = strona(); await tick(100); przed.serwer.mockRejectedValue(Error('offline')); przed.emituj('saved', {});
+    vi.clearAllTimers();
+    const po = strona({ sesja: przed.sesja }); expect(po.czeka()).toBe(true);
+    await tick(5000); expect([po.serwer.mock.calls.length > 0, po.czeka(), po.slady()]).toEqual([true, false, []]);
+  });
+
+  it('strona główna przejmuje też zapis z panelu, który jeszcze się nie otworzył; panel przejmuje tylko swój', () => {
+    const sesja = new Map([[PREFIX + 'przelicznik-jednostek.html', 'konto-A'], ['inny', '1']]), glowna = { VildaShell: {} };
+    expect(strona({ sesja, plik: 'terminarz.html', rodzic: glowna }).czeka()).toBe(false);
+    expect(sesja.has(PREFIX + 'przelicznik-jednostek.html')).toBe(true);
+    const powloka = strona({ sesja });
+    expect([powloka.czeka(), powloka.slady(), sesja.get('inny')]).toEqual([true, [PREFIX + 'app.html'], '1']);
+  });
+
+  it('udane pobranie na stronie głównej wznawia zaległą wysyłkę w panelu, który sam nie pobiera', async () => {
+    const glowna = strona(), panel = strona({ sesja: glowna.sesja, plik: 'index.html', rodzic: glowna.win }), pobierz = glowna.VildaSync.syncPull;
+    glowna.win.VildaShell = {}; glowna.win.document.querySelectorAll = () => [{ contentWindow: panel.win }];
+    glowna.VildaSync.syncPull = panel.VildaSync.syncPull = async () => { throw Error('offline'); };
+    await tick(100); panel.serwer.mockRejectedValue(Error('offline')); panel.emituj('saved', {}); await tick(60_000);
+    // Seria ponowień panelu się skończyła, a własnego zegara panel nie ma.
+    panel.serwer.mockClear(); panel.serwer.mockResolvedValue({ action: 'uploaded' }); await tick(60_000);
+    expect([panel.serwer.mock.calls.length, panel.czeka()]).toEqual([0, true]);
+    await pobierz(); await tick(3000);
+    expect([panel.serwer.mock.calls.length, panel.czeka()]).toEqual([1, false]);
+  });
+
+  it('blokada strony głównej usuwa też ślad panelu, którego już nie ma; panel usuwa tylko swój', () => {
+    const sesja = new Map(), glowna = strona({ sesja }), panel = strona({ sesja, plik: 'terminarz.html', rodzic: { VildaShell: {} } });
+    sesja.set(PREFIX + 'steroidy.html', 'konto-A'); sesja.set('inny', '1');
+    panel.zablokuj(); expect(sesja.has(PREFIX + 'steroidy.html')).toBe(true);
+    glowna.zablokuj(); expect([...sesja]).toEqual([['inny', '1']]);
+  });
+
+  it('ślad po innym koncie nie oznacza zmiany i znika', () => {
+    const s = strona({ sesja: new Map([[PREFIX + 'app.html', 'konto-B']]) });
+    expect([s.czeka(), s.slady()]).toEqual([false, []]);
+  });
+
+  it('strona narzędzia bez modułów synchronizacji pobiera je przy pierwszej zmianie, tylko w tych trybach', async () => {
+    const lab = strona({ plik: 'przelicznik-jednostek.html', synchronizacja: false }); await tick(10);
+    expect(lab.win.document.head.dolaczone).not.toContain('vilda_epoch_sync.js');
+    lab.emituj('note', { action: 'save' }); await tick(10);
+    expect(lab.win.document.head.dolaczone).toContain('vilda_epoch_sync.js');
+    const prywatny = strona({ plik: 'przelicznik-jednostek.html', synchronizacja: false, tryb: 'local' }); prywatny.emituj('note', { action: 'save' }); await tick(10);
+    expect(prywatny.win.document.head.dolaczone).not.toContain('vilda_epoch_sync.js');
+  });
+
+  it('każda strona, która dołącza synchronizację, może połączyć się z serwerem', () => {
+    const czytaj = plik => readFileSync(new URL('../../' + plik, import.meta.url), 'utf8');
+    for (const plik of ['przelicznik-jednostek.html', 'steroidy.html', 'homa-ir.html', 'cukrzyca.html', 'kalkulator-gh.html']) {
+      const polaczenia = czytaj(plik).match(/connect-src([^;]*);/)[1];
+      for (const adres of ['https://sync.vildasync.com', 'https://vilda-sync.maciej-4b9.workers.dev']) expect(polaczenia, plik).toContain(adres);
+    }
+  });
+});
+
+// Decyzja właściciela z 28.12.2026: nowe zachowanie dotyczy tylko PRO.
+describe('konto bez PRO działa jak dotąd', () => {
+  it('„Komputer w pracy”: zmiana czeka na zwykły termin, bez śladu, bez pytania i bez ostrzeżenia', async () => {
+    const s = strona({ pro: false }); await tick(100); s.emituj('saved', {});
+    expect([s.czeka(), s.slady(), s.zamknij(), s.win.VildaSession.getUnsentWindows()]).toEqual([false, [], false, []]);
+    await tick(50_000); expect(s.serwer).not.toHaveBeenCalled();
+    await tick(15_000); expect(s.serwer).toHaveBeenCalledTimes(1);
+  });
+  it('„Zaloguj jednorazowo” bez włączonej synchronizacji niczego nie wysyła', async () => {
+    const s = strona({ pro: false, tryb: 'ephemeral', wlaczona: false }); await tick(100);
+    for (const nazwa of ['saved', 'deleted', 'note', 'library', 'list']) s.emituj(nazwa, { action: 'save' });
+    await tick(120_000); expect([s.serwer.mock.calls.length, s.czeka(), s.slady()]).toEqual([0, false, []]);
+  });
+  it('panel narzędzia nie dołącza synchronizacji, także na żądanie okna wylogowania', async () => {
+    const lab = strona({ pro: false, plik: 'przelicznik-jednostek.html', synchronizacja: false }); await tick(10);
+    lab.emituj('note', { action: 'save' }); await lab.win.VildaSession.ensureSyncLoaded(); await tick(10);
+    expect(lab.win.document.head.dolaczone).not.toContain('vilda_epoch_sync.js');
+  });
+  it('brak modułu planu albo jego błąd nie włącza nowego zachowania', async () => {
+    const s = strona(); await tick(100);
+    s.win.VildaProAccess = undefined; s.emituj('saved', {}); expect(s.czeka()).toBe(false);
+    s.win.VildaProAccess = { hasAccess() { throw Error('plan'); } }; expect(s.czeka()).toBe(false);
+  });
+  it('strony otwierające połączenie z serwerem mają znacznik, który bez PRO wstrzymuje pytanie serwera o plan', () => {
+    for (const plik of ['przelicznik-jednostek.html', 'steroidy.html', 'cukrzyca.html'])
+      expect(readFileSync(new URL('../../' + plik, import.meta.url), 'utf8'), plik).toContain('<meta name="vilda-sync-on-demand" content="pro">');
+    for (const plik of ['vilda_pro_access.js', 'vilda_auth_ui.js'])
+      expect(readFileSync(new URL('../../' + plik, import.meta.url), 'utf8'), plik).toContain('meta[name="vilda-sync-on-demand"]');
+  });
+});
+
+describe('zmiana planu w trakcie sesji', () => {
+  it.each([['cloud-only', true], ['ephemeral', false]])('%s: plan potwierdzony chwilę po zapisie obejmuje także ten zapis', async (tryb, wlaczona) => {
+    const s = strona({ pro: false, tryb, wlaczona }); await tick(100); s.emituj('saved', {}); await tick(500);
+    s.ustawPlan(true); expect([s.czeka(), s.slady()]).toEqual([true, [PREFIX + 'app.html']]);
+    await tick(4000); expect([s.serwer.mock.calls.length, s.czeka(), s.slady()]).toEqual([1, false, []]);
+  });
+  it('zapis z czasu PRO czeka dalej, gdy plan wygaśnie; nowe zmiany już nie', async () => {
+    const s = strona(); await tick(100); s.serwer.mockRejectedValue(Error('offline')); s.emituj('saved', {}); await tick(10);
+    s.ustawPlan(false); expect([s.czeka(), s.zamknij()]).toEqual([true, true]);
+    s.serwer.mockResolvedValue({ action: 'uploaded' }); await s.VildaSync.syncPush(); expect([s.czeka(), s.slady()]).toEqual([false, []]);
+    s.emituj('saved', {}); expect([s.czeka(), s.slady(), s.zamknij()]).toEqual([false, [], false]);
+  });
+});
+
+describe('ostrzeżenie przeglądarki przy zamykaniu lub odświeżaniu', () => {
+  it('jest tylko wtedy, gdy zapis czeka, i nasłuchuje tylko tak długo', async () => {
+    const s = strona(), dodane = vi.spyOn(s.win, 'addEventListener'), zdjete = vi.spyOn(s.win, 'removeEventListener'); await tick(100);
+    const ile = szpieg => szpieg.mock.calls.filter(([typ]) => typ === 'beforeunload').length;
+    expect([s.zamknij(), ile(dodane)]).toEqual([false, 0]);
+    s.emituj('saved', {}); s.emituj('saved', {}); expect([s.zamknij(), ile(dodane), ile(zdjete)]).toEqual([true, 1, 0]);
+    await tick(5000); expect([s.zamknij(), ile(dodane), ile(zdjete)]).toEqual([false, 1, 1]);
+  });
+  it('„Komputer prywatny”: bez zmian', async () => {
+    const s = strona({ tryb: 'local' }); await tick(100); s.emituj('saved', {}); expect(s.zamknij()).toBe(false);
+  });
+  it('pyta strona główna także za panel; sam panel nie pyta', async () => {
+    const glowna = strona(), panel = strona({ sesja: glowna.sesja, plik: 'terminarz.html', rodzic: glowna.win });
+    glowna.win.VildaShell = {}; glowna.win.document.querySelectorAll = () => [{ contentWindow: panel.win }];
+    await tick(100); panel.emituj('saved', {}); expect([glowna.zamknij(), panel.zamknij()]).toEqual([true, false]);
+    await tick(5000); expect(glowna.zamknij()).toBe(false);
+  });
+  it('po odświeżeniu strony nadal pyta, dopóki zapis czeka', async () => {
+    const po = strona({ sesja: new Map([[PREFIX + 'app.html', 'konto-A']]) }); expect(po.zamknij()).toBe(true);
+    await tick(5000); expect(po.zamknij()).toBe(false);
+  });
+  it('nie pyta po blokadzie, po wyborze w oknie wylogowania ani przy aktualizacji aplikacji', async () => {
+    const s = strona(); await tick(100); s.serwer.mockRejectedValue(Error('offline')); s.emituj('saved', {}); expect(s.zamknij()).toBe(true);
+    s.win.__vildaSignOutAccepted = Date.now(); expect(s.zamknij()).toBe(false); s.win.__vildaSignOutAccepted = 0;
+    s.win.VildaShell = { isAppUpdateReloadPending: () => true }; expect(s.zamknij()).toBe(false); s.win.VildaShell = null;
+    expect(s.zamknij()).toBe(true); s.zablokuj(); expect(s.zamknij()).toBe(false);
+  });
+  it('przejście do innej strony aplikacji nie pyta, a odświeżenie, obcy adres i zamknięcie po nieudanym przejściu tak', async () => {
+    const s = strona({ nawigacja: true, plik: 'index.html' }); await tick(100); s.serwer.mockRejectedValue(Error('offline')); s.emituj('saved', {});
+    s.przejdz('https://aplikacja.test/terminarz.html'); expect(s.zamknij()).toBe(false);
+    s.przejdz('https://inna.test/'); expect(s.zamknij()).toBe(true);
+    s.przejdz('https://aplikacja.test/index.html', { navigationType: 'reload' }); expect(s.zamknij()).toBe(true);
+    s.przejdz('https://aplikacja.test/index.html#x', { destination: { url: 'https://aplikacja.test/index.html#x', sameDocument: true } }); expect(s.zamknij()).toBe(true);
+    s.przejdz('https://aplikacja.test/terminarz.html'); await tick(1500); expect(s.zamknij()).toBe(true);
+  });
+});
+
+// Strażnik wylogowania: strona główna i panele z własnym stanem zapisu.
+function wylogowanie({ stan = 'saved', okna = 1, tryb = 'cloud-only' } = {}) {
+  const doc = atrapaDokumentu(); doc.head = doc.documentElement.insertBefore(doc.createElement('head'), doc.body);
+  doc.querySelector = () => null; doc.querySelectorAll = () => [];
+  const zdjete = new Set(), dodaj = doc.addEventListener;
+  doc.addEventListener = (typ, fn) => dodaj(typ, e => { if (!zdjete.has(fn)) fn(e); }); doc.removeEventListener = (typ, fn) => { zdjete.add(fn); };
+  const zakres = {}, kolejnosc = [];
+  const panele = Array.from({ length: okna }, (_, nr) => {
+    const panel = { czeka: false, wynik: async () => ({ action: 'uploaded' }) };
+    panel.win = { VildaSync: { syncPush: vi.fn(() => { kolejnosc.push(nr); return panel.wynik(); }) },
+      VildaSession: { hasUnsentChanges: () => panel.czeka, beginSending: () => () => { panel.czeka = false; } } };
+    return panel;
+  });
+  const win = Object.assign(panele[0].win, {
+    document: doc, setTimeout, clearTimeout, setInterval, clearInterval, addEventListener() {}, alert() {},
+    VildaVault: { isUnlocked: () => true, onLock() {}, isCloudOnlyMode: () => tryb === 'cloud-only', isEphemeralMode: () => false },
+    VildaSaveStatusIndicator: { getCurrentDecision: () => ({ ready: true, state: stan, scope: zakres }), isCurrentDecision: () => true,
+      isCurrentDecisionOwner: () => true, isCurrentDecisionAfterSave: () => true, getLastPatientName: () => 'Fikcyjna Lena' },
+    VildaDataImportExport: { isSaveUserDataPending: () => false }, VildaPersistence: { readMainSession: () => null },
+    sessionStorage: magazyn(new Map()), VildaChrome: { editors: 'dialog' },
+  });
+  win.parent = win;
+  win.VildaSession.getUnsentWindows = () => panele.filter(p => p.czeka).map(p => p.win);
+  loadBrowserScript('vilda_unsaved_guard.js', win);
+  const wyloguj = vi.fn(), zostan = vi.fn();
+  return { win, panele, kolejnosc, wyloguj, zostan, kliknij: () => win.VildaUnsavedGuard.signOut({ vault: win.VildaVault, onProceed: wyloguj, onCancel: zostan }),
+    okno: () => doc.body.querySelector('[role="dialog"]')?.getAttribute('aria-label') || null,
+    nacisnij: tekst => doc.body.querySelectorAll('button').find(b => b.textContent === tekst && !b.hidden).click() };
+}
+const CZEKA = 'Dane czekają na wysłanie do chmury';
+
+describe('„Wyloguj się” przy zapisie bez potwierdzenia', () => {
+  it('zapis zakończony wcześniej: okno samo wysyła dane i dopiero potem wylogowuje', async () => {
+    const h = wylogowanie(); let koniec; h.panele[0].czeka = true; h.panele[0].wynik = () => new Promise(resolve => { koniec = resolve; });
+    h.kliknij(); await tick(0);
+    expect([h.okno(), h.wyloguj.mock.calls.length]).toEqual([CZEKA, 0]);
+    koniec({ action: 'uploaded' }); await tick(10);
+    expect([h.okno(), h.wyloguj.mock.calls.length]).toEqual([null, 1]);
+  });
+
+  it('zapis z innego panelu wysyła ten panel, po kolei; panel bez zmian nie wysyła', async () => {
+    const h = wylogowanie({ okna: 4 }); h.panele[1].czeka = h.panele[3].czeka = true;
+    h.kliknij(); await tick(20);
+    expect([h.kolejnosc, h.wyloguj.mock.calls.length]).toEqual([[1, 3], 1]);
+  });
+
+  it('panel bez modułów synchronizacji pobiera je przed wysłaniem', async () => {
+    const h = wylogowanie({ okna: 2 }), panel = h.panele[1], sync = panel.win.VildaSync; panel.czeka = true; panel.win.VildaSync = null;
+    panel.win.VildaSession.ensureSyncLoaded = vi.fn(async () => { panel.win.VildaSync = sync; });
+    h.kliknij(); await tick(20);
+    expect([panel.win.VildaSession.ensureSyncLoaded.mock.calls.length, h.kolejnosc, h.wyloguj.mock.calls.length]).toEqual([1, [1], 1]);
+  });
+
+  it.each([['brak internetu', async () => { throw Error('offline'); }], ['brak odpowiedzi', () => new Promise(() => {})]])('%s: okno pozwala ponowić, wrócić i wylogować się mimo to', async (_, awaria) => {
+    const h = wylogowanie(); h.panele[0].czeka = true; h.panele[0].wynik = awaria;
+    h.kliknij(); await tick(15_100);
+    expect([h.okno(), h.wyloguj.mock.calls.length]).toEqual([CZEKA, 0]);
+    h.nacisnij('Wróć'); expect(h.zostan).toHaveBeenCalledTimes(1);
+    h.kliknij(); await tick(15_100); h.nacisnij('Wyloguj się mimo to');
+    expect([h.okno(), h.wyloguj.mock.calls.length]).toEqual([null, 1]);
+    const g = wylogowanie(); g.panele[0].czeka = true; g.panele[0].wynik = awaria; g.kliknij(); await tick(15_100);
+    g.panele[0].wynik = async () => ({ action: 'uploaded' }); g.nacisnij('Wyślij ponownie i wyloguj się'); await tick(20);
+    expect(g.wyloguj).toHaveBeenCalledTimes(1);
+  });
+
+  it('odrzucenie zmian w formularzu nie gubi wcześniejszego zapisu; bez niego wylogowuje od razu', async () => {
+    const h = wylogowanie({ stan: 'dirty', okna: 2 }); h.panele[1].czeka = true;
+    h.kliknij(); await tick(0); expect(h.kolejnosc).toEqual([]);
+    h.nacisnij('Odrzuć zmiany i wyloguj się'); await tick(20);
+    expect([h.kolejnosc, h.wyloguj.mock.calls.length]).toEqual([[1], 1]);
+    const bez = wylogowanie({ stan: 'dirty' }); bez.kliknij(); await tick(0); bez.nacisnij('Odrzuć zmiany i wyloguj się');
+    expect([bez.kolejnosc, bez.wyloguj.mock.calls.length]).toEqual([[], 1]);
+  });
+
+  it('wszystko potwierdzone: wylogowuje od razu, bez okna i bez wysyłania', () => {
+    const h = wylogowanie({ okna: 3 }); h.kliknij();
+    expect([h.okno(), h.kolejnosc, h.wyloguj.mock.calls.length]).toEqual([null, [], 1]);
+  });
+});
+
+it('odtwarza vilda_sync_integration.js z poprzedniego wydania i z powrotem', () => {
+  const read = plik => readFileSync(new URL('../../' + plik, import.meta.url), 'utf8'), plik = 'vilda_sync_integration.js';
+  const warstwa = JSON.parse(read('tests/fixtures/session-publication-source-delta.json'))[plik];
+  const poprzednie = priorSyncImportSource(plik, read(plik), warstwa.baseSHA256);
+  const nowe = priorSyncImportSource(plik, read(plik), warstwa.integratedSHA256);
+  expect(transformSource(poprzednie, false, warstwa)).toBe(nowe); expect(transformSource(nowe, true, warstwa)).toBe(poprzednie);
+});

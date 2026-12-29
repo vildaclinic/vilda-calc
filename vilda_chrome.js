@@ -1156,7 +1156,7 @@ function Cm_signOut(vault,load){
       var open=store.getItem("vildaCurrentPatientId"),session=open?null:r.VildaPersistence.readMainSession(),user=session?.user||{};
       var now=r.VildaSaveStatusIndicator?.getCurrentDecision?.();
       work=!!(now&&(now.ready?/^(dirty|new_patient)$/.test(now.state):open)||saved?.dirty===true||
-        open&&!now&&!saved?.fp||session?.name||user.firstName||user.lastName||user.weight||user.height);
+        open&&!now&&!saved?.fp||r.VildaSession?.getUnsentWindows?.().length||session?.name||user.firstName||user.lastName||user.weight||user.height);
     }catch{work=true}
     if(!work||r.confirm("Nie mo\u017cna potwierdzi\u0107, \u017ce dane pacjenta s\u0105 zapisane w karcie. Wylogowa\u0107 si\u0119 mimo to? Niezapisane dane przepadn\u0105."))leave();
   }

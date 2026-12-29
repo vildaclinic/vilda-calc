@@ -1082,6 +1082,8 @@ function Su_discardSavedPane(frame){
     if(!entry||entry.frame!==frame||!entry.loaded||entry.stale||!frame.hidden||!frame.isConnected||c===route||
       a.sessionStorage.getItem("vildaCurrentPatientId")!==null)return false;
     var win=frame.contentWindow,doc=frame.contentDocument;
+    // P-WYSLANIE-POTWIERDZONE: only this pane can still send what it has saved.
+    if(win.VildaSession?.hasUnsentChanges?.()===true)return false;
     if(win.document!==doc||win.VildaPanelPacjent.isPatientOwnershipStale()!==true||
       win.VildaSaveStatusIndicator.getState()!=="saved")return false;
     if(entry.wasActive===false){

@@ -394,7 +394,7 @@ function VildaGuardSignOutWork() {
   // Były zmiany albo ich zapis: także po nim dane mogą istnieć tylko w tej sesji.
   work.fresh = k(work.state) || pending || !!work.uncertain && k(session);
   // Zapis z poprzedniej próby nie dotarł do chmury, a lekarz wybrał „Wróć”. Bez wysłania by zniknął.
-  if (!work.any && VildaGuardUnsent && VildaGuardSessionOnly(win || f)) work.any = work.saved = true;
+  if (!work.any && (VildaGuardUnsent && VildaGuardSessionOnly(win || f) || VildaGuardWaiting().length)) work.any = work.saved = true;
   return work;
 }
 function VildaGuardSignOutOther(work) {
@@ -429,13 +429,30 @@ function VildaGuardSignOutNote(work) {
 function VildaGuardSessionOnly(own) {
   try { var vault = own.VildaVault; return vault.isCloudOnlyMode?.() === true || vault.isEphemeralMode?.() === true; } catch (_) { return false; }
 }
+// P-WYSLANIE-POTWIERDZONE: otwarte strony tej karty przeglądarki, których zapisu chmura jeszcze nie potwierdziła.
+function VildaGuardWaiting() {
+  try { return f.VildaSession.getUnsentWindows(); } catch (_) { return []; }
+}
+// Każdy panel ma własną kopię danych, więc wysyła ją sam. Kolejno: następny dołącza to, co wysłał poprzedni.
 function VildaGuardSendSaved(own) {
-  if (!VildaGuardSessionOnly(own)) return Promise.resolve(true);
+  var windows = VildaGuardWaiting();
+  if (!windows.length) {
+    if (!VildaGuardSessionOnly(own)) return Promise.resolve(true);
+    windows.push(own);
+  }
+  function sendFrom(win) {
+    var session = win.VildaSession, confirmed = session?.beginSending?.();
+    return Promise.resolve(win.VildaSync ? null : session?.ensureSyncLoaded?.()).then(function () { return win.VildaSync.syncPush(); }).then(function (result) {
+      var sent = /^(uploaded|registered|up-to-date|merged|workspace-synced)$/.test(result && result.action);
+      if (sent) confirmed?.();
+      return sent;
+    }).catch(function () { return false; });
+  }
   return new Promise(function (resolve) {
     var timer = f.setTimeout(function () { resolve(false); }, 15000);
-    Promise.resolve().then(function () { return own.VildaSync.syncPush(); }).then(function (result) {
-      return /^(uploaded|registered|up-to-date|merged|workspace-synced)$/.test(result && result.action);
-    }, function () { return false; }).then(function (sent) { f.clearTimeout(timer); resolve(sent); });
+    windows.reduce(function (chain, win) {
+      return chain.then(function (sent) { return sendFrom(win).then(function (now) { return sent && now; }); });
+    }, Promise.resolve(true)).then(function (sent) { f.clearTimeout(timer); resolve(sent && !VildaGuardWaiting().length); });
   }).then(function (sent) { VildaGuardUnsent = !sent; return sent; });
 }
 // Lekarz już wybrał. Natywne „Opuścić stronę?” byłoby drugim pytaniem pod rząd, po zablokowaniu sejfu.
@@ -463,7 +480,7 @@ function VildaGuardSignOut(options) {
   // Nic już nie czeka na zapis. Gdy przed chwilą były zmiany albo ich zapis, w trybach trzymających
   // dane tylko w tej sesji okno najpierw wysyła je do chmury, tak samo jak po własnym „Zapisz”.
   function done(work) {
-    if (!run.fresh || !VildaGuardSessionOnly(work.decision && work.decision.win || f)) { leave(); return; }
+    if (!VildaGuardWaiting().length && (!run.fresh || !VildaGuardSessionOnly(work.decision && work.decision.win || f))) { leave(); return; }
     var close = run.close; run.close = null; if (close) close();
     ask({ state: "saved", saved: true, decision: work.decision });
   }
@@ -480,6 +497,8 @@ function VildaGuardSignOut(options) {
     // Okno niepewnego stanu obiecuje zapis, a odrzucenie samej reszty nie dotyczy zapisanej wizyty.
     note(work);
     var rest = !work.saved && !work.uncertain && !work.plan && !k(work.state);
+    // Odrzucenie zmian w formularzu nie dotyczy tego, co zapisano wcześniej i co dopiero czeka na wysłanie.
+    function dropped() { if (VildaGuardWaiting().length) done(work); else leave(); }
     // Formularza nadal nie da się odczytać, ale sesja pamięta niezapisane zmiany.
     if (work.hint) {
       work.state = work.hint; work.savable = false;
@@ -487,7 +506,7 @@ function VildaGuardSignOut(options) {
     }
     try {
       VildaGuardRunDecision({ reason: "signOut", leaving: work, replaced: replaced, rapidClear: work.rapid,
-        onOpen: function (close) { run.close = close; run.saving = false; }, onProceed: rest ? function () { done(work); } : leave, onCancel: stay,
+        onOpen: function (close) { run.close = close; run.saving = false; }, onProceed: rest ? function () { done(work); } : leave, onDiscard: rest || work.saved || work.uncertain ? null : dropped, onCancel: stay,
         onHidden: function (hidden) { run.saving = hidden; },
         onAgain: function () { run.close = null; waited = 0; check(); },
         onRapidSave: function () {
@@ -909,7 +928,7 @@ function VildaGuardRunDecision(options, decision) {
   discard.addEventListener("click", function () {
     if (discard.disabled) return;
     // Wylogowanie bez zapisu musi się udać także wtedy, gdy panel przestał odpowiadać.
-    if (leaving) { finish(proceed); return; }
+    if (leaving) { finish(!leaving.saved && options.onDiscard || proceed); return; }
     if (!currentAction()) { stale(); return; }
     var otherDraft = planDraft && VildaGuardKeptDraftId() !== draftId;
     if (otherDraft && reason !== "opened") { stale(); return; }

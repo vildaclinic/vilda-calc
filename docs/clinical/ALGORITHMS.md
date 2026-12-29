@@ -63488,7 +63488,8 @@ bezpośrednio.
   okno czeka, aż dane trafią do chmury. Dotyczy to zapisu z okna i zwykłego zapisu,
   który kończy się już po wybraniu „Wyloguj się”. Bez internetu okno mówi,
   że wylogowanie usunie dane. Po „Wróć” kolejne „Wyloguj się” znowu wysyła je
-  i pyta, dopóki nie dotrą do chmury.
+  i pyta, dopóki nie dotrą do chmury. Zapis zakończony wcześniej i zapis z innego
+  panelu opisuje P-WYSLANIE-POTWIERDZONE.
 - Otwarte okno edycji liczy się od pierwszej zmiany: wpisanego lub skasowanego
   tekstu, wyboru z listy, daty, godziny albo pola wyboru. Okno, w którym lekarz
   niczego nie dotknął, nie jest pracą, także gdy aplikacja sama wypełniła jego
@@ -63552,6 +63553,70 @@ okno przeglądarki.
 29,5 kg, wpisana 31,5 kg. Zapis daje w kartotece 31,5 kg, odrzucenie i blokada po
 bezczynności 29,5 kg. W „Komputer w pracy” 31,5 kg jest po ponownym zalogowaniu
 w danych pobranych z chmury.
+
+### P-WYSLANIE-POTWIERDZONE • Zapis czeka na potwierdzenie serwera („Komputer w pracy”, „Zaloguj jednorazowo”) (2026-12-28)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, normy, treść wizyty i zapis do sejfu
+bez zmian.
+
+**Zasada.** W obu trybach dane są tylko w tej karcie przeglądarki, więc zapis
+liczy się dopiero wtedy, gdy przyjmie go serwer. Aplikacja pamięta każdą taką
+zmianę do potwierdzenia: zapis i korektę wizyty, usunięcie wizyty, pacjenta lub
+wpisu, notatkę, termin, wynik badania i zmianę na liście pacjentów. „Komputer
+prywatny” działa jak dotąd.
+
+**Tylko PRO (decyzja właściciela z 28.12.2026).** Na koncie bez PRO nic się nie
+zmienia: zwykły termin wysyłki, bez dołączania synchronizacji do paneli, bez
+dodatkowego okna i ostrzeżenia. Decyduje plan w chwili zmiany. Gdy plan
+potwierdzi się chwilę później, obejmuje też tę zmianę, a gdy się skończy, zapis
+zrobiony w PRO nadal czeka na wysłanie. „Jednostki lab.”, Steroidy i Cukrzyca mają znacznik
+`vilda-sync-on-demand`: dopóki nie dołączą synchronizacji, nie łączą się
+z serwerem, także po to, żeby sprawdzić plan.
+
+| Sytuacja | Co robi aplikacja |
+|---|---|
+| Zmiana w dowolnym panelu | Wysyła ją po kilku sekundach, w „Zaloguj jednorazowo” także bez włączonego przełącznika synchronizacji, który dotyczy całej przeglądarki. Panel bez własnej synchronizacji („Jednostki lab.”, Steroidy, HOMA-IR, Cukrzyca, kalkulator GH) dołącza ją przy pierwszej zmianie |
+| „Wyloguj się”, wszystko potwierdzone | Wylogowuje od razu, bez okna |
+| „Wyloguj się”, zmiana czeka | Okno „Dane czekają na wysłanie do chmury” wysyła ją samo i potem wylogowuje |
+| „Odrzuć zmiany i wyloguj się”, wcześniejszy zapis czeka | Odrzuca tylko wpis z formularza, a wcześniejszy zapis najpierw wysyła |
+| Brak internetu, błąd serwera, odmowa albo 15 s bez odpowiedzi | To samo okno: „Wyślij ponownie i wyloguj się”, „Wyloguj się mimo to”, „Wróć” |
+| Powrót internetu | Gdy strona główna znów pobierze dane z serwera, wznawia wysyłkę u siebie i w otwartych panelach |
+| Odświeżenie strony | Pamięta, że coś czeka, i wysyła to po kilku sekundach |
+| Zamykanie lub odświeżanie karty, zmiana czeka | Przeglądarka pokazuje własne pytanie, czy opuścić stronę. Jego treść ustala przeglądarka; niektóre, zwłaszcza na telefonach i tabletach, go nie pokazują |
+
+**Zasady.**
+
+- Każda otwarta strona i każdy panel ma własną kopię danych, więc wysyła swoje
+  zmiany sam. Okno wysyła je po kolei.
+- Potwierdza tylko odpowiedź serwera na pełną wysyłkę. Szybkie powiadomienie
+  o zmianie nie jest potwierdzeniem. Zmiana zapisana w trakcie wysyłania czeka na
+  następne.
+- W pamięci karty przeglądarki zostaje tylko nazwa strony i identyfikator konta,
+  bez danych pacjenta. Potwierdzenie, blokada i wylogowanie je usuwają, także
+  po panelu, który jest już zamknięty.
+- Powłoka nie odłącza Klirensu ani DocPro przed aktualizacją aplikacji, dopóki
+  czeka w nich zapis.
+- „Wyloguj się mimo to” zawsze kończy sesję.
+- Pytanie przeglądarki zadaje tylko strona główna karty, także za panele. Nie ma go
+  po wyborze w oknie wylogowania, po blokadzie, przy aktualizacji aplikacji
+  i przy przejściu na inną stronę aplikacji.
+
+**Granice.** To nie jest pełne zabezpieczenie i nie zastępuje sprawdzenia, że
+zapis dotarł do chmury.
+
+**Pliki.** `vilda_session_bridge.js` (pamięć o zmianie, `hasUnsentChanges`,
+`getUnsentWindows`, `ensureSyncLoaded`, ostrzeżenie `warnBeforeExit`), `vilda_sync_integration.js`
+(potwierdzenie i termin wysyłki), `vilda_unsaved_guard.js`
+(`VildaGuardSendSaved`), `vilda_chrome.js` (`Cm_signOut`), `vilda_shell.js`
+(`Su_discardSavedPane`), `vilda_pro_access.js` i `vilda_auth_ui.js` (znacznik strony). `przelicznik-jednostek.html`,
+`steroidy.html` i `cukrzyca.html` mogą łączyć się z serwerem synchronizacji, tak
+jak pozostałe strony z danymi pacjenta.
+
+**Testy.** `tests/unit/wyslanie-potwierdzone.test.mjs`,
+`tests/unit/sidebar-navigation-presentation.test.mjs`,
+`tests/e2e/wyslanie-potwierdzone.spec.mjs`. Przypadek: fikcyjna Lena, zapisana masa
+29,5 kg, korekta na 31,5 kg i od razu „Wyloguj się”. Po ponownym zalogowaniu
+w danych z serwera jest 31,5 kg.
 
 ### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
 

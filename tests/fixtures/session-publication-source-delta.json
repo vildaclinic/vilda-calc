@@ -1,0 +1,63 @@
+{
+  "vilda_sync_integration.js": {
+    "baseSHA256": "7418b16d0ad3f2c7c2715d428817212ee229537bf68323d4426e3a217446e13b",
+    "integratedSHA256": "f1532a571ce51c30fae3b82e187e2f4f3013e2aefcd48d784733865a11ff6895",
+    "changes": [
+      {
+        "offset": 2041,
+        "before": "f",
+        "after": "sendingAllowed"
+      },
+      {
+        "offset": 5263,
+        "before": "else m(",
+        "after": "// P-WYSLANIE-POTWIERDZONE: with PRO, a patient change that exists only in this tab does\n  // not wait for the one-minute schedule.\n  else m(sendsSessionChanges() ? Object.assign({}, previous, {fast:true}) : "
+      },
+      {
+        "offset": 6152,
+        "before": "!f() || !billingWritesPaused() || n.VildaProAccess?.hasAccess?.() !== true) return;",
+        "after": "n.VildaProAccess?.hasAccess?.() !== true || !sendingAllowed()) return;\n  if (!billingWritesPaused()) { sendAfterPlanConfirmed(); return; }"
+      },
+      {
+        "offset": 6266,
+        "before": "",
+        "after": "  if (!f()) { sendAfterPlanConfirmed(); return; }\n"
+      },
+      {
+        "offset": 19223,
+        "before": "f",
+        "after": "sendingAllowed"
+      },
+      {
+        "offset": 45174,
+        "before": "resumeEpochWriteAfterPull();",
+        "after": "{resumeEpochWriteAfterPull();resumeSessionWindows();}"
+      },
+      {
+        "offset": 47979,
+        "before": "",
+        "after": "resumeSessionChanges(3000);"
+      },
+      {
+        "offset": 63755,
+        "before": "c && !String(event?.action || '').startsWith('merge')) noteUnsentChange(",
+        "after": "String(event?.action || '').startsWith('merge')) return;\n    if (c) noteUnsentChange();\n    // A one-time login does not turn the browser-wide switch on, so the usual handlers stay idle.\n    else if (!f() && sendingAllowed()) I(3000"
+      },
+      {
+        "offset": 63983,
+        "before": "",
+        "after": "function sendsSessionChanges() {\n  try { return n.VildaSession.sendsSessionChanges() === true; } catch { return false; }\n}\n// A one-time login keeps the account only in this tab. It reads the server regardless of the\n// browser-wide switch, so with PRO its changes are sent the same way.\nfunction sendingAllowed() { return f() || b() && sendsSessionChanges(); }\n// A change made just before the plan was confirmed waits on the slower schedule, or on none.\nfunction sendAfterPlanConfirmed() {\n  try { if (!H && !epochWrite && Qw8 === 0 && n.VildaSession.hasUnsentChanges() === true) I(3000); } catch { /* No session bridge. */ }\n}\n// Resumes a change that is still unconfirmed: after a reload, a late start or a finished download.\nfunction resumeSessionChanges(delay) {\n  try {\n    if (n.VildaSession.hasUnsentChanges() !== true) return;\n    resumeEpochWriteAfterPull();\n    if (!N && !H && !epochWrite && !c && !billingWritesPaused()) I(delay || 1500);\n  } catch { /* The page has no session bridge. */ }\n}\n// Panels have no timer of their own. A download in the main page shows that the server answers again.\nfunction resumeSessionWindows() {\n  resumeSessionChanges();\n  if (n.parent !== n) return;\n  try {\n    for (const win of n.VildaSession.getUnsentWindows()) if (win !== n) win.VildaSyncIntegration?.resumeSessionChanges?.();\n  } catch { /* A panel is being replaced. */ }\n}\n"
+      },
+      {
+        "offset": 67712,
+        "before": "CloudCopy = beginCloudCopy(), state = cloudWarning",
+        "after": "LocalCopy = beginCloudCopy(), confirmSession = n.VildaSession?.beginSending?.(), state = cloudWarning;\n  const confirmCloudCopy = () => { confirmLocalCopy(); confirmSession?.(); }"
+      },
+      {
+        "offset": 71402,
+        "before": "",
+        "after": "resumeSessionChanges:()=>resumeSessionChanges(),"
+      }
+    ]
+  }
+}

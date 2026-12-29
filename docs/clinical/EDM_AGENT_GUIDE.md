@@ -454,7 +454,8 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     W razie wątpliwości lepiej ostrzec niż zgubić wpis. „Zapisz i wyloguj się”
     wylogowuje dopiero po potwierdzonym zapisie, a gdy dane są tylko w tej sesji,
     po wysłaniu ich do chmury. Dotyczy to też zwykłego zapisu, na który okno
-    czekało. Pytanie nie może zablokować wylogowania ani zostawić danych pacjenta
+    czekało, a na koncie PRO także zapisu z dowolnego panelu, którego serwer jeszcze
+    nie potwierdził (P-WYSLANIE-POTWIERDZONE). Pytanie nie może zablokować wylogowania ani zostawić danych pacjenta
     w pamięci przeglądarki. Nową drogę wylogowania wybieraną przez lekarza prowadź
     przez `VildaUnsavedGuard.signOut`, a wymuszoną wprost przez sejf.
     Zasada dla okien jest jedna: wylogowanie pyta wtedy, gdy zamknięcie okna
