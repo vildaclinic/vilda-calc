@@ -64005,7 +64005,8 @@ wizyty. Bez zmian działa Free oraz zapis wczytanego pliku bez karty pacjenta.
 Nowa wizyta osoby dorosłej zapisuje pomiary z dzieciństwa we „Wzrastaniu” także wtedy,
 gdy pacjent ma zapisany wzrost rodziców (P-SPOZYCIE-DOROSLY, 2026-12-22). Dotąd zostawały
 wtedy tylko w poprzedniej wizycie. Pomiary utracone przed tą poprawką nie wracają same.
-Mogą być w poprzedniej wizycie pacjenta albo w kopii zapasowej.
+Mogą być w poprzedniej wizycie pacjenta albo w kopii zapasowej. Z poprzedniej wizyty
+przywraca je decyzja lekarza (sekcja „Odzyskanie pomiarów z wcześniejszej wizyty”).
 
 **Wpływ kliniczny.** Po korekcie Karta nadal pokazuje wcześniejsze pomiary,
 a w miesiącu 18 l. 0 mies. także siatki i tempo wzrastania. Wzory, normy, progi
@@ -64047,6 +64048,142 @@ odświeżenie, granica 18 lat, starsze zapisy, Karta),
 nowa wizyta i korekta, „Zapisz” i „Zakończ wizytę”, „×” i poprawka z odświeżeniem,
 DocPro, poprawka przed pierwszym zapisem). Status: zgoda właściciela z 2026-12-22 na
 zachowanie pomiarów i na wyjątek dla różnicy, która jest już w zapisie.
+
+### P-PRO-HISTORY • Odzyskanie pomiarów z wcześniejszej wizyty (2026-12-23)
+
+**Problem.** Od 22.11.2026 (wersja 1.1.563) do 22.12.2026 (wersja 1.1.852) ponowny zapis wizyty osoby od 18 lat
+usuwał z niej pomiary z dzieciństwa. Karta pacjenta czyta najnowszą wizytę, więc znikały z „Historii” i z „Postępów”.
+Zostawały we wcześniejszej wizycie.
+
+**Zasada.** Gdy w najnowszej wizycie osoby dorosłej (PRO) nie ma żadnego pomiaru z tabeli „Wzrastanie” wcześniejszej
+wizyty, lekarz może obejrzeć listę tych pomiarów i wybrać, które wracają.
+- Program niczego nie dodaje sam: ani przy otwarciu karty, ani przy synchronizacji. Odczyt niczego nie zapisuje.
+- Wybrane pomiary są dopisywane do najnowszej wizyty ze wszystkimi polami. Wcześniejsza wizyta się nie zmienia.
+- Na liście jest też pomiar wykonany podczas samej wcześniejszej wizyty. Nie ma go tam, gdy jest późniejszy niż
+  najnowsza wizyta albo gdy Karta pokazuje go już jako punkt leczenia GH. Wyjątek: gdy tamta wizyta ma datowany wiek
+  kostny, którego punkt leczenia nie ma, pomiar jest na liście. Po dodaniu liczy się z punktem jako jeden
+  (P-TEMPO-GH-KOPIA).
+- Pomiar z czynnym śladem usunięcia (P-SLAD-USUNIECIA) w późniejszej wizycie jest na liście, ale nigdy nie jest od razu
+  zaznaczony, także gdy późniejsza wizyta miała go pod innym identyfikatorem (ten sam miesiąc, te same liczby i brak
+  dwóch różnych dni). Nie jest pomijany z powodu śladu, bo lekarz mógł go potem wpisać ponownie. Pozostałe warunki listy
+  się nie zmieniają: pomiar usunięty pojedynczo, gdy inne przetrwały, nie wraca. Ślad, po którym pomiar wrócił w jeszcze
+  późniejszej wizycie, nie działa. Odzyskanie pomiaru ze śladem pod tym samym identyfikatorem odnotowuje, że wrócił.
+- Program nie wie, czy pomiar zniknął przez błąd, czy lekarz go usunął lub poprawił. Lekarz widzi o tym informację.
+- Jeśli w najnowszej wizycie został choć jeden pomiar z tej tabeli, program uznaje, że pozostałe usunięto pojedynczo.
+  Tak samo porównuje wcześniejsze wizyty między sobą: gdy późniejsza zachowała część tabeli, pomiary usunięte kolejno
+  w następnych wizytach nie wracają z najstarszej.
+- Po decyzji lista nie wraca, także gdy dodany pomiar zostanie potem usunięty albo poprawiony w Karcie: w tej samej
+  albo dopiero w następnej wizycie. Odłożenie decyzji niczego nie zapisuje. Wyjątek: gdy ta albo następna wizyta
+  znowu straci całą tabelę, na listę wracają pomiary, które lekarz wtedy dodał. Pominięte nie wracają.
+- O tym, co stało się z dodanym pomiarem, świadczy pierwsza wizyta, w której go nie ma. Wizyta bez tabeli: pomiar
+  utracono. Ta sama wizyta z tabelą: usunięto go albo poprawiono. W następnej wizycie sam brak pomiaru niczego nie
+  dowodzi, bo mogło ją zapisać urządzenie, które nie znało jeszcze odzyskania. Dowodem jest nowy ślad usunięcia
+  (P-SLAD-USUNIECIA). Program uznaje wtedy, że tabela wizyty z decyzją przetrwała, i nie proponuje też jej pozostałych
+  pomiarów. Dodany pomiar bez identyfikatora dostaje go przy odzyskaniu, na każdym urządzeniu taki sam, więc jego poprawka jest rozpoznawana jako ten
+  sam pomiar. Bez dowodu dodane pomiary wracają na listę, a pominięte nie. Gdy
+  następna wizyta ma w tabeli pomiar wizyty z decyzją, nie są zaznaczone. Lista wraca więc także po „Zapisz to, co
+  w formularzu” w oknie zapisu i po usunięciu wersją aplikacji sprzed 29.12.2026, która śladu nie zostawiała. Tak samo
+  może wrócić pomiar z wizyty w dawnym kształcie (identyfikator `m-para-…`), najpierw poprawiony, a potem usunięty.
+- W zapisie wizyty zostaje: kto i kiedy zdecydował, z której wizyty, co dodano i co zostawiono.
+- Gdy nie ma wcześniejszej wizyty, program nie ma skąd odzyskać pomiarów. Źródłem nie jest wizyta z kosza, historia
+  Free ani kopia w „Szacowanym spożyciu energii”.
+- Dane Free i PRO pozostają rozdzielone. Program nie dopisuje tempa, SDS ani prognoz.
+- Listy nie ma w trakcie edycji wizyty, przy „Konflikcie korekt” ani przed decyzją w „Sprawdź pomiary”.
+
+**Od razu zaznaczone** są tylko pomiary, przy których nic nie wskazuje na usunięcie ani poprawkę. To ustawienie pola
+wyboru, a nie ocena programu. Muszą być spełnione oba warunki:
+- kopia pomiaru w „Spożyciu” się nie różni, także wiekiem kostnym, i nie zniknęła, jeśli miała ją wcześniejsza wizyta;
+- następna wizyta straciła tabelę w pierwszym zapisie albo w jedynym zapisie po nim, więc nikt nie mógł w tym czasie
+  zmienić pomiaru w Karcie. Zamiast tego wystarczy, że w „Spożyciu” nadal jest zgodna kopia z tym samym identyfikatorem.
+
+**Dwie wcześniejsze wizyty z inną wartością tego samego pomiaru** (ten sam miesiąc wieku i brak dwóch różnych dni).
+Przy wspólnym identyfikatorze na liście jest tylko nowsza. Bez niego są obie, każda pod swoją wizytą, a starsza nie
+jest zaznaczona, bo mogła zostać poprawiona. Lekarz wybiera jedną; zapis obu naraz jest wstrzymany. Dwa pomiary
+z tabeli jednej wizyty wracają tak, jak były w niej zapisane.
+
+**Nie do wyboru** są pomiary, których dodanie dałoby dwie wartości tego samego pomiaru. Program pokazuje obie i żadnej
+nie wybiera:
+- w najnowszej wizycie jest już inny pomiar z tego miesiąca wieku i nie mają różnych dni. Może to być pomiar z tabeli,
+  bieżący pomiar albo punkt leczenia GH z inną liczbą. Punkt GH z tą samą liczbą (różnica do 0,11 cm i 0,11 kg) i dodany
+  wiersz to nadal jeden pomiar;
+- kopia w „Spożyciu” z tym samym identyfikatorem ma inną liczbę albo inny dzień, także gdy dzień jest tylko w jednym
+  z zapisów. Karta odmówiłaby potem poprawienia i usunięcia takiego pomiaru. Kopia punktu leczenia GH w „Spożyciu”
+  należy do punktu i nie jest z pomiarem porównywana.
+
+**Po odzyskaniu** pomiar można w Karcie poprawić i usunąć tak jak każdy inny, razem z jego kopią w „Spożyciu”, także
+bez wspólnego identyfikatora (K13). Wiek kostny czyta się tak jak w całej Karcie (P-WIEK-KOSTNY-ZAPIS), a zapisana
+wartość się nie zmienia. Dwa pomiary z tego samego miesiąca wieku i różnych dni zostają osobno.
+
+**Wpływ kliniczny.** Wzory, normy, progi i jednostki bez zmian. Bieżący pomiar się nie zmienia. „Historia” i siatki
+(do 18 lat 0 mies.) pokazują tempo policzone z większej liczby punktów, także z pomiaru samej wcześniejszej wizyty.
+„Postępy” osoby dorosłej znowu liczą zmianę masy i klasy BMI także z pomiarów z dzieciństwa, tak jak u osoby, u której
+pomiary nie zniknęły. Klasy BMI są tam klasami dla dorosłych także przy punktach sprzed 18. roku życia. To zachowanie
+sprzed tej zmiany; reguła odzyskiwania go nie ustala.
+
+**Przykłady (dane fikcyjne).** Joanna Fikcyjny, ur. 17.06.2008. Wizyta 17.05.2026 (17 lat 11 mies., 165 cm, 58 kg) ma
+pomiary: 7 lat, 123,6 cm, 23,9 kg; 9 lat, 135 cm, 29,9 kg; 10 lat, 141 cm, 33 kg, wiek kostny 9,5 roku; 12 lat, 153 cm,
+40 kg. Na wizycie 17.12.2026 (18 lat 6 mies.) poprawiono masę na 61 kg i pomiary zniknęły.
+
+| wejście | oczekiwany wynik |
+|---|---|
+| otwarcie karty | pięć pomiarów na liście (cztery i 17 lat 11 mies.), wszystkie zaznaczone; nic nie zapisano |
+| wybrane 9 i 10 lat | oba w najnowszej wizycie, 10 lat z wiekiem kostnym 9,5; masa 61 kg bez zmian; lista nie wraca |
+| nic nie wybrano, decyzja zapisana | bez nowych pomiarów; lista nie wraca, także po następnej wizycie |
+| w najnowszej wizycie został pomiar z 9 lat | brak listy |
+| wybrane 9 i 10 lat, potem ponowna utrata tabeli w tej samej wizycie | na liście tylko 9 i 10 lat |
+| wybrane 10 lat, w następnej wizycie usunięte albo poprawione w Karcie na 142 cm | brak listy |
+| wybrane 7 i 10 lat oraz 17 lat 11 mies.; drugie urządzenie, jeszcze bez tej zmiany, zapisuje następną wizytę | te trzy na liście, niezaznaczone; 9 i 12 lat nie wracają |
+| to samo, a drugie urządzenie wpisało w następnej wizycie własne 10 lat, 142 cm | 7 lat i 17 lat 11 mies. do wyboru, 10 lat pokazane z obiema wartościami, nie do wyboru |
+| 10 lat ma w późniejszej wizycie inny identyfikator, usunięte w Karcie, potem utrata reszty | 10 lat na liście, niezaznaczone |
+| wybrane 9 i 10 lat, tabelę traci dopiero następna wizyta | 9 i 10 lat oraz pomiar wizyty z decyzją (18 lat 6 mies.) |
+| 10 lat bez identyfikatora: nowsza wizyta 142 cm, starsza 141 cm | obie na liście, 141 cm niezaznaczone, zapis jednej |
+| 10 lat usunięte w Karcie, potem utrata reszty w tej samej wizycie | 10 lat na liście, niezaznaczone |
+| to samo, a w „Spożyciu” została zgodna kopia z tym samym identyfikatorem | 10 lat na liście, niezaznaczone |
+| w „Spożyciu” kopia z 10 lat ma 142 cm i ten sam identyfikator | 10 lat pokazane z obiema wartościami, nie do wyboru |
+| w „Spożyciu” jedyna kopia z 10 lat ma 142 cm i nie ma identyfikatora | 10 lat do wyboru, niezaznaczone, z podaną drugą wartością |
+| w „Spożyciu” dwie kopie z 10 lat: 142 i 143 cm, albo jedna z innym identyfikatorem | 10 lat do wyboru, niezaznaczone |
+| pomiar z dawnego zapisu (10 lat, 141 cm) poprawiony w Karcie na 142 cm albo na 10 lat 1 mies., tabela jest | brak listy |
+| wiek kostny 9,5 roku z 10 lat powtórzony w wizycie 17 lat 11 mies. | 9,5 tylko przy 10 latach, przy 17 latach 11 mies. brak |
+| w „Spożyciu” ta kopia ma inny tylko wiek kostny | 10 lat do wyboru, niezaznaczone |
+| punkt leczenia GH: 10 lat, 141 cm, 33 kg | 10 lat do wyboru; po dodaniu w „Historii” jeden pomiar z 10 lat |
+| punkt leczenia GH: 10 lat, 141 cm, 32 kg | 10 lat pokazane z obiema wartościami, nie do wyboru |
+| po odzyskaniu 10 lat: poprawka masy 33 → 34 kg w Karcie | 34 kg w „Historii” i w kopii w „Spożyciu”, wiek kostny 9,5 |
+| konto Free albo plan jeszcze nieustalony | brak listy |
+
+**Najnowsza wizyta w dawnym kształcie.** Wizyta zapisana, zanim historie Free i PRO rozdzielono, ma też tabelę podstawową.
+Karta pokazuje i zapisuje ją bez tej tabeli, więc odzyskanie robi tak samo. Pomiar obecny w obu tabelach zachowuje
+identyfikator, pod którym widzi go Karta (P-ZGODNA-KOPIA). Cały dawny zapis trafia przed decyzją do dziennika wizyty.
+Wyszukiwanie też porównuje wizyty w postaci, którą pokazuje Karta, więc rozpoznaje taki pomiar po poprawce i po zmianie
+wieku.
+
+**Wiek kostny wcześniejszej wizyty** wraca z jej własnym pomiarem tylko jako badanie z tej wizyty, według reguły listy
+„Historia” (P-WIEK-KOSTNY-ODCZYT). Wartość powtórzona z dawniejszego pomiaru zostaje przy dawniejszym pomiarze.
+
+**Dwa pomiary z jednego miesiąca wieku.** Kopia w „Spożyciu”, która odpowiada zapisanemu pomiarowi z innego dnia, nie jest
+uznawana za poprawioną wartość.
+
+**Tabela tylko z pomiarem poprzedniej wizyty.** Formularz nowej wizyty miał wtedy wcześniejsze pomiary, a lekarz usunął je
+przyciskiem „×”. Lista może je pokazać, ale niezaznaczone, także gdy pomiar poprzedniej wizyty nie ma identyfikatora
+albo w „Spożyciu” zostały zgodne kopie.
+
+**Ograniczenia.** Poprawka w Karcie nie zostawia śladu, którego pomiaru dotyczyła (R-14), tak samo usunięcie sprzed
+29.12.2026. Lista może też pokazać pomiar usunięty celowo, niezaznaczony. Lista pojawia się również wtedy, gdy nic nie
+zginęło, a lekarz usunął w następnej wizycie jedyny pomiar z tabeli albo kolejno wszystkie, także z kopią
+w „Spożyciu”. Takie pomiary są niezaznaczone. Gdy lekarz poprawił tak jedyny pomiar, który nie ma identyfikatora, lista
+pokazuje obie wartości, a pomiar jest nie do wyboru. Po decyzji lista może wrócić, gdy w następnej wizycie z całej
+tabeli został tylko nowo wpisany pomiar: program nie odróżnia wtedy usunięcia od utraty.
+Gdy wcześniejsza wizyta osoby dorosłej też nie ma tabeli, na liście są pomiary z dawniejszej wizyty z tabelą, a pomiaru
+wykonanego podczas tej wizyty bez tabeli nie ma. Gdy po decyzji wizyta z tą decyzją straci tabelę, a przed otwarciem
+listy ktoś dopisze w niej nowy pomiar, dodane wcześniej pomiary nie wracają na listę. Tak samo w następnej wizycie, gdy
+taki dopisany pomiar potem usunięto.
+Gdy wcześniejsza wizyta sama czeka na rozstrzygnięcie sprzecznych pomiarów, jej pomiar bez identyfikatora, w nowszej
+wizycie poprawiony w Karcie na inny wiek, może być na liście, niezaznaczony. Dodany ręcznie byłby w „Historii” dwa razy,
+pod dwoma wiekami.
+Zapisanej decyzji nie da się cofnąć. We wszystkich tych przypadkach pomiary zostają we wcześniejszej wizycie.
+
+Testy: `tests/unit/odzyskanie-pomiarow-sejf.test.mjs` (wyszukiwanie, zapis, wizyta w dawnym kształcie, dwa urządzenia,
+zgodność z K13, wiekiem kostnym i punktami leczenia GH). Przycisk i okno w Karcie dodaje następna zmiana. Status:
+właściciel przyjął okno, brzmienia i zasady 2026-12-23 („Przyjmuję A i B”).
 
 ### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
 

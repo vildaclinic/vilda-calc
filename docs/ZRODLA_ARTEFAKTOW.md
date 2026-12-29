@@ -2,10 +2,21 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## Odzyskanie pomiarów z wcześniejszej wizyty w sejfie (23.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to `tools/growth-recovery-vault-delta.mjs`. Działa po P-GH-PUNKT-DWA-URZADZENIA
+(baza `e3c2cbf8…`); nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`. Dodaje odczyt `getMissingGrowthHistory`, zapis
+`recoverGrowthHistory` i jedno wywołanie w `GrowthCorrection`, które dopisuje decyzję do dziennika. Czytelnym źródłem
+funkcji jest `tools/growth-recovery-vault.fragment.txt`. Warstwa odtwarza poprzedni obraz bajt w bajt. Po zmianie
+fragmentu trzeba policzyć `integrated`, a po dodaniu warstwy pod spodem także `base`; polecenia zapisu i kontroli są te
+same co przy P-WIEK-KOSTNY-ODCZYT niżej. Blok natywny bez zmian. Reguła: P-PRO-HISTORY „Odzyskanie pomiarów
+z wcześniejszej wizyty” w `docs/clinical/ALGORITHMS.md`. Testy: `tests/unit/odzyskanie-pomiarow-sejf.test.mjs`
+i `tests/unit/odzyskanie-pomiarow-vault-boundary.test.mjs`.
+
 ## P-GH-PUNKT-DWA-URZADZENIA w sejfie (29.12.2026)
 
-Najbardziej zewnętrzna warstwa łańcucha to `tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs`.
-Działa po P-SLAD-USUNIECIA (baza `510b2d0d…`); nakłada ją i zdejmuje
+Warstwa `tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs` leży tuż pod odzyskaniem pomiarów z wcześniejszej
+wizyty. Działa po P-SLAD-USUNIECIA (baza `510b2d0d…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji (`TreatmentPoint*`)
 jest `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`. Podstawienia w narzędziu zmieniają
 tylko bramę zapisu (`Bb6`). Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`.
@@ -49,7 +60,7 @@ i `tests/e2e/brama-p14-dwa-okna.spec.mjs`.
 ## P-GH-KOREKTA-WIZYTY w sejfie (28.12.2026)
 
 Warstwa `tools/gh-korekta-wizyty-vault-delta.mjs` działa po P-WIEK-KOSTNY-ODCZYT
-(baza `21260adf…`), a nad nią leżą P-BRAMA-DWA-OKNA i P-SLAD-USUNIECIA; nakłada ją i zdejmuje
+(baza `21260adf…`), a nad nią leżą P-BRAMA-DWA-OKNA, P-SLAD-USUNIECIA i odzyskanie pomiarów; nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji
 (`MeasurementVisitRows`, `MeasurementVisitPointList`, `MeasurementVisitYears`,
 `MeasurementVisitFacts`, `MeasurementVisitShown`,
@@ -5137,7 +5148,8 @@ P-ODCZYT-PLAN (`tools/odczyt-plan-vault-delta.mjs`),
 P-WIEK-KOSTNY-ODCZYT (`tools/wiek-kostny-odczyt-vault-delta.mjs`),
 P-GH-KOREKTA-WIZYTY (`tools/gh-korekta-wizyty-vault-delta.mjs`),
 P-BRAMA-DWA-OKNA (`tools/measurement-two-windows-vault-delta.mjs`)
-i P-SLAD-USUNIECIA (`tools/slad-usuniecia-vault-delta.mjs`).
+P-SLAD-USUNIECIA (`tools/slad-usuniecia-vault-delta.mjs`)
+i odzyskania pomiarów z wcześniejszej wizyty (`tools/growth-recovery-vault-delta.mjs`).
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
 `node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
 Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`
