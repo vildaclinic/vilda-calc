@@ -204,6 +204,18 @@ test('blokada sejfu zamyka okno, a po zalogowaniu na tej samej stronie lista jes
   await page.evaluate(() => { window.__tenSamDokument = true; window.VildaVault.lock(); });
   await expect(dialog).toBeHidden();
   await expect(button).toBeHidden();
+  // Prawdziwe konto PRO ma po blokadzie zapisany token planu. Fikcyjny plan wraca więc razem z odblokowaniem:
+  // bez niego strona przeładowałaby się jak na koncie bez PRO, zanim test zdążyłby go ustawić.
+  await page.evaluate(() => {
+    const plan = () => {
+      if (!window.VildaVault.isUnlocked()) return;
+      for (const event of events) window.removeEventListener(event, plan, true);
+      window.useFictionalPlan(window.VildaProAccess).setPlan('pro', '2099-12-31T23:59:59.000Z');
+    };
+    const events = ['vilda:auth-boot-settled', 'vilda:auth-hidden', 'vilda:auth-loaded', 'vilda:guest-mode-changed',
+      'vilda:session-changed', 'vilda:user-state-cleared', 'vildaProAccessChanged', 'vilda:initial-main-session-restore-settled'];
+    for (const event of events) window.addEventListener(event, plan, true);
+  });
   const login = page.locator('#vilda-auth-ui-root');
   await login.getByRole('button', { name: /Fikcyjny sejf testu panelu siatek/u }).click();
   await login.locator('input[type=password]').fill(FICTIONAL_VAULT_PASSWORD);
