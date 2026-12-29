@@ -5,6 +5,10 @@ import { readVisibleSavedHistory } from '../support/klirens-saved-history.mjs';
 import { installMemoryVault, memory, saveVisible } from '../support/klirens-patient-record.mjs';
 import { withKlirensPatient } from '../support/klirens-synthetic-patient.mjs';
 import { applySession, base, captureSave, card, choose, details, expectBlocked, expectResult, openCalculator, restore } from '../support/klirens-uag-browser.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 async function openDetails(page) {
   if (await details(page).getAttribute('open') === null) await kliknij(details(page).locator(':scope > summary'));

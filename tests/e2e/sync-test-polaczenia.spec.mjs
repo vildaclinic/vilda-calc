@@ -1,4 +1,8 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: bez zapisanej zgody jego okno zasłoniłoby stronę (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // P-SYNC-TEST-POLACZENIA — przycisk „Test połączenia z synchronizacją” w Ustawieniach (sekcja „Łączność na żywo”).
 // Prawdziwa strona Ustawień i prawdziwy blok testu w inline_ustawienia_06.js; serwer synchronizacji to route Playwright

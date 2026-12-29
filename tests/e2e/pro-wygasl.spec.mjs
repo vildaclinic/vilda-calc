@@ -25,7 +25,7 @@ async function przygotuj(page, context, serwer, { wlacznik = true, zPro } = {}) 
     return odpowiedz(route, serwer.plan || [200, { ok: true, plan: 'free' }], serwer.planPo);
   });
   await context.addInitScript(wlacznik => {
-    if (wlacznik) localStorage.setItem('vilda-nowe-wejscie', '1');
+    if (!wlacznik) localStorage.setItem('vilda-nowe-wejscie', '0');
     localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: '2026-10-01T08:00:00.000Z' }));
   }, wlacznik);
   await page.goto('/index.html', { waitUntil: 'domcontentloaded' });

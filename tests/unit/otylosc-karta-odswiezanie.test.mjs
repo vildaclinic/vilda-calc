@@ -26,12 +26,12 @@ function element(cechy = {}) {
   return el;
 }
 function strona() {
-  const zdarzenia = new EventTarget(), sejf = {}, kart = { odswiez: vi.fn(), przerysuj: vi.fn() }, S = { okno: false, widoczna: true, naLinii: '', kart, sejf, widoki: new Set(), odswiezenia: [] };
+  const zdarzenia = new EventTarget(), sejf = {}, kart = { odswiez: vi.fn(), przerysuj: vi.fn() }, S = { okno: false, widoczna: true, naLinii: '', komunikat: '', wpisyWidac: true, kart, sejf, widoki: new Set(), odswiezenia: [] };
   const d = { activeElement: null, addEventListener: zdarzenia.addEventListener.bind(zdarzenia), querySelector: (s) => (s === '.vdo-dialog' && S.okno ? {} : null) };
-  const w = { VildaKartaOtylosci: kart, setTimeout: (...a) => setTimeout(...a), addEventListener: zdarzenia.addEventListener.bind(zdarzenia) };
+  const w = { VildaKartaOtylosci: kart, setTimeout: (...a) => setTimeout(...a), clearTimeout: (t) => clearTimeout(t), addEventListener: zdarzenia.addEventListener.bind(zdarzenia) };
   for (const nazwa of ['onPatientSaved', 'onPatientNoteChanged', 'onPatientDeleted']) sejf[nazwa] = (fn) => { S[nazwa] = fn; };
   const F = new Function('w', 'd', 'instances', 'S', `'use strict';
-    var OBESITY_MODULE = 'otylosc', SLOT_WAIT_MS = 4000, OBESITY_READ_MS = 150, LISTS_SAY_MS = 300, listsSaid = new Map(), obesityTimer = 0, obesityChanged = new Set(),
+    var OBESITY_MODULE = 'otylosc', SLOT_WAIT_MS = 4000, OBESITY_READ_MS = 150, OBESITY_MEASURE_MS = 300, obesityMeasureTimer = 0, LISTS_SAY_MS = 300, listsSaid = new Map(), obesityTimer = 0, obesityChanged = new Set(),
       ghOpened = new Map(), slotOpened = new Map(), slotReloads = new Map(), ghJump = null, activeEditor = null, watchedVaults = new WeakSet();
     function node() { return S.element(); }
     function slotSection(view) { return view.sekcja; }
@@ -47,12 +47,14 @@ function strona() {
   S.karta = (patientId = 'p', { dialog = false } = {}) => {
     const sekcja = element({ hidden: false, getClientRects: () => (S.widoczna ? [1] : []), querySelector: () => sekcja.dzieci.find((x) => x.className === 'live') || sekcja.dzieci[0] || null });
     const panel = element({ querySelector: (s) => (s.startsWith('.vdo-listy') ? (S.naLinii ? { textContent: S.naLinii } : null)
+      : s.startsWith('[data-po-dzialaniu]') ? (S.komunikat ? { textContent: S.komunikat, getClientRects: () => (S.wpisyWidac ? [1] : []) } : null)
       : panel.querySelectorAll('*').find((x) => s.includes(`"${x.atrybuty['data-widok']}"`)) || null) });
     const view = { patientId, vault: sejf, disposed: false, parked: false, pendingObesity: false, listsTimer: 0, sekcja, panel, root: { closest: () => (dialog ? {} : null) } };
     S.widoki.add(view);
     return view;
   };
   S.wyslij = (typ, detail) => { const e = new Event(typ); e.detail = detail; zdarzenia.dispatchEvent(e); };
+  S.wpisz = (id, typ = 'input') => { const e = new Event(typ); Object.defineProperty(e, 'target', { value: { id } }); zdarzenia.dispatchEvent(e); };
   S.live = (view) => view.sekcja.dzieci[0]?.textContent ?? null;
   return Object.assign(S, F, { d });
 }
@@ -75,11 +77,30 @@ describe('kiedy karta czyta dane', () => {
     expect(ile()).toBe('');
   });
 
-  it('zmiana otwartej wizyty odświeża tylko tekst linii', () => {
-    const S = strona(), a = S.karta();
+  it('zmiana otwartej wizyty nie czyta danych; karta dostaje rysunek, który otwarte okno odkłada', () => {
+    const S = strona(), a = S.karta(), rysuj = vi.fn();
     S.wyslij('vilda:home-encounter-changed');
     vi.advanceTimersByTime(200);
-    expect(S.kart.przerysuj.mock.calls).toEqual([[a.panel]]);
+    expect(S.kart.przerysuj.mock.calls).toEqual([[a.panel, expect.any(Function)]]);
+    expect(S.kart.odswiez).not.toHaveBeenCalled();
+    const wRysunku = S.kart.przerysuj.mock.calls[0][1];
+    S.okno = true;
+    expect([wRysunku(rysuj), a.pendingObesity, rysuj.mock.calls.length]).toEqual([false, true, 0]);
+    S.okno = false;
+    S.drawPendingObesity(a);
+    expect(S.kart.odswiez).toHaveBeenCalledTimes(1);
+  });
+
+  it('masa i wzrost w formularzu wizyty: jedno odświeżenie 300 ms po ostatniej zmianie; inne pola nic', () => {
+    const S = strona(), a = S.karta(), ile = () => S.kart.przerysuj.mock.calls.length;
+    S.wpisz('waist'); S.wpisz('vdoW', 'change');
+    vi.advanceTimersByTime(1000);
+    expect(ile()).toBe(0);
+    S.wpisz('weight'); vi.advanceTimersByTime(299);
+    S.wpisz('height', 'change'); vi.advanceTimersByTime(299);
+    expect(ile()).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(S.kart.przerysuj.mock.calls).toEqual([[a.panel, expect.any(Function)]]);
     expect(S.kart.odswiez).not.toHaveBeenCalled();
   });
 });
@@ -157,6 +178,22 @@ describe('ogłoszenie żółtej linii czytnikowi ekranu', () => {
     S.wyslij('vilda:patient-loaded', { patientId: 'inny' });
     po(S, c);
     expect(S.live(c)).toBe(LINIA);
+  });
+
+  it('komunikat po dodaniu wpisu: raz, gdy karta pokaże „Wpisy”; nie powtarza żółtej linii, a ona jego', () => {
+    const S = strona(), a = S.karta(), DODANO = 'Dodano wpis z 10.11.2026.';
+    S.naLinii = LINIA; po(S, a);
+    expect(S.live(a)).toBe(LINIA);
+    S.komunikat = DODANO; S.wpisyWidac = false; po(S, a); // jeszcze „Przegląd”
+    expect(S.live(a)).toBe(LINIA);
+    const b = S.karta(); // przebudowa z widokiem „Wpisy”
+    S.wpisyWidac = true; po(S, b);
+    expect(S.live(b)).toBe(DODANO);
+    po(S, S.karta()); vi.advanceTimersByTime(4000);
+    S.komunikat = ''; po(S, b);
+    expect(S.live(b)).toBe('');
+    S.komunikat = DODANO; S.naLinii = INNA; po(S, b);
+    expect(S.live(b)).toBe(`${INNA} ${DODANO}`);
   });
 
   it('sekcja niewidoczna w chwili zmiany: bez ogłoszenia, także później', () => {

@@ -4,6 +4,10 @@ import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.
 import { readVisibleSavedHistory } from '../support/klirens-saved-history.mjs';
 import { installMemoryVault, memory, saveVisible } from '../support/klirens-patient-record.mjs';
 import { applySession, base, captureSave, card, choose, details, expectBlocked, expectResult, openCalculator, restore } from '../support/klirens-ph-browser.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 async function geometry(page, width) {
   await czekajNaUstabilizowanyUklad(page);

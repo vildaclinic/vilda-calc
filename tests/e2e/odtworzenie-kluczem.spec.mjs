@@ -34,8 +34,8 @@ async function source(browser, options) {
 
 async function openRestore(page, file) {
   await start(page);
-  await page.getByRole('button', { name: /Opcje dodatkowe/ }).click();
-  await page.getByRole('button', { name: 'Odtwórz konto z pliku kopii (.wiw)' }).click();
+  await page.getByRole('button', { name: 'Mam już konto', exact: true }).click();
+  await page.getByRole('button', { name: /^Odtwórz konto z pliku kopii/ }).click();
   const screen = page.locator('.vilda-auth-restore');
   await screen.locator('input[type=file]').setInputFiles({ name: 'konto.wiw', mimeType: 'application/octet-stream', buffer: Buffer.from(file) });
   await expect(screen).toContainText('Wybrano plik kopii konta');
@@ -130,8 +130,8 @@ test('nieudane ustawienie hasła nie wygląda na nieudane odtworzenie i daje si�
 test('niewłaściwy plik na ekranie odtwarzania konta: zdania bez nazwy produktu, konto nie powstaje', async ({ page, browser, baseURL }) => {
   const { patient } = await source(browser, { baseURL, serviceWorkers: 'block' });
   await start(page);
-  await page.getByRole('button', { name: /Opcje dodatkowe/ }).click();
-  await page.getByRole('button', { name: 'Odtwórz konto z pliku kopii (.wiw)' }).click();
+  await page.getByRole('button', { name: 'Mam już konto', exact: true }).click();
+  await page.getByRole('button', { name: /^Odtwórz konto z pliku kopii/ }).click();
   const screen = page.locator('.vilda-auth-restore');
   const choose = (name, text) => screen.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(text) });
   await choose('obcy.txt', 'to nie jest kopia');

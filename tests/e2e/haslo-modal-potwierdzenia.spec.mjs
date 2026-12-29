@@ -1,4 +1,8 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: bez zapisanej zgody jego okno zasłoniłoby stronę (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // U2b: zmiana hasła jest zdarzeniem bezpieczeństwa, a sygnalizowaliśmy ją etykietą tekstową
 // w karcie Ustawień. Na urządzeniu zmieniającym łatwo ją przeoczyć, na urządzeniu odbierającym

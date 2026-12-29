@@ -24,6 +24,7 @@ async function krok1(page) {
   await page.getByPlaceholder('Twoje imię (np. dr Kowalska)').fill('dr Testowa');
   await page.getByPlaceholder('Hasło (min. 12 znaków, 3 z 4 typów)').fill(HASLO);
   await page.getByPlaceholder('Powtórz hasło').fill(HASLO);
+  await page.locator('#vilda-wejscie-zgoda').check();
   await page.getByRole('button', { name: 'Dalej', exact: true }).click();
   await expect(page.locator('.vilda-auth-step')).toHaveText('Krok 2 z 4');
   return kluczOdzyskiwania(page);
@@ -37,7 +38,9 @@ const zaslanianyPrzezBramke = (lokator) => lokator.evaluate((el) => {
 });
 
 for (const adres of ['/index.html', '/app.html#/start']) {
-  test(`${adres}: regulamin przed ekranem logowania, kreator dopiero po akceptacji`, async ({ page, context }) => {
+  // Poprzednie ekrany, dostępne pod „?nowe-wejscie=0”. Nowe sprawdza nowe-wejscie.spec.mjs.
+  test(`${adres}: poprzednie ekrany — regulamin przed ekranem logowania, kreator dopiero po akceptacji`, async ({ page, context }) => {
+    await context.addInitScript(() => localStorage.setItem('vilda-nowe-wejscie', '0'));
     await atrapaSynchronizacji(context, { slotNaSerwerze: false });
     await page.goto(adres, { waitUntil: 'domcontentloaded' });
     await expect(zalozKontoPrzycisk(page)).toBeAttached({ timeout: 15_000 });
@@ -59,7 +62,7 @@ for (const adres of ['/index.html', '/app.html#/start']) {
   });
 }
 
-test('zaakceptowany regulamin nie wraca na ekranie „Witamy”', async ({ page, context }) => {
+test('zaakceptowany regulamin nie wraca na ekranie startu', async ({ page, context }) => {
   await zaakceptujRegulamin(context);
   await atrapaSynchronizacji(context, { slotNaSerwerze: false });
   await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
@@ -84,7 +87,7 @@ test('„Wstecz” w kroku 2 zostawia klucz odzyskiwania, a ten klucz otwiera za
 
   await page.locator('.vilda-auth-checkbox-row input[type=checkbox]').check();
   await page.getByRole('button', { name: 'Dalej', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Nie, tylko to urządzenie' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.vilda-wejscie-wybor').filter({ hasText: 'Tylko na tym urządzeniu' })).toBeVisible({ timeout: 30_000 });
 
   // Klucz z pierwszego przejścia kroku 2 (ten, który użytkownik mógł już pobrać) odblokowuje konto.
   const otwarte = await page.evaluate(async (klucz) => {

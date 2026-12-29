@@ -52,6 +52,8 @@ async function trybGoscia(page) {
   if ((await przycisk.count()) && (await przycisk.first().isVisible())) {
     await przycisk.first().click();
     await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+    // Kursor zostawał w miejscu przycisku i podświetlał na zrzucie element, który leży pod nim na stronie.
+    await page.mouse.move(0, 0);
   }
 }
 
