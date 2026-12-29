@@ -381,7 +381,7 @@ describe('shell authorizes the actual restored document on handoff', () => {
       if (cause === 'other visit') draft.visit.visitId = '06a12f42-b3dc-4cac-9d4a-bd54727489a0';
       if (cause === 'discarded while hidden') held.clear();
       const after = open(cause === 'other account' ? 'different-doctor' : 'fictional-doctor');
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await new Promise(resolve => { setTimeout(resolve, 0); });
       if (cause === 'after an exit') { after.shell.navigate('start'); after.shell.navigate('docpro'); }
       if (cause === 'chart in the tab') store.set('vildaCurrentPatientId', 'fictional-patient');
       const payload = JSON.stringify(cause === 'other draft' ? { ...draft, name: 'Inna Osoba' } : draft);
