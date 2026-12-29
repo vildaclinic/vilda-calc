@@ -48,3 +48,49 @@ describe('Klirens — wyniki poprzedniej osoby przy zapisie na innej stronie', (
       + 'Czy wyczyścić te wyniki?\nOK – to inna osoba, wyczyść.\nAnuluj – to ta sama osoba, zostaw.']);
   });
 });
+
+// Zapis na Starcie: odpowiedź lekarza trafia naraz do wizyty, szkicu „Klirensu”, wspólnych kopii i głównego szkicu
+// z jego dowodem. Pominięcie któregokolwiek miejsca przywraca cudze badania albo blokuje następny zapis.
+describe('Klirens — odpowiedź przy pierwszym zapisie na Starcie', () => {
+  const settle = source.slice(start, source.indexOf('\n}\n', source.indexOf('function settleRenalSpecimenForSave(', start)) + 3);
+  const EWA = { name: 'Zmyślona Ewa', user: { sex: 'F', age: 60, ageMonths: 0, weight: 70, height: 160 } };
+  const zapis = ({ inna, inputs }) => {
+    const kopia = dane => JSON.parse(JSON.stringify(dane)), clcr = { version: 2, inputs, preservedInputs: { S_Na: '140' }, summary: { clcr: [{ text: '101 mL/min' }], elec: [], stone: [], ktv: [] } };
+    const stan = { kolejnosc: [], klirens: clcr, glowny: { ...EWA, clcr }, wspolne: { byId: { ...inputs, S_Na: '140', obca: 'zostaje' } } };
+    const adapter = {
+      readMainSession: () => kopia(stan.glowny),
+      writeClcrSession: dane => { stan.klirens = kopia(dane); return true; },
+      updateShared: zmien => { stan.kolejnosc.push('wspolne'); zmien({}, stan.wspolne); return true; },
+    };
+    const r = { confirm: () => inna, lastLoadedData: { clcr: kopia(clcr) }, vildaPersistFlushNow: () => stan.kolejnosc.push('zapis oczekujących') };
+    const { rozstrzygnij } = vm.runInNewContext(`${settle}\n({ rozstrzygnij:settleRenalSpecimenForSave })`, {
+      r, f: () => null, mainSessionPatientId: () => null, de: kopia, writeMainDraft: (_adapter, dane) => { stan.glowny = kopia(dane); return true; } });
+    const payload = { ...EWA, clcr: kopia(clcr) }, przed = JSON.stringify(stan.glowny);
+    const fence = { adapter, payloadJSON: przed, witness: { payloadJSON: przed, appliedPayloadJSON: JSON.stringify({ znak: 1, clcr }) } };
+    return { wynik: rozstrzygnij(payload, fence, {}, {}), stan, payload, fence, r };
+  };
+  const wszedzie = ({ stan, payload, fence, r }) => [payload.clcr, stan.klirens, stan.glowny.clcr, r.lastLoadedData.clcr,
+    JSON.parse(fence.payloadJSON).clcr, JSON.parse(fence.witness.payloadJSON).clcr, JSON.parse(fence.witness.appliedPayloadJSON).clcr].map(dane => JSON.stringify(dane));
+
+  it('„OK”: cudze badania znikają z każdej kopii, a dowód zapisu zgadza się ze szkicem', () => {
+    const po = zapis({ inna: true, inputs: { ...PUSTY, Scr: '1' } });
+    expect(po.wynik).toBe(true);
+    expect(new Set(wszedzie(po)).size).toBe(1);
+    expect(po.payload.clcr.inputs).toMatchObject({ fullName: 'Zmyślona Ewa', sex: 'F', age: '60', weight: '70', height: '160' });
+    expect(po.payload.clcr.inputs).not.toHaveProperty('Scr');
+    expect(po.fence.payloadJSON).toBe(JSON.stringify(po.stan.glowny));
+    // Zmiana czekająca na zapis niesie stare kopie, więc najpierw ona, potem czyszczenie.
+    expect(po.stan.kolejnosc).toEqual(['zapis oczekujących', 'wspolne']);
+    expect(po.stan.wspolne.byId).not.toHaveProperty('Scr');
+    expect(po.stan.wspolne.byId).not.toHaveProperty('S_Na');
+    expect(po.stan.wspolne.byId.obca).toBe('zostaje');
+  });
+
+  it('„Anuluj”: badania zostają, znika dawny wynik i dni życia sprzed zmiany wieku', () => {
+    const po = zapis({ inna: false, inputs: { ...PUSTY, age: '0', ageMonths: '0', ageDays: '5', Scr: '1' } });
+    expect(po.wynik).toBe(true);
+    expect(new Set(wszedzie(po)).size).toBe(1);
+    expect(po.payload.clcr).toMatchObject({ inputs: { Scr: '1', age: '60', ageDays: '' }, preservedInputs: { S_Na: '140' }, summary: { clcr: [] } });
+    expect(po.stan.wspolne.byId.Scr).toBe('1');
+  });
+});

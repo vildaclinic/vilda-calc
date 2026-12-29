@@ -122,7 +122,19 @@ test('Free: odświeżenie strony przed zapisem nie omija pytania', async ({ page
   expect(pytania).toEqual([]);
   await zapiszZMenu(page);
   await poZapisie(poF5, { 'Zmyślona Ewa': [[70, '', false]] });
-  await pola(await pokaz(page, 'klirens'), { ...INNA, Scr: '' });
+  // Następne zapisy, także po kolejnym odświeżeniu: każda zmiana wchodzi i nikt nie pyta drugi raz.
+  for (const weight of ['71', '72']) {
+    await wpisz(poF5, { weight });
+    await zapiszZMenu(page);
+    await poZapisie(poF5, { 'Zmyślona Ewa': [[Number(weight), '', false]] });
+  }
+  await page.reload({ waitUntil: 'load' });
+  const poDrugimF5 = await pokaz(page, 'start');
+  await pola(poDrugimF5, { ...INNA, weight: '72' });
+  await wpisz(poDrugimF5, { weight: '73' });
+  await zapiszZMenu(page);
+  await poZapisie(poDrugimF5, { 'Zmyślona Ewa': [[73, '', false]] });
+  await pola(await pokaz(page, 'klirens'), { ...INNA, weight: '73', Scr: '' });
   expect(pytania).toHaveLength(1);
 });
 
