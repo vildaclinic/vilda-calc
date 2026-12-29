@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // Faza 6 (twardówka): integralność danych wizyt klirensu.
 //  1) wynik klirensu przeżywa eksport/import karty pacjenta (istniejący mechanizm);

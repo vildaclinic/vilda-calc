@@ -3,6 +3,10 @@ import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
 import { installMemoryVault, memory, saveVisible } from '../support/klirens-patient-record.mjs';
 import { applySession, base, captureSave, card, choose, details, expectBlocked, expectResult, openCalculator, restore } from '../support/klirens-tmp-gfr-browser.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 const concentrations = ['U_PO4_spot', 'Ucr_spot', 'S_PO4_spot', 'Scr_spot'];
 

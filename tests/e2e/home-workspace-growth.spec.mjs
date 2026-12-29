@@ -701,7 +701,7 @@ test('home A2: Generuj siatki shares native generators and keeps annotation/layo
   const docs = page.locator('#patientDocumentsDialog'); await expect(docs).toBeVisible();
   await docs.locator('[data-patient-documents-charts]').click(); await expect(charts).toBeVisible();
   await frame.evaluate(() => VildaVault.lock());
-  await expect(page.getByRole('heading', { name: 'Kto się loguje?', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Wybierz profil', exact: true })).toBeVisible();
   for (const remaining of page.frames()) await expect(remaining.locator('#vhomeGrowthChartsDialog:visible')).toHaveCount(0);
 });
 
