@@ -2,9 +2,17 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-GH-PUNKT-DWA-URZADZENIA w sejfie (29.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to `tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs`.
+Działa po P-SLAD-USUNIECIA (baza `510b2d0d…`); nakłada ją i zdejmuje
+`tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji (`TreatmentPoint*`)
+jest `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`. Podstawienia w narzędziu zmieniają
+tylko bramę zapisu (`Bb6`). Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`.
+
 ## P-SLAD-USUNIECIA w sejfie (29.12.2026)
 
-Najbardziej zewnętrzna warstwa łańcucha to `tools/slad-usuniecia-vault-delta.mjs`.
+Warstwa `tools/slad-usuniecia-vault-delta.mjs` leży tuż pod P-GH-PUNKT-DWA-URZADZENIA.
 Działa po P-BRAMA-DWA-OKNA (baza `1351697a…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji
 (`MeasurementTrace*`, `MeasurementKeepTraces`, `MeasurementDeletedRows` i pomocnicze)
