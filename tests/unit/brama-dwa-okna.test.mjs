@@ -2,9 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyMeasurementTwoWindowsVaultDelta, restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
-import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
 import { freeJakNaAudyt } from '../support/free-jak-audyt.mjs';
-import { otworzZrodlo, poprawWizyte } from '../support/popraw-wizyte.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-DWA-OKNA (docs/clinical/ALGORITHMS.md, decyzja właściciela 2026-12-24): ten sam pomiar poprawiono w formularzu
@@ -42,6 +40,14 @@ const wersja = zmien => async (v, id) => {
   zmien(payload.advanced.data.measurements, payload);
   await v.savePatient(payload, { patientId: id });
 };
+// „Edytuj wizytę” w drugim oknie: ten sam zapis poprawiony w miejscu, z kontrolą wersji.
+const poprawWizyte = zmien => async (v, patientId) => {
+  const [row] = await v.getPatientVisits(patientId), payload = copy(row.payload);
+  delete payload._visitCorrection;
+  zmien(payload.advanced.data.measurements, payload);
+  await v.updateSnapshotPayload(patientId, row.snapshotId, payload, { expectedVisit: { patientId, snapshotId: row.snapshotId,
+    visitId: row.visitId, revision: row.rev, contentDigest: await v.visitContentDigest(row.payload), isCurrent: () => true } });
+};
 // Poprawka w formularzu obejmuje kopię w „Szacowanym spożyciu energii”. „Zastosuj dane” nadaje dawnemu pomiarowi identyfikator.
 const wpisz = (zmiany, uid) => dane => {
   for (const rows of [dane.advanced.data.measurements, dane.intake.history]) {
@@ -49,11 +55,11 @@ const wpisz = (zmiany, uid) => dane => {
   }
   return dane;
 };
-async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy, bezOkna, sejf, zrodlo }) {
+async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy, bezOkna, sejf }) {
   const d = await urzadzenie({ krypto: false, ...sejf }), { v } = d;
   d.win.VildaGrowthMode = mode(plan);
   const { patientId } = await v.savePatient(copy(zapis), { dedup: false });
-  const wczytane = (await v.getLatestSnapshot(patientId)).payload, zrodloZ = zrodlo ? await otworzZrodlo(v, patientId) : null;
+  const wczytane = (await v.getLatestSnapshot(patientId)).payload;
   if (drugie) await drugie(v, patientId);
   // Dwa zapisy z tej samej milisekundy nie mają kolejności.
   await chwila();
@@ -65,11 +71,8 @@ async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja =
   });
   const payload = formularz(copy(wczytane));
   payload.visit = wizyta('2026-12-20');
-  const zapiszPonownie = dane => {
-    const zrodlowe = zrodloZ?.(dane);
-    return v.savePatient(copy(dane), { patientId, baselinePayload: baza(wczytane), ...zrodlowe,
-      ...(bezOkna && { przyjeteZBazy: { patientId: null, wiersze: [], bezOkna } }) }).catch(error => error);
-  };
+  const zapiszPonownie = dane => v.savePatient(copy(dane), { patientId, baselinePayload: baza(wczytane),
+    ...(bezOkna && { przyjeteZBazy: { patientId: null, wiersze: [], bezOkna } }) }).catch(error => error);
   const wynik = await zapiszPonownie(payload), zapisane = (await v.getLatestSnapshot(patientId)).payload;
   return { v, patientId, payload, pytania, wynik, zapisane, zapiszPonownie, wiersze: widok(zapisane.advanced.data.measurements),
     spozycie: widok(zapisane.intake.history) };
@@ -200,12 +203,11 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
     ['wiek, a drugi pomiar poprawiony tutaj', { ageMonths: 152, ageYears: 152 / 12 }, { weight: 40 }],
   ])('dwa dawne pomiary z jednego miesiąca, jeden usunięty tutaj, a poprawiony tam: %s', async (_, tam, tutaj) => {
     const drugi = wiersz({ height: 151, weight: 39 }), row = wiersz(), poprawiony = { ...row, ...tam, uid: 'm-tam' };
-    const { pytania, wiersze } = await zapisz({ zrodlo: true, zapis: karta([drugi, row], [inny]), drugie: poprawWizyte(rows => { rows.splice(0, 2, poprawiony); }),
+    const { pytania, wiersze } = await zapisz({ zapis: karta([drugi, row], [inny]), drugie: wersja(rows => { rows.splice(0, 2, poprawiony); }),
       formularz: dane => { dane.advanced.data.measurements.splice(0, 2, { ...drugi, ...tutaj }); return dane; } });
-    // Drugiego pomiaru w rekordzie już nie ma. Nieruszony tutaj na pewno usunięto (P-BRAMA-USUNIETY).
-    const usuniety = !tutaj.weight;
-    expect(pytania.flat().map(item => item.rodzaj)).toEqual(usuniety ? ['dodany', 'usuniety'] : ['dodany']);
-    expect(wiersze).toEqual(widok(usuniety ? [poprawiony] : [{ ...drugi, ...tutaj }, poprawiony]));
+    // Drugiego pomiaru w rekordzie już nie ma, ale o to okno nie pyta: zostaje z formularza.
+    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
+    expect(wiersze).toEqual(widok([{ ...drugi, ...tutaj }, poprawiony]));
   });
 
   // Bez identyfikatora i dnia wiersze łączy tylko miesiąc. Z dwoma dniami albo bez wspólnego wymiaru to mogą być dwa pomiary.
@@ -501,7 +503,7 @@ describe('P-BRAMA-DWA-OKNA • Free bez zmian', () => {
     ['masa tam zapisana jako tekst', { zapis: karta([inny, wiersz(Z)]), drugie: masa(1, '43.0'), formularz: wpisz({ weight: 45 }) }],
     ['zapis bez formularza na ekranie', { ...uklad(Z, { weight: 44 }, { weight: 45 }), bezOkna: true }],
   ])('%s', async (_, dane) => {
-    expect(await freeJakNaAudyt(zapisz, dane)).not.toContain('usuniety');
+    await freeJakNaAudyt(zapisz, dane);
   });
 });
 
@@ -572,9 +574,8 @@ describe('P-BRAMA-DWA-OKNA • treść okna', () => {
 describe('P-BRAMA-DWA-OKNA • warstwa sejfu', () => {
   const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
   const digest = value => createHash('sha256').update(value).digest('hex');
-  // Nad tą warstwą leży późniejsza: P-BRAMA-USUNIETY.
-  const published = restoreMeasurementRemovedVaultBaseline(read('vilda_vault.js'));
-  it('leży pod P-BRAMA-USUNIETY i cofa się do wersji z P-GH-KOREKTA-WIZYTY', () => {
+  const published = read('vilda_vault.js');
+  it('jest ostatnia i cofa się do wersji z P-GH-KOREKTA-WIZYTY', () => {
     const before = restoreMeasurementTwoWindowsVaultBaseline(published);
     expect(digest(before)).toBe('6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8');
     expect(applyMeasurementTwoWindowsVaultDelta(before)).toBe(published);

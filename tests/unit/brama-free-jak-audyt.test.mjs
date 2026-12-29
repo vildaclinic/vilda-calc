@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { freeJakNaAudyt } from '../support/free-jak-audyt.mjs';
 import { sprzatnij, urzadzenie } from './sesja-zapisu-uprzaz.mjs';
 
-// Decyzja właściciela 2026-12-28: na koncie Free nie ma ochrony z P-BRAMA-DWA-OKNA ani P-BRAMA-USUNIETY. Losowe tabele
-// i losowe poprawki w dwóch oknach, stałe ziarno. Dzisiejszy sejf i sejf sprzed obu reguł mają dać to samo pytanie i ten
+// Decyzja właściciela 2026-12-28: na koncie Free nie ma ochrony z P-BRAMA-DWA-OKNA. Losowe tabele
+// i losowe poprawki w dwóch oknach, stałe ziarno. Dzisiejszy sejf i sejf sprzed tej reguły mają dać to samo pytanie i ten
 // sam zapis. Dane fikcyjne.
 afterEach(sprzatnij);
 const los = ziarno => () => { // mulberry32
@@ -58,7 +58,7 @@ async function zapisz({ plan, zapis, tam, tutaj, decyzja, sejf }) {
   return { pytania, wynik, zapisane: [pierwszy, await glowa()] };
 }
 
-describe('Konto Free działa tak samo jak przed P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY', () => {
+describe('Konto Free działa tak samo jak przed P-BRAMA-DWA-OKNA', () => {
   const rodzaje = new Set();
   it.each([1, 2, 3, 4, 5, 6])('losowe poprawki w dwóch oknach, część %s', async czesc => {
     for (let i = 0; i < 25; i++) {

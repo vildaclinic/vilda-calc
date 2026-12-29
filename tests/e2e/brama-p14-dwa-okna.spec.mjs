@@ -4,7 +4,7 @@ import {
 } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { oknoPomiarow, wiersz, zastosuj } from '../support/gabinet-poprawka-historii.mjs';
-import { openPatientOverview, openVisitAnalysis, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { czekajNaHistorie, wybierzZakladkeKarty } from '../support/karta-czekanie.mjs';
 import { fillMeasurement } from '../support/visit-identity-fixture.mjs';
 
@@ -248,43 +248,18 @@ test('konto Free: ten sam pomiar poprawiony w obu oknach – bez pytania, zostaj
   expect((await glowa(start, id)).wzrastanie).toEqual([[150, 155, 45, null]]);
 });
 
-// P-BRAMA-USUNIETY: pomiar usunięty w drugim oknie po otwarciu formularza.
-const usuniety = dzien => [`usunięty gdzie indziej: wiek 12 lat 6 mies., wzrost 155 cm, masa 43 kg${dzien} (wzrastanie, tryb zaawansowany)`,
-  'Po „Przyjmij dane z bazy” ten pomiar zniknie.', 'Po „Zapisz to, co w formularzu” ten pomiar zostanie.'].join('\n');
-
-test('Gabinet: pomiar usunięty w drugim oknie – pytanie, a po przyjęciu nie wraca także przy następnym zapisie', async ({ page, context }) => {
+// O pomiar usunięty w drugim oknie okno nie pyta, także w PRO: zostaje z formularza, jak przed P-BRAMA-DWA-OKNA.
+test('Gabinet: pomiar usunięty w Karcie w drugim oknie – bez pytania, zostaje w zapisie jak dotąd', async ({ page, context }) => {
   const { start, id, visitId, okno } = await nowaWizyta(page, Z_DNIEM);
   await wDrugimOknie(page, context, start, usunWKarcie(id));
-  for (const przycisk of ['Anuluj zapis', 'Przyjmij dane z bazy']) {
-    await zapisz(page);
-    await expect(okno.locator('li')).toHaveText([usuniety(', dzień pomiaru 17.12.2025')], { timeout: 60_000 });
-    await wybierz(okno, przycisk);
-    await expect.poll(async () => (await stan(start, id)).busy).toBe(false);
-  }
-  const oczekiwane = { wzrastanie: [OSTATNI], spozycie: [] };
-  expect(await zapisana(start, id, visitId, 0)).toEqual(oczekiwane);
-  await expect.poll(async () => historie(await start.evaluate(() => window.VildaPersistence.readMainSession()))).toEqual(oczekiwane);
-  await fillMeasurement(start, { height: '160.4', weight: '47.8' });
   await zapisz(page);
-  expect(await zapisana(start, id, visitId, 1)).toEqual(oczekiwane);
+  const pomiar = [150, 155, 43, '2025-12-17'];
+  expect(await zapisana(start, id, visitId, 0)).toEqual({ wzrastanie: [pomiar, OSTATNI], spozycie: [pomiar] });
   await expect(okno).toHaveCount(0);
 });
 
-// Odświeżenie strony nie gubi identyfikatora treści, z której otwarto wizytę: bez niego usunięty pomiar wróciłby bez pytania.
-test('Gabinet: pomiar usunięty w drugim oknie, potem odświeżenie strony – pytanie zostaje', async ({ page, context }) => {
-  const { start, id, visitId, okno } = await nowaWizyta(page, Z_DNIEM);
-  await wDrugimOknie(page, context, start, usun(id, 150));
-  await page.reload({ waitUntil: 'load' });
-  await expect.poll(async () => (await stan(start, id)).visitId, { timeout: 60_000 }).toBe(visitId);
-  await start.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
-  await zapisz(page);
-  await expect(okno.locator('li')).toHaveText([usuniety(', dzień pomiaru 17.12.2025')], { timeout: 60_000 });
-  await wybierz(okno, 'Przyjmij dane z bazy');
-  expect(await zapisana(start, id, visitId, 0)).toEqual({ wzrastanie: [OSTATNI], spozycie: [] });
-});
-
-// Najnowsza wizyta powstała z ostatniej, zanim dopisano do tamtej dawny pomiar (inne urządzenie bez sieci). Brak pomiaru to nie usunięcie:
-// „Przyjmij dane z bazy” skasowałoby prawdziwy pomiar.
+// Najnowsza wizyta powstała z ostatniej, zanim dopisano do tamtej dawny pomiar (inne urządzenie bez sieci). Pomiar
+// zostaje: brak w bazie nie może skasować prawdziwego pomiaru.
 test('Gabinet: następna wizyta z urządzenia, które nie znało dopisanego pomiaru – bez pytania, pomiar zostaje', async ({ page, context }) => {
   const dane = pacjent(Z_DNIEM);
   dane.a.advanced.data.measurements.pop();
@@ -315,23 +290,6 @@ test('Gabinet: następna wizyta z urządzenia, które nie znało dopisanego pomi
   await zapisz(page);
   expect((await zapisana(start, id, visitId, 0)).wzrastanie).toEqual([[150, 155, 43, '2025-12-17'], OSTATNI]);
   await expect(okno).toHaveCount(0);
-});
-
-test('DocPro: pomiar usunięty w drugim oknie – po przyjęciu nie wraca także z Gabinetu', async ({ page, context }) => {
-  const { start, id, visitId } = await nowaWizyta(page, Z_DNIEM, { shell: true, waitForAccountReadyBeforeReload: true });
-  const docpro = await docProWizyta(page);
-  await wDrugimOknie(page, context, start, usun(id, 150));
-  await docpro.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
-  const zapiszStrone = page.locator('#saveDataBtnSidebar'), okno = docpro.getByRole('alertdialog', { name: TYTUL });
-  await zapiszStrone.click();
-  await expect(okno.locator('li')).toHaveText([usuniety(', dzień pomiaru 17.12.2025')], { timeout: 60_000 });
-  await wybierz(okno, 'Przyjmij dane z bazy');
-  const oczekiwane = { wzrastanie: [OSTATNI], spozycie: [] };
-  expect(await zapisana(start, id, visitId, 0)).toEqual(oczekiwane);
-  await naStart(page, start);
-  await fillMeasurement(start, { height: '160.4', weight: '47.9' });
-  await zapiszStrone.click();
-  expect(await zapisana(start, id, visitId, 1)).toEqual(oczekiwane);
 });
 
 test('konto Free: dzień poprzedniej wizyty zmieniony w drugim oknie – bez pytania, a jej pomiar zostaje w nowej wizycie', async ({ page, context }) => {
@@ -367,45 +325,3 @@ test('konto Free: pomiar usunięty w drugim oknie – bez pytania, zostaje w zap
   await expect(okno).toHaveCount(0);
   expect((await glowa(start, id)).wzrastanie).toEqual([[150, 155, 43, null]]);
 });
-
-// Usunięto jedyny pomiar z tabeli: po przyjęciu tabela jest pusta, a zapis i odświeżenie strony działają dalej.
-for (const odswiez of [false, true]) {
-  test(`jedyny pomiar usunięty w drugim oknie – po przyjęciu ${odswiez ? 'i odświeżeniu strony ' : ''}nie wraca, a następny zapis działa`, async ({ page, context }) => {
-    const row = Z_DNIEM, dane = pacjent(row);
-    dane.a.advanced.data.measurements = [{ ...row }];
-    // Pomiar ostatniej wizyty też trafia do tabeli, więc tamta wizyta go nie ma.
-    for (const [pola, klucze] of [[dane.a.user, ['height', 'weight']], [dane.a.advanced.data, ['currentHeight', 'currentWeight']]]) for (const klucz of klucze) delete pola[klucz];
-    const { frame: start, ids: { a: id } } = await createFictionalVault(page, {}, dane);
-    await openPatientOverview(start, id);
-    await openVisitAnalysis(start, 'new');
-    await fillMeasurement(start, { height: '160.4', weight: '47.6' });
-    const okno = start.getByRole('alertdialog', { name: TYTUL });
-    const gotowy = () => start.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
-    const zapiszKarte = async () => {
-      await gotowy();
-      await start.evaluate(() => { window.__zapisTestu = window.VildaDataImportExport.saveUserDataWithReceipt({ source: 'e2e-dwa-okna' }); });
-    };
-    const rekord = () => start.evaluate(async patientId => {
-      const { payload } = await window.VildaVault.getLatestSnapshot(patientId);
-      return { masa: payload.user.weight, tabela: payload.advanced?.data?.measurements || [] };
-    }, id);
-    await wDrugimOknie(page, context, start, usun(id, 150));
-    await zapiszKarte();
-    await expect(okno.locator('li')).toHaveText([usuniety(', dzień pomiaru 17.12.2025')], { timeout: 60_000 });
-    await wybierz(okno, 'Przyjmij dane z bazy');
-    expect(await start.evaluate(async () => (await window.__zapisTestu).referenceVerified)).toBe(true);
-    expect(await rekord()).toEqual({ masa: 47.6, tabela: [] });
-    if (odswiez) {
-      await page.reload({ waitUntil: 'load' });
-      await readyForPatient(start);
-      await expect(start.locator('#weight')).toHaveValue('47.6', { timeout: 60_000 });
-      await showResumedVisitAnalysis(start);
-    }
-    expect(await start.evaluate(() => (window.advancedGrowthData?.measurements || []).length)).toBe(0);
-    await fillMeasurement(start, { height: '160.4', weight: '47.8' });
-    await zapiszKarte();
-    await start.evaluate(() => window.__zapisTestu);
-    await expect(okno).toHaveCount(0);
-    expect(await rekord()).toEqual({ masa: 47.8, tabela: [] });
-  });
-}

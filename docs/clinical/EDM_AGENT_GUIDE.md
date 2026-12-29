@@ -460,43 +460,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     o wiek policzony na nowo z daty urodzenia, o punkt GH ani o samą kopię
     w „Szacowanym spożyciu energii”. Poprzednia wartość zostaje w historii
     wersji. Zapis bez widocznego formularza działa według pkt 42. Wiek kostny
-    poprawiony inaczej w obu oknach to osobna, następna zmiana.
+    poprawiony inaczej w obu oknach to osobna, następna zmiana. O pomiar usunięty
+    w drugim oknie nie pytaj: wraca z zapisem formularza, jak dotąd.
     **Free bez zmian** (decyzja właściciela z 2026-12-28: „na koncie free nie
     będzie żadnej synchronizacji ani żadnej ochrony niczego”): nie dokładaj tam
-    pytań z pkt 47 i 48 ani nie usuwaj tego, co Free miało wcześniej.
+    pytań z tego punktu ani nie usuwaj tego, co Free miało wcześniej.
     Reguła: P-BRAMA-DWA-OKNA w ALGORITHMS.md.
-48. **Tylko PRO: pomiar usunięty w drugim oknie (24.12.2026).** Decyzja
-    właściciela z 2026-12-24. Gdy formularz otwarto przed usunięciem i nadal ma
-    ten pomiar, zapytaj, zanim zapis go przywróci. Podaj, co zrobi każdy
-    przycisk. Bez odpowiedzi lekarza niczego nie usuwaj (wyjątek opisuje
-    reguła). Z przyjętym usunięciem znika badanie wieku kostnego, które ten
-    pomiar powtarzał, jak po „Usuń pomiar”. Gdy nie ma pewności, że to
-    usunięcie, a nie poprawka, wcześniejsza wizyta albo pomiar zapisany tam jako
-    punkt leczenia GH, nie pytaj i zostaw pomiar. Brak pomiaru w najnowszym
-    zapisie nie dowodzi usunięcia, gdy formularz otwarto z innego zapisu (inna
-    wizyta albo ta sama zapisana ponownie lub po „Scal pacjentów”): mógł powstać
-    na urządzeniu, które tego pomiaru nie znało. Zapis źródłowy rozpoznawaj po
-    jego własnym identyfikatorze, nie po identyfikatorze wizyty. Gdy formularz
-    źródła nie podaje („Zapisz dane” poza nową wizytą w Gabinecie, w DocPro
-    i jej pierwszym zapisem na stronie „Klirens”), nigdy nie orzekaj
-    usunięcia, także gdy został jeden zapis tej wizyty: właściwy mogło zabrać
-    porządkowanie wersji albo Kosz. Nie orzekaj go też przy nierozstrzygniętym
-    konflikcie korekt wizyty. Ani identyfikator zapisu źródłowego, ani jego
-    późniejsza chwila zmiany nie dowodzą, że jego treść jest nowsza: Kosz
-    i „Przywróć”, kopia konta albo starsza aplikacja na urządzeniu, które
-    pomiaru nie znało, przywracają starszą treść. Dowodem jest tylko treść,
-    która pochodzi od wczytanej do formularza (identyfikator wersji zapamiętany
-    przy otwarciu jest wśród poprzednich wersji zapisu). Okno otwarte przed
-    synchronizacją nie może zapisać starszej kopii wizyty jako jej następnej
-    korekty. Usunięcie jest
-    pewne tylko, gdy taki późniejszy zapis źródłowy pomiaru już nie ma i nie
-    jest to jego poprawiony pomiar, albo gdy najnowsza wizyta powstała z wizyt, które miały
-    go od pierwszego zapisu.
-    Pochodzenia dowodzi tylko identyfikator pomiaru, nigdy ten sam miesiąc
-    i wartości. Koszt przyjęty świadomie: prawdziwe usunięcie może wrócić bez
-    pytania. Na koncie Free usunięty pomiar wraca bez pytania zawsze (pkt 47).
-    Usunięty pomiar zostaje w historii wersji. Reguła: P-BRAMA-USUNIETY
-    w ALGORITHMS.md.
 
 ## 3. Reguły do brania pod uwagę
 

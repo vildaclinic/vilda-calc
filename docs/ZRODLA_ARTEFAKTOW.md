@@ -2,41 +2,10 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
-## P-BRAMA-USUNIETY w sejfie (24.12.2026)
-
-Najbardziej zewnętrzna warstwa łańcucha to `tools/measurement-removed-vault-delta.mjs`.
-Działa po P-BRAMA-DWA-OKNA i, jak ona, tylko w PRO. Jej baza ma SHA-256
-`616dc2b0e63ce98cc6822066ea9599afcee0981f4e0f0e7e561a524e344e88fe`.
-`tools/session-restore-vault-delta.mjs` nakłada ją ostatnią i zdejmuje pierwszą.
-Czytelnym źródłem funkcji `MeasurementRemovedElsewhere`, `MeasurementRemoveAccepted` i ich
-pomocniczych, których używa brama zapisu P14 (`Bb6`), jest
-`tools/measurement-removed-vault.fragment.txt`. Podstawienia w `Bb6` i w `MeasurementStudyAccept`
-(badanie wieku kostnego znika z usuniętym pomiarem) są zapisane wprost w narzędziu.
-Źródło (`zrodloWizyty`) podaje nowa wizyta w Gabinecie i w DocPro oraz pierwszy zapis nowej wizyty na
-osobnej stronie „Klirens”. Bez `zrodloWizyty.snapshotId` `MeasurementRemovedElsewhere` niczego nie zgłasza.
-`zrodloWizyty.versionId` mówi, którą treść tego zapisu pokazuje formularz. Liczy go nowa funkcja sejfu
-`visitVersionId` (`MeasurementVersionId`, ten sam skrót co `VisitCorrectionId`), a każda następna korekta
-ma go w `_visitCorrection.ancestors`. `vilda_home_encounter.js` zapamiętuje go przy otwarciu, a zamiar
-`open-encounter` w `vilda_ui_intents.js` przenosi przez odświeżenie strony (`sourceVersionId`). Bez niego,
-albo gdy obecna treść zapisu od niego nie pochodzi, żadne usunięcie nie jest pewne.
-Warstwa zmienia też `Bvisit_inplace`: w PRO zapis całej kopii wizyty bez `expectedVisit` kończy się
-`VISIT_REVISION_CHANGED`, gdy kopia ma inną chwilę treści (`_contentAtISO`) niż zapis w bazie. Inaczej
-starsza kopia zapisana jako następna korekta wyglądałaby jak usunięcie.
-`MeasurementRemovedCertain` i `MeasurementDeleted` zostawiają tylko pewne usunięcia. Gdy najnowszy
-zapis nie jest źródłowym (ten sam `snapshotId`; sam `visitId` nie wystarcza), czytają wszystkie
-wizyty pacjenta (`Bpz_czytaj`, z kontrolą sesji).
-`MeasurementPointed` rozpoznaje pomiar, który w rekordzie pokazuje tylko punkt leczenia GH; punkty
-czyta przez `MeasurementVisitPointList` z P-GH-KOREKTA-WIZYTY. Warstwa odtwarza poprzedni obraz bajt w bajt.
-Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian. Reguła: P-BRAMA-USUNIETY
-w `docs/clinical/ALGORITHMS.md`. Testy: `tests/unit/brama-usuniety-pomiar.test.mjs`,
-`tests/unit/brama-usuniety-inna-wizyta.test.mjs`, `tests/unit/brama-usuniety-wersja-zrodlowa.test.mjs`
-(Kosz i „Przywróć”, starsza aplikacja, kopia konta), `tests/unit/brama-styk-punkt-gh.test.mjs`,
-`tests/unit/wiek-kostny-odczyt-przyjete.test.mjs` i `tests/e2e/brama-p14-dwa-okna.spec.mjs`.
-
 ## P-BRAMA-DWA-OKNA w sejfie (24.12.2026)
 
-Warstwa `tools/measurement-two-windows-vault-delta.mjs` działa po P-GH-KOREKTA-WIZYTY, a nad nią
-leży tylko P-BRAMA-USUNIETY. Jej baza ma SHA-256
+Najbardziej zewnętrzna warstwa łańcucha to `tools/measurement-two-windows-vault-delta.mjs`.
+Działa po P-GH-KOREKTA-WIZYTY. Jej baza ma SHA-256
 `6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8`.
 Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
 Nowe funkcje działają tylko w PRO (decyzja właściciela 2026-12-28). `Bb6` liczy warunek `pro` raz
@@ -50,12 +19,13 @@ i `MeasurementStudyAccept` (badanie idzie za wierszem, który okno nazwało) są
 w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same
 co niżej. Blok natywny bez zmian. Tekst okna jest w `conflictDetails()` w `vilda_auth_ui.js`.
 Reguła: P-BRAMA-DWA-OKNA w `docs/clinical/ALGORITHMS.md`. Testy:
-`tests/unit/brama-dwa-okna.test.mjs` i `tests/e2e/brama-p14-dwa-okna.spec.mjs`.
+`tests/unit/brama-dwa-okna.test.mjs`, `tests/unit/brama-usuniety-jak-audyt.test.mjs`
+i `tests/e2e/brama-p14-dwa-okna.spec.mjs`.
 
 ## P-GH-KOREKTA-WIZYTY w sejfie (28.12.2026)
 
 Warstwa `tools/gh-korekta-wizyty-vault-delta.mjs` działa po P-WIEK-KOSTNY-ODCZYT
-(baza `21260adf…`), a nad nią leżą P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY; nakłada ją i zdejmuje
+(baza `21260adf…`), a nad nią leży P-BRAMA-DWA-OKNA; nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji
 (`MeasurementVisitRows`, `MeasurementVisitPointList`, `MeasurementVisitYears`,
 `MeasurementVisitFacts`, `MeasurementVisitShown`,
@@ -123,8 +93,8 @@ Reguła: P-ODCZYT-PLAN w `docs/clinical/ALGORITHMS.md`. Testy:
 ## P-LACZENIE-POMIAROW w sejfie (24.12.2026)
 
 Warstwa `tools/laczenie-pomiarow-vault-delta.mjs` działa po P-BRAMA-WIEK-DZIEN,
-a nad nią leżą P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY,
-P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY. Jej baza ma SHA-256
+a nad nią leżą P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY
+i P-BRAMA-DWA-OKNA. Jej baza ma SHA-256
 `1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6`.
 Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
 Czytelnym źródłem reguły (`GrowthMissingRows` i `GrowthSameRow`) jest
@@ -144,8 +114,8 @@ i `tests/e2e/scalanie-duplikatow.spec.mjs`.
 
 Warstwa `tools/measurement-age-day-vault-delta.mjs` działa po P-ZGODNA-KOPIA,
 a nad nią leżą P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY,
-P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY. Jej baza ma SHA-256
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY
+i P-BRAMA-DWA-OKNA. Jej baza ma SHA-256
 `1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4`.
 Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
 Czytelnym źródłem wszystkich funkcji `Measurement…`, których używa brama zapisu P14
@@ -162,8 +132,8 @@ niżej. Blok natywny bez zmian. Teksty okna są w czytelnym bloku `vilda_auth_ui
 
 Warstwa `tools/zgodna-kopia-vault-delta.mjs` działa po P-PARA-POMIARU (baza
 `8f3666a0…`), a nad nią leżą P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY,
-P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY. Nakłada ją i zdejmuje
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY
+i P-BRAMA-DWA-OKNA. Nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Zmienia tylko przegląd „Sprawdź pomiary”
 i identyfikatory rozpoznanych wierszy (`VildaGrowthHistory`: `review` i `clinical`)
 oraz ich rozpoznanie w bramie zapisu (`BbaDawny`).
@@ -177,8 +147,8 @@ same co niżej. Blok natywny bez zmian. Testy: `tests/unit/zgodna-kopia-pomiaru.
 Warstwa `tools/para-pomiaru-vault-delta.mjs` działa po P-WIEK-KOSTNY-ZAPIS
 (baza `c52cbcc9…`), a nad nią leżą P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN,
 P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY,
-P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY.
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY
+i P-BRAMA-DWA-OKNA.
 Wszystkie nakłada i zdejmuje
 `tools/session-restore-vault-delta.mjs`. W bramie zapisu P14 (`Bb6`) dodaje jedno wywołanie funkcji `BpaKopie`
 i przekazuje jej decyzję formularzowi w polu `kopia` przyjętego pomiaru. O kopii rozstrzyga `MeasurementIntakeCopy`
@@ -193,8 +163,8 @@ i `tests/unit/para-pomiaru-vault-boundary.test.mjs`.
 Warstwa `tools/wiek-kostny-zapis-vault-delta.mjs` działa po „Kopii pomiaru w spożyciu
 przy korekcie w Karcie” (baza `61c5fb1c…`), a nad nią leżą P-PARA-POMIARU, P-ZGODNA-KOPIA,
 P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY,
-P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY. Wszystkie nakłada i zdejmuje
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY
+i P-BRAMA-DWA-OKNA. Wszystkie nakłada i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Zmienia bramę zapisu P14
 (`Bb6`), przegląd „Sprawdź pomiary” (`VildaGrowthHistory.review` i `resolve`)
 i dodaje funkcje `BbaLata`, `BbaZ`, `BbaJeden`, `BbaDawny` i `BbaWizyta`,
@@ -210,8 +180,8 @@ w `vilda_vault.js` jest `tools/tempo-gh-kopia-vault.fragment.txt`. Narzędzie
 `tools/tempo-gh-kopia-vault-delta.mjs` nakłada warstwę, nad którą leżą kolejno
 „Kopia pomiaru w spożyciu przy korekcie w Karcie”, P-WIEK-KOSTNY-ZAPIS,
 P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY,
-P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY. Warstwa
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY
+i P-BRAMA-DWA-OKNA. Warstwa
 działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
 fragment z `tools/tempo-vault-history.fragment.txt`, wiersze osi czasu
 Historii (`MeasurementTimeline`, `MeasurementTimelineVelocity`
@@ -240,8 +210,8 @@ Czytelnym źródłem funkcji `MeasurementIntakeCopy` w `vilda_vault.js` jest
 `tools/intake-copy-correction-vault-delta.mjs` nakłada się na wynik warstwy P-TEMPO-GH-KOPIA (baza `9130a999…`, wynik
 `61c5fb1c…`), a nad nią leżą P-WIEK-KOSTNY-ZAPIS,
 P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY,
-P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY. Zmienia też wskazanie kopii
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY
+i P-BRAMA-DWA-OKNA. Zmienia też wskazanie kopii
 w osi czasu (`intakeCopy`) oraz `MeasurementMutation`, `MeasurementEdit`
 i `MeasurementRemove`. Reguła: „K13 w Karcie pacjenta” w `docs/clinical/ALGORITHMS.md`.
 
@@ -5141,9 +5111,8 @@ P-BRAMA-WIEK-DZIEN (`tools/measurement-age-day-vault-delta.mjs`),
 P-LACZENIE-POMIAROW (`tools/laczenie-pomiarow-vault-delta.mjs`),
 P-ODCZYT-PLAN (`tools/odczyt-plan-vault-delta.mjs`),
 P-WIEK-KOSTNY-ODCZYT (`tools/wiek-kostny-odczyt-vault-delta.mjs`),
-P-GH-KOREKTA-WIZYTY (`tools/gh-korekta-wizyty-vault-delta.mjs`),
-P-BRAMA-DWA-OKNA (`tools/measurement-two-windows-vault-delta.mjs`)
-i P-BRAMA-USUNIETY (`tools/measurement-removed-vault-delta.mjs`).
+P-GH-KOREKTA-WIZYTY (`tools/gh-korekta-wizyty-vault-delta.mjs`)
+i P-BRAMA-DWA-OKNA (`tools/measurement-two-windows-vault-delta.mjs`).
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
 `node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
 Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`

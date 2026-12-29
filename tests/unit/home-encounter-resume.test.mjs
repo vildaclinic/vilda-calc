@@ -389,13 +389,10 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
     const updatedAtISO = '2026-11-18T13:00:00.000Z';
     expect((await resume({ ...draft, sourceUpdatedAtISO: updatedAtISO })).sourceVersion())
       .toEqual({ patientId: 'A', snapshotId: 'snap-1', rev: 2, updatedAtISO, openedAtISO: null, contentDigest:draft.contentDigest,
-        versionId: null, profileRevisionId:draft.profileRevisionId });
+        profileRevisionId:draft.profileRevisionId });
     // P-BRAMA-WIEK-DZIEN: after F5 the vault still knows when the form was opened.
     const openedAtISO = '2026-11-18T14:00:00.000Z';
     expect((await resume({ ...draft, sourceUpdatedAtISO: updatedAtISO, openedAtISO })).sourceVersion()).toMatchObject({ openedAtISO });
-    // P-BRAMA-USUNIETY: and which contents of that version it shows. An intent without it (above) leaves the vault no proof of a deletion.
-    const sourceVersionId = 'c'.repeat(64);
-    expect((await resume({ ...draft, sourceUpdatedAtISO: updatedAtISO, sourceVersionId })).sourceVersion()).toMatchObject({ versionId: sourceVersionId });
     // An intent written before this change has no change time: the gate compares content as before.
     expect((await resume(draft)).sourceVersion()).toBeNull();
     expect((await resume({ ...edit, sourceUpdatedAtISO: updatedAtISO })).sourceVersion()).toBeNull();
@@ -410,7 +407,7 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
 describe('nowa wizyta po odświeżeniu, gdy jej wersję źródłową poprawiono w innym oknie', () => {
   const updatedAtISO = '2026-11-18T13:00:00.000Z', between = '2026-11-18T13:02:00.000Z', openedAtISO = '2026-11-18T13:03:00.000Z',
     later = '2026-11-18T13:05:00.000Z';
-  const value = { ...draft, sourceUpdatedAtISO: updatedAtISO, openedAtISO, sourceVersionId: 'c'.repeat(64) };
+  const value = { ...draft, sourceUpdatedAtISO: updatedAtISO, openedAtISO };
   const before = [{ ageMonths: 150, height: 155, weight: 43, dateISO: '2025-12-17' }];
   const opened = { visit: original.payload.visit, intake: { history: before }, bisphos: { dawka: 'fikcyjna' }, _contentAtISO: '2026-11-18T12:00:00.000Z' };
   const payload = { ...original.payload, intake: { history: [{ ...before[0], dateISO: '2025-12-20' }] } };
@@ -430,7 +427,7 @@ describe('nowa wizyta po odświeżeniu, gdy jej wersję źródłową poprawiono 
     expect(result.form.user.weight).toBe(54);
     // Z tą podstawą brama P14 porównuje obie wersje przed zapisem; z bieżącą cofnęłaby cudzą zmianę bez pytania.
     expect(result.sourceVersion()).toEqual({ patientId: 'A', snapshotId: 'snap-1', rev: 2, updatedAtISO, openedAtISO,
-      contentDigest: draft.contentDigest, versionId: value.sourceVersionId, profileRevisionId: draft.profileRevisionId });
+      contentDigest: draft.contentDigest, profileRevisionId: draft.profileRevisionId });
     expect(result.encounter.archivedIntakeForVisit(result.form.visit, null, null)).toEqual(before);
     expect(result.encounter.getVisitBisphosBaseline('A', 'draft')).toEqual(opened.bisphos);
     expect(result.discardExact).not.toHaveBeenCalled();

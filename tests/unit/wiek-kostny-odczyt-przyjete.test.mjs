@@ -52,12 +52,7 @@ async function scena({v1, wFormularzu, last = st(9, 132), zasada = false} = {}) 
     await nowa.zapisz();
     return s.glowa(s.b);
   };
-  const usunWKarcie = async uid => {
-    zegar(++minuta);
-    const e = (await s.a.listPatientTimelineEvents(s.patientId)).find(x => x.type === 'measurement' && x.rowRef?.uid === uid);
-    await s.a.deleteMeasurementRow(s.patientId, e.rowRef);
-  };
-  return {...s, nowa, wyslany, wKarcie, usunWKarcie, zapisz, pozniej: () => zegar(++minuta), ile: () => s.pytania.b.map(p => p.length)};
+  return {...s, nowa, wyslany, wKarcie, zapisz, pozniej: () => zegar(++minuta), ile: () => s.pytania.b.map(p => p.length)};
 }
 
 describe('przyjęty pomiar poprawiony na innym urządzeniu', () => {
@@ -139,41 +134,6 @@ describe('przyjęty pomiar poprawiony na innym urządzeniu', () => {
     const glowa = await s.zapisz();
     expect(s.ile()).toEqual([2]);
     expect(kostny(glowa)).toEqual(zapis(null, st(9, 120)));
-  });
-});
-
-// P-BRAMA-USUNIETY: „Przyjmij dane z bazy” usuwa pomiar usunięty na innym urządzeniu. Jego badanie idzie z nim, jak po „Usuń pomiar”.
-describe('przyjęte usunięcie pomiaru zrobione na innym urządzeniu', () => {
-  it.each([
-    ['razem z badaniem, które powtarza', st(9, 132), null],
-    ['a badanie jest z innego miesiąca', st(8, 126), st(8, 126)],
-  ])('pomiar znika %s', async (_nazwa, last, zostaje) => {
-    const s = await scena({last, zasada: true});
-    await s.usunWKarcie('m-f-132');
-    const glowa = await s.zapisz();
-    expect(s.pytania.b).toMatchObject([[{rodzaj: 'usuniety', pomiar: {uid: 'm-f-132', boneAgeYears: 9}}]]);
-    expect(glowa.advanced.data.measurements.some(w => w.uid === 'm-f-132')).toBe(false);
-    expect(kostny(glowa)).toEqual(zapis(null, zostaje));
-    s.pozniej();
-    await s.b.savePatient(klon(s.nowa.f), {patientId: s.patientId, dedup: false, baselinePayload: klon(s.nowa.f)});
-    expect(s.ile()).toEqual([1]);
-    expect(kostny(await s.glowa(s.b))).toEqual(kostny(glowa));
-  });
-
-  it('wiek kostny wpisany w tej wizycie zostaje', async () => {
-    const dzis = st(9.5, 141, {id: 'b-dzis'});
-    const s = await scena({wFormularzu: p => wpiszKontekst(p, dzis, st(9, 132)), zasada: true});
-    await s.usunWKarcie('m-f-132');
-    expect(kostny(await s.zapisz())).toEqual(zapis(dzis, null));
-  });
-
-  it('„Zapisz to, co w formularzu” zostawia pomiar i badanie', async () => {
-    const s = await scena({zasada: true});
-    await s.usunWKarcie('m-f-132');
-    s.odpowiadaj('nadpisz');
-    const glowa = await s.zapisz();
-    expect(kostny(glowa)).toEqual(s.wyslany);
-    expect(badanie(glowa)).toEqual([9, 132, 'historia']);
   });
 });
 
@@ -333,8 +293,7 @@ describe('dawny wiek kostny bez daty: te same poprawki przed otwarciem następne
       for (const [m, zmiana] of lista) {
         zegar(++minuta);
         const e = (await s.a.listPatientTimelineEvents(s.patientId)).find(x => x.type === 'measurement' && x.rowRef && x.ageMonths === m);
-        if (zmiana === null) await s.a.deleteMeasurementRow(s.patientId, e.rowRef);
-        else await s.a.updateMeasurementRow(s.patientId, e.rowRef, {ageMonths: e.ageMonths, height: e.height, weight: e.weight, ...zmiana});
+        await s.a.updateMeasurementRow(s.patientId, e.rowRef, {ageMonths: e.ageMonths, height: e.height, weight: e.weight, ...zmiana});
       }
       await s.sync(s.a, s.b);
     };
@@ -359,14 +318,6 @@ describe('dawny wiek kostny bez daty: te same poprawki przed otwarciem następne
     const trzy = [[110, 127.3, 30.9, 8], [120, 129.8, 31.9, 8.5], [128, 131.8, 32.7, 9, bezNumeru]], obie = nowe => [[110, {boneAgeYears: 9}], [128, nowe]];
     for (const ile of [0, 1, 2]) expect((await poprawki(trzy, obie({height: 132.3}).slice(0, ile), obie({height: 132.3}).slice(ile))).badanie).toEqual([9, 128]);
     expect((await poprawki(trzy, obie({ageMonths: 129}), [])).badanie).toEqual([9, 129]);
-  });
-  it.each([[true], [false]])('usunięty pomiar z tą liczbą: to samo badanie, co po usunięciu przed otwarciem (bez identyfikatora: %s)', async bezNumeru => {
-    const trzy = [[110, 127.3, 30.9, 9, bezNumeru], [120, 129.8, 31.9, 8.5], [128, 131.8, 32.7, 9, bezNumeru]];
-    for (const m of [110, 128]) {
-      const przed = await poprawki(trzy, [[m, null]], []);
-      expect(przed.wiersze.map(([miesiac]) => miesiac)).toEqual([110, 120, 128, 138].filter(miesiac => miesiac !== m));
-      expect(await poprawki(trzy, [], [[m, null]])).toEqual(przed);
-    }
   });
 });
 

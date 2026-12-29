@@ -3,14 +3,13 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyGhVisitCorrectionVaultDelta, restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
-import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const published = read('vilda_vault.js');
-// Nad tą warstwą leżą późniejsze: P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY.
-const vault = restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(published));
+// Nad tą warstwą leży późniejsza: P-BRAMA-DWA-OKNA.
+const vault = restoreMeasurementTwoWindowsVaultBaseline(published);
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
 const between = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
 

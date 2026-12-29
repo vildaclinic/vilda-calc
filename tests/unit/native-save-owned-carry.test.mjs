@@ -2315,7 +2315,6 @@ describe('accepted explicit patient load retains its exact caller-owned source t
     const record = { patientId, profile: { revisionId: 'profile-B', status: 'legacy', data: { user: h.payload.user } },
       snapshots: [{ snapshotId: 'source-B', rev: 0, savedAtISO: '2026-06-17T10:00:00.000Z', payload: h.payload }] };
     h.vault.visitContentDigest = vi.fn(async () => 'a'.repeat(64));
-    h.vault.visitVersionId = vi.fn(async () => 'c'.repeat(64));
     h.vault.encryptPayloadForCurrentUser = vi.fn(async () => ({ iv: 'test', data: 'test' }));
     h.storage.set('vildaHomeHistoricalEdit', '1');
     h.storage.set('reservation', 'from-A');
@@ -2329,8 +2328,6 @@ describe('accepted explicit patient load retains its exact caller-owned source t
     'samodzielny Klirens zamyka tylko poprzednią edycję po potwierdzonym wyborze B (%s)', async cause => {
       const { h, record, token } = renalPick();
       expect(await token.prepareMeasurement(record)).toBe(true);
-      // P-BRAMA-USUNIETY: pierwszy zapis z „Klirensu” też mówi sejfowi, którą treść pokazuje.
-      expect(h.vault.encryptPayloadForCurrentUser.mock.calls[0][0].source).toMatchObject({ snapshotId: 'source-B', versionId: 'c'.repeat(64) });
       if (cause === 'read-back') h.writes.mockImplementationOnce(() => true);
       if (cause === 'refused') h.win.VildaUiIntents.clear.mockReturnValueOnce(false);
       if (cause !== 'cancel') {
