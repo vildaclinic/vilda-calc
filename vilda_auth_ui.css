@@ -103,7 +103,7 @@ html.vilda-patient-database-open:not(.vilda-embedded) body > .desktop-layout > .
 }
 
 .vilda-auth-logo {
-  max-width: 180px;
+  max-width: 92px;
   width: 100%;
   height: auto;
   border-radius: var(--radius-14);
@@ -1496,7 +1496,7 @@ select.vilda-auth-input {
     padding: 32px var(--space-18px) 28px
   }
   .vilda-auth-logo {
-    max-width: 140px
+    max-width: 76px
   }
   .vilda-auth-brand-name {
     font-size: 19px
@@ -3021,6 +3021,17 @@ body.vilda-modal-alert-open #scrollTopBtn {
   color: var(--text-strong);
 }
 
+/* P-OTYLOSC-DO-KARTY, etap 4: żółta linia o nieaktualnych listach pacjentów. Kolory wprost: --notice-orange-bg jest białe. */
+.vdo-listy {
+  background: #fff7e4;
+  border-color: #e3bd6d;
+  color: var(--text-strong);
+}
+
+.vdo-listy > p {
+  margin: 0;
+}
+
 .vdo-msg-info {
   background: var(--card);
   color: var(--text-strong);
@@ -3627,6 +3638,8 @@ textarea.vdo-input {
 
 .vilda-ko-karta > .vilda-gh-summary-head + .vilda-ko-seg,
 .vilda-ko-karta > .vilda-gh-summary-head + .vdo-msg[hidden] + .vilda-ko-seg,
+.vilda-ko-karta > .vilda-gh-summary-head + .vdo-msg[hidden] + .vdo-listy[hidden] + .vilda-ko-seg,
+.vilda-ko-karta > .vdo-listy:not([hidden]) + .vilda-ko-seg,
 .vilda-ko-karta > .vdo-wersje + .vilda-ko-seg {
   margin-top: 0;
 }

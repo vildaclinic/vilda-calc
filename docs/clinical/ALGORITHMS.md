@@ -2907,7 +2907,9 @@ Zlecenie właściciela z 2026-12-28.
 2. **Nazwa badania** na ekranie i badanie, którego jednostki, zakres i klucz
    idą do karty, są zawsze tym samym. Po wyjściu z pola wybieramy badanie
    tylko dla pełnej nazwy lub skrótu; fragment nazwy niczego nie wybiera, nawet
-   gdy pasuje do jednego badania. Zmiana badania czyści wartość. Bez wybranego
+   gdy pasuje do jednego badania. Zmiana badania czyści wartość. Enter działa
+   tak samo (od 2026-12-29); wybiera też pozycję zaznaczoną strzałkami, a przy
+   samym fragmencie zostawia otwartą listę. Bez wybranego
    badania wyniku nie da się przypiąć.
 3. **Data badania** w oknie przypięcia jest wymagana. Pusta nie zapisuje się
    już jako dzisiejsza.
@@ -2915,7 +2917,7 @@ Zlecenie właściciela z 2026-12-28.
 | Wejście | Oczekiwany wynik |
 |---|---|
 | wybrane AMH, wpisane „inhibina b”, od razu wartość 60 pg/mL | zapis: Inhibina B, `inhibin_b`, pg/mL |
-| wybrane AMH, wpisane „11-deoksykortykosteron” | badanie niewybrane (nie 11-deoksykortyzol) |
+| wybrane AMH, wpisane „11-deoksykortykosteron”, także z Enterem | badanie niewybrane (nie 11-deoksykortyzol) |
 | wiek poprawiony na 2 lata, koniec wizyty, ponowne otwarcie | wiek z danych pacjenta |
 | pusta data badania | „Podaj datę badania.”, brak zapisu |
 
@@ -52796,6 +52798,127 @@ wyniku: pięć nigdy, a jedno tylko przy wpisie o numerze 0, którego aplikacja 
 
 **Wpływ kliniczny.** Brak: żaden wynik ani tekst w aplikacji się nie zmienia. Zgodność z monitorem nie oznacza walidacji
 klinicznej reguł.
+
+## Leczenie otyłości — listy pacjentów z dziennika leczenia i żółta linia (P-OTYLOSC-LISTY, `vilda_cykle_leczenia.js`, `vilda_home_encounter.js`, `vilda_otylosc_karta_ui.js`, `vilda_auth_ui.js`, 2026-12-28)
+
+**Status: zaakceptowane klinicznie przez właściciela** — „Przyjmuję wszystkie, scal 1469” (2026-12-29): tabele przypadków niżej, ograniczenie L2,
+tekst linii o Koszu i dwa warianty linii bez pewnej daty. Zmienia się lista leczenia zapisywana w wizycie, a z nią
+wyniki, które ją czytają. Wzory, progi, normy, jednostki i dawki pozostają bez zmian. Plan: `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 4, PR B.
+
+**Po co.** Listy pacjentów („aktualnie leczeni”, „kiedykolwiek leczeni”, wg leku), porównanie wizyt i analiza trajektorii na Start czytają
+listę leczenia z zapisanej wizyty (`obesityTherapyPoints`). Wpis dodany w Karcie trafia do dziennika, więc wizyta go nie znała, dopóki nie
+zapisano jej z DocPro.
+
+**Reguła.** Lista wizyty powstaje z dziennika leczenia:
+
+- przy otwarciu nowej wizyty i przy „Edytuj wizytę” najpóźniej zapisanej (`savedAtISO`), a potem jeszcze raz tuż przed zapisem;
+- przy zapisie w szybkiej ścieżce;
+- starsza edytowana wizyta zachowuje swoją listę, bo jej zapis i tak nie zmienia list pacjentów;
+- pacjent bez wpisów w dzienniku ma listę jak dotąd; gdy dziennika nie da się odczytać, też zostaje dotychczasowa lista, nigdy pusta.
+
+**Czego lista nie traci.** To, co zna tylko lista, zostaje: L1 — dawny punkt bez wpisu w dzienniku i punkt wizyty, z której powstaje nowa;
+L2 — wpis lub poprawka z DocPro, której dziennik jeszcze nie przyjął; L3 — treść brakującej wersji wpisu; L4 — lek z przycisku „Ustaw”.
+Lek z L4 zostaje niezależnie od tego, gdzie jest zapisany (najpóźniej zapisana wizyta, wizyta, z której powstaje nowa, otwarty formularz), także
+gdy wpis dodany w Karcie zdążył już przenieść dawne punkty do dziennika bez leku. Punkt wycofany w dzienniku nie wraca.
+
+**Znane ograniczenie L2: usunięcie z DocPro, którego dziennik jeszcze nie przyjął.** Zapis wizyty na Start zostawia wtedy wpis na liście, bo
+dziennik nadal ma go jako obowiązujący. Sama lista nie odróżnia usunięcia od starszego formularza. Wynik zgadza się z Kartą. Usunięcie wpisu
+trafi do wizyty z zapisem wykonanym po przyjęciu go przez dziennik (DocPro ponawia zapis). Przy nieprzyjętym usunięciu Zakończenia pacjent jest
+do tego czasu „leczony kiedykolwiek”, a nie „aktualnie”. Przed zmianą zapis na Start brał listę z formularza, czyli już bez tego wpisu.
+
+**„Zakończ wizytę” bez zmian w formularzu** zapisuje wizytę tylko wtedy, gdy zmieni to listy pacjentów. Powstaje nowa wersja wizyty z tymi
+samymi pomiarami i tą samą chwilą pierwszego zapisu. Pusta nowa wizyta się nie zapisuje.
+
+**Reguła faktów i żółta linia.** `faktyList` zapisuje to, od czego zależą listy pacjentów: czy leczenie trwa i jakim lekiem oraz jakie leki
+były kiedykolwiek. Równe fakty dają równy wynik `previewPatientListRule` (test na losowych listach z prawdziwą regułą sejfu). Gdy fakty listy
+najpóźniej zapisanej wizyty i listy z dziennika się różnią, karta „Leczenie otyłości” pokazuje pod nagłówkiem linię:
+
+| Sytuacja | Tekst |
+|---|---|
+| otwarta wizyta, której zapis zmieni listy (nowa albo najpóźniej zapisana) | „Listy pacjentów zobaczą zmianę po zapisie tej wizyty.” |
+| otwarta inna wizyta | „Zapis tej wizyty nie zmieni list pacjentów. Zmieni je zapis wizyty z 24.11.2026 albo nowej wizyty.” |
+| nie ma otwartej wizyty, „Tylko odczyt”, Karta w oknie | „Listy pacjentów zobaczą zmianę po zapisie wizyty z 24.11.2026 albo nowej wizyty.” |
+| pacjent nie ma zapisanej wizyty | „Bez zapisanej wizyty pacjenta nie ma na listach leczenia otyłości. Wróci na nie po zapisie nowej wizyty albo przywróceniu wizyty z kosza.” (pusty Kosz: bez „ albo przywróceniu wizyty z kosza”) |
+
+Warianty: gdy ostatni zapis ma chwilę późniejszą niż zegar tego urządzenia, nie ma „ albo nowej wizyty”; przy dwóch wizytach z tą samą datą
+jest „z 24.11.2026, zapisanej o 14:32”; bez pewnej daty wizyty — „zapisanej 24.11.2026 o 14:32”; bez czytelnej chwili zapisu — „ostatnio
+zapisanej wizyty”. Gdy zapisu nie da się odczytać, linii nie ma.
+
+**Znane ograniczenie linii o Koszu.** Sejf podaje, że wizyta jest w Koszu, ale nie to, co było na jej liście leczenia. Jeżeli leczenia na niej nie
+było (zna je tylko dziennik), przywrócenie wizyty nie wprowadza pacjenta na listy. Karta pokazuje wtedy trzeci tekst z tabeli: o zapisie wizyty.
+
+**Wpływ kliniczny.** Porównanie wizyt i trajektoria widzą teraz wpisy z Karty: Zakończenie, nowe Włączenie, Kontynuacje od pacjenta i
+wycofania. Ocena zmienia się zgodnie z Kartą, np. z „redukcja w trakcie leczenia” na redukcję z podanym czasem leczenia. Zmienia się też
+skład list pacjentów. Pomiary w wizycie i data jej zapisu się nie zmieniają. **Kolor oceny może się zmienić** w obie strony, bo zmienia się sam
+werdykt: przy 71 kg bursztynowe „brak istotnej odpowiedzi na leczenie” staje się po Zakończeniu zielonym „stabilny tor masy ciała”, a po dopisaniu
+pierwszych wpisów odwrotnie (tabele A2 i C). Ograniczenie: Kontynuacja bez leku dodana po leku
+z „Ustaw” zdejmuje pacjenta z listy „aktualnie leczeni, lek …”; zostaje „aktualnie leczony” (ustalenie 11).
+
+**Przypadki.** Pacjent fikcyjny, chłopiec ur. 17.06.2013. Lista w zapisie „przed”: Włączenie 17.01.2026 (72 kg), Kontynuacja 17.06 (70,4 kg) i
+10.09 (68,9 kg), Wegovy. Nowa wizyta 10.12.2026. Teksty i kolory wypisały funkcje produkcyjne w uruchomionej aplikacji, przed zmianą i po niej:
+`VildaHomeComparisonClinical.compare`, karta „Zaawansowane obliczenia wzrostowe” na Start (`advancedGrowthTrajectory`, z pomiarami z dziennika)
+i `previewPatientListRule`.
+
+A. Nowa wizyta 66,5 kg, porównanie 10.09 → 10.12. Ocena masy i BMI jest zielona przed zmianą i po niej we wszystkich wierszach:
+
+| Zmiana tylko w dzienniku | Lista po zapisie | Ocena masy: przed → po | Ocena BMI: przed → po | Listy pacjentów: przed → po |
+|---|---|---|---|---|
+| Kontynuacja 01.12, 66 kg, z tym samym lekiem, od pacjenta | + Kontynuacja 01.12 | bez zmian | bez zmian | bez zmian |
+| Zakończenie 05.10 | + Zakończenie 05.10 | „redukcja w trakcie leczenia — wstępnie (3 mies.)” → „redukcja masy ciała w krótkim oknie — −2,4 kg (−3,5 %) w 3 mies., w tym 1 mies. leczenia redukcyjnego” | „redukcja w trakcie leczenia — wstępnie (3 mies.)” → „spadek BMI w krótkim oknie — −1,6 (−5,4 %) w 3 mies., nadal otyłość (>97c), w tym 1 mies. leczenia redukcyjnego” | aktualnie leczony Wegovy → tylko kiedykolwiek |
+| Zakończenie 05.10 i Włączenie Saxendy 20.11 | + oba | jak wyżej | jak wyżej | aktualnie Wegovy → aktualnie Saxenda |
+| wszystkie wpisy wycofane | pusta | „redukcja w trakcie leczenia — wstępnie (3 mies.)” → „redukcja masy ciała w krótkim oknie — −2,4 kg (−3,5 %) w 3 mies.” | „redukcja w trakcie leczenia — wstępnie (3 mies.)” → „spadek BMI w krótkim oknie — −1,6 (−5,4 %) w 3 mies., nadal otyłość (>97c)” | Wegovy → żadna |
+| zapis bez leczenia, w dzienniku Włączenie 17.06 i Kontynuacja 20.09 | Włączenie, Kontynuacja | „redukcja masy ciała w krótkim oknie — −2,4 kg (−3,5 %) w 3 mies.” → „redukcja w trakcie leczenia — wstępnie (3 mies.)” | „spadek BMI w krótkim oknie…” → „redukcja w trakcie leczenia — wstępnie (3 mies.)” | żadna → aktualnie Wegovy |
+| lek tylko z „Ustaw”, nowa Kontynuacja 01.12 bez leku | + Kontynuacja bez leku | bez zmian | bez zmian | znika „aktualnie, lek Wegovy”; zostaje „aktualnie leczony” i „kiedykolwiek Wegovy” |
+| Kontynuacja 20.07 dopisana wstecz, dawne Zakończenie 10.09 tylko na liście | + Kontynuacja 20.07, Zakończenie zostaje | bez zmian | bez zmian | bez zmian |
+| poprawka 68,9 → 68,2 kg i wycofana Kontynuacja 17.06 | Włączenie, Kontynuacja 10.09 (68,2 kg) | bez zmian | bez zmian | bez zmian |
+| dziennik zgodny z listą, brak dziennika | bez zmian | bez zmian | bez zmian | bez zmian |
+
+A2. To samo porównanie przy innej masie w nowej wizycie, z kolorem oceny. W pozostałych wierszach tabeli A ocena i kolor się nie zmieniają:
+
+| Masa 10.12 | Zmiana tylko w dzienniku | Ocena masy: przed → po | Ocena BMI: przed → po |
+|---|---|---|---|
+| 71 kg | Zakończenie 05.10, także z Włączeniem Saxendy | „brak istotnej odpowiedzi na leczenie — po 3 mies., wstępnie (3 mies.)” (bursztyn) → „stabilny tor masy ciała — w tym 1 mies. leczenia redukcyjnego” (**zielony**) | „brak istotnej odpowiedzi na leczenie — po 3 mies., wstępnie (3 mies.)” (bursztyn) → „utrzymująca się otyłość (>97c) — w tym 1 mies. leczenia redukcyjnego” (bursztyn) |
+| 71 kg | wszystkie wpisy wycofane | „brak istotnej odpowiedzi…” (bursztyn) → „stabilny tor masy ciała” (**zielony**) | „brak istotnej odpowiedzi…” (bursztyn) → „utrzymująca się otyłość (>97c)” (bursztyn) |
+| 71 kg | zapis bez leczenia, w dzienniku pierwsze wpisy | „stabilny tor masy ciała” (zielony) → „brak istotnej odpowiedzi na leczenie — po 3 mies., wstępnie (3 mies.)” (**bursztyn**) | „utrzymująca się otyłość (>97c)” (bursztyn) → „brak istotnej odpowiedzi…” (bursztyn) |
+| 75 kg | Zakończenie 05.10, także z Włączeniem Saxendy | „przyrost masy mimo leczenia redukcyjnego — wstępnie (3 mies.)” (bursztyn) → „przyrost masy w krótkim oknie — +6,1 kg (+8,9 %) w 3 mies., w tym 1 mies. leczenia redukcyjnego” (bursztyn) | „przyrost masy mimo leczenia redukcyjnego — wstępnie (3 mies.)” (bursztyn) → „wzrost BMI w krótkim oknie — +2,1 (+6,7 %) w 3 mies., nadal otyłość (>97c), w tym 1 mies. leczenia redukcyjnego” (bursztyn) |
+| 75 kg | wszystkie wpisy wycofane | jak wyżej, po zmianie bez „w tym 1 mies. leczenia redukcyjnego” | jak wyżej, po zmianie bez „w tym 1 mies. leczenia redukcyjnego” |
+| 75 kg | zapis bez leczenia, w dzienniku pierwsze wpisy | „przyrost masy w krótkim oknie — +6,1 kg (+8,9 %) w 3 mies.” (bursztyn) → „przyrost masy mimo leczenia redukcyjnego — wstępnie (3 mies.)” (bursztyn) | „wzrost BMI w krótkim oknie…” (bursztyn) → „przyrost masy mimo leczenia redukcyjnego — wstępnie (3 mies.)” (bursztyn) |
+
+B. „Edytuj wizytę” z 10.09 i „Zakończ wizytę” bez zmian w formularzu, porównanie 17.06 → 10.09:
+
+| Zmiana tylko w dzienniku | Nowa wersja wizyty | Ocena masy: przed → po |
+|---|---|---|
+| Kontynuacja od pacjenta z tym samym lekiem | nie | bez zmian |
+| lek tylko z „Ustaw”, nowa Kontynuacja 01.12 bez leku | tak | bez zmian; znika „aktualnie, lek Wegovy”, zostaje „aktualnie leczony” i „kiedykolwiek Wegovy” |
+| Zakończenie 05.10, także z Włączeniem Saxendy | tak | bez zmian; listy pacjentów jak w A |
+| wszystkie wpisy wycofane | tak | „…−1,5 kg (−2,1 %) w 2 mies., w trakcie leczenia (2 mies., ocena od 3 mies.)” → bez dopisku o leczeniu |
+| zapis bez leczenia, w dzienniku pierwsze wpisy | tak | odwrotnie: dopisek dochodzi |
+
+C. Analiza trajektorii na Start, otwarta nowa wizyta 71 i 75 kg. Ocena całego okresu leczenia, przed → po:
+
+| Zmiana tylko w dzienniku | Masa, 71 kg | BMI, 71 kg | Masa, 75 kg | BMI, 75 kg |
+|---|---|---|---|---|
+| Zakończenie 05.10 | „redukcja w trakcie leczenia” (zielony), bez zmian | „brak istotnej odpowiedzi na leczenie — po 10 mies.” (bursztyn) → „redukcja w trakcie leczenia” (**zielony**) | „brak istotnej odpowiedzi na leczenie — po 10 mies.” (bursztyn) → „redukcja w trakcie leczenia” (**zielony**) | jak masa |
+| Zakończenie i Włączenie Saxendy 20.11 | „redukcja w trakcie leczenia” (zielony) → brak oceny | „brak istotnej odpowiedzi na leczenie — po 10 mies.” (bursztyn) → brak oceny | „brak istotnej odpowiedzi na leczenie — po 10 mies.” (bursztyn) → brak oceny | jak masa |
+| zapis bez leczenia, w dzienniku pierwsze wpisy | brak oceny → „redukcja w trakcie leczenia — wstępnie (5 mies.)” (zielony) | brak oceny → „brak istotnej odpowiedzi na leczenie — po 5 mies., wstępnie (5 mies.)” (bursztyn) | brak oceny → „przyrost masy mimo leczenia redukcyjnego — wstępnie (5 mies.)” (bursztyn) | brak oceny → „brak istotnej odpowiedzi na leczenie — po 5 mies., wstępnie (5 mies.)” (bursztyn) |
+| wszystkie wpisy wycofane | brak oceny przed zmianą i po niej | jak masa | jak masa | jak masa |
+
+Okres leczenia kończy się na Zakończeniu, więc po zmianie nie obejmuje już przyrostu do 10.12. Zmienia się także długość leczenia w ocenie całej
+trajektorii: „w tym 10 mies. leczenia redukcyjnego” → „w tym 8 mies.…” po Zakończeniu, bez dopisku po wycofaniu, „w tym 5 mies.…” po pierwszych
+wpisach. Kolor tej oceny się nie zmienia.
+
+Ostatni odcinek trajektorii: po Zakończeniu i po pierwszych wpisach nie ma oceny ani przed zmianą, ani po niej, bo pomiar z dziennika dzieli go na
+części krótsze niż 3 miesiące. Po wycofaniu wszystkich wpisów przy 71 kg masa zmienia się z „brak istotnej odpowiedzi na leczenie — po 3 mies.,
+wstępnie (3 mies.)” na „tor masy ciała stabilny, ale BMI w paśmie otyłości (≥97c)”, a BMI na „utrzymująca się otyłość (>97c)”; przy 75 kg z „przyrost
+masy mimo leczenia redukcyjnego — wstępnie (3 mies.)” na „przyrost masy w krótkim oknie — +6,1 kg (+8,9 %) w 3 mies.” i „wzrost BMI w krótkim
+oknie — +2,1 (+6,7 %) w 3 mies., nadal otyłość (>97c)”. Kolor zostaje bursztynowy.
+
+**Wyłącznik.** `LISTA_WIZYTY_Z_DZIENNIKA = false` w `vilda_cykle_leczenia.js` przywraca listy jak przed zmianą i chowa linię. Zapisanych już
+list nie cofa.
+
+**Testy.** Jednostkowe na prawdziwym sejfie i dzienniku: `otylosc-lustro`, `otylosc-fakty-list`, `otylosc-zolta-linia`, `otylosc-lista-wizyty`,
+`otylosc-lista-szybka-sciezka`, `otylosc-linia-karty`; odświeżanie karty i ogłoszenie linii: `otylosc-karta-odswiezanie`. W przeglądarce:
+`home-otylosc-lustro.spec.mjs`, `home-otylosc-lustro-docpro.spec.mjs`, `home-otylosc-lustro-mobile.spec.mjs`. Testy nie są dowodem poprawności medycznej.
 
 ## Pomiary z dziennika leczenia na siatkach i w analizie trajektorii Karty pacjenta (P-OTYLOSC-SIATKI, SW 1.1.559, `vilda_cykle_leczenia.js` 11, `vilda_trajectory_analysis.js` 46, `vilda_auth_ui.js` 574, `vilda_auth_ui.css` 86, 2026-11-19)
 

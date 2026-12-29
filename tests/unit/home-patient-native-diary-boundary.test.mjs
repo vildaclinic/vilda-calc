@@ -63,6 +63,7 @@ function nativePanelArguments(requested = false, withTreatment = true) {
     sa: node('native Notes panel'), ca: node('native timeline panel'), GdLabHost: node('native lab panel'),
     CarePatientHost: node('native care panel'), HomeFormNotice: node('native home form notice'), Li: null,
     zo: node('native return action'),
+    HomeInline: null, c: null, // P-OTYLOSC-DO-KARTY, etap 4: rodzaj Karty i pokazana wizyta dla żółtej linii karty otyłości
     HomePatientRequested: requested, HomePatientIsCurrent: nativeCurrent, HomePatientDialog: nativeDialog,
     VisitHistoryButton: node('native visit history action'), So: node('native versions action'), Co: null,
     i: { VildaHomePatientNative: { describeLegacy: nodes => nodes } }

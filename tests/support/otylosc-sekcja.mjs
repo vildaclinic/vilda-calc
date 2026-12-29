@@ -43,7 +43,7 @@ export const DIETA = { title: 'Dieta fikcyjna', method: 'nonpharmacological', st
 export async function otworz(page, patient, { episodes = [], przed = null, gotowe = true } = {}) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
+    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.fallback() : route.abort(); // fallback — trasy kontekstu z testu też działają
   });
   const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   const frame = fixture.frame;
