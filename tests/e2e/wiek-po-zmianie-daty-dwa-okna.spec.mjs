@@ -93,7 +93,7 @@ for (const [opis, leczenie, f5] of [['zwykła', false, false], ['z punktami lecz
 }
 
 const PROSBA = 'Nie przeliczono wieku przy pomiarach, bo nie ma pewnego dnia bieżącego pomiaru. Sprawdź jego wiek. Aby go zmienić, wyczyść datę urodzenia i wpisz wiek. Datę dodaj potem w „Edytuj pacjenta”.';
-const HISTORIA = 'Zmieniono wiek bieżącego pomiaru, ale nie wiek przy wcześniejszych pomiarach (liczba: 1). Tempo wzrastania może być błędne. Popraw go w Gabinecie, w „Dane i pomiary”.';
+const HISTORIA = 'Zmieniono wiek bieżącego pomiaru, ale nie wiek przy wcześniejszych pomiarach (liczba: 1). Tempo wzrastania może być błędne. Popraw wiek tych pomiarów w Gabinecie, w „Dane i pomiary”.';
 const kosc = f => f.evaluate(() => {
   const k = window.VildaDataImportExport.captureCurrentUserDataReadOnly().advanced.boneAgeContext, o = x => x && [x.years, x.atAgeMonths];
   return { pole: document.getElementById('advBoneAge').value, wizyta: o(k.current), ostatni: o(k.last) };

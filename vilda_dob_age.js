@@ -1904,7 +1904,7 @@
     if (!wynik) return { info: '', check: '' };
     var sprawdz = [];
     if (wynik.biezacyNiepewny) sprawdz.push('Nie przeliczono wieku przy pomiarach, bo nie ma pewnego dnia bieżącego pomiaru. Sprawdź jego wiek. Aby go zmienić, wyczyść datę urodzenia i wpisz wiek. Datę dodaj potem w „Edytuj pacjenta”.');
-    if (wynik.historiaBezZmian) sprawdz.push('Zmieniono wiek bieżącego pomiaru, ale nie wiek przy wcześniejszych pomiarach (liczba: ' + wynik.historiaBezZmian + '). Tempo wzrastania może być błędne. Popraw go ' + (w.VildaGrowthMode?.pro?.() ? 'w Gabinecie, w „Dane i pomiary”.' : 'przy tych pomiarach.'));
+    if (wynik.historiaBezZmian) sprawdz.push('Zmieniono wiek bieżącego pomiaru, ale nie wiek przy wcześniejszych pomiarach (liczba: ' + wynik.historiaBezZmian + '). Tempo wzrastania może być błędne. Popraw wiek tych pomiarów' + (w.VildaGrowthMode?.pro?.() ? ' w Gabinecie, w „Dane i pomiary”.' : '.'));
     if (wynik.leczenieBezZmian) sprawdz.push('Sprawdź też wiek w punktach leczenia. Aplikacja go nie zmieniła.');
     if (wynik.niezgodne) sprawdz.push('Wiek przy pomiarach z podanym dniem nie zgadza się z datą urodzenia (liczba: ' + wynik.niezgodne + '). Aplikacja go nie zmieniła. Aby policzyć go od nowa, wybierz ponownie dzień pomiaru w „Dane i pomiary”.');
     if (wynik.niezgodnePunkty) sprawdz.push('Wiek w punktach leczenia nie zgadza się z ich dniem i datą urodzenia (liczba: ' + wynik.niezgodnePunkty + '). Aplikacja go nie zmieniła. Sprawdź go.');
