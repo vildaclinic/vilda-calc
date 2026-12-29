@@ -14939,6 +14939,32 @@ Przegląd sprawdził też wzrost rodziców w DocPro (druga przypadkowa zgodnoś�
 
 **Wersje.** `app.js` 236, `vilda_advanced_growth.js` 76, `vilda_auth_ui.js` 490 (wstrzykiwany: `vilda_chrome.js` 138, `vilda_session_bridge.js` 62), `vilda_patient_summary_copy.js` 16, `vilda_summary_cards.js` 61; SW 1.1.272 → 1.1.273 (numer 1.1.272 nadał równolegle #673).
 
+### P-ZRODLO-18-0 — w wieku 18 lat 0 miesięcy obowiązuje siatka wzrostu wybrana przez lekarza (2026-12-29)
+
+**Zlecenie właściciela (2026-12-29).** Silnik `vilda_sds_wzrostu.js` liczy wzrost na siatce OLAF do 216 mies. włącznie, a miesiąc 18. urodzin traktuje jako 216 (P-GRANICA-URODZIN niżej). Formularz dopuszczał jednak wybór siatki tylko poniżej 18 lat i w miesiącu 18;0 przełączał ją na WHO. Działo się tak także po samym otwarciu wizyty zapisanej z OLAF, a następny zapis utrwalał WHO.
+
+**Klasyfikacja:** zmiana kliniczna (AGENTS.md § 3). Zmienia hSDS i centyl wzrostu w jednym miesiącu życia.
+
+**Zasada.** Od 18;0 do ukończenia tego miesiąca wybór siatki działa tak jak w 17;11: zostaje siatka zapisana z wizytą albo wybrana ręcznie, a bez wyboru domyślna jest OLAF. Palczewska wymaga PRO, jak dotąd. Od 18;1 bez zmian: WHO. Granicę wyznaczają pełne miesiące z pól wieku. Miejsca zmiany: `isGrowthDataSourceAllowed` i `getDefaultGrowthDataSource` w `vilda_advanced_growth.js` oraz ich zapas w `app.js`. Pozostałe ekrany biorą źródło stamtąd.
+
+**Źródła, populacja, jednostki.** Dotychczasowe siatki P-SDS-1, bez nowych danych i bez ekstrapolacji: OLAF (Kułaga i wsp.) 36–216 mies., WHO 2007 do 216 mies. w tablicy wzrostu aplikacji, Palczewska do 222 mies. Obie płcie, wzrost w cm, wiek w miesiącach. Siatki zespołu Downa bez zmian.
+
+**Przypadki `wejście → oczekiwany wynik`** (18 lat 0 mies., dane fikcyjne; dotąd każdy wynik pochodził z WHO):
+
+| Wejście | Było (WHO) | Jest |
+|---|---|---|
+| chłopiec 163 cm, OLAF | hSDS −1,76, 4. centyl | hSDS −2,46, <1. centyla |
+| chłopiec 163 cm, Palczewska (PRO) | hSDS −1,76, 4. centyl | hSDS −2,48, <1. centyla |
+| chłopiec 163 cm, WHO | hSDS −1,76, 4. centyl | bez zmian |
+| chłopiec 176 cm, OLAF | 49. centyl | 34. centyl (hSDS −0,42) |
+| chłopiec 163 cm, 18;1, dowolny wybór | WHO | bez zmian |
+
+**Wpływ kliniczny.** Niski wzrost w miesiącu 18. urodzin nie jest już łagodzony zmianą siatki, której lekarz nie wybrał. Razem z hSDS zmieniają się wielkości liczone z tego samego źródła: centyl wzrostu docelowego (rodzice 165 i 180 cm, OLAF: 65. → 52.) i SDS wzrostu w normach ciśnienia NHBPEP (chłopiec 163 cm: normy skurczowe niższe o ok. 1,8 mm Hg). Masa: WHO nie ma masy powyżej 10 lat, więc przy OLAF centyl jest ten sam (60 kg: 14.); przy Palczewskiej liczy się z niej (13.). Kategoria BMI od 216 mies. jest kategorią dorosłych i nie zależy od siatki.
+
+**Ograniczenia.** Wizyty z wieku 18;0 zapisane wcześniej z WHO zachowują WHO, bo nie da się odróżnić wyboru lekarza od przełączenia. Brak migracji. Rysowanie siatek centylowych pozostaje dostępne poniżej 18;0; zmienia się tylko nazwa siatki przy nieaktywnym przycisku. Wpis nie stanowi walidacji norm.
+
+*Testy:* `tests/unit/zrodlo-wzrostu-18-0.test.mjs`, `tests/e2e/zrodlo-wzrostu-18-0.spec.mjs` (Karta, Start i DocPro).
+
 ### P-GRANICA-URODZIN — siatkę wybierają pełne miesiące, wiek dokładny tylko interpoluje: urodziny 2, 3, 5, 18, 18,5 i 19 lat (SW 1.1.275, 2026-10-14, decyzja właściciela)
 
 **Decyzja właściciela (2026-10-14).** „Napraw granicę urodzin w osobnym PR”. Reguła: siatkę i bramki kategorii wybierają pełne miesiące kalendarzowe, a wiek dokładny (doby / 30,4375) tylko interpoluje w obrębie wybranej siatki. Granica 1. miesiąca (noworodek: WHO 2006 zamiast Palczewskiej) zostaje według dób, jak dotąd — wariant „noworodek wg dób”, wybrany przez właściciela. Wpis rozstrzyga „Do decyzji” z P-WIEK-POMIARU-2.
