@@ -477,7 +477,7 @@ describe('native startup of an unassigned visit with a populated form', () => {
   );
 
   // P-POWROT-SZKIC: only what the doctor entered decides whose draft it is.
-  it.each(['calculated results', 'day unknown to the page', 'former copy of this measurement', 'keys in another order',
+  it.each(['the same former value in both forms', 'another former value than in the draft', 'calculated results', 'day unknown to the page', 'former copy of this measurement', 'keys in another order',
     'PAL and diet chosen elsewhere', 'result calculated without the unavailable formula', 'puberty assessment not read yet',
     'other day', 'other weight', 'earlier measurement', 'former copy with a bone age', 'former copy with another height', 'other height of the mother',
     'PAL chosen in the draft only, control on the page', 'PAL chosen on this page only', 'other creatinine under the unavailable formula',
@@ -510,8 +510,11 @@ describe('native startup of an unassigned visit with a populated form', () => {
       const renal = { version: 2, currentVersion: 'basic', selectedFormula: 'ckid_u25', preservedInputs: {},
         inputs: { fullName: stored.name, weight: '46', height: '158', sex: 'M', Scr: '0.5' }, summary: { clcr: [] } };
       if (cause === 'preserved result missing here') renal.preservedInputs = { S_Na: '140' };
+      // The chosen formula was left out of the visible form, both here and in the draft.
+      if (cause.includes('former value')) Object.assign(renal, { preservedInputs: { formulaPicker: 'cg' }, inputs: { ...renal.inputs, formulaPicker: '' } });
       stored.clcr = { ...clone(renal), savedAtISO: '2026-11-04T10:21:11Z' };
       if (cause === 'preserved result missing here') renal.preservedInputs = {};
+      if (cause === 'another former value than in the draft') renal.preservedInputs = { formulaPicker: 'egfr' };
       if (cause === 'extra preserved result') renal.preservedInputs = { S_Na: '140' };
       if (cause.endsWith('unavailable formula')) {
         Object.assign(stored.clcr, { selectedFormula: 'cg', summary: { clcr: [{ text: 'Nie obliczono: wzór jest dostępny od 18. roku życia.', isOut: true }] } });
@@ -527,7 +530,7 @@ describe('native startup of an unassigned visit with a populated form', () => {
       h.setSession(stored);
       await h.finishBoot();
       const accepted = ['calculated results', 'day unknown to the page', 'former copy of this measurement', 'keys in another order', 'PAL and diet chosen elsewhere',
-        'result calculated without the unavailable formula', 'puberty assessment not read yet'].includes(cause);
+        'result calculated without the unavailable formula', 'puberty assessment not read yet', 'the same former value in both forms'].includes(cause);
       expect(h.readVisit()).toEqual(accepted ? h.visit : null);
       expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
       if (cause === 'other height of the mother') expect(h.persistence.readMainSession().advanced.motherHeight).toBe(151);

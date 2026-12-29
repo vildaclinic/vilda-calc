@@ -4200,6 +4200,7 @@ function sameRenalCopy(copy,stored,alone){
 // preservedInputs, possibly in another field order (P-POWROT-SZKIC). A value
 // that is new, missing or different is still a different specimen. The summary
 // is calculated from these values, perhaps not yet or without the chosen formula.
+// The stored form may itself keep a former value there, such as that formula.
 function sameRenalSpecimen(renal,stored){
   // A formula not available at this age gives no result and is not chosen again.
   const unavailable=!renal.selectedFormula&&!!stored.selectedFormula&&emptyClcrSummary(stored.summary,true);
@@ -4210,7 +4211,7 @@ function sameRenalSpecimen(renal,stored){
   };
   const known={...stored.preservedInputs,...stored.inputs},shown={...renal.preservedInputs,...renal.inputs};
   return facts(renal)===facts(stored)
-    &&Object.entries(renal.preservedInputs||{}).every(([key,value])=>value===known[key])
+    &&Object.entries(renal.preservedInputs||{}).every(([key,value])=>value===known[key]||value===stored.preservedInputs?.[key])
     &&Object.keys(known).every(key=>shown[key]===known[key]||unavailable&&key==="formulaPicker");
 }
 // A new renal pane has its own (initially empty) specimen form. The
