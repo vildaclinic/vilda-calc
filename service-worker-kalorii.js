@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.923';
+const SW_VERSION = '1.1.924';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3099,6 +3099,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=483',
   '/vilda_chrome.js?v=484',
   '/vilda_chrome.js?v=485',
+  '/vilda_chrome.js?v=486',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -3711,6 +3712,9 @@ const CORE_SHELL_URLS = [
   '/app.js?v=190',
   '/app.js?v=191',
   '/vilda_terms_gate.js?v=1',
+  '/vilda_terms_gate.js?v=2',
+  '/vilda_wejscie.js?v=1',
+  '/vilda_wejscie.css?v=1',
   '/vilda_save_status_indicator.js',
   '/vilda_save_status_indicator.js?v=17',
   '/vilda_save_status_indicator.js?v=18',
@@ -4570,6 +4574,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=647',
   '/vilda_auth_ui.js?v=648',
   '/vilda_auth_ui.js?v=649',
+  '/vilda_auth_ui.js?v=650',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -4811,6 +4816,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=386',
   '/vilda_session_bridge.js?v=387',
   '/vilda_session_bridge.js?v=388',
+  '/vilda_session_bridge.js?v=389',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -9407,8 +9413,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-a730bdb8b173.json",
-  "sha256": "a730bdb8b17391bc99583405a1eca76e8a9d35b3918de3aedf214978a95cd69e",
+  "url": "/runtime/visit-ui-precache/precache-3b2e23f79271.json",
+  "sha256": "3b2e23f79271a0b7601c19c842c78caa0f2dc9acaa7d33f9bed6ffd16c8f8037",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9713,6 +9719,14 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     {
       "url": "/vilda_clear_recovery.js?v=2",
       "sha256": "12708123a85458ac8b2b9b3fbe4095534e9ddbef765fef5d5fb65ad903c0e113"
+    },
+    {
+      "url": "/vilda_wejscie.js?v=1",
+      "sha256": "53b1e5585b298d3d23ac290505c2bbbfafac94ec24dca3b8053b7c8bc60b9649"
+    },
+    {
+      "url": "/vilda_wejscie.css?v=1",
+      "sha256": "a4c10f0c04cebd68ecf0cb1fd3e3d69f653de0eb0c3457b134ec43c4fd6909d6"
     }
   ]
 });
@@ -9833,6 +9847,8 @@ function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShe
     ['/vilda_ui_intents.js', 'text/javascript; charset=utf-8'],
     ['/vilda_przerwana_praca.js', 'text/javascript; charset=utf-8'],
     ['/vilda_clear_recovery.js', 'text/javascript; charset=utf-8'],
+    ['/vilda_wejscie.js', 'text/javascript; charset=utf-8'],
+    ['/vilda_wejscie.css', 'text/css; charset=utf-8'],
     ['/vilda_docpro_visit_guard.js', 'text/javascript; charset=utf-8'],
     ['/vilda_skok_docpro.js', 'text/javascript; charset=utf-8'],
     ['/vilda_otylosc_leki_dane.js', 'text/javascript; charset=utf-8'],

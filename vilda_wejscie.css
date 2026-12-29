@@ -1,0 +1,469 @@
+/* P-NOWE-WEJSCIE: wyglad ekranow wejscia za wylacznikiem (vilda_wejscie.js). Kazda regula wymaga klasy
+   html.vilda-nowe-wejscie, wiec przy wylaczonym wylaczniku arkusz nic nie zmienia. */
+html.vilda-nowe-wejscie .vilda-auth-overlay.vilda-wejscie {
+  display: grid;
+  grid-template: "tresc" 1fr "stopka" auto / minmax(0, 1fr);
+  align-items: start;
+  justify-items: center;
+  gap: var(--space-24px);
+  padding: var(--space-20px) var(--space-20px) max(var(--space-16px), env(safe-area-inset-bottom));
+  background: linear-gradient(142deg, #fff 60%, #f3f9f8);
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-card {
+  grid-area: tresc;
+  max-width: 480px;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-brand {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  column-gap: var(--space-12px);
+  justify-items: start;
+  align-items: center;
+  margin-bottom: var(--space-24px);
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-logo {
+  grid-row: span 2;
+  max-width: 44px;
+  margin: 0;
+  border-radius: 0;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-brand-name {
+  align-self: end;
+  font-size: 19px;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+  color: #10313f;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-brand-tag {
+  align-self: start;
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #425e6a;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-screen {
+  gap: var(--space-14px);
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-title {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.04em;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: #10313f;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-title:focus {
+  outline: none;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-title em {
+  font-style: normal;
+  color: #007b7d;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie :is(.vilda-auth-subtitle, .vilda-auth-step) {
+  max-width: none;
+  margin: 0;
+  text-align: left;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-subtitle {
+  font-size: 16px;
+  line-height: 1.5;
+  color: #425e6a;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-step {
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #007b7d;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-success-check {
+  margin-inline: 0;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-btn:not(.vilda-auth-btn-small) {
+  min-height: 50px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-btn-primary {
+  border-color: #007b7d;
+  background: #007b7d;
+  box-shadow: 0 4px 11px rgba(0, 106, 115, .12);
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-links {
+  justify-content: flex-start;
+}
+
+/* Dotychczasowy kod ustawia display w atrybucie style, takze po wyczyszczeniu tekstu. */
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-error:empty {
+  display: none !important;
+}
+
+/* Kontrast 4,5:1; !important, bo dotychczasowa regula przycisku tez go ma. Wysoki kontrast ma wlasne kolory. */
+html.vilda-nowe-wejscie body:not(.high-contrast-level-1, .high-contrast-level-2, .high-contrast-level-3) .vilda-wejscie .vilda-auth-btn-subtle {
+  color: #425e6a !important;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie :is(.vilda-auth-link-muted, .vilda-auth-user-meta, .vilda-auth-side-note) {
+  color: #425e6a;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-entry-card > div > div:last-child > div:first-child {
+  flex-wrap: wrap;
+}
+
+/* Start */
+html.vilda-nowe-wejscie .vilda-wejscie-nadtytul {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #007b7d;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-przyciski {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-10px);
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-przyciski .vilda-auth-btn {
+  flex: 1 1 150px;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-przyklad {
+  display: grid;
+  gap: var(--space-4px);
+  padding: var(--space-20px);
+  border: var(--border-hairline) solid #d5e4e6;
+  border-radius: var(--radius-20);
+  background: #fff;
+  color: #10313f;
+  box-shadow: 0 14px 40px rgba(14, 57, 64, .08);
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-przyklad p {
+  margin: 0;
+  font-size: 14px;
+  color: inherit;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-przyklad .vilda-wejscie-podpis {
+  font-size: 12px;
+  color: #425e6a;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-liczba {
+  font-size: 26px;
+  letter-spacing: -.03em;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-przyklad svg {
+  width: 100%;
+  margin-top: var(--space-8px);
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-przyklad text {
+  font-size: 10px;
+  fill: #425e6a;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-przyklad .siatka {
+  stroke: #cbdddd;
+  stroke-dasharray: 2 3;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-przyklad .pole {
+  fill: #dff3f0;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-przyklad .linia {
+  fill: none;
+  stroke: #007b7d;
+  stroke-width: 2.3;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-przyklad circle {
+  fill: #fff;
+  stroke: #007b7d;
+  stroke-width: 1.7;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-etapy {
+  display: grid;
+  gap: var(--space-14px);
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-etapy > div {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12px);
+}
+
+html.vilda-nowe-wejscie :is(.vilda-wejscie-wybor, .vilda-wejscie-etapy) :is(strong, small) {
+  display: block;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie small {
+  margin-top: var(--space-4px);
+  font-size: 14px;
+  line-height: 1.45;
+  color: #425e6a;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-ikona {
+  display: grid;
+  flex: 0 0 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: var(--radius-13);
+  background: #e2f5f2;
+  color: #007b7d;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-ikona svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Wybor, uwagi i akceptacja regulaminu */
+html.vilda-nowe-wejscie .vilda-wejscie-wybor {
+  display: flex;
+  align-items: center;
+  gap: var(--space-14px);
+  width: 100%;
+  padding: var(--space-16px);
+  border: 1.5px solid #bfd4d9;
+  border-radius: var(--radius-13);
+  background: #fff;
+  color: #10313f;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-wybor:hover {
+  border-color: #007b7d;
+  background: #f4fcfb;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-wybor:focus-visible {
+  outline: 3px solid #337db9;
+  outline-offset: 2px;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-wybor > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-wybor > .vilda-wejscie-ikona:last-child {
+  flex-basis: 20px;
+  background: none;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-znacznik {
+  display: inline-block;
+  margin-left: var(--space-8px);
+  padding: 1px var(--space-8px);
+  border-radius: var(--radius-pill);
+  background: #e2f5f2;
+  color: #00696b;
+  font-size: 12px;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-uwaga {
+  margin: 0;
+  padding: var(--space-14px) var(--space-16px);
+  border-radius: var(--radius-13);
+  background: #eaf7f5;
+  color: #224f56;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-uwaga--ostrzezenie {
+  background: #fff5e7;
+  color: #714319;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-zgoda {
+  display: grid;
+  gap: var(--space-8px);
+  font-size: 14px;
+  line-height: 1.5;
+  color: #10313f;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-zgoda details {
+  padding: var(--space-12px) var(--space-14px);
+  border-radius: var(--radius-13);
+  background: #fff5e7;
+  color: #714319;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-zgoda summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-zgoda details p {
+  margin: var(--space-8px) 0 0;
+  color: inherit;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-zgoda .vilda-auth-checkbox-row {
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--space-4px) 0;
+  background: none;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-zgoda .vilda-auth-checkbox-row input[type=checkbox] {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: #007b7d;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-zgoda .vilda-auth-checkbox-label {
+  margin: 0;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie :is(.vilda-wejscie-zgoda, .vilda-wejscie-stopka) a {
+  color: #007b7d;
+  font-weight: 600;
+}
+
+/* Grafika obok formularza: tylko na szerokim ekranie */
+html.vilda-nowe-wejscie .vilda-wejscie-obraz {
+  display: none;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-stopka {
+  grid-area: stopka;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-6px) var(--space-18px);
+  padding-top: var(--space-14px);
+  border-top: var(--border-hairline) solid #dfeaea;
+  font-size: 13px;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-przerwa {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483600;
+  display: grid;
+  gap: var(--space-16px);
+  place-content: center;
+  padding: var(--space-24px);
+  background: #fff;
+  color: #10313f;
+  text-align: center;
+}
+
+@media (min-width: 992px) {
+  html.vilda-nowe-wejscie .vilda-auth-overlay.vilda-wejscie {
+    grid-template: "tresc obraz" 1fr "stopka stopka" auto / 460px minmax(0, 580px);
+    align-items: center;
+    justify-content: center;
+    column-gap: 64px;
+    padding: var(--space-24px) 48px;
+  }
+
+  html.vilda-nowe-wejscie .vilda-wejscie .vilda-auth-title {
+    font-size: 40px;
+  }
+
+  html.vilda-nowe-wejscie .vilda-wejscie-obraz {
+    grid-area: obraz;
+    position: sticky;
+    top: var(--space-24px);
+    display: block;
+    width: 100%;
+    height: 486px;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 26px;
+    background: linear-gradient(144deg, #069b99, #024454);
+  }
+
+  html.vilda-nowe-wejscie .vilda-wejscie-obraz img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 55% 60%;
+  }
+
+  html.vilda-nowe-wejscie .vilda-wejscie-obraz figcaption {
+    position: absolute;
+    right: var(--space-12px);
+    bottom: var(--space-12px);
+    padding: var(--space-4px) var(--space-10px);
+    border-radius: var(--radius-pill);
+    background: rgba(16, 49, 63, .78);
+    color: #fff;
+    font-size: 12px;
+  }
+
+  html.vilda-nowe-wejscie .vilda-wejscie-stopka {
+    justify-self: stretch;
+  }
+
+  /* Start ma wlasny uklad: tresc po lewej, przyklad po prawej, trzy etapy pod spodem. */
+  html.vilda-nowe-wejscie .vilda-wejscie:has(.vilda-wejscie-start) {
+    grid-template-columns: minmax(0, 1080px);
+    grid-template-areas: "tresc" "stopka";
+  }
+
+  html.vilda-nowe-wejscie .vilda-wejscie:has(.vilda-wejscie-start) .vilda-auth-card {
+    max-width: none;
+  }
+
+  html.vilda-nowe-wejscie .vilda-wejscie .vilda-wejscie-start {
+    display: grid;
+    grid-template-columns: 474px minmax(0, 1fr);
+    grid-auto-rows: min-content;
+    column-gap: 64px;
+  }
+
+  html.vilda-nowe-wejscie .vilda-wejscie .vilda-wejscie-start > * {
+    grid-column: 1;
+  }
+
+  html.vilda-nowe-wejscie .vilda-wejscie .vilda-wejscie-start .vilda-auth-title {
+    font-size: 54px;
+  }
+
+  html.vilda-nowe-wejscie .vilda-wejscie .vilda-wejscie-start > .vilda-wejscie-przyklad {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    align-self: center;
+  }
+
+  html.vilda-nowe-wejscie .vilda-wejscie .vilda-wejscie-start > .vilda-wejscie-etapy {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: var(--space-24px);
+  }
+}
