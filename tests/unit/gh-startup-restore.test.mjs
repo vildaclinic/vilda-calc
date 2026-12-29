@@ -386,6 +386,7 @@ describe('native startup of an unassigned visit with a populated form', () => {
     'own empty copy', 'own empty copy of an adult', 'copy with a result', 'copy with zero', 'copy of another person',
     'copy with another weight', 'copy with a selected formula', 'copy with a preserved value', 'copy with an extra field',
     'copy with an extra summary', 'withheld copy', 'own blank copy', 'blank copy with zero', 'blank copy with another weight', 'blank copy with another name', 'result in both the form and the copy',
+    'form without age', 'form with a result out of range', 'formula not available at this age', 'formula not restored although it has a result',
     'own blank copy restored at start', 'own blank copy restored at start, also in the draft',
     'blank copy restored at start with a preserved result', 'blank copy restored at start with another preserved name',
     'blank copy restored at start, another weight in the draft copy', 'blank copy restored at start, result in the draft copy'])(
@@ -408,11 +409,22 @@ describe('native startup of an unassigned visit with a populated form', () => {
       if (cause === 'measurement') h.inputs.get('height').value = '160';
       if (cause === 'person') h.inputs.get('name').value = 'Inna osoba';
       if (cause === 'specimen') renal.inputs.fullName = 'Inna osoba';
+      // An empty form says why nothing was calculated. A result out of range is still a result.
+      if (cause === 'form without age') renal.summary.clcr.push({ text: 'Wiek: podaj pełne lata i miesiące.', isOut: true });
+      if (cause === 'form with a result out of range') renal.summary.clcr.push({ text: 'ACR 45 mg/g', isOut: true });
       if (cause === 'extra result') renal.summary.clcr.push({ text: 'ACR', isOut: false });
       if (cause === 'confirmed result' || cause === 'different visit') {
         renal.inputs.Scr = '0.72';
         stored.clcr = clone(renal);
         stored.clcr.savedAtISO = '2026-11-04T09:11:10Z';
+      }
+      if (cause.startsWith('formula not')) {
+        renal.inputs.Scr = '0.72';
+        renal.inputs.formulaPicker = '';
+        stored.clcr = { ...clone(renal), selectedFormula: 'cg' };
+        stored.clcr.inputs.formulaPicker = 'cg';
+        stored.clcr.summary.clcr.push(cause.endsWith('age') ? { text: 'Nie obliczono: wzór jest dostępny od 18. roku życia.', isOut: true }
+          : { text: 'Cockcroft–Gault 90 ml/min', isOut: false });
       }
       // Klirens can store its own form before the main session is compared.
       const copy = { ...clone(renal), savedAtISO: '2026-11-04T10:21:10Z' };
@@ -455,12 +467,48 @@ describe('native startup of an unassigned visit with a populated form', () => {
       };
       h.setSession(stored);
       await h.finishBoot();
-      const accepted = ['child', 'adult', 'confirmed result', 'own empty copy', 'own empty copy of an adult', 'own blank copy',
+      const accepted = ['child', 'adult', 'confirmed result', 'form without age', 'formula not available at this age', 'own empty copy', 'own empty copy of an adult', 'own blank copy',
         'own blank copy restored at start', 'own blank copy restored at start, also in the draft'].includes(cause);
       expect(h.readVisit()).toEqual(accepted ? h.visit : null);
       expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
       expect(h.initialApply).not.toHaveBeenCalled();
       expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+    },
+  );
+
+  // P-POWROT-SZKIC: only what the doctor entered decides whose draft it is.
+  it.each(['calculated results', 'day unknown to the page', 'former copy of this measurement', 'keys in another order',
+    'other day', 'other weight', 'earlier measurement', 'former copy with a bone age', 'other height of the mother'])(
+    'a renal pane compares the entered data of the draft, not results calculated elsewhere (%s)', async cause => {
+      const h = anonymousShell();
+      const collected = { ...h.api.captureCurrentUserDataReadOnly() };
+      const months = collected.user.age * 12 + (collected.user.ageMonths || 0);
+      const row = { ageYears: months / 12, ageMonths: months, height: collected.user.height, weight: 45, boneAgeYears: null };
+      const stored = { ...clone(collected), visit: h.visit };
+      stored.user.dobISO = '2013-01-01';
+      stored.user.measuredAtISO = '2026-11-04';
+      stored.advanced.data = { measurements: [], midParentalHeight: 178.68, currentWeight: 45 };
+      if (cause === 'former copy of this measurement') stored.advanced.data.measurements = [row];
+      if (cause === 'former copy with a bone age') stored.advanced.data.measurements = [{ ...row, boneAgeYears: 11 }];
+      if (cause === 'earlier measurement') stored.advanced.data.measurements = [{ ...row, ageMonths: months - 12 }];
+      if (cause === 'keys in another order') stored.user = Object.fromEntries(Object.entries(stored.user).reverse());
+      if (cause === 'other weight') h.inputs.get('weight').value = '47';
+      if (cause === 'other height of the mother') stored.advanced.motherHeight = 151;
+      const renal = { version: 2, currentVersion: 'basic', selectedFormula: 'ckid_u25', preservedInputs: {},
+        inputs: { fullName: stored.name, weight: '46', height: '158', sex: 'M', Scr: '0.5' }, summary: { clcr: [] } };
+      stored.clcr = { ...clone(renal), savedAtISO: '2026-11-04T10:21:11Z' };
+      h.win.VildaClcrSessionRuntime = { captureCurrentSessionReadOnly: () => clone(renal) };
+      h.persistence.readClcrSession = () => clone(stored.clcr);
+      h.host.VildaShell.confirmsRenalDraft = (win, payload) => win === h.win && payload === JSON.stringify(stored);
+      h.win.VildaDobAge = { readMeasuredAtISO: () => cause === 'day unknown to the page' ? ''
+        : cause === 'other day' ? '2026-11-03' : '2026-11-04' };
+      h.inputs.set('clcrForm', {});
+      h.setSession(stored);
+      await h.finishBoot();
+      const accepted = ['calculated results', 'day unknown to the page', 'former copy of this measurement', 'keys in another order'].includes(cause);
+      expect(h.readVisit()).toEqual(accepted ? h.visit : null);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      if (cause === 'other height of the mother') expect(h.persistence.readMainSession().advanced.motherHeight).toBe(151);
     },
   );
 

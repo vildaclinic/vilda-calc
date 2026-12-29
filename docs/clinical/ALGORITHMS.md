@@ -393,6 +393,32 @@ Przypadki `wejście → oczekiwany wynik`:
 
 **Testy.** `klirens-nowsze-dane-startu.spec.mjs`, `klirens-nowsze-dane-startu-mobile.spec.mjs` (390 px), `klirens-nowsze-dane-osoby.test.mjs`, `klirens-inna-osoba-ukryte-pola.test.mjs`, `main-session-klirens-authority.test.mjs`. Testy nie stanowią walidacji klinicznej.
 
+### KLIRENS / P-POWROT-SZKIC — osoba bez karty wraca z „Klirensu” i DocPro na Start (2026-12-29)
+
+**Objaw** (zmierzone na `audyt` 05655b17, dane fikcyjne; Free, a u niezapisanej nowej osoby także PRO). Powłoka zatrzymywała przejście komunikatem „Nie udało się potwierdzić zapisu kopii roboczej…”: po odświeżeniu strony (F5), u osoby z datą urodzenia, poniżej 3 lat, z oceną pokwitania oraz z PAL wybranym w „Zaleceniach dietetycznych”. Strona nie rozpoznawała szkicu tej samej osoby, bo porównywała także wartości wyliczone i pola, których sama nie ma. Po F5 powłoka nie wiedziała też, z której wizyty szkic pochodzi.
+
+**Reguła.**
+1. O tym, czy szkic należy do tej samej osoby, decydują dane wpisane: imię i nazwisko, płeć, wiek, masa, wzrost, wzrost rodziców, wcześniejsze pomiary, badania i wybory. Muszą być zgodne. Wyniki wzrastania wyliczone z tych danych nie są porównywane; strona liczy je sama.
+2. Pole, którego strona nie ma, nie blokuje, jeśli jest na niej puste. Wartość pozostaje w szkicu. Wartość widoczna na stronie musi się zgadzać.
+3. „Klirens” nie ma pola daty urodzenia. Brak dnia pomiaru po jego stronie nie blokuje osoby z datą urodzenia; dwa różne dni blokują.
+4. Masa poprawiona w „Klirensie” zostaje pomiarem bieżącym. Kopia tego samego pomiaru sprzed poprawki (ten sam wiek i wzrost, bez wieku kostnego i komentarza) nie jest wcześniejszym pomiarem.
+5. Przed F5 powłoka zapamiętuje w karcie przeglądarki identyfikator wizyty i konta (`vildaShellDraftVisitV1`), bez danych osoby. Po F5 uznaje tylko szkic tej wizyty na tym samym koncie, bez wybranej karty. Porównanie z pkt. 1 obowiązuje nadal.
+6. Ocenę pokwitania ze szkicu strona wczytuje po uznaniu tej samej wizyty.
+7. Wzór wybrany mimo braku dostępności w danym wieku (np. Cockcroft–Gault u dziecka) nie daje wyniku i po F5 nie jest wybierany ponownie. Nie blokuje to powrotu; wpisane badania muszą się zgadzać.
+
+**Granice.** Osoba bez karty z wcześniejszymi pomiarami w tabeli wzrastania nadal nie przechodzi przez „Klirens”: strona ich nie pokazuje, a różnica w historii pomiarów celowo blokuje. „Szybka ścieżka” Gabinetu (PRO) przy wyjściu pyta osobno o odrzucenie niezapisanych danych i po zgodzie zaczyna nową wizytę. Pacjent z kartą korzysta z dotychczasowych zasad.
+
+**Wpływ kliniczny.** Ciągłość danych wejściowych. Wzory, progi, jednostki i normy bez zmian.
+
+Przypadki `wejście → oczekiwany wynik`:
+- 8 lat, M, 128 cm, 26 kg, CKiD U25, Scr 0,5; F5 → Start: ta sama wizyta i dane, Scr 0,5;
+- nowa osoba z datą urodzenia, 26 kg; „Klirens” Scr 0,6 i 27 kg → Start 27 kg, Scr 0,6, ta sama wizyta;
+- 2 lata, 87 cm, 12,5 kg → powrót na Start bez F5 i po F5;
+- 35 lat, PAL 1,8, DocPro, F5 → Start, PAL 1,8;
+- szkic innej osoby, z inną masą, wzrostem, płcią, dniem pomiaru, wcześniejszym pomiarem, kreatyniną albo wizytą karty → przejście zatrzymane, szkic bez zmian.
+
+**Testy.** `powrot-z-klirensu-szkic.spec.mjs`, `gh-startup-restore.test.mjs`, `shell-session-writer-handoff.test.mjs`. Testy nie stanowią walidacji klinicznej.
+
 ### KLIRENS / P-KLIRENS-WCZYTANIE — wczytanie rekordu z wynikiem klirensu przełącza całego pacjenta; ostatni wynik jest podglądem (2026-12-01, decyzja właściciela)
 
 **Zakres.** Strona Klirensu (`kalkulator-klirens.html`, samodzielna i w ramce). Rekord, który ma sekcję

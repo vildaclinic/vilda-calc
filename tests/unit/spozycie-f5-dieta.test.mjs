@@ -231,7 +231,7 @@ describe('P-SPOZYCIE-F5-DIETA • nazwisko wpisane po pomiarach', () => {
   });
 
   it('inne nazwisko dalej oznacza inny szkic', () => {
-    const tenSam = new Function('de', 'f', `${wytnijFunkcje(dane, 'keptVisitFormFacts')}; ${wytnijFunkcje(dane, 'sameKeptVisitForm')}; return sameKeptVisitForm;`)(structuredClone, () => null);
+    const tenSam = new Function('de', 'f', `${wytnijFunkcje(dane, 'sameFormFacts')}; ${wytnijFunkcje(dane, 'keptVisitFormFacts')}; ${wytnijFunkcje(dane, 'sameKeptVisitForm')}; return sameKeptVisitForm;`)(structuredClone, () => null);
     const szkic = name => ({ name, user: { age: 13 }, advanced: { name, data: { name, measurements: [] } } });
     expect(tenSam(szkic('Fikcyjny Nowy'), szkic('Fikcyjny Nowy'), false)).toBe(true);
     expect(tenSam(szkic('Fikcyjny Nowy'), szkic('Fikcyjny Dawny'), false)).toBe(false);

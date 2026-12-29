@@ -1243,10 +1243,13 @@ function confirmedDraftFields(route,saved,adapter,shell,receiver){
     if(!renal||JSON.stringify(renal)!==JSON.stringify(saved.clcr))return false;
     if(live.clcr===null)live.clcr=renal;
   }
-  if(route==="start")return !!saved.intake?.pal&&f("intakePal")?.value===saved.intake.pal&&sameKeptVisitForm(live,saved,null);
+  // An infant has no PAL on Start and none in the draft.
+  if(route==="start")return !!f("intakePal")&&f("intakePal").value===(saved.intake?.pal??"")&&sameKeptVisitForm(live,saved,null);
   if(route!=="docpro"||f("intakePal")||f("palFactor")||f("dietLevel"))return false;
   const expected=de(saved);
   expected.intake.pal=expected.plan.palFactor=expected.plan.dietLevel=null;
+  // Nor an intake table: the draft keeps its rows, checked by the projection below.
+  if(!live.intake?.history?.length)expected.intake.history=live.intake?.history;
   // Check raw facts before projecting fields absent on this page. The
   // projection alone could conceal a change to a non-owning control.
   return sameKeptVisitForm(live,expected,shell)&&sameKeptVisitForm(projectCurrentOwnedFields(de(live),saved),saved,null);
@@ -3302,6 +3305,10 @@ function mergeMainSessionOwnedFields(target,source,previous,previousWriter,scope
   function remove(root,keys){let node=root;for(const key of keys.slice(0,-1)){node=node&&node[key];if(!node||typeof node!=="object")return}delete node[keys[keys.length-1]]}
   function field(name,owned){const keys=name.split("."),entry=path(source,keys);if(owned)remove(incoming,keys);else if(entry.present&&entry.value!==undefined)set(target,keys,entry.value)}
   MAIN_SESSION_DOM_FIELDS.forEach(function(binding){if(binding[0]==="growthBasic.name"&&!freeGrowth())return;field(binding[0],binding[1].some(id=>!!f(id))||binding[0]==="user.ageWeeks"&&headlessDobAgeWeeks(target.user).known)});
+  // P-POWROT-SZKIC: the same measurement of the same unsaved person keeps its day.
+  if(!f("dobInput")&&f("clcrForm")&&!patientId&&source.user?.dobISO&&source.user.measuredAtISO&&target.user&&!target.user.measuredAtISO
+    &&source.visit?.visitId&&source.visit.visitId===target.visit?.visitId
+    &&["age","ageMonths","height","weight"].every(key=>target.user[key]===source.user[key]))target.user.measuredAtISO=source.user.measuredAtISO;
   field("zscore.dataSource",!!(r.document&&r.document.querySelector&&r.document.querySelector('input[name="dataSource"]')));
   const live=[
     ["advanced.data",!!f("advMeasurements")],
@@ -3435,14 +3442,22 @@ function emptyClcrWorkingForm(renal, includeAdultSummary = false) {
       } else if (value !== control.defaultValue) return false;
     }
   }
-  if (!object(renal.summary)) return false;
+  return emptyClcrSummary(renal.summary, includeAdultSummary);
+}
+function emptyClcrSummary(summary, includeAdultSummary) {
+  const object = value => value && typeof value === 'object' && !Array.isArray(value);
+  if (!object(summary)) return false;
   const automaticSummary = includeAdultSummary
     ? /^Powierzchnia ciała \((?:Haycock|Du Bois)\) \d+(?:[.,]\d+)?\s*m²$/u
     : /^Powierzchnia ciała \(Haycock\) \d+(?:[.,]\d+)?\s*m²$/u;
-  for (const [key, values] of Object.entries(renal.summary)) {
+  const noResult = row => object(row) && row.isOut === true && Object.keys(row).length === 2
+    && /^(?:Wiek|Wiek noworodkowy|Brak właściwego wzoru|Nie obliczono): /u.test(row.text);
+  for (const [key, values] of Object.entries(summary)) {
     if (!['clcr', 'elec', 'stone', 'ktv'].includes(key) || !Array.isArray(values)) return false;
     if (key !== 'clcr' && values.length) return false;
-    if (key === 'clcr' && (values.length > 1 || values.some(row => !object(row)
+    // A form without results may also explain that nothing was calculated (P-POWROT-SZKIC).
+    const rows = includeAdultSummary && key === 'clcr' ? values.filter(row => !noResult(row)) : values;
+    if (key === 'clcr' && (rows.length > 1 || rows.some(row => !object(row)
       || Object.keys(row).some(field => !['text', 'isOut'].includes(field)) || row.isOut !== false
       || !automaticSummary.test(row.text)))) return false;
   }
@@ -4044,17 +4059,39 @@ function explicitMainRestoreCurrent(source,options,basis){
     return currentMainRestoreFormBasis(options)===basis&&nativeRestoreCarrySourceCurrent(source);
   }catch(_){return false}
 }
+// Without the shell the closing page stores its renal copy once more after the
+// draft. Then only the time of storing may differ, never a value.
+function sameRenalCopy(copy,stored,alone){
+  const facts=form=>JSON.stringify(alone&&form?{...form,savedAtISO:null}:form);
+  return facts(copy)===facts(stored);
+}
+// Restoring its own copy at page start keeps each stored value a second time in
+// preservedInputs, possibly in another field order (P-POWROT-SZKIC). A value
+// that is new, missing or different is still a different specimen.
+function sameRenalSpecimen(renal,stored){
+  // A formula not available at this age gives no result and is not chosen again.
+  const unavailable=!renal.selectedFormula&&!!stored.selectedFormula
+    &&emptyClcrSummary(renal.summary,true)&&emptyClcrSummary(stored.summary,true);
+  const facts=form=>{
+    const {savedAtISO,preserveAcrossVersions,preservedInputs,inputs,...rest}=form;
+    if(unavailable){delete rest.selectedFormula;delete rest.summary}
+    return JSON.stringify([Object.entries(inputs||{}).filter(([key])=>!unavailable||key!=="formulaPicker").sort(([a],[b])=>a<b?-1:1),rest]);
+  };
+  const known={...stored.preservedInputs,...stored.inputs},shown={...renal.preservedInputs,...renal.inputs};
+  return facts(renal)===facts(stored)
+    &&Object.entries(renal.preservedInputs||{}).every(([key,value])=>value===known[key])
+    &&Object.keys(known).every(key=>shown[key]===known[key]||unavailable&&key==="formulaPicker");
+}
 // A new renal pane has its own (initially empty) specimen form. The
 // dedicated copy and the visible controls must both agree with the draft.
 // Compare detached copies only. No patient, visit or field is written here.
-function keptRenalSpecimenMatches(visible,saved,adapter){
+function keptRenalSpecimenMatches(visible,saved,adapter,alone){
   const renal=visible.clcr;
   if(!renal||typeof adapter?.readClcrSession!=="function")return false;
   const fields=adapter.readClcrSession({fieldsOnly:true});
   if(saved.clcr!=null&&!emptyClcrWorkingForm(saved.clcr,true)){
-    if(!fields||JSON.stringify(adapter.readClcrSession())!==JSON.stringify(saved.clcr))return false;
-    const stored=de(saved.clcr);delete stored.savedAtISO;
-    return JSON.stringify(renal)===JSON.stringify(stored);
+    if(!fields||!sameRenalCopy(adapter.readClcrSession(),saved.clcr,alone))return false;
+    return sameRenalSpecimen(renal,saved.clcr);
   }
   // Klirens may store its own empty form before this comparison, also before
   // the shared fields arrive, and restoring any own copy at page start keeps the
@@ -4085,18 +4122,39 @@ function isRenalDraftForm(current,saved){
   return !!(f("clcrForm")&&!f("advMeasurements")&&!f("advBoneAge")&&!f("intakePal")
     &&compatibleMainSessionIdentity(current,saved,true)&&saved.visit.visitId);
 }
-function keptRenalVisitMatches(current,saved,source){
-  return !!(source.shell&&isRenalDraftForm(current,saved)&&source.shell.confirmsRenalDraft?.(r,source.payloadJSON)===true
-    &&keptRenalFieldsMatch(current,saved,source.adapter));
+// P-POWROT-SZKIC: a page opened without the shell follows the previous one in the
+// same tab. Its session holds one draft, read by this restore. As before, only
+// the comparison of the person, measurements and results decides there.
+function ownPageDraft(source){
+  const same=(_win,payloadJSON)=>payloadJSON===source.payloadJSON;
+  return {alone:true,confirmsRenalDraft:same,confirmsDocproDraft:same,confirmsReturnDraft:same,confirmsStartDraft:same};
 }
-function keptRenalFieldsMatch(current,saved,adapter){
-  if(!keptRenalSpecimenMatches(current,saved,adapter))return false;
+function keptRenalVisitMatches(current,saved,source){
+  return !!(isRenalDraftForm(current,saved)&&(source.shell||ownPageDraft(source)).confirmsRenalDraft?.(r,source.payloadJSON)===true
+    &&keptRenalFieldsMatch(current,saved,source.adapter,!source.shell));
+}
+// P-POWROT-SZKIC: compare what the doctor entered. Growth results follow from the
+// identity and measurements, which are compared exactly. Klirens calculates some
+// of them its own way (whole months of age, other charts under 3 years) and a
+// weight corrected there leaves the draft with results for the former one.
+function dropGrowthResults(form){
+  for(const section of ["advanced","growthBasic"]){
+    const data=form[section]?.data;
+    if(data)form[section].data=data.measurements?.length?{measurements:data.measurements}:null;
+  }
+}
+function keptRenalFieldsMatch(current,saved,adapter,alone){
+  if(!keptRenalSpecimenMatches(current,saved,adapter,alone))return false;
   const live=keptVisitFormFacts(current),base=keptVisitFormFacts(saved);
   delete live.clcr;delete base.clcr;
+  borrowUnreadAssessment(live,base);
+  // P-POWROT-SZKIC: without a date of birth control this page may not know the
+  // day of the measurement yet. Two different days still differ.
+  if(!f("dobInput")&&live.user&&base.user?.dobISO&&live.user.measuredAtISO==null)delete base.user.measuredAtISO;
   // Use exactly the projection that a subsequent save will use. Check
   // its changes against the raw renal form, not just the projected data.
   const projected=projectCurrentOwnedFields(de(live),base);
-  if(JSON.stringify(projected)!==JSON.stringify(base))return false;
+  if(!sameFormFacts(projected,base))return false;
   // The renal page exposes a single full name. Never infer identity
   // from it. Its split representation may only come from the proven
   // source and must compose exactly to the name already displayed.
@@ -4109,29 +4167,25 @@ function keptRenalFieldsMatch(current,saved,adapter){
       delete live.advanced.data.name;delete projected.advanced.data.name;
     }
   }
-  const blankFields=[
-    "advanced.boneAgeContext","advanced.data.boneAgeContext","advanced.data.reinehr",
-    "advanced.data.predictionProfile","intake.pal","plan.palFactor","plan.dietLevel",
-    "plan.customGoalKg","bp.population","adultVitals.guideline","adultVitals.athlete",
-    "adultVitals.betaBlocker","respiratory.state","respiratory.population",
-    "zscore.resultsMode","zscore.dataSource","bpDataToggle"
-  ];
-  // Only absent controls and placeholders for unavailable models can
-  // differ. Measurements, active results and all other facts stay exact.
-  for(const path of blankFields){
+  // A row of the draft with this very age and height is the former copy of the
+  // current measurement, before its weight was corrected. Earlier rows must match.
+  if(!live.advanced?.data?.measurements?.length&&projected.advanced?.data?.measurements){
+    const months=(live.user?.age??0)*12+(live.user?.ageMonths??0);
+    projected.advanced.data.measurements=projected.advanced.data.measurements.filter(row=>!(row?.ageMonths===months
+      &&row.height===live.user?.height&&row.boneAgeYears==null&&!row.ghSync&&!row.ghId&&!row.arrowComment));
+  }
+  dropGrowthResults(live);dropGrowthResults(projected);
+  // Rows of the intake table have no control here. The draft keeps them.
+  if(live.intake&&projected.intake&&!live.intake.history?.length){delete live.intake.history;delete projected.intake.history}
+  // A control absent here may only be blank. Any value it does have must match.
+  const absent=MAIN_SESSION_DOM_FIELDS.filter(([,ids])=>!ids.some(id=>f(id))).map(([path])=>path);
+  for(const path of [...absent,"advanced.boneAgeContext","zscore.dataSource"]){
     const keys=path.split("."),last=keys.pop();
     const parent=(form)=>keys.reduce((node,key)=>node?.[key],form);
     const left=parent(live),right=parent(projected);
     if(left&&right&&left[last]==null){delete left[last];delete right[last]}
   }
-  for(const key of ["bayleyPinneau","rwt"]){
-    const result=live.advanced?.data?.[key];
-    if(result?.available===false&&result.reason==="missing-dataset"&&result.profileModel==null
-      &&Object.keys(result).every(k=>["available","reason","message","profileModel"].includes(k))&&projected.advanced?.data){
-      delete live.advanced.data[key];delete projected.advanced.data[key];
-    }
-  }
-  return JSON.stringify(live)===JSON.stringify(projected);
+  return sameFormFacts(live,projected);
 }
 // Shared state can hydrate the form before the main session gets its turn.
 // Carry the saved encounter only for that initial, still unedited form, with
@@ -4144,7 +4198,8 @@ function restoreKeptFormVisit(source,options,basis,visitContext,storage){
     if(saved?.visit?.patientId!==null||saved.visit.origin!=="explicit"||current.visit)return;
     // A locked banner directly confirmed by Start cannot edit even a matching
     // anonymous draft. Its hidden defaults must never replace Start's data.
-    const matches=sameKeptVisitForm(current,saved,source.shell)||keptRenalVisitMatches(current,saved,source);
+    const alone=!source.shell&&!sameKeptVisitForm(current,saved,null);
+    const matches=sameKeptVisitForm(current,saved,alone?ownPageDraft(source):source.shell)||keptRenalVisitMatches(current,saved,source);
     if(!matches||source.activation?.route==="docpro"&&r.VildaProAccess?.hasAccess?.()===false&&source.shell?.confirmsStartDraft?.(r,source.payloadJSON)===true){
       rememberLockedDocPro(source,options,basis,visitContext,storage,current,saved);
       if(!matches||lockedDocProRead)return;
@@ -4157,12 +4212,19 @@ function restoreKeptFormVisit(source,options,basis,visitContext,storage){
     const accepted=visitContext.load(saved);
     // Keep the exact buffer as the fence for the first write. The next
     // projection can then retain the controls absent on this page.
-    if(source.shell&&accepted&&accepted.visitId===saved.visit.visitId&&accepted.patientId===null
+    if((source.shell||alone&&f("intakePal"))&&accepted&&accepted.visitId===saved.visit.visitId&&accepted.patientId===null
       &&nativeRestoreCarrySourceCurrent(source)){
       rememberNativeSaveCarry(saved,source.adapter,source.authority,source.scope);
       if(nativeSaveCarryWitness)nativeSaveCarryWitness.kind="accepted-kept-visit";
     }
+    if(accepted?.visitId===saved.visit.visitId&&hasUnreadAssessment(current,saved))r.VildaPubertyAssessmentState.load(saved,{restore:true});
   }catch(error){l("vilda_data_import_export:kept-form-visit",error)}
+}
+// The order of keys depends on which page wrote them and carries no meaning.
+function sameFormFacts(left,right){
+  const ordered=(_key,value)=>value&&typeof value==="object"&&!Array.isArray(value)
+    ?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a<b?-1:1)):value;
+  return JSON.stringify(left,ordered)===JSON.stringify(right,ordered);
 }
 function keptVisitFormFacts(payload){
   // Work on a detached comparison only. Startup can calculate before the DOM
@@ -4170,6 +4232,8 @@ function keptVisitFormFacts(payload){
   const form=de(payload),growth=form.advanced?.data,user=form.user||{};
   delete form.timestampISO;
   delete form.visit;
+  // Chart settings never opened on a page: an empty set equals none.
+  if(form.chartCreator&&!Object.keys(form.chartCreator).length)form.chartCreator=null;
   const rows=Array.isArray(growth?.measurements)?growth.measurements:[];
   if(growth)delete growth.calculationFingerprint;
   for(const row of rows)if(row&&typeof row==="object")delete row.domIndex;
@@ -4191,8 +4255,21 @@ function keptVisitFormFacts(payload){
   }
   return form;
 }
+// P-POWROT-SZKIC: a new page has not read the puberty assessment of the draft yet.
+// Compare the rest, and load the assessment once this visit is accepted. A page
+// which already has its own state, also a cleared one, keeps the exact comparison.
+function hasUnreadAssessment(current,saved){
+  return !!saved.user?.pubertyAssessment&&!!current.user&&!current.user.pubertyAssessment
+    &&r.VildaPubertyAssessmentState?.captureForUserReadOnly?.(current.user)?.owned===false;
+}
+function borrowUnreadAssessment(current,saved){
+  if(!hasUnreadAssessment(current,saved))return;
+  for(const key of ["pubertyAssessment","pubertyAssessmentVisit"])if(key in saved.user)current.user[key]=saved.user[key];
+  dropGrowthResults(current);dropGrowthResults(saved);
+}
 function sameKeptVisitForm(visible,persisted,shell){
   const current=keptVisitFormFacts(visible),saved=keptVisitFormFacts(persisted);
+  if(saved.user?.pubertyAssessment)borrowUnreadAssessment(current,saved);
   // Right after a reload the plan has not filled its diet list yet, so the form has no diet. A diet
   // the doctor did not choose follows from the same inputs and is calculated again (P-SPOZYCIE-F5-PAL).
   if(f("dietLevel")&&current.plan?.dietLevel===null&&current.plan.dietaWybrana===false
@@ -4202,13 +4279,30 @@ function sameKeptVisitForm(visible,persisted,shell){
   // controls. Compare only the known empty/default pairs on the detached
   // copies. Patient identity, measurements, histories and points stay exact.
   if(shell){
-    // DocPro has no renal form. Confirm the previous writer and the
+    // DocPro and Start have no renal form. Confirm the previous writer and the
     // separate specimen against the exact same saved draft before comparing.
-    const renal=current.clcr===null&&saved.clcr!=null&&!f("clcrForm")&&!f("intakePal");
+    const onStart=!!f("intakePal");
+    const renal=current.clcr===null&&saved.clcr!=null&&!f("clcrForm");
     if(renal){
       if(typeof saved.clcr!=="object"||Array.isArray(saved.clcr)
-        ||shell.confirmsDocproDraft?.(r,JSON.stringify(persisted))!==true)return false;
+        ||shell[onStart?"confirmsReturnDraft":"confirmsDocproDraft"]?.(r,JSON.stringify(persisted))!==true)return false;
       current.clcr=saved.clcr;
+      dropGrowthResults(current);dropGrowthResults(saved);
+      // A copy of the current measurement made before it was corrected in Klirens.
+      const months=(current.user?.age??0)*12+(current.user?.ageMonths??0);
+      const formerCopy=row=>row?.ageMonths===months&&Object.keys(row).sort().join()==="ageMonths,ageYears,height,weight";
+      if(current.intake?.history?.length===0&&saved.intake?.history)saved.intake.history=saved.intake.history.filter(row=>!formerCopy(row));
+      // A draft written in Klirens has no value of the controls it lacks. Here they
+      // show their initial one, and the day of a measurement corrected there.
+      const context=current.advanced?.boneAgeContext;
+      for(const path of ["user.measuredAtISO","intake.pal","plan.palFactor","plan.dietLevel","plan.customGoalKg",
+        "zscore.resultsMode","zscore.dataSource",...(context?.current||context?.last?[]:["advanced.boneAgeContext"])]){
+        const [section,key]=path.split(".");
+        if(saved[section]&&saved[section][key]==null&&current[section])saved[section][key]=current[section][key]=current[section][key]??null;
+      }
+      if(saved.bpDataToggle==null)saved.bpDataToggle=current.bpDataToggle;
+      // Klirens has no such checkbox and stores it as unticked.
+      if(saved.doctor?.isDoctor===false&&current.doctor)saved.doctor.isDoctor=current.doctor.isDoctor;
     }
     function defaultControl(section,key,id,value){
       const live=current[section],stored=saved[section];
@@ -4277,9 +4371,9 @@ function sameKeptVisitForm(visible,persisted,shell){
       }
     }
     // Re-read the independent session after the plan model has settled.
-    if(renal&&JSON.stringify(Z().readClcrSession())!==JSON.stringify(saved.clcr))return false;
+    if(renal&&!sameRenalCopy(Z().readClcrSession(),saved.clcr,shell.alone))return false;
   }
-  return JSON.stringify(current)===JSON.stringify(saved);
+  return sameFormFacts(current,saved);
 }
 // The opted-in birth editor has no DOM mirror in sharedUserData. Recover only
 // its never-initialized carry when anonymous startup keeps matching shared
@@ -4329,6 +4423,9 @@ function Fe(e){
     let carrySource=captureNativeRestoreCarrySource(n);
     const visitContext=!explicit&&!initialMainSessionRestoreResult&&!initialMainSessionFormEdited
       &&carrySource?.scope.patientId===null&&!Bwczytany0()?r.VildaVisitContext:null;
+    // P-POWROT-SZKIC: Klirens restores its own form in a separate startup task,
+    // possibly before the plan is known. Compare the form with its values back.
+    if(visitContext&&f("clcrForm")&&n.readClcrSession?.())r.VildaClcrSessionRuntime?.restoreAutosavedSession?.();
     let visitStorage=null;
     if(visitContext)try{visitStorage=n.getStorage("session")}catch(_){/* No visit carry on an unavailable storage handle. */}
     const localBasis=explicit||visitStorage?currentMainRestoreFormBasis(t):null;
