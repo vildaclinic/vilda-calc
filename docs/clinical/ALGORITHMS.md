@@ -23325,6 +23325,38 @@ nie ma, zmienia się tam tylko zapotrzebowanie.
 i 2026-12-24 po obejrzeniu zrzutów („Przyjmuję A i B”: dwa rzadkie tytuły i kilka ważeń z jednego miesiąca bez dni).
 Testy: `tests/unit/ryzyko-male-dzieci.test.mjs`, `tests/e2e/gabinet-spozycie-male-dziecko.spec.mjs`.
 
+## Baner ryzyka nie podaje korekty −15%, której plan nie stosuje (P-BANER-BEZ-KOREKTY, 2026-12-29)
+
+**Zlecenie właściciela (2026-12-29).** Uzupełnienie R2-1 z P-DIETA-AUDYT2 rata 2. Od tamtej raty plan i szacowane spożycie
+nie obniżają zapotrzebowania u osoby od 65 lat ani u dziecka z nadmiarem masy od 2 lat. Baner w karcie „Szacowane spożycie”
+nadal pisał jednak o zastosowanej korekcie i podawał obniżoną liczbę, której nie używało żadne obliczenie.
+
+**Zmiana (kliniczna: interpretacja; kalorie bez zmian).** Czy zapotrzebowanie jest obniżane, rozstrzyga jedna funkcja
+silnika planu: `energyRyzykoBezKorekty(wiek, klasa BMI)` w `vilda_diet_plan_ui.js`. Korzysta z niej plan, szacowane spożycie
+i baner. `vilda_anorexia_risk.js` dostaje gotową odpowiedź i nie ma kopii warunku.
+
+| Plan | Tekst banera |
+|---|---|
+| obniża (× 0,85) | bez zmian: „Wykryto ryzyko zaburzeń odżywiania – zastosowano korektę zapotrzebowania (−15%).”, powody, „TEE przed: … ➔ po: … (×0.85).” |
+| nie obniża | „Wykryto ryzyko zaburzeń odżywiania – oceń przyczynę.”, te same powody, „Zapotrzebowania energetycznego nie obniżono.” |
+
+**Populacja, jednostki, granice.** Wiek od 65 lat (dowolne BMI) oraz dziecko od 2 lat z nadwagą lub otyłością wg klasy BMI
+wybranej siatki. Zapotrzebowanie w kcal/dobę. Progi wykrywania ryzyka, wzory REE, PAL i współczynnik 0,85 bez zmian.
+Osobne teksty dla dzieci od 1 do poniżej 6 lat (P-RYZYKO-MALE-DZIECI) bez zmian. Brak nowego źródła medycznego:
+zakres braku korekty pochodzi z R2-1.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne; `tests/unit/baner-ryzyka-bez-korekty.test.mjs`):
+- K 65;0, 165 cm, 84 → 80 kg w miesiąc → plan 1942 kcal; baner bez −15% i bez „po” (dotąd 1942 → 1650);
+- M 70 l., 175 cm, 85 → 80 kg, PAL 1,4 → plan 2244 kcal; baner bez −15% (dotąd 2244 → 1907);
+- chł. 10 l., 140 cm, 62 → 55 kg → plan bez obniżki; baner bez −15% (dotąd 2141 → 1820, liczone bez równania dla nadwagi);
+- dorosły 19–64 lat z BMI poniżej 25 i szybkim spadkiem masy → baner i obniżka jak dotąd.
+
+Porównanie przed i po na 15 312 przypadkach (obie płcie, 0,5–90 lat, 11 wartości BMI, 6 spadków masy, 2 PAL, 2 spożycia):
+0 różnic w kaloriach planu i szacowanego spożycia. E2E: `tests/e2e/baner-ryzyka-bez-korekty.spec.mjs`.
+
+**Wpływ kliniczny.** Lekarz nie zobaczy już zapotrzebowania niższego o 15% od tego, na którym oparto plan. Ostrzeżenie
+o szybkim spadku masy zostaje. Do decyzji właściciela: brzmienie nowego banera.
+
 ## Audyt zaleceń dietetycznych — rata 2: bezpieczeństwo i teksty, bez obniżania kcal (P-DIETA-AUDYT2 rata 2, SW 1.1.126, 2026-09-30)
 
 **Zlecenie właściciela (2026-09-30).** Po przeglądzie części B audytu (rekomendacje dla progów B1–B9) właściciel zlecił

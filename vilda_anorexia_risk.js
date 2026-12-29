@@ -52,31 +52,38 @@ function smallChildMarkup(risk){
       <div>${falls?"Sprawdź oba pomiary i zważ dziecko ponownie. Najpierw wyklucz odwodnienie i cukrzycę (glikemia). Rozważ też infekcję, celiakię, chorobę zapalną jelit, nadczynność tarczycy i nowotwór; zapytaj o jedzenie i unikanie pokarmów.":"Oceń żywienie, wzrastanie i chorobę przewlekłą."}</div>
     `;
 }
-function riskAdjustmentMarkup(risk,teeRaw,teeAdjusted,factor){
+// P-BANER-BEZ-KOREKTY: czy zapotrzebowanie jest obniżane, rozstrzyga silnik planu (energyRyzykoBezKorekty) i podaje to
+// w bezKorekty. Ten moduł nie ma kopii tego warunku. Rejestr: docs/clinical/ALGORITHMS.md.
+function riskAdjustmentMarkup(risk,teeRaw,teeAdjusted,factor,bezKorekty){
   if(risk.isSmallChild)return smallChildMarkup(risk);
   const reasons=(risk.reasons||[]).map(reason=>`<li>${reason}</li>`).join("");
+  if(bezKorekty)return `
+      <div><strong>Wykryto ryzyko zaburzeń odżywiania – oceń przyczynę.</strong></div>
+      ${reasons?`<ul class="intake-reasons">${reasons}</ul>`:""}
+      <div>Zapotrzebowania energetycznego nie obniżono.</div>
+    `;
   return `
       <div><strong>Wykryto ryzyko zaburze\u0144 od\u017Cywiania \u2013 zastosowano korekt\u0119 zapotrzebowania (\u221215%).</strong></div>
       ${reasons?`<ul class="intake-reasons">${reasons}</ul>`:""}
       <div>TEE przed: <strong>${Math.round(teeRaw)} kcal/d</strong> \u2794 po: <strong>${Math.round(teeAdjusted)} kcal/d</strong> (\xD7${factor}).</div>
     `;
 }
-function E({mountId:i,risk:e,teeRaw:t,teeAdjusted:n,factor:s}){const d=document.getElementById(i);if(!d)return;C(i);const c=document.createElement("div");c.id=A;const r=e.level==="high"?"danger":e.level==="info"?"info":"warn";c.className=`intake-alert ${r}`,c.setAttribute("role","status"),c.setAttribute("aria-live","polite");if(vildaAppSetTrustedHtml(c,riskAdjustmentMarkup(e,t,n,s),"app:wrap"),d.appendChild(c),e.level==="info")return;if(d.classList.remove("bmi-warning","bmi-danger"),e.level==="high"){d.classList.add("bmi-danger");try{applyPulse(d,"danger")}catch(o){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",o,{line:19431})}}else{d.classList.add("bmi-warning");try{applyPulse(d,"warning")}catch(o){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",o,{line:19434})}}}function C(i){const e=document.getElementById(i);if(!e)return;const t=document.getElementById(A);if(t&&e.contains(t)&&e.removeChild(t),!e.querySelector(".intake-alert")){e.classList.remove("bmi-warning","bmi-danger");try{clearPulse(e)}catch(n){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",n,{line:19451})}}}function computeRiskAdjustment({user,bmr,reeKcal,pal,teeRawKcal,history,intakeKcalPerDay}){
+function E({mountId:i,risk:e,teeRaw:t,teeAdjusted:n,factor:s,bezKorekty:q}){const d=document.getElementById(i);if(!d)return;C(i);const c=document.createElement("div");c.id=A;const r=e.level==="high"?"danger":e.level==="info"?"info":"warn";c.className=`intake-alert ${r}`,c.setAttribute("role","status"),c.setAttribute("aria-live","polite");if(vildaAppSetTrustedHtml(c,riskAdjustmentMarkup(e,t,n,s,q),"app:wrap"),d.appendChild(c),e.level==="info")return;if(d.classList.remove("bmi-warning","bmi-danger"),e.level==="high"){d.classList.add("bmi-danger");try{applyPulse(d,"danger")}catch(o){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",o,{line:19431})}}else{d.classList.add("bmi-warning");try{applyPulse(d,"warning")}catch(o){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",o,{line:19434})}}}function C(i){const e=document.getElementById(i);if(!e)return;const t=document.getElementById(A);if(t&&e.contains(t)&&e.removeChild(t),!e.querySelector(".intake-alert")){e.classList.remove("bmi-warning","bmi-danger");try{clearPulse(e)}catch(n){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",n,{line:19451})}}}function computeRiskAdjustment({user,bmr,reeKcal,pal,teeRawKcal,history,intakeKcalPerDay,bezKorekty=false}){
   const ree=energyIsNumeric(reeKcal)?reeKcal:Number(bmr)||0;
   const teeRaw=energyIsNumeric(teeRawKcal)?teeRawKcal:isFinite(ree)&&isFinite(Number(pal))?ree*Number(pal):0;
   const risk=x(user,{history,bmr:ree,pal,intakeKcalPerDay});
-  const teeAdjusted=risk.any?Math.max(0,teeRaw*(risk.isSmallChild?a.smallChild.teeFactor:a.correction.teeFactor)):teeRaw;
+  const teeAdjusted=risk.any&&!bezKorekty?Math.max(0,teeRaw*(risk.isSmallChild?a.smallChild.teeFactor:a.correction.teeFactor)):teeRaw;
   return {teeRaw,teeAdjusted,risk};
 }
 function previewRiskAdjustment(options){
   const model=computeRiskAdjustment(options);
-  return {...model,html:model.risk.any||model.risk.notice?riskAdjustmentMarkup(model.risk,model.teeRaw,model.teeAdjusted,a.correction.teeFactor):""};
+  return {...model,html:model.risk.any||model.risk.notice?riskAdjustmentMarkup(model.risk,model.teeRaw,model.teeAdjusted,a.correction.teeFactor,options.bezKorekty):""};
 }
 function N(options){
   const model=computeRiskAdjustment(options);
   const mountId=options.mountId||a.ui.mountId;
   if(model.risk.any||model.risk.notice){
-    try{E({mountId,risk:model.risk,teeRaw:model.teeRaw,teeAdjusted:model.teeAdjusted,factor:a.correction.teeFactor})}
+    try{E({mountId,risk:model.risk,teeRaw:model.teeRaw,teeAdjusted:model.teeAdjusted,factor:a.correction.teeFactor,bezKorekty:options.bezKorekty})}
     catch(error){if(typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch==="function")globalThis.vildaLogSwallowedCatch("app.js",error,{line:19473})}
   }else{
     try{C(mountId)}
