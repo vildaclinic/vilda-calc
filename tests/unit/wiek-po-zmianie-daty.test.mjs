@@ -43,11 +43,33 @@ describe('P-WIEK-PO-ZMIANIE-DATY — nowa wizyta po zmianie daty w kartotece', (
     expect(wynik).toMatchObject({ przeliczone: 2, bezDnia: 0, przedUrodzeniem: 0, punktyGh: 0 });
   });
 
-  it('ta sama data nie zmienia niczego, także wieku niezgodnego z dniem', () => {
-    const p = zapis(); p.advanced.data.measurements[0].ageMonths = 100;
-    const { draft, wynik } = szkic(p, '2015-06-15');
-    expect(miesiace(draft)).toEqual([100]);
-    expect(wynik).toBeNull();
+  it.each([
+    // wiek pomiaru z 15.12.2024 (z dnia i daty wynika 114), czy aplikacja prosi o sprawdzenie
+    [114, false], [113, false], [115, false], [116, true], [100, true],
+  ])('ta sama data nie zmienia niczego; wiek %i mies. niezgodny z dniem jest zgłoszony: %s', (ageMonths, prosba) => {
+    const p = zapis({ bisphosTherapyPoints: [{ id: 'b', type: 'start', ageYears: Math.floor(ageMonths / 12), ageMonths: ageMonths % 12, weight: 35, dateISO: '2024-12-15' }] });
+    p.advanced.data.measurements[0].ageMonths = ageMonths;
+    p.intake = { history: [pomiar(ageMonths, 134, 35, null, uid(1))] };
+    const { draft, wynik, win } = szkic(p, '2015-06-15');
+    expect(miesiace(draft)).toEqual([ageMonths]);
+    expect(draft.bisphosTherapyPoints).toEqual(p.bisphosTherapyPoints);
+    if (!prosba) return expect(wynik).toBeNull();
+    // Masa w punkcie i w pomiarze to dwa zapisy: punkt bez wzrostu nie jest kopią pomiaru.
+    expect(wynik).toMatchObject({ niezgodne: 1, niezgodnePunkty: 1, przeliczone: 0, bezDnia: 0 });
+    expect(win.VildaDobAge.measurementNotice(wynik)).toEqual({ info: '',
+      check: 'Wiek przy pomiarach z podanym dniem nie zgadza się z datą urodzenia (liczba: 1). Aplikacja go nie zmieniła. Aby policzyć go od nowa, wybierz ponownie dzień pomiaru w „Dane i pomiary”. '
+        + 'Wiek w punktach leczenia nie zgadza się z ich dniem i datą urodzenia (liczba: 1). Aplikacja go nie zmieniła. Sprawdź go.' });
+    // Prośba nie może uruchomić przeliczenia punktów otyłości.
+    const otylosc = [{ id: 'o', type: 'start', ageYears: 5, ageMonths: 0, weight: 35, height: 134, dateISO: '2024-12-15' }];
+    expect(win.VildaDobAge.recalculateObesityPoints(otylosc, wynik, { stan: { maDziennik: false } })).toEqual({ points: otylosc, summary: wynik });
+  });
+
+  it('dwa punkty GH, które weszłyby w jeden miesiąc wieku, zostają razem', () => {
+    // 114 i 115 mies. od 15.06.2015; od 20.06.2014 oba dni dają 126.
+    const gh = [['g1', 9, 6, '2024-12-20'], ['g2', 9, 7, '2025-01-19']].map(([id, ageYears, ageMonths, dateISO]) => ({ id, type: 'continue', ageYears, ageMonths, height: 134, weight: 35, dateISO }));
+    const { draft, wynik } = szkic(zapis({ ghTherapyPoints: gh }), '2014-06-20');
+    expect(draft.ghTherapyPoints).toEqual(gh);
+    expect(wynik).toMatchObject({ punktyGh: 2 });
   });
 
   it('pomiar bez dnia zostaje i jest zgłoszony do sprawdzenia', () => {

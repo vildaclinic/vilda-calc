@@ -1962,14 +1962,19 @@
         throw new Error('Najpierw sprawdź wcześniejsze pomiary w Gabinecie.');
       }
       const history = clinicalDraft(prior);
-      const previous = w.VildaHomeEncounter.profileDraft(JSON.parse(JSON.stringify(history)), profile.data);
-      state.ageRecalculation = w.VildaVisitContext.ageRecalculation?.(previous);
+      const inChart = w.VildaHomeEncounter.profileDraft(JSON.parse(JSON.stringify(history)), profile.data);
+      // The vault adds the form's date of birth to a chart without one, so the earlier measurements take their age from it.
+      // The checks below still compare the form with the chart as it is.
+      const aged = !profile.data.user.dobISO && payload.user.dobISO
+        ? w.VildaVisitContext.withChartAges?.(JSON.parse(JSON.stringify(history)), payload.user.dobISO) : null;
+      const previous = aged ? w.VildaHomeEncounter.profileDraft(aged.payload, profile.data) : inChart;
+      state.ageRecalculation = aged ? aged.summary : w.VildaVisitContext.ageRecalculation?.(previous);
       const updated = matches(vault, [{patientId:candidate.patientId,
         header:{...previous.user, name:previous.name, external:record.header?.external}}], payload)[0];
       if (!updated || candidate.dobISO !== updated.dobISO || candidate.sex !== updated.sex ||
           candidate.revisionId && candidate.revisionId !== profile.revisionId) return {status:'choose', candidates};
       const conflict = candidate.sex && payload.user.sex && candidate.sex !== payload.user.sex ? 'płeć' :
-        incompatibleAge(vault, source, previous.user, payload) ? 'wiek' : '';
+        incompatibleAge(vault, source, inChart.user, payload) ? 'wiek' : '';
       if (conflict) {
         candidate.conflict = conflict;
         return {status:'choose', candidates};

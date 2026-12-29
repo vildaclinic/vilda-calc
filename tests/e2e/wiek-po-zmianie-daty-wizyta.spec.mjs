@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { finishDocProVisit, openPatientOverview, openVisitAnalysis, runCardAction } from '../support/gabinet-visit-navigation.mjs';
+import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 // P-WIEK-PO-ZMIANIE-DATY: poprawiana wizyta, DocPro w powłoce, F5 i porównanie. Wszystkie osoby są fikcyjne.
@@ -157,10 +158,184 @@ test('wizyta bez pewnego dnia: po dacie urodzenia nic się nie przelicza', async
     await wpisz(f, { dobInput: data });
     expect(await pomiary(f)).toEqual(przed);
     await expect(info(f)).toBeHidden();
-    await expect(uwaga(f)).toHaveText('Nie przeliczono wieku przy pomiarach, bo nie ma pewnego dnia bieżącego pomiaru. Sprawdź jego wiek.');
+    await expect(uwaga(f)).toHaveText('Nie przeliczono wieku przy pomiarach, bo nie ma pewnego dnia bieżącego pomiaru. Sprawdź jego wiek. ' +
+      'Aby go zmienić, wyczyść datę urodzenia i wpisz wiek. Datę dodaj potem w „Edytuj pacjenta”.');
   }
   await uwaga(f).scrollIntoViewIfNeeded();
   await zrzut(page, 'komputer-brak-pewnego-dnia');
+});
+
+// Po powrocie z DocPro Start pokazuje ekran główny albo wizytę; zakończyć można z obu.
+const zakonczNaStarcie = async (f, id) => {
+  await f.getByRole('button', { name: 'Zakończ wizytę', exact: true }).filter({ visible: true }).first().click();
+  await expect.poll(() => stanWizyty(f, id), { timeout: 60_000 }).toBe('browse');
+};
+const BISFOSFONIANY = [
+  { id: 'b1', type: 'start', ageYears: 9, ageMonths: 8, weight: 37, indication: 'oi', drug: 'pamifos', dosePerKg: 1, cycleDays: 3, dateISO: '2025-02-20' },
+  { id: 'b2', type: 'continue', ageYears: 10, ageMonths: 0, weight: 38, indication: 'oi', drug: 'pamifos', dosePerKg: 1, cycleDays: 3, dateISO: '2025-06-20' }];
+const mies = lista => lista.map(p => p.ageYears * 12 + p.ageMonths);
+const punkty = f => f.evaluate(() => (window.bisphosTherapyPoints || []).map(p => p.ageYears * 12 + p.ageMonths));
+const kosc = f => f.evaluate(() => {
+  window.calculateGrowthAdvanced?.();
+  const a = window.VildaDataImportExport.captureCurrentUserDataReadOnly().advanced, k = o => o && [o.years, o.atAgeMonths];
+  return { pole: document.getElementById('advBoneAge').value, wizyta: k(a.boneAgeContext.current), ostatni: k(a.boneAgeContext.last),
+    prognoza: window.advancedGrowthData?.bayleyPinneau?.predictedAdultHeightCm != null };
+});
+const wpiszKosc = async (f, v) => { await f.evaluate(v => { const e = document.getElementById('advBoneAge'); e.value = v;
+  for (const t of ['input', 'change']) e.dispatchEvent(new Event(t, { bubbles: true })); }, v); await f.waitForTimeout(800); };
+
+test('„Edytuj wizytę” i nowa wizyta: po zmianie daty wiek kostny zostaje przy wizycie; następna wizyta go archiwizuje', async ({ page }) => {
+  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true }, { a: osoba(), b: fictionalPatient({ firstName: 'Beata' }) });
+  await openPatientOverview(f, ids.a);
+  await openVisitAnalysis(f, 'new');
+  await wpisz(f, { age: '11', ageMonths: '6', height: '146', weight: '46' });
+  await wpiszKosc(f, '11');
+  expect(await kosc(f)).toEqual({ pole: '11', wizyta: [11, 138], ostatni: null, prognoza: true });
+  await zakoncz(f, ids.a);
+  await openPatientOverview(f, ids.a);
+  await openVisitAnalysis(f, 'restore');
+  await wpisz(f, { dobInput: '15-04-2014' });
+  await expect.poll(() => kosc(f)).toEqual({ pole: '11', wizyta: [11, 152], ostatni: null, prognoza: true });
+  await zakoncz(f, ids.a);
+  const zapis = (await wizyty(f, ids.a)).find(w => w.user.height === 146);
+  expect(zapis.advanced).toMatchObject({ boneAgeYears: 11, boneAgeContext: { current: { years: 11, atAgeMonths: 152 }, last: null } });
+
+  // Prawdziwa nowa wizyta: badanie poprzedniej jest „ostatnim znanym”. Jej własne badanie idzie za nową datą.
+  await openPatientOverview(f, ids.a);
+  await openVisitAnalysis(f, 'new');
+  expect(await kosc(f)).toMatchObject({ pole: '', wizyta: null, ostatni: [11, 152] });
+});
+
+test('nowa wizyta: badanie wpisane przed zmianą daty zostaje badaniem tej wizyty', async ({ page }) => {
+  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true }, { a: osoba(), b: fictionalPatient({ firstName: 'Beata' }) });
+  await openPatientOverview(f, ids.a);
+  await openVisitAnalysis(f, 'new');
+  await wpisz(f, { age: '11', ageMonths: '6', height: '146', weight: '46' });
+  await wpiszKosc(f, '11');
+  await wpisz(f, { dobInput: '15-06-2014' });
+  await expect.poll(() => kosc(f)).toMatchObject({ pole: '11', wizyta: [11, 150], ostatni: null });
+  await wpisz(f, { dobInput: '15-06-2015' });
+  await expect.poll(() => kosc(f)).toMatchObject({ pole: '11', wizyta: [11, 138], ostatni: null });
+  await zakoncz(f, ids.a);
+  expect((await wizyty(f, ids.a)).find(w => w.user.height === 146).advanced.boneAgeContext).toMatchObject({ current: { years: 11, atAgeMonths: 138 }, last: null });
+});
+
+test('DocPro: pełna data bez opuszczenia pola, F5 i zakończenie na Starcie: spożycie z nowej daty', async ({ page }) => {
+  const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, { a: osoba(), b: fictionalPatient({ firstName: 'Beata' }) });
+  await openPatientOverview(frame, ids.a);
+  await openVisitAnalysis(frame, 'new');
+  await wpisz(frame, { age: '12', ageMonths: '0', height: '146', weight: '46' });
+  let docpro = await otworzDocPro(page);
+  await docpro.locator('#dobInput').fill('15-06-2014');
+  await docpro.waitForTimeout(2500);
+  await page.reload();
+  docpro = await shellFrame(page, 'DocPro');
+  await readyForPatient(docpro);
+  await expect(info(docpro)).toHaveText(tekstInfo('15-06-2014', 2));
+  await doStartu(page);
+  const start = await shellFrame(page, 'Start');
+  await readyForPatient(start);
+  const nowe = ['10;6 134', '11;6 140'];
+  await expect.poll(() => pomiary(start)).toEqual({ wiek: '12;6', wzrastanie: nowe, spozycie: nowe });
+  await expect.poll(() => kcal(start)).toBe(2308);
+  expect(await start.evaluate(() => sessionStorage.getItem('vildaDobPomiaryV1'))).toBeNull();
+  await zakonczNaStarcie(start, ids.a);
+  const zapis = (await wizyty(start, ids.a)).find(w => w.user.height === 146);
+  expect(zapis.intake.history.map(m => m.ageMonths).sort()).toEqual([126, 138, 150]);
+});
+
+test('bisfosfoniany wstrzymane na Starcie: DocPro je przelicza, a powrót do daty liczy wiek z niej', async ({ page }) => {
+  const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true },
+    { a: osoba({}, { bisphosTherapyPoints: BISFOSFONIANY }), b: fictionalPatient({ firstName: 'Beata' }) });
+  await openPatientOverview(start, ids.a);
+  await openVisitAnalysis(start, 'new');
+  await wpisz(start, { age: '12', ageMonths: '0', height: '146', weight: '46' });
+  await wpisz(start, { dobInput: '15-06-2014' });
+  const prosba = 'Nie przeliczono wieku w punktach leczenia bisfosfonianami (liczba: 2). Sprawdź go.';
+  await expect(uwaga(start)).toHaveText(prosba);
+  const docpro = await otworzDocPro(page);
+  await expect.poll(() => punkty(docpro)).toEqual([128, 132]);
+  await expect(info(docpro)).toHaveText(tekstInfo('15-06-2014', 2));
+  await wpisz(docpro, { dobInput: '15-06-2013' });
+  await expect.poll(() => punkty(docpro)).toEqual([140, 144]);
+  await wpisz(docpro, { dobInput: '15-06-2014' });
+  await expect.poll(() => punkty(docpro)).toEqual([128, 132]);
+  await doStartu(page);
+  await start.waitForTimeout(2500);
+  await expect(uwaga(start)).toHaveText('');
+  await expect.poll(() => punkty(start)).toEqual([128, 132]);
+  await zakonczNaStarcie(start, ids.a);
+  expect(mies((await wizyty(start, ids.a)).find(w => w.user.height === 146).bisphosTherapyPoints)).toEqual([128, 132]);
+});
+
+test('wizyta bez pewnego dnia: wiek można poprawić, a następna wizyta prosi o sprawdzenie niezgodnego pomiaru', async ({ page }) => {
+  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true },
+    { a: osoba({ measuredAtISO: undefined }), b: osoba({ firstName: 'Beata', measuredAtISO: undefined }) });
+  await openPatientOverview(f, ids.a);
+  await openVisitAnalysis(f, 'restore');
+  await wpisz(f, { dobInput: '15-06-2014' });
+  await zakoncz(f, ids.a);
+  await openPatientOverview(f, ids.a);
+  await openVisitAnalysis(f, 'new');
+  await expect(uwaga(f)).toHaveText('Wiek przy pomiarach z podanym dniem nie zgadza się z datą urodzenia (liczba: 1). Aplikacja go nie zmieniła. ' +
+    'Aby policzyć go od nowa, wybierz ponownie dzień pomiaru w „Dane i pomiary”. ' +
+    'Sprawdź wiek przy pomiarach bez podanego dnia (liczba: 1). Aplikacja go nie zmieniła.');
+  await uwaga(f).scrollIntoViewIfNeeded();
+  await zrzut(page, 'komputer-niezgodny-wiek');
+  const okno = await otworzPomiaryWzrostu(f);
+  const wiersz = okno.locator('[data-growth-row]').filter({ has: f.locator('[data-growth-calendar]') });
+  const ktory = await wiersz.evaluateAll(w => w.findIndex(x => x.querySelector('[data-growth-history-field="2"]').value === '134'));
+  await wiersz.nth(ktory).locator('[data-growth-calendar]').click();
+  await okno.locator('[data-growth-day="2024-12-15"]').click();
+  await okno.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect.poll(async () => (await pomiary(f)).wzrastanie).toContain('10;6 134');
+
+  await openPatientOverview(f, ids.b);
+  await openVisitAnalysis(f, 'restore');
+  await wpisz(f, { dobInput: '15-06-2014' });
+  await f.locator('#dobClear').click();
+  await wpisz(f, { age: '11', ageMonths: '6' });
+  await zakoncz(f, ids.b);
+  expect((await wizyty(f, ids.b))[0].user).toMatchObject({ age: 11, ageMonths: 6, height: 140 });
+});
+
+test('dziennik otyłości: data wpisana w formularzu nie zmienia jego punktów', async ({ page }) => {
+  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true }, { a: osoba(), b: fictionalPatient({ firstName: 'Beata' }) });
+  await f.evaluate(async id => {
+    const D = window.VildaDziennikOtylosci, V = window.VildaVault;
+    const plan = D.planNowego(D.zloz([], []), id, { type: 'start', dateISO: '2024-12-15', ageYears: 9, ageMonths: 6, weight: 50, height: 134, dose: '0,25 mg / tydz.', drug: 'Wegovy (semaglutyd) – s.c. 1×/tydz.' }, {});
+    for (const wersja of plan.wersje) await V.savePatientNote({ ...D.zakoduj(id, wersja), patientId: id });
+  }, ids.a);
+  await openPatientOverview(f, ids.a);
+  await openVisitAnalysis(f, 'new');
+  await wpisz(f, { age: '12', ageMonths: '0', height: '146', weight: '46' });
+  await wpisz(f, { dobInput: '15-06-2014' });
+  await expect(info(f)).toHaveText(tekstInfo('15-06-2014', 2));
+  await expect(uwaga(f)).toHaveText('Nie przeliczono wieku w punktach leczenia otyłości (liczba: 1). Sprawdź go.');
+  expect(await f.evaluate(() => window.obesityTherapyPoints.map(p => p.ageYears * 12 + p.ageMonths))).toEqual([114]);
+});
+
+test('nowa wizyta po „Edytuj pacjenta”: historia spożycia, z którą porównuje się zapis, ma nowy wiek, także po F5', async ({ page }) => {
+  const historia = [{ ageMonths: 114, height: 134, weight: 35, uid: UID }];
+  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true },
+    { a: osoba({ dobISO: '2015-06-15' }, { intake: { history: historia } }), b: osoba({ firstName: 'Beata', dobISO: '2015-06-15' }) });
+  const zrodlo = id => f.evaluate(id => {
+    const E = window.VildaHomeEncounter, v = window.VildaVisitContext.capture(null, { patientId: id, readOnly: true }), wiek = l => l && l.map(m => m.ageMonths);
+    return { archiwum: wiek(E.archivedIntakeForVisit(v, null, null)), przejete: wiek(E.inheritedIntakeForVisit(v)) };
+  }, id);
+  for (const [id, wynik] of [[ids.a, { archiwum: [126], przejete: null }], [ids.b, { archiwum: null, przejete: [126, 138] }]]) {
+    await f.evaluate(async id => {
+      const V = window.VildaVault, { profile } = await V.getPatient(id);
+      await V.savePatientProfile({ patientId: id, expectedRevisionId: profile.revisionId, data: { ...profile.data, user: { ...profile.data.user, dobISO: '2014-06-15' } } });
+    }, id);
+    await openPatientOverview(f, id);
+    await openVisitAnalysis(f, 'new');
+    expect(await zrodlo(id)).toEqual(wynik);
+    await wpisz(f, { height: '146', weight: '46' });
+    await page.reload();
+    await f.waitForFunction(id => { const v = window.VildaHomeEncounter?.state?.(id); return v?.mode === 'new' && !v.busy; }, id);
+    expect(await zrodlo(id)).toEqual(wynik);
+  }
 });
 
 test('„Edytuj pacjenta”: porównanie ma jeden ostatni pomiar i dopisek o starej dacie', async ({ page }) => {

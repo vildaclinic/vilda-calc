@@ -255,12 +255,35 @@
       state.current.atAgeMonths = at;
     }
     if (state.current && at !== null && state.current.atAgeMonths !== null && at !== state.current.atAgeMonths) {
-      state.last = clone(state.current);
-      state.current = null;
-      writeField();
+      if (sameVisit) state.current.atAgeMonths = at;
+      else {
+        state.last = clone(state.current);
+        state.current = null;
+        writeField();
+      }
     }
     state = keepUndated(before, state);
     persist();
+  }
+
+  // P-WIEK-PO-ZMIANIE-DATY: poprawiona data urodzenia zmienia wiek wizyty, ale nie robi z niej innego pomiaru. Badanie tej
+  // wizyty zostaje przy niej, w jej nowym wieku. Każda inna zmiana wieku archiwizuje je jak dotąd.
+  var sameVisit = false;
+  function visitReaged(change) {
+    if (sameVisit || w.__vildaPersistRestoring) return change();
+    sync();
+    var engine = w.VildaTempoWzrastania, before = clone(state.current), copies = rule() && state.undated && before ? copiesBefore() : null;
+    sameVisit = true;
+    try { return change(); } finally {
+      sync();
+      sameVisit = false;
+      if (copies && state.current && state.current.atAgeMonths !== before.atAgeMonths) {
+        var uid = w.VildaDataImportExport?.currentMeasurementUid?.() || null;
+        state = engine.poprawionyPomiar(state, { years: before.years, uid: uid, atAgeMonths: before.atAgeMonths },
+          { years: state.current.years, uid: uid, atAgeMonths: state.current.atAgeMonths }, copies);
+        persist();
+      }
+    }
   }
 
   function formatAge(months) {
@@ -921,6 +944,7 @@
     load: load,
     restoreContext: restoreContext,
     capture: capture,
+    visitReaged: visitReaged,
     captureReadOnly: captureReadOnly,
     effective: effective,
     forecast: forecast,

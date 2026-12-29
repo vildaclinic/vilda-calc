@@ -233,6 +233,16 @@ test('DocPro: monitory przeliczają i pokazują punkty otyłości i bisfosfonian
   expect(await wieki(page, 'obesityTherapyPoints')).toEqual(['o1 9;6', 'o2 10;0']);
   expect(await wieki(page, 'bisphosTherapyPoints')).toEqual(['b1 10;8', 'b2 11;0']);
   await expect(uwaga(page)).toHaveText(nie('bisfosfonianami', 2));
+
+  // Punkty zostały w wieku sprzed wstrzymanej zmiany. Powrót do tej daty liczy je z dnia, a nie oddaje tamtego wieku.
+  await page.evaluate(b => window.bisphosTherapyMonitorSetPoints(b.map((p, i) => ({ ...p, id: 'n' + p.id, ...(i && { dateISO: '' }) }))), BISFOSFONIANY);
+  await data('15-06-2014');
+  expect(await wieki(page, 'bisphosTherapyPoints')).toEqual(['nb1 9;8', 'nb2 10;0']);
+  await page.evaluate(b => window.bisphosTherapyMonitorSetPoints(window.bisphosTherapyPoints.map((p, i) => ({ ...p, dateISO: b[i].dateISO }))), BISFOSFONIANY);
+  await data('15-06-2013');
+  expect(await wieki(page, 'bisphosTherapyPoints')).toEqual(['nb1 11;8', 'nb2 12;0']);
+  await data('15-06-2014');
+  expect(await wieki(page, 'bisphosTherapyPoints')).toEqual(['nb1 10;8', 'nb2 11;0']);
 });
 
 test('nowa wizyta: punkty bez dziennika przeliczone, wpisy dziennika i zapisana wizyta bez zmian', async ({ page }) => {
