@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 async function openCalculator(page, width = 320) {
   await page.setViewportSize({ width, height: 760 });

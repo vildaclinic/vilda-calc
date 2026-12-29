@@ -1,4 +1,8 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // Rata porządkowa z audytu sekcji „Ustawienia": U4 (kłódka na sekcji logowania),
 // U5 (brakująca pozycja w podnawigacji), U6 (deep-link po haszu wywracał całą obsługę linków).

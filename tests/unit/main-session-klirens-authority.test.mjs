@@ -14,7 +14,7 @@ function environment(options = {}) {
   const { unavailable = false, readError = false, intakeDom = false } = options;
   const current = Object.prototype.hasOwnProperty.call(options, 'current') ? options.current : CURRENT_RENAL;
   let main = clone(PAYLOAD), renal = clone(current);
-  const mainWrites = [], renalWrites = [], restored = [];
+  const mainWrites = [], renalWrites = [], restored = [], restoreOptions = [];
   const lifecycle = [];
   let versionCache = { age: '15', U_Alb: '45', Ucr_spot: '100' };
   const clearVersionCache = () => { versionCache = {}; lifecycle.push({ type: 'clear-version-cache' }); return true; };
@@ -39,7 +39,7 @@ function environment(options = {}) {
       querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, dispatchEvent() {},
     },
     VildaPersistence: persistence,
-    VildaClcrSessionRuntime: { restoreFromSession: value => restored.push(clone(value)), clearVersionValueVault: clearVersionCache },
+    VildaClcrSessionRuntime: { restoreFromSession: (value, settings) => { restored.push(clone(value)); restoreOptions.push(clone(settings)); }, clearVersionValueVault: clearVersionCache },
     vildaPersistFlushNow: () => lifecycle.push({ type: 'flush', versionCache: clone(versionCache) }),
     sessionStorage: { getItem: key => key === 'vildaCurrentPatientId' ? (Object.prototype.hasOwnProperty.call(options, 'patientId') ? options.patientId : 'fictional-current-patient') : null,
       setItem() {}, removeItem() {} },
@@ -54,7 +54,7 @@ function environment(options = {}) {
   main = null;
   win.VildaDataImportExport.restoreMainSessionIfAny();
   main = clone(PAYLOAD);
-  return { win, api: win.VildaDataImportExport, mainWrites, renalWrites, restored, lifecycle, clearVersionCache,
+  return { win, api: win.VildaDataImportExport, mainWrites, renalWrites, restored, restoreOptions, lifecycle, clearVersionCache,
     versionCache: () => clone(versionCache),
     renal: () => renal, main: () => main,
     save() {
@@ -257,5 +257,21 @@ describe('working Klirens restore keeps the current shared patient context', () 
     else expect(h.restore(incoming, { isSessionRestore: mode !== 'explicit-load' })).toBe(true);
     expect(h.restored).toEqual([renal]);
     expect(h.renalWrites).toEqual([renal]);
+  });
+
+  // P-KLIRENS-NOWSZE-DANE
+  it('hands the newer person of the main draft to Klirens beside an untouched specimen', () => {
+    const renal = draft(); renal.selectedFormula = 'egfr'; renal.inputs.Scr = '1';
+    const h = environment({ current: renal, patientId: null }), incoming = currentMain();
+    incoming.user.height = null;
+    expect(h.restore(incoming)).toBe(true);
+    expect(h.restored).toEqual([renal]);
+    expect(h.restoreOptions[0].workingPerson).toEqual({ fullName: PAYLOAD.name, age: '13', ageMonths: '4', sex: 'M', weight: '47', height: '' });
+  });
+
+  it('does not hand a working person over when a saved record is loaded', () => {
+    const renal = draft(), h = environment({ current: renal });
+    expect(h.restore({ ...currentMain(), clcr: renal }, { isSessionRestore: false })).toBe(true);
+    expect(h.restoreOptions[0].workingPerson ?? null).toBeNull();
   });
 });

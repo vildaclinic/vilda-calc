@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 test('pełny zestaw badań zapisuje tylko wybrane FENa, zachowując pozostałe pola i wcześniejszą notatkę FEK', async ({ page }) => {
   await page.route(

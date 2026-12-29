@@ -50,15 +50,15 @@
 //       no-store; PA14: max-age=600).
 //   TEKST_BANERA, TEKST_USUNIETE, TEKST_CZEKANIA, BAZY_WSPOLNE
 //   pa1(kontekst, adres) / OCZEKIWANE_PA1 — dwie karty: B index.html (wpisane pola karty pacjenta bez zapisu), A
-//       ustawienia.html usuwa konto: A przechodzi na index.html („Witamy” bez banera, bez okna beforeunload), B „Witamy”
+//       ustawienia.html usuwa konto: A przechodzi na index.html (ekran startu bez banera, bez okna beforeunload), B ekran startu
 //       z banerem, zablokowana; pełna lista baz po usunięciu — tylko bazy wspólne; tekst podpowiedzi — pomiar.
-//   pa1prim(kontekst, adres) / OCZEKIWANE_PA1_PRIM — jak PA1, karta B = app.html#/start: powłoka „Witamy” z banerem,
+//   pa1prim(kontekst, adres) / OCZEKIWANE_PA1_PRIM — jak PA1, karta B = app.html#/start: powłoka ekran startu z banerem,
 //       trasa zostaje.
 //   pa2(kontekst, adres) / OCZEKIWANE_PA2 — jedno okno app.html#/ustawienia, „Usuń konto” w ramce Ustawień: wpis
 //       rejestru usunięty, ramka Ustawień ładuje się od nowa (ustawienia.html?embedded=1&_r=<liczba>), trasa zostaje,
-//       powłoka „Witamy” z banerem; podpowiedź czekania ani razu, bez okna beforeunload.
+//       powłoka ekran startu z banerem; podpowiedź czekania ani razu, bez okna beforeunload.
 //   pa3(kontekst, adres) / OCZEKIWANE_PA3 — dwa konta (X usuwane, Y), karta B zalogowana na X, karta C w trakcie
-//       logowania na X (odszyfrowanie wstrzymane): B „Kto się loguje?” z banerem i tylko Y, pamięć PRO X unieważniona raz;
+//       logowania na X (odszyfrowanie wstrzymane): B „Wybierz profil” z banerem i tylko Y, pamięć PRO X unieważniona raz;
 //       C — formularz hasła zostaje z komunikatem odmowy, bez banera; potem w B blokady manual i idle — bez banera;
 //       ustawienia kopii zapasowej (interwał auto-kopii, folder) usunięte tylko dla X.
 //   SCENARIUSZE_PA — [[nazwa, scenariusz, OCZEKIWANE], …] dla PA1–PA3.
@@ -77,6 +77,9 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { zaakceptujRegulamin } from './atrapa-synchronizacji.mjs';
+
+// Tytuły ekranu logowania: lista kont i przeglądarka bez kont.
+const LISTA_KONT = 'Wybierz profil', BEZ_KONT = 'Twoja przestrzeń pracy klinicznej';
 
 const KORZEN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TYPY = new Map([
@@ -453,7 +456,7 @@ const PRZED_USTAWIENIA = Object.freeze(['vilda_audit_v1_<uid>', 'vilda_export_se
 const WSPOLNE_PO = Object.freeze({ tylkoWspolne: true });
 export const OCZEKIWANE_PA1 = Object.freeze({
   bazyPrzed: [...PRZED_USTAWIENIA],
-  b: ZABLOKOWANA_Z_BANEREM('Witamy'), banery: [TEKST_BANERA], a: BEZ_BANERA('Witamy'), oknaA: ['confirm'],
+  b: ZABLOKOWANA_Z_BANEREM(BEZ_KONT), banery: [TEKST_BANERA], a: BEZ_BANERA(BEZ_KONT), oknaA: ['confirm'],
   bazyPo: WSPOLNE_PO, kluczeA: CZYSTE_KLUCZE, kluczeB: CZYSTE_KLUCZE,
 });
 export async function pa1(kontekst, adres) {
@@ -487,7 +490,7 @@ export async function pa1(kontekst, adres) {
 
 // ── PA1′ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export const OCZEKIWANE_PA1_PRIM = Object.freeze({
-  bazyPrzed: [...PRZED_USTAWIENIA], b: ZABLOKOWANA_Z_BANEREM('Witamy'),
+  bazyPrzed: [...PRZED_USTAWIENIA], b: ZABLOKOWANA_Z_BANEREM(BEZ_KONT),
   banery: [TEKST_BANERA], trasa: '/app.html#/start', oknaA: ['confirm'], bazyPo: WSPOLNE_PO,
 });
 export async function pa1prim(kontekst, adres) {
@@ -516,7 +519,7 @@ export async function pa1prim(kontekst, adres) {
 // ── PA2 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export const OCZEKIWANE_PA2 = Object.freeze({
   bazyPrzed: [...PRZED_USTAWIENIA], wpisRejestru: false, ramka: true, trasa: '/app.html#/ustawienia',
-  powloka: ZABLOKOWANA_Z_BANEREM('Witamy'), banery: [TEKST_BANERA], tekst4: 0, okna: ['confirm'], bazyPo: WSPOLNE_PO,
+  powloka: ZABLOKOWANA_Z_BANEREM(BEZ_KONT), banery: [TEKST_BANERA], tekst4: 0, okna: ['confirm'], bazyPo: WSPOLNE_PO,
 });
 // Jedno okno app.html#/ustawienia zalogowane na nowe konto X, ramka Ustawień gotowa.
 async function powlokaZUstawieniami(kontekst, adres) {
@@ -601,10 +604,10 @@ const kluczeKopii = (f, uid, uidY) => f.evaluate(({ uid, uidY }) => new Promise(
 }), { uid, uidY });
 export const OCZEKIWANE_PA3 = Object.freeze({
   kopiePrzed: { preferencje: ['X', 'Y'], foldery: ['X', 'Y'] },
-  b: ZABLOKOWANA_Z_BANEREM('Kto się loguje?', [KONTO_Y]), pro: { wywolania: 1, zKontem: 1 }, blokadyB: ['user-removed-elsewhere'],
+  b: ZABLOKOWANA_Z_BANEREM(LISTA_KONT, [KONTO_Y]), pro: { wywolania: 1, zKontem: 1 }, blokadyB: ['user-removed-elsewhere'],
   c: { tytul: KONTO_X, banery: [], konta: [], bledy: [TEKST_USUNIETE], odblokowany: false }, blokadyC: ['user-removed'],
   kopiePo: { preferencje: ['Y'], foldery: ['Y'] },
-  poManual: BEZ_BANERA('Kto się loguje?', [KONTO_Y]), poIdle: BEZ_BANERA('Kto się loguje?', [KONTO_Y]),
+  poManual: BEZ_BANERA(LISTA_KONT, [KONTO_Y]), poIdle: BEZ_BANERA(LISTA_KONT, [KONTO_Y]),
 });
 export async function pa3(kontekst, adres) {
   const { strona: a } = await karta(kontekst);
@@ -758,10 +761,10 @@ async function pa4Wariant(kontekst, adres, zDrugimKontem) {
 const PO_STARCIE_Z_BANEREM = (tytul, konta = []) => ({ ekrany: [ZAPIS_Z_BANEREM(tytul, konta)], ekran: ZABLOKOWANA_Z_BANEREM(tytul, konta), znacznik: ZNACZNIK });
 const PO_ODSWIEZENIU_Z_BANEREM = (tytul, konta = []) => ({ ...PO_STARCIE_Z_BANEREM(tytul, konta), start: START_BEZ_CZYSZCZENIA });
 export const OCZEKIWANE_PA4 = Object.freeze({
-  jednoKonto: { naZywo: ZABLOKOWANA_Z_BANEREM('Witamy'), poOdswiezeniu: [PO_ODSWIEZENIU_Z_BANEREM('Witamy')] },
+  jednoKonto: { naZywo: ZABLOKOWANA_Z_BANEREM(BEZ_KONT), poOdswiezeniu: [PO_ODSWIEZENIU_Z_BANEREM(BEZ_KONT)] },
   dwaKonta: {
-    naZywo: ZABLOKOWANA_Z_BANEREM('Kto się loguje?', [KONTO_Y]),
-    poOdswiezeniu: [PO_ODSWIEZENIU_Z_BANEREM('Kto się loguje?', [KONTO_Y]), PO_ODSWIEZENIU_Z_BANEREM('Kto się loguje?', [KONTO_Y])],
+    naZywo: ZABLOKOWANA_Z_BANEREM(LISTA_KONT, [KONTO_Y]),
+    poOdswiezeniu: [PO_ODSWIEZENIU_Z_BANEREM(LISTA_KONT, [KONTO_Y]), PO_ODSWIEZENIU_Z_BANEREM(LISTA_KONT, [KONTO_Y])],
   },
 });
 export async function pa4(kontekst, adres) {
@@ -782,8 +785,8 @@ async function pa5Wariant(kontekst, adres, zDrugimKontem) {
   return { ...(await poStarcie(b, uid)), sesja: (await klucze(b, uid)).sesja };
 }
 export const OCZEKIWANE_PA5 = Object.freeze({
-  jednoKonto: { ...PO_STARCIE_Z_BANEREM('Witamy'), sesja: null },
-  dwaKonta: { ...PO_STARCIE_Z_BANEREM('Kto się loguje?', [KONTO_Y]), sesja: null },
+  jednoKonto: { ...PO_STARCIE_Z_BANEREM(BEZ_KONT), sesja: null },
+  dwaKonta: { ...PO_STARCIE_Z_BANEREM(LISTA_KONT, [KONTO_Y]), sesja: null },
 });
 export async function pa5(kontekst, adres) {
   return { jednoKonto: await pa5Wariant(kontekst, adres, false), dwaKonta: await pa5Wariant(kontekst, adres, true) };
@@ -798,8 +801,8 @@ async function powlokaPoOdswiezeniu(p) {
   };
 }
 export const OCZEKIWANE_PA6 = Object.freeze({
-  a: { ekrany: [ZAPIS_Z_BANEREM('Witamy')], banery: [TEKST_BANERA], trasa: '/app.html#/start' },
-  b: { ekrany: [ZAPIS_Z_BANEREM('Witamy')], banery: [TEKST_BANERA], trasa: '/app.html#/ustawienia' },
+  a: { ekrany: [ZAPIS_Z_BANEREM(BEZ_KONT)], banery: [TEKST_BANERA], trasa: '/app.html#/start' },
+  b: { ekrany: [ZAPIS_Z_BANEREM(BEZ_KONT)], banery: [TEKST_BANERA], trasa: '/app.html#/ustawienia' },
 });
 export async function pa6(kontekst, adres) {
   const { a, uid } = await ustawieniaZKontem(kontekst, adres);
@@ -823,7 +826,7 @@ export async function pa6(kontekst, adres) {
 // własne „Usuń konto” w zwykłej karcie Ustawień (potem odświeżenie index.html); każdy start po odświeżeniu bez czyszczenia
 // stanu i bez błędów strony.
 const tytulyIBanery = (ekrany) => bezPowtorzen(ekrany.map(({ tytul, banery }) => ({ tytul, banery })));
-const BEZ_BANERA_PO_STARCIE = Object.freeze([{ tytul: 'Kto się loguje?', banery: [] }]);
+const BEZ_BANERA_PO_STARCIE = Object.freeze([{ tytul: LISTA_KONT, banery: [] }]);
 export const OCZEKIWANE_PA7 = Object.freeze({
   manual: BEZ_BANERA_PO_STARCIE, idle: BEZ_BANERA_PO_STARCIE, wygaslyZapis: BEZ_BANERA_PO_STARCIE, wlasneUsuniecie: BEZ_BANERA_PO_STARCIE,
   start: { manual: START_BEZ_CZYSZCZENIA, idle: START_BEZ_CZYSZCZENIA, wygaslyZapis: START_BEZ_CZYSZCZENIA, wlasneUsuniecie: START_BEZ_CZYSZCZENIA },
@@ -856,7 +859,7 @@ export async function pa7(kontekst, adres) {
 }
 
 // PA8 — karty bez sesji i inne ekrany przy usunięciu konta X (konta X, Y; regulamin zaakceptowany w kontekście):
-// B index.html na „Kto się loguje?”, C index.html w formularzu hasła Y (6 znaków wpisanych, fokus w polu hasła),
+// B index.html na „Wybierz profil”, C index.html w formularzu hasła Y (6 znaków wpisanych, fokus w polu hasła),
 // D zalogowana na X; A usuwa X.
 const ZNAKI_C = 'Fikcyj';
 // Licznik ogłoszeń usunięcia konta w karcie (słuchacz sejfu dopisany po słuchaczu ekranu logowania; bez tej funkcji
@@ -875,9 +878,9 @@ const formularzC = (c) => c.evaluate(() => {
   };
 });
 export const OCZEKIWANE_PA8 = Object.freeze({
-  b: { ekrany: [ZAPIS_Z_BANEREM('Kto się loguje?', [KONTO_Y])], ekran: ZABLOKOWANA_Z_BANEREM('Kto się loguje?', [KONTO_Y]) },
+  b: { ekrany: [ZAPIS_Z_BANEREM(LISTA_KONT, [KONTO_Y])], ekran: ZABLOKOWANA_Z_BANEREM(LISTA_KONT, [KONTO_Y]) },
   c: { wartosc: ZNAKI_C, fokus: true, banery: 0, noweEkrany: 0 },
-  d: { noweEkrany: 1, ekran: ZABLOKOWANA_Z_BANEREM('Kto się loguje?', [KONTO_Y]) },
+  d: { noweEkrany: 1, ekran: ZABLOKOWANA_Z_BANEREM(LISTA_KONT, [KONTO_Y]) },
 });
 export async function pa8(kontekst, adres) {
   await zaakceptujRegulamin(kontekst);
@@ -904,7 +907,7 @@ export async function pa8(kontekst, adres) {
   await oznaczEkran(d);
   await usunWUstawieniach(a);
   await czekajNaIndex(a);
-  await czekajNaListe(b, 'Kto się loguje?', [KONTO_Y]);
+  await czekajNaListe(b, LISTA_KONT, [KONTO_Y]);
   await czekajNaNowyEkran(d).catch(ZERO);
   for (const s of [b, c, d]) await czekajNaOgloszenie(s);
   return {
@@ -914,11 +917,11 @@ export async function pa8(kontekst, adres) {
   };
 }
 
-// PA9 — (a) jedno konto X, B bez sesji na „Kto się loguje?” → „Witamy” z banerem; (b) B = app.html#/start bez sesji
+// PA9 — (a) jedno konto X, B bez sesji na „Wybierz profil” → ekran startu z banerem; (b) B = app.html#/start bez sesji
 // (konta X, Y) → powłoka z Y i banerem, widoczny jeden baner.
 export const OCZEKIWANE_PA9 = Object.freeze({
-  a: { ekrany: [ZAPIS_Z_BANEREM('Witamy')], ekran: ZABLOKOWANA_Z_BANEREM('Witamy') },
-  b: { ekrany: [ZAPIS_Z_BANEREM('Kto się loguje?', [KONTO_Y])], ekran: ZABLOKOWANA_Z_BANEREM('Kto się loguje?', [KONTO_Y]), banery: [TEKST_BANERA] },
+  a: { ekrany: [ZAPIS_Z_BANEREM(BEZ_KONT)], ekran: ZABLOKOWANA_Z_BANEREM(BEZ_KONT) },
+  b: { ekrany: [ZAPIS_Z_BANEREM(LISTA_KONT, [KONTO_Y])], ekran: ZABLOKOWANA_Z_BANEREM(LISTA_KONT, [KONTO_Y]), banery: [TEKST_BANERA] },
 });
 async function pa9Wariant(kontekst, adres, zDrugimKontem) {
   const { a } = await ustawieniaZKontem(kontekst, adres, { zDrugimKontem });
@@ -931,7 +934,7 @@ async function pa9Wariant(kontekst, adres, zDrugimKontem) {
   }, konta.length, { timeout: LIMIT_MS });
   const od = await liczbaEkranow(b);
   await usunIPrzejdz(a);
-  await czekajNaListe(b, zDrugimKontem ? 'Kto się loguje?' : 'Witamy', zDrugimKontem ? [KONTO_Y] : []);
+  await czekajNaListe(b, zDrugimKontem ? LISTA_KONT : BEZ_KONT, zDrugimKontem ? [KONTO_Y] : []);
   return { ekrany: bezPowtorzen(await ekranyOd(b, od)), ekran: await ekran(b), ...(zDrugimKontem ? { banery: await widoczneBanery(b) } : {}) };
 }
 export async function pa9(kontekst, adres) {
@@ -1023,7 +1026,7 @@ export async function pa10b(kontekst, adres) {
 // PA11 — B index.html zalogowana na X z otwartym oknem pytania (Playwright trzyma okno); A usuwa X. Podpowiedź po 1 s
 // od kliknięcia (czas strony), zdarzenie blocked kasowania bazy sejfu — pomiar (podmiana indexedDB.deleteDatabase w A).
 export const OCZEKIWANE_PA11 = Object.freeze({
-  podpowiedz: TEKST_CZEKANIA, podpowiedzWOknieCzasu: true, a: BEZ_BANERA('Witamy'), oknaA: ['confirm'], b: ZABLOKOWANA_Z_BANEREM('Witamy'),
+  podpowiedz: TEKST_CZEKANIA, podpowiedzWOknieCzasu: true, a: BEZ_BANERA(BEZ_KONT), oknaA: ['confirm'], b: ZABLOKOWANA_Z_BANEREM(BEZ_KONT),
 });
 export async function pa11(kontekst, adres) {
   const { strona: a, okna: oknaA } = await karta(kontekst);
@@ -1063,7 +1066,7 @@ export async function pa11(kontekst, adres) {
 }
 
 // PA12 — aplikacja zainstalowana (regulamin zaakceptowany w kontekście — inaczej okno regulaminu leży nad paskiem):
-// (a) jedno okno app.html#/ustawienia + karta ze starszą wersją: pasek czekania nad „Witamy” z banerem, zamknięcie okna
+// (a) jedno okno app.html#/ustawienia + karta ze starszą wersją: pasek czekania nad ekran startu z banerem, zamknięcie okna
 // → pytanie przeglądarki; po zwolnieniu pasek pusty, jak PA2; (b) w czasie czekania przeładowanie ramki Ustawień
 // z akceptacją pytania → pasek pusty.
 const PASEK_PUSTY = Object.freeze({ role: 'status', tekst: '', wysokosc0: true, naWierzchu: null });
@@ -1071,7 +1074,7 @@ export const OCZEKIWANE_PA12 = Object.freeze({
   a: {
     bazyPrzed: [...PRZED_USTAWIENIA], pasekPrzed: PASEK_PUSTY,
     pasekCzeka: { role: 'status', tekst: TEKST_CZEKANIA, wysokosc0: false, naWierzchu: true },
-    powlokaCzeka: ZABLOKOWANA_Z_BANEREM('Witamy'), banery: [TEKST_BANERA], zamkniecie: { okno: 'beforeunload', zostaje: true },
+    powlokaCzeka: ZABLOKOWANA_Z_BANEREM(BEZ_KONT), banery: [TEKST_BANERA], zamkniecie: { okno: 'beforeunload', zostaje: true },
     pasekPo: PASEK_PUSTY, wpisRejestru: false, ramka: true, trasa: '/app.html#/ustawienia', paski: [TEKST_CZEKANIA, ''], bazyPo: WSPOLNE_PO,
   },
   b: { pasekCzeka: TEKST_CZEKANIA, okno: 'beforeunload', pasekPo: PASEK_PUSTY },
@@ -1118,7 +1121,7 @@ export async function pa12(kontekst, adres) {
 // stan cyklu „removed”).
 export const OCZEKIWANE_PA13 = Object.freeze({
   bazyPrzed: [...PRZED_USTAWIENIA], podpowiedz: TEKST_CZEKANIA, zamknieta: true, okna: ['confirm', 'beforeunload'], bazaSejfuPoZwolnieniu: false,
-  ekranyC: [{ tytul: 'Witamy', konta: [], banery: [] }], wpisRejestru: false, cykl: 'removed', bazyPo: WSPOLNE_PO,
+  ekranyC: [{ tytul: BEZ_KONT, konta: [], banery: [] }], wpisRejestru: false, cykl: 'removed', bazyPo: WSPOLNE_PO,
 });
 export async function pa13(kontekst, adres) {
   const { strona: a, okna } = await karta(kontekst);
@@ -1209,11 +1212,11 @@ async function powrotPoUsunieciu(kontekst, adres, { zalogowana }) {
   else await b.waitForFunction(() => document.querySelectorAll('#vilda-auth-ui-root .vilda-auth-user-card').length === 2, null, { timeout: LIMIT_MS });
   const powrot = await wyjdzIWroc(kontekst, b, adres, () => usunIPrzejdz(a));
   if (!powrot.tenSam) await czekajNaStart(b);
-  await czekajNaListe(b, 'Kto się loguje?', [KONTO_Y]);
+  await czekajNaListe(b, LISTA_KONT, [KONTO_Y]);
   const ekrany = bezPowtorzen(await ekranyOd(b, powrot.tenSam ? powrot.od : 0));
   return { powrot, ekrany, b, uid };
 }
-export const OCZEKIWANE_PA14_B = Object.freeze({ ekrany: [ZAPIS_Z_BANEREM('Kto się loguje?', [KONTO_Y])], znacznik: ZNACZNIK, sesja: null });
+export const OCZEKIWANE_PA14_B = Object.freeze({ ekrany: [ZAPIS_Z_BANEREM(LISTA_KONT, [KONTO_Y])], znacznik: ZNACZNIK, sesja: null });
 export async function pa14b(kontekst, adres) {
   const { powrot, ekrany, b, uid } = await powrotPoUsunieciu(kontekst, adres, { zalogowana: true });
   return {
@@ -1221,7 +1224,7 @@ export async function pa14b(kontekst, adres) {
     ekrany, znacznik: await znacznikKarty(b, uid), sesja: (await klucze(b, uid)).sesja,
   };
 }
-export const OCZEKIWANE_PA14_C = Object.freeze({ ekrany: [{ tytul: 'Kto się loguje?', konta: [KONTO_Y] }] });
+export const OCZEKIWANE_PA14_C = Object.freeze({ ekrany: [{ tytul: LISTA_KONT, konta: [KONTO_Y] }] });
 export async function pa14c(kontekst, adres) {
   const { powrot, ekrany } = await powrotPoUsunieciu(kontekst, adres, { zalogowana: false });
   return {

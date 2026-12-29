@@ -86,7 +86,6 @@ test.describe('Karta pacjenta — karta leczenia otyłości (telefon)', () => {
     await expect(okno).toBeVisible();
     await okno.locator('#vdoDate').fill('2026-11-17');
     await okno.locator('#vdoW').fill('79,1');
-    await okno.getByRole('radiogroup', { name: 'Kto zmierzył masę' }).getByRole('radio', { name: 'Pacjent' }).click();
     await okno.getByRole('button', { name: 'Zapisz wpis' }).click();
     await expect(okno).toBeHidden();
     await expect(widokKarty(page, 'wpisy')).toHaveText('Wpisy (8)');
