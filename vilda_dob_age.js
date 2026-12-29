@@ -1154,6 +1154,274 @@
     odswiez();
   }
 
+  /* P-WIEK-PO-ZMIANIE-DATY (decyzja właściciela 2026-12-29, „Tak, przeliczaj wiek”).
+     Po zmianie albo pierwszym wpisaniu daty urodzenia wcześniejszy pomiar z podanym dniem dostaje
+     wiek policzony z tego dnia i nowej daty. Pomiar bez dnia zostaje, a lekarz ma sprawdzić jego
+     wiek. Reguła jest jedna dla otwartego formularza i dla szkicu nowej wizyty. Zapisanych wizyt
+     nie zmienia. Wieku kostnego nie przelicza. Rejestr: docs/clinical/ALGORITHMS.md. */
+  function wiekWDniu(dobISO, dzien) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dzien || ''));
+    if (!m) return null;
+    var doba = new Date(+m[1], +m[2] - 1, +m[3]);
+    if (doISO(doba.getFullYear(), doba.getMonth() + 1, doba.getDate()) !== dzien) return null;
+    return ageFromDobISO(dobISO, doba) || { przedUrodzeniem: true };
+  }
+
+  function teSameWartosci(a, b) {
+    return a.miesiace === b.miesiace && ['wzrost', 'masa'].every(function (nazwa) {
+      return a[nazwa] === null ? b[nazwa] === null : b[nazwa] !== null && Math.abs(a[nazwa] - b[nazwa]) <= 0.11;
+    });
+  }
+
+  function tenSamPomiar(a, b) {
+    if (a.uid && b.uid) return a.uid === b.uid;
+    if (a.gh && b.gh) return a.gh === b.gh;
+    return teSameWartosci(a, b) && (!a.dzien || !b.dzien || a.dzien === b.dzien);
+  }
+
+  function opisPunktu(p) {
+    return { uid: p.measurementUid || '', gh: p.id == null ? '' : String(p.id), dzien: p.dateISO || '',
+      miesiace: Math.round((Number(p.ageYears) || 0) * 12 + (Number(p.ageMonths) || 0)),
+      wzrost: liczbaZZapisu(p.height), masa: liczbaZZapisu(p.weight) };
+  }
+
+  /* Punkty leczenia GH zmieniają wiek razem albo wcale: część punktów według starej, a część według
+     nowej daty zmieniłaby kolejność kursu. Dwa punkty nie mogą też wejść w jeden miesiąc wieku. */
+  function planPunktow(punkty, dobISO) {
+    var plan = (Array.isArray(punkty) ? punkty : []).filter(function (p) {
+      return p && typeof p === 'object' && !p.deletedAtISO && !p.invalidatedAtISO && !p.voidedAtISO;
+    }).map(function (p) {
+      var opis = opisPunktu(p), wiek = wiekWDniu(dobISO, opis.dzien);
+      opis.punkt = p;
+      opis.nowe = wiek && !wiek.przedUrodzeniem ? wiek.totalMonths : null;
+      return opis;
+    });
+    function roznych(pole) { return new Set(plan.map(function (p) { return p[pole]; })).size; }
+    var calosc = plan.every(function (p) { return p.nowe !== null; }) && roznych('nowe') >= roznych('miesiace');
+    if (!calosc) plan.forEach(function (p) { p.nowe = p.miesiace; });
+    return { punkty: plan, wstrzymane: calosc ? 0 : plan.length };
+  }
+
+  /* `tabele`: kolejne listy pomiarów tej samej osoby. Kopia pomiaru z wcześniejszej listy idzie za nim
+     i nie liczy się drugi raz. Wynik `nowe` przy każdym pomiarze to jego wiek w miesiącach. */
+  function planPomiarow(tabele, punkty, dobISO) {
+    var gh = planPunktow(punkty, dobISO), znane = [];
+    var wynik = { dobISO: dobISO, przeliczone: 0, bezDnia: 0, przedUrodzeniem: 0, punktyGh: gh.wstrzymane };
+    tabele.forEach(function (tabela) {
+      var wczesniejsze = znane.slice();
+      tabela.forEach(function (p) {
+        p.nowe = p.miesiace;
+        if (p.miesiace === null) return;
+        var kopia = wczesniejsze.filter(function (inny) { return tenSamPomiar(inny, p); })[0];
+        if (kopia) { p.nowe = kopia.nowe; return; }
+        znane.push(p);
+        var punkt = gh.punkty.filter(function (inny) { return tenSamPomiar(inny, p); })[0];
+        if (punkt) punkt.maWiersz = true;
+        if (punkt && gh.wstrzymane) return;
+        var dzien = p.dzien || punkt && punkt.dzien, wiek = wiekWDniu(dobISO, dzien);
+        if (!wiek) { if (p.wzrost !== null || p.masa !== null) wynik.bezDnia += 1; return; }
+        if (wiek.przedUrodzeniem) { wynik.przedUrodzeniem += 1; return; }
+        p.nowe = p.powrot != null ? p.powrot : wiek.totalMonths;
+        p.wiek = wiek;
+        if (p.nowe !== p.miesiace) wynik.przeliczone += 1;
+      });
+    });
+    gh.punkty.forEach(function (p) { if (!p.maWiersz && p.nowe !== p.miesiace) wynik.przeliczone += 1; });
+    return { wynik: wynik, znane: znane, punkty: gh.punkty.filter(function (p) { return p.nowe !== p.miesiace; }) };
+  }
+
+  function przeniesPunkt(plan) {
+    return Object.assign({}, plan.punkt, { ageYears: Math.floor(plan.nowe / 12), ageMonths: plan.nowe % 12 });
+  }
+
+  /* Kontekst wieku kostnego wskazuje badania przez wiek i identyfikator pomiaru. Wskazania idą za
+     pomiarami; sam wynik badania zostaje. */
+  function przeniesKontekstKostny(kontekst, plan) {
+    if (!kontekst || typeof kontekst !== 'object') return kontekst;
+    var ruchy = plan.znane.concat(plan.punkty);
+    function miesiac(stary, uid) {
+      var po = uid ? ruchy.filter(function (p) { return p.uid === uid || p.gh && 'gh-' + p.gh === uid; }) : [];
+      if (!po.length) po = ruchy.filter(function (p) { return p.miesiace === stary; });
+      var nowe = new Set(po.map(function (p) { return p.nowe; }));
+      return nowe.size === 1 ? po[0].nowe : stary;
+    }
+    function wpis(o) {
+      return o && o.atAgeMonths != null ? Object.assign({}, o, { atAgeMonths: miesiac(o.atAgeMonths, o.uid) }) : o;
+    }
+    var nowy = Object.assign({}, kontekst, { current: wpis(kontekst.current), last: wpis(kontekst.last) });
+    if (Array.isArray(kontekst.undated)) nowy.undated = kontekst.undated.map(function (z) {
+      var kopia = wpis(z);
+      ['copies', 'first', 'named'].forEach(function (nazwa) {
+        if (kopia && Array.isArray(kopia[nazwa])) kopia[nazwa] = kopia[nazwa].map(wpis);
+      });
+      return kopia;
+    });
+    return nowy;
+  }
+
+  /* Szkic nowej wizyty z danych zapisanej wizyty i daty urodzenia z kartoteki. Zwraca
+     { payload, summary }; `summary` to null, gdy data się nie zmieniła. Podany zapis zostaje bez zmian. */
+  function recalculateRecord(zapis, dobISO) {
+    var user = zapis && zapis.user;
+    if (!user || parseDobInput(dobISO, null).status !== 'ok' || user.dobISO === dobISO) return { payload: zapis, summary: null };
+    function wiersz(r) {
+      var miesiace = r && liczbaZZapisu(r.ageMonths != null ? r.ageMonths : r.months);
+      if (r && miesiace === null && liczbaZZapisu(r.ageYears) !== null) miesiace = r.ageYears * 12;
+      return { r: r, uid: r && r.uid || '', gh: r && r.ghId != null ? String(r.ghId) : '', dzien: r && r.dateISO || '',
+        miesiace: miesiace === null || !r ? null : Math.round(miesiace), wzrost: r ? liczbaZZapisu(r.height) : null, masa: r ? liczbaZZapisu(r.weight) : null };
+    }
+    var maWiek = liczbaZZapisu(user.age) !== null || liczbaZZapisu(user.ageMonths) !== null;
+    var wizyta = { uid: user.measurementUid || '', gh: '', dzien: user.measuredAtISO || '',
+      miesiace: maWiek ? Math.round((Number(user.age) || 0) * 12 + (Number(user.ageMonths) || 0)) : null,
+      wzrost: liczbaZZapisu(user.height), masa: liczbaZZapisu(user.weight) };
+    function lista(sekcja) {
+      var dane = zapis[sekcja] && zapis[sekcja].data;
+      return dane && Array.isArray(dane.measurements) ? dane.measurements.map(wiersz) : null;
+    }
+    var sekcje = ['advanced', 'growthBasic'].map(function (nazwa) { return { nazwa: nazwa, wiersze: lista(nazwa) }; });
+    var spozycie = zapis.intake && Array.isArray(zapis.intake.history) ? zapis.intake.history.map(wiersz) : null;
+    var plan = planPomiarow([[wizyta]].concat(sekcje.map(function (x) { return x.wiersze || []; }), [spozycie || []]),
+      zapis.ghTherapyPoints, dobISO);
+    function gotowe(wiersze) {
+      return wiersze.map(function (p) {
+        if (p.nowe === p.miesiace) return p.r;
+        var kopia = Object.assign({}, p.r);
+        if (kopia.ageMonths != null || kopia.months == null) kopia.ageMonths = p.nowe;
+        if (kopia.months != null) kopia.months = p.nowe;
+        if (kopia.ageYears != null) kopia.ageYears = p.nowe / 12;
+        return kopia;
+      });
+    }
+    var nowy = Object.assign({}, zapis);
+    if (wizyta.nowe !== wizyta.miesiace) {
+      nowy.user = Object.assign({}, user, { age: Math.floor(wizyta.nowe / 12), ageMonths: wizyta.nowe % 12 });
+      if (user.ageWeeks != null || weeksApplicable(wizyta.nowe)) nowy.user.ageWeeks = weeksApplicable(wizyta.nowe) && wizyta.wiek ? wizyta.wiek.weeks : null;
+    }
+    sekcje.forEach(function (x) {
+      if (!zapis[x.nazwa]) return;
+      var sekcja = nowy[x.nazwa] = Object.assign({}, zapis[x.nazwa]);
+      if (sekcja.boneAgeContext) sekcja.boneAgeContext = przeniesKontekstKostny(sekcja.boneAgeContext, plan);
+      if (!sekcja.data) return;
+      sekcja.data = Object.assign({}, sekcja.data);
+      if (sekcja.data.boneAgeContext) sekcja.data.boneAgeContext = przeniesKontekstKostny(sekcja.data.boneAgeContext, plan);
+      if (sekcja.data.currentAgeMonths === wizyta.miesiace && wizyta.miesiace !== null) sekcja.data.currentAgeMonths = wizyta.nowe;
+      if (x.wiersze) sekcja.data.measurements = gotowe(x.wiersze);
+    });
+    if (spozycie) nowy.intake = Object.assign({}, zapis.intake, { history: gotowe(spozycie) });
+    if (plan.punkty.length) nowy.ghTherapyPoints = zapis.ghTherapyPoints.map(function (p) {
+      var ruch = plan.punkty.filter(function (x) { return x.punkt === p; })[0];
+      return ruch ? przeniesPunkt(ruch) : p;
+    });
+    return { payload: nowy, summary: plan.wynik };
+  }
+
+  var TABELE = [
+    { wiersze: '#advMeasurements .measure-row', pola: ['.adv-age-years', '.adv-age-months', '.adv-height', '.adv-weight'] },
+    { wiersze: '#basicGrowthMeasurements .measure-row', pola: ['.bg-age-years', '.bg-age-months', '.bg-height', '.bg-weight'] },
+    { wiersze: '#intakeMeasurements .measure-row-intake', pola: ['.intake-ageY', '.intake-ageM', '.intake-ht', '.intake-wt'] }
+  ];
+  /* Wiek sprzed przeliczenia. Po powrocie do poprzedniej daty wraca dokładnie to, co było w polach. */
+  var sprzedZmiany = new WeakMap();
+  var znanaData = null;
+
+  function wierszFormularza(el, pola, dobISO) {
+    var p = pola.map(function (sel) { return el.querySelector(sel); });
+    if (!p[0] || !p[1] || el.dataset.locked === 'true') return null;
+    var lata = liczbaZZapisu(p[0].value), miesiace = liczbaZZapisu(p[1].value), bylo = sprzedZmiany.get(el);
+    if (bylo && (p[0].value !== bylo.po[0] || p[1].value !== bylo.po[1])) { sprzedZmiany.delete(el); bylo = null; }
+    var powrot = bylo && bylo.data === dobISO ? bylo.przed : null;
+    return { el: el, pola: p, powrotPol: powrot, uid: el.dataset.measurementUid || '',
+      gh: el.dataset.ghId || '', lustro: el.dataset.ghSync === 'true',
+      dzien: el.dataset.measurementDate || (typeof w.vildaBasicGrowthRowDay === 'function' && w.vildaBasicGrowthRowDay(el)) || '',
+      powrot: powrot ? (Number(powrot[0]) || 0) * 12 + (Number(powrot[1]) || 0) : null,
+      miesiace: lata === null && miesiace === null ? null : Math.round((lata || 0) * 12 + (miesiace || 0)),
+      wzrost: liczbaZZapisu(p[2] && p[2].value), masa: liczbaZZapisu(p[3] && p[3].value) };
+  }
+
+  /* Oba pola wieku razem, potem zdarzenia: sparowany wiersz spożycia i obliczenia dostają pełny wiek. */
+  function wpiszWiek(p, poprzedniaData) {
+    var wartosci = p.powrotPol || [String(Math.floor(p.nowe / 12)), String(p.nowe % 12)];
+    var przed = [p.pola[0].value, p.pola[1].value], bylo = sprzedZmiany.get(p.el);
+    if ((Number(przed[0]) || 0) * 12 + (Number(przed[1]) || 0) === p.nowe && !p.powrotPol) return;
+    p.pola[0].value = wartosci[0];
+    p.pola[1].value = wartosci[1];
+    if (p.powrotPol) sprzedZmiany.delete(p.el);
+    else sprzedZmiany.set(p.el, bylo ? { data: bylo.data, przed: bylo.przed, po: wartosci }
+      : { data: poprzedniaData, przed: przed, po: wartosci });
+    [0, 1].forEach(function (i) {
+      if (przed[i] === wartosci[i]) return;
+      ['input', 'change'].forEach(function (typ) { p.pola[i].dispatchEvent(new Event(typ, { bubbles: true })); });
+    });
+  }
+
+  function przeliczPomiaryFormularza(dobISO, poprzedniaData) {
+    var d = dok();
+    if (!d || typeof d.querySelectorAll !== 'function') return null;
+    var tabele = TABELE.map(function (t) {
+      return Array.from(d.querySelectorAll(t.wiersze)).map(function (el) { return wierszFormularza(el, t.pola, dobISO); })
+        .filter(Boolean);
+    });
+    var punkty = Array.isArray(w.ghTherapyPoints) ? w.ghTherapyPoints : [];
+    // Bez zapisu punktów przez ich moduł punkt i jego wiersze zostają razem, a lekarz ma je sprawdzić.
+    var modul = w.VildaGhPunkty && typeof w.VildaGhPunkty.zapisz === 'function' ? w.VildaGhPunkty : null;
+    var plan = planPomiarow(tabele, modul ? punkty : punkty.map(function (p) { return p && Object.assign({}, p, { dateISO: '' }); }), dobISO);
+    jednaPrezentacja(function () {
+      // Wiersz punktu GH przepisuje most z listy punktów.
+      tabele.forEach(function (tabela) {
+        tabela.forEach(function (p) { if (!p.lustro && p.nowe !== p.miesiace) wpiszWiek(p, poprzedniaData); });
+      });
+      if (modul && plan.punkty.length) modul.zapisz(punkty.map(function (p) {
+        var ruch = plan.punkty.filter(function (x) { return x.punkt === p; })[0];
+        return ruch ? przeniesPunkt(ruch) : p;
+      }));
+    });
+    return plan.wynik;
+  }
+
+  /* Zakończony wpis daty (zdarzenie `change`). Data w trakcie pisania niczego nie przelicza. */
+  function poZmianieDaty(dobISO) {
+    var wejscie = pole(ID.dob), poprzednia = znanaData;
+    if (!wejscie || dobISO === poprzednia) return;
+    znanaData = dobISO;
+    if (zRekordu(wejscie) || w.__vildaPersistRestoring === true || w.__vildaLustroWpis === true) return;
+    try { pokazInformacje(przeliczPomiaryFormularza(dobISO, poprzednia)); } catch (e) { zgloc('wiek-pomiarow', e); }
+  }
+
+  function measurementNotice(wynik) {
+    if (!wynik) return { info: '', check: '' };
+    var sprawdz = [];
+    if (wynik.bezDnia) sprawdz.push('Sprawdź wiek przy pomiarach bez podanego dnia (liczba: ' + wynik.bezDnia + '). Aplikacja go nie zmieniła.');
+    if (wynik.przedUrodzeniem) sprawdz.push('Dzień pomiaru jest wcześniejszy niż data urodzenia (liczba pomiarów: ' + wynik.przedUrodzeniem + '). Wieku nie przeliczono. Sprawdź obie daty.');
+    if (wynik.punktyGh) sprawdz.push('Nie przeliczono wieku w punktach leczenia GH (liczba: ' + wynik.punktyGh + '). Sprawdź go.');
+    return {
+      info: wynik.przeliczone ? 'Wiek przy pomiarach z podanym dniem przeliczono według daty urodzenia ' + formatDobDisplay(wynik.dobISO)
+        + '. Liczba pomiarów: ' + wynik.przeliczone + '. Sprawdź wyniki.' : '',
+      check: sprawdz.join(' ')
+    };
+  }
+
+  /* Osobny element, bo `#dobNote` w Gabinecie jest ukryty. */
+  function pokazInformacje(wynik) {
+    var d = dok(), blad = pole(ID.error), tekst = measurementNotice(wynik), el = d && d.getElementById('dobMeasurementsNote');
+    if (!el) {
+      if (!(tekst.info || tekst.check) || !blad || !blad.parentNode) return false;
+      el = d.createElement('div');
+      el.id = 'dobMeasurementsNote';
+      el.setAttribute('role', 'status');
+      [['info', 'vild-dob-note'], ['check', 'vild-dob-error']].forEach(function (x) {
+        var czesc = d.createElement('div');
+        czesc.className = x[1];
+        czesc.dataset.dobMeasurements = x[0];
+        el.appendChild(czesc);
+      });
+      blad.parentNode.insertBefore(el, blad.nextSibling);
+    }
+    pokaz(el.firstChild, tekst.info);
+    pokaz(el.lastChild, tekst.check);
+    el.hidden = !(tekst.info || tekst.check);
+    return !el.hidden;
+  }
+
   var zamontowano = false;
 
   function mount() {
@@ -1164,6 +1432,8 @@
     if (!wejscie) return false;
     zamontowano = true;
 
+    /* Data sprzed edycji. Puste albo błędne pole nie zastępuje ostatniej poprawnej daty. */
+    wejscie.addEventListener('focus', function () { znanaData = readISO() || znanaData; });
     wejscie.addEventListener('input', function () {
       odswiez();
     });
@@ -1173,6 +1443,7 @@
       var wynik = parseDobInput(wejscie.value, null);
       if (wynik.status === 'ok') wejscie.value = formatDobDisplay(wynik.iso);
       odswiez();
+      if (wynik.status === 'ok') poZmianieDaty(wynik.iso);
     });
 
     var czysc = d.getElementById(ID.clear);
@@ -1246,7 +1517,10 @@
         }
       });
     });
+    d.addEventListener('vilda:patient-loaded', function () { pokazInformacje(null); });
     d.addEventListener('vilda:user-state-cleared', function () {
+      znanaData = null;
+      pokazInformacje(null);
       odblokujPoWyczyszczeniuPacjenta();
     });
 
@@ -1289,6 +1563,9 @@
     setFromRecord: setFromRecord,
     setFromSession: setFromSession,
     setWeeksFromRecord: setWeeksFromRecord,
+    recalculateRecord: recalculateRecord,
+    measurementNotice: measurementNotice,
+    showMeasurementNotice: pokazInformacje,
     clear: clear,
     clearAll: odblokujPoWyczyszczeniuPacjenta,
     readISO: readISO,

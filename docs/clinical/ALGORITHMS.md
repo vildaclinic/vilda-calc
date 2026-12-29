@@ -18734,6 +18734,39 @@ się 6208 dni i 29. centyla wzrostu przed zakończeniem oczekiwania i po nim.
 Sprawdzają to testy `odtworzenie-wiek-pomiaru.spec.mjs` i
 `dob-centyle-powloka.spec.mjs`. Są to testy regresji, nie walidacja kliniczna.
 
+### P-WIEK-PO-ZMIANIE-DATY — wcześniejsze pomiary dostają wiek z nowej daty urodzenia (`vilda_dob_age.js`, `vilda_visit_context.js`, 2026-12-29, decyzja właściciela)
+
+**Decyzja właściciela (2026-12-29, „Tak, przeliczaj wiek”).** Po zmianie albo pierwszym wpisaniu daty urodzenia: (1) wcześniejsze pomiary z podanym dniem dostają wiek policzony z tego dnia, w „Zaawansowanych obliczeniach wzrostowych” i w „Szacowanym spożyciu energii”, z widoczną informacją; (2) przy pomiarach bez dnia nic się nie przelicza, a aplikacja prosi o sprawdzenie wieku; (3) zapisane wizyty się nie zmieniają, a podgląd wizyty mówi, że zapisano ją ze starą datą. Dotyczy PRO i Free.
+
+**Co było.** Zmiana daty przeliczała tylko wiek bieżącej wizyty. Wcześniejsze pomiary zostawały w wieku według starej daty. Nowa wizyta po „Edytuj pacjenta” przejmowała ten wiek razem z pomiarem poprzedniej wizyty.
+
+**Reguła.** Wiek pomiaru to ukończone pełne miesiące od daty urodzenia do dnia pomiaru: ta sama funkcja, która liczy wiek bieżącej wizyty (`ageFromDobISO`, DOB-AGE-1). Wzory, siatki i progi się nie zmieniają. Zmienia się tylko wiek, z którym do nich wchodzi pomiar. Źródło: arytmetyka kalendarza, bez źródła medycznego. Populacja: każdy pacjent z datą urodzenia. Jednostka: pełne miesiące.
+
+- Formularz liczy po zakończonym wpisie daty (`change`), nie w trakcie pisania. Wczytanie, odtworzenie i F5 niczego nie przeliczają. Powrót do poprzedniej daty przywraca poprzedni wiek.
+- Nowa wizyta liczy w szkicu (`profileDraft` → `recalculateRecord`), gdy data w poprzedniej wizycie różni się od daty w kartotece. Obejmuje to pomiar samej poprzedniej wizyty według `measuredAtISO`. Zapis poprzedniej wizyty zostaje bez zmian.
+- Kopia pomiaru w spożyciu idzie za swoim pomiarem, także gdy nie ma własnego dnia. Identyfikatory zostają.
+- Dzień sprzed daty urodzenia: wiek zostaje, aplikacja prosi o sprawdzenie obu dat.
+- Punkty leczenia GH zmieniają wiek razem albo wcale. Gdy któryś punkt nie ma dnia, jest sprzed urodzenia albo dwa punkty weszłyby w jeden miesiąc wieku, zostają wszystkie razem ze swoimi wierszami, a aplikacja prosi o sprawdzenie.
+- Wieku kostnego się nie przelicza. W szkicu nowej wizyty przesuwa się tylko wskazanie, przy którym pomiarze go oznaczono.
+
+**Przypadki syntetyczne** (chłopiec fikcyjny).
+
+| Wejście | Było | Jest |
+|---|---|---|
+| 15.06.2015 → 15.06.2014, pomiar 15.12.2025, 140 cm | 10 l. 6 mies., 27. centyl | 11 l. 6 mies., 9. centyl |
+| jak wyżej, z pomiarem 22.06.2026 (143 cm, 52 kg) i dziś 146 cm, 43 kg: spożycie | 2068 kcal | 1478 kcal |
+| 15.06.2014 → 15.06.2015, te same pomiary: spożycie | 2564 kcal | 1486 kcal |
+| pierwszy wpis 15.06.2014, pomiar 15.12.2025 z wiekiem 11 l. 0 mies.: spożycie | 2266 kcal | 2308 kcal |
+| „Edytuj pacjenta” 2015 → 2014, nowa wizyta, pomiary 15.12.2024 i 15.12.2025 | 114 i 126 mies. | 126 i 138 mies. |
+| 15.06.2015 → 14.06.2015, dni 14.06.2017 i 14.06.2033 | 23 i 215 mies. | 24 i 216 mies. (inna siatka) |
+| pomiar 15.12.2024, nowa data 10.01.2025 | 114 mies. | 114 mies. i prośba o sprawdzenie |
+
+**Wpływ kliniczny.** Zmieniają się centyle, SDS, tempo wzrastania, prognozy i szacowane spożycie po poprawce daty urodzenia, bo wcześniejsze pomiary mają poprawny wiek. Bez zmiany daty wyniki się nie zmieniają.
+
+**Ograniczenia.** Informacja znika po F5; przeliczony wiek zostaje. Kalkulator klirensu liczy pierwszy zapis tą samą regułą, ale nie pokazuje tej informacji. Punkty leczenia otyłości i bisfosfonianami nie są przeliczane.
+
+*Strażnicy:* `tests/unit/wiek-po-zmianie-daty.test.mjs`, `tests/e2e/wiek-po-zmianie-daty.spec.mjs`.
+
 ### DOB-AGE-4 — centyle niemowlęce liczone na dokładnym wieku, nie na wierszu ukończonego miesiąca (SW 1.0.927, 2026-09-14, decyzja właściciela)
 
 **Zgłoszenie.** Przy pracy nad datą urodzenia wyszedł defekt istniejący od dawna, niezależny od rat 1–3. Właściciel poprosił o poszukanie tablic WHO w rozdzielczości dziennej, „żeby tygodnie realnie zmieniały centyl"; po zmierzeniu skali problemu okazało się, że tablice dzienne nie są do tego potrzebne. Właściciel: „ruszaj".

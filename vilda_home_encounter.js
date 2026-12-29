@@ -325,7 +325,9 @@
       // would silently overwrite the clinician's edits.
       const model = w.VildaHomeVisitComparisonModel, basis = source || target;
       // A corrected source is not what this form was opened with.
-      const origin = opened || (target || source)?.payload;
+      const drafted = payload => target || editing ? payload
+        : w.VildaVisitContext?.withChartAges?.(payload, profile?.data?.user?.dobISO).payload ?? payload;
+      const origin = drafted(opened || (target || source)?.payload);
       working = Object.assign(scope, {mode: value.mode, resumed: true, draftId:value.draftId, contentDigest:value.contentDigest, openedAtISO: value.openedAtISO || null,
         growthReview: (target || source)?.payload?.growthHistoryReviewRequired === true,
         visitId: value.visitId, date: form.visit.clinicalDateISO, visitConflict:hasVisitConflict(target), profileRevisionId:value.profileRevisionId,
@@ -333,7 +335,7 @@
         baseSnapshotId: value.sourceSnapshotId, baseRevision: value.sourceRevision, baseUpdatedAtISO: value.sourceUpdatedAtISO || null,
         bisphos: origin?.bisphos || null,
         archivedIntake: JSON.stringify(origin?.intake?.history ?? null),
-        inheritedIntake: editing ? null : inheritedIntakeRows(opened || source?.payload),
+        inheritedIntake: editing ? null : inheritedIntakeRows(drafted(opened || source?.payload)),
         sourceSnapshotId: basis?.visitId ? basis.snapshotId : null, sourceMeasurementDate: model.measurementDate(basis),
         sourceDownSyndrome: form.clinical?.downSyndrome === true, sourceDiagnosisCode: w.VildaDsSource?.diagnosisCode?.(form),
         savedAtISO: basis?.savedAtISO || null, patientName: [form.user?.firstName, form.user?.lastName].filter(Boolean).join(' ')});
@@ -871,6 +873,7 @@
         }
         scope.profileRevisionId = profile.revisionId;
         payload = profileDraft(payload, profile.data);
+        scope.ageRecalculation = w.VildaVisitContext.ageRecalculation?.(payload);
         const references = w.VildaDsSource;
         let diagnosisCode;
         try {
@@ -952,13 +955,15 @@
         sourceDownSyndrome: payload.clinical?.downSyndrome === true,
         sourceDiagnosisCode: w.VildaDsSource?.diagnosisCode?.(payload),
         bisphos: payload.bisphos || null,
-        archivedIntake: JSON.stringify(row.payload?.intake?.history ?? null),
+        archivedIntake: JSON.stringify((choice === 'new' ? payload : row.payload)?.intake?.history ?? null),
         baseSnapshotId: row.snapshotId, baseRevision: row.rev || 0, baseUpdatedAtISO: row.updatedAtISO || row.savedAtISO || null,
-        inheritedIntake: choice === 'new' ? inheritedIntakeRows(row.payload) : null,
+        inheritedIntake: choice === 'new' ? inheritedIntakeRows(payload) : null,
         revision: choice === 'new' || empty ? null : row.rev || 0});
       // Finishing right after opening an old visit is a read-only action even
       // if its legacy archive predates fields populated by the current reader.
       if (choice === 'edit') rememberOpenedForm(working);
+      // P-WIEK-PO-ZMIANIE-DATY: the doctor sees which measurements took their age from the chart's date of birth.
+      if (scope.ageRecalculation) w.VildaDobAge?.showMeasurementNotice?.(scope.ageRecalculation);
       await rememberEncounter(working);
       return true;
     } catch (_) { return false; }
@@ -1898,6 +1903,8 @@
       }
     }
     assertCurrent();
+    const ages = w.VildaDobAge?.measurementNotice?.(state.ageRecalculation), agesText = ages && [ages.info, ages.check].filter(Boolean).join(' ');
+    if (agesText) w.VildaDymek?.pokaz(agesText, {ton:'info', czas:9000});
     state.receipt = receipt;
     return receipt;
   }
@@ -1944,6 +1951,7 @@
       }
       const history = clinicalDraft(prior);
       const previous = w.VildaHomeEncounter.profileDraft(JSON.parse(JSON.stringify(history)), profile.data);
+      state.ageRecalculation = w.VildaVisitContext.ageRecalculation?.(previous);
       const updated = matches(vault, [{patientId:candidate.patientId,
         header:{...previous.user, name:previous.name, external:record.header?.external}}], payload)[0];
       if (!updated || candidate.dobISO !== updated.dobISO || candidate.sex !== updated.sex ||
