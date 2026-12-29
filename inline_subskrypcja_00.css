@@ -782,3 +782,8 @@
       .sub-table thead th,
       .sub-table tbody tr.tr-feature td { padding-left: var(--space-0-75); padding-right: var(--space-0-75); }
     }
+
+/* Przycisk proby znika, gdy konto nie moze jej juz wlaczyc. */
+.sub-plan__cta[hidden] {
+  display: none;
+}

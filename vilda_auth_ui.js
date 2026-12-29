@@ -9740,5 +9740,5 @@ zs.notePresentationVersion = 1;
 zs.loadICD10Picker = Kr_picker;
 zs.loadICD10Catalogue = Kr_katalog;
 i.__vildaLabTrend=Object.freeze({render:Nl,assessments:Lh3TrendAssessments,parseNorm:Dl,formatAge:eo,loadConverter:ja});/* P-NOWE-WEJSCIE: ekrany rysuje vilda_wejscie.js (za wylacznikiem), dzialania zostaja tutaj. */
-i.VildaWejscie?.podlacz?.({pokaz:Zt,baner:Buk_baner,start:function(){return me()},kreator:function(){mn()},inneUrzadzenie:function(){Re()},wejdzJakoGosc:function(){Aa(!0);$t()},krok4:Yn,zakoncz:function(){$t();je()},sejf:jt});
+i.VildaWejscie?.podlacz?.({pokaz:Zt,baner:Buk_baner,start:function(){return me()},kreator:function(){mn()},inneUrzadzenie:function(){Re()},wejdzJakoGosc:function(){Aa(!0);$t()},krok4:Yn,zakoncz:function(){$t();je()},zamknij:function(){$t()},sejf:jt});
 if(i.VildaAuthUI=zs,us(),i.document)if(i.document.readyState==="loading")i.document.addEventListener("DOMContentLoaded",function(){Ei();try{Ii()}catch{}try{Wr()}catch{}try{Gh3()}catch{}},{once:!0});else{try{Ei()}catch(t){Ot("autostart boot",t)}try{Ii()}catch{}try{Wr()}catch{}try{Gh3()}catch{}}})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:null);

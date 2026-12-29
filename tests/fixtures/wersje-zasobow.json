@@ -940,12 +940,12 @@
   "sha256": "9ffb66ea380f90a224f93f580b6b91f3320abc211a83c5dba42278607d3930ff"
  },
  "inline_subskrypcja_00.css": {
-  "v": 1,
-  "sha256": "bc37ae4042575fa25a32606f3ebf4ee89e1916585f79855455de10b396965141"
+  "v": 2,
+  "sha256": "fce733f73897ba5c4344b2cd247536faaec0fdcca0e101cc5814c8feaed3a7a5"
  },
  "inline_subskrypcja_00.js": {
-  "v": 4,
-  "sha256": "bf797d8602498a4fe3da813e842ca4306af3d28f9298ced0b42974e12806cb8d"
+  "v": 5,
+  "sha256": "c90d2df84feb6aafed2a4577a9801eab51a13c4619a37e0ff83a8fe0bed39fdb"
  },
  "inline_subskrypcja_01.js": {
   "v": 1,
@@ -1172,8 +1172,8 @@
   "sha256": "5fe59349ea43b6049450d918dd5e945fb158187e7e37405d22eefd01a21afe8b"
  },
  "vilda_auth_ui.js": {
-  "v": 650,
-  "sha256": "448330cc2ca0875a6e5f6e9edd4ed0b4b431bb2afff00faaa609a6742644d05d"
+  "v": 651,
+  "sha256": "70f501eefe2de6e55c2854c240ed109039b9a679b84265f718971d9904d4224f"
  },
  "vilda_b64_checklist.js": {
   "v": 4,
@@ -1296,8 +1296,8 @@
   "sha256": "bf3ce92ef1b759432212232f6bf2643b9063ae72de8aff740b37d3627ecc6d09"
  },
  "vilda_chrome.js": {
-  "v": 487,
-  "sha256": "5faffcd1924034fb2f882ff58579437972a32f347de63e9f7ea81e901ddfcd58"
+  "v": 488,
+  "sha256": "9a9146a6df1bd243e967ce504a9a88da1b21f549292f9d52542e0b2065a3f832"
  },
  "vilda_clear_recovery.js": {
   "v": 2,
@@ -2248,8 +2248,8 @@
   "sha256": "61fecedd9b2f6ac3d4ee277679b1e6b15e17abf545196657c628d031253d7431"
  },
  "vilda_session_bridge.js": {
-  "v": 390,
-  "sha256": "92620d991342dfacbf0372f6bb90ec673857d7a24b92bf5feb7c023065c26d3c"
+  "v": 391,
+  "sha256": "43c58949693b11b2b057920e1eeea84aaff28973157c2feccc9a3de9646344e2"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
@@ -2384,12 +2384,12 @@
   "sha256": "2966a6e603db04336da6035f94a6e0ee9579d8f7533677aa19a19f192fa4571b"
  },
  "vilda_wejscie.css": {
-  "v": 1,
-  "sha256": "82a06bdaef196cc6c083751654dff2308948b41f2c69a69c5f14b67adeab8edc"
+  "v": 2,
+  "sha256": "b933ca26692c9a4970abc63c00fc68318f9a8130d4a46408457f8ae7b172834f"
  },
  "vilda_wejscie.js": {
-  "v": 1,
-  "sha256": "9c5940b4ae515bcc64582685136d11e41a9d9ed2e5e8f54a7acaa58b9d86a938"
+  "v": 2,
+  "sha256": "7214126db4653fe6c3f73743cd59a0139730a137e700c1b1cf09321533cda7ac"
  },
  "vilda_werdykt.js": {
   "v": 7,
