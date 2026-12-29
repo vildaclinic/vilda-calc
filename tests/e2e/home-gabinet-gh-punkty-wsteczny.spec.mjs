@@ -298,8 +298,15 @@ test('szerokości komputera 1440/1280/1024/820 px: tabela z „Edytuj” w ostat
   });
   for (const width of [1440, 1280, 1024, 820]) {
     await page.setViewportSize({ width, height: 1000 });
-    await page.waitForTimeout(300);
-    const l = await layout();
+    // Po zmianie szerokości blok na chwilę znika. Poczekaj, aż jest widoczny i dwa kolejne odczyty układu są takie same.
+    let l = null;
+    await expect(async () => {
+      await expect(block.locator('tbody tr.is-this-visit .vpt-ghp-edit')).toBeVisible();
+      const poprzedni = l;
+      l = await layout();
+      expect(l.block).toBeGreaterThan(0);
+      expect(l).toEqual(poprzedni);
+    }).toPass({ intervals: [300], timeout: 20_000 });
     expect(l.overflow, `${width} px: tabela w bloku`).toBeLessThanOrEqual(0);
     expect(l.side, `${width} px: bez przewijania w bok`).toBeLessThanOrEqual(0);
     if (l.head !== 'none') {

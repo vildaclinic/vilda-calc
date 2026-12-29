@@ -360,7 +360,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Pokazuje obie wersje z dniem. Wstęp nazywa inne okno, inne urządzenie
     i synchronizację. Pytaj wyłącznie, gdy zapis cofnąłby taką zmianę. Własna
     zmiana lekarza, wiek policzony na nowo z daty urodzenia i punkt GH nie dają
-    pytania. Dzień dopisany do pomiaru bez dnia zachowaj bez pytania. „Przyjmij
+    pytania (wyjątek: pkt 47). Dzień dopisany do pomiaru bez dnia zachowaj bez pytania. „Przyjmij
     dane z bazy” bierze tylko to, co zmieniono gdzie indziej: własna poprawka masy
     zostaje przy przyjęciu cudzego dnia, także razem z cudzym wzrostem, a okno
     pokazuje pomiar, który zostanie zapisany. Wartości z dwóch wersji łącz tylko
@@ -374,8 +374,8 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     dają pytania. Pomiar, któremu poprawka nadała identyfikator, łącz z dawnym
     tylko wtedy, gdy możliwa jest dokładnie jedna para. Przy dwóch pomiarach
     o jednej tożsamości nie porównuj wieku ani dnia i żadnego nie zastępuj. Różne
-    wartości tego samego pomiaru poprawione w dwóch oknach to osobna, późniejsza
-    poprawka. Zapis wizyty, której formularza nie widać (wyniki z „Jednostek
+    wartości tego samego pomiaru poprawione w dwóch oknach opisuje pkt 47.
+    Zapis wizyty, której formularza nie widać (wyniki z „Jednostek
     lab.”, „Zapisz zmiany” z menu nad innym narzędziem, wpis do wizyty z okna
     przypomnień albo z Karty otwartej lupą), nigdy nie otwiera pytania i niczego nie
     przyjmuje bez pytania: nie zapisuje nic i zostawia wpisane dane do zapisania
@@ -447,7 +447,28 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     z której otwarto następną, nie może zniknąć bez pytania, także gdy pomiar
     pokazuje tylko punkt leczenia GH. Zapis następnej wizyty podaje obie wartości
     i wybiera lekarz. Punktu leczenia GH ani poprzedniej wizyty ten wybór nie zmienia.
-47. **Ślad usunięcia pomiaru (29.12.2026, P-SLAD-USUNIECIA).** Usunięcie pomiaru
+47. **Tylko PRO: ten sam pomiar poprawiony w dwóch oknach (24.12.2026).**
+    Decyzja właściciela z 2026-12-24. Gdy zapis zastąpiłby wzrost, masę, wiek
+    albo dzień zmieniony gdzie indziej, zapytaj, zanim zapiszesz, także wtedy,
+    gdy ten sam pomiar poprawiono w formularzu. Dotyczy to też pomiaru
+    z ostatniej wizyty. Okno pokazuje wartość z bazy, wartość z formularza
+    i pomiar, który zostanie po każdym przycisku. „Przyjmij dane z bazy” bierze
+    tylko wartość zmienioną gdzie indziej, a pozostałe poprawki lekarza zostają.
+    Bez pewności, że to ten sam pomiar, żadnego nie zastępuj: zostaw oba i nazwij
+    pomiar z bazy dopisanym. Bez odpowiedzi lekarza zostaw wartość, którą wpisał,
+    a przy dawnym pomiarze bez wspólnego identyfikatora zostaw oba i nie łącz ich
+    wartości. O dzień dopisany gdzie indziej zapytaj, gdy tutaj zmieniono wiek.
+    Nie pytaj o tę samą wartość, o różnicę w zapisie lub zaokrągleniu,
+    o wiek policzony na nowo z daty urodzenia, o punkt GH ani o samą kopię
+    w „Szacowanym spożyciu energii”. Poprzednia wartość zostaje w historii
+    wersji. Zapis bez widocznego formularza działa według pkt 42. Wiek kostny
+    poprawiony inaczej w obu oknach to osobna, następna zmiana. O pomiarze usuniętym
+    w drugim oknie mówi pkt 48.
+    **Free bez zmian** (decyzja właściciela z 2026-12-28: „na koncie free nie
+    będzie żadnej synchronizacji ani żadnej ochrony niczego”): nie dokładaj tam
+    pytań z tego punktu ani nie usuwaj tego, co Free miało wcześniej.
+    Reguła: P-BRAMA-DWA-OKNA w ALGORITHMS.md.
+48. **Ślad usunięcia pomiaru (29.12.2026, P-SLAD-USUNIECIA).** Usunięcie pomiaru
     zapisuje w rekordzie `removedMeasurements`: identyfikator, miesiąc, wzrost,
     masę, dzień i licznik (nieparzysty: usunięty, parzysty: wrócił). Brak pomiaru bez śladu nie jest dowodem
     usunięcia. Pole jest dodatkowe: starsze zapisy go nie mają i nadal się czytają.

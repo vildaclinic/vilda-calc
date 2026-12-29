@@ -717,6 +717,14 @@
     return {patientId, current, get patientLabel() { return patientName(); }};
   }
   function requestPatientClose(button) {
+    // P-OTYLOSC-KONTYNUACJA: an entry deleted or restored in the Karta is still being written. Close after it, unless it failed:
+    // then the Karta says why.
+    const entry = target && w.VildaOtyloscKartaUI?.zapisBezOkna?.(target);
+    if (entry) {
+      const onScreen = capturePatientScreen(target);
+      entry.then(written => { if (written && onScreen() && button.isConnected) requestPatientClose(button); });
+      return true;
+    }
     if (w.VildaHomePatientNative?.hasOpenInlineEditor()) {
       showMessage('Zakończ edycję otwartego formularza, aby zamknąć kartę pacjenta.');
       return false;

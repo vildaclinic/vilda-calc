@@ -3,11 +3,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyGhVisitCorrectionVaultDelta, restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
 import { restoreDeletionTraceVaultBaseline } from '../../tools/slad-usuniecia-vault-delta.mjs';
+import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
-const published = read('vilda_vault.js'), vault = restoreDeletionTraceVaultBaseline(published);
+const published = read('vilda_vault.js');
+// Nad tą warstwą leży późniejsza: P-BRAMA-DWA-OKNA.
+const vault = restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(published));
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
 const between = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
 
@@ -31,7 +34,7 @@ describe('P-GH-KOREKTA-WIZYTY • warstwa sejfu nad P-WIEK-KOSTNY-ODCZYT', () =>
     }
   });
 
-  it('łańcuch warstw odtwarza opublikowany sejf', () => {
+  it('łańcuch warstw odtwarza bazę i opublikowany sejf', () => {
     const base = restoreSessionRestoreVaultBaseline(published);
     expect(digest(base)).toBe('bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29');
     expect(applySessionRestoreVaultDelta(base)).toBe(published);

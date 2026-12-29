@@ -82,17 +82,17 @@ async function widok(gh, nazwa, id) {
   await expect(gh.locator(`.vilda-kg-widok--${id}`)).toBeVisible();
 }
 
-// Pomiar czasu podświetlenia w stronie: od pierwszej klatki z wierszem tr.is-jump w tabeli wskaźników do pierwszej bez niego.
+// Pomiar czasu podświetlenia w stronie: od pojawienia się wiersza tr.is-jump w tabeli wskaźników do jego zniknięcia. Obserwator
+// zmian widzi obie chwile od razu; pomiar po klatkach na obciążonym komputerze zaczynał się za późno i skracał czas.
 const mierzPodswietlenie = (page) => page.evaluate(() => {
   const m = { od: null, do: null };
   window.__podswietlenie = m;
-  const krok = () => {
+  const obserwator = new MutationObserver(() => {
     const jest = !!document.querySelector('.vilda-kw-tab tbody tr.is-jump');
     if (jest && m.od == null) m.od = performance.now();
-    if (!jest && m.od != null && m.do == null) { m.do = performance.now(); return; }
-    requestAnimationFrame(krok);
-  };
-  requestAnimationFrame(krok);
+    if (!jest && m.od != null) { m.do = performance.now(); obserwator.disconnect(); }
+  });
+  obserwator.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
 });
 
 async function scenariusze(page, opis) {

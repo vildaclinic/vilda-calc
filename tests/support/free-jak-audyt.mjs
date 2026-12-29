@@ -1,15 +1,16 @@
-// Konto Free ma działać tak jak przed P-SLAD-USUNIECIA (decyzja właściciela 2026-12-28). Test uruchamia
+// Konto Free ma działać tak jak przed P-BRAMA-DWA-OKNA (decyzja właściciela 2026-12-28). Test uruchamia
 // ten sam układ na dwóch sejfach: dzisiejszym i na tym samym bez tej warstwy, czyli bajt w bajt sprzed niej.
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
 import { loadBrowserScript } from './load-browser-script.mjs';
 import { restoreDeletionTraceVaultBaseline } from '../../tools/slad-usuniecia-vault-delta.mjs';
+import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 
 let kod;
 // Opcja `zrodla` dla urzadzenie() i utworzUrzadzenie().
 export const SEJF_Z_AUDYT = { 'vilda_vault.js': win => {
-  kod ||= new Function('window', 'globalThis', restoreDeletionTraceVaultBaseline(
-    readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8')));
+  kod ||= new Function('window', 'globalThis', restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(
+    readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8'))));
   for (const plik of ['vilda_init.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js']) loadBrowserScript(plik, win);
   kod(win, win);
 } };

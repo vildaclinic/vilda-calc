@@ -66,6 +66,158 @@ describe('P-SLAD-USUNIECIA • pomiar usunięty w drugim oknie', () => {
       expect([anulowane.wynik.vildaSaveAborted, anulowane.wiersze]).toEqual([true, widok([inny])]);
     });
 
+  // Nowy pomiar (z identyfikatorem) wpisany w drugim oknie po usunięciu dawnego: ten sam miesiąc i masa, inny wzrost. Poprawka
+  // wpisana tutaj w usuniętym pomiarze nie trafia do nowego.
+  it.each([
+    ['masa', { dateISO: DZIEN }, DZIEN, { weight: 45 }],
+    ['wiek', { dateISO: DZIEN }, DZIEN, { ageMonths: 151, ageYears: 151 / 12 }],
+    ['masa i nadany identyfikator, pomiar bez dnia', {}, '2025-12-28', { weight: 45, uid: 'm-fikcyjny-nadany' }]
+  ])('usunięty, a potem wpisany tam podobny nowy; tutaj poprawiono usunięty (%s): dwa pomiary, nigdy jeden z wartościami obu', async (_, pola, dzien, poprawka) => {
+    const dawny = wiersz(pola), nowy = wiersz({ height: 150, uid: 'm-fikcyjny-nowy', dateISO: dzien }), tutaj = { ...dawny, ...poprawka };
+    const dane = { zapis: karta([inny, dawny]), formularz: p => { Object.assign(p.advanced.data.measurements[1], poprawka); return p; },
+      drugie: async (v, id) => { await usun(dawny)(v, id); await chwila(); await wersja(rows => { rows.push(copy(nowy)); })(v, id); } };
+    const lista = rows => widok(rows).map(String).sort();
+    for (const [decyzja, zostaje] of [['scal', [inny, nowy]], ['nadpisz', [inny, tutaj]], ['błąd okna', [inny, nowy, tutaj]]]) {
+      const x = await zapisz({ ...dane, decyzja });
+      expect([decyzja, rodzaje(x.pytania), x.wiersze.map(String).sort()]).toEqual([decyzja, ['dodany', 'usuniety'], lista(zostaje)]);
+      await sprzatnij();
+    }
+  });
+
+  it.each([
+    ['z dniem', { dateISO: DZIEN }, {}, {}], ['bez dnia, tam wpisany z dniem', {}, {}, {}],
+    ['z dniem, tutaj nadany identyfikator', { dateISO: DZIEN }, { uid: 'm-fikcyjny-nadany' }, {}],
+    ['z dniem, tam z wiekiem kostnym', { dateISO: DZIEN }, {}, { boneAgeYears: 11 }]
+  ])('usunięty i wpisany tam poprawnie, a tutaj poprawiony tak samo (%s): zostaje raz', async (_, pola, tutaj, tam) => {
+    const dawny = wiersz(pola), dane = { zapis: karta([inny, dawny]),
+      formularz: p => { Object.assign(p.advanced.data.measurements[1], { height: 156, ...tutaj }); return p; },
+      drugie: async (v, id) => { await usun(dawny)(v, id); await chwila();
+        await wersja(rows => { rows.push(wiersz({ height: 156, uid: 'm-fikcyjny-nowy', dateISO: DZIEN, ...tam })); })(v, id); } };
+    for (const decyzja of ['scal', 'nadpisz', 'błąd okna', 'bez okna']) {
+      const x = await zapisz({ ...dane, decyzja });
+      expect([decyzja, rodzaje(x.pytania).filter(r => r !== 'zmieniony'), x.wiersze.map(w => w.slice(0, 3))]).toEqual([decyzja, [], [[120, 141, 33], [150, 156, 43]]]);
+      await sprzatnij();
+    }
+  });
+
+  // Trzy formularze otwarte z tym samym pomiarem: w drugim lekarz zostawił go z poprawką mimo usunięcia.
+  it.each([
+    ['ta sama masa', { weight: 45 }, [], [150, 155, 45]], ['inna masa', { weight: 44 }, ['zmieniony'], [150, 155, 45]], ['wzrost', { height: 156 }, ['zmieniony'], [150, 156, 45]]
+  ])('usunięty, a w drugim formularzu zostawiony z poprawką; tutaj %s: jeden pomiar, bez mowy o usunięciu', async (_, poprawka, pytania, wynik) => {
+    for (const pola of [{}, { dateISO: DZIEN }, { uid: UID, dateISO: DZIEN }]) {
+      const dawny = wiersz(pola);
+      const x = await zapisz({ zapis: karta([inny, dawny]), formularz: p => { Object.assign(p.advanced.data.measurements[1], poprawka); return p; },
+        drugie: async (v, id) => {
+          const otwarty = copy((await v.getLatestSnapshot(id)).payload), zrodloY = await otworzZrodlo(v, id);
+          await usun(dawny)(v, id); await chwila();
+          v.setSaveConflictResolver(async () => 'nadpisz');
+          const y = copy(otwarty); y.advanced.data.measurements[1].weight = 45; y.visit = wizyta('2026-12-10');
+          await v.savePatient(y, { patientId: id, baselinePayload: otwarty, ...zrodloY(y) });
+          expect((await v.getLatestSnapshot(id)).payload.removedMeasurements.map(s => s.step % 2)).toEqual([0]);
+        } });
+      expect([rodzaje(x.pytania), x.wiersze.map(w => w.slice(0, 3))]).toEqual([pytania, [[120, 141, 33], wynik]]);
+      await sprzatnij();
+    }
+  });
+
+  it.each([['bez dnia', {}], ['z dniem', { dateISO: DZIEN }]])('usunięcie przyjęte w zapisie z dopisanym podobnym pomiarem dalej działa (%s)', async (_, pola) => {
+    const dawny = wiersz(pola), nowy = wiersz({ height: 150, uid: 'm-fikcyjny-nowy', dateISO: DZIEN });
+    const x = await zapisz({ zapis: karta([inny, dawny]), drugie: async (v, id) => {
+      const otwarty = copy((await v.getLatestSnapshot(id)).payload), zrodloY = await otworzZrodlo(v, id);
+      await usun(dawny)(v, id); await chwila();
+      v.setSaveConflictResolver(async () => 'scal');
+      const y = copy(otwarty); y.advanced.data.measurements.push(copy(nowy)); y.visit = wizyta('2026-12-10');
+      await v.savePatient(y, { patientId: id, baselinePayload: otwarty, ...zrodloY(y) });
+      const { payload } = await v.getLatestSnapshot(id);
+      expect([widok(payload.advanced.data.measurements), payload.removedMeasurements.map(s => s.step % 2)]).toEqual([widok([inny, nowy]), [1]]);
+      await usun(nowy)(v, id);
+    } });
+    expect([rodzaje(x.pytania), x.wiersze]).toEqual([['usuniety'], widok([inny])]);
+  });
+
+  // Poprawiony dawny pomiar bez identyfikatora obok działającego śladu, jak po wyborze tej wersji w „Konflikcie korekt wizyty”.
+  it('w bazie jest poprawiona wersja bez identyfikatora: jeden pomiar i obie poprawki', async () => {
+    const dawny = wiersz({ dateISO: DZIEN });
+    const x = await zapisz({ zapis: karta([inny, dawny]), formularz: p => { p.advanced.data.measurements[1].height = 156; return p; },
+      drugie: async (v, id) => { await usun(dawny)(v, id); await chwila(); await wersja(rows => { rows.push({ ...dawny, weight: 45 }); })(v, id); } });
+    expect([rodzaje(x.pytania), x.wiersze]).toEqual([['zmieniony'], widok([inny, { ...dawny, height: 156, weight: 45 }])]);
+  });
+
+  // Nowy pomiar z innego dnia, wpisany tutaj, nie jest poprawioną wersją usuniętego.
+  it.each([['inna masa', { weight: 44, dateISO: '2025-12-28' }], ['inny wzrost', { height: 156, dateISO: '2025-12-28' }], ['inny miesiąc', { ageMonths: 149, dateISO: '2025-11-20' }]])(
+    'usunięty tam i tutaj, a tutaj wpisany nowy (%s): bez pytania, nowy zostaje, a usunięcie działa dalej', async (_, pola) => {
+      const dawny = wiersz({ dateISO: DZIEN }), nowy = wiersz({ uid: 'm-fikcyjny-nowy', ...pola });
+      for (const decyzja of ['scal', 'nadpisz', 'błąd okna', 'bez okna']) {
+        const x = await zapisz({ zapis: karta([inny, dawny]), drugie: usun(dawny), decyzja,
+          formularz: p => { p.advanced.data.measurements.splice(1, 1, copy(nowy)); return p; } });
+        expect([decyzja, x.pytania, x.wiersze, x.zapisane.removedMeasurements.map(s => s.step % 2)]).toEqual([decyzja, [], widok([inny, nowy]), [1]]);
+        await sprzatnij();
+      }
+    });
+
+  it.each([['bez dnia', {}], ['z dniem', { dateISO: DZIEN }]])('usunięty tam, a tutaj obok niego wpisany taki sam nowy (%s): pytanie tylko o usunięty', async (_, pola) => {
+    const dawny = wiersz(pola), nowy = wiersz({ uid: 'm-fikcyjny-nowy' });
+    const x = await zapisz({ zapis: karta([inny, dawny]), drugie: usun(dawny), formularz: p => { p.advanced.data.measurements.push(copy(nowy)); return p; } });
+    expect([rodzaje(x.pytania), x.wiersze]).toEqual([['usuniety'], widok([inny, nowy])]);
+  });
+
+  // Dwa podobne nowe pomiary: żaden nie jest pewną wersją usuniętego, więc okno nie pyta i oba zostają.
+  it.each([['bez dnia', {}], ['z dniem usuniętego', { dateISO: DZIEN }]])('usunięty tam i tutaj, a tutaj wpisane dwa nowe, drugi %s: oba zostają', async (_, pola) => {
+    const dawny = wiersz({ dateISO: DZIEN }), nowe = [wiersz({ weight: 44, dateISO: '2025-12-28', uid: 'm-fikcyjny-n1' }), wiersz({ height: 156, uid: 'm-fikcyjny-n2', ...pola })];
+    for (const decyzja of ['scal', 'nadpisz', 'błąd okna']) {
+      const x = await zapisz({ zapis: karta([inny, dawny]), drugie: usun(dawny), decyzja, formularz: p => { p.advanced.data.measurements.splice(1, 1, ...copy(nowe)); return p; } });
+      expect([decyzja, x.pytania, x.wiersze.map(String).sort(), x.zapisane.removedMeasurements.map(s => s.step)]).toEqual([decyzja, [], widok([inny, ...nowe]).map(String).sort(), [1]]);
+      await sprzatnij();
+    }
+  });
+
+  // W obu miejscach zamiast usuniętego wpisano nowy: dwa różne pomiary, bez wspólnego wiersza.
+  it.each([['masa', { weight: 44 }], ['wzrost', { height: 150 }], ['miesiąc', { ageMonths: 149 }]])('nowy pomiar tam (inny: %s) i inny nowy tutaj, z innego dnia: zostają oba', async (_, pola) => {
+    const dawny = wiersz({ dateISO: DZIEN }), tam = wiersz({ dateISO: DZIEN, uid: 'm-fikcyjny-tam', ...pola }), tu = wiersz({ weight: 46, dateISO: '2025-12-28', uid: 'm-fikcyjny-tu' });
+    const x = await zapisz({ zapis: karta([inny, dawny]), formularz: p => { p.advanced.data.measurements.splice(1, 1, copy(tu)); return p; },
+      drugie: async (v, id) => { await usun(dawny)(v, id); await chwila(); await wersja(rows => { rows.push(copy(tam)); })(v, id); } });
+    expect([rodzaje(x.pytania), x.wiersze.map(String).sort()]).toEqual([['dodany'], widok([inny, tam, tu]).map(String).sort()]);
+  });
+
+  it.each([['masa', { weight: 44 }], ['wzrost', { height: 150 }], ['miesiąc', { ageMonths: 149 }]])(
+    'nowy pomiar tam (inny: %s), a tutaj poprawiony dzień usuniętego: nowy zostaje cały', async (_, pola) => {
+      const dawny = wiersz({ dateISO: DZIEN }), tam = wiersz({ dateISO: DZIEN, uid: 'm-fikcyjny-tam', ...pola });
+      const x = await zapisz({ zapis: karta([inny, dawny]), drugie: async (v, id) => { await usun(dawny)(v, id); await chwila(); await wersja(rows => { rows.push(copy(tam)); })(v, id); },
+        formularz: p => { Object.assign(p.advanced.data.measurements[1], { dateISO: '2025-12-28', uid: 'm-fikcyjny-nadany' }); return p; } });
+      expect([rodzaje(x.pytania), x.wiersze]).toEqual([['dodany', 'usuniety'], widok([inny, tam])]);
+    });
+
+  it('usunięty tam, a tutaj poprawiony tylko dzień: okno pyta, a odpowiedź działa', async () => {
+    const dawny = wiersz({ dateISO: DZIEN }), tutaj = { ...dawny, dateISO: '2025-12-28', uid: 'm-fikcyjny-nadany' };
+    const dane = { zapis: karta([inny, dawny]), drugie: usun(dawny), formularz: p => { Object.assign(p.advanced.data.measurements[1], tutaj); return p; } };
+    for (const [decyzja, zostaje, krok] of [['scal', [inny], 1], ['nadpisz', [inny, tutaj], 0]]) {
+      const x = await zapisz({ ...dane, decyzja });
+      expect([decyzja, rodzaje(x.pytania), x.wiersze, x.zapisane.removedMeasurements.map(s => s.step % 2)]).toEqual([decyzja, ['usuniety'], widok(zostaje), [krok]]);
+      await sprzatnij();
+    }
+  });
+
+  it.each([['bez dnia', {}], ['z dniem', { dateISO: DZIEN }]])('dwa takie same dawne pomiary usunięte tam, jeden ma tu nadany identyfikator (%s): przyjęcie usuwa oba', async (_, pola) => {
+    const dawny = wiersz(pola);
+    const x = await zapisz({ zapis: karta([inny, dawny, copy(dawny)]), drugie: wersja(rows => { rows.splice(1, 2); }),
+      formularz: p => { Object.assign(p.advanced.data.measurements[2], { uid: 'm-fikcyjny-nadany', boneAgeYears: 11 }); return p; } });
+    expect([rodzaje(x.pytania), x.wiersze, x.zapisane.removedMeasurements.map(s => s.step % 2)]).toEqual([['usuniety', 'usuniety'], widok([inny]), [1]]);
+  });
+
+  it('„Anuluj zapis”, a potem przyjęte usunięcie z tym samym ładunkiem: ślad działa', async () => {
+    const dawny = wiersz({ uid: UID, dateISO: DZIEN }), { v, win } = await urzadzenie({ krypto: false });
+    win.VildaGrowthMode = mode('pro');
+    const { patientId } = await v.savePatient(karta([inny, dawny]), { dedup: false }), baza = (await v.getLatestSnapshot(patientId)).payload;
+    const zrodloZ = await otworzZrodlo(v, patientId);
+    await usun(dawny)(v, patientId); await chwila();
+    const f = Object.assign(copy(baza), { visit: wizyta('2026-12-20') }), opcje = { patientId, baselinePayload: baza, ...zrodloZ(f) };
+    v.setSaveConflictResolver(async () => 'anuluj');
+    await expect(v.savePatient(f, opcje)).rejects.toMatchObject({ vildaSaveAborted: true });
+    v.setSaveConflictResolver(async () => 'scal');
+    await v.savePatient(f, opcje);
+    expect((await v.getLatestSnapshot(patientId)).payload.removedMeasurements.map(s => s.step)).toEqual([1]);
+  });
+
   it('usunięty gdzie indziej, a poprawiony tutaj: pytanie pokazuje obie wersje', async () => {
     const row = wiersz({ uid: UID, dateISO: DZIEN });
     const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: usun(row), decyzja: 'nadpisz',

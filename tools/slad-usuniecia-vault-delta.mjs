@@ -1,22 +1,24 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-// P-SLAD-USUNIECIA. The outermost public vault layer, applied after P-GH-KOREKTA-WIZYTY.
+// P-SLAD-USUNIECIA. The outermost public vault layer, applied after P-BRAMA-DWA-OKNA.
 // Deleting a measurement leaves a trace in the record. The save gate asks about a measurement
 // deleted elsewhere only on such a trace. Reviewed in the readable fragment.
-const base = '6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8';
-const integrated = 'a81ee14131d537e3e95e2a0a72d806c15843cd4074efc02654a2979fba752c5b';
+const base = '1351697ad33d65e9490c370060dc71c04cd2df73fb207fbcd37adb7e028a0a45';
+const integrated = '510b2d0dde4cf3efa34ff207b49dfba5dc97717df5ba11976d0b1095ac33a49f';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./slad-usuniecia-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-SLAD-USUNIECIA';
 const next = '// P-PARA-POMIARU (K13). When the doctor accepts measurements corrected elsewhere,';
 const edits = [
   [next, fragment + next],
+  // A row deleted elsewhere is no pair for another measurement of that month.
+  ['if(q?.added)dodany(', 'if(q?.added||q&&MeasurementErased(w,q.item.wZapisie,a,n,e))dodany('],
   // The gate: a deletion is asked about, and applied only after an explicit answer.
   ['o.wiersze.forEach(function(l){l&&l.gdzie&&(c[', 'o.wiersze.forEach(function(l){l&&l.gdzie&&!l.usuniety&&(c['],
   ['if(!i.length&&!y.length)return completed.length?',
-    'let answered=false;if(!Bdo)for(const item of MeasurementDeletedRows(a,n,e,i.concat(y).map(({wZapisie})=>wZapisie),o&&o.patientId===t&&Array.isArray(o.wiersze)?o.wiersze:[]))(item.znany?y:i).push(item);if(!i.length&&!y.length)return completed.length?'],
-  ['l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}', 'answered=l==="scal";l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}'],
+    'if(!Bdo)for(const item of MeasurementDeletedRows(a,n,e,i.concat(y).map(({wZapisie})=>wZapisie),o&&o.patientId===t&&Array.isArray(o.wiersze)?o.wiersze:[]))(item.znany?y:i).push(item);if(!i.length&&!y.length)return completed.length?'],
+  ['if(!answered){i.splice(', 'MeasurementKept.set(e,answered&&d==="scal"?[]:i.filter(({rodzaj})=>rodzaj==="usuniety").map(({pomiar})=>pomiar));if(!answered){i.splice('],
   ['const p=d==="nadpisz"?y:y.concat(i);', 'const p=d==="nadpisz"?y:y.concat(i.filter(({rodzaj})=>rodzaj!=="usuniety"||answered));'],
   ['d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){',
     'd=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="usuniety"){const p=y.indexOf(c.wZapisie);p>=0&&y.splice(p,1)}else if(c.rodzaj==="zmieniony"){'],

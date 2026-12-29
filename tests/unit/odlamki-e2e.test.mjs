@@ -719,6 +719,10 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
         'home-otylosc-lustro.spec.mjs': 'żółta linia i lista leczenia w wizycie na Start; z nim grupa przekroczyłaby 15 min, reguły '
           + 'na prawdziwym sejfie sprawdzają tests/unit/otylosc-lustro, otylosc-lista-wizyty i otylosc-linia-karty',
         'home-otylosc-lustro-mobile.spec.mjs': 'układ żółtej linii na telefonie; powód jak home-otylosc-lustro.spec.mjs',
+        'otylosc-kontynuacja-wizyta.spec.mjs': '„+ Kontynuacja” z pomiarem wizyty na Start; z nim grupa przekroczyłaby 15 min, reguły, '
+          + 'teksty i zapis na prawdziwym sejfie sprawdzają tests/unit/otylosc-wizyta-reguly, otylosc-karta-teksty i otylosc-karta-zapis',
+        'otylosc-kontynuacja-wizyta-mobile.spec.mjs': 'układ okna na telefonie; powód jak otylosc-kontynuacja-wizyta.spec.mjs',
+        'otylosc-kontynuacja-wizyta-offline.spec.mjs': 'ta sama droga bez sieci po aktualizacji service workera; powód jak otylosc-kontynuacja-wizyta.spec.mjs',
       };
       for (const plik of Object.keys(POZA_REGULA)) {
         expect(naDysku, `${plik}: nie ma go w tests/e2e (usunięty albo przemianowany) — usuń albo popraw jego wpis `

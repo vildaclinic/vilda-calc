@@ -3,6 +3,10 @@ import { fictionalPatient, shellFrame, useSavedFixturePlan } from '../support/ce
 import { choosePatient, prepareGabinet, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { createList, openWaitlists, waitlistCard } from '../support/terminarz-waitlist-fixture.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: bez zapisanej zgody jego okno zasłoniłoby stronę (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(180_000);

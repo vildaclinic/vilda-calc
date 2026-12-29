@@ -255,9 +255,6 @@ test('guest shell: Save and Documents keep one line inside 44px actions with fal
   await page.waitForFunction(() => window.VildaGuestMode === true
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   const owner = await shellFrame(page);
-  const paneGuest = owner.getByRole('button', { name: 'Korzystaj bez logowania', exact: true });
-  await expect(paneGuest).toBeVisible();
-  await paneGuest.click();
   await owner.waitForFunction(() => window.VildaGuestMode === true
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.evaluate(() => document.fonts.ready);

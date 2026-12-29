@@ -177,14 +177,16 @@ describe('P-SLAD-USUNIECIA • druga kontrola', () => {
     zegar(3); await (await d.otworzNowa(d.b)).zapisz();
   });
 
-  // Formularz ma na B wiek pomiaru, który na A poprawiono w całości: w tym miesiącu w bazie jest już pomiar.
+  // Formularz ma na B wiek pomiaru, który na A poprawiono w całości: w tym miesiącu w bazie jest już pomiar. Bez identyfikatora mogą to
+  // być dwa pomiary, więc zostają oba (P-BRAMA-DWA-OKNA), a okno nie mówi o usunięciu.
   it('pomiar poprawiony na obu urządzeniach na ten sam miesiąc nie znika', async () => {
     const d = await dwaUrzadzenia(bezUid);
     zegar(1); const n = await d.otworzNowa(d.b);
     zegar(2); await d.popraw(d.a, p => { Object.assign(lista(p)[1], { ageMonths: 133, ageYears: 133 / 12, height: 135.5, weight: 28.4 }); });
     await d.sync(d.a, d.b);
     zegar(3); Object.assign(lista(n.f)[1], { ageMonths: 133, ageYears: 133 / 12 }); await n.zapisz();
-    expect(lista(await d.glowa(d.b)).filter(r => r.ageMonths === 133)).toHaveLength(1);
+    expect(d.pytania.b.flat().map(i => i.rodzaj)).toEqual(['dodany']);
+    expect(lista(await d.glowa(d.b)).filter(r => r.ageMonths === 133).map(r => [r.height, r.weight]).sort()).toEqual([[134.9, 28], [135.5, 28.4]]);
   });
 
   it('dawny pomiar, który w Karcie dostał identyfikator przed usunięciem: okno pyta', async () => {

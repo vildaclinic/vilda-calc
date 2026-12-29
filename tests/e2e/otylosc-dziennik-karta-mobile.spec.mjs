@@ -67,9 +67,8 @@ test('telefon: „Wpisy leczenia” i okno „+ Kontynuacja” bez przewijania w
   await data.fill('2026-11-10');
   await masa.fill('74,6');
   await expect(masa).toHaveValue('74,6');
-  const pacjent = okno.getByRole('radiogroup', { name: 'Kto zmierzył masę' }).getByRole('radio', { name: 'Pacjent' });
-  expect(await wysokosc(pacjent)).toBeGreaterThanOrEqual(44);
-  await expect(pacjent).toHaveAttribute('aria-checked', 'true');
+  // Karta bez otwartej wizyty: źródła się nie wybiera. Wysokość przycisków „Skąd pomiar”: otylosc-kontynuacja-wizyta-mobile.spec.mjs.
+  await expect(okno).toContainText('Pomiar podany przez pacjenta.');
   await expect(okno.locator('#vdoHInfo')).toBeVisible();
   expect(await wEkranie(okno.locator('#vdoHInfo'))).toBe(true);
   expect(await bezPrzewijaniaWBok(page)).toBe(true);
@@ -187,7 +186,7 @@ test('telefon: powód przy „Przywróć” i pytanie o datę bez przewijania w 
     await D.zapisz(id, D.planUsuniecia(await D.wczytaj(id, migawka), id, usuniety).wersje);
     await dodaj({ type: 'end', dateISO: '2026-10-20' });
     await dodaj({ type: 'start', dateISO: '2026-11-14' });
-    await dodaj({ type: 'continue', dateISO: '2026-11-17' });
+    await dodaj({ type: 'continue', dateISO: '2026-11-17', weightSource: 'pacjent', heightSource: 'pacjent' }); // od pacjenta: „Popraw” działa bez wizyty
   });
   await widok(page, /^Wpisy/).click();
   await page.getByRole('button', { name: /^Usunięte wpisy \(1\)/ }).click();

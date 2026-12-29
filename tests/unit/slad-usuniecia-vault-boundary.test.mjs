@@ -9,11 +9,11 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 const vault = read('vilda_vault.js');
 const between = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
 
-describe('P-SLAD-USUNIECIA • warstwa sejfu nad P-GH-KOREKTA-WIZYTY', () => {
+describe('P-SLAD-USUNIECIA • warstwa sejfu nad P-BRAMA-DWA-OKNA', () => {
   it('odtwarza poprzedni obraz bajt w bajt', () => {
     const base = restoreDeletionTraceVaultBaseline(vault);
     expect(digest(vault)).toBe(JSON.parse(read('runtime/clinical-workspace-v1/manifest.json')).publicVaultSHA256);
-    expect(digest(base)).toBe('6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8');
+    expect(digest(base)).toBe('1351697ad33d65e9490c370060dc71c04cd2df73fb207fbcd37adb7e028a0a45');
     expect(base).not.toContain('P-SLAD-USUNIECIA');
     expect(restoreDeletionTraceVaultBaseline(base)).toBe(base);
     expect(applyDeletionTraceVaultDelta(base)).toBe(vault);
