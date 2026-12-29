@@ -202,6 +202,10 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   dziennika, właściciel przyjął 2026-12-15, że śladem zmiany jest dziennik (DO1 d; instrukcja § 2 pkt 28). Zmiany tej
   listy bez wpisu w dzienniku (np. R-13) i pozostała treść wizyty — do decyzji; właściciel 2026-12-16 zlecił na to
   osobny plan dla całej aplikacji.
+- **Dopisek 2026-12-28** (P-OTYLOSC-LISTY; ustalenie 5 z makiety etapu 4). „Zakończ wizytę” bez zmian w formularzu zapisuje
+  wizytę, gdy dziennik leczenia otyłości zmieni przez to listy pacjentów. Powstaje nowa rewizja z tymi samymi pomiarami i tą samą
+  chwilą pierwszego zapisu; zmienia się tylko lista leczenia, a jej poprzedniej treści w zapisie wizyty nie ma. Śladem zmiany jest
+  dziennik (DO1 d). Rewizja nie oznacza więc, że lekarz zmienił pomiary tej wizyty.
 
 ## R-15. Usunięcie notatki wersji wpisu dziennika otyłości poza dziennikiem
 
