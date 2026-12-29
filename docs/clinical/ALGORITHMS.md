@@ -38159,6 +38159,18 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 
 **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
 
+## Przejścia między stronami bez animacji (P-PRZEJSCIE-MIEDZY-STRONAMI, `style.css`, 2026-12-29)
+
+**Zmiana kliniczna: NIE (zmiana interfejsu); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; zapis, formaty danych i synchronizacja bez zmian.
+
+**Co było.** `style.css` włączał animowane przejścia między dokumentami (`@view-transition { navigation: auto }`). Gdy przeglądarka nie mogła odłożyć opuszczanej strony do pamięci („back/forward cache”), Chromium 149 po części przejść (z powłoki `app.html`, do niej z Instrukcji i Terminarza, z Instrukcji na Start) przestawało rysować nową stronę: była widoczna, ale nie dało się w nią kliknąć. Właściciel potwierdził takie zdarzenie w codziennej pracy (2026-12-29).
+
+**Co jest.** `@view-transition { navigation: none }`: strony zmieniają się bez animacji, tak jak dotąd w przeglądarkach, które jej nie znają. Przechodzenie między zakładkami wewnątrz powłoki się nie zmienia.
+
+**Ograniczenia.** Reguły wyglądu animacji i gałęzie `viewTransition` w `vilda_chrome.js` zostają nieużywane. Test wykrywa błąd w Chromium 149; nowsza wersja w Playwright może go nie wykryć. Chromium 159 błędu nie wykazywało także przed zmianą.
+
+**Walidacja.** `tests/e2e/przejscie-miedzy-stronami.spec.mjs` (4): powłoka → Instrukcja i Notatnik oraz z powrotem; strona rysuje kolejne klatki, a „Wyloguj się” działa.
+
 ## „Wstecz” po „Wyloguj się” nie otwiera bazy pacjentów (P-WSTECZ-PO-WYLOGOWANIU, SW 1.1.849, `vilda_auth_ui.js` 627, 2026-12-22)
 
 **Zmiana kliniczna: NIE (zmiana funkcjonalna, dostęp do danych); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; formaty danych, szyfrowanie, zapis i synchronizacja bez zmian. Decyzja właściciela 2026-12-22 („Napraw lukę”) po przeglądzie P-GH-KALKULATOR.
@@ -38182,6 +38194,8 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 - `tests/unit/wstecz-po-wylogowaniu.test.mjs` (23 testy): prawdziwy `vilda_vault.js` — zapis sesji bieżący, usunięty, innego logowania tego samego konta, innego konta, z innym kluczem, ze znacznikiem logowania jednorazowego i nieczytelny; wycięte po nazwie funkcje modułu konta — kolejność blokada → pusta strona → wczytanie, brak śladu w magazynach (także paneli), powłoka i panel w obu kolejnościach, powrót po limicie bezczynności, nazwa okna sesji jednorazowej, opróżniona strona po „Dalej”, nasłuch od wczytania modułu, błąd blokady, brak pytania „Opuścić stronę?”, drogi bez zmian.
 - `tests/unit/ui-intent-auth-integration.test.mjs`: zamykana strona nie pokazuje przy blokadzie własnego ekranu logowania.
 - `tests/e2e/wstecz-po-wylogowaniu.spec.mjs` (8 testów, pełne Chromium z włączoną pamięcią stron, dane fikcyjne): Notatnik otwarty osobno; cała aplikacja z niezapisanym szkicem wizyty; niezapisana notatka; inne konto zalogowane w tej samej karcie zwykle, jednorazowo i przy starej stronie po limicie bezczynności (jego pacjent, sesja i szkic zostają); brak pytania „Opuścić stronę?” na stronie, na której ktoś pisał; „Wstecz” bez wylogowania.
+  Od 29.12.2026 test wychodzi ze strony dopiero wtedy, gdy skończyła ona pracę. Chromium usuwa z pamięci stronę, w której po odłożeniu wykonał się jeszcze kod (`JavaScriptExecution`); na obciążonym komputerze zdarzało się to z dwóch powodów. (1) Powłoka zaczyna oczekującą automatyczną kopię konta przy `pagehide` (`vilda_file_export.js`): w CI z czynnym tylko tym plikiem 12 z 54 prób, z każdym innym plikiem lub grupą 0 z 432. (2) Strona opuszczona zaraz po wczytaniu kończy rozruch już w pamięci: Notatnik 14 z 288, po 2 s przerwy 0 z 288. Aplikacja bez zmian: „Wstecz” wczytuje wtedy stronę od nowa.
+- `tests/e2e/wstecz-po-wylogowaniu-bez-pamieci.spec.mjs` (1 test): samodzielnego Startu z otwartą kartą pacjenta nie ma w pamięci przeglądarki — po wylogowaniu „Wstecz” pokazuje ekran logowania, sejf jest zamknięty, a danych z karty nie ma na stronie.
 - Kontrola negatywna na kodzie sprzed zmiany (`c2ff891e2`): test bez wylogowania zielony, pozostałe czerwone. Odmiany „jednorazowo” i „po limicie” są czerwone także na pierwszej wersji tej zmiany (uwagi z niezależnego przeglądu).
 - Pomiar wszystkich 23 stron po zmianie: żadna nie wraca z otwartym sejfem.
 
