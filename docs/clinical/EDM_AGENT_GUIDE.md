@@ -462,12 +462,20 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     o wiek policzony na nowo z daty urodzenia, o punkt GH ani o samą kopię
     w „Szacowanym spożyciu energii”. Poprzednia wartość zostaje w historii
     wersji. Zapis bez widocznego formularza działa według pkt 42. Wiek kostny
-    poprawiony inaczej w obu oknach to osobna, następna zmiana. O pomiar usunięty
-    w drugim oknie nie pytaj: wraca z zapisem formularza, jak dotąd.
+    poprawiony inaczej w obu oknach to osobna, następna zmiana. O pomiarze usuniętym
+    w drugim oknie mówi pkt 48.
     **Free bez zmian** (decyzja właściciela z 2026-12-28: „na koncie free nie
     będzie żadnej synchronizacji ani żadnej ochrony niczego”): nie dokładaj tam
     pytań z tego punktu ani nie usuwaj tego, co Free miało wcześniej.
     Reguła: P-BRAMA-DWA-OKNA w ALGORITHMS.md.
+48. **Ślad usunięcia pomiaru (29.12.2026, P-SLAD-USUNIECIA).** Usunięcie pomiaru
+    zapisuje w rekordzie `removedMeasurements`: identyfikator, miesiąc, wzrost,
+    masę, dzień i licznik (nieparzysty: usunięty, parzysty: wrócił). Brak pomiaru bez śladu nie jest dowodem
+    usunięcia. Pole jest dodatkowe: starsze zapisy go nie mają i nadal się czytają.
+    O usunięciu z zapisywanej wizyty rozstrzyga lekarz. Poprzednie wizyty bez zmian.
+49. **Punkt leczenia GH z innego urządzenia (29.12.2026, P-GH-PUNKT-DWA-URZADZENIA).** Dawka zmieniona albo punkt
+    dodany gdzie indziej nie znika z nowej wizyty bez wiedzy lekarza: wersję wybiera on w oknie przed zapisem.
+    Format zapisu i poprzednie wizyty bez zmian.
 
 ## 3. Reguły do brania pod uwagę
 

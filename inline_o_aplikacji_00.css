@@ -1562,7 +1562,13 @@
     transition: none;
   }
 }
+/* W dokumencie przed logowaniem pasek „Wróć” towarzyszy całej bibliografii. */
+html.vilda-dokument body.about-page {
+  height: auto;
+  min-height: 100%;
+}
 @media print {
+  .about-page .vilda-dokument-pasek,
   .about-shell .more,
   .about-shell .src-tools,
   .about-shell .show,

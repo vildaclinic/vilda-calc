@@ -9,6 +9,10 @@ Właściciel zaakceptował 29 grudnia 2026 r. projekt strony na komputer i telef
 - Dotychczasowe sekcje mają zachowane adresy. Wejście z `#zrodla` rozwija bibliografię, `#zastrzezenie` pełne zastrzeżenia, a `#rozwoj` opis rozwoju aplikacji. Jeśli nie wczyta się skrypt strony `o-aplikacji.js`, lista źródeł pozostaje dostępna. Uruchomienie całej aplikacji wymaga JavaScriptu.
 - Każde źródło ma stały numer `value`, kategorię `data-type` zgodną z wartością opcji listy tematów oraz dodatkowe słowa do wyszukiwania w `data-tags`. Podpunkty należą do pozycji nadrzędnej. Dodając pozycję, pozostaw dotychczasowe numery. Długie listy nazwisk rozdzielaj zwykłymi spacjami.
 
+## Wejście przed zalogowaniem
+
+Dokument otwarty z ekranu wejścia ma pasek „Wróć” zamiast menu. W tym trybie wspólny skrypt zmienia adresy sekcji na `#dokument-zrodla`, `#dokument-zastrzezenie` i `#dokument-rozwoj`. Strona rozwija te same sekcje, co w zwykłym widoku, również przy ponownym użyciu tego samego odnośnika.
+
 ## Dostęp offline
 
 Arkusz `inline_o_aplikacji_00.css` i skrypt `o-aplikacji.js` są częścią pakietu `runtime/visit-ui-precache`. Przeglądarka zachowuje je pod osobnymi adresami. Ta sama paczka zawiera używany przez stronę główną krój Inter w `inter-font.css`. Osobnego pobrania podczas instalacji wymaga tylko ilustracja. Po zmianie skryptu lub arkusza wykonaj `npm run podbij-wersje`, a następnie `node tools/build-visit-ui-precache.mjs --write`. Sprawdź adresy obu plików w testach pakietu i instalacji.

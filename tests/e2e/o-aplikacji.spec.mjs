@@ -85,6 +85,29 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
       await bezPrzepelnienia(main);
     });
 
+    test('wejście bez menu rozwija źródła i zastrzeżenia również po ponownym użyciu linku', async ({ page }) => {
+      const main = await otworz(page, '#dokument-zrodla');
+      const powrot = page.locator('.vilda-dokument-pasek').getByRole('button', { name: 'Wróć' });
+      await expect(powrot).toBeInViewport();
+      await expect(page.locator('.sidebar:visible, #mobileBottomDock:visible')).toHaveCount(0);
+      await pelnaBibliografia(main);
+      await expect(main.locator('#zrodla')).toBeInViewport();
+      await main.locator('#about-all').click();
+      await expect(main.locator('#sourceList')).toBeHidden();
+      await main.locator('.secondary').click();
+      await expect(page).toHaveURL(/#dokument-zrodla$/);
+      await pelnaBibliografia(main);
+      await expect(main.locator('#zrodla')).toBeInViewport();
+      await main.getByRole('link', { name: 'Przeznaczenie i zastrzeżenia', exact: true }).click();
+      await expect(page).toHaveURL(/#dokument-zastrzezenie$/);
+      await expect(main.locator('#about-restrictions')).toHaveJSProperty('open', true);
+      await page.goto('/o-aplikacji.html#dokument-rozwoj');
+      await expect(main.locator('#rozwoj')).toHaveJSProperty('open', true);
+      await expect(main.locator('#rozwoj')).toBeInViewport();
+      await expect(powrot).toBeInViewport();
+      await bezPrzepelnienia(main);
+    });
+
     test('link z regulaminu otwiera źródła, filtry można łączyć i wyczyścić', async ({ page }) => {
       const main = await otworz(page, '#zrodla');
       await expect(main.locator('#zrodla h2')).toBeInViewport();

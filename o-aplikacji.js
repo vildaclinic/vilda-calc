@@ -105,7 +105,10 @@
 
   // Obsłuż też istniejące odnośniki z regulaminu i ponowne użycie tego samego adresu.
   function reveal(hash) {
-    const target = document.getElementById(hash.slice(1));
+    // W widoku z ekranu wejścia wspólny pasek dopisuje prefiks do kotwic.
+    const id = document.documentElement.classList.contains('vilda-dokument')
+      ? hash.replace(/^#dokument-/, '') : hash.slice(1);
+    const target = document.getElementById(id);
     if (!target || !page.contains(target)) return;
     if (target === sources || target === list) {
       expanded = true;
@@ -119,8 +122,12 @@
   }
 
   page.addEventListener('click', event => {
-    const link = event.target.closest('a[href^="#"]');
-    if (link && link.hash === location.hash) reveal(link.hash);
+    const link = event.target.closest('a[href]');
+    if (link?.hash && link.href === location.href && !event.defaultPrevented &&
+        !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      reveal(link.hash);
+    }
   });
   window.addEventListener('hashchange', () => reveal(location.hash));
   if (location.hash) window.addEventListener('load', () => reveal(location.hash), { once: true });
