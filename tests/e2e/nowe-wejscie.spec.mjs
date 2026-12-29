@@ -153,6 +153,19 @@ test('wybór ekranów z adresu działa też na stronie bez własnego logowania',
   await expect(przycisk(page, 'Mam już konto')).toBeVisible({ timeout: 15_000 });
 });
 
+test('telefon: baner drugiej karty nie zasłania żadnego przycisku wejścia', async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await otworz(page, context);
+  const druga = await context.newPage();
+  await druga.setViewportSize({ width: 320, height: 640 });
+  await druga.goto('/index.html', { waitUntil: 'domcontentloaded' });
+  await expect(druga.locator('#ww-tab-guard-banner')).toBeVisible({ timeout: 15_000 });
+  await expect(przycisk(druga, 'Załóż konto')).toBeVisible({ timeout: 15_000 });
+  // Próbne kliknięcie sprawdza, że po przewinięciu nic nie leży na przycisku.
+  for (const nazwa of ['Załóż konto', 'Mam już konto', 'Korzystaj bez logowania']) await przycisk(druga, nazwa).click({ trial: true, timeout: 5_000 });
+  await druga.locator('.vilda-wejscie-stopka a').last().click({ trial: true, timeout: 5_000 });
+});
+
 test('niewczytana ilustracja znika razem z podpisem', async ({ page, context }) => {
   await context.route(/\/wejscie\//, r => r.abort());
   await otworz(page, context);
