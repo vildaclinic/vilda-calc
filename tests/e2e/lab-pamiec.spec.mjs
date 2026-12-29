@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { choosePatient, createWorkspacePatient } from '../support/gabinet-patient-fixture.mjs';
-import { shellFrame, useSavedFixturePlan, fictionalPatient } from '../support/centile-live-fixture.mjs';
-import { openVisitAnalysis, runCardAction } from '../support/gabinet-visit-navigation.mjs';
+import { createFictionalAccount, shellFrame, useSavedFixturePlan, fictionalPatient } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview, openVisitAnalysis, runCardAction } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { otworzPrzelicznik, wybierzBadanie } from '../support/lab-historia-dane.mjs';
 
@@ -69,6 +69,42 @@ test('fragment nazwy nie wybiera podobnego hormonu, inny zapis pełnej nazwy wyb
     await page.keyboard.press('Tab');
     await expect(nazwa).toHaveValue(pelna);
   }
+});
+
+test('Enter wybiera pełną nazwę albo pozycję zaznaczoną strzałkami, nigdy podobnej', async ({ page }) => {
+  await otworzPrzelicznik(page, { badanie: 'amh', szukaj: 'AMH', wartosc: '3' });
+  const nazwa = page.locator('#labSubstance');
+  const lista = page.locator('#labSubstanceDropdown');
+  for (const wpis of ['11-deoksykortykosteron', 'DOC', 'inhib', 'testosteron']) {
+    await wybierzBadanie(page, 'amh', 'AMH');
+    await nazwa.fill(wpis);
+    await nazwa.press('Enter');
+    await expect(nazwa).toHaveValue(wpis);
+    await expect(page.locator('#labSubstanceHint')).toContainText('Nie wybrano badania');
+    // Lista zostaje otwarta, żeby wskazać właściwe badanie.
+    await expect(lista).toBeVisible();
+    await page.locator('#labValue').fill('5');
+    await expect.poll(() => wynik(page)).toBe(false);
+  }
+  for (const [wpis, pelna] of [['inhibina b', 'Inhibina B'], ['AMH', /AMH/], ['estradiol', 'Estradiol (E2)']]) {
+    await nazwa.fill(wpis);
+    await nazwa.press('Enter');
+    await expect(nazwa).toHaveValue(pelna);
+    await expect(lista).toBeHidden();
+    await expect(page.locator('#labValue')).toHaveValue('');
+  }
+  // Pierwsza strzałka zaznacza pierwszą pozycję, a Enter ją wybiera.
+  await nazwa.fill('inhib');
+  await expect(lista.locator('.lab-substance-option.is-active')).toHaveCount(0);
+  await nazwa.press('ArrowDown');
+  await expect(lista.locator('.lab-substance-option.is-active')).toHaveAttribute('data-id', 'inhibin_b');
+  await nazwa.press('Enter');
+  await expect(nazwa).toHaveValue('Inhibina B');
+  // Mysz leżąca nad listą niczego nie wybiera Enterem.
+  await nazwa.fill('kort');
+  await lista.locator('.lab-substance-option:visible').first().hover();
+  await nazwa.press('Enter');
+  await expect(nazwa).toHaveValue('kort');
 });
 
 test('kliknięcie „Wyczyść” zaraz po wpisaniu nazwy działa za pierwszym razem', async ({ page }) => {
@@ -166,4 +202,47 @@ test('pakiet: wybór „Cykl / menopauza” nie przechodzi do następnej wizyty'
   // Pakiet po zmianie wizyty prosi o wyczyszczenie; dotąd wybór cyklu przetrwał także je.
   await lab.getByRole('button', { name: 'Wyczyść pakiet' }).click();
   await expect(cykl).toHaveValue('unknown', { timeout: 15_000 });
+});
+
+test('„Sprawdź pomiary” w otwartej wizycie nie kasuje ręcznej korekty wieku', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  const frame = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  // Wizyta z dawnej wersji: wiek kostny tylko w zapisie podstawowym, więc pomiar wymaga decyzji lekarza.
+  const dawna = fictionalPatient({ sex: 'F', firstName: 'Dawna', age: 11, height: 148, weight: 39 });
+  Object.assign(dawna.user, { dobISO: '2015-08-07', measuredAtISO: '2026-12-17', ageMonths: 4 });
+  const pomiar = { ageMonths: 124, ageYears: 124 / 12, height: 143.5, weight: 38 };
+  dawna.advanced.data.measurements = [pomiar];
+  dawna.growthBasic = { data: { measurements: [{ ...pomiar, boneAgeYears: 9.5 }] } };
+  const patientId = await frame.evaluate(async payload => {
+    const mode = window.VildaGrowthMode;
+    try {
+      delete window.VildaGrowthMode;
+      payload.visit = window.VildaVisitContext.create({ clinicalDateISO: '2026-12-17' });
+      return (await window.VildaVault.savePatient(payload, { dedup: false })).patientId;
+    } finally { window.VildaGrowthMode = mode; }
+  }, dawna);
+  await openPatientOverview(frame, patientId);
+  await openVisitAnalysis(frame, 'restore');
+  const wizyta = () => frame.evaluate(id => window.VildaHomeEncounter.state(id), patientId);
+  const przed = await wizyta();
+
+  await (await visibleChromeMenu(page)).locator('a[href="przelicznik-jednostek.html"]').click();
+  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  await useSavedFixturePlan(lab);
+  await wybierzBadanie(lab, 'tsh', 'TSH');
+  if (!await lab.locator('#labPatientOverride').isVisible()) await lab.locator('#labPatientToggle').click();
+  await lab.locator('#labOverrideAge').fill('2');
+
+  await page.evaluate(() => window.VildaShell.navigate('start'));
+  await frame.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Sprawdź pomiary', exact: true }).click();
+  const okno = frame.getByRole('dialog', { name: 'Sprawdź wcześniejsze pomiary', exact: true });
+  await okno.getByRole('radio', { name: 'Zachowaj tę wersję PRO bez wieku kostnego', exact: true }).check();
+  await okno.getByRole('button', { name: 'Zatwierdź pomiary', exact: true }).click();
+  await expect(okno).toHaveCount(0, { timeout: 45_000 });
+  // Aplikacja wczytała tę samą wizytę od nowa, ale jej nie zakończyła.
+  await expect.poll(async () => { const s = await wizyta(); return !s.busy && s.openedAtISO !== przed.openedAtISO; }, { timeout: 45_000 }).toBe(true);
+  expect(await wizyta()).toMatchObject({ mode: 'edit', visitId: przed.visitId });
+  await page.evaluate(() => window.VildaShell.navigate('lab'));
+  await expect(lab.locator('#labOverrideAge')).toBeVisible();
+  await expect(lab.locator('#labOverrideAge')).toHaveValue('2');
 });
