@@ -26,8 +26,8 @@ async function source(browser, options) {
     await page.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault.isUnlocked() && window.VildaGrowthMode?.free());
     return await page.evaluate(async ({ recoveryKey, PATIENT }) => {
       const vault = window.VildaVault;
-      await vault.savePatient({ name: PATIENT, user: { firstName: 'Fikcyjna', lastName: 'Karta', age: 8, sex: 'F', weight: 26 } });
-      return { recoveryKey, file: JSON.stringify(await vault.exportVaultBackup()), otherKey: window.VildaCrypto.generateRecoveryKey() };
+      const { patientId } = await vault.savePatient({ name: PATIENT, user: { firstName: 'Fikcyjna', lastName: 'Karta', age: 8, sex: 'F', weight: 26 } });
+      return { recoveryKey, patient: JSON.stringify(await vault.exportPatientEnvelope(patientId)), file: JSON.stringify(await vault.exportVaultBackup()), otherKey: window.VildaCrypto.generateRecoveryKey() };
     }, { recoveryKey, PATIENT });
   } finally { await context.close(); }
 }
@@ -125,4 +125,19 @@ test('nieudane ustawienie hasła nie wygląda na nieudane odtworzenie i daje si�
   await expect(screen).toContainText('Nowe hasło jest ustawione');
   expect(await users(page)).toBe(1);
   expect(await login(page)).toEqual({ old: false, new: true, patients: 1 });
+});
+
+test('niewłaściwy plik na ekranie odtwarzania konta: zdania bez nazwy produktu, konto nie powstaje', async ({ page, browser, baseURL }) => {
+  const { patient } = await source(browser, { baseURL, serviceWorkers: 'block' });
+  await start(page);
+  await page.getByRole('button', { name: /Opcje dodatkowe/ }).click();
+  await page.getByRole('button', { name: 'Odtwórz konto z pliku kopii (.wiw)' }).click();
+  const screen = page.locator('.vilda-auth-restore');
+  const choose = (name, text) => screen.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(text) });
+  await choose('obcy.txt', 'to nie jest kopia');
+  await expect(screen).toContainText('Plik nie wygląda na kopię z tej aplikacji.');
+  await choose('pacjent.wiw', patient);
+  await expect(screen).toContainText('To kopia pojedynczego pacjenta');
+  await expect(screen).not.toContainText('Plik nie wygląda na kopię');
+  expect(await users(page)).toBe(0);
 });

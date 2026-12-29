@@ -84,7 +84,6 @@
   {"wzor":"class:\"vilda-auth-brand-name\",text:\"{{etykieta}}\"","pliki":{"vilda_auth_ui.js":1}},
   {"wzor":"alt:\"{{nazwa}} \\u2014 Vilda Clinic\"","pliki":{"vilda_auth_ui.js":1}},
   {"wzor":"Klucz odzyskiwania {{etykieta}}","pliki":{"vilda_auth_ui.js":1}},
-  {"wzor":"z aplikacji {{etykieta}}.\"","pliki":{"vilda_auth_ui.js":1}},
   {"wzor":"<span class=\"chrome-brand-name\">{{etykieta}}<","zapis":"jsHtml","pliki":{"vilda_chrome.js":1}},
   {"wzor":"'subskrypcja.html':'{{planPro}}'","pliki":{"vilda_chrome.js":1}},
   {"wzor":"<div class=\"diet-pdf-brand\">{{etykieta}}<","zapis":"jsHtml","pliki":{"vilda_diet_recommendations.js":1}},
