@@ -137,6 +137,22 @@ describe('pamięć o zapisie do potwierdzonego wysłania', () => {
     }
   });
 
+  it('konto V4: koniec starej wysyłki po blokadzie i odblokowaniu nie dubluje wysyłki nowej sesji', async () => {
+    const s = strona({ epoka: true }), konce = []; await tick(100);
+    s.serwer.mockImplementation(() => new Promise(ok => { konce.push(() => ok({ action: 'uploaded' })); }));
+    s.emituj('saved', {}); await tick(4000); s.zablokuj(); s.odblokuj(); s.emituj('saved', {}); await tick(4000); expect(konce).toHaveLength(2);
+    konce[0](); await tick(10); s.emituj('saved', {}); await tick(4000); expect([konce.length, s.czeka()]).toEqual([2, true]);
+    konce[1](); await tick(10_000); expect(konce).toHaveLength(3); konce[2](); await tick(10_000); expect([konce.length, s.czeka()]).toEqual([3, false]);
+  });
+
+  it('konto V4: błąd wysyłki po wyłączeniu przełącznika w innej karcie nie zatrzymuje następnych zapisów', async () => {
+    const s = strona({ epoka: true }); let blad; await tick(100);
+    s.serwer.mockImplementationOnce(() => new Promise((_, nie) => { blad = nie; })); s.emituj('saved', {}); await tick(4000);
+    s.win.localStorage.removeItem('vilda-sync-enabled-v1'); blad(Error('offline')); await tick(10);
+    s.win.localStorage.setItem('vilda-sync-enabled-v1', 'true'); s.emituj('saved', {}); await tick(10_000);
+    expect([s.serwer.mock.calls.length, s.czeka()]).toEqual([2, false]);
+  });
+
   it('synchronizacja dołączona po zmianie wysyła ją także wtedy, gdy pierwsze pobranie się nie uda', async () => {
     const lab = strona({ plik: 'przelicznik-jednostek.html', synchronizacja: false }); await tick(10);
     lab.VildaSync.syncPull = async () => { throw Error('503'); };
