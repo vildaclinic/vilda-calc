@@ -346,6 +346,7 @@ describe('znacznik okna odrzucenia i komunikat', () => {
     otworz(k); zapisz(k);
     await vi.waitFor(() => expect([k.bladOkna(), !!k.dialog()]).toEqual([null, false]));
     expect([K.dodanyPoZapisie(), K.komunikat(k.pid)?.rodzaj]).toEqual([true, 'info']);
+    expect(k.w.sessionStorage.getItem('vildaOtyloscDodanyWpis')).not.toContain(k.pid); // same numery wizyty i wpisów
     await k.rysuj();
     return { k, K };
   }
@@ -356,6 +357,8 @@ describe('znacznik okna odrzucenia i komunikat', () => {
     const { loadBrowserScript } = await import('../support/load-browser-script.mjs');
     loadBrowserScript('vilda_otylosc_karta_ui.js', strona);
     expect([strona.VildaOtyloscKartaUI.dodanyPoZapisie(), strona.VildaOtyloscKartaUI.komunikat(k.pid)]).toEqual([true, null]);
+    k.w.sessionStorage.setItem('vildaCurrentPatientId', 'inny-fikcyjny'); expect(K.dodanyPoZapisie()).toBe(false);
+    k.w.sessionStorage.setItem('vildaCurrentPatientId', k.pid);
     const stan = k.w.VildaHomeEncounter.state;
     k.w.VildaHomeEncounter.state = () => ({ ...stan(), visitId: V2 });
     expect(K.dodanyPoZapisie()).toBe(false);

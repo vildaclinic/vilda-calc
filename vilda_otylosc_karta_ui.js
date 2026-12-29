@@ -255,7 +255,13 @@
     return 'Dodano wpis z ' + Dz().dataPL(dateISO) + '.' + (naKoniec ? ' Na koniec zapisz wizytę jak zwykle: „Zapisz zmiany” albo „Zakończ wizytę”.' : '');
   }
 
-  // Znacznik: { patientId, visitId, wpisy, usuniete } — entryId wpisów dodanych w tej wizycie po jej ostatnim zapisie; „usuniete” wracają po „Cofnij”.
+  // Znacznik: { visitId, wpisy, usuniete } — entryId wpisów dodanych w tej wizycie po jej ostatnim zapisie; „usuniete” wracają po „Cofnij”.
+  // Numeru pacjenta nie zapisuje: jest tylko w pamięci strony, a po F5 pacjentem jest ten z karty przeglądarki.
+  var pacjentZnacznika = null;
+  function biezacyPacjent() {
+    try { return w.sessionStorage.getItem('vildaCurrentPatientId'); } catch (_e) { return null; }
+  }
+  function znacznikPacjenta(patientId) { return (pacjentZnacznika || biezacyPacjent()) === patientId; }
   function znacznik() {
     try { return JSON.parse(w.sessionStorage.getItem(ZNACZNIK) || 'null'); } catch (_e) { return null; }
   }
@@ -264,12 +270,12 @@
   }
   /** Kasuje znacznik: każdy albo tylko tego pacjenta. */
   function zdejmijZnacznik(patientId) {
-    var z = znacznik();
-    if (patientId && (!z || z.patientId !== patientId)) return;
+    if (patientId && !znacznikPacjenta(patientId)) return;
+    pacjentZnacznika = null;
     try { w.sessionStorage.removeItem(ZNACZNIK); } catch (_e) { /* brak pamięci karty */ }
   }
   function przeloz(patientId, entryId, skad, dokad) {
-    var z = znacznik(), i = z && z.patientId === patientId ? z[skad].indexOf(entryId) : -1;
+    var z = znacznik(), i = z && znacznikPacjenta(patientId) ? z[skad].indexOf(entryId) : -1;
     if (i < 0) return;
     z[dokad].push(z[skad].splice(i, 1)[0]);
     zapiszZnacznik(z);
@@ -287,19 +293,20 @@
     zapamietaj(o.patientId, 'info', komunikatPoDodaniu(o.dateISO, o.naKoniec));
     if (!s || (s.mode !== 'new' && s.mode !== 'edit') || !s.visitId) return;
     var z = znacznik();
-    if (!z || z.patientId !== o.patientId || z.visitId !== s.visitId) z = { patientId: o.patientId, visitId: s.visitId, wpisy: [], usuniete: [] };
+    if (!z || z.visitId !== s.visitId) z = { visitId: s.visitId, wpisy: [], usuniete: [] };
     z.wpisy.push(o.entryId);
+    pacjentZnacznika = o.patientId;
     zapiszZnacznik(z);
   }
 
   /** Okno odrzucenia zmian (vilda_unsaved_guard.js, także w ramkach): czy w tej otwartej wizycie dodano wpis po jej ostatnim zapisie. */
   function dodanyPoZapisie() {
-    var z = znacznik(), s;
+    var z = znacznik(), pacjent = biezacyPacjent(), s;
     if (!z || !z.visitId || !z.wpisy.length) return false;
     if (w.VildaVault) obserwuj(w.VildaVault);
     try {
-      if (w.sessionStorage.getItem('vildaCurrentPatientId') !== z.patientId) return false;
-      s = w.VildaHomeEncounter ? w.VildaHomeEncounter.state(z.patientId) : w.VildaVisitContext && w.VildaVisitContext.homeEncounterState();
+      if (!pacjent || (pacjentZnacznika && pacjentZnacznika !== pacjent)) return false;
+      s = w.VildaHomeEncounter ? w.VildaHomeEncounter.state(pacjent) : w.VildaVisitContext && w.VildaVisitContext.homeEncounterState();
     } catch (_e) { return false; }
     return !!s && (s.mode === 'new' || s.mode === 'edit') && s.visitId === z.visitId;
   }
