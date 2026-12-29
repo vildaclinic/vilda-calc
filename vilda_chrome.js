@@ -3184,8 +3184,8 @@ function ye(){if(!Y){Y=!0,Qe();try{var e=o.getElementById("vildaProBadge");e&&ty
   if(doc.readyState==="loading")doc.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
 })(typeof window!=="undefined"?window:null);
 
-/* Prosty widok dokumentu: regulamin, polityka, zrodla, instrukcja i kontakt otwarte z ekranow wejscia („#dokument”, takze
-   „#dokument-kotwica”). Bez menu aplikacji, bo osoba nie jest jeszcze zalogowana. Bez tej kotwicy nic sie nie zmienia. */
+/* Prosty widok dokumentu: regulamin, polityka, zrodla, instrukcja i kontakt otwarte z ekranow wejscia ("#dokument", takze
+   "#dokument-kotwica"). Bez menu aplikacji, bo osoba nie jest jeszcze zalogowana. Bez tej kotwicy nic sie nie zmienia. */
 (function (w) {
   "use strict";
   if (!w || !w.document || !w.location) return;

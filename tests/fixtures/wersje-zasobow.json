@@ -1293,11 +1293,11 @@
  },
  "vilda_chrome.css": {
   "v": 77,
-  "sha256": "5b2e067109faa8d4c4bfab2f916a677c86f6a7e4e6bb988f6238c44a4fb04a1f"
+  "sha256": "58e215b9e686db4e5df684e1ad73b5a85c9be1d0900dafce6cc54fa41a11b0e3"
  },
  "vilda_chrome.js": {
   "v": 494,
-  "sha256": "efedf37d87e431c0fdcc3e2575c8f74ee223ff2c70db92d13cb90dbb04004e25"
+  "sha256": "612ac1aca7f1f659817a23f04c594e7ab8877577bfdd67314ccf9d83a316ccd0"
  },
  "vilda_clear_recovery.js": {
   "v": 2,
@@ -2385,7 +2385,7 @@
  },
  "vilda_wejscie.css": {
   "v": 4,
-  "sha256": "65c7f7c87d2129c618d596e84173b889c799835b746168d191bbd54f10ed0d3c"
+  "sha256": "5be3fd7b113f87c12a6184ba3f276491df30cf1e66c7d6b71998c8526fc70298"
  },
  "vilda_wejscie.js": {
   "v": 4,

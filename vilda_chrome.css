@@ -3899,7 +3899,7 @@ html.vilda-dokument :is(body > header, .sidebar, .decor-sidebar, #mobileBottomDo
 
 html.vilda-dokument .desktop-layout {
   display: block !important;
-  max-width: 960px;
+  max-width: var(--container-max-width);
   margin: 0 auto;
   padding-top: 0 !important
 }
@@ -3911,12 +3911,12 @@ html.vilda-dokument body {
 .vilda-dokument-pasek {
   position: sticky;
   top: 0;
-  z-index: 50;
+  z-index: var(--z-header-chrome);
   display: flex;
   align-items: center;
   gap: var(--space-10px);
   padding: max(var(--space-10px), env(safe-area-inset-top)) var(--space-20px) var(--space-10px);
-  border-bottom: 1px solid #dfeaea;
+  border-bottom: var(--border-hairline) solid #dfeaea;
   background: #fff;
   color: #10313f
 }
@@ -3926,7 +3926,7 @@ html.vilda-dokument body {
   min-height: 44px;
   margin: 0 0 0 auto !important;
   padding: 0 var(--space-20px);
-  border: 1px solid #007b7d !important;
+  border: var(--border-hairline) solid #007b7d !important;
   box-shadow: none !important;
   color: #007b7d !important;
   font: inherit;

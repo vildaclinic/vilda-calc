@@ -76,7 +76,7 @@ test('ten sam dokument otwarty zwyczajnie ma menu aplikacji jak dotąd', async (
   await expect(page.locator('.vilda-dokument-pasek')).toHaveCount(0);
 });
 
-for (const width of [320, 360, 390]) {
+for (const width of [320, 360, 380, 381, 390]) {
   test(`telefon ${width} px: nazwa nie zachodzi na zakładki, nic nie wystaje w bok`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
     const wynik = await page.evaluate(() => {
