@@ -16251,7 +16251,7 @@ w `tools/wiek-kostny-zapis-vault.fragment.txt`. Blok natywny bez zmian.
 
 **Poza zakresem.** Bez zmian zostają:
 - punkt GH zmieniony na innym urządzeniu (dawka, wiek kostny, nowy punkt):
-  zapis ze starszej kopii cofa bez pytania. O wzrost i masę poprzedniej
+  od 29.12.2026 w PRO pyta o niego okno (P-GH-PUNKT-DWA-URZADZENIA). O wzrost i masę poprzedniej
   wizyty okno w PRO pyta od 2026-12-23 (P-BRAMA-WIEK-DZIEN), ale nie wtedy, gdy
   jej pomiar jest punktem leczenia GH (P-WIEK-KOSTNY-ODCZYT, „Poza zakresem”);
 - wiek kostny usunięty gdzie indziej w nowej wizycie, a nie w tej, z której
@@ -16289,6 +16289,75 @@ okna, granice, warstwa sejfu), `tests/unit/pro-historia-wiek-kostny.test.mjs` (�
 W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
+
+### P-GH-PUNKT-DWA-URZADZENIA — dawka i punkt leczenia GH zmienione na innym urządzeniu (29.12.2026)
+
+**Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj poprawkę dawki”. Następna
+wizyta jest już otwarta na jednym urządzeniu, a na drugim lekarz zmienia dawkę
+w punkcie leczenia GH albo dodaje punkt. Brama zapisu porównywała tylko pomiary.
+Zapis otwartej wizyty zastępował więc całą listę punktów starszą: nowa dawka
+cofała się, a dodany punkt znikał, bez słowa.
+
+**Zasada.** Zapis nowej wizyty porównuje punkty leczenia GH po identyfikatorze
+i pyta istniejącym oknem „Ktoś inny zmienił ten rekord po wczytaniu danych”:
+„punkt leczenia GH zmieniony gdzie indziej” (dawka w bazie i w formularzu)
+albo „dodany gdzie indziej”. „Przyjmij dane z bazy” bierze punkt z bazy; otwarty
+formularz dostaje go od razu. „Zapisz to, co w formularzu” zostawia listę
+z formularza. Poprzednia wizyta zachowuje wtedy swoją dawkę.
+
+**Punkt zmieniony w obu miejscach.** Dawka, masa, wzrost, preparat i program idą
+zawsze razem, bo dawka na kilogram należy do tej masy i tego preparatu: zostaje jedna
+wersja, wybrana. Wiek kostny i wynik IGF-1 to osobne wyniki. Gdy tutaj zmieniono
+tylko taki wynik, a gdzie indziej tylko dawkę, „Przyjmij dane z bazy” zostawia obie
+zmiany, a okno podaje cały wynik. Dwa osobne punkty z tego samego miesiąca wieku
+wpisane w obu miejscach to dwie wersje jednego: zostaje wybrana. Tak samo, gdy punkt
+przesunięto na miesiąc zajęty na drugim urządzeniu: okno pokazuje oba punkty i mówi,
+że drugi zniknie albo wróci do wersji z bazy. Miesiąc, do którego wraca, jest sprawdzany
+tak samo. Dawka przeliczona na nowo z tej samej liczby miligramów nie jest zmianą dawki,
+także w dawnym punkcie, który ma zapisaną tylko dawkę na kilogram.
+
+**Pomiar i kopie.** Pomiar poprzedniej wizyty bywa w otwartym formularzu widoczny tylko
+jako punkt GH (P-GH-NOWY-POMIAR). Gdy przyjęty punkt ma inny wiek, wzrost albo masę,
+pomiar tamtej wizyty dostaje w historii własny wiersz, taki jak przy otwarciu wizyty po
+tej zmianie. Nie znika więc z tempa wzrastania, a jego badanie wieku kostnego zostaje
+przy nim. Jeśli ten pomiar usunięto na drugim urządzeniu, okno to mówi i po przyjęciu
+pomiar nie wraca; bez odpowiedzi ten punkt zostaje jak w formularzu. Kopia punktu w „Szacowanym spożyciu
+energii” idzie za przyjętym punktem, a punkt zostaje przy swoim pomiarze także po
+scaleniu kart pacjenta na drugim urządzeniu.
+
+**Kiedy okno nie pyta:**
+- punkt zmieniono tylko w tym formularzu albo zmiana z drugiego urządzenia jest już i tutaj;
+- różni się tylko zapis liczby, puste pole albo powiązanie z pomiarem;
+- punkt usunięto w tym formularzu: to decyzja lekarza, także gdy gdzie indziej
+  zmieniono jego dawkę.
+
+Gdy strona nie może zapytać (zapis bez formularza), zapis jest odmówiony, tak jak
+przy pomiarach. Gdy okno nie da odpowiedzi, wchodzi zmiana z bazy, ale punkt
+zmieniony także tutaj zostaje z formularza.
+
+**Granice:**
+- punkt usunięty na innym urządzeniu nadal wraca bez pytania. Sam brak punktu nie
+  dowodzi usunięcia, a punkty nie mają śladu, jaki mają pomiary (P-SLAD-USUNIECIA);
+- gdy ostatnią wizytę zapisało urządzenie, które nie znało nowej dawki, okno pokazuje
+  ją jako dawkę z formularza, a dawną jako dawkę z bazy;
+- przyjęty punkt może nie pasować do kursu zmienionego tutaj (na przykład
+  Kontynuacja po dodanym Zakończeniu). Okno tego nie sprawdza; lista punktów
+  pokazuje kurs jak dotąd;
+- dawny punkt bez identyfikatora nie jest porównywany;
+- punkty leczenia otyłości i bisfosfonianów mają ten sam błąd i zostają bez zmian;
+- wersja Free bez zmian.
+
+| Dane fikcyjne: punkt „Włączenie”, 1,0 mg/d; następna wizyta otwarta wcześniej | Dotąd | Teraz |
+|---|---|---|
+| dawka zmieniona gdzie indziej na 1,4 mg/d | wraca 1,0 mg/d bez pytania | okno pyta; po „Przyjmij dane z bazy” 1,4 mg/d |
+| dodana gdzie indziej Kontynuacja 1,6 mg/d | znika bez pytania | okno pyta; po „Przyjmij dane z bazy” jest |
+| 1,4 mg/d gdzie indziej, 1,2 mg/d tutaj | zostaje 1,2 mg/d bez pytania | okno pokazuje obie dawki |
+
+**Wpływ kliniczny.** Dawka w nowej wizycie i w Karcie jest tą, którą wybrał lekarz.
+Wzory, dawki i progi bez zmian. Kod: `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`,
+treść okna w `vilda_auth_ui.js`, formularz w `vilda_data_import_export.js`.
+Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`, `tests/e2e/gh-punkt-dwa-okna.spec.mjs`.
+**Status: zasada i treść okna zaakceptowane przez właściciela 29.12.2026 („Akceptuję”).**
 
 ### P-SLAD-USUNIECIA — pomiar usunięty na innym urządzeniu nie wraca bez pytania (29.12.2026)
 
@@ -16376,6 +16445,13 @@ jest znów w rekordzie: ślad przestaje działać.
 | w bazie nowsza wizyta z urządzenia, które go nie znało | zostaje | zostaje, bez pytania |
 | usunięty, a potem wpisany ponownie | zostaje | zostaje, bez pytania |
 
+**Poprawka (29.12.2026).** Ślad dopisuje sejf przy zapisie, a formularz go nie zwraca.
+Znacznik zapisu i „Zakończ wizytę” brały to za niezapisaną zmianę: wizyta, w której
+usunięto pomiar albo przyjęto usunięcie, zapisywała się drugi raz jako ta sama wizyta
+albo zostawała otwarta. Oba porównania pomijają teraz sam ślad. Usunięty lub zmieniony
+pomiar nadal jest zmianą. Dane i obliczenia bez zmian.
+Test: `tests/e2e/slad-usuniecia-zapisana-wizyta.spec.mjs`.
+
 **Wpływ kliniczny.** Tempo wzrastania i siatka nowej wizyty nie używają
 pomiaru, który lekarz usunął i którego usunięcie potwierdził. Wzory i progi bez
 zmian. Kod: `tools/slad-usuniecia-vault.fragment.txt`, treść okna
@@ -16414,8 +16490,8 @@ poprawionym pomiarem, a usunięty w tamtej wizycie znika.
 - ostatni zapis w bazie to inna wizyta niż ta, z której otwarto formularz.
 
 **Granice:**
-- punkt GH zostaje bez zmian, także z dawką. Wzrost w punkcie poprawia się
-  przy punkcie;
+- poprawka samej wizyty nie zmienia punktu GH ani dawki. Wzrost w punkcie poprawia
+  się przy punkcie; o punkt poprawiony gdzie indziej pyta P-GH-PUNKT-DWA-URZADZENIA;
 - dawny punkt bez identyfikatora pomiaru zostaje drugim pomiarem obok wiersza,
   jak na jednym urządzeniu. Do poprawienia punktu tempo może się nie policzyć;
 - „Zapisz to, co w formularzu” zostawia w nowej wizycie wartość z punktu GH.
@@ -38130,6 +38206,18 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 **Wersje.** `vilda_auth_ui.js` 597 → 598, `vilda_chrome.js` 386 → 387 i `vilda_session_bridge.js` 295 → 296 (oba wstrzykują `vilda_auth_ui.js` z nowym `?v=`), strony ładujące te pliki, wpisy precache (append-only), `SW_VERSION` 1.1.700 → 1.1.701 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — nadane przez `npm run podbij-wersje` po scaleniu `origin/audyt` (`e099807`, po #1210). „Do decyzji”: brak. Warstwa bieżąca łańcucha dowodowego Karty (`tests/fixtures/current-auth-delta.json`) odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`; pakiet wizyt bez zmian. `vilda_vault.js` bez zmian.
 
 **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
+
+## Przejścia między stronami bez animacji (P-PRZEJSCIE-MIEDZY-STRONAMI, `style.css`, 2026-12-29)
+
+**Zmiana kliniczna: NIE (zmiana interfejsu); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; zapis, formaty danych i synchronizacja bez zmian.
+
+**Co było.** `style.css` włączał animowane przejścia między dokumentami (`@view-transition { navigation: auto }`). Gdy przeglądarka nie mogła odłożyć opuszczanej strony do pamięci („back/forward cache”), Chromium 149 po części przejść (z powłoki `app.html`, do niej z Instrukcji i Terminarza, z Instrukcji na Start) przestawało rysować nową stronę: była widoczna, ale nie dało się w nią kliknąć. Właściciel potwierdził takie zdarzenie w codziennej pracy (2026-12-29).
+
+**Co jest.** `@view-transition { navigation: none }`: strony zmieniają się bez animacji, tak jak dotąd w przeglądarkach, które jej nie znają. Przechodzenie między zakładkami wewnątrz powłoki się nie zmienia.
+
+**Ograniczenia.** Reguły wyglądu animacji i gałęzie `viewTransition` w `vilda_chrome.js` zostają nieużywane. Test wykrywa błąd w Chromium 149; nowsza wersja w Playwright może go nie wykryć. Chromium 159 błędu nie wykazywało także przed zmianą.
+
+**Walidacja.** `tests/e2e/przejscie-miedzy-stronami.spec.mjs` (4): powłoka → Instrukcja i Notatnik oraz z powrotem; strona rysuje kolejne klatki, a „Wyloguj się” działa.
 
 ## „Wstecz” po „Wyloguj się” nie otwiera bazy pacjentów (P-WSTECZ-PO-WYLOGOWANIU, SW 1.1.849, `vilda_auth_ui.js` 627, 2026-12-22)
 

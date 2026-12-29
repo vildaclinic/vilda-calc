@@ -1582,6 +1582,21 @@ function restoreAcceptedHomeIntake(saved,accepted){
   }
   return restoreAcceptedIntakeCopies(home,accepted);
 }
+// P-GH-PUNKT-DWA-URZADZENIA: accepted treatment points replace the list of the open form, as a save in the treatment
+// monitor does. Otherwise the next save would submit the former dose again.
+function restoreAcceptedGhPoints(points){
+  const list=de(points);
+  if(r.VildaGhPunkty?.zapisz){
+    if(!r.VildaGhPunkty.zapisz(list,{blad:error=>l("vilda_data_import_export:accepted-gh-points",error)}).modul)return false;
+  }else{
+    // The clearance page has no treatment list of its own.
+    if(!r.VildaPersistence?.writeModuleJSON?.("GH_THERAPY_POINTS",list,{force:true}))return false;
+    r.ghTherapyPoints=list;
+    r.document.dispatchEvent(new r.CustomEvent("vilda:therapy-points-changed",{detail:{source:"gh"}}));
+  }
+  r.refreshGHTherapyMonitor?.();
+  return JSON.stringify(r.ghTherapyPoints)===JSON.stringify(points);
+}
 function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   const receipt=committedSaveWitness;
   const current=()=>receipt&&receipt===committedSaveWitness&&receipt.scope===scope&&
@@ -1591,6 +1606,9 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   if(!current()||mergeHistoryState()!==submitted.history)return false;
   const saved=JSON.parse(receipt.payloadJSON);
   const target=new Set(result.przyjeteZBazy.map(item=>item.gdzie));
+  const points=target.delete("ghTherapyPoints")&&saved.ghTherapyPoints;
+  if(points&&(!Array.isArray(points)||JSON.stringify(r.ghTherapyPoints||[])!==submitted.points))return false;
+  if(points&&!target.size)return restoreAcceptedGhPoints(points)&&current();
   const owner=beginGrowthHistoryRestore(saved);
   let restored,recalculate=[];
   try{
@@ -1619,7 +1637,7 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   }finally{restored=commitGrowthHistoryRestore(owner)}
   // Only once both restored histories are paired again.
   recalculate.forEach(run=>run());
-  return restored&&current();
+  return restored&&(!points||restoreAcceptedGhPoints(points))&&current();
 }
 // A partial page normally carries unmounted histories from the old draft.
 // During this save's own publication the vault receipt is newer. Replace
@@ -1631,6 +1649,7 @@ function carryAcceptedHistory(draft,authority){
   if(pub.scope!==committedSaveWitness?.scope||pub.result.snapshotId!==committedSaveWitness.snapshotId||
      !saveReceiptScopeCurrent(pub.scope,pub.result)||!sameIdentifiedVisit(draft.visit,pub.payload.visit))return false;
   for(const section of accepted.sections){
+    if(section==="ghTherapyPoints"){draft.ghTherapyPoints=de(pub.payload.ghTherapyPoints);continue}
     if(section==="growthBasic"&&!freeGrowth())return false;
     if(f(section==="growthBasic"?"basicGrowthMeasurements":"advMeasurements"))continue;
     const data=pub.payload[section].data;
@@ -2232,6 +2251,8 @@ function visitArchiveKey(payload){
   delete content._pinnedState;
   delete content._contentAtISO;
   delete content._visitCorrection;
+  // P-SLAD-USUNIECIA: the vault adds the traces of deleted measurements while saving.
+  delete content.removedMeasurements;
   // P-ZAKONCZ-WIZYTE-ODCISK: the advanced growth fingerprint is a derived
   // marker of its inputs, as in keptVisitFormFacts. A recalculation after the
   // save (the visit gains its measurement date) must not count as a change.
@@ -2627,7 +2648,7 @@ if(!acceptsGrowthWrite(a)){
   O(o,"Nie można potwierdzić źródła pomiarów. Otwórz ponownie właściwą wizytę.",t,{ton:"uwaga"});return null;
 }
 const savePayloadKey=BsavePayloadKey(a);
-const submittedMergeHistory=nativeSave?{history:mergeHistoryState(),visitId:a.visit?.visitId,boneAge:de(a.advanced?.boneAgeContext)}:null;
+const submittedMergeHistory=nativeSave?{history:mergeHistoryState(),visitId:a.visit?.visitId,boneAge:de(a.advanced?.boneAgeContext),points:JSON.stringify(r.ghTherapyPoints||[])}:null;
 const collectedReadiness=getSaveReadiness(EXPLICIT_SAVE_READINESS);
 if(!collectedReadiness.ready||saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope)){O(o,saveReadinessMessage(collectedReadiness.reason||"owner-unavailable"),t,{ton:"uwaga"});return null}
 if(t.__vildaSaveFeedbackScope&&savePayloadKey!==null&&BsaveInFlight&&BsaveInFlight.payloadKey===savePayloadKey&&(!BsaveInFlight.scope||saveReceiptScopeCurrent(BsaveInFlight.scope))&&BsaveFeedbackCurrent(BsaveInFlight.options))return BsaveInFlight.promise;
@@ -2779,7 +2800,7 @@ else{
 // kolejny „Zapisz" w tej samej wizycie ani nie pytal o to samo drugi raz, ani nie
 // potraktowal ich braku w formularzu jako swiadomego skasowania. Pamiec jest zwiazana
 // z pacjentem, wiec wczytanie innego rekordu unieważnia ja sama z siebie.
-try{if(s&&Array.isArray(s.przyjeteZBazy)&&s.przyjeteZBazy.length){s.patientId!==Bb4&&(Bb4=s.patientId,Bb5=[]);s.przyjeteZBazy.forEach(function(Bb7){const Bb8=Bb7&&Bb7.gdzie?(Bb7.usuniety?"-":"")+Bb7.gdzie+"|"+String(Bb7.pomiar&&Bb7.pomiar.ageMonths):"";Bb8&&!Bb5.some(function(Bb9){return(Bb9.usuniety?"-":"")+Bb9.gdzie+"|"+String(Bb9.pomiar&&Bb9.pomiar.ageMonths)===Bb8})&&Bb5.push(Bb7)})}}catch(Bb3){l("vilda_data_import_export:saveUserData:pamiec-przyjetych",Bb3)}
+try{if(s&&Array.isArray(s.przyjeteZBazy)&&s.przyjeteZBazy.length){s.patientId!==Bb4&&(Bb4=s.patientId,Bb5=[]);s.przyjeteZBazy.forEach(function(Bb7){const Bb8=Bb7&&Bb7.gdzie?(Bb7.usuniety?"-":"")+Bb7.gdzie+"|"+String(Bb7.pomiar&&Bb7.pomiar.ageMonths):"";if(Bb7&&Bb7.gdzie==="ghTherapyPoints"){/* P-GH-PUNKT-DWA-URZADZENIA: an accepted point is known by its ID. */Bb5=Bb5.filter(function(Bb9){return Bb9.gdzie!==Bb7.gdzie||String(Bb9.pomiar.id)!==String(Bb7.pomiar.id)});Bb5.push(Bb7);return}Bb8&&!Bb5.some(function(Bb9){return(Bb9.usuniety?"-":"")+Bb9.gdzie+"|"+String(Bb9.pomiar&&Bb9.pomiar.ageMonths)===Bb8})&&Bb5.push(Bb7)})}}catch(Bb3){l("vilda_data_import_export:saveUserData:pamiec-przyjetych",Bb3)}
 
 }
 if(!(clcrRetry||acceptedHistory)||saveReceipt.referenceVerified){

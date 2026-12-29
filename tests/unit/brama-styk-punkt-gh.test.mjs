@@ -29,8 +29,10 @@ async function przebieg({ v1, naA, wB, odpowiedz, nastepna }) {
   const glowa = widok(wiersze(await d.glowa(d.b)));
   wB?.(nowa.f);
   zegar(6); await nowa.zapisz();
-  const zapisane = await d.glowa(d.b), pytanie = d.pytania.b.flat();
-  return { glowa, pytanie, zapisane, wiersze: widok(wiersze(zapisane)), pytania: pytanie.map(i => [i.rodzaj, ...widok([i.pomiar])[0]]) };
+  // O sam punkt pyta osobna zasada: P-GH-PUNKT-DWA-URZADZENIA.
+  const zapisane = await d.glowa(d.b), wszystkie = d.pytania.b.flat(), oPunkt = i => i.gdzie === 'ghTherapyPoints';
+  const pytanie = wszystkie.filter(i => !oPunkt(i)), punkty = wszystkie.filter(oPunkt).map(i => [i.rodzaj, i.pomiar.id]);
+  return { glowa, pytanie, punkty, zapisane, wiersze: widok(wiersze(zapisane)), pytania: pytanie.map(i => [i.rodzaj, ...widok([i.pomiar])[0]]) };
 }
 const DWA = [[126, 131.5, 26.5], [132, 134.9, 28]];
 
@@ -41,11 +43,13 @@ describe('Styk pytań o pomiar: poprzednia wizyta jako punkt leczenia GH', () =>
     ['dawny, bez identyfikatora', punkt(DAWNY)],
     ['razem z poprawką wzrostu', p => { p.user.height = 136; punkt({ height: 136 })(p); }],
     ['razem z poprawką wieku, punkt bez identyfikatora', p => { p.user.ageMonths = 5; punkt({ ageMonths: 5, ...DAWNY })(p); }]
-  ])('punkt GH dodany w drugim oknie zastąpił wiersz w następnej wizycie (%s): bez pytania, pomiar zostaje', async (_, naA) => {
+  ])('punkt GH dodany w drugim oknie zastąpił wiersz w następnej wizycie (%s): pytanie tylko o punkt, pomiar zostaje', async (_, naA) => {
     const x = await przebieg({ naA, nastepna: true });
     expect(x.glowa).toEqual(DWA); // W bazie jest tylko punkt.
     expect(x.pytania).toEqual([]);
     expect(x.wiersze).toEqual([...DWA, [138, 138, 29.5]]);
+    expect(x.punkty).toEqual([['dodany', 'gh-2']]);
+    expect(x.zapisane.ghTherapyPoints.map(p => p.id)).toEqual(['gh-1', 'gh-2']);
   });
 
   it('pomiar usunięty obok punktu GH, który był tam już wcześniej: okno pyta (P-SLAD-USUNIECIA)', async () => {

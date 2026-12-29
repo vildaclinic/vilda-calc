@@ -15,7 +15,8 @@ const wynikWizyty = (p, lata) => {
 };
 const punktV1 = (p, boneAge) => p.ghTherapyPoints.push({id: 'gh-2', type: 'cont', ageYears: 11, ageMonths: 6, height: 138, weight: 29.5, boneAge,
   dose: '0.8', doseUnit: 'mg', drug: 'Omnitrope 5 mg', program: 'SNP', measurementUid: 'm-visit-' + p.visit.visitId, dateISO: '2026-06-17'});
-const opis = pytania => pytania.map(p => p.map(x => [x.rodzaj, x.pomiar.ageMonths, x.pomiar.height, x.pomiar.boneAgeYears ?? null]));
+// Pytanie o sam punkt (dawka): P-GH-PUNKT-DWA-URZADZENIA.
+const opis = pytania => pytania.map(p => p.filter(x => x.gdzie !== 'ghTherapyPoints')).filter(p => p.length).map(p => p.map(x => [x.rodzaj, x.pomiar.ageMonths, x.pomiar.height, x.pomiar.boneAgeYears ?? null]));
 
 describe('jedno urzadzenie: najpozniej zapisana wizyta nie jest ta, z ktorej otwarto formularz', () => {
   // Nowa wizyta z ostatniej (V1 albo V2), choc na czele rekordu stoi inna, starsza trescia.
@@ -94,6 +95,7 @@ describe('wiek kostny punktu GH poprzedniej wizyty poprawiony w formularzu nowej
     const r = await dwieStrony({start: p => { wynikWizyty(p, 9); punktV1(p, 9); }, odpowiedz,
       naA: p => { p.ghTherapyPoints[0].dose = '0.9'; }, naB: f => { f.ghTherapyPoints[1].boneAge = 10; }});
     expect(r.pytania).toEqual([]);
+    expect(r.g.ghTherapyPoints[0].dose).toBe('0.9'); // Dawka: P-GH-PUNKT-DWA-URZADZENIA.
     expect(odczyt(r.g)).toEqual([10]);
   });
   it('lekarz na B wpisuje 9, na A wizyta dostaje 9,5: wlasna wartosc wygrywa (K3)', async () => {
