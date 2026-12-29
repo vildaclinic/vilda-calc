@@ -7384,12 +7384,17 @@ function conflictMeasurement(row, other) {
 function conflictPoint(point, ...others) {
   const number = value => value == null || value === "" ? null : Number(String(value).replace(",", "."));
   const text = value => String(value).replace(".", ","), other = others[0], differs = key => !other || others.concat(point).some((row, _, all) => number(row[key]) !== number(all[0][key]));
-  const written = i.VildaGhDawka?.opisDawkiPunktu?.(point), dose = written && written.dawka !== "—" ? written.dawka + (written.naKg ? " (" + written.naKg + ")" : "")
-    : number(point.dose) === null ? "brak" : (() => {
-      // The clearance page does not load the dose module.
-      const kg = number(point.dose).toFixed(3).replace(".", ",") + " " + (point.doseUnit || "mg/kg/d"), daily = number(point.doseAbs), weekly = /tydz/.test(point.doseUnit || "");
-      return daily === null ? kg : (weekly ? daily * 7 : daily).toFixed(2).replace(".", ",") + (weekly ? " mg/tydz" : " mg/d") + " (" + kg + ")";
-    })();
+  const doseOf = (row, exact) => {
+    const written = i.VildaGhDawka?.opisDawkiPunktu?.(row), daily = number(row.doseAbs), kg = number(row.dose), weekly = /tydz/.test(row.doseUnit || "");
+    if (!exact && written && written.dawka !== "—") return written.dawka + (written.naKg ? " (" + written.naKg + ")" : "");
+    if (kg === null) return "brak";
+    // The clearance page does not load the dose module.
+    const perKg = kg.toFixed(exact ? 5 : 3).replace(".", ",") + " " + (row.doseUnit || "mg/kg/d");
+    return daily === null ? perKg : (weekly ? daily * 7 : daily).toFixed(exact ? 3 : 2).replace(".", ",") + (weekly ? " mg/tydz" : " mg/d") + " (" + perKg + ")";
+  };
+  // Doses that differ less than the usual rounding shows are written in full.
+  const amount = row => number(row.doseAbs) ?? number(row.dose), close = others.some(row => doseOf(row) === doseOf(point) && Math.abs(amount(row) - amount(point)) > 1e-9);
+  const dose = doseOf(point, close);
   const kind = {start: "Włączenie leczenia", continue: "Kontynuacja leczenia", end: "Zakończenie leczenia"}[point.type] || "punkt leczenia";
   const own = (key, label, unit) => !differs(key) ? [] : number(point[key]) !== null ? [label + " " + text(point[key]) + unit] : other ? ["bez: " + label] : [];
   const days = number(point.igf1DaysSinceDose), igf = number(point.igf1) === null ? "bez: IGF-1" : "IGF-1 " + text(point.igf1) + (point.igf1Unit ? " " + point.igf1Unit : "") +
@@ -7401,16 +7406,19 @@ function conflictPoint(point, ...others) {
 }
 function conflictPointDetails(item) {
   // The form has another point in the same month of age: only one of the two can stay.
-  const {pomiar, wZapisie, punktWBazie, kolizja} = item, clash = kolizja && kolizja.wFormularzu;
-  const other = clash ? "\nW formularzu w tym samym miesiącu jest inny punkt: " + conflictPoint(clash) : "";
-  const accepted = !clash ? "" : kolizja.wBazie ? " Tamten wróci do wersji z bazy: " + conflictPoint(kolizja.wBazie) + "." : " Tamten zniknie.";
+  const {pomiar, wZapisie, punktWBazie, kolizja = []} = item, many = kolizja.length > 1;
+  const other = kolizja.map(({wFormularzu}, index) => "\nW formularzu " + (index ? "jest też punkt, z którym by się zbiegł" : "w tym samym miesiącu jest inny punkt") + ": " + conflictPoint(wFormularzu)).join("");
+  const accepted = kolizja.map(({wBazie}, index) => (many ? index ? " Drugi" : " Pierwszy z nich" : " Tamten") +
+    (wBazie ? " wróci do wersji z bazy: " + conflictPoint(wBazie) + "." : " zniknie.")).join("");
+  // The previous visit's measurement, seen in the form only through this point, was deleted elsewhere.
+  const lost = item.usunietyPomiar ? "\nNa innym urządzeniu usunięto pomiar poprzedniej wizyty: " + conflictMeasurement(item.usunietyPomiar) + ". Po „Przyjmij dane z bazy” zniknie także tutaj." : "";
   if (!wZapisie) return conflictPoint(pomiar) + other +
-    "\nPo „Przyjmij dane z bazy” ten punkt zostanie." + accepted + "\nPo „Zapisz to, co w formularzu” nie będzie go w zapisanej wizycie.";
+    "\nPo „Przyjmij dane z bazy” ten punkt zostanie." + accepted + "\nPo „Zapisz to, co w formularzu” nie będzie go w zapisanej wizycie." + lost;
   // Another value of the same point was changed here: accepting keeps it, so the result is named in full.
   const base = punktWBazie || pomiar;
   return ["", "W bazie: " + conflictPoint(base, wZapisie), "W formularzu: " + conflictPoint(wZapisie, base) + other,
     "Po „Przyjmij dane z bazy” zostanie" + (punktWBazie ? ": " + conflictPoint(pomiar, base, wZapisie) : " punkt z bazy.") + accepted,
-    "Po „Zapisz to, co w formularzu” zostanie punkt z formularza."].join("\n");
+    "Po „Zapisz to, co w formularzu” zostanie punkt z formularza."].join("\n") + lost;
 }
 function conflictDetails(item) {
   const table = item?.gdzie === "growthBasic" ? " (wzrastanie, tryb podstawowy)" : " (wzrastanie, tryb zaawansowany)";
@@ -7477,7 +7485,7 @@ function Gh4(t,drugi){var a=t&&typeof t=="object"?t:{},n=[],r=Le(conflictMonths(
 // dochodzi, a pomiar POPRAWIONY gdzie indziej zastapi wersje z formularza — wiec przy
 // nim pokazujemy obie wartosci, zeby lekarz wiedzial, co komu ustepuje. Tak samo, gdy pomiar
 // pokazuje w formularzu tylko punkt GH z innym wiekiem kostnym (wPunkcie).
-function Gh1(t){return t?.gdzie==="ghTherapyPoints"?"punkt leczenia GH "+(t.wObu?"zmieniony w obu miejscach":t.wZapisie?"zmieniony gdzie indziej":"dodany gdzie indziej")+":"+(t.wZapisie?"":" ")+conflictPointDetails(t):t?.wBazie?"poprawiony w obu miejscach "+conflictDetails(t):(t&&(t.rodzaj==="zmieniony"||t.punktWFormularzu||GhBa(t.wPunkcie)!==null)?"poprawiony":t?.rodzaj==="usuniety"?"usunięty":"dopisany")+" gdzie indziej: "+conflictDetails(t)}
+function Gh1(t){return t?.gdzie==="ghTherapyPoints"?"punkt leczenia GH "+(!t.wZapisie?"dodany gdzie indziej":t.wObu?"zmieniony w obu miejscach":"zmieniony gdzie indziej")+":"+(t.wZapisie?"":" ")+conflictPointDetails(t):t?.wBazie?"poprawiony w obu miejscach "+conflictDetails(t):(t&&(t.rodzaj==="zmieniony"||t.punktWFormularzu||GhBa(t.wPunkcie)!==null)?"poprawiony":t?.rodzaj==="usuniety"?"usunięty":"dopisany")+" gdzie indziej: "+conflictDetails(t)}
 /* P-BRAMA-WIEK-DZIEN: zapis wizyty rusza tez z okna nad formularzem (notatka, wynik, leczenie, zmiana pacjenta, zamykanie
    karty). Pytanie dolaczone do strony lezaloby pod takim oknem, wiec staje nad nim jako okno modalne (Gh_nad). Klawisze
    zostaja wtedy w pytaniu, bo edytor notatki sam lapie Tab i Escape; Escape znaczy tu „Anuluj zapis”. Zdarzenie

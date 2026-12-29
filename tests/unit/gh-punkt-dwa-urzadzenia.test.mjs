@@ -14,12 +14,12 @@ const H = loadBrowserScript('vilda_vault.js', { VildaGrowthMode: { pro: () => tr
 const tempo = p => H.tempoMeasurements(p).map(m => [m.ageMonths, m.height, m.weight]);
 const dawki = p => lista(p).map(x => [x.id, x.dose]);
 
-async function przebieg(naA, naB, { odp = 'scal', plan = 'pro', v1, przed } = {}) {
+async function przebieg(naA, naB, { odp = 'scal', plan = 'pro', v1, przed, naUrzadzeniuA } = {}) {
   const d = await dwaUrzadzenia(v1, plan);
   if (odp === null) d.b.setSaveConflictResolver(null); else d.odpowiadaj(odp);
   zegar(2); const nowa = await d.otworzNowa(d.b);
   przed?.(nowa);
-  zegar(3); if (naA) await d.popraw(d.a, naA); await d.sync(d.a, d.b);
+  zegar(3); if (naA) await d.popraw(d.a, naA); await naUrzadzeniuA?.(d); await d.sync(d.a, d.b);
   naB?.(nowa.f);
   zegar(4); const wynik = await nowa.zapisz();
   const glowa = await d.glowa(d.b);
@@ -133,7 +133,7 @@ describe('P-GH-PUNKT-DWA-URZADZENIA • brama zapisu', () => {
     const B = [p => { lista(p).push(punkt('gh-9', 5, '1.0')); }, f => { lista(f)[1].ageMonths = 5; }];
     it('punkt przesunięty gdzie indziej na miesiąc punktu dodanego tutaj: zostaje wybrany', async () => {
       const x = await przebieg(...A, { v1: dwa });
-      expect(x.d.pytania.b[0].map(i => [i.pomiar.id, i.kolizja.wFormularzu.id, i.kolizja.wBazie])).toEqual([['gh-2', 'gh-5', null]]);
+      expect(x.d.pytania.b[0].map(i => [i.pomiar.id, i.kolizja[0].wFormularzu.id, i.kolizja[0].wBazie])).toEqual([['gh-2', 'gh-5', null]]);
       expect(miesiace(x)).toEqual([['gh-1', 0, '0.8'], ['gh-2', 5, '0.9']]);
       await koniec();
       expect(miesiace(await przebieg(...A, { v1: dwa, odp: 'nadpisz' }))).toEqual([['gh-1', 0, '0.8'], ['gh-2', 3, '0.9'], ['gh-5', 5, '1.2']]);
@@ -142,7 +142,15 @@ describe('P-GH-PUNKT-DWA-URZADZENIA • brama zapisu', () => {
     });
     it('punkt dodany gdzie indziej w miesiącu, na który tutaj przesunięto inny: ten wraca do wersji z bazy', async () => {
       const x = await przebieg(...B, { v1: dwa });
-      expect(x.d.pytania.b[0].map(i => [i.pomiar.id, i.kolizja.wFormularzu.id, i.kolizja.wBazie.ageMonths])).toEqual([['gh-9', 'gh-2', 3]]);
+      expect(x.d.pytania.b[0].map(i => [i.pomiar.id, i.kolizja[0].wFormularzu.id, i.kolizja[0].wBazie.ageMonths])).toEqual([['gh-9', 'gh-2', 3]]);
+      expect(miesiace(x)).toEqual([['gh-1', 0, '0.8'], ['gh-2', 3, '0.9'], ['gh-9', 5, '1.0']]);
+    });
+    it.each([
+      ['punkt wracający do wersji z bazy', () => {}, [['gh-9', ['gh-2', 'gh-5']]]],
+      ['ten sam punkt z wynikiem IGF-1 z drugiego urządzenia', p => { lista(p)[1].igf1 = 300; }, [['gh-2', ['gh-5']], ['gh-9', []]]],
+    ])('%s trafia na miesiąc punktu dodanego tutaj: okno nazywa oba, dwóch dawek w miesiącu nie ma', async (_, naA, kolizje) => {
+      const x = await przebieg(p => { naA(p); B[0](p); }, f => { B[1](f); lista(f).push(punkt('gh-5', 3, '1.2')); }, { v1: dwa });
+      expect(x.d.pytania.b[0].map(i => [i.pomiar.id, (i.kolizja || []).map(k => k.wFormularzu.id)])).toEqual(kolizje);
       expect(miesiace(x)).toEqual([['gh-1', 0, '0.8'], ['gh-2', 3, '0.9'], ['gh-9', 5, '1.0']]);
     });
   });
@@ -161,6 +169,49 @@ describe('P-GH-PUNKT-DWA-URZADZENIA • brama zapisu', () => {
     // Otwarty formularz dostaje ten sam wiersz.
     expect(x.wynik.przyjeteZBazy.map(w => w.gdzie).sort()).toEqual(['advanced', GH]);
   });
+  const gh2 = p => { lista(p).push(punkt('gh-2', 6, '0.9')); };
+  it.each([
+    ['od razu', false], ['w następnej wizycie', true],
+  ])('pomiar poprzedniej wizyty usunięty na drugim urządzeniu (%s): okno o tym mówi, a po przyjęciu pomiar nie wraca', async (_, nastepna) => {
+    const naA = async d => {
+      await d.popraw(d.a, p => { lista(p)[1].ageMonths = 3; });
+      let uid = 'm-visit-' + (await d.ostatnia(d.a)).payload.visit.visitId, current = true;
+      if (nastepna) {
+        const n = await d.otworzNowa(d.a);
+        Object.assign(n.f.visit, { clinicalDateISO: '2026-07-20' }); Object.assign(n.f.user, { measuredAtISO: '2026-07-20', ageMonths: 7, height: 138.6 });
+        await n.zapisz(); current = false;
+        uid = (await d.glowa(d.a)).advanced.data.measurements.find(w => w.ageMonths === 138).uid;
+      }
+      const dateISO = current ? '2026-06-17' : (await d.glowa(d.a)).advanced.data.measurements.find(w => w.uid === uid).dateISO || null;
+      await d.a.deleteMeasurementRow(d.patientId, { key: '138|138.00|29.50', uid, dateISO, ...(current && { current }) });
+      expect(tempo(await d.glowa(d.a)).filter(m => m[0] === 138)).toEqual([]);
+    };
+    const x = await przebieg(null, null, { v1: gh2, naUrzadzeniuA: naA });
+    expect(x.d.pytania.b[0].find(i => i.usunietyPomiar)?.usunietyPomiar).toMatchObject({ ageMonths: 138, height: 138, weight: 29.5 });
+    expect(tempo(x.glowa).filter(m => m[0] === 138)).toEqual([]);
+    expect(x.glowa.removedMeasurements.map(t => t.step)).toEqual([1]);
+    await koniec();
+    // Bez odpowiedzi zostaje to, co widać w formularzu.
+    expect(tempo((await przebieg(null, null, { v1: gh2, naUrzadzeniuA: naA, odp: null })).glowa)).toContainEqual([138, 138, 29.5]);
+  });
+  it('poprzednia wizyta bez wzrostu i masy w bazie: pusty wiersz nie powstaje', async () => {
+    const x = await przebieg(p => { Object.assign(p.user, { height: null, weight: null }); lista(p)[1].dose = '1.1'; }, null, { v1: gh2 });
+    expect(x.glowa.advanced.data.measurements.every(w => w.height || w.weight)).toBe(true);
+  });
+  it.each([['zmieniony', 8.5], ['skasowany', null]])('wiek kostny punktu %s gdzie indziej: badanie poprzedniej wizyty zostaje przy jej pomiarze', async (_, boneAge) => {
+    const v1 = p => {
+      gh2(p); lista(p)[1].boneAge = 9.5;
+      const c = { version: 1, current: { years: 9.5, atAgeMonths: 138, dateISO: p.visit.clinicalDateISO, source: 'measured' }, last: null };
+      Object.assign(p.advanced, { boneAgeYears: 9.5, boneAgeContext: c });
+      Object.assign(p.advanced.data, { boneAgeContext: JSON.parse(JSON.stringify(c)), boneAgeMonths: 114 });
+    };
+    const x = await przebieg(p => { lista(p)[1].boneAge = boneAge; }, null, { v1 });
+    expect(H.tempoMeasurements(x.glowa).filter(m => m.ageMonths === 138).map(m => [m.height, m.boneAgeYears])).toEqual([[138, 9.5]]);
+  });
+  it('wzrost punktu zmieniony w obu miejscach: po przyjęciu pomiar poprzedniej wizyty zostaje', async () => {
+    const x = await przebieg(p => { lista(p)[1].height = 135; }, f => { lista(f)[1].height = 138.4; }, { v1: gh2 });
+    expect(tempo(x.glowa)).toContainEqual([138, 138, 29.5]);
+  });
   it('sama dawka: pomiar poprzedniej wizyty nie dostaje drugiego wiersza', async () => {
     const x = await przebieg(p => { lista(p)[1].dose = '1.1'; }, null, { v1: p => { lista(p).push(punkt('gh-2', 6, '0.9')); } });
     expect(x.wynik.przyjeteZBazy.map(w => w.gdzie)).toEqual([GH]);
@@ -175,6 +226,22 @@ describe('P-GH-PUNKT-DWA-URZADZENIA • brama zapisu', () => {
     await koniec();
     const zWierszem = p => { v1(p); p.advanced.data.measurements.push({ ageMonths: 129, ageYears: 10.75, height: 133, weight: 27 }); };
     expect(spozycie(await przebieg(naA, null, { v1: zWierszem }))).toEqual([[133, 27, null]]);
+  });
+  // Kalkulator zapisuje dawkę ze śladem zaokrąglenia, a „Edytuj punkt” liczy ją na nowo z wpisanej liczby.
+  it.each([
+    ['ślad zaokrąglenia', 0.7000000000000001, 0.7000000000000001 / 28],
+    ['dawny punkt z dawką na kilogram do trzech miejsc', 0.35, 0.013],
+  ])('%s nie jest zmianą dawki', async (_, doseAbs, dose) => {
+    const v1 = p => { Object.assign(lista(p)[0], { doseAbs, dose, weight: 28 }); };
+    const odNowa = (mg, pola) => p => { Object.assign(lista(p)[0], { doseAbs: mg, dose: mg / 28, ...pola }); };
+    const mg = Math.round(doseAbs * 100) / 100, wynik = x => [lista(x.glowa)[0].doseAbs, lista(x.glowa)[0].boneAge];
+    expect((await przebieg(odNowa(mg), null, { v1 })).pytania).toEqual([]);
+    await koniec();
+    const x = await przebieg(odNowa(mg, { boneAge: 10 }), odNowa(0.9), { v1 });
+    expect(wynik(x)).toEqual([0.9, 10]);
+    expect(x.d.pytania.b[0][0].wObu).toBeUndefined();
+    await koniec();
+    expect(wynik(await przebieg(odNowa(0.9), odNowa(mg, { boneAge: 10 }), { v1 }))).toEqual([0.9, 10]);
   });
   it('granica: punkt usunięty gdzie indziej wraca bez pytania, jak dotąd', async () => {
     const x = await przebieg(p => { p.ghTherapyPoints = []; });
@@ -227,11 +294,26 @@ describe('P-GH-PUNKT-DWA-URZADZENIA • treść okna', () => {
   });
   it('dwa punkty w jednym miesiącu: okno pokazuje oba i mówi, co stanie się z drugim', () => {
     const inny = { ...p, id: 'gh-5', dose: 0.04, doseAbs: 1.2 };
-    const [t] = linie([{ gdzie: GH, rodzaj: 'dodany', wObu: true, pomiar: p, kolizja: { wFormularzu: inny, wBazie: null } }]);
+    const [t] = linie([{ gdzie: GH, rodzaj: 'dodany', wObu: true, pomiar: p, kolizja: [{ wFormularzu: inny, wBazie: null }] }]);
     expect(t).toContain('\nW formularzu w tym samym miesiącu jest inny punkt: Kontynuacja leczenia, wiek 11 lat 6 mies., dawka 1,20 mg/d');
     expect(t).toContain('ten punkt zostanie. Tamten zniknie.');
-    expect(linie([{ gdzie: GH, rodzaj: 'zmieniony', wObu: true, pomiar: { ...p, dose: 0.05 }, wZapisie: p, kolizja: { wFormularzu: inny, wBazie: { ...inny, ageMonths: 3 } } }])[0])
+    expect(linie([{ gdzie: GH, rodzaj: 'zmieniony', wObu: true, pomiar: { ...p, dose: 0.05 }, wZapisie: p, kolizja: [{ wFormularzu: inny, wBazie: { ...inny, ageMonths: 3 } }] }])[0])
       .toContain('zostanie punkt z bazy. Tamten wróci do wersji z bazy: Kontynuacja leczenia, wiek 11 lat 3 mies.');
+  });
+  it('dwa inne punkty: okno mówi osobno o każdym; dodany punkt nie jest „zmieniony w obu miejscach”', () => {
+    const drugi = { ...p, id: 'gh-2', ageMonths: 6 }, trzeci = { ...p, id: 'gh-5', ageMonths: 3 };
+    const [t] = linie([{ gdzie: GH, rodzaj: 'dodany', wObu: true, pomiar: p, kolizja: [{ wFormularzu: drugi, wBazie: { ...drugi, ageMonths: 3 } }, { wFormularzu: trzeci, wBazie: null }] }]);
+    expect(t).toMatch(/^punkt leczenia GH dodany gdzie indziej: /);
+    expect(t).toContain('jest też punkt, z którym by się zbiegł: Kontynuacja leczenia, wiek 11 lat 3 mies.');
+    expect(t).toMatch(/Pierwszy z nich wróci do wersji z bazy: .*wiek 11 lat 3 mies\..* Drugi zniknie\./);
+  });
+  it('usunięty pomiar poprzedniej wizyty jest nazwany w oknie', () => {
+    const [t] = linie([{ gdzie: GH, rodzaj: 'zmieniony', wObu: true, pomiar: { ...p, ageMonths: 3 }, wZapisie: p, usunietyPomiar: { ageMonths: 138, height: 138, weight: 29.5 } }]);
+    expect(t).toMatch(/\nNa innym urządzeniu usunięto pomiar poprzedniej wizyty: wiek 11 lat 6 mies\., wzrost 138.* Po „Przyjmij dane z bazy” zniknie także tutaj\.$/);
+  });
+  it('dawki różne dopiero na dalszym miejscu są zapisane dokładnie', () => {
+    const [t] = linie([{ gdzie: GH, rodzaj: 'zmieniony', pomiar: { ...p, doseAbs: 1.302, dose: 0.0434 }, wZapisie: { ...p, doseAbs: 1.301, dose: 0.04337 } }]);
+    expect(t).toMatch(/dawka 1,302 mg\/d .*\nW formularzu: .*dawka 1,301 mg\/d /);
   });
   it('dodany punkt i cztery punkty z innym wiekiem: każdy ma własną linię', () => {
     expect(linie([{ gdzie: GH, rodzaj: 'dodany', pomiar: p }])[0]).toBe('punkt leczenia GH dodany gdzie indziej: Kontynuacja leczenia, wiek 11 lat 6 mies., ' +
