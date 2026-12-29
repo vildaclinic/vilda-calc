@@ -2907,7 +2907,9 @@ Zlecenie właściciela z 2026-12-28.
 2. **Nazwa badania** na ekranie i badanie, którego jednostki, zakres i klucz
    idą do karty, są zawsze tym samym. Po wyjściu z pola wybieramy badanie
    tylko dla pełnej nazwy lub skrótu; fragment nazwy niczego nie wybiera, nawet
-   gdy pasuje do jednego badania. Zmiana badania czyści wartość. Bez wybranego
+   gdy pasuje do jednego badania. Zmiana badania czyści wartość. Enter działa
+   tak samo (od 2026-12-29); wybiera też pozycję zaznaczoną strzałkami, a przy
+   samym fragmencie zostawia otwartą listę. Bez wybranego
    badania wyniku nie da się przypiąć.
 3. **Data badania** w oknie przypięcia jest wymagana. Pusta nie zapisuje się
    już jako dzisiejsza.
@@ -2915,7 +2917,7 @@ Zlecenie właściciela z 2026-12-28.
 | Wejście | Oczekiwany wynik |
 |---|---|
 | wybrane AMH, wpisane „inhibina b”, od razu wartość 60 pg/mL | zapis: Inhibina B, `inhibin_b`, pg/mL |
-| wybrane AMH, wpisane „11-deoksykortykosteron” | badanie niewybrane (nie 11-deoksykortyzol) |
+| wybrane AMH, wpisane „11-deoksykortykosteron”, także z Enterem | badanie niewybrane (nie 11-deoksykortyzol) |
 | wiek poprawiony na 2 lata, koniec wizyty, ponowne otwarcie | wiek z danych pacjenta |
 | pusta data badania | „Podaj datę badania.”, brak zapisu |
 
