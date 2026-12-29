@@ -63,10 +63,12 @@ for (const [nazwa, rozmiar] of [['komputer', { width: 1366, height: 850 }], ['te
 
 test('odnośnik między dokumentami zostaje w prostym widoku i trafia do właściwego miejsca', async ({ page }) => {
   const karta = await otworzDokument(page, page.locator('.vilda-wejscie-stopka').getByRole('link', { name: 'Regulamin', exact: true }));
+  await karta.addInitScript(() => window.addEventListener('pagereveal', e => { window.__e2ePrzejscie = !!e.viewTransition; }));
   await karta.locator('main a[href*="o-aplikacji.html#dokument-zrodla"]').first().click();
   await expect(karta).toHaveURL(/o-aplikacji\.html#dokument-zrodla$/);
   await expect(karta.locator('.vilda-dokument-pasek')).toBeVisible();
   await expect(karta.locator('#zrodla')).toBeInViewport();
+  expect(await karta.evaluate(() => window.__e2ePrzejscie), 'bez animacji przejścia').toBe(false);
   expect(await ramaWidoczna(karta)).toEqual([]);
 });
 

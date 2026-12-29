@@ -3194,9 +3194,12 @@ function ye(){if(!Y){Y=!0,Qe();try{var e=o.getElementById("vildaProBadge");e&&ty
   function plik(adres) { return adres.pathname.split("/").pop(); }
   if (kotwica() === null || !STRONY.test(plik(w.location)) || w.parent !== w) return;
   d.documentElement.classList.add("vilda-dokument");
+  // Bez animacji przejscia miedzy dokumentami (@view-transition w style.css): gdy przegladarka ja przerwie, nowa strona
+  // potrafi sie nie narysowac.
+  w.addEventListener("pageswap", function (e) { if (e.viewTransition) e.viewTransition.skipTransition(); });
   function przewin() {
     var id = kotwica();
-    if (id) d.getElementById(id)?.scrollIntoView();
+    if (id) d.getElementById(id)?.scrollIntoView({ behavior: "instant" });
   }
   function wroc() {
     w.close(); // karta otwarta z ekranu wejscia; gdy przegladarka odmowi, wracamy do niego w tej samej karcie
