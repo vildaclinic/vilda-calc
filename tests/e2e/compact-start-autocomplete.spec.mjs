@@ -91,7 +91,7 @@ for (const width of [390, 1024]) {
 }
 
 test('podpowiedzi czytają kartotekę na żądanie i odrzucają wynik po blokadzie sejfu', async ({ page }) => {
-  const { ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true });
+  const { ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true, autoBackup: false });
   await page.addInitScript(() => {
     Object.defineProperty(window, 'VildaVault', {
       configurable: true,
@@ -205,7 +205,22 @@ test('podpowiedzi czytają kartotekę na żądanie i odrzucają wynik po blokadz
 });
 
 test('import kilku plików w starszym sejfie unieważnia kartotekę raz, także po częściowym błędzie', async ({ page }) => {
-  const { ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true });
+  const { ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true, autoBackup: false });
+  // Trzy sekundy po pierwszym zalogowaniu nowe konto raz dopisuje do metadanych znacznik porządków. Import, który trafi w ten
+  // zapis, jest celowo odrzucany („Kartoteka zmieniła się podczas importu”), więc zaczynamy po nim.
+  await expect.poll(() => page.evaluate(async () => {
+    const name = 'vilda_user_' + window.VildaVault.getCurrentUser().userId;
+    const db = await new Promise((resolve, reject) => {
+      const open = indexedDB.open(name);
+      open.onsuccess = () => resolve(open.result); open.onerror = () => reject(open.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const read = db.transaction('meta').objectStore('meta').get('singleton');
+        read.onsuccess = () => resolve(read.result?.clinicalScrubDoneV1 === true); read.onerror = () => reject(read.error);
+      });
+    } finally { db.close(); }
+  }), { timeout: 30_000 }).toBe(true);
   const files = await page.evaluate(async ids => {
     const vault = window.VildaVault;
     const exports = await Promise.all(ids.map(id => vault.exportPatientEnvelope(id)));
