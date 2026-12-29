@@ -18341,7 +18341,10 @@ zmian. Źródło medyczne: nie dotyczy.
 **Strażnicy.** `tests/unit/klirens-data-badania.test.mjs`, `tests/e2e/klirens-data-badania.spec.mjs` (oba testy E2E padają na
 kodzie sprzed zmiany).
 
-**Granice.** Po odświeżeniu strony w samym Klirensie wpis bez karty nie odzyskuje wizyty — starszy, osobny błąd.
+**Granice** (tak samo było przed zmianą).
+- Korekta dawnej wizyty: po zmianie masy lub wzrostu w Klirensie szkic nadal traci starą datę. Zapis ze Startu ma ją poprawną.
+- Masa lub wzrost zmienione w Klirensie następnego dnia: bez daty zostaje także ocena pokwitania z poprzedniego dnia.
+- Nowy, niezapisany pacjent ze Startu oraz odświeżenie strony przy takim wpisie: Klirens nie przejmuje wizyty — starszy, osobny błąd.
 
 ### P-ODTWORZ-WIEK — „Odtwórz zapis" liczył wiek i centyle na dziś zamiast na dzień pomiaru (SW 1.1.198, 2026-10-08, zgłoszenie właściciela)
 
