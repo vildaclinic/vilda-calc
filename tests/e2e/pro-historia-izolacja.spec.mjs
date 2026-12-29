@@ -11,6 +11,7 @@ import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomia
 import { restoreMatchingCopyVaultBaseline } from '../../tools/zgodna-kopia-vault-delta.mjs';
 import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
 import { restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
+import { restoreDeletionTraceVaultBaseline } from '../../tools/slad-usuniecia-vault-delta.mjs';
 
 test.setTimeout(150_000);
 test.beforeEach(async ({page}) => {
@@ -206,8 +207,8 @@ test.describe('Aktualizacja aplikacji, gdy wizyta z dawnym pytaniem jest otwarta
     'Jedno kliknięcie „Sprawdź pomiary” wznawia obliczenia bez pytań', async ({page}) => {
     const file = url => url.pathname.endsWith('/vilda_vault.js');
     const previous = restoreMatchingCopyVaultBaseline(
-      restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(restoreGhVisitCorrectionVaultBaseline(
-        readFileSync(new URL('../../vilda_vault.js',import.meta.url),'utf8')))))));
+      restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(restoreGhVisitCorrectionVaultBaseline(restoreDeletionTraceVaultBaseline(
+        readFileSync(new URL('../../vilda_vault.js',import.meta.url),'utf8'))))))));
     await page.route(file, route => route.fulfill({contentType:'text/javascript; charset=utf-8',body:previous}));
     const frame = await account(page);
     const id = await reportedVisit(frame);

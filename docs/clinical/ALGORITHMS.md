@@ -16242,6 +16242,77 @@ W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
+### P-SLAD-USUNIECIA — pomiar usunięty na innym urządzeniu nie wraca bez pytania (29.12.2026)
+
+**Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj szkic PR”. Następna
+wizyta jest już otwarta na jednym urządzeniu, a na drugim lekarz usuwa błędny
+pomiar. Formularz nadal go ma, więc zapis wizyty przywracał go bez słowa,
+a tempo wzrastania liczyło się z pomiaru, który lekarz skasował.
+
+**Zasada.** Usunięcie pomiaru zostawia w rekordzie pacjenta ślad: który to
+pomiar i że go usunięto. Zapis formularza, który ten pomiar nadal ma, pyta
+istniejącym oknem „Ktoś inny zmienił ten rekord po wczytaniu danych”:
+„usunięty gdzie indziej”, z wartościami pomiaru i skutkiem obu przycisków.
+„Przyjmij dane z bazy” usuwa pomiar także z zapisywanej wizyty, z jego kopią
+w „Szacowanym spożyciu energii” i z „ostatnim znanym” wiekiem kostnym, jeśli
+pochodził z niego. „Zapisz to, co w formularzu” zostawia pomiar.
+**Sam brak pomiaru w bazie nigdy nie znaczy, że go usunięto**: urządzenie,
+które zapisało wizytę, mogło go jeszcze nie znać. Bez śladu nie ma pytania
+i nic nie znika.
+
+**Co jest w śladzie** (`removedMeasurements` w treści zapisu): identyfikator
+pomiaru, jeśli go ma, miesiąc wieku, wzrost, masa, dzień i licznik. Liczba
+nieparzysta znaczy „usunięty”, parzysta „wrócił do rekordu”: ślad pomiaru, który
+wrócił, nie działa. Ślad przechodzi do następnych wizyt i na inne urządzenia.
+Zamiast godziny jest licznik, żeby to samo usunięcie na dwóch urządzeniach było
+jedną poprawką i nie dawało „Konfliktu korekt wizyty”; czas zmiany jest
+w historii wersji. Rekord trzyma do 100 śladów.
+
+**Kiedy okno nie pyta:**
+- pomiar jest nadal w rekordzie: w tabeli, w wizycie albo jako punkt leczenia
+  GH, w który go zamieniono;
+- w formularzu wpisano go dopiero po otwarciu;
+- zapisu nie potwierdza lekarz: usunięcie nigdy nie wchodzi bez odpowiedzi.
+
+**Granice:**
+- pomiary usunięte przed tą zmianą nie mają śladu. Nie ma go też, gdy usuwa
+  starsza wersja aplikacji, a jej zapis może usunąć ślady już zapisane. Wtedy
+  pomiar wraca bez pytania, jak dotąd;
+- wybór wersji bez pomiaru w „Konflikcie korekt wizyty” i skasowanie samych
+  wymiarów wizyty (bez „Usuń pomiar”) nie zostawiają śladu;
+- dawny pomiar bez identyfikatora usunięty w jednym zapisie z dopisaniem innego
+  z tego samego miesiąca albo z tym samym wzrostem lub masą nie zostawia śladu,
+  bo mógł zostać poprawiony. Gdy poprawiono naraz wiek, wzrost i masę, okno mówi
+  o pomiarze dopisanym i usuniętym;
+- przy dwóch dawnych pomiarach z jednego miesiąca bez identyfikatorów okno może
+  mówić o poprawce zamiast o usunięciu albo nie zapytać;
+- dawny pomiar bez identyfikatora najpierw poprawiony, a potem usunięty na innym
+  urządzeniu wraca bez pytania, bo ślad ma wartości po poprawce;
+- gdy ten sam pomiar usunięto osobno na urządzeniu z nową i ze starszą wersją
+  aplikacji, zapisy różnią się śladem i „Konflikt korekt wizyty” prosi o wybór.
+  Pomiary są w obu takie same;
+- okno dotyczy pomiarów z historii. Pomiar samej zapisywanej wizyty usunięty
+  gdzie indziej wraca z ponownym zapisem, jeśli zapis nie porównuje wersji wizyty;
+- po „Scal pacjentów” ślady ma tylko karta, która zostaje, a ponowiony zapis
+  z formularza dawnej karty nie pyta o usunięcia;
+- pomiar, który jest też punktem leczenia GH, nadal liczy się do tempa
+  z punktu, tak jak po „Usuń pomiar” w Karcie pacjenta. Punkt usuwa się osobno;
+- wersja Free bez zmian i bez śladu.
+
+| Dane fikcyjne: dawny pomiar 12 l. 6 mies., 155 cm, 43 kg; następna wizyta otwarta wcześniej | Dotąd | Teraz |
+|---|---|---|
+| usunięty na drugim urządzeniu | wraca bez pytania | okno pyta; po „Przyjmij dane z bazy” go nie ma |
+| w bazie nowsza wizyta z urządzenia, które go nie znało | zostaje | zostaje, bez pytania |
+| usunięty, a potem wpisany ponownie | zostaje | zostaje, bez pytania |
+
+**Wpływ kliniczny.** Tempo wzrastania i siatka nowej wizyty nie używają
+pomiaru, który lekarz usunął i którego usunięcie potwierdził. Wzory i progi bez
+zmian. Kod: `tools/slad-usuniecia-vault.fragment.txt`, treść okna
+w `vilda_auth_ui.js`, formularz w `vilda_data_import_export.js`.
+Testy: `tests/unit/slad-usuniecia-*.test.mjs`,
+`tests/e2e/slad-usuniecia-dwa-okna.spec.mjs`.
+**Akceptacja właściciela:** czeka (zasada, granice i treść okna).
+
 ### P-GH-KOREKTA-WIZYTY — poprawka poprzedniej wizyty z innego urządzenia, gdy jej pomiar jest punktem GH (28.12.2026)
 
 **Skąd.** Polecenie właściciela z 28.12.2026: „Przygotuj poprawkę GH”. Następna
@@ -20366,8 +20437,7 @@ w Karcie.
 - Gdy w drugim oknie usunięto i wzrost, i masę ostatniej wizyty, ta wizyta nie ma już pomiaru, więc okno go nie
   porównuje. Zapis nowej wizyty zostawia w historii pomiar z formularza, jak przed tą zmianą. Usunięcie tylko jednej
   z tych wartości daje pytanie.
-- Pomiar usunięty w drugim oknie wraca bez pytania z zapisem otwartego formularza, jak dotąd. Ta reguła dotyczy wartości
-  pomiaru, a nie jego usunięcia.
+- Pomiar usunięty w drugim oknie ma osobną regułę (P-SLAD-USUNIECIA): w PRO zapis o niego pyta, w Free wraca jak dotąd.
 - Wiek lub dzień poprawiony we wcześniejszej wizycie na drugim urządzeniu przed otwarciem formularza,
   ale zsynchronizowany dopiero po nim, liczy się jak zmiana sprzed otwarcia i nie daje pytania. Tak samo działa zegar
   drugiego urządzenia spóźniony względem tego.
@@ -38901,7 +38971,7 @@ lekarza, a scalanie z synchronizacji — po osobnej analizie.
 i `deleteSnapshot`. Żadna nie brała blokady pacjenta. Zmierzone na kodzie sprzed zmiany (sejf w pamięci, dane fikcyjne):
 w karcie A zapis czeka na odpowiedź na pytanie bramy „Ktoś inny zmienił ten rekord” (trzyma blokadę), a w karcie B
 lekarz poprawia wzrost pomiaru 5;6 na 150 cm — poprawka ląduje w wersji sprzed zapisu A, a bieżącą wersją zostaje zapis A
-z 123 cm; pomiar usunięty w B w tym samym oknie wraca w bieżącej wersji razem z zapisem A.
+z 123 cm; pomiar usunięty w B w tym samym oknie wraca w bieżącej wersji razem z zapisem A (od 29.12.2026 w PRO zapis A pyta o niego: P-SLAD-USUNIECIA).
 
 **Sejf (`vilda_vault.js` 192, blok `Bzw_*`, czytelny).**
 - `updateSnapshotPayload`, `deleteSnapshot`, `updateMeasurementRow`, `deleteMeasurementRow` i `setSnapshotPinned` idą pod
@@ -62797,7 +62867,7 @@ nadawania identyfikatorów.
 - Dawny pomiar bez dnia, który w karcie, która zostaje, jest bieżącym pomiarem wizyty, nadal
   pojawia się osobno (pkt 7).
 - Pomiar usunięty ze wspólnej karty po scaleniu, a przed ponowieniem zapisu z formularza,
-  który nadal go ma, wraca. Tak było też wcześniej; zmiana wymaga decyzji właściciela.
+  który nadal go ma, wraca bez pytania, także mimo śladu usunięcia (P-SLAD-USUNIECIA, Granice). Zmiana wymaga decyzji właściciela.
 
 | Formularz dawnej karty (104 mies., dane fikcyjne) | Wspólna karta | Po ponowieniu zapisu |
 |---|---|---|

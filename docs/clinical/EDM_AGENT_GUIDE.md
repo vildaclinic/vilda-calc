@@ -447,6 +447,11 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     z której otwarto następną, nie może zniknąć bez pytania, także gdy pomiar
     pokazuje tylko punkt leczenia GH. Zapis następnej wizyty podaje obie wartości
     i wybiera lekarz. Punktu leczenia GH ani poprzedniej wizyty ten wybór nie zmienia.
+47. **Ślad usunięcia pomiaru (29.12.2026, P-SLAD-USUNIECIA).** Usunięcie pomiaru
+    zapisuje w rekordzie `removedMeasurements`: identyfikator, miesiąc, wzrost,
+    masę, dzień i licznik (nieparzysty: usunięty, parzysty: wrócił). Brak pomiaru bez śladu nie jest dowodem
+    usunięcia. Pole jest dodatkowe: starsze zapisy go nie mają i nadal się czytają.
+    O usunięciu z zapisywanej wizyty rozstrzyga lekarz. Poprzednie wizyty bez zmian.
 
 ## 3. Reguły do brania pod uwagę
 
