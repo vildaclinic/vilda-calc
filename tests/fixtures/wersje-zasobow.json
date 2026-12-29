@@ -1172,8 +1172,8 @@
   "sha256": "8b99cbb782a1c9cbdae4bf3f13206c6b2e7f2076424d0aecd1ef6d400d0379f6"
  },
  "vilda_auth_ui.js": {
-  "v": 655,
-  "sha256": "754a8e0110dca1ca1b03629ac567656f5c8afa4270ff34544d49c29796c21fbd"
+  "v": 656,
+  "sha256": "f326f720d092dd3b65f8cae8296343dbe2c6eca509819851c9e69f1e62edbf0b"
  },
  "vilda_b64_checklist.js": {
   "v": 4,
@@ -1296,8 +1296,8 @@
   "sha256": "bf3ce92ef1b759432212232f6bf2643b9063ae72de8aff740b37d3627ecc6d09"
  },
  "vilda_chrome.js": {
-  "v": 492,
-  "sha256": "8ee250130dd7b5f04fe124d8c8403fcddf3b2218faca7b335537c5bbde1f2ca5"
+  "v": 493,
+  "sha256": "a3ec3ae1814b95fb51c920f735d835ccdb8565a2d91a5c00eabc6706b12f9c8f"
  },
  "vilda_clear_recovery.js": {
   "v": 2,
@@ -2248,8 +2248,8 @@
   "sha256": "61fecedd9b2f6ac3d4ee277679b1e6b15e17abf545196657c628d031253d7431"
  },
  "vilda_session_bridge.js": {
-  "v": 395,
-  "sha256": "11d845a2545140caba63838b9c45aaeee68d4bba939d36cd15362bac169df204"
+  "v": 396,
+  "sha256": "7dac5f817a87debc84f6069df8c6b80513f06b1326b12e8bb3f4075a12b6a2ca"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
