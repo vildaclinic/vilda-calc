@@ -138,6 +138,8 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 // - żółta linia i lista leczenia w wizycie na Start (home-otylosc-lustro, home-otylosc-lustro-mobile, P-OTYLOSC-LISTY):
 //   z nimi grupa przekroczyłaby 15 min. Te same reguły na prawdziwym sejfie sprawdzają w każdym PR otylosc-lustro,
 //   otylosc-lista-wizyty i otylosc-linia-karty (testy jednostkowe). Część z DocPro jest w grupie.
+// - „+ Kontynuacja” z pomiarem wizyty na Start (otylosc-kontynuacja-wizyta, -mobile, -offline, P-OTYLOSC-KONTYNUACJA): powód ten sam. Reguły,
+//   teksty i zapis na prawdziwym sejfie sprawdzają otylosc-wizyta-reguly, otylosc-karta-teksty i otylosc-karta-zapis.
 // Reguły nie zastępują pełnej regresji: nocna regresja Chromium i pelny_e2e przed scaleniem zostają.
 export const POZA_ZRODLAMI_OTYLOSCI = Object.freeze(['vilda_auth_ui.js', 'vilda_patient_treatment_ui.js']);
 const zrodlaOtylosci = (...listy) => Object.freeze([...new Set(listy.flat())]

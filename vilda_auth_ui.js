@@ -3752,10 +3752,11 @@ function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captu
     return stare.length ? e("div", { class: "vilda-ob-dz" }, stare) : null;
   }
   var box = e("div", { class: "vilda-ob-dz" });
-  var biezacy = null, zolta = null, odczyt = 0, wymuszony = false;
+  var biezacy = null, zolta = null, odczyt = 0, wymuszony = false, sekcja = null;
+  var gabinet = !!karta && karta.prezentacja === "gabinet";
   if (i.VildaOtyloscKartaUI) {
     try {
-      zolta = i.VildaOtyloscKartaUI.linia({ patientId: t, prezentacja: karta && karta.prezentacja === "gabinet" ? "gabinet" : "okno", vault: jt });
+      zolta = i.VildaOtyloscKartaUI.linia({ patientId: t, prezentacja: gabinet ? "gabinet" : "okno", vault: jt });
     } catch (x) { Ot("karta otylosc linia", x); }
   }
   // Wszystko, z czego powstaje rysunek: takie same dane nie przebudowują karty (zapis wpisu sam wywołuje kilka zdarzeń).
@@ -3766,12 +3767,14 @@ function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captu
     narysowane = dane();
     while (box.firstChild) box.removeChild(box.firstChild);
     var wy = { podsumowanie: {}, panel: {}, notatki: {}, sekcja: {} }, ko = Ko_jest(stan.punkty);
-    var sekcja = null;
+    sekcja = null;
     if (Ui && typeof Ui.sekcja == "function") {
       try {
         sekcja = Ui.sekcja({
           patientId: t, stan: stan, urodzenieISO: (m && m.dobISO) || "", nazwa: (s && s.name) || "", migawka: migawka, homeContext: homeContext, captureNavigation: captureNavigation,
-          onZmiana: function () { odswiez(true); }, onRysuj: function () { rysuj(biezacy); },
+          prezentacja: gabinet ? "gabinet" : "okno", captureVisitBinding: karta && karta.captureVisitBinding,
+          // Nowy wpis widać od razu: karta przechodzi na „Wpisy”.
+          onZmiana: function (o) { if (o && o.nowy) (gabinet ? Ko_widokiGabinetu : Ko_widoki)[t] = "wpisy"; odswiez(true); }, onRysuj: function () { rysuj(biezacy); },
           uklad: ko ? "karta" : void 0, wyjscie: ko ? wy.sekcja : void 0, ocenaPoWpisie: function (x) { return Ob_dzPoWpisie(stan, x); }
         });
       } catch (x) { Ot("karta dziennik sekcja", x); }
@@ -3811,7 +3814,13 @@ function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captu
   rysuj(Dz.zloz(Array.isArray(notatki) ? notatki : [], migawka));
   if (!box.firstChild) return null;
   box.vildaOtylosc = { // dla VildaKartaOtylosci
-    przerysuj: function () { if (zolta) zolta.pokaz(); },
+    przerysuj: function (wRysunku) {
+      if (zolta) zolta.pokaz();
+      if (!sekcja || !Ui || typeof Ui.poZmianieWizyty != "function" || !Ui.poZmianieWizyty(sekcja)) return;
+      wymuszony = true; // odłożony rysunek zrobi najbliższe odswiez()
+      var rysunek = function () { wymuszony = false; rysuj(biezacy); };
+      if (typeof wRysunku != "function") rysunek(); else wRysunku(rysunek);
+    },
     odswiez: function (wRysunku) { return odswiez(false, wRysunku); }
   };
   if (zolta) zolta.odczytaj();
@@ -3821,7 +3830,7 @@ function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captu
     wizyty (bez czytania sejfu); odswiez — mogły się zmienić wpisy albo zapis wizyty: bez zmiany danych nic nie rysuje. */
 i.VildaKartaOtylosci = Object.freeze({
   wersja: 1,
-  przerysuj: function (box) { var k = box && box.vildaOtylosc; if (k) k.przerysuj(); return !!k; },
+  przerysuj: function (box, wRysunku) { var k = box && box.vildaOtylosc; if (k) k.przerysuj(wRysunku); return !!k; },
   odswiez: function (box, wRysunku) { var k = box && box.vildaOtylosc; return k ? k.odswiez(wRysunku) : Promise.resolve(false); }
 });
 /* P-POSTEPY-DZIENNIK (decyzja właściciela 2026-11-19: „Postępy i lista pacjentów z dziennika”): zakładka „Postępy”
