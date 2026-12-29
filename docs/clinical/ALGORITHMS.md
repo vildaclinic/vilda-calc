@@ -368,6 +368,31 @@ Przypadki `wejście → oczekiwany wynik`:
 
 Testy nie stanowią walidacji klinicznej.
 
+### KLIRENS / P-KLIRENS-NOWSZE-DANE, P-KLIRENS-INNA-OSOBA — otwarty wcześniej „Klirens” bierze nowsze dane osoby ze wspólnego szkicu (2026-12-29)
+
+**Objaw** (zmierzone na `audyt` 3fc2813ee, dane fikcyjne; Free, gość, PRO w nowej i poprawianej wizycie). W powłoce „Klirens” z wybranym wzorem lub wpisanym wynikiem po powrocie pokazywał i liczył dawną masę, wzrost, wiek i płeć. Przy wyjściu zapisywał je z powrotem na Start. W PRO cofnięty pomiar mógł wejść do zapisanej wizyty.
+
+**Reguła.**
+1. Każda strona zapisuje wspólny szkic przy przejściu dalej, ukryciu i odświeżeniu, więc po powrocie jest on nowszy od kopii w „Klirensie”. Przy powrocie do „Klirensu” imię i nazwisko, wiek, płeć, masa i wzrost pochodzą z niego, a badania, jednostki i wzór ze szkicu „Klirensu”. Wynik liczy się ponownie. Pole wyczyszczone na innej stronie jest puste także w „Klirensie”. Wyjątkiem jest wiek: wspólny szkic od dawna zapisuje pusty wiek jako 0, tak samo pokazuje go DocPro.
+2. Wartość liczbowo równa zachowuje zapis z „Klirensu” („90,0”, puste miesiące). Zmiana wieku usuwa wpisane dni życia.
+3. Wczytanie zapisu z Karty, pliku lub historii dalej używa danych tego zapisu.
+4. Zmiana imienia i nazwiska, płci lub wieku przy wpisanych wynikach wywołuje jedno pytanie. „OK” czyści wyniki poprzedniej osoby, także z kopii we wspólnym szkicu, więc nie wracają po odświeżeniu strony. „OK” czyści też potwierdzenia dotyczące poprzedniej osoby: podejrzenie AKI, stabilność markerów, metodę i standaryzację oznaczenia, znaną PChN, dni życia i termin porodu, a także odpowiedzi o próbce („Różne próbki moczu”, problem zbiórki, źródło czasu zbiórki). Zostają jednostki, sposób wpisu i wzór. „Anuluj” zostawia wyniki i potwierdzenia. Zmiana masy lub wzrostu nie wywołuje pytania. Wiek pusty lub 0 też nie; następny wpisany wiek jest porównywany z wiekiem osoby, której są wyniki. Przy wybranej Karcie sama zmiana wieku nie pyta (poprawka albo data wizyty), chyba że Kartę właśnie założył pierwszy zapis na Starcie. Pytanie działa też po odświeżeniu strony i u gościa. Zmianę wybranego pacjenta dalej obsługuje blokada zapisu pomiaru.
+5. W PRO nową osobę zapisuje się w Gabinecie („Szybka ścieżka”, „Dodaj pacjenta”). O niezapisane obliczenie bez karty pyta tam, jak dotąd, istniejące okno aplikacji, więc wyniki poprzedniej osoby nie wchodzą do nowej kartoteki.
+
+**Granice.** Pierwszy zapis innej osoby na Starcie, zrobiony przed wejściem do „Klirensu”, może jeszcze objąć dawne wyniki badań; kolejny zapis po odpowiedzi „OK” już ich nie ma. Nagłe przerwanie karty (awaria przeglądarki) przy otwartym „Klirensie” cofa masę do ostatniego wspólnego zapisu, tak samo jak przed zmianą.
+
+**Decyzja właściciela.** 2026-12-29: przyjęta naprawa oraz pytanie o wyczyszczenie wyników i jego tekst.
+
+**Wpływ kliniczny.** Zmiana integralności danych wejściowych. Wzory, współczynniki, progi, jednostki i normy bez zmian. Zapisane wizyty nie są poprawiane.
+
+Przypadki `wejście → oczekiwany wynik`:
+- 35 lat, M, 180 cm, 95 kg, Scr 1 mg/dl; Start 90 kg i 178 cm → „Klirens” 90 kg i 178 cm, Scr 1; Start dalej 90 kg i 178 cm;
+- potem „Klirens” 92 kg → Start 92 kg;
+- ta sama osoba, Start zmieniony na 60 lat, K, 160 cm, 70 kg → pytanie; „OK”: Scr puste; „Anuluj”: Scr 1, eGFR 64 ml/min/1,73 m²;
+- PRO, 13 lat, M, 158 cm, 46 kg, Scr 0,6; korekta 147 cm, 37 kg → CKiD U25 100 (zamiast 107), a zapisana wizyta ma 147 cm, 37 kg.
+
+**Testy.** `klirens-nowsze-dane-startu.spec.mjs`, `klirens-nowsze-dane-startu-mobile.spec.mjs` (390 px), `klirens-nowsze-dane-osoby.test.mjs`, `klirens-inna-osoba-ukryte-pola.test.mjs`, `main-session-klirens-authority.test.mjs`. Testy nie stanowią walidacji klinicznej.
+
 ### KLIRENS / P-KLIRENS-WCZYTANIE — wczytanie rekordu z wynikiem klirensu przełącza całego pacjenta; ostatni wynik jest podglądem (2026-12-01, decyzja właściciela)
 
 **Zakres.** Strona Klirensu (`kalkulator-klirens.html`, samodzielna i w ramce). Rekord, który ma sekcję
@@ -2892,6 +2917,26 @@ przeliczane.
 | brak daty urodzenia | ocena nieaktualna, powód w oknie |
 
 Test: `tests/e2e/lab-data-badania.spec.mjs` (prawdziwa strona, silniki i sejf).
+
+### P-BADANIA-OKNO — „Szczegóły wyniku” zostają otwarte (`vilda_lab_history_tab.js` 2.8.0, 2026-12-29)
+
+**Klasyfikacja: bez wpływu na obliczenia** (wyłącznie prezentacja; normy, oceny
+i format zapisu bez zmian). Zlecenie właściciela z 2026-12-29.
+
+Zmiana dowolnego wpisu pacjenta (zapis, synchronizacja) odświeża zakładkę
+„Badania”. Dotąd zamykała przy tym okno szczegółów. Teraz okno zostaje przy tym
+samym wpisie i pokazuje dane po odświeżeniu; bez zmiany danych jego treść jest
+nietknięta. Okno zamyka się, gdy wpis usunięto, odczyt się nie udał, sejf jest
+zablokowany albo widok ukryto lub zamknięto.
+
+| Sytuacja przy otwartym oknie | Wynik |
+| --- | --- |
+| zapisano inny wpis tego pacjenta | okno bez zmian |
+| ten wynik zmieniono z 2,1 na 3,4 | to samo okno pokazuje 3,4 |
+| ten wpis usunięto | okno zamknięte |
+| sejf zablokowano | okno zamknięte |
+
+Testy: `lab-history-tab.test.mjs`, e2e `lab-okno-szczegolow.spec.mjs`.
 
 ### LAB-PAMIEC — dane, które nie przechodzą do następnego wyniku (`przelicznik-jednostek.html`, `lab_pin_result.js`, `vilda_shell.js`, 2026-12-28)
 
