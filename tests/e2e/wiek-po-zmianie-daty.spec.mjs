@@ -129,6 +129,25 @@ test('zmiana daty tam i z powrotem przelicza pomiar z dniem i spożycie', async 
   await expect.poll(() => stan(f)).toEqual(przed);
 });
 
+test('powrót do poprzedniej daty przywraca wiek wpisany ręcznie, który nie wynika z dnia', async ({ page }) => {
+  const f = await formularz(page, { dobInput: '15-06-2015' });
+  await dodajPomiar(f, { dzien: '2025-12-15', wzrost: '140', masa: '40' });
+  // Dzień daje 10;6, a lekarz wpisał przy pomiarze 10;4.
+  await f.evaluate(() => {
+    const e = [...document.querySelectorAll('#advMeasurements .measure-row')].find(r => r.querySelector('.adv-height').value === '140').querySelector('.adv-age-months');
+    e.value = '4';
+    for (const typ of ['input', 'change']) e.dispatchEvent(new Event(typ, { bubbles: true }));
+  });
+  await f.waitForTimeout(1000);
+  await expect.poll(() => stan(f)).toMatchObject({ adv: ['10|4|140|40'], spozycie: ['10|4|140|40'] });
+  await wpisz(f, { dobInput: '15-06-2014' });
+  await expect.poll(() => stan(f)).toMatchObject({ adv: ['11|6|140|40'], spozycie: ['11|6|140|40'] });
+  await wpisz(f, { dobInput: '15-06-2013' });
+  await expect.poll(() => stan(f)).toMatchObject({ adv: ['12|6|140|40'] });
+  await wpisz(f, { dobInput: '15-06-2015' });
+  await expect.poll(() => stan(f)).toMatchObject({ adv: ['10|4|140|40'], spozycie: ['10|4|140|40'] });
+});
+
 test('powrót do poprzedniej daty po poprawieniu dnia liczy wiek z nowego dnia', async ({ page }) => {
   const f = await formularz(page, { dobInput: '18-06-2015' });
   await dodajPomiar(f, { dzien: '2025-12-15', wzrost: '140', masa: '40' });

@@ -685,4 +685,30 @@ describe('wiek kostny po zmianie daty urodzenia', () => {
     expect(h.pola.get('advBoneAge').value).toBe('');
     expect(h.kosc.capture()).toMatchObject({ current: null, last: { years: 11, atAgeMonths: 150 } });
   });
+
+  it('ręczna poprawka wieku, o którą prosi aplikacja: badanie zostaje, a następna zmiana wieku je archiwizuje', () => {
+    const h = badanieWizyty(badanie(11, 138), badanie(9, 123));
+    let taSama = true;
+    h.kosc.correctVisitAge(() => taSama);
+    nowyWiek(h, 1, 6);
+    nowyWiek(h, 12, 8);
+    h.kosc.settleVisitAge();
+    expect(h.pola.get('advBoneAge').value).toBe('11');
+    expect(h.kosc.capture()).toEqual({ version: 1, current: badanie(11, 152), last: badanie(9, 123) });
+    nowyWiek(h, 12, 9);
+    expect(h.kosc.capture().current).toEqual(badanie(11, 153));
+    taSama = false;
+    nowyWiek(h, 12, 10);
+    expect(h.pola.get('advBoneAge').value).toBe('');
+    expect(h.kosc.capture()).toMatchObject({ current: null, last: { years: 11, atAgeMonths: 153 } });
+  });
+
+  it('ręczna poprawka wieku nie przechodzi na dane innej osoby', () => {
+    const h = badanieWizyty(badanie(11, 138));
+    h.kosc.correctVisitAge(() => true);
+    h.kosc.clear();
+    h.wpisz('advBoneAge', 9);
+    nowyWiek(h, 12, 8);
+    expect(h.kosc.capture()).toMatchObject({ current: null, last: { years: 9, atAgeMonths: 138 } });
+  });
 });

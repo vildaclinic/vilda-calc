@@ -152,14 +152,16 @@
       } else fields.set(path, JSON.stringify(value));
     }
     for (const [name, value] of Object.entries(payload)) {
-      if (!['_pinned', '_pinnedState', '_contentAtISO', '_visitCorrection', 'timestampISO'].includes(name)) add(name, value);
+      // P-SLAD-USUNIECIA: the technical list of deletions is shown as one number.
+      if (name === 'removedMeasurements') add(name, [].concat(value || []).filter(trace => trace?.step % 2).length);
+      else if (!['_pinned', '_pinnedState', '_contentAtISO', '_visitCorrection', 'timestampISO'].includes(name)) add(name, value);
     }
     return fields;
   }
   function showCopies(host, copies, choose) {
     const list = element('div', '', 'vht-copies');
     const fields = copies.map(copy => correctionFields(copy.payload));
-    const labels = new Map([['name','Imię i nazwisko'], ['visitTitle','Tytuł wizyty'],
+    const labels = new Map([['name','Imię i nazwisko'], ['removedMeasurements','Usunięte pomiary (liczba)'], ['visitTitle','Tytuł wizyty'],
       ['user.firstName','Imię'], ['user.lastName','Nazwisko'], ['user.tannerStage','Stopień Tannera'],
       ['advanced.boneAgeYears','Wiek kostny (lata)'], ['advanced.motherHeight','Wzrost matki (cm)'],
       ['advanced.fatherHeight','Wzrost ojca (cm)'], ['user.waist','Obwód talii (cm)'],['user.hip','Obwód bioder (cm)'],

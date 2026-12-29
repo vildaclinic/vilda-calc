@@ -586,4 +586,102 @@ describe('P-WIEK-PO-ZMIANIE-DATY — porównanie liczy wiek poprzedniej wizyty z
     expect(result).toEqual(porownaj(before, after, {chart: null}).result);
     expect(dopiski).toEqual([]);
   });
+
+  // Kopia wizyty w historii kolejnej wizyty nie ma dnia, gdy wizytę zapisano bez daty pomiaru.
+  const kopia = (wizyta, zmiany) => {
+    const u = wizyta.payload.user;
+    return {uid: 'm-visit-' + wizyta.visitId, ageMonths: u.age * 12 + u.ageMonths, height: u.height, weight: u.weight, ...zmiany};
+  };
+  const TRYBY = ['new', 'browse', 'edit'];
+  it.each(TRYBY)('kopia wizyty bez dnia idzie za swoją wizytą, jeden ostatni pomiar (%s)', mode => {
+    const przed = measuredVisit('w1', '2026-06-20', {age: 11, ageMonths: 0, height: 143, weight: 43, dobISO: undefined, measuredAtISO: undefined});
+    const po = measuredVisit('w2', '2026-12-21', {age: 11, ageMonths: mode === 'new' ? 5 : 6, height: 146, weight: 46, dobISO: undefined,
+      ...(mode === 'new' ? {dobISO: '2015-07-01'} : {})});
+    const {pair} = porownaj(przed, po, {mode, chart: '2015-07-01', choice: 'latest', historia: [kopia(przed)]});
+    expect(pair.measurements.map(m => [m.uid, m.ageMonths, m.conflict])).toEqual([['m-visit-w1', 131, false]]);
+    expect(pair.latestMeasurement?.uid).toBe('m-visit-w1');
+    expect(wiek(pair.reference)).toBe(131);
+  });
+  it('kopia bez dnia o innym wieku, wzroście albo dniu niż jej wizyta nadal jest sprzeczna', () => {
+    const przed = measuredVisit('w1', '2026-06-20', {age: 11, ageMonths: 0, height: 143, weight: 43, dobISO: undefined, measuredAtISO: undefined});
+    for (const zmiany of [{ageMonths: 135}, {height: 141}, {weight: 45}, {ageMonths: 134, dateISO: '2026-09-20'}]) {
+      const po = measuredVisit('w2', '2026-12-21', {age: 11, ageMonths: 6, height: 146, weight: 46, dobISO: undefined});
+      const {pair} = porownaj(przed, po, {chart: '2015-07-01', historia: [kopia(przed, zmiany)]});
+      expect(pair.measurements.map(m => m.conflict)).toEqual([true, true]);
+      expect(pair.latestMeasurement).toBeNull();
+    }
+  });
+  it('obcy pomiar bez dnia o tych samych liczbach zostaje przy swoim wieku', () => {
+    const przed = measuredVisit('w1', '2026-06-20', {age: 11, ageMonths: 0, height: 143, weight: 43, dobISO: undefined, measuredAtISO: undefined});
+    const po = measuredVisit('w2', '2026-12-21', {age: 11, ageMonths: 6, height: 146, weight: 46, dobISO: undefined});
+    const {pair} = porownaj(przed, po, {chart: '2015-07-01', historia: [kopia(przed, {uid: 'm-obcy'})]});
+    expect(pair.measurements.map(m => [m.uid, m.ageMonths]).sort()).toEqual([['m-obcy', 132], ['m-visit-w1', 131]]);
+  });
+  it('kopia z dniem przy wizycie bez pewnego dnia: jeden pomiar w zapisanym wieku', () => {
+    const przed = wczesniej({ageMonths: 2, measuredAtISO: null}), po = pozniej({dobISO: STARA, age: 11, ageMonths: 6});
+    const {pair} = porownaj(przed, po, {choice: 'latest', historia: [kopia(przed, {dateISO: '2025-12-15'})]});
+    expect(pair.measurements.map(m => [m.ageMonths, m.conflict])).toEqual([[122, false]]);
+    expect([wiek(pair.reference), wiek(pair.current)]).toEqual([122, 138]);
+  });
+  it('losowe wizyty: data dopisana później daje to samo co zapis od razu z tą datą, w trzech trybach', () => {
+    let ziarno = 20261229;
+    const los = (a, b) => { ziarno = (ziarno * 1103515245 + 12345) % 2147483648; return a + Math.floor(ziarno / 2147483648 * (b - a + 1)); };
+    const plus = (iso, dni) => new Date(Date.parse(iso) + dni * 864e5).toISOString().slice(0, 10);
+    const mies = (dob, dzien) => {
+      const [a, b, c] = dob.split('-').map(Number), [x, y, z] = dzien.split('-').map(Number);
+      return (x - a) * 12 + y - b - (z < c ? 1 : 0);
+    };
+    let bezDnia = 0;
+    for (let i = 0; i < 60; i++) {
+      const stara = plus('2012-01-01', los(0, 1500)), nowa = plus(stara, [-365, 365, -30, 30, -1, 1][los(0, 5)]);
+      const dni = [plus('2023-01-01', los(0, 400))];
+      dni.push(plus(dni[0], los(40, 400)));
+      dni.push(plus(dni[1], los(40, 400)));
+      const wymiary = dni.map((_, nr) => ({height: 120 + nr * 3 + los(0, 20) / 10, weight: 25 + nr * 2 + los(0, 20) / 10}));
+      const pewne = dni.map(() => los(0, 1) === 1), zData = los(0, 1) === 1, dawno = plus(dni[0], -los(100, 400));
+      if (!pewne[0] || !pewne[1]) bezDnia++;
+      // `dob`: data w zapisie albo undefined; wiek liczony z `os`.
+      const zapisz = (dob, os) => {
+        const w = dni.map((dzien, nr) => measuredVisit('w' + nr, dzien, {dobISO: dob, age: Math.floor(mies(os, dzien) / 12),
+          ageMonths: mies(os, dzien) % 12, ...wymiary[nr], measuredAtISO: pewne[nr] ? dzien : undefined}));
+        w[2].payload.advanced = {data: {measurements: [
+          {uid: 'h0', ageMonths: mies(os, dawno), height: 117, weight: 24, dateISO: dawno},
+          ...[0, 1].map(nr => kopia(w[nr], pewne[nr] ? {dateISO: dni[nr]} : {}))]}};
+        return w.reverse();
+      };
+      const pozniejsza = zapisz(zData ? stara : undefined, stara), odRazu = zapisz(nowa, nowa), zapis = JSON.stringify(pozniejsza);
+      const win = setup();
+      win.VildaGrowthHistory = okno({krypto: false, dodatki: {VildaGrowthMode: {pro: () => true, free: () => false}}}).win.VildaGrowthHistory;
+      const wynik = (wizyty, mode) => {
+        const nowaWizyta = mode === 'new', rows = nowaWizyta ? wizyty.slice(1) : wizyty;
+        // Nowa wizyta ma już datę z kartoteki, ale historia może jeszcze mieć kopie w wieku z zapisu.
+        const payload = nowaWizyta ? {...odRazu[0].payload, advanced: {data: {measurements: wizyty[0].payload.advanced.data.measurements
+          .map((p, nr) => p.dateISO ? odRazu[0].payload.advanced.data.measurements[nr] : p)}}} : wizyty[0].payload;
+        const stan = {mode, visitId: 'w2', date: dni[2], snapshotId: nowaWizyta ? null : wizyty[0].snapshotId, revision: nowaWizyta ? null : wizyty[0].rev};
+        const wybierz = c => win.VildaHomeVisitComparisonModel.select('A', rows, stan, payload, null, null, c, nowa);
+        return [null, 'latest', wybierz(null).measurements.at(-1).id].map(c => {
+          const pair = wybierz(c), r = win.VildaHomeComparisonClinical.compare(pair.reference, pair.current);
+          return {rows: r.rows, tempo: r.velocity, powod: r.velocityReason, dni: pair.elapsedDays,
+            pomiary: pair.measurements.map(m => [m.uid, m.ageMonths, m.dateISO, m.conflict]), ostatni: pair.latestMeasurement?.uid};
+        });
+      };
+      for (const mode of TRYBY) {
+        const oczekiwane = wynik(odRazu, mode);
+        expect(oczekiwane[0].ostatni).toBe('m-visit-w1');
+        const otrzymane = wynik(pozniejsza, mode), opis = `${i} ${mode} ${zData ? stara : 'bez daty'} → ${nowa}`;
+        if (zData) expect(otrzymane, opis).toEqual(oczekiwane);
+        else {
+          // Wizyta bez daty, której wiek się nie zmienia, zostaje bez niej: SDS z pełnych miesięcy zamiast z dni.
+          const bezRows = lista => lista.map(({rows, ...reszta}) => reszta);
+          expect(bezRows(otrzymane), opis).toEqual(bezRows(oczekiwane));
+          otrzymane.forEach((r, a) => r.rows.forEach((row, b) => {
+            for (const pole of ['sdsBefore', 'sdsAfter']) if (row[pole] != null) expect(Math.abs(row[pole] - oczekiwane[a].rows[b][pole]), opis).toBeLessThan(0.1);
+            expect(row.interpretation?.text, opis).toBe(oczekiwane[a].rows[b].interpretation?.text);
+          }));
+        }
+      }
+      expect(JSON.stringify(pozniejsza)).toBe(zapis);
+    }
+    expect(bezDnia).toBeGreaterThan(20);
+  });
 });

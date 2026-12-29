@@ -255,7 +255,7 @@
       state.current.atAgeMonths = at;
     }
     if (state.current && at !== null && state.current.atAgeMonths !== null && at !== state.current.atAgeMonths) {
-      if (sameVisit) state.current.atAgeMonths = at;
+      if (sameVisit || corrected && corrected.still()) state.current.atAgeMonths = at;
       else {
         state.last = clone(state.current);
         state.current = null;
@@ -267,23 +267,46 @@
   }
 
   // P-WIEK-PO-ZMIANIE-DATY: poprawiona data urodzenia zmienia wiek wizyty, ale nie robi z niej innego pomiaru. Badanie tej
-  // wizyty zostaje przy niej, w jej nowym wieku. Każda inna zmiana wieku archiwizuje je jak dotąd.
+  // wizyty zostaje przy niej, w jej nowym wieku. Każda inna zmiana wieku, poza `correctVisitAge`, archiwizuje je jak dotąd.
   var sameVisit = false;
   function visitReaged(change) {
     if (sameVisit || w.__vildaPersistRestoring) return change();
-    sync();
-    var engine = w.VildaTempoWzrastania, before = clone(state.current), copies = rule() && state.undated && before ? copiesBefore() : null;
+    var start = visitStart();
     sameVisit = true;
     try { return change(); } finally {
       sync();
       sameVisit = false;
-      if (copies && state.current && state.current.atAgeMonths !== before.atAgeMonths) {
-        var uid = w.VildaDataImportExport?.currentMeasurementUid?.() || null;
-        state = engine.poprawionyPomiar(state, { years: before.years, uid: uid, atAgeMonths: before.atAgeMonths },
-          { years: state.current.years, uid: uid, atAgeMonths: state.current.atAgeMonths }, copies);
-        persist();
-      }
+      moveCopies(start);
     }
+  }
+
+  function visitStart() {
+    sync();
+    var current = clone(state.current);
+    return { current: current, copies: rule() && state.undated && current ? copiesBefore() : null };
+  }
+
+  function moveCopies(start) {
+    var engine = w.VildaTempoWzrastania, before = start.current;
+    if (!start.copies || !state.current || state.current.atAgeMonths === before.atAgeMonths) return;
+    var uid = w.VildaDataImportExport?.currentMeasurementUid?.() || null;
+    state = engine.poprawionyPomiar(state, { years: before.years, uid: uid, atAgeMonths: before.atAgeMonths },
+      { years: state.current.years, uid: uid, atAgeMonths: state.current.atAgeMonths }, start.copies);
+    persist();
+  }
+
+  // Ręczna poprawka wieku tej samej wizyty, o którą prosi aplikacja (wyczyść datę urodzenia i wpisz wiek). Lekarz wpisuje
+  // ją w dwóch polach, więc trwa, dopóki `still()` potwierdza tę samą wizytę. `settleVisitAge` domyka wpis pola.
+  var corrected = null;
+  function correctVisitAge(still) {
+    if (!w.__vildaPersistRestoring) corrected = { still: still, start: visitStart() };
+  }
+  function settleVisitAge() {
+    if (!corrected || w.__vildaPersistRestoring) return;
+    sync();
+    if (!corrected.still()) { corrected = null; return; }
+    moveCopies(corrected.start);
+    corrected.start = visitStart();
   }
 
   function formatAge(months) {
@@ -651,6 +674,7 @@
 
   // Wczytanie i wyczyszczenie przebudowują tabelę w tym samym zadaniu, już po tym module.
   function replacePatient(next, points) {
+    corrected = null;
     var rows = oldRows = new Set(historyRows());
     oldPoints = points || null;
     Promise.resolve().then(function () { if (oldRows === rows) oldRows = oldPoints = null; });
@@ -945,6 +969,8 @@
     restoreContext: restoreContext,
     capture: capture,
     visitReaged: visitReaged,
+    correctVisitAge: correctVisitAge,
+    settleVisitAge: settleVisitAge,
     captureReadOnly: captureReadOnly,
     effective: effective,
     forecast: forecast,

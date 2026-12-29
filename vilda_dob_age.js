@@ -1635,6 +1635,20 @@
     return kosc.visitReaged(function () { return odswiez(); });
   }
 
+  /* Aplikacja prosi o tę drogę, gdy nie zna dnia pomiaru: wyczyść datę i wpisz wiek. To poprawka tej samej wizyty, więc
+     jej wiek kostny zostaje, a prośba znika po wpisaniu wieku. Kończy ją nowa data, inna wizyta albo, bez Gabinetu, nowy pomiar. */
+  var poprawkaWieku = null;
+  function zacznijPoprawkeWieku() {
+    if (!ostatniaInformacja || !ostatniaInformacja.wstrzymane) return;
+    var rekord = rekordWczytany();
+    function wizyta() { var stan = w.VildaVisitContext?.homeEncounterState?.(); return stan ? stan.visitId : null; }
+    var start = wizyta();
+    poprawkaWieku = function () {
+      return !wartoscPola(ID.dob).trim() && wizyta() === start && rekordWczytany() === rekord && (start !== null || pomiarNiezmieniony(rekord));
+    };
+    w.VildaBoneAge?.correctVisitAge?.(poprawkaWieku);
+  }
+
   /* Zakończony wpis daty (zdarzenie `change`). Data w trakcie pisania niczego nie przelicza. */
   function poZmianieDaty(dobISO) {
     var wejscie = pole(ID.dob), poprzednia = dataPomiarow === undefined ? znanaData : dataPomiarow;
@@ -1848,7 +1862,9 @@
     wejscie.addEventListener('input', function () {
       odswiezPoWpisie(wejscie);
       var iso = readISO();
-      if (!programowyWpis(wejscie)) oznaczRozpoczetaZmiane(!!iso && iso !== znanaData);
+      if (programowyWpis(wejscie)) return;
+      oznaczRozpoczetaZmiane(!!iso && iso !== znanaData);
+      if (!wejscie.value.trim()) zacznijPoprawkeWieku();
     });
     wejscie.addEventListener('change', function () {
       /* Po opuszczeniu pola normalizujemy zapis do DD-MM-RRRR, żeby „20082025”
@@ -1883,7 +1899,9 @@
       if (!el) return;
       el.addEventListener('input', function () {
         odswiez();
+        if (poprawkaWieku && poprawkaWieku() && miesiaceZPolWieku() !== null && ostatniaInformacja && ostatniaInformacja.wstrzymane) pokazInformacje(null);
       });
+      el.addEventListener('change', function () { w.VildaBoneAge?.settleVisitAge?.(); });
     });
 
     /* P-ODTWORZ-WIEK: nowa masa albo wzrost w odtworzonej wizycie to nowy pomiar — wiek wraca

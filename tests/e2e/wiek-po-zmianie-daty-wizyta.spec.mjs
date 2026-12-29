@@ -292,11 +292,27 @@ test('wizyta bez pewnego dnia: wiek można poprawić, a następna wizyta prosi o
 
   await openPatientOverview(f, ids.b);
   await openVisitAnalysis(f, 'restore');
+  await wpiszKosc(f, '10');
   await wpisz(f, { dobInput: '15-06-2014' });
+  await expect(uwaga(f)).toContainText('Sprawdź jego wiek.');
   await f.locator('#dobClear').click();
-  await wpisz(f, { age: '11', ageMonths: '6' });
+  await expect(uwaga(f)).toContainText('Sprawdź jego wiek.');
+  await wpisz(f, { age: '11', ageMonths: '7' });
+  await expect(uwaga(f)).toHaveText('');
+  await wpisz(f, { ageMonths: '6' });
+  await expect(f.locator('#dobMeasurementsNote')).toBeHidden();
+  expect(await kosc(f)).toMatchObject({ pole: '10', wizyta: [10, 138], ostatni: null });
   await zakoncz(f, ids.b);
-  expect((await wizyty(f, ids.b))[0].user).toMatchObject({ age: 11, ageMonths: 6, height: 140 });
+  const poprawiona = (await wizyty(f, ids.b))[0];
+  expect(poprawiona.user).toMatchObject({ age: 11, ageMonths: 6, height: 140 });
+  expect(poprawiona.advanced).toMatchObject({ boneAgeYears: 10, boneAgeContext: { current: { years: 10, atAgeMonths: 138 }, last: null } });
+
+  // Zwykła ręczna zmiana wieku i nowa wizyta archiwizują badanie jak dotąd.
+  await openPatientOverview(f, ids.b);
+  await openVisitAnalysis(f, 'restore');
+  await wpisz(f, { ageMonths: '8' });
+  expect(await kosc(f)).toMatchObject({ pole: '', wizyta: null, ostatni: [10, 138] });
+  await wpisz(f, { ageMonths: '6' });
 });
 
 test('dziennik otyłości: data wpisana w formularzu nie zmienia jego punktów', async ({ page }) => {
@@ -338,21 +354,76 @@ test('nowa wizyta po „Edytuj pacjenta”: historia spożycia, z którą porów
   }
 });
 
-test('„Edytuj pacjenta”: porównanie ma jeden ostatni pomiar i dopisek o starej dacie', async ({ page }) => {
-  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true },
-    { a: osoba({ dobISO: '2015-06-15' }), b: fictionalPatient({ firstName: 'Beata' }) });
-  await openPatientOverview(f, ids.a);
+async function edytujDate(f, z, na) {
   const naglowek = f.locator('#vhomeGabinetHeader');
   await naglowek.getByRole('button', { name: 'Opcje', exact: true }).click();
   await naglowek.getByRole('button', { name: 'Edytuj pacjenta', exact: true }).click();
   const edytor = f.locator('.vilda-edit2');
   await expect(edytor).toBeVisible();
-  for (const pole of await edytor.locator('input:visible').all()) {
+  if (z === null) await edytor.locator('input[placeholder*="RRRR"], input[type=date], input[id*="dob" i], input[name*="dob" i]').first().fill(na);
+  else for (const pole of await edytor.locator('input:visible').all()) {
     const jest = await pole.inputValue();
-    if (jest.includes('2015')) { await pole.fill(jest.replace('2015', '2014')); break; }
+    if (jest.includes(z)) { await pole.fill(jest.replace(z, na)); break; }
   }
   await edytor.getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
   await f.waitForTimeout(3000);
+}
+
+test('dwie wizyty bez dnia i daty, potem pierwsza data w „Edytuj pacjenta”: jeden ostatni pomiar w korekcie, podglądzie i nowej wizycie', async ({ page }) => {
+  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true }, { a: osoba(), b: fictionalPatient({ firstName: 'Beata' }) });
+  await f.evaluate(async id => {
+    const [r] = await window.VildaVault.getPatientVisits(id), p = JSON.parse(JSON.stringify(r.payload));
+    p.visit = window.VildaVisitContext.create({ patientId: id, clinicalDateISO: '2026-06-20' });
+    delete p.user.measuredAtISO; delete p.intake;
+    Object.assign(p.user, { age: 11, ageMonths: 0, height: 143, weight: 43 });
+    p.advanced.data.currentAgeMonths = 132;
+    await window.VildaVault.savePatient(p, { patientId: id, dedup: false });
+  }, ids.a);
+  await openPatientOverview(f, ids.a);
+  await openVisitAnalysis(f, 'new');
+  await wpisz(f, { age: '11', ageMonths: '6', height: '146', weight: '46' });
+  await zakoncz(f, ids.a);
+  const zapis = async () => (await wizyty(f, ids.a)).map(w => JSON.stringify([w.user, w.advanced?.data?.measurements])).sort(), przed = await zapis();
+  await openPatientOverview(f, ids.a);
+  await edytujDate(f, null, '01-07-2015');
+  const porownanie = f.locator('#vhomeVisitComparison');
+  const sprawdz = async (tryb, ile = 3) => {
+    await porownanie.getByRole('button', { name: 'Ostatni pomiar', exact: true }).click();
+    // Pomiary nie mają dnia, więc tytuł nie podaje odstępu. Wcześniej otwierało się tu „Nie można ustalić kolejności pomiarów”.
+    await expect(porownanie.locator('h2'), tryb).toHaveText('Porównanie z wybranym pomiarem');
+    await expect(f.locator('.vcomp-option'), tryb).toHaveCount(0);
+    await expect(porownanie, tryb).toContainText('10 lat 11 mies.');
+    await zrzut(page, 'komputer-u1-' + tryb);
+    await porownanie.getByRole('button', { name: 'Inny pomiar', exact: true }).click();
+    const pozycje = f.locator('.vcomp-option');
+    await expect(pozycje, tryb).toHaveCount(ile);
+    await expect(pozycje.filter({ hasText: '143 cm' }), tryb).toHaveCount(1);
+    await expect(pozycje.filter({ hasText: 'Wersja z' }), tryb).toHaveCount(0);
+    await zrzut(page, 'komputer-u1-lista-' + tryb);
+    await f.locator('body').press('Escape');
+  };
+  await openPatientOverview(f, ids.a);
+  await f.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await sprawdz('podglad');
+  await openPatientOverview(f, ids.a);
+  await openVisitAnalysis(f, 'restore');
+  await sprawdz('korekta');
+  await zakoncz(f, ids.a);
+  expect(await zapis()).toEqual(przed);
+  await openPatientOverview(f, ids.a);
+  await openVisitAnalysis(f, 'new');
+  await wpisz(f, { height: '147', weight: '47' });
+  await porownanie.getByRole('button', { name: 'Inny pomiar', exact: true }).click();
+  await expect(f.locator('.vcomp-option')).toHaveCount(4);
+  await expect(f.locator('.vcomp-option').filter({ hasText: '143 cm' })).toHaveCount(1);
+  await zrzut(page, 'komputer-u1-lista-nowa');
+});
+
+test('„Edytuj pacjenta”: porównanie ma jeden ostatni pomiar i dopisek o starej dacie', async ({ page }) => {
+  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true },
+    { a: osoba({ dobISO: '2015-06-15' }), b: fictionalPatient({ firstName: 'Beata' }) });
+  await openPatientOverview(f, ids.a);
+  await edytujDate(f, '2015', '2014');
   await openPatientOverview(f, ids.a);
   await openVisitAnalysis(f, 'new');
   await wpisz(f, { height: '146', weight: '46' });

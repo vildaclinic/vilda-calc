@@ -101,7 +101,7 @@
     return !!(record?.deletedAtISO || record?.invalidatedAtISO || record?.voidedAtISO);
   }
 
-  function measurementChoices(current, earlier, previous, unavailable, recorded) {
+  function measurementChoices(current, earlier, previous, unavailable, recorded, recordedEarlier, unfollowed) {
     const clinical = w.VildaHomeComparisonClinical;
     const compare = w.VildaTempoWzrastania?.porownaj;
     const end = visitMeasurement(current);
@@ -169,15 +169,23 @@
     // P-TEMPO-GH-KOPIA: a row can also be a treatment record of its own.
     const treated = new Map([...copied].filter(([p]) => !p.measurementUid && p.id != null).map(([p, {row}]) => [row, p]));
     const revisions = [current, ...earlier];
+    const saved = new Map([recorded, ...recordedEarlier].map(row => [row.visitId, row]));
+    // P-WIEK-PO-ZMIANIE-DATY: a copy that has the age its visit was saved with follows that visit, not its own
+    // lack of a day. The link is the measurement UID or the visit of the row. A different age stays a conflict.
+    function copyAge(entry, dateISO, visit, origin) {
+      const row = visit?.source === 'visit' ? visit.row : origin;
+      const same = row && entry.ageMonths != null && entry.ageMonths === visitMeasurement(saved.get(row.visitId)).ageMonths;
+      if (same && (!dateISO || unfollowed.has(row.visitId))) return visitMeasurement(row).ageMonths;
+      // The saved history follows its visit to the other date of birth. An undated row keeps its age.
+      return current !== recorded && dateISO && w.VildaDobAge.ageOnDay(current.payload.user.dobISO, dateISO) || entry.ageMonths;
+    }
     history.forEach((entry, index) => {
       const linked = entry.visitId || entry.snapshotId;
       const origin = linked && revisions.find(row =>
         (!entry.visitId || row.visitId === entry.visitId) && (!entry.snapshotId || row.snapshotId === entry.snapshotId));
       const offer = (uid, height, weight) => {
         const dateISO = day(entry.dateISO);
-        // The saved history follows its visit to the other date of birth. An undated row keeps its age.
-        const ageMonths = current !== recorded && dateISO && w.VildaDobAge.ageOnDay(current.payload.user.dobISO, dateISO) || entry.ageMonths;
-        const point = {uid, dateISO, ageMonths, ...clinical.dimensions({height, weight})};
+        const point = {uid, dateISO, ageMonths: copyAge(entry, dateISO, visit, origin), ...clinical.dimensions({height, weight})};
         add(historicalReference(current, point), point, 'history', index, origin);
       };
       // The same measurement may keep its weight only in the treatment record.
@@ -291,7 +299,7 @@
       Number.isSafeInteger(row.rev) && row.rev >= 0 && row.rev === manualVisit.rev) || null;
     const datedReference = earlierMeasured && earlierVisitId === earlierMeasured.visitId ? earlierMeasured : previous;
     const conflict = current.payload._visitCorrection?.alternatives?.length || saved?.payload._visitCorrection?.alternatives?.length;
-    const {measurements, latestMeasurement, end} = hasCurrentMeasurements && !conflict ? measurementChoices(current, earlier, previous, unavailable, recorded) : empty;
+    const {measurements, latestMeasurement, end} = hasCurrentMeasurements && !conflict ? measurementChoices(current, earlier, previous, unavailable, recorded, recordedEarlier, unfollowed) : empty;
     const measurement = choice === 'latest' ? latestMeasurement : measurements.find(item => item.id === choice) || null;
     const measurementMissing = choice !== null && !measurement;
     const reference = measurement ? {...measurement.row} : manualReference || datedReference;
