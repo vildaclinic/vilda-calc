@@ -1146,7 +1146,8 @@ Ustalenia z tej makiety; przy różnicy z dalszym opisem etapu obowiązują one:
 4. **Zawsze widoczne** zostają: pasek i „dwie wersje” w wierszu, „ta wizyta”, „wizyta w koszu”, „brakuje innej wersji”, „możliwa powtórka”
    i ostrzeżenie o innym pomiarze wizyty, teraz z przyciskiem „Popraw”. Dlatego wpis z otwartej wizyty, możliwa powtórka i wpis właśnie zapisany
    są na liście także poza 5 najnowszymi, a ich zakończony cykl zaczyna rozwinięty (lekarz może go zwinąć). „Wizyta w koszu” i „wizyta usunięta”
-   ukrytego wpisu stoją przy nagłówku zwiniętego cyklu albo przy „Pokaż wszystkie wpisy”.
+   ukrytego wpisu stoją przy nagłówku zwiniętego cyklu albo przy „Pokaż wszystkie wpisy”. Tych różnic nie było na makiecie; razem z układem
+   telefonu na komputerze przy samym tekście powiększonym dwukrotnie właściciel przyjął je osobno: „Przyjmuję różnice” (2026-12-29).
 5. **Na start 5 najnowszych wpisów i zawsze Włączenie.** Zakończone cykle są zwinięte do jednej linii z wynikiem (osobliwość M10 rozstrzygnięta
    tak jak w monitorze); czasu leczenia i przerw we „Wpisach” nie ma, bo czas pokazuje „Analiza”.
 6. **Nowa liczba: zmiana masy w kg** od Włączenia i od poprzedniego wpisu, z mas zaokrąglonych do 0,1 kg. Może różnić się o 0,1 kg od „Analizy”.

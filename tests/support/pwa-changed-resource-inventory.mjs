@@ -17,7 +17,6 @@ export const NON_PRECACHE_DIAGNOSTICS = [
 // not install them. The exemption ends by itself: once any page, script, stylesheet or the worker names the file,
 // changedResources() requires its precache entry and its removal from this list.
 export const NOT_LOADED_YET = [
-  'vilda_otylosc_wpisy.js',
 ];
 
 // A URL in the rollback document hash table is not an installation key.
