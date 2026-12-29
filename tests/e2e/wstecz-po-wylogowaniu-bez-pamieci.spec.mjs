@@ -29,12 +29,12 @@ test('Strona spoza pamięci przeglądarki: po wylogowaniu „Wstecz” pokazuje 
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
   await page.locator('aside.sidebar-v2 .sidebar-inner [data-menu-logout]').click({ timeout: 20_000 });
   await page.waitForFunction(klucz => sessionStorage.getItem(klucz) === null, SESJA);
-  await expect(page.getByText('Kto się loguje?')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Wybierz profil')).toBeVisible({ timeout: 20_000 });
 
   await page.goBack({ waitUntil: 'commit' });
   await page.waitForURL(url => url.pathname === start, { waitUntil: 'commit' });
   await page.waitForFunction(() => document.readyState === 'complete' && window.VildaAuthUI?.isBootReady());
-  await expect(page.getByText('Kto się loguje?')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Wybierz profil')).toBeVisible({ timeout: 20_000 });
   expect(await page.evaluate(() => window.__e2eZPamieci)).toBe(false);
   expect(await page.evaluate(() => window.__e2eDokument)).not.toBe(przed);
   expect(await page.evaluate(klucz => sessionStorage.getItem(klucz), SESJA)).toBeNull();
