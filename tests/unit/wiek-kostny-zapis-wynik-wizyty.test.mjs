@@ -20,7 +20,8 @@ async function przebieg({start = null, naA, odpowiedz = 'scal', wB}) {
   await d.sync(d.b, d.a);
   const g = await d.glowa(d.b);
   expect(kostne(await d.glowa(d.a))).toEqual(kostne(g));
-  return {d, wynik, pytania: d.pytania.b, archiwum: kostne(g)[2], ile: kostne(g).length};
+  // Pytanie o sam punkt (dawka): P-GH-PUNKT-DWA-URZADZENIA.
+  return {d, wynik, pytania: d.pytania.b.map(p => p.filter(x => x.gdzie !== 'ghTherapyPoints')).filter(p => p.length), archiwum: kostne(g)[2], ile: kostne(g).length};
 }
 
 it('A dopisuje wynik 9,5: jedno pytanie, przyjety wynik jest przy pomiarze V1 w nowej wizycie', async () => {

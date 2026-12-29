@@ -1,0 +1,77 @@
+// P-GH-PUNKT-DWA-URZADZENIA. Treatment points changed or added on another device after the form was opened. The save gate
+// compared measurements only, so the older list in the form replaced the record's: a new dose was undone without a word.
+// Points are compared by their ID. A point the record no longer has is not judged: the device that saved it may never
+// have known it (P-SLAD-USUNIECIA keeps such a trace for measurements only).
+const TreatmentPointTable = 'ghTherapyPoints';
+function TreatmentPointList(payload) {
+  const list = payload?.[TreatmentPointTable];
+  return Array.isArray(list) ? list.filter(point => point && typeof point === 'object' && point.id != null) : [];
+}
+function TreatmentPointMonth(point) {
+  const [years, months] = [point.ageYears, point.ageMonths].map(TreatmentPointValue);
+  return years === null && months === null ? null : Math.round((Number(years) || 0) * 12 + (Number(months) || 0));
+}
+// Older records keep numbers as text, and an empty field as null, '' or no key at all.
+function TreatmentPointValue(value) {
+  if (value == null || typeof value === 'string' && !value.trim()) return null;
+  const number = typeof value === 'string' ? Number(value.trim().replace(',', '.')) : value;
+  return typeof number === 'number' && Number.isFinite(number) ? number : typeof value === 'object' ? JSON.stringify(value) : value;
+}
+// The link to a measurement is added by the application itself, so its absence on one side is not a change.
+function TreatmentPointSame(a, b) {
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(key => {
+    const [x, y] = [a[key], b[key]].map(TreatmentPointValue);
+    return key === 'id' || x === y || (key === 'measurementUid' || key === 'dateISO') && (x === null || y === null);
+  });
+}
+// What was changed elsewhere, on top of the form's own changes: the bone age and the IGF-1 result stand on their own. All
+// the rest goes together, because a dose per kilogram belongs to its weight, medicine and programme.
+function TreatmentPointMerge(now, form, was) {
+  const part = key => key === 'boneAge' ? key : /^igf1/.test(key) ? 'igf1' : '';
+  const pick = (point, name) => Object.fromEntries(Object.entries(point).filter(([key]) => part(key) === name));
+  const parts = ['', 'boneAge', 'igf1'].map(name => {
+    const [head, own, before] = [now, form, was].map(point => pick(point, name)), changed = !TreatmentPointSame(own, before);
+    return {name, both: changed && !TreatmentPointSame(head, before) && !TreatmentPointSame(head, own),
+      kept: changed && TreatmentPointSame(head, before)};
+  });
+  const point = {...now};
+  for (const {name} of parts.filter(({kept}) => kept)) {
+    for (const key of Object.keys(pick(now, name))) delete point[key];
+    Object.assign(point, pick(form, name));
+  }
+  return {point: parts.some(({kept}) => kept) ? point : now, both: parts.some(({both}) => both)};
+}
+// `accepted` are the answers given earlier for this form, on a page that could not show the accepted point: `zamiast` is
+// what such a form still holds. The same answer applies again.
+function TreatmentPointChanges(head, form, base, accepted) {
+  if (MeasurementUseBasic() || !Array.isArray(form?.[TreatmentPointTable])) return [];
+  const [saved, mine, opened] = [head, form, base].map(TreatmentPointList), items = [];
+  const same = (list, point) => list.filter(item => String(item.id) === String(point.id));
+  for (const now of saved) {
+    const own = same(mine, now), was = same(opened, now)[0];
+    if (own.length > 1 || same(saved, now).length > 1) continue;
+    let form = own[0];
+    const known = [].concat(accepted || []).find(item => item?.gdzie === TreatmentPointTable && String(item.pomiar?.id) === String(now.id) &&
+      TreatmentPointSame(item.pomiar, now));
+    // Accepted before: only a form that still shows what it showed then did not take the point over.
+    const again = known && (known.zamiast ? mine.find(point => String(point.id) === String(known.zamiast.id) && TreatmentPointSame(point, known.zamiast)) : !form);
+    if (again) { items.push({gdzie: TreatmentPointTable, rodzaj: known.zamiast ? 'zmieniony' : 'dodany', pomiar: now, ...(known.zamiast && {wZapisie: again}), znany: true}); continue; }
+    if (was && (!form || TreatmentPointSame(was, now))) continue;
+    // Entered in both places, or deleted and entered again elsewhere: one month of age holds one point.
+    if (!form) form = mine.find(point => !same(saved, point).length && TreatmentPointMonth(point) === TreatmentPointMonth(now));
+    if (form && TreatmentPointSame(form, now)) continue;
+    if (!form) items.push({gdzie: TreatmentPointTable, rodzaj: 'dodany', pomiar: now});
+    else {
+      const before = same(opened, form)[0], own = !before || !TreatmentPointSame(before, form);
+      const {point, both} = own && was ? TreatmentPointMerge(now, form, was) : {point: now, both: own};
+      items.push({gdzie: TreatmentPointTable, rodzaj: 'zmieniony', pomiar: point, wZapisie: form, ...(both && {wObu: true}), ...(point !== now && {punktWBazie: now})});
+    }
+  }
+  return items;
+}
+function TreatmentPointAccept(payload, {pomiar, wZapisie}) {
+  const list = payload[TreatmentPointTable].slice(), index = wZapisie ? list.indexOf(wZapisie) : -1, point = JSON.parse(JSON.stringify(pomiar));
+  if (index >= 0) list[index] = point;
+  else list.push(point);
+  payload[TreatmentPointTable] = list;
+}
