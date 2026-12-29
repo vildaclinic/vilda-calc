@@ -40522,6 +40522,13 @@ formularz nie miał więc oceny ani wyników, które z niej wynikają (`advanced
 3. Formularz zmieniony od pierwszego odczytu albo szkic podmieniony w trakcie nie dają wizyty.
 4. Porównanie jest tak samo ścisłe jak dotąd, razem z oceną i wynikami, które od niej zależą.
 
+**Gdzie jeszcze działa.** Ta sama funkcja odtwarza wpis poza „Szybką ścieżką”, więc wizyta nie ginie też:
+- na zalogowanym koncie Free, na Starcie po F5 (dotąd kolejny szkic dostawał nowy identyfikator);
+- po wejściu ze Startu z oceną do DocPro niedostępnego w planie (dotąd powrót na Start blokował niepotwierdzony zapis);
+- w Klirensie w powłoce, gdy ocena nie ma daty badania.
+
+Gość bez konta: bez zmian.
+
 **Co się nie zmienia.** Wzory, progi, siatki, interpretacja pokwitania, format szkicu i zapisanej wizyty, sejf,
 synchronizacja. Szkic bez oceny pokwitania idzie dotychczasową drogą.
 
@@ -40537,7 +40544,7 @@ AGENTS § 3. Źródło medyczne: nie dotyczy.
 | Chłopiec bez oceny | „Analiza” | „Analiza” |
 
 **Strażnicy.**
-- `tests/unit/gh-startup-restore.test.mjs` (10 nowych): zgodny szkic; inna masa, nazwisko, wynik, ocena; edycja przed
+- `tests/unit/gh-startup-restore.test.mjs` (11 nowych): niedostępny DocPro z oceną w szkicu; zgodny szkic; inna masa, nazwisko, wynik, ocena; edycja przed
   odtworzeniem; odmowa oceny; szkic i masa zmienione w trakcie; szkic bez oceny.
 - `tests/e2e/szkic-f5-pokwitanie.spec.mjs` (2): G3 i Th1, dwa F5, zapis pacjenta z tą samą wizytą i oceną, następny pacjent
   bez tej oceny.

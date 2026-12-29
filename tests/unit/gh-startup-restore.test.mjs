@@ -658,6 +658,34 @@ describe('native startup of an unassigned visit with a populated form', () => {
     expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
   });
 
+  // P-SZKIC-F5-POKWITANIE: the first restore call returns true here and the later one false.
+  it('leaves a locked DocPro banner also when the draft has a puberty examination', async () => {
+    const h = lockedDocPro(), session = clone(h.session);
+    session.user.pubertyAssessment = { version: 1, sex: 'M', observations: { G: { stage: 3 }, Th: null, P: null } };
+    let raw = null, tried = false;
+    const captured = () => ({ owned: tried, present: !!raw, raw: clone(raw), visitPresent: false, visitRaw: null });
+    const restore = vi.fn(payload => {
+      if (tried) return false;
+      tried = true; raw = clone(payload.user.pubertyAssessment); return true;
+    });
+    h.win.VildaPubertyAssessmentState = {
+      captureForUserReadOnly: captured, capture: captured, hasFormData: () => !!raw,
+      applyToUser: user => { if (raw) user.pubertyAssessment = clone(raw); }, restoreSessionIfUninitialized: restore,
+    };
+    h.setSession(session);
+    h.shell.confirmsStartDraft = vi.fn((frame, payload) => frame === h.win && payload === JSON.stringify(session));
+    await h.finishBoot();
+    expect(restore).toHaveBeenCalled();
+    expect(raw).toEqual(session.user.pubertyAssessment);
+    for (const force of [false, true]) {
+      expect(h.api.saveMainSessionNow({ force })).toBe(false);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(false);
+      expect(h.persistence.readMainSession()).toEqual(session);
+    }
+    expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+    expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+  });
+
   it.each(['previous', 'payload', 'UUID', 'timestamp', 'reader', 'form', 'edited', 'visible', 'pending', 'plan', 'interrupted'])(
     'cannot park a locked DocPro form when the proof changes (%s)', async reason => {
       const h = lockedDocPro();
