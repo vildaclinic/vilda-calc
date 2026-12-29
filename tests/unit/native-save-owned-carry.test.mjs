@@ -2832,7 +2832,7 @@ describe('zapis, przy którym pytania o zmiany zrobione gdzie indziej nie widać
     });
     expect(await h.save()).toEqual({ saved: false, reason: 'measurements-changed' });
     expect(h.vault.savePatient).toHaveBeenCalledOnce();
-    expect(h.win.VildaStatusBar.pokaz.mock.calls.at(-1)[0].tekst).toBe('Nie zapisano wizyty, bo pomiary tego pacjenta zmieniono w innym oknie, ' +
+    expect(h.win.VildaStatusBar.pokaz.mock.calls.at(-1)[0].tekst).toBe('Nie zapisano wizyty, bo pomiary lub leczenie tego pacjenta zmieniono w innym oknie, ' +
       'na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”.');
     expect(h.snapshots()).toEqual([]);
   });

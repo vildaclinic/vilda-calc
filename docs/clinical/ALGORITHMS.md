@@ -16290,6 +16290,67 @@ W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
+### P-PUNKTY-LECZENIA-DWA-URZADZENIA — punkt leczenia otyłości i bisfosfonianem z innego urządzenia (29.12.2026)
+
+**Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj szkic PR”. Następna wizyta jest
+już otwarta na jednym urządzeniu, a na drugim zmieniono albo dodano punkt leczenia. Zapis
+otwartej wizyty zastępował listę starszą: zmiana znikała bez słowa. Leczenie GH ma na to
+okno (P-GH-PUNKT-DWA-URZADZENIA), te dwa leczenia go nie miały.
+
+**Zasada.** Zapis nowej wizyty porównuje punkty po identyfikatorze i pyta tym samym oknem:
+„punkt leczenia otyłości” albo „punkt leczenia bisfosfonianem” „zmieniony gdzie indziej”,
+„zmieniony w obu miejscach” albo „dodany gdzie indziej”. „Przyjmij dane z bazy” bierze cały
+punkt z bazy, „Zapisz to, co w formularzu” zostawia listę z formularza. Punkt przyjęty jest
+od razu w otwartym formularzu, także w DocPro.
+
+**Czym różni się od GH:**
+- data punktu jest porównywana. Od niej zależy kurs leczenia i roczna suma dawek
+  bisfosfonianu;
+- w jednym miesiącu wieku może być kilka punktów. Dopiero ten sam rodzaj punktu z tego
+  samego dnia, wpisany w obu miejscach, to dwie wersje jednego: zostaje wybrana;
+- punkt jest przyjmowany w całości. Nie ma łączenia pól zmienionych w dwóch miejscach.
+
+**Bisfosfoniany: poprawka to usunięcie i ponowne dodanie**, bo punktu nie można edytować.
+Gdy dzień jest ten sam, okno pokazuje obie wersje. Gdy zmieniono dzień, okno pokazuje punkt
+z bazy jako dodany i wymienia dawny, którego nie ma już w bazie. Dawny zostaje
+w formularzu, więc lekarz usuwa go sam. Inaczej oba liczą się do rocznej sumy dawek.
+
+**Otyłość: punkty z dziennika leczenia rozstrzyga dziennik.** Ma on każdą wersję wpisu
+i własne okno „Wybierz wersję”, a zapis wizyty na Starcie odświeża z niego listę. Okno pyta
+więc tylko o punkty, których w dzienniku nie ma.
+
+**Dorosły bez tabeli wzrastania.** Pomiar poprzedniej wizyty widoczny tylko jako punkt GH
+znikał z osi po przyjęciu punktu przesuniętego gdzie indziej, gdy formularz osoby od 18 lat
+nie miał żadnego wiersza wzrastania. Teraz pomiar dostaje własny wiersz także wtedy.
+Najpierw wraca historia z bazy, jeśli wracała dotąd, a wiersz nie tworzy śladów usunięcia
+innych pomiarów (P-SLAD-USUNIECIA).
+
+**Kiedy okno nie pyta:** punkt zmieniono albo usunięto tylko w tym formularzu; ta sama zmiana
+jest już tutaj; różni się tylko zapis liczby, puste pole, BMI albo dane techniczne dziennika.
+Gdy okno nie da odpowiedzi, wchodzi zmiana z bazy, ale punkt zmieniony także tutaj zostaje
+z formularza. Gdy strona nie może zapytać, zapis jest odmówiony; komunikat mówi teraz
+„pomiary lub leczenie tego pacjenta zmieniono”.
+
+**Granice:**
+- punkt usunięty na innym urządzeniu nadal wraca bez pytania (jak przy GH);
+- zapis z DocPro nie odświeża listy z dziennika otyłości. Dziennik ma wtedy nową dawkę,
+  a zapis wizyty może mieć dawną;
+- okno nie sprawdza zasad kursu (na przykład dwóch Włączeń po przyjęciu punktu);
+- dawny punkt bez identyfikatora nie jest porównywany; wersja Free bez zmian.
+
+| Dane fikcyjne; następna wizyta otwarta wcześniej | Dotąd | Teraz |
+|---|---|---|
+| pamidronian 1 mg/kg, gdzie indziej usunięty i dodany z tego samego dnia jako 0,5 mg/kg | wraca 1 mg/kg bez pytania | okno pokazuje obie wersje |
+| wlew z 10.06 dodany gdzie indziej | znika bez pytania | okno pyta; po „Przyjmij dane z bazy” jest |
+| Wegovy 1 mg / tydz., gdzie indziej 1,7 mg / tydz., bez dziennika | wraca 1 mg bez pytania | okno pyta |
+| 19 lat, bez tabeli; punkt GH przesunięty z 19 l. na 18 l. 9 mies. | pomiar z 19 lat znika z osi | na osi są oba |
+
+**Wpływ kliniczny.** Dawka i data w nowej wizycie są tymi, które wybrał lekarz. Wzory, dawki
+i progi bez zmian. Kod: `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`, treść okna
+w `vilda_auth_ui.js`, formularz w `vilda_data_import_export.js`. Testy:
+`tests/unit/punkty-leczenia-dwa-urzadzenia.test.mjs`, `tests/e2e/punkty-leczenia-dwa-okna.spec.mjs`.
+**Status: szkic. Zasada i treść okna czekają na akceptację właściciela.**
+
 ### P-GH-PUNKT-DWA-URZADZENIA — dawka i punkt leczenia GH zmienione na innym urządzeniu (29.12.2026)
 
 **Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj poprawkę dawki”. Następna
@@ -16344,7 +16405,7 @@ zmieniony także tutaj zostaje z formularza.
   Kontynuacja po dodanym Zakończeniu). Okno tego nie sprawdza; lista punktów
   pokazuje kurs jak dotąd;
 - dawny punkt bez identyfikatora nie jest porównywany;
-- punkty leczenia otyłości i bisfosfonianów mają ten sam błąd i zostają bez zmian;
+- punkty leczenia otyłości i bisfosfonianów: zob. P-PUNKTY-LECZENIA-DWA-URZADZENIA;
 - wersja Free bez zmian.
 
 | Dane fikcyjne: punkt „Włączenie”, 1,0 mg/d; następna wizyta otwarta wcześniej | Dotąd | Teraz |
@@ -20500,7 +20561,7 @@ działają jak dotąd.
 ukryty. Pytanie otwierało się w tym ukrytym formularzu: nie było go widać, przycisk zostawał na „Zapisuję…”, a wyniki
 nie trafiały do karty. Ukryty formularz nie przejąłby też przyjętych danych i jego następny zapis cofnąłby je bez
 pytania. Dlatego przy takim zapisie okno się nie otwiera. Gdy byłoby o co pytać albo gdy zapis przyjąłby bez pytania
-dzień dopisany gdzie indziej, niczego nie zapisuje, a „Jednostki lab.” piszą: „Wyników nie zapisano, bo pomiary tego
+dzień dopisany gdzie indziej, niczego nie zapisuje, a „Jednostki lab.” piszą: „Wyników nie zapisano, bo pomiary lub leczenie tego
 pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem
 „Zapisz zmiany”. Następnie wróć tutaj i zapisz wyniki jeszcze raz.” Wpisane wyniki zostają i czekają na pierwszy zapis
 tej wizyty. Późniejsza korekta wizyty kończy to czekanie, jak dotąd. Po takiej odmowie „Zapisz zmiany” działa także
@@ -20512,7 +20573,7 @@ dotąd: komunikat „Nie udało się potwierdzić zapisu. Sprawdź otwartą wizy
 zapisują najpierw jej szkic. Gdy ich okno leży na tej samej stronie co formularz wizyty, pytanie staje nad nim. Klawisz
 Escape znaczy w nim „Anuluj zapis”, a wpisany tekst zostaje w oknie. Okno przypomnień i Karta otwarta lupą w nagłówku
 należą do powłoki i zasłaniają formularz, więc przy wyniku i notatce pytania nie byłoby widać. Taki zapis niczego nie
-zapisuje i pisze: „Wpisu nie zapisano, bo pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez
+zapisuje i pisze: „Wpisu nie zapisano, bo pomiary lub leczenie tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez
 synchronizację. Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.” Treść wpisu zostaje w oknie.
 Po zamknięciu tych okien „Zapisz zmiany” w menu od razu znów działa. Rozpoznanie dodane w Karcie otwartej lupą nie
 należy do wizyty, więc zapisuje się od razu, jak dotąd.

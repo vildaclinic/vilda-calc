@@ -596,7 +596,7 @@ describe('P-BRAMA-DWA-OKNA • Free bez zmian', () => {
 
 describe('P-BRAMA-DWA-OKNA • treść okna', () => {
   const src = zrodlo('vilda_auth_ui.js');
-  const linie = Function(['conflictDay', 'conflictMonths', 'conflictMeasurement', 'conflictDetails', 'conflictLines', 'Gh4', 'Gh1', 'Le', 'GhBa', 'GhL']
+  const linie = Function(['conflictDay', 'conflictMonths', 'conflictMeasurement', 'conflictList', 'conflictDetails', 'conflictLines', 'Gh4', 'Gh1', 'Le', 'GhBa', 'GhL']
     .map(name => wytnijFunkcje(src, name)).join('\n') + '\nvar wiekLataMianownik=n=>n===1?"rok":n%10>1&&n%10<5&&(n%100<12||n%100>14)?"lata":"lat";return conflictLines')();
   const obie = (wBazie, wZapisie, pomiar) => ({ gdzie: 'advanced', rodzaj: 'zmieniony', pomiar, wZapisie, wBazie });
   it('pokazuje bazę, formularz i to, co zostanie po każdym przycisku', () => {
@@ -646,7 +646,7 @@ describe('P-BRAMA-DWA-OKNA • treść okna', () => {
     const body = { appendChild: node => { okno = node; }, classList: { add() {}, remove() {} } };
     const e = (tag, pola, dzieci = []) => ({ tag, ...pola, dzieci, focus() {} });
     const ramka = foreign => {
-      Function('i', 'e', 'Gr4', 'Gs_przyBlokadzie', 'conflictLines', wytnijFunkcje(src, 'Gh2') + '\nreturn Gh2')(
+      Function('i', 'e', 'Gr4', 'Gs_przyBlokadzie', 'conflictLines', wytnijFunkcje(src, 'conflictList') + wytnijFunkcje(src, 'Gh2') + '\nreturn Gh2')(
         { document: { body } }, e, String, () => () => {}, linie)({ foreign });
       const arkusz = okno.dzieci[0].dzieci;
       return [arkusz.find(node => node.class === 'vilda-auth-password-warning').dzieci[1].text, arkusz.find(node => node.tag === 'ul').dzieci[0].style];

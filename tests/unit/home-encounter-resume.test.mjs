@@ -169,7 +169,7 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
     expect(await pack.ensureRecorded()).toBe(false);
     expect(api.manualSaveReason(patientId)).toBe('Uzupełnij dane nowej wizyty przed zapisem.');
     reason = 'measurements-changed';
-    const refusal = {forUser:true, message:'Wyników nie zapisano, bo pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu ' +
+    const refusal = {forUser:true, message:'Wyników nie zapisano, bo pomiary lub leczenie tego pacjenta zmieniono w innym oknie, na innym urządzeniu ' +
       'albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”. Następnie wróć tutaj i zapisz wyniki jeszcze raz.'};
     const both = await Promise.allSettled([pack.ensureRecorded(), single.ensureRecorded()]);
     expect(both).toEqual([{status:'rejected', reason:expect.objectContaining(refusal)}, {status:'rejected', reason:expect.objectContaining(refusal)}]);
@@ -195,7 +195,7 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
     expect(await entry.ensureRecorded()).toBe(false);
     expect(api.manualSaveReason(patientId)).toBe('Uzupełnij dane nowej wizyty przed zapisem.');
     win.VildaDataImportExport.saveUserDataWithReceipt = vi.fn(async () => ({saved:false, reason:'measurements-changed'}));
-    await expect(entry.ensureRecorded()).rejects.toMatchObject({forUser:true, message:'Wpisu nie zapisano, bo pomiary tego pacjenta ' +
+    await expect(entry.ensureRecorded()).rejects.toMatchObject({forUser:true, message:'Wpisu nie zapisano, bo pomiary lub leczenie tego pacjenta ' +
       'zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.'});
     expect(api.manualSaveReason(patientId)).toBeNull();
   });

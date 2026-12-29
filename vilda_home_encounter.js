@@ -1241,7 +1241,7 @@
   // decision in the form of the visit. The typed results or entry stay where they are until then,
   // and the visit can be saved from its form even if nothing else was entered in it.
   function saveRefusal(lab) {
-    const why = 'pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. ';
+    const why = 'pomiary lub leczenie tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. ';
     const error = new Error(lab
       ? 'Wyników nie zapisano, bo ' + why + 'Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”. Następnie wróć tutaj i zapisz wyniki jeszcze raz.'
       : 'Wpisu nie zapisano, bo ' + why + 'Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.');
