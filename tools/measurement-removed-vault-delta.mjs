@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 // P-BRAMA-USUNIETY. The outermost public vault layer, applied after P-BRAMA-DWA-OKNA: the
 // question before a save (P14) also covers a measurement deleted elsewhere. Only in PRO
 // (`pro` in Bb6, from P-BRAMA-DWA-OKNA).
-const base = '5f5a143066089b0cd34c8e310bf678bb3fef414e0f5768a97ab00bb84c87098a';
-const integrated = 'dd6a8ce9d3ef72745592afcd9bbd2cf348acdec9576e9207aa3040d8da9b5451';
+const base = 'cd5afc6c3c7ecfb890860e49d5d4eabbe7c10d8e1b1bb22a19d09f6932763b47';
+const integrated = '6ec5692906d1924968a4e6325c1b5b80c7f0f342336c3cd9dc1b60274a429195';
 const marker = 'P-BRAMA-USUNIETY';
 const fragment = readFileSync(new URL('./measurement-removed-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');

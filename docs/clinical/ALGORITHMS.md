@@ -20423,8 +20423,11 @@ wiersz formularza może być jego poprawioną wersją.
 W razie wątpliwości nic nie jest łączone: okno nazywa pomiar z bazy dopisanym, a po przyjęciu zostają oba. Dotyczy to
 między innymi pomiaru bez identyfikatora i bez dnia, któremu w obu oknach zmieniono wymiary i wpisano dwa różne dni,
 oraz pomiaru bez identyfikatora, któremu w jednym z okien zmieniono naraz wzrost i masę, a w drugim choć jedną z tych
-wartości: mógł to być inny pomiar z tego samego miesiąca. Identyfikator nadany przy odczycie znaczy tu tyle, co jego
-brak i nie zostaje wspólny dla dwóch pomiarów.
+wartości: mógł to być inny pomiar z tego samego miesiąca. Dotyczy to też dwóch pomiarów z jednego miesiąca życia, bez
+identyfikatora i bez dnia, gdy jeden dopisano w formularzu (albo zmieniono mu tam wiek na ten miesiąc), a drugi
+dopisano gdzie indziej. Formularz nie znał pomiaru z bazy, więc to nie są dwie wersje jednego. Przykład: tutaj 10 lat,
+126,6 cm i 23,3 kg, gdzie indziej 10 lat, 127,7 cm i 24,4 kg. Dotąd drugi ginął bez pytania (na Free ginie nadal).
+Identyfikator nadany przy odczycie znaczy tu tyle, co jego brak i nie zostaje wspólny dla dwóch pomiarów.
 
 **Bez odpowiedzi lekarza.** Gdy okno nie mogło się pokazać albo zgłosiło błąd, wzrost, masa, wiek i dzień zmienione
 w formularzu zostają. Z rekordu przychodzą tylko te wartości, których formularz nie zmienił, i pomiary dopisane.
@@ -20487,10 +20490,14 @@ z formularza.”
 - Pomiar bez identyfikatora, w którego miejsce wpisano tutaj inny z tego samego dnia i o tym samym wzroście albo masie,
   wygląda jak poprawiony. Okno pokazuje wtedy jeden pomiar z wartościami obu, a prawidłową odpowiedzią jest „Zapisz to,
   co w formularzu”.
-- Dwa różne pomiary z jednego miesiąca, oba bez identyfikatora i bez dnia, mają jeden klucz. Gdy formularz zna jeden,
-  a rekord drugi (na przykład po „Scal pacjentów”), okno pokazuje obie wersje jako jeden pomiar „poprawiony gdzie
-  indziej”. Po „Przyjmij dane z bazy” zostaje wersja z rekordu, po „Zapisz to, co w formularzu” ta z formularza. Bez
-  zmian.
+- Dawny pomiar bez identyfikatora może zostać zastąpiony innym z tego samego miesiąca życia. Wystarczy, że pomiar
+  w formularzu był w nim od otwarcia, nie ma identyfikatora, a dnia nie ma albo ma ten sam, i że w rekordzie już go nie
+  ma. Pomiar z rekordu może mieć identyfikator i dzień, także gdy jest pomiarem innej wizyty. Okno pokazuje wtedy jedną
+  pozycję „poprawiony gdzie indziej” z obiema wersjami. Po „Przyjmij dane z bazy” zostaje wersja z rekordu, a pomiar
+  z formularza znika z tej wizyty, choć nikt go nie usunął. Po „Zapisz to, co w formularzu” zostaje ten z formularza.
+  Przykład: w formularzu dawny pomiar 11 lat 8 mies., 133,33 cm, 27,77 kg; na drugim urządzeniu, które go nie znało,
+  zapisano wizytę w tym samym miesiącu (139,4 cm, 31,1 kg), a potem następną. Tak samo jest po „Scal pacjentów”. Bez
+  zmian względem P-BRAMA-WIEK-DZIEN. Nowe wiersze dostają identyfikator, więc chodzi o dawne.
 - Kolejne zapisy i korekty wizyty, która jest już zapisana, mają własną kontrolę wersji i tej reguły nie używają.
 - Pacjent z punktem leczenia GH w tabeli: gdy ten sam pomiar poprawiono w obu oknach, a w formularzu usunięto też inny,
   po „Przyjmij dane z bazy” usunięty tutaj pomiar wraca. Dla pomiaru bez identyfikatora zostają wtedy także dwie wersje
@@ -20529,6 +20536,8 @@ wcześniej, tak jak przed tą regułą. Wszystko niżej dotyczy PRO.
 **Reguła.** Zapis pyta, gdy pomiar był w wersji, z której otwarto formularz, formularz nadal go ma, a zapis zrobiony
 po jego otwarciu już nie. Dotyczy to także pomiaru poprawionego w formularzu: okno pokazuje wtedy wersję z formularza.
 „Usunięty” pada tylko z pewnym dowodem, bo „Przyjmij dane z bazy” nie może skasować pomiaru, którego nikt nie usunął.
+Dowodem jest zmiana w tym samym zapisie, z którego otwarto formularz, albo pochodzenie najnowszej wizyty (niżej). Sam
+identyfikator wizyty nie wystarcza: tę samą wizytę mogły zapisać osobno dwa urządzenia.
 
 - „Przyjmij dane z bazy”: pomiar znika ze „Wzrastania”. Znika też jego pewna kopia w „Szacowanym spożyciu energii”, tak
   jak po „Usuń pomiar” w Karcie, a wynik policzony z tej kopii wymaga ponownego policzenia. Kopia, która w rekordzie
@@ -20567,14 +20576,19 @@ Ramka „Co robią przyciski” dopowiada przy „Przyjmij dane z bazy”: „us
 - W ostatniej wizycie skasowano wzrost i masę, ale wizyta została (P-BRAMA-WIEK-DZIEN).
 - Najnowszy zapis nie ma całej tabeli pomiarów. Starsza wersja aplikacji gubiła ją u dorosłych.
 - Najnowszy zapis nie jest wizytą, z której otwarto formularz, a usunięcie nie jest pewne. Taki zapis mógł powstać na
-  urządzeniu, które tego pomiaru jeszcze nie znało, na przykład bez sieci. Dotyczy to także zapisu po „Scal pacjentów”:
-  ma tę samą wizytę, ale to osobny zapis. Usunięcie jest pewne w dwóch przypadkach:
-  - pomiaru nie ma już także w wizycie, z której otwarto formularz;
+  urządzeniu, które tego pomiaru jeszcze nie znało, na przykład bez sieci. Dotyczy to także zapisu po „Scal pacjentów”
+  i ponownego zapisu tej samej wizyty: mają tę samą wizytę, ale to osobne zapisy. Usunięcie jest pewne w dwóch
+  przypadkach:
+  - pomiaru nie ma już także w zapisie, z którego otwarto formularz;
   - najnowsza wizyta powstała z tamtej, a pomiar ma wizyta niepoprawiana od pierwszego zapisu: tamta albo wcześniejsza,
     z której najnowsza też powstała. Dowodem pochodzenia jest tylko identyfikator pomiaru tamtej wizyty: w historii
     najnowszej albo w jej punkcie leczenia GH. Ten sam miesiąc i te same wartości nie wystarczą. Mogła je dać
     równoległa wizyta z drugiego urządzenia (zapisana wcześniej lub później, także ta w Koszu) albo wiersz lub punkt
     GH wpisany ręcznie.
+- Zapis nie podaje, z którego zapisu otwarto formularz („Zapisz dane” poza nową wizytą w Gabinecie), a rekord ma więcej
+  niż jeden zapis tej wizyty. Nie wiadomo wtedy, który był źródłem. Gdy zapis jest jeden, okno pyta jak zwykle.
+- Korekty tej samej wizyty z dwóch urządzeń czekają na porównanie („Konflikt korekt wizyty”). Pomiar może być w drugiej
+  z nich. Nową wizytę w Gabinecie sejf zatrzymuje wtedy wcześniej i każe rozstrzygnąć konflikt.
 - Wizyta, z której otwarto formularz, ma w miejscu pomiaru bez identyfikatora nową wersję, której po przyjęciu nie
   byłoby w zapisie. To poprawka, nie usunięcie. Okno mówi „usunięty” tylko wtedy, gdy nową wersję pokazuje jako
   „dopisany” albo formularz już ją ma.
@@ -20596,6 +20610,14 @@ Ramka „Co robią przyciski” dopowiada przy „Przyjmij dane z bazy”: „us
     Przykład: jedyną wizytę poprawiono w czerwcu. Na drugim urządzeniu zapisano następną i usunięto w niej pomiar
     11 lat, 134,9 cm, 28 kg. Formularz otwarty wcześniej z czerwcowej wizyty przywraca go bez pytania: tak samo
     wyglądałby pomiar, który dopisała dopiero czerwcowa poprawka.
+- Poza nową wizytą w Gabinecie („Zapisz dane”) usunięty pomiar wraca bez pytania, gdy rekord ma więcej niż jeden zapis
+  wizyty z formularza. Przykład: na drugim urządzeniu usunięto pomiar 11 lat, 134,9 cm, 28 kg i zapisano tę samą wizytę
+  jeszcze raz przez „Zapisz dane”. Tak samo wyglądałby zapis z urządzenia, które tego pomiaru nie znało, albo zapis po
+  „Scal pacjentów”. Usunięcie przyciskiem „Usuń pomiar” w Karcie nie tworzy nowego zapisu, więc przy jednym zapisie
+  wizyty okno pyta.
+- Dwa takie same pomiary w tabeli (ten sam wiek, wzrost i masa), a w rekordzie został jeden, na przykład po
+  rozstrzygnięciu „Konfliktu korekt wizyty”: okno może nazwać brakującą kopię usuniętą. Po przyjęciu znika tylko kopia,
+  a pomiar o tych wartościach zostaje.
 - Pomiar bez identyfikatora usunięto, a w tym samym zapisie poprawiono inny taki pomiar, który zmieniono także w
   formularzu. Okno pokazuje wtedy ten drugi z połączonymi wartościami i nie pyta o usunięty: nowy wiersz mógłby być jego
   poprawką.

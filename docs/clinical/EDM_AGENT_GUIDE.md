@@ -474,10 +474,14 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     usunięcie, a nie poprawka, wcześniejsza wizyta albo pomiar zapisany tam jako
     punkt leczenia GH, nie pytaj i zostaw pomiar. Brak pomiaru w najnowszym
     zapisie nie dowodzi usunięcia, gdy formularz otwarto z innego zapisu (inna
-    wizyta albo ta sama po „Scal pacjentów”): mógł powstać na urządzeniu, które
-    tego pomiaru nie znało. Usunięcie jest wtedy pewne tylko, gdy wizyta
-    źródłowa też go już nie ma i nie jest to jej poprawiony pomiar, albo gdy
-    najnowsza powstała z wizyt, które miały go od pierwszego zapisu.
+    wizyta albo ta sama zapisana ponownie lub po „Scal pacjentów”): mógł powstać
+    na urządzeniu, które tego pomiaru nie znało. Zapis źródłowy rozpoznawaj po
+    jego własnym identyfikatorze, nie po identyfikatorze wizyty. Gdy formularz
+    źródła nie podaje, a rekord ma kilka zapisów tej wizyty albo
+    nierozstrzygnięty konflikt jej korekt, nie orzekaj usunięcia. Usunięcie jest
+    pewne tylko, gdy zapis źródłowy też go już nie ma i nie jest to jego
+    poprawiony pomiar, albo gdy najnowsza wizyta powstała z wizyt, które miały
+    go od pierwszego zapisu.
     Pochodzenia dowodzi tylko identyfikator pomiaru, nigdy ten sam miesiąc
     i wartości. Koszt przyjęty świadomie: prawdziwe usunięcie może wrócić bez
     pytania. Na koncie Free usunięty pomiar wraca bez pytania zawsze (pkt 47).

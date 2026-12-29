@@ -6,14 +6,15 @@ Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii 
 
 Najbardziej zewnętrzna warstwa łańcucha to `tools/measurement-removed-vault-delta.mjs`.
 Działa po P-BRAMA-DWA-OKNA i, jak ona, tylko w PRO. Jej baza ma SHA-256
-`5f5a143066089b0cd34c8e310bf678bb3fef414e0f5768a97ab00bb84c87098a`.
+`cd5afc6c3c7ecfb890860e49d5d4eabbe7c10d8e1b1bb22a19d09f6932763b47`.
 `tools/session-restore-vault-delta.mjs` nakłada ją ostatnią i zdejmuje pierwszą.
 Czytelnym źródłem funkcji `MeasurementRemovedElsewhere`, `MeasurementRemoveAccepted` i ich
 pomocniczych, których używa brama zapisu P14 (`Bb6`), jest
 `tools/measurement-removed-vault.fragment.txt`. Podstawienia w `Bb6` i w `MeasurementStudyAccept`
 (badanie wieku kostnego znika z usuniętym pomiarem) są zapisane wprost w narzędziu.
 `MeasurementRemovedCertain` i `MeasurementDeleted` zostawiają tylko pewne usunięcia. Gdy najnowszy
-zapis nie jest źródłowym, czytają wszystkie wizyty pacjenta (`Bpz_czytaj`, z kontrolą sesji).
+zapis nie jest źródłowym (ten sam `snapshotId`; sam `visitId` nie wystarcza), czytają wszystkie
+wizyty pacjenta (`Bpz_czytaj`, z kontrolą sesji).
 `MeasurementPointed` rozpoznaje pomiar, który w rekordzie pokazuje tylko punkt leczenia GH; punkty
 czyta przez `MeasurementVisitPointList` z P-GH-KOREKTA-WIZYTY. Warstwa odtwarza poprzedni obraz bajt w bajt.
 Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian. Reguła: P-BRAMA-USUNIETY

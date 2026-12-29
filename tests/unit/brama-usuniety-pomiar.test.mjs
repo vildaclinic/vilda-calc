@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyMeasurementRemovedVaultDelta, restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
 import { freeJakNaAudyt } from '../support/free-jak-audyt.mjs';
+import { poprawWizyte } from '../support/popraw-wizyte.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-USUNIETY (docs/clinical/ALGORITHMS.md, decyzja właściciela 2026-12-24): pomiar usunięty w drugim oknie po otwarciu formularza wracał po cichu
@@ -28,11 +29,7 @@ const klucz = row => `${row.ageMonths}|${row.height.toFixed(2)}|${row.weight.toF
 const usun = (row, current = false) => (v, id) => v.deleteMeasurementRow(id, tidy({ key: klucz(row), uid: row.uid, dateISO: row.dateISO ?? null,
   current: current || undefined, intakeCopy: 'copy' }));
 const chwila = () => new Promise(resolve => { setTimeout(resolve, 5); });
-const wersja = zmien => async (v, id) => {
-  const payload = copy((await v.getLatestSnapshot(id)).payload);
-  zmien(payload.advanced.data.measurements, payload);
-  await v.savePatient(payload, { patientId: id });
-};
+const wersja = poprawWizyte;
 async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy, bezOkna, sejf }) {
   const d = await urzadzenie({ krypto: false, ...sejf }), { v } = d;
   d.win.VildaGrowthMode = mode(plan);

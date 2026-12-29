@@ -2072,7 +2072,8 @@ function MeasurementMatch(row, z, F, single, rows, opened, form, since) {
   if (single && both.length === 1 && at(opened, both[0]).length === 1 && certain(both[0], F)) return {z:both[0], F};
   // Another measurement can hold the month the corrected one left, so the opened key alone does not show that it stayed.
   const stayed = was => rows.some(item => !MeasurementLosing(item, was, was, true));
-  const lost = MeasurementDifferences(row, F).length && opened.some(was => proves(was) && !stayed(was) && MeasurementNear(row, was, opened));
+  // Without an identifier and a day the key is only the month: `F` is another measurement than the one saved elsewhere.
+  const lost = MeasurementDifferences(row, F).length && (!row.uid || opened.some(was => proves(was) && !stayed(was) && MeasurementNear(row, was, opened)));
   return lost ? {added:true} : {z, F};
 }
 // MeasurementForeignChange for one measurement. `twice`: a value saved after the form was opened
@@ -2144,11 +2145,12 @@ function MeasurementKept(was, opened, submitted) {
 }
 // A row missing from the newest record proves no deletion when that record is not the one the form was opened from: it can come from
 // a device that did not know the row yet, also as two merged cards under the same visit. Only then all the visits of the record
-// are read. Only certain deletions stay among `items`.
+// are read. The visit alone does not name the record: a save outside the Gabinet gives no source, and two devices can each have
+// saved that visit again. Only certain deletions stay among `items`.
 async function MeasurementRemovedCertain(patientId, record, base, form, source, items) {
   const asked = items.filter(item => item.rodzaj === 'usuniety');
   if (!asked.length) return;
-  const session = Bses_opcje(null), same = BbaPewnosc(record, base, source) === 2 && (!source?.snapshotId || source.snapshotId === record.snapshotId);
+  const session = Bses_opcje(null), same = !!source?.snapshotId && source.snapshotId === record.snapshotId;
   const seen = same ? null : (await Bpz_czytaj(patientId, session))?.snapshots || [];
   // The window shows data of the patient, so it does not open after the session changed.
   Bpz_pilnuj(session);
@@ -2170,7 +2172,9 @@ function MeasurementDeleted(was, record, base, source, seen, kept) {
   const rows = payload => qe(payload.advanced), alike = (a, b) => tn(a) === tn(b) && Bb4(a, b);
   const sources = !seen ? [record] : seen.filter(row => source?.snapshotId ? row.snapshotId === source.snapshotId : visit(row.payload) && visit(row.payload) === visit(base));
   const from = sources[0];
-  if (sources.length !== 1 || !from.payload) return false;
+  // Corrections of one visit that nobody has compared yet: another copy of it can still hold the row.
+  const disputed = row => row.payload?._visitCorrection?.alternatives?.length > 0;
+  if (sources.length !== 1 || !from.payload || disputed(from) || disputed(record)) return false;
   const now = own(from.payload), measured = size(now.height) || size(now.weight), there = rows(from.payload).concat(measured ? now : []);
   // The measurement of that visit itself is kept in its data, not in the table.
   const opened = own(base);

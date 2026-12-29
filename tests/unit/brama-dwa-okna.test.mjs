@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { applyMeasurementTwoWindowsVaultDelta, restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
 import { freeJakNaAudyt } from '../support/free-jak-audyt.mjs';
+import { poprawWizyte } from '../support/popraw-wizyte.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-DWA-OKNA (docs/clinical/ALGORITHMS.md, decyzja właściciela 2026-12-24): ten sam pomiar poprawiono w formularzu
@@ -196,7 +197,7 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
     ['wiek, a drugi pomiar poprawiony tutaj', { ageMonths: 152, ageYears: 152 / 12 }, { weight: 40 }],
   ])('dwa dawne pomiary z jednego miesiąca, jeden usunięty tutaj, a poprawiony tam: %s', async (_, tam, tutaj) => {
     const drugi = wiersz({ height: 151, weight: 39 }), row = wiersz(), poprawiony = { ...row, ...tam, uid: 'm-tam' };
-    const { pytania, wiersze } = await zapisz({ zapis: karta([drugi, row], [inny]), drugie: wersja(rows => { rows.splice(0, 2, poprawiony); }),
+    const { pytania, wiersze } = await zapisz({ zapis: karta([drugi, row], [inny]), drugie: poprawWizyte(rows => { rows.splice(0, 2, poprawiony); }),
       formularz: dane => { dane.advanced.data.measurements.splice(0, 2, { ...drugi, ...tutaj }); return dane; } });
     // Drugiego pomiaru w rekordzie już nie ma. Nieruszony tutaj na pewno usunięto (P-BRAMA-USUNIETY).
     const usuniety = !tutaj.weight;
@@ -213,6 +214,28 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
       expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
       expect(wiersze.map(String).sort()).toEqual(widok([inny, { ...row, ...tam }, { ...row, ...tutaj }]).map(String).sort());
     });
+
+  // Oba bez identyfikatora i bez dnia mają jeden klucz: miesiąc. Formularz nie znał pomiaru z bazy, więc jego wiersz to inny pomiar.
+  it.each([
+    ['dopisany w formularzu', [inny], rows => { rows.push(wiersz({ height: 154, weight: 42 })); }],
+    ['przesunięty w formularzu z innego miesiąca', [inny, wiersz({ ageMonths: 149, height: 154, weight: 42 })], rows => { Object.assign(rows[1], { ageMonths: 150, ageYears: 12.5 }); }],
+  ])('dwa różne dawne pomiary z jednego miesiąca, jeden %s, a drugi dopisany tam: pytanie i oba zostają', async (_, wczytane, tutaj) => {
+    const row = wiersz(), moj = wiersz({ height: 154, weight: 42 }), bez = rows => rows.map(String).sort();
+    const dane = { zapis: karta(wczytane, [inny]), formularz: item => { tutaj(item.advanced.data.measurements); return item; } };
+    for (const dopisz of [poprawWizyte, wersja]) for (const decyzja of ['scal', 'nadpisz', 'bez okna']) {
+      const { pytania, wiersze, zapisane, v, patientId } = await zapisz({ ...dane, decyzja, drugie: dopisz(rows => { rows.push(row); }) });
+      if (decyzja !== 'bez okna') expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual([['dodany', ...widok([row])]]);
+      const zostaje = [inny, moj, ...(decyzja === 'nadpisz' ? [] : [row])];
+      expect(bez(wiersze)).toEqual(bez(widok(zostaje)));
+      // Następny zapis nie wraca do tej sprawy.
+      const ile = pytania.length; await chwila();
+      await v.savePatient({ ...copy(zapisane), lab: { TSH: [1, 2] } }, { patientId, baselinePayload: zapisane });
+      expect(pytania).toHaveLength(ile);
+    }
+    // Te same wartości wpisane w obu oknach to jeden pomiar.
+    const zgodne = await zapisz({ ...dane, drugie: poprawWizyte(rows => { rows.splice(1, 1, moj); }) });
+    expect([zgodne.pytania, zgodne.wiersze]).toEqual([[], widok([inny, moj])]);
+  });
 
   // To samo z identyfikatorem nadanym przy odczycie: znaczy tyle, co jego brak.
   it('dawny pomiar bez dnia z identyfikatorem nadanym przy odczycie: dwa różne dni i masy, więc zostają oba', async () => {

@@ -19,12 +19,14 @@ async function wizyta(d, v, { dzien = '2026-09-20', mies = 9, zmien } = {}) {
   return w;
 }
 // `przed`: co zrobiono na B, zanim otwarto tam formularz. `naA`: co zrobiono potem na A. Synchronizacja dopiero po otwarciu.
-async function przebieg({ plan, v1, przed, naA, wB, odpowiedz = 'scal', zrodla, zeSladem }) {
+// `bezZrodla`: „Zapisz dane” poza nową wizytą Gabinetu nie podaje sejfowi, z którego zapisu otwarto formularz.
+async function przebieg({ plan, v1, przed, naA, wB, odpowiedz = 'scal', zrodla, zeSladem, bezZrodla }) {
   const d = await dwaUrzadzenia(v1, plan, zrodla);
   d.odpowiadaj(odpowiedz);
   let m = 0; const dalej = () => zegar(++m);
   dalej(); await przed?.(d, dalej);
   dalej(); const nowa = await wizyta(d, d.b);
+  if (bezZrodla) { delete nowa.opcje.zrodloWizyty; delete nowa.opcje.firstVisit; }
   dalej(); await naA(d, dalej);
   await d.sync(d.a, d.b);
   wB?.(nowa.f);
@@ -34,6 +36,21 @@ async function przebieg({ plan, v1, przed, naA, wB, odpowiedz = 'scal', zrodla, 
     ...(zeSladem && { slad: slad(d.pytania, glowa) }) };
 }
 const pola = [['z identyfikatorem', UID], ['bez identyfikatora', {}]];
+// „Scal pacjentów” zapisuje nową wersję z tą samą wizytą, z której otwarto formularz na B.
+const scalDruga = async (d, v, dalej, wiersze = []) => {
+  const druga = klon((await d.ostatnia(v)).payload);
+  delete druga._visitCorrection; delete druga.user.measurementUid; delete druga.patientId; delete druga.visit.patientId; delete druga.growthBasic;
+  druga.visit.visitId = crypto.randomUUID(); druga.visit.clinicalDateISO = druga.user.measuredAtISO = '2026-02-17';
+  Object.assign(druga.user, { ageMonths: 2, height: 136.1, weight: 28.7 }); druga.advanced.data.measurements = wiersze; druga.ghTherapyPoints = [];
+  const { patientId } = await v.savePatient(druga, { dedup: false, forceNew: true }); dalej();
+  await v.mergePatients(patientId, d.patientId);
+};
+// Ponowny zapis tej samej wizyty poza Gabinetem tworzy osobny zapis o tym samym identyfikatorze wizyty.
+const zapiszPonownie = async (d, v, zmien) => {
+  const dane = klon((await d.ostatnia(v)).payload); delete dane._visitCorrection;
+  const baselinePayload = klon(dane); zmien(dane);
+  await v.savePatient(dane, { patientId: d.patientId, dedup: false, baselinePayload });
+};
 
 describe('P-BRAMA-USUNIETY • wizyta zapisana na urządzeniu, które nie znało pomiaru', () => {
   it.each(pola)('pomiar %s dopisany poprawką poprzedniej wizyty: bez pytania, pomiar zostaje', async (_, uid) => {
@@ -115,21 +132,44 @@ describe('P-BRAMA-USUNIETY • podobny pomiar nie dowodzi, z której wizyty pows
       bezUsunietego(await przebieg({ przed: zB, naA: d => nastepna(d, zmien) }));
     });
 
-  // „Scal pacjentów” zapisuje nową wersję z tą samą wizytą, z której otwarto formularz na B.
-  const scalDruga = async (d, v, dalej, wiersze = []) => {
-    const druga = klon((await d.ostatnia(v)).payload);
-    delete druga._visitCorrection; delete druga.user.measurementUid; delete druga.patientId; delete druga.visit.patientId; delete druga.growthBasic;
-    druga.visit.visitId = crypto.randomUUID(); druga.visit.clinicalDateISO = druga.user.measuredAtISO = '2026-02-17';
-    Object.assign(druga.user, { ageMonths: 2, height: 136.1, weight: 28.7 }); druga.advanced.data.measurements = wiersze; druga.ghTherapyPoints = [];
-    const { patientId } = await v.savePatient(druga, { dedup: false, forceNew: true }); dalej();
-    await v.mergePatients(patientId, d.patientId);
-  };
   it.each(pola)('na A scalono z pacjentem jego drugą kartę, a pomiar %s dopisano na B', async (_, uid) => {
     bezUsunietego(await przebieg({ przed: d => d.popraw(d.b, dopisz(uid)), naA: (d, dalej) => scalDruga(d, d.a, dalej) }));
   });
   // Scalony zapis ma pomiar od początku i tę samą wizytę, co zapis, z którego powstała wizyta na A. Identyfikator nie mówi wtedy, z którego z nich.
   it.each(pola)('pomiar %s przyniosła druga karta scalona na B, a A zapisało następną wizytę bez niej', async (_, uid) => {
     bezUsunietego(await przebieg({ przed: (d, dalej) => scalDruga(d, d.b, dalej, [{ ...NOWY, ...uid }]), naA: d => nastepna(d) }));
+  });
+});
+
+// Bez wersji źródłowej ten sam identyfikator wizyty nie dowodzi, że to ten sam zapis. Usunięcie jest pewne, gdy rekord ma jeden zapis tej wizyty.
+describe('P-BRAMA-USUNIETY • zapis bez wersji źródłowej (poza nową wizytą Gabinetu)', () => {
+  const X = [120, 127, 24];
+  it.each(pola)('na A scalono drugą kartę, a pomiar %s dopisano na B: pomiar zostaje', async (_, uid) => {
+    const x = await przebieg({ bezZrodla: true, przed: d => d.popraw(d.b, dopisz(uid)), naA: (d, dalej) => scalDruga(d, d.a, dalej) });
+    expect(x).toEqual({ pytania: [['dodany', 134, 136.1, 28.7]], wiersze: [X, ...DWA, [134, 136.1, 28.7], V1] });
+  });
+  it.each(pola)('oba urządzenia zapisały ponownie tę samą wizytę, pomiar %s zna tylko B: pomiar zostaje bez pytania', async (_, uid) => {
+    const x = await przebieg({ bezZrodla: true, przed: d => zapiszPonownie(d, d.b, dopisz(uid)), naA: d => zapiszPonownie(d, d.a, p => { p.user.notatka = 'fikcyjna'; }) });
+    expect(x).toEqual({ pytania: [], wiersze: [X, ...DWA, V1] });
+  });
+  it.each([['w Karcie', wKarcie], ['w Karcie, a potem zapisano następną wizytę', async (d, dalej) => { await wKarcie(d); dalej(); await (await wizyta(d, d.a)).zapisz(); }]])(
+    'usunięty %s, jeden zapis wizyty: pytanie, a każdy przycisk robi to, co opisuje', async (_, naA) => {
+      expect(await przebieg({ bezZrodla: true, naA })).toEqual({ pytania: [['usuniety', 132, 134.9, 28]], wiersze: [DWA[0], V1] }); await koniec();
+      expect((await przebieg({ bezZrodla: true, naA, odpowiedz: 'nadpisz' })).wiersze).toEqual([...DWA, V1]);
+    });
+  // Granica: tak samo wyglądałby zapis z urządzenia, które tego pomiaru nie znało.
+  it('usunięty ponownym zapisem tej samej wizyty: wraca bez pytania', async () => {
+    expect(await przebieg({ bezZrodla: true, naA: d => zapiszPonownie(d, d.a, usun132) })).toEqual({ pytania: [], wiersze: [...DWA, V1] });
+  });
+  // Korekty tej samej wizyty z dwóch urządzeń czekają na porównanie. Pomiar z drugiej z nich nie jest usunięty.
+  it.each([['bez następnej wizyty', false], ['z następną wizytą na A', true]])('nierozstrzygnięty konflikt korekt wizyty, %s: pomiar zostaje bez pytania', async (_, zNastepna) => {
+    const dane = { przed: d => d.popraw(d.b, dopisz(UID)), naA: async (d, dalej) => {
+      await d.popraw(d.a, p => { p.user.notatka = 'fikcyjna'; }); dalej();
+      if (zNastepna) await (await wizyta(d, d.a)).zapisz();
+    } };
+    expect(await przebieg({ ...dane, bezZrodla: true })).toEqual({ pytania: [], wiersze: [X, ...DWA, V1] }); await koniec();
+    // Nowa wizyta w Gabinecie podaje źródło, więc sejf najpierw każe rozstrzygnąć konflikt.
+    await expect(przebieg(dane)).rejects.toMatchObject({ code: 'VISIT_CORRECTION_CONFLICT' });
   });
 });
 
