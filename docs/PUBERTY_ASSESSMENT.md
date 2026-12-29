@@ -121,7 +121,8 @@ Nie jest datą badania. Świadoma edycja oznacza wyłącznie wybraną oś jako o
 w tej wizycie; nie zmienia dat pozostałych. Kolektor może uzupełnić odniesienie
 wizyty, zachowując oryginalną datę, wiek i źródło każdej obserwacji.
 
-Ta sama wizyta po zmianie karty lub F5 zachowuje znacznik. Nowy pomiar usuwa
+Ta sama wizyta po zmianie karty lub F5 zachowuje znacznik. U osoby bez karty ocena
+wraca przed porównaniem formularza ze szkicem (P-SZKIC-F5-POKWITANIE). Nowy pomiar usuwa
 bieżącą kwalifikację dawnych obserwacji. Zmiana płci odbiera niezgodnym osiom
 status bieżący również po powrocie do poprzedniej płci; historia pozostaje.
 Znacznik i ocena są kopiowane atomowo, bez uzupełniania pustych pól z wcześniejszej

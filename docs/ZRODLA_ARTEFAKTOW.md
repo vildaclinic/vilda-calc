@@ -1634,6 +1634,8 @@ else Et(n, p);
 // Jednorazowo, przed rzeczywistą edycją, z niezmienionej sesji tej samej karty
 // odczytanej przy starcie. Bez wymaganego nazwiska; dostępne pola wetują sprzeczność.
 // Nie nadpisuje zainicjalizowanego carrier ani jawnego czyszczenia.
+// Gdy szkic ma ocenę, to samo wywołanie poprzedza restoreKeptFormVisit, a formularz
+// jest czytany od nowa (P-SZKIC-F5-POKWITANIE).
 if (r.VildaPubertyAssessmentState)
   r.VildaPubertyAssessmentState.restoreSessionIfUninitialized(i);
 
