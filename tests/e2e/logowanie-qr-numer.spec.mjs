@@ -104,6 +104,8 @@ test('cudzy komputer i starsza synchronizacja: bez zaznaczenia zgody nic nie jes
   await telefon.locator('#syncQRPwInput').fill(HASLO);
   await telefon.locator('#syncQRApproveBtn').click();
   await expect(telefon.locator('#syncQRStatus')).toContainText('przeczytaj ostrzeżenie');
+  await expect(telefon.locator('#syncQRRiskAccept')).toBeFocused();
+  await expect(telefon.locator('#syncQRRiskAccept')).toHaveAccessibleDescription(/starszy rodzaj synchronizacji/);
   expect(p.wyslane).toBe(0);
 
   await telefon.locator('#syncQRRiskAccept').check();

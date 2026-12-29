@@ -1238,7 +1238,7 @@
                       <span class="settings-tag" id="registerRoamingPasskeyTag">—</span>
                     </div>
                     <p class="settings-control-desc">
-                      Skonfiguruj logowanie telefonem — zamiast wpisywać hasło na komputerze w gabinecie, potwierdzasz biometrią (Face ID lub odcisk palca) na własnym telefonie. Przy logowaniu wybierasz, ile danych zostawić na komputerze w gabinecie; przy „Obcym komputerze” nie zostają na nim dane pacjentów.
+                      Skonfiguruj logowanie telefonem — zamiast wpisywać hasło na komputerze w gabinecie, potwierdzasz biometrią (Face ID lub odcisk palca) na własnym telefonie. Na komputerze w gabinecie wybierz „Zaloguj jednorazowo”: profil i kartoteka nie zostaną na nim zapisane.
                     </p>
                     <div class="settings-card-toggle-row settings-backup-btn-row">
                       <button type="button" id="registerRoamingPasskeyBtn"
@@ -1249,7 +1249,7 @@
                     </div>
                     <p class="settings-inline-note settings-backup-note" id="registerRoamingPasskeyStatus"></p>
                     <p class="settings-inline-note" style="margin-top:0.6rem;">
-                      💡 <strong>Kiedy używać:</strong> logujesz się na komputerze w gabinecie lub szpitalu, który nie jest Twój — potwierdzasz logowanie biometrią na własnym telefonie, a wybierając „Obcy komputer”, nie zostawiasz na obcym sprzęcie danych pacjentów.
+                      💡 <strong>Kiedy używać:</strong> logujesz się na komputerze w gabinecie lub szpitalu, który nie jest Twój — potwierdzasz logowanie biometrią na własnym telefonie, a wybierając „Zaloguj jednorazowo”, nie zapisujesz tam profilu ani kartoteki. Pobrane pliki usuń ręcznie.
                     </p>
                   </div>
 
@@ -1312,8 +1312,8 @@
 
                       <div id="syncQRNumber" class="vilda-qr-numer" aria-live="polite" hidden></div>
                       <div id="syncQRRisk" class="vilda-auth-warning-banner" hidden>
-                        To konto ma starszy rodzaj synchronizacji. Cudzy komputer może zachować dostęp do kopii danych na serwerze także po wylogowaniu, a tego dostępu nie da się odebrać tylko jemu. Jeśli możesz, użyj własnego urządzenia.
-                        <label class="vilda-qr-zgoda"><input type="checkbox" id="syncQRRiskAccept"><span>Rozumiem i mimo to zezwalam</span></label>
+                        <span id="syncQRRiskText">To konto ma starszy rodzaj synchronizacji. Cudzy komputer może zachować dostęp do kopii danych na serwerze także po wylogowaniu, a tego dostępu nie da się odebrać tylko jemu. Jeśli możesz, użyj własnego urządzenia.</span>
+                        <label class="vilda-qr-zgoda"><input type="checkbox" id="syncQRRiskAccept" aria-describedby="syncQRRiskText"><span>Rozumiem i mimo to zezwalam</span></label>
                       </div>
 
                       <label for="syncQRPwInput" style="display:block;font-size:0.85rem;margin:0.6rem 0 0.3rem;">
@@ -1329,7 +1329,7 @@
                           Sprawdź kod QR
                         </button>
                       </div>
-                      <p class="settings-inline-note settings-backup-note" id="syncQRStatus"></p>
+                      <p class="settings-inline-note settings-backup-note" id="syncQRStatus" role="status"></p>
                     </div>
                     <p class="settings-inline-note" style="margin-top:0.6rem;">
                       Na własnym urządzeniu wybierz „Zapamiętaj mój profil”, na cudzym „Zaloguj jednorazowo”. Jeśli numery na ekranach się różnią, nie zatwierdzaj.
