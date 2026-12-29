@@ -864,8 +864,8 @@ Wpis przywrócony w wizycie ma w jej szczegółach tytuł „Przywrócono: …�
 **Warunek przed PR C spełniony.** Właściciel potwierdził 2026-12-28, że wszystkie urządzenia mają wersję z PR A: „wszyscy mają najnowszą
 wersję”. Pytanie wraca tylko wtedy, gdy dojdzie nowe urządzenie.
 
-**PR B przygotowany 2026-12-28** (gałąź `agent/otylosc-etap4-b`), czeka na akceptację kliniczną tabeli przypadków
-(`docs/clinical/ALGORITHMS.md`, P-OTYLOSC-LISTY). Gotowe są:
+**PR B (#1469)**: właściciel zaakceptował klinicznie tabelę przypadków (`docs/clinical/ALGORITHMS.md`, P-OTYLOSC-LISTY)
+i trzy pozostałe rekomendacje — „Przyjmuję wszystkie, scal 1469” (2026-12-29). Gotowe są:
 
 - lista leczenia z dziennika w nowej i w najpóźniej zapisanej wizycie, przy zapisie i w szybkiej ścieżce, z regułami L1–L4: zostaje dawny
   punkt bez notatki, wpis nieprzyjęty przez dziennik, treść brakującej wersji i lek z „Ustaw” (także z formularza i z wizyty źródłowej);
@@ -875,7 +875,7 @@ wersję”. Pytanie wraca tylko wtedy, gdy dojdzie nowe urządzenie.
   karta zaczyna wtedy od „Przeglądu”, tak jak karta GH;
 - wyłącznik `LISTA_WIZYTY_Z_DZIENNIKA`.
 
-Okno „+ Kontynuacja” i „Popraw” działają jak dotąd (PR C). Do potwierdzenia przez właściciela: dwa warianty żółtej linii spoza makiety —
+Okno „+ Kontynuacja” i „Popraw” działają jak dotąd (PR C). Przyjęte są też dwa warianty żółtej linii spoza makiety —
 wizyta bez pewnej daty („…po zapisie wizyty zapisanej 24.11.2026 o 14:32 albo nowej wizyty.”) i zapis bez czytelnej chwili („…po zapisie
 ostatnio zapisanej wizyty albo nowej wizyty.”).
 

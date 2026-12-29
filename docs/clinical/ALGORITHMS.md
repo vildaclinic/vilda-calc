@@ -52614,7 +52614,8 @@ klinicznej reguł.
 
 ## Leczenie otyłości — listy pacjentów z dziennika leczenia i żółta linia (P-OTYLOSC-LISTY, `vilda_cykle_leczenia.js`, `vilda_home_encounter.js`, `vilda_otylosc_karta_ui.js`, `vilda_auth_ui.js`, 2026-12-28)
 
-**Status: czeka na akceptację kliniczną właściciela** (tabela przypadków niżej). Zmienia się lista leczenia zapisywana w wizycie, a z nią
+**Status: zaakceptowane klinicznie przez właściciela** — „Przyjmuję wszystkie, scal 1469” (2026-12-29): tabele przypadków niżej, ograniczenie L2,
+tekst linii o Koszu i dwa warianty linii bez pewnej daty. Zmienia się lista leczenia zapisywana w wizycie, a z nią
 wyniki, które ją czytają. Wzory, progi, normy, jednostki i dawki pozostają bez zmian. Plan: `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 4, PR B.
 
 **Po co.** Listy pacjentów („aktualnie leczeni”, „kiedykolwiek leczeni”, wg leku), porównanie wizyt i analiza trajektorii na Start czytają
