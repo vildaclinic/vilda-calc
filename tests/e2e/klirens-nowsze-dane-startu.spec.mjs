@@ -47,6 +47,38 @@ for (const czysc of [true, false]) {
   });
 }
 
+const KONTEKST = ['suspectedAKI', 'CrCysStandardizationConfirmed', 'spotKnownCKD', 'creatinineState', 'neonatalTermStatus'];
+for (const czysc of [true, false]) {
+  test(`Free: potwierdzenia kliniczne (AKI, stabilność, standaryzacja) po ${czysc ? 'OK znikają' : 'Anuluj zostają'}`, async ({ page }) => {
+    page.on('dialog', okno => { void (okno.type() === 'beforeunload' || czysc ? okno.accept() : okno.dismiss()); });
+    const { start, klirens } = await zKreatynina(page);
+    const stan = panel => panel.evaluate(ids => ids.map(id => {
+      const pole = document.getElementById(id);
+      return pole.type === 'checkbox' ? pole.checked : pole.value;
+    }), KONTEKST);
+    await pokaz(page, 'klirens');
+    await klirens.evaluate(ids => ids.forEach(id => {
+      const pole = document.getElementById(id);
+      if (pole.type === 'checkbox') pole.checked = true; else pole.value = id === 'creatinineState' ? 'rapidlyChanging' : 'preterm';
+      for (const typ of ['input', 'change']) pole.dispatchEvent(new Event(typ, { bubbles: true }));
+    }), KONTEKST);
+    expect(await stan(klirens)).toEqual([true, true, true, 'rapidlyChanging', 'preterm']);
+    await expect.poll(() => klirens.evaluate(() => window.VildaPersistence.readClcrSession()?.preservedInputs?.suspectedAKI)).toBe(true);
+    await pokaz(page, 'start');
+    await wpisz(start, INNA);
+    await pokaz(page, 'klirens');
+    const oczekiwane = czysc ? [false, false, false, 'unknown', ''] : [true, true, true, 'rapidlyChanging', 'preterm'];
+    await pola(klirens, { ...INNA, Scr: czysc ? '' : '1' });
+    await expect.poll(() => stan(klirens)).toEqual(oczekiwane);
+    if (!czysc) return;
+    // Nie wracają też po odświeżeniu strony.
+    await page.reload({ waitUntil: 'load' });
+    const poOdswiezeniu = await pokaz(page, 'klirens');
+    await pola(poOdswiezeniu, { ...INNA, Scr: '' });
+    await expect.poll(() => stan(poOdswiezeniu)).toEqual(oczekiwane);
+  });
+}
+
 test('Free: chwilowo pusty wiek nie pyta, a wpisany potem inny wiek porównuje z osobą, której są wyniki', async ({ page }) => {
   const pytania = [];
   page.on('dialog', okno => { pytania.push(okno.message()); void okno.dismiss(); });

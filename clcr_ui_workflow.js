@@ -6072,6 +6072,16 @@
     });
     global.clcrClearVersionValueVault?.();
     global.clcrSamePatientAggregator?.reset?.();
+    // resetApp(true) carries the clinical context of the same patient over the reset
+    // (acute kidney injury, marker stability, assay standardization, days of life).
+    // For somebody else, put those fields back to their defaults first.
+    if (newPerson) PATIENT_FACT_FIELDS.filter(id => !keep.has(id)).forEach(id => {
+      const control = doc.getElementById(id);
+      if (!control) return;
+      if (control.type === "checkbox") control.checked = control.defaultChecked;
+      else if (control.options) control.selectedIndex = Math.max(0, [...control.options].findIndex(option => option.defaultSelected));
+      else control.value = control.defaultValue;
+    });
     if (typeof global.resetApp === "function") global.resetApp(true);
     else form.reset?.();
     for (const [id,value] of preserved) {
