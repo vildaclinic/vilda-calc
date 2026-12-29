@@ -758,8 +758,8 @@ function rememberStatusBeforeEdit(e){
 function markStatusEditBeforeReference(e){
   var publication=statusPublicationScope,target=e&&e.target;
   if(!publication||publication.kind!=="load"||!e||e.isTrusted!==true)return;
-  // Wyszukiwarka pacjentów nie jest częścią formularza wizyty.
-  if(target&&typeof target.closest==="function"&&target.closest('.vilda-patient-database,[type="search"]'))return;
+  // Wyszukiwarka pacjentów i okno wyboru pomiarów w Karcie nie są częścią formularza wizyty.
+  if(target&&typeof target.closest==="function"&&target.closest('.vilda-patient-database,#gbGrowthReview,[type="search"]'))return;
   publication.edited=true;
 }
 function publishLoadedStatus(publication){

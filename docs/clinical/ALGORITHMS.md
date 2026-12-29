@@ -17898,7 +17898,9 @@ więc wartość mogła przepaść. Tę granicę zostawiono wcześniej w P-KREATO
 pierwszą zmianą użytkownika (dotknięcie, klawisz, zapowiedź wpisu). Jeżeli użytkownik
 coś zmienił, bazą jest ten odczyt. Jeżeli niczego nie zmienił, baza powstaje jak dotąd,
 po zakończeniu odtwarzania. Samo kliknięcie, zdarzenia aplikacji i wpis w wyszukiwarce
-pacjentów nie są zmianą. Gdy formularza nie dało się jeszcze odczytać, wpis ma stan
+pacjentów nie są zmianą. Nie jest nią też wybór w oknach Karty „Sprawdź wcześniejsze pomiary”
+i „Pomiary z wcześniejszej wizyty”: te okna same zapisują decyzję, a formularza nie zmieniają.
+Gdy formularza nie dało się jeszcze odczytać, wpis ma stan
 „Niezapisane zmiany”. Każde kolejne wczytanie zaczyna od nowa.
 
 **Zakres i regresje.** Bez zmiany wzorów, norm, danych pacjenta i zapisu do sejfu.
@@ -64181,9 +64183,33 @@ wizycie poprawiony w Karcie na inny wiek, może być na liście, niezaznaczony. 
 pod dwoma wiekami.
 Zapisanej decyzji nie da się cofnąć. We wszystkich tych przypadkach pomiary zostają we wcześniejszej wizycie.
 
-Testy: `tests/unit/odzyskanie-pomiarow-sejf.test.mjs` (wyszukiwanie, zapis, wizyta w dawnym kształcie, dwa urządzenia,
-zgodność z K13, wiekiem kostnym i punktami leczenia GH). Przycisk i okno w Karcie dodaje następna zmiana. Status:
-właściciel przyjął okno, brzmienia i zasady 2026-12-23 („Przyjmuję A i B”).
+**Przycisk i okno w Karcie.** Gdy jest co odzyskać, przy wizycie jest przycisk „Pomiary z wcześniejszej wizyty”.
+Widać go tylko w Karcie otwartej do odczytu. Nie ma go w trakcie edycji ani wtedy, gdy formularz trzyma dane z innego
+planu. Listę Karta czyta przy każdym otwarciu wizyty i nie trzyma jej w pamięci po blokadzie sejfu ani po zmianie
+konta. Gdy zapis został wstrzymany, bo wizyta się zmieniła, po zamknięciu okna przycisk otwiera listę odczytaną od nowa.
+Kliknięcie w trakcie tego odczytu czeka na nową listę.
+Brzmienia przyjął właściciel; zmiana wymaga jego zgody.
+- „Tych pomiarów nie ma w najnowszej wizycie (17.12.2026). Mógł je pominąć błąd programu przy zapisie wizyty osoby
+  dorosłej. Mogły też zostać celowo usunięte albo poprawione. Program tego nie rozróżnia.”
+- „Zaznacz pomiary, które mają wrócić do historii pacjenta. Wcześniejsza wizyta się nie zmieni.”
+- Pod wizytą źródłową są pomiary: dzień albo „Bez daty”, wiek, wzrost, masa i wiek kostny. Niezaznaczony obok
+  zaznaczonych: „Sprawdź przed dodaniem. Ten pomiar mógł zostać celowo usunięty albo poprawiony.”
+- Pomiar nie do wyboru nie ma pola. Program pokazuje obie wartości: „W najnowszej wizycie jest już pomiar z tego
+  wieku: […]. Drugi nie zostanie dodany. W razie potrzeby popraw go w zakładce „Historia”.” albo „W „Szacowanym
+  spożyciu energii” ten pomiar jest zapisany inaczej: […]. Mógł zostać celowo poprawiony, dlatego program go nie doda.”
+  Przy punkcie leczenia GH nie ma zdania o zakładce „Historia”, bo tego punktu nie poprawia się w tej zakładce.
+- Zapisuje dopiero „Dodaj zaznaczone (2)” albo „Nie dodawaj żadnego pomiaru”. Nad przyciskami jest zdanie, że
+  pozostałe pomiary nie pojawią się ponownie i zostaną we wcześniejszej wizycie. „Zdecyduję później” i Esc zamykają okno
+  bez zapisu, a przycisk zostaje.
+- Po zapisie Karta otwiera się na „Historii”. Klawiatura zaczyna od wybranej zakładki pacjenta, bo przycisku już nie ma.
+  Zapis czeka, aż formularz otwartej wizyty dokończy odczyt. Zaznaczanie w oknie nie jest zmianą formularza
+  (P-WPIS-PRZED-BAZA).
+
+Testy: `tests/unit/odzyskanie-pomiarow-sejf.test.mjs` (wyszukiwanie, zapis, wizyta w dawnym kształcie, dwa urządzenia, zgodność z K13, wiekiem
+kostnym i punktami leczenia GH), `tests/unit/odzyskanie-pomiarow-karta.test.mjs` (kiedy Karta czyta listę)
+i `tests/e2e/gabinet-pomiary-z-wczesniejszej-wizyty.spec.mjs` (okno na komputerze i telefonie, obie decyzje, odłożenie,
+poprawka i usunięcie odzyskanego pomiaru, odmowa zapisu i blokada sejfu). Status: właściciel przyjął okno,
+brzmienia i zasady 2026-12-23 („Przyjmuję A i B”).
 
 ### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
 
