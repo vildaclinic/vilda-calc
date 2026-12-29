@@ -93,5 +93,5 @@
   {"wzor":"'Wydruk z aplikacji {{program}}.","pliki":{"vilda_postepy_doroslego_wydruk.js":2}},
   {"wzor":"'Stopka „{{etykieta}}”'","pliki":{"vilda_publication_creator.js":1}},
   {"wzor":"d[t].title+\" \\u2013 {{nazwa}}\"","pliki":{"vilda_shell.js":2}},
-  {"wzor":"text:\"{{nazwa}} to narz","pliki":{"vilda_terms_gate.js":1}}
+  {"wzor":"narzedzie:\"{{nazwa}} to narz","pliki":{"vilda_terms_gate.js":1}}
 ]
