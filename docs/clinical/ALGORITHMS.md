@@ -2893,6 +2893,26 @@ przeliczane.
 
 Test: `tests/e2e/lab-data-badania.spec.mjs` (prawdziwa strona, silniki i sejf).
 
+### P-BADANIA-OKNO — „Szczegóły wyniku” zostają otwarte (`vilda_lab_history_tab.js` 2.8.0, 2026-12-29)
+
+**Klasyfikacja: bez wpływu na obliczenia** (wyłącznie prezentacja; normy, oceny
+i format zapisu bez zmian). Zlecenie właściciela z 2026-12-29.
+
+Zmiana dowolnego wpisu pacjenta (zapis, synchronizacja) odświeża zakładkę
+„Badania”. Dotąd zamykała przy tym okno szczegółów. Teraz okno zostaje przy tym
+samym wpisie i pokazuje dane po odświeżeniu; bez zmiany danych jego treść jest
+nietknięta. Okno zamyka się, gdy wpis usunięto, odczyt się nie udał, sejf jest
+zablokowany albo widok ukryto lub zamknięto.
+
+| Sytuacja przy otwartym oknie | Wynik |
+| --- | --- |
+| zapisano inny wpis tego pacjenta | okno bez zmian |
+| ten wynik zmieniono z 2,1 na 3,4 | to samo okno pokazuje 3,4 |
+| ten wpis usunięto | okno zamknięte |
+| sejf zablokowano | okno zamknięte |
+
+Testy: `lab-history-tab.test.mjs`, e2e `lab-okno-szczegolow.spec.mjs`.
+
 ### LAB-PAMIEC — dane, które nie przechodzą do następnego wyniku (`przelicznik-jednostek.html`, `lab_pin_result.js`, `vilda_shell.js`, 2026-12-28)
 
 **Klasyfikacja: możliwy wpływ kliniczny** (dobór zakresu i jednostek

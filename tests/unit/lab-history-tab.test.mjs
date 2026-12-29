@@ -1072,6 +1072,7 @@ describe('zakładka Badania: stany i odświeżanie', () => {
     env.host.querySelector('.vilda-lab-hist-result-row[data-note-id="tsh-2"]').click();
     const stale = env.doc.body.querySelector('.vilda-lab-hist-result-sources');
     stale.open = true;
+    vault.zmienNotatke('tsh-2', { body: 'fikcyjna zmiana komentarza' });
     await widok.refresh();
     expect(stale.isConnected).toBe(false);
     expect(() => stale.dispatch('toggle')).not.toThrow();
@@ -1085,6 +1086,97 @@ describe('zakładka Badania: stany i odświeżanie', () => {
     expect(env.trend.assessments).not.toHaveBeenCalled();
     expect(env.host.querySelector('.vilda-lab-hist-locked')).not.toBeNull();
     expect(env.doc.body.querySelectorAll('.vilda-lab-hist-result-details')).toHaveLength(0);
+  });
+
+  // P-BADANIA-OKNO: zapis lub synchronizacja innego wpisu pacjenta nie zamyka okna szczegółów.
+  const okno = env => env.doc.body.querySelector('#labResultDetailsDialog');
+  const wiersz = (env, id) => env.host.querySelector(`.vilda-lab-hist-result-row[data-note-id="${id}"]`);
+
+  it('odświeżenie bez zmiany wyniku: okno i jego treść zostają, „Edytuj wpis” działa, fokus wraca na nowy wiersz', async () => {
+    const env = srodowisko(), vault = sejf();
+    const { widok, wywolania } = otworz(env, vault);
+    await gotowe(env);
+    const anchor = wiersz(env, 'tsh-2');
+    anchor.focus(); anchor.click();
+    const dialog = okno(env), edytuj = przycisk(env, 'Edytuj wpis');
+    await widok.refresh();
+    expect(okno(env)).toBe(dialog);
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(przycisk(env, 'Edytuj wpis')).toBe(edytuj);
+    expect(wiersz(env, 'tsh-2')).not.toBe(anchor);
+    env.doc.body.querySelector('.vilda-lab-hist-details-close').click();
+    expect(okno(env)).toBeNull();
+    expect(env.doc.activeElement).toBe(wiersz(env, 'tsh-2'));
+    // Kliknięcie w chwili odświeżania też otwiera edytor.
+    wiersz(env, 'tsh-2').click();
+    przycisk(env, 'Edytuj wpis').click();
+    await widok.refresh();
+    await vi.waitFor(() => expect(wywolania.edytor).toHaveLength(1));
+    expect(wywolania.edytor[0].note.id).toBe('tsh-2');
+  });
+
+  it('zmieniony wynik: to samo okno pokazuje aktualne dane i zachowuje rozwinięcie, przewinięcie oraz fokus', async () => {
+    const env = srodowisko(), d = dane(), vault = sejf({ dane: d });
+    const { widok } = otworz(env, vault);
+    await gotowe(env);
+    wiersz(env, 'tsh-2').click();
+    const dialog = okno(env);
+    dialog.querySelector('.vilda-lab-hist-result-history').open = true;
+    dialog.querySelector('.vilda-result-details-body').scrollTop = 40;
+    przycisk(env, 'Edytuj wpis').focus();
+    d.series[0].points[1].valueNum = 0.34;
+    vault.zmienNotatke('tsh-2', { labResult: { ...d.notes.find(n => n.id === 'tsh-2').labResult, value: '0,34', valueNum: 0.34 } });
+    await widok.refresh();
+    expect(okno(env)).toBe(dialog);
+    expect(txt(dialog.querySelector('.vilda-lab-hist-detail-value'))).toBe('0,34');
+    expect(dialog.querySelector('.vilda-lab-hist-result-history').open).toBe(true);
+    expect(dialog.querySelector('.vilda-result-details-body').scrollTop).toBe(40);
+    expect(env.doc.activeElement).toBe(przycisk(env, 'Edytuj wpis'));
+    expect(env.doc.body.querySelectorAll('.vilda-lab-hist-edit-result')).toHaveLength(1);
+  });
+
+  it('zmiana nazwy badania: okno zostaje przy tym samym wpisie', async () => {
+    const env = srodowisko(), d = dane(), vault = sejf({ dane: d });
+    const { widok } = otworz(env, vault);
+    await gotowe(env);
+    wiersz(env, 'tsh-2').click();
+    const [p] = d.series[0].points.splice(1, 1), lab = { test: 'Prolaktyna (PRL)', testKey: 'prolactin', value: '12', valueNum: 12, unit: 'ng/mL' };
+    d.series.push({ testKey: 'prolactin', test: lab.test, points: [{ ...p, valueNum: 12, unit: 'ng/mL' }] });
+    vault.zmienNotatke('tsh-2', { labResult: lab });
+    await widok.refresh();
+    expect(okno(env).querySelector('h2').textContent).toContain('Prolaktyna');
+    expect(txt(okno(env).querySelector('.vilda-lab-hist-detail-value'))).toBe('12');
+  });
+
+  it('„Usuń wpis”: karta dowiaduje się o zamknięciu okna dopiero po zakończeniu usuwania', async () => {
+    const env = srodowisko(), zwolnione = vi.fn();
+    let zakoncz;
+    const deleteNote = vi.fn(() => new Promise(resolve => { zakoncz = resolve; }));
+    otworz(env, sejf(), { deleteNote, onDialog: () => zwolnione });
+    await gotowe(env);
+    wiersz(env, 'tsh-2').click();
+    przycisk(env, 'Usuń wpis').click();
+    await vi.waitFor(() => expect(deleteNote).toHaveBeenCalledTimes(1));
+    expect(okno(env)).toBeNull();
+    expect(zwolnione).not.toHaveBeenCalled();
+    zakoncz(true);
+    await vi.waitFor(() => expect(zwolnione).toHaveBeenCalledTimes(1));
+  });
+
+  it('wynik usunięty albo błąd odczytu: okno się zamyka', async () => {
+    const env = srodowisko(), d = dane(), opcje = { dane: d }, vault = sejf(opcje);
+    const { widok } = otworz(env, vault);
+    await gotowe(env);
+    wiersz(env, 'tsh-2').click();
+    d.series[0].points.pop(); d.notes.splice(d.notes.findIndex(n => n.id === 'tsh-2'), 1);
+    await widok.refresh();
+    expect(okno(env)).toBeNull();
+    wiersz(env, 'tsh-1').click();
+    expect(okno(env)).not.toBeNull();
+    opcje.blad = true;
+    await widok.refresh();
+    expect(okno(env)).toBeNull();
+    expect(env.host.querySelector('.vilda-lab-hist-error')).not.toBeNull();
   });
 
   it('odczyt wyprzedzony przez nowszy nie rysuje (pokolenie)', async () => {
