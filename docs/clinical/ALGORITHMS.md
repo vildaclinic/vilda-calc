@@ -382,7 +382,7 @@ Testy nie stanowią walidacji klinicznej.
 6. Na koncie Free to samo pytanie pada przy pierwszym zapisie na Starcie, gdy nie ma wybranej Karty, w „Klirensie” są wpisane badania, a imię i nazwisko, płeć lub wiek różnią się od osoby, dla której je wpisano. „OK” usuwa badania i potwierdzenia (jak w punkcie 4) przed zapisem, więc nie trafiają do wizyty. „Anuluj” zapisuje je z wizytą, ale bez dawnego tekstu wyniku, bo policzono go dla poprzednich danych. Odpowiedź obowiązuje też w „Klirensie” i przy następnym zapisie. Na zapisanej Karcie zapis pod innym nazwiskiem jest, jak dotąd, odrzucany.
 7. „Wyczyść dane Klirensu” i „Nowy pomiar” usuwają też kopię badań we wspólnym szkicu, więc nie wracają po odświeżeniu strony.
 
-**Granice.** Gdy przy badaniach nie było nazwiska, a płeć i wiek nowej osoby są takie same, aplikacja nie odróżni jej od dopisania nazwiska i nie zapyta. Nagłe przerwanie karty (awaria przeglądarki) przy otwartym „Klirensie” cofa masę do ostatniego wspólnego zapisu, tak samo jak przed zmianą. Pytanie przy zapisie na Starcie czeka na akceptację właściciela.
+**Granice.** Gdy przy badaniach nie było nazwiska, a płeć i wiek nowej osoby są takie same, aplikacja nie odróżni jej od dopisania nazwiska i nie zapyta. Nagłe przerwanie karty (awaria przeglądarki) przy otwartym „Klirensie” cofa masę do ostatniego wspólnego zapisu, tak samo jak przed zmianą. Pytanie przy zapisie na Starcie i skutek „Anuluj”: akceptacja właściciela 29.12.2026.
 
 **Decyzja właściciela.** 2026-12-29: przyjęta naprawa oraz pytanie o wyczyszczenie wyników i jego tekst.
 
