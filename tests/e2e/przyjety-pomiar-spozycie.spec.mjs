@@ -249,9 +249,13 @@ test('Gabinet: po przyjęciu tabela i wynik spożycia mają przyjętą wartość
 
   await page.reload({ waitUntil: 'load' });
   await readyForPatient(page);
-  const wroc = page.getByRole('button', { name: 'Wróć do wizyty', exact: true });
-  await expect(wroc.or(page.locator('#vhomeGabinetHeader')).filter({ visible: true })).toBeVisible({ timeout: 30_000 });
-  if (await wroc.isVisible()) await wroc.click();
+  // Po odświeżeniu „Wróć do wizyty” może mignąć, zanim aplikacja sama otworzy wizytę. Przycisk, który już zniknął, nie jest
+  // potrzebny: warunkiem jest otwarta wizyta.
+  const wroc = page.getByRole('button', { name: 'Wróć do wizyty', exact: true }), naglowek = page.locator('#vhomeGabinetHeader');
+  await expect(async () => {
+    if (!await naglowek.isVisible()) await wroc.click({ timeout: 2_000 });
+    await expect(naglowek).toBeVisible();
+  }).toPass({ timeout: 60_000 });
   await quiet(page, id);
   await showResumedVisitAnalysis(page);
   await expect.poll(() => kalkulator(page)).toEqual(NOWY_WYNIK);
