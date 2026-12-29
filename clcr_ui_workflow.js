@@ -5986,12 +5986,6 @@
   const personText = value => String(value ?? "").trim().replace(/\s+/g, " ");
   const personMonths = person => personText(person.age) === "" && personText(person.ageMonths) === "" ? null
     : Number(person.age || 0) * 12 + Number(person.ageMonths || 0);
-  function describePerson(person) {
-    const months = personMonths(person), years = Math.floor(months / 12), rest = months % 12;
-    return [personText(person.fullName), { M: "mężczyzna", F: "kobieta" }[person.sex],
-      months === null ? "" : [years || !rest ? years + " l." : "", rest ? rest + " mies." : ""].filter(Boolean).join(" ")]
-      .filter(Boolean).join(", ");
-  }
   function forgetSpecimenPerson() { specimenPerson = null; personQuestion = false; firstSpecimenCard = null; }
   // The renal draft still names the person for whom the specimen was entered, also
   // after a page refresh. The form gets the newer person before the question.
@@ -6010,16 +6004,13 @@
     if (!specimenPerson) return;
     if (!hasMeasurementInputs()) { forgetSpecimenPerson(); return; }
     const now = Object.fromEntries(["fullName", "sex", "age", "ageMonths"].map(id => [id, doc.getElementById(id)?.value]));
-    const differs = key => !!personText(specimenPerson[key]) && !!personText(now[key]) &&
-      personText(specimenPerson[key]).toLowerCase() !== personText(now[key]).toLowerCase();
-    const before = personMonths(specimenPerson), after = personMonths(now);
     const ageCounts = (sessionPatientId() ?? null) === firstSpecimenCard;
-    personQuestion = differs("fullName") || differs("sex") || ageCounts && before !== null && !!after && before !== after;
+    // The comparison and the wording are shared with a save made on another page.
+    const person = global.VildaDataImportExport?.renalPerson;
+    personQuestion = person?.changed(specimenPerson, now, ageCounts) === true;
     if (global.frameElement?.hidden || doc.documentElement.classList.contains("vilda-auth-locked")) return;
     if (!personQuestion) { firstSpecimenCard = null; return; }
-    const clear = global.confirm("Zmieniono dane osoby. W „Klirensie” są wyniki badań wpisane wcześniej.\n\n" +
-      "Wcześniej: " + describePerson(specimenPerson) + "\nTeraz: " + describePerson(now) + "\n\n" +
-      "Czy wyczyścić te wyniki?\nOK – to inna osoba, wyczyść.\nAnuluj – to ta sama osoba, zostaw.");
+    const clear = person.confirmOther(specimenPerson, now);
     forgetSpecimenPerson();
     if (clear) newMeasurement({ newPerson: true });
   }
@@ -6119,7 +6110,7 @@
     global.clcrCaptureVersionValues?.({ force:true, reason:"new-measurement" });
     global.clcrUpdate?.();
     global.clcrSaveSessionNow?.({ force:true, reason:"new-measurement" });
-    if (newPerson) clearSharedSpecimenCopies(form);
+    clearSharedSpecimenCopies(form);
     refresh();
     const spec = global.ClcrUiWorkflow?.getCalculationFieldSpec?.(formulaId);
     const field = spec?.fields.find(item => !item.historicalContext && ["number", "text"].includes(item.type) && !/_entry_mode$/.test(item.id)) || spec?.fields.find(item => !item.historicalContext && item.unitFieldId);
@@ -6264,7 +6255,9 @@
       // Blokada pomiaru sprzed zmiany pacjenta dotyczy tylko tego pomiaru, więc po
       // wyczyszczeniu (bez wartości pomiaru) przestaje obowiązywać — ta sama reguła
       // co w refresh(); dotąd zdejmowało ją dopiero pełne czyszczenie pacjenta.
-      doc.getElementById?.("clearBtn")?.addEventListener?.("click", () => {
+      doc.getElementById?.("clearBtn")?.addEventListener?.("click", event => {
+        // The form is cleared by its own listener; then drop the copies kept for a refresh.
+        if (form && event.clcrClearPatient !== true) setTimeout(() => clearSharedSpecimenCopies(form), 0);
         if (measurementBlocked && !hasMeasurementInputs()) {
           measurementBlocked = false;
           blockedFromPatientId = null;
