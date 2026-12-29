@@ -1775,17 +1775,22 @@ function TreatmentPointValue(value) {
   return typeof number === 'number' && Number.isFinite(number) ? number : typeof value === 'object' ? JSON.stringify(value) : value;
 }
 // The link to a measurement is kept by the application itself, so it is never a change to ask about.
-// A dose counted from the step of the pen carries a trace of rounding (0.7000000000000001 mg), and older points hold the dose
-// per kilogram with three decimals. Saving such a point again changes neither dose.
+// Saving a point again without changes can still rewrite its dose: a dose counted from the step of the pen carries a trace of
+// rounding (0.7000000000000001 mg), and older points have no daily dose, or more decimals than the edit field shows. The dose
+// is the same when the amount given is the same to the precision of that field.
 function TreatmentPointClose(x, y, margin) {
   return x === y || typeof x === 'number' && typeof y === 'number' && Math.abs(x - y) <= (margin || 1e-9 * Math.max(1, Math.abs(x), Math.abs(y)));
 }
+function TreatmentPointGiven(point) {
+  const [daily, dose, weight] = [point.doseAbs, point.dose, point.weight].map(TreatmentPointValue), days = /tydz/i.test(point.doseUnit || '') ? 7 : 1;
+  return typeof daily === 'number' ? daily * days : typeof dose === 'number' && typeof weight === 'number' ? dose * weight : null;
+}
 function TreatmentPointSame(a, b) {
   const near = (key, margin) => TreatmentPointClose(...[a[key], b[key]].map(TreatmentPointValue), margin);
-  const daily = TreatmentPointValue(a.doseAbs) !== null && ['doseAbs', 'weight', 'doseUnit'].every(key => near(key));
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(key => {
-    return ['id', 'measurementUid', 'dateISO'].includes(key) || near(key, key === 'dose' && daily ? 0.0006 : 0);
-  });
+  const [x, y] = [a, b].map(TreatmentPointGiven), field = /increlex/i.test(a.drug || '') ? 0.001 : 0.0005; // Increlex: the field holds one of two injections
+  const given = x !== null && y !== null && near('weight') && near('doseUnit') && Math.abs(x - y) <= field + 1e-9;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(key => ['id', 'measurementUid', 'dateISO'].includes(key) ||
+    given && key === 'doseAbs' || near(key, given && key === 'dose' ? 0.0006 : 0));
 }
 // What was changed elsewhere, on top of the form's own changes: the bone age and the IGF-1 result stand on their own. All
 // the rest goes together, because a dose per kilogram belongs to its weight, medicine and programme.
@@ -1835,9 +1840,8 @@ function TreatmentPointChanges(head, form, base, accepted) {
   // The form shows that measurement through the point only, so the window names its deletion too.
   const own = items.length ? TreatmentPointVisit(form, items, head, base) : null;
   if (own?.deleted) {
-    const item = items.find(({wZapisie}) => wZapisie) || items[0];
-    item.usunietyPomiar = own.row;
-    if (!item.znany) item.wObu = true;
+    // Without an answer this point waits, as what the form shows has to stay.
+    own.item.usunietyPomiar = own.row;
   }
   return items;
 }
@@ -1897,18 +1901,21 @@ function TreatmentPointVisit(payload, items, head, base) {
     return m === Bag(u.age, u.ageMonths) && h !== null && size(u.height) !== null && near(h, size(u.height)) && near(w, size(u.weight));
   };
   const points = items.filter(({gdzie}) => gdzie === TreatmentPointTable), opened = TreatmentPointList(base);
-  const gone = points.flatMap(({wZapisie, kolizja}) => [wZapisie, ...(kolizja || []).map(({wFormularzu}) => wFormularzu)]).filter(Boolean);
+  const former = ({wZapisie, kolizja}) => [wZapisie, ...(kolizja || []).map(({wFormularzu}) => wFormularzu)].filter(Boolean), gone = points.flatMap(former);
   // As in the form now, or as it was opened: the point can be changed in both places.
-  if (!gone.some(point => shows(point, user) || opened.some(was => String(was.id) === String(point.id) && shows(was, user)))) return null;
+  const item = points.find(it => former(it).some(point => shows(point, user) || opened.some(was => String(was.id) === String(point.id) && shows(was, user))));
+  if (!item) return null;
   const left = TreatmentPointList(payload).filter(point => !gone.includes(point))
     .concat(points.flatMap(({pomiar, kolizja}) => [pomiar, ...(kolizja || []).flatMap(({wBazie}) => wBazie || [])]));
-  // A point with another bone age does not show the visit's own study.
+  // A point with another bone age does not show the visit's own study, as when the next visit is opened from it. Once the record
+  // has a later visit, or that measurement is deleted, the point alone decides.
   const years = MeasurementVisitYears(source) ?? MeasurementStudies(source)?.doWiersza ?? null;
   const rows = qe(payload.advanced).concat(items.filter(({gdzie}) => gdzie === 'advanced').map(({pomiar}) => pomiar));
-  if (left.some(point => shows(point, now) && (years === null || BbaLata({boneAgeYears: TreatmentPointValue(point.boneAge)}) === years)) ||
-    rows.some(row => row.uid === uid || !row.ghSync && !row.ghId && tn(row) === ageMonths && Bb4(row, now))) return null;
   const row = {uid, ageMonths, ageYears: ageMonths / 12, height, weight, ...(day && {dateISO: day}), ...(years !== null && {boneAgeYears: years})};
-  return {row, deleted: MeasurementTraces(head).some(trace => trace.step % 2 && MeasurementTraceOf(trace, row))};
+  const deleted = !MeasurementStays(head, row) && MeasurementTraces(head).some(trace => trace.step % 2 && MeasurementTraceOf(trace, row));
+  if (left.some(point => shows(point, now) && (years === null || source !== head || deleted || BbaLata({boneAgeYears: TreatmentPointValue(point.boneAge)}) === years)) ||
+    rows.some(row => row.uid === uid || !row.ghSync && !row.ghId && tn(row) === ageMonths && Bb4(row, now))) return null;
+  return {row, deleted, item};
 }
 function TreatmentPointVisitRow(payload, items, head, base) {
   const own = TreatmentPointVisit(payload, items, head, base);
@@ -2459,7 +2466,7 @@ const former=!z&&!F&&MeasurementFormerKey(w,rows,opened,qe(e[l]));if(!z&&!F&&!fo
 const jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),corrected=z&&!MeasurementOwnUid(z).uid&&!!MeasurementOwnUid(w).uid,change=z?MeasurementForeignChange(w,z,F,since||corrected,jeden,MeasurementSame(z,w,F,opened,rows,qe(e[l]))):null;const ba=jeden&&BbaInny(w,F,z,pewnosc),pomiar=jeden?BbaZ(change?change.row:F,ba||change?.whole?w:F):w;if(former&&MeasurementLost(w,z,pomiar,since||corrected))return dodany();
 // Przyjecie bierze z bazy tylko to, co zmieniono gdzie indziej: wlasny wiek kostny albo wymiary lekarza zostaja.
 (change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar,wZapisie:F})})});if(!Bdo)for(const item of MeasurementDeletedRows(a,n,e,i.concat(y).map(({wZapisie})=>wZapisie),o&&o.patientId===t&&Array.isArray(o.wiersze)?o.wiersze:[]))(item.znany?y:i).push(item);if(!Bdo)for(const item of TreatmentPointChanges(a,e,n,o&&o.patientId===t?o.wiersze:null))(item.znany?y:i).push(item);if(!i.length&&!y.length)return completed.length?{decyzja:"scal",liczba:0,wiersze:completed}:null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal",answered=!1;if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?(d=l,answered=!0):d="scal"}catch{d="scal"}
-MeasurementKept.set(e,answered&&d==="scal"?[]:i.filter(({rodzaj})=>rodzaj==="usuniety").map(({pomiar})=>pomiar));if(!answered){i.splice(0,i.length,...MeasurementUnanswered(i).filter(({wObu})=>!wObu));if(!i.length&&!y.length)return null}
+MeasurementKept.set(e,answered&&d==="scal"?[]:i.filter(({rodzaj})=>rodzaj==="usuniety").map(({pomiar})=>pomiar));if(!answered){i.splice(0,i.length,...MeasurementUnanswered(i).filter(({wObu,usunietyPomiar})=>!wObu&&!usunietyPomiar));if(!i.length&&!y.length)return null}
 if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i.filter(({rodzaj})=>rodzaj!=="usuniety"||answered));if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};TreatmentPointVisitRow(e,p,a,n);BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a,n);p.sort((x,y)=>(x.gdzie===TreatmentPointTable)-(y.gdzie===TreatmentPointTable)).forEach(function(c){const l=c.gdzie;if(l===TreatmentPointTable)return TreatmentPointAccept(e,c);(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="usuniety"){const p=y.indexOf(c.wZapisie);p>=0&&y.splice(p,1)}else if(c.rodzaj==="zmieniony"){let p=y.indexOf(c[MeasurementReplaced]);for(let w=0;p<0&&w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.wZapisie)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.rodzaj==="usuniety"&&{usuniety:true}),...(c.kopia&&{kopia:c.kopia}),...(c.gdzie===TreatmentPointTable&&c.wZapisie&&{zamiast:c.wZapisie})}}).concat(completed)}}
 /* P-WIEK-KOSTNY-WIZYTY: kontekst v1 odroznia badanie biezace od ostatniego.
    Anti-clobber nadal chroni legacy oraz pomiary, ale nie zamienia jawnego current:null

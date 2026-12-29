@@ -7384,16 +7384,21 @@ function conflictMeasurement(row, other) {
 function conflictPoint(point, ...others) {
   const number = value => value == null || value === "" ? null : Number(String(value).replace(",", "."));
   const text = value => String(value).replace(".", ","), other = others[0], differs = key => !other || others.concat(point).some((row, _, all) => number(row[key]) !== number(all[0][key]));
+  // The amount given in a day or in a week. Older points have only the dose per kilogram.
+  const weekly = row => /tydz/i.test(row.doseUnit || ""), amount = row => {
+    const daily = number(row.doseAbs), kg = number(row.dose), weight = number(row.weight);
+    return daily !== null ? daily * (weekly(row) ? 7 : 1) : kg === null || weight === null ? null : kg * weight;
+  };
   const doseOf = (row, exact) => {
-    const written = i.VildaGhDawka?.opisDawkiPunktu?.(row), daily = number(row.doseAbs), kg = number(row.dose), weekly = /tydz/.test(row.doseUnit || "");
+    const written = i.VildaGhDawka?.opisDawkiPunktu?.(row), kg = number(row.dose), given = amount(row);
     if (!exact && written && written.dawka !== "—") return written.dawka + (written.naKg ? " (" + written.naKg + ")" : "");
     if (kg === null) return "brak";
     // The clearance page does not load the dose module.
     const perKg = kg.toFixed(exact ? 5 : 3).replace(".", ",") + " " + (row.doseUnit || "mg/kg/d");
-    return daily === null ? perKg : (weekly ? daily * 7 : daily).toFixed(exact ? 3 : 2).replace(".", ",") + (weekly ? " mg/tydz" : " mg/d") + " (" + perKg + ")";
+    return given === null ? perKg : given.toFixed(exact ? 3 : 2).replace(".", ",") + (weekly(row) ? " mg/tydz" : " mg/d") + " (" + perKg + ")";
   };
   // Doses that differ less than the usual rounding shows are written in full.
-  const amount = row => number(row.doseAbs) ?? number(row.dose), close = others.some(row => doseOf(row) === doseOf(point) && Math.abs(amount(row) - amount(point)) > 1e-9);
+  const close = others.some(row => doseOf(row) === doseOf(point) && Math.abs((amount(row) ?? number(row.dose)) - (amount(point) ?? number(point.dose))) > 0.0005);
   const dose = doseOf(point, close);
   const kind = {start: "Włączenie leczenia", continue: "Kontynuacja leczenia", end: "Zakończenie leczenia"}[point.type] || "punkt leczenia";
   const own = (key, label, unit) => !differs(key) ? [] : number(point[key]) !== null ? [label + " " + text(point[key]) + unit] : other ? ["bez: " + label] : [];

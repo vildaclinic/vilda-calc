@@ -16313,14 +16313,15 @@ zmiany, a okno podaje cały wynik. Dwa osobne punkty z tego samego miesiąca wie
 wpisane w obu miejscach to dwie wersje jednego: zostaje wybrana. Tak samo, gdy punkt
 przesunięto na miesiąc zajęty na drugim urządzeniu: okno pokazuje oba punkty i mówi,
 że drugi zniknie albo wróci do wersji z bazy. Miesiąc, do którego wraca, jest sprawdzany
-tak samo. Dawka przeliczona na nowo z tej samej liczby miligramów nie jest zmianą dawki.
+tak samo. Dawka przeliczona na nowo z tej samej liczby miligramów nie jest zmianą dawki,
+także w dawnym punkcie, który ma zapisaną tylko dawkę na kilogram.
 
 **Pomiar i kopie.** Pomiar poprzedniej wizyty bywa w otwartym formularzu widoczny tylko
 jako punkt GH (P-GH-NOWY-POMIAR). Gdy przyjęty punkt ma inny wiek, wzrost albo masę,
 pomiar tamtej wizyty dostaje w historii własny wiersz, taki jak przy otwarciu wizyty po
 tej zmianie. Nie znika więc z tempa wzrastania, a jego badanie wieku kostnego zostaje
 przy nim. Jeśli ten pomiar usunięto na drugim urządzeniu, okno to mówi i po przyjęciu
-pomiar nie wraca. Kopia punktu w „Szacowanym spożyciu
+pomiar nie wraca; bez odpowiedzi ten punkt zostaje jak w formularzu. Kopia punktu w „Szacowanym spożyciu
 energii” idzie za przyjętym punktem, a punkt zostaje przy swoim pomiarze także po
 scaleniu kart pacjenta na drugim urządzeniu.
 

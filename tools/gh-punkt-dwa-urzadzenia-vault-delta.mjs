@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // The save gate also asks about growth hormone treatment points changed or added elsewhere.
 // Reviewed in the readable fragment.
 const base = '510b2d0dde4cf3efa34ff207b49dfba5dc97717df5ba11976d0b1095ac33a49f';
-const integrated = 'b1f07b70f3faa93828e21dbc911bab9f39a9e8c3bc4ca90d5bf21e900a77cd11';
+const integrated = 'a24913573cf0bd7bc99e977bf7b197f6ee6332a95e5457191828ab486b83637a';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./gh-punkt-dwa-urzadzenia-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-GH-PUNKT-DWA-URZADZENIA';
@@ -18,7 +18,7 @@ const edits = [
   ['BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a,n);p.forEach(function(c){const l=c.gdzie;(!e[l]',
     'TreatmentPointVisitRow(e,p,a,n);BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a,n);p.sort((x,y)=>(x.gdzie===TreatmentPointTable)-(y.gdzie===TreatmentPointTable)).forEach(function(c){const l=c.gdzie;if(l===TreatmentPointTable)return TreatmentPointAccept(e,c);(!e[l]'],
   // Without an answer the doctor's own change of the same point stays.
-  ['i.splice(0,i.length,...MeasurementUnanswered(i));', 'i.splice(0,i.length,...MeasurementUnanswered(i).filter(({wObu})=>!wObu));'],
+  ['i.splice(0,i.length,...MeasurementUnanswered(i));', 'i.splice(0,i.length,...MeasurementUnanswered(i).filter(({wObu,usunietyPomiar})=>!wObu&&!usunietyPomiar));'],
   ['...(c.kopia&&{kopia:c.kopia})}}).concat(completed)}}',
     '...(c.kopia&&{kopia:c.kopia}),...(c.gdzie===TreatmentPointTable&&c.wZapisie&&{zamiast:c.wZapisie})}}).concat(completed)}}'],
 ];
