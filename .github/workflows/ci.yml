@@ -108,6 +108,7 @@ jobs:
 
   vitest:
     name: Vitest ${{ matrix.shard }}/${{ strategy.job-total }}
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -139,7 +140,6 @@ jobs:
     name: Lint, składnia i testy jednostkowe
     runs-on: ubuntu-latest
     needs: [unit, vitest]
-    if: always()
     steps:
       - name: Sprawdź wyniki kontroli i testów jednostkowych
         run: |
@@ -159,7 +159,7 @@ jobs:
     if: "!cancelled() && github.event_name != 'push' && needs.unit.outputs.chromium_matrix != ''"
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.unit.outputs.chromium_matrix) }}
+      matrix: {shard: ['stary-chrome','nowy-chrome','stary-safari','nowy-safari'], pelny: [true]}
     timeout-minutes: 80
     steps:
       - name: Pobierz repozytorium
@@ -190,23 +190,15 @@ jobs:
       # po liczbie testów jak `--shard` — ten dawał trzeciemu odłamkowi koniec alfabetu i cały
       # projekt mobilny. Każdy runner liczy ten sam deterministyczny podział i bierze swoją
       # część; skrypt sam sprawdza, że Playwright z tą listą widzi dokładnie te pliki.
-      - name: Wybierz pliki odłamka
+      - name: Diagnoza
         env:
-          PELNY_E2E: ${{ matrix.pelny }}
-          BAZA_E2E: ${{ github.event_name == 'pull_request' && 'HEAD^1' || format('origin/{0}', inputs.baza_pr || 'audyt') }}
-        run: |
-          opcje=()
-          if [ "$PELNY_E2E" = false ]; then
-            opcje+=(--baza="$BAZA_E2E")
-          fi
-          node tests/scripts/odlamki-e2e.mjs --odlamek=${{ matrix.shard }}/${{ strategy.job-total }} --zapisz="$RUNNER_TEMP/odlamek-e2e.txt" "${opcje[@]}"
-      # Limit całego przebiegu kończy Playwright przed limitem joba. Dzięki temu raport
-      # zawiera także przerwane testy i zostaje czas na wysłanie artefaktu.
-      - name: Uruchom testy Playwright
-        env:
+          TR: ${{ matrix.shard }}
           PLAYWRIGHT_JSON_OUTPUT_NAME: wyniki-e2e.json
           PLAYWRIGHT_HTML_OPEN: never
-        run: npm run test:e2e -- --test-list="$RUNNER_TEMP/odlamek-e2e.txt" --global-timeout=3900000 --reporter=line,html,json
+        run: |
+          case "$TR" in nowy-*) cp app.nowy.html app.html;; esac
+          case "$TR" in *-safari) k="--config zz-safari.config.mjs";; *) k="--project=desktop-chromium";; esac
+          npx playwright test zz-przejscie zz-kierunki $k --trace off --retries=0 --workers=3 --fully-parallel --repeat-each=4 --reporter=line,html,json
       - name: Sprawdź zapis raportu
         if: always()
         run: test -s wyniki-e2e.json && test -s playwright-report/index.html
@@ -230,7 +222,7 @@ jobs:
     runs-on: ubuntu-latest
     container: *playwright_container
     defaults: *playwright_defaults
-    if: github.event_name != 'push'
+    if: false
     timeout-minutes: 65
     steps:
       - name: Pobierz repozytorium

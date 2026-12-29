@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pl" data-vilda-frame="none">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src  'self' 'unsafe-inline'
+                https://cdnjs.cloudflare.com
+                https://cdn.jsdelivr.net;
+    style-src   'self' 'unsafe-inline';
+    font-src    'self' data:;
+    img-src     'self' data: blob: https:;
+    connect-src 'self'
+                https://vilda-sync.maciej-4b9.workers.dev
+                https://sync.vildasync.com
+                wss://vilda-sync.maciej-4b9.workers.dev
+                wss://sync.vildasync.com
+                https://cdn.jsdelivr.net;
+    worker-src  'self';
+    manifest-src 'self';
+    frame-src   'self';
+    child-src   'self';
+    base-uri    'self';
+    form-action 'self';
+    object-src  'none';
+  ">
+  <script data-vilda-home-entry>
+    if ((!navigator.serviceWorker?.controller || document.currentScript.hasAttribute('data-vilda-home-worker')) &&
+        (!window.frameElement?.matches('iframe.app-pane') ||
+         (parent.__VILDA_HOME_WORKSPACE_PREVIEW__ === true && parent.__VILDA_HOME_GABINET_PREVIEW__ === true))) {
+      window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
+      window.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    }
+  </script>
+  <script data-vilda-frame-access>
+    (() => {
+      if (window === window.top) return;
+      const page = document.documentElement;
+      if (page.dataset.vildaFrame === 'self' && window.origin !== 'null') {
+        try {
+          let ancestor = window;
+          while (ancestor !== window.top) {
+            ancestor = ancestor.parent;
+            if (ancestor.origin !== window.origin) break;
+            if (ancestor === window.top) return;
+          }
+        } catch { /* An unreadable ancestor is outside this origin. */ }
+      }
+      page.setAttribute('inert', '');
+      page.style.setProperty('display', 'none', 'important');
+    })();
+  </script>
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Permissions-Policy"
+        content="geolocation=(), microphone=(), payment=(), usb=(), bluetooth=()">
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('consent', 'default', {
+    analytics_storage: 'denied',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+    wait_for_update: 500
+  });
+</script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <link rel="manifest" href="manifest.json">
+  <!-- P-POWLOKA-DOMYSLNA: the home-screen app is now usually added from the shell, so it carries the icon and
+       the name that index.html gives iOS. The status bar and theme colour stay as they were for the shell.
+       Relative icon paths work at the domain root and under /vilda-calc/. -->
+  <meta name="apple-mobile-web-app-title" content="Waga i wzrost">
+  <link rel="apple-touch-icon" sizes="120x120" href="pwa-icons/icon-120x120.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="pwa-icons/icon-152x152.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="pwa-icons/icon-167x167.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="pwa-icons/icon-180x180.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="pwa-icons/icon-48x48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="pwa-icons/icon-96x96.png">
+  <title>Vilda — aplikacja</title>
+  <link href="inter-font.css?v=1" rel="stylesheet" integrity="sha384-fjXVFI3skLQcJfgfmUEJCwXCJzYNB14UCR/HH8do4SxVVRX2T3kSWHdWtzXDZI80">
+  <link href="ios26-v2.css?v=27" rel="stylesheet">
+  <link href="style.css?v=102" rel="stylesheet">
+  <link href="sidebar.css" rel="stylesheet">
+  <link href="vilda_chrome.css?v=76" rel="stylesheet">
+  <link href="vilda_auth_ui.css?v=117" rel="stylesheet">
+  <link href="vilda_wejscie.css?v=3" rel="stylesheet">
+<link href="vilda_patient_sga_ui.css?v=1" rel="stylesheet">
+  <link href="vilda_patients_list.css?v=17" rel="stylesheet">
+<link href="vilda_urodzeniowe_rozbieznosc.css?v=1" rel="stylesheet" />
+  <link href="vilda_shell.css?v=27" rel="stylesheet">
+  <link href="vilda_save_status_indicator.css?v=6" rel="stylesheet">
+<link href="vilda_save_feedback.css?v=1" rel="stylesheet">
+
+<script>
+(function(){
+  try{
+    var c=localStorage.getItem('vilda-pro-plan-v1');
+    if(c)c=JSON.parse(c);
+    var ok=c&&c.plan==='pro'&&c.validUntil&&new Date(c.validUntil).getTime()>Date.now();
+    document.documentElement.classList.add(ok?'vilda-pro-active':'vilda-pro-inactive');
+  }catch(_){document.documentElement.classList.add('vilda-pro-inactive');}
+})();
+</script>
+
+<!-- SHELL (2026-06-30): app.html JEST shellem — dodajemy html.vilda-shell-host
+     SYNCHRONICZNIE, przed pierwszym malowaniem (jak .vilda-embedded w stronach i bootstrap
+     PRO powyżej). Dzięki temu DOCELOWY układ shella (w tym 14px przerwy pod nagłówkiem,
+     równej z lewym sidebarem — patrz vilda_shell.css @media ≥992px) obowiązuje od pierwszej
+     klatki i nic nie „podjeżdża" po starcie. boot() w vilda_shell.js dokłada tę klasę
+     ponownie (idempotentnie). -->
+<script>try{document.documentElement.classList.add('vilda-shell-host');}catch(_){}</script>
+
+  <script defer src="vilda_clear_recovery.js?v=2"></script>
+  <script defer src="vilda_logger.js?v=2"></script>
+<script defer src="vilda_html.js?v=5"></script>
+<script defer src="vilda_persistence_adapter.js?v=51"></script>
+<script src="vilda_reminders_privacy.js?v=1"></script>
+<script defer src="vilda_session_bridge.js?v=394"></script>
+<script defer src="vilda_init.js?v=6"></script>
+<script defer src="vilda_crypto.js?v=20"></script>
+<script defer src="vilda_retention.js?v=3"></script>
+<script defer src="vilda_cloud_cache_warm.js?v=2"></script>
+<script defer src="vilda_lab_testosterone_units.js?v=1"></script>
+<script defer src="vilda_lab_snapshot.js?v=10"></script>
+<script defer src="vilda_hormone_reference_snapshot.js?v=1"></script>
+<script defer src="vilda_lab_range_snapshot.js?v=2"></script>
+<script defer src="vilda_hormone_reference_ui.js?v=1"></script>
+<script defer src="vilda_lab_assessment_ui.js?v=19"></script>
+<script defer src="vilda_lab_history.js?v=9"></script>
+<script defer src="vilda_lab_result_presentation.js?v=5"></script>
+<script defer src="vilda_lab_result_chart.js?v=4"></script>
+<script defer src="vilda_lab_history_tab.js?v=47"></script>
+<script defer src="vilda_care_plan_model.js?v=3"></script>
+<script defer src="vilda_clinical_crypto.js?v=2"></script>
+<script defer src="vilda_patient_checkpoint_store.js?v=1"></script>
+<script defer src="vilda_patient_checkpoint.js?v=1"></script>
+<script defer src="vilda_vault_protocol.js?v=1"></script>
+<script defer src="vilda_patient_identity_protocol.js?v=1"></script>
+<script defer src="vilda_patient_identity_transport.js?v=1"></script>
+<script defer src="vilda_sync_epoch.js?v=4"></script>
+<script defer src="vilda_patient_record_crypto.js?v=1"></script>
+<script defer src="vilda_patient_record_history.js?v=1"></script>
+<script defer src="vilda_vault.js?v=341"></script>
+<script defer src="vilda_epoch_sync.js?v=6"></script>
+<script defer src="vilda_sync.js?v=65"></script>
+<script defer src="vilda_sync_integration.js?v=67"></script>
+<script defer src="vilda_realtime.js?v=12"></script>
+<script defer src="vilda_nowe_urzadzenie.js?v=3"></script>
+<script defer src="qrcode.min.js?v=1"></script>
+<script defer src="obesity_response_criteria.js?v=10"></script>
+<script defer src="vilda_growth_prediction_lines.js?v=1"></script>
+<script defer src="vilda_birth_assessment.js?v=1"></script>
+<script defer src="vilda_patient_sga_model.js?v=2"></script>
+<script defer src="vilda_patient_sga_ui.js?v=2"></script>
+<script defer src="vilda_patient_summary_copy.js?v=18"></script>
+<script defer src="vilda_schowek.js?v=5"></script>
+<script defer src="vilda_sds_wzrostu.js?v=5"></script>
+<script defer src="vilda_bmi.js?v=10"></script>
+<script defer src="vilda_tempo_wzrastania.js?v=5"></script>
+<script defer src="vilda_postepy_doroslego_dane.js?v=5"></script>
+<script defer src="vilda_obwod_talii_dane.js?v=1"></script>
+<script defer src="vilda_obwod_talii.js?v=1"></script>
+<script defer src="vilda_postepy_doroslego.js?v=13"></script>
+<script defer src="vilda_postepy_doroslego_ui.js?v=10"></script>
+<script defer src="vilda_postepy_doroslego_wydruk.js?v=7"></script>
+<script defer src="vilda_werdykt.js?v=7"></script>
+<script defer src="vilda_trajectory_analysis.js?v=53"></script>
+<script defer src="vilda_gh_wskazniki.js?v=3"></script>
+<script defer src="vilda_gh_response_b64.js?v=6"></script>
+<link rel="stylesheet" href="vilda_care_plans.css?v=14">
+<script defer src="vilda_care_plans.js?v=21"></script>
+<link rel="stylesheet" href="vilda_reminders.css?v=10" data-reminders-b22="true">
+<link rel="stylesheet" href="vilda_home_reminders.css?v=5">
+<script defer src="vilda_home_reminders.js?v=5"></script>
+<link rel="stylesheet" href="vilda_global_search.css?v=2">
+<script defer src="vilda_global_search.js?v=8"></script>
+<script defer src="vilda_global_search_view.js?v=7"></script>
+<script defer src="vilda_search_navigation.js?v=2"></script>
+<script defer src="vilda_ui_intents.js?v=9"></script>
+<script defer src="vilda_patients_list.js?v=23"></script>
+<script defer src="vilda_visit_context.js?v=7"></script>
+<script defer src="vilda_wejscie.js?v=3"></script>
+<script defer src="vilda_auth_ui.js?v=654"></script>
+<script defer src="vilda_przerwana_praca.js?v=1"></script>
+<script defer src="vilda_urodzeniowe_rozbieznosc.js?v=1"></script>
+<script defer src="vilda_cykle_leczenia.js?v=26"></script>
+<script defer src="vilda_otylosc_karta_ui.js?v=2"></script>
+<script defer src="vilda_version_history_ui.js?v=17"></script>
+<link rel="stylesheet" href="vilda_visit_history_ui.css?v=1">
+<script defer src="vilda_visit_history_ui.js?v=5"></script>
+<script defer src="vilda_kosz_zapisow.js?v=6"></script>
+<script defer src="vilda_unsaved_guard.js?v=28"></script>
+<script defer src="vilda_audit_log.js?v=2"></script>
+<script defer src="vilda_pro_access.js?v=19"></script>
+
+  <script src="lucide.min.js?v=1" defer></script>
+  <script src="ios26-ui.js?v=55" defer></script>
+<link rel="stylesheet" href="vilda_patient_documents.css?v=5">
+<script defer src="vilda_chrome.js?v=491"></script>
+<script defer src="vilda_terms_gate.js?v=2"></script>
+<script defer src="vilda_tab_guard.js?v=5"></script>
+<script defer src="vilda_save_feedback.js?v=1"></script>
+<script defer src="vilda_shell.js?v=132"></script>
+<script defer src="vilda_frame_sync.js?v=6"></script>
+<link href="vilda_lab_assessment_ui.css?v=14" rel="stylesheet">
+<link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">
+  <link rel="stylesheet" href="vilda_centile_live_panel.css?v=9">
+  <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
+  <script src="vilda_phone_landscape.js?v=3"></script>
+  <!-- P-PRZEJSCIE-Z-APLIKACJI: style.css włącza animowane przejścia między dokumentami. Gdy przeglądarka nie mogła
+       odłożyć powłoki do pamięci, Chromium 149 po takim przejściu przestawało rysować następną stronę: była widoczna,
+       ale nie dało się w nią kliknąć. Powłoka wychodzi więc bez animacji. Reguła musi stać po style.css. -->
+  <style>@view-transition { navigation: none; }</style>
+</head>
+<body class="js-loading liquid-ios26 page-shell has-sidebar">
+  <header></header>
+  <div class="desktop-layout">
+    <aside class="sidebar"></aside>
+    <div class="main-content">
+      <!-- App-shell (B1): kontener ciepłych paneli iframe. Każda hostowana
+           zakładka docka żyje w utrzymywanym iframe; vilda_shell.js przełącza
+           pokaż/ukryj bez przeładowania. Treść (terminy, nazwiska) istnieje
+           wyłącznie po odszyfrowaniu vaulta WEWNĄTRZ danego iframe. -->
+      <main class="app-shell-main">
+        <div id="appPanes">
+          <div class="app-shell-skeleton" id="appShellSkeleton">Ładowanie…</div>
+        </div>
+      </main>
+    </div>
+    <!-- Trzecia kolumna „decor" shella (2026-06-15): panel Start (same-origin)
+         montuje tu mini-podsumowanie pacjenta. Domyślnie ukryta/zwinięta
+         (vilda_shell.css) — pokazywana tylko na Start gdy ma treść. -->
+    <aside id="vildaShellDecor" class="decor-sidebar" aria-hidden="true"></aside>
+  </div>
+  <script defer src="vilda_centile_live_host.js?v=1"></script>
+  <p class="vilda-auth-banner" id="appShellRemoveWait" role="status"></p>
+</body>
+</html>
