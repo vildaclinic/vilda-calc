@@ -1711,7 +1711,7 @@
 
   /* Po odtworzeniu sesji: ta sama wizyta w drugim oknie, po powrocie na Start albo po F5. */
   function wznowPoprawkeWieku(proba) {
-    var stan = null;
+    var stan;
     try { stan = JSON.parse(w.sessionStorage.getItem(KLUCZ_POPRAWKI_WIEKU)); } catch (_) { return; }
     if (!stan) return;
     if (odtwarzanieTrwa()) {

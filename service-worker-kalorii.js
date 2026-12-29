@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.936';
+const SW_VERSION = '1.1.937';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3803,6 +3803,7 @@ const CORE_SHELL_URLS = [
   '/vilda_save_status_indicator.js?v=69',
   '/vilda_save_status_indicator.js?v=70',
   '/vilda_save_status_indicator.js?v=71',
+  '/vilda_save_status_indicator.js?v=72',
   '/vilda_unsaved_guard.js?v=1',
   '/vilda_unsaved_guard.js?v=2',
   '/vilda_unsaved_guard.js?v=3',
@@ -4145,6 +4146,7 @@ const CORE_SHELL_URLS = [
   '/vilda_puberty_assessment_state.js?v=7',
   '/vilda_puberty_assessment_state.js?v=8',
   '/vilda_puberty_assessment_state.js?v=9',
+  '/vilda_puberty_assessment_state.js?v=10',
   '/vilda_puberty_assessment_context.js?v=1',
   '/vilda_puberty_assessment_context.js?v=2',
   '/vilda_puberty_assessment_ui.js?v=1',
@@ -4867,6 +4869,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=395',
   '/vilda_session_bridge.js?v=396',
   '/vilda_session_bridge.js?v=397',
+  '/vilda_session_bridge.js?v=398',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -6310,6 +6313,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_data_import_export.js?v=191',
   '/vilda_data_import_export.js?v=192',
   '/vilda_data_import_export.js?v=193',
+  '/vilda_data_import_export.js?v=194',
   '/vilda_baseline_pacjenta.js?v=1',
   '/vilda_baseline_pacjenta.js?v=2',
   '/vilda_baseline_pacjenta.js?v=3',
@@ -9471,8 +9475,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-5dad212c31f1.json",
-  "sha256": "5dad212c31f1d0ff7c90e97043a25fc316af3380bc01affca3720c16dd8eb712",
+  "url": "/runtime/visit-ui-precache/precache-97403043f4d9.json",
+  "sha256": "97403043f4d9be6a69fb386517cdaf6a193cc281e7d55d9a8c1959c9bfb8dc49",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9740,7 +9744,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_visit_comparison_model.js?v=6",
-      "sha256": "a71e7a852122712859de72abfc906d6b48ab1b23213129e81d884bf422a5193b"
+      "sha256": "74a346949b432b5d16ab4602e76ef0bde0fe31e0c3650c32d00548426e259bc2"
     },
     {
       "url": "/vilda_home_comparison_clinical.js?v=6",

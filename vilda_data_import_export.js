@@ -2243,6 +2243,8 @@ function visitArchiveKey(payload){
   delete content._pinnedState;
   delete content._contentAtISO;
   delete content._visitCorrection;
+  // P-SLAD-USUNIECIA: the vault adds the traces of deleted measurements while saving.
+  delete content.removedMeasurements;
   // P-ZAKONCZ-WIZYTE-ODCISK: the advanced growth fingerprint is a derived
   // marker of its inputs, as in keptVisitFormFacts. A recalculation after the
   // save (the visit gains its measurement date) must not count as a change.
