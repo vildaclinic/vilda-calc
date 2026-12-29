@@ -20513,6 +20513,14 @@ z formularza.”
   127 cm i 25,7 kg. Gdy tutaj poprawiono wzrost na 127,3 cm, zostaje 127,3 cm i 25,7 kg, czyli wartości z dwóch pomiarów.
   Gdy to dwa pomiary, prawidłową odpowiedzią jest „Zapisz to, co w formularzu”; pomiar z bazy zostaje w historii wersji
   i trzeba go dopisać. Przed tą regułą po przyjęciu zostawały oba, ale tak samo podwajała się każda zwykła poprawka.
+  Tak samo jest, gdy tutaj zmieniono tylko wiek kostny lub komentarz: zostaje pomiar z bazy z wiekiem kostnym z formularza.
+  Gdy wiersz dostał tutaj sam identyfikator, ustępuje także pomiarowi o innym wzroście i masie, również bez odpowiedzi okna.
+- Rzadko: dawnemu pomiarowi bez identyfikatora dopisano tutaj dzień i dodano obok drugi bez identyfikatora, z tego samego
+  miesiąca i o równym wzroście albo masie. Okno uznaje drugi za wersję dawnego i pokazuje jeden pomiar z wartościami obu.
+  Prawidłową odpowiedzią jest „Zapisz to, co w formularzu”. Nowe wiersze zwykle mają identyfikator.
+- Wiek i dzień mogą sobie przeczyć także w drugą stronę: tutaj dopisano dzień i poprawiono wiek, a gdzie indziej zmieniono
+  sam wiek. Przykład: tutaj 10 lat i dzień 20.12.2024, tam 10 lat 2 mies. Po „Przyjmij dane z bazy” zostaje 10 lat 2 mies.
+  z tym dniem, co okno pokazuje. Przed tą regułą wiek z bazy ginął bez pytania.
 - Dawny pomiar bez identyfikatora, nieruszony w formularzu, może zostać zastąpiony innym z tego samego miesiąca życia.
   Wystarczy, że pomiar w formularzu był w nim od otwarcia, nie ma identyfikatora, a dnia nie ma albo ma ten sam, i że w rekordzie już go nie
   ma. Pomiar z rekordu może mieć identyfikator i dzień, także gdy jest pomiarem innej wizyty. Okno pokazuje wtedy jedną
@@ -20535,6 +20543,9 @@ z formularza.”
   karty docelowej bez okna, jak dotąd (P-LACZENIE-POMIAROW). Przy różnym wzroście, masie, wieku lub dniu zostają obie
   wersje pomiaru. Mogą zginąć bez pytania wiek kostny i komentarz zmienione w karcie docelowej, gdy ten sam pomiar bez
   wspólnego identyfikatora poprawiono też w formularzu. Zapis z formularza karty docelowej pyta według tej reguły.
+- Przy dwóch dawnych pomiarach z jednego miesiąca, bez identyfikatora i bez dnia, sam komentarz zmieniony gdzie indziej
+  albo inny wiek kostny nie daje pytania, gdy jeden z nich poprawiono tutaj. Dotąd okno pytało, ale po przyjęciu ginęła
+  poprawiona tutaj masa.
 - Komentarz zmieniony tylko gdzie indziej, bez zmiany wzrostu, masy, wieku lub dnia, nie daje pytania. Bez zmian. Wyjątek:
   w dawnym pomiarze bez identyfikatora zmieniono tutaj naraz wiek i wzrost lub masę, a gdzie indziej sam komentarz albo sam
   wiek kostny. Nie da się wtedy na pewno rozpoznać pomiaru, więc okno nazywa ten z bazy dopisanym, a po przyjęciu zostają
