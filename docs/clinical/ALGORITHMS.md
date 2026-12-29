@@ -38038,11 +38038,11 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 
 **Zmiana kliniczna: NIE (zmiana interfejsu); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; zapis, formaty danych i synchronizacja bez zmian.
 
-**Co było.** `style.css` włączał animowane przejścia między dokumentami (`@view-transition { navigation: auto }`). Gdy przeglądarka nie mogła odłożyć opuszczanej strony do pamięci („back/forward cache”), Chromium 149 po przejściu do powłoki `app.html` lub z niej przestawało rysować nową stronę: była widoczna, ale nie dało się w nią kliknąć. Właściciel potwierdził takie zdarzenie w codziennej pracy (2026-12-29).
+**Co było.** `style.css` włączał animowane przejścia między dokumentami (`@view-transition { navigation: auto }`). Gdy przeglądarka nie mogła odłożyć opuszczanej strony do pamięci („back/forward cache”), Chromium 149 po części przejść (z powłoki `app.html`, do niej z Instrukcji i Terminarza, z Instrukcji na Start) przestawało rysować nową stronę: była widoczna, ale nie dało się w nią kliknąć. Właściciel potwierdził takie zdarzenie w codziennej pracy (2026-12-29).
 
 **Co jest.** `@view-transition { navigation: none }`: strony zmieniają się bez animacji, tak jak dotąd w przeglądarkach, które jej nie znają. Przechodzenie między zakładkami wewnątrz powłoki się nie zmienia.
 
-**Ograniczenia.** Reguły wyglądu animacji i jej obsługa w `vilda_chrome.js` zostają nieużywane. Chromium 159 błędu nie wykazywało także przed zmianą.
+**Ograniczenia.** Reguły wyglądu animacji i gałęzie `viewTransition` w `vilda_chrome.js` zostają nieużywane. Test wykrywa błąd w Chromium 149; nowsza wersja w Playwright może go nie wykryć. Chromium 159 błędu nie wykazywało także przed zmianą.
 
 **Walidacja.** `tests/e2e/przejscie-miedzy-stronami.spec.mjs` (4): powłoka → Instrukcja i Notatnik oraz z powrotem; strona rysuje kolejne klatki, a „Wyloguj się” działa.
 
