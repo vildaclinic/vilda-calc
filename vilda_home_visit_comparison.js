@@ -179,28 +179,24 @@
   }
   async function read(owner) {
     try {
-      const rows = await owner.vault.getPatientVisits(owner.patientId);
+      // P-WIEK-PO-ZMIANIE-DATY: the chart's date of birth decides about the ages, so nothing is shown before it.
+      // Without it the comparison stays complete, with the ages as recorded.
+      const [rows, birthDate] = await Promise.all([owner.vault.getPatientVisits(owner.patientId), readBirthDate(owner)]);
       if (!matches(owner, active())) return;
-      owner.rows = rows;
+      Object.assign(owner, {rows, birthDate});
       schedule();
-      readBirthDate(owner);
     } catch (_) {
       if (matches(owner, active())) status('Nie udało się odczytać poprzednich wizyt.', true);
     }
   }
-  // P-WIEK-PO-ZMIANIE-DATY: without the chart's date the comparison stays complete, only without the notice.
   async function readBirthDate(owner) {
-    try {
-      const record = await owner.vault.getPatient(owner.patientId);
-      if (!matches(owner, active())) return;
-      owner.birthDate = record?.profile?.data?.user?.dobISO || null;
-      if (owner.birthDate) schedule();
-    } catch (_) { /* The next refresh reads it again. */ }
+    try { return (await owner.vault.getPatient(owner.patientId))?.profile?.data?.user?.dobISO || null; } catch (_) { return null; }
   }
   function birthDateNotes(pair) {
-    const notes = [pair.reference, pair.current].map(row =>
-      w.VildaDobAge?.savedBirthDateNote?.(row?.payload?.user?.dobISO, scope.birthDate)).filter(Boolean);
-    return notes.filter((note, i) => notes.findIndex(other => other.text === note.text) === i);
+    return pair.birthDates.map(item => w.VildaDobAge.comparisonBirthDateNote(item.savedDobISO, item.dobISO, item));
+  }
+  function birthDateText(notes) {
+    return notes.flatMap(note => [node('strong', '', note.title + '. '), note.text + ' ']);
   }
   function clearComparison() {
     closeChooser(false);
@@ -411,7 +407,14 @@
     renderSources(sources, pair, mode);
     detailInterval.textContent = intervalLabel(pair, result);
     const content = d.createDocumentFragment();
-    content.append(sources, comparisonTable(result.rows, pair.manualReference && mode, pair.measurement));
+    const birthDates = birthDateNotes(pair);
+    content.append(sources);
+    if (birthDates.length) {
+      const note = node('p', 'vcomp-birth-date');
+      note.append(...birthDateText(birthDates));
+      content.append(note);
+    }
+    content.append(comparisonTable(result.rows, pair.manualReference && mode, pair.measurement));
     if (!pair.manualReference) content.append(...result.rows.map(detailMetric).filter(Boolean));
     const notes = node('div', 'vcomp-context');
     if (result.velocity?.text) {
@@ -647,7 +650,7 @@
     visitInterval.textContent = intervalLabel(pair, result);
     if (visitInterval.textContent) visitInterval.prepend(icon('Clock', 15));
     renderSources(visitSources, pair, mode);
-    birthDateNotice.replaceChildren(...birthDates.flatMap(note => [node('strong', '', note.title + '. '), note.text + ' ']));
+    birthDateNotice.replaceChildren(...birthDateText(birthDates));
     let message = '';
     if (pair.measurement) {
       if (!result.rows.length) message = 'Brak wspólnych parametrów w tych pomiarach.';
@@ -713,13 +716,13 @@
     if (!scope.rows) return;
     try {
       const draft = now.encounter.mode !== 'browse' ? w.VildaDataImportExport.captureCurrentUserDataReadOnly() : null;
-      let pair = dates.select(now.patientId, scope.rows, now.encounter, draft, earlierId, scope.manualVisit, scope.choice);
+      let pair = dates.select(now.patientId, scope.rows, now.encounter, draft, earlierId, scope.manualVisit, scope.choice, scope.birthDate);
       if (scope.choice && (pair.measurementMissing || scope.latest && pair.latestMeasurement?.id !== scope.choice)) {
         scope.choice = null;
         scope.latest = false;
         scope.missing = true;
         closeDetails(false);
-        pair = dates.select(now.patientId, scope.rows, now.encounter, draft);
+        pair = dates.select(now.patientId, scope.rows, now.encounter, draft, null, null, null, scope.birthDate);
       }
       if (scope.manualVisit && !pair.manualReference) {
         scope.manualVisit = null;

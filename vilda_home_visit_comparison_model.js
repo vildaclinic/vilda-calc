@@ -69,14 +69,20 @@
     return {uid: measurementUid(row), dateISO, ageMonths, ...w.VildaHomeComparisonClinical.dimensions(user)};
   }
 
-  // P-WIEK-PO-ZMIANIE-DATY: a visit saved with another date of birth keeps its age, while its copy in the open
-  // history has the age for the current date. Only that exact age on the measured day explains the difference.
-  function sameUnderOtherBirthDate(peer, point, dobISO) {
-    const saved = peer.row.payload.user?.dobISO || null;
-    if (peer.source !== 'visit' || !dobISO || saved === dobISO || !point.dateISO || point.dateISO !== peer.dateISO ||
-        point.height !== peer.height || point.weight !== peer.weight) return false;
-    const [year, month, date] = point.dateISO.split('-').map(Number);
-    return w.VildaDobAge?.ageFromDobISO?.(dobISO, new Date(year, month - 1, date))?.totalMonths === point.ageMonths;
+  // P-WIEK-PO-ZMIANIE-DATY: the same visit with the age for another date of birth, only for this comparison.
+  // null when its day is uncertain; the saved record itself when nothing changes.
+  function underBirthDate(row, dobISO, strict = false) {
+    const payload = w.VildaDobAge.visitUnderBirthDate(row.payload, dobISO,
+      day(row.payload.user?.measuredAtISO) || measurementDate(row), confirmedVisitDate(row), strict);
+    return payload === row.payload ? row : payload && {...row, payload};
+  }
+
+  // The open form decides, once the doctor entered a date in it. A correction that still
+  // shows the date of the saved visit is assessed by the chart, like the visit itself.
+  function comparisonBirthDate(mode, current, saved, chartDobISO) {
+    const form = current.payload.user?.dobISO || null, chart = day(chartDobISO);
+    if (mode === 'browse' || mode === 'edit' && form === (saved.payload.user?.dobISO || null)) return {dobISO: chart, form: false};
+    return {dobISO: day(form), form: form !== chart};
   }
 
   function historicalReference(current, point) {
@@ -95,7 +101,7 @@
     return !!(record?.deletedAtISO || record?.invalidatedAtISO || record?.voidedAtISO);
   }
 
-  function measurementChoices(current, earlier, previous, unavailable) {
+  function measurementChoices(current, earlier, previous, unavailable, recorded) {
     const clinical = w.VildaHomeComparisonClinical;
     const compare = w.VildaTempoWzrastania?.porownaj;
     const end = visitMeasurement(current);
@@ -122,10 +128,8 @@
         // A copy in history may add a measured day, while the actual visit
         // can also carry waist and hip. Only a shared UID can link the two.
         const keys = ['ageMonths', 'height', 'weight', 'waist', 'hip', 'dateISO'];
-        const otherAge = source === 'history' && sameUnderOtherBirthDate(peer, point, current.payload.user?.dobISO);
-        if (keys.every(key => key === 'ageMonths' && otherAge || point[key] == null || peer[key] == null || point[key] === peer[key])) {
+        if (keys.every(key => point[key] == null || peer[key] == null || point[key] === peer[key])) {
           for (const key of keys) peer[key] ??= point[key];
-          if (otherAge) peer.ageMonths = point.ageMonths;
           const payload = peer.row.payload;
           const user = {...payload.user, height: peer.height, weight: peer.weight, waist: peer.waist,
             hip: peer.hip, measuredAtISO: peer.dateISO};
@@ -133,7 +137,6 @@
             user.age = Math.floor(peer.ageMonths / 12);
             user.ageMonths = peer.ageMonths % 12;
           }
-          if (otherAge) Object.assign(user, {dobISO: current.payload.user.dobISO, ageWeeks: null});
           peer.row = {...peer.row, payload: {...payload, user}};
           bindSource(peer, origin);
           return;
@@ -159,10 +162,10 @@
       }
       add(row, visitMeasurement(row), 'visit');
     }
-    // The open revision owns its history. Walking the history of every old
+    // The open revision owns its history, always as recorded. Walking the history of every old
     // payload as well could resurrect a row removed since an earlier visit.
     const copied = new Map();
-    const history = w.VildaGrowthHistory?.tempoMeasurements?.(current.payload, copied) || [];
+    const history = w.VildaGrowthHistory?.tempoMeasurements?.(recorded.payload, copied) || [];
     // P-TEMPO-GH-KOPIA: a row can also be a treatment record of its own.
     const treated = new Map([...copied].filter(([p]) => !p.measurementUid && p.id != null).map(([p, {row}]) => [row, p]));
     const revisions = [current, ...earlier];
@@ -171,7 +174,10 @@
       const origin = linked && revisions.find(row =>
         (!entry.visitId || row.visitId === entry.visitId) && (!entry.snapshotId || row.snapshotId === entry.snapshotId));
       const offer = (uid, height, weight) => {
-        const point = {uid, dateISO: day(entry.dateISO), ageMonths: entry.ageMonths, ...clinical.dimensions({height, weight})};
+        const dateISO = day(entry.dateISO);
+        // The saved history follows its visit to the other date of birth. An undated row keeps its age.
+        const ageMonths = current !== recorded && dateISO && w.VildaDobAge.ageOnDay(current.payload.user.dobISO, dateISO) || entry.ageMonths;
+        const point = {uid, dateISO, ageMonths, ...clinical.dimensions({height, weight})};
         add(historicalReference(current, point), point, 'history', index, origin);
       };
       // The same measurement may keep its weight only in the treatment record.
@@ -212,11 +218,11 @@
     return {measurements, latestMeasurement, end};
   }
 
-  function select(patientId, rows, encounter, currentPayload, earlierVisitId = null, manualVisit = null, choice = null) {
+  function select(patientId, rows, encounter, currentPayload, earlierVisitId = null, manualVisit = null, choice = null, chartDobISO = null) {
     const empty = {current: null, previous: null, reference: null, earlierMeasured: null,
       elapsedDays: null, hasCurrentMeasurements: false, hasReferenceMeasurements: false,
       measurements: [], latestMeasurement: null, measurement: null, measurementMissing: choice !== null,
-      undatedCount: 0, undatedMeasuredCount: 0, manualCandidates: [], manualReference: null};
+      undatedCount: 0, undatedMeasuredCount: 0, manualCandidates: [], manualReference: null, birthDates: []};
     if (!patientId || !Array.isArray(rows) || !encounter?.visitId) return empty;
     const seen = new Set(), unavailable = new Set();
     const own = rows.filter(row => {
@@ -255,10 +261,21 @@
     const currentDay = clinicalDate(current);
     // A provisional new visit may already have been recorded by a reminder.
     // In that case keep its position and exclude its own saved version.
-    const earlier = currentDay ? own.slice(index + 1).filter(row => {
+    const recordedEarlier = currentDay ? own.slice(index + 1).filter(row => {
       const date = clinicalDate(row);
       return row.visitId !== current.visitId && date && date <= currentDay;
     }) : [];
+    // Both sides use one date of birth. If the current visit cannot follow it, the earlier ones keep their ages too.
+    const recorded = current, basis = comparisonBirthDate(encounter.mode, current, saved, chartDobISO);
+    const follows = basis.dobISO && w.VildaDobAge?.visitUnderBirthDate && underBirthDate(current, basis.dobISO,
+      encounter.mode === 'edit' && current.payload.user.dobISO === basis.dobISO && saved.payload.user?.dobISO !== basis.dobISO);
+    if (follows) current = follows;
+    const unfollowed = new Set();
+    const earlier = !follows ? recordedEarlier : recordedEarlier.map(row => {
+      const result = underBirthDate(row, basis.dobISO);
+      if (!result) unfollowed.add(row.visitId);
+      return result || row;
+    });
     const previous = earlier[0] || null;
     const comparable = other => hasCurrentMeasurements ? clinical.sharesMeasurements(current, other) : clinical.hasMeasurements(other);
     const earlierMeasured = previous && !comparable(previous) ? earlier.slice(1).find(comparable) || null : null;
@@ -274,17 +291,25 @@
       Number.isSafeInteger(row.rev) && row.rev >= 0 && row.rev === manualVisit.rev) || null;
     const datedReference = earlierMeasured && earlierVisitId === earlierMeasured.visitId ? earlierMeasured : previous;
     const conflict = current.payload._visitCorrection?.alternatives?.length || saved?.payload._visitCorrection?.alternatives?.length;
-    const {measurements, latestMeasurement, end} = hasCurrentMeasurements && !conflict ? measurementChoices(current, earlier, previous, unavailable) : empty;
+    const {measurements, latestMeasurement, end} = hasCurrentMeasurements && !conflict ? measurementChoices(current, earlier, previous, unavailable, recorded) : empty;
     const measurement = choice === 'latest' ? latestMeasurement : measurements.find(item => item.id === choice) || null;
     const measurementMissing = choice !== null && !measurement;
     const reference = measurement ? {...measurement.row} : manualReference || datedReference;
+    // One uncertain side: neither age follows the other date of birth.
+    const historical = measurement?.source === 'history';
+    const mixed = reference && (manualReference || (historical ? recorded !== current &&
+      !w.VildaDobAge.ageOnDay(basis.dobISO, measurement.dateISO) : unfollowed.has(reference.visitId)));
+    if (mixed) {
+      if (historical) reference.payload = {...reference.payload, user: {...reference.payload.user, dobISO: recorded.payload.user?.dobISO}};
+      current = recorded;
+    }
     let elapsedDays = null;
     if (measurement) {
       // Reuse the one dated segment for the interval label and the clinical
       // assessment. With no paired heights, only the elapsed time is needed.
-      const engine = w.VildaTempoWzrastania;
-      const interval = measurement.dateISO && end.dateISO && engine
-        ? measurement.height && end.height ? engine.odcinek(measurement, end) : engine.odstep(measurement, end)
+      const engine = w.VildaTempoWzrastania, last = mixed ? visitMeasurement(current) : end;
+      const interval = measurement.dateISO && last.dateISO && engine
+        ? measurement.height && last.height ? engine.odcinek(measurement, last) : engine.odstep(measurement, last)
         : null;
       elapsedDays = interval?.gapDays ?? null;
       selectedReferences.set(reference, {current, interval});
@@ -292,7 +317,20 @@
       const visitDay = confirmedVisitDate(current), previousDay = confirmedVisitDate(datedReference);
       if (visitDay && previousDay) elapsedDays = (Date.parse(visitDay) - Date.parse(previousDay)) / 86400000;
     }
-    return {current, previous, reference, earlierMeasured, elapsedDays, hasCurrentMeasurements,
+    // Which of the compared visits were saved with another date of birth, and whether their age follows this one.
+    const birthDates = [];
+    if (reference && !manualReference && basis.dobISO) {
+      const recalculated = !!follows && !mixed;
+      for (const row of [historical ? null : recordedEarlier.find(item => item.visitId === reference.visitId), recorded]) {
+        const savedDobISO = row && (day(row.payload.user?.dobISO) || null);
+        if (!row || savedDobISO === basis.dobISO ||
+            !savedDobISO && !(recalculated && (row === recorded ? current !== recorded : !earlier.includes(row)))) continue;
+        const same = birthDates.find(item => item.savedDobISO === savedDobISO);
+        if (same) same.both = true;
+        else birthDates.push({savedDobISO, dobISO: basis.dobISO, form: basis.form, recalculated, both: false});
+      }
+    }
+    return {current, previous, reference, earlierMeasured, elapsedDays, hasCurrentMeasurements, birthDates,
       measurements, latestMeasurement, measurement, measurementMissing,
       hasReferenceMeasurements: !!reference && clinical.hasMeasurements(reference),
       undatedCount: undated.length, undatedMeasuredCount: undatedMeasured.length, manualCandidates, manualReference};

@@ -1401,6 +1401,48 @@
     return { payload: nowy, summary: recalculateObesityPoints(zapis.obesityTherapyPoints, plan.wynik, null).summary };
   }
 
+  /* Zapis wizyty z wiekiem według `dobISO`, tylko do porównania na ekranie (decyzja właściciela 2026-12-29). Punkty
+     leczenia i badania pokwitania idą za wiekiem wizyty, żeby leżały na tej samej osi. null: dzień jest niepewny albo
+     sprzed urodzenia, albo zapisany wiek nie zgadza się z `dobISO`. `scisle`: zapis z tą samą datą też musi mieć dzień. */
+  function visitUnderBirthDate(zapis, dobISO, dzienPomiaru, dzienWizyty, scisle) {
+    var user = zapis.user || {}, taSama = user.dobISO === dobISO;
+    var lata = liczbaZZapisu(user.age), miesiace = liczbaZZapisu(user.ageMonths);
+    var stare = lata === null && miesiace === null ? null : Math.round((lata || 0) * 12 + (miesiace || 0));
+    var wiek = wiekWDniu(dobISO, dzienPomiaru || (taSama ? dzienWizyty : dzienZWizyty(user, dzienWizyty)));
+    if (taSama && !wiek) return scisle ? null : zapis;
+    if (!wiek || wiek.przedUrodzeniem || taSama && stare !== null && stare !== wiek.totalMonths) return null;
+    var nowe = wiek.totalMonths, roznica = stare === null ? 0 : nowe - stare;
+    if (taSama || !user.dobISO && stare === nowe) return zapis;
+    function przesun(mies, dzien) {
+      var wDniu = wiekWDniu(dobISO, dzien);
+      return wDniu && !wDniu.przedUrodzeniem ? wDniu.totalMonths : Math.max(0, mies + roznica);
+    }
+    var kopia = Object.assign({}, zapis, { user: Object.assign({}, user, { dobISO: dobISO, age: Math.floor(nowe / 12),
+      ageMonths: nowe % 12, ageWeeks: weeksApplicable(nowe) ? wiek.weeks : null }) });
+    ['ghTherapyPoints', 'obesityTherapyPoints'].forEach(function (nazwa) {
+      if (!Array.isArray(zapis[nazwa])) return;
+      kopia[nazwa] = zapis[nazwa].map(function (p) {
+        if (!p || typeof p !== 'object') return p;
+        var opis = opisPunktu(p), po = przesun(opis.miesiace, opis.dzien);
+        return Object.assign({}, p, { ageYears: Math.floor(po / 12), ageMonths: po % 12 });
+      });
+    });
+    var badanie = user.pubertyAssessment, osie = badanie && badanie.observations;
+    if (osie && typeof osie === 'object') {
+      kopia.user.pubertyAssessment = Object.assign({}, badanie, { observations: Object.assign({}, osie) });
+      Object.keys(osie).forEach(function (os) {
+        var o = osie[os];
+        if (o && typeof o.ageMonths === 'number') kopia.user.pubertyAssessment.observations[os] = Object.assign({}, o, { ageMonths: przesun(o.ageMonths, o.observedAtISO) });
+      });
+    }
+    ['pubertyAssessmentVisit', 'visit'].forEach(function (nazwa) {
+      var znacznik = user[nazwa], odniesienie = znacznik && znacznik.reference;
+      if (odniesienie && typeof odniesienie.ageMonths === 'number') kopia.user[nazwa] = Object.assign({}, znacznik,
+        { reference: Object.assign({}, odniesienie, { ageMonths: Math.max(0, odniesienie.ageMonths + roznica) }) });
+    });
+    return kopia;
+  }
+
   var TABELE = [
     { wiersze: '#advMeasurements .measure-row', pola: ['.adv-age-years', '.adv-age-months', '.adv-height', '.adv-weight'] },
     { wiersze: '#basicGrowthMeasurements .measure-row', pola: ['.bg-age-years', '.bg-age-months', '.bg-height', '.bg-weight'] },
@@ -1653,6 +1695,16 @@
       + formatDobDisplay(kartoteka) + '. Wiek i wyniki tej wizyty pozostają bez zmian.' };
   }
 
+  /* Dopisek porównania wizyt. `stan`: { form: data jest z formularza, recalculated: wiek policzono z tej daty,
+     both: dotyczy obu porównywanych wizyt }. */
+  function comparisonBirthDateNote(wizyta, data, stan) {
+    var gdzie = stan.form ? 'formularzu' : 'kartotece';
+    return { title: (stan.both ? 'Obie wizyty zapisane ' : 'Wizyta zapisana ') + (wizyta ? 'ze starą datą urodzenia' : 'bez daty urodzenia'),
+      text: (wizyta ? 'Data w ' + (stan.both ? 'wizytach: ' : 'wizycie: ') + formatDobDisplay(wizyta) + '. ' : '') + 'Data w ' + gdzie + ': '
+        + formatDobDisplay(data) + '. W tym porównaniu ' + (stan.recalculated ? 'wiek policzono z daty w ' + gdzie + '.'
+          : 'pozostał wiek zapisany w ' + (stan.both ? 'wizytach.' : 'wizycie.')) };
+  }
+
   /* Osobny element, bo `#dobNote` w Gabinecie jest ukryty. */
   function pokazInformacje(wynik) {
     var d = dok(), blad = pole(ID.error), tekst = measurementNotice(wynik), el = d && d.getElementById('dobMeasurementsNote');
@@ -1824,6 +1876,9 @@
     recalculateFromDocPro: recalculateFromDocPro,
     measurementNotice: measurementNotice,
     savedBirthDateNote: savedBirthDateNote,
+    comparisonBirthDateNote: comparisonBirthDateNote,
+    visitUnderBirthDate: visitUnderBirthDate,
+    ageOnDay: function (dobISO, dzien) { var x = wiekWDniu(dobISO, dzien); return x && !x.przedUrodzeniem ? x.totalMonths : null; },
     showMeasurementNotice: pokazInformacje,
     clear: clear,
     clearAll: odblokujPoWyczyszczeniuPacjenta,

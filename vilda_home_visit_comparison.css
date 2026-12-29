@@ -197,7 +197,7 @@ html.vilda-home-workspace #vhomeCompareMeasurements button.vcomp-option {
   font-weight: 500;
 }
 
-#vhomeVisitComparison :is(.vcomp-state, .vcomp-birth-date) {
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) :is(.vcomp-state, .vcomp-birth-date) {
   margin: var(--space-16px) 0 0;
   padding: var(--space-10px) 13px;
   border: var(--border-hairline) solid var(--vcomp-line);

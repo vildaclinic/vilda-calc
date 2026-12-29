@@ -18747,7 +18747,12 @@ Sprawdzają to testy `odtworzenie-wiek-pomiaru.spec.mjs` i
 - Datę można wpisać w DocPro. Start trzyma tabelę spożycia tej samej wizyty, więc przelicza ją od razu tą samą regułą, z tą samą informacją.
 - Nowa wizyta liczy w szkicu (`profileDraft` → `recalculateRecord`), gdy data w poprzedniej wizycie różni się od daty w kartotece. Obejmuje to pomiar samej poprzedniej wizyty według `measuredAtISO`, a bez niego według potwierdzonego dnia wizyty, na tych samych warunkach co wyżej. Zapis poprzedniej wizyty zostaje bez zmian.
 - Kopia pomiaru w spożyciu idzie za swoim pomiarem, także gdy nie ma własnego dnia. Kopia bez identyfikatora i dnia musi pasować jednoznacznie; inaczej jest pomiarem bez dnia. Identyfikatory zostają.
-- „Zmiana od poprzedniej wizyty”: pomiar zapisanej wizyty i jego kopia w historii to jeden pomiar, gdy mają ten sam identyfikator, dzień, masę i wzrost, a wiek kopii wynika z nowej daty urodzenia i tego dnia. „Ostatni pomiar” używa wtedy wieku z nowej daty. Każda inna różnica pozostaje sprzecznością. Porównanie z poprzednią wizytą liczy się bez zmian, z jej zapisanego wieku, i ma ten sam dopisek o starej dacie co podgląd wizyty.
+- „Zmiana od poprzedniej wizyty” (decyzja właściciela 2026-12-29, „Tak, licz wiek z nowej daty urodzenia”): karta i „Szczegóły porównania” liczą wiek obu stron z jednej, aktualnej daty urodzenia, we wszystkich trybach (Poprzednia wizyta, Ostatni pomiar, Inny pomiar). Z tego wieku wynikają SDS, centyle i oceny wzrostu, masy i BMI. Przeliczenie działa tylko na ekranie. Zapisana wizyta i jej podgląd zostają bez zmian.
+  - Aktualna data to data z kartoteki, a gdy lekarz wpisał inną w otwartym formularzu, data z formularza.
+  - Dzień musi być pewny: dzień pomiaru, a bez niego potwierdzony dzień wizyty, z którym zgadza się zapisany wiek i zapisana data urodzenia. Gdy jedna z dwóch zapisanych wizyt takiego dnia nie ma, obie zostają przy zapisanym wieku. Nowa wizyta ma zawsze wiek z aktualnej daty, więc poprzednia wizyta bez pewnego dnia zostaje przy starym wieku tylko z dopiskiem.
+  - Gdy oglądaną wizytę zapisano ze starą datą, jej punkty leczenia GH i otyłości oraz badanie pokwitania przesuwają się w porównaniu razem z wiekiem wizyty: z dniem według dnia, bez dnia o tę samą różnicę. Pomiar z jej historii dostaje wiek ze swojego dnia. Bez dnia zostaje, a porównanie z nim używa zapisanego wieku.
+  - Dopisek mówi, która data jest w wizycie, która w kartotece albo formularzu i z której policzono wiek.
+  - Pomiar wizyty i jego kopia w historii to jeden pomiar, gdy po przeliczeniu mają ten sam identyfikator, dzień, wiek, masę i wzrost. Każda inna różnica pozostaje sprzecznością.
 - Dzień sprzed daty urodzenia: wiek zostaje, aplikacja prosi o sprawdzenie obu dat.
 - Punkty leczenia GH zmieniają wiek razem albo wcale. Gdy któryś punkt nie ma dnia, jest sprzed urodzenia albo dwa punkty weszłyby w jeden miesiąc wieku, zostają wszystkie razem ze swoimi wierszami, a aplikacja prosi o sprawdzenie.
 - Punkty leczenia otyłości i punkty leczenia bisfosfonianami mają tę samą zasadę, każde leczenie osobno (decyzja właściciela 2026-12-29). Dwa ich punkty mogą wejść w jeden miesiąc wieku, bo gdy wszystkie mają dzień, ich kolejność wyznacza dzień. Listę zapisuje tylko moduł danego leczenia. Bez niego punkty zostają, a aplikacja prosi o sprawdzenie.
@@ -18770,13 +18775,16 @@ Sprawdzają to testy `odtworzenie-wiek-pomiaru.spec.mjs` i
 | wizyta 21.12.2026 (146 cm, wiek 11 l. 6 mies., bez daty urodzenia), poprzedni pomiar 15.12.2025 (140 cm, 126 mies.); poprawka z datą 15.06.2014: tempo | 12 cm/rok | 6 cm/rok (wiek wizyty 12 l. 6 mies.) |
 | jak wyżej, dzień wizyty nieznany | historia przeliczona, wizyta nie | nic bez zmian i prośba o sprawdzenie |
 | pierwsza data 15.06.2014 wpisana w DocPro, dziś 146 cm, 46 kg: spożycie na Starcie | 2245 kcal | 2308 kcal |
+| porównanie wizyty 15.12.2025 (140 cm) z nową wizytą 21.12.2026 (146 cm), data 15.06.2015 → 15.06.2014 | wiek 10 l. 6 mies. i 12 l. 6 mies., 27. i 9. centyl, „deceleracja toru wzrastania” | 11 l. 6 mies. i 12 l. 6 mies., 9. i 9. centyl, bez deceleracji |
+| dwie wizyty z datą 15.06.2015, w kartotece 15.06.2014 | 126 i 138 mies. | 138 i 150 mies. |
+| jak wyżej, wcześniejsza bez dnia pomiaru i z wiekiem 10 l. 2 mies., niezgodnym z dniem wizyty | 122 i 138 mies. | bez zmian i dopisek |
 | pomiar 15.12.2024, nowa data 10.01.2025 | 114 mies. | 114 mies. i prośba o sprawdzenie |
 
 **Wpływ kliniczny.** Zmieniają się centyle, SDS, tempo wzrastania, prognozy i szacowane spożycie po poprawce daty urodzenia, bo wcześniejsze pomiary mają poprawny wiek. Bez zmiany daty wyniki się nie zmieniają.
 
-**Ograniczenia.** Informacja znika po F5; przeliczony wiek zostaje. Kalkulator klirensu liczy pierwszy zapis tą samą regułą, ale nie pokazuje tej informacji. Na Starcie nie ma modułu bisfosfonianów. Po zmianie daty w otwartym tam formularzu jego punkty zostają z prośbą o sprawdzenie; przelicza je DocPro i szkic nowej wizyty. Pierwszy zapis w Kalkulatorze klirensu nie zmienia wieku punktów otyłości i o tym nie informuje.
+**Ograniczenia.** Informacja znika po F5; przeliczony wiek zostaje. Wpisy dziennika otyłości zachowują zapisany wiek, więc w porównaniu masa podana przez pacjenta może nie trafić do odcinka między wizytami po zmianie daty. Kalkulator klirensu liczy pierwszy zapis tą samą regułą, ale nie pokazuje tej informacji. Na Starcie nie ma modułu bisfosfonianów. Po zmianie daty w otwartym tam formularzu jego punkty zostają z prośbą o sprawdzenie; przelicza je DocPro i szkic nowej wizyty. Pierwszy zapis w Kalkulatorze klirensu nie zmienia wieku punktów otyłości i o tym nie informuje.
 
-*Strażnicy:* `tests/unit/wiek-po-zmianie-daty.test.mjs`, `tests/unit/home-visit-comparison-selection.test.mjs`, `tests/e2e/wiek-po-zmianie-daty.spec.mjs`, `tests/e2e/wiek-po-zmianie-daty-wizyta.spec.mjs`.
+*Strażnicy:* `tests/unit/wiek-po-zmianie-daty.test.mjs`, `tests/unit/home-visit-comparison-selection.test.mjs`, `tests/unit/home-visit-comparison-clinical.test.mjs`, `tests/e2e/wiek-po-zmianie-daty.spec.mjs`, `tests/e2e/wiek-po-zmianie-daty-wizyta.spec.mjs`.
 
 ### DOB-AGE-4 — centyle niemowlęce liczone na dokładnym wieku, nie na wierszu ukończonego miesiąca (SW 1.0.927, 2026-09-14, decyzja właściciela)
 

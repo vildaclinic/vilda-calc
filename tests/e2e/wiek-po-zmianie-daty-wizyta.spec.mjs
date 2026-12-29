@@ -182,17 +182,31 @@ test('„Edytuj pacjenta”: porównanie ma jeden ostatni pomiar i dopisek o sta
   await openVisitAnalysis(f, 'new');
   await wpisz(f, { height: '146', weight: '46' });
   const porownanie = f.locator('#vhomeVisitComparison'), dopisek = porownanie.locator('.vcomp-birth-date');
-  await expect(dopisek).toHaveText('Wizyta zapisana ze starą datą urodzenia. Data w wizycie: 15-06-2015. Data w kartotece: 15-06-2014. Wiek i wyniki tej wizyty pozostają bez zmian. ');
-  await expect(porownanie.locator('.vcomp-sources')).toContainText('10 lat 6 mies.');
+  const tekst = 'Wizyta zapisana ze starą datą urodzenia. Data w wizycie: 15-06-2015. Data w kartotece: 15-06-2014. W tym porównaniu wiek policzono z daty w kartotece. ';
+  const karta = async () => {
+    await expect(porownanie.locator('.vcomp-sources')).toContainText('11 lat 6 mies.');
+    await expect(porownanie.locator('.vcomp-metrics [data-comparison-metric="height"], .vcomp-metric[data-comparison-metric="height"]').first()).toContainText('140 → 146');
+    await expect(porownanie).not.toContainText('deceleracja');
+    await expect(dopisek).toHaveText(tekst);
+  };
+  await karta();
   await dopisek.scrollIntoViewIfNeeded();
   await zrzut(page, 'komputer-porownanie-dopisek');
+  await porownanie.getByRole('button', { name: 'Szczegóły porównania' }).click();
+  const okno = f.locator('#vhomeVisitComparisonDialog');
+  await expect(okno.locator('.vcomp-birth-date')).toHaveText(tekst);
+  await expect(okno).toContainText('Centyl 8,8 → 8,8');
+  await zrzut(page, 'komputer-porownanie-szczegoly');
   await page.setViewportSize({ width: 390, height: 844 });
+  await zrzut(page, 'telefon-porownanie-szczegoly');
+  await okno.getByRole('button', { name: 'Zamknij', exact: true }).last().click();
   await dopisek.scrollIntoViewIfNeeded();
   expect(await f.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await zrzut(page, 'telefon-porownanie-dopisek');
   await page.setViewportSize({ width: 1280, height: 800 });
   await porownanie.getByRole('button', { name: 'Ostatni pomiar', exact: true }).click();
   await expect(porownanie.locator('h2')).toHaveText('Zmiana od ostatniego pomiaru');
-  await expect(porownanie.locator('.vcomp-sources')).toContainText('11 lat 6 mies.');
-  await expect(dopisek).toBeHidden();
+  await karta();
+  // Zapisana wizyta zostaje taka, jak ją zapisano.
+  expect((await wizyty(f, ids.a)).find(w => w.user.height === 140).user).toMatchObject({ dobISO: '2015-06-15', age: 10, ageMonths: 6 });
 });
