@@ -197,7 +197,7 @@ html.vilda-home-workspace #vhomeCompareMeasurements button.vcomp-option {
   font-weight: 500;
 }
 
-#vhomeVisitComparison .vcomp-state {
+#vhomeVisitComparison :is(.vcomp-state, .vcomp-birth-date) {
   margin: var(--space-16px) 0 0;
   padding: var(--space-10px) 13px;
   border: var(--border-hairline) solid var(--vcomp-line);
@@ -208,7 +208,7 @@ html.vilda-home-workspace #vhomeCompareMeasurements button.vcomp-option {
   line-height: 1.45;
 }
 
-#vhomeVisitComparison :is(.vcomp-interval, .vcomp-sources, .vcomp-state, .vcomp-metrics, .vcomp-velocity):empty {
+#vhomeVisitComparison :is(.vcomp-interval, .vcomp-sources, .vcomp-state, .vcomp-birth-date, .vcomp-metrics, .vcomp-velocity):empty {
   display: none;
 }
 

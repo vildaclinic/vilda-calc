@@ -10,7 +10,7 @@
   const plurals = new Intl.PluralRules('pl');
   const savedTime = new Intl.DateTimeFormat('pl-PL', {timeZone: 'Europe/Warsaw', day: '2-digit',
     month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'});
-  let card, title, visitInterval, visitSources, stateText, metrics, velocity, fallback, expand, retry;
+  let card, title, visitInterval, visitSources, birthDateNotice, stateText, metrics, velocity, fallback, expand, retry;
   let picker, recordSelect, difference;
   let dialog, detailInterval, historyHandle, scope, earlierId, shown, renderFrame = 0;
   let switcher, previousButton, latestButton, otherButton, chooser, chooserHistory, chooserOpener;
@@ -183,9 +183,24 @@
       if (!matches(owner, active())) return;
       owner.rows = rows;
       schedule();
+      readBirthDate(owner);
     } catch (_) {
       if (matches(owner, active())) status('Nie udało się odczytać poprzednich wizyt.', true);
     }
+  }
+  // P-WIEK-PO-ZMIANIE-DATY: without the chart's date the comparison stays complete, only without the notice.
+  async function readBirthDate(owner) {
+    try {
+      const record = await owner.vault.getPatient(owner.patientId);
+      if (!matches(owner, active())) return;
+      owner.birthDate = record?.profile?.data?.user?.dobISO || null;
+      if (owner.birthDate) schedule();
+    } catch (_) { /* The next refresh reads it again. */ }
+  }
+  function birthDateNotes(pair) {
+    const notes = [pair.reference, pair.current].map(row =>
+      w.VildaDobAge?.savedBirthDateNote?.(row?.payload?.user?.dobISO, scope.birthDate)).filter(Boolean);
+    return notes.filter((note, i) => notes.findIndex(other => other.text === note.text) === i);
   }
   function clearComparison() {
     closeChooser(false);
@@ -193,6 +208,7 @@
     title.textContent = defaultTitle;
     visitInterval.textContent = '';
     visitSources.replaceChildren();
+    birthDateNotice.replaceChildren();
     metrics.replaceChildren();
     metrics.classList.remove('vcomp-compact');
     picker.hidden = true;
@@ -611,7 +627,8 @@
     const changedBaseline = !pair.measurement && !manualReference && reference?.visitId !== previous?.visitId;
     const sourceDates = [reference, current].map(row => [dates.clinicalDate(row), dates.measurementDate(row)]);
     const earlierDay = earlierMeasured && dates.measurementDate(earlierMeasured);
-    const signature = JSON.stringify([sourceDates, pair.elapsedDays, mode, result, current.visitId, previous?.visitId, reference?.visitId,
+    const birthDates = birthDateNotes(pair);
+    const signature = JSON.stringify([birthDates, sourceDates, pair.elapsedDays, mode, result, current.visitId, previous?.visitId, reference?.visitId,
       earlierMeasured?.visitId, earlierDay, earlierMeasured && visitDay(earlierMeasured),
       pair.hasCurrentMeasurements, pair.hasReferenceMeasurements, !!manualReference, pair.undatedCount, pair.undatedMeasuredCount,
       pair.manualCandidates.map(row => [row.visitId, row.snapshotId, row.rev]),
@@ -630,6 +647,7 @@
     visitInterval.textContent = intervalLabel(pair, result);
     if (visitInterval.textContent) visitInterval.prepend(icon('Clock', 15));
     renderSources(visitSources, pair, mode);
+    birthDateNotice.replaceChildren(...birthDates.flatMap(note => [node('strong', '', note.title + '. '), note.text + ' ']));
     let message = '';
     if (pair.measurement) {
       if (!result.rows.length) message = 'Brak wspólnych parametrów w tych pomiarach.';
@@ -728,6 +746,7 @@
     title.setAttribute('aria-live', 'polite');
     visitInterval = node('p', 'vcomp-interval');
     visitSources = node('dl', 'vcomp-sources');
+    birthDateNotice = node('p', 'vcomp-birth-date');
     createSwitcher();
     expand = button('Szczegóły porównania', 'vhomeVisitComparisonDetails', openDetails);
     expand.append(icon('ChevronRight', 15));
@@ -765,7 +784,7 @@
     retry.hidden = fallback.hidden = true;
     const actions = node('div', 'vcomp-actions');
     actions.append(velocity, fallback, retry, expand);
-    card.append(header, switcher, visitSources, stateText, picker, difference, metrics, actions);
+    card.append(header, switcher, visitSources, birthDateNotice, stateText, picker, difference, metrics, actions);
     form.after(card);
     const host = form.closest('.container')?.parentElement;
     if (host) new w.MutationObserver(schedule).observe(host, {attributes: true, attributeFilter: ['data-vhome-screen']});

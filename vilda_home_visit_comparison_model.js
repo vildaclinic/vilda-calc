@@ -69,6 +69,16 @@
     return {uid: measurementUid(row), dateISO, ageMonths, ...w.VildaHomeComparisonClinical.dimensions(user)};
   }
 
+  // P-WIEK-PO-ZMIANIE-DATY: a visit saved with another date of birth keeps its age, while its copy in the open
+  // history has the age for the current date. Only that exact age on the measured day explains the difference.
+  function sameUnderOtherBirthDate(peer, point, dobISO) {
+    const saved = peer.row.payload.user?.dobISO || null;
+    if (peer.source !== 'visit' || !dobISO || saved === dobISO || !point.dateISO || point.dateISO !== peer.dateISO ||
+        point.height !== peer.height || point.weight !== peer.weight) return false;
+    const [year, month, date] = point.dateISO.split('-').map(Number);
+    return w.VildaDobAge?.ageFromDobISO?.(dobISO, new Date(year, month - 1, date))?.totalMonths === point.ageMonths;
+  }
+
   function historicalReference(current, point) {
     const {user, clinical, zscore} = current.payload;
     const age = point.ageMonths;
@@ -112,8 +122,10 @@
         // A copy in history may add a measured day, while the actual visit
         // can also carry waist and hip. Only a shared UID can link the two.
         const keys = ['ageMonths', 'height', 'weight', 'waist', 'hip', 'dateISO'];
-        if (keys.every(key => point[key] == null || peer[key] == null || point[key] === peer[key])) {
+        const otherAge = source === 'history' && sameUnderOtherBirthDate(peer, point, current.payload.user?.dobISO);
+        if (keys.every(key => key === 'ageMonths' && otherAge || point[key] == null || peer[key] == null || point[key] === peer[key])) {
           for (const key of keys) peer[key] ??= point[key];
+          if (otherAge) peer.ageMonths = point.ageMonths;
           const payload = peer.row.payload;
           const user = {...payload.user, height: peer.height, weight: peer.weight, waist: peer.waist,
             hip: peer.hip, measuredAtISO: peer.dateISO};
@@ -121,6 +133,7 @@
             user.age = Math.floor(peer.ageMonths / 12);
             user.ageMonths = peer.ageMonths % 12;
           }
+          if (otherAge) Object.assign(user, {dobISO: current.payload.user.dobISO, ageWeeks: null});
           peer.row = {...peer.row, payload: {...payload, user}};
           bindSource(peer, origin);
           return;

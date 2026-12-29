@@ -97,6 +97,7 @@ test('punkty GH, ich wiersze i sparowany pomiar zmieniają wiek razem, bez podw�
   await wpisz(f, { dobInput: '15-06-2014' });
   await expect.poll(async () => (await stan(f)).adv).toEqual(['10|6|134|35', '11|6|140|40']);
   await expect(info(f)).toHaveText(tekstInfo('15-06-2014', 2));
+  await expect.poll(async () => (await stan(f)).spozycie).toEqual(['10|6|134|35', '11|6|140|40']);
   expect(await f.evaluate(() => window.ghTherapyPoints.map(p => [p.id, p.ageYears, p.ageMonths]))).toEqual([['g1', 10, 6], ['g2', 11, 6]]);
 });
 
@@ -126,6 +127,46 @@ test('zmiana daty tam i z powrotem przelicza pomiar z dniem i spożycie', async 
 
   await wpisz(f, { dobInput: '15-06-2015' });
   await expect.poll(() => stan(f)).toEqual(przed);
+});
+
+test('powrót do poprzedniej daty po poprawieniu dnia liczy wiek z nowego dnia', async ({ page }) => {
+  const f = await formularz(page, { dobInput: '18-06-2015' });
+  await dodajPomiar(f, { dzien: '2025-12-15', wzrost: '140', masa: '40' });
+  await expect.poll(async () => (await stan(f)).adv).toEqual(['10|5|140|40']);
+  await wpisz(f, { dobInput: '15-06-2014' });
+  await expect.poll(async () => (await stan(f)).adv).toEqual(['11|6|140|40']);
+  const okno = await otworzPomiaryWzrostu(f);
+  await okno.locator('[data-growth-calendar]').first().click();
+  await okno.locator('[data-growth-day="2025-12-20"]').click();
+  await okno.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect(okno).toBeHidden();
+  await expect.poll(async () => (await stan(f)).adv).toEqual(['11|6|140|40']);
+  await wpisz(f, { dobInput: '18-06-2015' });
+  await expect.poll(() => stan(f)).toMatchObject({ adv: ['10|6|140|40'], spozycie: ['10|6|140|40'] });
+});
+
+test('odświeżenie strony przed końcem wpisu daty: przeliczenie jest dokończone', async ({ page }) => {
+  const f = await formularz(page, { dobInput: '15-06-2015' });
+  await dodajPomiar(f, { dzien: '2025-12-15', wzrost: '140', masa: '40' });
+  await expect.poll(async () => (await stan(f)).adv).toEqual(['10|6|140|40']);
+  const odswiez = async () => {
+    await f.waitForTimeout(2500);
+    await page.reload();
+    await f.waitForFunction(() => window.VildaSaveStatusIndicator?.getCurrentDecision().ready && !window.VildaDataImportExport.isMainSessionRestorePending() && !!document.querySelector('#advMeasurements .measure-row'));
+    await f.waitForTimeout(2500);
+  };
+  // Zwykłe odświeżenie niczego nie przelicza.
+  await odswiez();
+  expect((await stan(f)).adv).toEqual(['10|6|140|40']);
+  await expect(info(f)).toBeHidden();
+  await f.locator('#dobInput').fill('15-06-2014');
+  await odswiez();
+  expect(await f.locator('#dobInput').inputValue()).toBe('15-06-2014');
+  await expect.poll(() => stan(f)).toMatchObject({ wiek: '12;6', adv: ['11|6|140|40'], spozycie: ['11|6|140|40'] });
+  await expect(info(f)).toHaveText(tekstInfo('15-06-2014', 1));
+  await odswiez();
+  expect((await stan(f)).adv).toEqual(['11|6|140|40']);
+  await expect(info(f)).toBeHidden();
 });
 
 test('data 2014 → 2015: spożycie i centyl jak przy dacie wpisanej od razu', async ({ page }) => {

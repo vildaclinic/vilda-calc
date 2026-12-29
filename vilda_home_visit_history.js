@@ -391,11 +391,7 @@
       } catch (_) { chartBirthDate = undefined; }
     }
     function birthDateNote(row) {
-      const saved = visitBirthDates.get(row.visitId);
-      if (!saved || !chartBirthDate || saved === chartBirthDate) return null;
-      const show = day => day.split('-').reverse().join('-');
-      return {title: 'Wizyta zapisana ze starą datą urodzenia',
-        text: 'Data w wizycie: ' + show(saved) + '. Data w kartotece: ' + show(chartBirthDate) + '. Wiek i wyniki tej wizyty pozostają bez zmian.'};
+      return w.VildaDobAge?.savedBirthDateNote(visitBirthDates.get(row.visitId), chartBirthDate) || null;
     }
     function open(index, opener) {
       if (!check() || !rows[index] || detail) return;

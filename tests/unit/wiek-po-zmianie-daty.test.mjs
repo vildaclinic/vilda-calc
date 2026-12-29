@@ -179,6 +179,42 @@ describe('P-WIEK-PO-ZMIANIE-DATY — nowa wizyta po zmianie daty w kartotece', (
     expect(win.VildaDobAge.recalculateObesityPoints(zgodne, wynik, { lustro: zgodne, stan: { maDziennik: true } }).summary.punktyOtylosci).toBe(0);
   });
 
+  it.each([
+    // dzień wizyty potwierdzony, zapisana data i wiek → wiek w nowej wizycie, liczba pomiarów bez dnia
+    ['explicit', '2015-06-15', [10, 6], [11, 6], 0],
+    ['explicit', undefined, [11, 0], [11, 6], 0],
+    ['explicit', '2015-06-15', [10, 2], [10, 2], 1],
+    ['legacy-inferred', '2015-06-15', [10, 6], [10, 6], 1],
+  ])('wizyta bez dnia pomiaru, dzień wizyty %s, data %s, wiek %j → %j', (origin, dobISO, wiek, oczekiwany, bezDnia) => {
+    const p = zapis({ visit: { origin, clinicalDateISO: '2025-12-15' } });
+    delete p.user.measuredAtISO;
+    Object.assign(p.user, { dobISO, age: wiek[0], ageMonths: wiek[1] });
+    const { draft, wynik } = szkic(p, '2014-06-15');
+    expect([draft.user.age, draft.user.ageMonths]).toEqual(oczekiwany);
+    expect(draft.user.measuredAtISO).toBeUndefined();
+    expect(wynik).toMatchObject({ bezDnia });
+  });
+
+  it('kopia bez identyfikatora i dnia zmienia wiek tylko przy jednoznacznym dopasowaniu', () => {
+    const dwa = (dzienA, dzienB) => {
+      const p = zapis();
+      p.advanced.data.measurements = [pomiar(114, 134, 35, dzienA, uid(1)), pomiar(114, 134, 35, dzienB, uid(2))];
+      p.intake = { history: [pomiar(114, 134, 35)] };
+      return szkic(p, '2014-06-20');
+    };
+    // 1.01 i 20.12: od nowej daty to 126 i 126 mies.; 16.12 i 20.12: 125 i 126 mies.
+    expect(dwa('2025-01-01', '2024-12-20').draft.intake.history[0].ageMonths).toBe(126);
+    const rozne = dwa('2024-12-16', '2024-12-20');
+    expect(miesiace(rozne.draft)).toEqual([125, 126]);
+    expect(rozne.draft.intake.history[0].ageMonths).toBe(114);
+    expect(rozne.wynik).toMatchObject({ bezDnia: 1 });
+    // Dwie takie same kopie jednego pomiaru: nie wiadomo, która nią jest.
+    const p = zapis({ intake: { history: [pomiar(114, 134, 35), pomiar(114, 134, 35)] } });
+    const { draft, wynik } = szkic(p, '2014-06-15');
+    expect(draft.intake.history.map(m => m.ageMonths)).toEqual([114, 114]);
+    expect(wynik).toMatchObject({ bezDnia: 2 });
+  });
+
   it('strona bez modułu daty urodzenia tworzy szkic jak dotąd', () => {
     const win = {}; loadBrowserScript('vilda_visit_context.js', win);
     const { draft, wynik } = szkic(zapis(), '2014-06-15', win);
