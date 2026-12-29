@@ -91,7 +91,7 @@ test('Free: „Różne próbki moczu” i pozostałe odpowiedzi poprzedniej osob
   const stan = panel => panel.evaluate(() => Object.fromEntries([...document.querySelectorAll(
     '#clcrForm input[id]:not([type="radio"]), #clcrForm select[id], input[type="hidden"][id]')]
     .map(pole => [pole.id, pole.type === 'checkbox' ? pole.checked : pole.value])));
-  // Domyślne 24 godziny zbiórki moduł wpisuje dopiero po otwarciu wzoru, więc puste znaczy to samo.
+  // Pusty czas zbiórki znaczy domyślne 24 godziny; tak samo zostawia go „Nowy pomiar”.
   const bezUstawien = pola => Object.fromEntries(Object.entries(pola)
     .filter(([id]) => !ustawienia.test(id) && !['age', 'ageMonths', 'sex', 'weight', 'height'].includes(id))
     .map(([id, wartosc]) => [id, /_collectionHours$/.test(id) && wartosc === '24' ? '' : wartosc]));
