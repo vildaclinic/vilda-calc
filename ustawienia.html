@@ -1220,7 +1220,7 @@
               <span class="settings-accordion-index" aria-hidden="true"><i data-lucide="log-in"></i></span>
               <div class="settings-accordion-copy">
                 <h2 class="settings-accordion-title">Logowanie na innych urządzeniach</h2>
-                <p class="settings-accordion-text">Zaloguj się na nowym komputerze telefonem, kodem QR lub zapasowym kodem konta; telefonem także jednorazowo, bez zostawiania danych pacjentów na obcym urządzeniu.</p>
+                <p class="settings-accordion-text">Zaloguj się na nowym komputerze telefonem, kodem QR lub zapasowym kodem konta; na cudzym komputerze także jednorazowo, bez zapisywania na nim profilu i kartoteki.</p>
               </div>
               <div class="settings-accordion-meta">
                 <span class="settings-mini-chip">3 metody</span>
@@ -1262,7 +1262,7 @@
                       <span class="settings-tag" id="syncQRApproveTag">—</span>
                     </div>
                     <p class="settings-control-desc">
-                      Na komputerze wyświetla się kod QR? Zeskanuj go i sprawdź, czy zezwalasz na jednorazowe logowanie, czy dodajesz urządzenie na stałe. Następnie potwierdź wybraną operację hasłem.
+                      Na komputerze wyświetla się kod QR? Zeskanuj go, porównaj numer na obu ekranach i sprawdź, czy wybrano „Zapamiętaj mój profil”, czy „Zaloguj jednorazowo”. Potem potwierdź hasłem.
                     </p>
                     <div class="settings-card-toggle-row settings-backup-btn-row">
                       <button type="button" id="syncQRScanBtn"
@@ -1281,7 +1281,7 @@
                                style="width:100%;max-width:320px;border-radius:8px;display:block;margin:0 auto;
                                       background:#000;aspect-ratio:1/1;object-fit:cover;"></video>
                         <p style="text-align:center;font-size:0.82rem;margin:4px 0 0;">
-                          Skieruj kamerę na kod QR wyświetlony na komputerze
+                          Skieruj kamerę na kod QR na drugim ekranie
                         </p>
                       </div>
 
@@ -1310,7 +1310,13 @@
                                style="font-family:monospace;font-size:0.82rem;">
                       </div>
 
-                      <label style="display:block;font-size:0.85rem;margin:0.6rem 0 0.3rem;">
+                      <div id="syncQRNumber" class="vilda-qr-numer" aria-live="polite" hidden></div>
+                      <div id="syncQRRisk" class="vilda-auth-warning-banner" hidden>
+                        To konto ma starszy rodzaj synchronizacji. Cudzy komputer może zachować dostęp do kopii danych na serwerze także po wylogowaniu, a tego dostępu nie da się odebrać tylko jemu. Jeśli możesz, użyj własnego urządzenia.
+                        <label class="vilda-qr-zgoda"><input type="checkbox" id="syncQRRiskAccept"><span>Rozumiem i mimo to zezwalam</span></label>
+                      </div>
+
+                      <label for="syncQRPwInput" style="display:block;font-size:0.85rem;margin:0.6rem 0 0.3rem;">
                         Potwierdź hasłem do konta:
                       </label>
                       <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
@@ -1326,7 +1332,7 @@
                       <p class="settings-inline-note settings-backup-note" id="syncQRStatus"></p>
                     </div>
                     <p class="settings-inline-note" style="margin-top:0.6rem;">
-                      Na cudzym komputerze wybierz „Zaloguj jednorazowo”. Po zeskanowaniu kodu na telefonie potwierdź jednorazowe logowanie.
+                      Na własnym urządzeniu wybierz „Zapamiętaj mój profil”, na cudzym „Zaloguj jednorazowo”. Jeśli numery na ekranach się różnią, nie zatwierdzaj.
                     </p>
                   </div>
 
