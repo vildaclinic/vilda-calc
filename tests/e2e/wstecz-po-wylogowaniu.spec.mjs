@@ -89,8 +89,19 @@ async function ekranLogowania(page) {
   expect(stan).toEqual({ sesja: null, otwarte: 0 });
   for (const frame of page.frames()) expect(await frame.locator('body').innerText()).not.toMatch(DANE_A);
 }
+// Po zapisie pacjenta aplikacja robi z opóźnieniem automatyczną kopię konta, a przy opuszczaniu strony robi ją od razu.
+// Na obciążonym komputerze ta praca kończyła się dopiero po odłożeniu strony do pamięci i Chromium usuwało ją z powodem
+// JavaScriptExecution. Test dotyczy strony, która w pamięci została, więc wychodzi z niej dopiero po zapisaniu kopii.
+async function kopiaGotowa(frame) {
+  await expect.poll(() => frame.evaluate(async () => {
+    const stan = await window.VildaFileExport.getAutoBackupStatus();
+    const { held = [], pending = [] } = await navigator.locks.query();
+    return !!stan?.lastBackupAtISO && ![...held, ...pending].some(lock => lock.name === 'vilda-wiw-file-export-v1');
+  }), { timeout: 30_000 }).toBe(true);
+}
 async function kontoA(page, opcje) {
-  const { ids } = await createFictionalVault(page, opcje);
+  const { frame, ids } = await createFictionalVault(page, opcje);
+  await kopiaGotowa(frame);
   return ids;
 }
 // Aplikacja i Start trafiają do pamięci przeglądarki tylko wtedy, gdy blokadę zapisu trzyma inna karta.
