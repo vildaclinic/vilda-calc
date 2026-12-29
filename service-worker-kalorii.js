@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.934';
+const SW_VERSION = '1.1.935';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2423,6 +2423,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_visit_history.js?v=8',
   '/vilda_home_visit_history.js?v=9',
   '/vilda_home_visit_history.js?v=10',
+  '/vilda_home_visit_history.js?v=11',
   '/vilda_home_visit_comparison_model.js?v=1',
   '/vilda_home_visit_comparison_model.js?v=2',
   '/vilda_home_visit_comparison_model.js?v=3',
@@ -3124,6 +3125,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=491',
   '/vilda_chrome.js?v=492',
   '/vilda_chrome.js?v=493',
+  '/vilda_chrome.js?v=494',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -4863,6 +4865,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=394',
   '/vilda_session_bridge.js?v=395',
   '/vilda_session_bridge.js?v=396',
+  '/vilda_session_bridge.js?v=397',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -6305,6 +6308,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_data_import_export.js?v=190',
   '/vilda_data_import_export.js?v=191',
   '/vilda_data_import_export.js?v=192',
+  '/vilda_data_import_export.js?v=193',
   '/vilda_baseline_pacjenta.js?v=1',
   '/vilda_baseline_pacjenta.js?v=2',
   '/vilda_baseline_pacjenta.js?v=3',
@@ -9466,8 +9470,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-7c947822ba70.json",
-  "sha256": "7c947822ba70faded82a9aa79a1a0e9e2e6e55e15c9434e0415ccfe28680fc7d",
+  "url": "/runtime/visit-ui-precache/precache-5dad212c31f1.json",
+  "sha256": "5dad212c31f1d0ff7c90e97043a25fc316af3380bc01affca3720c16dd8eb712",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9730,7 +9734,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "f78be0f304a3998c10458e4779c12f746ac0b5cd91dc2829fc3a898f60ecd6ea"
     },
     {
-      "url": "/vilda_home_visit_history.js?v=10",
+      "url": "/vilda_home_visit_history.js?v=11",
       "sha256": "d6056c8a38ec1dbc33de4120465009b5a178f3e1c9e5c4be45682cb5ac983f9a"
     },
     {

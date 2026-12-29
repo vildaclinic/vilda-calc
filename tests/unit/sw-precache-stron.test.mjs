@@ -403,9 +403,9 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
       '/vilda_home_gabinet.css?v=28', '/vilda_home_gabinet_start.css?v=21', '/vilda_home_gabinet_quick.js?v=1',
       '/vilda_home_gabinet_start.js?v=30', '/vilda_home_encounter.js?v=48', '/vilda_home_gabinet.js?v=66',
       '/vilda_home_visit_scene.css?v=3', '/vilda_home_visit_detail.css?v=2', '/vilda_home_visit_projection.js?v=4',
-      '/vilda_home_visit_scene.js?v=3', '/vilda_home_visit_detail.js?v=8', '/vilda_home_visit_history.js?v=10',
-      '/vilda_home_visit_comparison_model.js?v=5', '/vilda_home_comparison_clinical.js?v=6',
-      '/vilda_home_visit_comparison.js?v=7', '/vilda_home_visit_comparison.css?v=6']) {
+      '/vilda_home_visit_scene.js?v=3', '/vilda_home_visit_detail.js?v=9', '/vilda_home_visit_history.js?v=11',
+      '/vilda_home_visit_comparison_model.js?v=6', '/vilda_home_comparison_clinical.js?v=6',
+      '/vilda_home_visit_comparison.js?v=8', '/vilda_home_visit_comparison.css?v=7']) {
       expect(ZASOBY_WIZYT.has(resource)).toBe(true);
       expect(wpisy.has(resource)).toBe(true);
     }
