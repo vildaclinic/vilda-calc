@@ -297,10 +297,11 @@ test('wizyta bez pewnego dnia: wiek można poprawić, a następna wizyta prosi o
   await expect(uwaga(f)).toContainText('Sprawdź jego wiek.');
   await f.locator('#dobClear').click();
   await expect(uwaga(f)).toContainText('Sprawdź jego wiek.');
+  const dawnePomiary = 'Zmieniono wiek bieżącego pomiaru, ale nie wiek przy wcześniejszych pomiarach (liczba: 1).';
   await wpisz(f, { age: '11', ageMonths: '7' });
-  await expect(uwaga(f)).toHaveText('');
+  await expect(uwaga(f)).toContainText(dawnePomiary);
   await wpisz(f, { ageMonths: '6' });
-  await expect(f.locator('#dobMeasurementsNote')).toBeHidden();
+  await expect(uwaga(f)).toContainText(dawnePomiary);
   expect(await kosc(f)).toMatchObject({ pole: '10', wizyta: [10, 138], ostatni: null });
   await zakoncz(f, ids.b);
   const poprawiona = (await wizyty(f, ids.b))[0];
