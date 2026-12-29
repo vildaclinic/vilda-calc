@@ -6050,6 +6050,22 @@
     } catch (_) { /* The renal draft above is already cleared. */ }
   }
 
+  // Hidden inputs about the specimen, without entry modes, units and the Kt/V variant.
+  // Setting the value of a hidden input also changes its defaultValue, so the starting
+  // values are listed here. A unit test compares them with the field definitions.
+  function isSpecimenContextField(id) {
+    return id === "FENa_sample_status" || id === "Cl24DurationSource" ||
+      /_(sameSpecimen|collectionProblem|collectionHours|collectionSource|durationKnown|durationSource|durationNeedsConfirmation|currentPreterm|sampleType|sampleSource|sourceContext|unitConversions)$/.test(id);
+  }
+  function specimenContextDefault(id) {
+    if (/_sameSpecimen$/.test(id)) return "assumed";
+    if (/_collectionSource$/.test(id) || id === "Cl24DurationSource") return "assumed-24h";
+    if (/_durationNeedsConfirmation$/.test(id)) return "false";
+    if (/_sampleType$/.test(id)) return "timed";
+    if (/_sampleSource$/.test(id)) return "assumed-current";
+    return "";
+  }
+
   function newMeasurement(options) {
     closePatientCard();
     const formulaId = global.ClcrUiWorkflow?.state.activeFormulaId || doc?.getElementById("formulaPicker")?.value || "";
@@ -6057,7 +6073,7 @@
     const form = doc?.getElementById("clcrForm");
     if (!form) return;
     const newPerson = options?.newPerson === true;
-    const keep = new Set(newPerson ? ["fullName", "age", "ageMonths", "sex", "weight", "height", "ScrAssay"] : PATIENT_FACT_FIELDS);
+    const keep = new Set(newPerson ? ["fullName", "age", "ageMonths", "sex", "weight", "height"] : PATIENT_FACT_FIELDS);
     // Therapy belongs to the existing patient, never to an unbound specimen
     // left behind after changing the selected patient.
     if (!measurementBlocked && !newPerson) keep.add("tmpBurosumab");
@@ -6081,6 +6097,11 @@
       if (control.type === "checkbox") control.checked = control.defaultChecked;
       else if (control.options) control.selectedIndex = Math.max(0, [...control.options].findIndex(option => option.defaultSelected));
       else control.value = control.defaultValue;
+    });
+    // form.reset() skips hidden inputs. They hold answers about the previous specimen
+    // (different urine samples, collection problems, the source of the collection time).
+    if (newPerson) doc.querySelectorAll('input[type="hidden"][id]').forEach(control => {
+      if (!keep.has(control.id) && isSpecimenContextField(control.id)) control.value = specimenContextDefault(control.id);
     });
     if (typeof global.resetApp === "function") global.resetApp(true);
     else form.reset?.();
@@ -6325,7 +6346,7 @@
     seriesTrend: seriesTrend,
     refreshActiveHistory: refreshActiveHistory,
     openPatientCard: openPatientCard,
-    openHistoryCard, newMeasurement,
+    openHistoryCard, newMeasurement, isSpecimenContextField, specimenContextDefault,
     closePatientCard: closePatientCard,
     formatValueString: formatValueString,
     todayISO: todayISO,

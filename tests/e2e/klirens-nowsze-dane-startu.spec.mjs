@@ -79,6 +79,49 @@ for (const czysc of [true, false]) {
   });
 }
 
+// Cały formularz po „OK” ma być taki jak przed wpisaniem poprzedniej osoby, także w polach ukrytych.
+test('Free: „Różne próbki moczu” i pozostałe odpowiedzi poprzedniej osoby nie przechodzą na nową', async ({ page }) => {
+  const pytania = [];
+  page.on('dialog', okno => { if (okno.type() !== 'beforeunload') pytania.push(okno.message()); void okno.accept(); });
+  const start = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true, pro: false });
+  await wpisz(start, OSOBA);
+  const klirens = await pokaz(page, 'klirens');
+  await wpisz(klirens, { formulaPicker: 'FENa_spot' });
+  const ustawienia = /(_inputMode|_entry_mode|Unit|_unit|_unit_[^_]+)$|unit|^ktvVariant$|^formulaPicker$/i;
+  const stan = panel => panel.evaluate(() => Object.fromEntries([...document.querySelectorAll(
+    '#clcrForm input[id]:not([type="radio"]), #clcrForm select[id], input[type="hidden"][id]')]
+    .map(pole => [pole.id, pole.type === 'checkbox' ? pole.checked : pole.value])));
+  // Domyślne 24 godziny zbiórki moduł wpisuje dopiero po otwarciu wzoru, więc puste znaczy to samo.
+  const bezUstawien = pola => Object.fromEntries(Object.entries(pola)
+    .filter(([id]) => !ustawienia.test(id) && !['age', 'ageMonths', 'sex', 'weight', 'height'].includes(id))
+    .map(([id, wartosc]) => [id, /_collectionHours$/.test(id) && wartosc === '24' ? '' : wartosc]));
+  const przed = bezUstawien(await stan(klirens));
+
+  const probka = { U_Na_spot: '20', S_Na_spot: '140', Ucr_spot: '100', Scr_spot: '1' };
+  await wpisz(klirens, { ...probka, ScrAssay: 'not_idms' });
+  await wpisz(klirens, { ui_fena_sample_issue: 'different-urine' });
+  await pola(klirens, { FENa_sample_status: 'different-urine', ScrAssay: 'not_idms' });
+  // Odpowiedzi, które przychodzą tylko ze starszych zapisów.
+  await klirens.evaluate(() => document.querySelectorAll('input[type="hidden"][id]').forEach(pole => {
+    if (/_(collectionProblem|sourceContext|currentPreterm)$/.test(pole.id)) pole.value = 'fikcyjne';
+    if (/_collectionSource$/.test(pole.id)) pole.value = 'historical-missing';
+  }));
+  await pokaz(page, 'start');
+  await wpisz(start, INNA);
+  await pokaz(page, 'klirens');
+  await pola(klirens, { ...INNA, U_Na_spot: '', FENa_sample_status: '', ScrAssay: '' });
+  await expect.poll(async () => bezUstawien(await stan(klirens))).toEqual(przed);
+  expect(pytania).toHaveLength(1);
+
+  await page.reload({ waitUntil: 'load' });
+  const poOdswiezeniu = await pokaz(page, 'klirens');
+  await pola(poOdswiezeniu, { ...INNA, U_Na_spot: '', FENa_sample_status: '', ScrAssay: '' });
+  await wpisz(poOdswiezeniu, { formulaPicker: 'FENa_spot' });
+  await wpisz(poOdswiezeniu, probka);
+  const wynik = poOdswiezeniu.locator('#clcrResultReport .clcr-result-card[data-clcr-series="FENa_spot"]');
+  await expect.poll(async () => Number(await wynik.getAttribute('data-clcr-value'))).toBeCloseTo(100 * 20 * 1 / (140 * 100), 6);
+});
+
 test('Free: chwilowo pusty wiek nie pyta, a wpisany potem inny wiek porównuje z osobą, której są wyniki', async ({ page }) => {
   const pytania = [];
   page.on('dialog', okno => { pytania.push(okno.message()); void okno.dismiss(); });
