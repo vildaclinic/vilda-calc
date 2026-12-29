@@ -4,7 +4,7 @@
 var confirmedApplySequence=0,statusGeneration=0,cancelledSaveGeneration=null,statusPublicationScope=null,statusReadOnly=n.__vildaSaveStatusReadOnly===!0;
 // P-KREATOR-ZAPIS-PAUZA: tylko edycja po opublikowaniu bazy może czekać
 // na koniec pauzy. Kolejka nie ustanawia nowej bazy i nie przeżywa operacji.
-var readyStatusScope=null,pausedStatusEdit=null,pausedStatusTimer=null,sharedStatusTimer=null;
+var readyStatusScope=null,pausedStatusEdit=null,pausedStatusTimer=null,sharedStatusTimer=null,appliedDialog=null;
 // Destructive actions inspect the live owner once, without flushing autosave or
 // publishing a new status/reference. The existing header keeps its debounce.
 var decisionOwnerGeneration=0,decisionScopes=new WeakMap();
@@ -1627,7 +1627,21 @@ function F(){
   // Calculate and Reset can change the SGA record without an input event.
   // Read the completed form after its handler, without forcing a session save.
   if(isReadyForSharedReference()&&statusOwnsVisibleForm())scheduleSharedStatusReconcile();
-}),n.document.addEventListener("vilda:dob-restored",function(){
+}),/* P-OKNA-ZNACZNIK: a Start window writes its fields with script events, which
+  w() skips on purpose. The clinician's own „Zastosuj” is the edit, so read
+  the finished form again: after the click for a window that stays open, and
+  after it closes for one that applies its data asynchronously. This only
+  compares with the saved reference; equal data stays „zapisane”. */
+n.document.addEventListener("click",function(e){
+  const button=e.isTrusted===!0&&e.target?.closest?.(".vhome-detail-dialog .vhome-dialog-apply");
+  if(!button||n.VildaGrowthMode?.free())return;
+  appliedDialog=button.closest("dialog");
+  scheduleSharedStatusReconcile();
+},!0),n.document.addEventListener("close",function(e){
+  if(!appliedDialog||e.target!==appliedDialog)return;
+  appliedDialog=null;
+  scheduleSharedStatusReconcile();
+},!0),n.document.addEventListener("vilda:dob-restored",function(){
   // DOB announces only after its final restore counter reaches zero. Resume
   // the readonly comparison now; a prior unready boot render kept Hidden.
   try{reconcileFromSharedReference()}catch{}
