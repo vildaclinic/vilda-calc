@@ -370,7 +370,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // P-GH-KALKULATOR: skrypt i arkusz kalkulatora dawki GH z menu oraz dane programów GH w tej samej paczce. Dane programów
     // straciły przez to własne żądanie, a sama strona kalkulator-gh.html ma swoje — suma żądań instalacji się nie zmienia.
     // Recovery keeps a separate URL without adding an installation request.
-    expect(ZASOBY_WIZYT.size).toBe(76);
+    expect(ZASOBY_WIZYT.size).toBe(78);
     expect(ZASOBY_WIZYT.has('/vilda_clear_recovery.js?v=2')).toBe(true);
     expect(wpisy.has('/vilda_clear_recovery.js?v=2')).toBe(true);
     expect(ZASOBY_WIZYT.has('/inter-font.css?v=1')).toBe(true);
