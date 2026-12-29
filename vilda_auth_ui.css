@@ -217,6 +217,78 @@ html.vilda-patient-database-open:not(.vilda-embedded) body > .desktop-layout > .
   margin-bottom: var(--space-6px);
 }
 
+/* In the header the notice takes its own row. The header is measured, so the
+   menu, the panes and the patient database all start below it. */
+body > header > .vilda-cloud-publication-warning {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-16px);
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 40vh;
+  padding: var(--space-6px) var(--space-16px);
+  border-top-width: var(--border-hairline);
+}
+
+body > header > .vilda-cloud-publication-warning [role=alert] {
+  flex: 1 1 320px;
+  margin-bottom: 0;
+}
+
+body > header > .vilda-cloud-publication-warning [role=status] {
+  flex-basis: 100%;
+}
+
+@media(min-width:992px) {
+  /* Outside the form routes the pane height is a CSS constant for the bare header. */
+  html.vilda-shell-host:not(.vilda-phone-landscape):not(.vilda-form-layout):has(body > header > .vilda-cloud-publication-warning) .app-shell-main {
+    height: calc(100dvh - var(--chrome-layout-header-height, 66px) - var(--space-14px))!important;
+  }
+}
+
+/* The phone strip has a fixed height in CSS; with the notice use the measured one. */
+html.vilda-shell-host.vilda-gabinet-shell.vilda-phone:has(body > header > .vilda-cloud-publication-warning) body.liquid-ios26 {
+  padding-top: var(--chrome-layout-header-height, calc(var(--vilda-safe-top) + var(--chrome-strip-height)));
+}
+
+html.vilda-phone .has-vilda-chrome > header:has(> .vilda-cloud-publication-warning) {
+  height: auto;
+}
+
+html.vilda-phone-landscape .has-vilda-chrome > header:has(> .vilda-cloud-publication-warning) > [data-vilda-chrome-wrap] {
+  height: var(--chrome-strip-height);
+}
+
+/* A low screen keeps the button in view and scrolls the text beside it. The
+   shell never makes a pane lower than 240px, so the notice takes only the rest. */
+html.vilda-phone-landscape body > header > .vilda-cloud-publication-warning {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: start;
+  padding-block: 0;
+  max-height: max(56px, calc(100dvh - var(--vilda-safe-top) - var(--chrome-strip-height) - 242px));
+}
+
+html.vilda-phone-landscape body > header > .vilda-cloud-publication-warning > button {
+  position: sticky;
+  top: 0;
+  grid-area: 1 / 2 / span 2;
+}
+
+/* The result of the download stays above the text, also after it was scrolled. */
+html.vilda-phone-landscape body > header > .vilda-cloud-publication-warning [role=status] {
+  position: sticky;
+  top: 0;
+  grid-area: 1 / 1;
+  background: var(--warning-bg);
+}
+
+html.vilda-phone-landscape body > header > .vilda-cloud-publication-warning [role=alert] {
+  grid-area: 2 / 1;
+}
+
 .vilda-auth-warning-banner:before {
   content: "\26a0  "
 }
