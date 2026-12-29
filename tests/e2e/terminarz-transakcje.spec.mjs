@@ -1,4 +1,8 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: bez zapisanej zgody jego okno zasłoniłoby stronę (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // Testy strażnicze integralności zapisów w Terminarzu (vilda_terminarz.js) — pochodzą z audytu
 // Terminarza z 2026-09-02 (znaleziska I3–I8, naprawione w PR 2). Każdy test odtwarza zmierzony
