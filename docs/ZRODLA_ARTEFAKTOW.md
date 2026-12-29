@@ -7405,14 +7405,13 @@ Zakończony cykl nie wymagał zmiany: „odpowiedź była niewystarczająca” w
 
 ## `vilda_otylosc_wpisy.js` — czytelne odpowiedniki funkcji monitora otyłości (P-OTYLOSC-WPISY-FUNKCJE, 2026-12-24)
 
-Nowy plik jest czytelnym źródłem; żaden artefakt się nie zmienia. Pliku nie ładuje jeszcze żadna strona, więc nie ma
-`?v=`, wpisu precache ani zmiany `SW_VERSION` — dojdą w etapie, który go podłączy. Opis i nazwane różnice:
+Nowy plik jest czytelnym źródłem; żaden artefakt się nie zmienia. Do 2026-12-29 pliku nie ładowała żadna strona; podłączył go widok „Wpisy”
+(P-OTYLOSC-WPISY-WIDOK, etap 7). Opis i nazwane różnice:
 `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-WPISY-FUNKCJE. Monitor (`obesity_therapy_monitor.js`) liczy nadal swoim
 kodem i do etapu 8b planu jest wzorcem testu różnicowego: zmiana reguły albo tekstu dotyczy obu miejsc naraz.
 
-Do podłączenia plik stoi na liście `NOT_LOADED_YET` w `tests/support/pwa-changed-resource-inventory.mjs`, bo testy trybu
-offline wymagają precache od każdego nowego pliku. Etap, który go podłączy, dodaje `?v=` i wpis precache, a plik usuwa z tej
-listy; testy same tego pilnują.
+Do podłączenia plik stał na liście `NOT_LOADED_YET` w `tests/support/pwa-changed-resource-inventory.mjs`, bo testy trybu
+offline wymagają precache od każdego nowego pliku. Podłączenie to `?v=`, wpis precache i usunięcie z tej listy; testy same tego pilnują.
 
 | Monitor | `vilda_otylosc_wpisy.js` |
 |---|---|
@@ -7543,6 +7542,22 @@ pliku ładowanego przez strony. Czytelne źródła:
 
 **Granice.** Sejf, manifest natywny, eksport, import, monitor DocPro i `vilda_otylosc_wpisy.js` bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
 `node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
+
+## Widok „Wpisy” leczenia otyłości (P-OTYLOSC-WPISY-WIDOK, etap 7, część pierwsza, 2026-12-29)
+
+Liczby i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-WPISY-WIDOK; ustalenia: `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Etap 7”. Czytelne źródła:
+
+- `vilda_cykle_leczenia.js` — `tabelaWpisow` (lista w blokach cykli, skrót, jeden otwarty wiersz), `trescWiersza`, `zmianaKg`, `poprzedniaMasa`,
+  `klasySporne`, `dopisekOdniesienia`, `zapamietanyWpis`, `przerysujZFokusem`; zastępują dawną listę `ul`/`li`;
+- `vilda_otylosc_wpisy.js` — zmienia się tylko komentarz nagłówkowy. Ładuje go osiem stron zaraz po `vilda_cykle_leczenia.js`;
+- `vilda_otylosc_karta_ui.js` — zdanie ostrzeżenia o innym pomiarze wizyty;
+- `vilda_patient_treatment_ui.js` — nagłówek sekcji bez liczby wpisów; fokus po odświeżeniu rozróżnia przyciski po `aria-label`;
+- `vilda_auth_ui.css` — style tabeli na końcu pliku; progi zależą od szerokości listy (`@container`), nie okna.
+
+**`vilda_auth_ui.js`, zmiany w miejscu.** `Ob_dz` przekazuje sekcji `plec` i `siatka`; `Ko_karta` ukrywa pasek „Poprzednie cykle” w widoku „Wpisy”.
+
+**Granice.** Sejf, manifest natywny, eksport, import, monitor DocPro i dziennik (zapis, synchronizacja) bez zmian. Wersje ustawia
+`npm run podbij-wersje`; po nim `node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
 
 ## Opisy klucza odzyskiwania i informacja o kopii konta (P-KLUCZ-OPISY, 2026-12-28)
 

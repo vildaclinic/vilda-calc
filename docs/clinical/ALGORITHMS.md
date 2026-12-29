@@ -52557,7 +52557,8 @@ W tym samym pytaniu podano, że nowy tytuł pojawia się także wtedy, gdy BMI w
 
 **Podstawa.** Plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 3, krok 3. Refaktoryzacja: reguły, które są dziś tylko
 w monitorze DocPro (`obesity_therapy_monitor.js`, w dużej części zminifikowany), dostają czytelną postać dla Karty
-pacjenta. **Pliku nie ładuje jeszcze żadna strona** i nie ma go w service workerze; monitor liczy nadal własnym kodem.
+pacjenta. Do 2026-12-29 pliku nie ładowała żadna strona; od P-OTYLOSC-WPISY-WIDOK (niżej) funkcji `tabela` używa widok „Wpisy” Karty.
+Monitor liczy nadal własnym kodem.
 
 **Funkcje (`window.VildaOtyloscWpisy`).** Bez DOM, zapisu i sejfu. Wynik 1:1 jak w monitorze.
 
@@ -52650,7 +52651,7 @@ z datą wpisywanej wizyty. Lekarz może je odczytać tak, że cykl już zakończ
 - cały wynik tabeli dla trzech cykli, także pola, których monitor nie rysuje (wartości nieprzybliżone, siatka,
   populacja, dni przerwy, niezgodności); zespół Downa podany jawnie i ze strony; kolejność wpisów z jednego dnia taka
   jak po zapisie w dzienniku;
-- piętnaście celowych zepsuć modułu — każde wykryte; sprawdzenie, że pliku nie ładuje żadna strona.
+- piętnaście celowych zepsuć modułu — każde wykryte; sprawdzenie, które strony ładują plik i że używa go tylko widok „Wpisy”.
 
 Jednorazowo, z innymi ziarnami: 72 000 losowych przypadków w tej uprzęży i 11 000 w prawdziwym `docpro.html`
 w Chromium — 0 różnic. Ze 146 różnych zepsuć modułu uruchomionych poza testem wykrył on 140. Pozostałe sześć nie zmienia
@@ -52658,6 +52659,63 @@ wyniku: pięć nigdy, a jedno tylko przy wpisie o numerze 0, którego aplikacja 
 
 **Wpływ kliniczny.** Brak: żaden wynik ani tekst w aplikacji się nie zmienia. Zgodność z monitorem nie oznacza walidacji
 klinicznej reguł.
+
+## Leczenie otyłości — widok „Wpisy” Karty: zmiana masy w kg od Włączenia i od poprzedniego wpisu (P-OTYLOSC-WPISY-WIDOK, `vilda_cykle_leczenia.js`, `vilda_otylosc_wpisy.js`, 2026-12-29)
+
+**Status: zaakceptowane przez właściciela** — „Przyjmuję prostszą makietę „Wpisów”” (2026-12-29). Razem z makietą przyjął nową liczbę „zmiana
+masy w kg od Włączenia”, liczoną z mas zaokrąglonych do 0,1 kg, i to, że może różnić się o 0,1 kg od „Analizy”, oraz „Popraw” i „Usuń” dopiero po
+dotknięciu wiersza. Wzory, progi, normy, jednostki, dawki i ocena wg ChPL pozostają bez zmian. Plan: `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 7.
+
+**Podstawa.** Arytmetyka na masach zapisanych we wpisach pacjenta: różnica dwóch pomiarów. Nie jest to wzór, próg ani norma z literatury, więc nie
+ma źródła medycznego. Liczba niczego nie ocenia i nie wchodzi do oceny odpowiedzi na lek; tę liczą dalej procenty.
+
+**Populacja.** Dorośli i dzieci leczeni z powodu otyłości, każdy lek i każde źródło pomiaru. Jednostka: kg.
+
+**Reguła.**
+
+1. **Zaokrąglanie** (`zmianaKg`). Obie masy zaokrąglamy do 0,1 kg, potem odejmujemy. Wynik ma jedno miejsce po przecinku i znak: „−5,7 kg”,
+   „+0,4 kg”, „0,0 kg”. Dzięki temu odjęcie liczb widocznych w wierszach zawsze daje pokazaną zmianę.
+2. **Od Włączenia.** Odniesieniem jest masa Włączenia cyklu, a w cyklu bez Włączenia jego pierwszego wpisu. Liczba stoi w wierszu wtedy, gdy
+   `VildaOtyloscWpisy.tabela` podaje przy nim procent, czyli dla wpisu po odniesieniu, z masą w obu miejscach. Procent liczy ta funkcja z mas dokładnych.
+3. **Od poprzedniego** (`poprzedniaMasa`), po rozwinięciu wiersza: ostatni wpis z masą z wcześniejszego dnia w tym samym cyklu, bez względu na
+   źródło. Inne źródło pomiaru jest nazwane („inne źródło”), a gdy odniesienie nie stoi w wierszu niżej — także jego data. Gdy poprzednim jest
+   Włączenie, tej linii nie ma, bo to ta sama liczba co w wierszu.
+4. **Kiedy liczby nie ma.** Włączenie; brak masy we wpisie albo w odniesieniu; dwie nierozstrzygnięte wersje wpisu albo odniesienia; wpis z tego
+   samego dnia co Włączenie albo wcześniejszy. „Od poprzedniego” nie ma też wtedy, gdy któraś wersja innego, nierozstrzygniętego wpisu ma datę
+   między tym wpisem a poprzednim: po jej wyborze poprzednim byłby tamten wpis. Zera ani kreski wtedy nie pokazujemy.
+
+**Przypadki (dane fikcyjne).**
+
+| Nr | Wejście | „Wpisy” | „Analiza” albo monitor |
+|---|---|---|---|
+| W1 | dorosła: Włączenie 104,6 kg, wpis 98,9 kg | −5,7 kg, −5,4% | tak samo |
+| W2 | Włączenie 119,7 kg, ostatni wpis 99,95 kg | masa „100,0 kg”, −19,7 kg, −16,5% | „Analiza” −19,8 kg (dokładnie −19,75), −16,5% |
+| W3 | Włączenie 104,6 kg i tego samego dnia Kontynuacja 103,8 kg | bez zmiany przy drugim wpisie | „Analiza” −0,8 kg i −0,8%; monitor „—” |
+| W4 | do W3 dochodzi późniejszy wpis 101,8 kg | −2,8 kg od Włączenia, −2,0 kg od poprzedniego | „Analiza” −2,8 kg |
+| W5 | dziecko: Włączenie 84,2 kg, dziś 77,1 kg, poprzedni wpis 79,6 kg | −7,1 kg; po rozwinięciu masa −8,4%, BMI −10,2%, od poprzedniego −2,5 kg | procenty tak samo |
+| W6 | wpis z gabinetu 79,3 kg po masie od pacjenta 81,9 kg | od poprzedniego −2,6 kg · inne źródło | nie ma tej liczby |
+| W7 | wpis bez masy albo Włączenie bez masy | „brak masy”, bez zmian | „—” |
+| W8 | dwie wersje masy wpisu | „dwie wersje” zamiast zmiany | — |
+| W9 | dwie wersje Włączenia | w całym cyklu bez zmian od Włączenia; pasek mówi, że pokażą się po wyborze wersji | — |
+| W10 | wpisy 102 kg (10.08) i 100 kg (10.10), a między nimi wpis 101 kg z wersjami z 10.09 i z 11.11 | 10.10: od Włączenia bez zmian, „od poprzedniego” brak do wyboru wersji | — |
+
+**Różnica z „Analizą”.** Bierze się tylko z kolejności zaokrąglania: „Analiza” odejmuje masy dokładne i dopiero wynik zaokrągla do 0,1 kg. Przy
+masach zapisanych z jednym miejscem po przecinku obie liczby są równe. Drugą różnicą jest wpis z dnia Włączenia (W3), nazwana już w
+P-OTYLOSC-WPISY-FUNKCJE jako T1. Obie zostają (DO10).
+
+**Co jeszcze widać inaczej.** W wierszu nie ma już wzrostu, BMI, wieku, rodzaju „Kontynuacja” ani znaku „gabinet” — są po dotknięciu wiersza.
+Masa ma zawsze jedno miejsce po przecinku. Czasu leczenia i przerw między cyklami we „Wpisach” nie ma. Komentarz pacjenta jest zawsze tekstem.
+
+**Ograniczenia.** Zmiana w kg łączy pomiary domowe i z gabinetu, bez poprawki na wagę i ubranie; o różnym źródle mówi „pacjent” przy masie i „inne
+źródło” po rozwinięciu. U dziecka sama zmiana masy nie uwzględnia wzrastania, dlatego obok stoi BMI-SDS. BMI-SDS używa siatki pacjenta, a populacji
+(zespół Downa) widok nie podaje: `VildaBmi` bierze ją od pacjenta wczytanego na stronie, tak jak w „Analizie”.
+
+**Wpływ kliniczny.** Lekarz widzi nową liczbę i mniej danych naraz. Zapisane wpisy, wyniki „Przeglądu” i „Analizy”, ocena wg ChPL i listy
+pacjentów się nie zmieniają.
+
+**Testy.** `tests/unit/otylosc-wpisy-widok.test.mjs` (wiersz i rozwinięcie, przypadki W1–W10, prawdziwe `zmianaKg` i `poprzedniaMasa`),
+`tests/unit/karta-leczenie.test.mjs` (W2 obok „Analizy”), `tests/unit/otylosc-wpisy-roznicowy.test.mjs`. W przeglądarce:
+`tests/e2e/otylosc-wpisy-widok.spec.mjs` (klawiatura, dotyk, „Popraw” i „Usuń”, szerokości 320–1440 px). Testy nie są dowodem poprawności medycznej.
 
 ## Leczenie otyłości — listy pacjentów z dziennika leczenia i żółta linia (P-OTYLOSC-LISTY, `vilda_cykle_leczenia.js`, `vilda_home_encounter.js`, `vilda_otylosc_karta_ui.js`, `vilda_auth_ui.js`, 2026-12-28)
 

@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 // P-OTYLOSC-SKOK (etap 2 projektu „Leczenie otyłości — wpisy poza wizytą”; decyzje właściciela 2026-11-19).
 // Włączenie, Zakończenie i zmianę leku edytuje się w monitorze DocPro. Karta pacjenta ma przy takich wpisach przyciski,
@@ -88,7 +89,7 @@ test.describe('Karta pacjenta → monitor leczenia otyłości w DocPro', () => {
     const pid = await pacjentka(page);
     await karta(page, pid);
     const start = wiersz(page, '2026-04-14');
-    await expect(start).toContainText('Od Włączenia zależą cykl, ocena wg ChPL i listy pacjentów.');
+    await expect(await rozwin(start)).toContainText('Od Włączenia zależą cykl, ocena wg ChPL i listy pacjentów.');
     await start.getByRole('button', { name: 'Edytuj w DocPro →' }).click();
 
     await expect(page.locator('.vdo')).toBeHidden();
@@ -116,7 +117,7 @@ test.describe('Karta pacjenta → monitor leczenia otyłości w DocPro', () => {
     const pid = await pacjentka(page, [MIGAWKA[0], P('p-lis', 'continue', '2026-11-03', 6, 75.2, 162.9)]);
     const doDocPro = async () => {
       await karta(page, pid);
-      await wiersz(page, '2026-04-14').getByRole('button', { name: 'Edytuj w DocPro →' }).click();
+      await (await rozwin(wiersz(page, '2026-04-14'))).getByRole('button', { name: 'Edytuj w DocPro →' }).click();
       await expect(page.locator('#obesityEditBar')).toContainText('Edytujesz punkt: Włączenie', { timeout: 20000 });
     };
     const ocena = async () => {
@@ -228,7 +229,7 @@ test.describe('Karta pacjenta → monitor leczenia otyłości w DocPro', () => {
     // P-KARTA-LECZENIE (etap 2): „Wpisy leczenia” — widok „Wpisy” karty leczenia (domyślnie „Przegląd”).
     await start.locator('.vilda-ko-seg').getByRole('tab', { name: /^Wpisy/ }).click();
     await expect(start.locator('.vdo')).toBeVisible({ timeout: 15000 });
-    await start.locator('.vdo-item[data-date="2026-04-14"]').getByRole('button', { name: 'Edytuj w DocPro →' }).click();
+    await (await rozwin(start.locator('.vdo-item[data-date="2026-04-14"]'))).getByRole('button', { name: 'Edytuj w DocPro →' }).click();
 
     const docpro = await ramka('DocPro');
     await docpro.waitForFunction(() => Boolean(window.VildaProAccess) && typeof window.obesityTherapyMonitorSkok === 'function');
@@ -255,7 +256,7 @@ test.describe('Karta pacjenta → monitor leczenia otyłości w DocPro', () => {
     expect(await page.evaluate(() => typeof window.refreshGHTherapyMonitor), 'monitora GH nie ma').toBe('undefined');
     const pid = await pacjentka(page);
     await karta(page, pid);
-    await wiersz(page, '2026-04-14').getByRole('button', { name: 'Edytuj w DocPro →' }).click();
+    await (await rozwin(wiersz(page, '2026-04-14'))).getByRole('button', { name: 'Edytuj w DocPro →' }).click();
 
     await page.waitForFunction((id) => window._vildaCurrentPatientId === id, pid, { timeout: 20000 });
     await expect(page.locator('#obesityEditBar')).toContainText('Edytujesz punkt: Włączenie', { timeout: 20000 });
@@ -281,29 +282,35 @@ test.describe('Karta pacjenta → monitor leczenia otyłości w DocPro', () => {
       const q = (s) => document.querySelector(s);
       const cs = (el) => { const s = getComputedStyle(el); return { h: Math.round(el.getBoundingClientRect().height), bg: s.backgroundColor, color: s.color, shadow: s.boxShadow }; };
       return {
-        sekcja: cs(q('.vdo')), karta: cs(q('.vilda-ko-karta')), wiersz: cs(q('.vdo-item')), dodaj: cs(q('.vdo-add')), popraw: cs(q('.vdo-row-actions .vdo-btn')),
-        docpro: cs(q('.vdo-btn-docpro')), gabinet: cs(q('.vdo-src-gabinet')), pacjent: cs(q('.vdo-src-pacjent')),
+        sekcja: cs(q('.vdo')), karta: cs(q('.vilda-ko-karta')), wiersz: cs(q('.vdo-item:not(.vdo-otwarty)')), otwarty: cs(q('.vdo-otwarty')), dodaj: cs(q('.vdo-add')), popraw: cs(q('.vdo-otwarty .vdo-row-actions .vdo-btn')),
+        rozwin: cs(q('.vdo-rozwin')), pacjent: cs(q('.vdo-item .vdo-src-pacjent')), gabinet: document.querySelectorAll('.vdo-src-gabinet').length,
         przewijanie: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     });
-    let s = await styl();
+    /** Otwarty jest jeden wpis naraz: przyciski wpisu od pacjenta i „Edytuj w DocPro →” mierzymy po kolei. */
+    const docproPrzy = async () => { await rozwin(wiersz(page, '2026-04-14')); const p = (await styl()).popraw; await rozwin(wiersz(page, '2026-11-10')); return p; };
+    await rozwin(wiersz(page, '2026-11-10'));
+    await expect(page.locator('.vdo-otwarty .vdo-row-actions .vdo-btn')).toHaveText(['Popraw', 'Usuń']);
+    let s = await styl(), docpro_ = await docproPrzy();
     // P-KARTA-LECZENIE, etap 2 (makieta hybrydy 2026-11-19): w karcie leczenia sekcja nie ma własnego pudełka — białe
     // wpisy stoją na miętowym tle karty (dotąd: białe tło sekcji). Wpisy i przyciski bez zmian.
     expect(s.sekcja.bg, 'sekcja bez własnego tła').toBe('rgba(0, 0, 0, 0)');
     expect(s.karta.bg, 'miętowe tło karty leczenia').toBe('rgb(225, 245, 238)');
     expect(s.wiersz.bg).toBe('rgb(255, 255, 255)');
+    expect(s.otwarty.bg, 'otwarty wpis: ledwie widoczne tło').toBe('rgb(247, 250, 250)');
     expect(s.dodaj.h, '„+ Kontynuacja” mniejszy niż przyciski ekranu konta').toBeLessThanOrEqual(36);
     expect(s.dodaj.shadow).toBe('none');
-    expect(s.popraw.h).toBeLessThanOrEqual(34);
-    expect(s.popraw.color, 'turkusowy tekst przycisku').toBe('rgb(0, 131, 141)');
-    expect(s.docpro.h).toBeLessThanOrEqual(34);
-    expect(s.gabinet.bg).toBe('rgb(224, 242, 241)');
-    expect(s.pacjent.bg).toBe('rgb(255, 244, 224)');
+    // P-OTYLOSC-WPISY-WIDOK (makieta przyjęta 2026-12-29): przyciski wpisu mają 44 px na każdej szerokości i ciemniejszy tekst,
+    // „pacjent” to mały napis bez ramki i tła, a znaku „gabinet” nie ma.
+    for (const [co, x] of [['Popraw', s.popraw], ['Edytuj w DocPro', docpro_], ['cały wiersz', s.rozwin]]) expect(x.h, co).toBeGreaterThanOrEqual(44);
+    for (const x of [s.popraw, docpro_]) expect(x.color, 'turkusowy tekst przycisku').toBe('rgb(0, 107, 114)');
+    expect(s.gabinet).toBe(0);
+    expect([s.pacjent.bg, s.pacjent.color]).toEqual(['rgba(0, 0, 0, 0)', 'rgb(138, 75, 0)']);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
-    s = await styl();
-    expect(s.popraw.h, 'telefon: cel dotyku').toBeGreaterThanOrEqual(44);
+    s = await styl(); docpro_ = await docproPrzy();
+    for (const x of [s.popraw, docpro_, s.rozwin]) expect(x.h, 'telefon: cel dotyku').toBeGreaterThanOrEqual(44);
     expect(s.dodaj.h, 'telefon: cel dotyku').toBeGreaterThanOrEqual(44);
     expect(s.przewijanie, 'telefon bez poziomego przewijania').toBe(false);
   });

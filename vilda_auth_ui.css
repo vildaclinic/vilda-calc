@@ -2862,26 +2862,17 @@ body.vilda-modal-alert-open #scrollTopBtn {
   gap: var(--space-4px);
 }
 
-.vdo-item-last {
-  border-color: var(--primary);
-}
-
 .vdo-item-conflict {
   border-color: var(--danger);
   background: var(--danger-bg);
 }
 
-.vdo-item-head,
-.vdo-item-body {
+.vdo-item-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-6px) var(--space-12px);
-}
-
-.vdo-item-body {
-  justify-content: flex-start;
 }
 
 .vdo-date {
@@ -2911,8 +2902,7 @@ body.vilda-modal-alert-open #scrollTopBtn {
   display: none;
 }
 
-.vdo-type,
-.vdo-bmi {
+.vdo-type {
   font-size: .82rem;
   color: var(--text-muted);
 }
@@ -5057,4 +5047,884 @@ textarea.vdo-input {
   color: #5b6672;
   font-size: .72rem;
   line-height: 1.4;
+}
+
+/* P-OTYLOSC-WPISY-WIDOK (makieta przyjęta 2026-12-29): „Wpisy” to tabela w blokach cykli — jeden wpis w jednej linii (na telefonie
+   w dwóch), reszta po dotknięciu wiersza. Progi zależą od szerokości listy (@container), nie okna, i są w em (460px przy tekście
+   14,5px = 31.7241em), tak jak kolumny: przy powiększonym samym tekście lista przechodzi na węższy układ, a liczby nie nachodzą na siebie.
+   !important przy przyciskach
+   jak w .vdo-btn wyżej: motyw szklany i Karta nadpisują każdy button. */
+.vdo-cykle {
+  container: vdo-wpisy / inline-size;
+  font-size: 14.5px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10px);
+  min-width: 0;
+}
+
+.vdo-cykl {
+  box-sizing: border-box;
+  min-width: 0;
+  background: var(--bg);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-10);
+  overflow: hidden;
+  color: var(--text-strong);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.vdo-cykl .vdo-list {
+  gap: 0;
+}
+
+.vdo-cykl .vdo-tab {
+  position: relative;
+}
+
+.vdo-cykl :is(.vdo-tab, .vdo-szcz)[hidden] {
+  display: none;
+}
+
+.vdo-cykl .vdo-n-ukryta {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* nagłówek cyklu: jedna linia */
+.vdo .vdo-cykl .vdo-cykl-n {
+  box-sizing: border-box;
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-10px);
+  width: 100% !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  padding: 11px 36px 11px var(--space-14px) !important;
+  position: relative;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--card) !important;
+  box-shadow: none !important;
+  color: var(--text-strong) !important;
+  font: inherit;
+  text-align: left;
+  transform: none !important;
+  filter: none !important;
+}
+
+.vdo-cykl:not(.vdo-cykl-zw) .vdo-cykl-n {
+  border-bottom: var(--border-hairline) solid #e3ecec !important;
+}
+
+.vdo-cykl .vdo-cykl-t {
+  font-weight: 700;
+}
+
+.vdo-cykl .vdo-cykl-d {
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.vdo-cykl button.vdo-cykl-n {
+  cursor: pointer;
+}
+
+/* zwinięty cykl z wpisem, którego wizyta jest w koszu; po rozwinięciu znak stoi przy wpisie */
+.vdo-cykl:not(.vdo-cykl-zw) .vdo-cykl-n .vdo-znak {
+  display: none;
+}
+
+.vdo-cykl :is(.vdo-cykl-n, .vdo-reszta) .vdo-znak {
+  margin-left: 0;
+}
+
+.vdo .vdo-cykl .vdo-cykl-n:focus-visible {
+  outline: var(--border-emphasis) solid var(--primary) !important;
+  outline-offset: -3px !important;
+}
+
+/* wiersz */
+.vdo-cykl .vdo-item {
+  display: block;
+  background: var(--bg);
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+
+.vdo-cykl .vdo-item + .vdo-item,
+.vdo-cykl .vdo-item + .vdo-reszta,
+.vdo-cykl .vdo-reszta + .vdo-item {
+  border-top: var(--border-hairline) solid #e3ecec;
+}
+
+.vdo-cykl .vdo-item.vdo-item-ta {
+  background: #eef7f2;
+}
+
+.vdo-cykl .vdo-item.vdo-item-conflict {
+  background: var(--danger-bg);
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.vdo-cykl .vdo-item.vdo-otwarty:not(.vdo-item-ta, .vdo-item-conflict) {
+  background: #f7fafa;
+}
+
+.vdo-cykl .vdo-rz {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: var(--space-6px) 34px var(--space-6px) var(--space-14px);
+}
+
+.vdo-cykl .vdo-rz:hover {
+  background: #f1f7f7;
+}
+
+.vdo-cykl .vdo-k {
+  min-width: 0;
+}
+
+.vdo .vdo-cykl .vdo-rozwin {
+  position: absolute !important;
+  inset: 0;
+  z-index: var(--z-raised);
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transform: none !important;
+  cursor: pointer;
+}
+
+.vdo .vdo-cykl .vdo-rozwin:focus-visible {
+  outline: var(--border-emphasis) solid var(--primary) !important;
+  outline-offset: -3px !important;
+}
+
+.vdo-cykl .vdo-k-ro {
+  position: absolute;
+  inset: 0;
+}
+
+.vdo-cykl .vdo-strz {
+  position: absolute;
+  right: 15px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -6px;
+  border: solid #006b72;
+  border-width: 0 1.8px 1.8px 0;
+  transform: rotate(45deg);
+}
+
+.vdo-cykl [aria-expanded="true"] > .vdo-strz,
+.vdo-cykl [aria-expanded="true"] + .vdo-strz {
+  transform: rotate(225deg);
+  margin-top: -2px;
+}
+
+.vdo-cykl .vdo-date {
+  font-size: 14.5px;
+  font-weight: 400;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.vdo-cykl .vdo-type {
+  font-size: 13px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.vdo-cykl :is(.vdo-lek, .vdo-dawka) {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+.vdo-cykl .vdo-lek:not(.vdo-brak) {
+  font-weight: 500;
+}
+
+.vdo-cykl .vdo-meas {
+  font-size: 15.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.vdo-cykl .vdo-gl {
+  font-size: 15.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vdo-cykl :is(.vdo-pct, .vdo-kom) {
+  font-size: 13.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.vdo-cykl .vdo-sds {
+  font-size: 14.5px;
+}
+
+.vdo-cykl :is(.vdo-brak, .vdo-lek.vdo-brak) {
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* bez pigułki: ciszej niż masa */
+.vdo-cykl .vdo-src {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  vertical-align: baseline;
+}
+
+.vdo-cykl :is(.vdo-dawka, .vdo-meas, .vdo-sds).vdo-sporne {
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+/* dawka łamie się dopiero, gdy sama jest dłuższa niż kolumna */
+.vdo-cykl .vdo-dawka {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.vdo-cykl :is(.vdo-w, .vdo-n-tel, .vdo-n-krotka) {
+  display: none;
+}
+
+.vdo-cykl .vdo-k-uw > .vdo-src {
+  flex: none;
+}
+
+.vdo-cykl .vdo-spor {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--danger-strong);
+  white-space: nowrap;
+}
+
+.vdo-cykl .vdo-k-uw {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8px);
+}
+
+.vdo-cykl .vdo-k-uw:not(:has(.vdo-kom, .vdo-tag, .vdo-src, .vdo-znak:not(:empty))) {
+  display: none;
+}
+
+.vdo-cykl .vdo-k-uw > :is(.vdo-znak, .vdo-tag) {
+  flex: none;
+  margin: 0;
+}
+
+.vdo-cykl .vdo-tag {
+  padding: 1px var(--space-6px);
+  border-radius: var(--radius-6);
+  background: #fff7e4;
+  border: var(--border-hairline) solid #e3bd6d;
+  color: #6b4a00;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vdo-cykl .vdo-item-ta .vdo-znak-ta {
+  background: #d3ebde;
+}
+
+.vdo-cykl .vdo-kom {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vdo-cykl .vdo-otwarty .vdo-kom {
+  display: none;
+}
+
+.vdo-cykl .vdo-otwarty .vdo-k-uw:not(:has(.vdo-tag, .vdo-src, .vdo-znak:not(:empty))) {
+  display: none;
+}
+
+.vdo-cykl .vdo-kolumny {
+  display: grid;
+  padding: 7px 34px 7px var(--space-14px);
+  border-bottom: var(--border-hairline) solid #dbe7e8;
+  color: var(--text-muted);
+  font-weight: 600;
+  line-height: 1.3;
+  align-items: end;
+}
+
+/* na komórkach, nie na wierszu: em kolumn liczy się od tego samego tekstu co we wpisach */
+.vdo-cykl .vdo-kolumny > * {
+  font-size: 12.5px;
+}
+
+/* rozwinięcie */
+.vdo-cykl .vdo-szcz {
+  padding: 2px var(--space-14px) var(--space-10px);
+}
+
+.vdo-cykl .vdo-szcz p {
+  margin: 0 0 var(--space-8px);
+  max-width: 76ch;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+.vdo-cykl .vdo-szcz p.vdo-conflict-t {
+  color: var(--danger-strong);
+  font-weight: 400;
+}
+
+.vdo-cykl .vdo-pary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6px) 28px;
+  margin: 0;
+}
+
+.vdo-cykl .vdo-para {
+  min-width: 0;
+}
+
+.vdo-cykl .vdo-pary dt {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.vdo-cykl .vdo-pary dd {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.vdo-cykl .vdo-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  margin: var(--space-4px) 0 -4px -10px;
+}
+
+.vdo-cykl .vdo-row-actions > .vdo-row-docpro {
+  margin: 1px 0 1px var(--space-10px);
+  padding-bottom: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.vdo-cykl .vdo-row-actions > .vdo-row-docpro:first-child {
+  margin: var(--space-6px) 0 var(--space-8px) var(--space-10px);
+}
+
+.vdo .vdo-cykl .vdo-row-actions .vdo-btn {
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  padding: 0 var(--space-10px) !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #006b72 !important;
+  font-size: 14px !important;
+  white-space: nowrap;
+}
+
+.vdo .vdo-cykl .vdo-row-actions .vdo-btn:hover {
+  background: #e8f3f3 !important;
+}
+
+.vdo-cykl .vdo-reszta {
+  padding: 0 var(--space-14px);
+  background: var(--bg);
+}
+
+.vdo-cykl .vdo-reszta .vdo-more.vdo-more.vdo-more.vdo-more {
+  width: auto !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+}
+
+/* tablet i komputer: jedna linia; komentarz obok od 660 px (dziecko 720, różne leki 760/860), węziej pod wierszem */
+@container vdo-wpisy (width >= 31.7241em) {
+  .vdo-cykl :is(.vdo-rz, .vdo-kolumny) {
+    column-gap: var(--space-6px);
+    padding-right: 30px;
+    grid-template-columns: [data] 5.37932em [lek] minmax(0, 1fr) [masa] 7.58621em [wl] 7.72414em [kon];
+  }
+  .vdo-cykl-dz :is(.vdo-rz, .vdo-kolumny) {
+    grid-template-columns: [data] 5.37932em [lek] minmax(0, 1fr) [masa] 7.31035em [wl] 4.27587em [sds] 3.58621em [kon];
+  }
+  .vdo-cykl :is(.vdo-k-data, .vdo-n-data) {
+    grid-column: data;
+  }
+  .vdo-cykl :is(.vdo-k-lek, .vdo-n-lek) {
+    grid-column: lek;
+  }
+  .vdo-cykl :is(.vdo-k-masa, .vdo-n-masa) {
+    grid-column: masa;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .vdo-cykl :is(.vdo-k-wl, .vdo-n-wl) {
+    grid-column: wl;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .vdo-cykl :is(.vdo-k-sds, .vdo-n-sds) {
+    grid-column: sds;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .vdo-cykl .vdo-k:not(.vdo-k-uw) {
+    grid-row: 1;
+  }
+  .vdo-cykl .vdo-k-data {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+  }
+  .vdo-cykl .vdo-n-uw {
+    display: none;
+  }
+  .vdo-cykl .vdo-k-uw {
+    grid-row: 2;
+    grid-column: lek / kon;
+  }
+}
+
+/* różne leki: gdy brakuje miejsca, dawka w całości pod lekiem */
+@container vdo-wpisy (31.7241em <= width < 48.2758em) {
+  .vdo-z-lekiem .vdo-k-lek {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+  }
+  .vdo-z-lekiem .vdo-kropka {
+    display: none;
+  }
+}
+
+@container vdo-wpisy (31.7241em <= width < 42.0689em) {
+  .vdo-cykl-dz .vdo-pct,
+  .vdo-kolumny .vdo-n-dl {
+    display: none;
+  }
+  .vdo-cykl :is(.vdo-lek, .vdo-dawka) {
+    font-size: 15px;
+  }
+  .vdo-cykl .vdo-date {
+    font-size: 13.8px;
+  }
+  .vdo-cykl-dz :is(.vdo-lek, .vdo-dawka) {
+    font-size: 14.5px;
+  }
+  .vdo-cykl-dz .vdo-kolumny > .vdo-n-wl {
+    white-space: normal;
+  }
+  .vdo-cykl-dz span.vdo-w {
+    display: inline;
+  }
+  .vdo-cykl-dz div.vdo-w {
+    display: block;
+  }
+}
+
+@container vdo-wpisy (width >= 42.0689em) {
+  .vdo-cykl :is(.vdo-rz, .vdo-kolumny) {
+    column-gap: var(--space-14px);
+    padding-right: 34px;
+    grid-template-columns: [data] 10.89656em [lek] minmax(0, 1fr) [masa] 7.72414em [wl] 8.82759em [kon];
+  }
+  .vdo-cykl-dz :is(.vdo-rz, .vdo-kolumny) {
+    grid-template-columns: [data] 5.7931em [lek] minmax(0, 1fr) [masa] 7.72414em [wl] 8.82759em [sds] 3.86207em [kon];
+  }
+  .vdo-cykl:not(.vdo-cykl-dz) .vdo-k-data {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--space-8px);
+  }
+}
+
+@container vdo-wpisy (width >= 45.5172em) {
+  .vdo-cykl:not(.vdo-cykl-dz, .vdo-z-lekiem) :is(.vdo-rz, .vdo-kolumny) {
+    column-gap: var(--space-18px);
+    grid-template-columns: [data] 10.89656em [lek] minmax(8em, 1fr) [masa] 7.72414em [wl] 8.82759em [uw] minmax(0, 1.9fr) [kon];
+  }
+  .vdo-cykl:not(.vdo-cykl-dz, .vdo-z-lekiem) .vdo-n-uw {
+    display: block;
+  }
+  .vdo-cykl:not(.vdo-cykl-dz, .vdo-z-lekiem) :is(.vdo-n-uw, .vdo-k-uw) {
+    grid-row: 1;
+    grid-column: uw;
+  }
+}
+
+@container vdo-wpisy (width >= 49.6551em) {
+  .vdo-cykl-dz:not(.vdo-z-lekiem) :is(.vdo-rz, .vdo-kolumny) {
+    column-gap: var(--space-18px);
+    grid-template-columns: [data] 10.89656em [lek] minmax(8em, 1fr) [masa] 7.72414em [wl] 8.82759em [sds] 3.86207em [uw] minmax(0, 1.4fr) [kon];
+  }
+  .vdo-cykl-dz:not(.vdo-z-lekiem) .vdo-k-data {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--space-8px);
+  }
+  .vdo-cykl-dz:not(.vdo-z-lekiem) .vdo-n-uw {
+    display: block;
+  }
+  .vdo-cykl-dz:not(.vdo-z-lekiem) :is(.vdo-n-uw, .vdo-k-uw) {
+    grid-row: 1;
+    grid-column: uw;
+  }
+}
+
+@container vdo-wpisy (width >= 52.4137em) {
+  .vdo-z-lekiem:not(.vdo-cykl-dz) :is(.vdo-rz, .vdo-kolumny) {
+    column-gap: var(--space-18px);
+    grid-template-columns: [data] 10.89656em [lek] minmax(13.7931em, 1.4fr) [masa] 7.72414em [wl] 8.82759em [uw] minmax(0, 1fr) [kon];
+  }
+  .vdo-z-lekiem:not(.vdo-cykl-dz) .vdo-n-uw {
+    display: block;
+  }
+  .vdo-z-lekiem:not(.vdo-cykl-dz) :is(.vdo-n-uw, .vdo-k-uw) {
+    grid-row: 1;
+    grid-column: uw;
+  }
+}
+
+/* telefon: dwie niezależne linie — data i masa, pod nimi dawka i zmiana; komentarz niżej, gdy jest */
+@container vdo-wpisy (width < 31.7241em) {
+  .vdo-cykl .vdo-rz {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 1px var(--space-8px);
+    padding: var(--space-8px) 32px var(--space-8px) var(--space-12px);
+  }
+  .vdo-cykl .vdo-rz::before {
+    content: '';
+    order: 3;
+    flex: 0 0 100%;
+    height: 0;
+    margin-top: -1px;
+  }
+  .vdo-cykl .vdo-k-data {
+    order: 1;
+    flex: 1 1 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 7px;
+  }
+  .vdo-cykl .vdo-k-masa {
+    order: 2;
+    flex: none;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .vdo-cykl .vdo-k-lek {
+    order: 4;
+    flex: 1 1 0;
+  }
+  .vdo-cykl .vdo-k-sds {
+    order: 5;
+    flex: none;
+    text-align: right;
+  }
+  .vdo-cykl .vdo-k-wl {
+    order: 6;
+    flex: none;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .vdo-cykl .vdo-k-uw {
+    order: 7;
+    flex: 0 0 100%;
+    margin-top: 2px;
+  }
+  .vdo-cykl .vdo-gl {
+    font-size: 14.5px;
+    font-weight: 500;
+  }
+  .vdo-cykl .vdo-kolumny {
+    display: flex;
+    gap: var(--space-8px);
+    align-items: end;
+    padding: var(--space-6px) 32px var(--space-6px) var(--space-12px);
+  }
+  .vdo-cykl .vdo-kolumny > * {
+    font-size: 12px;
+  }
+  .vdo-cykl :is(.vdo-n-data, .vdo-n-uw, .vdo-n-masa) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .vdo-cykl .vdo-n-lek {
+    flex: 1 1 0;
+  }
+  .vdo-cykl .vdo-n-sds {
+    order: 1;
+    text-align: right;
+  }
+  .vdo-cykl .vdo-n-wl {
+    order: 2;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .vdo-cykl .vdo-n-tel {
+    display: inline;
+  }
+  .vdo-cykl .vdo-n-szer .vdo-n-dl {
+    display: none;
+  }
+  .vdo-cykl-dz .vdo-k-wl {
+    min-width: 5.51725em;
+  }
+  .vdo-cykl-dz .vdo-n-wl {
+    min-width: 6.66667em;
+  }
+  .vdo-cykl-dz .vdo-k-sds {
+    min-width: 3.58621em;
+  }
+  .vdo-cykl-dz .vdo-n-sds {
+    min-width: 4.33334em;
+  }
+  .vdo-cykl-dz .vdo-n-szer {
+    display: none;
+  }
+  .vdo-cykl-dz .vdo-n-krotka {
+    display: inline;
+  }
+  .vdo-cykl:is(.vdo-cykl-dz, .vdo-z-lekiem) .vdo-pct {
+    display: none;
+  }
+  .vdo-cykl:is(.vdo-cykl-dz, .vdo-z-lekiem) span.vdo-w {
+    display: inline;
+  }
+  .vdo-cykl:is(.vdo-cykl-dz, .vdo-z-lekiem) div.vdo-w.vdo-w {
+    display: flex;
+  }
+  .vdo-cykl-dz :is(.vdo-lek, .vdo-dawka) {
+    font-size: 14.5px;
+  }
+  .vdo-cykl .vdo-szcz {
+    padding: 0 var(--space-12px) var(--space-8px);
+  }
+  .vdo-cykl .vdo-pary {
+    display: block;
+  }
+  .vdo-cykl .vdo-para:not(.vdo-w) {
+    display: flex;
+  }
+  .vdo-cykl .vdo-para {
+    gap: var(--space-8px);
+    padding: 2px 0;
+  }
+  .vdo-cykl .vdo-pary dt {
+    flex: 0 0 8.30770em;
+    font-size: 13px;
+    line-height: 1.5385;
+  }
+  .vdo-cykl .vdo-pary dd {
+    min-width: 0;
+  }
+  .vdo .vdo-cykl .vdo-cykl-n.vdo-cykl-n {
+    padding-left: var(--space-12px) !important;
+  }
+}
+
+/* węższy telefon (okno 360 px) */
+@container vdo-wpisy (width < 20.6896em) {
+  .vdo-cykl .vdo-n-szer {
+    display: none;
+  }
+  .vdo-cykl .vdo-n-krotka {
+    display: inline;
+  }
+  .vdo-cykl-dz :is(.vdo-rz, .vdo-kolumny) {
+    column-gap: var(--space-6px);
+  }
+  .vdo-cykl-dz .vdo-k-wl {
+    min-width: 4.13794em;
+  }
+  .vdo-cykl-dz .vdo-n-wl {
+    min-width: 5em;
+  }
+  .vdo-z-lekiem :is(.vdo-lek, .vdo-dawka) {
+    font-size: 14.5px;
+  }
+  .vdo-cykl-dz .vdo-item-conflict .vdo-k-sds {
+    min-width: 0;
+  }
+  .vdo-cykl .vdo-spor {
+    font-size: 13px;
+  }
+}
+
+/* najwęższy (okno 320 px): procent po rozwinięciu */
+@container vdo-wpisy (width < 18.0689em) {
+  .vdo-cykl .vdo-pct {
+    display: none;
+  }
+  .vdo-cykl span.vdo-w {
+    display: inline;
+  }
+  .vdo-cykl div.vdo-w.vdo-w {
+    display: flex;
+  }
+  .vdo-cykl .vdo-rz,
+  .vdo-cykl .vdo-kolumny {
+    padding-left: var(--space-10px);
+    padding-right: 28px;
+    column-gap: var(--space-6px);
+  }
+  .vdo-cykl .vdo-date {
+    font-size: 13.5px;
+  }
+  .vdo-cykl .vdo-type {
+    font-size: 12.5px;
+  }
+  .vdo-cykl .vdo-k-data {
+    gap: 0 5px;
+  }
+  .vdo-cykl .vdo-meas {
+    font-size: 15px;
+  }
+  .vdo-cykl .vdo-src {
+    font-size: 12px;
+  }
+  .vdo-cykl-dz :is(.vdo-lek, .vdo-dawka, .vdo-sds, .vdo-gl) {
+    font-size: 14px;
+  }
+  .vdo-cykl-dz .vdo-n-wl {
+    white-space: normal;
+    min-width: 0;
+  }
+  .vdo-cykl-dz .vdo-k-wl {
+    min-width: 3.31035em;
+  }
+  .vdo-cykl-dz .vdo-n-sds {
+    min-width: 0;
+    width: 3em;
+  }
+  .vdo-cykl-dz .vdo-k-sds {
+    min-width: 2.48276em;
+  }
+  .vdo-cykl-dz .vdo-rz {
+    column-gap: 5px;
+  }
+  .vdo-cykl-dz .vdo-n-wl {
+    width: 4.33334em;
+  }
+  .vdo-z-lekiem .vdo-k-lek {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+  }
+  .vdo-z-lekiem .vdo-kropka {
+    display: none;
+  }
+}
+
+/* telefon z powiększonym tekstem: co się nie mieści obok, schodzi niżej w całości */
+@container vdo-wpisy (width < 14.1379em) {
+  .vdo-cykl :is(.vdo-k-data, .vdo-k-lek) {
+    flex: 1 1 auto;
+    max-width: 100%;
+  }
+  .vdo-cykl :is(.vdo-k-masa, .vdo-k-wl, .vdo-k-sds) {
+    flex: 0 1 auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .vdo-cykl .vdo-rz::before {
+    display: none;
+  }
+  .vdo-cykl .vdo-kolumny,
+  .vdo-cykl .vdo-k-uw {
+    flex-wrap: wrap;
+  }
+  .vdo-cykl :is(.vdo-tag, .vdo-spor, .vdo-type) {
+    white-space: normal;
+  }
+  .vdo-cykl .vdo-para:not(.vdo-w),
+  .vdo-cykl div.vdo-para.vdo-w.vdo-w {
+    display: block;
+  }
+}
+
+/* „Poprzednie cykle” są we „Wpisach” w nagłówkach cykli (Ko_karta). */
+.vilda-ko-karta > .vilda-ob-hist[hidden] {
+  display: none;
+}
+
+@container vdo-wpisy (width < 38.6206em) {
+  .vdo-cykl .vdo-row-actions > .vdo-btn-docpro + .vdo-row-docpro {
+    padding-bottom: var(--space-6px);
+  }
+}
+
+/* ostrzeżenie o różnicy z wizytą: zdanie i przycisk w jednej linii, na telefonie pod spodem */
+.vdo-karta .vdo-msg-warn.vdo-zewn {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6px) var(--space-14px);
+}
+
+.vdo-karta .vdo-msg-warn.vdo-zewn > .vdo-msg-t {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.vdo .vdo-msg-warn.vdo-zewn .vdo-msg-actions .vdo-btn {
+  min-height: 44px !important;
+  margin: 0 !important;
+}
+
+@media (max-width: 600px) {
+  .vdo-karta .vdo-msg-warn.vdo-zewn > .vdo-msg-actions {
+    flex: 1 0 100%;
+  }
+  .vdo .vdo-msg-warn.vdo-zewn .vdo-msg-actions .vdo-btn {
+    flex: 1 1 auto;
+  }
 }
