@@ -165,6 +165,18 @@ describe('P-SLAD-USUNIECIA • druga kontrola', () => {
     zegar(6); await (await d.otworzNowa(d.b)).zapisz();
   });
 
+  it('duplikat usunięty na A w Karcie, a na B w „Edytuj wizytę”: jedna poprawka, bez konfliktu', async () => {
+    const d = await dwaUrzadzenia(p => { lista(p).push({ ...lista(p)[1], uid: 'm-f-blizniak' }); });
+    zegar(1); await d.a.deleteMeasurementRow(d.patientId, { key: '132|134.90|28.00', uid: 'm-f-blizniak', dateISO: null });
+    zegar(2); await d.popraw(d.b, p => { lista(p).splice(lista(p).findIndex(r => r.uid === 'm-f-blizniak'), 1); });
+    await d.sync(d.a, d.b); await d.sync(d.b, d.a);
+    for (const v of [d.a, d.b]) {
+      const glowa = await d.glowa(v);
+      expect([glowa._visitCorrection.alternatives, lista(glowa).map(r => r.uid)]).toEqual([[], ['m-f-126', 'm-f-132']]);
+    }
+    zegar(3); await (await d.otworzNowa(d.b)).zapisz();
+  });
+
   // Formularz ma na B wiek pomiaru, który na A poprawiono w całości: w tym miesiącu w bazie jest już pomiar.
   it('pomiar poprawiony na obu urządzeniach na ten sam miesiąc nie znika', async () => {
     const d = await dwaUrzadzenia(bezUid);
@@ -183,5 +195,24 @@ describe('P-SLAD-USUNIECIA • druga kontrola', () => {
     zegar(4); await n.zapisz();
     expect(d.pytania.b.flat().map(i => [i.rodzaj, i.pomiar.ageMonths]).sort()).toEqual([['usuniety', 132], ['usuniety', 138]]);
     expect(lista(await d.glowa(d.b)).map(r => r.ageMonths)).toEqual([126]);
+  });
+
+  it('pomiar przyjęty z bazy, którego formularz nie przejął, nie jest potem uznany za usunięty', async () => {
+    const miesiace = p => lista(p).map(r => r.ageMonths);
+    const d = await dwaUrzadzenia(p => { p.ghTherapyPoints = []; });
+    const wizyta = async (v, dzien, m) => { const n = await d.otworzNowa(v); n.f.visit.clinicalDateISO = n.f.user.measuredAtISO = dzien; n.f.user.ageMonths = m; return n; };
+    zegar(1); const n = await wizyta(d.b, '2026-09-20', 9), stary = klon(n.f.advanced);
+    zegar(2); const v2 = await wizyta(d.a, '2026-07-20', 7); await v2.zapisz();
+    zegar(3); await (await wizyta(d.a, '2026-08-20', 8)).zapisz(); await d.sync(d.a, d.b);
+    zegar(4); const wynik = await n.zapisz(), glowa = klon(await d.glowa(d.b)); delete glowa._visitCorrection;
+    zegar(5); const f3 = await wizyta(d.a, '2026-09-25', 9);
+    const s2 = (await d.a.getPatient(d.patientId)).snapshots.find(s => s.payload.visit.visitId === v2.visitId);
+    await d.a.restoreSnapshotAsNew(d.patientId, s2.snapshotId); await d.sync(d.a, d.b);
+    zegar(6); await d.b.savePatient({ ...klon(glowa), advanced: stary }, { patientId: d.patientId, dedup: false, baselinePayload: glowa,
+      przyjeteZBazy: { patientId: d.patientId, wiersze: wynik.przyjeteZBazy } });
+    await d.sync(d.b, d.a);
+    zegar(7); await f3.zapisz();
+    expect(d.pytania.a.flat().map(x => x.rodzaj)).not.toContain('usuniety');
+    expect(miesiace(await d.glowa(d.a))).toContain(139);
   });
 });

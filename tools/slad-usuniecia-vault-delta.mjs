@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // Deleting a measurement leaves a trace in the record. The save gate asks about a measurement
 // deleted elsewhere only on such a trace. Reviewed in the readable fragment.
 const base = '6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8';
-const integrated = '7a413c44b0c85e6b56bf8aac309ee0bae7ceae0fb654184faa8e13ef1ca17a00';
+const integrated = 'a81ee14131d537e3e95e2a0a72d806c15843cd4074efc02654a2979fba752c5b';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./slad-usuniecia-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-SLAD-USUNIECIA';
@@ -36,7 +36,7 @@ const edits = [
   ['if(!fr(t))return{advanced:JSON.parse(JSON.stringify(e)),acted:!0,reason:"total-wipe"}', 'if(!fr(t)&&!Ba1?.taken)return{advanced:JSON.parse(JSON.stringify(e)),acted:!0,reason:"total-wipe"}'],
   // Where the trace is written: a save of the form, a correction of a saved visit, a deletion in the chart.
   ['t=GrowthNew(await Bvisit_save(t,s,Bc0,new Date().toISOString()),growthMode,',
-    'MeasurementKeepTraces(t,Bc0?.payload,n.dolaczPoScaleniu?null:n.baselinePayload);t=GrowthNew(await Bvisit_save(t,s,Bc0,new Date().toISOString()),growthMode,'],
+    'MeasurementKeepTraces(t,Bc0?.payload,n.dolaczPoScaleniu?null:n.baselinePayload,null,n.przyjeteZBazy?.wiersze);t=GrowthNew(await Bvisit_save(t,s,Bc0,new Date().toISOString()),growthMode,'],
   ['      VisitAssertExpected(scope, expected);\n      return Bzw_aktualizujWersje(t, e, n, { preserveSavedAt: true, encounterCommitScope: scope }',
     '      VisitAssertExpected(scope, expected);\n      // The version chosen in a conflict may simply not know a measurement of the other one.\n      MeasurementKeepTraces(n, head.payload, expected.resolveVisitConflict === true ? null : head.payload);\n      return Bzw_aktualizujWersje(t, e, n, { preserveSavedAt: true, encounterCommitScope: scope }'],
   ['  let bone, assumed;\n  for (const {list, row} of group.copies)',

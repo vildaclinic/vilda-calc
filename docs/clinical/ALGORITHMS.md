@@ -16291,6 +16291,10 @@ w historii wersji. Rekord trzyma do 100 śladów.
 - gdy ten sam pomiar usunięto osobno na urządzeniu z nową i ze starszą wersją
   aplikacji, zapisy różnią się śladem i „Konflikt korekt wizyty” prosi o wybór.
   Pomiary są w obu takie same;
+- usunięcie jednego z dwóch takich samych pomiarów (ten sam miesiąc, wzrost
+  i masa) nie zostawia śladu, bo pomiar nadal jest w rekordzie. Duplikat może wrócić;
+- gdy ślad zginął po drodze (zapis z urządzenia, które go jeszcze nie znało),
+  licznik zaczyna od nowa i późniejsze usunięcie może nie dać pytania;
 - okno dotyczy pomiarów z historii. Pomiar samej zapisywanej wizyty usunięty
   gdzie indziej wraca z ponownym zapisem, jeśli zapis nie porównuje wersji wizyty;
 - po „Scal pacjentów” ślady ma tylko karta, która zostaje, a ponowiony zapis

@@ -36,7 +36,7 @@ const MeasurementTraceKey = ({uid, ageMonths, height, weight, dateISO}) => JSON.
 // `next` is about to replace `head`. Its form was opened with `base`: a row the form had, the record still has and
 // `next` does not have was deleted here (or `removed`, deleted in the chart). A row without an identifier may have been corrected
 // instead: any row the form did not have, with the same month, height or weight, can be that measurement. Then no trace.
-function MeasurementKeepTraces(next, head, base, removed) {
+function MeasurementKeepTraces(next, head, base, removed, accepted) {
   if (MeasurementUseBasic()) return;
   const listed = MeasurementListed(next), opened = MeasurementListed(base), traces = new Map();
   const had = opened.concat(MeasurementVisitRow(base)), alike = (item, row) => tn(item) === tn(row) ||
@@ -46,14 +46,17 @@ function MeasurementKeepTraces(next, head, base, removed) {
   // A row turned into the mirror of a treatment point is still that measurement.
   const mirrored = payload => [].concat(payload?.advanced?.data?.measurements || []).filter(row => row && (row.ghSync || row.ghId));
   const became = row => mirrored(next).some(item => tn(item) === tn(row) && Bb4(item, row)) && !mirrored(base).some(item => tn(item) === tn(row));
+  // A measurement accepted from the record that the form could not take over is missing there, not deleted.
+  const missed = row => [].concat(accepted || []).some(item => item?.pomiar && !item.usuniety && MeasurementTraceOf(MeasurementTrace(item.pomiar), row));
   const gone = head && Array.isArray(next.advanced?.data?.measurements)
-    ? opened.filter(row => MeasurementStays(head, row) && !MeasurementStays(next, row) && !corrected(row) && !became(row)) : [];
+    ? opened.filter(row => MeasurementStays(head, row) && !MeasurementStays(next, row) && !corrected(row) && !became(row) && !missed(row)) : [];
   const present = listed.concat(MeasurementVisitRow(next));
   for (const trace of [...MeasurementTraces(next), ...MeasurementTraces(head)]) {
     const key = MeasurementTraceKey(trace), known = traces.get(key);
     if (!known || trace.step > known.step) traces.set(key, trace);
   }
-  for (const row of gone.concat(removed || [])) {
+  // A deleted duplicate leaves the measurement in the record, so there is nothing to ask about later.
+  for (const row of gone.concat(removed && !MeasurementStays(next, removed) ? removed : [])) {
     const key = MeasurementTraceKey(MeasurementTrace(row)), known = traces.get(key)?.step || 0;
     traces.set(key, MeasurementTrace(row, known + (known % 2 ? 2 : 1)));
   }
