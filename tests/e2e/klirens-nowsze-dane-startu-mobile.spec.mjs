@@ -15,6 +15,9 @@ test('telefon, Free: pierwszy zapis innej osoby na Starcie nie omija pytania i n
   await zapiszZMenu(page);
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId')), { timeout: 20_000 }).toBeTruthy();
   const id = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+  // Już ta pierwsza wizyta nie ma kreatyniny poprzedniej osoby.
+  expect(await start.evaluate(async patient => (await window.VildaVault.getPatientVisits(patient)).map(v =>
+    [v.payload.user.age, v.payload.clcr?.inputs?.Scr || '']), id)).toEqual([[60, '']]);
   await pokaz(page, 'klirens');
   await expect.poll(() => pytania.length).toBe(1);
   await pola(klirens, { ...INNA, fullName: 'Zmyślona Ewa', Scr: '' });
