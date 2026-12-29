@@ -10,8 +10,8 @@ function events(target = {}) {
     if (!listeners.has(name)) listeners.set(name, []);
     listeners.get(name).push(fn);
   };
-  target.dispatch = name => {
-    for (const fn of listeners.get(name) || []) fn({ type: name, target });
+  target.dispatch = (name, more) => {
+    for (const fn of listeners.get(name) || []) fn({ type: name, target, ...more });
   };
   return target;
 }
@@ -132,5 +132,50 @@ describe('Klirens — authority of the actual delayed session producer', () => {
     vi.advanceTimersByTime(300);
     expect(h.written).toHaveLength(1);
     expect(h.written[0].inputs).toMatchObject({ U_Alb: '45', Ucr_spot: '100' });
+  });
+});
+
+// P-POWROT-SZKIC: a page left before it has its draft back shows a blank form.
+describe('Klirens — leaving the page before the draft is restored', () => {
+  const settled = window => { window.VildaDataImportExport = { getInitialMainSessionRestoreState: () => ({ ready: true }) }; };
+  const waiting = window => { window.VildaDataImportExport = { getInitialMainSessionRestoreState: () => null }; };
+
+  it.each(['pagehide', 'beforeunload'])('does not store an untouched form on %s, and stores it once restored', event => {
+    const h = runtime();
+    waiting(h.window);
+    h.controls.U_Alb.value = '';
+    h.window.dispatch(event);
+    expect(h.written).toHaveLength(0);
+    settled(h.window);
+    h.controls.U_Alb.value = '45';
+    h.window.dispatch(event);
+    expect(h.written.at(-1).inputs.U_Alb).toBe('45');
+  });
+
+  it('stores what the clinician cleared before the restore ended', () => {
+    const h = runtime();
+    waiting(h.window);
+    h.controls.U_Alb.value = '';
+    h.form.dispatch('input', { isTrusted: true });
+    h.window.dispatch('pagehide');
+    expect(h.written.at(-1).inputs.U_Alb).toBe('');
+  });
+
+  it('keeps the time of the stored copy when the form has not changed', () => {
+    const h = runtime();
+    let stored = null;
+    h.window.VildaPersistence.readClcrSession = () => stored;
+    h.window.VildaPersistence.writeClcrSession = payload => { stored = structuredClone(payload); return true; };
+    settled(h.window);
+    h.window.dispatch('pagehide');
+    const { savedAtISO } = stored;
+    vi.advanceTimersByTime(1000);
+    h.document.visibilityState = 'hidden';
+    h.document.dispatch('visibilitychange');
+    expect(stored.savedAtISO).toBe(savedAtISO);
+    h.controls.U_Alb.value = '46';
+    h.document.dispatch('visibilitychange');
+    expect(stored.inputs.U_Alb).toBe('46');
+    expect(stored.savedAtISO).not.toBe(savedAtISO);
   });
 });

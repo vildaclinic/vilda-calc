@@ -94,3 +94,42 @@ describe('Klirens — odpowiedź przy pierwszym zapisie na Starcie', () => {
     expect(po.stan.wspolne.byId.Scr).toBe('1');
   });
 });
+
+// P-POWROT-SZKIC: po „OK – to inna osoba” w „Klirensie” szkic nowej osoby dostaje wyczyszczoną sekcję badań.
+describe('Klirens — sekcja badań poprzedniej osoby w szkicu nowej', () => {
+  const EWA = { fullName: 'Zmyślona Ewa', sex: 'F', age: '60', ageMonths: '0' };
+  function zamien({ szkic = {}, kopia = {}, karta = null, uprawniony = true, swiadek = null } = {}) {
+    const zapisane = [];
+    const main = { version: 1, name: EWA.fullName, user: { sex: 'F', age: 60, ageMonths: 0, weight: 70 }, visit: { visitId: 'w1', patientId: null },
+      advanced: { motherHeight: 165 }, clcr: { inputs: { ...PUSTY, Scr: '0.8' }, preservedInputs: {} }, ...szkic };
+    const own = { inputs: { ...PUSTY, ...EWA }, preservedInputs: {}, ...kopia };
+    const wynik = vm.runInNewContext(`${defaults}\n${body}\nreplaceFormerRenalDraft()`, {
+      r: {}, vildaApplyLoadedDataSequence: 0, nativeSaveCarryWitness: swiadek === 'ten szkic' ? { payloadJSON: JSON.stringify(main) } : null,
+      Z: () => ({ readMainSession: () => main, readClcrSession: () => own }), f: () => ({}), l: () => {}, de: structuredClone,
+      mainSessionPatientId: () => karta, captureMainSessionWriteAuthority: () => ({}), mainSessionWriteAuthorityCurrent: () => uprawniony,
+      captureSaveReceiptScope: () => ({}), saveReceiptScopeCurrent: () => true,
+      writeMainDraft: (_adapter, dane) => { zapisane.push(dane); return true; },
+    });
+    return { wynik, zapisane, main, own };
+  }
+  it('zmienia tylko sekcję „Klirensu”', () => {
+    const { wynik, zapisane, main, own } = zamien();
+    expect(wynik).toBe(true);
+    expect(JSON.stringify(zapisane)).toBe(JSON.stringify([{ ...main, clcr: own }]));
+  });
+  it.each([
+    ['karta pacjenta', { karta: 'fikcyjna-karta' }],
+    ['wizyta z kartą', { szkic: { visit: { visitId: 'w1', patientId: 'fikcyjna-karta' } } }],
+    ['bez prawa zapisu', { uprawniony: false }],
+    ['w „Klirensie” są nowe badania', { kopia: { inputs: { ...PUSTY, ...EWA, Scr: '1.1' } } }],
+    ['szkic innej osoby niż formularz', { szkic: { name: 'Fikcyjny Adam' } }],
+    ['inny wiek', { szkic: { user: { sex: 'F', age: 61, ageMonths: 0 } } }],
+    ['bez wieku', { szkic: { user: { sex: 'F', age: null, ageMonths: null } } }],
+    ['badania tej samej osoby', { szkic: { clcr: { inputs: { ...PUSTY, ...EWA, Scr: '0.8' } } } }],
+    ['szkic należy do otwartego panelu', { swiadek: 'ten szkic' }],
+  ])('nie zmienia szkicu: %s', (_nazwa, dane) => {
+    const { wynik, zapisane } = zamien(dane);
+    expect(wynik).toBe(false);
+    expect(zapisane).toEqual([]);
+  });
+});

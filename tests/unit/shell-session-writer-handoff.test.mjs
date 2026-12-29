@@ -325,9 +325,15 @@ describe('shell authorizes the actual restored document on handoff', () => {
 
   // P-POWROT-SZKIC: a reload of the whole app removes the pane that wrote the draft.
   it.each(['same', 'other visit', 'other account', 'chart in the tab', 'draft of a chart', 'other draft', 'changed draft',
-    'unconfirmed write', 'no proof', 'cleared', 'after an exit', 'wrong pane', 'opened in another tab', 'discarded while hidden', 'cleared while hidden',
+    'unconfirmed write', 'no proof', 'cleared', 'after an exit', 'wrong pane', 'opened in another tab', 'discarded while hidden', 'duplicated while hidden', 'cleared while hidden',
     'shown again before another tab', 'reloaded twice'])(
-    'after a reload only the remembered visit of the same account confirms its draft (%s)', cause => {
+    'after a reload only the remembered visit of the same account confirms its draft (%s)', async cause => {
+      // Web Locks of the browser, common to all its tabs.
+      const held = new Map(), locks = { request: async (name, options, run = options) => {
+        if (held.has(name)) return run(null);
+        held.set(name, true);
+        try { return await run({ name }); } finally { held.delete(name); }
+      } };
       const VISIT = 'c1e2aea8-7e35-49be-b691-beda603793dc', store = new Map();
       let draft = { name: 'Fikcyjna Osoba', visit: { visitId: VISIT, patientId: null } };
       const open = doctor => {
@@ -342,6 +348,7 @@ describe('shell authorizes the actual restored document on handoff', () => {
         };
         const p = powloka(null, win => {
           prepare(win);
+          win.navigator = { ...win.navigator, locks };
           win.sessionStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value),
             removeItem: key => store.delete(key) };
         });
@@ -372,7 +379,9 @@ describe('shell authorizes the actual restored document on handoff', () => {
         between.win.dispatchEvent({ type: 'pagehide' });
       }
       if (cause === 'other visit') draft.visit.visitId = '06a12f42-b3dc-4cac-9d4a-bd54727489a0';
+      if (cause === 'discarded while hidden') held.clear();
       const after = open(cause === 'other account' ? 'different-doctor' : 'fictional-doctor');
+      await new Promise(resolve => setTimeout(resolve, 0));
       if (cause === 'after an exit') { after.shell.navigate('start'); after.shell.navigate('docpro'); }
       if (cause === 'chart in the tab') store.set('vildaCurrentPatientId', 'fictional-patient');
       const payload = JSON.stringify(cause === 'other draft' ? { ...draft, name: 'Inna Osoba' } : draft);

@@ -238,6 +238,123 @@ async function noweBadanie(klirens) {
   await badanie(klirens, 'ckid_u25', '0.6');
 }
 const poprawiony = przed => ({ masa: przed.osoba[5], kreatynina: przed.kreatynina });
+const ekranBadania = klirens => klirens.evaluate(() => [document.getElementById('Scr').value, document.getElementById('formulaPicker').value]);
+// Drugie F5, zanim strona odtworzy formularz: pierwsze wyjście nie może zapisać pustego formularza.
+async function dwaRazyF5(page, ms) {
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(ms);
+  return odswiez(page, 'klirens');
+}
+for (const [nazwa, procesor, przerwy] of [['zwykły komputer', 1, [0, 0.5, 1, 20, 60, 120]], ['wolny komputer', 4, [0, 60, 150, 300]]])
+  test(`dwa szybkie F5 w „Klirensie” zachowują kreatyninę, wzór i powrót: ${nazwa}`, async ({ page }) => {
+    await osobaNaStarcie(page, DOROSLY);
+    await badanie(await przejdz(page, 'klirens'), 'egfr', '0.8');
+    const przed = await szkic(page);
+    const cdp = await page.context().newCDPSession(page);
+    for (const ms of przerwy) {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: procesor });
+      const klirens = await dwaRazyF5(page, ms);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      expect(await ekranBadania(klirens), `drugie F5 po ${ms} ms`).toEqual(['0.8', 'egfr']);
+    }
+    await wracaBezStrat(page, DOROSLY, przed);
+  });
+
+test('kreatynina wyczyszczona przez lekarza pozostaje pusta po dwóch szybkich F5', async ({ page }) => {
+  await osobaNaStarcie(page, DOROSLY);
+  const klirens = await przejdz(page, 'klirens');
+  await badanie(klirens, 'egfr', '0.8');
+  await wpisz(klirens, { Scr: '' });
+  expect(await ekranBadania(await dwaRazyF5(page, 0))).toEqual(['', 'egfr']);
+  // Także wtedy, gdy strona odświeża się od razu po wyczyszczeniu, przed zapisem z opóźnieniem.
+  const drugi = await shellFrame(page, TYTUL.klirens);
+  await wpisz(drugi, { Scr: '0.9' });
+  await drugi.locator('#Scr').fill('');
+  expect(await ekranBadania(await dwaRazyF5(page, 1))).toEqual(['', 'egfr']);
+  const start = await przejdz(page, 'start');
+  await pola(start, DOROSLY);
+  expect((await szkic(page)).kreatynina).toBeNull();
+});
+
+// Porównanie ze szkicem nie zależy od tego, czy „Klirens” zdążył wcześniej odtworzyć własną kopię.
+test('powrót po F5, gdy „Klirens” odtwarza swoją kopię dopiero po szkicu', async ({ page }) => {
+  await osobaNaStarcie(page, DOROSLY);
+  await badanie(await przejdz(page, 'klirens'), 'egfr', '0.8');
+  const przed = await szkic(page);
+  await page.addInitScript(() => {
+    const zwykly = window.setTimeout;
+    window.setTimeout = (zadanie, ms, ...reszta) => zwykly(zadanie, !ms && String(zadanie).includes('restoreStateBtn') ? 2500 : ms, ...reszta);
+  });
+  const klirens = await odswiez(page, 'klirens');
+  await expect.poll(() => ekranBadania(klirens)).toEqual(['0.8', 'egfr']);
+  await klirens.waitForTimeout(3000);
+  await wracaBezStrat(page, DOROSLY, przed);
+});
+
+// Ukrycie i pokazanie karty: najpierw dokument powłoki, potem panele (tak jak w przeglądarce).
+const ukryj = (page, tak = true) => page.evaluate(ukryte => {
+  const okna = [window, ...[...document.querySelectorAll('iframe')].map(ramka => ramka.contentWindow)];
+  for (const { document: dokument } of okna) {
+    if (ukryte) {
+      Object.defineProperty(dokument, 'hidden', { configurable: true, get: () => true });
+      Object.defineProperty(dokument, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    } else {
+      delete dokument.hidden;
+      delete dokument.visibilityState;
+    }
+  }
+  for (const okno of okna) okno.document.dispatchEvent(new okno.Event('visibilitychange'));
+}, tak);
+test('karta zamknięta przez system w tle: po przywróceniu „Klirensu” powrót na Start zachowuje dane', async ({ page, context }) => {
+  await osobaNaStarcie(page, DOROSLY);
+  await badanie(await przejdz(page, 'klirens'), 'egfr', '0.8');
+  const przed = await szkic(page);
+  await ukryj(page);
+  // Przywrócona karta dostaje sessionStorage z chwili ukrycia. Zdarzenia pagehide nie było.
+  const pamiec = await page.evaluate(() => ({ ...sessionStorage }));
+  await page.close();
+  const przywrocona = await context.newPage();
+  await przywrocona.addInitScript(dane => {
+    if (window !== top || sessionStorage.__przywrocono) return;
+    for (const [klucz, wartosc] of Object.entries({ ...dane, __przywrocono: '1' })) sessionStorage.setItem(klucz, wartosc);
+  }, pamiec);
+  await przywrocona.goto('/app.html#/klirens');
+  await expect(widoczny(przywrocona, 'klirens')).toBeVisible();
+  expect(await ekranBadania(await gotowy(await shellFrame(przywrocona, TYTUL.klirens)))).toEqual(['0.8', 'egfr']);
+  await wracaBezStrat(przywrocona, DOROSLY, przed);
+});
+
+// Pytanie „Klirensu” pada, gdy szkic nazywa już nową osobę, a badania wpisano dla poprzedniej.
+for (const inna of [true, false]) test(`nowa osoba na Starcie → F5 → „Klirens” → ${inna ? '„OK, inna osoba” → F5 → Start' : '„Anuluj”: badania zostają'}`, async ({ page }) => {
+  const pytania = [];
+  page.on('dialog', okno => {
+    if (okno.type() !== 'beforeunload') pytania.push(okno.message());
+    return inna || okno.type() === 'beforeunload' ? okno.accept() : okno.dismiss();
+  });
+  const NOWA = { lastName: 'Zmyślony', firstName: 'Jan', age: '60', height: '160', weight: '70' };
+  await osobaNaStarcie(page, DOROSLY);
+  await badanie(await przejdz(page, 'klirens'), 'egfr', '0.8');
+  await wpisz(await przejdz(page, 'start'), NOWA);
+  await odswiez(page, 'start');
+  const { wizyta } = await szkic(page);
+  const klirens = await przejdz(page, 'klirens');
+  await expect.poll(() => pytania.length).toBe(1);
+  expect(pytania[0]).toContain('Fikcyjny Adam');
+  const sekcja = () => page.evaluate(() => {
+    const { name, visit, clcr } = window.VildaPersistence.readMainSession(), dane = { ...clcr.preservedInputs, ...clcr.inputs };
+    return [name, visit.visitId, dane.fullName, dane.Scr];
+  });
+  if (!inna) {
+    expect((await ekranBadania(klirens))[0]).toBe('0.8');
+    expect(await sekcja()).toEqual(['Zmyślony Jan', wizyta, 'Fikcyjny Adam', '0.8']);
+    return;
+  }
+  await expect.poll(sekcja).toEqual(['Zmyślony Jan', wizyta, 'Zmyślony Jan', '']);
+  await odswiez(page, 'klirens');
+  await wracaBezStrat(page, NOWA, { ...await szkic(page), wizyta, kreatynina: null });
+  expect(pytania).toHaveLength(1);
+});
+
 for (const pro of [false, true]) for (const trasa of [['klirens', 'start'], ['klirens', 'F5', 'start', 'F5'], ['docpro', 'klirens', 'F5', 'docpro', 'F5', 'start']])
   test(`Nowa osoba, ${pro ? 'PRO: DocPro' : 'Free: Start'} → ${trasa.join(' → ')}`, async ({ page }) => {
     const start = await osobaNaStarcie(page, NOWA, pro);
@@ -264,11 +381,12 @@ for (const pro of [false, true]) for (const trasa of [['klirens', 'start'], ['kl
   });
 
 // window.open i „Duplikuj kartę” kopiują sessionStorage. Kopia jest osobnym stanowiskiem i nie dostaje tej samej wizyty.
-for (const panel of ['start', 'klirens']) test(`druga karta przeglądarki (${TYTUL[panel]}) nie przejmuje wizyty, a pierwsza po F5 nadal wraca na Start`, async ({ page }) => {
+for (const [panel, ukryta] of [['start'], ['klirens'], ['start', true], ['klirens', true]]) test(`druga karta przeglądarki (${TYTUL[panel]}${ukryta ? ', kopia karty będącej w tle' : ''}) nie przejmuje wizyty, a pierwsza po F5 nadal wraca na Start`, async ({ page }) => {
   await osobaNaStarcie(page, DZIECKO);
   await badanie(await przejdz(page, 'klirens'), 'ckid_u25', '0.5');
   if (panel === 'start') await przejdz(page, 'start');
   const przed = await szkic(page);
+  if (ukryta) await ukryj(page);
   const [druga] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { window.open(location.href); })]);
   const wizytaPanelu = async () => (await gotowy(await shellFrame(druga, TYTUL[panel])))
     .evaluate(() => window.VildaVisitContext.capture(null, { patientId: null, readOnly: true })?.visitId ?? null);
@@ -278,6 +396,7 @@ for (const panel of ['start', 'klirens']) test(`druga karta przeglądarki (${TYT
   expect((await szkic(druga)).wizyta).toBe(przed.wizyta);
   await druga.reload({ waitUntil: 'load' });
   expect(await wizytaPanelu()).not.toBe(przed.wizyta);
+  if (ukryta) await ukryj(page, false);
   await page.bringToFront();
   await odswiez(page, panel);
   await wracaBezStrat(page, DZIECKO, przed);

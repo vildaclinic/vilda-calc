@@ -441,19 +441,33 @@ function Sw_confirmsReturnDraft(win,payloadJSON){
 // While that pane still works, keep only which visit it held and for which
 // account. This is no permission to write and carries no patient data.
 // A tab opened from this one or duplicated copies its sessionStorage. So the proof
-// is stored only while the page goes away (hidden pages may be discarded without
-// a pagehide) and is taken back at once by the page that follows in this tab.
-var Sw_draftKey="vildaShellDraftVisitV1",Sw_draftProof=null;
-try{Sw_draftProof=JSON.parse(a.sessionStorage.getItem(Sw_draftKey))}catch{}
+// is stored only while the page goes away and is taken back at once by the page
+// that follows in this tab. A hidden page may be discarded without a pagehide, but
+// it may also be duplicated while it still lives. It then holds a lock, and the
+// page that starts from its copy accepts the proof only once that lock is free.
+var Sw_draftKey="vildaShellDraftVisitV1",Sw_draftProof=null,Sw_pageLeft=false,Sw_releaseDraft=null;
+try{
+  const proof=JSON.parse(a.sessionStorage.getItem(Sw_draftKey));
+  if(!proof?.hidden)Sw_draftProof=proof;
+  else a.navigator.locks.request(Sw_draftKey+proof.visitId,{ifAvailable:true},function(lock){
+    if(lock)Sw_draftProof??={userId:proof.userId,visitId:proof.visitId};
+  }).catch(function(){});
+}catch{}
 Sw_storeDraftProof(false);
-function Sw_storeDraftProof(leaving){
+function Sw_storeDraftProof(leaving,hidden){
   try{
     if(leaving)Sw_rememberDraft();
-    if(leaving&&Sw_draftProof)a.sessionStorage.setItem(Sw_draftKey,JSON.stringify(Sw_draftProof));
-    else a.sessionStorage.removeItem(Sw_draftKey);
+    if(hidden&&Sw_pageLeft)return;
+    Sw_pageLeft=!!leaving&&!hidden;
+    Sw_releaseDraft?.();Sw_releaseDraft=null;
+    if(!leaving||!Sw_draftProof){a.sessionStorage.removeItem(Sw_draftKey);return}
+    if(!hidden){a.sessionStorage.setItem(Sw_draftKey,JSON.stringify(Sw_draftProof));return}
+    const visitId=Sw_draftProof.visitId,held=new Promise(function(resolve){Sw_releaseDraft=resolve});
+    a.navigator.locks.request(Sw_draftKey+visitId,function(){return held}).catch(function(){});
+    a.sessionStorage.setItem(Sw_draftKey,JSON.stringify({...Sw_draftProof,hidden:true}));
   }catch{}
 }
-o.addEventListener("visibilitychange",function(){Sw_storeDraftProof(o.hidden)});
+o.addEventListener("visibilitychange",function(){Sw_storeDraftProof(o.hidden,o.hidden)});
 function Sw_rememberDraft(){
   try{
     if(!Ss_routes.includes(c)||a.sessionStorage.getItem("vildaCurrentPatientId")!==null)return;
