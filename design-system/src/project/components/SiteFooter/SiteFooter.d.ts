@@ -4,7 +4,7 @@ export interface SiteFooterProps {
   brand: {
     /** Nazwa w <span class="site-footer__brand-name">. */
     name: string;
-    /** Obraz w <span class="site-footer__brand-icon"><img width="22" height="22" alt=""></span> (data: URI lub logo_vilda.webp). */
+    /** Obraz w <span class="site-footer__brand-icon"><img width="22" height="22" alt=""></span> (data: URI lub logo_znak.webp). */
     iconSrc: string;
     /** Informacje operatora w .site-footer__brand-meta, np. konsultant albo KRS; prawa autorskie pochodzą z copyright. */
     meta: string[];
