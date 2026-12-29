@@ -6549,7 +6549,8 @@ W `vilda_panel_pacjent.js`
 ukrytej stronie prawa do zapisu. Po odświeżeniu nie ma już poprzedniego
 dokumentu. Do pierwszego wyjścia z panelu klinicznego zastępuje go wizyta
 zapamiętana w `vildaShellDraftVisitV1` (`Sw_rememberDraft`,
-`Sw_confirmsReloadedDraft`; P-POWROT-SZKIC w `ALGORITHMS.md`): to samo konto,
+`Sw_storeDraftProof`, `Sw_confirmsReloadedDraft`; P-POWROT-SZKIC w `ALGORITHMS.md`;
+zapis tylko przy zamykaniu lub ukryciu strony, więc nowa karta go nie kopiuje): to samo konto,
 ta sama wizyta, brak karty i niezmieniony szkic. Start po powrocie z Klirensu
 lub DocPro korzysta z `Sw_confirmsReturnDraft`. Strona otwarta bez powłoki
 porównuje sam szkic (`ownPageDraft`). Wspólne pola bez identyfikatora

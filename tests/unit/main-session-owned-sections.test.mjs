@@ -94,6 +94,26 @@ describe('main-session persistence respects partial-page ownership and the actua
     expect(source).toEqual(record());
   });
 
+  // P-POWROT-SZKIC: Klirens does not know the day of a measurement it continues.
+  it.each(['same measurement', 'other visit', 'other weight', 'other height', 'other age', 'day known here'])(
+    'keeps the day of the source only for the same unassigned measurement (%s)', cause => {
+      const h = harness(null), source = { ...record(), visit: { patientId: null, visitId: 'fictional-visit-c' } };
+      h.fields.delete('dobInput');
+      h.fields.set('clcrForm', {});
+      h.win.sessionStorage.removeItem('vildaCurrentPatientId');
+      const live = { ...partial(source), visit: clone(source.visit) };
+      Object.assign(live.user, { height: 158, weight: 75 });
+      if (cause === 'other visit') live.visit.visitId = 'fictional-visit-d';
+      if (cause === 'other weight') live.user.weight = 76;
+      if (cause === 'other height') live.user.height = 159;
+      if (cause === 'other age') live.user.ageMonths = 1;
+      if (cause === 'day known here') live.user.measuredAtISO = '2026-06-18';
+      h.current(live);
+      h.load(source);
+      expect(h.main().user.measuredAtISO ?? null).toBe({ 'same measurement': '2026-06-17', 'day known here': '2026-06-18' }[cause] ?? null);
+    },
+  );
+
   it('uses the new snapshot for the same identity instead of the previous session', () => {
     const source = record(), h = harness(record(source.name, '1.4'));
     h.load(source);

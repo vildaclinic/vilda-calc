@@ -325,7 +325,8 @@ describe('shell authorizes the actual restored document on handoff', () => {
 
   // P-POWROT-SZKIC: a reload of the whole app removes the pane that wrote the draft.
   it.each(['same', 'other visit', 'other account', 'chart in the tab', 'draft of a chart', 'other draft', 'changed draft',
-    'unconfirmed write', 'no proof', 'cleared', 'after an exit', 'wrong pane'])(
+    'unconfirmed write', 'no proof', 'cleared', 'after an exit', 'wrong pane', 'opened in another tab', 'discarded while hidden', 'cleared while hidden',
+    'shown again before another tab', 'reloaded twice'])(
     'after a reload only the remembered visit of the same account confirms its draft (%s)', cause => {
       const VISIT = 'c1e2aea8-7e35-49be-b691-beda603793dc', store = new Map();
       let draft = { name: 'Fikcyjna Osoba', visit: { visitId: VISIT, patientId: null } };
@@ -350,9 +351,26 @@ describe('shell authorizes the actual restored document on handoff', () => {
       if (cause === 'draft of a chart') draft.visit.patientId = 'fictional-patient';
       const before = open('fictional-doctor');
       before.shell.navigate('lab');
-      expect([...store.keys()]).toEqual(['unconfirmed write', 'draft of a chart'].includes(cause) ? [] : ['vildaShellDraftVisitV1']);
+      // A tab opened now copies the storage of this one, so nothing is there yet.
+      expect([...store.keys()]).toEqual([]);
+      const show = hidden => { before.doc.hidden = hidden; before.doc.dispatchEvent({ type: 'visibilitychange' }); };
+      const clear = () => { draft = { name: '', visit: { visitId: null, patientId: null } }; before.shell.navigate('docpro'); before.pane.document.dispatchEvent({ type: 'vilda:user-state-cleared' }); };
+      if (cause === 'cleared') clear();
+      if (cause.includes('hidden') || cause.startsWith('shown')) show(true);
+      if (cause === 'cleared while hidden') clear();
+      if (cause.startsWith('shown')) show(false);
+      if (cause !== 'opened in another tab' && !cause.includes('hidden') && !cause.startsWith('shown')) before.win.dispatchEvent({ type: 'pagehide' });
+      const none = ['unconfirmed write', 'draft of a chart', 'cleared', 'cleared while hidden', 'opened in another tab', 'shown again before another tab'];
+      expect([...store.keys()]).toEqual(none.includes(cause) ? [] : ['vildaShellDraftVisitV1']);
       expect(JSON.stringify([...store])).not.toContain('Osoba');
-      if (cause === 'no proof' || cause === 'cleared') store.clear();
+      if (cause === 'no proof') store.clear();
+      if (cause === 'reloaded twice') {
+        // The second reload comes before any pane could restore the draft.
+        const between = open('fictional-doctor');
+        between.pane.VildaVisitContext.capture = () => null;
+        expect([...store.keys()]).toEqual([]);
+        between.win.dispatchEvent({ type: 'pagehide' });
+      }
       if (cause === 'other visit') draft.visit.visitId = '06a12f42-b3dc-4cac-9d4a-bd54727489a0';
       const after = open(cause === 'other account' ? 'different-doctor' : 'fictional-doctor');
       if (cause === 'after an exit') { after.shell.navigate('start'); after.shell.navigate('docpro'); }
@@ -360,7 +378,7 @@ describe('shell authorizes the actual restored document on handoff', () => {
       const payload = JSON.stringify(cause === 'other draft' ? { ...draft, name: 'Inna Osoba' } : draft);
       if (cause === 'changed draft') draft = { ...draft, name: 'Inna Osoba' };
       const receiver = cause === 'wrong pane' ? after.win : after.pane;
-      expect(after.shell.confirmsDocproDraft(receiver, payload)).toBe(cause === 'same');
+      expect(after.shell.confirmsDocproDraft(receiver, payload)).toBe(['same', 'discarded while hidden', 'reloaded twice'].includes(cause));
       expect(after.shell.confirmsReturnDraft(receiver, payload)).toBe(false);
       expect(after.shell.confirmsRenalDraft(receiver, payload)).toBe(false);
     },

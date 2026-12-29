@@ -69,7 +69,8 @@ const szkic = page => page.evaluate(() => {
   const badania = { ...klirens?.preservedInputs, ...klirens?.inputs };
   return { wizyta: dane.visit?.visitId, osoba: [dane.name, dane.user.sex, dane.user.age, dane.user.ageMonths, dane.user.height, dane.user.weight],
     urodzony: dane.user.dobISO ?? null, dzien: dane.user.measuredAtISO ?? null, kreatynina: badania.Scr || null, albumina: badania.U_Alb || null,
-    rodzice: [dane.advanced?.motherHeight, dane.advanced?.fatherHeight], pal: [dane.plan?.palFactor, dane.plan?.palWybrany] };
+    rodzice: [dane.advanced?.motherHeight, dane.advanced?.fatherHeight], pal: [dane.plan?.palFactor, dane.plan?.palWybrany],
+    dieta: [dane.plan?.dietLevel, dane.plan?.dietaWybrana] };
 });
 async function odswiez(page, klucz) {
   await page.reload({ waitUntil: 'load' });
@@ -187,6 +188,47 @@ test('PAL 1,8 z „Zaleceń dietetycznych”: DocPro → F5 → Start', async ({
   await expect(powrot.locator('#palFactor')).toHaveValue('1.8');
 });
 
+// „Klirens” nie ma pól planu. PAL i dieta wybrane na Starcie nie zatrzymują tam nikogo i zostają w szkicu.
+const NASTOLATEK = { ...OSOBA, age: '13', ageMonths: '0', height: '158', weight: '70' };
+for (const [nazwa, dane, wybor, wzor] of [
+  ['35 lat, PAL 1,8', DOROSLY, 'pal', 'egfr'],
+  ['13 lat, PAL 1,8', NASTOLATEK, 'pal', 'ckid_u25'],
+  ['35 lat, wybrana dieta', DOROSLY, 'dieta', 'egfr'],
+]) for (const poF5 of [false, true]) test(`„Zalecenia dietetyczne”, ${nazwa}: Klirens → ${poF5 ? 'F5 → ' : ''}Start`, async ({ page }) => {
+  const start = await osobaNaStarcie(page, dane);
+  await start.locator('#dietRecommendationsBtn').click();
+  await start.waitForTimeout(500);
+  const przycisk = wybor === 'pal' ? start.getByRole('button', { name: '1,8', exact: true }) : start.getByRole('button', { name: /^intensywna/ });
+  await przycisk.filter({ visible: true }).first().click();
+  await start.waitForTimeout(500);
+  const klirens = await przejdz(page, 'klirens');
+  const wybrane = await szkic(page);
+  if (wybor === 'pal') expect(wybrane.pal).toEqual([1.8, true]);
+  else expect(wybrane.dieta).toEqual(['intense', true]);
+  await badanie(klirens, wzor, '0.8');
+  const przed = await szkic(page);
+  expect(przed).toEqual({ ...wybrane, kreatynina: '0.8' });
+  if (poF5) await odswiez(page, 'klirens');
+  await wracaBezStrat(page, dane, przed);
+  await przejdz(page, 'docpro');
+  await przejdz(page, 'start');
+  expect(await szkic(page)).toEqual(przed);
+});
+
+// Przy wolnym ładowaniu strona pokazuje inny wynik wyliczony niż szkic. Wpisana kreatynina jest ta sama.
+for (const [nazwa, wzor] of [['wzór niedostępny w tym wieku', 'cg'], ['wzór dostępny', 'ckid_u25']])
+  test(`Klirens → F5 z opóźnionymi skryptami → Start: ${nazwa}`, async ({ page }) => {
+    await osobaNaStarcie(page, DZIECKO);
+    const klirens = await przejdz(page, 'klirens');
+    await badanie(klirens, wzor);
+    await wpisz(klirens, { Scr: '0.5' });
+    const przed = await szkic(page);
+    expect(przed.kreatynina).toBe('0.5');
+    await page.route(/clcr_ui_workflow\.js/, async route => { await new Promise(gotowe => { setTimeout(gotowe, 300); }); await route.continue(); });
+    await odswiez(page, 'klirens');
+    await wracaBezStrat(page, DZIECKO, przed);
+  });
+
 // Nowa osoba: w „Klirensie” dochodzi kreatynina i poprawiona masa. Obie mają zostać przy tej samej wizycie.
 const NOWA = { ...OSOBA, height: '128', weight: '26' };
 // Masa jest widoczna przy wzorze, który jej używa.
@@ -220,6 +262,26 @@ for (const pro of [false, true]) for (const trasa of [['klirens', 'start'], ['kl
     await wracaBezStrat(page, { ...NOWA, weight: '27' }, await szkic(page));
     expect(await szkic(page)).toMatchObject({ wizyta, osoba: przed.osoba, urodzony: przed.urodzony, kreatynina: '0.6' });
   });
+
+// window.open i „Duplikuj kartę” kopiują sessionStorage. Kopia jest osobnym stanowiskiem i nie dostaje tej samej wizyty.
+for (const panel of ['start', 'klirens']) test(`druga karta przeglądarki (${TYTUL[panel]}) nie przejmuje wizyty, a pierwsza po F5 nadal wraca na Start`, async ({ page }) => {
+  await osobaNaStarcie(page, DZIECKO);
+  await badanie(await przejdz(page, 'klirens'), 'ckid_u25', '0.5');
+  if (panel === 'start') await przejdz(page, 'start');
+  const przed = await szkic(page);
+  const [druga] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { window.open(location.href); })]);
+  const wizytaPanelu = async () => (await gotowy(await shellFrame(druga, TYTUL[panel])))
+    .evaluate(() => window.VildaVisitContext.capture(null, { patientId: null, readOnly: true })?.visitId ?? null);
+  await expect(widoczny(druga, panel)).toBeVisible();
+  // Druga karta ma kopię szkicu, ale nie może jej zapisywać jako tej samej wizyty, także po własnym F5.
+  expect(await wizytaPanelu()).not.toBe(przed.wizyta);
+  expect((await szkic(druga)).wizyta).toBe(przed.wizyta);
+  await druga.reload({ waitUntil: 'load' });
+  expect(await wizytaPanelu()).not.toBe(przed.wizyta);
+  await page.bringToFront();
+  await odswiez(page, panel);
+  await wracaBezStrat(page, DZIECKO, przed);
+});
 
 test('Nowa osoba, Free: ocena pokwitania bez daty urodzenia przechodzi przez „Klirens” i wraca', async ({ page }) => {
   const start = await osobaNaStarcie(page, { ...OSOBA, age: '13', ageMonths: '0', height: '158', weight: '46' });

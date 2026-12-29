@@ -399,14 +399,14 @@ Przypadki `wejście → oczekiwany wynik`:
 
 **Reguła.**
 1. O tym, czy szkic należy do tej samej osoby, decydują dane wpisane: imię i nazwisko, płeć, wiek, masa, wzrost, wzrost rodziców, wcześniejsze pomiary, badania i wybory. Muszą być zgodne. Wyniki wzrastania wyliczone z tych danych nie są porównywane; strona liczy je sama.
-2. Pole, którego strona nie ma, nie blokuje, jeśli jest na niej puste. Wartość pozostaje w szkicu. Wartość widoczna na stronie musi się zgadzać.
+2. Pole, którego strona nie ma, nie blokuje, jeśli jest na niej puste. Wartość pozostaje w szkicu. Wartość widoczna na stronie musi się zgadzać. Dotyczy to też PAL i diety wybranych w „Zaleceniach dietetycznych”: „Klirens” nie ma tych pól, więc jego „nie wybrano” znaczy „nie wiadomo”. Wybór i jego wartość zostają w szkicu.
 3. „Klirens” nie ma pola daty urodzenia. Brak dnia pomiaru po jego stronie nie blokuje osoby z datą urodzenia; dwa różne dni blokują.
 4. Masa poprawiona w „Klirensie” zostaje pomiarem bieżącym. Kopia tego samego pomiaru sprzed poprawki (ten sam wiek i wzrost, bez wieku kostnego i komentarza) nie jest wcześniejszym pomiarem.
-5. Przed F5 powłoka zapamiętuje w karcie przeglądarki identyfikator wizyty i konta (`vildaShellDraftVisitV1`), bez danych osoby. Po F5 uznaje tylko szkic tej wizyty na tym samym koncie, bez wybranej karty. Porównanie z pkt. 1 obowiązuje nadal.
+5. Przed F5 powłoka zapamiętuje w karcie przeglądarki identyfikator wizyty i konta (`vildaShellDraftVisitV1`), bez danych osoby. Po F5 uznaje tylko szkic tej wizyty na tym samym koncie, bez wybranej karty. Porównanie z pkt. 1 obowiązuje nadal. Zapis powstaje dopiero przy zamykaniu lub ukryciu strony, a następna strona w tej karcie od razu go zabiera. Nowa karta otwarta z tej karty (`window.open`, „Duplikuj kartę”) go nie dostaje.
 6. Ocenę pokwitania ze szkicu strona wczytuje po uznaniu tej samej wizyty.
-7. Wzór wybrany mimo braku dostępności w danym wieku (np. Cockcroft–Gault u dziecka) nie daje wyniku i po F5 nie jest wybierany ponownie. Nie blokuje to powrotu; wpisane badania muszą się zgadzać.
+7. Wzór wybrany mimo braku dostępności w danym wieku (np. Cockcroft–Gault u dziecka) nie daje wyniku i po F5 nie jest wybierany ponownie; strona może wtedy pokazać wynik wzoru domyślnego. Nie blokuje to powrotu. Wynik wyliczony nigdy nie decyduje o zgodności. Decydują wpisane badania oraz wybór wzoru, który dał wynik.
 
-**Granice.** Osoba bez karty z wcześniejszymi pomiarami w tabeli wzrastania nadal nie przechodzi przez „Klirens”: strona ich nie pokazuje, a różnica w historii pomiarów celowo blokuje. „Szybka ścieżka” Gabinetu (PRO) przy wyjściu pyta osobno o odrzucenie niezapisanych danych i po zgodzie zaczyna nową wizytę. Pacjent z kartą korzysta z dotychczasowych zasad.
+**Granice.** Druga karta przeglądarki z kopią szkicu, w którym jest formularz „Klirensu”, zatrzymuje przejście, jak przed tą zmianą. Kopia szkicu bez tego formularza (sam Start) oraz strony otwarte bez powłoki nadal mogą mieć w drugiej karcie ten sam identyfikator wizyty. Osoba bez karty z wcześniejszymi pomiarami w tabeli wzrastania nadal nie przechodzi przez „Klirens”: strona ich nie pokazuje, a różnica w historii pomiarów celowo blokuje. „Szybka ścieżka” Gabinetu (PRO) przy wyjściu pyta osobno o odrzucenie niezapisanych danych i po zgodzie zaczyna nową wizytę. Pacjent z kartą korzysta z dotychczasowych zasad.
 
 **Wpływ kliniczny.** Ciągłość danych wejściowych. Wzory, progi, jednostki i normy bez zmian.
 
@@ -415,6 +415,8 @@ Przypadki `wejście → oczekiwany wynik`:
 - nowa osoba z datą urodzenia, 26 kg; „Klirens” Scr 0,6 i 27 kg → Start 27 kg, Scr 0,6, ta sama wizyta;
 - 2 lata, 87 cm, 12,5 kg → powrót na Start bez F5 i po F5;
 - 35 lat, PAL 1,8, DocPro, F5 → Start, PAL 1,8;
+- 35 lat albo 13 lat z PAL 1,8, 35 lat z dietą „intensywna”; „Klirens”, Scr 0,8 → Start bez F5 i po F5, PAL i dieta bez zmian;
+- 8 lat, Cockcroft–Gault, Scr 0,5, F5 przy wolnym ładowaniu → Start, Scr 0,5;
 - szkic innej osoby, z inną masą, wzrostem, płcią, dniem pomiaru, wcześniejszym pomiarem, kreatyniną albo wizytą karty → przejście zatrzymane, szkic bez zmian.
 
 **Testy.** `powrot-z-klirensu-szkic.spec.mjs`, `gh-startup-restore.test.mjs`, `shell-session-writer-handoff.test.mjs`. Testy nie stanowią walidacji klinicznej.

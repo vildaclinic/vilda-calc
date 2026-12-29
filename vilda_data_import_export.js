@@ -4067,14 +4067,14 @@ function sameRenalCopy(copy,stored,alone){
 }
 // Restoring its own copy at page start keeps each stored value a second time in
 // preservedInputs, possibly in another field order (P-POWROT-SZKIC). A value
-// that is new, missing or different is still a different specimen.
+// that is new, missing or different is still a different specimen. The summary
+// is calculated from these values, perhaps not yet or without the chosen formula.
 function sameRenalSpecimen(renal,stored){
   // A formula not available at this age gives no result and is not chosen again.
-  const unavailable=!renal.selectedFormula&&!!stored.selectedFormula
-    &&emptyClcrSummary(renal.summary,true)&&emptyClcrSummary(stored.summary,true);
+  const unavailable=!renal.selectedFormula&&!!stored.selectedFormula&&emptyClcrSummary(stored.summary,true);
   const facts=form=>{
-    const {savedAtISO,preserveAcrossVersions,preservedInputs,inputs,...rest}=form;
-    if(unavailable){delete rest.selectedFormula;delete rest.summary}
+    const {savedAtISO,preserveAcrossVersions,preservedInputs,inputs,summary,...rest}=form;
+    if(unavailable)delete rest.selectedFormula;
     return JSON.stringify([Object.entries(inputs||{}).filter(([key])=>!unavailable||key!=="formulaPicker").sort(([a],[b])=>a<b?-1:1),rest]);
   };
   const known={...stored.preservedInputs,...stored.inputs},shown={...renal.preservedInputs,...renal.inputs};
@@ -4178,12 +4178,14 @@ function keptRenalFieldsMatch(current,saved,adapter,alone){
   // Rows of the intake table have no control here. The draft keeps them.
   if(live.intake&&projected.intake&&!live.intake.history?.length){delete live.intake.history;delete projected.intake.history}
   // A control absent here may only be blank. Any value it does have must match.
+  // Without the plan controls the two marks of a choice are collected as false.
+  const marks=["palWybrany","dietaWybrana"];
   const absent=MAIN_SESSION_DOM_FIELDS.filter(([,ids])=>!ids.some(id=>f(id))).map(([path])=>path);
   for(const path of [...absent,"advanced.boneAgeContext","zscore.dataSource"]){
     const keys=path.split("."),last=keys.pop();
     const parent=(form)=>keys.reduce((node,key)=>node?.[key],form);
     const left=parent(live),right=parent(projected);
-    if(left&&right&&left[last]==null){delete left[last];delete right[last]}
+    if(left&&right&&(left[last]==null||keys[0]==="plan"&&marks.includes(last)&&left[last]===false)){delete left[last];delete right[last]}
   }
   return sameFormFacts(live,projected);
 }
@@ -4290,7 +4292,7 @@ function sameKeptVisitForm(visible,persisted,shell){
       dropGrowthResults(current);dropGrowthResults(saved);
       // A copy of the current measurement made before it was corrected in Klirens.
       const months=(current.user?.age??0)*12+(current.user?.ageMonths??0);
-      const formerCopy=row=>row?.ageMonths===months&&Object.keys(row).sort().join()==="ageMonths,ageYears,height,weight";
+      const formerCopy=row=>row?.ageMonths===months&&row.height===current.user?.height&&Object.keys(row).sort().join()==="ageMonths,ageYears,height,weight";
       if(current.intake?.history?.length===0&&saved.intake?.history)saved.intake.history=saved.intake.history.filter(row=>!formerCopy(row));
       // A draft written in Klirens has no value of the controls it lacks. Here they
       // show their initial one, and the day of a measurement corrected there.
