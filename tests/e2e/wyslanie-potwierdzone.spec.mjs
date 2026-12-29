@@ -126,12 +126,25 @@ test('zapis w „Jednostkach lab.” dociera do serwera i do Gabinetu także bez
   await expect.poll(() => frame.evaluate(async patientId => { await window.VildaSync.syncPull(); return (await window.VildaVault.listPatientNotesForPatient(patientId)).length; }, id).catch(() => null), { timeout: 30_000 }).toBe(1);
 });
 
-test('Terminarz: nowa lista oczekujących z terminem i usunięta lista docierają do serwera przed wylogowaniem', async ({ page, context }, info) => {
-  const LISTA = 'Fikcyjna procedura';
-  page.on('dialog', dialog => dialog.accept().catch(() => {}));
-  await workComputer(page, context, info);
+// Listy oczekujących i ich terminy na serwerze, odczytane po ponownym zalogowaniu.
+const LISTA = 'Fikcyjna procedura';
+async function cloudLists(page) {
+  await signIn(page);
+  const frame = await shellFrame(page); await readyForPatient(frame);
+  return frame.evaluate(async () => {
+    await window.VildaSync.syncPull();
+    const [lists, dates] = await Promise.all([window.VildaVault.getWaitlistLists(), window.VildaVault.getWaitlistSchedules()]);
+    return [Object.values(lists).map(list => list.label), Object.values(dates).map(date => `${date.dateISO} ${date.time}`)];
+  });
+}
+async function openLists(page) {
   await page.evaluate(() => localStorage.setItem('vilda-terminarz-view-v1', 'waitlist'));
-  let calendar = await openTool(page, 'terminarz', 'Terminarz');
+  return openTool(page, 'terminarz', 'Terminarz');
+}
+
+test('Terminarz: nowa lista oczekujących z terminem dociera do serwera przed wylogowaniem', async ({ page, context }, info) => {
+  await workComputer(page, context, info);
+  const calendar = await openLists(page);
   await calendar.locator('#tzWlNewList').click();
   await calendar.locator('#tzNlName').fill(LISTA);
   await calendar.locator('#tzNlDate').fill('2027-04-12'); await calendar.locator('#tzNlTime').fill('10:30');
@@ -140,16 +153,21 @@ test('Terminarz: nowa lista oczekujących z terminem i usunięta lista docieraj�
   await signOutNow(page);
   await expect(signOutQuestion(page)).toHaveAccessibleName(WAITING);
   await expectSignedOut(page);
-  const listy = async () => { await cloud(page); return (await shellFrame(page)).evaluate(async () => {
-    const [lists, dates] = await Promise.all([window.VildaVault.getWaitlistLists(), window.VildaVault.getWaitlistSchedules()]);
-    return [Object.values(lists).map(list => list.label), Object.values(dates).map(date => `${date.dateISO} ${date.time}`)];
-  }); };
-  expect(await listy()).toEqual([[LISTA], ['2027-04-12 10:30']]);
-  calendar = await openTool(page, 'terminarz', 'Terminarz');
-  await calendar.locator('[data-wl-dellist]').first().click();
+  expect(await cloudLists(page)).toEqual([[LISTA], ['2027-04-12 10:30']]);
+});
+
+test('Terminarz: usunięta lista oczekujących znika z serwera przed wylogowaniem', async ({ page, context }, info) => {
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  const { frame } = await workComputer(page, context, info);
+  await frame.evaluate(async label => {
+    await window.VildaVault.addWaitlistList(label, { schedule: { dateISO: '2027-04-12', time: '10:30' } });
+    await window.VildaSync.syncPush();
+  }, LISTA);
+  const calendar = await openLists(page);
+  await calendar.locator('[data-wl-dellist]').click();
   await expect(calendar.locator('[data-wl-dellist]')).toHaveCount(0);
   await signOutNow(page); await expectSignedOut(page);
-  expect(await listy()).toEqual([[], []]);
+  expect(await cloudLists(page)).toEqual([[], []]);
 });
 
 test('bez internetu: okno nie blokuje wylogowania, odświeżenie nie gubi zapisu, a po powrocie sieci wychodzi sam', async ({ page, context }, info) => {
