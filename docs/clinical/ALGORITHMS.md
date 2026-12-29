@@ -23373,8 +23373,8 @@ do 1. urodzin.
 
 - Ubytek [%] = (masa poprzednia − masa ostatnia) / masa poprzednia × 100, z jednym miejscem po przecinku, jak w innych
   powodach. Pomiary i odstęp są te same, z których moduł liczy tempo (najbliższy pomiar co najmniej 14 dni wcześniej).
-- Czas: pełne miesiące (30,44 dnia). Poniżej miesiąca w dniach. Do 3 miesięcy także w dniach, jeśli odstęp różni się od
-  pełnej liczby miesięcy o więcej niż 3 dni (np. 46 dni).
+- Czas: pełne miesiące (30,44 dnia). Poniżej miesiąca w dniach. Poniżej 2,5 miesiąca (do 76 dni) także w dniach, jeśli
+  odstęp różni się od pełnej liczby miesięcy o więcej niż 3 dni (np. 46 dni).
 - Dwa pomiary z tego samego miesiąca wieku: moduł liczy tempo jak dla 1 dnia, ale prawdziwego odstępu nie zna. Tekst
   mówi wtedy „między dwoma ostatnimi pomiarami”, bez okresu.
 - Bez zmian: powody, które podają samo tempo („> 1 kg/tydz.”, „1,3%/tydz. lub 5,6%/mies.”), teksty dzieci od 1 do

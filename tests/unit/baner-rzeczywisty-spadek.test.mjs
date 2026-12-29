@@ -32,14 +32,19 @@ describe('baner ryzyka podaje rzeczywisty spadek masy i czas', () => {
     expect([1, 24, 30, 61].map(daty)).toEqual(['1 dzień', '24 dni', '1 miesiąc', '2 miesiące'].map((x) => `Szybka utrata masy: 11,3% w ${x}.`));
   });
 
+  it('trzy pomiary: ważenie sprzed mniej niż 14 dni jest pomijane, procent i czas pochodzą z tej samej pary', () => {
+    const dzien = (n, weight) => ({ t: 1e12 + n * 864e5, weight });
+    expect(ubytki(ryzyko([120, 140, 62, 55, 0], [dzien(0, 62), dzien(60, 56), dzien(68, 55)]))).toEqual(['Szybka utrata masy: 11,3% w 68 dni.']);
+  });
+
   it('dwa ważenia z tego samego miesiąca wieku: tekst nie podaje okresu, którego nie znamy', () => {
     expect(ubytki(ryzyko([120, 140, 62, 61, 0]))).toEqual(['Szybka utrata masy: 1,6% między dwoma ostatnimi pomiarami.']);
   });
 
-  it('progi bez zmian: 20% na pół roku jako tempo, a tempo 15 i 20% na kwartał nadal podnosi poziom', () => {
+  it('progi bez zmian: 20% na pół roku jako tempo, poziom przy szybkim ubytku pozostaje wysoki', () => {
     // 20% w 182,62 dnia: przy odstępie 2 mies. (60,88 dnia) to 6,667%.
     expect([93.34, 93.33].map((teraz) => ubytki(ryzyko([120, 140, 100, teraz, 2])).length)).toEqual([0, 1]);
-    // Z rezygnacją z drugiego zdania punkty zostają: dziecko bez innych powodów poza tempem ma czerwone ostrzeżenie.
+    // Jedno zdanie zamiast dwóch nie obniża poziomu: samo tempo daje czerwone ostrzeżenie.
     expect(ryzyko([120, 140, 62, 55, 2]).reasons).toHaveLength(2);
     expect(ryzyko([120, 140, 62, 55, 2]).level).toBe('high');
   });
