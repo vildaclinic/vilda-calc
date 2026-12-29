@@ -1002,6 +1002,8 @@
     oznaczRozpoczetaZmiane(false);
     oznaczBisfosfoniany(false);
     dokonczona = null;
+    ocenySprzedZmiany.clear();
+    skonczPoprawkeWieku();
     var wejscie = pole(ID.dob);
     if (wejscie) pokazInformacje(null);
     if (!wejscie) return;
@@ -1240,7 +1242,7 @@
   function planPomiarow(tabele, punkty, dobISO, bezZapisuGh) {
     var gh = planPunktow(punkty, dobISO, { osobneMiesiace: true, bezZapisu: bezZapisuGh }), znane = [];
     var wynik = { dobISO: dobISO, biezacyNiepewny: false, przeliczone: 0, bezDnia: 0, przedUrodzeniem: 0,
-      punktyGh: gh.wstrzymane, punktyOtylosci: 0, punktyBisfosfonianow: 0, dni: [] };
+      punktyGh: gh.wstrzymane, punktyOtylosci: 0, punktyBisfosfonianow: 0, oceny: 0, ocenyBezDnia: 0, ocenyPrzedUrodzeniem: 0, dni: [] };
     tabele.forEach(function (tabela) {
       var wczesniejsze = znane.slice();
       tabela.forEach(function (p) {
@@ -1381,6 +1383,33 @@
     return wynik.niezgodne || wynik.niezgodnePunkty || wynik.przedUrodzeniem ? wynik : null;
   }
 
+  /* Wcześniejsza ocena pokwitania (G, Th, P) ma własny dzień i wiek (decyzja właściciela 2026-12-29). Reguła jak przy
+     pomiarze: pewny dzień daje wiek z nowej daty, a bez dnia albo z dniem sprzed urodzenia wiek zostaje. Stadium i dzień
+     się nie zmieniają. Uzupełnia liczby ocen w `wynik` i zwraca nowy wiek w miesiącach. */
+  function wiekOceny(ocena, dobISO, wynik, inny) {
+    if (typeof ocena.ageMonths !== 'number') return ocena.ageMonths;
+    var wiek = wiekWDniu(dobISO, ocena.observedAtISO), nowe = inny != null ? inny : wiek && !wiek.przedUrodzeniem ? wiek.totalMonths : null;
+    if (nowe === null) wynik[wiek ? 'ocenyPrzedUrodzeniem' : 'ocenyBezDnia'] += 1;
+    else if (nowe !== ocena.ageMonths) wynik.oceny += 1;
+    return nowe === null ? ocena.ageMonths : nowe;
+  }
+
+  /* Oceny w zapisanej wizycie. Ocena bez dnia, zbadana na tej wizycie w jej wieku `stare` (starszy zapis nie ma
+     znacznika zbadanych osi), idzie za wizytą, gdy wiek wizyty `nowe` jest pewny (inaczej null). Zwraca ten sam obiekt, gdy nic się nie zmienia. */
+  function ocenyZapisu(user, dobISO, wynik, stare, nowe) {
+    var badanie = user.pubertyAssessment, osie = badanie && badanie.observations, znacznik = user.pubertyAssessmentVisit;
+    if (!osie || badanie.version !== 1) return badanie;
+    var zbadane = znacznik && Array.isArray(znacznik.currentAxes) ? znacznik.currentAxes : null, zmiany = {};
+    ['G', 'Th', 'P'].forEach(function (os) {
+      var o = osie[os];
+      if (!o || typeof o !== 'object') return;
+      var tejWizyty = !o.observedAtISO && o.source === 'clinician-entry' && (!zbadane || zbadane.indexOf(os) >= 0) && o.ageMonths === stare;
+      var po = wiekOceny(o, dobISO, wynik, tejWizyty ? nowe : null);
+      if (po !== o.ageMonths) zmiany[os] = Object.assign({}, o, { ageMonths: po });
+    });
+    return Object.keys(zmiany).length ? Object.assign({}, badanie, { observations: Object.assign({}, osie, zmiany) }) : badanie;
+  }
+
   /* Szkic nowej wizyty z danych zapisanej wizyty i daty urodzenia z kartoteki. Zwraca
      { payload, summary }; `summary` to null, gdy nie ma o czym mówić. Podany zapis zostaje bez zmian. */
   function recalculateRecord(zapis, dobISO) {
@@ -1405,6 +1434,8 @@
       nowy.user = Object.assign({}, user, { age: Math.floor(wizyta.nowe / 12), ageMonths: wizyta.nowe % 12 });
       if (user.ageWeeks != null || weeksApplicable(wizyta.nowe)) nowy.user.ageWeeks = weeksApplicable(wizyta.nowe) && wizyta.wiek ? wizyta.wiek.weeks : null;
     }
+    var oceny = ocenyZapisu(user, dobISO, plan.wynik, wizyta.miesiace, wizyta.wiek ? wizyta.nowe : null);
+    if (oceny !== user.pubertyAssessment) nowy.user = Object.assign({}, nowy.user, { pubertyAssessment: oceny });
     sekcje.forEach(function (x) {
       if (!zapis[x.nazwa]) return;
       var sekcja = nowy[x.nazwa] = Object.assign({}, zapis[x.nazwa]);
@@ -1428,7 +1459,7 @@
   }
 
   /* Zapis wizyty z wiekiem według `dobISO`, tylko do porównania na ekranie (decyzja właściciela 2026-12-29). Punkty
-     leczenia i badania pokwitania idą za wiekiem wizyty, żeby leżały na tej samej osi. null: dzień jest niepewny albo
+     leczenia idą za wiekiem wizyty, żeby leżały na tej samej osi, a oceny pokwitania jak w formularzu. null: dzień jest niepewny albo
      sprzed urodzenia, albo zapisany wiek nie zgadza się z `dobISO`. `scisle`: zapis z tą samą datą też musi mieć dzień. */
   function visitUnderBirthDate(zapis, dobISO, dzienPomiaru, dzienWizyty, scisle) {
     var user = zapis.user || {}, taSama = user.dobISO === dobISO;
@@ -1453,14 +1484,7 @@
         return Object.assign({}, p, { ageYears: Math.floor(po / 12), ageMonths: po % 12 });
       });
     });
-    var badanie = user.pubertyAssessment, osie = badanie && badanie.observations;
-    if (osie && typeof osie === 'object') {
-      kopia.user.pubertyAssessment = Object.assign({}, badanie, { observations: Object.assign({}, osie) });
-      Object.keys(osie).forEach(function (os) {
-        var o = osie[os];
-        if (o && typeof o.ageMonths === 'number') kopia.user.pubertyAssessment.observations[os] = Object.assign({}, o, { ageMonths: przesun(o.ageMonths, o.observedAtISO) });
-      });
-    }
+    if (user.pubertyAssessment) kopia.user.pubertyAssessment = ocenyZapisu(user, dobISO, planPomiarow([], [], dobISO).wynik, stare, nowe);
     ['pubertyAssessmentVisit', 'visit'].forEach(function (nazwa) {
       var znacznik = user[nazwa], odniesienie = znacznik && znacznik.reference;
       if (odniesienie && typeof odniesienie.ageMonths === 'number') kopia.user[nazwa] = Object.assign({}, znacznik,
@@ -1477,6 +1501,7 @@
   /* Wiek sprzed przeliczenia. Po powrocie do poprzedniej daty wraca dokładnie to, co było w polach. */
   var sprzedZmiany = new WeakMap();
   var punktySprzedZmiany = new Map();
+  var ocenySprzedZmiany = new Map();
   var znanaData = null;
   /* Data, według której zostały wieki pomiarów, gdy późniejszej zmiany nie przeliczono. */
   var dataPomiarow;
@@ -1576,6 +1601,7 @@
       });
       if (lustra.length && typeof w.debouncedIntakeCalc === 'function') w.debouncedIntakeCalc();
       LECZENIA.forEach(function (leczenie) { przeliczLeczenieFormularza(leczenie, plan.wynik, poprzedniaData); });
+      przeliczOcenyFormularza(plan.wynik, poprzedniaData);
     });
     return plan.wynik;
   }
@@ -1627,6 +1653,24 @@
     zapis(po.lista);
   }
 
+  /* Oceny z wcześniejszych wizyt. Ocenę z tej wizyty prowadzi jej własny moduł, razem z wiekiem wizyty. */
+  function przeliczOcenyFormularza(wynik, poprzedniaData) {
+    var stan = w.VildaPubertyAssessmentState;
+    if (!stan || typeof stan.recalculateHistoricalAges !== 'function') return;
+    var zmiana = false;
+    stan.recalculateHistoricalAges(function (os, ocena) {
+      var bylo = ocenySprzedZmiany.get(os), dzien = ocena.observedAtISO;
+      if (bylo && (bylo.po !== ocena.ageMonths || bylo.dzien !== dzien)) { ocenySprzedZmiany.delete(os); bylo = null; }
+      var powrot = bylo && bylo.data === wynik.dobISO ? bylo.przed : null, po = wiekOceny(ocena, wynik.dobISO, wynik, powrot);
+      if (powrot !== null) ocenySprzedZmiany.delete(os);
+      else if (po !== ocena.ageMonths) ocenySprzedZmiany.set(os, { data: bylo ? bylo.data : poprzedniaData, dzien: dzien, przed: bylo ? bylo.przed : ocena.ageMonths, po: po });
+      zmiana = zmiana || po !== ocena.ageMonths;
+      return po;
+    });
+    // Etap wchodzi do normy tempa. Karta poprzedniego pomiaru narysowała się już przy zmianie wieku.
+    if (zmiana && typeof w.updatePrevSummaryDiff === 'function') w.updatePrevSummaryDiff();
+  }
+
   /* Data wpisana przez lekarza zmienia wiek tego samego pomiaru, więc wiek kostny tej wizyty zostaje przy niej. Wyjątek:
      w odtworzonej wizycie bez Gabinetu wpisano już nową masę albo wzrost, czyli to nowy pomiar. */
   function odswiezPoWpisie(wejscie) {
@@ -1636,17 +1680,86 @@
   }
 
   /* Aplikacja prosi o tę drogę, gdy nie zna dnia pomiaru: wyczyść datę i wpisz wiek. To poprawka tej samej wizyty, więc
-     jej wiek kostny zostaje, a prośba znika po wpisaniu wieku. Kończy ją nowa data, inna wizyta albo, bez Gabinetu, nowy pomiar. */
+     jej wiek kostny zostaje. Kończy ją nowa data, inna wizyta albo, bez Gabinetu, nowy pomiar. Znacznik w sesji (numer
+     wizyty i dawne wieki, bez danych osobowych) przenosi ją do drugiego okna tej wizyty i przez F5. */
+  var KLUCZ_POPRAWKI_WIEKU = 'vildaDobPoprawkaWiekuV1';
   var poprawkaWieku = null;
+
   function zacznijPoprawkeWieku() {
     if (!ostatniaInformacja || !ostatniaInformacja.wstrzymane) return;
+    podejmijPoprawkeWieku({ wizyta: wizytaZnacznika(), wiek: wiekZPol(), historia: wiekiHistorii(),
+      przedUrodzeniem: ostatniaInformacja.przedUrodzeniem });
+    try { w.sessionStorage.setItem(KLUCZ_POPRAWKI_WIEKU, JSON.stringify(poprawkaWieku.stan)); } catch (e) { zgloc('poprawka-wieku', e); }
+  }
+
+  function podejmijPoprawkeWieku(stan) {
     var rekord = rekordWczytany();
-    function wizyta() { var stan = w.VildaVisitContext?.homeEncounterState?.(); return stan ? stan.visitId : null; }
+    function wizyta() { var x = w.VildaVisitContext?.homeEncounterState?.(); return x ? x.visitId : null; }
     var start = wizyta();
     poprawkaWieku = function () {
       return !wartoscPola(ID.dob).trim() && wizyta() === start && rekordWczytany() === rekord && (start !== null || pomiarNiezmieniony(rekord));
     };
+    poprawkaWieku.stan = stan;
+    poprawkaWieku.pola = polaWieku();
     w.VildaBoneAge?.correctVisitAge?.(poprawkaWieku);
+  }
+
+  function skonczPoprawkeWieku() {
+    poprawkaWieku = null;
+    try { w.sessionStorage.removeItem(KLUCZ_POPRAWKI_WIEKU); } catch (e) { zgloc('poprawka-wieku', e); }
+  }
+
+  /* Po odtworzeniu sesji: ta sama wizyta w drugim oknie, po powrocie na Start albo po F5. */
+  function wznowPoprawkeWieku(proba) {
+    var stan = null;
+    try { stan = JSON.parse(w.sessionStorage.getItem(KLUCZ_POPRAWKI_WIEKU)); } catch (_) { return; }
+    if (!stan) return;
+    if (odtwarzanieTrwa()) {
+      if (proba < 40) w.setTimeout(function () { wznowPoprawkeWieku(proba + 1); }, 250);
+      return;
+    }
+    if (stan.wizyta !== wizytaZnacznika() || wartoscPola(ID.dob).trim() || w.VildaVisitContext?.homeEncounterState?.()?.mode === 'browse') return;
+    podejmijPoprawkeWieku(stan);
+    prosbaPoprawkiWieku('wznowienie');
+  }
+
+  function polaWieku() { return wartoscPola(ID.years) + ';' + wartoscPola(ID.months); }
+
+  function wiekZPol() {
+    var lata = liczbaZZapisu(wartoscPola(ID.years)), miesiace = liczbaZZapisu(wartoscPola(ID.months));
+    return lata === null && miesiace === null ? null : Math.round((lata || 0) * 12 + (miesiace || 0));
+  }
+
+  function wiekiHistorii() {
+    var d = dok(), wiersze = [];
+    TABELE.slice(0, 2).some(function (t) {
+      wiersze = Array.from(d.querySelectorAll(t.wiersze)).map(function (el) { return wierszFormularza(el, t.pola, null); })
+        .filter(function (p) { return p && p.miesiace !== null && (p.wzrost !== null || p.masa !== null); });
+      return wiersze.length;
+    });
+    return wiersze.map(function (p) { return [p.uid || p.dzien || p.wzrost + '/' + p.masa, p.miesiace]; });
+  }
+
+  /* Aplikacja nie zna dnia bieżącego pomiaru, więc wieku historii sama nie zmienia. Dopóki wieku nie wpisano, zostaje
+     pierwotna prośba. Potem prosi o wiersze, które mają jeszcze dawny wiek. */
+  function prosbaPoprawkiWieku(wpisany) {
+    if (!poprawkaWieku || odtwarzanieTrwa() || !poprawkaWieku()) return;
+    var stan = poprawkaWieku.stan, wiek = wiekZPol();
+    // Same miesiące u starszego dziecka to wpis w trakcie.
+    var niepelny = wiek === null || stan.wiek >= 12 && liczbaZZapisu(wartoscPola(ID.years)) === null;
+    // Aplikacja sama powtarza zdarzenia pól; wpisem jest dopiero zmiana ich treści.
+    if (polaWieku() !== poprawkaWieku.pola) poprawkaWieku.wpisano = true;
+    if (wpisany === 'wpis' && !poprawkaWieku.wpisano) return;
+    if (!niepelny && !wpisany || !niepelny && wpisany === 'historia' && wiek === stan.wiek) return;
+    var wynik = planPomiarow([], [], null).wynik;
+    if (niepelny || wpisany === 'wznowienie' && wiek === stan.wiek) {
+      Object.assign(wynik, { biezacyNiepewny: !stan.przedUrodzeniem, przedUrodzeniem: stan.przedUrodzeniem, wstrzymane: true });
+    } else if (wiek !== stan.wiek) {
+      var teraz = wiekiHistorii();
+      wynik.historiaBezZmian = teraz.filter(function (p) { return stan.historia.some(function (x) { return x[0] === p[0] && x[1] === p[1]; }); }).length;
+      wynik.leczenieBezZmian = ['ghTherapyPoints', 'obesityTherapyPoints', 'bisphosTherapyPoints'].some(function (x) { return Array.isArray(w[x]) && w[x].length; });
+    }
+    pokazInformacje(wynik);
   }
 
   /* Zakończony wpis daty (zdarzenie `change`). Data w trakcie pisania niczego nie przelicza. */
@@ -1700,7 +1813,7 @@
       var tu = przeliczPomiaryFormularza(dobISO, poprzednia);
       znanaData = dobISO;
       if (typeof w.vildaFlushPendingIntakeForVisit === 'function') w.vildaFlushPendingIntakeForVisit();
-      if (tu) ['przeliczone', 'bezDnia', 'przedUrodzeniem'].forEach(function (x) { razem[x] = Math.max(tu[x], wynik[x]); });
+      if (tu) ['przeliczone', 'bezDnia', 'przedUrodzeniem', 'oceny', 'ocenyBezDnia', 'ocenyPrzedUrodzeniem'].forEach(function (x) { razem[x] = Math.max(tu[x], wynik[x]); });
     } finally { w.__vildaLustroWpis = lustro; }
     pokazInformacje(razem);
     return razem;
@@ -1791,6 +1904,8 @@
     if (!wynik) return { info: '', check: '' };
     var sprawdz = [];
     if (wynik.biezacyNiepewny) sprawdz.push('Nie przeliczono wieku przy pomiarach, bo nie ma pewnego dnia bieżącego pomiaru. Sprawdź jego wiek. Aby go zmienić, wyczyść datę urodzenia i wpisz wiek. Datę dodaj potem w „Edytuj pacjenta”.');
+    if (wynik.historiaBezZmian) sprawdz.push('Zmieniono wiek bieżącego pomiaru, ale nie wiek przy wcześniejszych pomiarach (liczba: ' + wynik.historiaBezZmian + '). Tempo wzrastania może być błędne. Popraw go ' + (w.VildaGrowthMode?.pro?.() ? 'w Gabinecie, w „Dane i pomiary”.' : 'przy tych pomiarach.'));
+    if (wynik.leczenieBezZmian) sprawdz.push('Sprawdź też wiek w punktach leczenia. Aplikacja go nie zmieniła.');
     if (wynik.niezgodne) sprawdz.push('Wiek przy pomiarach z podanym dniem nie zgadza się z datą urodzenia (liczba: ' + wynik.niezgodne + '). Aplikacja go nie zmieniła. Aby policzyć go od nowa, wybierz ponownie dzień pomiaru w „Dane i pomiary”.');
     if (wynik.niezgodnePunkty) sprawdz.push('Wiek w punktach leczenia nie zgadza się z ich dniem i datą urodzenia (liczba: ' + wynik.niezgodnePunkty + '). Aplikacja go nie zmieniła. Sprawdź go.');
     if (wynik.bezDnia) sprawdz.push('Sprawdź wiek przy pomiarach bez podanego dnia (liczba: ' + wynik.bezDnia + '). Aplikacja go nie zmieniła.');
@@ -1798,9 +1913,13 @@
     [['punktyGh', 'GH'], ['punktyOtylosci', 'otyłości'], ['punktyBisfosfonianow', 'bisfosfonianami']].forEach(function (x) {
       if (wynik[x[0]]) sprawdz.push('Nie przeliczono wieku w punktach leczenia ' + x[1] + ' (liczba: ' + wynik[x[0]] + '). Sprawdź go.');
     });
+    if (wynik.ocenyBezDnia) sprawdz.push('Sprawdź wiek przy ocenach pokwitania bez podanego dnia (liczba: ' + wynik.ocenyBezDnia + '). Aplikacja go nie zmieniła.');
+    if (wynik.ocenyPrzedUrodzeniem) sprawdz.push('Dzień oceny pokwitania jest wcześniejszy niż data urodzenia (liczba ocen: ' + wynik.ocenyPrzedUrodzeniem + '). Wieku nie przeliczono. Sprawdź obie daty.');
+    var data = 'przeliczono według daty urodzenia ' + formatDobDisplay(wynik.dobISO) + '.', info = [];
+    if (wynik.przeliczone) info.push('Wiek przy pomiarach z podanym dniem ' + data + ' Liczba pomiarów: ' + wynik.przeliczone + '. Sprawdź wyniki.');
+    if (wynik.oceny) info.push('Wiek przy wcześniejszych ocenach pokwitania ' + data + ' Liczba ocen: ' + wynik.oceny + '. Sprawdź wyniki.');
     return {
-      info: wynik.przeliczone ? 'Wiek przy pomiarach z podanym dniem przeliczono według daty urodzenia ' + formatDobDisplay(wynik.dobISO)
-        + '. Liczba pomiarów: ' + wynik.przeliczone + '. Sprawdź wyniki.' : '',
+      info: info.join(' '),
       check: sprawdz.join(' ')
     };
   }
@@ -1865,6 +1984,7 @@
       if (programowyWpis(wejscie)) return;
       oznaczRozpoczetaZmiane(!!iso && iso !== znanaData);
       if (!wejscie.value.trim()) zacznijPoprawkeWieku();
+      else if (iso) skonczPoprawkeWieku();
     });
     wejscie.addEventListener('change', function () {
       /* Po opuszczeniu pola normalizujemy zapis do DD-MM-RRRR, żeby „20082025”
@@ -1899,9 +2019,12 @@
       if (!el) return;
       el.addEventListener('input', function () {
         odswiez();
-        if (poprawkaWieku && poprawkaWieku() && miesiaceZPolWieku() !== null && ostatniaInformacja && ostatniaInformacja.wstrzymane) pokazInformacje(null);
+        prosbaPoprawkiWieku(false);
       });
-      el.addEventListener('change', function () { w.VildaBoneAge?.settleVisitAge?.(); });
+      el.addEventListener('change', function () {
+        w.VildaBoneAge?.settleVisitAge?.();
+        prosbaPoprawkiWieku('wpis');
+      });
     });
 
     /* P-ODTWORZ-WIEK: nowa masa albo wzrost w odtworzonej wizycie to nowy pomiar — wiek wraca
@@ -1949,13 +2072,17 @@
       });
     });
     ['vilda:main-session-restored', 'vilda:initial-main-session-restore-settled', 'vilda:persist-restored'].forEach(function (nazwa) {
-      d.addEventListener(nazwa, function () { 
+      d.addEventListener(nazwa, function () {
+        if (w.setTimeout) w.setTimeout(function () { wznowPoprawkeWieku(0); }, 0);
         if (w.setTimeout && (rozpoczetaZmiana() || wstrzymaneBisfosfoniany() || ostatniaInformacja && ostatniaInformacja.punktyBisfosfonianow)) {
           w.setTimeout(function () { dokonczZmianeDaty(0); dokonczBisfosfoniany(0); }, 0);
         }
       });
     });
-    d.addEventListener('vilda:patient-loaded', function () { dataPomiarow = undefined; pokazInformacje(null); });
+    d.addEventListener('change', function (e) {
+      if (e.target && e.target.closest && e.target.closest('.measure-row')) prosbaPoprawkiWieku('historia');
+    });
+    d.addEventListener('vilda:patient-loaded', function () { dataPomiarow = undefined; ocenySprzedZmiany.clear(); skonczPoprawkeWieku(); pokazInformacje(null); });
     d.addEventListener('vilda:user-state-cleared', function () {
       odblokujPoWyczyszczeniuPacjenta();
     });

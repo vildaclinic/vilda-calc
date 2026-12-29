@@ -1583,7 +1583,11 @@ function restoreAcceptedHomeIntake(saved,accepted){
   return restoreAcceptedIntakeCopies(home,accepted);
 }
 // P-WIEK-PO-ZMIANIE-DATY: a new date of birth moves the ages of the intake history that DocPro restored.
+// The session can already hold this date with the former ages: a full date is saved before its entry is
+// finished. The next write takes this page's list, not the stored one.
+let recalculatedIntake=null;
 function recalculateRestoredIntake(recalculate){
+  recalculatedIntake=vildaApplyLoadedDataSequence;
   const applied=restoredVisitReference&&JSON.parse(restoredVisitReference.applied);
   if(!Array.isArray(applied?.intake?.history))return;
   applied.intake.history=recalculate(applied.intake.history);
@@ -3316,11 +3320,12 @@ function mergeMainSessionOwnedFields(target,source,previous,previousWriter,scope
   function field(name,owned){const keys=name.split("."),entry=path(source,keys);if(owned)remove(incoming,keys);else if(entry.present&&entry.value!==undefined)set(target,keys,entry.value)}
   MAIN_SESSION_DOM_FIELDS.forEach(function(binding){if(binding[0]==="growthBasic.name"&&!freeGrowth())return;field(binding[0],binding[1].some(id=>!!f(id))||binding[0]==="user.ageWeeks"&&headlessDobAgeWeeks(target.user).known)});
   field("zscore.dataSource",!!(r.document&&r.document.querySelector&&r.document.querySelector('input[name="dataSource"]')));
+  const ownsIntake=!!f("intakeMeasurements")||recalculatedIntake===vildaApplyLoadedDataSequence&&!!target.intake?.history?.length;
   const live=[
     ["advanced.data",!!f("advMeasurements")],
     ...(freeGrowth()?[["growthBasic.data",!!f("basicGrowthMeasurements")||ownsNewMeasurementBasicArchive(target,previous)]]:[]),
-    ["intake.history",!!f("intakeMeasurements")],
-    ["intake.estKcalPerDay",!!f("intakeMeasurements")],
+    ["intake.history",ownsIntake],
+    ["intake.estKcalPerDay",ownsIntake],
     ["advanced.boneAgeContext",!!f("advBoneAge")],
     ["chartCreator",!!(r.VildaPublicationCreator&&r.VildaPublicationCreator.__vildaPublicationCreator)],
     ["birth",!!(r.vildaSgaBirthPersistApi&&typeof r.vildaSgaBirthPersistApi.captureState==="function")
@@ -3899,6 +3904,7 @@ if(w&&acceptedWrite&&acceptedPatientLoadContextCurrent(acceptedOperation,true)){
     markUnconfirmedMainSessionWrite(authority);return false;
   }
 }
+if(w)recalculatedIntake=null;
 if(w&&!acceptedWrite)rememberNativeSaveCarry(n,i,authority,saveScope);
 if(w)try{r.__vildaMainSessionPoWczytaniu=!1;pendingIncomingMainSessionCarry=null;if(pendingSynthesizedMainPlanPal&&pendingSynthesizedMainPlanPal.ready)pendingSynthesizedMainPlanPal=null;if(pendingNewMeasurementBasicArchive&&!pendingNewMeasurementBasicArchive.consumed){pendingNewMeasurementBasicArchive.consumed=true;pendingNewMeasurementBasicArchive.data=null}}catch{}return w}}}catch(o){markUnconfirmedMainSessionWrite(authority);l("vilda_data_import_export:saveMainSessionNow",o)}return!1}/* P-SESJA-OBCA (2026-09-30): na stronach bez #intakePal (docpro, klirens) nowa sesja glowna uzupelnia puste pola z poprzedniej (Et), zeby nie gubic pol innych stron. Zaraz po wczytaniu rekordu innej osoby bez „Wyczysc” (skok z notatki do punktu GH, autouzupelnianie nazwiska, „Odrzuc” w oknie niezapisanych zmian) poprzednia sesja nalezy do kogos innego: puste pola nowej wizyty (wiek, masa) dostawaly liczby poprzedniego, niezapisanego pacjenta, a po F5 i „Zapisz” trafialy do rekordu wczytanego. Pierwszy zapis po wczytaniu nie scala sesji, gdy imie i nazwisko albo data urodzenia sie roznia; dla tej samej osoby scala jak dotad. */function Gt_tozsamosc(e){try{const t=e&&e.user&&typeof e.user=="object"?e.user:{};let a=[t.lastName,t.firstName].filter(function(o){return typeof o=="string"&&o.trim()}).join(" ");return a||(a=e&&typeof e.name=="string"?e.name:""),String(a).toLowerCase().replace(/\s+/g," ").trim()}catch{return""}}function Gt_obcaSesja(e,t){try{if(!r.__vildaMainSessionPoWczytaniu)return!1}catch{return!1}if(Gt_tozsamosc(e)!==Gt_tozsamosc(t))return!0;const a=e&&e.user&&e.user.dobISO,o=t&&t.user&&t.user.dobISO;return!!(a&&o&&a!==o)}function Pe(e,t){const a=pe(t),authority=captureMainSessionWriteAuthority();if(!authority||!ge(a)||Be(a))return!1;if(e&&e.target)try{if(typeof e.target.matches=="function"&&!e.target.matches("input, select, textarea"))return!1}catch(o){l("vilda_data_import_export:scheduleMainSessionSave:target",o)}return $&&clearTimeout($),$=setTimeout(()=>{$=null,!Be(a)&&oe(a,authority)},300),!0}// A main-session restore owns both deferred handles and only its own flags.
 // Explicit Clear/load cancels the producer, without publishing its old session.

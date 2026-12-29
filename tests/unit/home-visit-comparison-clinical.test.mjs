@@ -578,6 +578,27 @@ describe('P-WIEK-PO-ZMIANIE-DATY — porównanie liczy wiek poprzedniej wizyty z
     const {pair} = porownaj(wczesniej(), po);
     expect(pair.current.payload.user.pubertyAssessment.observations.G.ageMonths).toBe(150);
   });
+  // Decyzja właściciela 2026-12-29: wcześniejsza ocena pokwitania z dniem dostaje wiek z nowej daty.
+  const etapG = (stage, ageMonths, observedAtISO) => ({version: 1, sex: 'M', observations: {G: {stage, ageMonths, observedAtISO, source: 'clinician-entry'}}});
+  it.each(['new', 'browse', 'edit'])('G2 z 20.06.2026 (%s): ten sam opis okresu co przy dacie od początku', mode => {
+    const {recalculateRecord} = setup().VildaDobAge;
+    const przed = dob => wczesniej({dobISO: dob, age: dob === NOWA ? 11 : 10, height: 141, pubertyAssessment: etapG(2, dob === NOWA ? 144 : 132, '2026-06-20')});
+    const po = dob => pozniej({dobISO: dob, age: dob === NOWA ? 12 : 11, pubertyAssessment: etapG(2, dob === NOWA ? 144 : 132, '2026-06-20')});
+    // Szkic nowej wizyty i poprawka mają dane przeliczone przez formularz.
+    const draft = mode === 'browse' ? undefined : recalculateRecord(po(STARA).payload, NOWA).payload;
+    const pozniejsza = porownaj(przed(STARA), po(STARA), {mode, draft}), odRazu = porownaj(przed(NOWA), po(NOWA), {mode});
+    expect(odRazu.result.velocity.text).toContain('w trakcie pokwitania (G II)');
+    expect(pozniejsza.result.velocity).toEqual(odRazu.result.velocity);
+  });
+  it.each([
+    // dzień oceny, jej wiek, oś zbadana na tej wizycie → wiek w porównaniu
+    ['2026-06-20', 132, false, 144], [null, 132, false, 132], ['2014-01-10', 132, false, 132], [null, 138, true, 150],
+  ])('starsza wizyta: ocena z %s, wiek %i, z tej wizyty: %s → %i', (dzien, miesiace, tejWizyty, oczekiwany) => {
+    const po = pozniej({dobISO: STARA, age: 11, pubertyAssessment: etapG(2, miesiace, dzien),
+      pubertyAssessmentVisit: {version: 1, visitId: 'p', ownerPatientId: 'A', currentAxes: tejWizyty ? ['G'] : [], reference: {sex: 'M', ageMonths: 138, measuredAtISO: null}}});
+    const {pair} = porownaj(wczesniej(), po);
+    expect(pair.current.payload.user.pubertyAssessment.observations.G.ageMonths).toBe(oczekiwany);
+  });
   it('bez zmiany daty wynik i zapisy są te same', () => {
     const before = wczesniej({dobISO: NOWA, age: 11}), after = pozniej();
     const {pair, result, dopiski} = porownaj(before, after);
@@ -610,6 +631,51 @@ describe('P-WIEK-PO-ZMIANIE-DATY — porównanie liczy wiek poprzedniej wizyty z
       expect(pair.measurements.map(m => m.conflict)).toEqual([true, true]);
       expect(pair.latestMeasurement).toBeNull();
     }
+  });
+  // „Inny pomiar”: obie strony z jednej daty urodzenia albo obie z zapisanym wiekiem.
+  it.each(['browse', 'edit'])('„Inny pomiar”: wiersz historii i bieżący pomiar mają wiek z tej samej daty (%s)', mode => {
+    const wizytaA = zmiany => measuredVisit('w1', '2025-12-15', {age: 10, ageMonths: 6, height: 140, weight: 40, dobISO: STARA, measuredAtISO: '2025-12-15', ...zmiany});
+    const po = () => measuredVisit('w2', '2026-12-15', {age: 11, ageMonths: 6, height: 146, weight: 46, dobISO: STARA, measuredAtISO: '2026-12-15'});
+    const wybierz = (przed, wiersz) => porownaj(przed, po(), {mode, historia: [wiersz], choice: pair => pair.measurements.find(m => m.source === 'history').id});
+    // Kopia wizyty połączona numerem wizyty, bez dnia: idzie za wizytą.
+    const {uid: _uid, ...bezUid} = kopia(wizytaA(), {visitId: 'w1', weight: 40.5});
+    const zaWizyta = wybierz(wizytaA(), bezUid);
+    expect([zaWizyta.pair.measurement.ageMonths, wiek(zaWizyta.pair.reference), wiek(zaWizyta.pair.current)]).toEqual([138, 138, 150]);
+    expect(zaWizyta.dopiski.join()).toContain('wiek policzono z daty');
+    // Kopia z dniem, ale jej wizyta nie ma pewnego dnia i zostaje: oba wieki zapisane.
+    const niepewna = wizytaA({ageMonths: 2, measuredAtISO: null}), {uid: _uid2, ...zDniem} = kopia(niepewna, {visitId: 'w1', weight: 40.5, dateISO: '2025-12-15'});
+    const zapisane = wybierz(niepewna, zDniem);
+    expect([zapisane.pair.measurement.ageMonths, wiek(zapisane.pair.reference), wiek(zapisane.pair.current)]).toEqual([122, 122, 138]);
+    expect(zapisane.dopiski.join()).toContain('pozostał wiek zapisany');
+  });
+  it('losowo: każdy wybrany pomiar ma wiek z tej samej daty co bieżący, a dopisek mówi prawdę', () => {
+    let ziarno = 777; const los = n => (ziarno = (ziarno * 1103515245 + 12345) % 2147483648) % n;
+    const win = setup(), {ageOnDay} = win.VildaDobAge, dni = ['2025-06-15', '2025-12-15', '2026-12-15'], widziane = {};
+    win.VildaGrowthHistory = okno({krypto: false, dodatki: {VildaGrowthMode: {pro: () => true, free: () => false}}}).win.VildaGrowthHistory;
+    for (let i = 0; i < 400; i += 1) {
+      const wizyty = dni.map((dzien, k) => { const m = ageOnDay(STARA, dzien) + (los(4) ? 0 : 3);
+        return measuredVisit('w' + k, dzien, {age: Math.floor(m / 12), ageMonths: m % 12, height: 134 + k * 6, weight: 34 + k * 6, dobISO: los(3) ? STARA : undefined, measuredAtISO: los(3) ? dzien : null}); });
+      const historia = [0, 1].map(k => { const {uid, ...reszta} = kopia(wizyty[k], {weight: 30.5 + k, ...(los(2) && {dateISO: dni[k]})});
+        if (!los(3)) reszta.ageMonths += 2;
+        return [{...reszta, visitId: 'w' + k}, {...reszta, uid: 'wl' + k, visitId: 'w' + k}, {...reszta, uid: 'obcy' + k}][los(3)]; });
+      const mode = los(2) ? 'browse' : 'edit', rows = [...wizyty].reverse();
+      wizyty[2].payload.advanced = {data: {measurements: historia}};
+      const stan = {mode, visitId: 'w2', date: dni[2], snapshotId: 'snapshot-w2', revision: 1};
+      const wybierz = (chart, choice = null) => win.VildaHomeVisitComparisonModel.select('A', rows, stan, wizyty[2].payload, null, null, choice, chart);
+      const zapisane = wybierz(null), nowe = wybierz(NOWA);
+      const klucz = m => [m.source, m.row.visitId, m.uid, m.height, m.weight, m.dateISO, m.index].join();
+      for (const m of nowe.measurements) {
+        const pair = wybierz(NOWA, m.id), dawny = zapisane.measurements.find(x => klucz(x) === klucz(m));
+        if (!pair.reference || !dawny || pair.birthDates.length === 0) continue;
+        const zDaty = pair.birthDates[0].recalculated;
+        widziane[m.source + zDaty] = 1;
+        expect(wiek(pair.reference), `${i} ${mode} ${klucz(m)}`).toBe(pair.measurement.ageMonths);
+        // Pewny dzień i pewna zmiana o 12 mies. po obu stronach albo po żadnej.
+        const przesuniete = [wiek(pair.reference) - dawny.ageMonths, wiek(pair.current) - wiek(zapisane.current)].map(x => x > 6);
+        expect(przesuniete, `${i} ${mode} ${klucz(m)}`).toEqual([zDaty, zDaty]);
+      }
+    }
+    expect(Object.keys(widziane).sort()).toEqual(['historyfalse', 'historytrue', 'visitfalse', 'visittrue']);
   });
   it('obcy pomiar bez dnia o tych samych liczbach zostaje przy swoim wieku', () => {
     const przed = measuredVisit('w1', '2026-06-20', {age: 11, ageMonths: 0, height: 143, weight: 43, dobISO: undefined, measuredAtISO: undefined});
