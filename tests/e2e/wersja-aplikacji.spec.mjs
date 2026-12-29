@@ -72,6 +72,7 @@ testBezSW.describe('P-WERSJA-APLIKACJI: SW zablokowany', () => {
   testBezSW.use({ serviceWorkers: 'block' });
 
   testBezSW('(1) gość: „nieustalona” na ustawienia.html i w ramce powłoki; linia poza akordeonami', async ({ page, context }) => {
+    await regulamin(page);
     await page.goto('/ustawienia.html', { waitUntil: 'load' });
     await gosc(page);
     const linia = page.locator('#settingsAppVersion');
