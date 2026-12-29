@@ -265,7 +265,7 @@ html.vilda-nowe-wejscie .vilda-wejscie-wybor:hover {
 }
 
 html.vilda-nowe-wejscie .vilda-wejscie-wybor:focus-visible {
-  outline: 3px solid #337db9;
+  outline: var(--border-pro) solid #337db9;
   outline-offset: 2px;
 }
 
