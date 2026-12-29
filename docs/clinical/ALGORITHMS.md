@@ -23357,6 +23357,46 @@ Porównanie przed i po na 15 312 przypadkach (obie płcie, 0,5–90 lat, 11 wart
 **Wpływ kliniczny.** Lekarz nie zobaczy już zapotrzebowania niższego o 15% od tego, na którym oparto plan. Ostrzeżenie
 o szybkim spadku masy zostaje. Do decyzji właściciela: brzmienie nowego banera.
 
+## Baner ryzyka podaje rzeczywisty spadek masy i czas (P-BANER-RZECZYWISTY-SPADEK, 2026-12-29)
+
+**Decyzja właściciela (2026-12-29).** Ostrzeżenie zostaje, ale baner ma podawać rzeczywisty spadek masy i czas. Dotąd
+powód brzmiał „Szybka utrata masy ≥ 20% w 6 mies.”, także gdy dziecko straciło 11% w 2 miesiące. Moduł przelicza tempo
+między dwoma ostatnimi pomiarami na pół roku i na kwartał i dopiero ten wynik porównuje z progiem.
+
+**Zmiana (kliniczna: treść ostrzeżenia).** Tylko `vilda_anorexia_risk.js`, osoby od 6 do poniżej 18 lat oraz niemowlęta
+do 1. urodzin.
+
+| Warunek (bez zmian) | Dotąd | Teraz |
+|---|---|---|
+| ubytek przeliczony na pół roku ≥ 20% | „Szybka utrata masy ≥ 20% w 6 mies.” | „Szybka utrata masy: 11,3% w 2 miesiące.” |
+| ubytek przeliczony na kwartał 15–<20% albo ≥ 20% | dodatkowo „Ostry spadek masy 15–<20% w 3 mies.” albo „Ostry spadek masy ≥20% w 3 mies.” | to samo jedno zdanie co wyżej, raz; punkty do poziomu ostrzeżenia liczą się jak dotąd |
+
+- Ubytek [%] = (masa poprzednia − masa ostatnia) / masa poprzednia × 100, z jednym miejscem po przecinku, jak w innych
+  powodach. Pomiary i odstęp są te same, z których moduł liczy tempo (najbliższy pomiar co najmniej 14 dni wcześniej).
+- Czas: pełne miesiące (30,44 dnia). Poniżej miesiąca w dniach. Do 3 miesięcy także w dniach, jeśli odstęp różni się od
+  pełnej liczby miesięcy o więcej niż 3 dni (np. 46 dni).
+- Dwa pomiary z tego samego miesiąca wieku: moduł liczy tempo jak dla 1 dnia, ale prawdziwego odstępu nie zna. Tekst
+  mówi wtedy „między dwoma ostatnimi pomiarami”, bez okresu.
+- Bez zmian: powody, które podają samo tempo („> 1 kg/tydz.”, „1,3%/tydz. lub 5,6%/mies.”), teksty dzieci od 1 do
+  poniżej 6 lat (P-RYZYKO-MALE-DZIECI), wszystkie progi, poziom i kolor, decyzja o korekcie × 0,85 i kalorie.
+
+**Źródło.** Bez nowego źródła medycznego: progi i wzory się nie zmieniają.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne; `tests/unit/baner-rzeczywisty-spadek.test.mjs`):
+- chł. 10 l., 140 cm, 62 → 55 kg w 2 mies. → „Szybka utrata masy: 11,3% w 2 miesiące.”, czerwone (dotąd „≥ 20% w 6 mies.”
+  i „15–<20% w 3 mies.”);
+- ten sam, 62 → 50 kg w 5 mies. → „19,4% w 5 miesięcy”; 62 → 59 kg w miesiąc → „4,8% w 1 miesiąc”;
+- ten sam, 62 → 60 kg w pół miesiąca → „3,2% w 15 dni”;
+- ten sam, 62 → 61 kg w tym samym miesiącu wieku → „1,6% między dwoma ostatnimi pomiarami”;
+- próg: 100 → 93,34 kg w 2 mies. bez tego powodu, 100 → 93,33 kg z nim (jak dotąd).
+
+Porównanie przed i po na 95 040 przypadkach (obie płcie, 6 mies.–80 lat, 11 wartości BMI, 10 zmian masy, 8 odstępów,
+3 wartości spożycia): 0 różnic w wykryciu ryzyka, poziomie, pozostałych powodach, zapotrzebowaniu, dietach i korekcie.
+Tekst zmienił się w 15 378 przypadkach, w 11 286 z nich dwa zdania zastąpiło jedno. Zdanie o nadzorze w zaleceniach
+rozpoznaje powód po słowie „utrata” i nadal pisze „szybka utrata masy ciała”.
+
+**Wpływ kliniczny.** Lekarz widzi zmierzony ubytek zamiast prognozy na pół roku. Czułość ostrzeżenia bez zmian.
+
 ## Audyt zaleceń dietetycznych — rata 2: bezpieczeństwo i teksty, bez obniżania kcal (P-DIETA-AUDYT2 rata 2, SW 1.1.126, 2026-09-30)
 
 **Zlecenie właściciela (2026-09-30).** Po przeglądzie części B audytu (rekomendacje dla progów B1–B9) właściciel zlecił

@@ -6,9 +6,9 @@ test.use({ serviceWorkers: 'block' });
 
 const norm = (t) => String(t || '').replace(/[\u00A0\u202F]/g, ' ').replace(/\s+/g, ' ').trim();
 
-for (const [opis, { sex, age, height, przed, teraz, korekta }] of Object.entries({
+for (const [opis, { sex, age, height, przed, teraz, korekta, spadek }] of Object.entries({
   'M 70 l., 85 → 80 kg': { sex: 'M', age: 70, height: 175, przed: 85, teraz: 80, korekta: false },
-  'M 10 l., 62 → 55 kg': { sex: 'M', age: 10, height: 140, przed: 62, teraz: 55, korekta: false },
+  'M 10 l., 62 → 55 kg': { sex: 'M', age: 10, height: 140, przed: 62, teraz: 55, korekta: false, spadek: 'Szybka utrata masy: 11,3% w 2 miesiące.' },
   'M 40 l., 81,2 → 76,2 kg': { sex: 'M', age: 40, height: 175, przed: 81.2, teraz: 76.2, korekta: true },
 })) test(`${opis}: baner zgodny z planem`, async ({ page }) => {
   test.setTimeout(120_000);
@@ -36,6 +36,9 @@ for (const [opis, { sex, age, height, przed, teraz, korekta }] of Object.entries
   for (const baner of (korekta ? [stan.wKarcie] : [stan.wPlanie, stan.wKarcie]).map(norm)) {
     expect(baner).toContain('Wykryto ryzyko zaburzeń odżywiania');
     expect(baner).toMatch(/spadek masy/);
+    // P-BANER-RZECZYWISTY-SPADEK: zmierzony ubytek i czas, nie „≥ 20% w 6 mies.” z przeliczenia tempa.
+    if (spadek) expect(baner).toContain(spadek);
+    expect(baner).not.toMatch(/w [36] mies\./);
     if (korekta) expect(baner).toMatch(/zastosowano korektę zapotrzebowania \(−15%\).*TEE przed: \d+ kcal\/d ➔ po: \d+ kcal\/d/);
     else {
       expect(baner).toContain('Zapotrzebowania energetycznego nie obniżono.');

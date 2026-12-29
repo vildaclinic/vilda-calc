@@ -29,7 +29,7 @@ describe('baner ryzyka mówi to, co robi plan', () => {
     expect([plan.riskBezKorekty, spozycie.riskBezKorekty]).toEqual([true, true]);
     expect(plan.teeBaselineKcal).toBe(plan.teeRawKcal);
     if (utrzymanie) expect(Math.round(plan.teeBaselineKcal)).toBe(utrzymanie);
-    expect(baner).toBe(`Wykryto ryzyko zaburzeń odżywiania – oceń przyczynę. ${plan.risk.reasons.join(' ')} Zapotrzebowania energetycznego nie obniżono.`);
+    expect(baner).toBe(`Wykryto ryzyko zaburzeń odżywiania – oceń przyczynę. ${tekst(plan.risk.reasons.join(' '))} Zapotrzebowania energetycznego nie obniżono.`);
   });
 
   it.each([
