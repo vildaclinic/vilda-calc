@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyMeasurementRemovedVaultDelta, restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
 import { freeJakNaAudyt } from '../support/free-jak-audyt.mjs';
-import { poprawWizyte } from '../support/popraw-wizyte.mjs';
+import { otworzZrodlo, poprawWizyte } from '../support/popraw-wizyte.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-USUNIETY (docs/clinical/ALGORITHMS.md, decyzja właściciela 2026-12-24): pomiar usunięty w drugim oknie po otwarciu formularza wracał po cichu
@@ -30,11 +30,11 @@ const usun = (row, current = false) => (v, id) => v.deleteMeasurementRow(id, tid
   current: current || undefined, intakeCopy: 'copy' }));
 const chwila = () => new Promise(resolve => { setTimeout(resolve, 5); });
 const wersja = poprawWizyte;
-async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy, bezOkna, sejf }) {
+async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy, bezOkna, sejf, zrodlo = plan === 'pro' }) {
   const d = await urzadzenie({ krypto: false, ...sejf }), { v } = d;
   d.win.VildaGrowthMode = mode(plan);
   const { patientId } = await v.savePatient(copy(zapis), { dedup: false });
-  const wczytane = (await v.getLatestSnapshot(patientId)).payload;
+  const wczytane = (await v.getLatestSnapshot(patientId)).payload, zrodloZ = zrodlo ? await otworzZrodlo(v, patientId) : null;
   if (drugie) await drugie(v, patientId);
   await chwila();
   const pytania = [];
@@ -45,7 +45,7 @@ async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja =
   });
   const payload = formularz(copy(wczytane));
   payload.visit = wizyta('2026-12-20');
-  const wynik = await v.savePatient(payload, { patientId, baselinePayload: baza(wczytane),
+  const wynik = await v.savePatient(payload, { patientId, baselinePayload: baza(wczytane), ...zrodloZ?.(payload),
     ...(bezOkna && { przyjeteZBazy: { patientId: null, wiersze: [], bezOkna } }) }).catch(error => error);
   const zapisane = (await v.getLatestSnapshot(patientId)).payload;
   return { v, patientId, pytania, wynik, zapisane, wiersze: widok(zapisane.advanced.data.measurements), spozycie: widok(zapisane.intake.history) };

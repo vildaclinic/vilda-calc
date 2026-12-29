@@ -9,7 +9,7 @@ import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-
 import { restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
-import { poprawWizyte } from '../support/popraw-wizyte.mjs';
+import { otworzZrodlo, poprawWizyte } from '../support/popraw-wizyte.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-WIEK-DZIEN (docs/clinical/ALGORITHMS.md, decyzje właściciela 2026-12-22 i 2026-12-23): okno „Ktoś inny zmienił
@@ -36,11 +36,11 @@ const klucz = row => `${row.ageMonths}|${row.height.toFixed(2)}|${row.weight.toF
 const widok = rows => rows.map(({ ageMonths, height, weight, dateISO }) => [ageMonths, height, weight, dateISO ?? null]);
 
 // Pierwsze okno wczytało kartę `zapis` i ma w formularzu `formularz(zapis)`. `drugie(v, id)` to praca w drugim oknie.
-async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy, bezOkna }) {
+async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy, bezOkna, zrodlo }) {
   const d = await urzadzenie({ krypto: false }), { v } = d;
   d.win.VildaGrowthMode = mode(plan);
   const { patientId } = await v.savePatient(copy(zapis), { dedup: false });
-  const wczytane = (await v.getLatestSnapshot(patientId)).payload;
+  const wczytane = (await v.getLatestSnapshot(patientId)).payload, zrodloZ = zrodlo ? await otworzZrodlo(v, patientId) : null;
   if (drugie) await drugie(v, patientId);
   // Dwa zapisy z tej samej milisekundy nie mają kolejności.
   await chwila();
@@ -48,7 +48,7 @@ async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja =
   v.setSaveConflictResolver(async pytanie => { pytania.push(pytanie.foreign); return decyzja; });
   const payload = formularz(copy(wczytane));
   payload.visit = wizyta('2026-12-20');
-  const wynik = await v.savePatient(payload, { patientId, baselinePayload: baza(wczytane),
+  const wynik = await v.savePatient(payload, { patientId, baselinePayload: baza(wczytane), ...zrodloZ?.(payload),
     ...(bezOkna && { przyjeteZBazy: { patientId: null, wiersze: [], bezOkna } }) }).catch(error => error);
   const zapisane = (await v.getLatestSnapshot(patientId)).payload;
   return { v, patientId, pytania, wynik, zapisane, wiersze: widok(zapisane.advanced.data.measurements),
@@ -413,7 +413,7 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
 
   it('pomiar dopisany i pomiar usunięty w drugim oknie nie udają poprawki', async () => {
     const row = wiersz(), nowy = wiersz({ uid: 'm-nowy', ageMonths: 150, ageYears: 12.5, height: 155, weight: 43 });
-    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: poprawWizyte(rows => { rows.splice(1, 1, nowy); }) });
+    const { pytania, wiersze } = await zapisz({ zrodlo: true, zapis: karta([inny, row]), drugie: poprawWizyte(rows => { rows.splice(1, 1, nowy); }) });
     // O usunięciu mówi P-BRAMA-USUNIETY: to osobna pozycja, a nie poprawka.
     expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany', 'usuniety']);
     expect(wiersze).toEqual(widok([inny, nowy]));
@@ -421,7 +421,7 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
 
   it('pomiar usunięty i inny pomiar z tego samego miesiąca dopisany w drugim oknie nie udają poprawki', async () => {
     const row = wiersz({ uid: UID }), nowy = wiersz({ uid: 'm-nowy', height: 159 });
-    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: poprawWizyte(rows => { rows.splice(1, 1, nowy); }) });
+    const { pytania, wiersze } = await zapisz({ zrodlo: true, zapis: karta([inny, row]), drugie: poprawWizyte(rows => { rows.splice(1, 1, nowy); }) });
     // O usunięciu mówi P-BRAMA-USUNIETY.
     expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual([['dodany', ...widok([nowy])], ['usuniety', ...widok([row])]]);
     expect(wiersze).toEqual(widok([inny, nowy]));
@@ -468,7 +468,7 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
     const poprawiony = { ...drugi, uid: 'm-drugi-fikcyjny', ageMonths: 150, ageYears: 12.5, ...(opisane && { dateISO: '2025-11-20' }) };
     const starszy = { ...row, uid: row.uid || 'm-pierwszy-fikcyjny', ageMonths: 156, ageYears: 13 };
     for (const tam of [[poprawiony], [poprawiony, starszy]]) {
-      const { pytania, wiersze } = await zapisz({ plan, zapis: karta([inny, row, drugi], [inny]), drugie: poprawWizyte(rows => { rows.splice(1, 2, ...tam); }),
+      const { pytania, wiersze } = await zapisz({ plan, zrodlo: plan === 'pro', zapis: karta([inny, row, drugi], [inny]), drugie: poprawWizyte(rows => { rows.splice(1, 2, ...tam); }),
         formularz: dane => { const rows = dane.advanced.data.measurements, i = rows.findIndex(item => item.height === 155);
           if (tutaj === 'usunięty tutaj') rows.splice(i, 1);
           else Object.assign(rows[i], poprawiony, { uid: rows[i].uid });

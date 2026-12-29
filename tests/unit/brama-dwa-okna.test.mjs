@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { applyMeasurementTwoWindowsVaultDelta, restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
 import { freeJakNaAudyt } from '../support/free-jak-audyt.mjs';
-import { poprawWizyte } from '../support/popraw-wizyte.mjs';
+import { otworzZrodlo, poprawWizyte } from '../support/popraw-wizyte.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-DWA-OKNA (docs/clinical/ALGORITHMS.md, decyzja właściciela 2026-12-24): ten sam pomiar poprawiono w formularzu
@@ -49,11 +49,11 @@ const wpisz = (zmiany, uid) => dane => {
   }
   return dane;
 };
-async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy, bezOkna, sejf }) {
+async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy, bezOkna, sejf, zrodlo }) {
   const d = await urzadzenie({ krypto: false, ...sejf }), { v } = d;
   d.win.VildaGrowthMode = mode(plan);
   const { patientId } = await v.savePatient(copy(zapis), { dedup: false });
-  const wczytane = (await v.getLatestSnapshot(patientId)).payload;
+  const wczytane = (await v.getLatestSnapshot(patientId)).payload, zrodloZ = zrodlo ? await otworzZrodlo(v, patientId) : null;
   if (drugie) await drugie(v, patientId);
   // Dwa zapisy z tej samej milisekundy nie mają kolejności.
   await chwila();
@@ -65,8 +65,11 @@ async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja =
   });
   const payload = formularz(copy(wczytane));
   payload.visit = wizyta('2026-12-20');
-  const zapiszPonownie = dane => v.savePatient(copy(dane), { patientId, baselinePayload: baza(wczytane),
-    ...(bezOkna && { przyjeteZBazy: { patientId: null, wiersze: [], bezOkna } }) }).catch(error => error);
+  const zapiszPonownie = dane => {
+    const zrodlowe = zrodloZ?.(dane);
+    return v.savePatient(copy(dane), { patientId, baselinePayload: baza(wczytane), ...zrodlowe,
+      ...(bezOkna && { przyjeteZBazy: { patientId: null, wiersze: [], bezOkna } }) }).catch(error => error);
+  };
   const wynik = await zapiszPonownie(payload), zapisane = (await v.getLatestSnapshot(patientId)).payload;
   return { v, patientId, payload, pytania, wynik, zapisane, zapiszPonownie, wiersze: widok(zapisane.advanced.data.measurements),
     spozycie: widok(zapisane.intake.history) };
@@ -197,7 +200,7 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
     ['wiek, a drugi pomiar poprawiony tutaj', { ageMonths: 152, ageYears: 152 / 12 }, { weight: 40 }],
   ])('dwa dawne pomiary z jednego miesiąca, jeden usunięty tutaj, a poprawiony tam: %s', async (_, tam, tutaj) => {
     const drugi = wiersz({ height: 151, weight: 39 }), row = wiersz(), poprawiony = { ...row, ...tam, uid: 'm-tam' };
-    const { pytania, wiersze } = await zapisz({ zapis: karta([drugi, row], [inny]), drugie: poprawWizyte(rows => { rows.splice(0, 2, poprawiony); }),
+    const { pytania, wiersze } = await zapisz({ zrodlo: true, zapis: karta([drugi, row], [inny]), drugie: poprawWizyte(rows => { rows.splice(0, 2, poprawiony); }),
       formularz: dane => { dane.advanced.data.measurements.splice(0, 2, { ...drugi, ...tutaj }); return dane; } });
     // Drugiego pomiaru w rekordzie już nie ma. Nieruszony tutaj na pewno usunięto (P-BRAMA-USUNIETY).
     const usuniety = !tutaj.weight;
@@ -215,12 +218,13 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
       expect(wiersze.map(String).sort()).toEqual(widok([inny, { ...row, ...tam }, { ...row, ...tutaj }]).map(String).sort());
     });
 
-  // Oba bez identyfikatora i bez dnia mają jeden klucz: miesiąc. Formularz nie znał pomiaru z bazy, więc jego wiersz to inny pomiar.
+  // Oba bez identyfikatora, bez dnia albo z tym samym dniem, mają jeden klucz. Formularz nie znał pomiaru z bazy, więc jego wiersz to inny pomiar.
   it.each([
     ['dopisany w formularzu', [inny], rows => { rows.push(wiersz({ height: 154, weight: 42 })); }],
+    ['dopisany w formularzu z tym samym dniem', [inny], rows => { rows.push(wiersz({ height: 154, weight: 42, dateISO: DZIEN })); }, { dateISO: DZIEN }],
     ['przesunięty w formularzu z innego miesiąca', [inny, wiersz({ ageMonths: 149, height: 154, weight: 42 })], rows => { Object.assign(rows[1], { ageMonths: 150, ageYears: 12.5 }); }],
-  ])('dwa różne dawne pomiary z jednego miesiąca, jeden %s, a drugi dopisany tam: pytanie i oba zostają', async (_, wczytane, tutaj) => {
-    const row = wiersz(), moj = wiersz({ height: 154, weight: 42 }), bez = rows => rows.map(String).sort();
+  ])('dwa różne dawne pomiary z jednego miesiąca, jeden %s, a drugi dopisany tam: pytanie i oba zostają', async (_, wczytane, tutaj, dzien = {}) => {
+    const row = wiersz(dzien), moj = wiersz({ height: 154, weight: 42, ...dzien }), bez = rows => rows.map(String).sort();
     const dane = { zapis: karta(wczytane, [inny]), formularz: item => { tutaj(item.advanced.data.measurements); return item; } };
     for (const dopisz of [poprawWizyte, wersja]) for (const decyzja of ['scal', 'nadpisz', 'bez okna']) {
       const { pytania, wiersze, zapisane, v, patientId } = await zapisz({ ...dane, decyzja, drugie: dopisz(rows => { rows.push(row); }) });

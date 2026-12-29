@@ -6,12 +6,14 @@ Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii 
 
 Najbardziej zewnętrzna warstwa łańcucha to `tools/measurement-removed-vault-delta.mjs`.
 Działa po P-BRAMA-DWA-OKNA i, jak ona, tylko w PRO. Jej baza ma SHA-256
-`cd5afc6c3c7ecfb890860e49d5d4eabbe7c10d8e1b1bb22a19d09f6932763b47`.
+`616dc2b0e63ce98cc6822066ea9599afcee0981f4e0f0e7e561a524e344e88fe`.
 `tools/session-restore-vault-delta.mjs` nakłada ją ostatnią i zdejmuje pierwszą.
 Czytelnym źródłem funkcji `MeasurementRemovedElsewhere`, `MeasurementRemoveAccepted` i ich
 pomocniczych, których używa brama zapisu P14 (`Bb6`), jest
 `tools/measurement-removed-vault.fragment.txt`. Podstawienia w `Bb6` i w `MeasurementStudyAccept`
 (badanie wieku kostnego znika z usuniętym pomiarem) są zapisane wprost w narzędziu.
+Bez `zrodloWizyty.snapshotId` (zapis poza nową wizytą w Gabinecie i w DocPro) `MeasurementRemovedElsewhere`
+niczego nie zgłasza.
 `MeasurementRemovedCertain` i `MeasurementDeleted` zostawiają tylko pewne usunięcia. Gdy najnowszy
 zapis nie jest źródłowym (ten sam `snapshotId`; sam `visitId` nie wystarcza), czytają wszystkie
 wizyty pacjenta (`Bpz_czytaj`, z kontrolą sesji).

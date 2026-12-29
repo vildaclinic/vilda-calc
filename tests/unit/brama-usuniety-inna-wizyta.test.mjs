@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { SEJF_Z_AUDYT, slad } from '../support/free-jak-audyt.mjs';
 import { dwaUrzadzenia, klon, koniec, zegar } from '../support/dwa-urzadzenia-wizyta.mjs';
 
@@ -20,7 +21,7 @@ async function wizyta(d, v, { dzien = '2026-09-20', mies = 9, zmien } = {}) {
 }
 // `przed`: co zrobiono na B, zanim otwarto tam formularz. `naA`: co zrobiono potem na A. Synchronizacja dopiero po otwarciu.
 // `bezZrodla`: „Zapisz dane” poza nową wizytą Gabinetu nie podaje sejfowi, z którego zapisu otwarto formularz.
-async function przebieg({ plan, v1, przed, naA, wB, odpowiedz = 'scal', zrodla, zeSladem, bezZrodla }) {
+async function przebieg({ plan, v1, przed, naA, wB, odpowiedz = 'scal', zrodla, zeSladem, bezZrodla, poSync }) {
   const d = await dwaUrzadzenia(v1, plan, zrodla);
   d.odpowiadaj(odpowiedz);
   let m = 0; const dalej = () => zegar(++m);
@@ -29,6 +30,7 @@ async function przebieg({ plan, v1, przed, naA, wB, odpowiedz = 'scal', zrodla, 
   if (bezZrodla) { delete nowa.opcje.zrodloWizyty; delete nowa.opcje.firstVisit; }
   dalej(); await naA(d, dalej);
   await d.sync(d.a, d.b);
+  if (poSync) { dalej(); await poSync(d); }
   wB?.(nowa.f);
   dalej(); await nowa.zapisz();
   const glowa = await d.glowa(d.b);
@@ -141,35 +143,84 @@ describe('P-BRAMA-USUNIETY • podobny pomiar nie dowodzi, z której wizyty pows
   });
 });
 
-// Bez wersji źródłowej ten sam identyfikator wizyty nie dowodzi, że to ten sam zapis. Usunięcie jest pewne, gdy rekord ma jeden zapis tej wizyty.
+// „Zapisz dane” poza nową wizytą Gabinetu nie podaje, z którego zapisu otwarto formularz. Sejf nie orzeka wtedy usunięcia, także gdy rekord ma jeden
+// zapis tej wizyty: ten właściwy mógł zniknąć (porządkowanie wersji, Kosz) albo nie dać się odczytać. Dotąd „Przyjmij dane z bazy” kasowało prawdziwy pomiar.
 describe('P-BRAMA-USUNIETY • zapis bez wersji źródłowej (poza nową wizytą Gabinetu)', () => {
-  const X = [120, 127, 24];
+  const X = [120, 127, 24], notatka = p => { p.user.notatka = 'fikcyjna'; };
+  const zapisZX = async d => (await d.b.getPatient(d.patientId)).snapshots.find(w => w.payload.advanced.data.measurements.some(r => r.ageMonths === 120));
   it.each(pola)('na A scalono drugą kartę, a pomiar %s dopisano na B: pomiar zostaje', async (_, uid) => {
     const x = await przebieg({ bezZrodla: true, przed: d => d.popraw(d.b, dopisz(uid)), naA: (d, dalej) => scalDruga(d, d.a, dalej) });
     expect(x).toEqual({ pytania: [['dodany', 134, 136.1, 28.7]], wiersze: [X, ...DWA, [134, 136.1, 28.7], V1] });
   });
   it.each(pola)('oba urządzenia zapisały ponownie tę samą wizytę, pomiar %s zna tylko B: pomiar zostaje bez pytania', async (_, uid) => {
-    const x = await przebieg({ bezZrodla: true, przed: d => zapiszPonownie(d, d.b, dopisz(uid)), naA: d => zapiszPonownie(d, d.a, p => { p.user.notatka = 'fikcyjna'; }) });
+    const x = await przebieg({ bezZrodla: true, przed: d => zapiszPonownie(d, d.b, dopisz(uid)), naA: d => zapiszPonownie(d, d.a, notatka) });
     expect(x).toEqual({ pytania: [], wiersze: [X, ...DWA, V1] });
   });
-  it.each([['w Karcie', wKarcie], ['w Karcie, a potem zapisano następną wizytę', async (d, dalej) => { await wKarcie(d); dalej(); await (await wizyta(d, d.a)).zapisz(); }]])(
-    'usunięty %s, jeden zapis wizyty: pytanie, a każdy przycisk robi to, co opisuje', async (_, naA) => {
-      expect(await przebieg({ bezZrodla: true, naA })).toEqual({ pytania: [['usuniety', 132, 134.9, 28]], wiersze: [DWA[0], V1] }); await koniec();
-      expect((await przebieg({ bezZrodla: true, naA, odpowiedz: 'nadpisz' })).wiersze).toEqual([...DWA, V1]);
-    });
-  // Granica: tak samo wyglądałby zapis z urządzenia, które tego pomiaru nie znało.
-  it('usunięty ponownym zapisem tej samej wizyty: wraca bez pytania', async () => {
-    expect(await przebieg({ bezZrodla: true, naA: d => zapiszPonownie(d, d.a, usun132) })).toEqual({ pytania: [], wiersze: [...DWA, V1] });
+
+  // Po zapisie z pomiarem nie ma śladu w wizytach pacjenta, a zostaje jeden zapis tej wizyty: z A, które pomiaru nie znało.
+  const znika = {
+    'automatyczne porządkowanie wersji': async d => {
+      loadBrowserScript('vilda_retention.js', d.B.win);
+      zegar(60 * 72); await d.b.pruneSnapshotsForPatient(d.patientId);
+    },
+    'przeniesienie do Kosza': async d => d.b.moveSnapshotToTrash(d.patientId, (await zapisZX(d)).snapshotId),
+    'usunięcie wersji': async d => d.b.deleteSnapshot(d.patientId, (await zapisZX(d)).snapshotId),
+  };
+  it.each(Object.keys(znika).flatMap(jak => pola.map(([nazwa, uid]) => [jak, nazwa, uid])))('zapis z pomiarem znika (%s), pomiar %s: zostaje bez pytania', async (jak, _, uid) => {
+    for (const zrodla of [undefined, SEJF_Z_AUDYT]) {
+      const d = await dwaUrzadzenia(undefined, 'pro', zrodla);
+      zegar(1); await zapiszPonownie(d, d.b, dopisz(uid));
+      zegar(2); const nowa = await wizyta(d, d.b), zeZrodlem = await wizyta(d, d.b); delete nowa.opcje.zrodloWizyty; delete nowa.opcje.firstVisit;
+      zegar(3); await zapiszPonownie(d, d.a, notatka);
+      zegar(4); await d.sync(d.a, d.b); await znika[jak](d);
+      // Pierwszy zapis tej wizyty, też bez pomiaru: porządkowanie zabrało go samo.
+      if ((await d.b.getPatient(d.patientId)).snapshots.length > 1) await d.b.deleteSnapshot(d.patientId, d.snapshotId);
+      const zostaly = (await d.b.getPatient(d.patientId)).snapshots;
+      expect([zostaly.length, wiersze(zostaly[0].payload)]).toEqual([1, DWA]);
+      zegar(60 * 73);
+      // Nowa wizyta w Gabinecie podaje źródło, którego już nie ma: odmowa, jak dotąd.
+      await expect(zeZrodlem.zapisz()).rejects.toMatchObject({ code: 'VISIT_REVISION_CHANGED' });
+      await nowa.zapisz();
+      expect([d.pytania.b, wiersze(await d.glowa(d.b))]).toEqual([[], [X, ...DWA, V1]]);
+      await koniec();
+    }
+  });
+
+  // Granica: usunięty pomiar wraca wtedy bez pytania zawsze, tak jak przed tą regułą.
+  it.each([['w Karcie', wKarcie], ['w Karcie, a potem zapisano następną wizytę', async (d, dalej) => { await wKarcie(d); dalej(); await (await wizyta(d, d.a)).zapisz(); }],
+    ['ponownym zapisem tej samej wizyty', d => zapiszPonownie(d, d.a, usun132)]])('usunięty %s: wraca bez pytania', async (_, naA) => {
+    expect(await przebieg({ bezZrodla: true, naA })).toEqual({ pytania: [], wiersze: [...DWA, V1] });
   });
   // Korekty tej samej wizyty z dwóch urządzeń czekają na porównanie. Pomiar z drugiej z nich nie jest usunięty.
   it.each([['bez następnej wizyty', false], ['z następną wizytą na A', true]])('nierozstrzygnięty konflikt korekt wizyty, %s: pomiar zostaje bez pytania', async (_, zNastepna) => {
     const dane = { przed: d => d.popraw(d.b, dopisz(UID)), naA: async (d, dalej) => {
-      await d.popraw(d.a, p => { p.user.notatka = 'fikcyjna'; }); dalej();
+      await d.popraw(d.a, notatka); dalej();
       if (zNastepna) await (await wizyta(d, d.a)).zapisz();
     } };
     expect(await przebieg({ ...dane, bezZrodla: true })).toEqual({ pytania: [], wiersze: [X, ...DWA, V1] }); await koniec();
     // Nowa wizyta w Gabinecie podaje źródło, więc sejf najpierw każe rozstrzygnąć konflikt.
     await expect(przebieg(dane)).rejects.toMatchObject({ code: 'VISIT_CORRECTION_CONFLICT' });
+  });
+});
+
+// Przypadek właściciela: formularz nowej wizyty otwarty na B, pomiar usunięty na A, synchronizacja, zapis na B.
+describe('P-BRAMA-USUNIETY • dwa urządzenia PRO, usunięcie w Karcie po otwarciu wizyty', () => {
+  it('pytanie, a każdy przycisk robi to, co opisuje', async () => {
+    const pytania = [['usuniety', 132, 134.9, 28]];
+    expect(await przebieg({ naA: wKarcie })).toEqual({ pytania, wiersze: [DWA[0], V1] }); await koniec();
+    expect(await przebieg({ naA: wKarcie, odpowiedz: 'nadpisz' })).toEqual({ pytania, wiersze: [...DWA, V1] }); await koniec();
+    await expect(przebieg({ naA: wKarcie, odpowiedz: 'anuluj' })).rejects.toMatchObject({ vildaSaveAborted: true });
+  });
+  // Granica: wybór wersji bez pomiaru w „Konflikcie korekt wizyty” to świadomy wybór lekarza, więc liczy się jako usunięcie.
+  it.each(pola)('konflikt korekt rozstrzygnięty na wersję bez pomiaru %s: okno pyta', async (_, uid) => {
+    const dane = { przed: d => d.popraw(d.b, dopisz(uid)), naA: d => d.popraw(d.a, p => { p.user.notatka = 'fikcyjna'; }), poSync: async d => {
+      const row = await d.ostatnia(d.b), wersja = klon(row.payload); expect(wersja._visitCorrection.alternatives.length).toBeGreaterThan(0);
+      delete wersja._visitCorrection; wersja.advanced.data.measurements = wersja.advanced.data.measurements.filter(r => r.ageMonths !== 120);
+      await d.b.updateSnapshotPayload(d.patientId, row.snapshotId, wersja, { expectedVisit: await d.oczekiwana(d.b, row, true) });
+    } };
+    const pytania = [['usuniety', 120, 127, 24]];
+    expect(await przebieg(dane)).toEqual({ pytania, wiersze: [...DWA, V1] }); await koniec();
+    expect(await przebieg({ ...dane, odpowiedz: 'nadpisz' })).toEqual({ pytania, wiersze: [[120, 127, 24], ...DWA, V1] });
   });
 });
 

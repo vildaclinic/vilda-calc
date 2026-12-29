@@ -477,8 +477,10 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     wizyta albo ta sama zapisana ponownie lub po „Scal pacjentów”): mógł powstać
     na urządzeniu, które tego pomiaru nie znało. Zapis źródłowy rozpoznawaj po
     jego własnym identyfikatorze, nie po identyfikatorze wizyty. Gdy formularz
-    źródła nie podaje, a rekord ma kilka zapisów tej wizyty albo
-    nierozstrzygnięty konflikt jej korekt, nie orzekaj usunięcia. Usunięcie jest
+    źródła nie podaje („Zapisz dane” poza nową wizytą), nigdy nie orzekaj
+    usunięcia, także gdy został jeden zapis tej wizyty: właściwy mogło zabrać
+    porządkowanie wersji albo Kosz. Nie orzekaj go też przy nierozstrzygniętym
+    konflikcie korekt wizyty. Usunięcie jest
     pewne tylko, gdy zapis źródłowy też go już nie ma i nie jest to jego
     poprawiony pomiar, albo gdy najnowsza wizyta powstała z wizyt, które miały
     go od pierwszego zapisu.

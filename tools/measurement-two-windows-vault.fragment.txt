@@ -147,7 +147,7 @@ function MeasurementMatch(row, z, F, single, rows, opened, form, since) {
   if (single && both.length === 1 && at(opened, both[0]).length === 1 && certain(both[0], F)) return {z:both[0], F};
   // Another measurement can hold the month the corrected one left, so the opened key alone does not show that it stayed.
   const stayed = was => rows.some(item => !MeasurementLosing(item, was, was, true));
-  // Without an identifier and a day the key is only the month: `F` is another measurement than the one saved elsewhere.
+  // Without an identifier the key is only the month (and the day, when both have it): `F` can be another measurement than the one saved elsewhere.
   const lost = MeasurementDifferences(row, F).length && (!row.uid || opened.some(was => proves(was) && !stayed(was) && MeasurementNear(row, was, opened)));
   return lost ? {added:true} : {z, F};
 }

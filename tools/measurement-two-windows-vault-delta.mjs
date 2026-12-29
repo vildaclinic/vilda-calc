@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 // elsewhere. Accepting takes from the record only the values changed there. Only in PRO:
 // one early branch in Bb6 (`pro`), and Free runs the code below it, unchanged.
 const base = '6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8';
-const integrated = 'cd5afc6c3c7ecfb890860e49d5d4eabbe7c10d8e1b1bb22a19d09f6932763b47';
+const integrated = '616dc2b0e63ce98cc6822066ea9599afcee0981f4e0f0e7e561a524e344e88fe';
 const marker = 'P-BRAMA-DWA-OKNA';
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const fragment = read('./measurement-two-windows-vault.fragment.txt');
