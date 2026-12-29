@@ -14945,7 +14945,7 @@ Przegląd sprawdził też wzrost rodziców w DocPro (druga przypadkowa zgodnoś�
 
 **Klasyfikacja:** zmiana kliniczna (AGENTS.md § 3). Zmienia hSDS i centyl wzrostu w jednym miesiącu życia.
 
-**Zasada.** Od 18;0 do ukończenia tego miesiąca wybór siatki działa tak jak w 17;11: zostaje siatka zapisana z wizytą albo wybrana ręcznie, a bez wyboru domyślna jest OLAF. Palczewska wymaga PRO, jak dotąd. Od 18;1 bez zmian: WHO. Granicę wyznaczają pełne miesiące z pól wieku. Miejsca zmiany: `isGrowthDataSourceAllowed` i `getDefaultGrowthDataSource` w `vilda_advanced_growth.js` oraz ich zapas w `app.js`. Pozostałe ekrany biorą źródło stamtąd.
+**Zasada.** Od 18;0 do ukończenia tego miesiąca wybór siatki działa tak jak w 17;11: zostaje siatka zapisana z wizytą albo wybrana ręcznie, a bez wyboru domyślna jest OLAF. Palczewska wymaga PRO, jak dotąd. Od 18;1 bez zmian: WHO. Granicę wyznaczają pełne miesiące z pól wieku. Miejsca zmiany: `isGrowthDataSourceAllowed` i `getDefaultGrowthDataSource` w `vilda_advanced_growth.js` oraz ich zapas w `app.js`. Start, Karta i DocPro biorą źródło stamtąd. Raport i epikryza mają od 18 lat własną, wcześniejszą regułę (OLAF); ta zmiana jej nie dotyczy.
 
 **Źródła, populacja, jednostki.** Dotychczasowe siatki P-SDS-1, bez nowych danych i bez ekstrapolacji: OLAF (Kułaga i wsp.) 36–216 mies., WHO 2007 do 216 mies. w tablicy wzrostu aplikacji, Palczewska do 222 mies. Obie płcie, wzrost w cm, wiek w miesiącach. Siatki zespołu Downa bez zmian.
 
@@ -14959,7 +14959,7 @@ Przegląd sprawdził też wzrost rodziców w DocPro (druga przypadkowa zgodnoś�
 | chłopiec 176 cm, OLAF | 49. centyl | 34. centyl (hSDS −0,42) |
 | chłopiec 163 cm, 18;1, dowolny wybór | WHO | bez zmian |
 
-**Wpływ kliniczny.** Niski wzrost w miesiącu 18. urodzin nie jest już łagodzony zmianą siatki, której lekarz nie wybrał. Razem z hSDS zmieniają się wielkości liczone z tego samego źródła: centyl wzrostu docelowego (rodzice 165 i 180 cm, OLAF: 65. → 52.) i SDS wzrostu w normach ciśnienia NHBPEP (chłopiec 163 cm: normy skurczowe niższe o ok. 1,8 mm Hg). Masa: WHO nie ma masy powyżej 10 lat, więc przy OLAF centyl jest ten sam (60 kg: 14.); przy Palczewskiej liczy się z niej (13.). Kategoria BMI od 216 mies. jest kategorią dorosłych i nie zależy od siatki.
+**Wpływ kliniczny.** Niski wzrost w miesiącu 18. urodzin nie jest już łagodzony zmianą siatki, której lekarz nie wybrał. Razem z hSDS zmieniają się wielkości liczone z tego samego źródła: centyl wzrostu docelowego (rodzice 165 i 180 cm, OLAF: 65. → 52.) i SDS wzrostu w normach ciśnienia NHBPEP (chłopiec 163 cm: normy skurczowe niższe o ok. 1,8 mm Hg). Masa: WHO nie ma masy powyżej 10 lat, więc przy OLAF centyl jest ten sam (60 kg: 14.); przy Palczewskiej liczy się z niej (13.). Kategoria BMI od 216 mies. jest kategorią dorosłych i nie zależy od siatki. Na koncie Free chłopiec 18;0 ze wzrostem 163 cm dostaje teraz to samo zalecenie co w 17;11 („Wzrost poniżej 3 centyla – skonsultuj dziecko z endokrynologiem dziecięcym”), bo centyl spada z 4. do <1.
 
 **Ograniczenia.** Wizyty z wieku 18;0 zapisane wcześniej z WHO zachowują WHO, bo nie da się odróżnić wyboru lekarza od przełączenia. Brak migracji. Rysowanie siatek centylowych pozostaje dostępne poniżej 18;0; zmienia się tylko nazwa siatki przy nieaktywnym przycisku. Wpis nie stanowi walidacji norm.
 
