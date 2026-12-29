@@ -179,6 +179,34 @@ test('Gabinet: ta sama masa wpisana w obu oknach nie daje pytania i nie dubluje 
   expect(wynik.spozycie.map(row => row.slice(0, 3))).toEqual([[150, 155, 44]]);
 });
 
+// Dzień dopisany w drugim oknie wskazuje 12 lat 6 mies., a tutaj wiek poprawiono na 12 lat. Decyduje lekarz.
+for (const [opis, row] of [['z identyfikatorem', { ...POMIAR, uid: 'm-fikc-150' }], ['bez identyfikatora', POMIAR]]) {
+  test(`Gabinet: wiek pomiaru ${opis} poprawiony tutaj, a w drugim oknie dopisany dzień – pytanie i trzy odpowiedzi`, async ({ page, context }) => {
+    const { start, id, visitId, okno } = await nowaWizyta(page, row);
+    await wGabinecie(start, [[12, 6, { 1: '0' }]]);
+    await wDrugimOknie(page, context, start, popraw(id, [150, 155, 43], { dateISO: '2025-12-17' }));
+    const wBazie = await glowa(start, id), wymiary = 'wzrost 155 cm, masa 43 kg', dzien = 'dzień pomiaru 17.12.2025';
+    expect(wBazie.wzrastanie).toEqual([[150, 155, 43, '2025-12-17']]);
+    const pytanie = tekst({ baza: `wiek 12 lat 6 mies., ${wymiary}, ${dzien}`, formularz: `wiek 12 lat, ${wymiary}, bez dnia pomiaru`,
+      przyjete: `wiek 12 lat, ${wymiary}, ${dzien}` });
+    await zapisz(page);
+    await expect(okno.locator('li')).toHaveText([pytanie], { timeout: 60_000 });
+    await wybierz(okno, 'Anuluj zapis');
+    await expect.poll(async () => (await stan(start, id)).busy).toBe(false);
+    expect(await glowa(start, id)).toEqual(wBazie);
+    await zapisz(page);
+    await expect(okno.locator('li')).toHaveText([pytanie], { timeout: 60_000 });
+    // Jeden układ kończy się wersją z formularza, drugi przyjęciem dnia z bazy.
+    await wybierz(okno, row.uid ? 'Zapisz to, co w formularzu' : 'Przyjmij dane z bazy');
+    const wynik = [[144, 155, 43, row.uid ? null : '2025-12-17'], OSTATNI];
+    expect((await zapisana(start, id, visitId, 0)).wzrastanie).toEqual(wynik);
+    await fillMeasurement(start, { height: '160.4', weight: '47.8' });
+    await zapisz(page);
+    expect((await zapisana(start, id, visitId, 1)).wzrastanie).toEqual(wynik);
+    await expect(okno).toHaveCount(0);
+  });
+}
+
 async function docProWizyta(page) {
   await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').click();
   const docpro = await shellFrame(page, 'DocPro');

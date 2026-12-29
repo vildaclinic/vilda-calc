@@ -1954,15 +1954,22 @@ function MeasurementLosing(head, base, saved, since) {
 function MeasurementOwnChange(form, base) {
   return MeasurementDifferences(form, base).length > 0 || BbaLata(form) !== BbaLata(base);
 }
-// The row the form was opened with, kept beside an item of the question. The window never gets it.
+// The row the form was opened with (`was`) and the one of the record (`head`), kept beside an item of the question.
+// The window never gets them.
 const MeasurementOpened = Symbol('opened measurement');
 // Two rows of the form can share the key: this is the one the question named.
 const MeasurementReplaced = Symbol('replaced measurement');
 // Without an answer from the doctor a value changed here stays, as before. The others still come from the record.
+// Without a shared identifier the row of the record can be another measurement of that month. Only the doctor can
+// tell, so then both stay: never one row with values of two measurements.
 function MeasurementUnanswered(items) {
   return items.filter(item => {
-    const was = item[MeasurementOpened], form = item.wZapisie;
-    if (!was) return true;
+    if (!item[MeasurementOpened]) return true;
+    const {was, head} = item[MeasurementOpened], form = item.wZapisie;
+    if ((!was.uid || was.uid !== head.uid) && [was, form].every(row => MeasurementDifferences(head, row).length)) {
+      Object.assign(item, {rodzaj:'dodany', pomiar:head.uid && head.uid === form.uid ? MeasurementOwnUid(head) : head});
+      return true;
+    }
     const own = MeasurementDifferences(form, was), row = {...item.pomiar};
     for (const key of ['height', 'weight']) if (own.includes(key)) row[key] = form[key];
     // The day from the record came with its age.
@@ -1984,10 +1991,14 @@ function MeasurementAt(list, row) {
   return list.filter(item => Bb7(item) === Bb7(row));
 }
 // An undated measurement can get a different day in each version. With new sizes in both, these can be two.
+// The identifier of a visit names the measurement of that visit. A correction never gives it to an older row. Only a
+// row with the day of that visit can be the same measurement, kept without its identifier.
 function MeasurementCertain(was, head, form, opened, rows, submitted) {
   const day = MeasurementRowDay, two = !MeasurementOwnUid(was).uid && !day(was) && day(head) && day(form) &&
     day(head) !== day(form) && !Bb4(head, was) && !Bb4(form, was);
-  return !two && MeasurementSame(was, head, form, opened, rows, submitted);
+  const visit = !MeasurementOwnUid(was).uid && String(head.uid).startsWith('m-visit-') &&
+    day(head) !== day(was) && !Bb4(head, was);
+  return !two && !visit && MeasurementSame(was, head, form, opened, rows, submitted);
 }
 // `row` can be the opened row `given` after a correction.
 function MeasurementFits(row, given) {
@@ -2095,8 +2106,8 @@ function MeasurementOtherChange(head, base, form, since, single, same, twice) {
   const noted = comment(form) !== comment(base) ? form : head;
   if (comment(noted) !== comment(row)) Object.assign(row, {arrowEnabled:noted.arrowEnabled, arrowComment:noted.arrowComment});
   if (head.uid || form.uid) row.uid = head.uid || form.uid;
-  // A day added to an undated measurement replaces nothing.
-  return {row, ask:undone.some(key => key !== 'day') || age === null || !!day(form) || !!day(base)};
+  // A day added to an undated measurement replaces nothing. With the age changed here it can contradict that age.
+  return {row, ask:undone.some(key => key !== 'day') || age === null || age !== tn(form) || !!day(form) || !!day(base)};
 }
 // What the save does with the row `head` of the record: null (nothing), `added` (the row comes as it is)
 // or `item` for the question. A `quiet` one needs no question.
@@ -2111,7 +2122,8 @@ function MeasurementQuestion(head, z, F, {payload, alone, rows, opened, submitte
   if (versions.former && MeasurementLosing(head, z, pomiar, proved)) return {added:true};
   if (!change && !bone) return null;
   return {quiet:change?.ask === false && !bone, item:{gdzie:'advanced', rodzaj:'zmieniony', pomiar, wZapisie:F, [MeasurementReplaced]:F,
-    ...(single && same && MeasurementOwnChange(F, z) && {wBazie:MeasurementStated(head, payload), [MeasurementOpened]:z})}};
+    ...(single && same && MeasurementOwnChange(F, z) && {wBazie:MeasurementStated(head, payload)}),
+    ...(single && same && !MeasurementUntouched(F, z) && {[MeasurementOpened]:{was:z, head}})}};
 }
 // A save without its form on screen (`bezOkna`, results from Jednostki lab.) cannot ask, and
 // that form would not take over the accepted values: its next save would undo them. Such a

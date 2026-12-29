@@ -20429,8 +20429,16 @@ dopisano gdzie indziej. Formularz nie znał pomiaru z bazy, więc to nie są dwi
 126,6 cm i 23,3 kg, gdzie indziej 10 lat, 127,7 cm i 24,4 kg. Dotąd drugi ginął bez pytania (na Free ginie nadal).
 Identyfikator nadany przy odczycie znaczy tu tyle, co jego brak i nie zostaje wspólny dla dwóch pomiarów.
 
+Identyfikator wizyty (`m-visit-…`) należy do jej własnego pomiaru i żadna poprawka nie nadaje go dawnemu wierszowi. Gdy
+w formularzu poprawiono dawny pomiar bez identyfikatora, a w bazie jest pomiar wizyty z tego samego miesiąca o innym
+wzroście lub masie, okno nazywa ten z bazy dopisanym, a po przyjęciu zostają oba. Wyjątek: dawny pomiar ma dzień tej
+wizyty. To może być jej własny pomiar zapisany kiedyś bez identyfikatora, więc zostaje jeden, jak przy zwykłej poprawce.
+
 **Bez odpowiedzi lekarza.** Gdy okno nie mogło się pokazać albo zgłosiło błąd, wzrost, masa, wiek i dzień zmienione
-w formularzu zostają. Z rekordu przychodzą tylko te wartości, których formularz nie zmienił, i pomiary dopisane.
+w formularzu zostają. Z rekordu przychodzą tylko te wartości, których formularz nie zmienił, i pomiary dopisane. Dotyczy
+to pomiaru ze wspólnym identyfikatorem. Dawny pomiar bez niego mógł być w bazie zastąpiony innym z tego samego miesiąca,
+więc bez odpowiedzi zostają oba, a wartości nie są łączone. Przykład: wczytane 127 cm i 24 kg, tutaj 127,3 cm, w bazie
+127 cm i 25,7 kg. Zostają 127,3 cm z 24 kg oraz 127 cm z 25,7 kg.
 
 **Kiedy nie ma pytania.**
 
@@ -20439,7 +20447,11 @@ w formularzu zostają. Z rekordu przychodzą tylko te wartości, których formul
   cm lub kg. Wieku nie różni mniej niż pełny miesiąc.
 - Wiek policzono na nowo z daty urodzenia, a gdzie indziej nikt go nie zmienił.
 - Zmieniono punkt GH albo tylko kopię w „Szacowanym spożyciu energii”: tych wartości okno nie porównuje.
-- Do pomiaru bez dnia dopisano gdzie indziej dzień, a formularz dnia nie ma. Dzień trafia do zapisu, jak dotąd.
+- Do pomiaru bez dnia dopisano gdzie indziej dzień, formularz dnia nie ma, a wieku tu nie zmieniono. Dzień trafia do
+  zapisu, jak dotąd. Gdy wiek tu zmieniono, okno pyta, bo dopisany dzień może mu przeczyć. Przykład: tutaj 12 lat 0 mies.,
+  gdzie indziej dzień, z którego wynika 12 lat 6 mies. „Zapisz to, co w formularzu” zostawia pomiar bez dnia, a „Przyjmij
+  dane z bazy” zostawia poprawiony wiek razem z tym dniem, co okno pokazuje. Gdy w dawnym pomiarze bez identyfikatora
+  zmieniono tutaj naraz wiek i wzrost lub masę, okno nazywa pomiar z bazy dopisanym i po przyjęciu zostają oba.
 - Najnowszy zapis to wcześniejsza wizyta zapisana przed otwarciem formularza. Może mieć starszą kopię pomiaru, więc
   wartość zmieniona także tutaj wygrywa, jak dotąd.
 - Po „Przyjmij dane z bazy” i po „Zapisz to, co w formularzu” następny zapis nie wraca do tej sprawy.
@@ -20480,7 +20492,9 @@ z formularza.”
 - Wiek kostny poprawiony inaczej w obu oknach: zostaje wartość z formularza bez pytania (P-WIEK-KOSTNY-ZAPIS). Gdy okno
   pyta o inną wartość tego pomiaru, pokazuje oba wieki kostne i ten, który zostanie.
 - O pomiar usunięty w drugim oknie okno nie pyta: wraca z zapisem formularza otwartego wcześniej, jak dotąd.
-- Pomiar usunięty w formularzu znika bez pytania, choćby gdzie indziej go poprawiono. Bez zmian.
+- Pomiar usunięty w formularzu znika bez pytania, choćby gdzie indziej go poprawiono. Wyjątek: dawny pomiar bez
+  identyfikatora, któremu poprawka nadała identyfikator albo inny wiek, okno nazywa dopisanym i po przyjęciu wraca.
+  Bez zmian.
 - DocPro: poprawka masy, wzrostu lub wieku pomiaru, który ma wspólny identyfikator z kopią w „Szacowanym spożyciu
   energii”, nadal kończy się odmową zapisu („Dane tego samego pomiaru różnią się…”), zanim okno zdąży zapytać. Nic nie
   ginie.
@@ -20489,15 +20503,27 @@ z formularza.”
 - Identyfikator powtórzony w jednym rekordzie nie wskazuje pomiaru, więc okno porównuje wiersze jak dotąd.
 - Pomiar bez identyfikatora, w którego miejsce wpisano tutaj inny z tego samego dnia i o tym samym wzroście albo masie,
   wygląda jak poprawiony. Okno pokazuje wtedy jeden pomiar z wartościami obu, a prawidłową odpowiedzią jest „Zapisz to,
-  co w formularzu”.
-- Dawny pomiar bez identyfikatora może zostać zastąpiony innym z tego samego miesiąca życia. Wystarczy, że pomiar
-  w formularzu był w nim od otwarcia, nie ma identyfikatora, a dnia nie ma albo ma ten sam, i że w rekordzie już go nie
+  co w formularzu”. Dzień dopisany gdzie indziej do usuniętego pomiaru bez dnia przechodzi wtedy na nowy bez pytania.
+  Przykład: zamiast 127 cm i 24 kg wpisano tutaj 127 cm i 25,1 kg, a tam do dawnego dopisano 20.06.2025. Nowy dostaje ten
+  dzień. Przed tą regułą go nie dostawał.
+- To samo w drugą stronę: dawny pomiar bez identyfikatora poprawiono tutaj, a w bazie jest zamiast niego inny z tego
+  samego miesiąca, o równym wzroście albo masie, który nie jest pomiarem wizyty z innego dnia. Sejf nie odróżni go od zwykłej poprawki,
+  po której ma zostać jeden pomiar (decyzja wyżej). Okno pokazuje obie wersje i wynik. Po „Przyjmij dane z bazy” zostaje
+  jeden pomiar. Przykład: wczytane 127 cm i 24 kg, w bazie 127 cm i 25,7 kg. Gdy tutaj poprawiono masę na 24,3 kg, zostaje
+  127 cm i 25,7 kg. Gdy tutaj poprawiono wzrost na 127,3 cm, zostaje 127,3 cm i 25,7 kg, czyli wartości z dwóch pomiarów.
+  Gdy to dwa pomiary, prawidłową odpowiedzią jest „Zapisz to, co w formularzu”; pomiar z bazy zostaje w historii wersji
+  i trzeba go dopisać. Przed tą regułą po przyjęciu zostawały oba, ale tak samo podwajała się każda zwykła poprawka.
+- Dawny pomiar bez identyfikatora, nieruszony w formularzu, może zostać zastąpiony innym z tego samego miesiąca życia.
+  Wystarczy, że pomiar w formularzu był w nim od otwarcia, nie ma identyfikatora, a dnia nie ma albo ma ten sam, i że w rekordzie już go nie
   ma. Pomiar z rekordu może mieć identyfikator i dzień, także gdy jest pomiarem innej wizyty. Okno pokazuje wtedy jedną
   pozycję „poprawiony gdzie indziej” z obiema wersjami. Po „Przyjmij dane z bazy” zostaje wersja z rekordu, a pomiar
-  z formularza znika z tej wizyty, choć nikt go nie usunął. Po „Zapisz to, co w formularzu” zostaje ten z formularza.
+  z formularza znika z tej wizyty, choć nikt go nie usunął. Tak samo jest, gdy okno nie dało odpowiedzi. Po „Zapisz to,
+  co w formularzu” zostaje ten z formularza.
   Przykład: w formularzu dawny pomiar 11 lat 8 mies., 133,33 cm, 27,77 kg; na drugim urządzeniu, które go nie znało,
   zapisano wizytę w tym samym miesiącu (139,4 cm, 31,1 kg), a potem następną. Tak samo jest po „Scal pacjentów”. Bez
-  zmian względem P-BRAMA-WIEK-DZIEN. Nowe wiersze dostają identyfikator, więc chodzi o dawne.
+  zmian względem P-BRAMA-WIEK-DZIEN, z jednym wyjątkiem: gdy w formularzu dopisano jeszcze inny pomiar bez identyfikatora
+  z tego miesiąca, dotąd pomiar z bazy ginął bez pytania, a teraz okno pyta. Nowe wiersze dostają identyfikator, więc
+  chodzi o dawne.
 - Kolejne zapisy i korekty wizyty, która jest już zapisana, mają własną kontrolę wersji i tej reguły nie używają.
 - Pacjent z punktem leczenia GH w tabeli: gdy ten sam pomiar poprawiono w obu oknach, a w formularzu usunięto też inny,
   po „Przyjmij dane z bazy” usunięty tutaj pomiar wraca. Dla pomiaru bez identyfikatora zostają wtedy także dwie wersje
@@ -20509,7 +20535,10 @@ z formularza.”
   karty docelowej bez okna, jak dotąd (P-LACZENIE-POMIAROW). Przy różnym wzroście, masie, wieku lub dniu zostają obie
   wersje pomiaru. Mogą zginąć bez pytania wiek kostny i komentarz zmienione w karcie docelowej, gdy ten sam pomiar bez
   wspólnego identyfikatora poprawiono też w formularzu. Zapis z formularza karty docelowej pyta według tej reguły.
-- Komentarz zmieniony tylko gdzie indziej, bez zmiany wzrostu, masy, wieku lub dnia, nie daje pytania. Bez zmian.
+- Komentarz zmieniony tylko gdzie indziej, bez zmiany wzrostu, masy, wieku lub dnia, nie daje pytania. Bez zmian. Wyjątek:
+  w dawnym pomiarze bez identyfikatora zmieniono tutaj naraz wiek i wzrost lub masę, a gdzie indziej sam komentarz albo sam
+  wiek kostny. Nie da się wtedy na pewno rozpoznać pomiaru, więc okno nazywa ten z bazy dopisanym, a po przyjęciu zostają
+  oba.
 
 **Razem z P-GH-KOREKTA-WIZYTY.** Poprawiony pomiar poprzedniej wizyty, który formularz zna tylko z punktu GH, ma w oknie
 opis „poprawiony gdzie indziej … — w formularzu, w punkcie leczenia GH: …”. Może stać obok pozycji „poprawiony w obu

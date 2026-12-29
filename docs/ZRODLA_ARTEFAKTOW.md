@@ -13,7 +13,8 @@ i używa go w trzech miejscach. Najważniejsze to wczesne `if(pro)`: PRO woła `
 a Free idzie dawnym, niezmienionym kodem pod nim. Osobnego kodu dla Free nie ma. Pilnuje tego `tests/unit/brama-free-jak-audyt.test.mjs`.
 Czytelnym źródłem jest `tools/measurement-two-windows-vault.fragment.txt`: `MeasurementVersions`
 wskazuje trzy wersje pomiaru (rekord, wczytana, formularz), a `MeasurementCertain` mówi, czy to na
-pewno jeden pomiar. `MeasurementUnanswered` pilnuje wartości lekarza, gdy okno nie dało odpowiedzi.
+pewno jeden pomiar. `MeasurementUnanswered` pilnuje wartości lekarza, gdy okno nie dało odpowiedzi: bez wspólnego
+identyfikatora zostawia oba pomiary.
 Fragment używa funkcji warstwy P-BRAMA-WIEK-DZIEN i żadnej nie zmienia. Podstawienia w `Bb6`
 i `MeasurementStudyAccept` (badanie idzie za wierszem, który okno nazwało) są zapisane wprost
 w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same

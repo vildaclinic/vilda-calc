@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyMeasurementTwoWindowsVaultDelta, restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
-import { freeJakNaAudyt } from '../support/free-jak-audyt.mjs';
+import { freeJakNaAudyt, SEJF_Z_AUDYT } from '../support/free-jak-audyt.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-DWA-OKNA (docs/clinical/ALGORITHMS.md, decyzja właściciela 2026-12-24): ten sam pomiar poprawiono w formularzu
@@ -477,6 +477,91 @@ describe('P-BRAMA-DWA-OKNA • bez odpowiedzi lekarza', () => {
     expect(Reflect.ownKeys(pytania[0][0]).sort()).toEqual(['gdzie', 'pomiar', 'rodzaj', 'wBazie', 'wZapisie']);
     const pytaj = Function('i', wytnijFunkcje(zrodlo('vilda_auth_ui.js'), 'Gh2') + '\nreturn Gh2')({ document: {} });
     expect(await pytaj({ foreign: [] })).toBeNull();
+  });
+});
+
+// Dzień dopisany gdzie indziej niczego nie zastępuje, ale przy wieku zmienionym tutaj może mu przeczyć: 12 lat 0 mies. i dzień,
+// z którego wynika 12 lat 6 mies. Decyduje lekarz. Na sejfie z audyt okno pytało tylko o pomiar z identyfikatorem.
+describe('P-BRAMA-DWA-OKNA • wiek poprawiony tutaj, a gdzie indziej dopisany sam dzień', () => {
+  const [bez, zDniem, dopisany] = [[144, 155, 43, null], [144, 155, 43, DZIEN], [150, 155, 43, DZIEN]];
+  it.each([
+    ['z identyfikatorem', { uid: UID }, undefined, zDniem, { scal: [zDniem], nadpisz: [bez], anuluj: [dopisany], 'bez okna': [zDniem] }],
+    // Bez wspólnego identyfikatora i bez odpowiedzi lekarza zostają oba.
+    ['bez identyfikatora', {}, undefined, zDniem, { scal: [zDniem], nadpisz: [bez], anuluj: [dopisany], 'bez okna': [bez, dopisany] }],
+    ['z identyfikatorem nadanym w formularzu', {}, 'm-tutaj', zDniem, { scal: [zDniem], nadpisz: [bez], anuluj: [dopisany], 'bez okna': [bez, dopisany] }],
+  ])('pomiar %s: okno pyta i każda odpowiedź działa', async (_, pola, nadany, przyjete, wyniki) => {
+    const row = wiersz(pola), dane = { zapis: karta([inny, row], [inny]), drugie: popraw(row, { dateISO: DZIEN }),
+      formularz: item => { Object.assign(item.advanced.data.measurements[1], { ageMonths: 144, ageYears: 12 }, nadany && { uid: nadany }); return item; } };
+    for (const [decyzja, zostaje] of Object.entries(wyniki)) {
+      const { pytania, wynik, wiersze } = await zapisz({ ...dane, decyzja });
+      expect([decyzja, wiersze]).toEqual([decyzja, [...widok([inny]), ...zostaje]]);
+      expect(wynik.vildaSaveAborted ?? false).toBe(decyzja === 'anuluj');
+      if (decyzja !== 'bez okna') {
+        expect(pytania.flat().map(item => widok([item.wBazie, item.wZapisie, item.pomiar]))).toEqual([[dopisany, bez, przyjete]]);
+      }
+      // Sejf z audyt: z identyfikatorem to samo, bez niego dzień z bazy ginął bez pytania.
+      if (nadany) continue;
+      const audyt = await zapisz({ ...dane, decyzja, sejf: { zrodla: SEJF_Z_AUDYT } });
+      if (pola.uid) expect([audyt.pytania.length, audyt.wiersze]).toEqual([pytania.length, wiersze]);
+      else expect([audyt.pytania, audyt.wiersze]).toEqual([[], [...widok([inny]), bez]]);
+    }
+  });
+});
+
+// Dawny pomiar bez identyfikatora poprawiono tutaj, a w bazie jest zamiast niego inny z tego samego miesiąca, o równym wzroście albo
+// masie. Wygląda to tak samo jak poprawka tego pomiaru, więc bez odpowiedzi lekarza zostają oba i nigdy jeden z wartościami obu.
+describe('P-BRAMA-DWA-OKNA • dawny pomiar bez identyfikatora i inny z tego samego miesiąca', () => {
+  const dawny = wiersz({ height: 127, weight: 24 }), sort = rows => rows.map(String).sort();
+  const uklad = (tam, tu, nadany, pola = {}) => ({ zapis: karta([inny, { ...dawny, ...pola }], [inny]),
+    drugie: wersja(rows => { rows.splice(1, 1, { ...dawny, ...pola, ...tam }); }),
+    formularz: item => { Object.assign(item.advanced.data.measurements[1], tu, nadany && { uid: nadany }); return item; } });
+  const UKLADY = [
+    ['masa tutaj, równy wzrost tam', { weight: 25.7 }, { weight: 24.3 }],
+    ['wzrost tutaj, równy wzrost tam', { weight: 25.7 }, { height: 127.3 }],
+    ['wzrost tutaj, równa masa tam', { height: 129 }, { height: 127.3 }],
+    ['masa tutaj, równa masa tam', { height: 129 }, { weight: 24.3 }],
+  ];
+  const PELNE = UKLADY.flatMap(([opis, tam, tu]) => [[undefined, {}], ['m-tutaj', {}], [undefined, { dateISO: DZIEN }]].map(([nadany, pola]) =>
+    [`${opis}${nadany ? ', identyfikator nadany w formularzu' : ''}${pola.dateISO ? ', z dniem' : ''}`, tam, tu, nadany, pola]));
+
+  it.each(PELNE)('bez odpowiedzi okna zostają oba, jak na audyt: %s', async (_, tam, tu, nadany, pola) => {
+    const oba = sort(widok([inny, { ...dawny, ...pola, ...tu }, { ...dawny, ...pola, ...tam }]));
+    for (const uid of ['m-inny-tam', undefined]) for (const decyzja of ['bez okna', 'błąd okna', null]) {
+      const dane = { ...uklad({ ...tam, uid }, tu, nadany, pola), decyzja };
+      const { v, patientId, pytania, zapisane, wiersze } = await zapisz(dane);
+      expect([uid, decyzja, sort(wiersze)]).toEqual([uid, decyzja, oba]);
+      // Następny zapis nie wraca do tej sprawy.
+      const ile = pytania.length; await chwila();
+      await v.savePatient({ ...copy(zapisane), lab: { TSH: [1, 2] } }, { patientId, baselinePayload: zapisane });
+      expect([pytania.length, sort(widok((await v.getLatestSnapshot(patientId)).payload.advanced.data.measurements))]).toEqual([ile, oba]);
+      if (uid) expect(sort((await zapisz({ ...dane, sejf: { zrodla: SEJF_Z_AUDYT } })).wiersze)).toEqual(oba);
+    }
+  });
+
+  // Identyfikator wizyty należy do jej własnego pomiaru. Poprawka nigdy nie nadaje go dawnemu wierszowi, więc to dwa pomiary, chyba że dawny
+  // ma dzień tej wizyty (brama-styk-punkt-gh).
+  it.each(PELNE)('pomiar innej wizyty: okno nazywa go dopisanym, a po przyjęciu zostają oba: %s', async (_, tam, tu, nadany, pola) => {
+    const zBazy = { ...tam, uid: 'm-visit-' + globalThis.crypto.randomUUID(), dateISO: '2025-12-29' }, moj = { ...dawny, ...pola, ...tu };
+    for (const decyzja of ['scal', 'nadpisz', 'bez okna']) {
+      const { pytania, wiersze } = await zapisz({ ...uklad(zBazy, tu, nadany, pola), decyzja });
+      if (decyzja !== 'bez okna') expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual([['dodany', ...widok([{ ...dawny, ...zBazy }])]]);
+      expect([decyzja, sort(wiersze)]).toEqual([decyzja, sort(widok([inny, moj, ...(decyzja === 'nadpisz' ? [] : [{ ...dawny, ...zBazy }])]))]);
+    }
+  });
+
+  // Granica: innego pomiaru z własnym identyfikatorem sejf nie odróżni od zwykłej poprawki, a ta ma zostawić jeden pomiar.
+  it('po „Przyjmij dane z bazy” zwykła poprawka zostawia jeden pomiar', async () => {
+    for (const [, tam, tu] of UKLADY) {
+      const { pytania, wiersze } = await zapisz({ ...uklad({}, tu), drugie: popraw(dawny, { ...tam, dateISO: DZIEN }) });
+      expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.wZapisie])])).toEqual([['zmieniony', ...widok([{ ...dawny, ...tu }])]]);
+      expect(wiersze).toEqual(widok([inny, { ...dawny, ...tu, ...tam, dateISO: DZIEN }]));
+    }
+  });
+
+  it('ten sam pomiar bez odpowiedzi nie jest podwójny, gdy w bazie różni się tylko wiekiem kostnym', async () => {
+    const { wiersze, zapisane } = await zapisz({ ...uklad({ boneAgeYears: 11 }, { weight: 24.3 }), decyzja: 'bez okna' });
+    expect(wiersze).toEqual(widok([inny, { ...dawny, weight: 24.3 }]));
+    expect(zapisane.advanced.data.measurements[1].boneAgeYears).toBe(11);
   });
 });
 
