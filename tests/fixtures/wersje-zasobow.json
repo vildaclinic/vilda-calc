@@ -704,8 +704,8 @@
   "sha256": "871d97635e725fc429a4ba21b3478d62661abb4f314455cb0ed2870017d90a5d"
  },
  "clcr_ui_workflow.js": {
-  "v": 51,
-  "sha256": "bd40208bfb9865437353676b08986e50bd1f7f528bb62cd66af0b0dcf4d7426e"
+  "v": 52,
+  "sha256": "669f7e6c948061d87edead67d454cad28edc8542b73c1e16cb08eefb4b87e89f"
  },
  "clcr_urate_creatinine.css": {
   "v": 1,
@@ -892,8 +892,8 @@
   "sha256": "555ca77dae012c28f79c6cd419963ab20f651a77ab20d04b49640b6fc4214abf"
  },
  "inline_kalkulator_klirens_07.js": {
-  "v": 41,
-  "sha256": "b18223e67a8242e64995c12e01e58754039e36898ef8eaede6e9a38eb0b1be00"
+  "v": 42,
+  "sha256": "a60c92a888552941854bb351798839d05d519a5cfb079cf42e18c5b49be98727"
  },
  "inline_kalkulator_klirens_08.js": {
   "v": 1,
@@ -1324,8 +1324,8 @@
   "sha256": "bc2176c0047be33a02e1c8ca17187c264870ffda4d063afcda62ee44e843943d"
  },
  "vilda_data_import_export.js": {
-  "v": 189,
-  "sha256": "a08e500b13d354fdf8755d386f578f3341f8c15023b33f8de3e42d6aeb528eb6"
+  "v": 190,
+  "sha256": "6b24457eb0b38023079e37dae2e925f87702724559e7bb33cba6f0598ec72479"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
