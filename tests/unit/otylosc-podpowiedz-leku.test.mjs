@@ -63,6 +63,18 @@ describe('zdanie o dawce z tego samego dnia', () => {
   ])('%s', async (_opis, lista, data, zdanie) => { expect(await okno(lista, data)).toBe(zdanie); });
 });
 
+it('„Popraw” wpisu bez leku w otwartej wizycie: okno też nie ma leku i poprawka go nie dodaje', async () => {
+  const lista = [p('2026-05-10', '', { type: 'start', drug: '' })], U = await urzadzenie('A'), w = await nowaWizyta(U, '2026-11-10', undefined, undefined, lista);
+  await dopisz(U, w.pid, { drug: '', dose: '' }, { ...w.wizyta, pomiar: true }, lista);
+  const k = await karta(U, w.pid, 'wizyta', w.wizyta, { lista0: lista, pomiar: { weight: 74.1, height: 163 } });
+  k.przycisk('Popraw', '2026-11-10').click();
+  expect(k.okno().querySelectorAll('.vdo-field').some((x) => x.textContent.startsWith('Lek—'))).toBe(true);
+  k.okno().dispatch('submit');
+  const ostatni = async () => D.zloz(await notatki(U, w.pid), lista).punkty.at(-1);
+  await vi.waitFor(async () => expect((await ostatni()).weight).toBe(74.1));
+  expect((await ostatni()).drug || '').toBe('');
+});
+
 describe('4a. z dnia otwartej wizyty jest już wpis z wyższą dawką — tabela z ALGORITHMS.md', () => {
   const w0 = {};
   loadBrowserScript('obesity_response_criteria.js', w0); loadBrowserScript('vilda_cykle_leczenia.js', w0);
