@@ -5664,6 +5664,7 @@
               fingerprint !== calculationFingerprint(committed.payload?.clcr, spec)) return;
         }
       }
+      if (!state.patientId && hasMeasurementInputs()) firstSpecimenCard = patientId;
       state.patientId = patientId;
       state.patientName = typeof detail.name === "string" ? detail.name : "";
       measurementBlocked = false;
@@ -5975,16 +5976,91 @@
   }
 
   const PATIENT_FACT_FIELDS = ["fullName", "age", "ageMonths", "ageDays", "neonatalTermStatus", "sex", "weight", "height", "ScrAssay", "creatinineState", "suspectedAKI", "CrCysStandardizationConfirmed", "CystatinCStandardization", "CystatinCAssayMethod", "spotKnownCKD", "spotDiureticUse", "stoneThiolTherapy", "stoneKnownCystinuria"];
-  function newMeasurement() {
+  // P-KLIRENS-INNA-OSOBA: a name, sex or age changed on another page can mean a
+  // correction or somebody else. Only the clinician knows whether the unsaved specimen
+  // still belongs here. Weight and height never raise the question. In an open patient
+  // card a changed age is a correction or a new visit date, so it does not either.
+  let specimenPerson = null, personQuestion = false;
+  // Card given to this unsaved, so far cardless specimen by a save on another page.
+  let firstSpecimenCard = null;
+  const personText = value => String(value ?? "").trim().replace(/\s+/g, " ");
+  const personMonths = person => personText(person.age) === "" && personText(person.ageMonths) === "" ? null
+    : Number(person.age || 0) * 12 + Number(person.ageMonths || 0);
+  function describePerson(person) {
+    const months = personMonths(person), years = Math.floor(months / 12), rest = months % 12;
+    return [personText(person.fullName), { M: "mężczyzna", F: "kobieta" }[person.sex],
+      months === null ? "" : [years || !rest ? years + " l." : "", rest ? rest + " mies." : ""].filter(Boolean).join(" ")]
+      .filter(Boolean).join(", ");
+  }
+  function forgetSpecimenPerson() { specimenPerson = null; personQuestion = false; firstSpecimenCard = null; }
+  // The renal draft still names the person for whom the specimen was entered, also
+  // after a page refresh. The form gets the newer person before the question.
+  function noteSpecimenPerson(previous) {
+    if (!previous) { forgetSpecimenPerson(); return; }
+    // Until answered, keep the person for whom the specimen was entered.
+    if (personQuestion) return;
+    // A field left empty for a while does not erase what it said before. The common
+    // draft writes an empty age as zero, so zero alone is not a changed age.
+    const base = { ...specimenPerson };
+    for (const key of ["fullName", "sex"]) if (personText(previous[key])) base[key] = personText(previous[key]);
+    if (personMonths(previous) || personMonths(base) === null) { base.age = previous.age; base.ageMonths = previous.ageMonths; }
+    specimenPerson = base;
+  }
+  function askAboutSpecimen() {
+    if (!specimenPerson) return;
+    if (!hasMeasurementInputs()) { forgetSpecimenPerson(); return; }
+    const now = Object.fromEntries(["fullName", "sex", "age", "ageMonths"].map(id => [id, doc.getElementById(id)?.value]));
+    const differs = key => !!personText(specimenPerson[key]) && !!personText(now[key]) &&
+      personText(specimenPerson[key]).toLowerCase() !== personText(now[key]).toLowerCase();
+    const before = personMonths(specimenPerson), after = personMonths(now);
+    const ageCounts = (sessionPatientId() ?? null) === firstSpecimenCard;
+    personQuestion = differs("fullName") || differs("sex") || ageCounts && before !== null && !!after && before !== after;
+    if (global.frameElement?.hidden || doc.documentElement.classList.contains("vilda-auth-locked")) return;
+    if (!personQuestion) { firstSpecimenCard = null; return; }
+    const clear = global.confirm("Zmieniono dane osoby. W „Klirensie” są wyniki badań wpisane wcześniej.\n\n" +
+      "Wcześniej: " + describePerson(specimenPerson) + "\nTeraz: " + describePerson(now) + "\n\n" +
+      "Czy wyczyścić te wyniki?\nOK – to inna osoba, wyczyść.\nAnuluj – to ta sama osoba, zostaw.");
+    forgetSpecimenPerson();
+    if (clear) newMeasurement({ newPerson: true });
+  }
+  // A guest has no main draft to restore: the common fields come alone, without the
+  // events used above. Read the person from the renal draft before it is written again.
+  function askGuestAboutSpecimen() {
+    if (global.VildaGuestMode !== true) return;
+    try {
+      const draft = global.VildaPersistence?.readClcrSession?.();
+      if (draft) noteSpecimenPerson({ ...draft.preservedInputs, ...draft.inputs });
+    } catch (_) { return; /* No readable draft: nothing to compare. */ }
+    setTimeout(askAboutSpecimen, 0);
+  }
+  // The common draft keeps its own copy of every field. Without this, a page refresh
+  // brings a cleared specimen back into the form.
+  function clearSharedSpecimenCopies(form) {
+    try {
+      // A change still waiting to be written carries the old copies. Write it first.
+      global.vildaPersistFlushNow?.({ force:true });
+      global.VildaPersistence?.updateShared?.((_shared, persisted) => {
+        const copies = persisted?.byId;
+        if (!copies || typeof copies !== "object") return;
+        form.querySelectorAll("input[id], select[id], textarea[id]").forEach(control => {
+          if (Object.hasOwn(copies, control.id) && control.type !== "radio")
+            copies[control.id] = control.type === "checkbox" ? !!control.checked : String(control.value ?? "");
+        });
+      }, { force:true });
+    } catch (_) { /* The renal draft above is already cleared. */ }
+  }
+
+  function newMeasurement(options) {
     closePatientCard();
     const formulaId = global.ClcrUiWorkflow?.state.activeFormulaId || doc?.getElementById("formulaPicker")?.value || "";
     const preserved = new Map();
     const form = doc?.getElementById("clcrForm");
     if (!form) return;
-    const keep = new Set(PATIENT_FACT_FIELDS);
+    const newPerson = options?.newPerson === true;
+    const keep = new Set(newPerson ? ["fullName", "age", "ageMonths", "sex", "weight", "height", "ScrAssay"] : PATIENT_FACT_FIELDS);
     // Therapy belongs to the existing patient, never to an unbound specimen
     // left behind after changing the selected patient.
-    if (!measurementBlocked) keep.add("tmpBurosumab");
+    if (!measurementBlocked && !newPerson) keep.add("tmpBurosumab");
     form.querySelectorAll("select[id]").forEach(control => {
       if (/unit/i.test(control.id) || /_entry_mode$/.test(control.id)) keep.add(control.id);
     });
@@ -6012,6 +6088,7 @@
     global.clcrCaptureVersionValues?.({ force:true, reason:"new-measurement" });
     global.clcrUpdate?.();
     global.clcrSaveSessionNow?.({ force:true, reason:"new-measurement" });
+    if (newPerson) clearSharedSpecimenCopies(form);
     refresh();
     const spec = global.ClcrUiWorkflow?.getCalculationFieldSpec?.(formulaId);
     const field = spec?.fields.find(item => !item.historicalContext && ["number", "text"].includes(item.type) && !/_entry_mode$/.test(item.id)) || spec?.fields.find(item => !item.historicalContext && item.unitFieldId);
@@ -6113,6 +6190,7 @@
     const id = sessionPatientId();
     if (id === undefined || id === state.patientId) return;
     if (!options.initial && hasMeasurementInputs()) {
+      if (!state.patientId) firstSpecimenCard = id;
       if (!measurementBlocked) blockedFromPatientId = state.patientId;
       measurementBlocked = true;
     }
@@ -6141,10 +6219,14 @@
       form?.addEventListener?.("change", rememberPendingInputOrigins);
       doc.addEventListener("vilda:patient-loaded", onPatientLoaded);
       doc.addEventListener("vilda:persist-restored", onSharedStateRestored);
+      doc.addEventListener("vilda:persist-restored", askGuestAboutSpecimen);
       // Powrót z innego panelu kończy odtwarzanie po zdarzeniu stanu
       // wspólnego. Dopiero wtedy ponownie sprawdź kartę i odśwież podpis.
       doc.addEventListener("vilda:main-session-restored", scheduleRefresh);
+      doc.addEventListener("vilda:main-session-restored", askAboutSpecimen);
       doc.addEventListener("vilda:initial-main-session-restore-settled", scheduleRefresh);
+      // A page opened again keeps its filled form and sends only this event.
+      doc.addEventListener("vilda:initial-main-session-restore-settled", askAboutSpecimen);
       doc.addEventListener("vilda:patient-load-presentation", scheduleRefresh);
       doc.addEventListener("vilda:auth-boot-settled", scheduleRefresh);
       // P-KLIRENS-WYCZYSC: „Wyczyść dane Klirensu” zostawia pacjenta i usuwa pomiar.
@@ -6225,7 +6307,7 @@
     buildPatientNotePayload, createSaveOperation, captureCalculationFields,
     notifyRecordChanged,
     getPatientSaveState, ensurePersistedPatient, notifyPatientRecordChanged,
-    hasUnsavedMeasurement, markRestoredPatientCalculation,
+    hasUnsavedMeasurement, markRestoredPatientCalculation, noteSpecimenPerson,
     buildSeriesFromNotes: buildSeriesFromNotes,
     readActiveSeries: readActiveSeries,
     readTmpGfrHistory,
