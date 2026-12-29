@@ -154,7 +154,7 @@ test('poprawka i usunięcie kopii wiersza w „Szacowanym spożyciu energii” �
   };
   await spozycie(async row => { await row.locator('input.intake-wt').fill('27'); await row.locator('input.intake-wt').blur(); });
   await wTabelach(frame, 96).toEqual({ wzrastanie: [wierszem(27)], spozycie: [PUNKTU, wierszem(27)] });
-  await spozycie(row => row.getByRole('button', { name: /Usuń|×/ }).first().click());
+  await spozycie(row => row.getByRole('button', { name: 'Usuń pomiar', exact: true }).click());
   await wTabelach(frame, 96).toEqual({ wzrastanie: [], spozycie: [PUNKTU] });
   await zakoncz(frame, id);
   expect(await wZapisie(frame, id, druga, 96)).toEqual({ wzrastanie: [], spozycie: [PUNKTU] });

@@ -101,7 +101,7 @@ async function zmienSpozycie(frame, wzrost, nowy) {
   const { dialog, wiersze } = await otworzSpozycie(frame);
   const nr = await wiersze.evaluateAll((lista, w) => lista.findIndex(r => r.querySelector('.intake-ht').value === w), String(wzrost));
   const wiersz = wiersze.nth(nr), pole = wiersz.locator('input.intake-ht');
-  if (nowy === null) await wiersz.getByRole('button', { name: /usuń/i }).click();
+  if (nowy === null) await wiersz.getByRole('button', { name: 'Usuń pomiar', exact: true }).click();
   else { await pole.fill(String(nowy)); await pole.blur(); }
   await zastosuj(dialog);
 }
