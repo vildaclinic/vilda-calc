@@ -17,7 +17,7 @@ it('wzrost poprzedniej wizyty: A poprawia 138 na 138,6; zapis nowej wizyty na B 
   expect((await d.wiersze(d.b))[1].payload.user.height).toBe(138.6);
 });
 
-it('punkt GH: A zmienia dawke 0,8 na 0,9, dopisuje wiek kostny punktu i nowy punkt; B zapisuje nowa wizyte bez pytania', async () => {
+it('punkt GH: A zmienia dawke 0,8 na 0,9, dopisuje wiek kostny punktu i nowy punkt; B zapisuje nowa wizyte: okno pyta o oba (P-GH-PUNKT-DWA-URZADZENIA)', async () => {
   const d = await dwaUrzadzenia();
   zegar(1); const nowa = await d.otworzNowa(d.b);
   zegar(2); await d.popraw(d.a, p => {
@@ -27,8 +27,8 @@ it('punkt GH: A zmienia dawke 0,8 na 0,9, dopisuje wiek kostny punktu i nowy pun
   await d.sync(d.a, d.b);
   zegar(3); await nowa.zapisz();
   const punkty = p => p.ghTherapyPoints.map(x => [x.id, x.dose, x.boneAge]);
-  expect(d.pytania.b).toEqual([]);
-  expect(punkty(await d.glowa(d.b))).toEqual([['gh-1', '0.8', null]]);
+  expect(d.pytania.b.map(p => p.map(x => [x.gdzie, x.rodzaj, x.pomiar.id]))).toEqual([[['ghTherapyPoints', 'zmieniony', 'gh-1'], ['ghTherapyPoints', 'dodany', 'gh-2']]]);
+  expect(punkty(await d.glowa(d.b))).toEqual([['gh-1', '0.9', 9.5], ['gh-2', '0.9', null]]);
   expect(punkty((await d.wiersze(d.b))[1].payload)).toEqual([['gh-1', '0.9', 9.5], ['gh-2', '0.9', null]]);
 });
 

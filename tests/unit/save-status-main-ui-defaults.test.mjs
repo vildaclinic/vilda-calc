@@ -107,7 +107,9 @@ describe('P-CHIP-NAWIGACJA — techniczne znaczniki treści i gwiazdki sejfu', (
     _visitCorrection: {version:1, ancestors:['a'.repeat(64)], alternatives:[], history:[]},
     _vildaVisitDraft: { base: '5'.repeat(32), copy: '6'.repeat(32) },
     _vildaClcrSource: { iv: 'test-iv', data: 'test-ciphertext' },
-    _contentAtISO: '2026-10-29T10:00:00.000Z' });
+    _contentAtISO: '2026-10-29T10:00:00.000Z',
+    // P-SLAD-USUNIECIA: ślad dopisuje sejf przy zapisie, formularz go nie zwraca.
+    removedMeasurements: [{ uid: 'm-fikcyjny', ageMonths: 132, height: 151, weight: 41, step: 1 }] });
   const metadataKeys = Object.keys(vaultMetadata());
 
   it.each(metadataKeys)('%s nie zmienia odcisku danych i pozostaje nietknięte w sesji', field => {
