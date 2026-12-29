@@ -314,6 +314,7 @@
 
       function message(className, content, retry) {
         resetViewportReserve();
+        closeLabDetails(false);
         clear(section);
         var box = add(section, 'div', 'vilda-lab-hist-state ' + className);
         add(box, 'p', '', content);
@@ -329,7 +330,6 @@
         var waiting = renewal();
         if ((waiting && !await waiting) || !current(gen)) return;
         resetViewportReserve();
-        closeLabDetails(false);
         section.setAttribute('aria-busy', 'true');
         if (!state.data) {
           clear(section);
@@ -379,6 +379,7 @@
           if (view.summary.missingNotes > 0 && !state.retried) { state.retried = true; schedule(); }
           state.data = { view: view, series: Array.isArray(results[0]) ? results[0] : [] };
           draw();
+          refreshLabDetails();
           if (pendingFocus) focusRequested();
           if (view.pending.length && typeof vault.listPatientNotesDueByDate === 'function') {
             var list = await Promise.resolve(vault.listPatientNotesDueByDate()).catch(function () { return []; });
@@ -498,11 +499,10 @@
 
       function openNote(noteId) {
         if (!instance.alive() || !noteId || !vault || typeof vault.getPatientNote !== 'function') return;
-        var gen = state.gen;
         Promise.resolve(vault.getPatientNote(noteId)).then(async function (note) {
           var waiting = renewal();
           if (waiting && !await waiting) return;
-          if (note && (!note.patientId || note.patientId === patientId) && current(gen) && !(typeof vault.isUnlocked === 'function' && !vault.isUnlocked())) openEditor({ note: note });
+          if (note && (!note.patientId || note.patientId === patientId) && instance.alive() && !(typeof vault.isUnlocked === 'function' && !vault.isUnlocked())) openEditor({ note: note });
         }).catch(function () { /* wpis zniknął — odświeżenie pokaże stan sejfu */ });
       }
       // „Usuń wpis” (decyzja właściciela 2026-11-11): wynik ma jedno miejsce pełnej treści, więc usuwa się go
@@ -510,11 +510,10 @@
       // (options.deleteNote — ta sama funkcja co „Usuń” w Notatkach); zakładka czyta wpis świeżo z sejfu.
       function removeNote(noteId, onCancelled) {
         if (!instance.alive() || !noteId || !vault || typeof vault.getPatientNote !== 'function' || typeof options.deleteNote !== 'function') return;
-        var gen = state.gen;
-        Promise.resolve(vault.getPatientNote(noteId)).then(async function (note) {
+        return Promise.resolve(vault.getPatientNote(noteId)).then(async function (note) {
           var waiting = renewal();
           if (waiting && !await waiting) return;
-          if (!note || (note.patientId && note.patientId !== patientId) || !current(gen) || (typeof vault.isUnlocked === 'function' && !vault.isUnlocked())) return false;
+          if (!note || (note.patientId && note.patientId !== patientId) || !instance.alive() || (typeof vault.isUnlocked === 'function' && !vault.isUnlocked())) return false;
           var deleted = await options.deleteNote({ note: note });
           waiting = renewal();
           if (waiting && !await waiting) return;
@@ -1124,7 +1123,73 @@
       function closeLabDetails(restoreFocus) {
         var previous = labDetails;
         labDetails = null; state.selected = null;
-        if (previous) { previous.shell.destroy({ restoreFocus: restoreFocus !== false }); if (previous.releasePresentation) previous.releasePresentation(); if (previous.host.parentNode) previous.host.parentNode.removeChild(previous.host); }
+        if (previous) { previous.shell.destroy({ restoreFocus: restoreFocus !== false }); if (previous.releasePresentation) previous.releasePresentation(); if (previous.host.parentNode) previous.host.parentNode.removeChild(previous.host);
+          // Po odświeżeniu listy fokus wraca na odpowiednik przycisku, z którego otwarto okno.
+          if (restoreFocus !== false && previous.anchorMoved && previous.anchor && previous.anchor.isConnected !== false) previous.anchor.focus({ preventScroll: true }); }
+      }
+      // P-BADANIA-OKNO: zmiana dowolnego wpisu pacjenta (zapis, synchronizacja) odświeża listę, ale nie zamyka
+      // okna szczegółów. Okno dostaje aktualne dane; znika dopiero, gdy jego wyniku już nie ma.
+      function detailSeries(shown) {
+        var all = [];
+        state.data.view.panels.forEach(function (panel) { all = all.concat(panel.series); });
+        if (state.data.view.clcr) all = all.concat(clcrSeries() || []);
+        function has(series) { return series.entries.some(function (entry) { return shown.noteIds.indexOf(entry.noteId) !== -1; }); }
+        // Wpis po zmianie nazwy badania należy do innej serii, ale to nadal ten sam wynik.
+        return all.filter(function (series) { return series.key === shown.key && has(series); })[0] || all.filter(has)[0] || null;
+      }
+      function detailSignature(series) {
+        try { return JSON.stringify(series); } catch (_) { return null; }
+      }
+      function detailPath(element, parent) {
+        var path = [];
+        for (var cursor = element; cursor && cursor !== parent; cursor = cursor.parentNode) {
+          if (!cursor.parentNode) return null;
+          path.unshift(Array.from(cursor.parentNode.children).indexOf(cursor));
+        }
+        return path;
+      }
+      function followPath(path, parent) {
+        return path && path.reduce(function (element, index) { return element && element.children[index]; }, parent) || null;
+      }
+      function moveAnchor(modal) {
+        var old = modal.anchor;
+        if (!old || old.isConnected !== false || typeof old.getAttribute !== 'function') return;
+        var noteId = old.getAttribute('data-note-id'), name = String(old.className || '').split(' ')[0];
+        if (!noteId || !name) return;
+        var next = Array.from(section.querySelectorAll('.' + name)).filter(function (element) { return element.getAttribute('data-note-id') === noteId; })[0];
+        if (next) { modal.anchor = next; modal.anchorMoved = true; }
+      }
+      function refreshLabDetails() {
+        var modal = labDetails;
+        if (!modal) return;
+        if (detailsHidden()) { closeLabDetails(false); return; }
+        var shown = modal.shown, series = shown && detailSeries(shown);
+        var entries = series ? series.entries.filter(function (entry) { return shown.noteIds.indexOf(entry.noteId) !== -1; }) : [];
+        if (!entries.length) { closeLabDetails(false); return; }
+        moveAnchor(modal);
+        // Bez zmiany danych treść zostaje nietknięta: trwające kliknięcie, zaznaczony tekst i fokus nie giną.
+        var signature = detailSignature(series);
+        if (signature !== null && signature === shown.signature) return;
+        var active = doc.activeElement, region = null, path = null;
+        [modal.body, modal.actions].forEach(function (part) { if (active && active !== part && part.contains(active)) { region = part; path = detailPath(active, part); } });
+        var top = modal.body.scrollTop, expanded = {};
+        Array.from(modal.body.querySelectorAll('details')).forEach(function (element) { expanded[element.className] = element.open === true; });
+        if (shown.group && entries.length > 1) openResultGroup(entries, series, modal.anchor);
+        else selectResult(entries[0], series, modal.anchor);
+        if (labDetails !== modal) return;
+        function restore() {
+          if (labDetails !== modal) return;
+          modal.body.scrollTop = top || 0;
+          var target = region && followPath(path, region) || region && modal.close;
+          if (target && typeof target.focus === 'function') target.focus({ preventScroll: true });
+        }
+        // Pełna ocena rysuje się dopiero po zdarzeniu „toggle”, więc położenie przywracamy także po nim.
+        Array.from(modal.body.querySelectorAll('details')).forEach(function (element) {
+          if (!expanded[element.className]) return;
+          element.addEventListener('toggle', restore, { once: true });
+          element.open = true;
+        });
+        restore();
       }
       function closeAllDetails(restoreFocus) {
         detailsRequest++;
@@ -1159,15 +1224,15 @@
         var body = add(layout, 'div', 'vilda-result-details-body');
         var actions = add(layout, 'footer', 'vilda-result-details-actions vilda-lab-hist-detail-actions');
         doc.body.appendChild(overlay);
-        var presentationCleanup = typeof options.onDialog === 'function' ? options.onDialog(dialog) : null;
-        function releasePresentation() { var cleanup = presentationCleanup; presentationCleanup = null; if (typeof cleanup === 'function') cleanup(); }
+        var modal = {}, presentationCleanup = typeof options.onDialog === 'function' ? options.onDialog(dialog) : null;
+        function releasePresentation() { if (modal.held) return; var cleanup = presentationCleanup; presentationCleanup = null; if (typeof cleanup === 'function') cleanup(); }
         var shell = helper.attach(dialog, { context: section, onClose: function () {
           releasePresentation();
           if (labDetails && labDetails.host === overlay) { labDetails = null; state.selected = null; }
           if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
         } });
         dialog.addEventListener('cancel', function (event) { event.preventDefault(); if (instance.alive()) closeResult(); });
-        labDetails = { host: overlay, dialog: dialog, shell: shell, body: body, actions: actions, layout: layout, title: title, kicker: kicker, close: close, anchor: null, releasePresentation: releasePresentation };
+        modal = labDetails = { host: overlay, dialog: dialog, shell: shell, body: body, actions: actions, layout: layout, title: title, kicker: kicker, close: close, anchor: null, releasePresentation: releasePresentation };
         return labDetails;
       }
       function selectResult(entry, view, anchor) {
@@ -1180,6 +1245,7 @@
         clcrDetails = null;
         if (win && win.ClcrResultDetails && typeof win.ClcrResultDetails.close === 'function') win.ClcrResultDetails.close({ patientId: patientId, restoreFocus: false });
         state.selected = { noteId: entry.noteId, key: view.key };
+        modal.shown = { key: view.key, noteIds: [entry.noteId], signature: detailSignature(view) };
         modal.title.textContent = seriesLabel(view); modal.kicker.textContent = 'Wyniki lab.';
         clear(modal.body); clear(modal.actions); modal.actions.hidden = false; drawSelectedResult(modal.body);
         if (!state.selected) { closeLabDetails(false); return; }
@@ -1196,6 +1262,7 @@
         detailsRequest++;
         if (clcrDetails && clcrDetails.destroy) clcrDetails.destroy({ restoreFocus: false });
         clcrDetails = null; state.selected = null;
+        modal.shown = { key: view.key, noteIds: entries.map(function (entry) { return entry.noteId; }), group: true, signature: detailSignature(view) };
         if (win && win.ClcrResultDetails && typeof win.ClcrResultDetails.close === 'function') win.ClcrResultDetails.close({ patientId: patientId, restoreFocus: false });
         modal.title.textContent = 'Wybierz zapis'; modal.kicker.textContent = seriesLabel(view);
         clear(modal.body); clear(modal.actions); modal.actions.hidden = true;
@@ -1289,8 +1356,14 @@
             closeLabDetails(false); openNote(found.noteId);
           });
           if (canDelete) button(actions, 'vilda-lab-hist-link vilda-lab-hist-delete-result', 'Usuń wpis', function () {
-            var from = labDetails && labDetails.anchor; closeLabDetails(false);
-            removeNote(found.noteId, function () { if (instance.alive()) selectResult(found, view, from); });
+            // Karta odkłada przerysowanie, dopóki okno jest zgłoszone. Zwalniamy je po usunięciu, bo wymiana karty
+            // w trakcie przerwałaby usuwanie (P-BADANIA-OKNO).
+            var modal = labDetails, from = modal && modal.anchor;
+            if (modal) modal.held = true;
+            closeLabDetails(false);
+            Promise.resolve(removeNote(found.noteId, function () { if (instance.alive()) selectResult(found, view, from); })).then(function () {
+              if (modal) { modal.held = false; modal.releasePresentation(); }
+            });
           });
         }
         button(labDetails.actions, 'vilda-auth-btn vilda-auth-btn-small vilda-auth-btn-ghost', 'Zamknij', closeResult);
@@ -1314,9 +1387,8 @@
           if (found.norm && !found.normAccepted) add(sources, 'p', 'vilda-lab-hist-muted', 'Norma w oryginalnym wpisie: ' + found.norm);
           if (found.assessment && trend && typeof trend.assessments === 'function') {
             var drawn = false;
-            var detailsGen = state.gen;
             sources.addEventListener('toggle', function () {
-              if (!sources.open || drawn || !current(detailsGen) || !state.data || sources.isConnected === false
+              if (!sources.open || drawn || !instance.alive() || !state.data || sources.isConnected === false
                   || (typeof vault.isUnlocked === 'function' && !vault.isUnlocked())) return;
               drawn = true;
               var serie = rawSeries(view.key);
@@ -1546,7 +1618,7 @@
       };
     }
 
-    return Object.freeze({ version: '2.7.0', render: render, ensureReaderDependencies: ensureReaderDependencies, _internal: Object.freeze({ plural: plural, commentText: commentText, shortLabel: shortLabel, mergedNote: mergedNote }) });
+    return Object.freeze({ version: '2.8.0', render: render, ensureReaderDependencies: ensureReaderDependencies, _internal: Object.freeze({ plural: plural, commentText: commentText, shortLabel: shortLabel, mergedNote: mergedNote }) });
   }
 
   return createApi();
