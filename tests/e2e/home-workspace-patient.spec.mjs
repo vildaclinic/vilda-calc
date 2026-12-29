@@ -29,7 +29,7 @@ async function settled(frame) {
     && !window.VildaDataImportExport.isMainSessionRestorePending()
     && !window.VildaDobAge.restorePending());
 }
-async function setup(page, { shell = false, formerCard = false } = {}) {
+async function setup(page, { shell = false, formerCard = false, autoBackup = true } = {}) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol)
@@ -43,7 +43,7 @@ async function setup(page, { shell = false, formerCard = false } = {}) {
       Object.defineProperty(window, '__VILDA_HOME_GABINET_PREVIEW__', { value: false });
     });
   }
-  const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
+  const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true, autoBackup });
   if (formerCard) await loadPatient(fixture.frame, fixture.ids.a, 'restore');
   else await choosePatient(fixture.frame, fixture.patients.a.user.firstName);
   await settled(fixture.frame);
@@ -546,7 +546,8 @@ async function createActualAcrNote(page, patientId, payload) {
 }
 
 test('home patient: a genuinely saved Clcr result belongs to Badania while a plain Clcr-category note remains in Notes', async ({ page }) => {
-  const { id, patients } = await setup(page);
+  // In WebKit the automatic copy, downloaded two seconds after a patient is saved, can stop page.goto below for good.
+  const { id, patients } = await setup(page, { autoBackup: false });
   const saved = await createActualAcrNote(page, id, patients.a);
   const plain = await page.evaluate(async patientId => {
     const receipt = await window.VildaVault.savePatientNote({
