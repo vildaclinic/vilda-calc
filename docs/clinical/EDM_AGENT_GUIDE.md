@@ -473,6 +473,9 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     masę, dzień i licznik (nieparzysty: usunięty, parzysty: wrócił). Brak pomiaru bez śladu nie jest dowodem
     usunięcia. Pole jest dodatkowe: starsze zapisy go nie mają i nadal się czytają.
     O usunięciu z zapisywanej wizyty rozstrzyga lekarz. Poprzednie wizyty bez zmian.
+49. **Punkt leczenia GH z innego urządzenia (29.12.2026, P-GH-PUNKT-DWA-URZADZENIA).** Dawka zmieniona albo punkt
+    dodany gdzie indziej nie znika z nowej wizyty bez wiedzy lekarza: wersję wybiera on w oknie przed zapisem.
+    Format zapisu i poprzednie wizyty bez zmian.
 
 ## 3. Reguły do brania pod uwagę
 

@@ -7379,6 +7379,52 @@ function conflictMeasurement(row, other) {
   const day = conflictDay(row);
   return Gh4(row, other) + (day ? ", dzień pomiaru " + day : conflictDay(other) ? ", bez dnia pomiaru" : "");
 }
+// P-GH-PUNKT-DWA-URZADZENIA: a growth hormone treatment point changed or added elsewhere. The dose is always named, the
+// other values only when they differ between the two versions.
+function conflictPoint(point, ...others) {
+  const number = value => value == null || value === "" ? null : Number(String(value).replace(",", "."));
+  const text = value => String(value).replace(".", ","), other = others[0], differs = key => !other || others.concat(point).some((row, _, all) => number(row[key]) !== number(all[0][key]));
+  // The amount given in a day or in a week. Older points have only the dose per kilogram.
+  const weekly = row => /tydz/i.test(row.doseUnit || ""), amount = row => {
+    const daily = number(row.doseAbs), kg = number(row.dose), weight = number(row.weight);
+    return daily !== null ? daily * (weekly(row) ? 7 : 1) : kg === null || weight === null ? null : kg * weight;
+  };
+  const doseOf = (row, exact) => {
+    const written = i.VildaGhDawka?.opisDawkiPunktu?.(row), kg = number(row.dose), given = amount(row);
+    if (!exact && written && written.dawka !== "—") return written.dawka + (written.naKg ? " (" + written.naKg + ")" : "");
+    if (kg === null) return "brak";
+    // The clearance page does not load the dose module.
+    const perKg = kg.toFixed(exact ? 5 : 3).replace(".", ",") + " " + (row.doseUnit || "mg/kg/d");
+    return given === null ? perKg : given.toFixed(exact ? 3 : 2).replace(".", ",") + (weekly(row) ? " mg/tydz" : " mg/d") + " (" + perKg + ")";
+  };
+  // Doses that differ less than the usual rounding shows are written in full.
+  const close = others.some(row => doseOf(row) === doseOf(point) && Math.abs((amount(row) ?? number(row.dose)) - (amount(point) ?? number(point.dose))) > 0.0005);
+  const dose = doseOf(point, close);
+  const kind = {start: "Włączenie leczenia", continue: "Kontynuacja leczenia", end: "Zakończenie leczenia"}[point.type] || "punkt leczenia";
+  const own = (key, label, unit) => !differs(key) ? [] : number(point[key]) !== null ? [label + " " + text(point[key]) + unit] : other ? ["bez: " + label] : [];
+  const days = number(point.igf1DaysSinceDose), igf = number(point.igf1) === null ? "bez: IGF-1" : "IGF-1 " + text(point.igf1) + (point.igf1Unit ? " " + point.igf1Unit : "") +
+    (days !== null ? ", " + text(days) + (days === 1 ? " dzień" : " dni") + " od dawki" : other && others.some(row => number(row.igf1DaysSinceDose) !== null) ? ", bez liczby dni od dawki" : "");
+  return [kind, "wiek " + Le((number(point.ageYears) || 0) * 12 + (number(point.ageMonths) || 0)), "dawka " + dose, ...(point.drug ? [point.drug] : []),
+    ...(point.program && (!other || others.some(row => row.program !== point.program)) ? ["program " + point.program] : []),
+    ...own("height", "wzrost", " cm"), ...own("weight", "masa", " kg"), ...own("boneAge", "wiek kostny", " l."),
+    ...((other ? ["igf1", "igf1DaysSinceDose"].some(differs) : number(point.igf1) !== null) || other && others.some(row => (row.igf1Unit || "") !== (point.igf1Unit || "")) ? [igf] : [])].join(", ");
+}
+function conflictPointDetails(item) {
+  // The form has another point in the same month of age: only one of the two can stay.
+  const {pomiar, wZapisie, punktWBazie, kolizja = []} = item, many = kolizja.length > 1;
+  const other = kolizja.map(({wFormularzu}, index) => "\nW formularzu " + (index ? "jest też punkt, z którym by się zbiegł" : "w tym samym miesiącu jest inny punkt") + ": " + conflictPoint(wFormularzu)).join("");
+  const accepted = kolizja.map(({wBazie}, index) => (many ? index ? " Drugi" : " Pierwszy z nich" : " Tamten") +
+    (wBazie ? " wróci do wersji z bazy: " + conflictPoint(wBazie) + "." : " zniknie.")).join("");
+  // The previous visit's measurement, seen in the form only through this point, was deleted elsewhere.
+  const lost = item.usunietyPomiar ? "\nNa innym urządzeniu usunięto pomiar poprzedniej wizyty: " + conflictMeasurement(item.usunietyPomiar) + ". Po „Przyjmij dane z bazy” zniknie także tutaj." : "";
+  if (!wZapisie) return conflictPoint(pomiar) + other +
+    "\nPo „Przyjmij dane z bazy” ten punkt zostanie." + accepted + "\nPo „Zapisz to, co w formularzu” nie będzie go w zapisanej wizycie." + lost;
+  // Another value of the same point was changed here: accepting keeps it, so the result is named in full.
+  const base = punktWBazie || pomiar;
+  return ["", "W bazie: " + conflictPoint(base, wZapisie), "W formularzu: " + conflictPoint(wZapisie, base) + other,
+    "Po „Przyjmij dane z bazy” zostanie" + (punktWBazie ? ": " + conflictPoint(pomiar, base, wZapisie) : " punkt z bazy.") + accepted,
+    "Po „Zapisz to, co w formularzu” zostanie punkt z formularza."].join("\n") + lost;
+}
 function conflictDetails(item) {
   const table = item?.gdzie === "growthBasic" ? " (wzrastanie, tryb podstawowy)" : " (wzrastanie, tryb zaawansowany)";
   // P-BRAMA-DWA-OKNA: corrected both here and elsewhere, so each button leaves another value.
@@ -7410,7 +7456,7 @@ function conflictDetails(item) {
 function conflictLines(items) {
   const lines = [], size = (row, key) => row?.[key] ?? null;
   const shift = item => conflictMonths(item.pomiar) - conflictMonths(item.wZapisie);
-  const aged = item => item?.rodzaj === "zmieniony" && Le(conflictMonths(item.pomiar)) !== Le(conflictMonths(item.wZapisie)) &&
+  const aged = item => item?.rodzaj === "zmieniony" && item.gdzie !== "ghTherapyPoints" && Le(conflictMonths(item.pomiar)) !== Le(conflictMonths(item.wZapisie)) &&
     conflictDay(item.pomiar) === conflictDay(item.wZapisie) &&
     ["height", "weight"].every(key => size(item.pomiar, key) === size(item.wZapisie, key)) && GhBa(item.pomiar) === GhBa(item.wZapisie);
   for (const table of new Set(items.map(item => item?.gdzie))) {
@@ -7444,7 +7490,7 @@ function Gh4(t,drugi){var a=t&&typeof t=="object"?t:{},n=[],r=Le(conflictMonths(
 // dochodzi, a pomiar POPRAWIONY gdzie indziej zastapi wersje z formularza — wiec przy
 // nim pokazujemy obie wartosci, zeby lekarz wiedzial, co komu ustepuje. Tak samo, gdy pomiar
 // pokazuje w formularzu tylko punkt GH z innym wiekiem kostnym (wPunkcie).
-function Gh1(t){return t?.wBazie?"poprawiony w obu miejscach "+conflictDetails(t):(t&&(t.rodzaj==="zmieniony"||t.punktWFormularzu||GhBa(t.wPunkcie)!==null)?"poprawiony":t?.rodzaj==="usuniety"?"usunięty":"dopisany")+" gdzie indziej: "+conflictDetails(t)}
+function Gh1(t){return t?.gdzie==="ghTherapyPoints"?"punkt leczenia GH "+(!t.wZapisie?"dodany gdzie indziej":t.wObu?"zmieniony w obu miejscach":"zmieniony gdzie indziej")+":"+(t.wZapisie?"":" ")+conflictPointDetails(t):t?.wBazie?"poprawiony w obu miejscach "+conflictDetails(t):(t&&(t.rodzaj==="zmieniony"||t.punktWFormularzu||GhBa(t.wPunkcie)!==null)?"poprawiony":t?.rodzaj==="usuniety"?"usunięty":"dopisany")+" gdzie indziej: "+conflictDetails(t)}
 /* P-BRAMA-WIEK-DZIEN: zapis wizyty rusza tez z okna nad formularzem (notatka, wynik, leczenie, zmiana pacjenta, zamykanie
    karty). Pytanie dolaczone do strony lezaloby pod takim oknem, wiec staje nad nim jako okno modalne (Gh_nad). Klawisze
    zostaja wtedy w pytaniu, bo edytor notatki sam lapie Tab i Escape; Escape znaczy tu „Anuluj zapis”. Zdarzenie
@@ -7469,7 +7515,7 @@ function Gh_nad(){
     return g;
   }catch{try{g&&g.remove()}catch{}return null}
 }
-function d(g){Gs_x&&(Gs_x(),Gs_x=null);try{i.removeEventListener("keydown",Gh_klawisz,!0)}catch{}if(l){try{l.parentNode&&l.parentNode.removeChild(l)}catch{}l=null;Gh_czeka(!1)}try{n.classList.remove("vilda-modal-alert-open")}catch{}a(g)}var c=e("ul",{class:"vilda-auth-conflict-list"},conflictLines(r).map(function(g){return e("li",{text:g,style:"white-space:pre-line"})})),w=e("button",{class:"vilda-auth-btn vilda-auth-btn-primary",type:"button",text:"Przyjmij dane z bazy",onclick:function(){d("scal")}}),S=e("button",{class:"vilda-auth-btn vilda-auth-btn-ghost",type:"button",text:"Zapisz to, co w formularzu",onclick:function(){d("nadpisz")}}),z=e("button",{class:"vilda-auth-btn vilda-auth-btn-ghost",type:"button",text:"Anuluj zapis",onclick:function(){d("anuluj")}}),F=e("div",{class:"vilda-auth-sheet vilda-auth-sheet-conflict",role:"alertdialog","aria-modal":"true","aria-label":"Kto\u015B inny zmieni\u0142 ten rekord po wczytaniu danych"},[e("h3",{class:"vilda-auth-sheet-title",text:"Kto\u015B inny zmieni\u0142 ten rekord po wczytaniu danych"}),e("p",{class:"vilda-auth-sheet-body",text:"Od chwili wczytania danych do formularza w rekordzie tego pacjenta "+(r.length===1?"pojawi\u0142a si\u0119 zmiana zapisana":"pojawi\u0142y si\u0119 zmiany zapisane")+" gdzie indziej \u2014 w innym oknie, na innym urz\u0105dzeniu albo przez synchronizacj\u0119"+(o?" (ostatni zapis: "+o+")":"")+". Zapis w obecnej postaci by "+(r.length===1?"j\u0105":"je")+" cofn\u0105\u0142."}),c,e("div",{class:"vilda-auth-password-warning"},[e("strong",{text:"Co robi\u0105 przyciski:"}),e("span",{text:" \u201EPrzyjmij dane z bazy\u201D \u2014 zapisuje formularz razem z tymi zmianami: dopisane pomiary dochodz\u0105, poprawione zast\u0119puj\u0105 wersj\u0119 z formularza"+(r.some(function(g){return g?.rodzaj==="usuniety"})?", usuni\u0119te znikaj\u0105":"")+". "+(r.some(function(g){return g.wBazie})?"Z pomiaru poprawionego w obu miejscach bierze z bazy tylko warto\u015B\u0107 zmienion\u0105 gdzie indziej; reszta zostaje z formularza. ":"")+"\u201EZapisz to, co w formularzu\u201D \u2014 zapisuje wy\u0142\u0105cznie zawarto\u015B\u0107 formularza; te zmiany znikn\u0105 z bie\u017C\u0105cej wersji rekordu (zostan\u0105 w historii wersji). \u201EAnuluj zapis\u201D \u2014 nie zmienia niczego."})]),e("div",{class:"vilda-auth-sheet-actions"},[w,S,z])]);l=e("div",{class:"vilda-auth-overlay vilda-auth-overlay-sheet"},[F]);n.appendChild(l);var Gh_o=Gh_nad();Gh_o&&(Gh_o.appendChild(l),l=Gh_o);Gh_czeka(!0);try{n.classList.add("vilda-modal-alert-open")}catch{}Gs_x=Gs_przyBlokadzie(function(){d("anuluj")});try{w.focus({preventScroll:!i.VildaGrowthMode?.free()})}catch{}})}
+function d(g){Gs_x&&(Gs_x(),Gs_x=null);try{i.removeEventListener("keydown",Gh_klawisz,!0)}catch{}if(l){try{l.parentNode&&l.parentNode.removeChild(l)}catch{}l=null;Gh_czeka(!1)}try{n.classList.remove("vilda-modal-alert-open")}catch{}a(g)}var c=e("ul",{class:"vilda-auth-conflict-list"},conflictLines(r).map(function(g){return e("li",{text:g,style:"white-space:pre-line"})})),w=e("button",{class:"vilda-auth-btn vilda-auth-btn-primary",type:"button",text:"Przyjmij dane z bazy",onclick:function(){d("scal")}}),S=e("button",{class:"vilda-auth-btn vilda-auth-btn-ghost",type:"button",text:"Zapisz to, co w formularzu",onclick:function(){d("nadpisz")}}),z=e("button",{class:"vilda-auth-btn vilda-auth-btn-ghost",type:"button",text:"Anuluj zapis",onclick:function(){d("anuluj")}}),F=e("div",{class:"vilda-auth-sheet vilda-auth-sheet-conflict",role:"alertdialog","aria-modal":"true","aria-label":"Kto\u015B inny zmieni\u0142 ten rekord po wczytaniu danych"},[e("h3",{class:"vilda-auth-sheet-title",text:"Kto\u015B inny zmieni\u0142 ten rekord po wczytaniu danych"}),e("p",{class:"vilda-auth-sheet-body",text:"Od chwili wczytania danych do formularza w rekordzie tego pacjenta "+(r.length===1?"pojawi\u0142a si\u0119 zmiana zapisana":"pojawi\u0142y si\u0119 zmiany zapisane")+" gdzie indziej \u2014 w innym oknie, na innym urz\u0105dzeniu albo przez synchronizacj\u0119"+(o?" (ostatni zapis: "+o+")":"")+". Zapis w obecnej postaci by "+(r.length===1?"j\u0105":"je")+" cofn\u0105\u0142."}),c,e("div",{class:"vilda-auth-password-warning"},[e("strong",{text:"Co robi\u0105 przyciski:"}),e("span",{text:" \u201EPrzyjmij dane z bazy\u201D \u2014 zapisuje formularz razem z tymi zmianami: dopisane pomiary dochodz\u0105, poprawione zast\u0119puj\u0105 wersj\u0119 z formularza"+(r.some(function(g){return g?.rodzaj==="usuniety"})?", usuni\u0119te znikaj\u0105":"")+(r.some(function(g){return g?.gdzie==="ghTherapyPoints"})?"; tak samo punkty leczenia GH":"")+". "+(r.some(function(g){return g.wBazie})?"Z pomiaru poprawionego w obu miejscach bierze z bazy tylko warto\u015B\u0107 zmienion\u0105 gdzie indziej; reszta zostaje z formularza. ":"")+"\u201EZapisz to, co w formularzu\u201D \u2014 zapisuje wy\u0142\u0105cznie zawarto\u015B\u0107 formularza; te zmiany znikn\u0105 z bie\u017C\u0105cej wersji rekordu (zostan\u0105 w historii wersji). \u201EAnuluj zapis\u201D \u2014 nie zmienia niczego."})]),e("div",{class:"vilda-auth-sheet-actions"},[w,S,z])]);l=e("div",{class:"vilda-auth-overlay vilda-auth-overlay-sheet"},[F]);n.appendChild(l);var Gh_o=Gh_nad();Gh_o&&(Gh_o.appendChild(l),l=Gh_o);Gh_czeka(!0);try{n.classList.add("vilda-modal-alert-open")}catch{}Gs_x=Gs_przyBlokadzie(function(){d("anuluj")});try{w.focus({preventScroll:!i.VildaGrowthMode?.free()})}catch{}})}
 /* P-TOZSAMOSC-PYTAJ (zlecenie wlasciciela 2026-09-14) — okno „Ktory to pacjent?".
  *
  * Sejf dopasowuje pacjenta po znormalizowanym nazwisku. Dwa ukladu zostawiaja go bez
