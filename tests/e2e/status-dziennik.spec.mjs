@@ -116,7 +116,6 @@ test.describe('Karta pacjenta — „Status” z masą z dziennika leczenia (kom
     await expect(okno).toBeVisible();
     await okno.locator('#vdoDate').fill('2026-11-12');
     await okno.locator('#vdoW').fill('73,4');
-    await okno.getByRole('radiogroup', { name: 'Kto zmierzył masę' }).getByRole('radio', { name: 'Pacjent' }).click();
     await okno.getByRole('button', { name: 'Zapisz wpis' }).click();
     await expect(okno).toBeHidden();
     await expect(widokKarty(page, 'wpisy')).toHaveText('Wpisy (3)');

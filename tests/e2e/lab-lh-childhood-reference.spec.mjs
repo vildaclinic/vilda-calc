@@ -4,6 +4,10 @@ import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { initializeStorage, setCurrentPatient, loadPatient } from '../support/male-e2-age.mjs';
 import { quickFill, quickSelect, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 import { odrzucSzkicGoscia } from '../support/zmiana-planu-okno.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // All people and vaults below are synthetic. The tests drive the real main
 // form, shared puberty observation, converter, assessment, chart and history.

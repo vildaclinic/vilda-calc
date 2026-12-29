@@ -1,6 +1,10 @@
 import { withKlirensPatient } from '../support/klirens-synthetic-patient.mjs';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // Wyłącznie fikcyjne dane. Sejf produkcyjny pozostaje zablokowany; test zapisu
 // używa adaptera w pamięci i rzeczywistych sanitizerów tekstu/notatki.

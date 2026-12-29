@@ -409,6 +409,22 @@ html.vilda-nowe-wejscie .vilda-wejscie-przerwa {
   text-align: center;
 }
 
+/* Baner drugiej karty (vilda_tab_guard.js) stoi u gory i zaslanialby karte profilu: tu schodzi na dol, a tresc ma pod nim zapas. */
+@media (max-width: 991.98px) {
+  html.vilda-nowe-wejscie.vilda-auth-locked #ww-tab-guard-banner {
+    top: auto;
+    right: var(--space-12px);
+    bottom: max(var(--space-12px), env(safe-area-inset-bottom));
+    left: var(--space-12px);
+    max-width: none;
+    transform: none;
+  }
+
+  html.vilda-nowe-wejscie:has(#ww-tab-guard-banner) .vilda-auth-overlay.vilda-wejscie {
+    padding-bottom: 220px;
+  }
+}
+
 @media (min-width: 992px) {
   html.vilda-nowe-wejscie .vilda-auth-overlay.vilda-wejscie {
     grid-template: "tresc obraz" 1fr "stopka stopka" auto / 460px minmax(0, 580px);

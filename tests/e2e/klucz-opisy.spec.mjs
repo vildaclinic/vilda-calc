@@ -196,6 +196,7 @@ test('kreator i pobrana kartka mówią, czego sam klucz nie zrobi', async ({ pag
   await page.getByPlaceholder('Twoje imię (np. dr Kowalska)').fill('dr Testowa');
   await page.getByPlaceholder('Hasło (min. 12 znaków, 3 z 4 typów)').fill('Kawa-Drzewo-7-las!');
   await page.getByPlaceholder('Powtórz hasło').fill('Kawa-Drzewo-7-las!');
+  await page.locator('#vilda-wejscie-zgoda').check();
   await page.getByRole('button', { name: 'Dalej', exact: true }).click();
   await expect(page.locator('.vilda-auth-subtitle')).toContainText('Sam klucz nie przywróci danych');
   await expect(page.locator('.vilda-auth-subtitle')).not.toContainText('jedyny sposób');

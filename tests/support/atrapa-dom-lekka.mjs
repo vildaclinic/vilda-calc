@@ -3,7 +3,7 @@
  * Repozytorium nie ma jsdom; ta atrapa daje tyle, ile potrzebują moduły rysujące drzewo elementów:
  * atrybuty, klasy, tekst, dzieci, zdarzenia (click z bąbelkowaniem do rodziców), isConnected względem
  * dokumentu, querySelector(All) dla prostych selektorów (.klasa, #id, tag, [atrybut], [atrybut="wartość"],
- * połączenia bez spacji, np. button.klasa[aria-pressed="true"]) i hidden. Dla modułów montowanych na
+ * :not(.klasa) i połączenia bez spacji, np. button.klasa[aria-pressed="true"]) i hidden. Dla modułów montowanych na
  * stronie: getElementById, insertBefore/nextSibling, createElementNS (SVG jako zwykłe elementy),
  * zdarzenia na dokumencie (addEventListener/dispatchEvent) i readyState „complete”.
  *
@@ -13,10 +13,11 @@
 function pasuje(element, selektor) {
   const tag = /^[a-z][a-z0-9-]*/i.exec(selektor);
   const reszta = selektor.slice(tag ? tag[0].length : 0);
-  const czesci = (tag ? [tag[0]] : []).concat(reszta.match(/\.[\w-]+|#[\w-]+|\[[^\]]+\]/g) || []);
+  const czesci = (tag ? [tag[0]] : []).concat(reszta.match(/\.[\w-]+|#[\w-]+|\[[^\]]+\]|:not\(\.[\w-]+\)/g) || []);
   if (czesci.join('') !== selektor) throw new Error(`atrapa DOM: nieobsługiwany selektor ${selektor}`);
   return czesci.every((czesc) => {
     if (czesc[0] === '.') return element.classList.contains(czesc.slice(1));
+    if (czesc[0] === ':') return !element.classList.contains(czesc.slice(6, -1));
     if (czesc[0] === '#') return element.id === czesc.slice(1);
     if (czesc[0] === '[') {
       const m = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(czesc);
