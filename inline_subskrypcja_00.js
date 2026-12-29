@@ -8,7 +8,7 @@ const minelo = data => new Date(data).getTime() <= Date.now();
 
 function pokazPrzyciskProby(widoczny) {
   e.hidden = !widoczny;
-  document.querySelectorAll?.(".sub-plan__price-trial, .sub-plan__price-note").forEach(x => { x.hidden = !widoczny; });
+  document.querySelectorAll?.(".sub-plan--pro .sub-plan__price-trial, .sub-plan--pro .sub-plan__price-note, .sub-hero__pill, .th-pro-star").forEach(x => { x.hidden = !widoczny; });
 }
 function oferta() {
   e.textContent = OFERTA;
@@ -16,6 +16,8 @@ function oferta() {
 }
 function probaUzyta(koniec) {
   pokazPrzyciskProby(false);
+  // Po probie moze dzialac oplacony plan, ktorego podpis jest wlasnie sprawdzany: nie namawiamy do drugiego zakupu.
+  if (window.VildaProAccess?.getDisplayState?.() === "unknown") { T(); return; }
   s((koniec ? "Darmowy okres próbny PRO zakończył się " + z(koniec) + "." : "Darmowe 30 dni PRO zostało już wykorzystane.") +
     " Aby korzystać z PRO, wybierz „Subskrybuj PRO”.", "warn");
 }
@@ -72,17 +74,13 @@ function m() {
   const kto = kontoId(), plan = pro?.getSnapshot?.();
   const koniec = plan?.validUntil && plan.userId && plan.userId === kto ? plan.validUntil : null;
   if (pro?.hasAccess?.()) {
+    proba = null; // po utracie PRO stan proby ustalamy od nowa
     if (koniec && !minelo(koniec)) probaTrwa(koniec);
     else { pokazPrzyciskProby(false); s("Plan PRO jest aktywny.", "success"); }
     return;
   }
   if (koniec && minelo(koniec)) { probaUzyta(koniec); return; }
-  if (proba?.kto === kto && proba.stan === "uzyta") {
-    probaUzyta(proba.koniec);
-    // Po probie moze dzialac oplacony plan, ktorego podpis jest wlasnie sprawdzany.
-    if (pro?.getDisplayState?.() === "unknown") T();
-    return;
-  }
+  if (proba?.kto === kto && proba.stan === "uzyta") { probaUzyta(proba.koniec); return; }
   if (proba?.kto === kto && proba.stan === "trwa") { probaTrwa(proba.koniec); return; }
   pokazPrzyciskProby(true);
   oferta();
@@ -90,6 +88,7 @@ function m() {
   if (proba?.kto !== kto) {
     // Konto „tylko to urzadzenie” nie laczy sie samo z serwerem i nie moglo jeszcze wlaczyc proby.
     T();
+    proba = { kto, stan: "wolna" };
     try { if (window.VildaSyncIntegration?.serverContactAllowed?.() === false) return; } catch { return; }
     proba = { kto, stan: "sprawdzam" };
     setTimeout(sprawdzProbe, 0, proba);

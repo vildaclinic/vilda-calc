@@ -784,6 +784,8 @@
     }
 
 /* Przycisk proby znika, gdy konto nie moze jej juz wlaczyc. */
-.sub-plan__cta[hidden] {
+.sub-plan__cta[hidden],
+.sub-hero__pill[hidden],
+.th-pro-star[hidden] {
   display: none;
 }

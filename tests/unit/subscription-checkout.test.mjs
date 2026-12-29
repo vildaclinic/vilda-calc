@@ -47,6 +47,7 @@ describe('subscription checkout', () => {
 // P-SUBSKRYPCJA-PROBA
 describe('subskrypcja: okres próbny', () => {
   async function strona(opcje = {}) {
+    let zmiana;
     const controls = { subTrialBtn: {}, subTrialStatus: {}, subBuyBtn: {}, subBuyStatus: {} };
     const fetch = vi.fn(async () => opcje.trial?.() ?? new Response('{}', { status: 404 }));
     const window = {
@@ -55,16 +56,16 @@ describe('subskrypcja: okres próbny', () => {
         isUnlocked: () => true, getCurrentUser: () => ({ userId: 'fikcyjne' }),
         getSyncMaterial: async () => ({ slotId: 'sample-slot', authToken: 'fictional' })
       },
-      VildaProAccess: { hasAccess: () => Boolean(opcje.pro), getSnapshot: () => null, getDisplayState: () => opcje.stan || 'free', setPlan: vi.fn() },
+      VildaProAccess: { hasAccess: () => Boolean(opcje.pro), getSnapshot: () => opcje.plan || null, getDisplayState: () => opcje.stan || 'free', setPlan: vi.fn() },
       VildaSyncIntegration: { serverContactAllowed: () => !opcje.bezSerwera }
     };
     const context = { window, URL, fetch, TextDecoder, TextEncoder, AbortSignal, crypto,
       setTimeout: (f, ms, ...x) => (ms === 0 ? globalThis.setTimeout(f, 0, ...x) : 0),
-      document: { getElementById: id => controls[id], addEventListener() {} } };
+      document: { getElementById: id => controls[id], addEventListener(nazwa, f) { if (nazwa === 'vildaProAccessChanged') zmiana = f; } } };
     runInNewContext(initSource, context);
     runInNewContext(source, context);
     await new Promise(gotowe => { globalThis.setTimeout(gotowe, 25); });
-    return { przycisk: controls.subTrialBtn, status: controls.subTrialStatus, fetch, window };
+    return { przycisk: controls.subTrialBtn, status: controls.subTrialStatus, fetch, window, opcje, zmiana };
   }
   const dzien = n => new Date(Date.now() + n * 864e5).toISOString();
 
@@ -101,5 +102,26 @@ describe('subskrypcja: okres próbny', () => {
     expect(strony.przycisk.hidden).toBe(uzyta);
     expect(strony.window.VildaProAccess.setPlan).toHaveBeenCalledTimes(uzyta ? 0 : 1);
     expect(strony.status.textContent).toMatch(uzyta ? /wykorzystane|zakończył się/ : /aktywowany/);
+  });
+
+  it('stary termin próby nie namawia do zakupu, dopóki plan jest sprawdzany', async () => {
+    const { przycisk, status } = await strona({ stan: 'unknown', plan: { userId: 'fikcyjne', plan: 'pro', validUntil: dzien(-90) } });
+    expect(przycisk.hidden).toBe(true);
+    expect(status.textContent || '').toBe('');
+  });
+
+  it('po utracie PRO znika napis o aktywnym planie', async () => {
+    const s = await strona({ pro: true });
+    s.opcje.pro = false;
+    s.zmiana();
+    expect(s.status.textContent).toBe('');
+  });
+
+  it('błąd aktywacji zostaje na ekranie konta bez kontaktu z serwerem', async () => {
+    const s = await strona({ bezSerwera: true });
+    s.fetch.mockResolvedValueOnce(Response.json({}, { status: 503 }));
+    await s.przycisk.onclick();
+    s.zmiana();
+    expect(s.status.textContent).toBe('Błąd: Błąd serwera 503');
   });
 });

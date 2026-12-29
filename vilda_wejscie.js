@@ -318,7 +318,9 @@
       const odpowiedz = await pro.refreshEntitlement();
       if (odpowiedz?.ok !== true || odpowiedz.plan !== 'free' || !aktualne()) return;
       const mialPro = () => dawnyPlan === kto || Boolean(odczytaj(MIAL_PRO + kto));
-      while (!mialPro()) {
+      // Tryb chmury bez PRO oznacza utrate nowych zmian, a wlaczyc go moglo tylko konto z PRO. Sesja jednorazowa ma za kazdym
+      // razem nowy identyfikator, wiec sladu nie bedzie; ekran nie twierdzi tam, ze plan „wygasl”.
+      while (!ulotne() && !mialPro()) {
         const zostalo = 5000 - (Date.now() - poczatek);
         if (zostalo <= 0 || !await czekaj(['vildaProAccessChanged'], zostalo)) return;
       }
@@ -326,6 +328,7 @@
       // Nie przerywamy pracy, gdy odpowiedz przyszla pozno. W trybie chmury ostrzezenie jest wazniejsze niz przerwa.
       if (!ulotne() && Date.now() - poczatek > 5000) return;
       while (aktualne() && ekranZajety()) await czekaj(['vilda:auth-hidden', 'vilda:terms-accepted'], 0);
+      if (!ulotne() && Date.now() - poczatek > 5000) return;
       if (aktualne()) planWygasl(kto);
     } catch { /* bez pewnosci nic nie pokazujemy */ }
   }
@@ -344,7 +347,7 @@
     const dalej = () => { if (!chmura) zapisz(POKAZANO + kto, '1'); api.zamknij(); };
     const wiersz = (nazwa, stan, dziala) => el('div', {}, [el('dt', { text: nazwa }), el('dd', dziala ? {} : { class: 'vilda-wejscie-wstrzymane' }, [stan])]);
     api.pokaz(el('div', { class: 'vilda-auth-screen vilda-auth-pro vilda-wejscie-pro' }, [
-      tytul('Plan PRO', 'wygasł'),
+      jednorazowo ? tytul('Plan PRO', 'nie jest aktywny') : tytul('Plan PRO', 'wygasł'),
       el('p', { class: 'vilda-auth-subtitle', text: chmura ? 'Możesz przeglądać kartotekę, ale nowe zmiany nie zapiszą się na serwerze.' : 'Kartoteka działa dalej, bez funkcji PRO.' }),
       el('dl', { class: 'vilda-wejscie-stan' }, chmura ? [
         wiersz('Kartoteka z serwera', 'Do odczytu', true), wiersz('Zapis na serwerze', 'Wstrzymany'), wiersz('Gabinet i DocPro', 'Wymagają PRO')
@@ -355,9 +358,9 @@
         wiersz('Gabinet i DocPro', 'Wymagają PRO')
       ]),
       chmura
-        ? uwaga('To, co teraz dopiszesz, zniknie po wylogowaniu, także automatycznym, i po zamknięciu karty. Wcześniej pobierz kopię do pliku w Ustawieniach.', true)
-        : uwaga((serwer ? 'Do czasu odnowienia planu nowe wizyty zostają tylko na tym urządzeniu.' : 'Kartoteka jest tylko na tym urządzeniu.') + ' Zapisuj kopię do pliku w Ustawieniach.', true),
-      chmura && !jednorazowo ? uwaga('W Ustawieniach możesz też wyłączyć tryb chmury. Zmiana zadziała po następnym zalogowaniu. Najpierw pobierz kopię, bo niewysłane zmiany nie zostaną przeniesione.') : null,
+        ? uwaga('To, co teraz dopiszesz, zniknie po wylogowaniu, także automatycznym, i po zamknięciu karty.' + (jednorazowo ? ' Nie dopisuj tu nowych wizyt.' : ''), true)
+        : uwaga((serwer ? 'Do czasu odnowienia planu nowe wizyty zostają tylko na tym urządzeniu.' : 'Nowe wizyty zostają tylko na tym urządzeniu.') + ' Zapisuj kopię do pliku w Ustawieniach.', true),
+      chmura && !jednorazowo ? uwaga('Aby zachować nowe zmiany: w Ustawieniach wyłącz tryb chmury, a potem, jeszcze przed wylogowaniem, pobierz kopię konta .wiw. Dopóki tryb chmury jest włączony, aplikacja nie pozwoli pobrać tej kopii.') : null,
       el('div', { class: 'vilda-auth-actions' }, [
         przycisk('Odnów PRO', () => { dalej(); w.location.href = 'subskrypcja.html'; }, 'ghost'),
         przycisk(chmura ? 'Rozumiem, przejdź dalej' : 'Przejdź do aplikacji', dalej)
