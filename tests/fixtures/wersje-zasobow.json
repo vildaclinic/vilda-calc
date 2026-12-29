@@ -920,8 +920,8 @@
   "sha256": "b14df4aa4b56b4952b4fbe528c9b9a21a559cee6c0e77fd7b24ac1d289dd812c"
  },
  "inline_o_aplikacji_00.css": {
-  "v": 1,
-  "sha256": "b7b7f17d7523373640c095ef7dbc31eb3e30c6f7ea10ce45285fc77bde3571cd"
+  "v": 2,
+  "sha256": "fa82bf2baf0930a9cf7880c3c4133bc733de328377388c4e34f4969ead70522c"
  },
  "inline_polityka_prywatnosci_00.css": {
   "v": 2,
@@ -1054,6 +1054,10 @@
  "nutrition_norms.js": {
   "v": 52,
   "sha256": "4510b8d08138d9790e9d7634e8d50bff0aeb5fd56c06001b406b6505ebe78f71"
+ },
+ "o-aplikacji.js": {
+  "v": 1,
+  "sha256": "68016d6ff509e4c3592f44b3bc07653a0ab68af7adb762d6531d8d9e75baaf49"
  },
  "obesity_response_criteria.js": {
   "v": 10,

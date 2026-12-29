@@ -49,9 +49,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <link rel="manifest" href="manifest.json">
-  <title>O aplikacji Waga i wzrost – kalkulatory zdrowia dla rodzin i lekarzy</title>
-  <meta name="description" content="Poznaj aplikację Waga i wzrost: narzędzie dla użytkowników prywatnych, rodziców dzieci i lekarzy. Aplikacja reaguje na dane z pola Dane użytkownika i dostosowuje wyniki do wieku, wzrostu i masy ciała." />
-  <meta name="keywords" content="waga i wzrost, BMI, siatki centylowe, kalorie, PWA, lekarz, rodzice, dzieci, DocPro, kalkulator medyczny" />
+  <title>O aplikacji Waga i wzrost – Twoja przestrzeń pracy klinicznej</title>
+  <meta name="description" content="Poznaj aplikację Waga i wzrost. Historia wizyt, wyniki badań, przebieg leczenia i plany opieki w jednej przestrzeni pracy lekarza." />
+  <meta name="keywords" content="karta pacjenta, historia leczenia, badania, wizyty, opieka, narzędzia dla lekarzy, siatki centylowe, DocPro" />
   <link rel="canonical" href="https://wagaiwzrost.pl/o-aplikacji.html" />
   <meta name="robots" content="index, follow" />
   <link rel="stylesheet" href="style.css?v=102" />
@@ -59,7 +59,8 @@
   <link rel="stylesheet" href="sidebar.css" />
 
   <link href="vilda_chrome.css?v=76" rel="stylesheet">
-  <link href="inline_o_aplikacji_00.css?v=1" rel="stylesheet">
+  <link href="inter-font.css?v=1" rel="stylesheet" integrity="sha384-fjXVFI3skLQcJfgfmUEJCwXCJzYNB14UCR/HH8do4SxVVRX2T3kSWHdWtzXDZI80">
+  <link href="inline_o_aplikacji_00.css?v=2" rel="stylesheet">
 
   <script src="vilda_logger.js?v=2"></script>
 <script src="vilda_html.js?v=5"></script>
@@ -114,7 +115,7 @@
           "url": "https://wagaiwzrost.pl/",
           "applicationCategory": "HealthApplication",
           "operatingSystem": "All",
-          "description": "Aplikacja dla użytkowników prywatnych, rodziców dzieci i lekarzy. Reaguje na dane z pola Dane użytkownika i dopasowuje wyniki do wieku, wzrostu i masy ciała.",
+          "description": "Przestrzeń pracy klinicznej lekarza. Historia wizyt, wyniki badań, leczenie i plany opieki. Podstawowe obliczenia są dostępne bez konta.",
           "offers": { "@type": "Offer", "price": "0", "priceCurrency": "PLN" },
           "publisher": { "@id": "https://wagaiwzrost.pl/#org" },
           "author": { "@id": "https://wagaiwzrost.pl/#dr-flader" },
@@ -146,377 +147,642 @@
   <div class="desktop-layout">
     <aside class="sidebar"></aside>
 
-    <main class="main-content">
+    <main class="main-content" id="tresc" tabindex="-1">
       <div class="container about-shell">
-        <section class="about-hero">
-          <div class="about-hero-main">
-            <div class="about-badges">
-              <span class="about-badge"><span class="sidebar-icon" data-lucide="sparkles"></span> Aplikacja reagująca na dane użytkownika</span>
-              <span class="about-badge"><span class="sidebar-icon" data-lucide="users"></span> Dla rodzin i lekarzy</span>
-              <span class="about-badge"><span class="sidebar-icon" data-lucide="refresh-cw"></span> Stale rozwijana i aktualizowana</span>
+        <nav class="crumb" aria-label="Położenie">
+          <a href="index.html"><span class="ic" aria-hidden="true" data-lucide="layout-grid"></span><span>Start</span></a><span class="ic" aria-hidden="true" data-lucide="chevron-right"></span>
+          <span aria-current="page">O aplikacji</span>
+          <div class="crumb-right about-quick-links">
+            <a class="warning-link" href="#zastrzezenie">Zastrzeżenia</a><a href="#rozwoj"><span class="ic" aria-hidden="true" data-lucide="history"></span> Co nowego?</a>
+          </div>
+        </nav>
+        <section class="hero about-hero" aria-labelledby="about-title">
+          <div class="intro">
+            <div class="mobile-label about-badge">
+              <img alt="" class="logo" src="logo_znak.webp" width="40" height="40" />
+              <span>Waga i wzrost <span class="slash">/</span> Dla lekarzy</span>
             </div>
-            <h2>Narzędzie, które dopasowuje wynik do konkretnego użytkownika lub pacjenta.</h2>
-            <div class="hero-copy">
-              <p class="hero-lead">
-                <strong>Waga i wzrost</strong> to rozbudowana aplikacja webowa dla użytkowników prywatnych,
-                rodziców dzieci oraz lekarzy. Jej najważniejszą cechą jest to, że reaguje na dane wpisane
-                w polu <span class="inline-label">Dane użytkownika</span> i stara się podać wynik możliwie najlepiej dopasowany
-                do <strong>wieku, wzrostu i masy ciała</strong>.
+            <h1 id="about-title">Twoja przestrzeń <em>pracy klinicznej</em></h1>
+            <p>
+              W szpitalu, poradni NFZ i&nbsp;prywatnym gabinecie możesz pracować w&nbsp;różnych systemach. Gdy pacjent wraca
+              do&nbsp;Ciebie w&nbsp;innym miejscu, otwierasz jego kartę w&nbsp;aplikacji. Widzisz zapisane wcześniej wyniki,
+              przebieg leczenia i&nbsp;plan kontroli.
+            </p>
+            <nav class="shortcuts" aria-label="Na skróty">
+              <a href="#dla-kogo" class="primary"><span class="ic" aria-hidden="true" data-lucide="route"></span> Zobacz przykłady</a>
+              <a href="#zrodla" class="secondary"><span class="ic" aria-hidden="true" data-lucide="book-open"></span> Źródła i metodologia</a>
+            </nav>
+          </div>
+          <figure class="image">
+            <img alt="" src="o-aplikacji/rozmowa.webp" width="1536" height="1024" />
+            <figcaption>Ilustracja wygenerowana przez AI</figcaption>
+          </figure>
+        </section>
+        <section id="dla-kogo" aria-labelledby="aud-title">
+          <div class="row heading">
+            <div>
+              <div class="eyebrow">Przykłady z gabinetu</div>
+              <h2 id="aud-title">Ciągłość <em>leczenia</em></h2>
+            </div>
+            <div class="tabs" role="tablist" aria-label="Wybierz przykład">
+              <button type="button" role="tab" id="about-pressure" aria-selected="true" aria-controls="about-pressure-panel">
+                <span class="ic" aria-hidden="true" data-lucide="heart-pulse"></span> Nadciśnienie
+              </button>
+              <button type="button" role="tab" id="about-weight" aria-selected="false" aria-controls="about-weight-panel" tabindex="-1">
+                <span class="ic" aria-hidden="true" data-lucide="scale"></span> Otyłość
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="about-discharge"
+                aria-selected="false"
+                aria-controls="about-discharge-panel"
+                tabindex="-1"
+              >
+                <span class="ic" aria-hidden="true" data-lucide="hospital"></span> Po wypisie
+              </button>
+            </div>
+          </div>
+          <div class="paper about-panel frame">
+            <div class="pane" role="tabpanel" tabindex="0" id="about-pressure-panel" aria-labelledby="about-pressure">
+              <div class="list">
+                <div class="feature feature-card">
+                  <span class="tile"><span class="ic" aria-hidden="true" data-lucide="hospital"></span></span>
+                  <div>
+                    <div class="stage about-chip">12 marca · Wizyta w poradni NFZ</div>
+                    <h3>Ustalasz plan leczenia</h3>
+                    <p>
+                      Zapisujesz ciśnienie, tętno i&nbsp;stosowane leki. Prosisz pacjenta, żeby na&nbsp;kolejną wizytę
+                      przyniósł wyniki pomiarów z&nbsp;domu.
+                    </p>
+                  </div>
+                </div>
+                <div class="feature feature-card">
+                  <span class="tile"><span class="ic" aria-hidden="true" data-lucide="notebook-text"></span></span>
+                  <div>
+                    <div class="stage about-chip">Przed kontrolą</div>
+                    <h3>Wracasz do ustaleń z wizyty</h3>
+                    <p>
+                      W karcie pacjenta sprawdzasz poprzedni pomiar i&nbsp;dawkę leku. W&nbsp;notatce widzisz, o&nbsp;co
+                      chcesz zapytać pacjenta.
+                    </p>
+                  </div>
+                </div>
+                <div class="feature feature-card">
+                  <span class="tile"><span class="ic" aria-hidden="true" data-lucide="stethoscope"></span></span>
+                  <div>
+                    <div class="stage about-chip">9 kwietnia · Gabinet prywatny</div>
+                    <h3>Kontynuujesz leczenie w innym miejscu</h3>
+                    <p>
+                      Pacjent wraca do Ciebie z&nbsp;dzienniczkiem. Omawiacie pomiary domowe. Porównujesz wyniki z&nbsp;obu
+                      wizyt i&nbsp;zapisujesz dalsze ustalenia.
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="figure-here">
+                <div class="graph fact-card comparison">
+                  <div class="row">
+                    <span class="eyebrow">Pacjent, 58 lat · Vilda PRO</span><span class="ic" aria-hidden="true" data-lucide="heart-pulse"></span>
+                  </div>
+                  <h3>Pomiary w gabinecie</h3>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Wizyta</th>
+                        <th scope="col">Ciśnienie <small>mmHg</small></th>
+                        <th scope="col">Tętno <small>ud./min</small></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th scope="row">12 marca<small>Poradnia NFZ</small></th>
+                        <td>148/92</td>
+                        <td>78</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">9 kwietnia<small>Prywatnie</small></th>
+                        <td>136/84</td>
+                        <td>72</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <div class="follow hero-note">
+                    <span class="ic" aria-hidden="true" data-lucide="calendar-check"></span>
+                    <div>
+                      <b>Kolejny krok</b>
+                      <p>
+                        Ustalasz termin kolejnej kontroli. Osobno ustawiasz sobie przypomnienie o&nbsp;sprawdzeniu wyników
+                        badań.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="pane" role="tabpanel" tabindex="0" id="about-weight-panel" aria-labelledby="about-weight" hidden>
+              <div class="list">
+                <div class="feature feature-card">
+                  <span class="tile"><span class="ic" aria-hidden="true" data-lucide="stethoscope"></span></span>
+                  <div>
+                    <div class="stage about-chip">10 marca · Gabinet prywatny</div>
+                    <h3>Rozpoczynasz leczenie otyłości</h3>
+                    <p>
+                      Zapisujesz masę ciała, nazwę leku i&nbsp;dawkę. Umawiacie się, że na kontroli omówicie tolerancję leku.
+                    </p>
+                  </div>
+                </div>
+                <div class="feature feature-card">
+                  <span class="tile"><span class="ic" aria-hidden="true" data-lucide="scale"></span></span>
+                  <div>
+                    <div class="stage about-chip">7 kwietnia · Między wizytami</div>
+                    <h3>Pomiar w domu</h3>
+                    <p>
+                      Pacjentka podaje Ci swoją masę ciała. Wpisujesz wynik do dziennika i&nbsp;zaznaczasz, kto wykonał
+                      pomiar.
+                    </p>
+                  </div>
+                </div>
+                <div class="feature feature-card">
+                  <span class="tile"><span class="ic" aria-hidden="true" data-lucide="clipboard-check"></span></span>
+                  <div>
+                    <div class="stage about-chip">5 maja · Poradnia NFZ</div>
+                    <h3>Pacjentka wraca do Ciebie na kontrolę</h3>
+                    <p>
+                      Mimo zmiany poradni otwierasz tę samą kartę. Sprawdzasz dawkę i zmianę masy ciała od początku leczenia.
+                      Pytasz pacjentkę, jak toleruje lek.
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="figure-here">
+                <figure class="graph fact-card">
+                  <div class="row">
+                    <span class="eyebrow">Pacjentka, 42 lata · Vilda PRO</span><span class="ic" aria-hidden="true" data-lucide="chart-spline"></span>
+                  </div>
+                  <div class="measure inline-label"><span>Masa ciała</span> <b>99,6 kg</b></div>
+                  <div class="chartbox">
+                    <svg
+                      role="img"
+                      aria-label="10 marca 104,2 kg, 7 kwietnia 101,8 kg, 5 maja 99,6 kg"
+                      viewBox="0 0 352 152"
+                    >
+                      <defs>
+                        <linearGradient id="about-tint" x1="0" y1="0" x2="0" y2="1">
+                          <stop stop-color="#21bba7" stop-opacity=".28" />
+                          <stop offset="1" stop-color="#21bba7" stop-opacity=".02" />
+                        </linearGradient>
+                      </defs>
+                      <path d="M5 124H347" stroke="#cadfdf" />
+                      <path d="M34 30 L176 68.4 L318 103.6V124H34Z" fill="url(#about-tint)" />
+                      <path
+                        d="M34 30 L176 68.4 L318 103.6"
+                        fill="none"
+                        stroke="#007a7d"
+                        stroke-width="3"
+                      />
+                      <path d="M34 30 V124" stroke="#90bcb9" stroke-dasharray="3 4" />
+                      <text x="34" y="142" text-anchor="middle">10 marca</text>
+                      <text class="value" x="34" y="16" text-anchor="middle">104,2</text>
+                      <circle cx="34" cy="30" r="5" fill="white" stroke="#00767a" stroke-width="2.6" />
+                      <path d="M176 68.4 V124" stroke="#90bcb9" stroke-dasharray="3 4" />
+                      <text x="176" y="142" text-anchor="middle">7 kwietnia</text>
+                      <text class="value" x="176" y="54.4" text-anchor="middle">101,8</text>
+                      <circle cx="176" cy="68.4" r="5" fill="white" stroke="#00767a" stroke-width="2.6" />
+                      <path d="M318 103.6 V124" stroke="#90bcb9" stroke-dasharray="3 4" />
+                      <text x="318" y="142" text-anchor="middle">5 maja</text>
+                      <text class="value" x="318" y="89.6" text-anchor="middle">99,6</text>
+                      <circle cx="318" cy="103.6" r="6" fill="#00767a" stroke="#00767a" stroke-width="2.6" />
+                    </svg>
+                  </div>
+                  <div class="row chartfoot"><strong>−4,6 kg w 8 tygodni</strong></div>
+                  <figcaption>
+                    <details class="chart-details">
+                      <summary>Pokaż pomiary <span class="ic" aria-hidden="true" data-lucide="chevron-down"></span></summary>
+                      <div id="about-values">
+                        <div>
+                          <span>10 marca<small>Gabinet prywatny</small></span><b>104,2 kg</b>
+                        </div>
+                        <div>
+                          <span>7 kwietnia<small>Pomiar pacjentki</small></span><b>101,8 kg</b>
+                        </div>
+                        <div>
+                          <span>5 maja<small>Poradnia NFZ</small></span><b>99,6 kg</b>
+                        </div>
+                      </div>
+                    </details>
+                    <a href="#jak-to-dziala">Jak powstaje wynik?</a>
+                  </figcaption>
+                  <div class="follow hero-note">
+                    <span class="ic" aria-hidden="true" data-lucide="calendar-check"></span>
+                    <div>
+                      <b>Kolejny krok</b>
+                      <p>Ustalasz termin kontroli i&nbsp;ustawiasz przypomnienie o&nbsp;sprawdzeniu wyników badań.</p>
+                    </div>
+                  </div>
+                </figure>
+              </div>
+            </div>
+            <div class="pane" role="tabpanel" tabindex="0" id="about-discharge-panel" aria-labelledby="about-discharge" hidden>
+              <div class="list">
+                <div class="feature feature-card">
+                  <span class="tile"><span class="ic" aria-hidden="true" data-lucide="hospital"></span></span>
+                  <div>
+                    <div class="stage about-chip">3 czerwca · Wypis ze szpitala</div>
+                    <h3>Pacjentka otrzymuje zalecenia</h3>
+                    <p>
+                      W karcie informacyjnej ze szpitala jest zalecenie kontroli czynności nerek. Pacjentka przynosi dokument
+                      na wizytę.
+                    </p>
+                  </div>
+                </div>
+                <div class="feature feature-card">
+                  <span class="tile"><span class="ic" aria-hidden="true" data-lucide="clipboard-list"></span></span>
+                  <div>
+                    <div class="stage about-chip">6 czerwca · Poradnia</div>
+                    <h3>Planujesz kontrolę po wypisie</h3>
+                    <p>
+                      Omawiacie zalecenia. Zapisujesz w&nbsp;planie opieki, jakie badanie pacjentka ma wykonać. Ustalasz,
+                      kiedy sprawdzisz wynik.
+                    </p>
+                  </div>
+                </div>
+                <div class="feature feature-card">
+                  <span class="tile"><span class="ic" aria-hidden="true" data-lucide="flask-conical"></span></span>
+                  <div>
+                    <div class="stage about-chip">13 czerwca · Wynik badania</div>
+                    <h3>Wracasz do wyniku między wizytami</h3>
+                    <p>
+                      Pacjentka przekazuje Ci wynik. Porównujesz go z&nbsp;wcześniejszymi badaniami i&nbsp;zapisujesz swoją
+                      decyzję w&nbsp;planie opieki.
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="figure-here">
+                <div class="graph fact-card comparison follow-up flow-steps">
+                  <div class="row">
+                    <span class="eyebrow">Pacjentka, 67 lat · Vilda PRO</span><span class="ic" aria-hidden="true" data-lucide="clipboard-list"></span>
+                  </div>
+                  <h3>Plan opieki po wypisie</h3>
+                  <ul>
+                    <li>
+                      <span class="ic" aria-hidden="true" data-lucide="circle-check"></span>
+                      <span>Omówić zalecenia ze szpitala<small>6 czerwca · Wykonano</small></span>
+                    </li>
+                    <li>
+                      <span class="ic" aria-hidden="true" data-lucide="circle-check"></span>
+                      <span>Ocenić wynik badania kontrolnego<small>13 czerwca · Wykonano</small></span>
+                    </li>
+                    <li>
+                      <span class="ic" aria-hidden="true" data-lucide="clock-3"></span>
+                      <span>Omówić dalsze postępowanie<small>14 czerwca · Zaplanowano</small></span>
+                    </li>
+                  </ul>
+                  <div class="follow hero-note">
+                    <span class="ic" aria-hidden="true" data-lucide="calendar-check"></span>
+                    <div>
+                      <b>Kolejny krok</b>
+                      <p>
+                        Ustawiasz przypomnienie o&nbsp;rozmowie z&nbsp;pacjentką. Po rozmowie zapiszesz wspólne ustalenia.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="fine about-divider">
+              <span class="ic" aria-hidden="true" data-lucide="shield-check"></span>
+              <span
+                >Korzystaj z&nbsp;danych, do których masz uprawnienia w&nbsp;danym miejscu pracy. Wizytę dokumentujesz
+                zgodnie z&nbsp;zasadami placówki. <a href="#zastrzezenie">Przeznaczenie i zastrzeżenia</a></span>
+            </div>
+          </div>
+        </section>
+        <section class="block where" id="miejsce-pracy" aria-labelledby="about-work">
+          <h2 class="block-title" id="about-work">Dostęp do historii <em>leczenia</em></h2>
+          <div class="paper about-panel scenarios about-card">
+            <div>
+              <span class="tile"><span class="ic" aria-hidden="true" data-lucide="monitor-smartphone"></span></span>
+              <div>
+                <h3>Pracujesz na innym urządzeniu</h3>
+                <p>
+                  W planie <b>Vilda PRO</b> możesz synchronizować wpisy między komputerem a&nbsp;telefonem. Na obu
+                  urządzeniach użyj tego samego konta, włącz synchronizację i&nbsp;sprawdź, czy widzisz ostatnie zmiany.
+                </p>
+              </div>
+            </div>
+            <div>
+              <span class="tile"><span class="ic" aria-hidden="true" data-lucide="hospital"></span></span>
+              <div>
+                <h3>Placówka zmienia system</h3>
+                <p>
+                  Historia zapisana w&nbsp;aplikacji <b>Waga i wzrost</b> jest niezależna od systemu placówki. Aplikacja nie
+                  pobiera automatycznie dokumentacji ze szpitala ani z&nbsp;poradni.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="block" id="dostep">
+          <div class="row block-title">
+            <h2>Narzędzia i dostęp</h2>
+            <a href="subskrypcja.html"><span>Porównaj plany</span><span class="ic" aria-hidden="true" data-lucide="arrow-up-right"></span></a>
+          </div>
+          <p class="origins about-muted">
+            Pierwsze narzędzia powstały z&nbsp;myślą o&nbsp;pediatrii i&nbsp;endokrynologii. Dziś lekarze różnych
+            specjalności mogą korzystać z&nbsp;karty pacjenta, porównywać wyniki badań, zapisywać przebieg leczenia
+            i&nbsp;planować dalszą opiekę.
+          </p>
+          <div class="paper about-panel tools">
+            <details>
+              <summary>
+                <span class="tile"><span class="ic" aria-hidden="true" data-lucide="stethoscope"></span></span><span><b>Vilda PRO</b><small>Gabinet, narzędzia kliniczne, raporty i synchronizacja</small></span><span class="ic" aria-hidden="true" data-lucide="chevron-down"></span>
+              </summary>
+              <div class="inside">
+                <p>
+                  W Gabinecie możesz rozpocząć wizytę, wrócić do kartoteki lub wykonać szybkie obliczenie. W karcie pacjenta
+                  sprawdzisz historię badań i rozpoznań, zapiszesz przebieg leczenia oraz przygotujesz raport z wizyty.
+                </p>
+                <p>
+                  Do narzędzi specjalistycznych należą m.in. analiza tempa wzrastania, prognoza wzrostu końcowego z
+                  uwzględnieniem wieku kostnego, wydruk siatek i zalecenia dietetyczne.
+                </p>
+                <p>
+                  <strong>DocPro i kalkulator Dawka GH / IGF-1 są przeznaczone wyłącznie dla lekarzy.</strong> Samodzielny
+                  kalkulator korzysta z ręcznie wpisanej masy ciała. Nie pobiera danych z Karty pacjenta i niczego nie
+                  zapisuje.
+                </p>
+
+                <div class="textlinks">
+                  <a href="docpro.html"><span>DocPro</span><span class="ic" aria-hidden="true" data-lucide="arrow-up-right"></span></a><a href="#zastrzezenie">Zasady korzystania <span class="ic" aria-hidden="true" data-lucide="arrow-down"></span></a>
+                </div>
+              </div>
+            </details>
+            <details>
+              <summary>
+                <span class="tile"><span class="ic" aria-hidden="true" data-lucide="user-round"></span></span><span><b>Konto bez PRO</b><small>Zapis na urządzeniu i kopia do pliku</small></span><span class="ic" aria-hidden="true" data-lucide="chevron-down"></span>
+              </summary>
+              <div class="inside">
+                <p>
+                  Możesz zapisać dane w tej przeglądarce i wrócić do nich na tym samym urządzeniu. Pamiętaj o wykonaniu kopii
+                  do pliku przed wyczyszczeniem danych przeglądarki lub zmianą sprzętu.
+                </p>
+                <p>
+                  W aplikacji znajdziesz też Jednostki lab. do przeliczania wyników badań, HOMA-IR, Klirens z obliczeniami
+                  eGFR, a także moduły Cukrzyca i Steroidy. Ich zakres zależy od planu.
+                </p>
+                <a href="instrukcja.html"><span>Przejdź do instrukcji</span><span class="ic" aria-hidden="true" data-lucide="arrow-up-right"></span></a>
+              </div>
+            </details>
+            <details>
+              <summary>
+                <span class="tile"><span class="ic" aria-hidden="true" data-lucide="calculator"></span></span><span><b>Bez konta</b><small>Podstawowe obliczenia i siatki centylowe dla dzieci</small></span><span class="ic" aria-hidden="true" data-lucide="chevron-down"></span>
+              </summary>
+              <div class="inside">
+                <p>
+                  Na ekranie Start możesz obliczyć BMI, sprawdzić wynik na siatkach WHO lub OLAF i oszacować zapotrzebowanie
+                  na energię. Bez konta nie zapiszesz kartoteki pacjenta.
+                </p>
+                <p>W sekcji Wiedza znajdziesz materiały edukacyjne.</p>
+                <div class="textlinks">
+                  <a href="index.html"><span>Start</span><span class="ic" aria-hidden="true" data-lucide="arrow-up-right"></span></a><a href="materialy-edukacyjne.html"><span>Wiedza</span><span class="ic" aria-hidden="true" data-lucide="arrow-up-right"></span></a>
+                </div>
+              </div>
+            </details>
+            <details id="rozwoj">
+              <summary>
+                <span class="tile"><span class="ic" aria-hidden="true" data-lucide="history"></span></span><span><b>Co zmieniło się w aplikacji?</b><small>Wizyty, badania i planowanie dalszej opieki</small></span><span class="ic" aria-hidden="true" data-lucide="chevron-down"></span>
+              </summary>
+              <div class="inside">
+                <p>
+                  <b>Gabinet.</b> Na ekranie Start w planie PRO znajdziesz ostatnie wizyty i szybki dostęp do Karty pacjenta.
+                </p>
+                <p>
+                  <b>Badania i leczenie.</b> Możesz wrócić do wyniku z konkretnego dnia, porównać go z wcześniejszymi
+                  badaniami i prześledzić przebieg leczenia. W Karcie pacjenta zapiszesz też rozpoznania z kodami ICD-10.
+                </p>
+                <p>
+                  <b>Plany opieki.</b> Możesz podzielić plan na etapy i powiązać je z przypomnieniami oraz terminami wizyt.
+                  Lekarz określa kolejne kroki.
+                </p>
+              </div>
+            </details>
+          </div>
+        </section>
+        <section id="zrodla" class="block source-area" tabindex="-1" aria-labelledby="bibliotitle">
+          <div class="row block-title"><h2 id="bibliotitle">Źródła i metodologia</h2></div>
+          <div class="paper about-panel sourcebox">
+            <div class="method">
+              <h3 id="jak-to-dziala">Jak powstaje wynik?</h3>
+              <p>
+                W przykładzie leczenia otyłości zmiana masy ciała między wizytami wynosi 99,6 kg − 104,2 kg = −4,6 kg.
+                Pomiary w domu i w gabinecie mogą się różnić ze względu na warunki ważenia.
               </p>
               <p>
-                Dzięki temu aplikacja nie działa jak pojedynczy, sztywny kalkulator. Zależnie od tego,
-                kto korzysta z narzędzia i jakie dane zostaną wpisane, dobierane są odpowiednie obliczenia,
-                źródła odniesienia, zakresy norm, interpretacje i dostępne moduły. To podejście ma znaczenie
-                zarówno przy prostych obliczeniach domowych, jak i przy bardziej zaawansowanych analizach klinicznych.
+                Aby ocenić wzrastanie na siatce centylowej, uwzględnij wiek dziecka w dniu pomiaru, płeć oraz siatkę
+                odniesienia. Ta sama wartość może odpowiadać innemu centylowi na innej siatce.
+              </p>
+              <p>
+                Przy porównywaniu badań sprawdź jednostki i metodę oznaczenia. Zakresy referencyjne mogą różnić się między
+                laboratoriami. Lekarz interpretuje wynik w kontekście stanu zdrowia pacjenta.
+              </p>
+              <p>
+                Wyniki i interpretacje w aplikacji opierają się na zewnętrznych, recenzowanych źródłach (siatki centylowe,
+                wytyczne, charakterystyki produktów leczniczych) wymienionych poniżej. Wartości referencyjne mają charakter
+                orientacyjny i nie zastępują oceny klinicznej.
               </p>
             </div>
-          </div>
+            <div class="src-tools" hidden>
+              <label class="search"><span class="ic" aria-hidden="true" data-lucide="search"></span><input
+                  type="search"
+                  aria-label="Wyszukaj w źródłach"
+                  id="about-q"
+                  placeholder="Szukaj, np. WHO, OLAF, eGFR"
+                  autocomplete="off"
+                  spellcheck="false"
+              /></label>
+              <label class="sel"><select id="about-theme" aria-label="Filtr tematyczny">
+                  <option value="0">Wszystkie tematy</option>
+                  <option value="1">Wzrastanie i pomiary</option>
+                  <option value="2">Endokrynologia</option>
+                  <option value="3">Żywienie i metabolizm</option>
+                  <option value="4">Pozostałe moduły kliniczne</option>
+                  <option value="5">Badania i nerki</option></select><span class="ic" aria-hidden="true" data-lucide="chevron-down"></span></label>
+            </div>
+            <div class="row counter" hidden>
+              <span id="about-found" role="status" aria-atomic="true"></span><button type="button" id="about-reset" hidden>Wyczyść filtry</button>
+            </div>
+            <button type="button" class="show" aria-controls="sourceList" aria-expanded="false" id="about-all" hidden>
+              Pokaż wszystkie źródła <span class="ic" aria-hidden="true" data-lucide="chevron-down"></span>
+            </button>
+            <ol id="sourceList" style="padding-left: 1.25rem; margin-top: 0.5rem">
 
-          <div class="about-quick-links">
-            <a href="#jak-to-dziala">Jak to działa</a>
-            <a href="#dla-kogo">Dla kogo</a>
-            <a href="#rozwoj">Rozwój aplikacji</a>
-            <a class="warning-link" href="#zastrzezenie">Zastrzeżenia</a>
-          </div>
+              <li value="1" data-type="2" data-tags="TRH tarczyca">Chen LM, Chen YC, Hsiao HP, Chen BH, Chao MC. Role of thyrotropin‑releasing hormone test in re‑evaluation of congenital hypothyroidism. <em>Kaohsiung J Med Sci.</em> 2014 Aug;30(8):383‑9. doi: 10.1016/j.kjms.2014.04.005. Epub 2014 May 28. PMID: 25002375; PMCID: PMC11916237.</li>
+              <li value="2" data-type="2" data-tags="TRH tarczyca">Fröhlich E, Wahl R. The forgotten effects of thyrotropin‑releasing hormone: Metabolic functions and medical applications. <em>Front Neuroendocrinol.</em> 2019 Jan;52:29‑43. doi: 10.1016/j.yfrne.2018.06.006. Epub 2018 Jun 22. PMID: 29935915.</li>
+              <li value="3" data-type="2" data-tags="TRH tarczyca">PETER J. SNYDER, ROBERT D. UTIGER. Response to Thyrotropin Releasing Hormone (TRH) in Normal Man. <em>The Journal of Clinical Endocrinology &amp; Metabolism.</em> 1972 Feb;34(2):380–385. doi: 10.1210/jcem-34-2-380.</li>
+              <li value="4" data-type="2" data-tags="ACTH nadnercza">Özsu E, Şıklar Z, Bilici E, Ceran A, Uyanık R, Çetin T, Aycan Z, Berberoğlu M. Intramuscular Short‑term ACTH Test for the Determination of Adrenal Function in Children: Safe, Effective and Reliable. <em>J Clin Res Pediatr Endocrinol.</em> 2020 Sep 2;12(3):241‑247. doi: 10.4274/jcrpe.galenos.2019.2019.0099. Epub 2019 Dec 17. PMID: 31842523; PMCID: PMC7499132.</li>
+              <li value="5" data-type="2" data-tags="nadnercza">Gutierrez CE, De Beritto T. Relative Adrenal Insufficiency in the Preterm Infant. <em>Neoreviews.</em> 2022 May 1;23(5):e328‑e334. doi: 10.1542/neo.23-5-e328. PMID: 35490186.</li>
+              <li value="6" data-type="2" data-tags="nadnercza">Buonocore F, McGlacken‑Byrne SM, Del Valle I, Achermann JC. Current Insights Into Adrenal Insufficiency in the Newborn and Young Infant. <em>Front Pediatr.</em> 2020 Dec 14;8:619041. doi: 10.3389/fped.2020.619041. PMID: 33381483; PMCID: PMC7767829.</li>
+              <li value="7" data-type="2" data-tags="endokrynologia dzieci">Pyrżak B, Walczak M, red. <em>Endokrynologia wieku rozwojowego.</em> Wyd. 2. Warszawa: PZWL Wydawnictwo Lekarskie; 2023.</li>
+              <li value="8" data-type="2" data-tags="GH hormon wzrostu">Dudek A, Niedziela M. Test z insuliną, z glukagonem oraz z argininą/insuliną na wydzielanie hormonu wzrostu – wykonanie testów i ich interpretacja. <em>Endokrynol. Ped.</em> 2009;9(Suppl 1):40–44.</li>
+              <li value="9" data-type="2" data-tags="GH hormon wzrostu">Ginalska‑Malinowska M, Malinowska A. Test z argininą, z klonidyną oraz z L‑Dopa na wydzielanie hormonu wzrostu (GH) – wykonanie testów i ich interpretacja. <em>Endokrynol. Ped.</em> 2009;9(Suppl 1):23–28.</li>
+              <li value="10" data-type="1" data-tags="siatki OLAF centylowe">Kułaga Z, Litwin M, Tkaczyk M, Palczewska I, Zajączkowska M, Zwolińska D, Krynicki T, Wasilewska A, Moczulska A, Morawiec-Knysak A, Barwicka K, Grajda A, Gurzkowska B, Napieralska E, Pan H. Polish 2010 growth references for school‑aged children and adolescents. <em>Eur J Pediatr.</em> 2011 May;170(5):599‑609. doi: 10.1007/s00431-010-1329-x. Epub 2010 Oct 23. PMID: 20972688; PMCID: PMC3078309.</li>
+              <li value="11" data-type="1" data-tags="siatki centylowe WHO">WHO Multicentre Growth Reference Study Group. <em>WHO Child Growth Standards based on length/height, weight and age.</em> <em>Acta Paediatr Suppl.</em> 2006 Apr;450:76‑85. doi: 10.1111/j.1651-2227.2006.tb02378.x. PMID: 16817681.</li>
+              <li value="12" data-type="1" data-tags="siatki OLA centylowe">Kułaga Z, Grajda A, Gurzkowska B, Góźdź M, Wojtyło M, Swiąder A, Różdżyńska‑Świątkowska A, Litwin M. Polish 2012 growth references for preschool children. <em>Eur J Pediatr.</em> 2013 Jun;172(6):753‑61. doi: 10.1007/s00431-013-1954-2. Epub 2013 Feb 1. PMID: 23371392; PMCID: PMC3663205.</li>
+              <li value="13" data-type="1" data-tags="siatki centylowe WHO">Bloem M. The 2006 WHO child growth standards. <em>BMJ.</em> 2007 Apr 7;334(7596):705‑6. doi: 10.1136/bmj.39155.658843.BE. PMID: 17413142; PMCID: PMC1847861.</li>
+              <li value="14" data-type="2" data-tags="GH hormon wzrostu">Boguszewski MCS. Growth hormone deficiency and replacement in children. <em>Rev Endocr Metab Disord.</em> 2021 Mar;22(1):101‑108. doi: 10.1007/s11154-020-09604-2. Epub 2020 Oct 8. PMID: 33029711.</li>
+              <li value="15" data-type="1" data-tags="prognoza wzrostu wiek kostny"><strong>Moduł predykcji wzrostu ostatecznego (wiek kostny, Bayley-Pinneau, RWT, profile KOWD-like):</strong>
+                      <ul style="margin-top:0.35rem;margin-bottom:0.1rem;padding-left:1.25rem;">
+                        <li>Bayley N, Pinneau SR. Tables for predicting adult height from skeletal age: revised for use with the Greulich-Pyle hand standards. <em>J Pediatr.</em> 1952;40(4):423‑441. [oryginalne tabele Bayley-Pinneau oraz tabele błędu predykcji]</li>
+                        <li>Greulich WW, Pyle SI. <em>Radiographic Atlas of Skeletal Development of the Hand and Wrist.</em> 2nd ed. Stanford: Stanford University Press; 1959.</li>
+                        <li>Roche AF, Wainer H, Thissen D. The RWT Method for the Prediction of Adult Stature. <em>Pediatrics.</em> 1975;56(6):1026‑1033.</li>
+                        <li>Thodberg HH, Juul A, Lomholt J, Martin DD, Jenni OG, Caflisch J, Ranke MB, Molinari L, Kreiborg S. Adult Height Prediction Models. W: <em>Handbook of Growth and Growth Monitoring in Health and Disease.</em> Springer; 2009.</li>
+                        <li>Krajewska-Siuda E, Małecka-Tendera E, Krajewski-Siuda K. Ocena metod prognozowania wzrostu ostatecznego u chłopców z konstytucjonalnym opóźnieniem wzrastania i dojrzewania / Critical evaluation of adult height prediction methods in boys with constitutional delay of growth and puberty. <em>Endokrynol. Ped.</em> 2005;4(3):39‑44.</li>
+                        <li>Reinehr T, Hoffmann E, Rothermel J, Lehrian TJ, Brämswig J, Binder G. A New Model of Adult Height Prediction Validated in Boys with Constitutional Delay of Growth and Puberty. <em>Horm Res Paediatr.</em> 2019;91:186‑194. doi: 10.1159/000499712.</li>
+                        <li>Akın Kağızmanlı G, Özalp Kızılay D, Deveci Sevim R, Yüksek Acinikli K, Mete Kalaycı F, Tekneci A, Demir K, Böber E, Anık A, Özen S, Abacı A. What is the Most Effective Method for Predicting Adult Height in Boys with Constitutional Delay of Growth and Puberty? <em>J Clin Res Pediatr Endocrinol.</em> 2025. doi: 10.4274/jcrpe.galenos.2025.2024-11-6.</li>
+                      </ul>
+                    </li>
+              <li value="16" data-type="4" data-tags="oddechy tętno">Moduł tętna i liczby oddechów: Fleming S. i wsp. (2011); Bonafide CP i wsp. (2013); Daymont C. i wsp. (2015); Nijman RG i wsp. (2012); Herbert i wsp. (2020) — źródła siatek centylowych oraz korekt temperatury i snu/czuwania wykorzystanych w modułach tętna, oddechów i interpretacji RR.</li>
+              <li value="17" data-type="1" data-tags="siatki centylowe obwody">Moduł obwodu głowy i klatki piersiowej: siatki Instytutu Matki i Dziecka (Palczewska i Niedźwiecka) dla obwodu głowy i klatki piersiowej; dla obwodu głowy u noworodków i dzieci w 1. miesiącu życia — INTERGROWTH-21st z modułu SGA, z odniesieniem do wieku ciążowego.</li>
+              <li value="18" data-type="1" data-tags="WHR obwód talii">Moduł WHR: WHO 2008/2011 cut-offs dla dorosłych oraz polskie siatki talii i bioder OLAF/OLA dla dzieci.</li>
+              <li value="19" data-type="3" data-tags="normy dieta">Moduły norm żywieniowych: karty „Normy żywieniowe: białko, tłuszcz, węglowodany” oraz „Normy żywieniowe: witaminy i składniki mineralne” zbudowano na podstawie: Rychlik E, Stoś K, Woźniak A, Mojska H, red. <a href="normy-02.01.pdf" target="_blank" rel="noopener noreferrer"><em>Normy żywienia dla populacji Polski</em></a>. Warszawa: Narodowy Instytut Zdrowia Publicznego PZH – Państwowy Instytut Badawczy; 2024. ISBN: 978-83-65870-78-0. Wykorzystano m.in. rozdziały: Białka, Tłuszcze, Węglowodany, Witaminy, Składniki mineralne oraz Górne tolerowane poziomy spożycia witamin i składników mineralnych; w module makroskładników rozróżniono normę białka EAR/RDA w g/d od praktycznych zakresów udziału energii z białka, tłuszczów i węglowodanów służących do układania diety.</li>
+              <li value="20" data-type="3" data-tags="witamina D">Blok „Witamina D — profilaktyczna suplementacja” w karcie „Normy żywieniowe: witaminy i składniki mineralne” opracowano na podstawie: Płudowski P, Kos-Kudła B, Walczak M, Fal A, Zozulińska-Ziółkiewicz D, Sieroszewski P, Peregud-Pogorzelski J, Lauterbach R, Targowski T, Lewiński A i wsp. <a href="https://doi.org/10.3390/nu15030695" target="_blank" rel="noopener noreferrer"><em>Guidelines for Preventing and Treating Vitamin D Deficiency: A 2023 Update in Poland</em></a>. <em>Nutrients</em>. 2023;15(3):695. doi: 10.3390/nu15030695; Demay MB, Pittas AG, Bikle DD, Diab DL, Kiely ME, Lazaretti-Castro M, Lips P, Mitchell DM, Murad MH, Powers S, Rao SD, Scragg R, Tayek JA, Valent AM, Walsh JME, McCartney CR. <a href="https://doi.org/10.1210/clinem/dgae290" target="_blank" rel="noopener noreferrer"><em>Vitamin D for the Prevention of Disease: An Endocrine Society Clinical Practice Guideline</em></a>. <em>J Clin Endocrinol Metab.</em> 2024;109(8):1907–1947. doi: 10.1210/clinem/dgae290; NIH Office of Dietary Supplements. <a href="https://ods.od.nih.gov/factsheets/VitaminD-HealthProfessional/" target="_blank" rel="noopener noreferrer"><em>Vitamin D — Fact Sheet for Health Professionals</em></a>. Wykorzystano m.in. profilaktyczne zakresy dawek, ostrożnościową interpretację suplementacji profilaktycznej oraz przelicznik 1 µg = 40 IU. Wartości w aplikacji mają charakter informacyjny i nie zastępują leczenia niedoboru witaminy D ustalanego indywidualnie na podstawie stanu klinicznego i/lub stężenia 25(OH)D.</li>
+              <li value="21" data-type="3" data-tags="dieta minerały">Okna „Zobacz przykłady” dla wapnia, żelaza, jodu, cynku i folianów w karcie „Normy żywieniowe: witaminy i składniki mineralne” opracowano na podstawie: Narodowy Instytut Zdrowia Publicznego PZH – Państwowy Instytut Badawczy. <a href="https://www.pzh.gov.pl/uslugi/tabele-wartosci-odzywczej-produktow/baza-danych-wersja-pelna/" target="_blank" rel="noopener noreferrer"><em>Tabele wartości odżywczej produktów spożywczych i potraw — baza danych, wersja pełna</em></a>; NIH Office of Dietary Supplements. <a href="https://ods.od.nih.gov/factsheets/Calcium-HealthProfessional/" target="_blank" rel="noopener noreferrer"><em>Calcium — Fact Sheet for Health Professionals</em></a>, <a href="https://ods.od.nih.gov/factsheets/Iron-HealthProfessional/" target="_blank" rel="noopener noreferrer"><em>Iron — Fact Sheet for Health Professionals</em></a>, <a href="https://ods.od.nih.gov/factsheets/Iodine-HealthProfessional/" target="_blank" rel="noopener noreferrer"><em>Iodine — Fact Sheet for Health Professionals</em></a>, <a href="https://ods.od.nih.gov/factsheets/Zinc-HealthProfessional/" target="_blank" rel="noopener noreferrer"><em>Zinc — Fact Sheet for Health Professionals</em></a>, <a href="https://ods.od.nih.gov/factsheets/Folate-HealthProfessional/" target="_blank" rel="noopener noreferrer"><em>Folate — Fact Sheet for Health Professionals</em></a>; U.S. Department of Agriculture, Agricultural Research Service. <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer"><em>FoodData Central</em></a>. Wartości porcji są orientacyjne i służą wyłącznie jako przykłady edukacyjne — zawartość składników może różnić się zależnie od produktu, producenta, obróbki i wielkości porcji.</li>
+              <li value="22" data-type="3" data-tags="dieta kalorie">Kartę „Kalorie posiłków i czas spalania” oraz okna „Zobacz przykłady” dla białka, tłuszczów i węglowodanów w karcie „Normy żywieniowe: białko, tłuszcz, węglowodany” uporządkowano na podstawie: U.S. Department of Agriculture, Agricultural Research Service. <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer"><em>FoodData Central</em></a> — w szczególności danych Foundation Foods, SR Legacy oraz Food and Nutrient Database for Dietary Studies (FNDDS). Przykłady produktów i typowych porcji mają charakter edukacyjny; wartości mogą różnić się zależnie od odmiany, producenta, obróbki i wielkości porcji. Dla produktów markowych w ostrzeżeniach wykorzystano orientacyjne wartości z etykiet producentów, a dla dań złożonych — przybliżone wartości dla typowej porcji.</li>
+              <li value="23" data-type="1" data-tags="SGA urodzenie">Moduł SGA urodzeniowego: Niklasson A., Albertsson-Wikland K. Continuous growth reference from 24th week of gestation to 24 months by gender. <em>BMC Pediatr.</em> 2008;8:8. doi: 10.1186/1471-2431-8-8; INTERGROWTH-21st: Villar i wsp. <em>Lancet.</em> 2014;384:857-68 oraz 2016;387:844-5; Malewski i wsp. (populacja polska, lata 1986–1994) – tabela masy urodzeniowej wg wieku ciążowego, zaimplementowana na podstawie dostarczonej fotografii tabel; źródło obejmuje wyłącznie masę urodzeniową.</li>
+              <li value="24" data-type="3" data-tags="HOMA insulina">Moduł HOMA-IR: Kosovski IB i wsp. <em>Evaluation of Fasting Glucose-Insulin-C-Peptide-Derived Metabolic Indices for Identifying Metabolic Syndrome in Young, Healthy Adults.</em> <em>Nutrients.</em> 2024; Biernacka-Bartnik A i wsp. <em>The Cut-Off Value for HOMA-IR Discriminating the Insulin Resistance Based on the SHBG Level in Women with Polycystic Ovary Syndrome.</em> <em>Front Med.</em> 2023; Łupińska A i wsp. <em>Comparison of the Clinical Utility of Two Insulin Resistance Indices: IRI-HOMA and IRI-Belfiore in Diagnosing Insulin Resistance and Metabolic Complications in Children.</em> <em>J Clin Med.</em> 2024; Kondakis K i wsp. <em>Developing a Risk Assessment Tool for Identifying Individuals at High Risk for Developing Insulin Resistance in European Adolescents: The HELENA-IR Score.</em> <em>J Pediatr Endocrinol Metab.</em> 2022.</li>
+              <li value="25" data-type="2" data-tags="steroidy">Moduł steroidów — przeliczenia i ekwiwalenty: National Adrenal Diseases Foundation. <em>Corticosteroid comparison chart.</em> 2021; Biggar WD, Skalsky A, McDonald CM. <em>Comparing deflazacort and prednisone in Duchenne muscular dystrophy.</em> <em>J Neuromuscul Dis.</em> 2022;9(4):463-476; Tóth M, Zakár T. <em>Relative binding affinities of testosterone, 19-nortestosterone and their 5α-reduced derivatives to the androgen receptor and to other androgen-binding proteins.</em> <em>J Steroid Biochem.</em> 1982;17(6):653-660; Yarrow JF i wsp. <em>Am J Physiol Endocrinol Metab.</em> 2011;300(4):E650-E660; Patanè FG i wsp. <em>Medicina (Kaunas).</em> 2020;56(11):606; National Heart, Lung, and Blood Institute. <em>Expert Panel Report 3: Guidelines for the Diagnosis and Management of Asthma.</em> 2007.</li>
+              <li value="26" data-type="2" data-tags="HPTA">Moduł HPTA / PCT: Solanki P i wsp. (2023); Bi i wsp. (2018); Bonnecaze AK, O’Connor T, Burns CA; Grant B i wsp.; Bond P, Smit DL, de Ronde W; Rahnema CD i wsp. <em>Anabolic steroid-induced hypogonadism: diagnosis and treatment.</em> <em>Fertil Steril.</em> 2014.</li>
+              <li value="27" data-type="4" data-tags="bisfosfoniany">Moduł bisfosfonianów: Marginean O. i wsp. (2017); Bowden SA, Mahan JD. <em>Zoledronic acid in pediatric metabolic bone disorders.</em> 2017; Yoon JH i wsp. (2021); Miettunen P. i wsp. (2009); Awadh NI i wsp. (2024); protokoły Great Ormond Street Hospital (GOSH) i Starship dotyczące dożylnej terapii bisfosfonianami u dzieci.</li>
+              <li value="28" data-type="4" data-tags="infekcje">Moduł infekcji wirusowych: Charakterystyka produktu leczniczego Segosana; FLU KOMPAS POZ — Adults; KOMPAS Grypa 23/24 — dzieci; <em>StatPearls</em> (NCBI Bookshelf) dla oseltamiwiru oraz szczepień i ospy wietrznej; materiały PMC/PubMed dotyczące bezpieczeństwa ibuprofenu w ospie wietrznej, leczenia VZV, profilaktyki poekspozycyjnej oraz skuteczności szczepień przeciw grypie u osób z cukrzycą.</li>
+              <li value="29" data-type="3" data-tags="otyłość">Moduł leczenia otyłości: Wegovy — ChPL i EMA EPAR; Saxenda — ChPL i EMA EPAR; Mysimba — EMA Product Information oraz URPL.</li>
+              <li value="30" data-type="4" data-tags="nadciśnienie">Moduł terapii nadciśnienia: ESC 2024; opracowanie / tłumaczenie zaleceń ESC 2024 w <em>Kardiologii Polskiej</em>; ESH — wytyczne dotyczące nadciśnienia u dzieci i młodzieży; AAP 2017; NHBPEP <em>The Fourth Report on the Diagnosis, Evaluation, and Treatment of High Blood Pressure in Children and Adolescents</em> (2004); projekt OLAF; Obrycki Ł. i wsp. (<em>Pediatric Nephrology</em>, 2025); leksykon.com.pl.</li>
+              <li value="31" data-type="2" data-tags="tarczyca rak">Moduł raka tarczycy u dzieci: Handkiewicz-Junak D. i wsp. <em>Diagnostics and treatment of differentiated thyroid carcinoma in children — Guidelines of the Polish National Scientific Societies, 2024 Update.</em> <em>Endokrynologia Polska.</em> 2024;75(6):565-591. doi: 10.5603/ep.103845; Cibas ES, Ali SZ. <em>The 2017 Bethesda System for Reporting Thyroid Cytopathology.</em> <em>Thyroid.</em> 2017;27(11):1341-1346. doi: 10.1089/thy.2017.0500; polskie rekomendacje dorosłych z 2022 r. (EU-TIRADS-PL / <em>Endokrynologia Polska</em>); Francis GL i wsp. <em>Management Guidelines for Children with Thyroid Nodules and Differentiated Thyroid Cancer.</em> <em>Thyroid.</em> 2015;25(7):716-759. doi: 10.1089/thy.2014.0460; AJCC/UICC TNM — 8. edycja; <em>WHO Classification of Thyroid Tumours</em> (2022); Robbins i wsp. 2002/2008 oraz Carty i wsp. 2009 dla terminologii neck dissection i przedziału centralnego.</li>
+              <li value="32" data-type="4" data-tags="antybiotyki">Moduł antybiotykoterapii: <em>Rekomendacje postępowania w pozaszpitalnych zakażeniach układu oddechowego</em> (wyd. 2016); rekomendacje antybiotyki.edu.pl; CDC Clinical Guidance; wybrane artykuły PubMed/PMC oraz praktyczne opracowania AAFP, UIC Drug Information Group, Johns Hopkins ABX Guide, OHSU, MedStar, Carilion i Northwestern wykorzystane w regułach dawkowania i komunikatach ostrzegawczych zapisanych w antibiotic_therapy.js.</li>
+              <li value="33" data-type="5" data-tags="laboratorium jednostki hormony"><strong>Moduł przelicznika jednostek laboratoryjnych:</strong>
+                      <ul style="margin-top:0.35rem;margin-bottom:0.1rem;padding-left:1.25rem;">
+                        <li>Współczynniki przeliczeniowe oraz zakresy referencyjne dorosłych dla hormonów osi nadnerczowo-gonadalnej i steroidów płciowych: Rifai N, Horvath AR, Wittwer CT, red. <em>Tietz Textbook of Clinical Chemistry and Molecular Diagnostics.</em> 6th ed. St. Louis: Elsevier; 2018.</li>
+                        <li>Próg hipogonadyzmu u mężczyzn (&lt; 9,2 nmol/L / &lt; 264 ng/dL u młodych nieotyłych): Bhasin S, Brito JP, Cunningham GR, Hayes FJ, Hodis HN, Matsumoto AM, Snyder PJ, Swerdloff RS, Wu FC, Yialamas MA. <a href="https://academic.oup.com/jcem/article/103/5/1715/4939465" target="_blank" rel="noopener noreferrer"><em>Testosterone Therapy in Men With Hypogonadism: An Endocrine Society Clinical Practice Guideline</em></a>. <em>J Clin Endocrinol Metab.</em> 2018;103(5):1715-1744. doi: 10.1210/jc.2018-00229.</li>
+                        <li>Próg po teście hamowania deksametazonem (DST &lt; 50 nmol/L / &lt; 1,8 μg/dL) oraz stratyfikacja kortyzolu: Nieman LK, Biller BMK, Findling JW, Newell-Price J, Savage MO, Stewart PM, Montori VM. <em>The Diagnosis of Cushing's Syndrome: An Endocrine Society Clinical Practice Guideline.</em> <em>J Clin Endocrinol Metab.</em> 2008;93(5):1526-1540. doi: 10.1210/jc.2008-0125.</li>
+                        <li>Stratyfikacja 17-OH-progesteronu oraz progowe wartości dla CAH (test ACTH &gt; 30 nmol/L = &gt; 1 000 ng/dL): Speiser PW, Arlt W, Auchus RJ, Baskin LS, Conway GS, Merke DP, Meyer-Bahlburg HFL, Miller WL, Murad MH, Oberfield SE, White PC. <a href="https://doi.org/10.1210/jc.2018-01865" target="_blank" rel="noopener noreferrer"><em>Congenital Adrenal Hyperplasia Due to Steroid 21-Hydroxylase Deficiency: An Endocrine Society Clinical Practice Guideline</em></a>. <em>J Clin Endocrinol Metab.</em> 2018;103(11):4043-4088. doi: 10.1210/jc.2018-01865.</li>
+                        <li>Stratyfikacja aldosteronu i interpretacja stosunku ARR: Funder JW, Carey RM, Mantero F, Murad MH, Reincke M, Shibata H, Stowasser M, Young WF Jr. <a href="https://doi.org/10.1210/jc.2015-4061" target="_blank" rel="noopener noreferrer"><em>The Management of Primary Aldosteronism: Case Detection, Diagnosis, and Treatment: An Endocrine Society Clinical Practice Guideline</em></a>. <em>J Clin Endocrinol Metab.</em> 2016;101(5):1889-1916. doi: 10.1210/jc.2015-4061.</li>
+                        <li>Progi 25-OH wit. D (niedobór &lt; 50 nmol/L, suboptymalny 50–75, optymalny 75–125, górny próg bezpieczny &lt; 250) — jednolite dla wszystkich grup wiekowych: Płudowski P, Kos-Kudła B, Walczak M, Fal A, Zozulińska-Ziółkiewicz D, Sieroszewski P, Peregud-Pogorzelski J, Lauterbach R, Targowski T, Lewiński A i wsp. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9920487/" target="_blank" rel="noopener noreferrer"><em>Guidelines for Preventing and Treating Vitamin D Deficiency: A 2023 Update in Poland</em></a>. <em>Nutrients.</em> 2023;15(3):695. doi: 10.3390/nu15030695.</li>
+                        <li>Pediatryczne zakresy referencyjne sterydów i hormonów płodności (CALIPER, planowane w fazie 2 modułu): Bailey D, Colantonio D, Kyriakopoulou L i wsp. <a href="https://pubmed.ncbi.nlm.nih.gov/23637247/" target="_blank" rel="noopener noreferrer"><em>Marked biological variance in endocrine and biochemical markers in childhood: establishment of pediatric reference intervals using healthy community children from the CALIPER cohort</em></a>. <em>Clin Chem.</em> 2013;59(9):1393-1405; Konforte D i wsp. <a href="https://pubmed.ncbi.nlm.nih.gov/23637248/" target="_blank" rel="noopener noreferrer"><em>Complex biological pattern of fertility hormones in children and adolescents: a study of healthy children from the CALIPER cohort and establishment of pediatric reference intervals</em></a>. <em>Clin Chem.</em> 2013;59(8):1215-1227; Kyriakopoulou L i wsp. <a href="https://pubmed.ncbi.nlm.nih.gov/23337690/" target="_blank" rel="noopener noreferrer"><em>A sensitive and rapid mass spectrometric method for the simultaneous measurement of eight steroid hormones and CALIPER pediatric reference intervals</em></a>. <em>Clin Biochem.</em> 2013;46(7-8):642-651; Bohn MK i wsp. <em>Pediatric reference intervals for endocrine markers and fertility hormones in healthy children and adolescents on the Siemens Healthineers Atellica immunoassay system.</em> <em>Clin Chem Lab Med.</em> 2021;59(8):1421-1430.</li>
+                        <li>Pediatryczne zakresy referencyjne wraz ze stratyfikacją Tannera dla ACTH, 11-deoksykortyzolu, kortykosteronu, 17-OH-pregnenolonu, pregnenolonu, DHEA, DHEA-S, androstendionu, wolnego testosteronu, DHT, estradiolu, estronu i progesteronu pochodzą z Mayo Clinic Laboratories: <a href="https://www.mayocliniclabs.com/test-catalog/Overview/8411" target="_blank" rel="noopener noreferrer">Test 8411 (ACTH)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/46920" target="_blank" rel="noopener noreferrer">46920 (11-DC)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/88221" target="_blank" rel="noopener noreferrer">88221 (kortykosteron)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/81151" target="_blank" rel="noopener noreferrer">81151 (17-OH-preg.)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/88645" target="_blank" rel="noopener noreferrer">88645 (pregnenolon)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/81405" target="_blank" rel="noopener noreferrer">81405 (DHEA)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/113595" target="_blank" rel="noopener noreferrer">113595 (DHEA-S)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/9709" target="_blank" rel="noopener noreferrer">9709 (A4)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/83686" target="_blank" rel="noopener noreferrer">83686 (wolny T)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/81479" target="_blank" rel="noopener noreferrer">81479 (DHT)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/81816" target="_blank" rel="noopener noreferrer">81816 (E2)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/81418" target="_blank" rel="noopener noreferrer">81418 (E1)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/8141" target="_blank" rel="noopener noreferrer">8141 (P4)</a>. Mayo cytuje dalej źródła oryginalne: Kushnir MM, Rockwood AL, Roberts WL, Pattison EG, Bunker AM, Fitzgerald RL, Meikle AW. <em>Performance characteristics of a novel tandem mass spectrometry assay for serum testosterone.</em> <em>Clin Chem.</em> 2006;52(8):1559-1567 oraz Soldin SJ, Brugnara C, Wong EC, red. <em>Pediatric Reference Ranges.</em> Wyd. 4–5. Washington, DC: AACC Press; 2003/2005. Polskie wytyczne pediatryczne: Pyrżak B, Walczak M, red. <em>Endokrynologia wieku rozwojowego.</em> Wyd. 2. Warszawa: PZWL Wydawnictwo Lekarskie; 2023.</li>
+                        <li>Współczynniki przeliczeniowe pomiędzy jednostkami konwencjonalnymi a SI obliczono na podstawie mas cząsteczkowych z bazy PubChem/CAS; drobne różnice (&lt; 1 %) względem zewnętrznych kalkulatorów (np. childmetrics.org) wynikają z zaokrągleń. Zakresy referencyjne stanowią wartości orientacyjne — każde laboratorium wydaje wynik z własnymi widełkami, do których należy się odnieść.</li>
+                      </ul>
+                    </li>
+              <li value="34" data-type="1" data-tags="siatki centylowe zespół Downa DS"><strong>Siatki centylowe dla dzieci z zespołem Downa.</strong> Zemel BS, Pipan M, Stallings VA i wsp. Growth Charts for Children With Down Syndrome in the United States. <em>Pediatrics.</em> 2015, 136(5), e1204–e1211. <a href="https://doi.org/10.1542/peds.2015-1652" target="_blank" rel="noopener noreferrer">DOI 10.1542/peds.2015-1652</a>.</li>
+              <li value="35" data-type="5" data-tags="nerki klirens filtracja kreatynina"><strong>Klirens i eGFR.</strong> KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of Chronic Kidney Disease. <em>Kidney International.</em> 105, supl. 4S, S117–S314. <a href="https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf" target="_blank" rel="noopener noreferrer">Wytyczne KDIGO 2024 (PDF)</a>. Równania wykorzystujące kreatyninę<strong> · </strong><a href="https://doi.org/10.1056/NEJMoa2102953" target="_blank" rel="noopener noreferrer">CKD-EPI 2021, Inker i wsp.</a> oraz <a href="https://doi.org/10.1016/j.kint.2020.10.047" target="_blank" rel="noopener noreferrer">CKiD U25, Pierce i wsp.</a></li>
 
-          <div class="hero-note">
-            <strong>Najważniejsze założenie:</strong> po zmianie wieku, wzrostu, masy ciała lub innych danych wejściowych
-            aplikacja aktualizuje wynik i sposób jego prezentacji tak, aby był bardziej adekwatny do danego użytkownika,
-            dziecka lub pacjenta.
+            </ol>
+            <div id="about-none" hidden>
+              <b>Brak pasujących źródeł</b>
+              <p>Spróbuj innego hasła lub usuń filtr tematyczny.</p>
+            </div>
           </div>
-
-          <div class="about-facts" aria-label="Najważniejsze informacje o aplikacji">
-            <article class="fact-card">
-              <div class="about-chip-list">
-                <span class="about-chip"><span class="sidebar-icon" data-lucide="sliders-horizontal"></span> Dane użytkownika</span>
+        </section>
+        <section class="block" id="zastrzezenie" tabindex="-1" aria-labelledby="legal-title">
+          <h2 id="legal-title" class="block-title">Przeznaczenie i zastrzeżenia</h2>
+          <div class="paper about-panel legal">
+            <div class="legalintro">
+              <span class="ic" aria-hidden="true" data-lucide="shield-check"></span>
+              <div>
+                <p>
+                  Aplikacja ma charakter informacyjny i edukacyjny. Wyniki nie stanowią rozpoznania ani zalecenia
+                  terapeutycznego i nie zastępują konsultacji z lekarzem.
+                </p>
+                <p>
+                  <b>DocPro i Dawka GH / IGF-1</b> są przeznaczone wyłącznie dla lekarzy. Obliczenia, w tym dawki leków,
+                  wymagają niezależnej weryfikacji.
+                </p>
               </div>
-              <h3>Dynamiczne dopasowanie</h3>
-              <p>Wyniki nie są oderwane od kontekstu. Aplikacja uwzględnia wpisane dane i dopasowuje obliczenia do konkretnej osoby.</p>
-            </article>
-            <article class="fact-card">
-              <div class="about-chip-list">
-                <span class="about-chip"><span class="sidebar-icon" data-lucide="baby"></span> Dzieci i dorośli</span>
+            </div>
+            <details id="about-restrictions">
+              <summary>
+                Pełna treść zastrzeżeń <span class="ic" aria-hidden="true" data-lucide="chevron-down"></span>
+              </summary>
+              <div class="original"><section class="about-panel about-warning">
+                  <div class="about-section-heading">
+
+                    <h3>Przeznaczenie i zastrzeżenia</h3>
+                  </div>
+                  <p>
+                    <strong>Waga i wzrost</strong> to narzędzie o charakterze informacyjnym i edukacyjnym. Algorytmy aplikacji
+                    dostosowują obliczenia do wprowadzonych danych — wieku, wzrostu, masy ciała i płci — jednak wyniki
+                    kalkulatorów, modułów i analiz nie stanowią oceny klinicznej i nie zastępują profesjonalnej konsultacji medycznej.
+                  </p>
+                  <div class="disclaimer-chips">
+                    <span class="disclaimer-chip"> nie stanowi rozpoznania</span>
+                    <span class="disclaimer-chip"> nie jest zaleceniem terapeutycznym</span>
+                    <span class="disclaimer-chip"> nie zastępuje planu leczenia</span>
+                  </div>
+                  <div class="about-callout">
+                    W razie wątpliwości zdrowotnych — zarówno dotyczących masy ciała, jak i wyników modułów specjalistycznych — należy skonsultować się z lekarzem lub innym odpowiednim specjalistą.
+                  </div>
+                </section>
+
+                <section class="about-panel about-pro-disclaimer">
+                  <div class="about-section-heading">
+
+                    <h3>Moduł Profesjonalny — wyłącznie dla lekarzy <span class="pro-tag">DocPro</span></h3>
+                  </div>
+                  <p>
+                    Moduł Profesjonalny (<strong>DocPro</strong>) jest przeznaczony wyłącznie dla lekarzy. Zawiera między innymi
+                    farmakologiczne kalkulatory testowych dawek leków, obliczenia kliniczne i zestawienia dopasowane do danych
+                    pacjenta. Korzystanie z tego modułu wymaga wykształcenia medycznego oraz umiejętności samodzielnej interpretacji wyników.
+                  </p>
+                  <ul class="pro-disclaimer-list">
+                    <li>
+
+                      <span>Wyniki modułów specjalistycznych mają charakter obliczeniowy i pomocniczy — nie stanowią gotowych zleceń ani rekomendacji klinicznych.</span>
+                    </li>
+                    <li>
+
+                      <span>Wszystkie obliczenia wymagają weryfikacji z aktualną literaturą medyczną, Charakterystyką Produktu Leczniczego oraz obowiązującymi standardami klinicznymi.</span>
+                    </li>
+                    <li>
+
+                      <span>Dawki obliczone przez aplikację nie uwzględniają wszystkich indywidualnych czynników klinicznych — ostateczna decyzja terapeutyczna należy zawsze do lekarza prowadzącego.</span>
+                    </li>
+                    <li>
+
+                      <span>Moduł wymaga planu Vilda PRO i może być stosowany wyłącznie przez osoby z wykształceniem medycznym zdolne do samodzielnej interpretacji wyników.</span>
+                    </li>
+                  </ul>
+                  <p>
+                    Zastrzeżenia o weryfikacji obliczeń i dawek dotyczą też kalkulatora <strong>Dawka GH / IGF-1</strong> (menu
+                    „Narzędzia kliniczne” → „Pozostałe kalkulatory”). Kalkulator jest przeznaczony wyłącznie dla lekarzy, ma charakter edukacyjny i wymaga
+                    planu Vilda PRO. Podaje dawkę, ilość leku i zalecenia do skopiowania dla masy ciała wpisanej ręcznie. Nie bierze
+                    danych z Karty pacjenta i niczego nie zapisuje. Dawkę dla pacjenta oblicza się w Karcie pacjenta, w otwartej wizycie.
+                  </p>
+                </section></div>
+            </details>
+          </div>
+        </section>
+        <section class="operator audience-card block" id="operator-aplikacji">
+          <h2>Operator i konsultacja merytoryczna</h2>
+          <div class="two">
+            <div>
+              <span class="ic sidebar-icon" aria-hidden="true" data-lucide="building-2"></span>
+              <div>
+                <small>Operator aplikacji</small><strong>Vilda Clinic sp. z o.o.</strong>
+                <p>
+                  KRS 0001102016 ·
+                  <a href="https://vildaclinic.pl" target="_blank" rel="noopener noreferrer">vildaclinic.pl <span class="ic" aria-hidden="true" data-lucide="arrow-up-right"></span></a>
+                </p>
               </div>
-              <h3>Różne grupy użytkowników</h3>
-              <p>Jedna aplikacja wspiera codzienne decyzje zdrowotne, monitorowanie rozwoju dziecka i pracę lekarską.</p>
-            </article>
-            <article class="fact-card">
-              <div class="about-chip-list">
-                <span class="about-chip"><span class="sidebar-icon" data-lucide="stethoscope"></span> Moduły kliniczne</span>
-              </div>
-              <h3>Także dla lekarzy</h3>
-              <p>DocPro oraz pozostałe moduły specjalistyczne są praktycznym wsparciem w decyzjach klinicznych.</p>
-            </article>
-            <article class="fact-card">
-              <div class="about-chip-list">
-                <span class="about-chip"><span class="sidebar-icon" data-lucide="rocket"></span> Rozwój ciągły</span>
-              </div>
-              <h3>Stałe uaktualnienia</h3>
-              <p>Aplikacja jest stale rozwijana, porządkowana i rozszerzana o nowe funkcje, poprawki i usprawnienia interfejsu.</p>
-            </article>
+            </div>
+            <div>
+              <span class="ic" aria-hidden="true" data-lucide="stethoscope"></span>
+              <div><small>Konsultacja merytoryczna</small><strong>dr n. med. Maciej Flader</strong></div>
+            </div>
           </div>
         </section>
-
-        <section id="jak-to-dziala" class="about-panel">
-          <div class="about-section-heading">
-            <span class="sidebar-icon" data-lucide="workflow"></span>
-            <h2>Jak aplikacja dobiera wynik</h2>
-          </div>
-          <ol class="flow-steps">
-            <li>
-              Punktem wyjścia są dane wpisane w polu <span class="inline-label">Dane użytkownika</span>, przede wszystkim
-              <strong>wiek, płeć, wzrost i masa ciała</strong>.
-            </li>
-            <li>
-              Na tej podstawie aplikacja dobiera odpowiedni sposób liczenia, zakres norm, siatki odniesienia,
-              dostępne funkcje i sposób prezentacji wyniku.
-            </li>
-            <li>
-              Jeśli korzystasz z modułów dziecięcych, wzrostowych lub lekarskich, aplikacja próbuje uwzględnić
-              kontekst rozwojowy i kliniczny, a nie tylko samą wartość liczbową.
-            </li>
-            <li>
-              Po zmianie danych wejściowych wynik jest przeliczany ponownie, tak aby odpowiadał aktualnym parametrom
-              użytkownika lub pacjenta.
-            </li>
-          </ol>
-          <div class="about-callout">
-            <strong>W praktyce:</strong> to samo narzędzie może zachować się inaczej u niemowlęcia, starszego dziecka,
-            osoby dorosłej lub pacjenta ocenianego przez lekarza, bo aplikacja stara się pracować na danych konkretnej osoby.
-          </div>
-        </section>
-
-        <section id="dla-kogo" class="about-panel">
-          <div class="about-section-heading">
-            <span class="sidebar-icon" data-lucide="users-round"></span>
-            <h2>Dla kogo jest ta aplikacja</h2>
-          </div>
-          <div class="audience-grid">
-            <article class="audience-card">
-              <h3><span class="sidebar-icon" data-lucide="user-round"></span> Użytkownicy prywatni</h3>
-              <ul>
-                <li>do szybkiej oceny masy ciała, BMI, obwodów i zapotrzebowania energetycznego,</li>
-                <li>do planowania redukcji masy ciała i codziennej pracy z dietą,</li>
-                <li>do prostszego zrozumienia, jak zmiana masy ciała lub wzrostu wpływa na wynik.</li>
-              </ul>
-            </article>
-            <article class="audience-card">
-              <h3><span class="sidebar-icon" data-lucide="baby"></span> Rodzice dzieci</h3>
-              <ul>
-                <li>do monitorowania wzrostu, masy ciała i BMI dziecka w odniesieniu do siatek centylowych,</li>
-                <li>do lepszego zrozumienia rozwoju dziecka na podstawie wpisanych danych,</li>
-                <li>do uporządkowania informacji przed konsultacją lekarską.</li>
-              </ul>
-            </article>
-            <article class="audience-card">
-              <h3><span class="sidebar-icon" data-lucide="stethoscope"></span> Lekarze</h3>
-              <ul>
-                <li>do szybkich obliczeń wspierających interpretację danych wzrostowych i metabolicznych,</li>
-                <li>do pracy z modułami specjalistycznymi w DocPro, Klirensie, Steroidach i innych sekcjach,</li>
-                <li>do uzyskania wyniku dopasowanego do wieku, wzrostu i masy ciała pacjenta.</li>
-              </ul>
-            </article>
-          </div>
-        </section>
-
-        <section class="about-panel">
-          <div class="about-section-heading">
-            <span class="sidebar-icon" data-lucide="layout-grid"></span>
-            <h2>Co znajdziesz w aplikacji</h2>
-          </div>
-          <div class="feature-grid">
-            <article class="feature-card">
-              <h3><span class="sidebar-icon" data-lucide="home"></span> Start</h3>
-              <p>Moduły do codziennych obliczeń zdrowotnych, wzrostowych i żywieniowych. Wyniki zmieniają się wraz z danymi wpisanymi w formularzu użytkownika.</p>
-            </article>
-            <article class="feature-card">
-              <h3><span class="sidebar-icon" data-lucide="stethoscope"></span> DocPro</h3>
-              <p>Rozszerzona część dla lekarzy, w której większy nacisk położono na obliczenia kliniczne i interpretację danych pacjenta.</p>
-            </article>
-            <article class="feature-card">
-              <h3><span class="sidebar-icon" data-lucide="syringe"></span> Dawka GH / IGF-1</h3>
-              <p>Kalkulator dla lekarzy, dostępny w planie Vilda PRO. Podaje dawkę i ilość leku dla wpisanej masy ciała. Nie bierze danych z Karty pacjenta i niczego nie zapisuje.</p>
-            </article>
-            <article class="feature-card">
-              <h3><span class="sidebar-icon" data-lucide="droplets"></span> Klirens</h3>
-              <p>Moduły nerkowe i laboratoryjne korzystające z danych pacjenta oraz wprowadzonych parametrów surowicy, moczu i zbiórek dobowych.</p>
-            </article>
-            <article class="feature-card">
-              <h3><span class="sidebar-icon" data-lucide="activity"></span> HOMA-IR, Cukrzyca, Steroidy, Edu</h3>
-              <p>Sekcje wspierające ocenę metaboliczną, edukację, interpretację podstawowych zależności i pracę z wybranymi zagadnieniami klinicznymi.</p>
-            </article>
-          </div>
-          <hr class="about-divider" />
-          <p class="about-muted">
-            Różne podstrony pełnią różne role, ale ich wspólną podstawą pozostaje dopasowanie wyniku do danych wpisanych przez użytkownika lub lekarza.
-          </p>
-        </section>
-
-        <section id="rozwoj" class="about-panel">
-          <div class="about-section-heading">
-            <span class="sidebar-icon" data-lucide="refresh-cw"></span>
-            <h2>Aplikacja jest stale rozwijana i uaktualniana</h2>
-          </div>
-          <div class="about-grid">
-            <article class="about-card">
-              <h3>Nowe funkcje</h3>
-              <p>Zakres aplikacji jest systematycznie poszerzany o kolejne moduły, warianty obliczeń i dodatkowe tryby pracy dla różnych grup użytkowników.</p>
-            </article>
-            <article class="about-card">
-              <h3>Aktualizacje treści i logiki</h3>
-              <p>Rozwijane są nie tylko obliczenia, ale też opisy, instrukcje, warstwa wizualna i sposób prezentacji wyników, tak aby aplikacja była czytelniejsza i bardziej użyteczna.</p>
-            </article>
-            <article class="about-card">
-              <h3>Dopasowanie do praktyki</h3>
-              <p>Zmiany wprowadzane są z myślą zarówno o codziennym użyciu domowym, jak i o praktycznym zastosowaniu lekarskim oraz edukacyjnym.</p>
-            </article>
-          </div>
-          <div class="about-callout">
-            <strong>To ważne:</strong> strona oraz sama aplikacja nie są projektem zamkniętym. Funkcje, opisy i interfejs są regularnie porządkowane,
-            rozszerzane i dostosowywane do aktualnych potrzeb użytkowników, rodziców i lekarzy.
-          </div>
-        </section>
-
-        <section class="about-panel">
-          <div class="about-section-heading">
-            <span class="sidebar-icon" data-lucide="shield-check"></span>
-            <h2>Co wyróżnia tę aplikację</h2>
-          </div>
-          <ul class="about-list">
-            <li>łączy narzędzia przydatne w domu, w edukacji i w praktyce lekarskiej,</li>
-            <li>nie ogranicza się do jednego kalkulatora, ale buduje wynik na podstawie wpisanych danych użytkownika,</li>
-            <li>obsługuje zarówno osoby dorosłe, jak i dzieci, z naciskiem na praktyczną interpretację wzrostu i masy ciała,</li>
-            <li>jest dostępna jako aplikacja webowa i może być używana wygodnie także na urządzeniach mobilnych.</li>
-          </ul>
-        </section>
-
-        <section id="zastrzezenie" class="about-panel about-warning">
-          <div class="about-section-heading">
-            <span class="sidebar-icon" data-lucide="triangle-alert"></span>
-            <h2>Przeznaczenie i zastrzeżenia</h2>
-          </div>
-          <p>
-            <strong>Waga i wzrost</strong> to narzędzie o charakterze informacyjnym i edukacyjnym. Algorytmy aplikacji
-            dostosowują obliczenia do wprowadzonych danych — wieku, wzrostu, masy ciała i płci — jednak wyniki
-            kalkulatorów, modułów i analiz nie stanowią oceny klinicznej i nie zastępują profesjonalnej konsultacji medycznej.
-          </p>
-          <div class="disclaimer-chips">
-            <span class="disclaimer-chip"><span class="sidebar-icon" data-lucide="x-circle"></span> nie stanowi rozpoznania</span>
-            <span class="disclaimer-chip"><span class="sidebar-icon" data-lucide="x-circle"></span> nie jest zaleceniem terapeutycznym</span>
-            <span class="disclaimer-chip"><span class="sidebar-icon" data-lucide="x-circle"></span> nie zastępuje planu leczenia</span>
-          </div>
-          <div class="about-callout">
-            W razie wątpliwości zdrowotnych — zarówno dotyczących masy ciała, jak i wyników modułów specjalistycznych — należy skonsultować się z lekarzem lub innym odpowiednim specjalistą.
-          </div>
-        </section>
-
-        <section class="about-panel about-pro-disclaimer">
-          <div class="about-section-heading">
-            <span class="sidebar-icon" data-lucide="stethoscope"></span>
-            <h2>Moduł Profesjonalny — wyłącznie dla lekarzy <span class="pro-tag">DocPro</span></h2>
-          </div>
-          <p>
-            Moduł Profesjonalny (<strong>DocPro</strong>) jest przeznaczony wyłącznie dla lekarzy. Zawiera między innymi
-            farmakologiczne kalkulatory testowych dawek leków, obliczenia kliniczne i zestawienia dopasowane do danych
-            pacjenta. Korzystanie z tego modułu wymaga wykształcenia medycznego oraz umiejętności samodzielnej interpretacji wyników.
-          </p>
-          <ul class="pro-disclaimer-list">
-            <li>
-              <span class="sidebar-icon" data-lucide="clipboard-check"></span>
-              <span>Wyniki modułów specjalistycznych mają charakter obliczeniowy i pomocniczy — nie stanowią gotowych zleceń ani rekomendacji klinicznych.</span>
-            </li>
-            <li>
-              <span class="sidebar-icon" data-lucide="book-open"></span>
-              <span>Wszystkie obliczenia wymagają weryfikacji z aktualną literaturą medyczną, Charakterystyką Produktu Leczniczego oraz obowiązującymi standardami klinicznymi.</span>
-            </li>
-            <li>
-              <span class="sidebar-icon" data-lucide="scale"></span>
-              <span>Dawki obliczone przez aplikację nie uwzględniają wszystkich indywidualnych czynników klinicznych — ostateczna decyzja terapeutyczna należy zawsze do lekarza prowadzącego.</span>
-            </li>
-            <li>
-              <span class="sidebar-icon" data-lucide="user-check"></span>
-              <span>Moduł wymaga planu Vilda PRO i może być stosowany wyłącznie przez osoby z wykształceniem medycznym zdolne do samodzielnej interpretacji wyników.</span>
-            </li>
-          </ul>
-          <p>
-            Zastrzeżenia o weryfikacji obliczeń i dawek dotyczą też kalkulatora <strong>Dawka GH / IGF-1</strong> (menu
-            „Narzędzia kliniczne” → „Pozostałe kalkulatory”). Kalkulator jest przeznaczony wyłącznie dla lekarzy, ma charakter edukacyjny i wymaga
-            planu Vilda PRO. Podaje dawkę, ilość leku i zalecenia do skopiowania dla masy ciała wpisanej ręcznie. Nie bierze
-            danych z Karty pacjenta i niczego nie zapisuje. Dawkę dla pacjenta oblicza się w Karcie pacjenta, w otwartej wizycie.
-          </p>
-        </section>
-
-                <section id="zrodla" class="about-panel">
-          <div class="about-section-heading">
-            <span class="sidebar-icon" data-lucide="book-open"></span>
-            <h2>Źródła i metodologia</h2>
-          </div>
-          <p>
-            Wyniki i interpretacje w aplikacji opierają się na zewnętrznych, recenzowanych źródłach
-            (siatki centylowe, wytyczne, charakterystyki produktów leczniczych) wymienionych poniżej.
-            Wartości referencyjne mają charakter orientacyjny i nie zastępują oceny klinicznej.
-          </p>
-          <ol id="sourceList" style="padding-left:1.25rem;margin-top:0.5rem;">
-      <li>Chen LM, Chen YC, Hsiao HP, Chen BH, Chao MC. Role of thyrotropin‑releasing hormone test in re‑evaluation of congenital hypothyroidism. <em>Kaohsiung J Med Sci.</em> 2014 Aug;30(8):383‑9. doi: 10.1016/j.kjms.2014.04.005. Epub 2014 May 28. PMID: 25002375; PMCID: PMC11916237.</li>
-      <li>Fröhlich E, Wahl R. The forgotten effects of thyrotropin‑releasing hormone: Metabolic functions and medical applications. <em>Front Neuroendocrinol.</em> 2019 Jan;52:29‑43. doi: 10.1016/j.yfrne.2018.06.006. Epub 2018 Jun 22. PMID: 29935915.</li>
-      <li>PETER J. SNYDER, ROBERT D. UTIGER. Response to Thyrotropin Releasing Hormone (TRH) in Normal Man. <em>The Journal of Clinical Endocrinology &amp; Metabolism.</em> 1972 Feb;34(2):380–385. doi: 10.1210/jcem-34-2-380.</li>
-      <li>Özsu E, Şıklar Z, Bilici E, Ceran A, Uyanık R, Çetin T, Aycan Z, Berberoğlu M. Intramuscular Short‑term ACTH Test for the Determination of Adrenal Function in Children: Safe, Effective and Reliable. <em>J Clin Res Pediatr Endocrinol.</em> 2020 Sep 2;12(3):241‑247. doi: 10.4274/jcrpe.galenos.2019.2019.0099. Epub 2019 Dec 17. PMID: 31842523; PMCID: PMC7499132.</li>
-      <li>Gutierrez CE, De Beritto T. Relative Adrenal Insufficiency in the Preterm Infant. <em>Neoreviews.</em> 2022 May 1;23(5):e328‑e334. doi: 10.1542/neo.23-5-e328. PMID: 35490186.</li>
-      <li>Buonocore F, McGlacken‑Byrne SM, Del Valle I, Achermann JC. Current Insights Into Adrenal Insufficiency in the Newborn and Young Infant. <em>Front Pediatr.</em> 2020 Dec 14;8:619041. doi: 10.3389/fped.2020.619041. PMID: 33381483; PMCID: PMC7767829.</li>
-      <li>Pyrżak B, Walczak M, red. <em>Endokrynologia wieku rozwojowego.</em> Wyd. 2. Warszawa: PZWL Wydawnictwo Lekarskie; 2023.</li>
-      <li>Dudek A, Niedziela M. Test z insuliną, z glukagonem oraz z argininą/insuliną na wydzielanie hormonu wzrostu – wykonanie testów i ich interpretacja. <em>Endokrynol. Ped.</em> 2009;9(Suppl 1):40–44.</li>
-      <li>Ginalska‑Malinowska M, Malinowska A. Test z argininą, z klonidyną oraz z L‑Dopa na wydzielanie hormonu wzrostu (GH) – wykonanie testów i ich interpretacja. <em>Endokrynol. Ped.</em> 2009;9(Suppl 1):23–28.</li>
-      <li>Kułaga Z, Litwin M, Tkaczyk M, Palczewska I, Zajączkowska M, Zwolińska D, Krynicki T, Wasilewska A, Moczulska A, Morawiec-Knysak A, Barwicka K, Grajda A, Gurzkowska B, Napieralska E, Pan H. Polish 2010 growth references for school‑aged children and adolescents. <em>Eur J Pediatr.</em> 2011 May;170(5):599‑609. doi: 10.1007/s00431-010-1329-x. Epub 2010 Oct 23. PMID: 20972688; PMCID: PMC3078309.</li>
-      <li>WHO Multicentre Growth Reference Study Group. <em>WHO Child Growth Standards based on length/height, weight and age.</em> <em>Acta Paediatr Suppl.</em> 2006 Apr;450:76‑85. doi: 10.1111/j.1651-2227.2006.tb02378.x. PMID: 16817681.</li>
-      <li>Kułaga Z, Grajda A, Gurzkowska B, Góźdź M, Wojtyło M, Swiąder A, Różdżyńska‑Świątkowska A, Litwin M. Polish 2012 growth references for preschool children. <em>Eur J Pediatr.</em> 2013 Jun;172(6):753‑61. doi: 10.1007/s00431-013-1954-2. Epub 2013 Feb 1. PMID: 23371392; PMCID: PMC3663205.</li>
-      <li>Bloem M. The 2006 WHO child growth standards. <em>BMJ.</em> 2007 Apr 7;334(7596):705‑6. doi: 10.1136/bmj.39155.658843.BE. PMID: 17413142; PMCID: PMC1847861.</li>
-      <li>Boguszewski MCS. Growth hormone deficiency and replacement in children. <em>Rev Endocr Metab Disord.</em> 2021 Mar;22(1):101‑108. doi: 10.1007/s11154-020-09604-2. Epub 2020 Oct 8. PMID: 33029711.</li>
-      <li><strong>Moduł predykcji wzrostu ostatecznego (wiek kostny, Bayley-Pinneau, RWT, profile KOWD-like):</strong>
-        <ul style="margin-top:0.35rem;margin-bottom:0.1rem;padding-left:1.25rem;">
-          <li>Bayley&nbsp;N, Pinneau&nbsp;SR. Tables for predicting adult height from skeletal age: revised for use with the Greulich-Pyle hand standards. <em>J&nbsp;Pediatr.</em>&nbsp;1952;40(4):423‑441. [oryginalne tabele Bayley-Pinneau oraz tabele błędu predykcji]</li>
-          <li>Greulich&nbsp;WW, Pyle&nbsp;SI. <em>Radiographic Atlas of Skeletal Development of the Hand and Wrist.</em> 2nd&nbsp;ed. Stanford: Stanford University Press; 1959.</li>
-          <li>Roche&nbsp;AF, Wainer&nbsp;H, Thissen&nbsp;D. The RWT Method for the Prediction of Adult Stature. <em>Pediatrics.</em>&nbsp;1975;56(6):1026‑1033.</li>
-          <li>Thodberg&nbsp;HH, Juul&nbsp;A, Lomholt&nbsp;J, Martin&nbsp;DD, Jenni&nbsp;OG, Caflisch&nbsp;J, Ranke&nbsp;MB, Molinari&nbsp;L, Kreiborg&nbsp;S. Adult Height Prediction Models. W:&nbsp;<em>Handbook of Growth and Growth Monitoring in Health and Disease.</em> Springer; 2009.</li>
-          <li>Krajewska-Siuda&nbsp;E, Małecka-Tendera&nbsp;E, Krajewski-Siuda&nbsp;K. Ocena metod prognozowania wzrostu ostatecznego u chłopców z konstytucjonalnym opóźnieniem wzrastania i dojrzewania / Critical evaluation of adult height prediction methods in boys with constitutional delay of growth and puberty. <em>Endokrynol.&nbsp;Ped.</em>&nbsp;2005;4(3):39‑44.</li>
-          <li>Reinehr&nbsp;T, Hoffmann&nbsp;E, Rothermel&nbsp;J, Lehrian&nbsp;TJ, Brämswig&nbsp;J, Binder&nbsp;G. A New Model of Adult Height Prediction Validated in Boys with Constitutional Delay of Growth and Puberty. <em>Horm&nbsp;Res&nbsp;Paediatr.</em>&nbsp;2019;91:186‑194. doi:&nbsp;10.1159/000499712.</li>
-          <li>Akın Kağızmanlı&nbsp;G, Özalp Kızılay&nbsp;D, Deveci Sevim&nbsp;R, Yüksek Acinikli&nbsp;K, Mete Kalaycı&nbsp;F, Tekneci&nbsp;A, Demir&nbsp;K, Böber&nbsp;E, Anık&nbsp;A, Özen&nbsp;S, Abacı&nbsp;A. What is the Most Effective Method for Predicting Adult Height in Boys with Constitutional Delay of Growth and Puberty? <em>J&nbsp;Clin&nbsp;Res&nbsp;Pediatr&nbsp;Endocrinol.</em>&nbsp;2025. doi:&nbsp;10.4274/jcrpe.galenos.2025.2024-11-6.</li>
-        </ul>
-      </li>
-      <li>Moduł tętna i liczby oddechów: Fleming&nbsp;S. i&nbsp;wsp. (2011); Bonafide&nbsp;CP i&nbsp;wsp. (2013); Daymont&nbsp;C. i&nbsp;wsp. (2015); Nijman&nbsp;RG i&nbsp;wsp. (2012); Herbert i&nbsp;wsp. (2020) &mdash; źródła siatek centylowych oraz korekt temperatury i snu/czuwania wykorzystanych w modułach tętna, oddechów i interpretacji RR.</li>
-      <li>Moduł obwodu głowy i klatki piersiowej: siatki Instytutu Matki i Dziecka (Palczewska i Niedźwiecka) dla obwodu głowy i klatki piersiowej; dla obwodu głowy u noworodków i dzieci w 1. miesiącu życia — INTERGROWTH-21st z modułu SGA, z odniesieniem do wieku ciążowego.</li>
-      <li>Moduł WHR: WHO 2008/2011 cut-offs dla dorosłych oraz polskie siatki talii i bioder OLAF/OLA dla dzieci.</li>
-      <li>Moduły norm żywieniowych: karty „Normy żywieniowe: białko, tłuszcz, węglowodany” oraz „Normy żywieniowe: witaminy i składniki mineralne” zbudowano na podstawie: Rychlik&nbsp;E, Stoś&nbsp;K, Woźniak&nbsp;A, Mojska&nbsp;H, red. <a href="normy-02.01.pdf" target="_blank" rel="noopener noreferrer"><em>Normy żywienia dla populacji Polski</em></a>. Warszawa: Narodowy Instytut Zdrowia Publicznego PZH – Państwowy Instytut Badawczy; 2024. ISBN: 978-83-65870-78-0. Wykorzystano m.in. rozdziały: Białka, Tłuszcze, Węglowodany, Witaminy, Składniki mineralne oraz Górne tolerowane poziomy spożycia witamin i składników mineralnych; w module makroskładników rozróżniono normę białka EAR/RDA w g/d od praktycznych zakresów udziału energii z białka, tłuszczów i węglowodanów służących do układania diety.</li>
-      <li>Blok „Witamina D — profilaktyczna suplementacja” w karcie „Normy żywieniowe: witaminy i składniki mineralne” opracowano na podstawie: Płudowski&nbsp;P, Kos-Kudła&nbsp;B, Walczak&nbsp;M, Fal&nbsp;A, Zozulińska-Ziółkiewicz&nbsp;D, Sieroszewski&nbsp;P, Peregud-Pogorzelski&nbsp;J, Lauterbach&nbsp;R, Targowski&nbsp;T, Lewiński&nbsp;A i&nbsp;wsp. <a href="https://doi.org/10.3390/nu15030695" target="_blank" rel="noopener noreferrer"><em>Guidelines for Preventing and Treating Vitamin D Deficiency: A 2023 Update in Poland</em></a>. <em>Nutrients</em>. 2023;15(3):695. doi:&nbsp;10.3390/nu15030695; Demay&nbsp;MB, Pittas&nbsp;AG, Bikle&nbsp;DD, Diab&nbsp;DL, Kiely&nbsp;ME, Lazaretti-Castro&nbsp;M, Lips&nbsp;P, Mitchell&nbsp;DM, Murad&nbsp;MH, Powers&nbsp;S, Rao&nbsp;SD, Scragg&nbsp;R, Tayek&nbsp;JA, Valent&nbsp;AM, Walsh&nbsp;JME, McCartney&nbsp;CR. <a href="https://doi.org/10.1210/clinem/dgae290" target="_blank" rel="noopener noreferrer"><em>Vitamin D for the Prevention of Disease: An Endocrine Society Clinical Practice Guideline</em></a>. <em>J Clin Endocrinol Metab.</em> 2024;109(8):1907–1947. doi:&nbsp;10.1210/clinem/dgae290; NIH Office of Dietary Supplements. <a href="https://ods.od.nih.gov/factsheets/VitaminD-HealthProfessional/" target="_blank" rel="noopener noreferrer"><em>Vitamin D — Fact Sheet for Health Professionals</em></a>. Wykorzystano m.in. profilaktyczne zakresy dawek, ostrożnościową interpretację suplementacji profilaktycznej oraz przelicznik 1&nbsp;µg = 40&nbsp;IU. Wartości w aplikacji mają charakter informacyjny i nie zastępują leczenia niedoboru witaminy D ustalanego indywidualnie na podstawie stanu klinicznego i/lub stężenia 25(OH)D.</li>
-      <li>Okna „Zobacz przykłady” dla wapnia, żelaza, jodu, cynku i folianów w karcie „Normy żywieniowe: witaminy i składniki mineralne” opracowano na podstawie: Narodowy Instytut Zdrowia Publicznego PZH – Państwowy Instytut Badawczy. <a href="https://www.pzh.gov.pl/uslugi/tabele-wartosci-odzywczej-produktow/baza-danych-wersja-pelna/" target="_blank" rel="noopener noreferrer"><em>Tabele wartości odżywczej produktów spożywczych i potraw — baza danych, wersja pełna</em></a>; NIH Office of Dietary Supplements. <a href="https://ods.od.nih.gov/factsheets/Calcium-HealthProfessional/" target="_blank" rel="noopener noreferrer"><em>Calcium — Fact Sheet for Health Professionals</em></a>, <a href="https://ods.od.nih.gov/factsheets/Iron-HealthProfessional/" target="_blank" rel="noopener noreferrer"><em>Iron — Fact Sheet for Health Professionals</em></a>, <a href="https://ods.od.nih.gov/factsheets/Iodine-HealthProfessional/" target="_blank" rel="noopener noreferrer"><em>Iodine — Fact Sheet for Health Professionals</em></a>, <a href="https://ods.od.nih.gov/factsheets/Zinc-HealthProfessional/" target="_blank" rel="noopener noreferrer"><em>Zinc — Fact Sheet for Health Professionals</em></a>, <a href="https://ods.od.nih.gov/factsheets/Folate-HealthProfessional/" target="_blank" rel="noopener noreferrer"><em>Folate — Fact Sheet for Health Professionals</em></a>; U.S. Department of Agriculture, Agricultural Research Service. <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer"><em>FoodData Central</em></a>. Wartości porcji są orientacyjne i służą wyłącznie jako przykłady edukacyjne — zawartość składników może różnić się zależnie od produktu, producenta, obróbki i wielkości porcji.</li>
-      <li>Kartę „Kalorie posiłków i czas spalania” oraz okna „Zobacz przykłady” dla białka, tłuszczów i węglowodanów w karcie „Normy żywieniowe: białko, tłuszcz, węglowodany” uporządkowano na podstawie: U.S. Department of Agriculture, Agricultural Research Service. <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer"><em>FoodData Central</em></a> — w szczególności danych Foundation Foods, SR Legacy oraz Food and Nutrient Database for Dietary Studies (FNDDS). Przykłady produktów i typowych porcji mają charakter edukacyjny; wartości mogą różnić się zależnie od odmiany, producenta, obróbki i wielkości porcji. Dla produktów markowych w ostrzeżeniach wykorzystano orientacyjne wartości z etykiet producentów, a dla dań złożonych — przybliżone wartości dla typowej porcji.</li>
-      <li>Moduł SGA urodzeniowego: Niklasson&nbsp;A., Albertsson-Wikland&nbsp;K. Continuous growth reference from 24th week of gestation to 24 months by gender. <em>BMC Pediatr.</em> 2008;8:8. doi:&nbsp;10.1186/1471-2431-8-8; INTERGROWTH-21st: Villar i&nbsp;wsp. <em>Lancet.</em> 2014;384:857-68 oraz 2016;387:844-5; Malewski i&nbsp;wsp. (populacja polska, lata 1986–1994) – tabela masy urodzeniowej wg wieku ciążowego, zaimplementowana na podstawie dostarczonej fotografii tabel; źródło obejmuje wyłącznie masę urodzeniową.</li>
-      <li>Moduł HOMA-IR: Kosovski&nbsp;IB i&nbsp;wsp. <em>Evaluation of Fasting Glucose-Insulin-C-Peptide-Derived Metabolic Indices for Identifying Metabolic Syndrome in Young, Healthy Adults.</em> <em>Nutrients.</em> 2024; Biernacka-Bartnik&nbsp;A i&nbsp;wsp. <em>The Cut-Off Value for HOMA-IR Discriminating the Insulin Resistance Based on the SHBG Level in Women with Polycystic Ovary Syndrome.</em> <em>Front Med.</em> 2023; Łupińska&nbsp;A i&nbsp;wsp. <em>Comparison of the Clinical Utility of Two Insulin Resistance Indices: IRI-HOMA and IRI-Belfiore in Diagnosing Insulin Resistance and Metabolic Complications in Children.</em> <em>J Clin Med.</em> 2024; Kondakis&nbsp;K i&nbsp;wsp. <em>Developing a Risk Assessment Tool for Identifying Individuals at High Risk for Developing Insulin Resistance in European Adolescents: The HELENA-IR Score.</em> <em>J Pediatr Endocrinol Metab.</em> 2022.</li>
-      <li>Moduł steroidów &mdash; przeliczenia i ekwiwalenty: National Adrenal Diseases Foundation. <em>Corticosteroid comparison chart.</em> 2021; Biggar&nbsp;WD, Skalsky&nbsp;A, McDonald&nbsp;CM. <em>Comparing deflazacort and prednisone in Duchenne muscular dystrophy.</em> <em>J Neuromuscul Dis.</em> 2022;9(4):463-476; Tóth&nbsp;M, Zakár&nbsp;T. <em>Relative binding affinities of testosterone, 19-nortestosterone and their 5α-reduced derivatives to the androgen receptor and to other androgen-binding proteins.</em> <em>J Steroid Biochem.</em> 1982;17(6):653-660; Yarrow&nbsp;JF i&nbsp;wsp. <em>Am J Physiol Endocrinol Metab.</em> 2011;300(4):E650-E660; Patanè&nbsp;FG i&nbsp;wsp. <em>Medicina (Kaunas).</em> 2020;56(11):606; National Heart, Lung, and Blood Institute. <em>Expert Panel Report 3: Guidelines for the Diagnosis and Management of Asthma.</em> 2007.</li>
-      <li>Moduł HPTA / PCT: Solanki&nbsp;P i&nbsp;wsp. (2023); Bi i&nbsp;wsp. (2018); Bonnecaze&nbsp;AK, O&rsquo;Connor&nbsp;T, Burns&nbsp;CA; Grant&nbsp;B i&nbsp;wsp.; Bond&nbsp;P, Smit&nbsp;DL, de&nbsp;Ronde&nbsp;W; Rahnema&nbsp;CD i&nbsp;wsp. <em>Anabolic steroid-induced hypogonadism: diagnosis and treatment.</em> <em>Fertil Steril.</em> 2014.</li>
-      <li>Moduł bisfosfonianów: Marginean&nbsp;O. i&nbsp;wsp. (2017); Bowden&nbsp;SA, Mahan&nbsp;JD. <em>Zoledronic acid in pediatric metabolic bone disorders.</em> 2017; Yoon&nbsp;JH i&nbsp;wsp. (2021); Miettunen&nbsp;P. i&nbsp;wsp. (2009); Awadh&nbsp;NI i&nbsp;wsp. (2024); protokoły Great Ormond Street Hospital (GOSH) i Starship dotyczące dożylnej terapii bisfosfonianami u dzieci.</li>
-      <li>Moduł infekcji wirusowych: Charakterystyka produktu leczniczego Segosana; FLU&nbsp;KOMPAS&nbsp;POZ &mdash; Adults; KOMPAS Grypa&nbsp;23/24 &mdash; dzieci; <em>StatPearls</em> (NCBI Bookshelf) dla oseltamiwiru oraz szczepień i ospy wietrznej; materiały PMC/PubMed dotyczące bezpieczeństwa ibuprofenu w ospie wietrznej, leczenia VZV, profilaktyki poekspozycyjnej oraz skuteczności szczepień przeciw grypie u osób z cukrzycą.</li>
-      <li>Moduł leczenia otyłości: Wegovy &mdash; ChPL i EMA EPAR; Saxenda &mdash; ChPL i EMA EPAR; Mysimba &mdash; EMA Product Information oraz URPL.</li>
-      <li>Moduł terapii nadciśnienia: ESC 2024; opracowanie / tłumaczenie zaleceń ESC 2024 w <em>Kardiologii Polskiej</em>; ESH &mdash; wytyczne dotyczące nadciśnienia u dzieci i młodzieży; AAP 2017; NHBPEP <em>The Fourth Report on the Diagnosis, Evaluation, and Treatment of High Blood Pressure in Children and Adolescents</em> (2004); projekt OLAF; Obrycki&nbsp;Ł. i&nbsp;wsp. (<em>Pediatric Nephrology</em>, 2025); leksykon.com.pl.</li>
-      <li>Moduł raka tarczycy u dzieci: Handkiewicz-Junak&nbsp;D. i&nbsp;wsp. <em>Diagnostics and treatment of differentiated thyroid carcinoma in children &mdash; Guidelines of the Polish National Scientific Societies, 2024 Update.</em> <em>Endokrynologia Polska.</em> 2024;75(6):565-591. doi:&nbsp;10.5603/ep.103845; Cibas&nbsp;ES, Ali&nbsp;SZ. <em>The 2017 Bethesda System for Reporting Thyroid Cytopathology.</em> <em>Thyroid.</em> 2017;27(11):1341-1346. doi:&nbsp;10.1089/thy.2017.0500; polskie rekomendacje dorosłych z 2022&nbsp;r. (EU-TIRADS-PL / <em>Endokrynologia Polska</em>); Francis&nbsp;GL i&nbsp;wsp. <em>Management Guidelines for Children with Thyroid Nodules and Differentiated Thyroid Cancer.</em> <em>Thyroid.</em> 2015;25(7):716-759. doi:&nbsp;10.1089/thy.2014.0460; AJCC/UICC TNM &mdash; 8. edycja; <em>WHO Classification of Thyroid Tumours</em> (2022); Robbins i&nbsp;wsp. 2002/2008 oraz Carty i&nbsp;wsp. 2009 dla terminologii neck dissection i przedziału centralnego.</li>
-      <li>Moduł antybiotykoterapii: <em>Rekomendacje postępowania w pozaszpitalnych zakażeniach układu oddechowego</em> (wyd. 2016); rekomendacje antybiotyki.edu.pl; CDC Clinical Guidance; wybrane artykuły PubMed/PMC oraz praktyczne opracowania AAFP, UIC Drug Information Group, Johns Hopkins ABX Guide, OHSU, MedStar, Carilion i Northwestern wykorzystane w regułach dawkowania i komunikatach ostrzegawczych zapisanych w antibiotic_therapy.js.</li>
-      <li><strong>Moduł przelicznika jednostek laboratoryjnych:</strong>
-        <ul style="margin-top:0.35rem;margin-bottom:0.1rem;padding-left:1.25rem;">
-          <li>Współczynniki przeliczeniowe oraz zakresy referencyjne dorosłych dla hormonów osi nadnerczowo-gonadalnej i steroidów płciowych: Rifai&nbsp;N, Horvath&nbsp;AR, Wittwer&nbsp;CT, red. <em>Tietz Textbook of Clinical Chemistry and Molecular Diagnostics.</em> 6th&nbsp;ed. St.&nbsp;Louis: Elsevier; 2018.</li>
-          <li>Próg hipogonadyzmu u mężczyzn (< 9,2 nmol/L / < 264 ng/dL u młodych nieotyłych): Bhasin&nbsp;S, Brito&nbsp;JP, Cunningham&nbsp;GR, Hayes&nbsp;FJ, Hodis&nbsp;HN, Matsumoto&nbsp;AM, Snyder&nbsp;PJ, Swerdloff&nbsp;RS, Wu&nbsp;FC, Yialamas&nbsp;MA. <a href="https://academic.oup.com/jcem/article/103/5/1715/4939465" target="_blank" rel="noopener noreferrer"><em>Testosterone Therapy in Men With Hypogonadism: An Endocrine Society Clinical Practice Guideline</em></a>. <em>J Clin Endocrinol Metab.</em> 2018;103(5):1715-1744. doi:&nbsp;10.1210/jc.2018-00229.</li>
-          <li>Próg po teście hamowania deksametazonem (DST < 50 nmol/L / < 1,8 μg/dL) oraz stratyfikacja kortyzolu: Nieman&nbsp;LK, Biller&nbsp;BMK, Findling&nbsp;JW, Newell-Price&nbsp;J, Savage&nbsp;MO, Stewart&nbsp;PM, Montori&nbsp;VM. <em>The Diagnosis of Cushing's Syndrome: An Endocrine Society Clinical Practice Guideline.</em> <em>J Clin Endocrinol Metab.</em> 2008;93(5):1526-1540. doi:&nbsp;10.1210/jc.2008-0125.</li>
-          <li>Stratyfikacja 17-OH-progesteronu oraz progowe wartości dla CAH (test ACTH > 30 nmol/L = > 1 000 ng/dL): Speiser&nbsp;PW, Arlt&nbsp;W, Auchus&nbsp;RJ, Baskin&nbsp;LS, Conway&nbsp;GS, Merke&nbsp;DP, Meyer-Bahlburg&nbsp;HFL, Miller&nbsp;WL, Murad&nbsp;MH, Oberfield&nbsp;SE, White&nbsp;PC. <a href="https://doi.org/10.1210/jc.2018-01865" target="_blank" rel="noopener noreferrer"><em>Congenital Adrenal Hyperplasia Due to Steroid 21-Hydroxylase Deficiency: An Endocrine Society Clinical Practice Guideline</em></a>. <em>J Clin Endocrinol Metab.</em> 2018;103(11):4043-4088. doi:&nbsp;10.1210/jc.2018-01865.</li>
-          <li>Stratyfikacja aldosteronu i interpretacja stosunku ARR: Funder&nbsp;JW, Carey&nbsp;RM, Mantero&nbsp;F, Murad&nbsp;MH, Reincke&nbsp;M, Shibata&nbsp;H, Stowasser&nbsp;M, Young&nbsp;WF&nbsp;Jr. <a href="https://doi.org/10.1210/jc.2015-4061" target="_blank" rel="noopener noreferrer"><em>The Management of Primary Aldosteronism: Case Detection, Diagnosis, and Treatment: An Endocrine Society Clinical Practice Guideline</em></a>. <em>J Clin Endocrinol Metab.</em> 2016;101(5):1889-1916. doi:&nbsp;10.1210/jc.2015-4061.</li>
-          <li>Progi 25-OH wit. D (niedobór &lt; 50 nmol/L, suboptymalny 50–75, optymalny 75–125, górny próg bezpieczny &lt; 250) — jednolite dla wszystkich grup wiekowych: Płudowski&nbsp;P, Kos-Kudła&nbsp;B, Walczak&nbsp;M, Fal&nbsp;A, Zozulińska-Ziółkiewicz&nbsp;D, Sieroszewski&nbsp;P, Peregud-Pogorzelski&nbsp;J, Lauterbach&nbsp;R, Targowski&nbsp;T, Lewiński&nbsp;A i&nbsp;wsp. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9920487/" target="_blank" rel="noopener noreferrer"><em>Guidelines for Preventing and Treating Vitamin D Deficiency: A 2023 Update in Poland</em></a>. <em>Nutrients.</em> 2023;15(3):695. doi:&nbsp;10.3390/nu15030695.</li>
-          <li>Pediatryczne zakresy referencyjne sterydów i hormonów płodności (CALIPER, planowane w fazie 2 modułu): Bailey&nbsp;D, Colantonio&nbsp;D, Kyriakopoulou&nbsp;L i&nbsp;wsp. <a href="https://pubmed.ncbi.nlm.nih.gov/23637247/" target="_blank" rel="noopener noreferrer"><em>Marked biological variance in endocrine and biochemical markers in childhood: establishment of pediatric reference intervals using healthy community children from the CALIPER cohort</em></a>. <em>Clin Chem.</em> 2013;59(9):1393-1405; Konforte&nbsp;D i&nbsp;wsp. <a href="https://pubmed.ncbi.nlm.nih.gov/23637248/" target="_blank" rel="noopener noreferrer"><em>Complex biological pattern of fertility hormones in children and adolescents: a study of healthy children from the CALIPER cohort and establishment of pediatric reference intervals</em></a>. <em>Clin Chem.</em> 2013;59(8):1215-1227; Kyriakopoulou&nbsp;L i&nbsp;wsp. <a href="https://pubmed.ncbi.nlm.nih.gov/23337690/" target="_blank" rel="noopener noreferrer"><em>A sensitive and rapid mass spectrometric method for the simultaneous measurement of eight steroid hormones and CALIPER pediatric reference intervals</em></a>. <em>Clin Biochem.</em> 2013;46(7-8):642-651; Bohn&nbsp;MK i&nbsp;wsp. <em>Pediatric reference intervals for endocrine markers and fertility hormones in healthy children and adolescents on the Siemens Healthineers Atellica immunoassay system.</em> <em>Clin Chem Lab Med.</em> 2021;59(8):1421-1430.</li>
-          <li>Pediatryczne zakresy referencyjne wraz ze stratyfikacją Tannera dla ACTH, 11-deoksykortyzolu, kortykosteronu, 17-OH-pregnenolonu, pregnenolonu, DHEA, DHEA-S, androstendionu, wolnego testosteronu, DHT, estradiolu, estronu i progesteronu pochodzą z Mayo Clinic Laboratories: <a href="https://www.mayocliniclabs.com/test-catalog/Overview/8411" target="_blank" rel="noopener noreferrer">Test 8411 (ACTH)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/46920" target="_blank" rel="noopener noreferrer">46920 (11-DC)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/88221" target="_blank" rel="noopener noreferrer">88221 (kortykosteron)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/81151" target="_blank" rel="noopener noreferrer">81151 (17-OH-preg.)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/88645" target="_blank" rel="noopener noreferrer">88645 (pregnenolon)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/81405" target="_blank" rel="noopener noreferrer">81405 (DHEA)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/113595" target="_blank" rel="noopener noreferrer">113595 (DHEA-S)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/9709" target="_blank" rel="noopener noreferrer">9709 (A4)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/83686" target="_blank" rel="noopener noreferrer">83686 (wolny T)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/81479" target="_blank" rel="noopener noreferrer">81479 (DHT)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/81816" target="_blank" rel="noopener noreferrer">81816 (E2)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/81418" target="_blank" rel="noopener noreferrer">81418 (E1)</a>, <a href="https://www.mayocliniclabs.com/test-catalog/Overview/8141" target="_blank" rel="noopener noreferrer">8141 (P4)</a>. Mayo cytuje dalej źródła oryginalne: Kushnir&nbsp;MM, Rockwood&nbsp;AL, Roberts&nbsp;WL, Pattison&nbsp;EG, Bunker&nbsp;AM, Fitzgerald&nbsp;RL, Meikle&nbsp;AW. <em>Performance characteristics of a novel tandem mass spectrometry assay for serum testosterone.</em> <em>Clin Chem.</em> 2006;52(8):1559-1567 oraz Soldin&nbsp;SJ, Brugnara&nbsp;C, Wong&nbsp;EC, red. <em>Pediatric Reference Ranges.</em> Wyd. 4–5. Washington, DC: AACC Press; 2003/2005. Polskie wytyczne pediatryczne: Pyrżak&nbsp;B, Walczak&nbsp;M, red. <em>Endokrynologia wieku rozwojowego.</em> Wyd.&nbsp;2. Warszawa: PZWL Wydawnictwo Lekarskie; 2023.</li>
-          <li>Współczynniki przeliczeniowe pomiędzy jednostkami konwencjonalnymi a SI obliczono na podstawie mas cząsteczkowych z bazy PubChem/CAS; drobne różnice (&lt; 1 %) względem zewnętrznych kalkulatorów (np. childmetrics.org) wynikają z zaokrągleń. Zakresy referencyjne stanowią wartości orientacyjne — każde laboratorium wydaje wynik z własnymi widełkami, do których należy się odnieść.</li>
-        </ul>
-      </li>
-
-    </ol>
-        </section>
-
-<section id="operator-aplikacji" class="about-panel">
-          <div class="about-section-heading">
-            <span class="sidebar-icon" data-lucide="building-2"></span>
-            <h2>Operator i konsultacja merytoryczna</h2>
-          </div>
-          <p>© 2025 Vilda Clinic sp. z o.o. · KRS 0001102016</p>
-          <p><a href="https://vildaclinic.pl" target="_blank" rel="noopener noreferrer">vildaclinic.pl</a></p>
-          <p>Konsultacja merytoryczna: dr n. med. Maciej Flader.</p>
-        </section>
-
-<section class="about-panel">
-          <div class="about-section-heading">
-            <span class="sidebar-icon" data-lucide="link"></span>
-            <h2>Przejdź dalej</h2>
-          </div>
-          <p>
-            Jeśli chcesz zobaczyć szczegóły modułów lub rozpocząć pracę z aplikacją, skorzystaj z poniższych odnośników.
-          </p>
-          <div class="about-link-grid">
-            <a class="about-link-card" href="index.html">
-              <span class="sidebar-icon" data-lucide="home"></span>
-              <span>Start</span>
-              <span class="sidebar-icon" data-lucide="arrow-right"></span>
-            </a>
-            <a class="about-link-card" href="instrukcja.html">
-              <span class="sidebar-icon" data-lucide="file-text"></span>
-              <span>Instrukcja</span>
-              <span class="sidebar-icon" data-lucide="arrow-right"></span>
-            </a>
-            <a class="about-link-card" href="kontakt.html">
-              <span class="sidebar-icon" data-lucide="mail"></span>
-              <span>Kontakt</span>
-              <span class="sidebar-icon" data-lucide="arrow-right"></span>
-            </a>
-            <a class="about-link-card" href="docpro.html">
-              <span class="sidebar-icon" data-lucide="stethoscope"></span>
-              <span>DocPro</span>
-              <span class="sidebar-icon" data-lucide="arrow-right"></span>
-            </a>
-          </div>
-        </section>
+        <nav class="more" aria-label="Przejdź dalej">
+          <a class="about-link-card" href="index.html"><span class="ic" aria-hidden="true" data-lucide="house"></span><span>Start</span></a><a class="about-link-card" href="instrukcja.html"><span class="ic" aria-hidden="true" data-lucide="book-open"></span><span>Instrukcja</span></a><a class="about-link-card" href="kontakt.html"><span class="ic" aria-hidden="true" data-lucide="mail"></span><span>Kontakt</span></a><a class="about-link-card" href="docpro.html"><span class="ic" aria-hidden="true" data-lucide="stethoscope"></span><span>DocPro</span></a>
+        </nav>
       </div>
     </main>
   </div>
@@ -556,6 +822,7 @@
       document.body.classList.remove('js-loading');
     });
   </script>
+  <script src="o-aplikacji.js?v=1" defer></script>
   <script src="ios26-ui.js?v=55" defer></script>
 </body>
 </html>

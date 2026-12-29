@@ -313,12 +313,20 @@
     {
       "path": "vilda_wejscie.css?v=3",
       "sha256": "51a02232359895902708a516d541708abf9dfe952fef148173ef4cbbdd833c74"
+    },
+    {
+      "path": "inline_o_aplikacji_00.css?v=2",
+      "sha256": "fa82bf2baf0930a9cf7880c3c4133bc733de328377388c4e34f4969ead70522c"
+    },
+    {
+      "path": "o-aplikacji.js?v=1",
+      "sha256": "68016d6ff509e4c3592f44b3bc07653a0ab68af7adb762d6531d8d9e75baaf49"
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-5ba571ab1ed3.json",
-    "sha256": "5ba571ab1ed39b4f4c773a597dd6da26a69b6456a98887a724209ef6a2327f97",
-    "byteLength": 3986732
+    "path": "runtime/visit-ui-precache/precache-c26fcfbce8a9.json",
+    "sha256": "c26fcfbce8a947999df13cddb2c4657d9f45f9c327acc42c170644497f66d4e3",
+    "byteLength": 4033954
   },
   "historicalPacks": [
     {
@@ -1145,6 +1153,11 @@
       "path": "runtime/visit-ui-precache/precache-92f582431190.json",
       "sha256": "92f582431190e1c78b8856aa699e257b2e33e261c2ea3fd64d1c90ac51ef0afc",
       "byteLength": 3984677
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-5ba571ab1ed3.json",
+      "sha256": "5ba571ab1ed39b4f4c773a597dd6da26a69b6456a98887a724209ef6a2327f97",
+      "byteLength": 3986732
     }
   ]
 }
