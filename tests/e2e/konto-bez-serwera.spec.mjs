@@ -3,7 +3,7 @@ import { atrapaSynchronizacji, zaakceptujRegulamin, zalozKonto } from '../suppor
 
 // P-KONTO-BEZ-SERWERA (decyzja właściciela 2026-10-19, przegląd ścieżki zakładania konta, punkt 3).
 //
-// Zaraz po createUser w kreatorze, jeszcze przed odpowiedzią w kroku 3 („Korzystasz z kilku urządzeń?”), aplikacja
+// Zaraz po createUser w kreatorze, jeszcze przed odpowiedzią w kroku 3 („Gdzie trzymać kartotekę?”), aplikacja
 // wysyłała do serwera synchronizacji trzy żądania z slotId i tokenem: GET /trial (vilda_auth_ui.js), GET /entitlement
 // (vilda_pro_access.js) i GET /status (sonda nowego urządzenia, vilda_sync_integration.js). Przy „Nie, tylko to
 // urządzenie” szły dalej przy każdym logowaniu, a /entitlement także przy powrocie do karty i co 20 minut.
@@ -32,6 +32,7 @@ async function kreatorDoKroku3(page) {
   await page.getByPlaceholder('Twoje imię (np. dr Kowalska)').fill('dr Testowa');
   await page.getByPlaceholder('Hasło (min. 12 znaków, 3 z 4 typów)').fill(HASLO);
   await page.getByPlaceholder('Powtórz hasło').fill(HASLO);
+  await page.locator('#vilda-wejscie-zgoda').check();
   await page.getByRole('button', { name: 'Dalej', exact: true }).click();
   await page.locator('.vilda-auth-checkbox-row input[type=checkbox]').check();
   await page.getByRole('button', { name: 'Dalej', exact: true }).click();
@@ -48,7 +49,7 @@ async function wylogujIZalogujHaslem(page) {
 
 test.describe.configure({ timeout: 120_000 }); // kreator i logowanie: domyślne 600 000 iteracji PBKDF2
 
-test('„Nie, tylko to urządzenie”: zero żądań do serwera — w kreatorze, w aplikacji, po ponownym logowaniu i odświeżeniu', async ({ page, context }) => {
+test('„Tylko na tym urządzeniu”: zero żądań do serwera — w kreatorze, w aplikacji, po ponownym logowaniu i odświeżeniu', async ({ page, context }) => {
   await zaakceptujRegulamin(context);
   const zadania = await atrapaSynchronizacji(context, { slotNaSerwerze: false });
 
@@ -57,7 +58,7 @@ test('„Nie, tylko to urządzenie”: zero żądań do serwera — w kreatorze,
   expect(zadania, 'przed odpowiedzią w kroku 3').toEqual([]);
   expect(await znacznik(page), 'znacznik konta z kreatora').toBeTruthy();
 
-  await page.getByRole('button', { name: 'Nie, tylko to urządzenie' }).click();
+  await page.locator('.vilda-wejscie-wybor').filter({ hasText: 'Tylko na tym urządzeniu' }).click();
   await page.getByRole('button', { name: 'Przejdź do aplikacji' }).click();
   await zPowrotemNaKarte(page);
   await page.waitForTimeout(CISZA_MS);
@@ -98,7 +99,7 @@ test('aktywacja PRO (Subskrypcja) otwiera sprawdzanie uprawnień', async ({ page
   const zadania = await atrapaSynchronizacji(context, { slotNaSerwerze: false });
 
   await kreatorDoKroku3(page);
-  await page.getByRole('button', { name: 'Nie, tylko to urządzenie' }).click();
+  await page.locator('.vilda-wejscie-wybor').filter({ hasText: 'Tylko na tym urządzeniu' }).click();
   await page.getByRole('button', { name: 'Przejdź do aplikacji' }).click();
   await page.waitForTimeout(CISZA_MS);
   expect(zadania).toEqual([]);

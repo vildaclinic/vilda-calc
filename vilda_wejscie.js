@@ -1,6 +1,6 @@
-/* P-NOWE-WEJSCIE: nowe ekrany wejscia za wylacznikiem, domyslnie WYLACZONE.
-   Wlacznik jest osobny dla przegladarki: localStorage „vilda-nowe-wejscie” = „1”. Adres z „?nowe-wejscie=1” go wlacza,
-   „?nowe-wejscie=0” wylacza. Wylaczony: modul nie dodaje klas, nasluchow, zadan ani zapisow, a haki w vilda_auth_ui.js
+/* P-NOWE-WEJSCIE: nowe ekrany wejscia, domyslnie WLACZONE.
+   Powrot do poprzednich ekranow jest osobny dla przegladarki: adres z „?nowe-wejscie=0” zapisuje localStorage
+   „vilda-nowe-wejscie” = „0”, „?nowe-wejscie=1” usuwa ten zapis. Po powrocie do poprzednich: modul nie dodaje klas, nasluchow, zadan ani zapisow, a haki w vilda_auth_ui.js
    (`i.VildaWejscie?.…`) trafiaja w brakujace metody i dziala dotychczasowy kod.
    Modul rysuje ekrany i teksty. Logowanie, zakladanie konta i odtwarzanie wykonuja funkcje vilda_auth_ui.js,
    przekazane przez podlacz(). Tego pliku trzeba uzyc PRZED vilda_auth_ui.js: klasa na <html> musi byc ustawiona,
@@ -16,13 +16,13 @@
     try {
       const adres = new URL(w.location.href), wybor = adres.searchParams.get(KLUCZ.slice(6));
       if (wybor === '1' || wybor === '0') {
-        if (wybor === '1') w.localStorage.setItem(KLUCZ, '1');
+        if (wybor === '0') w.localStorage.setItem(KLUCZ, '0');
         else w.localStorage.removeItem(KLUCZ);
         adres.searchParams.delete(KLUCZ.slice(6));
         w.history.replaceState(w.history.state, '', adres);
       }
-      return w.localStorage.getItem(KLUCZ) === '1';
-    } catch { return false; }
+      return w.localStorage.getItem(KLUCZ) !== '0';
+    } catch { return true; }
   }
   if (!wlaczone()) {
     w.VildaWejscie = Object.freeze({ on: () => false });

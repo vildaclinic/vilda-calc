@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.928';
+const SW_VERSION = '1.1.929';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3106,6 +3106,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=486',
   '/vilda_chrome.js?v=487',
   '/vilda_chrome.js?v=488',
+  '/vilda_chrome.js?v=489',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -3721,6 +3722,7 @@ const CORE_SHELL_URLS = [
   '/vilda_terms_gate.js?v=2',
   '/vilda_wejscie.js?v=1',
   '/vilda_wejscie.js?v=2',
+  '/vilda_wejscie.js?v=3',
   '/vilda_wejscie.css?v=1',
   '/vilda_wejscie.css?v=2',
   '/vilda_save_status_indicator.js',
@@ -4828,6 +4830,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=389',
   '/vilda_session_bridge.js?v=390',
   '/vilda_session_bridge.js?v=391',
+  '/vilda_session_bridge.js?v=392',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -9426,8 +9429,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-501126b8588f.json",
-  "sha256": "501126b8588f8999cb97b7080f0e14f766b781fcab3cec46e20c392d2f43b2d7",
+  "url": "/runtime/visit-ui-precache/precache-7b32f7f1124f.json",
+  "sha256": "7b32f7f1124f78cd0b5647bfa39219accb785899789a664a8e4b61ec79c1095c",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9734,8 +9737,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "12708123a85458ac8b2b9b3fbe4095534e9ddbef765fef5d5fb65ad903c0e113"
     },
     {
-      "url": "/vilda_wejscie.js?v=2",
-      "sha256": "b9a1723901325a5d99768795e0aea665cfc28c6f689386c541ee9f031f3868dd"
+      "url": "/vilda_wejscie.js?v=3",
+      "sha256": "0ca57453183766b444dd1e4975bc4cd25e387c1ffd99b0b47fb632c970243c19"
     },
     {
       "url": "/vilda_wejscie.css?v=2",

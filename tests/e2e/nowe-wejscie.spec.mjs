@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { atrapaSynchronizacji } from '../support/atrapa-synchronizacji.mjs';
 
-// P-NOWE-WEJSCIE: nowe ekrany wejścia za wyłącznikiem. Regulamin akceptuje się przy zakładaniu konta albo przed wejściem
+// P-NOWE-WEJSCIE: nowe ekrany wejścia, domyślnie włączone. Regulamin akceptuje się przy zakładaniu konta albo przed wejściem
 // bez konta, a każda inna droga do aplikacji bez zapisanej akceptacji kończy się dotychczasowym oknem. Dane fikcyjne.
 const HASLO = 'Kawa-Drzewo-7-las!';
 const REGULAMIN = 'vilda-terms-accepted-v1';
@@ -11,7 +11,6 @@ const akceptacja = page => page.evaluate(k => localStorage.getItem(k), REGULAMIN
 
 async function otworz(page, context, adres = '/index.html') {
   await atrapaSynchronizacji(context, { slotNaSerwerze: false });
-  await context.addInitScript(() => localStorage.setItem('vilda-nowe-wejscie', '1'));
   await page.goto(adres, { waitUntil: 'domcontentloaded' });
 }
 async function krok1(page) {
@@ -129,15 +128,18 @@ test('kopia na serwerze: bez PRO synchronizacja wyłączona, włącza ją dopier
   expect(await stan()).toEqual({ sync: true, zyczenie: false });
 });
 
-test('wyłącznik: adres włącza i wyłącza nowe ekrany', async ({ page, context }) => {
+test('powrót do poprzednich ekranów z adresu jest pamiętany i odwracalny', async ({ page, context }) => {
   await atrapaSynchronizacji(context, { slotNaSerwerze: false });
-  await page.goto('/index.html?nowe-wejscie=1', { waitUntil: 'domcontentloaded' });
-  await expect(przycisk(page, 'Mam już konto')).toBeVisible({ timeout: 15_000 });
-  expect(new URL(page.url()).search).toBe('');
   await page.goto('/index.html?nowe-wejscie=0', { waitUntil: 'domcontentloaded' });
+  await expect(bramka(page)).toBeVisible({ timeout: 15_000 });
+  expect(new URL(page.url()).search).toBe('');
+  await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
   await expect(bramka(page)).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('html')).not.toHaveClass(/vilda-nowe-wejscie/);
   await expect(przycisk(page, 'Mam już konto')).toHaveCount(0);
+  await page.goto('/index.html?nowe-wejscie=1', { waitUntil: 'domcontentloaded' });
+  await expect(przycisk(page, 'Mam już konto')).toBeVisible({ timeout: 15_000 });
+  expect(await page.evaluate(() => localStorage.getItem('vilda-nowe-wejscie'))).toBeNull();
 });
 
 test('awaria plików: bez modułu logowania okno od razu, bez okna regulaminu blokada', async ({ page, context }) => {

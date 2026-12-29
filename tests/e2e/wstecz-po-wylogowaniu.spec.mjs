@@ -63,7 +63,7 @@ async function przejdz(page, adres) {
   await gotowe(page);
 }
 // Ekran logowania pokazuje się dopiero po ponownym wczytaniu strony; w CI trwało to ponad 4 s.
-const pytanieOKonto = page => expect(page.getByText('Kto się loguje?')).toBeVisible({ timeout: 20_000 });
+const pytanieOKonto = page => expect(page.getByText('Wybierz profil')).toBeVisible({ timeout: 20_000 });
 // „Wyloguj się” z menu strony; koniec sesji karty i ekran logowania.
 async function wyloguj(page) {
   await page.locator('aside.sidebar-v2 .sidebar-inner [data-menu-logout]').click();
