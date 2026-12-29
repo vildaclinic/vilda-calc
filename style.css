@@ -6219,8 +6219,11 @@ html.vilda-auth-locked body>*:not(#vilda-auth-ui-root):not(.vilda-logout-overlay
   overscroll-behavior-x: contain
 }
 
+/* P-PRZEJSCIE-MIEDZY-STRONAMI: bez animacji między dokumentami. Gdy opuszczanej strony nie dało się odłożyć do
+   pamięci przeglądarki, Chromium 149 po takim przejściu do powłoki lub z niej przestawało rysować nową stronę:
+   była widoczna, ale nie dało się w nią kliknąć. */
 @view-transition {
-  navigation: auto
+  navigation: none
 }
 
 @media(prefers-reduced-motion:no-preference) {
