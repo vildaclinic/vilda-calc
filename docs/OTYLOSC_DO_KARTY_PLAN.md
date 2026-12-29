@@ -890,8 +890,8 @@ zgaduje.
 **Znane ograniczenie linii o Koszu.** Sejf nie podaje, co było na liście leczenia wizyty z Kosza. „Wróci na nie po … przywróceniu wizyty z kosza”
 jest więc nieprawdą, gdy leczenie zna tylko dziennik: po przywróceniu wizyty linia prosi o jej zapis. Dokładny tekst wymagałby zmiany sejfu.
 
-**PR C przygotowany 2026-12-29** (gałąź `agent/otylosc-etap4-c`), czeka na akceptację kliniczną podpowiedzi leku i dawki (tabela w
-`docs/clinical/ALGORITHMS.md`, P-OTYLOSC-KONTYNUACJA) i na przyjęcie tekstów spoza makiety. Gotowe są:
+**PR C przygotowany 2026-12-29** (#1487, gałąź `agent/otylosc-etap4-c`). Właściciel zaakceptował klinicznie podpowiedź leku i dawki (tabela w
+`docs/clinical/ALGORITHMS.md`, P-OTYLOSC-KONTYNUACJA), okna i teksty spoza makiety — „Przyjmuję całość PR C” (2026-12-29). Gotowe są:
 
 - wybór „Skąd pomiar” zamiast dwóch pytań o źródło (ustalenie 1); pomiar otwartej wizyty jest w oknie tylko do odczytu. Okno otwarte, zanim wizyta się
   wczytała, bierze jej pomiar samo, gdy tylko będzie gotowy, o ile lekarz niczego nie zmienił;
@@ -906,8 +906,8 @@ jest więc nieprawdą, gdy leczenie zna tylko dziennik: po przywróceniu wizyty 
   przeglądarka. Podczas zapisu okna nie da się zamknąć;
 - „Usuń”, „Cofnij” i „Przywróć” blokują przyciski wpisów do końca zapisu, a „Zakończ wizytę”, „Zapisz zmiany” i „Zamknij kartę” na niego czekają.
 
-**Pytania do właściciela przy PR C:** czy okno ma mówić o innej dawce z tego samego dnia (przypadek 4a w `docs/clinical/ALGORITHMS.md`) i czy dawna
-wizyta bez dnia pomiaru ma zostać z nieaktywnym „Z tej wizyty”.
+**Decyzje właściciela przy PR C (2026-12-29):** okno mówi o innej dawce z tego samego dnia („Wpis z tego dnia ma dawkę …”, przypadek 4a w
+`docs/clinical/ALGORITHMS.md`), a dawna wizyta bez dnia pomiaru ma nieaktywne „Z tej wizyty”.
 
 **Znane ograniczenie.** Dwa okna tej samej przeglądarki mogą równocześnie dodać po wpisie z pomiarem tej samej wizyty: sejf nie zna tej reguły.
 

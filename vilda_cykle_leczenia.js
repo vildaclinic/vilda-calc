@@ -3870,8 +3870,14 @@
 
     // Dawki wpisanej ręcznie zmiana daty nie nadpisuje. Taka sama jak podpowiedź ręczna nie jest. lekDawki — lek, przy którym ją wpisano.
     var dawkaReczna = false, zPodpowiedzi = '', opisPodpowiedzi = '', lekDawki = null;
+    /** Ostatni wpis z dnia pomiaru z tym samym lekiem i inną dawką niż w polu; podpowiedź go pomija, więc okno o nim mówi. */
+    function dawkaTegoDnia() {
+      var data = pDate.value, p = data ? stan.punkty.filter(function (x) { return x.dateISO === data && x.type !== 'end'; }).slice(-1)[0] : null;
+      var dawka = p && nazwaLeku(p) === nazwaLeku(lekPunkt) ? Dz().dawkaPL(p.dose) : '';
+      return dawka && dawka !== Dz().dawkaPL(pDose.value.trim()) ? 'Wpis z tego dnia ma dawkę ' + dawka.replace(/\.$/, '') + '.' : '';
+    }
     function pokazOpisDawki() {
-      dawkaSkad.textContent = dawkaReczna ? '' : opisPodpowiedzi;
+      dawkaSkad.textContent = [dawkaReczna ? '' : opisPodpowiedzi, dawkaTegoDnia()].filter(Boolean).join(' ');
       dawkaSkad.hidden = !dawkaSkad.textContent;
     }
     pDose.addEventListener('input', function () {

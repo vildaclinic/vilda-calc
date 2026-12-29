@@ -296,7 +296,7 @@ describe('okno „+ Kontynuacja”: skąd lek i dawka', () => {
     k.wpisz({ vdoDate: '2026-11-01' });
     expect(stan()).toEqual(['2,4 mg / tydz.', zOst, dawka('17.09.2026')]);
     k.wpisz({ vdoDate: '2026-09-17' });
-    expect(stan()).toEqual(['1,7 mg / tydz.', zDnia('17.06.2026'), dawka('17.06.2026')]);
+    expect(stan()).toEqual(['1,7 mg / tydz.', zDnia('17.06.2026'), `${dawka('17.06.2026')} Wpis z tego dnia ma dawkę 2,4 mg / tydz.`]);
     k.wpisz({ vdoDate: '2026-05-10' });
     expect(stan()).toEqual(['0,25 mg / tydz.', zDnia('10.05.2026'), dawka('10.05.2026')]);
     k.wpisz({ vdoDate: '' });

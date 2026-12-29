@@ -34,6 +34,7 @@ describe('lek i dawka podpowiadane dla daty pomiaru — tabela z ALGORITHMS.md',
     k.doc.documentElement.querySelectorAll('button').find((b) => b.textContent.endsWith('Kontynuacja')).click();
     k.wpisz({ vdoDate: data, vdoW: '77,7' });
     const okno = [k.okno().querySelectorAll('.vdo-value')[1].textContent, k.pole('vdoDose').value];
+    expect(k.okno().textContent.match(/Wpis z tego dnia ma dawkę [^.]*\./)?.[0]).toBe(_nr === '4' ? 'Wpis z tego dnia ma dawkę 2,4 mg / tydz.' : undefined);
     k.okno().dispatch('submit');
     const wynik = async () => {
       const n = (await notatki(U, w.pid)).map(D.odkoduj).find((v) => v.op === 'zapis' && v.dane.weight === 77.7);
@@ -42,6 +43,24 @@ describe('lek i dawka podpowiadane dla daty pomiaru — tabela z ALGORITHMS.md',
     await vi.waitFor(async () => expect(await wynik()).toBeTruthy());
     expect([...okno, await wynik()]).toEqual([lek, dawka, zapisano]);
   });
+});
+
+describe('zdanie o dawce z tego samego dnia', () => {
+  const okno = async (lista, data) => {
+    const U = await urzadzenie('A'), w = await nowaWizyta(U, '2026-11-10', undefined, undefined, lista), k = await karta(U, w.pid, 'bez', w.wizyta, { lista0: lista });
+    k.przycisk('+\u00a0Kontynuacja').click();
+    k.wpisz({ vdoDate: data });
+    expect(k.okno().textContent).not.toContain('..');
+    return k.okno().textContent.match(/Wpis z tego dnia ma dawkę [^.]*\./)?.[0] || null;
+  };
+  it.each([
+    ['ta sama dawka', [...LISTA, p('2026-10-10', '2,4 mg / tydz.')], '2026-10-10', null],
+    ['zapis z kropką to ta sama dawka', [...LISTA, p('2026-10-10', '2.4 mg / tydz.')], '2026-10-10', null],
+    ['wpis bez dawki', [...LISTA, p('2026-10-10', '')], '2026-10-10', null],
+    ['Zakończenie tego dnia', [...LISTA, p('2026-10-10', '1,7 mg / tydz.', { type: 'end' }), p('2026-10-12', '0,25 mg / tydz.', { type: 'start' })], '2026-10-10', null],
+    ['Kontynuacja w dniu Włączenia', [LISTA[0], p('2026-01-17', '0,5 mg / tydz.')], '2026-01-17', 'Wpis z tego dnia ma dawkę 0,5 mg / tydz.'],
+    ['pierwszy wpis pacjenta bez Włączenia: podpowiedzi nie ma, zdanie jest', LISTA.slice(1), '2026-06-17', 'Wpis z tego dnia ma dawkę 1,7 mg / tydz.'],
+  ])('%s', async (_opis, lista, data, zdanie) => { expect(await okno(lista, data)).toBe(zdanie); });
 });
 
 describe('4a. z dnia otwartej wizyty jest już wpis z wyższą dawką — tabela z ALGORITHMS.md', () => {
@@ -62,6 +81,12 @@ describe('4a. z dnia otwartej wizyty jest już wpis z wyższą dawką — tabela
     krok();
     k.przycisk('+\u00a0Kontynuacja').click();
     expect(k.pole('vdoDose').value).toBe('1,7 mg / tydz.');
+    expect(k.okno().textContent).toContain('Podpowiedziana z wpisu z 10.07.2026. Wpis z tego dnia ma dawkę 2,4 mg / tydz.');
+    k.wpisz({ vdoDose: '2,4 mg / tydz.' }); // poprawiona dawka: zdania już nie ma
+    expect(k.okno().textContent).not.toContain('Wpis z tego dnia');
+    k.wpisz({ vdoDose: '2,0 mg / tydz.' }); // inna ręczna: zostaje samo zdanie o tym dniu
+    expect([k.okno().textContent.includes('Podpowiedziana'), k.okno().textContent.includes('Wpis z tego dnia ma dawkę 2,4 mg / tydz.')]).toEqual([false, true]);
+    k.wpisz({ vdoDose: '1,7 mg / tydz.' });
     k.okno().dispatch('submit');
     if (k.bladOkna()) k.wDialogu('Zapisz mimo to').click();
     await vi.waitFor(() => expect(k.dialog()).toBeNull());

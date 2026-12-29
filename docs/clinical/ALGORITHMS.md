@@ -52782,7 +52782,8 @@ list nie cofa.
 
 ## Leczenie otyłości — „+ Kontynuacja” z pomiarem wizyty; lek i dawka z wpisu sprzed daty pomiaru (P-OTYLOSC-KONTYNUACJA, `vilda_cykle_leczenia.js`, `vilda_otylosc_karta_ui.js`, 2026-12-29)
 
-**Status: czeka na akceptację kliniczną właściciela** (tabela przypadków niżej i dwie reguły spoza ustaleń). Zmienia się lek i dawka, które okno
+**Status: zaakceptowane klinicznie przez właściciela** — „Przyjmuję całość PR C” (2026-12-29): tabela przypadków niżej, dwie reguły spoza ustaleń,
+zdanie o innej dawce z tego samego dnia i nieaktywne „Z tej wizyty” bez dnia pomiaru. Zmienia się lek i dawka, które okno
 „+ Kontynuacja” podpowiada i zapisuje. Wzory, progi, normy, jednostki, schematy dawek i reguły cykli pozostają bez zmian. Plan:
 `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 4, PR C.
 
@@ -52803,7 +52804,7 @@ Bez daty w oknie — ostatni wpis, jak dotąd. Podpowiedź liczy się od nowa po
 nadpisuje.** Gdy po jej wpisaniu data zmieniła substancję, okno przed zapisem pyta, czy dawka jest dobra. „Popraw” zostawia lek i dawkę wpisu. Dotyczy każdego dorosłego i dziecka z wpisami leczenia otyłości; dawka jest tekstem z wpisu, bez
 przeliczania jednostek.
 
-**Dwie reguły spoza ustaleń, do akceptacji:**
+**Dwie reguły spoza ustaleń, przyjęte 2026-12-29:**
 
 - data przed pierwszym wpisem: dawka jest pusta, a lek jest z najbliższego późniejszego wpisu. Karta nie ma wyboru leku, więc bez tego wpis nie
   miałby leku wcale;
@@ -52832,10 +52833,11 @@ pacjentów. Po zmianie wpis z wcześniejszą datą nie przesuwa już początku d
 W przypadku 4 lekarz widzi dawkę sprzed Kontynuacji z tego samego dnia, więc jeśli dawkę wtedy zmieniono, poprawia ją w oknie. Wpisy zapisane przed
 zmianą zostają bez zmian.
 
-**Przypadek 4a — skutek do akceptacji.** Kolejność wpisów z jednego dnia to kolejność ich zapisu, więc nowy wpis „Z tej wizyty” staje się obecną
+**Przypadek 4a — skutek przyjęty 2026-12-29.** Kolejność wpisów z jednego dnia to kolejność ich zapisu, więc nowy wpis „Z tej wizyty” staje się obecną
 dawką. Gdy lekarz nie poprawi podpowiedzi, obecna dawka cofa się z 2,4 na 1,7 mg, okno oceny (u tego dziecka od 02.02.2027) znika, a następna
-„+ Kontynuacja” też podpowiada 1,7 mg. Przed zmianą zostawało 2,4 mg i to samo okno oceny. Okno nie wspomina o innej dawce z tego samego dnia; czy
-ma o niej mówić, rozstrzyga właściciel. U dorosłych ChPL nie wyznacza okna oceny Wegovy, więc zmienia się sama obecna dawka i podpowiedź.
+„+ Kontynuacja” też podpowiada 1,7 mg. Przed zmianą zostawało 2,4 mg i to samo okno oceny. Dlatego okno mówi przy dawce: „Wpis z tego
+dnia ma dawkę 2,4 mg / tydz.”. Podpowiedzi to nie zmienia. Zdanie dotyczy ostatniego wpisu z dnia pomiaru z tym samym lekiem, bez Zakończenia,
+i znika, gdy w polu jest ta sama dawka. U dorosłych ChPL nie wyznacza okna oceny Wegovy, więc zmienia się sama obecna dawka i podpowiedź.
 
 **Pomiar wizyty.** Wpis „Z tej wizyty” bierze datę, masę i wzrost z formularza otwartej wizyty, bez przepisywania. Ta sama wizyta może mieć jeden taki
 wpis. Pomiar poza zakresem okna (masa ponad 500 kg, wzrost ponad 260 cm) nie zapisze się, a okno odsyła do Analizy. Gdy dawna wizyta nie ma znanego
