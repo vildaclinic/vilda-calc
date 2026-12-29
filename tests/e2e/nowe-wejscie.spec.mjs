@@ -128,6 +128,39 @@ test('kopia na serwerze: bez PRO synchronizacja wyłączona, włącza ją dopier
   expect(await stan()).toEqual({ sync: true, zyczenie: false });
 });
 
+for (const [opis, wolno] of [['gotowa ramka', false], ['ramka jeszcze startuje', true]]) {
+  test(`aplikacja: wejście bez konta obejmuje od razu panel Start (${opis})`, async ({ page, context }) => {
+    // Powłoka ładuje się od razu, moduł logowania w ramce z opóźnieniem.
+    if (wolno) await context.route(/vilda_auth_ui\.js/, async r => { if (r.request().frame().parentFrame()) await new Promise(k => { setTimeout(k, 3000); }); await r.continue(); });
+    await otworz(page, context, '/app.html#/start');
+    const start = page.frameLocator('iframe.app-pane[title="Start"]');
+    await przycisk(page, 'Korzystaj bez logowania').click();
+    await page.locator('#vilda-wejscie-zgoda').check();
+    if (!wolno) await expect(start.locator('.vilda-auth-startup')).toBeAttached({ timeout: 20_000 });
+    await przycisk(page, 'Przejdź do narzędzi').click();
+    await expect.poll(() => start.locator('html').evaluate(() => window.VildaAuthUI?.isBootReady?.() === true && window.VildaAuthUI.isGuestMode()), { timeout: 20_000 }).toBe(true);
+    await expect(start.locator('#vilda-auth-ui-root')).toBeHidden();
+  });
+}
+
+test('wybór ekranów z adresu działa też na stronie bez własnego logowania', async ({ page, context }) => {
+  await atrapaSynchronizacji(context, { slotNaSerwerze: false });
+  await page.goto('/kontakt.html?nowe-wejscie=0', { waitUntil: 'domcontentloaded' });
+  await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+  await expect(bramka(page)).toBeVisible({ timeout: 15_000 });
+  await page.goto('/kontakt.html?nowe-wejscie=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+  await expect(przycisk(page, 'Mam już konto')).toBeVisible({ timeout: 15_000 });
+});
+
+test('niewczytana ilustracja znika razem z podpisem', async ({ page, context }) => {
+  await context.route(/\/wejscie\//, r => r.abort());
+  await otworz(page, context);
+  await krok1(page);
+  await expect(page.locator('.vilda-wejscie-obraz')).toBeAttached();
+  await expect(page.locator('.vilda-wejscie-obraz *')).toHaveCount(0);
+});
+
 test('powrót do poprzednich ekranów z adresu jest pamiętany i odwracalny', async ({ page, context }) => {
   await atrapaSynchronizacji(context, { slotNaSerwerze: false });
   await page.goto('/index.html?nowe-wejscie=0', { waitUntil: 'domcontentloaded' });

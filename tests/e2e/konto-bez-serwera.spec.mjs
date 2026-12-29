@@ -26,13 +26,13 @@ const znacznik = (page) => page.evaluate((k) => {
   return u ? localStorage.getItem(k + u.userId) : null;
 }, ZNACZNIK);
 
-async function kreatorDoKroku3(page) {
-  await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+async function kreatorDoKroku3(page, stareEkrany = false) {
+  await page.goto(stareEkrany ? '/index.html?nowe-wejscie=0' : '/index.html', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Załóż konto', exact: true }).click();
   await page.getByPlaceholder('Twoje imię (np. dr Kowalska)').fill('dr Testowa');
   await page.getByPlaceholder('Hasło (min. 12 znaków, 3 z 4 typów)').fill(HASLO);
   await page.getByPlaceholder('Powtórz hasło').fill(HASLO);
-  await page.locator('#vilda-wejscie-zgoda').check();
+  if (!stareEkrany) await page.locator('#vilda-wejscie-zgoda').check(); // w poprzednich ekranach pyta wcześniej osobne okno
   await page.getByRole('button', { name: 'Dalej', exact: true }).click();
   await page.locator('.vilda-auth-checkbox-row input[type=checkbox]').check();
   await page.getByRole('button', { name: 'Dalej', exact: true }).click();
@@ -77,15 +77,16 @@ test('„Tylko na tym urządzeniu”: zero żądań do serwera — w kreatorze, 
   expect(await page.evaluate(() => window.VildaProAccess.hasAccess()), 'bez serwera konto jest bez PRO').toBe(false);
 });
 
-test('„Tak, włącz synchronizację”: cisza do odpowiedzi, potem kontakt z serwerem jak dotąd', async ({ page, context }) => {
+for (const stareEkrany of [false, true]) test(`„${stareEkrany ? 'Tak, włącz synchronizację' : 'Na serwerze i na tym urządzeniu'}”: cisza do odpowiedzi, potem kontakt z serwerem jak dotąd`, async ({ page, context }) => {
   await zaakceptujRegulamin(context);
   const zadania = await atrapaSynchronizacji(context, { slotNaSerwerze: false });
 
-  await kreatorDoKroku3(page);
+  await kreatorDoKroku3(page, stareEkrany);
   await page.waitForTimeout(CISZA_MS);
   expect(zadania, 'przed odpowiedzią w kroku 3').toEqual([]);
 
-  await page.getByRole('button', { name: 'Tak, włącz synchronizację' }).click();
+  if (stareEkrany) await page.getByRole('button', { name: 'Tak, włącz synchronizację' }).click();
+  else await page.locator('.vilda-wejscie-wybor').filter({ hasText: 'Na serwerze i na tym urządzeniu' }).click();
   await page.getByRole('button', { name: 'Przejdź do aplikacji' }).click();
   await wylogujIZalogujHaslem(page);
   await expect.poll(() => zadania.includes('GET /v1/slots/<slot>/entitlement'), { timeout: 15_000 }).toBe(true);

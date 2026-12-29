@@ -208,7 +208,7 @@ for (const mode of ['restore', 'new', 'rollback']) {
       deployment.deployPrevious();
       await page.reload({waitUntil:'load'});
       const rolledBack = await shellFrame(page, 'Start');
-      await expect(page.getByRole('heading', { name: 'Wybierz profil', exact: true })).toBeVisible({timeout: 30_000});
+      await expect(page.getByRole('heading', { name: 'Kto się loguje?', exact: true })).toBeVisible({timeout: 30_000});
       await expect(rolledBack.locator('#vhomeGabinetStart')).toHaveCount(0);
       expect(await rolledBack.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
       expect(await storedCharts(page, userId)).toEqual(before);

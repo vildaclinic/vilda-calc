@@ -127,7 +127,7 @@ test('published PR1 → accepted Gabinet → offline → accepted rollback keeps
     server.deployPrevious();
     server.setOnline(true);
     const previous = await acceptUpdate(page, true);
-    await expect(page.getByRole('heading', { name: 'Wybierz profil', exact: true })).toBeVisible({timeout: 30_000});
+    await expect(page.getByRole('heading', { name: 'Kto się loguje?', exact: true })).toBeVisible({timeout: 30_000});
     await expect(previous.locator('#vhomeGabinetStart')).toHaveCount(0);
     expect(await previous.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
     expect(await storedCharts(page, userId)).toEqual(beforeRollback);

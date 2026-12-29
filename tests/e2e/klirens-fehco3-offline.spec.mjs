@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { card, details, enterGuest, expectBlocked, expectResult, restore } from '../support/klirens-fehco3.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
 
 test.use({ serviceWorkers: 'allow' });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -202,6 +203,7 @@ for (const upgrade of [false, true]) {
       resources, precacheBeforeFirstCalculatorVisit: true, coldBrowserRestarts: 2, offlinePages: [] };
     try {
       context = await launch();
+      await zaakceptujRegulamin(context); // osobny profil przeglądarki
       const installer = context.pages()[0] || await context.newPage();
       await installWorker(installer, deployment.origin);
       if (upgrade) await updateWorker(installer, deployment);
@@ -216,6 +218,7 @@ for (const upgrade of [false, true]) {
       let previous;
       for (let index = 0; index < 2; index += 1) {
         context = await launch();
+        await zaakceptujRegulamin(context); // osobny profil przeglądarki
         await context.setOffline(true);
         await context.addInitScript(() => {
           localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
