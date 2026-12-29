@@ -343,10 +343,22 @@ describe('stanyWizyt i znaki w Karcie', () => {
   });
 
   it('bez oznaczonych wpisów Karta wygląda jak przed zmianą i nie czyta wizyt', () => {
-    const html = (x) => [x.tagName, x.className, [...x.atrybuty].map(String), x.wlasnyTekst, x.hidden, x.children.map(html)];
+    // Od PR C etapu 4 w otwartej wizycie (tylko w niej zmienia się wpisy z gabinetu) inne są trzy rzeczy: pierwsze zdanie „Jak działa
+    // dziennik leczenia”, pusty, ukryty element na ostrzeżenie o pomiarze i pusty komunikat, który ogłasza sekcja leczenia (bez role). Reszta porównuje się bez wyjątków.
+    const zdanie = (t) => t.replace('Wpis z pomiarem z gabinetu dodajesz w otwartej wizycie i jest z nią powiązany.', 'Dziennik leczenia jest oddzielony od wizyt w gabinecie.');
+    const html = (x) => [x.tagName, x.className, [...x.atrybuty].map(String), zdanie(x.wlasnyTekst), x.hidden, x.children.map(html)];
     const n = [notatka(1, null), notatka(2, null, { dateISO: '2026-11-02', weightSource: 'pacjent', comment: 'Fikcyjny komentarz' })];
     const nowa = nowaKarta(), dawna = karta((okno) => { loadBrowserScript('obesity_response_criteria.js', okno); new Function('window', DAWNY)(okno); });
-    expect(html(nowa.narysuj(D.zloz(n, LISTA)))).toEqual(html(dawna.narysuj(S.zloz(n, LISTA))));
+    Object.assign(nowa.okno, { addEventListener() {}, VildaHomeEncounter: { state: () => ({ mode: 'edit', snapshotId: 'fikcyjny-zapis', visitId: V1 }) } });
+    loadBrowserScript('vilda_otylosc_karta_ui.js', nowa.okno);
+    const sekcja = nowa.okno.VildaDziennikOtylosciUI.sekcja({ patientId: PID, stan: D.zloz(n, LISTA), uklad: 'karta', prezentacja: 'gabinet', captureVisitBinding: () => ({}) });
+    const ostrzezenie = sekcja.children[2];
+    expect([ostrzezenie.className, ostrzezenie.hidden, ostrzezenie.textContent]).toEqual(['vdo-msg', true, '']);
+    ostrzezenie.remove();
+    const komunikat = sekcja.children.find((x) => x.getAttribute('data-po-dzialaniu') === ''), przed = dawna.narysuj(S.zloz(n, LISTA)), dawny = przed.children[sekcja.children.indexOf(komunikat)];
+    expect([komunikat, dawny].map((x) => [x.getAttribute('hidden'), x.textContent, x.children.length])).toEqual([['', '', 0], ['', '', 0]]);
+    komunikat.remove(); dawny.remove();
+    expect(html(sekcja)).toEqual(html(przed));
     expect(nowa.vault.getPatientVisits).not.toHaveBeenCalled();
   });
 });

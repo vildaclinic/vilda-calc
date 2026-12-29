@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // Wyłącznie dane syntetyczne i tryb gościa. Sprawdzamy produkcyjne obliczenia,
 // zachowanie metadanych i rzeczywistą geometrię formularza, bez otwierania sejfu.

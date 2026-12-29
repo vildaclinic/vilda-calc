@@ -2,6 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '../support/test-czas.mjs';
 import { seedPatients } from '../support/terminarz-waitlist-fixture.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: bez zapisanej zgody jego okno zasłoniłoby stronę (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 const warning = 'Nie można potwierdzić, że cała seria dotyczy jednej osoby.';
 const seriesId = 'fikcyjna-seria-dwoch-osob';

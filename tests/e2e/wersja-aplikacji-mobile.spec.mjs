@@ -1,4 +1,8 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: bez zapisanej zgody jego okno zasłoniłoby stronę (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // E2-PR1w (P-WERSJA-APLIKACJI) na telefonie: gość, SW zablokowany — linia „Wersja aplikacji” widoczna na dole Ustawień
 // po przewinięciu, bez przewijania strony w poziomie (overflow-wrap chroni przed długimi wersjami testowymi). Projekt

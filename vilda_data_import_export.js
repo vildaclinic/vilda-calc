@@ -1605,8 +1605,10 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
       if(table){
         if(basic)r.vildaRehydrateBasicGrowthFromState({data,skipRecalc:true});
         else Ne({advancedGrowthData:data,skipRecalc:true,skipPairing:true});
-        const manual=table.querySelectorAll('.measure-row:not([data-gh-sync="true"])');
-        if(!rows.length||manual.length!==rows.filter(row=>!row.ghSync).length)return false;
+        const manual=[...table.querySelectorAll('.measure-row:not([data-gh-sync="true"])')],count=rows.filter(row=>!row.ghSync).length;
+        // P-SLAD-USUNIECIA: an accepted deletion can leave no measurement. The table then shows only a blank row.
+        if(count||freeGrowth()?!rows.length||manual.length!==count:
+           manual.some(row=>row.querySelector(".adv-height")?.value||row.querySelector(".adv-weight")?.value))return false;
       }
       if(!current()||JSON.stringify(r[name]?.measurements)!==JSON.stringify(rows))return false;
       // P-WIEK-KOSTNY-ODCZYT: the study of an accepted row went with it in the saved record.
@@ -2765,7 +2767,7 @@ else{
 // kolejny „Zapisz" w tej samej wizycie ani nie pytal o to samo drugi raz, ani nie
 // potraktowal ich braku w formularzu jako swiadomego skasowania. Pamiec jest zwiazana
 // z pacjentem, wiec wczytanie innego rekordu unieważnia ja sama z siebie.
-try{if(s&&Array.isArray(s.przyjeteZBazy)&&s.przyjeteZBazy.length){s.patientId!==Bb4&&(Bb4=s.patientId,Bb5=[]);s.przyjeteZBazy.forEach(function(Bb7){const Bb8=Bb7&&Bb7.gdzie?Bb7.gdzie+"|"+String(Bb7.pomiar&&Bb7.pomiar.ageMonths):"";Bb8&&!Bb5.some(function(Bb9){return Bb9.gdzie+"|"+String(Bb9.pomiar&&Bb9.pomiar.ageMonths)===Bb8})&&Bb5.push(Bb7)})}}catch(Bb3){l("vilda_data_import_export:saveUserData:pamiec-przyjetych",Bb3)}
+try{if(s&&Array.isArray(s.przyjeteZBazy)&&s.przyjeteZBazy.length){s.patientId!==Bb4&&(Bb4=s.patientId,Bb5=[]);s.przyjeteZBazy.forEach(function(Bb7){const Bb8=Bb7&&Bb7.gdzie?(Bb7.usuniety?"-":"")+Bb7.gdzie+"|"+String(Bb7.pomiar&&Bb7.pomiar.ageMonths):"";Bb8&&!Bb5.some(function(Bb9){return(Bb9.usuniety?"-":"")+Bb9.gdzie+"|"+String(Bb9.pomiar&&Bb9.pomiar.ageMonths)===Bb8})&&Bb5.push(Bb7)})}}catch(Bb3){l("vilda_data_import_export:saveUserData:pamiec-przyjetych",Bb3)}
 
 }
 if(!(clcrRetry||acceptedHistory)||saveReceipt.referenceVerified){

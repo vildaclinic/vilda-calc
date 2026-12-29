@@ -851,8 +851,8 @@ describe('P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości: nagłówek, pr
     expect(tekst(jak)).toBe('Jak działa dziennik leczenia⌄');
     expect([jak.getAttribute('aria-expanded'), jak.getAttribute('aria-controls'), tresc.hidden]).toEqual(['false', tresc.id, true]);
     expect(tresc.children.map(tekst)).toEqual([
-      'Dziennik leczenia jest oddzielony od wizyt w gabinecie. Wpis z masą od pacjenta nie tworzy wizyty i nie zmienia jej pomiarów.',
-      'Włączenie, Zakończenie i zmianę leku edytujesz w monitorze DocPro — „Edytuj w DocPro →” przy wpisie otwiera go od razu na tym wpisie. Tu — Kontynuacje.',
+      'Wpis z pomiarem z gabinetu dodajesz w otwartej wizycie i jest z nią powiązany. Wpis z masą od pacjenta nie tworzy wizyty i nie zmienia jej pomiarów.',
+      'Włączenie, Zakończenie i zmianę leku edytujesz w monitorze DocPro — „Edytuj w DocPro →” przy wpisie otwiera go od razu na tym wpisie. Tu — Kontynuacje z pomiarem od pacjenta.',
       'Wpisy z dawnych wizyt przeniesione ze źródłem „gabinet”.',
     ]);
     jak.click();
@@ -1109,7 +1109,9 @@ describe('P-KARTA-LECZENIE, etap 2 — sekcja „Wpisy leczenia” bez opcji uk�
     const s = w.VildaDziennikOtylosciUI.sekcja({ patientId: 'pacjent-fikcyjny', stan, migawka: O1, wyjscie });
     expect(s.className).toBe('vdo');
     expect(s.getAttribute('aria-labelledby')).toBe('vdoTytul-pacjent-fikcyjny');
-    expect(s.children.map((c) => c.className)).toEqual(['vdo-head', 'vdo-hint', 'vdo-msg', 'vdo-list', 'vdo-hint']);
+    expect(s.children.map((c) => c.className)).toEqual(['vdo-head', 'vdo-hint', 'vdo-msg', 'vdo-msg', 'vdo-hint', 'vdo-list', 'vdo-hint']);
+    expect(s.children.filter((c) => c.className === 'vdo-msg').map((c) => c.hidden || c.hasAttribute('hidden'))).toEqual([true, true]); // komunikat i ostrzeżenie o pomiarze wizyty
+    expect(tekst(s.children[4])).toBe('Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
     const glowa = s.children[0];
     expect(glowa.children[0].children.map((c) => c.className)).toEqual(['vdo-title', 'vdo-intro']);
     expect(glowa.children[1].className).toBe('vdo-head-actions');
@@ -3010,12 +3012,18 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
     leczenie.forEach((d, i) => (d.dateISO ? dopisz(d) : przyjmij(D.planMigracji({ niezmigrowane: [{ id: `dawny-${i}`, punkt: { id: `dawny-${i}`, ...d } }] }, PID))));
     K.okno.VildaVault = { listPatientNotesForPatient: async () => notatki, savePatientNoteOnce: async (n) => { przyjmij([D.odkoduj(n)]); return { saved: true }; } };
     K.okno.document.removeEventListener = () => {}; // atrapa go nie ma, a potrzebuje go zamknięcie okna
+    // Od PR C etapu 4 wpisy z gabinetu zmienia się tylko w Gabinecie, w otwartej wizycie; tu trwa fikcyjna, zapisana wizyta.
+    const wizyta = { version: 1, visitId: '11111111-1111-4111-8111-111111111111', clinicalDateISO: '2026-12-08' };
+    K.okno.addEventListener = () => {};
+    K.okno.VildaHomeEncounter = { state: () => ({ mode: 'edit', snapshotId: 'fikcyjny-zapis', visitId: wizyta.visitId }), applyObesityEntry: async () => true };
+    loadBrowserScript('vilda_otylosc_karta_ui.js', K.okno);
+    const wWizycie = { prezentacja: 'gabinet', captureVisitBinding: () => ({ visitContext: wizyta, isCurrent: () => true, ensureRecorded: async () => true }) };
     return { K, D, stan, dopisz, id,
       usun: (dateISO, type) => plan(D.planUsuniecia(stan(), PID, id(dateISO, type), teraz())),
       popraw: (dateISO, dane) => plan(D.planPoprawki(stan(), PID, id(dateISO), dane, teraz())),
-      rysuj: (user = {}) => zbuduj({}, notatki, { K }, { user }) };
+      rysuj: (user = {}) => zbuduj({}, notatki, { K }, { user, ...wWizycie }) };
   }
-  const poczekaj = async () => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); };
+  const poczekaj = async () => { for (let i = 0; i < 40; i += 1) await Promise.resolve(); };
   const wKarcie = (k, selektor) => k.r.tresc.querySelectorAll(selektor);
   /** Lista „Usunięte wpisy” po rozwinięciu: opis, przycisk i — gdy nieaktywny — powód pod nim. */
   function usuniete(k) {

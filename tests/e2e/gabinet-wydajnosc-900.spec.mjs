@@ -223,7 +223,7 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
       // The shell reloads at Start with the sign-in screen (P-BLOKADA-POWLOKI): every earlier pane
       // document goes with the old shell document, and nothing in the new one is unlocked.
       await expectShellSignIn(page, shell);
-      await expect(page.getByRole('heading', { name: 'Kto się loguje?', exact: true })).toBeVisible({ timeout: uiTimeout });
+      await expect(page.getByRole('heading', { name: 'Wybierz profil', exact: true })).toBeVisible({ timeout: uiTimeout });
       expect((await unlockedVaults(page)).some(Boolean)).toBe(false);
       // The locked Start pane lists no recent patients (the locked standalone page did not either).
       await expect(recentRows(await shellFrame(page))).toHaveCount(0);

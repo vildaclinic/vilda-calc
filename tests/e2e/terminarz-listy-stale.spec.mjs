@@ -3,6 +3,10 @@ import {
   addWaitingPatient, createList, exerciseWaitlistEditor, getNote, listMetadata,
   openWaitlists, reloadWaitlists, seedPatients, selectPatient, waitlistCard,
 } from '../support/terminarz-waitlist-fixture.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: bez zapisanej zgody jego okno zasłoniłoby stronę (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 test('lista: autocomplete nie przesuwa edytora, wybór zamyka wyniki, a edycja priorytetu zachowuje notatkę', async ({ page }) => {
   await exerciseWaitlistEditor(page);
