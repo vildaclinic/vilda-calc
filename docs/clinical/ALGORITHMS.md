@@ -381,6 +381,8 @@ Testy nie stanowią walidacji klinicznej.
 
 **Granice.** Pierwszy zapis innej osoby na Starcie, zrobiony przed wejściem do „Klirensu”, może jeszcze objąć dawne wyniki badań; kolejny zapis po odpowiedzi „OK” już ich nie ma. Nagłe przerwanie karty (awaria przeglądarki) przy otwartym „Klirensie” cofa masę do ostatniego wspólnego zapisu, tak samo jak przed zmianą. Tekst pytania czeka na akceptację właściciela.
 
+**Decyzja właściciela.** 2026-12-29: przyjęta naprawa oraz pytanie o wyczyszczenie wyników i jego tekst.
+
 **Wpływ kliniczny.** Zmiana integralności danych wejściowych. Wzory, współczynniki, progi, jednostki i normy bez zmian. Zapisane wizyty nie są poprawiane.
 
 Przypadki `wejście → oczekiwany wynik`:
