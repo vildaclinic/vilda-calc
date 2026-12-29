@@ -646,6 +646,12 @@ function scheduleSharedStatusReconcile(){
   if(sharedStatusTimer!==null)n.clearTimeout(sharedStatusTimer);
   sharedStatusTimer=n.setTimeout(function(){sharedStatusTimer=null;reconcileFromSharedReference()},200);
 }
+// A form still restoring at the first read is read again, within the limit
+// used after a save. A read never changes the form or the saved reference.
+function readAppliedStatus(until){
+  if(Date.now()<until&&!(isReadyForSharedReference()&&getCurrentDecision().ready))n.setTimeout(readAppliedStatus,200,until);
+  else reconcileFromSharedReference();
+}
 function observeSharedStatusPatient(id){
   var publication=statusPublicationScope;
   if(publication){
@@ -1636,11 +1642,11 @@ n.document.addEventListener("click",function(e){
   const button=e.isTrusted===!0&&e.target?.closest?.(".vhome-detail-dialog .vhome-dialog-apply");
   if(!button||n.VildaGrowthMode?.free())return;
   appliedDialog=button.closest("dialog");
-  scheduleSharedStatusReconcile();
+  n.setTimeout(readAppliedStatus,200,Date.now()+8000);
 },!0),n.document.addEventListener("close",function(e){
   if(!appliedDialog||e.target!==appliedDialog)return;
   appliedDialog=null;
-  scheduleSharedStatusReconcile();
+  n.setTimeout(readAppliedStatus,200,Date.now()+8000);
 },!0),n.document.addEventListener("vilda:dob-restored",function(){
   // DOB announces only after its final restore counter reaches zero. Resume
   // the readonly comparison now; a prior unready boot render kept Hidden.

@@ -95,6 +95,35 @@ test('pokwitanie: „Zastosuj dane pokwitaniowe” pokazuje niezapisane zmiany',
   await expectPatientChipStatus(page, 'dirty');
 });
 
+test('dieta zatwierdzona Enterem: okno zostaje otwarte, a znacznik pokazuje niezapisane zmiany', async ({ page }) => {
+  const { frame } = await openSavedVisit(page, false);
+  await expect(frame.locator('#vhomeDietCard')).toBeVisible();
+  expect(await frame.evaluate(() => window.VildaHomeDiet.open('plan'))).not.toBe(false);
+  const dialog = frame.locator('#vhomeDietDialog');
+  const pal = dialog.locator('[data-home-diet-field="palFactor"]');
+  await pal.selectOption(await pal.inputValue() === '1.8' ? '1.6' : '1.8');
+  await expectPatientChipStatus(page, 'saved');
+  const button = dialog.locator('.vhome-dialog-apply:visible');
+  await expect(button).toBeEnabled();
+  await button.press('Enter');
+  await expect.poll(() => decision(frame)).toEqual({ ready: true, state: 'dirty' });
+  await expectPatientChipStatus(page, 'dirty');
+  await expect(dialog).toBeVisible();
+});
+
+test('dane okołoporodowe zatwierdzone Spacją: znacznik pokazuje niezapisane zmiany', async ({ page }) => {
+  const { frame } = await openSavedVisit(page, false);
+  await frame.locator('#vhomePerinatalButton').click();
+  const dialog = frame.getByRole('dialog', { name: 'Dane okołoporodowe', exact: true });
+  await dialog.locator('[data-home-birth-field="weeks"]').selectOption('34');
+  await dialog.locator('[data-home-birth-field="weight"]').fill('1650');
+  await expectPatientChipStatus(page, 'saved');
+  await dialog.getByRole('button', { name: 'Zapisz dane i zamknij', exact: true }).press('Space');
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => decision(frame)).toEqual({ ready: true, state: 'dirty' });
+  await expectPatientChipStatus(page, 'dirty');
+});
+
 test('powłoka: zapis przywraca stan „zapisane”, a dane bez zmiany i Anuluj nie alarmują', async ({ page }) => {
   const { frame, id } = await openSavedVisit(page, true);
   let view = await openTool(frame, 'respiration');

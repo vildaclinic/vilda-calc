@@ -45,6 +45,7 @@ function environment({ free = false } = {}) {
     },
     apply: (isTrusted = true) => emit('click', { isTrusted, target: button }),
     clickElsewhere: () => emit('click', { isTrusted: true, target: { closest: () => null } }),
+    restoring(value) { win.__vildaPersistRestoring = value; },
     close: (target = dialog) => emit('close', { target }),
   };
 }
@@ -75,6 +76,23 @@ describe('znacznik zapisu po „Zastosuj” w oknie Startu', () => {
     env.close();
     vi.advanceTimersByTime(500);
     expect(env.state()).toBe('dirty');
+  });
+
+  it('ponawia odczyt, gdy formularz nie był jeszcze gotowy, i kończy po limicie', () => {
+    const env = environment();
+    env.restoring(true); env.apply(); env.write('18'); env.close();
+    vi.advanceTimersByTime(3000);
+    expect(env.state()).toBe('saved');
+    env.restoring(false);
+    vi.advanceTimersByTime(300);
+    expect(env.state()).toBe('dirty');
+
+    const late = environment();
+    late.restoring(true); late.apply(); late.write('18'); late.close();
+    vi.advanceTimersByTime(9000);
+    late.restoring(false);
+    vi.advanceTimersByTime(1000);
+    expect(late.state()).toBe('saved');
   });
 
   it('nie zmienia stanu bez zmiany wartości', () => {
