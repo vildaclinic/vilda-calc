@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // The save gate also asks about growth hormone treatment points changed or added elsewhere.
 // Reviewed in the readable fragment.
 const base = '510b2d0dde4cf3efa34ff207b49dfba5dc97717df5ba11976d0b1095ac33a49f';
-const integrated = 'a24913573cf0bd7bc99e977bf7b197f6ee6332a95e5457191828ab486b83637a';
+const integrated = 'e3c2cbf89435d7b5886e4feb44b319a502aca5d604e626af80c4b5a9eef3f366';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./gh-punkt-dwa-urzadzenia-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-GH-PUNKT-DWA-URZADZENIA';

@@ -221,6 +221,11 @@ describe('P-GH-PUNKT-DWA-URZADZENIA • brama zapisu', () => {
     const x = await przebieg(null, null, { v1: zBadaniem, naUrzadzeniuA: async d => { await nastepnaNaA(d); await d.popraw(d.a, wiekKostny(boneAge)); } });
     expect(na138(x.glowa)).toEqual([[138, boneAge]]);
   });
+  it.each([['poprawiony', 10], ['skasowany', null]])('wiek kostny punktu %s tutaj, a gdzie indziej tylko dawka: w historii zostaje wersja stąd', async (_, boneAge) => {
+    const x = await przebieg(p => { lista(p)[1].dose = '1.4'; }, wiekKostny(boneAge), { v1: zBadaniem });
+    expect([lista(x.glowa)[1].dose, lista(x.glowa)[1].boneAge]).toEqual(['1.4', boneAge]);
+    expect(na138(x.glowa)).toEqual([[138, boneAge]]);
+  });
   it('napis o usuniętym pomiarze jest przy punkcie, który go pokazywał; bez odpowiedzi czeka tylko ten punkt', async () => {
     const naUrzadzeniuA = async d => { await d.popraw(d.a, p => { nowaDawka(p); lista(p)[1].ageMonths = 3; }); await nastepnaNaA(d); await usunV1(d); };
     const x = await przebieg(null, null, { v1: gh2, naUrzadzeniuA });

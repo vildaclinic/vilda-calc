@@ -1908,12 +1908,13 @@ function TreatmentPointVisit(payload, items, head, base) {
   const left = TreatmentPointList(payload).filter(point => !gone.includes(point))
     .concat(points.flatMap(({pomiar, kolizja}) => [pomiar, ...(kolizja || []).flatMap(({wBazie}) => wBazie || [])]));
   // A point with another bone age does not show the visit's own study, as when the next visit is opened from it. Once the record
-  // has a later visit, or that measurement is deleted, the point alone decides.
+  // has a later visit, or that measurement is deleted, the point alone decides; so it does when the bone age was corrected here.
   const years = MeasurementVisitYears(source) ?? MeasurementStudies(source)?.doWiersza ?? null;
   const rows = qe(payload.advanced).concat(items.filter(({gdzie}) => gdzie === 'advanced').map(({pomiar}) => pomiar));
+  const study = point => BbaLata({boneAgeYears: TreatmentPointValue(point.boneAge)}), alike = (list, point) => list.some(it => String(it.id) === String(point.id) && study(it) === study(point));
   const row = {uid, ageMonths, ageYears: ageMonths / 12, height, weight, ...(day && {dateISO: day}), ...(years !== null && {boneAgeYears: years})};
   const deleted = !MeasurementStays(head, row) && MeasurementTraces(head).some(trace => trace.step % 2 && MeasurementTraceOf(trace, row));
-  if (left.some(point => shows(point, now) && (years === null || source !== head || deleted || BbaLata({boneAgeYears: TreatmentPointValue(point.boneAge)}) === years)) ||
+  if (left.some(point => shows(point, now) && (years === null || source !== head || deleted || study(point) === years || alike(gone, point) && !alike(opened, point))) ||
     rows.some(row => row.uid === uid || !row.ghSync && !row.ghId && tn(row) === ageMonths && Bb4(row, now))) return null;
   return {row, deleted, item};
 }
