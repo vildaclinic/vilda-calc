@@ -34,7 +34,8 @@ async function przebieg({ plan, v1, przed, naA, wB, odpowiedz = 'scal', zrodla, 
   wB?.(nowa.f);
   dalej(); await nowa.zapisz();
   const glowa = await d.glowa(d.b);
-  return { pytania: d.pytania.b.flat().map(i => [i.rodzaj, i.pomiar.ageMonths, i.pomiar.height, i.pomiar.weight]), wiersze: wiersze(glowa),
+  // Pytania o same punkty leczenia ma P-GH-PUNKT-DWA-URZADZENIA.
+  return { pytania: d.pytania.b.flat().filter(i => i.gdzie !== 'ghTherapyPoints').map(i => [i.rodzaj, i.pomiar.ageMonths, i.pomiar.height, i.pomiar.weight]), wiersze: wiersze(glowa),
     ...(zeSladem && { slad: slad(d.pytania, glowa) }) };
 }
 const pola = [['z identyfikatorem', UID], ['bez identyfikatora', {}]];
