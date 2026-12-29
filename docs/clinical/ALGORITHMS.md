@@ -16445,6 +16445,13 @@ jest znów w rekordzie: ślad przestaje działać.
 | w bazie nowsza wizyta z urządzenia, które go nie znało | zostaje | zostaje, bez pytania |
 | usunięty, a potem wpisany ponownie | zostaje | zostaje, bez pytania |
 
+**Poprawka (29.12.2026).** Ślad dopisuje sejf przy zapisie, a formularz go nie zwraca.
+Znacznik zapisu i „Zakończ wizytę” brały to za niezapisaną zmianę: wizyta, w której
+usunięto pomiar albo przyjęto usunięcie, zapisywała się drugi raz jako ta sama wizyta
+albo zostawała otwarta. Oba porównania pomijają teraz sam ślad. Usunięty lub zmieniony
+pomiar nadal jest zmianą. Dane i obliczenia bez zmian.
+Test: `tests/e2e/slad-usuniecia-zapisana-wizyta.spec.mjs`.
+
 **Wpływ kliniczny.** Tempo wzrastania i siatka nowej wizyty nie używają
 pomiaru, który lekarz usunął i którego usunięcie potwierdził. Wzory i progi bez
 zmian. Kod: `tools/slad-usuniecia-vault.fragment.txt`, treść okna
