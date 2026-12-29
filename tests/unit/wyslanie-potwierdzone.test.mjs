@@ -46,7 +46,7 @@ function strona({ tryb = 'cloud-only', plik = 'app.html', sesja = new Map(), rod
   const win = {
     document: doc, VildaVault: vault, location: { pathname: '/' + plik, origin: 'https://aplikacja.test', href: 'https://aplikacja.test/' + plik }, navigator: { onLine: true }, localStorage: magazyn(lokalne), sessionStorage: magazyn(sesja),
     setTimeout, clearTimeout, setInterval, clearInterval, CustomEvent,
-    addEventListener: zdarzenia.addEventListener.bind(zdarzenia), removeEventListener: zdarzenia.removeEventListener.bind(zdarzenia),
+    dispatchEvent: zdarzenia.dispatchEvent.bind(zdarzenia), addEventListener: zdarzenia.addEventListener.bind(zdarzenia), removeEventListener: zdarzenia.removeEventListener.bind(zdarzenia),
   };
   win.VildaProAccess = { hasAccess: () => stan.pro, isRenewing: () => stan.odnawia };
   const siec = win.fetch = vi.fn(async () => 'odpowiedź');
@@ -122,7 +122,19 @@ describe('pamięć o zapisie do potwierdzonego wysłania', () => {
     s.emituj('saved', {}); s.ustawPlan(false); expect(await s.win.fetch(adres)).toBe('odpowiedź');
     await tick(4000); expect([s.serwer.mock.calls.length, s.czeka()]).toEqual([1, false]);
     await expect(s.win.fetch(adres)).rejects.toThrow(TypeError);
-    s.emituj('saved', {}); s.emituj('note', { action: 'save' }); await tick(120_000); expect(s.serwer).toHaveBeenCalledTimes(1);
+    const pobranie = vi.spyOn(s.VildaSync, 'syncPull'), pelna = vi.spyOn(s.VildaSync, 'syncFull');
+    s.emituj('saved', {}); s.emituj('note', { action: 'save' }); await tick(120_000); s.win.dispatchEvent(new Event('focus')); s.win.dispatchEvent(new Event('online')); await tick(60_000);
+    expect([s.serwer.mock.calls.length, pobranie.mock.calls.length, pelna.mock.calls.length]).toEqual([1, 0, 0]);
+  });
+
+  it.each([['V3', false], ['V4', true]])('konto %s: plan kończy się w trakcie wysyłki, a po powrocie PRO następny zapis wychodzi sam', async (_, epoka) => {
+    for (const tryb of ['cloud-only', 'ephemeral']) for (const znacznik of [false, true]) for (const awaria of [false, true]) {
+      const s = strona({ tryb, epoka, znacznik, wlaczona: tryb === 'cloud-only' }); let koniec; await tick(100);
+      s.serwer.mockImplementationOnce(() => new Promise((ok, blad) => { koniec = awaria ? () => blad(Error('offline')) : () => ok({ action: 'uploaded' }); }));
+      s.emituj('saved', {}); await tick(4000); s.ustawPlan(false); koniec(); await tick(60_000);
+      s.ustawPlan(true); s.emituj('saved', {}); await tick(60_000);
+      expect([tryb, znacznik, awaria, s.serwer.mock.calls.length, s.czeka()]).toEqual([tryb, znacznik, awaria, awaria ? 3 : 2, false]);
+    }
   });
 
   it('synchronizacja dołączona po zmianie wysyła ją także wtedy, gdy pierwsze pobranie się nie uda', async () => {

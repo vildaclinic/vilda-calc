@@ -1,7 +1,7 @@
 {
   "vilda_sync_integration.js": {
     "baseSHA256": "7418b16d0ad3f2c7c2715d428817212ee229537bf68323d4426e3a217446e13b",
-    "integratedSHA256": "d57480cead7b87e9b48a19d3291d11e42416bd119d8e21d1b98cf87dc95e7917",
+    "integratedSHA256": "b0eb996036f911ac077952e366f4e27bf9de2a9459c3a344d359b7f8b73a4d80",
     "changes": [
       {
         "offset": 2041,
@@ -12,6 +12,16 @@
         "offset": 3181,
         "before": "",
         "after": "  if (epochWriteCurrent(state) && sessionUploadDone()) { cancelEpochWrite(); return; }\n"
+      },
+      {
+        "offset": 3648,
+        "before": "return;",
+        "after": "{ if (state === epochWrite) cancelEpochWrite(); return; }"
+      },
+      {
+        "offset": 3902,
+        "before": "return;",
+        "after": "{ if (state === epochWrite) cancelEpochWrite(); return; }"
       },
       {
         "offset": 5263,

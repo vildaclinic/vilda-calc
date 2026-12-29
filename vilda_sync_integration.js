@@ -69,12 +69,12 @@ async function runEpochWrite(state, keepalive) {
   state.flight = true;
   try {
     await sync.syncPush(keepalive ? {keepalive:true} : undefined);
-    if (!epochWriteCurrent(state)) return;
+    if (!epochWriteCurrent(state)) { if (state === epochWrite) cancelEpochWrite(); return; }
     state.failures = 0; state.retryAt = 0;
     if (state.revision === revision) cancelEpochWrite();
     else { state.flight = false; armEpochWrite(state, Math.max(0,state.due-Date.now())); }
   } catch (error) {
-    if (!epochWriteCurrent(state)) return;
+    if (!epochWriteCurrent(state)) { if (state === epochWrite) cancelEpochWrite(); return; }
     state.flight = false;
     if (billingWritesPaused() || error?.code === 'PRO_REQUIRED') return;
     var status = error?.httpStatus;
