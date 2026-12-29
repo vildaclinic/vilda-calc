@@ -154,7 +154,7 @@ for (const adres of ['/homa-ir.html', '/ustawienia.html']) {
   test(`${adres}: nowy ekran startu bez okna regulaminu także przy wolnym module logowania`, async ({ page, context }) => {
     await context.route(/vilda_auth_ui\.js/, async r => { await new Promise(k => { setTimeout(k, 1200); }); await r.continue(); });
     await otworz(page, context, adres);
-    if (adres === '/homa-ir.html') await page.locator('[data-menu-account]').click();
+    if (adres === '/homa-ir.html') await page.locator('[data-menu-account]').first().dispatchEvent('click'); // na telefonie przycisk jest w zamkniętym menu
     await expect(przycisk(page, 'Mam już konto')).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => page.evaluate(() => Boolean(window.VildaTermsGate))).toBe(true);
     await page.waitForTimeout(500);
