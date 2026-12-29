@@ -416,7 +416,8 @@ async function assertPrecedingNoteRemainsSeparate(page, note, newNote) {
 for (const baselineSha of [null, UPDATE_BASE_SHA]) {
   const upgrade = Boolean(baselineSha);
   test(`Ca/Cit: ${upgrade ? 'pełna aktualizacja ' + baselineSha.slice(0, 8) : 'pełna świeża instalacja'} i dwa zimne starty offline`, async ({ playwright, browserName, launchOptions }, testInfo) => {
-    test.setTimeout(180_000);
+    // Instalacja PWA i dwa zimne starty trwają w CI 90–180 s, zależnie od obciążenia maszyny.
+    test.setTimeout(360_000);
     const resources = resourcesFor(), startupResources = startupResourcesFor(), aliasResources = aliasResourcesFor();
     const deployment = await deploymentServer(upgrade, baselineSha);
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'vilda-ca-cit-offline-'));
