@@ -16335,7 +16335,8 @@ zmian. Kod: `tools/slad-usuniecia-vault.fragment.txt`, treść okna
 w `vilda_auth_ui.js`, formularz w `vilda_data_import_export.js`.
 Testy: `tests/unit/slad-usuniecia-*.test.mjs`,
 `tests/e2e/slad-usuniecia-dwa-okna.spec.mjs`.
-**Akceptacja właściciela:** czeka (zasada, granice i treść okna).
+**Akceptacja właściciela:** 29.12.2026, „Akceptuję zasadę i okno”, w odpowiedzi
+na pytanie o zasadę, ograniczenia i treść okna z ich listą.
 
 ### P-GH-KOREKTA-WIZYTY — poprawka poprzedniej wizyty z innego urządzenia, gdy jej pomiar jest punktem GH (28.12.2026)
 
