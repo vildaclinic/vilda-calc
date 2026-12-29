@@ -137,7 +137,7 @@ describe('P-SLAD-USUNIECIA • opis przycisku w oknie', () => {
     expect(mies(await d.glowa(d.b))).toContain(132);
     const src=readFileSync(new URL('../../vilda_auth_ui.js',import.meta.url),'utf8');
     let okno;const e=(tag,pola,dzieci=[])=>({tag,...pola,dzieci,focus(){}}),body={appendChild:x=>{okno=x},classList:{add(){},remove(){}}};
-    Function('i','e','Gr4','Gs_przyBlokadzie','conflictLines',wytnijFunkcje(src,'Gh2')+'\nreturn Gh2')({document:{body},VildaGrowthMode:{free:()=>true,pro:()=>false}},e,String,()=>()=>{},()=>[])({foreign:d.pytania.b[0]});
+    Function('i','e','Gr4','Gs_przyBlokadzie','conflictLines',['conflictList','Gh2'].map(n=>wytnijFunkcje(src,n)).join('\n')+'\nreturn Gh2')({document:{body},VildaGrowthMode:{free:()=>true,pro:()=>false}},e,String,()=>()=>{},()=>[])({foreign:d.pytania.b[0]});
     expect(JSON.stringify(okno)).not.toContain('usunięte znikają');
   });
 });
