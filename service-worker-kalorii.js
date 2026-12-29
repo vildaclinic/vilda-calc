@@ -879,7 +879,6 @@ const CORE_SHELL_URLS = [
   '/ios26-v2.css?v=26',
   '/ios26-v2.css?v=27',
   '/logo_vilda.jpeg',
-  '/logo_vilda.webp',
   '/logo_znak.webp',
   '/lucide.min.js?v=1',
   '/vilda_logger.js',

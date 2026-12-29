@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // Znak aplikacji nie zawiera liter, a nazwa obok jest zwykłym tekstem (docs/MARKA.md).
@@ -18,8 +18,10 @@ describe('znak aplikacji', () => {
     }
     const sw = czytaj('service-worker-kalorii.js');
     expect(sw).toContain("'/logo_znak.webp'");
-    // Starsze, zapisane wersje aplikacji nadal proszą o poprzedni plik.
-    expect(sw).toContain("'/logo_vilda.webp'");
+    // Nowy znak zajął miejsce poprzedniego, bo instalacja jest na granicy 600 żądań. Starsze wersje
+    // mają swoją kopię w pamięci, a plik zostaje na serwerze dla kart otwartych podczas aktualizacji.
+    expect(sw).not.toContain("'/logo_vilda.webp'");
+    expect(existsSync(new URL('../../logo_vilda.webp', import.meta.url))).toBe(true);
   });
 
   it('wszystkie stopki mają jeden i ten sam obraz znaku', () => {
