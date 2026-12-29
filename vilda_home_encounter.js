@@ -1391,6 +1391,14 @@
       finishWaiting = pending; notify();
       try { await pending.done; } finally { if (finishWaiting === pending) finishWaiting = null; }
     }
+    // P-OTYLOSC-KONTYNUACJA: „Usuń”, „Cofnij” and „Przywróć” of a treatment entry write to the journal without a window and,
+    // in a new visit, save it first. Until then the Karta counts as an open form and would refuse this click in silence. When
+    // the entry was not written, the Karta says why and the visit stays open.
+    const entry = active(patientId) && w.VildaOtyloscKartaUI?.zapisBezOkna?.(patientId);
+    if (entry) {
+      const visit = working;
+      if (!await entry || working !== visit) return false;
+    }
     if (!canSave(patientId) || loading || saving) return false;
     // Only the shell can attest the current DocPro pane, its native save API,
     // its visit and both unlocked accounts. Never accept a caller's receipt.

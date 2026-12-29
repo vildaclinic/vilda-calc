@@ -1198,6 +1198,7 @@
    * Wersja → ładunek `savePatientNoteOnce`. Pola wersji: id, entryId, parents, op, retracted,
    * dane, createdAtISO, urzadzenie, legacyPointId, wizyta. `wizyta` jest w treści i w `visitContext` (starszy sejf gubi to
    * drugie). Przeniesiony punkt (otylm-…) nigdy jej nie ma: każde urządzenie musi zapisać tę samą notatkę.
+   * Obok wizyty stoi `karta`, w której wersję zapisano: po „Scal pacjentów” wizyta w Koszu zostaje pod dawną kartą (stanyWizyt).
    */
   function zakoduj(patientId, wersja) {
     var dane = wersja.dane;
@@ -1213,7 +1214,7 @@
     if (wersja.urzadzenie) meta.urzadzenie = wersja.urzadzenie;
     if (wersja.legacyPointId) meta.legacyPointId = wersja.legacyPointId;
     if (wersja.widziane && wersja.widziane.length) meta.widziane = wersja.widziane;
-    if (wersja.wizyta) meta.wizyta = wersja.wizyta;
+    if (wersja.wizyta) { meta.wizyta = wersja.wizyta; meta.karta = patientId; }
     var tytul = 'Leczenie otyłości — ' + TYPY[dane.type] + ' ' + dataPL(dane.dateISO) + (wersja.retracted ? ' (usunięty)' : '');
     var tresc = (wersja.retracted ? 'Usunięty z dziennika: ' : '') + opisDanych(dane) +
       (dane.comment ? '\n' + dane.comment.replace(/\n/g, ' ') : '') +
@@ -1251,6 +1252,7 @@
     if (!meta || meta.vildaOtylosc !== FORMAT || typeof meta.entryId !== 'string' || !meta.entryId) return null;
     if (!OPERACJE[meta.op]) return null;
     var n = normalizuj(meta.dane);
+    var wizyta = meta.op === 'migracja' || PRZENIESIONY.test(String(notatka.id)) ? null : wizytaMeta(meta.wizyta) || wizytaMeta(notatka.visitContext);
     // Data jest obowiązkowa w nowych wpisach (R8), ale punkt przeniesiony z migawki mógł jej nie mieć.
     if (!n.dane.type || n.dane.weight == null) return null;
     return {
@@ -1266,7 +1268,8 @@
       urzadzenie: typeof meta.urzadzenie === 'string' ? meta.urzadzenie : null,
       legacyPointId: typeof meta.legacyPointId === 'string' ? meta.legacyPointId : null,
       zapisanoISO: notatka.createdAtISO || notatka.updatedAtISO || null,
-      wizyta: meta.op === 'migracja' || PRZENIESIONY.test(String(notatka.id)) ? null : wizytaMeta(meta.wizyta) || wizytaMeta(notatka.visitContext)
+      wizyta: wizyta,
+      karta: wizyta && typeof meta.karta === 'string' && meta.karta || null
     };
   }
 
@@ -2166,6 +2169,52 @@
     });
   }
 
+  /**
+   * Wersja wpisu z pomiarem tej wizyty albo null: ostatnia taka wersja, o ile wpis nadal ma jej datę — po „Popraw” na inną
+   * datę to już inny pomiar. Działa też dla wpisu usuniętego (przed „Przywróć”).
+   */
+  function pomiarWizytyWpisu(wpis, visitId) {
+    var teraz = wpis && (wpis.punkt || wpis.biezaca && wpis.biezaca.dane);
+    var wersja = teraz && visitId ? (wpis.wersje || []).filter(function (v) {
+      return v.wizyta && v.wizyta.pomiar && v.wizyta.visitId === visitId;
+    }).sort(poChwili).pop() : null;
+    return wersja && wersja.dane.dateISO === teraz.dateISO ? wersja : null;
+  }
+
+  /** Widoczny wpis z pomiarem tej wizyty (jedna wizyta — jeden taki wpis) albo null. Wpis od pacjenta i usunięty nie blokują. */
+  function wpisZPomiaremWizyty(stan, visitId, pomijajEntryId) {
+    return (stan && stan.wpisy || []).filter(function (x) {
+      return x.punkt && x.entryId !== pomijajEntryId && !odPacjenta(x.punkt) && !!pomiarWizytyWpisu(x, visitId);
+    })[0] || null;
+  }
+
+  /**
+   * Wpis, z którego okno podpowiada lek i dawkę dla pomiaru z tego dnia: Włączenie z tą samą datą, inaczej ostatni wpis sprzed
+   * tej daty. Bez daty — ostatni wpis. null — przed tą datą nie ma żadnego. Dawny wpis bez daty liczy się tylko wtedy, gdy
+   * żaden z datą nie pasuje. Zmiana kliniczna: dotąd zawsze ostatni wpis, także późniejszy od pomiaru.
+   */
+  function wpisDoPodpowiedzi(stan, dateISO) {
+    var punkty = stan && stan.punkty || [], ostatni = function (l) { return l[l.length - 1] || null; };
+    if (!dateISO) return ostatni(punkty);
+    return ostatni(punkty.filter(function (p) { return p.type === 'start' && p.dateISO === dateISO; })) ||
+      ostatni(punkty.filter(function (p) { return p.dateISO && p.dateISO < dateISO; })) ||
+      ostatni(punkty.filter(function (p) { return !p.dateISO; }));
+  }
+
+  /** Dawny punkt, którego nie da się przenieść do dziennika (bez masy albo rodzaju): zostaje w zapisie wizyty bez zmian (DO14 d). */
+  function tylkoDoOdczytu(wpis) {
+    if (!wpis || wpis.stan !== 'migawka') return false;
+    var dane = daneZPunktuMigawki(wpis.punkt).dane;
+    return !dane.type || dane.weight == null;
+  }
+
+  /** Karty, w których zapisano wersje tego dziennika z wizytą. Więcej niż jedna — po „Scal pacjentów”. */
+  function kartyWizyt(stan) {
+    return (stan && stan.wpisy || []).reduce(function (r, x) {
+      return r.concat(x.wersje || []);
+    }, []).map(function (v) { return v.karta; }).filter(function (k, i, r) { return k && r.indexOf(k) === i; });
+  }
+
   function opisPomiaru(dane) {
     var masa = liczbaPL(dane.weight, 1) + ' kg', zrodlo = ' (' + dane.weightSource + ')';
     if (!(dane.height > 0)) return masa + zrodlo;
@@ -2610,6 +2659,8 @@
    * Czy wizyty jeszcze są: Map visitId → 'jest' | 'kosz' | 'usunieta' | 'brak' (nie ma jej na tym urządzeniu). Bez klucza —
    * nie wiadomo: każdy błąd odczytu; wtedy nie wolno pisać „nie ma”. O usunięcie pytamy dopiero, gdy wizyty nie ma ani w
    * karcie, ani w koszu, bo sejf rozpoznaje je też po pojedynczych usuniętych zapisach.
+   * `opcje.karty` (kartyWizyt) — dawne karty: „Scal pacjentów” zostawia wizytę z Kosza pod kartą, której już nie ma. Nie widać
+   * jej w Koszu i nie da się jej przywrócić, więc jest 'usunieta', a nie 'kosz'.
    */
   function stanyWizyt(patientId, visitIds, opcje) {
     var s = opcje && opcje.vault || w.VildaVault;
@@ -2624,9 +2675,12 @@
       return oznacz(wizyty, 'jest') ? s.listTrashedVisits(patientId) : null;
     }).then(function (kosz) {
       if (!kosz || !oznacz(kosz, 'kosz')) return null;
+      var karty = [patientId].concat(identyfikatory(opcje && opcje.karty).filter(function (k) { return k !== patientId; }));
       return Promise.all(ids.filter(function (id) { return !stany.has(id); }).map(function (id) {
-        return Promise.resolve().then(function () { return s.isVisitIdInTrash(patientId, id); }).then(function (usunieta) {
-          stany.set(id, usunieta ? 'usunieta' : 'brak');
+        return Promise.all(karty.map(function (karta) {
+          return Promise.resolve().then(function () { return s.isVisitIdInTrash(karta, id); });
+        })).then(function (r) {
+          stany.set(id, r.some(Boolean) ? 'usunieta' : 'brak');
         }).catch(function () { /* nie wiadomo */ });
       }));
     }).catch(function () { /* nie wiadomo */ }).then(function () { return stany; });
@@ -3142,6 +3196,11 @@
     odPacjenta: odPacjenta,
     wizytaWpisu: wizytaWpisu,
     wpisyWizyty: wpisyWizyty,
+    pomiarWizytyWpisu: pomiarWizytyWpisu,
+    wpisZPomiaremWizyty: wpisZPomiaremWizyty,
+    wpisDoPodpowiedzi: wpisDoPodpowiedzi,
+    tylkoDoOdczytu: tylkoDoOdczytu,
+    kartyWizyt: kartyWizyt,
     pozycjeWizyty: pozycjeWizyty,
     stanyWizyt: stanyWizyt,
     LISTA_WIZYTY_Z_DZIENNIKA: LISTA_WIZYTY_Z_DZIENNIKA,
@@ -3240,6 +3299,7 @@
   function Dz() { return w.VildaDziennikOtylosci; }
   function Cy() { var c = w.VildaCykleLeczenia; return c && typeof c.sprawdz === 'function' ? c : null; }
   function Kr() { var k = w.ObesityResponseCriteria; return k && typeof k.getCriterion === 'function' ? k : null; }
+  function Wi() { return w.VildaOtyloscKartaUI || null; } // karta a otwarta wizyta (vilda_otylosc_karta_ui.js)
   function doc() { return w.document; }
 
   // Optional Home owner: native clinical rules and the journal writer stay
@@ -3280,7 +3340,7 @@
   function liczbaZPola(v) {
     var s = String(v == null ? '' : v).trim().replace(',', '.');
     if (s === '') return null;
-    var n = Number(s);
+    var n = /^0[xbo]/i.test(s) ? NaN : Number(s); // „0x50” to nie 80 kg
     return isFinite(n) ? n : NaN;
   }
 
@@ -3333,9 +3393,9 @@
     return bmi(a) && bmi(b) ? (bmi(b) / bmi(a) - 1) * 100 : null;
   }
 
-  /** Podpowiedź o oknie oceny ChPL i wzroście dla kandydata (null, gdy nic do powiedzenia). */
-  function podpowiedzOkna(stan, kandydat, pomijajEntryId) {
-    var K = Kr(), c = Cy();
+  /** Podpowiedź o oknie oceny ChPL i wzroście dla kandydata (null, gdy nic do powiedzenia). `zWizyty` — pomiar otwartej wizyty. */
+  function podpowiedzOkna(stan, kandydat, pomijajEntryId, zWizyty) {
+    var K = Kr(), c = Cy(), wpiszWzrost = zWizyty ? ' Wpisz wzrost w Analizie' : ' Wpisz wzrost, jeśli pacjent go zmierzył';
     if (!K || typeof K.punktOceny !== 'function' || !c || !kandydat || !kandydat.dateISO) return null;
     if (kandydat.height > 0) return null;
     var lista = stan.punkty.filter(function (p) { return p.id !== pomijajEntryId; }).concat([kandydat]);
@@ -3355,7 +3415,7 @@
     if (r.tryb === 'potrzebny-wzrost') {
       return 'Trwa okno oceny ChPL' + (r.oknoOdISO ? ' (od ' + dataPL(r.oknoOdISO) + ')' : '') + '.' +
         (ostatni ? ostatni + ' — przed oknem.' : ' Po Włączeniu nie zapisano wzrostu.') +
-        ' Wpisz wzrost, jeśli pacjent go zmierzył; bez niego ' + (r.okno.ostatniaDawka.rodzaj === 'inna'
+        wpiszWzrost + '; bez niego ' + (r.okno.ostatniaDawka.rodzaj === 'inna'
           ? 'nie da się policzyć wyniku ' + kryt.group.windowWeeks + ' tyg. dawki ' + r.okno.dawka.okresTekst + '.' : 'ocena odpowiedzi poczeka.');
     }
     // P-OCENA-OD-DAWKI: dziecko od 12 tyg. na tej samej niższej dawce ocenia lekarz, ale i on potrzebuje BMI.
@@ -3364,16 +3424,18 @@
     if (r.tryb === 'ostatni-ze-wzrostem' && r.punkt) {
       // Próg osiągnięty: Karta pisze „kontynuować leczenie”, a nie „ocenia lekarz”.
       if (nizsza && K.evaluate(kryt, { okno: r.okno, bmiPct: zmianaBmi(start, r.punkt) }).status === 'pass') nizsza = '';
-      return (nizsza ? nizsza + ' Zmiana BMI' : 'Ocena odpowiedzi wg ChPL') + ' liczy się z wpisu ' + dataPL(r.punkt.dateISO) + ' (ostatni ze wzrostem). Wpisz wzrost, jeśli pacjent go zmierzył.';
+      return (nizsza ? nizsza + ' Zmiana BMI' : 'Ocena odpowiedzi wg ChPL') + ' liczy się z wpisu ' + dataPL(r.punkt.dateISO) + ' (ostatni ze wzrostem).' + wpiszWzrost + '.';
     }
     if (nizsza && r.prosOWzrost) {
-      return nizsza + (ostatni ? ostatni + '.' : ' Po Włączeniu nie zapisano wzrostu.') + ' Wpisz wzrost, jeśli pacjent go zmierzył; bez niego nie da się policzyć obecnej zmiany BMI.';
+      return nizsza + (ostatni ? ostatni + '.' : ' Po Włączeniu nie zapisano wzrostu.') + wpiszWzrost + '; bez niego nie da się policzyć obecnej zmiany BMI.';
     }
     return null;
   }
 
   // ── Okno dialogowe ───────────────────────────────────────────────────────────────
 
+  /** `opcje.niezapisane()` — okno ma zmiany, zapis w toku albo niepewny wynik; o to pyta „Wyloguj się” (panel.vildaUnsaved),
+   *  a przy odświeżeniu i zamknięciu strony przeglądarka. `opcje.zapisywanie()` — trwa zapis: lekarz nie zamknie okna, więc zobaczy w nim wynik. */
   function okno(tytul, podtytul, tresc, opcje) {
     var o = opcje || {};
     var zamkniete = false, zwolnij = null;
@@ -3391,18 +3453,21 @@
       ]),
       tresc
     ]);
+    panel.vildaUnsaved = function () { return !zamkniete && typeof o.niezapisane === 'function' && o.niezapisane() === true; };
     tlo.appendChild(panel);
     function koniec() {
       if (zamkniete) return;
       zamkniete = true;
       doc().removeEventListener('keydown', klawisz, true);
+      if (typeof w.removeEventListener === 'function') w.removeEventListener('beforeunload', przedWyjsciem);
       if (tlo.parentNode) tlo.parentNode.removeChild(tlo);
       if (typeof zwolnij === 'function') { try { zwolnij(); } catch (_e) { /* niepełna aktualizacja koordynatora */ } }
       try { if (poprzedni && typeof poprzedni.focus === 'function' && (!o.homeContext || (poprzedni.isConnected && o.homeContext.isCurrent()))) poprzedni.focus(); } catch (_e) { /* brak fokusu */ }
       if (typeof o.onZamkniecie === 'function') o.onZamkniecie();
     }
+    function zamknijOkno() { if (!(typeof o.zapisywanie === 'function' && o.zapisywanie())) koniec(); }
     function klawisz(ev) {
-      if (ev.key === 'Escape') { ev.stopPropagation(); koniec(); }
+      if (ev.key === 'Escape') { ev.stopPropagation(); zamknijOkno(); }
       if (ev.key === 'Tab') {
         var f = panel.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea, select, [tabindex="0"]');
         if (!f.length) return;
@@ -3411,15 +3476,19 @@
         else if (!ev.shiftKey && doc().activeElement === ostatni) { ev.preventDefault(); pierwszy.focus(); }
       }
     }
-    zamknij.addEventListener('click', koniec);
-    tlo.addEventListener('mousedown', function (ev) { if (ev.target === tlo) koniec(); });
+    function przedWyjsciem(ev) {
+      if (tlo.isConnected && panel.vildaUnsaved()) zatrzymajWyjscie(ev);
+    }
+    zamknij.addEventListener('click', zamknijOkno);
+    tlo.addEventListener('mousedown', function (ev) { if (ev.target === tlo) zamknijOkno(); });
     doc().addEventListener('keydown', klawisz, true);
+    if (typeof w.addEventListener === 'function') w.addEventListener('beforeunload', przedWyjsciem);
     doc().body.appendChild(tlo);
     if (o.homeContext) {
       try {
         zwolnij = o.homeContext.onDialog(panel, {
           kind: 'obesity-diary', isOpen: function () { return !zamkniete && tlo.isConnected; },
-          requestClose: koniec, dispose: koniec
+          requestClose: zamknijOkno, dispose: koniec
         });
       } catch (_e) { koniec(); return null; }
       // An older HTMLDialog-only coordinator cannot own this native DIV.
@@ -3434,6 +3503,12 @@
     return { zamknij: koniec, panel: panel, isCurrent: function () { return !zamkniete && tlo.isConnected; } };
   }
 
+  /** beforeunload: przeglądarka pyta, czy opuścić stronę. */
+  function zatrzymajWyjscie(ev) {
+    ev.preventDefault();
+    ev.returnValue = '';
+  }
+
   function komunikat(kontener, rodzaj, tekst, akcje) {
     wyczysc(kontener);
     if (!tekst) { kontener.hidden = true; return; }
@@ -3445,43 +3520,137 @@
       })));
     }
     kontener.hidden = false;
-    // Pytanie stoi na dole okna: na telefonie jego przyciski byłyby pod krawędzią. scrollIntoView jest tam wyłączone (custom-fixes.js).
-    var okno = akcje && akcje.length && kontener.closest ? kontener.closest('.vdo-dialog') : null;
-    if (okno && okno.getBoundingClientRect) {
-      var poza = kontener.getBoundingClientRect().bottom - okno.getBoundingClientRect().bottom;
-      if (poza > 0) okno.scrollTop += poza + 12;
-    }
+    odslon(kontener);
   }
 
-  function wyborZrodla(domyslne, etykieta) {
-    var wartosc = domyslne;
-    var grupa = el('div', { class: 'vdo-chips', role: 'radiogroup', 'aria-label': etykieta });
-    var przyciski = {};
-    ['gabinet', 'pacjent'].forEach(function (z) {
-      var b = el('button', { type: 'button', role: 'radio', class: 'vdo-chip', 'data-zrodlo': z, text: z === 'gabinet' ? 'Gabinet' : 'Pacjent' });
-      b.addEventListener('click', function () { ustaw(z); });
-      przyciski[z] = b;
-      grupa.appendChild(b);
-    });
-    function ustaw(z) {
-      wartosc = z;
-      Object.keys(przyciski).forEach(function (k) { przyciski[k].setAttribute('aria-checked', k === z ? 'true' : 'false'); });
-    }
-    ustaw(domyslne);
-    return { el: grupa, wartosc: function () { return wartosc; }, ustaw: ustaw };
+  /**
+   * Komunikat stoi na dole okna: bez przewinięcia byłby pod krawędzią albo pod paskiem przycisków. Przewija okno albo jego
+   * formularz, zależnie od wyglądu okna. scrollIntoView jest na telefonie wyłączone (custom-fixes.js).
+   */
+  function odslon(kontener) {
+    var okno = kontener.closest ? kontener.closest('.vdo-dialog') : null;
+    if (!okno || !okno.getBoundingClientRect) return;
+    var pasek = okno.querySelector('.vdo-actions'), x = kontener.parentNode;
+    while (x !== okno && !(x.scrollHeight > x.clientHeight + 1 && /auto|scroll/.test(w.getComputedStyle(x).overflowY))) x = x.parentNode;
+    var dol = Math.min(okno.getBoundingClientRect().bottom, pasek ? pasek.getBoundingClientRect().top : Infinity);
+    var poza = kontener.getBoundingClientRect().bottom - dol;
+    if (poza > 0) x.scrollTop += poza + 12;
   }
 
   // ── Zapis ────────────────────────────────────────────────────────────────────────
 
-  function zapiszPlan(ctx, plan) {
-    if (!aktualny(ctx)) return Promise.reject(new Error('Ta karta pacjenta jest już zamknięta.'));
+  /**
+   * `po(plan, dolaczono)` — po udanym zapisie, przed odświeżeniem; dolaczono — lista leczenia weszła do formularza otwartej wizyty.
+   * `wizyta` — oznaczenie i wiązanie wizyty (tylko zapiszWpis); `nowy` — dodano wpis, karta pokaże potem „Wpisy”.
+   */
+  function zapiszPlan(ctx, plan, po, wizyta, nowy) {
+    // Pierwszy zapis nowej wizyty buduje Kartę od nowa: dalej o ważności rozstrzyga wizyta, nie stary widok.
+    if (!wizyta && !aktualny(ctx)) return Promise.reject(new Error('Ta karta pacjenta jest już zamknięta.'));
     if (!plan || !plan.ok) {
       return Promise.reject(new Error(plan && plan.bledy && plan.bledy[0] === 'bez-masy'
-        ? 'Tego punktu nie da się przenieść do dziennika (brak masy albo rodzaju).' : 'Nie udało się przygotować wpisu.'));
+        ? BEZ_MASY : 'Nie udało się przygotować wpisu.'));
     }
-    return Dz().zapisz(ctx.patientId, plan.wersje).then(function () {
-      if (aktualny(ctx) && typeof ctx.onZmiana === 'function') ctx.onZmiana();
+    return Dz().zapisz(ctx.patientId, plan.wersje, wizyta ? { isCurrent: wizyta.isCurrent } : undefined).then(function () {
+      // Wpis już jest w dzienniku. Gdy lista nie dołączy do formularza wizyty, zostaje żółta linia — to nie jest błąd zapisu.
+      return wizyta ? Promise.resolve().then(wizyta.dolacz).catch(function () { return false; }) : false;
+    }).then(function (dolaczono) {
+      if (Wi()) Wi().zapomnij(ctx.patientId);
+      if (po) po(plan, dolaczono === true);
+      odswiezKomunikat(ctx);
+      if (aktualny(ctx) && typeof ctx.onZmiana === 'function') ctx.onZmiana({ nowy: nowy === true });
       return plan;
+    });
+  }
+
+  var BEZ_MASY = 'Tego punktu nie da się przenieść do dziennika (brak masy albo rodzaju).';
+  var WIZYTA_ZMIENIONA = 'Wpisu nie zapisano, bo wizyta została usunięta lub zmieniła się. Otwórz ją ponownie i zapisz wpis jeszcze raz.';
+  var WIZYTA_ZAJETA = 'Wizyta jest właśnie zapisywana. Poczekaj chwilę i spróbuj ponownie.';
+  var WIZYTA_NIEZAPISANA = 'Nie udało się zapisać wizyty. Spróbuj ponownie.';
+  var DRUGI_WPIS_WIZYTY = 'Ta wizyta ma już wpis leczenia — popraw go przez „Popraw”.';
+  // Gdzie wolno zmieniać wpisy z pomiarem z gabinetu: poza wizytą i w Karcie w oknie.
+  var TYLKO_W_WIZYCIE = Object.freeze({
+    popraw: { 'poza-wizyta': 'Wpisy z pomiarem z gabinetu poprawisz i usuniesz w otwartej wizycie.',
+      okno: 'Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.' },
+    przywroc: { 'poza-wizyta': 'Przywrócisz w otwartej wizycie.', okno: 'Przywrócisz w Gabinecie, w otwartej wizycie.' },
+    dodaj: { 'poza-wizyta': 'Pomiar z gabinetu wpiszesz w otwartej wizycie.',
+      okno: 'Pomiar z gabinetu wpiszesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.' }
+  });
+
+  // Kontekst ostatnio narysowanej sekcji: komunikat trafia do niej także wtedy, gdy zapis przebudował Kartę.
+  var narysowana = null;
+  function odswiezKomunikat(ctx) {
+    if (ctx.pokazKomunikat) ctx.pokazKomunikat();
+    if (narysowana && narysowana !== ctx && narysowana.patientId === ctx.patientId) narysowana.pokazKomunikat();
+  }
+  function pokazBlad(ctx, tekst) {
+    if (Wi()) { Wi().zapamietaj(ctx.patientId, 'err', tekst); odswiezKomunikat(ctx); }
+    else if (ctx.msg) komunikat(ctx.msg, 'err', tekst);
+  }
+
+  /** Błąd, którego treść jest całym komunikatem (jak `forUser` w vilda_home_encounter.js). */
+  function bladDlaLekarza(tekst) {
+    var blad = new Error(tekst);
+    blad.forUser = true;
+    return blad;
+  }
+
+  /**
+   * Czy wolno zmienić ten wpis (VildaOtyloscKartaUI.wolno): { ok, blokada, wizyta }. `p` — wpis zapisany, sprzed zmiany, a przy
+   * nowym kandydat. Bez tamtego modułu zmieniają się tylko wpisy od pacjenta.
+   */
+  function dostep(ctx, p) {
+    if (Wi()) return Wi().wolno(ctx, p);
+    return Dz().odPacjenta(p) ? { ok: true, blokada: null, wizyta: null } : { ok: false, blokada: ctx.prezentacja === 'gabinet' ? 'poza-wizyta' : 'okno', wizyta: null };
+  }
+
+  function odmowaDostepu(d, czynnosc) {
+    return bladDlaLekarza(d.blokada === 'zajeta' ? WIZYTA_ZAJETA : TYLKO_W_WIZYCIE[czynnosc][d.blokada]);
+  }
+
+  /**
+   * Zapis jednej zmiany wpisu. `p` jak w `dostep`; `zbuduj(wizyta)` → plan, gdzie wizyta to oznaczenie wersji
+   * { visitId, clinicalDateISO, pomiar? } albo null.
+   * Wpis od pacjenta, także mieszany, nie dotyka wizyty: bez jej zapisu, oznaczenia i zmiany formularza.
+   * Wpis z gabinetu: wizyta aktualna → zapis nowej wizyty → nadal aktualna → sprawdz(stan) na świeżym odczycie → wpis → lista
+   * wizyty w formularzu → odświeżenie.
+   * `opcje`: czynnosc 'dodaj'|'popraw'|'przywroc'; otwarta — wizyta z chwili otwarcia okna albo pytania (stanWizyty); pomiar —
+   * wpis bierze pomiar tej wizyty (drugi taki wpis zatrzymuje zapis); sprawdz(stan) → tekst odmowy
+   * albo null, także jako obietnica; po(plan, dolaczono) — jak w zapiszPlan.
+   * ensureRecorded: false przy wizycie już zapisanej — jej zapis w sejfie jest inny niż otwarty (drugie okno, inne urządzenie), więc
+   * ponowienie nic nie da i trzeba ją otworzyć od nowa.
+   */
+  function zapiszWpis(ctx, p, zbuduj, opcje) {
+    var o = opcje || {}, d = dostep(ctx, p);
+    if (!aktualny(ctx)) return Promise.reject(new Error('Ta karta pacjenta jest już zamknięta.'));
+    if (!d.ok) return Promise.reject(odmowaDostepu(d, o.czynnosc));
+    if (!d.wizyta) return zapiszPlan(ctx, zbuduj(null), o.po, null, o.czynnosc === 'dodaj');
+    if (o.otwarta && o.otwarta.visitId !== d.wizyta.visitId) return Promise.reject(bladDlaLekarza(WIZYTA_ZMIENIONA));
+    var wiazanie = (o.otwarta || d.wizyta).wiazanie, visitId = d.wizyta.visitId;
+    var aktualna = function () { return wiazanie.isCurrent() === true; };
+    var sprawdzWizyte = function () { if (!aktualna()) throw bladDlaLekarza(WIZYTA_ZMIENIONA); };
+    return Promise.resolve().then(function () {
+      sprawdzWizyte();
+      return wiazanie.ensureRecorded();
+    }).then(function (zapisana) {
+      sprawdzWizyte();
+      if (zapisana !== true) throw bladDlaLekarza(d.wizyta.nowa ? WIZYTA_NIEZAPISANA : WIZYTA_ZMIENIONA);
+      return Dz().wczytaj(ctx.patientId, ctx.migawka);
+    }).then(function (stan) {
+      sprawdzWizyte();
+      var wizyta = { visitId: visitId, clinicalDateISO: wiazanie.visitContext.clinicalDateISO };
+      if (o.pomiar) wizyta.pomiar = true;
+      // Wpis z tego samego planu nie jest „drugim”: poprzednia próba mogła go zapisać mimo zgłoszonego błędu.
+      var plan = zbuduj(wizyta);
+      return Promise.resolve(o.pomiar && Dz().wpisZPomiaremWizyty(stan, visitId, plan && plan.entryId) ? DRUGI_WPIS_WIZYTY : o.sprawdz && o.sprawdz(stan)).then(function (odmowa) {
+        sprawdzWizyte();
+        if (odmowa) throw bladDlaLekarza(odmowa);
+        return zapiszPlan(ctx, plan, o.po, {
+          isCurrent: aktualna,
+          dolacz: function () { var E = w.VildaHomeEncounter; return E && typeof E.applyObesityEntry === 'function' ? E.applyObesityEntry(ctx.patientId, visitId) : false; }
+        }, o.czynnosc === 'dodaj');
+      });
+    }).catch(function (blad) {
+      throw blad && (blad.code === 'TREATMENT_STALE' || blad.code === 'VISIT_DOCUMENT_STALE') ? bladDlaLekarza(WIZYTA_ZMIENIONA) : blad;
     });
   }
 
@@ -3561,15 +3730,36 @@
     }
   }
 
+  /**
+   * Okno „+ Kontynuacja” (bez `wpis`) i „Popraw”. Skąd pomiar: z otwartej wizyty (z formularza, tylko do odczytu), od pacjenta albo
+   * wcześniejszy z gabinetu; bez otwartej wizyty tylko od pacjenta. „Popraw” zostawia źródła wpisu, a wpis z pomiarem tej wizyty
+   * bierze jej obecny pomiar.
+   */
   function formularz(ctx, wpis) {
     if (!aktualny(ctx)) return null;
-    if (wpis && wDocPro(ctx, wpis)) return;
+    if (wpis && (Dz().tylkoDoOdczytu(wpis) || wDocPro(ctx, wpis))) return;
+    if (trwaZapis(ctx)) return null;
+    var dostepny = dostep(ctx, wpis ? wpis.punkt : {});
+    if (dostepny.blokada === 'zajeta' || (wpis && !dostepny.ok)) {
+      var odmowa = odmowaDostepu(dostepny, wpis ? 'popraw' : 'dodaj').message;
+      if (wpis) pokazBlad(ctx, odmowa); else if (ctx.msgDodaj) komunikat(ctx.msgDodaj, 'err', odmowa);
+      return null;
+    }
+    if (ctx.msgDodaj && ctx.msgDodaj !== ctx.msg) komunikat(ctx.msgDodaj, '', '');
+    if (Wi()) Wi().zapomnij(ctx.patientId);
+    odswiezKomunikat(ctx);
     var popraw = !!wpis;
     var stan = ctx.stan;
     var punkt = popraw ? wpis.punkt : null;
     var typ = popraw ? punkt.type : 'continue';
     var ostatni = ostatniPunkt(stan);
+    // Lek i dawka nowego wpisu: z ostatniego wpisu sprzed daty pomiaru (podpowiedz niżej). Poprawka zostawia lek i dawkę wpisu.
     var lekPunkt = popraw ? punkt : ostatni;
+    var otwarta = dostepny.wizyta;
+    var pomiar = otwarta ? Wi().pomiarWizyty(otwarta) : { gotowy: false };
+    // „Popraw” wpisu z pomiarem tej wizyty. Gdy wizyta nie ma już masy albo formularz nie jest gotowy — zwykła poprawka wpisu.
+    var zTejWizyty = popraw && !!otwarta && Wi().maPomiar(pomiar) && !!Dz().pomiarWizytyWpisu(wpis, otwarta.visitId);
+    var zajety = !popraw && !!otwarta && !!Dz().wpisZPomiaremWizyty(stan, otwarta.visitId);
     var nazwaTypu = Dz().TYPY[typ];
 
     var pDate = el('input', { type: 'date', id: 'vdoDate', class: 'vdo-input', 'aria-required': 'true', 'aria-describedby': 'vdoDateHint vdoDateErr' });
@@ -3577,21 +3767,22 @@
     var pW = el('input', { type: 'text', inputmode: 'decimal', id: 'vdoW', class: 'vdo-input vdo-num', 'aria-required': 'true', 'aria-describedby': 'vdoWErr vdoWDelta' });
     var wErr = el('span', { id: 'vdoWErr', class: 'vdo-err', hidden: true });
     var wDelta = el('span', { id: 'vdoWDelta', class: 'vdo-hint' });
-    var zW = wyborZrodla(popraw ? punkt.weightSource || 'gabinet' : 'pacjent', 'Kto zmierzył masę');
     var pH = el('input', { type: 'text', inputmode: 'decimal', id: 'vdoH', class: 'vdo-input vdo-num', placeholder: 'np. 163,5', 'aria-describedby': 'vdoHErr vdoHInfo' });
     var hErr = el('span', { id: 'vdoHErr', class: 'vdo-err', hidden: true });
     var hInfo = el('span', { id: 'vdoHInfo', class: 'vdo-info', hidden: true });
-    var zH = wyborZrodla(popraw ? punkt.heightSource || punkt.weightSource || 'gabinet' : 'pacjent', 'Kto zmierzył wzrost');
     var pDose = el('input', { type: 'text', id: 'vdoDose', class: 'vdo-input' });
     var pNote = el('textarea', { id: 'vdoNote', class: 'vdo-input', rows: '2', placeholder: 'np. recepta wysłana' });
     var msg = el('div', { class: 'vdo-msg', role: 'status', 'aria-live': 'polite', hidden: true });
     var zapisz = el('button', { type: 'submit', class: 'vilda-auth-btn vilda-auth-btn-primary', text: popraw ? 'Zapisz poprawkę' : 'Zapisz wpis' });
     var anuluj = el('button', { type: 'button', class: 'vilda-auth-btn vilda-auth-btn-ghost', text: 'Anuluj' });
 
+    function wstawPomiar(dateISO, masa, wzrost) {
+      pDate.value = dateISO || '';
+      pW.value = masa != null ? String(masa).replace('.', ',') : '';
+      pH.value = wzrost > 0 ? String(wzrost).replace('.', ',') : '';
+    }
     if (popraw) {
-      pDate.value = punkt.dateISO || '';
-      pW.value = punkt.weight != null ? String(punkt.weight).replace('.', ',') : '';
-      pH.value = punkt.height > 0 ? String(punkt.height).replace('.', ',') : '';
+      wstawPomiar(punkt.dateISO, punkt.weight, punkt.height);
       pDose.value = punkt.dose || '';
       pNote.value = punkt.comment || '';
     } else if (ostatni) {
@@ -3600,7 +3791,17 @@
     }
 
     var lekTekst = lekPunkt ? nazwaLeku(lekPunkt) : '';
-    var forma = el('form', { class: 'vdo-form', novalidate: true }, [
+    var lekNazwa = el('span', { class: 'vdo-value', text: lekTekst || '—' });
+    var lekSkad = el('span', { class: 'vdo-hint', text: popraw ? 'Zmiana leku — w DocPro.' : 'Z ostatniego wpisu. Zmiana leku — w DocPro.' });
+    var dawkaSkad = !popraw && ostatni ? el('span', { class: 'vdo-hint', text: 'Podpowiedziana z wpisu ' + zDnia(ostatni.dateISO) + '.' }) : null;
+    var podtytul = function () { return (ctx.nazwa ? ctx.nazwa + ' · ' : '') + (lekTekst || 'leczenie otyłości'); };
+    var skad = !popraw && otwarta ? Wi().wyborPomiaru({ starsza: otwarta.starsza, pomiar: pomiar, zajety: zajety, naZmiane: zmianaZrodla }) : null;
+    var zdanie = el('p', { class: 'vdo-hint', text: popraw ? Wi() ? Wi().zdanieZrodla(punkt) : '' : skad ? '' : Wi() ? Wi().zdanieBezWizyty(ctx.prezentacja) : 'Pomiar podany przez pacjenta.' });
+    var zWizyty = el('span', { class: 'vdo-value vdo-skad-pomiar' });
+    var zWizytyOpis = el('span', { class: 'vdo-hint' }), zWizytyInfo = el('span', { class: 'vdo-info', hidden: true });
+    var blokWizyty = el('div', { class: 'vdo-field' }, [el('span', { class: 'vdo-label', text: 'Pomiar z tej wizyty' }), zWizyty, zWizytyOpis, zWizytyInfo]);
+    var uwaga = el('p', { class: 'vdo-note' });
+    var pola = [
       el('div', { class: 'vdo-field' }, [
         el('label', { for: 'vdoDate', class: 'vdo-label' }, ['Data pomiaru ', el('span', { class: 'vdo-req', 'aria-hidden': 'true', text: '*' })]),
         pDate,
@@ -3610,38 +3811,105 @@
       el('fieldset', { class: 'vdo-fieldset' }, [
         el('legend', {}, ['Masa ciała ', el('span', { class: 'vdo-req', 'aria-hidden': 'true', text: '*' })]),
         el('div', { class: 'vdo-row' }, [el('label', { for: 'vdoW', class: 'vdo-sr', text: 'Masa ciała w kg' }), pW, el('span', { class: 'vdo-unit', text: 'kg' })]),
-        zW.el, wDelta, wErr
+        wDelta, wErr
       ]),
       el('fieldset', { class: 'vdo-fieldset' }, [
         el('legend', {}, ['Wzrost ', el('span', { class: 'vdo-opt', text: '(opcjonalnie)' })]),
         el('div', { class: 'vdo-row' }, [el('label', { for: 'vdoH', class: 'vdo-sr', text: 'Wzrost w cm' }), pH, el('span', { class: 'vdo-unit', text: 'cm' })]),
-        zH.el, hInfo, hErr
-      ]),
+        hInfo, hErr
+      ])
+    ];
+    var forma = el('form', { class: 'vdo-form', novalidate: true }, [skad ? skad.wezel : null, zdanie, blokWizyty].concat(pola, [
       el('div', { class: 'vdo-grid2' }, [
         el('div', { class: 'vdo-field' }, [
           el('span', { class: 'vdo-label', text: 'Lek' }),
-          el('span', { class: 'vdo-value', text: lekTekst || '—' }),
-          el('span', { class: 'vdo-hint', text: popraw ? 'Zmiana leku — w DocPro.' : 'Z ostatniego wpisu. Zmiana leku — w DocPro.' })
+          lekNazwa,
+          lekSkad
         ]),
         el('div', { class: 'vdo-field' }, [
           el('label', { for: 'vdoDose', class: 'vdo-label', text: 'Dawka' }),
           pDose,
-          !popraw && ostatni ? el('span', { class: 'vdo-hint', text: 'Podpowiedziana z wpisu z ' + dataPL(ostatni.dateISO) + '.' }) : null
+          dawkaSkad
         ])
       ]),
       el('div', { class: 'vdo-field' }, [
         el('label', { for: 'vdoNote', class: 'vdo-label' }, ['Komentarz ', el('span', { class: 'vdo-opt', text: '(opcjonalnie)' })]),
         pNote
       ]),
-      el('p', { class: 'vdo-note', text: 'Wpis zapisuje się od razu w dzienniku leczenia, także na innych Twoich urządzeniach. Nie tworzy wizyty i nie zmienia pomiarów z gabinetu.' }),
+      uwaga,
       msg,
       el('div', { class: 'vdo-actions' }, [anuluj, zapisz])
-    ]);
+    ]));
+
+    function bierzePomiar() { return popraw ? zTejWizyty : !!skad && skad.wartosc() === 'wizyta'; }
+    function zrodlo() { return popraw ? punkt.weightSource || 'gabinet' : skad && skad.wartosc() !== 'pacjent' ? 'gabinet' : 'pacjent'; }
+    function zrodloWzrostu() { return popraw && punkt.height > 0 && punkt.heightSource || zrodlo(); }
+    /** Pola albo pomiar wizyty, zdanie o źródle i notka według tego, skąd jest pomiar. */
+    function ustawTryb() {
+      var tak = bierzePomiar(), odPacjenta = popraw ? Dz().odPacjenta(punkt) : zrodlo() === 'pacjent';
+      pola.forEach(function (x) { x.hidden = tak; });
+      blokWizyty.hidden = !tak;
+      if (tak) { wstawPomiar(pomiar.dateISO, pomiar.masa, pomiar.wzrost); zWizyty.textContent = Wi().opisPomiaru(pomiar); }
+      zdanie.hidden = tak || !zdanie.textContent;
+      uwaga.textContent = odPacjenta || !otwarta
+        ? 'Wpis zapisuje się od razu w dzienniku leczenia, także na innych Twoich urządzeniach. Nie tworzy wizyty i nie zmienia pomiarów z gabinetu.'
+        : Wi().notka(otwarta, popraw ? null : pomiar);
+    }
+    ustawTryb();
 
     var o = okno(popraw ? 'Popraw wpis — ' + nazwaTypu : 'Nowy wpis leczenia — Kontynuacja',
-      (ctx.nazwa ? ctx.nazwa + ' · ' : '') + (lekTekst || 'leczenie otyłości'), forma, { fokus: pDate, homeContext: ctx.homeContext });
+      podtytul(), forma, { fokus: !bierzePomiar() ? pDate : skad ? skad.zaznaczony() : pDose, homeContext: ctx.homeContext,
+        niezapisane: function () { return zapisywanie || niepewne || zmienione(); }, zapisywanie: function () { return zapisywanie; } });
     if (!o) return null;
     anuluj.addEventListener('click', o.zamknij);
+
+    // Niezapisane zmiany: pola inne niż po otwarciu albo inne źródło. Podstawiony pomiar i podpowiedziana dawka zmianą nie są.
+    var zapisywanie = false, niepewne = false, naStart = null;
+    function wartosciOkna() { return JSON.stringify([skad ? skad.wartosc() : '', bierzePomiar() ? '' : [pDate.value, pW.value, pH.value], popraw || dawkaReczna ? pDose.value : null, pNote.value]); }
+    function zmienione() { return naStart !== null && wartosciOkna() !== naStart; }
+
+    // Dawki wpisanej ręcznie zmiana daty nie nadpisuje. Taka sama jak podpowiedź ręczna nie jest. lekDawki — lek, przy którym ją wpisano.
+    var dawkaReczna = false, zPodpowiedzi = '', opisPodpowiedzi = '', lekDawki = null;
+    /** Ostatni wpis z dnia pomiaru z tym samym lekiem i inną dawką niż w polu; podpowiedź go pomija, więc okno o nim mówi. */
+    function dawkaTegoDnia() {
+      var data = pDate.value, p = data ? stan.punkty.filter(function (x) { return x.dateISO === data && x.type !== 'end'; }).slice(-1)[0] : null;
+      var dawka = p && nazwaLeku(p) === nazwaLeku(lekPunkt) ? Dz().dawkaPL(p.dose) : '';
+      return dawka && dawka !== Dz().dawkaPL(pDose.value.trim()) ? 'Wpis z tego dnia ma dawkę ' + dawka.replace(/\.$/, '') + '.' : '';
+    }
+    function pokazOpisDawki() {
+      dawkaSkad.textContent = [dawkaReczna ? '' : opisPodpowiedzi, dawkaTegoDnia()].filter(Boolean).join(' ');
+      dawkaSkad.hidden = !dawkaSkad.textContent;
+    }
+    pDose.addEventListener('input', function () {
+      dawkaReczna = popraw || !ostatni || pDose.value !== zPodpowiedzi;
+      lekDawki = lekPunkt;
+      if (dawkaSkad) pokazOpisDawki();
+    });
+    function podpowiedz() {
+      if (popraw || !ostatni) return;
+      var data = pDate.value, z = Dz().wpisDoPodpowiedzi(stan, data);
+      // Przed pierwszym wpisem dawki nie podpowiadamy, a lek (Karta nie ma jego listy) jest z najbliższego późniejszego wpisu.
+      lekPunkt = z || stan.punkty.filter(function (p) { return p.dateISO >= data; })[0] || ostatni;
+      lekTekst = nazwaLeku(lekPunkt);
+      lekNazwa.textContent = lekTekst || '—';
+      lekSkad.textContent = (lekPunkt === ostatni && !(data && data <= ostatni.dateISO) ? 'Z ostatniego wpisu' : 'Z wpisu ' + zDnia(lekPunkt.dateISO)) + '. Zmiana leku — w DocPro.';
+      o.panel.querySelector('.vdo-dialog-sub').textContent = podtytul();
+      zPodpowiedzi = z ? Dz().dawkaPL(z.dose) : '';
+      opisPodpowiedzi = z ? 'Podpowiedziana z wpisu ' + zDnia(z.dateISO) + '.' : '';
+      if (!dawkaReczna) pDose.value = zPodpowiedzi;
+      pokazOpisDawki();
+    }
+    /** Pytanie, gdy zmiana daty zmieniła substancję pod dawką wpisaną ręcznie; null — nie ma o co pytać. */
+    function pytanieODawke(k) {
+      var c = Cy();
+      if (popraw || !dawkaReczna || !k.dose || !lekDawki || !c || typeof c.substancja !== 'function') return null;
+      var przed = c.substancja(lekDawki), teraz = c.substancja(k);
+      return przed && teraz && przed !== teraz
+        ? 'Dawkę „' + k.dose + '” wpisano przy leku ' + nazwaLeku(lekDawki) + ', a dla tej daty lek to ' + nazwaLeku(k) + '. Zapisać mimo to?' : null;
+    }
+    podpowiedz();
+    // Przed odswiezPodpowiedzi: okno oceny ChPL liczy się z leku i dawki.
+    ['input', 'change'].forEach(function (zdarzenie) { pDate.addEventListener(zdarzenie, podpowiedz); });
 
     function kandydat() {
       var date = pDate.value;
@@ -3656,9 +3924,9 @@
         ageYears: wiek ? wiek.ageYears : 0,
         ageMonths: wiek ? wiek.ageMonths : 0,
         weight: liczbaZPola(pW.value),
-        weightSource: zW.wartosc(),
+        weightSource: zrodlo(),
         height: h > 0 ? h : null,
-        heightSource: h > 0 ? zH.wartosc() : null,
+        heightSource: h > 0 ? zrodloWzrostu() : null,
         drug: lekPunkt ? lekPunkt.drug || '' : '',
         substance: lekPunkt ? lekPunkt.substance || '' : '',
         dose: pDose.value.trim(),
@@ -3676,13 +3944,55 @@
       wDelta.textContent = poprzedni && k.weight > 0
         ? 'Od wpisu z ' + dataPL(poprzedni.dateISO) + ': ' + (k.weight - poprzedni.weight >= 0 ? '+' : '−') + liczbaPL(Math.abs(k.weight - poprzedni.weight), 1) + ' kg.'
         : '';
-      var tekst = podpowiedzOkna(stan, k, popraw ? punkt.id : null);
-      hInfo.textContent = tekst || '';
-      hInfo.hidden = !tekst;
+      var tekst = podpowiedzOkna(stan, k, popraw ? punkt.id : null, bierzePomiar());
+      [hInfo, zWizytyInfo].forEach(function (x) { x.textContent = tekst || ''; x.hidden = !tekst; });
+      if (bierzePomiar()) zWizytyOpis.textContent = popraw ? Wi().zdaniePoprawki(punkt, pomiar) : [wDelta.textContent, 'Pomiar poprawisz w Analizie.'].filter(Boolean).join(' ');
     }
     // Także dawka: od niej liczy się okno oceny wg ChPL (P-OCENA-OD-DAWKI).
     [pDate, pW, pH, pDose].forEach(function (p) { p.addEventListener('input', odswiezPodpowiedzi); p.addEventListener('change', odswiezPodpowiedzi); });
     odswiezPodpowiedzi();
+    naStart = wartosciOkna();
+
+    // Okno otwarte tuż po otwarciu wizyty: jej formularz jeszcze się wczytuje. Gdy będzie gotowy, okno bierze pomiar samo; po zmianach
+    // lekarza tylko odblokowuje „Z tej wizyty”.
+    if (otwarta && !pomiar.gotowy) Wi().gotowyPomiar(otwarta).then(function (teraz) {
+      if (!teraz.gotowy || zapisywanie || !o.isCurrent()) return;
+      var nietkniete = !zmienione();
+      pomiar = teraz;
+      if (skad) { skad.odswiez(pomiar); if (nietkniete && Wi().maPomiar(pomiar) && !zajety) skad.ustaw('wizyta'); }
+      else if (nietkniete) zTejWizyty = Wi().maPomiar(pomiar) && !!Dz().pomiarWizytyWpisu(wpis, otwarta.visitId);
+      ustawTryb();
+      podpowiedz();
+      odswiezPodpowiedzi();
+      if (!nietkniete) return;
+      naStart = wartosciOkna();
+      if (bierzePomiar() && pola[0].contains(doc().activeElement)) { try { (skad ? skad.zaznaczony() : pDose).focus(); } catch (_e) { /* brak fokusu */ } }
+    });
+
+    var potwierdzenia = {};
+    /** Lekarz wybrał inne źródło: data, masa i wzrost od nowa; dawka wpisana ręcznie i komentarz zostają. */
+    function zmianaZrodla() {
+      wstawPomiar('', null, null);
+      potwierdzenia = {};
+      blad(pDate, dateErr, ''); blad(pW, wErr, ''); blad(pH, hErr, '');
+      komunikat(msg, '', '');
+      ustawTryb();
+      podpowiedz();
+      odswiezPodpowiedzi();
+    }
+    /** Pomiar wizyty czytany jeszcze raz przed zapisem: null — ten sam co na ekranie, inaczej tekst odmowy i nowe wartości w oknie. */
+    function sprawdzPomiar(teraz) {
+      if (!teraz.gotowy) return Wi().POMIAR_NIEGOTOWY;
+      if (Wi().tenSamPomiar(teraz, pomiar)) return null;
+      pomiar = teraz;
+      potwierdzenia = {};
+      if (skad) skad.odswiez(pomiar); else if (!Wi().maPomiar(pomiar)) zTejWizyty = false;
+      if (popraw) wstawPomiar(punkt.dateISO, punkt.weight, punkt.height); else wstawPomiar('', null, null);
+      ustawTryb();
+      podpowiedz();
+      odswiezPodpowiedzi();
+      return 'Pomiar wizyty się zmienił. Sprawdź dane w oknie i zapisz ponownie.';
+    }
 
     function blad(pole, span, tekst) {
       span.textContent = tekst || '';
@@ -3690,31 +4000,38 @@
       if (tekst) pole.setAttribute('aria-invalid', 'true'); else pole.removeAttribute('aria-invalid');
     }
 
-    var potwierdzenia = {};
     // Jeden plan na całe działanie (dawne punkty + wpis), z wersjami, które lekarz ma na ekranie. Ponowienie po
     // przerwanym zapisie idzie tym samym planem, więc nie tworzy drugiej wersji; nowy powstaje po zmianie danych.
     var plan = null, planDla = '';
-    function planWpisu(k) {
-      var tresc = JSON.stringify(k);
+    function planWpisu(k, wizyta) {
+      var tresc = JSON.stringify([k, wizyta]); // z wizytą: ponowienie w innej wizycie nie może iść ze starym oznaczeniem
       if (!plan || planDla !== tresc) {
-        plan = Dz().planDzialania(stan, ctx.patientId, popraw ? { rodzaj: 'popraw', id: punkt.id, dane: k } : { rodzaj: 'dodaj', dane: k });
+        plan = Dz().planDzialania(stan, ctx.patientId, popraw ? { rodzaj: 'popraw', id: punkt.id, dane: k } : { rodzaj: 'dodaj', dane: k },
+          wizyta ? { wizyta: wizyta } : undefined);
         planDla = tresc;
       }
       return plan;
     }
     function proba(ev) {
       if (ev) ev.preventDefault();
-      if (ctx.homeContext && (!aktualny(ctx) || !o.isCurrent() || zapisz.disabled)) return;
+      if (zapisywanie || (ctx.homeContext && (!aktualny(ctx) || !o.isCurrent()))) return;
       komunikat(msg, '', '');
+      var pomiarInny = bierzePomiar() ? sprawdzPomiar(Wi().pomiarWizyty(otwarta)) : null;
+      if (pomiarInny) { komunikat(msg, 'err', pomiarInny); return; }
       var k = kandydat();
       var ok = true;
-      blad(pDate, dateErr, k.dateISO ? '' : 'Podaj datę pomiaru, np. ' + dataPL(Dz().dzisISO()) + '.');
-      if (!k.dateISO) ok = false;
-      var w8 = k.weight;
-      blad(pW, wErr, w8 > 0 && w8 <= 500 ? '' : 'Podaj masę ciała w kg, np. 74,3.');
-      if (!(w8 > 0 && w8 <= 500)) ok = false;
+      var zlaData = !k.dateISO ? 'Podaj datę pomiaru, np. ' + dataPL(Dz().dzisISO()) + '.'
+        : skad && skad.wartosc() === 'wczesniejszy' && !pomiar.bezDaty && k.dateISO >= (pomiar.dateISO || otwarta.wiazanie.visitContext.clinicalDateISO)
+          ? 'To data pomiaru z tej wizyty albo późniejsza. Podaj wcześniejszą datę albo wybierz „Z tej wizyty”.' : '';
+      blad(pDate, dateErr, zlaData);
+      if (zlaData) ok = false;
+      var w8 = k.weight, wZla = !(w8 > 0 && w8 <= 500);
       var hRaw = liczbaZPola(pH.value);
       var hZly = hRaw !== null && !(hRaw > 0 && hRaw <= 260);
+      // Pomiar wizyty nie ma w oknie pól, więc o złej wartości mówi komunikat.
+      if (bierzePomiar() && (wZla || hZly)) { komunikat(msg, 'err', Wi().pozaZakresem(wZla ? w8 : null, hZly ? hRaw : null)); return; }
+      blad(pW, wErr, wZla ? 'Podaj masę ciała w kg, np. 74,3.' : '');
+      if (wZla) ok = false;
       blad(pH, hErr, hZly ? 'Wzrost: wpisz liczbę w cm (np. 163,5) albo zostaw pole puste.' : '');
       if (hZly) ok = false;
       if (!ok) {
@@ -3748,6 +4065,14 @@
           return;
         }
       }
+      var oDawke = pytanieODawke(k);
+      if (oDawke && potwierdzenia.dawka !== oDawke) {
+        komunikat(msg, 'warn', oDawke, [
+          { etykieta: 'Popraw dawkę', run: function () { komunikat(msg, '', ''); pDose.focus(); } },
+          { etykieta: 'Zapisz mimo to', glowny: true, run: function () { potwierdzenia.dawka = oDawke; proba(); } }
+        ]);
+        return;
+      }
       var dzis = Dz().dzisISO();
       if (k.dateISO > dzis && !potwierdzenia.przyszlosc) {
         komunikat(msg, 'warn', 'Data pomiaru (' + dataPL(k.dateISO) + ') jest z przyszłości. Zapisać mimo to?', [
@@ -3767,14 +4092,32 @@
       }
       zapisz.disabled = true;
       anuluj.disabled = true;
+      zapisywanie = true;
+      niepewne = false;
       zapisz.textContent = 'Zapisywanie…';
-      zapiszPlan(ctx, planWpisu(k)).then(function () {
+      var bierze = bierzePomiar();
+      zapiszWpis(ctx, popraw ? punkt : k, function (wizyta) { return planWpisu(k, wizyta); }, {
+        czynnosc: popraw ? 'popraw' : 'dodaj', otwarta: otwarta, pomiar: bierze,
+        sprawdz: bierze ? function () { return Wi().gotowyPomiar(otwarta).then(sprawdzPomiar); } : null,
+        po: popraw || !Wi() ? null : function (zapisany, dolaczono) {
+          Wi().poDodaniu({ patientId: ctx.patientId, entryId: zapisany.entryId, dateISO: k.dateISO, naKoniec: dolaczono });
+        }
+      }).then(function () {
+        zapisywanie = false;
         o.zamknij();
       }).catch(function (e) {
+        var tekst = e && e.forUser ? e.message : 'Nie zapisano wpisu: ' + (e && e.message ? e.message : 'błąd zapisu') + ' Spróbuj ponownie.';
+        zapisywanie = false;
+        niepewne = !(e && e.forUser);
         zapisz.disabled = false;
         anuluj.disabled = false;
         zapisz.textContent = popraw ? 'Zapisz poprawkę' : 'Zapisz wpis';
-        komunikat(msg, 'err', 'Nie zapisano wpisu: ' + (e && e.message ? e.message : 'błąd zapisu') + ' Spróbuj ponownie.');
+        // Okno zamknięte razem z Kartą w trakcie zapisu: o nieudanym zapisie mówi sekcja.
+        if (!o.isCurrent()) { pokazBlad(ctx, tekst); return; }
+        // Nowa wizyta mogła się już zapisać, choć wpis nie: notka nie może znów obiecywać jej zapisu.
+        if (otwarta && otwarta.nowa) { otwarta.nowa = Wi().nadalNowa(ctx, otwarta); ustawTryb(); }
+        try { zapisz.focus({ preventScroll: true }); } catch (_e) { /* brak fokusu */ }
+        komunikat(msg, 'err', tekst);
       });
     }
     forma.addEventListener('submit', proba);
@@ -3783,9 +4126,28 @@
 
   // ── Usunięcie, cofnięcie, konflikt ───────────────────────────────────────────────
 
+  /** Trwa „Usuń”, „Cofnij” albo „Przywróć” tego pacjenta: następne działanie na wpisach czeka na wynik. */
+  function trwaZapis(ctx) { return !!Wi() && !!Wi().zapisBezOkna(ctx.patientId); }
+
+  /** zapiszWpis dla „Usuń”, „Cofnij” i „Przywróć”: Karta nie przebuduje się w trakcie, choć okna nie ma, a przyciski wpisów są nieaktywne. */
+  function bezOkna(ctx, p, zbuduj, opcje) {
+    var praca = function () { return zapiszWpis(ctx, p, zbuduj, opcje); };
+    if (!Wi()) return praca();
+    var wynik = Wi().naCzasZapisu(ctx, praca), odblokuj = function () { zablokujPrzyciski(ctx, false); };
+    zablokujPrzyciski(ctx, true);
+    wynik.then(odblokuj, odblokuj);
+    return wynik;
+  }
+  function zablokujPrzyciski(ctx, tak) {
+    if (ctx.zablokuj) ctx.zablokuj(tak);
+    if (narysowana && narysowana !== ctx && narysowana.patientId === ctx.patientId) narysowana.zablokuj(tak);
+  }
+
   function usun(ctx, wpis) {
-    if (!aktualny(ctx)) return Promise.resolve(null);
-    var docpro = wDocPro(ctx, wpis);
+    if (!aktualny(ctx) || trwaZapis(ctx)) return Promise.resolve(null);
+    if (Dz().tylkoDoOdczytu(wpis)) return Promise.reject(new Error(BEZ_MASY));
+    var docpro = wDocPro(ctx, wpis), d = dostep(ctx, wpis.punkt);
+    if (!docpro && !d.ok) return Promise.reject(odmowaDostepu(d, 'popraw'));
     if (docpro) return Promise.reject(new Error(docpro));
     var c = Cy();
     var r = null;
@@ -3794,12 +4156,16 @@
     }
     if (r && !r.ok) return Promise.reject(new Error(r.komunikat || 'Tego wpisu nie da się usunąć.'));
     var pytanie = r && r.potwierdz ? r.potwierdz : 'Usunąć wpis z ' + (dataPL(wpis.punkt.dateISO) || 'dziennika') + '? Usunięcie można cofnąć.';
+    if (d.wizyta && d.wizyta.nowa) pytanie += ' Razem z tym zapisze się ta wizyta.';
     var zgoda;
     try { zgoda = w.confirm(pytanie); } catch (_e) { zgoda = true; }
     if (!zgoda) return Promise.resolve(null);
-    var plan = Dz().planDzialania(ctx.stan, ctx.patientId, { rodzaj: 'usun', id: wpis.punkt.id });
-    if (plan.ok) ostatnieUsuniecie[ctx.patientId] = { entryId: plan.entryId, dateISO: wpis.punkt.dateISO };
-    return zapiszPlan(ctx, plan);
+    return bezOkna(ctx, wpis.punkt, function (wizyta) {
+      return Dz().planDzialania(ctx.stan, ctx.patientId, { rodzaj: 'usun', id: wpis.punkt.id }, wizyta ? { wizyta: wizyta } : undefined);
+    }, { czynnosc: 'popraw', otwarta: d.wizyta, po: function (plan) {
+      ostatnieUsuniecie[ctx.patientId] = { entryId: plan.entryId, dateISO: wpis.punkt.dateISO };
+      if (Wi()) Wi().poUsunieciu(ctx.patientId, plan.entryId);
+    } });
   }
 
   function cyklZ(podzial, punkt) {
@@ -3858,14 +4224,31 @@
   }
 
   function przywroc(ctx, entryId) {
-    if (!aktualny(ctx)) return Promise.resolve(null);
+    if (!aktualny(ctx) || trwaZapis(ctx)) return Promise.resolve(null);
     var wpisP = Dz().wpisPoId(ctx.stan, entryId);
     var odmowa = wpisP ? odmowaPrzywrocenia(ctx.stan, wpisP) : null;
     if (odmowa) return Promise.reject(new Error(odmowa));
     var docpro = wpisP ? wDocPro(ctx, wpisP) : null;
     if (docpro) return Promise.reject(new Error(docpro.replace('poprawiasz go', 'dodajesz go ponownie')));
-    delete ostatnieUsuniecie[ctx.patientId];
-    return zapiszPlan(ctx, Dz().planPrzywrocenia(ctx.stan, ctx.patientId, entryId));
+    if (!wpisP || wpisP.stan !== 'usuniety') return zapiszPlan(ctx, null);
+    var dane = wpisP.biezaca.dane, d = dostep(ctx, dane);
+    if (!d.ok) return Promise.reject(odmowaDostepu(d, 'przywroc'));
+    // Przed pytaniem i jeszcze raz przy zapisie: przywrócony wpis byłby drugim z pomiarem tej wizyty.
+    var drugi = function (stan) {
+      return Dz().pomiarWizytyWpisu(wpisP, d.wizyta.visitId) && Dz().wpisZPomiaremWizyty(stan, d.wizyta.visitId, entryId) ? DRUGI_WPIS_WIZYTY : null;
+    };
+    if (d.wizyta && drugi(ctx.stan)) return Promise.reject(bladDlaLekarza(DRUGI_WPIS_WIZYTY));
+    if (d.wizyta && d.wizyta.nowa) {
+      var zgoda;
+      try { zgoda = w.confirm('Przywrócić wpis z ' + (dataPL(dane.dateISO) || 'dziennika') + '? Razem z tym zapisze się ta wizyta.'); } catch (_e) { zgoda = true; }
+      if (!zgoda) return Promise.resolve(null);
+    }
+    return bezOkna(ctx, dane, function (wizyta) {
+      return Dz().planPrzywrocenia(ctx.stan, ctx.patientId, entryId, wizyta ? { wizyta: wizyta } : undefined);
+    }, { czynnosc: 'przywroc', otwarta: d.wizyta, sprawdz: drugi, po: function () {
+      delete ostatnieUsuniecie[ctx.patientId];
+      if (Wi()) Wi().poPrzywroceniu(ctx.patientId, entryId);
+    } });
   }
 
   function zDnia(dateISO) { return dataPL(dateISO) ? 'z ' + dataPL(dateISO) : 'bez daty'; }
@@ -3917,18 +4300,26 @@
         (liscie.length > 2 ? ' Odrzucone wersje pozostają zapisane' : ' Odrzucona wersja pozostaje zapisana') + ' w danych pacjenta.' }),
       msg
     ]);
-    var o = okno('Ten wpis ma ' + ileWersji(liscie), [ctx.nazwa, 'wpis ' + zDnia(wpis.punkt && wpis.punkt.dateISO)].filter(Boolean).join(' · '), tresc, { homeContext: ctx.homeContext });
+    var o = okno('Ten wpis ma ' + ileWersji(liscie), [ctx.nazwa, 'wpis ' + zDnia(wpis.punkt && wpis.punkt.dateISO)].filter(Boolean).join(' · '), tresc,
+      { homeContext: ctx.homeContext, niezapisane: function () { return zapisywanie || niepewne; }, zapisywanie: function () { return zapisywanie; } });
+    var zapisywanie = false, niepewne = false;
     if (!o) return null;
     liscie.forEach(function (v, idx) {
       var b = el('button', { type: 'button', class: 'vdo-btn', text: 'Zostaw tę wersję' });
       b.addEventListener('click', function () {
         if (ctx.homeContext && (!aktualny(ctx) || !o.isCurrent() || b.disabled)) return;
         Array.prototype.forEach.call(karty.querySelectorAll('button'), function (x) { x.disabled = true; });
+        zapisywanie = true;
+        niepewne = false;
         zapiszPlan(ctx, Dz().planRozstrzygniecia(ctx.stan, ctx.patientId, wpis.entryId, v)).then(function () {
+          zapisywanie = false;
           o.zamknij();
         }).catch(function (e) {
+          var tekst = 'Nie zapisano wyboru: ' + (e && e.message ? e.message : 'błąd zapisu');
+          zapisywanie = false;
+          niepewne = true;
           Array.prototype.forEach.call(karty.querySelectorAll('button'), function (x) { x.disabled = false; });
-          komunikat(msg, 'err', 'Nie zapisano wyboru: ' + (e && e.message ? e.message : 'błąd zapisu'));
+          if (o.isCurrent()) komunikat(msg, 'err', tekst); else pokazBlad(ctx, tekst);
         });
       });
       var kto = (v.urzadzenie ? v.urzadzenie.charAt(0).toUpperCase() + v.urzadzenie.slice(1) : v.zLustra ? 'Zapis wizyty' : v.op === 'migracja' ? 'Dawna wizyta' : 'Urządzenie') +
@@ -3954,9 +4345,18 @@
   // zapamiętuje go przy oddanym węźle, a leczenie(węzeł) oddaje skrót. Bez odczytu sejfu, bez zapisu, bez nowych obliczeń.
   var stanySekcji = typeof w.WeakMap === 'function' ? new w.WeakMap() : null;
 
-  function zeStanem(wezel, stan) {
-    if (stanySekcji) stanySekcji.set(wezel, { stan: stan, skrot: null });
+  function zeStanem(wezel, stan, poZmianieWizyty) {
+    if (stanySekcji) stanySekcji.set(wezel, { stan: stan, skrot: null, poZmianieWizyty: poZmianieWizyty });
     return wezel;
+  }
+
+  /**
+   * Zmienił się stan otwartej wizyty albo jej pomiar: odświeża w sekcji ostrzeżenie i komunikat, bez czytania sejfu. true — wizytę
+   * otwarto, zamknięto albo zmieniono, więc przyciski i znaki trzeba narysować od nowa.
+   */
+  function poZmianieWizyty(wezel) {
+    var z = stanySekcji && wezel ? stanySekcji.get(wezel) : null;
+    return !!z && z.poZmianieWizyty();
   }
 
   /** Nazwa leku jak w nagłówku karty leczenia (vilda_auth_ui.js, Fe i Vr): bez substancji w nawiasie i bez opisu podania. */
@@ -4062,14 +4462,23 @@
     }, []);
   }
 
-  /** Znaki przy datach wpisów, których wizyty już nie ma: [{ wezel, visitId }]. Gdy nie wiadomo, co z wizytą — bez znaku. */
-  function pokazZnakiWizyt(ctx, znaki) {
+  /**
+   * Znaki przy datach wpisów: wpis z otwartej wizyty i wpis, którego wizyty już nie ma. `znaki`: [{ wezel, visitId, wpis }].
+   * Gdy nie wiadomo, co z wizytą — bez znaku.
+   */
+  function pokazZnakiWizyt(ctx, znaki, otwarta) {
+    znaki = znaki.filter(function (z) {
+      if (!otwarta || otwarta.visitId !== z.visitId) return true;
+      z.wezel.className += ' vdo-znak-ta';
+      z.wezel.textContent = Dz().pomiarWizytyWpisu(z.wpis, z.visitId) ? 'ta wizyta' : 'dodano w tej wizycie';
+      return false;
+    });
     if (!znaki.length) return;
     var pokaz = function (stany) {
       znaki.forEach(function (z) { z.wezel.textContent = stany && ZNAKI_WIZYTY[stany.get(z.visitId)] || ''; });
     };
     pokaz(stanyWizytPacjenta[ctx.patientId]);
-    Dz().stanyWizyt(ctx.patientId, znaki.map(function (z) { return z.visitId; })).then(function (stany) {
+    Dz().stanyWizyt(ctx.patientId, znaki.map(function (z) { return z.visitId; }), { karty: Dz().kartyWizyt(ctx.stan) }).then(function (stany) {
       if (!aktualny(ctx)) return;
       stanyWizytPacjenta[ctx.patientId] = stany;
       pokaz(stany);
@@ -4079,7 +4488,11 @@
   function sekcja(opcje) {
     var o = opcje || {};
     if (!Dz() || !o.stan || !o.patientId) return null;
-    var ctx = { patientId: o.patientId, stan: o.stan, urodzenieISO: o.urodzenieISO || '', nazwa: o.nazwa || '', migawka: o.migawka || [], onZmiana: o.onZmiana, homeContext: o.homeContext == null ? null : o.homeContext, captureNavigation: o.captureNavigation };
+    var ctx = { patientId: o.patientId, stan: o.stan, urodzenieISO: o.urodzenieISO || '', nazwa: o.nazwa || '', migawka: o.migawka || [], onZmiana: o.onZmiana, homeContext: o.homeContext == null ? null : o.homeContext, captureNavigation: o.captureNavigation,
+      prezentacja: o.prezentacja === 'gabinet' ? 'gabinet' : 'okno', captureVisitBinding: o.captureVisitBinding, najnowsza: o.najnowsza };
+    // Raz na rysunek; kliknięcie i zapis sprawdzają od nowa. Podczas zapisu wizyty przyciski zostają — kliknięcie każe poczekać.
+    var gabinet = dostep(ctx, {}), wolnoGabinet = gabinet.ok || gabinet.blokada === 'zajeta';
+    var przyciski = function (p) { return wolnoGabinet || Dz().odPacjenta(p); };
     var stan = o.stan;
     var widoczne = stan.wpisy.filter(function (x) { return x.punkt; });
     var usuniete = stan.wpisy.filter(function (x) { return x.stan === 'usuniety'; });
@@ -4087,14 +4500,64 @@
     // P-KARTA-LECZENIE, etap 2: układ „karta” (opis wyżej, przy wejściu modułu).
     var karta = o.uklad === 'karta';
 
-    var msg = el('div', { class: 'vdo-msg', role: 'status', 'aria-live': 'polite', hidden: true });
+    // W karcie bez role="status": Karta po zapisie rysuje się kilka razy, a komunikat ogłasza raz jej sekcja leczenia (sayLists).
+    var msg = el('div', karta ? { class: 'vdo-msg', 'data-po-dzialaniu': '', hidden: true } : { class: 'vdo-msg', role: 'status', 'aria-live': 'polite', hidden: true });
     // W karcie przycisk „+ Kontynuacja” stoi w nagłówku karty, widoczny w każdym widoku — jego wyjaśnienie (brak
     // aktywnego cyklu) idzie do komunikatu oddanego razem z przyciskiem, a nie do komunikatu sekcji ukrytej w „Wpisach”.
     var msgDodaj = karta ? el('div', { class: 'vdo-msg', role: 'status', 'aria-live': 'polite', hidden: true }) : msg;
     ctx.navigationError = function (message) { if (aktualny(ctx) && msgDodaj.isConnected) komunikat(msgDodaj, 'err', message); };
+    ctx.msg = msg;
+    ctx.msgDodaj = msgDodaj;
     function zBledem(p) {
-      return Promise.resolve(p).catch(function (e) { komunikat(msg, 'err', (e && e.message) || 'Nie zapisano zmiany.'); });
+      return Promise.resolve(p).catch(function (e) { pokazBlad(ctx, (e && e.message) || 'Nie zapisano zmiany.'); });
     }
+    var ostrzezenie = el('div', { class: 'vdo-msg', role: 'status' }), napisane = { msg: '' };
+    ostrzezenie.hidden = true;
+    function wpisz(wezel, klucz, rodzaj, tekst) {
+      if (napisane[klucz] === rodzaj + tekst) return; // ten sam tekst: czytnik ekranu nie powtarza
+      napisane[klucz] = rodzaj + tekst;
+      komunikat(wezel, rodzaj, tekst);
+    }
+    function pokazKomunikat() {
+      var k = Wi() ? Wi().komunikat(ctx.patientId) : null;
+      wpisz(msg, 'msg', k ? k.rodzaj : '', k ? k.tekst : '');
+    }
+    function pokazOstrzezenie() {
+      var tekst = Wi() ? Wi().ostrzezeniePomiaru(ctx, stan) : '';
+      if (tekst === null) return; // trwa zapis albo wczytywanie: zostaje dotychczasowe
+      wpisz(ostrzezenie, 'ostrzezenie', 'warn', tekst);
+      if (tekst) ostrzezenie.className = 'vdo-msg vdo-msg-warn vdo-zewn';
+    }
+    var widziana = function (d) { return d.ok ? 'wizyta ' + d.wizyta.visitId : d.blokada; }, przyRysunku = widziana(gabinet);
+    function zmianaWizyty() {
+      var d = dostep(ctx, {});
+      pokazKomunikat();
+      pokazOstrzezenie();
+      return d.blokada !== 'zajeta' && widziana(d) !== przyRysunku;
+    }
+    ctx.pokazKomunikat = pokazKomunikat;
+    narysowana = ctx;
+    pokazKomunikat();
+    pokazOstrzezenie();
+    // Przyciski na czas „Usuń”, „Cofnij” i „Przywróć”. Nieaktywny gubi fokus; po nieudanym zapisie wraca.
+    var wylaczone = [], zFokusem = null, wezelSekcji = null;
+    ctx.zablokuj = function (tak) {
+      if (!tak) {
+        wylaczone.forEach(function (b) { b.disabled = false; });
+        if (zFokusem && zFokusem.isConnected && (!doc().activeElement || doc().activeElement === doc().body)) { try { zFokusem.focus({ preventScroll: true }); } catch (_e) { /* brak fokusu */ } }
+        wylaczone = []; zFokusem = null;
+        return;
+      }
+      if (!wezelSekcji || wylaczone.length) return;
+      wylaczone = [dodaj].concat(Array.prototype.slice.call(wezelSekcji.querySelectorAll('.vdo-row-actions button, .vdo-list-deleted button, .vdo-msg-actions button'))).filter(function (b) { return !b.disabled; });
+      zFokusem = wylaczone.filter(function (b) { return b === doc().activeElement; })[0] || null;
+      wylaczone.forEach(function (b) { b.disabled = true; });
+    };
+    var gotowaSekcja = function (wezel) {
+      wezelSekcji = wezel;
+      if (trwaZapis(ctx)) ctx.zablokuj(true);
+      return zeStanem(wezel, stan, zmianaWizyty);
+    };
 
     var aktywny = aktywnyCykl(stan);
     var dodaj = el('button', { type: 'button', class: 'vdo-btn vdo-btn-add vdo-add', 'aria-describedby': aktywny ? null : 'vdoAddWhy' }, [
@@ -4117,7 +4580,7 @@
       return ((b.punkt.ageYears || 0) * 12 + (b.punkt.ageMonths || 0)) - ((a.punkt.ageYears || 0) * 12 + (a.punkt.ageMonths || 0));
     });
     var pokazWszystkie = !!rozwiniete[o.patientId];
-    var znakiWizyt = [];
+    var znakiWizyt = [], zablokowane = false;
     var lista = el('ul', { class: 'vdo-list', 'aria-label': 'Wpisy leczenia, od najnowszego' });
     wiersze.forEach(function (x, idx) {
       // Wpis z dwiema wersjami albo z brakującą jest na liście zawsze: ocena wg ChPL i baner odsyłają właśnie do niego.
@@ -4130,6 +4593,10 @@
         var idPowodu = 'vdoWhy-' + o.patientId + '-' + idx;
         akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn vdo-btn-docpro', text: 'Edytuj w DocPro →', title: wDocPro(ctx, x), 'aria-describedby': idPowodu, onclick: function () { if (aktualny(ctx)) doDocPro(ctx, 'edytuj', x); } }));
         akcje.appendChild(el('span', { id: idPowodu, class: 'vdo-row-docpro', text: powodKrotki(ctx, x) }));
+      } else if (Dz().tylkoDoOdczytu(x)) {
+        // Bez przycisków (DO14 d): zapisu i tak odmówiłby plan.
+      } else if (!przyciski(p)) {
+        zablokowane = true;
       } else {
         akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn', text: 'Popraw', 'aria-label': 'Popraw wpis z ' + (dataPL(p.dateISO) || 'bez daty'), onclick: function () { formularz(ctx, x); } }));
         akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn', text: 'Usuń', 'aria-label': 'Usuń wpis z ' + (dataPL(p.dateISO) || 'bez daty'), onclick: function () { zBledem(usun(ctx, x)); } }));
@@ -4138,7 +4605,7 @@
       // Znak pochodzi od wizyty, w której wpis dodano; wpisy od pacjenta i z DocPro go nie mają.
       var wizyta = Dz().odPacjenta(p) ? null : Dz().wizytaWpisu(x);
       var znak = wizyta ? el('span', { class: 'vdo-znak' }) : null;
-      if (znak) znakiWizyt.push({ wezel: znak, visitId: wizyta.visitId });
+      if (znak) znakiWizyt.push({ wezel: znak, visitId: wizyta.visitId, wpis: x });
       lista.appendChild(el('li', { class: 'vdo-item' + (x.stan === 'konflikt' ? ' vdo-item-conflict' : '') + (idx === 0 ? ' vdo-item-last' : ''), 'data-entry': x.entryId || '', 'data-date': p.dateISO || '' }, [
         el('div', { class: 'vdo-item-head' }, [
           el('span', { class: 'vdo-date', text: dataPL(p.dateISO) || 'bez daty' }, znak ? [' ', znak] : []),
@@ -4159,7 +4626,8 @@
         akcje
       ]));
     });
-    pokazZnakiWizyt(ctx, znakiWizyt);
+    pokazZnakiWizyt(ctx, znakiWizyt, gabinet.wizyta);
+    var wWizycie = zablokowane ? el('p', { class: 'vdo-hint', text: TYLKO_W_WIZYCIE.popraw[gabinet.blokada] }) : null;
 
     var dolne = [];
     if (wiersze.length > POKAZ_NA_START) {
@@ -4203,7 +4671,8 @@
             opis,
             wDocPro(ctx, x)
               ? el('button', { type: 'button', class: 'vdo-btn vdo-btn-docpro', text: 'Dodaj ponownie w DocPro →', title: wDocPro(ctx, x).replace('poprawiasz go', 'dodajesz go ponownie'), onclick: function () { if (aktualny(ctx)) doDocPro(ctx, 'ponownie', x); } })
-              : el('button', { type: 'button', class: 'vdo-btn', text: 'Przywróć', onclick: function () { zBledem(przywroc(ctx, x.entryId)); } })
+              : !przyciski(d) ? el('span', { class: 'vdo-dop', text: TYLKO_W_WIZYCIE.przywroc[gabinet.blokada] })
+                : el('button', { type: 'button', class: 'vdo-btn', text: 'Przywróć', onclick: function () { zBledem(przywroc(ctx, x.entryId)); } })
           ]);
         })));
       }
@@ -4219,7 +4688,7 @@
       var wpisU = Dz().wpisPoId(stan, u.entryId);
       if (wpisU && wpisU.stan === 'usuniety') {
         // Po usunięciu przebieg mógł się zmienić (np. Zakończenie dodane w DocPro). Powód stoi wtedy przy wpisie w „Usuniętych”.
-        if (!odmowaPrzywrocenia(stan, wpisU) && !wDocPro(ctx, wpisU)) cofnij = el('div', { class: 'vdo-msg vdo-msg-info', role: 'status' }, [
+        if (!odmowaPrzywrocenia(stan, wpisU) && !wDocPro(ctx, wpisU) && przyciski(wpisU.biezaca.dane)) cofnij = el('div', { class: 'vdo-msg vdo-msg-info', role: 'status' }, [
           el('span', { class: 'vdo-msg-t', text: 'Wpis z ' + (dataPL(u.dateISO) || 'dziennika') + ' usunięty z dziennika.' }),
           el('div', { class: 'vdo-msg-actions' }, [
             el('button', { type: 'button', class: 'vdo-btn', text: 'Cofnij', onclick: function () { zBledem(przywroc(ctx, u.entryId)); } })
@@ -4247,7 +4716,7 @@
       ])
       : null;
 
-    var wstep = el('p', { class: 'vdo-intro', text: 'Dziennik leczenia jest oddzielony od wizyt w gabinecie. Wpis z masą od pacjenta nie tworzy wizyty i nie zmienia jej pomiarów.' });
+    var wstep = el('p', { class: 'vdo-intro', text: 'Wpis z pomiarem z gabinetu dodajesz w otwartej wizycie i jest z nią powiązany. Wpis z masą od pacjenta nie tworzy wizyty i nie zmienia jej pomiarów.' });
     var akcje = el('div', { class: 'vdo-head-actions' + (karta ? ' vdo-zewn' : '') }, [
       el('div', { class: 'vdo-head-buttons' }, [
         dodaj,
@@ -4255,7 +4724,8 @@
       ]),
       aktywny ? null : el('span', { id: 'vdoAddWhy', class: 'vdo-hint', text: 'Brak aktywnego cyklu — nowy cykl zaczyna się od Włączenia przy wizycie.' })
     ]);
-    var podpowiedz = el('p', { class: 'vdo-hint', text: 'Włączenie, Zakończenie i zmianę leku edytujesz w monitorze DocPro — „Edytuj w DocPro →” przy wpisie otwiera go od razu na tym wpisie. Tu — Kontynuacje.' });
+    var podpowiedz = el('p', { class: 'vdo-hint', text: 'Włączenie, Zakończenie i zmianę leku edytujesz w monitorze DocPro — „Edytuj w DocPro →” przy wpisie otwiera go od razu na tym wpisie. Tu — Kontynuacje' +
+      (wolnoGabinet ? '.' : ' z pomiarem od pacjenta.') });
 
     if (karta) {
       if (o.wyjscie && typeof o.wyjscie === 'object') {
@@ -4264,14 +4734,16 @@
         o.wyjscie.liczba = widoczne.length;
         o.wyjscie.pasek = pasek;
       }
-      return zeStanem(el('section', { class: 'vdo vdo-karta', 'aria-label': 'Wpisy leczenia' }, [
+      return gotowaSekcja(el('section', { class: 'vdo vdo-karta', 'aria-label': 'Wpisy leczenia' }, [
         jakDziala(o.patientId, [wstep, podpowiedz, dawne]),
         cofnij,
         msg,
+        ostrzezenie,
+        wWizycie,
         lista
-      ].concat(dolne)), stan);
+      ].concat(dolne)));
     }
-    return zeStanem(el('section', { class: 'vdo', 'aria-labelledby': 'vdoTytul-' + o.patientId }, [
+    return gotowaSekcja(el('section', { class: 'vdo', 'aria-labelledby': 'vdoTytul-' + o.patientId }, [
       el('div', { class: 'vdo-head' }, [
         el('div', {}, [
           el('h3', { id: 'vdoTytul-' + o.patientId, class: 'vdo-title', text: 'Wpisy leczenia' }),
@@ -4283,8 +4755,10 @@
       konflikty,
       cofnij,
       msg,
+      ostrzezenie,
+      wWizycie,
       lista
-    ].concat(dolne)), stan);
+    ].concat(dolne)));
   }
 
   // P-KARTA-LECZENIE, etap 2: objaśnienia sekcji w karcie — pod łączem rozwijanym (stan per pacjent, jak „Pokaż
@@ -4311,8 +4785,9 @@
     VERSION: VERSION,
     sekcja: sekcja,
     leczenie: leczenie,
+    poZmianieWizyty: poZmianieWizyty,
     wlaczenieWDocPro: wlaczenieWDocPro,
-    _internal: Object.freeze({ podpowiedzOkna: podpowiedzOkna, aktywnyCykl: aktywnyCykl, celSkoku: celSkoku, powodKrotki: powodKrotki })
+    _internal: Object.freeze({ podpowiedzOkna: podpowiedzOkna, zapiszWpis: zapiszWpis, aktywnyCykl: aktywnyCykl, celSkoku: celSkoku, powodKrotki: powodKrotki })
   });
 }(typeof window !== 'undefined' ? window : this));
 

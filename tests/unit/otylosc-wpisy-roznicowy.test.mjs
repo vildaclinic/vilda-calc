@@ -601,10 +601,16 @@ describe('nazwane różnice: sprawdzenie wpisu a okno „+ Kontynuacja” / „P
     expect(k).toMatchObject({ bledy });
   });
 
-  test('F3. „0x50”: moduł odmawia, Karta zapisuje 80 kg', async () => {
-    const { m, k } = await obie(A, { data: DATA, masa: '0x50' });
-    expect(m).toMatchObject({ ok: false, kod: 'braki', pola: ['masa'] });
-    expect(k.zapis.weight).toBe(80);
+  test('F3. „0x50”: moduł i Karta odmawiają (do etapu 4 Karta zapisywała 80 kg)', async () => {
+    for (const masa of ['0x50', '0X50', '0b1010000', '0o120']) {
+      const { m, k } = await obie(A, { data: DATA, masa });
+      expect(m, masa).toMatchObject({ ok: false, kod: 'braki', pola: ['masa'] });
+      expect(k, masa).toEqual({ bledy: { masa: MASA }, komunikat: null, przyciski: [] });
+    }
+    // Wzrost: moduł czyta zero, czyli brak wzrostu; Karta odmawia przy polu.
+    expect((await obie(A, { data: DATA, masa: '95', wzrost: '0xA3' })).k).toMatchObject({ bledy: { wzrost: WZROST } });
+    // Zwykły zapis liczby bez zmian.
+    expect((await obie(A, { data: DATA, masa: '80,5', wzrost: '' })).k.zapis).toMatchObject({ weight: 80.5, height: null });
   });
 
   test('F6. brak masy albo daty: inne zdania', async () => {
