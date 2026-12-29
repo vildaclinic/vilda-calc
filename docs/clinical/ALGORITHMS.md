@@ -52562,7 +52562,7 @@ wynik obu stron.
 | P8 | dziecko 14 l. | pełna tabela | „Postępów” nie ma (dorośli) |
 | F1, F5 | „75,2 kg”, „163 cm” | przyjmuje liczbę | okno Karty: odmowa przy polu |
 | F2 | masa „1 234” | przyjmuje jako 1 kg | odmowa |
-| F3 | masa „0x50” | odmowa | zapisuje 80 kg |
+| F3 | masa „0x50” | odmowa | odmowa (do P-OTYLOSC-KONTYNUACJA zapisywała 80 kg) |
 | F4, Dz1 | 501 kg albo 261 cm | przyjmuje na listę | okno Karty i dziennik: odmowa (granice 500 kg i 260 cm) |
 | F6 | brak masy albo daty | jedno zdanie o wieku i masie; data wymagana regułą cyklu | błąd przy polu |
 | F7 | dawka bez leku | odmowa | zapisuje |
@@ -52732,6 +52732,75 @@ list nie cofa.
 **Testy.** Jednostkowe na prawdziwym sejfie i dzienniku: `otylosc-lustro`, `otylosc-fakty-list`, `otylosc-zolta-linia`, `otylosc-lista-wizyty`,
 `otylosc-lista-szybka-sciezka`, `otylosc-linia-karty`; odświeżanie karty i ogłoszenie linii: `otylosc-karta-odswiezanie`. W przeglądarce:
 `home-otylosc-lustro.spec.mjs`, `home-otylosc-lustro-docpro.spec.mjs`, `home-otylosc-lustro-mobile.spec.mjs`. Testy nie są dowodem poprawności medycznej.
+
+## Leczenie otyłości — „+ Kontynuacja” z pomiarem wizyty; lek i dawka z wpisu sprzed daty pomiaru (P-OTYLOSC-KONTYNUACJA, `vilda_cykle_leczenia.js`, `vilda_otylosc_karta_ui.js`, 2026-12-29)
+
+**Status: czeka na akceptację kliniczną właściciela** (tabela przypadków niżej i dwie reguły spoza ustaleń). Zmienia się lek i dawka, które okno
+„+ Kontynuacja” podpowiada i zapisuje. Wzory, progi, normy, jednostki, schematy dawek i reguły cykli pozostają bez zmian. Plan:
+`docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 4, PR C.
+
+**Podstawa.** Ustalenia właściciela z 2026-12-28: nr 3 (lek i dawka z ostatniego wpisu przed datą pomiaru, także w starszej wizycie i przy
+pomiarze od pacjenta) i nr 10 (także z Włączenia z tego samego dnia). To reguła podpowiedzi z dokumentacji tego pacjenta, a nie zalecenie
+dawkowania, więc nie ma źródła medycznego; dawki z ChPL zostają w P-OTYLOSC-DAWKA.
+
+**Po co.** Dotąd okno brało lek i dawkę z ostatniego wpisu w ogóle. Przy pomiarze z wcześniejszą datą podpowiadało więc dawkę, której pacjent w
+tym dniu jeszcze nie przyjmował, a po zmianie leku także inny lek.
+
+**Reguła** (`VildaDziennikOtylosci.wpisDoPodpowiedzi`). Dla daty pomiaru, w tej kolejności:
+
+1. Włączenie z tego samego dnia;
+2. ostatni wpis z datą wcześniejszą. Inny wpis z tego samego dnia się nie liczy;
+3. dawny wpis bez daty, gdy żaden z datą nie pasuje.
+
+Bez daty w oknie — ostatni wpis, jak dotąd. Podpowiedź liczy się od nowa po każdej zmianie daty i źródła pomiaru. **Dawki wpisanej ręcznie nic nie
+nadpisuje.** Gdy po jej wpisaniu data zmieniła substancję, okno przed zapisem pyta, czy dawka jest dobra. „Popraw” zostawia lek i dawkę wpisu. Dotyczy każdego dorosłego i dziecka z wpisami leczenia otyłości; dawka jest tekstem z wpisu, bez
+przeliczania jednostek.
+
+**Dwie reguły spoza ustaleń, do akceptacji:**
+
+- data przed pierwszym wpisem: dawka jest pusta, a lek jest z najbliższego późniejszego wpisu. Karta nie ma wyboru leku, więc bez tego wpis nie
+  miałby leku wcale;
+- wpis z dawką, ale bez leku, nadal się zapisuje (jak dotąd). Lek dopisuje się w DocPro.
+
+**Przypadki.** Pacjent fikcyjny, pomiar 77,7 kg. Lista podstawowa: Włączenie 17.01.2026 (0,25 mg), Kontynuacja 17.06 (1,7 mg) i 17.09 (2,4 mg), Wegovy
+co tydzień. „Przed” i „po” wypisało prawdziwe okno i prawdziwy zapis w obu wersjach kodu; „po” pilnuje
+`tests/unit/otylosc-podpowiedz-leku.test.mjs`.
+
+| Nr | Data pomiaru i lista | Podpowiedź przed | Podpowiedź po | Zapis po |
+|---|---|---|---|---|
+| 1 | 01.11.2026, po ostatnim wpisie | Wegovy 2,4 mg / tydz. | bez zmian | Wegovy 2,4 mg / tydz. |
+| 2 | 01.08.2026, między wpisami | Wegovy 2,4 mg / tydz. | Wegovy **1,7 mg / tydz.** (z 17.06) | Wegovy 1,7 mg / tydz. |
+| 3 | 18.09.2026 (starsza wizyta), jest już wpis 05.11 z 1,7 mg | Wegovy 1,7 mg / tydz. | Wegovy **2,4 mg / tydz.** (z 17.09) | Wegovy 2,4 mg / tydz. |
+| 4 | 17.09.2026, dzień ostatniej Kontynuacji | Wegovy 2,4 mg / tydz. | Wegovy **1,7 mg / tydz.** (z 17.06) | Wegovy 1,7 mg / tydz. |
+| 4a | 10.11.2026, dzień otwartej wizyty; dziecko, Włączenie 10.05 z 0,25 mg, Kontynuacja 10.07 z 1,7 mg i wpis z 10.11 z 2,4 mg (od pacjenta albo z gabinetu) | Wegovy 2,4 mg / tydz. | Wegovy **1,7 mg / tydz.** (z 10.07) | Wegovy 1,7 mg / tydz.; to ostatni wpis dnia, więc skutek jest pod tabelą |
+| 5 | 17.01.2026, dzień Włączenia | Wegovy 2,4 mg / tydz. | Wegovy **0,25 mg / tydz.** (z Włączenia) | Wegovy 0,25 mg / tydz. |
+| 6 | 17.10.2026, dzień Włączenia Saxendy 0,6 mg po Zakończeniu Wegovy 05.10; później Kontynuacja 05.11 z 1,2 mg | Saxenda 1,2 mg / dobę | Saxenda **0,6 mg / dobę** (z Włączenia) | Saxenda 0,6 mg / dobę |
+| 7 | 10.07.2025, wcześniejszy cykl: Saxenda od 10.02.2025, 3,0 mg od 12.05, Zakończenie 12.08 | Wegovy 2,4 mg / tydz.; zapis odrzucony, bo zmieniałby lek w cyklu | **Saxenda 3,0 mg / dobę** (z 12.05.2025) | Saxenda 3,0 mg / dobę |
+| 8 | 05.01.2026, przed Włączeniem | Wegovy 2,4 mg / tydz. | Wegovy, **dawka pusta** | odmowa jak dotąd: data wcześniejsza niż Włączenie |
+| 8b | 01.06.2026, pacjent bez Włączenia, pierwszy wpis 17.06 | Wegovy 2,4 mg / tydz. | Wegovy, **dawka pusta** | Wegovy bez dawki |
+| 9 | 01.08.2026, wpisy bez leku z dawką „1 mg” | „—”, 1 mg | bez zmian | bez leku, 1 mg |
+
+**Wpływ kliniczny.** Zapisana dawka i jej data są podstawą okna oceny odpowiedzi wg ChPL (P-OCENA-OD-DAWKI), a lek — cyklu, kryteriów oceny i list
+pacjentów. Po zmianie wpis z wcześniejszą datą nie przesuwa już początku dawki podtrzymującej na dzień, w którym pacjent jej nie przyjmował.
+W przypadku 4 lekarz widzi dawkę sprzed Kontynuacji z tego samego dnia, więc jeśli dawkę wtedy zmieniono, poprawia ją w oknie. Wpisy zapisane przed
+zmianą zostają bez zmian.
+
+**Przypadek 4a — skutek do akceptacji.** Kolejność wpisów z jednego dnia to kolejność ich zapisu, więc nowy wpis „Z tej wizyty” staje się obecną
+dawką. Gdy lekarz nie poprawi podpowiedzi, obecna dawka cofa się z 2,4 na 1,7 mg, okno oceny (u tego dziecka od 02.02.2027) znika, a następna
+„+ Kontynuacja” też podpowiada 1,7 mg. Przed zmianą zostawało 2,4 mg i to samo okno oceny. Okno nie wspomina o innej dawce z tego samego dnia; czy
+ma o niej mówić, rozstrzyga właściciel. U dorosłych ChPL nie wyznacza okna oceny Wegovy, więc zmienia się sama obecna dawka i podpowiedź.
+
+**Pomiar wizyty.** Wpis „Z tej wizyty” bierze datę, masę i wzrost z formularza otwartej wizyty, bez przepisywania. Ta sama wizyta może mieć jeden taki
+wpis. Pomiar poza zakresem okna (masa ponad 500 kg, wzrost ponad 260 cm) nie zapisze się, a okno odsyła do Analizy. Gdy dawna wizyta nie ma znanego
+dnia pomiaru, „Z tej wizyty” jest nieaktywne: dzień zapisania karty datą pomiaru nie jest. Zmiana pomiaru w wizycie nie zmienia wpisu: Karta pokazuje obie wartości, a uzgadnia je „Popraw”. Wpis, w którym choć jedna wartość jest od
+pacjenta, liczy się jako wpis od pacjenta: nie zapisuje wizyty i jej nie zmienia.
+
+**„0x50” w masie i wzroście** nie jest już liczbą: okno odmawia przy polu (dotąd zapisywało 80 kg). Tak samo „0b…” i „0o…”. „80,5” i „,5” działają
+jak dotąd.
+
+**Testy.** Jednostkowe na prawdziwym sejfie i dzienniku: `otylosc-podpowiedz-leku`, `otylosc-wizyta-reguly`, `otylosc-karta-teksty`,
+`otylosc-karta-zapis`. W przeglądarce: `otylosc-kontynuacja-wizyta.spec.mjs`, `otylosc-kontynuacja-wizyta-mobile.spec.mjs` i
+`otylosc-kontynuacja-wizyta-offline.spec.mjs`. Testy nie są dowodem poprawności medycznej.
 
 ## Pomiary z dziennika leczenia na siatkach i w analizie trajektorii Karty pacjenta (P-OTYLOSC-SIATKI, SW 1.1.559, `vilda_cykle_leczenia.js` 11, `vilda_trajectory_analysis.js` 46, `vilda_auth_ui.js` 574, `vilda_auth_ui.css` 86, 2026-11-19)
 
