@@ -20,12 +20,13 @@ const zapisz = async page => (await visibleChromeMenu(page)).getByRole('button',
 const zapisana = (start, id, revision) => expect.poll(async () => { const s = await stan(start, id); return [s.revision, s.busy]; },
   { timeout: 60_000 }).toEqual([revision, false]);
 
-async function otworzIZmien(page, context, opcje) {
+async function otworzIZmien(page, context, { zmiana, ...opcje } = {}) {
   const dane = fictionalPatient();
   dane.ghTherapyPoints = [punkt('gh-fikc-1', 'start', 12, 0, 150, 40, 1)];
-  const { frame: start, ids } = await createFictionalVault(page, opcje, { a: dane,
+  if (zmiana) dane.ghTherapyPoints.push(punkt('gh-fikc-3', 'continue', 13, 0, 158, 46, 1.5));
+  const { frame: start, ids } = await createFictionalVault(page, opcje.shell ? opcje : undefined, { a: dane,
     b: fictionalPatient({ firstName: 'Beata', sex: 'F', age: 12, height: 150, weight: 41 }) });
-  if (opcje?.shell) await useSavedFixturePlan(start);
+  if (opcje.shell) await useSavedFixturePlan(start);
   await openPatientOverview(start, ids.a);
   await openVisitAnalysis(start, 'new');
   const { visitId } = await stan(start, ids.a);
@@ -40,13 +41,16 @@ async function otworzIZmien(page, context, opcje) {
   await readyForPatient(drugie);
   await drugie.waitForFunction(() => window.VildaGrowthMode?.pro());
   // Ta sama funkcja sejfu, której używa poprawka punktu w Karcie pacjenta.
-  await drugie.evaluate(async ({ id, nowy }) => {
+  await drugie.evaluate(async ({ id, nowy, zmiana }) => {
     const vault = window.VildaVault, row = (await vault.getPatientVisits(id))[0], payload = JSON.parse(JSON.stringify(row.payload));
-    Object.assign(payload.ghTherapyPoints[0], { doseAbs: 1.4, dose: 0.035 });
-    payload.ghTherapyPoints.push(nowy);
+    if (zmiana) Object.assign(payload.ghTherapyPoints[1], zmiana);
+    else {
+      Object.assign(payload.ghTherapyPoints[0], { doseAbs: 1.4, dose: 0.035 });
+      payload.ghTherapyPoints.push(nowy);
+    }
     await vault.updateSnapshotPayload(id, row.snapshotId, payload, { expectedVisit: { patientId: id, snapshotId: row.snapshotId, visitId: row.visitId,
       revision: row.rev, contentDigest: await vault.visitContentDigest(row.payload), isCurrent: () => true } });
-  }, { id: ids.a, nowy: punkt('gh-fikc-2', 'continue', 12, 6, 154, 43, 1.6) });
+  }, { id: ids.a, nowy: punkt('gh-fikc-2', 'continue', 12, 6, 154, 43, 1.6), zmiana });
   await drugie.close();
   await fillMeasurement(start, { height: '160.4', weight: '47.6' });
   return { start, id: ids.a, visitId, okno: start.getByRole('alertdialog', { name: 'Ktoś inny zmienił ten rekord po wczytaniu danych' }) };
@@ -104,4 +108,24 @@ test('zapis z DocPro: przyjęta dawka jest w DocPro, na Starcie i w następnym z
   await expect.poll(() => doc.evaluate(() => window.ghTherapyPoints.map(p => [p.id, p.doseAbs]))).toEqual(przyjete);
   await expect.poll(async () => dawki(await doc.evaluate(() => window.VildaPersistence.readMainSession()))).toEqual(przyjete);
   await expect.poll(() => start.evaluate(() => window.ghTherapyPoints.map(p => [p.id, p.doseAbs]))).toEqual(przyjete);
+});
+
+test('wiek punktu GH poprzedniej wizyty poprawiony w drugim oknie: jej pomiar zostaje w historii, w zapisie i w formularzu', async ({ page, context }) => {
+  // Ostatnia wizyta: 13 lat, 158 cm, 46 kg. W otwartym formularzu jej pomiar pokazuje tylko punkt leczenia.
+  const { start, id, visitId, okno } = await otworzIZmien(page, context, { zmiana: { ageYears: 12, ageMonths: 9 } });
+  await zapisz(page);
+  await expect(okno.locator('li')).toHaveText([/wiek 12 lat 9 mies\., dawka 1,50 mg\/d.*wiek 13 lat, dawka 1,50 mg\/d/s], { timeout: 60_000 });
+  await okno.getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
+  await expect(okno).toHaveCount(0);
+  await zapisana(start, id, 0);
+  const pomiary = dane => start.evaluate(p => window.VildaGrowthHistory.tempoMeasurements(p || window.VildaPersistence.readMainSession())
+    .filter(m => m.height === 158).map(m => [m.ageMonths, m.height, m.weight]).sort((a, b) => a[0] - b[0]), dane);
+  const OBA = [[153, 158, 46], [156, 158, 46]];
+  expect(await pomiary(await wizyta(start, id, visitId))).toEqual(OBA);
+  await expect.poll(() => pomiary(null)).toEqual(OBA);
+  await fillMeasurement(start, { height: '160.4', weight: '47.8' });
+  await zapisz(page);
+  await zapisana(start, id, 1);
+  await expect(okno).toHaveCount(0);
+  expect(await pomiary(await wizyta(start, id, visitId))).toEqual(OBA);
 });

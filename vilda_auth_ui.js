@@ -7385,21 +7385,32 @@ function conflictPoint(point, ...others) {
   const number = value => value == null || value === "" ? null : Number(String(value).replace(",", "."));
   const text = value => String(value).replace(".", ","), other = others[0], differs = key => !other || others.concat(point).some((row, _, all) => number(row[key]) !== number(all[0][key]));
   const written = i.VildaGhDawka?.opisDawkiPunktu?.(point), dose = written && written.dawka !== "—" ? written.dawka + (written.naKg ? " (" + written.naKg + ")" : "")
-    : number(point.dose) === null ? "brak" : text(point.dose) + " " + (point.doseUnit || "mg/kg/d");
+    : number(point.dose) === null ? "brak" : (() => {
+      // The clearance page does not load the dose module.
+      const kg = number(point.dose).toFixed(3).replace(".", ",") + " " + (point.doseUnit || "mg/kg/d"), daily = number(point.doseAbs), weekly = /tydz/.test(point.doseUnit || "");
+      return daily === null ? kg : (weekly ? daily * 7 : daily).toFixed(2).replace(".", ",") + (weekly ? " mg/tydz" : " mg/d") + " (" + kg + ")";
+    })();
   const kind = {start: "Włączenie leczenia", continue: "Kontynuacja leczenia", end: "Zakończenie leczenia"}[point.type] || "punkt leczenia";
   const own = (key, label, unit) => !differs(key) ? [] : number(point[key]) !== null ? [label + " " + text(point[key]) + unit] : other ? ["bez: " + label] : [];
+  const days = number(point.igf1DaysSinceDose), igf = number(point.igf1) === null ? "bez: IGF-1" : "IGF-1 " + text(point.igf1) + (point.igf1Unit ? " " + point.igf1Unit : "") +
+    (days !== null ? ", " + text(days) + (days === 1 ? " dzień" : " dni") + " od dawki" : other && others.some(row => number(row.igf1DaysSinceDose) !== null) ? ", bez liczby dni od dawki" : "");
   return [kind, "wiek " + Le((number(point.ageYears) || 0) * 12 + (number(point.ageMonths) || 0)), "dawka " + dose, ...(point.drug ? [point.drug] : []),
     ...(point.program && (!other || others.some(row => row.program !== point.program)) ? ["program " + point.program] : []),
     ...own("height", "wzrost", " cm"), ...own("weight", "masa", " kg"), ...own("boneAge", "wiek kostny", " l."),
-    ...own("igf1", "IGF-1", point.igf1Unit ? " " + point.igf1Unit : "")].join(", ");
+    ...((other ? ["igf1", "igf1DaysSinceDose"].some(differs) : number(point.igf1) !== null) || other && others.some(row => (row.igf1Unit || "") !== (point.igf1Unit || "")) ? [igf] : [])].join(", ");
 }
 function conflictPointDetails(item) {
-  if (!item.wZapisie) return conflictPoint(item.pomiar) +
-    "\nPo „Przyjmij dane z bazy” ten punkt zostanie.\nPo „Zapisz to, co w formularzu” nie będzie go w zapisanej wizycie.";
+  // The form has another point in the same month of age: only one of the two can stay.
+  const {pomiar, wZapisie, punktWBazie, kolizja} = item, clash = kolizja && kolizja.wFormularzu;
+  const other = clash ? "\nW formularzu w tym samym miesiącu jest inny punkt: " + conflictPoint(clash) : "";
+  const accepted = !clash ? "" : kolizja.wBazie ? " Tamten wróci do wersji z bazy: " + conflictPoint(kolizja.wBazie) + "." : " Tamten zniknie.";
+  if (!wZapisie) return conflictPoint(pomiar) + other +
+    "\nPo „Przyjmij dane z bazy” ten punkt zostanie." + accepted + "\nPo „Zapisz to, co w formularzu” nie będzie go w zapisanej wizycie.";
   // Another value of the same point was changed here: accepting keeps it, so the result is named in full.
-  const base = item.punktWBazie || item.pomiar;
-  return ["", "W bazie: " + conflictPoint(base, item.wZapisie), "W formularzu: " + conflictPoint(item.wZapisie, base),
-    "Po „Przyjmij dane z bazy” zostanie" + (item.punktWBazie ? ": " + conflictPoint(item.pomiar, base, item.wZapisie) : " punkt z bazy."), "Po „Zapisz to, co w formularzu” zostanie punkt z formularza."].join("\n");
+  const base = punktWBazie || pomiar;
+  return ["", "W bazie: " + conflictPoint(base, wZapisie), "W formularzu: " + conflictPoint(wZapisie, base) + other,
+    "Po „Przyjmij dane z bazy” zostanie" + (punktWBazie ? ": " + conflictPoint(pomiar, base, wZapisie) : " punkt z bazy.") + accepted,
+    "Po „Zapisz to, co w formularzu” zostanie punkt z formularza."].join("\n");
 }
 function conflictDetails(item) {
   const table = item?.gdzie === "growthBasic" ? " (wzrastanie, tryb podstawowy)" : " (wzrastanie, tryb zaawansowany)";

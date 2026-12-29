@@ -16307,10 +16307,19 @@ zawsze razem, bo dawka na kilogram należy do tej masy i tego preparatu: zostaje
 wersja, wybrana. Wiek kostny i wynik IGF-1 to osobne wyniki. Gdy tutaj zmieniono
 tylko taki wynik, a gdzie indziej tylko dawkę, „Przyjmij dane z bazy” zostawia obie
 zmiany, a okno podaje cały wynik. Dwa osobne punkty z tego samego miesiąca wieku
-wpisane w obu miejscach to dwie wersje jednego: zostaje wybrana.
+wpisane w obu miejscach to dwie wersje jednego: zostaje wybrana. Tak samo, gdy punkt
+przesunięto na miesiąc zajęty na drugim urządzeniu: okno pokazuje oba punkty i mówi,
+że drugi zniknie albo wróci do wersji z bazy.
+
+**Pomiar i kopie.** Pomiar poprzedniej wizyty bywa w otwartym formularzu widoczny tylko
+jako punkt GH (P-GH-NOWY-POMIAR). Gdy przyjęty punkt ma inny wiek, wzrost albo masę,
+pomiar tamtej wizyty dostaje w historii własny wiersz, taki jak przy otwarciu wizyty po
+tej zmianie. Nie znika więc z tempa wzrastania. Kopia punktu w „Szacowanym spożyciu
+energii” idzie za przyjętym punktem, a punkt zostaje przy swoim pomiarze także po
+scaleniu kart pacjenta na drugim urządzeniu.
 
 **Kiedy okno nie pyta:**
-- punkt zmieniono tylko w tym formularzu albo w obu miejscach tak samo;
+- punkt zmieniono tylko w tym formularzu albo zmiana z drugiego urządzenia jest już i tutaj;
 - różni się tylko zapis liczby, puste pole albo powiązanie z pomiarem;
 - punkt usunięto w tym formularzu: to decyzja lekarza, także gdy gdzie indziej
   zmieniono jego dawkę.
