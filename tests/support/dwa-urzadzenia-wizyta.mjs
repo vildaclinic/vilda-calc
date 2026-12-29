@@ -84,7 +84,7 @@ export async function dwaUrzadzenia(zmianyV1, plan = 'pro', zrodla) {
     Object.assign(f.advanced, {boneAgeYears: null, boneAgeContext: kontekst});
     Object.assign(f.advanced.data, {boneAgeContext: klon(kontekst), boneAgeMonths: kontekst.last ? Math.round(kontekst.last.years * 12) : null});
     const opcjeZapisu = {patientId, dedup: false, baselinePayload: wczytane, firstVisit: {patientId, visitId, isCurrent: () => true},
-      zrodloWizyty: {snapshotId: row.snapshotId, rev: row.rev, updatedAtISO: row.updatedAtISO || row.savedAtISO, contentDigest: digest, profileRevisionId: profil.revisionId}};
+      zrodloWizyty: {snapshotId: row.snapshotId, rev: row.rev, updatedAtISO: row.updatedAtISO || row.savedAtISO, contentDigest: digest, versionId: await v.visitVersionId?.(row.payload), profileRevisionId: profil.revisionId}};
     return {f, visitId, opcje: opcjeZapisu, zapisz: () => v.savePatient(f, opcjeZapisu)};
   };
   const pytania = {a: [], b: []};

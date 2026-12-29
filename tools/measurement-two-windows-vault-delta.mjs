@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // P-BRAMA-DWA-OKNA. A public vault layer applied after P-GH-KOREKTA-WIZYTY: the question
 // before a save (P14) also covers a measurement corrected both in the form and
 // elsewhere. Accepting takes from the record only the values changed there. Only in PRO:
-// one early branch in Bb6 (`pro`), and Free runs the code below it, unchanged.
+// Bb6 computes `pro` once and uses it in three places. Free runs the earlier code, unchanged.
 const base = '6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8';
 const integrated = '616dc2b0e63ce98cc6822066ea9599afcee0981f4e0f0e7e561a524e344e88fe';
 const marker = 'P-BRAMA-DWA-OKNA';

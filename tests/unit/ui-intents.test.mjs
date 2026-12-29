@@ -106,6 +106,18 @@ describe('ciphertext-only native UI intents', () => {
       .rejects.toMatchObject({ code: 'UI_INTENT_INVALID' });
   });
 
+  // P-BRAMA-USUNIETY: older intents open without it, so the vault then never calls a measurement deleted.
+  it('keeps the identifier of the contents a new visit was opened with', async () => {
+    const e = await fixture(), sourceVersionId = 'c'.repeat(64);
+    const value = { mode: 'new', patientId: 'fictional patient', visitId: globalThis.crypto.randomUUID(),
+      snapshotId: null, revision: null, sourceSnapshotId: 'original', sourceRevision: 0, sourceVersionId };
+    const saved = await e.api.prepare('open-encounter', value);
+    expect(saved.raw).not.toContain(sourceVersionId);
+    expect((await e.api.open('open-encounter', saved.raw)).value).toMatchObject(value);
+    for (const wrong of ['', 'c'.repeat(63), 7]) await expect(e.api.prepare('open-encounter', { ...value, sourceVersionId: wrong }))
+      .rejects.toMatchObject({ code: 'UI_INTENT_INVALID' });
+  });
+
   it('keeps the profile revision of a new visit inside the encrypted intent only', async () => {
     const e = await fixture();
     const value = { mode: 'new', patientId: 'fictional patient', visitId: globalThis.crypto.randomUUID(),

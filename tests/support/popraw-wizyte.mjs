@@ -13,7 +13,7 @@ export const poprawWizyte = zmien => async (v, patientId) => {
 export const otworzZrodlo = async (v, patientId) => {
   const row = await v.getLatestSnapshot(patientId), profileRevisionId = (await v.getPatient(patientId)).profile?.revisionId;
   const zrodloWizyty = { snapshotId: row.snapshotId, rev: row.rev, updatedAtISO: row.updatedAtISO || row.savedAtISO,
-    contentDigest: await v.visitContentDigest(row.payload), profileRevisionId };
+    contentDigest: await v.visitContentDigest(row.payload), versionId: await v.visitVersionId?.(row.payload), profileRevisionId };
   return payload => {
     payload.visit.patientId = patientId;
     return { firstVisit: { patientId, visitId: payload.visit.visitId, isCurrent: () => true }, zrodloWizyty };

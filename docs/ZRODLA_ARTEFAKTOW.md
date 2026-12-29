@@ -12,8 +12,16 @@ Czytelnym źródłem funkcji `MeasurementRemovedElsewhere`, `MeasurementRemoveAc
 pomocniczych, których używa brama zapisu P14 (`Bb6`), jest
 `tools/measurement-removed-vault.fragment.txt`. Podstawienia w `Bb6` i w `MeasurementStudyAccept`
 (badanie wieku kostnego znika z usuniętym pomiarem) są zapisane wprost w narzędziu.
-Bez `zrodloWizyty.snapshotId` (zapis poza nową wizytą w Gabinecie i w DocPro) `MeasurementRemovedElsewhere`
-niczego nie zgłasza.
+Źródło (`zrodloWizyty`) podaje nowa wizyta w Gabinecie i w DocPro oraz pierwszy zapis nowej wizyty na
+osobnej stronie „Klirens”. Bez `zrodloWizyty.snapshotId` `MeasurementRemovedElsewhere` niczego nie zgłasza.
+`zrodloWizyty.versionId` mówi, którą treść tego zapisu pokazuje formularz. Liczy go nowa funkcja sejfu
+`visitVersionId` (`MeasurementVersionId`, ten sam skrót co `VisitCorrectionId`), a każda następna korekta
+ma go w `_visitCorrection.ancestors`. `vilda_home_encounter.js` zapamiętuje go przy otwarciu, a zamiar
+`open-encounter` w `vilda_ui_intents.js` przenosi przez odświeżenie strony (`sourceVersionId`). Bez niego,
+albo gdy obecna treść zapisu od niego nie pochodzi, żadne usunięcie nie jest pewne.
+Warstwa zmienia też `Bvisit_inplace`: w PRO zapis całej kopii wizyty bez `expectedVisit` kończy się
+`VISIT_REVISION_CHANGED`, gdy kopia ma inną chwilę treści (`_contentAtISO`) niż zapis w bazie. Inaczej
+starsza kopia zapisana jako następna korekta wyglądałaby jak usunięcie.
 `MeasurementRemovedCertain` i `MeasurementDeleted` zostawiają tylko pewne usunięcia. Gdy najnowszy
 zapis nie jest źródłowym (ten sam `snapshotId`; sam `visitId` nie wystarcza), czytają wszystkie
 wizyty pacjenta (`Bpz_czytaj`, z kontrolą sesji).
@@ -21,7 +29,8 @@ wizyty pacjenta (`Bpz_czytaj`, z kontrolą sesji).
 czyta przez `MeasurementVisitPointList` z P-GH-KOREKTA-WIZYTY. Warstwa odtwarza poprzedni obraz bajt w bajt.
 Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian. Reguła: P-BRAMA-USUNIETY
 w `docs/clinical/ALGORITHMS.md`. Testy: `tests/unit/brama-usuniety-pomiar.test.mjs`,
-`tests/unit/brama-usuniety-inna-wizyta.test.mjs`, `tests/unit/brama-styk-punkt-gh.test.mjs`,
+`tests/unit/brama-usuniety-inna-wizyta.test.mjs`, `tests/unit/brama-usuniety-wersja-zrodlowa.test.mjs`
+(Kosz i „Przywróć”, starsza aplikacja, kopia konta), `tests/unit/brama-styk-punkt-gh.test.mjs`,
 `tests/unit/wiek-kostny-odczyt-przyjete.test.mjs` i `tests/e2e/brama-p14-dwa-okna.spec.mjs`.
 
 ## P-BRAMA-DWA-OKNA w sejfie (24.12.2026)
@@ -30,9 +39,9 @@ Warstwa `tools/measurement-two-windows-vault-delta.mjs` działa po P-GH-KOREKTA-
 leży tylko P-BRAMA-USUNIETY. Jej baza ma SHA-256
 `6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8`.
 Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
-Nowe funkcje działają tylko w PRO (decyzja właściciela 2026-12-28). W `Bb6` jest jedno wczesne
-rozgałęzienie `if(pro)`: PRO woła `MeasurementQuestion`, a kod pod nim jest niezmieniony i obsługuje
-Free tak jak przed tą warstwą. Pilnuje tego `tests/unit/brama-free-jak-audyt.test.mjs`.
+Nowe funkcje działają tylko w PRO (decyzja właściciela 2026-12-28). `Bb6` liczy warunek `pro` raz
+i używa go w trzech miejscach. Najważniejsze to wczesne `if(pro)`: PRO woła `MeasurementQuestion`,
+a Free idzie dawnym, niezmienionym kodem pod nim. Osobnego kodu dla Free nie ma. Pilnuje tego `tests/unit/brama-free-jak-audyt.test.mjs`.
 Czytelnym źródłem jest `tools/measurement-two-windows-vault.fragment.txt`: `MeasurementVersions`
 wskazuje trzy wersje pomiaru (rekord, wczytana, formularz), a `MeasurementCertain` mówi, czy to na
 pewno jeden pomiar. `MeasurementUnanswered` pilnuje wartości lekarza, gdy okno nie dało odpowiedzi.

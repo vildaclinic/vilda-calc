@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // question before a save (P14) also covers a measurement deleted elsewhere. Only in PRO
 // (`pro` in Bb6, from P-BRAMA-DWA-OKNA).
 const base = '616dc2b0e63ce98cc6822066ea9599afcee0981f4e0f0e7e561a524e344e88fe';
-const integrated = '1cd62b4972395e1fe2d754978ce8778679a9c5d2ff929b2b93b19e2db797e033';
+const integrated = '7922fab7d4af465ae9ce72e465b9d62a1b8071a21e7129b77397b374f0ccf22e';
 const marker = 'P-BRAMA-USUNIETY';
 const fragment = readFileSync(new URL('./measurement-removed-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');
@@ -25,6 +25,13 @@ const edits = [
     "changes.push({before, after: rodzaj === 'usuniety' ? null : {month: tn(pomiar), day: pomiar.dateISO || null, uid: pomiar.uid || null,\n"],
   ['const named = changes.filter(({before, after}) => after.years !== null &&', 'const named = changes.filter(({before, after}) => after && after.years !== null &&'],
   ['return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.kopia', 'return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.rodzaj==="usuniety"&&{rodzaj:c.rodzaj}),...(c.kopia'],
+  // A window open since before a synchronization can hand back an older copy of the record. Saved as its next correction, the copy
+  // would look like a deletion of what it does not know. The copy carries the time of the contents it was read from.
+  ["  const next = Bvisit_withMetadata(payload, Object.assign({}, Bvisit_valid(payload.visit) ? payload.visit : old.visit, { patientId: patientId }));\n  const written",
+    "  if (!expected && !pin && MeasurementMode() === 'pro' && typeof payload._contentAtISO === 'string' && old._contentAtISO &&\n    payload._contentAtISO !== old._contentAtISO) throw VisitChanged();\n" +
+    "  const next = Bvisit_withMetadata(payload, Object.assign({}, Bvisit_valid(payload.visit) ? payload.visit : old.visit, { patientId: patientId }));\n  const written"],
+  // The page that opens a new visit remembers which version of the record its form shows.
+  ['visitContentDigest:GrowthDigest,', 'visitContentDigest:GrowthDigest,visitVersionId:MeasurementVersionId,'],
 ];
 
 function transform(source, reverse) {

@@ -477,12 +477,20 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     wizyta albo ta sama zapisana ponownie lub po „Scal pacjentów”): mógł powstać
     na urządzeniu, które tego pomiaru nie znało. Zapis źródłowy rozpoznawaj po
     jego własnym identyfikatorze, nie po identyfikatorze wizyty. Gdy formularz
-    źródła nie podaje („Zapisz dane” poza nową wizytą), nigdy nie orzekaj
+    źródła nie podaje („Zapisz dane” poza nową wizytą w Gabinecie, w DocPro
+    i jej pierwszym zapisem na stronie „Klirens”), nigdy nie orzekaj
     usunięcia, także gdy został jeden zapis tej wizyty: właściwy mogło zabrać
     porządkowanie wersji albo Kosz. Nie orzekaj go też przy nierozstrzygniętym
-    konflikcie korekt wizyty. Usunięcie jest
-    pewne tylko, gdy zapis źródłowy też go już nie ma i nie jest to jego
-    poprawiony pomiar, albo gdy najnowsza wizyta powstała z wizyt, które miały
+    konflikcie korekt wizyty. Ani identyfikator zapisu źródłowego, ani jego
+    późniejsza chwila zmiany nie dowodzą, że jego treść jest nowsza: Kosz
+    i „Przywróć”, kopia konta albo starsza aplikacja na urządzeniu, które
+    pomiaru nie znało, przywracają starszą treść. Dowodem jest tylko treść,
+    która pochodzi od wczytanej do formularza (identyfikator wersji zapamiętany
+    przy otwarciu jest wśród poprzednich wersji zapisu). Okno otwarte przed
+    synchronizacją nie może zapisać starszej kopii wizyty jako jej następnej
+    korekty. Usunięcie jest
+    pewne tylko, gdy taki późniejszy zapis źródłowy pomiaru już nie ma i nie
+    jest to jego poprawiony pomiar, albo gdy najnowsza wizyta powstała z wizyt, które miały
     go od pierwszego zapisu.
     Pochodzenia dowodzi tylko identyfikator pomiaru, nigdy ten sam miesiąc
     i wartości. Koszt przyjęty świadomie: prawdziwe usunięcie może wrócić bez

@@ -111,7 +111,7 @@ describe('P-BRAMA-USUNIETY • odczyt wizyt przed pytaniem', () => {
     await chwila();
     v.setSaveConflictResolver(async pytanie => { pytania.push(pytanie.foreign); return 'scal'; });
     const zrodloWizyty = { snapshotId: pierwsza.snapshotId, rev: pierwsza.rev, updatedAtISO: pierwsza.updatedAtISO || pierwsza.savedAtISO,
-      contentDigest: await v.visitContentDigest(wczytane), profileRevisionId: (await v.getPatient(patientId)).profile?.revisionId };
+      contentDigest: await v.visitContentDigest(wczytane), versionId: await v.visitVersionId?.(wczytane), profileRevisionId: (await v.getPatient(patientId)).profile?.revisionId };
     const formularz = copy(wczytane), hak = przedZapisem?.(d);
     formularz.visit = { ...wizyta('2026-12-20'), patientId }; formularz.advanced.data.measurements.push(copy(wlasny));
     const wynik = await v.savePatient(formularz, { patientId, dedup: false, baselinePayload: wczytane,

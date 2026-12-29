@@ -43,6 +43,11 @@
     return !!expected && typeof scope.vault.visitContentDigest === 'function' &&
       await expected === await scope.vault.visitContentDigest(row.identitySource || row.payload);
   }
+  // P-BRAMA-USUNIETY: which contents the form of a new visit shows. The record can hold older ones again under the same snapshot ID,
+  // for example after the trash on another device. Without this identifier the vault never calls a measurement deleted.
+  async function openedVersionId(vault, row) {
+    try { return await vault.visitVersionId?.(row.identitySource || row.payload) || null; } catch (_) { return null; }
+  }
   // The intent identifies an archive. Separately identify the generation of
   // the *form* that may continue it. Neither random value contains patient
   // data or authorizes a write by itself. A successful Save rotates the base.
@@ -131,7 +136,8 @@
       mode: scope.mode, patientId: scope.patientId, visitId: scope.visitId,
       snapshotId: scope.snapshotId, revision: scope.revision,
       sourceSnapshotId: scope.baseSnapshotId, sourceRevision: scope.baseRevision,
-      sourceUpdatedAtISO: scope.baseUpdatedAtISO || null, openedAtISO: scope.openedAtISO || null
+      sourceUpdatedAtISO: scope.baseUpdatedAtISO || null, openedAtISO: scope.openedAtISO || null,
+      ...(!scope.snapshotId && scope.sourceVersionId && {sourceVersionId: scope.sourceVersionId})
     }, valid).catch(error => {
       if (error.code !== 'UI_INTENT_SESSION_CHANGED' && working === scope && active(scope.patientId)) w.VildaDymek?.pokaz(
         'Nie udało się zabezpieczyć szkicu po odświeżeniu. Zapisz zmiany przed zamknięciem strony.', {ton: 'info'});
@@ -327,6 +333,7 @@
         visitId: value.visitId, date: form.visit.clinicalDateISO, visitConflict:hasVisitConflict(target), profileRevisionId:value.profileRevisionId,
         dateCertain: !editing || !!model.clinicalDate(target), snapshotId: value.snapshotId, revision: value.revision,
         baseSnapshotId: value.sourceSnapshotId, baseRevision: value.sourceRevision, baseUpdatedAtISO: value.sourceUpdatedAtISO || null,
+        sourceVersionId: value.sourceVersionId || null,
         bisphos: origin?.bisphos || null,
         archivedIntake: JSON.stringify(origin?.intake?.history ?? null),
         inheritedIntake: editing ? null : inheritedIntakeRows(opened || source?.payload),
@@ -773,6 +780,10 @@
         scope.contentDigest = await scope.vault.visitContentDigest(row.identitySource || row.payload);
         if (!allowed() || afterOwnSave && !afterOwnSave()) return false;
       }
+      if (choice === 'new') {
+        scope.sourceVersionId = await openedVersionId(scope.vault, row);
+        if (!allowed() || afterOwnSave && !afterOwnSave()) return false;
+      }
       const visitConflict = choice !== 'new' && hasVisitConflict(row);
       if (choice === 'edit' && visitConflict) {
         const index = await w.VildaHomeVisitHistory?.reviewCorrections?.(row, allowed);
@@ -997,7 +1008,7 @@
       typeof scope.baseUpdatedAtISO !== 'string' || !scope.baseUpdatedAtISO) return null;
     return {patientId: scope.patientId, snapshotId: scope.baseSnapshotId, rev: scope.baseRevision,
       updatedAtISO: scope.baseUpdatedAtISO, openedAtISO: scope.openedAtISO || null,
-      contentDigest: scope.contentDigest, profileRevisionId:scope.profileRevisionId};
+      contentDigest: scope.contentDigest, versionId: scope.sourceVersionId || null, profileRevisionId:scope.profileRevisionId};
   }
   function getVisitBisphosBaseline(patientId, visitId) {
     if (!active(patientId) || working.mode === 'browse' || working.visitId !== visitId) return undefined;

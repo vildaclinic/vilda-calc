@@ -270,6 +270,19 @@ test('Gabinet: pomiar usunięty w drugim oknie – pytanie, a po przyjęciu nie 
   await expect(okno).toHaveCount(0);
 });
 
+// Odświeżenie strony nie gubi identyfikatora treści, z której otwarto wizytę: bez niego usunięty pomiar wróciłby bez pytania.
+test('Gabinet: pomiar usunięty w drugim oknie, potem odświeżenie strony – pytanie zostaje', async ({ page, context }) => {
+  const { start, id, visitId, okno } = await nowaWizyta(page, Z_DNIEM);
+  await wDrugimOknie(page, context, start, usun(id, 150));
+  await page.reload({ waitUntil: 'load' });
+  await expect.poll(async () => (await stan(start, id)).visitId, { timeout: 60_000 }).toBe(visitId);
+  await start.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
+  await zapisz(page);
+  await expect(okno.locator('li')).toHaveText([usuniety(', dzień pomiaru 17.12.2025')], { timeout: 60_000 });
+  await wybierz(okno, 'Przyjmij dane z bazy');
+  expect(await zapisana(start, id, visitId, 0)).toEqual({ wzrastanie: [OSTATNI], spozycie: [] });
+});
+
 // Najnowsza wizyta powstała z ostatniej, zanim dopisano do tamtej dawny pomiar (inne urządzenie bez sieci). Brak pomiaru to nie usunięcie:
 // „Przyjmij dane z bazy” skasowałoby prawdziwy pomiar.
 test('Gabinet: następna wizyta z urządzenia, które nie znało dopisanego pomiaru – bez pytania, pomiar zostaje', async ({ page, context }) => {
