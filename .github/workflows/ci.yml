@@ -196,7 +196,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: wyniki-e2e.json
           PLAYWRIGHT_HTML_OPEN: never
         run: |
-          case "$TR" in nowy-*) cp app.nowy.html app.html;; esac
+          case "$TR" in nowy-*) cp style.nowy.css style.css;; esac
           case "$TR" in *-safari) k="--config zz-safari.config.mjs";; *) k="--project=desktop-chromium";; esac
           npx playwright test zz-przejscie zz-kierunki $k --trace off --retries=0 --workers=3 --fully-parallel --repeat-each=4 --reporter=line,html,json
       - name: Sprawdź zapis raportu

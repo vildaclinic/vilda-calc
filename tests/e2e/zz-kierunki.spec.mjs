@@ -4,7 +4,7 @@ import { createFictionalVault } from '../support/centile-live-fixture.mjs';
 const WK = process.env.TR.includes('safari');
 test.use({ serviceWorkers: 'block', ...(WK ? {} : { channel: 'chromium', launchOptions: { ignoreDefaultArgs: ['--disable-back-forward-cache'] } }) });
 test.setTimeout(90_000);
-for (const [skad, cel] of [['/app.html', '/instrukcja.html'], ['/instrukcja.html', '/app.html'], ['/index.html', '/app.html'], ['/index.html', '/instrukcja.html'], ['/docpro.html', '/instrukcja.html'], ['/terminarz.html', '/app.html'], ['/app.html', '/app.html?x=1']])
+for (const [skad, cel] of [['/app.html', '/instrukcja.html'], ['/instrukcja.html', '/app.html'], ['/index.html', '/app.html'], ['/index.html', '/instrukcja.html'], ['/docpro.html', '/instrukcja.html'], ['/terminarz.html', '/app.html'], ['/app.html', '/app.html?x=1'], ['/instrukcja.html', '/index.html'], ['/notatki.html', '/instrukcja.html'], ['/app.html', '/index.html']])
   test(`${skad} ${cel}`, async ({ page }) => {
     page.on('dialog', d => d.accept().catch(() => {}));
     await createFictionalVault(page, { shell: true });
