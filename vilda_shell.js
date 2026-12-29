@@ -47,6 +47,8 @@ function Su_reloadForAppUpdate(){
   if(Su_updateReloadPending||Su_updateReloadPreparing)return true;
   try{
     if(a.VildaServiceWorkerClientLifecycle?.canReloadForUpdate?.()!==true)return false;
+    // P-WYSLANIE-POTWIERDZONE: a reload keeps one copy of the account; first let the panels send theirs.
+    if(a.VildaSession?.getUnsentWindows?.().length>1)return false;
     if(!Su_prepareForAppReload())return false;
     a.location.reload();
     return true;

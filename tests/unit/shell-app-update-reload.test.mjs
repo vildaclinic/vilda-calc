@@ -48,6 +48,14 @@ describe('shell owns one synchronous app-update reload', () => {
     expect(p.win.location.reload).toHaveBeenCalledTimes(1);
   });
 
+  it('P-WYSLANIE-POTWIERDZONE: waits while more than one document still has a change to send', () => {
+    const p = readyShell(); let waiting = [{}, {}];
+    p.win.VildaSession = { ...p.win.VildaSession, getUnsentWindows: () => waiting };
+    expect([p.shell.reloadForAppUpdate('controllerchange'), p.shell.isAppUpdateReloadPending(), p.win.location.reload.mock.calls.length]).toEqual([false, false, 0]);
+    waiting = [{}];
+    expect([p.shell.reloadForAppUpdate('watchdog'), p.win.location.reload.mock.calls.length]).toEqual([true, 1]);
+  });
+
   it('an active passive page never flushes a hidden Start fallback', () => {
     const p = readyShell();
     p.shell.navigate('start');

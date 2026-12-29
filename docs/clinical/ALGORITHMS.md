@@ -63570,8 +63570,8 @@ zmienia: zwykły termin wysyłki, bez dołączania synchronizacji do paneli, bez
 dodatkowego okna i ostrzeżenia. Decyduje plan w chwili zmiany. Gdy plan
 potwierdzi się chwilę później, obejmuje też tę zmianę, a gdy się skończy, zapis
 zrobiony w PRO nadal czeka na wysłanie. „Jednostki lab.”, Steroidy i Cukrzyca mają znacznik
-`vilda-sync-on-demand`: dopóki nie dołączą synchronizacji, nie łączą się
-z serwerem, także po to, żeby sprawdzić plan.
+`vilda-sync-on-demand`: łączą się z serwerem tylko w takiej sesji PRO. W innej sesji i bez
+zalogowania mostek odrzuca każde ich zapytanie do serwera, tak jak dotąd reguła strony.
 
 | Sytuacja | Co robi aplikacja |
 |---|---|
@@ -63598,17 +63598,18 @@ z serwerem, także po to, żeby sprawdzić plan.
   czeka w nich zapis.
 - „Wyloguj się mimo to” zawsze kończy sesję.
 - Pytanie przeglądarki zadaje tylko strona główna karty, także za panele. Nie ma go
-  po wyborze w oknie wylogowania, po blokadzie, przy aktualizacji aplikacji
-  i przy przejściu na inną stronę aplikacji.
+  po wyborze w oknie wylogowania i po blokadzie. Gdy czeka jedna strona, nie ma go też
+  przy aktualizacji w powłoce i przy przejściu na inną stronę aplikacji. Gdy czekają
+  co najmniej dwie, przejście pyta, a aktualizacja w powłoce zaczeka na ich wysłanie.
 
 **Granice.** To nie jest pełne zabezpieczenie i nie zastępuje sprawdzenia, że
 zapis dotarł do chmury.
 
 **Pliki.** `vilda_session_bridge.js` (pamięć o zmianie, `hasUnsentChanges`,
-`getUnsentWindows`, `ensureSyncLoaded`, ostrzeżenie `warnBeforeExit`), `vilda_sync_integration.js`
+`getUnsentWindows`, `ensureSyncLoaded`, ostrzeżenie `warnBeforeExit`, `guardServerAccess`), `vilda_sync_integration.js`
 (potwierdzenie i termin wysyłki), `vilda_unsaved_guard.js`
 (`VildaGuardSendSaved`), `vilda_chrome.js` (`Cm_signOut`), `vilda_shell.js`
-(`Su_discardSavedPane`), `vilda_pro_access.js` i `vilda_auth_ui.js` (znacznik strony). `przelicznik-jednostek.html`,
+(`Su_discardSavedPane`). `przelicznik-jednostek.html`,
 `steroidy.html` i `cukrzyca.html` mogą łączyć się z serwerem synchronizacji, tak
 jak pozostałe strony z danymi pacjenta.
 

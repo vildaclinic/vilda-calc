@@ -120,10 +120,14 @@ function noteNavigation(event){
 }
 function noteLink(event){
   var link=event.target?.closest?.("a[href]");
-  if(link&&!event.defaultPrevented&&!link.target&&!link.hasAttribute("download")&&sameAppAddress(link.href))leavingInApp=Date.now();
+  // The menu cancels the click and opens the page itself, so a cancelled click counts too.
+  if(link&&!link.target&&!link.hasAttribute("download")&&sameAppAddress(link.href))leavingInApp=Date.now();
 }
 function warnBeforeExit(event){
-  if(!getUnsentWindows().length||Date.now()-n.__vildaSignOutAccepted<5000||Date.now()-leavingInApp<1000)return;
+  var waiting=getUnsentWindows().length;
+  if(!waiting||Date.now()-n.__vildaSignOutAccepted<5000)return;
+  // The tab keeps one copy, so with two documents waiting even a move inside the application asks.
+  if(waiting===1&&Date.now()-leavingInApp<1000)return;
   try{if(n.VildaShell?.isAppUpdateReloadPending?.()===true)return}catch{}
   event.preventDefault();event.returnValue="";
 }
@@ -137,7 +141,7 @@ function updateExitWarning(){
   n[change]("beforeunload",warnBeforeExit);
   // Older browsers do not announce a navigation, so there a followed link counts.
   if(n.navigation?.addEventListener)n.navigation[change]("navigate",noteNavigation);
-  else n.document[change]("click",noteLink);
+  else n[change]("click",noteLink,true);
 }
 // Tool pages open the vault without the sync modules. In these two modes nothing else can
 // send what such a page saves, so its first change loads them.
@@ -149,6 +153,20 @@ function ensureSyncLoaded(){
     .finally(function(){syncLoading=null});
   return syncLoading;
 }
+// Pages marked vilda-sync-on-demand may connect to the sync server only to send such changes.
+// Every other request to it (a plan check, a sign-in, a trial) fails here as it did before
+// the page's policy named the server, for every account and also with nobody signed in.
+function guardServerAccess(){
+  var send=n.fetch;
+  if(typeof send!=="function"||!n.document?.querySelector?.('meta[name="vilda-sync-on-demand"]'))return;
+  n.fetch=function(input){
+    var host="";
+    try{host=new URL(input?.url||String(input),n.location.href).hostname}catch{}
+    if((host==="sync.vildasync.com"||host==="vilda-sync.maciej-4b9.workers.dev")&&!sendsSessionChanges())return Promise.reject(new TypeError("Failed to fetch"));
+    return send.apply(n,arguments);
+  };
+}
+guardServerAccess();
 function watchUnsent(){
   var vault=n.VildaVault;
   if(!vault||vault===unsentVault||typeof vault.onLock!=="function")return;

@@ -191,6 +191,16 @@ test('konto bez PRO: „Jednostki lab.” nie łączą się z serwerem, nie ma �
   await expectSignedOut(page);
 });
 
+test('samodzielne „Jednostki lab.” bez zalogowania: logowanie z serwera nie rusza, tak jak dotąd', async ({ page, context }, info) => {
+  await server(context, info);
+  const requests = []; page.on('request', request => { if (/vilda-sync|vildasync/.test(new URL(request.url()).host)) requests.push(request.url()); });
+  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+  await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
+  for (const options of [{}, { ephemeral: true }])
+    expect(await page.evaluate(choice => window.VildaVault.initiateQRLogin(choice).then(() => 'kod', () => 'błąd sieci'), options)).toBe('błąd sieci');
+  expect(requests).toEqual([]);
+});
+
 // Przekazanie logowania kodem QR między dwiema przeglądarkami (tylko trasy /v3/transfer).
 function qrRelay() {
   const token = 'A'.repeat(43), state = {};

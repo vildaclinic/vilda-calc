@@ -14,16 +14,16 @@ const magazyn = mapa => ({ key: i => [...mapa.keys()][i] ?? null, get length() {
   getItem: k => mapa.get(k) ?? null, setItem: (k, v) => mapa.set(k, String(v)), removeItem: k => mapa.delete(k) });
 
 // Jedna strona karty przeglądarki. `sesja` to wspólne dla jej stron sessionStorage.
-function strona({ tryb = 'cloud-only', plik = 'app.html', sesja = new Map(), rodzic = null, synchronizacja = true, wlaczona = true, konto = 'konto-A', pro = true, nawigacja = false } = {}) {
+function strona({ tryb = 'cloud-only', plik = 'app.html', sesja = new Map(), rodzic = null, synchronizacja = true, wlaczona = true, konto = 'konto-A', pro = true, nawigacja = false, epoka = false, znacznik = false, pozniejSejf = false } = {}) {
   const nasluchy = {}, zdarzenia = new EventTarget(), doc = new EventTarget(), lokalne = new Map(wlaczona ? [['vilda-sync-enabled-v1', 'true']] : []);
-  const stan = { konto: null, sesja: 0, pro }, nawigacje = new EventTarget();
+  const stan = { konto: null, sesja: 0, pro, odnawia: false, tryb: 'legacy' }, nawigacje = new EventTarget();
   const on = nazwa => fn => { (nasluchy[nazwa] ||= []).push(fn); };
   const emituj = (nazwa, zdarzenie) => (nasluchy[nazwa] || []).forEach(fn => fn(zdarzenie));
   const vault = {
     getCurrentUser: () => stan.konto ? { userId: stan.konto } : null, isUnlocked: () => !!stan.konto,
     isCloudOnlyMode: () => tryb === 'cloud-only', isEphemeralMode: () => tryb === 'ephemeral', isCloudOnlyAdapterActive: () => false,
-    canWarmStartCloudOnly: async () => true, epochSyncRequired: () => false,
-    selectPatientClinicalRoute: () => ({ mode: 'legacy', writeAvailable: false }), preparePatientClinicalRoute: async () => ({ mode: 'legacy' }),
+    canWarmStartCloudOnly: async () => true, epochSyncRequired: () => epoka,
+    selectPatientClinicalRoute: () => ({ mode: stan.tryb, writeAvailable: false }), preparePatientClinicalRoute: async () => ({ mode: 'legacy' }),
     captureSyncOperationSession: () => stan.sesja, assertSyncOperationSession: s => { if (s !== stan.sesja) throw Error('session'); return true; },
     onPatientSaved: on('saved'), onPatientDeleted: on('deleted'), onPatientNoteChanged: on('note'), onNoteChanged: on('library'),
     onPatientListChanged: on('list'), onUnlock: on('unlock'), onLock: on('lock'),
@@ -47,7 +47,10 @@ function strona({ tryb = 'cloud-only', plik = 'app.html', sesja = new Map(), rod
     setTimeout, clearTimeout, setInterval, clearInterval, CustomEvent,
     addEventListener: zdarzenia.addEventListener.bind(zdarzenia), removeEventListener: zdarzenia.removeEventListener.bind(zdarzenia),
   };
-  win.VildaProAccess = { hasAccess: () => stan.pro, isRenewing: () => false };
+  win.VildaProAccess = { hasAccess: () => stan.pro, isRenewing: () => stan.odnawia };
+  const siec = win.fetch = vi.fn(async () => 'odpowiedź');
+  if (znacznik) doc.querySelector = wybor => wybor === 'meta[name="vilda-sync-on-demand"]' ? {} : null;
+  if (pozniejSejf) win.VildaVault = null;
   if (nawigacja) win.navigation = nawigacje;
   win.parent = rodzic || win; win.top = rodzic || win; win.self = win.window = win;
   if (synchronizacja) win.VildaSync = VildaSync;
@@ -56,10 +59,11 @@ function strona({ tryb = 'cloud-only', plik = 'app.html', sesja = new Map(), rod
   const odblokuj = () => { stan.konto = konto; stan.sesja++; emituj('unlock', {}); };
   odblokuj();
   const dolacz = () => { win.VildaSync = VildaSync; loadBrowserScript('vilda_sync_integration.js', win); };
-  return { win, sesja, serwer, emituj, vault, odblokuj, VildaSync, dolacz,
+  return { win, stan, siec, sesja, serwer, emituj, vault, odblokuj, VildaSync, dolacz,
     ustawPlan: wartosc => { stan.pro = wartosc; doc.dispatchEvent(new Event('vildaProAccessChanged')); },
     // Zamknięcie albo odświeżenie karty: czy przeglądarka zapyta „Opuścić stronę?”.
     zamknij: () => !zdarzenia.dispatchEvent(new Event('beforeunload', { cancelable: true })),
+    kliknij: zdarzenie => zdarzenia.dispatchEvent(zdarzenie),
     przejdz: (url, reszta = {}) => nawigacje.dispatchEvent(Object.assign(new Event('navigate'), { navigationType: 'push', destination: { url, sameDocument: false }, ...reszta })),
     zablokuj: () => { stan.konto = null; stan.sesja++; emituj('lock'); },
     czeka: () => win.VildaSession.hasUnsentChanges(), slady: () => [...sesja.keys()].filter(k => k.startsWith(PREFIX)) };
@@ -221,11 +225,22 @@ describe('konto bez PRO działa jak dotąd', () => {
     s.win.VildaProAccess = undefined; s.emituj('saved', {}); expect(s.czeka()).toBe(false);
     s.win.VildaProAccess = { hasAccess() { throw Error('plan'); } }; expect(s.czeka()).toBe(false);
   });
-  it('strony otwierające połączenie z serwerem mają znacznik, który bez PRO wstrzymuje pytanie serwera o plan', () => {
-    for (const plik of ['przelicznik-jednostek.html', 'steroidy.html', 'cukrzyca.html'])
-      expect(readFileSync(new URL('../../' + plik, import.meta.url), 'utf8'), plik).toContain('<meta name="vilda-sync-on-demand" content="pro">');
-    for (const plik of ['vilda_pro_access.js', 'vilda_auth_ui.js'])
-      expect(readFileSync(new URL('../../' + plik, import.meta.url), 'utf8'), plik).toContain('meta[name="vilda-sync-on-demand"]');
+  it('trzy strony narzędzi łączą się z serwerem tylko po to, żeby wysłać zmiany konta PRO z tej sesji', async () => {
+    for (const plik of ['przelicznik-jednostek.html', 'steroidy.html', 'cukrzyca.html']) {
+      const html = readFileSync(new URL('../../' + plik, import.meta.url), 'utf8');
+      expect(html, plik).toContain('<meta name="vilda-sync-on-demand" content="pro">');
+      expect(html.indexOf('vilda-sync-on-demand'), plik).toBeLessThan(html.indexOf('vilda_session_bridge.js'));
+    }
+    const serwery = ['https://sync.vildasync.com/v3/transfer', 'https://vilda-sync.maciej-4b9.workers.dev/v1/slots/a/entitlement'];
+    const wolno = async s => Promise.all([...serwery, { url: serwery[0] }].map(adres => s.win.fetch(adres).then(() => true, blad => blad instanceof TypeError ? false : blad)));
+    const opcje = { znacznik: true, synchronizacja: false };
+    expect(await wolno(strona({ ...opcje, pro: false }))).toEqual([false, false, false]);
+    expect(await wolno(strona({ ...opcje, tryb: 'local' }))).toEqual([false, false, false]);
+    const pro = strona(opcje); expect(await wolno(pro)).toEqual([true, true, true]);
+    pro.zablokuj(); expect(await wolno(pro)).toEqual([false, false, false]);
+    // Pozostałe adresy i strony bez znacznika działają bez zmian.
+    const free = strona({ ...opcje, pro: false }); expect(await free.win.fetch('dane.json', { a: 1 })).toBe('odpowiedź'); expect(free.siec).toHaveBeenCalledWith('dane.json', { a: 1 });
+    expect(await wolno(strona({ pro: false }))).toEqual([true, true, true]);
   });
 });
 
@@ -240,6 +255,43 @@ describe('zmiana planu w trakcie sesji', () => {
     s.ustawPlan(false); expect([s.czeka(), s.zamknij()]).toEqual([true, true]);
     s.serwer.mockResolvedValue({ action: 'uploaded' }); await s.VildaSync.syncPush(); expect([s.czeka(), s.slady()]).toEqual([false, []]);
     s.emituj('saved', {}); expect([s.czeka(), s.slady(), s.zamknij()]).toEqual([false, [], false]);
+  });
+});
+
+describe('wznowienie wysyłki po odmowie i ograniczeniu serwera', () => {
+  it.each([['V3', false], ['V4', true]])('„Zaloguj jednorazowo”, konto %s: odmowa po wygaśnięciu planu, a po powrocie PRO zapis wychodzi sam', async (_, epoka) => {
+    const s = strona({ tryb: 'ephemeral', wlaczona: false, epoka }); await tick(100);
+    s.serwer.mockImplementation(async () => { const blad = Object.assign(Error('402'), { code: 'PRO_REQUIRED', httpStatus: 402 });
+      s.ustawPlan(false); s.win.VildaSyncIntegration.warnCloudPublicationRefused(); s.emituj('error', { operation: 'push', error: blad }); throw blad; });
+    s.emituj('saved', {}); await tick(4000);
+    expect([s.serwer.mock.calls.length, s.czeka(), s.win.VildaSyncIntegration.automaticPublicationPaused()]).toEqual([1, true, true]);
+    s.serwer.mockReset(); s.serwer.mockResolvedValue({ action: 'uploaded' }); s.ustawPlan(true); await tick(4000);
+    expect([s.serwer.mock.calls.length, s.czeka()]).toEqual([1, false]);
+  });
+  it('pobranie odrzucone przez limit zapytań nie zatrzymuje czekającej wysyłki na stałe', async () => {
+    const s = strona(); await tick(100); s.emituj('saved', {}); await tick(500);
+    s.emituj('error', { operation: 'pull', error: Object.assign(Error('429'), { code: 'RATE_LIMITED', httpStatus: 429 }) });
+    await tick(5000); expect([s.serwer.mock.calls.length, s.czeka()]).toEqual([0, true]);
+    await tick(90_000); await s.VildaSync.syncPull(); await tick(3000);
+    expect([s.serwer.mock.calls.length, s.czeka()]).toEqual([1, false]);
+  });
+  it.each([['V3', false], ['V4', true]])('konto %s: zapis wysłany już przez sejf nie wychodzi drugi raz', async (_, epoka) => {
+    const s = strona({ tryb: 'ephemeral', wlaczona: false, epoka }); await tick(100); s.emituj('saved', {}); await s.VildaSync.syncPush();
+    await tick(10_000); expect([s.serwer.mock.calls.length, s.czeka()]).toEqual([1, false]);
+    s.emituj('saved', {}); await tick(4000); expect(s.serwer).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('start strony i stan planu', () => {
+  it.each(['DOMContentLoaded', 'vilda:auth-loaded'])('sejf wczytany po mostku jest obserwowany od zdarzenia %s', async zdarzenie => {
+    const s = strona({ pozniejSejf: true }); s.win.VildaVault = s.vault;
+    s.win.document.dispatchEvent(new Event(zdarzenie)); s.emituj('saved', {}); expect(s.czeka()).toBe(true);
+  });
+  it('odnawianie planu nie przerywa ochrony', async () => {
+    const s = strona({ pro: false }); await tick(100); s.stan.odnawia = true; s.emituj('saved', {}); expect([s.czeka(), s.slady().length]).toEqual([true, 1]);
+  });
+  it('chroniony obszar roboczy ma własne potwierdzanie', async () => {
+    const s = strona(); await tick(100); s.stan.tryb = 'protected-workspace'; s.emituj('saved', {}); expect(s.czeka()).toBe(false);
   });
 });
 
@@ -278,6 +330,17 @@ describe('ostrzeżenie przeglądarki przy zamykaniu lub odświeżaniu', () => {
     s.przejdz('https://aplikacja.test/index.html#x', { destination: { url: 'https://aplikacja.test/index.html#x', sameDocument: true } }); expect(s.zamknij()).toBe(true);
     s.przejdz('https://aplikacja.test/terminarz.html'); await tick(1500); expect(s.zamknij()).toBe(true);
   });
+});
+
+it('przy dwóch czekających stronach pyta także przejście w aplikacji; starsza przeglądarka rozpoznaje przejście po kliknięciu menu', async () => {
+  const glowna = strona({ nawigacja: true }), panel = strona({ sesja: glowna.sesja, plik: 'terminarz.html', rodzic: glowna.win });
+  glowna.win.VildaShell = {}; glowna.win.document.querySelectorAll = () => [{ contentWindow: panel.win }]; await tick(100);
+  panel.emituj('saved', {}); glowna.przejdz('https://aplikacja.test/instrukcja.html'); expect(glowna.zamknij()).toBe(false);
+  glowna.emituj('saved', {}); glowna.przejdz('https://aplikacja.test/instrukcja.html'); expect(glowna.zamknij()).toBe(true);
+  const starsza = strona(); await tick(100); starsza.serwer.mockRejectedValue(Error('offline')); starsza.emituj('saved', {}); expect(starsza.zamknij()).toBe(true);
+  const klik = href => { const e = new Event('click', { cancelable: true }); Object.defineProperty(e, 'target', { value: { closest: () => ({ href, target: '', hasAttribute: () => false }) } }); e.preventDefault(); starsza.kliknij(e); };
+  klik('https://inna.test/'); expect(starsza.zamknij()).toBe(true);
+  klik('https://aplikacja.test/terminarz.html'); expect(starsza.zamknij()).toBe(false);
 });
 
 // Strażnik wylogowania: strona główna i panele z własnym stanem zapisu.
