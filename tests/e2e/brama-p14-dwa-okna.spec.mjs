@@ -276,11 +276,13 @@ test('konto Free: ten sam pomiar poprawiony w obu oknach – bez pytania, zostaj
   expect((await glowa(start, id)).wzrastanie).toEqual([[150, 155, 45, null]]);
 });
 
-// O pomiar usunięty w drugim oknie okno nie pyta, także w PRO: zostaje z formularza, jak przed P-BRAMA-DWA-OKNA.
-test('Gabinet: pomiar usunięty w Karcie w drugim oknie – bez pytania, zostaje w zapisie jak dotąd', async ({ page, context }) => {
+// O pomiar usunięty w drugim oknie okno pyta w PRO (P-SLAD-USUNIECIA). „Przyjmij dane z bazy” sprawdza slad-usuniecia-dwa-okna.spec.mjs.
+test('Gabinet: pomiar usunięty w Karcie w drugim oknie – pytanie, „Zapisz to, co w formularzu” zostawia pomiar', async ({ page, context }) => {
   const { start, id, visitId, okno } = await nowaWizyta(page, Z_DNIEM);
   await wDrugimOknie(page, context, start, usunWKarcie(id));
   await zapisz(page);
+  await expect(okno).toContainText('usunięty gdzie indziej: wiek 12 lat 6 mies., wzrost 155 cm, masa 43 kg');
+  await wybierz(okno, 'Zapisz to, co w formularzu');
   const pomiar = [150, 155, 43, '2025-12-17'];
   expect(await zapisana(start, id, visitId, 0)).toEqual({ wzrastanie: [pomiar, OSTATNI], spozycie: [pomiar] });
   await expect(okno).toHaveCount(0);
