@@ -103,7 +103,7 @@ html.vilda-patient-database-open:not(.vilda-embedded) body > .desktop-layout > .
 }
 
 .vilda-auth-logo {
-  max-width: 180px;
+  max-width: 92px;
   width: 100%;
   height: auto;
   border-radius: var(--radius-14);
@@ -1496,7 +1496,7 @@ select.vilda-auth-input {
     padding: 32px var(--space-18px) 28px
   }
   .vilda-auth-logo {
-    max-width: 140px
+    max-width: 76px
   }
   .vilda-auth-brand-name {
     font-size: 19px
