@@ -61,6 +61,9 @@ async function przejdz(page, adres) {
   await page.evaluate(cel => { window.location.href = cel; }, adres);
   await page.waitForURL(url => url.pathname === adres.replace(/[?#].*$/, ''));
   await gotowe(page);
+  // Strona opuszczona zaraz po wczytaniu kończy rozruch już w pamięci i Chromium czasem ją usuwa. Pomiar w CI na
+  // Notatniku: wyjście od razu 14 z 288 stron usuniętych, po tej przerwie 0 z 288.
+  await page.waitForTimeout(2000);
 }
 // Ekran logowania pokazuje się dopiero po ponownym wczytaniu strony; w CI trwało to ponad 4 s.
 const pytanieOKonto = page => expect(page.getByText('Kto się loguje?')).toBeVisible({ timeout: 20_000 });
@@ -89,9 +92,9 @@ async function ekranLogowania(page) {
   expect(stan).toEqual({ sesja: null, otwarte: 0 });
   for (const frame of page.frames()) expect(await frame.locator('body').innerText()).not.toMatch(DANE_A);
 }
-// Po zapisie pacjenta aplikacja robi z opóźnieniem automatyczną kopię konta, a przy opuszczaniu strony robi ją od razu.
-// Na obciążonym komputerze ta praca kończyła się dopiero po odłożeniu strony do pamięci i Chromium usuwało ją z powodem
-// JavaScriptExecution. Test dotyczy strony, która w pamięci została, więc wychodzi z niej dopiero po zapisaniu kopii.
+// Chromium usuwa z pamięci stronę, w której po odłożeniu wykonał się jeszcze kod (JavaScriptExecution). Na obciążonym
+// komputerze robiła to automatyczna kopia konta: powłoka zaczyna oczekującą kopię przy opuszczaniu strony. Oba zapisy
+// w kontoA() idą jeden po drugim, więc kopia jest jedna; test wychodzi ze strony dopiero po jej zapisaniu.
 async function kopiaGotowa(frame) {
   await expect.poll(() => frame.evaluate(async () => {
     const stan = await window.VildaFileExport.getAutoBackupStatus();
