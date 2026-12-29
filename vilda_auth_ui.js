@@ -3752,10 +3752,11 @@ function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captu
     return stare.length ? e("div", { class: "vilda-ob-dz" }, stare) : null;
   }
   var box = e("div", { class: "vilda-ob-dz" });
-  var biezacy = null, zolta = null, odczyt = 0, wymuszony = false;
+  var biezacy = null, zolta = null, odczyt = 0, wymuszony = false, sekcja = null;
+  var gabinet = !!karta && karta.prezentacja === "gabinet";
   if (i.VildaOtyloscKartaUI) {
     try {
-      zolta = i.VildaOtyloscKartaUI.linia({ patientId: t, prezentacja: karta && karta.prezentacja === "gabinet" ? "gabinet" : "okno", vault: jt });
+      zolta = i.VildaOtyloscKartaUI.linia({ patientId: t, prezentacja: gabinet ? "gabinet" : "okno", vault: jt });
     } catch (x) { Ot("karta otylosc linia", x); }
   }
   // Wszystko, z czego powstaje rysunek: takie same dane nie przebudowują karty (zapis wpisu sam wywołuje kilka zdarzeń).
@@ -3766,12 +3767,14 @@ function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captu
     narysowane = dane();
     while (box.firstChild) box.removeChild(box.firstChild);
     var wy = { podsumowanie: {}, panel: {}, notatki: {}, sekcja: {} }, ko = Ko_jest(stan.punkty);
-    var sekcja = null;
+    sekcja = null;
     if (Ui && typeof Ui.sekcja == "function") {
       try {
         sekcja = Ui.sekcja({
           patientId: t, stan: stan, urodzenieISO: (m && m.dobISO) || "", nazwa: (s && s.name) || "", migawka: migawka, homeContext: homeContext, captureNavigation: captureNavigation,
-          onZmiana: function () { odswiez(true); }, onRysuj: function () { rysuj(biezacy); },
+          prezentacja: gabinet ? "gabinet" : "okno", captureVisitBinding: karta && karta.captureVisitBinding,
+          // Nowy wpis widać od razu: karta przechodzi na „Wpisy”.
+          onZmiana: function (o) { if (o && o.nowy) (gabinet ? Ko_widokiGabinetu : Ko_widoki)[t] = "wpisy"; odswiez(true); }, onRysuj: function () { rysuj(biezacy); },
           uklad: ko ? "karta" : void 0, wyjscie: ko ? wy.sekcja : void 0, ocenaPoWpisie: function (x) { return Ob_dzPoWpisie(stan, x); }
         });
       } catch (x) { Ot("karta dziennik sekcja", x); }
@@ -3811,7 +3814,13 @@ function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captu
   rysuj(Dz.zloz(Array.isArray(notatki) ? notatki : [], migawka));
   if (!box.firstChild) return null;
   box.vildaOtylosc = { // dla VildaKartaOtylosci
-    przerysuj: function () { if (zolta) zolta.pokaz(); },
+    przerysuj: function (wRysunku) {
+      if (zolta) zolta.pokaz();
+      if (!sekcja || !Ui || typeof Ui.poZmianieWizyty != "function" || !Ui.poZmianieWizyty(sekcja)) return;
+      wymuszony = true; // odłożony rysunek zrobi najbliższe odswiez()
+      var rysunek = function () { wymuszony = false; rysuj(biezacy); };
+      if (typeof wRysunku != "function") rysunek(); else wRysunku(rysunek);
+    },
     odswiez: function (wRysunku) { return odswiez(false, wRysunku); }
   };
   if (zolta) zolta.odczytaj();
@@ -3821,7 +3830,7 @@ function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captu
     wizyty (bez czytania sejfu); odswiez — mogły się zmienić wpisy albo zapis wizyty: bez zmiany danych nic nie rysuje. */
 i.VildaKartaOtylosci = Object.freeze({
   wersja: 1,
-  przerysuj: function (box) { var k = box && box.vildaOtylosc; if (k) k.przerysuj(); return !!k; },
+  przerysuj: function (box, wRysunku) { var k = box && box.vildaOtylosc; if (k) k.przerysuj(wRysunku); return !!k; },
   odswiez: function (box, wRysunku) { var k = box && box.vildaOtylosc; return k ? k.odswiez(wRysunku) : Promise.resolve(false); }
 });
 /* P-POSTEPY-DZIENNIK (decyzja właściciela 2026-11-19: „Postępy i lista pacjentów z dziennika”): zakładka „Postępy”
@@ -9263,7 +9272,7 @@ function vildaRetireRestoredPage(){
   else i.location.reload();
   return true;
 }
-async function Ei(){if(Ni)return;try{if(Ni=!0,!jt()||!Ya()){ma("boot: brak VildaVault/VildaCrypto, pomijam UI.");return}try{const a=jt();typeof a.setIdleConfigProvider=="function"&&a.setIdleConfigProvider(Ba)}catch{}Xi();Bkr_sluchaj();UiIntentBindSync();try{jt().onLock(function(a){UiIntentBoundary("lock");GdAnulujRender(),Ji(),Ro();var n=dn;dn=null;try{qa("on-lock")}catch{}try{vildaEndTabSession(a)}catch{}try{(a==="manual"||a==="user-removed"||a==="user-removed-elsewhere")&&n&&i.VildaProAccess&&typeof i.VildaProAccess.invalidateCache=="function"&&i.VildaProAccess.invalidateCache(n)}catch{}try{i.VildaProUi&&typeof i.VildaProUi.refresh=="function"&&i.VildaProUi.refresh()}catch{}if(vildaPageRetired)return;if(Vn()){Gn();return}if(a!=="user-removed"){try{if(a==="manual"||a==="idle"){var r=i.location;if(vildaShellHostDocument()){vildaReloadShellAtStart(r);return}if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}}catch{}me(a==="user-removed-elsewhere"?"Konto zosta\u0142o usuni\u0119te z tej przegl\u0105darki.":void 0)}}),jt().onUnlock(function(a){UiIntentBoundary(a);if(dn=a&&a.userId?a.userId:null,Gn(),a&&a.trigger==="restore")try{(Rt&&Rt.style.display!=="none"&&Rt.style.display!==""||Rt&&i.getComputedStyle(Rt).display!=="none")&&$t()}catch{}try{var n=i.VildaProAccess&&typeof i.VildaProAccess.hasAccess=="function"&&i.VildaProAccess.hasAccess();if(i.VildaProUi&&typeof i.VildaProUi.refresh=="function"&&(n||!i.VildaProAccess)&&i.VildaProUi.refresh(),n&&i.document){var r=typeof i.VildaProAccess.getSnapshot=="function"?i.VildaProAccess.getSnapshot():null;i.document.dispatchEvent(new CustomEvent("vildaProAccessChanged",{bubbles:!1,detail:{plan:r&&r.plan||"pro",validUntil:r&&r.validUntil||null}}))}}catch{}Ja(),Vn()&&(i[ha]=!1,Kn(!1)),qi(),je(),Grb();var o=a&&a.trigger||null,l;if(o)l=o==="restore";else{var d=null;try{d=i.sessionStorage&&i.sessionStorage.getItem("sharedUserData")||i.localStorage&&i.localStorage.getItem("sharedUserData")}catch{}l=!!(d&&d!=="null"&&d.length>10)}if(!l){qa("fresh-login");try{var c=i.VildaProAccess,s=jt(),p=Date.now(),u=dn,h=Rn.userId!==u||p-Rn.at>3e4;c&&!c.hasAccess()&&s&&typeof s.isUnlocked=="function"&&s.isUnlocked()&&typeof s.getSyncMaterial=="function"&&h&&Gsz_serwer()&&(Rn={userId:u,at:p},async function(){try{var v=0;try{v=parseInt(localStorage.getItem("vilda-sync-rl-until-v1")||"0",10)||0}catch{}var m=v-Date.now();m>0&&await new Promise(function(F){setTimeout(F,m+1200)});var y=await s.getSyncMaterial(),x=(i.VILDA_SYNC_WORKER_URL||"https://vilda-sync.maciej-4b9.workers.dev").replace(/\/$/,""),k=await fetch(x+"/v1/slots/"+y.slotId+"/trial",{method:"GET",headers:{Authorization:"Bearer "+y.authToken}});if(k.ok){var w;try{w=await k.json()}catch{return}if(w&&w.plan==="pro"&&w.validUntil){var W=i.VildaProAccess;if(W&&typeof W.setPlan=="function"){W.setPlan(w.plan,w.validUntil,w.activatedAt||null);try{i.VildaProUi&&typeof i.VildaProUi.refresh=="function"&&i.VildaProUi.refresh(),Ja()}catch{}}}}}catch{}}())}catch{}}});try{const a=jt();typeof a.onCredentialChanged=="function"&&a.onCredentialChanged(function(n){UiIntentBoundary("credential");const r=n&&n.action?String(n.action):"";r==="password-changed-remotely"?Gr9(n&&n.updatedAtISO?n.updatedAtISO:null):(r==="password-changed"||r==="password-reset")&&Gr8()})}catch(a){Ot("boot: onCredentialChanged",a)}}catch(a){Ot("boot: listenery",a)}try{typeof i.addEventListener=="function"&&i.addEventListener("vilda:user-state-cleared",function(){try{i.localStorage&&i.localStorage.removeItem("_vildaSnapRestore")}catch{}})}catch{}// Capture cleanup need before restore consumes a cloud/expired session.
+async function Ei(){if(Ni)return;try{if(Ni=!0,!jt()||!Ya()){ma("boot: brak VildaVault/VildaCrypto, pomijam UI.");return}try{const a=jt();typeof a.setIdleConfigProvider=="function"&&a.setIdleConfigProvider(Ba)}catch{}Xi();Bkr_sluchaj();UiIntentBindSync();try{jt().onLock(function(a){UiIntentBoundary("lock");GdAnulujRender(),Ji(),Ro();var n=dn;dn=null;try{qa("on-lock")}catch{}try{vildaEndTabSession(a)}catch{}try{(a==="manual"||a==="user-removed"||a==="user-removed-elsewhere")&&n&&i.VildaProAccess&&typeof i.VildaProAccess.invalidateCache=="function"&&i.VildaProAccess.invalidateCache(n)}catch{}try{i.VildaProUi&&typeof i.VildaProUi.refresh=="function"&&i.VildaProUi.refresh()}catch{}if(vildaPageRetired)return;if(Vn()){Gn();return}if(a!=="user-removed"){try{if(a==="manual"||a==="idle"){var r=i.location;if(vildaShellHostDocument()){vildaReloadShellAtStart(r);return}if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}}catch{}me(a==="user-removed-elsewhere"?"Konto zosta\u0142o usuni\u0119te z tej przegl\u0105darki.":void 0)}}),jt().onUnlock(function(a){UiIntentBoundary(a);if(dn=a&&a.userId?a.userId:null,Gn(),a&&a.trigger==="restore")try{(Rt&&Rt.style.display!=="none"&&Rt.style.display!==""||Rt&&i.getComputedStyle(Rt).display!=="none")&&$t()}catch{}try{var n=i.VildaProAccess&&typeof i.VildaProAccess.hasAccess=="function"&&i.VildaProAccess.hasAccess();if(i.VildaProUi&&typeof i.VildaProUi.refresh=="function"&&(n||!i.VildaProAccess)&&i.VildaProUi.refresh(),n&&i.document){var r=typeof i.VildaProAccess.getSnapshot=="function"?i.VildaProAccess.getSnapshot():null;i.document.dispatchEvent(new CustomEvent("vildaProAccessChanged",{bubbles:!1,detail:{plan:r&&r.plan||"pro",validUntil:r&&r.validUntil||null}}))}}catch{}Ja(),Vn()&&(i[ha]=!1,Kn(!1)),qi(),je(),Grb();var o=a&&a.trigger||null,l;if(o)l=o==="restore";else{var d=null;try{d=i.sessionStorage&&i.sessionStorage.getItem("sharedUserData")||i.localStorage&&i.localStorage.getItem("sharedUserData")}catch{}l=!!(d&&d!=="null"&&d.length>10)}if(!l){qa("fresh-login");try{var c=i.VildaProAccess,s=jt(),p=Date.now(),u=dn,h=Rn.userId!==u||p-Rn.at>3e4;c&&!c.hasAccess()&&s&&typeof s.isUnlocked=="function"&&s.isUnlocked()&&typeof s.getSyncMaterial=="function"&&h&&Gsz_serwer()&&(Rn={userId:u,at:p},async function(){try{var v=0;try{v=parseInt(localStorage.getItem("vilda-sync-rl-until-v1")||"0",10)||0}catch{}var m=v-Date.now();m>0&&await new Promise(function(F){setTimeout(F,m+1200)});var y=await s.getSyncMaterial(),x=(i.VILDA_SYNC_WORKER_URL||"https://vilda-sync.maciej-4b9.workers.dev").replace(/\/$/,""),k=await fetch(x+"/v1/slots/"+y.slotId+"/trial",{method:"GET",headers:{Authorization:"Bearer "+y.authToken}});if(k.ok){var w;try{w=await k.json()}catch{return}if(w&&w.plan==="pro"&&w.validUntil&&s.isUnlocked()&&s.getCurrentUser()?.userId===u){var W=i.VildaProAccess;if(W&&typeof W.setPlan=="function"){W.setPlan(w.plan,w.validUntil,w.activatedAt||null);try{i.VildaProUi&&typeof i.VildaProUi.refresh=="function"&&i.VildaProUi.refresh(),Ja()}catch{}}}}}catch{}}())}catch{}}});try{const a=jt();typeof a.onCredentialChanged=="function"&&a.onCredentialChanged(function(n){UiIntentBoundary("credential");const r=n&&n.action?String(n.action):"";r==="password-changed-remotely"?Gr9(n&&n.updatedAtISO?n.updatedAtISO:null):(r==="password-changed"||r==="password-reset")&&Gr8()})}catch(a){Ot("boot: onCredentialChanged",a)}}catch(a){Ot("boot: listenery",a)}try{typeof i.addEventListener=="function"&&i.addEventListener("vilda:user-state-cleared",function(){try{i.localStorage&&i.localStorage.removeItem("_vildaSnapRestore")}catch{}})}catch{}// Capture cleanup need before restore consumes a cloud/expired session.
 // Empty private startup must not clear the form just because a key expired.
 let authNeedsCleanup=false;
 try{
@@ -9758,5 +9767,5 @@ zs.notePresentationVersion = 1;
 zs.loadICD10Picker = Kr_picker;
 zs.loadICD10Catalogue = Kr_katalog;
 i.__vildaLabTrend=Object.freeze({render:Nl,assessments:Lh3TrendAssessments,parseNorm:Dl,formatAge:eo,loadConverter:ja});/* P-NOWE-WEJSCIE: ekrany rysuje vilda_wejscie.js (za wylacznikiem), dzialania zostaja tutaj. */
-i.VildaWejscie?.podlacz?.({pokaz:Zt,baner:Buk_baner,start:function(){return me()},kreator:function(){mn()},inneUrzadzenie:function(){Re()},wejdzJakoGosc:function(){Aa(!0);$t()},krok4:Yn,zakoncz:function(){$t();je()},sejf:jt});
+i.VildaWejscie?.podlacz?.({pokaz:Zt,baner:Buk_baner,start:function(){return me()},kreator:function(){mn()},inneUrzadzenie:function(){Re()},wejdzJakoGosc:function(){Aa(!0);$t()},krok4:Yn,zakoncz:function(){$t();je()},zamknij:function(){$t()},sejf:jt});
 if(i.VildaAuthUI=zs,us(),i.document)if(i.document.readyState==="loading")i.document.addEventListener("DOMContentLoaded",function(){Ei();try{Ii()}catch{}try{Wr()}catch{}try{Gh3()}catch{}},{once:!0});else{try{Ei()}catch(t){Ot("autostart boot",t)}try{Ii()}catch{}try{Wr()}catch{}try{Gh3()}catch{}}})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:null);

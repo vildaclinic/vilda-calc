@@ -7537,11 +7537,11 @@ oznaczony wpis w szczegółach wizyty na surowo; danych nie zmienia.
 Opis działania i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-LISTY. Czytelne źródła:
 
 - `vilda_otylosc_karta_ui.js` (nowy, `window.VildaOtyloscKartaUI`) — `linia` (odczyt zapisów i tekst linii w karcie), `stanWizyty` (czy karta
-  działa w otwartej wizycie; użyje go PR C), `dataWizyty`. Ładuje go osiem stron zaraz po `vilda_cykle_leczenia.js`; w service workerze ma wpis precache
+  działa w otwartej wizycie), `dataWizyty`. Ładuje go osiem stron zaraz po `vilda_cykle_leczenia.js`; w service workerze ma wpis precache
   i jedzie w paczce wizyt (`tools/build-visit-ui-precache.mjs`);
 - `vilda_cykle_leczenia.js` — `listaDoZapisu`, `listaWyjsciowa`, `lustro`, `lekZListy`, `faktyList`, `zgodneListy`, `wlasciwa`, `trescLinii`,
   `ustawListe` i przełącznik `LISTA_WIZYTY_Z_DZIENNIKA`;
-- `vilda_home_encounter.js` — lista przy otwarciu, F5 i zapisie wizyty, szybka ścieżka, `applyObesityEntry` (użyje go PR C);
+- `vilda_home_encounter.js` — lista przy otwarciu, F5 i zapisie wizyty, szybka ścieżka, `applyObesityEntry` (wpis z Karty na listę w formularzu);
 - `vilda_patient_treatment_ui.js` — odświeżanie karty otyłości i ogłoszenie linii czytnikowi ekranu
   (stały, pusty element `role="status"` w sekcji; zmienia się w nim tylko tekst).
 
@@ -7551,6 +7551,26 @@ jej odświeżenie rysuje kartę tylko przy innych danych. `Ko_karta` wstawia lin
 `odswiez(box)` po zmianie danych. `vilda_auth_ui.css`: `.vdo-listy` (tło `#fff7e4`, ramka `#e3bd6d`).
 
 **Granice.** Sejf, manifest natywny, eksport, import i monitor DocPro bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
+`node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
+
+## „+ Kontynuacja” z pomiarem wizyty (P-OTYLOSC-KONTYNUACJA, etap 4, PR C, 2026-12-29)
+
+Reguły i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-KONTYNUACJA; ustalenia i teksty: `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Etap 4”. Bez nowego
+pliku ładowanego przez strony. Czytelne źródła:
+
+- `vilda_cykle_leczenia.js` — `wpisDoPodpowiedzi`, `pomiarWizytyWpisu`, `wpisZPomiaremWizyty`, `tylkoDoOdczytu`, `kartyWizyt`; okno wpisu, „Usuń”,
+  „Cofnij”, „Przywróć” i kolejność zapisu (`zapiszWpis`): wizyta, świeży odczyt dziennika, wpis, lista w formularzu, komunikat;
+- `vilda_otylosc_karta_ui.js` — `wolno` (kto i gdzie zmienia wpis), pomiar otwartej wizyty, „Skąd pomiar”, teksty okna, ostrzeżenie, komunikat,
+  znacznik dodanego wpisu w `sessionStorage` (`vildaOtyloscDodanyWpis`, same identyfikatory), `naCzasZapisu` i `zapisBezOkna`;
+- `vilda_home_encounter.js` (`submitVisit`) i `vilda_home_gabinet.js` (`requestPatientClose`) — „Zakończ wizytę”, „Zapisz zmiany” i „Zamknij
+  kartę” czekają na zapis wpisu bez okna (`zapisBezOkna`);
+- `vilda_patient_treatment_ui.js` — ostrzeżenie odświeżane po zmianie masy i wzrostu w Analizie; ogłoszenie komunikatu po dodaniu wpisu;
+- `vilda_unsaved_guard.js` — zdanie „Dodany wpis leczenia otyłości zostanie.”;
+- `vilda_auth_ui.css` — `.vdo-skad-pomiar`, `.vdo-znak-ta`, żółte ostrzeżenie.
+
+**`vilda_auth_ui.js`, zmiana w miejscu.** `Ob_dz` przekazuje sekcji `prezentacja` i `captureVisitBinding`, a po dodaniu wpisu otwiera widok „Wpisy”.
+
+**Granice.** Sejf, manifest natywny, eksport, import, monitor DocPro i `vilda_otylosc_wpisy.js` bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
 `node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
 
 ## Opisy klucza odzyskiwania i informacja o kopii konta (P-KLUCZ-OPISY, 2026-12-28)
