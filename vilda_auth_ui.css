@@ -2808,7 +2808,8 @@ body.vilda-modal-alert-open #scrollTopBtn {
 }
 
 /* P-OTYLOSC-PRZYWROC (makieta K4): nieaktywne „Przywróć” nie reaguje na najechanie; wyszarza je ogólna reguła button:disabled. */
-.vdo .vdo-btn:disabled {
+.vdo .vdo-btn:disabled,
+.vdo-zewn .vdo-btn:disabled {
   pointer-events: none;
 }
 
@@ -2888,7 +2889,7 @@ body.vilda-modal-alert-open #scrollTopBtn {
   color: var(--text-strong);
 }
 
-/* P-OTYLOSC-DO-KARTY, etap 4: znak przy wpisie, którego wizyty już nie ma („wizyta w koszu”) */
+/* P-OTYLOSC-DO-KARTY, etap 4: znak przy wpisie, którego wizyty już nie ma („wizyta w koszu”), a zielony przy wpisie z otwartej wizyty */
 .vdo-znak {
   display: inline-block;
   margin-left: var(--space-4px);
@@ -2899,6 +2900,11 @@ body.vilda-modal-alert-open #scrollTopBtn {
   font-size: .75rem;
   font-weight: 700;
   vertical-align: 1px;
+}
+
+.vdo-znak.vdo-znak-ta {
+  background: #e6f4ec;
+  color: #0f6e56;
 }
 
 .vdo-znak:empty {
@@ -3030,6 +3036,12 @@ body.vilda-modal-alert-open #scrollTopBtn {
 
 .vdo-listy > p {
   margin: 0;
+}
+
+/* pomiar otwartej wizyty inny niż we wpisie: kolory żółtej linii */
+.vdo .vdo-msg-warn.vdo-zewn {
+  background: #fff7e4;
+  border-color: #e3bd6d;
 }
 
 .vdo-msg-info {
@@ -3248,6 +3260,38 @@ textarea.vdo-input {
   color: var(--card)!important;
 }
 
+/* „Skąd pomiar”: trzy źródła obok siebie, w starszej wizycie dwa; na telefonie trzecie pod nimi na całą szerokość */
+.vdo-skad {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 760px;
+}
+
+.vdo-skad .vdo-chip {
+  padding-inline: var(--space-6px);
+  line-height: 1.25;
+}
+
+.vdo-skad .vdo-chip:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.vdo-skad-dwa {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 504px;
+}
+
+.vdo-value.vdo-skad-pomiar {
+  min-height: 0;
+  padding-block: 2px;
+  font-weight: 600;
+}
+
+.vdo-form > [hidden],
+.vdo-form .vdo-hint[hidden] {
+  display: none;
+}
+
 .vdo-grid2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3379,6 +3423,14 @@ textarea.vdo-input {
 
   .vdo-chips {
     max-width: none;
+  }
+
+  .vdo-skad {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vdo-skad .vdo-chip:nth-child(3) {
+    grid-column: 1 / -1;
   }
 }
 
