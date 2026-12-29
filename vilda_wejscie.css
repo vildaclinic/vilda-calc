@@ -250,18 +250,9 @@ html.vilda-nowe-wejscie .vilda-wejscie-wybor {
   gap: var(--space-14px);
   width: 100%;
   padding: var(--space-16px);
-  border: 1.5px solid #bfd4d9;
-  border-radius: var(--radius-13);
-  background: #fff;
-  color: #10313f;
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-
-html.vilda-nowe-wejscie .vilda-wejscie-wybor:hover {
-  border-color: #007b7d;
-  background: #f4fcfb;
 }
 
 html.vilda-nowe-wejscie .vilda-wejscie-wybor:focus-visible {

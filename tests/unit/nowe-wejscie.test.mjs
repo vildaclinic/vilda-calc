@@ -8,7 +8,7 @@ const zrodlo = readFileSync(new URL('../../vilda_wejscie.js', import.meta.url), 
 function uruchom(href, pamiec = {}) {
   const document = { documentElement: { classList: { add: vi.fn() } }, addEventListener: vi.fn(), querySelector: () => ({}), createElement: vi.fn() };
   const window = {
-    document, location: { href }, history: { state: null, replaceState: vi.fn() },
+    document, addEventListener: vi.fn(), location: { href }, history: { state: null, replaceState: vi.fn() },
     localStorage: { getItem: k => pamiec[k] ?? null, setItem: vi.fn((k, v) => { pamiec[k] = v; }), removeItem: vi.fn(k => { delete pamiec[k]; }) }
   };
   vm.runInNewContext(zrodlo, { window, URL });
@@ -22,6 +22,7 @@ describe('nowe ekrany wejścia', () => {
     expect(window.VildaWejscie.on()).toBe(false);
     expect(document.documentElement.classList.add).not.toHaveBeenCalled();
     expect(document.addEventListener).not.toHaveBeenCalled();
+    expect(window.addEventListener).not.toHaveBeenCalled();
     expect(document.createElement).not.toHaveBeenCalled();
     expect(window.localStorage.setItem).not.toHaveBeenCalled();
     expect(window.history.replaceState).not.toHaveBeenCalled();
