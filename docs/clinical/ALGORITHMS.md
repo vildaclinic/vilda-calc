@@ -16357,7 +16357,7 @@ zmieniony także tutaj zostaje z formularza.
 Wzory, dawki i progi bez zmian. Kod: `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`,
 treść okna w `vilda_auth_ui.js`, formularz w `vilda_data_import_export.js`.
 Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`, `tests/e2e/gh-punkt-dwa-okna.spec.mjs`.
-**Status: czeka na akceptację właściciela.**
+**Status: zasada i treść okna zaakceptowane przez właściciela 29.12.2026 („Akceptuję”).**
 
 ### P-SLAD-USUNIECIA — pomiar usunięty na innym urządzeniu nie wraca bez pytania (29.12.2026)
 
