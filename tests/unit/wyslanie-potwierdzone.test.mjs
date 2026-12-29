@@ -2,6 +2,7 @@
 // przeglądarki, zapis jest pamiętany do potwierdzenia przez serwer. Prawdziwe vilda_session_bridge.js,
 // vilda_sync_integration.js i vilda_unsaved_guard.js; sejf, serwer i dokument to atrapy. Dane fikcyjne.
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -101,6 +102,27 @@ describe('pamięć o zapisie do potwierdzonego wysłania', () => {
     }
     const prywatny = strona({ tryb: 'local', wlaczona: false }); await tick(100); prywatny.emituj('saved', {}); await tick(120_000);
     expect(prywatny.serwer).not.toHaveBeenCalled();
+  });
+
+  it('wyłączenie przełącznika po zapisie nie zmienia zaplanowanej wysyłki na „Komputerze prywatnym” ani bez PRO', async () => {
+    for (const opcje of [{ tryb: 'local' }, { tryb: 'local', pro: false }, { pro: false }, { tryb: 'ephemeral', pro: false }]) {
+      const s = strona(opcje); await tick(2000); s.emituj('saved', {}); await tick(10_000);
+      s.win.localStorage.removeItem('vilda-sync-enabled-v1'); await tick(60_000);
+      expect([opcje, s.serwer.mock.calls.length]).toEqual([opcje, 1]);
+    }
+  });
+
+  it('„Komputer w pracy” z wyłączonym przełącznikiem nie wysyła w tle, ale pamięta, że zapis czeka', async () => {
+    const s = strona({ wlaczona: false }); await tick(100); s.emituj('saved', {}); await tick(120_000);
+    expect([s.serwer.mock.calls.length, s.czeka(), s.zamknij()]).toEqual([0, true, true]);
+  });
+
+  it('strona narzędzia po utracie PRO wysyła jeszcze zapis z czasu PRO, a nowych nie planuje', async () => {
+    const s = strona({ znacznik: true, plik: 'steroidy.html' }), adres = 'https://sync.vildasync.com/v3/transfer'; await tick(100);
+    s.emituj('saved', {}); s.ustawPlan(false); expect(await s.win.fetch(adres)).toBe('odpowiedź');
+    await tick(4000); expect([s.serwer.mock.calls.length, s.czeka()]).toEqual([1, false]);
+    await expect(s.win.fetch(adres)).rejects.toThrow(TypeError);
+    s.emituj('saved', {}); s.emituj('note', { action: 'save' }); await tick(120_000); expect(s.serwer).toHaveBeenCalledTimes(1);
   });
 
   it('synchronizacja dołączona po zmianie wysyła ją także wtedy, gdy pierwsze pobranie się nie uda', async () => {
@@ -268,8 +290,8 @@ describe('wznowienie wysyłki po odmowie i ograniczeniu serwera', () => {
     s.serwer.mockReset(); s.serwer.mockResolvedValue({ action: 'uploaded' }); s.ustawPlan(true); await tick(4000);
     expect([s.serwer.mock.calls.length, s.czeka()]).toEqual([1, false]);
   });
-  it('pobranie odrzucone przez limit zapytań nie zatrzymuje czekającej wysyłki na stałe', async () => {
-    const s = strona(); await tick(100); s.emituj('saved', {}); await tick(500);
+  it.each([['V3', false], ['V4', true]])('konto %s: pobranie odrzucone przez limit zapytań nie zatrzymuje czekającej wysyłki na stałe', async (_, epoka) => {
+    const s = strona({ epoka }); await tick(100); s.emituj('saved', {}); await tick(500);
     s.emituj('error', { operation: 'pull', error: Object.assign(Error('429'), { code: 'RATE_LIMITED', httpStatus: 429 }) });
     await tick(5000); expect([s.serwer.mock.calls.length, s.czeka()]).toEqual([0, true]);
     await tick(90_000); await s.VildaSync.syncPull(); await tick(3000);
@@ -337,10 +359,23 @@ it('przy dwóch czekających stronach pyta także przejście w aplikacji; starsz
   glowna.win.VildaShell = {}; glowna.win.document.querySelectorAll = () => [{ contentWindow: panel.win }]; await tick(100);
   panel.emituj('saved', {}); glowna.przejdz('https://aplikacja.test/instrukcja.html'); expect(glowna.zamknij()).toBe(false);
   glowna.emituj('saved', {}); glowna.przejdz('https://aplikacja.test/instrukcja.html'); expect(glowna.zamknij()).toBe(true);
-  const starsza = strona(); await tick(100); starsza.serwer.mockRejectedValue(Error('offline')); starsza.emituj('saved', {}); expect(starsza.zamknij()).toBe(true);
+  const starsza = strona(), dodane = vi.spyOn(starsza.win, 'addEventListener'); await tick(100); starsza.serwer.mockRejectedValue(Error('offline')); starsza.emituj('saved', {}); expect(starsza.zamknij()).toBe(true);
   const klik = href => { const e = new Event('click', { cancelable: true }); Object.defineProperty(e, 'target', { value: { closest: () => ({ href, target: '', hasAttribute: () => false }) } }); e.preventDefault(); starsza.kliknij(e); };
   klik('https://inna.test/'); expect(starsza.zamknij()).toBe(true);
   klik('https://aplikacja.test/terminarz.html'); expect(starsza.zamknij()).toBe(false);
+  // Menu zatrzymuje kliknięcie, więc nasłuch musi działać przed nim.
+  expect(dodane.mock.calls.find(([typ]) => typ === 'click')[2]).toBe(true);
+  await tick(1500); expect(starsza.zamknij()).toBe(true); starsza.win.VildaSession.noteAppNavigation(); expect(starsza.zamknij()).toBe(false);
+});
+
+it('propozycja aktualizacji czeka, aż dwie strony wyślą swoje zmiany; jedna jej nie wstrzymuje', () => {
+  const ui = readFileSync(new URL('../../ios26-ui.js', import.meta.url), 'utf8'), start = ui.indexOf('function Bab_widoczny('), okna = [{}, {}], updateLifecycle = {};
+  runInNewContext(ui.slice(start, ui.indexOf('if (window.top === window)', start)), { updateLifecycle, updatePrompt: null, updateWorkPending: () => false,
+    window: { VildaSession: { getUnsentWindows: () => okna } },
+    document: { documentElement: { classList: { contains: () => false } }, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null } });
+  expect([updateLifecycle.updateBannerGateReasons(), updateLifecycle.canReloadForUpdate()]).toEqual([['wysylanie-zmian'], false]);
+  okna.pop(); expect(updateLifecycle.canReloadForUpdate()).toBe(true);
+  expect(readFileSync(new URL('../../inline_ustawienia_07.js', import.meta.url), 'utf8')).toContain("'wysylanie-zmian': 'Zaktualizujesz");
 });
 
 // Strażnik wylogowania: strona główna i panele z własnym stanem zapisu.

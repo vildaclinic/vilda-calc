@@ -123,6 +123,8 @@ function noteLink(event){
   // The menu cancels the click and opens the page itself, so a cancelled click counts too.
   if(link&&!link.target&&!link.hasAttribute("download")&&sameAppAddress(link.href))leavingInApp=Date.now();
 }
+// The account button and a swipe between pages have no link.
+function noteAppNavigation(){leavingInApp=Date.now()}
 function warnBeforeExit(event){
   var waiting=getUnsentWindows().length;
   if(!waiting||Date.now()-n.__vildaSignOutAccepted<5000)return;
@@ -247,7 +249,7 @@ if(n.document&&typeof n.document.addEventListener==="function")
   ["mousedown","keydown","touchstart","scroll","pointerdown"].forEach(function(type){
     try{n.document.addEventListener(type,relayTabActivity,{passive:true})}catch(_){}
   });
-var h=n.document;h&&(h.readyState==="loading"?h.addEventListener("DOMContentLoaded",function(){I();initPageSaveStatus()},{once:!0}):(I(),initPageSaveStatus())),n.VildaSession={VERSION:1,TOOLTIPS:c,isLoggedIn:v,isGuestMode:E,getCurrentUser:L,hasSessionKey:l,getPatient:p,getSaveButtonState:P,getPatientsButtonState:_,notifySessionChanged:g,fireEvent:y,ensureAuthLoaded:w,getPendingAuthLoad:getPendingAuthLoad,hasUnsentChanges:hasUnsentChanges,beginSending:beginSending,getUnsentWindows:getUnsentWindows,sendsSessionChanges:sendsSessionChanges,updateExitWarning:updateExitWarning,ensureSyncLoaded:ensureSyncLoaded}})(typeof window<"u"?window:this);
+var h=n.document;h&&(h.readyState==="loading"?h.addEventListener("DOMContentLoaded",function(){I();initPageSaveStatus()},{once:!0}):(I(),initPageSaveStatus())),n.VildaSession={VERSION:1,noteAppNavigation:noteAppNavigation,TOOLTIPS:c,isLoggedIn:v,isGuestMode:E,getCurrentUser:L,hasSessionKey:l,getPatient:p,getSaveButtonState:P,getPatientsButtonState:_,notifySessionChanged:g,fireEvent:y,ensureAuthLoaded:w,getPendingAuthLoad:getPendingAuthLoad,hasUnsentChanges:hasUnsentChanges,beginSending:beginSending,getUnsentWindows:getUnsentWindows,sendsSessionChanges:sendsSessionChanges,updateExitWarning:updateExitWarning,ensureSyncLoaded:ensureSyncLoaded}})(typeof window<"u"?window:this);
 
 /* The redesign allows a named chart with expressly unspecified sex. Two older
  * clinical editors cannot safely interpret or round-trip that chart yet. */

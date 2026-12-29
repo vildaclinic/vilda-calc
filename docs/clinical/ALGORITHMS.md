@@ -63580,7 +63580,7 @@ zalogowania mostek odrzuca każde ich zapytanie do serwera, tak jak dotąd regu�
 | „Wyloguj się”, zmiana czeka | Okno „Dane czekają na wysłanie do chmury” wysyła ją samo i potem wylogowuje |
 | „Odrzuć zmiany i wyloguj się”, wcześniejszy zapis czeka | Odrzuca tylko wpis z formularza, a wcześniejszy zapis najpierw wysyła |
 | Brak internetu, błąd serwera, odmowa albo 15 s bez odpowiedzi | To samo okno: „Wyślij ponownie i wyloguj się”, „Wyloguj się mimo to”, „Wróć” |
-| Powrót internetu | Gdy strona główna znów pobierze dane z serwera, wznawia wysyłkę u siebie i w otwartych panelach |
+| Powrót internetu albo koniec ograniczenia liczby zapytań | Gdy strona główna znów pobierze dane z serwera, wznawia wysyłkę u siebie i w otwartych panelach |
 | Odświeżenie strony | Pamięta, że coś czeka, i wysyła to po kilku sekundach |
 | Zamykanie lub odświeżanie karty, zmiana czeka | Przeglądarka pokazuje własne pytanie, czy opuścić stronę. Jego treść ustala przeglądarka; niektóre, zwłaszcza na telefonach i tabletach, go nie pokazują |
 
@@ -63600,9 +63600,11 @@ zalogowania mostek odrzuca każde ich zapytanie do serwera, tak jak dotąd regu�
 - Pytanie przeglądarki zadaje tylko strona główna karty, także za panele. Nie ma go
   po wyborze w oknie wylogowania i po blokadzie. Gdy czeka jedna strona, nie ma go też
   przy aktualizacji w powłoce i przy przejściu na inną stronę aplikacji. Gdy czekają
-  co najmniej dwie, przejście pyta, a aktualizacja w powłoce zaczeka na ich wysłanie.
+  co najmniej dwie, przejście pyta, a propozycja aktualizacji pojawia się dopiero po
+  ich wysłaniu.
 
-**Granice.** To nie jest pełne zabezpieczenie i nie zastępuje sprawdzenia, że
+**Granice.** W „Komputer w pracy” z wyłączonym przełącznikiem synchronizacji aplikacja
+nie wysyła zmian w tle; robi to dopiero „Wyloguj się”. To nie jest pełne zabezpieczenie i nie zastępuje sprawdzenia, że
 zapis dotarł do chmury.
 
 **Pliki.** `vilda_session_bridge.js` (pamięć o zmianie, `hasUnsentChanges`,

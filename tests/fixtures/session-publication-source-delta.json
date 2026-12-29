@@ -1,7 +1,7 @@
 {
   "vilda_sync_integration.js": {
     "baseSHA256": "7418b16d0ad3f2c7c2715d428817212ee229537bf68323d4426e3a217446e13b",
-    "integratedSHA256": "cf2afea6bde2ee0993a6a3d55aef1a008e296d91368893caa553ad24c3e4f1a5",
+    "integratedSHA256": "d57480cead7b87e9b48a19d3291d11e42416bd119d8e21d1b98cf87dc95e7917",
     "changes": [
       {
         "offset": 2041,
@@ -29,9 +29,29 @@
         "after": "  // A refused V4 publication stays recorded without a timer; plan a new one.\n  if (!f()) { cancelEpochWrite(); sendAfterPlanConfirmed(); return; }\n"
       },
       {
+        "offset": 18004,
+        "before": "",
+        "after": "&&!serverClosedHere()"
+      },
+      {
         "offset": 19223,
-        "before": "f()||c)){var r=h();if(!r||typeof r.syncPush!=\"function\")return;var epochVault=personalEpochVault();if(epochVault){scheduleEpochWrite(epochVault,t);return}var vault=s(),current=vault?.isUnlocked?.()&&WorkspaceIntegrationOwner(vault)?DirectDeltaSession(vault):null;scheduledWriteSession=current;var Qt=Date.now(),Rt=Qt+t;N&&Qw6>0&&Qw6<Rt&&(Rt=Qw6);N=!0,Qw6=Rt,clearTimeout(d),d=setTimeout(function e(){if(!writeSessionIsCurrent(current",
-        "after": "sendingAllowed()||c)){var r=h();if(!r||typeof r.syncPush!=\"function\")return;var epochVault=personalEpochVault();if(epochVault){scheduleEpochWrite(epochVault,t);return}var vault=s(),current=vault?.isUnlocked?.()&&WorkspaceIntegrationOwner(vault)?DirectDeltaSession(vault):null;scheduledWriteSession=current;var Qt=Date.now(),Rt=Qt+t;N&&Qw6>0&&Qw6<Rt&&(Rt=Qw6);N=!0,Qw6=Rt,clearTimeout(d),d=setTimeout(function e(){if(!writeSessionIsCurrent(current)||sessionUploadDone("
+        "before": "f",
+        "after": "sendingAllowed"
+      },
+      {
+        "offset": 19657,
+        "before": "",
+        "after": "||sessionUploadDone("
+      },
+      {
+        "offset": 19658,
+        "before": "",
+        "after": ")"
+      },
+      {
+        "offset": 28972,
+        "before": "",
+        "after": "()||serverClosedHere"
       },
       {
         "offset": 45174,
@@ -51,7 +71,7 @@
       {
         "offset": 63983,
         "before": "",
-        "after": "// A one-time login: the vault may have sent the change itself before the planned upload.\nfunction sessionUploadDone() {\n  try { return !f() && n.VildaSession.hasUnsentChanges() === false; } catch { return false; }\n}\nfunction sendsSessionChanges() {\n  try { return n.VildaSession.sendsSessionChanges() === true; } catch { return false; }\n}\n// A one-time login keeps the account only in this tab. It reads the server regardless of the\n// browser-wide switch, so with PRO its changes are sent the same way.\nfunction sendingAllowed() { return f() || b() && sendsSessionChanges(); }\n// A change made just before the plan was confirmed waits on the slower schedule, or on none.\nfunction sendAfterPlanConfirmed() {\n  try { if (!H && !epochWrite && Qw8 === 0 && n.VildaSession.hasUnsentChanges() === true) I(3000); } catch { /* No session bridge. */ }\n}\n// Resumes a change that is still unconfirmed: after a reload, a late start or a finished download.\nfunction resumeSessionChanges(delay) {\n  try {\n    if (n.VildaSession.hasUnsentChanges() !== true) return;\n    resumeEpochWriteAfterPull();\n    // A refused download clears the timer of a waiting upload, but not its flag.\n    if (N && d === null) N = false;\n    if (!N && !H && !epochWrite && !c && !billingWritesPaused()) I(delay || 1500);\n  } catch { /* The page has no session bridge. */ }\n}\n// Panels have no timer of their own. A download in the main page shows that the server answers again.\nfunction resumeSessionWindows() {\n  resumeSessionChanges();\n  if (n.parent !== n) return;\n  try {\n    for (const win of n.VildaSession.getUnsentWindows()) if (win !== n) win.VildaSyncIntegration?.resumeSessionChanges?.();\n  } catch { /* A panel is being replaced. */ }\n}\n"
+        "after": "// A one-time login: the vault may have sent the change itself before the planned upload.\nfunction sessionUploadDone() {\n  if (serverClosedHere()) return true;\n  try { return !f() && b() && sendsSessionChanges() && n.VildaSession.hasUnsentChanges() === false; } catch { return false; }\n}\n// Pages marked vilda-sync-on-demand reach the server only while such a session has PRO or\n// still sends what it saved with PRO. Without that nothing is planned there.\nfunction serverClosedHere() {\n  try { return !!n.document.querySelector('meta[name=\"vilda-sync-on-demand\"]') && !sendsSessionChanges(); } catch { return false; }\n}\nfunction sendsSessionChanges() {\n  try { return n.VildaSession.sendsSessionChanges() === true; } catch { return false; }\n}\n// A one-time login keeps the account only in this tab. It reads the server regardless of the\n// browser-wide switch, so with PRO its changes are sent the same way.\nfunction sendingAllowed() { return f() || b() && sendsSessionChanges(); }\n// A change made just before the plan was confirmed waits on the slower schedule, or on none.\nfunction sendAfterPlanConfirmed() {\n  try { if (!H && !epochWrite && Qw8 === 0 && n.VildaSession.hasUnsentChanges() === true) I(3000); } catch { /* No session bridge. */ }\n}\n// Resumes a change that is still unconfirmed: after a reload, a late start or a finished download.\nfunction resumeSessionChanges(delay) {\n  try {\n    if (n.VildaSession.hasUnsentChanges() !== true) return;\n    resumeEpochWriteAfterPull();\n    // A refused download clears the timer of a waiting upload, but not its flag.\n    if (N && d === null) N = false;\n    if (epochWrite && epochWrite.timer === null && epochWriteCurrent(epochWrite) && !epochWrite.waitForRead && !epochWrite.needsAction) armEpochWrite(epochWrite, delay || 1500);\n    if (!N && !H && !epochWrite && !c && !billingWritesPaused()) I(delay || 1500);\n  } catch { /* The page has no session bridge. */ }\n}\n// Panels have no timer of their own. A download in the main page shows that the server answers again.\nfunction resumeSessionWindows() {\n  resumeSessionChanges();\n  if (n.parent !== n) return;\n  try {\n    for (const win of n.VildaSession.getUnsentWindows()) if (win !== n) win.VildaSyncIntegration?.resumeSessionChanges?.();\n  } catch { /* A panel is being replaced. */ }\n}\n"
       },
       {
         "offset": 67712,
