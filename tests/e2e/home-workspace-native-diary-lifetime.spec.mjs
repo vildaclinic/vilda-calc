@@ -40,7 +40,7 @@ async function setup(page, { guarded = true, pending = false, scenario = null } 
       p.pending=false;
       const D=VildaDziennikOtylosci, pid='fictional-A';
       const data={type:'continue',dateISO:'2026-11-10',ageYears:13,ageMonths:6,weight:74.6,weightSource:'pacjent',drug:'Wegovy (semaglutyd) – s.c. 1×/tydz.',dose:'2,4 mg / tydz.'};
-      const plan=D.planNowego(D.zloz([],p.points),pid,data);await D.zapisz(pid,plan.wersje);
+      const plan=D.planNowego(D.zloz([],p.points),pid,data);await D.zapisz(pid,scenario==='legacy'?plan.wersje.slice(-1):plan.wersje);
       let base=D.zloz(p.notes,p.points);
       if(scenario==='deleted')await D.zapisz(pid,D.planUsuniecia(base,pid,plan.entryId).wersje);
       if(scenario==='conflict'){
@@ -114,15 +114,16 @@ test('real journal closed conflict dialog cannot be reactivated through a retain
 // P-OTYLOSC-PORZADEK (reguła 6): przeniesienie dawnych punktów i poprawka to jeden plan, więc zapis rozpoczęty dla A kończy się
 // w całości, jak przy „+ Kontynuacja”. Dotąd po zmianie pacjenta zostawało samo przeniesienie, a poprawka przepadała bez słowa.
 test('real journal edit already submitted completes its whole A batch, correction included, without callbacks after owner expiry',async({page})=>{
- await setup(page,{pending:true});await page.getByRole('button',{name:/Popraw wpis z 13.10.2026/}).click();
+ // An entry reported by the patient, next to old points not moved to the diary yet: an entry from the clinic changes only in an open visit.
+ await setup(page,{pending:true,scenario:'legacy'});await page.getByRole('button',{name:/Popraw wpis z 10.11.2026/}).click();
  await page.locator('#vdoW').fill('74.9');
  await page.evaluate(()=>{probe.form=document.querySelector('.vdo-dialog form');});await submit(page);
  await page.waitForFunction(()=>probe.writes.length===1);
  await page.evaluate(()=>{probe.current=false;probe.release();});
- await page.waitForFunction(()=>probe.notes.length===3);await page.waitForTimeout(80);
+ await page.waitForFunction(()=>probe.notes.length===4);await page.waitForTimeout(80);
  const s=await summary(page);expect(s.changes).toBe(0);expect(s.reads).toBe(0);expect(s.writes).toHaveLength(3);
  expect(s.writes.every(n=>n.patientId==='fictional-A')).toBe(true);
- expect(await page.evaluate(()=>VildaDziennikOtylosci.zloz(probe.notes,probe.points).wpisy.map(x=>[x.stan,x.punkt.weight,x.wersje.length]))).toEqual([['ok',80,1],['ok',74.9,2]]);
+ expect(await page.evaluate(()=>VildaDziennikOtylosci.zloz(probe.notes,probe.points).wpisy.map(x=>[x.stan,x.punkt.weight,x.wersje.length]))).toEqual([['ok',74.9,2],['ok',80,1],['ok',75.2,1]]);
 });
 
 const NATIVE='.vhome-native-patient-card';
@@ -173,7 +174,7 @@ async function openFormB1(page){
   await page.locator('.vdo-add').click();
   const dialog=page.locator('.vdo-dialog');await expect(dialog).toBeVisible();
   await dialog.locator('#vdoDate').fill('2026-11-10');await dialog.locator('#vdoW').fill('74.6');
-  await dialog.getByRole('radiogroup',{name:'Kto zmierzył masę'}).getByRole('radio',{name:'Pacjent'}).click();
+  await expect(dialog.getByText('Pomiar podany przez pacjenta.')).toBeVisible();
   return dialog;
 }
 async function snapshot(page,id){return page.evaluate(async id=>({patient:await VildaVault.getPatient(id),notes:await VildaVault.listPatientNotesForPatient(id)}),id);}
@@ -364,7 +365,19 @@ for(const version of ['missing',0,2])for(const action of ['delete','restore'])te
  await page.waitForTimeout(50);expect((await summary(page)).writes).toEqual([]);await expect(page.locator('.vdo-backdrop')).toHaveCount(0);
 });
 for(const transition of ['PRO','visit'])for(const action of ['delete','restore'])test('actual old B1 coordinator with new journal refuses direct '+action+' after '+transition+' transition',async({page})=>{
- const{id}=await setupB1(page,1440,{oldNative:true});await section(page,'treatment');
+ const{id}=await setupB1(page,1440,{oldNative:true});
+ // An entry reported by the patient has its actions without an open visit; an entry from the clinic does not.
+ if(action==='delete')await page.evaluate(async id=>{
+  const D=VildaDziennikOtylosci,p=(await VildaVault.getPatient(id)).snapshots[0].payload.obesityTherapyPoints;
+  const data={type:'continue',dateISO:'2026-11-10',ageYears:13,ageMonths:6,weight:74.6,weightSource:'pacjent',drug:'Wegovy (semaglutyd) – s.c. 1×/tydz.',dose:'2,4 mg / tydz.'};
+  await D.zapisz(id,D.planNowego(await D.wczytaj(id,p),id,data).wersje);
+  VildaAuthUI.showPatientCard(id,null,{homePatientPresentation:true},{activeTab:'treatment'});
+ },id);
+ await section(page,'treatment');
+ if(action==='delete'){
+  await openJournalEntries(page, true);
+  await expect(page.getByRole('button',{name:'Usuń wpis z 10.11.2026'})).toBeVisible();
+ }
  if(action==='restore'){
   const noteId=await page.evaluate(async id=>{
    const D=VildaDziennikOtylosci,p=(await VildaVault.getPatient(id)).snapshots[0].payload.obesityTherapyPoints;

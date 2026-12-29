@@ -137,6 +137,21 @@ describe('przyjęty pomiar poprawiony na innym urządzeniu', () => {
   });
 });
 
+// P-BRAMA-DWA-OKNA: przyjęty pomiar zastępuje ten wiersz, który nazwało okno, i jego badanie idzie z nim.
+it('dwa dawne pomiary bez identyfikatora i dnia w jednym miesiącu: badanie idzie za tym, który przyjęto', async () => {
+  const s = await scena({last: st(10, 132), zasada: true, v1: p => {
+    const [, pierwszy] = p.advanced.data.measurements;
+    Object.assign(pierwszy, {uid: undefined, dateISO: undefined});
+    p.advanced.data.measurements.push(wiersz(132, 135.4, 28.9, {uid: undefined, boneAgeYears: 10}));
+  }});
+  s.pozniej();
+  await s.popraw(s.a, p => { Object.assign(p.advanced.data.measurements.find(w => w.boneAgeYears === 10), {height: 135.9, boneAgeYears: 10.5}); });
+  const glowa = await s.zapisz();
+  expect(s.pytania.b).toMatchObject([[{rodzaj: 'zmieniony', wZapisie: {height: 135.4}}]]);
+  expect(glowa.advanced.data.measurements.filter(w => w.ageMonths === 132).map(w => [w.height, w.boneAgeYears])).toEqual([[134.9, 9], [135.9, 10.5]]);
+  expect(glowa.advanced.boneAgeContext.last).toMatchObject({years: 10.5, atAgeMonths: 132});
+});
+
 // P-BRAMA-WIEK-DZIEN: przyjęty pomiar może mieć inny wiek, dzień albo identyfikator niż wiersz formularza. Dawna liczba bez daty
 // zostaje przy tych samych pomiarach co po poprawce zrobionej przed otwarciem wizyty.
 describe('dawny wiek kostny bez daty a pomiar przyjęty z innego urządzenia', () => {

@@ -425,8 +425,15 @@ export async function oknoKarty(punkty, { popraw = null, urodzenieISO = null } =
   okno.VildaVault = { isUnlocked: () => true, getPatient: async () => null, listPatientNotesForPatient: async () => kopia(notatki),
     savePatientNoteOnce: async (n) => { notatki.unshift({ ...kopia(n), createdAtISO: new Date().toISOString() }); return { saved: true }; } };
   loadBrowserScript('vilda_cykle_leczenia.js', okno);
-  const D = okno.VildaDziennikOtylosci;
-  doc.body.appendChild(okno.VildaDziennikOtylosciUI.sekcja({ patientId: 'fikcyjna', stan: D.zloz([], kopia(punkty)), urodzenieISO, onZmiana() {} }));
+  const D = okno.VildaDziennikOtylosci, gabinet = {};
+  // „Popraw” wpisu z gabinetu działa tylko w otwartej wizycie (P-OTYLOSC-DO-KARTY, etap 4, PR C) — tu fikcyjnej, już zapisanej.
+  if (popraw !== null) {
+    const wizyta = { version: 1, visitId: '11111111-1111-4111-8111-111111111111', clinicalDateISO: D.dzisISO() };
+    okno.VildaHomeEncounter = { state: () => ({ mode: 'edit', snapshotId: 'fikcyjny-zapis', visitId: wizyta.visitId }), applyObesityEntry: async () => true };
+    loadBrowserScript('vilda_otylosc_karta_ui.js', okno);
+    Object.assign(gabinet, { prezentacja: 'gabinet', captureVisitBinding: () => ({ visitContext: wizyta, isCurrent: () => true, ensureRecorded: async () => true }) });
+  }
+  doc.body.appendChild(okno.VildaDziennikOtylosciUI.sekcja({ patientId: 'fikcyjna', stan: D.zloz([], kopia(punkty)), urodzenieISO, onZmiana() {}, ...gabinet }));
   const przyciski = (napis) => doc.documentElement.querySelectorAll('button').filter((b) => b.textContent === napis);
   (popraw === null ? przyciski('+\u00a0Kontynuacja')[0] : przyciski('Popraw')[popraw]).click();
   const formularz = doc.documentElement.querySelector('form'), pole = (id) => doc.getElementById(id);
