@@ -1435,7 +1435,8 @@ describe('P-KARTA-LECZENIE, etap 3 — stan widoku, odnośniki i karta, która s
     a.gh.zakladki[2].click();
     expect(zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, { tlo: true }).gh.wybrany).toBe('analiza');
     expect(zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }).gh.wybrany).toBe('przeglad');
-    expect(AUTH).toContain('if (o && !o.tlo) { Ko_zapomnij(o.patientId); if (!o.homeContext) Kg_zapomnij(o.patientId); }');
+    // P-OTYLOSC-DO-KARTY, etap 4: w Gabinecie karta otyłości też pamięta widok; Karta w oknie nadal zaczyna od „Przeglądu”.
+    expect(AUTH).toContain('if (o && !o.tlo) { if (o.prezentacja !== "gabinet") Ko_zapomnij(o.patientId); if (!o.homeContext) Kg_zapomnij(o.patientId); }');
   });
 
   it('opcja widokGh „trend” (notatka GH): karta na „Trendzie dawki” i pokazGh; bez „Trendu dawki” — „Przegląd” i Karta na „Siatkach centylowych”', () => {
@@ -1459,6 +1460,8 @@ describe('P-KARTA-LECZENIE, etap 3 — stan widoku, odnośniki i karta, która s
     const opcje = fragment('KlL=Kl_leczenie({', '),Kg_opcje=r=Kg_opcjeKarty(r,KlL),Ft=');
     expect(opcje).toContain('user:m,widokGh:r&&r.widokGh,');
     expect(opcje).toContain('zakladka:at(Kl_IKONA,"Leczenie"),tlo:GdTlo}');
+    // P-OTYLOSC-DO-KARTY, etap 4: rodzaj Karty i pokazana wizyta (jej listę karta otyłości bierze po zapisie).
+    expect(opcje).toContain('prezentacja:HomeInline?"gabinet":"okno",captureVisitBinding:HomeInline&&HomeInline.captureVisitBinding||null,snapshotId:c&&c.snapshotId||null,');
     expect(AUTH).toContain('ua(Kl_zakladka(ct,KlL)||"antro")}};}Kg_poOtwarciu(KlL,r);');
     // 5a (E5 9): notatka z identyfikatorem punktu prowadzi do punktu w Karcie, starsza (bez id) — do „Trendu dawki”.
     expect(AUTH).toContain('text:r&&r.ghPointId?"\\u2197 Poka\\u017C punkt leczenia":"\\u2197 Trend dawki / punkt GH"');

@@ -39,6 +39,10 @@
       "sha256": "6086e45a97de141b880ec818176f45fdfaea188a41e76576dcebaf71d5806a18"
     },
     {
+      "path": "vilda_otylosc_karta_ui.js?v=1",
+      "sha256": "edc53577cfbabe893322be79abf2fb2b38b05cb3708a82c7c487da059028da42"
+    },
+    {
       "path": "vilda_home_workspace.js?v=18",
       "sha256": "8eaf2bbd28a537b46b402c5bc3d4ebd4752f7de7eee45ccbd19c1e8bdab10a9e"
     },
@@ -143,8 +147,8 @@
       "sha256": "297494d0e6e61ecde548a36cf8d1d449ca28089432147f40c2bb8989d7151a16"
     },
     {
-      "path": "vilda_patient_treatment_ui.js?v=46",
-      "sha256": "15f2761b266e35043ec0961f18b65ca2fe6cf8e537cef909caddf8469bfd5d53"
+      "path": "vilda_patient_treatment_ui.js?v=47",
+      "sha256": "e2131a34242acb60f30a3d8955c50b562538f24d31941f933b7abfcc355ebe21"
     },
     {
       "path": "vilda_patient_treatment_ui.css?v=28",
@@ -231,8 +235,8 @@
       "sha256": "e73012ae0f6edc607a6b6a4975cb4b60c19c01b7ff712bdf7848c000e65ba031"
     },
     {
-      "path": "vilda_home_encounter.js?v=45",
-      "sha256": "db50155f3b75cad0a79dab7f36e76598ab3249b875eaf1a67ee6de8c76e84ea9"
+      "path": "vilda_home_encounter.js?v=46",
+      "sha256": "e40693e400fb00e345b26742d29a3aa850a73a3911321e89d1363ec9a4ae8bfd"
     },
     {
       "path": "vilda_home_gabinet.js?v=65",
@@ -304,9 +308,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-772f96ac064f.json",
-    "sha256": "772f96ac064f3df5b1d56b541adfcc9e519dc5faf3c448b6e60daac85d4131df",
-    "byteLength": 3904192
+    "path": "runtime/visit-ui-precache/precache-a730bdb8b173.json",
+    "sha256": "a730bdb8b17391bc99583405a1eca76e8a9d35b3918de3aedf214978a95cd69e",
+    "byteLength": 3924655
   },
   "historicalPacks": [
     {
@@ -1108,6 +1112,11 @@
       "path": "runtime/visit-ui-precache/precache-a5a6c2d98920.json",
       "sha256": "a5a6c2d98920901fae84c57ddcbdfd733d2c3d0260a480f2947f131eb2f5d49f",
       "byteLength": 3904188
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-772f96ac064f.json",
+      "sha256": "772f96ac064f3df5b1d56b541adfcc9e519dc5faf3c448b6e60daac85d4131df",
+      "byteLength": 3904192
     }
   ]
 }
