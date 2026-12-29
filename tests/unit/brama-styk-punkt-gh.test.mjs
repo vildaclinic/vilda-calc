@@ -48,10 +48,10 @@ describe('Styk pytań o pomiar: poprzednia wizyta jako punkt leczenia GH', () =>
     expect(x.wiersze).toEqual([...DWA, [138, 138, 29.5]]);
   });
 
-  it('pomiar usunięty obok punktu GH, który był tam już wcześniej: zostaje bez pytania', async () => {
+  it('pomiar usunięty obok punktu GH, który był tam już wcześniej: okno pyta (P-SLAD-USUNIECIA)', async () => {
     const obok = { ...INNY, ageMonths: 138, ageYears: 11.5, height: 137, weight: 29 };
     const x = await przebieg({ v1: p => { punkt()(p); wiersze(p).push({ ...obok }); }, naA: p => { wiersze(p).pop(); } });
-    expect([x.pytania, x.wiersze]).toEqual([[], [...DWA, [138, 137, 29]]]);
+    expect([x.pytania, x.wiersze]).toEqual([[['usuniety', 138, 137, 29]], DWA]);
   });
 
   it.each([['wzrost', p => { p.user.height = 136; }, [138, 136, 29.5]], ['wiek, wzrost i masa', p => { Object.assign(p.user, { ageMonths: 5, height: 136, weight: 31 }); }, [137, 136, 31]]])(
@@ -64,13 +64,13 @@ describe('Styk pytań o pomiar: poprzednia wizyta jako punkt leczenia GH', () =>
       }
     });
 
-  it('jedno okno: poprawiona wizyta z punktu GH i pomiar poprawiony w obu oknach; usunięty tam zostaje bez pytania', async () => {
+  it('jedno okno: poprawiona wizyta z punktu GH i pomiar poprawiony w obu oknach; usunięty tam ma własną pozycję', async () => {
     const dane = { v1: p => { punkt()(p); wiersze(p).unshift({ ...INNY }); }, naA: p => { p.user.height = 136; wiersze(p).shift(); wiersze(p)[1].height = 135.4; },
       wB: f => { wiersze(f)[2].weight = 28.7; } };
     const x = await przebieg(dane), wBazie = x.pytanie.find(i => i.wBazie);
-    expect([...x.pytania].sort()).toEqual([['dodany', 138, 136, 29.5], ['zmieniony', 132, 135.4, 28.7]]);
+    expect([...x.pytania].sort()).toEqual([['dodany', 138, 136, 29.5], ['usuniety', 120, 127, 24], ['zmieniony', 132, 135.4, 28.7]]);
     expect(widok([wBazie.wBazie, wBazie.wZapisie])).toEqual([[132, 135.4, 28], [132, 134.9, 28.7]]);
-    expect(x.wiersze).toEqual([[120, 127, 24], DWA[0], [132, 135.4, 28.7], [138, 136, 29.5]]);
+    expect(x.wiersze).toEqual([DWA[0], [132, 135.4, 28.7], [138, 136, 29.5]]);
     expect(x.zapisane.ghTherapyPoints.at(-1)).toMatchObject({ id: 'gh-2', height: 138, weight: 29.5 });
     // Każda pozycja opisuje swój przypadek: punkt GH nie jest „dopisany”.
     const [opisGh, opisObu] = ['w punkcie leczenia GH', 'w obu miejscach'].map(tekst => linie(x.pytanie).filter(t => t.includes(tekst)));
@@ -91,7 +91,7 @@ describe('Styk pytań o pomiar: poprzednia wizyta jako punkt leczenia GH', () =>
     const x = await przebieg({ v1: p => { punkt({ boneAge: 9.5 })(p); wiersze(p).unshift({ ...INNY });
       Object.assign(p.advanced, { boneAgeYears: 9.5, boneAgeContext: kontekst }); p.advanced.data.boneAgeContext = klon(kontekst); },
     naA: p => { p.user.ageMonths = 5; p.advanced.boneAgeContext.current.atAgeMonths = p.advanced.data.boneAgeContext.current.atAgeMonths = 137; wiersze(p).shift(); } });
-    expect(x.pytania).toEqual([['dodany', 137, 138, 29.5]]);
+    expect(x.pytania).toEqual([['dodany', 137, 138, 29.5], ['usuniety', 120, 127, 24]]);
     expect(x.zapisane.advanced.boneAgeContext.last).toMatchObject({ years: 9.5, atAgeMonths: 137 });
     expect(wiersze(x.zapisane).at(-1)).toMatchObject({ ageMonths: 137, boneAgeYears: 9.5 });
   });
