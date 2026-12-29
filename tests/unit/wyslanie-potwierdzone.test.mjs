@@ -418,6 +418,18 @@ it('propozycja aktualizacji czeka, aż dwie strony wyślą swoje zmiany; jedna j
   expect(readFileSync(new URL('../../inline_ustawienia_07.js', import.meta.url), 'utf8')).toContain("'wysylanie-zmian': 'Zaktualizujesz");
 });
 
+it('Terminarz zgłasza mostkowi każdą zmianę listy oczekujących i jej terminu, także gdy zapis się nie udał', async () => {
+  const zrodlo = readFileSync(new URL('../../vilda_terminarz.js', import.meta.url), 'utf8'), start = zrodlo.indexOf('function waitlistStored(');
+  const wywolania = [...zrodlo.matchAll(/(.{0,15})\b[\w$]+\.(setWaitlistSchedule|addWaitlistList|removeWaitlistList|completeWaitlistBooking)\(/g)];
+  expect(wywolania.map(([, , nazwa]) => nazwa).sort()).toEqual(['addWaitlistList', 'completeWaitlistBooking', 'removeWaitlistList', 'setWaitlistSchedule', 'setWaitlistSchedule', 'setWaitlistSchedule']);
+  for (const [cale, przed] of wywolania) expect(przed, cale).toMatch(/waitlistStored\($/);
+  const noteWaitlistChange = vi.fn(), w = { VildaSession: { noteWaitlistChange } };
+  const zapisz = runInNewContext('(' + zrodlo.slice(start, zrodlo.indexOf('\n}\n', start) + 2) + ')', { w });
+  expect([await zapisz(Promise.resolve('lista')), noteWaitlistChange.mock.calls.length]).toEqual(['lista', 1]);
+  await expect(zapisz(Promise.reject(Error('zapis')))).rejects.toThrow('zapis'); expect(noteWaitlistChange).toHaveBeenCalledTimes(2);
+  w.VildaSession = null; expect(await zapisz(Promise.resolve('strona bez mostka'))).toBe('strona bez mostka');
+});
+
 // Strażnik wylogowania: strona główna i panele z własnym stanem zapisu.
 function wylogowanie({ stan = 'saved', okna = 1, tryb = 'cloud-only' } = {}) {
   const doc = atrapaDokumentu(); doc.head = doc.documentElement.insertBefore(doc.createElement('head'), doc.body);

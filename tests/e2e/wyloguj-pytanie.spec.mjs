@@ -124,10 +124,13 @@ test('Wpis i natychmiastowe odświeżenie: „Wyloguj się” przed powrotem for
   expect(await savedWeights(page)).toEqual([31.5]);
 });
 
-for (const edited of [true, false]) test(`${edited ? 'Wpis' : 'Bez zmian'}, natychmiastowe odświeżenie i od razu Terminarz: „Wyloguj się” ${edited ? 'pyta' : 'nie pyta'}`, async ({ page }) => {
+for (const [name, edited, first] of [['Wpis, natychmiastowe odświeżenie i od razu Terminarz: „Wyloguj się” pyta', true, false],
+  ['Wpis, od razu Terminarz i natychmiastowe odświeżenie: „Wyloguj się” pyta', true, true],
+  ['Bez zmian, natychmiastowe odświeżenie i od razu Terminarz: „Wyloguj się” nie pyta', false, false]]) test(name, async ({ page }) => {
   page.on('dialog', dialog => dialog.accept().catch(() => {}));
   const { frame } = await openVisit(page);
   if (edited) { await frame.locator('#weight').click({ clickCount: 3 }); await page.keyboard.type(TYPED); }
+  if (first) await page.evaluate(() => { window.VildaShell.navigate('terminarz'); });
   await page.reload({ waitUntil: 'load' });
   await page.evaluate(() => window.VildaShell.navigate('terminarz'));
   const calendar = await shellFrame(page, 'Terminarz');

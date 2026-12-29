@@ -63521,7 +63521,8 @@ bezpośrednio.
   odpowiedzią, dopóki panel otwiera konto i odtwarza pracę. Gdy odtwarzanie się
   nie kończy, „Wyloguj się mimo to” działa.
 - Wpis i od razu odświeżenie strony: aplikacja porównuje ostatni wpis z zapisaną
-  wizytą jeszcze przed zamknięciem strony. „Wyloguj się” pyta więc także w panelu
+  wizytą jeszcze przed zamknięciem strony, a przy przejściu do innego panelu przed
+  tym przejściem. „Wyloguj się” pyta więc także w panelu
   bez formularza pacjenta (np. w Terminarzu), zanim Start się wczyta.
 - Poza tymi oknami zmiana zrobiona samym przyciskiem, bez pola, nie jest
   wykrywana. Wartości wpisane tylko do kalkulatora, który nie należy do karty
