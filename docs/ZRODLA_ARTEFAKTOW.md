@@ -7595,6 +7595,7 @@ Liczby i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-WPISY-WIDOK; ustale
 - `vilda_cykle_leczenia.js` — `tabelaWpisow` (lista w blokach cykli, skrót, jeden otwarty wiersz), `trescWiersza`, `zmianaKg`, `poprzedniaMasa`,
   `klasySporne`, `dopisekOdniesienia`, `zapamietanyWpis`, `przerysujZFokusem`; zastępują dawną listę `ul`/`li`;
 - `vilda_otylosc_wpisy.js` — zmienia się tylko komentarz nagłówkowy. Ładuje go osiem stron zaraz po `vilda_cykle_leczenia.js`;
+  w service workerze ma wpis precache i jedzie w paczce wizyt, bo jako osobne żądanie przekroczyłby budżet instalacji (601 z 600);
 - `vilda_otylosc_karta_ui.js` — zdanie ostrzeżenia o innym pomiarze wizyty;
 - `vilda_patient_treatment_ui.js` — nagłówek sekcji bez liczby wpisów; fokus po odświeżeniu rozróżnia przyciski po `aria-label`;
 - `vilda_auth_ui.css` — style tabeli na końcu pliku; progi zależą od szerokości listy (`@container`), nie okna.

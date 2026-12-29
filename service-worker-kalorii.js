@@ -2496,6 +2496,7 @@ const CORE_SHELL_URLS = [
   '/vilda_otylosc_karta_ui.js?v=1',
   '/vilda_otylosc_karta_ui.js?v=2',
   '/vilda_otylosc_karta_ui.js?v=3',
+  '/vilda_otylosc_wpisy.js?v=1',
   '/vilda_home_growth.js?v=1',
   '/vilda_home_growth.js?v=2',
   '/vilda_home_growth.js?v=3',
@@ -5928,7 +5929,6 @@ const OPTIONAL_ASSETS = [
   '/vilda_cykle_leczenia.js?v=25',
   '/vilda_cykle_leczenia.js?v=26',
   '/vilda_cykle_leczenia.js?v=27',
-  '/vilda_otylosc_wpisy.js?v=1',
   '/growth-basic-module.js?v=14',
   '/vilda_advanced_growth.js?v=35',
   '/vilda_auth_ui.js?v=414',
@@ -9466,8 +9466,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-79f6fd5bdc36.json",
-  "sha256": "79f6fd5bdc360daf82c4804a9ea20eb8301586191bfbf942f069c692d892d899",
+  "url": "/runtime/visit-ui-precache/precache-652ab18ecf7b.json",
+  "sha256": "652ab18ecf7b78a54a46bc7e36d8dbccbde99e4e3335876ee8e4dacaa8cb5d99",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9508,6 +9508,10 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     {
       "url": "/vilda_otylosc_karta_ui.js?v=3",
       "sha256": "ee8289d647f75b1cf05adc28cde66eecca0ac230bb8c925af1793a91559807a4"
+    },
+    {
+      "url": "/vilda_otylosc_wpisy.js?v=1",
+      "sha256": "bc9a54c59d5f3222be908ed48f73f441ca9075c98691d88de1f649eb3be696ef"
     },
     {
       "url": "/vilda_home_workspace.js?v=18",
@@ -9906,6 +9910,7 @@ function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShe
     ['/vilda_skok_docpro.js', 'text/javascript; charset=utf-8'],
     ['/vilda_otylosc_leki_dane.js', 'text/javascript; charset=utf-8'],
     ['/vilda_otylosc_karta_ui.js', 'text/javascript; charset=utf-8'],
+    ['/vilda_otylosc_wpisy.js', 'text/javascript; charset=utf-8'],
     ['/vilda_visit_context.js', 'text/javascript; charset=utf-8'],
     ['/vilda_visit_history_ui.js', 'text/javascript; charset=utf-8'],
     ['/vilda_visit_history_ui.css', 'text/css; charset=utf-8'],

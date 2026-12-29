@@ -370,7 +370,8 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // P-GH-KALKULATOR: skrypt i arkusz kalkulatora dawki GH z menu oraz dane programów GH w tej samej paczce. Dane programów
     // straciły przez to własne żądanie, a sama strona kalkulator-gh.html ma swoje — suma żądań instalacji się nie zmienia.
     // Recovery keeps a separate URL without adding an installation request.
-    expect(ZASOBY_WIZYT.size).toBe(78);
+    // Etap 7: vilda_otylosc_wpisy.js (tabela „Wpisy”) też w paczce — bez niej instalacja miałaby 601 żądań.
+    expect(ZASOBY_WIZYT.size).toBe(79);
     expect(ZASOBY_WIZYT.has('/vilda_clear_recovery.js?v=2')).toBe(true);
     expect(wpisy.has('/vilda_clear_recovery.js?v=2')).toBe(true);
     expect(ZASOBY_WIZYT.has('/inter-font.css?v=1')).toBe(true);
@@ -383,6 +384,8 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     expect(wpisy.has('/vilda_otylosc_leki_dane.js?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_otylosc_karta_ui.js?v=3')).toBe(true);
     expect(wpisy.has('/vilda_otylosc_karta_ui.js?v=3')).toBe(true);
+    expect(ZASOBY_WIZYT.has('/vilda_otylosc_wpisy.js?v=1')).toBe(true);
+    expect(wpisy.has('/vilda_otylosc_wpisy.js?v=1')).toBe(true);
     for (const plik of ['/vilda_gh_kalkulator.js?v=1', '/vilda_gh_kalkulator.css?v=2', '/vilda_gh_programy_dane.js?v=4']) {
       expect(ZASOBY_WIZYT.has(plik), plik).toBe(true);
       expect(wpisy.has(plik), plik).toBe(true);
