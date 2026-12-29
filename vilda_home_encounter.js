@@ -897,6 +897,10 @@
         if (data?.lustro && (choice === 'new' || row.snapshotId === data.najnowsza?.snapshotId)) {
           payload = {...payload, obesityTherapyPoints: data.lustro};
         }
+        // P-WIEK-PO-ZMIANIE-DATY: an entry of the journal is a saved record, so its points keep their age.
+        const ages = scope.ageRecalculation && w.VildaDobAge?.recalculateObesityPoints?.(payload.obesityTherapyPoints, scope.ageRecalculation, data);
+        if (ages) scope.ageRecalculation = ages.summary;
+        if (ages?.points) payload = {...payload, obesityTherapyPoints: ages.points};
       }
       // Podczas odczytu sejfu stan wpisów w zachowanej ramce mógł się zmienić.
       if (!mayLeaveLabResults()) { transition?.onCancel?.(); return false; }
@@ -1974,6 +1978,10 @@
         } catch (_) { /* assertCurrent below repeats the refusal of a changed visit or account. */ }
         assertCurrent();
       }
+      const ages = state.ageRecalculation &&
+        w.VildaDobAge?.recalculateObesityPoints?.(journal?.lustro || previous.obesityTherapyPoints, state.ageRecalculation, journal);
+      if (ages) state.ageRecalculation = ages.summary;
+      if (ages?.points && !journal?.lustro) previous.obesityTherapyPoints = ages.points;
       retainPatientFacts(payload, previous, journal?.lustro);
       if (source) {
         rapidVisit.source = {snapshotId:source.snapshotId, revision:source.rev || 0, updatedAtISO:source.updatedAtISO,

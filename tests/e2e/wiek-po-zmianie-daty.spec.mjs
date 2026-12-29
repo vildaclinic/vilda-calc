@@ -58,6 +58,31 @@ async function formularz(page, dane) {
   await f.waitForTimeout(1000);
   return f;
 }
+async function zmienDateWKartotece(f, id) {
+  await openPatientOverview(f, id);
+  const naglowek = f.locator('#vhomeGabinetHeader');
+  await naglowek.getByRole('button', { name: 'Opcje', exact: true }).click();
+  await naglowek.getByRole('button', { name: 'Edytuj pacjenta', exact: true }).click();
+  const edytor = f.locator('.vilda-edit2');
+  await expect(edytor).toBeVisible();
+  for (const pole of await edytor.locator('input:visible').all()) {
+    const jest = await pole.inputValue();
+    if (jest.includes('2015')) { await pole.fill(jest.replace('2015', '2014')); break; }
+  }
+  await edytor.getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
+  await f.waitForTimeout(3000);
+}
+// Centyl wzrostu wierszy formularza z funkcji produkcyjnej: wzrost → centyl.
+const centyle = f => f.evaluate(() => Object.fromEntries(window.VildaDataImportExport.captureCurrentUserDataReadOnly().advanced.data.measurements
+  .map(m => [m.height, Math.round(window.VildaSdsWzrostu.policz({ wzrost: m.height, plec: 'M', wiekMies: m.ageMonths, zrodlo: 'OLAF' }).centyl)])));
+const wieki = (f, lista) => f.evaluate(nazwa => window[nazwa].map(p => p.id + ' ' + p.ageYears + ';' + p.ageMonths), lista);
+const OTYLOSC = [
+  { id: 'o1', type: 'start', ageYears: 9, ageMonths: 6, weight: 50, height: 134, bmi: 27.8, dateISO: '2024-12-15', drug: '', substance: '', dose: '' },
+  { id: 'o2', type: 'continue', ageYears: 10, ageMonths: 0, weight: 48, height: 137, bmi: 25.6, dateISO: '2025-06-15', drug: '', substance: '', dose: '' }];
+const BISFOSFONIANY = [
+  { id: 'b1', type: 'start', ageYears: 9, ageMonths: 8, weight: 37, indication: 'oi', drug: 'pamifos', dosePerKg: 1, cycleDays: 3, dateISO: '2025-02-20' },
+  { id: 'b2', type: 'continue', ageYears: 10, ageMonths: 0, weight: 37, indication: 'oi', drug: 'pamifos', dosePerKg: 1, cycleDays: 3, dateISO: '2025-06-20' }];
+const nie = (leczenie, ile) => `Nie przeliczono wieku w punktach leczenia ${leczenie} (liczba: ${ile}). Sprawdź go.`;
 const info = f => f.locator('[data-dob-measurements="info"]');
 const uwaga = f => f.locator('[data-dob-measurements="check"]');
 const tekstInfo = (data, ile) => `Wiek przy pomiarach z podanym dniem przeliczono według daty urodzenia ${data}. Liczba pomiarów: ${ile}. Sprawdź wyniki.`;
@@ -82,6 +107,7 @@ test('zmiana daty tam i z powrotem przelicza pomiar z dniem i spożycie', async 
   const stara = ['10|6|140|40', '11|0|143|52'], nowa = ['11|6|140|40', '12|0|143|52'];
   await expect.poll(() => stan(f)).toMatchObject({ adv: stara, spozycie: stara, kcal: 1486 });
   const przed = await stan(f);
+  expect((await centyle(f))[140]).toBe(27);
 
   // Niepełna data i zapis ISO w trakcie pisania niczego nie przeliczają.
   await f.locator('#dobInput').focus();
@@ -94,11 +120,127 @@ test('zmiana daty tam i z powrotem przelicza pomiar z dniem i spożycie', async 
   await expect(info(f)).toBeVisible();
   await expect(uwaga(f)).toBeHidden();
   await expect.poll(() => stan(f)).toEqual({ ...przed, wiek: '12;6', adv: nowa, spozycie: nowa, kcal: 1478 });
+  expect((await centyle(f))[140]).toBe(9);
   await info(f).scrollIntoViewIfNeeded();
   await zrzut(page, 'komputer-informacja');
 
   await wpisz(f, { dobInput: '15-06-2015' });
   await expect.poll(() => stan(f)).toEqual(przed);
+});
+
+test('data 2014 → 2015: spożycie i centyl jak przy dacie wpisanej od razu', async ({ page }) => {
+  const f = await formularz(page, { dobInput: '15-06-2014', weight: '43' });
+  await dodajPomiar(f, { dzien: '2025-12-15', wzrost: '140', masa: '40' });
+  await dodajPomiar(f, { dzien: '2026-06-22', wzrost: '143', masa: '52' });
+  await expect.poll(() => stan(f)).toMatchObject({ adv: ['11|6|140|40', '12|0|143|52'], kcal: 1478 });
+  await wpisz(f, { dobInput: '15-06-2015' });
+  const nowa = ['10|6|140|40', '11|0|143|52'];
+  await expect.poll(() => stan(f)).toMatchObject({ adv: nowa, spozycie: nowa, kcal: 1486 });
+  expect((await centyle(f))[140]).toBe(27);
+});
+
+test('pierwsza data: spożycie liczone z wieku w dniu pomiaru', async ({ page }) => {
+  const f = await formularz(page, { age: '12', ageMonths: '0' });
+  await dodajPomiar(f, { dzien: '2025-12-15', wiek: ['11', '0'], wzrost: '140', masa: '40' });
+  await wpisz(f, { dobInput: '15-06-2014' });
+  await expect.poll(() => stan(f)).toMatchObject({ wiek: '12;6', adv: ['11|6|140|40'], spozycie: ['11|6|140|40'], kcal: 2308 });
+});
+
+test('Start: punkty otyłości przeliczone razem, punkty bisfosfonianów bez swojego modułu do sprawdzenia', async ({ page }) => {
+  const f = await formularz(page, { dobInput: '15-06-2015' });
+  // Drugi punkt ma wiek wpisany inaczej, niż wynika z dnia. Powrót do daty ma go oddać.
+  await f.evaluate(([otylosc, bisfosfoniany]) => {
+    otylosc[1].ageMonths = 1;
+    window.VildaDziennikOtylosci.ustawListe(window, otylosc);
+    window.bisphosTherapyPoints = bisfosfoniany;
+  }, [OTYLOSC, BISFOSFONIANY]);
+  await wpisz(f, { dobInput: '15-06-2014' });
+  expect(await wieki(f, 'obesityTherapyPoints')).toEqual(['o1 10;6', 'o2 11;0']);
+  expect(await f.evaluate(() => window.VildaPersistence.readModuleJSON('OBESITY_THERAPY_POINTS', []).map(p => p.ageYears))).toEqual([10, 11]);
+  expect(await wieki(f, 'bisphosTherapyPoints')).toEqual(['b1 9;8', 'b2 10;0']);
+  await expect(info(f)).toHaveText(tekstInfo('15-06-2014', 2));
+  await expect(uwaga(f)).toHaveText(nie('bisfosfonianami', 2));
+  await uwaga(f).scrollIntoViewIfNeeded();
+  await zrzut(page, 'komputer-punkty-leczenia');
+  await wpisz(f, { dobInput: '15-06-2015' });
+  expect(await wieki(f, 'obesityTherapyPoints')).toEqual(['o1 9;6', 'o2 10;1']);
+
+  await f.evaluate(() => window.VildaDziennikOtylosci.ustawListe(window, window.obesityTherapyPoints.map((p, i) => i ? { ...p, dateISO: '' } : p)));
+  await wpisz(f, { dobInput: '15-06-2014' });
+  expect(await wieki(f, 'obesityTherapyPoints')).toEqual(['o1 9;6', 'o2 10;1']);
+  await expect(uwaga(f)).toHaveText(nie('otyłości', 2) + ' ' + nie('bisfosfonianami', 2));
+});
+
+test('DocPro: monitory przeliczają i pokazują punkty otyłości i bisfosfonianów, każde leczenie osobno', async ({ page }) => {
+  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await page.waitForFunction(() => window.VildaDobAge && window.obesityTherapyMonitorSetPoints && window.bisphosTherapyMonitorSetPoints);
+  await page.waitForTimeout(1500);
+  const data = tekst => page.locator('#dobInput').evaluate((el, t) => { el.value = t;
+    for (const typ of ['input', 'change']) el.dispatchEvent(new Event(typ, { bubbles: true })); }, tekst);
+  await data('15-06-2015');
+  await page.evaluate(([otylosc, bisfosfoniany]) => { window.obesityTherapyMonitorSetPoints(otylosc); window.bisphosTherapyMonitorSetPoints(bisfosfoniany); }, [OTYLOSC, BISFOSFONIANY]);
+  await data('15-06-2014');
+  expect(await wieki(page, 'obesityTherapyPoints')).toEqual(['o1 10;6', 'o2 11;0']);
+  expect(await wieki(page, 'bisphosTherapyPoints')).toEqual(['b1 10;8', 'b2 11;0']);
+  expect(await page.locator('#bisphosTherapyTbody').textContent()).toContain('10 l 8 mc');
+  expect(await page.evaluate(() => window.VildaPersistence.readModuleJSON('BISPHOS_THERAPY_POINTS', []).map(p => p.ageYears))).toEqual([10, 11]);
+  await expect(info(page)).toHaveText(tekstInfo('15-06-2014', 4));
+  await expect(uwaga(page)).toHaveText('');
+
+  await page.evaluate(() => window.bisphosTherapyMonitorSetPoints(window.bisphosTherapyPoints.map((p, i) => i ? { ...p, dateISO: '' } : p)));
+  await data('15-06-2015');
+  expect(await wieki(page, 'obesityTherapyPoints')).toEqual(['o1 9;6', 'o2 10;0']);
+  expect(await wieki(page, 'bisphosTherapyPoints')).toEqual(['b1 10;8', 'b2 11;0']);
+  await expect(uwaga(page)).toHaveText(nie('bisfosfonianami', 2));
+});
+
+test('nowa wizyta: punkty bez dziennika przeliczone, wpisy dziennika i zapisana wizyta bez zmian', async ({ page }) => {
+  const osoba = (firstName, zmiany) => {
+    const p = fictionalPatient({ firstName, age: 11, height: 140, weight: 40 });
+    delete p.chartCreator; delete p.zscore.x;
+    Object.assign(p.user, { dobISO: '2015-06-15', age: 10, ageMonths: 6, measuredAtISO: '2025-12-15' });
+    p.advanced.data.currentAgeMonths = 126; p.advanced.data.measurements = [];
+    return Object.assign(p, zmiany);
+  };
+  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true }, {
+    a: osoba('Bazowy', { obesityTherapyPoints: OTYLOSC, bisphosTherapyPoints: BISFOSFONIANY.map((p, i) => i ? { ...p, dateISO: '' } : p) }),
+    b: osoba('Beata', { bisphosTherapyPoints: BISFOSFONIANY }) });
+  await f.evaluate(async id => {
+    const D = window.VildaDziennikOtylosci, V = window.VildaVault;
+    const plan = D.planNowego(D.zloz([], []), id, { type: 'start', dateISO: '2024-12-15', ageYears: 9, ageMonths: 6, weight: 50, height: 134, dose: '0,25 mg / tydz.', drug: 'Wegovy (semaglutyd) – s.c. 1×/tydz.' }, {});
+    for (const wersja of plan.wersje) await V.savePatientNote({ ...D.zakoduj(id, wersja), patientId: id });
+  }, ids.b);
+  const sejf = id => f.evaluate(async id => (await window.VildaVault.getPatientVisits(id)).map(r => JSON.stringify(r.payload)), id);
+  const wpisy = () => f.evaluate(async id => JSON.stringify(await window.VildaVault.listPatientNotesForPatient(id)), ids.b);
+
+  const [pierwszaA] = await sejf(ids.a);
+  await zmienDateWKartotece(f, ids.a);
+  await openPatientOverview(f, ids.a);
+  await openVisitAnalysis(f, 'new');
+  await expect(uwaga(f)).toHaveText(nie('bisfosfonianami', 2));
+  await expect(info(f)).toHaveText(tekstInfo('15-06-2014', 3));
+  expect(await wieki(f, 'obesityTherapyPoints')).toEqual(['o1 10;6', 'o2 11;0']);
+  expect(await wieki(f, 'bisphosTherapyPoints')).toEqual(['b1 9;8', 'b2 10;0']);
+  await wpisz(f, { height: '146', weight: '46' });
+  await runCardAction(f, 'finish');
+  await f.waitForFunction(id => { const v = window.VildaHomeEncounter.state(id); return v.mode === 'browse' && !v.busy; }, ids.a);
+  const poA = await sejf(ids.a);
+  expect(poA).toHaveLength(2);
+  expect(poA).toContain(pierwszaA);
+  expect(JSON.parse(poA.find(t => t !== pierwszaA)).obesityTherapyPoints.map(p => p.ageYears + ';' + p.ageMonths)).toEqual(['10;6', '11;0']);
+
+  const [pierwszaB] = await sejf(ids.b), wpisyPrzed = await wpisy();
+  await zmienDateWKartotece(f, ids.b);
+  await openPatientOverview(f, ids.b);
+  await openVisitAnalysis(f, 'new');
+  await expect(uwaga(f)).toHaveText(nie('otyłości', 1));
+  expect((await wieki(f, 'obesityTherapyPoints')).map(t => t.split(' ')[1])).toEqual(['9;6']);
+  expect(await wieki(f, 'bisphosTherapyPoints')).toEqual(['b1 10;8', 'b2 11;0']);
+  await wpisz(f, { height: '146', weight: '46' });
+  await runCardAction(f, 'finish');
+  await f.waitForFunction(id => { const v = window.VildaHomeEncounter.state(id); return v.mode === 'browse' && !v.busy; }, ids.b);
+  expect(await sejf(ids.b)).toContain(pierwszaB);
+  expect(await wpisy()).toBe(wpisyPrzed);
 });
 
 test('pierwsza data: pomiar z dniem przeliczony, pomiar bez dnia i sprzed urodzenia do sprawdzenia', async ({ page }) => {
@@ -138,18 +280,8 @@ test('„Edytuj pacjenta”: nowa wizyta liczy wiek z dnia, zapisana wizyta zost
     spozycie: (r.payload.intake?.history || []).map(m => [m.ageMonths, m.height, m.weight].join(' ')).sort() })), ids.a);
   const [pierwotna] = await sejf();
 
-  await openPatientOverview(f, ids.a);
+  await zmienDateWKartotece(f, ids.a);
   const naglowek = f.locator('#vhomeGabinetHeader');
-  await naglowek.getByRole('button', { name: 'Opcje', exact: true }).click();
-  await naglowek.getByRole('button', { name: 'Edytuj pacjenta', exact: true }).click();
-  const edytor = f.locator('.vilda-edit2');
-  await expect(edytor).toBeVisible();
-  for (const pole of await edytor.locator('input:visible').all()) {
-    const jest = await pole.inputValue();
-    if (jest.includes('2015')) { await pole.fill(jest.replace('2015', '2014')); break; }
-  }
-  await edytor.getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
-  await f.waitForTimeout(3000);
   expect(await sejf()).toEqual([pierwotna]);
 
   // Samo wczytanie zapisanej wizyty nic nie zmienia i nie daje informacji.

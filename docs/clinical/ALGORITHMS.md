@@ -18747,6 +18747,8 @@ Sprawdzają to testy `odtworzenie-wiek-pomiaru.spec.mjs` i
 - Kopia pomiaru w spożyciu idzie za swoim pomiarem, także gdy nie ma własnego dnia. Identyfikatory zostają.
 - Dzień sprzed daty urodzenia: wiek zostaje, aplikacja prosi o sprawdzenie obu dat.
 - Punkty leczenia GH zmieniają wiek razem albo wcale. Gdy któryś punkt nie ma dnia, jest sprzed urodzenia albo dwa punkty weszłyby w jeden miesiąc wieku, zostają wszystkie razem ze swoimi wierszami, a aplikacja prosi o sprawdzenie.
+- Punkty leczenia otyłości i punkty leczenia bisfosfonianami mają tę samą zasadę, każde leczenie osobno (decyzja właściciela 2026-12-29). Dwa ich punkty mogą wejść w jeden miesiąc wieku, bo gdy wszystkie mają dzień, ich kolejność wyznacza dzień. Listę zapisuje tylko moduł danego leczenia. Bez niego punkty zostają, a aplikacja prosi o sprawdzenie.
+- Wpis dziennika leczenia otyłości jest zapisanym dokumentem, więc jego wiek się nie zmienia. Gdy pacjent ma wpisy w dzienniku albo dziennika nie dało się odczytać, zostają wszystkie punkty otyłości. Jeżeli ich wiek nie zgadza się z nową datą, aplikacja prosi o sprawdzenie.
 - Wieku kostnego się nie przelicza. W szkicu nowej wizyty przesuwa się tylko wskazanie, przy którym pomiarze go oznaczono.
 
 **Przypadki syntetyczne** (chłopiec fikcyjny).
@@ -18759,11 +18761,14 @@ Sprawdzają to testy `odtworzenie-wiek-pomiaru.spec.mjs` i
 | pierwszy wpis 15.06.2014, pomiar 15.12.2025 z wiekiem 11 l. 0 mies.: spożycie | 2266 kcal | 2308 kcal |
 | „Edytuj pacjenta” 2015 → 2014, nowa wizyta, pomiary 15.12.2024 i 15.12.2025 | 114 i 126 mies. | 126 i 138 mies. |
 | 15.06.2015 → 14.06.2015, dni 14.06.2017 i 14.06.2033 | 23 i 215 mies. | 24 i 216 mies. (inna siatka) |
+| 15.06.2015 → 15.06.2014, punkty otyłości 15.12.2024 i 15.06.2025, bez dziennika | 9 l. 6 mies. i 10 l. 0 mies. | 10 l. 6 mies. i 11 l. 0 mies. |
+| jak wyżej, punkty bisfosfonianów 20.02.2025 i 20.06.2025 | 9 l. 8 mies. i 10 l. 0 mies. | 10 l. 8 mies. i 11 l. 0 mies. |
+| jak wyżej, drugi punkt bez dnia | bez zmian | bez zmian i prośba o sprawdzenie obu punktów |
 | pomiar 15.12.2024, nowa data 10.01.2025 | 114 mies. | 114 mies. i prośba o sprawdzenie |
 
 **Wpływ kliniczny.** Zmieniają się centyle, SDS, tempo wzrastania, prognozy i szacowane spożycie po poprawce daty urodzenia, bo wcześniejsze pomiary mają poprawny wiek. Bez zmiany daty wyniki się nie zmieniają.
 
-**Ograniczenia.** Informacja znika po F5; przeliczony wiek zostaje. Kalkulator klirensu liczy pierwszy zapis tą samą regułą, ale nie pokazuje tej informacji. Punkty leczenia otyłości i bisfosfonianami nie są przeliczane.
+**Ograniczenia.** Informacja znika po F5; przeliczony wiek zostaje. Kalkulator klirensu liczy pierwszy zapis tą samą regułą, ale nie pokazuje tej informacji. Na Starcie nie ma modułu bisfosfonianów. Po zmianie daty w otwartym tam formularzu jego punkty zostają z prośbą o sprawdzenie; przelicza je DocPro i szkic nowej wizyty. Pierwszy zapis w Kalkulatorze klirensu nie zmienia wieku punktów otyłości i o tym nie informuje.
 
 *Strażnicy:* `tests/unit/wiek-po-zmianie-daty.test.mjs`, `tests/e2e/wiek-po-zmianie-daty.spec.mjs`.
 

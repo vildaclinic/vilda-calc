@@ -1345,7 +1345,7 @@
  },
  "vilda_dob_age.js": {
   "v": 21,
-  "sha256": "6d460c8ca2d13768b1b22ed110f6f192ad523b7059f1b438a9a005040cc7639b"
+  "sha256": "bd29c1c77d232bc5bbc60a1cdb45bd0d74d5ff5f444a85153b442279fe92ad26"
  },
  "vilda_docpro_visit_guard.js": {
   "v": 11,
@@ -1621,7 +1621,7 @@
  },
  "vilda_home_encounter.js": {
   "v": 47,
-  "sha256": "4c46b61f146babf19a8b17368e09cb5b3de1014dbd3a62280e061d20f59c8c9b"
+  "sha256": "2504b0e379f964b95a6323608e554b4f39b0ecdfe316d294c8a4218d9df5a3e4"
  },
  "vilda_home_gabinet.css": {
   "v": 28,

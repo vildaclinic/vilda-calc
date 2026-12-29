@@ -1185,28 +1185,35 @@
       wzrost: liczbaZZapisu(p.height), masa: liczbaZZapisu(p.weight) };
   }
 
-  /* Punkty leczenia GH zmieniają wiek razem albo wcale: część punktów według starej, a część według
-     nowej daty zmieniłaby kolejność kursu. Dwa punkty nie mogą też wejść w jeden miesiąc wieku. */
-  function planPunktow(punkty, dobISO) {
+  /* Punkty jednego leczenia zmieniają wiek razem albo wcale: część punktów według starej, a część według
+     nowej daty zmieniłaby kolejność kursu. Kurs GH idzie według wieku, więc dwa jego punkty nie mogą też
+     wejść w jeden miesiąc (`osobneMiesiace`). `bezZapisu`: tych punktów nie wolno tu zmienić.
+     `powrot`: wiek punktu sprzed zmiany daty, do której lekarz wraca. */
+  function planPunktow(punkty, dobISO, opcje) {
+    var o = opcje || {};
     var plan = (Array.isArray(punkty) ? punkty : []).filter(function (p) {
       return p && typeof p === 'object' && !p.deletedAtISO && !p.invalidatedAtISO && !p.voidedAtISO;
     }).map(function (p) {
       var opis = opisPunktu(p), wiek = wiekWDniu(dobISO, opis.dzien);
       opis.punkt = p;
       opis.nowe = wiek && !wiek.przedUrodzeniem ? wiek.totalMonths : null;
+      opis.powrotPol = opis.nowe !== null && o.powrot && o.powrot(opis) || null;
+      if (opis.powrotPol) opis.nowe = opis.powrotPol.miesiace;
       return opis;
     });
     function roznych(pole) { return new Set(plan.map(function (p) { return p[pole]; })).size; }
-    var calosc = plan.every(function (p) { return p.nowe !== null; }) && roznych('nowe') >= roznych('miesiace');
+    var calosc = plan.every(function (p) { return p.nowe !== null; }) && (!o.osobneMiesiace || roznych('nowe') >= roznych('miesiace'))
+      && (!o.bezZapisu || plan.every(function (p) { return p.nowe === p.miesiace; }));
     if (!calosc) plan.forEach(function (p) { p.nowe = p.miesiace; });
     return { punkty: plan, wstrzymane: calosc ? 0 : plan.length };
   }
 
   /* `tabele`: kolejne listy pomiarów tej samej osoby. Kopia pomiaru z wcześniejszej listy idzie za nim
      i nie liczy się drugi raz. Wynik `nowe` przy każdym pomiarze to jego wiek w miesiącach. */
-  function planPomiarow(tabele, punkty, dobISO) {
-    var gh = planPunktow(punkty, dobISO), znane = [];
-    var wynik = { dobISO: dobISO, przeliczone: 0, bezDnia: 0, przedUrodzeniem: 0, punktyGh: gh.wstrzymane };
+  function planPomiarow(tabele, punkty, dobISO, bezZapisuGh) {
+    var gh = planPunktow(punkty, dobISO, { osobneMiesiace: true, bezZapisu: bezZapisuGh }), znane = [];
+    var wynik = { dobISO: dobISO, przeliczone: 0, bezDnia: 0, przedUrodzeniem: 0,
+      punktyGh: gh.wstrzymane, punktyOtylosci: 0, punktyBisfosfonianow: 0, dni: [] };
     tabele.forEach(function (tabela) {
       var wczesniejsze = znane.slice();
       tabela.forEach(function (p) {
@@ -1223,15 +1230,50 @@
         if (wiek.przedUrodzeniem) { wynik.przedUrodzeniem += 1; return; }
         p.nowe = p.powrot != null ? p.powrot : wiek.totalMonths;
         p.wiek = wiek;
-        if (p.nowe !== p.miesiace) wynik.przeliczone += 1;
+        if (p.nowe !== p.miesiace) { wynik.przeliczone += 1; wynik.dni.push(dzien); }
       });
     });
-    gh.punkty.forEach(function (p) { if (!p.maWiersz && p.nowe !== p.miesiace) wynik.przeliczone += 1; });
+    gh.punkty.forEach(function (p) { if (!p.maWiersz && p.nowe !== p.miesiace) { wynik.przeliczone += 1; wynik.dni.push(p.dzien); } });
     return { wynik: wynik, znane: znane, punkty: gh.punkty.filter(function (p) { return p.nowe !== p.miesiace; }) };
   }
 
   function przeniesPunkt(plan) {
-    return Object.assign({}, plan.punkt, { ageYears: Math.floor(plan.nowe / 12), ageMonths: plan.nowe % 12 });
+    return Object.assign({}, plan.punkt, plan.powrotPol ? { ageYears: plan.powrotPol.ageYears, ageMonths: plan.powrotPol.ageMonths }
+      : { ageYears: Math.floor(plan.nowe / 12), ageMonths: plan.nowe % 12 });
+  }
+
+  /* Punkty leczenia otyłości (`punktyOtylosci`) albo bisfosfonianami (`punktyBisfosfonianow`). Uzupełnia
+     `wynik` i zwraca { lista, zmiany }; podana lista zostaje bez zmian. Pomiar z dnia, który już policzono,
+     nie liczy się drugi raz. */
+  function przeliczPunktyLeczenia(rodzaj, lista, wynik, opcje) {
+    var plan = planPunktow(lista, wynik.dobISO, opcje), zmiany = plan.punkty.filter(function (p) { return p.nowe !== p.miesiace; });
+    wynik[rodzaj] = plan.wstrzymane;
+    zmiany.forEach(function (p) {
+      if (wynik.dni.indexOf(p.dzien) >= 0) return;
+      wynik.dni.push(p.dzien);
+      wynik.przeliczone += 1;
+    });
+    return { zmiany: zmiany, lista: zmiany.length ? lista.map(function (p) {
+      var ruch = zmiany.filter(function (x) { return x.punkt === p; })[0];
+      return ruch ? przeniesPunkt(ruch) : p;
+    }) : lista };
+  }
+
+  /* Wpis dziennika leczenia otyłości jest zapisanym dokumentem, a punkt na liście to jego odbicie. Inny
+     wiek na liście niż w dzienniku dałby dwie wersje wpisu. */
+  function zDziennika(p) {
+    return !!p && (!!p.dziennik || /^otylm?-./.test(String(p.id)));
+  }
+
+  /* Lista leczenia otyłości nowej wizyty. `odczyt`: wynik VildaDziennikOtylosci.listaDoZapisu, a null, gdy
+     dziennika nie odczytano. Punkty zmieniają wiek tylko wtedy, gdy pacjent na pewno nie ma wpisów w dzienniku.
+     Zwraca nową listę i nowe podsumowanie. */
+  function recalculateObesityPoints(lista, summary, odczyt) {
+    if (!summary || !Array.isArray(lista)) return { points: lista, summary: summary };
+    var dziennik = !odczyt || !!odczyt.lustro || !odczyt.stan || odczyt.stan.maDziennik !== false;
+    var wynik = Object.assign({}, summary, { dni: summary.dni.slice() });
+    var po = przeliczPunktyLeczenia('punktyOtylosci', lista, wynik, { bezZapisu: dziennik || lista.some(zDziennika) });
+    return { points: po.lista, summary: wynik };
   }
 
   /* Kontekst wieku kostnego wskazuje badania przez wiek i identyfikator pomiaru. Wskazania idą za
@@ -1312,7 +1354,11 @@
       var ruch = plan.punkty.filter(function (x) { return x.punkt === p; })[0];
       return ruch ? przeniesPunkt(ruch) : p;
     });
-    return { payload: nowy, summary: plan.wynik };
+    if (Array.isArray(zapis.bisphosTherapyPoints)) {
+      nowy.bisphosTherapyPoints = przeliczPunktyLeczenia('punktyBisfosfonianow', zapis.bisphosTherapyPoints, plan.wynik).lista;
+    }
+    // Zapis nie mówi, czy pacjent ma dziennik leczenia otyłości. Punkty zostają, aż sprawdzi to otwarcie wizyty.
+    return { payload: nowy, summary: recalculateObesityPoints(zapis.obesityTherapyPoints, plan.wynik, null).summary };
   }
 
   var TABELE = [
@@ -1322,6 +1368,7 @@
   ];
   /* Wiek sprzed przeliczenia. Po powrocie do poprzedniej daty wraca dokładnie to, co było w polach. */
   var sprzedZmiany = new WeakMap();
+  var punktySprzedZmiany = new Map();
   var znanaData = null;
 
   function wierszFormularza(el, pola, dobISO) {
@@ -1364,7 +1411,7 @@
     var punkty = Array.isArray(w.ghTherapyPoints) ? w.ghTherapyPoints : [];
     // Bez zapisu punktów przez ich moduł punkt i jego wiersze zostają razem, a lekarz ma je sprawdzić.
     var modul = w.VildaGhPunkty && typeof w.VildaGhPunkty.zapisz === 'function' ? w.VildaGhPunkty : null;
-    var plan = planPomiarow(tabele, modul ? punkty : punkty.map(function (p) { return p && Object.assign({}, p, { dateISO: '' }); }), dobISO);
+    var plan = planPomiarow(tabele, punkty, dobISO, !modul);
     jednaPrezentacja(function () {
       // Wiersz punktu GH przepisuje most z listy punktów.
       tabele.forEach(function (tabela) {
@@ -1374,8 +1421,49 @@
         var ruch = plan.punkty.filter(function (x) { return x.punkt === p; })[0];
         return ruch ? przeniesPunkt(ruch) : p;
       }));
+      LECZENIA.forEach(function (leczenie) { przeliczLeczenieFormularza(leczenie, plan.wynik, poprzedniaData); });
     });
     return plan.wynik;
+  }
+
+  /* Listę zapisuje tylko moduł leczenia. Na Starcie nie ma monitorów: lista otyłości ma tam zapis w module
+     dziennika, a lista bisfosfonianów nie ma żadnego, więc jej punkty zostają z prośbą o sprawdzenie. */
+  var LECZENIA = [
+    { rodzaj: 'punktyOtylosci', lista: 'obesityTherapyPoints', zapis: function () {
+      var dziennik = w.VildaDziennikOtylosci;
+      if (typeof w.obesityTherapyMonitorSetPoints === 'function') return w.obesityTherapyMonitorSetPoints;
+      return dziennik && typeof dziennik.ustawListe === 'function' ? function (lista) {
+        dziennik.ustawListe(w, lista);
+        dok().dispatchEvent(new CustomEvent('vilda:therapy-points-changed', { detail: { source: 'obesity' } }));
+      } : null;
+    }, bezZapisu: function (lista) {
+      var dziennik = w.VildaDziennikOtylosci, wpisy = dziennik && dziennik.punktyWczytanego && dziennik.punktyWczytanego();
+      return !!(wpisy && wpisy.length) || lista.some(zDziennika);
+    } },
+    { rodzaj: 'punktyBisfosfonianow', lista: 'bisphosTherapyPoints', zapis: function () {
+      return typeof w.bisphosTherapyMonitorSetPoints === 'function' ? w.bisphosTherapyMonitorSetPoints : null;
+    } }
+  ];
+
+  function przeliczLeczenieFormularza(leczenie, wynik, poprzedniaData) {
+    var lista = w[leczenie.lista], zapis = leczenie.zapis();
+    if (!Array.isArray(lista) || !lista.length) return;
+    function klucz(p) { return p.gh && leczenie.rodzaj + ' ' + p.gh; }
+    var po = przeliczPunktyLeczenia(leczenie.rodzaj, lista, wynik, {
+      bezZapisu: !zapis || !!leczenie.bezZapisu && leczenie.bezZapisu(lista),
+      powrot: function (p) {
+        var bylo = punktySprzedZmiany.get(klucz(p));
+        return bylo && bylo.po === p.miesiace && bylo.data === wynik.dobISO ? bylo.przed : null;
+      }
+    });
+    if (!po.zmiany.length) return;
+    po.zmiany.forEach(function (p) {
+      var bylo = punktySprzedZmiany.get(klucz(p));
+      if (p.powrotPol || !klucz(p)) punktySprzedZmiany.delete(klucz(p));
+      else punktySprzedZmiany.set(klucz(p), Object.assign(bylo && bylo.po === p.miesiace ? bylo
+        : { data: poprzedniaData, przed: { miesiace: p.miesiace, ageYears: p.punkt.ageYears, ageMonths: p.punkt.ageMonths } }, { po: p.nowe }));
+    });
+    zapis(po.lista);
   }
 
   /* Zakończony wpis daty (zdarzenie `change`). Data w trakcie pisania niczego nie przelicza. */
@@ -1392,7 +1480,9 @@
     var sprawdz = [];
     if (wynik.bezDnia) sprawdz.push('Sprawdź wiek przy pomiarach bez podanego dnia (liczba: ' + wynik.bezDnia + '). Aplikacja go nie zmieniła.');
     if (wynik.przedUrodzeniem) sprawdz.push('Dzień pomiaru jest wcześniejszy niż data urodzenia (liczba pomiarów: ' + wynik.przedUrodzeniem + '). Wieku nie przeliczono. Sprawdź obie daty.');
-    if (wynik.punktyGh) sprawdz.push('Nie przeliczono wieku w punktach leczenia GH (liczba: ' + wynik.punktyGh + '). Sprawdź go.');
+    [['punktyGh', 'GH'], ['punktyOtylosci', 'otyłości'], ['punktyBisfosfonianow', 'bisfosfonianami']].forEach(function (x) {
+      if (wynik[x[0]]) sprawdz.push('Nie przeliczono wieku w punktach leczenia ' + x[1] + ' (liczba: ' + wynik[x[0]] + '). Sprawdź go.');
+    });
     return {
       info: wynik.przeliczone ? 'Wiek przy pomiarach z podanym dniem przeliczono według daty urodzenia ' + formatDobDisplay(wynik.dobISO)
         + '. Liczba pomiarów: ' + wynik.przeliczone + '. Sprawdź wyniki.' : '',
@@ -1564,6 +1654,7 @@
     setFromSession: setFromSession,
     setWeeksFromRecord: setWeeksFromRecord,
     recalculateRecord: recalculateRecord,
+    recalculateObesityPoints: recalculateObesityPoints,
     measurementNotice: measurementNotice,
     showMeasurementNotice: pokazInformacje,
     clear: clear,

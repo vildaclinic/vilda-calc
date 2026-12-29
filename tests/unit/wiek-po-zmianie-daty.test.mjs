@@ -121,6 +121,64 @@ describe('P-WIEK-PO-ZMIANIE-DATY — nowa wizyta po zmianie daty w kartotece', (
     expect(win.VildaDobAge.measurementNotice(wynik).check).toBe('Nie przeliczono wieku w punktach leczenia GH (liczba: 2). Sprawdź go.');
   });
 
+  // Każde leczenie osobno: wszystkie jego punkty albo żaden (decyzja właściciela 2026-12-29).
+  const otylosc = (dzien2 = '2025-06-15') => [
+    { id: 'o1', type: 'start', ageYears: 9, ageMonths: 6, weight: 50, height: 134, dateISO: '2024-12-15', drug: 'Saxenda', dose: '0,6 mg' },
+    { id: 'o2', type: 'continue', ageYears: 10, ageMonths: 0, weight: 48, height: 137, dateISO: dzien2 }];
+  const bisfosfoniany = (dzien2 = '2025-07-10') => [
+    { id: 'b1', type: 'start', ageYears: 10, ageMonths: 0, weight: 37, dateISO: '2025-06-20', dosePerKg: 1, cycleDays: 3 },
+    { id: 'b2', type: 'continue', ageYears: 10, ageMonths: 0, weight: 37, dateISO: dzien2, dosePerKg: 1, cycleDays: 3 }];
+  const wieki = punkty => punkty.map(p => p.ageYears + ';' + p.ageMonths);
+  const bezDziennika = { lustro: null, stan: { maDziennik: false } };
+
+  it('punkty bisfosfonianów z dniem dostają nowy wiek; dwa mogą wejść w jeden miesiąc', () => {
+    const p = zapis({ bisphosTherapyPoints: bisfosfoniany() });
+    const { draft, wynik } = szkic(p, '2014-06-15');
+    expect(draft.bisphosTherapyPoints).toEqual(p.bisphosTherapyPoints.map(b => ({ ...b, ageYears: 11 })));
+    expect(wynik).toMatchObject({ przeliczone: 4, punktyBisfosfonianow: 0 });
+    expect(wieki(szkic(p, '2014-06-25').draft.bisphosTherapyPoints)).toEqual(['10;11', '11;0']);
+    p.bisphosTherapyPoints[0].ageYears = 9; p.bisphosTherapyPoints[0].ageMonths = 11;
+    expect(wieki(szkic(p, '2014-06-15').draft.bisphosTherapyPoints)).toEqual(['11;0', '11;0']);
+  });
+
+  it.each(['', '2014-01-01'])('punkt bisfosfonianów z dniem „%s” zatrzymuje swoje leczenie, ale nie GH', dzien => {
+    const p = zapis({ bisphosTherapyPoints: bisfosfoniany(dzien),
+      ghTherapyPoints: [{ id: 'g1', type: 'start', ageYears: 8, ageMonths: 6, height: 128, weight: 30, dateISO: '2023-12-15' }] });
+    const { draft, wynik, win } = szkic(p, '2014-06-15');
+    expect(draft.bisphosTherapyPoints).toEqual(p.bisphosTherapyPoints);
+    expect(wieki(draft.ghTherapyPoints)).toEqual(['9;6']);
+    expect(win.VildaDobAge.measurementNotice(wynik).check).toBe('Nie przeliczono wieku w punktach leczenia bisfosfonianami (liczba: 2). Sprawdź go.');
+  });
+
+  it('punkty otyłości z dniem dostają nowy wiek, gdy pacjent nie ma dziennika', () => {
+    const p = zapis({ obesityTherapyPoints: otylosc() });
+    const { draft, wynik, win } = szkic(p, '2014-06-15');
+    const po = win.VildaDobAge.recalculateObesityPoints(draft.obesityTherapyPoints, wynik, bezDziennika);
+    expect(po.points).toEqual([{ ...p.obesityTherapyPoints[0], ageYears: 10 }, { ...p.obesityTherapyPoints[1], ageYears: 11 }]);
+    // Dzień 15.12.2024 ma już wiersz pomiaru, więc liczy się raz.
+    expect(po.summary).toMatchObject({ przeliczone: 3, punktyOtylosci: 0 });
+    expect(draft.obesityTherapyPoints).toEqual(p.obesityTherapyPoints);
+  });
+
+  it.each([
+    ['punkt bez dnia', otylosc(''), bezDziennika],
+    ['wpis dziennika na liście', otylosc().map(o => ({ ...o, dziennik: { versionId: 'w' } })), bezDziennika],
+    ['pacjent z dziennikiem', otylosc(), { lustro: otylosc(), stan: { maDziennik: true } }],
+    ['nieodczytany dziennik', otylosc(), null],
+  ])('%s: punkty otyłości zostają wszystkie', (_nazwa, punkty, odczyt) => {
+    const { draft, wynik, win } = szkic(zapis({ obesityTherapyPoints: punkty, bisphosTherapyPoints: bisfosfoniany() }), '2014-06-15');
+    const po = win.VildaDobAge.recalculateObesityPoints(draft.obesityTherapyPoints, wynik, odczyt);
+    expect(po.points).toEqual(punkty);
+    expect(wieki(draft.bisphosTherapyPoints)).toEqual(['11;0', '11;0']);
+    expect(win.VildaDobAge.measurementNotice(po.summary).check).toBe('Nie przeliczono wieku w punktach leczenia otyłości (liczba: 2). Sprawdź go.');
+  });
+
+  it('dziennik z wiekiem zgodnym z nową datą nie daje ostrzeżenia', () => {
+    const { wynik, win } = szkic(zapis({ obesityTherapyPoints: otylosc() }), '2014-06-15');
+    const zgodne = otylosc().map(o => ({ ...o, ageYears: o.ageYears + 1, dziennik: { versionId: 'w' } }));
+    expect(win.VildaDobAge.recalculateObesityPoints(zgodne, wynik, { lustro: zgodne, stan: { maDziennik: true } }).summary.punktyOtylosci).toBe(0);
+  });
+
   it('strona bez modułu daty urodzenia tworzy szkic jak dotąd', () => {
     const win = {}; loadBrowserScript('vilda_visit_context.js', win);
     const { draft, wynik } = szkic(zapis(), '2014-06-15', win);
