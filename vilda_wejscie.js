@@ -270,8 +270,106 @@
     } catch { /* zyczenie zostaje do nastepnego potwierdzenia planu */ }
   }
 
+  // ---- Plan PRO wygasl -------------------------------------------------------------------------------------------
+  // Pokazujemy tylko przy pewnosci: serwer odpowiedzial „free” ORAZ konto mialo kiedys PRO. Stan planu na urzadzeniu nie
+  // wystarcza: podpis planu wygasa po 72 h bez internetu takze oplaconemu kontu, a konto bez PRO wyglada tak samo.
+  const MIAL_PRO = 'vilda-mial-pro-v1:', POKAZANO = 'vilda-pro-wygasl-pokazano-v1:';
+  let logowanie = 0, dawnyPlan = '', obserwowany = null;
+  const ulotne = () => { const s = api.sejf(); return Boolean(s.isEphemeralMode?.() || s.isCloudOnlyAdapterActive?.()); };
+  function zapisz(klucz, wartosc) {
+    try { if (wartosc) w.localStorage.setItem(klucz, wartosc); else w.localStorage.removeItem(klucz); } catch { /* bez zapisu ekran wroci przy nastepnym logowaniu */ }
+  }
+  const odczytaj = klucz => { try { return w.localStorage.getItem(klucz); } catch { return null; } };
+  function sladPlanu(zdarzenie) {
+    const kto = osoba(), koniec = Date.parse(zdarzenie?.detail?.validUntil || '');
+    if (!kto) return;
+    if (w.VildaProAccess?.hasAccess?.()) {
+      if (!api.sejf().isEphemeralMode?.() && !odczytaj(MIAL_PRO + kto)) zapisz(MIAL_PRO + kto, '1');
+      if (odczytaj(POKAZANO + kto)) zapisz(POKAZANO + kto, null);
+      if (d.querySelector('.vilda-wejscie-pro')) api.zamknij();
+    } else if (zdarzenie?.detail?.plan === 'pro' && koniec <= Date.now()) dawnyPlan = kto;
+  }
+  /** Czeka na zdarzenie strony albo okna; false, gdy minal czas (0 = bez limitu). */
+  function czekaj(nazwy, limit) {
+    return new Promise(gotowe => {
+      const cele = [d, w], koniec = wynik => {
+        for (const cel of cele) for (const nazwa of nazwy) cel.removeEventListener(nazwa, slyszy);
+        w.clearTimeout(zegar);
+        gotowe(wynik);
+      };
+      const slyszy = () => koniec(true), zegar = limit ? w.setTimeout(koniec, limit, false) : 0;
+      for (const cel of cele) for (const nazwa of nazwy) cel.addEventListener(nazwa, slyszy);
+    });
+  }
+  function ekranZajety() {
+    const korzen = d.getElementById('vilda-auth-ui-root');
+    return !zaakceptowany() || Boolean(korzen && w.getComputedStyle(korzen).display !== 'none' && korzen.childElementCount);
+  }
+  async function poZalogowaniu(info) {
+    const kto = osoba(), numer = ++logowanie, pro = w.VildaProAccess;
+    // Odtworzenie sesji po przeladowaniu to nie logowanie. Panele powloki maja wlasny dokument, ekran rysuje tylko okno glowne.
+    if (!kto || info?.trigger === 'restore' || w.top !== w || typeof pro?.refreshEntitlement !== 'function') return;
+    dawnyPlan = '';
+    const poczatek = Date.now();
+    const aktualne = () => numer === logowanie && osoba() === kto && api.sejf().isUnlocked() === true && !pro.hasAccess();
+    try {
+      await null; // sejf konczy zmiane sesji w tym samym zadaniu
+      if (w.VildaSyncIntegration?.serverContactAllowed?.() === false) return;
+      const odpowiedz = await pro.refreshEntitlement();
+      if (odpowiedz?.ok !== true || odpowiedz.plan !== 'free' || !aktualne()) return;
+      const mialPro = () => dawnyPlan === kto || Boolean(odczytaj(MIAL_PRO + kto));
+      // Tryb chmury bez PRO oznacza utrate nowych zmian, a wlaczyc go moglo tylko konto z PRO. Sesja jednorazowa ma za kazdym
+      // razem nowy identyfikator, wiec sladu nie bedzie; ekran nie twierdzi tam, ze plan „wygasl”.
+      while (!ulotne() && !mialPro()) {
+        const zostalo = 5000 - (Date.now() - poczatek);
+        if (zostalo <= 0 || !await czekaj(['vildaProAccessChanged'], zostalo)) return;
+      }
+      if (!ulotne() && odczytaj(POKAZANO + kto)) return;
+      // Nie przerywamy pracy, gdy odpowiedz przyszla pozno. W trybie chmury ostrzezenie jest wazniejsze niz przerwa.
+      if (!ulotne() && Date.now() - poczatek > 5000) return;
+      while (aktualne() && ekranZajety()) await czekaj(['vilda:auth-hidden', 'vilda:terms-accepted'], 0);
+      if (!ulotne() && Date.now() - poczatek > 5000) return;
+      if (aktualne()) planWygasl(kto);
+    } catch { /* bez pewnosci nic nie pokazujemy */ }
+  }
+  function obserwujSejf() {
+    const sejf = api.sejf();
+    if (!sejf || sejf === obserwowany || typeof sejf.onUnlock !== 'function') return;
+    obserwowany = sejf;
+    sejf.onUnlock(poZalogowaniu);
+    sejf.onLock?.(() => { logowanie++; });
+    d.addEventListener('vildaProAccessChanged', sladPlanu);
+    sladPlanu();
+  }
+  function planWygasl(kto) {
+    const chmura = ulotne(), jednorazowo = Boolean(api.sejf().isEphemeralMode?.());
+    const serwer = Boolean(w.VildaSyncIntegration?.isSyncEnabled?.());
+    const dalej = () => { if (!chmura) zapisz(POKAZANO + kto, '1'); api.zamknij(); };
+    const wiersz = (nazwa, stan, dziala) => el('div', {}, [el('dt', { text: nazwa }), el('dd', dziala ? {} : { class: 'vilda-wejscie-wstrzymane' }, [stan])]);
+    api.pokaz(el('div', { class: 'vilda-auth-screen vilda-auth-pro vilda-wejscie-pro' }, [
+      jednorazowo ? tytul('Plan PRO', 'nie jest aktywny') : tytul('Plan PRO', 'wygasł'),
+      el('p', { class: 'vilda-auth-subtitle', text: chmura ? 'Możesz przeglądać kartotekę, ale nowe zmiany nie zapiszą się na serwerze.' : 'Kartoteka działa dalej, bez funkcji PRO.' }),
+      el('dl', { class: 'vilda-wejscie-stan' }, chmura ? [
+        wiersz('Kartoteka z serwera', 'Do odczytu', true), wiersz('Zapis na serwerze', 'Wstrzymany'), wiersz('Gabinet i DocPro', 'Wymagają PRO')
+      ] : [
+        wiersz('Kartoteka na tym urządzeniu', 'Dostępna', true),
+        serwer ? wiersz('Kopia na serwerze', 'Można pobrać', true) : null,
+        serwer ? wiersz('Wysyłanie nowych zmian', 'Wstrzymane') : null,
+        wiersz('Gabinet i DocPro', 'Wymagają PRO')
+      ]),
+      chmura
+        ? uwaga('To, co teraz dopiszesz, zniknie po wylogowaniu, także automatycznym, i po zamknięciu karty.' + (jednorazowo ? ' Nie dopisuj tu nowych wizyt.' : ''), true)
+        : uwaga((serwer ? 'Do czasu odnowienia planu nowe wizyty zostają tylko na tym urządzeniu.' : 'Nowe wizyty zostają tylko na tym urządzeniu.') + ' Zapisuj kopię do pliku w Ustawieniach.', true),
+      chmura && !jednorazowo ? uwaga('Aby zachować nowe zmiany: w Ustawieniach wyłącz tryb chmury, a potem, jeszcze przed wylogowaniem, pobierz kopię konta .wiw. Dopóki tryb chmury jest włączony, aplikacja nie pozwoli pobrać tej kopii.') : null,
+      el('div', { class: 'vilda-auth-actions' }, [
+        przycisk('Odnów PRO', () => { dalej(); w.location.href = 'subskrypcja.html'; }, 'ghost'),
+        przycisk(chmura ? 'Rozumiem, przejdź dalej' : 'Przejdź do aplikacji', dalej)
+      ])
+    ]));
+  }
+
   // ---- Oprawa wspolna dla ekranow wejscia ------------------------------------------------------------------------
-  const EKRANY = ['startup', 'picker', 'setup', 'login', 'recovery', 'restore', 'import-kreator'];
+  const EKRANY = ['startup', 'picker', 'setup', 'login', 'recovery', 'restore', 'import-kreator', 'pro'];
   function ozdoba(nakladka, ekran) {
     const rodzaj = EKRANY.find(x => ekran?.classList?.contains('vilda-auth-' + x));
     if (!rodzaj) return;
@@ -308,7 +406,7 @@
   });
 
   w.VildaWejscie = Object.freeze({
-    on: () => true, podlacz(funkcje) { api = funkcje; dolaczRegulamin(); }, t: klucz => TEKSTY[klucz],
+    on: () => true, podlacz(funkcje) { api = funkcje; dolaczRegulamin(); obserwujSejf(); }, t: klucz => TEKSTY[klucz],
     powitanie, gosc, zgodaKrok1, sprawdzZgode, krok3, tekst4, aktywujPro, ozdoba, pokazano
   });
   d.addEventListener('vildaProAccessChanged', poZmianiePlanu);
