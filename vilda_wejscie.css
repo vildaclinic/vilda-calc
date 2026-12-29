@@ -295,6 +295,43 @@ html.vilda-nowe-wejscie .vilda-wejscie-uwaga--ostrzezenie {
   color: #714319;
 }
 
+html.vilda-nowe-wejscie .vilda-wejscie-pro {
+  display: grid;
+  gap: var(--space-14px);
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-stan {
+  margin: 0;
+  padding: 0 var(--space-16px);
+  border: var(--border-hairline) solid #d5e6e4;
+  border-radius: var(--radius-13);
+  font-size: 14px;
+  line-height: 1.5;
+  color: #41606b;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-stan > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-12px);
+  padding: var(--space-12px) 0;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-stan > div + div {
+  border-top: var(--border-hairline) solid #d5e6e4;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-stan dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  color: #00696b;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-stan .vilda-wejscie-wstrzymane {
+  color: #8a4a12;
+}
+
 html.vilda-nowe-wejscie .vilda-wejscie-zgoda {
   display: grid;
   gap: var(--space-8px);
