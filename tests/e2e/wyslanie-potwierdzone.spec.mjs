@@ -126,6 +126,32 @@ test('zapis w „Jednostkach lab.” dociera do serwera i do Gabinetu także bez
   await expect.poll(() => frame.evaluate(async patientId => { await window.VildaSync.syncPull(); return (await window.VildaVault.listPatientNotesForPatient(patientId)).length; }, id).catch(() => null), { timeout: 30_000 }).toBe(1);
 });
 
+test('Terminarz: nowa lista oczekujących z terminem i usunięta lista docierają do serwera przed wylogowaniem', async ({ page, context }, info) => {
+  const LISTA = 'Fikcyjna procedura';
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  await workComputer(page, context, info);
+  await page.evaluate(() => localStorage.setItem('vilda-terminarz-view-v1', 'waitlist'));
+  let calendar = await openTool(page, 'terminarz', 'Terminarz');
+  await calendar.locator('#tzWlNewList').click();
+  await calendar.locator('#tzNlName').fill(LISTA);
+  await calendar.locator('#tzNlDate').fill('2027-04-12'); await calendar.locator('#tzNlTime').fill('10:30');
+  await calendar.getByRole('button', { name: 'Utwórz', exact: true }).click();
+  await expect(calendar.locator('#tzNewListOverlay')).toHaveCount(0);
+  await signOutNow(page);
+  await expect(signOutQuestion(page)).toHaveAccessibleName(WAITING);
+  await expectSignedOut(page);
+  const listy = async () => { await cloud(page); return (await shellFrame(page)).evaluate(async () => {
+    const [lists, dates] = await Promise.all([window.VildaVault.getWaitlistLists(), window.VildaVault.getWaitlistSchedules()]);
+    return [Object.values(lists).map(list => list.label), Object.values(dates).map(date => `${date.dateISO} ${date.time}`)];
+  }); };
+  expect(await listy()).toEqual([[LISTA], ['2027-04-12 10:30']]);
+  calendar = await openTool(page, 'terminarz', 'Terminarz');
+  await calendar.locator('[data-wl-dellist]').first().click();
+  await expect(calendar.locator('[data-wl-dellist]')).toHaveCount(0);
+  await signOutNow(page); await expectSignedOut(page);
+  expect(await listy()).toEqual([[], []]);
+});
+
 test('bez internetu: okno nie blokuje wylogowania, odświeżenie nie gubi zapisu, a po powrocie sieci wychodzi sam', async ({ page, context }, info) => {
   const { frame, id, net } = await workComputer(page, context, info);
   net.online = false;

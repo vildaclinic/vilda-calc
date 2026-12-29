@@ -606,12 +606,19 @@ function noteUnsentChange() {
 // Local changes are noted in m() and planClinicalSave(); a repeated upload is not a
 // change. While sending is suspended (rate limit, rejected credentials) neither
 // function runs, so note the change here.
+function planOneTimeChange() {
+  if (c) noteUnsentChange();
+  // A one-time login does not turn the browser-wide switch on, so the usual handlers stay idle.
+  else if (!f() && sendingAllowed()) I(3000);
+}
+// A change of the session that the vault does not announce.
+function planSessionChange() {
+  if (!c && f()) planClinicalSave({delay:w});
+  else planOneTimeChange();
+}
 function watchSuspendedChanges(vault) {
   const changed = event => {
-    if (String(event?.action || '').startsWith('merge')) return;
-    if (c) noteUnsentChange();
-    // A one-time login does not turn the browser-wide switch on, so the usual handlers stay idle.
-    else if (!f() && sendingAllowed()) I(3000);
+    if (!String(event?.action || '').startsWith('merge')) planOneTimeChange();
   };
   for (const name of ['onPatientSaved','onPatientDeleted','onPatientNoteChanged','onNoteChanged','onPatientListChanged']) vault[name]?.(changed);
 }
@@ -793,4 +800,4 @@ function warnCloudPublicationRefused() {
   });
   return true;
 }
-n.VildaSyncIntegration={__vildaSyncIntegration:!0,automaticPublicationPaused:billingWritesPaused,warnCloudPublicationRefused,beginCloudPublication,resumeSessionChanges:()=>resumeSessionChanges(),getCloudCopyStatus:cloudCopyStatus,beginFileCopy,forgetCloudCopy,beginPullDiagnostic,serverContactAllowed:Bsz_dozwolony,isSyncEnabled:f,setSyncEnabled:mt,forcePullForCloudOnly:K,pullNow:S,applyDelta:Ft,isStartupSyncInProgress:Qn4,pullForNewDevice:Qd0}})(typeof window<"u"?window:null);
+n.VildaSyncIntegration={__vildaSyncIntegration:!0,automaticPublicationPaused:billingWritesPaused,warnCloudPublicationRefused,beginCloudPublication,resumeSessionChanges:()=>resumeSessionChanges(),planSessionChange,getCloudCopyStatus:cloudCopyStatus,beginFileCopy,forgetCloudCopy,beginPullDiagnostic,serverContactAllowed:Bsz_dozwolony,isSyncEnabled:f,setSyncEnabled:mt,forcePullForCloudOnly:K,pullNow:S,applyDelta:Ft,isStartupSyncInProgress:Qn4,pullForNewDevice:Qd0}})(typeof window<"u"?window:null);

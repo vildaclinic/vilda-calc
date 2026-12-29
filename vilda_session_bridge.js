@@ -56,6 +56,12 @@ function noteUnsent(event){
   unsentLast++;
   protectUnsent();
 }
+// Waiting lists of procedures and their dates are account settings, for which the vault has
+// no change event. The calendar reports them here after each write.
+function noteWaitlistChange(){
+  noteUnsent({});
+  if(hasUnsentChanges())try{n.VildaSyncIntegration?.planSessionChange?.()}catch{}
+}
 // Also runs when the plan is confirmed after the change.
 function protectUnsent(){
   if(unsentLast<=unsentSent||!sessionOnlyVault()||!proAccount())return;
@@ -249,7 +255,7 @@ if(n.document&&typeof n.document.addEventListener==="function")
   ["mousedown","keydown","touchstart","scroll","pointerdown"].forEach(function(type){
     try{n.document.addEventListener(type,relayTabActivity,{passive:true})}catch(_){}
   });
-var h=n.document;h&&(h.readyState==="loading"?h.addEventListener("DOMContentLoaded",function(){I();initPageSaveStatus()},{once:!0}):(I(),initPageSaveStatus())),n.VildaSession={VERSION:1,noteAppNavigation:noteAppNavigation,TOOLTIPS:c,isLoggedIn:v,isGuestMode:E,getCurrentUser:L,hasSessionKey:l,getPatient:p,getSaveButtonState:P,getPatientsButtonState:_,notifySessionChanged:g,fireEvent:y,ensureAuthLoaded:w,getPendingAuthLoad:getPendingAuthLoad,hasUnsentChanges:hasUnsentChanges,beginSending:beginSending,getUnsentWindows:getUnsentWindows,sendsSessionChanges:sendsSessionChanges,updateExitWarning:updateExitWarning,ensureSyncLoaded:ensureSyncLoaded}})(typeof window<"u"?window:this);
+var h=n.document;h&&(h.readyState==="loading"?h.addEventListener("DOMContentLoaded",function(){I();initPageSaveStatus()},{once:!0}):(I(),initPageSaveStatus())),n.VildaSession={VERSION:1,noteWaitlistChange:noteWaitlistChange,noteAppNavigation:noteAppNavigation,TOOLTIPS:c,isLoggedIn:v,isGuestMode:E,getCurrentUser:L,hasSessionKey:l,getPatient:p,getSaveButtonState:P,getPatientsButtonState:_,notifySessionChanged:g,fireEvent:y,ensureAuthLoaded:w,getPendingAuthLoad:getPendingAuthLoad,hasUnsentChanges:hasUnsentChanges,beginSending:beginSending,getUnsentWindows:getUnsentWindows,sendsSessionChanges:sendsSessionChanges,updateExitWarning:updateExitWarning,ensureSyncLoaded:ensureSyncLoaded}})(typeof window<"u"?window:this);
 
 /* The redesign allows a named chart with expressly unspecified sex. Two older
  * clinical editors cannot safely interpret or round-trip that chart yet. */

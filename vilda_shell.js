@@ -38,7 +38,11 @@ function Su_prepareForAppReload(pagehide){
   Su_updateReloadPreparing=true;
   try{
     // pagehide cannot be cancelled. A requested app update still can be.
-    if(Su_canFlushForAppUpdate()&&Gp_f(c)===false&&!pagehide)return false;
+    if(Su_canFlushForAppUpdate()){
+      if(Gp_f(c)===false&&!pagehide)return false;
+      // P-WYLOGUJ-PYTANIE: the last entry may still wait for its comparison with the saved visit.
+      try{Gp_w(c).VildaSaveStatusIndicator?.finishPendingEdit?.()}catch{}
+    }
     Su_updateReloadPending=true;
     return true;
   }finally{Su_updateReloadPreparing=false}

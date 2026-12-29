@@ -1,7 +1,7 @@
 {
   "vilda_sync_integration.js": {
     "baseSHA256": "7418b16d0ad3f2c7c2715d428817212ee229537bf68323d4426e3a217446e13b",
-    "integratedSHA256": "b0eb996036f911ac077952e366f4e27bf9de2a9459c3a344d359b7f8b73a4d80",
+    "integratedSHA256": "8c007bbf9d25be0c9e5c496099c1d42102d279c2c9adde176dd57a55a1bbccc7",
     "changes": [
       {
         "offset": 2041,
@@ -74,9 +74,14 @@
         "after": "resumeSessionChanges(3000);"
       },
       {
+        "offset": 63678,
+        "before": "",
+        "after": "function planOneTimeChange() {\n  if (c) noteUnsentChange();\n  // A one-time login does not turn the browser-wide switch on, so the usual handlers stay idle.\n  else if (!f() && sendingAllowed()) I(3000);\n}\n// A change of the session that the vault does not announce.\nfunction planSessionChange() {\n  if (!c && f()) planClinicalSave({delay:w});\n  else planOneTimeChange();\n}\n"
+      },
+      {
         "offset": 63755,
-        "before": "c && !String(event?.action || '').startsWith('merge')) noteUnsentChange(",
-        "after": "String(event?.action || '').startsWith('merge')) return;\n    if (c) noteUnsentChange();\n    // A one-time login does not turn the browser-wide switch on, so the usual handlers stay idle.\n    else if (!f() && sendingAllowed()) I(3000"
+        "before": "c && !String(event?.action || '').startsWith('merge')) noteUnsent",
+        "after": "!String(event?.action || '').startsWith('merge')) planOneTime"
       },
       {
         "offset": 63983,
@@ -91,7 +96,7 @@
       {
         "offset": 71402,
         "before": "",
-        "after": "resumeSessionChanges:()=>resumeSessionChanges(),"
+        "after": "resumeSessionChanges:()=>resumeSessionChanges(),planSessionChange,"
       }
     ]
   }

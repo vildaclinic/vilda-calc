@@ -108,12 +108,13 @@ describe('shell owns one synchronous app-update reload', () => {
     p.active.vildaSession.saveNow.mockImplementation(() => {
       order.push('main'); expect(child.api.nieaktualny()).toBe(false);
     });
+    p.active.VildaSaveStatusIndicator = { finishPendingEdit() { order.push('status'); expect(child.api.nieaktualny()).toBe(false); } };
     p.win.dispatchEvent({ type: 'pagehide', persisted: false });
-    expect(order).toEqual(['shared', 'main']);
+    expect(order).toEqual(['shared', 'main', 'status']);
     expect(child.api.nieaktualny()).toBe(true);
     expect(p.shell.isAppUpdateReloadPending()).toBe(true);
     p.win.dispatchEvent({ type: 'pagehide', persisted: false });
-    expect(order).toEqual(['shared', 'main']);
+    expect(order).toEqual(['shared', 'main', 'status']);
     expect(p.win.location.reload).not.toHaveBeenCalled();
   });
 

@@ -63520,10 +63520,9 @@ bezpośrednio.
   i widocznym formularzu, także w panelu Klirensu. Pusty formularz nie jest
   odpowiedzią, dopóki panel otwiera konto i odtwarza pracę. Gdy odtwarzanie się
   nie kończy, „Wyloguj się mimo to” działa.
-- Granica: wpis na Starcie, od razu odświeżenie strony i zaraz potem przejście do
-  panelu bez formularza pacjenta (np. Terminarza), zanim Start się wczyta.
-  „Wyloguj się” może wtedy nie zapytać, bo nie ma jeszcze formularza, z którym
-  można porównać wpis.
+- Wpis i od razu odświeżenie strony: aplikacja porównuje ostatni wpis z zapisaną
+  wizytą jeszcze przed zamknięciem strony. „Wyloguj się” pyta więc także w panelu
+  bez formularza pacjenta (np. w Terminarzu), zanim Start się wczyta.
 - Poza tymi oknami zmiana zrobiona samym przyciskiem, bez pola, nie jest
   wykrywana. Wartości wpisane tylko do kalkulatora, który nie należy do karty
   pacjenta (np. dawkowanie antybiotyku), nie są niezapisaną zmianą.
@@ -63562,7 +63561,8 @@ bez zmian.
 **Zasada.** W obu trybach dane są tylko w tej karcie przeglądarki, więc zapis
 liczy się dopiero wtedy, gdy przyjmie go serwer. Aplikacja pamięta każdą taką
 zmianę do potwierdzenia: zapis i korektę wizyty, usunięcie wizyty, pacjenta lub
-wpisu, notatkę, termin, wynik badania i zmianę na liście pacjentów. „Komputer
+wpisu, notatkę, termin, wynik badania i zmianę na liście pacjentów. Należą do nich też
+listy oczekujących na procedury i ich terminy, zmieniane w Terminarzu. „Komputer
 prywatny” działa jak dotąd.
 
 **Tylko PRO (decyzja właściciela z 28.12.2026).** Na koncie bez PRO nic się nie
@@ -63611,7 +63611,7 @@ zapis dotarł do chmury.
 `getUnsentWindows`, `ensureSyncLoaded`, ostrzeżenie `warnBeforeExit`, `guardServerAccess`), `vilda_sync_integration.js`
 (potwierdzenie i termin wysyłki), `vilda_unsaved_guard.js`
 (`VildaGuardSendSaved`), `vilda_chrome.js` (`Cm_signOut`), `vilda_shell.js`
-(`Su_discardSavedPane`). `przelicznik-jednostek.html`,
+(`Su_discardSavedPane`), `vilda_terminarz.js` (`waitlistStored`). `przelicznik-jednostek.html`,
 `steroidy.html` i `cukrzyca.html` mogą łączyć się z serwerem synchronizacji, tak
 jak pozostałe strony z danymi pacjenta.
 

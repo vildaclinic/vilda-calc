@@ -137,6 +137,18 @@ describe('pamięć o zapisie do potwierdzonego wysłania', () => {
     }
   });
 
+  it.each([['V3', false], ['V4', true]])('konto %s: zmiana listy oczekujących w Terminarzu czeka na wysłanie i wychodzi sama tylko w sesji PRO', async (_, epoka) => {
+    for (const tryb of ['cloud-only', 'ephemeral']) {
+      const s = strona({ tryb, epoka, plik: 'terminarz.html', wlaczona: tryb === 'cloud-only' }); await tick(100);
+      s.win.VildaSession.noteWaitlistChange(); expect([s.czeka(), s.zamknij(), s.slady()]).toEqual([true, true, [PREFIX + 'terminarz.html']]);
+      await tick(5000); expect([tryb, s.serwer.mock.calls.length, s.czeka()]).toEqual([tryb, 1, false]);
+    }
+    for (const opcje of [{ pro: false }, { tryb: 'local' }, { tryb: 'local', pro: false }, { tryb: 'ephemeral', pro: false, wlaczona: false }]) {
+      const s = strona({ ...opcje, epoka, plik: 'terminarz.html' }); await tick(2000);
+      s.win.VildaSession.noteWaitlistChange(); await tick(120_000); expect([opcje, s.serwer.mock.calls.length, s.czeka(), s.slady()]).toEqual([opcje, 0, false, []]);
+    }
+  });
+
   it('konto V4: koniec starej wysyłki po blokadzie i odblokowaniu nie dubluje wysyłki nowej sesji', async () => {
     const s = strona({ epoka: true }), konce = []; await tick(100);
     s.serwer.mockImplementation(() => new Promise(ok => { konce.push(() => ok({ action: 'uploaded' })); }));
