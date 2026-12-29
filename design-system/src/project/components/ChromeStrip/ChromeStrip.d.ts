@@ -4,7 +4,7 @@ export interface ChromeStripProps {
   brandName: string;
   /** Tagline w <span class="chrome-brand-tagline"> (wersaliki); w aplikacji "Vilda Clinic". */
   brandTagline: string;
-  /** Źródło <img class="chrome-brand-logo" width="38" height="38">; w aplikacji "logo_vilda.webp". */
+  /** Źródło <img class="chrome-brand-logo" width="38" height="38">; w aplikacji "logo_znak.webp". */
   logoSrc: string;
   /** Adres <a class="chrome-brand">; w aplikacji "index.html". */
   brandHref: string;
