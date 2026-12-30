@@ -303,7 +303,9 @@
   }
   function renderFollowup(impact) {
     var host = byId('vhomeDietPlanSummary'), road = dirty() ? null : nativeRoad();
+    // P-STRATEGIA-DOMYSLNA: the plan may finish recalculating after this window opened; its text decides whether to redraw.
     var key = road ? 'road:' + Boolean(impact) : dirty() ? 'pending' : 'no-road';
+    if (!dirty()) key = JSON.stringify([key, nativeNotices(road).map(node => node.textContent), road?.textContent, byId('planResults')?.textContent]);
     if (draft.followupKey === key) return;
     draft.followupKey = key;
     var plan = byId('planResults');
@@ -311,6 +313,10 @@
     var details = host.querySelector('details'), full = byId('vhomeDietRoadResult');
     host.hidden = !road && !fallback;
     var facts = host.querySelector('dl'), notices = host.querySelector('.vhome-diet-plan-notices');
+    // A redraw in the open window keeps the expanded parts of the full result, the focus on their headings and the scroll position.
+    var headings = () => Array.from(full.querySelectorAll('details > summary')), scroller = dialog.querySelector('.vhome-dialog-body');
+    var opened = headings().filter(node => node.parentElement.open).map(node => node.textContent), scrollTop = scroller.scrollTop;
+    var focused = headings().find(node => node === d.activeElement)?.textContent;
     facts.replaceChildren(); notices.replaceChildren(); full.replaceChildren();
     if (host.hidden) return;
     nativeNotices(road).forEach(node => appendProjected(notices, node, 'notice'));
@@ -350,6 +356,9 @@
     var disclaimer = byId('toNormNote');
     if (road && sourceVisible(disclaimer)) appendProjected(full, disclaimer, 'disclaimer');
     facts.hidden = !facts.children.length; details.hidden = !full.children.length;
+    headings().forEach(node => { if (opened.includes(node.textContent)) node.parentElement.open = true; });
+    if (focused) headings().find(node => node.textContent === focused)?.focus({ preventScroll: true });
+    if (scroller.scrollTop !== scrollTop) scroller.scrollTop = scrollTop;
   }
   function setChoices(control, entries, selected) {
     var key = JSON.stringify(entries);
