@@ -46,6 +46,44 @@ describe('kcal/d: wybór okresu (tabela z rejestru)', () => {
   });
 });
 
+// Przed 6. miesiącem życia nie ma normy energii, więc taki pomiar nie może być początkiem okresu.
+describe('kcal/d: pomiar sprzed 6. miesiąca życia', () => {
+  const chlopiec = (teraz, historia) => { const r = licz({ teraz, historia, plec: 'M', pal: 1.4 }); return { ...r, tekst: tekst(r.strona), opisy: tekst(r.pomiary) }; };
+  const BRAK_NORMY = 'Przed 6. miesiącem życia nie ma normy energii, więc spożycia nie obliczono.';
+
+  it.each([
+    ['4, 11 i 13 mies.', p(13, 78, 9.5), [p(4, 64, 6.5), p(11, 75, 9.2)]],
+    ['5, 12 i 14 mies.', p(14, 78, 9.5), [p(5, 66, 7), p(12, 76, 9.2)]],
+    ['5, 10, 11 i 12 mies.', p(12, 76, 9.5), [p(5, 66, 7), p(10, 74, 9.1), p(11, 75, 9.3)]],
+  ])('%s: liczy się okres 2 miesięcy, tak samo jak bez tego pomiaru', (_, teraz, dawne) => {
+    const r = chlopiec(teraz, dawne), bez = chlopiec(teraz, dawne.slice(1));
+    expect(r.kcal).toBeGreaterThan(0);
+    expect([r.kcal, r.okresy]).toEqual([bez.kcal, bez.okresy]);
+    expect(r.okresy.at(-1).od).toBe(teraz.m - 2);
+    expect(r.tekst).toContain('Okres 2 miesięcy: wynik orientacyjny.');
+    expect(r.opisy).toContain('Nie liczony do spożycia: przed 6. miesiącem życia nie ma normy energii');
+    expect(r.zapis.map((x) => x.ageMonths)).toEqual([...dawne.map((x) => x.m), teraz.m]);
+  });
+
+  it('gdy jest tylko taki pomiar, karta podaje powód braku wyniku', () => {
+    for (const m of [9, 13]) {
+      const r = chlopiec(p(m, 72, 9.5), [p(4, 64, 6.5)]);
+      expect([r.kcal, r.okresy]).toEqual([null, []]);
+      expect(r.tekst).toContain(BRAK_NORMY);
+      expect(r.tekst).not.toContain('Nie ma pomiaru sprzed');
+      expect(r.opisy).not.toContain('Początek okresu');
+    }
+  });
+
+  it('każdy brak wyniku po 6. miesiącu życia ma wyjaśnienie', () => {
+    for (let m = 7; m <= 30; m++) for (let a = 1; a <= 5; a++) for (let d = 1; d <= 3; d++) {
+      if (m - d <= a) continue;
+      const r = chlopiec(p(m, 70 + m * 0.5, 9 + m * 0.1), [p(a, 58 + a * 1.6, 4.5 + a * 0.6), p(m - d, 69 + m * 0.5, 8.8 + m * 0.1)]);
+      expect(r.kcal != null || r.tekst.includes('więc spożycia nie obliczono.'), `${m} ${a} ${d}`).toBe(true);
+    }
+  });
+});
+
 describe('ostrzeżenia: każda para „wcześniejszy pomiar i dziś”', () => {
   it('nr 20 z P-SPOZYCIE-MIESIAC: 60 kg pół roku temu i 51,5 kg dziś', () => {
     const r = licz({ teraz: p(216, 165, 51.5), historia: [p(210, 165, 60), p(215, 165, 60), p(215, 165, 52)] });
@@ -72,7 +110,7 @@ describe('ostrzeżenia: każda para „wcześniejszy pomiar i dziś”', () => {
   });
 
   it('powody z różnych par: każdy podaje swoją parę', () => {
-    // 52 kg miesiąc temu daje „Gwałtowny spadek”, a 47 kg sprzed roku brak przyrostu.
+    // 38,5 kg miesiąc temu daje „Gwałtowny spadek”, a 37 kg sprzed roku brak przyrostu.
     licz({ teraz: p(156, 158, 36), historia: [p(144, 150, 37), p(155, 158, 38.5)] });
     const pozycje = [...banerHtml().matchAll(/<li>(.*?)<\/li>/g)].map((x) => tekst(x[1]).replace(/\xa0/g, ' '));
     expect(pozycje.find((x) => x.startsWith('Brak spodziewanego'))).toContain('Porównano: 37,0 kg (12 l. 0 mies.) i 36,0 kg (13 l. 0 mies.).');
@@ -114,6 +152,13 @@ describe('teksty wyniku', () => {
     for (const opis of ['52 l. 0 mies. 168 cm 70,0 kg Dzisiejsza wizyta', '51 l. 11 mies. 168 cm 70,4 kg Tylko sprawdzenie spadku masy: za krótki odstęp',
       '51 l. 6 mies. 168 cm 71,0 kg Początek okresu', '51 l. 0 mies. 168 cm 72,5 kg Wcześniejszy okres',
       '49 l. 0 mies. 168 cm 66,0 kg Tylko sprawdzenie spadku masy: starszy niż 24 miesiące']) expect(strona).toContain(opis);
+  });
+
+  it('bez dzisiejszej masy inny pomiar z tego miesiąca nie jest podpisany jako dzisiejsza wizyta', () => {
+    const r = licz({ teraz: p(162, 158, ''), historia: [p(150, 156, 40), p(162, 158, 41)], bezBiezacego: true });
+    expect(r.kcal).toBeGreaterThan(0);
+    expect(tekst(r.pomiary)).toContain('41,0 kg Koniec okresu: najpóźniejszy pomiar z tego miesiąca');
+    expect(tekst(r.pomiary)).not.toContain('Dzisiejsza wizyta');
   });
 
   it('bez korekty nie ma zdania o −15%', () => {

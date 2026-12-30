@@ -7,6 +7,7 @@ const ROW_NOTES={
   "earlier-period":"Wcześniejszy okres",
   "too-close":"Tylko sprawdzenie spadku masy: za krótki odstęp",
   "too-old":"Tylko sprawdzenie spadku masy: starszy niż 24 miesiące",
+  "no-energy-norm":"Nie liczony do spożycia: przed 6. miesiącem życia nie ma normy energii",
   "same-month":"Nie liczony: w tym samym miesiącu jest późniejszy pomiar",
   "after-visit":"Nie liczony: późniejszy niż ta wizyta"
 };
@@ -30,7 +31,7 @@ function correctionHtml(maintenance){
 function periodNotes(period){
   if(!period)return "";
   const notes=[];
-  if(period.missing)notes.push(period.infant?"Nie ma wcześniejszego pomiaru, więc spożycia nie obliczono.":"Nie ma pomiaru sprzed 2–24 miesięcy, więc spożycia nie obliczono.");
+  if(period.missing)notes.push(period.noNorm?"Przed 6. miesiącem życia nie ma normy energii, więc spożycia nie obliczono.":period.infant?"Nie ma wcześniejszego pomiaru, więc spożycia nie obliczono.":"Nie ma pomiaru sprzed 2–24 miesięcy, więc spożycia nie obliczono.");
   if(period.short)notes.push("Okres 2 miesięcy: wynik orientacyjny.");
   if(period.lossMonths)notes.push(`To średnia z ${period.months} miesięcy. Nie pokazuje spadku z ${period.lossMonths===1?"ostatniego miesiąca":`ostatnich ${period.lossMonths} miesięcy`}.`);
   return notes.map(text=>`<p class="intake-period-note">${text}</p>`).join("");

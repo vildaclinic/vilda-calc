@@ -27437,6 +27437,10 @@ i jednostki są bez zmian.
 
 Przy O1 nie ma granicy 24 miesięcy. Przy O4 plan tworzy pary od masy z formularza.
 
+Przed 6. miesiącem życia aplikacja nie ma normy energii, więc taki pomiar nie zaczyna okresu, także przy K1 i K2. Gdy
+nie ma innego, karta pisze: „Przed 6. miesiącem życia nie ma normy energii, więc spożycia nie obliczono”. Do sprawdzenia
+masy pomiar wchodzi jak dotąd.
+
 Jeden rodzaj powodu pojawia się raz, z najcięższej pary. Przy równej wadze zostaje porównanie z całej listy. Dziecko od
 1. do 6. urodzin z nadmiarem masy ma sprawdzane także pary; u pozostałych małych dzieci spadek i tak liczy się od
 najwyższej wcześniejszej masy (P-RYZYKO-MALE-DZIECI).
@@ -27462,6 +27466,10 @@ PAL 1,6, a w X2 i X2d 1,4.
 | X2d: ten sam, 110 → 107 kg w miesiąc | 2129 → **brak** | brak | 2864 bez zmian |
 | X2c: niemowlę 9 mies., 8,3 (7 mies.), 8,9 kg | 722 → 722 | brak | 674 bez zmian |
 | X9: dz. 15;0, 43 kg (12;6, 155 cm), 43 kg (162 cm) | 1732 → **brak** (30 miesięcy) | 3 → 3 | 1744 bez zmian |
+| Chł. 13 mies., 78 cm, PAL 1,4: 7,4 (5 mies., 66 cm), 9,4 (11 mies., 75 cm), 9,8 kg | 818 → 818, orientacyjny | brak | 814 bez zmian |
+| Chł. 12 mies., 76 cm, PAL 1,4: 7 (5 mies., 66 cm), 9,1 (10 mies., 74 cm), 9,3 (11 mies., 75 cm), 9,5 kg | 795 → **786**, orientacyjny | brak | 777 bez zmian |
+| Chł. 12 mies., 76 cm, PAL 1,4: 7 (5 mies., 66 cm), 9,3 (11 mies., 75 cm), 9,5 kg | 795 → **brak** | brak | 777 bez zmian |
+| M 44;10, 175 cm, PAL 1,2: 69,4 → 67,9 kg w miesiąc | 1531 → **brak** | 1 („Spożycie < BMR”) → **brak** | 1615 → **1901** |
 
 **Zmienione przykłady z P-SPOZYCIE-MIESIAC** (numery i osoby z tamtego wpisu)
 
@@ -27495,7 +27503,8 @@ z P-SPOZYCIE-MIESIAC, P-SPOZYCIE-REE i P-RYZYKO-MALE-DZIECI.
 
 **Kontrola losowa.** 11 812 fikcyjnych osób, ta sama lista przed i po, w tym 2658 z ostrzeżeniem. Żaden powód z masy nie
 zniknął. U 629 osób zniknął tylko powód z kcal/d, a u jednej z nich razem z całym ostrzeżeniem: M 44 l., PAL 1,2,
-67 → 64,2 kg w 2 miesiące, jedyny powód „Spożycie < BMR”. U 200 osób doszło ostrzeżenie. Tempo,
+67 → 64,2 kg w 2 miesiące, jedyny powód „Spożycie < BMR”. W dwóch dalszych próbach (po 12 000 osób, inny rozkład) całe
+takie ostrzeżenie zniknęło po 10 razy, na 2663 i 2577 ostrzeganych. U 200 osób doszło ostrzeżenie. Tempo,
 alarm, „8 kg w roku” i zapis były takie same u wszystkich. Losowanie nie mówi, jak częste są te sytuacje.
 
 **Ograniczenia.**
@@ -27511,12 +27520,20 @@ alarm, „8 kg w roku” i zapis były takie same u wszystkich. Losowanie nie m�
 - Wizyta zapisana wcześniej pokazuje po otwarciu nową liczbę kcal/d. Nie jest to „Niezapisana zmiana”.
 - Gdy `vilda_estimated_intake.js` się nie wczyta, zapasowe obliczenia w `app.js` liczą jak dawniej.
 
-**Wpływ kliniczny.** Zmienia się kcal/d i lista powodów. Nowe ostrzeżenie może obniżyć zapotrzebowanie w planie o 15%.
+**Wpływ kliniczny.** Zmienia się kcal/d i lista powodów, a przez to zapotrzebowanie w planie, w obie strony:
+
+- nowe ostrzeżenie może je obniżyć o 15% (nr 20: 2050 → 1742 kcal/d),
+- gdy jedynym powodem było „Spożycie < 60% TEE” lub „Spożycie < BMR” z krótkiego okresu, ostrzeżenie znika, korekta
+  −15% nie działa i zapotrzebowanie rośnie o ok. 18% (M 44;10 z tabeli: 1615 → 1901 kcal/d). To skutek reguł K1–K3 i O2.
+
 Wynik wymaga oceny lekarza, jak dotąd.
 
-**Testy.** `tests/unit/spozycie-zasady-liczenia.test.mjs`: granice 2, 3 i 24 miesięcy, pierwsze urodziny, przykłady X,
+**Testy.** `tests/unit/spozycie-zasady-liczenia.test.mjs`: granice 2, 3 i 24 miesięcy, pierwsze urodziny,
+pomiary sprzed 6. miesiąca życia, przykłady X,
 nr 8, 9 i 20, pary przy powodach, teksty i losowa kontrola powodów z masy.
 `tests/unit/spozycie-dwa-pomiary-w-miesiacu.test.mjs`: przykłady 1–20 z nowymi wynikami.
+`tests/e2e/spozycie-zgodnosc-odbiorcow.spec.mjs`: ta sama liczba i powody w karcie, planie, zaleceniach i „Drodze do
+normy” oraz zdanie o planie po zmianie PAL.
 
 ## Ostrzeżenie o rozbieżnych danych urodzeniowych w karcie SGA, Karcie Pacjenta i epikryzie (P-URODZENIOWE-ROZBIEZNOSC, SW 1.1.127, `vilda_urodzeniowe_rozbieznosc.js` 1, 2026-09-30)
 

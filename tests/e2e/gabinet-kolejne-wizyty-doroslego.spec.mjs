@@ -96,15 +96,20 @@ test('kolejne nowe wizyty zachowują wcześniejsze pomiary, a poprawka i usunię
   await page.clock.setSystemTime(new Date('2026-12-18T10:00:00Z'));
   await openVisitAnalysis(app.frame, 'new');
   await emptyVisit(app, [60, 64]);
-  expect(await app.frame.evaluate(() => window.intakeEstimatedKcalPerDay)).toBe(2160);
+  // P-SPOZYCIE-OKRES (2026-12-30): bez dzisiejszej masy nie ma kcal/d. Dotąd zostawało 2160 z okresu 40;0 → 42;0.
+  // Przeliczenie po otwarciu wizyty jest opóźnione o ułamek sekundy, dlatego test na nie czeka.
+  const noResult = () => expect.poll(() => app.frame.evaluate(() => window.intakeEstimatedKcalPerDay), { timeout: 10_000 }).toBeNull();
+  await noResult();
   await fill(app, 66);
   expect(await complete(app)).toEqual({ rows: [[480, 60], [504, 64], [510, 66]], kcal: 2242 });
 
   await page.clock.setSystemTime(new Date('2027-01-20T10:00:00Z'));
   await openVisitAnalysis(app.frame, 'new');
   await emptyVisit(app, [60, 64, 66]);
+  await noResult();
   await reload(app);
   await emptyVisit(app, [60, 64, 66]);
+  await noResult();
 
   // Poprawka dawnego pomiaru i usunięcie wiersza to zmiany lekarza, także po odświeżeniu strony.
   await setFirstWeight(app, '61');
