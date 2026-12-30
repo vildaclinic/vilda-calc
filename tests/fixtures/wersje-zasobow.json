@@ -20,8 +20,8 @@
   "sha256": "fe698c438442590b665fcace52f750ee99588a2d002641cc86f3439115a3beb6"
  },
  "bisphos_therapy_monitor.js": {
-  "v": 8,
-  "sha256": "e669427e978f65e8af5f5e283d3cd415cbaedbf3f493caea96dbcaf3a6258c48"
+  "v": 9,
+  "sha256": "2c55a1c0416db21c442a07864956f323869ac71af1ec8724a5f10094b69c593f"
  },
  "bp_module.js": {
   "v": 13,
@@ -733,7 +733,7 @@
  },
  "custom-fixes.js": {
   "v": 101,
-  "sha256": "e9eec215f302d64c37e907ff8b109188f718cfbfc0ae0c593c03b1d2e3349466"
+  "sha256": "e4a15f7d59437fddfec95006b77475bad2c62f2285040b6352f5df2fab44dfcc"
  },
  "docpro_state_persist.js": {
   "v": 13,
@@ -2261,7 +2261,7 @@
  },
  "vilda_session_bridge.js": {
   "v": 419,
-  "sha256": "fb0d25d9b3e0297970e7abd2fb94332fb7f4325e2eb50b95f500fa9db73a1b1c"
+  "sha256": "d4c94cf4f34eeac5c7e83b55bc9fa70c774ada1f99932817b61c13bc9918c79a"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
@@ -2353,7 +2353,7 @@
  },
  "vilda_unsaved_guard.js": {
   "v": 31,
-  "sha256": "29d38448f25048aae317329ffe265d8a508987e3e382aa1b4617a487a47eba77"
+  "sha256": "899661701d2d8b2a4481eaa41505ed4aefb8864147da4fc88ef7751a974c6b02"
  },
  "vilda_update_hooks.js": {
   "v": 7,
