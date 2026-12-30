@@ -846,7 +846,7 @@ describe('P-BRAMA-WIEK-DZIEN • treść okna', () => {
     const body = { appendChild: node => { okno = node; }, classList: { add() {}, remove() {} } };
     const e = (tag, pola, dzieci = []) => ({ tag, ...pola, dzieci, focus() {} });
     const wstep = foreign => {
-      Function('i', 'e', 'Gr4', 'Gs_przyBlokadzie', 'conflictLines', wytnijFunkcje(src, 'conflictList') + wytnijFunkcje(src, 'Gh2') + '\nreturn Gh2')(
+      Function('i', 'e', 'Gr4', 'Gs_pytanieZapisu', 'conflictLines', wytnijFunkcje(src, 'conflictList') + wytnijFunkcje(src, 'Gh2') + '\nreturn Gh2')(
         { document: { body } }, e, String, () => () => {}, linie)({ foreign });
       return okno.dzieci[0].dzieci.find(node => node.class === 'vilda-auth-sheet-body').text;
     };
@@ -878,7 +878,7 @@ describe('P-BRAMA-WIEK-DZIEN • treść okna', () => {
         dispatchEvent: ({ type, detail }) => zdarzenia.push([type, detail.open, dodane.length]) }, klawisze: [],
       addEventListener: (typ, f, faza) => { expect([typ, faza]).toEqual(['keydown', true]); okno.klawisze.push(f); },
       removeEventListener: (typ, f) => { okno.klawisze = okno.klawisze.filter(item => item !== f); } };
-    const odpowiedz = Function('i', 'e', 'Gr4', 'Gs_przyBlokadzie', 'conflictLines', wytnijFunkcje(src, 'conflictList') + wytnijFunkcje(src, 'Gh2') + '\nreturn Gh2')(
+    const odpowiedz = Function('i', 'e', 'Gr4', 'Gs_pytanieZapisu', 'conflictLines', wytnijFunkcje(src, 'conflictList') + wytnijFunkcje(src, 'Gh2') + '\nreturn Gh2')(
       okno, e, String, () => () => {}, linie)({ foreign: [zmieniony(wiersz({ dateISO: '2026-06-20' }), wiersz({ dateISO: DZIEN }))] });
     expect(dodane.map(node => node.tag)).toEqual([tag]);
     expect(zdarzenia).toEqual([['vilda:save-question', true, 1]]);
