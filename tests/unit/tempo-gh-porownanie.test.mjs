@@ -80,7 +80,7 @@ describe('Panel porównania i warstwa GH Karty pacjenta liczą przez odcinek()',
     // P-GH-WSKAZNIKI (etap 4c-2, decyzja 12b z 2026-12-09): kafel bierze tempo ostatniego punktu bieżącego kursu z czytelnego
     // modułu VildaGhWskazniki — od punktu wstecz do najbliższego punktu ≥ 6 mies. Zapasowe tempo z krótszego odcinka
     // („krótki odstęp”, P-TEMPO decyzja 1 z 2026-09-15) w kaflu znika: bez takiego punktu kafel pokazuje „—”.
-    expect(src).toContain('var Kw=Kw_policz(t,a,n,o),Kt=Kw_kafelTempa(Kw),F=Kt.v,S=Kt.sub;');
+    expect(src).toContain('var Kw=Kw_policz(t,a,n,o,Kp),Kt=Kw_kafelTempa(Kw),F=Kt.v,S=Kt.sub;');
     expect(src).toContain('k.push(fe(Kt.cls,"Tempo wzrastania",Kt.tekst,F!=null?"cm/rok":"",S));');
     expect(src, 'stara para F/S z zapasem „krótki odstęp” zniknęła').not.toContain('var Mk=null;if(!Fo){');
     expect(src).not.toContain('Fo&&Fo.krotki');
