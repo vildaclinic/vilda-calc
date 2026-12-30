@@ -7750,6 +7750,21 @@ migawki (pole `boneAgeMonths`), z tej samej reguły P-WIEK-KOSTNY-ODCZYT. Reguł
 Test granicy: `centile-live-render-adapter.spec.mjs`; pole migawki: `centile-live-data.test.mjs`.
 `header-patient-status-offline.spec.mjs` porównuje sesję ze starszym wydaniem i zna teraz końcówkę klucza obliczeń z #1420.
 
+## Łatka P-DOCPRO-COFNIETY-WPIS — wpis cofnięty w DocPro (`vilda_data_import_export.js`, 2026-12-29)
+
+Decyzja właściciela z 2026-12-29: zapisujemy tylko ostateczną wartość. Przyczyna, reguła, przypadki i granice:
+`docs/clinical/ALGORITHMS.md`, P-DOCPRO-COFNIETY-WPIS. Zmiana jest w czytelnym obszarze zapisu wizyty z DocPro.
+
+| Kotwica | Co wstawiono |
+|---|---|
+| `let anonymousClcrRestore=null,correctedHistory=null` i `invalidateSaveScope` | Zmienna `borrowedIntakeVisit` i jej zerowanie |
+| `docProIntakeForVisit`, warunek „pomiar bez zmian” | Dodatkowe `!borrowed`; przed zwróceniem wyniku kalkulatora zapamiętanie osoby i wizyty |
+| przed `growthPairProblem` | Nowa funkcja `carryUndoneDocProIntake` |
+| `mergeMainSessionOwnedFields`, wywołanie `applyDocProVisitIntake` | Gdy Start nie ma jeszcze cofniętego wpisu, szkic dostaje spożycie, z którym DocPro otworzył wizytę |
+
+Testy: `tests/unit/docpro-cofniety-wpis.test.mjs`, `tests/e2e/docpro-cofniety-wpis.spec.mjs`
+(pomocnik `tests/support/docpro-cofniety-wpis.mjs`). Wersje ustawia `npm run podbij-wersje`.
+
 ## Pasek o odmowie chmury w nagłówku (P-PASEK-ODMOWY-CHMURY, 2026-12-29)
 
 Pasek „Chmura nie przyjęła zmian po wygaśnięciu PRO…” (`warnCloudPublicationRefused`, `vilda_sync_integration.js`) był przypięty do
