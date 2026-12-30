@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.943';
+const SW_VERSION = '1.1.944';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2502,6 +2502,7 @@ const CORE_SHELL_URLS = [
   '/vilda_otylosc_karta_ui.js?v=1',
   '/vilda_otylosc_karta_ui.js?v=2',
   '/vilda_otylosc_karta_ui.js?v=3',
+  '/vilda_otylosc_karta_ui.js?v=4',
   '/vilda_otylosc_wpisy.js?v=1',
   '/vilda_home_growth.js?v=1',
   '/vilda_home_growth.js?v=2',
@@ -3134,6 +3135,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=495',
   '/vilda_chrome.js?v=496',
   '/vilda_chrome.js?v=497',
+  '/vilda_chrome.js?v=498',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -4271,6 +4273,7 @@ const CORE_SHELL_URLS = [
   '/vilda_patient_treatment_ui.js?v=47',
   '/vilda_patient_treatment_ui.js?v=48',
   '/vilda_patient_treatment_ui.js?v=49',
+  '/vilda_patient_treatment_ui.js?v=50',
   '/vilda_patient_treatment_ui.css?v=1',
   '/vilda_patient_treatment_ui.css?v=2',
   '/vilda_patient_treatment_ui.css?v=3',
@@ -4637,6 +4640,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=656',
   '/vilda_auth_ui.js?v=657',
   '/vilda_auth_ui.js?v=658',
+  '/vilda_auth_ui.js?v=659',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -4891,6 +4895,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=399',
   '/vilda_session_bridge.js?v=400',
   '/vilda_session_bridge.js?v=401',
+  '/vilda_session_bridge.js?v=402',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -9510,8 +9515,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-d4f7e76ef9cc.json",
-  "sha256": "d4f7e76ef9cc6403d6ab15b5939c692cb6af5b1a904d6f2997255c5d26e33dba",
+  "url": "/runtime/visit-ui-precache/precache-82596f746512.json",
+  "sha256": "82596f746512fad2963c4f388e9443c8f9aa079f07a5b0c239e510fcffd43522",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9550,8 +9555,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "6086e45a97de141b880ec818176f45fdfaea188a41e76576dcebaf71d5806a18"
     },
     {
-      "url": "/vilda_otylosc_karta_ui.js?v=3",
-      "sha256": "ee8289d647f75b1cf05adc28cde66eecca0ac230bb8c925af1793a91559807a4"
+      "url": "/vilda_otylosc_karta_ui.js?v=4",
+      "sha256": "7f89fca7da813a90ab85da190b534cb27d7e5c55ed5361980fb1ea11ddfb98d9"
     },
     {
       "url": "/vilda_otylosc_wpisy.js?v=1",
@@ -9662,8 +9667,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "297494d0e6e61ecde548a36cf8d1d449ca28089432147f40c2bb8989d7151a16"
     },
     {
-      "url": "/vilda_patient_treatment_ui.js?v=49",
-      "sha256": "c7045bc3420737f353116174a36285b9f5cd6d18965975ca99094139565388df"
+      "url": "/vilda_patient_treatment_ui.js?v=50",
+      "sha256": "0a0437c8a784c8fe8933b5cf50a75f849977222e5d2dff2d7914af956fc5946b"
     },
     {
       "url": "/vilda_patient_treatment_ui.css?v=28",

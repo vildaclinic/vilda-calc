@@ -12,6 +12,7 @@ import { O1, zapisz as zapiszOtylosc } from '../support/karta-leczenie.mjs';
 import { wiersz } from '../support/otylosc-kontynuacja.mjs';
 import { KONTYNUACJA, doLeczenia, widok, wpis } from '../support/otylosc-lustro.mjs';
 import { CHWILA, OTYLOSC, nastolatek, otworz } from '../support/otylosc-sekcja.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 import { fillMeasurement } from '../support/visit-identity-fixture.mjs';
 import { SAVED, addPatient, clickSignOut, expectEditorQuestion, expectNoQuestion, expectSignedOut, openSavedVisit, signOutDiscarding, signOutQuestion, unlocked } from '../support/wylogowanie.mjs';
 
@@ -259,7 +260,7 @@ async function usunWpis(page, { wstrzymaj = true } = {}) {
       return write.apply(vault, args);
     };
   });
-  await usuwany.getByRole('button', { name: /^Usuń/ }).click();
+  await (await rozwin(usuwany)).getByRole('button', { name: /^Usuń/ }).click();
   if (wstrzymaj) await frame.waitForFunction(() => window.e2eEntry);
   return { frame, id, usuwany };
 }

@@ -85,7 +85,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_skok_docpro.js?v=2');
     // P-OTYLOSC-LEKI-DANE: tabela leków, którą w DocPro czyta obesity_therapy.js.
     expect(urls).toContain('/vilda_otylosc_leki_dane.js?v=1');
-    expect(urls).toContain('/vilda_otylosc_karta_ui.js?v=3');
+    expect(urls).toContain('/vilda_otylosc_karta_ui.js?v=4');
     expect(urls).toContain('/vilda_otylosc_wpisy.js?v=1');
     // P-GH-KALKULATOR: kalkulator dawki GH z menu (skrypt, arkusz) i dane programów GH.
     expect(urls).toContain('/vilda_gh_kalkulator.js?v=1');
@@ -126,7 +126,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_patient.css?v=2');
     expect(urls).toContain('/vilda_home_patient_native.js?v=36');
     expect(urls).toContain('/vilda_home_patient_native.css?v=16');
-    expect(urls).toContain('/vilda_patient_treatment_ui.js?v=49');
+    expect(urls).toContain('/vilda_patient_treatment_ui.js?v=50');
     expect(urls).toContain('/vilda_patient_treatment_ui.css?v=28');
     expect(urls).toContain('/vilda_home_patient_native_note.js?v=4');
     expect(urls).toContain('/vilda_icd10_pl_data.js?v=1');
