@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 // P-PRO-HISTORY „Odzyskanie pomiarów z wcześniejszej wizyty”. The outermost public vault layer, applied after
 // P-GH-PUNKT-DWA-URZADZENIA: after the clinician's confirmation, measurements missing from the newest adult visit return to it
 // from an earlier visit of the same chart. Nothing runs on reading or synchronization. Reviewed in the readable fragment.
-const base = 'e3c2cbf89435d7b5886e4feb44b319a502aca5d604e626af80c4b5a9eef3f366';
-const integrated = 'fb574bae3c834902c7158a4abeee03ae64f3f9a4440b1c352fdd59467109043c';
+const base = 'c86f3d52bc410262191efc033bf8e365f5a5eb83ffce07291def01c488dd2d0a';
+const integrated = '410e84791a132405164a9cd6f16b59897fe1aa3c3b7a7f54f7bd1005c560a0fb';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./growth-recovery-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'function GrowthRecover(';

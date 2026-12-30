@@ -14942,6 +14942,32 @@ Przegląd sprawdził też wzrost rodziców w DocPro (druga przypadkowa zgodnoś�
 
 **Wersje.** `app.js` 236, `vilda_advanced_growth.js` 76, `vilda_auth_ui.js` 490 (wstrzykiwany: `vilda_chrome.js` 138, `vilda_session_bridge.js` 62), `vilda_patient_summary_copy.js` 16, `vilda_summary_cards.js` 61; SW 1.1.272 → 1.1.273 (numer 1.1.272 nadał równolegle #673).
 
+### P-ZRODLO-18-0 — w wieku 18 lat 0 miesięcy obowiązuje siatka wzrostu wybrana przez lekarza (2026-12-29)
+
+**Zlecenie właściciela (2026-12-29).** Silnik `vilda_sds_wzrostu.js` liczy wzrost na siatce OLAF do 216 mies. włącznie, a miesiąc 18. urodzin traktuje jako 216 (P-GRANICA-URODZIN niżej). Formularz dopuszczał jednak wybór siatki tylko poniżej 18 lat i w miesiącu 18;0 przełączał ją na WHO. Działo się tak także po samym otwarciu wizyty zapisanej z OLAF, a następny zapis utrwalał WHO.
+
+**Klasyfikacja:** zmiana kliniczna (AGENTS.md § 3). Zmienia hSDS i centyl wzrostu w jednym miesiącu życia.
+
+**Zasada.** Od 18;0 do ukończenia tego miesiąca wybór siatki działa tak jak w 17;11: zostaje siatka zapisana z wizytą albo wybrana ręcznie, a bez wyboru domyślna jest OLAF. Palczewska wymaga PRO, jak dotąd. Od 18;1 bez zmian: WHO. Granicę wyznaczają pełne miesiące z pól wieku. Miejsca zmiany: `isGrowthDataSourceAllowed` i `getDefaultGrowthDataSource` w `vilda_advanced_growth.js` oraz ich zapas w `app.js`. Start, Karta i DocPro biorą źródło stamtąd. Raport i epikryza mają od 18 lat własną, wcześniejszą regułę (OLAF); ta zmiana jej nie dotyczy.
+
+**Źródła, populacja, jednostki.** Dotychczasowe siatki P-SDS-1, bez nowych danych i bez ekstrapolacji: OLAF (Kułaga i wsp.) 36–216 mies., WHO 2007 do 216 mies. w tablicy wzrostu aplikacji, Palczewska do 222 mies. Obie płcie, wzrost w cm, wiek w miesiącach. Siatki zespołu Downa bez zmian.
+
+**Przypadki `wejście → oczekiwany wynik`** (18 lat 0 mies., dane fikcyjne; dotąd każdy wynik pochodził z WHO):
+
+| Wejście | Było (WHO) | Jest |
+|---|---|---|
+| chłopiec 163 cm, OLAF | hSDS −1,76, 4. centyl | hSDS −2,46, <1. centyla |
+| chłopiec 163 cm, Palczewska (PRO) | hSDS −1,76, 4. centyl | hSDS −2,48, <1. centyla |
+| chłopiec 163 cm, WHO | hSDS −1,76, 4. centyl | bez zmian |
+| chłopiec 176 cm, OLAF | 49. centyl | 34. centyl (hSDS −0,42) |
+| chłopiec 163 cm, 18;1, dowolny wybór | WHO | bez zmian |
+
+**Wpływ kliniczny.** Niski wzrost w miesiącu 18. urodzin nie jest już łagodzony zmianą siatki, której lekarz nie wybrał. Razem z hSDS zmieniają się wielkości liczone z tego samego źródła: centyl wzrostu docelowego (rodzice 165 i 180 cm, OLAF: 65. → 52.) i SDS wzrostu w normach ciśnienia NHBPEP (chłopiec 163 cm: normy skurczowe niższe o ok. 1,8 mm Hg). Masa: WHO nie ma masy powyżej 10 lat, więc przy OLAF centyl jest ten sam (60 kg: 14.); przy Palczewskiej liczy się z niej (13.). Kategoria BMI od 216 mies. jest kategorią dorosłych i nie zależy od siatki. Na koncie Free chłopiec 18;0 ze wzrostem 163 cm dostaje teraz to samo zalecenie co w 17;11 („Wzrost poniżej 3 centyla – skonsultuj dziecko z endokrynologiem dziecięcym”), bo centyl spada z 4. do <1.
+
+**Ograniczenia.** Wizyty z wieku 18;0 zapisane wcześniej z WHO zachowują WHO, bo nie da się odróżnić wyboru lekarza od przełączenia. Brak migracji. Rysowanie siatek centylowych pozostaje dostępne poniżej 18;0; zmienia się tylko nazwa siatki przy nieaktywnym przycisku. Wpis nie stanowi walidacji norm.
+
+*Testy:* `tests/unit/zrodlo-wzrostu-18-0.test.mjs`, `tests/e2e/zrodlo-wzrostu-18-0.spec.mjs` (Karta, Start i DocPro).
+
 ### P-GRANICA-URODZIN — siatkę wybierają pełne miesiące, wiek dokładny tylko interpoluje: urodziny 2, 3, 5, 18, 18,5 i 19 lat (SW 1.1.275, 2026-10-14, decyzja właściciela)
 
 **Decyzja właściciela (2026-10-14).** „Napraw granicę urodzin w osobnym PR”. Reguła: siatkę i bramki kategorii wybierają pełne miesiące kalendarzowe, a wiek dokładny (doby / 30,4375) tylko interpoluje w obrębie wybranej siatki. Granica 1. miesiąca (noworodek: WHO 2006 zamiast Palczewskiej) zostaje według dób, jak dotąd — wariant „noworodek wg dób”, wybrany przez właściciela. Wpis rozstrzyga „Do decyzji” z P-WIEK-POMIARU-2.
@@ -16290,6 +16316,70 @@ W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
+### P-PUNKTY-LECZENIA-DWA-URZADZENIA — punkt leczenia otyłości i bisfosfonianem z innego urządzenia (29.12.2026)
+
+**Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj szkic PR”. Następna wizyta jest
+już otwarta na jednym urządzeniu, a na drugim zmieniono albo dodano punkt leczenia. Zapis
+otwartej wizyty zastępował listę starszą: zmiana znikała bez słowa. Leczenie GH ma na to
+okno (P-GH-PUNKT-DWA-URZADZENIA), te dwa leczenia go nie miały.
+
+**Zasada.** Zapis nowej wizyty porównuje punkty po identyfikatorze i pyta tym samym oknem:
+„punkt leczenia otyłości” albo „punkt leczenia bisfosfonianem” „zmieniony gdzie indziej”,
+„zmieniony w obu miejscach” albo „dodany gdzie indziej”. „Przyjmij dane z bazy” bierze cały
+punkt z bazy, „Zapisz to, co w formularzu” zostawia listę z formularza. Punkt przyjęty jest
+od razu w otwartym formularzu, także w DocPro.
+
+**Czym różni się od GH:**
+- data punktu jest porównywana. Od niej zależy kurs leczenia i roczna suma dawek
+  bisfosfonianu;
+- w jednym miesiącu wieku może być kilka punktów. Dopiero ten sam rodzaj punktu z tego
+  samego dnia, wpisany w obu miejscach, to dwie wersje jednego: zostaje wybrana;
+- punkt jest przyjmowany w całości. Nie ma łączenia pól zmienionych w dwóch miejscach;
+- dodany punkt staje w tym miejscu listy, w którym jest w bazie.
+
+**Bisfosfoniany: poprawka to usunięcie i ponowne dodanie**, bo punktu nie można edytować.
+Gdy dzień jest ten sam, okno pokazuje obie wersje. Gdy zmieniono dzień, okno pokazuje punkt
+z bazy jako dodany i wymienia dawny, którego nie ma już w bazie. Dawny zostaje
+w formularzu, więc lekarz usuwa go sam: po zapisie, w DocPro
+(„Punkty terapii”), i zapisuje wizytę jeszcze raz.
+Inaczej oba liczą się do rocznej sumy dawek.
+
+**Otyłość: punkty z dziennika leczenia rozstrzyga dziennik.** Ma on każdą wersję wpisu
+i własne okno „Wybierz wersję”, a zapis wizyty na Starcie odświeża z niego listę. Okno pyta
+więc tylko o punkty, których w dzienniku nie ma.
+
+**Dorosły bez tabeli wzrastania.** Pomiar poprzedniej wizyty widoczny tylko jako punkt GH
+znikał z osi po przyjęciu punktu przesuniętego gdzie indziej, gdy formularz osoby od 18 lat
+nie miał żadnego wiersza wzrastania. Teraz pomiar dostaje własny wiersz także wtedy.
+Najpierw wraca historia z bazy, jeśli wracała dotąd, a wiersz nie tworzy śladów usunięcia
+innych pomiarów (P-SLAD-USUNIECIA).
+
+**Kiedy okno nie pyta:** punkt zmieniono albo usunięto tylko w tym formularzu; ta sama zmiana
+jest już tutaj; różni się tylko zapis liczby, puste pole, BMI albo dane techniczne dziennika.
+Gdy okno nie da odpowiedzi, wchodzi zmiana z bazy, ale punkt zmieniony także tutaj zostaje
+z formularza. Gdy strona nie może zapytać, zapis jest odmówiony; komunikat mówi teraz
+„pomiary lub leczenie tego pacjenta zmieniono”.
+
+**Granice:**
+- punkt usunięty na innym urządzeniu nadal wraca bez pytania (jak przy GH);
+- zapis z DocPro nie odświeża listy z dziennika otyłości. Dziennik ma wtedy nową dawkę,
+  a zapis wizyty może mieć dawną;
+- okno nie sprawdza zasad kursu (na przykład dwóch Włączeń po przyjęciu punktu);
+- dawny punkt bez identyfikatora nie jest porównywany; wersja Free bez zmian.
+
+| Dane fikcyjne; następna wizyta otwarta wcześniej | Dotąd | Teraz |
+|---|---|---|
+| pamidronian 1 mg/kg, gdzie indziej usunięty i dodany z tego samego dnia jako 0,5 mg/kg | wraca 1 mg/kg bez pytania | okno pokazuje obie wersje |
+| wlew z 10.06 dodany gdzie indziej | znika bez pytania | okno pyta; po „Przyjmij dane z bazy” jest |
+| Wegovy 1 mg / tydz., gdzie indziej 1,7 mg / tydz., bez dziennika | wraca 1 mg bez pytania | okno pyta |
+| 19 lat, bez tabeli; punkt GH przesunięty z 19 l. na 18 l. 9 mies. | pomiar z 19 lat znika z osi | na osi są oba |
+
+**Wpływ kliniczny.** Dawka i data w nowej wizycie są tymi, które wybrał lekarz. Wzory, dawki
+i progi bez zmian. Kod: `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`, treść okna
+w `vilda_auth_ui.js`, formularz w `vilda_data_import_export.js`. Testy:
+`tests/unit/punkty-leczenia-dwa-urzadzenia.test.mjs`, `tests/e2e/punkty-leczenia-dwa-okna.spec.mjs`.
+**Status: zaakceptowane przez właściciela** (30.12.2026: zasada i treść okna).
+
 ### P-GH-PUNKT-DWA-URZADZENIA — dawka i punkt leczenia GH zmienione na innym urządzeniu (29.12.2026)
 
 **Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj poprawkę dawki”. Następna
@@ -16335,6 +16425,12 @@ Gdy strona nie może zapytać (zapis bez formularza), zapis jest odmówiony, tak
 przy pomiarach. Gdy okno nie da odpowiedzi, wchodzi zmiana z bazy, ale punkt
 zmieniony także tutaj zostaje z formularza.
 
+**Stan zapisu po przyjęciu punktu (30.12.2026).** Formularz sam dopisuje do „Szacowanego spożycia energii” kopię
+nowego punktu, a zapisana wizyta jej nie ma. Wskaźnik pokazywał przez to „Niezapisane zmiany” do następnego zapisu.
+Teraz pomija wiersz, który jest dokładną kopią punktu GH o tym samym identyfikatorze (miesiąc, wzrost, masa, data
+i powiązanie). Sama lista punktów jest porównywana w całości, a wiersz z każdą inną treścią nadal jest zmianą.
+Dane i zapis bez zmian. Kod: `vilda_save_status_indicator.js`. Testy: `save-status-navigation`, `gh-punkt-dwa-okna`.
+
 **Granice:**
 - punkt usunięty na innym urządzeniu nadal wraca bez pytania. Sam brak punktu nie
   dowodzi usunięcia, a punkty nie mają śladu, jaki mają pomiary (P-SLAD-USUNIECIA);
@@ -16344,7 +16440,7 @@ zmieniony także tutaj zostaje z formularza.
   Kontynuacja po dodanym Zakończeniu). Okno tego nie sprawdza; lista punktów
   pokazuje kurs jak dotąd;
 - dawny punkt bez identyfikatora nie jest porównywany;
-- punkty leczenia otyłości i bisfosfonianów mają ten sam błąd i zostają bez zmian;
+- punkty leczenia otyłości i bisfosfonianów: zob. P-PUNKTY-LECZENIA-DWA-URZADZENIA;
 - wersja Free bez zmian.
 
 | Dane fikcyjne: punkt „Włączenie”, 1,0 mg/d; następna wizyta otwarta wcześniej | Dotąd | Teraz |
@@ -20537,7 +20633,7 @@ działają jak dotąd.
 ukryty. Pytanie otwierało się w tym ukrytym formularzu: nie było go widać, przycisk zostawał na „Zapisuję…”, a wyniki
 nie trafiały do karty. Ukryty formularz nie przejąłby też przyjętych danych i jego następny zapis cofnąłby je bez
 pytania. Dlatego przy takim zapisie okno się nie otwiera. Gdy byłoby o co pytać albo gdy zapis przyjąłby bez pytania
-dzień dopisany gdzie indziej, niczego nie zapisuje, a „Jednostki lab.” piszą: „Wyników nie zapisano, bo pomiary tego
+dzień dopisany gdzie indziej, niczego nie zapisuje, a „Jednostki lab.” piszą: „Wyników nie zapisano, bo pomiary lub leczenie tego
 pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem
 „Zapisz zmiany”. Następnie wróć tutaj i zapisz wyniki jeszcze raz.” Wpisane wyniki zostają i czekają na pierwszy zapis
 tej wizyty. Późniejsza korekta wizyty kończy to czekanie, jak dotąd. Po takiej odmowie „Zapisz zmiany” działa także
@@ -20549,7 +20645,7 @@ dotąd: komunikat „Nie udało się potwierdzić zapisu. Sprawdź otwartą wizy
 zapisują najpierw jej szkic. Gdy ich okno leży na tej samej stronie co formularz wizyty, pytanie staje nad nim. Klawisz
 Escape znaczy w nim „Anuluj zapis”, a wpisany tekst zostaje w oknie. Okno przypomnień i Karta otwarta lupą w nagłówku
 należą do powłoki i zasłaniają formularz, więc przy wyniku i notatce pytania nie byłoby widać. Taki zapis niczego nie
-zapisuje i pisze: „Wpisu nie zapisano, bo pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez
+zapisuje i pisze: „Wpisu nie zapisano, bo pomiary lub leczenie tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez
 synchronizację. Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.” Treść wpisu zostaje w oknie.
 Po zamknięciu tych okien „Zapisz zmiany” w menu od razu znów działa. Rozpoznanie dodane w Karcie otwartej lupą nie
 należy do wizyty, więc zapisuje się od razu, jak dotąd.
@@ -20867,7 +20963,7 @@ oknie, a nie tylko w drugim. Było tak od włączenia Gabinetu (29.11.2026).
 
 **Teksty.** Po powrocie nowej wizyty: „Po otwarciu nowej wizyty zmieniono wcześniejsze dane tego pacjenta, na przykład
 w innym oknie albo na innym urządzeniu. Nowa wizyta nie jest jeszcze zapisana. Jeśli jej zapis cofnąłby zmieniony
-pomiar, aplikacja zapyta, którą wersję zachować. O inne zmienione dane, na przykład punkty leczenia GH, nie zapyta.” Gdy
+pomiar albo punkt leczenia, aplikacja zapyta, którą wersję zachować. O inne zmienione dane nie zapyta.” Gdy
 zapisu nie da się wznowić, po dotychczasowym powodzie: „Formularz w zakładce „Analiza” jest tylko do odczytu. Jeśli są
 w nim wpisy, których nie ma w historii wizyt, zanotuj je, zanim otworzysz aktualną wersję lub zamkniesz kartę.” Po
 kolejnym odświeżeniu powodem jest „Nie wznowiono otwartej wizyty.” Komunikaty są widoczne 20 s. Muszą być prawdziwe także
