@@ -1036,17 +1036,20 @@ Dopóki `ZDARZENIA_W_KARCIE` jest `false`, lekarz widzi to samo co po PR 5b (tes
   „Nie wiadomo, czy wpis się zapisał. Spróbuj ponownie.” Brak danych leków: „Nie wczytano listy leków. Odśwież stronę.” Dawka: „Wpisz samą liczbę, np. 7,5.”
   Data sprzed urodzenia: „Data jest sprzed urodzenia pacjenta. Popraw ją.” Inny cykl: „Ten wpis trafiłby do innego leczenia. Popraw datę.” Zmieniony pomiar: „Pomiar wizyty się zmienił. Sprawdź
   dane w oknie i zapisz ponownie.” Pusta sekcja: „Nie udało się odczytać wpisów leczenia. Spróbuj ponownie.”;
-- pacjent bez daty urodzenia i bez wieku w formularzu Analizy: wiek podany w oknie nie wystarcza do zapisania wizyty. Okno mówi „Nie zapisano.
-  Spróbuj ponownie.”, a brakujący wiek nazywa tylko powiadomienie „Nie zapisano — uzupełnij: wiek.”;
 - lek w „Zakończ leczenie” jest z ostatniego wpisu cyklu, który go ma, a w „Dopisz Włączenie” z pierwszego: w dawnym cyklu z różnymi
   lekami tylko taki przyjmą reguły. Bez leku okno pisze „lek nie zapisany”, a komunikat „Zakończono leczenie.”;
 - gdy wizyty nie da się już zapisać (jest zamknięta albo istnieje nowsza), komunikat to samo „Wpis zapisano, ale wizyty nie.”, a żółta linia zostaje;
 - „Nie znam daty włączenia”, gdy drugie okno zapisało w tym czasie Włączenie tego leczenia: Kontynuacja się zapisuje, a komunikat to samo
   „Zapisano Kontynuację.”, bez odesłania do „Dopisz Włączenie”;
 - przy „Nie znam daty włączenia” ostrzeżenie o wieku mówi „W dniu pomiaru”, nie „W dniu włączenia”;
-- podpowiedź „0 mg” albo „odstawiono” zostaje w „+ Kontynuacja” i „Popraw”. W nowych oknach jej nie ma: Włączenie nie jest przerwą;
-- wpis z dwiema wersjami nie blokuje „Więcej”;
-- pacjent, którego leczenie jest znane tylko z notatek o lekach, nie ma jeszcze „+ Włączenie”.
+- wpis z dwiema wersjami nie blokuje „Więcej”.
+
+**Przyjęte przez właściciela 2026-12-31 („Przyjmuje.”), wykonane w PR 5c:**
+
+1. bez daty urodzenia i bez wieku w formularzu wizyty okno mówi „Nie zapisano. Uzupełnij wiek w formularzu wizyty i spróbuj ponownie.” Wiek podany
+   w oknie nadal nie wystarcza do zapisania wizyty;
+2. leczenie znane tylko z notatek o lekach ma „+ Włączenie” pod kartą „wg notatek”, gdy sprawdzono już, że Karta nie ukrywa wpisów;
+3. podpowiedź „0 mg” albo „odstawiono” zostaje tylko w „+ Kontynuacja” i „Popraw”: Włączenie i Zakończenie nie są przerwą.
 
 Zakres (makieta przed kodem):
 

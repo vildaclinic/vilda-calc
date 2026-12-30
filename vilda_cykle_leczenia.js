@@ -3815,6 +3815,12 @@
   var WIZYTA_ZMIENIONA = 'Wpisu nie zapisano, bo wizyta została usunięta lub zmieniła się. Otwórz ją ponownie i zapisz wpis jeszcze raz.';
   var WIZYTA_ZAJETA = 'Wizyta jest właśnie zapisywana. Poczekaj chwilę i spróbuj ponownie.';
   var WIZYTA_NIEZAPISANA = 'Nie udało się zapisać wizyty. Spróbuj ponownie.';
+  // Bez daty urodzenia wizyta zapisuje się dopiero z wiekiem w formularzu; wiek z okna zdarzenia go nie zastępuje (decyzja właściciela 2026-12-31).
+  var BRAK_WIEKU_WIZYTY = 'Nie zapisano. Uzupełnij wiek w formularzu wizyty i spróbuj ponownie.';
+  function brakWiekuWFormularzu() {
+    var pole = doc() && doc().getElementById('age');
+    return !!pole && String(pole.value).trim() === '';
+  }
   var ZMIENIA_PRZEBIEG = 'Ten wpis zaczyna leczenie albo zmienia lek. Dodasz go w Gabinecie, w otwartej wizycie.';
   var DRUGI_WPIS_WIZYTY = 'Ta wizyta ma już wpis leczenia — popraw go przez „Popraw”.';
   // Gdzie wolno zmieniać wpisy z pomiarem z gabinetu: poza wizytą i w Karcie w oknie.
@@ -5318,6 +5324,7 @@
       var powod = POWOD_ZDARZENIA[co === 'wlacz' ? 'wlaczenie' : 'trwa'][r.kod];
       if (powod) return { pole: null, tekst: powod };
       if (/^(drugi-wpis-wizyty|pomiary-zmienione|pomiar-niegotowy)$/.test(r.kod)) return { pole: null, tekst: r.tekst };
+      if (r.kod === 'wizyta-niezapisana' && !wizytaZapisana && brakWiekuWFormularzu()) return { pole: null, tekst: BRAK_WIEKU_WIZYTY };
       return { pole: null, tekst: wizytaZapisana ? 'Wpisu nie zapisano. Spróbuj ponownie.' : 'Nie zapisano. Spróbuj ponownie.' };
     }
     return o;

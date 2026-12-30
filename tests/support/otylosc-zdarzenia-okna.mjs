@@ -16,12 +16,12 @@ export function dorosly(otylosc = [], user = {}) {
   return { ...b, name, user: { ...b.user, firstName: 'Marek', dobISO: '1979-04-12', age: 47, ageMonths: 5, height: 178, weight: 121.8, measuredAtISO: '2026-09-15', ...user },
     advanced: { name, data: { name, sex: 'M', currentAgeMonths: 569, currentHeight: 178, currentWeight: 121.8, measurements: [] } }, obesityTherapyPoints: structuredClone(otylosc) };
 }
-export async function strona(page, pacjent) {
+export async function strona(page, pacjent, opcje) {
   page.on('dialog', (d) => d.accept());
   const bledy = [];
   page.on('pageerror', (e) => bledy.push(e.message));
   await page.context().route('**/vilda_cykle_leczenia.js*', (r) => r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: trescZeZdarzeniami() }));
-  return { ...await otworz(page, pacjent), bledy };
+  return { ...await otworz(page, pacjent, opcje), bledy };
 }
 export const sekcja = (frame) => frame.locator(SEKCJA);
 /** Przyciski leczenia w kolejności na ekranie; nieaktywny z dopiskiem. */

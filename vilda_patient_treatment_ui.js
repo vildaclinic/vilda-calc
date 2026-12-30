@@ -874,7 +874,7 @@
     var check = view.slotCheck || { state: 'reading', date: '' };
     return slots.map(function (slot) {
       var state = slot.state;
-      return slot.key + (state ? [state.course, state.own, state.closed, state.notes, state.warn, state.drug, state.last, state.meta].join('|') : [check.state, check.date].join('|'));
+      return slot.key + (state ? [state.course, state.own, state.closed, state.notes, state.warn, state.drug, state.last, state.meta, notesStart(view, state)].join('|') : [check.state, check.date].join('|'));
     }).join('\n');
   }
   function forgetSlot(view) { slotOpened.delete(view.patientId); slotReloads.delete(view.patientId); view.slotCheck = null; }
@@ -997,6 +997,18 @@
     actions.appendChild(button(view, 'Anuluj', 'slot-cancel', null, function () { cancelSlot(view); }));
     return box;
   }
+  // Leczenie znane tylko z notatek o lekach: „+ Włączenie” pod kartą „wg notatek”, gdy wiadomo już, że Karta nie ukrywa wpisów
+  // (decyzja właściciela 2026-12-31). Za przełącznikiem.
+  function notesStart(view, state) {
+    return !!state && state.notes && slotEvents() && !!view.slotCheck && /^(empty|other)$/.test(view.slotCheck.state);
+  }
+  function renderSlotNotes(view) {
+    var box = node('div', 'vpt-slot-empty'), actions = node('div', 'vpt-slot-actions'), text = slotTexts(view.slotCheck)[1];
+    if (text) box.appendChild(node('p', '', text));
+    box.appendChild(actions);
+    renderSlotEvent(view, box, actions);
+    return box;
+  }
   // „+ Włączenie”; nieaktywny przycisk zostaje w kolejności Tab, a powód stoi stale pod nim. Zmiana wizyty i pierwszy odczyt
   // zapisanych wizyt zmieniają go w miejscu (view.slotMain), bez rysowania sekcji od nowa.
   function renderSlotEvent(view, box, actions) {
@@ -1110,6 +1122,7 @@
       if (slot.state) {
         if (view.legacy.parentNode !== section) moveNode(section, view.legacy, null);
         view.legacy.removeAttribute('aria-label');
+        if (notesStart(view, slot.state)) section.appendChild(renderSlotNotes(view));
       } else section.appendChild(body = renderSlotEmpty(view));
       saySlot(view, section, slot);
       var head = slotHeading(slot);

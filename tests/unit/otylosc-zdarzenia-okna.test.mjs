@@ -543,6 +543,16 @@ describe('zapis: co widać, gdy coś się nie uda', () => {
     await X.koniec();
     await vi.waitFor(() => expect(X.bledy()).toBe('Nie zapisano. Spróbuj ponownie.'));
     expect((await X.wersje()).filter((v) => v.dane.type === 'end')).toEqual([]);
+    // Ta sama odmowa przy pustym polu wieku w formularzu wizyty nazywa brak; z wiekiem — zdanie ogólne.
+    const wiek = X.dom.createElement('input');
+    wiek.id = 'age';
+    wiek.value = '';
+    X.dom.body.appendChild(wiek);
+    X.zapisz();
+    await vi.waitFor(() => expect(X.bledy()).toBe('Nie zapisano. Uzupełnij wiek w formularzu wizyty i spróbuj ponownie.'));
+    wiek.value = '47';
+    X.zapisz();
+    await vi.waitFor(() => expect(X.bledy()).toBe('Nie zapisano. Spróbuj ponownie.'));
   });
 
   it('pomiar wizyty zmienił się przy otwartym oknie: najpierw nowe dane, potem zapis', async () => {

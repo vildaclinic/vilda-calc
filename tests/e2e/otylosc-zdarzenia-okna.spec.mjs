@@ -2,9 +2,9 @@
 // jak przez lekarza (docs/OTYLOSC_ETAP5_USTALENIA.md, § 8 „Testy”). Pełne tabele tekstów i kodów: tests/unit/otylosc-zdarzenia-okna.
 // Sejf efemeryczny, osoby i wpisy WYŁĄCZNIE fikcyjne.
 import { expect, test } from '../support/test-czas.mjs';
-import { dodaj, nowaWizyta, okno, wiersz, zapisana, zapiszOkno } from '../support/otylosc-kontynuacja.mjs';
+import { doAnalizy, dodaj, nowaWizyta, okno, wiersz, zapisana, zapiszOkno } from '../support/otylosc-kontynuacja.mjs';
 import { doLeczenia, linia, otworzOstatnia, otworzZDnia, starszaWizyta, wSejfie, widok, zakoncz } from '../support/otylosc-lustro.mjs';
-import { NIECZYTELNY_WPIS, CHWILA, OKNO, OTYLOSC, ZAKONCZONA, nastolatek, otworzOkno as kartaWOknie, wKarcieWOknie } from '../support/otylosc-sekcja.mjs';
+import { LEK_Z_NOTATKI, NIECZYTELNY_WPIS, CHWILA, OKNO, OTYLOSC, ZAKONCZONA, leczenie, nastolatek, otworzOkno as kartaWOknie, wKarcieWOknie } from '../support/otylosc-sekcja.mjs';
 import { DZIS, W_UKLADZIE, dorosly, fokus, klik, listy, nowaBezWpisow, odmowa, otworzOkno, poZapisie, przyciski, pustaSekcja, sekcja, spokojna, strona, uklad, wiecej, wynik, wypelnij, zapisane } from '../support/otylosc-zdarzenia-okna.mjs';
 import { clickSignOut, expectSignedOut, signOutQuestion, unlocked } from '../support/wylogowanie.mjs';
 
@@ -250,7 +250,7 @@ test('dorosły bez wzrostu w wizycie: Zakończenie przechodzi, a Włączenie od 
 test('bez daty urodzenia i bez daty włączenia: wiek podaje lekarz, potem „Dopisz Włączenie” z wcześniejszą datą', async ({ page }) => {
   const { frame, id } = await strona(page, dorosly([], { dobISO: '', age: 47, ageMonths: 5 }));
   // Bez daty urodzenia wizyta zapisze się dopiero z wiekiem w formularzu (tak jest też bez zdarzeń).
-  await nowaBezWpisow(frame, id, '124.6', '178', ['47', '7']);
+  await nowaBezWpisow(frame, id, '124.6', '178', ['', '']);
   await pustaSekcja(frame);
   await otworzOkno(frame, '+ Włączenie');
   const o = okno(frame);
@@ -267,6 +267,16 @@ test('bez daty urodzenia i bez daty włączenia: wiek podaje lekarz, potem „Do
   await klik(frame, 'Zapisz Kontynuację');
   await expect(odmowa(frame)).toHaveText('Podaj wiek: lata i miesiące (0–11).');
   await wypelnij(frame, { miesiace: '7' });
+  await klik(frame, 'Zapisz Kontynuację');
+  await expect(odmowa(frame)).toHaveText('Nie zapisano. Uzupełnij wiek w formularzu wizyty i spróbuj ponownie.', { timeout: 30_000 });
+  await klik(frame, 'Anuluj');
+  await doAnalizy(frame);
+  await frame.locator('#age').fill('47');
+  await frame.locator('#ageMonths').fill('7');
+  await leczenie(frame);
+  await otworzOkno(frame, '+ Włączenie');
+  await wypelnij(frame, { lek: 'Wegovy', dawka: '1,0 mg / tydz.', lata: '47', miesiace: '7' });
+  await o.getByLabel(/Nie znam daty/).check();
   await klik(frame, 'Zapisz Kontynuację');
   await poZapisie(frame, id, BEZ_WLACZENIA);
   expect(await listy(frame, id)).toEqual(['leczeni', 'wegovy']);
@@ -292,6 +302,20 @@ test('bez daty urodzenia i bez daty włączenia: wiek podaje lekarz, potem „Do
   expect((await zapisane(frame, id)).wizyta).toEqual(['start 2026-06-10', `continue ${DZIS}`]);
   await wiecej(frame).click();
   await expect(sekcja(frame).locator('.vdo-wiecej-lista button')).toHaveText(['Zakończ leczenie']);
+});
+
+test('leczenie znane tylko z notatek o lekach: „+ Włączenie” pod kartą „wg notatek”', async ({ page }) => {
+  const { frame, id, bledy } = await strona(page, dorosly(), { przed: LEK_Z_NOTATKI });
+  await nowaBezWpisow(frame, id, '124.6', '178');
+  await expect(sekcja(frame).locator('.vpt-heading')).toContainText('Aktywne (wg notatek)');
+  await expect.poll(() => przyciski(frame)).toEqual(['+ Włączenie']);
+  await otworzOkno(frame, '+ Włączenie');
+  await wypelnij(frame, { lek: 'Wegovy', dawka: '0,25 mg / tydz.' });
+  await klik(frame, 'Zapisz Włączenie');
+  await poZapisie(frame, id, 'Zapisano Włączenie: Wegovy.');
+  expect(await przyciski(frame)).toEqual(['+ Kontynuacja', 'Więcej']);
+  await expect(sekcja(frame)).not.toContainText('wg notatek');
+  expect(bledy).toEqual([]);
 });
 
 test('„Nie znam daty włączenia” sprzed końca i z dnia końca dawnego leczenia: odmowa bez zapisu; „Dopisz Włączenie” między leczeniami', async ({ page }) => {
