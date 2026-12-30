@@ -1047,6 +1047,7 @@ function prepareAcceptedPatientLoadCarry(current,load){
   try{
     if(!load||!load.nativeApplied||!load.source||!acceptedPatientLoadContextCurrent(load,true))return false;
     const projected=projectCurrentOwnedFields(de(current),load.source);
+    if(pendingIncomingMainSessionCarry?.newVisit)forgetStrategy(projected);
     if(!acceptedPatientLoadContextCurrent(load,true))return false;
     Object.keys(current).forEach(function(key){delete current[key]});Object.assign(current,projected);return true;
   }catch(_){return false}
@@ -3163,7 +3164,7 @@ function Jt(e){const t=pe(e);return typeof t.collectUserData=="function"?t.colle
 let pendingIncomingMainSessionCarry=null,pendingSynthesizedMainPlanPal=null,pendingNewMeasurementBasicArchive=null;
 function rememberIncomingMainSessionCarry(payload,nativeDefaultVisit,defaultVisit,previousWriter=nativeSaveCarryWitness){
   pendingSynthesizedMainPlanPal=null;pendingNewMeasurementBasicArchive=null;automaticMainSessionPalProof=null;
-  try{pendingIncomingMainSessionCarry={previousWriter,sequence:vildaApplyLoadedDataSequence,nativeDefaultVisit:!!nativeDefaultVisit,payload:normalizeIncomingMainSessionHistory(JSON.parse(JSON.stringify(payload)),!!defaultVisit)};
+  try{pendingIncomingMainSessionCarry={previousWriter,sequence:vildaApplyLoadedDataSequence,nativeDefaultVisit:!!nativeDefaultVisit,newVisit:!!defaultVisit,payload:normalizeIncomingMainSessionHistory(JSON.parse(JSON.stringify(payload)),!!defaultVisit)};
     // P-STRATEGIA-ZAPIS: an ordinary load starts a new visit with the default strategy, also on a page without its controls.
     if(defaultVisit)forgetStrategy(pendingIncomingMainSessionCarry.payload)}
   catch(error){pendingIncomingMainSessionCarry=null;l("vilda_data_import_export:incoming-session-carry",error)}

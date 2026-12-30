@@ -41475,10 +41475,12 @@ medyczne: nie dotyczy.
 
 **Strażnicy.**
 - `tests/unit/spozycie-f5-dieta.test.mjs`, część P-STRATEGIA-ZAPIS; „+ Nowy pomiar” w `wiek-kostny-nowy-pomiar-i-scalanie.test.mjs`.
-- `tests/e2e/strategia-f5-wizyta.spec.mjs` (5): zapis, zakończenie, ponowne otwarcie i następna wizyta; stan zapisu; formularz
-  tylko do odczytu; „Wzrost zakończony”; Klirens, DocPro i poprzedni pacjent z zablokowaną stabilizacją.
+- `tests/e2e/strategia-f5-wizyta.spec.mjs` (6): zapis, zakończenie, ponowne otwarcie i następna wizyta; stan zapisu; formularz
+  tylko do odczytu; „Wzrost zakończony”; Klirens, DocPro i poprzedni pacjent z zablokowaną stabilizacją;
+  nowa wizyta z samodzielnego Klirensu i DocPro.
 
-**Granice.** „+ Nowy pomiar” i nowa wizyta nadal przenoszą wybrany PAL i dietę, jak dotąd. Formularz tylko do odczytu po zmianie wizyty w drugim oknie pokazuje po F5 komplet niezapisanych danych, więc także strategię.
+**Granice.** „+ Nowy pomiar” i nowa wizyta nadal przenoszą wybrany PAL i dietę, jak dotąd. Gdy dane
+blokują wybraną stabilizację, okno „Zalecenia dietetyczne” pokazuje już redukcję, więc nie da się tam potwierdzić jej jako wyboru. Formularz tylko do odczytu po zmianie wizyty w drugim oknie pokazuje po F5 komplet niezapisanych danych, więc także strategię.
 Pierwsze F5 po aktualizacji aplikacji może wrócić do strategii domyślnej.
 
 ## Kalkulator i Gabinet: pomiar zatwierdzony w oknie „Szacowane spożycie energii” nie znika (P-SPOZYCIE-OKNO, 2026-12-24)

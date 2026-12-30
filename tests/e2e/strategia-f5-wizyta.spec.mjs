@@ -2,6 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import {
   createFictionalVault, fictionalPatient, FICTIONAL_VAULT_PASSWORD, readyForPatient,
 } from '../support/centile-live-fixture.mjs';
+import { prepareDocProUserFlow } from '../support/clear-current-state-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis, runCardAction } from '../support/gabinet-visit-navigation.mjs';
 import { fillMeasurement } from '../support/visit-identity-fixture.mjs';
@@ -70,7 +71,7 @@ test('nowa wizyta zapisanego pacjenta: „Redukcja masy” wraca po F5 i po pono
   await expect.poll(() => stanZapisu(page), { timeout: 60_000 }).toBe('saved');
   await odswiez(page, ids.a);
   await plan(page, 'Redukcja masy', '2 350');
-  expect(await stanZapisu(page)).toBe('saved');
+  await expect.poll(() => stanZapisu(page)).toBe('saved');
 
   await runCardAction(page, 'finish');
   await expect.poll(async () => (await wizyta(page, ids.a)).mode, { timeout: 60_000 }).toBe('browse');
@@ -83,7 +84,7 @@ test('nowa wizyta zapisanego pacjenta: „Redukcja masy” wraca po F5 i po pono
   await openPatientOverview(page, ids.a);
   await openVisitAnalysis(page, 'restore');
   await plan(page, 'Redukcja masy', '2 350');
-  expect(await stanZapisu(page)).toBe('saved');
+  await expect.poll(() => stanZapisu(page)).toBe('saved');
 
   // Następna wizyta tej samej osoby i wizyta innej osoby zaczynają od domyślnej, także po F5.
   await nowaWizyta(page, ids.a);
@@ -116,10 +117,10 @@ test('otwarta zapisana wizyta: zmiana strategii jest niezapisaną zmianą, a po 
   await openPatientOverview(page, ids.a);
   await openVisitAnalysis(page, 'restore');
   await plan(page, 'Stabilizacja masy', '1 900');
-  expect(await stanZapisu(page)).toBe('saved');
+  await expect.poll(() => stanZapisu(page)).toBe('saved');
   await odswiez(page, ids.a);
   await plan(page, 'Stabilizacja masy', '1 900');
-  expect(await stanZapisu(page)).toBe('saved');
+  await expect.poll(() => stanZapisu(page)).toBe('saved');
 });
 
 test('wizyta zmieniona w drugim oknie: po F5 formularz tylko do odczytu pokazuje komplet niezapisanych danych, także strategię', async ({ page, context }) => {
@@ -185,7 +186,7 @@ test('„Wzrost zakończony” i strategia zapisują się z wizytą; wizyta bez 
   await openVisitAnalysis(page, 'restore');
   await expect.poll(wzrostZakonczony).toBe(true);
   await plan(page, 'Redukcja masy', '2 350');
-  expect(await stanZapisu(page)).toBe('saved');
+  await expect.poll(() => stanZapisu(page)).toBe('saved');
   await nowaWizyta(page, ids.a);
   expect(await wzrostZakonczony()).toBe(false);
 });
@@ -207,7 +208,7 @@ test('„Stabilizacja masy” z zapisanej wizyty: po pacjencie z zablokowaną st
   await openPatientOverview(page, ids.a);
   await openVisitAnalysis(page, 'restore');
   await plan(page, 'Stabilizacja masy', '1 900');
-  expect(await stanZapisu(page)).toBe('saved');
+  await expect.poll(() => stanZapisu(page)).toBe('saved');
 
   for (const strona of ['/kalkulator-klirens.html', '/docpro.html']) {
     await page.goto(strona, { waitUntil: 'load' });
@@ -234,4 +235,49 @@ test('„Stabilizacja masy” z zapisanej wizyty: po pacjencie z zablokowaną st
   await ojciec('172');
   await expect.poll(stabilizacja).toEqual({ zablokowana: false, zapis: 'stabilization' });
   await expect.poll(() => pole(page)).toBe('stabilization');
+});
+
+test('nowa wizyta rozpoczęta w samodzielnym Klirensie i DocPro nie dostaje strategii z poprzedniej', async ({ page }) => {
+  const dane = fictionalPatient({ firstName: 'Bartosz' }), wybor = { strategia: 'reduction', wzrostZakonczony: true };
+  dane.plan = { ...dane.plan, ...wybor };
+  const { ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true }, { a: fictionalPatient(), b: dane });
+  const wizyty = () => page.evaluate(async id => (await window.VildaVault.getPatientVisits(id)).map(w => w.payload), ids.b);
+  const sesja = () => page.evaluate(() => {
+    const { visit, plan = {} } = window.VildaPersistence.readMainSession() || {};
+    return { patientId: visit?.patientId, visitId: visit?.visitId, wybor: Object.keys(plan).filter(k => ['strategia', 'wzrostZakonczony'].includes(k)) };
+  });
+  const [poprzednia] = await wizyty();
+  expect(poprzednia.plan).toMatchObject(wybor);
+  const otworz = async (strona, przycisk) => {
+    await page.goto(strona, { waitUntil: 'load' });
+    await readyForPatient(page);
+    if (przycisk) await prepareDocProUserFlow(page);
+    await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
+    await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+    await page.locator(`.pt-row[data-patient-id="${ids.b}"] .pt-row-open`).click();
+    await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
+    if (przycisk) {
+      // Pusta nowa wizyta z Klirensu nie jest tu potrzebna.
+      await page.getByRole('button', { name: 'Odrzuć dane i wczytaj', exact: true }).click();
+      await page.locator(przycisk).click();
+    }
+    await expect.poll(async () => (await sesja()).patientId, { timeout: 20_000 }).toBe(ids.b);
+    await expect.poll(async () => (await sesja()).visitId).not.toBe(poprzednia.visit.visitId);
+  };
+
+  await otworz('/kalkulator-klirens.html');
+  expect((await sesja()).wybor).toEqual([]);
+
+  await otworz('/docpro.html?standalone=1', '#vildaLcmNew');
+  await page.locator('#height').fill('169');
+  await page.locator('#weight').fill('77');
+  await page.locator('#weight').blur();
+  await expect.poll(() => stanZapisu(page), { timeout: 20_000 }).toBe('dirty');
+  await (await visibleChromeMenu(page)).locator('#saveDataBtnSidebar').click();
+  await expect.poll(async () => (await wizyty()).length, { timeout: 30_000 }).toBe(2);
+  const zapisane = await wizyty(), nowa = zapisane.find(w => w.visit.visitId !== poprzednia.visit.visitId);
+  expect(nowa.user.weight).toBe(77);
+  expect(nowa.plan).not.toHaveProperty('strategia');
+  expect(nowa.plan).not.toHaveProperty('wzrostZakonczony');
+  expect(zapisane.find(w => w.visit.visitId === poprzednia.visit.visitId).plan).toMatchObject(wybor);
 });
