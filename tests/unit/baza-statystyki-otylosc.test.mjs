@@ -20,6 +20,7 @@ function srodowisko() {
     tygodnie: (start, punkt) => win.ObesityResponseCriteria.tygodnieOceny(start, punkt).tygodnie,
     bmi: win.VildaBmi.bmi,
     dorosly: win.VildaBmi.dorosly,
+    populacja: 'OGOLNA', // podaje ją VildaDsSource.populacjaZSejfu (tests/unit/karta-populacja.test.mjs)
   };
   return { ...win.VildaPatientsList, deps, win };
 }
