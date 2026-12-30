@@ -7479,6 +7479,33 @@ Nowa czytelna funkcja przed `Ob_pelnyOkres`: `Ob_bezSdsPo18(f, G, p)` — prawda
 
 Zakończony cykl nie wymagał zmiany: „odpowiedź była niewystarczająca” wymaga `cls` równego `bad`, a tu jest `wait`.
 
+## Łatka P-OTYLOSC-OCENIA-LEKARZ — „ocenia lekarz” zamiast zalecenia bez podstaw (Z44 a i d, Z46; `vilda_auth_ui.js`, `vilda_cykle_leczenia.js`, 2026-12-30)
+
+Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-OCENIA-LEKARZ. Zmiana wprost w publikowanym pliku, bez
+ponownej minifikacji. `obesity_response_criteria.js` bez zmian.
+
+Czytelne funkcje: `Ob_przerwaOceny(status, c)` bez warunku o Mysimbie i bez argumentu `G`; nowe `Ob_nieodczytana(status, G, c)`, `Ob_plec(plec)` i
+`Ob_powodBezSds(p, plec, populacja)`; `Ob_bezSds(f, G)` w miejscu `Ob_bezSdsPo18(f, G, p)`, bez warunku wieku. `Ob_dzOcena` dopisuje do porównania dwóch
+wersji „nieodczytana dawka”, a `Ob_odDawki` — „zmiany bmiSDS nie policzono”. W części zminifikowanej:
+
+| Kotwica | Co się zmienia |
+|---|---|
+| `Mn` | bez płci (`Ob_plec`) zwraca `null`; silnik BMI dostaje „M” albo „F” zamiast surowego tekstu |
+| `Ob_b`, gałęzie tytułu | kolejność: brak zmiany bmiSDS, nieodczytana dawka, próg osiągnięty, nieosiągnięty |
+| `Ob_b`, opis i linia „Przeglądu” | powód braku bmiSDS albo zdanie o nieodczytanej dawce |
+
+W `vilda_cykle_leczenia.js` (czytelne źródło) pole „Dawka” ma podpowiedź `vdoDoseHint` i wskazuje ją w `aria-describedby`.
+
+## Łatka P-OTYLOSC-ZDANIA-OCENY — zdania obok oceny (Z40, Z42, Z43, Z44 b, c, e, Z45, 2026-12-30)
+
+Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-ZDANIA-OCENY. Zmiana wprost w publikowanych plikach, bez ponownej minifikacji.
+
+- `vilda_auth_ui.js`, czytelne funkcje: nowe `Ob_brak(p)` (czego brakuje do BMI) i `Ob_zdaniePrzerwy(od)`; zmienione `Ob_pkt`, `Ob_pelnyOkres`, `Ob_odDawki`,
+  `Ob_wiekszaDawka`, `Ob_dawkaWykresu`, `Ko_kafelki`. W części zminifikowanej `Ob_b`: `Ob_pz` z `Ob_zdaniePrzerwy`, dopisek przed oknem, brak danych i brak
+  kryterium bez rad po Zakończeniu, podpis „Redukcji BMI”, `bmiBrakCzego`.
+- `obesity_response_criteria.js`: `reason` przy braku pomiaru w `evaluate`.
+- `vilda_postepy_doroslego.js`: `uwagaKryterium` w wyniku i wiek z pierwszego wpisu; `…_ui.js` i `…_wydruk.js` ją pokazują razem ze zmianą BMI w %.
+
 ## `vilda_otylosc_wpisy.js` — czytelne odpowiedniki funkcji monitora otyłości (P-OTYLOSC-WPISY-FUNKCJE, 2026-12-24)
 
 Nowy plik jest czytelnym źródłem; żaden artefakt się nie zmienia. Do 2026-12-29 pliku nie ładowała żadna strona; podłączył go widok „Wpisy”

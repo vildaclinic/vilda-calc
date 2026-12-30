@@ -14935,7 +14935,7 @@ Przegląd sprawdził też wzrost rodziców w DocPro (druga przypadkowa zgodnoś�
   - Poza kartą zmiana dotyczy tylko wierszy wpisanych w miesiącach ułamkowych (karta zaawansowana i podstawowa → analiza trajektorii).
 - **Masa poniżej 3 lat przy OLAF** liczy się na Palczewskiej w pełnych miesiącach, tą samą regułą, co formularz (`usePal`) i podsumowanie (`ae`):
   - kolumna „Poprzednio” (`Se`, `Sw_masaPal` na źródle zapisu);
-  - kafelek „Waga” Karty pacjenta (`En`; źródło zapisu, a bez niego bieżące `bmiSource` strony);
+  - kafelek „Waga” Karty pacjenta (`En`; źródło zapisu, a bez niego OLAF — P-KARTA-ZRODLO; do 30.12.2026 bieżące `bmiSource` strony);
   - schowek (`I`; ta sama reguła, co granice 3. i 97. centyla tego wiersza).
 - **Wiek kostny to wiek odniesienia, nie pomiar** — jawne `{wiekMies:null}` w `heightSdsForBoneAge`.
 
@@ -53289,7 +53289,7 @@ piszą; u nich zmienia się tylko wykres. Tytuł przy progu nieosiągniętym dot
    dawka poprawiona tego samego dnia na „0 mg” nie zaczyna przerwy od nowa (PR-23).
 2. Zero to „0 mg”, „0”, „0,0 mg”, „0 mg / dobę”, a tak samo „0 tabl.” („0 tab.”, „0 tabletek”, z częstością: „0 tabl./dobę”) i „odstawiono”
    („odstawiony”, „odstawiona”, „odstawione”), bez względu na wielkość liter i z kropką na końcu albo bez. Warunek: to cały tekst pola.
-   Zapis złożony zostaje nieczytelny i działa jak dotąd: „0 mg (przerwa)”, „nie odstawiono”, „odstawiono 4 tabl., teraz 2”, „lek
+   Zapis złożony zostaje nieczytelny i działa jak dotąd *(od P-OTYLOSC-OCENIA-LEKARZ, niżej: „Nie odczytano dawki — ocenia lekarz”)*: „0 mg (przerwa)”, „nie odstawiono”, „odstawiono 4 tabl., teraz 2”, „lek
    odstawiono”, „odstawiono 22.06”. Nie wiadomo wtedy na pewno, czy i od kiedy pacjent nie bierze leku. Puste pole to też nie zero. Regułę ma
    `czytajDawke` w `obesity_response_criteria.js`, więc „odstawiono” i „0 tabl.” działają jak „0 mg” wszędzie, gdzie czyta się dawkę do oceny:
    w tytule, zdaniach, na wykresie, w kafelku, przy dwóch wersjach wpisu, w terminie oceny (Saxenda, Wegovy 12–17 lat) i w „Postępach”.
@@ -53299,7 +53299,8 @@ piszą; u nich zmienia się tylko wykres. Tytuł przy progu nieosiągniętym dot
    Ten sam tytuł jest wtedy, gdy próg osiągnięto dopiero w przerwie.
    Mysimba, próg nieosiągnięty i trwa przerwa: „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz” zamiast „Odpowiedź niewystarczająca — wg
    ChPL odstawić”, ta sama pigułka, bursztynowe pole i to samo zdanie z datą przerwy. Dotyczy to tylko okna liczonego od Włączenia, czyli Mysimby.
-   Przy Saxendzie i Wegovy 12–17 lat zostają tytuły z P-OTYLOSC-OCENA-DAWKA.
+   Przy Saxendzie i Wegovy 12–17 lat zostają tytuły z P-OTYLOSC-OCENA-DAWKA. *(Od P-OTYLOSC-OCENIA-LEKARZ, niżej: na wizycie, na której
+   wpisano „0 mg”, ten sam tytuł także przy nich.)*
 4. Cykl zakończony: tytuł bez zmian, także gdy „0 mg” było już przed Zakończeniem.
 5. Na wykresie „0 mg” to zero: linia schodzi do osi w dniu wpisu, a przy powrocie do dawki wraca. „0 mg” (i „odstawiono”) przy Zakończeniu nie jest rysowane i linia kończy
    się jak dotąd. Wykres powstaje od dwóch dawek, z których co najmniej jedna jest większa od zera (dotąd: dwie większe od zera).
@@ -53334,7 +53335,7 @@ nieosiągnięty, leczenie przerwane — ocenia lekarz”.
 | PR-3 | jak PR-2, ale 20.07 puste pole dawki | K; kafelek dawki „—” | P, „… od 22.06.2026.”, to zdanie także w „Przeglądzie”; kafelek „—” |
 | PR-4 | jak PR-2, ale 20.07 znów 3,0 mg | K; na wykresie nie widać przerwy | K; linia schodzi do zera 22.06 i wraca 20.07 |
 | PR-5 | jak PR-2, ale 20.07 Zakończenie z „0 mg” | „Cykl zakończony — odpowiedź była wystarczająca wg ChPL” | tytuł bez zmian; wykres pokazuje „0 mg” z 22.06 |
-| PR-6 | Saxenda 40 l.: 3,0 mg od 02.02; 22.06 puste pole, „0 mg (przerwa)”, „nie odstawiono” albo „odstawiono 3,0 mg, teraz 2,4”, masa −6,0% | K | bez zmian, także wykres przy pustym polu i „0 mg (przerwa)” |
+| PR-6 | Saxenda 40 l.: 3,0 mg od 02.02; 22.06 puste pole, „0 mg (przerwa)”, „nie odstawiono” albo „odstawiono 3,0 mg, teraz 2,4”, masa −6,0% | K | bez zmian, także wykres przy pustym polu i „0 mg (przerwa)” *(od P-OTYLOSC-OCENIA-LEKARZ: przy pustym polu K, przy pozostałych „Nie odczytano dawki — ocenia lekarz”)* |
 | PR-7 | jak PR-6, ale 22.06 „0”, „0,0 mg”, „odstawiono” albo „0 tabl.” | K | P; na wykresie podpis „0 mg” |
 | PR-8 | jak PR-2, ale masa −3,0% | „Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz” | tytuł bez zmian; wykres pokazuje przerwę |
 | PR-9 | Wegovy 14 l.: 2,4 mg od 27.04, „0 mg” 20.07 i 17.08, BMI −6,0% | K, „po 32 tyg. leczenia” | P, „po 32 tyg. od Włączenia” |
@@ -53343,12 +53344,12 @@ nieosiągnięty, leczenie przerwane — ocenia lekarz”.
 | PR-12 | Mysimba 40 l.: „4 tabl.” od 02.02, „0 mg” 25.05 i 22.06, masa −6,0% | K, „po 24 tyg.” | P, „po 24 tyg.”, „Dawka 0 mg we wpisach od 25.05.2026.” |
 | PR-13 | jak PR-12, ale „0 tabl.”, „0 tabl./dobę” albo „odstawiono” | K | jak PR-12: P, „Dawka 0 mg we wpisach od 25.05.2026.” |
 | PR-14 | Mounjaro 40 l. i Wegovy 40 l., ostatnia dawka „0 mg” | „Ocena kliniczna — brak twardego progu SmPC” | tytuł bez zmian; wykres pokazuje przerwę |
-| PR-15 | Saxenda 40 l.: 3,0 mg od 02.02, „0 mg” 27.04 (masa −4,0%) i 22.06 (−5,5%) | 27.04 „Odpowiedź niewystarczająca — wg ChPL odstawić”; 22.06 K | 27.04 bez zmian; 22.06 P, „Osiągnięto −5,5% (masa ciała) po 24 tyg. od Włączenia”, „… od 27.04.2026.” (ograniczenia) |
+| PR-15 | Saxenda 40 l.: 3,0 mg od 02.02, „0 mg” 27.04 (masa −4,0%) i 22.06 (−5,5%) | 27.04 „Odpowiedź niewystarczająca — wg ChPL odstawić”; 22.06 K | 27.04 bez zmian *(od P-OTYLOSC-OCENIA-LEKARZ: N)*; 22.06 P, „Osiągnięto −5,5% (masa ciała) po 24 tyg. od Włączenia”, „… od 27.04.2026.” (ograniczenia) |
 | PR-16 | Saxenda 40 l., nigdy 3,0 mg: 1,8 mg od 02.02, „0 mg” 27.04 i 22.06, masa −6,0% | K, „po 24 tyg. leczenia” | P, „po 24 tyg. od Włączenia”, „… od 27.04.2026.” (ograniczenia) |
 | PR-17 | jak PR-2, ale 20.07 „odstawiono” | K; kafelek „odstawiono od 20.07.2026” | P, „… od 22.06.2026.”; kafelek „odstawiono od 22.06.2026” |
 | PR-18 | Mysimba 40 l.: „4 tabl.” od 02.02, 04.05 masa −6,0%, „0 mg” 22.06 i 14.09, 14.09 masa −3,0% | „Odpowiedź niewystarczająca — wg ChPL odstawić” | N, „Osiągnięto −3,0% (masa ciała) po 36 tyg.”, „… od 22.06.2026.”; tak samo przy „odstawiono”, „0 tabl.” i gdy 14.09 jest puste pole. Gdy 14.09 jest „4 tabl.”: „wg ChPL odstawić” |
 | PR-19 | Mysimba 40 l.: „4 tabl.” od 02.02, „0 mg” 25.05, „0” 22.06, puste pole 20.07, „0 mg” 17.08, masa −6,0% | K; kafelek „0 mg od 17.08.2026” | P, „… od 25.05.2026.”; kafelek „0 mg od 25.05.2026” |
-| PR-20 | jak PR-17, ale 22.06 „odstawiono”, a 20.07 „odstawiono 3,0 mg, teraz 2,4” | K | bez zmian: ostatni zapis jest złożony, więc nie jest przerwą |
+| PR-20 | jak PR-17, ale 22.06 „odstawiono”, a 20.07 „odstawiono 3,0 mg, teraz 2,4” | K | bez zmian: ostatni zapis jest złożony, więc nie jest przerwą *(od P-OTYLOSC-OCENIA-LEKARZ: „Nie odczytano dawki — ocenia lekarz”)* |
 | PR-21 | Saxenda 40 l.: 3,0 mg od 02.02, „odstawiono” albo „0 tabl.” 22.06 i 20.07, masa −3,0% | „Za mało danych do oceny”, „popraw dawkę”; „Nie odczytano dawki „odstawiono” z wpisu 20.07.2026.” | jak przy „0 mg” (PR-8): „Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz”; tak samo Wegovy 14 l. |
 | PR-22 | Saxenda 40 l.: 3,0 mg od 02.02, „odstawiono” 30.03 i 27.04, masa −2,0% | „Za mało danych do oceny”, „popraw dawkę” | jak przy „0 mg”: „Za wcześnie na ocenę”; „Leczenie przerwano (ostatnia dawka: 0 mg). 12 tyg. liczy się od powrotu do dawki 3,0 mg.” |
 | PR-23 | Saxenda 40 l.: 3,0 mg od 02.02, „0 mg” 22.06, a 20.07 dwa wpisy: „3,0 mg” i po nim „0 mg”, masa −6,7% | K; kafelek „0 mg od 22.06.2026” | P, „… od 22.06.2026.”; kafelek bez zmian. Mysimba („4 tabl.”) tak samo, a jej kafelek podawał dotąd „od 20.07.2026” |
@@ -53365,12 +53366,13 @@ teksty i linia dawki były identyczne.
   przypomina. Właściciel przyjął ten tytuł także dla progu osiągniętego dopiero w przerwie.
 - Saxenda i Wegovy 12–17 lat: gdy „0 mg” wpisano na wizycie oceny, a próg jest nieosiągnięty, Karta nadal pisze na tej wizycie „wg ChPL odstawić”
   (u dzieci i młodzieży „i ponownie ocenić”; PR-15) *(od P-OTYLOSC-SAXENDA-18 nie przy Saxendzie z grup 6–17 lat na wizycie po 18. urodzinach)*. Na następnych mówi o przerwie i podaje wynik pełnych 12 tygodni. Zgoda dotyczy Mysimby;
-  reszta to propozycja (plan, Z44 a).
+  reszta to propozycja (plan, Z44 a). *(Poprawione w P-OTYLOSC-OCENIA-LEKARZ, niżej.)*
 - Mysimba w przerwie przed upływem 16 tygodni: Karta nadal pisze „Przed oknem oceny — oceń po 16 tyg.” i nie mówi o przerwie (plan, Z44 b).
 - Przy „odstawiono” i „0 tabl.” Karta pisze „Dawka 0 mg we wpisach od …”, „Ostatnia dawka: 0 mg.” i „0 mg” na wykresie, choć we wpisie jest słowo
   albo liczba tabletek. Sens jest ten sam, ale nie jest to cytat z wpisu (plan, Z44 c).
 - Zapis złożony („0 mg (przerwa)”, „lek odstawiono”) nie jest przerwą, także po wcześniejszym „0 mg”: przy osiągniętym progu wraca „kontynuować
   leczenie” (PR-6, PR-20), a przy Mysimbie z nieosiągniętym „wg ChPL odstawić”. Kafelek obok pokazuje ten zapis (plan, Z44 d).
+  *(Poprawione w P-OTYLOSC-OCENIA-LEKARZ, niżej.)*
 - Kafelek „Aktualna dawka” dopisuje do przerwy częstość leku, np. „odstawiono · 1×/dobę”, tak jak dotąd (plan, Z44 e).
 - Po powrocie do dawki i po Zakończeniu jest dalej „po N tyg. leczenia”, choć ta liczba też obejmuje przerwę. „Od Włączenia” Karta pisze tylko
   w trakcie przerwy.
@@ -53429,7 +53431,7 @@ Z-score BMI o co najmniej 4%. ChPL nie mówi, jak liczyć Z-score po 18. urodzin
    wzrostu — ostatnia ze wzrostem.
 2. Próg osiągnięty samym BMI: „kontynuować leczenie” jak dotąd (w przerwie tytuł z P-OTYLOSC-PRZERWA). Kryterium jest wtedy spełnione bez Z-score.
 3. Cykl zakończony: ten sam tytuł zamiast „Cykl zakończony — odpowiedź była niewystarczająca wg ChPL”, bez pigułki, jak przy „ocenie klinicznej”.
-4. „0 mg” wpisane na wizycie oceny: nowy tytuł. Na następnych wizytach zostają „Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz”
+4. „0 mg” wpisane na wizycie oceny: nowy tytuł, a w opisie od P-OTYLOSC-OCENIA-LEKARZ także zdanie o przerwie. Na następnych wizytach zostają „Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz”
    i „Dawkę 3,0 mg zmniejszono — ocenia lekarz”; ich opis już dotąd mówił, że zmiany bmiSDS nie policzono.
 5. Dwie wersje wpisu: ocena czeka na wybór, tak jak dotąd. Wiek jest częścią porównania, więc czeka też wtedy, gdy jedna wersja jest sprzed
    18. urodzin, a druga po nich.
@@ -53465,16 +53467,17 @@ odstawić i ponownie ocenić”, **B** to nowy tytuł.
 **Brak bmiSDS przed 18. urodzinami (zmierzone, bez zmian; S18-6).** Brak płci go nie powoduje: silnik BMI liczy wtedy na siatce dziewcząt i nic
 o tym nie mówi, więc tytuł jest taki jak u dziewczynki. Zmiany bmiSDS brakuje tylko wtedy, gdy nie wczytał się silnik BMI albo oceniana wizyta nie ma
 wieku (0 l. 0 mies.). Karta pisze wtedy O na podstawie samego BMI. Zgoda dotyczy wizyty po 18. urodzinach, więc to zostaje (plan, Z46).
+*(Zastąpione przez P-OTYLOSC-OCENIA-LEKARZ, niżej: bez płci aplikacja nie liczy bmiSDS, a bez zmiany bmiSDS jest B w każdym wieku.)*
 
 **Wpływ kliniczny.** Pacjent leczony Saxendą nie dostaje po 18. urodzinach „odstawić” tylko dlatego, że aplikacja nie policzyła drugiej części
 kryterium. Skutek uboczny: „odstawić” znika też wtedy, gdy BMI wzrosło, a więc bmiSDS najpewniej też nie spadł (S18-2). Nikt nie dostaje „odstawić”
 ani „kontynuować” tam, gdzie dotąd go nie było.
 
 **Ograniczenia.**
-- Karta nie mówi, dlaczego zmiany bmiSDS nie policzono (plan, Z46).
+- Karta nie mówi, dlaczego zmiany bmiSDS nie policzono (plan, Z46). *(Poprawione w P-OTYLOSC-OCENIA-LEKARZ, niżej.)*
 - Reguła grupy na końcu opisu w „Analizie” cytuje warunek ChPL ze słowami „inaczej odstawić i ponownie ocenić”, tak samo jak przy „ocenie klinicznej”.
 - Przy niższej dawce („Dawki 3,0 mg nie osiągnięto”) opis podaje zmianę BMI i warunek ChPL z oboma wskaźnikami, ale nie mówi, że zmiany bmiSDS
-  nie policzono (plan, Z46).
+  nie policzono (plan, Z46). *(Poprawione w P-OTYLOSC-OCENIA-LEKARZ, niżej.)*
 - „Postępy” podają zdanie z ChPL i termin, a wyniku nie oceniają, więc o bmiSDS nic nie mówią.
 - Wiek na wizycie to pełne miesiące z wpisu, tak jak w całej ocenie.
 
@@ -53497,6 +53500,145 @@ odstawienia. Zgoda nie obejmuje spraw z planu, Z45 i Z46.
 W tym samym pytaniu podano, że nowy tytuł pojawia się także wtedy, gdy BMI wzrosło (S18-2).
 
 **Wdrożenie i cofnięcie.** Zmiana działa od razu, bez przełącznika. Cofnięcie to wycofanie PR z nowymi numerami wersji; danych nie trzeba poprawiać.
+
+## Leczenie otyłości — „ocenia lekarz”, gdy brak podstaw do zalecenia: przerwa na wizycie oceny, nieodczytana dawka, brak zmiany bmiSDS (P-OTYLOSC-OCENIA-LEKARZ, Z44 a i d, Z46, `vilda_auth_ui.js`, `vilda_cykle_leczenia.js`, 2026-12-30)
+
+**Zmiana kliniczna: TAK.** Zmienia się wniosek, który widzi lekarz. Progi, 12 i 16 tygodni, dawki, siatki i zapis danych się nie zmieniają.
+**Status: zaakceptowane klinicznie przez właściciela 2026-12-30** — kierunek („Przyjmuję wszystkie”) i tabela „było – będzie” z PR #1508 („Akceptuję tabelę”). Wiersz OL-3a (cykl zakończony), którego w tej
+tabeli nie było, właściciel przyjął osobno tego samego dnia („Tak, ocenia lekarz”).
+
+**Problem.** Karta pisała „kontynuować leczenie” albo „wg ChPL odstawić” w czterech sytuacjach, w których nie miała do tego podstaw:
+(1) lekarz wpisał „0 mg” na wizycie oceny Saxendy albo Wegovy 12–17 lat, a Karta kazała odstawić lek, którego pacjent już nie bierze (Z44 a);
+(2) ostatnia dawka to słowa, których Karta nie rozumie, np. „lek odstawiono”, więc nie wiadomo, czy pacjent bierze lek (Z44 d); (3) przy
+Saxendzie włączonej w wieku 6–17 lat brakowało zmiany bmiSDS, czyli drugiej części kryterium ChPL (Z46 c); (4) w kartotece nie było płci, a
+bmiSDS liczył się na siatce dziewcząt, bez słowa o tym (Z46 d).
+
+**Źródło.** ChPL w wersjach z P-OTYLOSC-OCENA-DAWKA (wyżej): Wegovy 26.10.2026, Saxenda 31.07.2025, Mysimba 07.10.2026; pkt 4.1. ChPL nie mówi,
+jak oceniać odpowiedź w czasie przerwy, przy nieznanej dawce ani bez Z-score. „Ocenia lekarz” jest decyzją aplikacji, a nie cytatem.
+
+**Populacja i jednostki.** Grupy z progiem ChPL: Saxenda 6–11 lat, 12–17 lat i dorośli, Wegovy 12–17 lat, Mysimba (dorośli). Reguły o bmiSDS tylko
+Saxenda 6–17 lat. Zmiana BMI i masy w %, bmiSDS w odchyleniach standardowych, siatka taka jak w Karcie.
+
+**Reguły.**
+
+1. Próg nieosiągnięty, a ostatnia wpisana dawka to zero („0 mg”, „odstawiono”, „0 tabl.”): „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz” przy
+   każdym leku z progiem, już na wizycie, na której to wpisano. Na następnych wizytach Saxendy i Wegovy zostaje „Leczenie przerwano po pełnych 12 tyg.”.
+2. Karta doszła do „kontynuować” albo „odstawić”, a ostatniej wpisanej dawki nie odczytała: „Nie odczytano dawki — ocenia lekarz”. Puste
+   pole w następnym wpisie tego nie zmienia, a czytelna dawka przywraca ocenę. Mysimbę wpisuje się w tabletkach w różny sposób („2 tabl. rano + 2 tabl.
+   wieczorem”), więc przy niej nieodczytany jest zapis bez liczby większej od zera albo ze słowem o przerwie.
+3. Saxenda 6–17 lat, próg BMI nieosiągnięty i brak zmiany bmiSDS z dowolnego powodu: tytuł z P-OTYLOSC-SAXENDA-18, a w opisie powód.
+   Tak samo w cyklu zakończonym (bez pigułki, jak w P-OTYLOSC-SAXENDA-18), ale wtedy bez prośby o płeć i bez „Otwórz Kartę w Gabinecie”.
+4. Bez płci w kartotece aplikacja nie liczy bmiSDS w „Leczeniu otyłości” (kafelki, wykres, ocena) i prosi o jej uzupełnienie. Płeć czyta tak samo jak
+   widok „Wpisy”: „M…” i „Ch…” to chłopiec, „F…”, „K…” i „Dz…” to dziewczynka.
+5. Gdy naraz brakuje zmiany bmiSDS i trwa przerwa albo dawka jest nieodczytana, tytuł mówi o bmiSDS, a opis o obu. Przerwa ma pierwszeństwo
+   przed nieodczytaną dawką, bo obie zależą od tego samego ostatniego zapisu.
+6. Próg osiągnięty samym BMI: „kontynuować leczenie” jak dotąd, także bez bmiSDS. Cykl zakończony: „Nie odczytano dawki” i „leczenie przerwane” się nie
+   pojawiają.
+7. Dwie wersje wpisu, które dają różne tytuły z tej listy, wstrzymują ocenę do wyboru wersji.
+
+**Nowe teksty.**
+
+| Miejsce | Tekst |
+|---|---|
+| tytuł i pigułka | „Nie odczytano dawki — ocenia lekarz”, „⚖️ ocenia lekarz” (bursztyn) |
+| koniec opisu, „Analiza” i „Przegląd” | „Nie odczytano dawki „lek odstawiono” z wpisu DD.MM.RRRR. Przerwę w leczeniu wpisz jako „0 mg” albo „odstawiono”.” |
+| opis po zmianie BMI, powód braku bmiSDS | „Po 18. urodzinach aplikacja nie liczy bmiSDS.” / „W kartotece nie ma płci, więc aplikacja nie liczy bmiSDS. Uzupełnij płeć w kartotece.” / „Wpis z DD.MM.RRRR nie ma wieku pacjenta, więc aplikacja nie liczy bmiSDS.” / „Na tej stronie aplikacja nie liczy bmiSDS. Otwórz Kartę w Gabinecie.” |
+| opis przy niższej dawce Saxendy | „BMI −3,0%, zmiany bmiSDS nie policzono.” |
+| pod polem „Dawka” w „+ Kontynuacja” i „Popraw” | „Przerwę w leczeniu wpisz jako „0 mg” albo „odstawiono”.” |
+
+**Przypadki.** Dane fikcyjne, Włączenie 05.01.2026, 100 kg, wzrost 165 cm. Saxenda: 3,0 mg od 02.02.2026, wizyta 04.05.2026. Wegovy: 2,4 mg od
+27.04.2026, wizyta 27.07.2026. Mysimba: „4 tabl.” od 02.02.2026, wizyta 04.05.2026. Obie kolumny z prawdziwej Karty sprzed zmiany i po niej.
+**K** — „Odpowiedź wystarczająca — kontynuować leczenie”, **O** — „Odpowiedź niewystarczająca — wg ChPL odstawić” (do 17 lat „…i ponownie
+ocenić”), **N** — „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz”, **B** — „Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia
+lekarz”, **D** — „Nie odczytano dawki — ocenia lekarz”.
+
+| Nr | Wejście | Dotąd | Teraz |
+|---|---|---|---|
+| OL-1 | Saxenda, dziewczynka 14 l., BMI −3,0%, Karta na stronie bez siatek (Terminarz, Notatki, Ustawienia otwarte osobno) | O | B i „Otwórz Kartę w Gabinecie”; w Gabinecie bez zmian „ocena kliniczna” |
+| OL-2 | jak wyżej w Gabinecie, wpis z wizyty bez wieku | O | B |
+| OL-3 | Saxenda 14 l., BMI −1,0%, brak płci | „bmiSDS spada — ocena kliniczna”, ΔbmiSDS −0,02 jak u dziewczynki | B i prośba o płeć. Bez zmian: dziewczynka „ocena kliniczna”, chłopiec O |
+| OL-3a | Saxenda 14 l., 04.05 Zakończenie, BMI −3,0%, brak płci / strona bez siatek | „ocena kliniczna” / „Cykl zakończony — odpowiedź była niewystarczająca wg ChPL” | B, powód bez rady |
+| OL-4 | Saxenda 14 l., BMI −5,0%, brak płci albo strona bez siatek | K | bez zmian |
+| OL-5 | Saxenda, na wizycie 18 l., nigdy więcej niż 1,8 mg, BMI −3,0% | „Dawki 3,0 mg nie osiągnięto — ocenia lekarz” | tytuł bez zmian, w opisie „zmiany bmiSDS nie policzono” |
+| OL-6 | „0 mg” na wizycie oceny: Wegovy 14 l. BMI −2,0%; Saxenda 14 l. BMI +2,0%; Saxenda 40 l. masa −2,0% | O | N |
+| OL-7 | Saxenda 14 l., brak płci, „0 mg” na wizycie, BMI −2,0% | „ocena kliniczna” | B, w opisie „Dawka 0 mg we wpisach od 04.05.2026.” |
+| OL-7 | Saxenda 40 l., 04.05 Zakończenie z „0 mg”, −2,0% | „Cykl zakończony — odpowiedź była niewystarczająca wg ChPL” | bez zmian |
+| OL-8 | „lek odstawiono”, „0 mg (przerwa)”, „przerwa”, „nie przyjmuje”, „odstawiono 22.06”, „bez zmian”; Saxenda, Wegovy 14 l., Mysimba; −10,0% i −2,0% | K i O | D |
+| OL-9 | Mysimba, 04.05 „lek odstawiono”, 08.06 puste pole / „4 tabl.”, −10,0% | K / K | D / K |
+| OL-10 | puste pole; „30 mg” (dawka spoza ChPL); tabletki Mysimby | K albo O | bez zmian |
+
+**Wpływ kliniczny.** Karta rzadziej wydaje zalecenie: nigdzie nie pojawia się nowe „kontynuować” ani „odstawić”. Lekarz, który wpisuje dawkę słowami
+(„bez zmian”), zobaczy „Nie odczytano dawki” zamiast zalecenia, dopóki nie wpisze liczby.
+
+**Ograniczenia.**
+- „bez zmian” i podobne zapisy nie znaczą dla Karty „ta sama dawka co poprzednio”.
+- Dawka spoza ChPL („30 mg”) i puste pole nie wstrzymują oceny, tak jak dotąd.
+- Przy Mysimbie zapis z liczbą, lecz bez słowa o przerwie („brak od 22.06”), dalej uchodzi za dawkę.
+- „Analiza” Karty nie wie, dlaczego na stronie bez siatek ich nie ma; zdanie odsyła do Gabinetu.
+- Brak płci pomija tylko „Leczenie otyłości” w Karcie. Inne miejsca, które wołają silnik BMI, działają jak dotąd.
+- Z44 b, c, e, Z45, Z40, Z42 i Z43: P-OTYLOSC-ZDANIA-OCENY, niżej (zmienia też zdanie „Dawka 0 mg we wpisach od…”).
+
+**Zapis i dane.** Nic nowego się nie zapisuje. Sejf, dziennik, eksport i synchronizacja bez zmian.
+
+**Testy** (dane fikcyjne, funkcje i strony produkcyjne): `tests/unit/otylosc-ocenia-lekarz.test.mjs` (OL-1–OL-11), zmienione oczekiwania w
+`karta-ocena-od-dawki`, `otylosc-karta-teksty`, `otylosc-saxenda-po-18`, `otylosc-wiek-wlaczenia` i `otylosc-wpisy-roznicowy`, dwie wersje wpisu w
+`karta-otylosc-dwie-wersje`; `tests/e2e/otylosc-ocena-od-dawki.spec.mjs` OD-16–OD-19 i `…-mobile.spec.mjs` ODM-14–ODM-16 (390 px). Zielone testy nie
+zastępują oceny klinicznej.
+
+## Leczenie otyłości — zdania obok oceny w Karcie i w „Postępach” (P-OTYLOSC-ZDANIA-OCENY, Z40, Z42, Z43, Z44 b, c, e, Z45, `vilda_auth_ui.js`, `obesity_response_criteria.js`, `vilda_postepy_doroslego*.js`, 2026-12-30)
+
+**Zmiana kliniczna: TAK**, w interpretacji. Tytuły ocen w Karcie, progi, terminy i dawki się nie zmieniają (wyjątek: dwa tytuły przy braku masy, ZO-9).
+W „Postępach” cykl bez Włączenia dostaje kryterium według wieku z pierwszego wpisu (Z43).
+**Status: zaakceptowane klinicznie przez właściciela 2026-12-30** — kierunek („Przyjmuję wszystkie”) i tabela „było – będzie” z PR #1510 („Akceptuję tabelę 1510”), razem z dwoma dodatkami
+spoza propozycji: ZO-9 i zdaniem o niższej dawce przy dawce zmniejszonej (reguła 6).
+
+**Źródło.** ChPL w wersjach z P-OTYLOSC-OCENA-DAWKA (wyżej), pkt 4.1 i 4.2. Zdania o młodzieży i maksymalnej tolerowanej dawce pochodzą z danych
+`ObesityResponseCriteria`; nowych cytatów nie ma.
+
+**Populacja i jednostki.** Jak w P-OTYLOSC-OCENIA-LEKARZ. „Postępy” są dla dorosłych; reguły 5–7 dotyczą dorosłego, którego leczenie włączono przed 18. urodzinami.
+
+**Reguły.**
+
+1. Przerwa: „Leczenie przerwane we wpisach od DD.MM.RRRR.” (bez daty: „…we wpisie bez daty.”) dla każdego zapisu („0 mg”, „odstawiono”, „0 tabl.”), także
+   przy Mysimbie przed 16. tygodniem. Kafelek „Aktualna dawka” nie podaje wtedy częstości. Na wykresie nie ma dawki zastąpionej tego samego dnia przez „0 mg”.
+2. „ChPL nie zaleca u młodzieży dawek większych niż 2,4 mg na tydzień.” tylko, gdy przy ostatnim wpisie pacjent miał mniej niż 18 lat.
+3. Brakujący pomiar jest nazwany: masa ciała, wzrost albo oba. Gdy brakuje masy, Karta nie prosi o wzrost.
+4. Po Zakończeniu nie ma rad „Uzupełnij…” ani „Sprawdź lek…”.
+5. „Postępy” i kartka do dokumentacji: „Kryterium według wieku przy Włączeniu (17 l.).” i zmiana BMI także w %, gdy ChPL ocenia BMI. Poza wskazaniem (Mysimba,
+   Mounjaro): „Przy Włączeniu pacjent miał 17 l., poza wskazaniem ChPL w otyłości — kryterium nie podano.” Kartka dla pacjenta bez zmian.
+6. Przy niższej dawce zamiast „Ocena po 12 tyg. stosowania dawki 2,4 mg.” zdanie o maksymalnej tolerowanej dawce. Tak samo zamiast „12 tyg. liczy się od
+   powrotu do dawki…”, gdy dawkę zmniejszono i pacjent bierze niższą co najmniej 12 tygodni.
+7. Cykl bez Włączenia: „Postępy” biorą wiek z pierwszego wpisu cyklu, jak Karta. Włączenie bez wieku: jak dotąd wiek obecny.
+
+**Przypadki.** Dane fikcyjne, pierwszy wpis 05.01.2026. Obie kolumny z prawdziwej Karty i prawdziwych „Postępów” sprzed zmiany i po niej.
+
+| Nr | Wejście | Dotąd | Teraz |
+|---|---|---|---|
+| ZO-1 | Mysimba 40 l., „0 mg” 02.03 (8. tydz.) | „Obecnie 8. tydz. Próg…” | to samo i „Leczenie przerwane we wpisach od 02.03.2026.” |
+| ZO-2 | Saxenda 40 l., „0 mg”, „odstawiono” albo „0 tabl.” 01.06 | „Dawka 0 mg we wpisach od 01.06.2026.”; kafelek „0 mg, 1×/dobę” | „Leczenie przerwane we wpisach od 01.06.2026.”; kafelek „0 mg” |
+| ZO-3 | 04.05 „3,0 mg”, tego samego dnia „0 mg” | wykres: 3,0 i 0 mg | wykres: 0 mg |
+| ZO-4 | Wegovy od 17 l. 11 mies., 7,2 mg, na wizycie 18 l. 5 mies. | zdanie o dawkach u młodzieży | bez niego; przy 17 l. 11 mies. zostaje, od równych 18 lat znika |
+| ZO-5 | Mysimba, brak masy przy Włączeniu albo na wizycie | „brak metryki wiodącej (massPct). Uzupełnij…” | „Brakuje masy ciała przy Włączeniu albo na wizycie. Uzupełnij…”; po Zakończeniu bez „Uzupełnij…” |
+| ZO-6 | Mysimba 14 l., Zakończenie | „…niedostępna. Sprawdź lek w punktach terapii…” | „…niedostępna.” |
+| ZO-7 | Wegovy 14 l., ocena 27.07, 24.08 wzrost bez masy | „ostatniego ze wzrostem; nowsze wpisy nie mają wzrostu” | „ostatniego z masą i wzrostem; w nowszych brakuje jednego z nich”; kafelki: „bez masy ciała” |
+| ZO-8 | Wegovy 14 l., 1,7 mg 24 tyg., na wizycie wzrost bez masy | „ostatni wpis nie ma wzrostu”, „Poproś pacjenta o pomiar wzrostu” | „ostatni wpis nie ma masy ciała”, „Uzupełnij ostatni wpis” |
+| ZO-9 | Wegovy 14 l., wizyta oceny albo Włączenie: wzrost bez masy | „Potrzebny pomiar wzrostu do oceny ChPL” / „Potrzebny wzrost przy Włączeniu…” | „Potrzebna masa ciała do oceny ChPL” / „Potrzebna masa ciała przy Włączeniu…” |
+| ZO-10 | Saxenda od 17 l. 11 mies., 110 → 108 kg, 172 → 175 cm, „Postępy” | BMI −1,9 kg/m²; bez słowa o wieku | BMI −1,9 kg/m² (−5,2 %); „Kryterium według wieku przy Włączeniu (17 l.).”, na kartce do dokumentacji też samo kryterium |
+| ZO-11 | to samo od 18 l. | — | bez zmian |
+| ZO-12 | Wegovy od 17 l. 11 mies., 1,7 mg od 21 tyg., „Postępy” | „Ocena po 12 tyg. stosowania dawki 2,4 mg.” | „Jeśli niższa dawka jest maksymalną tolerowaną, ChPL każe ocenić leczenie po 12 tyg. jej stosowania — decyduje lekarz.” |
+| ZO-13 | Mysimba, Mounjaro od 17 l., „Postępy” | nic | „Przy Włączeniu pacjent miał 17 l., poza wskazaniem…” |
+| ZO-14 | Saxenda od 17 l. 11 mies., cykl bez Włączenia, na wizycie 18 l. | „Postępy”: próg 5% masy | 4% BMI, jak w Karcie; „Kryterium według wieku w pierwszym wpisie cyklu (17 l.).” |
+
+**Ograniczenia.**
+- Zdania pełnego okresu („Leczenie przerwano po pełnych 12 tyg.… Ostatnia dawka: 0 mg.”) zostają bez zmian.
+- Włączenie bez wieku: „Postępy” dalej biorą wiek obecny, a Karta nie dobiera kryterium (plan, Z43).
+- „Postępy” nie oceniają odpowiedzi; pokazują termin i kryterium.
+
+**Zapis i dane.** Nic nowego się nie zapisuje. Sejf, dziennik, eksport i synchronizacja bez zmian.
+
+**Testy** (dane fikcyjne, funkcje produkcyjne): `tests/unit/otylosc-zdania-oceny.test.mjs` (ZO-1–ZO-14); zmienione oczekiwania w `karta-ocena-od-dawki`,
+`otylosc-ocenia-lekarz`, `otylosc-saxenda-po-18`, `otylosc-wiek-wlaczenia` (WW-7) i w e2e `otylosc-ocena-od-dawki`, `otylosc-wzrost-etap-1`. Zielone testy nie
+zastępują oceny klinicznej.
 
 ## Leczenie otyłości — tabela wpisów, sprawdzenie wpisu i przydział do cyklu jako czyste funkcje (P-OTYLOSC-WPISY-FUNKCJE, `vilda_otylosc_wpisy.js`, 2026-12-24)
 
@@ -53543,7 +53685,7 @@ wynik obu stron.
 | T5 | 06.02 → 08.03.2024 | 4,4 tyg., tak samo nagłówek | „Analiza”: 4 tyg. |
 | T6 | dwa wpisy bez dat w tym samym miesiącu życia | „0 mies.” | „Analiza”: „—” |
 | T7, P6 | dokładnie −0,05% (125 → 124,9375 kg) | „0,0%” | nagłówek i „Analiza” „−0,1%”, „Postępy” „−0,1 %” |
-| T8 | płeć pusta albo „K”, 14 l. 2 mies., 80 kg, 160 cm | SDS „—” | „Analiza” liczy jak dziewczynkę: +2,39 |
+| T8 | płeć pusta albo „K”, 14 l. 2 mies., 80 kg, 160 cm | SDS „—” | od P-OTYLOSC-OCENIA-LEKARZ: przy pustej płci „Analiza” też „—”; „K” to dziewczynka: +2,39 (dotąd +2,39 w obu) |
 | T9 | chłopiec 14 l. 2 mies., 80 kg, 160 cm | siatka strony (Palczewska): +2,98 | siatka pacjenta (OLAF): +2,27 |
 | T10 | sama substancja bez nazwy leku | „Orlistat (inhibitor lipaz)” | nagłówek: „lek nie podany” |
 | T11 | nazwa leku | „Wegovy (semaglutyd)” | nagłówek: „Wegovy” |
@@ -53723,6 +53865,49 @@ populację od P-KARTA-POPULACJA (niżej). Monitor DocPro bez zmian: liczy dla pa
 **Testy.** `tests/unit/otylosc-sds-populacja.test.mjs` (SP1–SP10 na produkcyjnych funkcjach Karty i prawdziwych tablicach),
 `tests/unit/ds-source-readiness.test.mjs` (reguła wyboru), w przeglądarce `tests/e2e/otylosc-sds-populacja.spec.mjs` (dwie pacjentki, oba kierunki, DocPro;
 zaznaczenie tylko w kartotece: DocPro i Klirens, PRO i Free). Testy nie są dowodem poprawności medycznej.
+
+## P-KARTA-ZRODLO — Karta pacjenta liczy na siatce zapisanej z wizytą, nie na siatce wczytanej na stronie (2026-12-30)
+
+**Status: zaakceptowane klinicznie przez właściciela 2026-12-30** („Tak, tabela i scalenie”): przypadki KZ1–KZ6 i OLAF dla wizyty bez zapisanej siatki.
+
+**Błąd.** Karta otwarta nad stroną z innym pacjentem (DocPro, Start) albo bez pacjenta (Klirens) ustawiała siatkę wizyty tylko w `window.bmiSource`. `calcPercentileStats`, `getChildLMS` i `getLMS` w `app.js` czytają własną zmienną `bmiSource`, więc centyl wzrostu i masy, hSDS oraz linie siatek szły na siatkę strony. Dymek siatki i porównanie pomiarów liczą się po narysowaniu Karty, więc też czytały siatkę strony. Centyl BMI i wskaźnik Cole'a w kafelkach oraz Gabinet PRO (jeden pacjent) były poprawne.
+
+**Klasyfikacja:** zmiana kliniczna (AGENTS.md § 3). Zmienia pokazany centyl i SDS; wzory, normy i progi bez zmian.
+
+**Zasada.**
+1. Karta liczy na siatce zapisanej z pokazaną wizytą (`zscore.dataSource`). Dotyczy to kafelków, hSDS i ΔhSDS w leczeniu, linii i punktów na siatkach, dymka, porównania pomiarów, trajektorii, skopiowanego podsumowania i sprawdzania prognoz.
+2. Wizyta bez zapisanej siatki: OLAF — tak samo, jak liczy już BMI w Karcie i jak normalizują oba silniki. Dotąd siatka strony.
+3. `calcPercentileStats`, `getChildLMS` i `getLMS` mają nieobowiązkowy argument `source`. Bez niego liczą na siatce strony, jak dotąd (Start, DocPro i Klirens bez zmian).
+4. Ta sama reguła obowiązuje skopiowane podsumowanie i sprawdzanie prognoz w Karcie oraz eksport prognoz. Sprawdzanie prognoz pacjenta strony (bez podanej populacji) zostaje przy siatce strony.
+
+**Źródła, populacja, jednostki.** Bez nowych danych: OLAF (Kułaga i wsp.), WHO, Palczewska w zakresach z P-SDS-1 i P-BMI. Obie płcie, wzrost w cm, masa w kg, wiek w miesiącach. Zespół Downa: jedna siatka DS niezależnie od wyboru, bez zmian.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne):
+
+| Nr | Wizyta | Siatka na stronie | Było | Jest |
+|---|---|---|---|---|
+| KZ1 | chłopiec 7;0, 120 cm, 24 kg, WHO | OLAF | wzrost 18., masa 46. centyl, hSDS −0,90 | wzrost 37., masa 63. centyl, hSDS −0,33 |
+| KZ2 | ten sam chłopiec, OLAF | WHO | wzrost 37., masa 63. centyl | wzrost 18., masa 46. centyl |
+| KZ3 | dziewczynka 12;0, 146 cm, OLAF | WHO | wzrost 22. centyl, hSDS −0,76 | 13. centyl, hSDS −1,14 |
+| KZ4 | chłopiec 4;0, 99 cm, 15 kg, OLAF | WHO | wzrost 15., masa 25. centyl | wzrost 7., masa 13. centyl |
+| KZ5 | chłopiec jak KZ1, bez zapisanej siatki | WHO | wzrost 37., masa 63. centyl | wzrost 18., masa 46. centyl (OLAF) |
+| KZ6 | dowolna wizyta | ta sama, co w wizycie | — | bez zmian |
+
+**Wizyty bez zapisanej siatki, osobno.** Start i DocPro zapisują siatkę z wizytą; Klirens nie ma wyboru siatki, więc jej nie zapisuje. Brak może też mieć starszy zapis. Dla takiej wizyty nikt nie wybrał siatki. Chłopiec 7;0, 120 cm, 24 kg, wzrost / masa w Karcie:
+
+| Siatka na stronie | Było | Jest |
+|---|---|---|
+| OLAF (domyślna) | 18. / 46. centyl | bez zmian |
+| WHO | 37. / 63. centyl | 18. / 46. centyl |
+| Palczewska | 21. / 53. centyl | 18. / 46. centyl |
+
+BMI na kafelku takiej wizyty już dotąd liczyło się na OLAF. Zapis się nie zmienia.
+
+**Wpływ kliniczny.** Ten sam pacjent ma ten sam centyl niezależnie od tego, kto jest wczytany na stronie. Przy wizycie na OLAF i stronie na WHO niski wzrost wyglądał łagodniej (KZ4: 15. zamiast 7. centyla). Zapisane dane się nie zmieniają.
+
+**Ograniczenia.** Centyl NHBPEP w skopiowanym podsumowaniu nadal bierze SDS wzrostu z siatki strony; zastąpi go CDC 2000 (P-RR-CDC). Lista pacjentów dla rekordu bez zapisanej siatki używa siatki strony. Wpis nie stanowi walidacji norm.
+
+*Testy:* `tests/unit/karta-zrodlo-siatki.test.mjs` (każdy przypadek przy trzech siatkach strony), `tests/e2e/karta-zrodlo-siatki.spec.mjs` (DocPro, Klirens).
 
 ## Karta pacjenta i Baza pacjentów — centyle i SDS na siatce właściwego pacjenta (P-KARTA-POPULACJA, `vilda_auth_ui.js`, `vilda_ds_source.js`, `app.js`, `bp_module.js`, `vilda_patient_summary_copy.js`, `vilda_growth_prediction_validation*.js`, `advanced_growth_kowd.js`, `vilda_patients_list.js`, `vilda_home_patient_native.js`, 2026-12-30)
 

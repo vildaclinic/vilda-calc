@@ -14,7 +14,7 @@ describe('Panel otyłości Karty (Mn) i monitor DocPro (ut) — jedna droga do B
   const karta = zrodlo('vilda_auth_ui.js');
   const monitor = zrodlo('obesity_therapy_monitor.js');
   function funkcje(win) {
-    const Mn = new Function('i', 'window', `${funkcjaZ(karta, 'Mn')}return Mn;`)(win, win);
+    const Mn = new Function('i', 'window', `${funkcjaZ(karta, 'Ob_plec')}${funkcjaZ(karta, 'Mn')}return Mn;`)(win, win);
     const ut = new Function('window', 'ot', 'advHistoryGetPreferredSource', `${funkcjaZ(monitor, 'ut')}return ut;`)(win, () => 'M', () => 'OLAF');
     return { Mn, ut };
   }
@@ -37,6 +37,9 @@ describe('Panel otyłości Karty (Mn) i monitor DocPro (ut) — jedna droga do B
     expect(ut(bmi, 13.25)).toBeCloseTo(oczek.sds, 9);
     expect(Mn(bmi, 'M', 18, 'OLAF', 'OGOLNA')).toBeNull();
     expect(ut(bmi, 18)).toBeNull();
+    // P-OTYLOSC-OCENIA-LEKARZ (Z46 d): bez płci w kartotece Karta nie liczy; dotąd liczyła jak dziewczynkę.
+    expect(Mn(bmi, '', 13.25, 'OLAF', 'OGOLNA')).toBeNull();
+    expect(Mn(bmi, 'K', 13.25, 'OLAF', 'OGOLNA')).toBeCloseTo(Mn(bmi, 'F', 13.25, 'OLAF', 'OGOLNA'), 9);
   });
 });
 
@@ -97,7 +100,7 @@ describe('Kafelki, dymek siatki i oś czasu Karty — strażnicy źródła i kol
     expect(karta).toContain('var de=Tb&&!tt?Ck:Y("cole",f,null)');
   });
   it('panel otyłości: Mn z policz(); wiersz punktu „bmiSDS …", „BMI … kg/m²"; kryteria z bmiSdsDelta', () => {
-    expect(karta).toContain('i.VildaBmi.policz({bmi:t,plec:a,wiekMies:n*12,zrodlo:o,populacja:Ob_pop})'); // P-OTYLOSC-SDS-POPULACJA: z rekordu pacjenta Karty
+    expect(karta).toContain('i.VildaBmi.policz({bmi:t,plec:Ob_p,wiekMies:n*12,zrodlo:o,populacja:Ob_pop})'); // P-OTYLOSC-SDS-POPULACJA: z rekordu pacjenta Karty
     expect(karta).toContain('Y.push("bmiSDS "+be(q,"",2))');
     expect(karta).toContain('Y.push("BMI "+qt(dt,1)+" kg/m\\xB2")');
     // P-OTYLOSC-WZROST (2026-11-18): ΔbmiSDS z ostatniego punktu (k−x), a gdy ocena dziecka liczy się z wcześniejszego
@@ -125,7 +128,7 @@ describe('Kafelki, dymek siatki i oś czasu Karty — strażnicy źródła i kol
     expect(podpowiedz({ weight: null, height: null, bmi: 28.1 })).toMatch(NISKA);
   });
   it('dymek siatki i tryb porównania: BMI z silnika przed własnym wzorem LMS; toneCent BMI z kategorii', () => {
-    expect(karta).toContain('i.VildaBmi.policz({bmi:val,plec:sc.sex,wiekMies:age,zrodlo:i.bmiSource,populacja:sc.populacja})');
+    expect(karta).toContain('i.VildaBmi.policz({bmi:val,plec:sc.sex,wiekMies:age,zrodlo:sc.zrodlo,populacja:sc.populacja})');
     expect(karta).toContain('var _b=i.VildaBmi.policz({bmi:_v,plec:_g,wiekMies:_a,zrodlo:_s||"OLAF",populacja:Kp})');
     expect(karta).toContain('Tb.kategoriaDziecko(c,null,null).kolor');
     expect(karta, 'oś czasu sejfu z jednostką').toContain('T.fmtBmi(Number(v))+" kg/m\\xB2"');
