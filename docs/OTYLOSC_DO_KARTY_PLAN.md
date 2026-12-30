@@ -2239,7 +2239,7 @@ dotyczą otyłości inną drogą (pliki pomocnicze testów, „Postępy”, werd
 nie jest zamknięta.
 
 Przeglądarkowe (`tests/e2e`, 66 plików w chwili klasyfikacji). 2026-12-30 właściciel polecił usunąć jak najwięcej testów
-przeglądarkowych leczenia otyłości. Usunięto 47 plików, także część wymienionych niżej. Spis: `docs/clinical/ALGORITHMS.md`,
+przeglądarkowych leczenia otyłości. Usunięto 46 plików, także część wymienionych niżej. Spis: `docs/clinical/ALGORITHMS.md`,
 P-OTYLOSC-MNIEJ-TESTOW.
 
 | Grupa | Pliki | Klasyfikacja |

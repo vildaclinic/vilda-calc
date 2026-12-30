@@ -84,7 +84,7 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 
 // P-OTYLOSC-DO-KARTY, etap 0 (docs/OTYLOSC_DO_KARTY_PLAN.md): PR, który zmienia kod leczenia otyłości albo jego
 // otoczenie, uruchamia scenariusze otyłości. Żaden plik PODSTAWOWE_E2E otyłości nie dotyczy.
-// Decyzja właściciela 2026-12-30 („wywal tyle testów ile się da”): grupa trwała 87 min, więc 47 plików e2e otyłości
+// Decyzja właściciela 2026-12-30 („wywal tyle testów ile się da”): grupa trwała 87 min, więc 46 plików e2e otyłości
 // usunięto, a pięć skrócono do 6 testów. Zostaje test, którego usterki nie łapie żaden test jednostkowy, a która daje
 // błędny wynik kliniczny, miesza dane pacjentów albo blokuje główną czynność lekarza. Nowy spec otyłości musi spełnić
 // ten sam warunek. Spis usuniętych plików i tego, co je zastępuje: docs/clinical/ALGORITHMS.md, P-OTYLOSC-MNIEJ-TESTOW.
