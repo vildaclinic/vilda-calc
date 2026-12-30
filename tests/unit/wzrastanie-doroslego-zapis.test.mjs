@@ -86,6 +86,11 @@ describe('kolejny odczyt i korekta tej samej wizyty', () => {
     const u = otworz(), { uid: usuwany } = oznacz(u), ile = u.api.visitGrowthRows().length;
     remove(u, usuwany); u.api.forgetVisitGrowthRow(usuwany);
     expect(u.api.visitGrowthRows()).toHaveLength(ile - 1);
+    // Korekta innego pomiaru w Karcie wczytuje wiersze z sejfu, gdzie tego identyfikatora jeszcze nie ma.
+    for (const k of [h, u]) { const zSejfu = clone(k.win.lastLoadedData); zSejfu.advanced.data.measurements.find(r => r.uid === 'm-3').height = 142; k.api.refreshVisitGrowth(zSejfu); }
+    expect(h.api.visitGrowthRows().map(r => [r.uid, r.height, r.weight])).toEqual(expect.arrayContaining([[uid, zapisany.height, 31.5], ['m-3', 142, 33]]));
+    expect(h.api.visitGrowthRows()).toHaveLength(ile);
+    expect(u.api.visitGrowthRows()).toHaveLength(ile - 1);
   });
   it('korekta masy: te same wiersze ze wszystkimi polami, bez dawnych wyników', () => {
     const h = env(), rec = record(h);

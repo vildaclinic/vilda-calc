@@ -85,7 +85,8 @@
       && ['height', 'weight'].every(key => Math.abs(values[key] - row.values[key]) <= .05 + 1e-9);
     if (rows.some(other => other.id !== row.id && !other.locked && near(other.values))) return null;
     const same = sources.filter(item => near(item.values)), manual = same.filter(item => !item.gh), item = manual[0];
-    if (manual.length !== 1 || rows.some(other => owns(item, other)) || row.dateISO && row.dateISO !== item.dateISO
+    // An identifier repeated in the growth history names no single row, so a pair made with it would not carry the change.
+    if (manual.length !== 1 || item.uid && sources.some(other => other !== item && !other.gh && other.uid === item.uid) || rows.some(other => owns(item, other)) || row.dateISO && row.dateISO !== item.dateISO
       || ['visitId', 'snapshotId'].some(key => row[key] && item[key] && row[key] !== item[key])) return null;
     // A treatment point saved from this very measurement has its identifier. Any other one is another measurement.
     const points = (Array.isArray(w.ghTherapyPoints) ? w.ghTherapyPoints : []).filter(Boolean).map(point => ({ uid: point.measurementUid,
@@ -455,6 +456,12 @@
       // Entered again, it did not leave.
       const back = withdraw.findIndex(({ row }) => !row.gh && sameMeasurement(row.values, values));
       if (back >= 0) return withdraw.splice(back, 1).length > 0;
+      const kept = remove.findIndex(({ node, row }) => links.some(link => link.node === node) && sameMeasurement(row.values, values));
+      if (kept >= 0) {
+        const [{ node }] = remove.splice(kept, 1);
+        links.splice(links.findIndex(link => link.node === node), 1);
+        return true;
+      }
       const same = joins.filter(item => !item.gh && !typed.has(item) && sameMeasurement(item.values, values));
       const item = same.find(({ values: { weight } }) => weight !== '') || same[0];
       if (!item) return false;

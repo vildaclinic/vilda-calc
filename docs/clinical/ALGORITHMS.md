@@ -40694,7 +40694,7 @@ miejsca (K13), więc wynik zależał od tego, w którym oknie lekarz wpisał pop
 1. Pasuje pomiar o tym samym wieku w pełnych miesiącach oraz wzroście i masie różnych najwyżej o 0,05. Musi być jeden po
    każdej stronie. Inny pomiar w tym samym miesiącu wieku nie przeszkadza. K13 jest tu ostrożniejsze: przy kilku
    pomiarach „Spożycia” w jednym wieku zostawia kopię bez zmian.
-2. Pary nie ma, gdy przeczy jej identyfikator, dzień badania, wizyta albo osobny punkt GH o tych samych wartościach.
+2. Pary nie ma, gdy przeczy jej identyfikator (także powtórzony we „Wzrastaniu”), dzień badania, wizyta albo osobny punkt GH o tych samych wartościach.
    Punkt GH zapisany z tego pomiaru (ten sam identyfikator) nie przeszkadza i sam się nie zmienia. Wtedy poprawka
    i usunięcie działają jak dotąd, tylko w „Spożyciu”, a wiersz nie ma dopisku.
 3. Wiersz z parą ma dopisek z decyzji 4 („Poprawka i usunięcie obejmą też „Wzrastanie”.”) i „Usuń z obliczenia”.
@@ -40705,6 +40705,12 @@ miejsca (K13), więc wynik zależał od tego, w którym oknie lekarz wpisał pop
    kopię. Wiek kostny i komentarz zostają.
 6. Osoba dorosła: wierszy wizyty nie ma na ekranie. Zapisany wiersz bez identyfikatora dostaje go w module zapisu
    (`nameVisitGrowthRow`), a zapis poprawia albo usuwa oba miejsca.
+
+7. Pomiar usunięty i w tym samym „Zastosuj dane” wpisany od nowa zostaje bez zmian, z dniem, wiekiem kostnym i komentarzem.
+
+**Granice.** Gdy poprawione wartości ma już inny pomiar, który jest tylko we „Wzrastaniu”, są tam potem dwa takie same;
+drugi widać w ramce. Gdy dwa urządzenia poprawią ten sam dawny pomiar bez identyfikatora przed synchronizacją, sejf może
+nie rozpoznać, że to jeden pomiar. Tak samo jest po poprawce we „Wzrastaniu” (K13).
 
 **Co się nie zmienia.** Wzory, progi, PAL, jednostki, teksty okna, format zapisu, sejf i synchronizacja. Free i DocPro bez
 nowej logiki. Zapisane wcześniej wizyty: zmienia się tylko otwarta wizyta.

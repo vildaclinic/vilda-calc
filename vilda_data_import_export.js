@@ -1704,7 +1704,8 @@ function rememberVisitGrowth(payload,savedVisit){
   // An older record can hold the birth date only.
   const years=J(user.age)??r.VildaDobAge?.ageAtMeasurement?.(payload,user.dobISO)?.totalMonths/12;
   visitGrowth=visit?.visitId&&visit.patientId&&owner?{visit,owner,vault:r.VildaVault,
-    adult:prior?prior.adult:years>=18,removed:prior?.removed||new Set(),withdrawn:prior?.withdrawn||new Map(),...storedVisitGrowth(payload)}:null;
+    adult:prior?prior.adult:years>=18,removed:prior?.removed||new Set(),withdrawn:prior?.withdrawn||new Map(),named:prior?.named||new Map(),...storedVisitGrowth(payload)}:null;
+  if(prior)keepGivenGrowthNames();
   if(prior)carryWithdrawnGrowth(prior.rows,true);
 }
 // A correction in the chart changes the stored rows, not the open form.
@@ -1712,6 +1713,7 @@ function refreshVisitGrowth(payload){
   if(!ownsGhVisit(visitGrowth,payload?.visit))return;
   const next=storedVisitGrowth(payload),{rows}=visitGrowth;
   Object.assign(visitGrowth,next,{seen:new Map([...next.seen,...visitGrowth.seen])});
+  keepGivenGrowthNames();
   carryWithdrawnGrowth(rows);
 }
 function forgetVisitGrowthRow(uid){visitGrowth?.removed.add(uid)}
@@ -1720,9 +1722,21 @@ function forgetVisitGrowthRow(uid){visitGrowth?.removed.add(uid)}
 function nameVisitGrowthRow(source){
   const same=(visitGrowth?.rows||[]).filter(row=>growthRowKey(row)===growthRowKey(source));
   if(same.length!==1||same[0].uid||same[0].ghId||same[0].ghSync)return null;
-  const uid=same[0].uid=newMeasurementUid();
+  const uid=newMeasurementUid();
+  visitGrowth.named.set(growthRowKey(same[0]),uid);
+  same[0].uid=uid;
   visitGrowth.seen.set(uid,[growthPoint(same[0])]);
   return uid;
+}
+// The stored rows were read again before the change was saved: a row named above has no identifier there yet.
+function keepGivenGrowthNames(){
+  const {rows,named,seen}=visitGrowth;
+  for(const [key,uid] of named){
+    const same=(rows||[]).filter(row=>growthRowKey(row)===key);
+    if(same.length!==1||rows.some(row=>row.uid===uid))continue;
+    same[0].uid=uid;
+    if(!seen.has(uid))seen.set(uid,[growthPoint(same[0])]);
+  }
 }
 // P-SPOZYCIE-WZRASTANIE: taken out of the intake calculation only. The growth row stays without its intake copy.
 // Called while the copy is still in the form: from the age of 18 only the copy has a correction that is not saved yet,

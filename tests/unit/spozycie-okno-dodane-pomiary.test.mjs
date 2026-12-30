@@ -642,6 +642,15 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
         expect({ ...tabela(test, 'advMeasurements')[0].dataset }).toEqual({});
       });
 
+      it.each([['przyciskiem', nowy(L10)], ['w pustym wierszu', wPuste(L10)]])('usunięty i wpisany od nowa %s to ten sam pomiar: zostaje jeden, z dniem i resztą danych', (_opis, wpisz) => {
+        const test = formularz({ wzrastanie: [L10], wizyta: [[L10], [PUSTY]] }), wiersz = tabela(test, 'advMeasurements')[0];
+        wiersz.dataset.measurementDate = '2020-02-03';
+        expect(test.zastosuj(rows => wpisz(bez('10')(rows)))).toBe(true);
+        expect([wartosci(test, 'spozycie'), wartosci(test, 'wzrastanie')]).toEqual([tekst(L10), tekst(L10)]);
+        expect(tabela(test, 'advMeasurements')[0]).toBe(wiersz);
+        expect(wiersz.dataset.measurementDate).toBe('2020-02-03');
+      });
+
       it('samo otwarcie okna, zmiana PAL i poprawka innego pomiaru niczego nie oznaczają', () => {
         const test = formularz({ wzrastanie: [[...L10, 'bez uid'], L12], wizyta: [[L10], [L12, uid(L12)]] });
         expect(test.zastosuj(zmien('12', { weight: '41' }), '1.8')).toBe(true);
@@ -668,6 +677,7 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
       it.each([
         ['dwa takie same pomiary we „Wzrastaniu”', { wzrastanie: dwa, wizyta: [[L10]] }],
         ['dwie takie same kopie w „Spożyciu”', { wzrastanie: [L10], wizyta: [[L10], [L10]] }],
+        ['identyfikator powtórzony we „Wzrastaniu”', { wzrastanie: [L10, L12], wizyta: [[L10]] }, test => { tabela(test, 'advMeasurements')[1].dataset.measurementUid = uid(L10); }],
         ['inna masa', { wzrastanie: [['10', '0', '141', '33.2']], wizyta: [[L10]] }],
         ['„Wzrastanie” bez masy', { wzrastanie: [['10', '0', '141', '']], wizyta: [[L10]] }],
         ['kopia ma inny identyfikator', { wzrastanie: [L10], wizyta: [[L10, 'inny-fikcyjny']] }],
