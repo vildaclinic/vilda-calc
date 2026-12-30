@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.960';
+const SW_VERSION = '1.1.961';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2512,6 +2512,7 @@ const CORE_SHELL_URLS = [
   '/vilda_otylosc_karta_ui.js?v=2',
   '/vilda_otylosc_karta_ui.js?v=3',
   '/vilda_otylosc_karta_ui.js?v=4',
+  '/vilda_otylosc_karta_ui.js?v=5',
   '/vilda_otylosc_wpisy.js?v=1',
   '/vilda_home_growth.js?v=1',
   '/vilda_home_growth.js?v=2',
@@ -6014,6 +6015,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_cykle_leczenia.js?v=26',
   '/vilda_cykle_leczenia.js?v=27',
   '/vilda_cykle_leczenia.js?v=28',
+  '/vilda_cykle_leczenia.js?v=29',
   '/growth-basic-module.js?v=14',
   '/vilda_advanced_growth.js?v=35',
   '/vilda_auth_ui.js?v=414',
@@ -9574,8 +9576,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-757874996c47.json",
-  "sha256": "757874996c4709069f6191bad3b4c4e307ef84bb313cdfe208157a3f8c211d6d",
+  "url": "/runtime/visit-ui-precache/precache-f61044741e55.json",
+  "sha256": "f61044741e55ea265d292a1836b4a4bc7b1abd25036548b418e6e36a052aaf27",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9614,8 +9616,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "6086e45a97de141b880ec818176f45fdfaea188a41e76576dcebaf71d5806a18"
     },
     {
-      "url": "/vilda_otylosc_karta_ui.js?v=4",
-      "sha256": "7f89fca7da813a90ab85da190b534cb27d7e5c55ed5361980fb1ea11ddfb98d9"
+      "url": "/vilda_otylosc_karta_ui.js?v=5",
+      "sha256": "cd5206843639dc3683251762e0b2caca0cc8ef0f6c466a5aba992c899bd3b762"
     },
     {
       "url": "/vilda_otylosc_wpisy.js?v=1",
