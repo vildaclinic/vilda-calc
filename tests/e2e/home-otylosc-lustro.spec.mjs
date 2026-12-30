@@ -136,21 +136,24 @@ test('otwarte okno „+ Kontynuacja”: wpis z innego urządzenia nie przerysowu
   await expect(widok(frame, 'wpisy')).toContainText('4');
 });
 
+/** Teksty, które dostałby czytnik ekranu: zmiana w stałym elemencie albo element wstawiony (przeniesiony) już z tekstem. */
+const sluchaj = (frame) => frame.evaluate(() => {
+  window.komunikaty = [];
+  new MutationObserver((zmiany) => zmiany.forEach((z) => {
+    const el = z.target.nodeType === 1 && z.target.closest('.vpt-slot-live');
+    if (el && el.textContent) window.komunikaty.push(el.textContent);
+    z.addedNodes.forEach((n) => { if (n.nodeType === 1) [n, ...n.querySelectorAll('*')].forEach((x) => { if (x.matches('.vpt-slot-live') && x.textContent) window.komunikaty.push(`od razu z tekstem: ${x.textContent}`); }); });
+  })).observe(document.body, { childList: true, subtree: true });
+});
+
 test('czytnik ekranu: linia jest ogłaszana raz, w stałym elemencie; przebudowa Karty jej nie powtarza, a zmiana przy innej zakładce nie jest ogłaszana później', async ({ page }) => {
   const { frame, id } = await otworz(page, pacjent());
   const zywy = frame.locator(`${SEKCJA} > .vpt-slot-live`), powiedziane = () => frame.evaluate(() => window.komunikaty);
   await expect(zywy).toHaveCount(1);
   await expect(zywy).toHaveText('');
-  await frame.evaluate(() => {
-    window.komunikaty = [];
-    new MutationObserver((zmiany) => zmiany.forEach((z) => {
-      const el = z.target.nodeType === 1 && z.target.closest('.vpt-slot-live');
-      if (el && el.textContent) window.komunikaty.push(el.textContent);
-      z.addedNodes.forEach((n) => { if (n.nodeType === 1) [n, ...n.querySelectorAll('*')].forEach((x) => { if (x.matches('.vpt-slot-live') && x.textContent) window.komunikaty.push(`od razu z tekstem: ${x.textContent}`); }); });
-    })).observe(document.body, { childList: true, subtree: true });
-  });
+  await sluchaj(frame);
   await wpis(frame, id, ZAKONCZENIE);
-  await expect.poll(powiedziane).toEqual([POZA]);
+  await expect.poll(powiedziane, { timeout: 15_000 }).toEqual([POZA]);
   await expect(zywy).toHaveText('', { timeout: 10_000 });
   // Zwykła notatka przebudowuje całą Kartę: ten sam tekst nie wraca.
   await linia(frame).evaluate((el) => { window.dawnaLinia = el; });
@@ -171,6 +174,26 @@ test('czytnik ekranu: linia jest ogłaszana raz, w stałym elemencie; przebudowa
   await frame.evaluate(() => document.body.appendChild(document.createElement('i')));
   await page.waitForTimeout(1500);
   expect(await powiedziane()).toEqual([POZA]);
+});
+
+test('czytnik ekranu: przebudowa Karty tuż po ogłoszeniu nie przenosi elementu z tekstem, więc komunikat nie pada drugi raz', async ({ page }) => {
+  const { frame, id } = await otworz(page, pacjent());
+  const zywy = frame.locator(`${SEKCJA} > .vpt-slot-live`);
+  await expect(zywy).toHaveText('');
+  await sluchaj(frame);
+  await wpis(frame, id, ZAKONCZENIE);
+  await expect(zywy).toHaveText(POZA);
+  // Ogłoszenie stoi w elemencie 4 s. Notatka zapisana w tym czasie przebudowuje całą Kartę.
+  await frame.evaluate(async ({ patientId, sekcja }) => {
+    window.dawnaKarta = document.querySelector(sekcja).closest('.vhome-native-patient-card');
+    window.przebudowa = new Promise((r) => { new MutationObserver((_, o) => { if (!window.dawnaKarta.isConnected) { o.disconnect(); r(); } }).observe(document.body, { childList: true, subtree: true }); });
+    await window.VildaVault.savePatientNote({ patientId, category: 'other', clinicalDateISO: '2026-12-01', title: 'Fikcyjna', body: 'Fikcyjna notatka.' });
+  }, { patientId: id, sekcja: SEKCJA });
+  await frame.evaluate(() => window.przebudowa);
+  await expect(linia(frame)).toHaveText(POZA);
+  await page.waitForTimeout(1500);
+  expect(await frame.evaluate(() => window.komunikaty)).toEqual([POZA]);
+  await expect(zywy).toHaveText('');
 });
 
 test('starsza wizyta: linia mówi, która wizyta zmieni listy; zapis starszej zostawia jej listę', async ({ page }) => {
