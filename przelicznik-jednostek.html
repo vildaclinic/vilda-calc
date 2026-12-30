@@ -13,13 +13,16 @@
     style-src   'self' 'unsafe-inline';
     font-src    'self' data:;
     img-src     'self' data: blob: https:;
-    connect-src 'self';
+    connect-src 'self'
+                https://vilda-sync.maciej-4b9.workers.dev
+                https://sync.vildasync.com;
     worker-src  'self';
     manifest-src 'self';
     base-uri    'self';
     form-action 'self';
     object-src  'none';
   ">
+  <meta name="vilda-sync-on-demand" content="pro">
   <script data-vilda-home-entry>
     if ((!navigator.serviceWorker?.controller || document.currentScript.hasAttribute('data-vilda-home-worker')) &&
         (!window.frameElement?.matches('iframe.app-pane') ||
@@ -500,7 +503,7 @@
     <i data-lucide="arrow-up"></i>
   </button>
 
-  <script src="ios26-ui.js?v=55" defer></script>
+  <script src="ios26-ui.js?v=56" defer></script>
 
   <!-- Dane + moduł logiki (dwa pliki przygotowane do reużycia w innych podstronach). -->
   <script src="lab_units_data.js?v=43"></script>

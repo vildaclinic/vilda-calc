@@ -96,7 +96,7 @@
     'vilda_deps.js?v=98',
     'vilda_update_hooks.js?v=7',
     'vilda_centile_chart_header.js?v=2',
-    'vilda_gh_therapy_resource_audit.js?v=45',
+    'vilda_gh_therapy_resource_audit.js?v=46',
     'vilda_app_helpers.js?v=3',
     'vilda_macro_practice.js?v=3',
     'vilda_data_import_export.js?v=201',
