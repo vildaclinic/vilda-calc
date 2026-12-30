@@ -1332,8 +1332,8 @@
   "sha256": "d76dc975f0026780ea2f43147cb8f7d1d90995b0b5d2ad83f1297022345491e6"
  },
  "vilda_data_import_export.js": {
-  "v": 202,
-  "sha256": "adaa91723459719ae0e4a404443addc7b79c343dd812fb4d8bc83f40938826f7"
+  "v": 203,
+  "sha256": "e4918c13f7ba2a8ef3be535d988d1b3dde2d5d885b417d16c15bd611c072c760"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -1620,8 +1620,8 @@
   "sha256": "dcee5eaec6431d25e1e33c74c6ab3c7d5249b43183f2313510ce45ee9dc3921d"
  },
  "vilda_home_diet.js": {
-  "v": 13,
-  "sha256": "9ca3d427b95cbd4ad4c4194cc10ccacca06d6d09efe782c00fe2cad597f8c741"
+  "v": 14,
+  "sha256": "007ae2513b3a73dce65f46d7dd5494884ec489cc553f1b90a9fe6c6658ee5539"
  },
  "vilda_home_diet_bmi.css": {
   "v": 1,
@@ -2092,8 +2092,8 @@
   "sha256": "cb10c50e8d6643fa2dc48b01acf84d346166862184285358a25a6bc15c4342e6"
  },
  "vilda_persist_runtime.js": {
-  "v": 42,
-  "sha256": "3e9ac656245d99314831502f7186d31139e5ab1b21832346220ee2c44de6bce2"
+  "v": 43,
+  "sha256": "5d597663210d7d85c091c410e208ad637f3e8c5aef2d9575398c12e156887281"
  },
  "vilda_persistence_adapter.js": {
   "v": 53,
