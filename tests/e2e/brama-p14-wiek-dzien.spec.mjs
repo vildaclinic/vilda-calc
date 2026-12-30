@@ -169,7 +169,7 @@ test('zapis z DocPro: poprawiony dawny pomiar jest raz, także po następnym zap
 
 // Wyniki z „Jednostek lab.” zapisują najpierw szkic wizyty, której formularz jest wtedy ukryty. Pytania nie widać i nie da
 // się na nie odpowiedzieć, więc zapis kończy się od razu, mówi, co zrobić, i zostawia wpisane wyniki.
-const POWOD = 'pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. ';
+const POWOD = 'pomiary lub leczenie tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. ';
 const ODMOWA = 'Wyników nie zapisano, bo ' + POWOD +
   'Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”. Następnie wróć tutaj i zapisz wyniki jeszcze raz.';
 const panel = (page, title) => page.locator(`iframe.app-pane[title="${title}"]`);

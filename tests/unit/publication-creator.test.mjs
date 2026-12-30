@@ -1114,10 +1114,12 @@ describe('Trwałość układu: commit danych karty zachowuje pubLayout (realny D
     const endMarker = 'return e||null}';
     const end = source.indexOf(endMarker, start) + endMarker.length;
     const fnSource = source.slice(start, end);
+    // P-STRATEGIA-DOMYSLNA: Dt porównuje wyniki produkcyjną funkcją readByPlan, więc bierzemy ją z tego samego pliku.
+    const planSource = source.match(/^function readByPlan\(growth\)\{[\s\S]*?^\}/m)[0];
     // wolne zmienne produkcyjnego Dt: R (logger) oraz i (domyślny global)
     return (globalRef) => new Function(
       'R', 'i',
-      `return (${fnSource.replace(/^function Dt/, 'function')})`
+      `${planSource}\nreturn (${fnSource.replace(/^function Dt/, 'function')})`
     )(() => {}, globalRef);
   }
 

@@ -1,4 +1,4 @@
-// P-PRO-HISTORY „Odzyskanie pomiarów z wcześniejszej wizyty” (EDM pkt 47): kiedy Karta czyta listę i jak długo ją trzyma.
+// P-PRO-HISTORY „Odzyskanie pomiarów z wcześniejszej wizyty” (EDM pkt 51): kiedy Karta czyta listę i jak długo ją trzyma.
 // Prawdziwe headerState, renderAccount, findMissingGrowth, forgetMissingGrowth i recoverGrowth z vilda_home_gabinet.js;
 // reszta to atrapy.
 import vm from 'node:vm';

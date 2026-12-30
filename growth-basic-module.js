@@ -22,6 +22,8 @@ function withBasicGrowthRowMetadata(row,measurement){
   const metadata=basicGrowthRowMetadata.get(row);
   return metadata?Object.assign(measurement,metadata):measurement;
 }
+// Dzień zapisanego pomiaru z wiersza (P-WIEK-PO-ZMIANIE-DATY).
+window.vildaBasicGrowthRowDay=row=>basicGrowthRowMetadata.get(row)?.dateISO||'';
 function l(e){return document.getElementById(e)}
 function ne(e,t,n){if(!e)return!1;const a=t==null?"":String(t);try{return typeof window<"u"&&window.VildaHtml&&typeof window.VildaHtml.setTrustedHtml=="function"?window.VildaHtml.setTrustedHtml(e,a,{context:n||"basicGrowth"}):(e.textContent=a,!0)}catch(r){return typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("growth-basic-module.js",r,{helper:"basicGrowthSetTrustedHtml",context:n||""}),!1}}
 function q(e){if(!e)return!1;try{return typeof window<"u"&&window.VildaHtml&&typeof window.VildaHtml.clearHtml=="function"?window.VildaHtml.clearHtml(e):(e.textContent="",!0)}catch(t){return typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("growth-basic-module.js",t,{helper:"basicGrowthClearHtml"}),!1}}

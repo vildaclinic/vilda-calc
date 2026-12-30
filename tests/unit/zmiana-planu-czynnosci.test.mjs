@@ -566,7 +566,7 @@ describe('powłoka po wyczyszczeniu panelu', () => {
   function powloka() {
     const h = przeplanowana(), dokument = new EventTarget(), okno = new EventTarget();
     const panel = { frame: { contentDocument: dokument, contentWindow: okno } };
-    const kontekst = vm.createContext({ a: h.win, l: { docpro: panel, start: {} }, c: 'docpro', Sp_loadStamp: null, Sc_sync: vi.fn() });
+    const kontekst = vm.createContext({ a: h.win, l: { docpro: panel, start: {} }, c: 'docpro', Sp_loadStamp: null, Sc_sync: vi.fn(), Sw_storeDraftProof: vi.fn() });
     vm.runInContext(funkcjaZ(zrodlo('vilda_shell.js'), 'Sc_watch'), kontekst);
     kontekst.Sc_watch(panel, dokument);
     kontekst.Sc_sync.mockClear();

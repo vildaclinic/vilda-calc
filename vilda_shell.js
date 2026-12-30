@@ -39,6 +39,7 @@ function Su_prepareForAppReload(pagehide){
   try{
     // pagehide cannot be cancelled. A requested app update still can be.
     if(Su_canFlushForAppUpdate()&&Gp_f(c)===false&&!pagehide)return false;
+    Sw_storeDraftProof();
     Su_updateReloadPending=true;
     return true;
   }finally{Su_updateReloadPreparing=false}
@@ -368,9 +369,11 @@ function Sw_invalidate(target){
   let readOnly=false;
   // A passive tool may be visited before Klirens. Document invalidation
   // has no navigation target and must always discard the previous exit.
-  if(c==="docpro"&&target&&(target==="klirens"||!Ss_routes.includes(target))&&Sw_lastClinicalExit?.route==="start"){
+  // Before the first exit after a reload, the remembered visit is the proof.
+  if(c==="docpro"&&target&&(Sw_lastClinicalExit===null||(target==="klirens"||!Ss_routes.includes(target))&&Sw_lastClinicalExit.route==="start")){
     try{readOnly=Gp_w(c)?.VildaDataImportExport?.confirmedLockedStartDraftExit?.()===true}catch{}
   }
+  if(target)Sw_rememberDraft();
   if(!readOnly&&Ss_routes?.includes(c))Sw_lastClinicalExit={route:c,epoch:Sw_epoch};
   Sw_epoch+=1;Sw_messages.clear();
 }
@@ -424,13 +427,61 @@ function Sw_current(ticket,win){
 }
 // Prove the preceding clinical activation, never an older matching pane.
 function Sw_confirmsStartDraft(win,payloadJSON){
+  if(c==="docpro"&&Sw_lastClinicalExit===null)return Sw_confirmsReloadedDraft(win,payloadJSON);
   return c==="docpro"&&Sw_lastClinicalExit?.route==="start"&&Sw_confirmsDraft(win,payloadJSON);
 }
 function Sw_confirmsDocproDraft(win,payloadJSON){
+  if(c==="docpro"&&Sw_lastClinicalExit===null)return Sw_confirmsReloadedDraft(win,payloadJSON);
   return c==="docpro"&&["start","klirens"].includes(Sw_lastClinicalExit?.route)&&Sw_confirmsDraft(win,payloadJSON);
 }
 function Sw_confirmsRenalDraft(win,payloadJSON){
+  if(c==="klirens"&&Sw_lastClinicalExit===null)return Sw_confirmsReloadedDraft(win,payloadJSON);
   return c==="klirens"&&["start","docpro"].includes(Sw_lastClinicalExit?.route)&&Sw_confirmsDraft(win,payloadJSON);
+}
+// Start opened after a reload: from the pane just left or, with none left yet,
+// from the visit remembered before the reload.
+function Sw_confirmsReturnDraft(win,payloadJSON){
+  if(c==="start"&&Sw_lastClinicalExit===null)return Sw_confirmsReloadedDraft(win,payloadJSON);
+  return c==="start"&&["klirens","docpro"].includes(Sw_lastClinicalExit?.route)&&Sw_confirmsDraft(win,payloadJSON);
+}
+// P-POWROT-SZKIC: a reload destroys the pane that wrote the anonymous draft.
+// While that pane still works, keep only which visit it held and for which
+// account. This is no permission to write and carries no patient data.
+// It is stored only while the page goes away and serves only the reload of this tab.
+// A duplicated or reopened tab has a copy of sessionStorage, but it is not a reload.
+var Sw_draftKey="vildaShellDraftVisitV1",Sw_draftProof=null;
+try{
+  if(a.performance.getEntriesByType("navigation")[0]?.type==="reload")Sw_draftProof=JSON.parse(a.sessionStorage.getItem(Sw_draftKey));
+  a.sessionStorage.removeItem(Sw_draftKey);
+}catch{}
+function Sw_storeDraftProof(){
+  Sw_rememberDraft();
+  try{if(Sw_draftProof)a.sessionStorage.setItem(Sw_draftKey,JSON.stringify(Sw_draftProof))}catch{}
+}
+function Sw_rememberDraft(){
+  try{
+    if(!Ss_routes.includes(c)||a.sessionStorage.getItem("vildaCurrentPatientId")!==null)return;
+    const win=Gp_w(c),account=Sp_account(win),host=Sp_account(a);
+    const visit=win.VildaVisitContext.capture(null,{patientId:null,readOnly:true});
+    const saved=win.VildaPersistence.readMainSession({strict:true})?.visit;
+    if(host&&account?.userId===host.userId&&visit?.visitId&&visit.patientId===null&&saved?.patientId===null
+      &&saved.visitId===visit.visitId&&!win.VildaDataImportExport.hasUnconfirmedMainSessionWrite())
+      Sw_draftProof={userId:host.userId,visitId:visit.visitId};
+  }catch{}
+}
+// Only before any clinical pane of this document has been left. The receiver
+// still compares the identity, measurements and results of the draft itself.
+function Sw_confirmsReloadedDraft(win,payloadJSON){
+  try{
+    if(!payloadJSON||a.sessionStorage.getItem("vildaCurrentPatientId")!==null)return false;
+    const next=Sw_capture(win),host=Sp_account(a),receiver=Sp_account(win);
+    const proof=Sw_draftProof,visit=JSON.parse(payloadJSON).visit;
+    return !!(next&&host&&receiver?.userId===host.userId&&proof?.userId===host.userId
+      &&visit?.visitId&&visit.patientId===null&&proof.visitId===visit.visitId
+      &&JSON.stringify(win.VildaPersistence.readMainSession({strict:true}))===payloadJSON
+      &&Sp_sameAccount(win,receiver)&&Sp_sameAccount(a,host)&&Sw_lastClinicalExit===null
+      &&a.sessionStorage.getItem("vildaCurrentPatientId")===null&&Sw_current(next,win));
+  }catch{return false}
 }
 function Sw_confirmsDraft(win,payloadJSON){
   try{
@@ -549,6 +600,7 @@ function Sc_watch(entry,doc){
     if(entry!==l[c]||entry.frame.contentDocument!==doc)return;
     // P-PRO-HISTORY: the cleared session also ends the shell's block after a plan change.
     a.VildaPersistence?.releaseClearedGrowthEditor?.();
+    Sw_draftProof=null;
     Sc_sync(true,null);
   }
   // The shared counter may repeat or be overwritten before storage fires.
@@ -2685,4 +2737,4 @@ function Ut(){
     b=null;Sn_homeReturn=null;Sn_forgetDirectory();
   }
   return b||null;
-}a.VildaShell={discardSavedPaneForUpdate:Su_discardSavedPane,getPatientContextToken:Sc_token,getVisitEpoch:function(){return Sc_visitEpoch},afterRapidClear:Ss_afterRapidClear,captureVisitReturn:Sn_captureVisitReturn,captureCardReturn:Sn_captureCardReturn,getLabClearState:Sm_labClearState,getSignOutSource:Sm_signOutSource,isLabVisitRenewing:Sm_labVisitRenewing,canReplaceLabOwner:Sm_canReplaceLabOwner,captureLabReturn:Sm_captureLabReturn,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,parkMenuVisit:Sm_parkMenuVisit,getMenuVisitState:Sm_menuVisitState,isMenuReceiptCurrent:Sm_receiptCurrent,isMenuSaveCurrent:function(ticket){return Sm_saving?.ticket===ticket&&Sm_visitCurrent(ticket)},isMenuSaving:Sm_isMenuSaving,canSaveMenuVisit:function(){return !!Sm_availableVisit()},captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sm_presentation,isStartUnavailable:Sm_startUnavailable,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,confirmsStartDraft:Sw_confirmsStartDraft,confirmsRenalDraft:Sw_confirmsRenalDraft,confirmsDocproDraft:Sw_confirmsDocproDraft,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);
+}a.VildaShell={discardSavedPaneForUpdate:Su_discardSavedPane,getPatientContextToken:Sc_token,getVisitEpoch:function(){return Sc_visitEpoch},afterRapidClear:Ss_afterRapidClear,captureVisitReturn:Sn_captureVisitReturn,captureCardReturn:Sn_captureCardReturn,getLabClearState:Sm_labClearState,getSignOutSource:Sm_signOutSource,isLabVisitRenewing:Sm_labVisitRenewing,canReplaceLabOwner:Sm_canReplaceLabOwner,captureLabReturn:Sm_captureLabReturn,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,parkMenuVisit:Sm_parkMenuVisit,getMenuVisitState:Sm_menuVisitState,isMenuReceiptCurrent:Sm_receiptCurrent,isMenuSaveCurrent:function(ticket){return Sm_saving?.ticket===ticket&&Sm_visitCurrent(ticket)},isMenuSaving:Sm_isMenuSaving,canSaveMenuVisit:function(){return !!Sm_availableVisit()},captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sm_presentation,isStartUnavailable:Sm_startUnavailable,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,confirmsStartDraft:Sw_confirmsStartDraft,confirmsRenalDraft:Sw_confirmsRenalDraft,confirmsReturnDraft:Sw_confirmsReturnDraft,confirmsDocproDraft:Sw_confirmsDocproDraft,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);
