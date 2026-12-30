@@ -3698,6 +3698,7 @@ const CORE_SHELL_URLS = [
   '/vilda_persist_runtime.js?v=38',
   '/vilda_persist_runtime.js?v=39',
   '/vilda_persist_runtime.js?v=40',
+  '/vilda_persist_runtime.js?v=41',
   '/vilda_summary_cards.js',
   '/vilda_summary_cards.js?v=2',
   '/vilda_summary_cards.js?v=3',
