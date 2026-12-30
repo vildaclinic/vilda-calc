@@ -527,6 +527,16 @@ describe('P-WIEK-PO-ZMIANIE-DATY — porównanie liczy wiek poprzedniej wizyty z
     expect(centyle(result)).toEqual([9, 9]);
     expect(dopiski).toEqual(['Obie wizyty zapisane ze starą datą urodzenia. Data w wizytach: 15-06-2015. Data w kartotece: 15-06-2014. W tym porównaniu wiek policzono z daty w kartotece.']);
   });
+  it('pomiar z pierwszego miesiąca życia: wiek 0 miesięcy jest przeliczony, nie brakujący', () => {
+    // 15.01.2024 → 15.01.2025: pomiar z 20.01.2025 ma 0, a wizyty 1 i 2 miesiące zamiast 12, 13 i 14.
+    const maly = {dobISO: '2024-01-15', age: 1};
+    const {pair} = porownaj(wczesniej({...maly, measuredAtISO: '2025-02-18', ageMonths: 1, height: 55, weight: 4.4}),
+      pozniej({...maly, measuredAtISO: '2025-03-20', ageMonths: 2, height: 58, weight: 5.3}), {chart: '2025-01-15',
+        historia: [{uid: 'h0', ageMonths: 12, height: 52, weight: 3.6, dateISO: '2025-01-20'}],
+        choice: wybor => wybor.measurements.find(item => item.uid === 'h0').id});
+    expect(pair.measurements.find(item => item.uid === 'h0').ageMonths).toBe(0);
+    expect([wiek(pair.reference), wiek(pair.current)]).toEqual([0, 2]);
+  });
   it('jedna z dwóch wizyt bez pewnego dnia: obie zostają przy zapisanym wieku', () => {
     // Zapisany wiek (10 l. 2 mies.) nie wynika z dnia wizyty, a dnia pomiaru nie ma.
     const niepewna = wczesniej({ageMonths: 2, measuredAtISO: null}), po = () => pozniej({dobISO: STARA, age: 11, ageMonths: 6});

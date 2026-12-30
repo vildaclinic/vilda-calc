@@ -183,8 +183,9 @@
       if (same && (!dateISO || unfollowed.has(row.visitId)))
         return {saved: entry.ageMonths, months: visitMeasurement(row).ageMonths, follows: !unfollowed.has(row.visitId)};
       // The saved history follows its visit to the other date of birth. An undated row keeps its age.
-      const months = current !== recorded && dateISO && w.VildaDobAge.ageOnDay(current.payload.user.dobISO, dateISO);
-      return {saved: entry.ageMonths, months: months || entry.ageMonths, follows: !!months};
+      // Zero is a valid age (the first month of life).
+      const months = current !== recorded && dateISO ? w.VildaDobAge.ageOnDay(current.payload.user.dobISO, dateISO) : null;
+      return {saved: entry.ageMonths, months: months ?? entry.ageMonths, follows: months != null};
     }
     history.forEach((entry, index) => {
       const linked = entry.visitId || entry.snapshotId;
