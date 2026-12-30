@@ -282,13 +282,16 @@ function VildaGuardFieldChanged(field, view) {
   if (!/^(textarea|text|number|tel|email|url)$/.test(type)) return false;
   return field.value !== opened && !!(field.value.trim() || !view && String(opened).trim());
 }
+function VildaGuardWindows() {
+  var windows = [f];
+  try { f.document.querySelectorAll("#appPanes iframe.app-pane").forEach(function (frame) { windows.push(frame.contentWindow); }); } catch (_) {}
+  return windows;
+}
 // Otwarte okno edycji (notatka, termin, rozpoznanie) ma własny zapis. Okno, w którym lekarz niczego jeszcze
 // nie dotknął, nie jest pracą. Okno, które samo zna swój stan (vildaUnsaved), odpowiada za siebie: tak samo jak
 // przy własnym zamykaniu. Dotyczy to zwłaszcza pól w ramce okna i kroków rysowanych od nowa.
 function VildaGuardOpenEditor() {
-  var windows = [f];
-  try { f.document.querySelectorAll("#appPanes iframe.app-pane").forEach(function (frame) { windows.push(frame.contentWindow); }); } catch (_) {}
-  return windows.some(function (win) {
+  return VildaGuardWindows().some(function (win) {
     try {
       if (win.document.querySelector('[data-pne-dirty="1"]')) return true;
       var editors = win.VildaChrome.editors;
@@ -332,6 +335,16 @@ function VildaGuardFormFilled(win) {
     });
   } catch (_) { return false; }
 }
+// „Usuń”, „Cofnij” i „Przywróć” wpisu leczenia otyłości zapisują się bez okna. Kartę można otworzyć w każdym panelu,
+// także dla innego pacjenta niż w formularzu, więc liczy się każdy taki zapis w tej karcie przeglądarki.
+function VildaGuardEntryWrite() {
+  var entry = null;
+  VildaGuardWindows().some(function (win) {
+    try { entry = win.VildaOtyloscKartaUI?.trwajacyZapis?.() || null; } catch (_) {}
+    return !!entry;
+  });
+  return entry;
+}
 function VildaGuardSignOutWork() {
   var shell = f.VildaShell, source = null, work = { state: "saved" };
   try { source = shell ? shell.getSignOutSource() : { win: f, visible: true, save: null, klirens: null,
@@ -343,6 +356,8 @@ function VildaGuardSignOutWork() {
   // Zapis wizyty trwa dłużej niż samo „Zapisywanie…” formularza. Do jego końca zmiany są
   // w drodze: nie przepadły i nie trzeba ich zapisywać drugi raz.
   if (source && source.busy && (readable && k(decision.state) || VildaGuardSessionOnly(win || f))) pending = true;
+  work.entry = VildaGuardEntryWrite();
+  if (work.entry) pending = true;
   work.clcr = VildaKlirensGuardHasPending();
   if (pending && !decision?.planConflict) work.uncertain = true;
   else if (readable && k(decision.state)) work.state = decision.state;
@@ -474,7 +489,16 @@ function VildaGuardSignOut(options) {
     if (work.fresh || work.uncertain && !run.restoring) run.fresh = true;
   }
   function unknown() { return { state: "saved", uncertain: true, any: true, plain: true, decision: { ready: false, state: "error", win: f, legacy: false } }; }
-  function look() { try { return VildaGuardSignOutWork(); } catch (_) { return unknown(); } }
+  function look() {
+    var work;
+    try { work = VildaGuardSignOutWork(); } catch (_) { return unknown(); }
+    // Po nieudanym zapisie wpisu nic już nie trwa, a zmiany nie ma w karcie. Lekarz zostaje: powód podaje Karta.
+    if (work.entry && run.entry !== work.entry) {
+      run.entry = work.entry;
+      work.entry.then(function (written) { if (!written) stay(); }, stay);
+    }
+    return work;
+  }
   function ask(work, replaced) {
     run.close = null;
     // Okno niepewnego stanu obiecuje zapis, a odrzucenie samej reszty nie dotyczy zapisanej wizyty.

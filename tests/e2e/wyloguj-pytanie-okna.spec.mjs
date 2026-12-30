@@ -1,14 +1,19 @@
 import { expect, test as base } from '@playwright/test';
 import { fictionalCareCloud } from '../support/care-plans-sync-fixture.mjs';
 import { beginTemplate, fillTemplateFirstStep, previewTemplateDraft, TEMPLATE_ROOT } from '../support/care-templates-fixture.mjs';
-import { createFictionalAccount, shellFrame } from '../support/centile-live-fixture.mjs';
+import { signIn } from '../support/bezczynnosc-karta.mjs';
+import { createFictionalAccount, createFictionalVault, fictionalPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { prepareDocProUserFlow } from '../support/clear-current-state-fixture.mjs';
-import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { DIALOG as GH_DIALOG, openEdit, openTreatment, point } from '../support/gh-punkty-karta-r3.mjs';
 import { czekajNaHistorie, wybierzZakladkeKarty } from '../support/karta-czekanie.mjs';
 import { O1, zapisz as zapiszOtylosc } from '../support/karta-leczenie.mjs';
-import { SAVED, addPatient, clickSignOut, expectEditorQuestion, expectNoQuestion, expectSignedOut, openSavedVisit, signOutDiscarding } from '../support/wylogowanie.mjs';
+import { wiersz } from '../support/otylosc-kontynuacja.mjs';
+import { KONTYNUACJA, doLeczenia, widok, wpis } from '../support/otylosc-lustro.mjs';
+import { CHWILA, OTYLOSC, nastolatek, otworz } from '../support/otylosc-sekcja.mjs';
+import { fillMeasurement } from '../support/visit-identity-fixture.mjs';
+import { SAVED, addPatient, clickSignOut, expectEditorQuestion, expectNoQuestion, expectSignedOut, openSavedVisit, signOutDiscarding, signOutQuestion, unlocked } from '../support/wylogowanie.mjs';
 
 // P-WYLOGUJ-PYTANIE: jedna zasada dla wszystkich okien edycji. „Wyloguj się” pyta wtedy, gdy o niezapisane zmiany
 // pytałoby zamknięcie tego okna, a okno bez własnego pytania porównuje swoje pola. Samo otwarcie okna nie pyta.
@@ -232,4 +237,142 @@ test('DocPro: niedodany punkt leczenia otyłości i bisfosfonianem pyta, a otwar
   await docpro.locator('#bisphosMonWeight').fill('29,5');
   await expectEditorQuestion(page);
   await leaveWithoutSaving(page, native);
+});
+
+// „Usuń” wpisu leczenia otyłości zapisuje się bez okna. Test wstrzymuje zapis w sejfie i sam decyduje o jego wyniku.
+async function usunWpis(page, { wstrzymaj = true } = {}) {
+  await page.clock.install({ time: new Date(CHWILA) });
+  await page.clock.resume();
+  const { frame, id } = await otworz(page, nastolatek({ otylosc: OTYLOSC }));
+  await wpis(frame, id, KONTYNUACJA);
+  await doLeczenia(frame);
+  await widok(frame, 'wpisy').click();
+  const usuwany = wiersz(frame, KONTYNUACJA.dateISO);
+  await expect(usuwany).toHaveCount(1);
+  // Do 3,2 s po wczytaniu pacjenta strona wysyła pola formularza do innych kart przeglądarki (custom-fixes.js). Test zaczyna po tym
+  // czasie, żeby wylogowanie nie trafiło w chwilę takiej wysyłki.
+  await page.waitForTimeout(3500);
+  if (wstrzymaj) await frame.evaluate(() => {
+    const vault = window.VildaVault, write = vault.savePatientNoteOnce;
+    vault.savePatientNoteOnce = async (...args) => {
+      await new Promise((resolve, reject) => { window.e2eEntry = { resolve, reject: () => reject(new Error('Fikcyjna odmowa zapisu')) }; });
+      return write.apply(vault, args);
+    };
+  });
+  await usuwany.getByRole('button', { name: /^Usuń/ }).click();
+  if (wstrzymaj) await frame.waitForFunction(() => window.e2eEntry);
+  return { frame, id, usuwany };
+}
+// Daty wpisów w dzienniku po ponownym zalogowaniu.
+async function wpisyPoZalogowaniu(page, id) {
+  await signIn(page);
+  const frame = await shellFrame(page);
+  await frame.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady() && window.VildaDziennikOtylosci);
+  let daty = null;
+  await expect.poll(async () => (daty = await frame.evaluate(async patientId => {
+    const newest = await window.VildaVault.getNewestSnapshot(patientId);
+    return (await window.VildaDziennikOtylosci.wczytaj(patientId, newest.payload.obesityTherapyPoints)).punkty.map(punkt => punkt.dateISO).sort();
+  }, id).catch(() => null)), { timeout: 15_000 }).not.toBeNull();
+  return daty;
+}
+const POZOSTALE = OTYLOSC.map(punkt => punkt.dateISO);
+const NIEPEWNY = 'Nie można jeszcze potwierdzić zapisu';
+
+test('„Usuń” wpisu leczenia otyłości w trakcie zapisu: okno czeka i po zapisie wylogowuje samo', async ({ page, native }) => {
+  const { frame, id } = await usunWpis(page);
+  native.length = 0;
+  await clickSignOut(page);
+  await expect(signOutQuestion(page)).toHaveAccessibleName(NIEPEWNY);
+  expect(await unlocked(page)).toBe(true);
+  await frame.evaluate(() => window.e2eEntry.resolve());
+  await expectSignedOut(page);
+  expect(native).toEqual([]);
+  expect(await wpisyPoZalogowaniu(page, id)).toEqual(POZOSTALE);
+});
+
+test('„Usuń” wpisu leczenia otyłości nie zapisało się: okno znika, sejf jest otwarty, a Karta podaje błąd', async ({ page, native }) => {
+  const { frame, usuwany } = await usunWpis(page);
+  native.length = 0;
+  await clickSignOut(page);
+  await expect(signOutQuestion(page)).toHaveAccessibleName(NIEPEWNY);
+  await frame.evaluate(() => window.e2eEntry.reject());
+  await expect(signOutQuestion(page)).toHaveCount(0);
+  await expect(frame.locator('.vdo-msg-err:visible')).toContainText('Fikcyjna odmowa zapisu');
+  await expect(usuwany).toHaveCount(1);
+  // Okno sprawdza stan co 0,25 s. Także później nie wylogowuje.
+  await page.waitForTimeout(1000);
+  expect(await unlocked(page)).toBe(true);
+  expect(native).toEqual([]);
+});
+
+test('„Usuń” wpisu leczenia otyłości w trakcie zapisu: „Wyloguj się mimo to” wylogowuje bez pytania przeglądarki', async ({ page, native }) => {
+  await usunWpis(page);
+  native.length = 0;
+  await clickSignOut(page);
+  await expect(signOutQuestion(page)).toHaveAccessibleName(NIEPEWNY);
+  await signOutQuestion(page).getByRole('button', { name: 'Wyloguj się mimo to', exact: true }).click();
+  await expectSignedOut(page);
+  expect(native).toEqual([]);
+});
+
+test('„Usuń” wpisu leczenia otyłości i od razu „Wyloguj się”: szybki zapis nie wywołuje pytania', async ({ page, native }) => {
+  // Pytanie, które mignęłoby na ekranie, też się liczy. Znacznik jest w głównym dokumencie i ginie przy przeładowaniu.
+  const pytania = [];
+  await page.exposeFunction('e2ePytanie', () => { pytania.push('okno'); });
+  const { frame, id } = await usunWpis(page, { wstrzymaj: false });
+  await page.evaluate(() => new MutationObserver(() => { if (document.querySelector('[data-vilda-sign-out]')) window.e2ePytanie(); }).observe(document.body, { childList: true }));
+  await clickSignOut(page);
+  await expectSignedOut(page);
+  expect([pytania, native.filter(type => type !== 'confirm')]).toEqual([[], []]);
+  expect(await wpisyPoZalogowaniu(page, id)).toEqual(POZOSTALE);
+  expect(frame.isDetached()).toBe(true);
+});
+
+// P-GH-PUNKT-DWA-URZADZENIA: dawka zmieniona w drugim oknie, gdy następna wizyta była już otwarta. O wersję pyta formularz.
+test('Powłoka: „Zapisz i wyloguj się” przy zmianie z drugiego okna pokazuje pytanie formularza i czeka na odpowiedź', async ({ page, context }) => {
+  await page.clock.install({ time: new Date('2026-11-18T13:00:00Z') });
+  await page.clock.resume();
+  const osoba = fictionalPatient(), dawki = payload => payload?.ghTherapyPoints.map(({ id, doseAbs }) => [id, doseAbs]) ?? null;
+  osoba.ghTherapyPoints = [point('gh-fikc-1', 'start', 12, 0, 40, 150, 1)];
+  const { frame, ids: { a: id } } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, { a: osoba,
+    b: fictionalPatient({ firstName: 'Beata', sex: 'F', age: 12, height: 150, weight: 41 }) });
+  await useSavedFixturePlan(frame);
+  await openPatientOverview(frame, id);
+  await openVisitAnalysis(frame, 'new');
+  const visitId = await frame.evaluate(patientId => window.VildaHomeEncounter.state(patientId).visitId, id);
+  const wizyta = target => target.evaluate(async ({ id, visitId }) => (await window.VildaVault.getPatientVisits(id)).find(item => item.visitId === visitId)?.payload ?? null, { id, visitId });
+  await page.clock.setSystemTime(new Date(await frame.evaluate(() => Date.now()) + 60_000));
+  const drugie = await context.newPage();
+  await drugie.goto('/index.html', { waitUntil: 'load' });
+  await signIn(drugie);
+  await readyForPatient(drugie);
+  await drugie.evaluate(async patientId => {
+    const vault = window.VildaVault, row = (await vault.getPatientVisits(patientId))[0], payload = JSON.parse(JSON.stringify(row.payload));
+    Object.assign(payload.ghTherapyPoints[0], { doseAbs: 1.4, dose: 0.035 });
+    await vault.updateSnapshotPayload(patientId, row.snapshotId, payload, { expectedVisit: { patientId, snapshotId: row.snapshotId, visitId: row.visitId,
+      revision: row.rev, contentDigest: await vault.visitContentDigest(row.payload), isCurrent: () => true } });
+  }, id);
+  await drugie.close();
+  await page.bringToFront();
+  await fillMeasurement(frame, { height: '160.4', weight: '47.6' });
+
+  const question = signOutQuestion(page), save = question.getByRole('button', { name: 'Zapisz i wyloguj się', exact: true });
+  const pytanie = frame.getByRole('alertdialog', { name: 'Ktoś inny zmienił ten rekord po wczytaniu danych' });
+  await clickSignOut(page);
+  await save.click();
+  await expect(pytanie.locator('li')).toHaveCount(1, { timeout: 60_000 });
+  // Okno wylogowania ustąpiło, więc pytanie widać i można na nie odpowiedzieć.
+  await expect(question).toBeHidden();
+  await pytanie.getByRole('button', { name: 'Anuluj zapis', exact: true }).click();
+  await expect(pytanie).toHaveCount(0);
+  await expect(question.getByRole('alert')).toHaveText('Zapis anulowany — nic nie zmieniono.');
+  expect([await unlocked(page), await wizyta(frame)]).toEqual([true, null]);
+  await expect(frame.locator('#weight')).toHaveValue('47.6');
+  await save.click();
+  await pytanie.getByRole('button', { name: /formularz/ }).click({ timeout: 60_000 });
+  await expectSignedOut(page);
+  await signIn(page);
+  const po = await shellFrame(page);
+  await po.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  await expect.poll(async () => { const payload = await wizyta(po).catch(() => null); return [payload?.user.weight, dawki(payload)]; }, { timeout: 15_000 }).toEqual([47.6, [['gh-fikc-1', 1]]]);
 });

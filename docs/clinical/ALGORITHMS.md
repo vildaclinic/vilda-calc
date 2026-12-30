@@ -64224,6 +64224,16 @@ bezpośrednio.
   pacjenta (np. dawkowanie antybiotyku), nie są niezapisaną zmianą.
 - Szybka ścieżka w trakcie zapisu albo z niepotwierdzonym zapisem rozpoznania ma
   okno „Nie można jeszcze potwierdzić zapisu”, bo karta pacjenta już powstaje.
+- „Usuń”, „Cofnij” i „Przywróć” wpisu leczenia otyłości zapisują się bez okna.
+  „Wyloguj się” czeka na wynik tego zapisu, także gdy Karta jest w innym panelu
+  albo dotyczy innego pacjenta niż formularz. Po udanym zapisie wylogowanie
+  następuje samo, a po nieudanym lekarz zostaje i widzi błąd w Karcie.
+- „Zapisz i wyloguj się”, gdy rekord zmieniono w drugim oknie lub na innym
+  urządzeniu: okno wylogowania ustępuje i widać pytanie formularza „Ktoś inny
+  zmienił ten rekord…”. „Anuluj zapis” wraca do okna wylogowania bez zapisu,
+  a po wyborze wersji zapis się kończy i następuje wylogowanie.
+- Okno wylogowania nie powtarza zdania „Dodany wpis leczenia otyłości zostanie.”,
+  bo w trybach trzymających dane tylko w sesji mogłoby być nieprawdziwe.
 - Blokada sejfu zamyka otwarte pytanie bez wyboru. Pytanie niczego nie zapisuje
   w pamięci przeglądarki, a wylogowanie czyści stan karty jak dotąd.
 - Karta przeglądarki ma własną sesję. Wylogowanie w jednej nie zamyka drugiej ani
@@ -64237,13 +64247,16 @@ elemencie: `vilda_home_tools.js`, `vilda_home_diet.js`, `vilda_home_growth.js`,
 `vilda_patient_treatment_ui.js`, `vilda_gh_punkty_karta.js`, `vilda_auth_ui.js`,
 `vilda_care_templates.js`, `vilda_publication_creator.js`, `vilda_patients_list.js`,
 `vilda_epicrisis_ui.js`, `vilda_lab_packages.js`, `gh_therapy_monitor.js`,
-`obesity_therapy_monitor.js` i `bisphos_therapy_monitor.js`. Strony bez strażnika wczytują go przy kliknięciu; gdy się nie
-wczyta w 4 s (np. bez internetu), o niezapisane albo niepewne dane pyta samo
+`obesity_therapy_monitor.js` i `bisphos_therapy_monitor.js`. Trwający zapis wpisu
+podaje `vilda_otylosc_karta_ui.js` (`trwajacyZapis`), a o tym, czy widać pytanie
+formularza, decyduje `saveQuestionHidden` w `vilda_data_import_export.js`. Strony bez strażnika
+wczytują go przy kliknięciu; gdy się nie wczyta w 4 s (np. bez internetu), o niezapisane albo niepewne dane pyta samo
 okno przeglądarki.
 
 **Testy.** `tests/unit/wyloguj-pytanie.test.mjs`,
 `tests/e2e/wyloguj-pytanie.spec.mjs`, `tests/e2e/wyloguj-pytanie-okna.spec.mjs`
-(okna edycji: po zmianie i otwarte bez zmian) i, dla telefonu,
+(okna edycji: po zmianie i otwarte bez zmian, zapis wpisu leczenia otyłości, zmiana
+z drugiego okna), `tests/unit/native-save-owned-carry.test.mjs` i, dla telefonu,
 `tests/e2e/wyloguj-pytanie-mobile.spec.mjs`. Przypadek: fikcyjna Lena, zapisana masa
 29,5 kg, wpisana 31,5 kg. Zapis daje w kartotece 31,5 kg, odrzucenie i blokada po
 bezczynności 29,5 kg. W „Komputer w pracy” 31,5 kg jest po ponownym zalogowaniu

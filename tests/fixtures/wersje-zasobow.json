@@ -1328,8 +1328,8 @@
   "sha256": "e9b118ee927996df306699b718004ca1eaccc38cb78f7a73655d18f3878fc73d"
  },
  "vilda_data_import_export.js": {
-  "v": 196,
-  "sha256": "0052042beecc6541e772627fb98615a0cd375a4bb37d5c994dbcccf12a16d92d"
+  "v": 197,
+  "sha256": "bc3b9c097e8fb064932f1449239e38ee830b895ae4eeca075fab9949cdf966b8"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -1992,8 +1992,8 @@
   "sha256": "70e9784e63bd9c4ec6c83f3fcd8497b3fc927919981ed47d435d1570403705e6"
  },
  "vilda_otylosc_karta_ui.js": {
-  "v": 2,
-  "sha256": "35c905e84ae27ec63e09929c2c41555af3509fcf1eb787a5b7ef59df75af24d5"
+  "v": 3,
+  "sha256": "0351ddec179222fad00071392940e154c07457d219e5ebe0a42d705a3330ae7f"
  },
  "vilda_otylosc_leki_dane.js": {
   "v": 1,
@@ -2345,7 +2345,7 @@
  },
  "vilda_unsaved_guard.js": {
   "v": 29,
-  "sha256": "b12e8177f10e0f8b82411b1714e7d1f930b992ec2e733f30e6164aa35c70fce7"
+  "sha256": "91a1897c6acfb7f4ed7878cd3e0f132d451c163797f5a2aa800c618bb65f4bcc"
  },
  "vilda_update_hooks.js": {
   "v": 7,

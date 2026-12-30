@@ -2501,6 +2501,7 @@ const CORE_SHELL_URLS = [
   '/vilda_otylosc_leki_dane.js?v=1',
   '/vilda_otylosc_karta_ui.js?v=1',
   '/vilda_otylosc_karta_ui.js?v=2',
+  '/vilda_otylosc_karta_ui.js?v=3',
   '/vilda_home_growth.js?v=1',
   '/vilda_home_growth.js?v=2',
   '/vilda_home_growth.js?v=3',
@@ -6341,6 +6342,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_data_import_export.js?v=194',
   '/vilda_data_import_export.js?v=195',
   '/vilda_data_import_export.js?v=196',
+  '/vilda_data_import_export.js?v=197',
   '/vilda_baseline_pacjenta.js?v=1',
   '/vilda_baseline_pacjenta.js?v=2',
   '/vilda_baseline_pacjenta.js?v=3',
@@ -9505,8 +9507,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-9948ad72ef9a.json",
-  "sha256": "9948ad72ef9af3b3f11ca2e15b2bafdf859591f3aefa40c268bfb517474785d1",
+  "url": "/runtime/visit-ui-precache/precache-b0eb2dd8ba28.json",
+  "sha256": "b0eb2dd8ba28b85dda1447e091ba77b8d53af3bf6872910c155da950707eae4c",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9545,8 +9547,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "6086e45a97de141b880ec818176f45fdfaea188a41e76576dcebaf71d5806a18"
     },
     {
-      "url": "/vilda_otylosc_karta_ui.js?v=2",
-      "sha256": "35c905e84ae27ec63e09929c2c41555af3509fcf1eb787a5b7ef59df75af24d5"
+      "url": "/vilda_otylosc_karta_ui.js?v=3",
+      "sha256": "0351ddec179222fad00071392940e154c07457d219e5ebe0a42d705a3330ae7f"
     },
     {
       "url": "/vilda_home_workspace.js?v=19",

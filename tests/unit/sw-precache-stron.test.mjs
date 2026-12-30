@@ -388,8 +388,8 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     expect(wpisy.has('/vilda_skok_docpro.js?v=2')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_otylosc_leki_dane.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_otylosc_leki_dane.js?v=1')).toBe(true);
-    expect(ZASOBY_WIZYT.has('/vilda_otylosc_karta_ui.js?v=2')).toBe(true);
-    expect(wpisy.has('/vilda_otylosc_karta_ui.js?v=2')).toBe(true);
+    expect(ZASOBY_WIZYT.has('/vilda_otylosc_karta_ui.js?v=3')).toBe(true);
+    expect(wpisy.has('/vilda_otylosc_karta_ui.js?v=3')).toBe(true);
     for (const plik of ['/vilda_gh_kalkulator.js?v=1', '/vilda_gh_kalkulator.css?v=2', '/vilda_gh_programy_dane.js?v=4']) {
       expect(ZASOBY_WIZYT.has(plik), plik).toBe(true);
       expect(wpisy.has(plik), plik).toBe(true);
