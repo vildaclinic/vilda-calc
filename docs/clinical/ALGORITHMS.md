@@ -16316,6 +16316,38 @@ W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
+### P-BISFO-PUSTE-POLA — monitor bisfosfonianów w DocPro: puste i nieczytelne pola (30.12.2026)
+
+**Skąd.** Polecenie właściciela z 30.12.2026: „Przygotuj szkic PR”. Monitor czytał puste pole
+punktu jak zero. Skutki: „null min” i „null/10”, „null” w złamaniach, a przy wizycie bez
+densytometrii zielone „+2,4”, jakby Z-score wzrósł z −2,4 do 0. Gdy badania nie było
+w pierwszym punkcie, kolumna zmiany pokazywała „—” we wszystkich wierszach. Z-score wpisany
+jako „−2,4” (tak jak w podpowiedzi pola) znikał bez komunikatu.
+
+**Zasada (szkic, czeka na akceptację właściciela).**
+
+- puste pole to „—”, nigdy zero ani „null”; wpisane 0 jest wynikiem;
+- wizyta bez parametrów kostnych nie trafia do tabeli trendu;
+- zmiana LS Z liczy się od pierwszego punktu, który ma LS Z (tak samo jak dotąd), a kolumna
+  nazywa się teraz „Δ LS Z od 1. badania”, bo to badanie nie musi być z dnia włączenia;
+- minus typograficzny „−”, półpauza „–” i odstęp po minusie znaczą minus;
+- pole musi zawierać dokładnie jedną liczbę, inaczej punkt nie jest dodawany: komunikat podaje
+  pole i wpis, a wszystkie pola zostają. Dotąd „-2, 4” zapisywało się jako −2, „3 h” wlewu
+  jako 3 min, a „1/2” dawki jako 1 mg/kg. Jednostki w polu („24 kg”) też trzeba usunąć;
+- liczba ujemna jest dozwolona tylko w LS Z, TBLH Z i Wzrost-SDS;
+- zmiana pokazana jako „0,0” nie ma koloru (dotąd bywała czerwona albo zielona);
+- pola LS Z, TBLH Z i Wzrost-SDS otwierają na telefonie pełną klawiaturę, bo liczbowa
+  klawiatura iPhone'a nie ma minusa.
+
+**Czego nie obejmuje.** Z-score utracony wcześniej przy dodawaniu punktu jest zapisany jako brak
+i nie da się go odtworzyć: lekarz musi go wpisać ponownie. Limity dawek i skumulowana dawka
+roczna bez zmian.
+
+Kod: `bisphos_therapy_monitor.js` (`Lb`, `p`, `Nb`, `V`, `X`), `docpro.html`. Testy:
+`tests/unit/bisfosfoniany-puste-pola.test.mjs`, `tests/e2e/bisfosfoniany-puste-pola.spec.mjs`.
+Przypadki (dane fikcyjne): LS Z −2,4, potem wizyta bez badania → „—” (dotąd zielone „+2,4”);
+bez badania, −2,4, −1,9 → „—”, „0”, „+0,5”.
+
 ### P-PYTANIE-ZAKLADKA — pytanie zapisu i zmiana zakładki (30.12.2026)
 
 **Skąd.** Polecenie właściciela z 30.12.2026: „Przygotuj szkic PR”. Lekarz zapisywał
