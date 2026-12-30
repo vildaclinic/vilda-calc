@@ -53090,13 +53090,67 @@ lekarz”, **D** — „Nie odczytano dawki — ocenia lekarz”.
 - Przy Mysimbie zapis z liczbą, lecz bez słowa o przerwie („brak od 22.06”), dalej uchodzi za dawkę.
 - „Analiza” Karty nie wie, dlaczego na stronie bez siatek ich nie ma; zdanie odsyła do Gabinetu.
 - Brak płci pomija tylko „Leczenie otyłości” w Karcie. Inne miejsca, które wołają silnik BMI, działają jak dotąd.
-- Zostają propozycje Z44 b, c, e, Z45, Z40, Z42 i Z43 (przyjęte tego samego dnia, osobny PR).
+- Z44 b, c, e, Z45, Z40, Z42 i Z43: P-OTYLOSC-ZDANIA-OCENY, niżej (zmienia też zdanie „Dawka 0 mg we wpisach od…”).
 
 **Zapis i dane.** Nic nowego się nie zapisuje. Sejf, dziennik, eksport i synchronizacja bez zmian.
 
 **Testy** (dane fikcyjne, funkcje i strony produkcyjne): `tests/unit/otylosc-ocenia-lekarz.test.mjs` (OL-1–OL-11), zmienione oczekiwania w
 `karta-ocena-od-dawki`, `otylosc-karta-teksty`, `otylosc-saxenda-po-18`, `otylosc-wiek-wlaczenia` i `otylosc-wpisy-roznicowy`, dwie wersje wpisu w
 `karta-otylosc-dwie-wersje`; `tests/e2e/otylosc-ocena-od-dawki.spec.mjs` OD-16–OD-19 i `…-mobile.spec.mjs` ODM-14–ODM-16 (390 px). Zielone testy nie
+zastępują oceny klinicznej.
+
+## Leczenie otyłości — zdania obok oceny w Karcie i w „Postępach” (P-OTYLOSC-ZDANIA-OCENY, Z40, Z42, Z43, Z44 b, c, e, Z45, `vilda_auth_ui.js`, `obesity_response_criteria.js`, `vilda_postepy_doroslego*.js`, 2026-12-30)
+
+**Zmiana kliniczna: TAK**, w interpretacji. Tytuły ocen w Karcie, progi, terminy i dawki się nie zmieniają (wyjątek: dwa tytuły przy braku masy, ZO-9).
+W „Postępach” cykl bez Włączenia dostaje kryterium według wieku z pierwszego wpisu (Z43).
+**Status:** kierunek przyjęty przez właściciela 2026-12-30 („Przyjmuję wszystkie”); tabela niżej czeka na akceptację kliniczną.
+
+**Źródło.** ChPL w wersjach z P-OTYLOSC-OCENA-DAWKA (wyżej), pkt 4.1 i 4.2. Zdania o młodzieży i maksymalnej tolerowanej dawce pochodzą z danych
+`ObesityResponseCriteria`; nowych cytatów nie ma.
+
+**Populacja i jednostki.** Jak w P-OTYLOSC-OCENIA-LEKARZ. „Postępy” są dla dorosłych; reguły 5–7 dotyczą dorosłego, którego leczenie włączono przed 18. urodzinami.
+
+**Reguły.**
+
+1. Przerwa: „Leczenie przerwane we wpisach od DD.MM.RRRR.” (bez daty: „…we wpisie bez daty.”) dla każdego zapisu („0 mg”, „odstawiono”, „0 tabl.”), także
+   przy Mysimbie przed 16. tygodniem. Kafelek „Aktualna dawka” nie podaje wtedy częstości. Na wykresie nie ma dawki zastąpionej tego samego dnia przez „0 mg”.
+2. „ChPL nie zaleca u młodzieży dawek większych niż 2,4 mg na tydzień.” tylko, gdy przy ostatnim wpisie pacjent miał mniej niż 18 lat.
+3. Brakujący pomiar jest nazwany: masa ciała, wzrost albo oba. Gdy brakuje masy, Karta nie prosi o wzrost.
+4. Po Zakończeniu nie ma rad „Uzupełnij…” ani „Sprawdź lek…”.
+5. „Postępy” i kartka do dokumentacji: „Kryterium według wieku przy Włączeniu (17 l.).” i zmiana BMI także w %, gdy ChPL ocenia BMI. Poza wskazaniem (Mysimba,
+   Mounjaro): „Przy Włączeniu pacjent miał 17 l., poza wskazaniem ChPL w otyłości — kryterium nie podano.” Kartka dla pacjenta bez zmian.
+6. Przy niższej dawce zamiast „Ocena po 12 tyg. stosowania dawki 2,4 mg.” zdanie o maksymalnej tolerowanej dawce. Tak samo zamiast „12 tyg. liczy się od
+   powrotu do dawki…”, gdy dawkę zmniejszono i pacjent bierze niższą co najmniej 12 tygodni.
+7. Cykl bez Włączenia: „Postępy” biorą wiek z pierwszego wpisu cyklu, jak Karta. Włączenie bez wieku: jak dotąd wiek obecny.
+
+**Przypadki.** Dane fikcyjne, pierwszy wpis 05.01.2026. Obie kolumny z prawdziwej Karty i prawdziwych „Postępów” sprzed zmiany i po niej.
+
+| Nr | Wejście | Dotąd | Teraz |
+|---|---|---|---|
+| ZO-1 | Mysimba 40 l., „0 mg” 02.03 (8. tydz.) | „Obecnie 8. tydz. Próg…” | to samo i „Leczenie przerwane we wpisach od 02.03.2026.” |
+| ZO-2 | Saxenda 40 l., „0 mg”, „odstawiono” albo „0 tabl.” 01.06 | „Dawka 0 mg we wpisach od 01.06.2026.”; kafelek „0 mg, 1×/dobę” | „Leczenie przerwane we wpisach od 01.06.2026.”; kafelek „0 mg” |
+| ZO-3 | 04.05 „3,0 mg”, tego samego dnia „0 mg” | wykres: 3,0 i 0 mg | wykres: 0 mg |
+| ZO-4 | Wegovy od 17 l. 11 mies., 7,2 mg, na wizycie 18 l. 5 mies. | zdanie o dawkach u młodzieży | bez niego; przy 17 l. 11 mies. zostaje, od równych 18 lat znika |
+| ZO-5 | Mysimba, brak masy przy Włączeniu albo na wizycie | „brak metryki wiodącej (massPct). Uzupełnij…” | „Brakuje masy ciała przy Włączeniu albo na wizycie. Uzupełnij…”; po Zakończeniu bez „Uzupełnij…” |
+| ZO-6 | Mysimba 14 l., Zakończenie | „…niedostępna. Sprawdź lek w punktach terapii…” | „…niedostępna.” |
+| ZO-7 | Wegovy 14 l., ocena 27.07, 24.08 wzrost bez masy | „ostatniego ze wzrostem; nowsze wpisy nie mają wzrostu” | „ostatniego z masą i wzrostem; w nowszych brakuje jednego z nich”; kafelki: „bez masy ciała” |
+| ZO-8 | Wegovy 14 l., 1,7 mg 24 tyg., na wizycie wzrost bez masy | „ostatni wpis nie ma wzrostu”, „Poproś pacjenta o pomiar wzrostu” | „ostatni wpis nie ma masy ciała”, „Uzupełnij ostatni wpis” |
+| ZO-9 | Wegovy 14 l., wizyta oceny albo Włączenie: wzrost bez masy | „Potrzebny pomiar wzrostu do oceny ChPL” / „Potrzebny wzrost przy Włączeniu…” | „Potrzebna masa ciała do oceny ChPL” / „Potrzebna masa ciała przy Włączeniu…” |
+| ZO-10 | Saxenda od 17 l. 11 mies., 110 → 108 kg, 172 → 175 cm, „Postępy” | BMI −1,9 kg/m²; bez słowa o wieku | BMI −1,9 kg/m² (−5,2 %); „Kryterium według wieku przy Włączeniu (17 l.).”, na kartce do dokumentacji też samo kryterium |
+| ZO-11 | to samo od 18 l. | — | bez zmian |
+| ZO-12 | Wegovy od 17 l. 11 mies., 1,7 mg od 21 tyg., „Postępy” | „Ocena po 12 tyg. stosowania dawki 2,4 mg.” | „Jeśli niższa dawka jest maksymalną tolerowaną, ChPL każe ocenić leczenie po 12 tyg. jej stosowania — decyduje lekarz.” |
+| ZO-13 | Mysimba, Mounjaro od 17 l., „Postępy” | nic | „Przy Włączeniu pacjent miał 17 l., poza wskazaniem…” |
+| ZO-14 | Saxenda od 17 l. 11 mies., cykl bez Włączenia, na wizycie 18 l. | „Postępy”: próg 5% masy | 4% BMI, jak w Karcie; „Kryterium według wieku w pierwszym wpisie cyklu (17 l.).” |
+
+**Ograniczenia.**
+- Zdania pełnego okresu („Leczenie przerwano po pełnych 12 tyg.… Ostatnia dawka: 0 mg.”) zostają bez zmian.
+- Włączenie bez wieku: „Postępy” dalej biorą wiek obecny, a Karta nie dobiera kryterium (plan, Z43).
+- „Postępy” nie oceniają odpowiedzi; pokazują termin i kryterium.
+
+**Zapis i dane.** Nic nowego się nie zapisuje. Sejf, dziennik, eksport i synchronizacja bez zmian.
+
+**Testy** (dane fikcyjne, funkcje produkcyjne): `tests/unit/otylosc-zdania-oceny.test.mjs` (ZO-1–ZO-14); zmienione oczekiwania w `karta-ocena-od-dawki`,
+`otylosc-ocenia-lekarz`, `otylosc-saxenda-po-18`, `otylosc-wiek-wlaczenia` (WW-7) i w e2e `otylosc-ocena-od-dawki`, `otylosc-wzrost-etap-1`. Zielone testy nie
 zastępują oceny klinicznej.
 
 ## Leczenie otyłości — tabela wpisów, sprawdzenie wpisu i przydział do cyklu jako czyste funkcje (P-OTYLOSC-WPISY-FUNKCJE, `vilda_otylosc_wpisy.js`, 2026-12-24)

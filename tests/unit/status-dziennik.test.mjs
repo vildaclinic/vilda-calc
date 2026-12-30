@@ -197,6 +197,7 @@ const KOD = [
   fragment('function e(t,a,n){', 'function oe('),
   fragment('function et(ct){', 'var Wt="";'),
   fragment('function Sp_dataPL(', '/* KONIEC P-STATUS-DZIENNIK */'),
+  fragment('function Ob_zeroMg(', 'function Ob_przerwa('),
   fragment('function Ko_zapomnij(', 'function Ko_werdykt('),
 ].join('\n');
 

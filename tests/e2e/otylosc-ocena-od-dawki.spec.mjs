@@ -235,9 +235,9 @@ test.describe('przerwa w leczeniu („0 mg”)', () => {
       const zdanie = 'Osiągnięto −6,0% (masa ciała) po 28 tyg. od Włączenia · próg ChPL: redukcja początkowej masy ciała ≥5% po 12 tyg. stosowania dawki 3,0 mg/dobę — inaczej leczenie należy przerwać.';
       expect(o.tytul).toBe('Próg osiągnięty, leczenie przerwane — ocenia lekarz');
       expect(o.pigulka).toBe('⚖️ przerwa — ocenia lekarz');
-      expect(o.opis).toBe(`${zdanie} Dawka 0 mg we wpisach od 22.06.2026.`);
+      expect(o.opis).toBe(`${zdanie} Leczenie przerwane we wpisach od 22.06.2026.`);
       expect(o.linia).toBe(`⚖️${o.tytul}${zdanie}Szczegóły oceny`);
-      expect(o.dawka).toEqual(['Aktualna dawka', '0 mg', '1×/dobę · od 22.06.2026']);
+      expect(o.dawka).toEqual(['Aktualna dawka', '0 mg', 'od 22.06.2026']);
       const w = await wykresDawki(page), os = Math.max(...w.linia.map(([, y]) => y));
       expect(w.dawki).toEqual(['0,6 mg', '3 mg', '3 mg', '0 mg', '0 mg']);
       expect(w.linia.slice(-3).map(([, y]) => y), 'zero od pierwszego do ostatniego wpisu „0 mg”').toEqual([os, os, os]);
@@ -259,7 +259,7 @@ test.describe('przerwa w leczeniu („0 mg”)', () => {
       const o = await ocena(page);
       expect(o.tytul).toBe('Próg nieosiągnięty, leczenie przerwane — ocenia lekarz');
       expect(o.pigulka).toBe('⚖️ przerwa — ocenia lekarz');
-      expect(o.opis).toMatch(/^Osiągnięto −3,0% \(masa ciała\) po 36 tyg\. · próg ChPL: .*\. Dawka 0 mg we wpisach od 22\.06\.2026\.$/);
+      expect(o.opis).toMatch(/^Osiągnięto −3,0% \(masa ciała\) po 36 tyg\. · próg ChPL: .*\. Leczenie przerwane we wpisach od 22\.06\.2026\.$/);
       for (const tekst of [o.tytul, o.pigulka]) expect(tekst).not.toMatch(ZALECENIE);
       expect(o.dawka.slice(0, 2)).toEqual(['Aktualna dawka', '0 tabl.']);
       expect(o.dawka[2]).toContain('od 22.06.2026');
@@ -333,7 +333,7 @@ test.describe('„ocenia lekarz” w miejscach, w których Karta nie ma podstaw 
     const o = await ocena(page);
     expect(o.tytul).toBe('Próg nieosiągnięty, leczenie przerwane — ocenia lekarz');
     expect(o.pigulka).toBe('⚖️ przerwa — ocenia lekarz');
-    expect(o.opis).toContain('Dawka 0 mg we wpisach od 20.07.2026.');
+    expect(o.opis).toContain('Leczenie przerwane we wpisach od 20.07.2026.');
   });
   test('OD-19: brak płci w kartotece — bez bmiSDS, z prośbą o płeć', async ({ page }) => {
     await otworz(page);
