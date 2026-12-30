@@ -2,9 +2,12 @@
 .contact-page .main-content {
   min-width: 0;
 }
+.contact-page:is(.dark-bg-level-1, .dark-bg-level-2) .main-content {
+  background-color: var(--appearance-page-background) !important;
+}
 .contact-page .contact-shell.container {
-  --contact-ink: #10313f;
-  --contact-sub: #4c6571;
+  --contact-ink: var(--hc-text, #10313f);
+  --contact-sub: var(--hc-muted, #4c6571);
   --contact-teal: #007b7d;
   --contact-teal2: #00666a;
   --contact-border: #d4e5e8;
@@ -323,6 +326,18 @@ html.vilda-dokument .contact-page .contact-shell.container {
   border: var(--border-hairline) solid var(--contact-border);
   border-radius: var(--radius-20);
   overflow: hidden;
+}
+.contact-page:is(.glass-level-1, .glass-level-2, .glass-level-3, .glass-level-4) .contact-shell .group {
+  background: linear-gradient(var(--lg-surface-light), var(--lg-surface-light)), #f7fbfb;
+  box-shadow: var(--lg-shadow);
+}
+.contact-page:is(.high-contrast-level-1, .high-contrast-level-2, .high-contrast-level-3) .contact-shell.container {
+  --contact-border: var(--hc-border);
+  --contact-line: var(--hc-border);
+  --contact-teal: var(--contact-teal2);
+}
+.contact-page:is(.high-contrast-level-1, .high-contrast-level-2, .high-contrast-level-3) .contact-shell :is(.contact-hero, dialog) {
+  border-color: var(--contact-border);
 }
 .contact-shell .group :is(button, summary):focus-visible {
   outline-offset: -4px;
