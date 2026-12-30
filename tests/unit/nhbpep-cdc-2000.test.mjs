@@ -36,6 +36,25 @@ const CDC = [
   [2, 180.5, 0.895569834, 161.8979913, 0.040083845, 149.7416255, 151.2611287, 153.6039864, 157.5271178, 161.8979913, 166.281224, 170.236624, 172.6083849, 174.1505102],
   [2, 216.5, 1.047571238, 163.1307866, 0.039687311, 150.9318778, 152.464695, 154.8235077, 158.7611821, 163.1307866, 167.4948296, 171.4179802, 173.7637802, 175.2864101],
 ];
+// Wiersze pliku https://www.cdc.gov/growthcharts/data/zscore/lenageinf.csv (długość ciała mierzona na leżąco), te same kolumny.
+const CDC_DLUGOSC = [
+  [1, 11.5, -0.902800887, 74.92129717, 0.038615501, 69.83200143, 70.43397431, 71.38045547, 73.01711846, 74.92129717, 76.92224328, 78.81201697, 79.98578218, 80.76602067],
+  [1, 12.5, -0.753908107, 76.11837536, 0.038703461, 70.91087824, 71.52941204, 72.50054958, 74.17581483, 76.11837536, 78.15195849, 80.06520155, 81.24990316, 82.03585474],
+  [1, 15.5, -0.291974772, 79.4273405, 0.039063356, 73.8583906, 74.5287119, 75.57634333, 77.36973004, 79.4273405, 81.55620169, 83.53567593, 84.75006241, 85.55094704],
+  [1, 18.5, 0.165304169, 82.40543643, 0.039494365, 76.47095628, 77.19523002, 78.32168023, 80.23453383, 82.40543643, 84.62514968, 86.66541349, 87.90595157, 88.71949558],
+  [1, 21.5, 0.600544631, 85.13269658, 0.039946388, 78.83308172, 79.61270882, 80.81918694, 82.85129371, 85.13269658, 87.43878685, 89.53533266, 90.79950901, 91.62428129],
+  [1, 22.5, 0.739438953, 85.9956488, 0.040097181, 79.57484556, 80.37315285, 81.6064575, 83.67811296, 85.9956488, 88.32957471, 90.44401549, 91.71563468, 92.54392389],
+  [1, 23.5, 0.875000447, 86.8381751, 0.04024706, 80.29655659, 81.11363482, 82.37380806, 84.48487091, 86.8381751, 89.19947894, 91.33142741, 92.6103075, 93.44202663],
+  [1, 24.5, 1.00720807, 87.66160934, 0.040395626, 80.9995873, 81.83551818, 83.12258949, 85.27290404, 87.66160934, 90.04984549, 92.19893497, 93.48490873, 94.31998042],
+  [2, 11.5, 1.532852892, 73.1850104, 0.03929642, 67.66371146, 68.36924855, 69.44813905, 71.23128342, 73.1850104, 75.11132946, 76.82282345, 77.83742285, 78.49256622],
+  [2, 12.5, 1.51550947, 74.39564379, 0.039369875, 68.77612694, 69.49379917, 70.5914881, 72.40632639, 74.39564379, 76.35790617, 78.10201973, 79.13625191, 79.80418693],
+  [2, 15.5, 1.426006009, 77.75700986, 0.039674542, 71.85807481, 72.60914323, 73.75923909, 75.66416403, 77.75700986, 79.82612621, 81.66903345, 82.76350174, 83.47098066],
+  [2, 18.5, 1.307609654, 80.79851532, 0.040048084, 74.63907612, 75.42012252, 76.61796557, 78.60677999, 80.79851532, 82.9721104, 84.91352766, 86.06887316, 86.81662924],
+  [2, 21.5, 1.179594365, 83.59532461, 0.040449904, 77.19055854, 77.9991046, 79.24119737, 81.30892951, 83.59532461, 85.87054197, 87.9090764, 89.12499925, 89.91305149],
+  [2, 22.5, 1.136564448, 84.48233206, 0.040586283, 77.99868072, 78.81595272, 80.07215803, 82.16524937, 84.48233206, 86.79076712, 88.8612716, 90.09723454, 90.89865612],
+  [2, 23.5, 1.093731947, 85.34923624, 0.040723015, 78.78800783, 79.61381456, 80.88385147, 83.00187362, 85.34923624, 87.69056226, 89.79281852, 91.04872752, 91.86347264],
+  [2, 24.5, 1.051272912, 86.1973169, 0.040859727, 79.55974326, 80.39390918, 81.67751732, 83.82006698, 86.1973169, 88.57120953, 90.70499153, 91.98074369, 92.80875921],
+];
 const CENTYLE_Z = [-1.880794, -1.644854, -1.281552, -0.674490, 0, 0.674490, 1.281552, 1.644854, 1.880794];
 const plec = (sex) => (sex === 1 ? 'M' : 'F');
 
@@ -104,9 +123,56 @@ describe('Tablica CDC 2000 stature-for-age', () => {
   });
 
   it('poza zakresem i przy złych danych nie ma wyniku, nigdy z = 0', () => {
-    for (const p of [['M', 23.99, 86], ['M', 216.01, 176], ['X', 120, 138], [undefined, 120, 138], ['M', NaN, 138], ['M', null, 138],
+    for (const p of [['M', 11.99, 75], ['F', 6, 66], ['M', 216.01, 176], ['X', 120, 138], [undefined, 120, 138], ['M', NaN, 138], ['M', null, 138],
       ['M', 120, 0], ['M', 120, -5], ['M', 120, null], ['M', 120, NaN], ['M', 120, Infinity]]) {
       expect(api.heightSdsCdc2000(...p), JSON.stringify(p)).toBeNull();
+    }
+  });
+});
+
+describe('Tablica CDC 2000 length-for-age (12-24 mies.)', () => {
+  const lms = (tablica, sex, wiek) => {
+    const w = tablica.filter((r) => r[0] === sex), b = w.findIndex((r) => r[1] >= wiek), [a, c] = [w[b - 1] ?? w[b], w[b]];
+    const t = a === c ? 0 : (wiek - a[1]) / (c[1] - a[1]);
+    return [2, 3, 4].map((k) => a[k] + t * (c[k] - a[k]));
+  };
+  const sds = ([L, M, S], h) => ((h / M) ** L - 1) / (L * S);
+
+  it('odtwarza centyle P3-P97 z pliku CDC dla obu płci', () => {
+    for (const [sex, wiek, , , , ...centyle] of CDC_DLUGOSC) {
+      if (wiek < 12 || wiek >= 24) continue;
+      centyle.forEach((dlugosc, i) => {
+        expect(api.heightSdsCdc2000(plec(sex), wiek, dlugosc), `${plec(sex)} ${wiek} mies.`).toBeCloseTo(CENTYLE_Z[i], 5);
+      });
+    }
+  });
+
+  it('każda liczba L, M, S jest równa liczbie z pliku CDC (skrót 28 wierszy, 11,5-24,5 mies.)', () => {
+    const od = BP.indexOf('const CDC_2000_LENGTH');
+    expect(od).toBeGreaterThan(-1);
+    const T = new Function(`${BP.slice(od, BP.indexOf('\n};', od) + 3)}return CDC_2000_LENGTH;`)();
+    const wiersze = ['M', 'F'].flatMap((p) => T[p].L.map((L, i) => [L, T[p].M[i], T[p].S[i]]));
+    expect(wiersze).toHaveLength(28);
+    for (const [sex, wiek, L, M, S] of CDC_DLUGOSC) expect(wiersze[(sex - 1) * 14 + wiek - 11.5]).toEqual([L, M, S]);
+    expect(createHash('sha256').update(JSON.stringify(wiersze)).digest('hex')).toBe('adc14fd0c1f5b031007ba05f8496cc8469512d7a5d1e245a01563ac182c21043');
+  });
+
+  it('granica 12 mies.: poniżej brak wyniku, od 12 mies. średnia sąsiednich węzłów tablicy długości', () => {
+    for (const [sex, h] of [[1, 75], [2, 73]]) {
+      expect(api.heightSdsCdc2000(plec(sex), 11.999, h)).toBeNull();
+      expect(api.heightSdsCdc2000(plec(sex), 12, h)).toBeCloseTo(sds(lms(CDC_DLUGOSC, sex, 12), h), 9);
+    }
+  });
+
+  it('granica 24 mies.: przed nią tablica długości, od niej wzrostu; skok równa się różnicy tablic CDC', () => {
+    for (const [sex, h] of [[1, 86], [1, 80], [2, 85], [2, 92]]) {
+      const przed = api.heightSdsCdc2000(plec(sex), 23.99, h), po = api.heightSdsCdc2000(plec(sex), 24, h);
+      const [dlugosc, wzrost] = [sds(lms(CDC_DLUGOSC, sex, 23.99), h), sds(lms(CDC, sex, 24), h)];
+      expect(przed).toBeCloseTo(dlugosc, 9);
+      expect(po).toBeCloseTo(wzrost, 9);
+      expect(po - przed).toBeCloseTo(wzrost - dlugosc, 9);
+      expect(po - przed).toBeGreaterThan(0.1); // długość na leżąco jest o ok. 0,8 cm większa niż wzrost na stojąco
+      expect(po - przed).toBeLessThan(0.35);
     }
   });
 });
@@ -181,11 +247,11 @@ describe('Moduł nadciśnienia: progi NHBPEP z tego samego SDS CDC', () => {
     expect(m.Re(2.5, 'F', m.Zht(dane)).sbp95).toBeLessThan(m.Re(2.5, 'F', 1.6).sbp95);
   });
 
-  it('bez modułu ciśnienia albo poza zakresem CDC nie ma SDS, więc nie ma progów z innej siatki', () => {
+  it('bez modułu ciśnienia albo poza zakresem 1-18 lat nie ma SDS, więc nie ma progów z innej siatki', () => {
     const dane = { sex: 'F', ageYears: 10, heightCm: 132 };
     for (const w of [undefined, {}, { bpModuleApi: {} }]) expect(modul(w).Zht(dane)).toBeNull();
     const m = modul({ bpModuleApi: api });
-    for (const zle of [{ ...dane, ageYears: 1.5 }, { ...dane, ageYears: null }, { ...dane, heightCm: null }, { ...dane, sex: null }]) expect(m.Zht(zle)).toBeNull();
+    for (const zle of [{ ...dane, ageYears: 0.9 }, { ...dane, ageYears: null }, { ...dane, heightCm: null }, { ...dane, sex: null }]) expect(m.Zht(zle)).toBeNull();
   });
 });
 
@@ -220,10 +286,25 @@ describe('Moduł nadciśnienia: to, co widzi użytkownik', () => {
     }
   });
 
-  it('poniżej 2 lat moduł mówi, że nie ma centyla, oceny ani zaleceń, i nie każe sprawdzać poprawnych danych', () => {
-    for (const dziecko of [{ age: 1, ageMonths: 6, height: 80 }, { age: 1, ageMonths: 11, height: 85 }]) {
+  // Progi i centyle policzył osobny program (Python) z pliku lenageinf.csv i współczynników tego modułu.
+  it.each([
+    ['chłopiec 1 rok 6 mies., 80 cm, 125/80', { age: 1, ageMonths: 6, height: 80 }, 'Nadciśnienie (II stopień)', 'P90≈102, P95≈106, P99≈112 mm Hg'],
+    ['dziewczynka 1 rok 6 mies., 76 cm, 118/70', { age: 1, ageMonths: 6, height: 76, sex: 'F', sbp: 118, dbp: 70 }, 'Nadciśnienie (I stopień)', 'P90≈110, P95≈114, P99≈120 mm Hg'],
+    ['chłopiec 1 rok, 76 cm, 100/58', { age: 1, height: 76, sbp: 100, dbp: 58 }, 'Prawidłowe (<90. centyl)', 'P90≈102, P95≈105, P99≈112 mm Hg'],
+    ['chłopiec 1 rok 11 mies., 85 cm, 125/80', { age: 1, ageMonths: 11, height: 85 }, 'Nadciśnienie (II stopień)', 'P90≈104, P95≈107, P99≈114 mm Hg'],
+  ])('od 1 roku do 2 lat jest centyl, ocena i zalecenia: %s', (_opis, dziecko, ocena, progi) => {
+    const tekst = zalecenia(dziecko);
+    expect(tekst).toContain(`mm Hg → ${ocena}`);
+    expect(tekst).toContain(progi);
+    expect(tekst).toMatch(/SBP ~\d+\. centyl/);
+    expect(tekst).toContain('Szybka ścieżka kliniczna');
+    expect(tekst).not.toContain('Nie policzono SDS');
+  });
+
+  it('poniżej 1 roku moduł mówi, że nie ma centyla, oceny ani zaleceń, i nie każe sprawdzać poprawnych danych', () => {
+    for (const dziecko of [{ age: 0, ageMonths: 11, height: 75 }, { age: 0, ageMonths: 6, height: 68 }]) {
       const tekst = zalecenia(dziecko);
-      expect(tekst).toContain('siatki zaczynają się od 2 lat');
+      expect(tekst).toContain('normy ciśnienia zaczynają się od 1. roku życia');
       expect(tekst).toContain('125/80 mm Hg — bez centyli moduł nie podaje oceny (np. stopnia nadciśnienia) ani zaleceń.');
       expect(tekst).toContain('konsultację pediatryczną');
       expect(tekst.toLowerCase()).not.toContain('sprawdź');
@@ -232,10 +313,10 @@ describe('Moduł nadciśnienia: to, co widzi użytkownik', () => {
     }
   });
 
-  it('przy braku wzrostu lub płci od 2 lat prosi o sprawdzenie danych', () => {
-    for (const dziecko of [{ age: 10, height: '' }, { age: 2, ageMonths: 6, height: 90, sex: '' }]) {
+  it('przy braku wzrostu lub płci od 1 roku prosi o sprawdzenie danych', () => {
+    for (const dziecko of [{ age: 10, height: '' }, { age: 1, ageMonths: 6, height: '' }, { age: 2, ageMonths: 6, height: 90, sex: '' }]) {
       const tekst = zalecenia(dziecko);
-      expect(tekst).toContain('(sprawdź płeć, wiek i wzrost; siatki obejmują wiek 2–18 lat)');
+      expect(tekst).toContain('(sprawdź płeć, wiek i wzrost; normy obejmują wiek 1–18 lat)');
       expect(tekst).toContain('Dla pediatrii potrzebne są: płeć, wiek i wzrost');
       expect(tekst).not.toContain('Szybka ścieżka');
     }

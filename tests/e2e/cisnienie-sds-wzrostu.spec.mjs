@@ -141,12 +141,15 @@ test('zespół Downa: Start i DocPro liczą ciśnienie z CDC 2000, a hSDS karty 
   await expect(wynik).toContainText(`hSDS ${zemel}`);
 });
 
-// Poniżej 3 lat moduł ciśnienia nie ma norm i progi liczy sam moduł nadciśnienia.
-for (const [opis, user, centyl] of [
-  ['2 lata 6 mies.: progi z SDS CDC, takie same jak bez rozpoznania', { age: 2, ageMonths: 6, height: 84, weight: 12, dobISO: '2024-05-24' }, true],
-  ['1 rok 6 mies.: poza siatkami CDC, jawny brak centyla, oceny i zaleceń', { age: 1, ageMonths: 6, height: 76, weight: 10, dobISO: '2025-05-24' }, false],
+// Poniżej 3 lat moduł ciśnienia nie ma norm i progi liczy sam moduł nadciśnienia. SDS wzrostu: od 1 roku do 2 lat z tablicy
+// długości ciała CDC 2000, od 2 lat z tablicy wzrostu. Oczekiwane wiersze policzył osobny program (Python) z plików CDC.
+for (const [opis, user, wiersz] of [
+  ['1 rok 6 mies.', { age: 1, ageMonths: 6, height: 76, weight: 10, dobISO: '2025-05-24' }, 'SBP ~58. centyl (P90≈110, P95≈114, P99≈120 mm Hg).'],
+  ['1 rok 11 mies.', { age: 1, ageMonths: 11, height: 80, weight: 11, dobISO: '2024-12-24' }, 'SBP ~62. centyl (P90≈109, P95≈113, P99≈120 mm Hg).'],
+  ['2 lata', { age: 2, ageMonths: 0, height: 81, weight: 11, dobISO: '2024-11-24' }, 'SBP ~61. centyl (P90≈110, P95≈113, P99≈120 mm Hg).'],
+  ['2 lata 6 mies.', { age: 2, ageMonths: 6, height: 84, weight: 12, dobISO: '2024-05-24' }, 'SBP ~66. centyl (P90≈108, P95≈112, P99≈118 mm Hg).'],
 ]) {
-  test(`„Leczenie nadciśnienia”, zespół Downa, ${opis}`, async ({ page }) => {
+  test(`„Leczenie nadciśnienia”, zespół Downa, ${opis}: progi z SDS CDC, takie same jak bez rozpoznania`, async ({ page }) => {
     await bezSieci(page);
     const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true },
       { a: pacjentka('Celina-Down', DOWN, user), b: pacjentka('Dorota-Bez', null, user) });
@@ -154,22 +157,34 @@ for (const [opis, user, centyl] of [
     const otworz = await docproNadcisnienie(page, '100', '58');
     await expect.poll(() => populacja(page)).toBe('DS');
     const wynik = await otworz();
-    if (!centyl) {
-      await expect(wynik).toContainText('Nie policzono SDS wzrostu według siatek CDC 2000');
-      await expect(wynik).toContainText('bez centyli moduł nie podaje oceny (np. stopnia nadciśnienia) ani zaleceń');
-      await expect(wynik).toContainText('hSDS');
-      await expect(wynik).not.toContainText('sprawdź');
-      await expect(wynik).not.toContainText('Szybka ścieżka');
-      await expect(wynik).not.toContainText('SBP ~');
-      return;
-    }
-    const wiersz = wynik.locator('li').filter({ hasText: /^SBP ~/ }), dane = wynik.locator('li').filter({ hasText: 'hSDS' });
-    const [zDown, kartaDown] = [await wiersz.textContent(), await dane.textContent()];
+    const sbp = wynik.locator('li').filter({ hasText: /^SBP ~/ }), dane = wynik.locator('li').filter({ hasText: 'hSDS' });
+    await expect(sbp).toHaveText(wiersz);
+    await expect(wynik).toContainText('Prawidłowe (<90. centyl)');
+    await expect(wynik).toContainText('Szybka ścieżka');
+    await expect(wynik).not.toContainText('Nie policzono SDS');
+    const kartaDown = await dane.textContent();
     // Ta sama strona bez rozpoznania: hSDS karty zmienia siatkę, progi ciśnienia zostają.
     await page.evaluate(() => { window.VildaPopulacjaPacjenta = () => 'OGOLNA'; });
     await page.locator('#htnSbp').fill('99');
     await page.locator('#htnSbp').fill('100');
     await expect(dane).not.toHaveText(kartaDown);
-    await expect(wiersz).toHaveText(zDown);
+    await expect(sbp).toHaveText(wiersz);
+  });
+}
+
+for (const [opis, user, teksty, brak] of [
+  ['chłopiec 1 rok 6 mies.: centyl, ocena i zalecenia', { sex: 'M', age: 1, ageMonths: 6, height: 80, weight: 11, dobISO: '2025-05-24' },
+    ['SBP ~100. centyl (P90≈102, P95≈106, P99≈112 mm Hg).', 'Nadciśnienie (II stopień)', 'Szybka ścieżka'], 'Nie policzono SDS'],
+  ['chłopiec 11 mies.: jawny brak centyla, oceny i zaleceń', { sex: 'M', age: 0, ageMonths: 11, height: 75, weight: 9.5, dobISO: '2025-12-24' },
+    ['normy ciśnienia zaczynają się od 1. roku życia', 'bez centyli moduł nie podaje oceny (np. stopnia nadciśnienia) ani zaleceń'], 'Szybka ścieżka'],
+]) {
+  test(`„Leczenie nadciśnienia”, bez rozpoznania, ${opis}`, async ({ page }) => {
+    await bezSieci(page);
+    const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true },
+      { a: pacjentka('Edward-Bez', null, user), b: pacjentka('Filip-Bez', null, user) });
+    await loadPatient(frame, ids.a, 'restore');
+    const wynik = await (await docproNadcisnienie(page, '125', '80'))();
+    for (const tekst of teksty) await expect(wynik).toContainText(tekst);
+    await expect(wynik).not.toContainText(brak);
   });
 }

@@ -7681,7 +7681,9 @@ Reguły i przypadki: `docs/clinical/ALGORITHMS.md`, wpis P-KARTA-POPULACJA. Zmia
   czytelnych `populacja` (`Kw_policz`, `Sp_kafelki`, `Kg_zapiszKontekst`); siatka niesie ją w `_vildaScale.populacja`, z której czytają dymek i panel porównania.
   Funkcja bez `'DS'` albo `'OGOLNA'` nie zwraca wyniku. Nowe wywołanie silnika w Karcie musi podać tę wartość.
 - `app.js`: ostatni, nieobowiązkowy argument `population` w `getChildLMS`, `calcPercentileStats`, `getLMS` i `vildaWiekPomiaruMies` (dokładny wiek przycinają
-  granice siatek tej populacji); `bp_module.js`: pole `populacja` w `computePediatricBp`; `advanced_growth_kowd.js`: pole `populacja` w profilu KOWD.
+  granice siatek tej populacji); `bp_module.js`: pole `populacja` w `computePediatricBp`
+  (usunięte w P-RR-CDC: normy ciśnienia nie zależą już od populacji);
+  `advanced_growth_kowd.js`: pole `populacja` w profilu KOWD.
   Bez niego funkcje pytają pacjenta strony, jak dotąd.
 - `vilda_patient_summary_copy.js`, `vilda_growth_prediction_validation_model.js` i adapter walidacji: opcja `populacja`; podana jako null oznacza „nieznana”, czyli bez wyniku.
 - `vilda_ds_source.js`: `populacjaZSejfu(vault, patientId, wizyta)` dla list pacjentów i `zrodloZaznaczenia()` (`'wizyta'` albo `'kartoteka'`), które wchodzi do klucza

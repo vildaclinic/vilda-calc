@@ -1,7 +1,7 @@
 (function(){function Y(t,n,e){if(!t)return!1;const i=n==null?"":String(n);try{return typeof window<"u"&&window.VildaHtml&&typeof window.VildaHtml.setTrustedHtml=="function"?window.VildaHtml.setTrustedHtml(t,i,{context:e||"bp-module"}):(t.textContent=i,!0)}catch(a){return typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("bp_module.js",a,{helper:"bpSetTrustedHtml",context:e||""}),!1}}const w=1.281552,Z=1.644854,W=2.326348;function J(t){const n=.31938153,e=-.356563782,i=1.781477937,a=-1.821255978,o=1.330274429,l=1/(1+.2316419*Math.abs(t)),c=((((o*l+a)*l+i)*l+e)*l+n)*l,u=1-Math.exp(-.5*t*t)/Math.sqrt(2*Math.PI)*c;return t>=0?u:1-u}const ne={SBP:{alpha:102.19768,beta1:1.82416,beta2:.12776,beta3:.00249,beta4:-.00135,gamma1:2.73157,gamma2:-.19618,gamma3:-.04659,gamma4:.00947,sigma:10.7128},DBP:{alpha:61.01217,beta1:.68314,beta2:-.09835,beta3:.01711,beta4:45e-5,gamma1:1.46993,gamma2:-.07849,gamma3:-.03144,gamma4:.00967,sigma:11.6032}},oe={SBP:{alpha:102.01027,beta1:1.94397,beta2:.00598,beta3:-.00789,beta4:-59e-5,gamma1:2.03526,gamma2:.02534,gamma3:-.01884,gamma4:.00121,sigma:10.4855},DBP:{alpha:60.5051,beta1:1.01301,beta2:.01157,beta3:.00424,beta4:-.00137,gamma1:1.16641,gamma2:.12795,gamma3:-.03869,gamma4:-79e-5,sigma:10.9573}},ie=[1,5,10,25,50,75,90,95,99],ae={7:{SBP:{1:83,5:88,10:91,25:96,50:101,75:107,90:113,95:117,99:124},DBP:{1:43,5:47,10:50,25:54,50:59,75:64,90:68,95:71,99:77}},8:{SBP:{1:84,5:89,10:92,25:97,50:102,75:108,90:114,95:118,99:125},DBP:{1:44,5:48,10:50,25:55,50:59,75:64,90:69,95:72,99:78}},9:{SBP:{1:85,5:90,10:93,25:98,50:103,75:110,90:116,95:119,99:126},DBP:{1:44,5:49,10:51,25:55,50:60,75:65,90:70,95:73,99:78}},10:{SBP:{1:85,5:91,10:94,25:99,50:105,75:111,90:117,95:121,99:128},DBP:{1:44,5:49,10:51,25:56,50:61,75:66,90:70,95:73,99:79}},11:{SBP:{1:86,5:92,10:95,25:100,50:106,75:112,90:118,95:122,99:129},DBP:{1:45,5:49,10:52,25:56,50:61,75:66,90:71,95:74,99:79}},12:{SBP:{1:87,5:93,10:96,25:101,50:107,75:114,90:120,95:124,99:132},DBP:{1:45,5:50,10:52,25:56,50:61,75:66,90:71,95:74,99:80}},13:{SBP:{1:89,5:95,10:98,25:104,50:110,75:117,90:123,95:127,99:135},DBP:{1:46,5:50,10:53,25:57,50:62,75:67,90:72,95:75,99:81}},14:{SBP:{1:92,5:98,10:101,25:107,50:113,75:120,90:127,95:131,99:139},DBP:{1:46,5:51,10:53,25:58,50:63,75:68,90:73,95:76,99:82}},15:{SBP:{1:94,5:100,10:104,25:110,50:117,75:124,90:131,95:135,99:144},DBP:{1:47,5:52,10:55,25:59,50:64,75:69,90:74,95:77,99:83}},16:{SBP:{1:95,5:102,10:105,25:111,50:118,75:126,90:133,95:138,99:147},DBP:{1:48,5:53,10:55,25:60,50:65,75:71,90:76,95:79,99:85}},17:{SBP:{1:96,5:103,10:106,25:112,50:120,75:127,90:135,95:139,99:148},DBP:{1:49,5:53,10:56,25:60,50:66,75:71,90:76,95:79,99:85}},18:{SBP:{1:97,5:103,10:107,25:113,50:121,75:128,90:136,95:140,99:150},DBP:{1:49,5:54,10:56,25:61,50:66,75:72,90:77,95:80,99:86}}},se={7:{SBP:{1:82,5:87,10:90,25:95,50:101,75:107,90:113,95:117,99:125},DBP:{1:43,5:48,10:50,25:55,50:60,75:65,90:69,95:72,99:78}},8:{SBP:{1:83,5:88,10:91,25:96,50:102,75:109,90:115,95:119,99:126},DBP:{1:44,5:48,10:51,25:55,50:60,75:65,90:70,95:73,99:78}},9:{SBP:{1:84,5:90,10:93,25:98,50:104,75:110,90:116,95:120,99:128},DBP:{1:44,5:49,10:51,25:56,50:61,75:66,90:71,95:73,99:79}},10:{SBP:{1:86,5:91,10:94,25:99,50:105,75:112,90:118,95:122,99:130},DBP:{1:45,5:50,10:52,25:56,50:61,75:66,90:71,95:74,99:79}},11:{SBP:{1:87,5:93,10:96,25:101,50:107,75:114,90:120,95:124,99:132},DBP:{1:46,5:50,10:53,25:57,50:62,75:67,90:72,95:75,99:80}},12:{SBP:{1:89,5:94,10:97,25:103,50:109,75:116,90:122,95:127,99:135},DBP:{1:46,5:51,10:54,25:58,50:63,75:68,90:73,95:75,99:81}},13:{SBP:{1:90,5:96,10:99,25:104,50:111,75:118,90:125,95:129,99:137},DBP:{1:47,5:52,10:54,25:59,50:64,75:69,90:73,95:76,99:82}},14:{SBP:{1:91,5:97,10:100,25:106,50:112,75:119,90:126,95:130,99:139},DBP:{1:48,5:53,10:55,25:59,50:64,75:69,90:74,95:77,99:82}},15:{SBP:{1:92,5:97,10:101,25:106,50:113,75:120,90:127,95:131,99:139},DBP:{1:48,5:53,10:56,25:60,50:65,75:70,90:74,95:77,99:83}},16:{SBP:{1:92,5:98,10:101,25:106,50:113,75:120,90:127,95:131,99:139},DBP:{1:49,5:53,10:56,25:60,50:65,75:70,90:74,95:77,99:83}},17:{SBP:{1:92,5:97,10:101,25:106,50:113,75:120,90:127,95:131,99:139},DBP:{1:49,5:54,10:56,25:60,50:65,75:70,90:75,95:77,99:83}},18:{SBP:{1:92,5:97,10:100,25:106,50:112,75:119,90:126,95:130,99:139},DBP:{1:50,5:54,10:57,25:61,50:65,75:70,90:75,95:78,99:83}}};function le(t,n){const e=Object.keys(t).map(b=>parseFloat(b)).sort((b,g)=>b-g),i=e[0],a=e[e.length-1];let o=Math.floor(n),s=Math.ceil(n);n<=i&&(o=s=i),n>=a&&(o=s=a),(!t[String(o)]||!t[String(s)])&&(o=s=e[0]);const l=t[String(o)],c=t[String(s)];if(o===s)return JSON.parse(JSON.stringify(l));const r=(n-o)/(s-o),u={SBP:{},DBP:{}};return ie.forEach(b=>{const g=String(b),S=l.SBP[g],F=c.SBP[g];u.SBP[g]=S+(F-S)*r;const E=l.DBP[g],O=c.DBP[g];u.DBP[g]=E+(O-E)*r}),u}function K(t,n,e){if(t<=e[0])return n[0];if(t>=e[e.length-1])return n[e.length-1];for(let i=1;i<e.length;i++)if(t<=e[i]){const a=e[i-1],o=e[i],s=n[i-1],l=n[i],c=(t-a)/(o-a);return s+c*(l-s)}return n[0]}const ue={normal:"Prawid\u0142owe ci\u015Bnienie \u2013 skurczowe i rozkurczowe BP poni\u017Cej 90. centyla dla wieku, p\u0142ci i wzrostu.",high:"Wysokie prawid\u0142owe (pre\u2011nadci\u015Bnienie) \u2013 warto\u015Bci od 90. do poni\u017Cej 95. centyla lub \u2265\xA0120/80\xA0mm\xA0Hg u nastolatk\xF3w.",stage1:"Nadci\u015Bnienie I\xA0stopnia \u2013 warto\u015Bci skurczowego lub rozkurczowego BP w zakresie 95.\u201399. centyla plus 5\xA0mm\xA0Hg.",stage2:"Nadci\u015Bnienie II\xA0stopnia \u2013 warto\u015Bci przekraczaj\u0105ce 99. centyl plus wi\u0119cej ni\u017C 5\xA0mm\xA0Hg."},be='<p class="source-note">\u0179r\xF3d\u0142o: Wytyczne Europejskiego Towarzystwa Nadci\u015Bnienia T\u0119tniczego (ESH)</p>';function me(t,a){const n=t.population==="hospital"?"Bonafide et al. 2013":"Fleming et al. 2011";let i="\u0179r\xF3d\u0142o: "+n;a&&a.temperatureApplied&&t.temperature!==void 0&&t.temperature!==null&&(i+="; wynik skorygowano o temperatur\u0119 (Daymont et al. 2015; Davies i Maconochie 2009)");a&&a.temperatureIgnoredForHospital&&(i+=". Korekt temperatury nie stosuje si\u0119 do norm szpitalnych \u2014 dane Bonafide et al. pochodz\u0105 od dzieci hospitalizowanych, w tym gor\u0105czkuj\u0105cych.");let s='<p class="source-note">'+i+"</p>";return a&&a.temperatureApplied===!1&&!a.temperatureIgnoredForHospital&&t.temperature!==void 0&&t.temperature!==null&&(s+='<p class="source-note">Korekta temperaturowa (Daymont et al. 2015; Davies i Maconochie 2009) jest stosowana od 36 \xB0C \u2014 podanej temperatury nie uwzgl\u0119dniono w wyniku.</p>'),s}function bpHrTone(el,sev){sev==="warning"?(el.classList.add("rr-warning"),applyPulse(el,"warning")):sev==="danger"&&(el.classList.add("rr-danger"),applyPulse(el,"danger"))}function U(t,n,e){const i=t-10,a=n,o=i*i,s=o*i,l=s*i,c=a*a,r=c*a,u=r*a;return e.alpha+e.beta1*i+e.beta2*o+e.beta3*s+e.beta4*l+e.gamma1*a+e.gamma2*c+e.gamma3*r+e.gamma4*u}function q(t,n,e){return!t||!e||!isFinite(t)||!isFinite(n)||!isFinite(e)?NaN:(t-n)/e}
 /* P-RR-CDC (decyzja wlasciciela 2026-12-30): Zht do wielomianu NHBPEP (Fourth Report, Appendix B, krok 1) pochodzi z siatek
-   CDC 2000 stature-for-age, dla ktorych model powstal. Nie zalezy od siatki oceny wzrastania ani od populacji pacjenta.
-   Jedyne miejsce tablicy i wzoru; inne moduly biora wynik z window.bpModuleApi.heightSdsCdc2000.
+   CDC 2000, dla ktorych model powstal: ponizej 24 mies. dlugosc ciala (CDC_2000_LENGTH), od 24 mies. wzrost. Nie zalezy od siatki oceny wzrastania ani od populacji pacjenta.
+   Jedyne miejsce tablic i wzoru; inne moduly biora wynik z window.bpModuleApi.heightSdsCdc2000.
    Zrodlo liczb, bez zaokraglen: https://www.cdc.gov/growthcharts/data/zscore/statage.csv.
    Wezly wieku (mies.): 24, 24.5, 25.5, ..., 216.5. M: chlopcy (Sex 1), F: dziewczeta (Sex 2). */
 const CDC_2000_STATURE = {
@@ -148,13 +148,47 @@ const CDC_2000_STATURE = {
     ]
   }
 };
-// Wiek ulamkowy w miesiacach (24-216), liniowa interpolacja L, M i S. Poza zakresem lub przy zlych danych null, nigdy z = 0.
+/* CDC 2000 length-for-age (dlugosc mierzona na lezaco), bez zaokraglen: https://www.cdc.gov/growthcharts/data/zscore/lenageinf.csv.
+   Wezly wieku (mies.): 11.5, 12.5, ..., 24.5. Tylko wiek 12-24 mies.: normy NHBPEP zaczynaja sie od 1 roku. */
+const CDC_2000_LENGTH = {
+  M: {
+    L: [
+    -.902800887,-.753908107,-.601263523,-.446805039,-.291974772,-.13784767,.014776155,.165304169,.313301809,
+    .458455471,.600544631,.739438953,.875000447,1.00720807
+    ],
+    M: [
+    74.92129717,76.11837536,77.26479911,78.36622309,79.4273405,80.45209492,81.44383603,82.40543643,83.33938063,
+    84.24783394,85.13269658,85.9956488,86.8381751,87.66160934
+    ],
+    S: [
+    .038615501,.038703461,.038810557,.038931784,.039063356,.039202382,.039346629,.039494365,.039644238,.039795189,
+    .039946388,.040097181,.04024706,.040395626
+    ]
+  },
+  F: {
+    L: [
+    1.532852892,1.51550947,1.490765028,1.460458255,1.426006009,1.388507095,1.348818127,1.307609654,1.265408149,
+    1.222627732,1.179594365,1.136564448,1.093731947,1.051272912
+    ],
+    M: [
+    73.1850104,74.39564379,75.5578544,76.67685871,77.75700986,78.80198406,79.81491852,80.79851532,81.75512092,
+    82.6867881,83.59532461,84.48233206,85.34923624,86.1973169
+    ],
+    S: [
+    .03929642,.039369875,.039459832,.039562382,.039674542,.03979401,.039918994,.040048084,.040180162,.04031434,
+    .040449904,.040586283,.040723015,.040859727
+    ]
+  }
+};
+/* Wiek ulamkowy w miesiacach: od 12 do <24 tablica dlugosci, 24-216 tablica wzrostu; liniowa interpolacja L, M i S.
+   Poza zakresem lub przy zlych danych null, nigdy z = 0. */
 function heightSdsCdc2000(sex, ageMonths, heightCm) {
-  const table = sex === "M" ? CDC_2000_STATURE.M : sex === "F" ? CDC_2000_STATURE.F : null;
-  const age = Number(ageMonths), height = Number(heightCm);
-  if (!table || !(age >= 24 && age <= 216) || !(height > 0 && height < Infinity)) return null;
-  const i = age < 24.5 ? 0 : Math.floor(age - 23.5), from = i ? 23.5 + i : 24;
-  const part = (age - from) / (24.5 + i - from);
+  const age = Number(ageMonths), height = Number(heightCm), infant = age < 24;
+  const table = sex === "M" || sex === "F" ? (infant ? CDC_2000_LENGTH : CDC_2000_STATURE)[sex] : null;
+  if (!table || !(age >= 12 && age <= 216) || !(height > 0 && height < Infinity)) return null;
+  const i = infant ? Math.floor(age - 11.5) : age < 24.5 ? 0 : Math.floor(age - 23.5);
+  const from = infant ? 11.5 + i : i ? 23.5 + i : 24, to = infant ? 12.5 + i : 24.5 + i;
+  const part = (age - from) / (to - from);
   const [L, M, S] = ["L", "M", "S"].map(key => table[key][i] + part * (table[key][i + 1] - table[key][i]));
   const z = Math.abs(L) < 1e-6 ? Math.log(height / M) / S : (Math.pow(height / M, L) - 1) / (L * S);
   return isFinite(z) ? z : null;

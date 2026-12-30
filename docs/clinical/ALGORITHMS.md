@@ -17569,10 +17569,10 @@ Etap 4 planu z P-SDS-1.
 - Populacje specjalne bez zmian: zespół Downa (Zemel 2015) i SGA (Niklasson, Intergrowth) to osobne siatki poza zakresem planu; etykiety „<3. centyla / >97. centyla" w module Downa to kategorie ogonów (jak obwody), nie zaokrąglenie — nie mogą dać „0" ani „100".
 
 **Uwaga kliniczna (nieaktualna od 2026-12-30, zob. P-RR-CDC):** do 30.12.2026 SDS wzrostu do NHBPEP pochodził z siatek
-OLAF, WHO lub Palczewskiej, a przy zespole Downa z siatki Zemel. Wielomian NHBPEP wyprowadzono na CDC 2000. Od P-RR-CDC
-aplikacja ma tablicę wzrostu CDC 2000 i używa jej wyłącznie do norm ciśnienia NHBPEP. Powyższe punkty o jednej siatce
-dla NHBPEP i karty opisują stan historyczny; hSDS na karcie i w podsumowaniu nadciśnienia dalej pochodzi z siatki
-aplikacji.
+OLAF, WHO lub Palczewskiej, a przy zespole Downa z siatki Zemel. Wielomian NHBPEP wyprowadzono na CDC 2000. Od
+P-RR-CDC aplikacja ma tablice długości ciała i wzrostu CDC 2000 i używa ich wyłącznie do norm ciśnienia NHBPEP.
+Powyższe punkty o jednej siatce dla NHBPEP i karty opisują stan historyczny; hSDS na karcie i w podsumowaniu
+nadciśnienia dalej pochodzi z siatki aplikacji.
 
 *Strażnicy:* `tests/e2e/cisnienie-sds-wzrostu.spec.mjs` (1: `zht` modułu ciśnienia równa się hSDS karty przy OLAF i przy PALCZEWSKA — dwie siatki, dwie liczby). `tests/unit/sds-cisnienie-i-wsad.test.mjs` (6: `re()` przez silnik ze źródłem aplikacji i zapas bez silnika; blokada tylko NHBPEP z jawnym komunikatem; `Se()` przez rdzeń z Palczewską w zapasie; koniec z = 0 i progów bez SDS; zapis hSDS i etykieta centyla; wsad z dokładnym wiekiem i źródłem, masa przez rdzeń). Wersje jak wyżej; `SW_VERSION` 1.0.953.
 
@@ -20114,11 +20114,17 @@ wysokie, a centyl ciśnienia wychodził za niski.
 
 **Co jest.**
 - SDS wzrostu liczy `heightSdsCdc2000(sex, ageMonths, heightCm)` w `bp_module.js`, udostępnione w
-  `window.bpModuleApi`. To jedyne miejsce tablicy i wzoru. Wynik nie zależy od wybranych siatek, rozpoznania ani
+  `window.bpModuleApi`. To jedyne miejsce tablic i wzoru. Wynik nie zależy od wybranych siatek, rozpoznania ani
   silnika `VildaSdsWzrostu`.
+- Dwie tablice CDC 2000. Od 12 do mniej niż 24 miesięcy: długość ciała (length-for-age), punkty 11,5; 12,5; …; 24,5.
+  Od 24 do 216 miesięcy: wzrost (stature-for-age), punkty 24; 24,5; 25,5; …; 216,5. O tablicy decyduje sam wiek.
 - Wzór: z = ((h/M)^L − 1)/(L·S), a dla L bliskiego 0 z = ln(h/M)/S. L, M i S są interpolowane liniowo dla ułamkowego
-  wieku w miesiącach między punktami pliku CDC (24; 24,5; 25,5; …; 216,5). Liczby są przepisane bez zaokrągleń.
-- Zakres funkcji: 24–216 miesięcy, płeć M lub F, wzrost w cm większy od 0. Poza nim nie ma wyniku, nigdy z = 0.
+  wieku w miesiącach między punktami pliku CDC. Liczby są przepisane bez zaokrągleń.
+- Zakres funkcji: 12–216 miesięcy, płeć M lub F, wzrost w cm większy od 0. Poza nim nie ma wyniku, nigdy z = 0. Dolna
+  granica to początek norm NHBPEP (1 rok), choć tablica długości CDC zaczyna się od urodzenia.
+- Granica 24 miesięcy. Tablica długości zakłada pomiar na leżąco, tablica wzrostu na stojąco. Mediana długości jest o
+  ok. 0,8 cm większa, więc ta sama liczba centymetrów daje od 24. miesiąca SDS wyższy o 0,2–0,3. To różnica
+  tablic CDC. Aplikacja nie pyta o sposób pomiaru i niczego nie dodaje ani nie odejmuje.
 - Korzystają z niej ekran karty, podgląd w oknie Gabinetu, `computePediatricBp` i `getPediatricBpReference`. Przez nie
   ten sam wynik dostają podsumowanie wyników, kopiowane podsumowanie, raport pacjenta i „Leczenie nadciśnienia”.
 - Pole `zht` wyniku jest SDS wzrostu CDC do norm ciśnienia, nie oceną wzrastania. Żaden ekran go nie pokazuje.
@@ -20130,25 +20136,44 @@ progi (`Re()`) działają, gdy ten nie da wyniku, czyli w praktyce poniżej 3 la
 aplikacji, a przy zespole Downa z siatki Zemel; teraz dostają SDS CDC. hSDS i centyl wzrostu w danych pacjenta bez
 zmian.
 
-**Dzieci poniżej 2 lat w „Leczeniu nadciśnienia” — skutek do akceptacji właściciela.** Plik CDC zaczyna się od 24
-miesięcy, więc moduł nie liczy tam progów. Razem z centylem znika **ocena ciśnienia (np. nadciśnienie II stopnia) i
-wszystkie punkty z zaleceniami**, bo zależą od oceny. Moduł pisze, że siatki zaczynają się od 2 lat i że bez centyli
-nie podaje oceny ani zaleceń, oraz odsyła do tabel dla tego wieku lub konsultacji pediatrycznej. Przykład (osoba
-fikcyjna): chłopiec 1 rok 6 mies., 80 cm, 125/80, siatka OLAF.
+**Dzieci poniżej 2 lat w „Leczeniu nadciśnienia”.** Od 1 roku do 2 lat moduł nadal podaje centyl, ocenę i zalecenia.
+SDS wzrostu bierze z tablicy długości ciała CDC, a progi z własnego wzoru `Re()`, jak dotąd. Poniżej 12 miesięcy nie
+podaje centyla, oceny ani zaleceń i pisze, że normy ciśnienia zaczynają się od 1. roku życia; dotąd liczył je
+niemowlęciu z progów dla wieku 1 roku. Karta ciśnienia nadal ma normy NHBPEP dopiero od 3 lat.
 
-| | Przed | Po |
-|---|---|---|
-| Centyl skurczowy / rozkurczowy | >99 / 96 | brak |
-| Ocena | nadciśnienie II stopnia | brak |
-| Zalecenia (diagnostyka, postępowanie, leki) | pokazane | brak |
+Przykłady (osoby fikcyjne; centyle skurczowy i rozkurczowy z „Leczenia nadciśnienia”, przed → po):
 
-Dotychczasowe progi w tym wieku brały SDS z innej siatki i współczynniki inne niż w tabeli B-1, a normy NHBPEP w karcie
-ciśnienia zaczynają się od 3 lat.
+| Dziecko | Ciśnienie | Siatka przed | SDS wzrostu | Skurcz. | Rozkurcz. | Ocena |
+|---|---|---|---|---|---|---|
+| chłopiec 1 rok 6 mies., 80 cm | 125/80 | OLAF | −1,20 → −0,60 | >99 → >99 | 96 → 96 | II stopień, bez zmiany |
+| dziewczynka 1 rok 6 mies., 76 cm | 118/70 | OLAF | −2,10 → −1,33 | 98 → 98 | 83 → 83 | I stopień, bez zmiany |
+| chłopiec 1 rok 6 mies., 80 cm | 100/58 | OLAF | −1,20 → −0,60 | 87 → 85 | 42 → 42 | prawidłowe, bez zmiany |
+| dziewczynka 1 rok, 71 cm | 113/62 | OLAF | −1,79 → −0,95 | 93 → 91 | 53 → 53 | wysokie prawidłowe, bez zmiany |
+| dziewczynka 1 rok 6 mies., 76 cm | 114/60 | Zemel | 0,16 → −1,33 | 93 → 95 | 47 → 48 | wys. prawidłowe → I stopień |
+| chłopiec 1 rok 9 mies., 78 cm | 106/70 | Zemel | −0,50 → −2,02 | 94 → 96 | 82 → 83 | wys. prawidłowe → I stopień |
+
+**Znana rozbieżność, bez zmiany w tej poprawce: współczynniki `Re()`.** Od 1 roku do 3 lat o wyniku „Leczenia
+nadciśnienia” decyduje `Re()`. Wszystkie jego współczynniki (stała, wiek, wzrost, odchylenie) różnią się od tabeli B-1
+raportu, a źródła w kodzie nie podano. Przy SDS wzrostu od −2 do 2 i wieku 12–35 miesięcy próg 95. centyla `Re()` minus
+próg z tabeli B-1 wynosi: rozkurczowe u chłopców od +10 do +25 mm Hg, u dziewczynek od +7 do +21; skurczowe u chłopców
+od −1 do +6, u dziewczynek od +5 do +14. Ocena bywa więc zaniżona. Tabela B-1 zgadza się z tabelami 3 i 4 raportu.
+
+| Dziecko (fikcyjne) | Ciśnienie | P95 `Re()` | P95 tabela B-1 | Ocena `Re()` | Ocena z B-1 |
+|---|---|---|---|---|---|
+| chłopiec 1 rok, 76 cm | 100/58 | 105/80 | 104/57 | prawidłowe | I stopień |
+| dziewczynka 1 rok, 74 cm | 105/56 | 117/78 | 104/58 | prawidłowe | I stopień |
+| chłopiec 1 rok 6 mies., 80 cm | 100/62 | 106/78 | 103/58 | prawidłowe | I stopień |
+| dziewczynka 1 rok 6 mies., 80 cm | 108/58 | 115/77 | 105/61 | prawidłowe | I stopień |
+| dziewczynka 1 rok 6 mies., 76 cm | 118/70 | 114/77 | 102/60 | I stopień | II stopień |
+| chłopiec 2 lata, 87 cm | 106/64 | 108/78 | 107/62 | wysokie prawidłowe | I stopień |
+| dziewczynka 2 lata, 85 cm | 108/66 | 114/77 | 106/63 | prawidłowe | I stopień |
+| dziewczynka 2 lata 6 mies., 90 cm | 107/60 | 114/76 | 106/65 | prawidłowe | I stopień |
 
 **Źródła.**
 - National High Blood Pressure Education Program, „The Fourth Report on the Diagnosis, Evaluation, and Treatment of High
   Blood Pressure in Children and Adolescents” (2004), Appendix B, s. 37–38, tabela B-1.
 - CDC 2000 stature-for-age: https://www.cdc.gov/growthcharts/data/zscore/statage.csv (kolumny Sex, Agemos, L, M, S).
+- CDC 2000 length-for-age: https://www.cdc.gov/growthcharts/data/zscore/lenageinf.csv (te same kolumny).
 
 **Przykłady (osoby fikcyjne, normy NHBPEP, centyl skurczowy).**
 
@@ -20164,10 +20189,11 @@ Przykład z raportu: chłopiec 12 lat, SDS wzrostu 1,28, 120 mm Hg daje 83,7. ce
 
 **Bez zmian.** Normy ciśnienia OLAF, współczynniki NHBPEP, próg 120/80, progi 90., 95. i 99. centyla, tętno, ocena
 wzrastania i zapis danych. Treść zaleceń dla danej oceny też się nie zmienia, ale to, które się pokażą, zależy od nowej
-oceny, a poniżej 2 lat nie pokazują się wcale. Zapisane wizyty nie przechowują centyla ciśnienia; liczy się on przy otwarciu.
+oceny, a poniżej 1 roku nie pokazują się wcale. Zapisane wizyty nie przechowują centyla ciśnienia; liczy się on przy
+otwarciu.
 
 **Ograniczenia.** CDC 2000 i NHBPEP opisują populację amerykańską. Modelu nie zbudowano osobno dla zespołu Downa. Własne
-progi `Re()` mają inne współczynniki niż tabela B-1 i ograniczają wiek do 1–17 lat; ta zmiana ich nie rusza.
+progi `Re()` mają inne współczynniki niż tabela B-1 (wyżej) i ograniczają wiek do 1–17 lat; ta zmiana ich nie rusza.
 
 **Testy.** `tests/unit/nhbpep-cdc-2000.test.mjs`, `tests/unit/sds-cisnienie-i-wsad.test.mjs`,
 `tests/unit/pressure-presentation-parity.test.mjs`, `tests/unit/sds-straznik.test.mjs`,
@@ -53724,7 +53750,9 @@ wynik z siatki ogólnej albo dziecko bez rozpoznania wynik z siatki zespołu Dow
    Strony bez modułu rozpoznań (powłoka, Terminarz, Notatki, Ustawienia, Subskrypcja) populacji nie znają: pacjent, który zaczął leczenie otyłości między 18. a 20.
    urodzinami, nie jest tam ani dzieckiem, ani dorosłym. Arkusz podaje takich osobno („nie ustalono: n”), żeby suma zgadzała się z liczbą leczonych.
 9. „Skopiuj podsumowanie”: siatka DS służy tylko ocenie wzrastania i nie wchodzi do norm ciśnienia. Przy zespole Downa kopia podaje zmierzone ciśnienie z dopiskiem „bez centyla NHBPEP”.
-   Centyl z norm OLAF (od 7 lat) nie zależy od wzrostu, więc zostaje. U pozostałych pacjentów NHBPEP liczy się z siatki ogólnej, także gdy wczytany jest pacjent z zespołem Downa.
+   Centyl z norm OLAF (od 7 lat) nie zależy od wzrostu, więc zostaje. U pozostałych pacjentów NHBPEP
+   liczy się z SDS wzrostu CDC 2000 (P-RR-CDC), niezależnie od siatki i od pacjenta wczytanego na stronie. Po P-RR-CDC
+   ekran podaje przy zespole Downa centyl NHBPEP, a kopia nadal nie; zmiana tej reguły czeka na decyzję właściciela.
 
 **Źródło i populacja.** Siatka DS: Zemel BS, Pipan M, Stallings VA i wsp., „Growth Charts for Children With Down Syndrome in the United States”,
 *Pediatrics* 2015;136(5):e1204–e1211, PMID 26504127, DOI [10.1542/peds.2015-1652](https://doi.org/10.1542/peds.2015-1652); wzrost w cm, masa w kg, BMI w kg/m²,
@@ -53747,7 +53775,7 @@ z drugiej populacji.
 | KP10 | Dowolne, populacja nieznana | wynik z siatki pacjenta strony → brak | jak obok |
 | KP11 | Baza pacjentów: ΔhSDS, ΔBMI-SDS po 6 mies., kod Q90.9 | −0,12, −0,14 → +0,38, −0,23 | bez zmian |
 | KP12 | BMI 15,7 kg/m², chłopiec 1 r. 3 mies. (74 cm; 8,6 kg) | 11. centyl (Palczewska) → brak, podpis „siatka DS od 2 lat” | brak → 11. centyl (Palczewska) |
-| KP13 | Kopia, RR 116/65, NHBPEP, dziewczynka 10 l., 132 cm | centyl zależny od siatki wczytanego pacjenta → „116 mmHg, bez centyla NHBPEP” | zależny od siatki wczytanego pacjenta → 94. centyl |
+| KP13 | Kopia, RR 116/65, NHBPEP, dziewczynka 10 l., 132 cm | centyl zależny od siatki wczytanego pacjenta → „116 mmHg, bez centyla NHBPEP” | zależny od siatki wczytanego pacjenta → 94. centyl; od P-RR-CDC 93. centyl |
 | KP14 | Kopia, RR 116/65, OLAF, ta sama dziewczynka | 85. centyl, bez zmian | 85. centyl, bez zmian |
 
 **Kiedy było źle.** Karta innego pacjenta niż wczytany w `docpro.html` i `kalkulator-klirens.html` (także otwarta z „Szukaj”) oraz w planie Free, również na stronie
@@ -53760,7 +53788,8 @@ grupy albo ukryć niski wzrost u dziecka bez rozpoznania; zmieniał też kolor k
 
 **Ograniczenia.** W planie PRO zespół Downa zaznaczony w kartotece po ostatniej wizycie działa od następnej wizyty (P-DS-ICD10); ten sam pacjent ma wtedy w Klirensie siatkę DS.
 „Status” traktuje pacjenta jako dorosłego od 18. urodzin, choć siatka Zemel sięga 20 lat. Karta GH z listy roboczej bierze populację pokazanej wizyty, a nie niezapisany kod z
-formularza. Moduł ciśnienia i „Leczenie nadciśnienia” nadal liczą NHBPEP z SDS wzrostu na siatce wczytanego pacjenta — osobna zmiana (P-RR-CDC). Linie siatki
+formularza. Moduł ciśnienia i „Leczenie nadciśnienia” liczą NHBPEP z SDS wzrostu CDC 2000,
+bez siatki wczytanego pacjenta (P-RR-CDC). Linie siatki
 BMI są wygładzane po węzłach co 12 miesięcy, więc na brzegu wykresu mogą odbiegać od tablicy o około 1 kg/m² (dla obu populacji, jak dotąd); centyl punktu liczy się z tablicy.
 Siatka źródłowa (OLAF, WHO, Palczewska) po otwarciu Karty nadal bywa brana ze strony — osobny błąd, poza tą zmianą.
 

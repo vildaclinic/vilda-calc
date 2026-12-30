@@ -24,8 +24,8 @@
   "sha256": "26611b7c22671e28927940c000cda7d09da896f0df88582654a52a9b81e52de1"
  },
  "bp_module.js": {
-  "v": 13,
-  "sha256": "aaa916e4797f7622aa146e46deb88ddf69b8293b3672fd52e53b0968f7ab7877"
+  "v": 14,
+  "sha256": "bf2cc3526bf15714ba0e4e46d066a1f8c5ba537c5b98571bb9024e46c8847bce"
  },
  "circumference_module.js": {
   "v": 17,
@@ -780,8 +780,8 @@
   "sha256": "a5ba70683f7bba5590a7d399b108f04548146b84729932fe96c496ca5a8e0279"
  },
  "hypertension_therapy.js": {
-  "v": 11,
-  "sha256": "db8af221d017aba73b2f56c2fdeb59097c5084a8deb307a8aebd6268c3895060"
+  "v": 12,
+  "sha256": "aa74b345fec626d3ee5113efb4e5bd2fc17b0262494028b7dc8328b5925d9a7d"
  },
  "inline_cukrzyca_00.css": {
   "v": 1,
@@ -2068,8 +2068,8 @@
   "sha256": "fbf3f978be0f4d786b124e16564d28c9151a008460b97946bcb1ae5798ad87dd"
  },
  "vilda_patient_summary_copy.js": {
-  "v": 19,
-  "sha256": "90d6c55b019229438c4886ab4cda4aac67d00f470dad32c6db203ef6f6434eb6"
+  "v": 20,
+  "sha256": "d9e2dd3899a31f7609713b0d164771ecb5c6f360c374232fd29df882cec360ed"
  },
  "vilda_patient_treatment_ui.css": {
   "v": 28,
