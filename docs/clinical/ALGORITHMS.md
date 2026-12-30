@@ -27644,7 +27644,7 @@ i ponownym otwarciem wizyty.
 i 24 miesięcy **nie mają źródła medycznego**. To reguła porządkowa aplikacji przyjęta decyzją właściciela, tak jak
 P-SPOZYCIE-MIESIAC. Lista pomiarów, jej edycja i format zapisu są takie jak dotąd.
 
-**Czeka na potwierdzenie właściciela** (tego projekt nie opisywał, a decyzja z 2026-12-30 nie obejmuje):
+**Uzupełnienia przyjęte przez właściciela 2026-12-30** (projekt ich nie opisywał; decyzja „Przyjmuję, scal 1524”):
 
 - pomiar sprzed 6. miesiąca życia nie zaczyna okresu, razem z dwoma tekstami o braku normy energii,
 - skutek reguł K1–K3 i O2: ostrzeżenie oparte tylko na kcal/d z krótkiego okresu może zniknąć w całości, a zapotrzebowanie
@@ -27678,7 +27678,7 @@ i jednostki są bez zmian.
 
 Przy O1 nie ma granicy 24 miesięcy. Przy O4 plan tworzy pary od masy z formularza.
 
-Uzupełnienie wykonawcy, do potwierdzenia (zob. Status): przed 6. miesiącem życia aplikacja nie ma normy energii, więc
+Uzupełnienie przyjęte 2026-12-30 (zob. Status): przed 6. miesiącem życia aplikacja nie ma normy energii, więc
 taki pomiar nie zaczyna okresu, także przy K1 i K2. Gdy
 nie ma innego, karta pisze: „Przed 6. miesiącem życia nie ma normy energii, więc spożycia nie obliczono”. Do sprawdzenia
 masy pomiar wchodzi jak dotąd.
