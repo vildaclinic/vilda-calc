@@ -73,6 +73,10 @@ async function endPlan(page, net) {
 async function cloud(page) {
   await signIn(page);
   const frame = await shellFrame(page); await readyForPatient(frame);
+  // Test robi w kilkanaście sekund to, co lekarz w kilka minut, więc może wyczerpać limit zapytań serwera na minutę (429).
+  // Ten kontrolny odczyt czeka wtedy na następną minutę; to, co jest na serwerze, się od tego nie zmienia.
+  const limited = await frame.evaluate(() => window.VildaSync.syncPull().then(() => false, error => { if (/\(429\)/.test(error.message)) return true; throw error; }));
+  if (limited) await new Promise(done => { setTimeout(done, 61_000 - Date.now() % 60_000); });
   return frame.evaluate(async () => {
     await window.VildaSync.syncPull();
     const people = await window.VildaVault.listPatients(), result = {};
