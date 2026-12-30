@@ -834,9 +834,10 @@ function wireAutosyncIntakeWithUserData(){
     const recordAge=/^age/.test(event?.target?.id)&&document.getElementById("dobInput")?.dataset?.dobSource==="record";
     // P-FREE-DOROSLY-HISTORIA: without a card another age or sex can mean another person.
     // The growth rows of an adult then go together with the intake table. An age counted
-    // from the birth date of a loaded file is still the same person.
+    // from the birth date of a loaded file is still the same person, and so is a zero typed
+    // into blank months.
     const anotherAdult=free&&!recordAge&&!!current&&!current.patientId&&!before?.patientId&&(months>=216||wasAdult)&&
-      JSON.stringify(before?.values.slice(0,3))!==JSON.stringify(current.values.slice(0,3));
+      (vildaIntakeBasisMonths(before)!==months||before?.values[2][1]!==current.values[2][1]);
     if(anotherAdult)window.vildaReleaseAdultBasicGrowth?.(wasAdult);
     if(unchanged&&!(anotherAdult&&_getIntakeHistoryRows().some(_intakeRowHasAnyData)))return;
     // A registered consultation keeps its own history while the current row changes.
@@ -872,7 +873,7 @@ function wireAutosyncIntakeWithUserData(){
       const chosen=unsavedAdult||vildaIntakeFormHasChosenVisit();
       const restoredRows=restored?.loading===false||adult&&!restored&&(unsavedAdult||vildaIntakeFormSavedHere());
       const typedAge=adult&&/^age/.test(event?.target?.id)&&vildaIntakeFormIsNewMeasurement();
-      const freeRecord=free&&(dimensions||recordAge||!unsavedAdult&&typedAge)&&restoredRows&&
+      const freeRecord=free&&(dimensions||recordAge||unsavedAdult||typedAge)&&restoredRows&&
         !window.VildaPersistence?.isGrowthSessionBlocked?.()&&chosen&&(months!==null||adult)&&earlier.length>0;
       const keep=dimensions?[0,3]:freeRecord?[2,3]:[0,0];
       if((freeRecord||(dimensions||measured)&&(newVisit||sameCorrection))&&

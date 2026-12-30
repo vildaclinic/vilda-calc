@@ -339,6 +339,19 @@ describe('estimated intake: replay is not a patient edit', () => {
     expect(release.mock.calls).toEqual(call ? [call] : []);
   });
 
+  it('Free, no card: a zero typed into blank months is the same age and keeps both histories of an adult', () => {
+    const h = freeAccount({ ...ADULT, dob: '', restored: false, choice: null }), release = h.win.vildaReleaseAdultBasicGrowth = vi.fn();
+    h.scope.patientId = null; h.elements.get('ageMonths').value = ''; h.win.vildaRememberIntakeUserResetBasis();
+    kept(h, () => h.event('ageMonths', 'input', '0'));
+    h.win.calcEstimatedIntake();
+    kept(h, () => h.event('ageMonths', 'input', ''));
+    expect(release).not.toHaveBeenCalled();
+    h.win.calcEstimatedIntake();
+    h.event('ageMonths', 'input', '6');
+    expect(h.state()).toEqual(CLEARED);
+    expect(release.mock.calls).toEqual([[true]]);
+  });
+
   // "New measurement" blanks weight and height. The first typed value must not empty the table: the last saved
   // measurement is an earlier one here. There is no complete current row until both values are in.
   it.each([['weight', 'height'], ['height', 'weight']])(

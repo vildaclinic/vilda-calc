@@ -104,6 +104,19 @@ test('Free, dorosły bez daty urodzenia: „Nowy pomiar” z wiekiem wpisanym r�
   }, ids.a)).toBe(4);
 });
 
+test('Free, dorosły: przy pustym wieku historia „Wzrastania” nie wybiera pomiaru do kcal/d', async ({ page }) => {
+  // Dwa pomiary z jednego miesiąca (40;0): 57,5 kg i zapisana wizyta 63 kg.
+  const { ids } = await sejf(page, osoba({ firstName: 'Iwona', sex: 'F', age: 40, height: 165, weight: 63, dob: false },
+    [pomiar(474, 165, 66), pomiar(480, 165, 57.5)], [pomiar(474, 165, 66)]));
+  await loadPatient(page, ids.a, 'new', { clear: true, keepsHeight: true });
+  await expect.poll(async () => (await stan(page)).growth).toEqual(['474|165|66', '480|165|63']);
+  await page.locator('#age').pressSequentially('41', { delay: 200 });
+  await wpisz(page, '#weight', '63');
+  await expect.poll(async () => (await stan(page)).kcal).toBe(2131);
+  await page.locator('#age').fill('');
+  await expect.poll(() => stan(page)).toMatchObject({ kcal: 1757, growth: ['474|165|66', '480|165|63'] });
+});
+
 test('Free: pomiary dorosłego nie przechodzą na inną osobę', async ({ page }) => {
   const { ids } = await sejf(page, kobieta());
   await loadPatient(page, ids.a, 'restore', { clear: true });
@@ -127,6 +140,10 @@ test('Free: pomiary dorosłego nie przechodzą na inną osobę', async ({ page }
   await dopisz();
   await wpisz(page, '#weight', '72');
   await wpisz(page, '#height', '171');
+  await expect.poll(async () => (await stan(page)).rows).toEqual(['49|0|170|75', '50|0|171|72']);
+  // „0” w pustym polu miesięcy to ten sam wiek.
+  await expect(page.locator('#ageMonths')).toHaveValue('');
+  await wpisz(page, '#ageMonths', '0');
   await expect.poll(async () => (await stan(page)).rows).toEqual(['49|0|170|75', '50|0|171|72']);
   await wpisz(page, '#age', '51');
   await expect.poll(async () => (await stan(page)).rows).not.toContain('49|0|170|75');

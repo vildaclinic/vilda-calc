@@ -113,6 +113,18 @@ describe('Dorośli', () => {
     expect(FREE.policz(x).kcal).toBe(1080);
   });
 
+  // P-FREE-DOROSLY-HISTORIA: przy pustym wieku (0 mies.) i po pierwszej cyfrze („4” z „41”) o dorosłym świadczy sama historia.
+  it('Free: wiek pusty albo niedopisany nie zmienia wyniku przez historię „Wzrastania”', () => {
+    for (const [masy40, kcal] of [[[57.5, 63], 1757], [[63, 57.5], 2024]]) for (const m of [0, 48, 492]) {
+      const historia = [kob(474, 66), ...masy40.map((w) => kob(480, w))];
+      const x = { teraz: kob(m, m === 492 ? 63 : null), historia };
+      const wzrastanie = [kob(474, 66, { uid: 'm-visit-1' }), kob(480, masy40[1] === 63 ? 57.5 : 63, { uid: 'm-visit-2' })];
+      const bez = FREE.policz(x);
+      expect(FREE.policz({ ...x, wzrastanie }), `${masy40} ${m}`).toEqual(bez);
+      if (!m) expect(bez.kcal).toBe(kcal);
+    }
+  });
+
   it('historia zna z wcześniejszego miesiąca jedną wizytę, ale nie jest to ostatnia wizyta: kolejność nieznana, wynik jak dotąd', () => {
     // 42;6 60 i 57,5 kg, 42;7 57,3 kg, teraz druga wizyta 57,1 kg. W historii brakuje 57,5 kg, więc 60 kg nie jest dowodem.
     // (2059,3 + 2054,0) / 2 − 0,4 · 7700 / 30,4 = 1955. Od 60 kg wyszłoby 1028 i trzy fałszywe powody.

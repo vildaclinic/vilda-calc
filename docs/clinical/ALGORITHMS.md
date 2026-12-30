@@ -27304,7 +27304,8 @@ W przykładzie 9 plan diety nadal ocenia masę z formularza (38 kg).
 - Za ostatnią może uchodzić starsza wizyta: w koncie Free po okresie PRO, bo jego „Wzrastanie” nie zna wizyt z PRO,
   i u dorosłego, gdy na poprzedniej wizycie nie wpisano masy ani wzrostu.
 - Dorosły w koncie Free: reguła nie korzysta z historii „Wzrastania”, więc działa tylko w miesiącu bieżącej wizyty.
-  Tak zostaje także po P-FREE-DOROSLY-HISTORIA, od której ta historia u dorosłego nie znika.
+  Tak zostaje także po P-FREE-DOROSLY-HISTORIA, od której ta historia u dorosłego nie znika, również gdy pole wieku
+  jest puste albo niedopisane, a w historii jest pomiar od 18 lat.
 - Dorosły w PRO, wizyty zapisane przed P-SPOZYCIE-DOROSLY: kolejność we wcześniejszym miesiącu jest nieznana po
   ponownym otwarciu wizyty i w drugiej wizycie w następnym miesiącu. Wynik jest wtedy jak przed zmianą. W przykładzie 13
   jest to 1080 zamiast 2007 kcal/d, a w drugiej wizycie w 42;7 (57,1 kg) 1028 zamiast 1955 kcal/d, w obu z fałszywym
@@ -63716,9 +63717,9 @@ i treść nowego raportu.
   - Pacjent wczytany z kartoteki: pomiary zostają po zmianie masy, wzrostu i wieku
     liczonego z daty urodzenia, także gdy kończy wtedy 18 lat, oraz po wpisaniu wieku
     ręcznie w „Nowym pomiarze”, gdy w kartotece nie ma daty urodzenia.
-  - Osoba bez karty: poprawka masy albo wzrostu zostawia pomiary. Zmiana wieku (także
-    samych miesięcy) lub płci usuwa je z obu miejsc, także przy rozwiniętej karcie
-    spożycia, bo może to być inna osoba. Pomiary dziecka wpisane we „Wzrastaniu”
+  - Osoba bez karty: poprawka masy albo wzrostu zostawia pomiary, a także wpisanie „0”
+    w puste pole miesięcy, bo wiek się nie zmienia. Zmiana wieku (także samych miesięcy)
+    lub płci usuwa je z obu miejsc, także przy rozwiniętej karcie spożycia, bo może to być inna osoba. Pomiary dziecka wpisane we „Wzrastaniu”
     przestają się wtedy liczyć, także po zapisaniu dorosłego i kolejnej poprawce jego
     wieku, a wracają po poprawieniu wieku na wiek dziecka. „Wyczyść” i otwarcie innego
     pacjenta usuwają pomiary jak dotąd.
