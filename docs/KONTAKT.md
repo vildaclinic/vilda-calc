@@ -19,5 +19,5 @@ Adres można skopiować również bez otwierania poczty. Gdy przeglądarka odmaw
 
 Pliki źródłowe to `kontakt.html`, `inline_kontakt_00.css` oraz `kontakt.js`. Koperta jest ilustracją SVG w HTML, a znak i portret korzystają z lokalnych plików. Po wersjonowaniu uruchom `node tools/build-visit-ui-precache.mjs --write`. Arkusz i skrypt mają oddzielne klucze w pamięci, ale instalator pobiera je razem z pozostałymi zasobami pakietu.
 
-- `npm run test:e2e -- tests/e2e/kontakt.spec.mjs` sprawdza widoki o szerokości 1440, 390 i 320 px, osiem tematów, adresy, bezpieczeństwo odnośnika, kopiowanie i klawiaturę. Test nie otwiera klienta pocztowego.
+- `npm run test:e2e -- tests/e2e/kontakt.spec.mjs` sprawdza widoki o szerokości 1440, 390 i 320 px oraz szerokość dokumentu na tablecie, osiem tematów, adresy, bezpieczeństwo odnośnika, kopiowanie i klawiaturę. Test nie otwiera klienta pocztowego.
 - Przy zmianie treści zweryfikuj adresy i temat zgłoszenia bezpieczeństwa w odpowiednich dokumentach. Sprawdź również dostęp offline po aktualizacji aplikacji.

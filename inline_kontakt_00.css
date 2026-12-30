@@ -1065,6 +1065,7 @@ html.vilda-dokument body.contact-page {
   background: #f6fafb;
 }
 html.vilda-dokument .contact-page .desktop-layout {
+  width: 100%;
   max-width: calc(1090px + 6vw);
 }
 html.vilda-dokument .contact-page .vilda-dokument-pasek {

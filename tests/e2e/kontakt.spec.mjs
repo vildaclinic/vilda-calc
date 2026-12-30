@@ -115,3 +115,19 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
     });
   });
 }
+
+test('dokument na tablecie zachowuje przyciski obok siebie i dostęp do powrotu', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 870 });
+  const main = await otworz(page, '#dokument');
+  const akcje = main.locator('.actions button');
+  await expect(akcje).toHaveCount(2);
+  for (const width of [681, 720, 760]) {
+    await page.setViewportSize({ width, height: 870 });
+    const [napisz, kopiuj] = await akcje.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+    expect(Math.abs(napisz - kopiuj)).toBeLessThan(1);
+    await bezPrzepelnienia(page);
+  }
+  await main.locator('#reklamacje summary').click();
+  await expect(main.locator('#operator-address')).toBeInViewport();
+  await expect(page.locator('.vilda-dokument-pasek').getByRole('button', { name: 'Wróć' })).toBeInViewport();
+});
