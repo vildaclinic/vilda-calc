@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.965';
+const SW_VERSION = '1.1.966';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3168,6 +3168,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=505',
   '/vilda_chrome.js?v=506',
   '/vilda_chrome.js?v=507',
+  '/vilda_chrome.js?v=508',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -3654,6 +3655,7 @@ const CORE_SHELL_URLS = [
   '/vilda_estimated_intake.js?v=4',
   '/vilda_estimated_intake.js?v=5',
   '/vilda_estimated_intake.js?v=6',
+  '/vilda_estimated_intake.js?v=7',
   '/vilda_growth_reference_data.js',
   '/vilda_growth_reference_data.js?v=1',
   '/vilda_professional_module.js',
@@ -4699,6 +4701,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=664',
   '/vilda_auth_ui.js?v=665',
   '/vilda_auth_ui.js?v=666',
+  '/vilda_auth_ui.js?v=667',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -4965,6 +4968,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=411',
   '/vilda_session_bridge.js?v=412',
   '/vilda_session_bridge.js?v=413',
+  '/vilda_session_bridge.js?v=414',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -5644,6 +5648,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=133',
   '/vilda_shell.js?v=134',
   '/vilda_shell.js?v=135',
+  '/vilda_shell.js?v=136',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
@@ -5986,6 +5991,7 @@ const OPTIONAL_ASSETS = [
   '/bisphos_therapy_monitor.js?v=6',
   '/bisphos_therapy_monitor.js?v=7',
   '/bisphos_therapy_monitor.js?v=8',
+  '/bisphos_therapy_monitor.js?v=9',
   '/obesity_therapy_monitor.js?v=15',
   '/obesity_therapy_monitor.js?v=16',
   '/obesity_therapy_monitor.js?v=17',
@@ -6570,6 +6576,7 @@ const OPTIONAL_ASSETS = [
   '/growth-basic-module.js?v=29',
   '/growth-basic-module.js?v=30',
   '/growth-basic-module.js?v=31',
+  '/growth-basic-module.js?v=32',
   '/vilda_summary_cards.js?v=33',
   '/vilda_summary_cards.js?v=34',
   '/vilda_summary_cards.js?v=35',
