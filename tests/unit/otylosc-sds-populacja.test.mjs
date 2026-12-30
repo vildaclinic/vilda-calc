@@ -23,7 +23,7 @@ const OGOLNA = { wpisy: ['+2,31', '+2,45'], analiza: ['+2,45', '+2,31', '−0,14
 const DS = { wpisy: ['+1,29', '+1,52'], analiza: ['+1,52', '+1,29', '−0,23'], nota: 1 };
 const NOTA = 'BMI-SDS wg siatki dla zespołu Downa (Zemel 2015)';
 
-let w, Kl_leczenie, populacjaStrony;
+let w, Kl_leczenie, Ob_populacja, populacjaStrony;
 beforeAll(() => {
   w = oknoZSilnikiem();
   const doc = atrapaDokumentu(), proto = Object.getPrototypeOf(doc.createElement('div'));
@@ -39,8 +39,8 @@ beforeAll(() => {
   w.VildaPopulacjaPacjenta = () => populacjaStrony; // pacjent wczytany na stronie — ktoś inny niż pacjent Karty
   const kod = [fragment('function e(t,a,n){', 'function un('), fragment('function Tt(', 'function Pl('),
     fragment('function Pl(', '/* P-GH-DO-KARTY 5a (decyzja E5 9'), fragment('function bi(', 'function ro(')].join('\n');
-  Kl_leczenie = new Function('i', 'jt', 'Ot', 'oe', `${kod}\nreturn Kl_leczenie;`)(w, () => null, (gdzie, b) => { throw new Error(`${gdzie}: ${b && b.message}`); },
-    () => {});
+  ({ Kl_leczenie, Ob_populacja } = new Function('i', 'jt', 'Ot', 'oe', `${kod}\nreturn { Kl_leczenie, Ob_populacja };`)(w, () => null, (gdzie, b) => { throw new Error(`${gdzie}: ${b && b.message}`); },
+    () => {}));
 });
 
 /** Karta pacjenta z polem clinical w rekordzie, gdy na stronie wczytano pacjenta z populacji `strona`. */
@@ -49,7 +49,9 @@ function karta(clinical, strona, { punkty = WPISY, ds = w.VildaDsSource, kartote
   populacjaStrony = strona;
   w.VildaDsSource = ds;
   try {
-    const { tresc, paski } = Kl_leczenie({ patientId: 'pacjent-fikcyjny', kartoteka, rekord: { name: 'Fikcyjna Osoba', user: {}, obesityTherapyPoints: punkty, ghTherapyPoints: [], ...(clinical && { clinical }) },
+    const rekord = { name: 'Fikcyjna Osoba', user: {}, obesityTherapyPoints: punkty, ghTherapyPoints: [], ...(clinical && { clinical }) };
+    // showPatientCard liczy populację raz dla całej Karty (P-KARTA-POPULACJA) i podaje ją zakładce „Leczenie”.
+    const { tresc, paski } = Kl_leczenie({ patientId: 'pacjent-fikcyjny', populacja: Ob_populacja(rekord, kartoteka), rekord,
       plec: 'F', zaawansowane: {}, siatka: 'OLAF', notatki: [], user: {}, zakladka: '<span></span>', dzis: '2026-11-24' });
     const kafle = Object.fromEntries(tresc.querySelectorAll('.vilda-gha-tile').map((k) => [k.children[0].textContent, k]));
     const sds = (nazwa) => (/bmiSDS (\S+)/.exec(kafle[nazwa].children[2].textContent) || [])[1] || '—';
@@ -129,9 +131,8 @@ describe('P-OTYLOSC-SDS-POPULACJA: siatka BMI-SDS z rekordu pacjenta Karty', () 
   });
 
   it('Ob_populacja: brak rekordu — bez populacji; rekord bez rozpoznania — ogólna (P-DS-4)', () => {
-    const Ob_populacja = new Function('i', `${fragment('function Ob_populacja(', '/** Nazwa siatki')}\nreturn Ob_populacja;`)(w);
-    expect([null, undefined, 'tekst'].map(Ob_populacja)).toEqual([null, null, null]);
-    expect([{}, { clinical: {} }, { clinical: { growthReferenceIcd10: 'J45.9' } }, { clinical: KOD_Q90 }, { clinical: FLAGA }].map(Ob_populacja)).toEqual(['OGOLNA', 'OGOLNA', 'OGOLNA', 'DS', 'DS']);
+    expect([null, undefined, 'tekst'].map((r) => Ob_populacja(r))).toEqual([null, null, null]);
+    expect([{}, { clinical: {} }, { clinical: { growthReferenceIcd10: 'J45.9' } }, { clinical: KOD_Q90 }, { clinical: FLAGA }].map((r) => Ob_populacja(r))).toEqual(['OGOLNA', 'OGOLNA', 'OGOLNA', 'DS', 'DS']);
   });
 
   it('„Wpisy” bez populacji w opcjach sekcji: kolumna pusta, nie z pacjenta strony', () => {

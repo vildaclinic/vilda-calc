@@ -27,7 +27,7 @@ describe('Moduł ciśnienia (bp_module.js)', () => {
   const src = zrodlo('bp_module.js');
 
   it('re(): SDS wzrostu z silnika ze źródłem siatek aplikacji; bez silnika brak wyniku', () => {
-    const i = src.indexOf('function re(t,n,e)');
+    const i = src.indexOf('function re(t,n,e,population)');
     expect(i).toBeGreaterThan(-1);
     const przedRe = src.slice(src.indexOf('function readPediatricSdsSource()'), i);
     const zrodloRe = `${przedRe}${wytnij(src, i)}return re;`;
@@ -38,6 +38,9 @@ describe('Moduł ciśnienia (bp_module.js)', () => {
     );
     expect(zSilnikiem('M', 150, 155)).toBe(-0.75);
     expect(log).toEqual([{ wzrost: 155, plec: 'M', wiekMies: 150, zrodlo: 'PALCZEWSKA' }]);
+    // P-KARTA-POPULACJA: schowek Karty podaje populację jawnie; powyżej (strona) silnik pyta pacjenta strony.
+    zSilnikiem('M', 150, 155, 'DS');
+    expect(log[1]).toEqual({ wzrost: 155, plec: 'M', wiekMies: 150, zrodlo: 'PALCZEWSKA', populacja: 'DS' });
     // P-SDS-5: bez silnika nie ma wyniku — zadnej kopii wzoru na getLMSHeightHybrid.
     const bez = new Function('window', zrodloRe)({});
     expect(bez('M', 150, 155)).toBeUndefined();
