@@ -5349,6 +5349,7 @@ function Kr_formularz(w) {
     else if (!event.shiftKey && i.document.activeElement === pola[pola.length - 1]) { event.preventDefault(); pola[0].focus(); }
   });
   nakladka = e("div", { class: "vilda-auth-overlay vilda-auth-overlay-sheet vilda-kr-nakladka" }, [arkusz]);
+  nakladka.vildaUnsaved = function () { return !zamkniete && (zmienione || zapis || niepewne); }; // P-WYLOGUJ-PYTANIE: jak w zamknij()
   i.document.body.appendChild(nakladka);
   i.addEventListener("beforeunload", przedWyjsciem);
   if (vault && typeof vault.onLock == "function") stopBlokady = vault.onLock(function () { zamknij(true, false); });

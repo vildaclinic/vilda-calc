@@ -770,3 +770,32 @@ describe('P-OTYLOSC-MONITOR-LEK — dawka bez leku (M12)', () => {
     expect(C.sprawdz(PUNKTY, { rodzaj: 'dodaj', punkt }).ok).toBe(true);
   });
 });
+
+describe('P-WYLOGUJ-PYTANIE — niedodana wizyta i niezapisana poprawka punktu', () => {
+  it('niezapisane są tylko wartości, których nie ma w punktach', async () => {
+    const h = await strona(), niezapisane = () => h.pole('obesityMonitorSection').vildaUnsaved();
+    expect(niezapisane()).toBe(false);
+    h.wpisz({ Weight: '85,5' });
+    expect(niezapisane()).toBe(true);
+    h.wpisz({ Weight: '' });
+    expect(niezapisane()).toBe(false);
+    h.wizyta('continue', '');
+    expect(h.punkt('2026-10-13').weight).toBe(75.2);
+    expect(niezapisane()).toBe(false);
+  });
+
+  it('poprawka punktu: wczytany punkt nie jest zmianą, a zmieniona masa albo lek jest, do zapisu lub „Anuluj edycję”', async () => {
+    const h = await strona(), niezapisane = () => h.pole('obesityMonitorSection').vildaUnsaved();
+    h.edytuj('p-orlistat');
+    expect(niezapisane()).toBe(false);
+    h.wpisz({ Weight: '71,3' });
+    expect(niezapisane()).toBe(true);
+    h.anuluj();
+    expect(niezapisane()).toBe(false);
+    h.edytuj('p-orlistat');
+    h.wybierz('wegovy');
+    expect(niezapisane()).toBe(true);
+    expect(h.zapisz()).toBe(true);
+    expect(niezapisane()).toBe(false);
+  });
+});

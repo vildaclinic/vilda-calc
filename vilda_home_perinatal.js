@@ -263,6 +263,7 @@
     var base = snapshot(); if (!base) return false;
     if (!dialog) dialog = w.VildaHomeWorkspace.createDialog({ id: 'vhomePerinatalDialog', titleId: 'vhomePerinatalTitle',
       title: 'Dane okołoporodowe', applyLabel: 'Zapisz dane i zamknij', onClose: function () { close(false); }, onApply: apply });
+    dialog.vildaUnsaved = function () { return !!draft && draft.dirty; }; // P-WYLOGUJ-PYTANIE: jak w close()
     var vault = w.VildaVault;
     draft = { base: base, fingerprint: JSON.stringify(base), values: initialState(base), vault: vault,
       token: typeof vault.captureSyncOperationSession === 'function' ? vault.captureSyncOperationSession() : null,
