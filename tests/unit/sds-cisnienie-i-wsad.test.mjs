@@ -26,27 +26,28 @@ function wytnij(src, od) {
 describe('Moduł ciśnienia (bp_module.js)', () => {
   const src = zrodlo('bp_module.js');
 
-  it('re(): SDS wzrostu z silnika ze źródłem siatek aplikacji; bez silnika brak wyniku', () => {
+  // P-RR-CDC (decyzja właściciela 2026-12-30) zmienia zasadę P-SDS-4: normy NHBPEP biorą SDS wzrostu z CDC 2000,
+  // a nie z siatki oceny wzrastania. Liczby i wejścia sprawdza tests/unit/nhbpep-cdc-2000.test.mjs.
+  it('re(): SDS wzrostu z CDC 2000; wybór siatek i silnik aplikacji nie mają znaczenia, złe dane bez wyniku', () => {
     const i = src.indexOf('function re(t,n,e)');
     expect(i).toBeGreaterThan(-1);
-    const przedRe = src.slice(src.indexOf('function readPediatricSdsSource()'), i);
-    const zrodloRe = `${przedRe}${wytnij(src, i)}return re;`;
-    const log = [];
+    const zrodloRe = `${src.slice(src.indexOf('const CDC_2000_STATURE'), i)}${wytnij(src, i)}return re;`;
     const zSilnikiem = new Function('window', 'advHistoryGetPreferredSource', zrodloRe)(
-      { VildaSdsWzrostu: { policz(o) { log.push(o); return { sds: -0.75 }; } } },
-      () => 'PALCZEWSKA',
+      { VildaSdsWzrostu: { policz() { throw new Error('silnik oceny wzrastania nie służy do norm NHBPEP'); } } },
+      () => { throw new Error('wybór siatek nie służy do norm NHBPEP'); },
     );
-    expect(zSilnikiem('M', 150, 155)).toBe(-0.75);
-    expect(log).toEqual([{ wzrost: 155, plec: 'M', wiekMies: 150, zrodlo: 'PALCZEWSKA' }]);
-    // P-SDS-5: bez silnika nie ma wyniku — zadnej kopii wzoru na getLMSHeightHybrid.
+    // Chłopiec 150 mies., 155 cm: L 0,51686, M 152,368, S 0,050253 z pliku CDC (średnia węzłów 149,5 i 150,5).
+    expect(zSilnikiem('M', 150, 155)).toBeCloseTo(0.34233, 4);
     const bez = new Function('window', zrodloRe)({});
-    expect(bez('M', 150, 155)).toBeUndefined();
+    expect(bez('M', 150, 155)).toBe(zSilnikiem('M', 150, 155));
+    // Nadal nigdy z = 0 zamiast braku wyniku.
+    for (const zle of [['M', 150, 0], ['M', 150, NaN], ['M', NaN, 155], ['X', 150, 155], ['M', 217, 155]]) expect(bez(...zle)).toBeNull();
     expect(src).not.toContain('getLMSHeightHybrid');
   });
 
   it('brak SDS blokuje tylko normy NHBPEP i mówi wprost dlaczego; gałąź OLAF (Kułaga) liczy dalej', () => {
     expect(src).toContain('if(F!=="OLAF"&&(typeof z!="number"||isNaN(z))){');
-    expect(src).toContain('Nie policzono SDS wzrostu (wzrost lub wiek poza zakresem siatek) \\u2014 normy NHBPEP wymagaj\\u0105 SDS wzrostu, wi\\u0119c centyla ci\\u015Bnienia nie obliczono.');
+    expect(src).toContain('Nie policzono SDS wzrostu wed\\u0142ug siatek CDC\\u00A02000 (sprawd\\u017A p\\u0142e\\u0107, wiek i wzrost) \\u2014 normy NHBPEP wymagaj\\u0105 SDS wzrostu, wi\\u0119c centyla ci\\u015Bnienia nie obliczono.');
     expect(src).not.toContain('Brak danych do obliczenia centyla (b\\u0142\\u0105d wzrostu)');
   });
 });
@@ -54,7 +55,7 @@ describe('Moduł ciśnienia (bp_module.js)', () => {
 describe('Moduł nadciśnienia (hypertension_therapy.js)', () => {
   const src = zrodlo('hypertension_therapy.js');
 
-  it('Se(): SDS wzrostu z rdzenia (ta sama siatka, co moduł ciśnienia), bez rdzenia brak wyniku', () => {
+  it('Se(): hSDS oceny wzrastania w podsumowaniu z rdzenia (siatka aplikacji), bez rdzenia brak wyniku', () => {
     const i = src.indexOf('function Se(e)');
     const log = [];
     const Se = new Function('calcPercentileStats', 'calcPercentileStatsPal', `${wytnij(src, i)}return Se;`)(
@@ -71,8 +72,11 @@ describe('Moduł nadciśnienia (hypertension_therapy.js)', () => {
   it('bez SDS wzrostu: nie ma cichego z = 0 — jawny komunikat, normy NHBPEP nieliczone', () => {
     expect(src).toContain('O=H&&typeof H.sd=="number"&&isFinite(H.sd)?H.sd:null,');
     expect(src).not.toContain('O=H&&typeof H.sd=="number"?H.sd:0');
-    expect(src).toContain('const t=O==null?null:Re(i.ageYears,i.sex,O);');
-    expect(src).toContain('O==null&&m.push({text:"Nie policzono SDS wzrostu (wzrost lub wiek poza zakresem siatek)');
+    // P-RR-CDC: progi NHBPEP dostają SDS CDC 2000 (Zht), a O zostaje tylko oceną wzrastania w podsumowaniu.
+    expect(src).toContain('const Zc=Zht(i);');
+    expect(src).toContain('const t=Zc==null?null:Re(i.ageYears,i.sex,Zc);');
+    expect(src).not.toContain('Re(i.ageYears,i.sex,O)');
+    expect(src).toContain('Zc==null&&m.push({text:"Nie policzono SDS wzrostu wed\\u0142ug siatek CDC\\u00A02000 (obejmuj\\u0105 wiek 2\\u201318 lat)');
   });
 
   it('zapis „hSDS −1,23" i etykieta centyla wg ADV-REPORT-5 (koniec „100. centyl")', () => {

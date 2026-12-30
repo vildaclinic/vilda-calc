@@ -32,6 +32,7 @@ const WZOR_DOZWOLONY = {
   'vilda_epicrisis_ui.js': 'granice 3./97. centyla masy (q, G!=="HT")',
   'vilda_patient_summary_copy.js': 'granice 3./97. centyla masy (x, e!=="HT")',
   'vilda_summary_cards.js': 'granice 3./97. centyla masy i BMI',
+  'bp_module.js': 'SDS wzrostu CDC 2000 wyłącznie do norm ciśnienia NHBPEP (P-RR-CDC), nie do oceny wzrastania',
   'vilda_update_prep.js': 'granice 3./97. centyla masy (vildaUpdatePrepComputeLmsBoundary)',
 };
 
@@ -58,7 +59,7 @@ const KONSUMENCI = [
   'gh_therapy_monitor.js', 'vilda_epicrisis_ui.js', 'vilda_summary_cards.js', 'vilda_patient_summary_copy.js',
   'vilda_update_prep.js', 'custom-fixes.js', 'vilda_patient_report.js', 'vilda_auth_ui.js',
   'vilda_trajectory_analysis.js', 'vilda_patient_narrative.js', 'vilda_b64_checklist.js', 'vilda_diet_plan_ui.js',
-  'bp_module.js', 'hypertension_therapy.js', 'vilda_professional_module.js', 'advanced_growth_kowd.js',
+  'hypertension_therapy.js', 'vilda_professional_module.js', 'advanced_growth_kowd.js',
 ];
 
 const plikiProdukcyjne = () => fs.readdirSync(korzen)
@@ -95,6 +96,16 @@ describe('Strażnik P-SDS: jedno miejsce liczenia SDS wzrostu', () => {
       const src = fs.readFileSync(p, 'utf8');
       expect(WZOR_Z.test(src) || WZOR_ODWROTNY.test(src), `${f} jest na liście dozwolonych, ale nie ma już wzoru — skreśl go`).toBe(true);
     }
+  });
+
+  // P-RR-CDC (decyzja właściciela 2026-12-30): wielomian NHBPEP wymaga SDS wzrostu z CDC 2000, więc moduł ciśnienia
+  // świadomie nie jest już konsumentem silnika oceny wzrastania. Tablica i wzór CDC mają jedno miejsce.
+  it('moduł ciśnienia liczy SDS wzrostu tylko z CDC 2000, a tablica CDC jest wyłącznie w nim', () => {
+    const zTablica = plikiProdukcyjne().filter((f) => /CDC_2000_STATURE|function heightSdsCdc2000/.test(fs.readFileSync(path.join(korzen, f), 'utf8')));
+    expect(zTablica).toEqual(['bp_module.js']);
+    const src = fs.readFileSync(path.join(korzen, 'bp_module.js'), 'utf8');
+    expect(src).not.toMatch(/VildaSdsWzrostu|calcPercentileStats\(|advHistoryGetPreferredSource|bmiSource/);
+    expect(fs.readFileSync(path.join(korzen, 'hypertension_therapy.js'), 'utf8')).toContain('window.bpModuleApi.heightSdsCdc2000(');
   });
 
   it('silnik istnieje, sam definiuje wzór, nie zna DOM ani eval, a app.js wystawia mu tablice', () => {

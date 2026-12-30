@@ -155,16 +155,38 @@ const pressureCases = [
   ])
 ];
 
+// P-RR-CDC (decyzja właściciela 2026-12-30): NHBPEP bierze SDS wzrostu z CDC 2000, nie z silnika siatek aplikacji.
+// Wzorcem jest dawny moduł, któremu silnik podaje SDS CDC: cała reszta (progi, teksty, OLAF, tętno) ma być identyczna.
+const engineEntries = ['sds', 'height-sds', 'sds-source'];
+const cdcNote = '<p class="source-note">Normy NHBPEP (Fourth Report, 2004); SDS wzrostu do tych norm: siatki CDC\u00A02000.</p>';
+const withoutNote = value => typeof value === 'string' ? value.replace(cdcNote, '') : value;
+const withoutNoteIn = snapshot => ({ ...snapshot, html: withoutNote(snapshot.html) });
+const nativeTrace = trace => trace.filter(entry => !engineEntries.includes(entry[0])).map(entry => entry.map(withoutNote));
+function withCdc(scenario) {
+  const values = { ...defaults, ...scenario.values };
+  const { heightSdsCdc2000 } = browser(pediatric).win.bpModuleApi;
+  const sds = heightSdsCdc2000(values.sex, (scenario.age ?? Number(values.age)) * 12, parseFloat(values.height));
+  return { ...scenario, sds: sds ?? undefined };
+}
+
 describe('pinned pediatric pressure and pulse presentation', () => {
   it.each(pressureCases)('keeps exact native behavior for %s', (_name, scenario) => {
-    const before = browser(originalPediatric, scenario), after = browser(pediatric, scenario);
-    expect(after.snapshot('bpResult')).toEqual(before.snapshot('bpResult'));
+    const before = browser(originalPediatric, withCdc(scenario)), after = browser(pediatric, scenario);
+    expect(withoutNoteIn(after.snapshot('bpResult'))).toEqual(before.snapshot('bpResult'));
     expect(after.centiles).toEqual(before.centiles);
-    expect(after.trace).toEqual(before.trace);
+    expect(after.trace.map(entry => entry.map(withoutNote))).toEqual(nativeTrace(before.trace));
+  });
+
+  it('names the CDC 2000 source under NHBPEP results only', () => {
+    const html = scenario => browser(pediatric, scenario).snapshot('bpResult').html;
+    expect(html({ manual: true, values: { bpDataToggle: true } })).toContain(cdcNote);
+    expect(html({ age: 5, values: { height: '110' } })).toContain(cdcNote);
+    expect(html({})).not.toContain(cdcNote);
+    expect(html({ values: { height: '' } })).not.toContain(cdcNote);
   });
 
   it('retains source toggle listener order, default and native refresh', () => {
-    const before = browser(originalPediatric), after = browser(pediatric);
+    const before = browser(originalPediatric, withCdc({})), after = browser(pediatric);
     const controls = [
       ['bpSystolic', 'input', '116'], ['bpDiastolic', 'input', '72'], ['heartRate', 'input', '98'],
       ['hrPopulation', 'change', 'hospital'], ['hrTemperature', 'input', '39.5'],
@@ -173,8 +195,8 @@ describe('pinned pediatric pressure and pulse presentation', () => {
     for (const [id, event, value] of controls) {
       before.nodes.get(id).emit(event, value);
       after.nodes.get(id).emit(event, value);
-      expect(after.snapshot('bpResult')).toEqual(before.snapshot('bpResult'));
-      expect(after.trace).toEqual(before.trace);
+      expect(withoutNoteIn(after.snapshot('bpResult'))).toEqual(before.snapshot('bpResult'));
+      expect(after.trace.map(entry => entry.map(withoutNote))).toEqual(nativeTrace(before.trace));
     }
   });
 
@@ -187,14 +209,14 @@ describe('pinned pediatric pressure and pulse presentation', () => {
       temperatureRaw: scenario.absent?.includes('hrTemperature') ? '' : settings.hrTemperature,
       population: scenario.absent?.includes('hrPopulation') ? 'healthy' : settings.hrPopulation
     });
-    const nativePressure = browser(originalPediatric, { ...scenario, values: { ...settings, heartRate: '' } });
+    const nativePressure = browser(originalPediatric, { ...withCdc(scenario), values: { ...settings, heartRate: '' } });
     const nativePulse = browser(originalPediatric, { ...scenario, values: { ...settings, bpSystolic: '', bpDiastolic: '' } });
     const n = after.trace.length;
-    const pressure = current.buildPressurePreview(input, after.sdsEngine);
+    const pressure = current.buildPressurePreview(input);
     const pulse = current.buildPulsePreview(input, after.engine);
-    expect(pressure.html).toBe(nativePressure.snapshot('bpResult').html);
+    expect(withoutNote(pressure.html)).toBe(nativePressure.snapshot('bpResult').html);
     expect(pulse.html).toBe(nativePulse.snapshot('bpResult').html.replace(/<p class="bp-placeholder">[^<]+<\/p>/, ''));
-    expect(after.trace.slice(n).every(entry => ['sds', 'hr-assessment', 'hr-percentile'].includes(entry[0]))).toBe(true);
+    expect(after.trace.slice(n).every(entry => ['hr-assessment', 'hr-percentile'].includes(entry[0]))).toBe(true);
     for (const [model, native] of [[pressure, nativePressure], [pulse, nativePulse]]) {
       const tone = native.snapshot('bpResult').classNames.find(name => name.startsWith('rr-'));
       expect(model.severity).toBe(tone?.slice(3) || '');
@@ -205,8 +227,10 @@ describe('pinned pediatric pressure and pulse presentation', () => {
     const withOlaf = browser(pediatric, { sds: null, values: { heartRate: '' } });
     const api = withOlaf.win.bpModuleApi;
     const input = { ...api.readPreviewContext(), sbpRaw: '110', dbpRaw: '70', pulseRaw: '' };
-    expect(api.buildPressurePreview(input, undefined)).toMatchObject({ status: 'ready', severity: 'warning' });
-    expect(api.buildPressurePreview({ ...input, reference: 'NHBPEP' }, undefined)).toMatchObject({ status: 'unavailable', severity: '' });
+    expect(api.buildPressurePreview(input)).toMatchObject({ status: 'ready', severity: 'warning' });
+    // Bez silnika siatek aplikacji normy NHBPEP też mają wynik: SDS wzrostu liczy tablica CDC 2000.
+    expect(api.buildPressurePreview({ ...input, reference: 'NHBPEP' })).toMatchObject({ status: 'ready', severity: '' });
+    expect(api.buildPressurePreview({ ...input, reference: 'NHBPEP', heightRaw: '-1' })).toMatchObject({ status: 'unavailable', severity: '' });
     expect(withOlaf.centiles.percSbp).toBeCloseTo(70.83333333333334);
     expect(withOlaf.centiles.percDbp).toBe(90);
     expect(api.buildPulsePreview(input, undefined)).toMatchObject({ html: '', status: 'empty', severity: '' });

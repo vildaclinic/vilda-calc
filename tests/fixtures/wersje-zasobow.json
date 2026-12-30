@@ -24,8 +24,8 @@
   "sha256": "26611b7c22671e28927940c000cda7d09da896f0df88582654a52a9b81e52de1"
  },
  "bp_module.js": {
-  "v": 12,
-  "sha256": "fc3d8346db439233ad8b8266c7d0849144486a53b2263d52525ec01d570b1a98"
+  "v": 13,
+  "sha256": "d6de7411e15c568fd58133fe172a31568d796593612c32af59cb6d60dfbc1d93"
  },
  "circumference_module.js": {
   "v": 17,
@@ -780,8 +780,8 @@
   "sha256": "a5ba70683f7bba5590a7d399b108f04548146b84729932fe96c496ca5a8e0279"
  },
  "hypertension_therapy.js": {
-  "v": 11,
-  "sha256": "db8af221d017aba73b2f56c2fdeb59097c5084a8deb307a8aebd6268c3895060"
+  "v": 12,
+  "sha256": "de5a4101fa05541443c7dfb1d414492d5f8495c96d5f783a91c0c53a3cfbe084"
  },
  "inline_cukrzyca_00.css": {
   "v": 1,
