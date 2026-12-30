@@ -203,16 +203,16 @@ describe('Masa poniżej 3 lat przy OLAF na Palczewskiej — jak formularz (decyz
   it('Karta pacjenta (En): masa < 3 lat przy OLAF i przy Palczewskiej na Palczewskiej; WHO, 3 lata i wzrost przez rdzeń', () => {
     const w = { wiekMies: 24.2 };
     const { En, log } = karta('WHO');
-    expect(En(12.2, 'M', 2, 'WT', 'OLAF', w).percentile).toBe(28);
-    expect(En(12.2, 'M', 35 / 12, 'WT', 'OLAF', w).percentile).toBe(28);
-    expect(En(12.2, 'M', 2, 'WT', 'PALCZEWSKA', w).percentile).toBe(28);
-    expect(En(12.2, 'M', 2, 'WT', 'WHO', w).percentile, 'źródło zapisu WHO').toBe(51);
-    expect(En(14, 'M', 3, 'WT', 'OLAF', w).percentile, '3 lata — siatki OLAF').toBe(51);
-    expect(En(87, 'M', 2, 'HT', 'OLAF', w).percentile, 'wzrost zawsze przez rdzeń').toBe(51);
+    expect(En(12.2, 'M', 2, 'WT', 'OLAF', w, 'OGOLNA').percentile).toBe(28);
+    expect(En(12.2, 'M', 35 / 12, 'WT', 'OLAF', w, 'OGOLNA').percentile).toBe(28);
+    expect(En(12.2, 'M', 2, 'WT', 'PALCZEWSKA', w, 'OGOLNA').percentile).toBe(28);
+    expect(En(12.2, 'M', 2, 'WT', 'WHO', w, 'OGOLNA').percentile, 'źródło zapisu WHO').toBe(51);
+    expect(En(14, 'M', 3, 'WT', 'OLAF', w, 'OGOLNA').percentile, '3 lata — siatki OLAF').toBe(51);
+    expect(En(87, 'M', 2, 'HT', 'OLAF', w, 'OGOLNA').percentile, 'wzrost zawsze przez rdzeń').toBe(51);
     expect(log.filter((l) => l[0] === 'pal').every((l) => l.length === 5), 'Palczewska masy bez wieku dokładnego (pełne miesiące)').toBe(true);
     expect(log.find((l) => l[0] === 'rdzen' && l[4] === 'WT')[5], 'rdzeń dostaje wiek pomiaru').toBe(w);
-    expect(karta('OLAF').En(12.2, 'M', 2, 'WT', null, w).percentile, 'rekord bez źródła — bmiSource strony').toBe(28);
-    expect(karta('WHO').En(12.2, 'M', 2, 'WT', null, w).percentile).toBe(51);
+    expect(karta('OLAF').En(12.2, 'M', 2, 'WT', null, w, 'OGOLNA').percentile, 'rekord bez źródła — bmiSource strony').toBe(28);
+    expect(karta('WHO').En(12.2, 'M', 2, 'WT', null, w, 'OGOLNA').percentile).toBe(51);
   });
 
   it('kolumna „Poprzednio” (Se): ta sama reguła na źródle zapisu (Sw_masaPal), masa przez nią', () => {
