@@ -98,6 +98,8 @@ test('samodzielna strona Start: pasek w nagłówku, menu pod nim', async ({ page
   await page.evaluate(() => { window.VildaSyncIntegration.beginCloudPublication()(); document.querySelector('body > header').hidden = true; });
   await page.addStyleTag({ content: 'body > header[hidden] { display: none !important; }' });
   await expect(pasek(page)).toHaveCount(0);
+  // Mysz została nad „Wyloguj się”, czyli tam, gdzie zaraz pojawi się przycisk. Powiększony pod kursorem ma ułamkowe wymiary.
+  await page.mouse.move(720, 400);
   await pokaz(page);
   const kopia = pasek(page).getByRole('button', { name: 'Pobierz zaszyfrowaną kopię' });
   await expect(kopia).toBeInViewport({ ratio: 1 });
