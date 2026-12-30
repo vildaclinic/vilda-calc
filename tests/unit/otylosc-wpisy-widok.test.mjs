@@ -56,7 +56,7 @@ function strona() {
     },
     rysuj(n, nad = {}, punkty = []) {
       while (doc.body.firstChild) doc.body.removeChild(doc.body.firstChild);
-      const wyjscie = {}, sekcja = w.VildaDziennikOtylosciUI.sekcja({ patientId: PID, stan: D.zloz(n, punkty), uklad: 'karta', prezentacja: 'gabinet', plec: 'F', siatka: 'OLAF', wyjscie, onRysuj() { s.przerysowania += 1; }, ...nad });
+      const wyjscie = {}, sekcja = w.VildaDziennikOtylosciUI.sekcja({ patientId: PID, stan: D.zloz(n, punkty), uklad: 'karta', prezentacja: 'gabinet', plec: 'F', siatka: 'OLAF', populacja: 'OGOLNA', wyjscie, onRysuj() { s.przerysowania += 1; }, ...nad });
       doc.body.appendChild(sekcja);
       return Object.assign(sekcja, { wyjscie });
     },

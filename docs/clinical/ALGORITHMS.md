@@ -53167,7 +53167,8 @@ Masa ma zawsze jedno miejsce po przecinku. Czasu leczenia i przerw między cykla
 
 **Ograniczenia.** Zmiana w kg łączy pomiary domowe i z gabinetu, bez poprawki na wagę i ubranie; o różnym źródle mówi „pacjent” przy masie i „inne
 źródło” po rozwinięciu. U dziecka sama zmiana masy nie uwzględnia wzrastania, dlatego obok stoi BMI-SDS. BMI-SDS używa siatki pacjenta, a populacji
-(zespół Downa) widok nie podaje: `VildaBmi` bierze ją od pacjenta wczytanego na stronie, tak jak w „Analizie”.
+(zespół Downa) widok nie podaje: `VildaBmi` bierze ją od pacjenta wczytanego na stronie, tak jak w „Analizie”. *(Od P-OTYLOSC-SDS-POPULACJA, niżej:
+populację podaje Karta z rekordu swojego pacjenta.)*
 
 **Wpływ kliniczny.** Lekarz widzi nową liczbę i mniej danych naraz. Zapisane wpisy, wyniki „Przeglądu” i „Analizy”, ocena wg ChPL i listy
 pacjentów się nie zmieniają.
@@ -53175,6 +53176,67 @@ pacjentów się nie zmieniają.
 **Testy.** `tests/unit/otylosc-wpisy-widok.test.mjs` (wiersz i rozwinięcie, przypadki W1–W10, prawdziwe `zmianaKg` i `poprzedniaMasa`),
 `tests/unit/karta-leczenie.test.mjs` (W2 obok „Analizy”), `tests/unit/otylosc-wpisy-roznicowy.test.mjs`. W przeglądarce:
 `tests/e2e/otylosc-wpisy-widok.spec.mjs` (klawiatura, dotyk, „Popraw” i „Usuń”, szerokości 320–1440 px). Testy nie są dowodem poprawności medycznej.
+
+## Leczenie otyłości — BMI-SDS na siatce pacjenta, którego Karta jest otwarta (P-OTYLOSC-SDS-POPULACJA, `vilda_auth_ui.js`, `vilda_cykle_leczenia.js`, `vilda_ds_source.js`, 2026-12-30)
+
+**Status: zaakceptowane klinicznie przez właściciela** — „Akceptuję, scal 1503” (2026-12-30). Zmieniają się wyniki BMI-SDS, ΔBMI-SDS i czasem ocena odpowiedzi na Saxendę, w sytuacjach z punktu
+„Kiedy było źle”. Wzory, tablice LMS, progi, jednostki i dawki pozostają bez zmian.
+
+**Problem.** Sekcja „Leczenie otyłości” w Karcie liczyła BMI-SDS bez podania populacji. `VildaBmi` brał ją wtedy od pacjenta wczytanego na stronie
+(`VildaPopulacjaPacjenta`), a to bywa ktoś inny niż pacjent, którego Karta jest otwarta. Dziecko z zespołem Downa dostawało wynik z siatki ogólnej
+albo dziecko bez rozpoznania wynik z siatki zespołu Downa.
+
+**Reguła.**
+
+1. Populację podaje jedna funkcja, `VildaDsSource.populacjaKarty`, z rekordu pacjenta, którego Karta jest otwarta. Zaznaczony zespół Downa
+   (`clinical.downSyndrome`) albo kod `Q90`, `Q90.0`, `Q90.1`, `Q90.2`, `Q90.9` (`clinical.growthReferenceIcd10`) → siatka DS; brak rozpoznania → populacja ogólna.
+   - Gabinet i `docpro.html` w planie PRO: oba wskazania z wizyty pokazanej w Karcie (P-DS-ICD10), tak jak w trajektorii.
+   - `kalkulator-klirens.html` oraz plan Free: zaznaczenie z kartoteki pacjenta, czyli stąd, skąd reszta tych stron bierze je dla wczytanego pacjenta, a kod
+     Q90 z wizyty (kartoteka go nie zapisuje). Gdy kartoteki nie da się odczytać, zaznaczenie też z wizyty.
+2. Tę samą populację dostają „Wpisy”, „Przegląd”, „Analiza”, wykres ΔBMI-SDS i ocena wg ChPL. Pacjent wczytany na stronie nie ma na nie wpływu.
+3. Bez rekordu albo bez modułu rozpoznań (`vilda_ds_source.js`) BMI-SDS nie ma („—”). Strony bez tego modułu nie mają też tablic BMI, więc nic na
+   nich nie znika.
+4. Przy zespole Downa nie ma siatki zastępczej (P-DS-1, D2). Gdy karta ma choć jeden wynik z siatki DS, pod przełącznikiem stoi w każdym widoku:
+   „BMI-SDS wg siatki dla zespołu Downa (Zemel 2015)”. Na pasku nad zakładkami ΔbmiSDS z tej siatki ma dopisek „(Zemel)”, a pełną nazwę w dymku.
+5. W planie PRO zapisana wizyta zachowuje swoje rozpoznanie (P-DS-ICD10). Rozpoznanie dopisane później zmienia wynik od następnej zapisanej wizyty. Także przy
+   otwartej nowej wizycie sekcja liczy z wizyty, którą pokazuje Karta, tak jak trajektoria, a nie ze szkicu.
+
+**Źródło i populacja.** Siatka DS: Zemel BS, Pipan M, Stallings VA i wsp., „Growth Charts for Children With Down Syndrome in the United States”,
+*Pediatrics* 2015;136(5):e1204–e1211, PMID 26504127, DOI [10.1542/peds.2015-1652](https://doi.org/10.1542/peds.2015-1652); BMI w kg/m², obie płcie, od 24.
+miesiąca życia. Populacja ogólna: siatka z ustawienia pacjenta (OLAF, WHO, Palczewska), jak dotąd. Reguła dotyczy tylko doboru populacji.
+
+**Przypadki (dane fikcyjne).** Dziewczynka, Saxenda 3,0 mg, siatka OLAF; Włączenie w wieku 13 l. 0 mies.: 72 kg, 151 cm; kontrola 13 l. 5 mies., 153 cm.
+
+| Nr | Pacjentka Karty | Wczytana na stronie | Masa na kontroli | Przed zmianą | Po zmianie |
+|---|---|---|---|---|---|
+| SP1 | Q90.9 | bez rozpoznania albo nikt | 71 kg | +2,45 → +2,31, Δ −0,14 | +1,52 → +1,29, Δ −0,23 |
+| SP2 | bez rozpoznania | zespół Downa | 71 kg | +1,52 → +1,29, Δ −0,23 | +2,45 → +2,31, Δ −0,14 |
+| SP3 | zespół Downa zaznaczony w wizycie | bez rozpoznania | 71 kg | +2,45 → +2,31 | +1,52 → +1,29 |
+| SP4 | ta sama co wczytana | z zespołem Downa albo bez | 71 kg | dobrze | bez zmian |
+| SP5 | Q90.9 | bez rozpoznania | 75 kg (BMI +1,5%) | „wg ChPL odstawić i ponownie ocenić” | „Próg BMI (%) nieosiągnięty, ale bmiSDS spada — ocena kliniczna” |
+| SP6 | bez rozpoznania | zespół Downa | 75 kg (BMI +1,5%) | „ocena kliniczna” | „wg ChPL odstawić i ponownie ocenić” |
+| SP7 | dowolna, bez modułu rozpoznań | — | 71 kg | z siatki pacjenta strony | „—”, masa i BMI bez zmian |
+| SP8 | zespół Downa tylko w kartotece; Klirens albo plan Free | ta sama | 71 kg | +1,52 → +1,29, Δ −0,23 | bez zmian |
+| SP9 | jak SP8 | bez rozpoznania albo nikt | 71 kg | +2,45 → +2,31, Δ −0,14 | +1,52 → +1,29, Δ −0,23 |
+| SP10 | zespół Downa tylko w kartotece; Gabinet albo DocPro, plan PRO | ta sama | 71 kg | +2,45 → +2,31, Δ −0,14 | bez zmian do następnej wizyty |
+
+**Kiedy było źle.** Karta otwarta z globalnego „Szukaj” przy innym wczytanym pacjencie; Karta innego pacjenta w `docpro.html` i `kalkulator-klirens.html`;
+tam także wtedy, gdy nikt nie był wczytany, oraz w planie Free; w Klirensie również Karta wczytanej pacjentki z samym kodem Q90. Zwykłe otwarcie
+Karty w Gabinecie przełącza wczytanego pacjenta, więc liczby były poprawne.
+
+**Wpływ kliniczny.** Zły wybór siatki przesuwał BMI-SDS o około 1. Ocena wg ChPL zmienia się tylko przy Saxendzie 6–17 lat, bo tylko tam liczy się ΔBMI-SDS
+(SP5, SP6). Masa, BMI i ich procenty, okna oceny oraz zapisane dane się nie zmieniają.
+
+**Ograniczenia.** Sekcja nie liczy BMI-SDS od 18. urodzin także przy zespole Downa, choć siatka Zemel sięga 20 lat. W planie PRO pacjent bez
+żadnej zapisanej wizyty i zespół Downa zaznaczony w kartotece po ostatniej wizycie liczą się jak dotąd na siatce ogólnej (SP10). Ten sam pacjent ma wtedy w
+Klirensie siatkę DS (SP8); ta różnica między stronami jest starsza niż ta zmiana i dotyczy też „Statusu”. Na telefonie do około 390 px szerokości
+dopisek „(Zemel)” sprawia, że ΔbmiSDS nie mieści się na pasku i pasek go pomija; wartość jest wtedy tylko w „Leczeniu”. Poza sekcją populację pacjenta strony biorą nadal: „Status”, leczenie
+hormonem wzrostu, siatki centylowe, panel porównania i „Skopiuj podsumowanie”, więc w sytuacjach z „Kiedy było źle” reszta Karty może pokazać inną siatkę
+niż sekcja. Monitor DocPro bez zmian: liczy dla pacjenta wczytanego.
+
+**Testy.** `tests/unit/otylosc-sds-populacja.test.mjs` (SP1–SP10 na produkcyjnych funkcjach Karty i prawdziwych tablicach),
+`tests/unit/ds-source-readiness.test.mjs` (reguła wyboru), w przeglądarce `tests/e2e/otylosc-sds-populacja.spec.mjs` (dwie pacjentki, oba kierunki, DocPro;
+zaznaczenie tylko w kartotece: DocPro i Klirens, PRO i Free). Testy nie są dowodem poprawności medycznej.
 
 ## Leczenie otyłości — listy pacjentów z dziennika leczenia i żółta linia (P-OTYLOSC-LISTY, `vilda_cykle_leczenia.js`, `vilda_home_encounter.js`, `vilda_otylosc_karta_ui.js`, `vilda_auth_ui.js`, 2026-12-28)
 

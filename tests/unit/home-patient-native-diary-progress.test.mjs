@@ -29,7 +29,7 @@ function declaration(tree, source, name) {
   const node = one(tree, node => node.type === 'FunctionDeclaration' && node.id?.name === name, name);
   return source.slice(node.start, node.end);
 }
-const program = ['ui', 'Ob_dz', 'Ob_dzPunkty', 'Ob_dzPostepy', 'Ob_dzPowiadom'].map(name => declaration(ast, auth, name)).join('\n');
+const program = ['ui', 'Ob_populacja', 'Ob_notaDs', 'Ob_dz', 'Ob_dzPunkty', 'Ob_dzPostepy', 'Ob_dzPowiadom'].map(name => declaration(ast, auth, name)).join('\n');
 const homeCurrent = ['loadedSequence', 'current'].map(name => declaration(homeAst, home, name)).join('\n');
 const card = one(ast, node => node.type === 'FunctionDeclaration' && node.id?.name === 'se', 'native patient card');
 const treatmentCall = one(card, node => node.type === 'CallExpression' && node.callee?.name === 'Kl_leczenie', 'card treatment invocation');
