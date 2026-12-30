@@ -95,7 +95,7 @@ test('okno zaleceń otwarte przed końcem przeliczenia: stare ostrzeżenie znika
   await page.locator('#sex').selectOption('F');
   await page.locator('#weight').blur();
   const okno = page.getByRole('dialog', { name: 'Zalecenia dietetyczne', exact: true });
-  const ostrzezenie = okno.getByText(/Ubytek masy ok\. 3,9/).filter({ visible: true });
+  const ostrzezenie = okno.locator('.vhome-diet-plan-notices').getByText(/Ubytek masy ok\. 3,9/).filter({ visible: true });
   const pomiar = async masa => {
     await page.locator('[data-growth-open="data"]').first().click();
     const dane = page.getByRole('dialog', { name: 'Zaawansowane obliczenia wzrostowe', exact: true });
@@ -119,8 +119,20 @@ test('okno zaleceń otwarte przed końcem przeliczenia: stare ostrzeżenie znika
     await przycisk(page, 'Otwórz plan żywieniowy').click();
     await expect(okno).toBeVisible();
     await expect(ostrzezenie).toHaveCount(bylo);
+    // Rozwinięty pełny wynik, fokus i przewinięcie zostają.
+    const pelny = okno.locator('#vhomeDietNativePlan'), naglowek = pelny.locator(':scope > summary');
+    await okno.locator('#vhomeDietPlanSummary details > summary').first().click();
+    await naglowek.click();
+    await expect(naglowek).toBeFocused();
+    await pelny.evaluate(el => { window.dawnyWynik = el; });
+    const przewiniete = await okno.locator('.vhome-dialog-body').evaluate(el => el.scrollTop);
     await page.evaluate(() => window.dokoncz());
     await expect(ostrzezenie).toHaveCount(jest);
+    await expect.poll(() => page.evaluate(() => window.dawnyWynik.isConnected)).toBe(false);
+    await expect(pelny).toHaveJSProperty('open', true);
+    await expect(naglowek).toBeFocused();
+    expect(przewiniete).toBeGreaterThan(0);
+    expect(await okno.locator('.vhome-dialog-body').evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     await expect(okno).toBeVisible();
     await przycisk(okno, 'Zamknij zalecenia dietetyczne').click();
     await expect(okno).toBeHidden();

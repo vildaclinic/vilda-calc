@@ -44222,7 +44222,8 @@ zmienia. Ten sam wynik nie zamawia następnego przeliczenia.
 
 Okno „Zalecenia dietetyczne” otwarte przed końcem przeliczenia (wolny komputer) pokazuje potem aktualne ostrzeżenia i wynik bez
 zamykania. Wcześniej zostawało z ostrzeżeniami z chwili otwarcia (`renderFollowup`, `vilda_home_diet.js`). Niezastosowanych założeń
-to nie dotyczy: wtedy okno, jak dotąd, nie pokazuje wyniku planu.
+to nie dotyczy: wtedy okno, jak dotąd, nie pokazuje wyniku planu. Rozwinięty pełny wynik zostaje rozwinięty.
+Gdy przeliczenie zmienia samą strategię, okno, jak dotąd, zamyka się, a po otwarciu pokazuje nową.
 
 **Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (aktualność wyniku), nie nowa reguła. Limit kcal/d i nazwa strategii
 zgadzają się z obecnymi danymi bez odświeżania strony. Nowe źródło medyczne: nie dotyczy.
