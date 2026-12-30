@@ -148,7 +148,8 @@ function se(e,t){try{const r=Number(t),n=Date.now()+(Number.isFinite(r)&&r>0?r:0
  * wszystkie trzy kroki kończą się przed dotknięciem magazynu.
  */
 const Bpp_SESJA=Object.freeze(["vildaCurrentPatientId",a.MAIN_SESSION,a.CLCR_SESSION,a.STEROID_SESSION,
-  "vilda-save-ref-v1","vildaLoadChoiceV1","vildaDobAgeZapisV1","vildaPrevSummaryPid","vildaPrevSummaryAnchor",
+  "vilda-save-ref-v1","vildaLoadChoiceV1","vildaDobAgeZapisV1","vildaDobPomiaryV1",
+  "vildaDobBisfosfonianyV1","vildaDobPoprawkaWiekuV1","vildaPrevSummaryPid","vildaPrevSummaryAnchor",
   "vildaHomeHistoricalEdit","vildaHomaIdentityRefV1"]);
 const Bpp_LOKALNE=Object.freeze([a.SHARED_USER_DATA,a.DOCPRO_UI]
   .concat(Object.keys(I).filter(function(k){return (I[k]||{}).storage==="patient-scoped"})));

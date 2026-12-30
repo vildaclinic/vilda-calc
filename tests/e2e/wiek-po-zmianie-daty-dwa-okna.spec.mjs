@@ -1,7 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { analysis, fill, openEdit, openTreatment, point } from '../support/gh-punkty-karta-r3.mjs';
+import { analysis, fill, openEdit, openTreatment, point, quiet } from '../support/gh-punkty-karta-r3.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 // P-WIEK-PO-ZMIANIE-DATY: dwie daty wpisane w dwóch oknach oraz ręczna poprawka wieku wizyty bez pewnego dnia. Osoby są fikcyjne.
@@ -227,6 +227,7 @@ test('ręczna poprawka wieku: pomiar, punkt GH i oceny pokwitania mają własne 
   await okno.getByRole('button', { name: 'Zapisz zmiany' }).click();
   await expect(okno).toBeHidden();
   await expect.poll(() => f.evaluate(() => window.ghTherapyPoints.map(p => p.ageYears * 12 + p.ageMonths))).toEqual([130]);
+  await quiet(f, ids.a); // zapis wizyty po oknie punktu zamyka okna szczegółów
   await analysis(f);
   await expect(uwaga(f)).toHaveText('Zmieniono tylko wiek bieżącego pomiaru. ' + oceny(1));
   await usunOcene(f, 'G');
