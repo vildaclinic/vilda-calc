@@ -250,9 +250,6 @@ async function usunWpis(page, { wstrzymaj = true } = {}) {
   await widok(frame, 'wpisy').click();
   const usuwany = wiersz(frame, KONTYNUACJA.dateISO);
   await expect(usuwany).toHaveCount(1);
-  // Do 3,2 s po wczytaniu pacjenta strona wysyła pola formularza do innych kart przeglądarki (custom-fixes.js). Test zaczyna po tym
-  // czasie, żeby wylogowanie nie trafiło w chwilę takiej wysyłki.
-  await page.waitForTimeout(3500);
   if (wstrzymaj) await frame.evaluate(() => {
     const vault = window.VildaVault, write = vault.savePatientNoteOnce;
     vault.savePatientNoteOnce = async (...args) => {

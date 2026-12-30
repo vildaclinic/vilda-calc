@@ -428,7 +428,7 @@ Przypadki `wejście → oczekiwany wynik`:
 - 35 lat, Scr 0,8, na Starcie nowa osoba 60 lat, F5, „Klirens”, „OK – to inna osoba”, F5 → Start: nowa osoba, bez Scr;
 - szkic innej osoby, z inną masą, wzrostem, płcią, dniem pomiaru, wcześniejszym pomiarem, kreatyniną albo wizytą karty → przejście zatrzymane, szkic bez zmian.
 
-**Testy.** `powrot-z-klirensu-szkic.spec.mjs`, `gh-startup-restore.test.mjs`, `shell-session-writer-handoff.test.mjs`, `klirens-session-writer-authority.test.mjs`, `klirens-pierwszy-zapis-innej-osoby.test.mjs`. Testy nie stanowią walidacji klinicznej.
+**Testy.** `powrot-z-klirensu-*.spec.mjs` (pięć plików), `gh-startup-restore.test.mjs`, `shell-session-writer-handoff.test.mjs`, `klirens-session-writer-authority.test.mjs`, `klirens-pierwszy-zapis-innej-osoby.test.mjs`. Testy nie stanowią walidacji klinicznej.
 
 ### KLIRENS / P-KLIRENS-WCZYTANIE — wczytanie rekordu z wynikiem klirensu przełącza całego pacjenta; ostatni wynik jest podglądem (2026-12-01, decyzja właściciela)
 

@@ -204,6 +204,21 @@ async function resumeVisit(page, start, patientId, visitId) {
   }), patientId)).toEqual({ patientId, visitId });
 }
 
+// Both forms have already shown this visit once. The journey ends where the
+// cold one does: at Start, in the resumed visit.
+async function warmForms(page, fixture) {
+  await navigateMenu(page, 'docpro.html');
+  const docpro = await waitForActualOwner(page, 'DocPro');
+  await expect(docpro.locator('#height')).toHaveValue('158');
+  await navigateMenu(page, 'index.html');
+  const start = await waitForActualOwner(page, 'Start');
+  await resumeVisit(page, start, fixture.patientId, fixture.visitId);
+  await expect(start.locator('#height')).toHaveValue('158');
+  await expect(start.locator('#weight')).toHaveValue('46');
+  for (const frame of [docpro, start]) await frame.evaluate(() => { window.__sidebarWarmForm = true; });
+  return { DocPro: docpro, Start: start };
+}
+
 async function finishPaintObservation(page, title, patientId) {
   // Dereference the visible pane in the shell itself. Keep its two native frames
   // and the entire paint probe under CPU throttling, up to this exact document.
@@ -363,12 +378,12 @@ function presentationChanges(before, samples, mobile, names) {
 
 for (const profile of [{ name: 'desktop normal', width: 1440, cpu: 1 },
   { name: 'desktop slow CPU', width: 1440, cpu: 4 }, { name: 'mobile slow CPU', width: 390, cpu: 4 }]) {
-  // Keep the repeated native form transitions together. Each tool roundtrip
-  // owns a fresh fixture: on CI, combining both tools exhausted the unchanged
-  // 150 s budget after completed steps, before the final return to Start.
+  // Every roundtrip owns a fresh fixture: on CI, longer journeys exhausted the
+  // unchanged 150 s budget after completed steps. The warm journey repeats the
+  // cold one first, unmeasured and at normal speed, in the same two documents.
   for (const journey of [
-    { name: 'cold and warm forms', routes: [['docpro.html', 'DocPro'], ['index.html', 'Start'],
-      ['docpro.html', 'DocPro'], ['index.html', 'Start']] },
+    { name: 'cold forms', routes: [['docpro.html', 'DocPro'], ['index.html', 'Start']] },
+    { name: 'warm forms', warm: true, routes: [['docpro.html', 'DocPro'], ['index.html', 'Start']] },
     { name: 'clinical tool roundtrip', routes: [['kalkulator-klirens.html', 'Kalkulator klirensu'], ['index.html', 'Start']] },
     { name: 'passive tool roundtrip', routes: [['przelicznik-jednostek.html', 'Jednostki laboratoryjne'], ['index.html', 'Start']] },
   ]) {
@@ -380,6 +395,7 @@ for (const profile of [{ name: 'desktop normal', width: 1440, cpu: 1 },
     const fixture = await savedMenuFixture(page, { archivedVisit: true });
     await expect(fixture.frame.locator('#height')).toHaveValue('158');
     await expect(fixture.frame.locator('#weight')).toHaveValue('46');
+    const warmed = journey.warm ? await warmForms(page, fixture) : null;
     const session = await context.newCDPSession(page);
     const transitions = [], failures = [];
     let primaryError, observationError, cleanupError, attachmentError;
@@ -406,6 +422,8 @@ for (const profile of [{ name: 'desktop normal', width: 1440, cpu: 1 },
         const samples = JSON.parse(await page.evaluate(() => JSON.stringify(window.__sidebarPaintProbe.stop())));
         transitions.push({ before, ...samples, finalDecision });
         expect(samples.frames.length).toBeGreaterThan(0);
+        // A warm destination is the document prepared before the measurement.
+        if (warmed) expect(await warmed[title].evaluate(() => window.__sidebarWarmForm === true)).toBe(true);
         const otherPatients = samples.frames.filter(frame => frame.owner && frame.owner.patientId !== fixture.patientId);
         if (otherPatients.length) failures.push({ label, otherPatientFrames: otherPatients.map(frame => frame.frame) });
         if (['Start', 'DocPro'].includes(title)) {
