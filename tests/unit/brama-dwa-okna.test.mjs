@@ -647,7 +647,7 @@ describe('P-BRAMA-DWA-OKNA • treść okna', () => {
     const body = { appendChild: node => { okno = node; }, classList: { add() {}, remove() {} } };
     const e = (tag, pola, dzieci = []) => ({ tag, ...pola, dzieci, focus() {} });
     const ramka = foreign => {
-      Function('i', 'e', 'Gr4', 'Gs_przyBlokadzie', 'conflictLines', wytnijFunkcje(src, 'conflictList') + wytnijFunkcje(src, 'Gh2') + '\nreturn Gh2')(
+      Function('i', 'e', 'Gr4', 'Gs_pytanieZapisu', 'conflictLines', wytnijFunkcje(src, 'conflictList') + wytnijFunkcje(src, 'Gh2') + '\nreturn Gh2')(
         { document: { body } }, e, String, () => () => {}, linie)({ foreign });
       const arkusz = okno.dzieci[0].dzieci;
       return [arkusz.find(node => node.class === 'vilda-auth-password-warning').dzieci[1].text, arkusz.find(node => node.tag === 'ul').dzieci[0].style];
