@@ -185,6 +185,26 @@ describe('„Skopiuj podsumowanie” z Karty', () => {
     expect(STRONY.map((s) => { strona.populacja = s; return okno.vildaWiekPomiaruMies(dorosla, null, 228) === wiek(s); }), 'bez jawnej populacji — jak dotąd').toEqual([true, true]);
   });
 
+  it('ciśnienie: siatka zespołu Downa nie wchodzi do NHBPEP — sam pomiar bez centyla; OLAF bez zmian; pozostali na siatce ogólnej', () => {
+    const rr = (sex, age, height, bp, populacja, norma) => {
+      const dawne = okno.document.getElementById;
+      okno.document.getElementById = (id) => (id === 'bpDataToggle' ? { checked: norma === 'NHBPEP' } : null);
+      try {
+        return niezaleznieOdStrony(() => okno.VildaPatientSummaryCopy.buildSummaryTextFromPayload({ name: 'Fikcyjna Osoba', user: { sex, age, ageMonths: 0, height, weight: 28 }, zscore: { dataSource: 'OLAF' },
+          bp: { systolic: bp[0], diastolic: bp[1] }, advanced: { data: { measurements: [] } } }, { populacja }), { bezPytan: false }).split('\n').filter((w) => w.startsWith('RR '));
+      } finally { okno.document.getElementById = dawne; }
+    };
+    const bez = (s, d) => [`RR skurczowe: ${s} mmHg, bez centyla NHBPEP`, `RR rozkurczowe: ${d} mmHg, bez centyla NHBPEP`];
+    const dziesiec = ['F', 10, 132, [116, 65]], cztery = ['M', 4, 98, [104, 62]];
+    expect(rr(...dziesiec, 'DS', 'NHBPEP')).toEqual(bez(116, 65));
+    expect(rr(...dziesiec, 'OGOLNA', 'NHBPEP')).toEqual(['RR skurczowe: 116 mmHg, 94 centyl', 'RR rozkurczowe: 65 mmHg, 70 centyl']);
+    for (const populacja of ['DS', 'OGOLNA']) expect(rr(...dziesiec, populacja, 'OLAF')).toEqual(['RR skurczowe: 116 mmHg, 85 centyl', 'RR rozkurczowe: 65 mmHg, 70 centyl']);
+    for (const norma of ['OLAF', 'NHBPEP']) { // 3–6 lat: zawsze NHBPEP
+      expect(rr(...cztery, 'DS', norma)).toEqual(bez(104, 62));
+      expect(rr(...cztery, 'OGOLNA', norma)).toEqual(['RR skurczowe: 104 mmHg, 92 centyl', 'RR rozkurczowe: 62 mmHg, 89 centyl']);
+    }
+  });
+
   it('populacja nieznana: bez centyli i SDS; bez opcji — jak dotąd pacjent strony', () => {
     const brak = niezaleznieOdStrony(() => tekst({ populacja: null }), { bezPytan: false });
     expect(brak).toContain('BMI: 30,3 kg/m²');

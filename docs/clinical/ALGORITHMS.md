@@ -53311,7 +53311,7 @@ zaznaczenie tylko w kartotece: DocPro i Klirens, PRO i Free). Testy nie są dowo
 ## Karta pacjenta i Baza pacjentów — centyle i SDS na siatce właściwego pacjenta (P-KARTA-POPULACJA, `vilda_auth_ui.js`, `vilda_ds_source.js`, `app.js`, `bp_module.js`, `vilda_patient_summary_copy.js`, `vilda_growth_prediction_validation*.js`, `advanced_growth_kowd.js`, `vilda_patients_list.js`, `vilda_home_patient_native.js`, 2026-12-30)
 
 **Status: zaakceptowane klinicznie przez właściciela 2026-12-30** („Akceptuję wszystko”): przypadki KP1–KP12 i zmiany przy właściwie wczytanym pacjencie, podpis „siatka DS od 2 lat” bez koloru BMI,
-normy ciśnienia w skopiowanym podsumowaniu bez zmian do osobnej decyzji ze źródłem, karta GH z listy roboczej według pokazanej wizyty. Zmieniają się centyle, SDS, wskaźnik Cole'a, linie siatek i kolory kafelków w sytuacjach z „Kiedy było źle” oraz
+karta GH z listy roboczej według pokazanej wizyty. **Po tej akceptacji zmieniono normy ciśnienia w skopiowanym podsumowaniu (reguła 9, KP13–KP14) — ta zmiana czeka na potwierdzenie właściciela.** Zmieniają się centyle, SDS, wskaźnik Cole'a, linie siatek i kolory kafelków w sytuacjach z „Kiedy było źle” oraz
 trzy wyniki widoczne także przy właściwym pacjencie (reguły 4–6). Wzory, tablice LMS, progi, jednostki i zapis danych pozostają bez zmian.
 
 **Problem.** Poza sekcją „Leczenie otyłości” (P-OTYLOSC-SDS-POPULACJA) Karta liczyła bez podania populacji. Silniki pytały wtedy o nią pacjenta
@@ -53339,10 +53339,12 @@ wynik z siatki ogólnej albo dziecko bez rozpoznania wynik z siatki zespołu Dow
    `VildaDsSource.populacjaZSejfu`: reguła z punktu 1 dla najnowszej wizyty. Cały rekord czyta się tylko wtedy, gdy rozstrzyga kartoteka.
    Strony bez modułu rozpoznań (powłoka, Terminarz, Notatki, Ustawienia, Subskrypcja) populacji nie znają: pacjent, który zaczął leczenie otyłości między 18. a 20.
    urodzinami, nie jest tam ani dzieckiem, ani dorosłym. Arkusz podaje takich osobno („nie ustalono: n”), żeby suma zgadzała się z liczbą leczonych.
+9. „Skopiuj podsumowanie”: siatka DS służy tylko ocenie wzrastania i nie wchodzi do norm ciśnienia. Przy zespole Downa kopia podaje zmierzone ciśnienie z dopiskiem „bez centyla NHBPEP”.
+   Centyl z norm OLAF (od 7 lat) nie zależy od wzrostu, więc zostaje. U pozostałych pacjentów NHBPEP liczy się z siatki ogólnej, także gdy wczytany jest pacjent z zespołem Downa.
 
 **Źródło i populacja.** Siatka DS: Zemel BS, Pipan M, Stallings VA i wsp., „Growth Charts for Children With Down Syndrome in the United States”,
 *Pediatrics* 2015;136(5):e1204–e1211, PMID 26504127, DOI [10.1542/peds.2015-1652](https://doi.org/10.1542/peds.2015-1652); wzrost w cm, masa w kg, BMI w kg/m²,
-obie płcie. Populacja ogólna: siatka z ustawienia pacjenta (OLAF, WHO, Palczewska), jak dotąd. Reguła dotyczy tylko doboru populacji.
+obie płcie. NHBPEP (reguła 9): „The Fourth Report on the Diagnosis, Evaluation, and Treatment of High Blood Pressure in Children and Adolescents”, *Pediatrics* 2004;114(2 Suppl):555–576, Appendix B — SDS wzrostu z siatek CDC 2000. Populacja ogólna: siatka z ustawienia pacjenta (OLAF, WHO, Palczewska), jak dotąd. Reguła dotyczy tylko doboru populacji.
 
 **Przypadki (dane fikcyjne, siatka OLAF).** Dziewczynka 13 l. 5 mies., 153 cm, 71 kg; GH: 11 l. 140 cm, 12 l. 146 cm. „Przed” — gdy wczytany był pacjent
 z drugiej populacji.
@@ -53361,6 +53363,8 @@ z drugiej populacji.
 | KP10 | Dowolne, populacja nieznana | wynik z siatki pacjenta strony → brak | jak obok |
 | KP11 | Baza pacjentów: ΔhSDS, ΔBMI-SDS po 6 mies., kod Q90.9 | −0,12, −0,14 → +0,38, −0,23 | bez zmian |
 | KP12 | BMI 15,7 kg/m², chłopiec 1 r. 3 mies. (74 cm; 8,6 kg) | 11. centyl (Palczewska) → brak, podpis „siatka DS od 2 lat” | brak → 11. centyl (Palczewska) |
+| KP13 | Kopia, RR 116/65, NHBPEP, dziewczynka 10 l., 132 cm | centyl zależny od siatki wczytanego pacjenta → „116 mmHg, bez centyla NHBPEP” | zależny od siatki wczytanego pacjenta → 94. centyl |
+| KP14 | Kopia, RR 116/65, OLAF, ta sama dziewczynka | 85. centyl, bez zmian | 85. centyl, bez zmian |
 
 **Kiedy było źle.** Karta innego pacjenta niż wczytany w `docpro.html` i `kalkulator-klirens.html` (także otwarta z „Szukaj”) oraz w planie Free, również na stronie
 głównej; tam także wtedy, gdy nikt nie był wczytany. W Klirensie i planie Free również Karta wczytanej pacjentki z samym kodem Q90. W Gabinecie PRO liczby Karty były
@@ -53372,7 +53376,7 @@ grupy albo ukryć niski wzrost u dziecka bez rozpoznania; zmieniał też kolor k
 
 **Ograniczenia.** W planie PRO zespół Downa zaznaczony w kartotece po ostatniej wizycie działa od następnej wizyty (P-DS-ICD10); ten sam pacjent ma wtedy w Klirensie siatkę DS.
 „Status” traktuje pacjenta jako dorosłego od 18. urodzin, choć siatka Zemel sięga 20 lat. Karta GH z listy roboczej bierze populację pokazanej wizyty, a nie niezapisany kod z
-formularza. W skopiowanym podsumowaniu normy ciśnienia dostają SDS wzrostu z siatki pacjenta Karty; czy przy zespole Downa ma to być siatka DS, nie rozstrzygamy. Linie siatki
+formularza. Moduł ciśnienia i „Leczenie nadciśnienia” nadal liczą NHBPEP z SDS wzrostu na siatce wczytanego pacjenta — osobna zmiana (P-RR-CDC). Linie siatki
 BMI są wygładzane po węzłach co 12 miesięcy, więc na brzegu wykresu mogą odbiegać od tablicy o około 1 kg/m² (dla obu populacji, jak dotąd); centyl punktu liczy się z tablicy.
 Siatka źródłowa (OLAF, WHO, Palczewska) po otwarciu Karty nadal bywa brana ze strony — osobny błąd, poza tą zmianą.
 
