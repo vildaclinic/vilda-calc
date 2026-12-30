@@ -904,8 +904,8 @@
   "sha256": "17584d49562e77310ca37d2dfa0a01e4ea80b5969316bd80698e2fbdc0639bae"
  },
  "inline_kontakt_00.css": {
-  "v": 1,
-  "sha256": "69d0e7d6c104cb3044bda09c41614ed36067221beeda11dc3efac472c8f4a9a8"
+  "v": 2,
+  "sha256": "fc5812001cfe8d9e1c078fcd45fe801ae820582743a281ad1e54627ecb620f7f"
  },
  "inline_materialy_edukacyjne_00.css": {
   "v": 1,
@@ -1018,6 +1018,10 @@
  "jszip.min.js": {
   "v": 1,
   "sha256": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e"
+ },
+ "kontakt.js": {
+  "v": 1,
+  "sha256": "04dd7d28e2d3af8b5e15b13aa596236202aa139c313ecceda0bb1f16c809812d"
  },
  "lab_clinical_panels.js": {
   "v": 144,
