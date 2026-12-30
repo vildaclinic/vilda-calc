@@ -3771,7 +3771,7 @@ function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captu
     if (Ui && typeof Ui.sekcja == "function") {
       try {
         sekcja = Ui.sekcja({
-          patientId: t, stan: stan, urodzenieISO: (m && m.dobISO) || "", nazwa: (s && s.name) || "", migawka: migawka, homeContext: homeContext, captureNavigation: captureNavigation,
+          plec: S, siatka: h, patientId: t, stan: stan, urodzenieISO: (m && m.dobISO) || "", nazwa: (s && s.name) || "", migawka: migawka, homeContext: homeContext, captureNavigation: captureNavigation,
           prezentacja: gabinet ? "gabinet" : "okno", captureVisitBinding: karta && karta.captureVisitBinding,
           // Nowy wpis widać od razu: karta przechodzi na „Wpisy”.
           onZmiana: function (o) { if (o && o.nowy) (gabinet ? Ko_widokiGabinetu : Ko_widoki)[t] = "wpisy"; odswiez(true); }, onRysuj: function () { rysuj(biezacy); },
@@ -5768,6 +5768,8 @@ function Ko_karta(o) {
   if (pods.glowa && sek.pasek) karta.insertBefore(sek.pasek, pods.glowa.nextSibling);
   if (pods.glowa && sek.linia) karta.insertBefore(sek.linia, pods.glowa.nextSibling);
   if (pods.glowa && sek.komunikat) karta.insertBefore(sek.komunikat, pods.glowa.nextSibling);
+  // „Poprzednie cykle” z podsumowania: we „Wpisach” te same dane są w nagłówkach cykli.
+  var poprzednie = karta.querySelector(".vilda-ob-hist");
 
   var widoki = [], tabs = [], ro = null, szer = null;
   var przeglad = e("div", {}, [Ko_kafelki(pods, prz)]);
@@ -5795,6 +5797,7 @@ function Ko_karta(o) {
       tabs[j].setAttribute("aria-selected", x.id === w ? "true" : "false");
       panele[j].hidden = x.id !== w;
     });
+    if (poprzednie) poprzednie.hidden = w === "wpisy";
     if (pamietaj) wybrane[pid] = w;
     if (w === "przeglad") Ko_podpisy(przeglad);
   }

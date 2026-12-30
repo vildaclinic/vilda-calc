@@ -3891,3 +3891,45 @@ html.vilda-shell-host.vilda-workspace-trail-reserved .app-shell-main { padding-b
   text-align: center;
   text-decoration: none
 }
+
+/* Prosty widok dokumentu otwartego z ekranow wejscia („#dokument”, koniec vilda_chrome.js) */
+html.vilda-dokument :is(body > header, .sidebar, .decor-sidebar, #mobileBottomDock, #consent-banner, .site-footer) {
+  display: none !important
+}
+
+html.vilda-dokument .desktop-layout {
+  display: block !important;
+  max-width: var(--container-max-width);
+  margin: 0 auto;
+  padding-top: 0 !important
+}
+
+html.vilda-dokument body {
+  padding-top: 0 !important
+}
+
+.vilda-dokument-pasek {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header-chrome);
+  display: flex;
+  align-items: center;
+  gap: var(--space-10px);
+  padding: max(var(--space-10px), env(safe-area-inset-top)) var(--space-20px) var(--space-10px);
+  border-bottom: var(--border-hairline) solid #dfeaea;
+  background: #fff;
+  color: #10313f
+}
+
+.vilda-dokument-pasek button {
+  width: auto !important;
+  min-height: 44px;
+  margin: 0 0 0 auto !important;
+  padding: 0 var(--space-20px);
+  border: var(--border-hairline) solid #007b7d !important;
+  box-shadow: none !important;
+  color: #007b7d !important;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer
+}
