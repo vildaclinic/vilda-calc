@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, useSavedFixturePlan } from './centile-live-fixture.mjs';
+import { rozwin } from './otylosc-wiersz.mjs';
 
 // P-OTYLOSC-FORMULARZ-PACJENT — formularz „Dodaj punkt” monitora leczenia otyłości należy do wczytanego pacjenta.
 // Wspólne scenariusze samodzielnej strony docpro.html: komputer (otylosc-formularz-pacjent.spec.mjs) i telefon
@@ -152,7 +153,7 @@ export async function edytujWDocProZKartyB(page) {
   await page.locator('.vilda-ko-seg').getByRole('tab', { name: /^Wpisy/ }).click();
   await expect(page.locator('.vdo')).toBeVisible({ timeout: 15_000 });
   await page.waitForFunction(() => history.state?.vildaNavSentinel === true); // Karta zajęła już swój wpis historii
-  await page.locator('.vdo-list:not(.vdo-list-deleted) > .vdo-item[data-date="2026-03-05"]').getByRole('button', { name: 'Edytuj w DocPro →' }).click();
+  await (await rozwin(page.locator('.vdo-list:not(.vdo-list-deleted) > .vdo-item[data-date="2026-03-05"]'))).getByRole('button', { name: 'Edytuj w DocPro →' }).click();
   const straznik = page.getByRole('button', { name: /^Odrzuć (dane|zmiany)/ });
   const pasek = page.locator('#obesityEditBar');
   await expect(straznik.or(pasek.filter({ hasText: 'Edytujesz punkt: Włączenie' }))).toBeVisible({ timeout: 20_000 });

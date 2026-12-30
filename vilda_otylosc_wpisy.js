@@ -3,10 +3,10 @@
  *
  * P-OTYLOSC-WPISY-FUNKCJE (docs/OTYLOSC_DO_KARTY_PLAN.md, etap 3, krok 3). Refaktoryzacja: te reguły są dziś tylko
  * w monitorze DocPro (obesity_therapy_monitor.js, w dużej części zminifikowany). Karta pacjenta użyje ich w etapach
- * 4–7. Wynik jest 1:1 jak w monitorze; pilnuje tego tests/unit/otylosc-wpisy-roznicowy.test.mjs, który uruchamia
+ * 4–7; z `tabela` korzysta już widok „Wpisy” (P-OTYLOSC-WPISY-WIDOK). Wynik jest 1:1 jak w monitorze; pilnuje tego tests/unit/otylosc-wpisy-roznicowy.test.mjs, który uruchamia
  * prawdziwy monitor. Zmiana formatu, warunku albo tekstu to osobna decyzja i zmiana w obu miejscach.
  *
- * PLIKU NIE ŁADUJE JESZCZE ŻADNA STRONA i nie ma go w service workerze. Podłączy go pierwszy etap, który go użyje.
+ * Ładują go wszystkie strony z Kartą pacjenta, zaraz po vilda_cykle_leczenia.js.
  *
  * tabela(punkty, { plec, siatka, populacja }) → [cykl] od najnowszego albo null
  *   plec: 'M' albo 'F' (inna wartość: BMI-SDS „—”). siatka: 'OLAF' | 'WHO' | 'PALCZEWSKA'. populacja: opcjonalna — bez

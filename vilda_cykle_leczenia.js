@@ -3282,6 +3282,12 @@
  * z „Wybierz wersję” dla nagłówka karty, żeby było je widać w każdym widoku. Przy wpisie: dopisek o wersji, której nie ma
  * na tym urządzeniu (`brakuje`), i o możliwej powtórce (`powtarza`); na dole „Połączone powtórki (N) ▾” — co aplikacja
  * liczy raz. Opcja ocenaPoWpisie(wpis): czy po zapisaniu wpisu ocena wg ChPL policzy się sama (rozstrzyga Karta).
+ *
+ * P-OTYLOSC-WPISY-WIDOK (makieta przyjęta 2026-12-29): lista wpisów to tabela w blokach cykli, jeden wpis w jednej linii (na
+ * telefonie w dwóch). Zawsze widać datę, dawkę, masę i zmianę masy od Włączenia, u dziecka BMI-SDS. Wzrost, BMI, zmiana od
+ * poprzedniego wpisu, źródło, cały komentarz oraz „Popraw”, „Usuń” i „Edytuj w DocPro →” są po dotknięciu wiersza; otwarty jest
+ * jeden wpis. Procenty, BMI, BMI-SDS i wiek liczy VildaOtyloscWpisy.tabela (vilda_otylosc_wpisy.js; opcje plec i siatka). Tu
+ * powstaje tylko zmiana masy w kg: z mas zaokrąglonych do 0,1 kg, czyli z tych w wierszach (zmianaKg).
  */
 (function (w) {
   'use strict';
@@ -3289,6 +3295,10 @@
   var VERSION = '3';
   var POKAZ_NA_START = 5;
   var rozwiniete = {};
+  var cykleRozwiniete = {}; // „pacjent:numer cyklu” → true (lekarz otworzył) albo tekst: jakie ważne wpisy cykl miał, gdy go zamknął
+  var ostatnioZapisany = {}; // pacjent → identyfikator wpisu zapisanego tu ostatnio: ma być widoczny po zapisie
+  var otwartyWpis = {}; // pacjent → identyfikator otwartego wpisu
+  var licznikTabel = 0;
   var usunieteRozwiniete = {};
   var powtorkiRozwiniete = {};
   var jakRozwiniete = {};
@@ -3554,6 +3564,7 @@
       // Wpis już jest w dzienniku. Gdy lista nie dołączy do formularza wizyty, zostaje żółta linia — to nie jest błąd zapisu.
       return wizyta ? Promise.resolve().then(wizyta.dolacz).catch(function () { return false; }) : false;
     }).then(function (dolaczono) {
+      ostatnioZapisany[ctx.patientId] = plan.entryId;
       if (Wi()) Wi().zapomnij(ctx.patientId);
       if (po) po(plan, dolaczono === true);
       odswiezKomunikat(ctx);
@@ -3571,6 +3582,7 @@
   var TYLKO_W_WIZYCIE = Object.freeze({
     popraw: { 'poza-wizyta': 'Wpisy z pomiarem z gabinetu poprawisz i usuniesz w otwartej wizycie.',
       okno: 'Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.' },
+    wiersz: { 'poza-wizyta': 'Wpis poprawisz lub usuniesz w otwartej wizycie.', okno: 'Wpis poprawisz lub usuniesz w Gabinecie, w otwartej wizycie.' },
     przywroc: { 'poza-wizyta': 'Przywrócisz w otwartej wizycie.', okno: 'Przywrócisz w Gabinecie, w otwartej wizycie.' },
     dodaj: { 'poza-wizyta': 'Pomiar z gabinetu wpiszesz w otwartej wizycie.',
       okno: 'Pomiar z gabinetu wpiszesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.' }
@@ -4463,19 +4475,30 @@
   }
 
   /**
-   * Znaki przy datach wpisów: wpis z otwartej wizyty i wpis, którego wizyty już nie ma. `znaki`: [{ wezel, visitId, wpis }].
-   * Gdy nie wiadomo, co z wizytą — bez znaku.
+   * Znaki przy datach wpisów: wpis z otwartej wizyty i wpis, którego wizyty już nie ma. `znaki`: [{ wezel, visitId, wpis, zbiorczy }].
+   * `zbiorczy`: węzeł nagłówka zwiniętego cyklu albo „Pokaż wszystkie wpisy” — każdy znak ukrytych wpisów raz; `wezel` null, gdy
+   * wiersza nie narysowano. Gdy nie wiadomo, co z wizytą — bez znaku.
    */
   function pokazZnakiWizyt(ctx, znaki, otwarta) {
     znaki = znaki.filter(function (z) {
       if (!otwarta || otwarta.visitId !== z.visitId) return true;
+      if (!z.wezel) return false;
       z.wezel.className += ' vdo-znak-ta';
       z.wezel.textContent = Dz().pomiarWizytyWpisu(z.wpis, z.visitId) ? 'ta wizyta' : 'dodano w tej wizycie';
       return false;
     });
     if (!znaki.length) return;
     var pokaz = function (stany) {
-      znaki.forEach(function (z) { z.wezel.textContent = stany && ZNAKI_WIZYTY[stany.get(z.visitId)] || ''; });
+      var razem = [];
+      znaki.forEach(function (z) {
+        var tekst = stany && ZNAKI_WIZYTY[stany.get(z.visitId)] || '';
+        if (z.wezel) z.wezel.textContent = tekst;
+        if (!z.zbiorczy) return;
+        var g = razem.filter(function (y) { return y.wezel === z.zbiorczy; })[0];
+        if (!g) razem.push(g = { wezel: z.zbiorczy, teksty: [] });
+        if (tekst && g.teksty.indexOf(tekst) < 0) g.teksty.push(tekst);
+      });
+      razem.forEach(function (g) { g.wezel.textContent = g.teksty.join(', '); });
     };
     pokaz(stanyWizytPacjenta[ctx.patientId]);
     Dz().stanyWizyt(ctx.patientId, znaki.map(function (z) { return z.visitId; }), { karty: Dz().kartyWizyt(ctx.stan) }).then(function (stany) {
@@ -4483,6 +4506,353 @@
       stanyWizytPacjenta[ctx.patientId] = stany;
       pokaz(stany);
     });
+  }
+
+  // ── Tabela wpisów (P-OTYLOSC-WPISY-WIDOK) ────────────────────────────────────────
+
+  function jednoMiejsce(n) { return Number(n).toFixed(1).replace('.', ','); }
+
+  /** „−5,7 kg”: różnica mas zaokrąglonych do 0,1 kg, więc odejmowanie liczb z wierszy zawsze się zgadza. */
+  function zmianaKg(masa, odniesienie) {
+    var r = Number((Number(Number(masa).toFixed(1)) - Number(Number(odniesienie).toFixed(1))).toFixed(1));
+    return (r > 0 ? '+' : r < 0 ? '\u2212' : '') + jednoMiejsce(Math.abs(r)) + '\u00a0kg';
+  }
+
+  /**
+   * Wiersz, od którego liczymy zmianę „od poprzedniego”: ostatni wpis z masą z wcześniejszego dnia w tym samym cyklu, bez względu
+   * na źródło. null: Włączenie, wpis bez masy, brak takiego wpisu albo nierozstrzygnięte dwie wersje jednego z nich — także gdy
+   * któraś wersja innego wpisu ma datę między nimi: po jej wyborze to on byłby poprzedni.
+   * `wiersze` — wiersze cyklu z VildaOtyloscWpisy.tabela; `sporny(punkt)` — czy wpis ma dwie wersje; `wersje` — dane wszystkich
+   * nieusuniętych wersji spornych wpisów.
+   */
+  function poprzedniaMasa(wiersze, i, sporny, wersje) {
+    var p = wiersze[i].punkt;
+    if (wiersze[i].odniesienie || !(p.weight > 0) || sporny(p)) return null;
+    for (var j = i - 1; j >= 0; j--) {
+      var q = wiersze[j].punkt;
+      if (q.weight > 0 && !(q.dateISO && q.dateISO === p.dateISO)) {
+        return sporny(q) || wersje.some(function (v) { return v.weight > 0 && v.dateISO && v.dateISO >= q.dateISO && v.dateISO < p.dateISO; }) ? null : wiersze[j];
+      }
+    }
+    return null;
+  }
+
+  function plecDoTabeli(plec) {
+    var s = String(plec || '').toLowerCase();
+    return /^(m|ch)/.test(s) ? 'M' : /^(f|k|dz)/.test(s) ? 'F' : '';
+  }
+
+  function zrodlo(z) { return z === 'pacjent' ? 'pacjent' : 'gabinet'; }
+
+  /** Pola, którymi różnią się dwie wersje wpisu (jak w pasku nad kartą), są bez pogrubienia; przy wersji usuniętej wszystkie. */
+  function klasySporne(wpis) {
+    var wersje = wpis.stan === 'konflikt' ? Dz().doWyboru(wpis) : [];
+    var usunieta = wersje.some(function (v) { return v.retracted; });
+    var tresc = function (dane, pole) { return pole === 'dose' ? Dz().dawkaPL(dane.dose) : pole === 'drug' ? nazwaLeku(dane) : dane[pole]; };
+    var klasa = function (pola) {
+      return usunieta || pola.some(function (pole) {
+        return wersje.some(function (v) { return tresc(v.dane, pole) !== tresc(wersje[0].dane, pole); });
+      }) ? ' vdo-sporne' : '';
+    };
+    return { dawka: klasa(['dose', 'drug']), masa: klasa(['weight']), sds: klasa(['weight', 'height', 'dateISO']) };
+  }
+
+  /**
+   * Komórki zwiniętego wiersza i pary „etykieta – wartość” po rozwinięciu.
+   * `d`: cykl i nr (wiersz tabeli), wpis, sporny(punkt), wersje (dane wersji spornych wpisów), dziecko, zLekiem (nazwa leku w wierszu), nizej (punkt z wiersza niżej),
+   * znak (węzeł znaku wizyty) i dopiski (krótkie napisy).
+   */
+  function trescWiersza(d) {
+    var c = d.cykl, r = c.wiersze[d.nr], p = r.punkt, dziecko = d.dziecko, sporny = d.sporny;
+    var maMase = p.weight > 0, maWzrost = p.height > 0, lek = nazwaLeku(p), dawka = p.dose ? Dz().dawkaPL(p.dose) : '';
+    var odniesienie = c.wiersze.filter(function (x) { return x.odniesienie; })[0];
+    // Dwie wersje wpisu albo punktu odniesienia: do wyboru wersji nie wiadomo, co i od czego liczyć.
+    var zmiana = !sporny(p) && !sporny(odniesienie.punkt) && r.zmianaMasy.pct !== null ? r.zmianaMasy.tekst : '';
+    var zmianaBmi = zmiana && dziecko && r.zmianaBmi.pct !== null ? r.zmianaBmi.tekst : '';
+    var od = poprzedniaMasa(c.wiersze, d.nr, sporny, d.wersje), odWlaczenia = !!od && od.odniesienie; // ta sama liczba stoi już w wierszu
+    var zrMasy = zrodlo(p.weightSource), zrWzrostu = zrodlo(p.heightSource), inne = !!od && zrodlo(od.punkt.weightSource) !== zrMasy;
+    var rodzaj = p.type === 'continue' ? '' : r.rodzaj, spor = klasySporne(d.wpis);
+
+    var pomiar = !maMase && !maWzrost ? '' : !maWzrost ? zrMasy : !maMase ? zrWzrostu
+      : zrMasy === zrWzrostu ? zrMasy : 'masa – ' + zrMasy + ', wzrost – ' + zrWzrostu;
+    if (inne && odWlaczenia) pomiar += (c.bezWlaczenia ? ' (przy 1. wpisie ' : ' (przy Włączeniu ') + zrodlo(od.punkt.weightSource) + ')';
+
+    var komorka = function (klasa, dzieci) { return el('div', { class: 'vdo-k vdo-k-' + klasa, role: 'cell' }, dzieci); };
+    var napis = function (klasa, tekst) { return el('span', { class: klasa, text: tekst }); };
+    var para = function (etykieta, wartosc) {
+      return wartosc ? el('div', { class: 'vdo-para' }, [el('dt', { text: etykieta }), el('dd', { text: wartosc })]) : null;
+    };
+    // vdo-w: procent masy, widoczny tylko tam, gdzie nie zmieścił się w wierszu (szerokość listy, CSS).
+    var procenty = zmiana ? el('div', { class: 'vdo-para' + (zmianaBmi ? '' : ' vdo-w') }, [
+      el('dt', { text: c.bezWlaczenia ? 'Od 1. wpisu' : 'Od Włączenia' }),
+      el('dd', {}, [napis('vdo-w', 'masa\u00a0' + zmiana + (zmianaBmi ? ' · ' : '')), zmianaBmi ? 'BMI\u00a0' + zmianaBmi : null])
+    ]) : null;
+
+    return {
+      komorki: [
+        komorka('data', [napis('vdo-date', r.data || 'bez daty')].concat(rodzaj ? [' ', napis('vdo-type', rodzaj)] : [])),
+        komorka('lek', [
+          d.zLekiem ? napis('vdo-lek' + (lek ? '' : ' vdo-brak'), lek || 'lek nie podany') : null,
+          d.zLekiem && dawka ? napis('vdo-kropka', '\u00a0· ') : null,
+          dawka ? napis('vdo-dawka' + spor.dawka, dawka) : d.zLekiem ? null : napis('vdo-brak', 'nie podano')
+        ]),
+        komorka('masa', (maMase && zrMasy === 'pacjent' ? [odznaka('pacjent'), ' '] : []).concat(
+          maMase ? napis('vdo-meas' + spor.masa, jednoMiejsce(p.weight) + '\u00a0kg') : napis('vdo-meas vdo-brak', 'brak masy'))),
+        komorka('wl', sporny(p) ? [napis('vdo-spor', Dz().doWyboru(d.wpis).length > 2 ? 'kilka wersji' : 'dwie wersje')]
+          : zmiana ? [napis('vdo-gl', zmianaKg(p.weight, odniesienie.punkt.weight)), ' ', napis('vdo-pct', zmiana)] : []),
+        dziecko ? komorka('sds', r.sds.wartosc === null ? [] : [napis('vdo-sds' + spor.sds, r.sds.tekst)]) : null,
+        komorka('uw', [
+          d.znak,
+          dziecko && r.sds.wartosc !== null && zrWzrostu === 'pacjent' && zrMasy !== 'pacjent' ? napis('vdo-src vdo-src-pacjent', 'wzrost: pacjent') : null
+        ].concat(d.dopiski.map(function (t) { return napis('vdo-tag', t); }), p.comment ? napis('vdo-kom', p.comment) : null))
+      ],
+      pary: [
+        od && !odWlaczenia ? para('Od poprzedniego', zmianaKg(p.weight, od.punkt.weight) +
+          (od.punkt === d.nizej ? '' : ' od ' + (od.data || 'wpisu bez daty')) + (inne ? ' · inne źródło' : '')) : null,
+        procenty,
+        para('Wzrost', maWzrost ? liczbaPL(p.height, 1) + '\u00a0cm' + (r.bmi.wartosc === null ? '' : ' · BMI\u00a0' + jednoMiejsce(r.bmi.wartosc))
+          : dziecko ? 'nie podano' : ''),
+        dziecko ? para('Wiek', r.wiek) : null,
+        para('Pomiar', pomiar),
+        para('Rodzaj', rodzaj ? '' : r.rodzaj)
+      ]
+    };
+  }
+
+  /** Zdanie w pasku wersji, gdy dwie wersje ma punkt odniesienia: dlatego we wpisach jego cyklu nie ma zmian. */
+  function dopisekOdniesienia(cykleTabeli, punkt) {
+    var c = cykleTabeli.filter(function (x) {
+      return x.wiersze.length > 1 && x.wiersze.some(function (r) { return r.odniesienie && r.punkt === punkt; });
+    })[0];
+    return c ? ' Zmiany ' + (c.bezWlaczenia ? 'od 1. wpisu' : 'od Włączenia') + ' pokażą się po wyborze wersji.' : '';
+  }
+
+  function dataWpisu(wpis) { return dataPL(wpis.punkt.dateISO) || 'bez daty'; }
+
+  function guzikPopraw(ctx, wpis) {
+    return el('button', { type: 'button', class: 'vdo-btn', text: 'Popraw', 'aria-label': 'Popraw wpis z ' + dataWpisu(wpis), onclick: function () { formularz(ctx, wpis); } });
+  }
+
+  function guzikDocPro(ctx, wpis, idPowodu) {
+    return el('button', { type: 'button', class: 'vdo-btn vdo-btn-docpro', text: 'Edytuj w DocPro →', title: wDocPro(ctx, wpis), 'aria-describedby': idPowodu || null,
+      onclick: function () { if (aktualny(ctx)) doDocPro(ctx, 'edytuj', wpis); } });
+  }
+
+  function idWpisu(wpis) { return wpis.entryId || String(wpis.punkt.id); }
+
+  /** Wpis otwarty przed przerysowaniem. Dawny punkt przeniesiony przy zapisie do dziennika ma nowy identyfikator „otylm-…-<dawny>”. */
+  function zapamietanyWpis(patientId, wpisy) {
+    var id = otwartyWpis[patientId];
+    if (!id) return null;
+    return wpisy.filter(function (x) { return idWpisu(x) === id; })[0] ||
+      wpisy.filter(function (x) { return idWpisu(x).replace(/^otylm-[0-9a-z]{7}-/, '') === id; })[0] || null;
+  }
+
+  /** Przerysowanie z listy: fokus przechodzi na `cel` w tej samej karcie (sekcja Karty i Karta w oknie mogą stać naraz). */
+  function przerysujZFokusem(wezel, cel, przerysuj) {
+    var pudlo = wezel.closest ? wezel.closest('.vilda-ob-dz') : null;
+    przerysuj();
+    var nowy = pudlo && pudlo.querySelector(cel);
+    if (nowy) nowy.focus({ preventScroll: true });
+  }
+
+  /**
+   * Lista wpisów: { wezel, wpisy (od najnowszego), cykle (z VildaOtyloscWpisy.tabela), zablokowane — jest wpis, którego tu nie
+   * wolno zmienić }. `o` — opcje sekcji; `gabinet`, `przyciski(p)` — czy wolno zmieniać wpisy; `zBledem` — pokazuje błąd działania.
+   */
+  function tabelaWpisow(ctx, o, widoczne, gabinet, przyciski, zBledem) {
+    var pid = ctx.patientId, T = w.VildaOtyloscWpisy;
+    var cykleTabeli = T && widoczne.length ? T.tabela(ctx.stan.punkty, { plec: plecDoTabeli(o.plec), siatka: String(o.siatka || 'OLAF').toUpperCase() }) : [];
+    var wynik = { wezel: null, wpisy: [], cykle: cykleTabeli || [], zablokowane: false };
+    if (widoczne.length && !wynik.cykle.length) {
+      wynik.wpisy = widoczne.slice();
+      wynik.wezel = el('p', { class: 'vdo-msg vdo-msg-err', text: 'Nie udało się pokazać wpisów. Odśwież stronę.' });
+      return wynik;
+    }
+    licznikTabel += 1;
+    var id = 'vdoTab' + licznikTabel + '-', znakiWizyt = [], nrWpisu = 0, otwarty = null;
+    var wpisPunktu = function (p) { return widoczne.filter(function (x) { return x.punkt === p; })[0]; };
+    var sporny = function (p) { return wpisPunktu(p).stan === 'konflikt'; };
+    var maBrakujace = function (x) { return !!(x.brakuje && x.brakuje.length); };
+    // Wpis z dwiema wersjami albo z brakującą jest na liście zawsze: ocena wg ChPL i pasek odsyłają właśnie do niego.
+    var wazny = function (x) { return x.stan === 'konflikt' || maBrakujace(x); };
+    var tejWizyty = function (x) {
+      var z = gabinet.wizyta && !Dz().odPacjenta(x.punkt) && Dz().wizytaWpisu(x);
+      return !!z && z.visitId === gabinet.wizyta.visitId;
+    };
+    // Te wpisy też nie giną w skrócie ani w zwiniętym cyklu, ale taki cykl lekarz może zwinąć.
+    var pokazany = function (x) { return wazny(x) || tejWizyty(x) || !!(x.powtarza || x.zbedne) || idWpisu(x) === ostatnioZapisany[pid]; };
+    var wersjeSporne = widoczne.reduce(function (r, x) {
+      return x.stan !== 'konflikt' ? r : r.concat(Dz().doWyboru(x).filter(function (v) { return !v.retracted; }).map(function (v) { return v.dane; }));
+    }, []);
+    var przerysuj = function () { if (typeof o.onRysuj === 'function') o.onRysuj(); else if (typeof o.onZmiana === 'function') o.onZmiana(); };
+    var doOtwarcia = zapamietanyWpis(pid, widoczne);
+
+    // Jeden otwarty wpis naraz, bez przebudowy karty: fokus i miejsce na stronie zostają.
+    function ustaw(z, tak) {
+      z.guzik.setAttribute('aria-expanded', tak ? 'true' : 'false');
+      if (tak) z.szczegoly.removeAttribute('hidden'); else z.szczegoly.setAttribute('hidden', '');
+      z.wezel.classList.toggle('vdo-otwarty', tak);
+    }
+    function przelacz(z) {
+      if (!aktualny(ctx)) return;
+      var byl = otwarty;
+      if (byl) ustaw(byl, false);
+      otwarty = byl === z ? null : z;
+      if (otwarty) ustaw(otwarty, true);
+      otwartyWpis[pid] = otwarty ? idWpisu(otwarty.wpis) : null;
+    }
+
+    /** Przyciski otwartego wpisu. Gdy przycisku nie ma, w tym miejscu stoi powód. */
+    function akcjeWpisu(x, idPowodu) {
+      var guziki = [], powod = '';
+      if (x.stan === 'konflikt') guziki = [wyborWersji(ctx, x)];
+      else if (wDocPro(ctx, x)) {
+        guziki = [guzikDocPro(ctx, x, idPowodu)];
+        powod = powodKrotki(ctx, x);
+      } else if (Dz().tylkoDoOdczytu(x)) powod = 'Dawny, niepełny zapis — tylko do odczytu.'; // DO14 d: zapisu i tak odmówiłby plan
+      else if (!przyciski(x.punkt)) {
+        wynik.zablokowane = true;
+        powod = TYLKO_W_WIZYCIE.wiersz[gabinet.blokada];
+      } else {
+        guziki = [guzikPopraw(ctx, x),
+          el('button', { type: 'button', class: 'vdo-btn', text: 'Usuń', 'aria-label': 'Usuń wpis z ' + dataWpisu(x), onclick: function () { zBledem(usun(ctx, x)); } })];
+      }
+      return el('div', { class: 'vdo-row-actions' }, guziki.concat(powod ? el('span', { id: idPowodu, class: 'vdo-row-docpro', text: powod }) : null));
+    }
+
+    function wiersz(c, nr, opcje) {
+      var p = c.wiersze[nr].punkt, x = wpisPunktu(p), idW = id + (nrWpisu += 1), jestOtwarty = x === doOtwarcia, dopiski = [];
+      if (maBrakujace(x)) dopiski.push('brakuje innej wersji');
+      if (x.powtarza || x.zbedne) dopiski.push('możliwa powtórka');
+      // Znak pochodzi od wizyty, w której wpis dodano; wpisy od pacjenta i z DocPro go nie mają.
+      var wizyta = Dz().odPacjenta(p) ? null : Dz().wizytaWpisu(x), znak = wizyta ? el('span', { class: 'vdo-znak' }) : null;
+      if (znak) znakiWizyt.push({ wezel: znak, visitId: wizyta.visitId, wpis: x, zbiorczy: opcje.znakCyklu });
+      var tresc = trescWiersza({ cykl: c, nr: nr, wpis: x, sporny: sporny, wersje: wersjeSporne, dziecko: opcje.dziecko, zLekiem: opcje.zLekiem, nizej: opcje.nizej, znak: znak, dopiski: dopiski });
+      var guzik = el('button', { type: 'button', class: 'vdo-rozwin', 'aria-expanded': jestOtwarty ? 'true' : 'false', 'aria-controls': idW,
+        'aria-label': 'Szczegóły wpisu z ' + dataWpisu(x) + (p.weight > 0 ? ', ' + jednoMiejsce(p.weight) + '\u00a0kg' : ', brak masy') });
+      var szczegoly = el('div', { id: idW, class: 'vdo-szcz', role: 'row', hidden: !jestOtwarty }, [el('div', { role: 'cell' }, [
+        x.stan === 'konflikt' ? el('p', { class: 'vdo-conflict-t', text: Dz().doWyboru(x).length > 2
+          ? 'Wpis poprawiony na kilku urządzeniach albo w kilku kartach.' : 'Wpis poprawiony na dwóch urządzeniach albo w dwóch kartach.' }) : null,
+        maBrakujace(x) ? el('p', { class: 'vdo-dop', text: x.stan === 'konflikt' ? dopisekJeszcze(x)
+          : dopisekBrakuje(ctx, x, typeof o.ocenaPoWpisie === 'function' && o.ocenaPoWpisie(x)) }) : null,
+        x.powtarza || x.zbedne ? el('p', { class: 'vdo-dop', text: dopisekPowtorka(ctx, x) }) : null,
+        p.comment ? el('p', { class: 'vdo-comment', text: p.comment }) : null,
+        el('dl', { class: 'vdo-pary' }, tresc.pary),
+        akcjeWpisu(x, idW + '-powod')
+      ])]);
+      var wezel = el('div', { class: 'vdo-item' + (x.stan === 'konflikt' ? ' vdo-item-conflict' : '') + (tejWizyty(x) ? ' vdo-item-ta' : '') + (jestOtwarty ? ' vdo-otwarty' : ''),
+        'data-entry': x.entryId || '', 'data-date': p.dateISO || '' }, [
+        el('div', { class: 'vdo-rz', role: 'row' }, tresc.komorki.concat(
+          el('div', { class: 'vdo-k-ro', role: 'cell' }, [guzik, el('span', { class: 'vdo-strz', 'aria-hidden': 'true' })]))),
+        szczegoly
+      ]);
+      var z = { wpis: x, wezel: wezel, guzik: guzik, szczegoly: szczegoly };
+      guzik.addEventListener('click', function () { przelacz(z); });
+      if (jestOtwarty) otwarty = z;
+      return wezel;
+    }
+
+    function naglowekKolumn(c, opcje) {
+      var kolumna = function (klasa, tekst, nazwa) { return el('span', { class: 'vdo-n-' + klasa, role: 'columnheader', 'aria-label': nazwa || null, text: tekst }); };
+      var odCzego = c.bezWlaczenia ? 'od 1. wpisu' : 'od Włączenia';
+      return el('div', { class: 'vdo-kolumny', role: 'row' }, [
+        kolumna('data', 'Data'),
+        kolumna('lek', opcje.zLekiem ? 'Lek i dawka' : opcje.lekWNaglowku ? 'Dawka' : 'Dawka ' + opcje.lek),
+        kolumna('masa', 'Masa'),
+        el('span', { class: 'vdo-n-wl', role: 'columnheader', 'aria-label': 'Zmiana masy ' + odCzego }, [
+          // Trzy zapisy tej samej kolumny; który widać, rozstrzyga szerokość listy (CSS).
+          el('span', { class: 'vdo-n-szer' }, [el('span', { class: 'vdo-n-tel', text: 'Masa i zmiana ' }), el('span', { class: 'vdo-n-dl', text: 'Zmiana ' }), odCzego]),
+          el('span', { class: 'vdo-n-krotka', text: 'Masa / zmiana' })
+        ]),
+        opcje.dziecko ? kolumna('sds', 'BMI-SDS') : null,
+        kolumna('uw', opcje.uwagi ? 'Komentarz' : '', 'Komentarz'),
+        kolumna('ukryta', 'Szczegóły')
+      ]);
+    }
+
+    /** Wiersze cyklu od najnowszego. Bieżący cykl w skrócie: 5 najnowszych, zawsze też Włączenie i wpisy, które mają być widoczne (pokazany). */
+    function wierszeCyklu(c, skrot, opcje) {
+      var lista = el('div', { class: 'vdo-list', role: 'rowgroup' });
+      var kolejne = c.wiersze.map(function (r, nr) { return { nr: nr, r: r, x: wpisPunktu(r.punkt) }; }).reverse();
+      var pelny = !!rozwiniete[pid], pierwszyPozaSkrotem = null;
+      var pozaSkrotem = kolejne.map(function (q, k) { return skrot && k >= POKAZ_NA_START && !q.r.odniesienie && !pokazany(q.x); });
+      var znakReszty = el('span', { class: 'vdo-znak' });
+      var wiecej = function () {
+        return el('div', { class: 'vdo-reszta', role: 'row' }, [el('div', { role: 'cell' }, [
+          el('button', { type: 'button', class: 'vdo-more', 'aria-expanded': pelny ? 'true' : 'false',
+            text: pelny ? 'Pokaż mniej ▴' : 'Pokaż wszystkie wpisy (' + kolejne.length + ') ▾',
+            onclick: function () {
+              if (!aktualny(ctx)) return;
+              rozwiniete[pid] = !pelny;
+              przerysujZFokusem(lista, pelny ? '.vdo-reszta .vdo-more' : '.vdo-odsloniety .vdo-rozwin', przerysuj);
+            } }),
+          ' ', znakReszty
+        ])]);
+      };
+      kolejne.forEach(function (q, k) {
+        var pierwszy = pozaSkrotem[k] && !pierwszyPozaSkrotem;
+        if (pierwszy) pierwszyPozaSkrotem = q;
+        if (pozaSkrotem[k] && !pelny) {
+          if (pierwszy) lista.appendChild(wiecej()); // w miejscu ukrytych wpisów
+          var wizyta = Dz().odPacjenta(q.r.punkt) ? null : Dz().wizytaWpisu(q.x);
+          if (wizyta) znakiWizyt.push({ wezel: null, visitId: wizyta.visitId, wpis: q.x, zbiorczy: znakReszty });
+          return;
+        }
+        var nast = kolejne[k + 1];
+        opcje.nizej = nast && (pelny || !pozaSkrotem[k + 1]) ? nast.r.punkt : null;
+        var wezel = wiersz(c, q.nr, opcje);
+        if (pierwszy) wezel.classList.add('vdo-odsloniety');
+        lista.appendChild(wezel);
+      });
+      if (pelny && pierwszyPozaSkrotem) lista.appendChild(wiecej());
+      return lista;
+    }
+
+    function blokCyklu(c, i) {
+      var wpisy = c.wiersze.map(function (r) { return wpisPunktu(r.punkt); }).reverse();
+      wynik.wpisy = wynik.wpisy.concat(wpisy);
+      var odniesienie = c.wiersze.filter(function (r) { return r.odniesienie; })[0], ostatni = c.wiersze[c.wiersze.length - 1];
+      var leki = wpisy.map(function (x) { return nazwaLeku(x.punkt); });
+      var lek = leki.every(function (n) { return n === leki[0]; }) ? leki[0] : ''; // jeden lek w całym cyklu: jego nazwa stoi w nagłówku
+      var nazwa = nazwaLeku(odniesienie.punkt) || c.lek.split(' (')[0], zNaglowkiem = wynik.cykle.length > 1 || c.niezgodnosci.length > 0;
+      var opcje = {
+        lek: lek, zLekiem: !lek, lekWNaglowku: zNaglowkiem && nazwa === lek,
+        dziecko: c.wiersze.some(function (r) { return r.wiekMies > 0 && r.wiekMies < 216; }), // jak BMI-SDS w tabeli: do 18 lat
+        uwagi: wpisy.some(function (x) { return x.punkt.comment || x.powtarza || x.zbedne || wazny(x) || (!Dz().odPacjenta(x.punkt) && Dz().wizytaWpisu(x)); })
+      };
+      // Cykl z wpisem, który ma być widoczny, zaczyna rozwinięty; zwinięty przez lekarza otworzy się znowu, gdy dojdzie następny.
+      var klucz = pid + ':' + c.numer, zwijany = i > 0 && c.zwiniety && !wpisy.some(wazny), pokazane = wpisy.filter(pokazany).map(idWpisu).join(' ');
+      var zwiniety = zwijany && cykleRozwiniete[klucz] !== true && (cykleRozwiniete[klucz] || '') === pokazane;
+      if (zwijany) opcje.znakCyklu = el('span', { class: 'vdo-znak' });
+      var tabela = el('div', { id: id + 'cykl' + c.numer, class: 'vdo-tab', role: 'table', 'aria-label': 'Wpisy cyklu ' + c.numer + ', od najnowszego', hidden: zwiniety },
+        [naglowekKolumn(c, opcje), wierszeCyklu(c, i === 0, opcje)]);
+      var naglowek = null;
+      if (zNaglowkiem) {
+        // „zakończony” wynika z dat; data bieżącego cyklu stoi pod tytułem sekcji i przy Włączeniu.
+        var zWynikiem = c.zakonczony && c.wynik && !sporny(ostatni.punkt) && !sporny(odniesienie.punkt);
+        var opis = [c.zakonczony || c.bezWlaczenia ? c.daty : ''].concat(c.znaczniki.slice(1), zWynikiem ? c.wynik.zmiana.tekst + '\u00a0masy' : '').filter(Boolean).join(' · ');
+        var napisy = [el('span', { class: 'vdo-cykl-t', text: 'Cykl ' + c.numer + ' · ' + nazwa }), ' ', el('span', { class: 'vdo-cykl-d', text: opis }), ' ', opcje.znakCyklu];
+        naglowek = !zwijany ? el('div', { class: 'vdo-cykl-n' }, napisy)
+          : el('button', { type: 'button', class: 'vdo-cykl-n vdo-cykl-b', 'aria-expanded': zwiniety ? 'false' : 'true', 'aria-controls': id + 'cykl' + c.numer,
+            onclick: function () {
+              if (!aktualny(ctx)) return;
+              var otworz = tabela.hasAttribute('hidden');
+              cykleRozwiniete[klucz] = otworz || pokazane;
+              if (otworz) tabela.removeAttribute('hidden'); else tabela.setAttribute('hidden', '');
+              blok.classList.toggle('vdo-cykl-zw', !otworz);
+              naglowek.setAttribute('aria-expanded', otworz ? 'true' : 'false');
+            } }, napisy.concat(el('span', { class: 'vdo-strz', 'aria-hidden': 'true' })));
+      }
+      var blok = el('section', { class: 'vdo-cykl' + (opcje.dziecko ? ' vdo-cykl-dz' : '') + (opcje.zLekiem ? ' vdo-z-lekiem' : '') + (zwiniety ? ' vdo-cykl-zw' : ''),
+        'aria-label': 'Cykl ' + c.numer }, [naglowek, tabela]);
+      return blok;
+    }
+
+    wynik.wezel = wynik.cykle.length
+      ? el('div', { class: 'vdo-cykle', role: 'group', 'aria-label': 'Wpisy leczenia, od najnowszego' }, wynik.cykle.map(blokCyklu)) : null;
+    pokazZnakiWizyt(ctx, znakiWizyt, gabinet.wizyta);
+    return wynik;
   }
 
   function sekcja(opcje) {
@@ -4526,7 +4896,12 @@
       var tekst = Wi() ? Wi().ostrzezeniePomiaru(ctx, stan) : '';
       if (tekst === null) return; // trwa zapis albo wczytywanie: zostaje dotychczasowe
       wpisz(ostrzezenie, 'ostrzezenie', 'warn', tekst);
-      if (tekst) ostrzezenie.className = 'vdo-msg vdo-msg-warn vdo-zewn';
+      if (!tekst) return;
+      ostrzezenie.className = 'vdo-msg vdo-msg-warn vdo-zewn';
+      // Przycisk ten sam co w otwartym wierszu: zwinięty wiersz go nie pokazuje.
+      var otwarta = dostep(ctx, {}).wizyta, x = otwarta && Dz().wpisZPomiaremWizyty(stan, otwarta.visitId);
+      if (!x || Dz().tylkoDoOdczytu(x) || ostrzezenie.querySelector('button')) return;
+      ostrzezenie.appendChild(el('div', { class: 'vdo-msg-actions' }, [wDocPro(ctx, x) ? guzikDocPro(ctx, x) : guzikPopraw(ctx, x)]));
     }
     var widziana = function (d) { return d.ok ? 'wizyta ' + d.wizyta.visitId : d.blokada; }, przyRysunku = widziana(gabinet);
     function zmianaWizyty() {
@@ -4573,72 +4948,11 @@
       formularz(ctx, null);
     });
 
-    // Wiersze: najnowsze na górze.
-    var wiersze = widoczne.slice().sort(function (a, b) {
-      var da = a.punkt.dateISO || '', db = b.punkt.dateISO || '';
-      if (da !== db) return da < db ? 1 : -1;
-      return ((b.punkt.ageYears || 0) * 12 + (b.punkt.ageMonths || 0)) - ((a.punkt.ageYears || 0) * 12 + (a.punkt.ageMonths || 0));
-    });
-    var pokazWszystkie = !!rozwiniete[o.patientId];
-    var znakiWizyt = [], zablokowane = false;
-    var lista = el('ul', { class: 'vdo-list', 'aria-label': 'Wpisy leczenia, od najnowszego' });
-    wiersze.forEach(function (x, idx) {
-      // Wpis z dwiema wersjami albo z brakującą jest na liście zawsze: ocena wg ChPL i baner odsyłają właśnie do niego.
-      if (!pokazWszystkie && idx >= POKAZ_NA_START && x.stan !== 'konflikt' && !(x.brakuje && x.brakuje.length)) return;
-      var p = x.punkt;
-      var akcje = el('div', { class: 'vdo-row-actions' });
-      if (x.stan === 'konflikt') {
-        akcje.appendChild(wyborWersji(ctx, x));
-      } else if (wDocPro(ctx, x)) {
-        var idPowodu = 'vdoWhy-' + o.patientId + '-' + idx;
-        akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn vdo-btn-docpro', text: 'Edytuj w DocPro →', title: wDocPro(ctx, x), 'aria-describedby': idPowodu, onclick: function () { if (aktualny(ctx)) doDocPro(ctx, 'edytuj', x); } }));
-        akcje.appendChild(el('span', { id: idPowodu, class: 'vdo-row-docpro', text: powodKrotki(ctx, x) }));
-      } else if (Dz().tylkoDoOdczytu(x)) {
-        // Bez przycisków (DO14 d): zapisu i tak odmówiłby plan.
-      } else if (!przyciski(p)) {
-        zablokowane = true;
-      } else {
-        akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn', text: 'Popraw', 'aria-label': 'Popraw wpis z ' + (dataPL(p.dateISO) || 'bez daty'), onclick: function () { formularz(ctx, x); } }));
-        akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn', text: 'Usuń', 'aria-label': 'Usuń wpis z ' + (dataPL(p.dateISO) || 'bez daty'), onclick: function () { zBledem(usun(ctx, x)); } }));
-      }
-      var bmi = p.weight > 0 && p.height > 0 ? p.weight / Math.pow(p.height / 100, 2) : null;
-      // Znak pochodzi od wizyty, w której wpis dodano; wpisy od pacjenta i z DocPro go nie mają.
-      var wizyta = Dz().odPacjenta(p) ? null : Dz().wizytaWpisu(x);
-      var znak = wizyta ? el('span', { class: 'vdo-znak' }) : null;
-      if (znak) znakiWizyt.push({ wezel: znak, visitId: wizyta.visitId, wpis: x });
-      lista.appendChild(el('li', { class: 'vdo-item' + (x.stan === 'konflikt' ? ' vdo-item-conflict' : '') + (idx === 0 ? ' vdo-item-last' : ''), 'data-entry': x.entryId || '', 'data-date': p.dateISO || '' }, [
-        el('div', { class: 'vdo-item-head' }, [
-          el('span', { class: 'vdo-date', text: dataPL(p.dateISO) || 'bez daty' }, znak ? [' ', znak] : []),
-          el('span', { class: 'vdo-type', text: Dz().TYPY[p.type] + (p.dose ? ' · ' + Dz().dawkaPL(p.dose) : '') })
-        ]),
-        el('div', { class: 'vdo-item-body' }, [
-          el('span', { class: 'vdo-meas' }, [liczbaPL(p.weight, 1) + ' kg ', odznaka(p.weightSource)]),
-          el('span', { class: 'vdo-meas' }, p.height > 0 ? [liczbaPL(p.height, 1) + ' cm ', odznaka(p.heightSource)] : ['wzrost —']),
-          bmi != null ? el('span', { class: 'vdo-bmi', text: 'BMI ' + liczbaPL(bmi, 1) }) : null
-        ]),
-        x.stan === 'konflikt' ? el('p', { class: 'vdo-conflict-t', text: Dz().doWyboru(x).length > 2
-          ? 'Kilka wersji tego wpisu (poprawiony na kilku urządzeniach albo w kilku kartach). Wybierz prawidłową.'
-          : 'Dwie wersje tego wpisu (poprawiony na dwóch urządzeniach albo w dwóch kartach). Wybierz prawidłową.' }) : null,
-        x.brakuje && x.brakuje.length ? el('p', { class: 'vdo-dop', text: x.stan === 'konflikt' ? dopisekJeszcze(x)
-          : dopisekBrakuje(ctx, x, typeof o.ocenaPoWpisie === 'function' && o.ocenaPoWpisie(x)) }) : null,
-        x.powtarza || x.zbedne ? el('p', { class: 'vdo-dop', text: dopisekPowtorka(ctx, x) }) : null,
-        p.comment ? el('p', { class: 'vdo-comment', text: p.comment }) : null,
-        akcje
-      ]));
-    });
-    pokazZnakiWizyt(ctx, znakiWizyt, gabinet.wizyta);
-    var wWizycie = zablokowane ? el('p', { class: 'vdo-hint', text: TYLKO_W_WIZYCIE.popraw[gabinet.blokada] }) : null;
+    var tabela = tabelaWpisow(ctx, o, widoczne, gabinet, przyciski, zBledem);
+    var wiersze = tabela.wpisy, lista = tabela.wezel;
+    var wWizycie = tabela.zablokowane ? el('p', { class: 'vdo-hint', text: TYLKO_W_WIZYCIE.popraw[gabinet.blokada] }) : null;
 
     var dolne = [];
-    if (wiersze.length > POKAZ_NA_START) {
-      var t = el('button', { type: 'button', class: 'vdo-more', 'aria-expanded': pokazWszystkie ? 'true' : 'false', text: pokazWszystkie ? 'Pokaż mniej ▴' : 'Pokaż wszystkie wpisy (' + wiersze.length + ') ▾' });
-      t.addEventListener('click', function () {
-        if (!aktualny(ctx)) return;
-        rozwiniete[o.patientId] = !rozwiniete[o.patientId];
-        if (typeof o.onRysuj === 'function') o.onRysuj(); else if (typeof o.onZmiana === 'function') o.onZmiana();
-      });
-      dolne.push(t);
-    }
     var dawne = null;
     if (stan.wpisy.some(function (x) { return x.stan === 'migawka' || (x.wersje && x.wersje.some(function (v) { return v.op === 'migracja'; })); })) {
       dawne = el('p', { class: 'vdo-hint', text: 'Wpisy z dawnych wizyt przeniesione ze źródłem „gabinet”.' });
@@ -4703,7 +5017,7 @@
     var pasek = karta && stan.konflikty.length
       ? el('div', { class: 'vdo-msg vdo-msg-err vdo-zewn vdo-wersje', role: 'status' }, wiersze.filter(function (x) { return x.stan === 'konflikt'; }).map(function (x) {
         return el('div', { class: 'vdo-wersje-wpis' }, [
-          el('p', { text: zdanieOWersjach(x) }),
+          el('p', { text: zdanieOWersjach(x) + dopisekOdniesienia(tabela.cykle, x.punkt) }),
           wyborWersji(ctx, x, 'Wybierz wersję wpisu ' + zDnia(x.punkt.dateISO))
         ]);
       }))
@@ -4735,11 +5049,10 @@
         o.wyjscie.pasek = pasek;
       }
       return gotowaSekcja(el('section', { class: 'vdo vdo-karta', 'aria-label': 'Wpisy leczenia' }, [
-        jakDziala(o.patientId, [wstep, podpowiedz, dawne]),
+        jakDziala(o.patientId, [wstep, podpowiedz, wWizycie, dawne]),
         cofnij,
         msg,
         ostrzezenie,
-        wWizycie,
         lista
       ].concat(dolne)));
     }
@@ -4787,7 +5100,7 @@
     leczenie: leczenie,
     poZmianieWizyty: poZmianieWizyty,
     wlaczenieWDocPro: wlaczenieWDocPro,
-    _internal: Object.freeze({ podpowiedzOkna: podpowiedzOkna, zapiszWpis: zapiszWpis, aktywnyCykl: aktywnyCykl, celSkoku: celSkoku, powodKrotki: powodKrotki })
+    _internal: Object.freeze({ zmianaKg: zmianaKg, poprzedniaMasa: poprzedniaMasa, podpowiedzOkna: podpowiedzOkna, zapiszWpis: zapiszWpis, aktywnyCykl: aktywnyCykl, celSkoku: celSkoku, powodKrotki: powodKrotki })
   });
 }(typeof window !== 'undefined' ? window : this));
 

@@ -478,6 +478,21 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Format zapisu i poprzednie wizyty bez zmian. Tak samo punkty leczenia otyłości (poza dziennikiem, który ma
     własne wersje) i bisfosfonianem (P-PUNKTY-LECZENIA-DWA-URZADZENIA, szkic).
 
+47. **Odzyskanie pomiarów z wcześniejszej wizyty (23.12.2026).** Właściciel przyjął okno i zasady. Wyjątek od pkt 40:
+    pomiary z tabeli „Wzrastanie” wcześniejszej wizyty tego samego pacjenta i konta PRO mogą trafić do najnowszej
+    wizyty osoby dorosłej tylko po decyzji lekarza w oknie „Pomiary z wcześniejszej wizyty”. Pokaż dzień lub wiek,
+    wzrost, masę, wiek kostny i wizytę źródłową; pozwól wybrać pojedyncze. Nie zapisuj niczego przy odczycie, otwarciu,
+    synchronizacji ani starcie. Nie usuwaj i nie nadpisuj istniejących pomiarów. Różne wartości pokaż, nie wybieraj;
+    dotyczy to także punktu leczenia GH i kopii w „Szacowanym spożyciu energii”. Nie twierdź, że brak pomiaru to błąd:
+    usunięcie i poprawka nie zostawiają śladu. Zaznacz od razu tylko pomiar, przy którym nic na nie nie wskazuje.
+    Zapisz autora, czas, visitId, snapshotId, rewizję i skrót źródła oraz całą decyzję. Nie proponuj ponownie
+    pomiarów, o których lekarz zdecydował, także gdy dodany pomiar usunie lub poprawi dopiero w następnej wizycie;
+    wyjątek to pomiary przez niego dodane, gdy ta albo następna wizyta znowu straciła całą tabelę. Z dwóch wartości
+    tego samego pomiaru zapisz najwyżej jedną. Nie używaj jako źródła wizyty z kosza, historii Free ani kopii
+    ze „Spożycia”. Odzyskany pomiar musi dać się potem poprawić i usunąć w Karcie razem z kopią. Listę czytaj przy
+    każdym otwarciu karty; po blokadzie sejfu albo zmianie konta usuń ją z pamięci.
+    Poza tym obowiązują pkt 6, 10, 33, 34 i 38 oraz P-PRO-HISTORY.
+
 ## 3. Reguły do brania pod uwagę
 
 Skrót najważniejszych przepisów. „Rozporządzenie” to rozporządzenie MZ w sprawie rodzajów, zakresu i wzorów

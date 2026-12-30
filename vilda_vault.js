@@ -6005,6 +6005,8 @@ async function GrowthCorrection(old, original, record, next, pin, expected) {
     const entry = {source,author:b,atISO:new Date().toISOString(),choices:decision?.choices || null,original:copy};
     growth = {version:1,originals:[...growth.originals,entry]};
   } else if (decision) throw VisitChanged();
+  const recovered = GrowthRecoveries.get(expected);
+  if (recovered) growth = {version:1,originals:[...growth.originals,...recovered]};
   next._visitCorrection.growth = growth;
 }
 
@@ -6054,6 +6056,243 @@ async function GrowthResolve(patientId, ref, choices, options) {
     const payload = v.VildaGrowthHistory.resolve(row.payload,decisions);
     GrowthDecisions.set(expected,{ref,choices:decisions});
     return Bzw_aktualizujWersje(patientId,ref.snapshotId,payload,
+      {preserveSavedAt:true,encounterCommitScope:session},{expected,originals});
+  },options);
+}
+
+// P-PRO-HISTORY, recovery. Between 1.1.563 and the correction of the adult form
+// a repeated save of one visit could drop its whole professional table at once.
+// Reading only compares saved revisions. It never decides that a difference is
+// an error: the clinician reads the source and selects the measurements.
+const GrowthRecoveryRefs = new WeakMap(), GrowthRecoveries = new WeakMap();
+const GrowthKeys = row => [row.uid ? 'uid:' + row.uid : null, Me(row)].filter(Boolean);
+const GrowthHas = (keys, row) => GrowthKeys(row).some(key => keys.has(key));
+const GrowthHasTable = payload => Array.isArray(payload?.advanced?.data?.measurements);
+// One month of age is one measurement, unless the two records have different days.
+function GrowthSameTime(row, other) {
+  const [day,next] = [row,other].map(item => MeasurementDay(item.dateISO) || null);
+  return tn(row) === tn(other) && (!day || !next || day === next);
+}
+function GrowthManual(payload) {
+  const rows = payload?.advanced?.data?.measurements;
+  return GrowthHasTable(payload) ? rows.filter(row => row && typeof row === 'object' && !row.ghSync && !row.ghId && tn(row) !== null) : [];
+}
+// The visit's own observation, like the row that a new visit archives: with its identity, day, bone age and comment.
+function GrowthOwn(payload) {
+  const {user = {}, advanced} = payload, data = advanced?.data;
+  const age = tn({ageMonths:Number.isFinite(user.age) ? user.age * 12 + (user.ageMonths || 0) : null});
+  const [height,weight] = [user.height,user.weight].map(value => Number.isFinite(value) && value > 0 ? value : null);
+  if (age === null || height === null && weight === null) return null;
+  // P-WIEK-KOSTNY-ODCZYT: the same rule as in MeasurementVisitRows. A value an older visit only repeated from an earlier
+  // measurement is not a study of this visit.
+  const bone = MeasurementVisitYears(payload) ?? MeasurementStudies(payload)?.doWiersza ?? null;
+  return {uid:MeasurementCurrentUid(payload),ageMonths:age,ageYears:age / 12,height,weight,
+    dateISO:MeasurementDay(user.measuredAtISO) || null,...(bone === null ? {} : {boneAgeYears:bone}),
+    ...(data?.currentArrowEnabled ? {arrowEnabled:true,arrowComment:String(data.currentArrowComment || '').trim()} : {})};
+}
+// How many times this visit says the measurement was deleted (odd) or came back (even), P-SLAD-USUNIECIA.
+const GrowthStep = (payload,row) => Math.max(0,...MeasurementTraces(payload).filter(trace => MeasurementTraceOf(trace,row)).map(trace => trace.step));
+// A decision from this window stays taken in the whole chart, also after the next visit. It covers a measurement left
+// out and one that was added and later removed or corrected. The first visit without the added row tells which it was.
+// A missing table is not a removal: only the form of an older version writes it. A later visit without the row is no proof
+// either: it can come from a device that did not have the recovery yet. The proof there is a new deletion trace.
+// A corrected row keeps the identifier that every recovered measurement has. A recovery entry names another visit and has the position of the row it shows.
+function GrowthDecided(snapshots) {
+  const visits = snapshots.map((row,index) => {
+    const {payload} = row;
+    if (!payload || VisitTrashIdentity(row)) return null;
+    const rows = GrowthManual(payload);
+    return {index,payload,rows,keys:new Set(rows.flatMap(GrowthKeys)),table:GrowthHasTable(payload)};
+  });
+  return snapshots.flatMap(({snapshotId,payload},position) => {
+    const since = visits.slice(0,position + 1).reverse().filter(Boolean);
+    const removal = row => {
+      const at = since.findIndex(visit => !GrowthHas(visit.keys,row)), visit = since[at];
+      if (!visit?.table) return null;
+      const step = at && GrowthStep(visit.payload,row);
+      return at === 0 || step % 2 && step > GrowthStep(since[at - 1].payload,row) ? visit.index : null;
+    };
+    return (payload?._visitCorrection?.growth?.originals || []).filter(entry => entry.source.snapshotId !== snapshotId && entry.choices)
+      .flatMap(({choices,original}) => (original.advanced?.data?.measurements || []).map((row,index) => {
+        const choice = choices[index], left = choice?.action === 'archive';
+        return Number.isInteger(choice?.target) ? {row,left,removed:left ? null : removal(row)} : null;
+      })).filter(item => item && (item.left || item.removed !== null));
+  });
+}
+// P-SLAD-USUNIECIA: a trace in a newer visit says that the measurement was deleted there. It stays on the list, because it can
+// have been typed again under another identifier and lost later, but the box is never selected for the clinician.
+// A still newer visit can say that it came back: of each trace the highest step counts.
+function GrowthErased(newer, source) {
+  const steps = new Map(), own = new Map(MeasurementTraces(source).map(trace => [MeasurementTraceKey(trace),trace.step]));
+  for (const row of newer) if (row.payload && !VisitTrashIdentity(row)) for (const trace of MeasurementTraces(row.payload)) {
+    const key = MeasurementTraceKey(trace);
+    if (!(steps.get(key)?.step >= trace.step)) steps.set(key,trace);
+  }
+  const erased = [...steps].filter(([,trace]) => trace.step % 2);
+  // One measurement can have another identifier in the next visit. A trace that the source visit already had next to this
+  // row belongs to the former identifier: the row was typed after that deletion.
+  return row => erased.some(([key,trace]) => MeasurementTraceOf(trace,row) || trace.step > (own.get(key) || 0) &&
+    trace.ageMonths === tn(row) && Bb4(row,trace) && (!MeasurementDay(row.dateISO) || !trace.dateISO || MeasurementDay(row.dateISO) === trace.dateISO));
+}
+async function GrowthMissing(card, assert) {
+  // Compare the visits as the chart shows and saves them (P-ZGODNA-KOPIA): a row of a visit saved in the older format has
+  // an identifier only there, and later corrections, removals and intake copies refer to it. Digests need the saved record.
+  const saved = new Map((card?.snapshots || []).map(row => [row.snapshotId,row.payload]));
+  if (card) card = {...card,snapshots:card.snapshots.map(row => !row.payload || v.VildaGrowthHistory.pending(row.payload) ? row :
+    {...row,payload:v.VildaGrowthHistory.clinical(row.payload)})};
+  const head = card?.snapshots[0];
+  const adult = row => row?.payload?.user?.age * 12 + (row?.payload?.user?.ageMonths || 0) >= 216;
+  if (!adult(head) || VisitTrashIdentity(head) || head.payload._visitCorrection?.alternatives?.length ||
+      v.VildaGrowthHistory.pending(head.payload)) return null;
+  const day = value => MeasurementDay(value) || null, sources = [];
+  const copiesOf = payload => Array.isArray(payload.intake?.history) ? payload.intake.history.filter(Boolean) : [];
+  const intake = copiesOf(head.payload);
+  const treated = v.VildaGrowthHistory.tempoMeasurements(head.payload).filter(row => row.ghId && row.height != null);
+  const current = GrowthOwn(head.payload), present = [...GrowthManual(head.payload),...(current ? [current] : [])];
+  // A decision hides its own rows. It does not prove that the table survived: the rows added with it can be lost again.
+  const known = new Set(present.flatMap(GrowthKeys)), decisions = GrowthDecided(card.snapshots), decided = new Set(decisions.flatMap(item => GrowthKeys(item.row)));
+  const near = (a,c) => a == null || c == null || Math.abs(a - c) <= .11;
+  // The chart shows a row and a treatment point as one measurement only when tempoMeasurements pairs them.
+  const paired = (point,row) => point.height != null && row.height != null && near(point.height,row.height) && near(point.weight,row.weight) &&
+    (point.uid === row.uid || !point.dateISO || point.dateISO === day(row.dateISO));
+  // The form saves an intake copy without its day. A copy that is a known measurement of another day is that measurement.
+  const measured = [...treated,...card.snapshots.flatMap(row => row.payload && !VisitTrashIdentity(row) ?
+    [...GrowthManual(row.payload),GrowthOwn(row.payload)].filter(Boolean) : [])];
+  let later = head;
+  for (const [index,row] of card.snapshots.entries()) {
+    if (!index) continue;
+    const next = later;
+    later = row.payload && !VisitTrashIdentity(row) ? row : null;
+    if (!later) continue;
+    const rows = GrowthManual(row.payload), keys = new Set(rows.flatMap(GrowthKeys));
+    // One surviving measurement proves that a newer revision kept the table.
+    // Rows missing next to it were removed or replaced one by one, on purpose.
+    // The rows of this visit are the same proof for the visits before it.
+    // So is a row that was added after a decision and then removed in a newer visit.
+    const survived = rows.some(item => GrowthHas(known,item)) ||
+      decisions.some(item => item.removed !== null && item.removed < index && GrowthHas(keys,item.row));
+    keys.forEach(key => known.add(key));
+    if (!rows.length || survived) continue;
+    // The table held earlier visits. The visit's own measurement can be missing together with it.
+    // The chart already shows one that is also a treatment point. As in a new visit, only a dated bone age that the
+    // point lacks still needs its own row, and the two then count as one measurement (boneAgeRow).
+    const own = GrowthOwn(row.payload);
+    const points = own ? treated.filter(item => item.ageMonths === own.ageMonths && near(item.height,own.height) && near(item.weight,own.weight)) : [];
+    const context = BAK_kontekst(row.payload.advanced), dated = own && context && context.current?.source !== 'legacy' ? BbaLata(own) : null;
+    if (own && !(current && own.ageMonths > current.ageMonths) && !GrowthHas(known,own) &&
+        (!points.length || dated !== null && points.every(item => BbaLata(item) !== dated) &&
+          v.VildaGrowthHistory.boneAgeRow(head.payload,own)?.row.uid === own.uid)) {
+      rows.push(own);
+      GrowthKeys(own).forEach(key => known.add(key));
+    }
+    // The next version of an adult dropped the table in its first save, or in the only save after it. Nobody could have
+    // removed or corrected a row in the chart in between. Every such change is a further revision.
+    // A table that holds this visit's own measurement came from a form that had the earlier rows: they were removed there.
+    // Before the visit identifier existed, that measurement was saved without one, so its month and values count too.
+    const ownKeys = own && new Set(GrowthKeys(own)), removed = !!own && !!next && GrowthManual(next.payload).some(item => GrowthHas(ownKeys,item));
+    const intact = adult(next) && mt(next) <= (GrowthHasTable(next.payload) ? 0 : 1);
+    const erased = GrowthErased(card.snapshots.slice(0,index),row.payload);
+    const items = rows.filter(item => !GrowthHas(decided,item)).map(item => {
+      const existing = [...present,...treated.filter(point => !paired(point,item))].filter(other => GrowthSameTime(other,item));
+      // A newer visit on the list has another value of this measurement, so this one can be the uncorrected record.
+      const replaced = sources.some(source => source.items.some(other => GrowthSameTime(other.row,item)));
+      const sameDay = other => day(other.dateISO) === day(item.dateISO), same = other => Me(other) === Me(item) && (!day(other.dateISO) || sameDay(other));
+      const equal = other => same(other) && [null,BbaLata(item)].includes(BbaLata(other));
+      // The copy of a treatment point belongs to the point, also when it has the ID of the measurement.
+      const linked = item.uid ? intake.filter(other => other.uid === item.uid && !other.ghId && !other.ghSync) : [];
+      // An older visit has no ID in the intake, so another value from this month can be a correction of this measurement.
+      // It is shown. The measurement stays selectable: nothing says that the two are one.
+      const differing = intake.filter(other => !linked.includes(other) && !other.ghId && !other.ghSync && GrowthSameTime(other,item) &&
+        !same(other) && !rows.some(known => Me(known) === Me(other)) &&
+        !measured.some(known => Me(known) === Me(other) && !GrowthSameTime(known,item)));
+      const strays = differing.filter(other => !other.uid);
+      const copies = linked.filter(other => !equal(other) || !sameDay(other));
+      // One ID with two values or two days could not be corrected or removed in the chart afterwards.
+      const available = !existing.length && copies.every(other => same(other) && sameDay(other));
+      // The chart changes a linked intake copy too, and the form shows only the intake. A copy that is gone from there, or
+      // several unexplained revisions, can mean a removal or a correction on purpose. This selects the box, nothing more.
+      const changed = copiesOf(row.payload).some(equal) && !intake.some(equal);
+      return {row:item,existing,copies:[...copies,...strays],available,confirmed:available && !removed && !replaced && !erased(item) && !copies.length && !differing.length && !changed && (intact || !!linked.length)};
+    });
+    if (!items.length) continue;
+    const digest = await CareMvpValueDigest(saved.get(row.snapshotId));
+    assert();
+    sources.push({patientId:card.patientId,visitId:row.payload.visit.visitId,snapshotId:row.snapshotId,revision:mt(row),
+      digest,visit:row.payload.visit,items});
+  }
+  return sources.length ? {head:{...head,payload:saved.get(head.snapshotId)},sources} : null;
+}
+async function GrowthGetMissing(patientId, options) {
+  if (MeasurementMode() !== 'pro') return null;
+  const session = CareTplCaptureNetworkSession(), expected = GrowthExpected(session,options);
+  const assert = () => VisitAssertExpected(session,expected);
+  assert();
+  const found = await GrowthMissing(await ct(patientId,ProfileRawHeaderToken,undefined,undefined,GrowthRaw),assert);
+  assert();
+  if (!found) return null;
+  const {head,sources} = found;
+  const ref = Object.freeze({patientId,snapshotId:head.snapshotId,visitId:head.payload.visit.visitId,
+    revision:mt(head),contentDigest:await CareMvpValueDigest(head.payload)});
+  assert();
+  GrowthRecoveryRefs.set(ref,{session,sources:Bgw_kanon(sources)});
+  const view = row => ({ageMonths:tn(row),height:row.height ?? null,weight:row.weight ?? null,dateISO:MeasurementDay(row.dateISO) || null,
+    boneAgeYears:BbaLata(row),comment:typeof row.arrowComment === 'string' ? row.arrowComment : ''});
+  return {ref,visitDateISO:head.payload.visit.clinicalDateISO,sources:sources.map(({visitId,snapshotId,visit,items}) => ({visitId,snapshotId,clinicalDateISO:visit.clinicalDateISO,
+    items:items.map(({row,existing,copies,available,confirmed}) => ({row:view(row),existing:existing.map(other => ({...view(other),therapy:!!other.ghId})),copies:copies.map(view),available,confirmed}))}))};
+}
+async function GrowthRecover(patientId, ref, choices, options) {
+  const reference = GrowthRecoveryRefs.get(ref);
+  if (!reference || patientId !== ref.patientId || !Array.isArray(choices)) throw VisitChanged();
+  const {session} = reference, expected = GrowthExpected(session,options);
+  const picked = choices.map(item => ({source:item?.source,index:item?.index}));
+  const assert = () => VisitAssertExpected(session,expected);
+  assert();
+  return Bzw_podBlokada(patientId,async () => {
+    assert();
+    const originals = [];
+    const card = await ct(patientId,ProfileRawHeaderToken,undefined,row => {
+      assert(); originals.push(row);
+      return PatientRecordOpenSnapshot(row,patientId);
+    },GrowthRaw);
+    assert();
+    const found = await GrowthMissing(card,assert), head = found?.head;
+    if (!head || head.snapshotId !== ref.snapshotId || head.payload.visit.visitId !== ref.visitId || mt(head) !== ref.revision ||
+        ref.contentDigest !== await CareMvpValueDigest(head.payload) || Bgw_kanon(found.sources) !== reference.sources) throw VisitChanged();
+    assert();
+    const atISO = new Date().toISOString(), rows = [], entries = [];
+    found.sources.forEach((source,position) => {
+      const indexes = picked.filter(item => item.source === position).map(item => item.index);
+      if (new Set(indexes).size !== indexes.length || indexes.some(index => !source.items[index]?.available)) throw MeasurementConflict();
+      // A row of an old record gets an identifier here, also in the journal: only with it can a later correction or removal
+      // be recognized as one of this measurement. It follows from the source, so two devices give the same one.
+      const same = new Map(), given = row => {
+        const key = Me(row), count = (same.get(key) || 0) + 1;
+        same.set(key,count);
+        return ['m-odzyskany',source.snapshotId,tn(row),row.height ?? '',row.weight ?? '',count].join('-');
+      };
+      const kept = source.items.map(({row},index) => {
+        const uid = given(row);
+        return {...structuredClone(row),...(indexes.includes(index) && !row.uid ? {uid} : {})};
+      });
+      const added = kept.filter((_,index) => indexes.includes(index)).map(row => structuredClone(row));
+      // Two visits can hold two values of one measurement. The clinician chooses one of them.
+      if (added.some(row => rows.some(other => GrowthSameTime(other,row)))) throw MeasurementConflict();
+      rows.push(...added);
+      const {patientId:owner,visitId,snapshotId,revision,digest,visit} = source;
+      entries.push({source:{patientId:owner,visitId,snapshotId,revision,digest},author:b,atISO,
+        choices:source.items.map((_,target) => ({action:indexes.includes(target) ? 'import' : 'archive',target})),
+        original:{visit,advanced:{data:{measurements:kept}}}});
+    });
+    if (rows.length !== picked.length) throw VisitChanged();
+    // A visit saved before the Free and PRO histories were separated also has the basic table. The chart shows and saves
+    // it without that table, and the previous record goes to the journal (GrowthCorrection). The same is saved here.
+    const base = v.VildaGrowthHistory.clinical(head.payload), advanced = base.advanced || {}, data = advanced.data || {};
+    const payload = rows.length ? {...base,advanced:{...advanced,data:{...data,
+      measurements:[...(Array.isArray(data.measurements) ? data.measurements : []),...rows].sort((a,c) => tn(a) - tn(c))}}} : {...base};
+    // A measurement deleted before is in the record again.
+    MeasurementKeepTraces(payload,base,base);
+    GrowthRecoveries.set(expected,entries);
+    return Bzw_aktualizujWersje(patientId,head.snapshotId,payload,
       {preserveSavedAt:true,encounterCommitScope:session},{expected,originals});
   },options);
 }
@@ -24340,7 +24579,7 @@ if (restoreStage) {
     return { result, key: ot, master: B, seed: it };
   };
 }
-const $s={__vildaVault:!0,VERSION:sa,STEP:ia,SCHEMA_VERSION:at,REGISTRY_DB_NAME:Wn,USER_DB_PREFIX:yn,DEFAULT_IDLE_LOCK_MS:Zn,CLOUD_ONLY_IDLE_LOCK_MS:da,MIN_PASSWORD_LENGTH:Yt,PASSWORD_REQUIRED_VARIETY_TYPES:Be,validatePasswordStrength:Ke,generateStrongPassword:fa,setStorageAdapter:te,createInMemoryAdapter:Ze,listUsers:Ee,isUnlocked:T,getCurrentUser:Ma,getStatus:Ua,getLoginThrottleStatus:ma,tryRestoreSession:_a,createUser:Ca,unlockUser:Fa,unlockUserWithRecoveryKey:ja,lock:kn,confirmCredentialOperation:AccountConfirmCredential,changePassword:Ra,resetPasswordWhileUnlocked:Da,regenerateRecoveryKey:La,rotateSyncIdentity:SyncEpochRotateLegacy,removeUser:PatientCheckpointRemoveUser,isRemovingCurrentUser:Buk_usuwaBiezace,onRemoveUserWaiting:Bkr_naCzekanie,isRemoveUserWaiting:Bkr_czeka,REMOVE_USER_WAITING_TEXT:Bkr_TEKST_CZEKANIA,onAccountRemovedElsewhere:Bkr_naUsuniecie,listPatients:Xe,listExternalPatients:Tn,listPatientDirectory:PatientDirectoryRead,createPatientListReader:PatientListReader,createCalendarReader:CalendarReadContext,findSameNamePatients:Ga,migratePatientNamesSplit:Ja,saveExternalPatient:pr,countLegacyExternalNotes:Qa,legacyExternalSummary:Xa,migrateExternalNotesToRegistry:qa,mergeExternalIntoPatient:$a,mergePatients:Bsc0,promoteExternalToBase:to,savePatient:_e,getCommittedSavePayload:Bcommit_get,setSaveConflictResolver:Bb8,setPatientIdentityResolver:Bz2,getPatient:ProfilePublicPatient,savePatientProfile:ProfileSave,resolvePatientProfile:ProfileResolve,getPatientVisits:Bvisit_list,visitContentDigest:GrowthDigest,getGrowthReview:GrowthGetReview,resolveGrowthHistory:GrowthResolve,getRecentVisit:RecentVisit,getRecentVisitDay:RecentVisitDay,createRecentVisitReader:RecentVisitCreateReader,runRecentVisitReader:RecentVisitReaderOperation,getLatestSnapshot:VisitTrashLatest,
+const $s={__vildaVault:!0,VERSION:sa,STEP:ia,SCHEMA_VERSION:at,REGISTRY_DB_NAME:Wn,USER_DB_PREFIX:yn,DEFAULT_IDLE_LOCK_MS:Zn,CLOUD_ONLY_IDLE_LOCK_MS:da,MIN_PASSWORD_LENGTH:Yt,PASSWORD_REQUIRED_VARIETY_TYPES:Be,validatePasswordStrength:Ke,generateStrongPassword:fa,setStorageAdapter:te,createInMemoryAdapter:Ze,listUsers:Ee,isUnlocked:T,getCurrentUser:Ma,getStatus:Ua,getLoginThrottleStatus:ma,tryRestoreSession:_a,createUser:Ca,unlockUser:Fa,unlockUserWithRecoveryKey:ja,lock:kn,confirmCredentialOperation:AccountConfirmCredential,changePassword:Ra,resetPasswordWhileUnlocked:Da,regenerateRecoveryKey:La,rotateSyncIdentity:SyncEpochRotateLegacy,removeUser:PatientCheckpointRemoveUser,isRemovingCurrentUser:Buk_usuwaBiezace,onRemoveUserWaiting:Bkr_naCzekanie,isRemoveUserWaiting:Bkr_czeka,REMOVE_USER_WAITING_TEXT:Bkr_TEKST_CZEKANIA,onAccountRemovedElsewhere:Bkr_naUsuniecie,listPatients:Xe,listExternalPatients:Tn,listPatientDirectory:PatientDirectoryRead,createPatientListReader:PatientListReader,createCalendarReader:CalendarReadContext,findSameNamePatients:Ga,migratePatientNamesSplit:Ja,saveExternalPatient:pr,countLegacyExternalNotes:Qa,legacyExternalSummary:Xa,migrateExternalNotesToRegistry:qa,mergeExternalIntoPatient:$a,mergePatients:Bsc0,promoteExternalToBase:to,savePatient:_e,getCommittedSavePayload:Bcommit_get,setSaveConflictResolver:Bb8,setPatientIdentityResolver:Bz2,getPatient:ProfilePublicPatient,savePatientProfile:ProfileSave,resolvePatientProfile:ProfileResolve,getPatientVisits:Bvisit_list,visitContentDigest:GrowthDigest,getGrowthReview:GrowthGetReview,resolveGrowthHistory:GrowthResolve,getMissingGrowthHistory:GrowthGetMissing,recoverGrowthHistory:GrowthRecover,getRecentVisit:RecentVisit,getRecentVisitDay:RecentVisitDay,createRecentVisitReader:RecentVisitCreateReader,runRecentVisitReader:RecentVisitReaderOperation,getLatestSnapshot:VisitTrashLatest,
 isPatientIdentitySnapshot:VisitTrashIdentity,
 moveVisitToTrash:(patientId,visitId,options)=>VisitTrashChange(patientId,visitId,options,false),
 listTrashedVisits:VisitTrashList,
