@@ -34,7 +34,7 @@ async function signedPlans() {
 // Serwer i łącze. `join` podłącza do niego także drugą przeglądarkę.
 async function server(context, info) {
   const worker = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: false, originy: [new URL(info.project.use.baseURL).origin], zegar: () => Date.now(), nieznanaTrasa: 'odpowiedz' });
-  const net = { online: true, pro: true }, plans = await signedPlans();
+  const net = { online: true, pro: true, raiseLimit: () => worker.ustaw({ limity: { slotRpm: 1000 } }) }, plans = await signedPlans();
   net.join = async target => { await plans.join(target); await podlaczAtrapeDoKontekstu(target, { obsluz: async request => {
     await new Promise(done => { setTimeout(done, 150); }); // zwykłe opóźnienie łącza
     if (!net.online) throw new Error('offline');
@@ -69,14 +69,12 @@ async function endPlan(page, net) {
   net.ended = true; await page.reload(); await signIn(page);
   await readyForPatient(await shellFrame(page));
 }
-// Dane z serwera po ponownym zalogowaniu: masy i liczba notatek.
-async function cloud(page) {
+// Dane z serwera po ponownym zalogowaniu: masy i liczba notatek. Aplikacja działa przy prawdziwym limicie zapytań na minutę,
+// ale test robi w kilkanaście sekund to, co lekarz w kilka minut, więc ten kontrolny odczyt ma limit podniesiony.
+async function cloud(page, net) {
+  net.raiseLimit();
   await signIn(page);
   const frame = await shellFrame(page); await readyForPatient(frame);
-  // Test robi w kilkanaście sekund to, co lekarz w kilka minut, więc może wyczerpać limit zapytań serwera na minutę (429).
-  // Ten kontrolny odczyt czeka wtedy na następną minutę; to, co jest na serwerze, się od tego nie zmienia.
-  const limited = await frame.evaluate(() => window.VildaSync.syncPull().then(() => false, error => { if (/\(429\)/.test(error.message)) return true; throw error; }));
-  if (limited) await new Promise(done => { setTimeout(done, 61_000 - Date.now() % 60_000); });
   return frame.evaluate(async () => {
     await window.VildaSync.syncPull();
     const people = await window.VildaVault.listPatients(), result = {};
@@ -104,23 +102,23 @@ async function openTool(page, route, title, pro = true) {
 const saveNote = (frame, patientId) => frame.evaluate(({ patientId, text }) => window.VildaVault.savePatientNote({ patientId, category: 'other', title: text, text }).then(() => true), { patientId, text: ACK });
 
 test('korekta wizyty zakończona chwilę przed wylogowaniem dociera do serwera', async ({ page, context }, info) => {
-  const { frame, id } = await workComputer(page, context, info);
+  const { frame, id, net } = await workComputer(page, context, info);
   await correctWeight(page, frame);
   await signOutNow(page);
   await expect(signOutQuestion(page)).toHaveAccessibleName(WAITING);
   await expectSignedOut(page);
   expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('vilda-session-unsent')))).toEqual([]);
-  expect((await cloud(page))[id]).toEqual([31.5, 0]);
+  expect((await cloud(page, net))[id]).toEqual([31.5, 0]);
 });
 
 test('usunięcie pacjenta w Karcie i zapis w „Jednostkach lab.” wysyłają dwa różne dokumenty', async ({ page, context }, info) => {
-  const { frame, id, second } = await workComputer(page, context, info);
+  const { frame, id, second, net } = await workComputer(page, context, info);
   const lab = await openTool(page, 'lab', 'Jednostki laboratoryjne');
   await frame.evaluate(patientId => window.VildaVault.removePatient(patientId), second);
   expect(await saveNote(lab, id)).toBe(true);
   await signOutNow(page);
   await expectSignedOut(page);
-  expect(await cloud(page)).toEqual({ [id]: [29.5, 1] });
+  expect(await cloud(page, net)).toEqual({ [id]: [29.5, 1] });
 });
 
 test('zapis w „Jednostkach lab.” dociera do serwera i do Gabinetu także bez wylogowania', async ({ page, context }, info) => {
@@ -132,7 +130,8 @@ test('zapis w „Jednostkach lab.” dociera do serwera i do Gabinetu także bez
 
 // Listy oczekujących i ich terminy na serwerze, odczytane po ponownym zalogowaniu.
 const LISTA = 'Fikcyjna procedura';
-async function cloudLists(page) {
+async function cloudLists(page, net) {
+  net.raiseLimit();
   await signIn(page);
   const frame = await shellFrame(page); await readyForPatient(frame);
   return frame.evaluate(async () => {
@@ -147,7 +146,7 @@ async function openLists(page) {
 }
 
 test('Terminarz: nowa lista oczekujących z terminem dociera do serwera przed wylogowaniem', async ({ page, context }, info) => {
-  await workComputer(page, context, info);
+  const { net } = await workComputer(page, context, info);
   const calendar = await openLists(page);
   await calendar.locator('#tzWlNewList').click();
   await calendar.locator('#tzNlName').fill(LISTA);
@@ -157,12 +156,12 @@ test('Terminarz: nowa lista oczekujących z terminem dociera do serwera przed wy
   await signOutNow(page);
   await expect(signOutQuestion(page)).toHaveAccessibleName(WAITING);
   await expectSignedOut(page);
-  expect(await cloudLists(page)).toEqual([[LISTA], ['2027-04-12 10:30']]);
+  expect(await cloudLists(page, net)).toEqual([[LISTA], ['2027-04-12 10:30']]);
 });
 
 test('Terminarz: usunięta lista oczekujących znika z serwera przed wylogowaniem', async ({ page, context }, info) => {
   page.on('dialog', dialog => dialog.accept().catch(() => {}));
-  const { frame } = await workComputer(page, context, info);
+  const { frame, net } = await workComputer(page, context, info);
   await frame.evaluate(async label => {
     await window.VildaVault.addWaitlistList(label, { schedule: { dateISO: '2027-04-12', time: '10:30' } });
     await window.VildaSync.syncPush();
@@ -171,7 +170,7 @@ test('Terminarz: usunięta lista oczekujących znika z serwera przed wylogowanie
   await calendar.locator('[data-wl-dellist]').click();
   await expect(calendar.locator('[data-wl-dellist]')).toHaveCount(0);
   await signOutNow(page); await expectSignedOut(page);
-  expect(await cloudLists(page)).toEqual([[], []]);
+  expect(await cloudLists(page, net)).toEqual([[], []]);
 });
 
 test('bez internetu: okno nie blokuje wylogowania, odświeżenie nie gubi zapisu, a po powrocie sieci wychodzi sam', async ({ page, context }, info) => {
@@ -188,7 +187,7 @@ test('bez internetu: okno nie blokuje wylogowania, odświeżenie nie gubi zapisu
   await expect.poll(() => page.evaluate(() => window.VildaSession.getUnsentWindows().length), { timeout: 60_000 }).toBe(0);
   await signOutNow(page);
   await expectSignedOut(page);
-  expect((await cloud(page))[id]).toEqual([31.5, 0]);
+  expect((await cloud(page, net))[id]).toEqual([31.5, 0]);
   // Wybór „mimo to” zawsze kończy sesję i niczego po niej nie zostawia.
   const pane = await shellFrame(page); net.online = false;
   expect(await saveNote(pane, id)).toBe(true);
