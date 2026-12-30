@@ -20887,6 +20887,7 @@ z formularza.”
 | ostatnia wizyta: 46,5 kg | ostatnia wizyta: 46,2 kg | bez pytania, 46,5 kg | pytanie, 46,2 kg |
 | wiek kostny 10,0 l. (wczytany 9,0) | wiek kostny 9,5 l. | bez pytania, 10,0 l. | pytanie, 9,5 l. |
 | wiek kostny 10,0 l. i masa 45 kg (wczytany 9,0) | wiek kostny 9,5 l. | bez pytania, 10,0 l. i 45 kg | pytanie, 9,5 l. i 45 kg |
+| wiek kostny 11,0 l. (wczytany 10,0) | wiek kostny usunięty | bez pytania, 11,0 l. | pytanie, bez wieku kostnego |
 
 **Granice.**
 
