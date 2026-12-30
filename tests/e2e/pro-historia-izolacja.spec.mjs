@@ -14,6 +14,7 @@ import { restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wi
 import { restoreDeletionTraceVaultBaseline } from '../../tools/slad-usuniecia-vault-delta.mjs';
 import { restoreTreatmentPointVaultBaseline } from '../../tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
+import { restoreGrowthRecoveryVaultBaseline } from '../../tools/growth-recovery-vault-delta.mjs';
 
 test.setTimeout(150_000);
 test.beforeEach(async ({page}) => {
@@ -210,8 +211,7 @@ test.describe('Aktualizacja aplikacji, gdy wizyta z dawnym pytaniem jest otwarta
     const file = url => url.pathname.endsWith('/vilda_vault.js');
     const previous = restoreMatchingCopyVaultBaseline(
       restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
-        restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(
-          readFileSync(new URL('../../vilda_vault.js',import.meta.url),'utf8'))))))))));
+        restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(readFileSync(new URL('../../vilda_vault.js',import.meta.url),'utf8')))))))))));
     await page.route(file, route => route.fulfill({contentType:'text/javascript; charset=utf-8',body:previous}));
     const frame = await account(page);
     const id = await reportedVisit(frame);
