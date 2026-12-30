@@ -53179,7 +53179,7 @@ pacjentów się nie zmieniają.
 
 ## Leczenie otyłości — BMI-SDS na siatce pacjenta, którego Karta jest otwarta (P-OTYLOSC-SDS-POPULACJA, `vilda_auth_ui.js`, `vilda_cykle_leczenia.js`, `vilda_ds_source.js`, 2026-12-30)
 
-**Status: czeka na akceptację właściciela.** Zmieniają się wyniki BMI-SDS, ΔBMI-SDS i czasem ocena odpowiedzi na Saxendę, w sytuacjach z punktu
+**Status: zaakceptowane klinicznie przez właściciela** — „Akceptuję, scal 1503” (2026-12-30). Zmieniają się wyniki BMI-SDS, ΔBMI-SDS i czasem ocena odpowiedzi na Saxendę, w sytuacjach z punktu
 „Kiedy było źle”. Wzory, tablice LMS, progi, jednostki i dawki pozostają bez zmian.
 
 **Problem.** Sekcja „Leczenie otyłości” w Karcie liczyła BMI-SDS bez podania populacji. `VildaBmi` brał ją wtedy od pacjenta wczytanego na stronie
