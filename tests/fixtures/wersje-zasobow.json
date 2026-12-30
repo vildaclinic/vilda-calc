@@ -732,8 +732,8 @@
   "sha256": "9169a6a8512b749bd37b6500c24c614b30334930e97cda6ed793c74e3284fe57"
  },
  "custom-fixes.js": {
-  "v": 99,
-  "sha256": "d2d43abfc695808e70f302172e5ab89b5d647d58fb94545060595497c69e6c2c"
+  "v": 100,
+  "sha256": "cc334c1a2980f6b9f2923d1f76eedbbf6ccec15add2a011818059db012b24d97"
  },
  "docpro_state_persist.js": {
   "v": 13,
@@ -2096,8 +2096,8 @@
   "sha256": "f2a4aa6268920bcc6a051dcf310dcfe3d0934e7a4c1710ba948fb0530856e1af"
  },
  "vilda_persistence_adapter.js": {
-  "v": 51,
-  "sha256": "067b31a7673a0964e08a2cf55d5952ed1c12a6df8d7bd44dae6743af972a60be"
+  "v": 52,
+  "sha256": "370f34b31d9bddd5b12f93fb363ded43b6db375204447a45605e2a8be2697074"
  },
  "vilda_phone_landscape.css": {
   "v": 2,

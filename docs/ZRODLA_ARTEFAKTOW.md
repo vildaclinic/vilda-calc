@@ -7721,6 +7721,21 @@ migawki (pole `boneAgeMonths`), z tej samej reguły P-WIEK-KOSTNY-ODCZYT. Reguł
 Test granicy: `centile-live-render-adapter.spec.mjs`; pole migawki: `centile-live-data.test.mjs`.
 `header-patient-status-offline.spec.mjs` porównuje sesję ze starszym wydaniem i zna teraz końcówkę klucza obliczeń z #1420.
 
+## Porządkowanie przekazywania pól między kartami (P-KARTY-PRZEKAZYWANIE, `custom-fixes.js`, `vilda_persistence_adapter.js`, 2026-12-30)
+
+Lustro pól formularza wysyłało tę samą wiadomość dwiema drogami. Teraz używa jednej: kanału `BroadcastChannel`, a zdarzenia
+`storage` tylko wtedy, gdy kanału nie ma albo odmówi wysyłki. Treść wiadomości, chwile wysyłki, sprawdzanie osoby i uprawnień oraz odbiór bez zmian.
+Klucze przekazywania nie są stanem aplikacji, więc każda strona zaczyna bez nich, a `VildaPersistence.clearUserState` obejmuje także je.
+
+```js
+// custom-fixes.js, l(klucz, wiadomość): if(i)try{i.postMessage(wiadomość);return}catch{}  dalej zdarzenie storage
+//    (i — kanał "vilda-form-mirror"); oba wywołania l() nie wołają już osobno postMessage.
+// vilda_persistence_adapter.js: nowa funkcja clearFieldRelay() — wywołanie przy starcie adaptera i na początku Xe (clearUserState).
+```
+
+**Zmiana kliniczna: NIE.** Testy: `tests/unit/karty-przekazywanie-pol.test.mjs`, `tests/unit/form-mirror-writer-authority.test.mjs`
+(blok P-KARTY-PRZEKAZYWANIE), `tests/e2e/karty-przekazywanie-pol.spec.mjs`.
+
 ## Pasek o odmowie chmury w nagłówku (P-PASEK-ODMOWY-CHMURY, 2026-12-29)
 
 Pasek „Chmura nie przyjęła zmian po wygaśnięciu PRO…” (`warnCloudPublicationRefused`, `vilda_sync_integration.js`) był przypięty do
