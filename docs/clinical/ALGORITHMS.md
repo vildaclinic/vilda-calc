@@ -14942,6 +14942,32 @@ Przegląd sprawdził też wzrost rodziców w DocPro (druga przypadkowa zgodnoś�
 
 **Wersje.** `app.js` 236, `vilda_advanced_growth.js` 76, `vilda_auth_ui.js` 490 (wstrzykiwany: `vilda_chrome.js` 138, `vilda_session_bridge.js` 62), `vilda_patient_summary_copy.js` 16, `vilda_summary_cards.js` 61; SW 1.1.272 → 1.1.273 (numer 1.1.272 nadał równolegle #673).
 
+### P-ZRODLO-18-0 — w wieku 18 lat 0 miesięcy obowiązuje siatka wzrostu wybrana przez lekarza (2026-12-29)
+
+**Zlecenie właściciela (2026-12-29).** Silnik `vilda_sds_wzrostu.js` liczy wzrost na siatce OLAF do 216 mies. włącznie, a miesiąc 18. urodzin traktuje jako 216 (P-GRANICA-URODZIN niżej). Formularz dopuszczał jednak wybór siatki tylko poniżej 18 lat i w miesiącu 18;0 przełączał ją na WHO. Działo się tak także po samym otwarciu wizyty zapisanej z OLAF, a następny zapis utrwalał WHO.
+
+**Klasyfikacja:** zmiana kliniczna (AGENTS.md § 3). Zmienia hSDS i centyl wzrostu w jednym miesiącu życia.
+
+**Zasada.** Od 18;0 do ukończenia tego miesiąca wybór siatki działa tak jak w 17;11: zostaje siatka zapisana z wizytą albo wybrana ręcznie, a bez wyboru domyślna jest OLAF. Palczewska wymaga PRO, jak dotąd. Od 18;1 bez zmian: WHO. Granicę wyznaczają pełne miesiące z pól wieku. Miejsca zmiany: `isGrowthDataSourceAllowed` i `getDefaultGrowthDataSource` w `vilda_advanced_growth.js` oraz ich zapas w `app.js`. Start, Karta i DocPro biorą źródło stamtąd. Raport i epikryza mają od 18 lat własną, wcześniejszą regułę (OLAF); ta zmiana jej nie dotyczy.
+
+**Źródła, populacja, jednostki.** Dotychczasowe siatki P-SDS-1, bez nowych danych i bez ekstrapolacji: OLAF (Kułaga i wsp.) 36–216 mies., WHO 2007 do 216 mies. w tablicy wzrostu aplikacji, Palczewska do 222 mies. Obie płcie, wzrost w cm, wiek w miesiącach. Siatki zespołu Downa bez zmian.
+
+**Przypadki `wejście → oczekiwany wynik`** (18 lat 0 mies., dane fikcyjne; dotąd każdy wynik pochodził z WHO):
+
+| Wejście | Było (WHO) | Jest |
+|---|---|---|
+| chłopiec 163 cm, OLAF | hSDS −1,76, 4. centyl | hSDS −2,46, <1. centyla |
+| chłopiec 163 cm, Palczewska (PRO) | hSDS −1,76, 4. centyl | hSDS −2,48, <1. centyla |
+| chłopiec 163 cm, WHO | hSDS −1,76, 4. centyl | bez zmian |
+| chłopiec 176 cm, OLAF | 49. centyl | 34. centyl (hSDS −0,42) |
+| chłopiec 163 cm, 18;1, dowolny wybór | WHO | bez zmian |
+
+**Wpływ kliniczny.** Niski wzrost w miesiącu 18. urodzin nie jest już łagodzony zmianą siatki, której lekarz nie wybrał. Razem z hSDS zmieniają się wielkości liczone z tego samego źródła: centyl wzrostu docelowego (rodzice 165 i 180 cm, OLAF: 65. → 52.) i SDS wzrostu w normach ciśnienia NHBPEP (chłopiec 163 cm: normy skurczowe niższe o ok. 1,8 mm Hg). Masa: WHO nie ma masy powyżej 10 lat, więc przy OLAF centyl jest ten sam (60 kg: 14.); przy Palczewskiej liczy się z niej (13.). Kategoria BMI od 216 mies. jest kategorią dorosłych i nie zależy od siatki. Na koncie Free chłopiec 18;0 ze wzrostem 163 cm dostaje teraz to samo zalecenie co w 17;11 („Wzrost poniżej 3 centyla – skonsultuj dziecko z endokrynologiem dziecięcym”), bo centyl spada z 4. do <1.
+
+**Ograniczenia.** Wizyty z wieku 18;0 zapisane wcześniej z WHO zachowują WHO, bo nie da się odróżnić wyboru lekarza od przełączenia. Brak migracji. Rysowanie siatek centylowych pozostaje dostępne poniżej 18;0; zmienia się tylko nazwa siatki przy nieaktywnym przycisku. Wpis nie stanowi walidacji norm.
+
+*Testy:* `tests/unit/zrodlo-wzrostu-18-0.test.mjs`, `tests/e2e/zrodlo-wzrostu-18-0.spec.mjs` (Karta, Start i DocPro).
+
 ### P-GRANICA-URODZIN — siatkę wybierają pełne miesiące, wiek dokładny tylko interpoluje: urodziny 2, 3, 5, 18, 18,5 i 19 lat (SW 1.1.275, 2026-10-14, decyzja właściciela)
 
 **Decyzja właściciela (2026-10-14).** „Napraw granicę urodzin w osobnym PR”. Reguła: siatkę i bramki kategorii wybierają pełne miesiące kalendarzowe, a wiek dokładny (doby / 30,4375) tylko interpoluje w obrębie wybranej siatki. Granica 1. miesiąca (noworodek: WHO 2006 zamiast Palczewskiej) zostaje według dób, jak dotąd — wariant „noworodek wg dób”, wybrany przez właściciela. Wpis rozstrzyga „Do decyzji” z P-WIEK-POMIARU-2.
@@ -16290,6 +16316,70 @@ W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
+### P-PUNKTY-LECZENIA-DWA-URZADZENIA — punkt leczenia otyłości i bisfosfonianem z innego urządzenia (29.12.2026)
+
+**Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj szkic PR”. Następna wizyta jest
+już otwarta na jednym urządzeniu, a na drugim zmieniono albo dodano punkt leczenia. Zapis
+otwartej wizyty zastępował listę starszą: zmiana znikała bez słowa. Leczenie GH ma na to
+okno (P-GH-PUNKT-DWA-URZADZENIA), te dwa leczenia go nie miały.
+
+**Zasada.** Zapis nowej wizyty porównuje punkty po identyfikatorze i pyta tym samym oknem:
+„punkt leczenia otyłości” albo „punkt leczenia bisfosfonianem” „zmieniony gdzie indziej”,
+„zmieniony w obu miejscach” albo „dodany gdzie indziej”. „Przyjmij dane z bazy” bierze cały
+punkt z bazy, „Zapisz to, co w formularzu” zostawia listę z formularza. Punkt przyjęty jest
+od razu w otwartym formularzu, także w DocPro.
+
+**Czym różni się od GH:**
+- data punktu jest porównywana. Od niej zależy kurs leczenia i roczna suma dawek
+  bisfosfonianu;
+- w jednym miesiącu wieku może być kilka punktów. Dopiero ten sam rodzaj punktu z tego
+  samego dnia, wpisany w obu miejscach, to dwie wersje jednego: zostaje wybrana;
+- punkt jest przyjmowany w całości. Nie ma łączenia pól zmienionych w dwóch miejscach;
+- dodany punkt staje w tym miejscu listy, w którym jest w bazie.
+
+**Bisfosfoniany: poprawka to usunięcie i ponowne dodanie**, bo punktu nie można edytować.
+Gdy dzień jest ten sam, okno pokazuje obie wersje. Gdy zmieniono dzień, okno pokazuje punkt
+z bazy jako dodany i wymienia dawny, którego nie ma już w bazie. Dawny zostaje
+w formularzu, więc lekarz usuwa go sam: po zapisie, w DocPro
+(„Punkty terapii”), i zapisuje wizytę jeszcze raz.
+Inaczej oba liczą się do rocznej sumy dawek.
+
+**Otyłość: punkty z dziennika leczenia rozstrzyga dziennik.** Ma on każdą wersję wpisu
+i własne okno „Wybierz wersję”, a zapis wizyty na Starcie odświeża z niego listę. Okno pyta
+więc tylko o punkty, których w dzienniku nie ma.
+
+**Dorosły bez tabeli wzrastania.** Pomiar poprzedniej wizyty widoczny tylko jako punkt GH
+znikał z osi po przyjęciu punktu przesuniętego gdzie indziej, gdy formularz osoby od 18 lat
+nie miał żadnego wiersza wzrastania. Teraz pomiar dostaje własny wiersz także wtedy.
+Najpierw wraca historia z bazy, jeśli wracała dotąd, a wiersz nie tworzy śladów usunięcia
+innych pomiarów (P-SLAD-USUNIECIA).
+
+**Kiedy okno nie pyta:** punkt zmieniono albo usunięto tylko w tym formularzu; ta sama zmiana
+jest już tutaj; różni się tylko zapis liczby, puste pole, BMI albo dane techniczne dziennika.
+Gdy okno nie da odpowiedzi, wchodzi zmiana z bazy, ale punkt zmieniony także tutaj zostaje
+z formularza. Gdy strona nie może zapytać, zapis jest odmówiony; komunikat mówi teraz
+„pomiary lub leczenie tego pacjenta zmieniono”.
+
+**Granice:**
+- punkt usunięty na innym urządzeniu nadal wraca bez pytania (jak przy GH);
+- zapis z DocPro nie odświeża listy z dziennika otyłości. Dziennik ma wtedy nową dawkę,
+  a zapis wizyty może mieć dawną;
+- okno nie sprawdza zasad kursu (na przykład dwóch Włączeń po przyjęciu punktu);
+- dawny punkt bez identyfikatora nie jest porównywany; wersja Free bez zmian.
+
+| Dane fikcyjne; następna wizyta otwarta wcześniej | Dotąd | Teraz |
+|---|---|---|
+| pamidronian 1 mg/kg, gdzie indziej usunięty i dodany z tego samego dnia jako 0,5 mg/kg | wraca 1 mg/kg bez pytania | okno pokazuje obie wersje |
+| wlew z 10.06 dodany gdzie indziej | znika bez pytania | okno pyta; po „Przyjmij dane z bazy” jest |
+| Wegovy 1 mg / tydz., gdzie indziej 1,7 mg / tydz., bez dziennika | wraca 1 mg bez pytania | okno pyta |
+| 19 lat, bez tabeli; punkt GH przesunięty z 19 l. na 18 l. 9 mies. | pomiar z 19 lat znika z osi | na osi są oba |
+
+**Wpływ kliniczny.** Dawka i data w nowej wizycie są tymi, które wybrał lekarz. Wzory, dawki
+i progi bez zmian. Kod: `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`, treść okna
+w `vilda_auth_ui.js`, formularz w `vilda_data_import_export.js`. Testy:
+`tests/unit/punkty-leczenia-dwa-urzadzenia.test.mjs`, `tests/e2e/punkty-leczenia-dwa-okna.spec.mjs`.
+**Status: zaakceptowane przez właściciela** (30.12.2026: zasada i treść okna).
+
 ### P-GH-PUNKT-DWA-URZADZENIA — dawka i punkt leczenia GH zmienione na innym urządzeniu (29.12.2026)
 
 **Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj poprawkę dawki”. Następna
@@ -16335,6 +16425,12 @@ Gdy strona nie może zapytać (zapis bez formularza), zapis jest odmówiony, tak
 przy pomiarach. Gdy okno nie da odpowiedzi, wchodzi zmiana z bazy, ale punkt
 zmieniony także tutaj zostaje z formularza.
 
+**Stan zapisu po przyjęciu punktu (30.12.2026).** Formularz sam dopisuje do „Szacowanego spożycia energii” kopię
+nowego punktu, a zapisana wizyta jej nie ma. Wskaźnik pokazywał przez to „Niezapisane zmiany” do następnego zapisu.
+Teraz pomija wiersz, który jest dokładną kopią punktu GH o tym samym identyfikatorze (miesiąc, wzrost, masa, data
+i powiązanie). Sama lista punktów jest porównywana w całości, a wiersz z każdą inną treścią nadal jest zmianą.
+Dane i zapis bez zmian. Kod: `vilda_save_status_indicator.js`. Testy: `save-status-navigation`, `gh-punkt-dwa-okna`.
+
 **Granice:**
 - punkt usunięty na innym urządzeniu nadal wraca bez pytania. Sam brak punktu nie
   dowodzi usunięcia, a punkty nie mają śladu, jaki mają pomiary (P-SLAD-USUNIECIA);
@@ -16344,7 +16440,7 @@ zmieniony także tutaj zostaje z formularza.
   Kontynuacja po dodanym Zakończeniu). Okno tego nie sprawdza; lista punktów
   pokazuje kurs jak dotąd;
 - dawny punkt bez identyfikatora nie jest porównywany;
-- punkty leczenia otyłości i bisfosfonianów mają ten sam błąd i zostają bez zmian;
+- punkty leczenia otyłości i bisfosfonianów: zob. P-PUNKTY-LECZENIA-DWA-URZADZENIA;
 - wersja Free bez zmian.
 
 | Dane fikcyjne: punkt „Włączenie”, 1,0 mg/d; następna wizyta otwarta wcześniej | Dotąd | Teraz |
@@ -20537,7 +20633,7 @@ działają jak dotąd.
 ukryty. Pytanie otwierało się w tym ukrytym formularzu: nie było go widać, przycisk zostawał na „Zapisuję…”, a wyniki
 nie trafiały do karty. Ukryty formularz nie przejąłby też przyjętych danych i jego następny zapis cofnąłby je bez
 pytania. Dlatego przy takim zapisie okno się nie otwiera. Gdy byłoby o co pytać albo gdy zapis przyjąłby bez pytania
-dzień dopisany gdzie indziej, niczego nie zapisuje, a „Jednostki lab.” piszą: „Wyników nie zapisano, bo pomiary tego
+dzień dopisany gdzie indziej, niczego nie zapisuje, a „Jednostki lab.” piszą: „Wyników nie zapisano, bo pomiary lub leczenie tego
 pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem
 „Zapisz zmiany”. Następnie wróć tutaj i zapisz wyniki jeszcze raz.” Wpisane wyniki zostają i czekają na pierwszy zapis
 tej wizyty. Późniejsza korekta wizyty kończy to czekanie, jak dotąd. Po takiej odmowie „Zapisz zmiany” działa także
@@ -20549,7 +20645,7 @@ dotąd: komunikat „Nie udało się potwierdzić zapisu. Sprawdź otwartą wizy
 zapisują najpierw jej szkic. Gdy ich okno leży na tej samej stronie co formularz wizyty, pytanie staje nad nim. Klawisz
 Escape znaczy w nim „Anuluj zapis”, a wpisany tekst zostaje w oknie. Okno przypomnień i Karta otwarta lupą w nagłówku
 należą do powłoki i zasłaniają formularz, więc przy wyniku i notatce pytania nie byłoby widać. Taki zapis niczego nie
-zapisuje i pisze: „Wpisu nie zapisano, bo pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez
+zapisuje i pisze: „Wpisu nie zapisano, bo pomiary lub leczenie tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez
 synchronizację. Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.” Treść wpisu zostaje w oknie.
 Po zamknięciu tych okien „Zapisz zmiany” w menu od razu znów działa. Rozpoznanie dodane w Karcie otwartej lupą nie
 należy do wizyty, więc zapisuje się od razu, jak dotąd.
@@ -20867,7 +20963,7 @@ oknie, a nie tylko w drugim. Było tak od włączenia Gabinetu (29.11.2026).
 
 **Teksty.** Po powrocie nowej wizyty: „Po otwarciu nowej wizyty zmieniono wcześniejsze dane tego pacjenta, na przykład
 w innym oknie albo na innym urządzeniu. Nowa wizyta nie jest jeszcze zapisana. Jeśli jej zapis cofnąłby zmieniony
-pomiar, aplikacja zapyta, którą wersję zachować. O inne zmienione dane, na przykład punkty leczenia GH, nie zapyta.” Gdy
+pomiar albo punkt leczenia, aplikacja zapyta, którą wersję zachować. O inne zmienione dane nie zapyta.” Gdy
 zapisu nie da się wznowić, po dotychczasowym powodzie: „Formularz w zakładce „Analiza” jest tylko do odczytu. Jeśli są
 w nim wpisy, których nie ma w historii wizyt, zanotuj je, zanim otworzysz aktualną wersję lub zamkniesz kartę.” Po
 kolejnym odświeżeniu powodem jest „Nie wznowiono otwartej wizyty.” Komunikaty są widoczne 20 s. Muszą być prawdziwe także
@@ -23719,6 +23815,78 @@ nie ma, zmienia się tam tylko zapotrzebowanie.
 **Akceptacja kliniczna:** właściciel, 2026-12-23 („Przyjmuję wszystkie trzy”: zakres wieku, progi, brak −15%)
 i 2026-12-24 po obejrzeniu zrzutów („Przyjmuję A i B”: dwa rzadkie tytuły i kilka ważeń z jednego miesiąca bez dni).
 Testy: `tests/unit/ryzyko-male-dzieci.test.mjs`, `tests/e2e/gabinet-spozycie-male-dziecko.spec.mjs`.
+
+## Baner ryzyka nie podaje korekty −15%, której plan nie stosuje (P-BANER-BEZ-KOREKTY, 2026-12-29)
+
+**Zlecenie właściciela (2026-12-29).** Uzupełnienie R2-1 z P-DIETA-AUDYT2 rata 2. Od tamtej raty plan i szacowane spożycie
+nie obniżają zapotrzebowania u osoby od 65 lat ani u dziecka z nadmiarem masy od 2 lat. Baner w karcie „Szacowane spożycie”
+nadal pisał jednak o zastosowanej korekcie i podawał obniżoną liczbę, której nie używało żadne obliczenie.
+
+**Zmiana (kliniczna: interpretacja; kalorie bez zmian).** Czy zapotrzebowanie jest obniżane, rozstrzyga jedna funkcja
+silnika planu: `energyRyzykoBezKorekty(wiek, klasa BMI)` w `vilda_diet_plan_ui.js`. Korzysta z niej plan, szacowane spożycie
+i baner. `vilda_anorexia_risk.js` dostaje gotową odpowiedź i nie ma kopii warunku.
+
+| Plan | Tekst banera |
+|---|---|
+| obniża (× 0,85) | bez zmian: „Wykryto ryzyko zaburzeń odżywiania – zastosowano korektę zapotrzebowania (−15%).”, powody, „TEE przed: … ➔ po: … (×0.85).” |
+| nie obniża | „Wykryto ryzyko zaburzeń odżywiania – oceń przyczynę.”, te same powody, „Zapotrzebowania energetycznego nie obniżono.” |
+
+**Populacja, jednostki, granice.** Wiek od 65 lat (dowolne BMI) oraz dziecko od 2 lat z nadwagą lub otyłością wg klasy BMI
+wybranej siatki. Zapotrzebowanie w kcal/dobę. Progi wykrywania ryzyka, wzory REE, PAL i współczynnik 0,85 bez zmian.
+Osobne teksty dla dzieci od 1 do poniżej 6 lat (P-RYZYKO-MALE-DZIECI) bez zmian. Brak nowego źródła medycznego:
+zakres braku korekty pochodzi z R2-1.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne; `tests/unit/baner-ryzyka-bez-korekty.test.mjs`):
+- K 65;0, 165 cm, 84 → 80 kg w miesiąc → plan 1942 kcal; baner bez −15% i bez „po” (dotąd 1942 → 1650);
+- M 70 l., 175 cm, 85 → 80 kg, PAL 1,4 → plan 2244 kcal; baner bez −15% (dotąd 2244 → 1907);
+- chł. 10 l., 140 cm, 62 → 55 kg → plan bez obniżki; baner bez −15% (dotąd 2141 → 1820, liczone bez równania dla nadwagi);
+- dorosły 19–64 lat z BMI poniżej 25 i szybkim spadkiem masy → baner i obniżka jak dotąd.
+
+Porównanie przed i po na 15 312 przypadkach (obie płcie, 0,5–90 lat, 11 wartości BMI, 6 spadków masy, 2 PAL, 2 spożycia):
+0 różnic w kaloriach planu i szacowanego spożycia. E2E: `tests/e2e/baner-ryzyka-bez-korekty.spec.mjs`.
+
+**Wpływ kliniczny.** Lekarz nie zobaczy już zapotrzebowania niższego o 15% od tego, na którym oparto plan. Ostrzeżenie
+o szybkim spadku masy zostaje. Do decyzji właściciela: brzmienie nowego banera.
+
+## Baner ryzyka podaje rzeczywisty spadek masy i czas (P-BANER-RZECZYWISTY-SPADEK, 2026-12-29)
+
+**Decyzja właściciela (2026-12-29).** Ostrzeżenie zostaje, ale baner ma podawać rzeczywisty spadek masy i czas. Dotąd
+powód brzmiał „Szybka utrata masy ≥ 20% w 6 mies.”, także gdy dziecko straciło 11% w 2 miesiące. Moduł przelicza tempo
+między dwoma ostatnimi pomiarami na pół roku i na kwartał i dopiero ten wynik porównuje z progiem.
+
+**Zmiana (kliniczna: treść ostrzeżenia).** Tylko `vilda_anorexia_risk.js`, osoby od 6 do poniżej 18 lat oraz niemowlęta
+do 1. urodzin.
+
+| Warunek (bez zmian) | Dotąd | Teraz |
+|---|---|---|
+| ubytek przeliczony na pół roku ≥ 20% | „Szybka utrata masy ≥ 20% w 6 mies.” | „Szybka utrata masy: 11,3% w 2 miesiące.” |
+| ubytek przeliczony na kwartał 15–<20% albo ≥ 20% | dodatkowo „Ostry spadek masy 15–<20% w 3 mies.” albo „Ostry spadek masy ≥20% w 3 mies.” | to samo jedno zdanie co wyżej, raz; punkty do poziomu ostrzeżenia liczą się jak dotąd |
+
+- Ubytek [%] = (masa poprzednia − masa ostatnia) / masa poprzednia × 100, z jednym miejscem po przecinku, jak w innych
+  powodach. Pomiary i odstęp są te same, z których moduł liczy tempo (najbliższy pomiar co najmniej 14 dni wcześniej).
+- Czas: pełne miesiące (30,44 dnia). Poniżej miesiąca w dniach. Poniżej 2,5 miesiąca (do 76 dni) także w dniach, jeśli
+  odstęp różni się od pełnej liczby miesięcy o więcej niż 3 dni (np. 46 dni).
+- Dwa pomiary z tego samego miesiąca wieku: moduł liczy tempo jak dla 1 dnia, ale prawdziwego odstępu nie zna. Tekst
+  mówi wtedy „między dwoma ostatnimi pomiarami”, bez okresu.
+- Bez zmian: powody, które podają samo tempo („> 1 kg/tydz.”, „1,3%/tydz. lub 5,6%/mies.”), teksty dzieci od 1 do
+  poniżej 6 lat (P-RYZYKO-MALE-DZIECI), wszystkie progi, poziom i kolor, decyzja o korekcie × 0,85 i kalorie.
+
+**Źródło.** Bez nowego źródła medycznego: progi i wzory się nie zmieniają.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne; `tests/unit/baner-rzeczywisty-spadek.test.mjs`):
+- chł. 10 l., 140 cm, 62 → 55 kg w 2 mies. → „Szybka utrata masy: 11,3% w 2 miesiące.”, czerwone (dotąd „≥ 20% w 6 mies.”
+  i „15–<20% w 3 mies.”);
+- ten sam, 62 → 50 kg w 5 mies. → „19,4% w 5 miesięcy”; 62 → 59 kg w miesiąc → „4,8% w 1 miesiąc”;
+- ten sam, 62 → 60 kg w pół miesiąca → „3,2% w 15 dni”;
+- ten sam, 62 → 61 kg w tym samym miesiącu wieku → „1,6% między dwoma ostatnimi pomiarami”;
+- próg: 100 → 93,34 kg w 2 mies. bez tego powodu, 100 → 93,33 kg z nim (jak dotąd).
+
+Porównanie przed i po na 95 040 przypadkach (obie płcie, 6 mies.–80 lat, 11 wartości BMI, 10 zmian masy, 8 odstępów,
+3 wartości spożycia): 0 różnic w wykryciu ryzyka, poziomie, pozostałych powodach, zapotrzebowaniu, dietach i korekcie.
+Tekst zmienił się w 15 378 przypadkach, w 11 286 z nich dwa zdania zastąpiło jedno. Zdanie o nadzorze w zaleceniach
+rozpoznaje powód po słowie „utrata” i nadal pisze „szybka utrata masy ciała”.
+
+**Wpływ kliniczny.** Lekarz widzi zmierzony ubytek zamiast prognozy na pół roku. Czułość ostrzeżenia bez zmian.
 
 ## Audyt zaleceń dietetycznych — rata 2: bezpieczeństwo i teksty, bez obniżania kcal (P-DIETA-AUDYT2 rata 2, SW 1.1.126, 2026-09-30)
 
@@ -53225,7 +53393,8 @@ Masa ma zawsze jedno miejsce po przecinku. Czasu leczenia i przerw między cykla
 
 **Ograniczenia.** Zmiana w kg łączy pomiary domowe i z gabinetu, bez poprawki na wagę i ubranie; o różnym źródle mówi „pacjent” przy masie i „inne
 źródło” po rozwinięciu. U dziecka sama zmiana masy nie uwzględnia wzrastania, dlatego obok stoi BMI-SDS. BMI-SDS używa siatki pacjenta, a populacji
-(zespół Downa) widok nie podaje: `VildaBmi` bierze ją od pacjenta wczytanego na stronie, tak jak w „Analizie”.
+(zespół Downa) widok nie podaje: `VildaBmi` bierze ją od pacjenta wczytanego na stronie, tak jak w „Analizie”. *(Od P-OTYLOSC-SDS-POPULACJA, niżej:
+populację podaje Karta z rekordu swojego pacjenta.)*
 
 **Wpływ kliniczny.** Lekarz widzi nową liczbę i mniej danych naraz. Zapisane wpisy, wyniki „Przeglądu” i „Analizy”, ocena wg ChPL i listy
 pacjentów się nie zmieniają.
@@ -53233,6 +53402,67 @@ pacjentów się nie zmieniają.
 **Testy.** `tests/unit/otylosc-wpisy-widok.test.mjs` (wiersz i rozwinięcie, przypadki W1–W10, prawdziwe `zmianaKg` i `poprzedniaMasa`),
 `tests/unit/karta-leczenie.test.mjs` (W2 obok „Analizy”), `tests/unit/otylosc-wpisy-roznicowy.test.mjs`. W przeglądarce:
 `tests/e2e/otylosc-wpisy-widok.spec.mjs` (klawiatura, dotyk, „Popraw” i „Usuń”, szerokości 320–1440 px). Testy nie są dowodem poprawności medycznej.
+
+## Leczenie otyłości — BMI-SDS na siatce pacjenta, którego Karta jest otwarta (P-OTYLOSC-SDS-POPULACJA, `vilda_auth_ui.js`, `vilda_cykle_leczenia.js`, `vilda_ds_source.js`, 2026-12-30)
+
+**Status: zaakceptowane klinicznie przez właściciela** — „Akceptuję, scal 1503” (2026-12-30). Zmieniają się wyniki BMI-SDS, ΔBMI-SDS i czasem ocena odpowiedzi na Saxendę, w sytuacjach z punktu
+„Kiedy było źle”. Wzory, tablice LMS, progi, jednostki i dawki pozostają bez zmian.
+
+**Problem.** Sekcja „Leczenie otyłości” w Karcie liczyła BMI-SDS bez podania populacji. `VildaBmi` brał ją wtedy od pacjenta wczytanego na stronie
+(`VildaPopulacjaPacjenta`), a to bywa ktoś inny niż pacjent, którego Karta jest otwarta. Dziecko z zespołem Downa dostawało wynik z siatki ogólnej
+albo dziecko bez rozpoznania wynik z siatki zespołu Downa.
+
+**Reguła.**
+
+1. Populację podaje jedna funkcja, `VildaDsSource.populacjaKarty`, z rekordu pacjenta, którego Karta jest otwarta. Zaznaczony zespół Downa
+   (`clinical.downSyndrome`) albo kod `Q90`, `Q90.0`, `Q90.1`, `Q90.2`, `Q90.9` (`clinical.growthReferenceIcd10`) → siatka DS; brak rozpoznania → populacja ogólna.
+   - Gabinet i `docpro.html` w planie PRO: oba wskazania z wizyty pokazanej w Karcie (P-DS-ICD10), tak jak w trajektorii.
+   - `kalkulator-klirens.html` oraz plan Free: zaznaczenie z kartoteki pacjenta, czyli stąd, skąd reszta tych stron bierze je dla wczytanego pacjenta, a kod
+     Q90 z wizyty (kartoteka go nie zapisuje). Gdy kartoteki nie da się odczytać, zaznaczenie też z wizyty.
+2. Tę samą populację dostają „Wpisy”, „Przegląd”, „Analiza”, wykres ΔBMI-SDS i ocena wg ChPL. Pacjent wczytany na stronie nie ma na nie wpływu.
+3. Bez rekordu albo bez modułu rozpoznań (`vilda_ds_source.js`) BMI-SDS nie ma („—”). Strony bez tego modułu nie mają też tablic BMI, więc nic na
+   nich nie znika.
+4. Przy zespole Downa nie ma siatki zastępczej (P-DS-1, D2). Gdy karta ma choć jeden wynik z siatki DS, pod przełącznikiem stoi w każdym widoku:
+   „BMI-SDS wg siatki dla zespołu Downa (Zemel 2015)”. Na pasku nad zakładkami ΔbmiSDS z tej siatki ma dopisek „(Zemel)”, a pełną nazwę w dymku.
+5. W planie PRO zapisana wizyta zachowuje swoje rozpoznanie (P-DS-ICD10). Rozpoznanie dopisane później zmienia wynik od następnej zapisanej wizyty. Także przy
+   otwartej nowej wizycie sekcja liczy z wizyty, którą pokazuje Karta, tak jak trajektoria, a nie ze szkicu.
+
+**Źródło i populacja.** Siatka DS: Zemel BS, Pipan M, Stallings VA i wsp., „Growth Charts for Children With Down Syndrome in the United States”,
+*Pediatrics* 2015;136(5):e1204–e1211, PMID 26504127, DOI [10.1542/peds.2015-1652](https://doi.org/10.1542/peds.2015-1652); BMI w kg/m², obie płcie, od 24.
+miesiąca życia. Populacja ogólna: siatka z ustawienia pacjenta (OLAF, WHO, Palczewska), jak dotąd. Reguła dotyczy tylko doboru populacji.
+
+**Przypadki (dane fikcyjne).** Dziewczynka, Saxenda 3,0 mg, siatka OLAF; Włączenie w wieku 13 l. 0 mies.: 72 kg, 151 cm; kontrola 13 l. 5 mies., 153 cm.
+
+| Nr | Pacjentka Karty | Wczytana na stronie | Masa na kontroli | Przed zmianą | Po zmianie |
+|---|---|---|---|---|---|
+| SP1 | Q90.9 | bez rozpoznania albo nikt | 71 kg | +2,45 → +2,31, Δ −0,14 | +1,52 → +1,29, Δ −0,23 |
+| SP2 | bez rozpoznania | zespół Downa | 71 kg | +1,52 → +1,29, Δ −0,23 | +2,45 → +2,31, Δ −0,14 |
+| SP3 | zespół Downa zaznaczony w wizycie | bez rozpoznania | 71 kg | +2,45 → +2,31 | +1,52 → +1,29 |
+| SP4 | ta sama co wczytana | z zespołem Downa albo bez | 71 kg | dobrze | bez zmian |
+| SP5 | Q90.9 | bez rozpoznania | 75 kg (BMI +1,5%) | „wg ChPL odstawić i ponownie ocenić” | „Próg BMI (%) nieosiągnięty, ale bmiSDS spada — ocena kliniczna” |
+| SP6 | bez rozpoznania | zespół Downa | 75 kg (BMI +1,5%) | „ocena kliniczna” | „wg ChPL odstawić i ponownie ocenić” |
+| SP7 | dowolna, bez modułu rozpoznań | — | 71 kg | z siatki pacjenta strony | „—”, masa i BMI bez zmian |
+| SP8 | zespół Downa tylko w kartotece; Klirens albo plan Free | ta sama | 71 kg | +1,52 → +1,29, Δ −0,23 | bez zmian |
+| SP9 | jak SP8 | bez rozpoznania albo nikt | 71 kg | +2,45 → +2,31, Δ −0,14 | +1,52 → +1,29, Δ −0,23 |
+| SP10 | zespół Downa tylko w kartotece; Gabinet albo DocPro, plan PRO | ta sama | 71 kg | +2,45 → +2,31, Δ −0,14 | bez zmian do następnej wizyty |
+
+**Kiedy było źle.** Karta otwarta z globalnego „Szukaj” przy innym wczytanym pacjencie; Karta innego pacjenta w `docpro.html` i `kalkulator-klirens.html`;
+tam także wtedy, gdy nikt nie był wczytany, oraz w planie Free; w Klirensie również Karta wczytanej pacjentki z samym kodem Q90. Zwykłe otwarcie
+Karty w Gabinecie przełącza wczytanego pacjenta, więc liczby były poprawne.
+
+**Wpływ kliniczny.** Zły wybór siatki przesuwał BMI-SDS o około 1. Ocena wg ChPL zmienia się tylko przy Saxendzie 6–17 lat, bo tylko tam liczy się ΔBMI-SDS
+(SP5, SP6). Masa, BMI i ich procenty, okna oceny oraz zapisane dane się nie zmieniają.
+
+**Ograniczenia.** Sekcja nie liczy BMI-SDS od 18. urodzin także przy zespole Downa, choć siatka Zemel sięga 20 lat. W planie PRO pacjent bez
+żadnej zapisanej wizyty i zespół Downa zaznaczony w kartotece po ostatniej wizycie liczą się jak dotąd na siatce ogólnej (SP10). Ten sam pacjent ma wtedy w
+Klirensie siatkę DS (SP8); ta różnica między stronami jest starsza niż ta zmiana i dotyczy też „Statusu”. Na telefonie do około 390 px szerokości
+dopisek „(Zemel)” sprawia, że ΔbmiSDS nie mieści się na pasku i pasek go pomija; wartość jest wtedy tylko w „Leczeniu”. Poza sekcją populację pacjenta strony biorą nadal: „Status”, leczenie
+hormonem wzrostu, siatki centylowe, panel porównania i „Skopiuj podsumowanie”, więc w sytuacjach z „Kiedy było źle” reszta Karty może pokazać inną siatkę
+niż sekcja. Monitor DocPro bez zmian: liczy dla pacjenta wczytanego.
+
+**Testy.** `tests/unit/otylosc-sds-populacja.test.mjs` (SP1–SP10 na produkcyjnych funkcjach Karty i prawdziwych tablicach),
+`tests/unit/ds-source-readiness.test.mjs` (reguła wyboru), w przeglądarce `tests/e2e/otylosc-sds-populacja.spec.mjs` (dwie pacjentki, oba kierunki, DocPro;
+zaznaczenie tylko w kartotece: DocPro i Klirens, PRO i Free). Testy nie są dowodem poprawności medycznej.
 
 ## Leczenie otyłości — listy pacjentów z dziennika leczenia i żółta linia (P-OTYLOSC-LISTY, `vilda_cykle_leczenia.js`, `vilda_home_encounter.js`, `vilda_otylosc_karta_ui.js`, `vilda_auth_ui.js`, 2026-12-28)
 
@@ -64288,7 +64518,8 @@ wizyty, lekarz może obejrzeć listę tych pomiarów i wybrać, które wracają.
   w formularzu” w oknie zapisu i po usunięciu wersją aplikacji sprzed 29.12.2026, która śladu nie zostawiała. Tak samo
   może wrócić pomiar z wizyty w dawnym kształcie (identyfikator `m-para-…`), najpierw poprawiony, a potem usunięty.
   Gdy w jednym miesiącu były dwa pomiary o tych samych liczbach, a lekarz dodał jeden i pominął drugi, po ponownej
-  utracie tabeli dodany nie wraca na listę: pominięty ma ten sam miesiąc, wzrost i masę. Oba są we wcześniejszej wizycie.
+  utracie tabeli dodany nie wraca na listę: pominięty ma ten sam miesiąc, wzrost i masę. Nie dotyczy to dwóch
+  pomiarów z różnymi identyfikatorami i dniami. Oba są we wcześniejszej wizycie.
 - W zapisie wizyty zostaje: kto i kiedy zdecydował, z której wizyty, co dodano i co zostawiono.
 - Gdy nie ma wcześniejszej wizyty, program nie ma skąd odzyskać pomiarów. Źródłem nie jest wizyta z kosza, historia
   Free ani kopia w „Szacowanym spożyciu energii”.
@@ -64343,6 +64574,7 @@ pomiary: 7 lat, 123,6 cm, 23,9 kg; 9 lat, 135 cm, 29,9 kg; 10 lat, 141 cm, 33 kg
 | wybrane 9 i 10 lat, tabelę traci dopiero następna wizyta | 9 i 10 lat oraz pomiar wizyty z decyzją (18 lat 6 mies.) |
 | 10 lat bez identyfikatora: nowsza wizyta 142 cm, starsza 141 cm | obie na liście, 141 cm niezaznaczone, zapis jednej |
 | 10 lat usunięte w Karcie, potem utrata reszty w tej samej wizycie | 10 lat na liście, niezaznaczone |
+| wcześniejsza wizyta: 7 lat oraz 10 lat, 141 cm, 33 kg z 01.06.2018; w najnowszej po utracie tylko 10 lat, 141 cm, 33 kg z 20.06.2018, inny identyfikator | na liście 7 lat, 10 lat z 01.06.2018 i 17 lat 11 mies. (dotąd brak listy) |
 | to samo, a w „Spożyciu” została zgodna kopia z tym samym identyfikatorem | 10 lat na liście, niezaznaczone |
 | w „Spożyciu” kopia z 10 lat ma 142 cm i ten sam identyfikator | 10 lat pokazane z obiema wartościami, nie do wyboru |
 | w „Spożyciu” jedyna kopia z 10 lat ma 142 cm i nie ma identyfikatora | 10 lat do wyboru, niezaznaczone, z podaną drugą wartością |
@@ -64366,6 +64598,10 @@ wieku.
 
 **Dwa pomiary z jednego miesiąca wieku.** Kopia w „Spożyciu”, która odpowiada zapisanemu pomiarowi z innego dnia, nie jest
 uznawana za poprawioną wartość.
+Pomiary o tych samych liczbach, ale z różnymi identyfikatorami i różnymi dniami, to dwa pomiary (poprawka 2026-12-30).
+Jeden z nich w nowszej wizycie nie dowodzi, że tabela wcześniejszej przetrwała, i nie zastępuje drugiego na liście.
+Decyzja o jednym nie ukrywa drugiego. Przedtem lista się wtedy nie pojawiała, więc nie było na niej żadnego utraconego
+pomiaru. Gdy brakuje dnia albo identyfikatora, takie same liczby w tym samym miesiącu to nadal ten sam pomiar.
 
 **Tabela tylko z pomiarem poprzedniej wizyty.** Formularz nowej wizyty miał wtedy wcześniejsze pomiary, a lekarz usunął je
 przyciskiem „×”. Lista może je pokazać, ale niezaznaczone, także gdy pomiar poprzedniej wizyty nie ma identyfikatora
@@ -64414,6 +64650,135 @@ i `tests/e2e/gabinet-pomiary-z-wczesniejszej-wizyty.spec.mjs` (okno na komputerz
 poprawka i usunięcie odzyskanego pomiaru, odmowa zapisu i blokada sejfu). Status: właściciel przyjął okno,
 brzmienia i zasady 2026-12-23 („Przyjmuję A i B”)
 a powrót dodanych pomiarów na listę, gdy brakuje ich w następnej wizycie, 2026-12-29.
+
+### P-WYLOGUJ-PYTANIE • „Wyloguj się” pyta o niezapisane zmiany (2026-12-23)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, normy, treść wizyty i zapis do sejfu
+bez zmian.
+
+**Objaw.** Lekarz zmieniał masę z 29,5 na 31,5 kg i wybierał „Wyloguj się”.
+Aplikacja wylogowywała bez pytania, choć przy nazwisku widać było „Niezapisane
+zmiany”. Po ponownym zalogowaniu w kartotece było 29,5 kg. Tak samo działało to
+w Gabinecie, na Starcie, w DocPro, na koncie Free i u nowego pacjenta bez karty.
+
+**Decyzja właściciela (23.12.2026).** „Wyloguj się” pyta o niezapisane zmiany.
+Automatyczna blokada po bezczynności działa bez pytania. W razie wątpliwości
+lepiej ostrzec niż zgubić wpis. Wygląd i tekst okna właściciel przyjął tego samego
+dnia na podstawie obrazów z komputera i telefonu.
+
+**Kiedy pyta.** Tylko po kliknięciu „Wyloguj się” w tej karcie przeglądarki,
+także w trybach „Komputer w pracy” i „Zaloguj jednorazowo”. Nie pyta blokada po
+bezczynności, usunięcie konta, zmiana hasła lub odebranie dostępu na innym
+urządzeniu ani wylogowanie w innej karcie przeglądarki. Te drogi wywołują sejf
+bezpośrednio.
+
+| Stan | Co widzi lekarz |
+|---|---|
+| Brak zmian | Wylogowanie od razu, bez okna |
+| Niezapisane zmiany | „Zapisz i wyloguj się”, „Odrzuć zmiany i wyloguj się”, „Wróć” |
+| Nowy pacjent bez karty | „Zapisz nowego i wyloguj się”, „Odrzuć dane i wyloguj się”, „Wróć” |
+| Tylko inna praca: obliczenie Klirensu, wyniki w Jednostkach lab., otwarte okno edycji | Okno wymienia tę pracę: „Wyloguj się bez zapisu”, „Wróć” |
+| Trwa zapis lub wczytywanie, także zwykłe „Zapisz” wybrane tuż przed „Wyloguj się” | Do 0,6 s czekania, potem ostrzeżenie. Po potwierdzeniu zapisu wylogowanie następuje samo |
+| Strona otwartego pacjenta dopiero się wczytuje po odświeżeniu | Tak samo: krótkie czekanie, potem ostrzeżenie. Gdy w odtworzonym formularzu nie ma zmian, wylogowanie następuje samo, a gdy są, okno proponuje zapis |
+| W formularzu są dane z innego planu lub sprzed zalogowania (P-PRO-HISTORY) | „Odrzucić te dane i wylogować się?”: „Odrzuć dane i wyloguj się”, „Anuluj” |
+| W karcie przeglądarki czeka szkic z innego planu lub sprzed zalogowania, zachowany przyciskiem „Zostaw” albo jeszcze bez odpowiedzi (P-PRO-HISTORY) | „Odrzucić szkic i wylogować się?”: „Odrzuć szkic i wyloguj się”, „Anuluj” |
+
+**Zasady.**
+
+- Okno i zapis są te same, co przy zmianie pacjenta (`VildaUnsavedGuard`).
+- „Zapisz i wyloguj się” wylogowuje dopiero po potwierdzeniu zapisu. Po odmowie,
+  błędzie lub braku odpowiedzi lekarz zostaje w karcie z komunikatem i nadal może
+  wybrać wylogowanie bez zapisu.
+- „Wróć” i Escape niczego nie zmieniają. Fokus wraca na „Wyloguj się”.
+- Podwójne kliknięcie „Wyloguj się” zostawia okno na ekranie: przez pierwsze
+  0,7 s kliknięcie w tło nie jest odpowiedzią. Później znaczy „Wróć”.
+- W powłoce okno otwiera się w głównym dokumencie, nie w ramce panelu, więc widać
+  je także z Terminarza lub Klirensu, a na telefonie zakrywa dolne menu.
+  Formularz w innym panelu zapisuje to samo polecenie, co „Zapisz zmiany” w menu.
+  Gdy z danego panelu nie da się zapisać, okno odsyła do formularza.
+- Gdy panel nie odpowiada, o pytaniu decyduje znacznik niezapisanych zmian tej
+  karty. Wylogować można się zawsze.
+- W „Komputer w pracy” i „Zaloguj jednorazowo” zapis istnieje tylko w sesji, więc
+  okno czeka, aż dane trafią do chmury. Dotyczy to zapisu z okna i zwykłego zapisu,
+  który kończy się już po wybraniu „Wyloguj się”. Bez internetu okno mówi,
+  że wylogowanie usunie dane. Po „Wróć” kolejne „Wyloguj się” znowu wysyła je
+  i pyta, dopóki nie dotrą do chmury.
+- Otwarte okno edycji liczy się od pierwszej zmiany: wpisanego lub skasowanego
+  tekstu, wyboru z listy, daty, godziny albo pola wyboru. Okno, w którym lekarz
+  niczego nie dotknął, nie jest pracą, także gdy aplikacja sama wypełniła jego
+  pola (np. „Zalecenia dietetyczne”, „Dodaj termin”, zapisana notatka). Przy
+  pierwszym kliknięciu, klawiszu lub wpisie w oknie strona zapamiętuje stan pól
+  i porównuje z nim późniejsze zmiany. Przywrócona wartość nie jest zmianą.
+  W Karcie i na wykresach listy tylko przełączają widok, więc liczy się tam sam
+  tekst.
+- Okno, które przy zamykaniu samo pyta o niezapisane zmiany, stosuje przy
+  wylogowaniu ten sam warunek. Tak działają: narzędzia Gabinetu (ciśnienie,
+  oddechy, obwody, posiłki, „Pomiary” w Spożyciu i pozostałe), „Zalecenia
+  dietetyczne”, „Zaawansowane obliczenia wzrostowe” (także usunięty wiersz
+  pomiaru), „Siatki centylowe”, dane okołoporodowe i pokwitaniowe, punkty GH,
+  rozpoznania i terapie w „Leczeniu” oraz „Moje szablony” w każdym kroku
+  kreatora.
+- Własny warunek mają też: epikryza (wpis z dowolnego kroku), kreator pakietu
+  badań, edytor adnotacji siatek i nazwa grupy pacjentów. W DocPro liczy się
+  wpisany, ale niedodany punkt leczenia GH, otyłości lub bisfosfonianem.
+- Korekta pomiaru w historii Karty i wpis w dzienniku leczenia otyłości
+  zamykają się bez pytania, ale przy wylogowaniu zmiana w nich pyta.
+- Gdy stanu jednego okna nie da się odczytać, liczy się ono jak zmienione,
+  a pozostałe okna sprawdza się normalnie.
+- O dane z innego planu pada jedno pytanie w jednym z dwóch brzmień. „Odrzucić te
+  dane…” dotyczy danych widocznych w formularzu, „Odrzucić szkic…” szkicu, którego
+  otwarta strona nie pokazuje. Oba pozwalają tylko odrzucić dane albo wrócić
+  przyciskiem „Anuluj”.
+- Po odświeżeniu strony na formularz czeka się tylko przy otwartym pacjencie
+  i widocznym formularzu, także w panelu Klirensu. Pusty formularz nie jest
+  odpowiedzią, dopóki panel otwiera konto i odtwarza pracę. Gdy odtwarzanie się
+  nie kończy, „Wyloguj się mimo to” działa.
+- Granica: wpis na Starcie, od razu odświeżenie strony i zaraz potem przejście do
+  panelu bez formularza pacjenta (np. Terminarza), zanim Start się wczyta.
+  „Wyloguj się” może wtedy nie zapytać, bo nie ma jeszcze formularza, z którym
+  można porównać wpis.
+- Poza tymi oknami zmiana zrobiona samym przyciskiem, bez pola, nie jest
+  wykrywana. Wartości wpisane tylko do kalkulatora, który nie należy do karty
+  pacjenta (np. dawkowanie antybiotyku), nie są niezapisaną zmianą.
+- Szybka ścieżka w trakcie zapisu albo z niepotwierdzonym zapisem rozpoznania ma
+  okno „Nie można jeszcze potwierdzić zapisu”, bo karta pacjenta już powstaje.
+- „Usuń”, „Cofnij” i „Przywróć” wpisu leczenia otyłości zapisują się bez okna.
+  „Wyloguj się” czeka na wynik tego zapisu, także gdy Karta jest w innym panelu
+  albo dotyczy innego pacjenta niż formularz. Po udanym zapisie wylogowanie
+  następuje samo, a po nieudanym lekarz zostaje i widzi błąd w Karcie.
+- „Zapisz i wyloguj się”, gdy rekord zmieniono w drugim oknie lub na innym
+  urządzeniu: okno wylogowania ustępuje i widać pytanie formularza „Ktoś inny
+  zmienił ten rekord…”. „Anuluj zapis” wraca do okna wylogowania bez zapisu,
+  a po wyborze wersji zapis się kończy i następuje wylogowanie.
+- Okno wylogowania nie powtarza zdania „Dodany wpis leczenia otyłości zostanie.”,
+  bo w trybach trzymających dane tylko w sesji mogłoby być nieprawdziwe.
+- Blokada sejfu zamyka otwarte pytanie bez wyboru. Pytanie niczego nie zapisuje
+  w pamięci przeglądarki, a wylogowanie czyści stan karty jak dotąd.
+- Karta przeglądarki ma własną sesję. Wylogowanie w jednej nie zamyka drugiej ani
+  nie usuwa jej niezapisanych zmian, więc okno o nich nie mówi.
+
+**Pliki.** `vilda_unsaved_guard.js` (`signOut`), `vilda_shell.js`
+(`getSignOutSource`), `vilda_chrome.js` (`Cm_signOut`, a `Cm_touchEditor`
+zapamiętuje stan pól okna edycji). Funkcję `vildaUnsaved` podają na swoim
+elemencie: `vilda_home_tools.js`, `vilda_home_diet.js`, `vilda_home_growth.js`,
+`vilda_home_growth_charts.js`, `vilda_home_perinatal.js`, `vilda_home_workspace.js`,
+`vilda_patient_treatment_ui.js`, `vilda_gh_punkty_karta.js`, `vilda_auth_ui.js`,
+`vilda_care_templates.js`, `vilda_publication_creator.js`, `vilda_patients_list.js`,
+`vilda_epicrisis_ui.js`, `vilda_lab_packages.js`, `gh_therapy_monitor.js`,
+`obesity_therapy_monitor.js` i `bisphos_therapy_monitor.js`. Trwający zapis wpisu
+podaje `vilda_otylosc_karta_ui.js` (`trwajacyZapis`), a o tym, czy widać pytanie
+formularza, decyduje `saveQuestionHidden` w `vilda_data_import_export.js`. Strony bez strażnika
+wczytują go przy kliknięciu; gdy się nie wczyta w 4 s (np. bez internetu), o niezapisane albo niepewne dane pyta samo
+okno przeglądarki.
+
+**Testy.** `tests/unit/wyloguj-pytanie.test.mjs`,
+`tests/e2e/wyloguj-pytanie.spec.mjs`, `tests/e2e/wyloguj-pytanie-okna.spec.mjs`
+(okna edycji: po zmianie i otwarte bez zmian, zapis wpisu leczenia otyłości, zmiana
+z drugiego okna), `tests/unit/native-save-owned-carry.test.mjs` i, dla telefonu,
+`tests/e2e/wyloguj-pytanie-mobile.spec.mjs`. Przypadek: fikcyjna Lena, zapisana masa
+29,5 kg, wpisana 31,5 kg. Zapis daje w kartotece 31,5 kg, odrzucenie i blokada po
+bezczynności 29,5 kg. W „Komputer w pracy” 31,5 kg jest po ponownym zalogowaniu
+w danych pobranych z chmury.
 
 ### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
 

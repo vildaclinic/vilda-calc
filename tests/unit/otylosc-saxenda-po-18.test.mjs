@@ -36,6 +36,7 @@ const bledy = [];
 function srodowisko(nad) {
   const w = { document: doc, ...nad };
   loadBrowserScript('vilda_cykle_leczenia.js', w); // + obesity_response_criteria.js (zależność)
+  loadBrowserScript('vilda_ds_source.js', w); // populacja BMI-SDS z rekordu pacjenta Karty
   return new Function('i', 'jt', 'Ot', 'oe', `${KOD}\nreturn Kl_leczenie;`)(w, () => null, (g, b) => bledy.push(`${g}: ${b && b.message}`), () => {});
 }
 const Z_SILNIKIEM = srodowisko({ VildaBmi: oknoZSilnikiem().VildaBmi }), BEZ_SILNIKA = srodowisko({});

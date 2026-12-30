@@ -380,6 +380,7 @@
       }, onClose: function () { close(false); } });
     dialog.querySelector('.vhome-dialog-close').setAttribute('aria-label', 'Zamknij okno');
     cachedDialog = dialog; record.dialog = dialog; record.initial = values(record); active = record; render(record);
+    dialog.vildaUnsaved = function () { return !!active && dirty(active); }; // P-WYLOGUJ-PYTANIE: jak w close()
     w.VildaHomeWorkspace.fitDialog(dialog); dialog.setAttribute('aria-modal', 'true'); dialog.showModal();
     w.history[options.replaceHistory ? 'replaceState' : 'pushState'](Object.assign({}, w.history.state, { vildaHomeDialog: record.historyToken }), '', w.location.href);
     record.guard = w.VildaProAccess?.guardView?.(dialog, {

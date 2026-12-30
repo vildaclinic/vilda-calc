@@ -1597,6 +1597,21 @@ function restoreAcceptedGhPoints(points){
   r.refreshGHTherapyMonitor?.();
   return JSON.stringify(r.ghTherapyPoints)===JSON.stringify(points);
 }
+// P-PUNKTY-LECZENIA-DWA-URZADZENIA: the same for the obesity and bisphosphonate lists. Their monitors live in DocPro only.
+const TREATMENT_LISTS={ghTherapyPoints:null,obesityTherapyPoints:["OBESITY_THERAPY_POINTS","obesityTherapyMonitorSetPoints"],
+  bisphosTherapyPoints:["BISPHOS_THERAPY_POINTS","bisphosTherapyMonitorSetPoints"]};
+const treatmentListsState=()=>Object.fromEntries(Object.keys(TREATMENT_LISTS).map(name=>[name,JSON.stringify(r[name]||[])]));
+function restoreAcceptedTreatment(name,points){
+  if(name==="ghTherapyPoints")return restoreAcceptedGhPoints(points);
+  const [key,setter]=TREATMENT_LISTS[name],list=de(points),same=value=>JSON.stringify(value)===JSON.stringify(points);
+  if(typeof r[setter]==="function")r[setter](list);
+  else{
+    if(!r.VildaPersistence?.writeModuleJSON?.(key,list,{force:true}))return false;
+    r[name]=list;
+    if(name==="obesityTherapyPoints")r.document.dispatchEvent(new r.CustomEvent("vilda:therapy-points-changed",{detail:{source:"obesity"}}));
+  }
+  return same(r[name])&&same(r.VildaPersistence?.readModuleJSON?.(key));
+}
 function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   const receipt=committedSaveWitness;
   const current=()=>receipt&&receipt===committedSaveWitness&&receipt.scope===scope&&
@@ -1606,9 +1621,10 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   if(!current()||mergeHistoryState()!==submitted.history)return false;
   const saved=JSON.parse(receipt.payloadJSON);
   const target=new Set(result.przyjeteZBazy.map(item=>item.gdzie));
-  const points=target.delete("ghTherapyPoints")&&saved.ghTherapyPoints;
-  if(points&&(!Array.isArray(points)||JSON.stringify(r.ghTherapyPoints||[])!==submitted.points))return false;
-  if(points&&!target.size)return restoreAcceptedGhPoints(points)&&current();
+  const lists=Object.keys(TREATMENT_LISTS).filter(name=>target.delete(name)),now=treatmentListsState();
+  if(lists.some(name=>!Array.isArray(saved[name])||now[name]!==submitted.points[name]))return false;
+  const restoreLists=()=>lists.every(name=>restoreAcceptedTreatment(name,saved[name]));
+  if(lists.length&&!target.size)return restoreLists()&&current();
   const owner=beginGrowthHistoryRestore(saved);
   let restored,recalculate=[];
   try{
@@ -1637,7 +1653,7 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   }finally{restored=commitGrowthHistoryRestore(owner)}
   // Only once both restored histories are paired again.
   recalculate.forEach(run=>run());
-  return restored&&(!points||restoreAcceptedGhPoints(points))&&current();
+  return restored&&restoreLists()&&current();
 }
 // A partial page normally carries unmounted histories from the old draft.
 // During this save's own publication the vault receipt is newer. Replace
@@ -1649,7 +1665,7 @@ function carryAcceptedHistory(draft,authority){
   if(pub.scope!==committedSaveWitness?.scope||pub.result.snapshotId!==committedSaveWitness.snapshotId||
      !saveReceiptScopeCurrent(pub.scope,pub.result)||!sameIdentifiedVisit(draft.visit,pub.payload.visit))return false;
   for(const section of accepted.sections){
-    if(section==="ghTherapyPoints"){draft.ghTherapyPoints=de(pub.payload.ghTherapyPoints);continue}
+    if(section in TREATMENT_LISTS){draft[section]=de(pub.payload[section]);continue}
     if(section==="growthBasic"&&!freeGrowth())return false;
     if(f(section==="growthBasic"?"basicGrowthMeasurements":"advMeasurements"))continue;
     const data=pub.payload[section].data;
@@ -2364,7 +2380,8 @@ function usesHomeVisitForm(){
 function formCovered(page,options){
   for(const layer of page?.querySelectorAll?.('#vilda-auth-ui-root, .vilda-edit2, dialog[open], [role="dialog"][aria-modal="true"]')||[]){
     if(layer.closest?.('[data-vilda-chrome-drawer]')||options?.documents&&
-      (layer.id==="patientDocumentsDialog"||layer.matches?.('.patient-report-pdf-choice-dialog')))continue;
+      (layer.id==="patientDocumentsDialog"||layer.matches?.('.patient-report-pdf-choice-dialog'))||
+      options?.signOut&&layer.closest?.('[data-vilda-sign-out]'))continue;
     if(layer.id==="vilda-auth-ui-root"&&!layer.querySelector('.vilda-auth-screen,.vilda-auth-overlay,.vilda-auth-patients,.vilda-auth-patient-card'))continue;
     if(layer.getClientRects?.().length)return true;
   }
@@ -2523,10 +2540,11 @@ function finishWorkingVisit(){
 }
 // The save question opens in this document. A hidden panel, or a panel under a window of the
 // shell (reminders, a patient card opened there), cannot show it, so such a save must not wait.
+// The sign-out question (P-WYLOGUJ-PYTANIE) steps aside for it, so it does not count as a cover.
 function saveQuestionHidden(){
   try{
     const frame=r.frameElement;
-    return !!frame&&(frame.hidden===true||formCovered(frame.ownerDocument));
+    return !!frame&&(frame.hidden===true||formCovered(frame.ownerDocument,{signOut:true}));
   }catch{return false}
 }
 function saveFormAction(options){
@@ -2662,7 +2680,7 @@ if(!acceptsGrowthWrite(a)){
   O(o,"Nie można potwierdzić źródła pomiarów. Otwórz ponownie właściwą wizytę.",t,{ton:"uwaga"});return null;
 }
 const savePayloadKey=BsavePayloadKey(a);
-const submittedMergeHistory=nativeSave?{history:mergeHistoryState(),visitId:a.visit?.visitId,boneAge:de(a.advanced?.boneAgeContext),points:JSON.stringify(r.ghTherapyPoints||[])}:null;
+const submittedMergeHistory=nativeSave?{history:mergeHistoryState(),visitId:a.visit?.visitId,boneAge:de(a.advanced?.boneAgeContext),points:treatmentListsState()}:null;
 const collectedReadiness=getSaveReadiness(EXPLICIT_SAVE_READINESS);
 if(!collectedReadiness.ready||saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope)){O(o,saveReadinessMessage(collectedReadiness.reason||"owner-unavailable"),t,{ton:"uwaga"});return null}
 if(t.__vildaSaveFeedbackScope&&savePayloadKey!==null&&BsaveInFlight&&BsaveInFlight.payloadKey===savePayloadKey&&(!BsaveInFlight.scope||saveReceiptScopeCurrent(BsaveInFlight.scope))&&BsaveFeedbackCurrent(BsaveInFlight.options))return BsaveInFlight.promise;
@@ -2814,7 +2832,7 @@ else{
 // kolejny „Zapisz" w tej samej wizycie ani nie pytal o to samo drugi raz, ani nie
 // potraktowal ich braku w formularzu jako swiadomego skasowania. Pamiec jest zwiazana
 // z pacjentem, wiec wczytanie innego rekordu unieważnia ja sama z siebie.
-try{if(s&&Array.isArray(s.przyjeteZBazy)&&s.przyjeteZBazy.length){s.patientId!==Bb4&&(Bb4=s.patientId,Bb5=[]);s.przyjeteZBazy.forEach(function(Bb7){const Bb8=Bb7&&Bb7.gdzie?(Bb7.usuniety?"-":"")+Bb7.gdzie+"|"+String(Bb7.pomiar&&Bb7.pomiar.ageMonths):"";if(Bb7&&Bb7.gdzie==="ghTherapyPoints"){/* P-GH-PUNKT-DWA-URZADZENIA: an accepted point is known by its ID. */Bb5=Bb5.filter(function(Bb9){return Bb9.gdzie!==Bb7.gdzie||String(Bb9.pomiar.id)!==String(Bb7.pomiar.id)});Bb5.push(Bb7);return}Bb8&&!Bb5.some(function(Bb9){return(Bb9.usuniety?"-":"")+Bb9.gdzie+"|"+String(Bb9.pomiar&&Bb9.pomiar.ageMonths)===Bb8})&&Bb5.push(Bb7)})}}catch(Bb3){l("vilda_data_import_export:saveUserData:pamiec-przyjetych",Bb3)}
+try{if(s&&Array.isArray(s.przyjeteZBazy)&&s.przyjeteZBazy.length){s.patientId!==Bb4&&(Bb4=s.patientId,Bb5=[]);s.przyjeteZBazy.forEach(function(Bb7){const Bb8=Bb7&&Bb7.gdzie?(Bb7.usuniety?"-":"")+Bb7.gdzie+"|"+String(Bb7.pomiar&&Bb7.pomiar.ageMonths):"";if(Bb7&&Bb7.gdzie in TREATMENT_LISTS){/* P-GH-PUNKT-DWA-URZADZENIA: an accepted point is known by its ID. */Bb5=Bb5.filter(function(Bb9){return Bb9.gdzie!==Bb7.gdzie||String(Bb9.pomiar.id)!==String(Bb7.pomiar.id)});Bb5.push(Bb7);return}Bb8&&!Bb5.some(function(Bb9){return(Bb9.usuniety?"-":"")+Bb9.gdzie+"|"+String(Bb9.pomiar&&Bb9.pomiar.ageMonths)===Bb8})&&Bb5.push(Bb7)})}}catch(Bb3){l("vilda_data_import_export:saveUserData:pamiec-przyjetych",Bb3)}
 
 }
 if(!(clcrRetry||acceptedHistory)||saveReceipt.referenceVerified){
@@ -2858,7 +2876,7 @@ const d=s&&s.header&&s.header.name?s.header.name:a.name,Bz5=s&&s.collision&&s.co
   }
 }
 }finally{committedVisitPublication=null}
-}).catch(function(s){saveReceipt={saved:false,reason:"not-confirmed"};if(saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope))return;/* P-SESJA-ZAPISU: zapis przerwany blokada sejfu albo zmiana konta nalezal do poprzedniej sesji — bez komunikatu i bez czerwonego wskaznika. */if(s&&s.code==="SESSION_CHANGED"){l("vilda_data_import_export:saveUserData:session-changed",s);return}if(s&&s.code==="VISIT_REVISION_CHANGED"){saveReceipt.reason="visit-revision-changed";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.code==="SAVE_NOT_READY"){saveReceipt.reason="not-ready";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.code==="MEASUREMENTS_CHANGED_ELSEWHERE"){saveReceipt.reason="measurements-changed";O(o,"Nie zapisano wizyty, bo pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”.",t,{ton:"uwaga"});return}if(s&&s.vildaSaveAborted===!0){saveReceipt.reason="cancelled";O(o,"Zapis anulowany \u2014 nic nie zmieniono.",t,{ton:"info"});return}/* P-ZAPISY-DWIE-KARTY: po 30 s czekania na zapis w innej karcie sejf niczego nie zapisal; formularz zostaje, chip przechodzi w blad. *//* P-ZAPIS-USUNIETEJ (A13): sejf odmowil zapisu do karty usunietej albo scalonej. Nic nie zapisano; formularz i baza zostaja. Okno przestaje celowac w te karte (klucze czyszczone tylko, gdy wskazuja wlasnie ja). Pamietamy odmowe dla tej samej bazy formularza: nastepny „Zapisz dane” trafi do karty docelowej scalenia (gdy tozsamosc sie zgadza), do zwyklego dopasowania (karta usunieta albo nieznany cel) albo nie zapisze nic (inna tozsamosc karty docelowej). */if(s&&s.code==="PATIENT_DELETED"){const saveFailureCurrent=BsaveFeedbackCurrent(t);const rejectedCarry=nativeSave?captureOwnRejectedSaveCarry(s,submittedSaveFailure,saveReceiptScope,saveWriterAuthority):null;Bzu_odm={x:s.patientId||null,y:s.mergedIntoPatientId||null,tenSam:s.mergedIntoSameIdentity===!0,lld:r.lastLoadedData,blad:s};
+}).catch(function(s){saveReceipt={saved:false,reason:"not-confirmed"};if(saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope))return;/* P-SESJA-ZAPISU: zapis przerwany blokada sejfu albo zmiana konta nalezal do poprzedniej sesji — bez komunikatu i bez czerwonego wskaznika. */if(s&&s.code==="SESSION_CHANGED"){l("vilda_data_import_export:saveUserData:session-changed",s);return}if(s&&s.code==="VISIT_REVISION_CHANGED"){saveReceipt.reason="visit-revision-changed";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.code==="SAVE_NOT_READY"){saveReceipt.reason="not-ready";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.code==="MEASUREMENTS_CHANGED_ELSEWHERE"){saveReceipt.reason="measurements-changed";O(o,"Nie zapisano wizyty, bo pomiary lub leczenie tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”.",t,{ton:"uwaga"});return}if(s&&s.vildaSaveAborted===!0){saveReceipt.reason="cancelled";O(o,"Zapis anulowany \u2014 nic nie zmieniono.",t,{ton:"info"});return}/* P-ZAPISY-DWIE-KARTY: po 30 s czekania na zapis w innej karcie sejf niczego nie zapisal; formularz zostaje, chip przechodzi w blad. *//* P-ZAPIS-USUNIETEJ (A13): sejf odmowil zapisu do karty usunietej albo scalonej. Nic nie zapisano; formularz i baza zostaja. Okno przestaje celowac w te karte (klucze czyszczone tylko, gdy wskazuja wlasnie ja). Pamietamy odmowe dla tej samej bazy formularza: nastepny „Zapisz dane” trafi do karty docelowej scalenia (gdy tozsamosc sie zgadza), do zwyklego dopasowania (karta usunieta albo nieznany cel) albo nie zapisze nic (inna tozsamosc karty docelowej). */if(s&&s.code==="PATIENT_DELETED"){const saveFailureCurrent=BsaveFeedbackCurrent(t);const rejectedCarry=nativeSave?captureOwnRejectedSaveCarry(s,submittedSaveFailure,saveReceiptScope,saveWriterAuthority):null;Bzu_odm={x:s.patientId||null,y:s.mergedIntoPatientId||null,tenSam:s.mergedIntoSameIdentity===!0,lld:r.lastLoadedData,blad:s};
 let patientSelectionRemoved=false;
 try{
   if(s.patientId&&r._vildaCurrentPatientId===s.patientId)r._vildaCurrentPatientId=null;
