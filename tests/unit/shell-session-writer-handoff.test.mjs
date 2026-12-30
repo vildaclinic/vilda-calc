@@ -323,6 +323,75 @@ describe('shell authorizes the actual restored document on handoff', () => {
     },
   );
 
+  // P-POWROT-SZKIC: a reload of the whole app removes the pane that wrote the draft.
+  // The proof serves only the reload of the same tab. Duplicated, reopened and discarded tabs get no visit.
+  it.each(['same', 'reloaded twice', 'other visit', 'other account', 'chart in the tab', 'chart opened before leaving', 'draft of a chart', 'other draft',
+    'changed draft', 'unconfirmed write', 'no proof', 'cleared', 'after an exit', 'wrong pane', 'duplicated while open', 'duplicated while hidden',
+    'discarded while hidden', 'copied after leaving'])(
+    'after a reload only the remembered visit of the same account confirms its draft (%s)', cause => {
+      const VISIT = 'c1e2aea8-7e35-49be-b691-beda603793dc', store = new Map();
+      let draft = { name: 'Fikcyjna Osoba', visit: { visitId: VISIT, patientId: null } };
+      const open = (doctor, type) => {
+        const vault = { isUnlocked: () => true, getCurrentUser: () => ({ userId: doctor }),
+          captureSyncOperationSession: () => 0, assertSyncOperationSession() {} };
+        const prepare = win => {
+          win.VildaVault = vault;
+          win.VildaPersistence = { readMainSession: () => clone(draft) };
+          win.VildaVisitContext = { capture: () => clone(draft.visit) };
+          win.VildaDataImportExport = { hasUnconfirmedMainSessionWrite: () => cause === 'unconfirmed write' };
+          return win;
+        };
+        const p = powloka(null, win => {
+          prepare(win);
+          win.performance = { now: () => 0, getEntriesByType: name => name === 'navigation' ? [{ type }] : [] };
+          win.sessionStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value),
+            removeItem: key => store.delete(key) };
+        });
+        // The app opens on DocPro.
+        return { ...p, pane: prepare(p.load('docpro').contentWindow) };
+      };
+      if (cause === 'draft of a chart') draft.visit.patientId = 'fictional-patient';
+      const before = open('fictional-doctor', 'navigate');
+      if (cause === 'chart opened before leaving') store.set('vildaCurrentPatientId', 'fictional-patient');
+      before.shell.navigate('lab');
+      const proof = () => [...store.keys()].filter(key => key !== 'vildaCurrentPatientId');
+      // A tab opened now copies the storage of this one, so nothing is there yet.
+      expect(proof()).toEqual([]);
+      if (cause === 'cleared') {
+        draft = { name: '', visit: { visitId: null, patientId: null } };
+        before.shell.navigate('docpro');
+        before.pane.document.dispatchEvent({ type: 'vilda:user-state-cleared' });
+      }
+      if (cause.endsWith('hidden')) { before.doc.hidden = true; before.doc.dispatchEvent({ type: 'visibilitychange' }); }
+      const alive = cause.startsWith('duplicated') || cause.startsWith('discarded');
+      if (!alive) before.win.dispatchEvent({ type: 'pagehide' });
+      const none = alive || ['unconfirmed write', 'draft of a chart', 'cleared', 'chart opened before leaving'].includes(cause);
+      expect(proof()).toEqual(none ? [] : ['vildaShellDraftVisitV1']);
+      expect(JSON.stringify([...store])).not.toContain('Osoba');
+      if (cause === 'no proof') store.clear();
+      if (cause === 'chart opened before leaving') store.delete('vildaCurrentPatientId');
+      if (cause === 'reloaded twice') {
+        // The second reload comes before any pane could restore the draft.
+        const between = open('fictional-doctor', 'reload');
+        between.pane.VildaVisitContext.capture = () => null;
+        expect(proof()).toEqual([]);
+        between.win.dispatchEvent({ type: 'pagehide' });
+      }
+      if (cause === 'other visit') draft.visit.visitId = '06a12f42-b3dc-4cac-9d4a-bd54727489a0';
+      const after = open(cause === 'other account' ? 'different-doctor' : 'fictional-doctor',
+        cause === 'duplicated while open' ? 'navigate' : cause === 'copied after leaving' ? 'back_forward' : 'reload');
+      expect(proof()).toEqual([]);
+      if (cause === 'after an exit') { after.shell.navigate('start'); after.shell.navigate('docpro'); }
+      if (cause === 'chart in the tab') store.set('vildaCurrentPatientId', 'fictional-patient');
+      const payload = JSON.stringify(cause === 'other draft' ? { ...draft, name: 'Inna Osoba' } : draft);
+      if (cause === 'changed draft') draft = { ...draft, name: 'Inna Osoba' };
+      const receiver = cause === 'wrong pane' ? after.win : after.pane;
+      expect(after.shell.confirmsDocproDraft(receiver, payload)).toBe(['same', 'reloaded twice'].includes(cause));
+      expect(after.shell.confirmsReturnDraft(receiver, payload)).toBe(false);
+      expect(after.shell.confirmsRenalDraft(receiver, payload)).toBe(false);
+    },
+  );
+
   for (const [source, destination] of [['start', 'klirens'], ['docpro', 'klirens'], ['start', 'docpro'], ['klirens', 'docpro']])
     it.each(['direct', 'via notes', 'different patient', 'different doctor',
     'different key', 'different document', 'stale', 'wrong target', 'copied ticket'])(

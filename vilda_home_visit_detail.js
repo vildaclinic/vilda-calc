@@ -390,6 +390,13 @@
       top.append(identity, nav);
       const main = tabPanel('tab', tab);
       scroll.replaceChildren(top, main);
+      const birthDate = options.getBirthDateNote?.(selected);
+      if (birthDate) {
+        const notice = el('div', 'vd-notice');
+        notice.dataset.vdBirthDate = '';
+        notice.append(el('strong', '', birthDate.title), el('p', '', birthDate.text));
+        main.before(notice);
+      }
       if (tab === 'compare') comparison(main, selected, options.getComparison?.(selected));
       else if (tab === 'general') general(main, options.getGeneral?.(selected), options.onOpenRecord);
       else visit(main, selected);

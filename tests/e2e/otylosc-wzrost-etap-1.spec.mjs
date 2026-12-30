@@ -276,7 +276,7 @@ test.describe('Karta pacjenta — ocena wg ChPL', () => {
     expect(w.tytul).toBe('Odpowiedź wystarczająca — kontynuować leczenie');
     expect(w.klasa).toContain('good');
     expect(w.opis).toContain('(BMI)');
-    expect(w.opis).not.toContain('ostatniego ze wzrostem');
+    expect(w.opis).not.toContain('ostatniego z masą i wzrostem');
     expect(w.kafelki['Wzrost do oceny']).toEqual({ v: '163,4 cm', sub: 'pomiar z 17.11.2026' });
   });
 
@@ -287,7 +287,7 @@ test.describe('Karta pacjenta — ocena wg ChPL', () => {
     const pid = await pacjent(page, 'Zuzanna-3', 'F', [WL, SIE4, PAZ13, PAZ27, LIS10]);
     const w = await panel(page, pid);
     expect(w.tytul).toBe('Odpowiedź wystarczająca — kontynuować leczenie');
-    expect(w.opis).toContain('Ocena z wpisu 27.10.2026 — ostatniego ze wzrostem; nowsze wpisy nie mają wzrostu.');
+    expect(w.opis).toContain('Ocena z wpisu 27.10.2026 — ostatniego z masą i wzrostem; w nowszych brakuje jednego z nich.');
     expect(w.opis, 'tygodnie z wpisu oceny (27.10), liczone od 2,4 mg').toContain('po 12 tyg. stosowania dawki podtrzymującej');
     expect(w.kafelki['Wzrost do oceny']).toEqual({ v: '163 cm', sub: 'pomiar z 27.10.2026 · ostatni wpis bez wzrostu' });
     // Redukcja do oceny = BMI z wpisu 27.10 (31,25 → 28,19 kg/m²), nie „—” z ostatniego wpisu.

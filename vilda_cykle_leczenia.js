@@ -1049,7 +1049,8 @@
     return d.getFullYear() + '-' + dwieCyfry(d.getMonth() + 1) + '-' + dwieCyfry(d.getDate());
   }
 
-  function nowyId() {
+  /** `chwila` (ms) — chwila wpisu inna niż teraz: drugi wpis jednej czynności ma być późniejszy od pierwszego. */
+  function nowyId(chwila) {
     var losowe = '';
     try {
       if (w.crypto && typeof w.crypto.getRandomValues === 'function') {
@@ -1059,7 +1060,7 @@
       }
     } catch (_e) { losowe = ''; }
     if (!losowe) losowe = Math.random().toString(36).slice(2, 10);
-    return 'otyl-' + Date.now().toString(36) + '-' + losowe;
+    return 'otyl-' + (typeof chwila === 'number' ? chwila : Date.now()).toString(36) + '-' + losowe;
   }
 
   // Krótki, stały skrót tekstu (FNV-1a 32-bit) — do identyfikatorów przeniesionych punktów.
@@ -2057,7 +2058,23 @@
   }
 
   /**
-   * Nowy wpis. `opcje.id` — numer (nowyId), pod którym monitor DocPro postawił już punkt na liście. Zapis wizyty mógł ją
+   * Wiek w dniu pomiaru tym samym warunkiem co w monitorze DocPro: lata i miesiące razem dają co najmniej pół miesiąca. Liczy na
+   * wartościach sprzed `normalizuj`, które z „0,5 roku” robi 0. Dziennik nie może być surowszy: punkt byłby już na liście monitora.
+   */
+  function wiekJakWMonitorze(dane) {
+    var d = dane || {};
+    return Math.round((liczba(d.ageYears) || 0) * 12 + (liczba(d.ageMonths) || 0)) > 0;
+  }
+  /** Wiek wpisu z Karty: jak wyżej, a do tego ani lata, ani miesiące nie są ujemne („14 lat i -1 mies.” to literówka). */
+  function maWiek(dane) {
+    var d = dane || {};
+    return !(liczba(d.ageYears) < 0 || liczba(d.ageMonths) < 0) && wiekJakWMonitorze(d);
+  }
+
+  /**
+   * Nowy wpis. Bez wieku odmawia (bledy: ['wiek']): od wieku zależą grupa kryteriów ChPL, R9 i BMI-SDS, a wiek 0 udawałby
+   * noworodka. Dawnych notatek i ich poprawek to nie dotyczy. `opcje.bezWieku` — tylko „+ Kontynuacja” do włączenia etapu 5.
+   * `opcje.id` — numer (nowyId), pod którym monitor DocPro postawił już punkt na liście. Zapis wizyty mógł ją
    * wziąć, zanim punkt trafił do dziennika, a na inne urządzenie dotrzeć sam. Numer jest ten sam, więc to wszędzie ten sam
    * wpis: ani tu, ani tam nie zapisze się drugi raz.
    */
@@ -2065,10 +2082,57 @@
     var n = normalizuj(dane);
     if (!n.ok) return { ok: false, bledy: n.bledy };
     var o = Object.assign({}, opcje || {});
+    if (!o.bezWieku && !wiekJakWMonitorze(dane)) return { ok: false, bledy: ['wiek'] };
     if (!ID_WPISU.test(o.id || '')) delete o.id; // dawny numer punktu — wpis dostaje własny
     var plan = planMigracji(stan, patientId);
     plan.push(wersja(null, [], 'zapis', n.dane, o));
     return { ok: true, wersje: plan, entryId: plan[plan.length - 1].entryId };
+  }
+
+  /**
+   * Zdarzenie przebiegu z Karty (etap 5): jeden plan na jedną czynność. `wpisy` — [{ dane, zWizyty }]: Włączenie, Zakończenie,
+   * Kontynuacja bez znanej daty Włączenia (`bezWlaczenia`) albo zmiana leku, czyli Zakończenie i Włączenie w tej kolejności.
+   * Zakończenie jest pierwsze, bo samo jest poprawnym stanem dziennika. Dawne punkty przenoszą się raz, przed wpisami. Oba wpisy
+   * mają to samo oznaczenie wizyty (`pomiar` tylko przy wartościach z jej pomiaru), a Włączenie chwilę o 1 ms późniejszą: przy
+   * tej samej chwili kolejność w dzienniku i w szczegółach wizyty zależałaby od losowej końcówki numeru.
+   * `opcje`: wizyta { visitId, clinicalDateISO }, teraz. Zwraca { ok, wersje, entryIds } albo { ok: false, bledy, ktory }.
+   */
+  function planZdarzenia(stan, patientId, wpisy, opcje) {
+    var o = opcje || {}, lista = wpisy || [], teraz = (o.teraz || new Date()).getTime();
+    var rodzaje = lista.map(function (x) { return x.dane && x.dane.type; });
+    if (lista.length === 2 ? rodzaje.join() !== 'end,start' : lista.length !== 1) return { ok: false, bledy: ['zla-kolejnosc'], ktory: 0 };
+    if (rodzaje[0] === 'continue' && !lista[0].bezWlaczenia) return { ok: false, bledy: ['rodzaj'], ktory: 0 };
+    var wersje = [], blad = null;
+    lista.forEach(function (x, i) {
+      if (blad) return;
+      var n = normalizuj(x.dane);
+      if (!n.ok || !maWiek(x.dane)) { blad = { ok: false, bledy: n.ok ? ['wiek'] : n.bledy, ktory: i }; return; }
+      var wizyta = o.wizyta && { visitId: o.wizyta.visitId, clinicalDateISO: o.wizyta.clinicalDateISO };
+      if (wizyta && x.zWizyty) wizyta.pomiar = true;
+      wersje.push(wersja(null, [], 'zapis', n.dane, { id: nowyId(teraz + i), teraz: new Date(teraz + i), wizyta: wizyta }));
+    });
+    return blad || { ok: true, wersje: planMigracji(stan, patientId).concat(wersje), entryIds: wersje.map(function (v) { return v.entryId; }) };
+  }
+
+  /**
+   * Czy wpisy zdarzenia można zapisać na tej liście: reguły R1–R9 (VildaCykleLeczenia.sprawdz), drugi na liście z pierwszym, i
+   * numer cyklu z okna (`cykl`). `entryIds` — numery z planu; wpis, który dziennik już ma, jest pominięty: ponowienie po
+   * przerwanym zapisie zatrzymałoby się na własnym Zakończeniu. Bez planu wpisy dostają numery z chwilą, jak przy zapisie: numer
+   * bez chwili stanąłby przed dzisiejszym Włączeniem i zmiana leku w dniu Włączenia dostałaby odmowę. Zwraca { ok: true } albo { ok: false, kod: 'reguly' |
+   * 'inny-cykl', ktory, odmowa } — odmowa to wynik `sprawdz`.
+   */
+  function sprawdzZdarzenie(stan, wpisy, entryIds) {
+    var C = w.VildaCykleLeczenia, punkty = stan && stan.punkty || [], wynik = { ok: true };
+    var teraz = Date.now();
+    (wpisy || []).forEach(function (x, i) {
+      var id = entryIds && entryIds[i] || nowyId(teraz + i);
+      if (!wynik.ok || wpisPoId(stan, id)) return;
+      var r = C.sprawdz(punkty, { rodzaj: 'dodaj', punkt: Object.assign({}, x.dane, { id: id }) }, { bezWlaczenia: x.bezWlaczenia === true });
+      if (!r.ok) wynik = { ok: false, kod: 'reguly', ktory: i, odmowa: r };
+      else if (x.cykl != null && (!r.cykl || r.cykl.numer !== x.cykl)) wynik = { ok: false, kod: 'inny-cykl', ktory: i, odmowa: r };
+      else punkty = r.punkty;
+    });
+    return wynik;
   }
 
   function planPoprawki(stan, patientId, entryId, dane, opcje) {
@@ -2161,12 +2225,17 @@
     return dodana && dodana.wizyta || null;
   }
 
-  /** Wpisy dodane w tej wizycie, które nadal się liczą (też z dwiema wersjami), bez wpisów od pacjenta — ostrzeżenie przed Koszem. */
+  /**
+   * Wpisy dodane w tej wizycie, które nadal się liczą (też z dwiema wersjami) — ostrzeżenie przed Koszem. Od etapu 5 decyduje samo
+   * oznaczenie wizyty, bo dostaje je też zdarzenie ze źródłem „Pacjent”, a wpisy idą w kolejności dziennika (Zakończenie przed
+   * Włączeniem nowego leku). Do tego czasu wpisy od pacjenta są pominięte, a kolejność jest taka jak notatek.
+   */
   function wpisyWizyty(stan, visitId) {
-    return (stan && stan.wpisy || []).filter(function (x) {
+    var lista = (stan && stan.wpisy || []).filter(function (x) {
       var wizyta = x.stan === 'ok' || x.stan === 'konflikt' ? wizytaWpisu(x) : null;
-      return !!wizyta && wizyta.visitId === visitId && !odPacjenta(x.punkt);
+      return !!wizyta && wizyta.visitId === visitId && (ZDARZENIA_W_KARCIE || !odPacjenta(x.punkt));
     });
+    return ZDARZENIA_W_KARCIE ? lista.sort(function (a, b) { return stan.punkty.indexOf(a.punkt) - stan.punkty.indexOf(b.punkt); }) : lista;
   }
 
   /**
@@ -2181,10 +2250,27 @@
     return wersja && wersja.dane.dateISO === teraz.dateISO ? wersja : null;
   }
 
-  /** Widoczny wpis z pomiarem tej wizyty (jedna wizyta — jeden taki wpis) albo null. Wpis od pacjenta i usunięty nie blokują. */
-  function wpisZPomiaremWizyty(stan, visitId, pomijajEntryId) {
-    return (stan && stan.wpisy || []).filter(function (x) {
-      return x.punkt && x.entryId !== pomijajEntryId && !odPacjenta(x.punkt) && !!pomiarWizytyWpisu(x, visitId);
+  var KOLEJNOSC_RODZAJOW = { 'continue': 0, start: 1, end: 2 };
+
+  /**
+   * Widoczne wpisy z pomiarem tej wizyty: Kontynuacja, Włączenie, Zakończenie. Wpisu od pacjenta i usuniętego nie ma.
+   * `pomijaj` — numer wpisu albo lista numerów. Do włączenia etapu 5 najwyżej jeden, pierwszy, jak dotąd.
+   */
+  function wpisyZPomiaremWizyty(stan, visitId, pomijaj) {
+    var bez = [].concat(pomijaj || []);
+    var lista = (stan && stan.wpisy || []).filter(function (x) {
+      return x.punkt && bez.indexOf(x.entryId) < 0 && !odPacjenta(x.punkt) && !!pomiarWizytyWpisu(x, visitId);
+    });
+    return ZDARZENIA_W_KARCIE ? lista.sort(function (a, b) { return KOLEJNOSC_RODZAJOW[a.punkt.type] - KOLEJNOSC_RODZAJOW[b.punkt.type]; }) : lista.slice(0, 1);
+  }
+
+  /**
+   * Pierwszy z nich albo null. `rodzaj` (od etapu 5) — tylko tego rodzaju: wizyta ma najwyżej jedną Kontynuację ze swoim pomiarem,
+   * a Włączenie i Zakończenie mogą stać obok niej.
+   */
+  function wpisZPomiaremWizyty(stan, visitId, pomijaj, rodzaj) {
+    return wpisyZPomiaremWizyty(stan, visitId, pomijaj).filter(function (x) {
+      return !ZDARZENIA_W_KARCIE || !rodzaj || x.punkt.type === rodzaj;
     })[0] || null;
   }
 
@@ -2280,6 +2366,14 @@
     var poprzedni = i > 0 ? lista[i - 1] : null;
     if (!poprzedni || poprzedni.type === 'end') return 'pierwszy-wpis';
     return kluczLeku(poprzedni) === kluczLeku(d) ? null : 'zmiana-leku';
+  }
+
+  /**
+   * Czy nową Kontynuację od pacjenta wolno dodać bez wizyty: null — tak; 'pierwszy-wpis' albo 'zmiana-leku' — zmieniłaby przebieg
+   * leczenia, więc potrzebuje otwartej wizyty (DO2). Także „Nie znam daty włączenia” zaczyna leczenie.
+   */
+  function kontynuacjaPozaWizyta(stan, kandydat) {
+    return zmianaPrzebiegu(stan, { punkt: kandydat });
   }
 
   /**
@@ -2516,14 +2610,21 @@
     return wynik;
   }
 
-  /** Możliwy duplikat: inny bieżący wpis z tą samą datą i masą (±0,05 kg). */
-  function duplikat(stan, dane, pomijajEntryId) {
+  function maLek(p) { return !!(tekst(p && p.drug) || tekst(p && p.substance)); }
+
+  /**
+   * Możliwy duplikat: inny bieżący wpis z tą samą datą i masą (±0,05 kg). Włączenie i Zakończenie powtarza tylko wpis tego
+   * samego rodzaju: Kontynuacja z tej samej wizyty powtórką nie jest. Włączenie innego leku też nie. `pomijaj` — numer wpisu albo lista numerów.
+   */
+  function duplikat(stan, dane, pomijaj) {
     var d = dataISO(dane && dane.dateISO), m = liczba(dane && dane.weight);
     if (!d || m == null) return null;
-    var lista = stan && stan.wpisy ? stan.wpisy : [];
+    var lista = stan && stan.wpisy ? stan.wpisy : [], bez = [].concat(pomijaj || []);
+    var tylko = dane.type === 'start' || dane.type === 'end' ? dane.type : null;
     for (var i = 0; i < lista.length; i++) {
       var x = lista[i];
-      if (!x.punkt || (pomijajEntryId && x.punkt.id === pomijajEntryId)) continue; // id punktu = entryId, także dawnego punktu
+      if (!x.punkt || bez.indexOf(x.punkt.id) >= 0 || (tylko && x.punkt.type !== tylko)) continue; // id punktu = entryId, także dawnego punktu
+      if (tylko === 'start' && maLek(dane) && maLek(x.punkt) && kluczLeku(dane) !== kluczLeku(x.punkt)) continue;
       if (x.punkt.dateISO === d && Math.abs(Number(x.punkt.weight) - m) < 0.05) return x;
     }
     return null;
@@ -2554,6 +2655,17 @@
     var baza = Math.round((liczba(p.ageYears) || 0) * 12 + (liczba(p.ageMonths) || 0));
     var wynik = baza + Math.max(0, roznica);
     return { ageYears: Math.floor(wynik / 12), ageMonths: wynik % 12, zrodlo: 'punkt' };
+  }
+
+  /**
+   * Wiek nowego wpisu jak w `wiekNaDzien`, ale tylko pewny: z daty urodzenia, a bez niej z najbliższego wcześniejszego wpisu,
+   * który ma wiek. Nigdy 0 ani wiek późniejszego wpisu. null — okno pyta o wiek; tak samo przy dacie wpisu sprzed urodzenia.
+   */
+  function wiekDoWpisu(dateISO, opcje) {
+    var o = opcje || {}, d = dataISO(dateISO), ur = dataISO(o.urodzenieISO);
+    if (!d || (ur && ur > d)) return null;
+    var wiek = wiekNaDzien(d, { urodzenieISO: ur, punkty: (o.punkty || []).filter(maWiek) });
+    return wiek && maWiek(wiek) ? wiek : null;
   }
 
   // ── Sejf ─────────────────────────────────────────────────────────────────────────
@@ -2698,6 +2810,10 @@
 
   // Przełącznik: false przywraca zapis listy sprzed etapu 4 (listaDoZapisu daje wtedy lustro = null, żółtej linii nie ma).
   var LISTA_WIZYTY_Z_DZIENNIKA = true;
+
+  // P-OTYLOSC-DO-KARTY, etap 5: Włączenie, Zakończenie i zmiana leku z Karty (docs/OTYLOSC_ETAP5_USTALENIA.md). Włącza je PR 5d.
+  // false: nowa droga jest niedostępna, a Karta działa jak po etapie 4.
+  var ZDARZENIA_W_KARCIE = false;
 
   var LISTA_OKNA = 'OBESITY_THERAPY_POINTS';
 
@@ -2932,6 +3048,18 @@
           zapisane: zapisane
         };
       });
+    });
+  }
+
+  /**
+   * Które z tych wpisów zna lista zapisanej wizyty (`zapisane` z listaDoZapisu, `stan` z tego samego odczytu). Wpis usunięty
+   * w międzyczasie liczy się jak obecny: na liście ma go nie być. Wpis dołączony do innego stoi na liście pod jego numerem.
+   */
+  function wpisyNaLiscie(stan, zapisane, entryIds) {
+    var jest = (zapisane || []).map(idWpisuZListy);
+    return entryIds.filter(function (id) {
+      var x = wpisPoId(stan, id);
+      return !!x && (!x.punkt || idZRodziny(x).some(function (y) { return jest.indexOf(y) >= 0; }));
     });
   }
 
@@ -3197,6 +3325,7 @@
     wizytaWpisu: wizytaWpisu,
     wpisyWizyty: wpisyWizyty,
     pomiarWizytyWpisu: pomiarWizytyWpisu,
+    wpisyZPomiaremWizyty: wpisyZPomiaremWizyty,
     wpisZPomiaremWizyty: wpisZPomiaremWizyty,
     wpisDoPodpowiedzi: wpisDoPodpowiedzi,
     tylkoDoOdczytu: tylkoDoOdczytu,
@@ -3204,12 +3333,14 @@
     pozycjeWizyty: pozycjeWizyty,
     stanyWizyt: stanyWizyt,
     LISTA_WIZYTY_Z_DZIENNIKA: LISTA_WIZYTY_Z_DZIENNIKA,
+    ZDARZENIA_W_KARCIE: ZDARZENIA_W_KARCIE,
     listaWyjsciowa: listaWyjsciowa,
     lekZListy: lekZListy,
     lustro: lustro,
     faktyList: faktyList,
     zgodneListy: zgodneListy,
     listaDoZapisu: listaDoZapisu,
+    wpisyNaLiscie: wpisyNaLiscie,
     wlasciwa: wlasciwa,
     trescLinii: trescLinii,
     ustawListe: ustawListe,
@@ -3220,6 +3351,8 @@
     zInnaWersja: zInnaWersja,
     planMigracji: planMigracji,
     planNowego: planNowego,
+    planZdarzenia: planZdarzenia,
+    sprawdzZdarzenie: sprawdzZdarzenie,
     planPoprawki: planPoprawki,
     planUsuniecia: planUsuniecia,
     planPrzywrocenia: planPrzywrocenia,
@@ -3227,8 +3360,11 @@
     planDzialania: planDzialania,
     duplikat: duplikat,
     zmianaPrzebiegu: zmianaPrzebiegu,
+    kontynuacjaPozaWizyta: kontynuacjaPozaWizyta,
     POWODY_DOCPRO: POWODY_DOCPRO,
     wiekNaDzien: wiekNaDzien,
+    wiekDoWpisu: wiekDoWpisu,
+    maWiek: maWiek,
     opisDanych: opisDanych,
     roznice: roznice,
     doWyboru: doWyboru,
@@ -3577,6 +3713,8 @@
   var WIZYTA_ZMIENIONA = 'Wpisu nie zapisano, bo wizyta została usunięta lub zmieniła się. Otwórz ją ponownie i zapisz wpis jeszcze raz.';
   var WIZYTA_ZAJETA = 'Wizyta jest właśnie zapisywana. Poczekaj chwilę i spróbuj ponownie.';
   var WIZYTA_NIEZAPISANA = 'Nie udało się zapisać wizyty. Spróbuj ponownie.';
+  var ZMIENIA_PRZEBIEG = 'Ten wpis zaczyna leczenie albo zmienia lek. Dodasz go w Gabinecie, w otwartej wizycie.';
+  var BRAK_WIEKU = 'Nie wiadomo, ile lat miał pacjent w dniu pomiaru. Uzupełnij datę urodzenia.';
   var DRUGI_WPIS_WIZYTY = 'Ta wizyta ma już wpis leczenia — popraw go przez „Popraw”.';
   // Gdzie wolno zmieniać wpisy z pomiarem z gabinetu: poza wizytą i w Karcie w oknie.
   var TYLKO_W_WIZYCIE = Object.freeze({
@@ -3635,7 +3773,14 @@
     var o = opcje || {}, d = dostep(ctx, p);
     if (!aktualny(ctx)) return Promise.reject(new Error('Ta karta pacjenta jest już zamknięta.'));
     if (!d.ok) return Promise.reject(odmowaDostepu(d, o.czynnosc));
-    if (!d.wizyta) return zapiszPlan(ctx, zbuduj(null), o.po, null, o.czynnosc === 'dodaj');
+    if (!d.wizyta) {
+      if (!Dz().ZDARZENIA_W_KARCIE || o.czynnosc !== 'dodaj') return zapiszPlan(ctx, zbuduj(null), o.po, null, o.czynnosc === 'dodaj');
+      // Świeży odczyt: drugie okno mogło w tym czasie zakończyć leczenie, a ten wpis zacząłby je od nowa.
+      return Dz().wczytaj(ctx.patientId, ctx.migawka).then(function (stan) {
+        if (Dz().kontynuacjaPozaWizyta(stan, p)) throw bladDlaLekarza(ZMIENIA_PRZEBIEG);
+        return zapiszPlan(ctx, zbuduj(null), o.po, null, true);
+      });
+    }
     if (o.otwarta && o.otwarta.visitId !== d.wizyta.visitId) return Promise.reject(bladDlaLekarza(WIZYTA_ZMIENIONA));
     var wiazanie = (o.otwarta || d.wizyta).wiazanie, visitId = d.wizyta.visitId;
     var aktualna = function () { return wiazanie.isCurrent() === true; };
@@ -3653,7 +3798,7 @@
       if (o.pomiar) wizyta.pomiar = true;
       // Wpis z tego samego planu nie jest „drugim”: poprzednia próba mogła go zapisać mimo zgłoszonego błędu.
       var plan = zbuduj(wizyta);
-      return Promise.resolve(o.pomiar && Dz().wpisZPomiaremWizyty(stan, visitId, plan && plan.entryId) ? DRUGI_WPIS_WIZYTY : o.sprawdz && o.sprawdz(stan)).then(function (odmowa) {
+      return Promise.resolve(o.pomiar && Dz().wpisZPomiaremWizyty(stan, visitId, plan && plan.entryId, 'continue') ? DRUGI_WPIS_WIZYTY : o.sprawdz && o.sprawdz(stan)).then(function (odmowa) {
         sprawdzWizyte();
         if (odmowa) throw bladDlaLekarza(odmowa);
         return zapiszPlan(ctx, plan, o.po, {
@@ -3664,6 +3809,234 @@
     }).catch(function (blad) {
       throw blad && (blad.code === 'TREATMENT_STALE' || blad.code === 'VISIT_DOCUMENT_STALE') ? bladDlaLekarza(WIZYTA_ZMIENIONA) : blad;
     });
+  }
+
+  // ── Zdarzenie przebiegu: Włączenie, Zakończenie, zmiana leku (etap 5) ────────────────────────────
+
+  var zdarzeniaWToku = new Map(); // pacjent → akcja, której krok właśnie trwa; przeżywa przebudowę Karty
+  var LIMIT_WIZYTY_MS = 8000, KROK_WIZYTY_MS = 50; // gotowość formularza po pierwszym zapisie nowej wizyty — jak przy punkcie GH
+
+  /**
+   * Jedna czynność lekarza w dwóch krokach: `zapisz()` przy otwartym oknie (dziennik) i `zakoncz()` po jego zamknięciu (wizyta) —
+   * przy otwartym oknie VildaHomeEncounter.save niczego nie zapisze. `zakoncz()` woła się zawsze, gdy zapisał się choć jeden wpis,
+   * także gdy lekarz zamknął okno po połowie zmiany leku: inaczej listy pacjentów nie poznałyby zakończenia.
+   *
+   * `opcje`: otwarta — stanWizyty z chwili otwarcia okna; wpisy [{ dane, zWizyty, bezWlaczenia, cykl }] — jeden albo dwa (zmiana leku:
+   * Zakończenie, Włączenie); powtorka: true — po „Zapisz mimo to”. dane — wszystkie pola wpisu, zWizyty — wartości z pomiaru tej
+   * wizyty, cykl — numer pokazany w oknie. Obie funkcje dają zawsze wynik, nigdy odrzuconą obietnicę:
+   *   { stan, kod, tekst, wpisy: { zapisane, brakujace }, ktory, odmowa, pewne, wizytaZapisana }
+   * stan po `zapisz()`: 'nic' | 'polowa' (jest Zakończenie, nie ma Włączenia) | 'wpis'; po `zakoncz()`: 'calosc' — zna je najpóźniej
+   * zapisana wizyta, 'bez-wizyty' — wpis jest, wizyty nie zapisano; w obu 'przerwano' — inny pacjent, konto albo blokada.
+   * kod — powód; odmowa — wynik reguł albo powtarzany wpis (`punkt`); ktory — którego wpisu dotyczy. pewne: false — nie wiadomo, czy wpis
+   * jest w dzienniku: okno nie pozwala zmienić pól, tylko ponowić. Ponowienie to drugie `zapisz()` tej samej akcji; idzie tym samym
+   * planem, więc niczego nie powtarza. Po 'nic' z pewne: true okno może zmienić pola i utworzyć nową akcję.
+   * wizytaZapisana: true — ta akcja zapisała nową wizytę, także gdy potem wpis się nie zapisał ('nic'): okno pisze wtedy „Wpisu nie
+   * zapisano”, a nie „Nie zapisano”, i nie zapowiada już zapisu wizyty.
+   * Gdy okno otwarło się w chwili zapisu wizyty (`otwarta.blokada`), wynik to 'zajeta'; potrzebna jest nowa akcja z nowym stanWizyty.
+   */
+  function zdarzenie(ctx, opcje) {
+    var o = opcje || {}, wpisy = o.wpisy || [], pid = ctx.patientId, wlaczone = Dz().ZDARZENIA_W_KARCIE === true;
+    var plan = null, visitId = null, zapisane = [], dolaczone = [], ostatni = null, narysowano = false, ten = {};
+    var wizytaZapisana = false;
+    var niepewne = false; // błąd zapisu, po którym nie dało się odczytać dziennika; trwa do następnego udanego odczytu
+    var vault = null, userId = null, sesja = null;
+    if (wlaczone) try { vault = w.VildaVault; userId = vault.getCurrentUser().userId; sesja = vault.captureSyncOperationSession(); } catch (_e) { vault = null; }
+
+    /** Ten sam sejf, konto, sesja i pacjent co przy otwarciu okna. */
+    function tenSam() {
+      try {
+        if (!vault || w.VildaVault !== vault || !vault.isUnlocked() || vault.getCurrentUser().userId !== userId) return false;
+        vault.assertSyncOperationSession(sesja);
+        return w.sessionStorage.getItem('vildaCurrentPatientId') === pid;
+      } catch (_e) { return false; }
+    }
+    function wynik(stan, kod, nad) {
+      var numery = plan ? plan.entryIds : [];
+      var brakujace = numery.filter(function (id) { return zapisane.indexOf(id) < 0; });
+      return Object.assign({ stan: stan || (!zapisane.length ? 'nic' : brakujace.length ? 'polowa' : 'wpis'), kod: kod || null, tekst: '',
+        wpisy: { zapisane: zapisane.slice(), brakujace: brakujace }, ktory: null, odmowa: null, pewne: !niepewne, wizytaZapisana: wizytaZapisana }, nad);
+    }
+    function stop(kod, nad) { return { wynikZdarzenia: wynik(null, kod, nad) }; }
+    function przerwij() { if (!tenSam()) throw { wynikZdarzenia: wynik('przerwano') }; }
+    function odczyt(formularz) {
+      return Dz().listaDoZapisu(pid, { vault: vault, isCurrent: tenSam, formularz: formularz ? w.obesityTherapyPoints : undefined }).catch(function () {
+        przerwij();
+        throw stop('nie-wiadomo');
+      });
+    }
+
+    /** Dostęp i oba wpisy na świeżym odczycie. Odmowa przy pierwszym odczycie nie zapisuje niczego, nawet nowej wizyty. */
+    function sprawdz(r) {
+      var d = Wi().wolnoZdarzenie(ctx, r.najnowsza), oczekiwana = visitId || (o.otwarta && o.otwarta.visitId);
+      if (!d.ok) throw stop(d.blokada);
+      if (d.wizyta.visitId !== oczekiwana) throw stop('wizyta-zmieniona');
+      var numery = plan ? plan.entryIds : [];
+      var proba = Dz().planZdarzenia(r.stan, pid, wpisy);
+      if (!proba.ok) throw stop(proba.bledy[0] === 'wiek' ? 'wiek' : 'dane', { ktory: proba.ktory, bledy: proba.bledy });
+      var reguly = Dz().sprawdzZdarzenie(r.stan, wpisy, numery);
+      if (!reguly.ok) throw stop(reguly.kod, { ktory: reguly.ktory, odmowa: reguly.odmowa, tekst: reguly.odmowa.komunikat || '' });
+      wpisy.forEach(function (x, i) {
+        if (numery[i] && zapisane.indexOf(numery[i]) >= 0) return;
+        if (x.zWizyty && x.dane.type === 'continue' && Dz().wpisZPomiaremWizyty(r.stan, d.wizyta.visitId, numery, 'continue')) throw stop('drugi-wpis-wizyty', { ktory: i, tekst: DRUGI_WPIS_WIZYTY });
+        // Zmiana leku to nie powtórka: jej Zakończenie i Włączenie sprawdziły już reguły i numer cyklu.
+        var powtarza = o.powtorka || wpisy.length > 1 ? null : Dz().duplikat(r.stan, x.dane, numery);
+        if (powtarza) throw stop('powtorka', { ktory: i, odmowa: { kod: 'powtorka', punkt: powtarza.punkt } });
+      });
+      return d.wizyta;
+    }
+    /** Wartości „z tej wizyty” takie same jak teraz w formularzu. */
+    function sprawdzPomiar(wizyta) {
+      if (!wpisy.some(function (x) { return x.zWizyty; })) return Promise.resolve();
+      return Wi().gotowyPomiar(wizyta).then(function (pomiar) {
+        przerwij();
+        if (!pomiar.gotowy) throw stop('pomiar-niegotowy', { tekst: Wi().POMIAR_NIEGOTOWY });
+        wpisy.forEach(function (x, i) {
+          if (x.zWizyty && !Wi().tenSamPomiar(pomiar, { masa: x.dane.weight, wzrost: x.dane.height || null, dateISO: x.dane.dateISO })) throw stop('pomiar-zmieniony', { ktory: i });
+        });
+      });
+    }
+    function zapamietaj(numery) { numery.forEach(function (id) { if (zapisane.indexOf(id) < 0) zapisane.push(id); }); }
+
+    async function dziennik() {
+      if (!aktualny(ctx)) throw stop('karta-zamknieta');
+      przerwij();
+      if (o.otwarta && !o.otwarta.wiazanie) throw stop('zajeta', { tekst: WIZYTA_ZAJETA });
+      var r = await odczyt(true);
+      if (plan) {
+        zapamietaj(plan.entryIds.filter(function (id) { return !!Dz().wpisPoId(r.stan, id); }));
+        niepewne = false;
+        if (zapisane.length === plan.entryIds.length) return; // poprzednia próba zapisała je mimo zgłoszonego błędu
+      }
+      var wizyta = sprawdz(r), wiazanie = o.otwarta.wiazanie, zapisana;
+      var aktualna = function () { return tenSam() && wiazanie.isCurrent() === true; };
+      var sprawdzWizyte = function () { przerwij(); if (!aktualna()) throw stop('wizyta-zmieniona', { tekst: WIZYTA_ZMIENIONA }); };
+      sprawdzWizyte();
+      await sprawdzPomiar(wizyta);
+      sprawdzWizyte();
+      try { zapisana = await wiazanie.ensureRecorded(); } catch (e) {
+        if (wizyta.nowa && !Wi().nadalNowa(ctx, wizyta)) wizytaZapisana = true; // zapisała się mimo zgłoszonego błędu
+        przerwij();
+        throw e && e.forUser ? stop('pomiary-zmienione', { tekst: e.message }) : stop('wizyta-niezapisana', { tekst: WIZYTA_NIEZAPISANA });
+      }
+      if (wizyta.nowa && (zapisana === true || !Wi().nadalNowa(ctx, wizyta))) wizytaZapisana = true;
+      sprawdzWizyte();
+      if (zapisana !== true) throw wizyta.nowa ? stop('wizyta-niezapisana', { tekst: WIZYTA_NIEZAPISANA }) : stop('wizyta-zmieniona', { tekst: WIZYTA_ZMIENIONA });
+      await sprawdzPomiar(wizyta);
+      r = await odczyt(true); // między odczytami drugie okno mogło zapisać wpis albo wizytę
+      sprawdzWizyte();
+      wizyta = sprawdz(r);
+      visitId = wizyta.visitId;
+      if (!plan) plan = Dz().planZdarzenia(r.stan, pid, wpisy, { wizyta: { visitId: visitId, clinicalDateISO: wiazanie.visitContext.clinicalDateISO } });
+      try {
+        await Dz().zapisz(pid, plan.wersje, { isCurrent: aktualna });
+        zapamietaj(plan.entryIds);
+      } catch (blad) {
+        // O tym, co jest w dzienniku, mówi dziennik, a nie treść błędu.
+        var notatki = null, stara = blad && (blad.code === 'TREATMENT_STALE' || blad.code === 'VISIT_DOCUMENT_STALE');
+        zapamietaj(plan.entryIds.filter(function (id) { return (blad && blad.zapisane || []).indexOf(id) >= 0; }));
+        if (tenSam()) try { notatki = await vault.listPatientNotesForPatient(pid); } catch (_e) { /* nie wiadomo */ }
+        niepewne = !notatki;
+        if (notatki) zapamietaj(plan.entryIds.filter(function (id) { return notatki.some(function (n) { return n && n.id === id; }); }));
+        przerwij();
+        if (zapisane.length < plan.entryIds.length) {
+          throw stop(stara ? 'wizyta-zmieniona' : 'blad-zapisu', { tekst: stara ? WIZYTA_ZMIENIONA : blad && blad.message || '' });
+        }
+      }
+    }
+    /** Nowe wpisy z tej akcji: lista leczenia w formularzu wizyty i znacznik okna odrzucenia zmian. */
+    async function dolacz() {
+      var nowe = zapisane.filter(function (id) { return dolaczone.indexOf(id) < 0; }), E = w.VildaHomeEncounter;
+      if (!nowe.length || !tenSam()) return;
+      dolaczone = dolaczone.concat(nowe);
+      ostatnioZapisany[pid] = nowe[nowe.length - 1];
+      nowe.forEach(function (id) { Wi().poDodaniu({ patientId: pid, entryId: id, bezKomunikatu: true }); });
+      // Bez listy w formularzu zapis i tak ją odświeży (prepareObesityList).
+      try { await E.applyObesityEntry(pid, visitId); } catch (_e) { /* jak wyżej */ }
+    }
+
+    // Przy odświeżeniu i zamknięciu strony pyta przeglądarka: od początku zapisu do wyniku wizyty.
+    function przedWyjsciem(ev) { zatrzymajWyjscie(ev); }
+    function pytajPrzyWyjsciu(tak) {
+      if (typeof w.addEventListener !== 'function') return;
+      w.removeEventListener('beforeunload', przedWyjsciem);
+      if (tak) w.addEventListener('beforeunload', przedWyjsciem);
+    }
+    async function krok(praca) {
+      if (zdarzeniaWToku.has(pid) || trwaZapis(ctx)) return wynik(null, 'zapis-trwa', { pewne: !niepewne && zdarzeniaWToku.get(pid) !== ten });
+      zdarzeniaWToku.set(pid, ten);
+      pytajPrzyWyjsciu(true);
+      try { ostatni = await praca(); } catch (e) {
+        ostatni = e && e.wynikZdarzenia || wynik(null, 'blad-zapisu', { tekst: e && e.message || '', pewne: !plan && !niepewne });
+      }
+      zdarzeniaWToku.delete(pid);
+      return ostatni;
+    }
+    async function zapisz() {
+      if (!wlaczone || !Wi()) return wynik(null, 'wylaczone');
+      var r = await krok(async function () {
+        try { await dziennik(); } finally { await dolacz(); }
+        przerwij();
+        return wynik();
+      });
+      if (r.kod !== 'zapis-trwa' && (!zapisane.length || r.stan === 'przerwano')) pytajPrzyWyjsciu(false);
+      return r;
+    }
+
+    /** Porównanie z listą najpóźniej zapisanej wizyty: null — zna wszystkie zapisane wpisy, inaczej powód. */
+    async function brakuje() {
+      var r = await odczyt(false);
+      przerwij();
+      if (Dz().wpisyNaLiscie(r.stan, r.zapisane, zapisane).length === zapisane.length) return null;
+      return r.najnowsza && r.najnowsza.visitId !== visitId ? 'nowsza-wizyta' : 'inny-powod';
+    }
+    /** Decyzja wskaźnika zapisu, gdy wizytę można teraz zapisać; inaczej null. Wizyta jest wolna i ta sama (sprawdza `wizyta`). */
+    function gotowa() {
+      try {
+        // Karta przebudowana po zapisie nie odpowiada już na pytanie starego widoku o wizytę.
+        var E = w.VildaHomeEncounter, G = w.VildaHomeGabinet, N = w.VildaHomePatientNative, decyzja = w.VildaSaveStatusIndicator.getCurrentDecision();
+        var b = G && typeof G.captureVisitBinding === 'function' ? G.captureVisitBinding(pid) : ctx.captureVisitBinding(pid);
+        return b && !b.blocked && b.visitContext.visitId === visitId && !(N && N.hasOpenInlineEditor()) && w.VildaDataImportExport.getSaveReadiness().ready &&
+          decyzja && decyzja.ready && E.canSave(pid) && E.manualSaveReason(pid) == null ? decyzja : null;
+      } catch (_e) { return null; }
+    }
+    async function wizyta() {
+      var E = w.VildaHomeEncounter, powod = 'niegotowa', probowano = false, czeka = LIMIT_WIZYTY_MS, zajeta = LIMIT_WIZYTY_MS * 2;
+      if (!narysowano && aktualny(ctx) && typeof ctx.onZmiana === 'function') { narysowano = true; ctx.onZmiana({ nowy: true }); }
+      for (;;) {
+        przerwij();
+        var s = E.state(pid), decyzja;
+        if (s.busy) { // zapis albo „Zakończ wizytę”, która sama ją zapisuje
+          if ((zajeta -= KROK_WIZYTY_MS) < 0) break;
+        } else if (s.visitId !== visitId || s.mode === 'browse') { powod = 'zamknieta'; break; }
+        else if (probowano) break;
+        else if ((decyzja = gotowa())) {
+          if (decyzja.state === 'saved') {
+            // Nieudany odczyt nie zatrzymuje zapisu wizyty.
+            if (!await brakuje().catch(function () { return 'nie-wiadomo'; })) return wynik('calosc');
+            przerwij();
+            s = E.state(pid);
+            if (s.busy || s.visitId !== visitId || !gotowa()) continue;
+          }
+          probowano = true;
+          powod = 'wizyta-odmowa';
+          // Wynik nic nie rozstrzyga: false bywa także po udanym zapisie. Decyduje porównanie niżej.
+          try { await E.save(pid); } catch (_e) { /* jak false */ }
+          continue;
+        } else if ((czeka -= KROK_WIZYTY_MS) < 0) break;
+        await new Promise(function (ok) { w.setTimeout(ok, KROK_WIZYTY_MS); });
+      }
+      var roznica = await brakuje();
+      return roznica ? wynik('bez-wizyty', roznica === 'nowsza-wizyta' ? roznica : powod) : wynik('calosc');
+    }
+    async function zakoncz() {
+      if (!zapisane.length) return ostatni || wynik();
+      var r = await krok(wizyta);
+      if (r.kod === 'zapis-trwa') return r;
+      if (r.stan !== 'calosc' && r.stan !== 'bez-wizyty' && r.stan !== 'przerwano') r = ostatni = wynik('bez-wizyty', 'nie-wiadomo');
+      pytajPrzyWyjsciu(false);
+      return r;
+    }
+    return Object.freeze({ zapisz: zapisz, zakoncz: zakoncz, stan: function () { return ostatni; } });
   }
 
   // ── Formularz wpisu (nowy / poprawka) ────────────────────────────────────────────
@@ -3771,7 +4144,7 @@
     var pomiar = otwarta ? Wi().pomiarWizyty(otwarta) : { gotowy: false };
     // „Popraw” wpisu z pomiarem tej wizyty. Gdy wizyta nie ma już masy albo formularz nie jest gotowy — zwykła poprawka wpisu.
     var zTejWizyty = popraw && !!otwarta && Wi().maPomiar(pomiar) && !!Dz().pomiarWizytyWpisu(wpis, otwarta.visitId);
-    var zajety = !popraw && !!otwarta && !!Dz().wpisZPomiaremWizyty(stan, otwarta.visitId);
+    var zajety = !popraw && !!otwarta && !!Dz().wpisZPomiaremWizyty(stan, otwarta.visitId, null, 'continue');
     var nazwaTypu = Dz().TYPY[typ];
 
     var pDate = el('input', { type: 'date', id: 'vdoDate', class: 'vdo-input', 'aria-required': 'true', 'aria-describedby': 'vdoDateHint vdoDateErr' });
@@ -3782,7 +4155,7 @@
     var pH = el('input', { type: 'text', inputmode: 'decimal', id: 'vdoH', class: 'vdo-input vdo-num', placeholder: 'np. 163,5', 'aria-describedby': 'vdoHErr vdoHInfo' });
     var hErr = el('span', { id: 'vdoHErr', class: 'vdo-err', hidden: true });
     var hInfo = el('span', { id: 'vdoHInfo', class: 'vdo-info', hidden: true });
-    var pDose = el('input', { type: 'text', id: 'vdoDose', class: 'vdo-input' });
+    var pDose = el('input', { type: 'text', id: 'vdoDose', class: 'vdo-input', 'aria-describedby': 'vdoDoseHint' });
     var pNote = el('textarea', { id: 'vdoNote', class: 'vdo-input', rows: '2', placeholder: 'np. recepta wysłana' });
     var msg = el('div', { class: 'vdo-msg', role: 'status', 'aria-live': 'polite', hidden: true });
     var zapisz = el('button', { type: 'submit', class: 'vilda-auth-btn vilda-auth-btn-primary', text: popraw ? 'Zapisz poprawkę' : 'Zapisz wpis' });
@@ -3841,7 +4214,9 @@
         el('div', { class: 'vdo-field' }, [
           el('label', { for: 'vdoDose', class: 'vdo-label', text: 'Dawka' }),
           pDose,
-          dawkaSkad
+          dawkaSkad,
+          // Z44 (d): dopisków („lek odstawiono”) Karta nie odczyta i wstrzyma „kontynuować” i „odstawić”.
+          el('span', { id: 'vdoDoseHint', class: 'vdo-hint', text: 'Przerwę w leczeniu wpisz jako „0 mg” albo „odstawiono”.' })
         ])
       ]),
       el('div', { class: 'vdo-field' }, [
@@ -3925,9 +4300,10 @@
 
     function kandydat() {
       var date = pDate.value;
-      var wiek = Dz().wiekNaDzien(date, { urodzenieISO: ctx.urodzenieISO, punkty: stan.punkty.filter(function (p) { return !popraw || p.id !== punkt.id; }) });
+      var pewny = Dz().ZDARZENIA_W_KARCIE && !popraw; // nowy wpis: bez wieku 0 i bez wieku późniejszego wpisu
+      var wiek = Dz()[pewny ? 'wiekDoWpisu' : 'wiekNaDzien'](date, { urodzenieISO: ctx.urodzenieISO, punkty: stan.punkty.filter(function (p) { return !popraw || p.id !== punkt.id; }) });
       if (!wiek && popraw) wiek = { ageYears: punkt.ageYears, ageMonths: punkt.ageMonths };
-      if (!wiek && ostatni) wiek = { ageYears: ostatni.ageYears, ageMonths: ostatni.ageMonths };
+      if (!wiek && ostatni && !pewny) wiek = { ageYears: ostatni.ageYears, ageMonths: ostatni.ageMonths };
       var h = liczbaZPola(pH.value);
       return {
         id: popraw ? punkt.id : 'vdo-kandydat',
@@ -4019,7 +4395,7 @@
       var tresc = JSON.stringify([k, wizyta]); // z wizytą: ponowienie w innej wizycie nie może iść ze starym oznaczeniem
       if (!plan || planDla !== tresc) {
         plan = Dz().planDzialania(stan, ctx.patientId, popraw ? { rodzaj: 'popraw', id: punkt.id, dane: k } : { rodzaj: 'dodaj', dane: k },
-          wizyta ? { wizyta: wizyta } : undefined);
+          { wizyta: wizyta || null, bezWieku: !Dz().ZDARZENIA_W_KARCIE });
         planDla = tresc;
       }
       return plan;
@@ -4051,6 +4427,7 @@
         try { if (pierwszy) pierwszy.focus(); } catch (_e) { /* brak fokusu */ }
         return;
       }
+      if (Dz().ZDARZENIA_W_KARCIE && !popraw && !Dz().maWiek(k)) { komunikat(msg, 'err', BRAK_WIEKU); return; }
       // Reguły cykli na liście z dziennika (R1–R9).
       var c = Cy();
       if (c) {
@@ -4247,7 +4624,7 @@
     if (!d.ok) return Promise.reject(odmowaDostepu(d, 'przywroc'));
     // Przed pytaniem i jeszcze raz przy zapisie: przywrócony wpis byłby drugim z pomiarem tej wizyty.
     var drugi = function (stan) {
-      return Dz().pomiarWizytyWpisu(wpisP, d.wizyta.visitId) && Dz().wpisZPomiaremWizyty(stan, d.wizyta.visitId, entryId) ? DRUGI_WPIS_WIZYTY : null;
+      return Dz().pomiarWizytyWpisu(wpisP, d.wizyta.visitId) && Dz().wpisZPomiaremWizyty(stan, d.wizyta.visitId, entryId, 'continue') ? DRUGI_WPIS_WIZYTY : null;
     };
     if (d.wizyta && drugi(ctx.stan)) return Promise.reject(bladDlaLekarza(DRUGI_WPIS_WIZYTY));
     if (d.wizyta && d.wizyta.nowa) {
@@ -4903,7 +5280,7 @@
       if (!tekst) return;
       ostrzezenie.className = 'vdo-msg vdo-msg-warn vdo-zewn';
       // Przycisk ten sam co w otwartym wierszu: zwinięty wiersz go nie pokazuje.
-      var otwarta = dostep(ctx, {}).wizyta, x = otwarta && Dz().wpisZPomiaremWizyty(stan, otwarta.visitId);
+      var x = Wi().wpisZInnymPomiarem(ctx, stan);
       if (!x || Dz().tylkoDoOdczytu(x) || ostrzezenie.querySelector('button')) return;
       ostrzezenie.appendChild(el('div', { class: 'vdo-msg-actions' }, [wDocPro(ctx, x) ? guzikDocPro(ctx, x) : guzikPopraw(ctx, x)]));
     }
@@ -5104,6 +5481,7 @@
     leczenie: leczenie,
     poZmianieWizyty: poZmianieWizyty,
     wlaczenieWDocPro: wlaczenieWDocPro,
+    zdarzenie: zdarzenie,
     _internal: Object.freeze({ zmianaKg: zmianaKg, poprzedniaMasa: poprzedniaMasa, podpowiedzOkna: podpowiedzOkna, zapiszWpis: zapiszWpis, aktywnyCykl: aktywnyCykl, celSkoku: celSkoku, powodKrotki: powodKrotki })
   });
 }(typeof window !== 'undefined' ? window : this));

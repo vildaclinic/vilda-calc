@@ -101,6 +101,25 @@
     return { ok: !blokada, blokada: blokada, wizyta: blokada ? null : wizyta };
   }
 
+  /**
+   * Czy w tej karcie wolno zapisać zdarzenie przebiegu (Włączenie, Zakończenie, zmiana leku, leczenie bez znanej daty Włączenia):
+   * { ok, blokada, wizyta }. Tylko w Gabinecie, w otwartej nowej albo najpóźniej zapisanej wizycie, także przy pomiarze od
+   * pacjenta: zapis starszej nie zmieniłby list pacjentów. `najnowsza` — z listaDoZapisu (null: pacjent bez zapisanej wizyty);
+   * undefined, czyli brak odczytu, nie jest zgodą. blokada: 'wylaczone' | 'okno' | 'poza-wizyta' | 'zajeta' | 'nie-wiadomo' |
+   * 'zegar' (nowa wizyta, a ostatni zapis ma chwilę z przyszłości — zegar innego urządzenia się spieszy) | 'starsza'.
+   */
+  function wolnoZdarzenie(o, najnowsza) {
+    var blokada = !Dz().ZDARZENIA_W_KARCIE ? 'wylaczone' : o.prezentacja !== 'gabinet' ? 'okno' : null, wizyta = null;
+    if (!blokada) {
+      wizyta = stanWizyty(Object.assign({}, o, { najnowsza: najnowsza || null }));
+      blokada = !wizyta ? 'poza-wizyta' : wizyta.blokada ? 'zajeta' : najnowsza === undefined ? 'nie-wiadomo'
+        : wizyta.starsza ? wizyta.nowa ? 'zegar' : 'starsza' : null;
+    }
+    return { ok: !blokada, blokada: blokada, wizyta: blokada ? null : wizyta };
+  }
+  /** To samo dla przycisków, z ostatniego odczytu żółtej linii. 'nie-wiadomo' — poczekaj na linia().odczytaj(). Zapis czyta sejf od nowa. */
+  function dostepZdarzen(o) { return wolnoZdarzenie(o, najnowsze.get(o.patientId)); }
+
   // ── Okno wpisu ───────────────────────────────────────────────────────────────────
   var POMIAR_NIEGOTOWY = 'Trwa przygotowanie danych wizyty. Spróbuj za chwilę.'; // jak przy punkcie leczenia GH
 
@@ -190,17 +209,24 @@
   }
 
   /**
-   * Ostrzeżenie, gdy pomiar otwartej wizyty jest inny niż w jej wpisie; '' — bez ostrzeżenia, także po skasowaniu masy; null —
-   * chwilowo nie wiadomo (zapis albo wczytywanie). `o` jak w stanWizyty.
+   * Wpis otwartej wizyty z innym pomiarem niż formularz: tego dotyczy ostrzeżenie i jego przycisk. null — nie ma, także po
+   * skasowaniu masy; undefined — chwilowo nie wiadomo (zapis albo wczytywanie). `o` jak w stanWizyty.
    */
+  function wpisZInnymPomiarem(o, stan) {
+    var wizyta = stanWizyty(o);
+    if (wizyta && wizyta.blokada) return undefined;
+    var wpisy = wizyta ? Dz().wpisyZPomiaremWizyty(stan, wizyta.visitId).filter(function (x) { return x.stan !== 'konflikt'; }) : [];
+    if (!wpisy.length) return null;
+    var pomiar = pomiarWizyty(wizyta);
+    if (!pomiar.gotowy) return undefined;
+    return pomiar.masa && wpisy.filter(function (x) { return !tyleSamo(x.punkt.height, pomiar.wzrost) || !tyleSamo(x.punkt.weight, pomiar.masa); })[0] || null;
+  }
+
+  /** Tekst tego ostrzeżenia; '' — bez ostrzeżenia, null — chwilowo nie wiadomo. */
   function ostrzezeniePomiaru(o, stan) {
-    var wizyta = stanWizyty(o), wpis = wizyta && !wizyta.blokada ? Dz().wpisZPomiaremWizyty(stan, wizyta.visitId) : null;
-    if (wizyta && wizyta.blokada) return null;
-    if (!wpis || wpis.stan === 'konflikt') return '';
-    var p = wpis.punkt, pomiar = pomiarWizyty(wizyta);
-    if (!pomiar.gotowy) return null;
-    var wzrost = tyleSamo(p.height, pomiar.wzrost);
-    if (!pomiar.masa || (wzrost && tyleSamo(p.weight, pomiar.masa))) return '';
+    var wpis = wpisZInnymPomiarem(o, stan);
+    if (!wpis) return wpis === undefined ? null : '';
+    var p = wpis.punkt, pomiar = pomiarWizyty(stanWizyty(o)), wzrost = tyleSamo(p.height, pomiar.wzrost);
     return 'W wizycie jest ' + (wzrost ? kg(pomiar.masa) : wartosci(pomiar.masa, pomiar.wzrost)) + ', a we wpisie ' +
       (wzrost ? kg(p.weight) : wartosci(p.weight, p.height)) + '.';
   }
@@ -292,12 +318,13 @@
 
   /**
    * Nowy wpis jest zapisany: komunikat, a gdy trwa wizyta tego pacjenta, także znacznik dla okna odrzucenia zmian.
-   * `o`: patientId, entryId, dateISO, naKoniec (lista leczenia dołączyła do formularza wizyty).
+   * `o`: patientId, entryId, dateISO, naKoniec (lista leczenia dołączyła do formularza wizyty), bezKomunikatu (zdarzenie przebiegu
+   * ma własny, dopiero po zapisie wizyty).
    */
   function poDodaniu(o) {
     var E = w.VildaHomeEncounter, s = E && typeof E.state === 'function' ? E.state(o.patientId) : null;
     if (w.VildaVault) obserwuj(w.VildaVault);
-    zapamietaj(o.patientId, 'info', komunikatPoDodaniu(o.dateISO, o.naKoniec));
+    if (!o.bezKomunikatu) zapamietaj(o.patientId, 'info', komunikatPoDodaniu(o.dateISO, o.naKoniec));
     if (!s || (s.mode !== 'new' && s.mode !== 'edit') || !s.visitId) return;
     var z = znacznik();
     if (!z || z.visitId !== s.visitId) z = { visitId: s.visitId, wpisy: [], usuniete: [] };
@@ -419,9 +446,9 @@
     });
   }
 
-  w.VildaOtyloscKartaUI = Object.freeze({ VERSION: 1, linia: linia, stanWizyty: stanWizyty, nadalNowa: nadalNowa, wolno: wolno, dataWizyty: dataWizyty,
+  w.VildaOtyloscKartaUI = Object.freeze({ VERSION: 1, linia: linia, stanWizyty: stanWizyty, nadalNowa: nadalNowa, wolno: wolno, wolnoZdarzenie: wolnoZdarzenie, dostepZdarzen: dostepZdarzen, dataWizyty: dataWizyty,
     POMIAR_NIEGOTOWY: POMIAR_NIEGOTOWY, pomiarWizyty: pomiarWizyty, gotowyPomiar: gotowyPomiar, tenSamPomiar: tenSamPomiar, maPomiar: maPomiar, opisPomiaru: opisPomiaru, wyborPomiaru: wyborPomiaru, pozaZakresem: pozaZakresem,
-    zdanieBezWizyty: zdanieBezWizyty, zdanieZrodla: zdanieZrodla, zdaniePoprawki: zdaniePoprawki, notka: notka, ostrzezeniePomiaru: ostrzezeniePomiaru,
+    zdanieBezWizyty: zdanieBezWizyty, zdanieZrodla: zdanieZrodla, zdaniePoprawki: zdaniePoprawki, notka: notka, wpisZInnymPomiarem: wpisZInnymPomiarem, ostrzezeniePomiaru: ostrzezeniePomiaru,
     naCzasZapisu: naCzasZapisu, zapisBezOkna: zapisBezOkna, trwajacyZapis: trwajacyZapis, zapamietaj: zapamietaj, komunikat: komunikat, zapomnij: zapomnij, komunikatPoDodaniu: komunikatPoDodaniu,
     poDodaniu: poDodaniu, poUsunieciu: poUsunieciu, poPrzywroceniu: poPrzywroceniu, dodanyPoZapisie: dodanyPoZapisie });
 }(typeof window !== 'undefined' ? window : this));
