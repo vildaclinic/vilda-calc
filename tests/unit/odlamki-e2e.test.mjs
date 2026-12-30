@@ -622,7 +622,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       expect([...SCENARIUSZE_OTYLOSCI.pliki].sort()).toEqual([
         'home-docpro-readonly.spec.mjs', 'home-otylosc-lustro-docpro.spec.mjs',
         'karta-leczenie-etap2.spec.mjs', 'karta-otylosc-bez-punktu-wlaczenia.spec.mjs',
-        'karta-otylosc-cykle-rata-3.spec.mjs', 'karta-otylosc-cykle-rata-4.spec.mjs', 'kotwica-okna-chpl.spec.mjs',
+        'karta-otylosc-cykle-rata-3.spec.mjs', 'karta-otylosc-cykle-rata-4.spec.mjs', 'karta-populacja.spec.mjs', 'kotwica-okna-chpl.spec.mjs',
         'otylosc-cykle-rata-1.spec.mjs', 'otylosc-cykle-rata-2.spec.mjs', 'otylosc-cykle-rata-4-modul.spec.mjs',
         'otylosc-cykle-rata-4.spec.mjs', 'otylosc-dawka.spec.mjs', 'otylosc-docpro-powloka.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs',
         'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-monitor.spec.mjs', 'otylosc-edycja-punktu.spec.mjs',
@@ -631,7 +631,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
         'otylosc-ocena-od-dawki-mobile.spec.mjs', 'otylosc-ocena-od-dawki.spec.mjs',
         'otylosc-sds-populacja.spec.mjs', 'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-strona.spec.mjs',
         'otylosc-wzrost-etap-1-mobile.spec.mjs',
-        'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-zalecenia-siatka.spec.mjs', 'otylosc-zgoda-poza-chpl.spec.mjs',
+        'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-zalecenia-siatka.spec.mjs', 'otylosc-zdarzenia-zapis.spec.mjs', 'otylosc-zgoda-poza-chpl.spec.mjs',
         'status-dziennik.spec.mjs',
         'wyczysc-punkty-terapii.spec.mjs',
       ]);

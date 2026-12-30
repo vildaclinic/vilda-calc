@@ -51,7 +51,7 @@ const tekst = (el) => (el ? el.textContent : null);
 /** Karta z punktów cyklu na dzień `dzis`; opis pola oceny bez powtarzanego zdania o progu (ma własny test). */
 function karta(punkty, dzis = '2026-10-12', S = WSPOLNE) {
   S.bledy.length = 0;
-  const r = S.Kl_leczenie({ patientId: 'pacjent-fikcyjny', rekord: { obesityTherapyPoints: punkty }, plec: 'F', zaawansowane: {}, siatka: null, notatki: [], user: {}, zakladka: '<span></span>', dzis });
+  const r = S.Kl_leczenie({ patientId: 'pacjent-fikcyjny', populacja: 'OGOLNA', rekord: { obesityTherapyPoints: punkty }, plec: 'F', zaawansowane: {}, siatka: null, notatki: [], user: {}, zakladka: '<span></span>', dzis });
   expect(S.bledy, 'Karta nie zgłasza błędów rysunku').toEqual([]);
   const kafel = (nazwa) => {
     const k = r.tresc.querySelectorAll('.vilda-gha-k').find((x) => x.textContent === nazwa);
@@ -300,7 +300,7 @@ describe('P-OCENA-OD-DAWKI: termin oceny minął bez wpisu („dziś” podane w
     const daleko = CZTERY_TYG.map((p) => ({ ...p, dateISO: p.dateISO.replace('2026', '2096') }));
     expect(karta(daleko, undefined).tytul).toMatch(/^Za wcześnie na ocenę — oceń od \d\d\.09\.2096$/);
     const S2 = srodowisko();
-    const r = S2.Kl_leczenie({ patientId: 'pacjent-fikcyjny', rekord: { obesityTherapyPoints: CZTERY_TYG.map((p) => ({ ...p, dateISO: p.dateISO.replace('2026', '2016') })) }, plec: 'F', zaawansowane: {}, siatka: null, notatki: [], user: {}, zakladka: '<span></span>' });
+    const r = S2.Kl_leczenie({ patientId: 'pacjent-fikcyjny', populacja: 'OGOLNA', rekord: { obesityTherapyPoints: CZTERY_TYG.map((p) => ({ ...p, dateISO: p.dateISO.replace('2026', '2016') })) }, plec: 'F', zaawansowane: {}, siatka: null, notatki: [], user: {}, zakladka: '<span></span>' });
     expect(tekst(r.tresc.querySelector('.vilda-oba-vt'))).toBe('Czas na ocenę wg ChPL — dodaj wpis z pomiarem');
   });
 

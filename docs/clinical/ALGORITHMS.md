@@ -14942,6 +14942,32 @@ Przegląd sprawdził też wzrost rodziców w DocPro (druga przypadkowa zgodnoś�
 
 **Wersje.** `app.js` 236, `vilda_advanced_growth.js` 76, `vilda_auth_ui.js` 490 (wstrzykiwany: `vilda_chrome.js` 138, `vilda_session_bridge.js` 62), `vilda_patient_summary_copy.js` 16, `vilda_summary_cards.js` 61; SW 1.1.272 → 1.1.273 (numer 1.1.272 nadał równolegle #673).
 
+### P-ZRODLO-18-0 — w wieku 18 lat 0 miesięcy obowiązuje siatka wzrostu wybrana przez lekarza (2026-12-29)
+
+**Zlecenie właściciela (2026-12-29).** Silnik `vilda_sds_wzrostu.js` liczy wzrost na siatce OLAF do 216 mies. włącznie, a miesiąc 18. urodzin traktuje jako 216 (P-GRANICA-URODZIN niżej). Formularz dopuszczał jednak wybór siatki tylko poniżej 18 lat i w miesiącu 18;0 przełączał ją na WHO. Działo się tak także po samym otwarciu wizyty zapisanej z OLAF, a następny zapis utrwalał WHO.
+
+**Klasyfikacja:** zmiana kliniczna (AGENTS.md § 3). Zmienia hSDS i centyl wzrostu w jednym miesiącu życia.
+
+**Zasada.** Od 18;0 do ukończenia tego miesiąca wybór siatki działa tak jak w 17;11: zostaje siatka zapisana z wizytą albo wybrana ręcznie, a bez wyboru domyślna jest OLAF. Palczewska wymaga PRO, jak dotąd. Od 18;1 bez zmian: WHO. Granicę wyznaczają pełne miesiące z pól wieku. Miejsca zmiany: `isGrowthDataSourceAllowed` i `getDefaultGrowthDataSource` w `vilda_advanced_growth.js` oraz ich zapas w `app.js`. Start, Karta i DocPro biorą źródło stamtąd. Raport i epikryza mają od 18 lat własną, wcześniejszą regułę (OLAF); ta zmiana jej nie dotyczy.
+
+**Źródła, populacja, jednostki.** Dotychczasowe siatki P-SDS-1, bez nowych danych i bez ekstrapolacji: OLAF (Kułaga i wsp.) 36–216 mies., WHO 2007 do 216 mies. w tablicy wzrostu aplikacji, Palczewska do 222 mies. Obie płcie, wzrost w cm, wiek w miesiącach. Siatki zespołu Downa bez zmian.
+
+**Przypadki `wejście → oczekiwany wynik`** (18 lat 0 mies., dane fikcyjne; dotąd każdy wynik pochodził z WHO):
+
+| Wejście | Było (WHO) | Jest |
+|---|---|---|
+| chłopiec 163 cm, OLAF | hSDS −1,76, 4. centyl | hSDS −2,46, <1. centyla |
+| chłopiec 163 cm, Palczewska (PRO) | hSDS −1,76, 4. centyl | hSDS −2,48, <1. centyla |
+| chłopiec 163 cm, WHO | hSDS −1,76, 4. centyl | bez zmian |
+| chłopiec 176 cm, OLAF | 49. centyl | 34. centyl (hSDS −0,42) |
+| chłopiec 163 cm, 18;1, dowolny wybór | WHO | bez zmian |
+
+**Wpływ kliniczny.** Niski wzrost w miesiącu 18. urodzin nie jest już łagodzony zmianą siatki, której lekarz nie wybrał. Razem z hSDS zmieniają się wielkości liczone z tego samego źródła: centyl wzrostu docelowego (rodzice 165 i 180 cm, OLAF: 65. → 52.) i SDS wzrostu w normach ciśnienia NHBPEP (chłopiec 163 cm: normy skurczowe niższe o ok. 1,8 mm Hg). Masa: WHO nie ma masy powyżej 10 lat, więc przy OLAF centyl jest ten sam (60 kg: 14.); przy Palczewskiej liczy się z niej (13.). Kategoria BMI od 216 mies. jest kategorią dorosłych i nie zależy od siatki. Na koncie Free chłopiec 18;0 ze wzrostem 163 cm dostaje teraz to samo zalecenie co w 17;11 („Wzrost poniżej 3 centyla – skonsultuj dziecko z endokrynologiem dziecięcym”), bo centyl spada z 4. do <1.
+
+**Ograniczenia.** Wizyty z wieku 18;0 zapisane wcześniej z WHO zachowują WHO, bo nie da się odróżnić wyboru lekarza od przełączenia. Brak migracji. Rysowanie siatek centylowych pozostaje dostępne poniżej 18;0; zmienia się tylko nazwa siatki przy nieaktywnym przycisku. Wpis nie stanowi walidacji norm.
+
+*Testy:* `tests/unit/zrodlo-wzrostu-18-0.test.mjs`, `tests/e2e/zrodlo-wzrostu-18-0.spec.mjs` (Karta, Start i DocPro).
+
 ### P-GRANICA-URODZIN — siatkę wybierają pełne miesiące, wiek dokładny tylko interpoluje: urodziny 2, 3, 5, 18, 18,5 i 19 lat (SW 1.1.275, 2026-10-14, decyzja właściciela)
 
 **Decyzja właściciela (2026-10-14).** „Napraw granicę urodzin w osobnym PR”. Reguła: siatkę i bramki kategorii wybierają pełne miesiące kalendarzowe, a wiek dokładny (doby / 30,4375) tylko interpoluje w obrębie wybranej siatki. Granica 1. miesiąca (noworodek: WHO 2006 zamiast Palczewskiej) zostaje według dób, jak dotąd — wariant „noworodek wg dób”, wybrany przez właściciela. Wpis rozstrzyga „Do decyzji” z P-WIEK-POMIARU-2.
@@ -16289,6 +16315,34 @@ okna, granice, warstwa sejfu), `tests/unit/pro-historia-wiek-kostny.test.mjs` (�
 W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
+
+### P-PYTANIE-ZAKLADKA — pytanie zapisu i zmiana zakładki (30.12.2026)
+
+**Skąd.** Polecenie właściciela z 30.12.2026: „Przygotuj szkic PR”. Lekarz zapisywał
+wizytę, aplikacja pytała „Ktoś inny zmienił ten rekord po wczytaniu danych”, a lekarz bez
+odpowiedzi przechodził do innej zakładki. Po powrocie formularz jest odtwarzany z sesji,
+więc żadna odpowiedź nie trafiała już do tego zapisu. Zostawało „Zapisywanie…”, a następny
+zapis nie ruszał. Po „Przyjmij dane z bazy” wizyta była w bazie, ale otwarta wizyta o tym
+nie wiedziała i kolejne zmiany się nie zapisywały.
+
+**Zasada (zaakceptowana przez właściciela 30.12.2026).** Przejście do innej zakładki aplikacji
+przy otwartym pytaniu znaczy „Anuluj zapis”:
+
+- okno się zamyka, w bazie nic się nie zmienia, wpisane dane zostają w wizycie, a znacznik
+  pokazuje „Niezapisane zmiany”;
+- po powrocie „Zapisz zmiany” pyta ponownie i zapis się kończy;
+- dotyczy pytań „Ktoś inny zmienił ten rekord…” i „Który to pacjent?”, na Starcie i w DocPro;
+- pytanie, które powstałoby w zakładce już ukrytej, kończy się tak samo, bo nikt go nie widzi;
+- inna karta przeglądarki, inny program i zminimalizowane okno niczego nie anulują.
+
+**Czego nie obejmuje.** Zapis bez pytania, który trwa dłużej niż wyjście z zakładki
+i powrót (np. czeka na zapis w innej karcie), nadal może zostać na „Zapisywanie…”.
+Zapis zakończony przed powrotem jest rozpoznawany prawidłowo.
+
+Kod: `Gs_pytanieZapisu` w `vilda_auth_ui.js`. Wzory, normy, dane i sejf bez zmian.
+Testy: `tests/unit/okna-zapisu-blokada.test.mjs` (U13),
+`tests/e2e/pytanie-zapisu-zakladka.spec.mjs`. Przypadek: fikcyjny chłopiec ur. 17.06.2013,
+waga 47,6 kg w nowej wizycie, dawka Pamifosu 1 → 0,5 mg/kg w drugim oknie.
 
 ### P-PUNKTY-LECZENIA-DWA-URZADZENIA — punkt leczenia otyłości i bisfosfonianem z innego urządzenia (29.12.2026)
 
@@ -23789,6 +23843,78 @@ nie ma, zmienia się tam tylko zapotrzebowanie.
 **Akceptacja kliniczna:** właściciel, 2026-12-23 („Przyjmuję wszystkie trzy”: zakres wieku, progi, brak −15%)
 i 2026-12-24 po obejrzeniu zrzutów („Przyjmuję A i B”: dwa rzadkie tytuły i kilka ważeń z jednego miesiąca bez dni).
 Testy: `tests/unit/ryzyko-male-dzieci.test.mjs`, `tests/e2e/gabinet-spozycie-male-dziecko.spec.mjs`.
+
+## Baner ryzyka nie podaje korekty −15%, której plan nie stosuje (P-BANER-BEZ-KOREKTY, 2026-12-29)
+
+**Zlecenie właściciela (2026-12-29).** Uzupełnienie R2-1 z P-DIETA-AUDYT2 rata 2. Od tamtej raty plan i szacowane spożycie
+nie obniżają zapotrzebowania u osoby od 65 lat ani u dziecka z nadmiarem masy od 2 lat. Baner w karcie „Szacowane spożycie”
+nadal pisał jednak o zastosowanej korekcie i podawał obniżoną liczbę, której nie używało żadne obliczenie.
+
+**Zmiana (kliniczna: interpretacja; kalorie bez zmian).** Czy zapotrzebowanie jest obniżane, rozstrzyga jedna funkcja
+silnika planu: `energyRyzykoBezKorekty(wiek, klasa BMI)` w `vilda_diet_plan_ui.js`. Korzysta z niej plan, szacowane spożycie
+i baner. `vilda_anorexia_risk.js` dostaje gotową odpowiedź i nie ma kopii warunku.
+
+| Plan | Tekst banera |
+|---|---|
+| obniża (× 0,85) | bez zmian: „Wykryto ryzyko zaburzeń odżywiania – zastosowano korektę zapotrzebowania (−15%).”, powody, „TEE przed: … ➔ po: … (×0.85).” |
+| nie obniża | „Wykryto ryzyko zaburzeń odżywiania – oceń przyczynę.”, te same powody, „Zapotrzebowania energetycznego nie obniżono.” |
+
+**Populacja, jednostki, granice.** Wiek od 65 lat (dowolne BMI) oraz dziecko od 2 lat z nadwagą lub otyłością wg klasy BMI
+wybranej siatki. Zapotrzebowanie w kcal/dobę. Progi wykrywania ryzyka, wzory REE, PAL i współczynnik 0,85 bez zmian.
+Osobne teksty dla dzieci od 1 do poniżej 6 lat (P-RYZYKO-MALE-DZIECI) bez zmian. Brak nowego źródła medycznego:
+zakres braku korekty pochodzi z R2-1.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne; `tests/unit/baner-ryzyka-bez-korekty.test.mjs`):
+- K 65;0, 165 cm, 84 → 80 kg w miesiąc → plan 1942 kcal; baner bez −15% i bez „po” (dotąd 1942 → 1650);
+- M 70 l., 175 cm, 85 → 80 kg, PAL 1,4 → plan 2244 kcal; baner bez −15% (dotąd 2244 → 1907);
+- chł. 10 l., 140 cm, 62 → 55 kg → plan bez obniżki; baner bez −15% (dotąd 2141 → 1820, liczone bez równania dla nadwagi);
+- dorosły 19–64 lat z BMI poniżej 25 i szybkim spadkiem masy → baner i obniżka jak dotąd.
+
+Porównanie przed i po na 15 312 przypadkach (obie płcie, 0,5–90 lat, 11 wartości BMI, 6 spadków masy, 2 PAL, 2 spożycia):
+0 różnic w kaloriach planu i szacowanego spożycia. E2E: `tests/e2e/baner-ryzyka-bez-korekty.spec.mjs`.
+
+**Wpływ kliniczny.** Lekarz nie zobaczy już zapotrzebowania niższego o 15% od tego, na którym oparto plan. Ostrzeżenie
+o szybkim spadku masy zostaje. Do decyzji właściciela: brzmienie nowego banera.
+
+## Baner ryzyka podaje rzeczywisty spadek masy i czas (P-BANER-RZECZYWISTY-SPADEK, 2026-12-29)
+
+**Decyzja właściciela (2026-12-29).** Ostrzeżenie zostaje, ale baner ma podawać rzeczywisty spadek masy i czas. Dotąd
+powód brzmiał „Szybka utrata masy ≥ 20% w 6 mies.”, także gdy dziecko straciło 11% w 2 miesiące. Moduł przelicza tempo
+między dwoma ostatnimi pomiarami na pół roku i na kwartał i dopiero ten wynik porównuje z progiem.
+
+**Zmiana (kliniczna: treść ostrzeżenia).** Tylko `vilda_anorexia_risk.js`, osoby od 6 do poniżej 18 lat oraz niemowlęta
+do 1. urodzin.
+
+| Warunek (bez zmian) | Dotąd | Teraz |
+|---|---|---|
+| ubytek przeliczony na pół roku ≥ 20% | „Szybka utrata masy ≥ 20% w 6 mies.” | „Szybka utrata masy: 11,3% w 2 miesiące.” |
+| ubytek przeliczony na kwartał 15–<20% albo ≥ 20% | dodatkowo „Ostry spadek masy 15–<20% w 3 mies.” albo „Ostry spadek masy ≥20% w 3 mies.” | to samo jedno zdanie co wyżej, raz; punkty do poziomu ostrzeżenia liczą się jak dotąd |
+
+- Ubytek [%] = (masa poprzednia − masa ostatnia) / masa poprzednia × 100, z jednym miejscem po przecinku, jak w innych
+  powodach. Pomiary i odstęp są te same, z których moduł liczy tempo (najbliższy pomiar co najmniej 14 dni wcześniej).
+- Czas: pełne miesiące (30,44 dnia). Poniżej miesiąca w dniach. Poniżej 2,5 miesiąca (do 76 dni) także w dniach, jeśli
+  odstęp różni się od pełnej liczby miesięcy o więcej niż 3 dni (np. 46 dni).
+- Dwa pomiary z tego samego miesiąca wieku: moduł liczy tempo jak dla 1 dnia, ale prawdziwego odstępu nie zna. Tekst
+  mówi wtedy „między dwoma ostatnimi pomiarami”, bez okresu.
+- Bez zmian: powody, które podają samo tempo („> 1 kg/tydz.”, „1,3%/tydz. lub 5,6%/mies.”), teksty dzieci od 1 do
+  poniżej 6 lat (P-RYZYKO-MALE-DZIECI), wszystkie progi, poziom i kolor, decyzja o korekcie × 0,85 i kalorie.
+
+**Źródło.** Bez nowego źródła medycznego: progi i wzory się nie zmieniają.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne; `tests/unit/baner-rzeczywisty-spadek.test.mjs`):
+- chł. 10 l., 140 cm, 62 → 55 kg w 2 mies. → „Szybka utrata masy: 11,3% w 2 miesiące.”, czerwone (dotąd „≥ 20% w 6 mies.”
+  i „15–<20% w 3 mies.”);
+- ten sam, 62 → 50 kg w 5 mies. → „19,4% w 5 miesięcy”; 62 → 59 kg w miesiąc → „4,8% w 1 miesiąc”;
+- ten sam, 62 → 60 kg w pół miesiąca → „3,2% w 15 dni”;
+- ten sam, 62 → 61 kg w tym samym miesiącu wieku → „1,6% między dwoma ostatnimi pomiarami”;
+- próg: 100 → 93,34 kg w 2 mies. bez tego powodu, 100 → 93,33 kg z nim (jak dotąd).
+
+Porównanie przed i po na 95 040 przypadkach (obie płcie, 6 mies.–80 lat, 11 wartości BMI, 10 zmian masy, 8 odstępów,
+3 wartości spożycia): 0 różnic w wykryciu ryzyka, poziomie, pozostałych powodach, zapotrzebowaniu, dietach i korekcie.
+Tekst zmienił się w 15 378 przypadkach, w 11 286 z nich dwa zdania zastąpiło jedno. Zdanie o nadzorze w zaleceniach
+rozpoznaje powód po słowie „utrata” i nadal pisze „szybka utrata masy ciała”.
+
+**Wpływ kliniczny.** Lekarz widzi zmierzony ubytek zamiast prognozy na pół roku. Czułość ostrzeżenia bez zmian.
 
 ## Audyt zaleceń dietetycznych — rata 2: bezpieczeństwo i teksty, bez obniżania kcal (P-DIETA-AUDYT2 rata 2, SW 1.1.126, 2026-09-30)
 
@@ -40532,6 +40658,64 @@ wersjonowanych) wersje bez zmian.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić ustalenie wyżej (osobne zadanie, poza tym PR).
 
+## DocPro: wpis cofnięty do wartości wyjściowej nie zostaje w historii spożycia (P-DOCPRO-COFNIETY-WPIS, 2026-12-29)
+
+**Decyzja właściciela (2026-12-29).** Zapisujemy tylko ostateczną wartość. Formularz główny ma zniknąć z DocPro, więc
+poprawka jest mała i nie zmienia budowy zapisu.
+
+**Usterka (PRO).** Baza → karta → „Edytuj wizytę” → DocPro → masa 46 → 47 → po około sekundzie z powrotem 46 → „Zapisz
+zmiany” albo „Zakończ wizytę”. Wizyta miała w sejfie 46 kg, ale w `intake.history` był pomiar 156 mies., 158 cm, 47 kg,
+a wynik kcal/d policzono dla 47 kg. Aplikacja nie ostrzegała. Tak samo działał wzrost, osoba dorosła oraz leczenie GH
+i otyłości.
+
+**Przyczyna.** DocPro nie ma kalkulatora spożycia. Po zmianie pomiaru `docProIntakeForVisit` bierze historię, kcal/d
+i PAL z kalkulatora Startu, a zapis roboczy wpisuje je do sesji głównej. Po cofnięciu pomiar jest taki sam jak na
+początku, więc funkcja wybierała gałąź „pomiar bez zmian”. Ta gałąź zostawia historię z sesji głównej, czyli wynik dla
+wartości pośredniej.
+
+**Reguła.**
+- Gdy DocPro raz weźmie wynik z kalkulatora Startu dla otwartej wizyty, do końca pracy z nią zawsze bierze go stamtąd
+  (`borrowedIntakeVisit`). Zapis czeka więc na obliczenie dla ostatecznej wartości, tak jak po każdej zmianie pomiaru.
+- Pamięć dotyczy jednej osoby i jednej wizyty. Kasuje ją wczytanie danych albo wyczyszczenie formularza.
+- Odświeżenie strony może nastąpić, zanim Start dostanie cofnięty wpis. Szkic w sesji głównej dostaje wtedy spożycie,
+  z którym DocPro otworzył wizytę (`carryUndoneDocProIntake`). Zapis wizyty do sejfu z tego nie korzysta. Nie dzieje się
+  tak, gdy punkty leczenia GH zmieniły się od otwarcia: wróciłby wtedy wiersz usuniętego punktu.
+- Żaden wiersz nie jest rozpoznawany ani usuwany po wartościach. Inne pomiary z tego samego wieku lub dnia zostają.
+
+**Wpływ kliniczny.** Wzory, progi, PAL, jednostki i zaokrąglenia bez zmian. Zmieniają się zapisane dane: po cofnięciu
+wpisu historia i kcal/d odpowiadają masie i wzrostowi wizyty. Wcześniej wynik kcal/d i późniejsze obliczenia z tej
+historii mogły opierać się na wartości, której lekarz nie zostawił. Źródło medyczne: nie dotyczy.
+
+**Przypadki `wejście → wynik`** (fikcyjny Antoni, chłopiec, PAL 1,6; wcześniejsze pomiary: 7 l. 123,6/23,9, 9 l. 135/29,9,
+10 l. 141/33, 12 l. 153/40; osoba dorosła i otyłość osobno).
+
+| Wizyta | Wpis w DocPro | Przed zmianą | Po zmianie |
+|---|---|---|---|
+| 13 l., 158 cm, 46 kg | masa 47 → 46 | 158/47, 2396 kcal/d | 158/46, 2362 kcal/d |
+| 13 l., 158 cm, 46 kg | wzrost 159 → 158 | 159/46, 2364 kcal/d | 158/46, 2362 kcal/d |
+| 13 l. 5 mies., 160,4 cm, 47,6 kg | masa 48 → 47,6 | 160,4/48, 2454 kcal/d | 160,4/47,6, 2428 kcal/d |
+| ta sama, 3 punkty GH | 48, 161 → 47,6, 160,4 | 161/47,6, 2430 kcal/d | 160,4/47,6, 2428 kcal/d |
+| ta sama | 49 → 47,6 → 48 | 160,4/48, 2454 kcal/d | bez zmian |
+| 30 l. 5 mies., 168 cm, 63 kg | 64, 169 → 63, 168 | 169/63, 2430 kcal/d | 168/63, 2426 kcal/d |
+| 13 l. 5 mies., 160,4 cm, 74 kg, PAL 1,4, leczenie otyłości | masa 75 → 74 | 160,4/75, 2370 kcal/d | 160,4/74, 2311 kcal/d |
+
+**Granice.**
+- Wizyt zapisanych wcześniej z błędną historią nie poprawiamy.
+- Ochrona przed natychmiastowym odświeżeniem (F5, zanim Start dostanie wpis) działa tylko przy powrocie do wartości,
+  z którą DocPro otworzył wizytę. Dwa przypadki istniały wcześniej i zostają bez poprawki:
+  - 48 → „Zapisz zmiany” → 49 → 48 → natychmiastowe F5 → zapis: w historii zostaje 49;
+  - częściowe cofnięcie albo zwykła zmiana wartości i natychmiastowe F5: w historii zostaje dodatkowy wiersz.
+- Gdy punkty GH zmieniły się od otwarcia wizyty, natychmiastowe F5 po cofnięciu działa jak przed zmianą.
+- Szkic pozostawiony w sesji głównej przez poprzednią wersję aplikacji też nie jest poprawiany.
+- Po „Zapisz zmiany” wizyta utworzona na Starcie dostaje nową wersję także wtedy, gdy niczego nie zmieniono (różni się
+  techniczny odcisk obliczeń wzrostowych). Tak było wcześniej.
+- Poza zakresem, decyzją właściciela: odmowa zapisu korekty starszej wizyty po F5 w DocPro oraz kończenie wizyty
+  w DocPro po wpisaniu dwóch różnych dat urodzenia.
+- Konto Free nie korzysta z tej drogi.
+
+**Testy.** `tests/unit/docpro-cofniety-wpis.test.mjs` (prawdziwe funkcje, udawane formularze) i
+`tests/e2e/docpro-cofniety-wpis.spec.mjs` (powłoka i prawdziwy zapis do sejfu).
+
 ## Start: sesja główna dostaje wynik obliczenia spożycia także przy szybkim przejściu do innego panelu (P-SPOZYCIE-SESJA, SW 1.1.759, `app.js` 246, `vilda_shell.js` 107, 2026-12-14)
 
 **Skąd.** Ustalenie z P-DOCPRO-ZAPISZ-ZAMKNIJ (PR #1280) i zlecenie właściciela z 2026-12-14. Reguła przyjęta przez
@@ -53290,9 +53474,10 @@ miesiąca życia. Populacja ogólna: siatka z ustawienia pacjenta (OLAF, WHO, Pa
 | SP9 | jak SP8 | bez rozpoznania albo nikt | 71 kg | +2,45 → +2,31, Δ −0,14 | +1,52 → +1,29, Δ −0,23 |
 | SP10 | zespół Downa tylko w kartotece; Gabinet albo DocPro, plan PRO | ta sama | 71 kg | +2,45 → +2,31, Δ −0,14 | bez zmian do następnej wizyty |
 
-**Kiedy było źle.** Karta otwarta z globalnego „Szukaj” przy innym wczytanym pacjencie; Karta innego pacjenta w `docpro.html` i `kalkulator-klirens.html`;
+**Kiedy było źle.** Karta innego pacjenta niż wczytany w `docpro.html` i `kalkulator-klirens.html`, także otwarta z „Szukaj”;
 tam także wtedy, gdy nikt nie był wczytany, oraz w planie Free; w Klirensie również Karta wczytanej pacjentki z samym kodem Q90. Zwykłe otwarcie
-Karty w Gabinecie przełącza wczytanego pacjenta, więc liczby były poprawne.
+Karty w Gabinecie przełącza wczytanego pacjenta, więc liczby były poprawne. *(Sprostowanie, P-KARTA-POPULACJA: „Szukaj” w Gabinecie też nie dawał złych liczb —
+Karta w powłoce nie ma tablic i nie pokazuje BMI-SDS.)*
 
 **Wpływ kliniczny.** Zły wybór siatki przesuwał BMI-SDS o około 1. Ocena wg ChPL zmienia się tylko przy Saxendzie 6–17 lat, bo tylko tam liczy się ΔBMI-SDS
 (SP5, SP6). Masa, BMI i ich procenty, okna oceny oraz zapisane dane się nie zmieniają.
@@ -53300,13 +53485,88 @@ Karty w Gabinecie przełącza wczytanego pacjenta, więc liczby były poprawne.
 **Ograniczenia.** Sekcja nie liczy BMI-SDS od 18. urodzin także przy zespole Downa, choć siatka Zemel sięga 20 lat. W planie PRO pacjent bez
 żadnej zapisanej wizyty i zespół Downa zaznaczony w kartotece po ostatniej wizycie liczą się jak dotąd na siatce ogólnej (SP10). Ten sam pacjent ma wtedy w
 Klirensie siatkę DS (SP8); ta różnica między stronami jest starsza niż ta zmiana i dotyczy też „Statusu”. Na telefonie do około 390 px szerokości
-dopisek „(Zemel)” sprawia, że ΔbmiSDS nie mieści się na pasku i pasek go pomija; wartość jest wtedy tylko w „Leczeniu”. Poza sekcją populację pacjenta strony biorą nadal: „Status”, leczenie
-hormonem wzrostu, siatki centylowe, panel porównania i „Skopiuj podsumowanie”, więc w sytuacjach z „Kiedy było źle” reszta Karty może pokazać inną siatkę
-niż sekcja. Monitor DocPro bez zmian: liczy dla pacjenta wczytanego.
+dopisek „(Zemel)” sprawia, że ΔbmiSDS nie mieści się na pasku i pasek go pomija; wartość jest wtedy tylko w „Leczeniu”. Reszta Karty bierze tę samą
+populację od P-KARTA-POPULACJA (niżej). Monitor DocPro bez zmian: liczy dla pacjenta wczytanego.
 
 **Testy.** `tests/unit/otylosc-sds-populacja.test.mjs` (SP1–SP10 na produkcyjnych funkcjach Karty i prawdziwych tablicach),
 `tests/unit/ds-source-readiness.test.mjs` (reguła wyboru), w przeglądarce `tests/e2e/otylosc-sds-populacja.spec.mjs` (dwie pacjentki, oba kierunki, DocPro;
 zaznaczenie tylko w kartotece: DocPro i Klirens, PRO i Free). Testy nie są dowodem poprawności medycznej.
+
+## Karta pacjenta i Baza pacjentów — centyle i SDS na siatce właściwego pacjenta (P-KARTA-POPULACJA, `vilda_auth_ui.js`, `vilda_ds_source.js`, `app.js`, `bp_module.js`, `vilda_patient_summary_copy.js`, `vilda_growth_prediction_validation*.js`, `advanced_growth_kowd.js`, `vilda_patients_list.js`, `vilda_home_patient_native.js`, 2026-12-30)
+
+**Status: zaakceptowane klinicznie przez właściciela 2026-12-30** („Akceptuję wszystko”): przypadki KP1–KP12 i zmiany przy właściwie wczytanym pacjencie, podpis „siatka DS od 2 lat” bez koloru BMI,
+karta GH z listy roboczej według pokazanej wizyty. Po tej akceptacji zmieniono normy ciśnienia w skopiowanym podsumowaniu (reguła 9, KP13–KP14); właściciel zaakceptował to 2026-12-30 („Akceptuję RR, scal 1513”). Zmieniają się centyle, SDS, wskaźnik Cole'a, linie siatek i kolory kafelków w sytuacjach z „Kiedy było źle” oraz
+trzy wyniki widoczne także przy właściwym pacjencie (reguły 4–6). Wzory, tablice LMS, progi, jednostki i zapis danych pozostają bez zmian.
+
+**Problem.** Poza sekcją „Leczenie otyłości” (P-OTYLOSC-SDS-POPULACJA) Karta liczyła bez podania populacji. Silniki pytały wtedy o nią pacjenta
+wczytanego na stronie (`VildaPopulacjaPacjenta`), a to bywa ktoś inny niż pacjent, którego Karta jest otwarta. Dziecko z zespołem Downa dostawało
+wynik z siatki ogólnej albo dziecko bez rozpoznania wynik z siatki zespołu Downa. Statystyki w Bazie pacjentów pomijały kod Q90.
+
+**Reguła.**
+
+1. Populacja jest jedna na całą Kartę. Liczy ją raz `showPatientCard` tą samą funkcją co sekcja otyłości (`VildaDsSource.populacjaKarty`), z rekordu i wizyty
+   pacjenta Karty: w Gabinecie i `docpro.html` w planie PRO z pokazanej wizyty, w Klirensie i planie Free zaznaczenie z kartoteki, a kod Q90 z wizyty.
+2. Biorą ją: „Status” i kafelki po nowszym wpisie masy (wzrost, masa, BMI, Cole, wzrost dorosłego, MPH), leczenie GH (hSDS, ΔhSDS, hSDS − mpSDS) razem z kartą z listy
+   roboczej wizyty, siatki centylowe (linie, dymek, punkt), panel porównania, trajektoria, „Walidacja prognoz” i „Skopiuj podsumowanie”.
+   Dokładny wiek pomiaru przycinają granice siatek tej samej populacji.
+   Kto liczy dla pacjenta wczytanego na stronie (karta główna, DocPro, monitory), działa jak dotąd.
+3. Bez znanej populacji wartości zależnej od niej nie ma. Wynik nigdy nie wraca do pacjenta strony.
+4. Zespół Downa nie ma siatki zastępczej (P-DS-1, D2). Masa przy ustawieniu „Palczewska” i poniżej 3 lat przy OLAF szła na siatkę ogólną, teraz idzie na
+   siatkę DS. Poza zakresem siatki DS (masa i wzrost od urodzenia, BMI od 24. miesiąca, do 20 lat) wyniku nie ma. Przed
+   24. miesiącem kafelek BMI w „Statusie” ma podpis „siatka DS od 2 lat” i nie ma koloru; dotąd w `docpro.html` był zielony bez
+   wyjaśnienia, a w Gabinecie miał ogólne „Brak klasyfikacji pediatrycznej — brak danych referencyjnych”.
+5. Linie siatki BMI przy zespole Downa są z tablic DS. Dotąd zawsze były ogólne, choć centyl punktu liczył się na DS.
+6. Przy zespole Downa MPH to samo „cm”, bez centyla i koloru; hSDS − mpSDS nie ma (P-OSTATNI-2d).
+7. Siatka DS jest nazwana: kafelek „Siatki centylowe” („DS”, „wg siatki dla zespołu Downa (Zemel 2015)”), tytuły siatek („siatka DS (Zemel 2015)”, w Gabinecie „Siatki DS
+   (Zemel 2015)”), nagłówek panelu porównania, nota pod przełącznikiem karty GH, dymek paska GH i wskaźnik Cole'a w skopiowanym podsumowaniu.
+8. Baza pacjentów (ΔhSDS w 1. roku GH, ΔBMI-SDS, podział na dzieci i dorosłych) i zbiorczy eksport walidacji prognoz biorą populację każdego pacjenta z
+   `VildaDsSource.populacjaZSejfu`: reguła z punktu 1 dla najnowszej wizyty. Cały rekord czyta się tylko wtedy, gdy rozstrzyga kartoteka.
+   Strony bez modułu rozpoznań (powłoka, Terminarz, Notatki, Ustawienia, Subskrypcja) populacji nie znają: pacjent, który zaczął leczenie otyłości między 18. a 20.
+   urodzinami, nie jest tam ani dzieckiem, ani dorosłym. Arkusz podaje takich osobno („nie ustalono: n”), żeby suma zgadzała się z liczbą leczonych.
+9. „Skopiuj podsumowanie”: siatka DS służy tylko ocenie wzrastania i nie wchodzi do norm ciśnienia. Przy zespole Downa kopia podaje zmierzone ciśnienie z dopiskiem „bez centyla NHBPEP”.
+   Centyl z norm OLAF (od 7 lat) nie zależy od wzrostu, więc zostaje. U pozostałych pacjentów NHBPEP liczy się z siatki ogólnej, także gdy wczytany jest pacjent z zespołem Downa.
+
+**Źródło i populacja.** Siatka DS: Zemel BS, Pipan M, Stallings VA i wsp., „Growth Charts for Children With Down Syndrome in the United States”,
+*Pediatrics* 2015;136(5):e1204–e1211, PMID 26504127, DOI [10.1542/peds.2015-1652](https://doi.org/10.1542/peds.2015-1652); wzrost w cm, masa w kg, BMI w kg/m²,
+obie płcie. NHBPEP (reguła 9): „The Fourth Report on the Diagnosis, Evaluation, and Treatment of High Blood Pressure in Children and Adolescents”, *Pediatrics* 2004;114(2 Suppl):555–576, Appendix B — SDS wzrostu z siatek CDC 2000. Populacja ogólna: siatka z ustawienia pacjenta (OLAF, WHO, Palczewska), jak dotąd. Reguła dotyczy tylko doboru populacji.
+
+**Przypadki (dane fikcyjne, siatka OLAF).** Dziewczynka 13 l. 5 mies., 153 cm, 71 kg; GH: 11 l. 140 cm, 12 l. 146 cm. „Przed” — gdy wczytany był pacjent
+z drugiej populacji.
+
+| Nr | Miejsce | Karta: Q90.9, przed → po | Karta: bez rozpoznania, przed → po |
+|---|---|---|---|
+| KP1 | Wzrost | 12. → 97. centyl | 97. → 12. centyl |
+| KP2 | Masa | 96. → 96. centyl (wSDS +1,77 → +1,73) | 96. → 96. centyl (+1,73 → +1,77) |
+| KP3 | BMI | 99. → 90. centyl | 90. → 99. centyl |
+| KP4 | Wskaźnik Cole'a | 159,4% → 134,9% | 134,9% → 159,4% |
+| KP5 | GH: hSDS przy Włączeniu i ostatni, Δ | −1,03, −1,14, −0,12 → +0,88, +1,27, +0,38 | odwrotnie |
+| KP6 | Siatka wzrostu: mediana w wieku 13 l. 5 mies. | 160,4 → 140,7 cm | 140,7 → 160,4 cm |
+| KP7 | Siatka BMI: mediana z tablicy, 13 l. 5 mies. | 19,0 → 22,5 kg/m² (także przy tej samej wczytanej pacjentce) | 19,0, bez zmian |
+| KP8 | MPH 166 cm | „56. centyl” albo „>99. centyl” → bez centyla | „>99. centyl” → „56. centyl” |
+| KP9 | Masa 12,5 kg, chłopiec 2 l. 6 mies. | 13. → 61. centyl (także przy tym samym wczytanym pacjencie) | 13. centyl, bez zmian |
+| KP10 | Dowolne, populacja nieznana | wynik z siatki pacjenta strony → brak | jak obok |
+| KP11 | Baza pacjentów: ΔhSDS, ΔBMI-SDS po 6 mies., kod Q90.9 | −0,12, −0,14 → +0,38, −0,23 | bez zmian |
+| KP12 | BMI 15,7 kg/m², chłopiec 1 r. 3 mies. (74 cm; 8,6 kg) | 11. centyl (Palczewska) → brak, podpis „siatka DS od 2 lat” | brak → 11. centyl (Palczewska) |
+| KP13 | Kopia, RR 116/65, NHBPEP, dziewczynka 10 l., 132 cm | centyl zależny od siatki wczytanego pacjenta → „116 mmHg, bez centyla NHBPEP” | zależny od siatki wczytanego pacjenta → 94. centyl |
+| KP14 | Kopia, RR 116/65, OLAF, ta sama dziewczynka | 85. centyl, bez zmian | 85. centyl, bez zmian |
+
+**Kiedy było źle.** Karta innego pacjenta niż wczytany w `docpro.html` i `kalkulator-klirens.html` (także otwarta z „Szukaj”) oraz w planie Free, również na stronie
+głównej; tam także wtedy, gdy nikt nie był wczytany. W Klirensie i planie Free również Karta wczytanej pacjentki z samym kodem Q90. W Gabinecie PRO liczby Karty były
+poprawne: zwykłe otwarcie przełącza wczytanego pacjenta, a Karta z „Szukaj” w powłoce nie ma tablic, więc nie pokazuje centyli. Baza pacjentów myliła się
+przy każdym pacjencie z samym kodem Q90, a w planie Free i Klirensie także przy zaznaczeniu tylko w kartotece. Zbiorczy eksport walidacji prognoz liczył wszystkich na populacji wczytanego pacjenta.
+
+**Wpływ kliniczny.** Zły wybór siatki przesuwał SDS wzrostu o około 2–3, a BMI-SDS o około 1. Mógł pokazać niski wzrost u dziecka z zespołem Downa o wzroście typowym dla tej
+grupy albo ukryć niski wzrost u dziecka bez rozpoznania; zmieniał też kolor kafelka i znak ΔhSDS w leczeniu GH. Dawki, okna oceny i zapisane dane się nie zmieniają.
+
+**Ograniczenia.** W planie PRO zespół Downa zaznaczony w kartotece po ostatniej wizycie działa od następnej wizyty (P-DS-ICD10); ten sam pacjent ma wtedy w Klirensie siatkę DS.
+„Status” traktuje pacjenta jako dorosłego od 18. urodzin, choć siatka Zemel sięga 20 lat. Karta GH z listy roboczej bierze populację pokazanej wizyty, a nie niezapisany kod z
+formularza. Moduł ciśnienia i „Leczenie nadciśnienia” nadal liczą NHBPEP z SDS wzrostu na siatce wczytanego pacjenta — osobna zmiana (P-RR-CDC). Linie siatki
+BMI są wygładzane po węzłach co 12 miesięcy, więc na brzegu wykresu mogą odbiegać od tablicy o około 1 kg/m² (dla obu populacji, jak dotąd); centyl punktu liczy się z tablicy.
+Siatka źródłowa (OLAF, WHO, Palczewska) po otwarciu Karty nadal bywa brana ze strony — osobny błąd, poza tą zmianą.
+
+**Testy.** `tests/unit/karta-populacja.test.mjs` (każde miejsce przy obu populacjach strony i przy nieznanej, na produkcyjnym `app.js`, tablicach i funkcjach Karty; karta główna bez
+zmian), `tests/unit/baza-statystyki-gh.test.mjs`, `tests/unit/otylosc-sds-populacja.test.mjs`, w przeglądarce `tests/e2e/karta-populacja.spec.mjs` (dwie pacjentki, oba kierunki, DocPro i
+Klirens). Testy nie są dowodem poprawności medycznej.
 
 ## Leczenie otyłości — listy pacjentów z dziennika leczenia i żółta linia (P-OTYLOSC-LISTY, `vilda_cykle_leczenia.js`, `vilda_home_encounter.js`, `vilda_otylosc_karta_ui.js`, `vilda_auth_ui.js`, 2026-12-28)
 
@@ -53495,6 +53755,10 @@ pacjenta, liczy się jako wpis od pacjenta: nie zapisuje wizyty i jej nie zmieni
 
 **„0x50” w masie i wzroście** nie jest już liczbą: okno odmawia przy polu (dotąd zapisywało 80 kg). Tak samo „0b…” i „0o…”. „80,5” i „,5” działają
 jak dotąd.
+
+**Wpis bez wieku** (etap 5, PR 5a, 2026-12-30). Dziennik odmawia nowego wpisu bez wieku w dniu pomiaru, tym samym warunkiem co monitor DocPro. Dawne
+wpisy bez wieku i ich poprawki działają jak dotąd. Okno „+ Kontynuacja” zachowuje się na razie bez zmian: pewnego wieku będzie wymagać od PR 5d. Wzory,
+progi i reguły cykli się nie zmieniają.
 
 **Testy.** Jednostkowe na prawdziwym sejfie i dzienniku: `otylosc-podpowiedz-leku`, `otylosc-wizyta-reguly`, `otylosc-karta-teksty`,
 `otylosc-karta-zapis`. W przeglądarce: `otylosc-kontynuacja-wizyta.spec.mjs`, `otylosc-kontynuacja-wizyta-mobile.spec.mjs` i

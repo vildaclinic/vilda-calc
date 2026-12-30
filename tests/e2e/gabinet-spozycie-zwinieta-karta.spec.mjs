@@ -49,7 +49,7 @@ test('zwinięta karta: pierwsza wizyta 42 kg ma swój pomiar, a druga z 36 kg wy
   await wizyta('153', '36');
   await expect.poll(() => karta(frame), { timeout: 30_000 }).toEqual({
     widoczna: true, policzona: [[150, 152, 42], [154, 153, 36]], kcal: 1280,
-    powody: ['Łagodne niedożywienie: 75–84% median BMI.', 'Szybka utrata masy ≥ 20% w 6 mies.', 'Szybki spadek masy: 0,8%/tydz. lub 3,6%/mies.'],
+    powody: ['Łagodne niedożywienie: 75–84% median BMI.', 'Szybka utrata masy: 14,3% w 4\u00A0miesiące.', 'Szybki spadek masy: 0,8%/tydz. lub 3,6%/mies.'],
   });
   await finishVisit(frame, id);
   expect(await zapisane(frame, id)).toEqual(expect.arrayContaining([pierwsza, { masa: 36, historia: [[150, 152, 42], [154, 153, 36]], kcal: 1280 }]));
