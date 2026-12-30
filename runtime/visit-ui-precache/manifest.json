@@ -108,7 +108,7 @@
     },
     {
       "path": "vilda_home_diet.js?v=14",
-      "sha256": "007ae2513b3a73dce65f46d7dd5494884ec489cc553f1b90a9fe6c6658ee5539"
+      "sha256": "1ec2d6e5f296ecfa52dc522e648f30c4d9d4fbd5514b16b15b5484639c30c6e5"
     },
     {
       "path": "vilda_home_diet_bmi.css?v=1",
@@ -336,9 +336,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-829935494ef5.json",
-    "sha256": "829935494ef53db59e61b528b53e49b4f3b618ecfb2a851895af515ec5b7e98c",
-    "byteLength": 4137362
+    "path": "runtime/visit-ui-precache/precache-926b4b9644dd.json",
+    "sha256": "926b4b9644ddac98b3bc54620ec6e31d248d238c4590fb4d82b3b085acad1e81",
+    "byteLength": 4137460
   },
   "historicalPacks": [
     {

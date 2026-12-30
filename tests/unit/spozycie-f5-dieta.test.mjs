@@ -262,6 +262,17 @@ describe('P-STRATEGIA-ZAPIS • strategia i „Wzrost zakończony” w zapisie w
     expect(s.plan()).not.toHaveProperty('wzrostZakonczony');
   });
 
+  it('stabilizacja wstrzymana przez dane pozostaje wyborem lekarza', () => {
+    const s = otworz();
+    s.przelicz(); s.strategia('stabilization');
+    Object.assign(s.pola.stabilizationToggle, { checked: false, disabled: true }); s.pola.reduceToggle.checked = true;
+    s.win.__vildaStabilizationHeld = true;
+    expect(s.plan().strategia).toBe('stabilization');
+    s.strategia('reduction');
+    s.win.__vildaStabilizationHeld = false;
+    expect(s.plan().strategia).toBe('reduction');
+  });
+
   it('dawny ślad wizyty znika ze stanu karty przeglądarki', () => {
     const s = otworz();
     const stan = s.win.VildaPersistence.readShared() || {};

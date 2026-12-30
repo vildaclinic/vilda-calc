@@ -120,9 +120,9 @@
     'vilda_estimated_intake_runtime.js?v=2',
     'vilda_estimated_intake_input_model.js?v=2',
     'vilda_estimated_intake_dom_mount.js?v=1',
-    'app.js?v=265',
+    'app.js?v=266',
     'vilda_smoke_tests.js?v=77',
-    'vilda_diet_recommendations.js?v=71',
+    'vilda_diet_recommendations.js?v=72',
     'nutrition_norms.js?v=52',
     'nutrition_micros.js?v=30'
   ]);

@@ -95,7 +95,7 @@
         || (Number(plan.customGoalKg) || null) !== (Number(value('customGoalKg')) || null)) return false;
     if ((plan.wzrostZakonczony === true) !== (value('growthEndedFlag') === true)) return false;
     if (documentFields.some(id => { var input = byId(id); return input && input.checked !== input.defaultChecked; })) return false;
-    if (plan.strategia ? goalStrategy() !== plan.strategia : w.__vildaDietStrategyTouched && goalStrategy() !== w.dietDefaultStrategyFromDom?.()) return false;
+    if (plan.strategia ? (w.__vildaStabilizationHeld === true ? 'stabilization' : goalStrategy()) !== plan.strategia : w.__vildaDietStrategyTouched && goalStrategy() !== w.dietDefaultStrategyFromDom?.()) return false;
     var movement = hasRoad() && journeyState()?.moves;
     return !movement || (movement.walk === true && Object.keys(movement).every(key => key === 'walk' || !movement[key]));
   }
@@ -733,7 +733,7 @@
       var inputs = changed.filter(id => id !== 'customGoalKg' && id !== 'dietLevel' && id !== 'growthEndedFlag');
       inputs.forEach(write);
       if (changed.includes('palFactor')) w.__vildaPlanPalTouched = true;
-      if (changedStrategy) w.__vildaDietStrategyTouched = true;
+      if (changedStrategy) { w.__vildaDietStrategyTouched = true; w.__vildaStabilizationHeld = false; }
       inputs.forEach(notify); update(); if (!valid()) return;
       // An untouched intake PAL follows the plan PAL even when its card is closed.
       // Use freshly calculated intake for the native goal and the saved plan.

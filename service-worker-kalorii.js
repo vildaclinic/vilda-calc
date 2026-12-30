@@ -3174,6 +3174,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=510',
   '/vilda_chrome.js?v=511',
   '/vilda_chrome.js?v=512',
+  '/vilda_chrome.js?v=513',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -4709,6 +4710,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=667',
   '/vilda_auth_ui.js?v=668',
   '/vilda_auth_ui.js?v=669',
+  '/vilda_auth_ui.js?v=670',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -4980,6 +4982,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=416',
   '/vilda_session_bridge.js?v=417',
   '/vilda_session_bridge.js?v=418',
+  '/vilda_session_bridge.js?v=419',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -6960,6 +6963,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_diet_recommendations.js?v=69',
   '/vilda_diet_recommendations.js?v=70',
   '/vilda_diet_recommendations.js?v=71',
+  '/vilda_diet_recommendations.js?v=72',
   '/vilda_auth_ui.js?v=432',
   '/vilda_auth_ui.js?v=433',
   '/vilda_auth_ui.js?v=434',
@@ -7124,6 +7128,7 @@ const OPTIONAL_ASSETS = [
   '/app.js?v=263',
   '/app.js?v=264',
   '/app.js?v=265',
+  '/app.js?v=266',
   '/vilda_advanced_growth.js?v=63',
   '/vilda_advanced_growth.js?v=64',
   '/vilda_advanced_growth.js?v=65',
@@ -9634,8 +9639,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-829935494ef5.json",
-  "sha256": "829935494ef53db59e61b528b53e49b4f3b618ecfb2a851895af515ec5b7e98c",
+  "url": "/runtime/visit-ui-precache/precache-926b4b9644dd.json",
+  "sha256": "926b4b9644ddac98b3bc54620ec6e31d248d238c4590fb4d82b3b085acad1e81",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9743,7 +9748,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_diet.js?v=14",
-      "sha256": "007ae2513b3a73dce65f46d7dd5494884ec489cc553f1b90a9fe6c6658ee5539"
+      "sha256": "1ec2d6e5f296ecfa52dc522e648f30c4d9d4fbd5514b16b15b5484639c30c6e5"
     },
     {
       "url": "/vilda_home_diet_bmi.css?v=1",

@@ -219,4 +219,19 @@ test('„Stabilizacja masy” z zapisanej wizyty: po pacjencie z zablokowaną st
     await expect.poll(() => pole(page)).toBe('stabilization');
     expect(await page.evaluate(() => window.VildaDataImportExport.captureCurrentUserDataReadOnly().plan.strategia)).toBe('stabilization');
   }
+
+  // Niedopisany wzrost rodzica na chwilę blokuje stabilizację. Wybór lekarza wraca, gdy blokada mija.
+  const stabilizacja = () => page.evaluate(() => ({ zablokowana: document.getElementById('stabilizationToggle').disabled,
+    zapis: window.VildaDataImportExport.captureCurrentUserDataReadOnly().plan.strategia }));
+  const ojciec = wartosc => page.evaluate(v => {
+    const pole = document.getElementById('advFatherHeight');
+    pole.value = v;
+    for (const typ of ['input', 'change']) pole.dispatchEvent(new Event(typ, { bubbles: true }));
+  }, wartosc);
+  await ojciec('17');
+  await expect.poll(stabilizacja).toEqual({ zablokowana: true, zapis: 'stabilization' });
+  await expect.poll(() => pole(page)).toBe('reduction');
+  await ojciec('172');
+  await expect.poll(stabilizacja).toEqual({ zablokowana: false, zapis: 'stabilization' });
+  await expect.poll(() => pole(page)).toBe('stabilization');
 });

@@ -205,6 +205,7 @@ const Pp_STRATEGIA={reduceToggle:"reduction",stabilizationToggle:"stabilization"
 function Pp_strategia(){
   const pola=Object.keys(Pp_STRATEGIA).map(id=>document.getElementById(id));
   if(!pola.every(Boolean))return null;
+  if(window.__vildaStabilizationHeld===true)return "stabilization";
   return pola[0].checked===pola[1].checked?"":Pp_STRATEGIA[pola.find(pole=>pole.checked).id];
 }
 function Pp_zapiszWybranaDiete(stan){
