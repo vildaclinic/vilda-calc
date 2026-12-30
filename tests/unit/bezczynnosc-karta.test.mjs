@@ -9,7 +9,8 @@ import { wytnijFunkcje } from './sesja-zapisu-uprzaz.mjs';
 const source = fs.readFileSync(new URL('../../vilda_auth_ui.js', import.meta.url), 'utf8');
 const bridgeSource = fs.readFileSync(new URL('../../vilda_session_bridge.js', import.meta.url), 'utf8');
 const SESSION_RECORD = 'vilda-vault-session-v2';
-const MARKERS = ['vildaCurrentPatientId', 'vilda-save-ref-v1', 'vildaPrevSummaryPid', 'vildaPrevSummaryAnchor', 'vildaLoadChoiceV1', 'vildaDobAgeZapisV1'];
+const MARKERS = ['vildaCurrentPatientId', 'vilda-save-ref-v1', 'vildaPrevSummaryPid', 'vildaPrevSummaryAnchor', 'vildaLoadChoiceV1', 'vildaDobAgeZapisV1',
+  'vildaDobPomiaryV1', 'vildaDobBisfosfonianyV1', 'vildaDobPoprawkaWiekuV1'];
 const SESSIONS = ['vildaMainSessionV1', 'vildaClcrSessionV1', 'vildaSteroidsSessionV1', 'sharedUserData'];
 const KEPT = ['VildaGuestMode', 'vilda-vault-removed-v1'];
 // Znacznik pacjenta panelu HOMA-IR: opróżniany, nie usuwany (pusty nie pasuje do żadnego pacjenta).

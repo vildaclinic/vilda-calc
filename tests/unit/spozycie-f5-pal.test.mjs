@@ -213,7 +213,7 @@ describe('P-SPOZYCIE-F5-PAL • porównanie szkicu, zanim plan wypełni listę d
   const dane = zrodlo('vilda_data_import_export.js');
   const pola = { dietLevel: { id: 'dietLevel' } };
   const tenSam = (widoczny, sesja, f = id => pola[id] || null) => new Function('de', 'f',
-    `${wytnijFunkcje(dane, 'keptVisitFormFacts')}; ${wytnijFunkcje(dane, 'sameKeptVisitForm')}; return sameKeptVisitForm;`)(structuredClone, f)(widoczny, sesja, false);
+    `${wytnijFunkcje(dane, 'sameFormFacts')}; ${wytnijFunkcje(dane, 'keptVisitFormFacts')}; ${wytnijFunkcje(dane, 'sameKeptVisitForm')}; return sameKeptVisitForm;`)(structuredClone, f)(widoczny, sesja, false);
   const szkic = plan => ({ name: 'Fikcyjny Anonim', user: { sex: 'M', age: 13, ageMonths: 0, height: 168, weight: 76 },
     advanced: { data: { measurements: [] } }, intake: { pal: '1.8', history: null, estKcalPerDay: null },
     plan: { palFactor: 1.4, palWybrany: false, dietLevel: 'light', dietaWybrana: false, ...plan } });

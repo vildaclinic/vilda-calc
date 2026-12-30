@@ -343,6 +343,32 @@ describe('native startup of an unassigned visit with a populated form', () => {
     },
   );
 
+  // P-POWROT-SZKIC: the draft kept by Start can hold values of controls which only DocPro has.
+  it.each(['known only to DocPro', 'other value read here', 'other value of a control present here'])(
+    'the hidden Start writer confirms a draft with DocPro fields only where it has nothing of its own (%s)', async cause => {
+      const h = anonymousShell();
+      const shell = h.host.VildaShell, writer = shell.captureSessionWriter(h.win);
+      h.inputs.set('intakePal', { id: 'intakePal', value: '1.8', tagName: 'SELECT' });
+      const fromDocPro = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      expect([fromDocPro.doctor.isDoctor, fromDocPro.bisphos.indication]).toEqual([null, null]);
+      fromDocPro.doctor.isDoctor = true;
+      fromDocPro.bisphos.indication = 'oi';
+      fromDocPro.bisphos.doseNumber = 'first';
+      h.setSession(fromDocPro);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(h.visit);
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+      const stored = h.persistence.readMainSession();
+      expect(stored).toMatchObject({ visit: h.visit, doctor: { isDoctor: true }, bisphos: { indication: 'oi' } });
+      h.frame.hidden = true;
+      shell.captureSessionWriter = () => null;
+      shell.isSessionWriterCurrent = () => false;
+      if (cause === 'other value read here') h.win.__vildaPlanPalTouched = true;
+      if (cause.endsWith('present here')) h.inputs.set('bisphosIndication', { id: 'bisphosIndication', value: '', tagName: 'SELECT' });
+      expect(h.api.confirmedDraftSource(JSON.stringify(stored), 'fictional-account')).toBe(cause === 'known only to DocPro' ? writer : null);
+    },
+  );
+
   for (const route of ['start', 'docpro']) it.each(['same', 'no renal section', 'other key', 'other visit', 'other account',
     'other patient', 'other user data', 'other measurement', 'different result', 'different time', 'missing', 'read failed', 'replaced during read'])(
     'the hidden ' + route + ' writer must match both the original record and any separate renal session (%s)', async cause => {
@@ -434,6 +460,7 @@ describe('native startup of an unassigned visit with a populated form', () => {
     'own empty copy', 'own empty copy of an adult', 'copy with a result', 'copy with zero', 'copy of another person',
     'copy with another weight', 'copy with a selected formula', 'copy with a preserved value', 'copy with an extra field',
     'copy with an extra summary', 'withheld copy', 'own blank copy', 'blank copy with zero', 'blank copy with another weight', 'blank copy with another name', 'result in both the form and the copy',
+    'form without age', 'form with a result out of range', 'formula not available at this age', 'formula not restored although it has a result',
     'own blank copy restored at start', 'own blank copy restored at start, also in the draft',
     'blank copy restored at start with a preserved result', 'blank copy restored at start with another preserved name',
     'blank copy restored at start, another weight in the draft copy', 'blank copy restored at start, result in the draft copy'])(
@@ -456,11 +483,22 @@ describe('native startup of an unassigned visit with a populated form', () => {
       if (cause === 'measurement') h.inputs.get('height').value = '160';
       if (cause === 'person') h.inputs.get('name').value = 'Inna osoba';
       if (cause === 'specimen') renal.inputs.fullName = 'Inna osoba';
+      // An empty form says why nothing was calculated. A result out of range is still a result.
+      if (cause === 'form without age') renal.summary.clcr.push({ text: 'Wiek: podaj pełne lata i miesiące.', isOut: true });
+      if (cause === 'form with a result out of range') renal.summary.clcr.push({ text: 'ACR 45 mg/g', isOut: true });
       if (cause === 'extra result') renal.summary.clcr.push({ text: 'ACR', isOut: false });
       if (cause === 'confirmed result' || cause === 'different visit') {
         renal.inputs.Scr = '0.72';
         stored.clcr = clone(renal);
         stored.clcr.savedAtISO = '2026-11-04T09:11:10Z';
+      }
+      if (cause.startsWith('formula not')) {
+        renal.inputs.Scr = '0.72';
+        renal.inputs.formulaPicker = '';
+        stored.clcr = { ...clone(renal), selectedFormula: 'cg' };
+        stored.clcr.inputs.formulaPicker = 'cg';
+        stored.clcr.summary.clcr.push(cause.endsWith('age') ? { text: 'Nie obliczono: wzór jest dostępny od 18. roku życia.', isOut: true }
+          : { text: 'Cockcroft–Gault 90 ml/min', isOut: false });
       }
       // Klirens can store its own form before the main session is compared.
       const copy = { ...clone(renal), savedAtISO: '2026-11-04T10:21:10Z' };
@@ -503,12 +541,130 @@ describe('native startup of an unassigned visit with a populated form', () => {
       };
       h.setSession(stored);
       await h.finishBoot();
-      const accepted = ['child', 'adult', 'confirmed result', 'own empty copy', 'own empty copy of an adult', 'own blank copy',
+      const accepted = ['child', 'adult', 'confirmed result', 'form without age', 'formula not available at this age', 'own empty copy', 'own empty copy of an adult', 'own blank copy',
         'own blank copy restored at start', 'own blank copy restored at start, also in the draft'].includes(cause);
       expect(h.readVisit()).toEqual(accepted ? h.visit : null);
       expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
       expect(h.initialApply).not.toHaveBeenCalled();
       expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+    },
+  );
+
+  // P-POWROT-SZKIC: only what the doctor entered decides whose draft it is.
+  it.each(['own copy not shown yet', 'the same former value in both forms', 'another former value than in the draft', 'calculated results', 'day unknown to the page', 'former copy of this measurement', 'keys in another order',
+    'PAL and diet chosen elsewhere', 'result calculated without the unavailable formula', 'puberty assessment not read yet',
+    'other day', 'other weight', 'earlier measurement', 'former copy with a bone age', 'former copy with another height', 'other height of the mother',
+    'PAL chosen in the draft only, control on the page', 'PAL chosen on this page only', 'other creatinine under the unavailable formula',
+    'extra preserved result', 'preserved result missing here', 'cleared puberty assessment'])(
+    'a renal pane compares the entered data of the draft, not results calculated elsewhere (%s)', async cause => {
+      const h = anonymousShell();
+      const collected = { ...h.api.captureCurrentUserDataReadOnly() };
+      const months = collected.user.age * 12 + (collected.user.ageMonths || 0);
+      const row = { ageYears: months / 12, ageMonths: months, height: collected.user.height, weight: 45, boneAgeYears: null };
+      const stored = { ...clone(collected), visit: h.visit };
+      stored.user.dobISO = '2013-01-01';
+      stored.user.measuredAtISO = '2026-11-04';
+      stored.advanced.data = { measurements: [], midParentalHeight: 178.68, currentWeight: 45 };
+      if (cause === 'former copy of this measurement') stored.advanced.data.measurements = [row];
+      if (cause === 'former copy with a bone age') stored.advanced.data.measurements = [{ ...row, boneAgeYears: 11 }];
+      if (cause === 'earlier measurement') stored.advanced.data.measurements = [{ ...row, ageMonths: months - 12 }];
+      if (cause === 'keys in another order') stored.user = Object.fromEntries(Object.entries(stored.user).reverse());
+      if (cause === 'former copy with another height') stored.advanced.data.measurements = [{ ...row, height: row.height + 1 }];
+      if (cause === 'other weight') h.inputs.get('weight').value = '47';
+      // Klirens has no plan controls and collects both marks of a choice as false.
+      if (cause === 'PAL and diet chosen elsewhere') Object.assign(stored.plan, { palFactor: 1.8, palWybrany: true, dietLevel: 'intense', dietaWybrana: true });
+      if (cause.startsWith('PAL chosen in')) { stored.plan.palWybrany = true; h.inputs.set('palFactor', { id: 'palFactor', value: '', tagName: 'INPUT' }); }
+      if (cause.startsWith('PAL chosen on')) h.win.__vildaPlanPalTouched = true;
+      if (cause === 'puberty assessment not read yet' || cause === 'cleared puberty assessment') {
+        const owned = cause.startsWith('cleared');
+        stored.user.pubertyAssessment = { observations: { G: { stage: 3 } } };
+        h.win.VildaPubertyAssessmentState = { captureForUserReadOnly: () => ({ owned }), load: vi.fn(), restoreSessionIfUninitialized: () => false, mergeSession() {} };
+      }
+      if (cause === 'other height of the mother') stored.advanced.motherHeight = 151;
+      const renal = { version: 2, currentVersion: 'basic', selectedFormula: 'ckid_u25', preservedInputs: {},
+        inputs: { fullName: stored.name, weight: '46', height: '158', sex: 'M', Scr: '0.5' }, summary: { clcr: [] } };
+      if (cause === 'preserved result missing here') renal.preservedInputs = { S_Na: '140' };
+      // The chosen formula was left out of the visible form, both here and in the draft.
+      if (cause.includes('former value')) Object.assign(renal, { preservedInputs: { formulaPicker: 'cg' }, inputs: { ...renal.inputs, formulaPicker: '' } });
+      stored.clcr = { ...clone(renal), savedAtISO: '2026-11-04T10:21:11Z' };
+      if (cause === 'preserved result missing here') renal.preservedInputs = {};
+      if (cause === 'another former value than in the draft') renal.preservedInputs = { formulaPicker: 'egfr' };
+      if (cause === 'extra preserved result') renal.preservedInputs = { S_Na: '140' };
+      if (cause.endsWith('unavailable formula')) {
+        Object.assign(stored.clcr, { selectedFormula: 'cg', summary: { clcr: [{ text: 'Nie obliczono: wzór jest dostępny od 18. roku życia.', isOut: true }] } });
+        Object.assign(renal, { selectedFormula: '', summary: { clcr: [{ text: 'CKiD U25 121 ml/min/1,73 m²', isOut: false }] } });
+        if (cause.startsWith('other')) renal.inputs.Scr = '0.9';
+      }
+      let shown = cause === 'own copy not shown yet' ? { ...renal, selectedFormula: '', inputs: { ...renal.inputs, Scr: '' } } : renal;
+      h.win.VildaClcrSessionRuntime = { captureCurrentSessionReadOnly: () => clone(shown), restoreAutosavedSession: () => { shown = renal; } };
+      h.persistence.readClcrSession = () => clone(stored.clcr);
+      h.host.VildaShell.confirmsRenalDraft = (win, payload) => win === h.win && payload === JSON.stringify(stored);
+      h.win.VildaDobAge = { readMeasuredAtISO: () => cause === 'day unknown to the page' ? ''
+        : cause === 'other day' ? '2026-11-03' : '2026-11-04' };
+      h.inputs.set('clcrForm', {});
+      h.setSession(stored);
+      await h.finishBoot();
+      const accepted = ['calculated results', 'day unknown to the page', 'former copy of this measurement', 'keys in another order', 'PAL and diet chosen elsewhere',
+        'result calculated without the unavailable formula', 'puberty assessment not read yet', 'the same former value in both forms', 'own copy not shown yet'].includes(cause);
+      expect(h.readVisit()).toEqual(accepted ? h.visit : null);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      if (cause === 'other height of the mother') expect(h.persistence.readMainSession().advanced.motherHeight).toBe(151);
+      if (cause === 'PAL and diet chosen elsewhere') {
+        h.inputs.get('height').value = '159';
+        expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+        const saved = h.persistence.readMainSession();
+        expect([saved.visit.visitId, saved.visit.patientId, saved.user.height]).toEqual([h.visit.visitId, null, 159]);
+        expect(JSON.stringify(saved.plan)).toBe(JSON.stringify(stored.plan));
+      }
+    },
+  );
+
+  // The page does not know the day of a measurement it only continues.
+  it.each(['same measurement', 'other weight', 'other height', 'other visit'])(
+    'Klirens keeps the day of the draft only for the same measurement of the same visit (%s)', async cause => {
+      const h = anonymousShell();
+      const stored = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      stored.user.dobISO = '2013-01-01';
+      stored.user.measuredAtISO = '2026-11-04';
+      const renal = { version: 2, currentVersion: 'basic', selectedFormula: 'ckid_u25', preservedInputs: {}, inputs: { Scr: '0.5' }, summary: { clcr: [] } };
+      stored.clcr = { ...clone(renal), savedAtISO: '2026-11-04T10:21:11Z' };
+      h.win.VildaClcrSessionRuntime = { captureCurrentSessionReadOnly: () => clone(renal) };
+      h.persistence.readClcrSession = () => clone(stored.clcr);
+      h.host.VildaShell.confirmsRenalDraft = () => true;
+      h.inputs.set('clcrForm', {});
+      h.setSession(stored);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(h.visit);
+      if (cause === 'other weight') h.inputs.get('weight').value = '47';
+      if (cause === 'other height') h.inputs.get('height').value = '159';
+      if (cause === 'other visit') h.context.load({ visit: { ...h.visit, visitId: 'c1e2aea8-7e35-49be-b691-beda603793dc' } });
+      // A form with another visit does not replace this draft at all.
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(cause !== 'other visit');
+      if (cause === 'other visit') expect(h.persistence.readMainSession()).toEqual(stored);
+      else expect(h.persistence.readMainSession().user.measuredAtISO ?? null).toBe(cause === 'same measurement' ? '2026-11-04' : null);
+    },
+  );
+
+  // Klirens corrects the weight and stores the former copy of the measurement in the intake table.
+  it.each(['former weight', 'other height', 'other age', 'other property', 'no proof'])(
+    'Start takes only a copy of the same age and height for the former one (%s)', async cause => {
+      const h = anonymousShell();
+      const draft = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      const months = draft.user.age * 12 + (draft.user.ageMonths || 0);
+      const row = { ageMonths: months, ageYears: months / 12, height: draft.user.height, weight: draft.user.weight - 1 };
+      if (cause === 'other height') row.height += 1;
+      if (cause === 'other age') { row.ageMonths -= 12; row.ageYears -= 1; }
+      if (cause === 'other property') row.arrowComment = 'fikcyjny';
+      draft.intake.history = [row];
+      draft.intake.pal = '1.6';
+      draft.clcr = { version: 2, inputs: { Scr: '0.7' }, savedAtISO: '2026-10-31T11:30:00Z' };
+      h.inputs.set('intakePal', { id: 'intakePal', value: '1.6', tagName: 'SELECT' });
+      h.persistence.readClcrSession = () => clone(draft.clcr);
+      h.host.VildaShell.confirmsReturnDraft = (win, payload) => cause !== 'no proof' && win === h.win && payload === JSON.stringify(draft);
+      h.setSession(draft);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(cause === 'former weight' ? h.visit : null);
+      expect(h.persistence.readMainSession()).toEqual(draft);
     },
   );
 

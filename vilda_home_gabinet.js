@@ -1023,7 +1023,7 @@
       status.textContent = error?.message || 'Nie udało się wczytać pomiarów. Sprawdź aktualność zapisu wizyty.';
     }
   }
-  // P-PRO-HISTORY „Odzyskanie pomiarów z wcześniejszej wizyty” (EDM pkt 47). Reading a chart only finds the difference.
+  // P-PRO-HISTORY „Odzyskanie pomiarów z wcześniejszej wizyty” (EDM pkt 51). Reading a chart only finds the difference.
   // The clinician reads the source visit, selects the measurements and confirms them. An open visit is never changed.
   // The list belongs to one opening of the chart (`sequence`). The next opening reads it again: an earlier visit can
   // change without a new revision of the displayed one. It never outlives a lock or another account.
@@ -1099,6 +1099,9 @@
     });
     total();
     let writing = false, rejected = false;
+    // P-WYLOGUJ-PYTANIE: „Wyloguj się” pyta o zmienione zaznaczenia i o zapis w toku, a nie o samo otwarte okno.
+    const offered = [...picked];
+    dialog.vildaUnsaved = () => writing || picked.size !== offered.length || offered.some(choice => !picked.has(choice));
     const inScreen = capturePatientScreen(id);
     const visible = () => dialog.open && missingGrowth.key === key && inScreen() && owns(id) && !selecting && !historyView &&
       w.VildaHomeEncounter.state(id).mode === 'browse' && !w.VildaHomeEncounter.state(id).busy;

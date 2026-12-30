@@ -74,8 +74,8 @@ test('nowa wizyta wraca po odświeżeniu, a przy zapisie okno pyta o pomiar zmie
     await odswiez(page, id);
     expect(await stan(page, id)).toMatchObject({ mode: 'new', visitId, revision: null, requiresLatest: false });
     await expect(page.locator('#vildaDymek')).toHaveText('Po otwarciu nowej wizyty zmieniono wcześniejsze dane tego pacjenta, na przykład ' +
-      'w innym oknie albo na innym urządzeniu. Nowa wizyta nie jest jeszcze zapisana. Jeśli jej zapis cofnąłby zmieniony pomiar, ' +
-      'aplikacja zapyta, którą wersję zachować. O inne zmienione dane, na przykład punkty leczenia GH, nie zapyta.');
+      'w innym oknie albo na innym urządzeniu. Nowa wizyta nie jest jeszcze zapisana. Jeśli jej zapis cofnąłby zmieniony pomiar ' +
+      'albo punkt leczenia, aplikacja zapyta, którą wersję zachować. O inne zmienione dane nie zapyta.');
   }
   await page.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true }).click();
   await expect(page.locator('#weight')).toBeVisible();

@@ -269,8 +269,13 @@ describe('Wybór źródła historii wzrastania', () => {
     const rows=[{ageMonths:133,height:142,weight:38,dateISO:'2026-09-11',uid:'fictional-measurement'}];
     loadBrowserScript('vilda_advanced_growth.js',win);
     const calculate=vi.fn();
-    win.VildaAdvancedGrowth.calculateGrowthAdvanced({global:win,resultsEl:results,
+    // P-STRATEGIA-DOMYSLNA: plan diety traci dawne tempo od razu, a ta sama niepełna historia nie zamawia następnego przeliczenia.
+    win.debouncedUpdate=vi.fn();
+    const oblicz=()=>win.VildaAdvancedGrowth.calculateGrowthAdvanced({global:win,resultsEl:results,
       collectAdvancedMeasurements:()=>rows,getAgeDecimal:()=>11,velocityCmPerYear:calculate});
+    oblicz();
+    oblicz();
+    expect(win.debouncedUpdate).toHaveBeenCalledTimes(1);
     expect(calculate).not.toHaveBeenCalled();
     expect(win.advancedGrowthData).toEqual({measurements:rows,historyPending:true});
     expect(win.advancedGrowthTrajectory).toBeNull();

@@ -187,12 +187,13 @@ describe('małe dziecko: treść komunikatu zgadza się z danymi', () => {
 
 describe('od 6. urodzin bez zmian', () => {
   it.each([
-    ['12 lat 10 mies., 42 → 36 kg w 4 mies.', [154, 153, 36], [[150, 152, 42]], 'F', 1.6, 1280],
-    ['8 lat, 27,6 → 26,6 kg w miesiąc', [96, 130.5, 26.6], [[95, 130, 27.6]], 'M', 1.6, 1290],
-  ])('%s', (_, teraz, historia, plec, pal, kcal) => {
+    ['12 lat 10 mies., 42 → 36 kg w 4 mies.', [154, 153, 36], [[150, 152, 42]], 'F', 1.6, 1280, '14,3% w 4 miesiące'],
+    ['8 lat, 27,6 → 26,6 kg w miesiąc', [96, 130.5, 26.6], [[95, 130, 27.6]], 'M', 1.6, 1290, '3,6% w 1 miesiąc'],
+  ])('%s', (_, teraz, historia, plec, pal, kcal, spadek) => {
     const k = karta(teraz, historia, plec, pal);
     expect(k).toMatchObject({ klasa: CZERWONE, korekta: 0.85, rozwinieta: true });
     expect(k.kcal).toBe(kcal);
-    expect(k.tekst).toMatch(/Wykryto ryzyko zaburzeń odżywiania .*−15%.*≥ 20% w 6 mies/);
+    expect(k.tekst).toMatch(/Wykryto ryzyko zaburzeń odżywiania .*−15%.*Szybka utrata masy: /);
+    expect(k.tekst).toContain(`Szybka utrata masy: ${spadek}.`);
   });
 });

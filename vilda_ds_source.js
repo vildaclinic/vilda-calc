@@ -114,6 +114,21 @@
       ? zRekordu(kartoteka) || !!diagnosisCode(wizyta) : usesZemel(wizyta));
   }
 
+  /* P-KARTA-POPULACJA: skąd ta strona bierze zaznaczenie zespołu Downa: 'wizyta' (Gabinet i DocPro w PRO) albo 'kartoteka'.
+   * Wynik policzony przy jednym źródle nie jest ważny przy drugim (klucz pamięci w vilda_patients_list.js). */
+  function zrodloZaznaczenia() {
+    return visitSource() ? 'wizyta' : 'kartoteka';
+  }
+
+  /* P-KARTA-POPULACJA: ta sama reguła dla czytających z listy pacjentów samą najnowszą wizytę (Baza pacjentów, eksport
+   * zbiorczy walidacji prognoz). Cały rekord czytamy tylko wtedy, gdy rozstrzyga kartoteka. Null — nie ma czego rozstrzygać. */
+  async function populacjaZSejfu(vault, patientId, wizyta) {
+    if (!wizyta || typeof wizyta !== 'object') return null;
+    if (visitSource() || diagnosisCode(wizyta)) return populacjaKarty(null, wizyta);
+    var rec = await vault.getPatient(patientId);
+    return rec ? populacjaKarty(rec, wizyta) : null;
+  }
+
   /* Pierwszeństwo źródeł. `maRekord` mówi, czy w ogóle jest wczytany pacjent; bez rekordu
    * nie ma rozpoznania, a stan interfejsu nigdy go nie zastępuje (P-DS-4).
    */
@@ -407,6 +422,8 @@
     diagnosisCode: diagnosisCode,
     usesZemel: usesZemel,
     populacjaKarty: populacjaKarty,
+    populacjaZSejfu: populacjaZSejfu,
+    zrodloZaznaczenia: zrodloZaznaczenia,
     applyDiagnosisToVisit: applyDiagnosisToVisit,
     carryVisitReference: carryVisitReference,
     draftChanged: draftChanged,

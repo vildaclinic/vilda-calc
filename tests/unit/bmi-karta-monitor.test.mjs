@@ -93,8 +93,8 @@ describe('Kafelki, dymek siatki i oś czasu Karty — strażnicy źródła i kol
   const karta = zrodlo('vilda_auth_ui.js');
   it('kafelek BMI: jeden ocen() (wiek pomiaru, źródło preferowane), kolor z kategorii, „kg/m²"; Cole z cole()', () => {
     // P-WIEK-POMIARU (2026-10-13): wiek pomiaru = dokładny z dnia pomiaru (Gw0), a bez niego pełne miesiące rekordu (I).
-    expect(karta).toContain('Tb.ocen({bmi:$,plec:it,wiekMies:Gw0!=null?Gw0:I,zrodlo:h})');
-    expect(karta).toContain('Tb.cole({bmi:$,plec:it,wiekMies:Gw0!=null?Gw0:I,zrodlo:h})');
+    expect(karta).toContain('Tb.ocen({bmi:$,plec:it,wiekMies:Gw0!=null?Gw0:I,zrodlo:h,populacja:KartaPopulacja})');
+    expect(karta).toContain('Tb.cole({bmi:$,plec:it,wiekMies:Gw0!=null?Gw0:I,zrodlo:h,populacja:KartaPopulacja})');
     expect(karta).toContain('var Pe=Tb&&!tt?Bk:Y("bmi",$,yt)');
     expect(karta).toContain('At.push(HomePatientMetrics.bmi=xt("BMI",St($)+" kg/m\\xB2",Xt,Pe,zt))');
     expect(karta).toContain('var de=Tb&&!tt?Ck:Y("cole",f,null)');
@@ -128,8 +128,8 @@ describe('Kafelki, dymek siatki i oś czasu Karty — strażnicy źródła i kol
     expect(podpowiedz({ weight: null, height: null, bmi: 28.1 })).toMatch(NISKA);
   });
   it('dymek siatki i tryb porównania: BMI z silnika przed własnym wzorem LMS; toneCent BMI z kategorii', () => {
-    expect(karta).toContain('i.VildaBmi.policz({bmi:val,plec:sc.sex,wiekMies:age,zrodlo:i.bmiSource})');
-    expect(karta).toContain('var _b=i.VildaBmi.policz({bmi:_v,plec:_g,wiekMies:_a,zrodlo:_s||"OLAF"})');
+    expect(karta).toContain('i.VildaBmi.policz({bmi:val,plec:sc.sex,wiekMies:age,zrodlo:i.bmiSource,populacja:sc.populacja})');
+    expect(karta).toContain('var _b=i.VildaBmi.policz({bmi:_v,plec:_g,wiekMies:_a,zrodlo:_s||"OLAF",populacja:Kp})');
     expect(karta).toContain('Tb.kategoriaDziecko(c,null,null).kolor');
     expect(karta, 'oś czasu sejfu z jednostką').toContain('T.fmtBmi(Number(v))+" kg/m\\xB2"');
   });

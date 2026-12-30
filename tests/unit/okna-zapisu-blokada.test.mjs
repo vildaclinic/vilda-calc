@@ -15,7 +15,7 @@
 //
 // Funkcje UI są wycinane z prawdziwego vilda_auth_ui.js po kotwicach tekstowych (e, Gr4, Gz0, Gz1, Gz3, Gz2, Gh2,
 // Bsc9, Ga1, Ga2, Gh3, ekrany ss „Dodaj pacjenta”, ds „Dodaj do bazy” i zi „Importuj pacjentów” oraz — gdy jest w pliku
-// — blok Gs_*: deklaracja rejestru, Gs_zwiaz, Gs_przyBlokadzie); conflictLines (opis pomiarów w oknie), Ot (dziennik
+// — blok Gs_*: deklaracja rejestru, Gs_zwiaz, Gs_przyBlokadzie, Gs_pytanieZapisu); conflictLines (opis pomiarów w oknie), Ot (dziennik
 // błędów) i przejścia między ekranami (montowanie ekranu, otwarcie karty, lista pacjentów, wskaźnik pracy) to atrapy.
 // Dokument z tests/support/atrapa-dom-lekka.mjs. U1–U4 i U6–U9:
 // prawdziwe vilda_crypto.js, vilda_retention.js i vilda_vault.js na wspólnej uprzęży ./sesja-zapisu-uprzaz.mjs (konto
@@ -57,6 +57,7 @@
 //       listy kart A) — bez okna duplikatu i bez zapisu z formularza, w B 0 kart, przycisk odblokowany.
 //   U12 Gz2 bez sejfu w UI — zamknięte od razu („anuluj”); atrapa sejfu bez isUnlocked — okno otwarte i w rejestrze,
 //       blokada je zamyka.
+//   U13 P-PYTANIE-ZAKLADKA: przejście do innej zakładki powłoki (ukrycie ramki) przy Gz2 i Gh2 znaczy „Anuluj zapis”.
 //   K6, K7, K9 kontrole w jednej sesji: „Utwórz nowego” zapisuje kartę w A („Dodaj pacjenta”) i przenosi osobę do bazy
 //       („Dodaj do bazy”); import bez blokady — trzy karty w A i podsumowanie.
 //   K10 kontrola: wyszukanie imienników kończy się błędem w tej samej sesji — zapis z formularza jak dotąd, rejestr
@@ -73,10 +74,10 @@ afterEach(() => sprzatnij());
 const PLIK_UI = 'vilda_auth_ui.js';
 const KOTWICE = [
   'function e(t,a,n){', 'function Gr4(t){', 'function Gz1(t){', 'function Gz0(t){', 'function Gz3(t){',
-  'function Gz2(t){', 'function Gh2(t){', 'function Bsc9(t){', 'function Ga1(Sa,Sb){', 'function Ga2(Sa,Sb,Sc){',
+  'function Gz2(t){', 'function conflictList(item) {', 'function Gh2(t){', 'function Bsc9(t){', 'function Ga1(Sa,Sb){', 'function Ga2(Sa,Sb,Sc){',
   'function Gh3(){',
 ];
-const KOTWICE_GS = ['function Gs_zwiaz(){', 'function Gs_przyBlokadzie(zamknij){'];
+const KOTWICE_GS = ['function Gs_zwiaz(){', 'function Gs_przyBlokadzie(zamknij){', 'function Gs_pytanieZapisu(anuluj){'];
 const DEKLARACJA_GS = /^var Gs_otwarte=[^;\n]*;/m;
 
 // Funkcja zaczynająca się od kotwicy (kotwica dokładnie raz w pliku); domknięcie — wytnijFunkcje z uprzęży.
@@ -704,6 +705,91 @@ describe('P-SESJA-ZAPISU: okno „Ten pacjent może już być w bazie” zamyka 
     oknoZamkniete(doc, 'Gz2');
     await kolejnaTura();
     expect(stan).toEqual({ rozstrzygnieta: true, wartosc: { akcja: 'anuluj' }, blad: undefined });
+  });
+
+  describe('U13 (P-PYTANIE-ZAKLADKA): pytanie zapisu w zakładce powłoki', () => {
+    const pytania = [
+      ['Gz2', (ui) => ui.Gz2({ name: 'Testowy Jan', dobISO: null, candidates: [{ patientId: 'karta-1', name: 'Testowy Jan', sex: 'M', snapshotCount: 1 }] }), { akcja: 'anuluj' }],
+      ['Gh2', (ui) => ui.Gh2({ foreign: [{ rodzaj: 'dopisany' }], headSavedAtISO: '2026-10-29T08:00:00.000Z' }), 'anuluj'],
+    ];
+    // Ramka panelu: zmiana atrybutu hidden powiadamia obserwatora tak jak w przeglądarce.
+    function zakladka({ hidden = false, klasa = 'app-pane', odblokowany = true } = {}) {
+      const obserwatorzy = new Set();
+      const frameElement = { hidden, classList: { contains: (k) => k === klasa } };
+      class MutationObserver {
+        constructor(fn) { this.fn = fn; }
+        observe(cel, opcje) { expect(cel).toBe(frameElement); expect(opcje.attributeFilter).toEqual(['hidden']); obserwatorzy.add(this); }
+        disconnect() { obserwatorzy.delete(this); }
+      }
+      const doc = dokumentUi();
+      const sejf = atrapaSejfu({ odblokowany });
+      const ui = oknaUi({ document: doc, frameElement, MutationObserver }, sejf);
+      return { doc, ui, sejf, obserwatorzy, ukryj(...stany) {
+        const zmiany = stany.filter((stan) => { const inny = stan !== frameElement.hidden; frameElement.hidden = stan; return inny; });
+        if (zmiany.length) for (const o of [...obserwatorzy]) o.fn(zmiany);
+      } };
+    }
+
+    it.each(pytania)('%s: przejście do innej zakładki zamyka okno i rozstrzyga „anuluj”', async (_nazwa, otworz, oczek) => {
+      const { doc, ui, obserwatorzy, ukryj } = zakladka();
+      const stan = sledz(otworz(ui));
+      ukryj(false);
+      await kolejnaTura();
+      expect(stan.rozstrzygnieta, 'widoczna zakładka: okno czeka').toBe(false);
+      expect(nakladki(doc)).toBe(1);
+      ukryj(true);
+      expect(nakladki(doc)).toBe(0);
+      expect(klasaModala(doc)).toBe(false);
+      expect([ui.rejestr(), obserwatorzy.size]).toEqual([0, 0]);
+      await kolejnaTura();
+      expect(stan).toEqual({ rozstrzygnieta: true, wartosc: oczek, blad: undefined });
+    });
+
+    it('wyjście i powrót w jednym kroku też anuluje', async () => {
+      const { doc, ui, ukryj } = zakladka();
+      const odpowiedz = pytania[1][1](ui);
+      ukryj(true, false);
+      expect(await odpowiedz).toBe('anuluj');
+      expect(nakladki(doc)).toBe(0);
+    });
+
+    it.each(pytania)('%s: otwarte w zakładce już ukrytej kończy się od razu', async (_nazwa, otworz, oczek) => {
+      const { doc, ui, obserwatorzy } = zakladka({ hidden: true });
+      const stan = sledz(otworz(ui));
+      expect([nakladki(doc), klasaModala(doc), ui.rejestr(), obserwatorzy.size]).toEqual([0, false, 0, 0]);
+      await kolejnaTura();
+      expect(stan.wartosc).toEqual(oczek);
+    });
+
+    it.each(pytania)('%s: blokada sejfu zamyka okno i odłącza obserwatora, także gdy sejf był zablokowany wcześniej', async (_nazwa, otworz, oczek) => {
+      const { doc, ui, sejf, obserwatorzy } = zakladka();
+      const stan = sledz(otworz(ui));
+      expect(obserwatorzy.size).toBe(1);
+      sejf.lock('idle');
+      expect([nakladki(doc), ui.rejestr(), obserwatorzy.size]).toEqual([0, 0, 0]);
+      await kolejnaTura();
+      expect(stan.wartosc).toEqual(oczek);
+      const zablokowana = zakladka({ odblokowany: false });
+      expect(await otworz(zablokowana.ui)).toEqual(oczek);
+      expect([nakladki(zablokowana.doc), zablokowana.obserwatorzy.size]).toEqual([0, 0]);
+    });
+
+    it('odpowiedź lekarza odłącza obserwatora; późniejsza zmiana zakładki nic nie zmienia', async () => {
+      const { doc, ui, obserwatorzy, ukryj } = zakladka();
+      const odpowiedz = pytania[1][1](ui);
+      expect(obserwatorzy.size).toBe(1);
+      przyciski(doc, /Przyjmij dane z bazy/)[0].click();
+      expect(await odpowiedz).toBe('scal');
+      expect(obserwatorzy.size).toBe(0);
+      ukryj(true);
+    });
+
+    it('ramka spoza powłoki nie jest zakładką: okno czeka', async () => {
+      const { doc, ui, obserwatorzy } = zakladka({ hidden: true, klasa: 'inna' });
+      const stan = sledz(pytania[1][1](ui));
+      await kolejnaTura();
+      expect([nakladki(doc), stan.rozstrzygnieta, obserwatorzy.size]).toEqual([1, false, 0]);
+    });
   });
 
   it.each(Object.keys(EKRANY_DUPLIKATU))('U10: „%s” — „Anuluj” zamyka okno duplikatu i wypisuje je z rejestru; blokada niczego już nie zamyka', async (ekran) => {

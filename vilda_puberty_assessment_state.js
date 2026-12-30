@@ -4,6 +4,8 @@
  * The full main-session payload already links Start and DocPro; no new storage.
  * P-POKWITANIE-WIZYTA: an axis examined in this visit follows the visit's final
  * age and date (anchorToVisit); historical axes are never redated.
+ * P-WIEK-PO-ZMIANIE-DATY: a new date of birth can move the age of a historical
+ * axis on its own day (recalculateHistoricalAges). Its day and stage stay.
  */
 (function (w) {
   'use strict';
@@ -117,6 +119,26 @@
       if (observation.observedAtISO !== date) { observation.observedAtISO = date; changed = true; }
     });
     return changed;
+  }
+
+  // `ageFor(axis, observation)` gives the age in months under the new date of birth. Axes examined in this visit are
+  // skipped: anchorToVisit gives them the age of the visit. The window that mirrors another one does not save.
+  function recalculateHistoricalAges(ageFor) {
+    if (!state || !eligible() || !state.present ||
+        w.VildaPubertyAssessment.readUser({ pubertyAssessment: state.raw }).status !== 'ready') return false;
+    var changed = false;
+    ['G', 'Th', 'P'].forEach(function (axis) {
+      var observation = state.raw.observations[axis];
+      if (!observation || state.visit && state.visit.currentAxes.indexOf(axis) >= 0 && observation.source === 'clinician-entry') return;
+      var age = ageFor(axis, clone(observation));
+      if (age === observation.ageMonths) return;
+      observation.ageMonths = age;
+      changed = true;
+    });
+    if (!changed) return false;
+    notify('visit-change');
+    if (!w.__vildaLustroWpis) scheduleSave();
+    return true;
   }
 
   function matchingReference(a, b) {
@@ -717,6 +739,6 @@
     hasFormData: function () { return !!(state && state.present); },
     capture: capture, captureForUserReadOnly: captureForUserReadOnly, applyToUser: applyToUser, clear: clear, mergeSession: mergeSession,
     read: read, readReadOnly: readReadOnly, subscribe: subscribe, editObservation: editObservation, editObservationToSession: editObservationToSession, editObservations: editObservations, markFactsEdited: markFactsEdited, canEdit: canEdit, visitContext: visitContext,
-    getActivityRevision: getActivityRevision,
+    getActivityRevision: getActivityRevision, recalculateHistoricalAges: recalculateHistoricalAges,
     restoreSessionIfUninitialized: restoreSessionIfUninitialized });
 })(typeof window !== 'undefined' ? window : globalThis);

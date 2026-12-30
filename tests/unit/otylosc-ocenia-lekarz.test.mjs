@@ -38,9 +38,9 @@ function srodowisko(nad, zRozpoznaniami = true) {
 const Z_SILNIKIEM = srodowisko({ VildaBmi: oknoZSilnikiem().VildaBmi }), INNA_STRONA = srodowisko({ VildaBmi: oknoZSilnikiem().VildaBmi }, false); // Terminarz, Notatki, Ustawienia: bez vilda_ds_source.js
 const tekst = (el) => (el ? el.textContent : null);
 
-function karta(punkty, { plec = 'F', Kl = Z_SILNIKIEM } = {}) {
+function karta(punkty, { plec = 'F', Kl = Z_SILNIKIEM, populacja = Kl === INNA_STRONA ? null : 'OGOLNA' } = {}) { // populacja: Ob_populacja Karty; null bez vilda_ds_source.js
   bledy.length = 0;
-  const r = Kl({ patientId: 'pacjent-fikcyjny', rekord: { obesityTherapyPoints: punkty }, plec, zaawansowane: {}, siatka: null, notatki: [], user: {}, zakladka: '<span></span>', dzis: punkty[punkty.length - 1].dateISO });
+  const r = Kl({ patientId: 'pacjent-fikcyjny', populacja, rekord: { obesityTherapyPoints: punkty }, plec, zaawansowane: {}, siatka: null, notatki: [], user: {}, zakladka: '<span></span>', dzis: punkty[punkty.length - 1].dateISO });
   expect(bledy, 'Karta nie zgłasza błędów rysunku').toEqual([]);
   const pole = r.tresc.querySelector('.vilda-oba-verdict');
   return {
