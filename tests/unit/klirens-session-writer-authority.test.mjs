@@ -142,6 +142,7 @@ describe('Klirens — leaving the page before the draft is restored', () => {
 
   it.each(['pagehide', 'beforeunload'])('does not store an untouched form on %s, and stores it once restored', event => {
     const h = runtime();
+    h.window.VildaPersistence.readClcrSession = () => ({ inputs: { U_Alb: '45' } });
     waiting(h.window);
     h.controls.U_Alb.value = '';
     h.window.dispatch(event);

@@ -3574,7 +3574,8 @@ let formEdited = false;
 function formAwaitsRestore() {
   try {
     const state = window.VildaDataImportExport?.getInitialMainSessionRestoreState;
-    return !formEdited && typeof state === "function" && state() === null;
+    return !formEdited && typeof state === "function" && state() === null
+      && y().readClcrSession({ fieldsOnly: true }) !== null;
   } catch { return false; }
 }
 function f(e, queuedOwner) {
