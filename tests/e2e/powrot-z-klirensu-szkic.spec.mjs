@@ -247,6 +247,8 @@ async function dwaRazyF5(page, ms) {
 }
 for (const [nazwa, procesor, przerwy] of [['zwykły komputer', 1, [0, 0.5, 1, 20, 60, 120]], ['wolny komputer', 4, [0, 60, 150, 300]]])
   test(`dwa szybkie F5 w „Klirensie” zachowują kreatyninę, wzór i powrót: ${nazwa}`, async ({ page }) => {
+    // Kilka odświeżeń z rzędu przy zwolnionym procesorze trwa dłużej niż pozostałe przypadki.
+    test.setTimeout(300_000);
     await osobaNaStarcie(page, DOROSLY);
     await badanie(await przejdz(page, 'klirens'), 'egfr', '0.8');
     const przed = await szkic(page);
