@@ -10,7 +10,7 @@
   const plurals = new Intl.PluralRules('pl');
   const savedTime = new Intl.DateTimeFormat('pl-PL', {timeZone: 'Europe/Warsaw', day: '2-digit',
     month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'});
-  let card, title, visitInterval, visitSources, stateText, metrics, velocity, fallback, expand, retry;
+  let card, title, visitInterval, visitSources, birthDateNotice, stateText, metrics, velocity, fallback, expand, retry;
   let picker, recordSelect, difference;
   let dialog, detailInterval, historyHandle, scope, earlierId, shown, renderFrame = 0;
   let switcher, previousButton, latestButton, otherButton, chooser, chooserHistory, chooserOpener;
@@ -179,13 +179,24 @@
   }
   async function read(owner) {
     try {
-      const rows = await owner.vault.getPatientVisits(owner.patientId);
+      // P-WIEK-PO-ZMIANIE-DATY: the chart's date of birth decides about the ages, so nothing is shown before it.
+      // Without it the comparison stays complete, with the ages as recorded.
+      const [rows, birthDate] = await Promise.all([owner.vault.getPatientVisits(owner.patientId), readBirthDate(owner)]);
       if (!matches(owner, active())) return;
-      owner.rows = rows;
+      Object.assign(owner, {rows, birthDate});
       schedule();
     } catch (_) {
       if (matches(owner, active())) status('Nie udało się odczytać poprzednich wizyt.', true);
     }
+  }
+  async function readBirthDate(owner) {
+    try { return (await owner.vault.getPatient(owner.patientId))?.profile?.data?.user?.dobISO || null; } catch (_) { return null; }
+  }
+  function birthDateNotes(pair) {
+    return pair.birthDates.map(item => w.VildaDobAge.comparisonBirthDateNote(item.savedDobISO, item.dobISO, item));
+  }
+  function birthDateText(notes) {
+    return notes.flatMap(note => [node('strong', '', note.title + '. '), note.text + ' ']);
   }
   function clearComparison() {
     closeChooser(false);
@@ -193,6 +204,7 @@
     title.textContent = defaultTitle;
     visitInterval.textContent = '';
     visitSources.replaceChildren();
+    birthDateNotice.replaceChildren();
     metrics.replaceChildren();
     metrics.classList.remove('vcomp-compact');
     picker.hidden = true;
@@ -395,7 +407,14 @@
     renderSources(sources, pair, mode);
     detailInterval.textContent = intervalLabel(pair, result);
     const content = d.createDocumentFragment();
-    content.append(sources, comparisonTable(result.rows, pair.manualReference && mode, pair.measurement));
+    const birthDates = birthDateNotes(pair);
+    content.append(sources);
+    if (birthDates.length) {
+      const note = node('p', 'vcomp-birth-date');
+      note.append(...birthDateText(birthDates));
+      content.append(note);
+    }
+    content.append(comparisonTable(result.rows, pair.manualReference && mode, pair.measurement));
     if (!pair.manualReference) content.append(...result.rows.map(detailMetric).filter(Boolean));
     const notes = node('div', 'vcomp-context');
     if (result.velocity?.text) {
@@ -611,7 +630,8 @@
     const changedBaseline = !pair.measurement && !manualReference && reference?.visitId !== previous?.visitId;
     const sourceDates = [reference, current].map(row => [dates.clinicalDate(row), dates.measurementDate(row)]);
     const earlierDay = earlierMeasured && dates.measurementDate(earlierMeasured);
-    const signature = JSON.stringify([sourceDates, pair.elapsedDays, mode, result, current.visitId, previous?.visitId, reference?.visitId,
+    const birthDates = birthDateNotes(pair);
+    const signature = JSON.stringify([birthDates, sourceDates, pair.elapsedDays, mode, result, current.visitId, previous?.visitId, reference?.visitId,
       earlierMeasured?.visitId, earlierDay, earlierMeasured && visitDay(earlierMeasured),
       pair.hasCurrentMeasurements, pair.hasReferenceMeasurements, !!manualReference, pair.undatedCount, pair.undatedMeasuredCount,
       pair.manualCandidates.map(row => [row.visitId, row.snapshotId, row.rev]),
@@ -630,6 +650,7 @@
     visitInterval.textContent = intervalLabel(pair, result);
     if (visitInterval.textContent) visitInterval.prepend(icon('Clock', 15));
     renderSources(visitSources, pair, mode);
+    birthDateNotice.replaceChildren(...birthDateText(birthDates));
     let message = '';
     if (pair.measurement) {
       if (!result.rows.length) message = 'Brak wspólnych parametrów w tych pomiarach.';
@@ -695,13 +716,13 @@
     if (!scope.rows) return;
     try {
       const draft = now.encounter.mode !== 'browse' ? w.VildaDataImportExport.captureCurrentUserDataReadOnly() : null;
-      let pair = dates.select(now.patientId, scope.rows, now.encounter, draft, earlierId, scope.manualVisit, scope.choice);
+      let pair = dates.select(now.patientId, scope.rows, now.encounter, draft, earlierId, scope.manualVisit, scope.choice, scope.birthDate);
       if (scope.choice && (pair.measurementMissing || scope.latest && pair.latestMeasurement?.id !== scope.choice)) {
         scope.choice = null;
         scope.latest = false;
         scope.missing = true;
         closeDetails(false);
-        pair = dates.select(now.patientId, scope.rows, now.encounter, draft);
+        pair = dates.select(now.patientId, scope.rows, now.encounter, draft, null, null, null, scope.birthDate);
       }
       if (scope.manualVisit && !pair.manualReference) {
         scope.manualVisit = null;
@@ -728,6 +749,7 @@
     title.setAttribute('aria-live', 'polite');
     visitInterval = node('p', 'vcomp-interval');
     visitSources = node('dl', 'vcomp-sources');
+    birthDateNotice = node('p', 'vcomp-birth-date');
     createSwitcher();
     expand = button('Szczegóły porównania', 'vhomeVisitComparisonDetails', openDetails);
     expand.append(icon('ChevronRight', 15));
@@ -765,7 +787,7 @@
     retry.hidden = fallback.hidden = true;
     const actions = node('div', 'vcomp-actions');
     actions.append(velocity, fallback, retry, expand);
-    card.append(header, switcher, visitSources, stateText, picker, difference, metrics, actions);
+    card.append(header, switcher, visitSources, birthDateNotice, stateText, picker, difference, metrics, actions);
     form.after(card);
     const host = form.closest('.container')?.parentElement;
     if (host) new w.MutationObserver(schedule).observe(host, {attributes: true, attributeFilter: ['data-vhome-screen']});

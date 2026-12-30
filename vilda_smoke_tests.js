@@ -101,7 +101,7 @@
     'vilda_macro_practice.js?v=3',
     'vilda_data_import_export.js?v=199',
     'vilda_baseline_pacjenta.js?v=9',
-    'vilda_dob_age.js?v=21',
+    'vilda_dob_age.js?v=22',
     'vilda_food_summary.js?v=3',
     'vilda_estimated_intake.js?v=6',
     'vilda_update_prep.js?v=102',

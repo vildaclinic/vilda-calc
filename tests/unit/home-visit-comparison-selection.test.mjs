@@ -146,3 +146,37 @@ describe('Visit comparison uses canonical visits and explicit clinical dates', (
       current: null, undatedCount: 0, undatedMeasuredCount: 0, manualCandidates: [], manualReference: null});
   });
 });
+
+describe('P-WIEK-PO-ZMIANIE-DATY — pomiar wizyty zapisanej z inną datą urodzenia', () => {
+  const okno = {__VILDA_HOME_GABINET_PREVIEW__: true};
+  for (const plik of ['vilda_dob_age.js', 'vilda_vault.js', 'vilda_tempo_wzrastania.js', 'vilda_home_visit_projection.js',
+    'vilda_home_visit_comparison_model.js', 'vilda_home_comparison_clinical.js']) loadBrowserScript(plik, okno);
+  function wybor(kopia = {}, nowaData = '2014-06-15') {
+    const uid = 'm-visit-wczesniej';
+    const saved = row('wczesniej', '2025-12-15', {sex: 'M', dobISO: '2015-06-15', age: 10, ageMonths: 6, height: 140, weight: 40, measuredAtISO: '2025-12-15'});
+    const before = JSON.stringify(saved);
+    const draft = {visit: {patientId: 'a', visitId: 'nowa', clinicalDateISO: '2026-12-21', origin: 'explicit'}, clinical: {},
+      user: {sex: 'M', dobISO: nowaData, age: 12, ageMonths: 6, height: 146, weight: 46, measuredAtISO: '2026-12-21'},
+      advanced: {data: {measurements: [{uid, ageMonths: 138, height: 140, weight: 40, dateISO: '2025-12-15', ...kopia}]}}};
+    const pair = okno.VildaHomeVisitComparisonModel.select('a', [saved],
+      {mode: 'new', visitId: 'nowa', date: '2026-12-21', snapshotId: null, revision: null}, draft, null, null, 'latest');
+    expect(JSON.stringify(saved)).toBe(before);
+    return pair;
+  }
+  it('wizyta i jej kopia z wiekiem według nowej daty to jeden, ostatni pomiar', () => {
+    const pair = wybor();
+    expect(pair.measurements).toHaveLength(1);
+    expect(pair.latestMeasurement).toMatchObject({ageMonths: 138, dateISO: '2025-12-15', conflict: false});
+    expect(pair.reference.payload.user).toMatchObject({dobISO: '2014-06-15', age: 11, ageMonths: 6});
+    expect(pair.elapsedDays).toBe(371);
+  });
+  it.each([
+    ['inny wzrost', {height: 141}], ['inna masa', {weight: 41}], ['inny dzień', {dateISO: '2025-12-14'}],
+    ['wiek niewynikający z nowej daty', {ageMonths: 137}], ['ta sama data urodzenia', {}, '2015-06-15'],
+  ])('%s: sprzeczność zostaje', (_, kopia, data) => {
+    const pair = wybor(kopia, data);
+    expect(pair.measurements).toHaveLength(2);
+    expect(pair.measurements.some(item => item.conflict)).toBe(true);
+    expect(pair.latestMeasurement).toBeNull();
+  });
+});
