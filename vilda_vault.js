@@ -6065,8 +6065,13 @@ async function GrowthResolve(patientId, ref, choices, options) {
 // Reading only compares saved revisions. It never decides that a difference is
 // an error: the clinician reads the source and selects the measurements.
 const GrowthRecoveryRefs = new WeakMap(), GrowthRecoveries = new WeakMap();
-const GrowthKeys = row => [row.uid ? 'uid:' + row.uid : null, Me(row)].filter(Boolean);
-const GrowthHas = (keys, row) => GrowthKeys(row).some(key => keys.has(key));
+// One identifier, or the same month of age and values. Two identifiers with two days are two measurements also then.
+function GrowthSame(row, other) {
+  if (row.uid && row.uid === other.uid) return true;
+  const [day,next] = [row,other].map(item => MeasurementDay(item.dateISO) || null);
+  return Me(row) === Me(other) && !(row.uid && other.uid && day && next && day !== next);
+}
+const GrowthHas = (rows, row) => rows.some(other => GrowthSame(other,row));
 const GrowthHasTable = payload => Array.isArray(payload?.advanced?.data?.measurements);
 // One month of age is one measurement, unless the two records have different days.
 function GrowthSameTime(row, other) {
@@ -6101,13 +6106,12 @@ function GrowthDecided(snapshots) {
   const visits = snapshots.map((row,index) => {
     const {payload} = row;
     if (!payload || VisitTrashIdentity(row)) return null;
-    const rows = GrowthManual(payload);
-    return {index,payload,rows,keys:new Set(rows.flatMap(GrowthKeys)),table:GrowthHasTable(payload)};
+    return {index,payload,rows:GrowthManual(payload),table:GrowthHasTable(payload)};
   });
   return snapshots.flatMap(({snapshotId,payload},position) => {
     const since = visits.slice(0,position + 1).reverse().filter(Boolean);
     const removal = row => {
-      const at = since.findIndex(visit => !GrowthHas(visit.keys,row)), visit = since[at];
+      const at = since.findIndex(visit => !GrowthHas(visit.rows,row)), visit = since[at];
       if (!visit?.table) return null;
       const step = at && GrowthStep(visit.payload,row);
       return at === 0 || step % 2 && step > GrowthStep(since[at - 1].payload,row) ? visit.index : null;
@@ -6150,7 +6154,7 @@ async function GrowthMissing(card, assert) {
   const treated = v.VildaGrowthHistory.tempoMeasurements(head.payload).filter(row => row.ghId && row.height != null);
   const current = GrowthOwn(head.payload), present = [...GrowthManual(head.payload),...(current ? [current] : [])];
   // A decision hides its own rows. It does not prove that the table survived: the rows added with it can be lost again.
-  const known = new Set(present.flatMap(GrowthKeys)), decisions = GrowthDecided(card.snapshots), decided = new Set(decisions.flatMap(item => GrowthKeys(item.row)));
+  const known = [...present], decisions = GrowthDecided(card.snapshots), decided = decisions.map(item => item.row);
   const near = (a,c) => a == null || c == null || Math.abs(a - c) <= .11;
   // The chart shows a row and a treatment point as one measurement only when tempoMeasurements pairs them.
   const paired = (point,row) => point.height != null && row.height != null && near(point.height,row.height) && near(point.weight,row.weight) &&
@@ -6164,14 +6168,14 @@ async function GrowthMissing(card, assert) {
     const next = later;
     later = row.payload && !VisitTrashIdentity(row) ? row : null;
     if (!later) continue;
-    const rows = GrowthManual(row.payload), keys = new Set(rows.flatMap(GrowthKeys));
+    const rows = GrowthManual(row.payload);
     // One surviving measurement proves that a newer revision kept the table.
     // Rows missing next to it were removed or replaced one by one, on purpose.
     // The rows of this visit are the same proof for the visits before it.
     // So is a row that was added after a decision and then removed in a newer visit.
     const survived = rows.some(item => GrowthHas(known,item)) ||
-      decisions.some(item => item.removed !== null && item.removed < index && GrowthHas(keys,item.row));
-    keys.forEach(key => known.add(key));
+      decisions.some(item => item.removed !== null && item.removed < index && GrowthHas(rows,item.row));
+    known.push(...rows);
     if (!rows.length || survived) continue;
     // The table held earlier visits. The visit's own measurement can be missing together with it.
     // The chart already shows one that is also a treatment point. As in a new visit, only a dated bone age that the
@@ -6183,13 +6187,13 @@ async function GrowthMissing(card, assert) {
         (!points.length || dated !== null && points.every(item => BbaLata(item) !== dated) &&
           v.VildaGrowthHistory.boneAgeRow(head.payload,own)?.row.uid === own.uid)) {
       rows.push(own);
-      GrowthKeys(own).forEach(key => known.add(key));
+      known.push(own);
     }
     // The next version of an adult dropped the table in its first save, or in the only save after it. Nobody could have
     // removed or corrected a row in the chart in between. Every such change is a further revision.
     // A table that holds this visit's own measurement came from a form that had the earlier rows: they were removed there.
     // Before the visit identifier existed, that measurement was saved without one, so its month and values count too.
-    const ownKeys = own && new Set(GrowthKeys(own)), removed = !!own && !!next && GrowthManual(next.payload).some(item => GrowthHas(ownKeys,item));
+    const removed = !!own && !!next && GrowthHas(GrowthManual(next.payload),own);
     const intact = adult(next) && mt(next) <= (GrowthHasTable(next.payload) ? 0 : 1);
     const erased = GrowthErased(card.snapshots.slice(0,index),row.payload);
     const items = rows.filter(item => !GrowthHas(decided,item)).map(item => {
