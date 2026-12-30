@@ -23,7 +23,7 @@
   // (zasada 7 planu). Moduł z innej wersji (dokument sprzed aktualizacji) nie jest używany — prośba o odświeżenie.
   // Rata 3 (RW-22): moduł w wersji 2 (punkt wsteczny, edycja, usuwanie) — wersja modułu i GH_POINTS_VERSION zmieniają się
   // razem (test krzyżowy w tests/unit/gh-punkty-karta-model.test.mjs); ?v= ustawia skrypt wersji.
-  var GH_POINTS_SRC = 'vilda_gh_punkty_karta.js?v=29', GH_POINTS_VERSION = 2, ghPointsLoading = null;
+  var GH_POINTS_SRC = 'vilda_gh_punkty_karta.js?v=30', GH_POINTS_VERSION = 2, ghPointsLoading = null;
   // P-GH-DO-KARTY etap 3: blok „Dawka i wydanie leku” pod kaflami (model vilda_gh_wydanie.js, widok
   // vilda_gh_wydanie_karta.js) — ładowany po bloku punktów (program i preparat kursu: VildaGhPunktyKarta.model), tylko
   // w Karcie Gabinetu i tylko u pacjenta z punktami leczenia. Wersja modułu i GH_WYDANIE_VERSION zmieniają się razem.
@@ -1914,6 +1914,8 @@
       dirty: false, saving: false, uncertain: false, closed: false, beforeUnload: null, submit: options.submit, read: options.read, releaseBack: null, releaseDialog: null, history: null, picker: null };
     view.visitBinding = visitBinding;
     activeEditor = view;
+    // P-WYLOGUJ-PYTANIE: jak w closeEditor() i ostrzeżeniu przeglądarki.
+    dialog.vildaUnsaved = function () { return activeEditor === view && !view.closed && (view.dirty || view.saving || view.uncertain); };
     dialog.querySelector('#vhomePatientTreatmentTitle').textContent = options.title;
     var ownerLabel = dialog.querySelector('.vpt-editor-owner');
     ownerLabel.textContent = typeof owner.options.patientLabel === 'string' ? owner.options.patientLabel : ''; ownerLabel.hidden = !ownerLabel.textContent;

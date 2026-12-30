@@ -174,7 +174,11 @@ function ae(event) {
   document.body.style.overflow = item.overflow;
 }
 function watchWizard(overlay) {
+  const item = y;
   y.overlay = overlay;
+  // P-WYLOGUJ-PYTANIE: kroki rysują pola od nowa, więc okno samo pamięta, że lekarz coś wpisał lub wybrał.
+  overlay.vildaUnsaved = () => y === item && item.edited === true;
+  for (const type of ['input', 'change']) overlay.addEventListener(type, () => { item.edited = true; }, true);
   // Some native visit transitions have no DOM notification. Also retire
   // a displayed result when the doctor does not click another control.
   y.timer = s.setInterval(checkWizard, 500);
