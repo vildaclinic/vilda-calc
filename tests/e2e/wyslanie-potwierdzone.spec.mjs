@@ -222,6 +222,8 @@ test('konto bez PRO: „Jednostki lab.” nie łączą się z serwerem, nie ma �
     if (net.ended && /vilda-sync|vildasync/.test(address.host) && request.frame().url().includes('przelicznik-jednostek')) requests.push(address.pathname.replace(/slots\/[^/]+/, 'slots/…'));
   });
   await endPlan(page, net);
+  // Po wygaśnięciu PRO aplikacja raz pokazuje o tym ekran.
+  await page.getByRole('button', { name: 'Rozumiem, przejdź dalej' }).click();
   const lab = await openTool(page, 'lab', 'Jednostki laboratoryjne', false);
   await lab.locator('body').click({ position: { x: 5, y: 5 } });
   expect(await saveNote(lab, id)).toBe(true);
