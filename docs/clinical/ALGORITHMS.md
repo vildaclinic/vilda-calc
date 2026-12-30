@@ -14935,7 +14935,7 @@ Przegląd sprawdził też wzrost rodziców w DocPro (druga przypadkowa zgodnoś�
   - Poza kartą zmiana dotyczy tylko wierszy wpisanych w miesiącach ułamkowych (karta zaawansowana i podstawowa → analiza trajektorii).
 - **Masa poniżej 3 lat przy OLAF** liczy się na Palczewskiej w pełnych miesiącach, tą samą regułą, co formularz (`usePal`) i podsumowanie (`ae`):
   - kolumna „Poprzednio” (`Se`, `Sw_masaPal` na źródle zapisu);
-  - kafelek „Waga” Karty pacjenta (`En`; źródło zapisu, a bez niego bieżące `bmiSource` strony);
+  - kafelek „Waga” Karty pacjenta (`En`; źródło zapisu, a bez niego OLAF — P-KARTA-ZRODLO; do 30.12.2026 bieżące `bmiSource` strony);
   - schowek (`I`; ta sama reguła, co granice 3. i 97. centyla tego wiersza).
 - **Wiek kostny to wiek odniesienia, nie pomiar** — jawne `{wiekMies:null}` w `heightSdsForBoneAge`.
 
@@ -53865,6 +53865,49 @@ populację od P-KARTA-POPULACJA (niżej). Monitor DocPro bez zmian: liczy dla pa
 **Testy.** `tests/unit/otylosc-sds-populacja.test.mjs` (SP1–SP10 na produkcyjnych funkcjach Karty i prawdziwych tablicach),
 `tests/unit/ds-source-readiness.test.mjs` (reguła wyboru), w przeglądarce `tests/e2e/otylosc-sds-populacja.spec.mjs` (dwie pacjentki, oba kierunki, DocPro;
 zaznaczenie tylko w kartotece: DocPro i Klirens, PRO i Free). Testy nie są dowodem poprawności medycznej.
+
+## P-KARTA-ZRODLO — Karta pacjenta liczy na siatce zapisanej z wizytą, nie na siatce wczytanej na stronie (2026-12-30)
+
+**Status: zaakceptowane klinicznie przez właściciela 2026-12-30** („Tak, tabela i scalenie”): przypadki KZ1–KZ6 i OLAF dla wizyty bez zapisanej siatki.
+
+**Błąd.** Karta otwarta nad stroną z innym pacjentem (DocPro, Start) albo bez pacjenta (Klirens) ustawiała siatkę wizyty tylko w `window.bmiSource`. `calcPercentileStats`, `getChildLMS` i `getLMS` w `app.js` czytają własną zmienną `bmiSource`, więc centyl wzrostu i masy, hSDS oraz linie siatek szły na siatkę strony. Dymek siatki i porównanie pomiarów liczą się po narysowaniu Karty, więc też czytały siatkę strony. Centyl BMI i wskaźnik Cole'a w kafelkach oraz Gabinet PRO (jeden pacjent) były poprawne.
+
+**Klasyfikacja:** zmiana kliniczna (AGENTS.md § 3). Zmienia pokazany centyl i SDS; wzory, normy i progi bez zmian.
+
+**Zasada.**
+1. Karta liczy na siatce zapisanej z pokazaną wizytą (`zscore.dataSource`). Dotyczy to kafelków, hSDS i ΔhSDS w leczeniu, linii i punktów na siatkach, dymka, porównania pomiarów, trajektorii, skopiowanego podsumowania i sprawdzania prognoz.
+2. Wizyta bez zapisanej siatki: OLAF — tak samo, jak liczy już BMI w Karcie i jak normalizują oba silniki. Dotąd siatka strony.
+3. `calcPercentileStats`, `getChildLMS` i `getLMS` mają nieobowiązkowy argument `source`. Bez niego liczą na siatce strony, jak dotąd (Start, DocPro i Klirens bez zmian).
+4. Ta sama reguła obowiązuje skopiowane podsumowanie i sprawdzanie prognoz w Karcie oraz eksport prognoz. Sprawdzanie prognoz pacjenta strony (bez podanej populacji) zostaje przy siatce strony.
+
+**Źródła, populacja, jednostki.** Bez nowych danych: OLAF (Kułaga i wsp.), WHO, Palczewska w zakresach z P-SDS-1 i P-BMI. Obie płcie, wzrost w cm, masa w kg, wiek w miesiącach. Zespół Downa: jedna siatka DS niezależnie od wyboru, bez zmian.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne):
+
+| Nr | Wizyta | Siatka na stronie | Było | Jest |
+|---|---|---|---|---|
+| KZ1 | chłopiec 7;0, 120 cm, 24 kg, WHO | OLAF | wzrost 18., masa 46. centyl, hSDS −0,90 | wzrost 37., masa 63. centyl, hSDS −0,33 |
+| KZ2 | ten sam chłopiec, OLAF | WHO | wzrost 37., masa 63. centyl | wzrost 18., masa 46. centyl |
+| KZ3 | dziewczynka 12;0, 146 cm, OLAF | WHO | wzrost 22. centyl, hSDS −0,76 | 13. centyl, hSDS −1,14 |
+| KZ4 | chłopiec 4;0, 99 cm, 15 kg, OLAF | WHO | wzrost 15., masa 25. centyl | wzrost 7., masa 13. centyl |
+| KZ5 | chłopiec jak KZ1, bez zapisanej siatki | WHO | wzrost 37., masa 63. centyl | wzrost 18., masa 46. centyl (OLAF) |
+| KZ6 | dowolna wizyta | ta sama, co w wizycie | — | bez zmian |
+
+**Wizyty bez zapisanej siatki, osobno.** Start i DocPro zapisują siatkę z wizytą; Klirens nie ma wyboru siatki, więc jej nie zapisuje. Brak może też mieć starszy zapis. Dla takiej wizyty nikt nie wybrał siatki. Chłopiec 7;0, 120 cm, 24 kg, wzrost / masa w Karcie:
+
+| Siatka na stronie | Było | Jest |
+|---|---|---|
+| OLAF (domyślna) | 18. / 46. centyl | bez zmian |
+| WHO | 37. / 63. centyl | 18. / 46. centyl |
+| Palczewska | 21. / 53. centyl | 18. / 46. centyl |
+
+BMI na kafelku takiej wizyty już dotąd liczyło się na OLAF. Zapis się nie zmienia.
+
+**Wpływ kliniczny.** Ten sam pacjent ma ten sam centyl niezależnie od tego, kto jest wczytany na stronie. Przy wizycie na OLAF i stronie na WHO niski wzrost wyglądał łagodniej (KZ4: 15. zamiast 7. centyla). Zapisane dane się nie zmieniają.
+
+**Ograniczenia.** Centyl NHBPEP w skopiowanym podsumowaniu nadal bierze SDS wzrostu z siatki strony; zastąpi go CDC 2000 (P-RR-CDC). Lista pacjentów dla rekordu bez zapisanej siatki używa siatki strony. Wpis nie stanowi walidacji norm.
+
+*Testy:* `tests/unit/karta-zrodlo-siatki.test.mjs` (każdy przypadek przy trzech siatkach strony), `tests/e2e/karta-zrodlo-siatki.spec.mjs` (DocPro, Klirens).
 
 ## Karta pacjenta i Baza pacjentów — centyle i SDS na siatce właściwego pacjenta (P-KARTA-POPULACJA, `vilda_auth_ui.js`, `vilda_ds_source.js`, `app.js`, `bp_module.js`, `vilda_patient_summary_copy.js`, `vilda_growth_prediction_validation*.js`, `advanced_growth_kowd.js`, `vilda_patients_list.js`, `vilda_home_patient_native.js`, 2026-12-30)
 
