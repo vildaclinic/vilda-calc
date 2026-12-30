@@ -16316,6 +16316,34 @@ W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
+### P-PYTANIE-ZAKLADKA — pytanie zapisu i zmiana zakładki (30.12.2026)
+
+**Skąd.** Polecenie właściciela z 30.12.2026: „Przygotuj szkic PR”. Lekarz zapisywał
+wizytę, aplikacja pytała „Ktoś inny zmienił ten rekord po wczytaniu danych”, a lekarz bez
+odpowiedzi przechodził do innej zakładki. Po powrocie formularz jest odtwarzany z sesji,
+więc żadna odpowiedź nie trafiała już do tego zapisu. Zostawało „Zapisywanie…”, a następny
+zapis nie ruszał. Po „Przyjmij dane z bazy” wizyta była w bazie, ale otwarta wizyta o tym
+nie wiedziała i kolejne zmiany się nie zapisywały.
+
+**Zasada (zaakceptowana przez właściciela 30.12.2026).** Przejście do innej zakładki aplikacji
+przy otwartym pytaniu znaczy „Anuluj zapis”:
+
+- okno się zamyka, w bazie nic się nie zmienia, wpisane dane zostają w wizycie, a znacznik
+  pokazuje „Niezapisane zmiany”;
+- po powrocie „Zapisz zmiany” pyta ponownie i zapis się kończy;
+- dotyczy pytań „Ktoś inny zmienił ten rekord…” i „Który to pacjent?”, na Starcie i w DocPro;
+- pytanie, które powstałoby w zakładce już ukrytej, kończy się tak samo, bo nikt go nie widzi;
+- inna karta przeglądarki, inny program i zminimalizowane okno niczego nie anulują.
+
+**Czego nie obejmuje.** Zapis bez pytania, który trwa dłużej niż wyjście z zakładki
+i powrót (np. czeka na zapis w innej karcie), nadal może zostać na „Zapisywanie…”.
+Zapis zakończony przed powrotem jest rozpoznawany prawidłowo.
+
+Kod: `Gs_pytanieZapisu` w `vilda_auth_ui.js`. Wzory, normy, dane i sejf bez zmian.
+Testy: `tests/unit/okna-zapisu-blokada.test.mjs` (U13),
+`tests/e2e/pytanie-zapisu-zakladka.spec.mjs`. Przypadek: fikcyjny chłopiec ur. 17.06.2013,
+waga 47,6 kg w nowej wizycie, dawka Pamifosu 1 → 0,5 mg/kg w drugim oknie.
+
 ### P-PUNKTY-LECZENIA-DWA-URZADZENIA — punkt leczenia otyłości i bisfosfonianem z innego urządzenia (29.12.2026)
 
 **Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj szkic PR”. Następna wizyta jest
