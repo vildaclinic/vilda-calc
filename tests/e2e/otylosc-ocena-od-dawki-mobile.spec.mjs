@@ -83,7 +83,7 @@ for (const [nazwa, chwila, rekord, tytul, pigulka, zdanie] of [
       }
       if (rekord === ZMNIEJSZENIE_24) expect(o.opis).toContain('poddać je ocenie. Dawka 1,7 mg we wpisach od 20.07.2026 (12 tyg.), BMI −4,0%. Jeśli to maksymalna dawka tolerowana,');
       if (rekord === PRZERWA_PO_PROGU) {
-        expect(o.opis).toContain('leczenie należy przerwać. Dawka 0 mg we wpisach od 22.06.2026.');
+        expect(o.opis).toContain('leczenie należy przerwać. Leczenie przerwane we wpisach od 22.06.2026.');
         expect(await wykresDawki(page)).toMatchObject({ dawki: ['0,6 mg', '3 mg', '3 mg', '0 mg', '0 mg'], zachodza: [], naEkranie: true });
         expect(await bezPrzewijaniaWBok(page), 'wykres').toBe(true);
       }

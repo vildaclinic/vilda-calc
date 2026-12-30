@@ -133,14 +133,14 @@ describe('P-OTYLOSC-OCENIA-LEKARZ: przerwa wpisana na wizycie oceny', () => {
     for (const zapis of ['0 mg', 'odstawiono', '0 tabl.']) for (const [wpisy, data] of [[WEG(zapis, 98), '27.07.2026'], [cykl(L14, ocena(102, zapis)), '04.05.2026'], [cykl(L40, ocena(98, zapis)), '04.05.2026']]) {
       const k = karta(wpisy);
       expect(k, zapis).toMatchObject({ tytul: PRZERWA_NIE, pigulka: '⚖️ przerwa — ocenia lekarz', kolor: 'wait' });
-      expect(k.opis.endsWith(` Dawka 0 mg we wpisach od ${data}.`), k.opis).toBe(true);
+      expect(k.opis.endsWith(` Leczenie przerwane we wpisach od ${data}.`), k.opis).toBe(true);
     }
   });
 
   it('OL-7: przerwa i brak bmiSDS razem — tytuł o bmiSDS, zdanie o przerwie; Zakończenie z „0 mg” jak dotąd', () => {
     const k = karta(cykl(L14, ocena(98, '0 mg')), { plec: '' });
     expect(k.tytul).toBe(NIE_POLICZONO);
-    expect(k.opis.endsWith(' Dawka 0 mg we wpisach od 04.05.2026.'), k.opis).toBe(true);
+    expect(k.opis.endsWith(' Leczenie przerwane we wpisach od 04.05.2026.'), k.opis).toBe(true);
     expect(karta(cykl(L40, ocena(98, '0 mg', 'end'))).tytul).toBe('Cykl zakończony — odpowiedź była niewystarczająca wg ChPL');
   });
 });
