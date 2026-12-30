@@ -1,4 +1,4 @@
-// P-PRO-HISTORY „Odzyskanie pomiarów z wcześniejszej wizyty” (EDM pkt 47): prawdziwy sejf, dane wyłącznie fikcyjne.
+// P-PRO-HISTORY „Odzyskanie pomiarów z wcześniejszej wizyty” (EDM pkt 51): prawdziwy sejf, dane wyłącznie fikcyjne.
 import { afterEach, describe, expect, it } from 'vitest';
 import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
