@@ -16251,7 +16251,7 @@ w `tools/wiek-kostny-zapis-vault.fragment.txt`. Blok natywny bez zmian.
 
 **Poza zakresem.** Bez zmian zostają:
 - punkt GH zmieniony na innym urządzeniu (dawka, wiek kostny, nowy punkt):
-  zapis ze starszej kopii cofa bez pytania. O wzrost i masę poprzedniej
+  od 29.12.2026 w PRO pyta o niego okno (P-GH-PUNKT-DWA-URZADZENIA). O wzrost i masę poprzedniej
   wizyty okno w PRO pyta od 2026-12-23 (P-BRAMA-WIEK-DZIEN), ale nie wtedy, gdy
   jej pomiar jest punktem leczenia GH (P-WIEK-KOSTNY-ODCZYT, „Poza zakresem”);
 - wiek kostny usunięty gdzie indziej w nowej wizycie, a nie w tej, z której
@@ -16289,6 +16289,75 @@ okna, granice, warstwa sejfu), `tests/unit/pro-historia-wiek-kostny.test.mjs` (�
 W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
+
+### P-GH-PUNKT-DWA-URZADZENIA — dawka i punkt leczenia GH zmienione na innym urządzeniu (29.12.2026)
+
+**Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj poprawkę dawki”. Następna
+wizyta jest już otwarta na jednym urządzeniu, a na drugim lekarz zmienia dawkę
+w punkcie leczenia GH albo dodaje punkt. Brama zapisu porównywała tylko pomiary.
+Zapis otwartej wizyty zastępował więc całą listę punktów starszą: nowa dawka
+cofała się, a dodany punkt znikał, bez słowa.
+
+**Zasada.** Zapis nowej wizyty porównuje punkty leczenia GH po identyfikatorze
+i pyta istniejącym oknem „Ktoś inny zmienił ten rekord po wczytaniu danych”:
+„punkt leczenia GH zmieniony gdzie indziej” (dawka w bazie i w formularzu)
+albo „dodany gdzie indziej”. „Przyjmij dane z bazy” bierze punkt z bazy; otwarty
+formularz dostaje go od razu. „Zapisz to, co w formularzu” zostawia listę
+z formularza. Poprzednia wizyta zachowuje wtedy swoją dawkę.
+
+**Punkt zmieniony w obu miejscach.** Dawka, masa, wzrost, preparat i program idą
+zawsze razem, bo dawka na kilogram należy do tej masy i tego preparatu: zostaje jedna
+wersja, wybrana. Wiek kostny i wynik IGF-1 to osobne wyniki. Gdy tutaj zmieniono
+tylko taki wynik, a gdzie indziej tylko dawkę, „Przyjmij dane z bazy” zostawia obie
+zmiany, a okno podaje cały wynik. Dwa osobne punkty z tego samego miesiąca wieku
+wpisane w obu miejscach to dwie wersje jednego: zostaje wybrana. Tak samo, gdy punkt
+przesunięto na miesiąc zajęty na drugim urządzeniu: okno pokazuje oba punkty i mówi,
+że drugi zniknie albo wróci do wersji z bazy. Miesiąc, do którego wraca, jest sprawdzany
+tak samo. Dawka przeliczona na nowo z tej samej liczby miligramów nie jest zmianą dawki,
+także w dawnym punkcie, który ma zapisaną tylko dawkę na kilogram.
+
+**Pomiar i kopie.** Pomiar poprzedniej wizyty bywa w otwartym formularzu widoczny tylko
+jako punkt GH (P-GH-NOWY-POMIAR). Gdy przyjęty punkt ma inny wiek, wzrost albo masę,
+pomiar tamtej wizyty dostaje w historii własny wiersz, taki jak przy otwarciu wizyty po
+tej zmianie. Nie znika więc z tempa wzrastania, a jego badanie wieku kostnego zostaje
+przy nim. Jeśli ten pomiar usunięto na drugim urządzeniu, okno to mówi i po przyjęciu
+pomiar nie wraca; bez odpowiedzi ten punkt zostaje jak w formularzu. Kopia punktu w „Szacowanym spożyciu
+energii” idzie za przyjętym punktem, a punkt zostaje przy swoim pomiarze także po
+scaleniu kart pacjenta na drugim urządzeniu.
+
+**Kiedy okno nie pyta:**
+- punkt zmieniono tylko w tym formularzu albo zmiana z drugiego urządzenia jest już i tutaj;
+- różni się tylko zapis liczby, puste pole albo powiązanie z pomiarem;
+- punkt usunięto w tym formularzu: to decyzja lekarza, także gdy gdzie indziej
+  zmieniono jego dawkę.
+
+Gdy strona nie może zapytać (zapis bez formularza), zapis jest odmówiony, tak jak
+przy pomiarach. Gdy okno nie da odpowiedzi, wchodzi zmiana z bazy, ale punkt
+zmieniony także tutaj zostaje z formularza.
+
+**Granice:**
+- punkt usunięty na innym urządzeniu nadal wraca bez pytania. Sam brak punktu nie
+  dowodzi usunięcia, a punkty nie mają śladu, jaki mają pomiary (P-SLAD-USUNIECIA);
+- gdy ostatnią wizytę zapisało urządzenie, które nie znało nowej dawki, okno pokazuje
+  ją jako dawkę z formularza, a dawną jako dawkę z bazy;
+- przyjęty punkt może nie pasować do kursu zmienionego tutaj (na przykład
+  Kontynuacja po dodanym Zakończeniu). Okno tego nie sprawdza; lista punktów
+  pokazuje kurs jak dotąd;
+- dawny punkt bez identyfikatora nie jest porównywany;
+- punkty leczenia otyłości i bisfosfonianów mają ten sam błąd i zostają bez zmian;
+- wersja Free bez zmian.
+
+| Dane fikcyjne: punkt „Włączenie”, 1,0 mg/d; następna wizyta otwarta wcześniej | Dotąd | Teraz |
+|---|---|---|
+| dawka zmieniona gdzie indziej na 1,4 mg/d | wraca 1,0 mg/d bez pytania | okno pyta; po „Przyjmij dane z bazy” 1,4 mg/d |
+| dodana gdzie indziej Kontynuacja 1,6 mg/d | znika bez pytania | okno pyta; po „Przyjmij dane z bazy” jest |
+| 1,4 mg/d gdzie indziej, 1,2 mg/d tutaj | zostaje 1,2 mg/d bez pytania | okno pokazuje obie dawki |
+
+**Wpływ kliniczny.** Dawka w nowej wizycie i w Karcie jest tą, którą wybrał lekarz.
+Wzory, dawki i progi bez zmian. Kod: `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`,
+treść okna w `vilda_auth_ui.js`, formularz w `vilda_data_import_export.js`.
+Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`, `tests/e2e/gh-punkt-dwa-okna.spec.mjs`.
+**Status: zasada i treść okna zaakceptowane przez właściciela 29.12.2026 („Akceptuję”).**
 
 ### P-SLAD-USUNIECIA — pomiar usunięty na innym urządzeniu nie wraca bez pytania (29.12.2026)
 
@@ -16376,6 +16445,13 @@ jest znów w rekordzie: ślad przestaje działać.
 | w bazie nowsza wizyta z urządzenia, które go nie znało | zostaje | zostaje, bez pytania |
 | usunięty, a potem wpisany ponownie | zostaje | zostaje, bez pytania |
 
+**Poprawka (29.12.2026).** Ślad dopisuje sejf przy zapisie, a formularz go nie zwraca.
+Znacznik zapisu i „Zakończ wizytę” brały to za niezapisaną zmianę: wizyta, w której
+usunięto pomiar albo przyjęto usunięcie, zapisywała się drugi raz jako ta sama wizyta
+albo zostawała otwarta. Oba porównania pomijają teraz sam ślad. Usunięty lub zmieniony
+pomiar nadal jest zmianą. Dane i obliczenia bez zmian.
+Test: `tests/e2e/slad-usuniecia-zapisana-wizyta.spec.mjs`.
+
 **Wpływ kliniczny.** Tempo wzrastania i siatka nowej wizyty nie używają
 pomiaru, który lekarz usunął i którego usunięcie potwierdził. Wzory i progi bez
 zmian. Kod: `tools/slad-usuniecia-vault.fragment.txt`, treść okna
@@ -16414,8 +16490,8 @@ poprawionym pomiarem, a usunięty w tamtej wizycie znika.
 - ostatni zapis w bazie to inna wizyta niż ta, z której otwarto formularz.
 
 **Granice:**
-- punkt GH zostaje bez zmian, także z dawką. Wzrost w punkcie poprawia się
-  przy punkcie;
+- poprawka samej wizyty nie zmienia punktu GH ani dawki. Wzrost w punkcie poprawia
+  się przy punkcie; o punkt poprawiony gdzie indziej pyta P-GH-PUNKT-DWA-URZADZENIA;
 - dawny punkt bez identyfikatora pomiaru zostaje drugim pomiarem obok wiersza,
   jak na jednym urządzeniu. Do poprawienia punktu tempo może się nie policzyć;
 - „Zapisz to, co w formularzu” zostawia w nowej wizycie wartość z punktu GH.
@@ -18408,6 +18484,41 @@ Stąd kumulacja: pierwszy błąd tworzył warunki dla wszystkich następnych. Da
 *Strażnicy:* `tests/unit/tozsamosc-pacjenta-przy-zapisie.test.mjs` (14: niesienie id, odczyt z `sessionStorage`, odporność normalizacji na wielkość liter i ogonki, bramka nazwiska, brak wczytanego rekordu, puste nazwy, brak sejfu, sejf bez `normalizePatientName`, `sessionStorage` rzucający wyjątkiem, brak okna, okablowanie zapisu). `tests/e2e/tozsamosc-pacjenta-duplikaty.spec.mjs` (3: odtworzenie zgłoszonego przebiegu, powtarzane zapisy, bramka przy zmianie nazwiska). `tests/e2e/data-urodzenia-wiek.spec.mjs` (+1: czyszczenie daty, tygodni i blokady wieku). **Zmierzone czerwone:** 14/14 jednostkowych oraz test czyszczenia pól.
 
 *Uwaga o teście e2e:* prawdziwa ścieżka „Wczytaj tego pacjenta" siedzi w domknięciu `vilda_auth_ui.js` i nie da się jej wywołać z testu, więc wczytanie odtwarzamy przez `applyLoadedData` + zdarzenie `vilda:patient-loaded` — czyli te same funkcje produkcyjne, których używa aplikacja. Przy takim wywołaniu pola liczbowe formularza są zerowane asynchronicznie (zachowanie sprzed tej zmiany, sprawdzone na wersji z HEAD), dlatego test czeka na to zerowanie, zanim cokolwiek wpisze.
+
+### P-KLIRENS-DATA-BADANIA — wejście do Klirensu usuwało datę badania z niezapisanego wpisu (2026-12-29)
+
+**Skąd.** Błąd znaleziony przy kontroli P-SZKIC-F5-POKWITANIE. Właściciel polecił naprawę 2026-12-29.
+
+**Objaw.** Konto PRO, wpis z datą urodzenia (nowy pacjent z DocPro albo nowa wizyta z kartoteki). Pierwszy zapis szkicu
+w Klirensie usuwał `user.measuredAtISO`, a przy ocenie pokwitania także `observedAtISO` tej oceny.
+
+**Przyczyna.** Dzień pomiaru ustala `VildaDobAge.readMeasuredAtISO` z pola daty urodzenia. Klirens tego pola nie ma.
+
+**Reguła** (`dataZeSzkicuWizyty`, `vilda_dob_age.js`). W Klirensie zostaje data z niezapisanego wpisu tej samej wizyty
+i tej samej karty, gdy wpis ma datę urodzenia, a wiek w formularzu się nie zmienił:
+- masa i wzrost bez zmian — zostaje zapisana data;
+- masa albo wzrost poprawione — zostaje tylko data dzisiejsza, starsza data nie przechodzi na nowy pomiar.
+
+W pozostałych przypadkach data jest nieznana, jak dotąd. Data z przyszłości nie jest przyjmowana.
+
+**Klasyfikacja i wpływ kliniczny.** Integralność danych wpisu. Wzory, progi, jednostki, wynik klirensu i format zapisu bez
+zmian. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne, dzień 17.06.2026).
+
+| Wpis | Klirens | Przed zmianą | Po zmianie |
+| --- | --- | --- | --- |
+| ur. 10.08.2013, 168 cm, 76 kg, G3 | masa 77 kg | pomiar i G3 bez daty | pomiar i G3 z 17.06.2026 |
+| nowa wizyta z kartoteki, 168 cm, 76 kg | masa 77 kg | pomiar bez daty | pomiar z 17.06.2026 |
+| wpis z 17.06, Klirens 18.06 | masa 77 kg | bez daty | bez daty |
+
+**Strażnicy.** `tests/unit/klirens-data-badania.test.mjs`, `tests/e2e/klirens-data-badania.spec.mjs` (oba testy E2E padają na
+kodzie sprzed zmiany).
+
+**Granice** (tak samo było przed zmianą).
+- Korekta dawnej wizyty: po zmianie masy lub wzrostu w Klirensie szkic nadal traci starą datę. Zapis ze Startu ma ją poprawną.
+- Masa lub wzrost zmienione w Klirensie następnego dnia: bez daty zostaje także ocena pokwitania z poprzedniego dnia.
+- Nowy, niezapisany pacjent ze Startu oraz odświeżenie strony przy takim wpisie: Klirens nie przejmuje wizyty — starszy, osobny błąd.
 
 ### P-ODTWORZ-WIEK — „Odtwórz zapis" liczył wiek i centyle na dziś zamiast na dzień pomiaru (SW 1.1.198, 2026-10-08, zgłoszenie właściciela)
 
@@ -40841,7 +40952,57 @@ wrócić na Start. Tak samo było przed tą zmianą.
 
 Wpis „Szybkiej ścieżki” z oceną pokwitania (zmierzone: chłopiec G3, dziewczynka Th1) nadal nie wraca po F5, także gdy
 lekarz nie wybierał diety. W chwili porównania szkicu formularz nie ma jeszcze odtworzonej oceny. Tak samo było przed
-tą zmianą. Wymaga osobnej poprawki.
+tą zmianą. Naprawione 2026-12-28: P-SZKIC-F5-POKWITANIE (następny wpis).
+
+## „Szybka ścieżka”: wpis nowego pacjenta z oceną pokwitania wraca po F5 (P-SZKIC-F5-POKWITANIE, 2026-12-28)
+
+**Skąd.** Granica zapisana w P-SPOZYCIE-F5-DIETA. Właściciel przyjął zalecenie naprawy 2026-12-28.
+
+**Objaw.** Konto PRO, „Szybka ścieżka”, nowy pacjent (chłopiec 13 l., 168 cm, 76 kg, G3 albo dziewczynka Th1). Po F5
+pola i ocena wracały do pamięci strony, ale zamiast wpisu był ekran „Rozpocznij pracę”, bo formularz nie dostał
+z powrotem identyfikatora wizyty. Bez oceny pokwitania wpis wracał.
+
+**Przyczyna.** `restoreMainSessionIfAny` (`Fe`, `vilda_data_import_export.js`) najpierw porównywało formularz ze szkicem
+(`restoreKeptFormVisit`), a dopiero potem oddawało ocenę pokwitania (`restoreSessionIfUninitialized`). W chwili porównania
+formularz nie miał więc oceny ani wyników, które z niej wynikają (`advanced.data.pubertyProfile`).
+
+**Reguła** (komentarz `P-SZKIC-F5-POKWITANIE`):
+
+1. Gdy szkic ma ocenę pokwitania, najpierw wraca ocena, potem formularz jest czytany od nowa i porównywany ze szkicem.
+2. Ocena wraca na dotychczasowych warunkach: osoba bez karty, niezmieniony szkic, zgodne nazwisko, data urodzenia, płeć, wiek,
+   wzrost i masa, bez wcześniejszej edycji na stronie.
+3. Formularz zmieniony od pierwszego odczytu albo szkic podmieniony w trakcie nie dają wizyty.
+4. Porównanie jest tak samo ścisłe jak dotąd, razem z oceną i wynikami, które od niej zależą.
+
+**Gdzie jeszcze działa.** Ta sama funkcja odtwarza wpis poza „Szybką ścieżką”, więc wizyta nie ginie też:
+- na zalogowanym koncie Free, na Starcie po F5 (dotąd kolejny szkic dostawał nowy identyfikator);
+- po wejściu ze Startu z oceną do DocPro niedostępnego w planie (dotąd powrót na Start blokował niepotwierdzony zapis);
+- w Klirensie w powłoce, gdy ocena nie ma daty badania.
+
+Gość bez konta: bez zmian.
+
+**Co się nie zmienia.** Wzory, progi, siatki, interpretacja pokwitania, format szkicu i zapisanej wizyty, sejf,
+synchronizacja. Szkic bez oceny pokwitania idzie dotychczasową drogą.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność sesji roboczej), nie kliniczna w rozumieniu
+AGENTS § 3. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne; nowy pacjent, 13 l., 168 cm, 76 kg, F5).
+
+| Wpis | Przed zmianą | Po zmianie |
+| --- | --- | --- |
+| Chłopiec, G3 | „Rozpocznij pracę” | „Analiza”, G3, ta sama wizyta |
+| Dziewczynka, Th1 | „Rozpocznij pracę” | „Analiza”, Th1, ta sama wizyta |
+| Chłopiec bez oceny | „Analiza” | „Analiza” |
+
+**Strażnicy.**
+- `tests/unit/gh-startup-restore.test.mjs` (11 nowych): niedostępny DocPro z oceną w szkicu; zgodny szkic; inna masa, nazwisko, wynik, ocena; edycja przed
+  odtworzeniem; odmowa oceny; szkic i masa zmienione w trakcie; szkic bez oceny.
+- `tests/e2e/szkic-f5-pokwitanie.spec.mjs` (2): G3 i Th1, dwa F5, zapis pacjenta z tą samą wizytą i oceną, następny pacjent
+  bez tej oceny.
+- Kontrola negatywna (kod sprzed zmiany): padają oba testy E2E i test jednostkowy zgodnego szkicu.
+
+**Granice.** Odświeżenie zaraz po wpisaniu, zanim powstanie pierwszy szkic, zachowuje się jak dotąd.
 
 ## Kalkulator i Gabinet: pomiar zatwierdzony w oknie „Szacowane spożycie energii” nie znika (P-SPOZYCIE-OKNO, 2026-12-24)
 

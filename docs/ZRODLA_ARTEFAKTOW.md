@@ -2,9 +2,17 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-GH-PUNKT-DWA-URZADZENIA w sejfie (29.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to `tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs`.
+Działa po P-SLAD-USUNIECIA (baza `510b2d0d…`); nakłada ją i zdejmuje
+`tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji (`TreatmentPoint*`)
+jest `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`. Podstawienia w narzędziu zmieniają
+tylko bramę zapisu (`Bb6`). Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`.
+
 ## P-SLAD-USUNIECIA w sejfie (29.12.2026)
 
-Najbardziej zewnętrzna warstwa łańcucha to `tools/slad-usuniecia-vault-delta.mjs`.
+Warstwa `tools/slad-usuniecia-vault-delta.mjs` leży tuż pod P-GH-PUNKT-DWA-URZADZENIA.
 Działa po P-BRAMA-DWA-OKNA (baza `1351697a…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji
 (`MeasurementTrace*`, `MeasurementKeepTraces`, `MeasurementDeletedRows` i pomocnicze)
@@ -1626,6 +1634,8 @@ else Et(n, p);
 // Jednorazowo, przed rzeczywistą edycją, z niezmienionej sesji tej samej karty
 // odczytanej przy starcie. Bez wymaganego nazwiska; dostępne pola wetują sprzeczność.
 // Nie nadpisuje zainicjalizowanego carrier ani jawnego czyszczenia.
+// Gdy szkic ma ocenę, to samo wywołanie poprzedza restoreKeptFormVisit, a formularz
+// jest czytany od nowa (P-SZKIC-F5-POKWITANIE).
 if (r.VildaPubertyAssessmentState)
   r.VildaPubertyAssessmentState.restoreSessionIfUninitialized(i);
 
@@ -7662,3 +7672,14 @@ wyłącznie z migawki. Wiek kostny tej wizyty liczy teraz `boneAgeForChart` w `v
 migawki (pole `boneAgeMonths`), z tej samej reguły P-WIEK-KOSTNY-ODCZYT. Reguła, wartości i zapis bez zmian.
 Test granicy: `centile-live-render-adapter.spec.mjs`; pole migawki: `centile-live-data.test.mjs`.
 `header-patient-status-offline.spec.mjs` porównuje sesję ze starszym wydaniem i zna teraz końcówkę klucza obliczeń z #1420.
+
+## Pasek o odmowie chmury w nagłówku (P-PASEK-ODMOWY-CHMURY, 2026-12-29)
+
+Pasek „Chmura nie przyjęła zmian po wygaśnięciu PRO…” (`warnCloudPublicationRefused`, `vilda_sync_integration.js`) był przypięty do
+dołu okna i zasłaniał „Wyloguj się”, stopkę oraz dolne menu. Teraz jest ostatnim wierszem nagłówka (`body > header`). Wysokość
+nagłówka mierzą `Cm_sidebarPosition` i `--chrome-layout-header-height`, więc menu, panele i baza pacjentów zaczynają się pod paskiem.
+Powłoka przelicza wysokość paneli po zmianie wysokości nagłówka także na komputerze (`Sl_watchGeometry`, `vilda_shell.js`). Strona bez
+widocznego nagłówka zachowuje pasek na dole. Treść paska, plik kopii, wysyłka i zasady PRO/Free bez zmian.
+
+**Odtworzenie.** Warstwa `tests/fixtures/cloud-warning-header-source-delta.json` (`transformSource` z `tools/source-byte-delta.mjs`)
+odtwarza `vilda_sync_integration.js` w obu kierunkach; sprawdza to `npm run test:repo`. Układ: `tests/e2e/pasek-odmowa-chmury.spec.mjs`.

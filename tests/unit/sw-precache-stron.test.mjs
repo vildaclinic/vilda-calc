@@ -371,7 +371,14 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // straciły przez to własne żądanie, a sama strona kalkulator-gh.html ma swoje — suma żądań instalacji się nie zmienia.
     // Recovery keeps a separate URL without adding an installation request.
     // Etap 7: vilda_otylosc_wpisy.js (tabela „Wpisy”) też w paczce — bez niej instalacja miałaby 601 żądań.
-    expect(ZASOBY_WIZYT.size).toBe(79);
+    // Skrypt i arkusz „O aplikacji” przychodzą w pakiecie. Ilustracja ma własne żądanie.
+    expect(ZASOBY_WIZYT.size).toBe(81);
+    for (const adres of ['/inline_o_aplikacji_00.css?v=2', '/o-aplikacji.js?v=1']) {
+      expect(ZASOBY_WIZYT.has(adres)).toBe(true);
+      expect(wpisy.has(adres)).toBe(true);
+      expect(pobrane).not.toContain(adres);
+    }
+    expect(pobrane.filter(adres => adres === '/o-aplikacji/rozmowa.webp')).toHaveLength(1);
     expect(ZASOBY_WIZYT.has('/vilda_clear_recovery.js?v=2')).toBe(true);
     expect(wpisy.has('/vilda_clear_recovery.js?v=2')).toBe(true);
     expect(ZASOBY_WIZYT.has('/inter-font.css?v=1')).toBe(true);

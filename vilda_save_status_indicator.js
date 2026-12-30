@@ -835,6 +835,8 @@ function normalizeStatusVaultMetadata(value){
   // ale nie jest polem formularza zwracanego przez odczyt tylko do porównania.
   delete core._vildaClcrSource;
   delete core._visitCorrection;
+  // P-SLAD-USUNIECIA: ślady usuniętych pomiarów dopisuje sejf przy zapisie. Formularz ich nie zwraca.
+  delete core.removedMeasurements;
 }
 // vilda_bone_age.js empty()/normaliseContext(): pusty model nie oznacza
 // badania. Żadnych obserwacji, innych wersji ani rozszerzeń nie pomijamy.
