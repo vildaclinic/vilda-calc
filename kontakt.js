@@ -127,7 +127,8 @@
       }
       const rect = section.getBoundingClientRect();
       if (rect.top < 75 || rect.bottom > window.innerHeight - 90) {
-        section.scrollIntoView({ block: 'start' });
+        // Podczas płynnego przewijania przycisk potrafił uciec spod palca.
+        section.scrollIntoView({ block: 'start', behavior: 'instant' });
       }
     });
   }

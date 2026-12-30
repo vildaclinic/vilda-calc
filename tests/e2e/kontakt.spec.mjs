@@ -157,3 +157,36 @@ test('karty reagują na zmianę kontrastu, szkła i tła bez przeładowania', as
   expect((await odczytaj(0, 0, 2)).background).not.toBe(zwykly.background);
   expect(await odczytaj(0, 0, 0)).toEqual(zwykly);
 });
+
+test('otwarcie danych inspektora nie przesuwa przycisku w trakcie kliknięcia', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const main = await otworz(page, '#dokument');
+  const sekcja = main.locator('#ochrona');
+  // Aplikacja domyślnie przewija płynnie. Otwieramy panel przy dolnej krawędzi okna.
+  const pomiar = await sekcja.evaluate(async panel => {
+    const naglowek = panel.querySelector('summary');
+    const przycisk = panel.querySelector('[data-draft="privacy"]');
+    const pasek = document.querySelector('.vilda-dokument-pasek');
+    window.scrollBy({ top: naglowek.getBoundingClientRect().top - 475, behavior: 'instant' });
+    const gotowe = new Promise(resolve => {
+      panel.addEventListener('toggle', resolve, { once: true });
+    });
+    naglowek.click();
+    await gotowe;
+    const pozycje = [];
+    for (let i = 0; i < 8; i++) {
+      await new Promise(resolve => { requestAnimationFrame(resolve); });
+      pozycje.push(przycisk.getBoundingClientRect().top);
+    }
+    return {
+      ruch: Math.max(...pozycje) - Math.min(...pozycje),
+      odstep: naglowek.getBoundingClientRect().top - pasek.getBoundingClientRect().bottom,
+    };
+  });
+  expect(pomiar.ruch).toBeLessThan(1);
+  expect(pomiar.odstep).toBeGreaterThanOrEqual(0);
+  const przycisk = sekcja.locator('[data-draft="privacy"]');
+  await expect(przycisk).toBeInViewport({ ratio: 1 });
+  await przycisk.click();
+  await expect(page.locator('#draft #recipient')).toHaveText(inspektor);
+});
