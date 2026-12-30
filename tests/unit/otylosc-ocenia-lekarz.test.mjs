@@ -104,6 +104,15 @@ describe('P-OTYLOSC-OCENIA-LEKARZ: zmiany bmiSDS nie policzono (Saxenda 6–17 l
     for (const plec of ['m', 'chłopiec']) expect(karta(wpisy, { plec }), plec).toEqual(karta(wpisy, { plec: 'M' }));
   });
 
+  it('OL-3a: zakończony cykl — ten sam tytuł i powód, bez pigułki i bez rady', () => {
+    for (const [o, powod] of [[{ plec: '' }, 'W kartotece nie ma płci, więc'], [{ Kl: INNA_STRONA }, 'Na tej stronie']]) {
+      const k = karta(cykl(L14, ocena(97, '3,0 mg', 'end')), o);
+      expect(k).toMatchObject({ tytul: NIE_POLICZONO, pigulka: null });
+      expect(k.opis).toContain(` ${powod} aplikacja nie liczy bmiSDS. ChPL: `);
+      expect(k.opis + k.linia).not.toMatch(/Uzupełnij|Otwórz/);
+    }
+  });
+
   it('OL-4: próg osiągnięty samym BMI — „kontynuować”, także bez płci i na innej stronie', () => {
     expect(karta(cykl(L14, ocena(95)), { plec: '' }).tytul).toBe(KONTYNUOWAC);
     expect(karta(cykl(L14, ocena(95)), { Kl: INNA_STRONA }).tytul).toBe(KONTYNUOWAC);

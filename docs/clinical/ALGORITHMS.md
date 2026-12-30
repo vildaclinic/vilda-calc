@@ -53040,6 +53040,7 @@ Saxenda 6–17 lat. Zmiana BMI i masy w %, bmiSDS w odchyleniach standardowych, 
    pole w następnym wpisie tego nie zmienia, a czytelna dawka przywraca ocenę. Mysimbę wpisuje się w tabletkach w różny sposób („2 tabl. rano + 2 tabl.
    wieczorem”), więc przy niej nieodczytany jest zapis bez liczby większej od zera albo ze słowem o przerwie.
 3. Saxenda 6–17 lat, próg BMI nieosiągnięty i brak zmiany bmiSDS z dowolnego powodu: tytuł z P-OTYLOSC-SAXENDA-18, a w opisie powód.
+   Tak samo w cyklu zakończonym (bez pigułki, jak w P-OTYLOSC-SAXENDA-18), ale wtedy bez prośby o płeć i bez „Otwórz Kartę w Gabinecie”.
 4. Bez płci w kartotece aplikacja nie liczy bmiSDS w „Leczeniu otyłości” (kafelki, wykres, ocena) i prosi o jej uzupełnienie. Płeć czyta tak samo jak
    widok „Wpisy”: „M…” i „Ch…” to chłopiec, „F…”, „K…” i „Dz…” to dziewczynka.
 5. Gdy naraz brakuje zmiany bmiSDS i trwa przerwa albo dawka jest nieodczytana, tytuł mówi o bmiSDS, a opis o obu. Przerwa ma pierwszeństwo
@@ -53069,6 +53070,7 @@ lekarz”, **D** — „Nie odczytano dawki — ocenia lekarz”.
 | OL-1 | Saxenda, dziewczynka 14 l., BMI −3,0%, Karta na stronie bez siatek (Terminarz, Notatki, Ustawienia otwarte osobno) | O | B i „Otwórz Kartę w Gabinecie”; w Gabinecie bez zmian „ocena kliniczna” |
 | OL-2 | jak wyżej w Gabinecie, wpis z wizyty bez wieku | O | B |
 | OL-3 | Saxenda 14 l., BMI −1,0%, brak płci | „bmiSDS spada — ocena kliniczna”, ΔbmiSDS −0,02 jak u dziewczynki | B i prośba o płeć. Bez zmian: dziewczynka „ocena kliniczna”, chłopiec O |
+| OL-3a | Saxenda 14 l., 04.05 Zakończenie, BMI −3,0%, brak płci / strona bez siatek | „ocena kliniczna” / „Cykl zakończony — odpowiedź była niewystarczająca wg ChPL” | B, powód bez rady |
 | OL-4 | Saxenda 14 l., BMI −5,0%, brak płci albo strona bez siatek | K | bez zmian |
 | OL-5 | Saxenda, na wizycie 18 l., nigdy więcej niż 1,8 mg, BMI −3,0% | „Dawki 3,0 mg nie osiągnięto — ocenia lekarz” | tytuł bez zmian, w opisie „zmiany bmiSDS nie policzono” |
 | OL-6 | „0 mg” na wizycie oceny: Wegovy 14 l. BMI −2,0%; Saxenda 14 l. BMI +2,0%; Saxenda 40 l. masa −2,0% | O | N |
