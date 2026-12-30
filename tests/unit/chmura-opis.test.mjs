@@ -36,7 +36,7 @@ describe('P-CHMURA-OPIS (a): teksty dla użytkownika', () => {
     ma(t, TEKST_WLASCICIELA); // akapit „Dane pacjentów” (decyzja 5a, dosłownie)
     ma(t, 'Zamknięcie przeglądarki nie zawsze wylogowuje');
     // Podsumowanie sekcji „Logowanie na innych urządzeniach”: obietnica tylko dla logowania telefonem jednorazowo.
-    ma(t, 'telefonem także jednorazowo, bez zostawiania danych pacjentów na obcym urządzeniu');
+    ma(t, 'na cudzym komputerze także jednorazowo, bez zapisywania na nim profilu i kartoteki');
     nieMa(t, 'kodem konta — bez zostawiania danych na obcym urządzeniu');
     for (const stare of ['wyłącznie w chmurze', 'pamięci RAM', 'nie znajdzie ich na dysku', 'i tak wylogowuje',
       'w pełni zaszyfrowane', 'Żadne dane nie zostają', 'nie ma śladu']) {
