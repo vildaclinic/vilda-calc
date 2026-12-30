@@ -59,6 +59,23 @@ test('powłoka: zapis z pytania nad Kartą zapisuje wizytę i otwiera wybraną o
   expect(after[0].payload.user).toMatchObject({ height: 160, weight: 47 });
 });
 
+test('powłoka: Karta odświeżona w tle przez synchronizację nie zasłania pytania', async ({ page }) => {
+  const { ids, card, dialog } = await openVisitAndOtherCard(page, { shell: true });
+  await card.click();
+  await expectOnTop(page, dialog);
+  const root = page.locator('#vilda-auth-ui-root');
+  await root.evaluate(own => { own.firstElementChild.dataset.przed = '1'; });
+  await page.evaluate(async id => {
+    await window.VildaVault.savePatientNote({ patientId: id, title: 'Fikcyjna notatka z innego komputera', body: 'Fikcyjna treść.', category: 'treatment' });
+    document.dispatchEvent(new CustomEvent('vilda:sync-merged', { detail: { patientIds: [id] } }));
+  }, ids.b);
+  // Karta naprawdę została zbudowana od nowa.
+  await expect(root.locator('[data-przed]')).toHaveCount(0, { timeout: 15_000 });
+  await expectOnTop(page, dialog);
+  await page.keyboard.press('Escape');
+  await expect(card).toBeVisible();
+});
+
 test('powłoka: blokada sejfu przy pytaniu pokazuje ekran logowania', async ({ page }) => {
   const { start, card, dialog } = await openVisitAndOtherCard(page, { shell: true });
   await card.click();

@@ -29,6 +29,14 @@ test('po odświeżeniu zalogowana osoba widzi przywracanie danych, a nie brak da
   expect(tips.filter(tip => tip && !tip.startsWith('Trwa przywracanie danych pacjenta'))).toEqual([]);
 });
 
+test('gdy plik logowania się nie wczyta, „Zapisz dane” nie czeka bez końca', async ({ page }) => {
+  await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true, autoBackup: false });
+  await page.route(/vilda_auth_ui\.js/, route => route.abort());
+  await page.reload({ waitUntil: 'load' });
+  expect(await page.evaluate(() => window.VildaSession.hasSessionKey() && !window.VildaAuthUI)).toBe(true);
+  await expect(page.locator('#saveDataBtnSidebar')).toHaveAttribute('data-tip', 'Zaloguj się, aby zapisywać dane pacjentów.');
+});
+
 for (const path of ['index.html', 'terminarz.html']) test(`${path}: osoba niezalogowana nadal widzi prośbę o logowanie`, async ({ page }) => {
   await recordTips(page);
   await page.goto('/' + path, { waitUntil: 'load' });

@@ -28,7 +28,8 @@ function getPendingAuthLoad(){return pendingAuthLoad}
 function isRestoringLogin(){
   if(!l()||E()||v())return false;
   var auth=n.VildaAuthUI;
-  return auth?typeof auth.isBootReady==="function"&&!auth.isBootReady():!!pendingAuthLoad;
+  // After the page has loaded, a login script that is still missing failed to load.
+  return auth?typeof auth.isBootReady==="function"&&!auth.isBootReady():!!pendingAuthLoad&&n.document.readyState!=="complete";
 }
 function I(){n.VildaLabSnapshot&&n.VildaLabTestosteroneUnits&&n.VildaLabAssessmentUI&&n.VildaSyncEpoch&&n.VildaHormoneReferenceSnapshot&&n.VildaLabRangeSnapshot&&n.VildaHormoneReferenceUI&&n.VildaLabHistory&&n.VildaLabResultPresentation&&n.VildaLabResultChart&&n.VildaResultDetailsDialog&&n.VildaLabHistoryTab&&n.VildaPubertyAssessment&&n.VildaCarePlans&&n.VildaRemindersPrivacy&&n.VildaGlobalSearch&&n.VildaGlobalSearchView&&n.VildaBirthAssessment&&n.VildaPatientSgaModel&&n.VildaPatientSgaUI&&n.VildaVault&&n.VildaProAccess||l()&&w()}
 // P-WYSLANIE-POTWIERDZONE. "Komputer w pracy" and a one-time login keep the account only

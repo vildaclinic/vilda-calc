@@ -94,6 +94,8 @@ var Qt0=(window.VildaSession&&window.VildaSession.TOOLTIPS&&window.VildaSession.
   ["vilda:dob-restored","vilda:auth-boot-settled","vilda:growth-mode-changed","vilda:initial-main-session-restore-settled"].forEach(function(type){
     document.addEventListener(type,a);
   });
+  // Bez pliku logowania nie ma zdarzeń końca odtwarzania.
+  window.addEventListener("load",a);
   document.addEventListener("vilda:unbound-form-changed",a);
   a(),i&&i.addEventListener("click",function(n){if(n.preventDefault(),!A()){var c=stillRestoring()?restoringTip:window.VildaSession&&window.VildaSession.TOOLTIPS.saveData.notLoggedIn||"Zapisywanie danych jest zarezerwowane dla zalogowanych u\u017Cytkownik\xF3w.";s(i,c);return}if(i.hasAttribute("disabled")){var z=i.getAttribute("data-tip")||"Aby zapisa\u0107 dane, uzupe\u0142nij wymagane pola.";s(i,z);return}if(window.vildaExport&&typeof window.vildaExport.saveUserData=="function"){/* P-ZAPIS-SIATKA: the overlay does not consume showTooltip. Avoid leaving
    the legacy one-shot tooltip wrapper installed after a successful save. */

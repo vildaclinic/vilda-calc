@@ -579,14 +579,16 @@ function VildaGuardSignOut(options) {
   check();
 }
 // Karta otwarta z „Szukaj” leży w dokumencie powłoki, nad ramkami. Pytanie z ramki, a także pytanie, które
-// zada potem zapis, byłyby pod nią. Na czas okna Karta jest niewidoczna, ale otwarta. Zmiana jej zawartości,
-// np. ekran logowania po blokadzie sejfu, od razu ją odsłania.
+// zada potem zapis, byłyby pod nią. Na czas okna Karta jest niewidoczna, ale otwarta. Inny ekran w tej warstwie,
+// np. logowanie po blokadzie sejfu, od razu ją odsłania. Karta odświeżona w tle (synchronizacja) zostaje ukryta.
 function VildaGuardUncover() {
   try {
     if (!f.frameElement?.classList?.contains?.("app-pane")) return null;
     var host = f.parent, root = host.document.getElementById("vilda-auth-ui-root"), focus = host.document.activeElement, shown = false;
     if (!root || root.classList.contains("is-under-question") || !root.getClientRects().length) return null;
-    var changes = new host.MutationObserver(show);
+    var changes = new host.MutationObserver(function () {
+      if (host.document.documentElement.classList.contains("vilda-auth-locked") || !root.querySelector(".vilda-auth-patient-card")) show();
+    });
     function show() {
       if (shown) return;
       shown = true; changes.disconnect(); f.removeEventListener("pagehide", show); root.classList.remove("is-under-question");
