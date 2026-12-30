@@ -482,7 +482,7 @@
   }
 
   function modeFor(page) {
-    if (!page?.body || document.documentElement.classList.contains('vilda-pane-modal-open')) return null;
+    if (!page?.body) return null;
     const win = page.defaultView;
     if (!win?.VildaAuthUI?.isBootReady?.() || blocked(page) || (page !== document && blocked(document))) return null;
     const docPro = page.location.pathname.endsWith('/docpro.html');
