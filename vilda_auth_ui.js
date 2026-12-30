@@ -9318,7 +9318,8 @@ function vildaClearTabWorkState(){
     if(persistence&&typeof persistence.clearUserState==="function")
       persistence.clearUserState({includeSessions:true,source:"auth.tabSessionEnded",dispatchEvent:false});
     // Markers of the loaded patient that the adapter does not own.
-    ["vildaCurrentPatientId","vilda-save-ref-v1","vildaPrevSummaryPid","vildaPrevSummaryAnchor","vildaLoadChoiceV1","vildaDobAgeZapisV1"]
+    ["vildaCurrentPatientId","vilda-save-ref-v1","vildaPrevSummaryPid","vildaPrevSummaryAnchor","vildaLoadChoiceV1","vildaDobAgeZapisV1",
+      "vildaDobPomiaryV1","vildaDobBisfosfonianyV1","vildaDobPoprawkaWiekuV1"]
       .forEach(function(key){storage.removeItem(key)});
     // The HOMA-IR page keeps a reference of the patient its fields were entered
     // for. It is emptied, not removed: an empty reference matches no patient,

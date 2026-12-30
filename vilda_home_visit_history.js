@@ -290,6 +290,7 @@
     let scene, detail, bin, restoring = false, rows = [], notes = null, plans = null, closed = false, readingDocuments;
     let notesStatus = 'loading', monitoringStatus = 'loading', latestVisit = null;
     let documentRead = 0, monitoringRead = 0;
+    let chartBirthDate, visitBirthDates = new Map();
     function current() {
       if (closed || !host.isConnected || !isCurrent() || w.VildaVault !== vault || !vault.isUnlocked()) return false;
       try { vault.assertSyncOperationSession(token); return true; } catch (_) { return false; }
@@ -330,6 +331,7 @@
       scopeEvents.forEach(event => doc.removeEventListener(event, check));
       w.clearInterval(timer);
       rows = []; notes = plans = latestVisit = null;
+      chartBirthDate = null; visitBirthDates.clear();
       host.replaceChildren();
       host.removeAttribute('aria-busy');
     }
@@ -380,6 +382,19 @@
       return {sections: [...data.sections, {title: 'Notatki ogólne', entries: noteEntries}],
         retry: data.currentStatus === 'error' || monitoringStatus === 'error'};
     }
+    // P-WIEK-PO-ZMIANIE-DATY: a saved visit keeps its date of birth and its results. The preview says when the chart has another date.
+    async function readBirthDate() {
+      if (chartBirthDate !== undefined || !visitBirthDates.size) return;
+      chartBirthDate = null;
+      try {
+        const record = await afterRenewal(vault.getPatient(patientId), guard);
+        if (current()) chartBirthDate = record?.profile?.data?.user?.dobISO || null;
+        if (chartBirthDate && current()) detail?.refresh();
+      } catch (_) { chartBirthDate = undefined; }
+    }
+    function birthDateNote(row) {
+      return w.VildaDobAge?.savedBirthDateNote(visitBirthDates.get(row.visitId), chartBirthDate) || null;
+    }
     function open(index, opener) {
       if (!check() || !rows[index] || detail) return;
       detail = w.VildaHomeVisitDetail.open({
@@ -390,6 +405,7 @@
           if (restoreFocus && options.initialVisitId && !closed) onBack();
         },
         onEdit: options.onEdit, onStart: options.onStart, onOpenRecord: options.onOpenRecord,
+        getBirthDateNote: birthDateNote,
         getGeneral: general, getComparison: projection.getComparison, onRefreshGeneral: refreshGeneral,
         renderChart: (container, row, metric, expanded) => projection.renderChart(container, row, rows, metric, expanded),
         appendDocuments(container, row, refresh) {
@@ -401,6 +417,7 @@
           });
         }
       });
+      readBirthDate();
     }
     async function openBin(opener, issue) {
       if (!check() || bin || restoring) return;
@@ -490,6 +507,7 @@
       try {
         const [visits] = await Promise.all([readVisits(), readDocuments()]);
         if (!check()) return;
+        visitBirthDates = new Map(visits.filter(row => /^\d{4}-\d{2}-\d{2}$/.test(row.payload.user?.dobISO || '')).map(row => [row.visitId, row.payload.user.dobISO]));
         const totals = new Map(), positions = new Map();
         visits.forEach(row => totals.set(row.clinicalDateISO, (totals.get(row.clinicalDateISO) || 0) + 1));
         const excerpts = new Map();
