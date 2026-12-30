@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { karta, kartaOtylosci, otworz, paski, widokKarty, zapisz } from '../support/karta-leczenie.mjs';
-import { MYSIMBA_111, NIZSZA, OD_17_SAXENDA, OD_17_SAXENDA_3, OD_17_WEGOVY, PRZERWA, PRZERWA_MYSIMBA, PRZERWA_PO_PROGU, PRZERWA_WCZESNA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE, ocena, postepy, wykresDawki } from '../support/otylosc-ocena-od-dawki.mjs';
+import { BEZ_PLCI, MYSIMBA_111, NIEODCZYTANA, NIZSZA, OD_17_SAXENDA, OD_17_SAXENDA_3, OD_17_WEGOVY, PRZERWA, PRZERWA_MYSIMBA, PRZERWA_NA_OCENIE, PRZERWA_PO_PROGU, PRZERWA_WCZESNA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE, ocena, postepy, wykresDawki } from '../support/otylosc-ocena-od-dawki.mjs';
 
 // P-OCENA-OD-DAWKI (Z32, przyjęte przez właściciela 2026-12-23) na PRAWDZIWEJ stronie (komputer). ChPL ocenia odpowiedź po
 // 12 tygodniach dawki podtrzymującej, a Karta liczyła je od końca zwiększania dawki wg schematu. Każdy z tych pacjentów miał
@@ -235,9 +235,9 @@ test.describe('przerwa w leczeniu („0 mg”)', () => {
       const zdanie = 'Osiągnięto −6,0% (masa ciała) po 28 tyg. od Włączenia · próg ChPL: redukcja początkowej masy ciała ≥5% po 12 tyg. stosowania dawki 3,0 mg/dobę — inaczej leczenie należy przerwać.';
       expect(o.tytul).toBe('Próg osiągnięty, leczenie przerwane — ocenia lekarz');
       expect(o.pigulka).toBe('⚖️ przerwa — ocenia lekarz');
-      expect(o.opis).toBe(`${zdanie} Dawka 0 mg we wpisach od 22.06.2026.`);
+      expect(o.opis).toBe(`${zdanie} Leczenie przerwane we wpisach od 22.06.2026.`);
       expect(o.linia).toBe(`⚖️${o.tytul}${zdanie}Szczegóły oceny`);
-      expect(o.dawka).toEqual(['Aktualna dawka', '0 mg', '1×/dobę · od 22.06.2026']);
+      expect(o.dawka).toEqual(['Aktualna dawka', '0 mg', 'od 22.06.2026']);
       const w = await wykresDawki(page), os = Math.max(...w.linia.map(([, y]) => y));
       expect(w.dawki).toEqual(['0,6 mg', '3 mg', '3 mg', '0 mg', '0 mg']);
       expect(w.linia.slice(-3).map(([, y]) => y), 'zero od pierwszego do ostatniego wpisu „0 mg”').toEqual([os, os, os]);
@@ -259,7 +259,7 @@ test.describe('przerwa w leczeniu („0 mg”)', () => {
       const o = await ocena(page);
       expect(o.tytul).toBe('Próg nieosiągnięty, leczenie przerwane — ocenia lekarz');
       expect(o.pigulka).toBe('⚖️ przerwa — ocenia lekarz');
-      expect(o.opis).toMatch(/^Osiągnięto −3,0% \(masa ciała\) po 36 tyg\. · próg ChPL: .*\. Dawka 0 mg we wpisach od 22\.06\.2026\.$/);
+      expect(o.opis).toMatch(/^Osiągnięto −3,0% \(masa ciała\) po 36 tyg\. · próg ChPL: .*\. Leczenie przerwane we wpisach od 22\.06\.2026\.$/);
       for (const tekst of [o.tytul, o.pigulka]) expect(tekst).not.toMatch(ZALECENIE);
       expect(o.dawka.slice(0, 2)).toEqual(['Aktualna dawka', '0 tabl.']);
       expect(o.dawka[2]).toContain('od 22.06.2026');
@@ -320,6 +320,53 @@ test.describe('włączone w wieku 17 lat, wizyta po 18. urodzinach (20.07.2026)'
     expect(o.tytul).toBe('Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz');
     expect(o.pigulka).toBe('⚖️ ocenia lekarz');
     expect(o.linia).toContain('Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz');
-    expect(o.opis).toContain('BMI: −3,0% po 24 tyg. stosowania dawki podtrzymującej. ChPL: BMI lub Z-score BMI o ≥ 4%.');
+    expect(o.opis).toContain('BMI: −3,0% po 24 tyg. stosowania dawki podtrzymującej. Po 18. urodzinach aplikacja nie liczy bmiSDS. ChPL: BMI lub Z-score BMI o ≥ 4%.');
+  });
+});
+
+// P-OTYLOSC-OCENIA-LEKARZ (Z44 a i d, Z46, przyjęte przez właściciela 2026-12-30): dotąd „odstawić”, „kontynuować” i „odstawić”.
+test.describe('„ocenia lekarz” w miejscach, w których Karta nie ma podstaw do zalecenia; wizyta 20.07.2026', () => {
+  test.use({ chwila: '2026-07-20T12:00:00Z' });
+  test('OD-17: „0 mg” wpisane na wizycie oceny, próg nieosiągnięty', async ({ page }) => {
+    await otworz(page);
+    await karta(page, await zapisz(page, PRZERWA_NA_OCENIE));
+    const o = await ocena(page);
+    expect(o.tytul).toBe('Próg nieosiągnięty, leczenie przerwane — ocenia lekarz');
+    expect(o.pigulka).toBe('⚖️ przerwa — ocenia lekarz');
+    expect(o.opis).toContain('Leczenie przerwane we wpisach od 20.07.2026.');
+  });
+  test('OD-19: brak płci w kartotece — bez bmiSDS, z prośbą o płeć', async ({ page }) => {
+    await otworz(page);
+    await karta(page, await zapisz(page, BEZ_PLCI));
+    const o = await ocena(page);
+    expect(o.tytul).toBe('Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz');
+    expect(o.pigulka).toBe('⚖️ ocenia lekarz');
+    expect(o.linia).toContain('W kartotece nie ma płci, więc aplikacja nie liczy bmiSDS. Uzupełnij płeć w kartotece.');
+  });
+});
+test.describe('„lek odstawiono” w ostatnim wpisie, wizyta 27.07.2026', () => {
+  test.use({ chwila: '2026-07-27T12:00:00Z' });
+  test('OD-18: „lek odstawiono” — „Nie odczytano dawki”; po wpisie „odstawiono” wraca ocena z przerwą', async ({ page }) => {
+    await otworz(page);
+    await karta(page, await zapisz(page, NIEODCZYTANA));
+    const o = await ocena(page);
+    expect(o.tytul).toBe('Nie odczytano dawki — ocenia lekarz');
+    expect(o.pigulka).toBe('⚖️ ocenia lekarz');
+    expect(o.linia).toContain('Nie odczytano dawki „lek odstawiono” z wpisu 20.07.2026. Przerwę w leczeniu wpisz jako „0 mg” albo „odstawiono”.');
+    for (const tekst of [o.tytul, o.pigulka]) expect(tekst).not.toMatch(ZALECENIE);
+
+    await kartaOtylosci(page).getByRole('button', { name: 'Kontynuacja' }).click();
+    const okno = page.getByRole('dialog', { name: /Nowy wpis leczenia/ });
+    await expect(okno.locator('#vdoDose')).toHaveAccessibleDescription('Przerwę w leczeniu wpisz jako „0 mg” albo „odstawiono”.');
+    await expect(okno.locator('#vdoDoseHint')).toBeVisible();
+    await expect(okno.locator('#vdoDose'), 'podpowiedziany zapis z poprzedniego wpisu').toHaveValue('lek odstawiono');
+    await okno.locator('#vdoDate').fill('2026-07-27');
+    await okno.locator('#vdoW').fill('112,8');
+    await okno.locator('#vdoH').fill('175');
+    await okno.locator('#vdoDose').fill('odstawiono');
+    await okno.getByRole('button', { name: 'Zapisz wpis' }).click();
+    await expect(okno).toBeHidden();
+    await expect(widokKarty(page, 'wpisy')).toHaveText('Wpisy (4)');
+    expect((await ocena(page)).tytul).toBe('Próg osiągnięty, leczenie przerwane — ocenia lekarz');
   });
 });

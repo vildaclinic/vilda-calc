@@ -31,7 +31,8 @@ describe('nowy wpis: „Skąd pomiar”', () => {
     expect(k.teksty('vdo-chip').map((t) => t.replace(/\u00a0/g, ' '))).toEqual(['Z tej wizyty', 'Od pacjenta', 'Wcześniejszy z gabinetu']);
     expect(wybrany(k)).toEqual(['Z tej wizyty']);
     expect(k.teksty('vdo-skad-pomiar')).toEqual(['10.11.2026 · 67,9 kg · 151,8 cm']);
-    expect(k.teksty('vdo-hint')).toEqual(['Od wpisu z 05.11.2026: −0,5 kg. Pomiar poprawisz w Analizie.', 'Z ostatniego wpisu. Zmiana leku — w DocPro.', 'Podpowiedziana z wpisu z 05.11.2026.']);
+    expect(k.teksty('vdo-hint')).toEqual(['Od wpisu z 05.11.2026: −0,5 kg. Pomiar poprawisz w Analizie.', 'Z ostatniego wpisu. Zmiana leku — w DocPro.', 'Podpowiedziana z wpisu z 05.11.2026.',
+      'Przerwę w leczeniu wpisz jako „0 mg” albo „odstawiono”.']);
     expect(k.teksty('vdo-note')).toEqual(['Wpis zapisuje się od razu, także na innych Twoich urządzeniach.']);
   });
 
@@ -41,7 +42,8 @@ describe('nowy wpis: „Skąd pomiar”', () => {
     k.przycisk('+\u00a0Kontynuacja').click();
     expect(k.teksty('vdo-chip')).toEqual(['Z tej wizyty', 'Od pacjenta']);
     expect(k.pole('vdoDose').value).toBe('1,7 mg / tydz.');
-    expect(k.teksty('vdo-hint').slice(1)).toEqual(['Z wpisu z 17.09.2026. Zmiana leku — w DocPro.', 'Podpowiedziana z wpisu z 17.09.2026.']);
+    expect(k.teksty('vdo-hint').slice(1)).toEqual(['Z wpisu z 17.09.2026. Zmiana leku — w DocPro.', 'Podpowiedziana z wpisu z 17.09.2026.',
+      'Przerwę w leczeniu wpisz jako „0 mg” albo „odstawiono”.']);
   });
 
   it.each([
@@ -153,7 +155,7 @@ describe('„Popraw”', () => {
     [{ weight: 74.6, height: 163, dateISO: '2026-11-09' }, 'We wpisie jest jeszcze 74,6 kg z 10.11.2026. „Zapisz poprawkę” wstawi pomiar z wizyty.'],
   ])('wpis z pomiarem tej wizyty, w wizycie %j', async (pomiar, zdanie) => {
     const k = await popraw('gabinet', 'wizyta', { pomiar });
-    expect([k.teksty('vdo-label')[0], k.teksty('vdo-hint')]).toEqual(['Pomiar z tej wizyty', [zdanie, 'Zmiana leku — w DocPro.']]);
+    expect([k.teksty('vdo-label')[0], k.teksty('vdo-hint')]).toEqual(['Pomiar z tej wizyty', [zdanie, 'Zmiana leku — w DocPro.', 'Przerwę w leczeniu wpisz jako „0 mg” albo „odstawiono”.']]);
     expect(k.teksty('vdo-note')).toEqual(['Poprawka zapisuje się od razu, także na innych Twoich urządzeniach.']);
   });
 

@@ -452,9 +452,10 @@ describe('nazwane różnice: tabela a nagłówek cyklu i „Analiza” w Karcie'
     expect(r.naglowek).toContain('−0,1% masy');
   });
 
-  test.each(['', 'K'])('T8. płeć „%s”: tabela bez SDS, „Analiza” liczy jak dziewczynkę', (plec) => {
+  // Bez płci „Analiza” liczyła jak dziewczynkę; od P-OTYLOSC-OCENIA-LEKARZ nie liczy, tak jak tabela. „K” Karta zamienia na „F” przed tabelą.
+  test.each([['', '—'], ['K', '+2,39']])('T8. płeć „%s”: tabela bez SDS, „Analiza” %s', (plec, analiza) => {
     const r = obie(lista(p('W', '2024-02-06', 170, 80, 160)), plec);
-    expect([r.tabela.sds, r.analiza.sds]).toEqual(['—', '+2,39']);
+    expect([r.tabela.sds, r.analiza.sds]).toEqual(['—', analiza]);
   });
 
   test('T9. siatka: monitor bierze ją ze strony, Karta z ustawienia pacjenta', () => {
@@ -498,14 +499,14 @@ describe('nazwane różnice: tabela a nagłówek cyklu i „Analiza” w Karcie'
         const odniesienie = c.wiersze.find((w) => w.odniesienie), samoBmi = [ost, odniesienie].some((w) => w.bmi.wartosc === null && w.punkt.bmi > 0);
         nazwij('redukcja masy', ost.zmianaMasy.tekst, procent('Redukcja masy'), nazwaZmiany(c, ost.zmianaMasy.pct));
         nazwij('redukcja BMI', ost.zmianaBmi.tekst, procent('Redukcja BMI'), nazwaZmiany(c, ost.zmianaBmi.pct) || (samoBmi && 'T3'));
-        nazwij('BMI-SDS', ost.sds.tekst, (/bmiSDS (\S+)/.exec(a['Masa ostatnia'].opis) || [])[1] || '—', ost.bmi.wartosc === null && ost.punkt.bmi > 0 ? 'T3' : !kto.plec && 'T8');
+        nazwij('BMI-SDS', ost.sds.tekst, (/bmiSDS (\S+)/.exec(a['Masa ostatnia'].opis) || [])[1] || '—', ost.bmi.wartosc === null && ost.punkt.bmi > 0 ? 'T3' : false);
         const czas = (a['Czas leczenia'] || a['Czas od 1. punktu']).wartosc;
         nazwij('czas', c.czas ? c.czas.tekst : '—', czas, c.czas && (c.czas.tygodnie < 0 ? 'T2b' : czas === '—' && c.czas.miesiace === 0 ? 'T6' : c.wiersze[0] !== odniesienie ? 'T4'
           : c.czas.tygodnie === null ? 'T4b' : czas === Math.round(c.czas.tygodnie) + ' tyg.' && 'T5'));
       });
     }
     expect(bezNazwy.slice(0, 3)).toEqual([]);
-    expect(Object.keys(spis).sort()).toEqual(['T1', 'T10', 'T11', 'T2', 'T2b', 'T3', 'T4', 'T4b', 'T5', 'T6', 'T7', 'T8']); // T9 — inne wejście
+    expect(Object.keys(spis).sort()).toEqual(['T1', 'T10', 'T11', 'T2', 'T2b', 'T3', 'T4', 'T4b', 'T5', 'T6', 'T7']); // T8 i T9 — inne wejście
 
     function nazwaZmiany(c, pct) {
       if (pct !== null) return Math.abs(Math.abs(pct) - 0.05) < 1e-9 && 'T7';

@@ -15,6 +15,8 @@ export async function pokaz(page, klucz, { pro = false } = {}) {
   return panel;
 }
 export async function wpisz(panel, dane) {
+  // Zdarzenia z kodu (isTrusted: false) aplikacja pomija przez ok. 0,9 s po pokazaniu panelu. Wpis lekarza przyjmuje zawsze.
+  await panel.waitForFunction(() => !window.__vildaPersistRestoring && !(Number(window.__vildaPersistPauseUntil) > Date.now()));
   await panel.evaluate(pola => {
     for (const [id, wartosc] of Object.entries(pola)) {
       const pole = document.getElementById(id);

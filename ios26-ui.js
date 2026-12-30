@@ -369,6 +369,8 @@ function localUpdateReasons(work = {}) {
     if (window.VildaNoweUrzadzenie?.czyAktywne?.()) reasons.push('nowe-urzadzenie');
     if (window.VildaPrzerwanaPraca?.czyAktywne?.()) reasons.push('przerwana-praca');
     if (Bab_widoczny(document.getElementById('vildaCloudOnlyLoading'))) reasons.push('tryb-chmurowy');
+    // A reload keeps one copy of the account, so with more pages waiting it lets them send first.
+    if (window.VildaSession?.getUnsentWindows?.().length > 1) reasons.push('wysylanie-zmian');
     if (updateWorkPending(window, work)) reasons.push(work.reason);
   } catch {
     reasons.push('niegotowa');

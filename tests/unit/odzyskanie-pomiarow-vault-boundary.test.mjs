@@ -15,7 +15,7 @@ describe('P-PRO-HISTORY • warstwa sejfu „Odzyskanie pomiarów z wcześniejsz
   it('odtwarza poprzedni obraz bajt w bajt i nie zmienia fragmentu natywnego', () => {
     const base = restoreGrowthRecoveryVaultBaseline(vault);
     expect(digest(vault)).toBe(manifest.publicVaultSHA256);
-    expect(digest(base)).toBe('c86f3d52bc410262191efc033bf8e365f5a5eb83ffce07291def01c488dd2d0a');
+    expect(digest(base)).toBe('4944c270dc731f76b3211d8e277cd49a9186fdf311859f24d943a864b666ad8d');
     expect(base).not.toContain('GrowthRecover');
     expect(base).toContain('P-GH-PUNKT-DWA-URZADZENIA');
     expect(restoreGrowthRecoveryVaultBaseline(base)).toBe(base);

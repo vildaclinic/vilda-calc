@@ -50,11 +50,16 @@ it('A zmienia w V1 cos innego (dawka GH), wynik 9 bez zmian: bez pytania', async
   expect(pytania).toEqual([]);
   expect(archiwum).toEqual([138, 138, 29.5, 9]);
 });
-it('lekarz na B sam wpisal wiek kostny tego pomiaru: jego wartosc wygrywa bez pytania (K3)', async () => {
-  const {pytania, archiwum} = await przebieg({naA: p => wynikWizyty(p, 9.5),
-    wB: f => { f.advanced.data.measurements.find(w => w.ageMonths === 138).boneAgeYears = 10; }});
-  expect(pytania).toEqual([]);
-  expect(archiwum).toEqual([138, 138, 29.5, 10]);
+// PRO pyta od P-BRAMA-DWA-OKNA (C3, decyzja wlasciciela 2026-12-24); dotad zostawalo 10 bez pytania.
+it('lekarz na B sam wpisal inny wiek kostny tego pomiaru: jedno pytanie z obiema wartosciami, zostaje wybrana', async () => {
+  for (const [odpowiedz, zostaje] of [['scal', 9.5], ['nadpisz', 10]]) {
+    const {pytania, archiwum, ile} = await przebieg({naA: p => wynikWizyty(p, 9.5), odpowiedz,
+      wB: f => { f.advanced.data.measurements.find(w => w.ageMonths === 138).boneAgeYears = 10; }});
+    expect(pytania.map(p => p.length)).toEqual([1]);
+    expect(pytania[0][0]).toMatchObject({rodzaj: 'zmieniony', wBazie: {boneAgeYears: 9.5}, wZapisie: {boneAgeYears: 10}});
+    expect([odpowiedz, archiwum, ile]).toEqual([odpowiedz, [138, 138, 29.5, zostaje], 3]);
+    await koniec();
+  }
 });
 it('lekarz na B skasowal wiersz V1: nie wraca', async () => {
   const d = await przebieg({naA: p => wynikWizyty(p, 9.5),
