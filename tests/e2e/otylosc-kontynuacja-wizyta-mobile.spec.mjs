@@ -4,6 +4,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { dodaj, komunikatNaWierzchu, komunikaty, nowaWizyta, okno, pomiar, wiersz, zapisana, zapiszOkno } from '../support/otylosc-kontynuacja.mjs';
 import { doLeczenia, widok, wpis } from '../support/otylosc-lustro.mjs';
 import { CHWILA, OTYLOSC, nastolatek, otworz } from '../support/otylosc-sekcja.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: CHWILA, viewport: { width: 390, height: 844 } });
 test.setTimeout(180_000);
@@ -27,7 +28,8 @@ test('telefon: źródła w dwóch rzędach po co najmniej 44 px, zapis z pomiare
   await pomiar(frame, '67.9', '151.8');
   await doLeczenia(frame);
   await widok(frame, 'wpisy').click();
-  await expect(komunikaty(frame).last()).toHaveText('W wizycie jest teraz 67,9 kg i 151,8 cm, a we wpisie 67,4 kg i 151,6 cm. Użyj „Popraw”, żeby je uzgodnić.');
+  await expect(komunikaty(frame).last()).toHaveText(/^W wizycie jest 67,9\s?kg i 151,8\s?cm, a we wpisie 67,4\s?kg i 151,6\s?cm\.\s*Popraw$/);
+  expect((await komunikaty(frame).last().getByRole('button', { name: 'Popraw wpis z 10.12.2026' }).boundingBox()).height).toBeGreaterThanOrEqual(44);
   expect(await wBok(frame)).toBeLessThanOrEqual(0);
 });
 
@@ -60,7 +62,7 @@ test('telefon: najdłuższy znak przy wpisie mieści się w karcie, a w „Popra
     }
   };
   const PRZYCISKI = ['.vdo-actions button[type="button"]', '.vdo-actions button[type="submit"]', '.vdo-x'];
-  await wiersz(frame, '2026-12-01').getByRole('button', { name: /Popraw/ }).click();
+  await (await rozwin(wiersz(frame, '2026-12-01'))).getByRole('button', { name: /Popraw/ }).click();
   await dostepne(['#vdoDate', '#vdoW', '#vdoH', '#vdoDose', '#vdoNote', ...PRZYCISKI]);
   await okno(frame).getByRole('button', { name: 'Anuluj', exact: true }).click();
   await nowaWizyta(frame, id);

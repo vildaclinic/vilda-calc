@@ -7,6 +7,7 @@ import { runCardAction } from '../support/gabinet-visit-navigation.mjs';
 import { doLeczenia, linia, otworzOstatnia, otworzZDnia, starszaWizyta, tryb, wSejfie, widok, wpis } from '../support/otylosc-lustro.mjs';
 import { trescZWylaczonaLista } from '../support/przelacznik-listy-otylosci.mjs';
 import { CHWILA, OKNO, OTYLOSC, nastolatek, otworz, otworzOkno } from '../support/otylosc-sekcja.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: CHWILA });
 test.setTimeout(180_000);
@@ -59,9 +60,10 @@ test('nowa wizyta: wpis z jej pomiarem zapisuje ją, zmiana masy ostrzega, „Po
   await pomiar(frame, '67.9', '151.6');
   await doLeczenia(frame);
   await widok(frame, 'wpisy').click();
-  await expect(komunikaty(frame).last()).toHaveText('W wizycie jest teraz 67,9 kg, a we wpisie 67,4 kg. Użyj „Popraw”, żeby je uzgodnić.');
+  await expect(komunikaty(frame).last()).toHaveText(/^W wizycie jest 67,9\s?kg, a we wpisie 67,4\s?kg\.\s*Popraw$/);
   await expect(komunikaty(frame).last()).toHaveCSS('background-color', 'rgb(255, 247, 228)');
-  await wiersz(frame, DZIS).getByRole('button', { name: /Popraw/ }).click();
+  await expect(komunikaty(frame).last().getByRole('button', { name: 'Popraw wpis z 10.12.2026' })).toBeVisible(); // zwinięty wiersz przycisku nie pokazuje
+  await (await rozwin(wiersz(frame, DZIS))).getByRole('button', { name: /Popraw/ }).click();
   await expect(okno(frame).locator('.vdo-skad-pomiar')).toHaveText('10.12.2026 · 67,9 kg · 151,6 cm');
   await expect(okno(frame)).toContainText('We wpisie jest jeszcze 67,4 kg. „Zapisz poprawkę” wstawi pomiar z wizyty.');
   await zapiszOkno(frame, 'Zapisz poprawkę');
@@ -124,14 +126,14 @@ test('wpis mieszany w nowej wizycie: „Popraw” i „Usuń” bez wizyty; odrz
   const przed = await wSejfie(frame, id);
   await nowaWizyta(frame, id, '67.4', '151.6');
   await widok(frame, 'wpisy').click();
-  await wiersz(frame, '2026-12-01').getByRole('button', { name: /Popraw/ }).click();
+  await (await rozwin(wiersz(frame, '2026-12-01'))).getByRole('button', { name: /Popraw/ }).click();
   await expect(okno(frame)).toContainText('Źródło pomiaru zostaje bez zmian: masa – gabinet, wzrost – pacjent.');
   await expect(okno(frame).locator('.vdo-note')).toHaveText('Wpis zapisuje się od razu w dzienniku leczenia, także na innych Twoich urządzeniach. Nie tworzy wizyty i nie zmienia pomiarów z gabinetu.');
   await okno(frame).locator('#vdoW').fill('68,2');
   await zapiszOkno(frame, 'Zapisz poprawkę');
   await expect(wiersz(frame, '2026-12-01')).toContainText('68,2 kg');
   await expect(wiersz(frame, '2026-12-01')).not.toContainText('wizyt');
-  await wiersz(frame, '2026-12-01').getByRole('button', { name: /Usuń/ }).click();
+  await (await rozwin(wiersz(frame, '2026-12-01'))).getByRole('button', { name: /Usuń/ }).click();
   await expect(wiersz(frame, '2026-12-01')).toHaveCount(0);
   expect(pytania).toEqual(['Usunąć wpis z 01.12.2026? Usunięcie można cofnąć.']);
   expect(await wSejfie(frame, id)).toEqual(przed);
@@ -190,7 +192,7 @@ test('„Usuń” w nowej wizycie przy wolnym zapisie: wpis usunięty, „Cofnij
   await widok(frame, 'wpisy').click();
   await frame.evaluate(() => { const V = window.VildaVault, zapisz = V.savePatientNoteOnce;
     V.savePatientNoteOnce = async function (...a) { await new Promise((ok) => { setTimeout(ok, 800); }); return Reflect.apply(zapisz, this, a); }; });
-  await wiersz(frame, '2026-12-01').getByRole('button', { name: /Usuń/ }).click();
+  await (await rozwin(wiersz(frame, '2026-12-01'))).getByRole('button', { name: /Usuń/ }).click();
   await expect(sekcja(frame).getByRole('button', { name: 'Cofnij', exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(wiersz(frame, '2026-12-01')).toHaveCount(0);
   expect(pytania).toEqual(['Usunąć wpis z 01.12.2026? Usunięcie można cofnąć. Razem z tym zapisze się ta wizyta.']);
@@ -214,7 +216,7 @@ for (const [napis, zrob] of [['Zakończ wizytę', (frame) => runCardAction(frame
     await widok(frame, 'wpisy').click();
     await frame.evaluate(() => { const V = window.VildaVault, zapisz = V.savePatientNoteOnce; window.zapisy = 0;
       V.savePatientNoteOnce = async function (...a) { window.zapisy += 1; await new Promise((ok) => { setTimeout(ok, 2500); }); return Reflect.apply(zapisz, this, a); }; });
-    await wiersz(frame, '2026-12-01').getByRole('button', { name: /Usuń/ }).dblclick();
+    await (await rozwin(wiersz(frame, '2026-12-01'))).getByRole('button', { name: /Usuń/ }).dblclick();
     await expect(wiersz(frame, '2026-12-01').getByRole('button', { name: /Usuń/ })).toBeDisabled();
     await zrob(frame);
     expect(await frame.evaluate((i) => !!window.VildaOtyloscKartaUI.zapisBezOkna(i), id)).toBe(true);
@@ -280,19 +282,20 @@ test('poza wizytą i w Karcie w oknie wpisów z gabinetu się nie zmienia; otwar
   const { frame, id } = await otworz(page, pacjent());
   await wpis(frame, id, Z_GABINETU);
   await widok(frame, 'wpisy').click();
-  const przyciski = wiersz(frame, '2026-12-01').getByRole('button');
-  await expect(wiersz(frame, '2026-12-01')).toBeVisible();
+  const przyciski = wiersz(frame, '2026-12-01').locator('.vdo-szcz').getByRole('button');
+  await expect(await rozwin(wiersz(frame, '2026-12-01'))).toContainText('Wpis poprawisz lub usuniesz w otwartej wizycie.');
   await expect(przyciski).toHaveCount(0);
   await expect(sekcja(frame)).toContainText('Wpisy z pomiarem z gabinetu poprawisz i usuniesz w otwartej wizycie.');
   await otworzOstatnia(frame, id);
   await doLeczenia(frame);
   await widok(frame, 'wpisy').click();
+  await rozwin(wiersz(frame, '2026-12-01'));
   await expect(przyciski).toHaveCount(2);
   await otworzOkno(frame, id);
   const wOknie = frame.locator(`${OKNO} [data-treatment-module="otylosc"]`);
   await wOknie.locator('.vilda-ko-seg [data-widok="wpisy"]').click();
-  await expect(wOknie.locator('.vdo-item[data-date="2026-12-01"]')).toBeVisible();
-  await expect(wOknie.locator('.vdo-item[data-date="2026-12-01"] button')).toHaveCount(0);
+  await expect(await rozwin(wOknie.locator('.vdo-item[data-date="2026-12-01"]'))).toContainText('Wpis poprawisz lub usuniesz w Gabinecie, w otwartej wizycie.');
+  await expect(wOknie.locator('.vdo-item[data-date="2026-12-01"] .vdo-szcz button')).toHaveCount(0);
   await expect(wOknie).toContainText('Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
 
   // Karta w oknie nie widzi otwartej wizyty: dodaje tylko pomiar od pacjenta i nie zapisuje wizyty.
@@ -303,7 +306,7 @@ test('poza wizytą i w Karcie w oknie wpisów z gabinetu się nie zmienia; otwar
   await okno(frame).locator('#vdoDate').fill('2026-12-05');
   await okno(frame).locator('#vdoW').fill('68,1');
   await zapiszOkno(frame);
-  await expect(wOknie.locator('.vdo-item[data-date="2026-12-05"] button')).toHaveCount(2);
+  await expect((await rozwin(wOknie.locator('.vdo-item[data-date="2026-12-05"]'))).getByRole('button')).toHaveText(['Popraw', 'Usuń']);
   await expect(wOknie.locator('.vdo-karta > .vdo-msg:not(.vdo-listy):visible')).toHaveText('Dodano wpis z 05.12.2026.');
   expect(await numerRewizji(frame, id)).toBe(rev);
 });
