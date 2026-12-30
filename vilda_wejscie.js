@@ -1,6 +1,6 @@
-/* P-NOWE-WEJSCIE: nowe ekrany wejscia za wylacznikiem, domyslnie WYLACZONE.
-   Wlacznik jest osobny dla przegladarki: localStorage „vilda-nowe-wejscie” = „1”. Adres z „?nowe-wejscie=1” go wlacza,
-   „?nowe-wejscie=0” wylacza. Wylaczony: modul nie dodaje klas, nasluchow, zadan ani zapisow, a haki w vilda_auth_ui.js
+/* P-NOWE-WEJSCIE: nowe ekrany wejscia, domyslnie WLACZONE.
+   Powrot do poprzednich ekranow jest osobny dla przegladarki: adres z „?nowe-wejscie=0” zapisuje localStorage
+   „vilda-nowe-wejscie” = „0”, „?nowe-wejscie=1” usuwa ten zapis. Po powrocie do poprzednich: modul nie dodaje klas, nasluchow, zadan ani zapisow, a haki w vilda_auth_ui.js
    (`i.VildaWejscie?.…`) trafiaja w brakujace metody i dziala dotychczasowy kod.
    Modul rysuje ekrany i teksty. Logowanie, zakladanie konta i odtwarzanie wykonuja funkcje vilda_auth_ui.js,
    przekazane przez podlacz(). Tego pliku trzeba uzyc PRZED vilda_auth_ui.js: klasa na <html> musi byc ustawiona,
@@ -16,13 +16,13 @@
     try {
       const adres = new URL(w.location.href), wybor = adres.searchParams.get(KLUCZ.slice(6));
       if (wybor === '1' || wybor === '0') {
-        if (wybor === '1') w.localStorage.setItem(KLUCZ, '1');
+        if (wybor === '0') w.localStorage.setItem(KLUCZ, '0');
         else w.localStorage.removeItem(KLUCZ);
         adres.searchParams.delete(KLUCZ.slice(6));
         w.history.replaceState(w.history.state, '', adres);
       }
-      return w.localStorage.getItem(KLUCZ) === '1';
-    } catch { return false; }
+      return w.localStorage.getItem(KLUCZ) !== '0';
+    } catch { return true; }
   }
   if (!wlaczone()) {
     w.VildaWejscie = Object.freeze({ on: () => false });
@@ -61,6 +61,23 @@
     d.head.appendChild(skrypt);
   }
 
+  // Wejscie bez konta w powloce (app.html) dotyczy tez otwartych juz ramek: inaczej ten sam ekran startu pokazalby sie drugi raz.
+  let goscPoStarcie = false;
+  const ekranStartu = () => d.querySelector('#vilda-auth-ui-root :is(.vilda-auth-startup, .vilda-auth-picker)');
+  function goscZPowloki() {
+    try {
+      if (w.parent === w) return;
+      const powloka = w.parent.document;
+      const wejdz = zdarzenie => {
+        if (zdarzenie.detail?.guest !== true || w.VildaAuthUI?.isGuestMode?.() || api.sejf()?.isUnlocked?.() || !zaakceptowany()) return;
+        if (ekranStartu()) api.wejdzJakoGosc();
+        else goscPoStarcie = w.VildaAuthUI?.isBootReady?.() !== true; // ramka dopiero startuje: ekran moze sie zaraz pokazac
+      };
+      powloka.addEventListener('vilda:guest-mode-changed', wejdz);
+      w.addEventListener('pagehide', () => powloka.removeEventListener('vilda:guest-mode-changed', wejdz), { once: true });
+    } catch { /* ramka z innej domeny: bez wspolnego wejscia */ }
+  }
+
   // ---- Budowanie ekranow -----------------------------------------------------------------------------------------
   function el(nazwa, cechy, dzieci) {
     const wynik = d.createElement(nazwa);
@@ -79,7 +96,14 @@
     kalendarz: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',
     chmura: 'M17.5 19a4.5 4.5 0 1 0-1.4-8.8A7 7 0 1 0 6 17.7M9 16l2 2 4-4',
     dysk: 'M22 12H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6zM6 16h.01M10 16h.01',
-    dalej: 'M9 6l6 6-6 6'
+    dalej: 'M9 6l6 6-6 6',
+    narzedzia: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+    tarcza: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
+    pomoc: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.8-1.1 1.8M12 17h.01',
+    strzalka: 'M5 12h14M13 6l6 6-6 6',
+    wejdz: 'M14 4h5v16h-5M4 12h11M11 8l4 4-4 4',
+    kalkulator: 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
+    zamknij: 'M6 6l12 12M18 6L6 18'
   };
   function ikona(nazwa) {
     const NS = 'http://www.w3.org/2000/svg', svg = d.createElementNS(NS, 'svg'), linia = d.createElementNS(NS, 'path');
@@ -89,10 +113,19 @@
     return el('span', { class: 'vilda-wejscie-ikona' }, [svg]);
   }
   const przycisk = (tekst, dzialanie, rodzaj) => el('button', { type: 'button', class: 'vilda-auth-btn vilda-auth-btn-' + (rodzaj || 'primary'), text: tekst, onclick: dzialanie });
+  /** Przycisk ze znakiem; nazwa dostepna zostaje samym tekstem. */
+  function przyciskZeZnakiem(tekst, znak, dzialanie, rodzaj, przed) {
+    const wynik = przycisk(tekst, dzialanie, rodzaj);
+    wynik.classList.add('vilda-wejscie-ze-znakiem');
+    if (przed) wynik.prepend(ikona(znak)); else wynik.append(ikona(znak));
+    return wynik;
+  }
   function tytul(poczatek, akcent) {
     return el('h2', { class: 'vilda-auth-title' }, [poczatek + ' ', el('em', { text: akcent })]);
   }
-  const odnosnik = (tekst, adres) => el('a', { href: adres, target: '_blank', rel: 'noopener noreferrer', text: tekst });
+  // „#dokument”: strona otwiera sie bez menu aplikacji (prosty widok, koniec vilda_chrome.js). Kotwica, nie parametr:
+  // adres pozostaje ten sam dla pamieci offline.
+  const odnosnik = (tekst, adres) => el('a', { href: adres + '#dokument', target: '_blank', rel: 'noopener noreferrer', text: tekst });
   function wybor(nazwaIkony, naglowek, znacznik, opis, dzialanie) {
     return el('button', { type: 'button', class: 'vilda-wejscie-wybor', onclick: dzialanie }, [
       ikona(nazwaIkony),
@@ -147,15 +180,83 @@
     });
     return svg;
   }
-  const przyklad = () => el('div', { class: 'vilda-wejscie-przyklad' }, [
-    el('p', { class: 'vilda-wejscie-podpis', text: 'Przykład. Dane fikcyjne.' }),
-    el('p', {}, [el('strong', { text: 'Maja' }), ' · 9 lat w maju 2026']),
-    el('p', {}, ['Wzrost ', el('strong', { class: 'vilda-wejscie-liczba', text: '132,4 cm' })]),
-    el('p', { text: '+1,7 cm w 3 mies., +5,6 cm w 12 mies.' }),
-    wykres()
+  const wiersze = (nazwa, dane) => el('table', { class: 'vilda-wejscie-tabela' }, [
+    el('caption', { text: nazwa }),
+    el('thead', {}, [el('tr', {}, dane[0].map(x => el('th', { scope: 'col', text: x })))]),
+    el('tbody', {}, dane.slice(1).map(rzad => el('tr', {}, rzad.map((x, k) => el(k ? 'td' : 'th', k ? { text: x } : { scope: 'row', text: x })))))
   ]);
+  /** Karta fikcyjnej pacjentki z trzema zakladkami. Zwraca wezel i funkcje wyboru zakladki. */
+  function przyklad() {
+    const tresci = [
+      ['Wzrastanie', [
+        el('div', { class: 'vilda-wejscie-pomiar' }, [
+          el('p', {}, ['Wzrost', el('strong', { class: 'vilda-wejscie-liczba', text: '132,4 cm' })]),
+          el('p', {}, [el('b', { text: '+1,7 cm w 3 mies.' }), '+5,6 cm w 12 mies.'])
+        ]), wykres()]],
+      ['Badania', [wiersze('Wyniki tych samych badań', [['Badanie', '12 lutego', '12 maja'], ['TSH (mIU/l)', '3,12', '2,76'], ['fT4 (pmol/l)', '15,9', '16,4']])]],
+      ['Plan opieki', [wiersze('Przypomnienia po wizycie', [['Zadanie', 'Termin'], ['Sprawdź wyniki badań', '22 maja'], ['Kontrola wzrastania', '12 sierpnia']])]]
+    ];
+    const zakladki = tresci.map(([nazwa], k) => el('button', { type: 'button', role: 'tab', id: 'vilda-wejscie-zakladka-' + k, 'aria-controls': 'vilda-wejscie-panel-' + k, text: nazwa, onclick: () => pokaz(k) }));
+    const panele = tresci.map(([, dzieci], k) => el('div', { role: 'tabpanel', id: 'vilda-wejscie-panel-' + k, 'aria-labelledby': 'vilda-wejscie-zakladka-' + k }, dzieci));
+    function pokaz(numer) {
+      zakladki.forEach((x, k) => { x.setAttribute('aria-selected', String(k === numer)); x.tabIndex = k === numer ? 0 : -1; panele[k].hidden = k !== numer; });
+    }
+    const lista = el('div', { class: 'vilda-wejscie-karta-zakladki', role: 'tablist', 'aria-label': 'Przykładowa karta pacjentki', onkeydown: zdarzenie => {
+      const krok = { ArrowRight: 1, ArrowLeft: -1 }[zdarzenie.key], teraz = zakladki.indexOf(d.activeElement);
+      if (!krok || teraz < 0) return;
+      zdarzenie.preventDefault();
+      const nowa = (teraz + krok + zakladki.length) % zakladki.length;
+      pokaz(nowa);
+      zakladki[nowa].focus();
+    } }, zakladki);
+    pokaz(0);
+    const wezel = el('div', { class: 'vilda-wejscie-przyklad' }, [el('div', { class: 'vilda-wejscie-karta' }, [
+      el('div', { class: 'vilda-wejscie-osoba' }, [el('span', { 'aria-hidden': 'true', text: 'M' }), el('p', {}, [el('strong', { text: 'Maja' }), '9 lat w maju 2026'])]),
+      lista, el('div', { class: 'vilda-wejscie-panele' }, panele),
+      el('p', { class: 'vilda-wejscie-podpis' }, [el('span', { text: 'Wizyta 12 maja 2026' }), el('span', { text: 'Przykład. Dane fikcyjne.' })])
+    ])]);
+    return { wezel, wybierz(k) { pokaz(k); wezel.scrollIntoView({ block: 'nearest', behavior: w.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } };
+  }
+
+  // ---- Zakladki u gory startu --------------------------------------------------------------------------------------
+  function okno(naglowek, dzieci) {
+    const nakladka = d.querySelector('#vilda-auth-ui-root .vilda-wejscie');
+    if (!nakladka) return null;
+    const wynik = el('dialog', { class: 'vilda-wejscie-okno', 'aria-labelledby': 'vilda-wejscie-okno-tytul' }, [
+      el('div', { class: 'vilda-wejscie-okno-gora' }, [
+        el('h2', { id: 'vilda-wejscie-okno-tytul', text: naglowek }),
+        el('button', { type: 'button', 'aria-label': 'Zamknij', onclick: () => wynik.close() }, [ikona('zamknij')])
+      ]), ...dzieci
+    ]);
+    wynik.addEventListener('close', () => wynik.remove());
+    wynik.addEventListener('click', zdarzenie => { if (zdarzenie.target === wynik) wynik.close(); });
+    nakladka.append(wynik);
+    wynik.showModal();
+    return wynik;
+  }
+  const punkt = (znak, naglowek, tekst) => el('div', { class: 'vilda-wejscie-punkt' }, [ikona(znak), el('p', {}, [el('strong', { text: naglowek }), tekst])]);
+  // Tylko to, co dziala dzis i co mowi polityka prywatnosci. Nowe zabezpieczenia dopisujemy razem z ich wlaczeniem.
+  const bezpieczenstwo = () => okno('Bezpieczeństwo', [
+    punkt('tarcza', 'Zaszyfrowana kartoteka', 'Dane pacjentów zapisane na koncie są szyfrowane na Twoim urządzeniu. Klucz do nich jest zapisany na stałe tylko w postaci zaszyfrowanej.'),
+    punkt('chmura', 'Kopia na serwerze', 'Gdy włączysz synchronizację, na serwer trafia zaszyfrowana kopia. Nie możemy odczytać danych pacjentów.'),
+    punkt('dysk', 'Klucz odzyskiwania', 'Otwiera konto na urządzeniu, na którym to konto jest, oraz plik kopii .wiw. Przechowuj go osobno od hasła.'),
+    uwaga('Loguj się tylko na komputerach, którym ufasz. Wydruki, pliki PDF i arkusze nie są szyfrowane.', true),
+    el('p', { class: 'vilda-wejscie-wiecej' }, [odnosnik('Szczegóły w Polityce prywatności', 'polityka-prywatnosci.html')])
+  ]);
+  const pomoc = () => {
+    const wynik = okno('Pomoc', [
+      wybor('wejdz', 'Nie mogę się zalogować', '', 'Inne urządzenie, zapomniane hasło, klucz odzyskiwania albo kopia z pliku.', () => { wynik.close(); api.inneUrzadzenie(); }),
+      el('p', { class: 'vilda-wejscie-wiecej' }, [odnosnik('Instrukcja aplikacji', 'instrukcja.html'), odnosnik('Kontakt', 'kontakt.html')])
+    ]);
+  };
+  const bezKonta = () => { if (!gosc()) api.wejdzJakoGosc(); };
+  const zakladkiGorne = () => el('nav', { class: 'vilda-wejscie-gorne', 'aria-label': 'Informacje' }, [
+    ['narzedzia', 'Narzędzia kliniczne', bezKonta], ['tarcza', 'Bezpieczeństwo', bezpieczenstwo], ['pomoc', 'Pomoc', pomoc]
+  ].map(([znak, nazwa, dzialanie]) => el('button', { type: 'button', 'aria-label': nazwa, title: nazwa, onclick: dzialanie }, [ikona(znak), el('span', { text: nazwa })])));
+
   function powitanie(baner) {
     if (!api) return false;
+    const karta = przyklad();
     const etapy = [
       ['notatnik', 'Przed wizytą', 'Sprawdź, jak zmieniał się wzrost między wizytami.'],
       ['gabinet', 'W trakcie wizyty', 'Porównaj wyniki tych samych badań z różnych dni.'],
@@ -167,12 +268,12 @@
       tytul('Twoja przestrzeń', 'pracy klinicznej'),
       el('p', { class: 'vilda-auth-subtitle', text: 'Sprawdź, co zmieniło się od ostatniej wizyty. Porównaj wyniki badań, prześledź przebieg leczenia i zaplanuj kolejną kontrolę.' }),
       el('div', { class: 'vilda-wejscie-przyciski' }, [
-        przycisk('Załóż konto', () => api.kreator()),
-        przycisk('Mam już konto', () => api.inneUrzadzenie(), 'ghost')
+        przyciskZeZnakiem('Załóż konto', 'strzalka', () => api.kreator()),
+        przyciskZeZnakiem('Mam już konto', 'wejdz', () => api.inneUrzadzenie(), 'ghost')
       ]),
-      przycisk('Korzystaj bez logowania', () => { if (!gosc()) api.wejdzJakoGosc(); }, 'ghost vilda-auth-btn-subtle'),
-      przyklad(),
-      el('div', { class: 'vilda-wejscie-etapy' }, etapy.map(([i, n, t]) => el('div', {}, [ikona(i), el('span', {}, [el('strong', { text: n }), el('small', { text: t })])])))
+      przyciskZeZnakiem('Korzystaj bez logowania', 'kalkulator', bezKonta, 'ghost vilda-auth-btn-subtle', true),
+      karta.wezel,
+      el('div', { class: 'vilda-wejscie-etapy' }, etapy.map(([i, n, t], k) => el('button', { type: 'button', onclick: () => karta.wybierz(k) }, [ikona(i), el('span', {}, [el('strong', { text: n }), el('small', { text: t })]), ikona('dalej')])))
     ]));
     return true;
   }
@@ -214,7 +315,7 @@
   }
   /** Tekst bledu albo pusty napis. Akceptacja zapisana przed utworzeniem konta. */
   function sprawdzZgode() {
-    if (!zgodaKonta?.pole.checked) return 'Aby założyć konto, zaakceptuj regulamin.';
+    if (!zgodaKonta?.pole.checked) { zgodaKonta?.pole.focus(); return 'Aby założyć konto, zaakceptuj regulamin.'; }
     zaakceptuj();
     return '';
   }
@@ -374,14 +475,18 @@
     const rodzaj = EKRANY.find(x => ekran?.classList?.contains('vilda-auth-' + x));
     if (!rodzaj) return;
     nakladka.classList.add('vilda-wejscie');
-    if (!ekran.classList.contains('vilda-wejscie-start')) {
+    if (ekran.classList.contains('vilda-wejscie-start')) nakladka.querySelector('.vilda-auth-card')?.prepend(zakladkiGorne());
+    else {
       const zdjecie = ['picker', 'login'].includes(rodzaj) || Boolean(ekran.querySelector('.vilda-wejscie-zgoda')) && !ekran.classList.contains('vilda-wejscie-gosc');
       const plik = zdjecie ? 'lekarka-i-pacjentka.webp'
         : ekran.querySelector('.vilda-auth-recovery-key') || rodzaj === 'recovery' ? 'klucz.svg'
           : ekran.classList.contains('vilda-wejscie-gosc') || rodzaj === 'restore' ? 'tarcza.svg' : 'urzadzenia.svg';
       const obraz = el('img', { loading: 'lazy', src: 'wejscie/' + plik, alt: '', decoding: 'async' });
-      obraz.addEventListener('error', () => obraz.remove());
-      nakladka.append(el('figure', { class: 'vilda-wejscie-obraz' }, [obraz, zdjecie ? el('figcaption', { text: 'Ilustracja wygenerowana przez AI' }) : null]));
+      const podpis = zdjecie ? el('figcaption', { text: 'Ilustracja wygenerowana przez AI' }) : null;
+      obraz.addEventListener('error', () => { obraz.remove(); podpis?.remove(); });
+      // Grafik nie ma w precache: bez sieci zostaje samo tlo, bez zapytania skazanego na blad.
+      const bezSieci = w.navigator?.onLine === false;
+      nakladka.append(el('figure', { class: 'vilda-wejscie-obraz' }, bezSieci ? [] : [obraz, podpis]));
     }
     nakladka.append(el('footer', { class: 'vilda-wejscie-stopka' }, [
       odnosnik('Regulamin', 'regulamin.html'), odnosnik('Prywatność', 'polityka-prywatnosci.html'),
@@ -391,6 +496,10 @@
 
   /** Kazdy ekran od gory i z fokusem na tytule; ekran z polem ustawia fokus sam chwile pozniej. */
   function pokazano(nakladka) {
+    if (goscPoStarcie && ekranStartu()) {
+      goscPoStarcie = false;
+      w.setTimeout(() => { if (ekranStartu() && !api.sejf()?.isUnlocked?.()) api.wejdzJakoGosc(); }, 0);
+    }
     if (!nakladka.classList.contains('vilda-wejscie')) return;
     const tytulEkranu = nakladka.querySelector('.vilda-auth-title');
     if (nakladka.parentNode) nakladka.parentNode.scrollTop = 0;
@@ -406,7 +515,7 @@
   });
 
   w.VildaWejscie = Object.freeze({
-    on: () => true, podlacz(funkcje) { api = funkcje; dolaczRegulamin(); obserwujSejf(); }, t: klucz => TEKSTY[klucz],
+    on: () => true, podlacz(funkcje) { api = funkcje; dolaczRegulamin(); obserwujSejf(); goscZPowloki(); }, t: klucz => TEKSTY[klucz],
     powitanie, gosc, zgodaKrok1, sprawdzZgode, krok3, tekst4, aktywujPro, ozdoba, pokazano
   });
   d.addEventListener('vildaProAccessChanged', poZmianiePlanu);

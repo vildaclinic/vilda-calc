@@ -24,7 +24,8 @@ async function przebieg({punkt = {}, start, naA, odpowiedz = 'scal', wB}) {
   await d.sync(d.b, d.a);
   const g = await d.glowa(d.b);
   expect(kostne(await d.glowa(d.a))).toEqual(kostne(g));
-  return {d, pytania: d.pytania.b.map(p => p.map(x => [x.rodzaj, x.pomiar.ageMonths, x.pomiar.boneAgeYears ?? null])), wiersze: kostne(g).map(r => r[0] + '/' + (r[3] ?? '')), g};
+  // Pytanie o sam punkt (dawka): P-GH-PUNKT-DWA-URZADZENIA.
+  return {d, pytania: d.pytania.b.map(p => p.filter(x => x.gdzie !== 'ghTherapyPoints')).filter(p => p.length).map(p => p.map(x => [x.rodzaj, x.pomiar.ageMonths, x.pomiar.boneAgeYears ?? null])), wiersze: kostne(g).map(r => r[0] + '/' + (r[3] ?? '')), g};
 }
 it('wynik dopisany gdzie indziej: jedno pytanie „dopisany”, wiersz z uid wizyty; punkt GH bez zmian', async () => {
   const r = await przebieg({naA: p => wynikWizyty(p, 9.5)});

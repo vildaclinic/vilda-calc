@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 // P-POSTEPY-DZIENNIK (decyzje właściciela 2026-11-19: „Postępy i lista pacjentów z dziennika”; listy — „Bez zmiany
 // sejfu”). Karta pacjenta dorosłego na PRAWDZIWEJ stronie:
@@ -69,6 +70,27 @@ async function wroc(page) {
   await expect(page.locator('.vdo')).toBeVisible();
 }
 const wiersz = (page, dateISO) => page.locator(`.vdo-list:not(.vdo-list-deleted) > .vdo-item[data-date="${dateISO}"]`);
+/** Dopisuje do dziennika Kontynuację tego samego leku z pomiarem od pacjenta (03.08.2026). */
+const odPacjenta = (page, pid) => page.evaluate(async ({ id, punkt }) => {
+  const D = window.VildaDziennikOtylosci, migawka = (await window.VildaVault.getPatient(id)).snapshots[0].payload.obesityTherapyPoints;
+  const { id: _, ...dane } = punkt;
+  await D.zapisz(id, D.planNowego(await D.wczytaj(id, migawka), id, { ...dane, dateISO: '2026-08-03', weightSource: 'pacjent', heightSource: 'pacjent' }).wersje);
+}, { id: pid, punkt: MIGAWKA[1] });
+/** Kontynuacje tego samego leku należą do Karty, nie do DocPro. Pomiar od pacjenta poprawia się wszędzie, z gabinetu — w otwartej
+    wizycie (P-OTYLOSC-DO-KARTY, etap 4, PR C). Oddaje wiersz wpisu z gabinetu. */
+async function kontynuacjeWKarcie(page) {
+  const odPacjentaWpis = wiersz(page, '2026-08-03'), gabinet = wiersz(page, '2026-07-06');
+  await rozwin(odPacjentaWpis);
+  await expect(odPacjentaWpis.getByRole('button', { name: 'Popraw wpis z 03.08.2026' })).toBeVisible();
+  await expect(odPacjentaWpis.getByRole('button', { name: 'Usuń wpis z 03.08.2026' })).toBeVisible();
+  await expect(odPacjentaWpis.getByRole('button', { name: 'Edytuj w DocPro →' })).toHaveCount(0);
+  await expect(await rozwin(gabinet)).toContainText('Wpis poprawisz lub usuniesz w Gabinecie, w otwartej wizycie.');
+  await expect(gabinet.getByRole('button', { name: /^(Popraw|Usuń) wpis/ })).toHaveCount(0);
+  await expect(page.locator('.vdo')).toContainText('Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
+  for (const w of [odPacjentaWpis, gabinet]) await expect(w.getByRole('button', { name: 'Edytuj w DocPro →' })).toHaveCount(0);
+  await expect(odPacjentaWpis).not.toContainText('Ten wpis zmienia lek');
+  return gabinet;
+}
 
 test.describe('Postępy dorosłego i „Wpisy leczenia” na dzienniku leczenia', () => {
   test('PD-1: wpis z masą od pacjenta dopisany w Karcie jest od razu w „Postępach”', async ({ page }) => {
@@ -101,17 +123,16 @@ test.describe('Postępy dorosłego i „Wpisy leczenia” na dzienniku leczenia'
     test.setTimeout(120_000);
     await otworz(page);
     const pid = await pacjent(page);
+    await odPacjenta(page, pid);
     await karta(page, pid);
     const start = wiersz(page, '2026-06-01');
     await expect(start).toContainText('Włączenie');
     // P-OTYLOSC-SKOK (etap 2): zamiast samego tekstu — przycisk do monitora DocPro i widoczny powód.
+    await rozwin(start);
     await expect(start.getByRole('button', { name: 'Edytuj w DocPro →' })).toBeVisible();
     await expect(start).toContainText('Od Włączenia zależą cykl, ocena wg ChPL i listy pacjentów.');
     await expect(start.getByRole('button', { name: /Popraw|Usuń/ })).toHaveCount(0);
-    const kont = wiersz(page, '2026-07-06');
-    await expect(kont.getByRole('button', { name: 'Popraw wpis z 06.07.2026' })).toBeVisible();
-    await expect(kont.getByRole('button', { name: 'Usuń wpis z 06.07.2026' })).toBeVisible();
-    await expect(kont.getByRole('button', { name: 'Edytuj w DocPro →' })).toHaveCount(0);
+    const kont = await kontynuacjeWKarcie(page);
     await expect(page.locator('.vdo')).toContainText('Włączenie, Zakończenie i zmianę leku edytujesz w monitorze DocPro');
     // Sejf bez zmian: lista „Leczenie otyłości — Saxenda, trwa” liczy się jak dotąd z zapisu wizyty.
     const naLiscie = await page.evaluate(async (id) => (await window.VildaVault.previewPatientListRule({ type: 'obesity', drugKey: 'saxenda', scope: 'active' })).patientIds.includes(id), pid);
@@ -123,12 +144,10 @@ test.describe('Postępy dorosłego i „Wpisy leczenia” na dzienniku leczenia'
     await otworz(page);
     // Dotąd Karta porównywała dosłowny tekst leku i substancji, więc ta Kontynuacja dostawała „Edytuj w DocPro →”.
     const pid = await pacjent(page, [{ ...MIGAWKA[0], substance: '' }, MIGAWKA[1]]);
+    await odPacjenta(page, pid);
     await karta(page, pid);
-    await expect(wiersz(page, '2026-06-01').getByRole('button', { name: 'Edytuj w DocPro →' })).toBeVisible();
-    const kont = wiersz(page, '2026-07-06');
-    await expect(kont.getByRole('button', { name: 'Popraw wpis z 06.07.2026' })).toBeVisible();
-    await expect(kont.getByRole('button', { name: 'Usuń wpis z 06.07.2026' })).toBeVisible();
-    await expect(kont.getByRole('button', { name: 'Edytuj w DocPro →' })).toHaveCount(0);
+    await expect((await rozwin(wiersz(page, '2026-06-01'))).getByRole('button', { name: 'Edytuj w DocPro →' })).toBeVisible();
+    const kont = await kontynuacjeWKarcie(page);
     await expect(kont).not.toContainText('Ten wpis zmienia lek');
   });
 

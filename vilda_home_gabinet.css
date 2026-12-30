@@ -653,7 +653,7 @@ html.vilda-embedded.vilda-form-host-desktop #vhomeGabinetRegistration {
   #vhomeGabinetRegistration .gb-registration-options button[aria-pressed="true"] { border-color: Highlight !important; }
 }
 
-#vhomeGabinetHeader [data-visit-conflict], #vhomeGabinetHeader [data-review-growth] {
+#vhomeGabinetHeader :is([data-visit-conflict],[data-review-growth],[data-missing-growth]) {
   background: #fff8ec !important; color: #774800 !important; border: var(--border-hairline) solid #e9d3ab !important;
   font-size: .875rem; font-weight: 650; min-width: 0; min-height: 36px; white-space: normal; padding: 5px 9px;
 }

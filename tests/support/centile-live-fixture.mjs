@@ -173,7 +173,11 @@ export async function readyForPatient(frame, { pro, entitlementFromServer = fals
     && !window.VildaDobAge.restorePending());
 }
 
-export async function createFictionalAccount(page, { shell = false, waitForAccountReadyBeforeReload = false, pwzNumber = '0000000', pro = true } = {}) {
+// Two seconds after a patient is saved the app downloads an automatic account copy. Its scripted link click closes
+// open lists, and in WebKit the download can stop a page navigation. A test about something else can turn it off with
+// `autoBackup: false`, before the first patient is saved. The copy itself has its own tests (kopia-po-zapisie-nawigacja).
+export async function createFictionalAccount(page, { shell = false, waitForAccountReadyBeforeReload = false, pwzNumber = '0000000', pro = true,
+  autoBackup = true } = {}) {
   await fixturePreferences(page, { pwzNumber, pro });
   await page.goto(shell ? '/app.html#/start' : '/index.html', { waitUntil: 'load' });
   let frame = shell ? await shellFrame(page) : page;
@@ -223,6 +227,12 @@ export async function createFictionalAccount(page, { shell = false, waitForAccou
   await page.reload({ waitUntil: 'load' });
   frame = shell ? await shellFrame(page) : page;
   await readyForPatient(frame);
+  if (!autoBackup) {
+    expect(await frame.evaluate(async () => {
+      await window.VildaFileExport.setAutoBackupEnabled(false);
+      return window.VildaFileExport.getAutoBackupStatus();
+    })).toMatchObject({ enabled: false, effectivelyEnabled: false });
+  }
   return frame;
 }
 

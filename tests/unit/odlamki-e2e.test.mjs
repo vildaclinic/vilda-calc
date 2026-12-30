@@ -629,7 +629,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
         'otylosc-formularz-pacjent-mobile.spec.mjs', 'otylosc-formularz-pacjent.spec.mjs',
         'otylosc-kryteria-chpl.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs', 'otylosc-monitor-lek.spec.mjs', 'otylosc-monitor-siatka.spec.mjs',
         'otylosc-ocena-od-dawki-mobile.spec.mjs', 'otylosc-ocena-od-dawki.spec.mjs',
-        'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-strona.spec.mjs',
+        'otylosc-sds-populacja.spec.mjs', 'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-strona.spec.mjs',
         'otylosc-wzrost-etap-1-mobile.spec.mjs',
         'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-zalecenia-siatka.spec.mjs', 'otylosc-zgoda-poza-chpl.spec.mjs',
         'status-dziennik.spec.mjs',
@@ -672,7 +672,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       // uruchamiają tylko siatki monitora.
       expect([...SCENARIUSZE_OTYLOSCI.zrodla].sort()).toEqual(['docpro.html', 'obesity_response_criteria.js',
         'obesity_therapy.js', 'obesity_therapy_monitor.js', 'vilda_cykle_leczenia.js', 'vilda_otylosc_karta_ui.js',
-        'vilda_otylosc_leki_dane.js', 'vilda_skok_docpro.js']);
+        'vilda_otylosc_leki_dane.js', 'vilda_otylosc_wpisy.js', 'vilda_skok_docpro.js']);
       for (const regula of REGULY) {
         expect(regula.zrodla.filter((plik) => POZA_ZRODLAMI_OTYLOSCI.includes(plik))).toEqual([]);
       }
@@ -719,6 +719,12 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
         'home-otylosc-lustro.spec.mjs': 'żółta linia i lista leczenia w wizycie na Start; z nim grupa przekroczyłaby 15 min, reguły '
           + 'na prawdziwym sejfie sprawdzają tests/unit/otylosc-lustro, otylosc-lista-wizyty i otylosc-linia-karty',
         'home-otylosc-lustro-mobile.spec.mjs': 'układ żółtej linii na telefonie; powód jak home-otylosc-lustro.spec.mjs',
+        'otylosc-kontynuacja-wizyta.spec.mjs': '„+ Kontynuacja” z pomiarem wizyty na Start; z nim grupa przekroczyłaby 15 min, reguły, '
+          + 'teksty i zapis na prawdziwym sejfie sprawdzają tests/unit/otylosc-wizyta-reguly, otylosc-karta-teksty i otylosc-karta-zapis',
+        'otylosc-kontynuacja-wizyta-mobile.spec.mjs': 'układ okna na telefonie; powód jak otylosc-kontynuacja-wizyta.spec.mjs',
+        'otylosc-wpisy-widok.spec.mjs': 'widok „Wpisy” na Start (klawiatura, dotyk, szerokości); z nim grupa przekroczyłaby 15 min, wiersz, '
+          + 'rozwinięcie i liczby sprawdza tests/unit/otylosc-wpisy-widok.test.mjs',
+        'otylosc-kontynuacja-wizyta-offline.spec.mjs': 'ta sama droga bez sieci po aktualizacji service workera; powód jak otylosc-kontynuacja-wizyta.spec.mjs',
       };
       for (const plik of Object.keys(POZA_REGULA)) {
         expect(naDysku, `${plik}: nie ma go w tests/e2e (usunięty albo przemianowany) — usuń albo popraw jego wpis `
@@ -810,6 +816,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       ['obesity_response_criteria.js', 'wszystkie'],
       ['vilda_cykle_leczenia.js', 'wszystkie'],
       ['vilda_otylosc_karta_ui.js', 'wszystkie'],
+      ['vilda_otylosc_wpisy.js', 'wszystkie'],
       ['vilda_bmi.js', 'siatki monitora'],
       ['vilda_vault.js', 'siatki monitora'],
       ['app.js', 'siatki monitora'],

@@ -68,3 +68,34 @@ describe('P-DOKUMENTY-FAKTY', () => {
     expect(plik('vilda_terms_gate.js')).toContain('vilda-terms-accepted-v1');
   });
 });
+
+describe('Dane operatora według odpisu KRS (docs/DANE_OPERATORA.md)', () => {
+  const krs = '0000856633';
+  const nip = '7831823044';
+  const regon = '38684406100000';
+  const ulica = 'ul. 28 Czerwca 1956 r. 261';
+  const kod = '61-485';
+  const miasto = 'Poznań';
+
+  it.each(['regulamin.html', 'polityka-prywatnosci.html'])('%s podaje pełne dane i ten sam KRS w stopce', (nazwa) => {
+    const t = tekst(nazwa);
+    expect(t).toContain(`Vilda Clinic sp. z o.o. KRS: ${krs} NIP: ${nip} REGON: ${regon}`);
+    expect(t).toContain(`Adres siedziby: ${ulica}, ${kod} ${miasto}`);
+    expect(plik(nazwa)).toContain(`<span class="site-footer__detail">KRS ${krs}</span>`);
+  });
+
+  it('„O aplikacji” podaje KRS operatora', () => {
+    expect(tekst('o-aplikacji.html')).toContain(`Vilda Clinic sp. z o.o. KRS ${krs}`);
+  });
+
+  it.each(['index.html', 'docpro.html'])('%s ma zgodne dane organizacji w JSON-LD', (nazwa) => {
+    const dane = plik(nazwa).match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+    const firma = JSON.parse(dane[1])['@graph'].find((wpis) => wpis['@type'] === 'Organization');
+    expect(firma.legalName).toBe('Vilda Clinic sp. z o.o.');
+    expect(Object.fromEntries(firma.identifier.map(({ propertyID, value }) => [propertyID, value])))
+      .toMatchObject({ KRS: krs, 'PL-NIP': nip, REGON: regon });
+    expect(firma.address.streetAddress.replace(/\s+/g, ' ')).toBe(ulica);
+    expect(firma.address.postalCode.replace('‑', '-')).toBe(kod);
+    expect(firma.address.addressLocality).toBe(miasto);
+  });
+});

@@ -24,7 +24,7 @@ describe('Panel otyłości Karty (Mn) i monitor DocPro (ut) — jedna droga do B
     const bmi = 13.6 / Math.pow(0.894, 2);
     const oczek = win.VildaBmi.policz({ bmi, plec: 'M', wiekMies: 24, zrodlo: 'OLAF' });
     expect(oczek.siatka).toBe('PALCZEWSKA');
-    expect(Mn(bmi, 'M', 2, 'OLAF')).toBeCloseTo(oczek.sds, 9);
+    expect(Mn(bmi, 'M', 2, 'OLAF', 'OGOLNA')).toBeCloseTo(oczek.sds, 9);
     expect(ut(bmi, 2)).toBeCloseTo(oczek.sds, 9);
   });
   it('13-latek przy OLAF: obie drogi = silnik; od 18 lat obie milczą (null)', () => {
@@ -33,9 +33,9 @@ describe('Panel otyłości Karty (Mn) i monitor DocPro (ut) — jedna droga do B
     const bmi = 92 / Math.pow(1.65, 2);
     const oczek = win.VildaBmi.policz({ bmi, plec: 'M', wiekMies: 13.25 * 12, zrodlo: 'OLAF' });
     expect(oczek.siatka).toBe('OLAF');
-    expect(Mn(bmi, 'M', 13.25, 'OLAF')).toBeCloseTo(oczek.sds, 9);
+    expect(Mn(bmi, 'M', 13.25, 'OLAF', 'OGOLNA')).toBeCloseTo(oczek.sds, 9);
     expect(ut(bmi, 13.25)).toBeCloseTo(oczek.sds, 9);
-    expect(Mn(bmi, 'M', 18, 'OLAF')).toBeNull();
+    expect(Mn(bmi, 'M', 18, 'OLAF', 'OGOLNA')).toBeNull();
     expect(ut(bmi, 18)).toBeNull();
   });
 });
@@ -97,7 +97,7 @@ describe('Kafelki, dymek siatki i oś czasu Karty — strażnicy źródła i kol
     expect(karta).toContain('var de=Tb&&!tt?Ck:Y("cole",f,null)');
   });
   it('panel otyłości: Mn z policz(); wiersz punktu „bmiSDS …", „BMI … kg/m²"; kryteria z bmiSdsDelta', () => {
-    expect(karta).toContain('i.VildaBmi.policz({bmi:t,plec:a,wiekMies:n*12,zrodlo:o})');
+    expect(karta).toContain('i.VildaBmi.policz({bmi:t,plec:a,wiekMies:n*12,zrodlo:o,populacja:Ob_pop})'); // P-OTYLOSC-SDS-POPULACJA: z rekordu pacjenta Karty
     expect(karta).toContain('Y.push("bmiSDS "+be(q,"",2))');
     expect(karta).toContain('Y.push("BMI "+qt(dt,1)+" kg/m\\xB2")');
     // P-OTYLOSC-WZROST (2026-11-18): ΔbmiSDS z ostatniego punktu (k−x), a gdy ocena dziecka liczy się z wcześniejszego
