@@ -217,6 +217,34 @@ describe('DS source — owned asynchronous readiness', () => {
   });
 });
 
+// P-OTYLOSC-SDS-POPULACJA: ta sama reguła rekordu co wczytaj(), ale dla pacjenta podanego przez Kartę, nie pacjenta strony.
+describe('DS source — population of the patient whose chart is open', () => {
+  const chart = (status, clinical) => ({ profile: { status, data: { clinical } }, snapshots: [{ payload: {} }] });
+  const flag = { downSyndrome: true }, coded = { clinical: { growthReferenceIcd10: 'Q90.9' } };
+
+  it.each([false, true])('outside visit scope: flag from the chart, code from the visit (perinatal reader: %s)', visitSource => {
+    const { win, source, requests } = setup({ optIn: true, visitSource });
+    win.VildaProAccess = { hasAccess: () => false };
+    expect(source.populacjaKarty(chart('ready', flag), {})).toBe('DS');
+    expect(source.populacjaKarty(chart('legacy', flag), {})).toBe('DS');
+    expect(source.populacjaKarty(chart('ready', undefined), coded)).toBe('DS');
+    expect(source.populacjaKarty(chart('ready', undefined), {})).toBe('OGOLNA');
+    expect(source.populacjaKarty(chart('ready', { downSyndrome: false }), { clinical: flag })).toBe('OGOLNA'); // zdjęte w kartotece
+    expect(source.populacjaKarty(chart('conflict', flag), {})).toBe('OGOLNA'); // nieczytelna kartoteka — wizyta
+    expect(source.populacjaKarty(chart('conflict', undefined), { clinical: flag })).toBe('DS');
+    expect(source.populacjaKarty(null, { clinical: flag })).toBe('DS');
+    expect(requests).toHaveLength(0);
+  });
+
+  it('in visit scope only the displayed visit decides', () => {
+    const { win, source } = setup({ optIn: true, visitSource: true });
+    win.VildaProAccess = { hasAccess: () => true };
+    expect(source.populacjaKarty(chart('ready', flag), {})).toBe('OGOLNA');
+    expect(source.populacjaKarty(chart('ready', undefined), { clinical: flag })).toBe('DS');
+    expect(source.populacjaKarty(chart('ready', undefined), coded)).toBe('DS');
+  });
+});
+
 describe('DS source from coded diagnoses', () => {
   const owner = 'fictional-a';
   const coded = (code, extra = {}) => ({ id: `${code}:${extra.dateISO || ''}`, patientId: owner,
