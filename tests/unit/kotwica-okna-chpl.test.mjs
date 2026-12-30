@@ -198,7 +198,7 @@ describe('P-KOTWICA — Karta Pacjenta mówi, od czego liczy tygodnie', () => {
   });
 
   it('przed oknem liczonym od Włączenia (Mysimba) zdanie układa Ob_przedOknem z „dziś”, więc po terminie Karta nie mówi „oceń po 16 tyg.”', () => {
-    expect(UI).toContain('f.status==="before-window"?gt=Ob_przedOknem(f,ht,Ob_m,l,Ob_wl,_,Q,Kl_dzis)');
+    expect(UI).toContain('f.status==="before-window"?(gt=Ob_przedOknem(f,ht,Ob_m,l,Ob_wl,_,Q,Kl_dzis),gt.desc+=Ob_zdaniePrzerwy(Ob_przerwa(Ob_m)))');
   });
 
   it('werdykt nie powołuje się już na nominalny czas zwiększania dawki', () => {

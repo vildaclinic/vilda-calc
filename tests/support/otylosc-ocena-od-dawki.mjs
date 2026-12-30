@@ -79,6 +79,15 @@ export const PRZERWA_PO_PROGU = pacjent({ imie: 'Norbert', sex: 'M', dob: '1985-
 /** Mysimba: po 17 tygodniach −6,0%, od 22.06.2026 przerwa zapisana jako „odstawiono” i „0 tabl.”, na wizycie 14.09.2026 masa −3,0%. */
 export const PRZERWA_MYSIMBA = pacjent({ imie: 'Olgierd', sex: 'M', dob: '1985-06-15', wzrost: 175, lek: MYSIMBA, wpisy: [
   ['2026-01-05', '1 tabl.', 120], ['2026-02-02', '4 tabl.', 118], ['2026-05-04', '4 tabl.', 112.8], ['2026-06-22', 'odstawiono', 114], ['2026-09-14', '0 tabl.', 116.4]] });
+/** P-OTYLOSC-OCENIA-LEKARZ (Z44 a): nastolatka, „0 mg” wpisane na wizycie oceny, BMI −3,0%. */
+export const PRZERWA_NA_OCENIE = pacjent({ imie: 'Sabina', sex: 'F', dob: '2011-11-20', wzrost: 165, lek: WEGOVY, wpisy: [
+  ['2026-01-05', '0,25 mg', 90], ['2026-04-27', '2,4 mg', 88], ['2026-07-20', '0 mg', 87.3]] });
+/** (Z44 d) Dorosły na Saxendzie, masa −6,0%, a ostatnia dawka zapisana słowami, których Karta nie odczyta. */
+export const NIEODCZYTANA = pacjent({ imie: 'Tadeusz', sex: 'M', dob: '1985-06-15', wzrost: 175, lek: SAXENDA, wpisy: [
+  ['2026-01-05', '0,6 mg', 120], ['2026-02-02', '3,0 mg', 118], ['2026-07-20', 'lek odstawiono', 112.8]] });
+/** (Z46 d) Nastolatek na Saxendzie, BMI −3,0%, w kartotece brak płci. */
+export const BEZ_PLCI = pacjent({ imie: 'Ula', sex: '', dob: '2011-11-20', wzrost: 165, lek: SAXENDA, wpisy: [
+  ['2026-01-05', '0,6 mg', 90], ['2026-02-02', '3,0 mg', 88.5], ['2026-07-20', '3,0 mg', 87.3]] });
 /** Mysimba, wizyta 111. dnia od Włączenia (dotąd zaokrąglane do 16 tygodni), masa −4,0%. */
 export const MYSIMBA_111 = pacjent({ imie: 'Irena', sex: 'F', dob: '1985-06-15', wzrost: 170, lek: MYSIMBA, wpisy: [['2026-01-05', '1 tabl.', 110], ['2026-04-26', '4 tabl.', 105.6]] });
 

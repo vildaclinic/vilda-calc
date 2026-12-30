@@ -165,10 +165,10 @@ describe('Z37: „Postępy” dobierają kryterium ChPL według wieku przy Włą
   });
 
   // Decyzja mówi o wieku PRZY WŁĄCZENIU. Gdy go nie ma, „Postępy” biorą wiek obecny, tak jak dotąd.
+  // Cykl bez Włączenia: od P-OTYLOSC-ZDANIA-OCENY wiek z pierwszego wpisu (ZO-14 w otylosc-zdania-oceny.test.mjs).
   it.each([
     ['Włączenie bez wieku', (p) => { p[0].ageYears = p[0].ageMonths = undefined; }],
     ['wiek zapisany jako 0 l. 0 mies.', (p) => { p[0].ageYears = p[0].ageMonths = 0; }],
-    ['cykl bez Włączenia', (p) => { p[0].type = 'continue'; }],
   ])('WW-7: %s — w „Postępach” bez zmian, wiek obecny', (_opis, zmien) => {
     const punkty = cykl('saxenda', L17_11, PELNY.saxenda(95.5));
     zmien(punkty);
@@ -204,14 +204,18 @@ describe('Z38: „ponownie ocenić” tylko tam, gdzie mówi o tym ChPL', () => 
     ['Saxenda od 40 l.', 'saxenda', L40, ODSTAWIC],
     ['Saxenda od 18 l.', 'saxenda', L18, ODSTAWIC],
     ['Mysimba od 40 l.', 'mysimba', L40, ODSTAWIC],
-    ['Saxenda od 10 l.', 'saxenda', 120, OCENIC],
-    ['Saxenda od 14 l.', 'saxenda', 168, OCENIC],
     ['Wegovy od 14 l.', 'wegovy', 168, OCENIC],
     ['Wegovy od 17 l. 11 mies., przy ocenie dorosły', 'wegovy', L17_11, OCENIC],
   ])('WW-10: %s, −3% — tytuł, „Przegląd” i pigułka', (_opis, lek, wiek, zalecenie) => {
     const k = karta(cykl(lek, wiek, PELNY[lek](97)));
     expect([k.tytul, k.pigulka]).toEqual([`Odpowiedź niewystarczająca — ${zalecenie}`, `✗ ${zalecenie}`]);
     expect(k.linia.startsWith(`✗Odpowiedź niewystarczająca — ${zalecenie}Osiągnięto −3,0% `), k.linia).toBe(true);
+  });
+
+  // Te testy działają bez silnika BMI, więc zmiany bmiSDS nie ma (P-OTYLOSC-OCENIA-LEKARZ; do 2026-12-30 „odstawić i ponownie ocenić”).
+  it.each([['10 l.', 120], ['14 l.', 168]])('WW-10: Saxenda od %s, −3%, bez silnika BMI — „ocenia lekarz”', (_opis, wiek) => {
+    const k = karta(cykl('saxenda', wiek, PELNY.saxenda(97)));
+    expect([k.tytul, k.pigulka]).toEqual(['Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz', '⚖️ ocenia lekarz']);
   });
 
   // Do P-OTYLOSC-SAXENDA-18 (Z41, zgoda właściciela 2026-12-28) było tu „odstawić i ponownie ocenić”. ChPL dopuszcza też Z-score BMI, a po
