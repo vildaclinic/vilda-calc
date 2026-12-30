@@ -18485,6 +18485,41 @@ Stąd kumulacja: pierwszy błąd tworzył warunki dla wszystkich następnych. Da
 
 *Uwaga o teście e2e:* prawdziwa ścieżka „Wczytaj tego pacjenta" siedzi w domknięciu `vilda_auth_ui.js` i nie da się jej wywołać z testu, więc wczytanie odtwarzamy przez `applyLoadedData` + zdarzenie `vilda:patient-loaded` — czyli te same funkcje produkcyjne, których używa aplikacja. Przy takim wywołaniu pola liczbowe formularza są zerowane asynchronicznie (zachowanie sprzed tej zmiany, sprawdzone na wersji z HEAD), dlatego test czeka na to zerowanie, zanim cokolwiek wpisze.
 
+### P-KLIRENS-DATA-BADANIA — wejście do Klirensu usuwało datę badania z niezapisanego wpisu (2026-12-29)
+
+**Skąd.** Błąd znaleziony przy kontroli P-SZKIC-F5-POKWITANIE. Właściciel polecił naprawę 2026-12-29.
+
+**Objaw.** Konto PRO, wpis z datą urodzenia (nowy pacjent z DocPro albo nowa wizyta z kartoteki). Pierwszy zapis szkicu
+w Klirensie usuwał `user.measuredAtISO`, a przy ocenie pokwitania także `observedAtISO` tej oceny.
+
+**Przyczyna.** Dzień pomiaru ustala `VildaDobAge.readMeasuredAtISO` z pola daty urodzenia. Klirens tego pola nie ma.
+
+**Reguła** (`dataZeSzkicuWizyty`, `vilda_dob_age.js`). W Klirensie zostaje data z niezapisanego wpisu tej samej wizyty
+i tej samej karty, gdy wpis ma datę urodzenia, a wiek w formularzu się nie zmienił:
+- masa i wzrost bez zmian — zostaje zapisana data;
+- masa albo wzrost poprawione — zostaje tylko data dzisiejsza, starsza data nie przechodzi na nowy pomiar.
+
+W pozostałych przypadkach data jest nieznana, jak dotąd. Data z przyszłości nie jest przyjmowana.
+
+**Klasyfikacja i wpływ kliniczny.** Integralność danych wpisu. Wzory, progi, jednostki, wynik klirensu i format zapisu bez
+zmian. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne, dzień 17.06.2026).
+
+| Wpis | Klirens | Przed zmianą | Po zmianie |
+| --- | --- | --- | --- |
+| ur. 10.08.2013, 168 cm, 76 kg, G3 | masa 77 kg | pomiar i G3 bez daty | pomiar i G3 z 17.06.2026 |
+| nowa wizyta z kartoteki, 168 cm, 76 kg | masa 77 kg | pomiar bez daty | pomiar z 17.06.2026 |
+| wpis z 17.06, Klirens 18.06 | masa 77 kg | bez daty | bez daty |
+
+**Strażnicy.** `tests/unit/klirens-data-badania.test.mjs`, `tests/e2e/klirens-data-badania.spec.mjs` (oba testy E2E padają na
+kodzie sprzed zmiany).
+
+**Granice** (tak samo było przed zmianą).
+- Korekta dawnej wizyty: po zmianie masy lub wzrostu w Klirensie szkic nadal traci starą datę. Zapis ze Startu ma ją poprawną.
+- Masa lub wzrost zmienione w Klirensie następnego dnia: bez daty zostaje także ocena pokwitania z poprzedniego dnia.
+- Nowy, niezapisany pacjent ze Startu oraz odświeżenie strony przy takim wpisie: Klirens nie przejmuje wizyty — starszy, osobny błąd.
+
 ### P-ODTWORZ-WIEK — „Odtwórz zapis" liczył wiek i centyle na dziś zamiast na dzień pomiaru (SW 1.1.198, 2026-10-08, zgłoszenie właściciela)
 
 **Gabinet, PR 2.** Po wznowieniu korekty historycznej wizyty aplikacja odświeża wiek dopiero z potwierdzonym kontekstem jej pomiaru. Przykład kontrolny obejmuje chłopca urodzonego 17.06.2013 i pomiar z 17.06.2026. Po poprawieniu 158 cm na 159 cm i F5 wiek pomiaru wynosi 13 lat i 0 miesięcy. W listopadzie wiek w nowej wizycie wynosi 13 lat i 5 miesięcy. Źródłem jest zapisana data pomiaru oraz dotychczasowa reguła P-ODTWORZ-WIEK.
