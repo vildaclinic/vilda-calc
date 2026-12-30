@@ -199,6 +199,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'kotwica-okna-chpl.spec.mjs',
     // BMI-SDS na siatce pacjenta, którego Karta jest otwarta, przy innym pacjencie wczytanym w DocPro (P-OTYLOSC-SDS-POPULACJA).
     'otylosc-sds-populacja.spec.mjs',
+    // To samo dla reszty Karty: Status, leczenie GH, siatki, „Skopiuj podsumowanie” (P-KARTA-POPULACJA).
+    'karta-populacja.spec.mjs',
     // Ocena od dawki we wpisach: ten sam termin w Karcie, w „+ Kontynuacja” i w „Postępach” (P-OTYLOSC-OCENA-DAWKA).
     'otylosc-ocena-od-dawki.spec.mjs', 'otylosc-ocena-od-dawki-mobile.spec.mjs',
     // Strona główna z pomiarami od pacjenta — konsument dziennika (decyzja właściciela 2026-12-16).
@@ -213,6 +215,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'otylosc-zgoda-poza-chpl.spec.mjs',
     // Lek z „Ustaw” i zapis starszej wizyty z DocPro wobec listy z dziennika na Start (P-OTYLOSC-LISTY).
     'home-otylosc-lustro-docpro.spec.mjs',
+    // Włączenie, Zakończenie i zmiana leku: dziennik, zapis wizyty i listy pacjentów na prawdziwej stronie (P-OTYLOSC-ZDARZENIA, etap 5).
+    'otylosc-zdarzenia-zapis.spec.mjs',
   ]),
   zrodla: zrodlaOtylosci('obesity_therapy_monitor.js', 'obesity_therapy.js', 'obesity_response_criteria.js',
     'vilda_otylosc_leki_dane.js', 'vilda_cykle_leczenia.js', 'vilda_otylosc_wpisy.js', 'vilda_otylosc_karta_ui.js',

@@ -417,9 +417,9 @@ describe('Strażnik P-DS: siatka DS w silniku, rozpoznanie w rekordzie', () => {
     delete win.VildaPopulacjaPacjenta;
     // rdzeń nie ma własnej kopii wzoru ani własnego interpolatora dla DS
     expect(appSrc).toContain('T.interpoluj(tab,Math.max(');
-    expect(appSrc).toContain('if(vildaPopulacjaDs()){const Td=vildaDsWiersz(');
+    expect(appSrc).toContain('if(vildaPopulacjaDs(population)){const Td=vildaDsWiersz(');
     expect(appSrc, 'masa do długości też idzie na tablice DS').toContain('L.WFL?L.WFL[e==="M"?"M":"F"]:null');
-    expect(appSrc, 'wynik masy niesie nazwę siatki').toContain('siatka:vildaPopulacjaDs()?"DS":null');
+    expect(appSrc, 'wynik masy niesie nazwę siatki').toContain('siatka:vildaPopulacjaDs(population)?"DS":null');
   });
 
   it('etap 4b: wsad XLSX wypisuje się z ambientnej populacji także przy wzroście', () => {

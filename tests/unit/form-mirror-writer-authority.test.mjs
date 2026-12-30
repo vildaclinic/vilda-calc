@@ -15,7 +15,7 @@ function store() {
   const map = new Map();
   return { getItem: key => map.get(key) ?? null, setItem: (key, value) => map.set(key, String(value)), removeItem: key => map.delete(key) };
 }
-function mount(frame, session, local, route) {
+function mount(frame, session, local, route, channelAvailable = true) {
   const win = frame.contentWindow, document = frame.contentDocument, fields = {}, dispatched = [], sent = [];
   let sequence = 1, sessionToken = {}, account = 'fictional-mirror-account';
   for (const [id, value] of Object.entries({ name: 'Fikcyjny Pacjent Lustra', age: '13', ageMonths: '0', weight: '46', height: '158', sex: 'M' })) {
@@ -37,11 +37,11 @@ function mount(frame, session, local, route) {
   let channel;
   class BroadcastChannel {
     constructor() { channel = nasluchy(this); }
-    postMessage(message) { sent.push(JSON.parse(JSON.stringify(message))); }
+    postMessage(message) { if (win.fictionalChannelRefuses) throw new Error('Fikcyjna odmowa kanału'); sent.push(JSON.parse(JSON.stringify(message))); }
   }
   class Event { constructor(type) { this.type = type; } }
   new Function('window', 'document', 'BroadcastChannel', 'setTimeout', 'clearTimeout', 'Event', mirror)(
-    win, document, BroadcastChannel, setTimeout, clearTimeout, Event);
+    win, document, channelAvailable ? BroadcastChannel : undefined, setTimeout, clearTimeout, Event);
   return { win, document, fields, sent, dispatched,
     input(id, value) { fields[id].value = value; fields[id].dispatchEvent({ type: 'input' }); },
     queue() { document.dispatchEvent({ type: 'vilda:state-restored' }); },
@@ -53,15 +53,15 @@ function mount(frame, session, local, route) {
     rotateAccount() { account = 'fictional-mirror-next-account'; sessionToken = {}; },
   };
 }
-function harness({ legacy = false, standalone = false } = {}) {
-  const session = store(), local = store();
+function harness({ legacy = false, standalone = false, channel = true, local = store() } = {}) {
+  const session = store();
   session.setItem('vildaCurrentPatientId', PID); session.setItem('vildaTabIdV1', 'fictional-mirror-tab');
   const h = powloka(null, host => { host.sessionStorage = session; host.localStorage = local; });
   const docproFrame = h.ramki.get(h.shell.routes.docpro.src.split('?')[0]);
   h.shell.show('start');
   const startFrame = h.ramki.get(h.shell.routes.start.src.split('?')[0]);
   h.shell.show('docpro');
-  const docpro = mount(docproFrame, session, local, 'docpro'), start = mount(startFrame, session, local, 'start');
+  const docpro = mount(docproFrame, session, local, 'docpro', channel), start = mount(startFrame, session, local, 'start', channel);
   if (standalone) docpro.win.parent = docpro.win;
   else if (legacy) docpro.win.parent = { VildaShell: { protokolPanelu: 1 } };
   return { ...h, session, docpro, start };
@@ -214,5 +214,48 @@ describe('P-KARTA-LUSTRO-RAZ: one presentation per delayed replay', () => {
     h.docpro.queue(); vi.advanceTimersByTime(3200);
     expect(h.docpro.dispatched).toHaveLength(6);
     expect(h.docpro.win.vildaLogSwallowedCatch).toHaveBeenCalledWith('custom-fixes.js', expect.any(Error), { helper: 'mirrorPresentOnce' });
+  });
+});
+
+// P-KARTY-PRZEKAZYWANIE: one message travels one way, the BroadcastChannel. Nothing goes through
+// localStorage, also when the channel is missing or refuses a message.
+describe('P-KARTY-PRZEKAZYWANIE: transport of mirrored fields', () => {
+  const KEYS = ['vilda-form-bulk-ping-v1', 'vilda-form-mirror-ping-v1'];
+  function recorded() {
+    const local = store(), writes = [], set = local.setItem;
+    local.setItem = (key, value) => { writes.push({ key, value }); set(key, value); };
+    return { local, writes, left: () => KEYS.filter(key => local.getItem(key) !== null) };
+  }
+
+  it('uses only the channel when it exists: every edit and all three bulk packets', () => {
+    const { local, writes, left } = recorded(), h = harness({ local });
+    h.docpro.input('weight', '47'); h.docpro.queue();
+    vi.advanceTimersByTime(3500);
+    expect(h.docpro.sent.map(packet => packet.type || packet.key)).toEqual(['weight', 'bulk', 'bulk', 'bulk']);
+    expect(writes).toEqual([]);
+    expect(left()).toEqual([]);
+  });
+
+  it('a channel that refuses a message does not stop the editing or the next message', () => {
+    const { local, writes, left } = recorded(), h = harness({ local });
+    h.docpro.win.fictionalChannelRefuses = true;
+    h.docpro.input('weight', '47'); h.docpro.queue();
+    vi.advanceTimersByTime(180);
+    expect(h.docpro.sent).toEqual([]);
+    expect(h.docpro.fields.weight.value).toBe('47');
+    h.docpro.win.fictionalChannelRefuses = false;
+    h.docpro.input('weight', '48');
+    expect(h.docpro.sent).toMatchObject([{ key: 'weight', value: '48' }]);
+    expect(writes).toEqual([]);
+    expect(left()).toEqual([]);
+  });
+
+  it('without the channel the form works and nothing is written', () => {
+    const { local, writes, left } = recorded(), h = harness({ local, channel: false });
+    h.docpro.input('weight', '47'); h.docpro.queue();
+    vi.advanceTimersByTime(3500);
+    expect(h.docpro.fields.weight.value).toBe('47');
+    expect(writes).toEqual([]);
+    expect(left()).toEqual([]);
   });
 });

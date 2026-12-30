@@ -6586,8 +6586,15 @@ Porównanie nowego odczytu pól pomija wyłącznie czas utworzenia tej
 kopii. Oba zapisy muszą mieć zgodną całą treść wraz z czasem.
 W `vilda_panel_pacjent.js`
 `previousAnonymousDraftSource` potwierdza pochodzenie zapisu bez nadania
-ukrytej stronie prawa do zapisu. Po odświeżeniu DocPro brak poprzedniego
-dokumentu wyklucza takie potwierdzenie. Wspólne pola bez identyfikatora
+ukrytej stronie prawa do zapisu. Po odświeżeniu nie ma już poprzedniego
+dokumentu. Do pierwszego wyjścia z panelu klinicznego zastępuje go wizyta
+zapamiętana w `vildaShellDraftVisitV1` (`Sw_rememberDraft`,
+`Sw_storeDraftProof`, `Sw_confirmsReloadedDraft`; P-POWROT-SZKIC w `ALGORITHMS.md`;
+zapis tylko przy opuszczaniu strony, odczyt tylko po odświeżeniu,
+więc kopia karty go nie przyjmuje): to samo konto,
+ta sama wizyta, brak karty i niezmieniony szkic. Start po powrocie z Klirensu
+lub DocPro korzysta z `Sw_confirmsReturnDraft`. Strona otwarta bez powłoki
+porównuje sam szkic (`ownPageDraft`). Wspólne pola bez identyfikatora
 wizyty nie wystarczą. Ochronę sprawdzają `gh-startup-restore.test.mjs`
 i `shell-session-writer-handoff.test.mjs`.
 
@@ -7612,6 +7619,35 @@ pliku ładowanego przez strony. Czytelne źródła:
 **Granice.** Sejf, manifest natywny, eksport, import, monitor DocPro i `vilda_otylosc_wpisy.js` bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
 `node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
 
+## Zdarzenia przebiegu leczenia otyłości w Karcie (P-OTYLOSC-ZDARZENIA, etap 5, PR 5a, 2026-12-30)
+
+Włączenie, Zakończenie i zmiana leku. Ustalenia: `docs/OTYLOSC_ETAP5_USTALENIA.md`. PR 5a daje samo API, bez okien i przycisków. Nie ma nowego pliku
+ładowanego przez strony. Czytelne źródła:
+
+- `vilda_cykle_leczenia.js`, przełącznik: `ZDARZENIA_W_KARCIE` (jedna linia, `false`; włącza go PR 5d). Przy `false` `zdarzenie` zwraca `wylaczone`, zanim cokolwiek
+  odczyta, a dostęp, jeden wpis z pomiarem wizyty, ostrzeżenie przed Koszem i wiek w „+ Kontynuacja” działają jak po etapie 4;
+- `vilda_cykle_leczenia.js`, dziennik: `planZdarzenia` (jeden plan; Zakończenie przed Włączeniem, które ma chwilę o 1 ms późniejszą, więc kolejność nie zależy od losowej końcówki numeru),
+  `sprawdzZdarzenie` (oba wpisy przez reguły przed zapisem, z numerami jak przy zapisie), `wpisyNaLiscie`
+  (czy zapisana wizyta zna wpisy), `wpisyZPomiaremWizyty`, `kontynuacjaPozaWizyta`, `maWiek` i `wiekDoWpisu`. `planNowego` odmawia nowego wpisu bez
+  wieku także przy wyłączonym przełączniku. Monitor DocPro odmawia go wcześniej tym samym warunkiem (lata i miesiące razem powyżej zera), więc nic się
+  w nim nie zmienia. Wartości ujemnych nie przyjmują dodatkowo `maWiek` i `planZdarzenia`, czyli tylko nowa droga z Karty. Okno „+ Kontynuacja” ma do PR 5d wyjątek (`bezWieku`);
+- `vilda_cykle_leczenia.js`, Karta: `VildaDziennikOtylosciUI.zdarzenie(ctx, opcje)` z `zapisz()` przy otwartym oknie (dziennik) i `zakoncz()` po jego zamknięciu (wizyta).
+  `VildaHomeEncounter.save` przy otwartym oknie nie zapisuje, dlatego kroki są dwa. Wyniki i kody są w komentarzu funkcji. `wizytaZapisana: true` obok `nic`
+  znaczy, że nowa wizyta już się zapisała, a wpis nie: okno z PR 5c ma wtedy napisać „Wpisu nie zapisano”;
+- `vilda_otylosc_karta_ui.js`: `wolnoZdarzenie` (dostęp ze świeżego odczytu), `dostepZdarzen` (to samo dla przycisków) i `wpisZInnymPomiarem` (tekst
+  i przycisk ostrzeżenia dotyczą tego samego wpisu).
+
+**Wynik zapisu** pochodzi z ponownego odczytu: po błędzie z dziennika, a po zapisie wizyty z listy w najpóźniej zapisanej wizycie. Nie decyduje o nim
+treść błędu ani wartość z `save`. Ponowienie idzie tym samym planem i tymi samymi numerami wpisów, więc niczego nie powtarza.
+
+**Testy.** `otylosc-zdarzenia-dostep`, `otylosc-zdarzenia-plan` i `otylosc-zdarzenia-zapis` (prawdziwy sejf i moduły) oraz
+`tests/e2e/otylosc-zdarzenia-zapis.spec.mjs` (prawdziwa strona, w zestawie otyłości). Przełącznik włącza w nich
+`tests/support/przelacznik-zdarzen-otylosci.mjs`, podmieniając jedną linię prawdziwego pliku.
+
+**Granice.** Sejf, manifest natywny, `vilda_home_encounter.js`, monitor DocPro, `vilda_auth_ui.js`, reguły cykli, wzory i progi bez zmian. Wersje ustawia
+`npm run podbij-wersje`; po nim `node tools/build-visit-ui-precache.mjs --write` i, gdy zmienił się `vilda_auth_ui.js`,
+`node tools/clinical-audit-auth-delta.mjs --write`.
+
 ## Widok „Wpisy” leczenia otyłości (P-OTYLOSC-WPISY-WIDOK, etap 7, część pierwsza, 2026-12-29)
 
 Liczby i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-WPISY-WIDOK; ustalenia: `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Etap 7”. Czytelne źródła:
@@ -7634,7 +7670,7 @@ Liczby i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-WPISY-WIDOK; ustale
 Reguły i przypadki: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-SDS-POPULACJA. Zmiana wprost w publikowanych plikach, bez ponownej minifikacji.
 
 - `vilda_ds_source.js`: nowa funkcja `populacjaKarty(rekordSejfu, wizyta)` i wydzielone z `wczytaj()` `daneKartoteki(rekord)`; odczyt pacjenta strony się nie zmienia.
-- Nowe czytelne funkcje przed `Ob_dz`: `Ob_populacja(rekord, kartoteka)` → `'DS'`, `'OGOLNA'` albo null (`showPatientCard` podaje cały rekord w opcji `kartoteka`) i `Ob_notaDs(…)` — nazwa siatki DS (`VildaBmi.NOTA_DS`), którą
+- Nowe czytelne funkcje przed `Ob_dz`: `Ob_populacja(rekord, kartoteka)` → `'DS'`, `'OGOLNA'` albo null (od P-KARTA-POPULACJA woła ją raz `showPatientCard`, a sekcja dostaje gotową opcję `populacja`) i `Ob_notaDs(…)` — nazwa siatki DS (`VildaBmi.NOTA_DS`), którą
   `Ko_karta` wstawia pod przełącznikiem.
 - Populacja idzie ostatnim argumentem: `Ob_dz` → `Ml` → `Ob_pkt`, `Ob_odDawki` → `Ob_pelnyOkres`, `Al` → `Mn`; w części zminifikowanej nazywa się `Ob_pop`.
   `Mn` bez `'DS'` albo `'OGOLNA'` zwraca null, a silnik zawsze dostaje populację jawnie.
@@ -7642,6 +7678,25 @@ Reguły i przypadki: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-SDS-POPULACJA
 - `VildaDziennikOtylosciUI.sekcja` ma nową opcję `populacja`; `tabelaWpisow` podaje ją do `VildaOtyloscWpisy.tabela`, a bez niej nie pokazuje BMI-SDS.
 
 **Granice.** `vilda_otylosc_wpisy.js`, `vilda_bmi.js`, monitor DocPro, sejf i zapis bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
+`node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
+
+## Łatka P-KARTA-POPULACJA — cała Karta na siatce swojego pacjenta (`vilda_auth_ui.js`, `vilda_ds_source.js`, `app.js`, `bp_module.js`, `vilda_patient_summary_copy.js`, `vilda_growth_prediction_validation.js`, `vilda_growth_prediction_validation_model.js`, `advanced_growth_kowd.js`, `vilda_patients_list.js`, `vilda_home_patient_native.js`, 2026-12-30)
+
+Reguły i przypadki: `docs/clinical/ALGORITHMS.md`, wpis P-KARTA-POPULACJA. Zmiana wprost w publikowanych plikach, bez ponownej minifikacji.
+
+- `showPatientCard`: jedno `KartaPopulacja=Ob_populacja(s,l)` dla całej Karty. W częściach zminifikowanych parametr nazywa się `Kp` (`yn`, `En`, `ci`, `kl`), w
+  czytelnych `populacja` (`Kw_policz`, `Sp_kafelki`, `Kg_zapiszKontekst`); siatka niesie ją w `_vildaScale.populacja`, z której czytają dymek i panel porównania.
+  Funkcja bez `'DS'` albo `'OGOLNA'` nie zwraca wyniku. Nowe wywołanie silnika w Karcie musi podać tę wartość.
+- `app.js`: ostatni, nieobowiązkowy argument `population` w `getChildLMS`, `calcPercentileStats`, `getLMS` i `vildaWiekPomiaruMies` (dokładny wiek przycinają
+  granice siatek tej populacji); `bp_module.js`: pole `populacja` w `computePediatricBp`; `advanced_growth_kowd.js`: pole `populacja` w profilu KOWD.
+  Bez niego funkcje pytają pacjenta strony, jak dotąd.
+- `vilda_patient_summary_copy.js`, `vilda_growth_prediction_validation_model.js` i adapter walidacji: opcja `populacja`; podana jako null oznacza „nieznana”, czyli bez wyniku.
+- `vilda_ds_source.js`: `populacjaZSejfu(vault, patientId, wizyta)` dla list pacjentów i `zrodloZaznaczenia()` (`'wizyta'` albo `'kartoteka'`), które wchodzi do klucza
+  pamięci statystyk w `vilda_patients_list.js`. `obesityCohort` podaje w `ageUnknown` leczonych bez ustalonego podziału na dzieci i dorosłych.
+- `Sp_bezBmi(populacja, wiekMies)`: podpis kafelka BMI przed początkiem siatki DS (granica `VildaBmi.G.DS_MIN_M`), dla obu dróg „Statusu”.
+- `vilda_home_patient_native.js`, `refreshTitles`: nagłówek „Siatki …” pomija słowo „siatka” z nazwy siatki DS.
+
+**Granice.** Silniki `vilda_bmi.js`, `vilda_sds_wzrostu.js`, trajektoria, sejf i zapis bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
 `node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
 
 ## Opisy klucza odzyskiwania i informacja o kopii konta (P-KLUCZ-OPISY, 2026-12-28)
@@ -7694,6 +7749,19 @@ i `inline_ustawienia_04.js`.
 
 **Testy.** `tests/e2e/logowanie-qr-numer.spec.mjs`, `tests/e2e/jednorazowe-bez-dziennika.spec.mjs`.
 
+## Łatka P-PIERWSZY-WPIS — wpis w pauzie autozapisu (`vilda_persist_runtime.js`, 2026-12-30)
+
+Przyczyna, reguła, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-PIERWSZY-WPIS.
+
+| Kotwica | Co wstawiono |
+|---|---|
+| przed `Pp_przyjmij` | `Pp_wpis` i `Pp_zWpisu`: zdarzenie z kodu wysłane w trakcie prawdziwego `input`, `change` albo `click` (`eventPhase` > 0) |
+| przed `Pp_przyjmij` | `Pp_wpisPoWyczyszczeniu`: koniec `__vildaPersistClearUntil` po wpisie w pole z `Pp_POLA`; `__vildaPersistPauseUntil` zostaje |
+| nasłuch `input` i `change` dokumentu | `ce(t,e.isTrusted)` → `ce(t,Pp_zWpisu(e))` |
+
+`userData.js` bez zmian: w pauzie nadal nie zapisuje, a wspólne pola uzupełnia zapis kolejki.
+Testy: `tests/unit/pierwszy-wpis-w-pauzie.test.mjs`, `tests/e2e/pierwszy-wpis-na-starcie.spec.mjs`.
+
 ## Fakty techniczne w regulaminie i polityce prywatności (P-DOKUMENTY-FAKTY, 2026-12-28)
 
 **Po co.** Część zdań o działaniu aplikacji nie zgadzała się z kodem albo z innym miejscem tego samego dokumentu.
@@ -7720,6 +7788,36 @@ wyłącznie z migawki. Wiek kostny tej wizyty liczy teraz `boneAgeForChart` w `v
 migawki (pole `boneAgeMonths`), z tej samej reguły P-WIEK-KOSTNY-ODCZYT. Reguła, wartości i zapis bez zmian.
 Test granicy: `centile-live-render-adapter.spec.mjs`; pole migawki: `centile-live-data.test.mjs`.
 `header-patient-status-offline.spec.mjs` porównuje sesję ze starszym wydaniem i zna teraz końcówkę klucza obliczeń z #1420.
+
+## Porządkowanie przekazywania pól między kartami (P-KARTY-PRZEKAZYWANIE, `custom-fixes.js`, `vilda_persistence_adapter.js`, 2026-12-30)
+
+Lustro pól formularza wysyłało tę samą wiadomość dwiema drogami. Teraz używa jednej: kanału `BroadcastChannel`.
+Mają go wszystkie przeglądarki, w których działa kartoteka (`Object.hasOwn`, Safari od 15.4). Treść wiadomości, chwile wysyłki, sprawdzanie osoby i uprawnień oraz odbiór bez zmian.
+Klucze przekazywania nie są stanem aplikacji, więc każda strona zaczyna bez nich, a `VildaPersistence.clearUserState` obejmuje także je.
+
+```js
+// custom-fixes.js, l(wiadomość): try{i&&i.postMessage(wiadomość)}catch{}
+//    (i — kanał "vilda-form-mirror"); oba wywołania l() nie wołają już osobno postMessage.
+// vilda_persistence_adapter.js: nowa funkcja clearFieldRelay() — wywołanie przy starcie adaptera i na początku Xe (clearUserState).
+```
+
+**Zmiana kliniczna: NIE.** Testy: `tests/unit/karty-przekazywanie-pol.test.mjs`, `tests/unit/form-mirror-writer-authority.test.mjs`
+(blok P-KARTY-PRZEKAZYWANIE), `tests/e2e/karty-przekazywanie-pol.spec.mjs`.
+
+## Łatka P-DOCPRO-COFNIETY-WPIS — wpis cofnięty w DocPro (`vilda_data_import_export.js`, 2026-12-29)
+
+Decyzja właściciela z 2026-12-29: zapisujemy tylko ostateczną wartość. Przyczyna, reguła, przypadki i granice:
+`docs/clinical/ALGORITHMS.md`, P-DOCPRO-COFNIETY-WPIS. Zmiana jest w czytelnym obszarze zapisu wizyty z DocPro.
+
+| Kotwica | Co wstawiono |
+|---|---|
+| `let anonymousClcrRestore=null,correctedHistory=null` i `invalidateSaveScope` | Zmienna `borrowedIntakeVisit` i jej zerowanie |
+| `docProIntakeForVisit`, warunek „pomiar bez zmian” | Dodatkowe `!borrowed`; przed zwróceniem wyniku kalkulatora zapamiętanie osoby i wizyty |
+| przed `growthPairProblem` | Nowa funkcja `carryUndoneDocProIntake` |
+| `mergeMainSessionOwnedFields`, wywołanie `applyDocProVisitIntake` | Gdy Start nie ma jeszcze cofniętego wpisu, szkic dostaje spożycie, z którym DocPro otworzył wizytę |
+
+Testy: `tests/unit/docpro-cofniety-wpis.test.mjs`, `tests/e2e/docpro-cofniety-wpis.spec.mjs`
+(pomocnik `tests/support/docpro-cofniety-wpis.mjs`). Wersje ustawia `npm run podbij-wersje`.
 
 ## Pasek o odmowie chmury w nagłówku (P-PASEK-ODMOWY-CHMURY, 2026-12-29)
 
