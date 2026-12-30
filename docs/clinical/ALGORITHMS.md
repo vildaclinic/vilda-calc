@@ -16325,7 +16325,7 @@ więc żadna odpowiedź nie trafiała już do tego zapisu. Zostawało „Zapisyw
 zapis nie ruszał. Po „Przyjmij dane z bazy” wizyta była w bazie, ale otwarta wizyta o tym
 nie wiedziała i kolejne zmiany się nie zapisywały.
 
-**Zasada (szkic, czeka na akceptację właściciela).** Przejście do innej zakładki aplikacji
+**Zasada (zaakceptowana przez właściciela 30.12.2026).** Przejście do innej zakładki aplikacji
 przy otwartym pytaniu znaczy „Anuluj zapis”:
 
 - okno się zamyka, w bazie nic się nie zmienia, wpisane dane zostają w wizycie, a znacznik
