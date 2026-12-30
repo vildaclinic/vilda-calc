@@ -2372,9 +2372,18 @@ function formCovered(page,options){
   }
   return false;
 }
+// The last context announced to the actions, and whether an action has been
+// painted from a different one since. A slow page can open and close a window
+// between two frames, so the watcher itself may never see the window.
+var announcedFormContext,paintedOtherContext=false;
 // A session can retain a visit while a different task is on screen. Only the
 // visible form may receive a manual Save or supply the patient's documents.
 function getVisibleFormContext(options){
+  const context=readVisibleFormContext(options);
+  if(!options&&context!==announcedFormContext)paintedOtherContext=true;
+  return context;
+}
+function readVisibleFormContext(options){
   if(r.__VILDA_HOME_GABINET_PREVIEW__!==true)return null;
   const doc=r.document;
   const context=r.VildaHomeGabinet?.getVisibleFormContext?.();
@@ -2394,7 +2403,7 @@ function getVisibleFormContext(options){
 if(r.__VILDA_HOME_GABINET_PREVIEW__===true&&r.MutationObserver){
   const doc=r.document;
   function watchActionContext(){
-    let last,queued=false,authRoot=null;
+    let queued=false,authRoot=null;
     function queue(){
       if(queued)return;
       queued=true;
@@ -2405,9 +2414,10 @@ if(r.__VILDA_HOME_GABINET_PREVIEW__===true&&r.MutationObserver){
           authRoot=root;
           observer.observe(root,{childList:true,attributes:true,attributeFilter:["class","style","hidden"]});
         }
-        const context=getVisibleFormContext();
-        if(context===last)return;
-        last=context;
+        const context=readVisibleFormContext();
+        if(context===announcedFormContext&&!paintedOtherContext)return;
+        announcedFormContext=context;
+        paintedOtherContext=false;
         doc.dispatchEvent(new r.CustomEvent("vilda:form-action-overlay-changed"));
       });
     }
@@ -2436,7 +2446,9 @@ if(r.__VILDA_HOME_GABINET_PREVIEW__===true&&r.MutationObserver){
         }
         const before=covered;
         covered=formCovered(page);
-        if(before&&!covered)doc.dispatchEvent(new r.CustomEvent("vilda:form-action-overlay-changed"));
+        if(covered||!before&&!paintedOtherContext)return;
+        paintedOtherContext=false;
+        doc.dispatchEvent(new r.CustomEvent("vilda:form-action-overlay-changed"));
       });
     }
     const observer=new r.MutationObserver(queue);
