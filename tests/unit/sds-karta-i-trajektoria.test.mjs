@@ -36,17 +36,18 @@ describe('Karta pacjenta (vilda_auth_ui.js) — wzrost przez rdzeń, granice i z
     // P-WIEK-POMIARU (2026-10-13): szósty argument `w` niesie jawny wiek zapisanego pomiaru do rdzenia.
     // P-WIEK-POMIARU-3 (decyzja właściciela 2026-10-14): masa na Palczewskiej także poniżej 3 lat przy OLAF,
     // jak w formularzu; wzrost nadal zawsze przez rdzeń (r!=="HT").
-    expect(src).toContain('function En(t,a,n,r,o,w){try{var zr=o||(typeof bmiSource<"u"&&bmiSource?String(bmiSource).toUpperCase():null);if(r!=="HT"&&(zr==="PALCZEWSKA"||zr==="OLAF"&&n<(typeof OLAF_DATA_MIN_AGE<"u"?OLAF_DATA_MIN_AGE:3))&&typeof calcPercentileStatsPal=="function")return calcPercentileStatsPal(t,a,n,r);');
+    // P-KARTA-POPULACJA: siódmy argument `Kp` — populacja pacjenta Karty; przy zespole Downa bez Palczewskiej.
+    expect(src).toContain('function En(t,a,n,r,o,w,Kp){if(Kp!=="DS"&&Kp!=="OGOLNA")return null;try{var zr=o||(typeof bmiSource<"u"&&bmiSource?String(bmiSource).toUpperCase():null);if(Kp!=="DS"&&r!=="HT"&&(zr==="PALCZEWSKA"||zr==="OLAF"&&n<(typeof OLAF_DATA_MIN_AGE<"u"?OLAF_DATA_MIN_AGE:3))&&typeof calcPercentileStatsPal=="function")return calcPercentileStatsPal(t,a,n,r);');
   });
 
   it('granica 18 lat jak w rdzeniu (216 mies. włącznie): warstwa GH i Status Karty', () => {
-    expect(src).toContain('function ci(t,a,n,r){try{if(!(t>0)||!(n>0)||n>18)return null;');
+    expect(src).toContain('function ci(t,a,n,r,Kp){try{if(!(t>0)||!(n>0)||n>18)return null;');
     expect(src).toContain('tt=I!=null&&I>216,it=S,');
     expect(src).not.toContain('tt=I!=null&&I>=216');
   });
 
   it('panel porównania: wzrost przez policz() silnika z płcią i źródłem siatki; własny wzór LMS zostaje tylko dla masy', () => {
-    expect(src).toContain('i.VildaSdsWzrostu.policz({wzrost:val,plec:sc.sex,wiekMies:age,zrodlo:i.bmiSource})');
+    expect(src).toContain('i.VildaSdsWzrostu.policz({wzrost:val,plec:sc.sex,wiekMies:age,zrodlo:i.bmiSource,populacja:sc.populacja})');
     expect(src).toContain('var lms=null;if(c==null&&sc.param!=="HT"){');
     expect(src).toContain('sex:typeof p.normalizeSex=="function"?p.normalizeSex(n):n,param:p.palParam,');
   });

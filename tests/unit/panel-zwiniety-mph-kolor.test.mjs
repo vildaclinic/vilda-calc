@@ -108,7 +108,7 @@ describe('Kafelek MPH w Karcie pacjenta kolorowany regułą wzrostu (vilda_auth_
   const src = zrodlo('vilda_auth_ui.js');
 
   it('kafelek MPH dostaje klasę koloru z Y("height", …) — tej samej, co kafelek wzrostu', () => {
-    expect(src).toContain('ce.push(xt("MPH",St(rt)+" cm",Oe,Y("height",rt,vt)))');
+    expect(src).toContain('ce.push(xt("MPH",St(rt)+" cm",Oe,KartaPopulacja==="DS"?"neutral":Y("height",rt,vt)))'); // zespół Downa: MPH bez centyla, więc bez koloru (P-KARTA-POPULACJA)
     expect(src).not.toContain('ce.push(xt("MPH",St(rt)+" cm",Oe,null))');
     // P-STATUS-DOROSLY (2026-09-20): kafelek wzrostu dostał trzeci wiersz (`nz` zamiast
     // stałego `zt`) — u dorosłego niesie nazwę siatki odniesienia. Reguła koloru bez zmian.
