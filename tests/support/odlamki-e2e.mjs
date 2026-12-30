@@ -199,6 +199,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'kotwica-okna-chpl.spec.mjs',
     // BMI-SDS na siatce pacjenta, którego Karta jest otwarta, przy innym pacjencie wczytanym w DocPro (P-OTYLOSC-SDS-POPULACJA).
     'otylosc-sds-populacja.spec.mjs',
+    // To samo dla reszty Karty: Status, leczenie GH, siatki, „Skopiuj podsumowanie” (P-KARTA-POPULACJA).
+    'karta-populacja.spec.mjs',
     // Ocena od dawki we wpisach: ten sam termin w Karcie, w „+ Kontynuacja” i w „Postępach” (P-OTYLOSC-OCENA-DAWKA).
     'otylosc-ocena-od-dawki.spec.mjs', 'otylosc-ocena-od-dawki-mobile.spec.mjs',
     // Strona główna z pomiarami od pacjenta — konsument dziennika (decyzja właściciela 2026-12-16).

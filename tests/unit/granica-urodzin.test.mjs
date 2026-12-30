@@ -365,7 +365,7 @@ describe('strażnicy źródła: kto przycina wiek dokładny', () => {
     const bramka = bezKomentarzy(funkcjaZ(appSrc, 'lmsNiemowleWiek'));
     expect(bramka).toContain('(typeof vildaWiekDoSiatek=="function"?vildaWiekDoSiatek(t,a):t)');
     expect(bramka, 'jawny wiek wołającego bez zmian').toContain('return typeof w=="number"&&isFinite(w)&&w>=0?w:null');
-    expect(bezKomentarzy(funkcjaZ(appSrc, 'vildaWiekPomiaruMies'))).toContain('(typeof vildaWiekDoSiatek=="function"?vildaWiekDoSiatek(m,w.totalMonths):m)');
+    expect(bezKomentarzy(funkcjaZ(appSrc, 'vildaWiekPomiaruMies'))).toContain('(typeof vildaWiekDoSiatek=="function"?vildaWiekDoSiatek(m,w.totalMonths,populacja):m)');
   });
 
   it('karta DS: wiek z daty urodzenia przez funkcję granic z populacją DS', () => {

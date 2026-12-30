@@ -1178,7 +1178,7 @@ hormonem wzrostu się nie zmieniły. Z nagłówka sekcji zniknęła liczba wpis�
 
 - podpowiedź leku z notatek — tylko na prośbę właściciela, osobny PR po etapie 6 (niżej);
 - populacja pacjenta (zespół Downa) — poprawione 2026-12-30 w całej sekcji: „Wpisy”, „Przegląd”, „Analiza” i wykres biorą ją z rekordu pacjenta, którego
-  Karta jest otwarta (P-OTYLOSC-SDS-POPULACJA w `docs/clinical/ALGORITHMS.md`; zaakceptowane klinicznie 2026-12-30: „Akceptuję, scal 1503”). Status, GH i siatki Karty zostają osobną sprawą;
+  Karta jest otwarta (P-OTYLOSC-SDS-POPULACJA w `docs/clinical/ALGORITHMS.md`; zaakceptowane klinicznie 2026-12-30: „Akceptuję, scal 1503”). Status, GH i siatki Karty: P-KARTA-POPULACJA tamże;
 - ujednolicenie zmian masy z „Analizą” i „Postępami” (DO10) — osobna zmiana kliniczna;
 - etap 7b: „Zalecenia” w Karcie i blok o przeciwwskazaniach i ostrożności (Z33).
 

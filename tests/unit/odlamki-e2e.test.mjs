@@ -622,7 +622,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       expect([...SCENARIUSZE_OTYLOSCI.pliki].sort()).toEqual([
         'home-docpro-readonly.spec.mjs', 'home-otylosc-lustro-docpro.spec.mjs',
         'karta-leczenie-etap2.spec.mjs', 'karta-otylosc-bez-punktu-wlaczenia.spec.mjs',
-        'karta-otylosc-cykle-rata-3.spec.mjs', 'karta-otylosc-cykle-rata-4.spec.mjs', 'kotwica-okna-chpl.spec.mjs',
+        'karta-otylosc-cykle-rata-3.spec.mjs', 'karta-otylosc-cykle-rata-4.spec.mjs', 'karta-populacja.spec.mjs', 'kotwica-okna-chpl.spec.mjs',
         'otylosc-cykle-rata-1.spec.mjs', 'otylosc-cykle-rata-2.spec.mjs', 'otylosc-cykle-rata-4-modul.spec.mjs',
         'otylosc-cykle-rata-4.spec.mjs', 'otylosc-dawka.spec.mjs', 'otylosc-docpro-powloka.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs',
         'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-monitor.spec.mjs', 'otylosc-edycja-punktu.spec.mjs',
