@@ -283,7 +283,7 @@ describe('Wpis ręczny dodany po wizycie bywa od niej nowszy albo starszy: rozst
     // Wizyta 46 kg, przy jej późniejszej korekcie dopisane 44 kg bez dnia. Dane są takie same jak przy starszym pomiarze dopisanym w trakcie wizyty,
     // więc okres liczy się od 46 kg: 1120 zamiast 1920 kcal/d. W tym drugim, częstszym układzie reguła daje poprawne 1536 zamiast −436 kcal/d.
     const korekta = PRO.policz({ teraz: dz(163, 43.5), dzien: '2026-12-22', historia: [...D, dz(162, 46), dz(162, 44)], wzrastanie: [...D, dz(162, 44, { uid: 'm-r44' }), dz(162, 46, { d: '2026-11-03', uid: 'm-visit-1' })] });
-    expect({ kcal: korekta.kcal, powody: korekta.powody.length }).toEqual({ kcal: 1120, powody: 5 });
+    expect({ kcal: korekta.kcal, powody: korekta.powody.length }).toEqual({ kcal: 1120, powody: 4 });
     const wTrakcie = PRO.policz({ teraz: dz(163, 37.5), dzien: '2026-12-22', historia: [...D, dz(162, 38), dz(162, 46)], wzrastanie: [...D, dz(162, 46, { uid: 'm-r46' }), dz(162, 38, { d: '2026-11-28', uid: 'm-visit-2' })] });
     expect({ kcal: wTrakcie.kcal, powody: wTrakcie.powody }).toEqual({ kcal: 1536, powody: [NALEZNA, MEDIANA] });
   });
@@ -313,7 +313,7 @@ describe('Konto Free: historia trzyma z miesiąca ostatnią zapisaną wizytę', 
     // Wizyta 46 kg, potem w „Spożyciu” dopisane 44 kg. Historia Free zna tylko wizytę, więc następny okres liczy się od 46 kg
     // (0,85 · 2062,1 − 632,4 = 1120), choć od 44 kg byłoby 1920. Opis i pytanie do właściciela: ALGORITHMS.md, P-SPOZYCIE-MIESIAC.
     const r = FREE.policz(free(43.5, [46, 44], dz(162, 46, { uid: 'm-archive-3' })));
-    expect({ kcal: r.kcal, powody: r.powody.length }).toEqual({ kcal: 1120, powody: 5 });
+    expect({ kcal: r.kcal, powody: r.powody.length }).toEqual({ kcal: 1120, powody: 4 });
   });
 });
 

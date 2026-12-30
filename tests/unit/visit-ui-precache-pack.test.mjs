@@ -64,7 +64,9 @@ describe('independent visit UI resources in one verified transport', () => {
   it.each(['/', '/vilda-calc/'])('caches every original body and MIME under its own offline URL in %s', async scope => {
     const w = worker({ scope }); await w.installUI();
     expect(w.api.VISIT_UI_PRECACHE_PACK).toEqual(config);
-    expect(urls).toHaveLength(81);
+    expect(urls).toHaveLength(83);
+    expect(urls).toContain('/inline_kontakt_00.css?v=2');
+    expect(urls).toContain('/kontakt.js?v=1');
     expect(urls).toContain('/inline_o_aplikacji_00.css?v=2');
     expect(urls).toContain('/o-aplikacji.js?v=1');
     expect(urls).toContain('/vilda_clear_recovery.js?v=2');
@@ -85,7 +87,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_skok_docpro.js?v=2');
     // P-OTYLOSC-LEKI-DANE: tabela leków, którą w DocPro czyta obesity_therapy.js.
     expect(urls).toContain('/vilda_otylosc_leki_dane.js?v=1');
-    expect(urls).toContain('/vilda_otylosc_karta_ui.js?v=4');
+    expect(urls).toContain('/vilda_otylosc_karta_ui.js?v=5');
     expect(urls).toContain('/vilda_otylosc_wpisy.js?v=1');
     // P-GH-KALKULATOR: kalkulator dawki GH z menu (skrypt, arkusz) i dane programów GH.
     expect(urls).toContain('/vilda_gh_kalkulator.js?v=1');
@@ -95,8 +97,8 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_gabinet_start.css?v=21');
     expect(urls).toContain('/vilda_home_gabinet_quick.js?v=1');
     expect(urls).toContain('/vilda_home_gabinet_start.js?v=30');
-    expect(urls).toContain('/vilda_home_encounter.js?v=47');
-    expect(urls).toContain('/vilda_home_gabinet.js?v=67');
+    expect(urls).toContain('/vilda_home_encounter.js?v=48');
+    expect(urls).toContain('/vilda_home_gabinet.js?v=68');
     expect(urls).toContain('/vilda_home_visit_scene.css?v=3');
     expect(urls).toContain('/vilda_home_visit_detail.css?v=2');
     expect(urls).toContain('/vilda_home_visit_projection.js?v=4');
@@ -115,7 +117,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_growth_views.js?v=9');
     expect(urls).toContain('/vilda_home_growth_views.css?v=18');
     expect(urls).toContain('/vilda_home_growth_charts.js?v=7');
-    expect(urls).toContain('/vilda_home_diet.js?v=12');
+    expect(urls).toContain('/vilda_home_diet.js?v=13');
     expect(urls).toContain('/vilda_home_diet_bmi.css?v=1');
     expect(urls).toContain('/vilda_home_diet.css?v=6');
     expect(urls).toContain('/vilda_home_dialog_history.js?v=3');
@@ -124,7 +126,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_patient_note_host.css?v=1');
     expect(urls).toContain('/vilda_home_patient.js?v=17');
     expect(urls).toContain('/vilda_home_patient.css?v=2');
-    expect(urls).toContain('/vilda_home_patient_native.js?v=36');
+    expect(urls).toContain('/vilda_home_patient_native.js?v=37');
     expect(urls).toContain('/vilda_home_patient_native.css?v=16');
     expect(urls).toContain('/vilda_patient_treatment_ui.js?v=50');
     expect(urls).toContain('/vilda_patient_treatment_ui.css?v=28');

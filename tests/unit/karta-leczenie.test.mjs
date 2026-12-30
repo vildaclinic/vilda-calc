@@ -105,7 +105,7 @@ function zbuduj(rekord, notatki = [], opcje, opcjeKarty = {}) {
   const K = (opcje && opcje.K) || karta(opcje);
   bledy.length = 0;
   const r = K.Kl_leczenie({
-    patientId: 'pacjent-fikcyjny', rekord, plec: rekord.plec || 'F', zaawansowane: {}, siatka: null, notatki,
+    patientId: 'pacjent-fikcyjny', populacja: 'OGOLNA', rekord, plec: rekord.plec || 'F', zaawansowane: {}, siatka: null, notatki,
     user: {}, zakladka: '<span class="vilda-patient-tab-lbl">Leczenie</span>', dzis: DZIS, ...opcjeKarty,
   });
   expect(bledy, 'Karta nie zgłasza błędów rysunku').toEqual([]);
@@ -497,7 +497,7 @@ describe('P-KARTA-LECZENIE — blok, który się nie narysował, nie zostawia wa
       okno(), () => null, (gdzie) => zgloszone.push(gdzie),
       (t) => { if (!t) return; while (t.firstChild) t.removeChild(t.firstChild); });
     const r = K.Kl_leczenie({
-      patientId: 'pacjent-fikcyjny', rekord: { plec: 'F', obesityTherapyPoints: O1 }, plec: 'F', zaawansowane: {}, siatka: null,
+      patientId: 'pacjent-fikcyjny', populacja: 'OGOLNA', rekord: { plec: 'F', obesityTherapyPoints: O1 }, plec: 'F', zaawansowane: {}, siatka: null,
       notatki: [], user: {}, zakladka: '<span class="vilda-patient-tab-lbl">Leczenie</span>',
     });
     expect(zgloszone).toContain('karta otylosc panel');
@@ -1036,7 +1036,7 @@ describe('P-KARTA-LECZENIE, etap 2 — przypadki „Przeglądu” (wartości z t
 describe('P-KARTA-LECZENIE, etap 2 — stan widoku i przebudowa grupy', () => {
   function otworzKarte(K, rekord, opcje = {}) {
     bledy.length = 0;
-    const r = K.Kl_leczenie({ patientId: 'pacjent-fikcyjny', rekord, plec: 'F', zaawansowane: {}, siatka: null, notatki: [], user: {},
+    const r = K.Kl_leczenie({ patientId: 'pacjent-fikcyjny', populacja: 'OGOLNA', rekord, plec: 'F', zaawansowane: {}, siatka: null, notatki: [], user: {},
       zakladka: '<span class="vilda-patient-tab-lbl">Leczenie</span>', ...opcje });
     expect(bledy).toEqual([]);
     return r;
@@ -1085,7 +1085,7 @@ describe('P-KARTA-LECZENIE, etap 2 — stan widoku i przebudowa grupy', () => {
     const K = new Function('i', 'jt', 'Ot', 'oe', `${KOD_BLAD}\nreturn { Kl_leczenie };`)(
       okno(), () => null, (gdzie) => zgloszone.push(gdzie),
       (t) => { if (!t) return; while (t.firstChild) t.removeChild(t.firstChild); });
-    const r = K.Kl_leczenie({ patientId: 'pacjent-fikcyjny', rekord: { obesityTherapyPoints: O1 }, plec: 'F', zaawansowane: {}, siatka: null,
+    const r = K.Kl_leczenie({ patientId: 'pacjent-fikcyjny', populacja: 'OGOLNA', rekord: { obesityTherapyPoints: O1 }, plec: 'F', zaawansowane: {}, siatka: null,
       notatki: [], user: {}, zakladka: '<span class="vilda-patient-tab-lbl">Leczenie</span>' });
     expect(zgloszone).toEqual(['karta leczenie karta']);
     const dz = r.tresc.children[0];
@@ -1317,7 +1317,7 @@ describe('P-KARTA-LECZENIE, etap 3 — karta leczenia GH: nagłówek, przełącz
     expect(an.querySelectorAll('.vilda-gha-sec').map(tekst)).toEqual(['WzrastanieA', 'Wskaźniki w kolejnych punktachA', 'Prognoza wzrostu ostatecznegoB']);
     // treść panelu jak „📊 Dane analityczne” poza kartą (kl bez trybu karty — panel pod belką)
     const K = karta();
-    const dzis = K.kl(G1, 'M', {}, undefined, null, {});
+    const dzis = K.kl(G1, 'M', {}, undefined, null, {}, 'OGOLNA');
     expect(dzis.children.map((c) => c.className)).toEqual(['vilda-gha-btn', 'vilda-gha-panel']);
     expect(panel.children.map(drzewo)).toEqual(dzis.children[1].children.map(drzewo));
   });
@@ -1482,6 +1482,7 @@ describe('P-KARTA-LECZENIE, etap 3 — stan widoku, odnośniki i karta, która s
   it('showPatientCard: widokGh do Kl_leczenie, Siatki bez trendu przy karcie z „Trendem dawki”, przewinięcie po otwarciu; notatka GH „↗ Trend dawki / punkt GH”', () => {
     const opcje = fragment('KlL=Kl_leczenie({', '),Kg_opcje=r=Kg_opcjeKarty(r,KlL),Ft=');
     expect(opcje).toContain('user:m,widokGh:r&&r.widokGh,');
+    expect(opcje).toContain('populacja:KartaPopulacja,'); // P-KARTA-POPULACJA: populacja pacjenta Karty, policzona raz
     expect(opcje).toContain('zakladka:at(Kl_IKONA,"Leczenie"),tlo:GdTlo}');
     // P-OTYLOSC-DO-KARTY, etap 4: rodzaj Karty i pokazana wizyta (jej listę karta otyłości bierze po zapisie).
     expect(opcje).toContain('prezentacja:HomeInline?"gabinet":"okno",captureVisitBinding:HomeInline&&HomeInline.captureVisitBinding||null,snapshotId:c&&c.snapshotId||null,');
@@ -1499,7 +1500,7 @@ describe('P-KARTA-LECZENIE, etap 3 — stan widoku, odnośniki i karta, która s
     const K = new Function('i', 'jt', 'Ot', 'oe', `${KOD_BLAD}\nreturn { Kl_leczenie };`)(
       okno(), () => null, (gdzie) => zgloszone.push(gdzie),
       (t) => { if (!t) return; while (t.firstChild) t.removeChild(t.firstChild); });
-    const r = K.Kl_leczenie({ patientId: 'pacjent-fikcyjny', rekord: { plec: 'M', ghTherapyPoints: G1 }, plec: 'M', zaawansowane: {}, siatka: null,
+    const r = K.Kl_leczenie({ patientId: 'pacjent-fikcyjny', populacja: 'OGOLNA', rekord: { plec: 'M', ghTherapyPoints: G1 }, plec: 'M', zaawansowane: {}, siatka: null,
       notatki: [], user: {}, zakladka: '<span class="vilda-patient-tab-lbl">Leczenie</span>' });
     expect(zgloszone).toEqual(['karta leczenie gh']);
     const gh = r.tresc.children[0];
@@ -1650,7 +1651,7 @@ describe('P-KARTA-LECZENIE, etap 3 — trend rysowany po odczycie notatek (async
       (t) => { if (!t) return; while (t.firstChild) t.removeChild(t.firstChild); });
     return { K, w, zakoncz: (n) => { zakoncz(n); return odczyt.then(() => new Promise((r) => { setTimeout(r, 0); })); } };
   }
-  const opcjeKl = (o = {}) => ({ patientId: 'pacjent-fikcyjny', rekord: { plec: 'M', ghTherapyPoints: G1 }, plec: 'M', zaawansowane: {}, siatka: null,
+  const opcjeKl = (o = {}) => ({ patientId: 'pacjent-fikcyjny', populacja: 'OGOLNA', rekord: { plec: 'M', ghTherapyPoints: G1 }, plec: 'M', zaawansowane: {}, siatka: null,
     notatki: [], user: {}, zakladka: '<span class="vilda-patient-tab-lbl">Leczenie</span>', ...o });
 
   it('Pl w trybie karty zgłasza koniec rysunku (poRysunku) po odczycie notatek; IGF-1 z notatki trafia do tabeli', async () => {
