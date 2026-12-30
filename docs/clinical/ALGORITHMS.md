@@ -43989,8 +43989,9 @@ strategią domyślną dziecka z nadmiarem masy jest stabilizacja (raty G1 i G3).
 **Przyczyna.** Strategię domyślną ustawia tylko pełne przeliczenie planu (`update()` → `updateDietRecommendationsVisibility`).
 Zatwierdzenie nowych wyników wzrastania (`commitAdvancedGrowthDataPayload`, `vilda_advanced_growth.js`) go nie zamawiało.
 
-**Reguła.** Gdy zmienia się wynik wzrastania, który czyta plan (tempo i jego ocena, prognoza wzrostu, wzrost docelowy), plan
-przelicza się od razu. Dotyczy to też wzrostu rodziców, wieku kostnego i pokwitania. Strategii wybranej przez lekarza to nie
+**Reguła.** Gdy zmienia się coś, co plan czyta z wyników wzrastania (tempo i jego ocena, prognoza wzrostu, wzrost docelowy oraz
+wiek, wzrost i masa dawnych pomiarów), plan przelicza się od razu. Dotyczy to też wzrostu rodziców, wieku kostnego, pokwitania
+i historii, która stała się niepełna. Z mas dawnych pomiarów plan bierze ostrzeżenia o ubytku masy. Strategii wybranej przez lekarza to nie
 zmienia. Ten sam wynik nie zamawia następnego przeliczenia.
 
 **Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (aktualność wyniku), nie nowa reguła. Limit kcal/d i nazwa strategii
@@ -44002,8 +44003,10 @@ zgadzają się z obecnymi danymi bez odświeżania strony. Nowe źródło medycz
 | --- | --- | --- |
 | Dopisany pomiar 7 l. 128/42 (2 cm/rok) | „Redukcja masy”, ≤ 1650 | „Stabilizacja masy”, ≤ 1900 |
 | Ten pomiar poprawiony na 123/42 (7 cm/rok) albo usunięty | „Stabilizacja masy”, ≤ 1900 | „Redukcja masy”, ≤ 1650 |
+| W pomiarze 128/42 zmieniona sama masa na 95 kg | brak ostrzeżenia do F5 | „Ubytek masy ok. 3,9 kg/mies.”, strategia bez zmian |
+| Ta masa poprawiona z powrotem na 42 kg | nieaktualne ostrzeżenie do F5 | ostrzeżenie znika |
 
-**Strażnicy.** `tests/unit/strategia-domyslna-po-pomiarze.test.mjs` (7) i `tests/e2e/strategia-domyslna-po-pomiarze.spec.mjs` (1).
+**Strażnicy.** `tests/unit/strategia-domyslna-po-pomiarze.test.mjs` (15) i `tests/e2e/strategia-domyslna-po-pomiarze.spec.mjs` (1).
 
 **Granice.** Konto Free: tempo z „Obliczeń wzrostowych” nie wpływa na plan ani przed F5, ani po nim, bo plan czyta tylko wyniki
 zaawansowane. Tak samo było przed zmianą.

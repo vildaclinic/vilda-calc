@@ -17,6 +17,14 @@ describe('P-STRATEGIA-DOMYSLNA', () => {
     ['pomiar usunięty (brak tempa)', { tempo: null }],
     ['pomiar poprawiony (inne tempo)', { tempo: { ...TEMPO, cmPerYear: 7, alarm: false, severity: null } }],
     ['to samo tempo, inna ocena (np. pokwitanie)', { tempo: { ...TEMPO, alarm: false, severity: 'warn' } }],
+    ['inna sama wartość tempa', { tempo: { ...TEMPO, cmPerYear: 3 } }],
+    ['sam alarm', { tempo: { ...TEMPO, alarm: false } }],
+    ['sam poziom oceny', { tempo: { ...TEMPO, severity: 'warn' } }],
+    ['sama norma tempa', { tempo: { ...TEMPO, normLabel: '≥ 4 cm/rok' } }],
+    ['sam próg tempa', { tempo: { ...TEMPO, threshold: { threshold: 4 } } }],
+    ['tempo z dawnego zapisu', { growthVelocity: 2 }],
+    ['inna sama masa dawnego pomiaru (ostrzeżenia o ubytku masy)', { measurements: [{ ageMonths: 84, height: 128, weight: 95 }] }],
+    ['dawny pomiar bez wpływu na tempo', { measurements: [] }],
     ['inna prognoza wzrostu', { finalHeightPrediction: { cm: 150 } }],
     ['inny wzrost docelowy', { targetHeight: 165 }],
   ])('przelicza plan: %s', (_, zmiany) => {
@@ -29,7 +37,7 @@ describe('P-STRATEGIA-DOMYSLNA', () => {
   });
 
   it('nie przelicza, gdy zmieniły się tylko dane, których plan nie czyta', () => {
-    zatwierdz(wynik({ measurements: [], name: 'Fikcyjna Kontrolna' }), { global: win });
+    zatwierdz(wynik({ name: 'Fikcyjna Kontrolna' }), { global: win });
     expect(win.debouncedUpdate).not.toHaveBeenCalled();
   });
 

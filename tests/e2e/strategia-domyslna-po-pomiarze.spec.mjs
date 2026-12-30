@@ -41,9 +41,9 @@ test('dawny pomiar dopisany, poprawiony i usunięty od razu przelicza strategię
     await przycisk(okno, 'Zastosuj dane').click();
     await expect(okno).toBeHidden();
   };
-  const pomiar = wzrost => async okno => {
+  const pomiar = (wzrost, masa = '42') => async okno => {
     if (!await okno.locator('[data-growth-row]').count()) await okno.locator('[data-growth-add]').click();
-    for (const [i, v] of ['7', '0', wzrost, '42'].entries()) await okno.locator(`[data-growth-history-field="${i}"]`).fill(v);
+    for (const [i, v] of ['7', '0', wzrost, masa].entries()) await okno.locator(`[data-growth-history-field="${i}"]`).fill(v);
   };
   await wzrastanie(async okno => {
     await okno.locator('[data-growth-field="advMotherHeight"]').fill('160');
@@ -59,6 +59,20 @@ test('dawny pomiar dopisany, poprawiony i usunięty od razu przelicza strategię
   await wzrastanie(pomiar('123'));
   await plan(page, 'Redukcja masy', '1 650');
   await wzrastanie(pomiar('128'));
+  await plan(page, 'Stabilizacja masy', '1 900');
+  // Sama masa dawnego pomiaru nie zmienia strategii, ale plan ostrzega o zbyt szybkim ubytku. Po poprawce ostrzeżenie znika.
+  const ubytek = async jest => {
+    await przycisk(page, 'Otwórz plan żywieniowy').click();
+    const okno = page.getByRole('dialog', { name: 'Zalecenia dietetyczne', exact: true });
+    await expect(okno.getByText(/Ubytek masy ok\. 3,9/).filter({ visible: true })).toHaveCount(jest ? 1 : 0);
+    await przycisk(okno, 'Zamknij zalecenia dietetyczne').click();
+    await expect(okno).toBeHidden();
+  };
+  await ubytek(false);
+  await wzrastanie(pomiar('128', '95'));
+  await ubytek(true);
+  await wzrastanie(pomiar('128'));
+  await ubytek(false);
   await plan(page, 'Stabilizacja masy', '1 900');
   await wzrastanie(okno => okno.locator('.vhome-growth-remove').first().click());
   await plan(page, 'Redukcja masy', '1 650');
