@@ -475,9 +475,10 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     O usunięciu z zapisywanej wizyty rozstrzyga lekarz. Poprzednie wizyty bez zmian.
 49. **Punkt leczenia GH z innego urządzenia (29.12.2026, P-GH-PUNKT-DWA-URZADZENIA).** Dawka zmieniona albo punkt
     dodany gdzie indziej nie znika z nowej wizyty bez wiedzy lekarza: wersję wybiera on w oknie przed zapisem.
-    Format zapisu i poprzednie wizyty bez zmian.
+    Format zapisu i poprzednie wizyty bez zmian. Tak samo punkty leczenia otyłości (poza dziennikiem, który ma
+    własne wersje) i bisfosfonianem (P-PUNKTY-LECZENIA-DWA-URZADZENIA).
 
-47. **Odzyskanie pomiarów z wcześniejszej wizyty (23.12.2026).** Właściciel przyjął okno i zasady. Wyjątek od pkt 40:
+51. **Odzyskanie pomiarów z wcześniejszej wizyty (23.12.2026).** Właściciel przyjął okno i zasady. Wyjątek od pkt 40:
     pomiary z tabeli „Wzrastanie” wcześniejszej wizyty tego samego pacjenta i konta PRO mogą trafić do najnowszej
     wizyty osoby dorosłej tylko po decyzji lekarza w oknie „Pomiary z wcześniejszej wizyty”. Pokaż dzień lub wiek,
     wzrost, masę, wiek kostny i wizytę źródłową; pozwól wybrać pojedyncze. Nie zapisuj niczego przy odczycie, otwarciu,

@@ -58,11 +58,12 @@
   <link rel="stylesheet" href="sidebar.css" />
 
   <link href="vilda_chrome.css?v=77" rel="stylesheet">
+  <link href="inter-font.css?v=1" rel="stylesheet" integrity="sha384-fjXVFI3skLQcJfgfmUEJCwXCJzYNB14UCR/HH8do4SxVVRX2T3kSWHdWtzXDZI80">
   <script src="vilda_logger.js?v=2"></script>
 <script src="vilda_html.js?v=5"></script>
 <script src="vilda_persistence_adapter.js?v=51"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-<script src="vilda_session_bridge.js?v=408"></script>
+<script src="vilda_session_bridge.js?v=410"></script>
 <script src="vilda_init.js?v=6"></script>
 <script src="vilda_deps.js?v=98"></script>
 <script>
@@ -98,7 +99,7 @@
   })();
   </script>
 
-  <link href="inline_kontakt_00.css?v=1" rel="stylesheet">
+  <link href="inline_kontakt_00.css?v=2" rel="stylesheet">
 
   <script type="application/ld+json">
   {
@@ -146,7 +147,7 @@
   </script>
 
   <script src="lucide.min.js?v=1" defer></script>
-<script src="vilda_chrome.js?v=503"></script>
+<script src="vilda_chrome.js?v=505"></script>
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
   <script src="vilda_phone_landscape.js?v=3"></script>
 </head>
@@ -157,142 +158,269 @@
   <div class="desktop-layout">
     <aside class="sidebar"></aside>
 
-    <main class="main-content">
-      <div class="container">
-        <div class="contact-shell">
-          <section class="contact-hero">
-            <div class="contact-badges" aria-label="Skrótowe informacje o stronie kontaktowej">
-              <span class="contact-badge">
-                <span class="sidebar-icon" data-lucide="mail"></span>
-                <span>Kontakt</span>
-              </span>
-              <span class="contact-badge">
-                <span class="sidebar-icon" data-lucide="book-open"></span>
-                <span>Waga i wzrost</span>
-              </span>
-              <span class="contact-badge">
-                <span class="sidebar-icon" data-lucide="stethoscope"></span>
-                <span>Vilda Clinic</span>
-              </span>
+    <main class="main-content" id="contact-page" tabindex="-1">
+      <div class="container contact-shell">
+        <nav class="crumb" aria-label="Położenie">
+          <a href="index.html">
+            <span class="ic" aria-hidden="true" data-lucide="layout-grid"></span>
+            Start
+          </a>
+          <span class="ic" aria-hidden="true" data-lucide="chevron-right"></span>
+          <span aria-current="page">Kontakt</span>
+        </nav>
+        <section class="contact-hero" aria-labelledby="main-title">
+          <svg viewBox="0 0 480 306" class="art" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="ctHalo" x2=".95" y2=".88"><stop stop-color="#fff" stop-opacity=".93"/><stop offset="1" stop-color="#73d9cf" stop-opacity=".27"/></linearGradient>
+              <linearGradient id="ctInner" x1=".2" y1="0" x2=".85" y2="1"><stop stop-color="#21b1a7"/><stop offset=".45" stop-color="#007c82"/><stop offset="1" stop-color="#035361"/></linearGradient>
+              <linearGradient id="ctPage" x1="0" x2=".3" y2="1"><stop stop-color="#fff"/><stop offset=".62" stop-color="#f8ffff"/><stop offset="1" stop-color="#b3deda"/></linearGradient>
+              <linearGradient id="ctWing" x1=".04" y1=".15" x2=".7" y2=".8"><stop stop-color="#61dece"/><stop offset=".45" stop-color="#13b6ad"/><stop offset="1" stop-color="#008a8f"/></linearGradient>
+              <linearGradient id="ctWing2" x1=".98" y1=".1" x2=".21" y2=".88"><stop stop-color="#1ad0bc"/><stop offset=".55" stop-color="#05a5a2"/><stop offset="1" stop-color="#00777f"/></linearGradient>
+              <linearGradient id="ctFold" x1=".04" y1=".32" x2=".42" y2="1"><stop stop-color="#52ddc6"/><stop offset=".39" stop-color="#15b7ae"/><stop offset="1" stop-color="#039296"/></linearGradient>
+              <linearGradient id="ctEdge" x1=".5" y1="0" x2=".5" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#7cffdf" stop-opacity=".16"/></linearGradient>
+              <filter id="ctBlur" x="-.7" y="-2" width="2.4" height="6"><feGaussianBlur stdDeviation="11"/></filter>
+              <filter id="ctShadow" x="-.4" y="-.4" width="1.8" height="2"><feDropShadow dx="3" dy="10" stdDeviation="10" flood-color="#006967" flood-opacity=".19"/></filter>
+              <filter id="ctFine" x="-.4" y="-.4" width="1.8" height="2"><feDropShadow dx="1" dy="3" stdDeviation="4" flood-color="#004e5d" flood-opacity=".26"/></filter>
+            </defs>
+            <circle cx="244" cy="151" r="205" stroke="#fff" stroke-opacity=".68" fill="none"/>
+            <circle cx="244" cy="151" r="163" stroke="#fff" stroke-width="1.2" fill="none" stroke-opacity=".83"/>
+            <circle cx="244" cy="151" r="132" fill="url(#ctHalo)" opacity=".8"/>
+            <g fill="#008b8a"><circle cx="88" cy="199" r="4.3" opacity=".55"/><circle cx="347" cy="25" r="3" opacity=".4"/><circle cx="400" cy="195" r="3" opacity=".4"/></g>
+            <path d="M94 75v20M84 85h20M380 217v13m-6.5-6.5h13" stroke="white" opacity=".96" stroke-width="5.8" stroke-linecap="round"/>
+            <path d="M0 193C67 154 84 279 230 225C355 176 427 106 397 92C370 80 350 136 391 126C429 118 417 79 444 64" fill="none" stroke="#51a9a7" stroke-width="1.8" opacity=".72" stroke-dasharray="4.2 6" stroke-linecap="round"/>
+            <ellipse cx="243" cy="271" rx="100" ry="15" opacity=".23" fill="#087d7a" filter="url(#ctBlur)"/>
+            <g transform="rotate(-8 231 167)" filter="url(#ctShadow)">
+              <path d="M127 129Q127 121 136 115L226 48Q240 38 253 48L345 116Q354 122 354 133V238Q354 253 340 253H142Q127 253 127 238Z" fill="url(#ctInner)"/>
+              <path d="M129 124L229 49Q240 41 251 49L352 124" fill="none" stroke="#80e4d8" stroke-width="1.8"/>
+              <g transform="rotate(13 243 143)">
+                <rect x="153" y="65" width="176" height="156" rx="13" fill="url(#ctPage)" stroke="#fff" stroke-width="1.5" filter="url(#ctFine)"/>
+                <image href="logo_znak.webp" width="48" height="48" x="173" y="83"/>
+                <path d="M236 97h68m-68 13h46" stroke-linecap="round" stroke-width="6" stroke="#b3deda"/>
+                <path d="M172 150h32l7-9 10 20 12-36 13 47 11-27 6 5h45" stroke="#0fa7a3" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+              <path d="M126 126Q127 119 133 124L252 204 133 250Q126 246 126 237Z" fill="url(#ctWing)"/>
+              <path d="M355 127Q355 120 349 124L232 202 349 250Q355 246 355 235Z" fill="url(#ctWing2)"/>
+              <path d="M128 123L224 187M353 123L259 187" stroke="#c6ffef" opacity=".7" stroke-width="1.4"/>
+              <path d="M129 248L225 182Q240 171 256 182L352 248Q349 254 339 254H142Q133 254 129 248Z" fill="url(#ctFold)" filter="url(#ctFine)"/>
+              <path d="M129 247L225 181Q240 171 256 181L351 247" stroke="url(#ctEdge)" stroke-width="1.6" fill="none"/>
+            </g>
+            <g transform="translate(397 40) rotate(13 25 25)" filter="url(#ctShadow)">
+              <path d="M0 26L56 1L41 49L25 32L19 44L16 32Z" fill="#fff" stroke="#fff" stroke-linejoin="round" stroke-width="3"/>
+              <path d="M16 32L56 1L24 35L19 44Z" fill="#93d8d1"/>
+              <path d="M19 44L24 33L29 37Z" fill="#60bdb8"/>
+            </g>
+          </svg>
+          <div class="bannertext">
+            <div class="eyebrow">
+              <img alt="" src="logo_znak.webp" width="25" height="25" />
+              <span>Waga i wzrost</span>
             </div>
-            <div class="contact-hero-main">
-              <h2>Skontaktuj się z nami</h2>
-              <p class="hero-lead">
-                Masz pytania dotyczące aplikacji, chcesz zgłosić sugestię lub porozmawiać o współpracy?
-                Napisz do nas w sprawach związanych z funkcjonalnością serwisu, materiałami edukacyjnymi
-                i rozwojem projektu.
-              </p>
-              <div class="contact-actions">
-                <a class="contact-action primary" href="mailto:biuro@vildaclinic.pl">
-                  <span class="sidebar-icon" data-lucide="mail"></span>
-                  <span>Napisz e‑mail</span>
-                </a>
-                <a class="contact-action" href="https://vildaclinic.pl" target="_blank" rel="noopener noreferrer">
-                  <span class="sidebar-icon" data-lucide="globe"></span>
-                  <span>Otwórz stronę Vilda Clinic</span>
-                </a>
-              </div>
+            <h1 id="main-title">
+              Kontakt
+              <em>z zespołem</em>
+            </h1>
+            <div class="email" id="main-address">biuro@vildaclinic.pl</div>
+            <div class="actions">
+              <button type="button" class="primary" data-draft="general">
+                <span class="ic" aria-hidden="true" data-lucide="mail"></span>
+                Napisz e-mail
+              </button>
+              <button type="button" class="outline" data-copy="biuro@vildaclinic.pl">
+                <span class="ic" aria-hidden="true" data-lucide="copy"></span>
+                Kopiuj adres
+              </button>
+            </div>
+            <p class="safety">
+              <span class="ic" aria-hidden="true" data-lucide="shield-check"></span>
+              <span>Nie przesyłaj danych pacjentów, haseł ani kluczy odzyskiwania.</span>
+            </p>
+          </div>
+        </section>
+        <div class="columns">
+          <section aria-labelledby="temat" class="topics">
+            <h2 id="temat">W czym możemy pomóc?</h2>
+            <div class="group">
+              <button type="button" data-draft="tech">
+                <span class="tile"><span class="ic" aria-hidden="true" data-lucide="monitor-cog"></span></span>
+                <span>
+                  <b>Pomoc techniczna</b>
+                  <small>Logowanie, synchronizacja i działanie aplikacji</small>
+                </span>
+                <span class="ic" aria-hidden="true" data-lucide="chevron-right"></span>
+              </button>
+              <button type="button" data-draft="clinic">
+                <span class="tile"><span class="ic" aria-hidden="true" data-lucide="clipboard-plus"></span></span>
+                <span>
+                  <b>Uwagi merytoryczne</b>
+                  <small>Obliczenia, zalecenia i materiały edukacyjne</small>
+                </span>
+                <span class="ic" aria-hidden="true" data-lucide="chevron-right"></span>
+              </button>
+              <button type="button" data-draft="idea">
+                <span class="tile"><span class="ic" aria-hidden="true" data-lucide="lightbulb"></span></span>
+                <span>
+                  <b>Pomysł na rozwój</b>
+                  <small>Nowe narzędzia i usprawnienia w gabinecie</small>
+                </span>
+                <span class="ic" aria-hidden="true" data-lucide="chevron-right"></span>
+              </button>
+              <button type="button" data-draft="partner">
+                <span class="tile"><span class="ic" aria-hidden="true" data-lucide="handshake"></span></span>
+                <span>
+                  <b>Współpraca</b>
+                  <small>Wspólne projekty kliniczne i edukacyjne</small>
+                </span>
+                <span class="ic" aria-hidden="true" data-lucide="chevron-right"></span>
+              </button>
             </div>
           </section>
-
-          <div class="contact-grid">
-            <div class="contact-stack">
-              <section class="contact-panel">
-                <div class="contact-section-heading">
-                  <span class="sidebar-icon" data-lucide="message-square"></span>
-                  <h3>Dane kontaktowe</h3>
+          <div class="secondary">
+            <section aria-labelledby="inne" class="other">
+              <h2 id="inne">Inne sprawy</h2>
+              <div class="group">
+                <details name="sprawy" id="ochrona">
+                  <summary>
+                    <span class="ic" aria-hidden="true" data-lucide="file-lock-2"></span>
+                    <span>Ochrona danych osobowych</span>
+                    <span class="ic" aria-hidden="true" data-lucide="chevron-down"></span>
+                  </summary>
+                  <div class="inside">
+                    <p>Masz pytanie o przetwarzanie danych lub swoje prawa? Skontaktuj się z inspektorem ochrony danych.</p>
+                    <strong>Piotr Szymański</strong>
+                    <div class="mailrow">
+                      <span id="iod-address">szymanski@stlegal.pl</span>
+                      <button type="button" aria-label="Kopiuj adres inspektora" data-copy="szymanski@stlegal.pl">
+                        <span class="ic" aria-hidden="true" data-lucide="copy"></span>
+                      </button>
+                    </div>
+                    <p class="tel">
+                      tel.
+                      <a href="tel:+48696457149">+48 696 457 149</a>
+                    </p>
+                    <button type="button" class="text-btn" data-draft="privacy">
+                      <span class="ic" aria-hidden="true" data-lucide="mail"></span>
+                      Napisz do inspektora
+                      <span class="ic" aria-hidden="true" data-lucide="arrow-right"></span>
+                    </button>
+                  </div>
+                </details>
+                <details name="sprawy" id="bezpieczenstwo">
+                  <summary>
+                    <span class="ic" aria-hidden="true" data-lucide="shield-check"></span>
+                    <span>Bezpieczeństwo aplikacji</span>
+                    <span class="ic" aria-hidden="true" data-lucide="chevron-down"></span>
+                  </summary>
+                  <div class="inside">
+                    <p>
+                      Jeśli podejrzewasz lukę w zabezpieczeniach, zgłoś ją prywatnie. Podaj wersję aplikacji, miejsce wystąpienia i
+                      możliwe skutki. Użyj wyłącznie fikcyjnych danych.
+                    </p>
+                    <button type="button" class="text-btn" data-draft="security">
+                      <span class="ic" aria-hidden="true" data-lucide="mail"></span>
+                      Zgłoś problem z bezpieczeństwem
+                      <span class="ic" aria-hidden="true" data-lucide="arrow-right"></span>
+                    </button>
+                  </div>
+                </details>
+                <details name="sprawy" id="reklamacje">
+                  <summary>
+                    <span class="ic" aria-hidden="true" data-lucide="file-text"></span>
+                    <span>Reklamacje i rozliczenia</span>
+                    <span class="ic" aria-hidden="true" data-lucide="chevron-down"></span>
+                  </summary>
+                  <div class="inside">
+                    <p>Reklamacje i pytania o rozliczenia za Vilda PRO kieruj do Vilda Clinic sp. z o.o.</p>
+                    <div class="mailrow">
+                      <span id="operator-address">kontakt@vildaclinic.pl</span>
+                      <button type="button" aria-label="Kopiuj adres operatora" data-copy="kontakt@vildaclinic.pl">
+                        <span class="ic" aria-hidden="true" data-lucide="copy"></span>
+                      </button>
+                    </div>
+                    <button type="button" class="text-btn" data-draft="formal">
+                      <span class="ic" aria-hidden="true" data-lucide="mail"></span>
+                      Napisz do Vilda Clinic
+                      <span class="ic" aria-hidden="true" data-lucide="arrow-right"></span>
+                    </button>
+                  </div>
+                </details>
+              </div>
+            </section>
+            <section class="people group" aria-label="Osoby i organizacja">
+              <div class="person">
+                <img src="IMG_8041.JPG" width="66" height="66" alt="" />
+                <div>
+                  <small>Konsultacja merytoryczna</small>
+                  <strong>dr n. med. Maciej Flader</strong>
                 </div>
-                <div class="contact-methods">
-                  <a class="contact-method" href="mailto:biuro@vildaclinic.pl">
-                    <span class="contact-method-head">
-                      <span class="sidebar-icon" data-lucide="mail"></span>
-                      <span>E‑mail</span>
-                    </span>
-                    <span class="contact-method-value">biuro@vildaclinic.pl</span>
-                  </a>
-                  <a class="contact-method" href="https://vildaclinic.pl" target="_blank" rel="noopener noreferrer">
-                    <span class="contact-method-head">
-                      <span class="sidebar-icon" data-lucide="globe"></span>
-                      <span>Strona internetowa</span>
-                    </span>
-                    <span class="contact-method-value">vildaclinic.pl</span>
-                  </a>
+              </div>
+              <div class="operator">
+                <div>
+                  <small>Operator aplikacji</small>
+                  <strong>Vilda Clinic sp. z o.o.</strong>
                 </div>
-              </section>
-
-              <section class="contact-panel">
-                <div class="contact-section-heading">
-                  <span class="sidebar-icon" data-lucide="briefcase"></span>
-                  <h3>W czym możemy pomóc</h3>
-                </div>
-                <div class="contact-topic-grid">
-                  <article class="contact-topic-card">
-                    <h4>
-                      <span class="sidebar-icon" data-lucide="message-square"></span>
-                      <span>Pytania o aplikację</span>
-                    </h4>
-                    <p>Uwagi do działania modułów, sugestie rozwoju oraz informacje o tym, jak korzystać z serwisu w praktyce.</p>
-                  </article>
-                  <article class="contact-topic-card">
-                    <h4>
-                      <span class="sidebar-icon" data-lucide="briefcase"></span>
-                      <span>Współpraca</span>
-                    </h4>
-                    <p>Wiadomości dotyczące wspólnych projektów edukacyjnych, treści medycznych i rozwoju aplikacji.</p>
-                  </article>
-                  <article class="contact-topic-card">
-                    <h4>
-                      <span class="sidebar-icon" data-lucide="book-open"></span>
-                      <span>Materiały edukacyjne</span>
-                    </h4>
-                    <p>Pytania odnoszące się do filmów, prezentacji i informacji publikowanych w sekcji edukacyjnej.</p>
-                  </article>
-                </div>
-              </section>
-
-              <section class="contact-panel">
-                <div class="contact-section-heading">
-                  <span class="sidebar-icon" data-lucide="file-text"></span>
-                  <h3>Wskazówki dotyczące korespondencji</h3>
-                </div>
-                <ol class="contact-steps">
-                  <li>Podaj krótki temat wiadomości i opisz, czego dotyczy sprawa.</li>
-                  <li>Jeżeli zgłaszasz problem techniczny, dopisz nazwę modułu albo adres podstrony.</li>
-                  <li>Jeżeli wiadomość dotyczy współpracy, wskaż zakres i preferowaną formę kontaktu zwrotnego.</li>
-                </ol>
-              </section>
-            </div>
-
-            <aside class="contact-side-stack">
-              <section class="contact-profile-card">
-                <figure class="contact-portrait">
-                  <img src="IMG_8041.JPG" alt="Portret lekarza w białym fartuchu związany z projektem Waga i wzrost" />
-                </figure>
-                <p class="contact-kicker">
-                  <span class="sidebar-icon" data-lucide="stethoscope"></span>
-                  <span>Projekt i konsultacja merytoryczna</span>
-                </p>
-                <h3>Waga i wzrost</h3>
-                <p>
-                  Aplikacja jest rozwijana przez <strong>Vilda Clinic sp. z o.o.</strong> i wspierana
-                  merytorycznie przez <strong>dr n. med. Macieja Fladera</strong>.
-                </p>
-                <ul class="contact-meta">
-                  <li>
-                    <span>Administrator serwisu</span>
-                    <strong>Vilda Clinic sp. z o.o.</strong>
-                  </li>
-                  <li>
-                    <span>Konsultacja merytoryczna</span>
-                    <strong>dr n. med. Maciej Flader</strong>
-                  </li>
-                </ul>
-              </section>
-
-
-            </aside>
+                <a href="https://vildaclinic.pl/" target="_blank" rel="noopener noreferrer">
+                  vildaclinic.pl
+                  <span class="ic" aria-hidden="true" data-lucide="arrow-up-right"></span>
+                </a>
+              </div>
+            </section>
           </div>
         </div>
+        <dialog id="draft" aria-labelledby="draft-title">
+          <div class="shell">
+            <div class="dialogtop">
+              <span class="tile"><span class="ic" aria-hidden="true" data-lucide="mail"></span></span>
+              <button type="button" class="x" aria-label="Zamknij" data-close>
+                <span class="ic" aria-hidden="true" data-lucide="x"></span>
+              </button>
+            </div>
+            <div class="kicker">Podgląd wiadomości</div>
+            <h2 id="draft-title"></h2>
+            <div class="message">
+              <div class="recipient">
+                <span>Do</span>
+                <strong id="recipient"></strong>
+                <button type="button" class="smallcopy" aria-label="Kopiuj adres odbiorcy" data-copy="">
+                  <span class="ic" aria-hidden="true" data-lucide="copy"></span>
+                </button>
+              </div>
+              <div class="subjectline">
+                <span>Temat</span>
+                <strong id="subject"></strong>
+                <button type="button" class="smallcopy" aria-label="Kopiuj temat" data-copy="">
+                  <span class="ic" aria-hidden="true" data-lucide="copy"></span>
+                </button>
+              </div>
+            </div>
+            <h3>Co warto napisać?</h3>
+            <p id="advice"></p>
+            <div class="warn">
+              <span class="ic" aria-hidden="true" data-lucide="shield-check"></span>
+              <span>
+                Nie podawaj danych pacjentów, haseł ani kluczy odzyskiwania. Nie załączaj kartotek ani zrzutów ekranu z danymi.
+              </span>
+            </div>
+            <p class="note">Wiadomość napiszesz i wyślesz w swoim programie pocztowym.</p>
+            <a class="primary wide" href="mailto:biuro@vildaclinic.pl">
+              <span class="ic" aria-hidden="true" data-lucide="mail"></span>
+              Otwórz pocztę
+            </a>
+            <div id="modal-status" role="status" class="contact-status" hidden></div>
+          </div>
+        </dialog>
+        <dialog id="manual" aria-label="Kopiowanie ręczne">
+          <div class="shell">
+            <div class="dialogtop">
+              <h2>Skopiuj zaznaczony tekst</h2>
+              <button type="button" class="x" data-close aria-label="Zamknij">
+                <span class="ic" aria-hidden="true" data-lucide="x"></span>
+              </button>
+            </div>
+            <input id="copytext" autocomplete="off" aria-label="Tekst do skopiowania" readonly />
+            <button type="button" data-close class="outline wide">Zamknij</button>
+          </div>
+        </dialog>
+        <div id="contact-status" role="status" class="contact-status" hidden></div>
       </div>
     </main>
 
@@ -330,6 +458,7 @@
       document.body.classList.remove('js-loading');
     });
   </script>
+  <script src="kontakt.js?v=1" defer></script>
   <script src="ios26-ui.js?v=56" defer></script>
 </body>
 </html>

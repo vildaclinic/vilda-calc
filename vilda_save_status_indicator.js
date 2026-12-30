@@ -788,6 +788,19 @@ function statusMeasurementKey(row){
   if(months===null){var years=statusNumber(row.ageYears);if(years!==null)months=Math.round(years*12)}
   return months!==null&&height!==null&&weight!==null?JSON.stringify([months,height,weight]):null;
 }
+// P-GH-PUNKT-DWA-URZADZENIA: the form adds an exact copy of each GH point to the intake table by itself, so after accepting a point
+// from the record only the form has it. The points are compared in full on their own; a copy with any other content stays.
+function statusGhPointCopy(row,key,points){
+  if(row.ghId==null||!Array.isArray(points))return false;
+  var own=points.filter(function(point){return point&&String(point.id)===String(row.ghId)});
+  if(own.length!==1)return false;
+  var point=own[0],years=statusNumber(point.ageYears),months=statusNumber(point.ageMonths);
+  return statusMeasurementKey({ageMonths:Math.round((years||0)*12+(months||0)),height:point.height,weight:point.weight})===key&&
+    Object.keys(row).every(function(field){
+      return ["ageMonths","ageYears","months","height","weight","ghId","ghSync"].includes(field)||
+        field==="uid"&&row.uid===point.measurementUid||field==="dateISO"&&row.dateISO===point.dateISO;
+    });
+}
 function normalizeStatusInputs(value){
   var core=value&&value.core,intake=core&&core.intake;
   if(!intake||typeof intake!=="object")return;
@@ -815,6 +828,7 @@ function normalizeStatusInputs(value){
   }
   intake.history=intake.history.filter(function(row){
     var key=statusMeasurementKey(row);
+    if(key!==null&&statusGhPointCopy(row,key,core.ghTherapyPoints))return false;
     if(key===null||!mirrors.has(key))return true;
     // Dodatkowa treść wiersza pozostaje informacją do zapisania.
     return Object.keys(row).some(function(field){return ["ageMonths","ageYears","months","height","weight"].indexOf(field)===-1});
