@@ -59,7 +59,7 @@ describe('Ręczne kopie reguły siatki zniknęły z konsumentów rdzenia', () =>
     expect(zrodlo('vilda_summary_cards.js')).not.toContain('_=calcPercentileStatsPal(t,o,n,"HT")');
     // P-WIEK-POMIARU-3 (decyzja właściciela 2026-10-14): masa na Palczewskiej także poniżej 3 lat przy OLAF
     // (jak granice tego wiersza i formularz); wzrost nadal przez rdzeń (C!=="HT").
-    expect(zrodlo('vilda_patient_summary_copy.js')).toContain('if(C!=="HT"&&(n==="PALCZEWSKA"||n==="OLAF"&&o<De)&&r("calcPercentileStatsPal"))');
+    expect(zrodlo('vilda_patient_summary_copy.js')).toContain('if(pop!=="DS"&&C!=="HT"&&(n==="PALCZEWSKA"||n==="OLAF"&&o<De)&&r("calcPercentileStatsPal"))');
     expect(zrodlo('custom-fixes.js')).toContain('if(m&&f!=="HT"&&typeof calcPercentileStatsPal');
   });
 
@@ -74,7 +74,7 @@ describe('Ręczne kopie reguły siatki zniknęły z konsumentów rdzenia', () =>
 describe('Granice 3./97. centyla i normy dorosłych przez odwrotność silnika', () => {
   it('epikryza (q), schowek (x), przygotowanie wyników (h3/h97) i raport pytają wartoscDlaSds dla wzrostu', () => {
     expect(zrodlo('vilda_epicrisis_ui.js')).toContain('wartoscDlaSds({sds:de,plec:n,wiekMies:t,zrodlo:A})');
-    expect(zrodlo('vilda_patient_summary_copy.js')).toContain('wartoscDlaSds({sds:C===3?Oe:ke,plec:f,wiekMies:o*12,zrodlo:t.bmiSource})');
+    expect(zrodlo('vilda_patient_summary_copy.js')).toContain('wartoscDlaSds({sds:C===3?Oe:ke,plec:f,wiekMies:o*12,zrodlo:t.bmiSource,populacja:pop})');
     expect(zrodlo('vilda_update_prep.js')).toContain('Ts.wartoscDlaSds({sds:Z3,plec:t.sex,wiekMies:t.age*12,zrodlo:t.source})');
     expect(zrodlo('vilda_patient_report.js')).toContain('wq=Ts.wartoscDlaSds({sds:Ts.sdsZCentyla(Math.min(99.9,Math.max(.1,a))),plec:t,wiekMies:i*12,zrodlo:r})');
   });
