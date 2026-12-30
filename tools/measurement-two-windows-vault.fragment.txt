@@ -41,7 +41,9 @@ function MeasurementUnanswered(items) {
   return items.filter(item => {
     if (!item[MeasurementOpened]) return true;
     const {was, head} = item[MeasurementOpened], form = item.wZapisie;
-    if ((!was.uid || was.uid !== head.uid) && [was, form].every(row => MeasurementDifferences(head, row).length)) {
+    // A day only added there to a measurement left here with its size, age and day replaces nothing.
+    const dayAdded = !MeasurementRowDay(was) && !MeasurementDifferences(form, was).length && String(MeasurementDifferences(head, was)) === 'day';
+    if (!dayAdded && (!was.uid || was.uid !== head.uid) && [was, form].every(row => MeasurementDifferences(head, row).length)) {
       Object.assign(item, {rodzaj:'dodany', pomiar:head.uid && head.uid === form.uid ? MeasurementOwnUid(head) : head});
       return true;
     }
@@ -51,6 +53,7 @@ function MeasurementUnanswered(items) {
     const dated = own.includes('day') && MeasurementRowDay(row) !== MeasurementRowDay(form);
     if (dated) row.dateISO = form.dateISO;
     if (dated || own.includes('age')) Object.assign(row, {ageMonths:form.ageMonths, ageYears:form.ageYears});
+    if (BbaLata(form) !== BbaLata(was)) row.boneAgeYears = BbaLata(form);
     item.pomiar = row;
     return MeasurementDifferences(row, form).length > 0 || BbaLata(row) !== BbaLata(form) || MeasurementComment(row) !== MeasurementComment(form);
   });
@@ -184,6 +187,14 @@ function MeasurementOtherChange(head, base, form, since, single, same, twice) {
   // A day added to an undated measurement replaces nothing. With the age changed here it can contradict that age.
   return {row, ask:undone.some(key => key !== 'day') || age === null || age !== tn(form) || !!day(form) || !!day(base)};
 }
+// The bone age is one more value of the measurement: corrected here and, differently, in the record. A record that may be
+// older than the form proves no correction, and in another visit a missing bone age does not show that somebody deleted it
+// (BbaPewnosc). Without a shared identifier or day, a row with another size can be another measurement: as before.
+function MeasurementStudyBoth(head, base, form, certainty, since) {
+  const there = BbaLata(head), here = BbaLata(form), was = BbaLata(base), day = MeasurementRowDay;
+  const one = !!base.uid && base.uid === head.uid || Bb4(head, base) || !!day(base) && day(head) === day(base);
+  return one && there !== was && here !== was && there !== here && (certainty === 2 || (certainty === 1 || since) && there !== null);
+}
 // What the save does with the row `head` of the record: null (nothing), `added` (the row comes as it is)
 // or `item` for the question. A `quiet` one needs no question.
 function MeasurementQuestion(head, z, F, {payload, alone, rows, opened, submitted, since, certainty}) {
@@ -192,7 +203,7 @@ function MeasurementQuestion(head, z, F, {payload, alone, rows, opened, submitte
   ({z, F} = versions);
   const single = alone || !!versions.single, same = !!z && MeasurementCertain(z, head, F, opened, rows, submitted);
   const proved = since || !!z && !MeasurementOwnUid(z).uid && !!MeasurementOwnUid(head).uid;
-  const change = z ? MeasurementOtherChange(head, z, F, proved, single, same, since) : null, bone = single && BbaInny(head, F, z, certainty);
+  const change = z ? MeasurementOtherChange(head, z, F, proved, single, same, since) : null, bone = single && (BbaInny(head, F, z, certainty) || same && MeasurementStudyBoth(head, z, F, certainty, since));
   const pomiar = single ? BbaZ(change ? change.row : F, bone || change?.whole ? head : F) : head;
   if (versions.former && MeasurementLosing(head, z, pomiar, proved)) return {added:true};
   if (!change && !bone) return null;

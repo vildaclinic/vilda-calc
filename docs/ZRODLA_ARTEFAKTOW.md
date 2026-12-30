@@ -50,7 +50,7 @@ a Free idzie dawnym, niezmienionym kodem pod nim. Osobnego kodu dla Free nie ma.
 Czytelnym źródłem jest `tools/measurement-two-windows-vault.fragment.txt`: `MeasurementVersions`
 wskazuje trzy wersje pomiaru (rekord, wczytana, formularz), a `MeasurementCertain` mówi, czy to na
 pewno jeden pomiar. `MeasurementUnanswered` pilnuje wartości lekarza, gdy okno nie dało odpowiedzi: bez wspólnego
-identyfikatora zostawia oba pomiary.
+identyfikatora zostawia oba pomiary. `MeasurementStudyBoth` rozpoznaje wiek kostny poprawiony inaczej w obu oknach (30.12.2026).
 Fragment używa funkcji warstwy P-BRAMA-WIEK-DZIEN i żadnej nie zmienia. Podstawienia w `Bb6`
 i `MeasurementStudyAccept` (badanie idzie za wierszem, który okno nazwało) są zapisane wprost
 w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same

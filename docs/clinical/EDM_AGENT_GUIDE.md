@@ -462,8 +462,9 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     o wiek policzony na nowo z daty urodzenia, o punkt GH ani o samą kopię
     w „Szacowanym spożyciu energii”. Poprzednia wartość zostaje w historii
     wersji. Zapis bez widocznego formularza działa według pkt 42. Wiek kostny
-    poprawiony inaczej w obu oknach to osobna, następna zmiana. O pomiarze usuniętym
-    w drugim oknie mówi pkt 48.
+    poprawiony inaczej w obu oknach działa tak samo (30.12.2026). Sam jego brak
+    w innej wizycie nie dowodzi, że ktoś go usunął: wtedy nie pytaj. O pomiarze
+    usuniętym w drugim oknie mówi pkt 48.
     **Free bez zmian** (decyzja właściciela z 2026-12-28: „na koncie free nie
     będzie żadnej synchronizacji ani żadnej ochrony niczego”): nie dokładaj tam
     pytań z tego punktu ani nie usuwaj tego, co Free miało wcześniej.
