@@ -1028,7 +1028,7 @@
     oznaczBisfosfoniany(false);
     dokonczona = null;
     ocenySprzedZmiany.clear();
-    skonczPoprawkeWieku();
+    skonczPoprawkeWieku(true);
     var wejscie = pole(ID.dob);
     if (wejscie) pokazInformacje(null);
     if (!wejscie) return;
@@ -1735,10 +1735,21 @@
     try { return w.sessionStorage.getItem(KLUCZ_POPRAWKI_WIEKU); } catch (_) { return null; }
   }
 
-  function skonczPoprawkeWieku() {
+  function skonczPoprawkeWieku(koniecWizyty) {
     poprawkaWieku = null;
+    // DocPro nie dostaje zdarzenia o zakończeniu wizyty ani o wczytaniu innej, więc Start zdejmuje komunikat także tam.
+    Array.from(w.parent && w.parent !== w ? w.parent.frames : []).forEach(function (ramka) {
+      try { if (ramka !== w) ramka.VildaDobAge?.endAgeCorrection?.(!!koniecWizyty && !!pole('intakeMeasurements')); } catch (_) { /* ramka spoza aplikacji */ }
+    });
     if (poprawkaWSesji() === null) return;
     try { w.sessionStorage.removeItem(KLUCZ_POPRAWKI_WIEKU); } catch (e) { zgloc('poprawka-wieku', e); }
+  }
+
+  /* Poprawka skończyła się w drugim oknie. Koniec wizyty zdejmuje każdy komunikat, bo wszystkie dotyczą tamtej wizyty. */
+  function zdejmijPoprawkeWieku(koniecWizyty) {
+    if (!poprawkaWieku && !koniecWizyty) return;
+    poprawkaWieku = null;
+    pokazInformacje(null);
   }
 
   /* Po odtworzeniu sesji: ta sama wizyta w drugim oknie, po powrocie na Start albo po F5. */
@@ -2152,7 +2163,8 @@
     });
     ['vilda:main-session-restored', 'vilda:initial-main-session-restore-settled', 'vilda:persist-restored'].forEach(function (nazwa) {
       d.addEventListener(nazwa, function () {
-        if (w.setTimeout && poprawkaWSesji() !== null) w.setTimeout(function () { wznowPoprawkeWieku(0); }, 0);
+        if (poprawkaWSesji() === null) zdejmijPoprawkeWieku(false);
+        else if (w.setTimeout) w.setTimeout(function () { wznowPoprawkeWieku(0); }, 0);
         if (w.setTimeout && (rozpoczetaZmiana() || wstrzymaneBisfosfoniany() || ostatniaInformacja && ostatniaInformacja.punktyBisfosfonianow)) {
           w.setTimeout(function () { dokonczZmianeDaty(0); dokonczBisfosfoniany(0); }, 0);
         }
@@ -2169,7 +2181,7 @@
       dataPomiarow = undefined;
       ocenySprzedZmiany.clear();
       pokazInformacje(null);
-      if (!(e.detail && e.detail.source === 'save')) return skonczPoprawkeWieku();
+      if (!(e.detail && e.detail.source === 'save')) return skonczPoprawkeWieku(true);
       // Zapis tej samej wizyty (także z okna punktu GH) nie kończy poprawki. Zakończenie wczytuje wizytę od nowa i ją kończy.
       poprawkaWieku = null;
       if (w.setTimeout && poprawkaWSesji() !== null) w.setTimeout(function () { wznowPoprawkeWieku(0); }, 0);
@@ -2226,6 +2238,7 @@
     visitUnderBirthDate: visitUnderBirthDate,
     ageOnDay: function (dobISO, dzien) { var x = wiekWDniu(dobISO, dzien); return x && !x.przedUrodzeniem ? x.totalMonths : null; },
     showMeasurementNotice: pokazInformacje,
+    endAgeCorrection: zdejmijPoprawkeWieku,
     clear: clear,
     clearAll: odblokujPoWyczyszczeniuPacjenta,
     readISO: readISO,

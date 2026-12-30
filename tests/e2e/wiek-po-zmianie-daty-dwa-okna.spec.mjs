@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { finishDocProVisit, openPatientOverview, openVisitAnalysis, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { analysis, fill, openEdit, openTreatment, point, quiet } from '../support/gh-punkty-karta-r3.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
@@ -49,7 +49,7 @@ async function zakoncz(f, id) {
   await f.getByRole('button', { name: 'Zakończ wizytę', exact: true }).filter({ visible: true }).first().click();
   await expect.poll(() => stanWizyty(f, id), { timeout: 60_000 }).toBe('browse');
 }
-const uwaga = f => f.locator('[data-dob-measurements="check"]');
+const uwaga = f => f.locator('[data-dob-measurements="check"]'), info = f => f.locator('[data-dob-measurements="info"]');
 
 for (const [opis, leczenie, f5] of [['zwykła', false, false], ['z punktami leczenia i oceną pokwitania', true, false], ['z F5 w trakcie wpisu', true, true]]) {
   test(`Start 2014, DocPro 2013, zakończenie na Starcie: ${opis}`, async ({ page }) => {
@@ -246,6 +246,17 @@ test('ręczna poprawka wieku: pomiar, punkt GH i oceny pokwitania mają własne 
 });
 
 // Prośba obiecuje, że ocenę z dniem przeliczy nowa wizyta po dodaniu daty do kartoteki. Pacjent ma jedną wizytę.
+// „Edytuj pacjenta”: data urodzenia dodana do kartoteki.
+async function dodajDate(f) {
+  await f.getByRole('button', { name: 'Opcje', exact: true }).filter({ visible: true }).first().click();
+  await f.getByRole('button', { name: 'Edytuj pacjenta', exact: true }).filter({ visible: true }).first().click();
+  const data = f.getByPlaceholder('DD-MM-RRRR (opcjonalnie)');
+  await data.fill('15-06-2014');
+  await data.press('Tab');
+  await f.getByRole('button', { name: 'Zapisz zmiany' }).filter({ visible: true }).last().click();
+  await expect(data).toBeHidden({ timeout: 30_000 });
+}
+
 test('ocenę pokwitania z dniem przelicza nowa wizyta po dodaniu daty w kartotece, a ocena bez dnia zostaje', async ({ page }) => {
   const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true }, { a: osoba(POKWITANIE), b: fictionalPatient({ firstName: 'Beata' }) });
   const osie = () => f.evaluate(() => { const o = window.VildaPubertyAssessmentState.capture().raw.observations; return [o.G.stage, o.G.ageMonths, o.P.stage, o.P.ageMonths]; });
@@ -257,13 +268,7 @@ test('ocenę pokwitania z dniem przelicza nowa wizyta po dodaniu daty w kartotec
   const zapisane = await wizyty(f, ids.a);
   expect(zapisane).toHaveLength(1);
 
-  await f.getByRole('button', { name: 'Opcje', exact: true }).filter({ visible: true }).first().click();
-  await f.getByRole('button', { name: 'Edytuj pacjenta', exact: true }).filter({ visible: true }).first().click();
-  const data = f.getByPlaceholder('DD-MM-RRRR (opcjonalnie)');
-  await data.fill('15-06-2014');
-  await data.press('Tab');
-  await f.getByRole('button', { name: 'Zapisz zmiany' }).filter({ visible: true }).last().click();
-  await expect(data).toBeHidden({ timeout: 30_000 });
+  await dodajDate(f);
   await openVisitAnalysis(f, 'new');
   await expect.poll(osie).toEqual([2, 132, 1, 118]);
   expect(await wizyty(f, ids.a)).toEqual(zapisane); // zapisana wizyta bez zmian
@@ -303,6 +308,95 @@ test('ręczna poprawka wieku: prośby o punkty otyłości i bisfosfonianów gasn
   await start.waitForTimeout(1500);
   await expect(uwaga(start)).toHaveText('');
   expect(await start.evaluate(() => sessionStorage.getItem('vildaDobPoprawkaWiekuV1'))).toBeNull();
+  await bezKomunikatuWDocPro(page, start, ids.a);
+});
+
+// DocPro po zakończeniu: od razu, po powrocie do niego i w nowej wizycie.
+async function bezKomunikatuWDocPro(page, start, id, naStarcie = '') {
+  const docpro = await shellFrame(page, 'DocPro'), czysto = async () => {
+    await docpro.waitForTimeout(2500);
+    await expect(uwaga(docpro)).toHaveText('');
+    await expect(info(docpro)).toHaveText('');
+  };
+  await czysto();
+  await naStart(page);
+  await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').click();
+  await expect(docpro.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'browse', { timeout: 60_000 });
+  await czysto();
+  await naStart(page);
+  await openPatientOverview(start, id);
+  if (naStarcie) await dodajDate(start);
+  await openVisitAnalysis(start, 'new');
+  if (naStarcie) await expect(info(start)).toContainText(naStarcie);
+  await otworzDocPro(page);
+  await czysto();
+  await naStart(page);
+  if (naStarcie) await expect(info(start)).toContainText(naStarcie); // prawdziwy komunikat nowej wizyty zostaje
+}
+
+for (const gdzie of ['DocPro', 'Start']) {
+  test(`ręczna poprawka wieku: prośba w DocPro trwa przez F5 i zapis, a gaśnie po zakończeniu (${gdzie}) i w nowej wizycie`, async ({ page }) => {
+    const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, { a: osoba({ measuredAtISO: undefined }), b: fictionalPatient({ firstName: 'Beata' }) });
+    await wyczyscDate(frame, ids.a);
+    await wpisz(frame, { age: '11', ageMonths: '6' });
+    await otworzDocPro(page);
+    await page.reload();
+    const docpro = await shellFrame(page, 'DocPro');
+    await readyForPatient(docpro);
+    await expect(uwaga(docpro)).toHaveText(HISTORIA);
+    await naStart(page);
+    const start = await shellFrame(page, 'Start');
+    await readyForPatient(start);
+    await expect(uwaga(start)).toHaveText(HISTORIA);
+    await otworzDocPro(page);
+    expect(await docpro.evaluate(async () => (await window.VildaDataImportExport.saveUserDataWithReceipt({ source: 'e2e' })).saved)).toBe(true);
+    await docpro.waitForTimeout(3000);
+    await expect(uwaga(docpro)).toHaveText(HISTORIA);
+    if (gdzie === 'DocPro') {
+      await finishDocProVisit(docpro);
+      await expect.poll(() => stanWizyty(start, ids.a), { timeout: 60_000 }).toBe('browse');
+    } else {
+      await naStart(page);
+      await zakoncz(start, ids.a);
+    }
+    await bezKomunikatuWDocPro(page, start, ids.a, 'przeliczono według daty urodzenia 15-06-2014.');
+  });
+}
+
+for (const [opis, user, pokazany] of [['pierwotna prośba', { measuredAtISO: undefined }, f => expect(uwaga(f)).toHaveText(PROSBA)],
+  ['informacja o przeliczeniu', {}, f => expect(info(f)).toContainText('Liczba pomiarów: ')]]) {
+  test(`zakończenie na Starcie bez wcześniejszego zapisu gasi w DocPro także: ${opis}`, async ({ page }) => {
+    const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, { a: osoba(user), b: fictionalPatient({ firstName: 'Beata' }) });
+    await openPatientOverview(start, ids.a);
+    await openVisitAnalysis(start, 'restore');
+    const docpro = await otworzDocPro(page);
+    await wpisz(docpro, { dobInput: '15-06-2014' });
+    await pokazany(docpro);
+    await naStart(page);
+    await otworzDocPro(page);
+    await docpro.waitForTimeout(1500);
+    await pokazany(docpro); // w trwającej wizycie zostaje
+    await naStart(page);
+    await zakoncz(start, ids.a);
+    await bezKomunikatuWDocPro(page, start, ids.a);
+  });
+}
+
+test('ręczna poprawka wieku: data wpisana potem na Starcie gasi prośbę w DocPro', async ({ page }) => {
+  const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, { a: osoba({ measuredAtISO: undefined }), b: fictionalPatient({ firstName: 'Beata' }) });
+  await wyczyscDate(start, ids.a);
+  await wpisz(start, { age: '11', ageMonths: '6' });
+  const docpro = await otworzDocPro(page);
+  await expect(uwaga(docpro)).toHaveText(HISTORIA);
+  await naStart(page);
+  await openPatientOverview(start, ids.a); // otwarta wizyta zostaje
+  await showResumedVisitAnalysis(start);
+  await expect(uwaga(start)).toHaveText(HISTORIA);
+  await wpisz(start, { dobInput: '15-06-2014' });
+  await expect(uwaga(start)).toHaveText(PROSBA);
+  await otworzDocPro(page);
+  await docpro.waitForTimeout(1500);
+  await expect(uwaga(docpro)).not.toContainText('Zmieniono tylko wiek');
 });
 
 test('ręczna poprawka wieku bez dawnych pomiarów: prośba o ocenę pokwitania z dniem zostaje po F5 i nie blokuje zapisu', async ({ page }) => {
