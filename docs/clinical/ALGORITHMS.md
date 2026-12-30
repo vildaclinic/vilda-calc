@@ -16227,7 +16227,8 @@ wymiarów:
   rekord po wczytaniu danych” pyta i podaje obie wartości („wiek kostny
   9,5 l.”, „bez wieku kostnego”). „Przyjmij dane z bazy” bierze tylko to, co
   zmieniono gdzie indziej. Własna zmiana wzrostu albo masy zostaje;
-- lekarz zmienił go w formularzu: jego wartość wygrywa bez pytania (K3);
+- lekarz zmienił go w formularzu: jego wartość wygrywa bez pytania (K3). W PRO, gdy gdzie indziej
+  zapisano inną, okno od 30.12.2026 pyta (P-BRAMA-DWA-OKNA, „Wiek kostny w obu oknach”);
 - pytania nie ma, gdy wartości są równe po odczycie („9,5”, „9.50” i 9,5),
   a także gdy różnią się tylko sposobem zapisu braku (puste pole, `null`,
   wartość spoza zakresu od 0 do 20 lat);
@@ -20884,7 +20885,7 @@ a po przyjęciu danych z bazy zostawały dwa pomiary z jednego dnia.
 
 **Decyzja (właściciel, 2026-12-24).** Okno pyta, którą wartość zostawić, i pokazuje wynik po każdym przycisku.
 „Przyjmij dane z bazy” bierze tylko wartość zmienioną w drugim oknie, a pozostałe poprawki lekarza zostają. Wiek kostny
-poprawiony inaczej w obu oknach to osobna, następna zmiana.
+poprawiony inaczej w obu oknach działa tak samo (dodane 30.12.2026, opis w „Wiek kostny w obu oknach” niżej).
 
 **Tylko PRO (decyzja właściciela, 2026-12-28).** „Na koncie free nie będzie żadnej synchronizacji ani żadnej ochrony
 niczego.” Konto Free działa więc jak przed tą regułą: te same pytania bramy P14 i ten sam zapis (P-BRAMA-WIEK-DZIEN
@@ -20902,6 +20903,23 @@ zmienił. Okno pyta, gdy zagrożona jest co najmniej jedna wartość.
 - Komentarz, wiek kostny i kopia w „Szacowanym spożyciu energii” idą za pomiarem jak w P-BRAMA-WIEK-DZIEN.
 - „Edytuj” w Karcie wymaga dnia. Poprawka masy pomiaru bez dnia zmienia więc gdzie indziej masę i dopisuje dzień.
   „Przyjmij dane z bazy” bierze jedno i drugie, a „Zapisz to, co w formularzu” zostawia pomiar bez dnia.
+
+**Wiek kostny w obu oknach (30.12.2026).** Wczytany wiek kostny zmieniono tutaj, a gdzie indziej zapisano inny. Dotąd
+zostawała wartość z formularza, bez słowa. Teraz okno pyta, tak jak o wzrost i masę. Pyta także wtedy, gdy wartości
+wcześniej nie było i w każdym oknie wpisano inną, albo gdy w jednym z nich ją usunięto. Wzrost, masa i dzień poprawione
+tylko tutaj zostają po „Przyjmij dane z bazy”. Bez odpowiedzi lekarza zostaje wartość z formularza.
+Okno nie pyta, gdy:
+- w obu oknach jest ta sama wartość albo różni się tylko jej zapis („10,0” i 10);
+- najnowszy zapis to inna wizyta, w której tego wieku kostnego nie ma: sam brak nie dowodzi, że ktoś go usunął;
+- najnowszy zapis może być starszy od kopii w formularzu i zapisano go przed otwarciem formularza;
+- jeden identyfikator mają w zapisie dwa pomiary.
+
+Dawny pomiar bez wspólnego identyfikatora i dnia, który w bazie ma też inny wzrost lub masę, może być innym pomiarem. Działa
+wtedy dotychczasowa reguła, a wiek kostny z formularza zostaje przy pomiarze z formularza. Gdy do dawnego pomiaru bez dnia
+dopisano gdzie indziej dzień i inny wiek kostny, bez odpowiedzi lekarza zostaje jeden pomiar: z tym dniem i z wiekiem kostnym
+z formularza. Po „Zapisz to, co w formularzu” dnia nie ma, co okno pokazuje. Zapis z „Jednostek lab.” bez widocznego
+formularza jest odmówiony, jak przy masie.
+Ostatni znany wiek kostny pacjenta idzie za wybraną wartością.
 
 **Czy to na pewno jeden pomiar.** Wartości z dwóch okien są łączone tylko w pomiarze, który P-BRAMA-WIEK-DZIEN uznaje za
 ten sam. Poprawka w formularzu też może zmienić klucz wiersza, na przykład nadać dawnemu pomiarowi identyfikator.
@@ -20974,11 +20992,17 @@ z formularza.”
 | masa 45 kg, bez identyfikatora | masa 44 kg | pytanie, dwa pomiary: 45 i 44 kg | pytanie, jeden pomiar: 44 kg |
 | masa 44 kg | masa 44 kg | bez pytania, 44 kg | bez pytania, 44 kg |
 | ostatnia wizyta: 46,5 kg | ostatnia wizyta: 46,2 kg | bez pytania, 46,5 kg | pytanie, 46,2 kg |
+| wiek kostny 10,0 l. (wczytany 9,0) | wiek kostny 9,5 l. | bez pytania, 10,0 l. | pytanie, 9,5 l. |
+| wiek kostny 10,0 l. i masa 45 kg (wczytany 9,0) | wiek kostny 9,5 l. | bez pytania, 10,0 l. i 45 kg | pytanie, 9,5 l. i 45 kg |
+| wiek kostny 11,0 l. (wczytany 10,0) | wiek kostny usunięty | bez pytania, 11,0 l. | pytanie, bez wieku kostnego |
 
 **Granice.**
 
-- Wiek kostny poprawiony inaczej w obu oknach: zostaje wartość z formularza bez pytania (P-WIEK-KOSTNY-ZAPIS). Gdy okno
-  pyta o inną wartość tego pomiaru, pokazuje oba wieki kostne i ten, który zostanie.
+- Wiek kostny wpisany w obu oknach dla samej otwartej wizyty (nie dla wcześniejszego pomiaru) nie jest tu porównywany.
+- Wiek kostny pomiaru ostatniej wizyty zmieniony tutaj w punkcie leczenia GH, a gdzie indziej w tej wizycie: zostaje wartość
+  z punktu bez pytania (P-WIEK-KOSTNY-ZAPIS, pkt 2). Tak samo dawna wartość bez czasu oznaczenia usunięta gdzie indziej.
+- Gdy gdzie indziej usunięto wiek kostny wiersza, a jego punkt leczenia GH nadal go ma, okno pisze „bez wieku kostnego”.
+  Po „Przyjmij dane z bazy” aplikacja liczy wtedy z wartości punktu.
 - O pomiarze usuniętym w drugim oknie rozstrzyga P-SLAD-USUNIECIA (2026-12-29): okno pyta, gdy usunięcie zostawiło ślad.
 - Pomiar usunięty w formularzu znika bez pytania, choćby gdzie indziej go poprawiono. Wyjątek: dawny pomiar bez
   identyfikatora, któremu poprawka nadała identyfikator albo inny wiek, okno nazywa dopisanym i po przyjęciu wraca.
@@ -65227,7 +65251,8 @@ bezpośrednio.
   okno czeka, aż dane trafią do chmury. Dotyczy to zapisu z okna i zwykłego zapisu,
   który kończy się już po wybraniu „Wyloguj się”. Bez internetu okno mówi,
   że wylogowanie usunie dane. Po „Wróć” kolejne „Wyloguj się” znowu wysyła je
-  i pyta, dopóki nie dotrą do chmury.
+  i pyta, dopóki nie dotrą do chmury. Zapis zakończony wcześniej i zapis z innego
+  panelu opisuje P-WYSLANIE-POTWIERDZONE.
 - Otwarte okno edycji liczy się od pierwszej zmiany: wpisanego lub skasowanego
   tekstu, wyboru z listy, daty, godziny albo pola wyboru. Okno, w którym lekarz
   niczego nie dotknął, nie jest pracą, także gdy aplikacja sama wypełniła jego
@@ -65258,10 +65283,10 @@ bezpośrednio.
   i widocznym formularzu, także w panelu Klirensu. Pusty formularz nie jest
   odpowiedzią, dopóki panel otwiera konto i odtwarza pracę. Gdy odtwarzanie się
   nie kończy, „Wyloguj się mimo to” działa.
-- Granica: wpis na Starcie, od razu odświeżenie strony i zaraz potem przejście do
-  panelu bez formularza pacjenta (np. Terminarza), zanim Start się wczyta.
-  „Wyloguj się” może wtedy nie zapytać, bo nie ma jeszcze formularza, z którym
-  można porównać wpis.
+- Wpis i od razu odświeżenie strony: aplikacja porównuje ostatni wpis z zapisaną
+  wizytą jeszcze przed zamknięciem strony, a przy przejściu do innego panelu przed
+  tym przejściem. „Wyloguj się” pyta więc także w panelu
+  bez formularza pacjenta (np. w Terminarzu), zanim Start się wczyta.
 - Poza tymi oknami zmiana zrobiona samym przyciskiem, bez pola, nie jest
   wykrywana. Wartości wpisane tylko do kalkulatora, który nie należy do karty
   pacjenta (np. dawkowanie antybiotyku), nie są niezapisaną zmianą.
@@ -65304,6 +65329,74 @@ z drugiego okna), `tests/unit/native-save-owned-carry.test.mjs` i, dla telefonu,
 29,5 kg, wpisana 31,5 kg. Zapis daje w kartotece 31,5 kg, odrzucenie i blokada po
 bezczynności 29,5 kg. W „Komputer w pracy” 31,5 kg jest po ponownym zalogowaniu
 w danych pobranych z chmury.
+
+### P-WYSLANIE-POTWIERDZONE • Zapis czeka na potwierdzenie serwera („Komputer w pracy”, „Zaloguj jednorazowo”) (2026-12-28)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, normy, treść wizyty i zapis do sejfu
+bez zmian.
+
+**Zasada.** W obu trybach dane są tylko w tej karcie przeglądarki, więc zapis
+liczy się dopiero wtedy, gdy przyjmie go serwer. Aplikacja pamięta każdą taką
+zmianę do potwierdzenia: zapis i korektę wizyty, usunięcie wizyty, pacjenta lub
+wpisu, notatkę, termin, wynik badania i zmianę na liście pacjentów. Należą do nich też
+listy oczekujących na procedury i ich terminy, zmieniane w Terminarzu. „Komputer
+prywatny” działa jak dotąd.
+
+**Tylko PRO (decyzja właściciela z 28.12.2026).** Na koncie bez PRO nic się nie
+zmienia: zwykły termin wysyłki, bez dołączania synchronizacji do paneli, bez
+dodatkowego okna i ostrzeżenia. Decyduje plan w chwili zmiany. Gdy plan
+potwierdzi się chwilę później, obejmuje też tę zmianę, a gdy się skończy, zapis
+zrobiony w PRO nadal czeka na wysłanie. „Jednostki lab.”, Steroidy i Cukrzyca mają znacznik
+`vilda-sync-on-demand`: łączą się z serwerem tylko w takiej sesji PRO. W innej sesji i bez
+zalogowania mostek odrzuca każde ich zapytanie do serwera, tak jak dotąd reguła strony.
+
+| Sytuacja | Co robi aplikacja |
+|---|---|
+| Zmiana w dowolnym panelu | Wysyła ją po kilku sekundach, w „Zaloguj jednorazowo” także bez włączonego przełącznika synchronizacji, który dotyczy całej przeglądarki. Panel bez własnej synchronizacji („Jednostki lab.”, Steroidy, HOMA-IR, Cukrzyca, kalkulator GH) dołącza ją przy pierwszej zmianie |
+| „Wyloguj się”, wszystko potwierdzone | Wylogowuje od razu, bez okna |
+| „Wyloguj się”, zmiana czeka | Okno „Dane czekają na wysłanie do chmury” wysyła ją samo i potem wylogowuje |
+| „Odrzuć zmiany i wyloguj się”, wcześniejszy zapis czeka | Odrzuca tylko wpis z formularza, a wcześniejszy zapis najpierw wysyła |
+| Brak internetu, błąd serwera, odmowa albo 15 s bez odpowiedzi | To samo okno: „Wyślij ponownie i wyloguj się”, „Wyloguj się mimo to”, „Wróć” |
+| Powrót internetu albo koniec ograniczenia liczby zapytań | Gdy strona główna znów pobierze dane z serwera, wznawia wysyłkę u siebie i w otwartych panelach |
+| Odświeżenie strony | Pamięta, że coś czeka, i wysyła to po kilku sekundach |
+| Zamykanie lub odświeżanie karty, zmiana czeka | Przeglądarka pokazuje własne pytanie, czy opuścić stronę. Jego treść ustala przeglądarka; niektóre, zwłaszcza na telefonach i tabletach, go nie pokazują |
+
+**Zasady.**
+
+- Każda otwarta strona i każdy panel ma własną kopię danych, więc wysyła swoje
+  zmiany sam. Okno wysyła je po kolei.
+- Potwierdza tylko odpowiedź serwera na pełną wysyłkę. Szybkie powiadomienie
+  o zmianie nie jest potwierdzeniem. Zmiana zapisana w trakcie wysyłania czeka na
+  następne.
+- W pamięci karty przeglądarki zostaje tylko nazwa strony i identyfikator konta,
+  bez danych pacjenta. Potwierdzenie, blokada i wylogowanie je usuwają, także
+  po panelu, który jest już zamknięty.
+- Powłoka nie odłącza Klirensu ani DocPro przed aktualizacją aplikacji, dopóki
+  czeka w nich zapis.
+- „Wyloguj się mimo to” zawsze kończy sesję.
+- Pytanie przeglądarki zadaje tylko strona główna karty, także za panele. Nie ma go
+  po wyborze w oknie wylogowania i po blokadzie. Gdy czeka jedna strona, nie ma go też
+  przy aktualizacji w powłoce i przy przejściu na inną stronę aplikacji. Gdy czekają
+  co najmniej dwie, przejście pyta, a propozycja aktualizacji pojawia się dopiero po
+  ich wysłaniu.
+
+**Granice.** W „Komputer w pracy” z wyłączonym przełącznikiem synchronizacji aplikacja
+nie wysyła zmian w tle; robi to dopiero „Wyloguj się”. To nie jest pełne zabezpieczenie i nie zastępuje sprawdzenia, że
+zapis dotarł do chmury.
+
+**Pliki.** `vilda_session_bridge.js` (pamięć o zmianie, `hasUnsentChanges`,
+`getUnsentWindows`, `ensureSyncLoaded`, ostrzeżenie `warnBeforeExit`, `guardServerAccess`), `vilda_sync_integration.js`
+(potwierdzenie i termin wysyłki), `vilda_unsaved_guard.js`
+(`VildaGuardSendSaved`), `vilda_chrome.js` (`Cm_signOut`), `vilda_shell.js`
+(`Su_discardSavedPane`), `vilda_terminarz.js` (`waitlistStored`). `przelicznik-jednostek.html`,
+`steroidy.html` i `cukrzyca.html` mogą łączyć się z serwerem synchronizacji, tak
+jak pozostałe strony z danymi pacjenta.
+
+**Testy.** `tests/unit/wyslanie-potwierdzone.test.mjs`,
+`tests/unit/sidebar-navigation-presentation.test.mjs`,
+`tests/e2e/wyslanie-potwierdzone.spec.mjs`. Przypadek: fikcyjna Lena, zapisana masa
+29,5 kg, korekta na 31,5 kg i od razu „Wyloguj się”. Po ponownym zalogowaniu
+w danych z serwera jest 31,5 kg.
 
 ### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
 

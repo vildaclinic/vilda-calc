@@ -50,7 +50,7 @@ a Free idzie dawnym, niezmienionym kodem pod nim. Osobnego kodu dla Free nie ma.
 Czytelnym źródłem jest `tools/measurement-two-windows-vault.fragment.txt`: `MeasurementVersions`
 wskazuje trzy wersje pomiaru (rekord, wczytana, formularz), a `MeasurementCertain` mówi, czy to na
 pewno jeden pomiar. `MeasurementUnanswered` pilnuje wartości lekarza, gdy okno nie dało odpowiedzi: bez wspólnego
-identyfikatora zostawia oba pomiary.
+identyfikatora zostawia oba pomiary. `MeasurementStudyBoth` rozpoznaje wiek kostny poprawiony inaczej w obu oknach (30.12.2026).
 Fragment używa funkcji warstwy P-BRAMA-WIEK-DZIEN i żadnej nie zmienia. Podstawienia w `Bb6`
 i `MeasurementStudyAccept` (badanie idzie za wierszem, który okno nazwało) są zapisane wprost
 w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same
@@ -7856,3 +7856,12 @@ widocznego nagłówka zachowuje pasek na dole. Treść paska, plik kopii, wysył
 
 **Odtworzenie.** Warstwa `tests/fixtures/cloud-warning-header-source-delta.json` (`transformSource` z `tools/source-byte-delta.mjs`)
 odtwarza `vilda_sync_integration.js` w obu kierunkach; sprawdza to `npm run test:repo`. Układ: `tests/e2e/pasek-odmowa-chmury.spec.mjs`.
+
+## Zapis czeka na potwierdzenie serwera (P-WYSLANIE-POTWIERDZONE, 2026-12-28)
+
+`vilda_session_bridge.js`, `vilda_unsaved_guard.js`, `vilda_chrome.js` i `vilda_shell.js` zmieniono wprost w czytelnym źródle. Zasady i granice:
+`docs/clinical/ALGORITHMS.md`. `vilda_sync.js`, `vilda_epoch_sync.js` i `vilda_vault.js` bez zmian: potwierdzenie zgłasza istniejące
+wywołanie `beginCloudPublication()`.
+
+**Odtworzenie.** Warstwa `tests/fixtures/session-publication-source-delta.json` (`transformSource` z `tools/source-byte-delta.mjs`)
+odtwarza `vilda_sync_integration.js` w obu kierunkach. Sprawdza to `tests/unit/wyslanie-potwierdzone.test.mjs`.
