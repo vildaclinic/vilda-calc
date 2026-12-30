@@ -476,7 +476,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
 49. **Punkt leczenia GH z innego urządzenia (29.12.2026, P-GH-PUNKT-DWA-URZADZENIA).** Dawka zmieniona albo punkt
     dodany gdzie indziej nie znika z nowej wizyty bez wiedzy lekarza: wersję wybiera on w oknie przed zapisem.
     Format zapisu i poprzednie wizyty bez zmian. Tak samo punkty leczenia otyłości (poza dziennikiem, który ma
-    własne wersje) i bisfosfonianem (P-PUNKTY-LECZENIA-DWA-URZADZENIA, szkic).
+    własne wersje) i bisfosfonianem (P-PUNKTY-LECZENIA-DWA-URZADZENIA).
 
 47. **Odzyskanie pomiarów z wcześniejszej wizyty (23.12.2026).** Właściciel przyjął okno i zasady. Wyjątek od pkt 40:
     pomiary z tabeli „Wzrastanie” wcześniejszej wizyty tego samego pacjenta i konta PRO mogą trafić do najnowszej

@@ -16352,7 +16352,7 @@ z formularza. Gdy strona nie może zapytać, zapis jest odmówiony; komunikat m�
 i progi bez zmian. Kod: `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`, treść okna
 w `vilda_auth_ui.js`, formularz w `vilda_data_import_export.js`. Testy:
 `tests/unit/punkty-leczenia-dwa-urzadzenia.test.mjs`, `tests/e2e/punkty-leczenia-dwa-okna.spec.mjs`.
-**Status: szkic. Zasada i treść okna czekają na akceptację właściciela.**
+**Status: zaakceptowane przez właściciela** (30.12.2026: zasada i treść okna).
 
 ### P-GH-PUNKT-DWA-URZADZENIA — dawka i punkt leczenia GH zmienione na innym urządzeniu (29.12.2026)
 
