@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // P-GH-PUNKT-DWA-URZADZENIA: after the clinician's confirmation, measurements missing from the newest adult visit return to it
 // from an earlier visit of the same chart. Nothing runs on reading or synchronization. Reviewed in the readable fragment.
 const base = 'e3c2cbf89435d7b5886e4feb44b319a502aca5d604e626af80c4b5a9eef3f366';
-const integrated = '89820362ea55a162aa7a3ad355273499da92021518b0fe6548626bb220d952be';
+const integrated = 'fb574bae3c834902c7158a4abeee03ae64f3f9a4440b1c352fdd59467109043c';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./growth-recovery-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'function GrowthRecover(';

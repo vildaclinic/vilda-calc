@@ -2400,6 +2400,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_gabinet.js?v=65',
   '/vilda_home_gabinet.js?v=66',
   '/vilda_home_gabinet.js?v=67',
+  '/vilda_home_gabinet.js?v=68',
   '/vilda_home_visit_scene.css?v=1',
   '/vilda_home_visit_scene.css?v=2',
   '/vilda_home_visit_scene.css?v=3',
@@ -3146,6 +3147,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=500',
   '/vilda_chrome.js?v=501',
   '/vilda_chrome.js?v=502',
+  '/vilda_chrome.js?v=503',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -4531,6 +4533,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_vault.js?v=342',
   '/vilda_vault.js?v=343',
   '/vilda_vault.js?v=344',
+  '/vilda_vault.js?v=345',
   '/vilda_auth_ui.js?v=535',
   '/vilda_auth_ui.js?v=536',
   '/vilda_auth_ui.js?v=537',
@@ -4919,6 +4922,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=405',
   '/vilda_session_bridge.js?v=406',
   '/vilda_session_bridge.js?v=407',
+  '/vilda_session_bridge.js?v=408',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -9540,8 +9544,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-880edf28c67e.json",
-  "sha256": "880edf28c67e76b2ee3c0abaf1b4417b3ed72b2c415760a6acebf935bbcea53e",
+  "url": "/runtime/visit-ui-precache/precache-a967014b8157.json",
+  "sha256": "a967014b815752ae9845d4f4cfa9de1ad13047ede3eeadf5dbde0185244bbf5f",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9784,8 +9788,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "42933d34954efc79190010f0e3b6ab8be2f7f06b5fa99ff2eac507a00ea08626"
     },
     {
-      "url": "/vilda_home_gabinet.js?v=67",
-      "sha256": "21a6801716ce3da5372c01f1cbf174b6557137646bdc6612ddc569d90aeab370"
+      "url": "/vilda_home_gabinet.js?v=68",
+      "sha256": "16d331b26fae2f961e385e358c6a7dd66bf0fa3a822aad3f4888597ec17c32a6"
     },
     {
       "url": "/vilda_home_visit_scene.css?v=3",
