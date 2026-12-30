@@ -136,10 +136,11 @@ async function expectIdleLock(page, owner) {
     }, 250);
   });
   await page.clock.runFor(idleMs);
-  // The locked application navigates and starts again, which needs a running clock.
-  await page.clock.resume();
+  // The clock stays paused here, so a lock that comes later than idleMs fails.
   await page.waitForFunction(() => ['__chartActivityTopLock', '__chartActivityOwnerLock']
     .some(key => sessionStorage.getItem(key) === 'idle'), {}, { timeout: idleMs * 3 });
+  // The locked application navigates and starts again, which needs a running clock.
+  await page.clock.resume();
   // The lock schedules legitimate navigation. Waiting for 'load' alone can
   // resolve for the old document just before that navigation starts (WebKit).
   // Retry only destroyed/detached contexts, and verify the complete final state
