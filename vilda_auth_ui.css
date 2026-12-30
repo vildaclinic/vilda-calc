@@ -103,7 +103,7 @@ html.vilda-patient-database-open:not(.vilda-embedded) body > .desktop-layout > .
 }
 
 .vilda-auth-logo {
-  max-width: 180px;
+  max-width: 92px;
   width: 100%;
   height: auto;
   border-radius: var(--radius-14);
@@ -215,6 +215,78 @@ html.vilda-patient-database-open:not(.vilda-embedded) body > .desktop-layout > .
 
 .vilda-cloud-publication-warning [role=alert] {
   margin-bottom: var(--space-6px);
+}
+
+/* In the header the notice takes its own row. The header is measured, so the
+   menu, the panes and the patient database all start below it. */
+body > header > .vilda-cloud-publication-warning {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-16px);
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 40vh;
+  padding: var(--space-6px) var(--space-16px);
+  border-top-width: var(--border-hairline);
+}
+
+body > header > .vilda-cloud-publication-warning [role=alert] {
+  flex: 1 1 320px;
+  margin-bottom: 0;
+}
+
+body > header > .vilda-cloud-publication-warning [role=status] {
+  flex-basis: 100%;
+}
+
+@media(min-width:992px) {
+  /* Outside the form routes the pane height is a CSS constant for the bare header. */
+  html.vilda-shell-host:not(.vilda-phone-landscape):not(.vilda-form-layout):has(body > header > .vilda-cloud-publication-warning) .app-shell-main {
+    height: calc(100dvh - var(--chrome-layout-header-height, 66px) - var(--space-14px))!important;
+  }
+}
+
+/* The phone strip has a fixed height in CSS; with the notice use the measured one. */
+html.vilda-shell-host.vilda-gabinet-shell.vilda-phone:has(body > header > .vilda-cloud-publication-warning) body.liquid-ios26 {
+  padding-top: var(--chrome-layout-header-height, calc(var(--vilda-safe-top) + var(--chrome-strip-height)));
+}
+
+html.vilda-phone .has-vilda-chrome > header:has(> .vilda-cloud-publication-warning) {
+  height: auto;
+}
+
+html.vilda-phone-landscape .has-vilda-chrome > header:has(> .vilda-cloud-publication-warning) > [data-vilda-chrome-wrap] {
+  height: var(--chrome-strip-height);
+}
+
+/* A low screen keeps the button in view and scrolls the text beside it. The
+   shell never makes a pane lower than 240px, so the notice takes only the rest. */
+html.vilda-phone-landscape body > header > .vilda-cloud-publication-warning {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: start;
+  padding-block: 0;
+  max-height: max(56px, calc(100dvh - var(--vilda-safe-top) - var(--chrome-strip-height) - 242px));
+}
+
+html.vilda-phone-landscape body > header > .vilda-cloud-publication-warning > button {
+  position: sticky;
+  top: 0;
+  grid-area: 1 / 2 / span 2;
+}
+
+/* The result of the download stays above the text, also after it was scrolled. */
+html.vilda-phone-landscape body > header > .vilda-cloud-publication-warning [role=status] {
+  position: sticky;
+  top: 0;
+  grid-area: 1 / 1;
+  background: var(--warning-bg);
+}
+
+html.vilda-phone-landscape body > header > .vilda-cloud-publication-warning [role=alert] {
+  grid-area: 2 / 1;
 }
 
 .vilda-auth-warning-banner:before {
@@ -1496,7 +1568,7 @@ select.vilda-auth-input {
     padding: 32px var(--space-18px) 28px
   }
   .vilda-auth-logo {
-    max-width: 140px
+    max-width: 76px
   }
   .vilda-auth-brand-name {
     font-size: 19px
@@ -2808,7 +2880,8 @@ body.vilda-modal-alert-open #scrollTopBtn {
 }
 
 /* P-OTYLOSC-PRZYWROC (makieta K4): nieaktywne „Przywróć” nie reaguje na najechanie; wyszarza je ogólna reguła button:disabled. */
-.vdo .vdo-btn:disabled {
+.vdo .vdo-btn:disabled,
+.vdo-zewn .vdo-btn:disabled {
   pointer-events: none;
 }
 
@@ -2888,7 +2961,7 @@ body.vilda-modal-alert-open #scrollTopBtn {
   color: var(--text-strong);
 }
 
-/* P-OTYLOSC-DO-KARTY, etap 4: znak przy wpisie, którego wizyty już nie ma („wizyta w koszu”) */
+/* P-OTYLOSC-DO-KARTY, etap 4: znak przy wpisie, którego wizyty już nie ma („wizyta w koszu”), a zielony przy wpisie z otwartej wizyty */
 .vdo-znak {
   display: inline-block;
   margin-left: var(--space-4px);
@@ -2899,6 +2972,11 @@ body.vilda-modal-alert-open #scrollTopBtn {
   font-size: .75rem;
   font-weight: 700;
   vertical-align: 1px;
+}
+
+.vdo-znak.vdo-znak-ta {
+  background: #e6f4ec;
+  color: #0f6e56;
 }
 
 .vdo-znak:empty {
@@ -3019,6 +3097,23 @@ body.vilda-modal-alert-open #scrollTopBtn {
   background: var(--notice-orange-bg);
   border-color: var(--notice-orange);
   color: var(--text-strong);
+}
+
+/* P-OTYLOSC-DO-KARTY, etap 4: żółta linia o nieaktualnych listach pacjentów. Kolory wprost: --notice-orange-bg jest białe. */
+.vdo-listy {
+  background: #fff7e4;
+  border-color: #e3bd6d;
+  color: var(--text-strong);
+}
+
+.vdo-listy > p {
+  margin: 0;
+}
+
+/* pomiar otwartej wizyty inny niż we wpisie: kolory żółtej linii */
+.vdo .vdo-msg-warn.vdo-zewn {
+  background: #fff7e4;
+  border-color: #e3bd6d;
 }
 
 .vdo-msg-info {
@@ -3237,6 +3332,38 @@ textarea.vdo-input {
   color: var(--card)!important;
 }
 
+/* „Skąd pomiar”: trzy źródła obok siebie, w starszej wizycie dwa; na telefonie trzecie pod nimi na całą szerokość */
+.vdo-skad {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 760px;
+}
+
+.vdo-skad .vdo-chip {
+  padding-inline: var(--space-6px);
+  line-height: 1.25;
+}
+
+.vdo-skad .vdo-chip:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.vdo-skad-dwa {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 504px;
+}
+
+.vdo-value.vdo-skad-pomiar {
+  min-height: 0;
+  padding-block: 2px;
+  font-weight: 600;
+}
+
+.vdo-form > [hidden],
+.vdo-form .vdo-hint[hidden] {
+  display: none;
+}
+
 .vdo-grid2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3368,6 +3495,14 @@ textarea.vdo-input {
 
   .vdo-chips {
     max-width: none;
+  }
+
+  .vdo-skad {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vdo-skad .vdo-chip:nth-child(3) {
+    grid-column: 1 / -1;
   }
 }
 
@@ -3627,6 +3762,8 @@ textarea.vdo-input {
 
 .vilda-ko-karta > .vilda-gh-summary-head + .vilda-ko-seg,
 .vilda-ko-karta > .vilda-gh-summary-head + .vdo-msg[hidden] + .vilda-ko-seg,
+.vilda-ko-karta > .vilda-gh-summary-head + .vdo-msg[hidden] + .vdo-listy[hidden] + .vilda-ko-seg,
+.vilda-ko-karta > .vdo-listy:not([hidden]) + .vilda-ko-seg,
 .vilda-ko-karta > .vdo-wersje + .vilda-ko-seg {
   margin-top: 0;
 }

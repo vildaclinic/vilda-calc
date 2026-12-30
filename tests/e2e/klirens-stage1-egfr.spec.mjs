@@ -27,6 +27,9 @@ async function openCalculator(page) {
   });
   await guestButton.waitFor({ state: 'visible' });
   await guestButton.click();
+  // Pierwsze wejście w tej przeglądarce: zgoda na regulamin jest na ekranie wejścia bez konta.
+  await page.locator('#vilda-wejscie-zgoda').check();
+  await page.getByRole('button', { name: 'Przejdź do narzędzi', exact: true }).click();
   await page.waitForFunction(
     () => !document.documentElement.classList.contains('vilda-auth-locked')
   );

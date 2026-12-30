@@ -776,7 +776,7 @@ Co zostaje na dalsze etapy (propozycje wykonawcy, do makiet):
 
 - **Etap 4:** pierwsze podłączenie pliku (`?v=`, precache, strony) i zmiana testu, który dziś pilnuje, że nikt go nie
   ładuje. Okno Karty zostaje przy własnym odczycie liczb i granicach 500 kg i 260 cm: monitor przyjmuje „1 234” jako
-  1 kg. Do poprawki w Karcie: „0x50” zapisuje się dziś jako 80 kg, a ma dostać odmowę. Okno podaje funkcji źródło masy
+  1 kg. Poprawione w etapie 4 (PR C): „0x50” zapisywało się jako 80 kg, a teraz dostaje odmowę. Okno podaje funkcji źródło masy
   („Gabinet” albo „Pacjent”), bo zależy od niego kolejność wpisów z jednego dnia i wynik cyklu, oraz numer nowego wpisu.
   Strona, która ładuje ten plik, musi mieć też `vilda_cykle_leczenia.js`, `vilda_bmi.js` i `obesity_response_criteria.js`.
 - **Etap 5:** zdanie o przydziale dla wybranego rodzaju wpisu — w dniu Zakończenia monitor wskazuje inny cykl niż ten,
@@ -855,11 +855,61 @@ bajt w bajt jak dotąd. Gotowe są:
   odczytać jednej z notatek dziennika, która może być z tej wizyty, nawet jeśli inny wpis z niej jest czytelny: lista byłaby niepełna.
   Przeniesienie wizyty zostaje możliwe.
 
-**Znane ograniczenie, do rozstrzygnięcia przed PR C.** „Scal pacjentów” przenosi wpisy i wizyty, ale wizyta z Kosza zostaje pod dawną
+**Znane ograniczenie, rozwiązane w PR C.** „Scal pacjentów” przenosi wpisy i wizyty, ale wizyta z Kosza zostaje pod dawną
 kartą (tak działa sejf sprzed zmiany). Wpis z takiej wizyty dostanie po scaleniu znak „wizyty nie ma na tym urządzeniu”, choć wizyta
-jest w Koszu tego urządzenia. Dane wpisu i ich liczenie są poprawne.
+jest w Koszu tego urządzenia. Dane wpisu i ich liczenie są poprawne. Od PR C wersja wpisu pamięta numer swojej karty, a znak brzmi „wizyta
+usunięta”. Zostaje rzadki przypadek kart łączonych dwa razy, gdy z karty pośredniej nie ma żadnego wpisu z wizytą.
 
 Wpis przywrócony w wizycie ma w jej szczegółach tytuł „Przywrócono: …” (tekst spoza makiety, przyjęty przez właściciela 2026-12-28).
+
+**Warunek przed PR C spełniony.** Właściciel potwierdził 2026-12-28, że wszystkie urządzenia mają wersję z PR A: „wszyscy mają najnowszą
+wersję”. Pytanie wraca tylko wtedy, gdy dojdzie nowe urządzenie.
+
+**PR B (#1469)**: właściciel zaakceptował klinicznie tabelę przypadków (`docs/clinical/ALGORITHMS.md`, P-OTYLOSC-LISTY)
+i trzy pozostałe rekomendacje — „Przyjmuję wszystkie, scal 1469” (2026-12-29). Gotowe są:
+
+- lista leczenia z dziennika w nowej i w najpóźniej zapisanej wizycie, przy zapisie i w szybkiej ścieżce, z regułami L1–L4: zostaje dawny
+  punkt bez notatki, wpis nieprzyjęty przez dziennik, treść brakującej wersji i lek z „Ustaw” (także z formularza i z wizyty źródłowej);
+- „Zakończ wizytę” bez zmian w formularzu (ustalenie 5) i wznowienie wizyty po odświeżeniu strony;
+- żółta linia (ustalenie 4) w nowym pliku `vilda_otylosc_karta_ui.js`. Karta odświeża ją po zmianie wizyty, wpisów i zapisu;
+- karta otyłości w Gabinecie zostaje na wybranym widoku po „Zapisz zmiany”. Otwarcie i zakończenie wizyty wczytuje pacjenta od nowa, więc
+  karta zaczyna wtedy od „Przeglądu”, tak jak karta GH;
+- wyłącznik `LISTA_WIZYTY_Z_DZIENNIKA`.
+
+Okno „+ Kontynuacja” i „Popraw” działają jak dotąd (PR C). Przyjęte są też dwa warianty żółtej linii spoza makiety —
+wizyta bez pewnej daty („…po zapisie wizyty zapisanej 24.11.2026 o 14:32 albo nowej wizyty.”) i zapis bez czytelnej chwili („…po zapisie
+ostatnio zapisanej wizyty albo nowej wizyty.”).
+
+**Znane ograniczenie.** Monitor DocPro nadal pisze listę po swojemu (do 8b): punkt o nieznanym rodzaju i treść brakującej wersji giną przy
+zapisie wizyty z DocPro tak samo jak przed PR B.
+
+**Znane ograniczenie L2.** Usunięcie wpisu w DocPro, którego dziennik jeszcze nie przyjął, cofa się przy zapisie wizyty na Start: wpis zostaje
+na liście, zgodnie z Kartą, dopóki DocPro nie ponowi zapisu usunięcia. Lista nie odróżnia usunięcia od starszego formularza, więc aplikacja nie
+zgaduje.
+
+**Znane ograniczenie linii o Koszu.** Sejf nie podaje, co było na liście leczenia wizyty z Kosza. „Wróci na nie po … przywróceniu wizyty z kosza”
+jest więc nieprawdą, gdy leczenie zna tylko dziennik: po przywróceniu wizyty linia prosi o jej zapis. Dokładny tekst wymagałby zmiany sejfu.
+
+**PR C przygotowany 2026-12-29** (#1487, gałąź `agent/otylosc-etap4-c`). Właściciel zaakceptował klinicznie podpowiedź leku i dawki (tabela w
+`docs/clinical/ALGORITHMS.md`, P-OTYLOSC-KONTYNUACJA), okna i teksty spoza makiety — „Przyjmuję całość PR C” (2026-12-29). Gotowe są:
+
+- wybór „Skąd pomiar” zamiast dwóch pytań o źródło (ustalenie 1); pomiar otwartej wizyty jest w oknie tylko do odczytu. Okno otwarte, zanim wizyta się
+  wczytała, bierze jej pomiar samo, gdy tylko będzie gotowy, o ile lekarz niczego nie zmienił;
+- wpis z gabinetu dodaje się, poprawia, usuwa i przywraca tylko w otwartej wizycie; w nowej, niezapisanej wizycie zapisuje się razem z nią. Wpis od
+  pacjenta i mieszany nigdy nie zapisuje wizyty;
+- jeden wpis z pomiarem wizyty (ustalenie 2), ostrzeżenie o zmienionym pomiarze (6), znaki (7) i zdanie w oknie odrzucenia, także po odświeżeniu
+  strony (9);
+- lek i dawka z wpisu sprzed daty pomiaru albo z Włączenia z tego dnia (3 i 10);
+- po dodaniu wpisu komunikat i widok „Wpisy”. Wpis trafia na listę leczenia w formularzu wizyty, a do zapisanej wizyty — z jej zwykłym zapisem;
+- dawny punkt bez masy albo rodzaju jest w Karcie tylko do odczytu (DO14 d);
+- okna wpisu i „Wybierz wersję” zgłaszają niezapisane zmiany (`element.vildaUnsaved`) dla pytania przy „Wyloguj się”; przy odświeżeniu strony pyta
+  przeglądarka. Podczas zapisu okna nie da się zamknąć;
+- „Usuń”, „Cofnij” i „Przywróć” blokują przyciski wpisów do końca zapisu, a „Zakończ wizytę”, „Zapisz zmiany” i „Zamknij kartę” na niego czekają.
+
+**Decyzje właściciela przy PR C (2026-12-29):** okno mówi o innej dawce z tego samego dnia („Wpis z tego dnia ma dawkę …”, przypadek 4a w
+`docs/clinical/ALGORITHMS.md`), a dawna wizyta bez dnia pomiaru ma nieaktywne „Z tej wizyty”.
+
+**Znane ograniczenie.** Dwa okna tej samej przeglądarki mogą równocześnie dodać po wpisie z pomiarem tej samej wizyty: sejf nie zna tej reguły.
 
 Zakres:
 

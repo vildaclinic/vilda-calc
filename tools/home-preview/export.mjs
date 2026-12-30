@@ -86,11 +86,11 @@ export function demoAccessDocument(source) {
       <p class="vilda-preview-access__note">DocPro może poprosić o potwierdzenie otwarcia treści przeznaczonych dla lekarzy. Dostęp demonstracyjny nie potwierdza uprawnień zawodowych.</p>
     </section>
   </main>`)
-    .replace(/<title>[\s\S]*?<\/title>/i, '<title>Vilda — dostęp demonstracyjny</title>')
+    .replace(/<title>[\s\S]*?<\/title>/i, '<title>Dostęp demonstracyjny</title>')
     .replace(/<meta\b[^>]*\bname=["']description["'][^>]*>/i, '<meta name="description" content="Podgląd funkcji lekarskich na fikcyjnym koncie, bez aktywacji subskrypcji.">')
     // Keep a separator so removing a handler cannot concatenate HTML tokens.
     .replace(/<script\b[^>]*\bsrc=["']inline_subskrypcja_0[01]\.js(?:\?[^"']*)?["'][^>]*>\s*<\/script>/gi, '\n')
-    .replace(/(<a\b[^>]*\bhref=["']subskrypcja\.html["'][^>]*>)Vilda PRO(<\/a>)/gi, '$1Dostęp demonstracyjny$2');
+    .replace(/(<a\b[^>]*\bhref=["']subskrypcja\.html["'][^>]*>)[^<]*\bPRO(<\/a>)/gi, '$1Dostęp demonstracyjny$2');
 }
 
 export function isolateWorker(source, buildId) {
@@ -182,8 +182,8 @@ export async function exportPreview({ source = DEFAULT_SOURCE, output }) {
     }
     if (relative === 'manifest.json') {
       const manifest = JSON.parse(result.toString('utf8'));
-      manifest.name = 'Vilda — podgląd nowej strony głównej';
-      manifest.short_name = 'Vilda podgląd';
+      manifest.name = 'Podgląd nowej strony głównej';
+      manifest.short_name = 'Podgląd';
       result = Buffer.from(JSON.stringify(manifest, null, 2) + '\n');
     }
     files.set(relative, result);

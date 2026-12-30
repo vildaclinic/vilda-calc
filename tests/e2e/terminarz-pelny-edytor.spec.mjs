@@ -1,4 +1,8 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: bez zapisanej zgody jego okno zasłoniłoby stronę (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // P-NOTATKI rata 3c, pozycja G33 — przycisk „Pełny edytor →" w stopce szybkiego modalu Terminarza.
 //

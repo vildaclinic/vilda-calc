@@ -375,6 +375,7 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
       await noEditor(page);
       expect(await fingerprint(page, created.ids.a)).toBe(saved);
       await page.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
+      await waitForStandaloneStart(page);
       const { search: restored } = await restoredSearch(page, before);
       // Close the restored workspace so the next actual Search starts cleanly.
       await restored.locator('xpath=ancestor::dialog').getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();

@@ -620,7 +620,8 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
     // pilnuje test spec-ów po nazwie) przeszłoby na zielono. Każda zmiana składu grupy wymaga świadomej zmiany tej listy.
     it('skład SCENARIUSZE_OTYLOSCI.pliki jest przypięty', () => {
       expect([...SCENARIUSZE_OTYLOSCI.pliki].sort()).toEqual([
-        'home-docpro-readonly.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'karta-otylosc-bez-punktu-wlaczenia.spec.mjs',
+        'home-docpro-readonly.spec.mjs', 'home-otylosc-lustro-docpro.spec.mjs',
+        'karta-leczenie-etap2.spec.mjs', 'karta-otylosc-bez-punktu-wlaczenia.spec.mjs',
         'karta-otylosc-cykle-rata-3.spec.mjs', 'karta-otylosc-cykle-rata-4.spec.mjs', 'kotwica-okna-chpl.spec.mjs',
         'otylosc-cykle-rata-1.spec.mjs', 'otylosc-cykle-rata-2.spec.mjs', 'otylosc-cykle-rata-4-modul.spec.mjs',
         'otylosc-cykle-rata-4.spec.mjs', 'otylosc-dawka.spec.mjs', 'otylosc-docpro-powloka.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs',
@@ -670,8 +671,8 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       // Całą grupę uruchamia wyłącznie kod otyłości i docpro.html; wspólne pliki aplikacji (sejf, app.js, vilda_bmi.js…)
       // uruchamiają tylko siatki monitora.
       expect([...SCENARIUSZE_OTYLOSCI.zrodla].sort()).toEqual(['docpro.html', 'obesity_response_criteria.js',
-        'obesity_therapy.js', 'obesity_therapy_monitor.js', 'vilda_cykle_leczenia.js', 'vilda_otylosc_leki_dane.js',
-        'vilda_skok_docpro.js']);
+        'obesity_therapy.js', 'obesity_therapy_monitor.js', 'vilda_cykle_leczenia.js', 'vilda_otylosc_karta_ui.js',
+        'vilda_otylosc_leki_dane.js', 'vilda_skok_docpro.js']);
       for (const regula of REGULY) {
         expect(regula.zrodla.filter((plik) => POZA_ZRODLAMI_OTYLOSCI.includes(plik))).toEqual([]);
       }
@@ -715,6 +716,13 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
           + 'ponad limit czasu grupy, skrót leczenia sprawdza tests/unit/otylosc-sekcja-karty.test.mjs',
         'home-otylosc-sekcja-mobile.spec.mjs': 'lista leczeń, nagłówek i fokus w Karcie (vilda_patient_treatment_ui.js spoza źródeł); '
           + 'ponad limit czasu grupy, skrót leczenia sprawdza tests/unit/otylosc-sekcja-karty.test.mjs',
+        'home-otylosc-lustro.spec.mjs': 'żółta linia i lista leczenia w wizycie na Start; z nim grupa przekroczyłaby 15 min, reguły '
+          + 'na prawdziwym sejfie sprawdzają tests/unit/otylosc-lustro, otylosc-lista-wizyty i otylosc-linia-karty',
+        'home-otylosc-lustro-mobile.spec.mjs': 'układ żółtej linii na telefonie; powód jak home-otylosc-lustro.spec.mjs',
+        'otylosc-kontynuacja-wizyta.spec.mjs': '„+ Kontynuacja” z pomiarem wizyty na Start; z nim grupa przekroczyłaby 15 min, reguły, '
+          + 'teksty i zapis na prawdziwym sejfie sprawdzają tests/unit/otylosc-wizyta-reguly, otylosc-karta-teksty i otylosc-karta-zapis',
+        'otylosc-kontynuacja-wizyta-mobile.spec.mjs': 'układ okna na telefonie; powód jak otylosc-kontynuacja-wizyta.spec.mjs',
+        'otylosc-kontynuacja-wizyta-offline.spec.mjs': 'ta sama droga bez sieci po aktualizacji service workera; powód jak otylosc-kontynuacja-wizyta.spec.mjs',
       };
       for (const plik of Object.keys(POZA_REGULA)) {
         expect(naDysku, `${plik}: nie ma go w tests/e2e (usunięty albo przemianowany) — usuń albo popraw jego wpis `
@@ -805,6 +813,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       ['vilda_otylosc_leki_dane.js', 'wszystkie'],
       ['obesity_response_criteria.js', 'wszystkie'],
       ['vilda_cykle_leczenia.js', 'wszystkie'],
+      ['vilda_otylosc_karta_ui.js', 'wszystkie'],
       ['vilda_bmi.js', 'siatki monitora'],
       ['vilda_vault.js', 'siatki monitora'],
       ['app.js', 'siatki monitora'],

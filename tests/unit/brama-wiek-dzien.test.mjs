@@ -7,6 +7,9 @@ import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomia
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
 import { restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
+import { restoreDeletionTraceVaultBaseline } from '../../tools/slad-usuniecia-vault-delta.mjs';
+import { restoreTreatmentPointVaultBaseline } from '../../tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs';
+import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-WIEK-DZIEN (docs/clinical/ALGORITHMS.md, decyzje właściciela 2026-12-22 i 2026-12-23): okno „Ktoś inny zmienił
@@ -431,21 +434,22 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
     expect(zapisane.advanced.data.measurements[1].arrowComment || '').toBe('');
   });
 
-  // Dawny pomiar dostaje identyfikator dopiero przy poprawce. Gdy wzrost lub masę zmieniono w obu oknach, okno nazywa
-  // pomiar z bazy dopisanym i zostają oba, jak przed tą regułą. Poprawka z drugiego okna nie znika bez pytania.
+  // Dawny pomiar dostaje identyfikator dopiero przy poprawce. Gdy wzrost lub masę zmieniono w obu oknach, okno pyta o jeden
+  // pomiar, a przyjęcie bierze z bazy tylko wartość zmienioną tam (P-BRAMA-DWA-OKNA, decyzja właściciela 2026-12-24).
   it.each([
     ['bez dnia, wzrost tam, masa tutaj', undefined, {}, { height: 159 }, { weight: 47 }],
     ['bez dnia, masa w obu oknach', undefined, {}, { weight: 46.5 }, { weight: 47 }],
     ['identyfikator nadany przy odczycie, wzrost tam, masa tutaj', 'm-para-fikcyjny', { dateISO: DZIEN }, { height: 159 }, { weight: 47 }],
     ['identyfikator nadany przy odczycie, bez dnia, wzrost w obu oknach', 'm-para-fikcyjny', {}, { height: 159 }, { height: 158.5 }],
-  ])('dawny pomiar o wymiarach zmienionych w obu oknach: pytanie i oba pomiary (%s)', async (_, uid, pola, tam, tutaj) => {
+  ])('dawny pomiar o wymiarach zmienionych w obu oknach: pytanie i jeden pomiar (%s)', async (_, uid, pola, tam, tutaj) => {
     const row = wiersz({ uid, ...pola }), nowy = { ...row, uid: 'm-gabinet-fikcyjny', ...tam };
     const dane = { zapis: karta([inny, row]), drugie: wersja(rows => { rows.splice(1, 1, nowy); }),
       formularz: wczytane => { Object.assign(wczytane.advanced.data.measurements[1], tutaj); return wczytane; } };
     const { pytania, wiersze } = await zapisz(dane);
-    expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual([['dodany', ...widok([nowy])]]);
-    expect(wiersze).toHaveLength(3);
-    expect(wiersze).toEqual(expect.arrayContaining(widok([inny, nowy, { ...row, ...tutaj }])));
+    const razem = { ...row, ...tutaj, ...tam };
+    expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.wBazie, item.wZapisie, item.pomiar])])).toEqual([
+      ['zmieniony', ...widok([nowy, { ...row, ...tutaj }, razem])]]);
+    expect(wiersze).toEqual(widok([inny, razem]));
     expect((await zapisz({ ...dane, decyzja: 'nadpisz' })).wiersze).toEqual(widok([inny, { ...row, ...tutaj }]));
     // Ta sama poprawka w obu oknach to nadal jeden pomiar i nie ma o co pytać.
     const zgodne = await zapisz({ ...dane, formularz: wczytane => { Object.assign(wczytane.advanced.data.measurements[1], tam); return wczytane; } });
@@ -473,9 +477,10 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
       expect(wiersze.map(String).filter(item => !znane.includes(item))).toEqual([]);
       expect(wiersze.map(String)).toEqual(expect.arrayContaining(widok([inny, row, ...tam]).map(String)));
       expect(pytania.flat().every(item => item.rodzaj === 'dodany')).toBe(true);
-      // We Free ta sama poprawka w obu oknach ma jeden klucz, więc nie ma o co pytać.
-      const bezPytania = tutaj === 'poprawiony tak samo' && plan === 'free' && tam.length === 1;
+      // Ta sama poprawka w obu oknach: nie ma o co pytać. We Free ma jeden klucz, a w PRO pomiar zostaje raz (P-BRAMA-DWA-OKNA).
+      const bezPytania = tutaj === 'poprawiony tak samo' && tam.length === 1;
       expect(pytania.flat().length > 0).toBe(!bezPytania);
+      if (bezPytania && plan === 'pro') expect(wiersze.map(String).filter(item => item === String(widok([poprawiony])[0]))).toHaveLength(1);
     }
   });
 
@@ -713,12 +718,13 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
     expect(wiersze).toEqual(widok([inny, { ...row, ...tam, weight: 47 }]));
   });
 
-  // Osobna, następna poprawka (decyzja właściciela 2026-12-23) zmieni ten wynik.
-  it('ten sam identyfikator, wzrost tam, masa tutaj: jak dotąd bez pytania i bez drugiego pomiaru', async () => {
+  // P-BRAMA-DWA-OKNA (decyzja właściciela 2026-12-24): wzrost z drugiego okna nie ginie bez pytania.
+  it('ten sam identyfikator, wzrost tam, masa tutaj: pytanie i jeden pomiar z obiema zmianami', async () => {
     const row = wiersz({ uid: UID });
     const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: wersja(rows => { rows[1].height = 159; }),
       formularz: dane => { dane.advanced.data.measurements[1].weight = 47; return dane; } });
-    expect([pytania, wiersze]).toEqual([[], widok([inny, { ...row, weight: 47 }])]);
+    expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.wBazie])])).toEqual([['zmieniony', ...widok([{ ...row, height: 159 }])]]);
+    expect(wiersze).toEqual(widok([inny, { ...row, height: 159, weight: 47 }]));
   });
 
   it('punkt leczenia z tego samego miesiąca nie zastępuje usuniętego pomiaru', async () => {
@@ -914,8 +920,10 @@ describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
   const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
   const digest = value => createHash('sha256').update(value).digest('hex');
   const published = read('vilda_vault.js');
-  // Nad tą warstwą leżą późniejsze: P-LACZENIE-POMIAROW, P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY.
-  const vault = restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(restoreGhVisitCorrectionVaultBaseline(published))));
+  // Nad tą warstwą leżą późniejsze: P-LACZENIE-POMIAROW, P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT,
+  // P-GH-KOREKTA-WIZYTY i P-BRAMA-DWA-OKNA.
+  const vault = restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
+    restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(published)))))));
   const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
     source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
   it('odtwarza poprzedni obraz bajt w bajt i odrzuca zmienione wejście', () => {

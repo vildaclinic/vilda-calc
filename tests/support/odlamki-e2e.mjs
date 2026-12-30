@@ -98,7 +98,8 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 // - SCENARIUSZE_OTYLOSCI (trzy siatki i wybrane scenariusze monitora DocPro, „Zaleceń”, Karty otyłości z dziennikiem
 //   i skoku Karta → monitor) idą, gdy PR zmienia kod otyłości (obesity_therapy_monitor.js, obesity_therapy.js,
 //   obesity_response_criteria.js, vilda_cykle_leczenia.js, od 2026-12-22 także odbiornik skoku vilda_skok_docpro.js,
-//   a od kroku 2b etapu 3 tabela leków vilda_otylosc_leki_dane.js) albo docpro.html. Wspólne pliki aplikacji z PLIKI
+//   a od kroku 2b etapu 3 tabela leków vilda_otylosc_leki_dane.js, od etapu 4 żółta linia vilda_otylosc_karta_ui.js)
+//   albo docpro.html. Wspólne pliki aplikacji z PLIKI
 //   siatek tej grupy nie uruchamiają: sam sejf zmienia się w 14,2% i 20,8% commitów audyt (od 2026-12-01 i od
 //   2026-11-01), a wspólne pliki sprawdza lista podstawowa i nocna regresja.
 // Częstość na commitach audyt (pierwszy rodzic, do 404d8c1d; od 2026-12-01: 155 commitów, od 2026-11-01: 371): siatki
@@ -134,6 +135,11 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 // - sekcja „Leczenie otyłości” w Karcie (home-otylosc-sekcja*, P-OTYLOSC-SEKCJA): lista leczeń, nagłówek i fokus
 //   z vilda_patient_treatment_ui.js spoza źródeł. W CI z 2026-12-23 179–430 s na plik, czyli ponad limity grupy (150 s na plik,
 //   15 min razem). Skrót leczenia z vilda_cykle_leczenia.js sprawdza w każdym PR otylosc-sekcja-karty.test.mjs.
+// - żółta linia i lista leczenia w wizycie na Start (home-otylosc-lustro, home-otylosc-lustro-mobile, P-OTYLOSC-LISTY):
+//   z nimi grupa przekroczyłaby 15 min. Te same reguły na prawdziwym sejfie sprawdzają w każdym PR otylosc-lustro,
+//   otylosc-lista-wizyty i otylosc-linia-karty (testy jednostkowe). Część z DocPro jest w grupie.
+// - „+ Kontynuacja” z pomiarem wizyty na Start (otylosc-kontynuacja-wizyta, -mobile, -offline, P-OTYLOSC-KONTYNUACJA): powód ten sam. Reguły,
+//   teksty i zapis na prawdziwym sejfie sprawdzają otylosc-wizyta-reguly, otylosc-karta-teksty i otylosc-karta-zapis.
 // Reguły nie zastępują pełnej regresji: nocna regresja Chromium i pelny_e2e przed scaleniem zostają.
 export const POZA_ZRODLAMI_OTYLOSCI = Object.freeze(['vilda_auth_ui.js', 'vilda_patient_treatment_ui.js']);
 const zrodlaOtylosci = (...listy) => Object.freeze([...new Set(listy.flat())]
@@ -200,9 +206,11 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'otylosc-monitor-lek.spec.mjs',
     // Zgoda na lek poza ChPL w „Zaleceniach” przy zmianie pacjenta (P-OTYLOSC-ZGODA-CHPL).
     'otylosc-zgoda-poza-chpl.spec.mjs',
+    // Lek z „Ustaw” i zapis starszej wizyty z DocPro wobec listy z dziennika na Start (P-OTYLOSC-LISTY).
+    'home-otylosc-lustro-docpro.spec.mjs',
   ]),
   zrodla: zrodlaOtylosci('obesity_therapy_monitor.js', 'obesity_therapy.js', 'obesity_response_criteria.js',
-    'vilda_otylosc_leki_dane.js', 'vilda_cykle_leczenia.js', 'vilda_skok_docpro.js', 'docpro.html'),
+    'vilda_otylosc_leki_dane.js', 'vilda_cykle_leczenia.js', 'vilda_otylosc_karta_ui.js', 'vilda_skok_docpro.js', 'docpro.html'),
   dokumentyBezWersji: Object.freeze(['docpro.html']),
 });
 

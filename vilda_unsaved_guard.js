@@ -657,7 +657,8 @@ function VildaGuardRunDecision(options, decision) {
   if (visit) copy = VildaVisitSwitchCopy(visit, mainDirty, copy);
   var note = leaving ? VildaGuardSignOutNote(leaving) : planDraft ? [copy.note, clcrPending && reason !== "opened" ? "Odrzucenie usunie też niezapisane oznaczenia i wynik Klirensu." : ""].filter(Boolean).join(" ")
     : [options.extraNote, clcrPending && mainDirty ? VildaKlirensGuardNote(reason) : "",
-    visit && clcrPending && !mainDirty ? "Przejście odrzuci też niezapisane oznaczenia i wynik Klirensu." : ""].filter(Boolean).join(" ");
+    visit && clcrPending && !mainDirty ? "Przejście odrzuci też niezapisane oznaczenia i wynik Klirensu." : "",
+    mainDirty && !clcrOnly && f.VildaOtyloscKartaUI?.dodanyPoZapisie?.() === true ? "Dodany wpis leczenia otyłości zostanie." : ""].filter(Boolean).join(" ");
   P(); b = true;
   var error = n("div", { class: "vug-err", role: "alert" });
   var save = n("button", { class: "vug-btn vug-primary", type: "button", text: copy.primary });

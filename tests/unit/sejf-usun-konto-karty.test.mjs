@@ -1080,8 +1080,8 @@ describe('ekran startowy (vilda_auth_ui.js) — baner tylko z napisu', () => {
     const ekrany = [];
     const nic = () => {};
     const sejf = { listUsers: async () => konta };
-    const me = new Function('e', 'Zt', 'jt', 'Ji', 'pn', 'ma', 'qa', 'fn', 'Ot', 'No', 'Jn', 'mn', 'Re', 'Aa', '$t', 'na', 'Ze', 'qn',
-      `${src.slice(od, doMn)}\nreturn me;`)(e, (x) => ekrany.push(x), () => sejf, nic, nic, nic, nic, nic, nic, nic, nic, nic, nic, nic, nic, () => '', () => '', nic);
+    const me = new Function('e', 'Zt', 'jt', 'Ji', 'pn', 'ma', 'qa', 'fn', 'Ot', 'No', 'Jn', 'mn', 'Re', 'Aa', '$t', 'na', 'Ze', 'qn', 'i',
+      `${src.slice(od, doMn)}\nreturn me;`)(e, (x) => ekrany.push(x), () => sejf, nic, nic, nic, nic, nic, nic, nic, nic, nic, nic, nic, nic, () => '', () => '', nic, {}); // i = window bez nowych ekranów wejścia
     const wszystkie = (x) => [x, ...x.dzieci.flatMap(wszystkie)];
     return {
       me,

@@ -49,7 +49,10 @@
   // Pacjenci, dla których otwarta pusta sekcja już raz poprosiła Kartę o ponowny odczyt (wpisy są, Karta ich nie pokazuje):
   // { patientId → { seen, focus } } — czy sekcja była wtedy na ekranie i czy miała fokus (Karta w oknie buduje się od nowa).
   var slotReloads = new Map();
-  var SLOT_WAIT_MS = 4000, SLOT_WHY = 'Rozpocznij wizytę, aby dodać Włączenie.';
+  // Etap 4: ostatni znany tekst żółtej linii o listach pacjentów — { patientId → { gabinet, okno } }, żeby przebudowa Karty nie
+  // ogłaszała go czytnikowi ekranu drugi raz. Karta w oknie może mieć inny tekst niż Karta pod nią.
+  var listsSaid = new Map(), obesityMeasureTimer = 0, obesityTimer = 0, obesityChanged = new Set();
+  var SLOT_WAIT_MS = 4000, OBESITY_READ_MS = 150, OBESITY_MEASURE_MS = 300, LISTS_SAY_MS = 300, SLOT_WHY = 'Rozpocznij wizytę, aby dodać Włączenie.';
   // „Wpisy leczenia otyłości (N) — Leczenie →” z Notatek: { card, until } — Karta, w której kliknięto; otyłość ma być wybrana,
   // zanim vilda_auth_ui.js przewinie do „Wpisów” i ustawi na nich fokus.
   var obesityJump = null, obesityReveal = null;
@@ -971,13 +974,49 @@
   // Wynik sprawdzenia przychodzi, gdy fokus jest już na sekcji, więc czytnik ekranu dostaje go w stałym elemencie role=status.
   // Po chwili element pustoszeje — ten sam tekst stoi w treści sekcji.
   function saySlot(view, section, slot) {
-    var live = section.querySelector(':scope > .vpt-slot-live'), check = view.slotCheck;
-    if (slot.state) { if (live) live.remove(); view.slotSaid = ''; return; }
-    if (!live) { live = node('p', 'vpt-slot-live'); live.setAttribute('role', 'status'); section.appendChild(live); }
+    var live = slotLive(section), check = view.slotCheck;
+    if (slot.state) {
+      view.slotSaid = '';
+      if (live.dataset.lists == null) live.textContent = '';
+      return;
+    }
+    delete live.dataset.lists;
     var text = check.state === 'reading' ? '' : slotTexts(check).join(' ') + (/^(empty|other)$/.test(check.state) && visitClosed(view) ? ' ' + SLOT_WHY : '');
     if (view.slotSaid === text) return;
     view.slotSaid = text; live.textContent = text;
     if (text) w.setTimeout(function () { if (live.textContent === text) live.textContent = ''; }, SLOT_WAIT_MS);
+  }
+  // Element powstaje pusty razem z sekcją i zostaje w niej: tekst wstawiony razem z elementem część czytników pomija.
+  function slotLive(section) {
+    var live = section.querySelector(':scope > .vpt-slot-live');
+    if (!live) { live = node('p', 'vpt-slot-live'); live.setAttribute('role', 'status'); section.appendChild(live); }
+    return live;
+  }
+  // Żółta linia karty otyłości i komunikat po działaniu na wpisie powstają od nowa przy każdej przebudowie Karty, więc same nie są
+  // role=status. Przebudowa chowa linię na czas odczytu: zmiana liczy się dopiero wtedy, gdy po chwili nadal jest. Gdy sekcji nie
+  // widać (inna zakładka Karty), tekst jest tylko zapamiętany — lekarz przeczyta go w treści karty, a ogłoszenie przyszłoby w
+  // oderwaniu od jego działania. Komunikat w zasłoniętym widoku karty czeka: po dodaniu wpisu karta zaraz pokaże „Wpisy”.
+  function sayLists(view, settled) {
+    var section = slotSection(view, OBESITY_MODULE), panel = section && obesityPanel(view);
+    if (!panel) return;
+    var place = view.root.closest('[role="dialog"]') ? 'okno' : 'gabinet', said = listsSaid.get(view.patientId) || {};
+    var visible = !section.hidden && section.getClientRects().length > 0, now = {};
+    [[place, '.vdo-listy'], [place + '-wpis', '[data-po-dzialaniu]']].forEach(function (item) {
+      var line = panel.querySelector(item[1] + ':not([hidden])');
+      if (line && item[1] === '[data-po-dzialaniu]' && visible && !line.getClientRects().length) return;
+      if ((line ? line.textContent : '') !== (said[item[0]] || '')) now[item[0]] = line ? line.textContent : '';
+    });
+    if (!Object.keys(now).length) return;
+    if (!settled) {
+      if (!view.listsTimer) view.listsTimer = w.setTimeout(function () { view.listsTimer = 0; if (current(view)) sayLists(view, true); }, LISTS_SAY_MS);
+      return;
+    }
+    listsSaid.set(view.patientId, Object.assign(said, now));
+    if (!visible) return;
+    var text = Object.keys(now).map(function (key) { return now[key]; }).filter(Boolean).join(' ');
+    var live = slotLive(section);
+    live.dataset.lists = ''; live.textContent = text;
+    if (text) w.setTimeout(function () { if (live.dataset.lists != null && live.textContent === text) live.textContent = ''; }, SLOT_WAIT_MS);
   }
   function slotHeading(slot) {
     var state = slot.state, head;
@@ -2065,7 +2104,7 @@
       if (view.parked) return;
       if (view.wasConnected && !view.root.isConnected) destroy(view);
       else if (!actorCurrent(view)) { if (!renewal(view)) destroy(view); }
-      else if (view.root.isConnected) { view.wasConnected = true; adoptGh(view); redrawSlots(view); if (view.pendingRefresh && !view.refreshQueued) requestRefresh(view); }
+      else if (view.root.isConnected) { view.wasConnected = true; adoptGh(view); redrawSlots(view); drawPendingObesity(view); sayLists(view); if (view.pendingRefresh && !view.refreshQueued) requestRefresh(view); }
     });
   }
   // Karta otyłości rysuje się sama po zapisie wpisu (vilda_auth_ui.js): lista leczeń i nagłówek sekcji idą za nią, gdy zmienił się
@@ -2086,6 +2125,7 @@
           if (view.vault !== vault || event && event.patientId && event.patientId !== view.patientId) return;
           if (name === 'onPatientDeleted') destroy(view); else requestRefresh(view);
         });
+        if (name !== 'onPatientDeleted') obesityDataChanged(event && event.patientId);
       });
     });
   }
@@ -2165,7 +2205,7 @@
       disposed: false, phase: 'loading', data: null, readGeneration: 0, pendingRefresh: true, refreshQueued: false, selected: options.selectedEpisodeId || null, restoreHint: null, cancelFocus: null, restoringFocus: false,
       focusId: typeof options.focusNoteId === 'string' ? options.focusNoteId : null,
       legacyNodes: Array.isArray(options.legacyPanels) ? options.legacyPanels.filter(function (entry) { return entry && entry.nodeType === 1; }) : [], renderAbort: new w.AbortController(), ownerAbort: new w.AbortController(), wasConnected: false, scope: null,
-      serial: ++chooserSerial, legacy: null, slotsMark: null, slotCheck: null, slotSaid: '', slotArrived: null, gh: ghOption(options.ghTherapy), pendingRender: false, parked: false };
+      serial: ++chooserSerial, legacy: null, slotsMark: null, slotCheck: null, slotSaid: '', slotArrived: null, gh: ghOption(options.ghTherapy), pendingRender: false, pendingObesity: false, listsTimer: 0, parked: false };
     if (options.compact) options.titleNode?.remove();
     else {
       var toolbar = node('div', 'vpt-toolbar'), toolbarCopy = node('div', 'vpt-toolbar-copy');
@@ -2218,8 +2258,9 @@
   // przewijanie (scroll-behavior: smooth), robi to animacją, która rusza dopiero po tym zadaniu — pomiar niżej nie widziałby
   // przesunięcia (telefon, unieważnienie punktu: strona zjeżdżała o 196 px). Na czas przerysowania przewijanie jest więc
   // natychmiastowe (klasa GH_INSTANT_SCROLL na <html>): przesunięcie jest widoczne od razu i wraca w tym samym zadaniu.
-  function keepGhPlace(view, draw) {
-    var section = ghSection(view), before = null, root = d.documentElement;
+  function keepGhPlace(view, draw) { keepPlace(function () { return ghSection(view); }, draw); }
+  function keepPlace(find, draw) {
+    var section = find(), before = null, root = d.documentElement;
     if (section && section.isConnected) {
       var box = section.getBoundingClientRect();
       if (box.bottom > 0 && box.top < w.innerHeight) before = box.top;
@@ -2228,7 +2269,7 @@
     if (instant) root.classList.add(GH_INSTANT_SCROLL);
     try {
       draw();
-      if (before == null || ghSection(view) !== section || !section.isConnected || typeof w.scrollBy !== 'function') return;
+      if (before == null || find() !== section || !section.isConnected || typeof w.scrollBy !== 'function') return;
       var shift = section.getBoundingClientRect().top - before;
       if (Math.abs(shift) >= 1) w.scrollBy({ top: shift, left: 0, behavior: 'instant' });
     } finally {
@@ -2237,12 +2278,78 @@
   }
   d.addEventListener('vilda:therapy-points-changed', function (event) { if (event && event.detail && event.detail.source === 'gh') redrawGh(); });
   d.addEventListener('vilda:home-encounter-changed', redrawGh);
+  // P-OTYLOSC-DO-KARTY, etap 4: karta otyłości (vilda_auth_ui.js) idzie za otwartą wizytą — jej zmiana zmienia żółtą linię i
+  // ostrzeżenie o pomiarze, a otwarcie i zamknięcie wizyty także przyciski wpisów, wszystko bez czytania sejfu — i za wpisami oraz
+  // zapisem wizyty. Te zdarzenia przychodzą seriami, więc odczyt jest jeden, a karta rysuje się tylko przy innych danych. Otwarty formularz, także okno wpisu tej karty, odkłada rysunek do zamknięcia.
+  function obesityBusy(view) {
+    return ghEditing(view) || !!(activeEditor && activeEditor.owner === view) || !!d.querySelector('.vdo-dialog');
+  }
+  function obesityData(view) {
+    var api = w.VildaKartaOtylosci, panel = obesityPanel(view);
+    if (!api || view.parked || !panel || !current(view)) return;
+    api.odswiez(panel, obesityDraw(view, panel));
+  }
+  // Rysunek karty u gospodarza: miejsce na ekranie i fokus zostają; otwarty formularz go odkłada (false).
+  function obesityDraw(view, panel) {
+    return function (draw) {
+      if (view.disposed || !current(view)) return false;
+      if (obesityBusy(view)) { view.pendingObesity = true; return false; }
+      var focused = obesityFocus(panel);
+      keepPlace(function () { return slotSection(view, OBESITY_MODULE); }, draw);
+      if (focused && !panel.contains(d.activeElement)) focused()?.focus({ preventScroll: true });
+      return true;
+    };
+  }
+  // Ten sam element po rysunku: zakładka karty albo przycisk przy tym samym wpisie.
+  function obesityFocus(panel) {
+    var focused = d.activeElement;
+    if (!focused || !panel.contains(focused)) return null;
+    var tab = focused.getAttribute('data-widok'), entry = focused.closest('[data-entry]')?.getAttribute('data-entry'), text = focused.textContent;
+    if (tab) return function () { return panel.querySelector('.vilda-ko-seg [data-widok="' + tab + '"]'); };
+    return function () {
+      var row = entry ? Array.from(panel.querySelectorAll('[data-entry]')).find(function (item) { return item.getAttribute('data-entry') === entry; }) : panel;
+      return Array.from(row ? row.querySelectorAll('button') : []).find(function (item) { return item.textContent === text; });
+    };
+  }
+  function drawPendingObesity(view) {
+    if (!view.pendingObesity || obesityBusy(view)) return;
+    view.pendingObesity = false; obesityData(view);
+  }
+  function obesityVisitChanged() {
+    Array.from(instances).forEach(function (view) {
+      var panel = !view.parked && w.VildaKartaOtylosci && obesityPanel(view);
+      if (panel && current(view)) w.VildaKartaOtylosci.przerysuj(panel, obesityDraw(view, panel));
+    });
+  }
+  // patientId — pacjent ze zdarzenia; bez niego każdy.
+  function obesityDataChanged(patientId) {
+    obesityChanged.add(patientId || '');
+    if (obesityTimer) return;
+    obesityTimer = w.setTimeout(function () {
+      var changed = obesityChanged; obesityTimer = 0; obesityChanged = new Set();
+      Array.from(instances).forEach(function (view) { if (changed.has('') || changed.has(view.patientId)) obesityData(view); });
+    }, OBESITY_READ_MS);
+  }
+  d.addEventListener('vilda:home-encounter-changed', obesityVisitChanged);
+  // Masa i wzrost w formularzu wizyty: karta porównuje je z wpisem dodanym w tej wizycie.
+  function obesityMeasurement(event) {
+    var id = event && event.target && event.target.id;
+    if (id !== 'weight' && id !== 'height') return;
+    if (obesityMeasureTimer) w.clearTimeout(obesityMeasureTimer);
+    obesityMeasureTimer = w.setTimeout(function () { obesityMeasureTimer = 0; obesityVisitChanged(); }, OBESITY_MEASURE_MS);
+  }
+  d.addEventListener('input', obesityMeasurement);
+  d.addEventListener('change', obesityMeasurement);
+  d.addEventListener('vilda:sync-merged', function () { obesityDataChanged(); });
+  d.addEventListener('vilda:therapy-points-changed', function (event) {
+    if (event && event.detail && event.detail.source === 'obesity-dziennik') obesityDataChanged();
+  });
   // The opened-from-chooser state belongs to one patient.
   function forgetGhOpened(event) {
     var detail = event && event.detail;
     if (event.type === 'vilda:patient-loaded' && detail && detail.source === 'save') return;
     var keep = event.type === 'vilda:patient-loaded' && detail && detail.patientId ? String(detail.patientId) : null;
-    [ghOpened, slotOpened, slotReloads].forEach(function (map) { Array.from(map.keys()).forEach(function (id) { if (id !== keep) map.delete(id); }); });
+    [ghOpened, slotOpened, slotReloads, listsSaid].forEach(function (map) { Array.from(map.keys()).forEach(function (id) { if (id !== keep) map.delete(id); }); });
     if (ghJump && ghJump.patientId !== keep) ghJump = null;
   }
   d.addEventListener('vilda:patient-loaded', forgetGhOpened);

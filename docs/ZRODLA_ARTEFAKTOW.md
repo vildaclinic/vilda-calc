@@ -2,10 +2,54 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-GH-PUNKT-DWA-URZADZENIA w sejfie (29.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to `tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs`.
+Działa po P-SLAD-USUNIECIA (baza `510b2d0d…`); nakłada ją i zdejmuje
+`tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji (`TreatmentPoint*`)
+jest `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`. Podstawienia w narzędziu zmieniają
+tylko bramę zapisu (`Bb6`). Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`.
+
+## P-SLAD-USUNIECIA w sejfie (29.12.2026)
+
+Warstwa `tools/slad-usuniecia-vault-delta.mjs` leży tuż pod P-GH-PUNKT-DWA-URZADZENIA.
+Działa po P-BRAMA-DWA-OKNA (baza `1351697a…`); nakłada ją i zdejmuje
+`tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji
+(`MeasurementTrace*`, `MeasurementKeepTraces`, `MeasurementDeletedRows` i pomocnicze)
+jest `tools/slad-usuniecia-vault.fragment.txt`. Podstawienia w narzędziu zmieniają
+bramę zapisu (`Bb6`), zapis wizyty i jej poprawki, usuwanie pomiaru, `BpaKopie`
+i `MeasurementStudyAccept`. Po zmianie policz na nowo `integrated`, a potem uruchom
+`node tools/update-clinical-workspace-base.mjs --write` i te same polecenia co przy
+P-WIEK-KOSTNY-ODCZYT niżej. Blok natywny bez zmian.
+Testy: `tests/unit/slad-usuniecia-vault-boundary.test.mjs`
+i `tests/unit/slad-usuniecia-*.test.mjs`. Reguła: P-SLAD-USUNIECIA
+w `docs/clinical/ALGORITHMS.md`.
+
+## P-BRAMA-DWA-OKNA w sejfie (24.12.2026)
+
+Warstwa `tools/measurement-two-windows-vault-delta.mjs` leży tuż pod P-SLAD-USUNIECIA.
+Działa po P-GH-KOREKTA-WIZYTY. Jej baza ma SHA-256
+`6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8`.
+Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
+Nowe funkcje działają tylko w PRO (decyzja właściciela 2026-12-28). `Bb6` liczy warunek `pro` raz
+i używa go w trzech miejscach. Najważniejsze to wczesne `if(pro)`: PRO woła `MeasurementQuestion`,
+a Free idzie dawnym, niezmienionym kodem pod nim. Osobnego kodu dla Free nie ma. Pilnuje tego `tests/unit/brama-free-jak-audyt.test.mjs`.
+Czytelnym źródłem jest `tools/measurement-two-windows-vault.fragment.txt`: `MeasurementVersions`
+wskazuje trzy wersje pomiaru (rekord, wczytana, formularz), a `MeasurementCertain` mówi, czy to na
+pewno jeden pomiar. `MeasurementUnanswered` pilnuje wartości lekarza, gdy okno nie dało odpowiedzi: bez wspólnego
+identyfikatora zostawia oba pomiary.
+Fragment używa funkcji warstwy P-BRAMA-WIEK-DZIEN i żadnej nie zmienia. Podstawienia w `Bb6`
+i `MeasurementStudyAccept` (badanie idzie za wierszem, który okno nazwało) są zapisane wprost
+w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same
+co niżej. Blok natywny bez zmian. Tekst okna jest w `conflictDetails()` w `vilda_auth_ui.js`.
+Reguła: P-BRAMA-DWA-OKNA w `docs/clinical/ALGORITHMS.md`. Testy:
+`tests/unit/brama-dwa-okna.test.mjs`, `tests/unit/brama-usuniety-jak-audyt.test.mjs`
+i `tests/e2e/brama-p14-dwa-okna.spec.mjs`.
+
 ## P-GH-KOREKTA-WIZYTY w sejfie (28.12.2026)
 
-Najbardziej zewnętrzna warstwa łańcucha to `tools/gh-korekta-wizyty-vault-delta.mjs`.
-Działa po P-WIEK-KOSTNY-ODCZYT (baza `21260adf…`); nakłada ją i zdejmuje
+Warstwa `tools/gh-korekta-wizyty-vault-delta.mjs` działa po P-WIEK-KOSTNY-ODCZYT
+(baza `21260adf…`), a nad nią leżą P-BRAMA-DWA-OKNA i P-SLAD-USUNIECIA; nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji
 (`MeasurementVisitRows`, `MeasurementVisitPointList`, `MeasurementVisitYears`,
 `MeasurementVisitFacts`, `MeasurementVisitShown`,
@@ -73,7 +117,8 @@ Reguła: P-ODCZYT-PLAN w `docs/clinical/ALGORITHMS.md`. Testy:
 ## P-LACZENIE-POMIAROW w sejfie (24.12.2026)
 
 Warstwa `tools/laczenie-pomiarow-vault-delta.mjs` działa po P-BRAMA-WIEK-DZIEN,
-a nad nią leżą P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY. Jej baza ma SHA-256
+a nad nią leżą P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY,
+P-BRAMA-DWA-OKNA i P-SLAD-USUNIECIA. Jej baza ma SHA-256
 `1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6`.
 Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
 Czytelnym źródłem reguły (`GrowthMissingRows` i `GrowthSameRow`) jest
@@ -93,7 +138,8 @@ i `tests/e2e/scalanie-duplikatow.spec.mjs`.
 
 Warstwa `tools/measurement-age-day-vault-delta.mjs` działa po P-ZGODNA-KOPIA,
 a nad nią leżą P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY. Jej baza ma SHA-256
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY,
+P-BRAMA-DWA-OKNA i P-SLAD-USUNIECIA. Jej baza ma SHA-256
 `1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4`.
 Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
 Czytelnym źródłem wszystkich funkcji `Measurement…`, których używa brama zapisu P14
@@ -110,7 +156,8 @@ niżej. Blok natywny bez zmian. Teksty okna są w czytelnym bloku `vilda_auth_ui
 
 Warstwa `tools/zgodna-kopia-vault-delta.mjs` działa po P-PARA-POMIARU (baza
 `8f3666a0…`), a nad nią leżą P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY. Nakłada ją i zdejmuje
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY,
+P-BRAMA-DWA-OKNA i P-SLAD-USUNIECIA. Nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Zmienia tylko przegląd „Sprawdź pomiary”
 i identyfikatory rozpoznanych wierszy (`VildaGrowthHistory`: `review` i `clinical`)
 oraz ich rozpoznanie w bramie zapisu (`BbaDawny`).
@@ -124,7 +171,8 @@ same co niżej. Blok natywny bez zmian. Testy: `tests/unit/zgodna-kopia-pomiaru.
 Warstwa `tools/para-pomiaru-vault-delta.mjs` działa po P-WIEK-KOSTNY-ZAPIS
 (baza `c52cbcc9…`), a nad nią leżą P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN,
 P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY.
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY,
+P-BRAMA-DWA-OKNA i P-SLAD-USUNIECIA.
 Wszystkie nakłada i zdejmuje
 `tools/session-restore-vault-delta.mjs`. W bramie zapisu P14 (`Bb6`) dodaje jedno wywołanie funkcji `BpaKopie`
 i przekazuje jej decyzję formularzowi w polu `kopia` przyjętego pomiaru. O kopii rozstrzyga `MeasurementIntakeCopy`
@@ -139,7 +187,8 @@ i `tests/unit/para-pomiaru-vault-boundary.test.mjs`.
 Warstwa `tools/wiek-kostny-zapis-vault-delta.mjs` działa po „Kopii pomiaru w spożyciu
 przy korekcie w Karcie” (baza `61c5fb1c…`), a nad nią leżą P-PARA-POMIARU, P-ZGODNA-KOPIA,
 P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY. Wszystkie nakłada i zdejmuje
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY,
+P-BRAMA-DWA-OKNA i P-SLAD-USUNIECIA. Wszystkie nakłada i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Zmienia bramę zapisu P14
 (`Bb6`), przegląd „Sprawdź pomiary” (`VildaGrowthHistory.review` i `resolve`)
 i dodaje funkcje `BbaLata`, `BbaZ`, `BbaJeden`, `BbaDawny` i `BbaWizyta`,
@@ -155,7 +204,8 @@ w `vilda_vault.js` jest `tools/tempo-gh-kopia-vault.fragment.txt`. Narzędzie
 `tools/tempo-gh-kopia-vault-delta.mjs` nakłada warstwę, nad którą leżą kolejno
 „Kopia pomiaru w spożyciu przy korekcie w Karcie”, P-WIEK-KOSTNY-ZAPIS,
 P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY. Warstwa
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY,
+P-BRAMA-DWA-OKNA i P-SLAD-USUNIECIA. Warstwa
 działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
 fragment z `tools/tempo-vault-history.fragment.txt`, wiersze osi czasu
 Historii (`MeasurementTimeline`, `MeasurementTimelineVelocity`
@@ -184,7 +234,8 @@ Czytelnym źródłem funkcji `MeasurementIntakeCopy` w `vilda_vault.js` jest
 `tools/intake-copy-correction-vault-delta.mjs` nakłada się na wynik warstwy P-TEMPO-GH-KOPIA (baza `9130a999…`, wynik
 `61c5fb1c…`), a nad nią leżą P-WIEK-KOSTNY-ZAPIS,
 P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY. Zmienia też wskazanie kopii
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY,
+P-BRAMA-DWA-OKNA i P-SLAD-USUNIECIA. Zmienia też wskazanie kopii
 w osi czasu (`intakeCopy`) oraz `MeasurementMutation`, `MeasurementEdit`
 i `MeasurementRemove`. Reguła: „K13 w Karcie pacjenta” w `docs/clinical/ALGORITHMS.md`.
 
@@ -1583,6 +1634,8 @@ else Et(n, p);
 // Jednorazowo, przed rzeczywistą edycją, z niezmienionej sesji tej samej karty
 // odczytanej przy starcie. Bez wymaganego nazwiska; dostępne pola wetują sprzeczność.
 // Nie nadpisuje zainicjalizowanego carrier ani jawnego czyszczenia.
+// Gdy szkic ma ocenę, to samo wywołanie poprzedza restoreKeptFormVisit, a formularz
+// jest czytany od nowa (P-SZKIC-F5-POKWITANIE).
 if (r.VildaPubertyAssessmentState)
   r.VildaPubertyAssessmentState.restoreSessionIfUninitialized(i);
 
@@ -5082,9 +5135,11 @@ P-PARA-POMIARU (`tools/para-pomiaru-vault-delta.mjs`),
 P-ZGODNA-KOPIA (`tools/zgodna-kopia-vault-delta.mjs`),
 P-BRAMA-WIEK-DZIEN (`tools/measurement-age-day-vault-delta.mjs`),
 P-LACZENIE-POMIAROW (`tools/laczenie-pomiarow-vault-delta.mjs`),
-P-ODCZYT-PLAN (`tools/odczyt-plan-vault-delta.mjs`)
-P-WIEK-KOSTNY-ODCZYT (`tools/wiek-kostny-odczyt-vault-delta.mjs`)
-i P-GH-KOREKTA-WIZYTY (`tools/gh-korekta-wizyty-vault-delta.mjs`).
+P-ODCZYT-PLAN (`tools/odczyt-plan-vault-delta.mjs`),
+P-WIEK-KOSTNY-ODCZYT (`tools/wiek-kostny-odczyt-vault-delta.mjs`),
+P-GH-KOREKTA-WIZYTY (`tools/gh-korekta-wizyty-vault-delta.mjs`),
+P-BRAMA-DWA-OKNA (`tools/measurement-two-windows-vault-delta.mjs`)
+i P-SLAD-USUNIECIA (`tools/slad-usuniecia-vault-delta.mjs`).
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
 `node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
 Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`
@@ -7503,6 +7558,47 @@ oznaczony wpis w szczegółach wizyty na surowo; danych nie zmienia.
 **Testy.** `tests/unit/dziennik-otylosci-wizyta.test.mjs`, `tests/unit/visit-history-ui.test.mjs`, `tests/unit/whole-visit-trash.test.mjs` i
 `tests/e2e/home-gabinet-visit-trash.spec.mjs`.
 
+## Listy pacjentów z dziennika leczenia i żółta linia (P-OTYLOSC-LISTY, etap 4, PR B, 2026-12-28)
+
+Opis działania i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-LISTY. Czytelne źródła:
+
+- `vilda_otylosc_karta_ui.js` (nowy, `window.VildaOtyloscKartaUI`) — `linia` (odczyt zapisów i tekst linii w karcie), `stanWizyty` (czy karta
+  działa w otwartej wizycie), `dataWizyty`. Ładuje go osiem stron zaraz po `vilda_cykle_leczenia.js`; w service workerze ma wpis precache
+  i jedzie w paczce wizyt (`tools/build-visit-ui-precache.mjs`);
+- `vilda_cykle_leczenia.js` — `listaDoZapisu`, `listaWyjsciowa`, `lustro`, `lekZListy`, `faktyList`, `zgodneListy`, `wlasciwa`, `trescLinii`,
+  `ustawListe` i przełącznik `LISTA_WIZYTY_Z_DZIENNIKA`;
+- `vilda_home_encounter.js` — lista przy otwarciu, F5 i zapisie wizyty, szybka ścieżka, `applyObesityEntry` (wpis z Karty na listę w formularzu);
+- `vilda_patient_treatment_ui.js` — odświeżanie karty otyłości i ogłoszenie linii czytnikowi ekranu
+  (stały, pusty element `role="status"` w sekcji; zmienia się w nim tylko tekst).
+
+**`vilda_auth_ui.js`, zmiany w miejscu.** `Ob_dz` dostaje ostatni argument z opcjami Karty (`prezentacja`, `captureVisitBinding`, `snapshotId`), a
+jej odświeżenie rysuje kartę tylko przy innych danych. `Ko_karta` wstawia linię pod nagłówkiem. Widok karty w Gabinecie ma własną pamięć
+(`Ko_widokiGabinetu`), którą czyści `Kg_nowePrzyjecie`. Nowe API: `window.VildaKartaOtylosci` — `przerysuj(box)` po zmianie wizyty,
+`odswiez(box)` po zmianie danych. `vilda_auth_ui.css`: `.vdo-listy` (tło `#fff7e4`, ramka `#e3bd6d`).
+
+**Granice.** Sejf, manifest natywny, eksport, import i monitor DocPro bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
+`node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
+
+## „+ Kontynuacja” z pomiarem wizyty (P-OTYLOSC-KONTYNUACJA, etap 4, PR C, 2026-12-29)
+
+Reguły i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-KONTYNUACJA; ustalenia i teksty: `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Etap 4”. Bez nowego
+pliku ładowanego przez strony. Czytelne źródła:
+
+- `vilda_cykle_leczenia.js` — `wpisDoPodpowiedzi`, `pomiarWizytyWpisu`, `wpisZPomiaremWizyty`, `tylkoDoOdczytu`, `kartyWizyt`; okno wpisu, „Usuń”,
+  „Cofnij”, „Przywróć” i kolejność zapisu (`zapiszWpis`): wizyta, świeży odczyt dziennika, wpis, lista w formularzu, komunikat;
+- `vilda_otylosc_karta_ui.js` — `wolno` (kto i gdzie zmienia wpis), pomiar otwartej wizyty, „Skąd pomiar”, teksty okna, ostrzeżenie, komunikat,
+  znacznik dodanego wpisu w `sessionStorage` (`vildaOtyloscDodanyWpis`, same identyfikatory), `naCzasZapisu` i `zapisBezOkna`;
+- `vilda_home_encounter.js` (`submitVisit`) i `vilda_home_gabinet.js` (`requestPatientClose`) — „Zakończ wizytę”, „Zapisz zmiany” i „Zamknij
+  kartę” czekają na zapis wpisu bez okna (`zapisBezOkna`);
+- `vilda_patient_treatment_ui.js` — ostrzeżenie odświeżane po zmianie masy i wzrostu w Analizie; ogłoszenie komunikatu po dodaniu wpisu;
+- `vilda_unsaved_guard.js` — zdanie „Dodany wpis leczenia otyłości zostanie.”;
+- `vilda_auth_ui.css` — `.vdo-skad-pomiar`, `.vdo-znak-ta`, żółte ostrzeżenie.
+
+**`vilda_auth_ui.js`, zmiana w miejscu.** `Ob_dz` przekazuje sekcji `prezentacja` i `captureVisitBinding`, a po dodaniu wpisu otwiera widok „Wpisy”.
+
+**Granice.** Sejf, manifest natywny, eksport, import, monitor DocPro i `vilda_otylosc_wpisy.js` bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
+`node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
+
 ## Opisy klucza odzyskiwania i informacja o kopii konta (P-KLUCZ-OPISY, 2026-12-28)
 
 **Po co.** Teksty o kluczu odzyskiwania nie mówiły, że sam klucz nie zawiera danych i że wcześniejszy plik kopii otwiera klucz z dnia jego
@@ -7560,3 +7656,14 @@ wyłącznie z migawki. Wiek kostny tej wizyty liczy teraz `boneAgeForChart` w `v
 migawki (pole `boneAgeMonths`), z tej samej reguły P-WIEK-KOSTNY-ODCZYT. Reguła, wartości i zapis bez zmian.
 Test granicy: `centile-live-render-adapter.spec.mjs`; pole migawki: `centile-live-data.test.mjs`.
 `header-patient-status-offline.spec.mjs` porównuje sesję ze starszym wydaniem i zna teraz końcówkę klucza obliczeń z #1420.
+
+## Pasek o odmowie chmury w nagłówku (P-PASEK-ODMOWY-CHMURY, 2026-12-29)
+
+Pasek „Chmura nie przyjęła zmian po wygaśnięciu PRO…” (`warnCloudPublicationRefused`, `vilda_sync_integration.js`) był przypięty do
+dołu okna i zasłaniał „Wyloguj się”, stopkę oraz dolne menu. Teraz jest ostatnim wierszem nagłówka (`body > header`). Wysokość
+nagłówka mierzą `Cm_sidebarPosition` i `--chrome-layout-header-height`, więc menu, panele i baza pacjentów zaczynają się pod paskiem.
+Powłoka przelicza wysokość paneli po zmianie wysokości nagłówka także na komputerze (`Sl_watchGeometry`, `vilda_shell.js`). Strona bez
+widocznego nagłówka zachowuje pasek na dole. Treść paska, plik kopii, wysyłka i zasady PRO/Free bez zmian.
+
+**Odtworzenie.** Warstwa `tests/fixtures/cloud-warning-header-source-delta.json` (`transformSource` z `tools/source-byte-delta.mjs`)
+odtwarza `vilda_sync_integration.js` w obu kierunkach; sprawdza to `npm run test:repo`. Układ: `tests/e2e/pasek-odmowa-chmury.spec.mjs`.

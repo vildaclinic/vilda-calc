@@ -72,6 +72,7 @@ testBezSW.describe('P-WERSJA-APLIKACJI: SW zablokowany', () => {
   testBezSW.use({ serviceWorkers: 'block' });
 
   testBezSW('(1) gość: „nieustalona” na ustawienia.html i w ramce powłoki; linia poza akordeonami', async ({ page, context }) => {
+    await regulamin(page);
     await page.goto('/ustawienia.html', { waitUntil: 'load' });
     await gosc(page);
     const linia = page.locator('#settingsAppVersion');
@@ -165,6 +166,7 @@ test.describe('P-WERSJA-APLIKACJI: SW dozwolony (serwer aktualizacji)', () => {
 
   test('(3) linia = wersja SW; obca pamięć bez wpływu; pobrana aktualizacja; po „Aktualizuj” nowa; bez sieci ta sama', async ({ page, context, updateServer }) => {
     const v1 = updateServer.cacheName().replace('pwa-kalorii-shell-v', '');
+    await regulamin(page);
     await page.goto('/ustawienia.html', { waitUntil: 'load' });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 120_000 });
     await expect(wartosc(page)).toHaveText(v1, { timeout: 30_000 });

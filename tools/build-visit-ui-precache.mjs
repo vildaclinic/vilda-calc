@@ -6,7 +6,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const FILES = ['inter-font.css', 'vilda_ui_intents.js', 'vilda_przerwana_praca.js', 'vilda_visit_context.js', 'vilda_visit_history_ui.js', 'vilda_visit_history_ui.css', 'vilda_docpro_visit_guard.js', 'vilda_skok_docpro.js', 'vilda_otylosc_leki_dane.js',
+const FILES = ['inter-font.css', 'vilda_ui_intents.js', 'vilda_przerwana_praca.js', 'vilda_visit_context.js', 'vilda_visit_history_ui.js', 'vilda_visit_history_ui.css', 'vilda_docpro_visit_guard.js', 'vilda_skok_docpro.js', 'vilda_otylosc_leki_dane.js', 'vilda_otylosc_karta_ui.js',
   'vilda_home_workspace.js', 'vilda_home_workspace.css', 'vilda_home_perinatal.js', 'vilda_sga_birth_results.css', 'vilda_patient_sga_ui.css', 'vilda_home_growth.js', 'vilda_home_growth_views.js', 'vilda_home_growth_views.css', 'vilda_home_growth_charts.js',
   'vilda_home_tools.css', 'vilda_home_tools.js', 'vilda_home_tools_vitals.js',
   'vilda_home_tools_anthropometry.js', 'vilda_home_tools_nutrition.js', 'vilda_home_tools_intake.js',
@@ -21,7 +21,8 @@ const FILES = ['inter-font.css', 'vilda_ui_intents.js', 'vilda_przerwana_praca.j
   'vilda_home_visit_comparison_model.js', 'vilda_home_comparison_clinical.js',
   'vilda_home_visit_comparison.js', 'vilda_home_visit_comparison.css',
   'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', 'vilda_sync_epoch.js', 'vilda_epoch_sync.js',
-  'vilda_spreadsheet_export.js', 'vilda_clear_recovery.js'];
+  'vilda_spreadsheet_export.js', 'vilda_clear_recovery.js', 'vilda_wejscie.js', 'vilda_wejscie.css',
+  'inline_o_aplikacji_00.css', 'o-aplikacji.js'];
 const MANIFEST = 'runtime/visit-ui-precache/manifest.json';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 function fail(message) { throw new Error('Visit UI precache: ' + message); }

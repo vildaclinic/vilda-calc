@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij, ustawNaMiejscu } from '../support/uklad-czekanie.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // P-KLIRENS-ETYKIETY (2026-10-01) — kliknięcie w nazwę pola nie może otwierać dymku „i".
 //

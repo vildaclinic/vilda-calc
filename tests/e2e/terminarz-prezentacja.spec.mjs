@@ -1,5 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '../support/test-czas.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: bez zapisanej zgody jego okno zasłoniłoby stronę (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // Audyt Terminarza 2026-09-02, I10/D5/D6 — strażnicy prezentacji na REALNEJ stronie terminarz.html
 // z prawdziwym sejfem (VildaVault, IndexedDB). Wzorzec i pomocniki jak w

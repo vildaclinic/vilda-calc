@@ -2,6 +2,7 @@ import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalAccount, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { planPro } from '../support/nazwa-produktu.mjs';
 
 test.beforeEach(prepareFictionalPlan);
 
@@ -91,13 +92,13 @@ test('Niepotwierdzony plan Notatnika czeka na decyzję i pozwala wrócić po bł
   }));
   expect(provider).toEqual({granted:false, state:'unknown'});
   const contents = notebook.locator('#notesContainer');
-  await expect(contents).not.toContainText('Notatki to funkcja Vilda PRO');
+  await expect(contents).not.toContainText(`Notatki to funkcja ${planPro}`);
   await expect(contents).not.toContainText(title);
   await expect(contents.getByRole('button', {name:'Wczytaj Notatnik ponownie'})).toBeVisible();
   expect(await notebook.evaluate(() => window.VildaProAccess.refreshEntitlement())).toEqual({ok:false,plan:'unknown'});
   await notebook.evaluate(() => window.VildaProAccess.setPlan(null));
   expect(await notebook.evaluate(() => window.VildaProAccess.getDisplayState())).toBe('free');
-  await expect(contents).toContainText('Notatki to funkcja Vilda PRO');
+  await expect(contents).toContainText(`Notatki to funkcja ${planPro}`);
   await expect(contents).not.toContainText(title);
   await notebook.evaluate(() => {
     const access = window.VildaProAccess;
@@ -109,7 +110,7 @@ test('Niepotwierdzony plan Notatnika czeka na decyzję i pozwala wrócić po bł
     delete window.VildaProAccess.getDisplayState;
     document.dispatchEvent(new CustomEvent('vildaProAccessChanged'));
   });
-  await expect(contents).toContainText('Notatki to funkcja Vilda PRO');
+  await expect(contents).toContainText(`Notatki to funkcja ${planPro}`);
   await notebook.evaluate(() => {
     const access = window.VildaProAccess;
     window.useFictionalPlan(access);

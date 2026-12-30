@@ -46,7 +46,7 @@ async function przebieg({ v1, naA, wB, odpowiedz, wczesniej = false, zasada = tr
   const badanie = b ? [b.lata, b.atAgeMonths, !!b.przyjete] : null;
   return { d, nowa, badanie, wiersze, tempo, punkty, // Wartość bez daty zostaje w `last` bez zmian. O jej pomiarze mówi spis, więc porównuje ją `badanie`.
     ostatni: ostatni ? [ostatni.years, ostatni.source === 'legacy' ? 'bez daty' : ostatni.atAgeMonths] : null,
-    pytania: d.pytania.b.map(p => p.map(({ rodzaj, pomiar }) => [rodzaj, pomiar.ageMonths, pomiar.height, pomiar.weight])) };
+    pytania: d.pytania.b.map(p => p.filter(({ gdzie }) => gdzie !== 'ghTherapyPoints').map(({ rodzaj, pomiar }) => [rodzaj, pomiar.ageMonths, pomiar.height, pomiar.weight])) };
 }
 const wynik = ({ wiersze, tempo, ostatni, badanie }) => ({ wiersze, tempo, ostatni, badanie });
 const DZIEN = '2026-06-17';
@@ -63,7 +63,8 @@ describe('P-GH-KOREKTA-WIZYTY • poprawka wizyty, której pomiar jest punktem G
     expect(x.d.pytania.b[0][0].punktWFormularzu).toEqual({ ageMonths: 138, height: 138, weight: 29.5, boneAgeYears: null, dateISO: DZIEN });
     expect(x.wiersze).toEqual([[...pomiar, null, DZIEN]]);
     expect(x.tempo).toEqual([[126, 131.5, 26.5], [132, 134.9, 28], pomiar]);
-    expect(x.punkty.map(p => [p.id, p.height, p.weight])).toEqual([['gh-1', 134.9, 28], ['gh-2', 138, 29.5]]);
+    // Punkt poprawiony razem z wizytą przychodzi z bazy (P-GH-PUNKT-DWA-URZADZENIA), inaczej zostaje bez zmian.
+    expect(x.punkty.map(p => [p.id, p.height, p.weight])).toEqual([['gh-1', 134.9, 28], ['gh-2', _.includes('w punkcie') ? 136 : 138, 29.5]]);
   });
 
   it.each([

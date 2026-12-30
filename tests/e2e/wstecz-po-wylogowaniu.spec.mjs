@@ -67,9 +67,12 @@ async function przejdz(page, adres) {
   await cdp.send('Runtime.evaluate', { expression: `window.location.href = ${JSON.stringify(adres)}` });
   await page.waitForURL(url => url.pathname === adres.replace(/[?#].*$/, ''));
   await gotowe(page);
+  // Strona opuszczona zaraz po wczytaniu kończy rozruch już w pamięci i Chromium czasem ją usuwa. Pomiar w CI na
+  // Notatniku: wyjście od razu 14 z 288 stron usuniętych, po tej przerwie 0 z 288.
+  await page.waitForTimeout(2000);
 }
 // Ekran logowania pokazuje się dopiero po ponownym wczytaniu strony; w CI trwało to ponad 4 s.
-const pytanieOKonto = page => expect(page.getByText('Kto się loguje?')).toBeVisible({ timeout: 20_000 });
+const pytanieOKonto = page => expect(page.getByText('Wybierz profil')).toBeVisible({ timeout: 20_000 });
 // „Wyloguj się” z menu strony; koniec sesji karty i ekran logowania.
 async function wyloguj(page, { szkic = false } = {}) {
   // Niezapisany szkic tej karty: „Wyloguj się” pyta (P-WYLOGUJ-PYTANIE), a lekarz go odrzuca.
@@ -103,8 +106,19 @@ async function ekranLogowania(page) {
   expect(stan).toEqual({ sesja: null, otwarte: 0 });
   for (const frame of page.frames()) expect(await frame.locator('body').innerText()).not.toMatch(DANE_A);
 }
+// Chromium usuwa z pamięci stronę, w której po odłożeniu wykonał się jeszcze kod (JavaScriptExecution). Na obciążonym
+// komputerze robiła to automatyczna kopia konta: powłoka zaczyna oczekującą kopię przy opuszczaniu strony. Oba zapisy
+// w kontoA() idą jeden po drugim, więc kopia jest jedna; test wychodzi ze strony dopiero po jej zapisaniu.
+async function kopiaGotowa(frame) {
+  await expect.poll(() => frame.evaluate(async () => {
+    const stan = await window.VildaFileExport.getAutoBackupStatus();
+    const { held = [], pending = [] } = await navigator.locks.query();
+    return !!stan?.lastBackupAtISO && ![...held, ...pending].some(lock => lock.name === 'vilda-wiw-file-export-v1');
+  }), { timeout: 30_000 }).toBe(true);
+}
 async function kontoA(page, opcje) {
-  const { ids } = await createFictionalVault(page, opcje);
+  const { frame, ids } = await createFictionalVault(page, opcje);
+  await kopiaGotowa(frame);
   return ids;
 }
 // Aplikacja i Start trafiają do pamięci przeglądarki tylko wtedy, gdy blokadę zapisu trzyma inna karta.

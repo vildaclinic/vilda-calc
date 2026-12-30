@@ -3,6 +3,10 @@ import { readLegacyEditedProjection, readVisibleSavedHistory } from '../support/
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
 import { applySession, base, captureSave, card, choose, details, expectBlocked, expectResult, openCalculator, restore } from '../support/klirens-fehco3.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 async function openDetails(page) {
   if (await details(page).getAttribute('open') === null) await kliknij(details(page).locator(':scope > summary'));

@@ -126,7 +126,7 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
 
 - **Reguła.** Jak w R-01. Instrukcja § 2 pkt 1: nowa funkcja zmieniająca zapisane dane pacjenta działa
   w otwartej wizycie, „chyba że właściciel zdecyduje inaczej”.
-- **Stan.** Dziennik leczenia otyłości (P-OTYLOSC-DZIENNIK, 2026-11-18) zapisuje wpisy jako notatki pacjenta,
+- **Stan do P-OTYLOSC-KONTYNUACJA (2026-12-29).** Dziennik leczenia otyłości (P-OTYLOSC-DZIENNIK, 2026-11-18) zapisuje wpisy jako notatki pacjenta,
   poza wizytą. To skutek decyzji właściciela z 2026-11-17/18: masa przysłana przez pacjenta albo rodzica po
   wizycie nie może być nową wersją ostatniej wizyty. Decyzja jest starsza niż zasada z 2026-12-07. W Karcie
   „+ Kontynuacja”, „Popraw”, „Usuń”, „Cofnij”, „Przywróć” i „Wybierz wersję” działają bez rozpoczętej
@@ -134,7 +134,11 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   źródło pomiaru i rodzaj urządzenia. Wyjątek: wersje przeniesione z dawnych punktów mają tylko chwilę
   przeniesienia, bez urządzenia. Nie ma oznaczenia osoby (R-06) ani powiązania z wizytą. Wpis od pacjenta nie
   ma pola informanta ani sposobu przekazania (`EDM_ZRODLA.md` § 7 pkt 15).
-- **Status.** Do wdrożenia. Decyzja właściciela z 2026-12-16 (DO2 i DO4 w `docs/OTYLOSC_DO_KARTY_PLAN.md`; instrukcja
+- **Status.** Część wdrożona, reszta do wdrożenia. **Wdrożone w Karcie (etap 4, PR C):** Kontynuację z pomiarem z gabinetu dodaje się,
+  poprawia, usuwa i przywraca tylko w otwartej wizycie. Jej wersje mają oznaczenie tej wizyty, a niezapisana wizyta zapisuje się razem z nimi. Poza
+  wizytą zostaje wpis z pomiarem od pacjenta (wystarczy jedna taka wartość) i „Wybierz wersję”, bez oznaczenia także w otwartej wizycie. **Zostaje:**
+  Włączenie, Zakończenie i zmiana leku w Karcie (etap 5) oraz monitor DocPro, który zapisuje wpisy bez oznaczenia wizyty (etapy 5–8b).
+  Decyzja właściciela z 2026-12-16 (DO2 i DO4 w `docs/OTYLOSC_DO_KARTY_PLAN.md`; instrukcja
   § 2 pkt 29): zdarzenia przebiegu tylko w otwartej wizycie, z jej oznaczeniem; poza wizytą zostaje zapisany wyjątek dla
   pomiaru od pacjenta (Kontynuacja ze źródłem „Pacjent”, także ze zmianą dawki tego samego leku, z jej poprawką,
   usunięciem i cofnięciem) oraz dla „Wybierz wersję”, także gdy przywraca unieważniony wpis (DO2 b, f). Wchodzi w
@@ -202,6 +206,10 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   dziennika, właściciel przyjął 2026-12-15, że śladem zmiany jest dziennik (DO1 d; instrukcja § 2 pkt 28). Zmiany tej
   listy bez wpisu w dzienniku (np. R-13) i pozostała treść wizyty — do decyzji; właściciel 2026-12-16 zlecił na to
   osobny plan dla całej aplikacji.
+- **Dopisek 2026-12-28** (P-OTYLOSC-LISTY; ustalenie 5 z makiety etapu 4). „Zakończ wizytę” bez zmian w formularzu zapisuje
+  wizytę, gdy dziennik leczenia otyłości zmieni przez to listy pacjentów. Powstaje nowa rewizja z tymi samymi pomiarami i tą samą
+  chwilą pierwszego zapisu; zmienia się tylko lista leczenia, a jej poprzedniej treści w zapisie wizyty nie ma. Śladem zmiany jest
+  dziennik (DO1 d). Rewizja nie oznacza więc, że lekarz zmienił pomiary tej wizyty.
 
 ## R-15. Usunięcie notatki wersji wpisu dziennika otyłości poza dziennikiem
 
