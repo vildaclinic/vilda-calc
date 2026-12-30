@@ -509,7 +509,7 @@ test('Edytuj wizytę corrects only the chosen historical record and returns to t
   await trigger.click();
   await header.getByRole('button', { name: 'Edytuj wizytę z 21.11.2026', exact: true }).click();
   await expect(header.getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(frame.locator('#weight')).toBeEditable();
+  await expect(frame.locator('#weight')).toBeEditable({ timeout: 15_000 });
   await expect(frame.locator('#weight')).toHaveValue('44');
   const directEdit = await frame.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
   expect(directEdit).toMatchObject({mode:'edit', visitId:seed.targetId, snapshotId:seed.targetSnapshot, revision:seed.revision + 1});

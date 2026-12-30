@@ -114,8 +114,8 @@ export function kartaSpozycia({ pro = true, bezReguly = false } = {}) {
     formularz = { sex: pole(plec), age: pole(Math.floor(teraz.m / 12)), ageMonths: pole(teraz.m % 12), weight: pole(teraz.w), height: pole(teraz.h), intakePal: pole(pal), palFactor: pole(pal) };
     wiersze = [...(bezBiezacego ? [] : [wiersz(teraz, true)]), ...historia.map((x) => wiersz(x))];
     miejsce = Object.fromEntries(miejsca.map((id) => [id, element(id)]));
-    // Stan w pamięci mają dzieci: w PRO advancedGrowthData, we Free basicGrowthData. U dorosłego zostają wiersze na stronie.
-    const pomiary = (wzrastanie || []).map(pomiar), stan = wzrastanie && teraz.m < 216 ? { measurements: pomiary } : null;
+    // Stan w pamięci mają dzieci w PRO (advancedGrowthData) i wszyscy we Free (basicGrowthData). U dorosłego w PRO zostają wiersze na stronie.
+    const pomiary = (wzrastanie || []).map(pomiar), stan = wzrastanie && (!pro || teraz.m < 216) ? { measurements: pomiary } : null;
     Object.assign(win, { intakeHistory: null, intakeEstimatedKcalPerDay: null, advancedGrowthData: pro ? stan : null, basicGrowthData: pro ? null : stan, collectAdvancedMeasurements: () => (pro ? pomiary : []) });
 
     app.calcEstimatedIntake();
