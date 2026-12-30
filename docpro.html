@@ -2441,10 +2441,10 @@
         </div>
         <div class="bpm-sub">Parametry kostne (opcjonalnie — DXA/klinika)</div>
         <div class="bpm-fgrid">
-          <label>LS aBMD Z-score<input id="bisphosMonLsZ" inputmode="decimal" placeholder="np. −2,4"></label>
-          <label>TBLH Z-score<input id="bisphosMonTblhZ" inputmode="decimal" placeholder="np. −2,1"></label>
+          <label>LS aBMD Z-score<input id="bisphosMonLsZ" inputmode="text" placeholder="np. −2,4"></label>
+          <label>TBLH Z-score<input id="bisphosMonTblhZ" inputmode="text" placeholder="np. −2,1"></label>
           <label>Złamania od ost. wizyty<input id="bisphosMonFractures" inputmode="numeric" placeholder="np. 0"></label>
-          <label>Wzrost-SDS<input id="bisphosMonHeightSds" inputmode="decimal" placeholder="np. −2,6"></label>
+          <label>Wzrost-SDS<input id="bisphosMonHeightSds" inputmode="text" placeholder="np. −2,6"></label>
           <label>Ból VAS (0–10)<input id="bisphosMonVas" inputmode="numeric" placeholder="0–10"></label>
         </div>
         <div style="font-size:.75rem;color:#5a7274;margin-top:10px;">Rodzaj wizyty:</div>
@@ -2470,7 +2470,7 @@
         <div id="bisphosBoneTableWrap" style="display:none;overflow-x:auto;">
           <table>
             <thead><tr>
-              <th class="bpm-l">Data / wiek</th><th>LS aBMD Z</th><th>TBLH Z</th><th>Δ od włączenia</th><th>Złamania</th><th>Wzrost-SDS</th><th>Ból VAS</th>
+              <th class="bpm-l">Data / wiek</th><th>LS aBMD Z</th><th>TBLH Z</th><th>Δ LS Z od 1. badania</th><th>Złamania</th><th>Wzrost-SDS</th><th>Ból VAS</th>
             </tr></thead>
             <tbody id="bisphosBoneTbody"></tbody>
           </table>
@@ -3143,7 +3143,7 @@
          elementów DOM oraz funkcji (np. pobierania masy ciała). Skrypt ten oblicza dawki 
          pamidronianu i zoledronianu na podstawie wagi dziecka oraz wybranych parametrów terapii. -->
     <script src="bisphos_therapy.js?v=8" defer></script>
-    <script src="bisphos_therapy_monitor.js?v=8" defer></script>
+    <script src="bisphos_therapy_monitor.js?v=9" defer></script>
     <script src="sga_intergrowth_data.js" defer></script>
     <script src="sga_malewski_data.js" defer></script>
     <script src="sga_birth_module.js?v=16" defer></script>
