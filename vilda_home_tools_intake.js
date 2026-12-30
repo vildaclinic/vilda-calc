@@ -33,7 +33,8 @@
     const ghId = node.getAttribute('data-gh-id') || ghTwin?.getAttribute('data-gh-id') || null;
     const gh = !!ghId || node.getAttribute('data-gh-sync') === 'true' || ghTwin?.getAttribute('data-gh-sync') === 'true';
     const values = Object.fromEntries(fields.map(([key, className]) => [key, fieldControl(node, className).value]));
-    return { id: rowIds.get(node), locked, gh, ghId, uid, dateISO, syncId, values };
+    return { id: rowIds.get(node), locked, gh, ghId, uid, dateISO, syncId, values,
+      visitId: node.dataset.visitId || null, snapshotId: node.dataset.snapshotId || null };
   }
 
   const months = values => values.ageYears === '' && values.ageMonths === '' ? null : Number(values.ageYears) * 12 + Number(values.ageMonths);
@@ -52,9 +53,9 @@
     if (!w.VildaGrowthMode?.pro() || !w._advRows || !paired() && (!state || state.loading)) return [];
     const nodes = w._advRows().map(node => {
       if (!rowIds.has(node)) rowIds.set(node, ++nextRowId);
-      const { measurementUid, measurementDate } = node.dataset, ghId = node.getAttribute('data-gh-id') || null;
+      const { measurementUid, measurementDate, visitId = null, snapshotId = null } = node.dataset, ghId = node.getAttribute('data-gh-id') || null;
       return { key: rowIds.get(node), node, uid: measurementUid || null, dateISO: measurementDate || null,
-        ghId, gh: !!ghId || node.getAttribute('data-gh-sync') === 'true', values: Object.fromEntries(
+        visitId, snapshotId, ghId, gh: !!ghId || node.getAttribute('data-gh-sync') === 'true', values: Object.fromEntries(
           ['.adv-age-years', '.adv-age-months', '.adv-height', '.adv-weight'].map((field, i) => [fields[i][0], node.querySelector(field)?.value || ''])) };
     });
     // The form of an adult does not show the rows of a saved visit. The save keeps them.
@@ -63,6 +64,7 @@
     return nodes.concat(stored.map((record, index) => {
       const age = Math.round(record.ageMonths ?? record.ageYears * 12);
       return { key: 'stored-' + index, record, uid: record.uid || null, dateISO: record.dateISO || null, ghId: record.ghId || null,
+        visitId: record.visitId || null, snapshotId: record.snapshotId || null,
         gh: !!record.ghId || record.ghSync === true, values: { ageYears: text(Math.floor(age / 12)), ageMonths: text(age % 12),
           height: text(record.height), weight: text(record.weight) } };
     }).filter(item => !nodes.some(shown => item.uid ? shown.uid === item.uid : item.ghId ? shown.ghId === item.ghId
@@ -73,6 +75,22 @@
   function owns(item, row) {
     const syncId = item.node?.dataset.advIntakeSyncId, twin = syncId && w._findIntakeHistoryRowBySyncId(syncId);
     return !!twin && rowIds.get(twin) === row.id || (item.gh ? !!item.ghId && row.ghId === item.ghId : !!item.uid && row.uid === item.uid);
+  }
+  // P-SPOZYCIE-OBA-MIEJSCA (owner decision 2B): an older copy has no identifier, so only its age, height and weight can
+  // point to its growth measurement. Exactly one measurement must fit on each side, and no identifier, day, visit or
+  // treatment point may speak against it. The tolerance is that of the growth window (K13).
+  function copyOf(row, rows, sources) {
+    if (paired() || row.locked || row.gh || row.uid || !complete(row.values) || sources.some(item => owns(item, row))) return null;
+    const near = values => complete(values) && months(values) === months(row.values)
+      && ['height', 'weight'].every(key => Math.abs(values[key] - row.values[key]) <= .05 + 1e-9);
+    if (rows.some(other => other.id !== row.id && !other.locked && near(other.values))) return null;
+    const same = sources.filter(item => near(item.values)), manual = same.filter(item => !item.gh), item = manual[0];
+    if (manual.length !== 1 || rows.some(other => owns(item, other)) || row.dateISO && row.dateISO !== item.dateISO
+      || ['visitId', 'snapshotId'].some(key => row[key] && item[key] && row[key] !== item[key])) return null;
+    // A treatment point saved from this very measurement has its identifier. Any other one is another measurement.
+    const points = (Array.isArray(w.ghTherapyPoints) ? w.ghTherapyPoints : []).filter(Boolean).map(point => ({ uid: point.measurementUid,
+      values: { ageYears: String(point.ageYears || 0), ageMonths: String(point.ageMonths || 0), height: point.height, weight: point.weight } }));
+    return [...same.filter(other => other.gh), ...points].some(point => near(point.values) && !(item.uid && point.uid === item.uid)) ? null : item;
   }
   function growthOnly(rows, basics) {
     const sources = growthSources(), manual = sources.filter(item => !item.gh), taken = new Set(), found = new Set();
@@ -91,9 +109,9 @@
   }
   // The growth measurement that stays when this row leaves the calculation. Null when there is none, when it lacks
   // a value that only the calculation has, or when the window could not show it any more, as with the current visit.
-  function keptGrowth(row, rows, basics) {
+  function keptGrowth(row, rows, basics, copy) {
     if (row.locked || blank(row.values)) return null;
-    const item = growthOnly(rows.filter(other => other !== row), basics).find(source => owns(source, row));
+    const item = growthOnly(rows.filter(other => other !== row), basics).find(source => copy ? source.key === copy.key : owns(source, row));
     return item && complete(item.values) ? item.values : null;
   }
   function allRows() {
@@ -104,9 +122,11 @@
     const current = ready && !rows.some(row => row.locked) && currentValues(basics);
     // The doctor learns before a correction or a removal that it reaches the growth table too.
     // The rows of an adult's saved visit are not in the form. The save corrects or removes them by the identifier.
-    const stored = ready ? [] : growthSources().filter(item => item.record);
-    const listed = rows.map(row => ({ ...row, kept: ready ? null : keptGrowth(row, rows, basics), withdrawn: false,
-      linked: !row.locked && !row.gh && !blank(row.values) && (!!row.syncId && !!w._findAdvRowBySyncId?.(row.syncId) || stored.some(item => !item.gh && owns(item, row))) }));
+    const sources = ready ? [] : growthSources(), stored = sources.filter(item => item.record);
+    const copies = new Map(rows.map(row => [row, copyOf(row, rows, sources)]));
+    const listed = rows.map(row => ({ ...row, kept: ready ? null : keptGrowth(row, rows, basics, copies.get(row)), withdrawn: false,
+      growthDay: copies.get(row)?.dateISO || null,
+      linked: !row.locked && !row.gh && !blank(row.values) && (!!copies.get(row) || !!row.syncId && !!w._findAdvRowBySyncId?.(row.syncId) || stored.some(item => !item.gh && owns(item, row))) }));
     return [...current ? [{ id: 'current', locked: true, gh: false, ghId: null, uid: null, dateISO: null, syncId: null, values: current }] : [], ...listed, ...growth];
   }
 
@@ -370,7 +390,7 @@
   }
 
   function ageFromDate(row) {
-    return !!row.dateISO && !!w.VildaDobAge?.readISO?.();
+    return !!(row.dateISO || row.growthDay) && !!w.VildaDobAge?.readISO?.();
   }
 
   function planRows(draft) {
@@ -379,6 +399,9 @@
       return [row.id, { node, row }];
     }));
     const growth = new Map(growthOnly(Array.from(originals.values(), item => item.row), w.getUserBasics()).map(item => [item.key, item]));
+    const nativeList = Array.from(originals.values(), item => item.row), sources = paired() ? [] : growthSources();
+    // An older copy joins its growth measurement before the correction or the removal, so both places follow.
+    const links = [], copy = original => copyOf(original.row, nativeList, sources);
     const keep = new Set(), shown = new Set();
     const edits = [], additions = [], joins = [], withdraw = [];
     const listed = draft.rows.some(row => row.withdrawn) ? allRows() : [];
@@ -412,12 +435,18 @@
       }
       if (sameValues(row.values, original.row.values)) continue;
       if (original.row.locked || original.row.gh || !complete(row.values)) return null;
-      if (ageFromDate(original.row) && ['ageYears', 'ageMonths'].some(key =>
+      const twin = copy(original);
+      if (ageFromDate({ ...original.row, growthDay: twin?.dateISO }) && ['ageYears', 'ageMonths'].some(key =>
         row.values[key] !== original.row.values[key])) return null;
+      if (twin) links.push({ node: original.node, item: twin });
       edits.push({ ...original, values: row.values });
     }
     const remove = Array.from(originals.values()).filter(({ row }) => !keep.has(row.id));
     if (remove.some(({ row }) => row.locked || row.gh)) return null;
+    for (const original of remove) {
+      const twin = copy(original);
+      if (twin) links.push({ node: original.node, item: twin });
+    }
     const drop = Array.from(growth.values()).filter(item => !shown.has(item.key));
     if (drop.some(item => item.gh || !draft.paired)) return null;
     // The very measurement that the window shows from the growth history, entered by hand, is that measurement.
@@ -436,7 +465,7 @@
     };
     const entries = edits.filter(({ row }) => blank(row.values));
     for (const entry of entries) if (join(entry.values)) { edits.splice(edits.indexOf(entry), 1); remove.push(entry); }
-    return { edits, additions: additions.filter(values => !join(values)), remove, drop, withdraw, joins: joins.filter(item => item.included) };
+    return { edits, additions: additions.filter(values => !join(values)), remove, drop, withdraw, links, joins: joins.filter(item => item.included) };
   }
 
   function validate(draft) {
@@ -509,6 +538,7 @@
     if (paired() && Object.values(plan).some(list => list.length)) w._pairAdvancedAndIntakeRowsByOrder();
     // Pairing can replace the row of a measurement.
     const live = ({ node, row }) => node.isConnected ? node : !blank(row.values) && intakeTwin(row.syncId);
+    for (const { node, item } of plan.links) if (!isCurrent() || w.vildaJoinIntakeCopyToGrowth?.(node, item.node || item.record) !== true) return false;
     const empty = plan.edits.filter(({ row }) => blank(row.values));
     for (const edit of plan.edits.filter(item => !empty.includes(item)).concat(empty)) {
       if (!isCurrent()) return false;

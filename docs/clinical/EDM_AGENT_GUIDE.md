@@ -300,9 +300,9 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     „Usuń z obliczenia” usuwa tylko kopię ze „Spożycia”. Pomiar zostaje bez zmian we
     „Wzrastaniu”, a punkt w leczeniu GH. Nie traktuj tego jak usunięcia pomiaru.
     „Usuń pomiar” dalej usuwa potwierdzoną parę z obu miejsc.
-    Granica: poprawka dawnego pomiaru bez identyfikatora po ponownym otwarciu wizyty
-    obejmuje tylko „Spożycie”. Dotyczy to też własnego pomiaru każdej poprzedniej
-    wizyty, bo jego kopia nie ma identyfikatora. Zmieni to osobna, przyjęta zmiana.
+    Czwarty wyjątek (decyzja 2B właściciela z 2026-12-28, P-SPOZYCIE-OBA-MIEJSCA).
+    W tym samym oknie poprawka i usunięcie dawnej kopii bez identyfikatora obejmują
+    też „Wzrastanie”, gdy po obu stronach pasuje dokładnie jeden pomiar.
     Szczegóły są w sekcjach „K13” i „K13 w Karcie pacjenta” przy P-PRO-HISTORY
     w ALGORITHMS.md. Różnicę kopii w wizycie osoby dorosłej opisuje
     pkt 40.

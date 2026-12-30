@@ -40656,14 +40656,8 @@ Pozostałe teksty okna właściciel przyjął 2026-12-28 po obejrzeniu obrazów.
    - pomiar, którego „Wzrastanie” nie ma albo ma bez wzrostu lub masy.
 
 **Granice.**
-- Zapis nie nadaje identyfikatora niezmienionemu dawnemu pomiarowi (P-PARA-POMIARU). Po ponownym otwarciu poprawka
-  takiego pomiaru zmienia tylko „Spożycie”, a dawna wartość pojawia się w ramce. „Usuń pomiar” usuwa go wtedy tylko ze
-  „Spożycia”, więc działa jak wycofanie; osobnego przycisku ani dopisku tam nie ma. Tak samo jest z takim pomiarem
-  dziecka dodanym przez „Dodaj do obliczenia”: do zapisu okno łączy oba miejsca, po ponownym otwarciu już nie. Zmieni to
-  osobna zmiana (decyzja 2B).
-- To nie tylko dawne dane. Własny pomiar każdej poprzedniej wizyty ma w „Spożyciu” kopię bez identyfikatora, więc
-  w następnej wizycie ma tylko „Usuń pomiar”, bez „Usuń z obliczenia” i bez dopisku. „Usuń pomiar” zostawia go we
-  „Wzrastaniu” i w ramce, tak jak przed tą zmianą. To też obejmie zmiana 2B.
+- Zapis nie nadaje identyfikatora niezmienionemu dawnemu pomiarowi (P-PARA-POMIARU). Takiego pomiaru, w tym własnego
+  pomiaru każdej poprzedniej wizyty, dotyczy uzupełnienie P-SPOZYCIE-OBA-MIEJSCA niżej (decyzja 2B).
 - Osoba dorosła, korekta: niezapisana poprawka jednego pomiaru, F5, a potem korekta innego pomiaru tej wizyty w Karcie
   przywraca we „Wzrastaniu” wartość z sejfu. Było tak przed tą zmianą, ale kopia w „Spożyciu” zachowywała poprawkę.
   Po „Usuń z obliczenia” tej kopii nie ma, więc poprawkę trzeba wpisać ponownie. Do osobnej naprawy.
@@ -40685,6 +40679,50 @@ bez zmian (P-SPOZYCIE i wpisy powiązane). Akceptacja kliniczna właściciela: 2
 (poprawka przed wycofaniem), `tests/e2e/spozycie-okno-dodane-pomiary.spec.mjs` (9; w regule CI `SCENARIUSZE_OKNA_SPOZYCIA`).
 **Wersje.** SW 1.1.922, `app.js` 263, `vilda_data_import_export.js` 190, `vilda_home_tools.js` 13,
 `vilda_home_tools.css` 8, `vilda_home_tools_intake.js` 10.
+
+### Uzupełnienie: poprawka dawnego pomiaru bez identyfikatora obejmuje oba miejsca (P-SPOZYCIE-OBA-MIEJSCA, 2026-12-30)
+
+**Decyzja właściciela 2B (2026-12-28).** Poprawka dawnego pomiaru bez oznaczenia zmienia oba miejsca, gdy pasuje
+dokładnie jeden (wiek, wzrost, masa). Zmiana obejmuje też własny pomiar każdej poprzedniej wizyty i pomiar dziecka
+zapisany po „Dodaj do obliczenia”.
+
+**Skąd.** Dawna kopia w „Spożyciu” nie ma identyfikatora. Poprawka w oknie „Szacowane spożycie energii” zmieniała tylko
+kopię, a tempo wzrastania i wykresy liczyły się dalej z dawnej wartości. „Pomiary we „Wzrastaniu”” poprawiały już oba
+miejsca (K13), więc wynik zależał od tego, w którym oknie lekarz wpisał poprawkę.
+
+**Reguła** (konto PRO, ponownie otwarta wizyta i nowa wizyta zapisanego pacjenta; `copyOf` w `vilda_home_tools_intake.js`):
+1. Pasuje pomiar o tym samym wieku w pełnych miesiącach oraz wzroście i masie różnych najwyżej o 0,05. Musi być jeden po
+   każdej stronie. Inny pomiar w tym samym miesiącu wieku nie przeszkadza. K13 jest tu ostrożniejsze: przy kilku
+   pomiarach „Spożycia” w jednym wieku zostawia kopię bez zmian.
+2. Pary nie ma, gdy przeczy jej identyfikator, dzień badania, wizyta albo osobny punkt GH o tych samych wartościach.
+   Punkt GH zapisany z tego pomiaru (ten sam identyfikator) nie przeszkadza i sam się nie zmienia. Wtedy poprawka
+   i usunięcie działają jak dotąd, tylko w „Spożyciu”, a wiersz nie ma dopisku.
+3. Wiersz z parą ma dopisek z decyzji 4 („Poprawka i usunięcie obejmą też „Wzrastanie”.”) i „Usuń z obliczenia”.
+   „Usuń pomiar” usuwa pomiar z obu miejsc.
+4. Identyfikator, dzień i parę dostaje dopiero pomiar poprawiony albo usunięty przez „Zastosuj dane”
+   (`vildaJoinIntakeCopyToGrowth`). Otwarcie okna, PAL, „Usuń z obliczenia” i zmiana innego pomiaru niczego nie oznaczają.
+5. Gdy pomiar ma we „Wzrastaniu” datę, a pacjent datę urodzenia, wieku nie zmienia się w tym oknie. Data przechodzi na
+   kopię. Wiek kostny i komentarz zostają.
+6. Osoba dorosła: wierszy wizyty nie ma na ekranie. Zapisany wiersz bez identyfikatora dostaje go w module zapisu
+   (`nameVisitGrowthRow`), a zapis poprawia albo usuwa oba miejsca.
+
+**Co się nie zmienia.** Wzory, progi, PAL, jednostki, teksty okna, format zapisu, sejf i synchronizacja. Free i DocPro bez
+nowej logiki. Zapisane wcześniej wizyty: zmienia się tylko otwarta wizyta.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana kliniczna: poprawka zmienia też tempo wzrastania i ostrzeżenia, a „Usuń pomiar”
+usuwa pomiar także ze „Wzrastania”. Zasada przyjęta (2B), przykład liczbowy do pokazania właścicielowi przed scaleniem.
+Źródło medyczne: nie dotyczy (wzory bez zmian).
+
+**Przypadek `wejście → oczekiwany wynik`** (osoba fikcyjna, chłopiec 13 l., 158 cm, 46 kg, PAL 1,6; w obu miejscach dawny
+pomiar 12 l., 155 cm, 40 kg). W „Spożyciu” wzrost poprawiony na 152 cm:
+
+| | Dotąd | Teraz |
+| --- | --- | --- |
+| wzrost 12 l. we „Wzrastaniu” | 155 cm | 152 cm |
+| tempo wzrastania | 3 cm/rok, oznaczone jako wolne | 6 cm/rok |
+
+**Strażnicy.** `tests/unit/spozycie-okno-dodane-pomiary.test.mjs` (część „dawna kopia bez identyfikatora”),
+`tests/unit/wzrastanie-doroslego-zapis.test.mjs`, `tests/e2e/spozycie-okno-dodane-pomiary.spec.mjs` (dwa ostatnie).
 
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 

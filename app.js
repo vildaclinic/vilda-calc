@@ -576,8 +576,31 @@ function vildaAddGrowthMeasurementToIntake(source){
   _refreshAdvIntakeRowUi();
   return intake;
 }
-// The reverse of the function above: the measurement leaves the calculation and stays in the growth history (or the
-// treatment point in the GH list). Removing a row would remove its pair too, so the two rows are separated first.
+// P-SPOZYCIE-OBA-MIEJSCA: the intake window corrects or removes an older copy without an identifier. The window has
+// found the only growth measurement it can be (copyOf there), so both become one measurement first: one identifier,
+// day and pair. An adult's saved rows are not on the screen. The save finds the stored row by the identifier.
+function vildaJoinIntakeCopyToGrowth(intake,source){
+  const state=vildaCurrentGrowthHistoryRestore(),io=window.VildaDataImportExport;
+  if(!state||state.loading||!state.presence.advanced||!state.presence.intake||!window.VildaGrowthMode?.pro()||
+    !_getIntakeHistoryRows().includes(intake)||!vildaManualGrowthHistoryRow(intake)||intake.dataset.measurementUid||
+    state.createdPairs.some(pair=>pair.intake===intake))return false;
+  const advanced=typeof source.querySelector==="function"?source:null;
+  if(advanced&&(!_advRows().includes(advanced)||!vildaManualGrowthHistoryRow(advanced)||state.createdPairs.some(pair=>pair.advanced===advanced)))return false;
+  const uid=advanced?advanced.dataset.measurementUid||io?.newMeasurementUid?.():source.uid||io?.nameVisitGrowthRow?.(source);
+  if(!uid)return false;
+  if(advanced)advanced.dataset.measurementUid=uid;
+  const facts=advanced?advanced.dataset:{measurementDate:source.dateISO,visitId:source.visitId,snapshotId:source.snapshotId};
+  for(const key of ["measurementDate","visitId","snapshotId"])if(facts[key])intake.dataset[key]=facts[key];
+  intake.dataset.measurementUid=uid;
+  if(advanced){
+    const id=_nextAdvIntakeSyncId();
+    _setAdvIntakeSyncId(advanced,id);_setAdvIntakeSyncId(intake,id);
+    state.createdPairs.push({id,advanced,intake,uid});
+  }
+  return true;
+}
+// The reverse of vildaAddGrowthMeasurementToIntake: the measurement leaves the calculation and stays in the growth
+// history (or the treatment point in the GH list). Removing a row would remove its pair too, so the two rows are separated first.
 // Only two saved histories stay apart. In other visits the next pairing would bring the row back.
 function vildaWithdrawMeasurementFromIntake(intake){
   const state=vildaCurrentGrowthHistoryRestore();

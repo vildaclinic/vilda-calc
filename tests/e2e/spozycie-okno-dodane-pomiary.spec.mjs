@@ -155,9 +155,10 @@ test('ponownie otwarta wizyta: okno pokazuje pomiar, który jest tylko we „Wzr
   await okno.zastosuj();
   okno = await spozycie(frame);
   expect(await okno.widoczne()).toEqual([L12.join('/'), '12/6/156/59']);
-  // Lekarz wie przed kliknięciem „Usuń pomiar”, że pomiar zniknie też ze „Wzrastania”. 12 lat nie ma pary.
+  // Lekarz wie przed kliknięciem „Usuń pomiar”, że pomiar zniknie też ze „Wzrastania”.
+  // 12 lat to dawna kopia bez identyfikatora (decyzja 2B).
   await expect(okno.wiersze.nth(1)).toContainText('Poprawka i usunięcie obejmą też „Wzrastanie”.');
-  await expect(okno.wiersze.first()).not.toContainText('obejmą');
+  await expect(okno.wiersze.first()).toContainText('Poprawka i usunięcie obejmą też „Wzrastanie”.');
   expect(await frame.locator('#advMeasurements .measure-row').count()).toBe(2);
 });
 
@@ -405,4 +406,66 @@ test('„Usuń z obliczenia” w nowej wizycie: kopia z poprzedniej wizyty nie w
   expect(zapisana.spozycie.some(w => w.startsWith('150/'))).toBe(false);
   expect(zapisana.spozycie.at(-1)).toMatch(/^162\/160\/48\.6\//);
   expect(zapisana.kcal).toBe(2469); // ostatni okres liczy się od poprzedniej wizyty (13 lat)
+});
+
+// P-SPOZYCIE-OBA-MIEJSCA, decyzja 2B właściciela (28.12.2026): dawna kopia bez identyfikatora.
+test('dawny pomiar bez identyfikatora: poprawka i usunięcie obejmują oba miejsca po F5, zapisie i w następnej wizycie', async ({ page }) => {
+  let { frame, id } = await otwarta(page, { user: { sex: 'M', age: 13, height: 158, weight: 46 },
+    wzrastanie: [pomiar(12, 0, 153, 40), { ...pomiar(12, 6, 156, 59), boneAgeYears: 11.5 }], spozycie: [pomiar(12, 0, 153, 40), pomiar(12, 6, 156, 59), pomiar(13, 0, 158, 46)] });
+  let okno = await spozycie(frame);
+  await expect(okno.wynik).toContainText(Z_POMIAREM);
+  await okno.wiersze.nth(1).getByLabel('Masa · kg', { exact: true }).fill('49');
+  await okno.zastosuj();
+  const kcal = await frame.evaluate(() => window.intakeEstimatedKcalPerDay);
+  await page.waitForTimeout(1500); // szkic sesji zapisuje się z opóźnieniem
+  await page.reload();
+  frame = page.mainFrame();
+  await quiet(frame, id);
+  await analiza(frame);
+  await kafelPoF5(frame);
+  await zakoncz(frame, id);
+  const poPoprawce = await wSejfie(frame, id), poprawiony = expect.stringMatching(/^150\/156\/49\/\S+\/\/11\.5$/);
+  expect(poPoprawce.wzrastanie).toEqual(['144/153/40///', poprawiony]);
+  expect(poPoprawce.spozycie.map(w => w.split('/').slice(0, 3).join('/'))).toEqual(['144/153/40', '150/156/49', '156/158/46']);
+  expect(poPoprawce.spozycie[1].split('/')[3]).toBe(poPoprawce.wzrastanie[1].split('/')[3]);
+  expect(poPoprawce.kcal).toBe(kcal);
+  // Własny pomiar poprzedniej wizyty (13 lat) ma w następnej wizycie kopię w obu miejscach.
+  await otworzWizyte(page, frame, id, 'new');
+  await measure(frame, '160', '48');
+  await analiza(frame);
+  okno = await spozycie(frame);
+  expect(await ramka(okno).isVisible()).toBe(false);
+  const wiersz = async lata => okno.wiersze.nth((await okno.wiersze.evaluateAll(l => l.map(w => w.querySelector('.intake-ageY').value))).indexOf(lata));
+  await expect(await wiersz('13')).toContainText('Poprawka i usunięcie obejmą też „Wzrastanie”.');
+  await (await wiersz('13')).getByLabel('Masa · kg', { exact: true }).fill('47');
+  await przycisk(okno.wiersze.first(), 'Usuń pomiar').click();
+  await okno.zastosuj();
+  await zakoncz(frame, id);
+  const nastepna = await wSejfie(frame, id), trzy = lista => lista.map(w => w.split('/').slice(0, 3).join('/'));
+  expect(trzy(nastepna.wzrastanie)).toEqual(['150/156/49', '156/158/47']);
+  expect(trzy(nastepna.spozycie)).toEqual(expect.arrayContaining(['150/156/49', '156/158/47']));
+  expect(trzy(nastepna.spozycie)).not.toContain('144/153/40');
+});
+
+test('dawny pomiar bez identyfikatora u osoby dorosłej: poprawka i „Usuń z obliczenia” działają też na zapisany pomiar', async ({ page }) => {
+  const { frame, id } = await otwarta(page, { user: { sex: 'F', age: 40, height: 170, weight: 58 }, wzrastanie: [pomiar(39, 0, 170, 66), pomiar(39, 6, 170, 70)],
+    spozycie: [pomiar(39, 0, 170, 66), pomiar(39, 6, 170, 70), pomiar(40, 0, 170, 58)] });
+  let okno = await spozycie(frame);
+  await okno.wiersze.nth(1).getByLabel('Masa · kg', { exact: true }).fill('69');
+  await wycofanie(okno.wiersze, '39 lat · 170 cm · 66 kg$').click();
+  await okno.zastosuj();
+  await zakoncz(frame, id);
+  let zapisana = await wSejfie(frame, id);
+  expect(zapisana.wzrastanie).toEqual(['468/170/66///', expect.stringMatching(/^474\/170\/69\/\S+\/\/$/)]);
+  expect(zapisana.spozycie.map(w => w.split('/')[0])).toEqual(['474', '480']);
+  await otworzWizyte(page, frame, id);
+  await analiza(frame);
+  okno = await spozycie(frame);
+  await expect(ramka(okno)).toContainText('39 lat · 170 cm · 66 kg');
+  await przycisk(okno.wiersze.first(), 'Usuń pomiar').click();
+  await okno.zastosuj();
+  await zakoncz(frame, id);
+  zapisana = await wSejfie(frame, id);
+  expect(zapisana.wzrastanie).toEqual(['468/170/66///']);
+  expect(zapisana.spozycie.map(w => w.split('/')[0])).toEqual(['480']);
 });

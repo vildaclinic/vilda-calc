@@ -23,7 +23,7 @@ const FUNKCJE = ['getVildaAdvancedGrowthAdapter', '_callAdvIntakeHelper', '_getA
   'vildaCanSyncCreatedGrowthHistoryRow', 'vildaCreateOwnedGrowthHistoryPair', '_pairAdvancedAndIntakeRowsByOrder', '_pairAdvancedAndIntakeRowsByOrderUntracked',
   'handleIntakeHistoryAdd', '_handleIntakeHistoryAddUntracked', 'handleIntakeHistoryRowRemove', 'handleAdvancedMeasurementRowRemove', 'vildaBeginGrowthHistoryRestore',
   'vildaReadGrowthHistoryOwner', 'vildaCommitGrowthHistoryRestore', 'vildaBindRestoredMeasurementPairs', 'vildaManualGrowthHistoryRow', 'vildaSameGrowthHistoryMeasurement',
-  'vildaGrowthRowMeasurement', 'vildaEmptyGrowthHistoryRow', 'vildaNoteEmptyGrowthHistoryRows', 'vildaPairFirstGrowthHistoryEntry', 'vildaAddGrowthMeasurementToIntake', 'vildaWithdrawMeasurementFromIntake'];
+  'vildaGrowthRowMeasurement', 'vildaEmptyGrowthHistoryRow', 'vildaNoteEmptyGrowthHistoryRows', 'vildaPairFirstGrowthHistoryEntry', 'vildaAddGrowthMeasurementToIntake', 'vildaWithdrawMeasurementFromIntake', 'vildaJoinIntakeCopyToGrowth'];
 
 /** Pacjent 13 lat 0 mies., 158 cm, 46 kg. `wzrastanie`: wcześniejsze pomiary, `polaczone`: tabela spożycia już wypełniona.
  * `zapisane`: pomiary wizyty osoby dorosłej, których formularz nie pokazuje.
@@ -611,6 +611,102 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
         const test = formularz(opcje), lata = opcje.wizyta?.[0][0][0] || '10';
         expect(moznaWycofac(test)).toEqual([]);
         expect(() => test.zastosuj(wycofaj(lata))).toThrow();
+      });
+    });
+
+    // Decyzja 2B właściciela (28.12.2026): dawna kopia bez identyfikatora zmienia się w obu miejscach, gdy pasuje dokładnie jeden pomiar.
+    describe('dawna kopia bez identyfikatora (P-SPOZYCIE-OBA-MIEJSCA)', () => {
+      const wartosci = (test, tabela) => test.stan(tabela).map(row => row.wartosci), L10b = ['10', '0', '141', '34'];
+      const tabela = (test, id) => test.win.document.getElementById(id).children.filter(row => row.dataset.locked !== 'true');
+      const punktGh = (test, dane) => { test.win.ghTherapyPoints = [{ id: 'gh-fikcyjny', ageYears: 10, ageMonths: 0, height: 141, weight: 33, ...dane }]; };
+
+      it.each([['„Wzrastanie” z identyfikatorem', L10], ['oba miejsca bez identyfikatora', [...L10, 'bez uid']]])('poprawka zmienia oba miejsca, a dalsza poprawka i usunięcie też (%s)', (_opis, zapisany) => {
+        const test = formularz({ wzrastanie: [zapisany, L12], wizyta: [[L10], [L12, uid(L12)]] });
+        expect(test.polaczone()).toEqual(tekst(L10, L12));
+        expect(test.zastosuj(zmien('10', { weight: '34' }))).toBe(true);
+        expect(test.wynik()).toEqual(tekst(L10b, L12));
+        expect(test.zastosuj(zmien('10', { height: '142', ageMonths: '1' }))).toBe(true);
+        expect(test.wynik()).toEqual(tekst(['10', '1', '142', '34'], L12));
+        expect(test.zastosuj(bez('10'))).toBe(true);
+        expect(test.wynik()).toEqual(tekst(L12));
+      });
+
+      it('usunięcie obejmuje oba miejsca, a „Usuń z obliczenia” zostawia „Wzrastanie” bez zmian', () => {
+        const usuniety = formularz({ wzrastanie: [L10, L12], wizyta: [[L10], [L12, uid(L12)]] });
+        expect(usuniety.zastosuj(bez('10'))).toBe(true);
+        expect(usuniety.wynik()).toEqual(tekst(L12));
+        const test = formularz({ wzrastanie: [[...L10, 'bez uid'], L12], wizyta: [[L10], [L12, uid(L12)]] });
+        expect(test.odczyt().filter(row => row.kept).map(row => row.values.ageYears)).toEqual(['10', '12']);
+        expect(test.zastosuj(rows => rows.map(row => row.values.ageYears === '10' ? { ...row, withdrawn: true } : row))).toBe(true);
+        expect([wartosci(test, 'spozycie'), test.tylkoWzrastanie()]).toEqual([tekst(L12), tekst(L10)]);
+        expect({ ...tabela(test, 'advMeasurements')[0].dataset }).toEqual({});
+      });
+
+      it('samo otwarcie okna, zmiana PAL i poprawka innego pomiaru niczego nie oznaczają', () => {
+        const test = formularz({ wzrastanie: [[...L10, 'bez uid'], L12], wizyta: [[L10], [L12, uid(L12)]] });
+        expect(test.zastosuj(zmien('12', { weight: '41' }), '1.8')).toBe(true);
+        expect([test.stan('spozycie')[0], test.stan('wzrastanie')[0]]).toEqual(Array(2).fill({ wartosci: L10.join('/'), uid: undefined, para: undefined }));
+      });
+
+      it('inny pomiar w tym samym miesiącu wieku nie przeszkadza, bo pasuje dokładnie jeden', () => {
+        const drugi = ['10', '0', '142', '36'], test = formularz({ wzrastanie: [L10, drugi], wizyta: [[L10], [drugi]] });
+        expect(test.zastosuj(rows => rows.map(row => row.values.weight === '33' ? { ...row, values: { ...row.values, weight: '34' } } : row))).toBe(true);
+        expect([wartosci(test, 'spozycie'), wartosci(test, 'wzrastanie')]).toEqual(Array(2).fill(tekst(L10b, drugi)));
+      });
+
+      it('dzień badania z „Wzrastania” przechodzi na kopię, a wieku wynikającego z daty nie można zmienić', () => {
+        const test = formularz({ wzrastanie: [L10], wizyta: [[L10]] });
+        tabela(test, 'advMeasurements')[0].dataset.measurementDate = '2020-02-03';
+        test.win.VildaDobAge = { readISO: () => '2010-02-03' };
+        expect(() => test.zastosuj(zmien('10', { ageMonths: '1' }))).toThrow();
+        expect(test.zastosuj(zmien('10', { weight: '34' }))).toBe(true);
+        expect(test.wynik()).toEqual(tekst(L10b));
+        expect(tabela(test, 'intakeMeasurements').at(-1).dataset.measurementDate).toBe('2020-02-03');
+      });
+
+      const dwa = [[...L10, 'bez uid'], L10];
+      it.each([
+        ['dwa takie same pomiary we „Wzrastaniu”', { wzrastanie: dwa, wizyta: [[L10]] }],
+        ['dwie takie same kopie w „Spożyciu”', { wzrastanie: [L10], wizyta: [[L10], [L10]] }],
+        ['inna masa', { wzrastanie: [['10', '0', '141', '33.2']], wizyta: [[L10]] }],
+        ['„Wzrastanie” bez masy', { wzrastanie: [['10', '0', '141', '']], wizyta: [[L10]] }],
+        ['kopia ma inny identyfikator', { wzrastanie: [L10], wizyta: [[L10, 'inny-fikcyjny']] }],
+        ['kopia ma dzień, którego „Wzrastanie” nie ma', { wzrastanie: [L10], wizyta: [[L10]] }, test => { tabela(test, 'intakeMeasurements')[0].dataset.measurementDate = '2020-02-03'; }],
+        ['obie strony pochodzą z innych wizyt', { wzrastanie: [L10], wizyta: [[L10]] }, test => {
+          tabela(test, 'intakeMeasurements')[0].dataset.visitId = 'fikcyjna-1'; tabela(test, 'advMeasurements')[0].dataset.visitId = 'fikcyjna-2'; }],
+        ['osobny punkt leczenia GH o tych samych wartościach', { wzrastanie: [L10], wizyta: [[L10]] }, test => punktGh(test, {})],
+      ])('bez pewnej pary poprawka zostaje w „Spożyciu”: %s', (_opis, opcje, przygotuj) => {
+        const test = formularz(opcje), przed = wartosci(test, 'wzrastanie');
+        przygotuj?.(test);
+        expect(test.polaczone()).toEqual([]);
+        let zmieniony = false;
+        expect(test.zastosuj(rows => rows.map(row => row.locked || row.source || zmieniony || !(zmieniony = true) ? row : { ...row, values: { ...row.values, weight: '34' } }))).toBe(true);
+        expect(wartosci(test, 'spozycie')).toContain(L10b.join('/'));
+        expect(wartosci(test, 'wzrastanie')).toEqual(przed);
+      });
+
+      it('punkt GH zapisany z tego samego pomiaru nie jest drugim pomiarem', () => {
+        const test = formularz({ wzrastanie: [L10], wizyta: [[L10]] });
+        punktGh(test, { measurementUid: uid(L10) });
+        expect(test.zastosuj(zmien('10', { weight: '34' }))).toBe(true);
+        expect(test.wynik()).toEqual(tekst(L10b));
+      });
+
+      it('konto Free: poprawka zostaje w „Spożyciu”, jak dotąd', () => {
+        const test = formularz({ wzrastanie: [L10], wizyta: [[L10]], pro: false });
+        expect(test.polaczone()).toEqual([]);
+        expect(test.zastosuj(zmien('10', { weight: '34' }))).toBe(true);
+        expect([wartosci(test, 'spozycie'), wartosci(test, 'wzrastanie')]).toEqual([tekst(L10b), tekst(L10)]);
+      });
+
+      it.each([['z identyfikatorem', 'fikcyjny-dorosly', []], ['bez identyfikatora', undefined, ['nadany-fikcyjny']]])('osoba dorosła: kopia dostaje identyfikator zapisanego pomiaru, więc zapis zmieni oba miejsca (%s)', (_opis, id, nadane) => {
+        const P39 = ['39', '6', '170', '70'], zapisane = [{ ageMonths: 474, height: 170, weight: 70, ...id && { uid: id } }];
+        const test = formularz({ wzrastanie: [PUSTY], wizyta: [[P39]], wiek: [40, 170, 58], zapisane });
+        test.win.VildaDataImportExport.nameVisitGrowthRow = vi.fn(record => (record.uid = 'nadany-fikcyjny'));
+        expect(test.polaczone()).toEqual(tekst(P39));
+        expect(test.zastosuj(zmien('39', { weight: '71' }))).toBe(true);
+        expect(test.stan('spozycie')).toMatchObject([{ wartosci: '39/6/170/71', uid: id || nadane[0] }]);
+        expect(test.win.VildaDataImportExport.nameVisitGrowthRow).toHaveBeenCalledTimes(nadane.length);
       });
     });
 

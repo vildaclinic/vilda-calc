@@ -73,6 +73,20 @@ function vault(h, onSave = p => p) {
 const withCopies = (h, over = {}) => record(h, { intake: { history: clone(COPY) }, ...over });
 
 describe('kolejny odczyt i korekta tej samej wizyty', () => {
+  it('P-SPOZYCIE-OBA-MIEJSCA: zapisany pomiar bez identyfikatora dostaje go raz, a poprawka i usunięcie kopii go obejmują', () => {
+    const otworz = () => { const h = env(), rec = withCopies(h); delete rec.advanced.data.measurements.find(r => r.uid === 'm-2').uid; delete rec.intake.history.find(r => r.uid === 'm-2').uid; open(h, rec); return h; };
+    const oznacz = h => { const zapisany = plain(h.api.visitGrowthRows().find(r => !r.uid)), kopia = h.win.intakeHistory.find(r => r.ageMonths === zapisany.ageMonths);
+      const uid = h.api.nameVisitGrowthRow(zapisany); for (const r of [kopia, h.intakeDom.find(w => w.ageMonths === zapisany.ageMonths)]) r.uid = uid; return { uid, zapisany }; };
+    const h = otworz(), { uid, zapisany } = oznacz(h);
+    expect(uid).toMatch(/\S/);
+    expect(h.api.nameVisitGrowthRow(zapisany), 'drugi raz nie ma już czego oznaczyć').toBeNull();
+    expect(plain(h.api.visitGrowthRows().find(r => r.uid === uid))).toEqual({ ...zapisany, uid });
+    edit(h, uid, { weight: 31.5 });
+    expect(plain(h.api.visitGrowthRows().find(r => r.uid === uid))).toEqual({ ...zapisany, uid, weight: 31.5 });
+    const u = otworz(), { uid: usuwany } = oznacz(u), ile = u.api.visitGrowthRows().length;
+    remove(u, usuwany); u.api.forgetVisitGrowthRow(usuwany);
+    expect(u.api.visitGrowthRows()).toHaveLength(ile - 1);
+  });
   it('korekta masy: te same wiersze ze wszystkimi polami, bez dawnych wyników', () => {
     const h = env(), rec = record(h);
     rec.advanced.data.measurements.push(row('m-5', 150, 156, 43, { ghId: 'gh-obcy', visitId: 'v-dawna', snapshotId: 's-dawny', inne: { pole: 'fikcyjne' }, archiveFields: 'height' }));
