@@ -109,6 +109,13 @@ describe('ostrzeżenia: każda para „wcześniejszy pomiar i dziś”', () => {
     expect([z.kcal, z.okresy]).toEqual([bez.kcal, bez.okresy]);
   });
 
+  it('przy równej wadze zostaje porównanie z całej listy, choć inna para daje większy procent', () => {
+    const r = licz({ teraz: p(480, 165, 52), historia: [p(477, 165, 57), p(478, 165, 54.6)] });
+    // 54,6 → 52 kg i 57 → 52 kg mają tę samą wagę (1 punkt); powód i „Porównano” podają pierwszą parę.
+    expect(r.powody).toEqual([szybki('0,5', '2,4')]);
+    expect(tekst(banerHtml()).replace(/\xa0/g, ' ')).toContain('Porównano: 54,6 kg (39 l. 10 mies.) i 52,0 kg (40 l. 0 mies.).');
+  });
+
   it('nr 9: karta liczy pary od 46 kg (późniejszy dzień), a plan od 38 kg z formularza', () => {
     const r = licz({ teraz: p(162, 158, 38), historia: [...historia, p(162, 158, 46, { d: '2026-12-20' })], dzien: '2026-12-03' });
     expect([r.kcal, r.oceniana, r.powody]).toEqual([2081, 46, []]);

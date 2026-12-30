@@ -27758,6 +27758,7 @@ alarm, „8 kg w roku” i zapis były takie same u wszystkich. Losowanie nie m�
 - Gdy kolejność dwóch mas z jednego miesiąca jest nieznana, ostrzeżenie sprawdza się dla obu. Tak jest też w podglądzie
   okna „Szacowane spożycie energii” z dopisanym pomiarem: 46 i 44 kg (13;6), dziś 43,5 kg (13;7) daje tam 1662 kcal/d
   i 2 powody, a po „Zastosuj dane” kolejność jest znana i wynik to 1972 kcal/d bez ostrzeżenia.
+  W zwykłej karcie jest tak u dorosłego na koncie Free, gdy obie masy są z jednego wcześniejszego miesiąca.
 - Karta widzi tylko pomiary ze swojej listy. Pomiar zapisany wyłącznie we „Wzrastaniu” nie wchodzi do obliczenia.
 - Wizyta zapisana wcześniej pokazuje po otwarciu nową liczbę kcal/d. Nie jest to „Niezapisana zmiana”.
 - Gdy `vilda_estimated_intake.js` się nie wczyta, zapasowe obliczenia w `app.js` liczą jak dawniej.
