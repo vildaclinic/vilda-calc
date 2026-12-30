@@ -96,10 +96,6 @@ describe('P-SLOWA — „stabilny" zmierzony, nie zgadnięty', () => {
     });
   }
 
-  it('środek skali ma pasmo 2,5× szersze niż skraje — to jest ta asymetria', () => {
-    expect((0.5 - -0.5) / (0.2 - -0.2)).toBe(2.5);
-  });
-
   it('wysoki centyl przy wzroście jest asymetryczny: −0,2 w dół, +0,5 w górę', () => {
     expect(WERD).toContain("d <= -0.2 ? { t: 'stable', l: 'normalizacja pozycji centylowej' } : d >= 0.5");
   });

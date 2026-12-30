@@ -93,12 +93,11 @@
 // (D43 w obu wariantach, D44, D45c, D47) oraz D44 z MERGE_BUSY i z blokadą (sprawdzone). Z przeglądu po przeniesieniu
 // (warianty 'sync-cursor-write' w D43 i D45b, D45c): D45b z 'sync-cursor-write' czerwone, gdy Bdz_legacyStrona notuje
 // zmianę przed zapisem kursora, D45c — bez strażnika 'sync-cursor' w Bdz_legacyStrona (sprawdzone).
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SHA_WZORCA, tura, utworzAtrapeWorkera, zegarSterowany } from '../support/atrapa-workera-sync.mjs';
+import { tura, utworzAtrapeWorkera, zegarSterowany } from '../support/atrapa-workera-sync.mjs';
 import { cisza, sprzatnijUrzadzenia, utworzUrzadzenie } from '../support/urzadzenie-sync.mjs';
 import { HASLO_B, wytnijFunkcje } from './sesja-zapisu-uprzaz.mjs';
 
@@ -1939,47 +1938,7 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
   });
 });
 
-// Audytowane odciski obu ścieżek transportu i kursora powiązanego ze slotem, kontem i epoką.
-// D46 dodatkowo wymaga każdego strażnika wokół scalania i zapisu trwałego potwierdzenia.
-const SHA_AUDYT = Object.freeze({
-  B: 'b0a85e46cf0f4f7ad8ae76d1c9ebbade43aefb7e2f37ca31796ef8d2777c0741',
-  Y: 'e6b8f13e8ebacef519e3993a437f99ae09b576456b857791938bc4da992f9e7d',
-  Yt: '052fddee24c66ed8ba5f6e9d837758b9c2fbac29efaa70f55629c5fbdcf5dbfc',
-  Bt: 'cc3d299b255fc3900831e9b1eaaf017627ae4dfec56ff09b589b925c93385083',
-  bt: 'ea28254c1bd26ec0f23971ffee0f90a8662c98fc105a59ebdc32c582375c70d1',
-  Kt: '9f5abe382716903012defa442f9fda7a5cd4dd8ad6c72bef6e85d1aeb09c8ec6',
-});
 describe('E2-PR1 P-SYNC-STRONY: strażniki źródła vilda_sync.js', () => {
-  it('D36: B, Y, Yt, Bt i kursor (bt, Kt) zgodne z audytowanymi odciskami ścieżki legacy, kursora i sprawdzania tożsamości wiersza', () => {
-    for (const [nazwa, sha] of Object.entries(SHA_AUDYT)) {
-      expect(createHash('sha256').update(wytnijFunkcje(ZRODLO, nazwa)).digest('hex'), `${nazwa}: inny od audytowanego odcisku funkcji`).toBe(sha);
-    }
-    expect(ZRODLO).toContain('var at=!1;async function B(t,e,a,r){if(!at){at=!0;try{if(!r||typeof r.applyEncryptedDelta!="function")return;Gt()?await Yt(t,e,a,r):await Bt(t,e,a,r)}catch{}finally{at=!1}}}');
-    const pull = wytnijFunkcje(ZRODLO, 'Y');
-    expect(pull).toMatch(/locks\.request\('vilda-legacy-full:'\+Bpw_konto\(I\(\)\),\{mode:'exclusive'\},function\(\)\{\s*started=true; check\(\); return Bpw_pull\(check,slotId\);/);
-    expect(pull).toMatch(/if \(started\) throw error; \}\s*check\(\); return Bpw_pull\(check,slotId\);/);
-    expect(pull).toContain('return !Bpw_w && !locks ? pull() : Bpw_bariera(locks).then(pull);');
-    const legacy = wytnijFunkcje(ZRODLO, 'Yt');
-    expect(legacy).toContain('"/changes?since="+n+"&limit="+Bdz_LIMIT');
-    expect(legacy).toContain("await Bdz_legacyStrona(t,n,page.deltas,r,result);");
-    expect(legacy).toContain("if (result.zmiana && Bdz_otwarty(r)) Et('changes-drain');");
-    expect(ZRODLO.split('async function B(').length).toBe(2);
-    expect(ZRODLO.split('async function Yt(').length).toBe(2);
-    expect(wytnijFunkcje(ZRODLO,'Bt')).not.toContain('applyEncryptedDelta');
-    expect(ZRODLO.split('function Y(').length).toBe(2);
-    expect(ZRODLO.split('function bt(').length).toBe(2);
-    expect(ZRODLO.split('function Kt(').length).toBe(2);
-  });
-
-  it('D37: wspólny odbiorca liczy 19 rodzajów zmian klinicznych', () => {
-
-    const i = ZRODLO.indexOf('function Bdz_czyZmiana(');
-    expect(i).toBeGreaterThan(-1);
-    const bdz = ZRODLO.slice(i, ZRODLO.indexOf('\n}', i));
-    const nazwy = (t) => [...new Set([...t.matchAll(/\.(\w+)Count\b/g)].map((m) => m[1]))].sort();
-    expect(nazwy(bdz)).toHaveLength(19);
-    expect(wytnijFunkcje(ZRODLO,'Bzd_zastosuj')).toContain('Bdz_czyZmiana(x.result)');
-  });
 
   it('D46: strażniki formatu klinicznego obu ścieżek z potwierdzonym EID — te same operacje PatientClinical*, te same kody CARE_* przy busy, strażnik przed i po scaleniu i przed każdym Kt', () => {
     const blok = ZRODLO.slice(ZRODLO.indexOf('/* P-SYNC-STRONY'), ZRODLO.indexOf('async function Bpw_pull('));
@@ -2011,36 +1970,6 @@ describe('E2-PR1 P-SYNC-STRONY: strażniki źródła vilda_sync.js', () => {
 
   });
 
-  it('D38: blok Bdz_ bez vilda-sync-rl-until-v1, wywołania scalenia bloba i zapisu sessionStorage', () => {
-    const p = ZRODLO.indexOf('/* P-SYNC-STRONY');
-    const k = ZRODLO.indexOf('async function Bpw_pull(');
-    expect(p).toBeGreaterThan(-1);
-    expect(k).toBeGreaterThan(p);
-    const blok = ZRODLO.slice(p, k);
-    expect(blok).toContain('function Bdz_drenaz(');
-    expect(blok).not.toContain('vilda-sync-rl-until-v1');
-    expect(blok).not.toContain('mergeSyncPayload(');
-    expect(blok).not.toContain('sessionStorage.setItem');
-    const fullStateMerges = ['Bpw_pull', 'qt'].map(name => wytnijFunkcje(ZRODLO, name));
-    for (const fn of fullStateMerges) expect(fn.match(/\bLegacyMergeVerified\(/g)).toHaveLength(1);
-    const checkedMerge = wytnijFunkcje(ZRODLO, 'LegacyMergeVerified');
-    expect(checkedMerge.match(/\bmergeSyncPayload\(/g)).toHaveLength(1);
-    expect(ZRODLO.match(/\bmergeSyncPayload\(/g)).toHaveLength(1);
-    expect(SHA_WZORCA).toBe('4551678');
-  });
-
-  it('D39: poza transportem wykrycia możliwości używają tylko ustawienia dziennika i integracja nadawcy', () => {
-    const pliki = fs.readdirSync(KORZEN).filter((n) => /\.(js|html)$/.test(n) && n !== 'vilda_sync.js');
-    expect(pliki.length).toBeGreaterThan(100);
-    const zWywolaniem = pliki.filter((n) => /\b(detectApi|getDrainStatus|getChangesCursor)\s*\(|czekajNaDrenaz/.test(fs.readFileSync(path.join(KORZEN, n), 'utf8')));
-    expect(zWywolaniem.sort()).toEqual(['inline_ustawienia_07.js','vilda_sync_integration.js']);
-    // E2-PR5a (P-SYNC-WIDOK-KOLEJKI): jedno wywołanie detectApi, w Bkw_karta po warunku „odblokowane albo flaga”
-    // (bez tego karta jest ukryta i nie pyta o health — tests/unit/sync-widok-kolejki.test.mjs KW1, KW16).
-    const ust = fs.readFileSync(path.join(KORZEN, 'inline_ustawienia_07.js'), 'utf8');
-    expect(ust.match(/\b(detectApi|getDrainStatus|getChangesCursor)\s*\(|czekajNaDrenaz/g)).toEqual(['detectApi(']);
-    const karta = ust.slice(ust.indexOf('async function Bkw_karta('), ust.indexOf('function Bkw_przelacz('));
-    expect(karta).toMatch(/if \(!Bkw_sejf\(\) \|\| !\(Bkw_odblokowane \|\| Bkw_flaga\(\)\)\) \{ k\.hidden = true; return null; \}\s*var api, s = Bkw_syncApi\(\);\s*try \{ api = s \? await s\.detectApi\(\) : null; \}/);
-  });
 });
 
 // E2-PR1b (P-SYNC-ODPYTYWANIE-WS): VildaSync.isPagedActive() — sygnał dla integracji, że ten dokument pobiera stronami

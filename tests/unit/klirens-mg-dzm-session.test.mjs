@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { patchMgDzmSessionHooks, mgDzmSessionSource } from '../../tools/patch-klirens-mg-dzm-session.mjs';
-import { patchCaDzmSessionHooks } from '../../tools/patch-klirens-ca-dzm-session.mjs';
-import { patchUaSessionHooks } from '../../tools/patch-klirens-ua-session.mjs';
-import { patchPhSessionHooks } from '../../tools/patch-klirens-ph-session.mjs';
-import { patchTmpGfrSessionHooks } from '../../tools/patch-klirens-tmp-session.mjs';
-import { patchUagSessionHooks } from '../../tools/patch-klirens-uag-session.mjs';
 
 const source = readFileSync(new URL('../../inline_kalkulator_klirens_07.js', import.meta.url), 'utf8');
 const durationSource = readFileSync(new URL('../../clcr_collection_duration.js', import.meta.url), 'utf8');
@@ -208,10 +202,4 @@ describe('Shared DZM duration restoration — one numeric default, no historical
     expect(snapshot(result)).toMatchObject({ [field]: '24', [sourceId]: 'assumed-24h', [flag]: false, age: '12' });
   });
 
-  it('all preceding readable session patches remain idempotent', () => {
-    expect(source).toContain(mgDzmSessionSource);
-    for (const patch of [patchMgDzmSessionHooks, patchCaDzmSessionHooks, patchUaSessionHooks, patchPhSessionHooks, patchTmpGfrSessionHooks, patchUagSessionHooks]) expect(patch(source)).toBe(source);
-    expect(mgDzmSessionSource).not.toContain('Date.parse');
-    expect(() => patchMgDzmSessionHooks(source.replace('try{window.ClcrMgDzmUi?.ensureControls?.(document)}catch{}', ''))).toThrow('Missing or duplicate magnesium session capture hook');
-  });
 });

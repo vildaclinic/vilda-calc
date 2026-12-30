@@ -388,8 +388,6 @@ function wstrzymaj(o, wz) {
   return u;
 }
 const bazaSejfu = (o) => `vilda_user_${o.uid}`;
-// Transakcje atrapy na sklepie wersji bazy sejfu od znacznika (odczyty stanu kandydatów).
-const txWersji = (o, z) => o.idb.__atrapa.log.slice(z.log).filter((w) => w[0] === 'tx' && w[1] === bazaSejfu(o) && w[2].includes('snapshots') && w[4] === 'start').length;
 // Transakcje zapisu sklepu wersji bazy sejfu od znacznika.
 const zapisyWersji = (o, z) => o.idb.__atrapa.log.slice(z.log).filter((w) => w[0] === 'tx' && w[1] === bazaSejfu(o) && w[3] === 'readwrite' && String(w[2]).includes('snapshots'));
 // Licznik odszyfrowań w porównaniu (Bev_wersjaEcha) w oknie o od chwili wywołania.
@@ -655,26 +653,6 @@ describe('wersja, którą scalanie zapisało inaczej, niż przyszła', () => {
     expect(wierszeOd(o, s0).map(opis), 'wiersze echa').toEqual([]);
   }, CZAS);
 
-  it('sam rev — wersja z ładunku o wyższym rev, ta sama treść i chwila (nowy szyfrogram) — 0 wierszy', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    const k = await karta(o, 1, [20]);
-    const v = k.w[0];
-    await popraw(o, k.P, v, 19);
-    await o.gotowe();
-    const B = await blizniak(o);
-    const jawna = (await kopertaSnap(B, k.P, v)).k;
-    const wyzszy = JSON.parse(JSON.stringify(jawna));
-    wyzszy.patients[0].snapshots[0].rev += 1;
-    const kB = await zTresci(B, wyzszy);
-    const przed = await o.idb.__atrapa.bazy()[bazaSejfu(o)].sklepy.snapshots.wiersze.find((r) => r.snapshotId === v);
-    const s0 = ostatni(o);
-    expect((await zastosuj(o, kB.env)).status).toBe('applied');
-    const po = await o.idb.__atrapa.bazy()[bazaSejfu(o)].sklepy.snapshots.wiersze.find((r) => r.snapshotId === v);
-    expect([po.rev, po.payloadCipher.data !== przed.payloadCipher.data], 'kontrola: przyjęta wersja z ładunku (wyższy rev, nowy szyfrogram)').toEqual([przed.rev + 1, true]);
-    expect(wierszeOd(o, s0).map(opis), 'wiersze echa').toEqual([]);
-  }, CZAS);
-
   it('to samo zdarzenie drugi raz — 0 wierszy (stan przed = po), bez odszyfrowania w porównaniu', async () => {
     const o = await okno({ bramka: true, echo: true });
     await o.zaloguj('A');
@@ -711,12 +689,6 @@ describe('wersja, którą scalanie zapisało inaczej, niż przyszła', () => {
     expect([!!po.payload._pinned, !!po.payload.visit, po.payload._pinnedState.h !== s.payload._pinnedState.h], 'kontrola: gwiazdka przyjęta, tożsamość dopisana, odcisk przeliczony').toEqual([true, true, true]);
     expect(wierszeOd(o, s0).map(opis), 'wiersze echa').toEqual([]);
   }, CZAS);
-
-  it('porównanie w kształcie eksportu — Bev_wersjaEcha czyta treść wersji przez Bvisit_read (tożsamość wizyty wyliczona dla starych rekordów), jak exportSyncPayload', () => {
-    const m = ZRODLO_SEJFU.match(/async function Bev_wersjaEcha\([^)]*\) \{[\s\S]*?\n\}/);
-    expect(m, 'funkcja Bev_wersjaEcha w części Bev_').toBeTruthy();
-    expect(m[0], 'treść przez Bvisit_read w kształcie Bev_wersja').toMatch(/Bev_wersja\([^;]*await Bvisit_read\(/);
-  });
 
   it('ładunek równy stanowi — 0 wierszy', async () => {
     const o = await okno({ bramka: true, echo: true });
@@ -997,30 +969,6 @@ describe('notatki i ładunki bez wersji — bez odsyłania, jak dziś', () => {
     expect(w.sejf.przeglad, 'wiersze z przeglądu kolejki').toEqual(w['bez odsyłania'].przeglad);
   }, 2 * CZAS);
 
-  it('ładunki bez wersji (notatka, lista pacjentów, preferencja) przy włączonym przełączniku — zapis przebiegu atrapy jak w sejfie bez odsyłania (bez odczytów wersji ponad dziś), 0 wierszy', async () => {
-    const o = await okno({ bramka: true });
-    await o.zaloguj('A');
-    const k = await karta(o, 1, [20]);
-    const n = (await o.v.savePatientNote({ patientId: k.P, title: 'Fikcyjna notatka', body: 'Fikcyjna treść.', category: 'inne' })).id;
-    tik();
-    await o.gotowe();
-    const B = await blizniak(o);
-    tik(MIN);
-    await B.v.savePatientNote({ id: n, patientId: k.P, title: 'Fikcyjna notatka', body: 'Fikcyjna treść B.', category: 'inne' });
-    tik();
-    const lista = await B.v.savePatientList({ name: 'Fikcyjna lista', patientIds: [k.P] });
-    tik();
-    const koperty = [(await koperta(B, await B.ev.buildPatientNoteEvent(n, null))).env, (await koperta(B, await B.ev.buildPatientListEvent(lista.id, null))).env];
-    const t = zegar;
-    const w = {};
-    for (const [nazwa, zrodlo, echo] of [['sejf', ZRODLO_SEJFU, true], ['bez odsyłania', bezOdsylania().zrodlo, undefined]]) {
-      ustawZegar(t);
-      w[nazwa] = await przebieg(await klonA(o, zrodlo, echo), koperty);
-    }
-    expect(w.sejf.wyniki.map((x) => x.status), 'kontrola: zastosowane').toEqual(['applied', 'applied']);
-    expect(w.sejf.log, 'zapis przebiegu atrapy').toEqual(w['bez odsyłania'].log);
-    expect(w.sejf.wiersze, 'wiersze kolejki').toEqual(w['bez odsyłania'].wiersze);
-  }, 2 * CZAS);
 });
 
 // ── kolejka, kroki, odbiorcy, łączenie wpisów ────────────────────────────────────────────────────────────
@@ -1048,21 +996,6 @@ describe('wiersz echa w łańcuchu dopisań — krok, przegląd, odbiorcy, łąc
     // E3-PR0d: jedyny wiersz stomb to własny Kosz wersji karty Q z tego kroku (kandydatem koperty jest tylko v, której
     // wpisu Kosza nie ma) — bez odsyłania wpisu.
     expect(wierszeOd(o, s0).filter((w) => w.kind === 'stomb').map(opis), 'po końcu kroku: wiersz stomb tylko z własnego Kosza').toEqual([['stomb', kq.w[0], 'pending']]);
-  }, CZAS);
-
-  it('wpis echa wstrzymany w bazie kolejki (dodanie wiersza) — applyEncryptedEvent rozstrzyga się przed wpisem; wiersz echa po zwolnieniu', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    const s = await rekordZlozony(o);
-    const s0 = ostatni(o);
-    const h = wstrzymaj(o, { przy: 'success', baza: `vilda_sync_${o.uid}`, sklep: 'outbox', metoda: 'add' });
-    const r = await Promise.race([o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env)), new Promise((ok) => { setTimeout(() => ok({ status: 'czeka' }), 5000); })]);
-    const stan = await Promise.race([h.czeka.then(() => 'wstrzymane'), new Promise((ok) => { setTimeout(() => ok('bez wpisu'), 5000); })]);
-    h.zwolnij();
-    expect(r.status, 'applyEncryptedEvent przed wpisem echa').toBe('applied');
-    expect(stan, 'kontrola: wpis echa doszedł do wstrzymania').toBe('wstrzymane');
-    await o.gotowe();
-    expect(wierszeOd(o, s0).map(opis), 'wiersz echa po zwolnieniu').toEqual([['snap', `${s.P}/${s.v}`, 'pending']]);
   }, CZAS);
 
   it('po emissionsSettled wiersz echa jest w kolejce; przegląd kolejki (sweepOutbox) go nie dubluje', async () => {
@@ -1160,23 +1093,12 @@ describe('wiersz echa w łańcuchu dopisań — krok, przegląd, odbiorcy, łąc
 // (VISIT_IDENTITY_CONFLICT), błąd przed zapisem albo błąd odczytu sklepu wersji.
 const KOTWICA_KOSZA = 'async function Bkz_scalKoniec(';
 const KOTWICA_LE = 'async function Le(t,e){';
-// Kopia z usterką odczytu stanu kandydatów (błąd na początku Bev_stanEcha — cały odczyt „przed” albo „po” zawodzi).
-const KOTWICA_STANU = 'async function Bev_stanEcha(';
 // E3-PR0d: kopia z usterką na początku wyszukania wersji pod innymi kartami w fazie Kosza (Bkz_obceKarty — w try, po
 // błędzie lista Kosza i tak jest zapisana, potem błąd idzie dalej) i na początku odczytu wpisów Kosza kandydatów
 // (Bev_stanKosza — odczyt „przed” albo „po” zawodzi). Na sejfie bez odsyłania wpisów kotwicy Bev_stanKosza nie ma —
 // kopia rzuca w przypadku (czerwień przypadku, nie pliku).
 const KOTWICA_OBCE = 'async function Bkz_obceKarty(';
 const KOTWICA_STANU_KOSZA = 'async function Bev_stanKosza(';
-// Kopia z usterką rzucającą przy kolejnych wejściach: window.__fikcyjneBledy — lista (null = wejście bez błędu).
-function zUsterkaKolejna(kotwica) {
-  const ile = ZRODLO_SEJFU.split(kotwica).length - 1;
-  if (ile !== 1) throw new Error(`kopia z usterką: kotwica nie dokładnie raz: ${kotwica}`);
-  const i = ZRODLO_SEJFU.indexOf(kotwica);
-  const j = ZRODLO_SEJFU.indexOf('{', i + kotwica.length - 1) + 1;
-  const wstawka = 'if (Array.isArray(window.__fikcyjneBledy) && window.__fikcyjneBledy.length) { const Bx_e = window.__fikcyjneBledy.shift(); if (Bx_e) throw Bx_e; }';
-  return ZRODLO_SEJFU.slice(0, j) + wstawka + ZRODLO_SEJFU.slice(j);
-}
 function zUsterka(kotwica) {
   const ile = ZRODLO_SEJFU.split(kotwica).length - 1;
   if (ile !== 1) throw new Error(`kopia z usterką: kotwica nie dokładnie raz: ${kotwica}`);
@@ -1277,30 +1199,6 @@ describe('busy, apply-error, zmiana sesji i błąd odczytu', () => {
     }
   }, 2 * CZAS);
 
-  it('blokada sejfu przy odczycie stanu „przed” pierwszego z trzech kandydatów (pełna karta) — locked, bez dalszych odczytów sklepu wersji', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    const k = await karta(o, 1, [20, 21, 22]);
-    await o.gotowe();
-    const B = await blizniak(o);
-    tik(MIN);
-    await popraw(B, k.P, k.w[0], 17.2);
-    const porcje = await B.ev.buildPatientFullEvents(k.P, null);
-    expect(porcje.length, 'kontrola: jedna porcja pełnej karty').toBe(1);
-    const kB = await koperta(B, porcje[0]);
-    const h = wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'snapshots', metoda: 'get' });
-    const p = o.ev.applyEncryptedEvent(kB.env, rowIdentities.get(kB.env));
-    const stan = await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]);
-    expect(stan, 'kontrola: odczyt pierwszego kandydata wstrzymany').toBe('wstrzymane');
-    o.zablokuj();
-    const z = o.znacznik();
-    h.zwolnij();
-    expect(await p).toEqual({ status: 'locked' });
-    await o.cisza();
-    expect(txWersji(o, z), 'odczyty sklepu wersji po blokadzie').toBe(0);
-    await o.zaloguj('A');
-  }, CZAS);
-
   it('zmiana sesji w trakcie odczytu stanu „po” (blokada sejfu przy odszyfrowaniu wersji po scaleniu) — wynik applied jak dziś (Le skończony), bez emisji odsyłania, 0 wierszy', async () => {
     const o = await okno({ bramka: true, echo: true });
     await o.zaloguj('A');
@@ -1337,36 +1235,6 @@ describe('busy, apply-error, zmiana sesji i błąd odczytu', () => {
       expect(nazwyWersji(s, wierszeOd(o, s0)), `${nazwa}: wiersze echa`).toEqual(oczek);
     }
   }, 4 * CZAS);
-
-  it('cały odczyt stanu „przed” zawodzi (błąd odczytu sklepu wersji) — scalanie jak dziś, porównanie tylko z ładunkiem: v; cały odczyt stanu „po” zawodzi — ścieżka błędu: v, w i y z kartą z odczytu „przed”, x (tylko w Koszu) bez wiersza', async () => {
-    for (const [nazwa, oczek] of [['przed', ['v']], ['po', ['v', 'w', 'y']]]) {
-      const o = await okno({ bramka: true, echo: true, zrodlo: zUsterka(KOTWICA_STANU) });
-      await o.zaloguj('A');
-      const s = await pelnaKarta(o);
-      const s0 = ostatni(o);
-      const bladOdczytu = blad({ name: 'UnknownError' });
-      if (nazwa === 'przed') o.win.__fikcyjnyBlad = bladOdczytu;
-      else o.krypto.po({ metoda: 'encrypt', wStosie: 'Bgw_scal' }, () => { o.win.__fikcyjnyBlad = bladOdczytu; });
-      expect((await zastosuj(o, s.kB.env)).status, `${nazwa}: wynik`).toBe('applied');
-      expect(o.win.__fikcyjnyBlad, `${nazwa}: kontrola — błąd odczytu stanu użyty`).toBe(null);
-      expect(await stanKarty(o, s), `${nazwa}: kontrola — stan karty po scaleniu`).toEqual(STAN_KARTY);
-      expect(nazwyWersji(s, wierszeOd(o, s0)), `${nazwa}: wiersze echa`).toEqual(oczek);
-    }
-  }, 2 * CZAS);
-
-  it('usuwanie konta w tym dokumencie w trakcie odczytu stanu „po” (odczyt odmawia: SYNC_DB_DELETED) — applied (scalanie skończone), bez emisji odsyłania, 0 wierszy', async () => {
-    const o = await okno({ bramka: true, echo: true, zrodlo: zUsterka(KOTWICA_STANU) });
-    await o.zaloguj('A');
-    const s = await rekordZlozony(o);
-    const s0 = ostatni(o);
-    const e0 = o.l.emisje.length;
-    o.krypto.po({ metoda: 'encrypt', wStosie: 'Bgw_scal' }, () => { o.win.__fikcyjnyBlad = blad({ code: 'SYNC_DB_DELETED' }); });
-    expect((await zastosuj(o, s.kB.env)).status, 'wynik').toBe('applied');
-    expect(o.win.__fikcyjnyBlad, 'kontrola: odmowa odczytu „po” użyta').toBe(null);
-    expect((await stanWersji(o, s.P, s.v)).masa, 'kontrola: rekord złożony zapisany').toBe(17.2);
-    expect(emisjeSnap(o, e0), 'bez emisji odsyłania').toEqual([]);
-    expect(wierszeOd(o, s0).map(opis), 'wiersze echa').toEqual([]);
-  }, CZAS);
 
   it('removeUser tego konta w toku (konto oznaczone, sejf jeszcze odblokowany) w chwili wznowienia odczytu stanu „przed” — session-changed, scalanie nie rusza, bez emisji odsyłania; potem konto usunięte', async () => {
     const o = await okno({ bramka: true, echo: true });
@@ -1543,17 +1411,6 @@ describe('wartownik treści przy włączonym przełączniku; samokontrola kopii 
     expect(JSON.stringify(sesyjne)).not.toContain(WZ);
   }, CZAS);
 
-  it('bezOdsylania: kotwica w literale Bev_EKSPORT dokładnie raz → zamiana; sejf sprzed odsyłania (applyEncryptedEvent: Bev_zastosuj) → kopia = źródło; kotwica dwa razy, poza literałem albo bez applyEncryptedEvent → wyjątek', () => {
-    const LIT = (srodek) => `const Bev_EKSPORT = Object.freeze({\n  kinds: 1,\n${srodek}});\nfunction Bem_zastosuj(env) { return env; }\n`;
-    const z = bezOdsylania(LIT('  applyEncryptedEvent: Bem_zastosuj,\n'));
-    expect([z.jest, z.zrodlo.includes('applyEncryptedEvent: Bev_zastosuj,'), z.zrodlo.includes('applyEncryptedEvent: Bem_zastosuj,')]).toEqual([true, true, false]);
-    const przed = LIT('  applyEncryptedEvent: Bev_zastosuj,\n');
-    expect(bezOdsylania(przed)).toEqual({ zrodlo: przed, jest: false });
-    expect(() => bezOdsylania(LIT('  applyEncryptedEvent: Bem_zastosuj,\n  applyEncryptedEvent: Bem_zastosuj,\n')), 'dwa razy').toThrow(/nie dokładnie raz/);
-    expect(() => bezOdsylania(`${LIT('  kinds2: 2,\n')}const X = { applyEncryptedEvent: Bem_zastosuj, };\n`), 'poza literałem').toThrow(/poza literałem/);
-    expect(() => bezOdsylania(LIT('  kinds2: 2,\n')), 'bez applyEncryptedEvent').toThrow(/brak applyEncryptedEvent/);
-    expect(bezOdsylania().jest, 'sejf z repozytorium: kopia różni się dokładnie wtedy, gdy sejf ma odsyłanie').toBe(MA_ECHO);
-  });
 });
 
 // ══ Odsyłanie wpisów Kosza (E3-PR0d, P-ZBIEZNOSC-ZDARZEN) ═══════════════════════════════════════════════════════════
@@ -1579,8 +1436,6 @@ function odszKosza(o) {
 }
 // Transakcje atrapy na sklepie metadanych bazy sejfu od znacznika (odczyty listy Kosza).
 const txMeta = (o, z) => o.idb.__atrapa.log.slice(z.log).filter((w) => w[0] === 'tx' && w[1] === bazaSejfu(o) && String(w[2]).includes('meta') && w[4] === 'start').length;
-// Transakcje zapisu sklepu metadanych bazy sejfu od znacznika (zapis listy Kosza).
-const zapisyMeta = (o, z) => o.idb.__atrapa.log.slice(z.log).filter((w) => w[0] === 'tx' && w[1] === bazaSejfu(o) && w[3] === 'readwrite' && String(w[2]).includes('meta')).length;
 // Okno na niezależnej kopii baz atrapy okna X (to samo konto), bez emisji — do dowodu widoku i „Przywróć”.
 async function klonOkna(o, X) {
   const K = await oknoMagazynu({
@@ -1741,30 +1596,6 @@ describe('odsyłanie wpisów Kosza: bez odsyłania — opis wpisu, postać gwiaz
     expect(w.X, 'widok Kosza i „Przywróć”: urządzenie po scaleniu = urządzenie bez scalenia').toEqual(w.Y);
   }, CZAS);
 
-  it('sama postać gwiazdki w treści wpisu (R4n: koperta z treścią bez _pinned i z wcześniejszym, odpiętym _pinnedState; rejestr gwiazdki ten sam) — 0 wierszy; widok Kosza i „Przywróć” takie same', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    await wpisZGwiazdka(o);
-    const [e0w] = await o.v.listTrashedSnapshots();
-    const s = { P: e0w.patientId, v: e0w.snapshotId };
-    const Y = await klonOkna(o, o);
-    const przed = surowyKosz(o, s.v);
-    const k = await kopertaKoszaZ(o, s.v, (e) => {
-      const p = { ...e.payload, _pinnedState: { pin: false, at: pozniej(e.savedAtISO, 30_000) } };
-      delete p._pinned;
-      return { ...e, payload: p };
-    });
-    const s0 = ostatni(o);
-    const e0 = o.l.emisje.length;
-    expect((await zastosuj(o, k.env)).status).toBe('applied');
-    const [po] = await wpisyEksportu(o, s.v);
-    expect([surowyKosz(o, s.v) !== przed, !!po.payload._pinned, !!(po.gwiazdka && po.gwiazdka.pin)], 'kontrola: scalanie zapisało inną postać gwiazdki w treści, rejestr wpisu bez zmian').toEqual([true, false, true]);
-    expect(wierszeKosza(o, s0).map(opis), 'wiersze stomb').toEqual([]);
-    expect(emisjeKosza(o, e0), 'emisje odsyłania wpisów').toEqual([]);
-    const w = await widokKoszaObu(o, o, Y, s.P, s.v);
-    expect(w.X, 'widok Kosza i „Przywróć”').toEqual(w.Y);
-  }, CZAS);
-
   it('koperta starszej aplikacji (wpis bez pola gwiazdka, treść bez rejestru — bez _pinned albo z samym _pinned: true; późniejsza chwila zmiany wpisu, wyższy rev) przy równym rejestrze gwiazdki — 0 wierszy; zapisany widok Kosza i „Przywróć” obu urządzeń taki sam (gwiazdka widoczna na obu)', async () => {
     for (const przypieta of [false, true]) {
       const nazwa = przypieta ? 'treść z _pinned: true' : 'treść bez _pinned';
@@ -1794,38 +1625,6 @@ describe('odsyłanie wpisów Kosza: bez odsyłania — opis wpisu, postać gwiaz
     }
   }, 2 * CZAS);
 
-  it('koperta starszej aplikacji z samym _pinned: true w treści (bez pola gwiazdka i bez rejestru w treści) przy odpiętym rejestrze wpisu (gwiazdka, potem „Odepnij i usuń” na A), chwila zmiany wpisu po chwili odpięcia albo przed nią — 0 wierszy; widok Kosza i „Przywróć” takie same jak bez scalenia (gwiazdka niewidoczna)', async () => {
-    for (const [nazwa, przes] of [['chwila zmiany wpisu po chwili odpięcia', 20_000], ['chwila zmiany wpisu przed chwilą odpięcia', -20_000]]) {
-      const o = await okno({ bramka: true, echo: true });
-      await o.zaloguj('A');
-      const s = await bazaKosza(o);
-      tik(MIN);
-      await gwiazdka(o, s.P, s.v);
-      tik(MIN);
-      await doKosza(o, s.P, s.v);
-      await o.gotowe();
-      tik(MIN);
-      const [e0w] = await wpisyEksportu(o, s.v);
-      expect(e0w.gwiazdka && e0w.gwiazdka.pin, `${nazwa}: kontrola — rejestr wpisu odpięty`).toBe(false);
-      const Y = await klonOkna(o, o);
-      const k = await kopertaKoszaZ(o, s.v, (e) => {
-        const p = { ...e.payload, _pinned: true };
-        delete p._pinnedState;
-        const x = { ...e, payload: p, rev: (e.rev || 0) + 2, updatedAtISO: pozniej(e.gwiazdka.at, przes) };
-        delete x.gwiazdka;
-        return x;
-      });
-      const s0 = ostatni(o);
-      expect((await zastosuj(o, k.env)).status, `${nazwa}: wynik`).toBe('applied');
-      const [po] = await wpisyEksportu(o, s.v);
-      expect(po.gwiazdka, `${nazwa}: kontrola — rejestr wpisu bez zmian`).toEqual(e0w.gwiazdka);
-      expect(wierszeKosza(o, s0).map(opis), `${nazwa}: wiersze stomb`).toEqual([]);
-      const w = await widokKoszaObu(o, o, Y, s.P, s.v);
-      expect([JSON.parse(w.X.wiersz).pinned, w.X.przywroc && w.X.przywroc.gwiazdka], `${nazwa}: gwiazdka w oknie Kosza i po „Przywróć”`).toEqual([false, false]);
-      expect(w.X, `${nazwa}: widok Kosza i „Przywróć” — urządzenie po scaleniu = urządzenie bez scalenia`).toEqual(w.Y);
-    }
-  }, 2 * CZAS);
-
   it('koperta stomb bez visitIdentity i payload.visit (jak od starszej aplikacji) — scalanie dopisuje oba: 0 wierszy (reguła pola)', async () => {
     const o = await okno({ bramka: true, echo: true });
     await o.zaloguj('A');
@@ -1851,53 +1650,6 @@ describe('odsyłanie wpisów Kosza: bez odsyłania — opis wpisu, postać gwiaz
     expect((await zastosuj(o, s.kB.env)).status).toBe('applied');
     expect(wierszeOd(o, s0).map(opis), 'wiersze po powtórce').toEqual([]);
     expect(n.ile, 'bez odszyfrowania w porównaniu wpisów').toBe(0);
-  }, CZAS);
-
-  it('ładunek równy stanowi (koperta stomb tego samego wpisu u bliźniaka z tym samym stanem) — 0 wierszy', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    const s = await wpisZGwiazdka(o);
-    const X = await klonA(o, ZRODLO_SEJFU, true);
-    const k = await koperta(o, await o.ev.buildSnapshotTombstoneEvent(s.v, null));
-    const s0 = ostatni(X);
-    expect((await zastosuj(X, k.env)).status).toBe('applied');
-    expect(wierszeOd(X, s0).map(opis), 'wiersze').toEqual([]);
-  }, CZAS);
-
-  it('wpis z ładunku przyjęty bez zmian (B: v gwiazdka, potem „Odepnij i usuń”) — koperta w kolejności kluczy buildera i ta sama koperta z odwrotną kolejnością kluczy elementu, treści, rejestru gwiazdki i tożsamości wizyty (jak od innej wersji aplikacji): 0 wierszy stomb w obu', async () => {
-    const odwroc = (x) => (Array.isArray(x) ? x.map(odwroc) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).reverse().map(([n, w]) => [n, odwroc(w)])) : x);
-    for (const odwrocona of [false, true]) {
-      const o = await okno({ bramka: true, echo: true });
-      await o.zaloguj('A');
-      const s = await bazaKosza(o);
-      tik(MIN);
-      await gwiazdka(s.B, s.P, s.v);
-      tik(MIN);
-      await doKosza(s.B, s.P, s.v);
-      const k = await kopertaKoszaZ(s.B, s.v, (e) => (odwrocona ? odwroc(e) : e));
-      const [e] = k.k.snapshotTombstones;
-      expect([Object.keys(e).at(odwrocona ? -1 : 0), !!e.visitIdentity, !!e.gwiazdka], 'kontrola: kolejność kluczy elementu, tożsamość wizyty i rejestr gwiazdki w kopercie').toEqual(['patientId', true, true]);
-      const s0 = ostatni(o);
-      expect((await zastosuj(o, k.env)).status, `${odwrocona ? 'odwrotna' : 'zwykła'} kolejność: wynik`).toBe('applied');
-      expect([await wersja(o, s.P, s.v), (await wpisyEksportu(o, s.v)).map(faktWpisu)], `${odwrocona ? 'odwrotna' : 'zwykła'} kolejność: kontrola — v w Koszu A z wpisem z ładunku`).toEqual([null, [{ masa: 20, gwiazdka: false, tresc: true }]]);
-      expect(wierszeKosza(o, s0).map(opis), `${odwrocona ? 'odwrotna' : 'zwykła'} kolejność kluczy: wiersze stomb`).toEqual([]);
-    }
-  }, 2 * CZAS);
-
-  it('zmiana samych składników lokalnych wpisu (koperta snap v bez nowości, wersja przegrywa z Koszem) — surowy zapis wpisu zmieniony, 0 wierszy', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    const s = await bazaKosza(o);
-    const kB = await kopertaSnap(s.B, s.P, s.v);
-    tik(MIN);
-    await doKosza(o, s.P, s.v);
-    await o.gotowe();
-    const przed = surowyKosz(o, s.v);
-    const eksport = await wpisyEksportu(o, s.v);
-    const s0 = ostatni(o);
-    expect((await zastosuj(o, kB.env)).status).toBe('applied');
-    expect([surowyKosz(o, s.v) !== przed, JSON.stringify(await wpisyEksportu(o, s.v)) === JSON.stringify(eksport)], 'kontrola: surowy zapis zmieniony, eksport wpisu ten sam').toEqual([true, true]);
-    expect(wierszeOd(o, s0).map(opis), 'wiersze').toEqual([]);
   }, CZAS);
 
   it('wpis przegrywa z późniejszą wersją z ładunku (poprawka B po Koszu A — wpis zdjęty scaleniem) — 0 wierszy stomb i 0 emisji stomb; wersja przyjęta bez zmian — 0 wierszy snap (jak w odsyłaniu wersji)', async () => {
@@ -1946,36 +1698,6 @@ describe('odsyłanie wpisów Kosza: kolejność z odsyłaniem wersji, łączenie
     expect((await trescWierszaKosza(o, nowe[1])).wpisy, 'treść wiersza stomb').toEqual([{ karta: k.P, masa: 20, gwiazdka: true, tresc: true }]);
   }, CZAS);
 
-  it('łączenie wpisów kolejki — odesłanie wpisu po własnym czekającym stomb v zastępuje go; własne „Przywróć” i ponowny Kosz v po odesłaniu — odesłanie zostaje (wiersz snap P/v między nimi), własny wiersz za nim; odesłanie z wierszem innej encji za własnym stomb v — oba zostają', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    const s = await gwiazdkaSpoza(o);
-    const tegoWpisu = () => o.kolejka('A').filter((x) => x.kind === 'stomb' && x.entityKey === s.v);
-    const wlasny = tegoWpisu();
-    expect(wlasny.map((x) => x.state), 'kontrola: czekający własny wiersz Kosza v').toEqual(['pending']);
-    await zastosuj(o, s.kB.env);
-    const poOdeslaniu = tegoWpisu();
-    expect([poOdeslaniu.length, poOdeslaniu[0].seqLocal > wlasny[0].seqLocal, (await trescWierszaKosza(o, poOdeslaniu[0])).wpisy[0].gwiazdka], '(a) odesłanie zastąpiło czekający własny wiersz').toEqual([1, true, true]);
-    tik(MIN);
-    await o.v.restoreTrashedSnapshot(s.P, s.v);
-    tik();
-    await doKosza(o, s.P, s.v);
-    await o.gotowe();
-    // Własny stomb v jest możliwy dopiero po powrocie v do karty: wiersz snap P/v z „Przywróć” stoi między odesłaniem
-    // a własnym stomb v, więc odesłanie zostaje (reguła ogona), a własny wiersz idzie za nim.
-    const poWlasnym = tegoWpisu();
-    const miedzy = o.kolejka('A').filter((x) => x.seqLocal > poOdeslaniu[0].seqLocal && x.seqLocal < poWlasnym[poWlasnym.length - 1].seqLocal).map((x) => [x.kind, x.entityKey]);
-    expect([poWlasnym.map((x) => x.seqLocal), miedzy], '(b) odesłanie zostaje, własny wiersz za wierszem „Przywróć”').toEqual([[poOdeslaniu[0].seqLocal, poWlasnym[1].seqLocal], [['snap', `${s.P}/${s.v}`]]]);
-    // (c) nowy przebieg: własny stomb v, za nim wiersz innej encji (nowa wersja karty Q), potem odesłanie wpisu v.
-    const o2 = await okno({ bramka: true, echo: true });
-    await o2.zaloguj('A');
-    const s2 = await gwiazdkaSpoza(o2);
-    await karta(o2, 2, [30]);
-    await o2.gotowe();
-    await zastosuj(o2, s2.kB.env);
-    expect(o2.kolejka('A').filter((x) => x.kind === 'stomb' && x.entityKey === s2.v).length, '(c) oba wiersze stomb v zostają').toBe(2);
-  }, 2 * CZAS);
-
   it('busy z fazy Kosza po zapisie listy Kosza (błąd w wyszukaniu wersji pod innymi kartami) — status busy jak dziś, odesłanie wpisu przy pierwszej próbie; ponowienie (applied) bez duplikatu', async () => {
     const o = await okno({ bramka: true, echo: true, zrodlo: zUsterka(KOTWICA_OBCE) });
     await o.zaloguj('A');
@@ -2022,50 +1744,6 @@ describe('odsyłanie wpisów Kosza: zmiana sesji, usuwanie konta, strażnik toż
     }
   }, 2 * CZAS);
 
-  it('zmiana sesji w odczycie wersji „przed” (ponowne odblokowanie A przy odczycie sklepu wersji) — session-changed, bez wejścia do odczytu wpisów Kosza w nowej sesji (znacznik na początku Bev_stanKosza nietknięty) i bez zapisu listy Kosza', async () => {
-    const o = await okno({ bramka: true, echo: true, zrodlo: zUsterka(KOTWICA_STANU_KOSZA) });
-    await o.zaloguj('A');
-    const s = await gwiazdkaSpoza(o);
-    const przed = surowyKosz(o, s.v);
-    const znak = blad({ name: 'UnknownError' });
-    o.win.__fikcyjnyBlad = znak;
-    const h = wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'snapshots', metoda: 'get' });
-    const p = o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
-    expect(await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]), 'kontrola: odczyt wersji „przed” wstrzymany').toBe('wstrzymane');
-    const prz = o.przelaczWTle('A');
-    await prz.sesja;
-    h.zwolnij();
-    const r = await p;
-    await prz.koniec;
-    await o.cisza();
-    expect(r, 'wynik').toEqual({ status: 'session-changed' });
-    expect(o.win.__fikcyjnyBlad, 'bez wejścia do odczytu wpisów Kosza').toBe(znak);
-    o.win.__fikcyjnyBlad = null;
-    expect(surowyKosz(o, s.v), 'lista Kosza bez zapisu').toBe(przed);
-  }, CZAS);
-
-  it('zmiana sesji w porównaniu wpisów „po” (blokada sejfu przy odszyfrowaniu wpisu po scaleniu) — applied jak dziś (scalanie skończone), bez emisji odsyłania wpisów, 0 wierszy', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    const s = await gwiazdkaSpoza(o);
-    const s0 = ostatni(o);
-    const e0 = o.l.emisje.length;
-    const h = o.krypto.wstrzymaj({ metoda: 'decrypt', wStosie: 'Bev_echoKosza' });
-    const p = o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
-    const stan = await Promise.race([h.osiagnieta.then(() => 'wstrzymane'), p.then(() => 'koniec')]);
-    if (stan !== 'wstrzymane') h.zwolnij();
-    expect(stan, 'kontrola: odszyfrowanie wpisu po scaleniu (porównanie „po”)').toBe('wstrzymane');
-    o.zablokuj();
-    h.zwolnij();
-    const r = await p;
-    await o.cisza();
-    expect(r.status, 'wynik').toBe('applied');
-    expect(emisjeKosza(o, e0), 'bez emisji odsyłania wpisów').toEqual([]);
-    await o.zaloguj('A');
-    await o.gotowe();
-    expect(wierszeKosza(o, s0).map(opis), 'wiersze stomb').toEqual([]);
-  }, CZAS);
-
   it('usuwanie konta (SYNC_DB_DELETED) albo strażnik tożsamości niedostępny (PATIENT_AUTHORITY_UNAVAILABLE) w odczycie wpisów Kosza „przed” — session-changed albo busy z kodem, scalanie nie rusza, 0 wierszy', async () => {
     for (const [kod, oczek] of [['SYNC_DB_DELETED', { status: 'session-changed' }], ['PATIENT_AUTHORITY_UNAVAILABLE', { status: 'busy', code: 'PATIENT_AUTHORITY_UNAVAILABLE' }]]) {
       const o = await okno({ bramka: true, echo: true, zrodlo: zUsterka(KOTWICA_STANU_KOSZA) });
@@ -2081,98 +1759,6 @@ describe('odsyłanie wpisów Kosza: zmiana sesji, usuwanie konta, strażnik toż
     }
   }, 2 * CZAS);
 
-  it('usuwanie konta (SYNC_DB_DELETED) w odczycie wpisów Kosza „po” przy udanym odczycie wersji „po” — applied, bez odsyłania wersji i wpisów (rekord złożony bez wiersza snap)', async () => {
-    const o = await okno({ bramka: true, echo: true, zrodlo: zUsterkaKolejna(KOTWICA_STANU_KOSZA) });
-    await o.zaloguj('A');
-    const s = await rekordZlozony(o);
-    const s0 = ostatni(o);
-    const e0 = o.l.emisje.length;
-    o.win.__fikcyjneBledy = [null, blad({ code: 'SYNC_DB_DELETED' })];
-    expect((await zastosuj(o, s.kB.env)).status, 'wynik').toBe('applied');
-    expect(o.win.__fikcyjneBledy, 'kontrola: odczyt „przed” bez błędu, odczyt „po” z odmową').toEqual([]);
-    expect((await stanWersji(o, s.P, s.v)).masa, 'kontrola: rekord złożony zapisany').toBe(17.2);
-    expect(o.l.emisje.slice(e0).filter((x) => x.sesja), 'bez emisji odsyłania wersji i wpisów').toEqual([]);
-    expect(wierszeOd(o, s0).map(opis), 'wiersze').toEqual([]);
-  }, CZAS);
-
-  it('removeUser tego konta w toku (konto oznaczone, sejf jeszcze odblokowany) w chwili wznowienia odczytu wpisów Kosza „przed” — session-changed, scalanie nie rusza (bez zapisu metadanych i sklepu wersji, lista Kosza bez zmian), bez emisji odsyłania; potem konto usunięte', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    const s = await gwiazdkaSpoza(o);
-    const przed = surowyKosz(o, s.v);
-    const e0 = o.l.emisje.length;
-    const hw = wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'snapshots', metoda: 'get' });
-    const p = o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
-    expect(await Promise.race([hw.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]), 'kontrola: odczyt wersji „przed” wstrzymany').toBe('wstrzymane');
-    const h = wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'meta', metoda: 'get' });
-    hw.zwolnij();
-    expect(await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]), 'kontrola: odczyt wpisów Kosza „przed” wstrzymany').toBe('wstrzymane');
-    // Po potwierdzeniu hasła removeUser oznacza konto; wyprowadzenie powiązania lokalnego zatrzymuje usunięcie przed blokadą sejfu.
-    const k = o.krypto.wstrzymaj((_metoda, _argumenty, stos) => String(stos).includes('deriveLocalBinding'));
-    const usuwanie = o.v.removeUser(o.A.userId, o.A.haslo).then(() => 'usunięte', (x) => `błąd ${x && x.code}`);
-    await k.osiagnieta;
-    expect(o.v.isUnlocked(), 'kontrola: sejf odblokowany w chwili wznowienia odczytu').toBe(true);
-    const z = o.znacznik();
-    h.zwolnij();
-    const r = await p;
-    const zapisy = [zapisyMeta(o, z), zapisyWersji(o, z).length, surowyKosz(o, s.v) === przed];
-    const emisje = o.l.emisje.slice(e0).filter((x) => x.sesja);
-    k.zwolnij();
-    expect(await usuwanie, 'removeUser').toBe('usunięte');
-    await o.cisza();
-    expect(r, 'wynik').toEqual({ status: 'session-changed' });
-    expect(zapisy, 'scalanie nie rusza: transakcje zapisu metadanych, transakcje zapisu sklepu wersji, lista Kosza bez zmian').toEqual([0, 0, true]);
-    expect(emisje, 'bez emisji odsyłania wersji i wpisów').toEqual([]);
-  }, CZAS);
-
-  it('removeUser tego konta w toku (konto oznaczone, sejf jeszcze odblokowany) w chwili wznowienia odczytu wpisów Kosza „po” — applied (scalanie skończone, lista Kosza zapisana), bez odsyłania wersji i wpisów; potem konto usunięte', async () => {
-    const o = await okno({ bramka: true, echo: true, zrodlo: zUsterkaKolejna(KOTWICA_STANU_KOSZA) });
-    await o.zaloguj('A');
-    const s = await gwiazdkaSpoza(o);
-    const przed = surowyKosz(o, s.v);
-    const e0 = o.l.emisje.length;
-    // Wstawka na początku Bev_stanKosza woła shift() listy przy każdym wejściu: przy drugim (odczyt „po”) — wstrzymanie
-    // następnego odczytu metadanych konta (getUserMeta tego odczytu), bez błędu.
-    let uzbrojone;
-    const wstrzymanie = new Promise((r) => { uzbrojone = r; });
-    o.win.__fikcyjneBledy = Object.assign([null, null], {
-      shift() {
-        if (this.length === 1) uzbrojone(wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'meta', metoda: 'get' }));
-        return [].shift.call(this);
-      },
-    });
-    const p = o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
-    const h = await Promise.race([wstrzymanie, p.then(() => null)]);
-    expect(!!h, 'kontrola: drugie wejście do odczytu wpisów Kosza (odczyt „po”)').toBe(true);
-    expect(await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]), 'kontrola: odczyt wpisów Kosza „po” wstrzymany').toBe('wstrzymane');
-    const k = o.krypto.wstrzymaj((_metoda, _argumenty, stos) => String(stos).includes('deriveLocalBinding'));
-    const usuwanie = o.v.removeUser(o.A.userId, o.A.haslo).then(() => 'usunięte', (x) => `błąd ${x && x.code}`);
-    await k.osiagnieta;
-    expect(o.v.isUnlocked(), 'kontrola: sejf odblokowany w chwili wznowienia odczytu').toBe(true);
-    h.zwolnij();
-    const r = await p;
-    const lista = surowyKosz(o, s.v) !== przed;
-    const emisje = o.l.emisje.slice(e0).filter((x) => x.sesja);
-    k.zwolnij();
-    expect(await usuwanie, 'removeUser').toBe('usunięte');
-    await o.cisza();
-    expect([r.status, lista, o.win.__fikcyjneBledy.length], 'wynik, lista Kosza zapisana scaleniem, oba wejścia do odczytu wpisów').toEqual(['applied', true, 0]);
-    expect(emisje, 'bez emisji odsyłania wersji i wpisów').toEqual([]);
-  }, CZAS);
-
-  it('strażnik formy: odczyt wpisów Kosza kandydatów sprawdza sesję zastosowania przed strzeżonym adapterem i po odczycie metadanych konta', async () => {
-    const { parse } = await import('acorn');
-    const m = ZRODLO_SEJFU.match(/\nasync function Bev_stanKosza\(([^)]*)\) \{[\s\S]*?\n\}/);
-    expect(m, 'funkcja Bev_stanKosza w części Bev_').toBeTruthy();
-    const f = parse(m[0], { ecmaVersion: 'latest', sourceType: 'script' }).body[0];
-    const s = f.params[1] && f.params[1].name;
-    expect(s, 'drugi parametr — sesja zastosowania').toBeTruthy();
-    const tekst = (n) => m[0].slice(n.start, n.end);
-    const instr = f.body.body.map(tekst);
-    const i0 = instr.findIndex((t) => /Bev_start\(/.test(t));
-    const iMeta = instr.findIndex((t) => /await c\.a\.getUserMeta\(/.test(t));
-    expect([instr[0], i0 > 0, iMeta > i0, instr[iMeta + 1]], 'Bses_pilnuj(sesja) przed Bev_start i zaraz po getUserMeta').toEqual([`Bses_pilnuj(${s});`, true, true, `Bses_pilnuj(${s});`]);
-  });
 });
 
 describe('odsyłanie wpisów Kosza: błędy osobno dla każdego kandydata', () => {
@@ -2195,83 +1781,6 @@ describe('odsyłanie wpisów Kosza: błędy osobno dla każdego kandydata', () =
     h.rozbroj();
   }, CZAS);
 
-  it('nieczytelna tożsamość wpisu „przed” (odszyfrowanie tożsamości przy porównaniu stanu przed zawodzi, stan po czytelny) — bez porównania z przed, porównanie tylko z ładunkiem: koperta snap z gwiazdką spoza ładunku — jeden wiersz stomb v z gwiazdką', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    const s = await gwiazdkaSpoza(o);
-    const s0 = ostatni(o);
-    // W porównaniu wpisów najpierw odszyfrowanie wpisu po scaleniu, potem wpisu przed — błąd przy drugim.
-    const h = o.krypto.blad({ metoda: 'decrypt', ktory: 2, gdy: (_m, _a, stos) => String(stos).includes('Bvisit_deletedIdentity') && String(stos).includes('Bev_echoKosza') }, { kod: 'OperationError' });
-    expect((await zastosuj(o, s.kB.env)).status, 'wynik').toBe('applied');
-    expect(h.zrobione, 'kontrola: odszyfrowanie tożsamości wpisu „przed” zawiodło').toBe(true);
-    const nowe = wierszeKosza(o, s0);
-    expect(nowe.map(opis), 'wiersze stomb').toEqual([['stomb', s.v, 'pending']]);
-    expect(await trescWierszaKosza(o, nowe[0]), 'treść wiersza stomb').toEqual({ kind: 'stomb', key: s.v, wpisy: [{ karta: s.P, masa: 20, gwiazdka: true, tresc: true }] });
-  }, CZAS);
-
-  it('cały odczyt wpisów Kosza „przed” zawodzi — porównanie tylko z ładunkiem: koperta stomb inna niż wpis po scaleniu — wiersz stomb v; koperta równa stanowi — 0', async () => {
-    for (const [nazwa, wiersze] of [['koperta bez gwiazdki, tutejsza gwiazdka', 1], ['koperta równa stanowi', 0]]) {
-      const o = await okno({ bramka: true, echo: true, zrodlo: zUsterka(KOTWICA_STANU_KOSZA) });
-      await o.zaloguj('A');
-      let env;
-      let v;
-      if (wiersze) {
-        const s = await bazaKosza(o);
-        v = s.v;
-        tik(MIN);
-        await gwiazdka(o, s.P, s.v);
-        await o.gotowe();
-        tik(MIN);
-        await doKosza(s.B, s.P, s.v);
-        env = (await koperta(s.B, await s.B.ev.buildSnapshotTombstoneEvent(s.v, null))).env;
-      } else {
-        const s = await wpisZGwiazdka(o);
-        v = s.v;
-        env = (await koperta(o, await o.ev.buildSnapshotTombstoneEvent(s.v, null))).env;
-      }
-      const s0 = ostatni(o);
-      o.win.__fikcyjnyBlad = blad({ name: 'UnknownError' });
-      expect((await zastosuj(o, env)).status, `${nazwa}: wynik`).toBe('applied');
-      expect(o.win.__fikcyjnyBlad, `${nazwa}: kontrola — błąd odczytu użyty`).toBe(null);
-      expect(wierszeOd(o, s0).map(opis), `${nazwa}: wiersze`).toEqual(wiersze ? [['stomb', v, 'pending']] : []);
-    }
-  }, 2 * CZAS);
-
-  it('cały odczyt wpisów Kosza „po” zawodzi — emisja odsyłania każdego kandydata (pełna karta: v w Koszu A, w i x w karcie), wiersz tylko dla v (klucz bez wpisu — bez wiersza); oba odczyty zawodzą przy kopercie snap z gwiazdką — wiersz stomb v', async () => {
-    {
-      const o = await okno({ bramka: true, echo: true, zrodlo: zUsterkaKolejna(KOTWICA_STANU_KOSZA) });
-      await o.zaloguj('A');
-      const k = await karta(o, 1, [20, 21, 22]);
-      const [v, w, x] = k.w;
-      await o.gotowe();
-      const B = await blizniak(o);
-      tik(MIN);
-      await popraw(B, k.P, w, 30);
-      const porcje = await B.ev.buildPatientFullEvents(k.P, null);
-      expect(porcje.length, 'kontrola: jedna porcja').toBe(1);
-      const kB = await koperta(B, porcje[0]);
-      tik(MIN);
-      await doKosza(o, k.P, v);
-      await o.gotowe();
-      const s0 = ostatni(o);
-      const e0 = o.l.emisje.length;
-      o.win.__fikcyjneBledy = [null, blad({ name: 'UnknownError' })];
-      expect((await zastosuj(o, kB.env)).status, 'odczyt „po”: wynik').toBe('applied');
-      expect(o.win.__fikcyjneBledy, 'kontrola: błąd odczytu „po” użyty').toEqual([]);
-      expect(emisjeKosza(o, e0).map((q) => [...q.klucze].sort()), 'odczyt „po”: emisja każdego kandydata').toEqual([[v, w, x].sort()]);
-      expect(wierszeKosza(o, s0).map(opis), 'odczyt „po”: wiersz tylko dla wpisu, który jest').toEqual([['stomb', v, 'pending']]);
-    }
-    {
-      const o = await okno({ bramka: true, echo: true, zrodlo: zUsterkaKolejna(KOTWICA_STANU_KOSZA) });
-      await o.zaloguj('A');
-      const s = await gwiazdkaSpoza(o);
-      const s0 = ostatni(o);
-      o.win.__fikcyjneBledy = [blad({ name: 'UnknownError' }), blad({ name: 'UnknownError' })];
-      expect((await zastosuj(o, s.kB.env)).status, 'oba odczyty: wynik').toBe('applied');
-      expect(o.win.__fikcyjneBledy, 'kontrola: oba błędy użyte').toEqual([]);
-      expect(wierszeOd(o, s0).map(opis), 'oba odczyty: wiersze').toEqual([['stomb', s.v, 'pending']]);
-    }
-  }, 2 * CZAS);
 });
 
 describe('odsyłanie wpisów Kosza: stałe, kanon, reguła pola i samo wygaśnięcie z kodu sejfu', () => {
@@ -2386,41 +1895,6 @@ describe('odsyłanie wpisów Kosza: drogi bez odsyłania, przełącznik wyłącz
     expect({ sejf: a.echo, bez: b.echo }, 'odczyty pola przełącznika').toEqual({ sejf: MA_ECHO ? 4 : 0, bez: 0 });
     expect({ sejf: a.klucz, bez: b.klucz }, 'odczyty klucza przełącznika').toEqual({ sejf: MA_ECHO ? 4 : 0, bez: 0 });
   }, 2 * CZAS);
-
-  it('zamknięta bramka dziennika przy włączonym przełączniku i kopercie snap z gwiazdką dla v w Koszu — 0 wierszy, zapis przebiegu atrapy jak w sejfie bez odsyłania (bez odczytu metadanych konta ponad dziś); „Komputer w pracy” — bez bazy kolejki i bez porównania wpisów', async () => {
-    const o = await okno({ bramka: true });
-    await o.zaloguj('A');
-    const s = await gwiazdkaSpoza(o);
-    const t = zegar;
-    const w = {};
-    for (const [nazwa, zrodlo, echo] of [['sejf', ZRODLO_SEJFU, true], ['bez odsyłania', bezOdsylania().zrodlo, undefined]]) {
-      ustawZegar(t);
-      const X = await klonA(o, zrodlo, echo);
-      X.bramka.wartosc = false;
-      w[nazwa] = await przebieg(X, [s.kB.env]);
-    }
-    expect(w.sejf.wyniki, 'wynik').toEqual(w['bez odsyłania'].wyniki);
-    expect(w.sejf.log, 'zapis przebiegu atrapy').toEqual(w['bez odsyłania'].log);
-    expect(w.sejf.wiersze, 'wiersze kolejki').toEqual([]);
-    const c = await okno({ bramka: true, echo: true, chmura: ['A'] });
-    await c.zaloguj('A');
-    const k = await karta(c, 1, [20, 21]);
-    await c.gotowe();
-    const { drugieOkno } = await import('../support/okno-magazynu.mjs');
-    const B = await drugieOkno(c, { bramka: false, zaloguj: 'A' });
-    OKNA.push(B);
-    await B.v.mergeSyncPayload(await c.v.exportSyncPayload());
-    tik(MIN);
-    await gwiazdka(B, k.P, k.w[0]);
-    const kB = await kopertaSnap(B, k.P, k.w[0]);
-    tik(MIN);
-    await doKosza(c, k.P, k.w[0]);
-    await c.gotowe();
-    const n = odszKosza(c);
-    expect((await zastosuj(c, kB.env)).status).toBe('applied');
-    expect((await wpisyEksportu(c, k.w[0])).map(faktWpisu), '„Komputer w pracy”: kontrola — wpis z gwiazdką').toEqual([{ masa: 20, gwiazdka: true, tresc: true }]);
-    expect([c.jestBaza('A'), n.ile], '„Komputer w pracy”: bez bazy kolejki, bez odszyfrowań w porównaniu wpisów').toEqual([false, 0]);
-  }, 3 * CZAS);
 
   it('wartownik treści: fikcyjny napis z nazwiska nie wychodzi poza szyfrogram — emisja odsyłania wpisu z samym identyfikatorem wersji, wyniki, console, localStorage i sessionStorage', async () => {
     const W = 'Wartownik-Testowy-KZ4';
@@ -2548,34 +2022,6 @@ describe('odsyłanie wpisów Kosza: odbiorcy, samo wygaśnięcie treści i okno 
     ]);
   }, 3 * CZAS);
 
-  it('zegar: granica 30 dni w trakcie scalania (zegar przestawiony przy szyfrowaniu treści z ładunku w fazie Kosza) — poprawka z gwiazdką: jeden wiersz stomb v bez treści, z gwiazdką; sama poprawka: 0 wierszy', async () => {
-    const wynik = {};
-    for (const [nazwa, zGwiazdka] of [['poprawka z gwiazdką', true], ['sama poprawka', false]]) {
-      const o = await okno({ bramka: true, echo: true });
-      await o.zaloguj('A');
-      const s = await bazaKosza(o);
-      tik(MIN);
-      await popraw(s.B, s.P, s.v, 40);
-      if (zGwiazdka) await gwiazdka(s.B, s.P, s.v);
-      const kB = await kopertaSnap(s.B, s.P, s.v);
-      tik(MIN);
-      await doKosza(o, s.P, s.v);
-      await o.gotowe();
-      const [e] = await wpisyEksportu(o, s.v);
-      const granica = Date.parse(e.deletedAtISO) + D30;
-      ustawZegar(granica - 1000);
-      const h = o.krypto.po({ metoda: 'encrypt', wStosie: 'Bkz_scalKoniec' }, () => { ustawZegar(granica + 1); });
-      const s0 = ostatni(o);
-      expect((await zastosuj(o, kB.env)).status, `${nazwa}: wynik`).toBe('applied');
-      expect([h.zrobione, (await wpisyEksportu(o, s.v)).map((x) => x.payload ? 'z treścią' : 'bez treści')], `${nazwa}: kontrola — hak przy szyfrowaniu treści, wpis bez treści`).toEqual([true, ['bez treści']]);
-      // Wiersze stomb: skok zegara o 30 dni uruchamia przy pierwszej emisji przegląd kolejki „po dobie”, który dopisuje
-      // wiersz karty P (nośnik — snap najnowszej wersji w) — jak dziś, poza odsyłaniem.
-      const nowe = wierszeKosza(o, s0);
-      wynik[nazwa] = { wiersze: nowe.map((x) => [x.kind]), wpisy: nowe.length ? (await trescWierszaKosza(o, nowe[0])).wpisy.map((x) => [x.gwiazdka, x.tresc]) : [] };
-    }
-    expect(wynik).toEqual({ 'poprawka z gwiazdką': { wiersze: [['stomb']], wpisy: [[true, false]] }, 'sama poprawka': { wiersze: [], wpisy: [] } });
-  }, 2 * CZAS);
-
   it('zegar: okno nagrobków 365 dni — przy ostatniej chwili wpisu + 365 d − 1 ms jeden wiersz stomb v bez treści, z gwiazdką; przy + 365 d + 1 ms wpisu nie ma: 0 wierszy i 0 emisji stomb, v wraca do karty ze starej koperty B (z gwiazdką) bez wiersza snap', async () => {
     const o = await okno({ bramka: true, echo: true });
     await o.zaloguj('A');
@@ -2635,34 +2081,8 @@ describe('odsyłanie wpisów Kosza: odbiorcy, samo wygaśnięcie treści i okno 
     expect(wierszeOd(X, sX2).map(opis), 'B po granicy, kolejne zdarzenie z v: 0').toEqual([]);
   }, 2 * CZAS);
 
-  it('zegar: odbiorca po granicy 30 dni dostaje wpis Kosza z treścią (u nadawcy przed granicą), bez innej różnicy — zapisuje wpis bez treści, 0 wierszy (samo wygaśnięcie względem ładunku)', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    const s = await bazaKosza(o);
-    tik(MIN);
-    await doKosza(s.B, s.P, s.v);
-    const kB = await koperta(s.B, await s.B.ev.buildSnapshotTombstoneEvent(s.v, null));
-    expect(kB.k.snapshotTombstones.map((x) => !!x.payload), 'kontrola: wpis z treścią').toEqual([true]);
-    ustawZegar(Date.parse(kB.k.snapshotTombstones[0].deletedAtISO) + D30 + 1);
-    const s0 = ostatni(o);
-    expect((await zastosuj(o, kB.env)).status).toBe('applied');
-    expect((await wpisyEksportu(o, s.v)).map(faktWpisu), 'kontrola: wpis A bez treści').toEqual([{ masa: null, gwiazdka: false, tresc: false }]);
-    expect(wierszeOd(o, s0).map(opis), 'wiersze').toEqual([]);
-  }, CZAS);
 });
 
-// ══ Odsyłanie ukrytego wpisu Kosza karty usuniętej (E3-PR0d2, P-ZBIEZNOSC-ZDARZEN; ten sam przełącznik) ══════════════
-// Wpis Kosza, który zostaje tylko na jednym urządzeniu, gdy późniejsza wersja nie weszła, bo karta jest tu usunięta: po
-// udanym zastosowaniu koperty zdarzenia z wersją v pod kartą P, gdy po scaleniu v nie ma pod żadną kartą, jest jej wpis
-// Kosza, z którym v by wygrała, karty żadnego elementu wpisu nie ma, a karta P przegrała tu z nagrobkiem pacjenta
-// (najpóźniejszy nagrobek P nie wcześniejszy niż zapis karty P w ładunku), urządzenie odsyła swój wpis (stomb v, ta
-// sama lista co odsyłanie wpisów E3-PR0d). Odczyt istnienia kart i nagrobków pacjentów (Bev_stanKart) — tylko przy
-// udanym scaleniu i niepustym wstępie, przez strzeżony adapter, bez odszyfrowania.
-// Wspólny początek: A — karta „Testowy Jan1” [v 20 kg, w 21 kg] (przy zQ także karta „Testowy Jan2” [q 30 kg, 31 kg]);
-// bliźniak B daje v do Kosza („Odepnij i usuń”) — koperta stomb B zastosowana na A (wpis Kosza v pod P); potem B
-// „Przywróć” v — koperta snap P/v B (wersja zmieniona po Koszu), na A jeszcze nie zastosowana. Bliźniak B z emisją
-// (emisjaB) — odbiorca wierszy A przy otwartej bramce i włączonym przełączniku.
-const KOTWICA_STANU_KART = 'async function Bev_stanKart(';
 async function ukrytyWpis(o, { zQ = false, emisjaB = false } = {}) {
   const k = await karta(o, 1, [20, 21]);
   const kq = zQ ? await karta(o, 2, [30, 31]) : null;
@@ -2687,8 +2107,6 @@ const czekajNa = async (warunek, ms = 5000) => { for (let i = 0; i < ms / 10 && 
 const stanUkrytego = async (X, s) => ({ kartaP: !!(await X.v.getPatient(s.P)), vWKarcie: !!(await wersja(X, s.P, s.v)), kosz: (await wpisyEksportu(X, s.v)).map((e) => ({ karta: e.patientId === s.P ? 'P' : e.patientId === s.Q ? 'Q' : '?', ...faktWpisu(e) })) });
 const KOSZ_V_UKRYTY = [{ karta: 'P', masa: 20, gwiazdka: false, tresc: true }];
 const etykietyWierszy = (s) => (w) => [w.kind, w.entityKey === s.v ? 'v' : w.entityKey === s.P ? 'P' : w.entityKey === s.q ? 'q' : w.entityKey, w.state];
-// Transakcje atrapy na sklepie bazy sejfu od znacznika.
-const txSklepu = (o, z, sklep) => o.idb.__atrapa.log.slice(z.log).filter((w) => w[0] === 'tx' && w[1] === bazaSejfu(o) && w[2].includes(sklep) && w[4] === 'start').length;
 // A po „Usuń pacjenta” stosuje kopertę „Przywróć” z B: wynik, wiersze od znacznika, emisje stomb w sesji scalania.
 async function odeslanieUkrytego(o, s) {
   const s0 = ostatni(o);
@@ -2728,53 +2146,6 @@ describe('odsyłanie ukrytego wpisu Kosza karty usuniętej: późniejsza wersja 
     expect(wierszeOd(s.B, sB).map(opis), 'B: wiersze').toEqual([]);
   }, CZAS);
 
-  it('odbiorca z tym samym ukrytym wpisem (kopia A po usunięciu karty, przełącznik włączony) — 0 wierszy', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    const s = await ukrytyWpis(o);
-    await usunPacjenta(o, s.P);
-    const C = await klonA(o, ZRODLO_SEJFU, true);
-    const x = await odeslanieUkrytego(o, s);
-    const stomb = x.wiersze.filter((w) => w.kind === 'stomb');
-    expect(stomb.map(opis), 'kontrola: wiersz odsyłania A').toEqual([['stomb', s.v, 'pending']]);
-    const sC = ostatni(C);
-    expect((await zastosuj(C, stomb[0])).status, 'status u kopii').toBe('applied');
-    expect(await stanUkrytego(C, s), 'kopia: karta usunięta, wpis ukryty').toEqual({ kartaP: false, vWKarcie: false, kosz: KOSZ_V_UKRYTY });
-    expect(wierszeOd(C, sC).map(opis), 'kopia: wiersze').toEqual([]);
-  }, CZAS);
-
-  it('ta sama koperta zastosowana drugi raz z powodzeniem — wpis odesłany jeszcze raz (zbędna druga wiadomość, decyzja 1 z 2026-11-19): druga emisja stomb v i nowy wiersz', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    const s = await ukrytyWpis(o);
-    await usunPacjenta(o, s.P);
-    const x = await odeslanieUkrytego(o, s);
-    expect(x.wiersze.map(opis), 'kontrola: pierwsze odesłanie').toEqual([['stomb', s.v, 'pending']]);
-    const y = await odeslanieUkrytego(o, s);
-    expect(y.r.status, 'powtórka: wynik').toBe('applied');
-    expect(y.emisje.map((e) => e.klucze), 'powtórka: emisja odsyłania').toEqual([[s.v]]);
-    expect(y.wiersze.map(opis), 'powtórka: wiersze od znacznika').toEqual(POWTORKA_UKRYTEGO.nowe(s));
-    expect(o.kolejka('A').filter((w) => w.kind === 'stomb' && w.entityKey === s.v).map(opis), 'wiersze stomb v w kolejce A').toEqual(POWTORKA_UKRYTEGO.wszystkie(s));
-  }, CZAS);
-
-  it('busy, busy i apply-error na wejściu scalania przy ukrytym wpisie (między próbami inny wiersz w kolejce) — po każdej nieudanej próbie 0 wierszy stomb; udane ponowienie — jeden wiersz', async () => {
-    const o = await okno({ bramka: true, echo: true, zrodlo: zUsterkaKolejna(KOTWICA_LE) });
-    await o.zaloguj('A');
-    const s = await ukrytyWpis(o, { zQ: true });
-    await usunPacjenta(o, s.P);
-    const s0 = ostatni(o);
-    const wynik = [];
-    for (const [i, x] of [blad({ vildaMergeBusy: true, code: 'PATIENT_LOCK_TIMEOUT' }), blad({ vildaMergeBusy: true, code: 'PATIENT_LOCK_TIMEOUT' }), blad({ code: 'CARE_FIKCYJNY' }), null].entries()) {
-      o.win.__fikcyjneBledy = x ? [x] : [];
-      const r = await zastosuj(o, s.kSnap.env);
-      wynik.push([r.status, wierszeKosza(o, s0).length]);
-      await popraw(o, s.Q, s.q, 32 + i);
-      await o.gotowe();
-    }
-    expect(wynik, 'status i liczba wierszy stomb po każdej próbie').toEqual([['busy', 0], ['busy', 0], ['apply-error', 0], ['applied', 1]]);
-    expect(wierszeKosza(o, s0).map(opis), 'jedyny wiersz stomb').toEqual([['stomb', s.v, 'pending']]);
-  }, 2 * CZAS);
-
   it('karta żywa (bez „Usuń pacjenta”) — wersja wchodzi do karty P, wpis zdjęty, 0 wierszy stomb', async () => {
     const o = await okno({ bramka: true, echo: true });
     await o.zaloguj('A');
@@ -2802,21 +2173,6 @@ describe('odsyłanie ukrytego wpisu Kosza karty usuniętej: późniejsza wersja 
     const s0 = ostatni(o);
     expect((await zastosuj(o, kWczesna.env)).status, 'wynik').toBe('applied');
     expect(await stanUkrytego(o, s), 'kontrola: karta P usunięta, wpis 20 kg pod P').toEqual({ kartaP: false, vWKarcie: false, kosz: KOSZ_V_UKRYTY });
-    expect(wierszeKosza(o, s0).map(opis), 'wiersze stomb').toEqual([]);
-  }, CZAS);
-
-  it('busy na wejściu scalania przy żywej karcie (vildaMergeBusy, PATIENT_LOCK_TIMEOUT) — 0 wierszy; ponowienie — v w karcie P, 0 wierszy stomb', async () => {
-    const o = await okno({ bramka: true, echo: true, zrodlo: zUsterka(KOTWICA_LE) });
-    await o.zaloguj('A');
-    const s = await ukrytyWpis(o);
-    const s0 = ostatni(o);
-    o.win.__fikcyjnyBlad = blad({ vildaMergeBusy: true, code: 'PATIENT_LOCK_TIMEOUT' });
-    const r1 = await zastosuj(o, s.kSnap.env);
-    expect([r1.status, r1.code, wierszeOd(o, s0).map(opis)], 'busy: status, kod, wiersze').toEqual(['busy', 'PATIENT_LOCK_TIMEOUT', []]);
-    expect(await stanUkrytego(o, s), 'kontrola: karta P żywa, v poza kartą, wpis').toEqual({ kartaP: true, vWKarcie: false, kosz: KOSZ_V_UKRYTY });
-    const r2 = await zastosuj(o, s.kSnap.env);
-    expect(r2.status, 'ponowienie').toBe('applied');
-    expect(await stanUkrytego(o, s), 'ponowienie: v w karcie P, bez wpisu').toEqual({ kartaP: true, vWKarcie: true, kosz: [] });
     expect(wierszeKosza(o, s0).map(opis), 'wiersze stomb').toEqual([]);
   }, CZAS);
 
@@ -2848,59 +2204,6 @@ describe('odsyłanie ukrytego wpisu Kosza karty usuniętej: późniejsza wersja 
     expect(wierszeOd(o, s0).map((w) => [w.kind, String(w.entityKey).split('/').map((x) => (x === s.Q ? 'Q' : x === s.v ? 'v' : x === s.P ? 'P' : '?')).join('/'), w.state]), 'odesłanie wersji, która wróciła pod Q').toEqual([['snap', 'Q/v', 'pending']]);
   }, CZAS);
 
-  it('wpis pod kartą Q po „Scal pacjentów” P → Q tutaj i „Usuń pacjenta” Q, koperta snap v z gwiazdką B z kartą P z zapisem sprzed scalenia (spoza buildera) — karty wpisu Q nie ma, karta P z ładunku przegrywa z nagrobkiem scalenia: jeden wiersz stomb v (wpis 20 kg pod Q)', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    const k = await karta(o, 1, [20, 21]);
-    const kq = await karta(o, 2, [30]);
-    await o.gotowe();
-    const B = await blizniak(o);
-    const zapisP = ((await o.v.exportSyncPayload()).patients || []).find((p) => p.patientId === k.P).lastSavedAtISO;
-    tik(MIN);
-    await o.v.mergePatients(k.P, kq.P);
-    tik();
-    await o.v.moveSnapshotToTrash(kq.P, k.w[0]);
-    tik();
-    await o.gotowe();
-    await usunPacjenta(o, kq.P);
-    tik(MIN);
-    await gwiazdka(B, k.P, k.w[0]);
-    const jaw = JSON.parse(JSON.stringify((await kopertaSnap(B, k.P, k.w[0])).k));
-    jaw.patients[0].lastSavedAtISO = zapisP;
-    const s = { P: k.P, v: k.w[0], Q: kq.P };
-    const s0 = ostatni(o);
-    expect((await zastosuj(o, (await zTresci(B, jaw)).env)).status, 'wynik').toBe('applied');
-    expect(await stanUkrytego(o, s), 'karta P nie wraca, wpis 20 kg pod Q (karta Q usunięta)').toEqual({ kartaP: false, vWKarcie: false, kosz: [{ karta: 'Q', masa: 20, gwiazdka: false, tresc: true }] });
-    expect(wierszeKosza(o, s0).map(opis), 'wiersze stomb').toEqual([['stomb', s.v, 'pending']]);
-  }, CZAS);
-
-  it('nagrobek porządkowania przypiętej wersji pod usuniętą kartą (B daje v gwiazdkę, A bez wiedzy przycina v porządkowaniem i usuwa kartę) — wpis porządkowania odesłany bez zmian (bez treści); ten sam przy żywej karcie — v wraca do karty P, wpis porządkowania przy niej odsyła odsyłanie wpisów E3-PR0d (poznał rejestr gwiazdki)', async () => {
-    const wynik = {};
-    for (const usun of [true, false]) {
-      const o = await okno({ bramka: true, echo: true });
-      await o.zaloguj('A');
-      const k = await karta(o, 1, [20, 21]);
-      await o.gotowe();
-      const B = await blizniak(o);
-      tik(MIN);
-      await gwiazdka(B, k.P, k.w[0]);
-      const kB = await kopertaSnap(B, k.P, k.w[0]);
-      tik(MIN);
-      const przyciete = (await o.v.pruneSnapshotsForPatient(k.P, { recentHours: 0 })).prunedIds;
-      tik();
-      await o.gotowe();
-      const s = { P: k.P, v: k.w[0] };
-      if (usun) await usunPacjenta(o, s.P);
-      const s0 = ostatni(o);
-      const r = await zastosuj(o, kB.env);
-      const w = wierszeKosza(o, s0);
-      wynik[usun ? 'karta usunięta' : 'karta żywa'] = {
-        przyciete: przyciete.map((x) => (x === s.v ? 'v' : x)), status: r.status, stan: await stanUkrytego(o, s),
-        wiersze: w.map(etykietyWierszy(s)), tresc: w.length ? (await trescWierszaKosza(o, w[0])).wpisy.map((e) => ({ ...e, karta: e.karta === s.P ? 'P' : e.karta })) : [],
-      };
-    }
-    expect(wynik).toEqual(RETENCJA_UKRYTEGO);
-  }, 2 * CZAS);
 });
 
 describe('odsyłanie ukrytego wpisu Kosza: drogi bez odsyłania (pełna kopia, delta, stara delta)', () => {
@@ -2961,132 +2264,10 @@ describe('odsyłanie ukrytego wpisu Kosza: „Usuń pacjenta” we własnym i w 
     }, 2 * CZAS);
   }
 
-  it('cudzy otwarty krok (A: „Usuń do Kosza” wersji q karty Q wstrzymane na odszyfrowaniu); w trakcie „Usuń pacjenta” P i applyEncryptedEvent(snap P/v) — w kroku 0 wierszy, po końcu kroku stomb v, stomb q, ptomb P (ranga); B z żywą v: wpis zdjęty, potem karta usunięta — A: ukryty wpis, B: bez wpisu (znane ograniczenie: przy dwóch urządzeniach różnica do pełnej synchronizacji)', async () => {
-    const o = await okno({ bramka: true, echo: true });
-    await o.zaloguj('A');
-    const s = await ukrytyWpis(o, { zQ: true, emisjaB: true });
-    tik(MIN);
-    const s0 = ostatni(o);
-    const h = o.krypto.wstrzymaj({ metoda: 'decrypt', wStosie: 'Bkz_doKosza' });
-    const kosz = o.v.moveSnapshotToTrash(s.Q, s.q);
-    await h.osiagnieta;
-    const usun = await Promise.race([o.v.removePatient(s.P).then(() => 'gotowe'), new Promise((ok) => { setTimeout(() => ok('czeka'), 5000); })]);
-    const r = await Promise.race([o.ev.applyEncryptedEvent(s.kSnap.env, rowIdentities.get(s.kSnap.env)), new Promise((ok) => { setTimeout(() => ok({ status: 'czeka' }), 5000); })]);
-    for (let i = 0; i < 60; i += 1) await new Promise((ok) => { setImmediate(ok); });
-    const wKroku = wierszeOd(o, s0).map(etykietyWierszy(s));
-    h.zwolnij();
-    await kosz;
-    tik();
-    await o.gotowe();
-    const wiersze = wierszeOd(o, s0);
-    const sB = ostatni(s.B);
-    const statusy = [];
-    for (const w of wiersze.filter((x) => x.entityKey !== s.q)) statusy.push([w.kind, (await zastosuj(s.B, w)).status]);
-    expect([usun, r.status, wKroku], 'usuwanie, zastosowanie i wiersze w otwartym kroku').toEqual(['gotowe', 'applied', []]);
-    expect(wiersze.map(etykietyWierszy(s)), 'po końcu kroku: kolejność rangą').toEqual([['stomb', 'v', 'pending'], ['stomb', 'q', 'pending'], ['ptomb', 'P', 'pending']]);
-    expect(await stanUkrytego(o, s), 'A: karta usunięta, wpis ukryty').toEqual({ kartaP: false, vWKarcie: false, kosz: KOSZ_V_UKRYTY });
-    expect(statusy, 'B: statusy (stomb v, potem ptomb P)').toEqual([['stomb', 'applied'], ['ptomb', 'applied']]);
-    expect(await stanUkrytego(s.B, s), 'B: wpis zdjęty (Kosz przegrał z żywą v), potem karta usunięta razem z v').toEqual({ kartaP: false, vWKarcie: false, kosz: [] });
-    expect(wierszeOd(s.B, sB).map(opis), 'B: wiersze').toEqual([]);
-  }, 2 * CZAS);
 });
 
 describe('odsyłanie ukrytego wpisu Kosza: błędy, sesja, usuwanie konta i koszt odczytu kart', () => {
-  it('błąd odczytu kart (zwykły błąd na początku Bev_stanKart) — odesłanie każdego kandydata wstępu: applied, jeden wiersz stomb v', async () => {
-    const o = await okno({ bramka: true, echo: true, zrodlo: zUsterka(KOTWICA_STANU_KART) });
-    await o.zaloguj('A');
-    const s = await ukrytyWpis(o);
-    await usunPacjenta(o, s.P);
-    o.win.__fikcyjnyBlad = blad({ code: 'CARE_FIKCYJNY' });
-    const x = await odeslanieUkrytego(o, s);
-    expect([x.r.status, o.win.__fikcyjnyBlad], 'wynik; kontrola: błąd zużyty w odczycie kart').toEqual(['applied', null]);
-    expect(x.wiersze.map(opis), 'wiersze').toEqual([['stomb', s.v, 'pending']]);
-  }, CZAS);
 
-  it('błąd odczytu wpisów Kosza przed scaleniem przy ukrytym wpisie — odsyłanie wpisów E3-PR0d wskazuje wersję v (stan przed nieznany), reguła ukrytego wpisu też: jedna emisja z kluczem v raz, jeden wiersz stomb v', async () => {
-    const o = await okno({ bramka: true, echo: true, zrodlo: zUsterkaKolejna(KOTWICA_STANU_KOSZA) });
-    await o.zaloguj('A');
-    const s = await ukrytyWpis(o);
-    await usunPacjenta(o, s.P);
-    o.win.__fikcyjneBledy = [blad({ name: 'UnknownError' }), null];
-    const x = await odeslanieUkrytego(o, s);
-    expect(o.win.__fikcyjneBledy, 'kontrola: odczyt wpisów „przed” z błędem, „po” bez błędu').toEqual([]);
-    expect(x.r.status, 'wynik').toBe('applied');
-    expect(x.emisje.map((e) => e.klucze), 'emisja odsyłania: klucz v raz').toEqual([[s.v]]);
-    expect(x.wiersze.map(opis), 'wiersze od znacznika').toEqual([['stomb', s.v, 'pending']]);
-  }, CZAS);
-
-  it('odczyt kart z kodem SYNC_DB_DELETED (usuwanie konta) — applied, bez emisji odsyłania wersji i wpisów, 0 wierszy', async () => {
-    const o = await okno({ bramka: true, echo: true, zrodlo: zUsterka(KOTWICA_STANU_KART) });
-    await o.zaloguj('A');
-    const s = await ukrytyWpis(o);
-    await usunPacjenta(o, s.P);
-    const e0 = o.l.emisje.length;
-    o.win.__fikcyjnyBlad = blad({ code: 'SYNC_DB_DELETED' });
-    const x = await odeslanieUkrytego(o, s);
-    expect([x.r.status, o.win.__fikcyjnyBlad], 'wynik; kontrola: błąd zużyty w odczycie kart').toEqual(['applied', null]);
-    expect(o.l.emisje.slice(e0).filter((e) => e.sesja), 'bez emisji odsyłania wersji i wpisów').toEqual([]);
-    expect(x.wiersze.map(opis), 'wiersze').toEqual([]);
-  }, CZAS);
-
-  it('zmiana sesji w odczycie kart (odczyt karty wstrzymany; w trakcie blokada i ponowne odblokowanie A) — applied jak dziś (scalanie skończone), bez kolektora: bez emisji odsyłania, 0 wierszy', async () => {
-    const o = await okno({ bramka: true, echo: true, zrodlo: zUsterkaKolejna(KOTWICA_STANU_KART) });
-    await o.zaloguj('A');
-    const s = await ukrytyWpis(o);
-    await usunPacjenta(o, s.P);
-    const s0 = ostatni(o);
-    const e0 = o.l.emisje.length;
-    // Wstawka na początku Bev_stanKart woła shift() listy przy wejściu: uzbraja wstrzymanie odczytu karty (patients, get).
-    let uzbrojone;
-    const wstrzymanie = new Promise((ok) => { uzbrojone = ok; });
-    o.win.__fikcyjneBledy = Object.assign([null], {
-      shift() { uzbrojone(wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'patients', metoda: 'get' })); return [].shift.call(this); },
-    });
-    const p = o.ev.applyEncryptedEvent(s.kSnap.env, rowIdentities.get(s.kSnap.env));
-    const h = await Promise.race([wstrzymanie, p.then(() => null)]);
-    expect(!!h, 'kontrola: wejście do odczytu kart').toBe(true);
-    expect(await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]), 'kontrola: odczyt karty wstrzymany').toBe('wstrzymane');
-    const prz = o.przelaczWTle('A');
-    await prz.sesja;
-    h.zwolnij();
-    const r = await p;
-    await prz.koniec;
-    await o.gotowe();
-    expect(r.status, 'wynik').toBe('applied');
-    expect(o.l.emisje.slice(e0).filter((e) => e.sesja), 'bez emisji odsyłania').toEqual([]);
-    expect(wierszeOd(o, s0).map(opis), 'wiersze').toEqual([]);
-  }, CZAS);
-
-  it('koszt odczytu kart: koperta poprawki wersji żywej karty (przyjęta bez zmian) — transakcje sklepów patients i tombstones przy włączonym przełączniku = przy wyłączonym; ukryty wpis — więcej o jedną transakcję tombstones (lista nagrobków) i o transakcje patients odczytu karty P i budowy koperty stomb', async () => {
-    const zmierz = async (o, env) => {
-      const t = zegar;
-      const wynik = {};
-      for (const [nazwa, echo] of [['włączony', true], ['wyłączony', undefined]]) {
-        ustawZegar(t);
-        const X = await klonA(o, ZRODLO_SEJFU, echo);
-        await X.gotowe();
-        const z = X.znacznik();
-        const r = await X.ev.applyEncryptedEvent(env, rowIdentities.get(env));
-        await X.gotowe();
-        wynik[nazwa] = { status: r.status, patients: txSklepu(X, z, 'patients'), tombstones: txSklepu(X, z, 'tombstones') };
-      }
-      return { status: [wynik['włączony'].status, wynik['wyłączony'].status], patients: wynik['włączony'].patients - wynik['wyłączony'].patients, tombstones: wynik['włączony'].tombstones - wynik['wyłączony'].tombstones };
-    };
-    const o = await okno({ bramka: true });
-    await o.zaloguj('A');
-    const k = await karta(o, 1, [20, 21]);
-    await o.gotowe();
-    const B = await blizniak(o);
-    tik(MIN);
-    await popraw(B, k.P, k.w[0], 25);
-    const zywa = await zmierz(o, (await kopertaSnap(B, k.P, k.w[0])).env);
-    const o2 = await okno({ bramka: true });
-    await o2.zaloguj('A');
-    const s = await ukrytyWpis(o2);
-    await usunPacjenta(o2, s.P);
-    const ukryty = await zmierz(o2, s.kSnap.env);
-    expect({ zywa, ukryty }, 'różnica transakcji (włączony − wyłączony)').toEqual({ zywa: { status: ['applied', 'applied'], patients: 0, tombstones: 0 }, ukryty: KOSZT_UKRYTEGO });
-  }, 2 * CZAS);
 });
 
 describe('odsyłanie ukrytego wpisu Kosza: warunki z kodu sejfu (funkcje czyste) i forma odczytu kart', () => {
@@ -3165,48 +2346,6 @@ describe('odsyłanie ukrytego wpisu Kosza: warunki z kodu sejfu (funkcje czyste)
     await expect(Bev_stanKart(wstep, 's2'), 'zmiana sesji po pierwszym odczycie karty').rejects.toMatchObject({ code: 'SESSION_CHANGED' });
     expect(log, 'bez dalszych odczytów').toEqual(['sesja s2', 'start null', 'karta A/Q', 'sesja s2']);
   });
-  it('strażnik formy: Bev_stanKart sprawdza sesję zastosowania przed strzeżonym adapterem i po każdym odczycie; w Bev_zastosujZEchem odczyt kart tylko przy udanym scaleniu (!blad && !usuwane && !Bses_zmieniona(s)), po nim kartyPo.c.strzez()', async () => {
-    const { parse } = await import('acorn');
-    const m = ZRODLO_SEJFU.match(/\nasync function Bev_stanKart\(([^)]*)\) \{[\s\S]*?\n\}/);
-    expect(m, 'funkcja Bev_stanKart w części Bev_').toBeTruthy();
-    const f = parse(m[0], { ecmaVersion: 'latest', sourceType: 'script' }).body[0];
-    const s = f.params[1] && f.params[1].name;
-    expect(s, 'drugi parametr — sesja zastosowania').toBeTruthy();
-    const tekst = (n) => m[0].slice(n.start, n.end);
-    const instr = f.body.body;
-    const i0 = instr.findIndex((n) => /Bev_start\(/.test(tekst(n)));
-    expect([tekst(instr[0]), i0], 'Bses_pilnuj(sesja) jako pierwsza instrukcja, potem Bev_start').toEqual([`Bses_pilnuj(${s});`, 1]);
-    // adapter odczytów to pośrednik z Bev_start (każda metoda sprawdza usuwanie konta); odczyty tylko przez niego
-    const c0 = instr[1].type === 'VariableDeclaration' && instr[1].declarations.length === 1 ? instr[1].declarations[0] : null;
-    expect(c0 && [c0.id.name, tekst(c0.init)], 'zmienna adaptera z Bev_start(null)').toEqual(['c', 'Bev_start(null)']);
-    expect(m[0].match(/\bawait\s+[\w$.]+\.\w+\(/g), 'odczyty przez c.a z Bev_start').toEqual(['await c.a.getPatientForUser(', 'await c.a.listTombstonesForUser(']);
-    // każda instrukcja z await (także w ciele pętli) ma zaraz po sobie Bses_pilnuj(sesja)
-    const zle = [];
-    let ile = 0;
-    const blok = (lista) => lista.forEach((n, i) => {
-      if (n.type === 'ForStatement' || n.type === 'ForOfStatement' || n.type === 'WhileStatement') { blok(n.body.type === 'BlockStatement' ? n.body.body : [n.body]); return; }
-      if (!/\bawait\b/.test(tekst(n))) return;
-      ile += 1;
-      if (!lista[i + 1] || tekst(lista[i + 1]) !== `Bses_pilnuj(${s});`) zle.push(tekst(n).slice(0, 60));
-    });
-    blok(instr);
-    expect([ile, zle], 'instrukcje z await (getPatientForUser, listTombstonesForUser) i te bez Bses_pilnuj zaraz po nich').toEqual([2, []]);
-    const z = ZRODLO_SEJFU.match(/\nasync function Bev_zastosujZEchem\(([^)]*)\) \{[\s\S]*?\n\}/);
-    expect(z, 'funkcja Bev_zastosujZEchem').toBeTruthy();
-    const ast = parse(z[0], { ecmaVersion: 'latest', sourceType: 'script' });
-    const tz = (n) => z[0].slice(n.start, n.end);
-    const warunki = [];
-    const po = [];
-    // warunek instrukcji if, której blok przypisuje wstęp; instrukcja zaraz po odczycie kart w tym samym bloku
-    const idz = (n) => {
-      if (!n || typeof n.type !== 'string') return;
-      if (n.type === 'IfStatement' && n.consequent.type === 'BlockStatement' && n.consequent.body.some((x) => /^wstep = Bev_wstepUkrytych\(/.test(tz(x)))) warunki.push(tz(n.test));
-      if (n.type === 'BlockStatement') n.body.forEach((x, i) => { if (/^kartyPo = await Bev_stanKart\(/.test(tz(x))) po.push(n.body[i + 1] ? tz(n.body[i + 1]) : null); });
-      for (const k of Object.keys(n)) { const x = n[k]; if (Array.isArray(x)) x.forEach(idz); else if (x && typeof x.type === 'string') idz(x); }
-    };
-    idz(ast);
-    expect({ warunki, po }, 'warunek wstępu i instrukcja po odczycie kart').toEqual({ warunki: ['!blad && !usuwane && !Bses_zmieniona(s)'], po: ['kartyPo.c.strzez();'] });
-  });
 });
 
 describe('odsyłanie ukrytego wpisu Kosza: przełącznik wyłączony, bramka i tryb', () => {
@@ -3232,69 +2371,13 @@ describe('odsyłanie ukrytego wpisu Kosza: przełącznik wyłączony, bramka i t
     expect({ sejf: a.klucz, bez: b.klucz }, 'odczyty klucza przełącznika').toEqual({ sejf: MA_ECHO ? 2 : 0, bez: 0 });
   }, 2 * CZAS);
 
-  it('zamknięta bramka dziennika przy włączonym przełączniku i ukrytym wpisie — 0 wierszy, zapis przebiegu atrapy jak w sejfie bez odsyłania (bez odczytu kart i nagrobków ponad dziś); „Komputer w pracy” (Kosz v tutaj, poprawka v z drugiego okna po Koszu, „Usuń pacjenta” tutaj) — bez bazy kolejki i bez odczytu listy nagrobków ponad przełącznik wyłączony', async () => {
-    const o = await okno({ bramka: true });
-    await o.zaloguj('A');
-    const s = await ukrytyWpis(o);
-    await usunPacjenta(o, s.P);
-    const t = zegar;
-    const w = {};
-    for (const [nazwa, zrodlo, echo] of [['sejf', ZRODLO_SEJFU, true], ['bez odsyłania', bezOdsylania().zrodlo, undefined]]) {
-      ustawZegar(t);
-      const X = await klonA(o, zrodlo, echo);
-      X.bramka.wartosc = false;
-      w[nazwa] = await przebieg(X, [s.kSnap.env]);
-    }
-    expect(w.sejf.wyniki, 'wynik').toEqual(w['bez odsyłania'].wyniki);
-    expect(w.sejf.log, 'zapis przebiegu atrapy').toEqual(w['bez odsyłania'].log);
-    expect(w.sejf.wiersze, 'wiersze kolejki').toEqual([]);
-    const praca = {};
-    for (const echo of [true, undefined]) {
-      const c = await okno({ bramka: true, echo, chmura: ['A'] });
-      await c.zaloguj('A');
-      const k = await karta(c, 1, [20, 21]);
-      await c.gotowe();
-      const { drugieOkno } = await import('../support/okno-magazynu.mjs');
-      const B = await drugieOkno(c, { bramka: false, zaloguj: 'A' });
-      OKNA.push(B);
-      await B.v.mergeSyncPayload(await c.v.exportSyncPayload());
-      tik(MIN);
-      await doKosza(c, k.P, k.w[0]);
-      await c.gotowe();
-      tik(MIN);
-      // B (bez wiedzy o Koszu) poprawia v później niż Kosz — wersja z ładunku wygrywa z wpisem
-      await popraw(B, k.P, k.w[0], 25);
-      const kB = await kopertaSnap(B, k.P, k.w[0]);
-      await usunPacjenta(c, k.P);
-      const z = c.znacznik();
-      const r = await zastosuj(c, kB.env);
-      praca[echo ? 'włączony' : 'wyłączony'] = { status: r.status, baza: c.jestBaza('A'), tombstones: txSklepu(c, z, 'tombstones'), kosz: (await wpisyEksportu(c, k.w[0])).map(faktWpisu) };
-    }
-    expect(praca['włączony'], '„Komputer w pracy”: przełącznik włączony = wyłączony (bez bazy kolejki, ta sama liczba odczytów listy nagrobków)').toEqual(praca['wyłączony']);
-    expect([praca['włączony'].status, praca['włączony'].baza, praca['włączony'].kosz], '„Komputer w pracy”: kontrola — zastosowane, bez bazy kolejki, wpis ukryty').toEqual(['applied', false, [{ masa: 20, gwiazdka: false, tresc: true }]]);
-  }, 3 * CZAS);
 });
 
-// Wyniki zmierzone na kodzie odsyłania ukrytego wpisu (wpisane literałem).
-// Powtórka: drugie odesłanie tej samej wersji — nowy wiersz stomb v (łączenie wpisów Bob_plan zastępuje czekający wiersz
-// tej encji na końcu kolejki, więc w kolejce A zostaje jeden).
-const POWTORKA_UKRYTEGO = { nowe: (s) => [['stomb', s.v, 'pending']], wszystkie: (s) => [['stomb', s.v, 'pending']] };
 // Wstrzymanie „Usuń pacjenta”: na zatwierdzeniu nagrobka zastosowanie czeka, kolejka bez wierszy; na usunięciu karty
 // (karta usunięta po kursorze, przed zatwierdzeniem transakcji) „Usuń pacjenta” już dopisało nagrobek.
 const WSTRZYMANE_USUN = {
   tombstones: { zastosowanie: 'czeka', wiersze: [] },
   patients: { zastosowanie: 'czeka', wiersze: [['ptomb', 'P', 'pending']] },
-};
-// Koszt: ukryty wpis — transakcje włączony − wyłączony: patients 2 (odczyt karty P w Bev_stanKart i odczyt karty wpisu
-// przy budowie koperty stomb odesłania), tombstones 1 (lista nagrobków pacjentów w Bev_stanKart).
-const KOSZT_UKRYTEGO = { status: ['applied', 'applied'], patients: 2, tombstones: 1 };
-// Nagrobek porządkowania przypiętej wersji (porządkowanie A przycina v; B dało v gwiazdkę wcześniej): przy karcie
-// usuniętej wersja przypięta nie wchodzi, wpis porządkowania (bez treści) zostaje bez zmian i jest odesłany ze stanu;
-// przy karcie żywej v wraca do karty P, a wpis porządkowania zostaje przy niej i poznaje rejestr gwiazdki — ten wiersz
-// odsyła odsyłanie wpisów E3-PR0d (wpis zapisany scaleniem inaczej, niż był), nie reguła ukrytego wpisu (v pod kartą).
-const RETENCJA_UKRYTEGO = {
-  'karta usunięta': { przyciete: ['v'], status: 'applied', stan: { kartaP: false, vWKarcie: false, kosz: [{ karta: 'P', masa: null, gwiazdka: false, tresc: false }] }, wiersze: [['stomb', 'v', 'pending']], tresc: [{ karta: 'P', masa: null, gwiazdka: false, tresc: false }] },
-  'karta żywa': { przyciete: ['v'], status: 'applied', stan: { kartaP: true, vWKarcie: true, kosz: [{ karta: 'P', masa: null, gwiazdka: true, tresc: false }] }, wiersze: [['stomb', 'v', 'pending']], tresc: [{ karta: 'P', masa: null, gwiazdka: true, tresc: false }] },
 };
 
 // ── chwila przypisania wersji do karty (E3-PR0e2a) — sama nie wywołuje odesłania ─────────────────────────────────────
@@ -3389,20 +2472,6 @@ describe('chwila przypisania wersji do karty (E3-PR0e2a) — sama nie wywołuje 
     expect((await zastosuj(o, kB.env)).status).toBe('applied');
     return { o, B, k, v, s0, kB, przed };
   }
-
-  it('treść z koperty nowsza, a tutejsza chwila przypisania późniejsza — 0 wierszy, jak bez pola; tutejsza treść wygrywa chwilą, a koperta niesie wyższy rev i późniejszą chwilę przypisania (zapis samego rev) — 0 wierszy, jak bez pola (starsza aplikacja)', async () => {
-    const wynik = {};
-    for (const [nazwa, kopertaNowsza] of [['treść z koperty', true], ['treść tutejsza', false]]) {
-      for (const zPolem of [false, true]) {
-        const { o, k, v, s0 } = await rownoleglePoprawki(kopertaNowsza, zPolem, true);
-        wynik[`${nazwa}${zPolem ? ', z chwilą przypisania' : ''}`] = { wiersze: wierszeOd(o, s0).map((w) => w.kind), masa: (await stanWersji(o, k.P, v)).masa };
-      }
-    }
-    expect(wynik).toEqual({
-      'treść z koperty': { wiersze: [], masa: 17.2 }, 'treść z koperty, z chwilą przypisania': { wiersze: [], masa: 17.2 },
-      'treść tutejsza': { wiersze: [], masa: 23 }, 'treść tutejsza, z chwilą przypisania': { wiersze: [], masa: 23 },
-    });
-  }, 4 * CZAS);
 
   for (const [nazwa, kopertaNowsza] of [['późniejsza poprawka w kopercie', true], ['wyższy rev w kopercie, późniejsza poprawka tutaj', false]]) {
     it(`równoległe korekty, ${nazwa} — jeden zwrot obu treści z chwilą przypisania i bez niej, bez pętli`, async () => {

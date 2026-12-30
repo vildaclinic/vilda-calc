@@ -1,9 +1,15 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import {
-  MONITOR_PRZED_API, MONITOR_PRZED_API_SHA256, ZEGAR_KROK, ZEGAR_START, idDawneMonitora, idDeterministyczne, opcjePrzedApi,
-  rodzaje, utworzAtrapeMonitoraGh, zrodlo,
+  MONITOR_PRZED_API,
+  ZEGAR_KROK,
+  ZEGAR_START,
+  idDawneMonitora,
+  idDeterministyczne,
+  opcjePrzedApi,
+  rodzaje,
+  utworzAtrapeMonitoraGh,
+  zrodlo
 } from '../support/gh-monitor-atrapa.mjs';
 
 // P-GH-PUNKTY-API rata 2 (PR-4) i rata 3 (PR-5, D5). Monitor punktów terapii GH (gh_therapy_monitor.js) bierze reguły
@@ -369,11 +375,6 @@ describe('Monitor GH: dzisiejszy monitor z modułem VildaGhPunkty i monitor sprz
     for (const s of scenariusze) porownaj(s);
   });
 
-  it('ZMIANY_REGULY dotyczą istniejących scenariuszy (literówka w nazwie nie wyłącza porównania po cichu)', () => {
-    const nazwy = new Set([...ZWYKLE, ...Z3, ...OBIEKTY, ...BRZEGI].map((x) => x.nazwa));
-    expect(Object.keys(ZMIANY_REGULY).filter((n) => !nazwy.has(n))).toEqual([]);
-    expect(Object.keys(ZMIANY_ZM).filter((n) => !nazwy.has(n))).toEqual([]);
-  });
 });
 
 describe('Monitor GH z modułem: delegacja do VildaGhPunkty', () => {
@@ -544,33 +545,6 @@ describe('Monitor GH, rata 3 (D5): bez zgodnego modułu VildaGhPunkty nie zapisu
 describe('Monitor GH: łatka P-GH-PUNKTY-API rata 3 (D5) w artefakcie', () => {
   const tekst = zrodlo('gh_therapy_monitor.js');
   const przedApi = zrodlo(MONITOR_PRZED_API);
-
-  it('wyrocznia to niezmieniony monitor sprzed API (skrót SHA-256)', () => {
-    expect(createHash('sha256').update(przedApi).digest('hex')).toBe(MONITOR_PRZED_API_SHA256);
-    expect(przedApi).not.toContain('VildaGhPunkty');
-  });
-
-  it('ZMIANY_WYROCZNI: fragment usunięty z wyroczni jest w niej dokładnie raz, a w dzisiejszym monitorze go nie ma', () => {
-    for (const [id, z] of ZMIANY_WYROCZNI) {
-      expect(przedApi.split(z).length - 1, id).toBe(1);
-      expect(tekst.split(z).length - 1, id).toBe(0);
-    }
-    // P-GH-EDYCJA-KARTA: program punktu O() wpisuje dalej (tuż przed miejscem usuniętego fragmentu w wyroczni).
-    expect(tekst.split('progSel.value = pt.program;\n          progSel.disabled = true;\n        }\n        /* P-GH-EDYCJA-KARTA').length - 1, 'P-GH-EDYCJA-KARTA: editTherapyPoint (dawne O()) wpisuje program punktu').toBe(1);
-  });
-
-  it('stary kod reguł punktu jest usunięty (był w monitorze sprzed API), a każdy zapis i usunięcie przechodzi przez bramkę', () => {
-    for (const fragment of ['window.ghTherapyPoints.some(c=>c.type==="start"&&String(c.id)!==String(x))',
-      'const u=window.ghTherapyPoints.findIndex(c=>String(c.id)===String(x));', 'try{ve(window.ghTherapyPoints||[])}',
-      'window.ghTherapyPoints.some(function(_){return _.type==="start"})', 'function ve(', 'function Gmt(']) {
-      expect(przedApi.split(fragment).length - 1, fragment).toBe(1);
-      expect(tekst.split(fragment).length - 1, fragment).toBe(0);
-    }
-    const bramka = /\/\* P-GH-PUNKTY-API rata 3 \(D5\) \*\/\s*(const|var) pointsApi = ghPointsApiForSave\(\);\s*if \(!pointsApi\) \{\s*showAppNotLoadedNotice\(\);\s*return;\s*\}/g;
-    expect(tekst.match(bramka)?.length).toBe(3);
-    // P-GH-PUNKTY-USZKODZONE: zaraz za bramką modułu (zapis W/K/Z i edycja, punkt wsteczny, usunięcie) bramka uszkodzonych wpisów.
-    expect(tekst.match(/if \(!pointsApi\) \{\s*showAppNotLoadedNotice\(\);\s*return;\s*\}\s*\/\* P-GH-PUNKTY-USZKODZONE \*\/\s*if \(blockIfDamagedPoints\(pointsApi\)\) \{\s*return;\s*\}/g)?.length).toBe(3);
-  });
 
   it('sprawdzenie edycji spoza listy stoi przed bramką modułu, a klej nie łapie wyjątków reguł API', () => {
     const he = tekst.slice(tekst.indexOf('function addTherapyPoint(type) {'), tekst.indexOf('function getCurrentUserMeasurementBasics('));

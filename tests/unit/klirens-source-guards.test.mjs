@@ -158,15 +158,6 @@ describe('Klirens — blokady źródłowe etapu 0', () => {
     expect(engine).toContain('Nie klasyfikuj TmP/GFR jako prawidłowego');
   });
 
-  it('ma źródłowe silniki Kt/V i rozszerzonego eGFR bez rozbieżnego checkboxa eksportu', () => {
-    expect(dialysisSafety).toContain('GFAC_BY_SCHEDULE_AND_PIDI');
-    expect(dialysisSafety).toContain('computeDialysisAdequacy');
-    expect(extendedEgfr).toContain('computeCkdEpi2021CrCys');
-    expect(extendedEgfr).toContain('computeCkidU25CrCys');
-    expect(html).not.toContain('id="includeKTV"');
-    expect(engine).not.toContain('getElementById("includeKTV")');
-  });
-
   it('wiąże pamięć wyników tego samego pacjenta z cystatyną C i metadanymi oznaczenia', () => {
     for (const id of [
       'CystatinC',

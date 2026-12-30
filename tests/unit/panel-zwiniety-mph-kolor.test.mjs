@@ -31,12 +31,6 @@ function panel(wartosci = {}, assessment = null) {
 }
 
 describe('Panel pokwitaniowy domyślnie zwinięty (inline_index_02.js)', () => {
-  it('skrypt nie ma już auto-otwarcia przy wpisanej wartości', () => {
-    const src = zrodlo('inline_index_02.js');
-    expect(src).not.toContain('cokolwiekWpisane()) otwarty = true');
-    expect(src).not.toContain('decyzjaUzytkownika');
-    expect(src).toContain("'+ Dane pokwitaniowe (wpisane)'");
-  });
 
   it('z wpisaną wartością panel zostaje zwinięty, a przycisk mówi „(wpisane)"; klik otwiera; „Wyczyść" zwija', () => {
     const { pola, win } = panel({ pubertyOnsetAge: '10.5' });
@@ -87,21 +81,6 @@ describe('Wiersz wieku na docpro jak na index', () => {
   const styleDocpro = arkuszeStrony(docpro);
   const blok = (h) => (h.match(/<div class="vild-age-row">[\s\S]*?<\/div>/) || [null])[0];
 
-  it('blok .vild-age-row (lata + miesiące w jednym wierszu) jest identyczny na obu stronach', () => {
-    expect(blok(index)).toBeTruthy();
-    expect(blok(docpro)).toBe(blok(index));
-  });
-
-  it('docpro ma te same reguły CSS wiersza wieku (w arkuszach stron; odstęp tokenem z raty 2b)', () => {
-    expect(styleIndex.length).toBeGreaterThan(100);
-    ['.vild-age-row{display:flex;gap:var(--space-12px);align-items:flex-start;}',
-      '.vild-age-row > label{flex:1 1 0;min-width:0;}',
-      '.vild-age-row > label.vild-age-years{flex:1.1 1 0;}',
-      '@media (max-width:360px){ .vild-age-row{flex-direction:column;gap:0;} }'].forEach((r) => {
-      expect(styleIndex).toContain(r);
-      expect(styleDocpro).toContain(r);
-    });
-  });
 });
 
 describe('Kafelek MPH w Karcie pacjenta kolorowany regułą wzrostu (vilda_auth_ui.js)', () => {

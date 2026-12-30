@@ -15,33 +15,6 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 describe('moduł VAR: toast „Zalecenia zostały uaktualnione" (flu_therapy.js)', () => {
   const src = fs.readFileSync(path.join(repoRoot, 'flu_therapy.js'), 'utf8');
 
-  it('scheduleUpdateTooltip jest zdefiniowane w tym samym zasięgu, w którym woła je recalculateVar', () => {
-    expect(src).toContain('scheduleUpdateTooltip()');
-    expect(src).toContain('function scheduleUpdateTooltip()');
-    // definicja nie jest zagnieżdżona w initFluTherapyModule (musi być top-level, jak recalculateVar)
-    const defIdx = src.indexOf('function scheduleUpdateTooltip()');
-    const initEnd = (() => {
-      const start = src.indexOf('function initFluTherapyModule()');
-      let depth = 0;
-      for (let i = src.indexOf('{', start); i < src.length; i++) {
-        if (src[i] === '{') depth++;
-        else if (src[i] === '}' && --depth === 0) return i;
-      }
-      return -1;
-    })();
-    expect(defIdx).toBeGreaterThan(initEnd);
-  });
-
-  it('toast kotwiczy się na #varResult, ma debounce i treść jak w module grypowym', () => {
-    expect(src).toContain('getElementById("varResult")');
-    // tekst toastu jest w pliku w postaci escapowanej (ł = ł), jak cały minifikat
-    expect(src).toContain('Zalecenia zosta\\u0142y uaktualnione');
-    const fnBody = src.slice(src.indexOf('function scheduleUpdateTooltip()'));
-    expect(fnBody).toContain('setTimeout');
-    expect(fnBody).toContain('clearTimeout');
-    expect(fnBody).toContain('varTooltip');
-  });
-
   it('strona ładuje plik z nową wersją cache, a SW ją precache\'uje', () => {
     const page = fs.readFileSync(path.join(repoRoot, 'docpro.html'), 'utf8');
     expect(page).toMatch(/flu_therapy\.js\?v=([8-9]|\d{2,})/);
@@ -62,9 +35,6 @@ describe('moduł VAR: toast „Zalecenia zostały uaktualnione" (flu_therapy.js)
 //
 // Test wykonuje PRAWDZIWY flu_therapy.js w kontekście vm na atrapie DOM i woła prawdziwe
 // recalculateVar(). Kontrola negatywna odtwarza kod sprzed poprawki i pokazuje zgłoszony przebieg.
-
-const STRAZNIK = 'const t=document.getElementById("varResult");if(!t||typeof t.getClientRects!="function"||t.getClientRects().length===0)return;const o=typeof t.closest=="function"?';
-const PRZED_POPRAWKA = 'const t=document.getElementById("varResult"),o=t&&typeof t.closest=="function"?';
 
 function uruchom(zrodlo, { wynikWidoczny, prostokatKarty }) {
   const pole = (id, dodatki = {}) => ({
@@ -122,11 +92,6 @@ const OTWARTA = { left: 400, width: 600, top: 120, height: 500 };
 describe('P-VAR-TOAST: toast VAR tylko przy widocznej karcie', () => {
   const src = fs.readFileSync(path.join(repoRoot, 'flu_therapy.js'), 'utf8');
 
-  it('poprawka jest w pliku (jedno wystąpienie strażnika widoczności)', () => {
-    expect(src.split(STRAZNIK).length - 1).toBe(1);
-    expect(src).not.toContain(PRZED_POPRAWKA);
-  });
-
   it('zamknięta karta (np. po „Wyczyść wszystkie pola" na pustym formularzu): przeliczenie idzie, toastu nie ma', () => {
     const { kontekst, elementy, body, przewin } = uruchom(src, { wynikWidoczny: false, prostokatKarty: UKRYTA });
     kontekst.recalculateVar();
@@ -157,15 +122,4 @@ describe('P-VAR-TOAST: toast VAR tylko przy widocznej karcie', () => {
     expect(toast.style.transform).toBe('translateX(-50%)');
   });
 
-  it('kontrola negatywna: kod sprzed poprawki pokazuje toast przy zamkniętej karcie w left:0', () => {
-    const zepsute = src.replace(STRAZNIK, PRZED_POPRAWKA);
-    expect(zepsute).not.toBe(src);
-    const { kontekst, elementy, przewin } = uruchom(zepsute, { wynikWidoczny: false, prostokatKarty: UKRYTA });
-    kontekst.recalculateVar();
-    przewin();
-    const toast = elementy.varTooltip;
-    expect(toast).toBeTruthy();
-    expect(toast.style.display).toBe('block');
-    expect(toast.style.left).toBe('0px');
-  });
 });

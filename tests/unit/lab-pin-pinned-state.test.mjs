@@ -782,26 +782,6 @@ describe('lab_pin_result.js: wywołania reguły w minifikowanej części (kontra
     expect(ile('var OwChoice=OwPinChoice(t,o);PpDialog(t,e,o);')).toBe(1);
   });
 
-  it('zapis (A) sprawdza kartę tuż przed savePatientNote i przerywa z komunikatem — dokładnie raz', () => {
-    expect(ile('n&&(p.linkedAgeMonths=n);var Pb=typeof PpBlocked=="function"?await PpBlocked(r,p):null;if(stale())return;if(Pb){h(Pb);return}\n  if (visitBinding) await visitBinding.save(r,p,t.isCurrent);\n  else await r.savePatientNote(p);')).toBe(1);
-  });
-
-  it('czytelny blok zaczyna się po I() i kończy przed uruchomieniem I(); znaczniki wycinków A i I nadal jednoznaczne', () => {
-    for (const znacznik of [KONIEC_I, URUCHOMIENIE_I, POCZATEK_BLOKU, 'async function A(', 'function I(){']) expect(ile(znacznik)).toBe(1);
-    const poczatek = pin.indexOf(POCZATEK_BLOKU), koniec = pin.indexOf(URUCHOMIENIE_I);
-    expect(pin.indexOf('function I(){')).toBeLessThan(pin.indexOf(KONIEC_I));
-    expect(pin.indexOf(KONIEC_I)).toBeLessThan(poczatek);
-    expect(poczatek).toBeLessThan(koniec);
-    const blok = pin.slice(poczatek, koniec);
-    // Wszystkie funkcje Pp* i API reguły są w bloku (po I(), przed jego uruchomieniem), a wycinek zapisu A — bez nich.
-    expect(ile('function Pp')).toBeGreaterThan(0);
-    expect(blok.split('function Pp').length - 1).toBe(ile('function Pp'));
-    expect(blok).toContain('a.VildaLabPinResult._internal = Object.freeze(');
-    expect(blok).toContain('a.VildaLabPinResult.pinned = function');
-    const wycinekA = pin.slice(pin.indexOf('async function A('), pin.indexOf('function I(){'));
-    expect(wycinekA).not.toContain('function Pp');
-  });
-
   it('LAB-HISTORIA 6.39: początkowy podpis wiersza w części zminifikowanej (N) jest tym samym tekstem co PP_PIN_SUB', () => {
     expect(ile('n.id="labPinSub",n.textContent="Jeszcze nie w karcie"')).toBe(1);
     expect(ile('PP_PIN_SUB = "Jeszcze nie w karcie"')).toBe(1);

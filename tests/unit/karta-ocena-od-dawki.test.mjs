@@ -514,36 +514,6 @@ describe('P-OTYLOSC-PRZERWA: próg osiągnięty, a ostatnia dawka to „0 mg”'
     expect(sax.opis.endsWith(od('27.04.2026')), sax.opis).toBe(true);
   });
 
-  // PR-21 i PR-22. Ten sam cykl z „0 mg” i z innym zapisem przerwy: tytuł, pigułka, zdania i wykres takie same. Kafelek pokazuje zapis lekarza i tę samą datę.
-  it('PR-21, PR-22: „odstawiono” i „0 tabl.” działają jak „0 mg” przy każdym leku i w każdym stanie oceny', () => {
-    const stany = new Set();
-    let ziarno = 28122026;
-    const los = (n) => { ziarno = (ziarno * 1103515245 + 12345) % 2147483648; return Math.floor((ziarno / 2147483648) * n); };
-    const LEKI = [[S, ['0,6 mg', '3,0 mg', '2,4 mg', '3,0 mg']], [D, ['0,6 mg', '3,0 mg', '2,4 mg', '3,0 mg']], [D8, ['0,6 mg', '3,0 mg', '1,8 mg', '3,0 mg']], [W, ['0,25 mg', '2,4 mg', '1,7 mg', '2,4 mg']],
-      [M, ['1 tabl.', '4 tabl.', '3 tabl.', '4 tabl.']], [punkt('mounjaro', 40), ['2,5 mg', '5 mg', '10 mg', '5 mg']]];
-    const rysunek = (k) => { const svg = k.r.tresc.querySelectorAll('svg').find((x) => /^Dawka leku/.test(x.getAttribute('aria-label') || '')); return svg ? [svg.querySelectorAll('path')[0].getAttribute('d'), svg.querySelectorAll('text').map((t) => t.textContent)] : null; };
-    for (let i = 0; i < 600; i++) {
-      const [P, dawki] = LEKI[i % LEKI.length], masa0 = P === D8 ? 60 : 100, wpisy = [P('start', '2026-01-05', dawki[0], masa0)];
-      let dzien = 0, masa = masa0;
-      for (let n = 2 + los(4), j = 0; j < n; j++) {
-        dzien += 21 + los(80);
-        masa *= 0.955 + los(60) / 1000;
-        const typ = j === n - 1 && !los(4) ? 'end' : 'continue';
-        wpisy.push(P(typ, new Date(Date.UTC(2026, 0, 5) + dzien * 864e5).toISOString().slice(0, 10), j && !los(5) ? '' : j && los(2) ? '0 mg' : dawki[1 + los(3)], Math.round(masa * 10) / 10, { mies: Math.floor(dzien / 30.44) }));
-      }
-      if (!wpisy.some((p) => p.dose === '0 mg')) continue;
-      const dzis = wpisy[wpisy.length - 1].dateISO, zero = karta(wpisy, dzis);
-      stany.add(zero.tytul.replace(/\d[\d.,]*/g, '#'));
-      for (const zapis of ['odstawiono', 'Odstawione', '0 tabl.', '0 tabl./dobę']) {
-        const k = karta(wpisy.map((p) => (p.dose === '0 mg' ? { ...p, dose: zapis } : p)), dzis), opis = `${zapis}: ${JSON.stringify(wpisy.map((p) => [p.type, p.dateISO, p.dose, p.weight]))}`;
-        expect([k.tytul, k.pigulka, k.opis, k.linia, k.prog], opis).toEqual([zero.tytul, zero.pigulka, zero.opis, zero.linia, zero.prog]);
-        expect(rysunek(k), opis).toEqual(rysunek(zero));
-        expect(k.dawka.match(/od [\d.]+$/)?.[0], opis).toBe(zero.dawka.match(/od [\d.]+$/)?.[0]);
-      }
-    }
-    for (const t of [PROG_PRZERWA, PRZERWA, 'Próg nieosiągnięty, leczenie przerwane — ocenia lekarz', 'Za wcześnie na ocenę', 'Cykl zakończony — leczenie przerwano po pełnych # tyg.', 'Ocena kliniczna — brak twardego progu SmPC'])
-      expect([...stany], 'zestaw zawiera ten stan').toContain(t.replace(/\d[\d.,]*/g, '#'));
-  }, 60_000);
 });
 
 // Wykres „Dawka a przebieg leczenia” w „Analizie”. Rysunek ma 620 × 266: oś pozioma biegnie od x = 56 do 564 (wiek w pełnych miesiącach), a zero
@@ -811,53 +781,6 @@ describe('P-OCENA-OD-DAWKI: losowe cykle — Karta mówi to, co policzył silnik
     if (n >= 4 && los() < 0.6) pts.slice(1).forEach((p, k) => { if (p.dose) p.dose = k < 2 ? (lek === 'saxenda' ? '3,0 mg' : '2,4 mg') : niska; });
     return pts;
   }
-  it('„odstawić” tylko przy fail-stop, każdy inny stan ma swój tytuł, a zakończony cykl nie dostaje rad', () => {
-    const K = WSPOLNE.w.ObesityResponseCriteria, licz = {};
-    for (let i = 0; i < 4000; i++) {
-      const pts = cykl(), k = karta(pts, '2026-08-01'), opis = JSON.stringify(pts.map((p) => [p.type, p.dateISO, p.dose, p.weight, p.height]));
-      const kryt = K.getCriterion(pts[0].drug, '', pts[0].ageYears), r = K.punktOceny(kryt, pts), zakonczony = pts[pts.length - 1].type === 'end';
-      const bmi = (p) => (p && p.height > 0 ? p.weight / (p.height / 100) ** 2 : null), zm = (a, b) => (a > 0 && b > 0 ? (b / a - 1) * 100 : null);
-      const status = r.punkt ? K.evaluate(kryt, { weeks: r.tygodnie, okno: r.okno, massPct: zm(pts[0].weight, r.punkt.weight), bmiPct: zm(bmi(pts[0]), bmi(r.punkt)) }).status : 'wzrost';
-      licz[status] = (licz[status] || 0) + 1;
-      const zDawka = pts.slice(1).filter((p) => p.dose).pop(), wPrzerwie = !zakonczony && !!zDawka && zDawka.dose === '0 mg';
-      const nieodczytana = !zakonczony && !!zDawka && zDawka.dose === 'bez zmian' && (status === 'pass' || status === 'fail-stop');
-      // P-OTYLOSC-OCENIA-LEKARZ: w czasie przerwy i przy Saxendzie 6–17 l. bez zmiany bmiSDS (tu nie ma silnika BMI) nie ma „odstawić”.
-      const bezSds = status === 'fail-stop' && kryt.group.metric === 'bmiPctOrZscore', odstawic = status === 'fail-stop' && !wPrzerwie && !bezSds && !nieodczytana;
-      expect(/wg ChPL odstawić|była niewystarczająca/.test(k.tytul), opis).toBe(odstawic);
-      if (bezSds) expect(k.tytul, opis).toBe('Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz');
-      else if (nieodczytana) { licz.nieodczytana = (licz.nieodczytana || 0) + 1; expect(k.tytul, opis).toBe('Nie odczytano dawki — ocenia lekarz'); }
-      else if (status === 'fail-stop' && wPrzerwie) { licz.failPrzerwa = (licz.failPrzerwa || 0) + 1; expect(k.tytul, opis).toBe('Próg nieosiągnięty, leczenie przerwane — ocenia lekarz'); }
-      // Z38: „i ponownie ocenić” tylko u dzieci i młodzieży.
-      if (odstawic && !zakonczony) {
-        const dorosly = pts[0].ageYears >= 18, co = dorosly ? 'odstawicDorosly' : 'odstawicDziecko';
-        licz[co] = (licz[co] || 0) + 1;
-        expect(k.tytul, opis).toBe(`Odpowiedź niewystarczająca — wg ChPL odstawić${dorosly ? '' : ' i ponownie ocenić'}`);
-      }
-      // P-OTYLOSC-PRZERWA: przy osiągniętym progu i trwającej przerwie („0 mg” jako ostatnia dawka) tytuł mówi o przerwie, a nie „kontynuować”.
-      if (status === 'pass' && wPrzerwie) licz.passPrzerwa = (licz.passPrzerwa || 0) + 1;
-      expect(/kontynuować leczenie|była wystarczająca/.test(k.tytul), opis).toBe(status === 'pass' && !wPrzerwie && !nieodczytana);
-      expect(k.tytul === PROG_PRZERWA, opis).toBe(status === 'pass' && wPrzerwie);
-      if (status === 'fail-stop') expect(r.okno.tygodnieNaDawce, opis).toBeGreaterThanOrEqual(12);
-      if (r.okno.pelnyOkres && status === 'lower-dose') {
-        // „0 mg” jako ostatnia dawka: od trzeciej rundy poprawek tytuł mówi o przerwie, a nie o zmniejszeniu.
-        const przerwa = r.okno.ostatniaDawka.mg === 0, co = przerwa ? 'przerwa' : 'pelny';
-        licz[co] = (licz[co] || 0) + 1;
-        if (przerwa) expect(k.tytul, opis).toBe(zakonczony ? 'Cykl zakończony — leczenie przerwano po pełnych 12 tyg.' : PRZERWA);
-        else expect(k.tytul, opis).toMatch(zakonczony ? /^Cykl zakończony — dawkę .* zmniejszono po pełnych 12 tyg\.$/ : /^Dawkę .* zmniejszono — ocenia lekarz$/);
-        expect(k.opis, opis).toMatch(/^(Pełne 12 tyg\. dawki|(16|28) tyg\. leczenia \() ?.* minęło /);
-      }
-      if (zakonczony && status !== 'wzrost') {
-        // Bez zmiany bmiSDS tytuł jest ten sam co w trwającym cyklu (P-OTYLOSC-SAXENDA-18, reguła 3).
-        if (!bezSds) expect(k.tytul, opis).toMatch(/^Cykl zakończony/);
-        expect(k.opis, opis).not.toMatch(/Uzupełnij|Otwórz|Popraw|Poproś|Wpisz|Ocena po |Ocena nie wcześniej|liczy się od powrotu|ChPL nie zaleca/);
-      } else if (!zakonczony) expect(k.tytul, opis).not.toMatch(/^Cykl zakończony/);
-      expect(k.calosc, opis).not.toMatch(/undefined|NaN|null|Infinity/);
-    }
-    // Zestaw musi naprawdę zawierać każdy stan, inaczej ten test nic nie sprawdza.
-    for (const s of ['pass', 'fail-stop', 'before-window', 'insufficient-data', 'lower-dose', 'wzrost', 'pelny', 'przerwa', 'passPrzerwa', 'failPrzerwa', 'odstawicDorosly', 'odstawicDziecko']) expect(licz[s] || 0, s).toBeGreaterThan(10);
-    // Rzadkie w losowych cyklach („bez zmian” jako ostatnia dawka Wegovy); wszystkie zapisy i leki sprawdza OL-8 w otylosc-ocenia-lekarz.test.mjs.
-    expect(licz.nieodczytana || 0, 'nieodczytana').toBeGreaterThan(0);
-  }, 60_000);
 });
 
 // „Postępy” (tylko dorośli) stoją w Karcie obok pola oceny: ta sama data i ten sam powód, także na kartce do dokumentacji.

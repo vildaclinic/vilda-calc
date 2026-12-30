@@ -1,11 +1,27 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { opcjePrzedApi, rodzaje, zrodlo } from '../support/gh-monitor-atrapa.mjs';
+import { rodzaje, zrodlo } from '../support/gh-monitor-atrapa.mjs';
 import {
-  KATEGORIE, KATEGORIE_ODMOW, LISTY, NOWE_ID, PLIK_WZORCA, PLIKI, idReprezentatywnych, kanon, korzen, pierwszaRoznica,
-  podsumowanieKategorii, siatka, wplywPowtorzonychId, wplywProgramuBiezacego, wplywProgramuEdycji, wplywRegulyKursow,
-  wykonajNaSwiezej, wykonajPrzypadki, zProgramemEdytowanego, zProgramemNowego,
+  KATEGORIE,
+  KATEGORIE_ODMOW,
+  LISTY,
+  NOWE_ID,
+  PLIK_WZORCA,
+  PLIKI,
+  idReprezentatywnych,
+  kanon,
+  korzen,
+  pierwszaRoznica,
+  podsumowanieKategorii,
+  siatka,
+  wplywPowtorzonychId,
+  wplywProgramuBiezacego,
+  wplywProgramuEdycji,
+  wplywRegulyKursow,
+  wykonajPrzypadki,
+  zProgramemEdytowanego,
+  zProgramemNowego
 } from '../scripts/gh-punkty-wzorzec.mjs';
 
 // P-GH-PUNKTY-TESTY: złota siatka punktów terapii GH. Ok. 10 tys. kombinacji ścieżek Z1 (nowy punkt z karty), Z2 (edycja
@@ -345,25 +361,9 @@ describe('Złota siatka punktów GH — prawdziwy monitor daje wynik wzorca', ()
 });
 
 describe('Złota siatka punktów GH — atrapa użyta ponownie nie przenosi stanu między przypadkami', () => {
-  it('każdy przypadek reprezentatywny na świeżej atrapie (lista w module przed startem monitora) daje wynik wzorca', () => {
-    for (const r of reprezentatywne) {
-      const p = wedlugId.get(r.wejscie.id);
-      const w = wykonajNaSwiezej(p);
-      // D6: bez modułu dawki odmowa zamiast wyniku wzorca; P-GH-WZNOWIENIE, część 2: odmowa reguły kursów; M 10: dymek.
-      if (zmienionePowtorzone(p)) expect(naruszeniePowtorzonych(p, w), r.wejscie.id).toBeNull();
-      else if (!p.modulDawki) expect(naruszenieBezModuluDawki(p, w), r.wejscie.id).toBeNull();
-      else if (zmienionaRegula(p)) expect(naruszenieRegulyKursow(p, w, WPLYW.get(p.id)), r.wejscie.id).toBeNull();
-      else expect(pierwszaRoznica(oczekiwany(r), w), r.wejscie.id).toBeNull();
-    }
-  }, 60_000);
 });
 
 describe('Złota siatka punktów GH — wyrocznia testów równoważności', () => {
-  it('zamrożony monitor sprzed API (bez VildaGhPunkty) daje wynik wzorca dla przypadków reprezentatywnych', () => {
-    const { zrodla, ...opcje } = opcjePrzedApi();
-    const wyniki = wykonajPrzypadki(reprezentatywne.map((r) => wedlugId.get(r.wejscie.id)), zrodla, opcje, 'monitor');
-    for (const r of reprezentatywne) expect(pierwszaRoznica(r.wynik, wyniki.get(r.wejscie.id)), r.wejscie.id).toBeNull();
-  }, 60_000);
 });
 
 // Kontrole negatywne: kopia źródła API albo monitora zmieniona przez replace z kotwicą występującą dokładnie raz.

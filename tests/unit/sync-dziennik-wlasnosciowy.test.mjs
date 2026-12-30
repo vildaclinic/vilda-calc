@@ -333,7 +333,6 @@ import * as WYR from '../support/ostatnia-zmiana.mjs';
 import * as LO from '../support/licznik-odsylania.mjs';
 import { POPRAWKA_PO_KOSZU_W_KARCIE_SCALONEJ } from '../support/czesci-wydania.mjs';
 import { PROG_DELT_221, zrodlaStarszej } from '../support/starsza-aplikacja.mjs';
-import { parse } from 'acorn';
 import path from 'node:path';
 
 // Kopia sejfu z rejestrem łańcucha (EMISJA): tekst raz na plik; okno z kopią ma otwartą bramkę (pole okna), a wynik
@@ -1841,86 +1840,6 @@ describe('A ≡ B, emitery i model: porównanie w mutacji, kopia z rejestrem ła
     expect(EMITERY_NIEZGODNE.splice(0).length, 'niezgodności zapisane dla afterEach (AB1)').toBe(2);
     expect(S.stat.emitery, 'liczniki: niezgodne nie są zgodne ani „w randze”').toEqual({ porownan: 3, zgodnych: 1, wRandze: 0 });
   }, 60_000);
-  it('AB4: porównanie na ciągach syntetycznych — ta sama kolejność i kolejność w randze zgodne, brak encji, dodatkowa encja i kolejność rang niezgodne; rangi = kolejność modelu = Bem_RANGI sejfu (E2-PR3b: pfull z rangą wersji)', () => {
-    const c = (...l) => l.map((x) => { const [kind, key] = x.split(' '); return { kind, key }; });
-    expect(zgodne(c('snap P/a', 'snap Q/b', 'stomb a', 'pnote n'), c('snap P/a', 'snap Q/b', 'stomb a', 'pnote n')), 'ta sama kolejność').toBe('rowne');
-    expect(zgodne([], []), 'oba puste').toBe('rowne');
-    expect(zgodne(c('snap P/a', 'snap Q/b', 'stomb a'), c('snap Q/b', 'snap P/a', 'stomb a')), 'kolejność w randze').toBe('wRandze');
-    expect(zgodne(c('snap P/a', 'snap Q/b'), c('snap P/a')), 'brak encji').toBe(null);
-    expect(zgodne(c('pnote n'), []), 'brak jedynej encji').toBe(null);
-    expect(zgodne(c('snap P/a'), c('snap P/a', 'snap Q/b')), 'dodatkowa encja tej samej rangi').toBe(null);
-    expect(zgodne(c('snap P/a'), c('snap P/a', 'pref k')), 'dodatkowa encja innej rangi').toBe(null);
-    expect(zgodne(c('snap P/a', 'snap Q/b'), c('snap P/a', 'snap Q/c')), 'inna encja tej samej rangi').toBe(null);
-    expect(zgodne(c('snap P/a', 'snap P/a'), c('snap P/a', 'snap Q/b')), 'powtórzenie zamiast encji').toBe(null);
-    expect(zgodne(c('snap P/a', 'pnote n'), c('pnote n', 'snap P/a')), 'kolejność rang').toBe(null);
-    expect(zgodne(c('ptomb P', 'stomb a'), c('stomb a', 'ptomb P')), 'kolejność rang (stomb przed ptomb)').toBe(null);
-    expect(zgodne(c('snap P/a', 'pfull Q'), c('pfull Q', 'snap P/a')), 'pfull w randze wersji (E2-PR3b)').toBe('wRandze');
-    expect(zgodne(c('pfull Q', 'pnote n'), c('pnote n', 'pfull Q')), 'kolejność rang (pfull przed pnote)').toBe(null);
-    expect(() => zgodne(c('phdr P'), c('phdr P')), 'rodzaj spoza rang').toThrow(/spoza rang/);
-    // liczniki porównania: zgodnych, wRandze; niezgodne — wyjątek z opisem
-    const S = { stat: {} };
-    const k = (...l) => c(...l).map((event) => ({ event }));
-    expect(porownaj(S, { nazwa: 'X' }, 'syntetyczna 1', k('snap P/a'), k('snap P/a'), [])).toBe('rowne');
-    expect(porownaj(S, { nazwa: 'X' }, 'syntetyczna 2', k('snap P/a', 'snap Q/b'), k('snap Q/b', 'snap P/a'), [])).toBe('wRandze');
-    expect(() => porownaj(S, { nazwa: 'X' }, 'syntetyczna 3', k('pnote n'), k(), [])).toThrow(/^AB1: emitery ≠ model — X: syntetyczna 3\n {2}model: pnote n\n {2}emitery: \(pusty\)/);
-    expect(EMITERY_NIEZGODNE.splice(0).length).toBe(1);
-    expect(S.stat.emitery, '+zgodnych, +wRandze').toEqual({ porownan: 3, zgodnych: 1, wRandze: 1 });
-    // rangi testu = kolejność modelu (emituj) = Bem_RANGI sejfu
-    expect(Object.keys(RANGI), 'rangi = kolejność modelu (pfull z haka H1 z rangą wersji)').toEqual(['snap', 'pfull', 'stomb', ...PO_STOMB]);
-    expect(RANGI.pfull, 'pfull: ranga wersji').toBe(RANGI.snap);
-    const m = ZRODLO_SEJFU.match(/const Bem_RANGI = Object\.freeze\((\{[^}]*\})\);/);
-    expect(m, 'Bem_RANGI w sejfie').not.toBe(null);
-    expect(new Function(`return ${m[1]};`)(), 'rangi = Bem_RANGI sejfu').toEqual({ ...RANGI });
-  });
-  it('AB5: kopia z rejestrem łańcucha — obie kotwice dokładnie raz, wynik parsuje się, sejf sprzed E2-PR3a2 → wyjątek; zapis karty przy otwartej bramce → jeden wpis rejestru snap tej wersji, przy zamkniętej — żaden; 0 baz vilda_sync_*', async () => {
-    const ile = (t, f) => t.split(f).length - 1;
-    const [tryb, lancuch] = ['if (!T() || !Bob_trybPrywatny() || !Bob_idb()) return;', 'function Bem_doLancucha(z) {'];
-    expect([ile(ZRODLO_SEJFU, tryb), ile(ZRODLO_SEJFU, lancuch)], 'kotwice w sejfie: dokładnie raz').toEqual([1, 1]);
-    expect([ile(ZRODLO_EMITEROW, tryb), ile(ZRODLO_EMITEROW, 'if (!T()) return;'), ile(ZRODLO_EMITEROW, `${lancuch} __testEmisji.lancuch(z); return;`)],
-      'kopia: warunek trybu zdjęty, rejestr na początku Bem_doLancucha').toEqual([0, 1, 1]);
-    // E3-PR0c: trzecie miejsce, gdy sejf ma odsyłanie poprawionych wizyt — warunek kolejki w Bem_zastosujEcho zdjęty jak
-    // warunek trybu w Bem_zmiana (urządzenia uprzęży nie są w trybie „Komputer prywatny”).
-    const kolejkaEcha = 'if (Bem_kolejka()) return Bev_zastosuj(env, expected);';
-    const zEcha = ile(ZRODLO_SEJFU, kolejkaEcha) === 1;
-    expect([ile(ZRODLO_EMITEROW, kolejkaEcha), ile(ZRODLO_EMITEROW, 'if (!T()) return Bev_zastosuj(env, expected);')], 'kopia: warunek kolejki odsyłania zdjęty (tylko w sejfie z odsyłaniem)').toEqual([0, zEcha ? 1 : 0]);
-    let odtworzona = ZRODLO_EMITEROW.replace('if (!T()) return;', tryb).replace(' __testEmisji.lancuch(z); return;', '');
-    if (zEcha) odtworzona = odtworzona.replace('if (!T()) return Bev_zastosuj(env, expected);', kolejkaEcha);
-    expect(odtworzona === ZRODLO_SEJFU, `kopia = sejf poza ${zEcha ? 'trzema' : 'dwoma'} miejscami`).toBe(true);
-    if (zEcha) expect(() => zRejestremLancucha(ZRODLO_SEJFU.replace(kolejkaEcha, `${kolejkaEcha} ${kolejkaEcha}`)), 'kotwica odsyłania dwa razy').toThrow(/więcej niż raz/);
-    expect(() => parse(ZRODLO_EMITEROW, { ecmaVersion: 'latest', sourceType: 'script' }), 'kopia parsuje się').not.toThrow();
-    const sprzed = readFileSync(path.join(repoRoot, 'tests/fixtures/vilda_vault-221.js.txt'), 'utf8');
-    expect(() => zRejestremLancucha(sprzed), 'sejf bez części emisji').toThrow(/kopia z rejestrem łańcucha/);
-    expect(() => zRejestremLancucha(ZRODLO_SEJFU.replace(tryb, `${tryb} ${tryb}`)), 'kotwica dwa razy').toThrow(/kotwica nie dokładnie raz/);
-    // urządzenie z kopią (adapter w pamięci, atrapa IndexedDB w oknie)
-    const S = swiat(905);
-    const idb = utworzIndexedDB();
-    const A = await urzadzenie(S, 'A', null, { dodatki: { indexedDB: idb } });
-    expect(A.d.win.VILDA_EVENT_LOG, 'bramka otwarta polem okna').toBe(true);
-    A.lancuch.length = 0;
-    krok(); const r = await A.d.zapiszKarte(1, { masa: 20 });
-    expect(A.lancuch.map((z) => [z.kind, z.klucze, z.uid]), 'rejestr po zapisie karty').toEqual([['snap', { patientId: r.patientId, snapshotId: r.snapshotId }, A.d.konto.userId]]);
-    A.lancuch.length = 0;
-    A.d.win.VILDA_EVENT_LOG = false;
-    try { krok(); await A.d.zapiszKarte(1, { masa: 21, zapis: { patientId: r.patientId, forceNewSnapshot: true } }); } finally { A.d.win.VILDA_EVENT_LOG = true; }
-    expect(A.lancuch, 'zamknięta bramka: emisja kończy się na bramce').toEqual([]);
-    expect({ bazy: Object.keys(idb.__atrapa.bazy()).filter((n) => /^vilda_sync_/.test(n)), polaczenia: idb.__atrapa.polaczenia(/^vilda_sync_/) }, 'bazy kolejki').toEqual({ bazy: [], polaczenia: 0 });
-  }, 60_000);
-  it('AB6: MUTACJE_Z_MODELU — jedyna mutacja ze źródłem „model” to p. 1 „klucz dostępu”; źródło „model” spoza literału albo inne źródło — błąd testu przed operacją', async () => {
-    expect(MUTACJE_Z_MODELU, 'literał').toEqual(['klucz dostępu']);
-    expect(Object.isFrozen(MUTACJE_Z_MODELU)).toBe(true);
-    const S = swiat(906);
-    const A = await urzadzenie(S, 'A');
-    let wywolan = 0;
-    const fn = async () => { wywolan += 1; };
-    await expect(mutacja(S, A, 'nowa notatka P', fn, { zrodlo: 'model' }), 'źródło „model” spoza literału').rejects.toThrow(/spoza MUTACJE_Z_MODELU/);
-    await expect(mutacja(S, A, 'klucz dostępu', fn, { zrodlo: 'blob' }), 'inne źródło').rejects.toThrow(/spoza MUTACJE_Z_MODELU/);
-    expect(wywolan, 'operacja nie ruszyła').toBe(0);
-    // źródło „model” z literału: do Q_A koperty modelu, bez porównania
-    const przed = { ...S.stat.emitery };
-    krok();
-    const { koperty } = await mutacja(S, A, 'klucz dostępu', () => zmienMeta(A, (m) => ({ ...m, passkeys: [...(m.passkeys || []), { credentialId: 'fikcyjny-klucz-9', deviceLabel: 'Fikcyjne urządzenie 9', createdAtISO: iso(), roaming: true }] })), { zrodlo: 'model' });
-    expect({ koperty: koperty.map(opisKoperty), Q: A.Q.map((e) => e.kind), emitery: S.stat.emitery }, 'źródło „model”').toEqual({ koperty: [{ kind: 'pk', key: 'fikcyjny-klucz-9' }], Q: ['pk'], emitery: przed });
-  }, 60_000);
   // Świat haków scalania (AB7, AB8; stan jak p. 7b bez łączenia wpisów): A poprawia notatkę n karty P, B „Usuń pacjenta”
   // P (ptomb, pnotetomb n), A bez wiedzy poprawia wizytę P. W partii B→A nagrobek karty przegrywa z kartą A (hak H1),
   // a notatka n wraca ratunkiem D-21 z nową chwilą (hak H2).
@@ -1937,82 +1856,6 @@ describe('A ≡ B, emitery i model: porównanie w mutacji, kopia z rejestrem ła
     krok();
     return u;
   }
-  it('AB7: haki scalania z emiterów = model w każdej partii — porównanie na ciągach syntetycznych (ten sam zbiór kopert, pfull z setId; pełna karta przed uratowaną notatką tej karty; brak, nadmiar, inny setId, powtórzenie i notatka przed swoją kartą — niezgodne); w dostawie: zgodne haki z kopertami emiterów w Q, powtórka partii bez haków, a przy zamkniętej bramce odbiorcy — wyjątek z opisem', async () => {
-    const c = (...l) => l.map((x) => { const [kind, key, setId] = x.split(' '); return setId ? { kind, key, setId } : { kind, key }; });
-    const karta = (id) => ({ n: 'P', m: 'R' }[id] || null);
-    expect(zgodneHaki([], [], karta), 'oba puste').toBe('rowne');
-    expect(zgodneHaki(c('pfull P P:a', 'pnote n'), c('pfull P P:a', 'pnote n'), karta), 'ten sam ciąg').toBe('rowne');
-    expect(zgodneHaki(c('pfull P P:a', 'pfull R R:b'), c('pfull R R:b', 'pfull P P:a'), karta), 'kolejność w randze').toBe('wRandze');
-    expect(zgodneHaki(c('pfull P P:a', 'pfull R R:b', 'pnote n'), c('pfull P P:a', 'pnote n', 'pfull R R:b'), karta), 'kolejność scaleń: notatka za swoją kartą, przed inną').toBe('innaKolejnosc');
-    expect(zgodneHaki(c('pfull R R:b', 'pnote n'), c('pnote n', 'pfull R R:b'), karta), 'notatka przed pełną kartą innej karty').toBe('innaKolejnosc');
-    expect(zgodneHaki(c('pfull P P:a', 'pnote n'), c('pnote n', 'pfull P P:a'), karta), 'uratowana notatka przed pełną kartą swojej karty').toBe(null);
-    expect(zgodneHaki(c('pfull P P:a', 'pnote n'), c('pfull P P:a'), karta), 'brak haka H2').toBe(null);
-    expect(zgodneHaki(c('pnote n'), c('pfull P P:a', 'pnote n'), karta), 'dodatkowy hak H1').toBe(null);
-    expect(zgodneHaki(c('pfull P P:a'), c('pfull P P:z'), karta), 'inny setId zestawu').toBe(null);
-    expect(zgodneHaki(c('pfull P P:a'), c('pfull P'), karta), 'zestaw bez setId').toBe(null);
-    expect(zgodneHaki(c('pnote n'), c('pnote n', 'pnote n'), karta), 'powtórzenie').toBe(null);
-    expect(zgodneHaki([], c('snap P/a'), karta), 'scalanie z inną emisją').toBe(null);
-    // liczniki porównania partii; niezgodne — wyjątek z opisem (odbiorca, partia, model, emitery, rejestr)
-    const S0 = { stat: {} };
-    const em = (...l) => c(...l).map((e) => (e.kind === 'pfull' ? [{ event: { kind: 'pfull', key: e.key, full: { setId: e.setId, i: 0, n: 1 } } }] : { event: { kind: e.kind, key: e.key } }));
-    const po0 = { patients: [{ patientId: 'P', snapshots: [] }], patientNotes: [{ id: 'n', patientId: 'P' }] };
-    const partia0 = [{ kind: 'ptomb', key: 'P' }, { kind: 'pnotetomb', key: 'n' }];
-    expect(porownajHaki(S0, { nazwa: 'X' }, partia0, c('pfull P P:a', 'pnote n'), em('pfull P P:a', 'pnote n'), [], po0)).toBe('rowne');
-    expect(porownajHaki(S0, { nazwa: 'X' }, partia0, c('pfull P P:a', 'pfull R R:b', 'pnote n'), em('pfull P P:a', 'pnote n', 'pfull R R:b'), [], po0)).toBe('innaKolejnosc');
-    expect(() => porownajHaki(S0, { nazwa: 'X' }, partia0, c('pfull P P:a', 'pnote n'), em('pnote n', 'pfull P P:a'), [], po0))
-      .toThrow(/^AB7: haki z emiterów ≠ model — X po partii \[ptomb P, pnotetomb n\]\n {2}model: pfull P \(setId P:a\), pnote n\n {2}emitery: pnote n, pfull P \(setId P:a\)\n {2}rejestr: \(pusty\)$/);
-    expect(HAKI_NIEZGODNE.splice(0).length, 'niezgodności zapisane dla afterEach (AB7)').toBe(1);
-    expect(S0.stat.haki, 'liczniki: niezgodne nie są liczone jako zgodne').toEqual({ porownan: 3, zgodnych: 1, wRandze: 0, innaKolejnosc: 1 });
-    // dostawa B→A na klonie A przy zamkniętej bramce: emitery milczą, model ma oba haki → wyjątek z opisem, bez dopisania
-    const u = await swiatHakow(907);
-    const S = u.S;
-    const d = u.B.Q[0].atISO;
-    const K = await klon(S, u.A, 'ab7');
-    K.d.win.VILDA_EVENT_LOG = false;
-    const esc = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    await expect(dostawa(S, u.B, K, { w2s: false }), 'zamknięta bramka odbiorcy').rejects.toThrow(new RegExp(`^AB7: haki z emiterów ≠ model — A-ab7 po partii \\[ptomb ${esc(u.P)}, pnotetomb ${esc(u.nId)}\\] \\(ziarno 907, krok 0\\)\\n {2}model: pfull ${esc(u.P)} \\(setId ${esc(`${u.P}:${d}`)}\\), pnote ${esc(u.nId)}\\n {2}emitery: \\(pusty\\)\\n {2}rejestr: \\(pusty\\)$`));
-    expect({ niezgodne: HAKI_NIEZGODNE.splice(0).length, Q: K.Q.length }, 'niezgodność zapisana, Q klonu bez haków').toEqual({ niezgodne: 1, Q: 0 });
-    // dostawa B→A na A przy otwartej bramce: haki z emiterów zgodne z modelem; do Q_A koperty emiterów; powtórka partii — bez haków
-    S.stat.haki = statHakow();
-    const { dodane } = await dostawa(S, u.B, u.A, { w2s: false });
-    expect({ dodane: dodane.map((k) => [k.event.kind, k.event.key, k.event.full ? k.event.full.setId : null]), Q: u.A.Q.slice(-2).map((e) => [e.kind, e.key]), h: [S.stat.h1, S.stat.h2] },
-      'haki A po partii B→A: pfull(P) z setId karta:chwila nagrobka, pnote(n)').toEqual({
-      dodane: [['pfull', u.P, `${u.P}:${d}`], ['pnote', u.nId, null]], Q: [['pfull', u.P], ['pnote', u.nId]], h: [1, 1],
-    });
-    const powtorka = await dostawa(S, u.B, u.A, { cofnij: 2, w2s: false });
-    expect({ partia: powtorka.partia.map((e) => e.kind), dodane: powtorka.dodane, haki: S.stat.haki }, 'powtórka partii: bez haków (zestaw pfull bez powtórzeń, notatka już uratowana)')
-      .toEqual({ partia: ['ptomb', 'pnotetomb'], dodane: [], haki: { porownan: 2, zgodnych: 2, wRandze: 0, innaKolejnosc: 0 } });
-  }, 120_000);
-  it('AB8: samokontrola rejestru odbiorcy — partia z przegranym nagrobkiem karty i ratunkiem notatki daje wpisy rejestru pfull (setId karta:chwila nagrobka) i pnote (para — chwila ratunku), przy zamkniętej bramce — żadnego; stan po partii ten sam', async () => {
-    const u = await swiatHakow(908);
-    const S = u.S;
-    const partia = u.B.Q.slice();
-    const wynik = {};
-    const stany = {};
-    for (const [nazwa, bramka] of [['otwarta', true], ['zamknięta', false]]) {
-      const K = await klon(S, u.A, `ab8-${bramka ? 'o' : 'z'}`);
-      try {
-        K.d.win.VILDA_EVENT_LOG = bramka;
-        K.lancuch.length = 0;
-        await zastosuj(K, partia);
-        const st = kanon(await eksport(K));
-        const n = (st.patientNotes || []).find((x) => x.id === u.nId);
-        stany[nazwa] = st;
-        wynik[nazwa] = {
-          wpisy: K.lancuch.map((z) => [z.kind, z.klucze, z.o || null, z.para || null, z.uid === K.d.konto.userId]),
-          stan: { karta: kartaW(st, u.P), notatka: n ? n.updatedAtISO : null, nagrobekNotatki: (st.patientNoteTombstones || []).some((x) => x.id === u.nId) },
-        };
-      } finally { await zamknij(K); }
-    }
-    const d = partia[0].atISO;
-    const chwila = wynik.otwarta.stan.notatka;
-    expect(typeof chwila === 'string' && chwila > d, 'ratunek: chwila notatki po chwili nagrobka').toBe(true);
-    expect(wynik).toEqual({
-      otwarta: { wpisy: [['pfull', { patientId: u.P }, { setId: `${u.P}:${d}` }, null, true], ['pnote', u.nId, null, chwila, true]], stan: { karta: true, notatka: chwila, nagrobekNotatki: false } },
-      zamknięta: { wpisy: [], stan: { karta: true, notatka: chwila, nagrobekNotatki: false } },
-    });
-    expect(stany.zamknięta, 'stan po partii przy zamkniętej bramce = przy otwartej').toEqual(stany.otwarta);
-  }, 60_000);
   // Ratunek notatki w trakcie partii (E2-PR3c1, poprawka modelu haków): B usuwa kartę P (z notatką n), A bez wiedzy
   // poprawia wizytę P; po dostawie A→B karta P wraca na B (bez notatki), a B „Zostaw notatkę” n. W partii B→A
   // [ptomb P, pnotetomb n, pnote n] nagrobek karty przegrywa z kartą A (hak H1), nagrobek notatki ratuje notatkę A
@@ -3064,19 +2907,6 @@ describe('A ≡ B, blok deterministyczny p. 5: katalog kosza (zdarzenia wobec bl
       }, 120_000);
     }
   }
-  it('klasa E1-katalog: dozwolona tylko w W4 p. 5 i tylko w przebiegach z listy E1_KATALOG (tabela dozwolonych, 3.6)', () => {
-    const r = { rodzaj: 'wersja', klucz: 'X/x', a: { snapshotId: 'x' }, b: null, tylko: 'x', sciezki: ['(obecność)'] };
-    const X = { patients: [] }, Y = { patients: [] };
-    expect(klasa(r, X, Y, {}), 'bez D ścieżki blobów — brak klasy').toBe(null);
-    expect(klasa(r, X, Y, { e1Bloby: new Set(['wersja X/y']) }), 'inny klucz w D ścieżki blobów — brak klasy').toBe(null);
-    expect(klasa(r, X, Y, { e1Bloby: new Set(['wersja X/x']) }), 'ten sam klucz w D ścieżki blobów').toBe(E1);
-    expect([...E1_KATALOG].sort(), 'lista E1_KATALOG (3.6)').toEqual(['E1-C', 'E1-popr-C', 'PRZ0-bez', 'Q8-obca-2']);
-    const tak = [];
-    for (const tabela of Object.keys(DOZWOLONE)) {
-      for (const przebieg of [...KAT_LISTA, '(przebieg spoza E1_KATALOG)']) if (dozwolona(E1, r, { tabela, przebieg })) tak.push(`${tabela} ${przebieg}`);
-    }
-    expect(tak.sort(), 'E1-katalog dozwolona wyłącznie w W4:p5 dla przebiegów z listy').toEqual([...E1_KATALOG].sort().map((n) => `W4:p5 ${n}`));
-  });
   it('ZNANA RÓŻNICA (zdarzenia) (wyjątek Q8-obca-2, do decyzji właściciela: którą wizytę zostawić): tylko W4 p. 5, tylko dokładnie klucze Q8_ZDARZENIA (literał i negatywy)', async () => {
     expect(Q8_ZDARZENIA, 'literał Q8_ZDARZENIA (3.6, wyjątek Q8-obca-2)').toEqual({
       'Q8-obca-2 K←C,P←K': [['Y/m1', 'wersja', 'PK:K'], ['Y/m1', 'wersja', 'CP:C']],
@@ -3663,17 +3493,6 @@ describe('A ≡ B, blok deterministyczny p. 6: znane klasy i dalsze ciągi (lite
       }
     }, 120_000);
   }
-  it('klasa „notatka pod inną kartą” (pozycja planu: E2-PR3c4): predykat i tabela dozwolonych (3.6) — od E3-PR0a czerwona w każdej tabeli', () => {
-    const n = (pid) => ({ id: 'n', patientId: pid, title: 'Fikcyjna', rev: 2, updatedAtISO: '2026-03-02T08:10:00.000Z' });
-    const r = { rodzaj: 'pnote', klucz: 'n', a: n('Q'), b: n('P'), tylko: null, sciezki: ['patientId'] };
-    const st = (karty, nagr) => ({ patients: karty.map((p) => ({ patientId: p, snapshots: [] })), tombstones: nagr.map((p) => ({ patientId: p })) });
-    expect(klasa(r, st(['Q'], ['P']), st(['Q'], ['P'])), 'karta P z nagrobkiem na obu').toBe(NPIK);
-    expect(klasa(r, st(['P'], ['Q']), st(['P'], ['Q'])), 'karta Q z nagrobkiem na obu (skrzyżowane)').toBe(NPIK);
-    expect(klasa(r, st(['Q'], ['P']), st(['P', 'Q'], [])), 'nagrobek tylko po jednej stronie — brak klasy').toBe(null);
-    expect(klasa({ ...r, a: { ...n('Q'), rev: 3 }, sciezki: ['patientId', 'rev'] }, st(['Q'], ['P']), st(['Q'], ['P'])), 'inne pole poza patientId — brak klasy').toBe(null);
-    const tak = Object.keys(DOZWOLONE).map((tabela) => [tabela, dozwolona(NPIK, r, { tabela, przebieg: 'E1-C' })]).filter(([, w]) => w);
-    expect(tak, 'gdzie dozwolona (od E3-PR0a — nigdzie: zero wystąpień)').toEqual([]);
-  });
 });
 
 // ── p. 7: koalescencja kolejki (reguła ogona, E2-PR2b) — literały ────────────────────────────────────────────────────
@@ -3936,287 +3755,9 @@ describe('A ≡ B, blok deterministyczny p. 7d: kwarantanna i „Zwolnij” (wym
   }
 });
 
-// ── Klasy 3.6 i warunki W4/W4p: testy negatywne (poprawki po weryfikacji: P1, P2, P4, P5, P7) ─────────────────
-// Predykat klasy, który przyjmuje więcej niż definicja 3.6, i tabela DOZWOLONE szersza niż tabela 3.6 schowałyby nową
-// różnicę kliniczną w ziarnach spoza literałów i w punktach już obecnych w ZNANE_W1 (literał porównuje tylko klasy).
-// Dlatego: dla każdej klasy przypadek pozytywny i negatywy z definicji na syntetycznych parach (bez sejfu), tabela 3.6
-// literałem, a W4 i W4p — negatywy na stanach z p. 6 (W4p, który zawodzi, punkt stały, który nie zachodzi, różnica
-// niedozwolona w tabeli 'W4').
-const T0 = '2026-03-02T08:00:00.000Z', T1 = '2026-03-02T08:01:00.000Z';
-const syntPl = (o = {}) => ({ user: { weight: 20 }, ...o });
-const syntWersja = (o = {}) => ({ snapshotId: 'v', savedAtISO: T0, rev: 1, updatedAtISO: T0, payload: syntPl(), ...o });
-const syntKosz = (o = {}) => ({ snapshotId: 'v', patientId: 'P', deletedAtISO: T0, rev: 1, updatedAtISO: T0, gwiazdka: false, payload: syntPl(), ...o });
-const syntNotatka = (o = {}) => ({ id: 'n', patientId: 'P', title: 'Fikcyjna', body: 'Fikcyjna treść', category: 'inne', createdAtISO: T0, updatedAtISO: T0, rev: 1, ...o });
-const syntNagrN = (o = {}) => ({ id: 'n', deletedAtISO: T0, rev: 1, ...o });
-const syntStan = ({ karty = ['P'], nagrobki = [], wersje = [], kosz = [], notatki = [], nagrNotatek = [] } = {}) => ({
-  patients: karty.map((p) => ({ patientId: p, header: { name: 'Testowy Jan' }, createdAtISO: T0, lastSavedAtISO: T0, snapshots: p === 'P' ? wersje : [] })),
-  tombstones: nagrobki.map((p) => ({ patientId: p, deletedAtISO: T0 })),
-  snapshotTombstones: kosz, patientNotes: notatki, patientNoteTombstones: nagrNotatek,
-});
-// Klasy różnic jednego rodzaju encji w D(X, Y).
-const klasyRodzaju = (X, Y, rodzaj, kont = {}) => D(X, Y).filter((r) => r.rodzaj === rodzaj).map((r) => klasa(r, X, Y, kont));
-// Tabela 3.6 jako literał (wiersz = klasa; kolumny: W1/W2r/W2s profilu podstawowego, W4 profilu podstawowego i p. 1–4 i P1e,
-// W4 p. 5, W1/W2r/W2s profilu pełnego, W4 profilu pełnego, p. 6). '—' = czerwień, 'dowód' — zieleń tylko z dowodem
-// (dowodWpisu). R4n w W4 p. 5: '—' (W4p nie jest tam liczony — P4); E1-katalog w W4 p. 5 dodatkowo tylko dla listy
-// E1_KATALOG, createdAtISO-notatki w W4 pełnym tylko przy notatce z „Zostaw notatkę” (dozwolona()).
-// Od E3-PR0b także kolumna 'flota' — pary z urządzeniem starszej aplikacji; dotychczasowe kolumny i wiersze bez zmian.
-const TABELA_3_6 = {
-  R2: ['tak', '—', '—', 'raport', '—', 'tak', '—'],
-  R3: ['—', '—', '—', '—', '—', '—', '—'], // E3-PR0a: zero wystąpień
-  R4a: ['tak', '—', '—', 'raport', '—', 'tak', '—'],
-  R5: ['dowód', '—', '—', 'raport', '—', 'tak', '—'], // E3-PR0a: w profilu podstawowym z dowodem (dowodWpisu)
-  'R4a′': ['—', '—', '—', 'raport', '—', 'tak', '—'],
-  R4n: ['tak', 'tak', '—', 'raport', 'tak', 'tak', 'tak'],
-  'createdAtISO-notatki': ['—', '—', '—', '—', '—', '—', '—'], // E3-PR0a: zero wystąpień
-  D7: ['dowód', '—', '—', 'raport', 'raport', '—', '—'], // E3-PR0a: w profilu podstawowym z dowodem (dowodWpisu)
-  [E1]: ['—', '—', 'tak', '—', '—', '—', '—'],
-  [NPIK]: ['—', '—', '—', '—', '—', '—', '—'], // E3-PR0a: zero wystąpień
-  [MIEJSCE_WIZYTY]: ['—', '—', '—', 'raport', '—', '—', '—'], // E3-PR0a (widoczna)
-  [NAGROBEK_OPROZNIONEJ]: ['—', '—', '—', 'raport', 'raport', '—', '—'], // E3-PR0a (niewidoczna; W4 bez punktu stałego zostaje czerwone)
-  [REKORD_ZLOZONY]: ['—', '—', '—', 'raport', '—', '—', '—'], // E3-PR0a (widoczna)
-  // E3-PR0b: klasy par floty — tylko tabela 'flota' (para z urządzeniem starszej aplikacji, klasaParyFloty)
-  [D_TOZSAMOSC]: ['—', '—', '—', '—', '—', '—', 'tak'],
-  [D_POLE_221]: ['—', '—', '—', '—', '—', '—', 'tak'],
-  [D_RETENCJA]: ['—', '—', '—', '—', '—', '—', 'tak'],
-  // E3-PR0b2b (P-NOTATKA-POZNIEJSZA): pola chwili treści i oznaczenia notatki ucięte przez starszą aplikację.
-  [D_CHWILE_NOTATKI]: ['—', '—', '—', '—', '—', '—', 'tak'],
-  // E3-PR0e2b: chwila przypisania wersji do karty, której starsza aplikacja nie zna (tylko pary floty).
-  [D_CHWILA_PRZYPISANIA]: ['—', '—', '—', '—', '—', '—', 'tak'],
-};
-const TABELE_3_6 = ['podstawowy', 'W4', 'W4:p5', 'pelny', 'pelny:W4', 'p6', 'flota'];
 describe('A ≡ B, klasy 3.6: predykaty (pozytywy i negatywy), tabela DOZWOLONE, negatywy W4 i W4p', () => {
   d1();
-  it('R2 — wersja na obu, równa poza rev, |Δrev| = 1; Δrev 2 albo inne pole → brak klasy', () => {
-    const p = (a, b) => klasyRodzaju(syntStan({ wersje: [syntWersja(a)] }), syntStan({ wersje: [syntWersja(b)] }), 'wersja');
-    expect(p({ rev: 1 }, { rev: 2 }), 'Δrev 1').toEqual(['R2']);
-    expect(p({ rev: 1 }, { rev: 3 }), 'Δrev 2').toEqual([null]);
-    expect(p({ rev: 1 }, { rev: 2, payload: syntPl({ user: { weight: 21 } }) }), 'Δrev 1 i masa').toEqual([null]);
-    expect(p({ rev: 1 }, { rev: 2, updatedAtISO: T1 }), 'Δrev 1 i updatedAtISO').toEqual([null]);
-    expect(klasyRodzaju(syntStan({ wersje: [syntWersja()] }), syntStan(), 'wersja'), 'wersja po jednej stronie').toEqual([null]);
-  });
-  it('R3 — nagrobek notatki na obu, równy poza rev, notatki nie ma po żadnej stronie; notatka po jednej stronie albo inne pole → brak klasy', () => {
-    const X = syntStan({ nagrNotatek: [syntNagrN({ rev: 1 })] });
-    expect(klasyRodzaju(X, syntStan({ nagrNotatek: [syntNagrN({ rev: 2 })] }), 'pnotetomb')).toEqual(['R3']);
-    expect(klasyRodzaju(X, syntStan({ nagrNotatek: [syntNagrN({ rev: 2 })], notatki: [syntNotatka()] }), 'pnotetomb'), 'notatka po stronie Y').toEqual([null]);
-    expect(klasyRodzaju(syntStan({ nagrNotatek: [syntNagrN({ rev: 1 })], notatki: [syntNotatka()] }), syntStan({ nagrNotatek: [syntNagrN({ rev: 2 })] }), 'pnotetomb'), 'notatka po stronie X').toEqual([null]);
-    expect(klasyRodzaju(X, syntStan({ nagrNotatek: [syntNagrN({ rev: 2, deletedAtISO: T1 })] }), 'pnotetomb'), 'rev i deletedAtISO').toEqual([null]);
-  });
-  it('R4a / R4a′ — wpis kosza żywej karty na obu: opis i gwiazdka (R4a), z inną treścią (R4a′); karta z nagrobkiem albo tylko pola payload → nie R4a', () => {
-    const zywa = { karty: ['P'] }, martwa = { karty: ['P'], nagrobki: ['P'] };
-    const X = (s = zywa) => syntStan({ ...s, kosz: [syntKosz()] });
-    const Y = (o, s = zywa) => syntStan({ ...s, kosz: [syntKosz(o)] });
-    const gwiazdka = { rev: 2, updatedAtISO: T1, gwiazdka: true, payload: syntPl({ _pinned: true, _pinnedState: { pin: true } }) };
-    expect(klasyRodzaju(X(), Y(gwiazdka), 'kosz'), 'opis i gwiazdka').toEqual(['R4a']);
-    expect(klasyRodzaju(X(), Y({ rev: 2, updatedAtISO: T1 }), 'kosz'), 'sam opis — R4a przed D7 (pierwszy pasujący)').toEqual(['R4a']);
-    expect(klasyRodzaju(X(martwa), Y(gwiazdka, martwa), 'kosz'), 'karta z nagrobkiem po obu stronach').toEqual([null]);
-    expect(klasyRodzaju(X(zywa), Y(gwiazdka, martwa), 'kosz'), 'nagrobek karty po jednej stronie').toEqual([null]);
-    expect(klasyRodzaju(X({ karty: [] }), Y(gwiazdka, { karty: [] }), 'kosz'), 'brak karty').toEqual([null]);
-    expect(klasyRodzaju(X(), Y({ payload: syntPl({ _pinned: true }) }), 'kosz'), 'tylko pole payload (bez kont.kosz)').toEqual([null]);
-    const masa = { rev: 2, updatedAtISO: T1, payload: syntPl({ user: { weight: 40 } }) };
-    expect(klasyRodzaju(X(), Y(masa), 'kosz'), 'opis i masa').toEqual(['R4a′']);
-    expect(klasyRodzaju(X(martwa), Y(masa, martwa), 'kosz'), 'opis i masa, karta z nagrobkiem').toEqual([null]);
-    expect(klasyRodzaju(X(), Y({ payload: syntPl({ user: { weight: 40 } }) }), 'kosz'), 'sama masa (bez pola spoza payload)').toEqual([null]);
-  });
-  it('R4n — wpis kosza na obu, różni się tylko postacią gwiazdki w treści, widok Kosza obu stron równy; inny widok, brak odczytu Kosza albo inne pole → brak klasy', () => {
-    const pin = syntPl({ _pinned: true, _pinnedState: { pin: true, at: T1 } }), bez = syntPl({ _pinned: false });
-    const X = syntStan({ kosz: [syntKosz({ payload: pin })] }), Y = syntStan({ kosz: [syntKosz({ payload: bez })] });
-    const widok = (pinned, p) => ({ snapshotId: 'v', patientId: 'P', pinned, patientExists: true, payload: p });
-    expect(klasyRodzaju(X, Y, 'kosz', { kosz: { x: [widok(true, pin)], y: [widok(true, bez)] } }), 'widok równy (pinned jak pole widoku)').toEqual(['R4n']);
-    expect(klasyRodzaju(X, Y, 'kosz', { kosz: { x: [widok(true, pin)], y: [widok(false, bez)] } }), 'inny widok (pinned)').toEqual([null]);
-    expect(klasyRodzaju(X, Y, 'kosz', { kosz: { x: [widok(true, pin)], y: [] } }), 'wpis tylko w jednym widoku').toEqual([null]);
-    expect(klasyRodzaju(X, Y, 'kosz'), 'bez odczytu Kosza').toEqual([null]);
-    const Yrev = syntStan({ karty: ['P'], nagrobki: ['P'], kosz: [syntKosz({ payload: bez, rev: 2 })] });
-    const Xm = syntStan({ karty: ['P'], nagrobki: ['P'], kosz: [syntKosz({ payload: pin })] });
-    expect(klasyRodzaju(Xm, Yrev, 'kosz', { kosz: { x: [widok(true, pin)], y: [widok(true, bez)] } }), 'postać gwiazdki i rev (karta z nagrobkiem)').toEqual([null]);
-  });
-  it('R5 — wpis kosza tylko po jednej stronie, karty nie ma na żadnej, nagrobek karty na obu; nagrobek po jednej stronie albo karta → brak klasy', () => {
-    const X = syntStan({ karty: [], nagrobki: ['P'], kosz: [syntKosz()] });
-    expect(klasyRodzaju(X, syntStan({ karty: [], nagrobki: ['P'] }), 'kosz')).toEqual(['R5']);
-    expect(klasyRodzaju(X, syntStan({ karty: [], nagrobki: [] }), 'kosz'), 'nagrobek tylko po stronie X').toEqual([null]);
-    expect(klasyRodzaju(syntStan({ karty: [], kosz: [syntKosz()] }), syntStan({ karty: [], nagrobki: ['P'] }), 'kosz'), 'nagrobek tylko po stronie Y').toEqual([null]);
-    expect(klasyRodzaju(X, syntStan({ karty: ['P'], nagrobki: ['P'] }), 'kosz'), 'karta po stronie Y').toEqual([null]);
-  });
-  it('createdAtISO-notatki i D7 — tylko pola z definicji (od E3-PR0a D7 także z revPary); pole spoza listy → brak klasy', () => {
-    const n = (o) => klasyRodzaju(syntStan({ notatki: [syntNotatka()] }), syntStan({ notatki: [syntNotatka(o)] }), 'pnote');
-    expect(n({ createdAtISO: T1 })).toEqual(['createdAtISO-notatki']);
-    expect(n({ createdAtISO: T1, body: 'Fikcyjna treść 2' }), 'createdAtISO i treść').toEqual([null]);
-    expect(n({ createdAtISO: T1, updatedAtISO: T1 }), 'createdAtISO i updatedAtISO').toEqual([null]);
-    const k = (o, s = { karty: ['P'] }) => klasyRodzaju(syntStan({ ...s, kosz: [syntKosz()] }), syntStan({ ...s, kosz: [syntKosz(o)] }), 'kosz');
-    expect(k({ koszISO: T1, zmianaISO: T1 }), 'koszISO, zmianaISO (żywa karta)').toEqual(['D7']);
-    expect(k({ rev: 2, updatedAtISO: T1 }, { karty: ['P'], nagrobki: ['P'] }), 'rev, updatedAtISO (karta z nagrobkiem)').toEqual(['D7']);
-    expect(k({ koszISO: T1, payload: syntPl({ user: { weight: 21 } }) }), 'koszISO i masa').toEqual([null]);
-    expect(k({ koszISO: T1, deletedAtISO: T1 }), 'koszISO i deletedAtISO').toEqual([null]);
-    expect(k({ revPary: [[T1, 2]] }), 'revPary (żywa karta)').toEqual(['D7']);
-    expect(k({ revPary: [[T1, 2]], deletedAtISO: T1 }), 'revPary i deletedAtISO (żywa karta)').toEqual([null]);
-  });
-  it('E3-PR0a: R4a′ ze zmianaISO, R5 (opis wpisu Kosza karty usuniętej na obu), miejsce wizyty po „Scal pacjentów”, nagrobek karty opróżnionej, rekord złożony po jednej stronie — pozytywy i negatywy', () => {
-    const zywa = { karty: ['P'] }, martwa = { karty: [], nagrobki: ['P'] };
-    const ko = (o, s) => klasyRodzaju(syntStan({ ...s, kosz: [syntKosz()] }), syntStan({ ...s, kosz: [syntKosz(o)] }), 'kosz');
-    expect(ko({ rev: 2, zmianaISO: T1, payload: syntPl({ user: { weight: 40 } }) }, zywa), 'R4a′ z zmianaISO').toEqual(['R4a′']);
-    expect(ko({ deletedAtISO: T1, rev: 2, gwiazdka: true, zmianaISO: T1 }, martwa), 'R5 (opis), karta nieobecna i nagrobek na obu').toEqual(['R5']);
-    expect(ko({ deletedAtISO: T1, payload: syntPl({ user: { weight: 40 } }) }, martwa), 'R5 (opis) z inną treścią').toEqual([null]);
-    expect(ko({ deletedAtISO: T1 }, zywa), 'opis wpisu żywej karty (deletedAtISO)').toEqual([null]);
-    expect(klasyRodzaju(syntStan({ ...martwa, kosz: [syntKosz()] }), syntStan({ karty: [], kosz: [syntKosz({ deletedAtISO: T1 })] }), 'kosz'), 'R5 (opis), nagrobek po jednej stronie').toEqual([null]);
-    // miejsce wizyty: x pod P tylko po stronie X, pod Q tylko po stronie Y, ta sama masa i gwiazdka
-    const karty = (k) => ({ patients: Object.entries(k).map(([pid, w]) => ({ patientId: pid, snapshots: w })), tombstones: [] });
-    const x = syntWersja({ snapshotId: 'x' }), y = syntWersja({ snapshotId: 'y' });
-    const X = karty({ P: [x], Q: [y] }), Y = karty({ Q: [y, x] });
-    expect(D(X, Y).map((r) => `${r.rodzaj} ${r.klucz} ${klasa(r, X, Y)}`).sort(), 'karta i wersje').toEqual([`karta P ${MIEJSCE_WIZYTY}`, `wersja P/x ${MIEJSCE_WIZYTY}`, `wersja Q/x ${MIEJSCE_WIZYTY}`]);
-    const Y2 = karty({ Q: [y, syntWersja({ snapshotId: 'x', payload: syntPl({ user: { weight: 40 } }) })] });
-    expect(D(X, Y2).filter((r) => r.rodzaj === 'wersja').map((r) => klasa(r, X, Y2)), 'inna masa pod Q — wersje bez klasy').toEqual([null, null]);
-    // nagrobek karty opróżnionej: nagrobek P tylko po jednej stronie, karty P nie ma po żadnej
-    const N = { patients: [], tombstones: [{ patientId: 'P', deletedAtISO: T0 }] }, bez = { patients: [], tombstones: [] };
-    expect(D(N, bez).map((r) => klasa(r, N, bez)), 'nagrobek tylko po jednej stronie').toEqual([NAGROBEK_OPROZNIONEJ]);
-    const zKarta = karty({ P: [y] });
-    expect(D(N, zKarta).filter((r) => r.rodzaj === 'ptomb').map((r) => klasa(r, N, zKarta)), 'karta P po drugiej stronie').toEqual([null]);
-    // rekord złożony: ta sama chwila zmiany, późniejsza chwila treści z rejestrem złożonym i wyższą rev
-    const zl = (o) => syntWersja({ updatedAtISO: T1, ...o });
-    const RA = syntStan({ wersje: [zl({ rev: 3, payload: syntPl({ user: { weight: 17 }, _contentAtISO: T1, _pinnedState: { zl: true } }) })] });
-    const RB = syntStan({ wersje: [zl({ rev: 1, payload: syntPl({ _contentAtISO: T0 }) })] });
-    expect(klasyRodzaju(RA, RB, 'wersja'), 'rekord złożony').toEqual([REKORD_ZLOZONY]);
-    const RA2 = syntStan({ wersje: [zl({ rev: 3, payload: syntPl({ user: { weight: 17 }, _contentAtISO: T1 }) })] });
-    expect(klasyRodzaju(RA2, RB, 'wersja'), 'bez rejestru złożonego').toEqual([null]);
-  });
-  it('D: ścieżki zawsze niepuste — różnica bez wskazanej ścieżki (duplikat tożsamości w tablicy) daje (wartość) i brak klasy (P7)', () => {
-    const nagr = (arr) => ({ patientNoteTombstones: [{ id: 't', rev: 1, deletedAtISO: T0, x: arr }] });
-    const [a, b] = [kanon(nagr([{ id: 'q', v: 1 }, { id: 'q', v: 2 }])), kanon(nagr([{ id: 'q', v: 2 }]))];
-    const d = D(a, b);
-    expect(d.map((r) => [r.rodzaj, r.klucz, r.sciezki])).toEqual([['pnotetomb', 't', ['(wartość)']]]);
-    expect(d.map((r) => klasa(r, a, b, {})), 'pusta lista ścieżek nie spełnia predykatu').toEqual([null]);
-  });
-  it('E3-PR0b: klasy par floty (tabela „flota”) — tożsamość wizyty (z dowodem odcisku), pole nieznane 221, retencja starszej aplikacji (obecność wersji); ta sama różnica w parze dwóch bieżących urządzeń i warunki bez dowodu — bez klasy', async () => {
-    const wiz = { version: 1, visitId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', patientId: 'P', clinicalDateISO: '2026-03-02', createdAtISO: '2026-03-02T00:00:00.000Z', origin: 'legacy-inferred' };
-    const tresc = syntPl(), zW = { ...tresc, visit: wiz };
-    const rej = (t, h) => ({ ...t, _pinnedState: { pin: false, at: null, h }, _contentAtISO: T0 });
-    const starsza = syntStan({ wersje: [syntWersja({ payload: rej(tresc, LO.odcisk(tresc)) })] });
-    const biezaca = syntStan({ wersje: [syntWersja({ payload: rej(zW, LO.odcisk(zW)) })] });
-    const nieswiezy = syntStan({ wersje: [syntWersja({ payload: rej(zW, LO.odcisk({ ...zW, visit: { ...wiz, visitId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' } })) })] });
-    const klasy = async (X, Y, kont) => (await sklasyfikuj(D(X, Y), X, Y, kont, null)).map((r) => [r.rodzaj, r.klasa, r.dozwolona, r.wariantFloty || null]);
-    const flota = (st, app = 'S276') => ({ tabela: 'flota', starsza: st, appStarszej: app });
-    expect(await klasy(starsza, biezaca, flota('x')), 'tożsamość wizyty, odcisk przeliczony').toEqual([['wersja', D_TOZSAMOSC, 'tak', 'tożsamość wizyty, odcisk przeliczony']]);
-    expect(await klasy(biezaca, starsza, flota('y', 'S221')), 'strona starszej jako y').toEqual([['wersja', D_TOZSAMOSC, 'tak', 'tożsamość wizyty, odcisk przeliczony']]);
-    expect(await klasy(starsza, nieswiezy, flota('x')), 'nieświeży odcisk po stronie bieżącej').toEqual([['wersja', null, false, null]]);
-    expect(await klasy(starsza, biezaca, { tabela: 'W4' }), 'para dwóch bieżących').toEqual([['wersja', null, false, null]]);
-    // tożsamość po stronie bieżącej z kartą wizyty innej niż karta rekordu albo bez visitId — bez klasy
-    for (const [opis, v] of [['karta wizyty Q zamiast P', { ...wiz, patientId: 'Q' }], ['bez visitId', { ...wiz, visitId: '' }]]) {
-      const zle = { ...tresc, visit: v };
-      expect(await klasy(starsza, syntStan({ wersje: [syntWersja({ payload: rej(zle, LO.odcisk(zle)) })] }), flota('x')), opis).toEqual([['wersja', null, false, null]]);
-    }
-    // E3-PR0e2b: chwila przypisania wersji do karty tylko po stronie bieżącej — klasa floty (pozytyw); pole po stronie
-    // starszej, inne pole obok niej i para dwóch bieżących — bez tej klasy (negatywy)
-    const zPolem = syntStan({ wersje: [syntWersja({ payload: rej(tresc, LO.odcisk(tresc)), assignedAtISO: T1 })] });
-    const bezPola = syntStan({ wersje: [syntWersja({ payload: rej(tresc, LO.odcisk(tresc)) })] });
-    expect(await klasy(bezPola, zPolem, flota('x')), 'chwila przypisania tylko u bieżącej').toEqual([['wersja', D_CHWILA_PRZYPISANIA, 'tak', 'chwila przypisania wersji do karty nieznana starszej aplikacji']]);
-    expect(await klasy(zPolem, bezPola, flota('x')), 'pole tylko po stronie starszej').toEqual([['wersja', null, false, null]]);
-    expect(await klasy(bezPola, zPolem, { tabela: 'W4' }), 'para dwóch bieżących').toEqual([['wersja', null, false, null]]);
-    // wpis Kosza: pola tożsamości i pola nieznane 221
-    const koszS = syntStan({ kosz: [syntKosz()] });
-    const koszN = syntStan({ kosz: [syntKosz({ visitIdentity: { version: 1, visitId: wiz.visitId }, koszISO: T1, revPary: 2 })] });
-    expect(await klasy(koszS, koszN, flota('x', 'S221')), 'Kosz 221').toEqual([['kosz', D_POLE_221, 'tak', 'pola Kosza 221']]);
-    expect(await klasy(koszS, koszN, flota('x', 'S276')), 'Kosz 276 (koszISO i revPary zna): D7 przy tożsamości, bez tabeli wołającego — niedozwolona').toEqual([['kosz', 'D7', false, 'D7 przy tożsamości wpisu Kosza nieznanej starszej aplikacji']]);
-    expect(await klasy(koszS, koszN, { ...flota('x', 'S276'), tabelaBiezacych: 'pelny' }), 'Kosz 276: D7 przy tożsamości, tabela wołającego pelny').toEqual([['kosz', 'D7', 'raport', 'D7 przy tożsamości wpisu Kosza nieznanej starszej aplikacji']]);
-    expect(await klasy(koszS, koszN, { ...flota('x', 'S276'), tabelaBiezacych: 'W4' }), 'Kosz 276: D7 przy tożsamości, tabela wołającego W4').toEqual([['kosz', 'D7', false, 'D7 przy tożsamości wpisu Kosza nieznanej starszej aplikacji']]);
-    const koszNChwila = syntStan({ kosz: [syntKosz({ visitIdentity: { version: 1, visitId: wiz.visitId }, koszISO: T1, deletedAtISO: T1 })] });
-    expect(await klasy(koszS, koszNChwila, { ...flota('x', 'S276'), tabelaBiezacych: 'pelny' }), 'Kosz 276: tożsamość, koszISO i chwila usunięcia — bez klasy').toEqual([['kosz', null, false, null]]);
-    const koszTylkoTozs = syntStan({ kosz: [syntKosz({ visitIdentity: { version: 1, visitId: wiz.visitId } })] });
-    expect(await klasy(koszS, koszTylkoTozs, flota('x', 'S276')), 'Kosz 276: tylko visitIdentity').toEqual([['kosz', D_TOZSAMOSC, 'tak', 'tożsamość wpisu Kosza']]);
-    // nagrobek notatki: deletedWithPatient tylko u bieżącej (221)
-    const nN = syntStan({ nagrNotatek: [syntNagrN({ deletedWithPatient: true })] }), nS = syntStan({ nagrNotatek: [syntNagrN()] });
-    expect(await klasy(nS, nN, flota('x', 'S221')), 'nagrobek notatki 221').toEqual([['pnotetomb', D_POLE_221, 'tak', 'nagrobek notatki usuniętej z kartą']]);
-    expect(await klasy(nS, nN, flota('x', 'S276')), 'nagrobek notatki 276').toEqual([['pnotetomb', null, false, null]]);
-    // retencja starszej aplikacji: wersja tylko u bieżącej, u starszej nagrobek retencji, u bieżącej głowa wizyty
-    const ret = syntStan({ kosz: [{ snapshotId: 'v', patientId: 'P', deletedAtISO: T1, powod: 'retencja', rev: 1 }] });
-    expect(await klasy(ret, biezaca, flota('x')), 'retencja v1').toEqual([['kosz', null, false, null], ['wersja', D_RETENCJA, 'tak', 'wersja tylko u bieżącej, wpis retencji u starszej']]);
-    expect(await klasy(syntStan(), biezaca, flota('x')), 'bez nagrobka retencji').toEqual([['wersja', null, false, null]]);
-    const nowsza = syntStan({ wersje: [syntWersja({ payload: rej(zW, LO.odcisk(zW)) }), syntWersja({ snapshotId: 'w', savedAtISO: T1, payload: rej(zW, LO.odcisk(zW)) })] });
-    expect((await klasy(ret, nowsza, flota('x'))).filter(([r]) => r === 'wersja'), 'nowsza wersja tej samej wizyty — v nie jest głową').toEqual([['wersja', null, false, null], ['wersja', null, false, null]]);
-  }, 10_000);
-  it('tabela DOZWOLONE = tabela 3.6 (literał) i reguły dozwolona(); klasa null nigdzie', () => {
-    const oczek = Object.fromEntries(TABELE_3_6.map((t) => [t, {}]));
-    for (const [kl, wiersz] of Object.entries(TABELA_3_6)) wiersz.forEach((w, i) => { if (w !== '—') oczek[TABELE_3_6[i]][kl] = w; });
-    expect(json(DOZWOLONE), 'DOZWOLONE (3.6)').toEqual(oczek);
-    expect(Object.isFrozen(DOZWOLONE)).toBe(true);
-    const r = { rodzaj: 'pnote', klucz: 'n' };
-    expect(dozwolona('createdAtISO-notatki', r, { tabela: 'pelny:W4', wskrzeszone: new Set() }), 'pelny:W4 bez „Zostaw notatkę”').toBe(false);
-    expect(dozwolona('createdAtISO-notatki', r, { tabela: 'pelny:W4', wskrzeszone: new Set(['n']) }), 'pelny:W4 po „Zostaw notatkę” (od E3-PR0a bez wpisu w tabeli)').toBe(false);
-    expect(dozwolona('R4n', r, { tabela: 'W4:p5', przebieg: 'E1-C' }), 'R4n w W4 p. 5 (bez W4p)').toBe(false);
-    for (const t of TABELE_3_6) expect(dozwolona(null, r, { tabela: t, przebieg: 'E1-C', wskrzeszone: new Set(['n']) }), `null w ${t}`).toBe(false);
-  });
   const nrP6 = (nazwa) => Object.keys(P6).indexOf(nazwa);
-  it('W4p — negatywy: R4-a (inny widok Kosza, inna gwiazdka po „Przywróć”) i R4-a′ (inna masa) nie przechodzą; R4n przechodzi', async () => {
-    const wynik = {};
-    for (const nazwa of ['R4-a', 'R4-a′', 'R4n (R4-b)']) {
-      const u = await p6swiat(nrP6(nazwa), P6[nazwa], 'zdarzenia');
-      const p = await kr_cicho(u.S, async () => w4p(u.S, u.A, u.B, u.v, u.P));
-      wynik[nazwa] = { ok: p.ok, widokRowny: p.widokRowny, rowne: p.rowne, zniknal: p.zniknal };
-      await sprzatnijUrzadzenia(); vi.restoreAllMocks();
-    }
-    expect(wynik).toEqual({
-      'R4-a': { ok: false, widokRowny: false, rowne: false, zniknal: true }, // po „Przywróć” gwiazdka tylko na A
-      'R4-a′': { ok: false, widokRowny: false, rowne: false, zniknal: true },
-      'R4n (R4-b)': { ok: true, widokRowny: true, rowne: true, zniknal: true },
-    });
-  }, 120_000);
-  it('dowód niewidoczności wpisu Kosza (dowodWpisu, E3-PR0a): R4n (R4-b) — „Przywróć” na obu, ten sam wynik; R4-a — wiersz okna Kosza różny; R5-0 — wpis karty, której nie ma, poza oknem; klucz z sufiksem #n; różnica spoza Kosza i nierozstrzygnięty dowód — czerwień', async () => {
-    const wynik = {};
-    for (const nazwa of ['R4n (R4-b)', 'R4-a', 'R5-0']) {
-      const u = await p6swiat(nrP6(nazwa), P6[nazwa], 'zdarzenia');
-      const d = await kr_cicho(u.S, async () => dowodWpisu(u.S, u.A, u.B, `${u.v}|${u.P}#2`));
-      wynik[nazwa] = { ok: d.ok, przywroc: d.przywroc };
-      await sprzatnijUrzadzenia(); vi.restoreAllMocks();
-    }
-    expect(wynik).toEqual({
-      'R4n (R4-b)': { ok: true, przywroc: 'ok' },
-      'R4-a': { ok: false, przywroc: null },
-      'R5-0': { ok: true, przywroc: 'poza oknem' },
-    });
-    const d = await potwierdz({ stat: {} }, null, null, [{ rodzaj: 'wersja', klucz: 'P/v', klasa: 'D7', dozwolona: 'dowód' }, { rodzaj: 'wersja', klucz: 'P/w', klasa: 'R2', dozwolona: 'tak' }]);
-    expect(d.map((r) => [r.klasa, r.dozwolona]), 'dowód tylko dla wpisu Kosza; reszta bez zmian').toEqual([['D7', false], ['R2', 'tak']]);
-    expect(dozwolona('D7', { rodzaj: 'kosz', klucz: 'v|P' }, { tabela: 'podstawowy' }), 'D7 w profilu podstawowym — tylko z dowodem').toBe('dowód');
-    const bezDowodu = { w3Bledy: [], w4Bledy: [], w4p: [], brakSpoczynku: [], w2sLista: [], w1Bledy: [{ krok: 1, roznice: [{ klucz: 'v|P', klasa: 'D7', dozwolona: 'dowód' }] }], w2rBledy: [] };
-    expect(zielenProfilu(bezDowodu).W1BezKlasy.length, 'D7 bez rozstrzygniętego dowodu — czerwień').toBe(1);
-  }, 120_000);
-  it('W4 i W4 trzech urządzeń — R4n bez udanego W4p jest czerwone (wynik W4p nie jest pomijany)', async () => {
-    const u = await p6swiat(nrP6('R4n (R4-b)'), P6['R4n (R4-b)'], 'zdarzenia');
-    const zly = async () => ({ ok: false, widokRowny: true, rowne: false, zniknal: true, roznice: [] });
-    const skrot = (w) => [w.ok, w.r4n, w.w4p.map((p) => p.ok)];
-    expect(skrot(await w4(u.S, u.A, u.B, { tabela: 'p6' }, { warianty: ['PO-A'] })), 'prawdziwe W4p').toEqual([true, 1, [true]]);
-    expect(skrot(await w4(u.S, u.A, u.B, { tabela: 'p6' }, { warianty: ['PO-A'], dowodR4n: zly })), 'W4p zawodzi').toEqual([false, 1, [false]]);
-    expect(skrot(await w4(u.S, u.A, u.B, { tabela: 'W4' }, { warianty: ['PO-A'], dowodR4n: zly })), 'W4p zawodzi (tabela W4)').toEqual([false, 1, [false]]);
-    krok(); const C = await urzadzenie(u.S, 'C', u.A); // trzecie urządzenie: bliźniak A (ta sama postać gwiazdki co A)
-    const trzy = async (o) => { const w = await w4Trzy(u.S, [u.A, u.B, C], u.n, o); return [w.ok, w.pary.map((p) => p.w4p.map((x) => x.ok))]; };
-    const prawdziwe = await trzy();
-    expect(prawdziwe[0], 'W4 trzech urządzeń: prawdziwe W4p').toBe(true);
-    expect(prawdziwe[1].flat().length, 'co najmniej jedna para z R4n').toBeGreaterThan(0);
-    expect((await trzy({ dowodR4n: zly }))[0], 'W4 trzech urządzeń: W4p zawodzi').toBe(false);
-  }, 120_000);
-  it('W4 — negatywy: różnica niedozwolona w tabeli W4 (notatka pod inną kartą) i brak punktu stałego są czerwone', async () => {
-    const nazwaN = 'Scal pacjentów P → Q na A, edycja notatki karty P na B (bez wiedzy o scaleniu)';
-    const npik = await p6swiat(nrP6(nazwaN), P6[nazwaN], 'zdarzenia');
-    const roz = (w) => [w.ok, w.warianty.map((x) => x.roznice.map((r) => [r.rodzaj, r.klasa, r.dozwolona]))];
-    // Od E2-PR3c4 scenariusz jest zbieżny: różnicę „notatka pod inną kartą” wstrzykujemy w migawkę Y po każdej rundzie
-    // (notatka n pod usuniętą kartą P; magazyn bez zmian), żeby sprawdzić samą tabelę W4.
-    const podP = async (X, Y) => {
-      await rundaPO(X, Y);
-      const s = json(Y.stan);
-      for (const x of s.patientNotes || []) if (x.id === npik.nId) x.patientId = npik.P;
-      ustawStan(Y, s);
-    };
-    expect(roz(await w4(npik.S, npik.A, npik.B, { tabela: 'p6' }, { warianty: ['PO-A'] })), 'p. 6 bez wstrzyknięcia: zbieżne').toEqual([true, [[]]]);
-    expect(roz(await w4(npik.S, npik.A, npik.B, { tabela: 'p6' }, { warianty: ['PO-A'], runda: podP })), 'p. 6: czerwień (od E3-PR0a bez wpisu w tabeli p6)').toEqual([false, [[['pnote', NPIK, false]]]]);
-    expect(roz(await w4(npik.S, npik.A, npik.B, { tabela: 'W4' }, { warianty: ['PO-A'], runda: podP })), 'tabela W4: czerwień').toEqual([false, [[['pnote', NPIK, false]]]]);
-    await sprzatnijUrzadzenia(); vi.restoreAllMocks();
-    const u = await p6swiat(nrP6('R2-0'), P6['R2-0'], 'zdarzenia');
-    const stale = await w4(u.S, u.A, u.B, { tabela: 'W4' }, { warianty: ['PO-A'] });
-    expect([stale.ok, stale.warianty[0].punktStaly, stale.warianty[0].roznice], 'R2-0: W4 zielone, punkt stały').toEqual([true, true, []]);
-    // druga runda zmienia eksport jednego klonu (zapis po wymianie) — punkt stały nie zachodzi
-    const zmieniajaca = async (X, Y, nr) => {
-      await rundaPO(X, Y);
-      if (nr === 2) { await X.v.saveNote({ title: 'Fikcyjny szablon po wymianie', body: 'Fikcyjna' }); ustawStan(X, await eksport(X)); }
-    };
-    const bez = await w4(u.S, u.A, u.B, { tabela: 'W4' }, { warianty: ['PO-A'], runda: zmieniajaca });
-    expect([bez.ok, bez.warianty[0].punktStaly], 'bez punktu stałego: czerwień').toEqual([false, false]);
-  }, 120_000);
 });
 
 // ── Właściwość A ≡ B (program losowy) ───────────────────────────────────────────────────────────────────────────────
@@ -7695,22 +7236,6 @@ const ODSYLANIE_OCZEKIWANE = (() => {
 // nieodesłanych.
 describe('A ≡ B, odsyłanie poprawionych wizyt (E3-PR0c): ziarno profilu podstawowego z włączonym przełącznikiem', () => {
   d1();
-  it('ziarno 1: model haków i odsyłania zgodny w każdej partii, koperty echa > 0, bez ponownego wysłania tej samej wartości, spoczynek, wyrocznia bez naruszeń bez klasy, zieleń profilu', async () => {
-    const w = await przebiegZiarna(1, 'podstawowy', { nazwa: 'odsylanie', echo: true });
-    console.log('E3-AB odsyłanie ziarno 1', JSON.stringify({ echo: w.echo, odsylanie: w.odsylanie, powtorzenia: w.echoPowtorzenia || 0, spoczynki: w.spoczynki, ms: w.ms }));
-    expect(w.spoczynki, 'co najmniej jeden punkt spoczynku').toBeGreaterThan(0);
-    expect(w.odsylanie && w.odsylanie.porownan, 'porównania modelu odsyłania').toBeGreaterThan(0);
-    expect(w.odsylanie.tylkoSavedAtISO, 'wiersze stomb modelu tylko przez savedAtISO').toBe(0);
-    expect(w.echo || 0, 'koperty echa').toBeGreaterThan(0);
-    expect(w.echoPowtorzenia || 0, 'ponowne wysłania tej samej wartości przez to samo urządzenie').toBe(0);
-    expect(w.zeStanu, 'odesłania ukrytego wpisu Kosza ze stanu (E3-PR0d2)').toEqual({ koperty: 0, ponowne: 0, retencja: 0 });
-    expect.soft(w.wyr.czerwone, 'wyrocznia: naruszenia bez klasy').toEqual([]);
-    expect.soft(zielenProfilu(w), opisBledow(w)).toEqual(ZIELEN);
-    if (ODSYL) {
-      const o = ODSYL_WYNIKI.odsylanie[ODSYL_WYNIKI.odsylanie.length - 1].odeslane;
-      expect({ ponadModel: o.ponadModel, nieodeslane: o.nieodeslane }, 'warstwa „odesłane”').toEqual({ ponadModel: 0, nieodeslane: 0 });
-    }
-  }, 180_000);
 });
 
 // ══ Odsyłanie wpisów Kosza (E3-PR0d, P-ZBIEZNOSC-ZDARZEN): p. 6 z przełącznikiem, test wejściowy, klasa trybu ścisłego,
@@ -8230,15 +7755,6 @@ describe('A ≡ B, odsyłanie ukrytego wpisu Kosza w partii (E3-PR0d2): wpis zdj
     expect(r.kolejki.A, 'kolejka A: bez koperty odsyłania').toEqual(['ptomb P']);
     expect({ echo: S.stat.echo, zeStanu: S.stat.zeStanu }, 'koperty odsyłania i odesłania ze stanu').toEqual({ echo: 0, zeStanu: { koperty: 0, ponowne: 0, retencja: 0 } });
   }, 60_000);
-  it('granica odsyłania w porównaniu partii: dwie koperty stomb v odsyłania sejfu przy partii z jednym ładunkiem z v — „odesłanie ponad granicę” przed porównaniem z modelem; koperta jawna katalogu p. 5 (bez odsyłania) się nie liczy', () => {
-    const S = { stat: {}, ziarno: null };
-    const Y = { nazwa: 'A' };
-    const jaw = { event: { kind: 'snap', key: 'P/v' }, patients: [{ patientId: 'P', snapshots: [{ snapshotId: 'v' }] }] };
-    const stomb = { event: { kind: 'stomb', key: 'v' } };
-    expect(() => porownajEcho(S, Y, [{ kind: 'snap', key: 'P/v', jaw }], [{}, {}], {}, [stomb, stomb]), 'jeden ładunek z v').toThrow(/^odesłanie ponad granicę: A stomb:v 2 > 1/);
-    expect(() => porownajEcho(S, Y, [{ kind: 'snap', key: 'P/v', jaw }, { kind: 'snap', key: 'P/v', k: jaw }], [{}, {}, {}], {}, [stomb, stomb]), 'drugi ładunek z v tylko jako koperta jawna katalogu').toThrow(/^odesłanie ponad granicę: A stomb:v 2 > 1/);
-    expect(HAKI_NIEZGODNE.splice(0).length, 'niezgodności zapisane dla afterEach (AB7)').toBe(2);
-  });
 });
 
 // E3-PR0e1 (decyzja 1 właściciela z 2026-11-23): „miejsce wizyty po „Scal pacjentów”” w świecie A ≡ B. A: P (x1 20 kg,

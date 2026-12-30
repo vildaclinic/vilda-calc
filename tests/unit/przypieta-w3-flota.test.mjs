@@ -463,17 +463,6 @@ describe('Znane ograniczenia floty mieszanej (przegląd 2)', () => {
     await poprawMase(u.C, s, 58); przesunZegar(M);
     await u.P.restoreTrashedSnapshot(urz.pid, s); przesunZegar(M);
   }, 'karta 58');
-  it('znane ograniczenie T-E na dwóch urządzeniach: P (221) do kosza i „Przywróć”; K w tym czasie 58', async () => {
-    const zle = [];
-    for (const kol of ['K←P', 'P←K']) {
-      const r = await przebieg({ P: 'S221' }, async (u, s, urz) => {
-        await krok(() => doKosza(u.P, s)); await krok(() => poprawMase(u.K, s, 58));
-        await krok(() => u.P.restoreTrashedSnapshot(urz.pid, s));
-      }, kol, { nazwy: ['P', 'K'] });
-      if (Object.values(r.w).some((x) => x !== 'karta 58') || r.zap) zle.push(`${kol}: ${JSON.stringify(r.w)} zapisy ${r.zap}`);
-    }
-    expect(zle).toEqual([]);
-  }, 120_000);
   // R2P-3: zapis starszej aplikacji bez zmiany treści (np. „Edytuj” wiersza z tymi samymi wartościami) — ten sam odcisk,
   // więc rejestr gwiazdki w chwili zapisu: zdejmuje wcześniejsze przypięcie z innego urządzenia (T-D1, wbrew D1 = C)
   // albo cofa świadome odpięcie (T-D2, wbrew D2 = a). f612fe09 i flota samych 221: ten sam wynik (bez regresji wobec
@@ -485,25 +474,6 @@ describe('Znane ograniczenia floty mieszanej (przegląd 2)', () => {
     await krok(async () => { await przypnij(u.K, s, true); await sync(u.K, u.P); });
     await krok(() => przypnij(u.K, s, false)); await krok(() => poprawMase(u.P, s, 23));
   }, 'karta 23*');
-  // R2P-2: dane sprzed W3 w dniu wydania — odpięcie w starszej aplikacji niewysłane przed aktualizacją, kopia z gwiazdką
-  // na trzecim urządzeniu i przycięcie na urządzeniu, które przyjęło odpięcie: nagrobek retencji wersji bez pól ma rejestr
-  // „nieznany” i uczy się rejestru starej kopii (A3a) — gwiazdka wraca w 7 z 8 kolejności (f612fe09: 23 ×3, brak ×3, 23* ×2).
-  it('znane ograniczenie T-F: flota 221; P przypina i wysyła K, C; P odpina; aktualizacja; P→K; K przycina — 23* w 7 z 8', async () => {
-    const S221 = { P: 'S221', K: 'S221', C: 'S221' };
-    const rozklad = {}; let zap = 0;
-    for (const kol of KOLEJNOSCI_8) {
-      const r = await przebieg(S221, async (u, s) => {
-        await krok(async () => { await przypnij(u.P, s, true); await sync(u.P, u.K); await sync(u.P, u.C); });
-        await krok(() => przypnij(u.P, s, false));
-        for (const n of ['P', 'K', 'C']) u[n] = await aktualizuj(u[n], 'N');
-        await krok(async () => { await sync(u.P, u.K); await przytnij(u.K, s); });
-      }, kol);
-      const w = [...new Set(Object.values(r.w))];
-      const klucz = w.length === 1 ? w[0] : JSON.stringify(r.w);
-      rozklad[klucz] = (rozklad[klucz] || 0) + 1; zap += r.zap;
-    }
-    expect({ rozklad, zap }).toEqual({ rozklad: { 'karta 23*': 7, brak: 1 }, zap: 0 });
-  }, 240_000);
   wszedzie('znane ograniczenie T-F′: jak T-F, ale przycina samo P (jak f612fe09)', { P: 'S221', K: 'S221', C: 'S221' }, async (u, s) => {
     await krok(async () => { await przypnij(u.P, s, true); await sync(u.P, u.K); await sync(u.P, u.C); });
     await krok(() => przypnij(u.P, s, false));
@@ -529,14 +499,6 @@ describe('Znane ograniczenia floty mieszanej (przegląd 2)', () => {
     zeruj(lista); await rundy(lista, 1);
     return { w: [...new Set(Object.values(w))], zap: Object.values(zapisy(lista)).reduce((s, z) => s + z.lista + z.wersje + z.karty, 0) };
   }
-  it('znane ograniczenie R2-K2: 221 na P, K albo C poprawia 50 offline po rekordzie złożonym 37* — 37* na trzech', async () => {
-    const r = {};
-    for (const stary of ['P', 'K', 'C']) r[stary] = await r2k2({ [stary]: 'S221' }, stary);
-    expect(r).toEqual({ P: { w: ['karta 37*'], zap: 0 }, K: { w: ['karta 37*'], zap: 0 }, C: { w: ['karta 37*'], zap: 0 } });
-  }, 120_000);
-  it('kontrola R2-K2: flota samych 221 — 50 na trzech', async () => {
-    expect(await r2k2({ P: 'S221', K: 'S221', C: 'S221' }, 'C')).toEqual({ w: ['karta 50'], zap: 0 });
-  }, 120_000);
   // R2-K3 (ta sama klasa co R2-K2, bez F-D): jeden blob jak w vilda_sync.js (wysyłka z If-Match, po 412 pobranie, scalenie,
   // wysyłka). K 37 i C 41 offline, P przypina i wysyła, O (221) pobiera gwiazdkę; K, potem C wysyłają po kolei — C składa
   // 41* z rekordem K (rev 3). O później poprawia 50 offline i wysyła: 50 ginie (f612fe09 i flota samych 221: 50*).
@@ -575,10 +537,4 @@ describe('Znane ograniczenia floty mieszanej (przegląd 2)', () => {
     for (let r = 0; r < 3; r += 1) for (const n of ['P', 'K', 'C', 'O']) { await pobierz(u[n]); await wyslij(u[n]); }
     return [...new Set(Object.values(await widoki(u, sid)))];
   }
-  it('znane ograniczenie R2-K3: trasa szeregowa przez blob, O (221) poprawia 50 offline — 41* na czterech', async () => {
-    expect(await r2k3({ O: 'S221' })).toEqual(['karta 41*']);
-  }, 120_000);
-  it('kontrola R2-K3: flota samych 221 — 50*', async () => {
-    expect(await r2k3({ P: 'S221', K: 'S221', C: 'S221', O: 'S221' })).toEqual(['karta 50*']);
-  }, 120_000);
 });

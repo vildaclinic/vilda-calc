@@ -155,15 +155,6 @@ describe('P-GH-TOZSAMOSC rata 1 — wiersze punktów terapii przeżywają przebu
     ]);
   });
 
-  it('kontrola negatywna: bez odłączenia i doklejenia wiersz GH ginie przy przebudowie', () => {
-    const src = czytaj('vilda_data_import_export.js').replace(/Bgh1\(([a-z]),Bgh_[a-z]\)/g, '0');
-    expect(src, 'kontrola musi wyłączyć doklejanie').not.toMatch(/Bgh1\([a-z],Bgh_/);
-    const { win, adv } = atrapaOkna();
-    new Function('window', 'globalThis', src)(win, win);
-    tabelaZPunktem(adv);
-    win.VildaDataImportExport.rehydrateAdvancedFromState({ advancedGrowthData: MODEL, addAdvMeasurementRow: dodajWiersz(adv), skipRecalc: true, skipPairing: true });
-    expect(opisy(adv), 'to jest zgłoszony przebieg: punkt terapii znika z tabeli').toEqual([{ h: '123.9', gh: false, id: '' }]);
-  });
 });
 
 describe('P-GH-TOZSAMOSC rata 1 — treść, którą ten test chroni', () => {

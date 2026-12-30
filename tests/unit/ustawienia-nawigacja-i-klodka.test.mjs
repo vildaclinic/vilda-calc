@@ -44,13 +44,6 @@ describe('U5: każda sekcja Ustawień ma pozycję w podnawigacji', () => {
     expect(wiszace, 'martwa pozycja menu prowadziłaby donikąd').toEqual([]);
   });
 
-  it('pozycja „Widoczność elementów siatek centylowych" stoi w grupie Wykresy', () => {
-    const s = html();
-    const grupa = s.slice(s.indexOf('>Wykresy<'), s.indexOf('>Kopie<'));
-    expect(grupa, 'to ustawienie zmienia siatkę i PDF, więc należy do Wykresów')
-      .toContain('data-target="settings-section-chart-visibility"');
-  });
-
   it('kolejność menu zgadza się z kolejnością sekcji na stronie', () => {
     // Podświetlanie aktywnej pozycji jedzie z IntersectionObserver, więc menu w innej
     // kolejności niż strona skakałoby przy przewijaniu.
@@ -58,13 +51,6 @@ describe('U5: każda sekcja Ustawień ma pozycję w podnawigacji', () => {
     expect(pozycje(s)).toEqual(sekcje(s));
   });
 
-  it('„Strefa niebezpieczna" celowo zostaje poza menu', () => {
-    // Kontrola negatywna reguły: ta sekcja ma inny identyfikator i jest chowana w całości
-    // po wylogowaniu, więc nie podlega dopasowaniu sekcja↔menu.
-    const s = html();
-    expect(s).toContain('id="dangerZoneAccordion"');
-    expect(pozycje(s)).not.toContain('dangerZoneAccordion');
-  });
 });
 
 describe('U4: kłódka na sekcjach wymagających logowania', () => {

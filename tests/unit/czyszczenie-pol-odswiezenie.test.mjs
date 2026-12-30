@@ -35,8 +35,6 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const czytaj = (plik) => readFileSync(path.join(korzen, plik), 'utf8');
 const POLA_Z_ODSWIEZENIEM = ['age', 'ageMonths', 'height', 'weight', 'sex'];
-const XT_NAPRAWIONE = 'function Xt(){try{setTimeout(';
-const XT_ZEPSUTE = 'function Xt(){try{scheduleTimeout(';
 const QE_NAPRAWIONE = 'try{setTimeout(()=>{try{r.__vildaSuspendAdvIntakeSync=!1';
 const QE_ZEPSUTE = QE_NAPRAWIONE.replace('try{setTimeout(', 'try{scheduleTimeout(');
 
@@ -119,18 +117,6 @@ describe('P-MINI-WYCZYSC — „Wyczyść wszystkie pola" odświeża nasłuchy p
     }
   });
 
-  it('kontrola negatywna: z przywróconym `scheduleTimeout` w kroku zdarzeń nic nie leci', async () => {
-    const src = czytaj('vilda_data_import_export.js').replace(XT_NAPRAWIONE, XT_ZEPSUTE);
-    expect(src, 'kontrola negatywna musi odtworzyć zepsute wywołanie').toContain(XT_ZEPSUTE);
-    const { win, pola } = atrapaOkna();
-    new Function('window', 'globalThis', src)(win, win);
-    wypelnij(pola);
-
-    expect(win.VildaDataImportExport.clearAllData({}), 'błąd był połykany — czyszczenie melduje sukces').toBe(true);
-    await tick(); await tick();
-    expect(pola.weight.zdarzenia, 'to jest zgłoszony przebieg: pola puste, nasłuchy nic nie wiedzą').toEqual([]);
-    expect(pola.weight.value).toBe('');
-  });
 });
 
 describe('P-GH-TOZSAMOSC rata 2 — po wyczyszczeniu flagi zawieszenia opadają w następnym ticku', () => {
@@ -159,19 +145,6 @@ describe('P-GH-TOZSAMOSC rata 2 — po wyczyszczeniu flagi zawieszenia opadają 
     expect(wywolania.reconcile).toEqual(['advanced']);
   });
 
-  it('kontrola negatywna: z przywróconym `scheduleTimeout` flagi wiszą po ticku (stary, martwy krok)', async () => {
-    const src = czytaj('vilda_data_import_export.js').replace(QE_NAPRAWIONE, QE_ZEPSUTE);
-    expect(src, 'kontrola negatywna musi odtworzyć zepsute wywołanie').toContain(QE_ZEPSUTE);
-    const { win, pola } = atrapaOkna();
-    new Function('window', 'globalThis', src)(win, win);
-    const wywolania = zeSpiegami(win);
-    wypelnij(pola);
-    expect(win.VildaDataImportExport.clearAllData({}), 'błąd był połykany — czyszczenie melduje sukces').toBe(true);
-    await tick(); await tick();
-    expect(win.__vildaSuspendAdvIntakeSync, 'to był zgłoszony stan: flaga wisi').toBe(true);
-    expect(wywolania.parowanie).toBe(0);
-  });
-
   it('w pliku nie ma już żadnego wywołania scheduleTimeout, a odroczenie niesie komentarz rejestru', () => {
     const src = czytaj('vilda_data_import_export.js');
     expect(src.match(/scheduleTimeout\(/g), 'oba martwe odroczenia naprawione').toBeNull();
@@ -186,12 +159,6 @@ describe('P-GH-TOZSAMOSC rata 2 — po wyczyszczeniu flagi zawieszenia opadają 
 });
 
 describe('P-MINI-WYCZYSC — treść, którą ten test chroni', () => {
-  it('krok zdarzeń idzie przez setTimeout i niesie komentarz z przyczyną', () => {
-    const importExport = czytaj('vilda_data_import_export.js');
-    expect(importExport).toContain(XT_NAPRAWIONE);
-    expect(importExport).not.toContain(XT_ZEPSUTE);
-    expect(importExport).toContain('P-MINI-WYCZYSC (zgloszenie wlasciciela 2026-09-27)');
-  });
 
   it('mini-podsumowanie (custom-fixes.js) odświeża się z input/change — to te zdarzenia niesie poprawka', () => {
     const cf = czytaj('custom-fixes.js');

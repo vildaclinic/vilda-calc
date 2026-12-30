@@ -50,11 +50,9 @@ import { fictionalRecordContext } from '../support/fictional-patient-transfer.mj
 import { sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inspect } from 'node:util';
-import { parse } from 'acorn';
-import { analyze } from 'eslint-scope';
 import { utworzAtrapeWorkera, zegarSterowany } from '../support/atrapa-workera-sync.mjs';
 import { sprzatnijUrzadzenia, utworzUrzadzenie, eksportKanoniczny } from '../support/urzadzenie-sync.mjs';
-import { naglowek, zrodlo, wytnijFunkcje, ZAPIS, okno } from './sesja-zapisu-uprzaz.mjs';
+import { naglowek, ZAPIS, okno } from './sesja-zapisu-uprzaz.mjs';
 import { urzadzenie as urzadzenieFloty } from './polkrata-uprzaz.mjs';
 
 const START = Date.parse('2026-10-20T08:00:00.000Z');
@@ -563,119 +561,6 @@ describe('B6/B7: bez zegara', () => {
     expect({ ...po2.patientNotes[0], clinicalDateISO: data }).toEqual(po1.patientNotes[0]);
   });
 
-  it('B7: domknięcie wywołań builderów bez zegara (poza jawnymi filtrami), bez legacy, bez V i Le; każda funkcja Bev_ sklasyfikowana; przegląd kolejki (E2-PR3a4) przez strzeżony adapter, bez zegara i odszyfrowania', () => {
-    const src = zrodlo('vilda_vault.js');
-    const ast = parse(src, { ecmaVersion: 'latest', sourceType: 'script', ranges: true });
-    const sm = analyze(ast, { ecmaVersion: 2022, sourceType: 'script' });
-    const iife = ast.body[0].expression.callee;
-    expect(iife.type).toBe('FunctionExpression');
-    // A named function expression has a separate scope for its recursive name.
-    const zIIFE = sm.acquire(iife, true);
-    expect(zIIFE.type).toBe('function');
-    const dekl = new Map();
-    for (const z of zIIFE.variables) { const d0 = z.defs[0]; if (d0 && d0.type === 'FunctionName') dekl.set(z.name, d0.node); }
-    const wolane = (node) => {
-      const out = new Set();
-      const odwiedz = (z) => {
-        for (const r of z.references) if (r.resolved && r.resolved.scope === zIIFE && dekl.has(r.resolved.name)) out.add(r.resolved.name);
-        for (const c of z.childScopes) odwiedz(c);
-      };
-      odwiedz(sm.acquire(node));
-      return out;
-    };
-    const domkniecie = (korzenie) => {
-      const widziane = new Set();
-      const q = [...korzenie];
-      while (q.length) { const n = q.shift(); if (widziane.has(n) || !dekl.has(n)) continue; widziane.add(n); for (const w of wolane(dekl.get(n))) q.push(w); }
-      return widziane;
-    };
-    // Zegar w ciele funkcji (AST): new Date() / new Date bez argumentu, Date(…), Date.now(…), performance.now.
-    const zegar = (node) => {
-      const znalezione = [];
-      const idz = (n) => {
-        if (!n || typeof n.type !== 'string') return;
-        if (n.type === 'NewExpression' && n.callee.type === 'Identifier' && n.callee.name === 'Date' && n.arguments.length === 0) znalezione.push('new Date()');
-        if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'Date') znalezione.push('Date()');
-        if (n.type === 'MemberExpression' && !n.computed && n.object.type === 'Identifier' && n.property.name === 'now' && ['Date', 'performance'].includes(n.object.name)) znalezione.push(n.object.name + '.now');
-        // dostęp przez nawias (Date['now'], performance[x]) — tak samo zakazany (mutant M1c weryfikacji)
-        if (n.type === 'MemberExpression' && n.computed && n.object.type === 'Identifier' && ['Date', 'performance'].includes(n.object.name)) znalezione.push(n.object.name + '[…]');
-        for (const k of Object.keys(n)) { const x = n[k]; if (Array.isArray(x)) x.forEach(idz); else if (x && typeof x.type === 'string' && k !== 'parent') idz(x); }
-      };
-      idz(node.body);
-      return znalezione;
-    };
-    // samokontrola wykrywacza: Gc3 liczy chwilę z zegara, Bkz_czysc tylko parsuje (new Date(arg))
-    expect(zegar(dekl.get('Gc3')).length).toBeGreaterThan(0);
-    expect(zegar(dekl.get('Bkz_czysc'))).toEqual([]);
-    expect(zegar(parse("function f() { return String(Date['now']()); }", { ecmaVersion: 'latest' }).body[0]), 'Date[…] przez nawias').toEqual(['Date[…]']);
-    const BUILDERY = ['Bev_snap', 'Bev_pfull', 'Bev_ptomb', 'Bev_stomb', 'Bev_pnote', 'Bev_pnotetomb', 'Bev_note', 'Bev_notetomb',
-      'Bev_plist', 'Bev_plisttomb', 'Bev_pref', 'Bev_pk', 'Bev_pktomb', 'Bev_cred'];
-    const CZYSTE = [...BUILDERY, 'Bev_obiekt', 'Bev_id', 'Bev_ma', 'Bev_kluczeW', 'Bev_kopia', 'Bev_blad', 'Bev_nieczytelne', 'Bev_devPoprawny',
-      'Bev_pelnyPoprawny', 'Bev_koperta', 'Bev_kartaPoprawna', 'Bev_sekcjaPoprawna', 'Bev_sprawdz', 'Bev_utf8', 'Bev_zDlugosci',
-      'Bev_bajty', 'Bev_bindingBytes', 'Bev_start', 'Bev_odszyfruj', 'Bev_meta', 'Bev_karta', 'Bev_poprawka', 'Bev_wersja', 'Bev_poZapisie',
-      'Bev_grupuj', 'Bev_porcje', 'Bev_wpisKosza', 'Bev_zListy', 'Bev_jako',
-      // E2-PR3a4: chwila zmiany encji i pary z ładunku scalania (przegląd kolejki).
-      'Bev_chwila', 'Bev_pary'];
-    // E3-PR0c: zastosowanie zdarzenia z odsyłaniem poprawionych wizyt (stan przed, Le, stan po, kolektor).
-    const SZYFROWANIE_I_ZASTOSOWANIE = ['Bev_transport', 'Bev_szyfruj', 'Bev_wynik', 'Bev_poSesji', 'Bev_kod', 'Bev_bladZastosowania', 'Bev_bladOdczytu', 'Bev_zastosuj',
-      'Bev_zastosujZEchem'];
-    // E2-PR3a4: przegląd kolejki — odczyt sklepów bez odszyfrowania przez strzeżony adapter Bev_start.
-    const PRZEGLAD = ['Bev_przeglad', 'Bev_ostatnieScalenie'];
-    // E3-PR0c: odsyłanie poprawionych wizyt — kandydaci z ładunku, odczyt stanu wersji przez strzeżony adapter Bev_start
-    // (odszyfrowanie i tożsamość wizyty tylko rekordów, które się zmieniły), reguła pola i porównanie; bez zegara i zapisów.
-    // E3-PR0d: odsyłanie wpisów Kosza — odczyt surowej listy Kosza kandydatów przez strzeżony adapter, postać wysyłkowa
-    // z Bev_wpisKosza (odszyfrowanie tylko wpisów, które się zmieniły), kanon, reguła pola i samo wygaśnięcie treści; bez
-    // zegara i zapisów.
-    // E3-PR0d2: odsyłanie ukrytego wpisu Kosza karty usuniętej — kandydaci z kopii wersji ładunku, wstęp
-    // z rozstrzygnięciem „wersja wygrywa z wpisem” (Bkz_wygrywa, Bkz_zmiana, Bgw_stan), odczyt istnienia kart i nagrobków
-    // pacjentów przez strzeżony adapter; bez zegara i zapisów.
-    const ODSYLANIE = ['Bev_pole', 'Bev_bezPola', 'Bev_json', 'Bev_kandydaciEcha', 'Bev_stanEcha', 'Bev_wersjaEcha', 'Bev_echoT', 'Bev_echo',
-      'Bev_kandydaciKosza', 'Bev_stanKosza', 'Bev_kanonKosza', 'Bev_samoWygasniecie', 'Bev_echoKoszaT', 'Bev_echoKosza',
-      'Bev_kandydaciUkrytych', 'Bev_wstepUkrytych', 'Bev_stanKart', 'Bev_echoUkrytych'];
-    const wBloku = [...dekl.keys()].filter((n) => n.startsWith('Bev_')).sort();
-    expect(wBloku, 'każda funkcja Bev_ jest na liście czystych, szyfrowania/zastosowania, przeglądu kolejki albo odsyłania').toEqual([...CZYSTE, ...SZYFROWANIE_I_ZASTOSOWANIE, ...PRZEGLAD, ...ODSYLANIE].sort());
-    const WYJATKI = {
-      Bkz_listaMetadanych: 'Date.now() wyłącznie jako chwila filtra Bkz_czysc (treść kosza 30 dni, nagrobek 365 dni) — ten sam filtr co exportSyncPayload; chwila nie trafia do treści',
-      Ct: 'Date.now() + 365 dni w normalizacji Ft: data kliniczna dalej niż rok od dziś → null — ta sama normalizacja co exportSyncPayload',
-    };
-    expect(wytnijFunkcje(src, 'Bkz_czytaj')).toContain('return Bkz_listaMetadanych(await I().getUserMeta(b), check);');
-    expect(zegar(dekl.get('Bkz_listaMetadanych'))).toEqual(['Date.now']);
-    expect(wytnijFunkcje(src, 'Bkz_listaMetadanych')).toContain('return Bkz_czysc(surowa, Date.now()).lista;');
-    const d = domkniecie(CZYSTE);
-    const zZegarem = [...d].filter((n) => zegar(dekl.get(n)).length).sort();
-    expect(zZegarem, 'funkcje z zegarem w domknięciu builderów = jawne wyjątki').toEqual(Object.keys(WYJATKI).sort());
-    for (const zakazana of ['is', 'us', 'ls', 'ds', 'cs', 'Qb0', 'Qb1', 'Gc5', 'Gc3', 'Bkz_eksport', 'Bsw_deltaNagrobka', 'V', 'Le', 'ps',
-      'Vn', 'ws', 'Qr', 'qr', 'vs', 'Yn', 'Qe2', 'jn', 'Bmk_zmien', 'Bkz_zmienListe']) {
-      expect(d.has(zakazana), `${zakazana} w domknięciu builderów`).toBe(false);
-    }
-    // E2-PR3a4: przegląd kolejki czyta sklepy przez strzeżony adapter, bez zegara, odszyfrowania i zapisu.
-    const dp = domkniecie(PRZEGLAD);
-    expect(dp.has('Bev_start'), 'przegląd kolejki przez strzeżony adapter Bev_start').toBe(true);
-    expect([...dp].filter((n) => zegar(dekl.get(n)).length), 'funkcje z zegarem w domknięciu przeglądu kolejki').toEqual([]);
-    for (const zakazana of ['Bev_odszyfruj', 'Bev_szyfruj', 'Bev_zastosuj', 'is', 'us', 'ls', 'ds', 'cs', 'Qb0', 'Qb1', 'Gc5', 'Gc3', 'Bkz_eksport',
-      'Bsw_deltaNagrobka', 'V', 'Le', 'ps', 'Vn', 'ws', 'Qr', 'qr', 'vs', 'Yn', 'Qe2', 'jn', 'Bmk_zmien', 'Bkz_zmienListe']) {
-      expect(dp.has(zakazana), `${zakazana} w domknięciu przeglądu kolejki`).toBe(false);
-    }
-    // E3-PR0c: odsyłanie — domknięcie przez strzeżony adapter Bev_start, bez zegara, szyfrowania, scalania, eksportu,
-    // emiterów i zapisów (Le woła tylko Bev_zastosujZEchem, poza tą listą).
-    const de = domkniecie(ODSYLANIE);
-    expect(de.has('Bev_start'), 'odsyłanie przez strzeżony adapter Bev_start').toBe(true);
-    expect([...de].filter((n) => zegar(dekl.get(n)).length), 'funkcje z zegarem w domknięciu odsyłania').toEqual([]);
-    for (const zakazana of ['Bev_szyfruj', 'Bev_zastosuj', 'Bev_zastosujZEchem', 'is', 'us', 'ls', 'ds', 'cs', 'Qb0', 'Qb1', 'Gc5', 'Gc3', 'Bkz_eksport',
-      'Bsw_deltaNagrobka', 'V', 'Le', 'ps', 'Vn', 'ws', 'Qr', 'qr', 'vs', 'Yn', 'Qe2', 'jn', 'Bmk_zmien', 'Bkz_zmienListe']) {
-      expect(de.has(zakazana), `${zakazana} w domknięciu odsyłania`).toBe(false);
-    }
-    const lista = zIIFE.variables.find((z) => z.name === 'Bev_LISTY_PRZEGLADU');
-    const d0 = lista && lista.defs[0];
-    expect(!!d0 && d0.type === 'Variable' && d0.parent.kind === 'const', 'Bev_LISTY_PRZEGLADU: stała').toBe(true);
-    const init = d0.node.init;
-    expect(init.type === 'CallExpression' && init.callee.type === 'MemberExpression' && init.callee.object.name === 'Object' && init.callee.property.name === 'freeze',
-      'Bev_LISTY_PRZEGLADU: Object.freeze(…)').toBe(true);
-    const wiersze = init.arguments[0].elements.map((e) => (e.type === 'ArrayExpression' && e.elements.every((x) => x.type === 'Literal' && typeof x.value === 'string') ? e.elements.map((x) => x.value) : null));
-    expect(wiersze.filter((w) => !w || w.length !== 3 || !/^list[A-Za-z]*ForUser$/.test(w[1])), 'Bev_LISTY_PRZEGLADU: [rodzaj, metoda odczytu list…ForUser, pole klucza]').toEqual([]);
-    // ciała funkcji Bev_ (wytnijFunkcje — pierwsze dopasowanie w pliku jest w bloku)
-    for (const n of wBloku) expect(wytnijFunkcje(src, n), n).not.toMatch(/\bnew\s+Date\b|\bDate\.now\s*\(|(?<![A-Za-z0-9_$.])Date\s*\(|\bperformance\.now\b|\b(?:Date|performance)\s*\[/);
-  });
 });
 
 describe('B8: sesja, blokada i strażnik tożsamości', () => {

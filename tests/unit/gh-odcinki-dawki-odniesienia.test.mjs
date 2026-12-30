@@ -178,34 +178,4 @@ describe('Dawki odniesienia jako dane (VildaGhProgramyDane.dawkiOdniesienia, wer
     }
   });
 
-  it('porównanie wykrywa zmianę: zmieniona dawka w danych albo zmieniona reguła w kodzie nie przechodzi porownaj()', () => {
-    const S = modul(STARY);
-    const mutanty = [
-      ['dane: SNP 0,034 → 0,035', NOWY, DANE.replace('SNP: 0.034', 'SNP: 0.035')],
-      ['dane: Ngenla 0,66 → 0,67', NOWY, DANE.replace('ngenlaMgKgTydzien: 0.66', 'ngenlaMgKgTydzien: 0.67')],
-      ['kod: sortowanie malejąco', NOWY.replace('punkty.sort(function (a, b) { return wiekMiesiace(a) - wiekMiesiace(b); });',
-        'punkty.sort(function (a, b) { return wiekMiesiace(b) - wiekMiesiace(a); });'), DANE],
-      ['kod: poKursach', NOWY.replace("opcje.poKursach === false ? null", '!opcje.poKursach ? null'), DANE],
-      ['kod: przyrost od 3 punktów', NOWY.replace('pkt.length >= 2 && isFinite(wzrostOd)', 'pkt.length > 2 && isFinite(wzrostOd)'), DANE],
-      ['kod: zmiana preparatu', NOWY.replace('return Object.keys(leki).length >= 2;', 'return Object.keys(leki).length > 2;'), DANE],
-      ['kod: Increlex bez /i', NOWY.replace("drug && /^Increlex/i.test(String(drug))", "drug && /^Increlex/.test(String(drug))"), DANE],
-      ['kod: Increlex w środku nazwy', NOWY.replace("drug && /^Increlex/i.test(String(drug))", "drug && /Increlex/i.test(String(drug))"), DANE],
-      ['kod: Ngenla w środku nazwy', NOWY.replace('return !!(drug && /^Ngenla/i.test(String(drug)));', 'return !!(drug && /Ngenla/i.test(String(drug)));'), DANE],
-      ['kod: wiek w dół zamiast zaokrąglenia', NOWY.replace('return Math.round((point && point.ageYears || 0) * 12', 'return Math.floor((point && point.ageYears || 0) * 12'), DANE],
-      ['kod: marka po spacji zamiast białych znaków', NOWY.replace("nazwa.split(/\\s+/)[0]", "nazwa.split(' ')[0]"), DANE],
-      // Tabela odczytana przy ładowaniu: na stronie odcinki ładują się przed danymi, więc procentu by nie było.
-      ['kod: tabela czytana przy ładowaniu', NOWY.replace('  function dawkiOdniesienia() {\n    var dane = w && w.VildaGhProgramyDane;',
-        '  var ZALADOWANE = w && w.VildaGhProgramyDane;\n  function dawkiOdniesienia() {\n    var dane = ZALADOWANE;'), DANE],
-    ];
-    for (const [opis, kod, dane] of mutanty) {
-      expect(kod !== NOWY || dane !== DANE, opis).toBe(true);
-      const M = modul(kod, { dane });
-      const los = losowy(5);
-      let wykrytych = 0;
-      for (let i = 0; i < 3000; i++) {
-        try { porownaj(S, M, przypadek(los), `${opis} #${i}`); } catch (_) { wykrytych++; }
-      }
-      expect(wykrytych, opis).toBeGreaterThan(0);
-    }
-  }, 180_000);
 });

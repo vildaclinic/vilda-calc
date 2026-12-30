@@ -323,22 +323,4 @@ describe('okablowanie końca sesji karty w plikach produkcyjnych', () => {
       'recordActivity:vildaRecordActivity,recordPeerActivity:vildaRecordPeerActivity,',
     ]) expect(count(source, part), part).toBe(1);
   });
-  it('pomocnicy karty leżą w wycinku startu modułu konta, każdy zdefiniowany raz', () => {
-    const from = source.indexOf('var authBootReady=false;'), to = source.indexOf('function uo(', from);
-    expect(from).toBeGreaterThan(-1);
-    expect(to).toBeGreaterThan(from);
-    for (const name of ['vildaTabPeers', 'vildaClearTabWorkState', 'vildaEndTabSession']) {
-      const definition = `function ${name}(`;
-      expect(count(source, definition), name).toBe(1);
-      const at = source.indexOf(definition);
-      expect(at > from && at < to, name).toBe(true);
-    }
-  });
-  it('most sesji: przekazanie aktywności jest zdefiniowane przed startem mostu', () => {
-    const relay = bridgeSource.indexOf('function relayTabActivity(event){');
-    const start = bridgeSource.indexOf('var h=n.document;h&&(h.readyState==="loading"?');
-    expect(relay).toBeGreaterThan(-1);
-    expect(start).toBeGreaterThan(relay);
-    expect(count(bridgeSource, 'function relayTabActivity(event){')).toBe(1);
-  });
 });

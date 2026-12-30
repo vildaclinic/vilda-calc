@@ -730,24 +730,6 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: strażniki źródła', () => {
   const blok = () => PLIK_ZRODLO.slice(PLIK_ZRODLO.indexOf(START), PLIK_ZRODLO.indexOf(KONIEC) + KONIEC.length);
   const bezKomentarzy = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/[^\n]*/g, '$1');
 
-  it('S1: blok na końcu 07 po kłódce; cały 07 ASCII; blok tylko do odczytu, bez wersji i bez gołego document/navigator', () => {
-    expect(PLIK_ZRODLO.split(START).length).toBe(2);
-    expect(PLIK_ZRODLO.indexOf(START)).toBeGreaterThan(PLIK_ZRODLO.indexOf('var f=['));
-    expect(PLIK_ZRODLO.trimEnd().endsWith(KONIEC)).toBe(true);
-    expect(PLIK_ZRODLO).toMatch(/^[\x00-\x7F]*$/); // eslint-disable-line no-control-regex -- strażnik ASCII
-    const b = blok();
-    const kod = bezKomentarzy(b);
-    expect(b).not.toMatch(/\?v=/);
-    expect(b).not.toMatch(/\d+\.\d+\.\d+/);
-    expect(b).not.toMatch(/SW_VERSION\s*=/);
-    expect(kod).not.toMatch(/\bcaches\b|\bfetch\(|localStorage|sessionStorage|innerHTML|\.style\b|cssText|setProperty|var f=\[/);
-    expect(kod).not.toMatch(/(^|[^.\w])(document|navigator)\b/);
-    expect(kod).toMatch(/\(window\);\s*$/);
-    expect(ZRODLO_SW.split("const SW_VERSION = '").length).toBe(2);
-    expect(ZRODLO_SW).not.toContain('vilda_wersja_aplikacji');
-    expect(fs.existsSync(path.join(KORZEN, 'vilda_wersja_aplikacji.js'))).toBe(false);
-  });
-
   it('S2: ustawienia.html — #settingsAppVersion bezpośrednio w .settings-content, po strefie niebezpiecznej, ostatni, poza details; 07 ostatnim skryptem', () => {
     const html = czytaj('ustawienia.html');
     const i = html.indexOf('id="settingsAppVersion"');

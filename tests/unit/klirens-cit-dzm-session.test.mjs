@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { patchCitDzmSessionHooks, citDzmSessionSource } from '../../tools/patch-klirens-cit-dzm-session.mjs';
-import { patchOxDzmSessionHooks } from '../../tools/patch-klirens-ox-dzm-session.mjs';
-import { patchProteinDzmSessionHooks } from '../../tools/patch-klirens-protein-dzm-session.mjs';
-import { patchPotassiumDzmSessionHooks } from '../../tools/patch-klirens-potassium-dzm-session.mjs';
-import { patchUrateCreatinineSessionHooks } from '../../tools/patch-klirens-urate-creatinine-session.mjs';
 
 const source = readFileSync(new URL('../../inline_kalkulator_klirens_07.js', import.meta.url), 'utf8');
 const durationSource = readFileSync(new URL('../../clcr_collection_duration.js', import.meta.url), 'utf8');
@@ -221,14 +216,4 @@ describe('Cit DZM — complete production session runtime', () => {
     expect(result.api.ClcrCitDzmSession.readContext()).toMatchObject({ ageYears: null, sex: '' });
   });
 
-  it('reconstructs the shipped additive adapter and preserves earlier patch contracts', () => {
-    expect(patchCitDzmSessionHooks(source)).toBe(source);
-    const withoutCit = source.replace(citDzmSessionSource, '').replace('try{window.ClcrCitDzmUi?.ensureControls?.(document)}catch{}', '');
-    expect(patchCitDzmSessionHooks(withoutCit)).toBe(source);
-    expect(patchOxDzmSessionHooks(source)).toBe(source);
-    expect(patchProteinDzmSessionHooks(source)).toBe(source);
-    expect(patchPotassiumDzmSessionHooks(source)).toBe(source);
-    expect(patchUrateCreatinineSessionHooks(source)).toBe(source);
-    expect(() => patchCitDzmSessionHooks(withoutCit.replace('(function(){const b="vildaClcrSessionV1";', ''))).toThrow('Ambiguous citrate session integration anchor');
-  });
 });

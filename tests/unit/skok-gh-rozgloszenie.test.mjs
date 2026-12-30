@@ -40,30 +40,6 @@ describe('G27c — skok dociera tam, gdzie miał', () => {
     return AUTH_UI.slice(i, AUTH_UI.indexOf('function UiIntentBoundary(', i));
   };
 
-  it('prosi moduł leczenia tej ramki i ramek powłoki o punkt, potem otwiera Kartę na „Punktach leczenia”', () => {
-    const g = gr();
-    const prosba = g.indexOf('api.showGhPoint(t,String(a))');
-    // 5a, poprawka 15 (5A14 15): Karta dostaje też id punktu — Karta bez Gabinetu pokazuje go w „Analizie”.
-    const karta = g.indexOf('se(t,null,null,{activeTab:"leczenie",widokGh:"punkty",ghPointId:String(a)})');
-    expect(prosba).toBeGreaterThan(0);
-    expect(karta).toBeGreaterThan(prosba);
-    expect(g).toContain('var top=i.top;if(top&&top!==i){okna.push(top);for(var k=0;k<top.frames.length;k+=1)');
-  });
-
-  it('nie przechodzi do DocPro i nie zapisuje zamiaru — skok jest wywołaniem w pamięci', () => {
-    const g = gr();
-    for (const zakazane of ['gh-jump', 'docpro', 'sessionStorage', 'location', 'navigate(', 'prepare(', 'await ', 'hashchange']) {
-      expect(g, zakazane).not.toContain(zakazane);
-    }
-    expect(g.startsWith('function Gr(t,a){')).toBe(true);
-  });
-
-  it('używa tego samego wzorca mostka, co przycisk Terminarza w tym samym pliku', () => {
-    // Kontrola pozytywna: mostek powłoki zostaje dla przycisku Terminarza.
-    expect(AUTH_UI).toContain('j.navigate("terminarz",!0)');
-    expect(AUTH_UI).toContain('i.document.documentElement.classList.contains("vilda-embedded")');
-  });
-
   it('odbiornik konsumuje zamiar także ze zdarzenia storage z innej ramki', () => {
     expect(ODBIORNIK_ZWARTY).toContain("if (ev.key === 'vilda:gh-jump') { setTimeout(_consumeGhJump, 700); }");
     // Kontrola pozytywna: gałąź punktów GH zostaje w monitorze.

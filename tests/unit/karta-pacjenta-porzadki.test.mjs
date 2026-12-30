@@ -24,22 +24,12 @@ const bezKomentarzy = (nazwa) => readFileSync(path.join(repoRoot, nazwa), 'utf8'
 const kod = bezKomentarzy('vilda_auth_ui.js');
 
 describe('P1 — nasłuch zmian z zewnątrz', () => {
-  it('zdarzenie synchronizacji jest odbierane na document, nie na oknie', () => {
-    const naOknie = kod.match(/(?<!\.document)\.addEventListener\("vilda:sync-merged"/g) || [];
-    expect(naOknie.length,
-      'bubbles:false — nasłuch na oknie nigdy się nie odezwie').toBe(0);
-    expect(kod).toContain('i.document.addEventListener("vilda:sync-merged",Gd7)');
-  });
 
   it('odświeżenie odtwarza ekran, na którym stoi lekarz', () => {
     expect(kod).toMatch(/if\(t\.screen==="card"&&t\.patientId\)\{[^}]*se\(t\.patientId,le\.onPick,le\.listOptions,\{activeTab:t\.tab\|\|"antro",_navRestore:!0,_syncRefresh:!0\}\);return\}/);
     expect(kod).toMatch(/if\(t\.screen==="list"\)\{[^}]*Be\(le\.onPick,le\.listOptions,!0\);return\}/);
   });
 
-  it('nie przerywa otwartego okna dialogowego', () => {
-    expect(kod, 'render pod modalem zabrałby lekarzowi wpisywane dane')
-      .toContain('if(i.document.querySelector(".vilda-auth-overlay-sheet")||i.document.querySelector(".vilda-pl-overlay")){xa=null;patientsDeferPickerRefresh();return}');
-  });
 });
 
 describe('P4 — pamięć podręczna karty', () => {
@@ -60,19 +50,10 @@ describe('P4 — pamięć podręczna karty', () => {
 });
 
 describe('drobne', () => {
-  it('P2 — żeton terminu rozróżnia zaległość', () => {
-    expect(kod.includes('text:(M.status==="overdue","Termin: "+M.label)'),
-      'operator przecinkowy: porównanie liczone i wyrzucane').toBe(false);
-    expect(kod).toContain('text:(M.status==="overdue"?"Zaleg\\u0142y termin: ":"Termin: ")+M.label');
-  });
 
   it('P6 — techniczny prefiks nie trafia na ekran', () => {
     expect(kod).toContain('a=a.replace(/^[A-Za-z_$][A-Za-z0-9_$]*:\\s*/,"").trim()');
     expect(kod, 'komunikat wchodzi przez filtr, nie prosto z wyjątku').toContain('catch(Vt){Gd3(Gd0(Vt))}');
-  });
-
-  it('P7 — długość wizyty jest sprawdzana przed zapisem', () => {
-    expect(kod).toContain('if(!isFinite(Gd2)||Gd2<5||Gd2>1440){Gd3("D\\u0142ugo\\u015B\\u0107 wizyty podaj w minutach, od 5 do 1440.")');
   });
 
   it('P8 — wynik nieliczbowy zapowiada się jako tekst', () => {

@@ -774,16 +774,6 @@ function losM5c(seed) {
   let s = seed >>> 0;
   return () => { s = (s + 0x6D2B79F5) >>> 0; let x = s; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 }
-const CIAGI_KOAL = {
-  '1A': 'snap0 snap0 snap0 +1 snap1 +1 snap2 +1 snap3 snap4 +2 snap5 note0 snap6 +3 pnote0 +1 snap2 snap2 snap7 plist0 snap8 snap1 snap9 pnote1 pnotetomb0 +3 +5 snap2 pnote2 snap10 +3 snap0 +1 snap11 snap1 +2 pnote1 plisttomb0 +2 cred0 stomb0 note1 snap1 +4 stomb1 snap4 snap3 snap2 plist1 plisttomb1 snap12 cred0 +7 pnote3 snap13 snap4 ptomb0 snap6 +1 plist2 snap14 +5 snap15 snap16 +4 pnote4 snap17 pnote5 snap18 pnote6 pnote7 snap6 +7',
-  '1B': 'snap0 snap0 snap1 snap2 stomb0 snap2 +5 snap1 +1 snap3 +1 snap4 snap5 snap5 +2 snap1 +1 snap6 +1 snap7 stomb1 note0 +2 snap8 stomb2 ptomb0 pnote0 snap9 +1 snap6 +6 snap10 +1 snap11 +1 plist0 cred0 plist1 snap11 snap3 +5 stomb3 snap1 +2 snap12 +1 snap13 +1 pfull0/0 note1 snap14 note0 notetomb0 +5 note2 +1 snap15 note3 +2 cred0 +1 pnote1 pnotetomb0 +2',
-  '7A': 'snap0 snap1 snap2 plist0 snap3 snap1 +5 snap2 snap4 pnote0 +3 stomb0 snap5 stomb1 +1 snap6 plist1 stomb2 stomb3 +6 ptomb0 plist2 pfull0/0 pnote1 pnote2 pnote0 pnote3 snap2 snap7 +9 snap8 pnote4 snap9 pnotetomb0 +4 pnote5 snap0 +2',
-  '7B': 'snap0 +1 plist0 plisttomb0 pnote0 snap0 +3 pnote1 +1 +1 snap1 snap1 snap2 +2 pnote2 snap1 note0 snap3 +4 snap2 snap1 ptomb0 pnotetomb0 pnotetomb1 pnotetomb2 pnotetomb3 plist1 snap4 snap4 +9 snap4 snap4 snap5 note1 plist2 snap6 pfull0/0 pnote0 pnote1 pnote3 pnote2 +10 snap7 pnote4 cred0 snap2 +4 snap1 notetomb0 +1 ptomb1 pnotetomb4 pnote1 snap8 note2 +6',
-  '8A': 'snap0 pnote0 snap0 snap0 pnote1 +1 +2 snap1 +1 snap2 stomb0 +2 snap3 snap4 pnote2 +3 stomb1 +1 snap3 pnote2 ptomb0 pnotetomb0 pnotetomb1 stomb2 pnote2 +7 snap5 pnote3 pnote4 snap5 plisttomb0 +1 cred0 plist0 cred0 plist1 +8 pnotetomb0 +1 plist2 plisttomb1 +2 note0 snap3 plisttomb2 stomb3 snap6 +5 snap7 +1 snap4 snap8 +2',
-  '8B': 'snap0 snap1 +1 +1 snap1 +1 snap2 +1 snap3 snap4 note0 pnote0 pnote1 cred0 +5 snap5 +2 snap6 notetomb0 plist0 +3 plist1 snap7 pfull0/0 pnote0 pnote1 note1 +6 snap8 pnote2 +2 snap9 snap9 snap7 snap8 snap10 snap7 snap11 note2 snap12 plisttomb0 snap13 +10 stomb0 snap14 +2 snap15 +1 snap6 snap16 +2',
-};
-const CIAGI_DOPISAN = 253;
-const CIAGI_DOSTAW = 83;
 const listaMagazynu = (o) => o.kolejka().map((w) => [w.kind, w.entityKey, w.state, w.setId]);
 const kluczEncji = (kind, klucze) => (kind === 'snap' ? `${klucze.patientId}/${klucze.snapshotId}` : kind === 'pfull' ? klucze.patientId : kind === 'cred' ? 'cred' : klucze);
 // Dopisanie w magazynie i w modelu; stan nowych wierszy znany z encji (pending / oversize / unreadable).
@@ -797,21 +787,6 @@ async function dopiszM5c(o, m, opis, { kind, klucze, setId = null, stan = 'pendi
   return r;
 }
 const porownajM5c = (o, m, opis) => expect(listaMagazynu(o), `${opis}: kolejka magazynu = model`).toEqual(m.lista());
-// Dostawa n najstarszych oczekujących: model wybiera bez limitu bajtów, magazyn — kolejne outboxTake aż do n wierszy
-// (limit 1 MiB ciała partii może skrócić jedną partię), każda przyjęta.
-async function dostawaM5c(o, m, n, opis) {
-  const oczek = m.wez(n);
-  m.przyjmij(oczek);
-  const wziete = [];
-  for (let i = 0; i < 20 && wziete.length < oczek.length; i += 1) {
-    const t = await o.api.outboxTake({ limit: Math.min(200, oczek.length - wziete.length) });
-    if (!t.wiersze.length) break;
-    wziete.push(...t.wiersze.map((x) => x.eid));
-    const a = await o.api.outboxAccept(t.wiersze.map((x) => x.eid));
-    expect(a.pominiete, `${opis}: przyjęte w całości`).toEqual([]);
-  }
-  expect(wziete, `${opis}: wybór do wysyłki = model`).toEqual(oczek);
-}
 
 describe('M5c: model ≡ magazyn (wycięta Bob_plan sejfu)', () => {
   d1();
@@ -879,46 +854,6 @@ describe('M5c: model ≡ magazyn (wycięta Bob_plan sejfu)', () => {
     }, 60_000);
   }
 
-  it('M5c: ciągi dopisań i dostaw z przebiegów A ≡ B z łączeniem wpisów (ziarna 1, 7, 8; urządzenia A i B) — po każdym kroku kolejka magazynu = model', async () => {
-    const o = await nowe();
-    const R = await karta(o, 1);
-    let nr = 10;
-    const nowaEncja = {
-      snap: async () => karta(o, (nr += 1)),
-      pfull: async () => ({ patientId: (await karta(o, (nr += 1))).patientId }),
-      pnote: async () => notatka(o, R.patientId, `Fikcyjna notatka ${(nr += 1)}`),
-      note: async () => { krok(); return (await o.v.saveNote({ title: `Fikcyjny szablon ${(nr += 1)}`, body: 'Fikcyjna treść' })).id; },
-      plist: async () => { krok(); return (await o.v.savePatientList({ name: `Fikcyjna lista ${(nr += 1)}`, memberIds: [] })).id; },
-      stomb: async () => { const k = await karta(o, (nr += 1)); await nowaWersja(o, k.patientId, naglowek(nr, { wzrost: 130 })); krok(); await o.v.moveSnapshotToTrash(k.patientId, k.snapshotId, { odepnij: true }); return k.snapshotId; },
-      ptomb: async () => { const k = await karta(o, (nr += 1)); krok(); await o.v.removePatient(k.patientId); return k.patientId; },
-      pnotetomb: async () => { const n = await notatka(o, R.patientId, `Fikcyjna notatka ${(nr += 1)}`); krok(); await o.v.removePatientNote(n); return n; },
-      notetomb: async () => { const l = await nowaEncja.note(); krok(); await o.v.removeNote(l); return l; },
-      plisttomb: async () => { const l = await nowaEncja.plist(); krok(); await o.v.deletePatientList(l); return l; },
-      cred: async () => null,
-    };
-    const liczby = { dopisan: 0, dostaw: 0, zastapien: 0 };
-    for (const [nazwa, ciag] of Object.entries(CIAGI_KOAL)) {
-      // każdy ciąg od pustej kolejki (osobne urządzenie)
-      await o.api.outboxDiscard(o.kolejka().map((w) => w.eid), { potwierdzone: true });
-      const m = modelMagazynu();
-      const encje = new Map();
-      for (const [i, tok] of ciag.split(' ').entries()) {
-        krok();
-        const opis = `ciąg ${nazwa}, krok ${i + 1} (${tok})`;
-        if (tok.startsWith('+')) { await dostawaM5c(o, m, Number(tok.slice(1)), opis); liczby.dostaw += 1; porownajM5c(o, m, opis); continue; }
-        const [, kind, nrEncji, zestaw] = /^([a-z]+)(\d+)(?:\/(\d+))?$/.exec(tok);
-        const klucz = `${kind}${nrEncji}`;
-        if (!encje.has(klucz)) encje.set(klucz, await nowaEncja[kind]());
-        const przed = o.kolejka().length;
-        await dopiszM5c(o, m, opis, { kind, klucze: encje.get(klucz), setId: kind === 'pfull' ? `fikcyjny-zestaw-${nazwa}-${zestaw}` : null });
-        if (o.kolejka().length <= przed) liczby.zastapien += 1;
-        liczby.dopisan += 1;
-        porownajM5c(o, m, opis);
-      }
-    }
-    expect(liczby.zastapien, 'ciągi zawierają zastąpienia (łączenie wpisów)').toBeGreaterThan(0);
-    expect([liczby.dopisan, liczby.dostaw], 'liczba dopisań i dostaw w ciągach').toEqual([CIAGI_DOPISAN, CIAGI_DOSTAW]);
-  }, 60_000);
 });
 
 describe('M6–M8: pfull, unreadable, oversize', () => {

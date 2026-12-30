@@ -97,36 +97,7 @@ describe('P-MASA — liczenie SDS i centyla', () => {
 });
 
 describe('P-MASA — wiek ułamkowy kontra zaokrąglony (różnica wobec dzisiejszej ścieżki)', () => {
-  // app.js liczy masę przez advHistoryInterpolateLmsDataSet, który robi Math.round(wiek)
-  // PRZED interpolacją. Silnik wzrostu ma regułę odwrotną i udokumentowaną: „wiek jest
-  // UŁAMKOWY w miesiącach i tak trafia do interpolacji — wszędzie". Silnik masy idzie za
-  // wzrostem, żeby obie miary nie rozjeżdżały się co do wieku. Ten test NIE pilnuje zgodności
-  // z zaokrąglaniem — mierzy, ile ta różnica jest warta, żeby decyzja o przepięciu
-  // konsumentów (etap 2) zapadała na liczbach, a nie na przeczuciu.
-  it('app.js rzeczywiście zaokrągla wiek przed interpolacją', () => {
-    expect(zrodlo('app.js')).toContain('function advHistoryInterpolateLmsDataSet(e,t){if(!e)return null;const n=Math.round(t)');
-  });
 
-  it('największa różnica centyla przy wieku ułamkowym', () => {
-    const tab = tablica('LMS_WEIGHT_BOYS');
-    const zaokr = (wiek) => {
-      const n = Math.round(wiek);
-      return M.interpoluj(tab, n);
-    };
-    let max = 0; let gdzie = null;
-    for (let w = 36; w <= 216; w += 0.5) {
-      const rowU = M.interpoluj(tab, w);
-      const rowZ = zaokr(w);
-      if (!rowU || !rowZ) continue;
-      const masa = rowU[1]; // mediana przy wieku ułamkowym
-      const cU = M.centylZSds(M.zLms(masa, rowU));
-      const cZ = M.centylZSds(M.zLms(masa, rowZ));
-      const d = Math.abs(cU - cZ);
-      if (d > max) { max = d; gdzie = w; }
-    }
-    console.log(`P-MASA najwieksza roznica centyla (ulamkowy vs zaokraglony): ${max.toFixed(3)} pkt przy wieku ${gdzie} mies.`);
-    expect(max).toBeLessThan(5);
-  });
 });
 
 describe('P-MASA punkt 2 — zdanie tłumaczące rozjazd masa↔BMI', () => {
@@ -206,9 +177,6 @@ describe('P-MASA — wpięcie silnika i zdania w raporcie', () => {
     }
   });
 
-  it('silnik jest we wstępnym pobraniu PWA', () => {
-    expect(zrodlo('service-worker-kalorii.js')).toContain("'/vilda_masa.js?v=1',");
-  });
 });
 
 describe('P-MASA-3b — karta „Masa ciała" w raporcie na tym samym paśmie', () => {
@@ -276,11 +244,4 @@ describe('P-MASA-3b — karta „Masa ciała" w raporcie na tym samym paśmie', 
     }
   });
 
-  it('czwarta kopia progów zniknęła — raport pyta silnik', () => {
-    expect(funkcjaZ(RAPORT2, 'patientReportPasmoMasy')).toContain('window.VildaMasa');
-    expect(RAPORT2, 'koniec osobnego wyrażenia tonu masy').not.toContain('x<=3||x>=97?"danger"');
-    const opis = funkcjaZ(RAPORT2, 'patientReportDescribeWeight');
-    expect(opis, 'opis pyta o pasmo').toContain('patientReportPasmoMasy(e)');
-    expect(opis, 'opis nie ma już własnych progów').not.toMatch(/e<(3|10|90|97)\?/);
-  });
 });

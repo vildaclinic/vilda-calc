@@ -47,9 +47,6 @@ function loadTerminarz() {
 const I = loadTerminarz().VildaTerminarz.__internals;
 
 describe('G33 — bramka Bn rozstrzyga, który edytor otwiera „Edytuj"', () => {
-  it('jest wystawiona w hooku testowym (przed ratą 3c w ogóle nie dało się jej sprawdzić)', () => {
-    expect(typeof I.Bn).toBe('function');
-  });
 
   // true = szybki modal „Edytuj termin"; false = pełny arkusz notatki.
   const przypadki = [

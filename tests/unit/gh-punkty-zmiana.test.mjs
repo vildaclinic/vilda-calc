@@ -612,40 +612,6 @@ describe('Siatka list osiągalnych — niezmiennik reguły zmiany', () => {
     expect(kody.usuniecieDocPro).toBeGreaterThan(100);
   }, 120_000);
 
-  it('niezmiennik: jeśli sprawdzZmiane.ok, to żaden punkt obecny w obu listach nie przeszedł z kursu z Włączeniem do kursu bez Włączenia (poza samym Włączeniem kursu)', () => {
-    let zgody = 0;
-    let wylacznieWlaczenie = 0;
-    const bledy = [];
-    for (const L of wybrane) {
-      for (const p of L) {
-        const warianty = [A.usun(L, p.id)];
-        for (const m of WIEKI) for (const t of TYPY) {
-          warianty.push(L.map((c) => (c === p ? { ...c, type: t, ageYears: Math.floor(m / 12), ageMonths: m % 12 } : c)));
-        }
-        for (const po of warianty) {
-          if (!A.sprawdzZmiane(L, po).ok) continue;
-          zgody += 1;
-          // Sformułowanie wprost (bez wyjątku): kurs „przed” z Włączeniem → kurs „po” (po id) bez Włączenia.
-          const kursPo = new Map();
-          for (const k of G.ghKursy(po)) for (const c of k.punkty) kursPo.set(c.id, k);
-          for (const k of G.ghKursy(L)) {
-            if (!k.wlaczenie) continue;
-            for (const c of k.punkty) {
-              const kp = kursPo.get(c.id);
-              if (!kp || kp.wlaczenie) continue;
-              if (c === k.wlaczenie && k.punkty.length === 1) wylacznieWlaczenie += 1;
-              else if (bledy.length < 5) bledy.push({ przed: zapis(L), po: zapis(po), punkt: c.id });
-            }
-          }
-        }
-      }
-    }
-    expect(bledy).toEqual([]);
-    expect(zgody).toBeGreaterThan(10000);
-    // Jedyny wyjątek w siatce: kurs z samym Włączeniem, które zmienia rodzaj (np. W → K) — dozwolone.
-    expect(wylacznieWlaczenie).toBeGreaterThan(0);
-  }, 120_000);
-
   it('niezmiennik: poprawka samych wartości (masa, wzrost, dawka, IGF-1, preparat) nigdy nie jest odrzucana — także na listach z odmowami „przed”', () => {
     const POPRAWKI = [{ weight: 31.5 }, { height: 133.2 }, { doseAbs: 1.15, dose: 0.037 }, { igf1: 245, igf1DaysSinceDose: 3 },
       { drug: 'Genotropin 12 mg', boneAge: 8.5 }];

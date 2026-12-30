@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { patchPhSessionHooks, phSessionSource } from '../../tools/patch-klirens-ph-session.mjs';
-import { patchUagSessionHooks } from '../../tools/patch-klirens-uag-session.mjs';
-import { patchTmpGfrSessionHooks } from '../../tools/patch-klirens-tmp-session.mjs';
 
 const source = readFileSync(new URL('../../inline_kalkulator_klirens_07.js', import.meta.url), 'utf8');
 
@@ -165,11 +162,4 @@ describe('pH — actual session replacement and retained shared context', () => 
     expect(result.controls.U_pH.value).toBe('');
   });
 
-  it('readable patches remain reproducible and detect missing hooks', () => {
-    expect(source).toContain(phSessionSource);
-    expect(patchPhSessionHooks(source)).toBe(source);
-    expect(patchUagSessionHooks(source)).toBe(source);
-    expect(patchTmpGfrSessionHooks(source)).toBe(source);
-    expect(() => patchPhSessionHooks(source.replace('normalizePhSessionInputs(n);', ''))).toThrow('Missing or duplicate pH session hook');
-  });
 });

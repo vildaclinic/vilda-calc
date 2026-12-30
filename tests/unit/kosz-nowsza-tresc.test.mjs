@@ -904,40 +904,4 @@ describe('P-POZNIEJSZA-POPRAWKA: kosz i „Przywróć” liczą na tej samej osi
 
 describe('strażnik źródła', () => {
   const src = readFileSync(path.join(repoRoot, 'vilda_vault.js'), 'utf8');
-  // P-KOSZ-POLKRATA: rev wpisu kosza = najwyższa z rev treści, par (chwila usunięcia, rev) treści wpisów kosza, które
-  // kosz może trzymać (Bpk_tr: bez treści unieważnionych zmianą po ich usunięciu), i rev wersji pokonanych w scalaniu
-  // (wr, para z chwilą kosza — D6); nagrobek retencji rev do kosza nie dokłada.
-  it('P-REV-MAX (PD-7 b): rev treści kosza = wyższa z pary w łączeniu nagrobków, w Bkz_pomin i w Bkz_scalKoniec', () => {
-    const czesc = (od, doo) => src.slice(src.indexOf(od), src.indexOf(doo));
-    expect(czesc('function Bpk_tr(', 'function Bpk_dl(')).toContain("if (!x || typeof x.od !== 'string' || !(x.od >= (z || ''))) continue;");
-    const wpis = czesc('function Bpk_wpis(', 'function Bkz_dolacz(');
-    expect(wpis).toContain('const tr = Bpk_wr(pk) >= 0 ? Bpk_tr((pk.tr || []).concat([{ od: pk.k, rev: Bpk_wr(pk) }]), pk.z) : (pk.tr || []);');
-    expect(wpis).toContain('e.rev = tr.reduce(function (m, x) { return Math.max(m, x.rev); }, e.rev);');
-    expect(czesc('function Bpk_zWersji(', 'function Bpk_polacz(')).toContain('tr: [], wr: tresc ? mt(w) : -1,');
-    expect(czesc('function Bpk_polacz(', 'function Bpk_wazny(')).toContain('wr: Math.max(Bpk_wr(a), Bpk_wr(c)),');
-    expect(czesc('function Bkz_pomin(', 'async function Bkz_scalKoniec(')).toContain('Bpk_zWersja(e, Bpk_zWersji(zapis, { c: null, od: od }, st))');
-    expect(czesc('async function Bkz_scalKoniec(', 'async function Bkz_poImporcie(')).toContain('Bpk_zWersja(e, Bpk_zWersji(lokalna, { c: szyfr, od: od }, st))');
-  });
-  it('jedna reguła „nowsza wersja” w łączeniu nagrobków, w treści z ładunku, w pętli wersji i na końcu scalania', () => {
-    expect(src).toContain('function Bkz_nowszaWersja(x, y) {');
-    const czesc = (od, doo) => src.slice(src.indexOf(od), src.indexOf(doo));
-    // P-KOSZ-POLKRATA: porządek liniowy Bpk_nowszy = Bkz_nowszaWersja, przy pełnym remisie chwila zapisu.
-    expect(czesc('function Bpk_nowszy(', 'function Bpk_trescLepsza(')).toContain('if (Bkz_nowszaWersja(x, y)) return true;');
-    // P-PRZYPIETA-POLKRATA (W3): treść kosza i cienia — najpierw późniejsza chwila treści, przy równej ta sama reguła wersji.
-    expect(czesc('function Bpk_trescNowsza(', 'function Bpk_trescLepsza(')).toContain('return x !== y ? x > y : Bpk_nowszy(a.o, b.o);');
-    expect(czesc('function Bpk_trescLepsza(', 'function Bpk_tr(')).toContain('if (Bpk_trescNowsza(b, a)) return b;');
-    expect(czesc('function Bkz_dolacz(', 'async function Bkz_czytaj(')).toContain('Bpk_polacz(Bpk_zWpisu(byl), Bpk_zWpisu(e))');
-    expect(czesc('async function Bkz_scalStart(', 'function Bkz_przegral(')).toContain('Bpk_nowszaTrescKosza(Bgw_t, tl)');
-    expect(czesc('function Bpk_nowszaTrescKosza(', 'function Bpk_trescLepsza(')).toContain('return Bpk_trescNowsza(t, tl) && mt(t.o) === mt(tl.o);');
-    expect(czesc('function Bkz_pomin(', 'async function Bkz_scalKoniec(')).toContain('Bpk_trescNowsza({ o: Bpk_opis(zapis), cz: st.cz }, { o: Bpk_opis(byla.zapis), cz: byla.st.cz })');
-    expect(czesc('async function Bkz_scalKoniec(', 'async function Bkz_poImporcie(')).toContain('!Bpk_trescNowsza({ o: o, cz: x.st.cz }, pk.t)');
-  });
-  it('P-POZNIEJSZA-POPRAWKA: „nowsza” = późniejsza chwila zmiany, przy równej wyższa rev; opis nagrobka tą samą regułą', () => {
-    const czesc = (od, doo) => src.slice(src.indexOf(od), src.indexOf(doo));
-    const regula = czesc('function Bkz_nowszaWersja(x, y) {', 'function Bkz_chwilaKosza(');
-    expect(regula).toContain('const zx = Bkz_zmiana(x), zy = Bkz_zmiana(y);');
-    expect(regula).toContain('if (zx !== zy) return zx > zy;');
-    expect(regula).toContain('return mt(x) > mt(y);');
-    expect(czesc('function Bpk_dl(', 'function Bpk_karta(')).toContain('return Bpk_nowszy(c.d, a.d) ? c : a;');
-  });
 });

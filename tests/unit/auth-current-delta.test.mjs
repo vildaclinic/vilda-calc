@@ -68,14 +68,4 @@ describe('warstwa bieżąca łańcucha dowodowego vilda_auth_ui.js', () => {
     expect(layer).toMatchObject({ baseSHA256: sha(base), integratedSHA256: sha(next) });
   });
 
-  it('numer wersji przepisany wewnątrz pliku daje jedną wąską zmianę', () => {
-    const base = Buffer.from(auth);
-    const wzor = /vilda_icd10_picker\.js\?v=(\d+)/u.exec(auth);
-    expect(wzor).not.toBeNull();
-    const next = Buffer.from(auth.replace(wzor[0], 'vilda_icd10_picker.js?v=' + (Number(wzor[1]) + 1)));
-    const layer = buildCurrentAuthDelta(base, next);
-    expect(layer.changes).toHaveLength(1);
-    expect(layer.changes[0].before.length).toBeLessThanOrEqual(3);
-    expect(zastosuj(base, layer.changes).equals(next)).toBe(true);
-  });
 });

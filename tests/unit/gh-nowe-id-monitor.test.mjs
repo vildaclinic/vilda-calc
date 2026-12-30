@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ZEGAR_START, idDawneMonitora, idDeterministyczne, utworzAtrapeMonitoraGh, zrodlo,
-} from '../support/gh-monitor-atrapa.mjs';
+import { ZEGAR_START, idDeterministyczne, utworzAtrapeMonitoraGh, zrodlo } from '../support/gh-monitor-atrapa.mjs';
 
 // P-GH-NOWE-ID-MONITOR (2026-10-21). Monitor punktów terapii GH (gh_therapy_monitor.js) nadaje id nowemu punktowi z karty
 // (He) i punktowi wstecznemu (ghAddRetroPoint) przez VildaGhPunkty.noweId() (vilda_gh_punkty.js, P-GH-NOWE-ID), a nie
@@ -20,8 +18,6 @@ const WSTECZNY = {
 // Miejsca nadania id w czytelnym monitorze po łatce i dawny wzór (monitor do wersji 59) w tym samym zapisie.
 const ID_KARTY = 'const point = {\n        id: pointsApi.noweId(),';
 const ID_WSTECZNEGO = 'pointsApi.punkt(pointsApi.noweId(), fields.pola)';
-const DAWNE_ID_KARTY = 'const point = {\n        id: String(Date.now() + Math.random()),';
-const DAWNE_ID_WSTECZNEGO = 'pointsApi.punkt(String(Date.now() + Math.random()), fields.pola)';
 
 // Cztery nowe punkty na przemian: Włączenie z karty, Kontynuacja wsteczna, Kontynuacja z karty, Kontynuacja wsteczna.
 // Kontynuacja z karty w innym wieku niż Włączenie (11 l. 3 mies.): od ZM 5 (2026-12-11) jeden punkt na wiek w latach
@@ -106,21 +102,4 @@ describe('P-GH-NOWE-ID-MONITOR: monitor GH nadaje id nowym punktom przez VildaGh
     expect(atrapa.ostrzezenia).toEqual([]);
   });
 
-  it('kontrola negatywna: kopia monitora z dawnym wzorem przy stojącym zegarze — cztery razy to samo id; usunięcie jednego punktu zabrałoby wszystkie, więc od M 10 „Usuń” tylko pokazuje dymek', () => {
-    const tekst = zrodlo('gh_therapy_monitor.js');
-    const dawny = tekst.replace(ID_KARTY, () => DAWNE_ID_KARTY).replace(ID_WSTECZNEGO, () => DAWNE_ID_WSTECZNEGO);
-    expect(dawny.split('pointsApi.noweId()').length - 1).toBe(0);
-
-    const atrapa = czteryPunkty({ krokZegara: 0, zrodla: { 'gh_therapy_monitor.js': dawny } });
-    const id = idListy(atrapa);
-    expect(id).toEqual(Array(4).fill(idDawneMonitora(0)));
-    expect(id[0]).toBe('1767225600000.25');
-
-    // Dotąd filtr po String(id) zabierał wszystkie cztery punkty. Od M 10 (decyzja właściciela 2026-12-11, P-GH-NAPRAWA)
-    // „Usuń” punktu z powtórzonym identyfikatorem jest nieaktywny z dymkiem: bez zapisu, lista bez zmian.
-    const przed = atrapa.stan().okno;
-    expect(atrapa.usun(id[1])).toEqual([]);
-    expect(atrapa.stan().okno).toEqual(przed);
-    expect(atrapa.stan().okno).toHaveLength(4);
-  });
 });

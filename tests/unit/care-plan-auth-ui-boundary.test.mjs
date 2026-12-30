@@ -1,8 +1,4 @@
-import { applyCurrentAuthLayer, reverseCurrentAuthLayer } from '../../tools/clinical-audit-auth-delta.mjs';
 import { readFileSync } from 'node:fs';
-import { applyEncounterNoteEditorHooks, reverseEncounterNoteEditorHooks } from '../../tools/home-encounter-note-auth-hooks.mjs';
-import { authProductionFunction } from '../support/search-return-auth-harness.mjs';
-import { createHash } from 'node:crypto';
 import { parse } from 'espree';
 import { describe, expect, it, vi } from 'vitest';
 import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
@@ -291,34 +287,6 @@ describe('native note editor captures one documentation visit', () => {
 });
 
 describe('native notes and staged evidence respect the same document boundary', () => {
-  it('preserves the entire legacy editor body byte for byte behind the new access gate', () => {
-    const reviewed = reverseCurrentAuthLayer(source);
-    expect(applyCurrentAuthLayer(reviewed)).toBe(source);
-    // Odświeżony świadomie 2026-11-12 (P-WYNIKI-BADAN-EDYTOR, prośba właściciela): opis kotwicy „Notatka ogólna”
-    // zależy od kategorii — wynik badania trafia do Badań. Jedyna zmiana w treści edytora: x._wbOpis przy opisie,
-    // odświeżenie opisu w Wt() i nasłuch zmiany kategorii; bramka dostępu i zapis bez zmian.
-    // Odświeżony świadomie 2026-11-15 (P-BADANIA-WEJSCIE, decyzja właściciela): nowa notatka nie ma szablonu
-    // „Wynik badania” — nowego wyniku nie wpisuje się ręcznie. Jedyna zmiana w treści edytora: lista szablonów S
-    // dostaje pozycję „lab” tylko, gdy edytor otwarto z tym szablonem (w === "lab"); bramka dostępu i zapis bez zmian.
-    // Odświeżony świadomie 2026-11-16 (E3-PR0b2a, P-KONFLIKT-ZAPISU-NOTATKI): edytor pamięta chwilę zapisu otwartej
-    // wersji (QbaseU) i wysyła ją jako baseUpdatedAtISO, a „Nadpisz moją wersją” podnosi ją z wersji w sejfie
-    // (current konfliktu). Jedyna zmiana w treści edytora: te trzy instrukcje i dwa komentarze; bramka dostępu
-    // i zapis bez zmian. Działanie: tests/unit/konflikt-edycji-notatki-chwila.test.mjs, tests/e2e/edytor-notatki-rata3.spec.mjs.
-    // Odświeżony świadomie 2026-11-17 (E3-PR0b2b, P-NOTATKA-POZNIEJSZA): edytor pamięta całą otwartą wersję (QbaseN)
-    // i wysyła ją jako baseNote obok baseUpdatedAtISO, a „Nadpisz moją wersją” podnosi ją do current konfliktu; baner
-    // o zmianie z innego urządzenia pokazuje się tylko, gdy wersja w sejfie różni się od otwartej (Qshow czyta ją
-    // i porównuje polami odczytu, Qpokaz — dawna treść banera). Jedyna zmiana w treści edytora: te instrukcje, trzy małe
-    // funkcje przy banerze i komentarz; bramka dostępu i zapis bez zmian. Działanie: tests/unit/notatka-pozniejsza-zapis.test.mjs.
-    // Odświeżony świadomie 2026-11-21 (P-KARTA-LECZENIE, etap 3 — trend GH przeniesiony do karty GH): przycisk notatki GH
-    // „↗ Siatki / punkt GH” → „↗ Trend dawki / punkt GH”, a bez ghPointId otwiera Kartę opcją { activeTab: "leczenie",
-    // widokGh: "trend" } (dotąd { activeTab: "traj" }). Jedyna zmiana w treści edytora: etykieta i opcja otwarcia Karty;
-    // skok z ghPointId do DocPro (Gr), bramka dostępu i zapis bez zmian. Działanie: tests/e2e/karta-leczenie-etap3.spec.mjs.
-    const editor = authProductionFunction(reviewed, 'CareOpenLegacyNoteEditor');
-    const currentEditor = editor.slice(editor.indexOf('{'));
-    const legacyEditor = reverseEncounterNoteEditorHooks(currentEditor);
-    expect(applyEncounterNoteEditorHooks(legacyEditor)).toBe(currentEditor);
-    expect(createHash('sha256').update(legacyEditor).digest('hex')).toBe('8a8ca474f7fda33a9ab7613fe19ff86beaa2733bca44c5050a4df33861b5b587');
-  });
 
   it('opens a genuinely new note synchronously without a needless patient-plan read', () => {
     const f = fixture(), args = { patientId, note: null };

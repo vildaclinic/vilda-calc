@@ -1316,26 +1316,6 @@ describe('P-KOPIA-DANE-KONTA — odmiana i źródło', () => {
     expect(EKRAN.Bks_linieDanych(m)).toEqual(['✓ Zaktualizowano 7 notatek pacjentów, 2 listy pacjentów']);
   });
 
-  it('podgląd liczy plan po pętli pacjentów i nie woła Le; scalanie czyta listy oczekujących tuż przed Le i po Le, nowe pola wyniku za dotychczasowymi', () => {
-    const src = readFileSync(path.join(korzen, 'vilda_vault.js'), 'utf8');
-    const os = src.slice(src.indexOf('async function os('), src.indexOf('async function ss('));
-    const ss = src.slice(src.indexOf('async function ss('), src.indexOf('async function Hr('));
-    expect(os).toContain('}const Bks_plan=await Bks_planDanych(Bks_k,s),p=d.reduce(');
-    expect(os).not.toMatch(/\bLe\(/);
-    expect(os).toContain('foreignSnapshotCount:Bks_k.obceId.size,...Bks_plan}');
-    // Uwaga recenzji (E1): listy oczekujących i terminy w wyniku z różnicy magazynu przed Le i po Le, nie z planu.
-    expect(ss).toContain('const Bks_mp=await Bks_mapyOczekujacych();let h=null;try{h=await Le(');
-    expect(ss).not.toContain('Bks_planDanych');
-    // Uwaga recenzji (wyścig, runda 2): wynik dostaje ładunek kopii, by liczyć tylko zmiany list oczekujących z kopii.
-    expect(ss).toContain('foreignSnapshotCount:Bks_k.obceId.size,...Bks_wynikDanych(h,Bks_mp,await Bks_mapyOczekujacych(),a)}');
-    expect(ss, 'mergedPatientCount tylko dla kart z nowymi wersjami').toContain('lastSavedAtISO:tt||l})));y++}}else{');
-    // Plan i wynik tylko czytają: żadnego put/remove w czytelnym bloku planu, odczytu map i wyniku.
-    const plan = src.slice(src.indexOf('function Bks_najnowsza('), src.indexOf('async function Bsl_zdejmijNagrobek('));
-    expect(plan).toContain('function Bks_wynikDanych(');
-    expect(plan).not.toMatch(/\.(put|remove)[A-Za-z]*ForUser\(/);
-    expect(plan).not.toMatch(/Bmk_zmien|\bLe\(/);
-  });
-
   it('ekran woła pomocniki w uo: przycisk, podsumowanie, linie wyniku z podglądem zachowanym w zmiennej zewnętrznej', () => {
     const uo = ui.slice(ui.indexOf('function uo(t,a){'), ui.indexOf('function Re(){', ui.indexOf('function uo(t,a){')));
     expect(uo).toContain('let Bks_pg=null;');

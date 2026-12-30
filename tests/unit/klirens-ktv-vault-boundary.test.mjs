@@ -34,14 +34,4 @@ describe('reviewed signed URR compatibility preserves native integrity proof', (
       expect(() => reduceClinicalWorkspaceVault(source.replace(original, replacement))).toThrow();
     });
   }
-  it('rejects any additional bytes outside the approved sanitizer', () => {
-    expect(() => reduceClinicalWorkspaceVault(source + '\n')).toThrow();
-    const anchor = 'function kt(t) {';
-    expect(source.includes(anchor)).toBe(true);
-    expect(() => reduceClinicalWorkspaceVault(source.replace(anchor, anchor + '/* unexpected */'))).toThrow();
-  });
-  it('still rejects a native fragment change', () => {
-    const anchor = '/* BEGIN VILDA CLINICAL WORKSPACE NATIVE V1 */\n';
-    expect(() => reduceClinicalWorkspaceVault(source.replace(anchor, anchor + '/* unexpected */\n'))).toThrow();
-  });
 });

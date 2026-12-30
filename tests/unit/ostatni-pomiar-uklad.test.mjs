@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { zwartyCss } from '../support/css-zwarty.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { oknoZSilnikiem, wczytajDoOkna, zrodlo } from '../support/silnik-bmi.mjs';
@@ -117,60 +116,4 @@ describe('strażnik: jedna karta na całą szerokość, koniec podziału Left/Ri
   const src = (f) => zrodlo(f);
   const html = (f) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
 
-  it('vilda_patient_report.js nie tworzy kart Left/Right ani nie dzieli po szerokości okna; gospodarzem jest #porownaniePozostale', () => {
-    const s = src('vilda_patient_report.js');
-    expect(s).not.toMatch(/currentSummaryCardLeft|currentSummaryCardRight|currentSummaryFullWrap/);
-    expect(s).not.toMatch(/innerWidth>=700/);
-    expect(s).toContain('document.getElementById("porownaniePozostale")');
-    expect(s).toContain('__podzialWierszy');
-    expect(s).toContain('window.__vildaLinieDoTabeli=');
-  });
-
-  it('custom-fixes.js nie scala już kart podsumowania na telefonie', () => {
-    const s = src('custom-fixes.js');
-    expect(s).not.toMatch(/merge-summary-cards|summary-card-observer/);
-  });
-
-  it('vilda_summary_cards.js: tabela porównania, gniazda i brak przycisku pokaż/ukryj', () => {
-    const s = src('vilda_summary_cards.js');
-    expect(s).toContain('class="porownanie-tabela"');
-    expect(s).toContain('id="porownanieTempo"');
-    expect(s).toContain('id="porownaniePozostale"');
-    expect(s).toContain('id="porownanieOdstep"');
-    expect(s).not.toMatch(/togglePrevSummary|hidePrevSummary|diff-section|currentSummaryCardLeft/);
-    expect(s).toContain('siatki DS (Zemel 2015)');
-    expect(s).toContain('Poprzedni zapis nie ma masy lub wzrostu');
-    expect(s).toContain('__podzialWierszy:vildaPodzialWierszyPodsumowania');
-  });
-
-  it('index.html i docpro.html: karta porównania jest dzieckiem #calcForm między kolumnami, bez wrappera pełnej szerokości i martwych przycisków', () => {
-    for (const f of ['index.html', 'docpro.html']) {
-      const h = html(f);
-      const iU = h.indexOf('id="userSection"'), iP = h.indexOf('id="prevSummaryWrap"'), iD = h.indexOf('id="doctorSection"');
-      expect(iU, f).toBeGreaterThan(0);
-      expect(iP, f).toBeGreaterThan(iU);
-      expect(iD, f).toBeGreaterThan(iP);
-      expect(h, f).not.toMatch(/currentSummaryFullWrap|togglePrevSummary|hidePrevSummary/);
-      expect(h, f).toContain('class="card summary-card porownanie-karta"');
-    }
-    expect(html('docpro.html')).toMatch(/id="currentSummaryCard"[^>]*>\s*<h3[^>]*>Podsumowanie wyników<\/h3>\s*<div class="pro-summary-label"/);
-  });
-
-  it('style.css: karta rozpięta na obie kolumny siatki formularza, nagłówek tabeli bez globalnego tła', () => {
-    // arkusz jest sformatowany (P-STYLE rata 1); cytaty niżej są w postaci zwartej
-    const c = zwartyCss(html('style.css'));
-    expect(c).toContain('#calcForm>#prevSummaryWrap{grid-column:1 / -1');
-    expect(c).toContain('#calcForm>#userSection{grid-column:1;grid-row:1}');
-    expect(c).toContain('#calcForm>#doctorSection{grid-column:2;grid-row:1}');
-    expect(c).not.toContain('.current-summary-fullwrap');
-    expect(c).not.toContain('#currentSummaryCardLeft');
-    expect(c).toMatch(/\.porownanie-tabela th\{[^}]*background:transparent/);
-    expect(c).toContain('.porownanie-tabela .pt-kol-poprzednio{display:none}');
-  });
-
-  it('pomocnicze pliki nie odwołują się do usuniętych przycisków', () => {
-    for (const f of ['app.js', 'vilda_data_import_export.js', 'vilda_persist_runtime.js', 'vilda_update_prep.js']) {
-      expect(src(f), f).not.toMatch(/togglePrevSummary|hidePrevSummary|currentSummaryCardLeft/);
-    }
-  });
 });

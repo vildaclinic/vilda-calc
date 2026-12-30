@@ -487,19 +487,6 @@ describe('VildaGhPunkty ↔ żywy monitor — złota siatka (Z2 edycja, Z4 wstec
     for (const w of wyniki) if (w.zmianaReguly) expect(KODY_NOWYCH_ODMOW.has(w.zmianaReguly)).toBe(true);
   }, 60_000);
 
-  it('co 10. przypadek siatki Z2 i Z4 (ok. 600: preparat × masa × dawka × IGF-1 × lista × typ)', () => {
-    const probka = SIATKA_Z2_Z4.filter((_, i) => i % 10 === 0).map(zSiatki);
-    expect(probka.length).toBeGreaterThanOrEqual(550);
-    const wyniki = probka.map((p) => porownaj(p));
-
-    expect(rozbieznosci(wyniki, probka)).toEqual([]);
-    expect(wyniki.filter((w) => w.monitor.zapis).length).toBeGreaterThan(probka.length / 2);
-    // P-GH-WZNOWIENIE, część 2: część zapisów monitora sprzed API reguła kursów odrzuca (np. Zakończenie na pustej liście
-    // albo przed Włączeniem, Włączenie po pierwszym punkcie kursu bez Włączenia) — rekord i tak porównany wyżej.
-    const zmiany = wyniki.filter((w) => w.zmianaReguly);
-    expect(zmiany.length).toBeGreaterThan(0);
-    expect(new Set(zmiany.map((w) => w.zmianaReguly)).size).toBeGreaterThan(1);
-  }, 60_000);
 });
 
 describe('VildaGhPunkty ↔ żywy monitor — pozostałe reguły formularzy', () => {

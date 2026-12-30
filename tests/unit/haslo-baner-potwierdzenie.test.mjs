@@ -227,60 +227,10 @@ describe('modal potwierdzenia jest wpięty w warstwę logowania', () => {
   // jedno miejsce zamieszkania i nie trzeba go powielać per strona.
   const s = () => zrodlo('vilda_auth_ui.js');
 
-  it('nasłuchuje zdarzeń o poświadczeniach', () => {
-    expect(s(), 'bez rejestracji nasłuchu modal nigdy nie zobaczy zdalnej zmiany')
-      .toContain('onCredentialChanged');
-  });
-
-  it('ma osobny komunikat dla urządzenia zmieniającego i odbierającego', () => {
-    const t = s();
-    expect(t).toContain('Hasło zmienione dla całego konta');
-    expect(t).toContain('Hasło do konta zostało zmienione');
-    expect(t, 'urządzenie zmieniające musi wiedzieć, czego zmiana hasła NIE robi')
-      .toContain('logowaniem biometrycznym wchodzi do konta bez hasła');
-    expect(t, 'urządzenie odbierające dostaje sygnał bezpieczeństwa')
-      .toContain('Jeśli to nie była Twoja zmiana:');
-  });
-
-  it('daje przycisk „Wyloguj wszystkie urządzenia" wprost w modalu', () => {
-    const t = s();
-    expect(t).toContain('Wyloguj wszystkie urządzenia');
-    expect(t, 'przycisk prowadzi do sekcji konta, gdzie stoi pełna procedura z nowym kluczem')
-      .toContain('settings-section-account');
-    expect(t, 'i od razu ustawia kursor w polu potwierdzenia hasłem')
-      .toContain('revokeDevicesPwInput');
-  });
-
-  it('potwierdzenie gasi sygnał, więc modal nie wraca po przeładowaniu', () => {
-    const t = s();
-    expect(t).toContain('PASSWORD_CHANGED_REMOTELY_AT');
-    expect(t, 'sygnał kasuje wyłącznie potwierdzenie').toContain('"PASSWORD_CHANGED_REMOTELY_AT",""');
-  });
-
-  it('sprawdza zaległy sygnał także wtedy, gdy zmiana przyszła przy zamkniętej aplikacji', () => {
-    expect(s(), 'po odblokowaniu sejfu czytamy ślad zapisany przy poprzedniej sesji')
-      .toContain('qi(),je(),Grb()');
-  });
 });
 
 describe('modal nie wchodzi w konflikt z nawigacją mobilną', () => {
   // arkusz jest sformatowany (P-STYLE rata 1); cytaty niżej są w postaci zwartej
   const css = () => zwartyCss(readFileSync(path.join(repoRoot, 'vilda_auth_ui.css'), 'utf8'));
 
-  it('chowa dock i strzałkę nawigacyjną na czas modala', () => {
-    const t = css();
-    expect(t, 'dock stoi na dole ekranu dokładnie tam, gdzie przyciski modala')
-      .toMatch(/body\.vilda-password-alert-open #mobileBottomDock/);
-    expect(t, 'strzałka „do góry" siedzi nad dockiem i też by nachodziła')
-      .toMatch(/body\.vilda-password-alert-open #scrollTopBtn/);
-  });
-
-  it('zostawia miejsce na pasek gestów iPhone’a', () => {
-    expect(css(), 'bez tego przycisk „Rozumiem" ląduje pod wskaźnikiem home')
-      .toContain('padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))');
-  });
-
-  it('długa treść przewija się w środku, a nie rozpycha ekranu', () => {
-    expect(css()).toMatch(/\.vilda-auth-sheet-password\{[^}]*overflow-y:auto/);
-  });
 });

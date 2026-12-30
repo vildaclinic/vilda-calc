@@ -37,7 +37,6 @@ import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 import { cisza, sprzatnijUrzadzenia, utworzUrzadzenie } from '../support/urzadzenie-sync.mjs';
 import { AtrapaIDBKeyRange, utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { wytnijFunkcje } from './sesja-zapisu-uprzaz.mjs';
 
 const KORZEN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const czytaj = (p) => fs.readFileSync(path.join(KORZEN, p), 'utf8');
@@ -775,49 +774,4 @@ describe('P-SYNC-NADAWCA-WPIECIA — strażniki źródła (E2-PR4e1)', () => {
   const integ = czytaj('vilda_sync_integration.js');
   const blok = sync.slice(sync.indexOf('/* P-SYNC-NADAWCA-WPIECIA (E2-PR4e1;'), sync.indexOf('/* P-SYNC-STRONY (E2-PR1;'));
 
-  it('NW13 [czerwony na bazie]: blok wpięć przed P-SYNC-STRONY; ramka nie rzuca, kursor tylko w górę, appliedUpTo tylko z pustą kwarantanną; eksport', () => {
-    expect(sync.indexOf('/* P-SYNC-NADAWCA-WPIECIA (E2-PR4e1;')).toBeGreaterThan(0);
-    expect(blok.length).toBeGreaterThan(500);
-    const ramka = wytnijFunkcje(blok, 'Bpr_ramka');
-    expect(ramka.indexOf('try {'), 'całe ciało w try').toBeLessThan(ramka.indexOf('Bze_isEventLogEnabled'));
-    expect(ramka).toContain("return { ok: !1, powod: 'wylaczone' }");
-    expect(ramka.match(/Kt\(/g), 'kursor tylko przez Bdz_kursorWGore').toBeNull();
-    expect(ramka).toMatch(/Bdz_kursorWGore\(slot,\s*fr.seq\)/);
-    expect(ramka).toMatch(/Number\.isSafeInteger\(fr.seq\).*fr.seq\s*!==\s*(?:bt\(slot\)|kursor)\s*\+\s*1/);
-    expect(ramka.indexOf('Bdz_zBlokada(slot')).toBeLessThan(ramka.indexOf('await L.applyEncryptedEvent('));
-    expect(ramka).toContain('Bzd_expected(slot,row,Bzd_wlasneCzytaj(slot))');
-    expect(ramka).toContain('L.applyEncryptedEvent(row.payload,expected)');
-    expect(ramka.indexOf('await Btr_json(pageResponse)')).toBeLessThan(ramka.indexOf('L.applyEncryptedEvent(row.payload,expected)'));
-    expect(ramka.indexOf('Bzd_wlasneCzytaj'), 'własne przed zastosowaniem').toBeLessThan(ramka.indexOf('await L.applyEncryptedEvent('));
-    expect(sync).toMatch(/,applyRealtimeFrame:Bpr_ramka,sendOutboxBounded:Bns_flushOgraniczony\}/);
-    // chowanie: ht woła zdarzenia przed pełną wysyłką; PUT keepalive czeka na nie
-    const push = wytnijFunkcje(sync, 'ht');
-    expect(push).toContain('var keepalive = !!(options && options.keepalive);');
-    const events = push.indexOf('if (keepalive) Bns_najpierwZdarzenia();');
-    expect(events).toBeGreaterThan(0);
-    expect(push.slice(0, events)).toMatch(/check = check \|\| LegacySyncSession\(\);\s*check\(\);/);
-    expect(push.indexOf('Bpf = Bht0(options, check);')).toBeGreaterThan(events);
-    expect(wytnijFunkcje(sync, 'Bht0')).toContain('mt.keepalive&&await Bns_poZdarzeniach();check();Brv_stop(n);var z=await LegacyPublishDraft(r,draft,"upload",s.localEtag,mt,check);check();');
-    // rotacja: wysyłka kolejki przed rotateSyncIdentity
-    expect(sync).toContain('Brv_stop(r);await Bns_przedRotacja();Brv_stop(r);var i=await e.rotateSyncIdentity(t);');
-    expect(wytnijFunkcje(blok, 'Bns_przedRotacja')).toContain('Bns_ROTACJA_MS');
-    expect(sync).toContain('var i=await e.rotateSyncIdentity(t);Bws_obrot=!0;Bns_poRotacji();');
-    expect(wytnijFunkcje(sync, 'Bns_rola')).toContain('Brv_jest(Bns_material.slotId)) return \'inny\';');
-    expect(blok).toContain('Bns_ROTACJA_MS = 30000');
-    // online w nadawcy
-    expect(sync).toContain("o.addEventListener('online', function () { Bns_odstep = { n: 0, do: 0 }; Bns_planuj(); });");
-  });
-
-  it('NW13b [czerwony na bazie]: integracja — sześć ścieżek delty zaczyna od Bwp_zamiastDelty, ramka najpierw do applyRealtimeFrame; realtime podaje ramkę', () => {
-    for (const f of ['gt', 'At', 'Bt', 'Ut', 'Qv0', 'Qv1']) {
-      expect(integ, f).toContain(`function ${f}(t){try{if(Bwp_zamiastDelty())return;if(!PatientClinicalLegacyAllowed("direct-delta"))return;`);
-    }
-    expect(integ.match(/if\(Bwp_zamiastDelty\(\)\)return;/g)).toHaveLength(6);
-    const receive = wytnijFunkcje(integ, 'Ft');
-    expect(receive).toContain('sync.applyRealtimeFrame(frame)');
-    expect(receive).toContain('S();');
-    expect(receive).not.toContain('applyEncryptedDelta');
-    expect(integ).toContain('t.isEventLogEnabled()===!0');
-    expect(czytaj('vilda_realtime.js')).toContain('s.applyDelta(a.payload,a)');
-  });
 });

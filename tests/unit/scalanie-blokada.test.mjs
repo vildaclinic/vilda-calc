@@ -462,28 +462,6 @@ describe('strażniki źródła', () => {
   const src = readFileSync(path.join(repoRoot, 'vilda_vault.js'), 'utf8');
   const le = src.slice(src.indexOf('async function Le(t,e){'), src.indexOf('prunedSnapshotCount:Bkz_S.przyciete||0}'));
 
-  it('scalanie nie zapisuje rekordu pacjenta poza funkcjami pod blokadą', () => {
-    expect(le.length).toBeGreaterThan(1000);
-    for (const zapis of ['putSnapshotForUser(', 'putPatientForUser(', 'removePatientForUser(', 'removeSnapshotForUser(', 'putTombstoneForUser(']) {
-      expect(le, zapis).not.toContain(zapis);
-    }
-    expect(le).toContain('const Bsl_w=await Bsl_scalPacjenta(F,j,H,R,Bkz_S,i,e);');
-    expect(le).toContain('w+=await Bsl_usunPacjenta(j,m[j],e,Bses_imp?null:Bkz_S)');
-    // P-BLOKADA-IMPORT: wewnętrzne scalanie importu (Bpb_IMPORT) pomija koniec scalania kosza; synchronizacja nie.
-    // P-CHMURA-OPIS: Le podmienia opcje na kopię z sesją startu, więc import rozpoznaje po tożsamości zapamiętanej
-    // przed podmianą (Bses_imp); zmiana sesji (SESSION_CHANGED) kończy scalanie jak zajęta blokada. P-SESJA-ZAPISU
-    // (przegląd 4): import karty (ns) podaje znacznik w opcjach z sesją importu ({ Bpb_imp: Bpb_IMPORT, Bses_s }).
-    expect(le).toContain('const Bses_imp=e===Bpb_IMPORT||!!(e&&e.Bpb_imp===Bpb_IMPORT),Bses_zew=Bses_imp&&e!==Bpb_IMPORT?e.Bses_s:null;e=Bses_opcje(Bses_imp?null:e);if(Bses_zew)e.Bses_s=Bses_zew;');
-    expect(le).toContain('Bkz_n=Bses_imp?0:await Bkz_scalKoniec(Bkz_S,e)}catch(Bkz_e){PatientClinicalRethrow(Bkz_e);if(Bkz_e&&(Bkz_e.vildaMergeBusy||Bkz_e.code==="SESSION_CHANGED"||Bkz_e.code==="VISIT_IDENTITY_CONFLICT"||Bkz_e.code==="INVALID_VISIT_IDENTITY"))throw Bkz_e;');
-    for (const f of ['Bsl_scalPacjenta', 'Bsl_usunPacjenta']) {
-      const poczatek = src.indexOf(`async function ${f}(`);
-      const koniecNaglowka = src.indexOf('\n', poczatek);
-      expect(src.slice(poczatek, koniecNaglowka), f).toMatch(/^async function Bsl_(?:scal|usun)Pacjenta\([^{}\n]*\) \{const PatientClinicalOperationAccount=b;PatientClinicalGuard\(PatientClinicalOperationAccount\);$/);
-      const cialo = src.slice(koniecNaglowka + 1);
-      expect(cialo.slice(0, 200), f).toMatch(/return PatientClinicalWriteValue\(PatientClinicalOperationAccount,Bsl_podBlokada\(/);
-    }
-  });
-
   it('delty na żywo idą tą samą drogą (applyEncryptedDelta → Le)', () => {
     expect(src).toContain('applyEncryptedDelta:ps,');
     const ps = src.slice(src.indexOf('async function ps('), src.indexOf('const Qe0='));

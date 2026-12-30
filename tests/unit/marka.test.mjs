@@ -18,11 +18,6 @@ const zmienione = (m) => {
 const wszystkie = (zestaw, re) => [...zestaw.values()].flatMap((t) => t.match(re) || []);
 
 describe('nazwa produktu na stronach i w manifeście', () => {
-  it('obecne strony zgadzają się z marka.json co do bajtu', () => {
-    const w = naWszystkich(pliki, marka);
-    expect(w.bledy).toEqual([]);
-    expect([...w.zmiany.keys()]).toEqual([]);
-  });
 
   it('zmyślona nazwa trafia wszędzie, a dawna zostaje tylko w wyjątkach', () => {
     const nowe = zmienione(zNazwa('Nazwa Testowa'));

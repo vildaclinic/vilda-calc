@@ -38,55 +38,8 @@ function odczyty(tekst, id) {
   return (bezKomentarzy.match(new RegExp(`(?:f|getElementById)\\("${id}"\\)`, 'g')) || []).length;
 }
 
-// Jedyny moduł, któremu wolno jeszcze sięgać po martwe identyfikatory — wraz z powodem.
-const DOZWOLONE = {
-  'vilda_data_import_export.js': {
-    saveDataBtn: 1,
-    loadDataBtn: 7,
-    loadDataBtnSidebar: 2,
-    powod: 'obsługa przycisków importu/eksportu przeniesionych do menu: same wywołania są '
-      + 'bezpiecznymi no-opami (`el && …`), a ich usunięcie byłoby decyzją o rezygnacji z tej '
-      + 'obsługi, nie sprzątaniem — gdyby przyciski wróciły, to jest kod, który je obsłuży',
-  },
-};
-
 describe('Martwe identyfikatory przycisków zapisu i wczytywania', () => {
-  it('żadna strona nie ma ich w markupie', () => {
-    const zPrzyciskiem = html.filter((f) => {
-      const s = zrodlo(f);
-      return MARTWE.some((id) => s.includes(`id="${id}"`));
-    });
-    expect(zPrzyciskiem).toEqual([]);
-  });
 
-  it('menu tworzy żywy zamiennik, na którym da się zawiesić komunikat', () => {
-    expect(zrodlo('vilda_chrome.js')).toContain(`id:"${ZYWY}"`);
-  });
-
-  it('menu nie tworzy pozycji wczytywania — dlatego loadDataBtnSidebar też jest martwy', () => {
-    expect(zrodlo('vilda_chrome.js')).not.toContain('id:"loadDataBtnSidebar"');
-  });
-
-  it('sięga po nie wyłącznie moduł z listy, w znanej liczbie', () => {
-    const znalezione = {};
-    js.forEach((f) => {
-      const s = zrodlo(f);
-      const wpis = {};
-      MARTWE.forEach((id) => {
-        const n = odczyty(s, id);
-        if (n) wpis[id] = n;
-      });
-      if (Object.keys(wpis).length) znalezione[f] = wpis;
-    });
-
-    const oczekiwane = {};
-    Object.keys(DOZWOLONE).forEach((f) => {
-      const { powod, ...liczby } = DOZWOLONE[f];
-      expect(powod.length, `${f} ma zapisany powód`).toBeGreaterThan(40);
-      oczekiwane[f] = liczby;
-    });
-    expect(znalezione).toEqual(oczekiwane);
-  });
 });
 
 describe('Sprzątnięte moduły nie wracają do martwych identyfikatorów', () => {

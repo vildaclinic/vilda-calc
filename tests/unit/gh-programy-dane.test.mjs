@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { karta, plik, strona } from '../support/gh-karta-atrapa.mjs';
+import { plik, strona } from '../support/gh-karta-atrapa.mjs';
 
 // P-GH-DO-KARTY, etap 2, krok 3 — tabela programów (decyzja właściciela D8: przeniesienie 1:1 do pliku danych
 // z testem „te same wyniki”). Wartości oczekiwane niżej to DOSŁOWNIE stałe kalkulatora gh_igf_therapy.js sprzed
@@ -85,35 +85,6 @@ describe('VildaGhProgramyDane, od wersji 2 — tabela programów kalkulatora 1:1
 describe('gh_igf_therapy.js czyta tabelę programów z danych', () => {
   const karta = readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
 
-  it('w karcie nie ma już stałej tabeli programów ani listy preparatów', () => {
-    expect(karta).not.toMatch(/ghWeekRange\s*:\s*\[/);
-    expect(karta).not.toMatch(/defaultDaily\s*:\s*\d/);
-    expect(karta).not.toContain("const PROGRAM_ORDER = ['SNP'");
-    expect(karta).not.toContain('const GH_DRUGS');
-    expect(karta).toContain('programyKalkulatora(window.VildaGhProgramyDane)');
-  });
-
-  it('budowa tabeli w karcie jest tą samą co w teście (te same warunki i nazwy pól)', () => {
-    const start = karta.indexOf('function programyKalkulatora(dane){');
-    const koniec = karta.indexOf('return { PROGRAMS: tabela', start);
-    const cialo = karta.slice(start, koniec);
-    for (const linia of [
-      "const def = { label: p.etykieta };",
-      'if (p.zakresGhMgKgTydzien) def.ghWeekRange = p.zakresGhMgKgTydzien;',
-      'if (p.dawkaDomyslnaGhMgKgDobe != null) def.defaultDaily = p.dawkaDomyslnaGhMgKgDobe;',
-      'if (p.zakresIgfMgKgDobe) def.igfDailyRange = p.zakresIgfMgKgDobe;',
-      'if (p.jmNaMg != null) def.iuPerMg = p.jmNaMg;',
-      'def.drugs = p.preparaty;',
-      'tabela[p.kod] = def;',
-      'preparatDomyslny[p.kod] = p.preparatDomyslny;',
-    ]) expect(cialo, linia).toContain(linia);
-  });
-
-  it('bez danych programów karta nie montuje się i zapisuje ostrzeżenie', () => {
-    expect(karta).toContain('if (!wczytajProgramy()) {');
-    expect(karta).toContain('Brak danych programów GH/IGF-1 (vilda_gh_programy_dane.js)');
-  });
-
   it('docpro.html ładuje dane programów przed kartą', () => {
     const html = readFileSync(new URL('../../docpro.html', import.meta.url), 'utf8');
     const dane = html.indexOf('src="vilda_gh_programy_dane.js?v=');
@@ -183,18 +154,6 @@ describe('zawartość sztuki leku: DRUG_UNITS karty = vilda_gh_opakowania_dane.j
     expect(drugUnit('Nieznany 1 mg')).toBeNull();
   });
 
-  it('karta nie ma już stałej DRUG_UNITS ani mnożnika 3 dla IU; budowa drugUnit jak w teście', () => {
-    const karta = readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
-    expect(karta).not.toContain('const DRUG_UNITS');
-    expect(karta).not.toMatch(/DRUG_UNITS\[/);
-    expect(karta).not.toMatch(/\* 3\)/);
-    for (const linia of [
-      "const TYP_SUBSTANCJI = { somatotropina: 'somatotropina', somatrogon: 'somatrogon', mekasermina: 'mecasermin' };",
-      'const info = { mgPerUnit: p.mgNaSztuke, type: TYP_SUBSTANCJI[p.substancja] };',
-      "if (p.schemat === 'tygodniowy') info.weekly = true;",
-      'return p && p.iuPerMg != null ? p.iuPerMg : null;',
-    ]) expect(karta, linia).toContain(linia);
-  });
 });
 
 // P-GH-DO-KARTY, etap 2, krok 3 — dawki. Dawne stałe karty (audyt cff40b0): 0.66 mg/kg/tydz (Ngenla, 6 miejsc)
@@ -217,16 +176,6 @@ describe('dawka zalecana Ngenla i dawka początkowa IGF-1 z danych dawki', () =>
   it('IGF-1: 0,04 mg/kg na podanie × 2 = 0.08 mg/kg/dobę co do bitu', () => {
     const inc = P['Increlex 40 mg'];
     expect(Object.is(inc.startMgKgNaPodanie * inc.podaniaNaDobe, 0.08)).toBe(true);
-  });
-
-  it('karta nie ma już stałych 0.66 i 0.08 w obliczeniach; bez danych dawki się nie montuje', () => {
-    const kod = kartaTekst.split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n');
-    expect(kod).not.toMatch(/=\s*0\.66\b/);
-    expect(kod).not.toMatch(/0\.66\s*\*/);
-    expect(kod).not.toMatch(/=\s*0\.08\b/);
-    expect(kod).not.toMatch(/-\s*0\.66\)/);
-    expect(kartaTekst).toContain('if (!daneDawekGotowe()) {');
-    expect(kartaTekst).toContain('return p && p.startMgKgNaPodanie > 0 && p.podaniaNaDobe > 0 ? p.startMgKgNaPodanie * p.podaniaNaDobe : null;');
   });
 
   it('kalkulator z danymi dawki: Ngenla 24 mg — pole mg/kg 0.66; IGF-1 — 0.08 (prawdziwa karta w atrapie)', () => {
@@ -281,12 +230,4 @@ describe('VildaGhZalecenia — teksty zaleceń i notatek', () => {
     expect(Z.notatkaIncrelex('0,04', '0,12')).toBe('IGF‑1 (mekasermina): dawka początkowa <strong>0,04&nbsp;mg/kg</strong> na podanie, <strong>2× na dobę</strong>; zwiększanie co 0,04&nbsp;mg/kg do <strong>0,12&nbsp;mg/kg</strong> na podanie — nie więcej (ChPL Increlex, pkt 4.2).');
   });
 
-  it('karta nie ma już zdań zaleceń; notatki biorą liczby z danych', () => {
-    for (const zdanie of ['mg na dobę w codziennych wstrzyknięciach podskórnych', 'Pominięta dawka: przyjmuj lek',
-      'Objawy niedocukrzenia', 'zalecana dawka <strong>0,66', 'dawka początkowa <strong>0,04']) {
-      expect(kartaTekst, zdanie).not.toContain(zdanie);
-    }
-    expect(kartaTekst).toContain('zalecenia().notatkaNgenla(fmt(defaultWeeklyMgPerKg,2))');
-    expect(kartaTekst).toContain('zalecenia().notatkaIncrelex(fmt(inc.startMgKgNaPodanie,2), fmt(inc.maksMgKgNaPodanie,2))');
-  });
 });

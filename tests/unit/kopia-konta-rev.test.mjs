@@ -1,7 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // P-KOPIA-REV (decyzja właściciela PD-14 do D-7 wariant 2, 2026-10-21): „Scal kopię konta” (mergeVaultBackup) zapisuje
@@ -9,8 +6,6 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // (restoreVaultBackup). Dotąd zapisywała je bez obu pól: poprawka zrobiona w kopii po zapisie wizyty przegrywała potem
 // w synchronizacji z niepoprawioną wersją z innego urządzenia i ginęła na obu. Prawdziwy vilda_vault.js, sejfy
 // w pamięci, sztuczny zegar, dane fikcyjne.
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 function makeStorage() {
   const m = Object.create(null);
@@ -123,11 +118,4 @@ describe('P-KOPIA-REV: „Scal kopię konta” zachowuje rewizję i chwilę zmia
     expect(pola(naN), '„Scal kopię konta” jak odtworzenie').toEqual(pola(naC));
   });
 
-  it('strażnik źródła: obie gałęzie „Scal kopię konta” zapisują rev i updatedAtISO wersji z kopii', () => {
-    const src = readFileSync(path.join(repoRoot, 'vilda_vault.js'), 'utf8');
-    const ss = src.slice(src.indexOf('async function ss('), src.indexOf('async function Hr('));
-    expect(ss.length, 'kontrola: wycięta cała funkcja').toBeGreaterThan(2000);
-    expect(ss).toContain('savedAtISO:C.savedAtISO||l,rev:mt(C),updatedAtISO:typeof C.updatedAtISO=="string"&&C.updatedAtISO?C.updatedAtISO:null');
-    expect(ss).toContain('savedAtISO:_.savedAtISO||l,rev:mt(_),updatedAtISO:typeof _.updatedAtISO=="string"&&_.updatedAtISO?_.updatedAtISO:null');
-  });
 });

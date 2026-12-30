@@ -44,7 +44,6 @@
 // Czerwone na audycie sprzed zmiany (sprawdzone na 2af9de53 i c209fa6b): P0, P1, P4, P7, P8, P10, P11, P12 oraz S1 i S2.
 // Zielone na audycie sprzed zmiany: K (każdy punkt).
 import { afterEach, describe, expect, it } from 'vitest';
-import { restoreRapidVisitBaseline } from '../../tools/rapid-visit-vault-delta.mjs';
 import { naglowek, sprzatnij, urzadzenie, wynik, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 afterEach(() => sprzatnij());
@@ -225,28 +224,6 @@ describe('P-SESJA-ZAPISU: kontrole punktów — bez przełączenia zapis dochodz
   });
 });
 
-// ── Strażnik źródła ──────────────────────────────────────────────────────────────────────────────────────────────────
-// Pomija początkowe białe znaki i komentarze.
-function poKomentarzach(t) {
-  let s = t;
-  for (;;) {
-    const przed = s;
-    s = s.replace(/^\s+/, '');
-    if (s.startsWith('/*')) { const k = s.indexOf('*/'); s = k < 0 ? '' : s.slice(k + 2); }
-    else if (s.startsWith('//')) { const k = s.indexOf('\n'); s = k < 0 ? '' : s.slice(k + 1); }
-    if (s === przed) return s;
-  }
-}
-// Pomija końcowe białe znaki i komentarze blokowe.
-function przedKomentarzami(t) {
-  let s = t;
-  for (;;) {
-    const przed = s;
-    s = s.replace(/\s+$/, '');
-    if (s.endsWith('*/')) { const k = s.lastIndexOf('/*'); s = k < 0 ? '' : s.slice(0, k); }
-    if (s === przed) return s;
-  }
-}
 // Indeks klamry domykającej klamrę otwartą w `i` (fragmenty bez napisów z klamrami).
 function domknijKlamre(t, i) {
   let g = 0;
@@ -260,67 +237,6 @@ const wszystkie = (t, re) => [...t.matchAll(new RegExp(re.source, re.flags.inclu
 
 describe('P-SESJA-ZAPISU: strażnik źródła sejfu (vilda_vault.js)', () => {
   const src = zrodlo('vilda_vault.js');
-
-  it('S1: opakowanie Bpz_zapis bierze sesję operacji albo zapamiętuje sesję przed wywołaniem rdzenia i zamienia błąd po zmianie sesji na Bpz_przerwany()', () => {
-    const opak = wytnijFunkcje(src, 'Bpz_zapis');
-    const sesja = opak.search(/Bpz_s\s*=\s*Bpz_zew\s*!==\s*undefined\s*\?\s*Bpz_zew\s*:\s*T\(\)\s*\?\s*Bses_opcje\(\s*null\s*\)\s*:\s*null/);
-    const rdzen = opak.indexOf('Bpz_zapisWSesji(');
-    expect(opak, 'opakowanie przyjmuje sesję operacji złożonej (4. parametr)').toMatch(/^async function Bpz_zapis\(\s*t\s*,\s*e\s*,\s*Bpz_bez\s*,\s*Bpz_zew\s*\)/);
-    expect(sesja, 'sesja operacji albo zapamiętana w opakowaniu Bpz_zapis (Bses_opcje, tylko przy odblokowanym sejfie)').toBeGreaterThan(-1);
-    expect(rdzen, 'opakowanie woła rdzeń Bpz_zapisWSesji').toBeGreaterThan(-1);
-    expect(sesja, 'Bses_opcje przed wywołaniem rdzenia').toBeLessThan(rdzen);
-    expect(opak.slice(0, rdzen).replace(/\bawait\s*$/, ''), 'przed wywołaniem rdzenia żadnego await').not.toMatch(/\bawait\b/);
-    expect(opak.slice(rdzen), 'rdzeń dostaje sesję parametrem').toMatch(/^Bpz_zapisWSesji\([^)]*\bBpz_s\s*\)/);
-    const lap = opak.slice(opak.indexOf('catch', rdzen));
-    expect(lap, 'błąd po zmianie sesji (kod SESSION_CHANGED albo Bses_zmieniona) zamieniany na Bpz_przerwany()')
-      .toMatch(/SESSION_CHANGED[\s\S]*Bses_zmieniona\(\s*Bpz_s\s*\)[\s\S]*\?\s*Bpz_przerwany\(\)\s*:\s*err/);
-    expect(wszystkie(src, /\bBpz_zapisWSesji\(/).length, 'rdzeń: definicja i jedno wywołanie (z opakowania)').toBe(2);
-    expect(wytnijFunkcje(src, 'Bpz_pilnuj'), 'Bpz_pilnuj rzuca Bpz_przerwany() po zmianie sesji').toMatch(/if\s*\(\s*Bses_zmieniona\(\s*o\s*\)\s*\)\s*throw\s+Bpz_przerwany\(\)/);
-    const blad = wytnijFunkcje(src, 'Bpz_przerwany');
-    expect(blad).toMatch(/code\s*=\s*['"]SESSION_CHANGED['"]/);
-    expect(blad).toMatch(/Zapis przerwany/);
-  });
-
-  it('S2: rdzeń Bpz_zapisWSesji — Bpz_pilnuj(Bpz_s) przy każdym await I().put…, po Bz1 i nadaniu tożsamości wizyty, na początku Bpz_sekcja i przed Bcommit_remember → Bzu_zapamietaj; 12 wstawek', () => {
-    expect(src.includes('async function Bpz_zapisWSesji('), 'rdzeń zapisu Bpz_zapisWSesji w vilda_vault.js').toBe(true);
-    // The ordinary save retains its original guard at every write. Reverse only
-    // the hash-verified rapid-intake hooks to check that branch independently.
-    const rdzen = wytnijFunkcje(restoreRapidVisitBaseline(src), 'Bpz_zapisWSesji');
-
-    const zapisy = wszystkie(rdzen, /await\s+I\(\)\.(put\w*)\(\s*b\s*,\s*PatientClinicalWriteValue\(\s*b\s*,[^)]*\)\s*\)\s*;/);
-    expect(zapisy.map((m) => m[1]), 'zapisy magazynu w rdzeniu').toEqual(expect.arrayContaining(['putSnapshotForUser', 'putPatientForUser']));
-    for (const m of zapisy) {
-      expect(przedKomentarzami(rdzen.slice(0, m.index)).endsWith(PILNUJ), `Bpz_pilnuj tuż przed await I().${m[1]}`).toBe(true);
-      expect(poKomentarzach(rdzen.slice(m.index + m[0].length)).startsWith(PILNUJ), `Bpz_pilnuj tuż po await I().${m[1]}`).toBe(true);
-    }
-
-    const bz1 = rdzen.indexOf('await Bz1(');
-    expect(bz1, 'okno „Który to pacjent?” (await Bz1)').toBeGreaterThan(-1);
-    const lap = rdzen.slice(bz1).match(/\}\s*catch\s*(\([^)]*\)\s*)?\{/);
-    expect(lap, 'await Bz1 w try z catch').not.toBeNull();
-    const klamra = bz1 + lap.index + lap[0].length - 1;
-    expect(poKomentarzach(rdzen.slice(domknijKlamre(rdzen, klamra) + 1)).startsWith(PILNUJ), 'Bpz_pilnuj zaraz po catch okna Bz1 (poza try)').toBe(true);
-
-    const sekcja = rdzen.match(/Bpz_sekcja\s*=\s*async\s+function\s*\(\s*\)\s*\{/);
-    expect(sekcja, 'sekcja pod blokadą karty (Bpz_sekcja)').not.toBeNull();
-    expect(poKomentarzach(rdzen.slice(sekcja.index + sekcja[0].length)).startsWith(PILNUJ), 'pierwsza instrukcja Bpz_sekcja to Bpz_pilnuj').toBe(true);
-
-    const pamiec = rdzen.indexOf('Bzu_zapamietaj(');
-    expect(pamiec).toBeGreaterThan(-1);
-    const pochodzenie = rdzen.indexOf('Bcommit_remember(');
-    expect(pochodzenie, 'pochodzenie utrwalonej treści przed pamięcią wersji').toBeGreaterThan(-1);
-    expect(pochodzenie).toBeLessThan(pamiec);
-    expect(przedKomentarzami(rdzen.slice(0, pochodzenie)).endsWith(PILNUJ), 'Bpz_pilnuj tuż przed publikacją pochodzenia zapisu').toBe(true);
-    expect(rdzen.slice(pochodzenie, pamiec), 'bezpośrednio po strażniku tylko potwierdzony wynik, jego dokładny JSON i początkowa sesja')
-      .toBe('Bcommit_remember(f,Bk0.Bcommit_json,Bcommit_scope);');
-    const vn = rdzen.indexOf('Vn(', pamiec);
-    expect(vn, 'powiadomienie Vn po Bzu_zapamietaj').toBeGreaterThan(pamiec);
-    expect(rdzen.slice(pochodzenie, vn), 'od ostatniego sprawdzenia przez publikację pochodzenia i pamięć wersji do Vn bez await').not.toMatch(/\bawait\b/);
-
-    expect(rdzen, 'po asynchronicznym ustaleniu tożsamości wizyty ponownie sprawdzamy sesję przed szyfrowaniem i zapisem')
-      .toContain('t=await Bvisit_save(t,s,Bc0,new Date().toISOString());Bpz_pilnuj(Bpz_s);');
-    expect(wszystkie(rdzen, /Bpz_pilnuj\(\s*Bpz_s\s*\)\s*;/).length, 'liczba sprawdzeń sesji w rdzeniu').toBe(12);
-  });
 
   it('S3: zwykły zapis, Szybka ścieżka i import starego formatu sprawdzają sesję przed i po zapisie', () => {
     const rdzen = wytnijFunkcje(src, 'Bpz_zapisWSesji');

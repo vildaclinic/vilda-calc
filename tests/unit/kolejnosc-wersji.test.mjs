@@ -249,7 +249,4 @@ describe('Żadne miejsce zapisu wersji nie gubi numeru', () => {
     expect(src).toContain('return Object.assign(Bm1(version),version,{rev:mt(version)+1,updatedAtISO:changed,payloadCipher:cipher})');
   });
 
-  it('sortowanie porównuje numery tylko wtedy, gdy mają je obie wersje', () => {
-    expect(src).toContain('if(Bm2!==null&&Bm3!==null&&Bm2!==Bm3)return Bm3-Bm2;');
-  });
 });

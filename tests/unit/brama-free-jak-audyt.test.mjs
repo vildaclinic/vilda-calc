@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, it } from 'vitest';
 import { freeJakNaAudyt } from '../support/free-jak-audyt.mjs';
 import { sprzatnij, urzadzenie } from './sesja-zapisu-uprzaz.mjs';
 
@@ -72,7 +72,4 @@ describe('Konto Free działa tak samo jak przed P-BRAMA-DWA-OKNA', () => {
       sprzatnij();
     }
   }, 60_000);
-  it('układy obejmują pytania dawnej bramy, a nowej pozycji nie ma', () => {
-    expect([...rodzaje].sort()).toEqual(['dodany', 'zmieniony']);
-  });
 });

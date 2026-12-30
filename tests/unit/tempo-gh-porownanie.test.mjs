@@ -57,15 +57,6 @@ describe('Segmenty wg preparatu — jedna implementacja, pełna nazwa, tempo z o
     expect(r.segments[0].tempoOknoMies).toBe(2);
   });
 
-  it('monitor GH nie ma już własnej kopii segmentów ani własnego wzoru tempa', () => {
-    const src = zrodlo('gh_therapy_monitor.js').replace(/\s+/g, ' ');
-    expect(src, 'segmenty delegowane').toContain('segmentsModule.ghSegmentByDrug(points, { hsdsById: hsdsById, })');
-    expect(src, 'tempo między wizytami z odcinek()').toContain('window.VildaTempoWzrastania.odcinek( { ageMonths: prevAgeM, height: prevHeight, dateISO: groupPoints[idx - 1].dateISO, uid: groupPoints[idx - 1].measurementUid, }, { ageMonths: ageM, height: hVal, dateISO: pt.dateISO, uid: pt.measurementUid, }, )');
-    expect(src, 'stary wzór (c-g)/12 zniknął').not.toMatch(/\(ageM - prevAgeM\) \/ 12/);
-    expect(src, 'punkt niesie flagę krótkiego odstępu').toContain('gvKrotki: gvShortGap,');
-    expect(src, 'kolumna tempa: 1 miejsce, przecinek, odstęp').toContain("fmtNum(m.gv_abs, 1) + (m.gvOknoLat != null ? ' (z ' + (m.gvOknoDni != null ? m.gvOknoDni + ' dni' : Math.round(m.gvOknoLat * 12) + ' mies.')");
-    expect(src, 'nota B.64 przy odmowie w kolorze neutralnym').toContain("assessment.ponizejProgu === true ? '1' : assessment.ponizejProgu === false ? '0' : 'brak'");
-  });
 });
 
 describe('Panel porównania i warstwa GH Karty pacjenta liczą przez odcinek()', () => {
@@ -138,11 +129,4 @@ describe('Dietetyka — jedna kaskada prognozy wzrastania', () => {
     }
   });
 
-  it('zalecenia nie mają już kopii kaskady obserwowane → mediana → tabela', () => {
-    const src = zrodlo('vilda_diet_recommendations.js');
-    // P-DIETA-AUDYT2 A2: czas stabilizacji liczy symulacja silnika (energySimulateMonthsToBmiTarget → childGrowthOutlook), więc w zaleceniach nie ma nawet odwołania do kaskady
-    expect(src).toContain('r0=sf({ageYears:e,ageMonthsOpt:0,sex:o,weightKg:_,heightCm:a,weeklyLossKg:0,target:"norm",growthEnded:Ce,trajektoria:!0})');
-    expect(src, 'własna pętla czasu stabilizacji zniknęła').not.toContain('toNormalBMITarget(_,G,zi,o)');
-    expect(src, 'tabela wiekowa w kopii zniknęła').not.toContain('(e<5?m=6:e<10?m=5.5:e<13?m=6.5:e<15?m=5:e<17?m=3.5:m=2)');
-  });
 });

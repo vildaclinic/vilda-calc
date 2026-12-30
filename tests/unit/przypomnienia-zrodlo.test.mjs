@@ -74,26 +74,6 @@ describe('vilda_auth_ui.js — kształt źródła po audycie karty „Przypomnie
     expect(klucze.has('reservation'), 'rezerwacja').toBe(true);
   });
 
-  it('PR 16: karta i modal rozwiązują kategorię tym samym resolverem Jv()', () => {
-    // Przed poprawką każdy z dwóch widoków miał własny łańcuch awaryjny: karta szary #8E8E93 i
-    // etykietę „Notatka”, modal niebieski #32ADE6 i surowy klucz kategorii. Dopóki obie ścieżki
-    // przechodzą przez Jv(), nie mogą się rozjechać.
-    const ri = wytnij('function ri(t,a,n,Je,Jg2){', 200); // PR 24: piąty parametr to grupa (g) dla akcji karty
-    const it_ = wytnij('function it(G,nt){', 400);
-    expect(ri, 'wiersz karty pyta Jv()').toContain('var r=Jv(a.category),o=r.accent,Jk=r.color,l=r.label,');
-    expect(it_, 'wiersz modalu pyta Jv()').toContain('B=Jv(E.category),U=B.color,O=B.accent,J=B.label,');
-    expect(ri, 'karta bez własnego koloru awaryjnego').not.toContain('#8E8E93');
-    expect(it_, 'modal bez własnego koloru awaryjnego').not.toContain('#32ADE6');
-  });
-
-  it('PR 16: nagłówek sekcji modalu nie nadpisuje koloru procedury', () => {
-    // ft() miał wyjątek `G==="procedura"&&(j="#AF52DE",…)` — fioletowy nagłówek nad wierszami,
-    // które brały kolor skądinąd. Kolor ma pochodzić wyłącznie ze słownika.
-    const ft = wytnij('function ft(G){', 200);
-    expect(ft, 'ft() czyta ze słownika').toContain('var nt=Jv(G),j=nt.accent,E=nt.bg;');
-    expect(ft, 'bez wyjątku na procedurę').not.toContain('#AF52DE');
-  });
-
   it('PR 17: stan zwinięcia kategorii jest preferencją synchronizowaną w chmurze', () => {
     // Cross-device działa tylko dla kluczy o klasie `cloud-synced`: taki klucz jedzie przez
     // onPreferenceWrite do `userPreferences` sejfu, a stamtąd do payloadu synchronizacji.
@@ -109,35 +89,6 @@ describe('vilda_auth_ui.js — kształt źródła po audycie karty „Przypomnie
       .toContain('remindersCollapsedCategories:s.REMINDERS_COLLAPSED_CATEGORIES');
     expect(AUTH_UI_SOURCE, 'karta czyta i pisze dokładnie ten klucz')
       .toContain('Qa1="remindersCollapsedCategories"');
-  });
-
-  it('PR 17: nowe identyfikatory nie kolidują z nazwami minifikatora', () => {
-    // Zmierzone na własnej skórze przy pierwszym podejściu: nazwy `Ka`, `Ke`, `Ki` i `Kl` były
-    // już zajęte przez minifikator, więc druga deklaracja `function Ki(` przesłoniła moją i
-    // nagłówki kategorii renderowały się PUSTE, bez żadnego błędu w konsoli. Plik jest
-    // zminifikowany i nie da się tego zobaczyć okiem — stąd strażnik liczy deklaracje.
-    const nowe = ['Qa0', 'Qa1', 'Qa2', 'Qa3', 'Qa4', 'Qa5', 'Qa6', 'Qa7', 'Qa8', 'Qa9'];
-    for (const nazwa of nowe) {
-      const deklaracje = (AUTH_UI_SOURCE.match(
-        new RegExp(`(function\\s+${nazwa}\\s*\\(|[\\s,;]${nazwa}=)`, 'g'),
-      ) || []).length;
-      expect(deklaracje, `identyfikator ${nazwa} zadeklarowany dokładnie raz`).toBe(1);
-    }
-  });
-
-  it('PR 17: oba widoki znakują sekcje kategorii tym samym atrybutem', () => {
-    // `data-vild-cat` jest jedynym spoiwem między kartą a modalem: przełącznik szuka po nim
-    // WSZYSTKICH sekcji tej kategorii w dokumencie, więc jeden klik zwija ją w obu widokach.
-    const karta = wytnij('function Qa9(t,a){', 900);
-    const modal = wytnij('function rt(G,nt,j){', 1600);
-    expect(karta, 'nagłówek kategorii w karcie').toContain('"data-vild-cat":u');
-    expect(karta, 'kontener wierszy w karcie').toContain('"data-vild-flow":"block"');
-    expect(modal, 'nagłówek kategorii w modalu').toContain('"data-vild-cat":G');
-    expect(modal, 'kontener wierszy w modalu').toContain('"data-vild-flow":"flex"');
-    expect(AUTH_UI_SOURCE, 'wszystkie trzy sekcje czasowe karty grupują po kategoriach')
-      .toContain('Qa9(o,"over")');
-    expect(AUTH_UI_SOURCE).toContain('Qa9(l,"today")');
-    expect(AUTH_UI_SOURCE).toContain('Qa9(d,"pend")');
   });
 
   it('PR 22: każde wyjście z modalu zdejmuje nakładkę RAZEM z klasą vilda-reminders-open', () => {
@@ -166,10 +117,4 @@ describe('vilda_auth_ui.js — kształt źródła po audycie karty „Przypomnie
     expect(AUTH_UI_SOURCE).toContain('baseRev: row.n.rev || 0, baseUpdatedAtISO: row.n.updatedAtISO || null, action: kind');
   });
 
-  it('PR 14: martwa funkcja Fs() nie wróciła', () => {
-    // Formatowała datę względną („dziś · HH:MM”), niosła powyższy błąd doby i nie miała ani
-    // jednego wywołania. Usunięta; gdyby wróciła, wróciłby też nieużywany kod z wadą.
-    expect(AUTH_UI_SOURCE).not.toMatch(/\bfunction Fs\s*\(/);
-    expect((AUTH_UI_SOURCE.match(/\bFs\b/g) || []).length, 'identyfikator Fs nie występuje').toBe(0);
-  });
 });

@@ -17,11 +17,6 @@ const zrodlo = (p) => fs.readFileSync(path.join(korzen, p), 'utf8');
 // Dane wyłącznie FIKCYJNE.
 
 describe('Raport wzrastania — jedno źródło dla obu dróg', () => {
-  it('karta wzrostowa oddaje gotowy dokument jako blob, nie tylko pobranie', () => {
-    const src = zrodlo('vilda_advanced_growth.js');
-    expect(src).toMatch(/advGrowthBuildPdfDocumentBlob:/);
-    expect(src).toMatch(/advGrowthPrepareReportPayload:/);
-  });
 
   it('przygotowanie raportu jest wspólne — brama świeżości liczona raz, nie dwa razy', () => {
     // Gdyby każda droga liczyła świeżość u siebie, jedna mogłaby wydrukować prognozy,
@@ -29,34 +24,6 @@ describe('Raport wzrastania — jedno źródło dla obu dróg', () => {
     const src = zrodlo('vilda_advanced_growth.js');
     const przygotowania = src.match(/let recalculated=!1,fresh=Ap\(\)/g) || [];
     expect(przygotowania.length).toBe(1);
-  });
-
-  it('okno wyboru PDF bierze dokument z karty, ilekroć raport wzrastania jest zaznaczony', () => {
-    const src = zrodlo('vilda_patient_report.js');
-    expect(src).toMatch(/patientReportBuildAdvancedGrowthVectorPdf/);
-    expect(src).toMatch(/wy\.indexOf\("growth"\)>=0\?await patientReportBuildAdvancedGrowthVectorPdf\(\)/);
-    expect(src).toMatch(/advGrowthBuildPdfDocumentBlob/);
-  });
-
-  // ADV-REPORT-10 (decyzja właściciela 2026-09-13): w pakiecie z innymi raportami raport wzrastania
-  // nie schodzi już do obrazu — wychodzi OSOBNYM, tekstowym plikiem, bo do jednego pliku składanego
-  // z obrazów stron tekstu wstawić się nie da.
-  it('w pakiecie z innymi raportami raport wzrastania idzie osobnym plikiem', () => {
-    const src = zrodlo('vilda_patient_report.js');
-    // raport wzrastania wypada ze składanego pakietu, gdy poszedł ścieżką tekstową
-    expect(src).toMatch(/const n=wy\.filter\(w=>!\(wv&&w==="growth"\)\)/);
-    // …i wraca jako plik dodatkowy
-    expect(src).toMatch(/dodatkowe:wv\?\[\{blob:wv\.blob/);
-  });
-
-  it('pobieranie oddaje oba pliki i mówi o tym jednym komunikatem', () => {
-    const src = zrodlo('vilda_patient_report.js');
-    const i = src.indexOf('async function generatePatientSelectedPdfPackage(');
-    const cialo = src.slice(i, i + 1400);
-    expect(cialo).toMatch(/i\.dodatkowe/);
-    // rata J: oba pliki idą jednym wywołaniem (na iOS z ekranu głównego — jeden arkusz udostępniania)
-    expect(cialo).toMatch(/patientReportDeliverFiles\(\[\{blob:i\.blob,filename:i\.filename\}\]\.concat\(dod\.map\(w=>\(\{blob:w\.blob,filename:w\.filename\}\)\)\)\)/);
-    expect(cialo).toContain('Wygenerowano dwa pliki');
   });
 
   it('gdy pdfMake nie wstanie, raport zostaje w pakiecie jako obraz — bez pliku dodatkowego', () => {

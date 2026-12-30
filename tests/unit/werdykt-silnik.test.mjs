@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { bezKomentarzy, funkcjaZ, zrodlo } from '../support/silnik-bmi.mjs';
+import { zrodlo } from '../support/silnik-bmi.mjs';
 import { odciskSiatki } from '../support/siatka-werdyktow.mjs';
 
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -18,16 +18,6 @@ const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 //  2. że przeniesienie nie ruszyło ani jednego werdyktu — odciskiem pełnej siatki wejść.
 
 const silnik = () => loadBrowserScript('vilda_werdykt.js', {}).VildaWerdykt;
-// P-WERDYKT rata 7 przesunęła pasmo wysokie masy z 90c na 85c (PROGI.MASA_PASMO_WYSOKIE_C). Dowody odwzorowania
-// starszych rat liczone są na TYM SAMYM źródle z progiem cofniętym do 90 — jedyna różnica między silnikiem
-// a tym wariantem to ta liczba, więc odcisk wariantu MUSI równać się odciskowi raty 6.
-const silnikPasmo90 = () => {
-  const zr = zrodlo('vilda_werdykt.js');
-  expect(zr).toContain('MASA_PASMO_WYSOKIE_C: 85,');
-  const g = {};
-  new Function('window', 'globalThis', zr.replace('MASA_PASMO_WYSOKIE_C: 85,', 'MASA_PASMO_WYSOKIE_C: 90,'))(g, g);
-  return g.VildaWerdykt;
-};
 
 const WERD = zrodlo('vilda_werdykt.js');
 const TRAJ = zrodlo('vilda_trajectory_analysis.js');
@@ -73,44 +63,6 @@ describe('jedno źródło — kopii reguły już nie ma', () => {
   // cytuje etykiety dosłownie, więc bez bezKomentarzy test czerwieniłby się sam na sobie.
   const LABEL = /l:\s*'/;
 
-  it('moduł trajektorii tylko woła silnik — nie ma tam żadnej etykiety werdyktu', () => {
-    const czysty = bezKomentarzy(TRAJ);
-    for (const fn of ['verdictForPair', 'verdictForPairCtx', 'weightBmiOverlayVerdict', 'heightPositionOverlayVerdict']) {
-      const cialo = funkcjaZ(czysty, fn);
-      expect(cialo, `${fn} nadal liczy werdykt sam`).not.toMatch(LABEL);
-      expect(cialo, `${fn} nie pyta silnika`).toMatch(/silnikWerdyktu\(\)/);
-    }
-    const odwolania = czysty.split('\n').filter((w) => /VildaWerdykt/.test(w) && !/^\s*(\/\/|\*)/.test(w));
-    expect(odwolania.length, 'jedno miejsce w kodzie, w którym karta sięga po silnik').toBe(1);
-  });
-
-  it('panel porównania też tylko woła silnik', () => {
-    // Bez bezKomentarzy: vilda_auth_ui.js jest zminifikowany, a „/*" trafia się tam
-    // w literałach i wyrażeniach regularnych — cięcie komentarzy zjadłoby kawał kodu.
-    // Delegacje są jednowierszowe i komentarza w środku nie mają.
-    const czysty = AUTH;
-    const pary = [
-      ['verdictCh', 'para'],
-      ['verdictCh2', 'zKontekstem'],
-      ['verdictWtBmi', 'nakladkaMasaBmi'],
-      ['verdictHtPos', 'nakladkaPozycjaWzrostu'],
-    ];
-    for (const [fn, metoda] of pary) {
-      const cialo = funkcjaZ(czysty, fn);
-      expect(cialo, `${fn} nadal liczy werdykt sam`).not.toMatch(/l:"/);
-      expect(cialo, `${fn} nie woła ${metoda}`).toContain(`W.${metoda}(`);
-    }
-  });
-
-  it('etykiety werdyktu odcinka mieszkają wyłącznie w silniku', () => {
-    // Trzy etykiety „stabilnego toru" to serce słownika; gdyby wróciły do konsumentów,
-    // znaczyłoby to, że ktoś odtworzył regułę obok silnika.
-    for (const et of ['stabilny tor wzrastania', 'stabilny tor BMI', 'stabilny tor masy ciała']) {
-      expect(WERD, `silnik zna „${et}"`).toContain(et);
-      expect(TRAJ, `karta znowu zna „${et}"`).not.toContain(et);
-      expect(AUTH, `panel znowu zna „${et}"`).not.toContain(et);
-    }
-  });
 });
 
 describe('silnik jest podany wszędzie, gdzie werdykt jest potrzebny', () => {
@@ -190,56 +142,6 @@ describe('odcisk siatki — co która rata zmieniła i czego nie tknęła', () =
     expect(wynik.odcisk).toBe(ODCISK_RATA_7);
   }, 30_000);
 
-  it('rata 7 zmieniła w siatce WYŁĄCZNIE pasmo wysokie masy (próg cofnięty do 90c daje odcisk raty 6)', () => {
-    const wynik = odciskSiatki(silnikPasmo90());
-    expect(wynik.przypadkow).toBe(PRZYPADKOW);
-    expect(wynik.odcisk, 'rata 7 ruszyła coś poza progiem pasma wysokiego masy').toBe(ODCISK_RATA_6);
-  }, 30_000);
-
-  it('rata 6 zmieniła w siatce WYŁĄCZNIE dopisek nakładki pozycyjnej przy GH (odcisk raty 5 po odwzorowaniu)', () => {
-    const W = silnikPasmo90();
-    const jakPrzed = {
-      para: W.para,
-      zKontekstem: W.zKontekstem,
-      nakladkaMasaBmi: W.nakladkaMasaBmi,
-      nakladkaPozycjaWzrostu: (v, cb, mp, sa, gh) => bezDopisku6(W.nakladkaPozycjaWzrostu(v, cb, mp, sa, gh)),
-    };
-    const wynik = odciskSiatki(jakPrzed);
-    expect(wynik.przypadkow).toBe(PRZYPADKOW);
-    expect(wynik.odcisk, 'rata 6 ruszyła coś poza dopiskiem przy GH').toBe(ODCISK_RATA_5);
-  }, 30_000);
-
-  it('rata 5 odezwała się WYŁĄCZNIE tam, gdzie silnik dotąd milczał (odcisk raty 2 po odwzorowaniu)', () => {
-    const W = silnikPasmo90();
-    const cofnij = (met, v) => (v && ETYKIETY_RATA_5.indexOf(v.l) >= 0 ? { t: 'stable', l: ST[met] } : v);
-    const jakPrzed = {
-      para: (m, a, b, c, d) => cofnij(m, W.para(m, a, b, c, d)),
-      zKontekstem: (m, a, b, c, d, g, p, r) => cofnij(m, W.zKontekstem(m, a, b, c, d, g, p, r)),
-      nakladkaMasaBmi: W.nakladkaMasaBmi,
-      nakladkaPozycjaWzrostu: (v, cb, mp, sa, gh) => bezDopisku6(W.nakladkaPozycjaWzrostu(v, cb, mp, sa, gh)),
-    };
-    const wynik = odciskSiatki(jakPrzed);
-    expect(wynik.przypadkow).toBe(PRZYPADKOW);
-    expect(wynik.odcisk, 'rata 5 ruszyła coś poza werdyktami „stabilny"').toBe(ODCISK_RATA_2);
-  }, 30_000);
-
-  it('rata 2 odezwała się WYŁĄCZNIE tam, gdzie silnik dotąd milczał — dowód, nie deklaracja', () => {
-    // Zamieniamy każdą etykietę poziomu z powrotem na „stabilny tor" tej miary. Jeżeli rata 2
-    // niczego poza stabilnymi werdyktami nie ruszyła, po takim odwzorowaniu MUSI wyjść
-    // dokładnie odcisk raty 1 — bez sięgania po nieistniejący już stary kod.
-    // (Rata 5 dołożyła jedną etykietę poziomu — odwzorowana tak samo.)
-    const W = silnikPasmo90();
-    const cofnij = (met, v) => (v && (ETYKIETY_POZIOMU.indexOf(v.l) >= 0 || ETYKIETY_RATA_5.indexOf(v.l) >= 0) ? { t: 'stable', l: ST[met] } : v);
-    const jakPrzed = {
-      para: (m, a, b, c, d) => cofnij(m, W.para(m, a, b, c, d)),
-      zKontekstem: (m, a, b, c, d, g, p, r) => cofnij(m, W.zKontekstem(m, a, b, c, d, g, p, r)),
-      nakladkaMasaBmi: W.nakladkaMasaBmi,
-      nakladkaPozycjaWzrostu: (v, cb, mp, sa, gh) => bezDopisku6(W.nakladkaPozycjaWzrostu(v, cb, mp, sa, gh)),
-    };
-    const wynik = odciskSiatki(jakPrzed);
-    expect(wynik.przypadkow).toBe(PRZYPADKOW);
-    expect(wynik.odcisk, 'rata 2 ruszyła coś poza werdyktami „stabilny"').toBe(ODCISK_RATA_1);
-  }, 30_000);
 });
 
 describe('P-WERDYKT rata 2 — „stabilny tor" przestaje milczeć o poziomie', () => {

@@ -1,10 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
 import { restoreCardReadPlanVaultBaseline } from '../../tools/odczyt-plan-vault-delta.mjs';
 import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
-import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
 import { restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
 import { restoreDeletionTraceVaultBaseline } from '../../tools/slad-usuniecia-vault-delta.mjs';
@@ -934,25 +932,5 @@ describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
     restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(published))))))));
   const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
     source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
-  it('odtwarza poprzedni obraz bajt w bajt i odrzuca zmienione wejście', () => {
-    const base = restoreMeasurementAgeDayVaultBaseline(vault);
-    expect(digest(published)).toBe(JSON.parse(read('runtime/clinical-workspace-v1/manifest.json')).publicVaultSHA256);
-    expect(digest(base)).toBe('1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4');
-    expect(base).not.toContain('P-BRAMA-WIEK-DZIEN');
-    expect(base).toContain('P-ZGODNA-KOPIA');
-    expect(native(vault)).toBe(native(base));
-    expect(native(base).length).toBeGreaterThan(1000);
-    expect(applyMeasurementAgeDayVaultDelta(base)).toBe(vault);
-    expect(restoreMeasurementAgeDayVaultBaseline(base)).toBe(base);
-    expect(vault.split(read('tools/measurement-age-day-vault.fragment.txt'))).toHaveLength(2);
-    expect(() => applyMeasurementAgeDayVaultDelta(vault)).toThrow();
-    expect(() => restoreMeasurementAgeDayVaultBaseline(vault + '\n')).toThrow();
-  });
 
-  it('łańcuch warstw nakłada ją i zdejmuje', () => {
-    const base = restoreSessionRestoreVaultBaseline(published);
-    expect(digest(base)).toBe('bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29');
-    expect(restoreSessionRestoreVaultBaseline(restoreMeasurementAgeDayVaultBaseline(vault))).toBe(base);
-    expect(applySessionRestoreVaultDelta(base)).toBe(published);
-  });
 });

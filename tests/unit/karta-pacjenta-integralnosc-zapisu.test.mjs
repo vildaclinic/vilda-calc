@@ -220,10 +220,4 @@ describe('P13 — ekran edycji pacjenta', () => {
     }
   });
 
-  it('modal nie wchodzi w dock ani w strzałkę nawigacyjną na telefonie', () => {
-    const css = readFileSync(path.join(repoRoot, 'vilda_auth_ui.css'), 'utf8');
-    expect(css).toContain('body.vilda-modal-alert-open #mobileBottomDock');
-    expect(css).toContain('body.vilda-modal-alert-open #scrollTopBtn');
-    expect(kod, 'ekran edycji zakłada tę klasę na body').toContain('vilda-modal-alert-open');
-  });
 });

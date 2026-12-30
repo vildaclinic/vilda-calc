@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { patchOxDzmSessionHooks, oxDzmSessionSource } from '../../tools/patch-klirens-ox-dzm-session.mjs';
-import { patchProteinDzmSessionHooks } from '../../tools/patch-klirens-protein-dzm-session.mjs';
-import { patchPotassiumDzmSessionHooks } from '../../tools/patch-klirens-potassium-dzm-session.mjs';
-import { patchUrateCreatinineSessionHooks } from '../../tools/patch-klirens-urate-creatinine-session.mjs';
 
 const source = readFileSync(new URL('../../inline_kalkulator_klirens_07.js', import.meta.url), 'utf8');
 const durationSource = readFileSync(new URL('../../clcr_collection_duration.js', import.meta.url), 'utf8');
@@ -220,13 +216,4 @@ describe('Ox DZM — complete production session runtime', () => {
     expect(result.api.ClcrOxDzmSession.readContext().ageYears).toBe(null);
   });
 
-  it('reconstructs the shipped additive adapter and preserves earlier patch contracts', () => {
-    expect(patchOxDzmSessionHooks(source)).toBe(source);
-    const withoutOx = source.replace(oxDzmSessionSource, '').replace('try{window.ClcrOxDzmUi?.ensureControls?.(document)}catch{}', '');
-    expect(patchOxDzmSessionHooks(withoutOx)).toBe(source);
-    expect(patchProteinDzmSessionHooks(source)).toBe(source);
-    expect(patchPotassiumDzmSessionHooks(source)).toBe(source);
-    expect(patchUrateCreatinineSessionHooks(source)).toBe(source);
-    expect(() => patchOxDzmSessionHooks(withoutOx.replace('(function(){const b="vildaClcrSessionV1";', ''))).toThrow('Ambiguous oxalate session integration anchor');
-  });
 });

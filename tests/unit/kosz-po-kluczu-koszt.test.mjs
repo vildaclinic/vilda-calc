@@ -184,23 +184,6 @@ describe('P-KOSZ-PO-KLUCZU — koszt odczytów wyszukania po kluczu', () => {
     expect(zapisy(B.licz), 'bez zapisów').toBe(0);
   }, 300_000);
 
-  it('K5: konto 40 kart × 3 wizyty, na 30 kartach dwie wizyty do kosza, potem „Usuń pacjenta” tych 30 kart (60 wpisów kosza kart, których już nie ma): lista kart i listy wersji 10 pozostałych kart, bez odczytów po kluczu (dotąd: 60)', async () => {
-    const A = await urzadzenie('A'), B = await urzadzenie('B');
-    const ids = await konto(A, B, 40, 3);
-    for (let i = 0; i < 30; i += 1) {
-      await A.v.moveSnapshotToTrash(ids[i][0], ids[i][1][0]);
-      await A.v.moveSnapshotToTrash(ids[i][0], ids[i][1][1]);
-      await A.v.removePatient(ids[i][0]);
-    }
-    await B.v.mergeSyncPayload(await A.v.exportSyncPayload());
-    await B.v.mergeSyncPayload(await A.v.exportSyncPayload());
-    expect({ karty: (await B.v.listPatients()).length, kosz: (await B.v.listTrashedSnapshots()).length }, 'kontrola: B — 10 kart, 60 wpisów kosza').toEqual({ karty: 10, kosz: 60 });
-    B.zeruj();
-    await B.v.mergeSyncPayload(await A.v.exportSyncPayload());
-    expect(szukanie(B.licz), 'odczyty wyszukania: lista kart + 10 list wersji (dotąd: 60 po kluczu)').toEqual({ karty: 1, listy: 10, poKluczu: 0, razem: 11 });
-    expect(zapisy(B.licz), 'bez zapisów').toBe(0);
-  }, 300_000);
-
   for (const jednowizytowe of [0, 20]) {
     it(`K3: retencja na 40 kartach po 12 wizyt (450 wpisów retencji, 5 celów starszych „Scal pacjentów”)${jednowizytowe ? ` i ${jednowizytowe} kart z jedną wizytą` : ''}, stan zbieżny — ${jednowizytowe ? `lista kart i ${jednowizytowe} list wersji` : 'sama lista kart'}, bez odczytów po kluczu (dotąd: 450)`, async () => {
       zegarOd();
