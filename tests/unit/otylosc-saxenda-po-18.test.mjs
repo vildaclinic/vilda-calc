@@ -80,7 +80,7 @@ describe('P-OTYLOSC-SAXENDA-18: próg BMI nieosiągnięty, a zmiany bmiSDS po 18
     expect(przed.pigulka).toBeNull();
     expect(przed.opis).toMatch(/^BMI: −3,0% po 13 tyg\. stosowania dawki podtrzymującej · ΔbmiSDS −0,\d\d\. ChPL: /);
     expect(po).toMatchObject({ tytul: NOWY, pigulka: '⚖️ ocenia lekarz', kolor: 'wait',
-      opis: `BMI: −3,0% po 13 tyg. stosowania dawki podtrzymującej. ${ZSCORE} Próg (Saxenda 12–17 l.): ${REGULA}` });
+      opis: `BMI: −3,0% po 13 tyg. stosowania dawki podtrzymującej. Po 18. urodzinach aplikacja nie liczy bmiSDS. ${ZSCORE} Próg (Saxenda 12–17 l.): ${REGULA}` });
     expect(po.linia.startsWith(`⚖️${NOWY}BMI: −3,0% po 13 tyg.`), po.linia).toBe(true);
   });
 
@@ -113,15 +113,7 @@ describe('P-OTYLOSC-SAXENDA-18: próg BMI nieosiągnięty, a zmiany bmiSDS po 18
     expect(po.opis).toMatch(/Ocena z wpisu 04\.05\.2026 — ostatniego ze wzrostem; nowsze wpisy nie mają wzrostu\.$/);
   });
 
-  // Przed 18. urodzinami bmiSDS brakuje tylko wtedy, gdy nie ma silnika BMI albo wieku na wizycie. Tych przypadków zgoda nie obejmuje.
-  it('S18-6: brak bmiSDS przed 18. urodzinami — bez zmian „odstawić”; bez płci silnik liczy jak dla dziewczynki', () => {
-    expect(karta(cykl(PRZED, ocena(97)), { Kl: BEZ_SILNIKA })).toMatchObject({ tytul: ODSTAWIC, pigulka: '✗ wg ChPL odstawić i ponownie ocenić' });
-    const bezWieku = cykl(168, ocena(97));
-    Object.assign(bezWieku[2], { ageYears: 0, ageMonths: 0 });
-    expect(karta(bezWieku).tytul).toBe(ODSTAWIC);
-    expect(karta(cykl(PRZED, ocena(97)), { plec: null })).toEqual(karta(cykl(PRZED, ocena(97))));
-    expect(karta(cykl(PO, ocena(97)), { plec: null }).tytul).toBe(NOWY);
-  });
+  // S18-6 (brak bmiSDS przed 18. urodzinami, brak płci): od P-OTYLOSC-OCENIA-LEKARZ w otylosc-ocenia-lekarz.test.mjs.
 });
 
 describe('P-OTYLOSC-SAXENDA-18: przerwa, zmniejszona dawka i cykl zakończony', () => {
