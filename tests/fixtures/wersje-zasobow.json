@@ -16,12 +16,12 @@
   "sha256": "e760e66e907c9bb77c1beb03e438d1111dd29ec17181f53c999427944f5776d8"
  },
  "bisphos_therapy.js": {
-  "v": 8,
-  "sha256": "fe698c438442590b665fcace52f750ee99588a2d002641cc86f3439115a3beb6"
+  "v": 9,
+  "sha256": "a186bece059c80d83e3a799eeb3555aa5d1effea18f552855d6100a74961f2a3"
  },
  "bisphos_therapy_monitor.js": {
-  "v": 9,
-  "sha256": "2c55a1c0416db21c442a07864956f323869ac71af1ec8724a5f10094b69c593f"
+  "v": 10,
+  "sha256": "e877dcdc558898398d2725bc63500bd2a6fa451117856935954ea3d96279fce7"
  },
  "bp_module.js": {
   "v": 13,
@@ -796,8 +796,8 @@
   "sha256": "ad284b7291f9dbc0462009850e5b8ca8b7130ef9bfe0f715fd2e7c590143f690"
  },
  "inline_docpro_01.css": {
-  "v": 8,
-  "sha256": "d3e29d2836e6fe7e285ba4a30df31767996bbfebffd35febd507dcbd6de4bfb2"
+  "v": 9,
+  "sha256": "679dfcb8cedbc443925c368cc9427b6e59b67db44e010eef18dcec484b55290b"
  },
  "inline_docpro_03.js": {
   "v": 5,

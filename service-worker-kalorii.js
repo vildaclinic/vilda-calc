@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.971';
+const SW_VERSION = '1.1.972';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -5306,6 +5306,7 @@ const OPTIONAL_ASSETS = [
   '/bisphos_therapy.js?v=6',
   '/bisphos_therapy.js?v=7',
   '/bisphos_therapy.js?v=8',
+  '/bisphos_therapy.js?v=9',
   '/bisphos_therapy_monitor.js',
   '/bisphos_therapy_monitor.js?v=1',
   '/bisphos_therapy_monitor.js?v=2',
@@ -6001,6 +6002,7 @@ const OPTIONAL_ASSETS = [
   '/bisphos_therapy_monitor.js?v=7',
   '/bisphos_therapy_monitor.js?v=8',
   '/bisphos_therapy_monitor.js?v=9',
+  '/bisphos_therapy_monitor.js?v=10',
   '/obesity_therapy_monitor.js?v=15',
   '/obesity_therapy_monitor.js?v=16',
   '/obesity_therapy_monitor.js?v=17',
@@ -7435,6 +7437,7 @@ const OPTIONAL_ASSETS = [
   '/inline_docpro_01.css?v=6',
   '/inline_docpro_01.css?v=7',
   '/inline_docpro_01.css?v=8',
+  '/inline_docpro_01.css?v=9',
   '/inline_homa_ir_00.css?v=1',
   '/inline_index_00.css?v=1',
   '/inline_index_00.css?v=2',

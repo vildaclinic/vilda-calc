@@ -581,7 +581,7 @@
       <!-- DOB-AGE-1 (decyzja właściciela 2026-09-13): data urodzenia w formularzu głównym.
            Pole OPCJONALNE; po wpisaniu poprawnej daty wiek w latach i miesiącach wypełnia się
            sam (ukończone pełne miesiące) i staje się tylko do odczytu. Logika: vilda_dob_age.js. -->
-      <link href="inline_docpro_01.css?v=8" rel="stylesheet">
+      <link href="inline_docpro_01.css?v=9" rel="stylesheet">
       <label>Data urodzenia <span style="font-weight:400;opacity:0.65;">(opcjonalnie)</span>:
         <input type="text" id="dobInput" inputmode="numeric" maxlength="10" placeholder="DD-MM-RRRR" autocomplete="bday">
       </label>
@@ -2409,6 +2409,7 @@
       <label>Nr podania:<br>
         <select id="bisphosDoseNumber">
           <option value="first">Pierwsza dawka</option>
+          <option value="second" hidden disabled>Druga dawka</option>
           <option value="subsequent">Kolejna dawka</option>
           <option value="maintenance">Terapia podtrzymująca</option>
         </select>
@@ -2426,7 +2427,7 @@
          Logika: bisphos_therapy_monitor.js. Punkty zapisują się z pacjentem. ═══ -->
     <div id="bisphosTabMonPanel" role="tabpanel" style="display:none;">
       <div id="bisphosMonitorSection">
-        <p style="text-align:center;font-size:.82rem;color:#5a7274;margin:0 0 .8rem;">Dodawaj punkty terapii (Włączenie / Kontynuacja / Zakończenie). Skumulowaną dawkę roczną liczymy z dat; parametry kostne (DXA/klinika) wpisujesz opcjonalnie per wizyta. Punkty zapisują się z pacjentem.</p>
+        <p style="text-align:center;font-size:.82rem;color:#5a7274;margin:0 0 .8rem;">Dodawaj punkty terapii (Włączenie / Kontynuacja / Zakończenie). Skumulowaną dawkę roczną liczymy z dat, osobno dla każdego leku; parametry kostne (DXA/klinika) wpisujesz opcjonalnie per wizyta. Punkty zapisują się z pacjentem.</p>
 
         <div class="bpm-fgrid">
           <label>Data wizyty<input id="bisphosMonDate" type="date"></label>
@@ -2439,6 +2440,7 @@
           <label>Dni w cyklu<input id="bisphosMonCycleDays" inputmode="numeric" placeholder="pami 3 / zoled 1"></label>
           <label>Wlew (min)<input id="bisphosMonInfusion" inputmode="numeric" placeholder="np. 180"></label>
         </div>
+        <p class="bpm-uwaga">Pierwszy cykl pamidronianu z mniejszą dawką pierwszego dnia (0,5 + 1 + 1 mg/kg) wpisz jako dwa punkty: 0,5 mg/kg przez 1 dzień i, z datą następnego dnia, 1 mg/kg przez 2 dni.</p>
         <div class="bpm-sub">Parametry kostne (opcjonalnie — DXA/klinika)</div>
         <div class="bpm-fgrid">
           <label>LS aBMD Z-score<input id="bisphosMonLsZ" inputmode="text" placeholder="np. −2,4"></label>
@@ -3142,8 +3144,8 @@
          Ładowany po głównym pliku app.js i modułach GH/IGF, aby skorzystać z już zainicjowanych 
          elementów DOM oraz funkcji (np. pobierania masy ciała). Skrypt ten oblicza dawki 
          pamidronianu i zoledronianu na podstawie wagi dziecka oraz wybranych parametrów terapii. -->
-    <script src="bisphos_therapy.js?v=8" defer></script>
-    <script src="bisphos_therapy_monitor.js?v=9" defer></script>
+    <script src="bisphos_therapy.js?v=9" defer></script>
+    <script src="bisphos_therapy_monitor.js?v=10" defer></script>
     <script src="sga_intergrowth_data.js" defer></script>
     <script src="sga_malewski_data.js" defer></script>
     <script src="sga_birth_module.js?v=16" defer></script>

@@ -16351,6 +16351,105 @@ W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
+### P-ZOLEDRONIAN-PIERWSZY-ROK — zoledronian w kalkulatorze DocPro: druga dawka i dawka roczna (30.12.2026)
+
+**Skąd.** Zaakceptowane przez właściciela 30.12.2026: „Akceptuję całość” (poprawiona propozycja po trzech
+sprawdzeniach w kolejnych źródłach). Kalkulator po zmniejszonej pierwszej dawce kazał podać pełne 0,05 mg/kg
+już po 3 miesiącach. Dawało to 0,125 albo 0,1125 mg/kg w 365 dni i czerwone ostrzeżenie w monitorze.
+
+| Wskazanie i wiek | Dotąd (mg/kg) | Teraz (mg/kg) |
+|---|---|---|
+| OI od 5 lat, osteoporoza od 2 lat | 0,025 → po 3 mies. 0,05 → co 6 mies. | 0,025 → po 6 mies. 0,05 → co 6 mies. |
+| OI 2–5 lat | 0,0125 → po 3 mies. 0,05 → co 6 mies. | 0,0125 → po 6 mies. 0,05 → co 6 mies. |
+| OI poniżej 2 lat | 0,0125 → po 3 mies. 0,05 → co 6 mies. | 0,0125 → 0,025 co 3 mies. |
+| Osteoporoza poniżej 2 lat | 0,0125 → 0,025 co 3 mies. | bez zmian |
+| CRMO | 0,0125 → po 3 mies. 0,05 → co 6 mies. | 0,0125 → po 3 mies. 0,025 → w 6. mies. 0,05 → co 6 mies. |
+
+- W CRMO z zoledronianem lista „Nr podania” ma dodatkową „Drugą dawkę”, a „Kolejna dawka” nazywa się tam
+  „Trzecia i kolejna dawka”. Po zmianie leku lub wskazania „Druga dawka” wraca do „Kolejna dawka”.
+- 0,1 mg/kg/rok to „zwykła pełna dawka roczna; część wytycznych traktuje ją jako maksimum”. W monitorze
+  powyżej 0,1 do 0,125 jest żółte, bo schemat CRMO daje w 12. miesiącu 0,025 + 0,05 + 0,05 = 0,125.
+  Granica 0,125 to decyzja właściciela wynikająca z tego schematu, nie próg ze źródła.
+- „Dodaj obie poprawki” (właściciel, 30.12.2026): (1) W OI i osteoporozie przy „Kolejnej dawce” w 3. roku życia
+  jest uwaga: jeśli pierwszą dawkę podano przed 2. rokiem życia, druga po 3 miesiącach to nadal 0,025 mg/kg
+  (z przeliczeniem na mg). Kalkulator bierze wiek z dnia obliczenia i nie zna daty pierwszej dawki. (2) Zoledronian
+  w osteoporozie bez wieku: prośba o wiek, jak w OI i CRMO. Dotąd liczył po cichu dawkę dla dziecka poniżej 2 lat.
+- Dawki podtrzymujące, maksimum jednego wlewu i pamidronian bez zmian.
+
+**Podstawa** (sprawdzone 30.12.2026). Żadne znalezione badanie nie porównuje drugiej dawki po 3 i po 6 miesiącach;
+schematy są praktyką ośrodków.
+
+- CRMO i osteoporoza: PNDS CRMO, Francja, wrzesień 2025, wzór zlecenia CeRéMAIA, s. 77. Główna tabela (s. 49)
+  podaje w CRMO zwykle 0,05 od pierwszej dawki. CRMO także: Chiotopoulou 2024, doi 10.1186/s12969-024-01005-y,
+  streszczenie P460 (zoledronian u 9 dzieci).
+- OI: protokół hiszpański (<2 lat 0,025 co 3 mies., >2 lat 0,05 co 6 mies., pierwszy wlew połowa dawki), cytowany
+  w doi 10.1186/s12903-025-06687-8, tab. 7. Czasu drugiej dawki osobno nie podaje. Protokół GOSH IN00062 (od 5 lat
+  0,025, potem 0,05 co 6 mies.; poniżej 5 lat 0,025 co 3 mies.) znany tylko z wyciągów wyszukiwarki.
+  Najsłabsze oparcie ma OI 2–5 lat.
+- Przeciw: protokół holenderski NVK z 2020 (s. 3) podaje dotychczasowe 0,05 po 3 miesiącach; wersja z maja 2024
+  (s. 3) ma po 3 miesiącach 0,025.
+
+Poprawiono też źródło podpisane „Trejo 2023”: autorzy to Kumar i wsp., doi 10.4103/ijem.ijem_268_22 (0,05 mg/kg
+co 6 miesięcy bez zmniejszonej pierwszej dawki, 10 dzieci).
+
+**Czego nie obejmuje.** Osobny schemat CRMO poniżej 2 lat; „Dawka podzielona” (druga część po 6 tygodniach).
+
+Kod: `bisphos_therapy.js`, `bisphos_therapy_monitor.js` (`j`, `Jo`), `docpro.html`.
+Testy: `tests/unit/bisfosfoniany-zoledronian-schemat.test.mjs`, `tests/e2e/bisfosfoniany-dawka-roczna.spec.mjs`.
+
+### P-BISFO-DAWKA-ROCZNA — skumulowana dawka roczna bisfosfonianów osobno dla leku (30.12.2026)
+
+**Skąd.** Zaakceptowane przez właściciela 30.12.2026: „Akceptuję limity i propozycję, przygotuj
+szkic PR”. Monitor w DocPro dodawał mg/kg pamidronianu i zoledronianu, a sumę porównywał
+z limitem leku z wiersza: zoledronian 0,05 mg/kg po dwóch cyklach pamidronianu dawał czerwone
+„6 mg/kg ⚠ >0,1”. Podanie bez daty nie wchodziło do sumy, a pozostałe wiersze miały zielone „✓”.
+
+**Zasada.** Suma obejmuje podania tego samego leku z 365 dni do daty wiersza (podanie dokładnie
+sprzed 365 dni już się nie liczy). Dni liczone z kalendarza, więc zmiana czasu ich nie przesuwa.
+
+| Lek | Wskazanie | Zielone, do | Żółte, do | Czerwone |
+|---|---|---|---|---|
+| Pamidronian | OI | 9 mg/kg/rok | 12 | powyżej 12 |
+| Pamidronian | Osteoporoza | 9 | – | powyżej 9 |
+| Pamidronian | CRMO | 11,5 | 12 (dotąd czerwone powyżej 11,5) | powyżej 12 |
+| Zoledronian | OI, osteoporoza, CRMO | 0,1 | 0,125 (P-ZOLEDRONIAN-PIERWSZY-ROK) | powyżej 0,125 |
+
+- Drugi lek z tych samych 365 dni jest podany w dopisku, także gdy jego podanie nie ma daty lub
+  dawki. Wspólnego limitu ani przelicznika nie ma.
+- Podanie bez daty, dawki lub preparatu, które może należeć do sumy: „suma niepełna”, bez „✓”.
+  Ostrzeżenie zostaje, gdy próg przekracza już znana część. Podaniem nie jest punkt bez leku
+  i bez dawki (np. sama densytometria), punkt z dawką 0 i „Zakończenie” bez dawki.
+- Gdy maksimum przekracza tylko podanie sprzed 351–364 dni (do 14 dni przed upływem roku),
+  a suma jest pełna: żółte z datą tego podania. 14 dni to decyzja właściciela, nie zalecenie
+  ze źródła.
+- Limit bierze się ze wskazania w wierszu, jak dotąd.
+- Pierwszy cykl 0,5 + 1 + 1 mg/kg wpisuje się jako dwa punkty (podpowiedź pod polami).
+
+**Źródła** (sprawdzone 30.12.2026, limity są praktyką protokołów, nie progiem toksyczności):
+
+- OI 9–12: Simm i wsp., konsensus APEG, manuskrypt, PDF s. 12 („vary from 9-12mg/kg/year”), dawka
+  początkowa 9: PDF s. 4. „Maksimum 12” z protokołu GOSH niepotwierdzone (dokument niedostępny).
+- Osteoporoza 9: Ward 2020, doi 10.3389/fendo.2020.00576, opis ryc. 4 (roczne maksimum na
+  początku leczenia 4,5–9; osteoporoza posteroidowa). SPARN 2026 dopuszcza 12 (s. 8).
+- CRMO 11,5: Miettunen 2009, doi 10.1186/1546-0096-7-2, Methods, „Treatment”; plany CARRA 2018,
+  doi 10.1002/acr.23462, tab. 2 i Appendix 1. 12: SPARN 2026, NSD610-013.19, s. 8. Schemat 3 mg/kg
+  co 3 miesiące daje 11,5 w pierwszym roku ze zmniejszoną pierwszą dawką, potem 12.
+- Zoledronian 0,1: APEG, PDF s. 4–5 (dawka zwykła, nie maksimum); jako maksimum: przegląd 2023,
+  doi 10.3389/fendo.2023.1266986, „Step 5”. Dla CRMO podstawa jest najsłabsza.
+
+Poprawiono też dwa źródła w kalkulatorze: link „Miettunen 2009” prowadził do pracy o laparotomii
+(PMID 19925649, właściwy 19138427), a „9 mg/kg/rok” przypisano pracy z 2025, która tej liczby
+nie podaje (teraz Ward 2020).
+
+Punkt bez liczby dni w cyklu liczy się jako 1 dzień (formularz zawsze ją zapisuje).
+
+**Czego nie obejmuje.** Dawka jednego wlewu, dawki podtrzymujące i roczne limity zoledronianu
+w mg. Zapis punktów bez zmian.
+
+Kod: `bisphos_therapy_monitor.js` (`j`, `Dn`, `J`, `Jo`, `Q`), `bisphos_therapy.js`, `docpro.html`,
+`inline_docpro_01.css`. Testy: `tests/unit/bisfosfoniany-dawka-roczna.test.mjs`,
+`tests/e2e/bisfosfoniany-dawka-roczna.spec.mjs`.
+
 ### P-BISFO-PUSTE-POLA — monitor bisfosfonianów w DocPro: puste i nieczytelne pola (30.12.2026)
 
 **Skąd.** Polecenie właściciela z 30.12.2026: „Przygotuj szkic PR”. Monitor czytał puste pole
