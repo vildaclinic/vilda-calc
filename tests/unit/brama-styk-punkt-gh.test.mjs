@@ -14,7 +14,7 @@ const DAWNY = { measurementUid: undefined, dateISO: undefined };
 const wiersze = p => p.advanced.data.measurements;
 const widok = rows => rows.map(r => [r.ageMonths, r.height, r.weight]);
 const src = zrodlo('vilda_auth_ui.js');
-const linie = Function(['conflictDay', 'conflictMonths', 'conflictMeasurement', 'conflictDetails', 'conflictLines', 'Gh4', 'Gh1', 'Le', 'GhBa', 'GhL']
+const linie = Function(['conflictDay', 'conflictMonths', 'conflictMeasurement', 'conflictList', 'conflictDetails', 'conflictLines', 'Gh4', 'Gh1', 'Le', 'GhBa', 'GhL']
   .map(name => wytnijFunkcje(src, name)).join('\n') +
   '\nvar wiekLataMianownik=n=>n===1?"rok":n%10>1&&n%10<5&&(n%100<12||n%100>14)?"lata":"lat";return conflictLines')();
 

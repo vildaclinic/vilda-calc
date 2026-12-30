@@ -44,7 +44,7 @@ const tekst = (el) => (el ? el.textContent : null);
 
 function karta(punkty, { plec = 'F', Kl = Z_SILNIKIEM } = {}) {
   bledy.length = 0;
-  const r = Kl({ patientId: 'pacjent-fikcyjny', rekord: { obesityTherapyPoints: punkty }, plec, zaawansowane: {}, siatka: null, notatki: [], user: {}, zakladka: '<span></span>', dzis: punkty[punkty.length - 1].dateISO });
+  const r = Kl({ patientId: 'pacjent-fikcyjny', rekord: { obesityTherapyPoints: punkty }, populacja: 'OGOLNA', plec, zaawansowane: {}, siatka: null, notatki: [], user: {}, zakladka: '<span></span>', dzis: punkty[punkty.length - 1].dateISO });
   expect(bledy, 'Karta nie zgłasza błędów rysunku').toEqual([]);
   const pole = r.tresc.querySelector('.vilda-oba-verdict');
   return {

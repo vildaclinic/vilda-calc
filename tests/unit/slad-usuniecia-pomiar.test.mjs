@@ -400,7 +400,7 @@ describe('P-SLAD-USUNIECIA • Free bez zmian', () => {
 
 describe('P-SLAD-USUNIECIA • treść okna', () => {
   const src = zrodlo('vilda_auth_ui.js');
-  const linie = Function(['conflictDay', 'conflictMonths', 'conflictMeasurement', 'conflictDetails', 'conflictLines', 'Gh4', 'Gh1', 'Le', 'GhBa', 'GhL']
+  const linie = Function(['conflictDay', 'conflictMonths', 'conflictMeasurement', 'conflictList', 'conflictDetails', 'conflictLines', 'Gh4', 'Gh1', 'Le', 'GhBa', 'GhL']
     .map(name => wytnijFunkcje(src, name)).join('\n') + '\nvar wiekLataMianownik=n=>n===1?"rok":n%10>1&&n%10<5&&(n%100<12||n%100>14)?"lata":"lat";return conflictLines')();
   it('nazywa skutek obu przycisków', () => {
     const row = wiersz({ dateISO: DZIEN });

@@ -49,7 +49,7 @@ function nativePanelArguments(requested = false, withTreatment = true) {
   const expected = { gh: node('native GH treatment'), diary: node('native obesity diary'), diagnoses: node('native legacy diagnoses') };
   const context = vm.createContext({
     e: (tag, attrs, children = []) => ({ tag, attrs, children, appendChild(child) { this.children.push(child); } }),
-    oe: element => { element.children.length = 0; }, r: null, GdTlo: false, Kl_IKONA: '', at: () => '',
+    oe: element => { element.children.length = 0; }, r: null, GdTlo: false, KartaPopulacja: 'OGOLNA', Kl_IKONA: '', at: () => '',
     Kg_grupa: () => withTreatment ? { el: expected.gh } : null, Kl_kolejnosc: nodes => nodes,
     Kr_sekcja: () => ({ el: expected.diagnoses }),
     Ko_zapomnij() {}, Kg_zapomnij() {}, Kg_zapiszKontekst() {}, // P-GH-WSKAZNIKI 4c-3: kontekst karty GH Gabinetu
@@ -131,7 +131,7 @@ describe('home patient B1: native obesity diary presentation boundary', () => {
     expect(scope.actorLifetimeVersion).toBe(1);
     expect(scope.isCurrent).toBe(home.nativeCurrent);
     expect(scope.onDialog).toBe(home.nativeDialog);
-    expect(home.diaryArguments[11].kartoteka).toBe(home.context.l);
+    expect(home.diaryArguments[11].populacja, 'populacja pacjenta Karty (P-KARTA-POPULACJA)').toBe(home.context.KartaPopulacja);
   });
 
   it.each([undefined, null, 0, 1, 2, '1'])('accepts a current presentation only with the exact supported actor capability: %s', version => {

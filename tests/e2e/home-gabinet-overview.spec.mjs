@@ -1679,7 +1679,8 @@ test('Edytuj pacjenta saves identity and guardian independently and preserves th
     window.VildaDataImportExport.captureCurrentUserDataReadOnly().advanced.data.measurements
       .filter(point => point.height === 158 && point.weight === 46)
       .map(point => ({ ageMonths: point.ageMonths, height: point.height, weight: point.weight }))
-  )).toEqual([{ ageMonths: 156, height: 158, weight: 46 }]);
+  // P-WIEK-PO-ZMIANIE-DATY: 17.06.2014 → 17.06.2026 = 144 mies. w szkicu nowej wizyty; zapisana wizyta zostaje (records niżej).
+  )).toEqual([{ ageMonths: 144, height: 158, weight: 46 }]);
   await expect(frame.locator('#height')).toHaveValue('');
   await expect(frame.locator('#weight')).toHaveValue('');
   expect(await records()).toEqual(before);

@@ -4,7 +4,7 @@
 var confirmedApplySequence=0,statusGeneration=0,cancelledSaveGeneration=null,statusPublicationScope=null,statusReadOnly=n.__vildaSaveStatusReadOnly===!0;
 // P-KREATOR-ZAPIS-PAUZA: tylko edycja po opublikowaniu bazy może czekać
 // na koniec pauzy. Kolejka nie ustanawia nowej bazy i nie przeżywa operacji.
-var readyStatusScope=null,pausedStatusEdit=null,pausedStatusTimer=null,sharedStatusTimer=null;
+var readyStatusScope=null,pausedStatusEdit=null,pausedStatusTimer=null,sharedStatusTimer=null,appliedDialog=null;
 // Destructive actions inspect the live owner once, without flushing autosave or
 // publishing a new status/reference. The existing header keeps its debounce.
 var decisionOwnerGeneration=0,decisionScopes=new WeakMap();
@@ -646,6 +646,12 @@ function scheduleSharedStatusReconcile(){
   if(sharedStatusTimer!==null)n.clearTimeout(sharedStatusTimer);
   sharedStatusTimer=n.setTimeout(function(){sharedStatusTimer=null;reconcileFromSharedReference()},200);
 }
+// A form still restoring at the first read is read again, within the limit
+// used after a save. A read never changes the form or the saved reference.
+function readAppliedStatus(until){
+  if(Date.now()<until&&!(isReadyForSharedReference()&&getCurrentDecision().ready))n.setTimeout(readAppliedStatus,200,until);
+  else reconcileFromSharedReference();
+}
 function observeSharedStatusPatient(id){
   var publication=statusPublicationScope;
   if(publication){
@@ -788,6 +794,19 @@ function statusMeasurementKey(row){
   if(months===null){var years=statusNumber(row.ageYears);if(years!==null)months=Math.round(years*12)}
   return months!==null&&height!==null&&weight!==null?JSON.stringify([months,height,weight]):null;
 }
+// P-GH-PUNKT-DWA-URZADZENIA: the form adds an exact copy of each GH point to the intake table by itself, so after accepting a point
+// from the record only the form has it. The points are compared in full on their own; a copy with any other content stays.
+function statusGhPointCopy(row,key,points){
+  if(row.ghId==null||!Array.isArray(points))return false;
+  var own=points.filter(function(point){return point&&String(point.id)===String(row.ghId)});
+  if(own.length!==1)return false;
+  var point=own[0],years=statusNumber(point.ageYears),months=statusNumber(point.ageMonths);
+  return statusMeasurementKey({ageMonths:Math.round((years||0)*12+(months||0)),height:point.height,weight:point.weight})===key&&
+    Object.keys(row).every(function(field){
+      return ["ageMonths","ageYears","months","height","weight","ghId","ghSync"].includes(field)||
+        field==="uid"&&row.uid===point.measurementUid||field==="dateISO"&&row.dateISO===point.dateISO;
+    });
+}
 function normalizeStatusInputs(value){
   var core=value&&value.core,intake=core&&core.intake;
   if(!intake||typeof intake!=="object")return;
@@ -815,6 +834,7 @@ function normalizeStatusInputs(value){
   }
   intake.history=intake.history.filter(function(row){
     var key=statusMeasurementKey(row);
+    if(key!==null&&statusGhPointCopy(row,key,core.ghTherapyPoints))return false;
     if(key===null||!mirrors.has(key))return true;
     // Dodatkowa treść wiersza pozostaje informacją do zapisania.
     return Object.keys(row).some(function(field){return ["ageMonths","ageYears","months","height","weight"].indexOf(field)===-1});
@@ -1629,7 +1649,21 @@ function F(){
   // Calculate and Reset can change the SGA record without an input event.
   // Read the completed form after its handler, without forcing a session save.
   if(isReadyForSharedReference()&&statusOwnsVisibleForm())scheduleSharedStatusReconcile();
-}),n.document.addEventListener("vilda:dob-restored",function(){
+}),/* P-OKNA-ZNACZNIK: a Start window writes its fields with script events, which
+  w() skips on purpose. The clinician's own „Zastosuj” is the edit, so read
+  the finished form again: after the click for a window that stays open, and
+  after it closes for one that applies its data asynchronously. This only
+  compares with the saved reference; equal data stays „zapisane”. */
+n.document.addEventListener("click",function(e){
+  const button=e.isTrusted===!0&&e.target?.closest?.(".vhome-detail-dialog .vhome-dialog-apply");
+  if(!button||n.VildaGrowthMode?.free())return;
+  appliedDialog=button.closest("dialog");
+  n.setTimeout(readAppliedStatus,200,Date.now()+8000);
+},!0),n.document.addEventListener("close",function(e){
+  if(!appliedDialog||e.target!==appliedDialog)return;
+  appliedDialog=null;
+  n.setTimeout(readAppliedStatus,200,Date.now()+8000);
+},!0),n.document.addEventListener("vilda:dob-restored",function(){
   // DOB announces only after its final restore counter reaches zero. Resume
   // the readonly comparison now; a prior unready boot render kept Hidden.
   try{reconcileFromSharedReference()}catch{}

@@ -294,7 +294,7 @@ describe('P-GH-PUNKT-DWA-URZADZENIA • brama zapisu', () => {
 describe('P-GH-PUNKT-DWA-URZADZENIA • treść okna', () => {
   const src = readFileSync(new URL('../../vilda_auth_ui.js', import.meta.url), 'utf8');
   const okno = loadBrowserScript('vilda_gh_dawka.js', loadBrowserScript('vilda_gh_dawka_dane.js', {}));
-  const nazwy = ['wiekLataMianownik', 'Le', 'conflictDay', 'conflictMonths', 'conflictMeasurement', 'conflictPoint', 'conflictPointDetails', 'conflictDetails', 'conflictLines', 'Gh4', 'Gh1', 'GhBa', 'GhL'];
+  const nazwy = ['wiekLataMianownik', 'Le', 'conflictDay', 'conflictMonths', 'conflictMeasurement', 'conflictPoint', 'conflictPointDetails', 'conflictEntry', 'conflictEntryDetails', 'conflictList', 'conflictDetails', 'conflictLines', 'Gh4', 'Gh1', 'GhBa', 'GhL'];
   const linie = new Function('i', nazwy.map(n => funkcjaZ(src, n)).join('\n') + '\nreturn conflictLines;')(okno);
   const p = punkt('gh-1', 6, 0.03, { doseAbs: 0.9 });
   it('zmieniona dawka: obie wartości i skutek obu przycisków', () => {

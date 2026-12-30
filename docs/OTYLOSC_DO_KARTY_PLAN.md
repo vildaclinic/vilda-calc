@@ -1003,6 +1003,21 @@ leczenia z sesji w `vilda_data_import_export.js` — GH, otyłość, bisfosfonia
 
 ### Etap 5 — zdarzenia przebiegu w Karcie
 
+**Makieta i siedem rekomendacji przyjęte 2026-12-30: „Przyjmuję etap 5”.** Dokładne układy, teksty, odmowy i podział na PR 5a–5d są w
+`docs/OTYLOSC_ETAP5_USTALENIA.md`; przy różnicy z opisem niżej obowiązuje tamten dokument.
+
+**Stan po PR 5a (2026-12-30).** Jest droga zapisu (`VildaDziennikOtylosciUI.zdarzenie`), dostęp według rodzaju wpisu, plan zmiany leku i odmowa nowego
+wpisu bez wieku. Przełącznik `ZDARZENIA_W_KARCIE` jest wyłączony, więc lekarz nie widzi żadnej zmiany, a nowa droga jest niedostępna. Opis dla PR 5c
+i 5d: `docs/ZRODLA_ARTEFAKTOW.md`, P-OTYLOSC-ZDARZENIA. Do wiadomości właściciela:
+
+- gdy ostatni zapis ma chwilę z przyszłości (spieszy się zegar innego urządzenia), nowa wizyta nie zmieniłaby list pacjentów. Dlatego zdarzenie
+  dostaje odmowę przed zapisem; tekst doda PR 5c;
+- „Nie znam daty włączenia” z pomiarem wizyty, która ma już Kontynuację, to druga Kontynuacja, więc odmowa;
+- od PR 5d nowa Kontynuacja u pacjenta bez daty urodzenia i bez wcześniejszego wpisu z wiekiem wymaga podania wieku. Dziś zapisuje 0 albo wiek
+  późniejszego wpisu. Pola wieku musi dodać PR 5c;
+- zmiana leku to dwa zapisy, bo sejf nie zapisuje dwóch notatek naraz. Zamknięcie strony między nimi zostawia samo Zakończenie, czyli poprawny stan;
+- dwa okna, które zapisują w tej samej chwili, mogą dać dwa Zakończenia. Nic nie ginie, a wpis porządkuje się w DocPro.
+
 Zakres (makieta przed kodem):
 
 - **Jeden przełącznik w kodzie** (wzór: `DECYZJE` w `vilda_gh_punkty_karta.js`). Włączenie i wyłączenie etapu to jedna
@@ -1163,7 +1178,7 @@ hormonem wzrostu się nie zmieniły. Z nagłówka sekcji zniknęła liczba wpis�
 
 - podpowiedź leku z notatek — tylko na prośbę właściciela, osobny PR po etapie 6 (niżej);
 - populacja pacjenta (zespół Downa) — poprawione 2026-12-30 w całej sekcji: „Wpisy”, „Przegląd”, „Analiza” i wykres biorą ją z rekordu pacjenta, którego
-  Karta jest otwarta (P-OTYLOSC-SDS-POPULACJA w `docs/clinical/ALGORITHMS.md`; zaakceptowane klinicznie 2026-12-30: „Akceptuję, scal 1503”). Status, GH i siatki Karty zostają osobną sprawą;
+  Karta jest otwarta (P-OTYLOSC-SDS-POPULACJA w `docs/clinical/ALGORITHMS.md`; zaakceptowane klinicznie 2026-12-30: „Akceptuję, scal 1503”). Status, GH i siatki Karty: P-KARTA-POPULACJA tamże;
 - ujednolicenie zmian masy z „Analizą” i „Postępami” (DO10) — osobna zmiana kliniczna;
 - etap 7b: „Zalecenia” w Karcie i blok o przeciwwskazaniach i ostrożności (Z33).
 

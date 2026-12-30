@@ -72,7 +72,7 @@ describe('Strażnik P-BMI: jedno miejsce liczenia BMI', () => {
       'function bmiKategoriaChild(e,t,n){const T0=vildaBmiSilnik();if(!T0)return null;',
       'function bmiKategoriaDorosly(e){const T0=vildaBmiSilnik();return T0?T0.kategoriaDorosly(e):null}',
       'function bmiCategoryChild(e,t,n){const r=bmiKategoriaChild(e,t,n);return r?r.etykieta:PEDIATRIC_BMI_CLASSIFICATION_UNAVAILABLE_LABEL}',
-      'function getLMS(e,t){const T0=vildaBmiSilnik();if(!T0)return null;', 'function toNormalBMITarget(e,t,n,a){const T0=vildaBmiSilnik();if(!T0)return null;',
+      'function getLMS(e,t,population){const T0=vildaBmiSilnik();if(!T0)return null;', 'function toNormalBMITarget(e,t,n,a){const T0=vildaBmiSilnik();if(!T0)return null;',
       'function bmiCategory(e){const r=bmiKategoriaDorosly(e);return r?r.etykieta:""}',
       'function advHistoryCalcBmiStatsForSource(e,t,n,a){const T0=vildaBmiSilnik();if(!T0)return null;']) {
       expect(appSrc, f).toContain(f);
