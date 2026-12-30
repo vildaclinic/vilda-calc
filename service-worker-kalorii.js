@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.962';
+const SW_VERSION = '1.1.963';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2651,6 +2651,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_diet.js?v=10',
   '/vilda_home_diet.js?v=11',
   '/vilda_home_diet.js?v=12',
+  '/vilda_home_diet.js?v=13',
   '/vilda_home_diet_bmi.css?v=1',
   '/vilda_home_diet.css?v=1',
   '/vilda_home_diet.css?v=2',
@@ -3697,6 +3698,7 @@ const CORE_SHELL_URLS = [
   '/vilda_persist_runtime.js?v=38',
   '/vilda_persist_runtime.js?v=39',
   '/vilda_persist_runtime.js?v=40',
+  '/vilda_persist_runtime.js?v=41',
   '/vilda_summary_cards.js',
   '/vilda_summary_cards.js?v=2',
   '/vilda_summary_cards.js?v=3',
@@ -6407,6 +6409,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_data_import_export.js?v=197',
   '/vilda_data_import_export.js?v=198',
   '/vilda_data_import_export.js?v=199',
+  '/vilda_data_import_export.js?v=200',
   '/vilda_baseline_pacjenta.js?v=1',
   '/vilda_baseline_pacjenta.js?v=2',
   '/vilda_baseline_pacjenta.js?v=3',
@@ -7102,6 +7105,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_advanced_growth.js?v=94',
   '/vilda_advanced_growth.js?v=95',
   '/vilda_advanced_growth.js?v=96',
+  '/vilda_advanced_growth.js?v=97',
   '/vilda_adv_history_collapse.js?v=1',
   '/vilda_adv_history_collapse.js?v=2',
   '/vilda_adv_history_collapse.js?v=3',
@@ -9576,8 +9580,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-b4b42881044e.json",
-  "sha256": "b4b42881044e84278a2a854359ed062cacfbfbaf6f78ec63736c6d64ec8d38d3",
+  "url": "/runtime/visit-ui-precache/precache-f61044741e55.json",
+  "sha256": "f61044741e55ea265d292a1836b4a4bc7b1abd25036548b418e6e36a052aaf27",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9684,8 +9688,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "17149156e6dc761d03702aafc88fda669a7cac2c8fce40a3381c4febbd8deb72"
     },
     {
-      "url": "/vilda_home_diet.js?v=12",
-      "sha256": "c0cdc5e81a16207e5506d1c6f6f142f7c94ced7cdf53985b74f8bd769255c756"
+      "url": "/vilda_home_diet.js?v=13",
+      "sha256": "9ca3d427b95cbd4ad4c4194cc10ccacca06d6d09efe782c00fe2cad597f8c741"
     },
     {
       "url": "/vilda_home_diet_bmi.css?v=1",
