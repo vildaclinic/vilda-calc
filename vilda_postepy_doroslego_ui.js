@@ -695,10 +695,12 @@
 
        Procentu tu NIE MA celowo. BMI to masa przez kwadrat wzrostu, a wzrost dorosłego się
        nie zmienia, więc procentowa zmiana BMI jest CO DO CYFRY tą samą liczbą, co procentowa
-       zmiana masy w kafelku obok. Zostaje delta bezwzględna, która niesie coś nowego. */
+       zmiana masy w kafelku obok. Zostaje delta bezwzględna, która niesie coś nowego.
+       WYJĄTEK (Z42): leczenie włączone przed 18. urodzinami z kryterium liczonym z BMI. Pacjent wtedy jeszcze rósł, więc procent
+       BMI jest inny niż procent masy, a to on decyduje o ocenie w Karcie. */
     if (typeof ost.bmi === 'number' && isFinite(ost.bmi)) {
       out.push(kafelek('BMI dzisiaj', liczbaPl(ost.bmi, 1), 'kg/m²',
-        typeof ost.zmianaBmi === 'number' ? zeZnakiem(ost.zmianaBmi, 1) + ' kg/m²' : 'brak wyjściowego BMI',
+        typeof ost.zmianaBmi === 'number' ? zeZnakiem(ost.zmianaBmi, 1) + ' kg/m²' + procentBmi(model, ost) : 'brak wyjściowego BMI',
         null, typeof ost.zmianaBmi === 'number' ? W.bmi : null));
     }
 
@@ -783,6 +785,11 @@
     return '<ul class="vilda-pd-events">' + out.join('') + '</ul>';
   }
 
+  function procentBmi(model, ost) {
+    var pd = model.punktDecyzyjny;
+    return pd && /^bmiPct/.test(pd.metryka || '') && typeof ost.zmianaBmiPct === 'number' ? ' (' + zeZnakiem(ost.zmianaBmiPct, 1) + ' %)' : '';
+  }
+
   /* OSTRZEŻENIA ZOSTAJĄ WIDOCZNE — nie wchodzą do rozwijanego opisu (P-WIZUAL 2026-09-20).
    *
    * Do tej wersji stopka sklejała w jeden akapit DWIE różne rzeczy: opis źródeł pasm
@@ -842,6 +849,7 @@
     if (model.leczenie && model.leczenie.lek) dla.push('Lek: <b>' + esc(model.leczenie.lek) + '</b>.');
     var pd = model.punktDecyzyjny;
     if (pd && pd.zdanie) dla.push(esc(pd.zdanie));
+    if (model.uwagaKryterium) dla.push(esc(model.uwagaKryterium));
     if (model.zestaw) {
       dla.push('Drabinka na wykresie: <b>' + esc(model.zestaw.nazwa) + '</b>.');
     }

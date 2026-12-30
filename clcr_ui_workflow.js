@@ -6012,7 +6012,10 @@
     if (!personQuestion) { firstSpecimenCard = null; return; }
     const clear = person.confirmOther(specimenPerson, now);
     forgetSpecimenPerson();
-    if (clear) newMeasurement({ newPerson: true });
+    if (!clear) return;
+    newMeasurement({ newPerson: true });
+    // The draft kept for a page refresh may still hold the former person's results.
+    person.replaceDraft?.();
   }
   // A guest has no main draft to restore: the common fields come alone, without the
   // events used above. Read the person from the renal draft before it is written again.

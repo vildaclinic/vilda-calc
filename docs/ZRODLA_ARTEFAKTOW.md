@@ -6586,8 +6586,15 @@ Porównanie nowego odczytu pól pomija wyłącznie czas utworzenia tej
 kopii. Oba zapisy muszą mieć zgodną całą treść wraz z czasem.
 W `vilda_panel_pacjent.js`
 `previousAnonymousDraftSource` potwierdza pochodzenie zapisu bez nadania
-ukrytej stronie prawa do zapisu. Po odświeżeniu DocPro brak poprzedniego
-dokumentu wyklucza takie potwierdzenie. Wspólne pola bez identyfikatora
+ukrytej stronie prawa do zapisu. Po odświeżeniu nie ma już poprzedniego
+dokumentu. Do pierwszego wyjścia z panelu klinicznego zastępuje go wizyta
+zapamiętana w `vildaShellDraftVisitV1` (`Sw_rememberDraft`,
+`Sw_storeDraftProof`, `Sw_confirmsReloadedDraft`; P-POWROT-SZKIC w `ALGORITHMS.md`;
+zapis tylko przy opuszczaniu strony, odczyt tylko po odświeżeniu,
+więc kopia karty go nie przyjmuje): to samo konto,
+ta sama wizyta, brak karty i niezmieniony szkic. Start po powrocie z Klirensu
+lub DocPro korzysta z `Sw_confirmsReturnDraft`. Strona otwarta bez powłoki
+porównuje sam szkic (`ownPageDraft`). Wspólne pola bez identyfikatora
 wizyty nie wystarczą. Ochronę sprawdzają `gh-startup-restore.test.mjs`
 i `shell-session-writer-handoff.test.mjs`.
 
@@ -7472,6 +7479,33 @@ Nowa czytelna funkcja przed `Ob_pelnyOkres`: `Ob_bezSdsPo18(f, G, p)` — prawda
 
 Zakończony cykl nie wymagał zmiany: „odpowiedź była niewystarczająca” wymaga `cls` równego `bad`, a tu jest `wait`.
 
+## Łatka P-OTYLOSC-OCENIA-LEKARZ — „ocenia lekarz” zamiast zalecenia bez podstaw (Z44 a i d, Z46; `vilda_auth_ui.js`, `vilda_cykle_leczenia.js`, 2026-12-30)
+
+Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-OCENIA-LEKARZ. Zmiana wprost w publikowanym pliku, bez
+ponownej minifikacji. `obesity_response_criteria.js` bez zmian.
+
+Czytelne funkcje: `Ob_przerwaOceny(status, c)` bez warunku o Mysimbie i bez argumentu `G`; nowe `Ob_nieodczytana(status, G, c)`, `Ob_plec(plec)` i
+`Ob_powodBezSds(p, plec, populacja)`; `Ob_bezSds(f, G)` w miejscu `Ob_bezSdsPo18(f, G, p)`, bez warunku wieku. `Ob_dzOcena` dopisuje do porównania dwóch
+wersji „nieodczytana dawka”, a `Ob_odDawki` — „zmiany bmiSDS nie policzono”. W części zminifikowanej:
+
+| Kotwica | Co się zmienia |
+|---|---|
+| `Mn` | bez płci (`Ob_plec`) zwraca `null`; silnik BMI dostaje „M” albo „F” zamiast surowego tekstu |
+| `Ob_b`, gałęzie tytułu | kolejność: brak zmiany bmiSDS, nieodczytana dawka, próg osiągnięty, nieosiągnięty |
+| `Ob_b`, opis i linia „Przeglądu” | powód braku bmiSDS albo zdanie o nieodczytanej dawce |
+
+W `vilda_cykle_leczenia.js` (czytelne źródło) pole „Dawka” ma podpowiedź `vdoDoseHint` i wskazuje ją w `aria-describedby`.
+
+## Łatka P-OTYLOSC-ZDANIA-OCENY — zdania obok oceny (Z40, Z42, Z43, Z44 b, c, e, Z45, 2026-12-30)
+
+Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-ZDANIA-OCENY. Zmiana wprost w publikowanych plikach, bez ponownej minifikacji.
+
+- `vilda_auth_ui.js`, czytelne funkcje: nowe `Ob_brak(p)` (czego brakuje do BMI) i `Ob_zdaniePrzerwy(od)`; zmienione `Ob_pkt`, `Ob_pelnyOkres`, `Ob_odDawki`,
+  `Ob_wiekszaDawka`, `Ob_dawkaWykresu`, `Ko_kafelki`. W części zminifikowanej `Ob_b`: `Ob_pz` z `Ob_zdaniePrzerwy`, dopisek przed oknem, brak danych i brak
+  kryterium bez rad po Zakończeniu, podpis „Redukcji BMI”, `bmiBrakCzego`.
+- `obesity_response_criteria.js`: `reason` przy braku pomiaru w `evaluate`.
+- `vilda_postepy_doroslego.js`: `uwagaKryterium` w wyniku i wiek z pierwszego wpisu; `…_ui.js` i `…_wydruk.js` ją pokazują razem ze zmianą BMI w %.
+
 ## `vilda_otylosc_wpisy.js` — czytelne odpowiedniki funkcji monitora otyłości (P-OTYLOSC-WPISY-FUNKCJE, 2026-12-24)
 
 Nowy plik jest czytelnym źródłem; żaden artefakt się nie zmienia. Do 2026-12-29 pliku nie ładowała żadna strona; podłączył go widok „Wpisy”
@@ -7741,6 +7775,19 @@ i `inline_ustawienia_04.js`.
 **Odtworzenie.** Warstwa `tests/fixtures/qr-login-source-delta.json` odtwarza poprzednie `inline_ustawienia_04.js`.
 
 **Testy.** `tests/e2e/logowanie-qr-numer.spec.mjs`, `tests/e2e/jednorazowe-bez-dziennika.spec.mjs`.
+
+## Łatka P-PIERWSZY-WPIS — wpis w pauzie autozapisu (`vilda_persist_runtime.js`, 2026-12-30)
+
+Przyczyna, reguła, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-PIERWSZY-WPIS.
+
+| Kotwica | Co wstawiono |
+|---|---|
+| przed `Pp_przyjmij` | `Pp_wpis` i `Pp_zWpisu`: zdarzenie z kodu wysłane w trakcie prawdziwego `input`, `change` albo `click` (`eventPhase` > 0) |
+| przed `Pp_przyjmij` | `Pp_wpisPoWyczyszczeniu`: koniec `__vildaPersistClearUntil` po wpisie w pole z `Pp_POLA`; `__vildaPersistPauseUntil` zostaje |
+| nasłuch `input` i `change` dokumentu | `ce(t,e.isTrusted)` → `ce(t,Pp_zWpisu(e))` |
+
+`userData.js` bez zmian: w pauzie nadal nie zapisuje, a wspólne pola uzupełnia zapis kolejki.
+Testy: `tests/unit/pierwszy-wpis-w-pauzie.test.mjs`, `tests/e2e/pierwszy-wpis-na-starcie.spec.mjs`.
 
 ## Fakty techniczne w regulaminie i polityce prywatności (P-DOKUMENTY-FAKTY, 2026-12-28)
 
