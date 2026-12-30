@@ -1358,7 +1358,8 @@
     }
     var nowy = Object.assign({}, kontekst, { current: wpis(kontekst.current), last: wpis(kontekst.last) });
     if (Array.isArray(kontekst.undated)) nowy.undated = kontekst.undated.map(function (z) {
-      var kopia = wpis(z);
+      // Zawsze nowy obiekt: niżej zmieniają się jego listy, a zapis zostaje bez zmian.
+      var kopia = z && typeof z === 'object' ? Object.assign({}, wpis(z)) : z;
       ['copies', 'first', 'named'].forEach(function (nazwa) {
         if (kopia && Array.isArray(kopia[nazwa])) kopia[nazwa] = kopia[nazwa].map(wpis);
       });

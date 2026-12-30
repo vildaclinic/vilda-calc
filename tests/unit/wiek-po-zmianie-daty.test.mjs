@@ -122,6 +122,16 @@ describe('P-WIEK-PO-ZMIANIE-DATY — nowa wizyta po zmianie daty w kartotece', (
       undated: [{ years: 9, atAgeMonths: 126, copies: [{ uid: uid(1), atAgeMonths: 126 }], first: [], named: [] }] });
   });
 
+  it.each([null, 114])('kontekst wieku kostnego zapisanej wizyty zostaje bez zmian (badanie w wieku %s)', atAgeMonths => {
+    const p = zapis(), wskazanie = () => ({ uid: uid(1), atAgeMonths: 114 });
+    p.advanced.boneAgeContext = { version: 1, current: null, last: null,
+      undated: [{ years: 9, atAgeMonths, copies: [wskazanie()], first: [wskazanie()], named: [wskazanie()] }] };
+    const przed = structuredClone(p), { draft } = szkic(p, '2014-06-15');
+    expect(p).toEqual(przed);
+    const [po] = draft.advanced.boneAgeContext.undated;
+    expect([po.copies, po.first, po.named].map(lista => lista[0].atAgeMonths)).toEqual([126, 126, 126]);
+  });
+
   it('punkty GH z dniem zmieniają wiek razem ze swoim wierszem', () => {
     const p = zapis({ ghTherapyPoints: [
       { id: 'g1', type: 'start', ageYears: 8, ageMonths: 6, height: 128, weight: 30, dateISO: '2023-12-15' },
