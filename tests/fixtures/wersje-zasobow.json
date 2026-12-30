@@ -1597,7 +1597,7 @@
  },
  "vilda_growth_prediction_validation_model.js": {
   "v": 8,
-  "sha256": "fc97c70598474ebcc1a9d6b41883ec82e8888b6007d8acbf152c7d15ca6631b0"
+  "sha256": "1674dcd66a715676ee61ecc1b99e122320649fef87dfacc950f099ff270d6822"
  },
  "vilda_growth_reference_data.js": {
   "v": 1,
@@ -2069,7 +2069,7 @@
  },
  "vilda_patient_summary_copy.js": {
   "v": 20,
-  "sha256": "2174d0305337b72c793ac2d37bda6144f48f2bf276729b42683099875bb8f435"
+  "sha256": "67cb2b6eff7133f089d5b58ba3602edcaadc523dd740bbd6285607c783c74e38"
  },
  "vilda_patient_treatment_ui.css": {
   "v": 28,

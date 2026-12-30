@@ -57,22 +57,24 @@ describe('Siatki centylowe Karty (yn)', () => {
 describe('„Skopiuj podsumowanie”', () => {
   it('wzrost i masa z siatki wizyty', () => {
     const tekst = (zr) => niezaleznieOdStrony(() => okno.VildaPatientSummaryCopy.buildSummaryTextFromPayload({ name: 'Fikcyjna Osoba', user: { sex: 'M', age: 7, ageMonths: 0, height: 120, weight: 24 },
-      zscore: { dataSource: zr }, advanced: { data: { measurements: [] } } }, { populacja: 'OGOLNA' }));
+      ...(zr && { zscore: { dataSource: zr } }), advanced: { data: { measurements: [] } } }, { populacja: 'OGOLNA' }));
     expect(tekst('OLAF')).toMatch(/120[^\n]*18 centyl/);
     expect(tekst('OLAF')).toMatch(/24[^\n]*46 centyl/);
     expect(tekst('WHO')).toMatch(/120[^\n]*37 centyl/);
     expect(tekst('WHO')).toMatch(/24[^\n]*63 centyl/);
+    expect(tekst(null), 'bez zapisanej siatki — OLAF, jak kafelki').toBe(tekst('OLAF'));
   });
 });
 
 describe('Sprawdzanie prognoz wzrostu', () => {
   const rekord = (zr) => ({ user: { sex: 'M', age: 18, ageMonths: 0, height: 172, weight: 62 }, ...(zr && { zscore: { dataSource: zr } }), advanced: { motherHeight: 160, fatherHeight: 176, boneAgeYears: 18, growthExclusion: 'nie',
     data: { measurements: [{ ageMonths: 120, height: 133, weight: 28, boneAgeYears: 9 }, { ageMonths: 144, height: 144, weight: 35, boneAgeYears: 11 }] } }, puberty: {} });
-  const licz = (zr) => JSON.stringify(okno.VildaGrowthPredictionValidationModel.policzDlaPayloadu(rekord(zr), { populacja: 'OGOLNA' }));
-  it('siatka z rekordu; rekord bez siatki — siatka strony, jak dotąd', () => {
+  const licz = (zr, opcje = { populacja: 'OGOLNA' }) => JSON.stringify(okno.VildaGrowthPredictionValidationModel.policzDlaPayloadu(rekord(zr), opcje));
+  it('siatka z rekordu; bez zapisu OLAF, a dla pacjenta strony (bez opcji) siatka strony, jak dotąd', () => {
     const w = SIATKI.map((zr) => niezaleznieOdStrony(() => licz(zr)));
     expect(new Set(w).size).toBeGreaterThan(1);
-    expect(SIATKI.map((s) => { strona(s); return licz(null); })).toEqual(w);
+    expect(niezaleznieOdStrony(() => licz(null))).toBe(w[0]);
+    expect(SIATKI.map((s) => { strona(s); return licz(null, {}); })).toEqual(w);
     strona('OLAF');
   });
 });

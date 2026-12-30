@@ -104,7 +104,7 @@
    * `GROWTH-PRED-BIAS` (progi ±2 SDS) i metodzie Blum/ISS (hSDS ≤ −1,28).
    * P-KARTA-POPULACJA: `populacja` ('DS' / 'OGOLNA') — populacja norm pacjenta, którego dotyczy rekord. Karta i eksport
    * kohorty podają ją jawnie; null = nieznana, więc bez hSDS; undefined = bez podania, jak dotąd (pacjent strony). */
-  /* P-KARTA-ZRODLO: `siatka` — siatka zapisana w rekordzie; bez niej siatka strony, jak dotąd. */
+  /* P-KARTA-ZRODLO: `siatka` — siatka zapisana w rekordzie; bez zapisu OLAF, gdy pacjenta podaje Karta albo eksport (opcje.populacja), inaczej siatka strony, jak dotąd. */
   function hSds(wzrost, plec, wiekLat, populacja, siatka) {
     if (wzrost === null || wiekLat === null || populacja === null) return null;
     try {
@@ -498,7 +498,7 @@
     var plec = plecKod(user.sex || (adv.data && adv.data.sex) || 'M');
     var matka = dodatnia(adv.motherHeight);
     var ojciec = dodatnia(adv.fatherHeight);
-    var siatka = payload.zscore && /^(OLAF|WHO|PALCZEWSKA)$/i.test(String(payload.zscore.dataSource || '')) ? String(payload.zscore.dataSource).toUpperCase() : undefined;
+    var siatka = payload.zscore && /^(OLAF|WHO|PALCZEWSKA)$/i.test(String(payload.zscore.dataSource || '')) ? String(payload.zscore.dataSource).toUpperCase() : 'populacja' in o ? 'OLAF' : undefined;
     var normy = normyDorosle(plec, populacja, siatka);
 
     var ctx = {

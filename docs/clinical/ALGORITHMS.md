@@ -53346,7 +53346,7 @@ zaznaczenie tylko w kartotece: DocPro i Klirens, PRO i Free). Testy nie są dowo
 1. Karta liczy na siatce zapisanej z pokazaną wizytą (`zscore.dataSource`). Dotyczy to kafelków, hSDS i ΔhSDS w leczeniu, linii i punktów na siatkach, dymka, porównania pomiarów, trajektorii, skopiowanego podsumowania i sprawdzania prognoz.
 2. Wizyta bez zapisanej siatki: OLAF — tak samo, jak liczy już BMI w Karcie i jak normalizują oba silniki. Dotąd siatka strony.
 3. `calcPercentileStats`, `getChildLMS` i `getLMS` mają nieobowiązkowy argument `source`. Bez niego liczą na siatce strony, jak dotąd (Start, DocPro i Klirens bez zmian).
-4. Sprawdzanie prognoz rekordu bez zapisanej siatki zostaje przy siatce strony.
+4. Ta sama reguła obowiązuje skopiowane podsumowanie i sprawdzanie prognoz w Karcie oraz eksport prognoz. Sprawdzanie prognoz pacjenta strony (bez podanej populacji) zostaje przy siatce strony.
 
 **Źródła, populacja, jednostki.** Bez nowych danych: OLAF (Kułaga i wsp.), WHO, Palczewska w zakresach z P-SDS-1 i P-BMI. Obie płcie, wzrost w cm, masa w kg, wiek w miesiącach. Zespół Downa: jedna siatka DS niezależnie od wyboru, bez zmian.
 
