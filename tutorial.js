@@ -161,35 +161,31 @@
       ],
       doc: [
         [
-          'Dostęp',
+          'Moduł',
           'Poznaj <em>DocPro</em>',
-          'DocPro to moduł edukacyjny dla lekarzy korzystających z planu <b>Vilda PRO</b>. Jeśli pojawi się prośba o numer PWZ, wpisz swój numer prawa wykonywania zawodu.',
+          'W DocPro sprawdzisz informacje kliniczne i wykonasz obliczenia. To moduł edukacyjny dla lekarzy korzystających z planu <b>Vilda PRO</b>.',
           'Stethoscope',
-          'Moduł profesjonalny',
-          'Zapoznaj się z komunikatem. Wybierz <b>Potwierdzam</b>, aby przejść dalej, lub <b>Wychodzę</b>, aby wrócić na ekran Start.',
+          'Gdzie prowadzić dokumentację?',
+          'Na ekranie <b>Start</b> wybierz <b>Gabinet</b>. Tam udokumentujesz przebieg leczenia.',
           'visit'
         ],
         [
-          'Pacjent',
-          'Sprawdź <em>kartę pacjenta</em>',
-          'Jeśli chcesz pracować w ramach wizyty, zacznij w <b>Gabinecie</b>. Otwórz kartę pacjenta i rozpocznij wizytę. Po przejściu do <b>DocPro</b> sprawdź nazwisko u góry.',
-          'Calculator',
-          'Bez wybranego pacjenta',
-          'DocPro działa wtedy jak kalkulator. Obliczenia nie trafią do kartoteki pacjenta.',
-          'patient'
+          'Wiedza',
+          'Sprawdź <em>znaczenie skrótu</em>',
+          'Chcesz sprawdzić, co oznacza <b>pTNM</b>? Otwórz <b>Rak tarczycy u dzieci</b> i wybierz <b>Informacje dodatkowe</b>.',
+          'BookOpen',
+          'Słownik pojęć',
+          'Rozwiń hasło <b>pTNM</b>, aby przeczytać objaśnienie klasyfikacji pooperacyjnej.',
+          'book'
         ],
         [
-          'Zapis',
-          'Zakończ <em>wizytę</em>',
-          drawer
-            ? 'W otwartej wizycie sprawdź dane pacjenta i treść wpisu. Dotknij nazwiska u góry i wybierz <b>Zakończ wizytę</b>.'
-            : 'W otwartej wizycie sprawdź dane pacjenta i treść wpisu. Kliknij strzałkę obok <b>Zapisz zmiany</b> po lewej i wybierz <b>Zakończ wizytę</b>.',
-          'Save',
-          'Chcesz pracować dalej?',
-          drawer
-            ? 'Otwórz menu w lewym górnym rogu i wybierz <b>Zapisz zmiany</b>. Wizyta pozostanie otwarta.'
-            : 'Wybierz <b>Zapisz zmiany</b>, żeby zapisać wpis i pozostać w DocPro z otwartą wizytą.',
-          'history'
+          'Obliczenia',
+          'Wypróbuj <em>kalkulator</em>',
+          'Otwórz <b>Kalkulator Z‑score</b>. Pobierz <b>Przykładowy plik OLAF (XLSX)</b> i wybierz <b>Dane OLAF</b>.',
+          'Calculator',
+          'Jak uzyskać wynik?',
+          'Wskaż pobrany plik i wybierz <b>Oblicz Z‑score</b>. Wyniki znajdziesz w nowym arkuszu.',
+          'calculator'
         ]
       ]
     };
@@ -317,7 +313,30 @@
    )
    .join('')}
  </g>` + seal(type);
+    const book = `<g transform="rotate(-8 195 155)" ${fg('shadow')}>
+ <rect x="88" y="46" width="207" height="238" rx="21" ${fill('folderBack')}/>
+ <rect x="94" y="240" width="197" height="35" rx="12" ${fill('edge')}/>
+ <path d="M108 253H290M108 264H290" stroke="#77bcbc" stroke-width="2"/>
+ <path d="M233 243H265V290L249 279L233 290Z" ${fill('rubber')}/>
+ <path d="M109 28H276Q296 28 296 48V228Q296 245 277 245H112Q88 245 88 267V50Q88 28 109 28Z" ${fill('folder')} stroke="#a7fff5" stroke-width="2"/>
+ <path d="M118 33V238" stroke="#fff" opacity=".55" stroke-width="3"/>
+ <path d="M157 175H255M174 193H238" stroke="#bafbf3" stroke-width="7" stroke-linecap="round"/>
+ <circle cx="205" cy="106" r="44" ${fill('paper')} ${fg('light')}/>${logo(178,79,54)}
+ </g>`;
+    const calculator = `<g transform="rotate(9 195 155)" ${fg('shadow')}>
+ <rect x="92" y="36" width="206" height="250" rx="30" ${fill('folderBack')}/>
+ <rect x="92" y="25" width="206" height="250" rx="30" ${fill('folder')} stroke="#adfdf5" stroke-width="2"/>
+ <rect x="110" y="44" width="170" height="62" rx="14" ${fill('rubber')}/>
+ <path d="M200 86H211M224 86H235M248 86H259" stroke="#9cf9e3" stroke-width="6" stroke-linecap="round"/>
+ ${Array.from({ length: 9 }, (_, i) =>
+    `<rect x="${111 + (i % 3) * 59}" y="${122 + Math.floor(i / 3) * 47}" width="49" height="39" rx="11" ${fill(i === 8 ? 'rubber' : 'paper')} ${fg('light')}/>`
+  ).join('')}
+ <path d="M125 142H146M135 132V152M184 142H205M245 134L261 150M245 150L261 134" stroke="#007578" stroke-linecap="round" stroke-width="5"/>
+ <path d="M244 230H263M244 240H263" stroke="#fff" stroke-linecap="round" stroke-width="4"/>
+ </g>`;
     const icons = {
+      book,
+      calculator,
       patient: folder,
       visit: check,
       history: chart('time'),

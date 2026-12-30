@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalAccount, fixturePreferences, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, fixturePreferences, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { planPro } from '../support/nazwa-produktu.mjs';
 
@@ -113,24 +113,37 @@ for (const shell of [true, false]) {
         await page.goto('/docpro.html');
       }
       const doc = shell ? await shellFrame(page, 'DocPro') : page;
-      await readyForPatient(doc);
+      await useSavedFixturePlan(doc);
       await expect(doc.locator('#professionalConfirmBtn')).toBeVisible();
+      await expect(doc.locator('#professionalConfirmBtn')).toHaveAccessibleName('Potwierdzam');
       await expect(pomoc(page)).toHaveCount(0);
       await doc.locator('#professionalConfirmBtn').click();
       await expect(doc.locator('#professionalOverlay')).toBeHidden();
-      const przewodnik = await otworz(page, 'Poznaj DocPro');
-      await expect(przewodnik).toContainText(planPro);
-      await expect(przewodnik).toContainText('Potwierdzam');
-      await przycisk(przewodnik, 'Dalej').click();
-      await krok(przewodnik, 'Krok 2 z 3. Pacjent', 'Sprawdź kartę pacjenta');
-      await expect(przewodnik).toContainText('Bez wybranego pacjenta');
-      await przycisk(przewodnik, 'Dalej').click();
-      await krok(przewodnik, 'Krok 3 z 3. Zapis', 'Zakończ wizytę');
-      await expect(przewodnik).toContainText('strzałkę obok Zapisz zmiany');
-      await przycisk(przewodnik, 'Gotowe').click();
-      await expect(przewodnik).toBeHidden();
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        const przewodnik = await otworz(page, 'Poznaj DocPro');
+        const instrukcjaZapisuLubFormularza = /zapis|wizyt|formularz|kart[ęay] pacjenta|nazwisk/iu;
+        await krok(przewodnik, 'Krok 1 z 3. Moduł', 'Poznaj DocPro');
+        await expect(przewodnik).toContainText(planPro);
+        await expect(przewodnik).toContainText('Na ekranie Start wybierz Gabinet');
+        await expect(przewodnik).not.toContainText(instrukcjaZapisuLubFormularza);
+        await przycisk(przewodnik, 'Dalej').click();
+        await krok(przewodnik, 'Krok 2 z 3. Wiedza', 'Sprawdź znaczenie skrótu');
+        await expect(przewodnik).toContainText('Słownik pojęć');
+        await expect(przewodnik).toContainText('pTNM');
+        await expect(przewodnik).not.toContainText(instrukcjaZapisuLubFormularza);
+        await przycisk(przewodnik, 'Dalej').click();
+        await krok(przewodnik, 'Krok 3 z 3. Obliczenia', 'Wypróbuj kalkulator');
+        await expect(przewodnik).toContainText('Kalkulator Z‑score');
+        await expect(przewodnik).toContainText('Przykładowy plik OLAF (XLSX)');
+        await expect(przewodnik).not.toContainText(instrukcjaZapisuLubFormularza);
+        await przycisk(przewodnik, 'Gotowe').click();
+        await expect(przewodnik).toBeHidden();
+        await expect(pomoc(page)).toBeFocused();
+      }
       await expect(doc.locator('#professionalOverlay')).toBeHidden();
-      await expect(doc.locator('#weight')).toBeVisible();
+      await expect(doc.locator('#toggleThyroidCancerKids')).toBeVisible();
+      await expect(doc.locator('#toggleZscore')).toBeVisible();
     });
   });
 }

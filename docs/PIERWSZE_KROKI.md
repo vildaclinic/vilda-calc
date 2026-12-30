@@ -11,9 +11,11 @@ Na pustym ekranie „Pomoc” jest w nagłówku obok wyszukiwania. Gdy miejsce z
 | Start z planem PRO | Wybór lub dodanie pacjenta, prowadzenie i zapis wizyty, powrót do historii na kontroli |
 | Start z kontem bez PRO | Wprowadzanie pomiarów, zapis w przeglądarce, ponowne otwarcie karty i kopia do pliku |
 | Start bez konta | Obliczenia bez wpisywania nazwiska i daty urodzenia, wyniki, czyszczenie formularza |
-| DocPro dla lekarza z dostępem | Warunki korzystania z modułu, sprawdzenie kontekstu pacjenta, zapis i zakończenie wizyty |
+| DocPro dla lekarza z dostępem | Rola modułu, sprawdzenie pojęcia w słowniku, obliczenia w kalkulatorze Z‑score na przykładowym arkuszu OLAF |
 
-Przełączniki służące do prezentowania makiety nie są częścią interfejsu. Aplikacja dobiera treść na podstawie aktywnej strony i stanu sesji. Zasady dostępu oraz potwierdzenie w DocPro obowiązują jak dotąd. Pomoc nie wykonuje czynności opisywanych w krokach. Zamknięcie przewodnika pozostawia użytkownika w tym samym miejscu bez zapisu lub odrzucenia wizyty.
+Zgodnie z decyzją właściciela DocPro ma docelowo służyć do sprawdzania informacji i obliczeń. Przewodnik kieruje lekarza do Gabinetu na ekranie Start w celu prowadzenia dokumentacji. W DocPro nie prowadzi przez główny formularz, kartę pacjenta ani zapis wizyty. Usunięcie formularza i zapisu z samego modułu to osobna zmiana. Obecna wersja wciąż ma te funkcje.
+
+Przełączniki służące do prezentowania makiety nie są częścią interfejsu. Aplikacja dobiera treść na podstawie aktywnej strony i stanu sesji. Zasady dostępu oraz potwierdzenie w DocPro obowiązują jak dotąd. Pomoc nie wykonuje czynności opisywanych w krokach. Po zamknięciu przewodnika użytkownik wraca do poprzedniego widoku.
 
 ## Utrzymanie i kontrola
 
