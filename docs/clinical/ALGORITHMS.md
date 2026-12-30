@@ -27502,6 +27502,9 @@ W przykładzie 9 plan diety nadal ocenia masę z formularza (38 kg).
 - Dorosły w koncie Free: reguła nie korzysta z historii „Wzrastania”, więc działa tylko w miesiącu bieżącej wizyty.
   Tak zostaje także po P-FREE-DOROSLY-HISTORIA, od której ta historia u dorosłego nie znika, również gdy pole wieku
   jest puste albo niedopisane, a w historii jest pomiar od 18 lat.
+  Skutek uboczny przy pustym wieku po odświeżeniu strony (dorosła osoba bez daty urodzenia, dwa pomiary z jednego
+  miesiąca): przykład fikcyjny 2024 → 1757 kcal/d. Przy sprzecznych danych (wiek poniżej 18 lat, a w historii pomiar
+  od 18 lat) reguła też nie korzysta z tej historii.
 - Dorosły w PRO, wizyty zapisane przed P-SPOZYCIE-DOROSLY: kolejność we wcześniejszym miesiącu jest nieznana po
   ponownym otwarciu wizyty i w drugiej wizycie w następnym miesiącu. Wynik jest wtedy jak przed zmianą. W przykładzie 13
   jest to 1080 zamiast 2007 kcal/d, a w drugiej wizycie w 42;7 (57,1 kg) 1028 zamiast 1955 kcal/d, w obu z fałszywym
@@ -64178,8 +64181,8 @@ i treść nowego raportu.
     ręcznie w „Nowym pomiarze”, gdy w kartotece nie ma daty urodzenia.
   - Osoba bez karty: poprawka masy albo wzrostu zostawia pomiary, a także wpisanie „0”
     w puste pole miesięcy, bo wiek się nie zmienia. Zmiana wieku (także samych miesięcy)
-    lub płci usuwa je z obu miejsc, także przy rozwiniętej karcie spożycia, bo może to być inna osoba. Pomiary dziecka wpisane we „Wzrastaniu”
-    przestają się wtedy liczyć, także po zapisaniu dorosłego i kolejnej poprawce jego
+    lub płci usuwa je z obu miejsc, także przy rozwiniętej karcie spożycia, bo może to
+    być inna osoba. Pomiary dziecka wpisane we „Wzrastaniu” przestają się wtedy liczyć, także po zapisaniu dorosłego i kolejnej poprawce jego
     wieku, a wracają po poprawieniu wieku na wiek dziecka. „Wyczyść” i otwarcie innego
     pacjenta usuwają pomiary jak dotąd.
   - Jak dotąd tabelę spożycia opróżnia okno wyboru zamknięte bez decyzji i ręczna zmiana
