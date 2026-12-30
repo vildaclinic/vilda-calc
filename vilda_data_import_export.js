@@ -4593,8 +4593,15 @@ function Fe(e){
     if(protectOwnedForm&&!explicitCurrentRestore){
       /* P-POKWITANIE-KONTRAKT: shared fields may restore before the full guest session.
        * Only the never-initialized hidden carrier may recover; other fields stay put. */
-      restoreKeptFormVisit(carrySource,t,localBasis,visitContext,visitStorage);
-      if(r.VildaPubertyAssessmentState?.restoreSessionIfUninitialized(i)===true&&lockedDocProRead)
+      /* P-SZKIC-F5-POKWITANIE: the saved visit holds the examination and the growth results that
+       * follow from it. Bring the examination back first, then compare the recalculated form.
+       * A form that no longer equals its first reading keeps the old basis, so it adopts nothing. */
+      const assessment=r.VildaPubertyAssessmentState;
+      let visitBasis=localBasis;
+      if(visitBasis!==null&&i.user?.pubertyAssessment!==undefined&&explicitMainRestoreCurrent(carrySource,t,visitBasis)
+        &&assessment?.restoreSessionIfUninitialized(i)===true)visitBasis=currentMainRestoreFormBasis(t);
+      restoreKeptFormVisit(carrySource,t,visitBasis,visitContext,visitStorage);
+      if(assessment?.restoreSessionIfUninitialized(i)===true&&lockedDocProRead)
         noteEmptyAssessmentRestore(lockedDocProRead);
       restoreHomeStartupBirth(i,carrySource,t);
       outcome={ready:true,reason:"kept-form"};return!1;
