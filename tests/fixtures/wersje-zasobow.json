@@ -1328,8 +1328,8 @@
   "sha256": "326ea4b7ce7710cc24181edcdff104a4d67d83ae56878a552448c30dff0b7e2b"
  },
  "vilda_cykle_leczenia.js": {
-  "v": 28,
-  "sha256": "474d402da38116ef53eb30086094569707a8e04e7f3848519f3abdf873ca5cfb"
+  "v": 29,
+  "sha256": "22b6ba031e886c38fabea69445f9211d738c324b446b72ae931a46f6b6e1f435"
  },
  "vilda_data_import_export.js": {
   "v": 199,
@@ -1996,8 +1996,8 @@
   "sha256": "70e9784e63bd9c4ec6c83f3fcd8497b3fc927919981ed47d435d1570403705e6"
  },
  "vilda_otylosc_karta_ui.js": {
-  "v": 4,
-  "sha256": "7f89fca7da813a90ab85da190b534cb27d7e5c55ed5361980fb1ea11ddfb98d9"
+  "v": 5,
+  "sha256": "cd5206843639dc3683251762e0b2caca0cc8ef0f6c466a5aba992c899bd3b762"
  },
  "vilda_otylosc_leki_dane.js": {
   "v": 1,
