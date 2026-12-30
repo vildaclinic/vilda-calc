@@ -64363,7 +64363,8 @@ wizyty, lekarz może obejrzeć listę tych pomiarów i wybrać, które wracają.
   w formularzu” w oknie zapisu i po usunięciu wersją aplikacji sprzed 29.12.2026, która śladu nie zostawiała. Tak samo
   może wrócić pomiar z wizyty w dawnym kształcie (identyfikator `m-para-…`), najpierw poprawiony, a potem usunięty.
   Gdy w jednym miesiącu były dwa pomiary o tych samych liczbach, a lekarz dodał jeden i pominął drugi, po ponownej
-  utracie tabeli dodany nie wraca na listę: pominięty ma ten sam miesiąc, wzrost i masę. Oba są we wcześniejszej wizycie.
+  utracie tabeli dodany nie wraca na listę: pominięty ma ten sam miesiąc, wzrost i masę. Nie dotyczy to dwóch
+  pomiarów z różnymi identyfikatorami i dniami. Oba są we wcześniejszej wizycie.
 - W zapisie wizyty zostaje: kto i kiedy zdecydował, z której wizyty, co dodano i co zostawiono.
 - Gdy nie ma wcześniejszej wizyty, program nie ma skąd odzyskać pomiarów. Źródłem nie jest wizyta z kosza, historia
   Free ani kopia w „Szacowanym spożyciu energii”.
@@ -64418,6 +64419,7 @@ pomiary: 7 lat, 123,6 cm, 23,9 kg; 9 lat, 135 cm, 29,9 kg; 10 lat, 141 cm, 33 kg
 | wybrane 9 i 10 lat, tabelę traci dopiero następna wizyta | 9 i 10 lat oraz pomiar wizyty z decyzją (18 lat 6 mies.) |
 | 10 lat bez identyfikatora: nowsza wizyta 142 cm, starsza 141 cm | obie na liście, 141 cm niezaznaczone, zapis jednej |
 | 10 lat usunięte w Karcie, potem utrata reszty w tej samej wizycie | 10 lat na liście, niezaznaczone |
+| wcześniejsza wizyta: 7 lat oraz 10 lat, 141 cm, 33 kg z 01.06.2018; w najnowszej po utracie tylko 10 lat, 141 cm, 33 kg z 20.06.2018, inny identyfikator | na liście 7 lat, 10 lat z 01.06.2018 i 17 lat 11 mies. (dotąd brak listy) |
 | to samo, a w „Spożyciu” została zgodna kopia z tym samym identyfikatorem | 10 lat na liście, niezaznaczone |
 | w „Spożyciu” kopia z 10 lat ma 142 cm i ten sam identyfikator | 10 lat pokazane z obiema wartościami, nie do wyboru |
 | w „Spożyciu” jedyna kopia z 10 lat ma 142 cm i nie ma identyfikatora | 10 lat do wyboru, niezaznaczone, z podaną drugą wartością |
@@ -64441,6 +64443,10 @@ wieku.
 
 **Dwa pomiary z jednego miesiąca wieku.** Kopia w „Spożyciu”, która odpowiada zapisanemu pomiarowi z innego dnia, nie jest
 uznawana za poprawioną wartość.
+Pomiary o tych samych liczbach, ale z różnymi identyfikatorami i różnymi dniami, to dwa pomiary (poprawka 2026-12-30).
+Jeden z nich w nowszej wizycie nie dowodzi, że tabela wcześniejszej przetrwała, i nie zastępuje drugiego na liście.
+Decyzja o jednym nie ukrywa drugiego. Przedtem lista się wtedy nie pojawiała, więc nie było na niej żadnego utraconego
+pomiaru. Gdy brakuje dnia albo identyfikatora, takie same liczby w tym samym miesiącu to nadal ten sam pomiar.
 
 **Tabela tylko z pomiarem poprzedniej wizyty.** Formularz nowej wizyty miał wtedy wcześniejsze pomiary, a lekarz usunął je
 przyciskiem „×”. Lista może je pokazać, ale niezaznaczone, także gdy pomiar poprzedniej wizyty nie ma identyfikatora
@@ -64489,6 +64495,135 @@ i `tests/e2e/gabinet-pomiary-z-wczesniejszej-wizyty.spec.mjs` (okno na komputerz
 poprawka i usunięcie odzyskanego pomiaru, odmowa zapisu i blokada sejfu). Status: właściciel przyjął okno,
 brzmienia i zasady 2026-12-23 („Przyjmuję A i B”)
 a powrót dodanych pomiarów na listę, gdy brakuje ich w następnej wizycie, 2026-12-29.
+
+### P-WYLOGUJ-PYTANIE • „Wyloguj się” pyta o niezapisane zmiany (2026-12-23)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, normy, treść wizyty i zapis do sejfu
+bez zmian.
+
+**Objaw.** Lekarz zmieniał masę z 29,5 na 31,5 kg i wybierał „Wyloguj się”.
+Aplikacja wylogowywała bez pytania, choć przy nazwisku widać było „Niezapisane
+zmiany”. Po ponownym zalogowaniu w kartotece było 29,5 kg. Tak samo działało to
+w Gabinecie, na Starcie, w DocPro, na koncie Free i u nowego pacjenta bez karty.
+
+**Decyzja właściciela (23.12.2026).** „Wyloguj się” pyta o niezapisane zmiany.
+Automatyczna blokada po bezczynności działa bez pytania. W razie wątpliwości
+lepiej ostrzec niż zgubić wpis. Wygląd i tekst okna właściciel przyjął tego samego
+dnia na podstawie obrazów z komputera i telefonu.
+
+**Kiedy pyta.** Tylko po kliknięciu „Wyloguj się” w tej karcie przeglądarki,
+także w trybach „Komputer w pracy” i „Zaloguj jednorazowo”. Nie pyta blokada po
+bezczynności, usunięcie konta, zmiana hasła lub odebranie dostępu na innym
+urządzeniu ani wylogowanie w innej karcie przeglądarki. Te drogi wywołują sejf
+bezpośrednio.
+
+| Stan | Co widzi lekarz |
+|---|---|
+| Brak zmian | Wylogowanie od razu, bez okna |
+| Niezapisane zmiany | „Zapisz i wyloguj się”, „Odrzuć zmiany i wyloguj się”, „Wróć” |
+| Nowy pacjent bez karty | „Zapisz nowego i wyloguj się”, „Odrzuć dane i wyloguj się”, „Wróć” |
+| Tylko inna praca: obliczenie Klirensu, wyniki w Jednostkach lab., otwarte okno edycji | Okno wymienia tę pracę: „Wyloguj się bez zapisu”, „Wróć” |
+| Trwa zapis lub wczytywanie, także zwykłe „Zapisz” wybrane tuż przed „Wyloguj się” | Do 0,6 s czekania, potem ostrzeżenie. Po potwierdzeniu zapisu wylogowanie następuje samo |
+| Strona otwartego pacjenta dopiero się wczytuje po odświeżeniu | Tak samo: krótkie czekanie, potem ostrzeżenie. Gdy w odtworzonym formularzu nie ma zmian, wylogowanie następuje samo, a gdy są, okno proponuje zapis |
+| W formularzu są dane z innego planu lub sprzed zalogowania (P-PRO-HISTORY) | „Odrzucić te dane i wylogować się?”: „Odrzuć dane i wyloguj się”, „Anuluj” |
+| W karcie przeglądarki czeka szkic z innego planu lub sprzed zalogowania, zachowany przyciskiem „Zostaw” albo jeszcze bez odpowiedzi (P-PRO-HISTORY) | „Odrzucić szkic i wylogować się?”: „Odrzuć szkic i wyloguj się”, „Anuluj” |
+
+**Zasady.**
+
+- Okno i zapis są te same, co przy zmianie pacjenta (`VildaUnsavedGuard`).
+- „Zapisz i wyloguj się” wylogowuje dopiero po potwierdzeniu zapisu. Po odmowie,
+  błędzie lub braku odpowiedzi lekarz zostaje w karcie z komunikatem i nadal może
+  wybrać wylogowanie bez zapisu.
+- „Wróć” i Escape niczego nie zmieniają. Fokus wraca na „Wyloguj się”.
+- Podwójne kliknięcie „Wyloguj się” zostawia okno na ekranie: przez pierwsze
+  0,7 s kliknięcie w tło nie jest odpowiedzią. Później znaczy „Wróć”.
+- W powłoce okno otwiera się w głównym dokumencie, nie w ramce panelu, więc widać
+  je także z Terminarza lub Klirensu, a na telefonie zakrywa dolne menu.
+  Formularz w innym panelu zapisuje to samo polecenie, co „Zapisz zmiany” w menu.
+  Gdy z danego panelu nie da się zapisać, okno odsyła do formularza.
+- Gdy panel nie odpowiada, o pytaniu decyduje znacznik niezapisanych zmian tej
+  karty. Wylogować można się zawsze.
+- W „Komputer w pracy” i „Zaloguj jednorazowo” zapis istnieje tylko w sesji, więc
+  okno czeka, aż dane trafią do chmury. Dotyczy to zapisu z okna i zwykłego zapisu,
+  który kończy się już po wybraniu „Wyloguj się”. Bez internetu okno mówi,
+  że wylogowanie usunie dane. Po „Wróć” kolejne „Wyloguj się” znowu wysyła je
+  i pyta, dopóki nie dotrą do chmury.
+- Otwarte okno edycji liczy się od pierwszej zmiany: wpisanego lub skasowanego
+  tekstu, wyboru z listy, daty, godziny albo pola wyboru. Okno, w którym lekarz
+  niczego nie dotknął, nie jest pracą, także gdy aplikacja sama wypełniła jego
+  pola (np. „Zalecenia dietetyczne”, „Dodaj termin”, zapisana notatka). Przy
+  pierwszym kliknięciu, klawiszu lub wpisie w oknie strona zapamiętuje stan pól
+  i porównuje z nim późniejsze zmiany. Przywrócona wartość nie jest zmianą.
+  W Karcie i na wykresach listy tylko przełączają widok, więc liczy się tam sam
+  tekst.
+- Okno, które przy zamykaniu samo pyta o niezapisane zmiany, stosuje przy
+  wylogowaniu ten sam warunek. Tak działają: narzędzia Gabinetu (ciśnienie,
+  oddechy, obwody, posiłki, „Pomiary” w Spożyciu i pozostałe), „Zalecenia
+  dietetyczne”, „Zaawansowane obliczenia wzrostowe” (także usunięty wiersz
+  pomiaru), „Siatki centylowe”, dane okołoporodowe i pokwitaniowe, punkty GH,
+  rozpoznania i terapie w „Leczeniu” oraz „Moje szablony” w każdym kroku
+  kreatora.
+- Własny warunek mają też: epikryza (wpis z dowolnego kroku), kreator pakietu
+  badań, edytor adnotacji siatek i nazwa grupy pacjentów. W DocPro liczy się
+  wpisany, ale niedodany punkt leczenia GH, otyłości lub bisfosfonianem.
+- Korekta pomiaru w historii Karty i wpis w dzienniku leczenia otyłości
+  zamykają się bez pytania, ale przy wylogowaniu zmiana w nich pyta.
+- Gdy stanu jednego okna nie da się odczytać, liczy się ono jak zmienione,
+  a pozostałe okna sprawdza się normalnie.
+- O dane z innego planu pada jedno pytanie w jednym z dwóch brzmień. „Odrzucić te
+  dane…” dotyczy danych widocznych w formularzu, „Odrzucić szkic…” szkicu, którego
+  otwarta strona nie pokazuje. Oba pozwalają tylko odrzucić dane albo wrócić
+  przyciskiem „Anuluj”.
+- Po odświeżeniu strony na formularz czeka się tylko przy otwartym pacjencie
+  i widocznym formularzu, także w panelu Klirensu. Pusty formularz nie jest
+  odpowiedzią, dopóki panel otwiera konto i odtwarza pracę. Gdy odtwarzanie się
+  nie kończy, „Wyloguj się mimo to” działa.
+- Granica: wpis na Starcie, od razu odświeżenie strony i zaraz potem przejście do
+  panelu bez formularza pacjenta (np. Terminarza), zanim Start się wczyta.
+  „Wyloguj się” może wtedy nie zapytać, bo nie ma jeszcze formularza, z którym
+  można porównać wpis.
+- Poza tymi oknami zmiana zrobiona samym przyciskiem, bez pola, nie jest
+  wykrywana. Wartości wpisane tylko do kalkulatora, który nie należy do karty
+  pacjenta (np. dawkowanie antybiotyku), nie są niezapisaną zmianą.
+- Szybka ścieżka w trakcie zapisu albo z niepotwierdzonym zapisem rozpoznania ma
+  okno „Nie można jeszcze potwierdzić zapisu”, bo karta pacjenta już powstaje.
+- „Usuń”, „Cofnij” i „Przywróć” wpisu leczenia otyłości zapisują się bez okna.
+  „Wyloguj się” czeka na wynik tego zapisu, także gdy Karta jest w innym panelu
+  albo dotyczy innego pacjenta niż formularz. Po udanym zapisie wylogowanie
+  następuje samo, a po nieudanym lekarz zostaje i widzi błąd w Karcie.
+- „Zapisz i wyloguj się”, gdy rekord zmieniono w drugim oknie lub na innym
+  urządzeniu: okno wylogowania ustępuje i widać pytanie formularza „Ktoś inny
+  zmienił ten rekord…”. „Anuluj zapis” wraca do okna wylogowania bez zapisu,
+  a po wyborze wersji zapis się kończy i następuje wylogowanie.
+- Okno wylogowania nie powtarza zdania „Dodany wpis leczenia otyłości zostanie.”,
+  bo w trybach trzymających dane tylko w sesji mogłoby być nieprawdziwe.
+- Blokada sejfu zamyka otwarte pytanie bez wyboru. Pytanie niczego nie zapisuje
+  w pamięci przeglądarki, a wylogowanie czyści stan karty jak dotąd.
+- Karta przeglądarki ma własną sesję. Wylogowanie w jednej nie zamyka drugiej ani
+  nie usuwa jej niezapisanych zmian, więc okno o nich nie mówi.
+
+**Pliki.** `vilda_unsaved_guard.js` (`signOut`), `vilda_shell.js`
+(`getSignOutSource`), `vilda_chrome.js` (`Cm_signOut`, a `Cm_touchEditor`
+zapamiętuje stan pól okna edycji). Funkcję `vildaUnsaved` podają na swoim
+elemencie: `vilda_home_tools.js`, `vilda_home_diet.js`, `vilda_home_growth.js`,
+`vilda_home_growth_charts.js`, `vilda_home_perinatal.js`, `vilda_home_workspace.js`,
+`vilda_patient_treatment_ui.js`, `vilda_gh_punkty_karta.js`, `vilda_auth_ui.js`,
+`vilda_care_templates.js`, `vilda_publication_creator.js`, `vilda_patients_list.js`,
+`vilda_epicrisis_ui.js`, `vilda_lab_packages.js`, `gh_therapy_monitor.js`,
+`obesity_therapy_monitor.js` i `bisphos_therapy_monitor.js`. Trwający zapis wpisu
+podaje `vilda_otylosc_karta_ui.js` (`trwajacyZapis`), a o tym, czy widać pytanie
+formularza, decyduje `saveQuestionHidden` w `vilda_data_import_export.js`. Strony bez strażnika
+wczytują go przy kliknięciu; gdy się nie wczyta w 4 s (np. bez internetu), o niezapisane albo niepewne dane pyta samo
+okno przeglądarki.
+
+**Testy.** `tests/unit/wyloguj-pytanie.test.mjs`,
+`tests/e2e/wyloguj-pytanie.spec.mjs`, `tests/e2e/wyloguj-pytanie-okna.spec.mjs`
+(okna edycji: po zmianie i otwarte bez zmian, zapis wpisu leczenia otyłości, zmiana
+z drugiego okna), `tests/unit/native-save-owned-carry.test.mjs` i, dla telefonu,
+`tests/e2e/wyloguj-pytanie-mobile.spec.mjs`. Przypadek: fikcyjna Lena, zapisana masa
+29,5 kg, wpisana 31,5 kg. Zapis daje w kartotece 31,5 kg, odrzucenie i blokada po
+bezczynności 29,5 kg. W „Komputer w pracy” 31,5 kg jest po ponownym zalogowaniu
+w danych pobranych z chmury.
 
 ### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
 

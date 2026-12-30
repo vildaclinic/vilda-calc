@@ -215,7 +215,7 @@
     ten.wynik = new Promise(function (ok) { ten.gotowe = ok; });
     trwajacy = ten;
     if (typeof w.addEventListener === 'function') w.addEventListener('beforeunload', przedWyjsciem);
-    function przedWyjsciem(ev) { ev.preventDefault(); ev.returnValue = ''; }
+    function przedWyjsciem(ev) { if (wylogowaniePrzyjete()) return; ev.preventDefault(); ev.returnValue = ''; }
     function koniec(udany) {
       trwa = false;
       if (trwajacy === ten) trwajacy = null;
@@ -235,9 +235,16 @@
     return Promise.resolve().then(praca).then(function (r) { koniec(true); return r; }, function (b) { koniec(false); throw b; });
   }
 
+  /** P-WYLOGUJ-PYTANIE: lekarz wybrał już wylogowanie w oknie aplikacji, więc przeglądarka nie pyta drugi raz. */
+  function wylogowaniePrzyjete() {
+    try { return Date.now() - (w.parent !== w && w.parent.VildaShell ? w.parent : w).__vildaSignOutAccepted < 5000; } catch (_e) { return false; }
+  }
+
   var trwajacy = null; // { patientId, wynik }
   /** Trwający „Usuń”, „Cofnij” albo „Przywróć” tego pacjenta: obietnica z wynikiem (false — nie udał się, Karta mówi dlaczego); null — nie trwa. */
   function zapisBezOkna(patientId) { return trwajacy && trwajacy.patientId === patientId ? trwajacy.wynik : null; }
+  /** To samo dla dowolnego pacjenta: „Wyloguj się” czeka na każdy taki zapis. */
+  function trwajacyZapis() { return trwajacy ? trwajacy.wynik : null; }
 
   // ── Komunikat po działaniu i znacznik okna odrzucenia ────────────────────────────
   // Pamięć strony: Karta po zapisie rysuje się od nowa, a komunikat ma zostać. Znika po zapisie wizyty, następnym działaniu,
@@ -415,6 +422,6 @@
   w.VildaOtyloscKartaUI = Object.freeze({ VERSION: 1, linia: linia, stanWizyty: stanWizyty, nadalNowa: nadalNowa, wolno: wolno, dataWizyty: dataWizyty,
     POMIAR_NIEGOTOWY: POMIAR_NIEGOTOWY, pomiarWizyty: pomiarWizyty, gotowyPomiar: gotowyPomiar, tenSamPomiar: tenSamPomiar, maPomiar: maPomiar, opisPomiaru: opisPomiaru, wyborPomiaru: wyborPomiaru, pozaZakresem: pozaZakresem,
     zdanieBezWizyty: zdanieBezWizyty, zdanieZrodla: zdanieZrodla, zdaniePoprawki: zdaniePoprawki, notka: notka, ostrzezeniePomiaru: ostrzezeniePomiaru,
-    naCzasZapisu: naCzasZapisu, zapisBezOkna: zapisBezOkna, zapamietaj: zapamietaj, komunikat: komunikat, zapomnij: zapomnij, komunikatPoDodaniu: komunikatPoDodaniu,
+    naCzasZapisu: naCzasZapisu, zapisBezOkna: zapisBezOkna, trwajacyZapis: trwajacyZapis, zapamietaj: zapamietaj, komunikat: komunikat, zapomnij: zapomnij, komunikatPoDodaniu: komunikatPoDodaniu,
     poDodaniu: poDodaniu, poUsunieciu: poUsunieciu, poPrzywroceniu: poPrzywroceniu, dodanyPoZapisie: dodanyPoZapisie });
 }(typeof window !== 'undefined' ? window : this));
