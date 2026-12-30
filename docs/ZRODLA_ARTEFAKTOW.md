@@ -7641,7 +7641,7 @@ Liczby i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-WPISY-WIDOK; ustale
 Reguły i przypadki: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-SDS-POPULACJA. Zmiana wprost w publikowanych plikach, bez ponownej minifikacji.
 
 - `vilda_ds_source.js`: nowa funkcja `populacjaKarty(rekordSejfu, wizyta)` i wydzielone z `wczytaj()` `daneKartoteki(rekord)`; odczyt pacjenta strony się nie zmienia.
-- Nowe czytelne funkcje przed `Ob_dz`: `Ob_populacja(rekord, kartoteka)` → `'DS'`, `'OGOLNA'` albo null (`showPatientCard` podaje cały rekord w opcji `kartoteka`) i `Ob_notaDs(…)` — nazwa siatki DS (`VildaBmi.NOTA_DS`), którą
+- Nowe czytelne funkcje przed `Ob_dz`: `Ob_populacja(rekord, kartoteka)` → `'DS'`, `'OGOLNA'` albo null (od P-KARTA-POPULACJA woła ją raz `showPatientCard`, a sekcja dostaje gotową opcję `populacja`) i `Ob_notaDs(…)` — nazwa siatki DS (`VildaBmi.NOTA_DS`), którą
   `Ko_karta` wstawia pod przełącznikiem.
 - Populacja idzie ostatnim argumentem: `Ob_dz` → `Ml` → `Ob_pkt`, `Ob_odDawki` → `Ob_pelnyOkres`, `Al` → `Mn`; w części zminifikowanej nazywa się `Ob_pop`.
   `Mn` bez `'DS'` albo `'OGOLNA'` zwraca null, a silnik zawsze dostaje populację jawnie.
@@ -7649,6 +7649,25 @@ Reguły i przypadki: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-SDS-POPULACJA
 - `VildaDziennikOtylosciUI.sekcja` ma nową opcję `populacja`; `tabelaWpisow` podaje ją do `VildaOtyloscWpisy.tabela`, a bez niej nie pokazuje BMI-SDS.
 
 **Granice.** `vilda_otylosc_wpisy.js`, `vilda_bmi.js`, monitor DocPro, sejf i zapis bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
+`node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
+
+## Łatka P-KARTA-POPULACJA — cała Karta na siatce swojego pacjenta (`vilda_auth_ui.js`, `vilda_ds_source.js`, `app.js`, `bp_module.js`, `vilda_patient_summary_copy.js`, `vilda_growth_prediction_validation.js`, `vilda_growth_prediction_validation_model.js`, `advanced_growth_kowd.js`, `vilda_patients_list.js`, `vilda_home_patient_native.js`, 2026-12-30)
+
+Reguły i przypadki: `docs/clinical/ALGORITHMS.md`, wpis P-KARTA-POPULACJA. Zmiana wprost w publikowanych plikach, bez ponownej minifikacji.
+
+- `showPatientCard`: jedno `KartaPopulacja=Ob_populacja(s,l)` dla całej Karty. W częściach zminifikowanych parametr nazywa się `Kp` (`yn`, `En`, `ci`, `kl`), w
+  czytelnych `populacja` (`Kw_policz`, `Sp_kafelki`, `Kg_zapiszKontekst`); siatka niesie ją w `_vildaScale.populacja`, z której czytają dymek i panel porównania.
+  Funkcja bez `'DS'` albo `'OGOLNA'` nie zwraca wyniku. Nowe wywołanie silnika w Karcie musi podać tę wartość.
+- `app.js`: ostatni, nieobowiązkowy argument `population` w `getChildLMS`, `calcPercentileStats`, `getLMS` i `vildaWiekPomiaruMies` (dokładny wiek przycinają
+  granice siatek tej populacji); `bp_module.js`: pole `populacja` w `computePediatricBp`; `advanced_growth_kowd.js`: pole `populacja` w profilu KOWD.
+  Bez niego funkcje pytają pacjenta strony, jak dotąd.
+- `vilda_patient_summary_copy.js`, `vilda_growth_prediction_validation_model.js` i adapter walidacji: opcja `populacja`; podana jako null oznacza „nieznana”, czyli bez wyniku.
+- `vilda_ds_source.js`: `populacjaZSejfu(vault, patientId, wizyta)` dla list pacjentów i `zrodloZaznaczenia()` (`'wizyta'` albo `'kartoteka'`), które wchodzi do klucza
+  pamięci statystyk w `vilda_patients_list.js`. `obesityCohort` podaje w `ageUnknown` leczonych bez ustalonego podziału na dzieci i dorosłych.
+- `Sp_bezBmi(populacja, wiekMies)`: podpis kafelka BMI przed początkiem siatki DS (granica `VildaBmi.G.DS_MIN_M`), dla obu dróg „Statusu”.
+- `vilda_home_patient_native.js`, `refreshTitles`: nagłówek „Siatki …” pomija słowo „siatka” z nazwy siatki DS.
+
+**Granice.** Silniki `vilda_bmi.js`, `vilda_sds_wzrostu.js`, trajektoria, sejf i zapis bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
 `node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
 
 ## Opisy klucza odzyskiwania i informacja o kopii konta (P-KLUCZ-OPISY, 2026-12-28)
