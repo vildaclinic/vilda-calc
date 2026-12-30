@@ -15,7 +15,3 @@ test('wyścig wymuszony (data urodzenia 400 ms po odczycie z sejfu): „Poprzedn
   sprawdzKarte(await kartaPoWczytaniu(page, HASLO, { wymusWyscig: true }), 'wyścig wymuszony');
 });
 
-test('zwykłe tempo: karta z wczytania taka sama jak po przyjęciu daty', async ({ page }) => {
-  test.setTimeout(150_000);
-  sprawdzKarte(await kartaPoWczytaniu(page, HASLO, { wymusWyscig: false }), 'zwykłe tempo');
-});

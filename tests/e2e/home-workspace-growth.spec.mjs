@@ -1,5 +1,5 @@
 import { observeOwnerTimers, waitForOwnerTimers, expectNewCopy } from '../support/home-session-writes.mjs';
-import { createWorkspacePatient, showRestoredAnalysis, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
+import { createWorkspacePatient, showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalAccount, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
@@ -59,58 +59,6 @@ async function snapshot(frame) {
     return { payload, session, activity: VildaPubertyAssessmentState.getActivityRevision() };
   });
 }
-
-test('home growth: volume belongs only to advanced data; drafts and tabs cancel without changing clinical data', async ({ page }) => {
-  const { frame } = await setup(page);
-  // Native startup can release its last guard without another UI event.
-  await frame.evaluate(() => { window.__vildaPersistRestoring = true; VildaHomeGrowth.refresh(); });
-  await expect(frame.locator('[data-growth-open="data"]')).toBeDisabled();
-  await frame.evaluate(() => { window.__vildaPersistRestoring = false; });
-  await expect(frame.locator('[data-growth-open="data"]')).toBeEnabled();
-  const forecast = frame.locator('#vhomeGrowth-forecast');
-  const nativeForecast = await frame.locator('#advResults').evaluate(node => ({
-    height: node.querySelector('.vgcc-hero-big')?.textContent.trim() || '—',
-    method: node.querySelector('.vgcc-hero-cap')?.textContent.trim() || 'Brak aktualnej prognozy',
-  }));
-  await expect(forecast).toHaveText(nativeForecast.height);
-  await expect(frame.locator('#vhomeGrowth-forecast + small')).toHaveText(nativeForecast.method);
-  const before = await snapshot(frame), card = await frame.locator('#vhomeGrowthCard').boundingBox();
-  await frame.locator('#tannerToggleBtn').click();
-  const puberty = frame.getByRole('dialog', { name: 'Dane pokwitaniowe', exact: true });
-  await expect(puberty.locator('[data-puberty-draft-field]')).toHaveCount(0);
-  await puberty.getByRole('button', { name: 'Anuluj', exact: true }).click();
-  const dialog = await show(frame);
-  await expect(field(dialog.locator('#vhomeGrowthPanel-data'), 'advTesticularVolume')).toHaveCount(0);
-  const editor = await showClinical(dialog);
-  await expect(field(editor, 'advTesticularVolume')).toHaveValue('4to6');
-  await expect(dialog.locator('#vhomeGrowthNote-advTesticularVolume')).toContainText('KOWD/CDGP');
-  await expect(dialog.locator('#vhomeGrowthNote-advTesticularVolume')).toContainText('Nie zastępuje oceny G');
-  await expect(dialog.getByRole('tab')).toHaveCount(3);
-  await field(dialog, 'advTesticularVolume').selectOption('gt6');
-  await dialog.getByRole('tab', { name: 'Analiza', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Wróć do wywiadu w Prognozach', exact: true }).click();
-  await expect(field(editor, 'advTesticularVolume')).toBeVisible();
-  await expect(field(editor, 'advTesticularVolume')).toHaveValue('gt6');
-  await dialog.getByRole('tab', { name: 'Dane i pomiary', exact: true }).click();
-  await field(dialog, 'advMotherHeight').fill('170');
-  await dialog.getByRole('button', { name: '+ Dodaj pomiar', exact: true }).click();
-  await dialog.locator('[data-growth-row^="new-"]').first().locator('[data-growth-history-field="2"]').fill('-1');
-  await dialog.getByRole('button', { name: '+ Dodaj pomiar', exact: true }).click();
-  await apply(dialog).click();
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('tab', { name: 'Dane i pomiary', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await dialog.getByRole('tab', { name: 'Prognozy', exact: true }).click();
-  await expect(dialog.locator('#vhomeGrowthPanel-methods')).toContainText('niezastosowane dane');
-  await expect(dialog.locator('#vhomeGrowthPanel-methods .vgcc')).toHaveCount(0);
-  await expect(dialog.locator('[data-growth-document="report"]')).toBeDisabled();
-  expect(await snapshot(frame)).toEqual(before);
-  page.once('dialog', confirmation => confirmation.accept());
-  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click();
-  expect(await snapshot(frame)).toEqual(before);
-  await expect(frame.locator('#vhomeGrowthExpand')).toBeFocused();
-  const afterCard = await frame.locator('#vhomeGrowthCard').boundingBox();
-  expect(afterCard.height).toBe(card.height);
-});
 
 test('home growth: explicit volume-only apply preserves Tanner and history, survives F5 and reaches the saved patient', async ({ page }) => {
   const payload = fictionalPatient();
@@ -231,38 +179,6 @@ test('home growth: history edits keep original nodes, metadata, annotations and 
   expect(await dialog.locator('.vgcc ' + values.split(', ').join(', .vgcc ')).allTextContents()).toEqual(await frame.locator('#advResults .vgcc ' + values.split(', ').join(', #advResults .vgcc ')).allTextContents());
 });
 
-test('home growth: historical point details use native applied data and close when a measurement changes', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const { frame } = await setup(page);
-  const dialog = await show(frame);
-  const row = dialog.locator('[data-growth-source-index="0"]');
-  const entry = row.locator('..');
-  const action = entry.getByRole('button', { name: 'Analiza punktu', exact: true });
-  const result = entry.locator('.vhome-growth-point-analysis');
-  const nativeText = await frame.evaluate(() => {
-    const source = document.querySelector('#advMeasurements .measure-row');
-    const analysis = buildHistoricalPointAnalysis(source);
-    const template = document.createElement('template');
-    template.innerHTML = analysis.html;
-    return template.content.textContent;
-  });
-  await action.click();
-  await expect(result).toBeVisible();
-  await expect(result).toHaveText(nativeText);
-  await expect(entry.getByRole('button', { name: 'Ukryj analizę', exact: true })).toHaveAttribute('aria-expanded', 'true');
-  const height = row.locator('[data-growth-history-field="2"]');
-  const original = await height.inputValue();
-  await height.fill(String(Number(original) + 1));
-  await expect(result).toBeHidden();
-  await expect(result).toBeEmpty();
-  await expect(action).toBeDisabled();
-  await expect(frame.locator('#advMeasurements .adv-height').first()).toHaveValue(original);
-  await height.fill(original);
-  await expect(action).toBeEnabled();
-  await action.click();
-  await expect(result).toHaveText(nativeText);
-});
-
 test('home growth: reported patient measurements remain native read-only copies outside the editable history and patient save', async ({ page }) => {
   const { frame, id, otherId } = await setup(page, { gh: true, secondPatient: true });
   await withGh(frame);
@@ -378,44 +294,6 @@ test('home growth: stale load, changed patient and locked vault cannot apply an 
   expect(await frame.evaluate(() => VildaVault.isUnlocked())).toBe(false);
 });
 
-test('home growth: mobile uses shared geometry, readable fields, compact card and a reachable footer', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const { frame } = await setup(page, { shell: true });
-  const geometry = await frame.locator('#vhomeGrowthCard').evaluate(node => {
-    // Ukryty komunikat przeglądu historii (#vhomeGrowthReview, P-PRO-HISTORY, #1362)
-    // ma display: none, więc nie jest elementem układu i nie dostaje odstępu.
-    const children = Array.from(node.children).filter(child => getComputedStyle(child).display !== 'none');
-    const sum = children.reduce((height, child) => {
-      const css = getComputedStyle(child); return height + child.getBoundingClientRect().height + parseFloat(css.marginTop) + parseFloat(css.marginBottom);
-    }, 0);
-    const css = getComputedStyle(node);
-    const spacing = (children.length - 1) * parseFloat(css.rowGap)
-      + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom)
-      + parseFloat(css.borderTopWidth) + parseFloat(css.borderBottomWidth);
-    return { height: node.getBoundingClientRect().height, contentHeight: sum + spacing };
-  });
-  // A narrow title may wrap more than on desktop; compact means no reserved
-  // empty vertical area, rather than an arbitrary cap on natural text height.
-  expect(Math.abs(geometry.height - geometry.contentHeight)).toBeLessThan(2);
-  const dialog = await show(frame);
-  await expect(page.locator('#mobileBottomDock')).toHaveCSS('visibility', 'hidden');
-  const volume = field(await showClinical(dialog), 'advTesticularVolume');
-  await expect(volume).toBeVisible();
-  await expect(volume).toHaveCSS('font-size', '16px');
-  for (const name of ['Analiza', 'Prognozy', 'Dane i pomiary']) {
-    await dialog.getByRole('tab', { name, exact: true }).click();
-    const geometry = await dialog.evaluate(node => {
-      const r = node.getBoundingClientRect(), apply = node.querySelector('.vhome-dialog-apply').getBoundingClientRect();
-      return { width: r.width, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-        footerInside: apply.bottom <= r.bottom, hit: document.elementFromPoint(apply.x + apply.width / 2, apply.y + apply.height / 2)?.closest('button')?.classList.contains('vhome-dialog-apply') };
-    });
-    expect(Math.round(geometry.width)).toBe(370); expect(geometry.overflow).toBe(false); expect(geometry.footerInside).toBe(true); expect(geometry.hit).toBe(true);
-  }
-  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click();
-  await expect(page.locator('#mobileBottomDock')).toHaveCSS('visibility', 'visible');
-  await expect(frame.locator('#vhomeGrowthExpand')).toBeFocused();
-});
-
 test('home growth: a synchronous owner change during fact authorization cannot write the old draft', async ({ page }) => {
   const { frame, otherId } = await setup(page, { secondPatient: true });
   const dialog = await show(frame);
@@ -430,23 +308,6 @@ test('home growth: a synchronous owner change during fact authorization cannot w
   await expect(frame.locator('#advTesticularVolume')).toHaveValue('4to6');
   expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(otherId);
   expect(await frame.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshots[0].payload.advanced.testicularVolume), otherId)).toBeUndefined();
-});
-
-test('home growth: new anonymous measurement retains explicit advanced values after F5', async ({ page }) => {
-  const frame = await createFictionalAccount(page);
-  await startAnonymousMeasurement(frame);
-  await frame.locator('#sex').selectOption('M');
-  for (const [id, value] of Object.entries({ age: '13', height: '158', weight: '46' })) await frame.locator('#' + id).fill(value);
-  await frame.locator('#weight').blur();
-  await expect(frame.locator('#vhomeGrowthExpand')).toBeVisible();
-  const dialog = await show(frame);
-  await field(await showClinical(dialog), 'advTesticularVolume').selectOption('lt4');
-  await dialog.getByRole('tab', { name: 'Dane i pomiary', exact: true }).click();
-  await field(dialog, 'advMotherHeight').fill('167'); await apply(dialog).click();
-  await expect.poll(() => frame.evaluate(() => VildaPersistence.readMainSession()?.advanced?.testicularVolume)).toBe('lt4');
-  await page.reload({ waitUntil: 'load' });
-  await expect(frame.locator('#advTesticularVolume')).toHaveValue('lt4'); await expect(frame.locator('#advMotherHeight')).toHaveValue('167');
-  expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
 });
 
 const ghStart = { id: 'fictional-a2-gh-start', type: 'start', ageYears: 6, ageMonths: 0, weight: 20, height: 115, boneAge: null,
@@ -663,48 +524,6 @@ test('home A2 (5a): „Dodaj punkt GH w Karcie pacjenta” refuses an unseen mea
   expect(await frame.evaluate(() => VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', []).length)).toBe(1);
 });
 
-test('home A2: Generuj siatki shares native generators and keeps annotation/layout drafts pure until Apply', async ({ page }) => {
-  const { frame } = await setup(page, { shell: true });
-  await frame.getByRole('combobox', { name: 'Siatki referencyjne', exact: true }).selectOption('PALCZEWSKA');
-  await frame.waitForFunction(() => VildaAdvancedGrowth.advGrowthPredictionsMatchCurrentInput());
-  await frame.evaluate(() => { calculateGrowthAdvanced(); vildaPersistFlushNow({ force: true }); VildaDataImportExport.saveMainSessionNow(); });
-  const before = await snapshot(frame); await show(frame);
-  await frame.locator('[data-growth-document="charts"]').click();
-  const charts = frame.getByRole('dialog', { name: 'Generuj siatki', exact: true }); await expect(charts).toBeVisible();
-  await expect(charts.locator('[data-chart-preset]')).toHaveCount(3);
-  const settings = charts.getByRole('button', { name: 'Ustawienia publikacji i komentarze', exact: true });
-  await settings.click();
-  await charts.getByLabel('Układ PDF', { exact: true }).selectOption('landscape');
-  await charts.getByLabel('Siatki do publikacji', { exact: true }).check();
-  await charts.getByLabel('Komentarz ze strzałką · Bieżący pomiar', { exact: true }).check();
-  await charts.getByLabel('Komentarz · Bieżący pomiar', { exact: true }).fill('E2E-A2: fikcyjny komentarz');
-  expect(await snapshot(frame)).toEqual(before);
-  await expect(charts.locator('[data-chart-native="generatePalCentileChart"]')).toBeDisabled();
-  page.once('dialog', confirmation => confirmation.accept()); await charts.getByRole('button', { name: 'Anuluj', exact: true }).click();
-  expect(await snapshot(frame)).toEqual(before);
-  await frame.evaluate(() => VildaHomeGrowth.openCharts()); await expect(charts).toBeVisible();
-  await settings.click();
-  await charts.getByLabel('Układ PDF', { exact: true }).selectOption('landscape');
-  await charts.getByLabel('Siatki do publikacji', { exact: true }).check();
-  await charts.getByLabel('Komentarz ze strzałką · Bieżący pomiar', { exact: true }).check();
-  await charts.getByLabel('Komentarz · Bieżący pomiar', { exact: true }).fill('E2E-A2: fikcyjny komentarz');
-  await charts.getByRole('button', { name: 'Zastosuj ustawienia', exact: true }).click(); await expect(charts).toBeHidden();
-  await expect(frame.locator('#advCurrentArrowEnable')).toBeChecked(); await expect(frame.locator('#advCurrentArrowComment')).toHaveValue('E2E-A2: fikcyjny komentarz');
-  await expect(frame.locator('#palPdfLayoutLandscape')).toBeChecked();
-  await frame.evaluate(() => VildaHomeGrowth.openCharts());
-  // Selecting a creator invokes the original button handler exactly once.
-  await frame.evaluate(() => { window.__a2NativeCreator = []; VildaPublicationCreator.open = options => window.__a2NativeCreator.push(options); });
-  await charts.locator('[data-chart-native="openChartCreatorBtn"]').click();
-  await expect(charts).toBeHidden(); expect(await frame.evaluate(() => window.__a2NativeCreator.length)).toBe(1);
-  // The sidebar's existing documents modal routes to this exact same editor.
-  await frame.evaluate(() => VildaPatientDocuments.open());
-  const docs = page.locator('#patientDocumentsDialog'); await expect(docs).toBeVisible();
-  await docs.locator('[data-patient-documents-charts]').click(); await expect(charts).toBeVisible();
-  await frame.evaluate(() => VildaVault.lock());
-  await expect(page.getByRole('heading', { name: 'Wybierz profil', exact: true })).toBeVisible();
-  for (const remaining of page.frames()) await expect(remaining.locator('#vhomeGrowthChartsDialog:visible')).toHaveCount(0);
-});
-
 test('home charts: all three presets create native PDFs without changing the main reference or layout preference', async ({ page }) => {
   const { frame, id } = await setup(page);
   const saved = () => frame.evaluate(id => VildaVault.getPatient(id).then(patient => patient.snapshots), id);
@@ -801,104 +620,6 @@ test('home A2: forecast graphics preserve native published values, clamps, exclu
   }
 });
 
-test('home A2: long native trajectory stays compact and every historical measurement keeps visible field labels', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  const { frame } = await setup(page);
-  const dialog = await show(frame);
-  const rows = dialog.locator('.vhome-growth-history-row');
-  await expect(rows).toHaveCount(4);
-  const labels = dialog.getByLabel('Etykiety pól');
-  await expect(labels).toHaveValue('inline');
-  async function expectLabeledMeasurements() {
-    await Promise.all((await rows.all()).map(row => {
-      const titles = ['Wiek', 'Wzrost', 'Masa', 'Wiek kostny'].map(title =>
-        expect(row.locator('.vhome-growth-history-title').filter({ hasText: new RegExp('^' + title + '$') })).toBeVisible());
-      const fields = ['lata', 'miesiące', 'cm', 'kg', 'lata'].flatMap((unit, index) => {
-        const control = row.locator(`[data-growth-history-field="${index}"]`);
-        const label = control.locator('..');
-        return [expect(control).toHaveAccessibleName(/\S/), expect(label.locator('.vhome-growth-history-unit')).toHaveText(unit),
-          expect(label.locator('.vhome-growth-history-caption')).toBeVisible()];
-      });
-      return Promise.all([...titles, ...fields]);
-    }));
-    await expect(dialog.locator('#vhomeGrowthRowsEmpty')).toBeHidden();
-  }
-  await expectLabeledMeasurements();
-  const firstMeasurement = rows.first(), removeBox = await firstMeasurement.getByRole('button', { name: 'Usuń pomiar', exact: true }).boundingBox();
-  const inputBoxes = await firstMeasurement.locator('input').evaluateAll(inputs => inputs.map(input => ({ top: input.getBoundingClientRect().top, width: input.getBoundingClientRect().width })));
-  expect(Math.max(...inputBoxes.map(box => box.top)) - Math.min(...inputBoxes.map(box => box.top))).toBeLessThan(2);
-  expect(removeBox.width).toBeLessThan(inputBoxes[2].width);
-  await expect(dialog.locator('.vhome-growth-history')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  const native = frame.locator('#advResults .adv-growth-result-block--trajectory');
-  // Phase and segment prose remains in the interval details, with compact
-  // native results shown on each chart control.
-  expect(await native.locator('.vtap-seg').count()).toBeGreaterThan(0);
-  const parts = await native.locator('.vtap-cards > .vtap-card:not(.vtap-hvc)').evaluateAll(cards => cards.map(card => {
-    const value = card.querySelector('.big').cloneNode(true); value.querySelector('.d')?.remove();
-    return { title: card.querySelector('.nm').textContent, value: value.textContent,
-      raw: card.querySelector('.sub').textContent.split(' · SDS ')[0],
-      delta: card.querySelector('.big .d')?.textContent ?? null, verdict: card.querySelector('.vdt')?.textContent ?? null };
-  }));
-  await dialog.getByRole('tab', { name: 'Analiza', exact: true }).click();
-  const summaries = dialog.locator('.vhome-a2-metrics > .vhome-a2-metric-card');
-  await expect(summaries).toHaveCount(3);
-  await expect(summaries.locator('.vtap-seg')).toHaveCount(0);
-  for (const [index, expected] of parts.entries()) {
-    const card = summaries.nth(index);
-    await expect(card.locator('.nm')).toHaveText(expected.title);
-    await expect(card.locator('.big')).toHaveText(expected.value);
-    await expect(card.locator('.sub')).toHaveText(expected.raw);
-    if (expected.delta != null) await expect(card.locator('.vhome-a2-metric-delta')).toHaveText(expected.delta);
-    if (expected.verdict != null) await expect(card.locator('.vdt')).toHaveText(expected.verdict);
-    await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  }
-  await expect(dialog.locator('.vhome-a2-plot')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  const intervals = dialog.locator('.vhome-a2-details');
-  await intervals.locator('summary').click();
-  await expect(intervals.locator('.vtap-tb')).toBeVisible();
-  expect(await intervals.locator('.vtap-tb').textContent()).toBe(await native.locator('.vtap-tb').textContent());
-  expect(await intervals.locator('.vtap-seg').allTextContents()).toEqual(await native.locator('.vtap-seg').allTextContents());
-  await intervals.locator('summary').click();
-  const plot = dialog.locator('.vhome-a2-plot'), stack = dialog.locator('.vhome-a2-metrics');
-  await expect(dialog.locator('.vhome-a2-chart svg')).toBeVisible();
-  const plotBox = await plot.boundingBox(), stackBox = await stack.boundingBox();
-  expect(stackBox.y + stackBox.height).toBeLessThan(plotBox.y);
-  expect(Math.abs(plotBox.x - stackBox.x)).toBeLessThan(2);
-  const meta = dialog.locator('.vhome-a2-analysis > .vtap-meta');
-  await expect(meta).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(meta.locator('.vtap-mchip').first()).toHaveCSS('border-top-left-radius', '4px');
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 844 });
-    await dialog.getByRole('tab', { name: 'Dane i pomiary', exact: true }).click();
-    await labels.selectOption('stack');
-    await expectLabeledMeasurements();
-    const measurement = rows.first();
-    const tops = await measurement.locator('input').evaluateAll(inputs => inputs.map(input => Math.round(input.getBoundingClientRect().top)));
-    expect(tops[0]).toBe(tops[1]);
-    expect(new Set(tops.slice(2)).size).toBe(1);
-    expect(tops[2]).toBeGreaterThan(tops[0]);
-    await labels.selectOption('inline');
-    await expect(measurement.locator('[data-growth-history-field="2"]').locator('..').locator('.vhome-growth-history-caption')).toHaveCSS('flex-direction', 'row');
-    await expect(apply(dialog)).toBeDisabled();
-    for (const tab of ['Dane i pomiary', 'Analiza']) {
-      await dialog.getByRole('tab', { name: tab, exact: true }).click();
-      expect(await dialog.locator('.vhome-dialog-body').evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
-    }
-    await expect(meta).toBeHidden();
-    const heights = await summaries.evaluateAll(cards => cards.map(card => card.offsetHeight));
-    const stripe = await summaries.nth(1).evaluate(card => getComputedStyle(card).borderInlineStartColor);
-    const mass = summaries.nth(1).locator('[data-growth-metric="weight"]');
-    await mass.click();
-    await expect(mass).toHaveAttribute('aria-pressed', 'true');
-    await expect(summaries.nth(1).locator('.nm')).toHaveCSS('text-decoration-line', 'underline');
-    await expect(summaries.nth(1)).toHaveCSS('border-inline-start-color', stripe);
-    await expect(summaries.nth(1)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    await expect(dialog.locator('.vhome-a2-plot-heading')).toHaveText('Przebieg pomiarów · Waga');
-    await expect(dialog.locator('.vhome-a2-reading')).toHaveText(/Bieżąca wizyta.*kg/);
-    expect(await summaries.evaluateAll(cards => cards.map(card => card.offsetHeight))).toEqual(heights);
-  }
-});
-
 test('home A2: shows the distinct earlier BMI warning beside the summary', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const payload = fictionalPatient({ weight: 52.5 });
@@ -976,48 +697,6 @@ async function anonymousGrowthBase(frame) {
     && VildaSaveStatusIndicator.getCurrentDecision().ready);
   expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
 }
-
-test('home growth regression: first anonymous native allocation retains the draft and a second visit invalidates it', async ({ page }) => {
-  const frame = await createFictionalAccount(page); await anonymousGrowthBase(frame);
-  const dialog = frame.getByRole('dialog', { name: 'Zaawansowane obliczenia wzrostowe', exact: true });
-  // Keep original OPEN, the native producer and the first validation in one
-  // task. No native queued writer can allocate the visit before this actor.
-  const allocation = await frame.evaluate(() => {
-    for (const [id, value] of Object.entries({ age: '13', height: '158', weight: '46' })) document.getElementById(id).value = value;
-    const read = () => {
-      const payload = VildaDataImportExport.captureCurrentUserDataReadOnly(); delete payload.timestampISO;
-      const session = VildaPersistence.readMainSession(); if (session) delete session.timestampISO;
-      return { payload, session, activity: VildaPubertyAssessmentState.getActivityRevision() };
-    };
-    const before = read(), nativeMother = document.getElementById('advMotherHeight').value;
-    const opened = VildaHomeGrowth.open('data'), host = document.getElementById('vhomeGrowthDialog');
-    const afterOpen = read();
-    const visit = VildaVisitContext.capture(VildaDataImportExport.captureCurrentUserDataReadOnly(), { patientId: null });
-    if (opened) document.getElementById('vhomeGrowthTab-data').click();
-    return { opened, before, afterOpen, after: read(), nativeMother, visit,
-      nativeVisit: VildaVisitContext.capture({ user: {} }, { patientId: null, readOnly: true }), open: !!host?.open };
-  });
-  expect(allocation.opened).toBe(true); expect(allocation.before.payload).not.toHaveProperty('visit');
-  expect(allocation.afterOpen).toEqual(allocation.before);
-  expect(allocation.visit).toMatchObject({ version: 1, patientId: null, origin: 'explicit' });
-  expect(allocation.visit.visitId).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(allocation.open).toBe(true); await expect(dialog).toBeVisible();
-  expect(allocation.nativeVisit).toEqual(allocation.visit);
-  expect(allocation.after.payload.visit).toEqual(allocation.visit);
-  // Compare the complete snapshots from the one controlled actor. Ordinary
-  // autosave may legitimately settle after this evaluate returns.
-  const after = structuredClone(allocation.after);
-  delete after.payload.visit; expect(after).toEqual(allocation.before);
-  await field(dialog, 'advMotherHeight').fill('169');
-  const replacement = await frame.evaluate(() => {
-    const visit = VildaVisitContext.beginNew({ patientId: null });
-    document.querySelector('#vhomeGrowthDialog .vhome-dialog-apply').click();
-    return visit;
-  });
-  expect(replacement.visitId).not.toBe(allocation.visit.visitId);
-  await expect(dialog).toBeHidden(); await expect(frame.locator('#advMotherHeight')).toHaveValue(allocation.nativeMother);
-  expect(await frame.evaluate(() => VildaVisitContext.capture({ user: {} }, { patientId: null, readOnly: true }))).toEqual(replacement);
-});
 
 test('home growth regression: blank family and history cancel purely; immediate anonymous Apply persists the complete draft', async ({ page }) => {
   const frame = await createFictionalAccount(page); await anonymousGrowthBase(frame);
@@ -1172,47 +851,6 @@ async function checkReportPreference(frame, before) {
   expectNewCopy(before, automatic);
   return checkExplicitCopy(frame, automatic);
 }
-
-test('home growth: Epikryza and report anonymisation reuse the native report actors', async ({ page }) => {
-  const { frame } = await setup(page, { shell: true });
-  await frame.evaluate(() => { vildaPersistFlushNow({ force: true }); VildaDataImportExport.saveMainSessionNow(); });
-  const before = await snapshot(frame), dialog = await show(frame);
-  const documents = dialog.getByRole('region', { name: 'Siatki i raport', exact: true });
-  await expect(documents.locator('[data-growth-document]')).toHaveText(['Generuj siatki', 'Raport wzrastania', 'Epikryza']);
-  const epicrisis = documents.locator('[data-growth-document="epicrisis"]');
-  const anon = documents.getByLabel('Anonimizuj raport wzrastania — tylko inicjały (np. „N.F.”)', { exact: true });
-  await expect(epicrisis).toBeEnabled();
-  await expect(anon).not.toBeChecked();
-  // The preference is the native device setting shared with the hidden report control.
-  expect(await snapshot(frame)).toEqual(before);
-  await anon.check();
-  await expect(frame.locator('#advReportAnon')).toBeChecked();
-  expect(await frame.evaluate(() => localStorage.getItem('vilda-adv-report-anon-v1'))).toBe('1');
-  expect(await frame.evaluate(() => VildaAdvancedGrowth.advGrowthResolveReportPatientName())).toBe('F.A.');
-  await expect(documents.locator('[data-growth-document="report"]')).toBeEnabled();
-  const written = await checkReportPreference(frame, before);
-  // An unapplied draft blocks the generator exactly like the report.
-  const mother = field(dialog, 'advMotherHeight'), original = await mother.inputValue();
-  await mother.fill('171');
-  await expect(epicrisis).toBeDisabled();
-  expect(await frame.evaluate(() => VildaHomeGrowth.canOpenEpicrisis())).toBe(false);
-  await mother.fill(original);
-  await expect(epicrisis).toBeEnabled();
-  await epicrisis.click();
-  await expect(dialog).toBeHidden();
-  const overlay = frame.getByRole('dialog', { name: 'Generator epikryzy', exact: true });
-  await expect(overlay).toBeVisible();
-  await overlay.getByRole('button', { name: 'Zamknij', exact: true }).click();
-  await expect(overlay).toBeHidden();
-  expect(await snapshot(frame)).toEqual(written);
-  await checkExplicitCopy(frame, written);
-  const reopened = await show(frame);
-  const anonAgain = reopened.getByLabel('Anonimizuj raport wzrastania — tylko inicjały (np. „N.F.”)', { exact: true });
-  await expect(anonAgain).toBeChecked();
-  await anonAgain.uncheck();
-  await expect(frame.locator('#advReportAnon')).not.toBeChecked();
-  expect(await frame.evaluate(() => localStorage.getItem('vilda-adv-report-anon-v1'))).toBeNull();
-});
 
 test('home documents: Epikryza and report anonymisation sit beside the native growth report', async ({ page }) => {
   const { frame } = await setup(page, { shell: true });

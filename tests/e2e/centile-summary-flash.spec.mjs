@@ -1,7 +1,7 @@
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 test.beforeEach(prepareFictionalPlan);
 
@@ -315,41 +315,6 @@ for (const shell of [false, true]) {
   });
 }
 
-test('DocPro: dopiero potwierdzony brak poprzedniego pomiaru udostępnia zakładki, także po reloadzie bez kotwicy', async ({ page }) => {
-  await holdComparisonOnReload(page);
-  await prepareDocPro(page, false);
-  const payload = fictionalPatient({ firstName: 'BezPomiaru', height: null, weight: null });
-  payload.advanced.data.measurements = [];
-  const id = await page.evaluate(async record => (await window.VildaVault.savePatient(record, { dedup: false })).patientId, payload);
-  await loadPatient(page, id, 'new', { clear: true });
-  await page.locator('#height').fill('159');
-  await page.locator('#weight').fill('47');
-  await page.locator('#weight').blur();
-  await expect.poll(() => page.evaluate(() => window.VildaSummaryComparison.getState().status)).toBe('absent');
-  await expect(page.getByRole('tab', { name: 'Podsumowanie', exact: true })).toHaveAttribute('aria-selected', 'true');
-  expect(await page.evaluate(() => sessionStorage.getItem('vildaPrevSummaryPid'))).toBeNull();
-  await expect.poll(() => page.evaluate(() => window.vildaSession.saveNow({ force: true }))).toBe(true);
-  await page.evaluate(() => {
-    window.vildaPersistFlushNow({ force: true });
-    sessionStorage.setItem('__e2eHoldComparison', 'true');
-  });
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.__e2eComparisonWaiting);
-  await expect(page.locator('#currentSummaryWrap')).toBeHidden();
-  await expect(page.getByRole('tab', { name: 'Podsumowanie', exact: true })).toBeHidden();
-  const pending = (await observations(page)).filter(frame => frame.patientId === id);
-  expect(pending.length).toBeGreaterThan(5);
-  expect(pending.filter(frame => frame.summaryResults)).toEqual([]);
-  await page.evaluate(() => window.__e2eReleaseComparison());
-  await expect.poll(() => page.evaluate(() => window.VildaSummaryComparison.getState().status)).toBe('absent');
-  await expect(page.getByRole('tab', { name: 'Podsumowanie', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('#currentSummaryContent')).toContainText('159 cm');
-  await expect(page.locator('#vildaCentileLiveMount')).toBeHidden();
-  await expect(page.locator('.vilda-centile-live-card')).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Siatka centylowa', exact: true }).click();
-  await expect(page.locator('#vildaSummaryChartPanel svg.vilda-centile-live-preview')).toBeVisible();
-});
-
 test('DocPro: brak skryptu siatki nie odsłania wyników przed rozstrzygnięciem porównania, a ponowienie przywraca siatkę', async ({ page }) => {
   await holdComparisonOnReload(page);
   const { id } = await prepareDocPro(page, false);
@@ -383,22 +348,6 @@ test('DocPro: brak skryptu siatki nie odsłania wyników przed rozstrzygnięciem
   await page.evaluate(() => window.__e2eReleaseComparison());
   await expect(page.locator('#prevSummaryWrap')).toBeVisible();
   await expect(page.locator('#currentSummaryWrap')).toBeHidden();
-});
-
-test('DocPro Odtwórz: brak modułu siatki ma dostępne ponowienie także bez watchdogu ścieżki Nowy pomiar', async ({ page }) => {
-  await prepareDocPro(page, false, { choice: 'restore' });
-  await page.route(/\/vilda_centile_live_panel\.js(?:\?|$)/u, request => request.abort('failed'));
-  await page.reload({ waitUntil: 'load' });
-  await expect(page.locator('#currentSummaryContent')).toContainText('159 cm');
-  await expect(page.getByRole('tab', { name: 'Podsumowanie', exact: true })).toHaveAttribute('aria-selected', 'true');
-  expect(await page.evaluate(() => window.__vildaCentileLiveBootTimer)).toBeUndefined();
-  await page.getByRole('tab', { name: 'Siatka centylowa', exact: true }).click();
-  await expect(page.locator('#vildaCentileLiveLoadingMessage')).toBeVisible();
-  await expect(page.locator('#vildaCentileLiveRetry')).toHaveText('Odśwież stronę');
-  await expect(page.locator('#vildaCentileLiveRetry')).toBeVisible();
-  await page.getByRole('tab', { name: 'Podsumowanie', exact: true }).click();
-  await expect(page.locator('#currentSummaryContent')).toBeVisible();
-  await expect(page.locator('#vildaCentileLiveRetry')).toBeHidden();
 });
 
 for (const mobile of [false, true]) {

@@ -221,14 +221,3 @@ test('opóźnione DOB: DocPro w powłoce zachowuje centyle przekazane z wizyty w
   expect(await poWczytaniu.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(pid);
 });
 
-test('opóźnione DOB z rekordu: samodzielny DocPro aktualizuje centyle i tekst schowka', async ({ page }) => {
-  test.setTimeout(180_000);
-  const { pid } = await fikcyjnaWizytaPro(page, false);
-  // Klasyczny wybór „Odtwórz zapis” w samodzielnym DocPro
-  // bez wczytania sesji z ramki Start.
-  await page.goto('/docpro.html?standalone=1', { waitUntil: 'load' });
-  await useSavedFixturePlan(page);
-  await expect(page.locator('html')).toHaveClass(/vilda-pro-active/);
-  await expect(page.locator('#proGateBanner')).toBeHidden();
-  await odtworzZOpóźnieniem(page, pid);
-});

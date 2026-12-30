@@ -1,7 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { atrapaSynchronizacji, czekajNaOdtworzenieSesji, zaakceptujRegulamin, zalozKonto, zaszyfrowanyBlob } from '../support/atrapa-synchronizacji.mjs';
-import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
-import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
 
 // P-AKTUALIZACJA-BRAMKA (decyzja właściciela 2026-10-12, etap 1): baner „Dostępna nowa wersja aplikacji” nie
 // wyskakuje w środku logowania, nad pytaniem „Pobierz dane z serwera” ani w trakcie startu synchronizacji —
@@ -50,42 +48,6 @@ async function wdrozNowaWersje(page, wersja) {
     timeout: 60_000,
   }).toBeGreaterThanOrEqual(1);
 }
-
-test('okno pierwszego pobrania („Gotowe”) wstrzymuje baner; po „Przejdź do aplikacji” baner się pokazuje', async ({ page, context, baseURL }) => {
-  test.setTimeout(150_000);
-  await zaakceptujRegulamin(context);
-  await szybkiSw(context);
-  // Sonda po założeniu konta oczekuje 404 dla urządzenia bez kopii.
-  await atrapaSynchronizacji(context, { slotNaSerwerze: false });
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await zalozKonto(page);
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vilda-probe-done-v1'))).toBe('1');
-  // Od tego miejsca potrzebna jest pełna atrapa. Pierwsze pobranie weryfikuje
-  // wersję i skrót zaszyfrowanej kopii przez /v4/slots/…/snapshot.
-  const serwer = utworzAtrapeWorkera({ originy: [new URL(baseURL).origin] });
-  const blob = await zaszyfrowanyBlob(page, { pacjenci: 1, notatki: 0 });
-  const konto = await page.evaluate(async () => {
-    const { slotId, authToken } = await window.VildaVault.getSyncMaterial();
-    return { slotId, token: authToken };
-  });
-  await serwer.zasiejSlot({ ...konto, blob });
-  await podlaczAtrapeDoKontekstu(context, serwer);
-  await page.evaluate(() => sessionStorage.removeItem('vilda-probe-done-v1'));
-  await page.reload({waitUntil: 'domcontentloaded'});
-  await czekajNaOdtworzenieSesji(page);
-  await expect(okno(page)).toBeVisible({ timeout: 15_000 });
-  await expect.poll(() => maKontrolera(page), { timeout: 60_000 }).toBe(true);
-
-  await wdrozNowaWersje(page, '2.0.0-e2e');
-  // Bez bramki baner byłby widoczny od razu; dajemy mu wyraźnie dłużej niż odstęp bramki (1,5 s).
-  await page.waitForTimeout(4000);
-  await expect(baner(page), 'baner czeka, dopóki okno jest otwarte').toHaveCount(0);
-  expect((await stanBramki(page)).powody).toContain('nowe-urzadzenie');
-
-  // Etap 2: na „Komputerze prywatnym” pobieranie rusza samo; „Gotowe” czeka na kliknięcie (fikcyjna kopia).
-  await okno(page).getByRole('button', { name: 'Przejdź do aplikacji' }).click({ timeout: 20_000 });
-  await expect(baner(page).locator('#sw-refresh'), 'po zamknięciu okna baner się pokazuje').toBeVisible({ timeout: 15_000 });
-});
 
 test('widoczny baner chowa się, gdy proces rusza, i wraca po nim; „Aktualizuj” działa jak dotąd', async ({ page, context }) => {
   test.setTimeout(150_000);

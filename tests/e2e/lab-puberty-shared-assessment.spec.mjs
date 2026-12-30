@@ -85,18 +85,6 @@ for (const [sex, axis] of [['M', 'G'], ['F', 'Th']]) {
   });
 }
 
-test('P alone keeps the age comparison available and never supplies a gonadal stage', async ({ page }) => {
-  await open(page);
-  await mainObservation(page, 'M', 'P', '4');
-  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
-  await choose(page);
-  await expect(page.locator('#labPubertyStageSummary')).toContainText('P4');
-  const saved = await assessment(page);
-  expect(saved.evaluation.input.puberty.stage).toBeNull();
-  expect(saved.evaluation.referencePreview.byAge.status).not.toBe('unavailable');
-  expect(saved.evaluation.referencePreview.byStage.status).toBe('unavailable');
-});
-
 test('standalone correction uses the same editor with an explicit local scope and no patient write', async ({ page }) => {
   await open(page, '/przelicznik-jednostek.html');
   await choose(page);

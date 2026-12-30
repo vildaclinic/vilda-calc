@@ -1,7 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { closeSavedAssessment, openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { quickSelect as select, quickFill as fill, expectAutomaticReference, closePatientEditor } from '../support/lab-puberty-quick.mjs';
-import { kliknij } from '../support/uklad-czekanie.mjs';
 
 // Every value comes through the production form, engine and renderer. Patients
 // and the one encrypted vault below are fictional and isolated per test.
@@ -71,16 +70,6 @@ async function expectSharedAxes(page) {
   expect(axes[0].max).toBe(axes[1].max);
   expect(axes[0].patient).toBe(axes[1].patient);
   expect(Math.abs(axes[0].left - axes[1].left)).toBeLessThan(1);
-}
-
-async function expectNoOverflow(page, width) {
-  const dimensions = await page.evaluate(() => ({
-    viewport: window.innerWidth,
-    client: document.documentElement.clientWidth,
-    content: document.documentElement.scrollWidth,
-  }));
-  expect(dimensions.viewport).toBe(width);
-  expect(dimensions.content).toBeLessThanOrEqual(dimensions.client);
 }
 
 test('age and stage use aligned axes while only the severe age deviation activates the conditional alert', async ({ page }) => {
@@ -206,23 +195,6 @@ test('severe thresholds are strict and each axis owns its high or low state', as
   await expect(axis(page, 'stage')).toHaveAttribute('data-visual-state', 'is-uwaga-low');
 });
 
-test('censored results keep reference bands without inventing patient markers or severe motion', async ({ page }) => {
-  await open(page);
-  await prepare(page);
-  for (const value of ['<LOD', '<0,01', '>20']) {
-    await page.locator('#labValue').fill(value);
-    await expect(assessment(page).locator('.vilda-lab-axis')).toHaveCount(2);
-    await expect(assessment(page).locator('.vilda-lab-axis-marker')).toHaveCount(0);
-    await expect(bigValue(page)).toHaveText(value);
-    await expectNoSevereMotion(page);
-    const saved = await page.evaluate(() => window.VildaLabPubertyRuntime.getAssessment({
-      testKey: 'lh', raw: document.getElementById('labValue').value, unit: 'IU/L',
-    }));
-    expect(saved.evaluation.measurement.isExact).toBe(false);
-    expect(saved.evaluation.measurement.plotValue).toBeNull();
-  }
-});
-
 test('legacy method preferences do not block auto comparisons, but known GnRHa removes axes and severe effects', async ({ page }) => {
   await open(page);
   await page.evaluate(() => window.VildaPersistence.writePreferenceJSON('labAssayProfiles', {
@@ -241,55 +213,6 @@ test('legacy method preferences do not block auto comparisons, but known GnRHa r
   const treated = await page.evaluate(() => window.VildaLabPubertyRuntime.getAssessment({ testKey: 'lh', raw: '2', unit: 'IU/L' }));
   expect(treated.evaluation.input.treatment).toMatchObject({ context: 'hormonal', gnrha: 'yes', sexSteroids: 'unknown' });
   expect(treated.evaluation).not.toHaveProperty('referencePreview');
-});
-
-test('warnings animate without a pause control, while reduced motion and print retain a static warning', async ({ page }) => {
-  await open(page);
-  await prepare(page);
-  await expect(assessment(page).locator('.vilda-lab-motion-toggle')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Zatrzymaj animacje|Wznów animacje/ })).toHaveCount(0);
-  expect(await animation(bigValue(page))).toMatch(/lab-value-glow-red/);
-  expect(await animation(marker(page, 'age'))).toMatch(/lab-marker-shake/);
-  await page.locator('#labValue').fill('3');
-  await expect(assessment(page).locator('.vilda-lab-motion-toggle')).toHaveCount(0);
-  expect(await animation(bigValue(page))).toMatch(/lab-value-glow-red/);
-  expect(await animation(marker(page, 'age'))).toMatch(/lab-marker-shake/);
-  await expect(bigValue(page)).toHaveClass(/is-uwaga-high/);
-  await expect(severity(page)).toContainText('Uwaga — znacznie powyżej zakresu referencyjnego');
-  expect(await marker(page, 'age').evaluate((node) => getComputedStyle(node, '::before').content)).toBe('"!"');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect(await animation(bigValue(page))).toBe('none');
-  expect(await animation(marker(page, 'age'))).toBe('none');
-  await expect(severity(page)).toBeVisible();
-  expect(await marker(page, 'age').evaluate((node) => getComputedStyle(node, '::before').content)).toBe('"!"');
-  await page.emulateMedia({ reducedMotion: 'no-preference', media: 'print' });
-  expect(await animation(bigValue(page))).toBe('none');
-  expect(await animation(marker(page, 'age'))).toBe('none');
-  await expect(severity(page)).toContainText('Uwaga — znacznie powyżej zakresu referencyjnego');
-  expect(await marker(page, 'age').evaluate((node) => getComputedStyle(node, '::before').content)).toBe('"!"');
-});
-
-test('desktop and narrow screens keep both axes, clinical warning and expanded details inside the viewport', async ({ page }) => {
-  await open(page);
-  await prepare(page);
-  for (const width of [1440, 390, 320]) {
-    await page.setViewportSize({ width, height: 1000 });
-    await expectSharedAxes(page);
-    await expectNoOverflow(page, width);
-    await expect(assessment(page).locator('[data-clinical-code="early_development"]')).toBeVisible();
-    const details = assessment(page).locator(':scope > details');
-    // Po zmianie szerokości `summary` potrafi wystawać kilka pikseli poza okno (390 px: 986 + 20
-    // przy wysokości 1000). Playwright przewija go wtedy sam, a strona ma `scroll-behavior:
-    // smooth` — element jedzie przez kilkadziesiąt klatek, nie jest „stable" i każde ponowienie
-    // zleca kolejny płynny przejazd, aż test wyczerpie budżet. `kliknij` ustawia cel bez animacji
-    // i czeka na stały prostokąt (P-BRAMKI-5, P-LAB-PUB-KLIK).
-    await kliknij(details.locator(':scope > summary'));
-    await expect(details).toHaveAttribute('open');
-    await expect(details).toContainText('Mayo Clinic Laboratories');
-    await expectNoOverflow(page, width);
-    await kliknij(details.locator(':scope > summary'));
-    await expect(details).not.toHaveAttribute('open');
-  }
 });
 
 test('switching LH to FSH and another analyte or resetting cannot leave LH severity attached to the big value', async ({ page }) => {

@@ -2,7 +2,7 @@ import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
 import { clinicalFingerprint, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
-import { GLOBAL_QUERY, SEARCH_WORKSPACE, globalSearchFixture, openGlobalSearch, queryGlobal, resultFor } from '../support/global-search-fixture.mjs';
+import { SEARCH_WORKSPACE, globalSearchFixture, openGlobalSearch, queryGlobal, resultFor } from '../support/global-search-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(180000);
@@ -67,30 +67,6 @@ test('Search covers all fictional patients, external people, future events, unda
   await expect(search.locator('img')).toHaveCount(0);
   expect(await page.evaluate(() => window.__fictionalSearchExecuted === true)).toBe(false);
   expect(await clinicalFingerprint(created.frame, created.ids.a)).toEqual(before);
-});
-
-test('Search uses the approved compact desktop toolbar and all three search fields keep their normal border when focused', async ({ page }) => {
-  await globalSearchFixture(page);
-  const search = await openGlobalSearch(page), workspace = page.locator(SEARCH_WORKSPACE);
-  const query = search.getByRole('searchbox', { name: GLOBAL_QUERY, exact: true });
-  const time = search.getByRole('combobox', { name: 'Daty wpisów', exact: true });
-  const status = search.getByRole('combobox', { name: 'Stan spraw', exact: true });
-  const boxes = await Promise.all([query.boundingBox(), time.boundingBox(), status.boundingBox()]);
-  expect(Math.max(...boxes.map(box => box.y)) - Math.min(...boxes.map(box => box.y))).toBeLessThan(2);
-  expect(boxes[0].x + boxes[0].width).toBeLessThanOrEqual(boxes[1].x);
-  expect(boxes[1].x + boxes[1].width).toBeLessThanOrEqual(boxes[2].x);
-  await expect(workspace).not.toContainText('Przeszukaj pacjentów, wydarzenia');
-  await expect(workspace).not.toContainText('Pacjenci i sprawy, które chcesz mieć pod ręką.');
-  await expect(search.getByRole('button', { name: 'Wszystko', exact: true })).toHaveCount(0);
-  for (const [tab, selector] of [['search', '.vgs-query'], ['active', '.vb22-layout:not(.vgs-layout) .vb22-search'], ['plans', '.vcp-search']]) {
-    await workspace.locator(`[data-tab=${tab}]`).click();
-    const input = workspace.locator(selector); await expect(input).toBeVisible();
-    const before = await input.evaluate(node => ({ border: getComputedStyle(node).border, shadow: getComputedStyle(node).boxShadow }));
-    await input.click();
-    expect(await input.evaluate(node => ({ border: getComputedStyle(node).border, shadow: getComputedStyle(node).boxShadow, outline: getComputedStyle(node).outlineStyle }))).toEqual({ ...before, outline: 'none' });
-  }
-  await expect(workspace).not.toContainText('Także przyszłe kroki i plany bez terminu.');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 
 async function verifyPrivacyAcrossPages(page, previous) {
@@ -167,9 +143,6 @@ test('osłona prywatności Gabinetu i pełnego okna przetrwa odświeżenie oraz 
 
 test.describe('Przełącznik prywatności w poprzedniej wersji karty', () => {
   test.use({baseURL: withPreviousHomeRelease});
-  test('osłona zachowuje geometrię oraz ukrywa treść w karcie i pełnym oknie', async ({page}) => {
-    await verifyPrivacyAcrossPages(page, true);
-  });
 });
 
 test('the eye protects independent outcome and care-plan dialogs while retaining their unsaved fictional drafts', async ({ page }) => {

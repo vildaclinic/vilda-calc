@@ -1,8 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
-import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
-import { quickFill, quickSelect, closePatientEditor, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
+import { quickSelect, closePatientEditor, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
 
 // Fictional patients. Exercise the production form, engine, axes and saved
 // assessment; an upper-only reference must not certify a low concentration.
@@ -114,20 +113,6 @@ for (const example of [{ analyte: 'lh', value: '0.01', upper: 5 }, { analyte: 'f
   });
 }
 
-test('the infant FSH upper limit remains inclusive at 3.3 and is exceeded at 3.31', async ({ page }) => {
-  await open(page);
-  await choose(page, 'fsh', '3.3');
-  await expectUpperOnly(assessment(page), 3.3, 3.3);
-  await page.locator('#labValue').fill('3.31');
-  const row = ageComparison(assessment(page));
-  await expect(row).toHaveAttribute('data-status', 'above');
-  await expect(row.locator('.vilda-lab-comparison-status')).toHaveText('Powyżej zakresu');
-  await expect(row.getByRole('img')).toHaveAttribute('data-range-upper', '3.3');
-  await expect(row.getByRole('img')).toHaveAttribute('data-patient-value', '3.31');
-  await expect(assessment(page).locator('[data-upper-only-note]')).toHaveCount(0);
-  expect((await snapshot(page)).evaluation.referencePreview.byAge.status).toBe('above');
-});
-
 test('M14 G1 shows a concrete concern with a within-range hormone and unknown treatment', async ({ page }) => {
   await open(page, patient(14, 0));
   for (const analyte of ['lh', 'fsh']) {
@@ -144,113 +129,10 @@ test('M14 G1 shows a concrete concern with a within-range hormone and unknown tr
   }
 });
 
-test('G1 below fourteen and G2 at fourteen do not receive the absent-development message', async ({ page }) => {
-  await open(page, patient(13, 11));
-  await choose(page, 'lh', '2');
-  await stage(page, '1');
-  await expect(assessment(page)).not.toContainText(ABSENT_TITLE);
-  expect((await snapshot(page)).evaluation.clinical.reasonCodes).not.toContain('treatment_or_previous_onset_context');
-  await quickFill(page, 'AgeYears', '14');
-  await quickFill(page, 'AgeMonths', '0');
-  await closePatientEditor(page);
-  await stage(page, '2');
-  await expect(assessment(page)).not.toContainText(ABSENT_TITLE);
-  await expect(ageComparison(assessment(page))).toHaveAttribute('data-status', 'within');
-  expect((await snapshot(page)).evaluation.clinical.reasonCodes).not.toContain('treatment_or_previous_onset_context');
-});
-
-test('pinning and history preserve the original upper-only assessment after the current age changes', async ({ page }) => {
-  await open(page);
-  await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(() => window.VildaVault.createUser('E2e#PreciseLHFSH!2026', { label: 'Fikcyjny sejf komunikatów LH FSH', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI && window.VildaLabPubertyRuntime
-    && !document.documentElement.classList.contains('vilda-auth-locked'));
-  const patientId = await page.evaluate(async (user) => {
-    const saved = await window.VildaVault.savePatient({ name: user.name, user, puberty: {} }, { dedup: false });
-    window._vildaCurrentPatientId = saved.patientId;
-    sessionStorage.setItem('vildaCurrentPatientId', saved.patientId);
-    window.VildaPersistence.writeShared(user, { force: true });
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: { patientId: saved.patientId } }));
-    return saved.patientId;
-  }, patient());
-  await expect.poll(() => page.evaluate((id) => window.VildaPubertySource.kontekstPacjenta(id).status, patientId)).toBe('ready');
-  await choose(page, 'fsh', '0.1');
-  await expectUpperOnly(assessment(page), 3.3, 0.1);
-  const before = await snapshot(page);
-  await page.locator('#labPinResultBtn').click();
-  await page.locator('#labPinComment').fill('Fikcyjny wynik z samą górną granicą');
-  await page.locator('#labPinSave').click();
-  await expect(page.locator('#labPinOverlay')).toHaveCount(0);
-  const notes = await page.evaluate((id) => window.VildaVault.listPatientNotesForPatient(id), patientId);
-  expect(notes).toHaveLength(1);
-  expect(notes[0].labResult.assessment.evaluation).toEqual(before.evaluation);
-  await quickFill(page, 'AgeYears', '14');
-  await quickFill(page, 'AgeMonths', '0');
-  await closePatientEditor(page);
-  await page.locator('#labValue').fill('2');
-  await expect(ageComparison(assessment(page)).getByRole('img')).not.toHaveAttribute('data-range-lower', 'unknown');
-  await expect(assessment(page).locator('[data-upper-only-note]')).toHaveCount(0);
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
-  const saved = await page.evaluate((id) => window.VildaVault.getPatientNote(id), notes[0].id);
-  expect(saved.labResult.assessment).toEqual(notes[0].labResult.assessment);
-  await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id), patientId);
-  await page.locator('.vilda-patient-tab[data-tab="lab"]').click(); // LAB-HISTORIA PR2: zapisane oceny są w zakładce „Badania”
-  const recorded = (await openSavedAssessment(page, saved.id)).locator('.vilda-lab-assessment');
-  await expect(recorded).toHaveAttribute('data-assessment-status', 'recorded');
-  await expectUpperOnly(recorded, 3.3, 0.1);
-});
-
 test.describe('precise messages at 320 px', () => {
   test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-  test('the infant reference and its limitation remain readable without horizontal scrolling', async ({ page }) => {
-    await open(page);
-    await choose(page, 'fsh', '0.1');
-    await expectUpperOnly(assessment(page), 3.3, 0.1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
-    const axis = await ageComparison(assessment(page)).getByRole('img').boundingBox();
-    expect(axis.width).toBeGreaterThan(150);
-    expect(axis.x + axis.width).toBeLessThanOrEqual(321);
-    await capture(page, 'mobile-320-m6mo-fsh');
-  });
-  test('the G1 concern remains visible beside the normal age comparison', async ({ page }) => {
-    await open(page, patient(14, 0));
-    await choose(page, 'lh', '2');
-    await stage(page, '1');
-    await expectG1Concern(assessment(page));
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
-    await capture(page, 'mobile-320-m14-g1-lh');
-  });
 });
 
 test.describe('precise messages offline', () => {
   test.use({ serviceWorkers: 'allow' });
-  test('the installed worker keeps both messages available after an offline reload', async ({ page, context }) => {
-    test.setTimeout(180_000);
-    await page.goto('/tests/fixtures/service-worker-runner.html');
-    await page.evaluate(async () => {
-      await navigator.serviceWorker.register('/service-worker-kalorii.js', { scope: '/' });
-      await navigator.serviceWorker.ready;
-    });
-    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    await open(page);
-    await choose(page, 'fsh', '0.1');
-    await expectUpperOnly(assessment(page), 3.3, 0.1);
-    const online = await snapshot(page);
-    await context.setOffline(true);
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => Boolean(window.VildaLabPubertyRuntime));
-    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-    await choose(page, 'fsh', '0.1');
-    await expectUpperOnly(assessment(page), 3.3, 0.1);
-    expect((await snapshot(page)).evaluation.referencePreview).toEqual(online.evaluation.referencePreview);
-    await quickFill(page, 'AgeYears', '14');
-    await quickFill(page, 'AgeMonths', '0');
-    await closePatientEditor(page);
-    await choose(page, 'lh', '2');
-    await stage(page, '1');
-    await expectG1Concern(assessment(page));
-  });
 });

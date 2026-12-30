@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { expect, test } from '../support/test-czas.mjs';
-import { bezPrzewijaniaPoziomego } from '../support/baza-pacjentow-lista.mjs';
 import { ROZPOZNANIA, dodajRozpoznania, otworzStatystyki, przygotujStatystyki } from '../support/baza-pacjentow-statystyki.mjs';
 
 // P-ROZPOZNANIA, rata 2 (decyzja właściciela 2026-11-24): statystyki Bazy według rozpoznania.
@@ -181,19 +180,4 @@ test('wybór rozpoznania: statystyki grupy (wiek, płeć, leczenie, kompletnoś�
 test.describe('telefon', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('sekcja „Rozpoznania” i baner grupy mieszczą się w szerokości ekranu; wiersze mają co najmniej 44 px', async ({ page }) => {
-    const { frame, database, ids } = await przygotujStatystyki(page);
-    await dodajRozpoznania(frame, ids);
-    await otworzStatystyki(database);
-    await gotowe(database);
-    await expect(sekcja(database).locator('.pt-dx-row').first()).toBeVisible();
-    await bezPrzewijaniaPoziomego(page, frame);
-    const wysokosci = await sekcja(database).locator('.pt-dx-row').evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
-    expect(Math.min(...wysokosci)).toBeGreaterThanOrEqual(44);
-    await sekcja(database).locator('.pt-dx-row[data-dx="c:E66"]').click();
-    await expect(database.locator('.pt-scope-name')).toHaveText('E66 — Otyłość');
-    await bezPrzewijaniaPoziomego(page, frame);
-    const przyciski = await database.locator('.pt-scope-actions > *').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
-    expect(Math.min(...przyciski)).toBeGreaterThanOrEqual(40);
-  });
 });

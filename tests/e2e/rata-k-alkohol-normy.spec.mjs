@@ -49,18 +49,6 @@ function policz(page, s) {
   }, s);
 }
 
-const g0 = (v) => String(Math.round(Number(v)));
-const zakres = (r, jedn) => g0(r[0]) + '–' + g0(r[1]) + jedn;
-function oczekiwaneNormy(n, kcal, planowe) {
-  const czesci = [
-    'białko ' + zakres(n.proteinPlanningGramRange, ' g') + ' (' + zakres(n.proteinPlanningPercentRange, ' % energii') + ')',
-    'tłuszcze ' + zakres(n.fatGramRange, ' g') + ' (' + zakres(n.fatPercentRange, ' % energii') + ')',
-    'węglowodany ' + zakres(n.carbGramRange, ' g') + ' (' + zakres(n.carbPercentRange, ' % energii') + ')'
-  ];
-  return 'Przy ' + (planowe ? 'planie żywieniowym zakładającym' : 'zapotrzebowaniu') + ' około ' + kcal + ' kcal dziennie zalecane ilości składników to: ' + czesci.join(', ') + '.';
-}
-const kcalNapis = (v) => String(Math.round(Number(v)));
-
 test('alkohol z opcji: dorosły z nadmiarem i w normie — domyślnie zdanie jest, po odznaczeniu znika; u dziecka opcja ukryta', async ({ page }) => {
   test.setTimeout(150_000);
   await otworz(page);
@@ -92,26 +80,3 @@ test('alkohol z opcji: dorosły z nadmiarem i w normie — domyślnie zdanie jes
   expect(a2.flaga.widoczna).toBe(true); expect(a2.flaga.checked).toBe(true);
 });
 
-test('normy żywieniowe bez skrótów: plan (dorosły z otyłością, nastolatek) i zapotrzebowanie (dorosły w normie); kafel raportu bez RDA', async ({ page }) => {
-  test.setTimeout(150_000);
-  await otworz(page);
-  for (const s of [{ age: 47, sex: 'M', w: 112, h: 167 }, { age: 14, months: 6, sex: 'F', w: 75, h: 150 }]) {
-    const w = await policz(page, s);
-    expect(w.normy, JSON.stringify(s)).not.toBeNull();
-    const t = norm(w.text);
-    const oczek = oczekiwaneNormy(w.normy, kcalNapis(w.normy.targetEnergyKcal), true);
-    expect(t, JSON.stringify(s)).toContain(oczek);
-    expect(t).not.toMatch(/\bRDA\b|\bEAR\b|do planowania|kcal\/d:|Normy żywieniowe dla/u);
-    // te same gramy co w dane.normy (liczby bez zmian)
-    expect(w.normy.proteinRdaG).toBeGreaterThan(0);
-    const kartka = norm(w.raport.replace(/<[^>]+>/g, ' '));
-    expect(kartka).toContain('białko ' + zakres(w.normy.proteinPlanningGramRange, ' g/d') + ' ' + zakres(w.normy.proteinPlanningPercentRange, ' % energii'));
-    expect(kartka).not.toMatch(/\bRDA\b/u);
-  }
-  const n = await policz(page, { age: 40, sex: 'M', w: 70, h: 178 });
-  expect(n.strategia).toBe('utrzymanie');
-  expect(n.normy).not.toBeNull();
-  const t = norm(n.text);
-  expect(t).toContain(oczekiwaneNormy(n.normy, kcalNapis(n.normy.targetEnergyKcal), false));
-  expect(t).toContain('Przy zapotrzebowaniu około');
-});

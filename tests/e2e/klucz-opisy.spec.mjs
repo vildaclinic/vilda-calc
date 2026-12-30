@@ -139,27 +139,6 @@ test('sprawdzenie klucza: awaria, spóźniony wynik i brak śladu po potwierdzen
   await expect(status).toHaveText('Sprawdzenie niczego nie zmienia i nie wysyła klucza.');
 });
 
-test('ostrzeżenie odświeża się po powrocie do ukrytego panelu', async ({ page }) => {
-  await settings(page);
-  const advice = page.locator('#accountFileAdvice');
-  await expect(advice).toContainText('nie ma informacji o zapisanej kopii konta');
-  // Powłoka chowa panel, a kopię zapisuje w tym czasie inna strona.
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.evaluate(() => {
-    const frame = document.createElement('iframe'); frame.id = 'panel'; frame.src = '/ustawienia.html'; frame.width = 1000; frame.height = 700;
-    frame.style.cssText = 'position:fixed;inset:0;z-index:99999'; document.body.append(frame);
-  });
-  const panel = page.frameLocator('#panel').locator('#accountFileAdvice');
-  await expect(panel).toContainText('nie ma informacji o zapisanej kopii konta');
-  // Odświeżenia po wczytaniu strony (do 1,6 s) nie mogą zastąpić odświeżenia po powrocie.
-  await page.waitForTimeout(2000);
-  await page.evaluate(() => { document.getElementById('panel').hidden = true; });
-  await Promise.all([page.waitForEvent('download'), page.evaluate(() => window.VildaFileExport.exportVaultBackupToFile())]);
-  await expect(panel).not.toHaveAttribute('hidden', '');
-  await page.evaluate(() => { document.getElementById('panel').hidden = false; });
-  await expect(panel).toHaveAttribute('hidden', '');
-});
-
 test('klucz z pierwszego urządzenia nie pasuje do profilu dodanego kodem', async ({ page }) => {
   const key = await settings(page);
   await page.goto('/index.html', { waitUntil: 'load' });

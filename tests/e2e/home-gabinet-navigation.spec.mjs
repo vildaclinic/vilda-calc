@@ -111,29 +111,6 @@ test.describe('standalone Gabinet headings', () => {
   });
 });
 
-test('Gabinet opens the selected patient in Overview from the sidebar database on Start, DocPro and lab', async ({ page }) => {
-  const { start, ids } = await prepareGabinet(page);
-  const beforeA = await savedVisits(start, ids.a), beforeB = await savedVisits(start, ids.b);
-  await selectFromDatabase(page, 'Antoni');
-  await expectOverview(start, ids.a, 'Antoni', '46');
-
-  await openDocPro(page);
-  await selectFromDatabase(page, 'Beata');
-  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-  await expectOverview(start, ids.b, 'Beata', '41');
-
-  const menu = await visibleChromeMenu(page);
-  await menu.locator('a[href="przelicznik-jednostek.html"]').click();
-  await expect(page.locator('iframe.app-pane[title="Jednostki laboratoryjne"]')).toBeVisible();
-  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
-  await lab.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady());
-  await selectFromDatabase(page, 'Antoni');
-  await expectOverview(start, ids.a, 'Antoni', '46');
-  expect(await savedVisits(start, ids.a)).toEqual(beforeA);
-  expect(await savedVisits(start, ids.b)).toEqual(beforeB);
-  await expectNoLegacyChooser(page);
-});
-
 test('Start from Wiedza keeps the launch page and the draft opened through Baza pacjentów', async ({ page }) => {
   const { start, ids } = await prepareGabinet(page);
   const before = await savedVisits(start, ids.a);

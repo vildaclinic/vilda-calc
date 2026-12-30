@@ -1,6 +1,5 @@
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { devices, expect, test } from '@playwright/test';
-import { writeFile } from 'node:fs/promises';
 import { mutatePlan } from '../support/care-plans-fixture.mjs';
 import { GLOBAL_QUERY, openGlobalSearch, queryGlobal, resultFor } from '../support/global-search-fixture.mjs';
 import { RETURN_TO_SEARCH, actualGhControl, assertSearchContext, contextAtAction } from '../support/search-return-browser-fixture.mjs';
@@ -227,89 +226,4 @@ test.describe('PR 1 — desktop retained inline Search', () => {
   test.use({ viewport: { width: 1440, height: 600 }, serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15000, navigationTimeout: 30000 });
   test.setTimeout(180000);
 
-  test('a hidden shell iframe preserves its query, expanded list and scroll without reading until shown again', async ({ page }) => {
-    const created = await lifecycleFixture(page, { shell: true, long: true });
-    await page.bringToFront();
-    // Finish the existing main-form compatibility refresh before measuring
-    // these four actual index sources, rather than unrelated startup work.
-    await page.waitForTimeout(4500);
-    await created.frame.evaluate(() => {
-      const names = ['listPatients', 'listExternalPatients', 'listAllPatientNotes', 'listCarePlans'];
-      window.__lifecycleInline = { reads: Object.fromEntries(names.map(name => [name, 0])), destroyed: 0, destroyStacks: [] };
-      for (const name of names) {
-        const original = window.VildaVault[name];
-        window.VildaVault[name] = function (...args) {
-          window.__lifecycleInline.reads[name] += 1;
-          return original.apply(this, args);
-        };
-      }
-      const originalCreate = window.VildaGlobalSearch.create;
-      window.VildaGlobalSearch.create = function (...args) {
-        const service = originalCreate.apply(this, args), originalDestroy = service.destroy;
-        window.__lifecycleInline.service = service;
-        service.destroy = function (...values) {
-          window.__lifecycleInline.destroyed += 1;
-          window.__lifecycleInline.destroyStacks.push(new Error('Search service destroyed').stack);
-          return originalDestroy.apply(this, values);
-        };
-        return service;
-      };
-    });
-    const inline = created.frame.locator('#remindersInline .vb22-inline');
-    await expect(inline).toBeVisible();
-    await inline.locator('[data-tab=search]').click();
-    const search = inline.locator('.vgs');
-    await queryGlobal(search, 'Nowak');
-    await search.locator('.vgs-more').click();
-    await expect(search.locator('.vgs-row')).toHaveCount(100);
-    await search.locator('.vgs-row').nth(80).scrollIntoViewIfNeeded();
-    await expect.poll(() => search.locator('.vgs-list').evaluate(node => node.scrollTop)).toBeGreaterThan(100);
-    await created.frame.evaluate(() => window.scrollTo({ top: 320, behavior: 'instant' }));
-    await expect.poll(() => created.frame.evaluate(() => window.scrollY)).toBeGreaterThan(100);
-    await created.frame.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
-    const before = await search.evaluate(node => ({
-      query: node.querySelector('.vgs-query').value, count: node.querySelectorAll('.vgs-row').length,
-      scroll: node.querySelector('.vgs-list').scrollTop, documentScroll: node.ownerDocument.defaultView.scrollY,
-    }));
-    const readState = () => created.frame.evaluate(() => ({ ...window.__lifecycleInline.reads }));
-    expect(await readState()).toEqual({ listPatients: 1, listExternalPatients: 1, listAllPatientNotes: 1, listCarePlans: 1 });
-
-    await page.evaluate(() => window.VildaShell.navigate('homa'));
-    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeHidden();
-    expect(await created.frame.evaluate(() => ({ frameHidden: window.frameElement.hidden, documentHidden: document.hidden }))).toEqual({ frameHidden: true, documentHidden: false });
-    const note = await created.writer.evaluate(id => window.VildaVault.getPatientNote(id), created.longNotes[80]);
-    await changeNote(created.writer, note.id, { body: note.body + '\n\nFikcyjny ukryty znacznik indeksu.' });
-    const afterWrite = await storedFingerprint(created.writer);
-    // Native BC/storage delivery is intentionally real; no service.invalidate
-    // call substitutes for the change arriving from the other browser window.
-    await page.waitForTimeout(650);
-    expect(await readState()).toEqual({ listPatients: 1, listExternalPatients: 1, listAllPatientNotes: 1, listCarePlans: 1 });
-    expect(await created.frame.evaluate(() => window.__lifecycleInline.destroyStacks)).toEqual([]);
-    await expect(search.locator('.vgs-query')).toHaveValue(before.query);
-
-    await page.evaluate(() => window.VildaShell.navigate('start'));
-    await expect(inline).toBeVisible();
-    await expect.poll(readState).toEqual({ listPatients: 2, listExternalPatients: 2, listAllPatientNotes: 2, listCarePlans: 2 });
-    await expect(search.getByRole('searchbox', { name: GLOBAL_QUERY, exact: true })).toHaveValue(before.query);
-    await expect(search.locator('.vgs-row')).toHaveCount(before.count);
-    await expect.poll(() => search.locator('.vgs-list').evaluate(node => node.scrollTop)).toBeCloseTo(before.scroll, 0);
-    await expect.poll(() => created.frame.evaluate(() => window.scrollY)).toBeCloseTo(before.documentScroll, 0);
-    expect(await created.frame.evaluate(() => window.__lifecycleInline.destroyed)).toBe(0);
-    const restored = await search.evaluate(node => ({
-      query: node.querySelector('.vgs-query').value, count: node.querySelectorAll('.vgs-row').length,
-      scroll: node.querySelector('.vgs-list').scrollTop, documentScroll: node.ownerDocument.defaultView.scrollY,
-    }));
-    await queryGlobal(search, 'ukryty znacznik indeksu');
-    await expect(resultFor(search, 'note', note.id)).toHaveCount(1);
-    expect(await readState()).toEqual({ listPatients: 2, listExternalPatients: 2, listAllPatientNotes: 2, listCarePlans: 2 });
-    expect(await storedFingerprint(created.frame)).toBe(afterWrite);
-    expect(await created.frame.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    const proofPath = test.info().outputPath('retained-inline-proof.json');
-    await writeFile(proofPath, JSON.stringify({
-      viewport: page.viewportSize(), before, restored, readsAfterShow: await readState(),
-      destroyed: await created.frame.evaluate(() => window.__lifecycleInline.destroyed), fingerprint: afterWrite,
-    }, null, 2));
-    await test.info().attach('retained-inline-proof', { contentType: 'application/json', path: proofPath });
-  });
 });

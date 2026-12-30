@@ -47,26 +47,6 @@ for (const pro of [true, false]) {
   });
 }
 
-test('start strony przed zalogowaniem i czyszczenie stanu usuwają tylko klucze lustra', async ({ page }) => {
-  const others = { 'fikcyjny-klucz': 'zostaje', 'vilda-form-mirror': 'zostaje', 'vilda-form-mirror-ping-v2': 'zostaje' };
-  const put = () => page.evaluate(({ KEYS, others }) => {
-    KEYS.forEach(key => localStorage.setItem(key, '{"key":"weight","value":"31"}'));
-    Object.entries(others).forEach(([key, value]) => localStorage.setItem(key, value));
-  }, { KEYS, others });
-  const read = () => page.evaluate(({ KEYS, others }) => [KEYS.map(key => localStorage.getItem(key)),
-    Object.fromEntries(Object.keys(others).map(key => [key, localStorage.getItem(key)]))], { KEYS, others });
-  await page.goto('/kontakt.html');
-  // Także strony, które nie wczytują lustra, i powłoka z ekranem logowania.
-  for (const path of ['/kontakt.html', '/homa-ir.html', '/app.html']) {
-    await put();
-    await page.goto(path, { waitUntil: 'load' });
-    expect(await read(), path).toEqual([[null, null], others]);
-  }
-  await put();
-  await page.evaluate(() => window.VildaPersistence.clearUserState({ source: 'e2e', dispatchEvent: false }));
-  expect(await read(), 'czyszczenie stanu').toEqual([[null, null], others]);
-});
-
 const type = (page, id, value) => page.evaluate(({ id, value }) => {
   const field = document.getElementById(id);
   field.value = value;

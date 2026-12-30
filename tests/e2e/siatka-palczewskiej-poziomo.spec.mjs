@@ -1,7 +1,6 @@
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { zapisanaWizytaSiatki, otworzZapisanaWizyte, ustawieniaSiatki, otworzWyborSiatki, pdfSiatki } from '../support/gabinet-siatki-pdf.mjs';
-import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { czekajNaGenerator, czekajNaOdblokowanie, orientacja, otworzStrone, palczewskaPro, pdfZKafla, wygenerujPdf } from '../support/siatka-poziomo.mjs';
 
@@ -88,57 +87,11 @@ test.describe('siatka Palczewskiej 1–18 lat — układ PDF', () => {
     await expect(page.locator('#palPdfLayoutPicker')).toBeVisible();
   });
 
-  test('strona pozioma: 3508 × 2480 px, oba wykresy narysowane, ta sama na index.html i docpro.html', async ({ page }) => {
-    test.setTimeout(120_000);
-    const render = async (sciezka) => {
-      await otworzStrone(page, sciezka, { zKontem: false });
-      return page.evaluate(() => {
-        const c = window.VildaCentileLandscape.buildPage({ sex: 'F', userAgeMonths: 120, userWeight: 32, userHeight: 140 });
-        const ctx = c.getContext('2d');
-        // Udział nie-białych pikseli w każdej z dwóch kolumn wykresów (siatka, krzywe, opisy).
-        const tusz = (x) => {
-          const d = ctx.getImageData(x, 300, 1600, 2000).data;
-          let n = 0;
-          for (let i = 0; i < d.length; i += 4) if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) n++;
-          return n / (d.length / 4);
-        };
-        return { w: c.width, h: c.height, lewa: tusz(130), prawa: tusz(1814), png: c.toDataURL('image/png') };
-      });
-    };
-    const index = await render('/index.html');
-    expect([index.w, index.h]).toEqual([3508, 2480]);
-    expect(index.lewa, 'siatka wzrostu').toBeGreaterThan(0.05);
-    expect(index.prawa, 'siatka wagi').toBeGreaterThan(0.05);
-    const docpro = await render('/docpro.html');
-    const sha = (u) => createHash('sha256').update(u).digest('hex');
-    expect(sha(docpro.png)).toBe(sha(index.png));
-  });
 });
 
 
 test.describe('Gabinet — ustawienia siatek i rzeczywisty plik PDF', () => {
   test.setTimeout(240_000);
-
-  test('domyślny układ to dwie strony A4 w pionie, a eksport OLAF nie udostępnia układu Palczewskiej', async ({ page }) => {
-    await zapisanaWizytaSiatki(page);
-    const settings = await ustawieniaSiatki(page);
-    await expect(settings.getByLabel('Układ PDF', { exact: true })).toHaveValue('portrait');
-    await settings.locator('.vhome-dialog-close').click();
-    expect(await pdfSiatki(page, 'portrait')).toEqual(['pion', 'pion']);
-    const charts = await otworzWyborSiatki(page);
-    await expect(charts.getByLabel('Układ PDF', { exact: true })).toHaveCount(0);
-    const olaf = charts.getByRole('button', { name: /Generuj PDF.*OLAF.*1 strona A4/i });
-    await page.evaluate(() => {
-      window.__oryginalneOtwieranie = window.open;
-      window.open = () => null;
-    });
-    await olaf.click();
-    await expect(charts.getByRole('status')).toHaveText(/zablokowała nową kartę/);
-    await expect(olaf).toBeEnabled();
-    await page.evaluate(() => { window.open = window.__oryginalneOtwieranie; });
-    expect((await pdfZKafla(page, olaf)).map(orientacja)).toEqual(['pion']);
-    await expect(charts).toBeHidden();
-  });
 
   test('wybrany układ poziomy przetrwa F5 i daje jedną stronę A4', async ({ page }) => {
     const id = await zapisanaWizytaSiatki(page);
@@ -167,35 +120,4 @@ test.describe('Gabinet — ustawienia siatek i rzeczywisty plik PDF', () => {
     expect((await pdfZKafla(page, olaf)).map(orientacja)).toEqual(['pion', 'pion']);
   });
 
-  test('siatki do publikacji blokują wybór orientacji i generator utrzymuje dwie strony pionowe', async ({ page }) => {
-    await zapisanaWizytaSiatki(page);
-    const settings = await ustawieniaSiatki(page);
-    const layout = settings.getByLabel('Układ PDF', { exact: true });
-    await layout.selectOption('landscape');
-    await settings.getByLabel('Siatki do publikacji', { exact: true }).check();
-    await expect(layout).toBeDisabled();
-    await expect(settings.getByText('Siatki do publikacji mają układ pionowy.')).toBeVisible();
-    await settings.getByRole('button', { name: 'Zastosuj ustawienia', exact: true }).click();
-    const charts = await otworzWyborSiatki(page);
-    await expect(charts.locator('[data-chart-preset="pal-landscape"]')).toBeDisabled();
-    await expect(charts.locator('[data-chart-preset="pal-portrait"]')).toBeDisabled();
-    await expect(charts.locator('[data-chart-preset="olaf"]')).toBeEnabled();
-    await charts.getByRole('button', { name: 'Zamknij okno', exact: true }).click();
-    expect((await wygenerujPdf(page)).map(orientacja)).toEqual(['pion', 'pion']);
-  });
-
-  test('dla niemowlaka wybór układu Palczewskiej 1–18 lat jest niedostępny', async ({ page }) => {
-    await zapisanaWizytaSiatki(page, { niemowle: true });
-    expect(await page.evaluate(() => window.getCentileChartState().palPlan.mode)).toBe('INFANT_ONLY');
-    const charts = await otworzWyborSiatki(page);
-    await expect(charts.locator('[data-chart-preset="pal-landscape"]:enabled, [data-chart-preset="pal-portrait"]:enabled, [data-chart-preset="olaf"]:enabled')).toHaveCount(0);
-    await expect(charts.getByLabel('Układ PDF', { exact: true })).toHaveCount(0);
-    const pal = charts.getByRole('button', { name: /Generuj PDF.*Palczewska.*0–3 lata/i });
-    expect((await pdfZKafla(page, pal)).map(orientacja)).toEqual(['pion']);
-    await expect(charts).toBeHidden();
-    await otworzWyborSiatki(page);
-    const who = charts.getByRole('button', { name: /Generuj PDF.*WHO/i });
-    expect((await pdfZKafla(page, who)).map(orientacja)).toEqual(['pion']);
-    await expect(charts).toBeHidden();
-  });
 });

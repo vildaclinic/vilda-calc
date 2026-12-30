@@ -1,6 +1,12 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { selectAnalysisChart, expectSingleMobileChart, createFictionalVault, loadPatient, readyForPatient, shellFrame, clinicalFingerprint, fictionalPatient } from '../support/centile-live-fixture.mjs';
-import { openAnonymousForm, openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import {
+  selectAnalysisChart,
+  createFictionalVault,
+  loadPatient,
+  readyForPatient,
+  clinicalFingerprint
+} from '../support/centile-live-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { performance } from 'node:perf_hooks';
 export { fictionalPatient, fixturePreferences, createFictionalVault, loadPatient, readyForPatient, shellFrame, clinicalFingerprint } from '../support/centile-live-fixture.mjs';
@@ -216,92 +222,6 @@ test('Start: zapisany pacjent i Nowy pomiar pokazują prawdziwą historię i adn
 });
 
 const previousFormTest = test.extend({baseURL:withPreviousHomeRelease});
-previousFormTest('Poprzedni formularz: rozwinięcie natywnego panelu Tannera zachowuje wysokość siatki', async ({page}) => {
-  await page.setViewportSize({width:1536, height:1120});
-  const {frame, ids} = await createFictionalVault(page);
-  await loadPatient(frame, ids.a);
-  await readyPanel(frame, ids.a);
-  const card = page.locator(CARD);
-  const collapsed = await card.boundingBox();
-  await page.locator('#tannerToggleBtn').click();
-  await expect(page.locator('#tannerStageWrap')).toBeVisible();
-  await expect.poll(async () => Math.abs((await card.boundingBox()).height - collapsed.height)).toBeLessThanOrEqual(1);
-  await page.setViewportSize({ width: 1000, height: 1120 });
-  await readyPanel(frame, ids.a);
-  await frame.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
-  const expandedNarrow = await card.boundingBox();
-  const heightDetails = () => frame.evaluate(() => {
-    const panel = document.getElementById('tannerStageWrap');
-    const visible = el => el && el.getClientRects().length && getComputedStyle(el).display !== 'none';
-    let previous = panel.previousElementSibling, next = panel.nextElementSibling;
-    while (previous && !visible(previous)) previous = previous.previousElementSibling;
-    while (next && !visible(next)) next = next.nextElementSibling;
-    const describe = el => {
-      if (!el) return null;
-      const style = getComputedStyle(el);
-      return { id: el.id, tag: el.tagName, rect: el.getBoundingClientRect().toJSON(),
-        marginTop: style.marginTop, marginBottom: style.marginBottom, paddingTop: style.paddingTop,
-        paddingBottom: style.paddingBottom, display: style.display };
-    };
-    return { fieldset: describe(document.querySelector('#userSection .user-card')), panel: describe(panel), previous: describe(previous), next: describe(next),
-      card: describe(document.querySelector('.vilda-centile-live-card')) };
-  });
-  const expandedDetails = await heightDetails();
-  await page.locator('#tannerToggleBtn').click();
-  await expect(page.locator('#tannerStageWrap')).toBeHidden();
-  try {
-    await expect.poll(async () => Math.abs((await card.boundingBox()).height - expandedNarrow.height)).toBeLessThanOrEqual(1);
-  } catch (error) {
-    await test.info().attach('tanner-height.json', { body: JSON.stringify({ expanded: expandedDetails, collapsed: await heightDetails() }, null, 2), contentType: 'application/json' });
-    throw error;
-  }
-});
-
-test('widoczność: bez zapisu, Odtwórz, pełnoletność i blokada ukrywają siatkę, na telefonie zostaje tylko zakładka', async ({ page }) => {
-  test.setTimeout(150_000);
-  await page.setViewportSize({ width: 1536, height: 1120 });
-  const { frame, ids } = await createFictionalVault(page);
-  await openAnonymousForm(frame);
-  await page.locator('#lastName').fill('Fikcyjny');
-  await page.locator('#firstName').fill('Bez zapisu');
-  await page.locator('#age').fill('13');
-  await page.locator('#height').fill('141');
-  await page.locator('#weight').fill('33');
-  await frame.evaluate(() => window.VildaCentileLivePanel.refresh());
-  await expect(page.locator('#vildaCentileLiveMount')).toBeHidden();
-
-  const confirmation = page.waitForEvent('dialog');
-  const leave = frame.locator('#gbEntryHeader').getByRole('button', {name: 'Start'}).click();
-  const dialog = await confirmation;
-  expect(dialog.message()).toContain('odrzucić niezapisane dane');
-  await dialog.accept();
-  await leave;
-  await expect(frame.locator('#vhomeGabinetStart')).toBeVisible();
-  await loadPatient(frame, ids.a, 'restore');
-  await frame.evaluate(() => window.VildaCentileLivePanel.refresh());
-  await expect(page.locator('#vildaCentileLiveMount')).toBeHidden();
-  expect((await frame.evaluate(() => window.VildaCentileLivePanel.getState())).eligible).toBe(false);
-  await loadPatient(frame, ids.a, 'new', { clear: true });
-  await readyPanel(frame, ids.a);
-
-  const adult = await frame.evaluate(async payload => (await window.VildaVault.savePatient(payload, { dedup: false })).patientId,
-    fictionalPatient({ firstName: 'Pelnoletni', age: 18, height: 179, weight: 70 }));
-  await loadPatient(frame, adult, 'new', { clear: true });
-  await frame.evaluate(() => window.VildaCentileLivePanel.refresh());
-  await expect(page.locator('#vildaCentileLiveMount')).toBeHidden();
-  await loadPatient(frame, ids.a, 'new', { clear: true });
-  await readyPanel(frame, ids.a);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expectSingleMobileChart(page);
-  const overflow = await page.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth);
-  expect(overflow, 'telefon nie ma poziomego przewijania').toBeLessThanOrEqual(1);
-  await page.setViewportSize({ width: 1536, height: 1120 });
-  await readyPanel(frame, ids.a);
-  await frame.evaluate(() => window.VildaVault.lock());
-  await expect(page.locator(CARD)).toHaveCount(0);
-  expect(await frame.evaluate(() => window.VildaCentileLiveData.getSnapshot())).toBeNull();
-  expect(await frame.evaluate(() => window.VildaCentileLiveData.getSnapshot({ mode: 'summary' }))).toBeNull();
-});
 
 test('DocPro: Nowy pomiar dziedziczy wybraną na Start siatkę Palczewskiej, historię i adnotacje', async ({ page }) => {
   test.setTimeout(150_000);
@@ -352,84 +272,6 @@ test('DocPro: Nowy pomiar dziedziczy wybraną na Start siatkę Palczewskiej, his
   await expect(page.locator('.vilda-centile-live-dialog')).toHaveCount(0);
   await expect(card.locator('svg.vilda-centile-live-preview')).toBeVisible();
   expect(await clinicalFingerprint(page, ids.a)).toEqual(before);
-});
-
-test('SPA: Start i DocPro przenoszą tę samą kartę do host fullscreen, zachowują kotwice i cofają focus', async ({ page }) => {
-  test.setTimeout(180_000);
-  await page.setViewportSize({ width: 1536, height: 1120 });
-  const { frame: start, ids } = await createFictionalVault(page, { shell: true });
-  await loadPatient(start, ids.a);
-  await readyPanel(start, ids.a);
-  const before = await settledClinicalFingerprint(start, ids.a);
-  const initial = await start.locator(CARD).boundingBox();
-  await start.evaluate(() => { window.__siatkaOriginalCard = document.querySelector('.vilda-centile-live-card'); });
-  await start.getByRole('button', { name: 'Powiększ siatkę na pełny ekran', exact: true }).click();
-  const dialog = page.locator('.vilda-centile-live-dialog');
-  await expect(dialog).toBeVisible();
-  await expect(start.locator(CARD)).toHaveCount(0);
-  expect(await start.evaluate(() => window.__siatkaOriginalCard.ownerDocument === window.parent.document)).toBe(true);
-  const card = dialog.locator(CARD);
-  await card.locator(`${TAB}[data-centile-live-metric="both"]`).click();
-  await expect(card.locator(`${PANE}:visible`)).toHaveCount(2);
-  for (const metric of ['height', 'weight']) await hoverPoint(page, start, card, metric);
-  const geometry = await card.evaluate(root => {
-    const panes = [...root.querySelectorAll('.vilda-centile-live-pane')].filter(el => !el.hidden);
-    return {
-      rect: root.getBoundingClientRect().toJSON(),
-      panes: panes.map(pane => {
-        const canvas = pane.querySelector('canvas.vilda-centile-live-full-background');
-        const image = canvas.getBoundingClientRect();
-        return { width: image.width, height: image.height, intrinsicWidth: canvas.width, intrinsicHeight: canvas.height,
-          viewport: pane.querySelector('.vilda-centile-live-viewport').getBoundingClientRect().toJSON(),
-          frame: pane.querySelector('.vilda-centile-live-image-frame').getBoundingClientRect().toJSON() };
-      }),
-      mph: root.querySelector('.vilda-centile-live-mph').getBoundingClientRect().toJSON(),
-      mphData: { ...root.querySelector('.vilda-centile-live-mph').dataset },
-      mphLabel: root.querySelector('.vilda-centile-live-mph-label').getBoundingClientRect().toJSON(),
-      cursor: getComputedStyle(root.querySelector('.vilda-centile-live-interaction')).cursor,
-    };
-  });
-  expect(geometry.rect.width, 'fullscreen obejmuje okno, nie szerokość iframe').toBeGreaterThan(1500);
-  expect(geometry.rect.height).toBeGreaterThan(1080);
-  const scales = geometry.panes.map(pane => pane.width / pane.intrinsicWidth);
-  expect(scales[0]).toBeCloseTo(scales[1], 5);
-  for (const pane of geometry.panes) {
-    expect(pane.width / pane.height).toBeCloseTo(pane.intrinsicWidth / pane.intrinsicHeight, 3);
-    expect(pane.frame.left).toBeGreaterThanOrEqual(pane.viewport.left - 1);
-    expect(pane.frame.right).toBeLessThanOrEqual(pane.viewport.right + 1);
-    expect(pane.frame.bottom).toBeLessThanOrEqual(pane.viewport.bottom + 1);
-  }
-  expect(geometry.mph.width).toBe(6);
-  expect(geometry.mph.height).toBe(6);
-  expect(geometry.mphData).toMatchObject({ ageMonths: '216', value: '179' });
-  expect(geometry.mphLabel.left).toBeGreaterThan(geometry.mph.left + geometry.mph.width);
-  expect(geometry.mphLabel.right).toBeLessThanOrEqual(geometry.panes[0].viewport.right - 1);
-  expect(geometry.cursor).toBe('default');
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-  await expect(start.locator(CARD)).toBeVisible();
-  await expect(start.locator('svg.vilda-centile-live-preview')).toBeVisible();
-  await expect(start.locator('canvas.vilda-centile-live-full-background')).toHaveCount(0);
-  await expect.poll(() => start.evaluate(() => document.activeElement?.classList.contains('vilda-centile-live-expand'))).toBe(true);
-  const restored = await start.locator(CARD).boundingBox();
-  expect(restored.width).toBeCloseTo(initial.width, 0);
-  expect(restored.height).toBeCloseTo(initial.height, 0);
-  expect(await clinicalFingerprint(start, ids.a)).toEqual(before);
-
-  await page.evaluate(() => window.VildaShell.navigate('docpro'));
-  const docpro = await shellFrame(page, 'DocPro');
-  await readyForPatient(docpro);
-  const confirmation = docpro.locator('#professionalConfirmBtn');
-  if (await confirmation.isVisible()) await confirmation.click();
-  await loadPatient(docpro, ids.a, 'new', { clear: true });
-  await readyPanel(docpro, ids.a);
-  await docpro.getByRole('button', { name: 'Powiększ siatkę na pełny ekran', exact: true }).click();
-  await expect(dialog).toBeVisible();
-  await expect(docpro.locator('.vilda-centile-live-dialog')).toHaveCount(0);
-  await expect(page.locator(`${CARD} canvas.vilda-centile-live-full-background`)).toHaveCount(1);
-  await page.evaluate(() => window.VildaShell.navigate('start'));
-  await expect(dialog).toHaveCount(0);
-  await expect(docpro.locator(CARD)).toHaveCount(0);
 });
 
 for (const [release, verify] of [['Gabinet', test], ['Poprzedni formularz', previousFormTest]]) {

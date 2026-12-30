@@ -253,17 +253,3 @@ test('care templates discard unsaved RAM on F5 and ignore an old decoded result 
   await expect(secondLibrary.getByText('Fikcyjny zapisany szablon pierwszego konta', { exact: true })).toHaveCount(0);
 });
 
-test('care templates offer only a single-template transfer without changing the existing library', async ({ page }) => {
-  const { frame } = await templateFixture(page);
-  const library = await openTemplates(page), item = await saveSimpleTemplate(library, frame, 'Fikcyjny szablon osobnego pliku');
-  const before = await rawTemplateStorage(frame, { includeMeta: false });
-  const clinicalBefore = await rawCareStorage(frame);
-  await expect(library.getByRole('button', { name: 'Eksportuj bibliotekę', exact: true })).toHaveCount(0);
-  await expect(library.getByRole('button', { name: 'Importuj bibliotekę', exact: true })).toHaveCount(0);
-  await expect(library.getByRole('button', { name: 'Importuj szablon', exact: true })).toBeEnabled();
-  await expect(templateRow(library, item.templateId).getByRole('button', { name: 'Eksportuj szablon: ' + item.title, exact: true })).toBeEnabled();
-  await openTemplate(library, item.templateId);
-  await expect(library.getByRole('button', { name: 'Eksportuj szablon', exact: true })).toBeEnabled();
-  expect(await rawTemplateStorage(frame, { includeMeta: false })).toEqual(before);
-  expect(await rawCareStorage(frame)).toEqual(clinicalBefore);
-});

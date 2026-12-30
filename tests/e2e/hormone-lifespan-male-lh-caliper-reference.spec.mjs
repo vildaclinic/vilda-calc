@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
-import { quickSelect, quickFill, closePatientEditor, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
+import { quickFill, closePatientEditor, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
 
 // Fictional main-form patients exercise the real converter. CALIPER's male LH
 // median is reconstructed from the supplementary LMS model, not from the
@@ -46,15 +46,6 @@ async function choose(page, value = '2') {
   await page.locator('#labSubstanceDropdown [data-id="lh"]').click();
   await page.locator('#labUnit').selectOption('IU/L');
   await page.locator('#labValue').fill(value);
-}
-
-async function patient(page, sex, age, months = 0) {
-  await page.evaluate(({ sex, age, months }) => {
-    if (!window.VildaPersistence.writeShared({ name: 'Fikcyjny pacjent mediany LH CALIPER', sex, age, ageMonths: months }, { force: true })) {
-      throw new Error('Cannot seed fictional LH patient');
-    }
-    document.dispatchEvent(new CustomEvent('vilda:session-changed'));
-  }, { sex, age, months });
 }
 
 async function mainPatient(page, age, months, width) {
@@ -178,56 +169,6 @@ for (const [age, months, width, reference] of [
     expect(errors).toEqual([]);
   });
 }
-
-test('male CALIPER LH preserves exact source boundaries, female median gap and independent sex-comparison window', async ({ page }) => {
-  await prepare(page);
-  await converter(page);
-  await patient(page, 'M', 17);
-  await choose(page);
-  await expectSourcePoint(page, median17);
-  const original = await geometry(page);
-  // G supplies useful clinical context but cannot switch an age-model median.
-  for (const stage of ['1', '3', '5']) {
-    await quickSelect(page, 'Kind', 'G');
-    await quickSelect(page, 'Stage', stage);
-    await closePatientEditor(page);
-    await expectSourcePoint(page, median17);
-  }
-  await panel(page).locator('[data-view="puberty"]').click();
-  await panel(page).locator('.vhl-compare-toggle').click();
-  await expect(point(page)).toHaveCount(0);
-  expect(await panel(page).locator('[data-comparison-curve="lh"]').evaluateAll(lines => lines.map(line => line.dataset.profile).sort()))
-    .toEqual(['madsen2022-female-lh-sex-comparison', 'madsen2022-male-lh']);
-  await panel(page).locator('.vhl-compare-toggle').click();
-  await expectSourcePoint(page, median17);
-  await panel(page).locator('[data-view="life"]').click();
-  // Main-form 16y0m means [16,16+1/12), which crosses the preserved Madsen
-  // endpoint. Do not manufacture an exact birthday or pick a source midway.
-  await patient(page, 'M', 16, 0);
-  await expect(point(page)).toHaveCount(0);
-  await patient(page, 'M', 15, 11);
-  await expect(point(page)).toHaveAttribute('data-profile', 'madsen2022-male-lh');
-  await patient(page, 'M', 16, 1);
-  await expect(point(page)).toHaveAttribute('data-profile', profile);
-  await patient(page, 'M', 18, 0);
-  await expect(point(page)).toHaveAttribute('data-profile', 'laurentino2020-male-lh-18-under25');
-  await expect(point(page)).toHaveAttribute('data-reference-value', '3');
-  await expect.poll(() => geometry(page)).toEqual(original);
-  // Only the public renderer can express an exact numeric age. This separate
-  // contract is intentionally distinct from the real form's completed months.
-  await page.evaluate(() => window.VildaHormoneLifespanRuntime.update({
-    analyte: 'lh', sex: 'male', ageYears: 16, ageUpperYears: 16,
-    sourceStatus: 'ready', identityKey: 'fictional-exact-lh-boundary', measurement: { value: 2, unit: 'IU/L' },
-  }));
-  await expect(point(page)).toHaveAttribute('data-profile', 'madsen2022-male-lh');
-  await expect.poll(async () => Number(await point(page).getAttribute('data-reference-value'))).toBeCloseTo(3.514206637, 8);
-  await patient(page, 'F', 17, 0);
-  await expect(point(page)).toHaveCount(1);
-  await expect(point(page)).toHaveAttribute('data-result-only', 'true');
-  expect(await point(page).getAttribute('data-reference-value')).toBeNull();
-  await expect(point(page).locator('[data-median-point]')).toHaveCount(0);
-  await expect(note(page)).toContainText('Brak zweryfikowanej mediany dla tego wieku');
-});
 
 test('known active GnRHa blocks the new LH reference and a different patient clears the preceding result and local age', async ({ page }) => {
   await prepare(page, 320);

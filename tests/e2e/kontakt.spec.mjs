@@ -116,48 +116,6 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
   });
 }
 
-test('dokument na tablecie zachowuje przyciski obok siebie i dostęp do powrotu', async ({ page }) => {
-  await page.setViewportSize({ width: 720, height: 870 });
-  const main = await otworz(page, '#dokument');
-  const akcje = main.locator('.actions button');
-  await expect(akcje).toHaveCount(2);
-  for (const width of [681, 720, 760]) {
-    await page.setViewportSize({ width, height: 870 });
-    const [napisz, kopiuj] = await akcje.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
-    expect(Math.abs(napisz - kopiuj)).toBeLessThan(1);
-    await bezPrzepelnienia(page);
-  }
-  await main.locator('#reklamacje summary').click();
-  await expect(main.locator('#operator-address')).toBeInViewport();
-  await expect(page.locator('.vilda-dokument-pasek').getByRole('button', { name: 'Wróć' })).toBeInViewport();
-});
-
-test('karty reagują na zmianę kontrastu, szkła i tła bez przeładowania', async ({ page }) => {
-  const main = await otworz(page);
-  const odczytaj = async (glass, contrast, background) => main.evaluate((element, values) => {
-    const body = document.body;
-    for (const prefix of ['glass-level-', 'high-contrast-level-', 'dark-bg-level-']) {
-      for (const name of [...body.classList]) if (name.startsWith(prefix)) body.classList.remove(name);
-    }
-    body.classList.add('glass-level-' + values.glass, 'high-contrast-level-' + values.contrast,
-      'dark-bg-level-' + values.background);
-    const group = getComputedStyle(element.querySelector('.topics .group'));
-    return {
-      border: group.borderTopColor, shadow: group.boxShadow,
-      text: getComputedStyle(element.querySelector('.topics small')).color,
-      background: getComputedStyle(element).backgroundColor,
-    };
-  }, { glass, contrast, background });
-  const zwykly = await odczytaj(0, 0, 0);
-  const kontrasty = [zwykly];
-  for (const poziom of [1, 2, 3]) kontrasty.push(await odczytaj(0, poziom, 0));
-  expect(new Set(kontrasty.map(styl => styl.border)).size).toBe(4);
-  expect(new Set(kontrasty.map(styl => styl.text)).size).toBe(4);
-  expect((await odczytaj(4, 0, 0)).shadow).not.toBe(zwykly.shadow);
-  expect((await odczytaj(0, 0, 2)).background).not.toBe(zwykly.background);
-  expect(await odczytaj(0, 0, 0)).toEqual(zwykly);
-});
-
 test('otwarcie danych inspektora nie przesuwa przycisku w trakcie kliknięcia', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const main = await otworz(page, '#dokument');

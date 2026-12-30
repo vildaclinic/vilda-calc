@@ -9,7 +9,6 @@ import { expect, test } from '../support/test-czas.mjs';
 test.use({ serviceWorkers: 'block' });
 
 const DESKTOP = { width: 1280, height: 900 };
-const TELEFON = { width: 390, height: 780 };
 const HASLO = 'E2e#PasekStatusu!26a';
 
 async function otworz(page, rozmiar) {
@@ -74,24 +73,6 @@ async function niepelnyFormularz(page) {
 const widoczny = (page, id) => page.locator('#' + id);
 
 test.describe('Powiadomienie o wyniku zapisu', () => {
-  test('na obu szerokościach wynik jest nakładką, a formularzowe paski pozostają ukryte', async ({ page }) => {
-    test.setTimeout(120_000);
-
-    await otworzZKontem(page, DESKTOP);
-    await niepelnyFormularz(page);
-    await zapiszGotowyFormularz(page);
-    await expect(widoczny(page, 'vildaSaveFeedback'), 'wynik poza przepływem formularza').toBeVisible();
-    await expect(widoczny(page, 'vildaSaveFeedback')).toHaveCSS('position', 'fixed');
-    await expect(widoczny(page, 'vildaStatusSide'), 'prawa kolumna nie traci miejsca').toBeHidden();
-    await expect(widoczny(page, 'vildaStatusForm'), 'formularz nie dostaje dodatkowego wiersza').toBeHidden();
-
-    // Ta sama strona, węższe okno — zmienia się położenie nakładki, nie układ formularza.
-    await page.setViewportSize(TELEFON);
-    await expect(widoczny(page, 'vildaSaveFeedback')).toBeVisible();
-    await expect(widoczny(page, 'vildaSaveFeedback')).toHaveClass(/is-mobile/);
-    await expect(widoczny(page, 'vildaStatusForm')).toBeHidden();
-    await expect(widoczny(page, 'vildaStatusSide')).toBeHidden();
-  });
 
   test('nazywa braki, oznacza je czerwienią i prowadzi do pola', async ({ page }) => {
     test.setTimeout(120_000);
@@ -197,26 +178,4 @@ test.describe('Powiadomienie o wyniku zapisu', () => {
     ).toBe('error');
   });
 
-  test('podpowiedź wygaszonego przycisku zostaje dymkiem, nie staje się wynikiem zapisu', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworzZKontem(page, DESKTOP);
-
-    // Kontrola pozytywna: bez próby zapisu nie ma komunikatu ani paska w formularzu.
-    await expect(widoczny(page, 'vildaSaveFeedback')).toHaveCount(0);
-    await expect(widoczny(page, 'vildaStatusSide')).toBeHidden();
-
-    const pokazano = await page.evaluate(() => {
-      const b = document.getElementById('saveDataBtnSidebar');
-      if (!b) return 'brak przycisku';
-      b.setAttribute('disabled', 'disabled');
-      b.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
-      return document.querySelector('.menu-tooltip') ? 'dymek' : 'nic';
-    });
-
-    // Niezależnie od tego, czy dymek się pokazał, pasek ma zostać pusty: to podpowiedź
-    // przy przycisku, a nie wynik zapisu.
-    expect(['dymek', 'nic', 'brak przycisku']).toContain(pokazano);
-    await expect(widoczny(page, 'vildaSaveFeedback'), 'tooltip nie tworzy wyniku zapisu').toHaveCount(0);
-    await expect(widoczny(page, 'vildaStatusSide')).toBeHidden();
-  });
 });

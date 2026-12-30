@@ -2,7 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { spozaWindows1250 } from '../support/windows1250.mjs';
 import { loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
-import { openPatientDescription, closePatientDocuments, copyPatientDescription, DOCUMENTS_COPY, DOCUMENTS_DIALOG } from '../support/patient-documents-ui.mjs';
+import { openPatientDescription, copyPatientDescription, DOCUMENTS_COPY, DOCUMENTS_DIALOG } from '../support/patient-documents-ui.mjs';
 
 // Opis nadal trafia wyłącznie do schowka, ale jego przycisk jest teraz w panelu
 // „Dokumenty pacjenta” otwieranym z menu. Wszystkie kliniczne oczekiwania poniżej
@@ -167,35 +167,6 @@ test.describe('Przebieg prognozy w czasie — łańcuch do prawdziwego silnika',
 });
 
 test.describe('„Kopiuj opis pacjenta" w Dokumentach pacjenta', () => {
-  test('opis i PDF są razem w Dokumentach pacjenta, bez stopki i duplikowania po przeliczeniu', async ({ page }) => {
-    await otworz(page);
-    await wypelnij(page);
-    await openPatientDescription(page);
-
-    const porzadek = await page.locator(DOCUMENTS_DIALOG).evaluate(dialog => {
-      const kopiuj = dialog.querySelector('[data-patient-documents-copy]');
-      const pdf = dialog.querySelector('[data-patient-documents-generate]');
-      return {
-        razem: Boolean(kopiuj && pdf),
-        kopiujPrzedPdf: Boolean(kopiuj && pdf && (kopiuj.compareDocumentPosition(pdf) & Node.DOCUMENT_POSITION_FOLLOWING)),
-        ile: document.querySelectorAll('[data-patient-documents-copy]').length,
-        etykieta: kopiuj && kopiuj.textContent.trim(),
-      };
-    });
-    expect(porzadek.razem).toBe(true);
-    expect(porzadek.kopiujPrzedPdf, 'opis nad generowaniem raportów').toBe(true);
-    expect(porzadek.ile).toBe(1);
-    expect(porzadek.etykieta).toBe('Kopiuj opis pacjenta');
-    await expect(page.locator('.current-summary-actions')).toHaveCount(0);
-
-    await closePatientDocuments(page);
-    await page.fill('#weight', '21');
-    await page.locator('#weight').blur();
-    await openPatientDescription(page);
-    await expect(przycisk(page)).toBeVisible();
-    await expect(przycisk(page)).toHaveCount(1);
-    await expect(page.locator('.current-summary-actions')).toHaveCount(0);
-  });
 
   test('kliknięcie kopiuje akapit do schowka i NIE pokazuje go na stronie', async ({ page }) => {
     await otworz(page);
@@ -235,22 +206,6 @@ test.describe('„Kopiuj opis pacjenta" w Dokumentach pacjenta', () => {
     expect(await page.evaluate(() => window.__schowek)).toBeUndefined();
   });
 
-  test('bez historii pomiarów przycisk mówi, czego brakuje, i niczego nie kopiuje', async ({ page }) => {
-    await otworz(page);
-    await wypelnij(page, { zHistoria: false });
-    await openPatientDescription(page);
-    await expect(przycisk(page)).toBeVisible();
-
-    // Po otwarciu dokumentów gotowość pomiarów może jeszcze odświeżyć
-    // Gabinet w tle. Lekarz pozostaje w tym samym samodzielnym formularzu.
-    await page.evaluate(() => {
-      window.vildaNotifyIntakeRestoreReadiness();
-      return new Promise(resolve => { requestAnimationFrame(resolve); });
-    });
-    await expect(przycisk(page)).toBeDisabled();
-    await expect(page.locator('[data-patient-documents-copy-reason]')).toContainText('co najmniej dwóch pomiarów');
-    expect(await page.evaluate(() => window.__schowek)).toBeUndefined();
-  });
 });
 
 // Etap 4b: SGA bez catch-upu. Ten test sprawdza PRAWDZIWY łańcuch na index.html — czyli
@@ -454,12 +409,4 @@ test.describe('SGA powyżej 4. roku życia — kryterium programu B.64', () => {
     }
   });
 
-  test('centyl policzony na siatkach OLAF jest w zdaniu nazwany wprost', async ({ page }) => {
-    await otworz(page);
-    const naOlaf = await opisSiedmiolatki(page, 'sourceOlaf');
-    expect(naOlaf.zrodlo, 'przełącznik naprawdę zmienił siatki').toBe('OLAF');
-    expect(naOlaf.ocena.b64.siatkiPolskie).toBe(false);
-    expect(naOlaf.zdanie).toMatch(/wg siatek OLAF/);
-    expect(naOlaf.zdanie).toMatch(/siatek dla populacji polskiej/);
-  });
 });

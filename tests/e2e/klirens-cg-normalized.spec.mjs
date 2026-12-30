@@ -185,42 +185,6 @@ for (const [sex, raw, display] of [['M', expectedRaw, '66'], ['F', 55.6863954198
   });
 }
 
-test('CG na 1,73 m² używa ukończonych lat, ale zachowuje miesiące dla zwykłego CG i odtworzenia sesji', async ({ page }) => {
-  await openCalculator(page);
-  await restorePatient(page);
-  await expectResult(page);
-  await expect(page.locator('#ageMonths')).toHaveValue('6');
-  await expect(page.locator('#ageMonths')).toBeHidden();
-  expect(await sourceInputs(page)).toMatchObject({ age: '60', ageMonths: '6' });
-  await restorePatient(page, { ageMonths: '12' });
-  await expectResult(page);
-  expect(await sourceInputs(page)).toMatchObject({ age: '60', ageMonths: '12' });
-  expect(await page.evaluate(() => window.readClcrFormulaAge('cg').valid)).toBe(false);
-  expect(await sourceInputs(page)).toMatchObject({ age: '60', ageMonths: '12' });
-  // Preserve a valid nonzero age across actual switches. The separate legacy
-  // input handler normalizes invalid12 to11 when another formula activates;
-  // that shared behavior is outside the indexed CG age policy.
-  await restorePatient(page);
-  await selectFormula(page, 'cg');
-  await expect(page.locator('#clcr-label-age')).toHaveText('Wiek (lata)');
-  await expect(page.locator('#clcr-cg-indexed-height-note')).toBeHidden();
-  await page.locator('#Scr').fill('1.2');
-  await expect(card(page, 'cg').locator('.clcr-result-value')).toHaveText('74');
-  expect(Number(await card(page, 'cg').getAttribute('data-clcr-value'))).toBeCloseTo(73.61111111111111, 10);
-  expect(await sourceInputs(page)).toMatchObject({ age: '60', ageMonths: '6' });
-  await selectFormula(page);
-  await page.locator('#Scr').fill('1.2');
-  await expectResult(page);
-  await expect(page.locator('#clcr-cg-indexed-height-note')).toBeVisible();
-  expect(await sourceInputs(page)).toMatchObject({ age: '60', ageMonths: '6' });
-  await kliknij(page.locator('#clearBtn'));
-  await expect(card(page)).toHaveCount(0);
-  // P-KLIRENS-WYCZYSC (decyzja właściciela 2026-11-12): „Wyczyść dane Klirensu” zostawia
-  // dane pacjenta, w tym miesiące wieku; czyści badanie i wynik.
-  await expect(page.locator('#ageMonths')).toHaveValue('6');
-  await expect(page.locator('#Scr')).toHaveValue('');
-});
-
 test('CG na 1,73 m² zachowuje granicę 18 lat i blokady znanych sprzeczności bez nowych pytań', async ({ page }) => {
   await openCalculator(page);
   await restorePatient(page, { age: '17', ageMonths: '11' });

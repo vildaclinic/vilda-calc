@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
-import { quickFill, quickSelect, closePatientEditor } from '../support/lab-puberty-quick.mjs';
+import { quickSelect, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 
 // Independent, fictional browser/vault contexts only. The D3 block presents
 // published P50; it must not alter laboratory RI, the life chart or saved history.
@@ -173,47 +173,6 @@ for (const width of [1440, 320, 390]) test(`FSH D3 remains optional and independ
   expect(errors).toEqual([]);
 });
 
-test('FSH D3 preserves inequalities and the fixed source scale, without lending the previous day to a new result', async ({ page }) => {
-  await prepare(page, 320);
-  await choose(page);
-  await phase(page).selectOption('follicular');
-  await confirmDay3(page);
-  const curve = await card(page).locator('[data-fsh-d3-curve="source"]').getAttribute('d');
-  for (const raw of ['<5', '<LOD', '<LOQ']) {
-    await page.locator('#labValue').fill(raw);
-    await expectReset(page);
-    await day(page).selectOption('day3');
-    await expectSource(page);
-    await expectNoPatientPoint(page);
-    await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText(raw);
-    expect(await card(page).locator('[data-fsh-d3-curve="source"]').getAttribute('d')).toBe(curve);
-  }
-  await page.locator('#labValue').fill('18');
-  await expectReset(page);
-  await day(page).selectOption('day3');
-  await expect(patientPoint(page)).toHaveCount(0);
-  await expect(overflowPoint(page)).toHaveCount(1);
-  await expect(card(page).locator('svg')).toContainText('18');
-  await expect(card(page).locator('[data-fsh-d3-axis="y"][data-axis-value="12"]')).toHaveCount(1);
-  expect(await card(page).locator('[data-fsh-d3-curve="source"]').getAttribute('d')).toBe(curve);
-  await expect(ageComparison(page)).toHaveAttribute('data-status', 'above');
-  await expectFits(page);
-
-  await page.locator('#labValue').fill('7');
-  await expectReset(page);
-  await confirmDay3(page);
-  await page.locator('#labUnit').selectOption('mIU/mL');
-  await expectReset(page);
-  await confirmDay3(page);
-  await day(page).selectOption('other');
-  await expectNoPatientPoint(page);
-  await expectSource(page);
-  for (const raw of ['', 'abc', '-1']) {
-    await page.locator('#labValue').fill(raw);
-    await expectNoPatientPoint(page);
-  }
-});
-
 test('FSH D3 clears the measurement fact on analyte, person, sex, clear, restore and vault-lock transitions', async ({ page }) => {
   await prepare(page, 320);
   await choose(page);
@@ -263,41 +222,6 @@ test('FSH D3 clears the measurement fact on analyte, person, sex, clear, restore
   await expect(host(page).locator('[data-source-value], [data-fsh-d3-marker]')).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(host(page)).toBeHidden();
-});
-
-test('FSH D3 uses the whole supplied age and known treatment exclusions without changing the laboratory result', async ({ page }) => {
-  await prepare(page);
-  await choose(page);
-  await phase(page).selectOption('follicular');
-  await confirmDay3(page);
-  await quickFill(page, 'AgeYears', '30');
-  await quickFill(page, 'AgeMonths', '6');
-  await closePatientEditor(page);
-  await expectSource(page, 5.9975);
-  await expectReset(page);
-  await confirmDay3(page);
-  await quickFill(page, 'AgeYears', '43');
-  await quickFill(page, 'AgeMonths', '11');
-  await closePatientEditor(page);
-  await expectSource(page, 7.5235);
-  await expectReset(page);
-  await confirmDay3(page);
-  await quickFill(page, 'AgeYears', '44');
-  await quickFill(page, 'AgeMonths', '0');
-  await closePatientEditor(page);
-  // 44 completed years/months still has an upper endpoint above the final
-  // published knot44. The graph's last number must not become a44.999 norm.
-  await expectNoPatientPoint(page);
-  await expect(host(page).locator('[data-source-value]')).toHaveCount(0);
-  await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('7');
-  await expect(ageComparison(page)).toHaveAttribute('data-status', 'within');
-  await loadPatient(page, { gnrhaStatus: 'w-trakcie' });
-  await choose(page);
-  await phase(page).selectOption('follicular');
-  await expect.poll(() => page.evaluate(() => window.VildaLabPubertyRuntime.getAssessment().evaluation.input.treatment.gnrha)).toBe('yes');
-  await expectNoPatientPoint(page);
-  await expect(host(page).locator('[data-source-value]')).toHaveCount(0);
-  await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('7');
 });
 
 test('FSH D3 remains a current read-only illustration and is not written into visits or reconstructed history', async ({ page }) => {

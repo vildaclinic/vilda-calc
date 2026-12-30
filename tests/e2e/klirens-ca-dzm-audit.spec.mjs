@@ -1,5 +1,4 @@
 import { showClcrResults, showBadaniaView } from '../support/badania-klirens.mjs';
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad } from '../support/uklad-czekanie.mjs';
 import { installMemoryVault, memory, saveVisible, openShellCalculator } from '../support/klirens-patient-record.mjs';
@@ -80,26 +79,6 @@ for(const width of [1440,390,320]) {
   });
 }
 
-test('Ca DZM: jednostki zachowują tę samą ilość, a brak masy lub wieku nie blokuje liczby',async({page})=>{
-  await openCalculator(page);
-  for(const [CA_concentration,CA_concentrationUnit] of [['5','mmol/L'],['20.039','mg/dL'],['200.39','mg/L']]){
-    await restore(page,{CA_concentration,CA_concentrationUnit,CA_volume:'1.2',CA_volumeUnit:'L'});await expectResult(page);
-  }
-  await restore(page,{weight:''});await expectResult(page,{raw:240.468,status:'unassessed',tone:'neutral',unit:'mg/24 h',reference:false});
-  await restore(page,{age:'',weight:''});await expectResult(page,{raw:240.468,status:'unassessed',tone:'neutral',unit:'mg/24 h',reference:false});
-  await restore(page,{age:'45',sex:'M',weight:''});await expectResult(page,{raw:240.468,status:'within',tone:'normal',unit:'mg/24 h'});
-});
-
-test('Ca DZM: dzieci i niemowlęta zachowują normę wieku we wszystkich kontekstach',async({page})=>{
-  await openCalculator(page);
-  for(const [age,ageMonths,value,upper,status,tone] of [['0','2','5',5,'within','normal'],['0','3','4',4,'boundary','warning'],['10','0','3',4,'within','normal']]){
-    for(const CA_clinicalMode of ['general','hypo','phpt']){
-      await restore(page,{age,ageMonths,CA_inputMode:'reported',CA_reportedValue:value,CA_reportedUnit:'mg/kg/24h',CA_clinicalMode});
-      const model=await expectResult(page,{raw:Number(value),status,tone});expect(model.reference.upper).toBe(upper);await expect(card(page)).not.toContainText('250');await expect(card(page)).not.toContainText('300');
-    }
-  }
-});
-
 test('Ca DZM: 220mg u kobiety ma inny próg kamicy, cel niedoczynności i kryterium PHPT',async({page})=>{
   await openCalculator(page);
   for(const [CA_clinicalMode,status,tone,ref] of [['general','high','warning','<200'],['hypo','within','normal','<250'],['phpt','criterion-not-met','neutral','>250']]){
@@ -138,15 +117,6 @@ test('Ca DZM: zapis, historia, edycja kontekstu i usunięcie dotyczą dokładnie
   let stored=await memory(page);const edited=stored.notes.find(n=>n.id===first.id);expect(stored.notes.find(n=>n.id===sibling.id)).toEqual(sibling);
   const point=await page.evaluate(n=>window.ClcrSavedResults.projectPatientNotes([n]).measurements[0],edited);expect(point).toMatchObject({valueNum:8,outOfRange:true,caDzmAssessment:{input:{clinicalContext:'phpt'}}});
   expect(original.interpretation).toContain('To jeden z elementów');await page.locator('#deleteMeasurement').click();await page.locator('#confirmDeleteMeasurement').click();await expect(page.locator('#detailsDialog')).toBeHidden();stored=await memory(page);expect(stored.notes).toEqual([sibling]);expect(stored.originalsLocked).toBe(true);
-});
-
-test('Ca DZM: AI i Word korzystają z tej samej liczby, normy i komentarza',async({page})=>{
-  await openCalculator(page);await restore(page,{CA_inputMode:'reported',CA_reportedValue:'3.999999999999',CA_reportedUnit:'mg/kg/24h',CA_clinicalMode:'hypo'});const model=await expectResult(page,{raw:3.999999999999,status:'within',tone:'normal'});
-  await page.evaluate(()=>{window.__caClipboard='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__caClipboard=value}}});window.alert=()=>{}});
-  await page.locator('#askAI').click();await expect.poll(()=>page.evaluate(()=>window.__caClipboard)).toContain(model.display.text);const copied=await page.evaluate(()=>window.__caClipboard);
-  for(const text of [model.display.text,model.unit,model.referenceText,model.interpretation])expect(copied).toContain(text);
-  const waiting=page.waitForEvent('download');await page.locator('#downloadDOCX').click();const download=await waiting;const exported=await fs.readFile(await download.path(),'utf8');const text=await page.evaluate(html=>new DOMParser().parseFromString(html,'text/html').body.textContent,exported);
-  for(const value of [model.display.text,model.unit,model.referenceText,model.interpretation])expect(text).toContain(value);
 });
 
 

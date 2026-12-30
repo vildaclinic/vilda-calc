@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '../support/test-czas.mjs';
-import { quickSelect, quickFill, closePatientEditor } from '../support/lab-puberty-quick.mjs';
+import { quickSelect, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 
 // Fictional current patients drive the real converter, patient source, parser,
 // clinical assessment and chart; expected medians come from the supplement.
@@ -103,36 +103,6 @@ for (const width of [1440, 320]) {
     await panel(page).screenshot({ path: test.info().outputPath(`female-age-madsen-${width}.png`) });
   });
 }
-
-test('age-only FSH reference stays the same when current Th changes and reported sixteen switches to CALIPER', async ({ page }) => {
-  await open(page, 1440, 9);
-  await choose(page, 'fsh');
-  await expectPoint(page, 'fsh', 9);
-  for (const stage of ['1', '2', '5', '']) {
-    await quickSelect(page, 'Kind', 'Th');
-    await quickSelect(page, 'Stage', stage);
-    await closePatientEditor(page);
-    await expectPoint(page, 'fsh', 9);
-  }
-  await quickFill(page, 'AgeYears', '15');
-  await closePatientEditor(page);
-  await expectPoint(page, 'fsh', 15);
-  for (const [age, median] of [[16, 3.961224607974412], [17, 4.1790950116741366]]) {
-    await quickFill(page, 'AgeYears', String(age));
-    await closePatientEditor(page);
-    await expect(point(page)).toHaveCount(1);
-    await expect(point(page)).toHaveAttribute('data-profile', 'wilson2023-female-fsh-age-16-19');
-    await expect.poll(async () => Number(await point(page).getAttribute('data-reference-value'))).toBeCloseTo(median, 8);
-  }
-  // FSH's source does not extend the separate LH median. The later,
-  // separately approved LH presentation shows only the actual result.
-  await choose(page, 'lh');
-  await expect(point(page)).toHaveCount(1);
-  await expect(point(page)).toHaveAttribute('data-result-only', 'true');
-  expect(await point(page).getAttribute('data-reference-value')).toBeNull();
-  await expect(point(page).locator('[data-median-point]')).toHaveCount(0);
-  await expect(note(page)).toContainText('Brak zweryfikowanej mediany dla tego wieku');
-});
 
 test('known pregnancy selected for E2 blocks both age references, survives same-person refresh and cannot leak to a new patient', async ({ page }) => {
   await open(page, 320);

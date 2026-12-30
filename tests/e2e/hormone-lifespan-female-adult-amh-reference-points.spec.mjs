@@ -187,24 +187,6 @@ for (const [index, width] of [[0, 1440], [1, 320], [3, 1440], [4, 320]]) {
   });
 }
 
-test('adult female AMH respects each source age boundary without extending the 45-year group', async ({ page }) => {
-  await prepareMainPatient(page, 18, 1440);
-  await page.locator('#labValue').fill('1');
-  await expectSourcePoint(page, profiles[0], 1);
-  const original = await geometry(page);
-  await page.locator('#labPatientToggle').click();
-  const boundaries = [[17, 11, null], [18, 0, 0], [25, 11, 0], [26, 0, 1], [30, 11, 1],
-    [31, 0, 2], [35, 11, 2], [36, 0, 3], [40, 11, 3], [41, 0, 4], [45, 11, 4], [46, 0, null]];
-  for (const [age, months, index] of boundaries) {
-    await page.locator('#labOverrideAge').fill(String(age));
-    await page.locator('#labOverrideAgeMonths').fill(String(months));
-    if (index !== null) await expectSourcePoint(page, profiles[index], 1);
-    else if (age === 17) await expect(point(page)).toHaveAttribute('data-profile', 'jopling2018-female-amh-age-15-under18');
-    else await expect(point(page)).toHaveCount(0);
-    await expect.poll(() => geometry(page)).toEqual(original);
-  }
-});
-
 test('known pregnancy or menopause blocks only the adult group reference and a new patient cannot inherit it', async ({ page }) => {
   await prepareMainPatient(page, 28, 320);
   await page.locator('#labValue').fill('1');

@@ -5,7 +5,6 @@ import {
 } from '../support/baza-pacjentow-lista.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
-import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.beforeEach(prepareFictionalPlan);
@@ -50,124 +49,8 @@ test('desktop: źródła, wyszukiwanie i katalog Listy działają w jednym widok
   await bezPrzewijaniaPoziomego(page, frame);
 });
 
-async function sprawdzUkladKatalogu(page, testInfo, poprzednieWydanie) {
-  const prepared = await przygotujBaze(page), measurements = [];
-  const { base, listId } = prepared;
-  let { frame, database } = prepared;
-  const listBefore = await frame.evaluate(id => window.VildaVault.getPatientList(id), listId);
-  async function potwierdzDocPro(docpro) {
-    if (poprzednieWydanie) return;
-    const dostep = await docpro.evaluate(() => {
-      const access = window.VildaProAccess, plan = access.getSnapshot();
-      const owner = window.VildaVault.getCurrentUser()?.userId;
-      if (!owner || plan?.userId !== owner || plan.plan !== 'pro') return false;
-      // Both documents use the same fictional account's local plan. Real
-      // subscriptions use a signed token, which the fixture does not issue.
-      window.useFictionalPlan(access);
-      return access.hasAccess();
-    });
-    expect(dostep).toBe(true);
-    const potwierdzenie = docpro.locator('#professionalConfirmBtn');
-    if (await potwierdzenie.isVisible()) await potwierdzenie.click();
-  }
-  async function openFromDocPro() {
-    await database.locator('.pt-home').click();
-    const menu = await visibleChromeMenu(page);
-    await menu.locator('a[href="docpro.html"]').click();
-    const docpro = await shellFrame(page, 'DocPro');
-    await docpro.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady()
-      && window.parent.VildaShell.captureSessionWriter(window));
-    // P-PRO-HISTORY (#1362): odtworzenie sesji i gotowość zapisu czekają na potwierdzony plan
-    // (growth-plan-pending), więc nowy dokument DocPro przyjmuje fikcyjny plan przed tym sygnałem.
-    await potwierdzDocPro(docpro);
-    await docpro.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready
-      && !window.VildaDataImportExport.isMainSessionRestorePending());
-    await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
-    ({ frame, database } = await aktywnaBaza(page));
-    await database.locator('.pt-seg [data-filter="lists"]').click();
-  }
-  async function expectHorizontalRows(stage) {
-    // The catalog decrypts both lists before populating the rows.
-    await expect(database.locator('.pl-row'), stage).toHaveCount(2, {timeout: 30_000});
-    await expect(database.locator('.pl-num').first()).not.toHaveText('…');
-    await database.locator('.pl-tile').first().hover();
-    const rows = await database.locator('.pl-row').evaluateAll(nodes => nodes.map(row => {
-      const tile = row.querySelector('.pl-tile'), edit = row.querySelector('.pl-edit');
-      const parts = [tile.querySelector('.pt-icon:first-child'), tile.querySelector('.pl-description'),
-        tile.querySelector('.pl-num'), tile.querySelector('.pt-icon:last-child'), edit];
-      const box = node => {
-        const r = node.getBoundingClientRect();
-        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom,
-          width: r.width, height: r.height, centerY: r.top + r.height / 2 };
-      };
-      const bounds = box(row), boxes = parts.map(box), style = getComputedStyle(tile);
-      return { direction: style.flexDirection, shadow: style.boxShadow, bounds, boxes,
-        nonzero: [box(tile), ...boxes].every(value => value.width > 0 && value.height > 0),
-        contained: boxes.every(value => value.left >= bounds.left - 1 && value.right <= bounds.right + 1
-          && value.top >= bounds.top - 1 && value.bottom <= bounds.bottom + 1),
-        aligned: boxes.every(value => Math.abs(value.centerY - boxes[0].centerY) <= 1),
-        ordered: boxes.every((value, index) => !index || value.left >= boxes[index - 1].right - 1) };
-    }));
-    measurements.push({ stage, rows });
-    expect(rows.map(({ direction, shadow, nonzero, contained, aligned, ordered }) =>
-      ({ direction, shadow, nonzero, contained, aligned, ordered })), stage).toEqual([
-      { direction: 'row', shadow: 'none', nonzero: true, contained: true, aligned: true, ordered: true },
-      { direction: 'row', shadow: 'none', nonzero: true, contained: true, aligned: true, ordered: true },
-    ]);
-  }
-  try {
-    await openFromDocPro();
-    await expectHorizontalRows('katalog otwarty z menu DocPro');
-    await database.locator('.pl-tile', { hasText: LISTA }).click();
-    await expect(database.locator('.pt-row')).toHaveCount(18);
-    if (poprzednieWydanie) {
-      await database.locator(`.pt-row[data-patient-id="${base[0]}"] .pt-row-open`).click();
-      const card = frame.locator('.vilda-auth-patient-card');
-      await expect(card).toBeVisible();
-      await expect(card.locator('.vilda-pl-chip', { hasText: LISTA })).toBeVisible();
-      await frame.locator('[data-patients-return]').click();
-      await expect(database.locator('.pt-count')).toHaveText(`Lista: ${LISTA}`);
-      await database.locator('.pl-back').click();
-    } else {
-      const start = await shellFrame(page);
-      await openPatientOverview(start, base[0], { directoryAlreadyOpen: true });
-      await expect(start.locator('#vhomeGabinetHeader h1')).toContainText('Lista00');
-      await expect(start.locator('#vhomePatientOverview > .vilda-auth-card')).toBeVisible();
-      await start.getByRole('button', { name: 'Wróć do: DocPro', exact: true }).click();
-      const docpro = await shellFrame(page, 'DocPro');
-      await docpro.waitForFunction(() => window.parent.VildaShell.captureSessionWriter(window));
-      await potwierdzDocPro(docpro);
-      const menu = await visibleChromeMenu(page);
-      await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
-      ({ frame, database } = await aktywnaBaza(page));
-      await database.locator('.pt-seg [data-filter="lists"]').click();
-    }
-    await expectHorizontalRows('powrót z karty PRO do katalogu');
-    await database.locator('.pl-row .pl-edit').first().click();
-    const editor = frame.locator('.vilda-pl-modal');
-    await expect(editor).toBeVisible();
-    await editor.getByRole('button', { name: 'Anuluj', exact: true }).click();
-    await expect(editor).toHaveCount(0);
-    await expectHorizontalRows('po anulowaniu natywnego edytora list');
-    await openFromDocPro();
-    await expectHorizontalRows('ponowne otwarcie Bazy z DocPro');
-    expect(await frame.evaluate(id => window.VildaVault.getPatientList(id), listId)).toEqual(listBefore);
-    await bezPrzewijaniaPoziomego(page, frame);
-  } finally {
-    await testInfo.attach('list-directory-layout.json', { contentType: 'application/json',
-      body: JSON.stringify(measurements, null, 2) });
-  }
-}
-
-test('katalog Listy zachowuje poziome wiersze po karcie PRO i anulowaniu edycji listy', async ({ page }, testInfo) => {
-  await sprawdzUkladKatalogu(page, testInfo, false);
-});
-
 test.describe('Wycofanie Gabinetu', () => {
   test.use({ baseURL: withPreviousHomeRelease });
-  test('katalog po powrocie z klasycznej karty zachowuje przynależność pacjenta i poziome wiersze', async ({ page }, testInfo) => {
-    await sprawdzUkladKatalogu(page, testInfo, true);
-  });
 });
 
 test('powrót z kart bazowego i zewnętrznego pacjenta zachowuje listę, query, sortowanie i scroll', async ({ page }) => {

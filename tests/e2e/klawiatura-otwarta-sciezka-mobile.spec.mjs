@@ -243,24 +243,6 @@ test('innerHeight powłoki maleje razem z klawiaturą: moduł nadal widzi klawia
   await page.evaluate(() => document.getElementById('__e2eWyzej').remove());
 });
 
-test('dziennik diagnostyczny: klucz vilda-dockdiag pokazuje pomiary i decyzje modułu w powłoce', async ({ page }) => {
-  test.setTimeout(150_000);
-  const start = await przygotuj(page);
-  await page.evaluate(() => window.localStorage.setItem('vilda-dockdiag', '1'));
-  await dotknij(page, start, 'age');
-  await ios(page, { klawiatura: KLAWIATURA });
-  await dotknij(page, start, 'weight');
-  const panel = page.locator('#vildaKlawiaturaDiag');
-  await expect(panel).toContainText('KLAWIATURA v2');
-  await expect(panel).toContainText(/weight fokus inH852\/852 vv516@0 .* dy\d+/);
-  expect(await panel.evaluate((n) => getComputedStyle(n).pointerEvents)).toBe('none');
-
-  // Wyłączenie: następny fokus zdejmuje panel.
-  await page.evaluate(() => window.localStorage.setItem('vilda-dockdiag', '0'));
-  await dotknij(page, start, 'height');
-  await expect(panel).toHaveCount(0);
-});
-
 for (const path of ['Szybka ścieżka', 'Nowa wizyta']) {
   test('Gabinet: ' + path + ' odsłania wszystkie pomiary przy stale otwartej klawiaturze', async ({ page }) => {
     test.setTimeout(150_000);

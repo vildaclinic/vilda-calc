@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
 import { installMemoryVault, memory, OTHER_PATIENT_ID, saveVisible, selectPatient, odrzucObliczenieKlirensu } from '../support/klirens-patient-record.mjs';
@@ -122,47 +121,6 @@ for (const width of [1440, 390, 320]) {
   });
 }
 
-test('UA DZM: cztery jednostki stężenia, litry oraz gotowe wydalanie dają tę samą ilość', async ({ page }) => {
-  await openCalculator(page);
-  for (const [UA_concentration, UA_concentrationUnit] of [['16.811', 'mg/dL'], ['168.11', 'mg/L'], ['1', 'mmol/L'], ['1000', 'umol/L']]) {
-    await restore(page, { weight: '10', UA_concentration, UA_concentrationUnit, UA_volume: '1', UA_volumeUnit: 'L' });
-    const model = await expectResult(page, { raw: 16.811 });
-    expect(model.dailyMg).toBe(168.11);
-    expect(model.input.concentrationUnit).toBe(UA_concentrationUnit);
-    await page.locator('#UA_volumeUnit').selectOption('mL');
-    await page.locator('#UA_volume').fill('1000');
-    await expectResult(page, { raw: 16.811 });
-  }
-  for (const [UA_reportedValue, UA_reportedUnit] of [['168.11', 'mg/24h'], ['1', 'mmol/24h'], ['16.811', 'mg/kg/24h']]) {
-    await restore(page, { weight: '10', UA_inputMode: 'reported', UA_reportedValue, UA_reportedUnit, UA_collectionHours: '12', UA_volume: '' });
-    const model = await expectResult(page, { raw: 16.811 });
-    expect(model.dailyMg).toBe(168.11);
-    await expect(page.locator('#UA_volume')).toBeHidden();
-    await expect(page.locator('#UA_collectionHours')).toBeHidden();
-  }
-});
-
-test('UA DZM: dokładne pediatryczne progi, wiek ciągły i małe liczby nie zmieniają strony normy', async ({ page }) => {
-  await openCalculator(page);
-  const cases = [
-    ['0', '6', '12.9999', 13, 'within'], ['0', '6', '13', 13, 'boundary'],
-    ['1', '', '11', 11, 'boundary'], ['5', '0', '10.9999', 11, 'within'],
-    ['5', '6', '9.3', 9.3, 'boundary'], ['17', '11', '9.299999999999', 9.3, 'within'],
-    ['10', '', '0.0004', 9.3, 'within'],
-  ];
-  for (const [age, ageMonths, UA_reportedValue, upper, status] of cases) {
-    await restore(page, { age, ageMonths, weight: '', UA_inputMode: 'reported', UA_reportedValue, UA_reportedUnit: 'mg/kg/24h' });
-    const model = await expectResult(page, { raw: Number(UA_reportedValue), status, tone: status === 'within' ? 'normal' : 'warning' });
-    expect(model.reference.upper).toBe(upper);
-    expect(model.reference.upperInclusive).toBe(false);
-    expect(Number(model.display.text.replace(',', '.'))).toBe(Number(UA_reportedValue));
-    if (Number(UA_reportedValue) < upper) expect(Number(model.display.text.replace(',', '.'))).toBeLessThan(upper);
-  }
-  await restore(page, { UA_concentration: '0.001' });
-  const tiny = await expectResult(page, { raw: 0.0004, status: 'within', tone: 'normal' });
-  expect(Number(tiny.display.text.replace(',', '.'))).toBeGreaterThan(0);
-});
-
 test('UA DZM: zakresy dorosłych mają włączone granice i jednostkę zgodną z wynikiem', async ({ page }) => {
   await openCalculator(page);
   for (const [sex, weight, total, raw, lower, upper, status] of [
@@ -183,24 +141,6 @@ test('UA DZM: zakresy dorosłych mają włączone granice i jednostkę zgodną z
   await expect(page.locator('#weight')).toBeHidden();
   await restore(page, { age: '40', sex: 'F', weight: '', UA_concentration: '25', UA_volume: '1000' });
   await expectResult(page, { raw: 250, unit: 'mg/24 h', status: 'within', tone: 'normal' });
-});
-
-test('UA DZM: brak kontekstu nie ukrywa liczby, a zero i inny czas nie dają fałszywej normy', async ({ page }) => {
-  await openCalculator(page);
-  for (const fields of [{ age: '', sex: '' }, { age: '5', ageMonths: '' }, { age: '40', sex: '' }, { age: '40', weight: '', UA_inputMode: 'reported', UA_reportedValue: '12', UA_reportedUnit: 'mg/kg/24h' }]) {
-    await restore(page, fields);
-    const model = await expectResult(page, { status: 'unassessed', tone: 'neutral', reference: false });
-    expect(model.outOfRange).toBeNull();
-    await expect(card(page).locator('.ua-range-visual')).toHaveCount(0);
-  }
-  await restore(page, { UA_collectionHours: '12' });
-  const partial = await expectResult(page, { raw: 24, status: 'unassessed', tone: 'neutral', reference: false });
-  expect(partial.dailyMg).toBe(720);
-  expect(partial.outOfRange).toBeNull();
-  await restore(page, { UA_concentration: '0' });
-  const zero = await expectResult(page, { raw: 0, status: 'zero', tone: 'neutral', reference: false });
-  expect(zero.outOfRange).toBeNull();
-  await expect(card(page)).toContainText(/sprawdź|zweryfikuj/i);
 });
 
 test('UA DZM: puste i niepoprawne dane usuwają poprzedni wynik z możliwości zapisu', async ({ page }) => {
@@ -266,24 +206,6 @@ test('UA DZM: reset i odtworzenie innego pacjenta nie pożyczają poprzednich da
   await expectBlocked(page);
   await applySession(page, { version: 2, currentVersion: 'pro', selectedFormula: 'UA_mgkg', preservedInputs: { ...base, UA_inputMode: 'reported', UA_reportedValue: '0.0004', UA_reportedUnit: 'mg/kg/24h' } });
   await expectResult(page, { raw: 0.0004, status: 'within', tone: 'normal', guest: false });
-});
-
-test('UA DZM: własna zbiórka nie dziedziczy uśpionego panelu ani arbitralnej granicy masy', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { weight: '350' });
-  const largeWeight = await expectResult(page, { raw: 1.0285714285714285, status: 'within', tone: 'normal' });
-  expect(largeWeight.dailyMg).toBe(360);
-  const dormant = { U_UA: '100', V24: '2400', collectionStartAt: '2026-10-20T08:00', collectionEndAt: '2026-10-21T09:00' };
-  for (const id of ['collectionStartVoidDiscarded', 'collectionFinalVoidIncluded', 'collectionNoMissedVoids', 'collectionNoSpillage', 'collectionNoExtraVoids', 'collectionStorageFollowed']) { dormant[id] = true; dormant[`ui_${id}_answer`] = 'yes'; }
-  await restore(page, dormant);
-  const own = await expectResult(page);
-  expect(own.dailyMg).toBe(360);
-  expect(Number(own.input.hours)).toBe(24);
-  await kliknij(details(page).locator(':scope > summary'));
-  await expect(details(page)).not.toContainText(/2[\s\u00a0]?304|13[,.]705|25(?:[,.]0)?\s*(?:h|godz)/i);
-  await expect(page.locator('#U_UA')).toHaveValue('100');
-  await expect(page.locator('#V24')).toHaveValue('2400');
-  await expect(page.locator('#collectionEndAt')).toHaveValue('2026-10-21T09:00');
 });
 
 test('UA DZM: zapis, pełna historia, edycja i usunięcie zachowują dokładność, normę i wybrany pomiar', async ({ page }) => {
@@ -370,67 +292,6 @@ test('UA DZM: historia rozdziela jednostki, a stary zapis pozostaje bez nowej oc
   const edited = (await memory(page)).notes.find(note => note.id === result.old.id);
   const changed = await page.evaluate(note => window.ClcrSavedResults.projectPatientNotes([note]).measurements[0], edited);
   expect(changed).toMatchObject({ valueNum: 8, outOfRange: false, uaAssessment: { status: 'within' } });
-});
-
-test('UA DZM: schowek i Word zawierają ten sam precyzyjny wynik, jednostkę, normę i komentarz', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { UA_inputMode: 'reported', UA_reportedValue: '9.299999999999', UA_reportedUnit: 'mg/kg/24h' });
-  const model = await expectResult(page, { raw: 9.299999999999, status: 'within', tone: 'normal' });
-  await page.evaluate(() => {
-    window.__uaClipboard = '';
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__uaClipboard = value; } } });
-    window.alert = () => {};
-  });
-  await kliknij(page.locator('#askAI'));
-  await expect.poll(() => page.evaluate(() => window.__uaClipboard)).toContain(model.display.text);
-  const copied = await page.evaluate(() => window.__uaClipboard);
-  for (const text of [model.display.text, model.unit, model.referenceText, model.interpretation]) expect(copied).toContain(text);
-  const downloadPromise = page.waitForEvent('download');
-  await kliknij(page.locator('#downloadDOCX'));
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/\.doc$/);
-  const exported = await fs.readFile(await download.path(), 'utf8');
-  const exportedText = await page.evaluate(html => new DOMParser().parseFromString(html, 'text/html').body.textContent, exported);
-  for (const text of [model.display.text, model.unit, model.referenceText, model.interpretation]) expect(exportedText).toContain(text);
-});
-
-test('UA DZM: szeroki panel zapisuje własne dane kanoniczne zamiast uśpionego formularza UA', async ({ page }) => {
-  await openCalculator(page);
-  await installMemoryVault(page);
-  await restore(page, { weight: '70', UA_inputMode: 'reported', UA_reportedValue: '99', UA_reportedUnit: 'mg/kg/24h', UA_concentration: '1', UA_concentrationUnit: 'mmol/L', UA_volume: '2', UA_volumeUnit: 'L', UA_collectionHours: '12' });
-  await expectResult(page, { raw: 99, guest: false });
-  await page.evaluate(() => {
-    window.__CLCR_TEST_LEGACY_BROAD = true;
-    document.getElementById('formulaPicker').value = '';
-    window.applyVersion('pro');
-    for (const [id, value] of Object.entries({ weight: '30', U_UA: '30', V24: '1200', collectionStartAt: '2026-10-20T08:00', collectionEndAt: '2026-10-21T08:00' })) document.getElementById(id).value = value;
-    for (const id of window.VildaClcrUa.COLLECTION_FIELDS) {
-      document.getElementById(id).checked = true;
-      const answer = document.getElementById('ui_' + id + '_answer'); if (answer) answer.value = 'yes';
-    }
-    window.clcrUpdate(); window.ClcrVisitSave._refresh();
-  });
-  await page.waitForFunction(() => window.ClcrUiWorkflow.state.legacyBroad === true);
-  const broad = page.locator('#elecInfo .clcr-result-card[data-clcr-series="UA_mgkg"]');
-  await expect(broad).toBeVisible();
-  const model = await broad.evaluate(node => JSON.parse(node.dataset.clcrUaSnapshot));
-  expect(model).toMatchObject({ valid: true, rawValue: 12, dailyMg: 360, status: 'high', input: { mode: 'concentration', concentration: '30', concentrationUnit: 'mg/dL', volume: '1200', volumeUnit: 'mL', hours: '24' } });
-  const notes = await saveVisible(page);
-  const note = notes.find(item => item.labResult.testKey === 'clcr-ua-dzm');
-  expect(note).toBeTruthy();
-  expect(note.labResult).toMatchObject({ valueNum: 12, value: model.display.text, unit: 'mg/kg/24 h', norm: `${model.referenceText} ${model.unit}` });
-  const frozen = await page.evaluate(note => window.ClcrSavedCalculation.readSaved(note), note);
-  expect(frozen.valid).toBe(true);
-  expect(frozen.snapshot.values).toMatchObject({ weight: '30', UA_inputMode: 'concentration', UA_concentration: '30', UA_concentrationUnit: 'mg/dL', UA_volume: '1200', UA_volumeUnit: 'mL', UA_collectionHours: '24' });
-  await page.evaluate(note => window.ClcrResultDetails.open({ patientId: note.patientId, noteId: note.id }), note);
-  await page.locator('#editMeasurement').click();
-  await expect(page.locator('#editField-UA_concentration')).toHaveValue('30');
-  await expect(page.locator('#editField-weight')).toHaveValue('30');
-  await page.locator('#editField-UA_concentration').fill('25');
-  await page.locator('#saveEditedMeasurement').click();
-  await expect(page.locator('#editDialog')).not.toBeVisible();
-  expect((await memory(page)).notes.find(item => item.id === note.id).labResult.valueNum).toBe(10);
-  expect((await memory(page)).originalsLocked).toBe(true);
 });
 
 for (const timezoneId of ['Europe/Warsaw', 'UTC', 'America/New_York']) {

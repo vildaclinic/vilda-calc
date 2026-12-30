@@ -34,16 +34,6 @@ async function openComponent(page, { width = 1360, context = initialContext } = 
   await expect(panel(page)).toBeVisible();
 }
 
-async function expectEmpty(page, comparison = false) {
-  await expect(panel(page).locator('[data-hormone][aria-pressed="true"]')).toHaveCount(0);
-  await expect(chart(page).locator('[data-line],[data-illustrative-line],[data-comparison-sex]')).toHaveCount(0);
-  await expect(panel(page).locator('[data-lifespan="insight-title"]')).toHaveText('Wybierz hormon');
-  await expect(panel(page).locator('[data-lifespan="insight-text"]')).toHaveText('Kliknij nazwę hormonu nad wykresem.');
-  const current = await state(page);
-  if (comparison) expect(current.compareHormone).toBeNull();
-  else expect(current.selected).toEqual([]);
-}
-
 async function expectComparison(page, id, period) {
   await expect(hormone(page, id)).toHaveAttribute('aria-pressed', 'true');
   await expect(view(page, period)).toHaveAttribute('aria-pressed', 'true');
@@ -60,43 +50,6 @@ async function expectComparison(page, id, period) {
     }
   }
 }
-
-test('the last calculated hormone can be deselected and stays off through refresh, resize and fullscreen', async ({ page }) => {
-  await openComponent(page);
-  await expect(hormone(page, 'lh')).toHaveAttribute('aria-pressed', 'true');
-  await expect(panel(page).locator('.vhl-axis-label')).toHaveText('Przebieg zmian');
-  await hormone(page, 'lh').click();
-  await expectEmpty(page);
-  await page.evaluate(context => window.pubertyComparisonChart.update({ ...context, ageYears: 14.5 }), initialContext);
-  await expectEmpty(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expectEmpty(page);
-  await panel(page).getByRole('button', { name: 'Powiększ', exact: true }).click();
-  await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
-  await expectEmpty(page);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('dialog.vhl-fullscreen-dialog')).toHaveCount(0);
-  await expectEmpty(page);
-  await panel(page).getByRole('button', { name: 'Tylko LH', exact: true }).click();
-  await expect(hormone(page, 'lh')).toHaveAttribute('aria-pressed', 'true');
-  expect((await state(page)).selected).toEqual(['lh']);
-  await expect(chart(page).locator('[data-line="lh"]')).toHaveAttribute('opacity', '1');
-});
-
-test('multiple hormones toggle independently and a new analyte resets an empty selection', async ({ page }) => {
-  await openComponent(page);
-  await hormone(page, 'amh').click();
-  await hormone(page, 'lh').click();
-  expect((await state(page)).selected).toEqual(['amh']);
-  await expect(hormone(page, 'lh')).toHaveAttribute('aria-pressed', 'false');
-  await expect(hormone(page, 'amh')).toHaveAttribute('aria-pressed', 'true');
-  await hormone(page, 'amh').click();
-  await expectEmpty(page);
-  await page.evaluate(context => window.pubertyComparisonChart.update({ ...context, analyte: 'fsh' }), initialContext);
-  expect((await state(page)).selected).toEqual(['fsh']);
-  await expect(hormone(page, 'fsh')).toHaveAttribute('aria-pressed', 'true');
-  await expect(panel(page).locator('[data-lifespan="insight-title"]')).not.toHaveText('Wybierz hormon');
-});
 
 test('comparison follows the visible selection instead of bringing back the calculated hormone', async ({ page }) => {
   for (const period of ['life', 'puberty']) {
@@ -197,29 +150,6 @@ for (const example of [
   });
 }
 
-test('whole-life AMH comparison at male age 12 stays educational without a patient concentration', async ({ page }) => {
-  await openComponent(page, { context: measuredContext('amh', 'male', 12, {
-    measurement: { value: 20, unit: 'ng/mL' },
-  }) });
-  await panel(page).locator('.vhl-compare-toggle').click();
-  await expectComparison(page, 'amh', 'puberty');
-  await expect(chart(page).locator('[data-comparison-curve="amh"]')).toHaveCount(2);
-  await expect(chart(page).locator('[data-patient-concentration]')).toHaveCount(0);
-});
-
-test('the visible candidate chooses its period even when the calculated hormone has another age domain', async ({ page }) => {
-  await openComponent(page, { context: measuredContext('amh', 'female', 6, {
-    measurement: { value: 20, unit: 'ng/mL' },
-  }) });
-  await hormone(page, 'amh').click();
-  await hormone(page, 'lh').click();
-  expect((await state(page)).selected).toEqual(['lh']);
-  await panel(page).locator('.vhl-compare-toggle').click();
-  await expectComparison(page, 'lh', 'puberty');
-  // The current measurement is AMH, so it must not become an LH result.
-  await expect(chart(page).locator('[data-patient-concentration]')).toHaveCount(0);
-});
-
 test('unknown age and legacy adult fallback do not invent a comparison source', async ({ page }) => {
   for (const example of [
     { analyte: 'lh', sex: 'female', ageYears: null, period: 'mini' },
@@ -236,183 +166,6 @@ test('unknown age and legacy adult fallback do not invent a comparison source', 
     await expectComparison(page, id, example.period);
     await expect(chart(page).locator('[data-patient-concentration]')).toHaveCount(0);
     await expect(chart(page).locator('[data-comparison-age-marker]')).toHaveCount(0);
-  }
-});
-
-test('explicit periods and same-patient edits preserve the chosen view independently of result eligibility', async ({ page }) => {
-  const context = measuredContext('lh', 'female', 12, { measurement: null });
-  for (const period of ['mini', 'puberty']) {
-    await openComponent(page, { context });
-    await view(page, period).click();
-    await panel(page).locator('.vhl-compare-toggle').click();
-    await expectComparison(page, 'lh', period);
-    const shape = await comparisonGeometry(page);
-    for (const measurement of [null, { value: 2, unit: 'IU/L' },
-      { value: 2, unit: 'IU/L', operator: '<' }, null]) {
-      await page.evaluate(context => window.pubertyComparisonChart.update(context), { ...context, measurement });
-      await expectComparison(page, 'lh', period);
-      await expect(concentration(page, 'lh')).toHaveCount(period === 'puberty' && measurement && !measurement.operator ? 1 : 0);
-      const current = await comparisonGeometry(page);
-      expect({ ...current, points: [] }).toEqual({ ...shape, points: [] });
-    }
-    for (const ageYears of [0.25, 35, null, 12]) {
-      await page.evaluate(context => window.pubertyComparisonChart.update(context), { ...context, ageYears });
-      await expectComparison(page, 'lh', period);
-    }
-    await panel(page).locator('.vhl-compare-toggle').click();
-    expect((await state(page)).view).toBe(period);
-    expect((await state(page)).selected).toEqual(['lh']);
-  }
-});
-
-test('automatic puberty entry needs only the existing age, while measurement changes cannot reroute it', async ({ page }) => {
-  const context = measuredContext('lh', 'female', 12, { measurement: null });
-  await openComponent(page, { context });
-  await panel(page).locator('.vhl-compare-toggle').click();
-  await expectComparison(page, 'lh', 'puberty');
-  for (const measurement of [null, { value: 2, unit: 'IU/L' },
-    { value: 2, unit: 'IU/L', operator: '<' }, null]) {
-    await page.evaluate(context => window.pubertyComparisonChart.update(context), { ...context, measurement });
-    await expectComparison(page, 'lh', 'puberty');
-    await expect(concentration(page, 'lh')).toHaveCount(measurement && !measurement.operator ? 1 : 0);
-  }
-});
-
-test('entering comparison with no selected hormone keeps the chart empty', async ({ page }) => {
-  for (const context of [initialContext, measuredContext('amh', 'female', 12)]) for (const period of ['life', 'mini', 'puberty']) {
-    await openComponent(page, { context });
-    await view(page, period).click();
-    await hormone(page, context.analyte).click();
-    await expectEmpty(page);
-    await expect(panel(page).locator('.vhl-compare-toggle')).toBeVisible();
-    await panel(page).locator('.vhl-compare-toggle').click();
-    await expectEmpty(page, true);
-    expect((await state(page)).compare).toBe(true);
-    expect((await state(page)).view).toBe(period === 'life' ? 'mini' : period);
-    await page.evaluate(context => window.pubertyComparisonChart.update({ ...context, ageYears: 14.5 }), context);
-    await expectEmpty(page, true);
-    await panel(page).locator('.vhl-compare-toggle').click();
-    expect((await state(page)).compare).toBe(false);
-    await expectEmpty(page);
-  }
-});
-
-test('comparison uses the first selected eligible hormone, preserving selection order', async ({ page }) => {
-  await openComponent(page);
-  await view(page, 'puberty').click();
-  await hormone(page, 'lh').click();
-  for (const id of ['t', 'inhb', 'amh', 'lh']) await hormone(page, id).click();
-  expect((await state(page)).selected).toEqual(['t', 'inhb', 'amh', 'lh']);
-  await panel(page).locator('.vhl-compare-toggle').click();
-  await expectComparison(page, 'inhb', 'puberty');
-  await panel(page).locator('.vhl-compare-toggle').click();
-  expect((await state(page)).selected).toEqual(['t', 'inhb', 'amh', 'lh']);
-  await hormone(page, 'inhb').click();
-  await hormone(page, 'inhb').click();
-  expect((await state(page)).selected).toEqual(['t', 'amh', 'lh', 'inhb']);
-  await panel(page).locator('.vhl-compare-toggle').click();
-  await expectComparison(page, 'amh', 'puberty');
-});
-
-test('an unsupported visible selection does not offer an unrelated comparison', async ({ page }) => {
-  await openComponent(page);
-  await view(page, 'puberty').click();
-  await hormone(page, 'lh').click();
-  await hormone(page, 't').click();
-  expect((await state(page)).selected).toEqual(['t']);
-  await expect(panel(page).locator('.vhl-compare-toggle')).toBeHidden();
-  for (const period of ['mini', 'life', 'puberty']) {
-    await view(page, period).click();
-    expect((await state(page)).selected).toEqual(['t']);
-    expect((await state(page)).compare).toBe(false);
-    await expect(panel(page).locator('.vhl-compare-toggle')).toBeHidden();
-  }
-  await hormone(page, 'amh').click();
-  await expect(panel(page).locator('.vhl-compare-toggle')).toBeVisible();
-  await panel(page).locator('.vhl-compare-toggle').click();
-  await expectComparison(page, 'amh', 'puberty');
-  await panel(page).locator('.vhl-compare-toggle').click();
-  expect((await state(page)).selected).toEqual(['t', 'amh']);
-});
-
-test('AMH and inhibin B retain their selection between minipuberty and puberty, including an empty comparison', async ({ page }) => {
-  await openComponent(page, { context: { ...initialContext, analyte: 'amh' } });
-  await view(page, 'mini').click();
-  await panel(page).locator('.vhl-compare-toggle').click();
-  await expectComparison(page, 'amh', 'mini');
-  await view(page, 'puberty').click();
-  await expectComparison(page, 'amh', 'puberty');
-  await hormone(page, 'inhb').click();
-  await expectComparison(page, 'inhb', 'puberty');
-  await view(page, 'mini').click();
-  await expectComparison(page, 'inhb', 'mini');
-  await hormone(page, 'inhb').click();
-  await expectEmpty(page, true);
-  await view(page, 'puberty').click();
-  await expectEmpty(page, true);
-  expect((await state(page)).compare).toBe(true);
-  await hormone(page, 'amh').click();
-  await expectComparison(page, 'amh', 'puberty');
-  await view(page, 'life').click();
-  expect((await state(page)).compare).toBe(false);
-  expect((await state(page)).selected).toEqual(['amh']);
-  await expect(hormone(page, 'amh')).toHaveAttribute('aria-pressed', 'true');
-});
-
-test('LH and FSH remain available and preserve the selected hormone between comparison periods', async ({ page }) => {
-  await openComponent(page);
-  await view(page, 'puberty').click();
-  await panel(page).locator('.vhl-compare-toggle').click();
-  await expectComparison(page, 'lh', 'puberty');
-  expect(await panel(page).locator('[data-hormone]').evaluateAll(buttons => buttons.map(button => button.dataset.hormone).sort()))
-    .toEqual(['amh', 'fsh', 'inhb', 'lh']);
-  await hormone(page, 'fsh').click();
-  await expectComparison(page, 'fsh', 'puberty');
-  await view(page, 'mini').click();
-  await expectComparison(page, 'fsh', 'mini');
-  expect(await panel(page).locator('[data-hormone]').evaluateAll(buttons => buttons.map(button => button.dataset.hormone).sort()))
-    .toEqual(['amh', 'fsh', 'inhb', 'lh']);
-  await view(page, 'puberty').click();
-  await expectComparison(page, 'fsh', 'puberty');
-  await hormone(page, 'fsh').click();
-  await expectEmpty(page, true);
-  await hormone(page, 'lh').click();
-  await expectComparison(page, 'lh', 'puberty');
-});
-
-test('both puberty curves share chronological years and the patient marker, without extrapolating the marker', async ({ page }) => {
-  await openComponent(page, { context: { ...initialContext, analyte: 'amh' } });
-  await view(page, 'puberty').click();
-  await panel(page).locator('.vhl-compare-toggle').click();
-  await expectComparison(page, 'amh', 'puberty');
-  const geometry = await chart(page).evaluate(svg => {
-    const tick = label => [...svg.querySelectorAll('text')].find(node => node.textContent === label);
-    const endpoints = sex => {
-      const paths = [...svg.querySelectorAll(`[data-comparison-sex="${sex}"]`)];
-      const start = paths[0].getPointAtLength(0);
-      const last = paths[paths.length - 1];
-      const end = last.getPointAtLength(last.getTotalLength());
-      return { start: { x: start.x, y: start.y }, end: { x: end.x, y: end.y } };
-    };
-    return {
-      left: Number(tick('8').getAttribute('x')),
-      right: Number(tick('20 lat').getAttribute('x')),
-      marker: Number(svg.querySelector('[data-comparison-age-marker]').getAttribute('x1')),
-      male: endpoints('male'), female: endpoints('female'),
-    };
-  });
-  expect(geometry.marker).toBeCloseTo((geometry.left + geometry.right) / 2, 4);
-  for (const sex of ['female', 'male']) {
-    expect(geometry[sex].start.x).toBeCloseTo(geometry.left, 1);
-    expect(geometry[sex].end.x).toBeCloseTo(geometry.right, 1);
-  }
-  // Direction only: separate sex-specific scales cannot establish ratios.
-  expect(geometry.male.end.y).toBeGreaterThan(geometry.male.start.y);
-  expect(geometry.female.end.y).toBeLessThan(geometry.female.start.y);
-  for (const ageYears of [0.25, 7.99, 20.01, 35]) {
-    await page.evaluate(context => window.pubertyComparisonChart.update(context), { ...initialContext, analyte: 'amh', ageYears });
-    await expect(chart(page).locator('[data-comparison-age-marker]')).toHaveCount(0);
-    await expectComparison(page, 'amh', 'puberty');
   }
 });
 

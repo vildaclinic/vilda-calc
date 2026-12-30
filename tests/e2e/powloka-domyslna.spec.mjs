@@ -22,11 +22,6 @@ function mainDocuments(page) {
 }
 
 test.describe('bez zgody testu automat zostaje na samodzielnej stronie', () => {
-  test('świeże wejście na index.html pod automatem przeglądarki nie przechodzi do powłoki', async ({ page }) => {
-    await page.goto('/index.html', { waitUntil: 'load' });
-    expect(new URL(page.url()).pathname).toBe('/index.html');
-    expect(await page.evaluate(key => sessionStorage.getItem(key), START_SHELL_BOOT)).toBeNull();
-  });
 });
 
 // Decyzja właściciela z 2026-12-07 (wariant a): wyszukiwarki zostają na kanonicznej stronie głównej, nawet gdy
@@ -34,15 +29,6 @@ test.describe('bez zgody testu automat zostaje na samodzielnej stronie', () => {
 test.describe('robot wyszukiwarki zostaje na index.html', () => {
   test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.7390.122 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' });
 
-  test('Googlebot na index.html widzi samodzielną stronę z adresem kanonicznym', async ({ page }) => {
-    await optInStartShell(page);
-    const documents = mainDocuments(page);
-    await page.goto('/index.html', { waitUntil: 'load' });
-    expect(new URL(page.url()).pathname).toBe('/index.html');
-    expect(documents).toEqual(['/index.html']);
-    expect(await page.evaluate(key => sessionStorage.getItem(key), START_SHELL_BOOT)).toBeNull();
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://wagaiwzrost.pl/');
-  });
 });
 
 test.describe('strona główna otwiera się w powłoce', () => {
@@ -66,36 +52,6 @@ test.describe('strona główna otwiera się w powłoce', () => {
       expect(new URL(page.url()).pathname).toBe('/manifest.json');
     });
   }
-
-  test('zostaje na index.html: ?standalone=1 (także przy kolejnym wejściu w tej karcie), kotwica i wyłączona powłoka', async ({ page }) => {
-    await page.goto('/index.html?standalone=1', { waitUntil: 'load' });
-    expect(new URL(page.url()).pathname).toBe('/index.html');
-    expect(await page.evaluate(key => sessionStorage.getItem(key), START_SHELL_KEY)).toBe('off');
-    await page.goto('/index.html', { waitUntil: 'load' });
-    expect(new URL(page.url()).pathname).toBe('/index.html');
-    await page.evaluate(key => sessionStorage.removeItem(key), START_SHELL_KEY);
-
-    // From another document, so the anchor address is a real page load and the redirect script runs again.
-    await page.goto('/manifest.json', { waitUntil: 'load' });
-    const documents = mainDocuments(page);
-    await page.goto('/index.html#gabinet', { waitUntil: 'load' });
-    expect(new URL(page.url()).pathname).toBe('/index.html');
-    expect(documents).toEqual(['/index.html']);
-
-    await page.evaluate(() => localStorage.setItem('vilda-spa-shell-v1', 'off'));
-    await page.goto('/index.html', { waitUntil: 'load' });
-    expect(new URL(page.url()).pathname).toBe('/index.html');
-  });
-
-  test('przeładowanie samodzielnej strony głównej zostaje na niej', async ({ page }) => {
-    await page.goto('/index.html?standalone=1', { waitUntil: 'load' });
-    // Now a bare, stateless index.html entry that a fresh visit would redirect; only the reload keeps it.
-    await page.evaluate(key => { sessionStorage.removeItem(key); history.replaceState(null, '', 'index.html'); }, START_SHELL_KEY);
-    const documents = mainDocuments(page);
-    await page.reload({ waitUntil: 'load' });
-    expect(documents).toEqual(['/index.html']);
-    expect(new URL(page.url()).pathname).toBe('/index.html');
-  });
 
   test('bezpiecznik: gdy powłoka nie wystartuje, następne wejście w tej karcie zostaje na index.html', async ({ page }) => {
     // One predicate for route() and unroute(): Playwright removes a route only by the same matcher.

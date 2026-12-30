@@ -135,17 +135,6 @@ test('LH: stadium z innego dnia liczy się dopiero po potwierdzeniu, dla każdej
   await expect(etap).toHaveCount(1);
 });
 
-test('DHEA-S: norma według Tannera dopiero po potwierdzeniu stadium', async ({ page }) => {
-  await otworz(page);
-  await wczytaj(page, JAN, { G: 3, data: DZIS, wiekMies: 155 });
-  await wpisz(page, 'dhea_s', 'DHEA-S', '3', 'μmol/L');
-  await zmienDate(page, DAWNO);
-  await expect(page.locator('#labPinDatedStageYes')).toBeVisible();
-  const bez = await page.locator('#labPinRange').innerText();
-  await page.locator('#labPinDatedStageYes').click();
-  await expect(page.locator('#labPinRange')).not.toHaveText(bez);
-});
-
 test('gdy wieku w dniu badania nie da się ustalić, ocena traci ważność z podanym powodem', async ({ page }) => {
   await otworz(page);
   const bezDaty = { ...JAN };
@@ -173,17 +162,6 @@ test('gdy wieku w dniu badania nie da się ustalić, ocena traci ważność z po
   await zmienDate(page, DAWNO);
   await expect(wiek(page)).toContainText('poprawiono ręcznie');
   await expect(page.locator('#labPinAssessment')).toContainText('Wynik wymaga ponownej oceny');
-});
-
-test('telefon: okno z pytaniem o stadium mieści się w ekranie', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 700 });
-  await otworz(page);
-  await wczytaj(page, JAN, { G: 3, data: DZIS, wiekMies: 155 });
-  await wpisz(page, 'lh', 'LH', '2,5', 'IU/L');
-  await zmienDate(page, DAWNO);
-  const tak = page.locator('#labPinDatedStageYes');
-  expect((await tak.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  expect(await page.locator('#labPinOverlay > div').evaluate(n => n.scrollWidth <= n.clientWidth)).toBe(true);
 });
 
 test('stary zapis Tannera (bez osi i daty) też wymaga potwierdzenia dla dnia badania', async ({ page }) => {

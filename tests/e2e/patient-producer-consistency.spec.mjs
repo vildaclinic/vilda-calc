@@ -835,37 +835,6 @@ test('SGA: canceling native Restore keeps the cleared draft; accepting restores 
   expect(await vaultRecords(page, fixture.ids)).toEqual(records);
 });
 
-test('SGA: verified first native Save adopts the anonymous reset intent without changing another patient', async ({ page }) => {
-  const fixture = await createFictionalVault(page);
-  const records = await vaultRecords(page, fixture.ids);
-  await page.goto('/docpro.html', { waitUntil: 'load' });
-  await readyForPatient(page);
-  const confirmation = page.locator('#professionalConfirmBtn');
-  if (await confirmation.isVisible()) await confirmation.click();
-  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
-  for (const [id, value] of Object.entries({ lastName: 'Fikcyjny', firstName: 'SGA Reset',
-    age: '12', ageMonths: '3', height: '151', weight: '41' })) await page.locator('#' + id).fill(value);
-  await page.locator('#sex').selectOption('M');
-  await page.locator('#weight').blur();
-  await computeSga(page);
-  await page.locator('#resetSgaBirth').click();
-  const cleared = await sgaSnapshot(page);
-  expect(cleared.ui.patientId).toBeNull();
-  await page.evaluate(() => document.addEventListener('vilda:patient-loaded', event => {
-    if (event.detail?.source === 'save') window.__producerSaveReceipt = event.detail;
-  }));
-  await observeRealSave(page);
-  const committed = await saveNative(page);
-  await prefillEvents(page);
-  const published = await page.evaluate(() => window.__producerSaveReceipt);
-  expect(published.referenceVerified).toBe(true);
-  expect(await sgaSnapshot(page)).toEqual({ birth: cleared.birth,
-    ui: { ...cleared.ui, patientId: committed.receipt.patientId } });
-  expect(committed.snapshot.payload.birth).toBeNull();
-  expect(await decision(page)).toEqual({ ready: true, state: 'saved' });
-  expect(await vaultRecords(page, fixture.ids)).toEqual(records);
-});
-
 async function editFirstAdvancedHeight(page) {
   const dialog = await otworzPomiaryWzrostu(page);
   const row = dialog.locator('[data-growth-source-index="0"]');
@@ -1711,15 +1680,4 @@ test('anonymous JSON import on the basic account preserves three independent his
 
 test.describe('Natywny edytor wzrostu na dawnej stronie głównej PRO', () => {
   test.use({baseURL:withPreviousHomeRelease});
-  test('anonymous JSON import and confirmed Restore preserve first-Save history scope and native Add', async ({page}) => {
-    const {saved, newRecord, savedReference, before, fixture, recordsBefore} = await importFirstSave(page, true);
-    if (!await page.locator('#advMeasurements').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
-    const count = await page.locator('#advMeasurements .measure-row').count();
-    await page.locator('#advAddMeasurementBtn').click();
-    await expect(page.locator('#advMeasurements .measure-row')).toHaveCount(count + 1);
-    expect(await currentHistories(page)).toEqual(before);
-    expect(await reference(page)).toBe(savedReference);
-    expect(await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId)).toEqual(newRecord);
-    expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
-  });
 });

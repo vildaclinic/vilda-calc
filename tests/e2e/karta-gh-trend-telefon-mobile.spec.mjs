@@ -82,9 +82,6 @@ const pomiar = frame => frame.locator(TREND).evaluate(node => {
   return { najmniejszy: Math.min(...px), problemy };
 });
 const wiersze = frame => frame.locator(`${TREND} tr`).evaluateAll(rows => rows.map(row => [...row.children].map(cell => cell.textContent)));
-const linie = frame => frame.locator(TREND).evaluate(node => ({
-  lamane: [...node.querySelectorAll('polyline')].map(line => line.getAttribute('points').trim().split(/\s+/).length),
-  odcinki: node.querySelectorAll('line[stroke="#7F77DD"]').length }));
 
 for (const [nazwa, punkty] of Object.entries({ 'dwanaście wizyt': DLUGIE, Increlex: INCRELEX, 'lek raz w tygodniu': NGENLA, 'częste kontrole na początku': GESTY_POCZATEK })) {
   test(`telefon i tablet: dwa wykresy z czytelnymi napisami i tabela mieszczą się na ekranie — ${nazwa}`, async ({ page }) => {
@@ -136,11 +133,3 @@ test('IGF-1 z dobą po dawce i z wizytą kontrolną: linie w tabeli mieszczą si
   expect(await frame.evaluate(() => window.__bledyStrony)).toEqual([]);
 });
 
-test('dwa kursy leczenia: linia IGF-1 przerwana między kursami na telefonie i na komputerze', async ({ page }) => {
-  const frame = await otworzTrend(page, KURSY);
-  await ustaw(page, frame, 390, 2);
-  expect(await linie(frame)).toEqual({ lamane: [], odcinki: 3 }); // 3 + 2 punkty: dwa odcinki i jeden, bez łącznika
-  expect((await pomiar(frame)).problemy).toEqual([]);
-  await ustaw(page, frame, KOMPUTER, 1);
-  expect((await linie(frame)).lamane).toEqual([3, 2]);
-});

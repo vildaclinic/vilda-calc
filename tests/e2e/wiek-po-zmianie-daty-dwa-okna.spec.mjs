@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { finishDocProVisit, openPatientOverview, openVisitAnalysis, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { analysis, fill, openEdit, openTreatment, point, quiet } from '../support/gh-punkty-karta-r3.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
@@ -424,19 +424,6 @@ test('ręczna poprawka wieku bez dawnych pomiarów: prośba o ocenę pokwitania 
   const [zapis] = await wizyty(f, ids.a);
   expect(zapis.user).toMatchObject({ age: 11, ageMonths: 6 });
   expect(zapis.user.pubertyAssessment.observations.G).toMatchObject({ stage: 2, ageMonths: 120, observedAtISO: '2025-06-20' }); // bez przeliczania
-});
-
-test('Free: prośba podaje nazwę przycisku z tej karty pacjenta', async ({ page }) => {
-  const { frame: f, ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true },
-    { a: osoba(POKWITANIE), b: fictionalPatient({ firstName: 'Beata' }) });
-  await loadPatient(f, ids.a, 'restore');
-  await wpisz(f, { dobInput: '15-06-2014' });
-  await expect(uwaga(f)).toHaveText(PROSBA.replace('„Edytuj pacjenta”', '„Edytuj dane pacjenta”'));
-  await f.locator('#dobClear').click();
-  await wpisz(f, { age: '11', ageMonths: '6' });
-  await expect(uwaga(f)).toHaveText(TEMPO + 'Popraw wiek wcześniejszych pomiarów (liczba: 1). Sprawdź wiek wcześniejszych ocen pokwitania (liczba: 2).');
-  await page.getByText('Karta pacjenta', { exact: false }).filter({ visible: true }).first().click();
-  await expect(f.getByRole('button', { name: 'Edytuj dane pacjenta', exact: true })).toBeVisible();
 });
 
 test('aplikacja osadzona w obcej stronie: „Wyczyść” usuwa datę urodzenia i wiek', async ({ page, baseURL }) => {

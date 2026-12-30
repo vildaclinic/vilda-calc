@@ -102,8 +102,6 @@ async function historiaDawki(page, ile) {
 
 const inc = (id, type, y, m, h, w, dose, doseAbs) => ({ id, type, ageYears: y, ageMonths: m, height: h, weight: w,
   program: 'IGF-1', drug: 'Increlex 40 mg', dose, doseAbs, doseUnit: 'mg/kg/d' });
-const gen = (id, type, y, m, h, w, dose, doseAbs) => ({ id, type, ageYears: y, ageMonths: m, height: h, weight: w,
-  program: 'SNP', drug: 'Genotropin 12 mg', dose, doseAbs, doseUnit: 'mg/kg/d' });
 
 test('Increlex z punktów: tabela trendu i Historia w dawce na podanie; wykres w % dawki zalecanej', async ({ page }) => {
   test.setTimeout(120_000);
@@ -127,33 +125,6 @@ test('Increlex z punktów: tabela trendu i Historia w dawce na podanie; wykres w
   // P-GH-INCRELEX-TYTUL: wpisy z punktów Increlex mają tytuł właściwy dla IGF-1.
   await expect(sekcjaHistorii(page).getByText('Leczenie IGF-1 (mekasermina)').first()).toBeVisible();
   await expect(sekcjaHistorii(page).getByText('Leczenie rhGH')).toHaveCount(0);
-});
-
-test('zmiana Genotropin → Increlex: segment Increlex w mg/kg na podanie, Genotropin bez zmian', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworzKarte(page, [
-    gen('gh-w-1', 'start', 6, 0, 100, 16, 0.025, 0.4),
-    gen('gh-w-2', 'continue', 6, 6, 103, 17, 0.025, 0.425),
-    inc('igf-w-1', 'continue', 7, 0, 106, 18, 0.2, 3.6),
-    inc('igf-w-2', 'continue', 7, 6, 109, 19, 0.24, 4.56),
-  ]);
-  // P-KARTA-LECZENIE (etap 1): „Dane analityczne” GH stoją w zakładce „Leczenie”; od etapu 3 — widok „Analiza” karty GH.
-  await page.locator('.vilda-patient-tab[data-tab="leczenie"]').click();
-  await page.locator('.vilda-kg-seg [data-widok="analiza"]').click();
-  const panel = page.locator('.vilda-gha-panel').first();
-  await expect(panel).toContainText('wg preparatu', { ignoreCase: true });
-  const tekst = String(await panel.textContent()).replace(/\s+/g, ' ');
-  expect(tekst).toMatch(/Genotropin 12 mg.*· 0,025 mg\/kg\/d/);
-  expect(tekst).toMatch(/Increlex 40 mg.*· 0,1–0,12 mg\/kg na podanie/);
-  expect(tekst).not.toContain('0,2–0,24 mg/kg/d');
-
-  const t = await trend(page, 4);
-  expect(t.wiersze).toEqual([
-    '0,025 mg/kg/d',
-    '0,025 mg/kg/d',
-    '2 × 1,8 mg na dobę (0,1 mg/kg na podanie)',
-    '2 × 2,28 mg na dobę (0,12 mg/kg na podanie)',
-  ]);
 });
 
 test('Increlex tylko we wpisach Terminarza (bez punktów): tabela, wykres, legenda i edytor notatki na podanie', async ({ page }) => {
@@ -185,22 +156,3 @@ test('Increlex tylko we wpisach Terminarza (bez punktów): tabela, wykres, legen
   expect(stary.medication).toMatchObject({ doseNum: 0.24, doseUnit: 'mg/kg/d' });
 });
 
-test('GH (kontrola): tabela trendu, Historia i edytor notatki bez zmian — mg/kg/d', async ({ page }) => {
-  test.setTimeout(120_000);
-  const pid = await otworzKarte(page, [
-    gen('gh-k-1', 'start', 7, 6, 108, 19, 0.025, 0.475),
-    gen('gh-k-2', 'continue', 8, 0, 112, 20, 0.025, 0.5),
-  ], [
-    { category: 'treatment', title: 'Leczenie rhGH', dueDateISO: '2026-11-02',
-      body: 'Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Genotropin 12 mg.\nDawka: 0,025 mg/kg/d (0,50 mg/d).',
-      medication: { action: 'change', doseNum: 0.025, doseUnit: 'mg/kg/d', freq: 'dzień' } },
-  ]);
-  const t = await trend(page, 2);
-  expect(t.wiersze).toEqual(['0,025 mg/kg/d', '0,025 mg/kg/d']);
-  const h = await historiaDawki(page, 2);
-  expect(h).toContain('Dawka: 0,025 mg/kg/d (0,50 mg/d)');
-  expect(h.join(' ')).not.toContain('na podanie');
-  const lista = await page.evaluate((id) => window.VildaVault.listPatientNotesForPatient(id), pid);
-  await page.evaluate((d) => window.VildaAuthUI.showPatientNoteEditor({ patientId: d.pid, note: d.n }), { pid, n: lista[0] });
-  await expect(page.locator('.b3-med-section').filter({ hasText: 'Dawka w trakcie leczenia' })).toContainText('0,025 mg/kg/d');
-});

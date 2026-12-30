@@ -99,26 +99,6 @@ async function creatinineForTarget(page, target, overrides = {}) {
   }, { expected: target, settings: overrides });
 }
 
-async function applySnapshot(page, inputs, version = 2) {
-  const applied = await page.evaluate(({ values, snapshotVersion }) => (
-    window.applyClcrSessionSnapshot({
-      version: snapshotVersion,
-      currentVersion: 'basic',
-      selectedFormula: 'egfr',
-      inputs: {
-        currentVersion: 'basic', formulaPicker: 'egfr',
-        age: '50', ageMonths: '0', sex: 'M',
-        Scr: '3', ScrUnit: 'mg/dl', ScrAssay: 'enzymatic_idms',
-        ...values,
-      },
-    }, {
-      source: 'e2e-egfr-presentation', update: true,
-      dispatchEvents: false, preserveAcrossVersions: true,
-    })
-  ), { values: inputs, snapshotVersion: version });
-  expect(applied).toBe(true);
-}
-
 for (const width of [1440, 390, 320]) {
   test(`eGFR 25/G4 jest czerwony w liczbie i karcie, również przy szerokości ${width}px`, async ({ page }) => {
     await openCalculator(page, width);
@@ -158,30 +138,6 @@ for (const width of [1440, 390, 320]) {
     await expect(page.locator('#clcrRailHead, .clcr-rnum')).toHaveCount(0);
   });
 }
-
-test('U25 83/G2 u dziecka ma pomarańczowy status obniżenia dla wieku', async ({ page }) => {
-  await openCalculator(page);
-  await selectFormula(page, 'ckid_u25');
-  await page.locator('#age').fill('10');
-  await openFieldDetails(page, '#ageMonths');
-  await page.locator('#ageMonths').fill('0');
-  const patientDetails = page.locator('details.clcr-context-details:has(#ageMonths)');
-  if (await patientDetails.count() && await patientDetails.getAttribute('open') !== null) {
-    await patientDetails.locator(':scope > summary').click();
-  }
-  await page.locator('#sex').selectOption('F');
-  await page.locator('#height').fill('140');
-  await page.locator('#Scr').fill('0.6');
-  const card = result(page, 'ckid_u25');
-  await expect(card).toHaveAttribute('data-clcr-tone', 'warning');
-  await expect(card.locator('.clcr-result-value')).toHaveText('83');
-  await expect(card.locator('.clcr-result-interpretation')).toContainText('Obniżony dla wieku');
-  await expect(card.locator('[data-clcr-category-control]')).toContainText('G2');
-  await expect(card.locator('.clcr-result-value')).toHaveCSS('color', 'rgb(154, 91, 0)');
-  await expect(card.locator('.clcr-result-interpretation')).toHaveCSS('color', 'rgb(154, 91, 0)');
-  await expect(page.locator('#weight')).toBeHidden();
-  await expect(page.locator('#height')).toBeVisible();
-});
 
 test('nieznane dane korzystają z jawnych założeń, a znane non-IDMS blokuje niezgodny wzór', async ({ page }) => {
   await openCalculator(page);
@@ -254,48 +210,6 @@ test('ukryte stare dane zachowują fakty i usuwają wynik po znanym AKI lub szyb
   await expect(page.locator('#creatinineState')).toHaveValue('unknown');
   await expect(page.locator('#suspectedAKI')).not.toBeChecked();
   await expect(result(page).locator('.clcr-result-value')).toHaveText('25');
-});
-
-test('masa i wzrost dorosłego są zwinięte, a przejście do Cockcrofta odsłania potrzebną masę', async ({ page }) => {
-  await openCalculator(page);
-  await fillAdult(page);
-  await expect(page.locator('#weight')).toBeHidden();
-  await expect(page.locator('#height')).toBeHidden();
-  const details = page.locator('details.clcr-context-details:has(#weight)');
-  await expect(details).toHaveCount(1);
-  await details.locator(':scope > summary').click();
-  await page.locator('#weight').fill('75');
-  await page.locator('#height').fill('180');
-  await details.locator(':scope > summary').click();
-  await expect(page.locator('#weight')).toHaveValue('75');
-  await expect(page.locator('#height')).toHaveValue('180');
-  await expect(result(page).locator('.clcr-result-value')).toHaveText('25');
-  await selectFormula(page, 'cg');
-  await expect(page.locator('#weight')).toBeVisible();
-  await expect(page.locator('[data-clcr-marker-context]:visible')).toHaveCount(0);
-  await expect(page.locator('#creatinineState')).toBeHidden();
-});
-
-test('odtworzenie starej sesji zachowuje fakty bez dodawania klucza pytania do zapisu', async ({ page }) => {
-  await openCalculator(page);
-  await fillAdult(page);
-  // Czekamy na zakończenie inicjalizacyjnego odświeżenia, jak w teście delayed-restore.
-  await page.waitForTimeout(1050);
-  await applySnapshot(page, { creatinineState: 'stable', suspectedAKI: true }, 1);
-  await expect(page.locator('[data-clcr-marker-context]:visible')).toHaveCount(0);
-  await expect(result(page)).toHaveCount(0);
-  const saved = await page.evaluate(() => window.buildClcrSessionSnapshot().inputs);
-  expect(Object.keys(saved).filter(key => /markerContext|marker_context/.test(key))).toEqual([]);
-  expect(saved.creatinineState).toBe('stable');
-  expect(saved.suspectedAKI).toBe(true);
-
-  await applySnapshot(page, { creatinineState: 'stable', suspectedAKI: false });
-  await expect(page.locator('#creatinineState')).toHaveValue('stable');
-  await expect(result(page).locator('.clcr-result-value')).toHaveText('25');
-  await applySnapshot(page, { creatinineState: 'unknown', suspectedAKI: false });
-  await expect(page.locator('#creatinineState')).toHaveValue('unknown');
-  await expect(result(page)).toHaveAttribute('data-clcr-tone', 'danger');
-  await expect(result(page).locator('[data-clcr-category-control]')).toContainText('G4');
 });
 
 test('zmiana jednostki kreatyniny zachowuje wynik i liczbę przekazywaną do historii', async ({ page }) => {

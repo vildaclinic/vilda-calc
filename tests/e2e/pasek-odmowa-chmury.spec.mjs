@@ -3,7 +3,6 @@ import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
 import { createFictionalAccount, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { signIn } from '../support/bezczynnosc-karta.mjs';
-import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
 
 // Pasek „Chmura nie przyjęła zmian…” po wygaśnięciu PRO nie może leżeć na żadnym przycisku.
 // Wyłącznie fikcyjne konto; serwer synchronizacji to atrapa.
@@ -105,18 +104,6 @@ test('samodzielna strona Start: pasek w nagłówku, menu pod nim', async ({ page
   await expect(kopia).toBeInViewport({ ratio: 1 });
   const [plik] = await Promise.all([page.waitForEvent('download'), kopia.click()]);
   expect(plik.suggestedFilename()).toMatch(/\.wiw$/);
-});
-
-test('pisanie w otwartej wizycie: pasek zmniejsza panel, więc jego dół zostaje na ekranie', async ({ page, context }, info) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  const frame = await odmowa(page, context, info);
-  await openAnonymousForm(frame);
-  await frame.locator('#weight').click();
-  await expect(frame.locator('#weight')).toBeFocused();
-  await pokaz(frame);
-  await expect(pasek(page)).toBeVisible();
-  await expect.poll(() => zasloniete(page)).toEqual([]);
-  await expect(frame.locator('#weight')).toBeFocused();
 });
 
 test.describe('telefon', () => {

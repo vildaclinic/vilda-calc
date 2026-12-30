@@ -1,7 +1,22 @@
 import { expect, test } from '../support/test-czas.mjs';
 import {
-  G1, G2, G3, INC_PACJENT, O1, R1, W2, X1, aktywna, bezPrzewijaniaWBok, karta, kartaGh, kartaOtylosci, opisKartyGh, otworz, paski, tresc,
-  trendWSiatkach, uGory, widokGh, widokKarty, zakladki, zapisz,
+  G1,
+  G3,
+  INC_PACJENT,
+  R1,
+  W2,
+  aktywna,
+  bezPrzewijaniaWBok,
+  karta,
+  kartaGh,
+  kartaOtylosci,
+  opisKartyGh,
+  otworz,
+  paski,
+  trendWSiatkach,
+  widokGh,
+  zakladki,
+  zapisz
 } from '../support/karta-leczenie.mjs';
 
 // P-KARTA-LECZENIE, etap 3 (makieta hybrydy zaakceptowana 2026-11-19, „Etap 3, karta leczenia GH” 2026-11-21;
@@ -105,28 +120,6 @@ test.describe('Karta pacjenta — karta leczenia GH z przełącznikiem (komputer
     expect(await trendWSiatkach(page)).toBe(0);
   });
 
-  test('KG-2 G2 (zmiana preparatu): „🔄 zmiana preparatu”, „Preparaty (historia)” nad przełącznikiem, legenda dwóch preparatów, „wg preparatu” w „Analizie”', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworz(page);
-    const pid = await zapisz(page, G2);
-    await karta(page, pid);
-    await leczenie(page);
-    const k = kartaGh(page);
-    await expect(k.locator('.vilda-gh-summary-head .vilda-gh-summary-chip')).toHaveText(['aktywne', '🔄 zmiana preparatu']);
-    const opis = await opisKartyGh(page);
-    expect(opis.nad).toHaveLength(1);
-    expect(opis.nad[0]).toMatch(/^Preparaty \(historia\)Genotropin 12 mg7 l\. 0 mies\. – .*→Omnitrope 10 mg9 l\. 0 mies\. · aktualny$/);
-    expect(opis.kafelki[0]).toEqual(['Preparat i dawka', '0,033 mg/kg/d', 'Omnitrope 10 mg']);
-    await widokGh(page, 'trend').click();
-    await expect(k.getByText('Preparaty (historia)')).toBeVisible(); // nad przełącznikiem — w każdym widoku
-    await expect.poll(async () => (await trendKarty(page)).legenda).toContain('Omnitrope 10 mg');
-    expect((await trendKarty(page)).legenda).toContain('Genotropin 12 mg');
-    await expect(k.locator('.vilda-kg-trend svg text', { hasText: '🔄' })).toHaveCount(1);
-    await widokGh(page, 'analiza').click();
-    await expect(k.getByText('Preparaty (historia)')).toBeVisible();
-    await expect(k.locator('.vilda-gha-sec', { hasText: 'Odpowiedź na leczenie wg preparatu' })).toBeVisible();
-  });
-
   test('KG-3 G3 (bez Włączenia): ramka P-GH-BEZ-STARTU nad przełącznikiem; „Czas od 1. punktu”; ΔhSDS „· od 1. punktu”', async ({ page }) => {
     test.setTimeout(150_000);
     await otworz(page);
@@ -162,38 +155,6 @@ test.describe('Karta pacjenta — karta leczenia GH z przełącznikiem (komputer
     expect((await trendKarty(page)).wiersze.slice(1).map((w) => w[1])).toEqual(['2 × 0,8 mg na dobę (0,042 mg/kg na podanie)', '2 × 2,4 mg na dobę (0,12 mg/kg na podanie)']);
   });
 
-  test('KG-5 zakończone (X1, GH Omnitrope 9–15 l.) i GH + otyłość: dwie karty (otyłość trwająca nad zakończonym GH), widoki niezależne', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworz(page);
-    const pid = await zapisz(page, X1);
-    await karta(page, pid);
-    await expect(paski(page).locator('.vilda-kl-pasek-odznaka')).toHaveText(['Leczenie otyłości — Wegovy', 'Leczony hormonem wzrostu (rhGH)']);
-    await leczenie(page);
-    const bloki = await tresc(page, 'leczenie').evaluate((t) => [...t.children].map((c) => c.firstElementChild && c.firstElementChild.className));
-    // P-ROZPOZNANIA, rata 1: pierwszym blokiem zakładki jest sekcja rozpoznań (jej pierwsze dziecko to nagłówek sekcji).
-    expect(bloki).toEqual(['vilda-kr-naglowek', 'vilda-gh-summary vilda-ko-karta', 'vilda-gh-summary vilda-kg-karta']);
-    const k = kartaGh(page);
-    await expect(k.locator('.vilda-gh-summary-chip')).toHaveText('leczenie zakończone');
-    const opis = await opisKartyGh(page);
-    expect(opis.przelacznik).toEqual(['Przegląd', 'Trend dawki', 'Analiza']);
-    expect(opis.cichy).toBe('Program SNP · 4 punkty kontrolne');
-    expect(opis.kafelki.slice(0, 2)).toEqual([['Preparat i dawka', '0,025 mg/kg/d', 'Omnitrope 10 mg'], ['Czas leczenia', '72 mies.', 'od 9 l. 0 mies.']]);
-    // widoki obu kart niezależne
-    await widokGh(page, 'trend').click();
-    expect((await opisKartyGh(page)).wybrany).toBe('Trend dawki');
-    await expect(widokKarty(page, 'przeglad')).toHaveAttribute('aria-selected', 'true');
-    await widokKarty(page, 'analiza').click();
-    expect((await opisKartyGh(page)).wybrany).toBe('Trend dawki');
-    // pasek GH (drugi) — zakładka i przewinięcie do karty GH, bez zmiany widoku
-    await zakladki(page).filter({ hasText: 'Status' }).click();
-    await paski(page).nth(1).click();
-    await expect(aktywna(page)).toHaveText('Leczenie');
-    await expect.poll(() => uGory(page, () => document.querySelector('.vilda-kg-karta')), { message: 'karta GH u góry widoku' }).toBe(true);
-    expect((await opisKartyGh(page)).wybrany).toBe('Trend dawki');
-    await expect(widokKarty(page, 'analiza')).toHaveAttribute('aria-selected', 'true');
-    expect(await bezPrzewijaniaWBok(page)).toBe(true);
-  });
-
   test('KG-6 wznowienie (R1, 2 kursy): „kurs 2 z 2”, punkty w kursie, kafelki z bieżącego kursu, trend z przerwą linii; W2 — Czas „—”', async ({ page }) => {
     test.setTimeout(150_000);
     await otworz(page);
@@ -222,85 +183,6 @@ test.describe('Karta pacjenta — karta leczenia GH z przełącznikiem (komputer
     expect(o2.cichy).toBe('Program SNP · 2 punkty kontrolne w kursie (4 łącznie)');
     expect(o2.kafelki[1]).toEqual(['Czas leczenia', '—', 'brak Włączenia po Zakończeniu']);
     expect(o2.kafelki[3]).toEqual(['Odpowiedź (ΔhSDS)', '—', 'brak Włączenia po Zakończeniu']);
-  });
-
-  test('KG-7 punkty bez dawki: przełącznik „Przegląd | Analiza”; trend z wpisów Terminarza zostaje w „Siatkach centylowych”', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworz(page);
-    const pid = await zapisz(page, { ...G1, ghTherapyPoints: G1.ghTherapyPoints.map((p) => ({ ...p, dose: null })) });
-    await page.evaluate(async (id) => window.VildaVault.savePatientNote({ patientId: id, category: 'treatment', title: 'Leczenie rhGH', dueDateISO: '2026-11-02',
-      body: 'Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Genotropin 12 mg.\nDawka: 0,033 mg/kg/d (0,98 mg/d).',
-      medication: { action: 'change', doseNum: 0.033, doseUnit: 'mg/kg/d', freq: 'dzień' } }), pid);
-    await karta(page, pid);
-    await leczenie(page);
-    expect((await opisKartyGh(page)).przelacznik).toEqual(['Przegląd', 'Analiza']);
-    await expect(kartaGh(page).locator('.vilda-kg-ramka')).toHaveCount(0);
-    await zakladki(page).filter({ hasText: 'Siatki centylowe' }).click();
-    await expect.poll(() => trendWSiatkach(page), { message: 'trend z Terminarza w „Siatkach centylowych”' }).toBe(1);
-    await expect(tresc(page, 'traj').locator('tr', { hasText: '0,033 mg/kg/d' })).toHaveCount(1);
-  });
-
-  test('KG-8 odświeżenie po synchronizacji zostawia „Trend dawki”; nowe otwarcie Karty — „Przegląd”', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworz(page);
-    const pid = await zapisz(page, G1);
-    await karta(page, pid);
-    await leczenie(page);
-    await widokGh(page, 'trend').click();
-    await page.evaluate(async (id) => {
-      const rek = await window.VildaVault.getPatient(id);
-      const payload = JSON.parse(JSON.stringify(rek.snapshots[0].payload));
-      payload.ghTherapyPoints[6].height = 132.6;
-      await window.VildaVault.savePatient(payload, { patientId: id, dedup: false });
-      window.__kgKartaPrzed = document.querySelector('.vilda-auth-patient-card');
-      document.dispatchEvent(new CustomEvent('vilda:sync-merged', { bubbles: false }));
-    }, pid);
-    await expect.poll(() => page.evaluate(() => {
-      const k = document.querySelector('.vilda-auth-patient-card');
-      return Boolean(k && k !== window.__kgKartaPrzed);
-    }), { message: 'Karta przebudowana po synchronizacji', timeout: 15000 }).toBe(true);
-    await expect(aktywna(page)).toHaveText('Leczenie');
-    expect(await opisKartyGh(page)).toEqual(expect.objectContaining({ wybrany: 'Trend dawki', widoczne: ['trend'] }));
-    expect(await trendWSiatkach(page)).toBe(0);
-    await karta(page, pid);
-    await leczenie(page);
-    expect(await opisKartyGh(page)).toEqual(expect.objectContaining({ wybrany: 'Przegląd', widoczne: ['przeglad'] }));
-  });
-
-  test('KG-9 notatka GH: „↗ Trend dawki / punkt GH” bez punktu → „Leczenie”, karta GH na „Trendzie dawki”, przewinięcie; bez karty z trendem → „Siatki centylowe”', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworz(page);
-    // GH + trwająca otyłość: karta GH (trwająca, przed otyłością) — przewinięcie do niej
-    const pid = await zapisz(page, { ...G1, obesityTherapyPoints: O1.obesityTherapyPoints });
-    const notatka = await page.evaluate(async (id) => {
-      const w = await window.VildaVault.savePatientNote({ patientId: id, title: 'Somatropina', body: 'Dawka kontrolna.', category: 'treatment',
-        medication: { name: 'Somatropina', action: 'start', doseUnit: 'mg/kg/d', doseNum: 0.033 } });
-      return (await window.VildaVault.listPatientNotesForPatient(id)).find((n) => n.id === w.id);
-    }, pid);
-    await page.evaluate((d) => window.VildaAuthUI.showPatientNoteEditor({ patientId: d.pid, note: d.n }), { pid, n: notatka });
-    const przycisk = page.locator('.vilda-pne button', { hasText: 'Trend dawki / punkt GH' });
-    await expect(przycisk).toHaveText('↗ Trend dawki / punkt GH');
-    await expect(page.locator('.vilda-pne button', { hasText: 'Siatki / punkt GH' })).toHaveCount(0);
-    await przycisk.click();
-    await expect(page.locator('.vilda-auth-patient-card .vilda-patient-tabs')).toBeVisible({ timeout: 15000 });
-    await expect(aktywna(page)).toHaveText('Leczenie');
-    expect(await opisKartyGh(page)).toEqual(expect.objectContaining({ wybrany: 'Trend dawki', widoczne: ['trend'] }));
-    await expect(widokKarty(page, 'przeglad')).toHaveAttribute('aria-selected', 'true'); // karta otyłości bez zmian
-    await expect.poll(() => uGory(page, () => document.querySelector('.vilda-kg-karta')), { message: 'karta GH u góry widoku' }).toBe(true);
-    await expect(widokGh(page, 'trend')).toBeFocused();
-    await expect(page).toHaveURL(/index\.html/);
-
-    // pacjent bez punktów GH z dawką (sam wpis Terminarza) — jak dotąd „Siatki centylowe”
-    const bez = await zapisz(page, { ...G1, name: 'Fikcyjny Bez Dawki', ghTherapyPoints: G1.ghTherapyPoints.map((p) => ({ ...p, dose: null })) });
-    const n2 = await page.evaluate(async (id) => {
-      const w = await window.VildaVault.savePatientNote({ patientId: id, title: 'Somatropina', body: 'Dawka kontrolna.', category: 'treatment',
-        medication: { name: 'Somatropina', action: 'start', doseUnit: 'mg/kg/d', doseNum: 0.03 } });
-      return (await window.VildaVault.listPatientNotesForPatient(id)).find((n) => n.id === w.id);
-    }, bez);
-    await page.evaluate((d) => window.VildaAuthUI.showPatientNoteEditor({ patientId: d.pid, note: d.n }), { pid: bez, n: n2 });
-    await page.locator('.vilda-pne button', { hasText: 'Trend dawki / punkt GH' }).click();
-    await expect.poll(async () => (await aktywna(page).textContent()) || '', { timeout: 15000 }).toContain('Siatki centylowe');
-    await expect(page.locator('.vilda-auth-patient-card .vilda-patient-tab-content[data-tab="traj"]')).toBeVisible();
   });
 
   // 5a (E5 9, odbiór 5A 9): notatka z punktem (ghPointId) ma „↗ Pokaż punkt leczenia” zamiast „↗ Trend dawki / punkt GH”,

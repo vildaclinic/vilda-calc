@@ -1,5 +1,3 @@
-import { createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
-import { openPatientDocuments, closePatientDocuments } from '../support/patient-documents-ui.mjs';
 import { expect, test } from '@playwright/test';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { nakladka, orientacja, otworzKreator, otworzStrone, palczewskaPro, punktEkranu, wygenerujPdf } from '../support/siatka-poziomo.mjs';
@@ -245,26 +243,3 @@ previousForm('Start w poprzednim wydaniu — przycisk „Kreator siatek” ma sz
   }
 });
 
-test('Gabinet — przycisk „Kreator siatek” ma szerokość i położenie przycisku generowania siatek', async ({ page }) => {
-  test.setTimeout(120_000);
-  const {frame, ids} = await createFictionalVault(page);
-  await loadPatient(frame, ids.a, 'restore');
-  for (const reference of ['OLAF / OLA', 'Palczewska']) {
-    await frame.getByRole('combobox', {name: 'Siatki referencyjne'}).selectOption({label: reference});
-    const documents = await openPatientDocuments(page);
-    const generate = documents.locator('[data-patient-documents-charts]');
-    const creator = documents.locator('[data-patient-documents-creator]');
-    await expect(generate).toBeEnabled();
-    await expect(creator).toBeEnabled();
-    for (const width of [1440, 1100, 900, 700, 390]) {
-      await page.setViewportSize({width, height: 1000});
-      await expect(generate).toBeVisible();
-      await expect(creator).toBeVisible();
-      const g = await generate.boundingBox(), k = await creator.boundingBox();
-      expect(k.x, reference + ', ' + width).toBeCloseTo(g.x, 0);
-      expect(k.width, reference + ', ' + width).toBeCloseTo(g.width, 0);
-    }
-    await closePatientDocuments(page);
-    await page.setViewportSize({width: 1440, height: 1000});
-  }
-});

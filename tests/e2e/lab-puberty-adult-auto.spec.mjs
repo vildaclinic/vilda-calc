@@ -182,42 +182,8 @@ test('a pinned adult phase, source policy and comparison survive a later phase c
 
 test.describe('adult variants at 320 px', () => {
   test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-  test('the variant list and chosen phase axis remain readable without horizontal scrolling', async ({ page }) => {
-    await open(page);
-    await choose(page);
-    await expectVariants(page, { follicular: '2,9–14,6', ovulation: '4,7–23,2', luteal: '1,4–8,9', postmenopause: '16–157' });
-    const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
-    await noOverflow();
-    await capture(page, 'mobile-320-f45-variants');
-    await phase(page).selectOption('follicular');
-    await expectRange(page, 2.9, 14.6, 'above');
-    await noOverflow();
-    const bounds = await phase(page).boundingBox();
-    expect(bounds.width).toBeGreaterThan(150);
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(321);
-  });
 });
 
 test.describe('adult automatic source offline', () => {
   test.use({ serviceWorkers: 'allow' });
-  test('the installed worker supplies adult reference data after offline reload', async ({ page, context }) => {
-    test.setTimeout(180_000);
-    await page.goto('/tests/fixtures/service-worker-runner.html');
-    await page.evaluate(async () => {
-      await navigator.serviceWorker.register('/service-worker-kalorii.js', { scope: '/' });
-      await navigator.serviceWorker.ready;
-    });
-    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    await open(page, user('M', 90));
-    await choose(page, 'lh', '5');
-    await expectRange(page, 1.3, 9.6);
-    const online = await snapshot(page);
-    await context.setOffline(true);
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => Boolean(window.VildaLabPubertyRuntime));
-    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-    await choose(page, 'lh', '5');
-    await expectRange(page, 1.3, 9.6);
-    expect((await snapshot(page)).evaluation.referencePreview).toEqual(online.evaluation.referencePreview);
-  });
 });

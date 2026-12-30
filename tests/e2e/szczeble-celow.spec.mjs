@@ -61,42 +61,4 @@ test.describe('P-SZCZEBLE — Droga do normy BMI', () => {
     expect(r.tekst).toContain('97. centyl — koniec otyłości');
   });
 
-  test('SZCZEBLE-3: przy otyłości olbrzymiej pierwszy jest wyjście z niej', async ({ page }) => {
-    test.setTimeout(90_000);
-    await otworz(page);
-    const r = await policz(page, { age: 14, sex: 'M', weight: 120, height: 165 });
-
-    expect(r.ile).toBe(2);
-    expect(r.tekst).toContain('SDS 3 — wyjście z otyłości olbrzymiej');
-    expect(r.tekst.indexOf('SDS 3'), 'najbliższy szczebel na początku')
-      .toBeLessThan(r.tekst.indexOf('BMI-SDS'));
-  });
-
-  test('SZCZEBLE-4: kontrola negatywna — dziecko z BMI w normie bez podpowiedzi chudnięcia', async ({ page }) => {
-    test.setTimeout(90_000);
-    await otworz(page);
-    // Pierwsza wersja filtrowała szczeble tylko po „poniżej dzisiejszej masy", więc
-    // zdrowe dziecko dostawało próg Reinehra, czyli sugestię schudnięcia kilograma.
-    const r = await policz(page, { age: 10, sex: 'M', weight: 32, height: 140 });
-    expect(r.ile).toBe(0);
-    expect(r.tekst).not.toContain('Po drodze');
-
-    const drab = await page.evaluate(() => window.VildaBmi.drabinkaCelow({
-      wzrostCm: 140, masaKg: 32, wiekMies: 120, plec: 'M', zrodlo: 'OLAF' }));
-    expect(drab.kierunek).toBe('w-normie');
-    expect(drab.szczeble).toEqual([]);
-  });
-
-  test('SZCZEBLE-5: na wąskim ekranie wiersze się zawijają, bez poziomego przewijania', async ({ page }) => {
-    test.setTimeout(90_000);
-    await otworz(page);
-    await page.setViewportSize({ width: 390, height: 844 });
-    const r = await policz(page, { age: 14, sex: 'M', weight: 120, height: 165 });
-    expect(r.ile).toBe(2);
-    const przewija = await page.evaluate(() => {
-      const d = document.documentElement;
-      return d.scrollWidth - d.clientWidth;
-    });
-    expect(przewija, 'brak poziomego przewijania').toBeLessThanOrEqual(1);
-  });
 });

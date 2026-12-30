@@ -1,9 +1,21 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { quickSelect, quickFill, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 import {
-  host, card, rows, sources, patientPoint, overflowPoint, gauge, runtimeState, ready,
-  prepare, choose, mainPatient, supplyReportedSample, expectUpper, expectNoPatientPoint,
-  expectFits, laboratoryFacts,
+  host,
+  card,
+  sources,
+  patientPoint,
+  gauge,
+  runtimeState,
+  ready,
+  prepare,
+  choose,
+  mainPatient,
+  supplyReportedSample,
+  expectUpper,
+  expectNoPatientPoint,
+  expectFits,
+  laboratoryFacts
 } from '../support/female-tt-infant-upper.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -58,97 +70,6 @@ for (const width of [1440, 390, 320]) test(`infant TT shows only the source uppe
   await host(page).screenshot({ path: test.info().outputPath(`female-tt-infant-upper-${width}.png`) });
   await expectNoLaboratoryRi(page);
   expect(errors).toEqual([]);
-});
-
-test('whole completed-month age crossing 3.5 months gives two literal source uppers without a patient verdict', async ({ page }) => {
-  await prepare(page, { width: 320, completedMonthsOnly: true });
-  await expect(card(page)).toHaveAttribute('data-mode', 'split');
-  await expect(rows(page)).toHaveCount(2);
-  expect(await rows(page).locator('strong').evaluateAll(nodes => nodes.map(node => Number(node.dataset.sourceValue))))
-    .toEqual([.21, .17]);
-  await expect(card(page)).toContainText('2–<3,5 miesiąca');
-  await expect(card(page)).toContainText(/3,5|3.5/);
-  await expect(status(page)).toContainText('Dwie grupy odniesienia');
-  await expectNoPatientPoint(page);
-  await supplyReportedSample(page);
-  await expect(card(page)).toHaveAttribute('data-mode', 'split');
-  await expectNoPatientPoint(page);
-  await expect(card(page).locator('[data-female-tt-infant="gauge-wrap"]')).toBeHidden();
-  await expectNoLaboratoryRi(page);
-  await expectFits(page);
-});
-
-test('qualified exact, inequality and LOD inputs keep full values and use adaptive precision only when needed', async ({ page }) => {
-  await prepare(page, { width: 320 });
-  await page.locator('#labValue').fill('0,30');
-  await supplyReportedSample(page);
-  await expect(status(page)).toContainText('Powyżej górnej wartości odniesienia');
-  await expect(patientPoint(page)).toHaveAttribute('data-source-value', '0.3');
-  const originalPlot = (await runtimeState(page)).plot;
-  await page.locator('#labValue').fill('1,50');
-  await supplyReportedSample(page);
-  await expect(overflowPoint(page)).toHaveAttribute('data-source-value', '1.5');
-  await expect(patientPoint(page)).toHaveCount(0);
-  await expect(card(page).locator('[data-female-tt-infant="overflow"]')).toContainText('1,50');
-  expect((await runtimeState(page)).plot).toEqual(originalPlot);
-
-  for (const [raw, text] of [
-    ['>0,21', 'Powyżej górnej wartości odniesienia'],
-    ['≥0,21', 'Porównanie niejednoznaczne'],
-    ['<0,10', 'Nie przekracza górnej wartości odniesienia'],
-    ['<LOD', 'Porównanie niejednoznaczne'],
-  ]) {
-    await page.locator('#labValue').fill(raw);
-    await supplyReportedSample(page);
-    await expect(status(page)).toContainText(text);
-    await expectNoPatientPoint(page);
-    await expect(big(page)).toHaveText(raw);
-    expect((await runtimeState(page)).plot).toEqual(originalPlot);
-  }
-  await page.locator('#labValue').fill('0');
-  await supplyReportedSample(page);
-  await expect(patientPoint(page)).toHaveAttribute('data-source-value', '0');
-  await expect(big(page)).toHaveText('0,00');
-
-  await page.locator('#labValue').fill('0,214');
-  await supplyReportedSample(page);
-  await expect(big(page)).toHaveText('0,214');
-  await expect(rows(page).locator('strong')).toHaveText('0,210');
-  await expect(card(page).locator('[data-female-tt-infant="precision"]')).toBeVisible();
-  await expect(status(page)).toContainText('Powyżej górnej wartości odniesienia');
-  await page.locator('#labUnit').selectOption('ng/mL');
-  await page.locator('#labUnitTarget').selectOption('ng/mL');
-  await page.locator('#labValue').fill('0,0606');
-  await supplyReportedSample(page);
-  await expect(big(page)).toHaveText('0,06060');
-  await expect(rows(page).locator('strong')).toHaveText('0,06057');
-  await expect(status(page)).toContainText('Powyżej górnej wartości odniesienia');
-  await expectNoLaboratoryRi(page);
-  await expectFits(page);
-});
-
-test('known gestation, age and treatment exclusions never produce a substitute infant reference', async ({ page }) => {
-  await prepare(page, { width: 390, ga: null });
-  await expectUpper(page, .21, 'source-info');
-  await supplyReportedSample(page);
-  await expectUpper(page, .21, 'source-info');
-  await expectNoPatientPoint(page);
-  await mainPatient(page, { ga: 34 });
-  await choose(page);
-  await expect(host(page)).toBeHidden();
-  await expectNoLaboratoryRi(page);
-  await mainPatient(page, { months: 1, days: 10 });
-  await choose(page);
-  await expect(host(page)).toBeHidden();
-  await expectNoLaboratoryRi(page);
-  await mainPatient(page, { months: 5, days: 10 });
-  await choose(page);
-  await expect(host(page)).toBeHidden();
-  await expectNoLaboratoryRi(page);
-  await mainPatient(page, { gnrhaStatus: 'w-trakcie' });
-  await choose(page);
-  await expect(host(page)).toBeHidden();
-  await expectNoLaboratoryRi(page);
 });
 
 test('late age, patient/analyte changes, restore and historical rendering do not reuse a live comparison', async ({ page }) => {

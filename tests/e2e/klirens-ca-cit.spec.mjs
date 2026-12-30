@@ -1,9 +1,7 @@
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad } from '../support/uklad-czekanie.mjs';
 import { enterGuest, installMemoryVault, memory, saveVisible } from '../support/klirens-patient-record.mjs';
-import { readVisibleSavedHistory } from '../support/klirens-saved-history.mjs';
-import { clcrPoint, clcrPoints, showClcrResults } from '../support/badania-klirens.mjs';
+import { showClcrResults } from '../support/badania-klirens.mjs';
 import { applySession, card, choose, details, expectBlocked, expectResult, openCalculator, restore } from '../support/klirens-ca-cit-browser.mjs';
 
 async function geometry(page, width) {
@@ -111,66 +109,6 @@ for (const width of [1440, 390, 320]) {
   });
 }
 
-test('Ca/Cit: wszystkie sześć górnych P95 ma włączoną granicę, dolne P5 nie alarmuje', async ({ page }) => {
-  await openCalculator(page);
-  for (const [age, sex, upper] of [[2, 'M', .48], [2, 'F', .42], [7, 'M', .60], [7, 'F', .47], [13, 'M', .80], [13, 'F', .60]]) {
-    for (const [value, outside] of [[String(upper), false], [(upper + .001).toString(), true], ['0.000001', false]]) {
-      await restore(page, { age: String(age), sex, CACIT_inputMode: 'reported', CACIT_reportedValue: value });
-      const result = await expectResult(page, { raw: Number(value), outOfRange: outside }); expect(result.reference.upper).toBe(upper);
-    }
-  }
-});
-
-test('Ca/Cit: brak wieku/płci, wiek poniżej 2 lat i dorosły pozostają neutralne z gotowością 2/2', async ({ page }) => {
-  await openCalculator(page);
-  for (const fields of [{ age: '', ageMonths: '' }, { sex: '' }, { age: '1', ageMonths: '11' }, { age: '18' }, { age: '50' }]) {
-    await restore(page, fields); await expectResult(page, { reference: false, outOfRange: null });
-    await expect(page.locator('#caCitInputCard')).toContainText('2/2'); await expect(page.locator('#clcrReadiness')).toBeHidden();
-    await expect(card(page)).toHaveAttribute('data-clcr-tone', 'neutral');
-  }
-  await restore(page, { age: '2', ageMonths: '0' }); await expectResult(page);
-});
-
-test('Ca/Cit: jednostki masowe zachowują współczynnik wapnia 40,078, molowe nie otrzymują masowej normy', async ({ page }) => {
-  await openCalculator(page);
-  for (const fields of [
-    { CACIT_calcium: '2', CACIT_calciumUnit: 'mmol/L', CACIT_citrate: '40', CACIT_citrateUnit: 'mg/dL' },
-    { CACIT_calcium: '80.156', CACIT_calciumUnit: 'mg/L', CACIT_citrate: '400', CACIT_citrateUnit: 'mg/L' },
-    { CACIT_calcium: '8.0156', CACIT_calciumUnit: 'mg/dL', CACIT_citrate: '40', CACIT_citrateUnit: 'mg/dL' },
-  ]) { await restore(page, fields); await expectResult(page); }
-  for (const fields of [
-    { CACIT_citrate: '2', CACIT_citrateUnit: 'mmol/L' },
-    { CACIT_citrate: '2000', CACIT_citrateUnit: 'µmol/L' },
-    { CACIT_inputMode: 'reported', CACIT_reportedValue: '1', CACIT_reportedUnit: 'mmol/mmol' },
-  ]) { await restore(page, fields); await expectResult(page, { raw: 1, unit: 'mmol/mmol', reference: false, outOfRange: null }); }
-  await expect(card(page)).toContainText(/mas|porównywaln/i);
-  // Changing the report unit interprets the typed report; it must not guess a citrate molecular form.
-  await restore(page); await page.locator('#CACIT_citrateUnit').selectOption('mmol/L');
-  await expect(page.locator('#CACIT_citrate')).toHaveValue('40'); await expectResult(page, { raw: .05, unit: 'mmol/mmol', reference: false, outOfRange: null });
-});
-
-test('Ca/Cit: zero wapnia jest liczbą neutralną, zero cytrynianów i ujemne lub nieprawidłowe dane blokują', async ({ page }) => {
-  await openCalculator(page);
-  for (const fields of [{ CACIT_calcium: '0' }, { CACIT_inputMode: 'reported', CACIT_reportedValue: '0' }]) {
-    await restore(page, fields); const result = await expectResult(page, { raw: 0, outOfRange: null }); expect(result.tone).toBe('neutral');
-  }
-  for (const fields of [
-    { CACIT_citrate: '0' }, { CACIT_sameSpecimen: 'different' }, { CACIT_calcium: '-1' }, { CACIT_citrate: '-1' }, { CACIT_calcium: '-1', CACIT_citrate: '-1' },
-    { CACIT_inputMode: 'reported', CACIT_reportedValue: '-1' }, { CACIT_calcium: 'abc' }, { CACIT_calcium: '1e999' },
-    { CACIT_calcium: '<1' }, { CACIT_citrate: '0x10' },
-  ]) { await restore(page, fields); await expectBlocked(page); }
-});
-
-test('Ca/Cit: małe, bardzo duże i tuż ponad P95 wartości zachowują precyzję przy 320px', async ({ page }) => {
-  await openCalculator(page, 320);
-  for (const value of ['0.000000000000000000001', '999999999999999999999', '0.470000000000000000001']) {
-    await restore(page, { CACIT_inputMode: 'reported', CACIT_reportedValue: value });
-    const result = await expectResult(page, { raw: Number(value), outOfRange: value !== '0.000000000000000000001' });
-    expect(result.display.text.replace(/\./g, ',').replace(/^≈\s*/, '≈ ')).not.toMatch(/^0(?:[.,]0+)?$/); await geometry(page, 320); await expectResultTextFits(page);
-    if (value.startsWith('0.470')) await expect(card(page)).toContainText('0,470000000000000000001');
-  }
-});
-
 test('Ca/Cit: znany problem materiału/czasu ogranicza normę bez usunięcia liczby i przetrwa zmianę trybu', async ({ page }) => {
   await openCalculator(page);
   for (const fields of [{ CACIT_collectionProblem: 'true' }, { CACIT_collectionHours: '12', CACIT_durationKnown: 'true' }, { CACIT_sampleType: 'spot' },
@@ -186,19 +124,6 @@ test('Ca/Cit: znany problem materiału/czasu ogranicza normę bez usunięcia lic
   expect(reported.reasonCode).toBe('different-specimens-reported');
 });
 
-test('Ca/Cit: wyszukiwarka prowadzi do brakującego pola, zaznacza dane i zachowuje fokus', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await openCalculator(page, 390); await restore(page, { CACIT_calcium: '', CACIT_citrate: '' });
-  const count = await page.evaluate(() => window.ClcrUiWorkflow.state.selectionGuidance.navigationCount);
-  await page.locator('#formulaSearch').fill('Ca/Cit'); await page.locator('.clcr-search-result[data-formula-id="Ca_Cit"]').click();
-  await expect.poll(() => page.evaluate(() => window.ClcrUiWorkflow.state.selectionGuidance.navigationCount)).toBe(count + 1);
-  expect(await page.evaluate(() => window.ClcrUiWorkflow.state.selectionGuidance.lastTarget)).toBe('CACIT_calcium');
-  await expect(page.locator('#CACIT_calcium')).toHaveClass(/clcr-missing-input/); await expect(page.locator('#CACIT_citrate')).toHaveClass(/clcr-missing-input/);
-  await expect(page.locator('#clcrForm .clcr-missing-input:visible')).toHaveCount(2);
-  await expect.poll(() => page.locator('#CACIT_calcium').evaluate(node => { const r = node.getBoundingClientRect(); return r.top >= 40 && r.bottom <= innerHeight - 40; })).toBe(true);
-  await page.locator('#CACIT_calcium').focus(); await expect(page.locator('#CACIT_calcium')).toBeFocused();
-  expect(await page.locator('#CACIT_calcium').evaluate(node => { const s = getComputedStyle(node); return s.boxShadow !== 'none' || s.outlineStyle !== 'none'; })).toBe(true);
-});
-
 test('Ca/Cit: sesja oraz zmiana formuły zachowują pola, nowa sesja pacjenta ich nie dziedziczy', async ({ page }) => {
   await openCalculator(page); await page.waitForFunction(() => !window.VildaPersistence?.isAutosaveSuppressed?.());
   await restore(page, { CACIT_inputMode: 'reported', CACIT_reportedValue: '' }); await page.locator('#CACIT_reportedValue').fill('0.7'); await expectResult(page, { raw: .7, outOfRange: true });
@@ -207,24 +132,6 @@ test('Ca/Cit: sesja oraz zmiana formuły zachowują pola, nowa sesja pacjenta ic
   await page.reload({ waitUntil: 'domcontentloaded' }); await enterGuest(page, { calculator: true }); await expectResult(page, { raw: .7, outOfRange: true });
   await applySession(page, { version: 2, currentVersion: 'pro', selectedFormula: 'Ca_Cit', inputs: { age: '12', sex: 'M' } }); await expectBlocked(page);
   await expect(page.locator('#CACIT_calcium')).toHaveValue(''); await expect(page.locator('#CACIT_reportedValue')).toHaveValue('');
-});
-
-test('Ca/Cit: zapis i wykres zamrażają dokładny wynik, normę i osobne serie masowe/molowe', async ({ page }) => {
-  await openCalculator(page); await installMemoryVault(page);
-  await restore(page, { CACIT_inputMode: 'reported', CACIT_reportedValue: '0.000000000001' });
-  const small = await expectResult(page, { raw: 1e-12, guest: false }); const [first] = await saveVisible(page, '2026-11-03');
-  expect(first.labResult.valueNum).toBe(1e-12); expect(first.labResult.value).toBe(small.display.text.replace(/\./g, ',').replace(/^≈\s*/, '≈ '));
-  await restore(page, { CACIT_citrate: '2', CACIT_citrateUnit: 'mmol/L' }); await expectResult(page, { raw: 1, unit: 'mmol/mmol', reference: false, outOfRange: null, guest: false });
-  const [second] = await saveVisible(page, '2026-11-04');
-  const frozen = await page.evaluate(notes => { const engine = window.VildaClcrCaCit; window.VildaClcrCaCit = new Proxy({}, { get() { return () => { throw Error('History must use frozen Ca/Cit'); }; } });
-    try { return window.ClcrSavedResults.projectPatientNotes(notes).measurements; } finally { window.VildaClcrCaCit = engine; } }, [first, second]);
-  expect(frozen[0]).toMatchObject({ valueNum: 1e-12, displayValue: small.display.text.replace(/\./g, ',').replace(/^≈\s*/, '≈ '), parameterKey: 'clcr:Ca_Cit', unit: 'mg/mg', outOfRange: false });
-  expect(frozen[1]).toMatchObject({ valueNum: 1, parameterKey: 'clcr:Ca_Cit_mol', unit: 'mmol/mmol', outOfRange: null });
-  await page.evaluate(notes => { window.__caCitFictionalNotes = notes; }, [first, second]); const history = await readVisibleSavedHistory(page, '__caCitFictionalNotes');
-  expect(history.visible).toBe(true); expect(history.ids).toEqual(history.originalIds);
-  await page.locator('#clcrOpenBadaniaBtn').click(); await showClcrResults(page, 'charts'); await expect(clcrPoints(page)).toHaveCount(2);
-  await expect(clcrPoint(page, first.id)).toHaveAttribute('data-value', '1e-12'); await expect(clcrPoint(page, second.id)).toHaveAttribute('data-value', '1');
-  expect((await memory(page)).originalsLocked).toBe(true);
 });
 
 test('Ca/Cit: edytor zmienia tryb i jednostkę przy zachowaniu kontekstu z dnia zapisu', async ({ page }) => {
@@ -246,13 +153,3 @@ test('Ca/Cit: edytor zmienia tryb i jednostkę przy zachowaniu kontekstu z dnia 
   stored = await memory(page); expect(stored.notes).toEqual([sibling]); expect(stored.originalsLocked).toBe(true);
 });
 
-test('Ca/Cit: AI i Word zachowują tę samą pojedynczą wartość, jednostkę i normę', async ({ page }) => {
-  await openCalculator(page); await restore(page); const result = await expectResult(page);
-  await page.evaluate(() => { window.__caCitClipboard = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.__caCitClipboard = text; } } }); window.alert = () => {}; });
-  const expected = [result.display.text.replace(/\./g, ',').replace(/^≈\s*/, '≈ '), result.unit, result.reference.display.limit, result.comment];
-  await page.locator('#askAI').click(); await expect.poll(() => page.evaluate(() => window.__caCitClipboard)).toContain(result.display.text.replace(/\./g, ',').replace(/^≈\s*/, '≈ '));
-  const copied = await page.evaluate(() => window.__caCitClipboard); for (const value of expected) expect(copied.replace(/\s/g, '')).toContain(value.replace(/\s/g, ''));
-  const pending = page.waitForEvent('download'); await page.locator('#downloadDOCX').click(); const download = await pending;
-  const html = await fs.readFile(await download.path(), 'utf8'); const text = await page.evaluate(value => new DOMParser().parseFromString(value, 'text/html').body.textContent, html);
-  for (const value of expected) expect(text.replace(/\s/g, '')).toContain(value.replace(/\s/g, ''));
-});

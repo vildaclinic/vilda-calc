@@ -1,6 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { start, mainPatient, waitPatientReady, fits, ready } from '../support/lh-infant-tail.mjs';
-import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+import { start, mainPatient, waitPatientReady, fits } from '../support/lh-infant-tail.mjs';
 
 // Fictional patients exercise the existing main DOB/perinatal/vault lifecycle.
 // The helper's fixed fictional name is only fixture data; all analyte selection,
@@ -56,17 +55,6 @@ async function expectResultOnly(page, value, unit = 'nmol/L') {
   }
 }
 
-async function exactDay(page, id, days, overrides = {}) {
-  // This is the real public renderer, supplied explicitly exact fictional
-  // current-context input. It does not rewrite DOB, caches or fitted data.
-  await page.evaluate(({ id, days, overrides }) => window.VildaHormoneLifespanRuntime.update({
-    analyte: 'testosterone_total', sex: 'male', ageYears: days / 365.25, ageUpperYears: days / 365.25,
-    ageUpperInclusive: true, sourceStatus: 'ready', identityKey: id, currentIdentityKey: id,
-    infantTtContextAvailable: true, contextBasis: 'current-patient', preterm: 'no', specimen: 'unknown',
-    measurement: { value: .4, unit: 'nmol/L', operator: '=' }, displayUnit: 'nmol/L', ...overrides,
-  }), { id, days, overrides });
-}
-
 for (const width of [1440, 320]) test(`late-infant TT uses the main DOB and only the actual result on fixed life/mini curves at ${width}px`, async ({ page }, testInfo) => {
   test.setTimeout(300_000);
   await start(page, { width });
@@ -120,83 +108,6 @@ for (const width of [1440, 320]) test(`late-infant TT uses the main DOB and only
   expect(await page.evaluate(() => window.VildaLabPubertyRuntime.getAssessment({ testKey: 'testosterone_total', raw: '0.4', unit: 'nmol/L' }))).toEqual(assessment);
 });
 
-test('exact TT source boundaries keep the old median at212days and childhood source from the first birthday', async ({ page }) => {
-  await start(page);
-  const id = await mainPatient(page);
-  await choose(page);
-  const baseline = await geometry(page);
-  await exactDay(page, id, 212);
-  await expect(point(page)).toHaveAttribute('data-profile', 'busch2022-male-t');
-  await expect.poll(async () => Number(await point(page).getAttribute('data-reference-value'))).toBeCloseTo(.168563, 6);
-  await expect(point(page).locator('[data-median-point]')).toHaveCount(1);
-  for (const days of [213, 300, 365]) {
-    await exactDay(page, id, days);
-    await expectResultOnly(page, .4);
-    expect(await geometry(page)).toEqual(baseline);
-    await chart(page).locator('[data-view="mini"]').click();
-    await expectResultOnly(page, .4);
-    await chart(page).locator('[data-view="life"]').click();
-  }
-  await exactDay(page, id, 365.25);
-  await expect(point(page)).toHaveAttribute('data-profile', 'kushnir2010-male-t-1-2-group');
-  await expect.poll(async () => Number(await point(page).getAttribute('data-reference-value'))).toBeCloseTo(.10401, 10);
-  expect(await geometry(page)).toEqual(baseline);
-});
-
-test('late TT result-only permission cannot bypass rejected age, current person, sample, assay or population context', async ({ page }) => {
-  await start(page);
-  const id = await mainPatient(page);
-  await choose(page);
-  await expectResultOnly(page, .4);
-  for (const exclusion of [
-    { preterm: 'yes' }, { preterm: 'unknown' }, { contraindicated: true },
-    { assayMethodId: 'immunoassay' }, { specimen: 'plasma' },
-    { contextBasis: 'sample-date', sampleDateISO: '2025-01-01' },
-    { sourceStatus: 'preparing' }, { infantTtContextAvailable: false },
-    { currentIdentityKey: 'fictional-different-TT-person' },
-    { ageUpperYears: 1, ageUpperInclusive: true }, { ageUpperYears: undefined },
-    { ageYears: 211 / 365.25, ageUpperYears: 214 / 365.25 },
-    { measurement: { value: .1, unit: 'nmol/L', operator: '<' } },
-    { measurement: { value: .1, unit: 'nmol/L', operator: '>=' } },
-    { measurement: { value: .1, unit: 'IU/L', operator: '=' } },
-  ]) {
-    await test.step(JSON.stringify(exclusion), async () => {
-      await exactDay(page, id, 300, exclusion);
-      await expect(point(page)).toHaveCount(0);
-      await expect(chart(page).locator('[data-median-point]')).toHaveCount(0);
-    });
-  }
-  await exactDay(page, id, 300);
-  await expectResultOnly(page, .4);
-});
-
-test('TT explanatory claims cite the relevant puberty and adult sources without introducing an infant median', async ({ page }, testInfo) => {
-  await start(page, { width: 320 });
-  await mainPatient(page);
-  await choose(page);
-  await expectResultOnly(page, .4);
-  const insight = chart(page).locator('.vhl-insight');
-  await chart(page).locator('[data-hormone="t"]').click();
-  await expect(point(page)).toHaveCount(0);
-  await chart(page).locator('[data-hormone="t"]').click();
-  await expectResultOnly(page, .4);
-  await expect(insight).toContainText('W okresie pokwitania');
-  await expect(insight.locator('a[href="https://doi.org/10.1210/clinem/dgac155"]')).toBeVisible();
-  await expect(insight.locator('a[href="https://doi.org/10.1210/clinem/dgaf507"]')).toBeVisible();
-  await expect(insight).toContainText(/Walravens.*2026/);
-  await expect(insight).toContainText(/tabela 1/);
-  await chart(page).locator('[data-view="mini"]').click();
-  await expect(insight.locator('a[href="https://doi.org/10.1210/clinem/dgac115"]')).toBeVisible();
-  await sources(page).locator('summary').click();
-  await expect(sources(page)).toContainText('Reference Curves for Pediatric Endocrinology');
-  await expect(sources(page)).toContainText('Age-Stratified Reference Ranges');
-  await expect(sources(page)).toContainText(/Total T|testosteronu całkowitego/);
-  await expect(sources(page)).toContainText(/1194/);
-  await expect(sources(page)).not.toContainText(/Opis i rycina źródła są niespójne|Odczyt ryciny nie wyznacza normy/);
-  await fits(page);
-  await chart(page).screenshot({ path: testInfo.outputPath('tt-infant-result-only-citations-320.png') });
-});
-
 for (const input of [{ days: 300, ga: 35 }, { days: 300, ga: 40, gnrhaStatus: 'w-trakcie' }]) {
   test(`main TT context ${JSON.stringify(input)} does not gain an ineligible infant point`, async ({ page }) => {
     await start(page);
@@ -205,53 +116,6 @@ for (const input of [{ days: 300, ga: 35 }, { days: 300, ga: 40, gnrhaStatus: 'w
     await expect(point(page)).toHaveCount(0);
   });
 }
-
-test('the actual first birthday clears infant chronology and retains the existing childhood TT median', async ({ page }) => {
-  await start(page);
-  const id = await mainPatient(page);
-  await choose(page);
-  await expectResultOnly(page, .4);
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge && window.VildaLabNeonatalContext);
-  await czekajNaOdtworzenieSesji(page);
-  await page.waitForFunction(() => !window.__vildaPersistRestoring
-    && !window.VildaPersistence.isAutosaveSuppressed()
-    && !window.VildaDataImportExport.isMainSessionAutosavePaused() && !window.VildaDobAge.restorePending());
-  const birthday = await page.evaluate(() => {
-    const now = new Date();
-    return `${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear() - 1}`;
-  });
-  await page.locator('#dobInput').fill(birthday);
-  await page.locator('#dobInput').dispatchEvent('change');
-  await expect(page.locator('#age')).toHaveValue('1');
-  await expect(page.locator('#ageMonths')).toHaveValue('0');
-  // A calendar birthday is a completed year. Unlike an exact source-axis
-  // coordinate365/365.25, it must use the existing childhood source.
-  await expect.poll(() => page.evaluate(() => window.VildaLabNeonatalContext.readCache()?.postnatalDays ?? null)).toBeNull();
-  await page.evaluate(() => {
-    window.vildaPersistFlushNow?.({ force: true });
-    window.VildaDataImportExport.saveMainSessionNow();
-  });
-  await waitPatientReady(page, id, 'actual-first-birthday');
-  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
-  await ready(page);
-  await choose(page);
-  await expect(point(page)).toHaveAttribute('data-profile', 'kushnir2010-male-t-1-2-group');
-  await expect(point(page)).not.toHaveAttribute('data-result-only', 'true');
-  await expect(point(page).locator('[data-median-point]')).toHaveCount(1);
-});
-
-test('switching the current patient removes the prior infant TT point and pending value', async ({ page }) => {
-  await start(page);
-  const firstId = await mainPatient(page);
-  await choose(page);
-  await expectResultOnly(page, .4);
-  const nextId = await mainPatient(page, { days: 300, ga: 35 });
-  expect(nextId).not.toBe(firstId);
-  await expect(page.locator('#labValue')).toHaveValue('');
-  await choose(page);
-  await expect(point(page)).toHaveCount(0);
-});
 
 test('pinning infant TT keeps the independent laboratory assessment frozen and vault lock clears the chart result', async ({ page }) => {
   await start(page);

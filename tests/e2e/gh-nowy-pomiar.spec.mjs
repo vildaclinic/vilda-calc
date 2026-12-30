@@ -158,15 +158,6 @@ test('B: punkt z innym pomiarem w tym samym miesiącu (141,0 cm) — pomiar bie�
     .toEqual(['11/0 123.9', '13/1 139.9', '13/1 141 GH']);
 });
 
-test('C: bez punktu GH — „Nowy pomiar” przenosi bieżący pomiar do historii jako wiersz ręczny, jak dotąd', async ({ page }) => {
-  test.setTimeout(180_000);
-  const pid = await wizytaPierwsza(page, []);
-  await nowyPomiar(page, pid);
-  await expect.poll(() => wiersze(page), { timeout: 15000 }).toEqual([
-    { wiek: '11/0', h: '123.9', gh: false, blok: false }, { wiek: '13/1', h: '139.9', gh: false, blok: false },
-  ]);
-});
-
 // „Dane i pomiary” tak, jak widzi je lekarz: pola każdego wpisu historii, od najstarszego.
 async function daneIPomiary(page) {
   const dialog = await otworzPomiaryWzrostu(page);

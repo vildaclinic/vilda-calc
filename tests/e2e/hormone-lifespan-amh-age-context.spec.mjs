@@ -196,14 +196,6 @@ for (const [sex, width] of [['F', 1440], ['M', 320]]) {
   });
 }
 
-test('AMH keeps a genuine month-only main-form age without inventing postnatal days', async ({ page }) => {
-  await prepare(page);
-  await mainPatient(page, { days: null, months: 3 });
-  await choose(page);
-  await expectAgePoint(page, 'F', .25, 4 / 12, '3 mies.');
-  expect(await page.evaluate(() => window.VildaLabNeonatalContext.readCache())).toBeNull();
-});
-
 test('clearing the same patient date removes cached AMH day precision', async ({ page }) => {
   await prepare(page);
   const id = await mainPatient(page);

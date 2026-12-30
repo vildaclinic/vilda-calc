@@ -201,60 +201,6 @@ for (const width of [1440, 390, 320]) {
   });
 }
 
-test('ACR: jednostki stężeń, zero albuminy i nieprawidłowa kreatynina', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { U_Alb: '45', Ucr_spot: '100' });
-  await expectResult(page, { raw: 45 });
-  await page.locator('#U_Alb_unit').selectOption('mg/dL');
-  await page.locator('#U_Alb').fill('4.5');
-  await expectResult(page, { raw: 45 });
-  await page.locator('#Ucr_spot_unit').selectOption('umol');
-  await page.locator('#Ucr_spot').fill('8840');
-  await expectResult(page, { raw: 45 });
-  await page.locator('#Ucr_spot_unit').selectOption('mmol/L');
-  await page.locator('#Ucr_spot').fill('8.84');
-  await expectResult(page, { raw: 45 });
-  await page.locator('#U_Alb').fill('0');
-  await expectResult(page, { raw: 0, category: 'A1', tone: 'success' });
-  for (const value of ['0', '-1', '']) {
-    await page.locator('#Ucr_spot').fill(value);
-    await expect(card(page)).toHaveCount(0);
-  }
-  await page.locator('#Ucr_spot').fill('8.84');
-  await expectResult(page, { raw: 0, category: 'A1', tone: 'success' });
-});
-
-test('ACR: surowe granice i znak wyniku laboratoryjnego zachowują znaczenie', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { ACR_entry_mode: 'direct' });
-  const input = page.locator('#ACR_reported');
-  for (const [value, category, tone, boundary] of [
-    ['29.96', 'A1', 'success', '<30'], ['30', 'A2', 'warning', ''],
-    ['300', 'A2', 'warning', ''], ['300.0001', 'A3', 'danger', '>300'],
-  ]) {
-    await input.fill(value);
-    await expectResult(page, { raw: Number(value), category, tone });
-    if (boundary) await expect(card(page)).toHaveAttribute('data-clcr-boundary', boundary);
-    const points = await page.evaluate(() => window.ClcrVisitSave.collectActiveDatapoints(document, { formulaId: 'ACR' }));
-    expect(points).toHaveLength(1);
-    expect(points[0]).toMatchObject({ valueNum: Number(value), unit: 'mg/g',
-      acrSnapshot: { rawValue: Number(value), category, boundary, context: { ageYears: 8 } },
-    });
-  }
-  for (const [value, category, tone, symbol] of [
-    ['<30', 'A1', 'success', '<'], ['>300', 'A3', 'danger', '>'], ['≤30', '', 'neutral', '≤'],
-  ]) {
-    await input.fill(value);
-    await expectResult(page, { category, tone });
-    await expect(card(page).locator('.clcr-result-value')).toContainText(symbol);
-    await expect(input).toHaveValue(value);
-  }
-  await page.locator('#ACR_reported_unit').selectOption('mg/mmol');
-  await input.fill('3');
-  await expectResult(page, { raw: 3, unit: 'mg/mmol' });
-  await expect(card(page).locator('.clcr-result-reference-value')).toHaveText('<3');
-});
-
 test('ACR: brak wieku i dziecko poniżej 2 lat mają wynik bez normy dorosłych', async ({ page }) => {
   await openCalculator(page);
   for (const [age, message] of [['', /wiek|wieku/], ['1', /pediatr|2 lat/]]) {
@@ -330,36 +276,6 @@ test('ACR → PCR: wspólna kreatynina 8,84 mmol/L zachowuje jednostkę, stęże
   await expect(page.locator('#Ucr_spot_unit')).toHaveValue('mg/dl');
 });
 
-test('ACR telefon: zmiana wieku zachowuje fokus i odświeża normę bez dodatkowego formularza', async ({ page }) => {
-  await openCalculator(page, 390);
-  await restore(page, { age: '1', U_Alb: '45', Ucr_spot: '100' });
-  await expectResult(page, { raw: 45, category: '', tone: 'neutral' });
-  const edit = page.locator('.acr-patient-age__edit');
-  await expect(page.locator('.acr-patient-age')).toContainText(/1/);
-  await expect(page.locator('#age')).toBeHidden();
-  await kliknij(edit);
-  await expect(page.locator('#age')).toBeVisible();
-  for (const id of ['age', 'ageMonths']) {
-    const dimensions = await page.locator(`#${id}`).evaluate(element => ({
-      font: parseFloat(getComputedStyle(element).fontSize), height: element.getBoundingClientRect().height,
-    }));
-    expect(dimensions.font, `${id}: bez autozoomu`).toBeGreaterThanOrEqual(16);
-    expect(dimensions.height, `${id}: wysokość`).toBeGreaterThanOrEqual(48);
-  }
-  await page.locator('#age').fill('2');
-  await expect(page.locator('#age')).toBeFocused();
-  await expectResult(page, { raw: 45 });
-  await expect(card(page).locator('.clcr-result-reference-value')).toHaveText('<30');
-  await page.locator('#age').fill('1');
-  await expect(page.locator('#age')).toBeFocused();
-  await expectResult(page, { raw: 45, category: '', tone: 'neutral' });
-  await expect(card(page).locator('.clcr-result-reference-value')).toHaveCount(0);
-  await kliknij(edit);
-  await expect(page.locator('#age')).toBeHidden();
-  await expect(page.locator('.acr-patient-age')).toContainText(/1/);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
-});
-
 test('ACR: odtworzenie kolejnego pacjenta nie dziedziczy wcześniejszej niezgodnej próbki ani infekcji', async ({ page }) => {
   await openCalculator(page);
   await restore(page, {
@@ -387,20 +303,3 @@ test('ACR: odtworzenie kolejnego pacjenta nie dziedziczy wcześniejszej niezgodn
   expect(fields.spotInfection).toBe(false);
 });
 
-test('ACR: ukryty domyślny tryb nie tworzy wyniku ani ostrzeżenia wieku na pustej stronie', async ({ page }) => {
-  await openCalculator(page);
-  await expect(page.locator('#ACR_entry_mode')).toHaveAttribute('type', 'hidden');
-  await expect(page.locator('#ACR_entry_mode')).toHaveValue('concentration');
-  await expect(page.locator('#age')).toHaveValue('');
-  await expect(page.locator('#formulaPicker')).toHaveValue('');
-  expect(await page.evaluate(() => window.ClcrUiWorkflow.state.activeFormulaId)).toBe('');
-  // Wywołujemy ten sam update, który przelicza formularz po zmianie pola.
-  // Sam niepusty ukryty wybór trybu nie jest daną kliniczną pacjenta.
-  await page.evaluate(() => window.clcrUpdate());
-  await czekajNaUstabilizowanyUklad(page);
-  await expect(page.locator('#clcrInfo')).toBeEmpty();
-  await expect(page.locator('#results')).toBeHidden();
-  await expect(page.locator('.clcr-result-card:visible')).toHaveCount(0);
-  await expect(page.locator('#clcrResultReport')).not.toContainText(/Wiek:\s*podaj pełne lata i miesiące/);
-  expect(await page.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
-});

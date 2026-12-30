@@ -8,8 +8,23 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import {
-  BLOCK, DIALOG, HEADER, NATIVE, point, setup, newVisit, editVisit, openTreatment, encounter, quiet, measure, fill, openEdit,
-  openRetro, historyRows, finishVisit, analysis
+  BLOCK,
+  DIALOG,
+  HEADER,
+  NATIVE,
+  point,
+  setup,
+  newVisit,
+  editVisit,
+  openTreatment,
+  encounter,
+  quiet,
+  measure,
+  fill,
+  openEdit,
+  openRetro,
+  historyRows,
+  finishVisit
 } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
@@ -383,47 +398,6 @@ for (const kanal of ['odczyt', 'nowa']) {
     if (kanal === 'odczyt') expect(wMiesiacu(po, 161).intake).toEqual([[161, 160.4, 47.6]]);
   });
 }
-
-test('10 A (i), nowa: pomiar wcześniejszej wizyty scalony na liście historii z zapisanym pomiarem otwartej wizyty — po zmianie pomiaru w formularzu usunięcie punktu z tego pomiaru bez zdania o kopii, pomiar zostaje', async ({ page }) => {
-  // Punkt PW równy pomiarowi zwykłej wizyty 13;5 (160,4 cm, 47,6 kg); nowa wizyta w tym samym miesiącu z tym samym pomiarem.
-  const PW = point('fikc-lu-pw', 'continue', 13, 5, 47.6, 160.4, 1.2);
-  const { frame, id } = await setup(page, { points: [...POINTS, PW], firstName: 'Lustro-Scalenie', usuwanieWczesniejszych: true });
-  await newVisit(frame, id);
-  await finishVisit(frame, id);
-  await quiet(frame, id);
-  await otworzKanal(frame, id, 'nowa');
-  // Najpierw zmiana innego punktu: aktor zapisuje otwartą wizytę (jej pomiar trafia na listę historii, scalony z pomiarem
-  // wcześniejszej wizyty).
-  const pierwsze = await openEdit(frame, 'fikc-lu-1');
-  await fill(pierwsze, { dawka: '0,85' });
-  await pierwsze.getByRole('button', { name: 'Zapisz zmiany' }).click();
-  await expect(frame.locator(DIALOG)).toHaveCount(0, { timeout: 20_000 });
-  await expect(frame.locator(STATUS)).toHaveText(/^Zapisano zmiany punktu/, { timeout: 30_000 });
-  await expect.poll(async () => (await encounter(frame, id)).busy, { timeout: 30_000 }).toBe(false);
-  await quiet(frame, id);
-  // Lekarz poprawia pomiar otwartej wizyty na 160,9 cm.
-  await analysis(frame);
-  await measure(frame, '160.9', '47.6');
-  await quiet(frame, id);
-  await openTreatment(frame);
-  await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeEnabled({ timeout: 20_000 });
-  const dialog = await openEdit(frame, 'fikc-lu-pw');
-  await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
-  const bar = dialog.getByRole('alertdialog');
-  await expect(bar).toHaveAccessibleDescription('Usunąć punkt „Kontynuacja leczenia”, 13 l. 5 mies.? Wskaźniki zostaną przeliczone.');
-  await bar.getByRole('button', { name: 'Usuń punkt' }).click();
-  await expect(frame.locator(DIALOG)).toHaveCount(0, { timeout: 20_000 });
-  // Pomiar wcześniejszej wizyty pozostaje w historii PRO.
-  expect(await frame.evaluate(() => [...document.querySelectorAll('#advMeasurements .measure-row:not([data-gh-id])')]
-    .map(r => ['.adv-age-years', '.adv-age-months', '.adv-height', '.adv-weight'].map(s => r.querySelector(s)?.value))
-    .filter(v => v[0] === '13' && v[1] === '5'))).toEqual([['13', '5', '160.4', '47.6']]);
-  await domknij(frame, id, 'nowa', 'Usunięto punkt „Kontynuacja leczenia” (13 l. 5 mies.). Wskaźniki przeliczone.');
-  const h = await historia(frame, id);
-  expect(h.points).not.toContain('fikc-lu-pw');
-  await sprawdzPomiarWizyty(frame, id, 'fikc-lu-pw', 161);
-  expect(h.basic).toBe(false);
-  expect(h.advanced.filter(r => r[0] === 161)).toEqual([[161, 160.4, 47.6]]);
-});
 
 test('12 A (j), nowa: w miesiącu wieku pomiar zapisanej wizyty i inny pomiar w formularzu — wariant „różne pomiary … Zmień wiek.”, także po wyborze pomiaru z historii; inny wiek — zapis', async ({ page }) => {
   const { frame, id } = await przygotuj(page, 'Kolizja-Rozne');

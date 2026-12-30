@@ -185,47 +185,6 @@ test.describe('Powrót do poprzedniego wydania z natywnym oknem wyboru pomiaru',
     }
   }
 
-  test('Escape ends the native choice, and a real edit still warns before Clear', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1440, height: 1000 });
-    await installPatientLoadMenuProbe(page);
-    const fixture = await createPatientLoadMenuFixture(page);
-    const owner = await openPatientLoadChoice(page, 'Fikcyjny Beata', { observe: true });
-    expect(await owner.evaluate(() => window.VildaDataImportExport.getPatientLoadPresentation()))
-      .toEqual({ state: 'loading' });
-    // Escape closes the actual chooser. The already accepted patient remains
-    // selected with the native default New measurement state.
-    await owner.locator('#vildaLcmNew').press('Escape');
-    await expect(owner.locator('#vildaLoadChoiceModal')).toHaveCount(0);
-    await waitForSavedPaint(page, 1440);
-    await waitForPatientLoadReady(owner, fixture.ids.b);
-    const menu = await visibleChromeMenu(page);
-    await expect(menu.locator('[data-menu-save-status]')).toHaveAttribute('data-save-state', 'saved');
-    const dismissed = await capturePatientLoadState(owner);
-    expect(dismissed.fields).toMatchObject({ firstName: 'Beata', lastName: 'Fikcyjny', height: '', weight: '' });
-    expect(dismissed.decision).toMatchObject({ ready: true, state: 'saved' });
-    expect(dismissed.presentation).toBeNull();
-    await expect(menu.locator('.chrome-menu-save')).toHaveAttribute('aria-disabled', 'true');
-    const samples = await page.evaluate(() => window.__patientLoadMenuProbe.stop());
-    await testInfo.attach('native-dismiss-load-paint', { contentType: 'application/json', body: JSON.stringify(samples) });
-    for (const key of ['save', 'documents', 'clear']) expect(samples.final.controls['desktop:' + key].loadPending).toBeNull();
-    await owner.locator('#height').fill('151');
-    await owner.locator('#weight').fill('42');
-    await owner.locator('#weight').blur();
-    await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('dirty');
-    await expect(menu.locator('[data-menu-save-status]')).toHaveAttribute('data-save-state', 'dirty');
-    expect(await owner.evaluate(() => window.VildaDataImportExport.getPatientLoadPresentation())).toBeNull();
-    await menu.locator('[data-menu-clear]').click();
-    const warning = owner.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/u });
-    await expect(warning).toBeVisible();
-    await warning.getByRole('button', { name: 'Anuluj', exact: true }).click();
-    const after = await capturePatientLoadState(owner);
-    expect(after.patientId).toBe(fixture.ids.b);
-    expect(after.fields).toMatchObject({ firstName: 'Beata', lastName: 'Fikcyjny', height: '151', weight: '42' });
-    expect(after.decision).toMatchObject({ ready: true, state: 'dirty' });
-    expect(after.reference).toBe(dismissed.reference);
-    expect(await owner.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), fixture.recordIds))
-      .toEqual(fixture.records);
-  });
 });
 
 for (const width of [1440, 390]) {

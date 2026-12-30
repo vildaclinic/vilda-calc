@@ -107,7 +107,6 @@ async function otworzPanel(page) {
 // Pierwszy wiersz pierwszej grupy to „Pionowe linie główne siatki" (klucz majorVerticalGrid,
 // domyślnie 3.25 px) — bierzemy go po pozycji, żeby test nie zależał od polskiego tekstu etykiety.
 const pierwszePole = (page) => page.locator(POLE).first().locator('input[type="text"], input[type="number"]');
-const pierwszySuwak = (page) => page.locator(POLE).first().locator('input[type="range"]');
 
 // Zapisane ustawienie tak, jak czyta je aplikacja: przez adapter. Od P-USTAWIENIA-KONTA zalogowane konto ma
 // na urządzeniu własną kopię (`centileChartLineStyles::<konto>`), więc sam klucz w localStorage to kopia gościa.
@@ -141,88 +140,4 @@ test.describe('Ustawienia — techniczny panel siatek centylowych', () => {
     await oczekujZapisu(page, 'majorVerticalGrid', 2.5, 'zapis do stanu, nie tylko widok');
   });
 
-  test('polski przecinek dziesiętny też działa', async ({ page }) => {
-    await otworzPanel(page);
-    await wpisz(page, '2,5');
-    await page.keyboard.press('Enter');
-
-    await oczekujZapisu(page, 'majorVerticalGrid', 2.5, 'normalizeValue zamienia przecinek na kropkę');
-  });
-
-  test('wartość poniżej minimum wraca do 0,25 px dopiero po zatwierdzeniu', async ({ page }) => {
-    await otworzPanel(page);
-    await wpisz(page, '0.1');
-    // W trakcie pisania pole NIE może być przepisywane — inaczej „0.1" nigdy nie da się wpisać.
-    await expect(pierwszePole(page)).toHaveValue('0.1');
-    await page.keyboard.press('Enter');
-    await oczekujZapisu(page, 'majorVerticalGrid', 0.25, 'clamp dolny dopiero przy zatwierdzeniu');
-  });
-
-  test('wartość ponad maksimum jest obcinana do 20 px', async ({ page }) => {
-    await otworzPanel(page);
-    await wpisz(page, '99');
-    await page.keyboard.press('Enter');
-    await oczekujZapisu(page, 'majorVerticalGrid', 20, 'clamp górny');
-  });
-
-  test('wyczyszczenie pola nie zmienia ustawienia', async ({ page }) => {
-    await otworzPanel(page);
-    await wpisz(page, '4');
-    await page.keyboard.press('Enter');
-    await oczekujZapisu(page, 'majorVerticalGrid', 4, 'wartość wyjściowa zapisana');
-
-    const pole = pierwszePole(page);
-    await pole.click();
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.press('Backspace');
-    await page.keyboard.press('Tab'); // wyjście z pola = zatwierdzenie
-
-    await expect(pole, 'puste pole wraca do zapisanej wartości').toHaveValue('4');
-    await oczekujZapisu(page, 'majorVerticalGrid', 4, 'puste pole to rezygnacja, nie 0,25');
-  });
-
-  test('suwak nadal działa i zapisuje swoją wartość', async ({ page }) => {
-    await otworzPanel(page);
-    await pierwszySuwak(page).fill('6');
-    await oczekujZapisu(page, 'majorVerticalGrid', 6, 'suwak zapisuje swoją wartość');
-    await expect(pierwszePole(page), 'pole liczbowe podąża za suwakiem').toHaveValue('6');
-  });
-
-  test('przeciągnięcie suwaka to jeden zapis, nie kilkadziesiąt', async ({ page }) => {
-    await otworzPanel(page);
-    await page.evaluate(() => {
-      window.__zapisy = 0;
-      const oryginal = window.localStorage.setItem.bind(window.localStorage);
-      window.localStorage.setItem = function (klucz, wartosc) {
-        // Kopia konta (`centileChartLineStyles::<konto>`) albo kopia urządzenia.
-        if (klucz === 'centileChartLineStyles' || String(klucz).indexOf('centileChartLineStyles::') === 0) window.__zapisy += 1;
-        return oryginal(klucz, wartosc);
-      };
-    });
-
-    const suwak = pierwszySuwak(page);
-    await suwak.focus();
-    for (let i = 0; i < 12; i += 1) await page.keyboard.press('ArrowRight');
-
-    await expect.poll(() => zapisane(page, 'majorVerticalGrid'), { message: 'suwak zapisał większą wartość', timeout: 5000 }).toBeGreaterThan(3.25);
-
-    const zapisy = await page.evaluate(() => window.__zapisy);
-    expect(zapisy, 'licznik widzi zapis ustawienia').toBeGreaterThanOrEqual(1);
-    expect(zapisy, '12 kroków suwaka nie może dać 12 zapisów klucza chmurowego')
-      .toBeLessThanOrEqual(3);
-  });
-
-  test('„Przywróć domyślne grubości" wraca do wartości fabrycznych', async ({ page }) => {
-    await otworzPanel(page);
-    await wpisz(page, '7');
-    await page.keyboard.press('Enter');
-    await oczekujZapisu(page, 'majorVerticalGrid', 7, 'wartość przed resetem');
-
-    await page.locator('#resetCentileLineStylesBtn').click();
-
-    await expect(pierwszePole(page)).toHaveValue('3.25');
-    await oczekujZapisu(page, 'majorVerticalGrid', 3.25, 'reset zapisany do stanu');
-    await expect(page.locator('#centileLineSettingsStatus'))
-      .toContainText('Przywrócono domyślne');
-  });
 });

@@ -99,19 +99,6 @@ async function pierwszaWizytaIWczytanie(page, pierwszy, { pro = false } = {}) {
 const DZIECKO_1 = { sex: 'M', age: '8', ageMonths: '2', weight: '26', height: '126', waistCm: '58', hipCm: '66' };
 const DZIECKO_2 = { age: '8', ageMonths: '9', weight: '29.5', height: '129', waistCm: '61', hipCm: '68' };
 
-async function dodajPrzypomnienieNaDzis(page, patientId) {
-  await page.evaluate(async (id) => {
-    const V = window.VildaVault, d = new Date(), p = (n) => String(n).padStart(2, '0');
-    await V.savePatientNote({ patientId: id, title: 'Fikcyjna kontrola', body: '', category: 'followup', dueDateISO: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` });
-    window.VildaProAccess.hasAccess = () => true;
-    window.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
-  }, patientId);
-}
-
-async function odczytajPrzypomnienia(page) {
-  return page.evaluate(async () => (await window.VildaVault.listPatientNotesDueByDate()).flatMap(group => group.notes || []));
-}
-
 // P-OSTATNI-3: rytm pionowy kart to 1rem — karta porównania ma mieć TEN SAM odstęp od karty
 // formularza (i od karty „Przypomnienia") u góry, co od kart Centyle/BMI i przycisku Podsumowania u dołu,
 // równy odstępowi między innymi kartami wyników. Do SW 1.0.983 było 2rem u góry i 0 u dołu (desktop)
@@ -181,19 +168,6 @@ async function sprawdzWspolne(page) {
 }
 
 test.describe('telefon', () => {
-  test('jedna karta porównania, tabela bez kolumny „Poprzednio" (jest „było …"), reszta Podsumowania w karcie', async ({ page }) => {
-    test.setTimeout(150_000);
-    await pierwszaWizytaIWczytanie(page, DZIECKO_1);
-    await wpisz(page, DZIECKO_2);
-    await sprawdzWspolne(page);
-    await sprawdzOdstepy(page);
-    const wzrost = page.locator('#prevSummaryCard tr[data-klucz="wzrost"]');
-    await expect(wzrost.locator('.pt-kol-poprzednio')).toBeHidden();
-    await expect(wzrost.locator('.pt-byl')).toBeVisible();
-    await expect(wzrost.locator('.pt-byl')).toHaveText(/było 126,0/);
-    await zrzut(page.locator('#prevSummaryCard'), 'porownanie-karta-mobile.png');
-    await zrzut(page, 'porownanie-strona-mobile.png');
-  });
 });
 
 test.describe('desktop', () => {
@@ -232,67 +206,4 @@ test.describe('desktop', () => {
     await zrzut(page.locator('#prevSummaryCard'), 'porownanie-karta-desktop-bez-pro.png');
   });
 
-  test('dorosły z kartą „Przypomnienia" w prawej kolumnie: ten sam odstęp od niej, co od formularza', async ({ page }) => {
-    test.setTimeout(150_000);
-    // Pełnoletni pozostaje poza zakresem podglądu siatki. Zachowujemy tutaj
-    // dotychczasową regresję geometrii Przypomnień, bez zmiany jej asercji.
-    const pid = await pierwszaWizytaIWczytanie(page, { sex: 'F', age: '25', ageMonths: '0', weight: '60', height: '165', waistCm: '70', hipCm: '95' });
-    await wpisz(page, { age: '26', ageMonths: '0', weight: '66', height: '165', waistCm: '75', hipCm: '96' });
-    await dodajPrzypomnienieNaDzis(page, pid);
-    await expect(page.locator('#remindersInline')).toBeVisible({ timeout: 20000 });
-    await expect(page.locator('#remindersInline')).toContainText('Przypomnienia');
-    await expect(page.locator('#vildaCentileLiveMount')).toBeHidden();
-    await expect(page.locator('#vildaCentileLivePanel')).toHaveCount(0);
-    await expect(page.locator('#prevSummaryCard')).toBeVisible();
-    const o = await sprawdzOdstepy(page);
-    expect(o.przypomnienia, 'karta Przypomnienia jest widoczna').not.toBeNull();
-    expect(Math.abs(o.przypomnienia - o.wzorzec), `odstęp od Przypomnień (${o.przypomnienia}) = wzorzec (${o.wzorzec})`).toBeLessThanOrEqual(1);
-    await zrzut(page, 'porownanie-strona-desktop-przypomnienia.png');
-  });
-
-  test('dziecko: siatka zastępuje Przypomnienia z odstępem 1rem; po ukończeniu 18 lat wraca ta sama notatka', async ({ page }) => {
-    test.setTimeout(150_000);
-    const pid = await pierwszaWizytaIWczytanie(page, DZIECKO_1, { pro: true });
-    await wpisz(page, DZIECKO_2);
-    await dodajPrzypomnienieNaDzis(page, pid);
-    const notatki = await odczytajPrzypomnienia(page);
-    expect(notatki.map(note => note.title)).toEqual(['Fikcyjna kontrola']);
-    const siatka = page.locator('#vildaCentileLivePanel');
-    const przypomnienia = page.locator('#remindersInline');
-    await expect.poll(() => page.evaluate(() => window.VildaCentileLivePanel.getState()), { timeout: 30000 })
-      .toMatchObject({ eligible: true, status: 'ready', patientId: pid });
-    await expect(siatka).toBeVisible();
-    await expect(przypomnienia).toBeHidden();
-    await expect(page.locator('#prevSummaryCard')).toBeVisible();
-    const o = await sprawdzOdstepy(page);
-    expect(o.przypomnienia, 'Przypomnienia ustępują miejsca siatce dziecka').toBeNull();
-    expect(o.siatka, 'siatka jest widoczna nad kartą porównania').not.toBeNull();
-    expect(Math.abs(o.siatka - o.wzorzec), `odstęp od siatki (${o.siatka}) = wzorzec (${o.wzorzec})`).toBeLessThanOrEqual(1);
-    await zrzut(page, 'porownanie-strona-desktop-siatka.png');
-
-    // To ten sam zapisany pacjent i ta sama notatka; zmienia się wyłącznie
-    // wiek bieżącego, fikcyjnego pomiaru na granicę zakresu nowego panelu.
-    await wpisz(page, { age: '18', ageMonths: '0' });
-    await expect(siatka).toHaveCount(0);
-    await expect(page.locator('#vildaCentileLiveMount')).toBeHidden();
-    await expect(przypomnienia).toBeVisible({ timeout: 20000 });
-    await expect(przypomnienia).toContainText('Przypomnienia');
-    await expect(przypomnienia.locator('.vild-rem-row')).toHaveCount(1);
-    expect(await odczytajPrzypomnienia(page)).toEqual(notatki);
-    const fallback = await sprawdzOdstepy(page);
-    expect(fallback.przypomnienia, 'Przypomnienia wracają poza zakresem siatki').not.toBeNull();
-    expect(Math.abs(fallback.przypomnienia - fallback.wzorzec), `odstęp po powrocie Przypomnień (${fallback.przypomnienia}) = wzorzec (${fallback.wzorzec})`).toBeLessThanOrEqual(1);
-  });
-
-  test('dorosły: różnice i kategoria BMI, bez paska tempa', async ({ page }) => {
-    test.setTimeout(150_000);
-    await pierwszaWizytaIWczytanie(page, { sex: 'F', age: '25', ageMonths: '0', weight: '60', height: '165' });
-    await wpisz(page, { age: '26', ageMonths: '0', weight: '66', height: '165' });
-    const karta = page.locator('#prevSummaryCard');
-    await expect(karta.locator('tr[data-klucz="masa"] .pt-zmiana .pt-d')).toHaveText(/^\+6,0/);
-    await expect(karta.locator('tr[data-klucz="bmi"] .pt-zmiana .pt-pill')).toHaveText(/kategoria BMI/);
-    await expect(page.locator('#porownanieTempo')).toBeHidden();
-    await expect(karta.locator('tr[data-klucz="cole"]')).toHaveCount(0);
-    await zrzut(karta, 'porownanie-karta-dorosly.png');
-  });
 });

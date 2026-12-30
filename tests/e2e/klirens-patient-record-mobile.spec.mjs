@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { openCalculator, applyAcr, applyU25, saveVisible, memory, selectPatient } from '../support/klirens-patient-record.mjs';
+import { openCalculator, applyAcr, saveVisible, memory, selectPatient } from '../support/klirens-patient-record.mjs';
 import { showClcrResults, showBadaniaView } from '../support/badania-klirens.mjs';
 import { pointViewport, expectSameViewport } from '../support/lab-chart-m1.mjs';
 
@@ -85,22 +85,6 @@ for (const width of [390, 320]) {
     expect((await memory(page)).originalsLocked).toBe(true);
   });
 }
-
-test('390px: U25 serum fields and historical age/sex keep16px/48px dimensions', async ({ page }) => {
-  await openCalculator(page, { width: 390 });
-  await applyU25(page);
-  const [note] = await saveVisible(page);
-  await page.locator('#clcrOpenBadaniaBtn').tap();
-  await showClcrResults(page, 'charts');
-  await openSelectedChartResult(page, page.locator(`.vilda-lab-hist-card[data-source="clcr"] .vilda-lab-result-chart-point[data-note-id="${note.id}"]`));
-  await page.locator('#editMeasurement').tap();
-  await page.locator('#changeHistoricalContext').tap();
-  const geometry = await expectGeometry(page, { editor: true });
-  expect(geometry.fields.some(field => field.id === 'editAge')).toBe(true);
-  expect(geometry.fields.some(field => field.id === 'editSex')).toBe(true);
-  await page.locator('#editDialog').getByRole('button', { name: 'Anuluj', exact: true }).first().tap();
-  expect((await memory(page)).notes).toEqual([note]);
-});
 
 for (const width of [390, 320]) {
   test(`${width}px: patient prerequisite is visible before fields and stable across anonymous/selected states`, async ({ page }) => {

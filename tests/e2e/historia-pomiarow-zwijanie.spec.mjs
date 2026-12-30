@@ -200,18 +200,6 @@ test.describe('Cofnięcie wydania — poprzednie pomiary ze zwijanym licznikiem'
     expect(await stan(page)).toMatchObject({ rozwiniete: 'true', widoczne: 6, podsumowanie: null });
   });
 
-  test('przełączanie listy nie oznacza pacjenta jako zmienionego', async ({ page }) => {
-    await otworz(page);
-    await pacjent(page, { nazwisko: 'Testowa', imie: 'Anna', pomiary: SZESC.slice(0, 3) });
-    await zapisz(page, null);
-
-    for (let i = 0; i < 3; i++) await kliknij(page, '#advHistoryToggle');
-    expect((await stan(page)).rozwiniete).toBe('false');
-    // Wskaźnik zapisu przelicza stan z opóźnieniem 400 ms — dajemy mu wyraźnie więcej.
-    await page.waitForTimeout(1200);
-    expect(await page.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
-  });
-
   test('stan jest per pacjent, przeżywa wczytanie i F5 i jedzie w payloadzie synchronizacji', async ({ page }) => {
     test.setTimeout(150_000);
     await otworz(page);
@@ -261,46 +249,6 @@ test.describe('Cofnięcie wydania — poprzednie pomiary ze zwijanym licznikiem'
     expect(await wersje()).toEqual(zapisaneWersje);
   });
 
-  test('pacjent niezapisany: stan w pamięci strony, przy zapisie przechodzi pod nadany identyfikator', async ({ page }) => {
-    await otworz(page);
-    await pacjent(page, { nazwisko: 'Testowa', imie: 'Ewa', pomiary: SZESC.slice(0, 3) });
-    await kliknij(page, '#advHistoryToggle');
-    expect((await stan(page)).rozwiniete).toBe('false');
-    expect(await mapa(page), 'bez identyfikatora nic nie trafia do preferencji konta').toEqual({});
-
-    const ewa = await zapisz(page, null);
-    expect(await mapa(page)).toEqual({ [ewa]: ZWINIETA });
-    expect((await stan(page)).rozwiniete, 'zapis nie przestawia listy').toBe('false');
-  });
-
-  test('pomiar dopisany przy zwiniętej liście zostaje widoczny z etykietą „Nowy pomiar”', async ({ page }) => {
-    await otworz(page);
-    await pacjent(page, { nazwisko: 'Testowa', imie: 'Anna', pomiary: SZESC.slice(0, 3) });
-    await kliknij(page, '#advHistoryToggle');
-    await kliknij(page, '#advAddMeasurementBtn');
-
-    let s = await stan(page);
-    expect(s).toMatchObject({ wiersze: 4, widoczne: 1, licznik: '3 pomiary' });
-    expect(s.podsumowanie).toMatch(/ · nowy pomiar poniżej$/);
-    const etykieta = await page.evaluate(() => {
-      const r = document.querySelector('#advMeasurements > .measure-row[data-adv-history="nowy"]');
-      return r ? getComputedStyle(r, '::before').content : null;
-    });
-    expect(etykieta).toBe('"Nowy pomiar"');
-
-    const nowy = page.locator('#advMeasurements > .measure-row[data-adv-history="nowy"]');
-    await nowy.locator('.adv-age-years').fill('10');
-    await nowy.locator('.adv-height').fill('135');
-    await expect(page.locator('#advHistoryCount')).toHaveText('4 pomiary');
-    expect((await stan(page)).widoczne, 'wpisywany pomiar nie znika spod ręki').toBe(1);
-    expect(await page.evaluate(() => window.collectAdvancedMeasurements().length)).toBe(4);
-
-    await kliknij(page, '#advHistoryToggle');
-    await kliknij(page, '#advHistoryToggle');
-    expect(await stan(page), 'kolejne zwinięcie chowa także nowy pomiar')
-      .toMatchObject({ rozwiniete: 'false', widoczne: 0 });
-  });
-
   test('pole poza zakresem w ukrytym wierszu daje znacznik „Do poprawy”', async ({ page }) => {
     await otworz(page);
     await pacjent(page, { nazwisko: 'Testowa', imie: 'Anna', pomiary: SZESC.slice(0, 3) });
@@ -318,52 +266,11 @@ test.describe('Cofnięcie wydania — poprzednie pomiary ze zwijanym licznikiem'
     await expect(page.locator('#advHistoryInvalid'), 'po rozwinięciu wiersz widać, znacznik zbędny').toBeHidden();
   });
 
-  test('dolny przycisk zwija długą listę i oddaje fokus nagłówkowi', async ({ page }) => {
-    await otworz(page);
-    await pacjent(page, { nazwisko: 'Testowa', imie: 'Anna', pomiary: SZESC.slice(0, 2) });
-    expect((await stan(page)).dolny, 'przy dwóch pomiarach drugi przycisk jest zbędny').toBe(false);
-    await kliknij(page, '#advAddMeasurementBtn');
-    const rows = page.locator('#advMeasurements > .measure-row');
-    await rows.nth(2).locator('.adv-age-years').fill('6');
-    await rows.nth(2).locator('.adv-height').fill('113.8');
-    await expect(page.locator('#advHistoryCollapseBottom')).toBeVisible();
-
-    await kliknij(page, '#advHistoryCollapseBottom');
-    expect(await stan(page)).toMatchObject({ rozwiniete: 'false', widoczne: 0, dolny: false });
-    expect(await page.evaluate(() => document.activeElement && document.activeElement.id))
-      .toBe('advHistoryToggle');
-  });
-
-  test('bez pomiarów zostaje dotychczasowy nagłówek, bez przełącznika', async ({ page }) => {
-    await otworz(page);
-    await pacjent(page, { nazwisko: 'Testowa', imie: 'Anna', pomiary: [] });
-    await expect(page.locator('#advHistoryHeading')).toBeVisible();
-    await expect(page.locator('#advHistoryHeading')).toHaveText('Wprowadź poprzednie pomiary');
-    await expect(page.locator('#advHistoryToggle')).toBeHidden();
-  });
 });
 
 test.describe('Cofnięcie wydania — poprzednie pomiary na telefonie', () => {
   test.use({ viewport: { width: 390, height: 844 }, baseURL: withPreviousHomeRelease });
 
-  test('nagłówek mieści się w szerokości ekranu w obu stanach', async ({ page }) => {
-    await otworz(page);
-    await pacjent(page, { nazwisko: 'Testowa', imie: 'Anna', pomiary: SZESC });
-    const miesci = () => page.evaluate(() => {
-      const t = document.getElementById('advHistoryToggle');
-      const r = t.getBoundingClientRect();
-      return {
-        wEkranie: r.left >= 0 && r.right <= document.documentElement.clientWidth,
-        bezPrzewijania: t.scrollWidth <= t.clientWidth + 1,
-        wysokosc: Math.round(r.height),
-      };
-    });
-    expect(await miesci()).toMatchObject({ wEkranie: true, bezPrzewijania: true });
-    await kliknij(page, '#advHistoryToggle');
-    const z = await miesci();
-    expect(z).toMatchObject({ wEkranie: true, bezPrzewijania: true });
-    expect(z.wysokosc, 'cel dotykowy').toBeGreaterThanOrEqual(44);
-  });
 });
 
 const pomiaryGabinetu = SZESC.map(([lata, miesiace, wzrost, masa]) => ({

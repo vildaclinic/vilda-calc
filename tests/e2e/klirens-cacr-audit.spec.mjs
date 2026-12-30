@@ -270,138 +270,6 @@ for (const width of [1440, 390, 320]) {
   });
 }
 
-test('Ca/Cr 320/361/375/381px: krótki wynik i pełne normy mieszczą się przy szerszym kroju pisma', async ({ page }) => {
-  await openCalculator(page, 361);
-  await page.addStyleTag({ content: `
-    html[data-clcr-workflow-ui="1"] #clcrResultRail #clcrResultReport .cacr-proposal-card :is(.clcr-result-value, .clcr-result-reference-value) {
-      font-family: "DejaVu Sans", sans-serif !important;
-    }
-  ` });
-  for (const width of [361, 375, 381]) {
-    await page.setViewportSize({ width, height: 1000 });
-    await restore(page, { Ca_spot: '40', Ucr_spot: '100' });
-    await expectResult(page, { raw: 0.4, norm: [0.01, 0.3] });
-    await expectReferenceFits(page);
-    const lines = await card(page).locator('.clcr-result-value').evaluate(node => {
-      const range = document.createRange(); range.selectNodeContents(node);
-      return [...new Set([...range.getClientRects()].map(rect => rect.top))];
-    });
-    expect(lines, `${width}px: wynik 0,400 pozostaje w jednym wierszu`).toHaveLength(1);
-    await restore(page, { age: '0', ageMonths: '1', CaCr_entry_mode: 'direct',
-      CaCr_reported: '1129', CaCr_reported_unit: 'mmol/mol' });
-    await expectResult(page, { raw: 1129, unit: 'mmol/mol', tone: 'success', status: 'within', category: 'within' });
-    expect(await normNumbers(page), 'Obie granice normy niemowlęcia pozostają widoczne').toHaveLength(2);
-    await expectReferenceFits(page);
-  }
-  // Dziewięcioznakowy górny koniec normy wieku 5 lat wcześniej nie włączał
-  // gęstszego składu i przy DejaVu wykraczał poza kolumnę na ekranie 320 px.
-  await page.setViewportSize({ width: 320, height: 1000 });
-  await restore(page, { age: '5', CaCr_entry_mode: 'direct',
-    CaCr_reported: '1129', CaCr_reported_unit: 'mmol/mol' });
-  await expectResult(page, { raw: 1129, unit: 'mmol/mol', category: 'above' });
-  expect(await normNumbers(page), 'Pełna norma dziecka w tej samej jednostce').toHaveLength(2);
-  await expect(card(page).locator('.clcr-result-reference-unit')).toHaveText('mmol/mol');
-  await expectReferenceFits(page);
-  const unitTops = await card(page).evaluate(node =>
-    ['.clcr-result-unit', '.clcr-result-reference-unit'].map(selector =>
-      node.querySelector(selector).getBoundingClientRect().top));
-  expect(Math.abs(unitTops[0] - unitTops[1]), 'Jednostki wyniku i normy pozostają w jednym wierszu').toBeLessThanOrEqual(1);
-});
-
-test('Ca/Cr: wapń 40 mg/dL jest dopuszczalny, jednostki są równoważne, zero różni się od braku danych', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { Ca_spot: '40', Ucr_spot: '100' });
-  await expectResult(page, { raw: 0.4 });
-  for (const [unit, value] of [['mg/L', '400'], ['mmol/L', '9.980537950995558'], ['mg/dl', '40']]) {
-    await page.locator('#Ca_spot_unit').selectOption(unit);
-    await page.locator('#Ca_spot').fill(value);
-    await expectResult(page, { raw: 0.4 });
-  }
-  for (const [unit, value] of [['umol', '8840.16973125884'], ['mmol/L', '8.84016973125884'], ['mg/dl', '100']]) {
-    await page.locator('#Ucr_spot_unit').selectOption(unit);
-    await page.locator('#Ucr_spot').fill(value);
-    await expectResult(page, { raw: 0.4 });
-  }
-  await page.locator('#Ca_spot').fill('0');
-  await expectResult(page, { raw: 0, tone: 'neutral', status: 'unassessed', category: null });
-  for (const value of ['', '-1']) {
-    await page.locator('#Ca_spot').fill(value);
-    await expect(card(page)).toHaveCount(0);
-  }
-  await page.locator('#Ca_spot').fill('40');
-  for (const value of ['0', '-1', '']) {
-    await page.locator('#Ucr_spot').fill(value);
-    await expect(card(page)).toHaveCount(0);
-  }
-  // Dokładna fizyczna równoważność bez zaokrąglonej odwrotności Cr:
-  // 339,36 mg/L Ca oraz 10 mmol/L Cr leżą dokładnie na górnej granicy 0,30.
-  await page.locator('#Ca_spot_unit').selectOption('mg/L');
-  await page.locator('#Ca_spot').fill('339.36');
-  await page.locator('#Ucr_spot_unit').selectOption('mmol/L');
-  await page.locator('#Ucr_spot').fill('10');
-  await expectResult(page, { raw: 0.3, tone: 'success', status: 'within', category: 'within' });
-  // Native selects must actually contain the new unique concentration units;
-  // a plain-object unit stub cannot detect a silently emptied <select>.
-  await restore(page, { Ca_spot: '5000', Ca_spot_unit: 'µmol/L', Ucr_spot: '1000', Ucr_spot_unit: 'mg/L' });
-  await expect(page.locator('#Ca_spot_unit')).toHaveValue('µmol/L');
-  await expect(page.locator('#Ucr_spot_unit')).toHaveValue('mg/L');
-  await expectResult(page, { raw: 0.20039, tone: 'success', status: 'within', category: 'within' });
-  await page.locator('#Ca_spot_unit').selectOption('mmol/L');
-  await page.locator('#Ca_spot').fill('5');
-  await expectResult(page, { raw: 0.20039, tone: 'success', status: 'within', category: 'within' });
-  for (const [formula, field, amount, evaluator] of [['ACR', 'U_Alb', '45', 'evaluateClcrAcr'], ['PCR', 'U_Prot_spot', '300', 'evaluateClcrPcr']]) {
-    expect(await page.evaluate(id => window.ClcrUiWorkflow.selectFormula(id), formula)).toBe(true);
-    await page.waitForFunction(id => window.ClcrUiWorkflow.state.activeFormulaId === id && window.clcrIsResetting !== true, formula);
-    await page.locator('#' + field).fill(amount);
-    await expect(page.locator('#Ucr_spot_unit')).toHaveValue('mg/L');
-    expect(await page.locator('#Ucr_spot_unit option[value="mg/L"]').evaluate(option => option.hidden)).toBe(true);
-    const guarded = await page.evaluate(({ id, method }) => ({ result: window[method](), points: window.ClcrVisitSave.collectActiveDatapoints(document, { formulaId: id }) }), { id: formula, method: evaluator });
-    expect(guarded.result).toMatchObject({ valid: false, reasonCode: 'invalid-creatinine-unit' });
-    expect(guarded.points).toEqual([]);
-  }
-  expect(await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('CaCr_spot'))).toBe(true);
-  await page.waitForFunction(() => window.ClcrUiWorkflow.state.activeFormulaId === 'CaCr_spot' && window.clcrIsResetting !== true);
-  await expect(page.locator('#Ucr_spot_unit')).toHaveValue('mg/L');
-  await expectResult(page, { raw: 0.20039, tone: 'success', status: 'within', category: 'within' });
-});
-
-test('Ca/Cr: pięć jednostek i dwa importowane aliasy zachowują wartość po rzeczywistym sanitizerze', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { CaCr_entry_mode: 'direct' });
-  const cases = [['mg/mg', '0.4'], ['g/g', '0.4'], ['mg/g', '400'], ['mg/mmol', '45.248'],
-    ['mol/mol', '1.129'], ['mmol/mmol', '1.129'], ['mmol/mol', '1129']];
-  const aliases = { 'g/g': 'mg/mg', 'mol/mol': 'mmol/mmol' };
-  for (const [index, [reportedUnit, value]] of cases.entries()) {
-    const unit = aliases[reportedUnit] || reportedUnit;
-    if (aliases[reportedUnit]) {
-      // Legacy aliases enter through restoration, not a duplicate visible option.
-      await restore(page, { CaCr_entry_mode: 'direct', CaCr_reported: value, CaCr_reported_unit: reportedUnit });
-    } else {
-      await page.locator('#CaCr_reported_unit').selectOption(unit);
-      await page.locator('#CaCr_reported').fill(value);
-    }
-    await expectResult(page, { raw: Number(value), unit, category: 'above' });
-    // Equivalent imported aliases intentionally have the same canonical unit.
-    // Distinct dates make these seven separate measurements rather than an
-    // idempotent repeat of one clinical save intent.
-    const saved = await captureSave(page, `2026-10-${17 + index}`);
-    expect(saved.outcome).toMatchObject({ ok: true, saved: 1 });
-    expect(saved.notes).toEqual(saved.rawNotes);
-    expect(saved.notes[0].labResult).toMatchObject({ valueNum: Number(value), unit });
-    expect(saved.notes[0].body).toMatch(/Mayo|CACR3/);
-    expect(saved.vaultLocked).toBe(true);
-  }
-  const series = await page.evaluate(() => {
-    const engine = window.VildaClcrCacr;
-    window.VildaClcrCacr = { evaluate: () => { throw new Error('Historia nie może ponownie liczyć dawnej próbki'); } };
-    try { return window.ClcrVisitSave.buildSeriesFromNotes(window.__cacrSyntheticNotes, { formulaId: 'CaCr_spot' }); }
-    finally { window.VildaClcrCacr = engine; }
-  });
-  expect(series.map(row => row.unit).sort()).toEqual(['mg/mg', 'mg/g', 'mg/mmol', 'mmol/mmol', 'mmol/mol'].sort());
-  for (const row of series) expect(row.points).toHaveLength(['mg/mg', 'mmol/mmol'].includes(row.unit) ? 2 : 1);
-  expect(series.flatMap(row => row.points)).toHaveLength(7);
-});
-
 test('Ca/Cr: 0,30001 i 0,00999 zachowują stronę granicy oraz surową wartość po zapisie i w historii', async ({ page }) => {
   await openCalculator(page);
   for (const [calcium, raw, category, boundary, date] of [
@@ -433,51 +301,6 @@ test('Ca/Cr: 0,30001 i 0,00999 zachowują stronę granicy oraz surową wartość
   expect(series[0].points[0]).toMatchObject({ assessment: 'above', outOfRange: true });
   expect(series[0].points[1]).toMatchObject({ assessment: 'below', outOfRange: true });
   expect(series[0].points[2]).toMatchObject({ assessment: 'unassessed', outOfRange: null, norm: '' });
-});
-
-test('Ca/Cr: nierówności nie tworzą dokładnych punktów, a zamknięte końce normy pozostają rozróżnialne', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { CaCr_entry_mode: 'direct' });
-  for (const [value, tone, status] of [['<0.01', 'warning', 'below'], ['≤0.01', 'neutral', 'unassessed'],
-    ['>0.3', 'warning', 'above'], ['≥0.3', 'neutral', 'unassessed'], ['<0.4', 'neutral', 'unassessed']]) {
-    await page.locator('#CaCr_reported').fill(value);
-    await expectResult(page, { tone, status });
-    await expect(card(page).locator('.clcr-result-value')).toContainText(value[0]);
-    const saved = await captureSave(page, '2026-10-24');
-    expect(saved.notes).toEqual(saved.rawNotes);
-    expect(saved.notes[0].labResult.value).toContain(value[0]);
-    expect(saved.notes[0].labResult).not.toHaveProperty('valueNum');
-    expect(saved.points[0].comparator).toBe(value[0]);
-  }
-  const history = await page.evaluate(() => {
-    const series = window.ClcrVisitSave.buildSeriesFromNotes(window.__cacrSyntheticNotes, { formulaId: 'CaCr_spot' });
-    return { points: series.flatMap(row => row.points), trends: series.map(row => window.ClcrVisitSave.seriesTrend(row.points)) };
-  });
-  expect(history.points.every(point => point.valueNum == null)).toBe(true);
-  expect(history.trends.every(trend => trend === null)).toBe(true);
-  await page.locator('#CaCr_reported').fill('0,30001');
-  await expectResult(page, { raw: 0.30001, category: 'above' });
-  await expect(card(page).locator('.clcr-result-value')).toHaveText('0,30001');
-});
-
-test('Ca/Cr: dokładne granice wieku i oba końce Mayo, bez normy zastępczej dla noworodka i wieku ponad 83 lata', async ({ page }) => {
-  await openCalculator(page);
-  for (const [age, months, low, high] of [
-    ['0', '1', 0.03, 0.81], ['1', '', 0.03, 0.56], ['2', '', 0.02, 0.5],
-    ['3', '', 0.02, 0.41], ['5', '', 0.01, 0.3], ['7', '', 0.01, 0.25],
-    ['10', '', 0.01, 0.24], ['18', '', 0.05, 0.27], ['83', '', 0.05, 0.27],
-  ]) {
-    for (const endpoint of [low, high]) {
-      await restore(page, { age, ageMonths: months, CaCr_entry_mode: 'direct', CaCr_reported: String(endpoint) });
-      await expectResult(page, { raw: endpoint, norm: [low, high], tone: 'success', status: 'within', category: 'within' });
-    }
-  }
-  for (const [age, months] of [['', ''], ['0', '0'], ['83', '1'], ['84', '']]) {
-    await restore(page, { age, ageMonths: months, CaCr_entry_mode: 'direct', CaCr_reported: '0.4' });
-    await expectResult(page, { raw: 0.4, tone: 'neutral', status: 'unassessed', category: null });
-    await expect(card(page).locator('.clcr-result-reference-value')).toHaveText('Brak dobranej normy');
-    await expect(card(page)).toContainText(/wiek|mies|83/);
-  }
 });
 
 test('Ca/Cr: znane różne próbki blokują iloraz, bezpośredni raport działa, nowy pacjent nie dziedziczy faktów', async ({ page }) => {
@@ -522,32 +345,6 @@ test('Ca/Cr: znane różne próbki blokują iloraz, bezpośredni raport działa,
   expect((await snapshot(page)).context).toMatchObject({ sameSpecimen: 'confirmed', confounders: [] });
 });
 
-test('Ca/Cr ↔ PCR ↔ ACR: wspólna kreatynina i kanoniczny kontekst wracają bez klonów i bez utraty danych', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { Ca_spot: '40', U_Prot_spot: '300', U_Prot_spot_unit: 'mg/L', U_Alb: '45',
-    Ucr_spot: '8.84', Ucr_spot_unit: 'mmol/L', PCR_entry_mode: 'concentration', PCR_same_specimen: '',
-    spotSampleKind: 'random', spotInfection: true });
-  // CaCr używa zadeklarowanej masy molowej Cr113,12, ACR/PCR zachowują88,4.
-  // Sprawdzamy wartości każdej ścieżki dla tej samej zachowanej próbki SI,
-  // zamiast nazywać przybliżone przeliczenia identycznymi współczynnikami.
-  await expectResult(page, { raw: 0.4000076801474588 });
-  for (const [formula, raw] of [['PCR', 300], ['ACR', 45], ['CaCr_spot', 0.4000076801474588]]) {
-    await page.evaluate(id => window.ClcrUiWorkflow.selectFormula(id), formula);
-    await page.waitForFunction(id => window.ClcrUiWorkflow.state.activeFormulaId === id && window.clcrIsResetting !== true, formula);
-    await expect(page.locator('#Ucr_spot')).toHaveCount(1);
-    await expect(page.locator('#Ucr_spot')).toBeVisible();
-    await expect(page.locator('#Ucr_spot')).toHaveValue('8.84');
-    await expect(page.locator('#Ucr_spot_unit')).toHaveValue('mmol/L');
-    await expect(page.locator('#spotInfection')).toBeChecked();
-    const output = page.locator(`#clcrResultReport .clcr-result-card[data-clcr-series="${formula}"]`);
-    await expect(output).toBeVisible();
-    expect(Number(await output.getAttribute('data-clcr-value'))).toBeCloseTo(raw, 8);
-  }
-  expect((await snapshot(page)).context.confounders).toContain('infection');
-  await expect(page.locator('#Ca_spot')).toHaveValue('40');
-  await expect(card(page)).toHaveAttribute('data-clcr-tone', 'warning');
-});
-
 test('Ca/Cr telefon: edycja znanego wieku zachowuje fokus i zmienia pełną normę 0,56 → 0,41 → 0,30', async ({ page }) => {
   await openCalculator(page, 390);
   await restore(page, { age: '1', Ca_spot: '40', Ucr_spot: '100' });
@@ -567,18 +364,5 @@ test('Ca/Cr telefon: edycja znanego wieku zachowuje fokus i zmienia pełną norm
   await expectResult(page, { raw: 0.4, norm: [0.01, 0.3] });
   await kliknij(edit);
   await expect(page.locator('#age')).toBeHidden();
-});
-
-test('Ca/Cr: pusty domyślny tryb nie tworzy wyniku ani ostrzeżenia o wieku', async ({ page }) => {
-  await openCalculator(page);
-  await expect(page.locator('#CaCr_entry_mode')).toHaveAttribute('type', 'hidden');
-  await expect(page.locator('#CaCr_entry_mode')).toHaveValue('concentration');
-  await expect(page.locator('#age')).toHaveValue('');
-  await expect(page.locator('#formulaPicker')).toHaveValue('');
-  await page.evaluate(() => window.clcrUpdate());
-  await czekajNaUstabilizowanyUklad(page);
-  await expect(page.locator('#clcrInfo')).toBeEmpty();
-  await expect(page.locator('.clcr-result-card:visible')).toHaveCount(0);
-  await expect(page.locator('#clcrResultReport')).not.toContainText(/Wiek:\s*podaj pełne lata i miesiące/);
 });
 

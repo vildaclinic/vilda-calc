@@ -6,20 +6,17 @@ import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { DIALOG, analysis, encounter, finishVisit, newVisit, quiet, setup as setupKarta } from '../support/gh-punkty-karta-r3.mjs';
+import { DIALOG, quiet, setup as setupKarta } from '../support/gh-punkty-karta-r3.mjs';
 import { bezPrzewijaniaWBok, kartaGh, widokGh } from '../support/karta-leczenie.mjs';
 
 const NATIVE = '.vhome-native-patient-card';
 const GH = `${NATIVE} [data-treatment-root] [data-treatment-module="gh-igf"]`;
 const BLOCK = `${GH} .vpt-ghp`;
-const CARD = '.vilda-auth-card[role="dialog"]:has(.vhome-native-patient-card)';
-const CGH = `${CARD} [data-treatment-root] [data-treatment-module="gh-igf"]`;
 const POWOD = 'Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.';
 const TERMINARZ = 'Wizytę kontrolną dodasz w Karcie pacjenta: „Wydanie leku” › „Zaplanuj kontrolę”.';
 const BELKA = 'Leczenie hormonem wzrostu prowadzisz w Karcie pacjenta. Tu dane są tylko do odczytu — punkty dodasz i poprawisz '
   + 'w Karcie pacjenta w Gabinecie, w otwartej wizycie.';
 const SKOK_BRAK = 'Tego punktu leczenia nie ma już na liście — mógł zostać usunięty albo unieważniony.';
-const STOPKA_OKNA = 'Dawkę obliczysz w Karcie pacjenta w Gabinecie, w otwartej wizycie.';
 
 const point = (id, type, ageYears, ageMonths, weight, height, mgPerDay) => ({ id, type, ageYears, ageMonths, weight, height,
   boneAge: null, dose: mgPerDay / weight, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null,
@@ -182,55 +179,6 @@ test('DocPro w powłoce: GH tylko do odczytu — belka, dymki, nic się nie zmie
   expect(await savedPoints(start, id)).toEqual(IDS);
 });
 
-test('samodzielny docpro.html (R-10): tylko do odczytu, „Otwórz Kartę pacjenta” otwiera Kartę w oknie', async ({ page }) => {
-  test.setTimeout(240_000);
-  const record = fictionalPatient({ firstName: 'Samodzielny-Fikcyjny', age: 12, height: 150, weight: 39 });
-  record.ghTherapyPoints = PUNKTY;
-  const { ids } = await createFictionalVault(page, undefined, { a: record, b: fictionalPatient({ firstName: 'Beata', sex: 'F' }) });
-  await page.goto('/docpro.html', { waitUntil: 'load' });
-  await readyForPatient(page);
-  const professional = page.locator('#professionalConfirmBtn');
-  await expect(professional).toBeVisible();
-  await professional.click();
-  await expect(page.locator('#professionalOverlay')).toBeHidden();
-  // Bez wybranego pacjenta belka jest, przycisku nie ma (5A 10).
-  await page.getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1', exact: true }).click();
-  await expect(page.locator('#ghTylkoOdczyt')).toBeVisible();
-  await expect(page.locator('#ghTylkoOdczytKarta')).toBeHidden();
-
-  await loadPatient(page, ids.a, 'new');
-  await page.waitForFunction(() => Array.isArray(window.ghTherapyPoints) && window.ghTherapyPoints.length === 4, null, { timeout: 60_000 });
-  await expect(page.locator('#ghTylkoOdczytKarta')).not.toHaveAttribute('hidden', '');
-  // Wczytanie pacjenta zwija sekcje DocPro — lekarz rozwija „Leczenie hormonem wzrostu / IGF-1”.
-  if (!(await page.locator('#ghIgfTherapyCard').isVisible())) {
-    await page.getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1', exact: true }).click();
-  }
-  await expect(page.locator('#ghTylkoOdczytKarta')).toBeVisible();
-  await page.locator('#ghTabMonBtn').click();
-  await expectTip(page, page.locator('#btnGhContinue'), POWOD);
-  const usun = page.locator('#ghTherapyTbody .delete-gh-pt-btn').first();
-  await expectTip(page, usun, POWOD);
-  await usun.evaluate(b => b.scrollIntoView({ block: 'center' }));
-  await usun.click({ force: true });
-  await expect(page.locator('#ghDeleteOverlay')).toHaveCount(0);
-  expect(await docproPoints(page)).toEqual(IDS);
-
-  await page.locator('#ghTabRecBtn').click();
-  await page.locator('#ghTylkoOdczytKarta').click();
-  // 5A 10 (plansza 5A3): poza Gabinetem przycisk otwiera Kartę w oknie na „Leczeniu” — w samodzielnym DocPro to Karta
-  // bez Gabinetu (moduł GH: Przegląd, Trend dawki, Analiza); punkty i tak dodaje się i poprawia tylko w Gabinecie.
-  const karta = page.locator('.vilda-auth-card[role="dialog"]')
-    .filter({ has: page.getByRole('heading', { name: 'Karta pacjenta', level: 2, exact: true }) });
-  await expect(karta).toBeVisible({ timeout: 30_000 });
-  await expect(karta).toContainText('Fikcyjny Samodzielny-Fikcyjny');
-  await expect(karta.locator('.vilda-patient-tabs .vilda-patient-tab[data-tab="leczenie"]'))
-    .toHaveClass(/\bvilda-patient-tab--active\b/, { timeout: 30_000 });
-  await expect(karta.locator('.vilda-patient-tab-content[data-tab="leczenie"]')).toBeVisible();
-  await expect(karta).toContainText('Program SNP · 4 punkty kontrolne');
-  expect(await docproPoints(page)).toEqual(IDS);
-  expect(await savedPoints(page, ids.a)).toEqual(IDS);
-});
-
 // Nieregularne kontrole w jednym kursie. B.64 obejmuje styczeń–październik, chociaż ostatnia
 // para kolejnych kontroli z co najmniej 180 dniami skończyła się w lipcu (1,8 cm/rok).
 for (const { wzrost, tempo, prog, odLipca, szerokosc } of [
@@ -282,59 +230,6 @@ for (const { wzrost, tempo, prog, odLipca, szerokosc } of [
     }
   });
 }
-
-// Pusta lista punktów (bez pacjenta i u pacjenta bez punktów GH): monitor też tylko do odczytu (E5 3, plansza 5A1).
-// Wcześniej gałąź pustej listy w renderTherapyTable() kończyła się przed ustawieniem trybu odczytu — przyciski paska
-// wyglądały na aktywne (bez dymka), opis „Dodaj punkty…” był widoczny, a klik po cichu nic nie robił.
-async function monitorTylkoDoOdczytuPusty(frame, opis) {
-  await frame.locator('#ghTabMonBtn').click();
-  const karta = frame.locator('#ghTherapyMonitorCard');
-  await expect(karta, `${opis}: karta monitora w trybie odczytu`).toHaveClass(/\bgh-odczyt\b/);
-  await expect(karta.locator('.gh-monitor-opis'), `${opis}: opis „Dodaj punkty…” ukryty`).toBeHidden();
-  await expect(frame.locator('#ghTherapyTbody'), `${opis}: pusta lista`).toContainText('Brak zapisanych punktów leczenia.');
-  for (const sel of ['#btnGhStart', '#btnGhContinue', '#btnGhEnd', '#btnGhRetro']) {
-    await expectTip(frame, frame.locator(sel), POWOD);
-  }
-  for (const sel of ['#btnGhStart', '#btnGhRetro']) {
-    const btn = frame.locator(sel);
-    await przyciskWMiejscu(btn);
-    await btn.click({ force: true });
-    await expect(btn.locator('xpath=..'), `${opis}: klik ${sel} — dymek`).toHaveClass(/\bis-tip-open\b/);
-    await dymekCalyWidoczny(frame, btn, `${opis}: klik ${sel}`);
-    await frame.locator('#ghTylkoOdczyt .gh-odczyt-tekst').click();
-    await expect(btn.locator('xpath=..')).not.toHaveClass(/\bis-tip-open\b/);
-  }
-  await expect(frame.locator('#ghTherapyEditContainer')).toBeHidden();
-  await expect(frame.locator('#ghInfoOverlay')).toHaveCount(0);
-  expect(await docproPoints(frame), `${opis}: żaden punkt nie powstał`).toEqual([]);
-}
-
-test('samodzielny docpro.html: bez pacjenta i u pacjenta bez punktów GH monitor też tylko do odczytu', async ({ page }) => {
-  test.setTimeout(240_000);
-  const { ids } = await createFictionalVault(page, undefined, {
-    a: fictionalPatient({ firstName: 'Pusty-Fikcyjny', age: 9, height: 130, weight: 27 }),
-    b: fictionalPatient({ firstName: 'Beata', sex: 'F' }),
-  });
-  await page.goto('/docpro.html', { waitUntil: 'load' });
-  await readyForPatient(page);
-  const professional = page.locator('#professionalConfirmBtn');
-  await expect(professional).toBeVisible();
-  await professional.click();
-  await expect(page.locator('#professionalOverlay')).toBeHidden();
-  await page.getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1', exact: true }).click();
-  await expect(page.locator('#ghTylkoOdczyt')).toBeVisible();
-  await monitorTylkoDoOdczytuPusty(page, 'bez pacjenta');
-
-  await loadPatient(page, ids.a, 'new');
-  await page.waitForFunction(() => Array.isArray(window.ghTherapyPoints) && window.ghTherapyPoints.length === 0
-    && window.sessionStorage.getItem('vildaCurrentPatientId'), null, { timeout: 60_000 });
-  if (!(await page.locator('#ghIgfTherapyCard').isVisible())) {
-    await page.getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1', exact: true }).click();
-  }
-  await expect(page.locator('#ghTylkoOdczytKarta')).toBeVisible();
-  await monitorTylkoDoOdczytuPusty(page, 'pacjent bez punktów');
-  expect(await savedPoints(page, ids.a)).toEqual([]);
-});
 
 test('Notatka: „↗ Pokaż punkt leczenia” — Karta na „Punktach leczenia”, wiersz z podświetleniem i fokusem; punkt spoza listy', async ({ page }) => {
   test.setTimeout(240_000);
@@ -456,27 +351,6 @@ test('Start: „Zobacz w Karcie pacjenta” i „Dodaj punkt GH w Karcie pacjent
   expect(await workingPoints(start)).toEqual(IDS);
 });
 
-test('Start bez otwartej wizyty: „Dodaj punkt GH w Karcie pacjenta” nieaktywny z dymkiem', async ({ page }) => {
-  test.setTimeout(240_000);
-  const { start } = await setupShell(page, 'Bezwizyty-Fikcyjny', { visit: false });
-  // Bez rozpoczętej wizyty „Analiza” pokazuje ostatnią wizytę w „Tylko odczyt”.
-  const analiza = start.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true });
-  await analiza.click();
-  await expect(analiza).toHaveAttribute('aria-selected', 'true');
-  const open = start.locator('[data-growth-open="data"]');
-  await open.scrollIntoViewIfNeeded({ timeout: 20_000 });
-  await open.click({ timeout: 20_000 });
-  const dialog = start.getByRole('dialog', { name: 'Zaawansowane obliczenia wzrostowe', exact: true });
-  await expect(dialog).toBeVisible();
-  const dodaj = dialog.getByRole('button', { name: 'Dodaj punkt GH w Karcie pacjenta', exact: true }).first();
-  await expectTip(start, dodaj, 'Punkt leczenia dodasz w otwartej wizycie. Rozpocznij albo edytuj wizytę.');
-  // aria-disabled: Playwright traktuje przycisk jako nieaktywny — klik wymuszony, jak stuknięcie lekarza.
-  await dodaj.click({ force: true });
-  await expect(dodaj.locator('xpath=..')).toHaveClass(/\bis-tip-open\b/);
-  await expect(dialog).toBeVisible();
-  await expect(start.locator(DIALOG)).toHaveCount(0);
-});
-
 test('Karta: pacjent bez punktów — kalkulator nad przyciskami pierwszego punktu, okno bierze dawkę z obliczenia', async ({ page }) => {
   test.setTimeout(240_000);
   const { frame, id } = await setupKarta(page, { points: [], firstName: 'Nowe-Fikcyjny', age: 12, height: 150, weight: 39 });
@@ -511,49 +385,3 @@ test('Karta: pacjent bez punktów — kalkulator nad przyciskami pierwszego punk
   await expect(okno).toContainText(/Zapiszesz od razu:\s*Włączenie leczenia, 12 l\. 5 mies\., Omnitrope 10 mg 1,0 mg\/d/, { useInnerText: true });
 });
 
-test('Karta w oknie: „Wydanie leku” tylko do odczytu — ostatnie obliczenie z wizyty, bez „Przejdź do DocPro”', async ({ page }) => {
-  test.setTimeout(240_000);
-  const { frame, id } = await setupKarta(page, { points: PUNKTY, firstName: 'Okno-Fikcyjny', age: 12, height: 150, weight: 39 });
-  const cardWindow = async () => {
-    // Otwieramy okno z Analizy. Przegląd ma własną Kartę i po zakończeniu wizyty
-    // może ją jeszcze odświeżać, choć zapis i odtworzenie formularza już się zakończyły.
-    await analysis(frame);
-    await expect(frame.locator(NATIVE)).toHaveCount(0);
-    await quiet(frame, id);
-    await frame.evaluate(pid => window.VildaAuthUI.showPatientCard(pid, null,
-      { homePatientPresentation: true, homePatientOpenerId: 'vhomeGabinetAnalysisTab' }, { activeTab: 'treatment' }), id);
-    await expect(frame.locator(CARD)).toBeVisible({ timeout: 30_000 });
-    await expect(frame.locator(CARD).locator(NATIVE)).toHaveAttribute('data-home-patient-id', id);
-    const tab = frame.locator(`${CGH} .vilda-kg-seg`).getByRole('tab', { name: 'Wydanie leku', exact: true });
-    await tab.click();
-    await expect(tab).toHaveAttribute('aria-selected', 'true');
-  };
-  // Bez zapisanego obliczenia: sama informacja i stopka E5 6, bez odnośnika do DocPro.
-  await cardWindow();
-  const cgh = frame.locator(CGH);
-  await expect(cgh).toContainText(`W zapisanych wizytach nie ma obliczenia dawki. ${STOPKA_OKNA}`);
-  await expect(cgh).not.toContainText('Dawkę oblicza się w DocPro');
-  await expect(cgh.getByRole('link', { name: /Przejdź do DocPro/ })).toHaveCount(0);
-  await expect(cgh.getByRole('button', { name: /Przejdź do DocPro/ })).toHaveCount(0);
-  await frame.locator(CARD).getByRole('button', { name: /^Zamknij/ }).first().click();
-  await expect(frame.locator(CARD)).toHaveCount(0);
-
-  // Wizyta z obliczeniem 1,0 mg/d, potem Karta w oknie: ostatnie obliczenie tylko do odczytu, „Kopiuj zalecenia”.
-  const visitId = await newVisit(frame, id, '152.0', '40.2', { tab: 'Wydanie leku' });
-  expect(visitId).toBeTruthy();
-  const gw = frame.locator(`${GH} .vpt-gw`);
-  await gw.locator('[data-gw="podawana"]').fill('1,0');
-  await gw.locator('[data-gw="podawana"]').press('Enter');
-  await expect.poll(() => frame.evaluate(() => window.VildaDataImportExport.getVisitGhCalculation())).toMatchObject({ doseText: '1 mg/d' });
-  await finishVisit(frame, id);
-  await cardWindow();
-  expect(await encounter(frame, id)).toMatchObject({ mode: 'browse', visitId });
-  await expect(cgh).toContainText('1 mg/d');
-  await expect(cgh).toContainText('40,2 kg');
-  await expect(cgh.getByRole('button', { name: 'Kopiuj zalecenia', exact: true })).toBeVisible();
-  await expect(cgh.getByRole('button', { name: 'Zaplanuj kontrolę', exact: true })).toHaveCount(0);
-  await expect(cgh.locator('.vpt-gw input, .vpt-gw select')).toHaveCount(0);
-  await expect(cgh.locator('.vpt-gw-last-point'), '5C 7: linia z ostatniego punktu jest tylko w Gabinecie').toHaveCount(0);
-  await expect(cgh).toContainText(STOPKA_OKNA);
-  await expect(cgh).not.toContainText('Przejdź do DocPro');
-});

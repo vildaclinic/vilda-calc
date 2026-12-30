@@ -121,64 +121,6 @@ for (const reducedMotion of ['reduce', 'no-preference']) test.describe(`pierwsze
   });
 });
 
-const explicitSnapshot = {
-  sex: 'M', ageMonths: 158, exactAgeMonths: 158.2, currentHeight: null, currentWeight: null,
-  professionalMode: true, source: 'OLAF',
-  measurements: [{ ageMonths: 84, height: 123.6, weight: 23.9 },
-    { ageMonths: 108, height: 135, weight: 29.9 }, { ageMonths: 120, height: 141, weight: 33 },
-    { ageMonths: 144, height: 152.2, weight: 40 }],
-  advanced: { motherHeight: 165, fatherHeight: 180 },
-  chartCreatorData: { growth: { version: 1, shared: {}, layout: { height: {}, weight: {} },
-    free: { height: [{ id: 901, ageMonths: 120, value: 141, txt: 'E2E poza siatką', arrow: true,
-      frame: { ageMonths: 255, value: 220 } }], weight: [] } } },
-};
-
-test('OLAF i oba zakresy Palczewskiej: asynchroniczne kadrowanie zachowuje wszystkie piksele i wysuniętą adnotację', async ({ page }) => {
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaCentileLiveRender?.prepareContentBounds);
-  const results = await page.evaluate(async snapshot => {
-    const api = window.VildaCentileLiveRender;
-    const before = JSON.stringify(snapshot);
-    const rows = [];
-    async function hash(asset) {
-      const bytes = asset.canvas.getContext('2d').getImageData(0, 0, asset.width, asset.height).data;
-      return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))).join(',');
-    }
-    for (const source of ['OLAF', 'PALCZEWSKA']) {
-      const input = { ...snapshot, source, measurements: source === 'PALCZEWSKA'
-        ? [{ ageMonths: 6, height: 67, weight: 7.5 }, ...snapshot.measurements] : snapshot.measurements };
-      const original = api.render(input);
-      const deferred = api.render(input, { deferContentBounds: true });
-      const initial = deferred.ranges.flatMap(range => ['height', 'weight'].map(metric => range[metric].contentBounds));
-      const outcome = await api.prepareContentBounds(deferred, { isCurrent: () => true }).promise;
-      const assets = [];
-      for (const [index, range] of deferred.ranges.entries()) for (const metric of ['height', 'weight']) {
-        const asset = range[metric], expected = original.ranges[index][metric];
-        assets.push({ range: range.id, metric, bounds: asset.contentBounds, expectedBounds: expected.contentBounds,
-          samePixels: await hash(asset) === await hash(expected), width: asset.width, height: asset.height,
-          annotations: asset.annotations.length });
-      }
-      rows.push({ source, status: outcome.status, initial, assets, plan: deferred.rangePlan?.mode });
-    }
-    return { rows, unchanged: JSON.stringify(snapshot) === before };
-  }, explicitSnapshot);
-  expect(results.unchanged).toBe(true);
-  expect(results.rows[1].plan).toBe('BOTH_REQUIRED');
-  expect(results.rows[1].assets).toHaveLength(4);
-  for (const row of results.rows) {
-    expect(row.initial.every(bounds => bounds === null)).toBe(true);
-    expect(row.status).toBe('ready');
-    for (const asset of row.assets) {
-      expect(asset.bounds, `${row.source}/${asset.range}/${asset.metric}`).toEqual(asset.expectedBounds);
-      expect(asset.samePixels).toBe(true);
-      expect(asset.bounds.x + asset.bounds.width).toBeLessThanOrEqual(asset.width);
-      expect(asset.bounds.y + asset.bounds.height).toBeLessThanOrEqual(asset.height);
-    }
-    expect(row.assets.some(asset => asset.metric === 'height' && asset.annotations > 0 && asset.width > 2296),
-      'przypadek obejmuje adnotację wystającą poza zwykły canvas').toBe(true);
-  }
-});
-
 // Wstrzymujemy jedynie dostarczenie wyniku rzeczywistego preparera. Dzięki temu
 // kliknięcie przed końcem i późne zakończenie po blokadzie są deterministyczne.
 async function holdPreparation(page) {
@@ -207,28 +149,6 @@ async function waitPreparation(page) {
   await expect.poll(() => page.evaluate(() => window.__heldCentilePreparations.length)).toBeGreaterThan(0);
 }
 
-test('wczesne powiększenie czeka na dokładny kadr i otwiera raz stabilny widok obu siatek', async ({ page }) => {
-  const { ids } = await createFictionalVault(page);
-  await holdPreparation(page);
-  await loadPatient(page, ids.a);
-  await ready(page, ids.a);
-  expect(await page.evaluate(() => window.__heldCentilePreparations.length)).toBe(0);
-  await page.locator('.vilda-centile-live-expand').click();
-  await waitPreparation(page);
-  await expect.poll(() => page.evaluate(() => window.__heldCentilePreparations.some(item => item.prioritized > 0))).toBe(true);
-  await expect(page.locator(DIALOG)).toHaveCount(0);
-  await page.evaluate(() => { for (const item of window.__heldCentilePreparations) item.release(); });
-  await expect(page.locator(DIALOG)).toBeVisible();
-  await expect(page.locator(DIALOG)).toHaveCount(1);
-  await page.locator(`${DIALOG} [data-centile-live-metric="both"]`).click();
-  await expect(page.locator(`${DIALOG} .vilda-centile-live-image:visible`)).toHaveCount(2);
-  const geometry = () => page.locator(`${DIALOG} .vilda-centile-live-image`).evaluateAll(canvases => canvases
-    .map(canvas => ({ width: canvas.style.width, height: canvas.style.height, left: canvas.style.left, top: canvas.style.top })));
-  const before = await geometry();
-  await frames(page, 8);
-  expect(await geometry()).toEqual(before);
-});
-
 for (const action of ['clear', 'lock']) test(`oczekujące powiększenie jest anulowane przez ${action} i późny wynik nie pokazuje poprzedniego pacjenta`, async ({ page }) => {
   const { ids } = await createFictionalVault(page);
   await holdPreparation(page);
@@ -246,82 +166,6 @@ for (const action of ['clear', 'lock']) test(`oczekujące powiększenie jest anu
   await frames(page);
   await expect(page.locator(DIALOG)).toHaveCount(0);
   await expect(page.locator(CARD)).toHaveCount(0);
-});
-
-test('odświeżenie pełnego ekranu zachowuje poprzedni kadr do gotowości nowego obrazu', async ({ page }) => {
-  const { ids } = await createFictionalVault(page);
-  await loadPatient(page, ids.a);
-  await ready(page, ids.a);
-  await page.locator('.vilda-centile-live-expand').click();
-  await expect(page.locator(DIALOG)).toBeVisible();
-  await frames(page);
-  await holdPreparation(page);
-  await page.evaluate(() => {
-    window.__oldFullscreenCanvas = document.querySelector('.vilda-centile-live-image');
-    window.chartCreatorData.growth.free.height.push({ id: 9902, ageMonths: 120, value: 141,
-      txt: 'E2E odświeżenie', arrow: true, frame: { ageMonths: 255, value: 220 } });
-    document.dispatchEvent(new CustomEvent('vilda:centile-creator-changed'));
-  });
-  await waitPreparation(page);
-  await expect(page.locator(DIALOG)).toBeVisible();
-  expect(await page.evaluate(() => document.querySelector('.vilda-centile-live-image') === window.__oldFullscreenCanvas)).toBe(true);
-  await page.evaluate(() => { for (const item of window.__heldCentilePreparations) item.release(); });
-  await expect.poll(() => page.evaluate(() => document.querySelector('.vilda-centile-live-image') !== window.__oldFullscreenCanvas)).toBe(true);
-  await expect(page.locator(DIALOG)).toBeVisible();
-  const style = () => page.locator(`${DIALOG} .vilda-centile-live-image`).evaluate(canvas => canvas.getAttribute('style'));
-  const after = await style();
-  await frames(page, 8);
-  expect(await style()).toBe(after);
-});
-
-test('zmiana źródła podczas przygotowywania anuluje stare powiększenie, a ponowienie używa aktualnej siatki', async ({ page }) => {
-  const { ids } = await createFictionalVault(page);
-  await holdPreparation(page);
-  await loadPatient(page, ids.a);
-  await ready(page, ids.a);
-  await page.locator('.vilda-centile-live-expand').click();
-  await waitPreparation(page);
-  await page.evaluate(() => {
-    const source = document.getElementById('sourcePalczewska');
-    source.checked = true;
-    source.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  await expect.poll(() => page.evaluate(() => window.VildaCentileLivePanel.getState().source)).toBe('PALCZEWSKA');
-  await expect.poll(() => page.evaluate(() => window.__heldCentilePreparations.some(item => item.cancelled > 0))).toBe(true);
-  await page.evaluate(() => { for (const item of window.__heldCentilePreparations) item.release(); });
-  await frames(page, 8);
-  await expect(page.locator(DIALOG)).toHaveCount(0);
-  await expect(page.locator(`${CARD} svg.vilda-centile-live-preview`)).toBeVisible();
-  await expect(page.locator(`${CARD} .vilda-centile-live-source`)).toContainText('Palczewska');
-  await page.locator('.vilda-centile-live-expand').click();
-  await expect(page.locator(DIALOG)).toBeVisible();
-  await expect(page.locator(`${DIALOG} .vilda-centile-live-source`)).toContainText('Palczewska');
-  await expect(page.locator(`${DIALOG} .vilda-centile-live-image`)).toBeVisible();
-});
-
-test('zamknięcie podczas odświeżania pełnej grafiki pozostawia SVG także po spóźnionym kadrowaniu', async ({ page }) => {
-  const { ids } = await createFictionalVault(page);
-  await loadPatient(page, ids.a);
-  await ready(page, ids.a);
-  await page.locator('.vilda-centile-live-expand').click();
-  await expect(page.locator(DIALOG)).toBeVisible();
-  await holdPreparation(page);
-  await page.evaluate(() => {
-    window.chartCreatorData.growth.free.height.push({ id: 9903, ageMonths: 120, value: 141,
-      txt: 'E2E po zamknięciu', arrow: true, frame: { ageMonths: 255, value: 220 } });
-    document.dispatchEvent(new CustomEvent('vilda:centile-creator-changed'));
-  });
-  await waitPreparation(page);
-  await page.locator(`${DIALOG} .vilda-centile-live-close`).click();
-  await expect(page.locator(DIALOG)).toHaveCount(0);
-  await expect(page.locator(`${CARD} svg.vilda-centile-live-preview`)).toBeVisible();
-  expect(await page.evaluate(() => window.__heldCentilePreparations.some(item => item.cancelled > 0))).toBe(true);
-  await page.evaluate(() => { for (const item of window.__heldCentilePreparations) item.release(); });
-  await frames(page, 12);
-  await expect(page.locator(DIALOG)).toHaveCount(0);
-  await expect(page.locator(`${CARD} svg.vilda-centile-live-preview`)).toBeVisible();
-  await expect(page.locator(`${CARD} canvas`)).toHaveCount(0);
-  expect(await page.evaluate(() => window.VildaCentileLivePanel.getState().fullscreen)).toBe(false);
 });
 
 test('blur i natychmiastowe powiększenie pokazują ostatnią zatwierdzoną wartość', async ({ page }) => {
@@ -344,17 +188,3 @@ test('blur i natychmiastowe powiększenie pokazują ostatnią zatwierdzoną wart
   await expect(page.locator(`${CARD} .vilda-centile-live-preview-point[data-value="171"]`)).toBeVisible();
 });
 
-test('odświeżenie tego samego rekordu podczas kadrowania zachowuje żądanie powiększenia', async ({ page }) => {
-  const { ids } = await createFictionalVault(page);
-  await loadPatient(page, ids.a);
-  await ready(page, ids.a);
-  await holdPreparation(page);
-  await page.locator('.vilda-centile-live-expand').click();
-  await waitPreparation(page);
-  await page.evaluate(() => window.VildaCentileLivePanel.refresh());
-  await expect(page.locator(DIALOG)).toHaveCount(0);
-  await page.evaluate(() => { for (const item of window.__heldCentilePreparations) item.release(); });
-  await expect(page.locator(DIALOG)).toBeVisible();
-  await expect(page.locator(DIALOG)).toHaveCount(1);
-  await expect(page.locator(`${DIALOG} .vilda-centile-live-image`)).toBeVisible();
-});

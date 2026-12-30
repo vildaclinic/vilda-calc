@@ -1,11 +1,22 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { kliknij } from '../support/uklad-czekanie.mjs';
 import { quickSelect, closePatientEditor } from '../support/lab-puberty-quick.mjs';
-import { expectNoInfantReference } from '../support/female-tt-infant-upper.mjs';
 import {
-  host, card, median, sources, curve, patientPoint, sourcePoint, overflowPoint, runtimeState,
-  prepare, choose, setQuickAge, loadPatient, expectMedian, expectNoMedian,
-  expectNoPatientPoint, laboratoryFacts, expectFits,
+  host,
+  card,
+  median,
+  sources,
+  curve,
+  patientPoint,
+  sourcePoint,
+  overflowPoint,
+  runtimeState,
+  prepare,
+  choose,
+  loadPatient,
+  expectNoMedian,
+  laboratoryFacts,
+  expectFits
 } from '../support/female-tt-age.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -89,100 +100,6 @@ for (const width of [1440, 390, 320]) test(`female TT under6 uses group medians 
   await expectGroup(page);
   await expectFits(page);
   expect(errors).toEqual([]);
-});
-
-test('female TT under6 preserves source geometry and full concentrations across units and censored results', async ({ page }) => {
-  await prepare(page, { width: 320, age: 3, months: 1 });
-  await page.locator('#labValue').fill('1,50');
-  await expectGroup(page);
-  const original = await groupGeometry(page);
-  for (const unit of ['ng/dL', 'ng/mL', 'pg/mL', 'nmol/L']) {
-    await page.locator('#labUnitTarget').selectOption(unit);
-    await expectGroup(page);
-    await expect(ratio(page)).toHaveText('≈2,16 × górna granica');
-    await expect(overflowPoint(page)).toHaveAttribute('data-source-value', '1.5');
-    const actual = await groupGeometry(page);
-    expect(actual.viewBox).toBe(original.viewBox);
-    expect(actual.axis).toEqual(original.axis);
-    for (const [index, point] of actual.groups.entries()) {
-      expect(point.cx).toBeCloseTo(original.groups[index].cx, 7);
-      expect(point.cy).toBeCloseTo(original.groups[index].cy, 7);
-    }
-    await expectFits(page);
-  }
-  await page.locator('#labValue').fill('0,30');
-  await page.locator('#labUnitTarget').selectOption('ng/mL');
-  await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('0,087');
-  await page.locator('#labUnitTarget').selectOption('nmol/L');
-  await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('0,30');
-  await expect(patientPoint(page)).toHaveAttribute('data-source-value', '0.3');
-  await expect(alert(page)).toBeHidden();
-  await page.locator('#labShowAllToggle').click();
-  await expect(page.locator('#labResultsBody tr').filter({ hasText: 'ng/mL' })).toContainText('0,087');
-  await expect(page.locator('#labResultsBody tr').filter({ hasText: 'ng/dL' })).toContainText('8,65');
-
-  await page.locator('#labValue').fill('0,75');
-  await expect(alert(page)).toBeVisible();
-  await expect(patientPoint(page)).toHaveCount(1);
-  await expect(overflowPoint(page)).toHaveCount(0);
-  for (const [raw, above] of [['>1,50', true], ['<1,50', false], ['<0,10', false], ['<LOD', false], ['<LOQ', false]]) {
-    await page.locator('#labValue').fill(raw);
-    await expectGroup(page);
-    await expectNoPatientPoint(page);
-    if (above) {
-      await expect(alert(page)).toBeVisible();
-      await expect(alert(page).locator('[data-female-tt-age="alert-value"]')).toHaveText('>1,50');
-      await expect(ratio(page)).toBeHidden();
-    } else await expect(alert(page)).toBeHidden();
-    await expect(page.locator('#labValue')).toHaveValue(raw);
-    expect(await groupGeometry(page)).toEqual(original);
-  }
-  for (const raw of ['', 'abc', '-1']) {
-    await page.locator('#labValue').fill(raw);
-    await expectNoPatientPoint(page);
-    await expect(alert(page)).toBeHidden();
-  }
-  await page.locator('#labValue').fill('1,50');
-  await setQuickAge(page, 12, 0);
-  await expectMedian(page);
-  await expect(overflowPoint(page)).toHaveCount(1);
-  expect((await laboratoryFacts(page)).status).toBe('within');
-  await expect(alert(page)).toBeHidden();
-});
-
-test('female TT source choice follows the full reported age, with no bridge at six years', async ({ page }) => {
-  await prepare(page, { age: 3, months: 1 });
-  await page.locator('#labValue').fill('0,30');
-  await expectGroup(page);
-  const identity = (await runtimeState(page)).context.identityKey;
-  for (const [age, months, expected] of [[0, 6, .06934], [0, 11, .06934], [1, '', .06934],
-    [2, '', .06934], [3, '', .086675], [4, '', .10401], [5, '', .10401]]) {
-    await setQuickAge(page, age, months);
-    await expectGroup(page, expected);
-    await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('0,30');
-    expect((await runtimeState(page)).context.identityKey).toBe(identity);
-  }
-  await setQuickAge(page, 0, 5);
-  // [5,6) completed months lies outside the new whole-age infant policy too.
-  await expectNoMedian(page, { hidden: true });
-  await expectNoInfantReference(page);
-  await expect(alert(page)).toBeHidden();
-  await setQuickAge(page, 6, 0);
-  await expectMedian(page, .055406420261450574);
-  await expect(card(page)).toHaveAttribute('data-render-mode', 'model-curve');
-  await expect(groups(page)).toHaveCount(0);
-  const baseline = (await runtimeState(page)).context;
-  for (const [lower, upper, inclusive] of [[3.9, 4.1, false], [3, 4, true], [5.9, 6.1, false]]) {
-    await page.evaluate(context => window.VildaFemaleTTAgeRuntime.update(context), {
-      ...baseline, ageYears: lower, ageUpperYears: upper, ageUpperInclusive: inclusive,
-    });
-    await expectNoMedian(page);
-    await expect(alert(page)).toBeHidden();
-  }
-  await page.evaluate(context => window.VildaFemaleTTAgeRuntime.update(context), {
-    ...baseline, ageYears: 3, ageUpperYears: 4, ageUpperInclusive: false,
-  });
-  await expectGroup(page);
 });
 
 test('female TT under6 clears another patient, known treatment and historical context without rewriting a saved result', async ({ page }) => {

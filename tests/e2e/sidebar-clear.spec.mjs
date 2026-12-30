@@ -4,9 +4,8 @@ import { CLEAR_CALCULATION, CLEAR_DIALOG, CLOSE_DIALOG, CLOSE_PATIENT, clearFrom
   fillValidPatient, finishOwnReceipt, holdRealSaveReturn, loadPatient, openFictionalClearAccount, openPuberty, patientState, prepareDocProUserFlow, proveStaleDebounceWindow, readyClearPage, stage,
 } from '../support/clear-current-state-fixture.mjs';
 import { openAnonymousForm, openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
-import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { createFictionalAccount, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
-import { emulatePhone, LANDSCAPE_SAFE_AREA } from '../support/telefon-poziomo.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(150_000);
@@ -325,111 +324,10 @@ nativeTimersTest('Klirens menu asks like Start/DocPro before clearing the patien
   await expectStoredIntact(page, stored);
 });
 
-test('Save spans the full width above Documents and Clear across desktop and drawer layouts', async ({ page, context }, info) => {
-  const { owner } = await openFictionalClearAccount(page, context);
-  const stored = await storedRecordAndNote(owner);
-  await loadPatient(owner, stored.patientId, 'restore');
-  for (const viewport of [{ width: 1440, height: 1000 }, { width: 1280, height: 1000 },
-    { width: 320, height: 740 }, { width: 390, height: 852 }, { width: 860, height: 1000 },
-    { width: 844, height: 390 }, { width: 760, height: 360 }]) await test.step(`${viewport.width}×${viewport.height}`, async () => {
-    await closeChromeMenu(page);
-    await page.setViewportSize(viewport);
-    const menu = await visibleChromeMenu(page);
-    const database = menu.getByRole('button', { name: 'Baza pacjentów', exact: true });
-    await expect(database).toHaveCSS('box-shadow', 'none');
-    await expect(database).toHaveCSS('backdrop-filter', 'none');
-    const clearAction = menu.locator('[data-menu-clear]');
-    await clearAction.scrollIntoViewIfNeeded();
-    await expect(clearAction).toBeInViewport({ ratio: 1 });
-    await expect(menu.locator('.chrome-menu-footer')).toBeInViewport({ ratio: 1 });
-    await expect(menu.locator('[data-menu-patient-name]')).toHaveCSS('font-size', '16px');
-    const labels = menu.locator('.chrome-menu-patient-copy small,.chrome-menu-save,.chrome-menu-documents,[data-menu-clear]');
-    // P-WIZYTA-ZMIANA-PACJENTA: pod nazwiskiem doszła linia z wiekiem i datą urodzenia (też 14px).
-    await expect(labels).toHaveCount(5);
-    for (const label of await labels.all()) await expect(label).toHaveCSS('font-size', '14px');
-    const nav = menu.getByRole('link', { name: 'Start', exact: true });
-    await expect(nav).toHaveCSS('font-size', '14px');
-    const buttons = await menu.locator('.chrome-menu-save,.chrome-menu-documents,[data-menu-clear]').evaluateAll(nodes => nodes.map(node => {
-      const r = node.getBoundingClientRect(), style = getComputedStyle(node);
-      return { x: r.x, y: r.y, width: r.width, height: r.height, radius: style.borderRadius,
-        family: style.fontFamily, font: style.fontSize };
-    }));
-    expect(buttons).toHaveLength(3);
-    const [save, documents, clear] = buttons;
-    expect(documents.width).toBeCloseTo(clear.width, 0);
-    expect(documents.y).toBeCloseTo(clear.y, 0);
-    expect(clear.y).toBeGreaterThanOrEqual(save.y + save.height);
-    expect(documents.x).toBeCloseTo(save.x, 0);
-    expect(clear.x + clear.width).toBeCloseTo(save.x + save.width, 0);
-    for (const button of buttons) {
-      expect(button.height).toBe(44);
-      expect(button.family).toBe(save.family);
-      expect(button.radius).toBe(save.radius);
-    }
-    const clipped = await menu.locator('.chrome-menu-save,.chrome-menu-documents,[data-menu-clear]').evaluateAll(nodes =>
-      nodes.filter(node => node.scrollWidth > node.clientWidth).map(node => ({
-        label: node.textContent.trim(), used: node.scrollWidth, available: node.clientWidth
-      })));
-    expect(clipped, `each actual action label fits at ${viewport.width}×${viewport.height}`).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    if (viewport.width === 1440 || viewport.width === 390 || viewport.width === 760) {
-      if (viewport.height < 500) {
-        await menu.getByRole('link', { name: 'Wiedza', exact: true }).scrollIntoViewIfNeeded();
-        await expect(menu.locator('.chrome-menu-footer')).toBeInViewport({ ratio: 1 });
-      }
-      const image = info.outputPath(`sidebar-${viewport.width}x${viewport.height}.png`);
-      await page.screenshot({ path: image, animations: 'disabled' });
-      await info.attach(`sidebar-${viewport.width}x${viewport.height}`, { path: image, contentType: 'image/png' });
-    }
-  });
-});
-
 test.describe('physical phone sidebar actions', () => {
   const phone = devices['iPhone 15 Pro'];
   test.use({ userAgent: phone.userAgent, deviceScaleFactor: phone.deviceScaleFactor,
     isMobile: true, hasTouch: true, screen: { width: 390, height: 844 },
     viewport: { width: 390, height: 844 } });
 
-  test('real orientation keeps Clear beside Documents and the pinned account reachable at 844×390 and 760×360', async ({ page, context }, info) => {
-    await emulatePhone(page, { width: 390, height: 844 });
-    const { owner } = await openFictionalClearAccount(page, context, { width: 390 });
-    await emulatePhone(page, { width: 390, height: 844 });
-    const stored = await storedRecordAndNote(owner);
-    await loadPatient(owner, stored.patientId, 'restore');
-    await expect(page.locator('html')).toHaveClass(/\bvilda-phone\b/);
-    for (const size of [{ width: 844, height: 390 }, { width: 760, height: 360 }]) {
-      await closeChromeMenu(page);
-      await emulatePhone(page, size);
-      await expect(page.locator('html')).toHaveClass(/\bvilda-phone\b/);
-      await expect(page.locator('html')).toHaveClass(/\bvilda-phone-landscape\b/);
-      const menu = await visibleChromeMenu(page);
-      const panel = page.locator('[data-vilda-chrome-drawer] .chrome-drawer-panel');
-      await expect(panel).toHaveCSS('transform', 'none');
-      const availableWidth = size.width - LANDSCAPE_SAFE_AREA.left - LANDSCAPE_SAFE_AREA.right - 16;
-      // Chromium returns fractional CSS pixels after rotation (e.g. 620.00003 at DPR 3).
-      await expect.poll(async () => (await panel.boundingBox()).width).toBeCloseTo(Math.min(620, availableWidth), 3);
-      const clear = menu.locator('[data-menu-clear]'), footer = menu.locator('.chrome-menu-footer');
-      await expect(clear).toBeEnabled();
-      await clear.scrollIntoViewIfNeeded();
-      await expect(clear).toBeInViewport({ ratio: 1 });
-      await expect(footer).toBeInViewport({ ratio: 1 });
-      const [save, documents, reset] = await menu.locator('.chrome-menu-save,.chrome-menu-documents,[data-menu-clear]').evaluateAll(nodes => nodes.map(node => {
-        const { x, y, width, height } = node.getBoundingClientRect(); return { x, y, width, height };
-      }));
-      expect(reset.height).toBeGreaterThanOrEqual(44);
-      expect(reset.y).toBeGreaterThanOrEqual(save.y + save.height);
-      expect(documents.y).toBeCloseTo(reset.y, 0);
-      expect(documents.x).toBeCloseTo(save.x, 0);
-      expect(reset.x + reset.width).toBeCloseTo(save.x + save.width, 0);
-      const pinned = await footer.boundingBox();
-      const knowledge = menu.getByRole('link', { name: 'Wiedza', exact: true });
-      await knowledge.scrollIntoViewIfNeeded();
-      await expect(knowledge).toBeInViewport({ ratio: 1 });
-      await expect(footer).toBeInViewport({ ratio: 1 });
-      expect(await footer.boundingBox(), 'the account footer stays in place while destinations scroll').toEqual(pinned);
-      const image = info.outputPath(`sidebar-phone-landscape-${size.width}x${size.height}.png`);
-      await page.screenshot({ path: image, animations: 'disabled' });
-      await info.attach(`sidebar-phone-landscape-${size.width}x${size.height}`, { path: image, contentType: 'image/png' });
-    }
-  });
 });

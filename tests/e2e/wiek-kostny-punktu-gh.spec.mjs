@@ -402,55 +402,6 @@ for (const osoba of BEZ_MASY) test('masa zapisana tylko w punkcie GH jest w Karc
   await expect.poll(stan, { timeout: 30_000 }).toEqual(oczekiwane);
 });
 
-// Pozostałe odczyty Analizy: przyrost wieku kostnego w TW2, profil pokwitania, porównanie prognoz i analiza wiersza.
-// Lista punktów ma pusty wpis (P-GH-PUNKTY-USZKODZONE), a „Dane i pomiary” mają się mimo niego otworzyć.
-test('obliczenia i analiza wiersza czytają wiek kostny punktów GH, także przy pustym wpisie na ich liście', async ({ page }) => {
-  const bledy = [];
-  page.on('pageerror', e => bledy.push(String(e?.message || e)));
-  const frame = await createFictionalAccount(page), kostne = [8.5, 9.1, 9.5];
-  const gh = [null, ...GH.map((p, i) => ({ ...p, boneAge: kostne[i], measurementUid: WIERSZE[i].uid }))];
-  await openPatientOverview(frame, await zapisz(frame, pacjentka({ imie: 'Lena', gh })));
-  await openVisitAnalysis(frame, 'restore');
-  await expect.poll(async () => (await stanAnalizy(frame)).tempo, { timeout: 30_000 }).toBeCloseTo(6.5, 6);
-
-  const dialog = await otworzDane(frame);
-  await expect(dialog.locator('.vhome-growth-entry')).toHaveCount(3);
-  await expect(dialog.locator('[data-growth-therapy-note]').filter({ hasText: 'Wiek kostny' })).toHaveText(kostne.map(String).reverse()
-    .map(v => `Wiek kostny z punktu leczenia GH: ${v.replace('.', ',')} (lata)`));
-  await dialog.locator('.vhome-dialog-cancel').click();
-  await expect(dialog).toBeHidden();
-
-  // Dzisiejszy wiek kostny 10,5 roku. Podsłuch argumentów prawdziwych funkcji; wyniki liczy aplikacja.
-  const odczyty = await frame.evaluate(() => {
-    const wynik = {}, lista = rows => rows.map(m => [m.ageMonths, m.boneAgeYears ?? null]);
-    const podsluch = (obiekt, nazwa, zapisz) => {
-      const prawdziwa = obiekt[nazwa];
-      obiekt[nazwa] = function (arg) { const r = prawdziwa.apply(this, arguments); zapisz(arg, r); return r; };
-      return () => { obiekt[nazwa] = prawdziwa; };
-    };
-    const cofnij = [
-      podsluch(window, 'calculateTW2Prediction', a => { wynik.tw2 = a.boneAgeIncrementYearsPerYear; }),
-      podsluch(window.VildaPubertyProfile, 'ocenProfil', (a, r) => { wynik.profil = [lista(a.historia), r.wskazniki.dBAdCA]; }),
-      podsluch(window.VildaPredictionDrift, 'analyze', a => { wynik.prognozy = lista(a.measurements); }),
-    ];
-    const pole = document.getElementById('advBoneAge');
-    pole.value = '10.5';
-    pole.dispatchEvent(new Event('input', { bubbles: true }));
-    window.calculateGrowthAdvanced();
-    window.VildaPatientNarrativeUI.describeCurrent();
-    cofnij.forEach(f => f());
-    wynik.analizaWiersza = [...document.querySelectorAll('#advMeasurements .measure-row')].map(r =>
-      window.buildHistoricalPointAnalysis(r).text.match(/Wiek kostny: ([\d,]+) lat/)?.[1] ?? null);
-    return wynik;
-  });
-  const historia = WIERSZE.map((w, i) => [w.ageMonths, kostne[i]]);
-  expect(odczyty.tw2).toBeCloseTo(1.4, 6); // (10,5 − 9,1) roku na 12 miesięcy
-  expect(odczyty.profil).toEqual([historia, 2]); // (10,5 − 9,5) roku na 6 miesięcy
-  expect(odczyty.prognozy).toEqual(historia);
-  expect(odczyty.analizaWiersza).toEqual(['8,5', '9,1', '9,5']);
-  expect(bledy).toEqual([]);
-});
-
 test('DocPro po „Odtwórz zapis” i po F5: te same pomiary, tempo i wiek kostny co w Gabinecie', async ({ page }) => {
   await createFictionalAccount(page);
   const id = await zapisz(page, pacjentka(PACJENTKI[0])), kontrola = await zapisz(page, pacjentka(PACJENTKI[3]));

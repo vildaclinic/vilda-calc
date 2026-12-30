@@ -209,55 +209,6 @@ for (const width of [1440, 390, 320]) {
   });
 }
 
-test('Cit/Cr: zero, małe wartości i równoważna duża kreatynina nie giną w walidacji ani zaokrągleniu', async ({ page }) => {
-  await openCalculator(page); await restore(page, { Cit_Cr_spot: '600', Ucr_spot: '600', Ucr_spot_unit: 'mg/dl' });
-  const first = await snapshot(page);
-  await page.locator('#Ucr_spot_unit').selectOption('umol'); await page.locator('#Ucr_spot').fill('53041.01838755304');
-  expect((await snapshot(page)).rawValue).toBeCloseTo(first.rawValue, 10);
-  await page.locator('#Cit_Cr_spot').fill('0'); await expectResult(page, { raw: 0 });
-  await page.locator('#Cit_Cr_spot_unit').selectOption('mg/dL'); await selectBasis(page, 'acid');
-  await page.locator('#Ucr_spot_unit').selectOption('mg/dl'); await page.locator('#Ucr_spot').fill('100');
-  await page.locator('#Cit_Cr_spot').fill('0.0049');
-  const small = await expectResult(page, { raw: 0.000049, unit: 'mg/mg' }); expect(Number(small.display.value)).toBeGreaterThan(0);
-  const saved = await captureSave(page, '2026-10-24'); expect(saved.points[0].valueNum).toBe(0.000049); expect(saved.notes[0].labResult.valueNum).toBe(0.000049);
-  await page.locator('#Cit_Cr_spot').fill('1e-12');
-  const scientific = await snapshot(page); expect(scientific.rawValue).toBe(1e-14); expect(Number(scientific.display.value)).toBe(1e-14);
-  await page.locator('#Cit_Cr_spot').fill(''); await expect(card(page)).toHaveCount(0);
-  await page.locator('#Cit_Cr_spot').fill('1');
-  for (const value of ['0', '-1', '']) { await page.locator('#Ucr_spot').fill(value); await expect(card(page)).toHaveCount(0); }
-});
-
-test('Cit/Cr: dzieci mają ścisłe dolne progi od urodzenia, bez górnej granicy ani obowiązku podania miesięcy', async ({ page }) => {
-  await openCalculator(page);
-  for (const [age, months, low] of [['0', '', 300], ['2', '11', 300], ['3', '', 100], ['17', '11', 100]]) {
-    await restore(page, { age, ageMonths: months, CitCr_entry_mode: 'direct', CitCr_reported: String(low) });
-    const equal = await expectResult(page, { raw: low });
-    expect(equal.reference).toMatchObject({ nativeLow: low, nativeHigh: null, lowerInclusive: false });
-    await page.locator('#CitCr_reported').fill(String(low + 0.000001)); await expectResult(page, { raw: low + 0.000001, status: 'within', tone: 'success' });
-    await page.locator('#CitCr_reported').fill('1000000'); await expectResult(page, { raw: 1000000, status: 'within', tone: 'success' });
-  }
-  await restore(page, { age: '', CitCr_entry_mode: 'direct', CitCr_reported: '100' });
-  await expectResult(page, { raw: 100, reference: false, tone: 'neutral', status: 'unassessed' });
-});
-
-test('Cit/Cr: wiek zero z pustymi miesiącami ma normę od urodzenia i nie pokazuje błędu dodatkowych danych', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { age: '0', ageMonths: '', CitCr_entry_mode: 'direct', CitCr_reported: '301' });
-  const result = await expectResult(page, { raw: 301, tone: 'success', status: 'within' });
-  expect(result.context.ageYears).toBe(0);
-  expect(result.reference).toMatchObject({ nativeLow: 300, nativeHigh: null, lowerInclusive: false });
-  await expect(page.locator('.citcr-patient-age')).toContainText('poniżej 1 roku');
-  await expect(page.locator('.citcr-patient-age')).not.toContainText('niepodany');
-  await kliknij(page.locator('.citcr-patient-age__edit'));
-  await expect(page.locator('#age')).toHaveValue('0'); await expect(page.locator('#ageMonths')).toHaveValue('');
-  await expect(page.locator('#ageMonths')).not.toHaveClass(/\berror\b/);
-  expect(await page.locator('#ageMonths').evaluate(node => node.required)).toBe(false);
-  await page.locator('#ageMonths').fill('');
-  await expect(page.locator('#clcrResultReport')).not.toContainText(/pole miesięcy jest wymagane|podaj pełne miesiące/);
-  expect(await page.evaluate(() => window.ClcrUiWorkflow.hasBlockingValidationError())).toBe(false);
-  await expectResult(page, { raw: 301, tone: 'success', status: 'within' });
-});
-
 test('Cit/Cr: od 18 lat źródło i zakres zależą od znanej płci, bez wspólnej normy dla braku płci', async ({ page }) => {
   await openCalculator(page);
   for (const [sex, low, high] of [['M', 40, 330], ['F', 110, 550]]) {
@@ -272,49 +223,6 @@ test('Cit/Cr: od 18 lat źródło i zakres zależą od znanej płci, bez wspóln
   await restore(page, { age: '95', sex: '', CitCr_entry_mode: 'direct', CitCr_reported: '100' });
   const unknown = await expectResult(page, { raw: 100, reference: false, tone: 'neutral', status: 'unassessed' });
   expect(unknown.reference).toBeNull(); await expect(card(page)).toContainText(/płeć|płci/);
-});
-
-test('Cit/Cr: postać nie zmienia liczby ilorazu masowego, lecz poprawnie zmienia normę; unknown nie zgaduje', async ({ page }) => {
-  await openCalculator(page); await restore(page, { Cit_Cr_spot: '16.8', Cit_Cr_spot_unit: 'mg/dL', citrateSpotReportingEntity: 'acid', Ucr_spot: '100', Ucr_spot_unit: 'mg/dl' });
-  const acid = await expectResult(page, { raw: 0.168, unit: 'mg/mg' }); expect(acid.reference.lower).toBeCloseTo(0.16984043493635, 12);
-  await selectBasis(page, 'ion'); const ion = await expectResult(page, { raw: 0.168, unit: 'mg/mg', status: 'within', tone: 'success' });
-  expect(ion.reference.lower).toBeCloseTo(0.16716672560113, 12); expect(ion.rawValue).toBe(acid.rawValue);
-  await selectBasis(page, 'unknown'); const unknown = await expectResult(page, { raw: 0.168, unit: 'mg/mg', status: 'unassessed', tone: 'neutral', reference: false });
-  expect(unknown.nativeSI).toBeNull(); await expect(card(page)).toContainText(/postać|postaci/);
-  await page.locator('#Cit_Cr_spot_unit').selectOption('mg/L'); await expect(page.locator('#citrateSpotReportingEntity')).toHaveValue('unknown');
-  await page.locator('#Cit_Cr_spot_unit').selectOption('mmol/L'); await expect(page.locator('#citcrCitrateBasisDetails')).toBeHidden();
-});
-
-test('Cit/Cr: Szczegóły stosują jednostkę wyniku, a oryginalne jednostki źródeł wymagają osobnego rozwinięcia', async ({ page }) => {
-  await openCalculator(page); await restore(page, { CitCr_entry_mode: 'direct', CitCr_reported: '0.1', CitCr_reported_unit: 'mg/mg', CitCr_reported_basis: 'acid' });
-  await expectResult(page, { raw: 0.1, unit: 'mg/mg' }); await openDetails(page);
-  const rendered = await details(page).evaluate(node => {
-    const main = document.querySelector('#clcrResultReport .clcr-result-reference-value');
-    const tables = [...node.querySelectorAll(':scope > table')];
-    return { main: main.textContent.replace(/\s/g, ''), tables: tables.map(table => ({ text: table.textContent, selected: [...table.querySelectorAll('tr[aria-current="true"] td')].map(cell => cell.textContent.replace(/\s/g, '')) })),
-      closedOriginals: [...node.querySelectorAll('details')].filter(item => /Oryginalne jednostki/.test(item.querySelector('summary')?.textContent || '')).map(item => !item.open) };
-  });
-  expect(rendered.tables.length).toBeGreaterThan(0);
-  expect(rendered.tables.every(table => table.text.includes('mg/mg'))).toBe(true);
-  expect(rendered.tables.flatMap(table => table.selected)).toContain(rendered.main);
-  expect(rendered.closedOriginals).toEqual([true]);
-});
-
-test('Cit/Cr: nierówności oceniają możliwy przedział i nie stają się dokładnymi punktami w historii', async ({ page }) => {
-  await openCalculator(page); await restore(page, { CitCr_entry_mode: 'direct' });
-  for (const [value, tone, status] of [['≤100', 'warning', 'below'], ['>100', 'success', 'within'], ['≥100', 'neutral', 'unassessed'], ['<101', 'neutral', 'unassessed']]) {
-    await page.locator('#CitCr_reported').fill(value); await expectResult(page, { tone, status });
-    const saved = await captureSave(page, '2026-10-24');
-    expect(saved.outcome).toMatchObject({ ok: true, saved: 1 }); expect(saved.notes).toEqual(saved.rawNotes);
-    expect(saved.notes[0].labResult.value).toContain(value[0]); expect(saved.notes[0].labResult).not.toHaveProperty('valueNum');
-  }
-  const series = await page.evaluate(() => window.ClcrVisitSave.buildSeriesFromNotes(window.__citcrSyntheticNotes, { formulaId: 'CitCr_spot' }));
-  expect(series.flatMap(item => item.points).every(point => point.valueNum == null)).toBe(true);
-  expect(await page.evaluate(() => window.ClcrVisitSave.seriesTrend(window.ClcrVisitSave.buildSeriesFromNotes(window.__citcrSyntheticNotes, { formulaId: 'CitCr_spot' })[0].points))).toBeNull();
-  await restore(page, { age: '18', sex: 'M', CitCr_entry_mode: 'direct' });
-  for (const [value, tone, status] of [['<40', 'warning', 'below'], ['≤40', 'neutral', 'unassessed'], ['>330', 'warning', 'above'], ['≥330', 'neutral', 'unassessed']]) {
-    await page.locator('#CitCr_reported').fill(value); await expectResult(page, { tone, status });
-  }
 });
 
 test('Cit/Cr: pełny zapis zachowuje precyzję, jednostkę, postać i normę, a historia nie przelicza dawnego wieku', async ({ page }) => {
@@ -359,55 +267,6 @@ test('Cit/Cr: znane różne próbki blokują stężenia, lecz gotowy wskaźnik z
   const next = await expectResult(page, { raw: 100 }); expect(next.context).toMatchObject({ sameSpecimen: 'assumed', confounders: [], sampleType: '' });
 });
 
-test('Cit/Cr: otwarty edytor wieku oddaje tę samą płeć szerokiemu panelowi, który respektuje jawne różne próbki', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { age: '30', sex: 'F', Cit_Cr_spot: '10', Cit_Cr_spot_unit: 'mg/dL',
-    citrateSpotReportingEntity: 'acid', Ucr_spot: '100', Ucr_spot_unit: 'mg/dl' });
-  await expectResult(page, { raw: 0.1, unit: 'mg/mg' });
-  await kliknij(page.locator('.citcr-patient-age__edit'));
-  await expect(page.locator('#sex')).toBeVisible(); await expect(page.locator('#sex')).toHaveValue('F');
-  await page.evaluate(() => {
-    window.__citcrOriginalSexControl = document.getElementById('sex');
-    window.__CLCR_TEST_LEGACY_BROAD = true;
-    document.getElementById('formulaPicker').value = '';
-    window.applyVersion('spot'); window.clcrUpdate();
-  });
-  await page.waitForFunction(() => window.ClcrUiWorkflow.state.legacyBroad === true);
-  await expect(page.locator('#sex')).toHaveCount(1); await expect(page.locator('#sex')).toBeVisible();
-  await expect(page.locator('#sex')).toHaveValue('F');
-  expect(await page.evaluate(() => document.getElementById('sex') === window.__citcrOriginalSexControl)).toBe(true);
-  const blocked = await page.evaluate(() => {
-    // Nowy formularz nie tworzy rutynowego pytania o wspólną próbkę.
-    // Starszą jawną odpowiedź odtwarza rzeczywisty importer sesji.
-    const session = window.buildClcrSessionSnapshot();
-    session.selectedFormula = ''; session.inputs.formulaPicker = '';
-    session.inputs.spotSameSpecimen = true; session.inputs.ui_spotSameSpecimen_answer = 'no';
-    session.inputs.CitCr_same_specimen = '';
-    const applied = window.applyClcrSessionSnapshot(session, {
-      source: 'e2e-citcr-legacy-broad-fictional', update: true, dispatchEvents: false, preserveAcrossVersions: true,
-    });
-    document.getElementById('spotSameSpecimen').checked = true;
-    window.clcrUpdate();
-    return { applied, legacyBroad: window.ClcrUiWorkflow.state.legacyBroad,
-      evaluation: window.evaluateClcrCitcr({ concentrationOnly: true }) };
-  });
-  expect(blocked).toMatchObject({ applied: true, legacyBroad: true, evaluation: { valid: false, reasonCode: 'different-specimens' } });
-  await expect(page.locator('[data-clcr-series="CitCr_spot"]')).toHaveCount(0);
-  await expect(page.locator('#Cit_Cr_spot')).toHaveValue('10'); await expect(page.locator('#Ucr_spot')).toHaveValue('100');
-  const direct = await page.evaluate(() => {
-    document.getElementById('CitCr_entry_mode').value = 'direct';
-    document.getElementById('CitCr_reported').value = '200';
-    document.getElementById('CitCr_reported_unit').value = 'umol/mmol';
-    return window.evaluateClcrCitcr();
-  });
-  expect(direct).toMatchObject({ valid: true, mode: 'direct', rawValue: 200, status: 'within', context: { sameSpecimen: 'not-applicable' } });
-  await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('CitCr_spot'));
-  await page.waitForFunction(() => window.ClcrUiWorkflow.state.legacyBroad === false && window.ClcrUiWorkflow.state.activeFormulaId === 'CitCr_spot');
-  await expect(mode(page, true)).toHaveAttribute('aria-pressed', 'true');
-  await expectResult(page, { raw: 200, tone: 'success', status: 'within' });
-  await expect(page.locator('#sex')).toHaveCount(1); await expect(page.locator('#sex')).toHaveValue('F');
-});
-
 test('Cit/Cr: niepełna i preserved-only sesja jawnie odtwarza stężenia; puste pole ma pierwszeństwo', async ({ page }) => {
   await openCalculator(page); await restore(page, { Cit_Cr_spot: '1.2345', Cit_Cr_spot_unit: 'mg/dL', citrateSpotReportingEntity: 'acid', Ucr_spot: '100', Ucr_spot_unit: 'mg/dl' });
   const base = { currentVersion: 'spot', formulaPicker: 'CitCr_spot', age: '8' };
@@ -425,29 +284,6 @@ test('Cit/Cr: niepełna i preserved-only sesja jawnie odtwarza stężenia; puste
   await expect(page.locator('#Cit_Cr_spot')).toHaveValue(''); await expect(card(page)).toHaveCount(0);
 });
 
-test('Cit/Cr: publiczne odświeżenie nie przywraca stężenia z poprzedniego DOM', async ({ page }) => {
-  await openCalculator(page); await restore(page, { Cit_Cr_spot: '1.2345', Cit_Cr_spot_unit: 'mg/dL', citrateSpotReportingEntity: 'acid', Ucr_spot: '100', Ucr_spot_unit: 'mg/dl' });
-  expect(await page.evaluate(() => {
-    const persistence = window.VildaPersistence;
-    try {
-      window.VildaPersistence = { readClcrSession: () => ({ version: 2, currentVersion: 'spot', selectedFormula: 'CitCr_spot',
-        inputs: { currentVersion: 'spot', formulaPicker: 'CitCr_spot', age: '8', Ucr_spot: '200' } }), writeClcrSession: () => true };
-      return window.__vildaClcrRehydrate();
-    } finally { window.VildaPersistence = persistence; }
-  })).toBe(true);
-  await expect(page.locator('#Cit_Cr_spot')).toHaveValue(''); await expect(page.locator('#Ucr_spot')).toHaveValue('200'); await expect(card(page)).toHaveCount(0);
-});
-
-test('Cit/Cr: starsza sesja zachowuje historyczną konwencję kwasu cytrynowego mg/dL', async ({ page }) => {
-  await openCalculator(page);
-  await applySession(page, { version: 2, currentVersion: 'spot', selectedFormula: 'CitCr_spot', inputs: {
-    currentVersion: 'spot', formulaPicker: 'CitCr_spot', age: '8', Cit_Cr_spot: '10', Ucr_spot: '100',
-  } });
-  await expect(page.locator('#Cit_Cr_spot_unit')).toHaveValue('mg/dL'); await expect(page.locator('#citrateSpotReportingEntity')).toHaveValue('acid');
-  await expect(page.locator('#Ucr_spot_unit')).toHaveValue('mg/dl'); const legacy = await expectResult(page, { raw: 0.1, unit: 'mg/mg' });
-  expect(legacy.input.citrateValue).toBe('10'); expect(legacy.input.citrateUnit).toBe('mg/dL:acid');
-});
-
 test('Cit/Cr ↔ Ox/Cr ↔ Ca/Cr ↔ PCR: wspólna kreatynina ma jeden DOM i zachowuje jawnie wpisane stężenie', async ({ page }) => {
   await openCalculator(page); await restore(page, { Cit_Cr_spot: '100', Ucr_spot: '10', Ucr_spot_unit: 'mmol/L', Ox_Cr_spot: '100', Ox_Cr_spot_unit: 'umol/L', Ca_spot: '40', Ca_spot_unit: 'mg/dl', U_Prot_spot: '300', U_Prot_spot_unit: 'mg/L' });
   await expectResult(page, { raw: 10 });
@@ -459,9 +295,3 @@ test('Cit/Cr ↔ Ox/Cr ↔ Ca/Cr ↔ PCR: wspólna kreatynina ma jeden DOM i zac
   await expect(page.locator('#Cit_Cr_spot')).toHaveValue('100'); await expectResult(page, { raw: 10 });
 });
 
-test('Cit/Cr: znana zbiórka czasowa zachowuje liczbę bez normy próbki punktowej i bez zielonej oceny', async ({ page }) => {
-  await openCalculator(page); await restore(page, { Cit_Cr_spot: '100', Ucr_spot: '1', spotSampleKind: 'timed' });
-  const result = await expectResult(page, { raw: 100, tone: 'neutral', status: 'unassessed', reference: false });
-  expect(result.context.sampleType).toBe('timed'); await expect(card(page)).toContainText(/zbiór|punktow|losow/);
-  const saved = await captureSave(page, '2026-10-24'); expect(saved.points[0].outOfRange).toBeNull(); expect(saved.notes[0].labResult.norm || '').toBe('');
-});

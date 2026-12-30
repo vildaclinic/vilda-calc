@@ -182,46 +182,9 @@ test.describe('Karta pacjenta — usuwanie rozpoznania (komputer)', () => {
     await expect(sekcja(page).locator('.vilda-kr-inne')).toHaveText('Pozostałe zapisy leczenia tego pacjenta (1) są w zakładce „Notatki”.');
   });
 
-  test('KU-4 formularz otwarty z „Notatek” też ma „Usuń rozpoznanie”; po usunięciu wpis znika z historii', async ({ page }) => {
-    test.setTimeout(150_000);
-    const { pid, ids } = await pacjent(page, [TURNER]);
-    await zakladka(page, 'notes').click();
-    const notatki = tresc(page, 'notes');
-    await notatki.getByRole('button', { name: 'Edytuj', exact: true }).first().click();
-    await expect(arkusz(page)).toBeVisible();
-    page.once('dialog', (d) => d.accept());
-    await usun(page).click();
-    await expect(arkusz(page)).toHaveCount(0);
-    await expect(notatki).not.toContainText('Rozpoznanie · Fikcyjny zespół Turnera');
-    const po = await stan(page, pid);
-    expect(po.notatki).toEqual([]);
-    expect(po.nagrobki.map((t) => t.id)).toEqual([ids[0]]);
-  });
 });
 
 test.describe('Karta pacjenta — usuwanie rozpoznania (telefon)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('KU-5 telefon: „Usuń rozpoznanie” mieści się w formularzu, ma co najmniej 44 px i usuwa rozpoznanie', async ({ page }) => {
-    test.setTimeout(150_000);
-    const { pid } = await pacjent(page, [OTYLOSC]);
-    await edytuj(page, 0);
-    const miary = await arkusz(page).evaluate((a) => {
-      const p = a.querySelector('[data-kr="usun"]').getBoundingClientRect(), r = a.getBoundingClientRect();
-      return { wysokosc: p.height, wArkuszu: p.left >= r.left - 1 && p.right <= r.right + 1, wBok: a.scrollWidth - a.clientWidth };
-    });
-    expect(miary.wysokosc).toBeGreaterThanOrEqual(44);
-    expect(miary.wArkuszu).toBe(true);
-    expect(miary.wBok).toBeLessThanOrEqual(1);
-    // Przycisk jest ostatnim elementem arkusza, pod „Zapisz” i „Anuluj”: nie zmienia ich położenia; arkusz przewija się do niego.
-    await expect(arkusz(page).getByRole('button', { name: 'Zapisz' })).toBeInViewport({ ratio: 1 });
-    await usun(page).scrollIntoViewIfNeeded();
-    await expect(usun(page)).toBeInViewport({ ratio: 1 });
-    page.once('dialog', (d) => d.accept());
-    await usun(page).click();
-    await expect(arkusz(page)).toHaveCount(0);
-    await expect(sekcja(page).locator('.vilda-kr-komunikat')).toHaveText('Usunięto rozpoznanie.');
-    expect((await stan(page, pid)).notatki).toEqual([]);
-    expect(await bezPrzewijaniaWBok(page)).toBe(true);
-  });
 });

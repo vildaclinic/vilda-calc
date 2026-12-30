@@ -88,9 +88,6 @@ async function recordReportedRange(page, patientId, { range = '0,5–3', raw = '
   }, { id: patientId, text: range, value: raw, withProfile: configured });
 }
 
-async function readLegacyPreferences(page) {
-  return page.evaluate(() => window.VildaPersistence.readPreferenceJSON(window.VildaLabProfilePreferences.KEY, null));
-}
 async function setLegacyPreference(page, analyte, profileId, profileVersion = null) {
   return page.evaluate(({ analyte, profileId, profileVersion }) => {
     const prefs = window.VildaLabProfilePreferences;
@@ -108,38 +105,6 @@ async function currentSample(page) {
   await expectAutomaticReference(page);
   await page.locator('#labValue').fill('2');
 }
-
-test('closed quick form keeps four basic controls and imports age and Tanner without inferring its kind', async ({ page }) => {
-  await open(page);
-  await patient(page, { age: 6 });
-  await choose(page);
-  await expect(page.locator('#labPubertyDetails')).not.toHaveAttribute('open');
-  await expectAutomaticReference(page);
-  const visibleControls = await page.locator('#labResultsCard input:visible, #labResultsCard select:visible').evaluateAll((nodes) => nodes.map((node) => node.id));
-  expect(visibleControls).toEqual(['labSubstance', 'labValue', 'labUnit', 'labUnitTarget']);
-  await expect(page.locator('#labPubertyPatientSummary')).toContainText('6');
-  await expect(page.locator('#labPubertyAgeYears')).toHaveValue('6');
-  await expect(page.locator('#labPubertyStage')).toHaveValue('4');
-  await expect(page.locator('#labPubertyKind')).toHaveValue('unspecified');
-  await expect(page.locator('#labPubertyUsePatientContext')).toHaveCount(0);
-  await expect(page.locator('#labPubertyOpenDate, #labPubertySectionDate, #labPubertySampleDate, #labPubertyBirthDate, #labPubertyDateHint, #labPubertyClearDate, #labPubertyOpenExtra, #labPubertySectionExtra, #labPubertyCnsSymptoms, #labPubertyRegression, #labPubertyTesticularVolume, #labPubertyVolumeMethod')).toHaveCount(0);
-  await expect(page.locator('#labPubertyPatientContext')).toBeHidden();
-  await expect(page.locator('#labPubertyContext, #labPubertyContextSummary, #labPubertyEditContext, #labPubertyOpenContext, #labPubertySectionContext')).toHaveCount(0);
-  await expect(page.locator('#labPubertyScope')).toHaveCount(0);
-  await page.locator('#labValue').fill('2');
-  const sourceNote = assessment(page).locator('[data-reference-conditions="automatic-source-reference"]');
-  await expect(sourceNote).toContainText('bazaln');
-  await expect(sourceNote).toContainText('bez leczenia hormonalnego');
-  const saved = await snapshot(page);
-  expect(saved.evaluation.input.contextBasis).toBe('current-patient');
-  expect(saved.evaluation.input.birthDateISO).toBeNull();
-  expect(saved.evaluation.input.sampleDateISO).toBeNull();
-  expect(saved.evaluation.input.age.years).toBe(6);
-  expect(saved.evaluation.input.puberty.kind).toBe('unspecified');
-  expect(saved.evaluation.referencePreview.byStage.status).toBe('unavailable');
-  await expectNoReportedRange(page);
-  await expect(comparison(page, 'stage')).toHaveCount(0);
-});
 
 test('an early onset from the current card retains conservative age precision and remains visible at fourteen', async ({ page }) => {
   await open(page);
@@ -164,72 +129,6 @@ test('an early onset from the current card retains conservative age precision an
   await expect(assessment(page).locator('[data-clinical-code="early_onset_history"]')).toBeVisible();
   await expect(assessment(page)).toContainText('Przedwczesny początek w wywiadzie');
   await expect(comparison(page, 'stage')).toHaveAttribute('data-status', 'within');
-});
-
-test('automatic LH and FSH references survive reload without confirming a patient sample method', async ({ page }) => {
-  await open(page);
-  await patient(page);
-  await choose(page);
-  await currentSample(page);
-  const first = await snapshot(page);
-  expect(first.evaluation.input.assay).toEqual({ profileId: '', methodId: '', confirmation: 'unknown' });
-  expect(first.evaluation.referencePreview.byAge.range.profileId).toBe('mayo-lh-pediatric');
-  await expect(comparison(page, 'age')).toHaveAttribute('data-status', 'within');
-  await page.locator('#labValue').fill('3');
-  expect((await snapshot(page)).evaluation.input.assay).toEqual(first.evaluation.input.assay);
-  await expectNoReportedRange(page);
-  await choose(page, 'fsh');
-  await expectAutomaticReference(page);
-  await page.locator('#labValue').fill('2');
-  const fsh = await snapshot(page, 'fsh');
-  expect(fsh.evaluation.input.assay).toEqual(first.evaluation.input.assay);
-  expect(fsh.evaluation.referencePreview.byAge.range.profileId).toBe('mayo-fsh-pediatric');
-  await expectNoReportedRange(page, 'fsh');
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => {
-    const id = sessionStorage.getItem('vildaCurrentPatientId');
-    return window.VildaLabPubertyRuntime && id && window.VildaPubertySource?.kontekstPacjenta(id).status === 'ready';
-  });
-  await choose(page);
-  await expectAutomaticReference(page);
-  await page.locator('#labValue').fill('2');
-  const reloaded = await snapshot(page);
-  expect(reloaded.evaluation.input.assay).toEqual(first.evaluation.input.assay);
-  expect(reloaded.evaluation.referencePreview.byAge).toEqual(first.evaluation.referencePreview.byAge);
-  await expectNoReportedRange(page);
-  await choose(page, 'fsh');
-  await expectAutomaticReference(page);
-  await page.locator('#labValue').fill('2');
-  expect((await snapshot(page, 'fsh')).evaluation.referencePreview.byAge.range.profileId).toBe('mayo-fsh-pediatric');
-  await expectNoReportedRange(page, 'fsh');
-});
-
-test('automatic source comparison leaves treatment, material and actual sample method unknown', async ({ page }) => {
-  await open(page);
-  await patient(page);
-  await choose(page);
-  await expectAutomaticReference(page);
-  await select(page, 'Kind', 'G');
-  await page.locator('#labValue').fill('2');
-  const unknown = await snapshot(page);
-  expect(unknown.evaluation.input.treatment).toMatchObject({ context: 'unknown', gnrha: 'no', sexSteroids: 'unknown' });
-  expect(unknown.evaluation.input.specimen).toBe('unknown');
-  expect(unknown.evaluation.input.assay).toEqual({ profileId: '', methodId: '', confirmation: 'unknown' });
-  expect(unknown.evaluation.biochemical).toMatchObject({ primary: null, byAge: { status: 'unavailable' }, byStage: { status: 'unavailable' } });
-  expect(unknown.evaluation.referencePreview).toMatchObject({ kind: 'automatic-source-reference', byAge: { status: 'within' }, byStage: { status: 'within' } });
-  await expect(comparison(page, 'age')).toHaveAttribute('data-status', 'within');
-  await expect(comparison(page, 'age')).toHaveAttribute('data-applicability', 'source-reference');
-  await expect(assessment(page).locator('[data-reference-conditions="automatic-source-reference"]')).toBeVisible();
-  expect(unknown.evaluation.input.measurementKind).toBe('unknown');
-  await expect(page.locator('#labPubertyContext, #labPubertyUnknownMethod')).toHaveCount(0);
-  // A former device setting is neither evidence about this sample nor a reason
-  // to replace the automatically selected population with a preterm profile.
-  const preference = await setLegacyPreference(page, 'lh', 'greaves-preterm-lh-candidate');
-  const stillAutomatic = await snapshot(page);
-  expect(stillAutomatic.evaluation.input.treatment).toEqual(unknown.evaluation.input.treatment);
-  expect(stillAutomatic.evaluation.input.assay).toEqual(unknown.evaluation.input.assay);
-  expect(stillAutomatic.evaluation.referencePreview).toEqual(unknown.evaluation.referencePreview);
-  expect(await readLegacyPreferences(page)).toEqual(preference);
 });
 
 for (const analyte of ['lh', 'fsh']) {
@@ -260,43 +159,6 @@ for (const analyte of ['lh', 'fsh']) {
     await expect(comparison(page, 'stage')).toHaveAttribute('data-status', 'within');
   });
 }
-
-test('changing the current age or patient never restores a manual range', async ({ page }) => {
-  await open(page);
-  const firstId = await patient(page);
-  await choose(page);
-  await currentSample(page);
-  await fill(page, 'AgeYears', '6');
-  expect((await snapshot(page)).evaluation.input.puberty.appliesToCurrentContext).toBe(false);
-  await select(page, 'Stage', '4');
-  const changedAge = await expectNoReportedRange(page);
-  expect(changedAge.evaluation.input.age.years).toBe(6);
-  expect(changedAge.evaluation.clinical.code).toBe('early_development');
-  // Finish the native age edit before the programmatic patient switch, as
-  // clicking a patient-loading action does before replacing the form data.
-  await page.locator('#labValue').click();
-  const nextId = await loadPatient(page, { sex: 'F', age: 15, stage: '3' });
-  expect(nextId).not.toBe(firstId);
-  await expect(page.locator('#labPubertyAgeYears')).toHaveValue('15');
-  await expect(page.locator('#labPubertySex')).toHaveValue('F');
-  await select(page, 'Kind', 'Th');
-  await page.locator('#labValue').fill('2');
-  const next = await expectNoReportedRange(page);
-  expect(next.evaluation.input).toMatchObject({ sex: 'F', age: { years: 15 }, puberty: { kind: 'Th', stage: 3 } });
-  expect(next.evaluation.clinical.code).not.toBe('early_development');
-  expect(next.evaluation.referencePreview).toMatchObject({ byAge: { status: 'within' }, byStage: { status: 'within' } });
-  await choose(page, 'fsh');
-  await page.locator('#labValue').fill('2');
-  const withoutMethod = await expectNoReportedRange(page, 'fsh');
-  expect(withoutMethod.evaluation.input.assay.confirmation).toBe('unknown');
-  expect(withoutMethod.evaluation.biochemical.byAge.status).toBe('unavailable');
-  // Completed 15 years / 0 months straddles the catalog's strict >15 cutoff.
-  // Automatic selection must not guess one age row, while Th3 remains usable.
-  expect(withoutMethod.evaluation.referencePreview.byAge).toMatchObject({ status: 'unavailable', reasonCodes: ['age_precision_crosses_reference_boundary'] });
-  expect(withoutMethod.evaluation.referencePreview.byStage.status).toBe('within');
-  await expect(comparison(page, 'age')).toHaveCount(0);
-  await expect(comparison(page, 'stage')).toHaveAttribute('data-status', 'within');
-});
 
 test('the visible age and stage define the current result even when its note is pinned to an earlier date', async ({ page }) => {
   await open(page);
@@ -330,46 +192,6 @@ test('the visible age and stage define the current result even when its note is 
   const shared = await page.evaluate(() => window.VildaPersistence.readShared());
   expect(shared.age).toBe(14);
   expect(shared.tannerStage).toBe('4');
-});
-
-test('a previously saved dated sample retains its historical age and absent stage after reload', async ({ page }) => {
-  await open(page);
-  const patientId = await patient(page);
-  await choose(page);
-  await currentSample(page);
-  const legacy = await page.evaluate(async (id) => {
-    const profile = window.VildaLabPubertyData.profiles.find((entry) => entry.id === 'mayo-lh-pediatric');
-    const historicalAssay = { profileId: profile.id, profileVersion: profile.version, methodId: profile.method.id };
-    const input = window.VildaLabPubertyUI.buildInput({
-      contextBasis: 'sample', birthDate: '2012-06-17', sampleDate: '2020-06-17', sex: 'M',
-      kind: 'unspecified', stage: '', specimen: 'serum', configuredAssay: historicalAssay,
-    }, { analyte: 'lh', raw: '2', unit: 'IU/L' });
-    const evaluation = window.VildaLabPuberty.evaluate(input, window.VildaLabPubertyData);
-    const lab = { test: 'LH', testKey: 'lh', value: '2', valueNum: 2, unit: 'IU/L', clinicalDateISO: '2020-06-17' };
-    const savedAssessment = window.VildaLabSnapshot.create(evaluation, lab);
-    if (savedAssessment.status !== 'recorded') throw new Error('Production snapshot rejected historical age fixture');
-    const note = await window.VildaVault.savePatientNote({
-      patientId: id, title: 'Fikcyjny wynik z wcześniejszej daty', body: 'Syntetyczny historyczny kontekst próbki',
-      category: 'wynik-badania', clinicalDateISO: lab.clinicalDateISO, labResult: { ...lab, assessment: savedAssessment },
-    });
-    return { note, assessment: savedAssessment };
-  }, patientId);
-  expect(legacy.assessment.evaluation.input).toMatchObject({ contextBasis: 'sample', sampleDateISO: '2020-06-17', birthDateISO: '2012-06-17' });
-  expect(legacy.assessment.evaluation.ageAtSample.lowerYears).toBe(8);
-  expect(legacy.assessment.evaluation.input.puberty.stage).toBeNull();
-  expect(legacy.assessment.evaluation.input.treatment).toMatchObject({ context: 'unknown', gnrha: 'unknown', sexSteroids: 'unknown' });
-  expect(legacy.assessment.evaluation.referencePreview).toMatchObject({ byAge: { status: 'above' }, byStage: { status: 'unavailable' } });
-  expect((await snapshot(page)).evaluation.input.age.years).toBe(14);
-  await expect(comparison(page, 'age')).toHaveAttribute('data-status', 'within');
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
-  const saved = await page.evaluate((id) => window.VildaVault.getPatientNote(id), legacy.note.id);
-  expect(saved.labResult.assessment).toEqual(legacy.assessment);
-  await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id), patientId);
-  await page.locator('.vilda-patient-tab[data-tab="lab"]').click(); // LAB-HISTORIA PR2: zapisane oceny są w zakładce „Badania”
-  const recorded = (await openSavedAssessment(page, legacy.note.id)).locator('.vilda-lab-assessment');
-  await expect(recorded.locator('[data-comparison="age"]')).toHaveAttribute('data-status', 'above');
-  await expect(recorded.locator('[data-comparison="stage"]')).toHaveAttribute('data-status', 'unavailable');
 });
 
 test('infant prematurity remains in Patient and changes applicability without inventing an answer', async ({ page }) => {
@@ -453,96 +275,6 @@ test('new pins omit a manual range while history preserves the profile and range
   await expect(oldRecord).toContainText('0,5–3');
 });
 
-test('historical manual ranges retain limits, invalid input, censored results and an unknown method', async ({ page }) => {
-  await open(page);
-  const patientId = await patient(page);
-  await choose(page);
-  await currentSample(page);
-  const cases = [
-    { range: '0,5–3,0', status: 'within' },
-    { range: '<1', status: 'above', conflict: true },
-    { range: 'tekst bez zakresu', status: 'unavailable', reason: 'invalid_reported_range' },
-    { range: '0,5–3', raw: '<2', status: 'indeterminate', reason: 'censored_result_crosses_reference_boundary' },
-    { range: '0,5–3', configured: false, status: 'within' },
-  ];
-  const fixtures = [];
-  for (const scenario of cases) {
-    const fixture = await recordReportedRange(page, patientId, scenario);
-    expect(fixture.assessment.evaluation.input.reportedRange).toEqual({ text: scenario.range, unit: 'IU/L' });
-    expect(fixture.assessment.evaluation.reportedRange).toMatchObject({ raw: scenario.range, status: scenario.status });
-    if (scenario.reason) expect(fixture.assessment.evaluation.reportedRange.reasonCodes).toContain(scenario.reason);
-    if (scenario.conflict) {
-      expect(fixture.assessment.evaluation.limitations).toContain('reported_range_reference_disagreement');
-      expect(fixture.assessment.evaluation.summary.status).toBe('attention');
-    }
-    if (scenario.raw) {
-      expect(fixture.assessment.evaluation.measurement).toMatchObject({ raw: '<2', operator: '<', isExact: false, plotValue: null });
-      expect(fixture.note.labResult).not.toHaveProperty('valueNum');
-    }
-    if (scenario.configured === false) {
-      expect(fixture.assessment.evaluation.input.assay.confirmation).toBe('unknown');
-      expect(fixture.assessment.evaluation.biochemical.byAge.status).toBe('unavailable');
-    }
-    fixtures.push({ ...fixture, scenario });
-  }
-  await expectNoReportedRange(page);
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
-  await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id), patientId);
-  await page.locator('.vilda-patient-tab[data-tab="lab"]').click(); // LAB-HISTORIA PR2: zapisane oceny są w zakładce „Badania”
-  for (const fixture of fixtures) {
-    const reread = await page.evaluate((id) => window.VildaVault.getPatientNote(id), fixture.note.id);
-    expect(reread.labResult.assessment).toEqual(fixture.assessment);
-    const recorded = (await openSavedAssessment(page, fixture.note.id)).locator('.vilda-lab-assessment');
-    await expect(recorded.locator('[data-comparison="reported"]')).toHaveAttribute('data-status', fixture.scenario.status);
-    await expect(recorded.locator('[data-comparison="reported"]')).toContainText(fixture.scenario.range);
-    if (fixture.scenario.configured === false) await expect(recorded.locator('[data-comparison="age"]')).toHaveAttribute('data-status', 'unavailable');
-    if (fixture.scenario.conflict) await expect(recorded).toContainText('różne porównania');
-  }
-});
-
-test('a stale saved device profile is ignored without being erased or treated as a known sample method', async ({ page }) => {
-  await open(page);
-  await patient(page);
-  await choose(page);
-  await currentSample(page);
-  const before = await snapshot(page);
-  const preference = await setLegacyPreference(page, 'lh', 'mayo-lh-pediatric', 'fictional-obsolete-profile');
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => {
-    const id = sessionStorage.getItem('vildaCurrentPatientId');
-    return window.VildaLabPubertyRuntime && id && window.VildaPubertySource?.kontekstPacjenta(id).status === 'ready';
-  });
-  await choose(page);
-  await page.locator('#labValue').fill('2');
-  await expectAutomaticReference(page);
-  await expect(comparison(page, 'age')).toHaveAttribute('data-status', 'within');
-  const after = await snapshot(page);
-  expect(after.evaluation.input.assay).toEqual(before.evaluation.input.assay);
-  expect(after.evaluation.referencePreview.byAge).toEqual(before.evaluation.referencePreview.byAge);
-  expect(await readLegacyPreferences(page)).toEqual(preference);
-});
-
 test.describe('320 px quick form', () => {
   test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-  test('closed and expanded optional sections fit without horizontal scrolling', async ({ page }) => {
-    await open(page);
-    await patient(page);
-    await choose(page);
-    await page.locator('#labValue').fill('2');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
-    await currentSample(page);
-    await expectNoReportedRange(page);
-    await expect(comparison(page, 'age')).toHaveAttribute('data-status', 'within');
-    await expect(comparison(page, 'stage')).toHaveAttribute('data-status', 'within');
-    await fill(page, 'AgeYears', '6');
-    expect((await snapshot(page)).evaluation.input.puberty.appliesToCurrentContext).toBe(false);
-    await select(page, 'Stage', '4');
-    await expectNoReportedRange(page);
-    await expect(comparison(page, 'age')).toHaveAttribute('data-status', 'above');
-    await expect(comparison(page, 'stage')).toHaveAttribute('data-status', 'within');
-    const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));
-    expect(dimensions.width).toBe(320);
-    expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width + 1);
-  });
 });

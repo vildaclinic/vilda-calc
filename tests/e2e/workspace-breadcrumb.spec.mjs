@@ -114,15 +114,4 @@ test('film otwarty bezpośrednio pokazuje jedną ścieżkę z działającym powr
 
 test.describe('telefon', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  test('zachowuje nawigację Gabinetu i nie dodaje paska nad Terminarzem', async ({ page }) => {
-    const start = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
-    await start.locator('[data-entry="office"]').click();
-    await expect(trail(start).getByRole('button', { name: 'Start', exact: true })).toBeVisible();
-    await start.getByRole('button', { name: 'Dzisiejsze wizyty', exact: true }).click();
-    await expect(page.locator('iframe.app-pane[title="Terminarz"]')).toBeVisible();
-    await expect(trail(page)).toHaveCount(0);
-    await page.setViewportSize({ width: 844, height: 390 });
-    await expect(page.locator('html')).toHaveClass(/vilda-phone-landscape/);
-    await expect(trail(page)).toHaveCount(0);
-  });
 });

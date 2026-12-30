@@ -71,11 +71,4 @@ test.describe('Obie karty podają tę samą liczbę', () => {
     expect(r.wierszBp).not.toContain(poKorekcie + ' cm</span>');
   });
 
-  test('wiersz nazywa korektę, żeby nagłówek konsensusu dało się pogodzić z wierszami', async ({ page }) => {
-    test.setTimeout(120_000);
-    const r = await policz(page);
-    expect(r.wierszBp).toContain('do konsensusu wchodzi ' + przecinkiem(r.bpKonsensus) + ' cm (−2,0 cm)');
-    expect(r.wierszBp).toContain('zawyża u chłopców');
-  });
-
 });

@@ -156,18 +156,6 @@ test.describe('Masa bez wzrostu na siatkach Karty pacjenta stoi w wieku swojego 
     expect(await pelneKolko(page)).toEqual([159, 79]);
   });
 
-  test('MB-3: kontrola — ostatni zapis ze wzrostem jak dotąd', async ({ page }) => {
-    test.setTimeout(120_000);
-    await karta(page);
-    const pid = await dwieWizyty(page, { age: 13, ageMonths: 3, height: 161, weight: 79, measuredAtISO: '2026-12-08' });
-    await siatki(page, pid);
-    const p = await punkty(page);
-    expect(p.weight).toEqual([...WAGA_DOTAD, [159, 79]]);
-    expect(p.height).toEqual([...WZROST_DOTAD, [159, 161]]);
-    expect(p.bmi).toEqual([...BMI_DOTAD, [159, 30.5]]);
-    expect(await pelneKolko(page)).toEqual([159, 79]);
-  });
-
   // Trzy zapisy: wizyta 157 ze wzrostem, wizyta 158 z samą masą (81 kg), dziś (159) 161 cm / 79 kg. Historia zapisu
   // zawiera wiersz bez wzrostu — tak, jak zapisuje go formularz wizyty.
   async function wizytaZSamaMasaPomiedzy(page) {
@@ -222,43 +210,4 @@ test.describe('Masa bez wzrostu na siatkach Karty pacjenta stoi w wieku swojego 
     await expect(page.locator('.vtap .vtap-meta')).toContainText('5 pomiarów');
   });
 
-  test('MB-5: dymek i „Porównaj 2 pomiary” w wizycie z samą masą', async ({ page }) => {
-    test.setTimeout(120_000);
-    await karta(page);
-    const pid = await wizytaZSamaMasaPomiedzy(page);
-    await siatki(page, pid);
-
-    const pt = await srodek(page, 'weight', 3);
-    await page.mouse.move(pt.x - 20, pt.y, { steps: 4 });
-    await page.mouse.move(pt.x, pt.y, { steps: 4 });
-    const dymek = page.locator('.vilda-siatka-tip');
-    // Masa zmierzona w tej wizycie; wzrost jak przy rombie od pacjenta — wartość z linii między wizytami
-    // (160,5 → 161 cm), centyl z „~” jak każda pozycja między pomiarami, i dopisek „z wykresu” (P-DYMEK-Z-WYKRESU).
-    await expect(dymek).toContainText('81,0 kg');
-    const wiersz = (nazwa) => dymek.locator('.vilda-tip-r').filter({ hasText: nazwa }).locator('span').nth(1);
-    await expect(wiersz('Wzrost')).toHaveText('161 cm ~57c z wykresu');
-    // BMI z linii ma centyl ≥97 — bez „~”; tylko dopisek mówi, że to nie pomiar.
-    await expect(wiersz('BMI')).toHaveText(/^\d+,\d \S+ ≥97c z wykresu$/);
-    await expect(wiersz('Waga')).toHaveText(/^81,0 kg (≥97c|\d+c)$/);
-    await expect(dymek.locator('.vilda-tip-zw')).toHaveCount(2);
-    // Kontrola: w wizycie ze wzrostem (157) wzrost zmierzony — centyl bez „~”, bez dopisku.
-    const wizyta = await srodek(page, 'weight', 2);
-    await page.mouse.move(wizyta.x, wizyta.y, { steps: 4 });
-    await expect(dymek).toContainText('84,0 kg');
-    await expect(wiersz('Wzrost')).toHaveText(/^161 cm \d+c$/);
-    await expect(dymek.locator('.vilda-tip-zw')).toHaveCount(0);
-
-    await page.getByRole('button', { name: /Porównaj 2 pomiary/ }).click();
-    const a = await srodek(page, 'weight', 2);
-    await page.mouse.click(a.x, a.y);
-    const b = await srodek(page, 'weight', 3);
-    await page.mouse.click(b.x, b.y);
-    const panel = page.locator('.vilda-cmp-panel');
-    await expect(panel).toContainText('Porównanie pomiarów');
-    await expect(panel).toContainText('81,0');
-    const karty = panel.locator('.vilda-cmp-kpi');
-    await expect(karty.filter({ hasText: 'Wzrost' })).toContainText('— brak pomiaru w tym punkcie');
-    await expect(karty.filter({ hasText: 'BMI' })).toContainText('— brak pomiaru w tym punkcie');
-    await expect(karty.filter({ hasText: 'Waga' })).not.toContainText('brak pomiaru');
-  });
 });

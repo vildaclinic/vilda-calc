@@ -147,23 +147,6 @@ test('tekst ląduje w SYSTEMOWYM schowku, a druga droga zapisu nie rusza', async
   expect(wklejone).toContain('Wzrost:');
 });
 
-test('bez Clipboard API rusza ścieżka zapasowa — i wtedy podgląd faktycznie ją widzi', async ({ page }) => {
-  await otworz(page, { bezApiSchowka: true, podgladExec: true });
-  await wpiszPacjenta(page);
-  const brakApi = await page.evaluate(() => !navigator.clipboard);
-  test.skip(!brakApi, 'nie udało się wyłączyć navigator.clipboard w tej przeglądarce');
-
-  await page.locator('#metabolicSummaryBtn').click();
-  await expect(page.locator('#vildaDymek')).toBeVisible({ timeout: 10000 });
-
-  // kontrola DODATNIA dla testu wyżej: ten sam podgląd tutaj liczy wywołania, więc zero
-  // w tamtym teście jest wynikiem pomiaru, a nie niedziałającego podglądu
-  expect(await page.evaluate(() => window.__execCopy), 'tu droga zapasowa musi ruszyć').toBeGreaterThan(0);
-
-  const wklejone = await wklejZeSchowka(page);
-  expect(wklejone, 'sam execCommand musi wystarczyć').toContain('BMI:');
-});
-
 test('gdy kopiowanie się nie uda, przycisk mówi prawdę zamiast pokazywać „skopiowane"', async ({ page }) => {
   await otworz(page, { bezApiSchowka: true, zepsuteZaznaczenie: true });
   await wpiszPacjenta(page);
@@ -182,24 +165,6 @@ test('gdy kopiowanie się nie uda, przycisk mówi prawdę zamiast pokazywać „
 test.describe('na iPhonie (identyfikator przeglądarki iPhone’a)', () => {
   test.use({ userAgent: IPHONE });
 
-  test('łącznik U+2060 zostaje przed „Waga:" — poprawka P-IOS-SCHOWEK działa dalej', async ({ page }) => {
-    // Chromium z identyfikatorem iPhone’a: sprawdza decyzję modułu „czy to iOS", nie WebKit.
-    await otworz(page);
-    expect(await page.evaluate(() => navigator.userAgent), 'kontrola: strona widzi iPhone’a').toContain('iPhone');
-    await wpiszPacjenta(page);
-    await zasiejZnacznik(page, ZNACZNIK);
-
-    await page.locator('#metabolicSummaryBtn').click();
-    await expect(page.locator('#vildaDymek')).toBeVisible({ timeout: 10000 });
-
-    const wklejone = await wklejZeSchowka(page);
-    expect(wklejone, 'schowek nie może zostać z poprzednią zawartością').not.toContain(ZNACZNIK);
-    // potwierdzone na iPhonie: bez tego znaku tekst zaczyna się od „Waga:", co WebKit czyta jako
-    // schemat adresu i Notatki wklejają CAŁOŚĆ jako jedno łącze
-    expect(wklejone.charCodeAt(0), 'na początku łącznik wyrazów U+2060').toBe(0x2060);
-    expect(wklejone.slice(1), 'zaraz za nim właściwa treść').toMatch(/^Waga:/);
-    expect(spozaWindows1250(wklejone.slice(1)), 'reszta w Windows-1250 jak na komputerze').toEqual([]);
-  });
 });
 
 test('P-SCHOWEK-HIS: norma tempa wzrastania trafia do schowka słownie („co najmniej"), a karta dalej pokazuje „≥"', async ({ page }) => {

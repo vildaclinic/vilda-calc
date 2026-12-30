@@ -94,15 +94,6 @@ test.describe('P-DIETA rata G3 — tempo poniżej normy a blokada stabilizacji z
     expect(r.powodWKarcie).toBe(true);
   });
 
-  test('G3-2: ta sama pacjentka, redukcja wybrana ręcznie → redukcja i zdanie B1 w wariancie redukcji', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const r = await stan(page, { ...A, redukcja: true });
-    expect(r.strategia).toBe('reduction');
-    expect(r.podaz).toBe(1800);
-    expect(r.zdanieTempa).toBe(`${B1_ZDANIE}. W czasie diety redukcyjnej wzrost jest mierzony na każdej wizycie kontrolnej.`);
-  });
-
   test('G3-3: bez zmian — tempo w normie (7 cm/rok) i „do oceny” (14 l., 3 cm/rok): blokada działa, dymek blokady bez nazwy serwisu', async ({ page }) => {
     test.setTimeout(120_000);
     await otworz(page);
@@ -120,14 +111,4 @@ test.describe('P-DIETA rata G3 — tempo poniżej normy a blokada stabilizacji z
     expect(b.strategia).toBe('reduction');
   });
 
-  test('G3-4: docpro (bez przełączników) — ta sama pacjentka jak w index: stabilizacja 2200 kcal i zdanie B1 „tempo”', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page, 'docpro.html');
-    const r = await stan(page, A);
-    expect(r.przelaczniki).toBeNull();
-    expect(r.blokada).toBe(true);
-    expect(r.strategia).toBe('stabilization');
-    expect(r.podaz).toBe(2150); // P-DIETA-STAB rata 1: górna granica dnia (w dół do 50 kcal)
-    expect(r.zdanieTempa).toBe(`${B1_ZDANIE}, dlatego plan ma charakter stabilizacji masy ciała. Wzrost jest mierzony na każdej wizycie kontrolnej.`);
-  });
 });

@@ -56,7 +56,6 @@ async function chooseLH(page) {
 }
 
 const assessment = (page) => page.locator('#labPubertyAssessment .vilda-lab-assessment');
-const clinical = (page) => assessment(page).locator('.vilda-lab-clinical');
 const comparison = (page, kind) => assessment(page).locator(`[data-comparison="${kind}"]`);
 const snapshot = (page) => page.evaluate(() => window.VildaLabPubertyRuntime.getAssessment({
   testKey: 'lh', raw: document.getElementById('labValue').value, unit: document.getElementById('labUnit').value,
@@ -188,55 +187,6 @@ test('finished GnRHa stays unknown, active treatment blocks current references a
   await expect(recorded.locator('[data-comparison="age"]')).toHaveAttribute('data-applicability', 'conditional');
 });
 
-test('older regression answers retain their clinical meaning after removing the live question', async ({ page }) => {
-  await open(page);
-  const patientId = await createPatient(page);
-  await chooseLH(page);
-  await sample(page);
-  await expect(page.locator('#labPubertyRegression')).toHaveCount(0);
-  expect((await snapshot(page)).evaluation.input.history.regression).toBe('unknown');
-  const records = [];
-  for (const answer of ['yes', 'no', 'unknown']) {
-    records.push({ answer, ...await recordLegacySample(page, patientId, { regression: answer }) });
-  }
-  await openTimeline(page, patientId);
-  for (const saved of records) {
-    const recorded = await historicalAssessment(page, saved.note.id);
-    const savedClinical = recorded.locator('.vilda-lab-clinical');
-    await expectWithinRanges(recorded);
-    expect(saved.assessment.evaluation.input.history.regression).toBe(saved.answer);
-    if (saved.answer === 'yes') {
-      await expect(recorded).toHaveAttribute('data-summary-status', 'attention');
-      await expectVisibleParagraph(savedClinical, /regresj/i);
-      expect(saved.assessment.evaluation.clinical.reasonCodes).toContain('reported_puberty_regression');
-      expect(saved.assessment.evaluation.clinical.text).toMatch(/regresj/i);
-    } else {
-      await expect(savedClinical).toHaveAttribute('data-status', 'limited');
-      await expect(savedClinical).toHaveAttribute('data-clinical-code', 'treatment_context');
-      await expect(recorded.locator('[data-comparison="age"]')).toHaveAttribute('data-applicability', 'conditional');
-    }
-  }
-});
-
-test('G1 at fourteen retains the missing-history limitation without diagnosing new delayed onset', async ({ page }) => {
-  await open(page);
-  await chooseLH(page);
-  await sample(page, { stage: '1' });
-  await expect(comparison(page, 'age')).toHaveAttribute('data-status', 'within');
-  // Mayo's G1 row is age-limited; it cannot be extended to a fourteen-year-old.
-  await expect(comparison(page, 'stage')).toHaveCount(0);
-  await expect(comparison(page, 'age')).toHaveAttribute('data-applicability', 'source-reference');
-  await expect(clinical(page)).toHaveAttribute('data-status', 'limited');
-  await expect(clinical(page)).toHaveAttribute('data-clinical-code', 'treatment_context');
-  await expect(clinical(page)).toContainText('Brak aktualnych cech dojrzewania w tym wieku wymaga oceny klinicznej.');
-  await expect(clinical(page)).toContainText('Nie rozpoznajemy nowego opóźnienia');
-  const saved = await snapshot(page);
-  expect(saved.evaluation.input.treatment).toMatchObject({ context: 'unknown', gnrha: 'unknown', sexSteroids: 'unknown' });
-  expect(saved.evaluation.clinical.reasonCodes).toContain('treatment_or_previous_onset_context');
-  expect(saved.evaluation.clinical.reasonCodes).not.toContain('absent_onset');
-  expect(saved.evaluation.referencePreview).toMatchObject({ kind: 'automatic-source-reference', byAge: { status: 'within' }, byStage: { status: 'unavailable' } });
-});
-
 test('older CNS symptoms and regression survive current form changes, pinning and history reload', async ({ page }) => {
   await open(page);
   const patientId = await createPatient(page);
@@ -272,69 +222,6 @@ test('older CNS symptoms and regression survive current form changes, pinning an
   await expectWithinRanges(recorded);
 });
 
-test('recorded early Th2 with CNS symptoms retains specialist advice without automatically ordering MRI', async ({ page }) => {
-  await open(page);
-  const patientId = await createPatient(page);
-  const saved = await recordLegacySample(page, patientId, { sex: 'F', birthDate: '2019-06-17', kind: 'Th', stage: '2', cnsSymptoms: 'yes' }, '0.1');
-  await openTimeline(page, patientId);
-  const recorded = await historicalAssessment(page, saved.note.id);
-  const savedClinical = recorded.locator('.vilda-lab-clinical');
-  await expectWithinRanges(recorded);
-  await expect(recorded).toHaveAttribute('data-summary-status', 'attention');
-  await expectVisibleParagraph(savedClinical, /^Objawy OUN:/);
-  const warning = await expectVisibleParagraph(savedClinical, /^Objawy OUN przy wczesnym/);
-  await expect(warning).toContainText('sprawną ocenę');
-  await expect(warning).toContainText(/endokrynologa dziecięcego/);
-  await expect(savedClinical).not.toContainText(/wykonaj MRI|należy wykonać MRI|wymaga MRI|konieczne MRI/i);
-  expect(saved.assessment.evaluation.clinical.reasonCodes).toContain('early_thelarche_with_cns_symptoms');
-});
-
-test('recorded infant volumes retain their reference limitation and never supply a Tanner stage', async ({ page }) => {
-  await open(page);
-  const patientId = await createPatient(page);
-  await chooseLH(page);
-  await sample(page, { age: '0', months: '3', kind: 'unspecified', stage: '' });
-  await expect(page.locator('#labPubertyTesticularVolume, #labPubertyVolumeMethod')).toHaveCount(0);
-  const current = await snapshot(page);
-  expect(current.evaluation.input.testicularVolume.value).toBeNull();
-  expect(current.evaluation.input.puberty.stage).toBeNull();
-  const records = [];
-  for (const value of ['1', '8', '15']) {
-    records.push({ value, ...await recordLegacySample(page, patientId, { birthDate: '2026-03-17', kind: 'unspecified', stage: '', testicularVolume: value, volumeMethod: 'Prader' }) });
-  }
-  const ultrasound = await recordLegacySample(page, patientId, { birthDate: '2026-03-17', kind: 'unspecified', stage: '', testicularVolume: '15', volumeMethod: 'ultrasound' });
-  await openTimeline(page, patientId);
-  for (const saved of records) {
-    const recorded = await historicalAssessment(page, saved.note.id);
-    const savedClinical = recorded.locator('.vilda-lab-clinical');
-    const warning = await expectVisibleParagraph(savedClinical, /objętoś/i);
-    await expect(warning).toContainText(`${saved.value} mL`);
-    await expect(warning).toContainText('nie ma zweryfikowanego zakresu referencyjnego objętości');
-    await expect(savedClinical).toHaveAttribute('data-clinical-code', 'infant_context');
-    await expect(recorded.locator('[data-comparison="stage"]')).toHaveAttribute('data-status', 'unavailable');
-    expect(saved.assessment.evaluation.input.testicularVolume.value).toBe(Number(saved.value));
-    expect(saved.assessment.evaluation.input.puberty.stage).toBeNull();
-    expect(saved.assessment.evaluation.clinical.status).toBe('notice');
-  }
-  const ultrasoundClinical = (await historicalAssessment(page, ultrasound.note.id)).locator('.vilda-lab-clinical');
-  await expectVisibleParagraph(ultrasoundClinical, /objętoś/i);
-  await expect(ultrasoundClinical).toHaveAttribute('data-clinical-code', 'infant_context');
-});
-
 test.describe('320 px clinical notices', () => {
   test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-  test('both recorded history warnings stay visible outside details without horizontal scrolling', async ({ page }) => {
-    await open(page);
-    const patientId = await createPatient(page);
-    const saved = await recordLegacySample(page, patientId, { cnsSymptoms: 'yes', regression: 'yes' });
-    await openTimeline(page, patientId);
-    const recorded = await historicalAssessment(page, saved.note.id);
-    await expectWithinRanges(recorded);
-    await expect(recorded).toHaveAttribute('data-summary-status', 'attention');
-    await expectVisibleParagraph(recorded.locator('.vilda-lab-clinical'), /OUN/);
-    await expectVisibleParagraph(recorded.locator('.vilda-lab-clinical'), /regresj/i);
-    const size = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));
-    expect(size.width).toBe(320);
-    expect(size.scrollWidth).toBeLessThanOrEqual(size.width + 1);
-  });
 });

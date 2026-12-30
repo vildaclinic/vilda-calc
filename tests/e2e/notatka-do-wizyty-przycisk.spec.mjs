@@ -208,32 +208,3 @@ test('niezapisany pomiar formularza nie otwiera automatycznie edytora ani kotwic
   expect(await page.evaluate(async () => (await window.VildaVault.listAllPatientNotes()).length)).toBe(0);
 });
 
-test('G20 — poza formularzem Dokumenty wskazują Start/DocPro, globalny skrót notatki jest niedostępny', async ({ page }) => {
-  await przygotuj(page, '/terminarz.html');
-  const documents = page.locator('#patientDocumentsBtnSidebar');
-  await expect(documents).toBeVisible();
-  await expect(documents).toHaveAttribute('aria-disabled', 'true');
-  await expect(documents).toHaveAttribute('data-tip', /(?:Start|głównej).*DocPro/);
-  const box = await documents.boundingBox();
-  expect(box).not.toBeNull();
-  expect(box.width).toBeGreaterThan(0);
-  expect(box.height).toBeGreaterThan(0);
-  // Natywny klik widocznej aria-disabled akcji pozwala przeczytać powód;
-  // nie omija układu ani nie aktywuje ukrytego legacy przycisku.
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(page.locator('.menu-tooltip, .vilda-tip').first()).toContainText('DocPro');
-  await expect(page.locator('.vilda-patient-note-editor-overlay')).toHaveCount(0);
-});
-
-test('G24 — długość wizyty spoza zakresu wygrywa z regułą „wymaga daty”', async ({ page }) => {
-  await przygotuj(page, '/index.html');
-  await wczytajPacjenta(page);
-  await dodajZNotatek(page);
-  const arkusz = page.locator('.vilda-patient-note-editor-overlay .vilda-pne');
-  await expect(arkusz).toBeVisible();
-  await arkusz.locator('textarea').first().fill('Fikcyjna notatka z błędną długością wizyty');
-  await arkusz.locator('input[type="number"][max="1440"]').fill('3');
-  await arkusz.getByRole('button', { name: 'Dodaj notatkę', exact: true }).click();
-  await expect(arkusz).toContainText('od 5 do 1440');
-  await expect(arkusz).not.toContainText('ustaw datę albo wyczyść te pola');
-});

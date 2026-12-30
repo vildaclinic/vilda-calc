@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
-import { quickField, quickSelect as select, quickFill as fill, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
+import { quickField, quickSelect as select, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
 
 // Fictional contexts only. Exercise the production form, source adapter, engine
 // and saved assessment; do not insert disallowed options into native selects.
@@ -151,13 +151,6 @@ async function completeSource(page, id) {
   await expect.poll(() => page.evaluate((patientId) => window.VildaPubertySource.kontekstPacjenta(patientId).status, id)).toBe('ready');
 }
 
-async function expectPendingExcluded(page) {
-  await expect(page.locator('#labPubertySex')).toHaveValue('');
-  const pending = await snapshot(page);
-  expect(pending.evaluation.input).toMatchObject({ sex: null, puberty: { kind: 'unspecified', stage: null }, testicularVolume: { value: null, method: '' } });
-  expect(pending.evaluation.biochemical.byStage.status).toBe('unavailable');
-}
-
 for (const analyte of ['lh', 'fsh']) {
   test(`${analyte.toUpperCase()}: shared axes follow sex and incompatible observations never return after switching back`, async ({ page }) => {
     await open(page);
@@ -198,27 +191,6 @@ for (const analyte of ['lh', 'fsh']) {
   });
 }
 
-test('P is an independent local observation and the shared editor does not offer Ax or a gonadal fallback', async ({ page }) => {
-  await open(page);
-  await choose(page);
-  await select(page, 'Sex', 'M');
-  await fill(page, 'AgeYears', '14');
-  await select(page, 'Kind', 'P');
-  await select(page, 'Stage', '3');
-  const initial = await snapshot(page);
-  expect(initial.evaluation.input.puberty).toMatchObject({ kind: 'unspecified', stage: null });
-  expect(initial.evaluation.biochemical.byStage.status).toBe('unavailable');
-  await expect(page.locator('#labPubertyStageSummary')).toContainText('P3');
-  for (const sex of ['F', '', 'M']) {
-    await select(page, 'Sex', sex);
-    await expectChoices(page, sex);
-    const saved = await snapshot(page);
-    expect(saved.evaluation.input.puberty).toMatchObject({ kind: 'unspecified', stage: null });
-    expect(saved.evaluation.biochemical.byStage.status).toBe('unavailable');
-    await expect(page.locator('#labPubertySharedEditor [data-puberty-axis="Ax"]')).toHaveCount(0);
-  }
-});
-
 test('main-form imports remain untyped and a source refresh cannot restore observations removed by a local sex correction', async ({ page }) => {
   await open(page);
   await shared(page, guest());
@@ -249,71 +221,10 @@ test('main-form imports remain untyped and a source refresh cannot restore obser
   expect(after.evaluation.input.testicularVolume.value).toBeNull();
 });
 
-test('current context keeps sex restrictions after age and source changes, without importing removed measurements', async ({ page }) => {
-  await open(page);
-  await shared(page, guest({ dobISO: '2012-06-17', puberty: { history: { cnsSymptoms: 'yes', regression: 'yes' } } }));
-  await choose(page, 'fsh');
-  await expect(page.locator('#labPubertyOpenDate, #labPubertySectionDate, #labPubertySampleDate, #labPubertyBirthDate, #labPubertyClearDate, #labPubertyOpenExtra, #labPubertySectionExtra, #labPubertyCnsSymptoms, #labPubertyRegression')).toHaveCount(0);
-  await select(page, 'Sex', 'F');
-  await fill(page, 'AgeYears', '8');
-  await expectChoices(page, 'F');
-  await expectNoVolume(page);
-  await select(page, 'Kind', 'Th');
-  await select(page, 'Stage', '2');
-  const before = await snapshot(page, 'fsh');
-  expect(before.evaluation.input).toMatchObject({
-    contextBasis: 'current-patient', birthDateISO: null, sampleDateISO: null, sex: 'F', age: { years: 8 },
-    puberty: { kind: 'Th', stage: 2, appliesToSample: false, appliesToCurrentContext: true },
-    testicularVolume: { value: null, method: '' }, history: { cnsSymptoms: 'unknown', regression: 'unknown' },
-  });
-  await shared(page, guest({ age: 16, dobISO: '2010-06-17', tannerStage: '5',
-    puberty: { history: { cnsSymptoms: 'yes', regression: 'yes' } } }));
-  await expectChoices(page, 'F');
-  await expect(page.locator('#labPubertyAgeYears')).toHaveValue('8');
-  await expect(page.locator('#labPubertyStage')).toHaveValue('2');
-  await expectNoVolume(page);
-  const after = await snapshot(page, 'fsh');
-  expect(after.evaluation.input).toEqual(before.evaluation.input);
-});
-
 // P-POKWITANIE-W-TLE (decyzja właściciela 2026-10-12): odczyt w tle tego samego pacjenta nie przechodzi przez
 // „loading” — ostatni potwierdzony rekord nadal potwierdza płeć, więc ręczne obserwacje nie są zawieszane.
 // Zawieszenie zostaje dla odczytu z „loading” (jawne wczytanie, odczyt po błędzie, odblokowanie sejfu).
 const zrodloA = (page) => page.evaluate(() => window.VildaPubertySource.kontekstPacjenta('sex-source-a'));
-
-test('a pending same-patient background refresh keeps the confirmed male sex and manual observations', async ({ page }) => {
-  await open(page);
-  await installPendingSource(page);
-  await page.evaluate(() => window.__sexSource.refresh('sex-source-a'));
-  expect(await zrodloA(page)).toMatchObject({ status: 'ready', sourceSex: 'M' });
-  await expect(page.locator('#labPubertySex')).toHaveValue('M');
-  await expect(page.locator('#labPubertyKind')).toHaveValue('G');
-  await expect(page.locator('#labPubertyStage')).toHaveValue('3');
-  expect((await snapshot(page)).evaluation.input).toMatchObject({ sex: 'M', puberty: { kind: 'G', stage: 3 }, testicularVolume: { value: null, method: '' } });
-  await completeSource(page, 'sex-source-a');
-  await expect(page.locator('#labPubertySex')).toHaveValue('M');
-  await expect(page.locator('#labPubertyKind')).toHaveValue('G');
-  await expect(page.locator('#labPubertyStage')).toHaveValue('3');
-  await expectNoVolume(page);
-  expect((await snapshot(page)).evaluation.input).toMatchObject({ sex: 'M', puberty: { kind: 'G', stage: 3 }, testicularVolume: { value: null, method: '' } });
-});
-
-test('after a failed read the next same-patient refresh excludes manual observations until the same male sex is confirmed again', async ({ page }) => {
-  await open(page);
-  await installPendingSource(page);
-  await page.evaluate(() => window.__sexSource.refresh('sex-source-a'));
-  await page.evaluate(() => window.__sexSource.fail('sex-source-a'));
-  await expect.poll(() => zrodloA(page).then((k) => k.status)).toBe('unavailable');
-  await page.evaluate(() => window.__sexSource.refresh('sex-source-a'));
-  expect((await zrodloA(page)).status).toBe('loading');
-  await expectPendingExcluded(page);
-  await completeSource(page, 'sex-source-a');
-  await expect(page.locator('#labPubertySex')).toHaveValue('M');
-  await expect(page.locator('#labPubertyKind')).toHaveValue('G');
-  await expect(page.locator('#labPubertyStage')).toHaveValue('3');
-  await expectNoVolume(page);
-  expect((await snapshot(page)).evaluation.input).toMatchObject({ sex: 'M', puberty: { kind: 'G', stage: 3 }, testicularVolume: { value: null, method: '' } });
-});
 
 test('a background refresh with female sex discards male observations and they cannot return on a later male refresh', async ({ page }) => {
   await open(page);

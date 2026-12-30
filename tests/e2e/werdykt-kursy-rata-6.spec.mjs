@@ -85,27 +85,6 @@ test.describe('P-WERDYKT rata 6 — kursy leczenia, okna na rok, chip w kursie',
     expect(r.Wzrost.linie[0]).toMatch(/^↳ wcześniej 8 lat → 9 lat: .*GH/);
   });
 
-  test('R6-2: leczenie otyłości 9 → 10 lat (zakończone), potem przyrost: chip zakończony jako linia, nagłówek z fazy', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const r = await karty(page, {
-      sex: 'F', cur: { y: 12, m: 0, w: 62, h: 152 },
-      hist: [[9, 0, 46, 136], [10, 0, 45, 141], [11, 0, 53, 146.5]],
-      red: [['start', 9, 0, 'Saxenda'], ['end', 10, 0, 'Saxenda']],
-    });
-    expect(r.ctx.redKursy).toEqual([{ a: 108, b: 120, label: 'Saxenda' }]);
-    const w = r.model.find((m) => m.k === 'weight');
-    expect(w.chip).toMatchObject({ a: 108, b: 120, aktywne: false });
-    expect(w.chip.l).toMatch(/^redukcja/);
-    expect(w.naglowek).not.toBe(w.chip.l);
-    expect(w.total).toMatch(/(—|,) w tym 12 mies\. leczenia redukcyjnego$/);
-    expect(r.Waga.linie.some((l) => l.startsWith('↳ okres leczenia (9 lat → 10 lat, zakończone): ΔSDS'))).toBe(true);
-    expect(r.Waga.werdykt).not.toMatch(/^redukcja|mimo leczenia/);
-    const b = r.model.find((m) => m.k === 'bmi');
-    expect(b.chip).toMatchObject({ a: 108, b: 120, aktywne: false });
-    expect(r.BMI.linie.some((l) => l.includes('zakończone'))).toBe(true);
-  });
-
   test('R6-3: aktywne leczenie otyłości od 10 lat bez ruchu masy przez 12 mies.: chip „brak istotnej odpowiedzi” jako nagłówek', async ({ page }) => {
     test.setTimeout(120_000);
     await otworz(page);

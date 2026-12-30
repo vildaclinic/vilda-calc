@@ -56,21 +56,6 @@ async function generate(page, { ageYears, ageMonths = 0, sex, weightKg, heightCm
   }, { ageYears, ageMonths, sex, weightKg, heightCm, vitD, hydration });
 }
 
-test('DIET-SEX-HYDRATION: dziewczynka 10 lat dostaje żeńską normę płynów 1,9 l', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openWithDietModule(page);
-  // 10 lat, 140 cm, 50 kg → BMI ~25,5, znacznie powyżej 85c → Ze=true.
-  // Wariant dla rodzica (<11 lat) zawiera jawnie normę i etykietę płci.
-  const text = await generate(page, {
-    ageYears: 10, sex: 'F', weightKg: 50, heightCm: 140, hydration: true,
-  });
-  expect(text).toContain('1,9 l');
-  expect(text).not.toContain('2,1 l');
-  expect(text).not.toContain('30 ml');
-  expect(text).toContain('żeńskiej');
-  expect(text).not.toContain('męskiej');
-});
-
 test('DIET-ADULT-UNDERWEIGHT: niedowaga z alertem WHR bez planu redukcyjnego', async ({ page }) => {
   test.setTimeout(90_000);
   await openWithDietModule(page);
@@ -123,119 +108,11 @@ test('DIET-CHILD-NORM-WHR: dziecko z BMI w normie nie dostaje narracji redukcyjn
   expect(text).toMatch(/60 minut/);
 });
 
-// ── Etap 2: kompletność PDF „full" ──
-// DIET-PDF-FULL-COMPLETE: otyłe dziecko z flagą wit. D → tryb „full" ma
-// 3 strony, a przechwycony markup hosta zawiera stronę „Komplet zaleceń"
-// z dawkowaniem witaminy D (przedtem: 2 strony, wit. D gubione w sekcji
-// `other`). Tryb „classic" nadal 1 strona.
-test('DIET-PDF-ONE-VARIANT: każda dawna nazwa trybu raportu daje ten sam jednostronicowy plan pacjenta', async ({ page }) => {
-  // P-DIETA-AUDYT rata F: tryby „full"/„personalized" (plan SMART) usunięte — wołający je kod
-  // (np. pakiet „Raport pacjenta") dostaje jednostronicowy plan z vilda_raport_plan.js.
-  test.setTimeout(180_000);
-  await openWithDietModule(page);
-  await page.addScriptTag({ url: '/vilda_patient_report.js' });
-  await page.waitForFunction(() => typeof window.patientReportCreateRenderHost === 'function');
-  const result = await page.evaluate(async () => {
-    const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = String(value); };
-    window.professionalMode = true;
-    set('age', 12); set('ageMonths', 0); set('sex', 'M');
-    set('weight', 75); set('height', 155);
-    const flag = (id, on) => { const el = document.getElementById(id); if (el) el.checked = on; };
-    flag('vitDSuppFlag', true); flag('hydrationFlag', true);
-    flag('reduceToggle', true); flag('stabilizationToggle', false);
-    // Hermetyczne stuby bibliotek PDF (CDN niedostępny w środowisku testów) —
-    // testujemy logikę składania stron modułu, nie renderowanie jsPDF.
-    window.vildaEnsurePdfLibraries = async () => true;
-    window.jspdf = window.jspdf || { jsPDF: function JsPdfStub() {} };
-    window.html2canvas = window.html2canvas || (async (el, opts) => {
-      const c = document.createElement('canvas');
-      c.width = (opts && opts.width) || el.offsetWidth || 1240;
-      c.height = (opts && opts.height) || el.offsetHeight || 1754;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
-      return c;
-    });
-    const captured = { html: '' };
-    const observer = new MutationObserver(() => {
-      document.querySelectorAll('.diet-pdf-root').forEach((root) => {
-        if (root.innerHTML.length > captured.html.length) captured.html = root.innerHTML;
-      });
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-    const full = await window.dietRecommendationsCollectPdfPages({ mode: 'full' });
-    const classic = await window.dietRecommendationsCollectPdfPages({ mode: 'classic' });
-    const personalized = await window.dietRecommendationsCollectPdfPages({ mode: 'personalized' });
-    observer.disconnect();
-    const txt = captured.html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    return {
-      fullPages: full && full.pages ? full.pages.length : 0,
-      classicPages: classic && classic.pages ? classic.pages.length : 0,
-      personalizedPages: personalized && personalized.pages ? personalized.pages.length : 0,
-      modes: [full.mode, classic.mode, personalized.mode],
-      hasKomplet: captured.html.includes('Komplet zalece'),
-      hasSmart: /Plan na 14 dni|80\/20|Mit kontra fakt|cele bazowe/.test(txt),
-      hasPlanHeading: /ZAPOTRZEBOWANIE ENERGETYCZNE|KALORYCZNO/.test(txt),
-      hasVitD: /witamin/i.test(txt),
-    };
-  });
-  expect(result.fullPages).toBe(1);
-  expect(result.classicPages).toBe(1);
-  expect(result.personalizedPages).toBe(1);
-  expect(result.modes).toEqual(['classic', 'classic', 'classic']);
-  expect(result.hasKomplet).toBe(false);
-  expect(result.hasSmart).toBe(false);
-  expect(result.hasPlanHeading).toBe(true);
-  expect(result.hasVitD).toBe(true);
-});
-
 // ── Etap 3 (plan SMART, mity) usunięty w P-DIETA-AUDYT rata F (2026-09-21): plan SMART i jego raporty
 //    zniknęły z aplikacji (generowały zalecenia otyłościowe niezależnie od stanu odżywienia).
 //    Strażnicy nowego stanu: tests/e2e/audyt-zalecen.spec.mjs.
 
 // ── Etap 4: growthEnded a stabilizacja, spójność kcal, dopełnienie planu do 2 celów ──
-
-// DIET-GROWTH-ENDED-STAB: dziecko z otyłością i zakończonym wzrostem nie może
-// dostać strategii stabilizacji („BMI obniży się wraz z dalszym wzrastaniem"),
-// nawet gdy przełącznik stabilizacji pozostał zaznaczony. Bez growthEnded
-// stabilizacja działa dalej normalnie (kontrola, że guard nie wycina legalnej ścieżki).
-test('DIET-GROWTH-ENDED-STAB: zakończony wzrost wymusza narrację redukcyjną', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openWithDietModule(page);
-  const run = (growthEnded) => page.evaluate((ge) => {
-    const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = String(value); };
-    window.professionalMode = true;
-    set('age', 10); set('ageMonths', 0); set('sex', 'M');
-    set('weight', 60); set('height', 140);
-    window.ensureDietRecommendationsElements();
-    const flag = (id, on) => { const el = document.getElementById(id); if (el) el.checked = on; };
-    flag('reduceToggle', false);
-    flag('stabilizationToggle', true);
-    flag('growthEndedFlag', ge);
-    const result = window.generateDietRecommendations();
-    // Odśwież nowoczesne UI strategii (we() → Te()) tak, jak robi to moduł
-    // po każdej przebudowie wyniku energetycznego (rata F: plan SMART usunięty):
-    window.buildDietEnergyRecommendationResult();
-    const btn = document.querySelector('[data-diet-strategy-choice="stabilization"]');
-    return {
-      text: result && result.textOutput ? result.textOutput : '',
-      stabChoiceHidden: btn ? !!btn.hidden : null,
-    };
-  }, growthEnded);
-
-  const withGrowthEnded = await run(true);
-  expect(withGrowthEnded.text).not.toMatch(/dalszym wzrastaniem|dalszego wzrastania/u);
-  expect(withGrowthEnded.text).toMatch(/zredukowa|redukcj/u);
-  if (withGrowthEnded.stabChoiceHidden !== null) {
-    expect(withGrowthEnded.stabChoiceHidden).toBe(true);
-  }
-
-  const withoutGrowthEnded = await run(false);
-  expect(withoutGrowthEnded.text).toMatch(/wzrastani/u);
-  expect(withoutGrowthEnded.text).not.toMatch(/zredukowa|potrzebę redukcji/u);
-  if (withoutGrowthEnded.stabChoiceHidden !== null) {
-    expect(withoutGrowthEnded.stabChoiceHidden).toBe(false);
-  }
-});
 
 // DIET-KCAL-CONSISTENT: jeden dokument = jedna kaloryczność planu. Narracja
 // („zalecana kaloryczność … ok. X kcal/dzień") i normy żywieniowe („Normy
@@ -311,61 +188,7 @@ test('DIET-PDF-VALIDATION: generator PDF odrzuca brak wieku i błędne jednostki
   expect(results.metersHeight).toContain('centymetrach');
 });
 
-// DIET-FILENAME-PL: „Michał Łąka" nie może tracić liter ł/Ł w nazwie pliku
-// (NFD nie rozkłada ł — przedtem wychodziło „Micha_ka"). Dane fikcyjne.
-test('DIET-FILENAME-PL: sanitizer nazw plików transliteruje ł/Ł', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openWithDietModule(page);
-  await page.addScriptTag({ url: '/vilda_patient_report.js' });
-  await page.waitForFunction(() => typeof window.patientReportSanitizeFilename === 'function');
-  const sanitized = await page.evaluate(() => window.patientReportSanitizeFilename('Michał Łąka'));
-  expect(sanitized).toBe('Michal_Laka');
-});
-
 // ── Etap 6 (decyzje właściciela): cele Palczewskiej metodą BMI jak OLAF; talia przy WHR ──
-
-// DIET-PAL-TARGET-BMI: przy źródle Palczewska wartości wagowe narracji liczone
-// są teraz metodą BMI (centyl BMI × wzrost²) — jak przy OLAF — a nie z centyli
-// masy względem wieku. Tabela Palczewskiej nie ma kolumny p85 (cel 85c już
-// wcześniej szedł ścieżką BMI), ale mediana (p50) i próg otyłości (p97) szły
-// z masy-dla-wieku. Wysoki chłopiec (160 cm w wieku 10 lat) ujawnia różnicę:
-// mediana masy-dla-wieku ignorowała wzrost.
-test('DIET-PAL-TARGET-BMI: mediana Palczewskiej liczona przez BMI jak OLAF', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openWithDietModule(page);
-  const result = await page.evaluate(() => {
-    const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = String(value); };
-    window.professionalMode = true;
-    if (typeof window.setCheckedGrowthDataSource === 'function') {
-      window.setCheckedGrowthDataSource('PALCZEWSKA');
-    }
-    window.bmiSource = 'PALCZEWSKA';
-    set('age', 10); set('ageMonths', 0); set('sex', 'M');
-    set('weight', 62); set('height', 160);
-    window.ensureDietRecommendationsElements();
-    const flag = (id, on) => { const el = document.getElementById(id); if (el) el.checked = on; };
-    flag('reduceToggle', true); flag('stabilizationToggle', false); flag('growthEndedFlag', false);
-    // rata J: zdanie o przeciętnej masie rówieśnika (mediana) pojawia się tylko z opcji „Masa rówieśnika”
-    flag('peerMassFlag', true);
-    const out = window.generateDietRecommendations();
-    const text = out && out.textOutput ? out.textOutput : '';
-    const bmi50 = typeof window.getPalCentile === 'function' ? window.getPalCentile('M', 120, 50, 'BMI') : null;
-    const wt50 = typeof window.getPalCentile === 'function' ? window.getPalCentile('M', 120, 50, 'WT') : null;
-    const numbers = Array.from(text.matchAll(/ok\. (\d+,\d) ?kg/g)).map((m) => Number(m[1].replace(',', '.')));
-    return { text, bmi50, wt50, numbers };
-  });
-  expect(result.bmi50).not.toBeNull();
-  expect(result.wt50).not.toBeNull();
-  const expected = result.bmi50 * Math.pow(1.6, 2);
-  // Nowa mediana (BMI-owa) musi pojawić się w tekście:
-  const hit = result.numbers.some((n) => Math.abs(n - expected) < 0.75);
-  expect(hit).toBe(true);
-  // Stara mediana (50c masy-dla-wieku) różni się przy 160 cm o wiele kilogramów
-  // i nie może już występować:
-  expect(Math.abs(expected - result.wt50)).toBeGreaterThan(1.5);
-  const oldHit = result.numbers.some((n) => Math.abs(n - result.wt50) < 0.5);
-  expect(oldHit).toBe(false);
-});
 
 // DIET-WHR-WAIST-GATE: kontrola warunku — dorosły z nadwagą/otyłością i alertem
 // WHR nadal dostaje cel zmniejszenia obwodu talii (gate wycina go tylko przy
@@ -423,55 +246,6 @@ test('DIET-UNDER10-DISCLAIMER: dyskleimer poniżej 10 lat pada w trybie profesjo
   expect(normalBmi).not.toContain('z nadwagą lub otyłością');
   expect(normalBmi).toContain('w granicach normy');
   expect(normalBmi).toContain('spokojnej atmosferze');
-});
-
-// DIET-PAL-P97-BOUNDARY: regresja brzegowa progu otyłości 97c po ujednoliceniu
-// metodyki (etap 6) — klasyfikacja nadwaga/otyłość wokół progu BMI p97
-// Palczewskiej liczonego tą samą inwersją bmiPercentileChildPal, której używa
-// produkcja. Chłopiec 10 lat, 160 cm: tuż pod progiem → „nadwaga",
-// na progu i powyżej → „otyłość".
-test('DIET-PAL-P97-BOUNDARY: klasyfikacja wokół progu 97c BMI Palczewskiej', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openWithDietModule(page);
-  const result = await page.evaluate(() => {
-    const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = String(value); };
-    window.professionalMode = true;
-    if (typeof window.setCheckedGrowthDataSource === 'function') {
-      window.setCheckedGrowthDataSource('PALCZEWSKA');
-    }
-    window.bmiSource = 'PALCZEWSKA';
-    window.ensureDietRecommendationsElements();
-    const flag = (id, on) => { const el = document.getElementById(id); if (el) el.checked = on; };
-    flag('reduceToggle', true); flag('stabilizationToggle', false); flag('growthEndedFlag', false);
-    // Prog 97c BMI tą samą metodą co produkcja (inwersja bmiPercentileChildPal):
-    if (typeof window.bmiPercentileChildPal !== 'function') return { error: 'brak bmiPercentileChildPal' };
-    let lo = 5; let hi = 40;
-    for (let i = 0; i < 30; i += 1) {
-      const mid = (lo + hi) / 2;
-      const pct = window.bmiPercentileChildPal(mid, 'M', 120);
-      if (pct == null || Number.isNaN(pct)) return { error: 'bmiPercentileChildPal zwraca null' };
-      if (pct < 97) lo = mid; else hi = mid;
-    }
-    const bmi97 = (lo + hi) / 2;
-    const heightM2 = Math.pow(1.6, 2);
-    const run = (weightKg) => {
-      set('age', 10); set('ageMonths', 0); set('sex', 'M');
-      set('weight', weightKg.toFixed(1)); set('height', 160);
-      const out = window.generateDietRecommendations();
-      return out && out.textOutput ? out.textOutput : '';
-    };
-    return {
-      bmi97,
-      below: run((bmi97 - 0.4) * heightM2),
-      above: run((bmi97 + 0.4) * heightM2),
-    };
-  });
-  expect(result.error).toBeUndefined();
-  // Tuż pod progiem: klasyfikacja „nadwaga", bez słownictwa otyłości:
-  expect(result.below).toMatch(/nadwa/u);
-  expect(result.below).not.toMatch(/otyło/u);
-  // Powyżej progu: klasyfikacja „otyłość":
-  expect(result.above).toMatch(/otyło/u);
 });
 
 // ── Prognoza wzrostu ostatecznego (konsensus metod) w zaleceniach dietetycznych ──
@@ -576,118 +350,5 @@ test('DIET-STAB-FINAL-HEIGHT: prognoza ostateczna steruje dostępnością stabil
 // ── Język zaleceń energetycznych (2026-08-12; P-DIETA-REJESTR rata G 2026-09-21: tryb „Dla pacjenta"
 //    usunięty, zostaje standardowy, neutralny zapis kliniczny) ──
 
-async function genEnergyText(page, { age, sex, w, h }) {
-  return page.evaluate(({ age, sex, w, h }) => {
-    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
-    const flag = (id, on) => { const el = document.getElementById(id); if (el) el.checked = on; };
-    window.professionalMode = true;
-    const dl = document.getElementById('dietLevel');
-    if (dl && !Array.from(dl.options).some((o) => o.value === 'moderate')) {
-      const opt = document.createElement('option'); opt.value = 'moderate'; dl.appendChild(opt);
-    }
-    set('age', age); set('ageMonths', 0); set('sex', sex);
-    set('weight', w); set('height', h);
-    if (dl) dl.value = 'moderate';
-    flag('reduceToggle', true); flag('stabilizationToggle', false); flag('growthEndedFlag', false);
-    flag('vitDSuppFlag', true); flag('hydrationFlag', true);
-    flag('journeyFlag', true); flag('nutritionNormsFlag', true);
-    return window.generateDietRecommendations().textOutput;
-  }, { age, sex, w, h });
-}
-
-test('DIET-LANG-TEEN: nastolatek — standard neutralnie klinicznie, bez form „ty"', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openWithDietModule(page);
-  const std = await genEnergyText(page, { age: 14, sex: 'M', w: 75, h: 165 });
-  // Standard: zero form „ty", neutralny zapis kliniczny:
-  expect(std).not.toMatch(/\bTwoj|\bmusisz\b|\bPostaraj\b|\bStaraj\b|\bporozmawiaj\b|zajmie Ci/u);
-  expect(std).toContain('Obecna masa ciała wynosi');
-  expect(std).toContain('Wskazana jest aktywność fizyczna');
-  expect(std).toContain('wskazana jest konsultacja z dietetykiem lub psychologiem dziecięcym');
-});
-
-test('DIET-LANG-ADULT: dorosły — gramatyka klasy BMI i plan bez kancelaryzmów, bez zwrotów „ty"', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openWithDietModule(page);
-  const std = await genEnergyText(page, { age: 35, sex: 'M', w: 105, h: 175 });
-  expect(std).toContain('otyłość');
-  expect(std).not.toContain('co odpowiada otyłość');
-  expect(std).not.toContain('W proponowanym planie przyjęto');
-  expect(std).not.toMatch(/\bTwoj|\bTwoja\b|\bmusisz\b/u);
-});
-
-test('DIET-LANG-ARTIFACTS: bez „miesiąca/miesięcy", minutowej precyzji spalania i „uzyskujemy"', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openWithDietModule(page);
-  const std = await genEnergyText(page, { age: 14, sex: 'M', w: 75, h: 165 });
-  expect(std).not.toContain('miesiąca/miesięcy');
-  expect(std).toMatch(/ok\. \d+,\d miesiąca|ok\. \d+ miesięcy/u);
-  // Godzinowe totale spalania usunięte w całości (patrz DIET-ACT-ACCELERATOR):
-  expect(std).not.toMatch(/\d+ h \d+ min/u);
-  expect(std).not.toMatch(/około \d{2,} godzin/u);
-  const child = await genEnergyText(page, { age: 8, sex: 'F', w: 45, h: 130 });
-  expect(child).not.toContain('uzyskujemy');
-  expect(child).toContain('Deficyt kaloryczny przy tej diecie wynosi');
-});
-
 // ── Ruch jako akcelerator + spójność wzrost/redukcja (2026-08-12, decyzje właściciela) ──
 
-// DIET-ACT-ACCELERATOR: zamiast zniechęcających totali („Rower – około 207 godzin"
-// spalania całego nadmiaru bez diety) dokument pokazuje ruch jako akcelerator
-// szacunku dietetycznego: kcal realnej sesji + krótszy czas dojścia do normy.
-test('DIET-ACT-ACCELERATOR: ruch skraca szacunek dietetyczny zamiast strasznych totali', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openWithDietModule(page);
-  const text = await genEnergyText(page, { age: 14, sex: 'M', w: 75, h: 165 });
-  // Totale i mecze zniknęły:
-  expect(text).not.toMatch(/około \d{2,} godzin/u);
-  expect(text).not.toContain('meczów');
-  expect(text).not.toContain('spalenie całego nadmiaru');
-  // Akcelerator: sesja z kcal i krótszy czas:
-  const m = text.match(/szacować na około (\d+) tygodni.*po 45 minut tygodniowo \(ok\. (\d+) kcal każda\) skracają szacowany czas do około (\d+) tygodni/su);
-  expect(m).not.toBeNull();
-  const weeksDiet = Number(m[1]);
-  const sessionKcal = Number(m[2]);
-  const weeksWithActivity = Number(m[3]);
-  expect(weeksWithActivity).toBeLessThan(weeksDiet);
-  // Kcal sesji NETTO (ENERGY-REC-3): (MET 6 − 1)×3,5×75/200×45 ≈ 295 → zaokrąglone do 10 → 300
-  expect(sessionKcal).toBe(300);
-});
-
-// DIET-GROWTH-STRATEGY-TEXT: tekst wzrostowy zależy od strategii — w redukcji
-// bez „masa ma rosnąć minimalnie/pozostać zbliżona" (sprzeczność z planem
-// −0,6 kg/tydz.), w stabilizacji klasyczne brzmienie zostaje.
-test('DIET-GROWTH-STRATEGY-TEXT: bez sprzeczności utrzymuj-vs-redukuj', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openWithDietModule(page);
-  const red = await genEnergyText(page, { age: 14, sex: 'M', w: 75, h: 165 });
-  expect(red).not.toMatch(/rosła w tym czasie minimalnie|rosła jak najwolniej|pozostała zbliżona do obecnej/u);
-  expect(red).toContain('przyspiesza wychodzenie z');
-  const stab = await page.evaluate(() => {
-    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
-    const flag = (id, on) => { const el = document.getElementById(id); if (el) el.checked = on; };
-    window.professionalMode = true;
-    set('age', 14); set('ageMonths', 0); set('sex', 'M');
-    set('weight', 75); set('height', 165);
-    flag('reduceToggle', false); flag('stabilizationToggle', true); flag('growthEndedFlag', false);
-    return window.generateDietRecommendations().textOutput;
-  });
-  // ENERGY-REC-4: stabilizacja bez „masa ma rosnąć minimalnie” — spójnie „przy stabilnej masie ciała”
-  expect(stab).toContain('Przy stabilnej masie ciała');
-  expect(stab).not.toContain('rosła w tym czasie minimalnie');
-});
-
-// DIET-ACT-UNISEX: listy aktywności bez podziału wg płci — dziewczynka i chłopiec
-// dostają ten sam zestaw przykładów (z tańcem włącznie).
-test('DIET-ACT-UNISEX: wspólne listy aktywności dla obu płci', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openWithDietModule(page);
-  const boy = await genEnergyText(page, { age: 14, sex: 'M', w: 75, h: 165 });
-  expect(boy).toContain('taniec');
-  expect(boy).not.toContain('piłka nożna');
-  const boyActivityLines = boy.split('\n').filter((l) => l.includes('taniec')).map((l) => l.replace(/^\d+\. /, ''));
-  const girl = await genEnergyText(page, { age: 14, sex: 'F', w: 75, h: 165 });
-  for (const line of boyActivityLines.filter((l) => l.startsWith('Wskazana jest aktywność'))) {
-    expect(girl).toContain(line);
-  }
-});

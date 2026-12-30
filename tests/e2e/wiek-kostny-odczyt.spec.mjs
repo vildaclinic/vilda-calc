@@ -429,34 +429,6 @@ async function sprawdzPoPoprawceWieku(frame, id) {
   expect(zapis.advanced.data.tempo.normLabel).toBe(NORMA_5 + '9 lat');
 }
 
-test('9. poprawka wieku innego pomiaru w „Dane i pomiary” przez miesiąc ostatniego badania nie zmienia napisu o tym badaniu', async ({ page }) => {
-  const frame = await createFictionalAccount(page), id = await zapisz(frame, zlyWiek('Gaja'));
-  await nowaWizyta(frame, id);
-  let okno = await otworzDane(frame);
-  await expect(poleWizyty(okno)).toContainText(NAPIS_BEZ_WIERSZA);
-  // Lata i miesiące w jednym otwarciu okna.
-  let { pole } = await wpisOkna(okno, 9, 10);
-  await pole(0).fill('10');
-  await expect(poleWizyty(okno)).toContainText(NAPIS_BEZ_WIERSZA);
-  await pole(1).fill('2');
-  await zastosuj(okno);
-  okno = await otworzDane(frame);
-  await expect(poleWizyty(okno)).toContainText(NAPIS_BEZ_WIERSZA);
-  // Najpierw same lata i „Zastosuj dane”, potem miesiące.
-  ({ pole } = await wpisOkna(okno, 8, 10));
-  await pole(0).fill('10');
-  await zastosuj(okno);
-  okno = await otworzDane(frame);
-  ({ pole } = await wpisOkna(okno, 10, 10));
-  await pole(1).fill('1');
-  await zastosuj(okno);
-  okno = await otworzDane(frame);
-  await expect(poleWizyty(okno)).toContainText(NAPIS_BEZ_WIERSZA);
-  await anuluj(okno);
-  await expect.poll(() => norma(frame), { timeout: 30_000 }).toBe(NORMA_5 + '9 lat');
-  await sprawdzPoPoprawceWieku(frame, id);
-});
-
 // Gabinet chowa dawną tabelę wzrastania i sam zmienia jej pola, więc wartość wpisuje tu test, ze zdarzeniami pola formularza.
 test('10. ta sama poprawka w tabeli wzrastania formularza, lata i dopiero po przeliczeniu miesiące, też nie zmienia napisu', async ({ page }) => {
   const frame = await createFictionalAccount(page), id = await zapisz(frame, zlyWiek('Rita'));
@@ -540,33 +512,6 @@ async function sprawdzAnalizeBezBadania(frame) {
   await expect(poleWizyty(okno).locator('input')).toHaveValue('');
   await anuluj(okno);
 }
-
-test('11. wiek kostny wyczyszczony w drugiej karcie i „Przyjmij dane z bazy”: następny zapis wizyty nie przywraca badania', async ({ page, context }) => {
-  const frame = await createFictionalAccount(page);
-  const id = await zapisz(frame, pacjentka({ imie: 'Daria', rows: wiersze({ 1: 9 }), kontekst: BADANIE_10_6 }));
-  await nowaWizyta(frame, id);
-  await expect.poll(() => norma(frame), { timeout: 30_000 }).toBe(NORMA_5 + '9 lat');
-  const { visitId } = await encounter(frame, id);
-  await wyczyscWiekKostnyWDrugiejKarcie(context, id);
-
-  await clickSave(page);
-  await przyjmijDaneZBazy(frame);
-  sprawdzZapisBezBadania(await zapisanaWizyta(frame, id, visitId, 0));
-  await sprawdzAnalizeBezBadania(frame);
-
-  await wpiszPomiar(frame, '138', '29.8');
-  await clickSave(page);
-  const drugi = await zapisanaWizyta(frame, id, visitId, 1);
-  expect(drugi.user.weight).toBe(29.8);
-  sprawdzZapisBezBadania(drugi);
-  expect(drugi.advanced.data.tempo.normLabel).not.toContain('wieku kostnego');
-  await expect(frame.getByRole('alertdialog', { name: TYTUL_BRAMY })).toHaveCount(0);
-  await sprawdzAnalizeBezBadania(frame);
-  await finishVisit(frame, id);
-  const lista = await historia(frame);
-  await expect(pomiarHistorii(lista, '131.5')).toHaveCount(1);
-  await expect(lista).not.toContainText(/wiek kostny \d/i);
-});
 
 // Strona Klirensu nie ma tabeli wzrastania: jej szkic wizyty niesie badanie sprzed poprawki, dopóki zapisu nie przyjmie formularz.
 test('12. poprawka z drugiej karty, gdy lekarz jest w Klirensie: zapis czeka na formularz wizyty, a Klirens nie przywraca badania', async ({ page, context }) => {

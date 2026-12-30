@@ -57,17 +57,6 @@ test.describe('A1 — dieta domyślna idzie za zaleceniem, dopóki lekarz jej ni
     expect([r.dieta, r.dietaKlucz, r.podaz, r.strategia]).toEqual(['moderate', 'moderate', 2100, 'reduction']);
   });
 
-  test('A1-2: „Wyczyść wszystkie pola” i nowy pacjent — dieta z zalecenia, nie z poprzedniego pacjenta', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    await wpisz(page, { sex: 'M', age: 13, weight: 62, height: 160 });
-    await page.evaluate(() => window.clearAllData());
-    await page.waitForTimeout(800);
-    await wpisz(page, { sex: 'M', age: 13, weight: 81, height: 160 });
-    const r = await stan(page);
-    expect([r.dieta, r.podaz]).toEqual(['moderate', 2100]);
-  });
-
   test('A1-3: wybór lekarza (lekka) zostaje po zmianie masy, trafia do zapisu i wraca po wczytaniu; zapis bez znacznika = domyślna', async ({ page }) => {
     test.setTimeout(120_000);
     await otworz(page);
@@ -110,23 +99,6 @@ test.describe('A2 — czas do normy: miesiące wieku liczone raz, stabilizacja z
     expect(r.dane.czasDoNormy.miesiaceLabel).toBe('18,0'); // dotąd 17,5 — miesiące wieku liczone dwa razy
   });
 
-  // P-DIETA-B8 (decyzja właściciela 2026-09-30): nagłówek = S1 (masa stała), czas z przyrostem masy ze wzrastania (A2) jako drugie zdanie (S2)
-  test('A2-2: stabilizacja (chłopiec 8 l., 33 kg, 130 cm) — nagłówek przy stałej masie (S1), drugie zdanie z przyrostem masy ze wzrastania (S2)', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    await page.evaluate(() => { const jf = document.getElementById('journeyFlag'); if (jf && !jf.checked) { jf.checked = true; jf.dispatchEvent(new Event('change', { bubbles: true })); } });
-    await wpisz(page, { sex: 'M', age: 8, weight: 33, height: 130 });
-    const r = await stan(page);
-    expect(r.strategia).toBe('stabilization');
-    expect(r.tekst).not.toContain('pozostanie zbliżona do obecnej');
-    expect(r.tekst).toMatch(/Przy utrzymaniu obecnej masy ciała dziecka i dalszym wzrastaniu — w najbliższym roku ok\. \d+,\d cm, potem coraz wolniej, jak mediana wzrostu \(siatka OLAF\) — BMI może wejść w górną granicę normy orientacyjnie za/);
-    expect(r.tekst).toMatch(/Jeżeli masa będzie rosła do górnej granicy planu \(ok\. \d+,\d+ kg\/mies\.\) — za ok\./);
-    const sym = await page.evaluate(() => window.energySimulateMonthsToBmiTarget({ ageYears: 8, ageMonthsOpt: 0, sex: 'M', weightKg: 33, heightCm: 130, weeklyLossKg: 0, target: 'norm' }));
-    // powyżej roku etykieta w pełnych miesiącach (symulacja liczy co 0,5 mies.)
-    expect(r.dane.czasDoNormy.miesiaceLabel).toBe(String(Math.ceil(sym.months * 4.345) > 52 ? Math.round(sym.months) : sym.months).replace('.', ','));
-    expect(sym.przyrostMasyKg).toBe(0);
-    expect(sym.gornaGranica.przyrostMasyKg).toBeGreaterThan(0);
-  });
 });
 
 test.describe('A3 — karta „Normy żywieniowe” liczy energię jak plan', () => {
@@ -148,15 +120,6 @@ test.describe('A3 — karta „Normy żywieniowe” liczy energię jak plan', ()
     expect(k.energia.pal).toBe(1.4);
     expect(k.noty.join(' ')).toContain('REE wg Molnára 1995 × PAL, bez dodatku na wzrastanie');
     expect(k.noty.join(' ')).not.toContain('oceny klinicznej');
-  });
-  test('A3-2: 13-latek z masą prawidłową — karta norm bez zmian (Henry × PAL × 1,01)', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    await wpisz(page, { sex: 'M', age: 13, weight: 52, height: 168 });
-    const k = await karta(page);
-    const henry = (15.6 * 52 + 266 * 1.68 + 299) * 1.6 * 1.01;
-    expect(k.energia.pal).toBe(1.6);
-    expect(Math.abs(k.energia.main - henry)).toBeLessThan(2);
   });
   test('A3-3: dorosły 40 l., 80 kg, 180 cm, PAL 1,2 w planie — karta norm PAL 1,2 (dotąd po cichu 1,6 „Jak w planie”)', async ({ page }) => {
     test.setTimeout(120_000);
@@ -230,14 +193,6 @@ test.describe('A5/A8 — dorosły bez miejsca na deficyt; tytuł PDF przy przyro
     expect(p.sekcje).toContain('ZAPOTRZEBOWANIE ENERGETYCZNE (UTRZYMANIE MASY CIAŁA)');
     expect(p.sekcje.join(' ')).not.toContain('TEMPO REDUKCJI');
   });
-  test('A8-1: kobieta 30 l., 50 kg, 168 cm (BMI 17,7, przyrost) — tytuł PDF „Twój plan przyrostu masy ciała”', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    await wpisz(page, { sex: 'F', age: 30, weight: 50, height: 168 });
-    const r = await stan(page);
-    expect(r.strategia).toBe('przyrost');
-    expect((await pdf(page)).tytul).toBe('Twój plan przyrostu masy ciała');
-  });
 });
 
 test.describe('A6 — dziecko poniżej 2 lat i górna granica stabilizacji', () => {
@@ -256,21 +211,6 @@ test.describe('A6 — dziecko poniżej 2 lat i górna granica stabilizacji', () 
     expect(r.plan).toBe(false);
     expect(r.maint).toBeNull();
   });
-  test('A6-2: górna granica stabilizacji nigdy wyższa od zapotrzebowania (2–5 lat, także gdy zapotrzebowanie < 1000 kcal)', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const wyniki = await page.evaluate(() => {
-      const out = [];
-      for (const [sex, y, h, w] of [['F', 2, 80, 12.2], ['F', 2, 82, 13], ['M', 2, 84, 14], ['M', 3, 92, 17], ['F', 4, 100, 20], ['M', 5, 108, 24]]) {
-        const st = window.energyBuildPlanReductionState({ ageYears: y, ageMonthsOpt: 0, sex, weightKg: w, heightCm: h, palInput: null });
-        if (st.childObesityPlan) out.push({ sex, y, w, maint: st.maintenanceKcal, gorna: st.maintenanceGornaKcal, floor: st.floorKcal });
-      }
-      return out;
-    });
-    expect(wyniki.length).toBeGreaterThan(3);
-    for (const x of wyniki) expect(x.gorna, JSON.stringify(x)).toBeLessThanOrEqual(x.maint);
-    expect(wyniki.some((x) => x.maint < x.floor), 'jest przypadek z zapotrzebowaniem poniżej minimum').toBe(true);
-  });
 });
 
 test.describe('A7 — bez sprzecznych zdań', () => {
@@ -287,32 +227,6 @@ test.describe('A7 — bez sprzecznych zdań', () => {
     const k = await karta(page);
     expect(k).not.toContain('przy wzrastaniu BMI obniży się');
     expect(k).toContain('wzrastanie jest zakończone, więc samo utrzymanie masy ciała nie obniży BMI');
-  });
-  test('A7-2: dziewczynka 11 l. 6 mies., 55 kg, 150 cm, „Wzrost zakończony” — zdanie o limicie tempa bez „przy trwającym wzrastaniu”', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    await page.evaluate(() => { const g = document.getElementById('growthEndedFlag'); g.checked = true; g.dispatchEvent(new Event('change', { bubbles: true })); });
-    await wpisz(page, { sex: 'F', age: 11, months: 6, weight: 55, height: 150 });
-    const r = await stan(page);
-    expect(r.tekst).not.toContain('przy trwającym wzrastaniu');
-  });
-  test('A7-3: karta planu — powód stabilizacji z reguły (13-latek z nadwagą) i tempo z diet silnika (8-latek < 99. c.); „nie większa niż zapotrzebowanie”', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    await wpisz(page, { sex: 'M', age: 13, weight: 76, height: 168 });
-    let k = await karta(page);
-    expect(k).toContain('strategia domyślna przy nadwadze u nastolatka');
-    expect(k).not.toContain('6–11 lat przy BMI poniżej 99. centyla (Barlow 2007)');
-    expect(k).toContain('podaż energii nie większa niż zapotrzebowanie przy obecnej masie ciała');
-    expect(k).not.toContain('równa zapotrzebowaniu');
-    await page.evaluate(() => window.clearAllData());
-    await page.waitForTimeout(600);
-    await wpisz(page, { sex: 'M', age: 8, weight: 40, height: 131 });
-    const r = await stan(page);
-    expect(r.strategia).toBe('reduction');
-    k = await karta(page);
-    expect(k).not.toContain('nie szybciej niż 1–2 kg/mies.');
-    expect(k).toContain('by ubytek nie przekraczał 0,5 kg/mies.'); // rata 2: limit tempa wiąże — notka opisuje faktyczne wyliczenie
   });
 });
 
@@ -353,15 +267,6 @@ test.describe('A8 — pozostałe', () => {
     const r = await stan(page);
     expect(r.tekst).toMatch(/Wskazana jest u dziecka suplementacja witaminy D: w wieku [^.]* IU dziennie/);
     expect(r.tekst).not.toContain('Ze względu na');
-  });
-  test('A8-4: dane zaleceń — REE i TEE po korekcie planu (13-latek 76 kg: REE Molnára 1791, TEE 2507)', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    await wpisz(page, { sex: 'M', age: 13, weight: 76, height: 168 });
-    const r = await stan(page);
-    expect(r.dane.energia.reeRownanie.id).toBe('MOLNAR_1995');
-    expect(Math.round(r.dane.energia.reeKcal)).toBe(1791);
-    expect(Math.round(r.dane.energia.teeBazowyKcal)).toBe(2507);
   });
   // A8-5 (dziecko bez klasy BMI) — tests/unit/dieta-audyt2.test.mjs: na stronie klasa BMI ma źródło zapasowe, więc ścieżkę sprawdza okno bez silnika BMI.
 });

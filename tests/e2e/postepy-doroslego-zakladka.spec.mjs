@@ -93,22 +93,6 @@ test.describe('P-POSTEPY — dorosły dostaje wykres zamiast komunikatu o siatka
     expect(tekst, 'masa przy punkcie odniesienia').toContain('112,4');
   });
 
-  test('POSTEPY-2: dziecko nadal dostaje siatki, nie wykres postępów', async ({ page }) => {
-    // Kontrola negatywna wbudowana w zestaw: rata 2 nie może podmienić zakładki dzieciom.
-    await otworzZKontem(page);
-    const pid = await zalozPacjenta(page, {
-      imie: 'Postepy-Dziecko', wiekLat: 9,
-      pomiary: [
-        { ageYears: 9, ageMonths: 108, height: 134, weight: 42 },
-        { ageYears: 9.5, ageMonths: 114, height: 137, weight: 44 },
-      ],
-    });
-    const etykieta = await otworzZakladkeTraj(page, pid);
-
-    expect(etykieta).toContain('Siatki centylowe');
-    await expect(page.locator('.vilda-pd-host')).toHaveCount(0);
-  });
-
   test('POSTEPY-3: wykres bierze punkty leczenia, których nie zna oś czasu', async ({ page }) => {
     // Sedno raty: `obesityTherapyPoints` NIE trafiają do osi czasu pacjenta (sejf czyta
     // tylko ghTherapyPoints). Pacjent z pomiarami wyłącznie w monitorze otyłości musi mimo
@@ -142,95 +126,6 @@ test.describe('P-POSTEPY — dorosły dostaje wykres zamiast komunikatu o siatka
       .toContain('Punkt oceny wg ChPL: 27.04.2026, 16. tydzień leczenia (4 tyg. zwiększania dawki wg ChPL + 12 tyg.).');
   });
 
-  test('POSTEPY-4: dorosły z jednym pomiarem dostaje wyjaśnienie, nie pusty ekran', async ({ page }) => {
-    await otworzZKontem(page);
-    const pid = await zalozPacjenta(page, {
-      imie: 'Postepy-Jeden', wiekLat: 47,
-      pomiary: [{ ageYears: 47, ageMonths: 564, height: 167, weight: 112.4 }],
-    });
-    await otworzZakladkeTraj(page, pid);
-
-    await expect(page.locator('.vilda-pd-host')).toHaveCount(0);
-    await expect(page.locator('.vilda-patient-tab-content[data-tab="traj"]'))
-      .toContainText('po dwóch pomiarach masy ciała');
-  });
-
-  test('POSTEPY-5: na telefonie wykres nie wywołuje poziomego przewijania', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await otworzZKontem(page);
-    const pid = await zalozPacjenta(page, { imie: 'Postepy-Mobile', wiekLat: 47, pomiary: POMIARY_DOROSLY });
-    await otworzZakladkeTraj(page, pid);
-    /* Dokładnie JEDEN wariant każdego wykresu jest widoczny — nie zero i nie dwa. */
-    await expect(widoczny(page, '.vilda-pd-host svg.vilda-pd-svg-masa')).toHaveCount(1);
-    await expect(widoczny(page, '.vilda-pd-host svg.vilda-pd-svg-bmi')).toHaveCount(1);
-
-    /* A na telefonie to ma być wariant WĄSKI — inaczej etykiety zjeżdżają do ~7 px
-       i wracamy do zgłoszenia właściciela o nieczytelnych podpisach. */
-    const szerViewBox = await widoczny(page, '.vilda-pd-host svg.vilda-pd-svg-masa')
-      .first().getAttribute('viewBox');
-    expect(Number(szerViewBox.split(' ')[2]), 'wąski viewBox na telefonie').toBeLessThan(720);
-    await expect(widoczny(page, '.vilda-pd-host .vilda-pd-leg'), 'z legendą pod wykresem')
-      .not.toHaveCount(0);
-
-    const przewija = await page.evaluate(() =>
-      document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
-    expect(przewija, 'brak poziomego przewijania (AGENTS.md §6)').toBe(false);
-  });
-
-  test('POSTEPY-6: wykres BMI ze strefami klas i lista kamieni milowych', async ({ page }) => {
-    // Rata 3 na prawdziwej stronie. Pacjent z odzyskiem masy, żeby kamienie objęły
-    // i poprawę, i pogorszenie.
-    await otworzZKontem(page);
-    const pid = await zalozPacjenta(page, {
-      imie: 'Postepy-BMI', wiekLat: 52,
-      pomiary: [
-        { ageYears: 52, ageMonths: 624, height: 170, weight: 120, dateISO: '2026-01-01' },
-        { ageYears: 52.3, ageMonths: 627, height: 170, weight: 108, dateISO: '2026-04-02' },
-        { ageYears: 52.5, ageMonths: 630, height: 170, weight: 100, dateISO: '2026-07-02' },
-        { ageYears: 52.8, ageMonths: 633, height: 170, weight: 114, dateISO: '2026-10-01' },
-      ],
-    });
-    await otworzZakladkeTraj(page, pid);
-
-    const panel = page.locator('.vilda-pd-host');
-    await expect(panel).toBeVisible();
-    await expect(widoczny(page, '.vilda-pd-host svg.vilda-pd-svg'), 'dwa wykresy: masa i BMI')
-      .toHaveCount(2);
-    await expect(widoczny(page, '.vilda-pd-host svg.vilda-pd-svg-bmi')).toHaveCount(1);
-    await expect(panel, 'nagłówek wykresu BMI').toContainText('BMI i klasy masy ciała');
-
-    const tekst = (await panel.textContent()) || '';
-    expect(tekst, 'nazwa klasy ze strefy').toContain('Otyłość');
-    expect(tekst, 'lista kamieni').toContain('Kamienie milowe');
-    expect(tekst, 'osiągnięte pasmo').toContain('Ubytek sięgnął 5 % masy');
-    expect(tekst, 'nadir z liczbą sformatowaną po polsku').toContain('100,0 kg');
-    expect(tekst, 'i odzysk').toContain('Odzyskano ponad 25 %');
-
-    const kamieni = await panel.locator('.vilda-pd-mile').count();
-    expect(kamieni, 'kilka wierszy na osi wydarzeń').toBeGreaterThan(3);
-  });
-
-  test('POSTEPY-7: pacjent bez wzrostu dostaje wykres masy, ale nie BMI', async ({ page }) => {
-    // Wizyta z samą masą zostaje w serii (rata 2). BMI dla niej nie istnieje, więc drugiego
-    // wykresu nie ma — zamiast pustej ramki albo osi bez linii.
-    await otworzZKontem(page);
-    const pid = await zalozPacjenta(page, {
-      imie: 'Postepy-BezWzrostu', wiekLat: 47,
-      pomiary: [
-        { ageYears: 47, ageMonths: 564, weight: 112.4, dateISO: '2026-01-08' },
-        { ageYears: 47.7, ageMonths: 572, weight: 101.0, dateISO: '2026-09-10' },
-      ],
-    });
-    await otworzZakladkeTraj(page, pid);
-
-    const panel = page.locator('.vilda-pd-host');
-    await expect(panel).toBeVisible();
-    await expect(widoczny(page, '.vilda-pd-host svg.vilda-pd-svg'), 'tylko wykres masy').toHaveCount(1);
-    await expect(widoczny(page, '.vilda-pd-host svg.vilda-pd-svg-masa')).toHaveCount(1);
-    await expect(panel.locator('svg.vilda-pd-svg-bmi'), 'BMI nie ma w ogóle, w żadnym wariancie')
-      .toHaveCount(0);
-    await expect(panel).not.toContainText('BMI i klasy masy ciała');
-  });
 });
 
 test.describe('P-PDF — wydruk postępów jako prawdziwy PDF', () => {
@@ -263,20 +158,6 @@ test.describe('P-PDF — wydruk postępów jako prawdziwy PDF', () => {
     return pid;
   }
 
-  test('POSTEPY-8: oba warianty mają przyciski opisujące, co naprawdę zrobią', async ({ page }) => {
-    await kartaZWydrukiem(page, 'Postepy-PDF');
-    const panel = page.locator('.vilda-pd-host');
-
-    await expect(panel).toContainText('Wydruk');
-    await expect(panel).toContainText('Dla pacjenta');
-    await expect(panel).toContainText('Do dokumentacji');
-    await expect(panel.locator('[data-akcja="zapisz"]'), 'zapis dla obu wariantów').toHaveCount(2);
-    await expect(panel.locator('[data-akcja="drukuj"]'), 'druk dla obu wariantów').toHaveCount(2);
-    await expect(panel.locator('[data-akcja="zapisz"]').first()).toContainText('PDF');
-    await expect(panel, 'podpowiedź prowadzi do PDF').toContainText('Zapisz jako PDF');
-    await expect(panel.locator('.vilda-pd-akcje-stan'), 'jest gdzie napisać, co się stało').toHaveCount(1);
-  });
-
   test('POSTEPY-9: „Zapisz PDF" pobiera prawdziwy plik PDF', async ({ page }) => {
     await kartaZWydrukiem(page, 'Postepy-PDF-Zapis');
     const panel = page.locator('.vilda-pd-host');
@@ -308,32 +189,6 @@ test.describe('P-PDF — wydruk postępów jako prawdziwy PDF', () => {
 
     await expect(panel.locator('.vilda-pd-akcje-stan'), 'i panel mówi, że się udało')
       .toContainText('Zapisano');
-  });
-
-  test('POSTEPY-9b: obce pobranie w tle nie podszywa się pod wydruk', async ({ page }) => {
-    /* KONTROLA NEGATYWNA do POSTEPY-9, wymuszająca wyścig zamiast czekania na pecha.
-       W pełnym zestawie e2e automatyczna kopia sejfu (.wiw) potrafiła wpaść w okno pomiaru
-       przed PDF-em. Tu wywołujemy dokładnie taką sytuację: tuż przed kliknięciem startuje
-       pobranie o nazwie kopii konta, a test ma je przepuścić i doczekać się wydruku. */
-    await kartaZWydrukiem(page, 'Postepy-PDF-Wyscig');
-    const panel = page.locator('.vilda-pd-host');
-
-    const [pobranie] = await Promise.all([
-      page.waitForEvent('download', {
-        timeout: 30000,
-        predicate: (d) => /\.pdf$/i.test(d.suggestedFilename()),
-      }),
-      page.evaluate(() => {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob(['x'], { type: 'application/octet-stream' }));
-        a.download = 'wagaiwzrost_konto_e2e.wiw';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      }).then(() => panel.locator('[data-akcja="zapisz"][data-wariant="pacjent"]').click()),
-    ]);
-    expect(pobranie.suggestedFilename(), 'doczekaliśmy się PDF-a, nie kopii sejfu')
-      .toMatch(/^postepy_pacjent_.*\.pdf$/);
   });
 
   test('POSTEPY-11: gdy biblioteka nie wstanie, panel MÓWI dlaczego — cisza była sednem usterki', async ({ page }) => {

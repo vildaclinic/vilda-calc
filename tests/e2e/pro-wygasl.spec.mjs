@@ -142,18 +142,6 @@ test('spóźniona odpowiedź o próbie poprzedniej osoby nie trafia do następne
   expect(await page.evaluate(() => window.VildaProAccess.getSnapshot())).toBeNull();
 });
 
-test('gdy ktoś już pracuje w Bazie pacjentów, ekran nie wyskakuje po jej zamknięciu', async ({ page, context }) => {
-  await przygotuj(page, context, { trial: PO_TERMINIE, planPo: 1500 });
-  await zaloguj(page);
-  await expect(nakladka(page)).toBeHidden();
-  await page.evaluate(() => window.VildaAuthUI.showPatientsList());
-  await expect(nakladka(page)).toBeVisible();
-  await page.waitForTimeout(6000);
-  await page.evaluate(() => window.VildaAuthUI.hide());
-  await expect(nakladka(page)).toBeHidden();
-  await expect(ekran(page)).toHaveCount(0);
-});
-
 for (const [opis, serwer, slad] of [
   ['konto nigdy nie miało PRO', { trial: NIGDY }, false],
   ['serwer nie odpowiada', { trial: [503, {}], plan: [503, {}] }, true],

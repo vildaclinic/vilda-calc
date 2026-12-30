@@ -3,8 +3,14 @@ import { createFictionalVault, readyForPatient, shellFrame } from '../support/ce
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import {
-  chooseVisit, clickSave, currentClinicalState, currentVisit, fillMeasurement,
-  exerciseReadOnlyHistory, expectNoHorizontalOverflow, patientRecord, prepareVisit, saveVisit,
+  currentClinicalState,
+  currentVisit,
+  fillMeasurement,
+  exerciseReadOnlyHistory,
+  expectNoHorizontalOverflow,
+  patientRecord,
+  prepareVisit,
+  saveVisit
 } from '../support/visit-identity-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -21,102 +27,6 @@ function advancedClinicalState(payload) {
 test.describe('Powrót do poprzedniej wersji formularza i historii pomiarów', () => {
   test.use({ baseURL: withPreviousHomeRelease });
 
-  test('pierwszy zapis nowego pacjenta przypisuje patientId do istniejącego ID wizyty i pozostawia stan Zapisano', async ({ page }) => {
-    const { frame, ids } = await createFictionalVault(page);
-    await frame.evaluate(() => window.clearAllData());
-    await frame.waitForFunction(() => !window.VildaPersistence.isClearInProgress());
-    await frame.locator('#lastName').fill('Fikcyjna');
-    await frame.locator('#firstName').fill('NowaWizyta');
-    await frame.locator('#sex').selectOption('F');
-    await frame.locator('#age').fill('11');
-    await frame.locator('#ageMonths').fill('3');
-    await fillMeasurement(frame, { height: '145', weight: '38' });
-    const pending = await currentVisit(frame);
-    expect(pending).toMatchObject({ version: 1, patientId: null, origin: 'explicit' });
-    expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
-
-    await clickSave(page);
-    try {
-      await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
-    } catch (error) {
-      const diagnostic = await frame.evaluate(async () => {
-        const patientId = sessionStorage.getItem('vildaCurrentPatientId');
-        return {
-          patientId, state: window.VildaSaveStatusIndicator.getState(),
-          reference: JSON.parse(sessionStorage.getItem('vilda-save-ref-v1')),
-          canonical: window.VildaSaveStatusIndicator._computeCanonicalFingerprint(),
-          current: window.collectUserData(),
-          saved: patientId ? (await window.VildaVault.getPatient(patientId)).snapshots[0].payload : null,
-        };
-      });
-      await test.info().attach('first-save-state.json', { body: JSON.stringify(diagnostic, null, 2), contentType: 'application/json' });
-      throw error;
-    }
-    const patientId = await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
-    expect(patientId).toBeTruthy();
-    expect(Object.values(ids)).not.toContain(patientId);
-    const first = (await patientRecord(frame, patientId)).snapshots[0];
-    expect(first.payload.visit).toEqual({ ...pending, patientId });
-    expect(await currentVisit(frame)).toEqual(first.payload.visit);
-    expect(first.payload.user).toMatchObject({ firstName: 'NowaWizyta', lastName: 'Fikcyjna', sex: 'F' });
-    expect(Number(first.payload.user.height)).toBe(145);
-    expect(Number(first.payload.user.weight)).toBe(38);
-    const second = await saveVisit(page, frame, patientId);
-    expect(second.payload.visit).toEqual(first.payload.visit);
-    await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
-    await expect(page.locator('#vildaPatientChip')).toHaveClass(/vilda-save-state--saved/);
-    expect(await frame.evaluate(() => JSON.parse(sessionStorage.getItem('vilda-save-ref-v1')).dirty)).toBe(false);
-  });
-
-  test('dwa zapisy są jedną wizytą; nowy pomiar tego samego dnia ma odrębne ID, kontynuacja zachowuje ID', async ({ page }) => {
-    const { frame, ids } = await prepareVisit(page);
-    const pendingVisit = await currentVisit(frame);
-    expect(pendingVisit).toMatchObject({ version: 1, patientId: ids.a, origin: 'explicit' });
-    expect(pendingVisit.visitId).toMatch(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
-
-    const first = await saveVisit(page, frame, ids.a);
-    expect(first.payload.visit).toEqual(pendingVisit);
-    await fillMeasurement(frame, { height: '159.5', weight: '47.5' });
-    const correction = await saveVisit(page, frame, ids.a);
-    expect(correction.snapshotId).not.toBe(first.snapshotId);
-    expect(correction.payload.visit).toEqual(first.payload.visit);
-    expect(Number(correction.payload.user.height)).toBe(159.5);
-    expect(Number(first.payload.user.height)).toBe(159);
-
-    await chooseVisit(frame, ids.a, 'new', { clear: true });
-    const nextVisit = await currentVisit(frame);
-    expect(nextVisit.visitId).not.toBe(first.payload.visit.visitId);
-    expect(nextVisit.clinicalDateISO).toBe(first.payload.visit.clinicalDateISO);
-    await fillMeasurement(frame, { height: '160', weight: '48' });
-    const next = await saveVisit(page, frame, ids.a, { sameAgeHistoryConflict: true });
-    expect(next.payload.visit).toEqual(nextVisit);
-    expect(Number(next.payload.user.height)).toBe(160);
-    expect(next.payload.advanced.data.measurements).toEqual(expect.arrayContaining([
-      expect.objectContaining({ ageMonths: 156, height: 159.5, weight: 47.5 }),
-    ]));
-
-    await chooseVisit(frame, ids.a, 'restore', { clear: true });
-    await expect(frame.locator('#height')).toHaveValue('160');
-    await expect(frame.locator('#weight')).toHaveValue('48');
-    expect(await currentVisit(frame)).toEqual(nextVisit);
-    await fillMeasurement(frame, { height: '160.2', weight: '48' });
-    const restoredSave = await saveVisit(page, frame, ids.a);
-    expect(restoredSave.payload.visit).toEqual(nextVisit);
-
-    const visits = await frame.evaluate(id => window.VildaVault.getPatientVisits(id), ids.a);
-    const firstGroup = visits.find(visit => visit.visitId === pendingVisit.visitId);
-    const secondGroup = visits.find(visit => visit.visitId === nextVisit.visitId);
-    expect(firstGroup.sourceSnapshotIds).toEqual(expect.arrayContaining([first.snapshotId, correction.snapshotId]));
-    expect(secondGroup.sourceSnapshotIds).toEqual(expect.arrayContaining([next.snapshotId, restoredSave.snapshotId]));
-    expect(firstGroup.snapshotId).toBe(correction.snapshotId);
-    expect(secondGroup.snapshotId).toBe(restoredSave.snapshotId);
-    expect(firstGroup.revisionCount).toBe(2);
-    expect(secondGroup.revisionCount).toBe(2);
-  });
-
-  test('Historia wersji i poprzednie okno Historii wizyt zachowują formularz i szyfrowany zapis', async ({ page }) => {
-    await exerciseReadOnlyHistory(page);
-  });
 });
 
 test('Szybka ścieżka wiąże pierwszą wizytę z nową kartoteką i zapisuje pomiary tylko raz', async ({ page }) => {

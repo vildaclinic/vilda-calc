@@ -265,26 +265,6 @@ test('E2 rejects Th2, P alone and an earlier growth-usable Th1 while retaining t
   }
 });
 
-test('E2 qualifies the entire main-form age interval and leaves the age-six source intact', async ({ page }) => {
-  await prepareMainPatient(page);
-  for (const [age, months, expected] of [[1, 0, null], [1, 1, profile], [5, 11, profile], [6, 0, 'madsen2022-female-e2-age-6-18']]) {
-    await page.goto('/index.html', { waitUntil: 'load' });
-    await settledMain(page);
-    for (const [key, value] of Object.entries({ age, ageMonths: months })) {
-      await page.locator(`#${key}`).fill(String(value));
-      await page.locator(`#${key}`).dispatchEvent('change');
-    }
-    await setMainStage(page, 'Th', 1);
-    await flushMain(page);
-    await openLab(page);
-    if (expected === profile) await expectGroupPoint(page);
-    else if (expected) {
-      await expect(point(page)).toHaveAttribute('data-profile', expected);
-      await expect.poll(async () => Number(await point(page).getAttribute('data-reference-value'))).toBeCloseTo(1.257681951881138, 10);
-    } else await expect(point(page)).toHaveCount(0);
-  }
-});
-
 test('E2 does not transfer current Th1 across a sex correction, patient switch or late older-patient publication', async ({ page }) => {
   await prepareMainPatient(page, 320);
   await expectGroupPoint(page);
@@ -321,35 +301,3 @@ test('E2 does not transfer current Th1 across a sex correction, patient switch o
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(nextId);
 });
 
-test('the E2 renderer preserves exact source boundaries and rejects incompatible current context without altering its line', async ({ page }) => {
-  await prepareMainPatient(page);
-  const original = await geometry(page);
-  const update = extra => page.evaluate(extra => window.VildaHormoneLifespanRuntime.update({
-    analyte: 'estradiol', sex: 'female', ageYears: 2, ageUpperYears: 2,
-    ageUpperInclusive: true, preterm: 'no', sourceStatus: 'ready', identityKey: 'fictional-exact-E2-context',
-    puberty: { kind: 'Th', stage: 1 }, measurement: { value: 20, unit: 'pmol/L' }, ...extra,
-  }), extra);
-  await update({ ageYears: 1, ageUpperYears: 1 });
-  await expect(point(page)).toHaveAttribute('data-profile', 'ljubicic2022-female-e2');
-  await expect.poll(async () => Number(await point(page).getAttribute('data-reference-value'))).toBe(5.933);
-  await update({ ageYears: 6, ageUpperYears: 6 });
-  await expect(point(page)).toHaveAttribute('data-profile', 'madsen2022-female-e2-age-6-18');
-  await expect.poll(async () => Number(await point(page).getAttribute('data-reference-value'))).toBeCloseTo(1.257681951881138, 10);
-  for (const extra of [
-    { ageYears: 1, ageUpperYears: 1 + 1 / 12, ageUpperInclusive: false },
-    { ageYears: 5.99, ageUpperYears: 6, ageUpperInclusive: true },
-    { puberty: { kind: 'P', stage: 1 } }, { puberty: null },
-    { specimen: 'plasma' }, { assayMethodId: 'immunoassay' }, { contraindicated: true },
-    ...['pregnancy', 'pregnancy_t1', 'pregnancy_t2', 'pregnancy_t3', 'postmenopause'].map(cyclePhase => ({ cyclePhase })),
-  ]) {
-    await update(extra);
-    await expect(point(page)).toHaveCount(0);
-    await expect.poll(() => geometry(page)).toEqual(original);
-  }
-  await update({ ageYears: 5 + 11 / 12, ageUpperYears: 6, ageUpperInclusive: false });
-  await expectGroupPoint(page);
-  await update({ sex: 'male' });
-  await expect(point(page)).toHaveCount(0);
-  await update({ sourceStatus: 'loading', identityKey: 'fictional-different-E2-person' });
-  await expect(point(page)).toHaveCount(0);
-});

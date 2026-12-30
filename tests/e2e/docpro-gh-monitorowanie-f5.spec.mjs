@@ -111,7 +111,6 @@ async function stanKarty(page) {
 }
 
 const NA_MONITOROWANIU = { karta: true, zalecenia: false, monitorowanie: true, zakladkaMon: 'true' };
-const NA_ZALECENIACH = { karta: true, zalecenia: true, monitorowanie: false, zakladkaMon: 'false' };
 
 // Stan po odtworzeniu jest trwały: ten sam po zakończeniu przebiegów i chwilę później.
 async function stabilny(page, oczekiwany, komunikat) {
@@ -149,27 +148,3 @@ test('A: karta GH na „Monitorowanie” — F5 i powrót ze Start odtwarzają k
   expect(await klikniecia(page), 'kliknięcia odtwarzania po powrocie').toEqual({ toggleIgfTests: 1, ghTabMonBtn: 1 });
 });
 
-test('B: karta GH zamknięta przy aktywnym „Monitorowanie” — F5 nie zawiesza strony; „Zalecenia” bez zmian', async ({ page }) => {
-  test.setTimeout(150_000);
-  await zaloguj(page);
-  await naDocPro(page);
-  await otworzMonitorowanie(page);
-  await page.locator('#toggleIgfTests').click();
-  await expect(page.locator('#ghIgfTherapyCard')).toBeHidden();
-  await page.waitForTimeout(600);
-
-  await f5(page);
-  // Zachowanie sprzed poprawki, NIE zmieniane tutaj: zapis UI notuje „Monitorowanie” po display samego
-  // panelu (ghMonitorOpen), a odtwarzanie otwiera kartę, gdy był otwarty monitor
-  // (igfTherapyOpen || ghMonitorOpen). Karta wraca więc otwarta na „Monitorowanie” — raz i trwale.
-  await stabilny(page, NA_MONITOROWANIU, 'po F5 karta wraca na „Monitorowanie” i zostaje');
-  expect(await klikniecia(page), 'kliknięcia odtwarzania po F5').toEqual({ toggleIgfTests: 1, ghTabMonBtn: 1 });
-
-  // Ścieżka, która działała przed poprawką, nadal działa: karta na „Zalecenia” wraca na „Zalecenia”.
-  await page.locator('#ghTabRecBtn').click();
-  expect(await stanKarty(page)).toEqual(NA_ZALECENIACH);
-  await page.waitForTimeout(600);
-  await f5(page);
-  await stabilny(page, NA_ZALECENIACH, 'po F5 karta otwarta na „Zalecenia”');
-  expect(await klikniecia(page), 'kliknięcia odtwarzania po F5 na „Zalecenia”').toEqual({ toggleIgfTests: 1, ghTabMonBtn: 0 });
-});

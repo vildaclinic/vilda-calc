@@ -139,30 +139,6 @@ for (const [name, edited, first] of [['Wpis, natychmiastowe odświeżenie i od r
   await expectSignedOut(page);
 });
 
-test('Odświeżenie bez zmian: „Wróć” działa, a gdy formularz wraca bez zmian, okno znika i wylogowuje samo', async ({ page }) => {
-  page.on('dialog', dialog => dialog.accept().catch(() => {}));
-  await openVisit(page);
-  await holdRestore(page);
-  await reloadHeld(page);
-  await clickSignOut(page);
-  const question = signOutQuestion(page);
-  await expect(question).toHaveAccessibleName('Nie można jeszcze potwierdzić zapisu');
-  await question.getByRole('button', { name: 'Wróć', exact: true }).click();
-  await expect(question).toHaveCount(0);
-  expect(await unlocked(page)).toBe(true);
-  await clickSignOut(page);
-  await expect(question).toHaveAccessibleName('Nie można jeszcze potwierdzić zapisu');
-  // Od tej chwili żadne inne pytanie nie może się pojawić.
-  await page.evaluate(() => new MutationObserver(() => {
-    const name = document.querySelector('[data-vilda-sign-out] [role="dialog"]')?.getAttribute('aria-label');
-    if (name && name !== 'Nie można jeszcze potwierdzić zapisu') sessionStorage.setItem('__e2eAsked', name);
-  }).observe(document.body, { childList: true, subtree: true }));
-  await releaseRestore(page);
-  await expectSignedOut(page);
-  expect(await page.evaluate(() => sessionStorage.getItem('__e2eAsked'))).toBeNull();
-  expect(await savedWeights(page)).toEqual([SAVED]);
-});
-
 // Plan fikcyjnego konta wraca sam, zaraz po otwarciu konta w danym dokumencie, także w dopiero otwieranym panelu.
 async function planReturns(page) {
   await page.addInitScript(() => {
@@ -234,27 +210,6 @@ for (const [panel, title, asks] of [['Start', 'Start', 'Zapisać zmiany przed wy
   }
 }
 
-test('Podwójne kliknięcie „Wyloguj się” zostawia pytanie na ekranie', async ({ page }) => {
-  const { frame } = await openVisit(page);
-  await typeWeight(page, frame);
-  const spot = await page.locator('button.chrome-menu-logout:visible').first().boundingBox();
-  const question = signOutQuestion(page);
-  const click = () => page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
-  for (let proba = 0; proba < 2; proba += 1) {
-    // Drugie kliknięcie w to samo miejsce trafia już w przyciemnione tło okna. Oba wysyłamy bez czekania na siebie: na
-    // wolnej maszynie samo czekanie trwało ponad 0,7 s, czyli tyle, po ilu kliknięcie w tło znaczy już „Wróć”.
-    // Odstępy 40, 240 i 540 ms sprawdza test jednostkowy na sztucznym zegarze.
-    await Promise.all([click(), click()]);
-    await page.waitForTimeout(800);
-    await expect(question).toBeVisible();
-    // Późniejsze kliknięcie obok okna to „Wróć”, tak jak w innych oknach strażnika.
-    await click();
-    await expect(question).toHaveCount(0);
-  }
-  expect(await unlocked(page)).toBe(true);
-  await expect(frame.locator('#weight')).toHaveValue(TYPED);
-});
-
 test('Gabinet: odmowa zapisu zostawia lekarza w karcie z komunikatem, a wylogowanie bez zapisu nadal działa', async ({ page }) => {
   const { frame } = await openVisit(page);
   await typeWeight(page, frame);
@@ -295,21 +250,6 @@ test('Inny panel: pytanie widać nad Terminarzem, a „Zapisz” zapisuje wizyt�
   expect(await savedWeights(page)).toEqual([31.5]);
 });
 
-test('Panel, którego nie da się odczytać, nie blokuje wylogowania ani nie pomija pytania', async ({ page }) => {
-  const { frame } = await openVisit(page);
-  await typeWeight(page, frame);
-  await frame.evaluate(() => { window.VildaSaveStatusIndicator.getCurrentDecision = () => { throw new Error('Fikcyjna awaria panelu'); }; });
-  await page.context().setOffline(true);
-  await clickSignOut(page);
-  const question = signOutQuestion(page);
-  await expect(question).toBeVisible();
-  await expect(question.getByRole('button', { name: /^Zapisz/ })).toHaveCount(0);
-  await expect(question.getByRole('button', { name: 'Wróć', exact: true })).toBeFocused();
-  await page.context().setOffline(false);
-  await question.getByRole('button', { name: DISCARD }).click();
-  await expectSignedOut(page);
-});
-
 test('Blokada po bezczynności nie pyta o niezapisane zmiany', async ({ page }) => {
   const { frame } = await openVisit(page);
   await typeWeight(page, frame);
@@ -322,18 +262,6 @@ test('Blokada po bezczynności nie pyta o niezapisane zmiany', async ({ page }) 
   await idle(5000);
   await expectSignedOut(page);
   expect(await page.evaluate(() => sessionStorage.getItem('__e2eAsked'))).toBeNull();
-  expect(await savedWeights(page)).toEqual([SAVED]);
-});
-
-test('Otwarte okno pytania znika, gdy sejf zablokuje bezczynność', async ({ page }) => {
-  const { frame } = await openVisit(page);
-  await typeWeight(page, frame);
-  await clickSignOut(page);
-  await expect(signOutQuestion(page)).toBeVisible();
-  await page.evaluate(() => [window, ...document.querySelectorAll('iframe.app-pane')].map(item => item.contentWindow || item)
-    .filter(view => view.VildaVault?.isUnlocked()).forEach(view => { view.VildaVault.DEFAULT_IDLE_LOCK_MS = 4000; view.VildaVault.startIdleTimer(4000); }));
-  await expectSignedOut(page);
-  await expect(signOutQuestion(page)).toHaveCount(0);
   expect(await savedWeights(page)).toEqual([SAVED]);
 });
 

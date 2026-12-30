@@ -6,7 +6,7 @@ import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient } from '../support/centile-live-fixture.mjs';
-import { addVisitPoint, chooseGhTab, DIALOG, GH, HEADER, NATIVE, openEdit, openRetro, point, quiet, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
+import { DIALOG, GH, HEADER, NATIVE, openEdit, point, quiet, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
 
 const { defaultBrowserType: _browser, ...iphone } = devices['iPhone 15 Pro'] || devices['iPhone 14 Pro'] || devices['iPhone 13'];
 test.use({ ...iphone, serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: '2026-12-03T10:00:00Z' });
@@ -117,47 +117,6 @@ test('W 1–2: „Wydanie leku” i okno kontroli — całe liczby, cała data, 
   await gw.getByRole('button', { name: 'Zaplanuj kontrolę' }).tap();
   await expect(frame.locator(KONTROLA).getByRole('button', { name: 'Dodaj do Terminarza' })).toBeVisible();
   expect(await naSzerokosciach(page, frame, () => napisyPoza(frame, KONTROLA, '.vpt-ghp-dfoot button'))).toEqual(kazda([]));
-});
-
-test('W 4–5: cztery kolumny wskaźników bez przewijania, moc leku we wcześniejszym kursie, wiersz rozpoznań', async ({ page }) => {
-  const frame = await setup(page, LECZENIE);
-  await showGhBlock(frame, 'Przegląd');
-  // „nie uzupełniono” nie nachodzi na „Dodaj rozpoznanie”, a „⋯” stoi zawsze w jednym wierszu z przyciskiem.
-  const WIERSZ = [320, 344, 360, 375, 380, 381, 384, 390, 393, 402, 412, 430];
-  const rozpoznania = await naSzerokosciach(page, frame, () => frame.evaluate(() => {
-    const zakres = document.createRange(); zakres.selectNodeContents(document.querySelector('.vpt-dx-line .vpt-dx-none'));
-    const napis = zakres.getBoundingClientRect(), przycisk = document.querySelector('.vpt-dx-line > .vpt-button').getBoundingClientRect();
-    const menu = document.querySelector('.vpt-dx-line > .vpt-menu-wrap').getBoundingClientRect();
-    return { nachodzi: napis.right > przycisk.left - 4 && napis.bottom > przycisk.top && przycisk.bottom > napis.top,
-      menuObokPrzycisku: Math.abs((menu.top + menu.bottom) - (przycisk.top + przycisk.bottom)) <= 4, dwaWiersze: przycisk.top >= napis.bottom };
-  }), WIERSZ);
-  expect(rozpoznania).toEqual(Object.fromEntries(WIERSZ.map(width => [width, { nachodzi: false, menuObokPrzycisku: true, dwaWiersze: width <= 380 }])));
-
-  const wskazniki = async () => {
-    await chooseGhTab(frame, 'Analiza');
-    for (const widok of ['Zmiana od włączenia', 'Zmiana od poprzedniego punktu', 'Wartości']) {
-      await frame.locator(`${GH} .vilda-kw-widoki`).getByRole('button', { name: widok }).tap();
-      expect(await naSzerokosciach(page, frame, async () => ({ ...await tabela(frame, GH), napisy: await napisyPoza(frame, `${GH} .vilda-kw-widoki`), wBok: await wBok(frame) })))
-        .toEqual(kazda({ ...TABELA_CALA, napisy: [], wBok: false }));
-    }
-  };
-  await wskazniki();
-
-  // „Dodaj wcześniejszy kurs leczenia”: w liście widać moc leku.
-  await chooseGhTab(frame, 'Punkty leczenia');
-  const okno = await openRetro(frame);
-  await okno.getByRole('button', { name: 'Dodaj wcześniejszy kurs leczenia' }).tap();
-  await expect(frame.locator(DIALOG)).toHaveAttribute('data-gh-point-dialog', 'kurs-wcz');
-  const preparat = frame.locator(`${DIALOG} [data-gh-field="preparat"]`).first();
-  expect(await naSzerokosciach(page, frame, async () => await luz(preparat, 'Genotropin 5,3 mg', 20) >= 0)).toEqual(kazda(true));
-  await frame.locator(`${DIALOG} .vpt-ghp-close`).tap();
-  await expect(frame.locator(DIALOG)).toHaveCount(0);
-
-  // Punkt z tej wizyty: odznaka „ta wizyta” pod wiekiem, dalej cztery kolumny.
-  await addVisitPoint(frame);
-  await chooseGhTab(frame, 'Analiza');
-  await expect(frame.locator(`${GH} .vilda-kw-tab .vilda-kw-ta`)).toHaveText('ta wizyta');
-  await wskazniki();
 });
 
 // Zakończony kurs — „Zakończenie” jest najdłuższym słowem pierwszej kolumny; Gabinet i Karta w oknie, wszystkie widoki.

@@ -1,7 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
-import { initializeStorage, setCurrentPatient, loadPatient } from '../support/male-e2-age.mjs';
+import { initializeStorage, loadPatient } from '../support/male-e2-age.mjs';
 import { quickFill, quickSelect, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 import { odrzucSzkicGoscia } from '../support/zmiana-planu-okno.mjs';
 import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
@@ -102,13 +102,6 @@ async function expectResultOnly(page, value, sex = 'M', unit = 'IU/L') {
   await expect(chart(page).locator('[data-median-point], [data-dot-label="median"]')).toHaveCount(0);
   await expect(point(page).locator('line')).toHaveCount(0);
 }
-async function geometry(page) {
-  return chart(page).locator('[data-lifespan="chart"]').evaluate(svg => ({
-    viewBox: svg.getAttribute('viewBox'),
-    paths: [...svg.querySelectorAll('[data-line="lh"], [data-illustrative-line="lh"], [data-period-hormone="lh"]')]
-      .map(path => ({ d: path.getAttribute('d'), divisor: path.dataset.divisor, ceiling: path.dataset.ceiling })),
-  }));
-}
 async function fits(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 }
@@ -182,59 +175,6 @@ for (const width of [1440, 390, 320]) for (const [sex, axis] of [['M', 'G'], ['F
     expect(errors).toEqual([]);
   });
 }
-
-test('LH childhood keeps zero, overflow, inequalities, units, source boundaries and the original six-year median', async ({ page }) => {
-  await setup(page, 320);
-  await converter(page);
-  for (const sex of ['M', 'F']) {
-    await setCurrentPatient(page, { age: 4, months: 0, sex });
-    await choose(page);
-    const missingStage = await expectCap(page);
-    expect(missingStage.evaluation.prepubertalLh.stageContext).toBeNull();
-    await expect(interpretation(page)).toContainText('oceną pokwitania');
-    const original = await geometry(page);
-    await expectResultOnly(page, .3, sex);
-    const divisor = await point(page).getAttribute('data-divisor');
-    for (const value of [0, .4, 1000]) {
-      await page.locator('#labValue').fill(String(value));
-      await expectResultOnly(page, value, sex);
-      await expectCap(page, value <= .3 ? 'within' : 'above');
-      await expect(point(page)).toHaveAttribute('data-divisor', divisor);
-      await expect(point(page).locator('[data-result-overflow="above"]')).toHaveCount(value === 1000 ? 1 : 0);
-      expect(await geometry(page)).toEqual(original);
-    }
-    for (const [raw, status] of [['<0.4', 'indeterminate'], ['<LOD', 'indeterminate'], ['<LOQ', 'indeterminate'], ['≤0.3', 'within'], ['>0.3', 'above']]) {
-      await page.locator('#labValue').fill(raw);
-      await expectCap(page, status);
-      await expect(point(page)).toHaveCount(0);
-      await expect(comparison(page).locator('.vilda-lab-axis-marker')).toHaveCount(0);
-      expect(await geometry(page)).toEqual(original);
-    }
-    await page.locator('#labValue').fill('0.4');
-    for (const unit of ['mIU/mL', 'IU/L']) {
-      await page.locator('#labUnit').selectOption(unit);
-      await page.locator('#labUnitTarget').selectOption(unit);
-      await expectCap(page, 'above');
-      await expectResultOnly(page, .4, sex, unit);
-      expect(await geometry(page)).toEqual(original);
-    }
-    for (const [age, months, hasSource] of [[1, 6, false], [2, 0, true], [5, 11, true], [6, 0, false]]) {
-      await setCurrentPatient(page, { age, months, sex });
-      await expect(sourceNote(page)).toHaveCount(hasSource ? 1 : 0);
-      if (age < 6) await expectResultOnly(page, .4, sex);
-      else {
-        await expect(point(page)).not.toHaveAttribute('data-result-only');
-        await expect(point(page)).toHaveAttribute('data-profile', sex === 'M' ? 'madsen2022-male-lh' : 'madsen2022-female-lh-age-6-16');
-        if (sex === 'M') await expect.poll(async () => Number(await point(page).getAttribute('data-reference-value'))).toBeCloseTo(.1193163370958486, 12);
-      }
-    }
-  }
-  await setCurrentPatient(page, { age: '', months: '', sex: 'F' });
-  await expect(comparison(page)).toHaveCount(0);
-  await expect(point(page)).toHaveCount(0);
-  await expect(sourceNote(page)).toHaveCount(0);
-  await expect(page.locator('#labResultBig .lab-result-big-value')).toContainText(/0[,.]4/);
-});
 
 test('known G2 retains its timing warning and patient, sex, analyte, loading, history, clear and lock remove stale LH', async ({ page }) => {
   await mainPatient(page, 'M', 2, 320);

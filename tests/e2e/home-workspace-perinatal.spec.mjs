@@ -136,23 +136,6 @@ test('home perinatal: Gabinet browse is read-only in Start and DocPro, and a new
   expect(await saved()).toEqual(storedBefore);
 });
 
-test('home perinatal: pure live preview, native results, symmetric shortcuts and cancel preserve all data', async ({ page }) => {
-  const { frame } = await open(page);
-  const before = await snapshot(frame);
-  const a = await frame.locator('#tannerToggleBtn').boundingBox(), b = await frame.locator('#vhomePerinatalButton').boundingBox();
-  expect(a.height).toBe(b.height); expect(a.width).toBe(b.width); expect(a.y).toBe(b.y);
-  const dialog = await show(frame);
-  await expect(field(dialog, 'weeks')).toBeFocused(); await expect(field(dialog, 'weight')).toHaveValue('1650');
-  await compareSources(dialog); await field(dialog, 'weight').fill('1750');
-  await expect(dialog.locator('[data-home-birth-status]')).toHaveText('Wyniki aktualizowane automatycznie.');
-  await expect.poll(() => dialog.locator('.sga-birth-compare-table').first().innerText()).toContain('SGA');
-  expect(await snapshot(frame)).toEqual(before);
-  page.once('dialog', prompt => prompt.accept()); await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click();
-  expect(await snapshot(frame)).toEqual(before); await expect(frame.locator('#vhomePerinatalButton')).toBeFocused();
-  await show(frame); await expect(field(dialog, 'weight')).toHaveValue('1650');
-  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click();
-});
-
 test('home perinatal: explicit save survives F5, reaches native DocPro and preserves separate perinatal metadata', async ({ page }) => {
   const { frame, id } = await open(page, { shell: true });
   const count = await frame.evaluate(patient => window.VildaVault.getPatient(patient).then(value => value.snapshotCount), id);

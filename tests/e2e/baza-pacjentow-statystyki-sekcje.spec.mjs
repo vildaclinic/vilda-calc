@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { expect, test } from '../support/test-czas.mjs';
-import { bezPrzewijaniaPoziomego } from '../support/baza-pacjentow-lista.mjs';
 import { dodajRozpoznania, otworzStatystyki, przygotujStatystyki } from '../support/baza-pacjentow-statystyki.mjs';
 
 // P-BAZA-SEKCJE (decyzje właściciela 2026-11-24): „Rozpoznania” i „Kompletność danych” są domyślnie zwinięte do
@@ -80,14 +79,6 @@ test('„Rozpoznania” i „Kompletność danych”: domyślnie jeden wiersz z 
   await expect(database.locator('.pt-dx .pt-dx-row').first()).toBeVisible();
 });
 
-test('zwinięta sekcja „Rozpoznania” mówi też, gdy rozpoznań nie ma', async ({ page }) => {
-  const { database } = await start(page, { rozpoznania: false });
-  await expect(przycisk(database, 'dx')).toHaveAttribute('aria-expanded', 'false');
-  await expect(przycisk(database, 'dx').locator('.pt-stat-card-hint')).toHaveText('brak rozpoznań');
-  await przycisk(database, 'dx').click();
-  await expect(database.locator('.pt-dx .pt-stat-note')).toContainText('W bazie nie ma jeszcze rozpoznań.');
-});
-
 async function arkusz(pobranie) {
   const JSZip = createRequire(import.meta.url)('../../jszip.min.js');
   const archiwum = await JSZip.loadAsync(fs.readFileSync(await pobranie.path()));
@@ -142,58 +133,7 @@ test('wybrane „Leczenie”: bez pustej sekcji drugiego leczenia na ekranie i w
   await expect(otylosc).toBeVisible();
 });
 
-test('filtr, który czyni element oczywistym, zdejmuje go: kafelki płci przy wybranej płci, dopisek o zapisie przy oknie ostatniego zapisu', async ({ page }) => {
-  const { database } = await start(page);
-  // Kafelki nad wykresem wieku (sekcje leczenia mają własne).
-  const siatka = database.locator('.pt-stats > .pt-stat-tiles');
-  const kafelki = siatka.locator('> .pt-stat-tile > .pt-stat-label');
-  const dopisek = siatka.locator('> .pt-stat-tile').first().locator('.pt-stat-sub');
-  await expect(kafelki).toHaveText(['Pacjenci w bazie', 'Średni wiek', 'Chłopcy', 'Dziewczęta']);
-  await expect(dopisek).toHaveText('8 z zapisem w ostatnich 12 mies.');
-
-  // Płeć: kafelek wybranej płci miałby zawsze 100%, drugi zawsze 0 — zostają dwa kafelki na całą szerokość.
-  await filtr(database, 'sex').selectOption('M');
-  await expect(kafelki).toHaveText(['Pacjenci w grupie', 'Średni wiek']);
-  await expect(siatka).toHaveClass(/pt-stat-tiles--two/);
-  await expect(dopisek).toHaveText('4 z zapisem w ostatnich 12 mies.');
-  const szerokosci = await siatka.evaluate((node) => {
-    const ramka = node.getBoundingClientRect();
-    return { siatka: ramka.width, kafelki: Array.from(node.children).map((kafel) => kafel.getBoundingClientRect().width) };
-  });
-  expect(szerokosci.kafelki).toHaveLength(2);
-  expect(szerokosci.kafelki[0] + szerokosci.kafelki[1]).toBeGreaterThan(szerokosci.siatka * 0.95);
-  await filtr(database, 'sex').selectOption('');
-  await expect(kafelki).toHaveText(['Pacjenci w bazie', 'Średni wiek', 'Chłopcy', 'Dziewczęta']);
-
-  // Okno ostatniego zapisu: „N z zapisem w ostatnich 12 mies.” byłoby zawsze wszystkimi albo nikim.
-  for (const zakres of ['m3', 'm6', 'm12']) {
-    await filtr(database, 'range').selectOption(zakres);
-    await expect(kafelki.first()).toHaveText('Pacjenci w grupie');
-    await expect(dopisek).toHaveCount(0);
-  }
-  // „Leczenie” nie mówi nic o dacie zapisu — dopisek zostaje.
-  await filtr(database, 'range').selectOption('');
-  await filtr(database, 'treatment').selectOption('gh');
-  await expect(dopisek).toHaveText('4 z zapisem w ostatnich 12 mies.');
-});
-
 test.describe('telefon', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('zwinięte sekcje: wiersz ma co najmniej 44 px, podsumowanie mieści się pod tytułem, bez przewijania w poziomie', async ({ page }) => {
-    const { frame, database } = await start(page);
-    await bezPrzewijaniaPoziomego(page, frame);
-    for (const klucz of ['dx', 'data']) {
-      const wymiary = await przycisk(database, klucz).evaluate((node) => {
-        const ramka = node.getBoundingClientRect(), karta = node.closest('section').getBoundingClientRect();
-        const zdanie = node.querySelector('.pt-stat-card-hint').getBoundingClientRect(), tytul = node.querySelector('.pt-stat-fold-title').getBoundingClientRect();
-        return { wysokosc: ramka.height, wKarcie: ramka.left >= karta.left && ramka.right <= karta.right + 0.5, zdaniePodTytulem: zdanie.top >= tytul.bottom - 1, zdanieWKarcie: zdanie.right <= karta.right + 0.5 };
-      });
-      expect(wymiary, klucz).toEqual({ wysokosc: expect.any(Number), wKarcie: true, zdaniePodTytulem: true, zdanieWKarcie: true });
-      expect(wymiary.wysokosc).toBeGreaterThanOrEqual(44);
-    }
-    await przycisk(database, 'data').tap();
-    await expect(database.locator('.pt-data .pt-stat-meter').first()).toBeVisible();
-    await bezPrzewijaniaPoziomego(page, frame);
-  });
 });

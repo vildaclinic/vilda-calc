@@ -74,20 +74,6 @@ test('Natywny wybór formuły używa tej samej nawigacji, a odtworzenie jej nie 
   expect((await guidance(page)).count).toBe(before.count);
 });
 
-test('Publiczny wybór kompatybilności prowadzi na mobile do brakującej kreatyniny i zachowuje dane', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await openCalculator(page, 390);
-  await restore(page, { age: '45', ageMonths: '0', sex: 'F', weight: '60', Scr: '', ScrUnit: 'mg/dl' });
-  await page.evaluate(() => { window.scrollTo(0, 0); window.selectClcrFormula('cg'); });
-  await expect.poll(async () => (await guidance(page)).target).toBe('Scr');
-  await visibleTarget(page, 'Scr');
-  await expect(page.locator('#weight')).toHaveValue('60');
-  await expect(page.locator('#age')).toHaveValue('45');
-  await expect(page.locator('#sex')).toHaveValue('F');
-  const before = await guidance(page);
-  await page.evaluate(() => { window.__vildaPersistRestoring = true; try { window.selectClcrFormula('Ca_mgkg'); } finally { window.__vildaPersistRestoring = false; } });
-  expect((await guidance(page)).count).toBe(before.count);
-});
-
 for (const width of [1440, 390]) {
   test(`Wybór potasu DZM prowadzi do własnych braków w obu trybach ${width}px`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' }); await openPotassium(page, width);

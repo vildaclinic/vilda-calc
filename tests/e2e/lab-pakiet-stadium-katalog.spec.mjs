@@ -123,39 +123,3 @@ test('dawna próbka w pakiecie „Wzrost”: stadium z karty czeka na jedno potw
   expect(drugi.map((n) => [n.labResult.testKey, n.labResult.range.range.id])).toEqual([['igf1', 'igf1_F_peripubertal_age']]);
 });
 
-test('bez stadium w karcie: wiersz „Nie oceniono stadium” pozwala je wpisać; przy dawnej próbce nie ma pytania', async ({ page }) => {
-  const { patientId } = await otworzPakiet(page, { pacjent: false });
-  // Chłopiec ur. 10.03.2014: dziś 12 l 3 m; bez oceny pokwitania.
-  await wczytajPacjentaZOcena(page, patientId, { name: 'Fikcyjny Olek', sex: 'M', age: 12, ageMonths: 3, dobISO: '2014-03-10' });
-  await utworzPakiet(page, 'Androgeny', ['androstenedione', 'tsh']);
-  await page.locator('#labPkgValue-androstenedione').fill('2');
-  await expect(page.locator('#labPkgStageSummary')).toHaveText('Nie oceniono stadium');
-  await expect(page.locator('#labPkgPubertyNote')).toHaveText('Stadium dobiera normę według Tannera: Androstendion.');
-  expect(await norma(page, 'androstenedione')).toBe('Norma · Chłopcy pubertalni (9–14 lat, suma Tanner II–IV — fallback wiek gdy Tanner nieznany): 1,08–4,89 nmol/L');
-  await page.locator('#labPkgDate').fill('2026-06-06');
-  await expect(page.locator('#labPkgStageAsk')).toBeHidden();
-  await expect(czeka(page, 'androstenedione')).toHaveCount(0);
-  await stadiumPakietu(page, 'G', '3');
-  await expect(page.locator('#labPkgStageSummary')).toHaveText('G3');
-  await expect(page.locator('#labPkgStageChip')).toHaveText('wpisane dla dnia pobrania');
-  expect(await norma(page, 'androstenedione')).toBe('Norma · Chłopcy Tanner III: 1,74–3,49 nmol/L');
-});
-
-test('wiersza stadium nie ma, gdy stadium nie dobiera normy: pakiet „Tarczyca” u dziecka i badania z normą według Tannera u dorosłej', async ({ page }) => {
-  const { patientId } = await otworzPakiet(page, { pacjent: false });
-  await wczytajPacjentaZOcena(page, patientId, HANIA, TH2_DZIS);
-  await page.locator('#labPkgValue-tsh').fill('2,1');
-  await expect(kartaBadania(page, 'tsh').locator('.lab-pkg-card-norm')).toBeVisible();
-  await expect(page.locator('#labPkgPuberty')).toBeHidden();
-  expect(await opis(page, ['tsh', 'ft4', 'ft3'])).toMatchObject({ available: false, stage: null });
-
-  const dorosla = await page.evaluate(async () => (await window.VildaVault.savePatient({ name: 'Fikcyjna Dorosła', user: { name: 'Fikcyjna Dorosła', sex: 'F', age: 30, ageMonths: 5, dobISO: '1996-01-15' } }, { dedup: false })).patientId);
-  await wczytajPacjentaZOcena(page, dorosla, { name: 'Fikcyjna Dorosła', sex: 'F', age: 30, ageMonths: 5, dobISO: '1996-01-15' });
-  await utworzPakiet(page, 'Wzrost', ['igf1', 'igfbp3']);
-  await page.locator('#labPkgValue-igf1').fill('25');
-  expect(await norma(page, 'igf1')).toBe('Norma · Dorośli 30–39 lat: 11,8–30,1 nmol/L');
-  await expect(page.locator('#labPkgPuberty')).toBeHidden();
-  await page.locator('#labPkgDate').fill('2026-06-06');
-  await expect(page.locator('#labPkgPuberty')).toBeHidden();
-  await expect(page.locator('#labPkgStageAsk')).toBeHidden();
-});

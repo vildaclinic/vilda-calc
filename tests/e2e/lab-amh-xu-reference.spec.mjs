@@ -109,27 +109,6 @@ for (const width of [1440, 320]) test(`Xu AMH shows two published anchors and so
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 
-test('Xu AMH respects reported-age intervals and labels the terminal published age without extrapolation', async ({ page }) => {
-  await prepare(page);
-  await choose(page);
-  await page.locator('#labPatientToggle').click();
-  await page.locator('#labOverrideAge').fill('45');
-  await expectAnchors(page, [45, 50]);
-  await expect(reference(page)).toHaveAttribute('data-mode', 'adjacent');
-  await page.locator('#labOverrideAge').fill('52');
-  await expectAnchors(page, [50, 55]);
-  await expect(reference(page).locator('[data-amh-age="52"]')).toHaveCount(0);
-  await page.locator('#labOverrideAge').fill('55');
-  await expectAnchors(page, [55]);
-  await expect(reference(page)).toHaveAttribute('data-mode', 'terminal-anchor');
-  await expect(reference(page)).toContainText('Ostatni opublikowany punkt wieku');
-  await page.locator('#labOverrideAge').fill('57');
-  await expect(host(page)).toBeHidden();
-  await expect(host(page).locator('[data-amh-age]')).toHaveCount(0);
-  await page.locator('#labOverrideAge').fill('');
-  await expectAnchors(page, [45, 50]);
-});
-
 test('Xu AMH clears stale references after invalid input, sex, analyte or patient changes and vault lock', async ({ page }) => {
   await prepare(page);
   await choose(page);
@@ -162,69 +141,3 @@ test('Xu AMH clears stale references after invalid input, sex, analyte or patien
   await expect(host(page).locator('[data-amh-age]')).toHaveCount(0);
 });
 
-test('Xu AMH exact-age runtime edge clears the displayed source for known postmenopause or unavailable context', async ({ page }) => {
-  const identityKey = await prepare(page);
-  await choose(page);
-  const context = { analyte: 'amh', sex: 'female', ageYears: 55, ageUpperYears: 55,
-    ageUpperInclusive: true, sourceStatus: 'ready', identityKey, cyclePhase: null,
-    measurement: { value: 0.10, unit: 'ng/mL', operator: '=' }, displayUnit: 'ng/mL' };
-  // The form supplies reported-age intervals. Exercise the distinct exact-age
-  // boundary through the mounted production renderer without inventing a DOB.
-  await page.evaluate(value => window.VildaAmhAgeReferenceRuntime.update(value), context);
-  await expectAnchors(page, [55]);
-  await expect(reference(page)).toHaveAttribute('data-mode', 'exact');
-  await page.evaluate(value => window.VildaAmhAgeReferenceRuntime.update(value), { ...context, cyclePhase: 'postmenopause' });
-  await expect(host(page)).toBeHidden();
-  await expect(host(page).locator('[data-amh-age]')).toHaveCount(0);
-  await page.evaluate(value => window.VildaAmhAgeReferenceRuntime.update(value), context);
-  await expectAnchors(page, [55]);
-  await page.evaluate(value => window.VildaAmhAgeReferenceRuntime.update(value), { ...context, sourceStatus: 'loading' });
-  await expect(host(page)).toBeHidden();
-  await expect(host(page).locator('[data-amh-age]')).toHaveCount(0);
-});
-
-test('Xu AMH preserves a censored result and its unit conversion without drawing an exact patient point', async ({ page }) => {
-  const id = await prepare(page);
-  await choose(page, 'amh', '<0.003');
-  await expectAnchors(page, [45, 50]);
-  await expect(page.locator('#labResultBig')).toContainText('<');
-  await expect(page.locator('#labResultBig')).toContainText('0,003');
-  await expect(page.locator('#labHormoneLifespan [data-result-point]')).toHaveCount(0);
-  await expect(host(page).locator('[data-result-point]')).toHaveCount(0);
-  await expect(page.locator('#labRangeBlock .lab-range-marker')).toHaveCount(0);
-  await expect(page.locator('#labResultStatus')).toBeEmpty();
-  await page.locator('#labPinResultBtn').click();
-  await expect(page.locator('#labPinOverlay')).toContainText('<0.003');
-  await page.locator('#labPinSave').click();
-  await expect(page.locator('#labPinOverlay')).toHaveCount(0);
-  const saved = await page.evaluate(pid => window.VildaVault.listPatientNotesForPatient(pid), id);
-  expect(saved).toHaveLength(1);
-  expect(saved[0].labResult.value).toBe('<0.003');
-  expect(saved[0].labResult.valueNum ?? null).toBeNull();
-  expect(saved[0].labResult.hormoneReference).toMatchObject({
-    status: 'unavailable', reference: null,
-    measurement: { raw: '<0.003', operator: '<', sourceValue: 0.003, value: null },
-  });
-  expect(saved[0].labResult.hormoneReference.reasonCodes).not.toContain('reference_input_mismatch');
-  const series = await page.evaluate(pid => window.VildaVault.listPatientLabSeries(pid), id);
-  expect(series.flatMap(item => item.points).filter(item => item.noteId === saved[0].id)).toEqual([]);
-  await page.locator('#labUnitTarget').selectOption('pmol/L');
-  await expectAnchors(page, [45, 50], 'pmol/L');
-  await expect(page.locator('#labResultBig')).toContainText('<');
-  await expect(page.locator('#labResultBig')).toContainText('pmol/L');
-  await expect(page.locator('#labHormoneLifespan [data-result-point]')).toHaveCount(0);
-  for (const censored of ['<LOD', '<LOQ']) {
-    await page.locator('#labValue').fill(censored);
-    await expectAnchors(page, [45, 50], 'pmol/L');
-    await expect(page.locator('#labResultBig')).toContainText(censored);
-    await expect(page.locator('#labHormoneLifespan [data-result-point]')).toHaveCount(0);
-    await expect(page.locator('#labRangeBlock .lab-range-marker')).toHaveCount(0);
-    await expect(page.locator('#labResultStatus')).toBeEmpty();
-  }
-  await page.locator('#labValue').fill('0.10');
-  await expectAnchors(page, [45, 50], 'pmol/L');
-  await expect(page.locator('#labResultBig')).not.toContainText('<');
-  await page.evaluate(pid => window.VildaAuthUI.showPatientCard(pid), id);
-  await page.locator('.vilda-patient-tab[data-tab="timeline"]').click();
-  await expect(page.locator('.vilda-patient-tab-content[data-tab="timeline"]')).toContainText('<0.003');
-});

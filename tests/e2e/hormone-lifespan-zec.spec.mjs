@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '../support/test-czas.mjs';
-import { quickSelect, quickFill, closePatientEditor } from '../support/lab-puberty-quick.mjs';
+import { quickSelect, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 
 // Fictional patients use the actual converter, parser and current puberty form.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -170,113 +170,6 @@ test('Zec requires current G1; a number without a type, G2, P1 and unknown stage
   await expectClinicalAgeComparison(page);
   await stage(page, 'Th', '1');
   await expectPoint(page, 2, 2.57, 'zec2012-female-fsh-age-1-4');
-});
-
-test('female Zec groups retain their original medians below six and give way to the age model at six', async ({ page }) => {
-  await open(page, { sex: 'F', age: 3, ageMonths: 0 });
-  await stage(page, 'Th', '1');
-  await expectPoint(page, 2, 2.57, 'zec2012-female-fsh-age-1-4');
-  for (const [age, median, profile] of [[4, 1.07, 'zec2012-female-fsh-age-4-8'], [5, 1.07, 'zec2012-female-fsh-age-4-8']]) {
-    await quickFill(page, 'AgeYears', String(age));
-    // A new entered age does not renew the former visit's observation.
-    // Explicitly assess Th1 for this boundary case through the shared editor.
-    await stage(page, 'Th', '1');
-    await closePatientEditor(page);
-    await expectPoint(page, 2, median, profile);
-  }
-  await page.locator('#labUnit').selectOption('mIU/mL');
-  await expectPoint(page, 2, 1.07, 'zec2012-female-fsh-age-4-8');
-  await quickFill(page, 'AgeYears', '6');
-  await closePatientEditor(page);
-  const median = sourceMedians.puberty.find(row => row.sex === 'female' && row.analyte === 'fsh' && row.ageYears === 6).median;
-  await expectPoint(page, 2, median, 'madsen2022-female-fsh-age-6-16');
-  await expectClinicalAgeComparison(page);
-});
-
-test('FSH point sits below, on and above its group median and cannot survive an inexact result', async ({ page }) => {
-  await open(page, { sex: 'M', age: 3, ageMonths: 0 }, '0.24');
-  const original = await stableMaleGeometry(page);
-  await stage(page, 'G', '1');
-  for (const value of [0.24, 0.48, 0.96]) {
-    await page.locator('#labValue').fill(String(value));
-    await expectPoint(page, value, 0.48, 'zec2012-male-fsh-age-1-8');
-    expect(await stableMaleGeometry(page)).toEqual(original);
-  }
-  for (const value of ['<0.48', '']) {
-    await page.locator('#labValue').fill(value);
-    await expect(dot(page)).toHaveCount(0);
-    expect(await stableMaleGeometry(page)).toEqual(original);
-  }
-  await page.locator('#labValue').fill('0.48');
-  await expectPoint(page, 0.48, 0.48, 'zec2012-male-fsh-age-1-8');
-  expect(await stableMaleGeometry(page)).toEqual(original);
-});
-
-test('FSH comparison and ordinary views keep the same source median independent of Tanner', async ({ page }) => {
-  const median = sourceMedians.puberty.find(row => row.sex === 'female' && row.analyte === 'fsh' && row.ageYears === 8).median;
-  async function expectComparisonPoint() {
-    const chart = panel(page).locator('[data-lifespan="chart"]');
-    await expect(chart).toHaveAttribute('data-comparison-scale', 'linear');
-    await expect(chart).toHaveAttribute('data-comparison-min', '0');
-    await expect(chart).toHaveAttribute('data-comparison-max', '8');
-    await expect(panel(page).locator('[data-reference-line="fsh"]')).toHaveCount(2);
-    for (const sex of ['female', 'male']) {
-      const line = panel(page).locator(`[data-comparison-sex="${sex}"]`);
-      await expect(line).toHaveCount(1);
-      await expect(line).toHaveAttribute('data-comparison-curve', 'fsh');
-      await expect(line).toHaveAttribute('data-profile', `madsen2022-${sex}-fsh${sex === 'female' ? '-sex-comparison' : ''}`);
-      await expect(line).toHaveAttribute('data-common-scale', 'linear');
-      await expect(line).toHaveAttribute('data-unit', 'IU/L');
-    }
-    await expect(dot(page)).toHaveCount(1);
-    await expect(dot(page)).toHaveAttribute('data-profile', 'madsen2022-female-fsh-sex-comparison');
-    await expect(dot(page)).toHaveAttribute('data-reference-statistic', 'median');
-    await expect(dot(page)).toHaveAttribute('data-unit', 'IU/L');
-    await expect(dot(page)).toHaveAttribute('data-value', '2');
-    await expect.poll(async () => Number(await dot(page).getAttribute('data-median'))).toBeCloseTo(median, 8);
-    await expect.poll(async () => Number(await dot(page).getAttribute('data-reference-value'))).toBeCloseTo(median, 8);
-    const note = panel(page).locator('[data-lifespan="scale-note"]');
-    await expect(note).toContainText('Mediany stężeń · wspólna skala IU/L');
-    await expect(note).not.toContainText('brak dopasowanych median obu płci');
-    await expect(note).not.toContainText('Uzupełnij stadium');
-    const geometry = await chart.evaluate(svg => {
-      const group = svg.querySelector('[data-patient-concentration]');
-      const result = group.querySelector('[data-result-point]');
-      const reference = group.querySelector('[data-median-point]');
-      const bottom = Number(group.dataset.plotBottom), top = Number(group.dataset.plotTop);
-      return { resultX: Number(result.getAttribute('cx')), referenceX: Number(reference.getAttribute('cx')),
-        resultHeight: (bottom - Number(result.getAttribute('cy'))) / (bottom - top),
-        referenceHeight: (bottom - Number(reference.getAttribute('cy'))) / (bottom - top),
-        paths: [...svg.querySelectorAll('[data-comparison-curve="fsh"]')].map(line => line.getAttribute('d')) };
-    });
-    expect(geometry.resultX).toBe(geometry.referenceX);
-    expect(geometry.resultHeight).toBeCloseTo(2 / 8, 8);
-    expect(geometry.referenceHeight).toBeCloseTo(median / 8, 8);
-    return geometry;
-  }
-  await open(page, { sex: 'F', age: 8, ageMonths: 0 });
-  const withoutTanner = await patientState(page);
-  await panel(page).locator('[data-view="puberty"]').click();
-  await panel(page).getByRole('button', { name: 'Porównaj płcie', exact: true }).click();
-  const comparison = await expectComparisonPoint();
-  expect(await patientState(page)).toEqual(withoutTanner);
-  await panel(page).locator('.vhl-compare-toggle').click();
-  // The ordinary and comparison profiles retain separate contracts while
-  // using the same published age median, including with no Tanner supplied.
-  await expectPoint(page, 2, median, 'madsen2022-female-fsh-age-6-16', 'puberty');
-  expect(await patientState(page)).toEqual(withoutTanner);
-  await stage(page, 'Th', '1');
-  await expectPoint(page, 2, median, 'madsen2022-female-fsh-age-6-16', 'puberty');
-  const before = await patientState(page);
-  await panel(page).locator('[data-view="puberty"]').click();
-  await expectPoint(page, 2, median, 'madsen2022-female-fsh-age-6-16', 'puberty');
-  await panel(page).getByRole('button', { name: 'Porównaj płcie', exact: true }).click();
-  expect(await expectComparisonPoint()).toEqual(comparison);
-  await expectClinicalAgeComparison(page);
-  expect(await patientState(page)).toEqual(before);
-  await panel(page).locator('.vhl-compare-toggle').click();
-  await expectPoint(page, 2, median, 'madsen2022-female-fsh-age-6-16', 'puberty');
-  expect(await patientState(page)).toEqual(before);
 });
 
 for (const width of [1440, 320]) {

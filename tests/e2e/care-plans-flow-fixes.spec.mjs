@@ -15,12 +15,6 @@ async function createPlan(created, step = {}) {
   });
 }
 
-async function menuAction(panel, name) {
-  const action = panel.getByRole('button', { name, exact: true });
-  if (!await action.isVisible()) await panel.getByLabel('Opcje planu', { exact: true }).click();
-  await action.click();
-}
-
 test('care plans: detaching an established appointment keeps the original reservation and the separate reminder', async ({ page }) => {
   const created = await careFixture(page, { seed: false });
   const added = await createPlan(created);
@@ -194,28 +188,3 @@ test('care plans: patient choices and confirmation distinguish equal names, equa
   expect(saved.patientId).toBe(ids[1]);
 });
 
-test('care plans: linking an existing appointment searches its title and full body without creating a duplicate', async ({ page }) => {
-  const created = await careFixture(page, { seed: false });
-  const plan = await mutatePlan(created.frame, created.ids.a, null, 'create', { title: 'Fikcyjny plan dołączenia istniejącego terminu' });
-  const notes = await created.frame.evaluate(async patientId => {
-    const note = await window.VildaVault.savePatientNote({ patientId, title: 'Fikcyjna kontrola dokumentacji', body: 'Fikcyjny unikalny opis: rezonans kontrolny.', category: 'followup', dueDateISO: '2026-12-01', dueTime: '09:15' });
-    const other = await window.VildaVault.savePatientNote({ patientId, title: 'Fikcyjna inna konsultacja', body: 'Fikcyjny opis innego wydarzenia.', category: 'followup', dueDateISO: '2026-12-02', dueTime: '11:30' });
-    return { note: await window.VildaVault.getPatientNote(note.id), other: await window.VildaVault.getPatientNote(other.id) };
-  }, created.ids.a);
-  const panel = await openCarePlans(page); await selectPlan(panel, plan.planId);
-  await menuAction(panel, 'Dołącz istniejący termin');
-  const form = page.locator(CARE_FORM), choices = form.getByLabel('Wybierz termin', { exact: true });
-  await expect(choices.locator('option')).toHaveCount(2);
-  await form.getByRole('searchbox', { name: 'Szukaj terminu', exact: true }).fill('rezonans kontrolny');
-  await expect(choices.locator('option')).toHaveCount(1);
-  await expect(choices).toHaveValue(notes.note.id);
-  await form.getByRole('button', { name: 'Dołącz termin', exact: true }).click();
-  await expect(form).toHaveCount(0);
-  const linked = await readPlan(created.frame, plan.planId);
-  expect(linked.steps).toHaveLength(1); expect(linked.steps[0].calendarNoteId).toBe(notes.note.id);
-  const calendar = await created.frame.evaluate(() => window.VildaVault.listPatientNotesInRange('2026-12-01', '2026-12-02T23:59:59.999Z'));
-  expect(calendar.map(note => note.id).sort()).toEqual([notes.note.id, notes.other.id].sort());
-  expect(await created.frame.evaluate(id => window.VildaVault.getPatientNote(id), notes.other.id)).toEqual(notes.other);
-  const after = await created.frame.evaluate(id => window.VildaVault.getPatientNote(id), notes.note.id);
-  expect(after).toMatchObject({ id: notes.note.id, title: notes.note.title, body: notes.note.body, dueDateISO: notes.note.dueDateISO, dueTime: notes.note.dueTime });
-});

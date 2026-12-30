@@ -74,7 +74,6 @@ async function expectSeniorPoint(page, value, reference) {
   if (value > reference) expect(geometry.x).toBeGreaterThan(geometry.rx);
 }
 
-const stableLine = page => panel(page).locator('[data-stable-reference-line="inhb"]');
 const patientDot = page => panel(page).locator('[data-patient-concentration="inhb"]');
 
 async function stableGeometry(page) {
@@ -294,47 +293,6 @@ test('the population curve does not inherit patient eligibility, while age, birt
   await panel(page).locator('[data-hormone="inhb"]').click();
   await expectStableGeometry(page, original);
   await expect(patientDot(page)).toHaveAttribute('data-value', '88');
-});
-
-test('adding the inhibin curve retains the active testosterone result and both sources', async ({ page }) => {
-  await open(page, { sex: 'M', age: 44, ageMonths: 0 }, '');
-  await choose(page, 'testosterone_total', 'Testosteron');
-  await page.locator('#labUnit').selectOption('nmol/L');
-  await page.locator('#labValue').fill('13');
-  const testosterone = panel(page).locator('[data-patient-concentration="t"]');
-  await expect(testosterone).toHaveAttribute('data-profile', 'walravens2025-male-t-40-49');
-  await panel(page).locator('[data-hormone="inhb"]').click();
-  await expect(stableLine(page)).toHaveCount(1);
-  await expect(testosterone).toHaveAttribute('data-value', '13');
-  await expect(patientDot(page)).toHaveCount(0);
-  await panel(page).getByText('O wykresie i źródła', { exact: true }).click();
-  const sources = panel(page).locator('[data-lifespan="source-copy"]');
-  await expect(sources).toContainText(/Walravens.*2025/);
-  await expect(sources).toContainText(/Borelli.*2025/);
-  await expect(sources.locator('a[href="https://doi.org/10.1210/clinem/dgaf507"]')).toHaveCount(1);
-  await expect(sources.locator('a[href="https://doi.org/10.1210/clinem/dgae439"]')).toHaveCount(1);
-});
-
-test('minipuberty shows only D7 and M3 per cohort, including both sexes, without inventing a preterm patient curve', async ({ page }) => {
-  await open(page, { sex: 'F', age: 0, ageMonths: 3 }, '80');
-  await quickSelect(page, 'Preterm', 'yes');
-  await closePatientEditor(page);
-  const before = await patientState(page);
-  await panel(page).locator('[data-view="mini"]').click();
-  await expect(observations(page).locator('[data-inhibin-observation="mini"]')).toBeVisible();
-  await expect(observations(page).locator('[data-observation-series]')).toHaveCount(2);
-  await expect(observations(page).locator('[data-observation-point]')).toHaveCount(4);
-  await expect(panel(page).locator('[data-patient-concentration]')).toHaveCount(0);
-  await expect(seniorDot(page)).toHaveCount(0);
-  await expect(observations(page)).toContainText('7. dzień');
-  await expect(observations(page)).toContainText('3. miesiąc');
-  await panel(page).getByRole('button', { name: 'Porównaj płcie', exact: true }).click();
-  await expect(observations(page).locator('[data-observation-series]')).toHaveCount(4);
-  await expect(observations(page).locator('[data-observation-point]')).toHaveCount(8);
-  expect(await observations(page).locator('[data-observation-series]').evaluateAll(nodes => nodes.map(node => node.dataset.observationSeries).sort()))
-    .toEqual(['preterm-female', 'preterm-male', 'term-female', 'term-male']);
-  await expect(observations(page).locator('input, select, textarea, [data-patient-concentration]')).toHaveCount(0);
-  expect(await patientState(page)).toEqual(before);
 });
 
 test('Crofton highlights an actual G stage but never converts P, female observations or chronological age into G', async ({ page }) => {

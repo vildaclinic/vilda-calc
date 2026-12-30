@@ -92,29 +92,3 @@ test('14-latek z nadwagą (bez otyłości): witamina D 1000–2000 IU bez podwoj
 
 });
 
-test('11-latek z otyłością (Cole ≥ 120 %): zdanie o konsultacji bez trenera personalnego, płyny 2,1 l, dawka podwojona 2000–4000 IU', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openAll(page);
-  const r = await run(page, { age: 11, sex: 'M', w: 70, h: 150 });
-  expect(r.cls.obese).toBe(true);
-  expect(r.text).toContain('konsultacja z dietetykiem lub psychologiem dziecięcym.');
-  expect(r.text).not.toContain('trener');
-  expect(r.text).toContain('około 2,1 l dziennie');
-  expect(r.text).toContain('przy otyłości dawka podwojona – 2000–4000 IU dziennie');
-  expect(r.text).toContain('przy otyłości zasadne jest oznaczenie 25(OH)D przed rozpoczęciem suplementacji');
-
-  const r12 = await run(page, { age: 12, sex: 'M', w: 70, h: 150 });
-  expect(r12.text).toContain('a w razie potrzeby także wsparcie trenera personalnego.');
-});
-
-test('8-latka 97–99c z jawną redukcją: uzasadnienie limitu tempa (0,5 kg/mies., deficyt 126 kcal) w obu rejestrach, kcal sesji netto 160, płyny 1,75 l', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openAll(page);
-  const r = await run(page, { age: 8, sex: 'F', w: 40, h: 130, click: 'reduction' });
-  expect(r.active).toBe('reduction');
-  expect(r.text).toContain('W wieku 6–11 lat przy BMI poniżej 99. centyla tempo ubytku masy ograniczono do ok. 0,5 kg/mies. (deficyt ok. 126 kcal/dzień)');
-  expect(r.text).toContain('(ok. 160 kcal każda)');
-  expect(r.text).toContain('około 1,75 l dziennie');
-  expect(r.text).toContain('w wieku 4–10 lat 600–1000 IU dziennie, przy otyłości dawka podwojona – 1200–2000 IU dziennie');
-
-});

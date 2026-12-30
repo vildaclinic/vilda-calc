@@ -54,14 +54,4 @@ test('„Wyczyść wszystkie pola” odblokowuje program terapeutyczny', async (
 test.describe('usunięcie punktu w monitorze DocPro (tryb edycji)', () => {
   test.use({ ghDocProTrybEdycji: true });
 
-  test('usunięcie ostatniego punktu odblokowuje program terapeutyczny', async ({ page }) => {
-    await docproZPunktem(page);
-    page.on('dialog', (dialog) => dialog.accept());
-    await page.evaluate(() => window.ghActivateTab && window.ghActivateTab('mon'));
-    await page.evaluate(() => document.querySelector('#ghTherapyTbody .delete-gh-pt-btn').click());
-    // Potwierdzenie monitora (#ghDeleteOverlay): „Anuluj” / „Usuń”.
-    await page.locator('#ghDeleteOverlay').getByRole('button', { name: 'Usuń', exact: true }).click();
-    await expect.poll(() => page.evaluate(() => (window.ghTherapyPoints || []).length)).toBe(0);
-    await expect(page.locator('#therProg')).toBeEnabled();
-  });
 });

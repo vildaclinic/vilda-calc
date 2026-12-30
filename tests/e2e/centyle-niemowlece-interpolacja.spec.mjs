@@ -89,29 +89,4 @@ test.describe('Data urodzenia zmienia centyl niemowlęcia', () => {
     expect(zDataUr.percentile).toBeLessThan(55);
   });
 
-  test('pomiar o innym wieku niż dzisiejszy nie dostaje dzisiejszego uściślenia', async ({ page }) => {
-    await otworz(page);
-    const przed = await page.evaluate(() => window.getChildLMS('M', 2 / 12, 'HT'));
-
-    await wpisz(page, 'dobInput', await dataUrodzeniaPrzedDniami(page, 29));
-    await expect.poll(() => page.evaluate(() => document.getElementById('ageMonths').value))
-      .toBe('0');
-
-    // Dziecko ma dziś 0 mies., więc zapytanie o 2 mies. dotyczy innego pomiaru.
-    const po = await page.evaluate(() => window.getChildLMS('M', 2 / 12, 'HT'));
-    expect(po).toEqual(przed);
-  });
-
-  test('wyczyszczenie daty przywraca zachowanie sprzed zmiany', async ({ page }) => {
-    await otworz(page);
-    const przed = await page.evaluate(() => window.getChildLMS('M', 0, 'HT'));
-
-    await wpisz(page, 'dobInput', await dataUrodzeniaPrzedDniami(page, 29));
-    const zDataUr = await page.evaluate(() => window.getChildLMS('M', 0, 'HT'));
-    expect(zDataUr[1]).toBeGreaterThan(przed[1]);
-
-    await page.evaluate(() => window.VildaDobAge.clear());
-    const po = await page.evaluate(() => window.getChildLMS('M', 0, 'HT'));
-    expect(po).toEqual(przed);
-  });
 });

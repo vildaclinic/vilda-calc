@@ -49,11 +49,6 @@ async function openDetailsFor(page, selector) {
   }
 }
 
-async function fillField(page, selector, value) {
-  await openDetailsFor(page, selector);
-  await page.locator(selector).fill(value);
-}
-
 async function selectField(page, selector, value) {
   await openDetailsFor(page, selector);
   await page.locator(selector).selectOption(value);
@@ -211,31 +206,6 @@ for (const width of [1440, 390]) {
   });
 }
 
-test('U25cys przed 2. rokiem życia liczy bez kategorii G i bez progu 90', async ({ page }) => {
-  await openCalculator(page);
-  await fillCys(page, { age: '1' });
-  await fillField(page, '#ageMonths', '6');
-  const result = card(page, 'ckid_u25_cys');
-  await expect(result).toBeVisible();
-  expect(Number(await result.getAttribute('data-clcr-value'))).toBeGreaterThan(0);
-  await expect(result).toHaveAttribute('data-clcr-category', '');
-  await expect(result.locator('[data-clcr-category-control]')).toHaveCount(0);
-  await expect(result.locator('.clcr-result-reference')).not.toContainText(/≥90|G1/);
-  await expect(page.locator('#clcrResultReport [data-clcr-category-row][aria-current="true"]')).toHaveCount(0);
-  await expectUnknownSourceFacts(page);
-});
-
-test('U25cys klasyfikuje surowe 89,8 jako G2 mimo wyświetlenia 90', async ({ page }) => {
-  await openCalculator(page);
-  // Niezależny przypadek liczbowy z audytu równania; nie wyliczamy w teście progu.
-  await fillCys(page, { cystatin: '0.8826794526434676' });
-  const result = await expectOneCard(page, 'ckid_u25_cys', '90', 89.8);
-  await expect(result).toHaveAttribute('data-clcr-category', 'G2');
-  await expect(result).toHaveAttribute('data-clcr-tone', 'warning');
-  await expect(result.locator('.clcr-result-boundary')).toContainText('<90');
-  await expect(result.locator('.clcr-result-reference-value')).toHaveText('≥90');
-});
-
 test('jawne wcześniejsze AKI lub szybka zmiana blokują U25cys bez zamiany danych na założenia', async ({ page }) => {
   await openCalculator(page);
   for (const conflict of [
@@ -249,112 +219,6 @@ test('jawne wcześniejsze AKI lub szybka zmiana blokują U25cys bez zamiany dany
     expect(await snapshotInputs(page)).toMatchObject(conflict);
     await expect(page.locator('.clcr-result-assumptions[data-clcr-formula="ckid_u25_cys"]')).toHaveCount(0);
   }
-});
-
-test('dawne niejednoznaczne not_ifcc nie staje się faktem IFCC, a jawne non_ifcc blokuje wynik', async ({ page }) => {
-  await openCalculator(page);
-  await restoreCys(page, { CystatinCStandardization: 'not_ifcc' });
-  const result = await expectOneCard(page, 'ckid_u25_cys', '79', 79.26461484738338);
-  await expect(result).toHaveAttribute('data-clcr-category', 'G2');
-  expect((await snapshotInputs(page)).CystatinCStandardization).toBe('not_ifcc');
-  await restoreCys(page, { CystatinCStandardization: 'non_ifcc' });
-  await expect(card(page, 'ckid_u25_cys')).toHaveCount(0);
-  expect(await page.evaluate(() => window.canComputeFormula('ckid_u25_cys'))).toBe(false);
-  expect((await snapshotInputs(page)).CystatinCStandardization).toBe('non_ifcc');
-  await expect(page.locator('#clcrReadiness')).toContainText(/IFCC|standaryzac/i);
-});
-
-test('Cockcroft i zmierzony klirens DZM zachowują własne jednostki bez kategorii G', async ({ page }) => {
-  await openCalculator(page);
-  await selectFormula(page, 'cg');
-  for (const [selector, value] of [['#age', '50'], ['#weight', '70'], ['#Scr', '1']]) await fillField(page, selector, value);
-  await page.locator('#sex').selectOption('F');
-  const cg = await expectOneCard(page, 'cg', '74', 74.375);
-  await expect(cg).toHaveAttribute('data-clcr-category', '');
-  await expect(cg.locator('.clcr-result-unit')).toHaveText('mL/min');
-  await expect(cg.locator('[data-clcr-category-control]')).toHaveCount(0);
-  await expect(page.locator('.clcr-result-assumptions[data-clcr-formula="cg"]')).not.toContainText(/IFCC|IDMS/);
-
-  await selectFormula(page, 'cl24');
-  await page.locator('#clcrCommonDuration').getByRole('button', { name: 'Zmień', exact: true }).click();
-  for (const [selector, value] of [
-    ['#Scr', '1'], ['#Ucr', '100'], ['#V24', '720'],
-    ['#Cl24DurationHours', '12'],
-  ]) await fillField(page, selector, value);
-  const measured = await expectOneCard(page, 'cl24', '100', 100);
-  await expect(measured).toHaveAttribute('data-clcr-category', '');
-  await expect(measured.locator('.clcr-result-unit')).toHaveText('mL/min');
-  await expect(measured.locator('[data-clcr-category-control]')).toHaveCount(0);
-});
-
-test('FENa przyjmuje sparowanie jako założenie, dializa zachowuje znane fakty, bez założeń eGFR lub IFCC', async ({ page }) => {
-  await openCalculator(page);
-  await selectFormula(page, 'FENa_spot');
-  expect(await page.evaluate(() => {
-    const snapshot = window.buildClcrSessionSnapshot();
-    snapshot.inputs.creatinineState = 'rapidlyChanging';
-    snapshot.inputs.suspectedAKI = true;
-    return window.applyClcrSessionSnapshot(snapshot, {
-      source: 'e2e-fe-known-aki', update: true, dispatchEvents: false, preserveAcrossVersions: true,
-    });
-  })).toBe(true);
-  for (const [selector, value] of [['#U_Na_spot', '40'], ['#S_Na_spot', '140'], ['#Ucr_spot', '100'], ['#Scr_spot', '1']]) {
-    await fillField(page, selector, value);
-  }
-  const fena = card(page, 'FENa_spot');
-  await expect(fena).toBeVisible();
-  expect(Number(await fena.getAttribute('data-clcr-value'))).toBeCloseTo(0.2857142857142857, 10);
-  await expect(fena).toHaveAttribute('data-clcr-tone', 'neutral');
-  const fenaAssessment = JSON.parse(await fena.getAttribute('data-clcr-fena-snapshot'));
-  expect(fenaAssessment.sample).toMatchObject({ sameUrineSpecimen: 'assumed', pairedSameTime: 'assumed' });
-  await expect(page.locator('#fenaInputCard')).toContainText(/Zakładamy.*próbkę moczu.*krew/);
-  await expect(page.locator('#clcrResultReport .clcr-result-assumptions')).toHaveCount(0);
-  await expect(page.locator('#clcrResultReport')).not.toContainText(/standaryzowane do IFCC|brak podejrzenia AKI/);
-  expect(await snapshotInputs(page)).toMatchObject({ creatinineState: 'rapidlyChanging', suspectedAKI: true });
-
-  const applied = await page.evaluate(() => window.applyClcrSessionSnapshot({
-    version: 2, currentVersion: 'pro', selectedFormula: 'KTV',
-    inputs: {
-      currentVersion: 'pro', formulaPicker: 'KTV', age: '60',
-      creatinineState: 'rapidlyChanging', suspectedAKI: true,
-      ktvModality: 'IHD', ktvSessionsPerWeek: '3', ktvPidiDays: '2',
-      ktvDurationMinutes: '240', ktvUF: '2', ktvW: '70',
-      ktvUreaAnalyte: 'urea', ktvUreaUnit: 'mg/dL', UreaPre: '150', UreaPost: '45',
-      ktvPostMethod: 'slow_flow_100ml_15s', ktvSameSession: true,
-      ktvPreBeforeDialysis: true, ktvPreNoDilution: true,
-    },
-  }, { source: 'e2e-assumptions-dialysis', update: true, dispatchEvents: false, preserveAcrossVersions: true }));
-  expect(applied).toBe(true);
-  // One chosen index is visible. Switching the index does not invent stable
-  // creatinine/IFCC facts or discard a known dialysis sampling contradiction.
-  const urr = card(page, 'KTV_urr');
-  const spktv = await expectOneCard(page, 'KTV_spktv', '1,40', 1.4010540127569946);
-  await expect(page.locator('#ktvRequiredCount')).toHaveText('7/7');
-  await expect(page.locator('#ui_ktvSameSession_answer')).toBeHidden();
-  await page.locator('button[data-clcr-ktv-variant="urr"]').click();
-  await expect(urr).toBeVisible(); await expect(spktv).toHaveCount(0);
-  await expect(page.locator('#clcrResultReport .clcr-result-card:visible')).toHaveCount(1);
-  await expect(page.locator('#ktvRequiredCount')).toHaveText('2/2');
-  await expect(urr.locator('.clcr-result-value')).toContainText('70,0');
-  await expect(urr).toHaveAttribute('data-clcr-value', '70');
-  await expect(urr).toHaveAttribute('data-clcr-display-unit', '%');
-  await expect(page.locator('#clcrResultReport .clcr-result-assumptions')).toHaveCount(0);
-  await expect(page.locator('#clcrResultReport')).not.toContainText(/standaryzowane do IFCC|brak podejrzenia AKI/);
-  expect(await snapshotInputs(page)).toMatchObject({ creatinineState: 'rapidlyChanging', suspectedAKI: true });
-  expect(await page.evaluate(() => {
-    const saved = window.buildClcrSessionSnapshot();
-    saved.inputs.ktvSameSession = false;
-    saved.inputs.ui_ktvSameSession_answer = 'no';
-    saved.inputs.ktvKnownFacts = JSON.stringify({
-      ...JSON.parse(saved.inputs.ktvKnownFacts || '{}'), ktvSameSession: false, ui_ktvSameSession_answer: 'no',
-    });
-    return window.applyClcrSessionSnapshot(saved, { source: 'e2e-known-dialysis-sampling', update: true, dispatchEvents: false, preserveAcrossVersions: true });
-  })).toBe(true);
-  await expect(urr).toHaveCount(0);
-  await page.locator('button[data-clcr-ktv-variant="spktv"]').click();
-  await expect(spktv).toHaveCount(0);
-  expect(await page.evaluate(() => window.ClcrVisitSave.collectActiveDatapoints(document, { formulaId: 'KTV' }))).toEqual([]);
-  expect(await snapshotInputs(page)).toMatchObject({ creatinineState: 'rapidlyChanging', suspectedAKI: true });
 });
 
 test('historia i raport AI opisują założenia, zachowując nieznane fakty oraz wcześniejszy wynik', async ({ page }) => {

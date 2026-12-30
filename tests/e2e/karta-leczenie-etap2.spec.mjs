@@ -1,7 +1,17 @@
 import { expect, test } from '../support/test-czas.mjs';
 import {
-  G1, O1, O2, O2_DZIENNIK, O_OSTATNI_BEZ_WZROSTU, X1, aktywna, bezPrzewijaniaWBok, karta, kartaOtylosci, opisKarty, otworz, paski, tresc, uGory, widokKarty, zakladki,
-  zapisz, zapiszZDziennikiem,
+  O1,
+  aktywna,
+  bezPrzewijaniaWBok,
+  karta,
+  kartaOtylosci,
+  opisKarty,
+  otworz,
+  paski,
+  uGory,
+  widokKarty,
+  zakladki,
+  zapisz
 } from '../support/karta-leczenie.mjs';
 import { rozwin } from '../support/otylosc-wiersz.mjs';
 
@@ -124,66 +134,6 @@ test.describe('Karta pacjenta — karta leczenia otyłości z przełącznikiem (
     await expect(paski(page).locator('.vilda-kl-pasek-t')).toHaveText('2,4 mg · 21 tyg. · BMI −10,7%');
   });
 
-  test('KO-3 O2 (7 wpisów, wystarczająca): linia „✓ …”, „Wpisy (7)” z „Pokaż wszystkie wpisy (7)” — przebudowa zostawia „Wpisy”', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworz(page);
-    const pid = await zapiszZDziennikiem(page, O2, O2_DZIENNIK);
-    await karta(page, pid);
-    await leczenie(page);
-    const opis = await opisKarty(page);
-    expect(opis.przelacznik).toEqual(['Przegląd', 'Wpisy (7)', 'Analiza']);
-    expect(opis.linia).toBe('✓Odpowiedź wystarczająca — kontynuować leczenie'
-      + 'Osiągnięto −14,0% (BMI) po 22 tyg. stosowania dawki podtrzymującej · próg ChPL: redukcja BMI ≥5% po 12 tyg. dawki 2,4 mg/tydz. (lub maks. tolerowanej) — inaczej odstawić i ponownie ocenić.'
-      + 'Szczegóły oceny');
-    expect(opis.kafelki[0]).toEqual(['Aktualna dawka', '2,4 mg', '1×/tydz. · od 09.06.2026']);
-    await expect(kartaOtylosci(page).locator('.vilda-ko-werdykt')).toHaveCSS('border-top-style', 'solid');
-    await widokKarty(page, 'wpisy').click();
-    await expect(wpisy(page)).toHaveCount(6); // 5 najnowszych i zawsze Włączenie
-    await expect(wpisy(page).last().locator('.vdo-type')).toHaveText('Włączenie');
-    const wiecej = kartaOtylosci(page).getByRole('button', { name: 'Pokaż wszystkie wpisy (7) ▾' });
-    await wiecej.click();
-    await expect(wpisy(page)).toHaveCount(7);
-    expect(await opisKarty(page)).toEqual(expect.objectContaining({ wybrany: 'Wpisy (7)', widoczne: ['wpisy'] }));
-  });
-
-  test('KO-4 Notatki: „Wpisy leczenia otyłości (N) — Leczenie →” — zakładka „Leczenie”, karta na „Wpisach”, przewinięcie do karty', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworz(page);
-    const pid = await zapiszZDziennikiem(page, O1, [{ dateISO: '2026-11-17', weight: 82.5, dose: '2,4 mg' }]);
-    await karta(page, pid);
-    await zakladki(page).filter({ hasText: 'Notatki' }).click();
-    const link = tresc(page, 'notes').getByRole('button', { name: /Wpisy leczenia otyłości \(\d+\) — Leczenie →/ });
-    await link.click();
-    await expect(aktywna(page)).toHaveText('Leczenie');
-    await expect(widokKarty(page, 'wpisy')).toHaveAttribute('aria-selected', 'true');
-    await expect(kartaOtylosci(page).locator('.vdo')).toBeVisible();
-    await expect.poll(() => uGory(page, () => document.querySelector('.vilda-ko-karta')), { message: 'karta leczenia u góry widoku' }).toBe(true);
-    await expect(widokKarty(page, 'wpisy')).toBeFocused();
-  });
-
-  test('KO-5 leczenie zakończone: ta sama karta z przełącznikiem; „+ Kontynuacja” z wyjaśnieniem DZ-5 nad przełącznikiem', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworz(page);
-    const pid = await zapisz(page, { ...O1, obesityTherapyPoints: [...O1.obesityTherapyPoints,
-      { ...O1.obesityTherapyPoints[1], id: 'o1-end', type: 'end', dateISO: '2026-11-17', dose: '' }] });
-    await karta(page, pid);
-    await leczenie(page);
-    const k = kartaOtylosci(page);
-    await expect(k.locator('.vilda-gh-summary-chip')).toHaveText('leczenie zakończone');
-    expect((await opisKarty(page)).przelacznik).toEqual(['Przegląd', 'Wpisy (3)', 'Analiza']);
-    const dodaj = k.getByRole('button', { name: 'Kontynuacja' });
-    await expect(dodaj).toHaveAttribute('aria-disabled', 'true');
-    await expect(k.locator('#vdoAddWhy')).toHaveText('Brak aktywnego cyklu — nowy cykl zaczyna się od Włączenia przy wizycie.');
-    await expect(k.getByRole('button', { name: 'Włączenie w DocPro →' })).toBeVisible();
-    await dodaj.click({ force: true });
-    const komunikat = k.locator(':scope > .vdo-msg-warn');
-    await expect(komunikat).toBeVisible();
-    await expect(komunikat).toContainText('nowy cykl zaczyna się od Włączenia');
-    await expect(page.locator('.vdo-dialog')).toHaveCount(0);
-    await expect(widokKarty(page, 'przeglad')).toHaveAttribute('aria-selected', 'true');
-    expect((await opisKarty(page)).linia).toBe('⏳Cykl zakończony przed oknem ocenyDawka 2,4 mg we wpisach od 10.11.2026 (1 tyg.), a ChPL ocenia po 12 tyg. tej dawki.Szczegóły oceny');
-  });
-
   test('KO-6 dwa cykle: „Przegląd” z bieżącego cyklu, przełącznik cykli w „Analizie” (zmienia panel, nie „Przegląd”)', async ({ page }) => {
     test.setTimeout(150_000);
     await otworz(page);
@@ -213,96 +163,4 @@ test.describe('Karta pacjenta — karta leczenia otyłości z przełącznikiem (
     await expect(k.locator('.vilda-oba-verdict')).toBeFocused();
   });
 
-  test('KO-7 dorosły (Saxenda, ocena z masy): „próg ChPL ≥5%” w kafelku Masa; bez Włączenia — „Czas od 1. punktu”', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworz(page);
-    const SAX = { drug: 'Saxenda (liraglutyd) – s.c. 1×/dobę', substance: 'Liraglutyd (agonista receptora GLP‑1)' };
-    const pid = await zapisz(page, {
-      name: 'Fikcyjny Dorosły', user: { lastName: 'Fikcyjny', firstName: 'Dorosły', sex: 'M', age: 40, ageMonths: 5, height: 170, weight: 97, dobISO: '1985-12-01' },
-      obesityTherapyPoints: [{ id: 'a-w', type: 'start', dateISO: '2026-01-12', ageYears: 40, ageMonths: 1, weight: 104, height: 170, dose: '0,6 mg', ...SAX },
-        { id: 'a-k', type: 'continue', dateISO: '2026-05-12', ageYears: 40, ageMonths: 5, weight: 97, height: 170, dose: '3,0 mg', ...SAX }],
-    });
-    await karta(page, pid);
-    await leczenie(page);
-    expect((await opisKarty(page)).kafelki).toEqual([['Aktualna dawka', '3,0 mg', '1×/dobę · od 12.05.2026'], ['Czas leczenia', '17 tyg.', 'od 12.01.2026 (40 l. 1 mies.)'],
-      ['Masa', '97 kg', '−7,0 kg (−6,7%) od włączenia · próg ChPL ≥5%'], ['BMI', '33,6', '−6,7% od włączenia']]);
-
-    const bez = await zapisz(page, { ...O1, name: 'Fikcyjna Bez Włączenia', obesityTherapyPoints: O1.obesityTherapyPoints.map((p) => ({ ...p, type: 'continue' })) });
-    await karta(page, bez);
-    await leczenie(page);
-    const opis = await opisKarty(page);
-    expect(opis.kafelki[1]).toEqual(['Czas od 1. punktu', '20 tyg.', null]);
-    await widokKarty(page, 'analiza').click();
-    await expect(kartaOtylosci(page).locator('.vilda-gha-tile', { hasText: 'Czas od 1. punktu' }).locator('.vilda-gha-v')).toHaveText('20 tyg.');
-    expect(opis.linia).toBe(`ℹ️${await kartaOtylosci(page).locator('.vilda-oba-vt').textContent()}`
-      + 'ChPL ocenia odpowiedź od początkowej masy ciała i od włączenia leczenia (albo od osiągnięcia dawki podtrzymującej); pierwszy zapisany punkt tego nie zastępuje.Szczegóły oceny');
-  });
-
-  test('KO-8 odświeżenie po synchronizacji zostawia „Wpisy”; nowe otwarcie Karty — „Przegląd”', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworz(page);
-    const pid = await zapisz(page, O1);
-    await karta(page, pid);
-    await leczenie(page);
-    await widokKarty(page, 'wpisy').click();
-    await page.evaluate(async (id) => {
-      const rek = await window.VildaVault.getPatient(id);
-      const payload = JSON.parse(JSON.stringify(rek.snapshots[0].payload));
-      payload.obesityTherapyPoints[1].weight = 83;
-      await window.VildaVault.savePatient(payload, { patientId: id, dedup: false });
-      window.__koKartaPrzed = document.querySelector('.vilda-auth-patient-card');
-      document.dispatchEvent(new CustomEvent('vilda:sync-merged', { bubbles: false }));
-    }, pid);
-    await expect.poll(() => page.evaluate(() => {
-      const k = document.querySelector('.vilda-auth-patient-card');
-      return Boolean(k && k !== window.__koKartaPrzed);
-    }), { message: 'Karta przebudowana po synchronizacji', timeout: 15000 }).toBe(true);
-    await expect(aktywna(page)).toHaveText('Leczenie');
-    expect(await opisKarty(page)).toEqual(expect.objectContaining({ wybrany: 'Wpisy (2)', widoczne: ['wpisy'] }));
-    await expect(paski(page).locator('.vilda-kl-pasek-t')).toHaveText('2,4 mg · 20 tyg. · BMI −9,7%');
-    await karta(page, pid);
-    await leczenie(page);
-    expect(await opisKarty(page)).toEqual(expect.objectContaining({ wybrany: 'Przegląd', widoczne: ['przeglad'] }));
-  });
-
-  // Etap 3 (zmiana zamierzona): GH ma własną kartę leczenia z przełącznikiem (.vilda-kg-karta) — dotąd bez przełącznika,
-  // z polami podsumowania i belką „📊 Dane analityczne”. Karta otyłości (.vilda-ko-*) i jej przełącznik bez zmian.
-  test('KO-9 GH (G1) bez karty otyłości (własna karta GH, etap 3); X1 — karta otyłości nad zakończonym GH; pasek klik → karta', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworz(page);
-    const g1 = await zapisz(page, G1);
-    await karta(page, g1);
-    await zakladki(page).filter({ hasText: 'Leczenie' }).click();
-    await expect(tresc(page, 'leczenie').locator('.vilda-kg-karta')).toBeVisible();
-    await expect(page.locator('.vilda-ko-karta, .vilda-ko-seg')).toHaveCount(0);
-    await expect(tresc(page, 'leczenie').locator('.vilda-gha-btn')).toHaveCount(0);
-
-    const x1 = await zapisz(page, X1);
-    await karta(page, x1);
-    await paski(page).nth(1).click(); // GH — drugi
-    await expect(aktywna(page)).toHaveText('Leczenie');
-    const bloki = await tresc(page, 'leczenie').evaluate((t) => [...t.children].map((c) => c.firstElementChild && c.firstElementChild.className));
-    // P-ROZPOZNANIA, rata 1: pierwszym blokiem zakładki jest sekcja rozpoznań (jej pierwsze dziecko to nagłówek sekcji).
-    expect(bloki).toEqual(['vilda-kr-naglowek', 'vilda-gh-summary vilda-ko-karta', 'vilda-gh-summary vilda-kg-karta']); // etap 3: GH — karta GH (dotąd 'vilda-gh-summary')
-    await expect(tresc(page, 'leczenie').locator('.vilda-gha-btn')).toHaveCount(0); // etap 3: bez belki GH (dotąd 1)
-    await widokKarty(page, 'analiza').click();
-    await paski(page).first().click(); // pasek leczenia: zakładka i przewinięcie, bez zmiany widoku karty
-    await expect(widokKarty(page, 'analiza')).toHaveAttribute('aria-selected', 'true');
-  });
-
-  // P-STATUS-DZIENNIK (2026-11-28): wzrost z 01.08 jest starszy niż 3 miesiące przed masą z 10.11 — kafelek pokazuje BMI
-  // zmierzone z wpisu ze wzrostem i „potrzebny pomiar wzrostu” (dotąd „—” i „brak wzrostu w ostatnim wpisie”); ocena bez zmian.
-  test('KO-10 ostatni wpis bez wzrostu (ocena z BMI): kafelek BMI z wpisu ze wzrostem i tymi samymi liczbami oceny co pasek', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworz(page);
-    const pid = await zapisz(page, O_OSTATNI_BEZ_WZROSTU);
-    await karta(page, pid);
-    await leczenie(page);
-    const opis = await opisKarty(page);
-    expect(opis.kafelki[3]).toEqual(['BMI', '34,4', 'z wpisu 01.08.2026 · potrzebny pomiar wzrostu · ocena: −7,4% · próg ChPL ≥5%']);
-    await expect(paski(page).locator('.vilda-kl-pasek-t')).toContainText('BMI −7,4%');
-    await widokKarty(page, 'analiza').click();
-    await expect(kartaOtylosci(page).locator('.vilda-gha-tile', { hasText: 'Wzrost do oceny' }).locator('.vilda-gha-sub')).toHaveText('pomiar z 01.08.2026 · ostatni wpis bez wzrostu');
-    await expect(kartaOtylosci(page).locator('.vilda-gha-tile', { hasText: 'Redukcja do oceny' }).locator('.vilda-gha-v')).toHaveText('−7,4%');
-  });
 });

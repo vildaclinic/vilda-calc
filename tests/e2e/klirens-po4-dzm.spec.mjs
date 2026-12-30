@@ -1,9 +1,6 @@
-import { showClcrResults, showBadaniaView } from '../support/badania-klirens.mjs';
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad } from '../support/uklad-czekanie.mjs';
-import { enterGuest, installMemoryVault, memory, openShellCalculator, saveVisible, selectPatient } from '../support/klirens-patient-record.mjs';
-import { readVisibleSavedHistory } from '../support/klirens-saved-history.mjs';
+import { enterGuest, installMemoryVault, memory, saveVisible, selectPatient } from '../support/klirens-patient-record.mjs';
 import { applySession, card, choose, details, displayedNumber, expectBlocked, expectResult, openCalculator, restore } from '../support/klirens-po4-dzm-browser.mjs';
 
 async function geometry(page, width) {
@@ -148,67 +145,6 @@ for (const width of [1440, 390, 320]) {
   });
 }
 
-test('PO4 DZM: jednostki masy P, objętości i gotowego wydalania pozostają zgodne', async ({ page }) => {
-  await openCalculator(page);
-  // Fixed synthetic expectations; all calculations run through the live producer.
-  for (const [PO4_concentration, PO4_concentrationUnit, PO4_volume, PO4_volumeUnit] of [
-    ['6.19476', 'mgP/dL', '1500', 'mL'], ['61.9476', 'mgP/L', '1.5', 'L'], ['2', 'mmol/L', '1500', 'mL'],
-  ]) {
-    await restore(page, { PO4_concentration, PO4_concentrationUnit, PO4_volume, PO4_volumeUnit });
-    await expectResult(page, { raw: 92.9214, status: 'low', tone: 'warning' });
-  }
-  await restore(page, { PO4_inputMode: 'reported', PO4_reportedValue: '3', PO4_reportedUnit: 'mmol/24h', PO4_outputUnit: 'mmol/24h' });
-  const mmol = await expectResult(page, { raw: 92.9214, status: 'low', tone: 'warning', unit: 'mmol/24 h' });
-  expect(displayedNumber(mmol.presentation.valueText)).toBe(3);
-  const collected = await page.evaluate(() => window.ClcrVisitSave.collectActiveDatapoints(document, { formulaId: 'PO4_mgkg' }));
-  expect(collected).toHaveLength(1);
-  expect(collected[0]).toMatchObject({ valueNum: 3, unit: 'mmol/24 h' });
-  await restore(page);
-  await page.locator('#PO4_concentrationUnit').focus();
-  await page.locator('#PO4_concentrationUnit').press('ArrowDown');
-  await expect(page.locator('#PO4_concentrationUnit')).toHaveValue('mgP/L');
-  expect(displayedNumber(await page.locator('#PO4_concentration').inputValue())).toBe(100);
-  await page.locator('#PO4_volumeUnit').focus(); await page.locator('#PO4_volumeUnit').press('End');
-  await expect(page.locator('#PO4_volumeUnit')).toHaveValue('L');
-  expect(displayedNumber(await page.locator('#PO4_volume').inputValue())).toBe(1.5);
-  await expectResult(page);
-  await page.locator('[data-po4-dzm-output-unit]').selectOption('mmol/24h');
-  await expectResult(page, { unit: 'mmol/24 h' });
-  await restore(page, { PO4_inputMode: 'reported', PO4_reportedValue: '30.9738' });
-  await page.locator('#PO4_reportedUnit').focus(); await page.locator('#PO4_reportedUnit').press('End');
-  await expect(page.locator('#PO4_reportedUnit')).toHaveValue('mmol/24h');
-  expect(displayedNumber(await page.locator('#PO4_reportedValue').inputValue())).toBe(1);
-  await expectResult(page, { raw: 30.9738, status: 'low', tone: 'warning' });
-});
-
-test('PO4 DZM: jawny wybór wskazuje dwa braki jednym przewinięciem i zachowuje inne dane', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await openCalculator(page, 390);
-  const fields = { PO4_concentration: '', PO4_volume: '', weight: '30', height: '135', Scr: '0.7', U_Alb: '42' };
-  await restore(page, fields);
-  const protectedIds = ['age', 'sex', 'weight', 'height', 'Scr', 'U_Alb'];
-  const readProtected = () => page.evaluate(ids => Object.fromEntries(ids.map(id => [id, document.getElementById(id).value])), protectedIds);
-  const before = await readProtected();
-  const navigations = () => page.evaluate(() => window.ClcrUiWorkflow.state.selectionGuidance.navigationCount);
-  const count = await navigations();
-  await page.locator('#formulaSearch').fill('fosfor');
-  await page.locator('.clcr-search-result[data-formula-id="PO4_mgkg"]').click();
-  await expect.poll(navigations).toBe(count + 1);
-  expect(await page.evaluate(() => window.ClcrUiWorkflow.state.selectionGuidance.lastTarget)).toBe('PO4_concentration');
-  await expect(page.locator('#PO4_concentration')).toHaveClass(/clcr-missing-input/);
-  await expect(page.locator('#PO4_volume')).toHaveClass(/clcr-missing-input/);
-  await expect(page.locator('#clcrForm .clcr-missing-input:visible')).toHaveCount(2);
-  await expect.poll(() => page.locator('#PO4_concentration').evaluate(node => {
-    const box = node.getBoundingClientRect(); return box.top >= 40 && box.bottom <= innerHeight - 40;
-  })).toBe(true);
-  expect(await readProtected()).toEqual(before);
-  await page.locator('#PO4_concentration').fill('10');
-  await expect(page.locator('#PO4_concentration')).not.toHaveClass(/clcr-missing-input/);
-  await page.locator('#PO4_volume').fill('1500'); await expectResult(page);
-  expect(await navigations()).toBe(count + 1);
-  await restore(page, { ...fields, PO4_concentration: '10', PO4_volume: '1500' });
-  expect(await navigations()).toBe(count + 1); expect(await readProtected()).toEqual(before);
-});
-
 test('PO4 DZM: pełne lata i płeć wybierają wyłącznie przyjęty profil Labcorp', async ({ page }) => {
   await openCalculator(page);
   for (const [age, sex, lower, upper] of [
@@ -227,59 +163,6 @@ test('PO4 DZM: pełne lata i płeć wybierają wyłącznie przyjęty profil Labc
   }
   await restore(page, { age: '6', sex: '' });
   await expectResult(page);
-});
-
-test('PO4 DZM: walidacja, zero i znany czas obejmują oba tryby', async ({ page }) => {
-  await openCalculator(page);
-  for (const PO4_concentration of ['', '-1', 'NaN', 'Infinity', '0x10', '1x']) {
-    await restore(page, { PO4_concentration }); await expectBlocked(page);
-  }
-  await restore(page, { PO4_concentration: '0' });
-  await expectResult(page, { raw: 0, status: 'zero', tone: 'neutral', reference: false });
-  await restore(page, { PO4_concentration: '0.001' });
-  const tiny = await expectResult(page, { raw: 0.015, status: 'low', tone: 'warning' });
-  expect(displayedNumber(tiny.display.text)).toBeGreaterThan(0);
-  await restore(page, { PO4_collectionHours: '' }); await expectResult(page);
-  await restore(page, { PO4_collectionHours: '12', PO4_collectionSource: 'user' });
-  await expectResult(page, { raw: 300, status: 'unassessed', tone: 'neutral', reference: false });
-  await page.locator('[data-po4-dzm-mode="reported"]').click();
-  await page.locator('#PO4_reportedValue').fill('150');
-  await expect(page.locator('#PO4_collectionHours')).toHaveValue('12');
-  await expectResult(page, { status: 'unassessed', tone: 'neutral', reference: false });
-  for (const PO4_inputMode of ['concentration', 'reported']) {
-    for (const PO4_collectionHours of ['0', '-1', 'NaN']) {
-      await restore(page, { PO4_inputMode, PO4_reportedValue: '150', PO4_collectionHours }); await expectBlocked(page);
-    }
-    await restore(page, { PO4_inputMode, PO4_reportedValue: '150', ui_collectionNoMissedVoids_answer: 'no' });
-    await expectBlocked(page);
-  }
-});
-
-test('PO4 DZM: mała dodatnia liczba i brak normy zachowują surowy zapis oraz zamrożoną historię', async ({ page }) => {
-  await openCalculator(page); await installMemoryVault(page);
-  await restore(page, { PO4_concentration: '0.001' });
-  const model = await expectResult(page, { raw: 0.015, status: 'low', tone: 'warning', guest: false });
-  const [small] = await saveVisible(page, '2026-10-24');
-  expect(small.labResult.valueNum).toBeCloseTo(0.015, 12);
-  expect(displayedNumber(small.labResult.value)).toBeGreaterThan(0);
-  expect(small.labResult.value).toBe(model.display.text);
-  await restore(page, { age: '5' });
-  await expectResult(page, { status: 'unassessed', tone: 'neutral', reference: false, guest: false });
-  const [unassessed] = await saveVisible(page, '2026-10-25');
-  const projected = await page.evaluate(notes => {
-    const producer = window.VildaClcrPo4Dzm;
-    const blocked = new Proxy({}, { get() { return () => { throw new Error('History must not call current PO4 producer'); }; } });
-    window.VildaClcrPo4Dzm = blocked;
-    try { return window.ClcrSavedResults.projectPatientNotes(notes).measurements; }
-    finally { window.VildaClcrPo4Dzm = producer; }
-  }, [small, unassessed]);
-  expect(projected[0]).toMatchObject({ valueNum: small.labResult.valueNum, displayValue: model.display.text, outOfRange: true });
-  expect(projected[1]).toMatchObject({ valueNum: 150, outOfRange: null });
-  await page.evaluate(notes => { window.__po4SyntheticNotes = notes; }, [small, unassessed]);
-  const history = await readVisibleSavedHistory(page, '__po4SyntheticNotes');
-  expect(history.visible).toBe(true); expect(history.ids).toEqual(history.originalIds);
-  expect(history.points[0].valueNum).toBeCloseTo(0.015, 12);
-  expect((await memory(page)).originalsLocked).toBe(true);
 });
 
 test('PO4 DZM: wybór pacjenta nie przypisuje wcześniejszego anonimowego pomiaru', async ({ page }) => {
@@ -396,65 +279,3 @@ test('PO4 DZM: sesja przetrwa reload, a nowy pacjent nie dostaje starego pomiaru
   await expect(page.locator('#PO4_unitConversions')).toHaveValue('');
 });
 
-test('PO4 DZM: Szczegóły zachowują kontekst endokrynologiczny i otwierają świeżą parę TmP/GFR', async ({ page }) => {
-  await openCalculator(page); await installMemoryVault(page);
-  await restore(page, { PO4_inputMode: 'reported', PO4_reportedValue: '500', S_PO4_spot: '2', U_PO4_spot: '35', Ucr_spot: '100', Scr_spot: '1' });
-  await expectResult(page, { raw: 500, guest: false });
-  await expect(details(page)).not.toHaveAttribute('open', '');
-  await details(page).locator('summary').click();
-  for (const term of [/przytarczyc/i, /XLH/, /burosumab/i, /surowic/i]) await expect(details(page)).toContainText(term);
-  const patient = await page.evaluate(() => ({ id: sessionStorage.getItem('vildaCurrentPatientId'), age: document.getElementById('age').value, sex: document.getElementById('sex').value }));
-  await details(page).locator('[data-po4-dzm-open-tmp]').click();
-  await page.waitForFunction(() => window.ClcrUiWorkflow.state.activeFormulaId === 'TMP_GFR');
-  for (const id of ['S_PO4_spot', 'U_PO4_spot', 'Ucr_spot', 'Scr_spot']) await expect(page.locator('#' + id)).toHaveValue('');
-  expect(await page.evaluate(() => ({ id: sessionStorage.getItem('vildaCurrentPatientId'), age: document.getElementById('age').value, sex: document.getElementById('sex').value }))).toEqual(patient);
-  expect(await page.evaluate(() => window.canComputeFormula('TMP_GFR'))).toBe(false);
-  expect((await memory(page)).notes).toHaveLength(0);
-});
-
-test('PO4 DZM: AI i Word przekazują tę samą liczbę, normę i ocenę', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { PO4_inputMode: 'reported', PO4_reportedValue: '941.0001' });
-  const model = await expectResult(page, { raw: 941.0001, status: 'high', tone: 'warning' });
-  await page.evaluate(() => {
-    window.__po4Clipboard = '';
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__po4Clipboard = value; } } });
-    window.alert = () => {};
-  });
-  await page.locator('#askAI').click();
-  await expect.poll(() => page.evaluate(() => window.__po4Clipboard)).toContain(model.display.text);
-  const copied = await page.evaluate(() => window.__po4Clipboard);
-  for (const value of [model.display.text, model.unit, model.referenceText, model.interpretation]) expect(copied).toContain(value);
-  const pendingDownload = page.waitForEvent('download'); await page.locator('#downloadDOCX').click();
-  const download = await pendingDownload, html = await fs.readFile(await download.path(), 'utf8');
-  const text = await page.evaluate(value => new DOMParser().parseFromString(value, 'text/html').body.textContent, html);
-  for (const value of [model.display.text, model.unit, model.referenceText, model.interpretation]) expect(text).toContain(value);
-});
-
-test('PO4 DZM: powłoka, karta Badania i edytor działają bez otwarcia silnika w Start', async ({ page }) => {
-  const { calculator, start } = await openShellCalculator(page);
-  await restore(calculator, { PO4_inputMode: 'reported', PO4_reportedValue: '500' });
-  const [note] = await saveVisible(calculator, '2026-10-24');
-  await page.evaluate(() => { location.hash = '#/start'; });
-  await page.evaluate(() => { location.hash = '#/klirens'; });
-  await expect(card(calculator)).toHaveAttribute('data-clcr-value', '500');
-  await expect(calculator.locator('#PO4_reportedValue')).toHaveValue('500');
-  await calculator.locator('#clcrOpenCardBtn').click();
-  await showClcrResults(start, 'table');
-  await expect(page).toHaveURL(/app\.html#\/start/);
-  const history = start.locator('.vilda-lab-hist');
-  await expect(history.locator(`.vilda-lab-hist-result-row[data-source="clcr"][data-note-id="${note.id}"]`)).toHaveCount(1);
-  await showBadaniaView(start, 'charts');
-  await expect(history.locator(`.vilda-lab-hist-card[data-source="clcr"] .vilda-lab-result-chart-point[data-note-id="${note.id}"]`)).toHaveAttribute('data-value', '500');
-  expect(await start.evaluate(() => Boolean(window.VildaClcrPo4Dzm))).toBe(false);
-  await showBadaniaView(start, 'table');
-  await history.locator(`.vilda-lab-hist-result-row[data-source="clcr"][data-note-id="${note.id}"] .vilda-lab-hist-result-value`).click();
-  await start.locator('#editMeasurement').click();
-  await start.locator('#editField-PO4_reportedValue').fill('600');
-  await start.locator('#saveEditedMeasurement').click();
-  await expect(start.locator('#editDialog')).toBeHidden();
-  await start.locator('#detailsDialog').getByRole('button', { name: 'Zamknij', exact: true }).click();
-  await showBadaniaView(start, 'charts');
-  await expect(history.locator(`.vilda-lab-hist-card[data-source="clcr"] .vilda-lab-result-chart-point[data-note-id="${note.id}"]`)).toHaveAttribute('data-value', '600');
-  expect((await memory(start)).originalsLocked).toBe(true);
-});

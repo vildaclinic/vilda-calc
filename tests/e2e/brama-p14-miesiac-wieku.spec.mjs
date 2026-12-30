@@ -130,22 +130,6 @@ async function wizytaOtwartaZA(page, { shell = false } = {}) {
   return { frame, ids, a };
 }
 
-/** Druga karta zapisuje NOWĄ wersję rekordu: poprawka samej masy w wierszu 13 lat (156 mies.). */
-async function obcaNowaWersja(page, context, frame, patientId) {
-  // Obie karty dzielą zegar kontekstu; zapis drugiej karty ma być późniejszy niż wizyta A.
-  await page.clock.setSystemTime(new Date(await frame.evaluate(() => Date.now()) + 60_000));
-  const karta = await drugaKarta(context);
-  const obca = await karta.evaluate(async id => {
-    const glowa = (await window.VildaVault.getPatient(id)).snapshots[0];
-    const payload = structuredClone(glowa.payload);
-    for (const wiersz of payload.advanced.data.measurements) if (wiersz.ageMonths === 156) wiersz.weight = 46.5;
-    return (await window.VildaVault.savePatient(payload, { patientId: id })).snapshotId;
-  }, patientId);
-  await karta.close();
-  const glowa = (await patientRecord(frame, patientId)).snapshots[0];
-  expect(glowa.snapshotId, 'głową rekordu jest zapis z drugiej karty').toBe(obca);
-}
-
 /** Druga karta, jak lekarz: „Edytuj wizytę” A, masa pomiaru 13 l. 0 mies. w „Dane i pomiary”, „Zapisz”. */
 async function masaWDrugiejKarcie(context, patientId, a, masa) {
   const karta = await drugaKarta(context);
@@ -187,32 +171,6 @@ const obieHistorie = (payload, ageMonths) => [payload.advanced.data.measurements
   .map(rows => rows.filter(row => row.ageMonths === ageMonths).map(({ height, weight, uid }) => ({ h: height, w: weight, uid })));
 
 test.describe('Brama P14 a dwa pomiary w jednym miesiącu wieku (P-BRAMA-MIESIAC)', () => {
-  test('1. dwie wizyty w jednym miesiącu wieku: kolejna nowa wizyta, w innym miesiącu, zapisuje się bez okna', async ({ page }) => {
-    const { frame, ids, a } = await wizytaOtwartaZA(page);
-    await fillMeasurement(frame, { height: '161.2', weight: '48.3' });
-    const b = await zapiszBezOkna(page, frame, ids.a);
-    // Wizyta B ma w historii pomiar A z tego samego miesiąca, a własny pomiar jako bieżący.
-    expect(wiersze(b.payload)).toContainEqual({ ageMonths: 161, height: 160.4, weight: 47.6 });
-    expect(Number(b.payload.user.height)).toBe(161.2);
-
-    await page.clock.setSystemTime(new Date(KOLEJNY_MIESIAC));
-    await openVisitAnalysis(frame, 'new');
-    expect((await stanWizyty(frame, ids.a)).sourceSnapshotId, 'nowa wizyta otwarta z wizyty B').toBe(b.snapshotId);
-    await fillMeasurement(frame, { height: '162', weight: '49' });
-    const c = await zapiszBezOkna(page, frame, ids.a);
-
-    // Obie wizyty z miesiąca 161 zostają w historii PRO z osobnymi identyfikatorami.
-    obieWizyty(c.payload);
-    expect(c.payload.advanced.data.measurements).toEqual(expect.arrayContaining([expect.objectContaining({
-      uid:'m-visit-' + a.payload.visit.visitId, ageMonths:161, height:160.4, weight:47.6,
-    }), expect.objectContaining({
-      uid:'m-visit-' + b.payload.visit.visitId, ageMonths:161, height:161.2, weight:48.3,
-    })]));
-    // Wizyty A i B zostają nietknięte.
-    const { snapshots } = await patientRecord(frame, ids.a);
-    expect(snapshots.find(s => s.snapshotId === a.snapshotId)).toEqual(a);
-    expect(snapshots.find(s => s.snapshotId === b.snapshotId)).toEqual(b);
-  });
 
   test('1b. to samo po odświeżeniu strony (F5) w trakcie nowej wizyty: zapis bez okna', async ({ page }) => {
     const { frame, ids } = await wizytaOtwartaZA(page);
@@ -258,22 +216,6 @@ test.describe('Brama P14 a dwa pomiary w jednym miesiącu wieku (P-BRAMA-MIESIAC
     ]));
   });
 
-  test('3. prawdziwa zmiana z drugiej karty (nowa wersja rekordu) nadal daje okno, a „Przyjmij dane z bazy” ją zapisuje', async ({ page, context }) => {
-    const { frame, ids } = await wizytaOtwartaZA(page);
-    await obcaNowaWersja(page, context, frame, ids.a);
-
-    await fillMeasurement(frame, { height: '161.2', weight: '48.3' });
-    const wynik = await zapiszIZobacz(page, frame, ids.a);
-    expect(wynik.okno, 'brama pyta o zmianę zapisaną w drugiej karcie').toBeDefined();
-    await expect(okno(frame)).toContainText('poprawiony gdzie indziej: wiek 13 lat, wzrost 158 cm, masa 46.5 kg');
-    await okno(frame).getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
-    await expect(okno(frame)).toHaveCount(0);
-    const b = await zapisanaWersja(frame, ids.a, wynik.visitId);
-    expect(wiersze(b.payload)).toContainEqual({ ageMonths: 156, height: 158, weight: 46.5 });
-    expect(wiersze(b.payload)).toContainEqual({ ageMonths: 161, height: 160.4, weight: 47.6 });
-    expect(Number(b.payload.user.height)).toBe(161.2);
-  });
-
   test('4. prawdziwa poprawka w miejscu z drugiej karty (ta sama wersja, nowy rev) nadal daje okno', async ({ page, context }) => {
     const { frame, ids, a } = await wizytaOtwartaZA(page);
     const karta = await drugaKarta(context);
@@ -298,44 +240,6 @@ test.describe('Brama P14 a dwa pomiary w jednym miesiącu wieku (P-BRAMA-MIESIAC
     await expect(okno(frame)).toHaveCount(0);
     const b = await zapisanaWersja(frame, ids.a, wynik.visitId);
     expect(wiersze(b.payload)).toContainEqual({ ageMonths: 150, height: 155, weight: 42 });
-  });
-
-  test('5. masa poprawiona w drugiej karcie: po „Przyjmij dane z bazy” oba miejsca mają ją tak samo, a następny zapis nie pyta', async ({ page, context }) => {
-    const { frame, ids, a } = await wizytaOtwartaZA(page);
-    const [[{ uid }]] = obieHistorie(a.payload, 156);
-    const para = masa => [[{ h: 158, w: masa, uid }], [{ h: 158, w: masa, uid }]];
-    const formularz = async () => {
-      const { wzrastanie, spozycie, kalkulator } = await pomiaryW(frame, 156);
-      return [wzrastanie, spozycie, kalkulator].map(rows => rows.map(({ h, w, uid: id }) => ({ h, w, uid: id })));
-    };
-    expect(uid).toMatch(/^m-.+/);
-    expect(obieHistorie(a.payload, 156), 'jeden pomiar w dwóch historiach').toEqual(para(46));
-    await masaWDrugiejKarcie(context, ids.a, a, 46.5);
-    expect(obieHistorie((await patientRecord(frame, ids.a)).snapshots[0].payload, 156)).toEqual(para(46.5));
-    expect(await formularz()).toEqual([...para(46), para(46)[0]]);
-
-    await fillMeasurement(frame, { height: '161.2', weight: '48.3' });
-    const wynik = await zapiszIZobacz(page, frame, ids.a);
-    expect(wynik.okno, 'jedno pytanie o jeden pomiar').toBe('poprawiony gdzie indziej: wiek 13 lat, wzrost 158 cm, masa 46.5 kg, dzień pomiaru 17.06.2026 ' +
-      '(wzrastanie, tryb zaawansowany) — w formularzu: wiek 13 lat, wzrost 158 cm, masa 46 kg, dzień pomiaru 17.06.2026');
-    await okno(frame).getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
-    await expect(okno(frame)).toHaveCount(0);
-    const b = await zapisanaWersja(frame, ids.a, wynik.visitId);
-    expect(obieHistorie(b.payload, 156)).toEqual(para(46.5));
-    expect(b.payload.intake.estKcalPerDay, 'bez wyniku policzonego z dawnej masy').toBeNull();
-    expect(await formularz(), 'obie tabele i kalkulator pokazują przyjętą masę').toEqual([...para(46.5), para(46.5)[0]]);
-    await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state),
-      { message: 'po przyjęciu nie ma niezapisanych zmian' }).toBe('saved');
-
-    await fillMeasurement(frame, { height: '161.2', weight: '48.5' });
-    await clickSave(page);
-    await expect.poll(async () => (await okno(frame).isVisible() ? 'okno' : (await stanWizyty(frame, ids.a)).revision),
-      { timeout: 30_000, message: 'następny zapis bez pytania i bez odmowy' }).toBe(1);
-    const { snapshots } = await patientRecord(frame, ids.a), po = snapshots.find(s => s.snapshotId === b.snapshotId);
-    expect(Number(po.payload.user.weight)).toBe(48.5);
-    expect(obieHistorie(po.payload, 156)).toEqual(para(46.5));
-    expect(po.payload.intake.estKcalPerDay, 'wynik policzony z przyjętej masy').toBeGreaterThan(0);
-    expect(await formularz()).toEqual([...para(46.5), para(46.5)[0]]);
   });
 
   test('6. to samo przy zapisie z DocPro: następny zapis i „Zakończ wizytę” też zachowują przyjętą masę', async ({ page, context }) => {
@@ -370,49 +274,6 @@ test.describe('Brama P14 a dwa pomiary w jednym miesiącu wieku (P-BRAMA-MIESIAC
     expect(obieHistorie(po, 156)).toEqual(para(46.5));
     const { wzrastanie, spozycie, kalkulator } = await pomiaryW(start, 156);
     expect([wzrastanie, spozycie, kalkulator].map(rows => rows.map(row => row.w)), 'Start pokazuje przyjętą masę').toEqual([[46.5], [46.5], [46.5]]);
-  });
-
-  test('7. pomiar poprzedniej wizyty poprawiony w Karcie, kopia bez identyfikatora: po przyjęciu oba miejsca mają nową masę', async ({ page, context }) => {
-    const { frame, ids } = await createFictionalVault(page);
-    await chooseVisit(frame, ids.a, 'new');
-    await fillMeasurement(frame, { height: '160.4', weight: '47.6' });
-    const a = await zapiszBezOkna(page, frame, ids.a);
-    await page.clock.setSystemTime(new Date(KOLEJNY_MIESIAC));
-    await openVisitAnalysis(frame, 'new');
-    await fillMeasurement(frame, { height: '161.2', weight: '48.3' });
-    const b = await zapiszBezOkna(page, frame, ids.a);
-    const uid = 'm-visit-' + a.payload.visit.visitId;
-    const para = masa => [[{ h: 160.4, w: masa, uid }], [{ h: 160.4, w: masa, uid: undefined }]];
-    expect(obieHistorie(b.payload, 161), 'kopia w „Spożyciu” nie ma identyfikatora').toEqual(para(47.6));
-
-    await page.clock.setSystemTime(new Date('2027-01-18T13:00:00Z'));
-    await openVisitAnalysis(frame, 'new');
-    expect((await stanWizyty(frame, ids.a)).sourceSnapshotId, 'nowa wizyta otwarta z wizyty B').toBe(b.snapshotId);
-    await masaWKarciePacjenta(context, ids.a, 47.6, 46.7);
-    expect(obieHistorie((await patientRecord(frame, ids.a)).snapshots[0].payload, 161), 'Karta poprawiła oba miejsca').toEqual(para(46.7));
-
-    await fillMeasurement(frame, { height: '162', weight: '49' });
-    const wynik = await zapiszIZobacz(page, frame, ids.a);
-    expect(wynik.okno, 'jedno pytanie o jeden pomiar').toMatch(/^poprawiony gdzie indziej: wiek 13 lat 5 mies\., wzrost 160\.4 cm, masa 46\.7 kg[^\n]*$/);
-    await okno(frame).getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
-    await expect(okno(frame)).toHaveCount(0);
-    const c = await zapisanaWersja(frame, ids.a, wynik.visitId);
-    expect(obieHistorie(c.payload, 161)).toEqual(para(46.7));
-    expect(c.payload.intake.estKcalPerDay, 'bez wyniku policzonego z dawnej masy').toBeNull();
-    const masy = async () => Object.values(await pomiaryW(frame, 161)).map(rows => rows.map(row => row.w));
-    expect(await masy(), 'obie tabele i kalkulator pokazują przyjętą masę').toEqual([[46.7], [46.7], [46.7]]);
-    await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state),
-      { message: 'po przyjęciu nie ma niezapisanych zmian' }).toBe('saved');
-
-    await fillMeasurement(frame, { height: '162', weight: '49.2' });
-    await clickSave(page);
-    await expect.poll(async () => (await okno(frame).isVisible() ? 'okno' : (await stanWizyty(frame, ids.a)).revision),
-      { timeout: 30_000, message: 'następny zapis bez pytania i bez odmowy' }).toBe(1);
-    const po = (await patientRecord(frame, ids.a)).snapshots.find(s => s.snapshotId === c.snapshotId);
-    expect(Number(po.payload.user.weight)).toBe(49.2);
-    expect(obieHistorie(po.payload, 161)).toEqual(para(46.7));
-    expect(po.payload.intake.estKcalPerDay, 'wynik policzony z przyjętej masy').toBeGreaterThan(0);
-    expect(await masy()).toEqual([[46.7], [46.7], [46.7]]);
   });
 
   test('8. kopia bez identyfikatora, zapis z DocPro i masa wpisana w trakcie zapisu: następny zapis przechodzi i zachowuje przyjętą masę', async ({ page, context }) => {

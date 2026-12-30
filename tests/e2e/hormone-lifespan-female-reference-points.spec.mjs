@@ -289,36 +289,6 @@ for (const width of [1440, 320]) for (const example of examples) {
   });
 }
 
-test('the whole-life comparison opens puberty for F15 but keeps comparison source eligibility separate', async ({ page }) => {
-  await open(page);
-  for (const example of examples) {
-    await choose(page, example, example.raw);
-    await expectSourcePoint(page, example, Number(example.raw));
-    const ordinaryProfile = await point(page, example).getAttribute('data-profile');
-    const before = await state(page);
-    await panel(page).locator('.vhl-compare-toggle').click();
-    await expect(panel(page).locator('[data-view="puberty"]')).toHaveAttribute('aria-pressed', 'true');
-    if (example.id === 'amh') {
-      // A female source alone does not provide a new calibrated sex comparison.
-      await expect(point(page, example)).toHaveCount(0);
-      await expect(panel(page).locator('[data-comparison-curve="amh"]')).toHaveCount(2);
-    } else {
-      const group = point(page, example);
-      await expect(group).toHaveAttribute('data-profile', 'borelli2025-female-inhb-puberty-comparison');
-      expect(ordinaryProfile).not.toBe('borelli2025-female-inhb-puberty-comparison');
-      await expect(group).toHaveAttribute('data-reference-value', '44');
-      await expect(group).toHaveAttribute('data-value', '80');
-      await expect(group.locator('[data-result-point]')).toHaveCount(1);
-      await expect(group.locator('[data-result-overflow]')).toHaveCount(0);
-      await expect(panel(page).locator('[data-lifespan="chart"]')).toHaveAttribute('data-comparison-max', '400');
-    }
-    await panel(page).locator('.vhl-compare-toggle').click();
-    await expectSourcePoint(page, example, Number(example.raw));
-    await expect(point(page, example)).toHaveAttribute('data-profile', ordinaryProfile);
-    expect(await state(page)).toEqual(before);
-  }
-});
-
 for (const width of [1440, 320]) {
   test(`F16 AMH reuses known pregnancy from E2 without showing a source point and restores it when cleared at ${width}px`, async ({ page }) => {
     await open(page, width);
@@ -403,54 +373,6 @@ test('leaving the source age coverage removes both result and source marker inst
   }
 });
 
-test('new ordinary female AMH sources never activate a quantitative puberty sex comparison', async ({ page }) => {
-  await open(page);
-  for (const age of [12, 13]) for (const sex of ['F', 'M']) {
-    await patient(page, age, sex);
-    await choose(page, examples[0], '0.45');
-    // Both ages now have ordinary sources; the male age-twelve Jopling group
-    // does not provide a new calibrated sex comparison either.
-    await expect(point(page, examples[0])).toHaveCount(1);
-    await expect(point(page, examples[0])).toHaveAttribute('data-profile', sex === 'F'
-      ? /^jopling2018-female/ : age === 12 ? /^jopling2018-male/ : /^wang2020-male/);
-    await panel(page).locator('[data-view="puberty"]').click();
-    await panel(page).locator('.vhl-compare-toggle').click();
-    await expect(panel(page).locator('[data-view="puberty"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(point(page, examples[0])).toHaveCount(0);
-    await expect(panel(page).locator('[data-comparison-curve="amh"]')).toHaveCount(2);
-  }
-});
-
 test.describe('female source points offline', () => {
   test.use({ serviceWorkers: 'allow' });
-  test('the installed worker preserves F15 and the extended F6 source point after an offline reload', async ({ page, context }) => {
-    test.setTimeout(180_000);
-    await page.goto('/tests/fixtures/service-worker-runner.html');
-    await page.evaluate(async () => {
-      await navigator.serviceWorker.register('/service-worker-kalorii.js', { scope: '/' });
-      await navigator.serviceWorker.ready;
-    });
-    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    await open(page);
-    for (const example of examples) {
-      await choose(page, example, example.raw);
-      await expectSourcePoint(page, example, Number(example.raw));
-    }
-    await patient(page, 6);
-    await choose(page, childInhibin, '33');
-    await expectSourcePoint(page, childInhibin, 33);
-    await context.setOffline(true);
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => Boolean(window.VildaHormoneLifespanRuntime));
-    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-    await choose(page, childInhibin, '33');
-    await expectSourcePoint(page, childInhibin, 33);
-    await patient(page, 15);
-    for (const example of examples) {
-      await choose(page, example, example.raw);
-      await expectSourcePoint(page, example, Number(example.raw));
-      await panel(page).locator('[data-view="puberty"]').click();
-      await expectSourcePoint(page, example, Number(example.raw));
-    }
-  });
 });

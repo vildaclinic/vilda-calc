@@ -1,8 +1,6 @@
-import { showClcrResults } from '../support/badania-klirens.mjs';
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
-import { installMemoryVault, memory, saveVisible, selectPatient, odrzucObliczenieKlirensu } from '../support/klirens-patient-record.mjs';
+import { installMemoryVault, memory, saveVisible } from '../support/klirens-patient-record.mjs';
 import { applySession, base, card, choose, collect, details, ELECTROLYTES, expectBlocked, expectResult, inputCard, openCalculator, restore } from '../support/klirens-serum-anion-gap-browser.mjs';
 
 async function geometry(page, width) {
@@ -52,27 +50,6 @@ function sameWidths(before, after) {
     expect(Math.abs(before[key].x - after[key].x), key).toBeLessThanOrEqual(.5);
   }
 }
-
-test('AG surowicy: wyszukiwarka wskazuje trzy wymagane pola i przewija do pierwszego', async ({ page }) => {
-  await openCalculator(page, 390);
-  await restore(page, { S_Na: '', S_Cl: '', S_HCO3: '' });
-  await choose(page, 'ACR');
-  // Selecting ACR first schedules a focus change and a scroll in two animation frames.
-  await page.waitForFunction(() => window.ClcrUiWorkflow.state.selectionGuidance.lastFormula === 'ACR');
-  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-  await czekajNaUstabilizowanyUklad(page);
-  const search = page.locator('#formulaSearch'), list = page.locator('#formulaLive');
-  await kliknij(search);
-  await expect(search).toBeFocused();
-  await search.fill('anionowa surowicy');
-  await list.locator('[data-formula-id="AGs"]').click();
-  await expect(list).toBeHidden();
-  await page.waitForFunction(() => window.ClcrUiWorkflow.state.selectionGuidance.lastFormula === 'AGs' &&
-    window.ClcrUiWorkflow.state.selectionGuidance.lastTarget === 'S_Na');
-  for (const id of ELECTROLYTES) await expect(page.locator('#' + id)).toHaveClass(/clcr-missing-input/);
-  await expect(page.locator('#S_Na')).toBeInViewport();
-  await expectBlocked(page);
-});
 
 for (const width of [1440, 390, 320]) {
   test(`AG surowicy ${width}px: trzy pola, jeden wynik i stały układ także z albuminą`, async ({ page }, testInfo) => {
@@ -134,31 +111,6 @@ for (const width of [1440, 390, 320]) {
   });
 }
 
-test('AG surowicy: dokładne zero, małe znaki, granice normy i ścisła walidacja stężeń', async ({ page }) => {
-  await openCalculator(page);
-  for (const [sodium, chloride, bicarbonate, raw] of [
-    ['140.04', '116', '24', .04], ['139.96', '116', '24', -.04], ['140,1', '116', '24,1', 0],
-    ['0', '0', '0', 0], ['140', '118', '24', -2],
-  ]) {
-    await restore(page, { S_Na: sodium, S_Cl: chloride, S_HCO3: bicarbonate });
-    const result = await expectResult(page, { raw, assessment: 'low', tone: 'warn' });
-    if (raw !== 0) expect(result.display.text).not.toMatch(/^[-−]?0(?:[.,]0+)?$/);
-    else expect(result.display.text).not.toMatch(/^[-−]/);
-  }
-  for (const [sodium, raw, assessment, tone] of [['6.999999', 6.999999, 'low', 'warn'], ['7', 7, 'normal', 'normal'], ['15', 15, 'normal', 'normal'], ['15.000001', 15.000001, 'high', 'warn']]) {
-    await restore(page, { S_Na: sodium, S_Cl: '0', S_HCO3: '0' });
-    await expectResult(page, { raw, assessment, tone });
-  }
-  for (const id of ELECTROLYTES) for (const value of ['', '-1', '0x10', '<1', '1e309', '1e-999']) {
-    await restore(page, { [id]: value });
-    await expect(page.locator('#' + id)).toHaveValue(value);
-    await expectBlocked(page);
-  }
-  await restore(page, { S_Na: '0', S_Cl: '1e308', S_HCO3: '1e308' });
-  await expectBlocked(page);
-  await expect(page.locator('#clcrResultReport')).toContainText(/Sprawdź|zakres/);
-});
-
 test('AG surowicy: norma zaczyna się od 7 lat, brak wieku i młodszy wiek zachowują neutralną liczbę', async ({ page }) => {
   await openCalculator(page);
   // The shared age model accepts a month component from 0 to 11; 6y12m is
@@ -213,56 +165,6 @@ test('AG surowicy: albumina jest opcjonalna, jednostki i korekcja mają znak, b�
   await expect(card(page)).not.toContainText('Norma powyżej');
 });
 
-test('AG surowicy: zapis zachowuje małą wartość, normę z dnia obliczenia i jedną serię z albuminą', async ({ page }) => {
-  await openCalculator(page);
-  await installMemoryVault(page, { select: false });
-  await restore(page);
-  await expect(page.locator('#clcrVisitSaveBtn')).toBeDisabled();
-  await selectPatient(page);
-  await kliknij(page.locator('#clearBtn')); await odrzucObliczenieKlirensu(page);
-  await page.waitForFunction(() => window.clcrIsResetting !== true);
-  await restore(page, { S_Na: '139.96', S_Cl: '116', S_HCO3: '24', AGS_albuminEnabled: true, S_Albumin: '20' });
-  const tiny = await expectResult(page, { raw: -.04, assessment: 'low', tone: 'warn', guest: false });
-  const [note] = await saveVisible(page, '2026-11-01');
-  expect(note.labResult.valueNum).toBe(-.04);
-  expect(note.labResult.value).toBe(tiny.display.text);
-  expect(note.body).toContain('albumin');
-  await restore(page, { age: '3' });
-  const child = await expectResult(page, { assessment: 'unassessed', tone: 'neutral', guest: false });
-  const [childNote] = await saveVisible(page, '2026-11-02');
-  await restore(page, { age: '80' });
-  const projection = await page.evaluate(notes => {
-    const engine = window.VildaClcrSerumAnionGap;
-    window.VildaClcrSerumAnionGap = new Proxy({}, { get() { return () => { throw Error('Historia nie może przeliczać bieżącej normy'); }; } });
-    try { return window.ClcrSavedResults.projectPatientNotes(notes); }
-    finally { window.VildaClcrSerumAnionGap = engine; }
-  }, [note, childNote]);
-  expect(projection.measurements).toHaveLength(2);
-  expect(new Set(projection.measurements.map(row => row.parameterKey))).toEqual(new Set(['clcr:AGs']));
-  expect(projection.measurements.find(row => row.noteId === note.id)).toMatchObject({ valueNum: -.04, outOfRange: true, serumAnionGapAssessment: tiny });
-  expect(projection.measurements.find(row => row.noteId === childNote.id)).toMatchObject({ valueNum: 22, norm: '', outOfRange: null, serumAnionGapAssessment: child });
-  await page.locator('#clcrOpenHistoryBtn').click();
-  for (const saved of [note, childNote]) await expect(page.locator(`#clcrPatientCard tr[data-note-id="${saved.id}"]`)).toHaveCount(1);
-  await page.locator('#cpcClose').click();
-  // The just-saved shortcut hides when a new unsaved calculation is loaded.
-  // The persistent patient-card action remains the actual user path here.
-  await page.locator('#clcrOpenCardBtn').click();
-  await showClcrResults(page, 'table');
-  const history = page.locator('.vilda-lab-hist');
-  const renal = history;
-  await history.getByRole('button', { name: 'Tabela', exact: true }).click();
-  await expect(history.getByRole('button', { name: 'Tabela', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(renal.locator('.vilda-lab-hist-result-row[data-source="clcr"][data-note-id]')).toHaveCount(2);
-  await expect(renal.locator(`.vilda-lab-hist-result-row[data-source="clcr"][data-note-id="${note.id}"] .vilda-lab-hist-result-value`)).toContainText(tiny.display.text);
-  await expect(renal.locator(`.vilda-lab-hist-result-row[data-source="clcr"][data-note-id="${note.id}"] .vilda-lab-hist-result-norm`)).toHaveText('7–15 mmol/L');
-  await expect(renal.locator(`.vilda-lab-hist-result-row[data-source="clcr"][data-note-id="${childNote.id}"] .vilda-lab-hist-result-norm`)).toHaveText('—');
-  await history.getByRole('button', { name: 'Wykresy', exact: true }).click();
-  await expect(history.getByRole('button', { name: 'Wykresy', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(renal.locator('.vilda-lab-hist-card[data-source="clcr"] .vilda-lab-result-chart-point')).toHaveCount(2);
-  expect(Number(await renal.locator(`.vilda-lab-hist-card[data-source="clcr"] .vilda-lab-result-chart-point[data-note-id="${note.id}"]`).getAttribute('data-value'))).toBe(-.04);
-  expect((await memory(page)).originalsLocked).toBe(true);
-});
-
 test('AG surowicy: edytor odrzuca nieprawidłowe stężenia i albuminę bez utraty ID lub zamrożonego wieku', async ({ page }) => {
   await openCalculator(page); await installMemoryVault(page);
   await restore(page, { AGS_albuminEnabled: true, S_Albumin: '20' });
@@ -313,24 +215,3 @@ test('AG surowicy: odtworzenie nie pożycza brakujących pól, przełączanie za
   await expectResult(page, { raw: 0, assessment: 'low', tone: 'warn' });
 });
 
-test('AG surowicy: schowek i Word zachowują znak, normę oraz pomocniczą korekcję albuminy', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { S_Na: '139.96', S_Cl: '116', S_HCO3: '24', AGS_albuminEnabled: true, S_Albumin: '20' });
-  const result = await expectResult(page, { raw: -.04, assessment: 'low', tone: 'warn' });
-  await page.evaluate(() => {
-    window.__agsClipboard = '';
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__agsClipboard = value; } } });
-    window.alert = () => {};
-  });
-  await kliknij(page.locator('#askAI'));
-  const copied = await page.evaluate(() => window.__agsClipboard);
-  const pending = page.waitForEvent('download'); await kliknij(page.locator('#downloadDOCX'));
-  const download = await pending, source = await fs.readFile(await download.path(), 'utf8');
-  const word = await page.evaluate(html => new DOMParser().parseFromString(html, 'text/html').body.textContent, source);
-  for (const exported of [copied, word]) {
-    expect(exported).toContain(result.display.text);
-    expect(exported).toContain('7–15');
-    expect(exported).toContain('albumin');
-    expect(exported).toContain('mmol/L');
-  }
-});

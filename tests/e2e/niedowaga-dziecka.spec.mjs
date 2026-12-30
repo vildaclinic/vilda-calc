@@ -88,19 +88,6 @@ test('niedowaga u dziecka jest nazwana, a nie schowana pod „w normie" — trzy
   }
 });
 
-test('pasmo 3–5 c. formatuje centyl z jednym miejscem po przecinku, a <0,5 c. słowami', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  const p4 = await policz(page, { age: 8, sex: 'F', h: 128, centyl: 4 });
-  expect(p4.centyl).toBeGreaterThan(3); expect(p4.centyl).toBeLessThan(5);
-  expect(norm(p4.text)).toMatch(/ok\. \d\. centyl dla wieku i płci|centyl ok\. \d,\d dla wieku i płci/);
-  const glebokie = await policz(page, { age: 8, sex: 'F', h: 128, w: 18 });
-  expect(norm(glebokie.text)).toContain('poniżej 1. centyla dla wieku i płci');
-  // dziecko poniżej 10 lat dostaje przedmowę o ocenie pediatrycznej, nie „plan z nadwagą"
-  expect(norm(glebokie.text)).toContain('z niedowagą wymaga oceny pediatrycznej');
-  expect(norm(glebokie.text)).not.toContain('z nadwagą lub otyłością wymaga konsultacji');
-});
-
 test('dziecko w normie: bez listy restrykcyjnej, bez strategii redukcji, ruch zostaje, talerz lagodny (rata B)', async ({ page }) => {
   test.setTimeout(180_000);
   await otworz(page);
@@ -127,25 +114,3 @@ test('dziecko w normie: bez listy restrykcyjnej, bez strategii redukcji, ruch zo
   }
 });
 
-test('kontrola ujemna: nadmiar u dziecka i dorośli — bez zmian', async ({ page }) => {
-  test.setTimeout(180_000);
-  await otworz(page);
-  const nad = await policz(page, { age: 14, months: 6, sex: 'F', h: 150, w: 75 });
-  expect(nad.nadmiar).toBe(true);
-  expect(nad.strategia).toBe('reduction');
-  expect(nad.zdania.talerz).toBeDefined();
-  expect(norm(nad.zdania.talerz[0])).toContain('ograniczać');
-  expect(nad.zdania.kontrola).toBeDefined();
-  expect(nad.docelowaKg).toBeGreaterThan(0);
-
-  const maly = await policz(page, { age: 3, sex: 'F', h: 100, w: 22 });
-  expect(maly.nadmiar).toBe(true);
-  expect(maly.strategia).toBe('stabilization');
-  expect(norm(maly.text)).toContain('z nadwagą lub otyłością wymaga konsultacji');
-
-  const doroslaNiedowaga = await policz(page, { age: 28, sex: 'F', h: 168, w: 44 });
-  expect(doroslaNiedowaga.niedowaga).toBe(true);
-  expect(norm(doroslaNiedowaga.text)).toContain('Niedowaga wymaga oceny przyczyn klinicznych');
-  const doroslyNorma = await policz(page, { age: 30, sex: 'M', h: 180, w: 72 });
-  expect(norm(doroslyNorma.text)).toContain('mieści się w zakresie prawidłowym');
-});

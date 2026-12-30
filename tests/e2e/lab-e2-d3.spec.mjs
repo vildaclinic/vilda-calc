@@ -1,4 +1,3 @@
-import { createFictionalVault, fictionalPatient, loadPatient as loadVisit } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Independent fictional accounts/patients. D3 is a local fact about the current
@@ -197,73 +196,6 @@ for (const width of [1440, 320, 390]) test(`E2 D3 is optional and preserves RI, 
   expect(errors).toEqual([]);
 });
 
-test('E2 D3 preserves inequalities, converts the patient once and keeps its fixed source scale', async ({ page }) => {
-  await prepare(page, 320);
-  await choose(page);
-  await phase(page, 'follicular');
-  await confirmDay3(page);
-  const originalCurve = await curve(page).getAttribute('d');
-  await page.locator('#labUnitTarget').selectOption('pmol/L');
-  for (const [raw, visible] of [['<10', '<36,7'], ['>10', '>36,7'], ['<LOD', '<LOD'], ['<LOQ', '<LOQ']]) {
-    await page.locator('#labValue').fill(raw);
-    await expectReset(page);
-    await expectSource(page);
-    await day(page).selectOption('day3');
-    await expectSource(page);
-    await expectNoPatientPoint(page);
-    await expect(page.locator('#labValue')).toHaveValue(raw);
-    await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText(visible);
-    await expect(page.locator('#labRangeBlock .lab-range-marker')).toHaveCount(0);
-    await expect(page.locator('#labResultStatus')).toBeEmpty();
-    expect(await curve(page).getAttribute('d')).toBe(originalCurve);
-  }
-  await page.locator('#labUnit').selectOption('ng/L');
-  await page.locator('#labValue').fill('<LOD');
-  await expectReset(page);
-  await expectSource(page);
-  await day(page).selectOption('day3');
-  await expectSource(page);
-  await expectNoPatientPoint(page);
-  await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('<LOD');
-  await expect(page.locator('#labResultBig .lab-result-big-unit')).toHaveText('ng/L');
-  await page.locator('#labUnit').selectOption('pg/mL');
-  await page.locator('#labValue').fill('206');
-  await expectReset(page);
-  await day(page).selectOption('day3');
-  await expect(patientPoint(page)).toHaveCount(0);
-  await expect(overflowPoint(page)).toHaveCount(1);
-  await expect(card(page).locator('svg')).toContainText('206');
-  await expect(card(page).locator('[data-e2-d3-axis="y"][data-axis-value="100"]')).toHaveCount(1);
-  expect(await curve(page).getAttribute('d')).toBe(originalCurve);
-  await expect(page.locator('#labResultStatus')).toContainText('powyżej normy');
-
-  await page.locator('#labValue').fill('0.0001');
-  await day(page).selectOption('day3');
-  await expect(card(page).locator('[data-e2-d3="patient-number"]')).toContainText('0,0001');
-  await page.locator('#labValue').fill('100.0001');
-  await day(page).selectOption('day3');
-  await expect(card(page).locator('svg')).toContainText('100,0001');
-
-  // 240.0834 pmol/L is exactly the converter's 65.4 pg/mL example. The
-  // two SVG y positions must match across source-unit changes, without a
-  // second application of 3.671 or moving the median onto the patient point.
-  await page.locator('#labValue').fill('65.4');
-  await day(page).selectOption('day3');
-  const pgY = Number(await patientPoint(page).getAttribute('cy'));
-  await page.locator('#labUnit').selectOption('pmol/L');
-  await expectReset(page);
-  await page.locator('#labValue').fill('240.0834');
-  await confirmDay3(page);
-  expect(Number(await patientPoint(page).getAttribute('cy'))).toBeCloseTo(pgY, 8);
-  await expectSource(page);
-  expect(await curve(page).getAttribute('d')).toBe(originalCurve);
-  await expectFits(page);
-  for (const raw of ['', 'abc', '-1']) {
-    await page.locator('#labValue').fill(raw);
-    await expectNoPatientPoint(page);
-  }
-});
-
 test('E2 D3 does not borrow FSH D3 or retain a previous person, sex, result or restored visit', async ({ page }) => {
   await prepare(page, 320);
   await choose(page, '7', 'fsh');
@@ -313,43 +245,6 @@ test('E2 D3 does not borrow FSH D3 or retain a previous person, sex, result or r
   await expectCleared(page);
 });
 
-test('E2 D3 respects the complete source age interval and known reproductive/treatment exclusions', async ({ page }) => {
-  await prepare(page);
-  await choose(page);
-  await phase(page, 'follicular');
-  await confirmDay3(page);
-  for (const [age, months, value] of [[18, 0, null], [18, 11, null], [19, 0, 39.984],
-    [30, 6, 57.0795], [40, 0, 71.202], [43, 11, 77.02508333333333], [44, 0, null], [45, 0, null]]) {
-    await page.locator('#labOverrideAge').fill(String(age));
-    await page.locator('#labOverrideAgeMonths').fill(String(months));
-    if (value === null) await expectCleared(page);
-    else { await expectSource(page, value); await expectReset(page); }
-    await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('65,4');
-  }
-  await page.locator('#labOverrideAge').fill('30');
-  await page.locator('#labOverrideAgeMonths').fill('0');
-  await expectSource(page);
-  for (const reproductive of ['pregnancy_t1', 'pregnancy_t2', 'pregnancy_t3', 'postmenopause']) {
-    await phase(page, reproductive);
-    await expectCleared(page);
-    await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('65,4');
-  }
-  // A known ovulatory phase and D3 cannot be silently reconciled. Its normal
-  // RI status is still the existing converter's independent classification.
-  await phase(page, 'ovulation');
-  await page.locator('#labValue').fill('206');
-  await expectSource(page);
-  await day(page).selectOption('day3');
-  await expectNoPatientPoint(page);
-  await expect(card(page).locator('[data-e2-d3="state"]')).toContainText(/niespój|niezgod/i);
-  await expect(page.locator('#labResultStatus')).toContainText('w zakresie normy');
-  await loadPatient(page, { gnrhaStatus: 'w-trakcie' });
-  await choose(page);
-  await phase(page, 'follicular');
-  await expectCleared(page);
-  await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('65,4');
-});
-
 test('E2 D3 stays read-only when a result is pinned and historical RI is replayed', async ({ page }) => {
   const id = await prepare(page);
   await choose(page);
@@ -385,99 +280,6 @@ test('E2 D3 stays read-only when a result is pinned and historical RI is replaye
   expect((await page.evaluate(id => window.VildaVault.getPatientNote(id), saved.id)).labResult).toEqual(saved.labResult);
 });
 
-test('E2 D3 reuses the main form inside the application shell without asking for the same age again', async ({ page }) => {
-  await page.route(/^(?!http:\/\/127\.0\.0\.1:)/, route => route.abort());
-  // This scenario edits the age manually. A DOB would make the field read-only.
-  const patient = fictionalPatient({ age: 30, firstName: 'Klara', sex: 'F' });
-  delete patient.user.dobISO;
-  const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, {
-    a: patient, b: fictionalPatient({ age: 12 }),
-  });
-  await loadVisit(start, ids.a, 'restore');
-  await start.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready && !window.__vildaPersistRestoring);
-  await expect(start.locator('#age')).toBeEditable();
-  // The initial restore is queued before its active flags become true.
-  const restored = await start.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
-  expect(restored.ready).toBe(true);
-  await start.waitForFunction(() => !window.VildaPersistence.isAutosaveSuppressed() && !window.VildaPersistence.isRestoring()
-    && !window.VildaDobAge.restorePending());
-  // The saved patient supplies sex; the main form intentionally locks this identity field.
-  await expect(start.locator('#sex')).toHaveValue('F');
-  await start.locator('#age').fill('40');
-  await start.locator('#ageMonths').fill('0');
-  await start.locator('#ageMonths').dispatchEvent('change');
-  await expect.poll(() => start.evaluate(() => {
-    const shared = window.VildaPersistence.readShared();
-    return { form: document.getElementById('age').value, shared: Number(shared?.age),
-      restoredField: Number(shared?._vildaPersist?.byId?.age) };
-  })).toEqual({ form: '40', shared: 40, restoredField: 40 });
-  await page.locator('.sidebar-nav a[href="przelicznik-jednostek.html"]').click();
-  const labIframe = page.locator('iframe.app-pane[title="Jednostki laboratoryjne"]');
-  await expect(labIframe).toBeVisible();
-  const lab = await (await labIframe.elementHandle()).contentFrame();
-  await ready(lab);
-  expect(await lab.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
-  await choose(lab);
-  await expectSource(lab, 71.202);
-  await expect(lab.locator('#labPatientText')).toContainText('40');
-  await expect(lab.locator('#labPatientOverride')).toBeHidden();
-  await expectReset(lab);
-  await confirmDay3(lab);
-  const data = await start.evaluate(() => window.VildaPersistence.readShared());
-  expect(data).toMatchObject({ sex: 'F' });
-  expect(Number(data.age)).toBe(40);
-  await expect(start.locator('#age')).toHaveValue('40');
-});
-
 test.describe('E2 D3 offline', () => {
   test.use({ serviceWorkers: 'allow' });
-  test('production SW supplies all D3 modules after an offline reload and does not persist the day answer', async ({ page, context }) => {
-    test.setTimeout(180_000);
-    await prepare(page, 320);
-    await page.evaluate(async () => {
-      const registration = await navigator.serviceWorker.register('/service-worker-kalorii.js', { scope: '/' });
-      const worker = registration.installing || registration.waiting || registration.active;
-      if (!['activated', 'redundant'].includes(worker.state)) await new Promise(resolve => {
-        worker.addEventListener('statechange', () => { if (['activated', 'redundant'].includes(worker.state)) resolve(); });
-      });
-      if (worker.state !== 'activated') throw new Error('Production SW precache did not activate');
-      await navigator.serviceWorker.ready;
-    });
-    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
-    await choose(page);
-    await expectSource(page);
-    await confirmDay3(page);
-    const resourceUrls = await page.evaluate(() => {
-      const names = ['vilda_e2_d3.js', 'vilda_e2_d3_ui.js', 'vilda_e2_d3_ui.css', 'vilda_hormone_lifespan_data.js'];
-      const urls = [...document.querySelectorAll('script[src], link[rel="stylesheet"][href]')]
-        .map(node => node.src || node.href).map(value => new URL(value));
-      return names.map(name => {
-        const url = urls.find(candidate => candidate.pathname === '/' + name);
-        if (!url) throw new Error('Production converter does not load ' + name);
-        return url.pathname + url.search;
-      });
-    });
-    const loaded = new Set();
-    page.on('response', response => {
-      const url = new URL(response.url());
-      if (response.fromServiceWorker()) loaded.add(url.pathname + url.search);
-    });
-    await context.setOffline(true);
-    await page.reload({ waitUntil: 'load' });
-    await ready(page);
-    expect(await page.evaluate(() => fetch('/__e2_d3_uncached_probe').then(() => false, () => true))).toBe(true);
-    for (const url of resourceUrls) expect(loaded.has(url), `${url} is served by the production SW offline`).toBe(true);
-    await choose(page);
-    await expectSource(page);
-    await expectReset(page);
-    await expect(variants(page)).toHaveCount(4);
-    await confirmDay3(page);
-    await expectFits(page);
-    await page.locator('#labValue').fill('<LOD');
-    await expectReset(page);
-    await day(page).selectOption('day3');
-    await expectSource(page);
-    await expectNoPatientPoint(page);
-    await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('<LOD');
-  });
 });

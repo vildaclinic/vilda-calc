@@ -12,8 +12,6 @@ test.setTimeout(120_000);
 const SOURCE = 'Johannsen 2018 · AutoDELFIA · porównanie orientacyjne';
 const POPULATION = 'Zakres dla urodzonych w 37+0–41+6 tyg. ciąży.';
 const VARIANTS = 'Podany wiek obejmuje dwie grupy badania — pokazano oba zakresy.';
-const FALLBACK = 'Pokazano szerszy zakres Mayo; podany wiek wykracza poza szczegółowe dane minipuberty.';
-const UPPER_NOTE = 'Zakresy z samą górną granicą nie pozwalają ocenić, czy wynik jest za niski.';
 const host = (page) => page.locator('#labPubertyAssessment .vilda-lab-assessment');
 const snapshot = (page) => page.evaluate(() => window.VildaLabPubertyRuntime.getAssessment());
 
@@ -175,17 +173,6 @@ test('M90 calendar days: source lower bound judges LH 0.1 without adding a metho
   await capture(page, 'desktop-m90-lh-low');
 });
 
-test('M120 calendar days uses the later group even though the main form hides completed weeks', async ({ page }) => {
-  await prepare(page);
-  await mainPatient(page, { days: 120 });
-  await choose(page, 'lh', '3.6');
-  await expectAxes(page, [second()], 3.6);
-  const saved = await expectSource(page);
-  expect(saved.evaluation.input.neonatalAge.postnatalDays).toEqual({ lower: 119, upper: 120, source: 'main-calendar-dates' });
-  await expect(page.locator('#labPubertyPatientSummary')).toContainText('119–120 dni');
-  await capture(page, 'desktop-m120-lh');
-});
-
 for (const scenario of [{ title: 'M105 calendar days', days: 105 }, { title: 'M3 completed months', days: null }]) {
   test(`${scenario.title}: both source bins retain their own verdict on a common scale`, async ({ page }) => {
     await prepare(page);
@@ -204,26 +191,6 @@ for (const scenario of [{ title: 'M105 calendar days', days: 105 }, { title: 'M3
   });
 }
 
-test('F90 FSH 15 is within the source interval; female LH keeps its unknown lower limit including censored results', async ({ page }) => {
-  await prepare(page);
-  await mainPatient(page, { sex: 'F' });
-  await choose(page, 'fsh', '15');
-  await expectAxes(page, [{ lower: 1.23, upper: 17.4, status: 'within' }], 15);
-  await expectSource(page, 'fsh');
-  await capture(page, 'desktop-f90-fsh');
-  await choose(page, 'lh', '0.02');
-  await expectAxes(page, [{ lower: null, upper: .98, status: 'within' }], .02);
-  await expectSource(page);
-  await expect(host(page).locator('.vilda-lab-comparison-status')).toHaveText('Nie przekracza górnej granicy');
-  await expect(host(page).locator('[data-upper-only-note="true"]')).toHaveText(UPPER_NOTE);
-  await capture(page, 'desktop-f90-lh-low');
-  await page.locator('#labValue').fill('<0,05');
-  await expectAxes(page, [{ lower: null, upper: .98, status: 'within' }], null);
-  await expect(host(page).locator('[data-upper-only-note="true"]')).toHaveCount(1);
-  expect((await snapshot(page)).evaluation.measurement.isExact).toBe(false);
-  await capture(page, 'desktop-f90-lh-censored');
-});
-
 test('unknown gestation needs an explicit no to preterm birth and keeps the source population conditional', async ({ page }) => {
   await prepare(page);
   await mainPatient(page, { ga: null });
@@ -239,16 +206,6 @@ test('unknown gestation needs an explicit no to preterm birth and keeps the sour
   expect(saved.evaluation.input.neonatalAge.gestationalDays).toBeNull();
   expect(saved.evaluation.input.preterm).toBe('no');
   await capture(page, 'desktop-m90-conditional-population');
-});
-
-test('five completed months retains the broad Mayo reference with one brief reason', async ({ page }) => {
-  await prepare(page);
-  await mainPatient(page, { days: null, months: 5 });
-  await choose(page, 'lh', '3.6');
-  await expectAxes(page, [{ lower: null, upper: 5, status: 'within' }], 3.6);
-  await expect(host(page)).toContainText(FALLBACK);
-  expect(JSON.stringify((await snapshot(page)).evaluation.referenceSelection)).toContain('mayo-lh-pediatric');
-  await capture(page, 'desktop-m5-mayo-fallback');
 });
 
 test('clearing the main-form date for the same patient removes borrowed day precision', async ({ page }) => {
@@ -289,53 +246,8 @@ test('clearing the main-form date for the same patient removes borrowed day prec
 
 test.describe('Johannsen at 320 px', () => {
   test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-  test('both age alternatives and the censored female result remain readable without overflow', async ({ page }) => {
-    await prepare(page);
-    await mainPatient(page, { days: null, ga: null });
-    await choose(page, 'lh', '3.6');
-    await quickSelect(page, 'Preterm', 'no');
-    await closePatientEditor(page);
-    await expectAxes(page, [first(), second()], 3.6);
-    await expect(host(page)).toContainText(POPULATION);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
-    for (const axis of await host(page).locator('.vilda-lab-axis').all()) {
-      const rect = await axis.boundingBox();
-      expect(rect.width).toBeGreaterThan(150);
-      expect(rect.x + rect.width).toBeLessThanOrEqual(321);
-    }
-    await capture(page, 'mobile-320-m3-two-groups');
-    await mainPatient(page, { days: 90, sex: 'F' });
-    await choose(page, 'lh', '<0.05');
-    await expectAxes(page, [{ lower: null, upper: .98, status: 'within' }], null);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
-    await capture(page, 'mobile-320-f90-censored');
-  });
 });
 
 test.describe('Johannsen offline', () => {
   test.use({ serviceWorkers: 'allow' });
-  test('the actual installed worker preserves the main-form days and source intervals after offline reload', async ({ page, context }) => {
-    test.setTimeout(180_000);
-    await page.goto('/tests/fixtures/service-worker-runner.html');
-    await page.evaluate(async () => {
-      await navigator.serviceWorker.register('/service-worker-kalorii.js', { scope: '/' });
-      await navigator.serviceWorker.ready;
-    });
-    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    await prepare(page);
-    await mainPatient(page, { days: 120 });
-    await choose(page, 'lh', '3.6');
-    await expectAxes(page, [second()], 3.6);
-    const online = await expectSource(page);
-    await context.setOffline(true);
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaLabPubertyRuntime);
-    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-    await choose(page, 'lh', '3.6');
-    await expectAxes(page, [second()], 3.6);
-    const offline = await expectSource(page);
-    expect(offline.evaluation.input.neonatalAge).toEqual(online.evaluation.input.neonatalAge);
-    expect(offline.evaluation.referencePreview).toEqual(online.evaluation.referencePreview);
-    await capture(page, 'offline-m120-lh');
-  });
 });

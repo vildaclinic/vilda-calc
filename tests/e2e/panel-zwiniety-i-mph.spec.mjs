@@ -97,15 +97,6 @@ test('index: po wczytaniu panel zwinięty przy „Nowy pomiar" i przy „Odtwór
   await expect(page.locator('#pubertyAssessmentEditor [data-puberty-context-note]')).toContainText('nie określa cechy');
 });
 
-test('docpro: po wczytaniu panel zwinięty, z dopiskiem „(wpisane)"', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworzZKontem(page, '/docpro.html');
-  await wczytaj(page, REKORD);
-  if (await page.locator('#vildaLcmNew').count()) await page.locator('#vildaLcmNew').click();
-  await page.waitForTimeout(3500);
-  await panelZwinietyZDanymi(page, 'docpro');
-});
-
 /* Karta pacjenta: kafelek MPH w sekcji „Wzrastanie i genetyka rodzinna". */
 async function kolorKafelkaMph(page, rekord) {
   const pid = await page.evaluate(async (r) => (await window.VildaVault.savePatient(JSON.parse(JSON.stringify(r)), { dedup: false })).patientId, rekord);

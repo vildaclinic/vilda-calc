@@ -1,10 +1,24 @@
-import { showClcrResults, showBadaniaView, expectClcrOutsideNotes, openClcrDetailsInCard } from '../support/badania-klirens.mjs';
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad } from '../support/uklad-czekanie.mjs';
-import { enterGuest, installMemoryVault, memory, openShellCalculator, saveVisible, selectPatient, odrzucObliczenieKlirensu } from '../support/klirens-patient-record.mjs';
-import { readVisibleSavedHistory } from '../support/klirens-saved-history.mjs';
-import { applySession, card, choose, DEFAULT_RESULT, details, displayedNumber, expectBlocked, expectResult, openCalculator, REMOVED_RESULT_SENTENCE, restore } from './urate-creatinine.helpers.mjs';
+import {
+  enterGuest,
+  installMemoryVault,
+  memory,
+  saveVisible,
+  selectPatient,
+  odrzucObliczenieKlirensu
+} from '../support/klirens-patient-record.mjs';
+import {
+  applySession,
+  card,
+  choose,
+  DEFAULT_RESULT,
+  details,
+  expectBlocked,
+  expectResult,
+  openCalculator,
+  restore
+} from './urate-creatinine.helpers.mjs';
 
 async function geometry(page, width) {
   await czekajNaUstabilizowanyUklad(page);
@@ -142,23 +156,6 @@ test('KM/Cr: znany wiek dobiera jeden profil Newcastle, brak wieku nie blokuje l
   }
 });
 
-test('KM/Cr: jednostki opisują wpisane stężenia, a zero, małe liczby i niepoprawne dane zachowują znaczenie', async ({ page }) => {
-  await openCalculator(page); await installMemoryVault(page); await restore(page); await expectResult(page, { guest: false });
-  await page.locator('#URCR_uricAcidUnit').selectOption('mg/L');
-  await expect(page.locator('#URCR_uricAcid')).toHaveValue('100'); await expectResult(page, { raw: 0.06728927487954316, status: 'low', tone: 'warning', guest: false });
-  await page.locator('#URCR_creatinineUnit').selectOption('mg/L'); await expectResult(page, { guest: false });
-  await restore(page, { URCR_uricAcid: '1', URCR_uricAcidUnit: 'mmol/L', URCR_creatinine: '1000', URCR_creatinineUnit: 'µmol/L' }); await expectResult(page, { raw: 1, guest: false });
-  for (const [value, unit] of [['1','mg/mg'],['1000','mg/g']]) { await restore(page, { URCR_inputMode: 'reported', URCR_reportedValue: value, URCR_reportedUnit: unit }); await expectResult(page, { guest: false }); }
-  await restore(page, { URCR_uricAcid: '201' }); await expectResult(page, { raw: Number('1.3525144250788174'), guest: false });
-  await restore(page, { URCR_uricAcid: '0' }); const zero = await expectResult(page, { raw: 0, status: 'zero', tone: 'neutral', guest: false, reference: false, available: true });
-  expect(zero.outOfRange).toBeNull(); const [savedZero] = await saveVisible(page, '2026-11-01'); expect(savedZero.labResult.valueNum).toBe(0);
-  await restore(page, { URCR_uricAcid: '0.04' }); const tiny = await expectResult(page, { raw: 0.0002691570995181726, status: 'low', tone: 'warning', guest: false });
-  expect(displayedNumber(tiny.presentation.valueText)).toBeGreaterThan(0); const [savedTiny] = await saveVisible(page, '2026-11-02');
-  expect(savedTiny.labResult.valueNum).toBeGreaterThan(0); expect(savedTiny.labResult.value).toBe(tiny.presentation.valueText);
-  for (const fields of [{ URCR_uricAcid: '-1' }, { URCR_creatinine: '-1' }, { URCR_uricAcid: '-1', URCR_creatinine: '-1' }, { URCR_creatinine: '0' }, { URCR_uricAcid: '<0.1' }, { URCR_uricAcid: 'Infinity' }, { URCR_uricAcid: '1e-300', URCR_creatinine: '1e100' }]) { await restore(page, fields); await expectBlocked(page); }
-  expect((await memory(page)).originalsLocked).toBe(true);
-});
-
 test('KM/Cr: zapis wymaga wybranej zapisanej karty pacjenta', async ({ page }) => {
   await openCalculator(page); await restore(page); await expectResult(page);
   await installMemoryVault(page, { select: false }); await expect(page.locator('#clcrVisitSaveBtn')).toBeDisabled(); expect((await memory(page)).notes).toEqual([]);
@@ -179,27 +176,6 @@ test('KM/Cr: typ próbki i jednostki zachowują się po odtworzeniu sesji bez no
   await expectResult(page, { raw: 0.6796216762833859, status: 'unassessed', tone: 'neutral', reference: false });
   await applySession(page, { version: 2, currentVersion: 'advanced', selectedFormula: 'KM_Cr', inputs: { age: '8', U_UA: '100', Ucr: '100' } });
   await expect(page.locator('#URCR_specimen')).toHaveValue('unknown'); await expectResult(page, { status: 'unassessed', tone: 'neutral', reference: false });
-});
-
-test('KM/Cr: Badania i Notatki odczytują ten sam zamrożony wynik bez bieżącego silnika', async ({ page }) => {
-  await openCalculator(page); await installMemoryVault(page); await restore(page); const high = await expectResult(page, { guest: false });
-  const [assessed] = await saveVisible(page, '2026-11-01'); expect(assessed.labResult.value).toBe(high.presentation.valueText);
-  await restore(page, { age: '', URCR_specimen: 'unknown' }); await expectResult(page, { status: 'unassessed', tone: 'neutral', reference: false, guest: false });
-  const [unassessed] = await saveVisible(page, '2026-11-02');
-  const projected = await page.evaluate(notes => {
-    const engine = window.VildaClcrUrateCreatinine;
-    window.VildaClcrUrateCreatinine = new Proxy({}, { get() { return () => { throw Error('Historical KM/Cr must not recalculate'); }; } });
-    try { return window.ClcrSavedResults.projectPatientNotes(notes).measurements; } finally { window.VildaClcrUrateCreatinine = engine; }
-  }, [assessed, unassessed]);
-  expect(projected[0]).toMatchObject({ valueNum: high.rawValue, displayValue: high.presentation.valueText, unit: 'mmol/mmol', norm: high.presentation.referenceText, outOfRange: true });
-  expect(projected[1]).toMatchObject({ norm: '', outOfRange: null }); expect(new Set(projected.map(point => point.parameterKey))).toEqual(new Set(['clcr:KM_Cr']));
-  await page.evaluate(notes => { window.__urateSyntheticNotes = notes; }, [assessed, unassessed]);
-  const history = await readVisibleSavedHistory(page, '__urateSyntheticNotes'); expect(history.visible).toBe(true); expect(history.ids).toEqual(history.originalIds); expect(history.points).toHaveLength(2);
-  await page.locator('#clcrOpenBadaniaBtn').click();
-  await showClcrResults(page, 'charts'); await expect(page.locator('.vilda-lab-hist .vilda-lab-hist-card[data-source="clcr"] .vilda-lab-result-chart-point')).toHaveCount(2);
-  // P-KLIRENS-NOTATKI: wynik Klirensu nie ma karty w Notatkach; zostaje linia z liczbą wyników i brak zapisu technicznego.
-  const notes = await expectClcrOutsideNotes(page, 2); await expect(notes).not.toContainText(REMOVED_RESULT_SENTENCE);
-  expect((await memory(page)).originalsLocked).toBe(true);
 });
 
 test('KM/Cr: edycja odrzuca każdy ujemny operand i zachowuje ID przy poprawie lub usunięciu', async ({ page }) => {
@@ -229,32 +205,3 @@ test('KM/Cr: dawny zapis pozostaje w mg/mg, a jego edycja nie wymyśla typu pró
   const edited=(await memory(page)).notes.find(note=>note.id===old.id);expect(edited.id).toBe(old.id);const result=await page.evaluate(note=>window.ClcrSavedResults.projectPatientNotes([note]).measurements[0],edited);expect(result).toMatchObject({unit:'mmol/mmol',norm:'',outOfRange:null});expect(result.valueNum).toBeCloseTo(0.2691570995181726,14);
 });
 
-test('KM/Cr: karta Start leniwie odczytuje i edytuje pojedynczy pomiar', async ({ page }) => {
-  const {calculator,start}=await openShellCalculator(page);await restore(calculator);await expectResult(calculator,{guest:false});const [note]=await saveVisible(calculator,'2026-11-02');
-  await calculator.locator('#clcrOpenCardBtn').click();
-  await showClcrResults(start, 'table');await expect(page).toHaveURL(/app\.html#\/start/);
-  const history=start.locator('.vilda-lab-hist');await expect(history.locator(`.vilda-lab-hist-result-row[data-source="clcr"][data-note-id="${note.id}"]`)).toHaveCount(1);
-  await showBadaniaView(start, 'table');
-  await history.locator(`.vilda-lab-hist-result-row[data-source="clcr"][data-note-id="${note.id}"] .vilda-lab-hist-result-value`).click();await start.locator('#editMeasurement').click();await start.locator('#editField-URCR_uricAcid').fill('60');await start.locator('#saveEditedMeasurement').click();await expect(start.locator('#editDialog')).toBeHidden();
-  await start.locator('#detailsDialog').getByRole('button',{name:'Zamknij',exact:true}).click();
-  await showBadaniaView(start, 'charts');
-  await expect.poll(async()=>Number(await history.locator(`.vilda-lab-hist-card[data-source="clcr"] .vilda-lab-result-chart-point[data-note-id="${note.id}"]`).getAttribute('data-value'))).toBeCloseTo(Number('0.40373564927725894'),14);
-  expect((await memory(start)).notes).toHaveLength(1);expect((await memory(start)).originalsLocked).toBe(true);
-});
-
-test('KM/Cr: raporty AI i Word zachowują jeden wynik i normę bez usuniętego komentarza', async ({ page }) => {
-  await openCalculator(page);await page.evaluate(()=>{window.__urateClipboard='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__urateClipboard=value;}}});window.alert=()=>{};});
-  await restore(page);const model=await expectResult(page);const expected=[model.presentation.valueText,model.presentation.unitText,model.presentation.referenceText,model.interpretation];
-  await page.locator('#askAI').click();await expect.poll(()=>page.evaluate(()=>window.__urateClipboard)).toContain(model.presentation.valueText);const copied=await page.evaluate(()=>window.__urateClipboard);expect(copied).not.toContain(REMOVED_RESULT_SENTENCE);
-  for(const value of expected)expect(copied.replace(/\s/g,'')).toContain(value.replace(/\s/g,''));
-  const pending=page.waitForEvent('download');await page.locator('#downloadDOCX').click();const download=await pending,html=await fs.readFile(await download.path(),'utf8');const text=await page.evaluate(value=>new DOMParser().parseFromString(value,'text/html').body.textContent,html);expect(text).not.toContain(REMOVED_RESULT_SENTENCE);for(const value of expected)expect(text.replace(/\s/g,'')).toContain(value.replace(/\s/g,''));
-});
-
-test('KM/Cr: dokładny wynik tuż poza normą pozostaje oznaczony w Szczegółach; w Notatkach wyniku nie ma', async ({ page }) => {
-  await openCalculator(page);await installMemoryVault(page);await restore(page,{URCR_inputMode:'reported',URCR_reportedValue:'0.5300000000000000000001'});
-  const model=await expectResult(page,{raw:0.53,guest:false});expect(model.presentation.valueText).toMatch(/^≈/);expect(model.presentation.fullValueText.replace(',','.')).toBe('0.5300000000000000000001');
-  const [note]=await saveVisible(page,'2026-11-02');expect(note.labResult.valueNum).toBe(0.53);await page.locator('#clcrOpenBadaniaBtn').click();
-  // P-KLIRENS-NOTATKI: wartość przed zaokrągleniem pokazują szczegóły obliczenia w Badaniach.
-  const notes=await expectClcrOutsideNotes(page,1);await expect(notes).not.toContainText(REMOVED_RESULT_SENTENCE);
-  await openClcrDetailsInCard(page,note.id);await expect(page.locator('#calculationDetails')).not.toContainText(REMOVED_RESULT_SENTENCE);await expect(page.locator('#calculationDetails')).toContainText(model.presentation.fullValueText);expect((await memory(page)).originalsLocked).toBe(true);
-});

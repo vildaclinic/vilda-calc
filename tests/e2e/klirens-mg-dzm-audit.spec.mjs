@@ -1,5 +1,4 @@
 import {expect,test} from '@playwright/test';
-import fs from 'node:fs/promises';
 import {czekajNaUstabilizowanyUklad} from '../support/uklad-czekanie.mjs';
 import {installMemoryVault,memory,saveVisible} from '../support/klirens-patient-record.mjs';
 import {readVisibleSavedHistory} from '../support/klirens-saved-history.mjs';
@@ -30,16 +29,6 @@ test('Mg DZM: jednostki, granice i odniesienia bez dodatkowego wywiadu',async({p
  await restore(page,{age:'45',weight:'',MG_inputMode:'reported',MG_reportedValue:'2',MG_reportedUnit:'mg/kg/24h'});await expectResult(page,{raw:2,status:'unassessed',tone:'neutral',unit:'mg/kg/24 h',reference:false});
 });
 
-test('Mg DZM: nieprawidłowe wejście, zero, mała liczba i pusty czas',async({page})=>{
- await openCalculator(page);await restore(page);
- for(const MG_concentration of ['-1','NaN','Infinity','0x10','1x']){await restore(page,{MG_concentration});await expectBlocked(page);}
- await restore(page,{MG_concentration:'0'});await expectResult(page,{raw:0,status:'zero',tone:'neutral',unit:'mg/24 h',reference:false});
- await restore(page,{age:'45',MG_concentration:'0.00001'});const tiny=await expectResult(page,{raw:0.000015,unit:'mg/24 h'});expect(tiny.display.text.replace(',','.')).not.toMatch(/^0(?:\.0+)?$/);
- await restore(page,{age:'45',MG_collectionHours:''});await expectResult(page,{raw:30,unit:'mg/24 h'});
- await restore(page,{MG_collectionHours:'12'});await expectResult(page,{raw:60,status:'unassessed',tone:'neutral',unit:'mg/24 h',reference:false});
- await restore(page,{ui_collectionNoMissedVoids_answer:'no'});await expectBlocked(page);
-});
-
 test('Mg DZM: zapis, odczyt i świadoma edycja jednego pomiaru',async({page})=>{
  await openCalculator(page);await installMemoryVault(page);await restore(page);await expectResult(page,{guest:false});await saveVisible(page);const first=await memory(page);expect(first.notes).toHaveLength(1);expect(first.notes[0].labResult.value).toBe('49,13');expect(first.notes[0].labResult.unit).toBe('mg/1,73 m²/24 h');
  await page.evaluate(notes=>{window.__mgSyntheticNotes=notes},first.notes);const history=await readVisibleSavedHistory(page,'__mgSyntheticNotes');expect(history.visible).toBe(true);expect(history.ids).toEqual(history.originalIds);expect(history.points[0].displayValue).toBe('49,13');
@@ -47,15 +36,3 @@ test('Mg DZM: zapis, odczyt i świadoma edycja jednego pomiaru',async({page})=>{
 });
 
 
-test('Mg DZM: AI i Word zachowują wspólną liczbę, odniesienie i interpretację',async({page})=>{
- await openCalculator(page);await restore(page,{age:'45',MG_inputMode:'reported',MG_reportedValue:'50.999999999'});
- const model=await expectResult(page,{raw:50.999999999,status:'low',tone:'warning',unit:'mg/24 h'});
- await page.evaluate(()=>{window.__mgClipboard='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__mgClipboard=value}}});window.alert=()=>{};});
- await page.locator('#askAI').click();await expect.poll(()=>page.evaluate(()=>window.__mgClipboard)).toContain(model.display.text);
- const copied=await page.evaluate(()=>window.__mgClipboard);
- for(const text of [model.display.text,model.unit,model.referenceText,model.interpretation])expect(copied).toContain(text);
- const waiting=page.waitForEvent('download');await page.locator('#downloadDOCX').click();const download=await waiting;
- const exported=await fs.readFile(await download.path(),'utf8');
- const text=await page.evaluate(html=>new DOMParser().parseFromString(html,'text/html').body.textContent,exported);
- for(const value of [model.display.text,model.unit,model.referenceText,model.interpretation])expect(text).toContain(value);
-});

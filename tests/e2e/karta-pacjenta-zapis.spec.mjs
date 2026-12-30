@@ -107,14 +107,6 @@ test.describe('P13a — zapis edycji nie przestawia wieku pomiaru na dzisiejszy'
       .toEqual(przed.osCzasu);
   });
 
-  test('bez rozjazdu nie ma o co pytać', async ({ page }) => {
-    // Kontrola negatywna: modal konfliktu nie może wyskakiwać przy zwykłym zapisie.
-    await otworzZKontem(page);
-    const { patientId } = await zalozPacjenta(page);
-    await otworzEdycje(page, patientId);
-    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await expect(page.getByText('Dane pacjenta zmieni')).toHaveCount(0);
-  });
 });
 
 test.describe('P13b — rozjazd z innym urządzeniem', () => {

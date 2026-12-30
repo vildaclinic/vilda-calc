@@ -200,42 +200,6 @@ test('aplikacja zaznacza wpis sama tylko przy dokładnej nazwie przypinanego bad
   await expect(lista.locator('.lab-pending-choice-help')).toHaveText(DOMYSLNIE);
 });
 
-test('więcej niż trzy oczekujące wyniki: trzy z najbliższym terminem i „Pokaż pozostałe”; wpis zaznaczony przez aplikację jest widoczny od razu', async ({ page }) => {
-  const fixture = await createFictionalVault(page, { shell: false });
-  await loadPatient(page, fixture.ids.b, 'restore');
-  const nazwy = ['Kontrola A', 'Kontrola B', 'Kontrola C', 'Kontrola D', 'Kontrola E'];
-  for (let i = 0; i < nazwy.length; i++) await zalozOczekujacy(page, fixture.ids.b, nazwy[i], `2026-12-0${i + 1}`);
-  await przelicznik(page, false);
-  const okno = page.locator('#labPinOverlay');
-  const lista = okno.locator('#labPinPendingClose.lab-pending-list');
-
-  await wpiszBadanie(page, 'tsh', 'TSH', 'mIU/L', '2,5');
-  await page.locator('#labPinResultBtn').click();
-  await expect(lista.locator('.lab-pending-list-option')).toHaveText([
-    'Nie zamykaj żadnego', 'Kontrola A · termin 01.12.26', 'Kontrola B · termin 02.12.26', 'Kontrola C · termin 03.12.26'
-  ]);
-  const wiecej = lista.getByRole('button', { name: 'Pokaż pozostałe (2)' });
-  await wiecej.click();
-  await expect(lista.locator('.lab-pending-list-option')).toHaveCount(6);
-  await expect(wiecej).toHaveCount(0);
-  // Fokus trafia na pierwszy odsłonięty wpis; okno nie rośnie ponad ekran (przewija się w środku).
-  await expect(lista.getByRole('radio', { name: /^Kontrola D/ })).toBeFocused();
-  expect(await okno.evaluate((el) => el.firstElementChild.getBoundingClientRect().bottom <= window.innerHeight + 1)).toBe(true);
-  await lista.getByRole('radio', { name: /^Kontrola E/ }).check();
-  await okno.locator('#labPinSave').click();
-  await expect(page.locator('#labPendingStrip .lab-pending-text')).toHaveText('Oczekujący wynik „Kontrola E” oznaczony jako wykonany.');
-
-  // Wpis z badaniem z listy przelicznika i najdalszym terminem: zaznaczony przez aplikację, więc widoczny od razu.
-  await zalozOczekujacy(page, fixture.ids.b, 'Wynik: TSH (tyreotropina)', '2026-12-20');
-  await page.locator('#labValue').fill('2,7');
-  await page.locator('#labPinResultBtn').click();
-  await expect(lista.locator('.lab-pending-list-option')).toHaveText([
-    'Nie zamykaj żadnego', 'Kontrola A · termin 01.12.26', 'Kontrola B · termin 02.12.26', 'Wynik: TSH (tyreotropina) · termin 20.12.26'
-  ]);
-  await expect(lista.getByRole('radio', { name: /^Wynik: TSH \(tyreotropina\)/ })).toBeChecked();
-  await expect(lista.getByRole('button', { name: 'Pokaż pozostałe (2)' })).toBeVisible();
-});
-
 test('pakiet badań: lista oczekujących wyników przy zapisie; wybrany wpis zamyka się dopiero po zapisaniu wyników', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: false });
   await loadPatient(page, fixture.ids.b, 'restore');

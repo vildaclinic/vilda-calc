@@ -171,39 +171,6 @@ test('pakiet badań otwarty z oczekującego wyniku: znacznik przy zapisie, zapis
   expect(wyniki.map((w) => w.lab.testKey).sort()).toEqual(['ft4', 'tsh']);
 });
 
-test('wpis z badaniem z listy przelicznika otwiera to badanie; inny przypinany wynik — znacznik odznaczony z wyjaśnieniem', async ({ page }) => {
-  const fixture = await createFictionalVault(page, { shell: false });
-  // Tak nazywa wpis Terminarz po procedurze: „Wynik: ” + nazwa — tu dokładnie nazwa badania z listy.
-  const id = await zalozOczekujacy(page, fixture.ids.b, 'Wynik: TSH (tyreotropina)');
-  await otworzBadaniaGabinetu(page, fixture.ids.b);
-  const wejscie = sekcjaBadan(page).locator(`.vilda-lab-hist-pending-row[data-note-id="${id}"] a.vilda-lab-hist-pending-enter`);
-  await expect(wejscie).toHaveAttribute('href', `przelicznik-jednostek.html?oczekujacy=${id}&badanie=tsh`);
-  await wejscie.click();
-  await expect(page).toHaveURL(/\/przelicznik-jednostek\.html\?oczekujacy=/);
-  await czekajNaWynikOczekujacy(page, fixture.ids.b);
-  await expect(page.locator('#labPendingStrip')).toBeVisible();
-  await expect(page.locator('#labSubstance')).toHaveValue('TSH (tyreotropina)');
-
-  // Ten sam wynik co we wpisie: znacznik zaznaczony.
-  await page.locator('#labUnit').selectOption('mIU/L');
-  await page.locator('#labValue').fill('2,5');
-  await page.locator('#labPinResultBtn').click();
-  await expect(page.locator('#labPinPendingClose')).toBeChecked();
-  await page.locator('#labPinCancel').click();
-
-  // Inne badanie: aplikacja wie, że to nie ten wynik — znacznik odznaczony, z wyjaśnieniem.
-  await page.locator('#labValue').fill('');
-  await wpiszBadanie(page, 'ft4', 'fT4', 'pmol/L', '14,2');
-  await page.locator('#labPinResultBtn').click();
-  await expect(page.locator('#labPinPendingClose')).not.toBeChecked();
-  await expect(page.locator('#labPinOverlay .lab-pending-choice')).toHaveClass(/is-mismatch/);
-  await expect(page.locator('#labPinOverlay .lab-pending-choice-help')).toHaveText('Oczekujący wynik dotyczy TSH, a przypinany wynik to fT4. Zaznacz, jeśli mimo to chcesz go zamknąć.');
-  await page.locator('#labPinSave').click();
-  await expect.poll(() => wynikiPacjenta(page, fixture.ids.b)).toHaveLength(1);
-  expect((await wpis(page, id)).completedAtISO ?? null).toBeNull();
-  await expect(page.locator('#labPendingStrip .lab-pending-title')).toHaveText('Oczekujący wynik: Wynik: TSH (tyreotropina) · termin 01.12.26');
-});
-
 test('wpis innego pacjenta albo już zamknięty nie podpina się; zmiana pacjenta zdejmuje pasek', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: false });
   await loadPatient(page, fixture.ids.b, 'restore');

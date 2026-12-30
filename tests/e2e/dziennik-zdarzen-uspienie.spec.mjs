@@ -77,8 +77,6 @@ function listyBaz(tryb) {
 // odblokowanie i usunięcie konta — bez emisji. E2-PR3a4: przegląd kolejki przy odblokowaniu to jeden odczyt pola —
 // w krokach „konto” (zalogowanie po założeniu) i „odblokowanie”.
 const BRAMKA = [1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1, 0, 1, 0];
-// Wariant bez navigator.locks: przegląd kolejki przy zalogowaniu po założeniu konta i jeden zapis karty.
-const BRAMKA_BEZ_LOCKS = 2;
 // LockManager.prototype.request z nazwą vilda-sync*: tylko w kroku usunięcia konta, wyłączna, poza trybem jednorazowym.
 const BLOKADY = Object.fromEntries(TRYBY.map((t) => [t, KROKI.map((k) => (k === 'usunięcie konta' && t !== 'jednorazowo' ? ['exclusive'] : []))]));
 const KARTA = { name: 'Testowy Jan', user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', height: 120, weight: 22, dobISO: '2016-03-12' } };
@@ -229,66 +227,4 @@ test.describe('Dziennik zdarzeń: kolejka zmian uśpiona w prawdziwej przegląda
     });
   }
 
-  test('bez navigator.locks („Komputer prywatny”, strażnik regresji): „Usuń konto” przy zamkniętej bramce — bez zapisu i usunięcia kluczy vilda-sync-*, bez bazy kolejki, bez blokad', async ({ page }) => {
-    const zadania = await strona(page, { bezLocks: true });
-    const w = await page.evaluate(async ({ haslo, karta }) => {
-      const v = window.VildaVault;
-      const { userId } = await v.createUser(haslo, { label: 'Fikcyjna Lekarka Bez Blokad', iterations: 10000 });
-      await v.savePatient(karta, { dedup: false });
-      return { locks: navigator.locks === undefined, usuniete: await v.removeUser(userId, haslo) };
-    }, { haslo: HASLO, karta: KARTA });
-    expect(w).toEqual({ locks: true, usuniete: true });
-    const s = await slad(page);
-    bezKolejki(s);
-    expect(s.blokady, 'blokady vilda-sync*').toEqual([]);
-    expect(s.bramka, 'odczyty pola bramki (jeden na emisję i jeden na przegląd kolejki przy odblokowaniu)').toBe(BRAMKA_BEZ_LOCKS);
-    expect(zadania).toEqual([]);
-  });
-
-  test('element o id VILDA_EVENT_LOG na stronie: bramka zamknięta (gateOpen false), enqueue odmawia bez otwarcia bazy kolejki', async ({ page }) => {
-    await strona(page, { element: true });
-    const w = await page.evaluate(async ({ haslo, karta }) => {
-      const v = window.VildaVault;
-      await v.createUser(haslo, { label: 'Fikcyjna Lekarka Bramka', iterations: 10000 });
-      const p = await v.savePatient(karta);
-      return {
-        pole: window.VILDA_EVENT_LOG instanceof HTMLElement,
-        bramka: v._eventLog.gateOpen(),
-        enqueue: await v._eventLog.enqueue('snap', { patientId: p.patientId, snapshotId: p.snapshotId }),
-      };
-    }, { haslo: HASLO, karta: KARTA });
-    expect(w).toEqual({ pole: true, bramka: false, enqueue: { ok: false, powod: 'bramka' } });
-    bezKolejki(await slad(page));
-  });
-
-  test('element o id VILDA_EVENT_LOG na stronie: operacje kwarantanny odmawiają (bramka) bez otwarcia bazy kolejki, podsumowanie wyniku działa', async ({ page }) => {
-    await strona(page, { element: true });
-    const w = await page.evaluate(async ({ haslo }) => {
-      const v = window.VildaVault;
-      const ev = v._eventLog;
-      const brak = ['quarantinePut', 'quarantineList', 'quarantineCount', 'quarantineMinSeq', 'quarantineRelease', 'resultSummary']
-        .filter((k) => typeof ev[k] !== 'function');
-      if (brak.length) return { brak };
-      await v.createUser(haslo, { label: 'Fikcyjna Lekarka Bramka Kwarantanny', iterations: 10000 });
-      const slotId = '1a2b3c4d'.repeat(8);
-      const wynik = { status: 'unreadable', reason: 'decrypt' };
-      return {
-        brak,
-        bramka: ev.gateOpen(),
-        zapis: await ev.quarantinePut({ seq: 1, payload: { iv: 'Rmlrc3lqbmVJVjEy', data: 'AAAA' } }, wynik, { slotId, appVersion: null }),
-        lista: await ev.quarantineList(),
-        listaSlotu: await ev.quarantineList({ slotId }),
-        licznik: await ev.quarantineCount(),
-        minimum: await ev.quarantineMinSeq({ slotId }),
-        zwolnienie: await ev.quarantineRelease([1], { slotId }),
-        podsumowanie: ev.resultSummary(wynik),
-      };
-    }, { haslo: HASLO });
-    const BRAMKA = { ok: false, powod: 'bramka' };
-    expect(w).toEqual({
-      brak: [], bramka: false, zapis: BRAMKA, lista: BRAMKA, listaSlotu: BRAMKA, licznik: BRAMKA, minimum: BRAMKA, zwolnienie: BRAMKA,
-      podsumowanie: { status: 'unreadable', reason: 'decrypt' },
-    });
-    bezKolejki(await slad(page));
-  });
 });

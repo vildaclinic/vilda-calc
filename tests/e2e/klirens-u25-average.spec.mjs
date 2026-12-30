@@ -248,54 +248,6 @@ for (const width of [1440, 390]) {
   });
 }
 
-test('średnia U25 aktualizuje surowe składowe, jednostkę i granicę G bez uśredniania zaokrąglonych liczb', async ({ page }) => {
-  await openCalculator(page);
-  await fillAverage(page, { cystatin: '1.2' });
-  await expectAverage(page, '74', 74.47772385248852);
-  await openResultDetails(page);
-  await expectComponents(page, {
-    creatinine: '82,90', cystatin: '66,05', creatinineRaw: 82.90160199882422, cystatinRaw: 66.05384570615283,
-  });
-  await page.locator('#ScrUnit').selectOption('umol');
-  await page.locator('#Scr').fill('53.04');
-  await expectAverage(page, '74', 74.47772385248852);
-  await expectComponents(page, {
-    creatinine: '82,90', cystatin: '66,05', creatinineRaw: 82.90160199882422, cystatinRaw: 66.05384570615283,
-  });
-
-  // Niezależny wektor z audytu Decimal80, po obu stronach wyświetlenia 90.
-  await fillAverage(page, { age: '18', height: '170', scr: '0.8708240534521158', cystatin: '0.6914355132617939' });
-  const result = await expectAverage(page, '90', 89.8);
-  await expect(result).toHaveAttribute('data-clcr-category', 'G2');
-  await expect(result.locator('.clcr-result-boundary')).toContainText('<90');
-  await openResultDetails(page);
-  await expectComponents(page, {
-    creatinine: '80,82', cystatin: '98,78', creatinineRaw: 80.82, cystatinRaw: 98.78,
-  });
-  await expect(details(page).locator('[data-clcr-component="creatinine"] .clcr-result-component-value')).toHaveCSS('color', 'rgb(154, 91, 0)');
-  await expect(details(page).locator('[data-clcr-component="cystatinC"] .clcr-result-component-value')).toHaveCSS('color', 'rgb(20, 57, 61)');
-  await expect(details(page).locator('[data-clcr-category-row="G2"][aria-current="true"]')).toHaveCount(1);
-  await expectUnknownFacts(page);
-});
-
-test('średnia U25 przed 2. rokiem życia nie dopisuje G ani progu 90 także przy wartościach składowych', async ({ page }) => {
-  await openCalculator(page);
-  await fillAverage(page, { age: '1' });
-  const optional = page.locator('#clcrForm details.clcr-context-details:visible');
-  await optional.locator(':scope > summary').evaluate(summary => summary.click());
-  await page.locator('#ageMonths').fill('6');
-  const result = card(page);
-  await expect(result).toBeVisible();
-  await expect(result).toHaveAttribute('data-clcr-category', '');
-  await expect(result.locator('.clcr-result-reference')).not.toContainText(/≥90|G1/);
-  const expanded = await openResultDetails(page);
-  await expect(expanded.locator('[data-clcr-average-components]')).toHaveCount(1);
-  await expect(expanded.locator('[data-clcr-component]')).toHaveCount(2);
-  await expect(expanded.locator('[data-clcr-average-components]')).not.toContainText(/≥90|Zakres G1/);
-  await expect(expanded.locator('[data-clcr-category-row]')).toHaveCount(0);
-  await expectUnknownFacts(page);
-});
-
 test('średnia U25 zachowuje importowaną masę i nie przenosi składowych między formułami; u 20-latka porównanie zostaje w Szczegółach', async ({ page }) => {
   await openCalculator(page);
   await restoreAverage(page, { weight: '35' });

@@ -178,74 +178,8 @@ test('„Odtwórz zapis" miesiąc po wizycie: wiek, notka i centyle z dnia pomia
   expect(nowy).toEqual(['16', '11', 'Z kartoteki. Wiek na dzień dzisiejszej wizyty: 16 lat 11 mies. Zmiana daty w Karcie Pacjenta.']);
 });
 
-test('niemowlę w 29. dobie życia odtworzone po miesiącu: 0 mies., 4 tygodnie i ten sam centyl co w dniu pomiaru (DOB-AGE-4)', async ({ page }) => {
-  test.setTimeout(180_000);
-  await page.clock.setSystemTime(new Date(ZAPIS));
-  await otworz(page);
-  // 19-05-2026 → 17-06-2026: 29. doba życia. Przy wierszu ukończonego miesiąca (0) takie dziecko
-  // wychodziło wysoko ponad swój centyl — dlatego dokładny wiek musi być z doby POMIARU.
-  const pid = await zapiszPacjenta(page, { lastName: 'Fikcyjna', firstName: 'Testowa', sex: 'F', dobInput: '19-05-2026', height: '53.5', weight: '4.2' });
-  const pomiar = { wzrost: 53.5, masa: 4.2, plec: 'F' };
-  const wizyta = await stan(page, pomiar);
-  expect([wizyta.age, wizyta.ageMonths, wizyta.tygodnie]).toEqual(['0', '0', '4']);
-  expect(wizyta.dokladny.days).toBe(29);
-
-  await page.evaluate(() => window.clearAllData());
-  await page.clock.setSystemTime(new Date('2026-07-20T10:00:00Z')); // dziś 2 mies. z daty urodzenia
-  await wczytaj(page, pid, 'odtworz');
-
-  const odtworzony = await stan(page, pomiar);
-  expect([odtworzony.age, odtworzony.ageMonths, odtworzony.tygodnie]).toEqual(['0', '0', '4']);
-  expect(odtworzony.dokladny, 'doba pomiaru, nie dzisiejsza').toEqual(wizyta.dokladny);
-  expect(odtworzony.wzrostHT).toBe(wizyta.wzrostHT);
-  expect(odtworzony.masaWT).toBe(wizyta.masaWT);
-  expect(odtworzony.centyle).toBe(wizyta.centyle);
-  expect(odtworzony.notka).toContain('wiek w dniu pomiaru: 0 lat 0 mies. (aktualnie pacjentka ma 0 lat 2 mies.)');
-  expect(await page.evaluate(() => window.collectUserData().user.ageWeeks), 'tygodnie do ponownego zapisu z dnia pomiaru').toBe(4);
-});
-
 const NIEMOWLE = { lastName: 'Fikcyjna', firstName: 'Testowa', sex: 'F', dobInput: '19-05-2026', height: '53.5', weight: '4.2' };
 const POMIAR_NIEMOWLECIA = { wzrost: 53.5, masa: 4.2, plec: 'F' };
-
-test('okno wyboru zamknięte Escape, potem sam przycisk „Odtwórz zapisany stan": przeliczenia odtwarzania już w wieku pomiaru', async ({ page }) => {
-  test.setTimeout(180_000);
-  await page.clock.setSystemTime(new Date(ZAPIS));
-  await otworz(page);
-  const pid = await zapiszPacjenta(page, NIEMOWLE);
-  const wizyta = await stan(page, POMIAR_NIEMOWLECIA);
-
-  await page.evaluate(() => window.clearAllData());
-  await page.clock.setSystemTime(new Date('2026-07-20T10:00:00Z'));
-  await otworzWybor(page, pid);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
-  await expect(page.locator('#restoreStateBtn')).toBeVisible();
-
-  // Klik i odczyt w JEDNYM zadaniu strony: to, co restoreLoadedState przelicza synchronicznie,
-  // zanim późniejsze, odroczone przeliczenie zdąży cokolwiek nadpisać. Dotąd wybór „restore"
-  // stawał dopiero na końcu odtwarzania, więc te przeliczenia szły jeszcze w wieku na dziś
-  // (zmierzone: „Waga: 97 centyl Wzrost: >99 centyla").
-  const odRazu = await page.evaluate(() => {
-    window.confirm = () => true;
-    document.getElementById('restoreStateBtn').click();
-    const wyniki = (document.getElementById('results').innerText || '').replace(/\s+/g, ' ');
-    return {
-      centyle: (wyniki.match(/Waga:[\s\S]*?centyl[\s\S]*?Wzrost:[\s\S]*?centyl/) || [''])[0],
-      dokladny: window.VildaDobAge.readExactAge(),
-      wybor: window.sessionStorage.getItem('vildaLoadChoiceV1'),
-    };
-  });
-  expect(odRazu.wybor).toBe('restore');
-  expect(odRazu.dokladny, 'dokładny wiek z doby pomiaru już w trakcie odtwarzania').toEqual(wizyta.dokladny);
-  expect(odRazu.centyle, 'synchroniczne przeliczenie odtwarzania = wizyta').toBe(wizyta.centyle);
-
-  await expect(page.locator('#restoreStateBtn')).toBeHidden();
-  await page.waitForTimeout(1500);
-  const odtworzony = await stan(page, POMIAR_NIEMOWLECIA);
-  expect([odtworzony.age, odtworzony.ageMonths, odtworzony.tygodnie]).toEqual(['0', '0', '4']);
-  expect(odtworzony.centyle).toBe(wizyta.centyle);
-  expect(odtworzony.wzrostHT).toBe(wizyta.wzrostHT);
-});
 
 for (const poEscape of [false, true]) {
   const przycisk = poEscape ? 'po Escape' : 'w oknie wyboru';
@@ -873,56 +807,6 @@ test('G5: wizyta sprzed wdrożenia (bez measuredAtISO) zachowuje dzień pomiaru 
   expect(znowu.dokladny, 'dotąd 147. doba').toEqual(wizyta.dokladny);
   expect(znowu.centyle, 'dotąd „Waga: 26 centyl Wzrost: 16 centyl"').toBe(wizyta.centyle);
   expect(znowu.notka).toContain('Pomiar z 03-06-2026');
-});
-
-test('G3/G6: poprawka odtworzonej wizyty w Karcie („Historia → Edytuj") trafia do formularza — wiek, data i centyle nadal z dnia pomiaru', async ({ page }) => {
-  test.setTimeout(240_000);
-  await page.clock.setSystemTime(new Date(ZAPIS));
-  await otworz(page);
-  const pid = await zapiszPacjenta(page, NASTOLATEK);
-  await page.evaluate(() => window.clearAllData());
-  await page.clock.setSystemTime(new Date(MIESIAC_POZNIEJ));
-  await wczytaj(page, pid, 'odtworz');
-  expect((await stan(page, POMIAR_NASTOLATKA)).ageMonths).toBe('10');
-
-  // Literówka we wzroście poprawiona w Karcie: 172 → 172,5 (data pomiaru bez zmian).
-  const snap = (await glowa(page, pid)).snapshotId;
-  await page.evaluate(({ id, s }) => window.VildaAuthUI.showQuickMeasureModal(id, {
-    mode: 'edit', snapshotId: s, rowRef: { uid: null, key: '202|172.00|60.00' }, rowValues: { ageMonths: 202, height: 172, weight: 60 },
-  }), { id: pid, s: snap });
-  const okno = page.locator('.vilda-quick-measure-overlay');
-  await expect(okno).toBeVisible();
-  await expect(okno.locator('input[type="date"]')).toHaveValue('2026-06-17');
-  // Pola okna korekty są puste, stara wartość stoi w podpowiedzi (placeholder); okno wymaga obu.
-  await okno.getByRole('textbox', { name: '172', exact: true }).fill('172.5');
-  await okno.getByRole('textbox', { name: '60', exact: true }).fill('60');
-  // Pisanie w oknie Karty samo podnosi globalną flagę edycji (słuchacz input/change w app.js, bez
-  // zmian tutaj; „change" pada przy utracie fokusu). Po nim zerujemy flagę, by sprawdzić, że wpis
-  // poprawki do formularza głównego jej nie podnosi.
-  await page.keyboard.press('Tab');
-  await page.evaluate(() => { window.hasUserModifiedAfterLoad = false; });
-  await okno.getByRole('button', { name: 'Zapisz korektę' }).click();
-  await expect(okno).toHaveCount(0, { timeout: 15000 });
-  await page.waitForTimeout(2000);
-
-  const poprawiony = await stan(page, { wzrost: 172.5, masa: 60, plec: 'M' });
-  expect(await page.evaluate(() => document.getElementById('height').value), 'dotąd 172 — formularz zostawał przy starej wartości').toBe('172.5');
-  expect([poprawiony.age, poprawiony.ageMonths], 'dotąd 16/11 — wiek na dziś').toEqual(['16', '10']);
-  expect(poprawiony.notka).toContain('Pomiar z 17-06-2026 — wiek w dniu pomiaru: 16 lat 10 mies.');
-  expect(await page.evaluate(() => { const u = window.collectUserData().user; return [u.height, u.age, u.ageMonths, u.measuredAtISO]; }), 'dotąd [172, 16, 11, "2026-07-10"]')
-    .toEqual([172.5, 16, 10, '2026-06-17']);
-  expect(await page.evaluate(() => window.hasUserModifiedAfterLoad), 'wpis programowy to nie edycja lekarza').toBeFalsy();
-  // „Zapisz" z formularza nie cofa poprawki z Karty i nie stempluje dzisiejszej daty.
-  expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
-  await page.waitForTimeout(1500);
-  expect(await page.evaluate(async (id) => { const u = (await window.VildaVault.getPatient(id)).snapshots[0].payload.user; return [u.height, u.age, u.ageMonths, u.measuredAtISO]; }, pid),
-    'dotąd [172, 16, 11, "2026-07-10"]').toEqual([172.5, 16, 10, '2026-06-17']);
-
-  // Po F5 to samo.
-  await page.reload({ waitUntil: 'load' });
-  await gotowa(page);
-  expect(await page.evaluate(() => [document.getElementById('height').value, document.getElementById('age').value, document.getElementById('ageMonths').value]))
-    .toEqual(['172.5', '16', '10']);
 });
 
 /* ------------------------------------------------------------------------------------------

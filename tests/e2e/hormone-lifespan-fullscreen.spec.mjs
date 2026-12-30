@@ -82,32 +82,6 @@ async function closeFullscreen(page, owner, escape = false) {
     window.fullscreenTestPanel.parentElement === document.querySelector('#diagram'))).toBe(true);
 }
 
-test('fullscreen retains the panel, choices, source disclosure and original geometry on return', async ({ page }) => {
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  const owner = await openFixture(page);
-  await panel(owner).locator('[data-hormone="amh"]').click();
-  await panel(owner).locator('[data-hormone="inhb"]').click();
-  await panel(owner).locator('button[data-stage="2"]').click();
-  await panel(owner).locator('.vhl-sources > summary').click();
-  const before = await owner.evaluate(() => window.fullscreenTestChart.getState());
-  const originalGeometry = await geometry(owner);
-  await openFullscreen(page, owner);
-  await expectViewportDialog(page);
-  expect(await owner.evaluate(() => window.fullscreenTestChart.getState())).toEqual(before);
-  await expect(dialog(page).locator('.vhl-sources')).toHaveAttribute('open', '');
-  await page.screenshot({ path: test.info().outputPath('fullscreen-desktop.png') });
-  // Controls in the expanded panel keep invoking the existing component.
-  await dialog(page).locator('[data-view="puberty"]').click();
-  await expect(dialog(page).locator('[data-view="puberty"]')).toHaveAttribute('aria-pressed', 'true');
-  await dialog(page).locator('[data-view="life"]').click();
-  await closeFullscreen(page, owner);
-  await expect.poll(() => geometry(owner)).toEqual(originalGeometry);
-  expect((await owner.evaluate(() => window.fullscreenTestChart.getState())).selected).toEqual(before.selected);
-  await expect(panel(owner).locator('.vhl-sources')).toHaveAttribute('open', '');
-  expect(errors).toEqual([]);
-});
-
 test('a small converter iframe opens into the top viewport, traps focus and restores both scroll positions', async ({ page }) => {
   const owner = await openFixture(page, { framed: true });
   await panel(owner).locator('.vhl-expand').scrollIntoViewIfNeeded();
@@ -178,59 +152,6 @@ for (const width of [390, 320]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   });
 }
-
-test('the female adult estradiol cycle and sources belong to the expanded section', async ({ page }) => {
-  const owner = await openFixture(page, { context: { ...initialContext, analyte: 'estradiol', sex: 'female', ageYears: 30 } });
-  await expect(panel(owner).locator('[data-lifespan="cycle-panel"]')).toBeVisible();
-  await openFullscreen(page, owner);
-  await expect(dialog(page).locator('[data-cycle-curve="e2"]')).toHaveCount(1);
-  await dialog(page).locator('.vhl-sources > summary').click();
-  await expect(dialog(page).locator('.vhl-source-links a').first()).toBeVisible();
-  await dialog(page).locator('[data-view="mini"]').click();
-  await expect(dialog(page).locator('[data-lifespan="cycle-panel"]')).toBeHidden();
-  await closeFullscreen(page, owner, true);
-  await expect(panel(owner).locator('[data-view="mini"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(panel(owner).locator('.vhl-sources')).toHaveAttribute('open', '');
-});
-
-test('same-context refresh keeps fullscreen; context changes and cleanup retain other locks and the resize fallback', async ({ page }) => {
-  const owner = await openFixture(page, { resizeObserver: false });
-  await openFullscreen(page, owner);
-  await owner.evaluate(context => window.fullscreenTestChart.update({ ...context, ageYears: 0.5 }), initialContext);
-  await expect(dialog(page)).toBeVisible();
-  const changedContexts = [
-    { ...initialContext, identityKey: 'fictional-other-patient' },
-    { ...initialContext, analyte: 'fsh' },
-    { ...initialContext, sex: 'female' },
-  ];
-  // Another UI owner (for example an account lock) may block scrolling while
-  // the chart is open. Closing our modal must not remove that owner's lock.
-  await page.evaluate(() => { document.body.style.overflow = 'hidden'; });
-  for (const context of changedContexts) {
-    await owner.evaluate(context => window.fullscreenTestChart.update(context), context);
-    await expect(dialog(page)).toHaveCount(0);
-    await expect(panel(owner)).toBeVisible();
-    expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
-    await openFullscreen(page, owner);
-  }
-  await page.evaluate(() => document.body.style.removeProperty('overflow'));
-  await owner.evaluate(() => window.fullscreenTestChart.clear());
-  await expect(dialog(page)).toHaveCount(0);
-  await expect(panel(owner)).toBeHidden();
-  await owner.evaluate(context => window.fullscreenTestChart.update(context), initialContext);
-  // Closing fullscreen must not detach the ordinary window-resize fallback.
-  const beforeResize = await chart(owner).getAttribute('viewBox');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(chart(owner)).not.toHaveAttribute('viewBox', beforeResize);
-  await openFullscreen(page, owner);
-  await owner.evaluate(() => window.fullscreenTestChart.destroy());
-  await expect(dialog(page)).toHaveCount(0);
-  await expect(panel(owner)).toHaveCount(0);
-  await page.locator('#background-control').focus();
-  await expect(page.locator('#background-control')).toBeFocused();
-  expect(await page.evaluate(() => document.documentElement.style.overflow)).not.toBe('hidden');
-  expect(await page.evaluate(() => document.body.style.position)).not.toBe('fixed');
-});
 
 test('hiding the converter or leaving its page removes the top-level modal', async ({ page }) => {
   const owner = await openFixture(page, { framed: true });

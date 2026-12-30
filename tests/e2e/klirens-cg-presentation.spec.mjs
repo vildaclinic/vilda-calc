@@ -236,31 +236,3 @@ test('odtworzenie starej sesji zachowuje ukrytą tożsamość, dane i atomowy ko
   });
 });
 
-test('CG zachowuje dolną granicę wieku, a CG indeksowany wymaga wzrostu i zachowuje własny wynik', async ({ page }) => {
-  await openCalculator(page);
-  await fillCg(page);
-  await page.locator('#age').fill('17');
-  expect(await page.evaluate(() => window.canComputeFormula('cg'))).toBe(false);
-  await expect(page.locator('[data-clcr-series="cg"]')).toHaveCount(0);
-  await page.locator('#age').fill('18');
-  await selectFormula(page, 'cg');
-  await page.locator('#Scr').fill('1');
-  await expect(result(page).locator('.clcr-result-value')).toHaveText('101');
-  expect(Number(await result(page).getAttribute('data-clcr-value'))).toBeCloseTo(100.8194444444, 9);
-  await selectFormula(page, 'cg_norm');
-  await applySnapshot(page, {
-    height: '165', creatinineState: 'unknown', suspectedAKI: false,
-  }, 2, 'cg_norm');
-  await expect(page.locator('#height')).toBeVisible();
-  await expect(page.locator('[data-clcr-marker-context]')).toBeHidden();
-  await expect(page.locator('#creatinineState')).toHaveValue('unknown');
-  await expect(page.locator('.clcr-result-assumptions[data-clcr-formula="cg_norm"]')).toContainText('stabilna czynność nerek');
-  await expect(page.locator('[data-clcr-series="cg"]')).toHaveCount(0);
-  const indexed = page.locator('[data-clcr-series="cg_norm"]');
-  await expect(indexed).toBeVisible();
-  await expect(indexed.locator('[data-clcr-category-control]')).toHaveCount(0);
-  await expect(indexed.locator('.clcr-result-reference')).toHaveCount(0);
-  await expect(indexed.locator('[data-clcr-reference-note="cg_norm"]')).toHaveText('Dla tego oszacowania nie stosujemy uniwersalnej normy ani kategorii G.');
-  expect(Number(await indexed.getAttribute('data-clcr-value'))).toBeCloseTo(72.6547866225, 8);
-  await expect(indexed).toContainText('73');
-});

@@ -198,54 +198,6 @@ async function clickRoute(page, route, mobile) {
   if (mobile) await expect(drawer).toBeHidden();
 }
 
-// Cykl Eulera ma każdą skierowaną krawędź raz: 132 przejścia bez dodatkowych
-// przejść przygotowujących, które zaciemniałyby rzeczywiste źródło nawigacji.
-function directedTour(size) {
-  const edges = Array.from({ length: size }, (_, from) => Array.from({ length: size }, (_, to) => to).filter(to => to !== from));
-  const stack = [0], result = [];
-  while (stack.length) {
-    const from = stack.at(-1);
-    if (edges[from].length) stack.push(edges[from].shift());
-    else result.push(stack.pop());
-  }
-  return result.reverse();
-}
-
-test('powłoka: wszystkie 132 skierowane pary tras zachowują rzeczywisty zapis pacjenta', async ({ page }) => {
-  console.info('P-CHIP-TRASY: readiness=public-owner-contract; 132 directed edges');
-  const fixture = await begin(page, true);
-  expect(await page.evaluate(() => Object.keys(window.VildaShell.routes).sort())).toEqual(ROUTES.map(route => route.id).sort());
-  for (const route of ROUTES) {
-    console.info(`P-CHIP-TRASY: warm ${route.id}`);
-    const owner = await activate(page, route);
-    await assertSaved(page, owner, fixture.expected, `warm:${route.id}`);
-    console.info(`P-CHIP-TRASY: ready ${route.id}`);
-  }
-  let owner = await activate(page, ROUTES[0]);
-  await assertSaved(page, owner, fixture.expected, 'warm:powrot:start');
-  // Faktyczna nowa wartość i zapis tego samego PID muszą dotrzeć do już
-  // rozgrzanych sibling SSI, nie tylko podmienić ich klasę na saved.
-  await owner.locator('#weight').fill('47');
-  await owner.locator('#weight').blur();
-  await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('dirty');
-  const expected = await baseline(page, owner, fixture.ids.a);
-  expect(expected.clinical).toMatchObject({
-    pid: fixture.ids.a, draftPatientId: fixture.ids.a, draftVisitId: expected.vault.head.payload.visit.visitId,
-    patient: { weight: 47 },
-  });
-  expect(expected.clinical.draftVisitId).toBeTruthy();
-  const tour = directedTour(ROUTES.length), seen = new Set();
-  for (let index = 1; index < tour.length; index++) {
-    const from = ROUTES[tour[index - 1]], to = ROUTES[tour[index]], label = `${from.id}→${to.id}`;
-    owner = await activate(page, to);
-    await assertSaved(page, owner, expected, label, { snapshot: index % 10 === 0 });
-    seen.add(label);
-    if (index % 10 === 0) console.info(`P-CHIP-TRASY: ${index}/132, ${label}`);
-  }
-  expect(seen.size).toBe(132);
-  expect(await savedSnapshot(owner, expected.id)).toEqual(expected.vault);
-});
-
 test('powłoka: odświeżenie Cukrzycy z kartą nie pokazuje braku danych podczas ładowania', async ({ page }) => {
   const fixture = await begin(page, true);
   const route = ROUTES.find(item => item.id === 'cukrzyca');

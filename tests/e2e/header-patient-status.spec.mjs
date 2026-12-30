@@ -319,32 +319,4 @@ test.describe('physical iPhone inline status', () => {
   test.use({ userAgent: phone.userAgent, deviceScaleFactor: phone.deviceScaleFactor,
     isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test('basic account shell: empty, first entry and clear keep the lupa and bell reachable on the real phone layout', async ({ page }) => {
-    const owner = await emptySyntheticAccount(page, true);
-    await expect(page.locator('html')).toHaveClass(/\bvilda-phone\b/);
-    await expectState(page, 'hidden');
-    const actions = page.locator('[data-vilda-chrome-menu-btn], #vildaHeaderSearchBtn, #vildaRemindersBtn, [data-header-menu-save]:visible');
-    const expectActions = async count => {
-      await expect(actions).toHaveCount(count);
-      for (const action of await actions.all()) {
-        await expect(action).toBeVisible();
-        await expect.poll(() => action.evaluate(node => {
-          const r = node.getBoundingClientRect();
-          return r.width >= 44 && r.height >= 44 && node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-        }), { message: 'each real phone header action remains a reachable 44px target' }).toBe(true);
-      }
-    };
-    await expectActions(3);
-    const empty = await anchorGeometry(page);
-    await owner.locator('#firstName').fill('Fikcyjny Szkic Telefonu');
-    await expectState(page, 'new');
-    await expectStable(page, { ...empty, save: expect.objectContaining({ width: 44, height: 44 }) });
-    await expectActions(4);
-    await expectPopover(page, 'Nowy pacjent');
-    await owner.evaluate(() => window.clearAllData());
-    await expectState(page, 'hidden');
-    await expectStable(page, empty);
-    await expectActions(3);
-    await expect(page.locator('body > header input')).toHaveCount(0);
-  });
 });

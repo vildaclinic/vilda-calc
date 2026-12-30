@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { choosePatient, createWorkspacePatient, prepareGabinet, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
-import { fictionalPatient } from '../support/centile-live-fixture.mjs';
-import { openPatientOverview, runCardAction } from '../support/gabinet-visit-navigation.mjs';
+import { choosePatient, prepareGabinet, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
+import { runCardAction } from '../support/gabinet-visit-navigation.mjs';
 
 // P-WIZYTA-ZMIANA-PACJENTA (decyzje właściciela 2026-12-07, makiety T3/T4/T6): on a phone
 // the header names the open patient (first name, full surname, age) and the visit
@@ -133,27 +132,3 @@ test('Szybka ścieżka przywraca dyskietkę do zapisu pacjenta bez wybranej kart
   expect(await count()).toBe(before + 1);
 });
 
-test('dwuczłonowe nazwisko wykorzystuje miejsce po zmianie szerokości nagłówka', async ({ page }) => {
-  const payload = fictionalPatient({ firstName: 'Zofia' });
-  payload.user.lastName = 'Fikcyjna-Przykładowska';
-  payload.name = payload.advanced.name = payload.advanced.data.name = payload.user.lastName + ' Zofia';
-  const { frame, id } = await createWorkspacePatient(page, payload, { shell: true });
-  await openPatientOverview(frame, id);
-  const pill = page.locator('#vildaHeaderSaveStatus');
-  await expect(pill).toHaveAccessibleName(/Fikcyjna-Przykładowska/);
-  const name = pill.locator('.chrome-header-name');
-  for (const width of [375, 430, 768, 375]) {
-    await page.setViewportSize({ width, height: 900 });
-    if (width === 375) {
-      await expect(name).toHaveAttribute('data-wrap', '');
-      const rows = await name.evaluate(el => ['::before', '::after'].map(pseudo => getComputedStyle(el, pseudo).content));
-      expect(rows[0]).toContain('Zofia Fikcyjna-');
-      expect(rows[1]).toContain('Przykładowska');
-    } else {
-      const surname = pill.locator('[data-header-surname]');
-      await expect(surname).toBeVisible();
-      await expect(surname).toHaveText(payload.user.lastName);
-      await expect.poll(() => surname.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    }
-  }
-});

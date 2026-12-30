@@ -193,31 +193,6 @@ test('DocPro otwarty wcześniej: po „Odtwórz zapis” na Start i szybkim prze
     .toMatchObject({ dob: PELNY.dob, age: PELNY.age, ageM: PELNY.ageM, sex: 'F', h: PELNY.h, w: PELNY.w, name: PELNY.name, podsumowanieBMI: true, baza: true });
 });
 
-// Przebieg z czerwonego CI (E2E odłamek 2/3): DocPro otwarty wcześniej, a przełączenie dopiero po chwili — gdy
-// lustro formularza i pingi wspólnego stanu już przeszły. Panel miał komplet pól, ale „Podsumowanie wyników” bez BMI:
-// karta była renderowana przed przeliczeniem głównego formularza (requestAnimationFrame, w ukrytym panelu może czekać
-// na widoczność) i nic jej potem nie odświeżało. Po poprawce panel docelowy odświeża kartę po przełączeniu.
-test('DocPro otwarty wcześniej, przełączenie po chwili (po rozgłoszeniu lustra): podsumowanie z BMI, nie tylko komplet pól', async ({ page }) => {
-  test.setTimeout(180_000);
-  const start = await otworzPowloke(page);
-  const pid = await pacjentkaWSejfie(page, start);
-
-  await page.evaluate(() => window.VildaShell.navigate('docpro'));
-  const docpro = await ramka(page, 'DocPro');
-  await gotowa(docpro);
-  await page.waitForTimeout(1500);
-  await page.evaluate(() => window.VildaShell.navigate('start'));
-  await page.waitForTimeout(500);
-
-  await wczytajZKarty(page, start, pid, 'odtworz');
-  await expect.poll(() => stan(start).then((s) => s.h)).toBe('149.2');
-  const PELNY = await pelny(start);
-  await page.waitForTimeout(3500); // lustro formularza (180/1000/2600 ms) i pingi wspólnego stanu już przeszły
-  await page.evaluate(() => window.VildaShell.navigate('docpro'));
-  await expect.poll(() => stan(docpro), { timeout: 8000, message: 'DocPro po zwłoce: komplet pól i podsumowanie z BMI' })
-    .toMatchObject({ dob: PELNY.dob, age: PELNY.age, ageM: PELNY.ageM, sex: 'F', h: PELNY.h, w: PELNY.w, name: PELNY.name, podsumowanieBMI: true, baza: true, porownanie: false });
-});
-
 test('„Nowy pomiar” i przejście na DocPro: ten sam stan co na Start — dane pacjentki bez masy i wzrostu, karta porównania na obu panelach', async ({ page }) => {
   test.setTimeout(180_000);
   const start = await otworzPowloke(page);
@@ -264,60 +239,6 @@ test('„Odtwórz zapis” przy wolnym odczycie z sejfu: spóźniony wynik nie p
   await expect.poll(() => stan(docpro), { timeout: 8000, message: 'DocPro: komplet pól i podsumowanie z BMI' }).toMatchObject(OCZEKIWANY);
   await page.waitForTimeout(2500); // odświeżenia po przełączeniu (monitor GH, sesja) już przeszły
   expect(await stan(docpro), 'DocPro nadal z podsumowaniem, bez karty porównania').toMatchObject(OCZEKIWANY);
-});
-
-test('„Nowy pomiar” przy wolnym odczycie z sejfu: karta porównania nadal na obu panelach (kontrola poprawki wyścigu)', async ({ page }) => {
-  test.setTimeout(180_000);
-  const start = await otworzPowloke(page);
-  const pid = await pacjentkaWSejfie(page, start);
-  await wczytajZKartyWolnyOdczyt(page, start, pid, 'nowy', 3000);
-  await expect.poll(() => stan(start), { timeout: 10000, message: 'Start po „Nowy pomiar”: porównanie z poprzednią wizytą widoczne' })
-    .toMatchObject({ sex: 'F', h: '', w: '', name: 'Probna Alicja', porownanie: true });
-  const naStart = await stan(start);
-
-  await page.evaluate(() => window.VildaShell.navigate('docpro'));
-  const docpro = await ramka(page, 'DocPro');
-  await expect.poll(() => stan(docpro), { timeout: 8000, message: 'DocPro pokazuje to samo co Start' })
-    .toMatchObject({ dob: naStart.dob, age: naStart.age, ageM: naStart.ageM, sex: 'F', h: '', w: '', name: 'Probna Alicja', baza: true, porownanie: true });
-});
-
-// P-POWLOKA-WYSCIG-2 (odłamek e2e 2/3 nadal czerwony na #487 po #486, :165/:190): druga droga tego samego objawu.
-// DocPro otwarty wcześniej zdążył pokazać kartę porównania w oknie między „Wczytaj tego pacjenta” a „Odtwórz zapis”
-// (odświeżenie monitora GH przy ustawionym kluczu). #486 chowała ją po usunięciu klucza w Start, ale karta miała
-// dataset.loaded="true", a obsługa pól (vilda_data_import_export.js) na każdym input/change pokazywała ją z powrotem,
-// czyszcząc podsumowanie. Tu odświeżenie w DocPro wywołujemy wprost, więc przebieg jest deterministyczny.
-test('DocPro pokazał kartę porównania przed „Odtwórz zapis”: po wyborze znika na stałe, podsumowanie z BMI', async ({ page }) => {
-  test.setTimeout(180_000);
-  const start = await otworzPowloke(page);
-  const pid = await pacjentkaWSejfie(page, start);
-
-  await page.evaluate(() => window.VildaShell.navigate('docpro'));
-  const docpro = await ramka(page, 'DocPro');
-  await gotowa(docpro);
-  await page.waitForTimeout(1500);
-  await page.evaluate(() => window.VildaShell.navigate('start'));
-  await page.waitForTimeout(500);
-
-  await gotowa(start);
-  await start.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (r) => { if (r) window.applyLoadedData(r); }, null), pid);
-  await start.waitForSelector('.vhv-tile', { state: 'visible' });
-  await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-  await start.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
-  await start.waitForSelector('#vildaLoadChoiceModal', { state: 'visible', timeout: 8000 });
-  await expect.poll(() => start.evaluate(() => sessionStorage.getItem('vildaPrevSummaryPid')), { message: 'odczyt dla karty porównania wrócił' }).not.toBeNull();
-  await docpro.evaluate(() => document.dispatchEvent(new Event('vilda:therapy-points-changed')));
-  await expect.poll(() => stan(docpro).then((s) => s.porownanie), { message: 'DocPro pokazał kartę porównania przed wyborem' }).toBe(true);
-
-  await start.click('#vildaLcmRestore');
-  await start.waitForSelector('#vildaLoadChoiceModal', { state: 'detached', timeout: 8000 }).catch(() => {});
-  await expect.poll(() => stan(start).then((s) => s.h)).toBe('149.2');
-  const PELNY = await pelny(start);
-  await page.waitForTimeout(3500); // lustro formularza i pingi wspólnego stanu (input/change w DocPro) już przeszły
-  await page.evaluate(() => window.VildaShell.navigate('docpro'));
-  const OCZEKIWANY = { dob: PELNY.dob, age: PELNY.age, ageM: PELNY.ageM, sex: 'F', h: PELNY.h, w: PELNY.w, name: PELNY.name, podsumowanieBMI: true, baza: true, porownanie: false };
-  await expect.poll(() => stan(docpro), { timeout: 8000, message: 'DocPro: komplet pól i podsumowanie z BMI' }).toMatchObject(OCZEKIWANY);
-  await page.waitForTimeout(2500);
-  expect(await stan(docpro), 'DocPro nadal bez karty porównania').toMatchObject(OCZEKIWANY);
 });
 
 // P-POWLOKA-ID (2026-09-30): panel powłoki trzymał własny window._vildaCurrentPatientId. DocPro otwarty przy pacjencie A

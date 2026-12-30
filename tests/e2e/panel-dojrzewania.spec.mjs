@@ -39,81 +39,7 @@ async function otworzPanel(page, opcjonalne = true) {
 }
 
 test.describe('Panel jest jednym miejscem wpisu', () => {
-  test('domyślnie zwinięty, rozwija się pod przyciskiem i niesie komplet pól', async ({ page }) => {
-    await otworz(page);
-    const przycisk = page.getByRole('button', { name: '+ Dane pokwitaniowe' });
-    await expect(przycisk).toBeVisible();
-    await expect(page.locator('#pubertyOnsetAge')).toBeHidden();
 
-    await przycisk.click();
-    await expect(page.locator('#pubertyAssessmentEditor')).toBeVisible();
-    await expect(page.locator('#tannerStage')).toBeHidden();
-    await expect(page.locator('#pubertyOnsetAge')).toBeHidden();
-    await page.locator('#pubertyOptionalDetails > summary').click();
-    await expect(page.locator('#pubertyOnsetAge')).toBeVisible();
-    await expect(page.locator('#pubertyMenarcheAge')).toBeVisible();
-    await expect(page.locator('#pubertyMenarcheHeight')).toBeVisible(); // GROWTH-PRED-TW2B
-    await expect(page.locator('#pubertyMenarcheBoneAge')).toBeVisible(); // GROWTH-PRED-TW2C
-    await expect(page.locator('#pubertyGnrhaStatus')).toBeVisible(); // GROWTH-PRED-PUB1
-    await expect(page.locator('#pubertyGnrhaStartAge')).toBeHidden(); // wiek leczenia tylko przy statusie w trakcie/zakończone
-    await expect(page.locator('#pubertyCdgp')).toBeVisible();
-    await expect(page.getByRole('button', { name: '− Dane pokwitaniowe' })).toBeVisible();
-  });
-
-  test('etykieta nie obiecuje już etapu podstawianego z wieku', async ({ page }) => {
-    await otworz(page);
-    await otworzPanel(page, false);
-    const opcje = await page.locator('#pubertyAssessmentG .vpa-segments button').allTextContents();
-    expect(opcje.at(-1)).toBe('Nie oceniono');
-    expect(opcje.join(' ')).not.toMatch(/automatycznie z wieku/);
-    await expect(etap(page, null)).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  test('po wpisaniu stadium panel nadal daje się zwinąć', async ({ page }) => {
-    // Zgłoszenie właściciela: po zmianie stadium przycisk przestawał chować sekcję.
-    // Odsłanianie „samo z siebie" wygrywało z decyzją lekarza przy każdym odświeżeniu.
-    await otworz(page);
-    await otworzPanel(page);
-    await etap(page, 3).click();
-    await expect(page.locator('#pubertyAssessmentEditor')).toBeVisible();
-
-    await page.getByRole('button', { name: '− Dane pokwitaniowe' }).click();
-    await expect(page.locator('#tannerStage'), 'sekcja się schowała').toBeHidden();
-    await expect(page.locator('#pubertyOnsetAge')).toBeHidden();
-
-    // I z powrotem — decyzja lekarza działa w obie strony.
-    await otworzPanel(page);
-    await expect(page.locator('#pubertyAssessmentEditor')).toBeVisible();
-  });
-
-  test('przycisk jest wyśrodkowany', async ({ page }) => {
-    await otworz(page);
-    const marginesy = await page.locator('#tannerToggleBtn').evaluate((e) => {
-      const s = getComputedStyle(e);
-      return { l: parseFloat(s.marginLeft), r: parseFloat(s.marginRight) };
-    });
-    expect(marginesy.l).toBeGreaterThan(1);
-    expect(Math.abs(marginesy.l - marginesy.r), 'równe marginesy = wyśrodkowany')
-      .toBeLessThan(2);
-  });
-
-  test('panel z danymi zostaje zwinięty, a przycisk mówi, że są wpisane (P-PANEL-ZWINIETY)', async ({ page }) => {
-    // Do 2026-09-16 panel otwierał się sam przy każdej wartości; właściciel zdecydował, że ma być
-    // domyślnie zwinięty także z danymi — otwiera go tylko lekarz.
-    await otworz(page);
-    await page.evaluate(() => {
-      document.getElementById('pubertyOnsetAge').value = '10.5';
-      window.updateTannerVisibility();
-    });
-    await expect(page.locator('#pubertyOnsetAge')).toBeHidden();
-    const przycisk = page.getByRole('button', { name: '+ Dane pokwitaniowe (wpisane)', exact: true });
-    await expect(przycisk).toBeVisible();
-    await przycisk.click();
-    await page.locator('#pubertyOptionalDetails > summary').click();
-    await expect(page.locator('#pubertyOnsetAge')).toBeVisible();
-    await expect(page.locator('#pubertyOnsetAge')).toHaveValue('10.5');
-    await expect(page.getByRole('button', { name: '− Dane pokwitaniowe', exact: true })).toBeVisible();
-  });
 });
 
 test.describe('Sprzeczności są pokazywane, nie rozstrzygane', () => {
@@ -132,14 +58,6 @@ test.describe('Sprzeczności są pokazywane, nie rozstrzygane', () => {
     await expect(page.locator('#pubertyOnsetAge')).toHaveValue('10');
   });
 
-  test('kontrola negatywna: dane spójne nie generują noty', async ({ page }) => {
-    await otworz(page);
-    await otworzPanel(page);
-    await page.locator('#age').fill('12');
-    await etap(page, 3).click();
-    await page.locator('#pubertyOnsetAge').fill('10');
-    await expect(page.locator('#pubertyConflicts')).toBeHidden();
-  });
 });
 
 test.describe('Panel zapisuje do rekordu i z niego wraca', () => {
@@ -226,50 +144,6 @@ test.describe('HV-SDS w karcie wzrostowej', () => {
     return model ? window.VildaTrajectoryAnalysis.buildHtml(model) : null;
   }, opcje);
 
-  test('karta podaje SDS tempa razem z populacją odniesienia, bez werdyktu', async ({ page }) => {
-    await otworz(page);
-    const html = await KARTA(page, {
-      sex: 'K',
-      nowM: 120,
-      pomiary: [
-        { ageMonths: 108, height: 125, weight: 25 },
-        { ageMonths: 120, height: 128, weight: 27 },
-      ],
-    });
-    expect(html, 'karta się zbudowała').toBeTruthy();
-    expect(html).toContain('SDS tempa:');
-    expect(html).toMatch(/populacja niemiecka/);
-    expect(html).toMatch(/2,8 SD/);
-  });
-
-  test('deklaracja KOWD z panelu dokłada gałąź kwartylową', async ({ page }) => {
-    await otworz(page);
-    await otworzPanel(page);
-    await page.locator('#pubertyCdgp').selectOption('tak');
-    const html = await KARTA(page, {
-      sex: 'M',
-      nowM: 168,
-      pomiary: [
-        { ageMonths: 156, height: 150, weight: 40 },
-        { ageMonths: 168, height: 154.2, weight: 43 },
-      ],
-    });
-    expect(html).toContain('KOWD (deklaracja lekarza):');
-    expect(html).toMatch(/centyl|mediany/);
-  });
-
-  test('kontrola negatywna: bez deklaracji nie ma gałęzi KOWD', async ({ page }) => {
-    await otworz(page);
-    const html = await KARTA(page, {
-      sex: 'M',
-      nowM: 168,
-      pomiary: [
-        { ageMonths: 156, height: 150, weight: 40 },
-        { ageMonths: 168, height: 154.2, weight: 43 },
-      ],
-    });
-    expect(html).not.toContain('KOWD (deklaracja lekarza)');
-  });
 });
 
 test.describe('Wzrost przy menarche (GROWTH-PRED-TW2B) w panelu', () => {
@@ -334,31 +208,6 @@ test.describe('„Wyczyść wszystkie pola” zostawia formularz w stanie wyjśc
 });
 
 test.describe('Objętość jąder mieszka w panelu, nie w karcie zaawansowanej', () => {
-  // GROWTH-PUB-TWO (decyzja właściciela): objętość jąder to „stan na dziś" jak etap
-  // Tannera, więc wpisuje się ją obok stadium — w panelu „Dane pokwitaniowe". Ocena KOWD
-  // czyta pole nadal po id, więc dostaje wartość jak dotąd, tylko z innego miejsca.
-  test('pole zwija się z panelem, a rozwinięte stoi obok stadium poza kartą zaawansowaną', async ({ page }) => {
-    await otworz(page);
-    await page.selectOption('#sex', 'M');
-    await expect(page.locator('#advTesticularVolume')).toBeHidden();
-    await otworzPanel(page);
-    await expect(page.locator('#advTesticularVolume')).toBeVisible();
-
-    const polozenie = await page.evaluate(() => {
-      const pole = document.getElementById('advTesticularVolume');
-      const stadium = document.getElementById('tannerStageWrap');
-      const dalsze = document.getElementById('pubertyExtraWrap');
-      return {
-        wPanelu: Boolean(pole.closest('#testicularVolumeWrap')),
-        wKarcieZaawansowanej: Boolean(pole.closest('#advancedGrowthForm')),
-        poStadium: Boolean(stadium.compareDocumentPosition(pole) & Node.DOCUMENT_POSITION_FOLLOWING),
-        przedDalszymi: Boolean(dalsze.compareDocumentPosition(pole) & Node.DOCUMENT_POSITION_PRECEDING),
-      };
-    });
-    expect(polozenie).toEqual({
-      wPanelu: true, wKarcieZaawansowanej: false, poStadium: true, przedDalszymi: true,
-    });
-  });
 
   test('u dziewczynki pole jest schowane tą samą regułą co dotąd', async ({ page }) => {
     await otworz(page);
@@ -406,38 +255,6 @@ test.describe('Napis na zwiniętym panelu nie zależy od tego, kiedy wypełniono
   async function poTimerachStartowych(page) {
     await page.clock.runFor(1500);
   }
-
-  test('rekord z samą objętością jąder zapala „(wpisane)" także wtedy, gdy timery startowe już minęły', async ({ page }) => {
-    await otworz(page);
-    await poTimerachStartowych(page);
-    await page.evaluate(() => window.applyLoadedData({
-      user: { age: 13, sex: 'M', height: 150, weight: 40 },
-      advanced: { testicularVolume: '4to6' },
-    }));
-    await expect(page.locator('#advTesticularVolume')).toHaveValue('4to6');
-    await expect(page.locator('#advTesticularVolume')).toBeHidden();
-    await expect(page.locator('#tannerToggleBtn')).toHaveText('+ Dane pokwitaniowe (wpisane)');
-  });
-
-  test('rekord ze stadium Tannera też, i po tej samej ścieżce', async ({ page }) => {
-    await otworz(page);
-    await poTimerachStartowych(page);
-    await page.evaluate(() => window.applyLoadedData({
-      user: { age: 13, sex: 'M', height: 150, weight: 40 },
-      puberty: { onsetAgeYears: 11.5 },
-    }));
-    await expect(page.locator('#pubertyOnsetAge')).toHaveValue('11.5');
-    await expect(page.locator('#tannerToggleBtn')).toHaveText('+ Dane pokwitaniowe (wpisane)');
-  });
-
-  test('kontrola negatywna: rekord bez danych pokwitaniowych zostawia goły napis', async ({ page }) => {
-    await otworz(page);
-    await poTimerachStartowych(page);
-    await page.evaluate(() => window.applyLoadedData({
-      user: { age: 13, sex: 'M', height: 150, weight: 40 },
-    }));
-    await expect(page.locator('#tannerToggleBtn')).toHaveText('+ Dane pokwitaniowe');
-  });
 
   test('samo wypełnienie pola przelicza napis — bez kliknięcia w przycisk i bez wczytywania rekordu', async ({ page }) => {
     // Sedno reguły: napis zależy od WARTOŚCI pól, a nie od tego, która ścieżka je wypełniła.

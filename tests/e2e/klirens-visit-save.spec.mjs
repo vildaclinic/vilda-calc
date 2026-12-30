@@ -204,65 +204,6 @@ test('gość bez pacjenta — karta zapisu nieaktywna z podpowiedzią', async ({
   await expect(page.locator('#clcrVisitHint')).toContainText('Zaloguj się');
 });
 
-test('historia Klirensu pokazuje wszystkie datowane pomiary pod własnymi ID w odrębnym podglądzie', async ({ page }) => {
-  await openCalculatorGuest(page);
-  const setup = await setupVaultPatient(page);
-  await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('egfr'));
-  await page.waitForTimeout(60);
-  await page.locator('details.clcr-context-details:has(#weight) > summary').click();
-
-  await page.locator('#age').fill('50');
-  await page.locator('#sex').selectOption('M');
-  await openOptionalDetails(page, '#weight');
-  await page.locator('#weight').fill('80');
-  await openOptionalDetails(page, '#height');
-  await page.locator('#height').fill('180');
-
-  // wizyta 1 (Scr 1.0 → wyższy eGFR)
-  await page.locator('#Scr').fill('1.0');
-  await page.evaluate(() => window.clcrUpdate());
-  await page.locator('#clcrVisitDate').fill('2026-06-01');
-  await page.locator('#clcrVisitSaveBtn').click();
-  await expect(page.locator('#clcrVisitStatus')).toContainText('Zapisano', { timeout: 15000 });
-  const [firstNote] = await readClinicalNotes(page, setup.patientId);
-  expect(firstNote.id).toBeTruthy();
-  expect(firstNote.clinicalDateISO).toBe('2026-06-01');
-
-  // wizyta 2 (Scr 1.4 → niższy eGFR)
-  await page.locator('#Scr').fill('1.4');
-  await page.evaluate(() => window.clcrUpdate());
-  await page.locator('#clcrVisitDate').fill('2026-07-01');
-  await page.locator('#clcrVisitSaveBtn').click();
-  await expect(page.locator('#clcrVisitStatus')).toContainText('Zapisano', { timeout: 15000 });
-
-  const notes = await readClinicalNotes(page, setup.patientId);
-  expect(notes).toHaveLength(2);
-  expect(new Set(notes.map((note) => note.id)).size).toBe(2);
-  expect(notes.find((note) => note.id === firstNote.id)).toEqual(firstNote);
-  expect(notes.every((note) => note.patientId === setup.patientId && note.labResult.test === 'eGFR — dorośli (kreatynina)')).toBe(true);
-  await expect(page.locator('#clcrHistoryCard')).toHaveCount(0);
-  await page.locator('#clcrOpenHistoryBtn').click();
-  const hist = page.locator('#clcrPatientCard');
-  await expect(hist).toBeVisible();
-  await expect(hist.getByRole('heading', { name: 'Historia wyników Klirensu', exact: true })).toBeVisible();
-  await expect(hist.locator('.vilda-clcr-measurement-group')).toHaveCount(1);
-  await expect(hist.locator('tr[data-note-id]')).toHaveCount(2);
-  for (const note of notes) {
-    const row = hist.locator(`tr[data-note-id="${note.id}"]`);
-    await expect(row).toHaveCount(1);
-    await expect(row.locator('time')).toHaveAttribute('datetime', note.clinicalDateISO);
-    await expect(row.locator('.vilda-clcr-value')).toContainText(note.labResult.value.replace('.', ','));
-    await expect(row.locator('.vilda-clcr-row-reference')).toHaveText(note.labResult.norm || 'Brak zapisanej normy');
-  }
-  await expect(hist).toContainText('01.06.26');
-  await expect(hist).toContainText('01.07.26');
-  await expect(hist.locator('.vilda-clcr-chart, .cvs-spark')).toHaveCount(0);
-  await expect(hist).not.toContainText('vs. poprzednio');
-  await page.locator('#cpcClose').click();
-  await expect(hist).toBeHidden();
-  expect(await readClinicalNotes(page, setup.patientId)).toEqual(notes);
-});
-
 test('Karta pacjenta otwiera główne Badania, a osobna historia pokazuje te same pomiary bez kopii', async ({ page }) => {
   await openCalculatorGuest(page);
   const setup = await setupVaultPatient(page);

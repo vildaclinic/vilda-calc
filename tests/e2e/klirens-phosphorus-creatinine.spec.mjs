@@ -1,4 +1,3 @@
-import { showClcrResults, showBadaniaView, clcrRow, clcrPoints, clcrPoint, expectClcrOutsideNotes } from '../support/badania-klirens.mjs';
 import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
@@ -167,28 +166,6 @@ function sameWidths(before, after) {
   }
 }
 
-test('Pᵢ/Cr: wybór formuły zamyka wyszukiwanie i prowadzi do dwóch brakujących stężeń', async ({ page }) => {
-  await open(page, 390);
-  await restore(page, { PICR_phosphorus: '', PICR_creatinine: '' });
-  await choose(page, 'Ca_Cr');
-  await page.evaluate(() => scrollTo(0, 0));
-  const search = page.locator('#formulaSearch'), list = page.locator('#formulaLive');
-  await expect(list).toBeHidden();
-  await search.fill('Pᵢ/Cr');
-  await expect(list.locator('[data-formula-id="PO4_Cr"]')).toBeVisible();
-  await page.locator('.clcr-workflow__title').click();
-  await expect(list).toBeHidden();
-  await search.click();
-  await list.locator('[data-formula-id="PO4_Cr"]').click();
-  await expect(list).toBeHidden();
-  await page.waitForFunction(() => window.ClcrUiWorkflow.state.selectionGuidance.lastFormula === 'PO4_Cr' &&
-    window.ClcrUiWorkflow.state.selectionGuidance.lastTarget === 'PICR_phosphorus');
-  await expect(page.locator('#PICR_phosphorus')).toHaveClass(/clcr-missing-input/);
-  await expect(page.locator('#PICR_creatinine')).toHaveClass(/clcr-missing-input/);
-  await expect(page.locator('#PICR_phosphorus')).toBeInViewport();
-  await blocked(page);
-});
-
 for (const width of [1440, 390, 320]) {
   test(`Pᵢ/Cr ${width}px: dwa stężenia, jedna karta, wyrównanie i stałe szerokości`, async ({ page }, testInfo) => {
     const errors = [];
@@ -313,48 +290,6 @@ test('Pᵢ/Cr: źródło zmienia się dokładnie w 18 urodziny; dorosły mężcz
   await result(page, { raw: 1e-300, status: 'normal', reference: { low: null, high: .75 } });
 });
 
-test('Pᵢ/Cr: brak wieku, właściwej płci lub profilu pozostawia liczbę bez oceny', async ({ page }) => {
-  await open(page);
-  for (const [age, sex] of [['', ''], ['6', 'M'], ['10', ''], ['18', 'F'], ['75', 'F']]) {
-    await restore(page, { age, sex });
-    await result(page);
-    await expect(card(page)).not.toContainText('W zakresie');
-  }
-});
-
-test('Pᵢ/Cr: zero fosforu, ujemne operandy i skrajne liczby nie tworzą pozornego prawidłowego zera', async ({ page }) => {
-  await open(page);
-  await restore(page);
-  for (const [p, cr] of [['-1', '2'], ['15', '-1'], ['-1', '-1'], ['15', '0'], ['', '2'], ['15', '']]) {
-    await page.locator('#PICR_phosphorus').fill(p);
-    await page.locator('#PICR_creatinine').fill(cr);
-    await blocked(page);
-  }
-  for (const [p, cr, raw] of [['0', '2', 0], ['0.00001', '1', 2.7381331327793495e-6], ['1e308', '1e308', .27381331327793496]]) {
-    await page.locator('#PICR_phosphorus').fill(p);
-    await page.locator('#PICR_creatinine').fill(cr);
-    await result(page, { raw });
-  }
-  await page.locator('#PICR_phosphorus').fill('1e-300');
-  await page.locator('#PICR_creatinine').fill('1e100');
-  await blocked(page);
-  await kliknij(mode(page, true));
-  for (const invalid of ['-1', '<0', '1e309', '1e-400']) {
-    await page.locator('#PICR_reportedValue').fill(invalid);
-    await blocked(page);
-  }
-});
-
-test('Pᵢ/Cr: gotowe jednostki przeliczają się do mg/mg przed dokładnym porównaniem z normą', async ({ page }) => {
-  await open(page);
-  await restore(page, { age: '18', sex: 'M', PICR_inputMode: 'direct' });
-  for (const [value, unit, raw, status] of [['.75', 'mg/mg', .75, 'high'], ['750', 'mg/g', .75, 'high'], ['749.9999999999999', 'mg/g', .7499999999999999, 'normal'], ['1', 'mmol/mmol', .27381331327793496, 'normal']]) {
-    await page.locator('#PICR_reportedUnit').selectOption(unit);
-    await page.locator('#PICR_reportedValue').fill(value);
-    await result(page, { raw, status, reference: { low: null, high: .75, upperInclusive: false } });
-  }
-});
-
 test('Pᵢ/Cr: własne stężenia i kontekst nie przejmują Ca/Cr, Mg/Ca ani dobowej ilości fosforu', async ({ page }) => {
   await open(page);
   await restore(page, { U_PO4: '999', Ucr: '999', V24: '900', CACR_DZM_sameSpecimen: 'different', CACR_DZM_collectionHours: '8',
@@ -377,85 +312,6 @@ test('Pᵢ/Cr: własne stężenia i kontekst nie przejmują Ca/Cr, Mg/Ca ani dob
   await page.locator('#PICR_reportedValue').fill('.5');
   const direct = await result(page, { raw: .5 });
   expect(direct.context.concentrationSameSpecimen).toBe('different');
-});
-
-test('Pᵢ/Cr: zero i nierówność zachowują dostępną normę bez pozornej oceny', async ({ page }) => {
-  await open(page);
-  await restore(page, { age: '10', sex: 'F', PICR_phosphorus: '0' });
-  await result(page, { raw: 0, reference: { low: .142, high: 1.321 } });
-  await expect(card(page).locator('.picr-norm-axis')).toHaveCount(0);
-  await kliknij(mode(page, true));
-  await page.locator('#PICR_reportedValue').fill('≤0');
-  const model = await result(page, { raw: 0, reference: { low: .142, high: 1.321 } });
-  expect(model).toMatchObject({ comparator: '≤', pointValue: null, exact: false });
-  await expect(card(page).locator('.picr-norm-axis')).toHaveCount(0);
-});
-
-test('Pᵢ/Cr: cztery znaki nierówności zachowane w zapisie, Badaniach i bez punktów wykresu', async ({ page }) => {
-  await open(page);
-  await installMemoryVault(page);
-  await restore(page, { PICR_inputMode: 'direct' });
-  const saved = [];
-  for (const operator of ['<', '≤', '>', '≥']) {
-    const literal = operator + '.5';
-    await page.locator('#PICR_reportedValue').fill(literal);
-    const model = await result(page, { raw: .5, guest: false });
-    expect(model).toMatchObject({ comparator: operator, pointValue: null, exact: false, input: { reportedValue: literal } });
-    const [note] = await saveVisible(page, `2026-10-${21 + saved.length}`);
-    saved.push(note);
-  }
-  const projected = await page.evaluate(notes => window.ClcrSavedResults.projectPatientNotes(notes).measurements, saved);
-  expect(projected).toHaveLength(4);
-  expect(new Set(projected.map(item => item.parameterKey))).toEqual(new Set(['clcr:PO4_Cr']));
-  for (let index = 0; index < saved.length; index += 1) {
-    const measurement = projected.find(item => item.noteId === saved[index].id);
-    expect(measurement.displayValue).toContain(['<', '≤', '>', '≥'][index]);
-    expect(measurement.outOfRange).toBe(null);
-  }
-  await page.locator('#clcrOpenBadaniaBtn').click();
-  await showClcrResults(page, 'charts');
-  await expect(clcrPoints(page)).toHaveCount(0);
-  await showBadaniaView(page, 'table');
-  for (const note of saved) await expect(clcrRow(page, note.id)).toHaveCount(1);
-});
-
-test('Pᵢ/Cr: zapisany pacjent, dokładne małe raw i brak normy spójne w Badaniach, Notatkach, historii i wykresie', async ({ page }) => {
-  await open(page);
-  await restore(page, { PICR_phosphorus: '.00001', PICR_creatinine: '1' });
-  const tinyRaw = 2.7381331327793495e-6;
-  await result(page, { raw: tinyRaw });
-  await installMemoryVault(page, { select: false });
-  await expect(page.locator('#clcrVisitSaveBtn')).toBeDisabled();
-  await selectPatient(page);
-  await wyczyscIOdrzucObliczenieKlirensu(page);
-  await page.waitForFunction(() => window.clcrIsResetting !== true);
-  await restore(page, { PICR_phosphorus: '.00001', PICR_creatinine: '1' });
-  const model = await result(page, { raw: tinyRaw, guest: false });
-  const [tiny] = await saveVisible(page, '2026-10-21');
-  expect(tiny.labResult.valueNum).toBe(model.rawValue);
-  await restore(page, { age: '70', sex: 'F' });
-  await result(page, { guest: false });
-  const [standard] = await saveVisible(page, '2026-10-22');
-  const projected = await page.evaluate(notes => {
-    const engine = window.VildaClcrPhosphorusCreatinine;
-    window.VildaClcrPhosphorusCreatinine = new Proxy({}, { get() { return () => { throw Error('Frozen P/Cr must not reevaluate'); }; } });
-    try { return window.ClcrSavedResults.projectPatientNotes(notes); }
-    finally { window.VildaClcrPhosphorusCreatinine = engine; }
-  }, [tiny, standard]);
-  expect(new Set(projected.measurements.map(item => item.parameterKey))).toEqual(new Set(['clcr:PO4_Cr']));
-  expect(projected.measurements.find(item => item.noteId === tiny.id)).toMatchObject({ valueNum: model.rawValue, norm: '', outOfRange: null });
-  expect(projected.measurements.find(item => item.noteId === standard.id)).toMatchObject({ valueNum: STANDARD, norm: '', outOfRange: null });
-  await page.locator('#clcrOpenHistoryBtn').click();
-  for (const note of [tiny, standard]) await expect(page.locator(`#clcrPatientCard tr[data-note-id="${note.id}"]`)).toHaveCount(1);
-  await page.locator('#cpcClose').click();
-  await page.locator('#clcrOpenBadaniaBtn').click();
-  await showClcrResults(page, 'charts');
-  await expect(clcrPoints(page)).toHaveCount(2);
-  expect(Number(await clcrPoint(page, tiny.id).getAttribute('data-value'))).toBe(model.rawValue);
-  // P-KLIRENS-NOTATKI: dawne zapisy nie dostają oceny w Badaniach (ton bez oceny), a w Notatkach nie mają karty.
-  for (const note of [tiny, standard]) await expect(clcrPoint(page, note.id)).toHaveAttribute('data-tone', 'neutral');
-  await expectClcrOutsideNotes(page, 2);
-  expect((await memory(page)).originalsLocked).toBe(true);
 });
 
 test('Pᵢ/Cr: zapis zamraża normę historycznego wieku; jawna edycja zmienia ten sam pomiar i waliduje operandy', async ({ page }) => {

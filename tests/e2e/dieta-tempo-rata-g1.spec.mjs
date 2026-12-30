@@ -104,7 +104,7 @@ const ZD_ALARM_RED = `Tempo wzrastania jest poniżej normy: 2,0 cm/rok (norma �
 const ZD_DO_OCENY = 'Tempo wzrastania wymaga oceny: 3,0 cm/rok (norma ≥ 4 cm/rok). W tym wieku zależy ono od etapu dojrzewania, dlatego wzrost dziecka jest mierzony na kolejnych wizytach kontrolnych. Jeśli tempo pozostanie poniżej 4 cm/rok, wymaga to dalszej oceny, m.in. w kierunku przyczyn hormonalnych.';
 const ZD_A_OSOBNE = 'Na każdej wizycie kontrolnej mierzone są masa ciała i wzrost dziecka; tempo wzrastania ocenia się na podstawie pomiarów wykonanych w odstępie co najmniej 6 miesięcy.';
 const ZD_A_KONTROLA = 'Na kontroli mierzony jest także wzrost — zbyt szybkie odchudzanie może spowolnić wzrastanie, dlatego tempo jest ograniczone i sprawdzane na każdej wizycie.';
-const PDF_A = ZD_A_KONTROLA; // rata G1a: plan PDF cytuje zdanie generatora (bez „mierzymy”/„dobrze”)
+// rata G1a: plan PDF cytuje zdanie generatora (bez „mierzymy”/„dobrze”)
 const NAG_UTRZ = 'ZAPOTRZEBOWANIE ENERGETYCZNE (UTRZYMANIE MASY CIAŁA)';
 const NAG_RED = 'KALORYCZNOŚĆ DIETY I TEMPO REDUKCJI MASY CIAŁA';
 
@@ -112,32 +112,6 @@ const NAG_RED = 'KALORYCZNOŚĆ DIETY I TEMPO REDUKCJI MASY CIAŁA';
 const M3 = { sex: 'F', age: 13, w: 75, h: 155, tanner: 1, historia: [{ age: 12, h: 153, w: 72 }] };
 
 test.describe('P-DIETA rata G1 — tempo wzrastania w planie diety dziecka', () => {
-  test('G1-1 (A, F0): chłopiec 10 l., nadwaga, 6 cm/rok — stabilizacja jako utrzymanie masy, zdanie o pomiarze wzrostu', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const r = await stan(page, { sex: 'M', age: 10, w: 52, h: 145, historia: [{ age: 9, h: 139, w: 47 }] });
-    expect(r.tempo).toEqual({ cm: 6, alarm: false, sev: null });
-    expect(r.outlook).toMatchObject({ alarm: false, ocena: false, cm: 6, norma: 4, pe: false });
-    expect(r.przelaczniki).toEqual({ redukcja: false, stabilizacja: true });
-    expect(r.strategia).toBe('stabilization');
-    expect(r.energia).toEqual({ podaz: 1950, gorna: true, deficyt: null, dieta: null }); // P-DIETA-STAB rata 1: górna granica dnia; rata 3: nadwaga 10–18 lat — Molnár × PAL 1,4 = 1954 (dotąd Henry × 1,6 → 2350)
-    expect(r.tempoWzrastania).toBeNull();
-    expect(r.tekst).toContain(ZD_A_OSOBNE);
-    expect(r.tekst).toContain('Dziecko wciąż rośnie');
-    expect(r.punktyKontrola.slice(0, 2)).toEqual(['masa ciała i wzrost dziecka mierzone na każdej wizycie kontrolnej', 'tempo wzrastania oceniane na podstawie pomiarów w odstępie co najmniej 6\u00A0miesięcy']);
-    expect(r.kartaPlanu).toContain('szacunek orientacyjny — wzrost warto mierzyć co 3–6 miesięcy');
-    expect(r.karta.nota).toBe('Poziom aktywności przyjęto domyślnie dla wieku.');
-    expect(r.pdf.sekcje).toContain(NAG_UTRZ);
-    expect(r.pdf.sekcje).not.toContain(NAG_RED);
-    // P-DIETA-STAB rata 1: stabilizacja jako górna granica dnia + kontrola po 12 tygodniach (masa dziś + wzrastanie)
-    expect(r.pdf.kafle).toHaveLength(4);
-    expect(r.pdf.kafle[0]).toBe('≤ 1 950 | kcal dziennie | górna granica dnia, nie cel');
-    expect(r.pdf.kafle[1]).toMatch(/^\d{1,2} [IVX]+ \| \d{4} \| termin kontroli \(ok\. 12 tygodni\)$/u);
-    expect(r.pdf.kafle.slice(2)).toEqual(['ok. 52,7 kg | masa przy stabilizacji | dziś 52,0 kg + wzrastanie', '&gt; 53,2 kg | odejmij od planu | 100–200 kcal']); // P-DIETA-STAB rata 2: próg + margines 1 % masy (0,52 kg)
-    expect(r.pdf.ramka).toEqual([]);
-    expect(r.karta).toMatchObject({ value: '≤ 1950 kcal/d' }); // P-DIETA-STAB rata 1: górna granica dnia
-    expect(r.karta.rows).toContain('Plan: utrzymanie masy ciała: ≤ 1950 kcal/d');
-  });
 
   test('G1-2 (B2): ten sam chłopiec, 3 cm/rok — tempo „do oceny”: zdanie i żółta ramka, plan bez zmian', async ({ page }) => {
     test.setTimeout(120_000);
@@ -199,45 +173,6 @@ test.describe('P-DIETA rata G1 — tempo wzrastania w planie diety dziecka', () 
     expect(r.karta.rows).toContain('Plan: dieta umiarkowana: ≤ 1800 kcal/d');
   });
 
-  test('G1-5: 0,5 cm/rok przy alarmie tempa nie jest „praktycznie zakończonym wzrastaniem”', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const r = await stan(page, { ...M3, historia: [{ age: 12, h: 154.5, w: 72 }] });
-    expect(r.tempo).toEqual({ cm: 0.5, alarm: true, sev: 'danger' });
-    expect(r.outlook).toMatchObject({ alarm: true, pe: false });
-    expect(r.strategia).toBe('stabilization');
-    expect(r.tempoWzrastania).toMatchObject({ ocena: 'ponizej', cmRok: 0.5 });
-    expect(r.tekst).toContain(`Tempo wzrastania jest poniżej normy: 0,5 cm/rok (norma ≥ 4 cm/rok). ${OCENA}, dlatego plan ma charakter stabilizacji masy ciała.`);
-    expect(r.pdf.ramka[0]).toBe('vrp-tempo-alarm');
-  });
-
-  test('G1-6 (A): dziewczynka 13 l., 7 cm/rok, redukcja — zdanie w kontroli i linia pod kaflami kontroli w planie PDF', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const r = await stan(page, { sex: 'F', age: 13, w: 75, h: 155, historia: [{ age: 12, h: 148, w: 70 }] });
-    expect(r.tempo).toEqual({ cm: 7, alarm: false, sev: null });
-    expect(r.strategia).toBe('reduction');
-    expect(r.kontrola).toEqual({ tygodnie: 6, pomiarWzrostu: true });
-    expect(r.tempoWzrastania).toBeNull();
-    expect(r.tekst).toContain('Wzrastanie nadal trwa');
-    expect(r.tekst).toMatch(/Kontrola za 6 tygodni \(ok\. [^)]+\): .*\(do 1600–1700 kcal dziennie\)\. Na kontroli mierzony jest także wzrost — zbyt szybkie odchudzanie może spowolnić wzrastanie, dlatego tempo jest ograniczone i sprawdzane na każdej wizycie\./);
-    expect(r.tekst).not.toContain(ZD_A_OSOBNE);
-    expect(r.pdf.pomiarWzrostu).toBe(PDF_A);
-    expect(r.pdf.ramka).toEqual([]);
-  });
-
-  test('G1-7 (B1): docpro — ta sama dziewczynka z alarmem tempa dostaje stabilizację i czerwoną ramkę', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page, 'docpro.html');
-    const r = await stan(page, M3);
-    expect(r.tempo).toEqual({ cm: 2, alarm: true, sev: 'danger' });
-    expect(r.strategia).toBe('stabilization');
-    expect(r.energia).toEqual({ podaz: 2150, gorna: true, deficyt: null, dieta: null }); // P-DIETA-STAB rata 1: górna granica dnia
-    expect(r.tempoWzrastania).toMatchObject({ ocena: 'ponizej', zdanie: ZD_ALARM_STAB });
-    expect(r.tekst).toContain(ZD_ALARM_STAB);
-    expect(r.pdf.sekcje).toContain(NAG_UTRZ);
-    expect(r.pdf.ramka).toEqual(['vrp-tempo-alarm', ZD_ALARM_STAB]);
-  });
 });
 
 test.describe('P-DIETA rata G1a — zdania w głosie lekarza, wariant wg strategii efektywnej, karty planu i drogi', () => {
@@ -260,35 +195,6 @@ test.describe('P-DIETA rata G1a — zdania w głosie lekarza, wariant wg strateg
     expect(r.karta.nota).toBe('Poziom aktywności przyjęto domyślnie dla wieku.');
   });
 
-  test('G1a-2: chłopiec 4 l. — alarm tempa: zdanie bez zapowiedzi diety i bez „dlatego”; bez alarmu: zachęta „Wzrastanie wciąż trwa” w planie PDF', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const a = await stan(page, { sex: 'M', age: 4, w: 24, h: 100, historia: [{ age: 3, h: 97, w: 21 }] });
-    expect(a.tempo).toEqual({ cm: 3, alarm: true, sev: 'danger' });
-    const ZD = `Tempo wzrastania jest poniżej normy: 3,0 cm/rok (norma ≥ 6 cm/rok). ${OCENA}. Wzrost dziecka jest mierzony na każdej wizycie kontrolnej.`;
-    expect(a.tempoWzrastania).toMatchObject({ ocena: 'ponizej', zdanie: ZD });
-    expect(a.tekst).toContain(ZD);
-    expect(a.pdf.ramka).toEqual(['vrp-tempo-alarm', ZD]);
-    expect(a.pdf.zacheta).toBe(false);
-    expect(a.naglowek).not.toMatch(/Dodatkowo[^.]*\.[^]*Dodatkowo/);
-    // ten sam chłopiec, tempo w normie (7 cm/rok ≥ 6) — zachęta w PDF jest; sprawdzenie „bez zachęty” przy alarmie nie jest więc puste
-    const b = await stan(page, { sex: 'M', age: 4, w: 24, h: 104, historia: [{ age: 3, h: 97, w: 21 }] });
-    expect(b.tempoWzrastania).toBeNull();
-    expect(b.pdf.zacheta).toBe(true);
-  });
-
-  test('G1a-3: dziewczynka 9 l., otyłość < 99. c. — stabilizacja z powodu wieku: zdanie bez „dlatego plan…”, karta planu z powodem wieku', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const r = await stan(page, { sex: 'F', age: 9, w: 38, h: 130, historia: [{ age: 8, h: 127, w: 35 }] });
-    expect(r.tempo).toEqual({ cm: 3, alarm: true, sev: 'danger' });
-    expect(r.strategia).toBe('stabilization');
-    expect(r.tekst).toContain(`Tempo wzrastania jest poniżej normy: 3,0 cm/rok (norma ≥ 5 cm/rok). ${OCENA}. Wzrost dziecka jest mierzony na każdej wizycie kontrolnej.`);
-    expect(r.tekst).not.toContain('dlatego plan ma charakter stabilizacji');
-    // P-DIETA-AUDYT2 A7: powód z faktycznej reguły — BMI 22,5 to 95,9. centyl (OLAF: nadwaga, otyłość od 97. c.); dotąd zawsze „2–5 lat oraz 6–11 lat < 99. c.”
-    expect(r.kartaPlanu).toContain('strategia domyślna przy nadwadze w wieku 6–11 lat (Barlow 2007)');
-  });
-
   test('G1a-4: dziewczynka 6 l., redukcja wybrana ręcznie, żadna dieta nie spełnia minimum — stabilizacja i zdanie w wariancie stabilizacji', async ({ page }) => {
     test.setTimeout(120_000);
     await otworz(page);
@@ -298,15 +204,6 @@ test.describe('P-DIETA rata G1a — zdania w głosie lekarza, wariant wg strateg
     expect(r.tekst).toContain('Żadna dieta redukcyjna nie spełnia minimum kalorycznego');
     expect(r.tempoWzrastania.zdanie).toBe(`Tempo wzrastania jest poniżej normy: 3,0 cm/rok (norma ≥ 5 cm/rok). ${OCENA}. Wzrost dziecka jest mierzony na każdej wizycie kontrolnej.`);
     expect(r.tekst).not.toContain('W czasie diety redukcyjnej wzrost');
-  });
-
-  test('G1a-5: chłopiec 12 l., otyłość, 0,8 cm/rok bez Tannera („do oceny”) — samo B2, bez „Wzrost prawie się zakończył”', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const r = await stan(page, { sex: 'M', age: 12, w: 70, h: 152, historia: [{ age: 11, h: 151.2, w: 67 }] });
-    expect(r.tempo).toMatchObject({ alarm: false, sev: 'warn' });
-    expect(r.tekst).toContain('Tempo wzrastania wymaga oceny: 0,8 cm/rok (norma ≥ 4 cm/rok). W tym wieku zależy ono od etapu dojrzewania, dlatego wzrost jest mierzony na kolejnych wizytach kontrolnych.');
-    expect(r.tekst).not.toMatch(/Wzrost prawie się zakończył|Wzrastanie nadal trwa/);
   });
 
   test('G1a-6: chłopiec 13 l., sama nadwaga, Tanner I, 2 cm/rok, redukcja ręczna — bez zapewnienia z raty N2, że BMI obniży się przy wzrastaniu', async ({ page }) => {

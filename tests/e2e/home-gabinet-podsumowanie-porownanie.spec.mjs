@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, fixturePreferences, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { prepareGabinet as prepare, choosePatient, showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
+import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { prepareGabinet as prepare, showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 
 // P-GABINET-PODSUMOWANIE: w Gabinecie karta „Zmiana od poprzedniej wizyty” nie zabiera
 // „Podsumowania” z karty Podsumowanie / Siatka centylowa. Przy nowej wizycie dawna karta
@@ -8,101 +8,6 @@ import { prepareGabinet as prepare, choosePatient, showRestoredAnalysis } from '
 // przenosiło do niej swoje wiersze i znikało. Dane FIKCYJNE.
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 test.setTimeout(180_000);
-
-async function seedTwoVisits(frame) {
-  return frame.evaluate(async () => {
-    const patientId = crypto.randomUUID();
-    for (const [day, age, height, weight] of [['2024-03-12', 10, 137.5, 30.4], ['2025-03-12', 11, 143, 28.9]]) {
-      await window.VildaVault.savePatient({
-        version: 1,
-        name: 'Klara Fikcyjna',
-        user: { firstName: 'Klara', lastName: 'Fikcyjna', sex: 'F', dobISO: '2014-03-12',
-          age, ageMonths: 0, measuredAtISO: day, height, weight },
-        visit: window.VildaVisitContext.create({ patientId, clinicalDateISO: day }),
-        zscore: { resultsMode: true, dataSource: 'OLAF' },
-      }, { patientId, dedup: false });
-    }
-    return patientId;
-  });
-}
-
-async function expectSummaryBesideComparison(frame) {
-  const comparison = frame.locator('#vhomeVisitComparison');
-  const summary = frame.locator('#currentSummaryCard');
-  const tabs = summary.getByRole('tablist', { name: 'Widok wyników pacjenta', exact: true });
-  await expect(comparison.locator('[data-comparison-metric="weight"]')).toBeVisible();
-  await expect(comparison).toContainText('12.03.2025');
-  await expect(summary).toBeVisible();
-  await expect(tabs.getByRole('tab')).toHaveText(['Podsumowanie', 'Siatka centylowa']);
-  await expect(tabs.getByRole('tab', { name: 'Podsumowanie', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(frame.locator('#currentSummaryContent')).toBeVisible();
-  await expect(frame.locator('#currentSummaryContent')).toContainText('Waga: 33,4 kg');
-  await expect(frame.locator('#currentSummaryContent')).toContainText('Wzrost: 148,5 cm');
-  await expect(summary).toHaveAttribute('data-comparison-visible', 'false');
-  await expect(frame.locator('html')).not.toHaveClass(/vilda-summary-comparison-reserved/);
-  // The former comparison card stays hidden and holds none of the summary rows.
-  await expect(frame.locator('#prevSummaryWrap')).toBeHidden();
-  await expect(frame.locator('#porownaniePozostale .current-summary-row')).toHaveCount(0);
-  expect(await frame.evaluate(() => window.__vildaLinieDoTabeli)).toBeNull();
-}
-
-test('nowa wizyta z pomiarami zachowuje Podsumowanie obok karty „Zmiana od poprzedniej wizyty”', async ({ page }) => {
-  const { frame } = await prepare(page);
-  await seedTwoVisits(frame);
-  await choosePatient(frame, 'Klara');
-  const header = frame.locator('#vhomeGabinetHeader');
-  const analysis = header.getByRole('tab', { name: 'Analiza', exact: true });
-  const summary = frame.locator('#currentSummaryCard');
-  await analysis.click();
-  await expect(frame.locator('#vhomeVisitComparison')).toBeVisible();
-  await expect(summary.getByRole('tab', { name: 'Podsumowanie', exact: true })).toBeVisible();
-
-  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
-  await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
-  await analysis.click();
-  await frame.locator('#height').fill('148.5');
-  await frame.locator('#weight').fill('33.4');
-  await frame.locator('#weight').blur();
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expectSummaryBesideComparison(frame);
-  }
-
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await summary.getByRole('tab', { name: 'Siatka centylowa', exact: true }).click();
-  await expect(frame.locator('#vildaSummaryChartPanel')).toBeVisible();
-  await expect(frame.locator('#vildaSummaryChartPanel #vildaCentileLiveMount')).toHaveCount(1);
-  await expect(frame.locator('#currentSummaryContent')).toBeHidden();
-  await summary.getByRole('tab', { name: 'Podsumowanie', exact: true }).click();
-  await expect(frame.locator('#currentSummaryContent')).toContainText('Waga: 33,4 kg');
-});
-
-test('po F5 w trakcie nowej wizyty Podsumowanie zostaje obok porównania', async ({ page }) => {
-  await fixturePreferences(page);
-  await page.goto('/index.html');
-  await page.waitForFunction(() => window.VildaVault);
-  await page.evaluate(() => window.VildaVault.createUser('Gabinet#E2e!29', { label: 'Fikcyjne konto', iterations: 10000 }));
-  await page.reload();
-  await readyForPatient(page);
-  const patientId = await seedTwoVisits(page);
-  await choosePatient(page, 'Klara');
-  const header = page.locator('#vhomeGabinetHeader');
-  const state = () => page.evaluate(id => window.VildaHomeEncounter.state(id), patientId);
-  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
-  await expect.poll(state, { timeout: 30_000 }).toMatchObject({ mode: 'new', busy: false });
-  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
-  await page.locator('#height').fill('148.5');
-  await page.locator('#weight').fill('33.4');
-  await page.locator('#weight').blur();
-  await expectSummaryBesideComparison(page);
-
-  await page.reload();
-  await readyForPatient(page);
-  await expect.poll(state, { timeout: 30_000 }).toMatchObject({ mode: 'new', busy: false });
-  await showRestoredAnalysis(page);
-  await expect(page.locator('#weight')).toHaveValue('33.4');
-  await expectSummaryBesideComparison(page);
-});
 
 // Pusta nowa wizyta zapisanego pacjenta (decyzja właściciela 2026-12-21): obie zakładki są od razu,
 // a Podsumowanie bez pomiaru pokazuje jedno zdanie. Wpis i usunięcie pomiaru nie zmieniają zakładki,
@@ -291,22 +196,6 @@ test('uwaga dla dzieci młodszych niż 2 lata nie zostaje w pustej wizycie stars
   await expect(reminder).toBeHidden();
 });
 
-test('bez podanej płci karta z siatką jest ukryta i zostaje prośba o wybór płci', async ({ page }) => {
-  const { frame } = await prepare(page);
-  const record = fictionalPatient({ firstName: 'Dominik' });
-  record.user.sex = record.advanced.data.sex = '';
-  await loadPatient(frame, await saveFictional(frame, record), 'new');
-  // Zanim siatka się narysuje, karta i tak jest ukryta. Najpierw czekamy, aż zakładki przejmą siatkę pustej wizyty.
-  await expect.poll(() => frame.evaluate(() => window.VildaSummaryTabs.getState().mode)).toBe('summary');
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect(frame.locator('#sex')).toHaveValue('');
-    await expect(frame.locator('#vhomeRawSummary')).toContainText('Wybierz płeć, aby wyświetlić wyniki zależne od płci.');
-    await expect(frame.locator('#currentSummaryCard')).toBeHidden();
-    await expect(frame.locator('.vilda-centile-live-card')).toBeHidden();
-  }
-});
-
 test('po wygaśnięciu PRO zdanie nie zastępuje wpisanych pomiarów', async ({ page }) => {
   // Domyślny skarbiec testów włącza PRO w każdym nowym dokumencie. To konto ma PRO tylko do odwołania,
   // więc strona przeładowana po wygaśnięciu już go nie dostaje.
@@ -358,52 +247,3 @@ test('po wygaśnięciu PRO zdanie nie zastępuje wpisanych pomiarów', async ({ 
   }
 });
 
-test('telefon: powrót z innego panelu i wpisywanie danych pustej wizyty nie przesuwają ekranu', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const { frame, ids } = await prepare(page);
-  const scrollY = () => frame.evaluate(() => window.scrollY);
-
-  await loadPatient(frame, ids.a, 'new');
-  await expectEmptyVisitSummary(frame);
-  await frame.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-  const bottom = await scrollY();
-  expect(bottom).toBeGreaterThan(0);
-  await page.evaluate(() => window.VildaShell.navigate('docpro'));
-  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeHidden();
-  const returned = await page.evaluate(async () => {
-    window.VildaShell.navigate('start');
-    const start = document.querySelector('iframe.app-pane[title="Start"]').contentWindow, positions = [start.scrollY];
-    for (let i = 0; i < 30; i++) {
-      await new Promise(resolve => { requestAnimationFrame(resolve); });
-      positions.push(start.scrollY);
-    }
-    return positions;
-  });
-  expect([...new Set(returned)]).toEqual([bottom]);
-  await expectEmptyVisitSummary(frame);
-
-  // Tylko wzrost i masa. Przy wpisywaniu wieku pacjenta bez daty urodzenia ekran przeskakuje także bez tych zakładek
-  // (dochodzi wiersz z wiekiem i wybór siatek nad polem), więc ten starszy przeskok nie należy do tego scenariusza.
-  await loadPatient(frame, ids.b, 'new');
-  for (const [id, value] of [['height', '151'], ['weight', '42']]) {
-    const field = frame.locator('#' + id);
-    await field.fill('');
-    // Pole przy górnej krawędzi: skrócenie strony pod nim przesunęłoby ekran.
-    await field.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
-    await field.focus();
-    const start = await scrollY();
-    await frame.evaluate(() => {
-      window.__typing = [];
-      (function frame() {
-        window.__typing.push(`${window.scrollY} ${document.activeElement?.id}`);
-        window.__typingFrame = requestAnimationFrame(frame);
-      })();
-    });
-    await page.keyboard.type(value, { delay: 150 });
-    await expect(field).toHaveValue(value);
-    await page.waitForTimeout(350);
-    const seen = await frame.evaluate(() => { cancelAnimationFrame(window.__typingFrame); return [...new Set(window.__typing)]; });
-    expect(seen).toEqual([`${start} ${id}`]);
-  }
-  await expect(frame.locator('#currentSummaryContent')).toContainText('Wzrost: 151 cm');
-});

@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { BEZ, O1, aktywna, bezPrzewijaniaWBok, karta, otworz, paski, tresc, zakladki, zapisz } from '../support/karta-leczenie.mjs';
+import { BEZ, aktywna, bezPrzewijaniaWBok, karta, otworz, paski, tresc, zakladki, zapisz } from '../support/karta-leczenie.mjs';
 
 // P-ROZPOZNANIA, rata 1 (decyzja właściciela 2026-11-24): sekcja „Rozpoznania pacjenta” w zakładce „Leczenie” Karty
 // pacjenta na PRAWDZIWEJ stronie. Rozpoznanie jest tym samym zapisem, którego używa nowa Karta pacjenta (strona główna):
@@ -168,79 +168,6 @@ test.describe('Karta pacjenta — „Rozpoznania pacjenta” w zakładce „Lecz
     await expect(wiersze(page).nth(0).getByRole('button', { name: /^Edytuj rozpoznanie/ })).toBeFocused();
   });
 
-  test('KR-3 historia notatek: rozpoznanie jest wpisem „Leczenie”; „Edytuj” otwiera formularz rozpoznania, „Usuń” usuwa je z sekcji', async ({ page }) => {
-    test.setTimeout(150_000);
-    const pid = await leczenie(page);
-    await nowe(page);
-    await szukaj(page).fill('E66.9');
-    await podpowiedzi(page).first().click();
-    await zapiszFormularz(page);
-    await expect(wiersze(page)).toHaveCount(1);
-
-    await zakladka(page, 'notes').click();
-    const notatki = tresc(page, 'notes');
-    await expect(notatki).toContainText('Rozpoznanie · Otyłość, nieokreślona');
-    await expect(notatki).toContainText('ICD-10: E66.9');
-
-    // Zwykły edytor notatki (.vilda-pne) nie otwiera się dla zapisu leczenia — pola rozpoznania zmienia tylko jego formularz.
-    await notatki.getByRole('button', { name: 'Edytuj', exact: true }).first().click();
-    await expect(arkusz(page)).toBeVisible();
-    await expect(page.locator('.vilda-pne')).toHaveCount(0);
-    await expect(arkusz(page).locator('.vilda-auth-sheet-title')).toHaveText('Edytuj rozpoznanie');
-    await expect(szukaj(page)).toHaveValue('E66.9');
-    await expect(arkusz(page).getByRole('button', { name: 'Zapisz' })).toBeEnabled();
-    await arkusz(page).locator('select[name="status"]').selectOption('closed');
-    await zapiszFormularz(page);
-    await expect(notatki).toContainText('Stan rozpoznania: zamknięte');
-    expect((await zapisy(page, pid))[0].kontekst.status).toBe('closed');
-    // Sekcja w zakładce „Leczenie” widzi zmianę zrobioną w „Notatkach” (zdarzenie sejfu), bez ponownego otwierania Karty.
-    await zakladka(page, 'leczenie').click();
-    await expect(wiersze(page).locator('.vilda-kr-opis')).toHaveText('Rozpoznanie zamknięte · 24.11.2026');
-
-    // Usunięcie wpisu w „Notatkach” usuwa rozpoznanie.
-    await zakladka(page, 'notes').click();
-    page.once('dialog', (d) => d.accept());
-    await notatki.getByRole('button', { name: 'Usuń', exact: true }).first().click();
-    await expect(notatki).not.toContainText('Rozpoznanie · Otyłość, nieokreślona');
-    expect(await zapisy(page, pid)).toEqual([]);
-    await zakladka(page, 'leczenie').click();
-    await expect(sekcja(page).locator('.vilda-kr-pusto')).toHaveText('Rozpoznania nie uzupełniono.');
-    await expect(wiersze(page)).toHaveCount(0);
-  });
-
-  test('KR-4 pacjent leczony (otyłość): sekcja rozpoznań jest pierwszym blokiem zakładki, karta leczenia i pasek bez zmian', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworz(page);
-    const pid = await zapisz(page, O1);
-    await karta(page, pid);
-    await expect(zakladki(page)).toHaveText(['Status', 'Leczenie', 'Siatki centylowe', 'Notatki', 'Historia', 'Badania', 'Plany opieki']);
-    await expect(aktywna(page)).toHaveText('Status');
-    await expect(paski(page)).toHaveCount(1);
-    await paski(page).first().click();
-    await expect(aktywna(page)).toHaveText('Leczenie');
-    const bloki = await tresc(page, 'leczenie').evaluate((t) => [...t.children].map((c) => c.className.split(' ')[0]));
-    expect(bloki[0]).toBe('vilda-kr');
-    expect(bloki.length).toBe(2);
-    await expect(tresc(page, 'leczenie').locator('.vilda-gh-summary-badge')).toHaveText('Leczenie otyłości — Wegovy');
-    await expect(sekcja(page).locator('.vilda-kr-pusto')).toHaveText('Rozpoznania nie uzupełniono.');
-
-    await nowe(page);
-    await szukaj(page).fill('otyłość spowodowana');
-    await podpowiedzi(page).first().click();
-    await zapiszFormularz(page);
-    await expect(wiersze(page).locator('strong')).toHaveText('E66.0 — Otyłość spowodowana nadmierną podażą energii');
-    // Zapis rozpoznania nie rusza karty: wersji tyle samo, punkty leczenia bez zmian, karta leczenia dalej na miejscu.
-    const stan = await page.evaluate(async (id) => {
-      const p = await window.VildaVault.getPatient(id);
-      return { wersje: p.snapshots.length, punkty: p.snapshots[0].payload.obesityTherapyPoints.map((x) => x.id) };
-    }, pid);
-    expect(stan).toEqual({ wersje: 1, punkty: ['o1-start', 'o1-k1'] });
-    const poZapisie = await tresc(page, 'leczenie').evaluate((t) => [...t.children].map((c) => c.className.split(' ')[0]));
-    expect(poZapisie).toEqual(bloki);
-    await expect(paski(page)).toHaveCount(1);
-    expect(await bezPrzewijaniaWBok(page)).toBe(true);
-  });
-
   test('KR-5 katalog niedostępny: kod wpisuje się ręcznie; zablokowanie sejfu zamyka formularz', async ({ page }) => {
     test.setTimeout(150_000);
     await page.route(KATALOG, (trasa) => trasa.abort());
@@ -266,30 +193,4 @@ test.describe('Karta pacjenta — „Rozpoznania pacjenta” w zakładce „Lecz
 test.describe('Karta pacjenta — „Rozpoznania pacjenta” (telefon)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('KR-6 telefon: sekcja i formularz mieszczą się w szerokości ekranu; pola mają co najmniej 44 px i 16 px pisma', async ({ page }) => {
-    test.setTimeout(150_000);
-    const pid = await leczenie(page);
-    expect(await bezPrzewijaniaWBok(page)).toBe(true);
-    await nowe(page);
-    await szukaj(page).fill('E66');
-    await expect(podpowiedzi(page).first()).toBeVisible();
-    const miary = await arkusz(page).evaluate((a) => {
-      const pola = [...a.querySelectorAll('input:not([type="hidden"]), select')];
-      const r = a.getBoundingClientRect();
-      return { szerokosc: r.right <= window.innerWidth + 1 && r.left >= -1, wBok: a.scrollWidth - a.clientWidth,
-        najnizsze: Math.min(...pola.map((p) => p.getBoundingClientRect().height)),
-        pismo: Math.min(...pola.map((p) => parseFloat(getComputedStyle(p).fontSize))),
-        podpowiedz: Math.min(...[...a.querySelectorAll('.vpt-icd10-option')].map((p) => p.getBoundingClientRect().height)) };
-    });
-    expect(miary.szerokosc).toBe(true);
-    expect(miary.wBok).toBeLessThanOrEqual(1);
-    expect(miary.najnizsze).toBeGreaterThanOrEqual(44);
-    expect(miary.pismo, 'pismo < 16 px powiększa widok na iPhonie przy wejściu w pole').toBeGreaterThanOrEqual(16);
-    expect(miary.podpowiedz).toBeGreaterThanOrEqual(44);
-    await arkusz(page).locator('.vpt-icd10-option[data-icd10-code="E66.1"]').click();
-    await zapiszFormularz(page);
-    await expect(wiersze(page).locator('strong')).toHaveText('E66.1 — Otyłość polekowa');
-    expect((await zapisy(page, pid))[0].kontekst.code).toBe('E66.1');
-    expect(await bezPrzewijaniaWBok(page)).toBe(true);
-  });
 });

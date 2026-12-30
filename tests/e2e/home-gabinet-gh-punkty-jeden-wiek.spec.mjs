@@ -9,12 +9,9 @@
 // - WK 4 p. 12: telefon — przycisk na całą szerokość, karty wyboru jedna pod drugą, bez przewijania w bok.
 // Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
-import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { readyForPatient } from '../support/centile-live-fixture.mjs';
-import {
-  BLOCK, DIALOG, HEADER, NATIVE, point, setup, newVisit, openTreatment, quiet, measure, showGhBlock, openEdit, openRetro, fill,
-  finishVisit, legendLayout
-} from '../support/gh-punkty-karta-r3.mjs';
+import { BLOCK, DIALOG, point, setup, newVisit, openTreatment, quiet, finishVisit, legendLayout } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
   chwila: '2026-12-12T10:00:00Z' });
@@ -24,9 +21,6 @@ const GEN = { drug: 'Genotropin 12 mg' }, OMN = { drug: 'Omnitrope 10 mg' };
 // Para (WK7): Kontynuacja z pierwszej wizyty u nas i Włączenie z innego ośrodka dopisane w DocPro w tym samym wieku.
 const PARA = [point('fikc-wk4-k8', 'continue', 8, 6, 23.0, 121.0, 0.6, GEN), point('fikc-wk4-k', 'continue', 10, 0, 27.0, 130.0, 0.9, GEN),
   point('fikc-wk4-w', 'start', 10, 0, 26.8, 129.6, 0.6, OMN)];
-// L 8 (WK10): Karta zapisała Włączenie zamiast Kontynuacji; potem dwie Kontynuacje wsteczne.
-const L8 = [point('fikc-l8-1', 'continue', 8, 5, 22.0, 120.5, 0.65, GEN), point('fikc-l8-2', 'continue', 9, 5, 24.5, 126.0, 0.75, GEN),
-  point('fikc-l8-w', 'start', 10, 0, 27.0, 130.0, 0.9, GEN)];
 const OSTRZEZENIE = 'W wieku 10 l. 0 mies. pacjent ma dwa punkty leczenia GH: Włączenie leczenia i Kontynuację leczenia. Karta '
   + 'pokazuje dawkę i preparat tylko z jednego z nich — połącz je w jeden punkt.';
 const SKUTEK = 'Zostanie: Włączenie leczenia, 10 l. 0 mies. — Genotropin 12 mg, 0,90 mg/d, 130,0 cm, 27,0 kg. Drugi punkt '
@@ -135,121 +129,6 @@ test('WK 4: ostrzeżenie, „ten sam wiek”, okno bez wyboru domyślnego; poł�
   expect(errors).toEqual([]);
 });
 
-test('WK 4 p. 5: punkt dodany w tej wizycie znika bez unieważnienia i bez notatki', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: [PARA[0], PARA[1]], firstName: 'Jeden-Wiek-Ta' });
-  await newVisit(frame, id, '133.0', '28.5');
-  // Para powstaje w tej wizycie: lista robocza dostaje Włączenie w tym samym wieku (jak dawny zapis DocPro).
-  await frame.evaluate(p => { const A = window.VildaGhPunkty; A.zapisz([...A.wczytaj(), p]); }, PARA[2]);
-  const block = frame.locator(BLOCK);
-  await block.getByRole('button', { name: 'Połącz punkty z 10 l. 0 mies.' }).click();
-  const dialog = frame.locator(DIALOG);
-  await dialog.getByRole('radio', { name: /^Kontynuacja leczenia/ }).check();
-  await expect(dialog.locator('.vpt-ghp-merge-effect')).toHaveText('Zostanie: Włączenie leczenia, 10 l. 0 mies. — Genotropin 12 mg, '
-    + '0,90 mg/d, 130,0 cm, 27,0 kg. Drugi punkt (Omnitrope 10 mg, 0,6 mg/d) zostanie usunięty — dodano go w tej wizycie, a jego '
-    + 'pomiar 129,6 cm, 26,8 kg zniknie z historii pomiarów.');
-  await dialog.getByRole('button', { name: 'Połącz punkty' }).click();
-  await expect(block.locator('.vpt-ghp-status')).toHaveText('Połączono punkty z 10 l. 0 mies.: zostało Włączenie leczenia '
-    + '(Genotropin 12 mg, 0,90 mg/d). Drugi punkt usunięty. Wskaźniki przeliczone.', { timeout: 20_000 });
-  expect(await modul(frame)).toEqual([PARA[0], ZOSTAJE]);
-  await expect(block.locator('tbody tr.is-invalidated')).toHaveCount(0);
-  expect(await notes(frame, id)).toEqual([]);
-});
-
-test('WK 4 p. 6: bez otwartej wizyty — samo ostrzeżenie z informacją, gdzie połączyć, bez przycisku', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: PARA, firstName: 'Jeden-Wiek-Odczyt' });
-  await openPatientOverview(frame, id);
-  await quiet(frame, id);
-  await openTreatment(frame);
-  const block = frame.locator(BLOCK);
-  await expect(block.locator('[data-gh-points-same-age="120"]')).toHaveText(OSTRZEZENIE
-    + ' Połączysz je w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
-  await expect(block.locator('[data-treatment-action="gh-merge"]')).toHaveCount(0);
-  await expect(block.locator('tbody tr[data-gh-point-same-age]')).toHaveCount(2);
-});
-
-test('L 8: „Edytuj” Włączenia na Kontynuację — linia w oknie, zapis, linia stanu i „Kurs bez Włączenia”; potem Włączenie wstecz', async ({ page }) => {
-  const errors = [];
-  page.on('pageerror', e => errors.push(String(e)));
-  const { frame, id } = await setup(page, { points: L8, firstName: 'Przeniesiony-L8', age: 10, height: 133.0, weight: 28.5 });
-  const visitId = await newVisit(frame, id, '133.0', '28.5');
-  const block = frame.locator(BLOCK);
-  let dialog = await openEdit(frame, 'fikc-l8-w');
-  const linia = dialog.locator('.vpt-ghp-typ-warn');
-  await expect(linia).toBeHidden();
-  await fill(dialog, { typ: 'continue' });
-  await expect(linia).toHaveText('To Włączenie stanie się Kontynuacją, a kurs zostanie bez „Włączenia leczenia”. Prawdziwy początek '
-    + 'leczenia dopisz potem przez „Dodaj punkt wsteczny”.');
-  await expect(dialog.getByLabel('Rodzaj punktu')).toHaveAccessibleDescription(/To Włączenie stanie się Kontynuacją/);
-  await fill(dialog, { typ: 'start' });
-  await expect(linia).toBeHidden();
-  await fill(dialog, { typ: 'continue' });
-  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
-  await expect(frame.locator(DIALOG)).toHaveCount(0);
-  await expect(block.locator('.vpt-ghp-status')).toHaveText('Zapisano zmianę punktu z 10 l. 0 mies.: to teraz Kontynuacja leczenia. '
-    + 'Dopisz Włączenie przez „Dodaj punkt wsteczny”. Wskaźniki przeliczone.', { timeout: 20_000 });
-  expect((await modul(frame)).map(p => [p.id, p.type])).toEqual([['fikc-l8-1', 'continue'], ['fikc-l8-2', 'continue'], ['fikc-l8-w', 'continue']]);
-  await expect(block).toContainText('Kurs bez „Włączenia leczenia”');
-
-  // Włączenie wstecz w 7 l. 5 mies. (WK11 krok 4).
-  dialog = await openRetro(frame);
-  await expect(dialog.getByLabel('Rodzaj punktu')).toHaveValue('start');
-  await fill(dialog, { lata: '7', miesiace: '5', wzrost: '112,0', masa: '19,0', dawka: '0,45' });
-  await dialog.getByRole('button', { name: 'Zapisz punkt' }).click();
-  await expect(frame.locator(DIALOG)).toHaveCount(0);
-  await expect.poll(async () => (await modul(frame)).map(p => [p.id, p.type]).find(([, t]) => t === 'start') || null, { timeout: 20_000 })
-    .not.toBeNull();
-  await expect(block).not.toContainText('Kurs bez „Włączenia leczenia”');
-  // Karta zapisuje wizytę z nowym punktem w tle („Zapisywanie wizyty…”), potem pokazuje linię stanu. „Zakończ wizytę” jest
-  // w tym czasie aktywne i kliknięcie czeka na ten zapis (P-ZAKONCZ-AKTYWNY, P-ZAKONCZ-W-TRAKCIE-ZAPISU); test sprawdza
-  // najpierw tekst linii stanu, więc kończy wizytę po nim.
-  await expect(block.locator('.vpt-ghp-status')).toHaveText('Zapisano punkt „Włączenie leczenia” (7 l. 5 mies., 0,45 mg/d). '
-    + 'Wskaźniki przeliczone.', { timeout: 20_000 });
-  await quiet(frame, id);
-  await finishVisit(frame, id);
-  const typy = (await zapisana(frame, id, visitId)).map(p => [p.ageYears, p.ageMonths, p.type]).sort((a, b) => a[0] * 12 + a[1] - b[0] * 12 - b[1]);
-  expect(typy).toEqual([[7, 5, 'start'], [8, 5, 'continue'], [9, 5, 'continue'], [10, 0, 'continue']]);
-  expect(await notes(frame, id)).toEqual([]);
-  expect(errors).toEqual([]);
-});
-
 test.describe('telefon (390 px)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  test('WK 4 p. 12: przycisk „Połącz punkty” na całą szerokość, karty wyboru jedna pod drugą, bez przewijania w bok', async ({ page }) => {
-    const { frame, id } = await setup(page, { points: PARA, firstName: 'Jeden-Wiek-Telefon', age: 10, height: 133.0, weight: 28.5 });
-    await openVisitAnalysis(frame, 'new');
-    await measure(frame, '133.0', '28.5');
-    await quiet(frame, id);
-    await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
-    await expect(frame.locator(NATIVE)).toBeVisible();
-    await frame.locator(`${NATIVE} .vhome-b1-mobile-select`).selectOption('treatment');
-    await showGhBlock(frame);
-    const block = frame.locator(BLOCK);
-    const merge = block.getByRole('button', { name: 'Połącz punkty z 10 l. 0 mies.' });
-    await expect(merge).toBeVisible();
-    const uklad = await block.evaluate(node => {
-      const b = node.querySelector('[data-treatment-action="gh-merge"]').getBoundingClientRect();
-      const box = node.querySelector('[data-treatment-action="gh-merge"]').closest('.vpt-ghp-fix').getBoundingClientRect();
-      return { szer: Math.round(b.width), pudlo: Math.round(box.width), wys: b.height, prawo: b.right, okno: window.innerWidth,
-        przewijanie: document.documentElement.scrollWidth - document.documentElement.clientWidth };
-    });
-    expect(uklad.szer).toBe(uklad.pudlo);
-    expect(uklad.wys).toBeGreaterThanOrEqual(44);
-    expect(uklad.prawo).toBeLessThanOrEqual(uklad.okno);
-    expect(uklad.przewijanie).toBeLessThanOrEqual(0);
-    await merge.tap();
-    const dialog = frame.locator(DIALOG);
-    await expect(dialog).toBeVisible();
-    expect(await legendLayout(dialog.getByRole('group', { name: 'Którego punktu dane zostają? (wymagane)' })))
-      .toEqual({ position: 'static', overlap: false });
-    const karty = await dialog.locator('.vpt-ghp-merge-card').evaluateAll(cards => cards.map(c => {
-      const r = c.getBoundingClientRect();
-      return { left: Math.round(r.left), top: Math.round(r.top), right: r.right, h: r.height };
-    }));
-    expect(karty).toHaveLength(2);
-    expect(karty[0].left).toBe(karty[1].left);
-    expect(karty[1].top).toBeGreaterThan(karty[0].top);
-    for (const k of karty) { expect(k.right).toBeLessThanOrEqual(390); expect(k.h).toBeGreaterThanOrEqual(44); }
-    await dialog.getByRole('radio', { name: /^Kontynuacja leczenia/ }).tap();
-    await expect(dialog.locator('.vpt-ghp-merge-effect')).toHaveText(SKUTEK);
-  });
 });

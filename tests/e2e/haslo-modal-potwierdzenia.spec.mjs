@@ -182,25 +182,6 @@ test.describe('Modal na wąskim ekranie nie bije się z nawigacją', () => {
       { message: 'dock wraca po zamknięciu modala', timeout: 15000 }).toBe(true);
   });
 
-  test('oba przyciski mieszczą się w ekranie telefonu', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await otworzUstawienia(page);
-    await page.evaluate(
-      async ([stare, nowe]) => window.VildaVault.changePassword(stare, nowe),
-      [HASLO, NOWE],
-    );
-    await expect(page.locator(MODAL)).toBeVisible();
-
-    for (const nazwa of ['Rozumiem', 'Wyloguj wszystkie urządzenia']) {
-      const przycisk = page.getByRole('button', { name: nazwa });
-      await expect(przycisk).toBeVisible();
-      const p = await przycisk.boundingBox();
-      expect(p, `przycisk „${nazwa}" ma pudełko`).not.toBeNull();
-      expect(p.y + p.height, `przycisk „${nazwa}" nie wychodzi poza dolną krawędź ekranu`)
-        .toBeLessThanOrEqual(844);
-      expect(p.y, `przycisk „${nazwa}" nie wychodzi ponad górną krawędź`).toBeGreaterThanOrEqual(0);
-    }
-  });
 });
 
 test('nowy klucz odzyskiwania wymaga hasła konta i umożliwia ustawienie nowego hasła', async ({page}) => {

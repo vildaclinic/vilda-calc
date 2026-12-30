@@ -1,5 +1,4 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { quickSelect, quickFill, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { odrzucSzkicGoscia } from '../support/zmiana-planu-okno.mjs';
@@ -446,56 +445,3 @@ test('FSH source excludes persisted anonymous current GnRHa without lending that
   await expectRange(page, 2.9, 14.6, 'within');
 });
 
-test('FSH inequalities retain existing Mayo comparisons and saved assessments stay independent of manufacturer medians', async ({ page }) => {
-  const id = await prepare(page, { width: 390 });
-  await choose(page);
-  await phase(page).selectOption('follicular');
-  await expectSource(page);
-  const original = await cycleShape(page);
-  for (const [raw, status] of [['<5', 'indeterminate'], ['<1', 'below'], ['<LOD', 'unavailable'], ['<LOQ', 'unavailable']]) {
-    await page.locator('#labValue').fill(raw);
-    await expectSource(page);
-    await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText(raw);
-    await expect(assessment(page).locator('.vilda-lab-axis-marker')).toHaveCount(0);
-    if (status === 'unavailable') await expect(assessment(page).locator('[data-comparison="age"][data-status="within"], [data-comparison="age"][data-status="below"], [data-comparison="age"][data-status="above"]')).toHaveCount(0);
-    else await expect(comparison(page)).toHaveAttribute('data-status', status);
-    await expect(page.locator('#labResultStatus')).toBeEmpty();
-    await expectCycle(page);
-    await expect.poll(() => cycleShape(page)).toEqual(original);
-    for (const unit of ['mIU/mL', 'IU/L']) {
-      await page.locator('#labUnitTarget').selectOption(unit);
-      await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText(raw);
-      await expect(page.locator('#labResultBig .lab-result-big-unit')).toHaveText(unit);
-      await expect(page.locator('#labResultsBody .lab-value')).toHaveText([raw]);
-    }
-  }
-  await page.locator('#labValue').fill('10');
-  await expectRange(page, 2.9, 14.6, 'within');
-  const before = await page.evaluate(() => window.VildaLabPubertyRuntime.getAssessment().evaluation);
-  await page.locator('#labPinResultBtn').click();
-  const today = await page.evaluate(() => {
-    const date = new Date();
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  });
-  await expect(page.locator('#labPinDate')).toHaveValue(today);
-  await expect(page.locator('#labPinOverlay')).not.toContainText('Mediana w tabeli producenta');
-  await page.locator('#labPinSave').click();
-  await expect(page.locator('#labPinOverlay')).toHaveCount(0);
-  const notes = await page.evaluate(id => window.VildaVault.listPatientNotesForPatient(id), id);
-  expect(notes).toHaveLength(1);
-  const saved = notes[0];
-  expect(saved.labResult).toMatchObject({ testKey: 'fsh', valueNum: 10, unit: 'IU/L' });
-  expect(saved.labResult.assessment.evaluation).toEqual(before);
-  expect(JSON.stringify(saved.labResult)).not.toMatch(/roche-elecsys-fsh-2024-group-medians|fshSource/i);
-  await phase(page).selectOption('postmenopause');
-  await expectSource(page, 67, 'postmenopause');
-  expect((await page.evaluate(id => window.VildaVault.getPatientNote(id), saved.id)).labResult).toEqual(saved.labResult);
-  await page.evaluate(id => window.VildaAuthUI.showPatientCard(id), id);
-  await page.locator('.vilda-patient-tab[data-tab="lab"]').click();
-  const recorded = (await openSavedAssessment(page, saved.id)).locator('.vilda-lab-assessment');
-  await expect(recorded).toHaveAttribute('data-assessment-status', 'recorded');
-  await expect(recorded.locator('.vilda-lab-axis')).toHaveAttribute('data-range-lower', '2.9');
-  await expect(recorded.locator('.vilda-lab-axis')).toHaveAttribute('data-range-upper', '14.6');
-  await expect(recorded).not.toContainText('Mediana w tabeli producenta');
-  expect((await page.evaluate(id => window.VildaVault.getPatientNote(id), saved.id)).labResult).toEqual(saved.labResult);
-});

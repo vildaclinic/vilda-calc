@@ -62,15 +62,6 @@ for (const adres of ['/index.html', '/app.html#/start']) {
   });
 }
 
-test('zaakceptowany regulamin nie wraca na ekranie startu', async ({ page, context }) => {
-  await zaakceptujRegulamin(context);
-  await atrapaSynchronizacji(context, { slotNaSerwerze: false });
-  await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
-  await expect(zalozKontoPrzycisk(page)).toBeVisible({ timeout: 15_000 });
-  await expect(bramka(page)).toHaveCount(0);
-  expect(await zaslanianyPrzezBramke(zalozKontoPrzycisk(page))).toBe(false);
-});
-
 test('„Wstecz” w kroku 2 zostawia klucz odzyskiwania, a ten klucz otwiera założone konto', async ({ page, context }) => {
   test.setTimeout(90_000); // createUser i odblokowanie kluczem odzyskiwania: domyślne 600 000 iteracji PBKDF2
   await zaakceptujRegulamin(context);

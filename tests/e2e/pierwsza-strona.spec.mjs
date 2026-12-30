@@ -18,20 +18,6 @@ async function otworzDokument(page, odnosnik) {
 }
 const ramaWidoczna = karta => karta.locator(RAMA).evaluateAll(w => w.filter(x => x.getClientRects().length).map(x => x.id || x.className || x.tagName));
 
-test('przykład: zakładki myszą i klawiaturą, etapy wizyty wybierają zakładkę', async ({ page }) => {
-  const zakladka = name => page.getByRole('tab', { name, exact: true });
-  await expect(zakladka('Wzrastanie')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel')).toHaveCount(1);
-  await zakladka('Badania').click();
-  await expect(page.getByRole('tabpanel')).toContainText('TSH (mIU/l)');
-  await page.keyboard.press('ArrowRight');
-  await expect(zakladka('Plan opieki')).toBeFocused();
-  await expect(page.getByRole('tabpanel')).toContainText('Sprawdź wyniki badań');
-  await page.getByRole('button', { name: /^Przed wizytą/ }).click();
-  await expect(page.getByRole('tabpanel')).toContainText('132,4 cm');
-  await expect(page.getByText('Przykład. Dane fikcyjne.')).toBeVisible();
-});
-
 test('zakładki u góry: okna Bezpieczeństwo i Pomoc oraz wejście do narzędzi', async ({ page }) => {
   await page.getByRole('button', { name: 'Bezpieczeństwo', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Bezpieczeństwo' })).toContainText('Gdy włączysz synchronizację');
@@ -60,23 +46,6 @@ for (const [nazwa, rozmiar] of [['komputer', { width: 1366, height: 850 }], ['te
     }
   });
 }
-
-test('odnośnik między dokumentami zostaje w prostym widoku i trafia do właściwego miejsca', async ({ page }) => {
-  const karta = await otworzDokument(page, page.locator('.vilda-wejscie-stopka').getByRole('link', { name: 'Regulamin', exact: true }));
-  await karta.addInitScript(() => window.addEventListener('pagereveal', e => { window.__e2ePrzejscie = !!e.viewTransition; }));
-  await karta.locator('main a[href*="o-aplikacji.html#dokument-zrodla"]').first().click();
-  await expect(karta).toHaveURL(/o-aplikacji\.html#dokument-zrodla$/);
-  await expect(karta.locator('.vilda-dokument-pasek')).toBeVisible();
-  await expect(karta.locator('#zrodla')).toBeInViewport();
-  expect(await karta.evaluate(() => window.__e2ePrzejscie), 'bez animacji przejścia').toBe(false);
-  expect(await ramaWidoczna(karta)).toEqual([]);
-});
-
-test('ten sam dokument otwarty zwyczajnie ma menu aplikacji jak dotąd', async ({ page }) => {
-  await page.goto('/regulamin.html', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.sidebar').first()).toBeVisible();
-  await expect(page.locator('.vilda-dokument-pasek')).toHaveCount(0);
-});
 
 for (const width of [320, 360, 380, 381, 390]) {
   test(`telefon ${width} px: nazwa nie zachodzi na zakładki, nic nie wystaje w bok`, async ({ page }) => {

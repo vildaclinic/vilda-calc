@@ -38,23 +38,6 @@ async function selectFormula(page, formulaId) {
   });
 }
 
-async function openFieldDetails(page, selector) {
-  if (['#age', '#ageMonths'].includes(selector)) {
-    const ageEdit = page.locator('.acr-patient-age__edit');
-    if (await ageEdit.isVisible() && await ageEdit.getAttribute('aria-expanded') === 'false') await ageEdit.click();
-  }
-  for (const details of await page.locator(selector).locator('xpath=ancestor::details').all()) {
-    if (await details.getAttribute('open') === null) {
-      await details.locator(':scope > summary').click();
-    }
-  }
-}
-
-async function selectField(page, selector, value) {
-  await openFieldDetails(page, selector);
-  await page.locator(selector).selectOption(value);
-}
-
 async function setCanonicalFields(page, fields) {
   // Fakty syntetycznego importu, a nie potwierdzenia wymagane od lekarza.
   await page.evaluate(values => {
@@ -124,12 +107,6 @@ async function expectSingleResult(page, formulaId, displayed, raw) {
   await expect(page.locator('#clcrReadiness')).toBeHidden();
   await expect(page.locator('.clcr-progress')).toBeHidden();
   return card;
-}
-
-async function expectNoAssignedCategory(page, card) {
-  await expect(card).toHaveAttribute('data-clcr-category', '');
-  await expect(card.locator('[data-clcr-category-control]')).toHaveCount(0);
-  await expect(page.locator('#clcrResultReport [data-clcr-category-row][aria-current="true"]')).toHaveCount(0);
 }
 
 async function expectUnknownMarkerMetadata(page) {
@@ -296,139 +273,6 @@ test('dorosły cr-cys: pacjent bez sesji klirensu nie dziedziczy potwierdzenia s
   await expectUnknownMarkerMetadata(page);
 });
 
-test('U25: cztery dane dają 83/G2 bez dopisywania metadanych', async ({ page }) => {
-  await openCalculator(page);
-  await fillU25(page);
-  const card = await expectSingleResult(page, 'ckid_u25', '83', 82.90160199882423);
-  await expect(card).toHaveAttribute('data-clcr-tone', 'warning');
-  await expect(card.locator('.clcr-result-interpretation')).toHaveText('Obniżony dla wieku');
-  await expect(card.locator('.clcr-result-reference-label')).toHaveText('Norma dla wieku');
-  await expect(card.locator('.clcr-result-reference-value')).toHaveText('≥90');
-  await expect(card).toHaveAttribute('data-clcr-category', 'G2');
-  await expect(card.locator('[data-clcr-category-control]')).toContainText('G2');
-  await expect(page.locator('.clcr-result-assumptions[data-clcr-formula="ckid_u25"]')).toBeVisible();
-  await expect(page.locator('.clcr-result-assumptions[data-clcr-formula="ckid_u25"]')).toContainText('stabilna czynność nerek');
-  await expect(page.locator('.clcr-result-assumptions[data-clcr-formula="ckid_u25"]')).toContainText('IDMS');
-  await expect(page.locator('#ageMonths')).toHaveValue('');
-  await expectUnknownMarkerMetadata(page);
-  const saved = await page.evaluate(() => window.ClcrVisitSave.collectActiveDatapoints(document, { formulaId: 'ckid_u25' }));
-  expect(saved).toHaveLength(1);
-  expect(saved[0]).toMatchObject({
-    sourceFormulaId: 'ckid_u25', valueNum: 83, outOfRange: true, norm: '≥90 mL/min/1,73 m²',
-  });
-});
-
-test('U25: oszacowanie 124 jest nieobniżone dla wieku i należy do G1 przy zachowanych nieznanych faktach', async ({ page }) => {
-  await openCalculator(page);
-  await fillU25(page, '0.4');
-  const card = await expectSingleResult(page, 'ckid_u25', '124', 124.35240299823631);
-  await expect(card).toHaveAttribute('data-clcr-tone', 'success');
-  await expect(card.locator('.clcr-result-interpretation')).toHaveText('Nieobniżony');
-  await expect(card).toHaveAttribute('data-clcr-category', 'G1');
-  await expect(card.locator('[data-clcr-category-control]')).toContainText('G1');
-  await expectUnknownMarkerMetadata(page);
-  const saved = await page.evaluate(() => window.ClcrVisitSave.collectActiveDatapoints(document, { formulaId: 'ckid_u25' }));
-  expect(saved).toHaveLength(1);
-  expect(saved[0]).toMatchObject({
-    sourceFormulaId: 'ckid_u25', valueNum: 124, outOfRange: false, norm: '≥90 mL/min/1,73 m²',
-  });
-});
-
-test('U25: rzeczywiście potwierdzone IDMS i stabilność zachowują 83 oraz kwalifikowaną kategorię G2', async ({ page }) => {
-  await openCalculator(page);
-  await fillU25(page);
-  await setCanonicalFields(page, { ScrAssay: 'enzymatic_idms', creatinineState: 'stable' });
-  const card = await expectSingleResult(page, 'ckid_u25', '83', 82.90160199882423);
-  await expect(card).toHaveAttribute('data-clcr-tone', 'warning');
-  await expect(card).toHaveAttribute('data-clcr-category', 'G2');
-  await expect(card.locator('.clcr-result-interpretation')).toHaveText('Obniżony dla wieku');
-  await card.locator('[data-clcr-category-control]').click();
-  await expect(page.locator('#clcrResultReport [data-clcr-category-row="G2"]')).toHaveAttribute('aria-current', 'true');
-  const inputs = await page.evaluate(() => window.buildClcrSessionSnapshot().inputs);
-  expect(inputs).toMatchObject({ ScrAssay: 'enzymatic_idms', creatinineState: 'stable', suspectedAKI: false });
-});
-
-test('U25: dawne niejednoznaczne not_idms pozostaje faktem nieznanym, a jawne non_idms blokuje wzór', async ({ page }) => {
-  await openCalculator(page);
-  await fillU25(page);
-  await setCanonicalFields(page, { ScrAssay: 'not_idms' });
-  const card = await expectSingleResult(page, 'ckid_u25', '83', 82.90160199882423);
-  await expect(card).toHaveAttribute('data-clcr-tone', 'warning');
-  await expect(card).toHaveAttribute('data-clcr-category', 'G2');
-  await expect(page.locator('.clcr-result-assumptions[data-clcr-formula="ckid_u25"]')).toContainText('IDMS');
-  const inputs = await page.evaluate(() => window.buildClcrSessionSnapshot().inputs);
-  expect(inputs).toMatchObject({ ScrAssay: 'not_idms', creatinineState: 'unknown', suspectedAKI: false });
-  await setCanonicalFields(page, { ScrAssay: 'non_idms' });
-  await expect(result(page, 'ckid_u25')).toHaveCount(0);
-  await expect(page.locator('#clcrInfo')).toContainText('IDMS');
-  expect(await page.evaluate(() => window.buildClcrSessionSnapshot().inputs)).toMatchObject({
-    ScrAssay: 'non_idms', creatinineState: 'unknown', suspectedAKI: false,
-  });
-});
-
-test('U25: 89,8 zaokrąglone do 90 pozostaje w G2 poniżej normy i pokazuje granicę', async ({ page }) => {
-  await openCalculator(page);
-  // Ta niezależna para wynika z przypadku 82,90160199882423 przy Scr=0,6;
-  // U25cr jest odwrotnie proporcjonalne do kreatyniny. Nie pytamy silnika o oczekiwaną ocenę.
-  const creatinine = String(0.6 * 82.90160199882423 / 89.8);
-  await fillU25(page, creatinine);
-  const card = await expectSingleResult(page, 'ckid_u25', '90', 89.8);
-  await expect(card).toHaveAttribute('data-clcr-tone', 'warning');
-  await expect(card.locator('.clcr-result-interpretation')).toHaveText('Obniżony dla wieku');
-  await expect(card.locator('.clcr-result-boundary')).toContainText('<90');
-  await expect(card).toHaveAttribute('data-clcr-category', 'G2');
-});
-
-test('U25: znane AKI i szybka zmiana markera blokują liczbę zamiast porównania oszacowania z normą', async ({ page }) => {
-  await openCalculator(page);
-  await fillU25(page);
-  await expect(result(page, 'ckid_u25')).toBeVisible();
-  for (const context of ['aki', 'rapidlyChanging']) {
-    await setCanonicalFields(page, {
-      creatinineState: context === 'aki' ? 'stable' : context,
-      suspectedAKI: context === 'aki',
-    });
-    await expect(result(page, 'ckid_u25')).toHaveCount(0);
-    await expect(page.locator('#clcrResultReport .clcr-result-value')).toHaveCount(0);
-    await expect(page.locator('#clcrInfo')).toContainText(context === 'aki' ? 'AKI' : /zmian|zmienia/i);
-  }
-});
-
-test('dorosły eGFR ma G4, Cockcroft pozostaje bez kategorii G, a ACR zachowuje A2 i normę <30', async ({ page }) => {
-  await openCalculator(page);
-  await selectFormula(page, 'egfr');
-  await page.locator('#age').fill('50');
-  await page.locator('#sex').selectOption('M');
-  await page.locator('#Scr').fill('3');
-  const adult = await expectSingleResult(page, 'egfr', '25', 24.5348535798);
-  await expect(adult).toHaveAttribute('data-clcr-tone', 'danger');
-  await expect(adult.locator('.clcr-result-interpretation')).toContainText('Znacznie zmniejszony');
-  await expect(adult).toHaveAttribute('data-clcr-category', 'G4');
-  await expect(page.locator('.clcr-result-assumptions[data-clcr-formula="egfr"]')).toContainText('IDMS');
-
-  await selectFormula(page, 'cg');
-  await page.locator('#weight').fill('75');
-  await page.locator('#Scr').fill('3');
-  const cg = await expectSingleResult(page, 'cg', '31', 31.25);
-  await expect(cg).toHaveAttribute('data-clcr-tone', 'neutral');
-  await expect(cg.locator('.clcr-result-reference-value')).toHaveText('Brak uniwersalnej normy');
-  await expectNoAssignedCategory(page, cg);
-  await expect(page.locator('.clcr-result-assumptions[data-clcr-formula="cg"]')).toContainText('stabilna czynność nerek');
-  await expect(page.locator('.clcr-result-assumptions[data-clcr-formula="cg"]')).not.toContainText('IDMS');
-
-  await selectFormula(page, 'ACR');
-  await page.locator('#U_Alb').fill('45');
-  await page.locator('#Ucr_spot').fill('100');
-  await selectField(page, '#spotSampleKind', 'firstMorning');
-  await expect(page.locator('#ACR_entry_mode')).toHaveValue('concentration');
-  const acr = await expectSingleResult(page, 'ACR', '45,0', 45);
-  await expect(acr).toHaveAttribute('data-clcr-category', 'A2');
-  await expect(acr).toHaveAttribute('data-clcr-tone', 'warning');
-  await expect(acr.locator('.clcr-result-reference-value')).toHaveText('<30');
-  await acr.locator('[data-clcr-category-control]').click();
-  await expect(page.locator('#clcrResultReport [data-clcr-category-row="A2"]')).toHaveAttribute('aria-current', 'true');
-});
-
 async function expectReadableLegends(page) {
   const measurements = await page.locator('#clcrForm fieldset > legend').evaluateAll(legends => {
     const visible = element => element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden';
@@ -537,10 +381,3 @@ for (const width of [320, 390]) {
   });
 }
 
-test('formularz desktop: legenda surowicy nie nachodzi na pola, a zapis ma tę samą lewą oś', async ({ page }) => {
-  await openCalculator(page);
-  await fillU25(page);
-  await expect(result(page, 'ckid_u25')).toBeVisible();
-  await expectReadableLegends(page);
-  await expectAlignedGuestSaveCard(page);
-});

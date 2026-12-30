@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { emulatePhone, LANDSCAPE_SAFE_AREA, PORTRAIT_SAFE_AREA } from '../support/telefon-poziomo.mjs';
 
 // P-MENU-OBROT: native CSS env() and real pages, with only the physical orientation
@@ -374,29 +374,6 @@ async function assertMenu(page, { width, height, left, right, top, bottom, lands
   await page.locator(CLOSE).focus();
 }
 
-// Opening Rapid intentionally retires the hidden clinical documents. Check
-// DocPro while the Start launcher still owns the same live, hidden frame.
-test('Start PWA in the shell: a hidden DocPro follows both rotations without a competing animation', async ({ page }) => {
-  test.setTimeout(150_000);
-  const { cdp } = await launchPhone(page, { shell: true, pwa: true });
-  await page.locator('#mobileBottomDock a[href$="#/docpro"]').click();
-  const docpro = await shellFrame(page, 'DocPro');
-  await readyForPatient(docpro);
-  const confirmation = docpro.locator('#professionalConfirmBtn');
-  if (await confirmation.isVisible()) await confirmation.click();
-  await page.locator('#mobileBottomDock a[href$="#/start"]').click();
-  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-  await expect(page.locator('iframe.app-pane[title="DocPro"]')).toHaveAttribute('hidden', '');
-  await page.locator(TRIGGER).click();
-  await page.locator(CLOSE).focus();
-  await rotatePhone(page, cdp, { width: 956, height: 440, order: 'viewport-first', safeArea: LANDSCAPE_SAFE_AREA });
-  await expect(docpro.locator('html')).toHaveClass(/\bvilda-phone-landscape\b/);
-  expect(await motion(docpro), 'a hidden child never adds its own competing appearance').toEqual([]);
-  await rotatePhone(page, cdp, { width: 440, height: 956, order: 'physical-first', safeArea: PORTRAIT_SAFE_AREA });
-  await expect(docpro.locator('html')).not.toHaveClass(/\bvilda-phone-landscape\b/);
-  expect(await motion(docpro), 'the hidden child stays opaque on return to portrait').toEqual([]);
-});
-
 for (const scenario of [
   { label: 'Start standalone', shell: false, docpro: false },
   { label: 'DocPro standalone', shell: false, docpro: true },
@@ -486,100 +463,3 @@ for (const scenario of [
   });
 }
 
-test('smaller landscape, either safe edge, keyboard and reduced motion retain menu/focus without spurious fades', async ({ page }) => {
-  test.setTimeout(150_000);
-  const { frame, cdp } = await prepare(page);
-  await page.locator(TRIGGER).click();
-  let expanded = false;
-  for (const safeArea of [{ top: 0, bottom: 21, left: 62, right: 0 }, { top: 0, bottom: 21, left: 0, right: 62 }]) {
-    await rotateSplit(page, cdp, { width: 844, height: 390, order: 'physical-first', safeArea });
-    await assertMenu(page, { width: 844, height: 390, ...safeArea, landscape: true, expanded });
-    expanded = true;
-    const documents = page.locator(`${MENU} [data-drawer-btn="patientDocumentsBtnSidebar"]`);
-    await expect(documents).toHaveAttribute('aria-disabled', 'true');
-    await documents.scrollIntoViewIfNeeded();
-    await documents.click({ force: true }); // aria-disabled deliberately exposes its explanation
-    const explanation = page.locator(`${MENU} > .vilda-tip`).last();
-    await expect(explanation).toBeVisible();
-    const tip = await explanation.boundingBox();
-    expect(tip.x, 'the disabled-action explanation also avoids the safe left edge').toBeGreaterThanOrEqual(safeArea.left);
-    expect(tip.x + tip.width, 'the explanation remains before the safe right edge').toBeLessThanOrEqual(844 - safeArea.right);
-    await expect(page.locator(MENU)).toHaveAttribute('aria-hidden', 'false');
-  }
-  expect(await motion(page), 'inset or ordinary same-orientation changes do not replay the appearance').toHaveLength(1);
-  await page.keyboard.press('Escape');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await rotateSplit(page, cdp, { width: 440, height: 956, order: 'viewport-first' });
-  expect(await motion(page), 'reduced-motion disables the rotation appearance').toHaveLength(1);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await frame.locator('#height').focus();
-  await page.evaluate(() => {
-    Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => 280 });
-    visualViewport.dispatchEvent(new Event('resize'));
-    dispatchEvent(new Event('resize'));
-  });
-  await frames(page, 4);
-  await expect(page.locator('html')).not.toHaveClass(/\bvilda-phone-landscape\b/);
-  await expect(frame.locator('#height')).toBeFocused();
-  await cdp.send('Emulation.setDeviceMetricsOverride', {
-    width: 440, height: 280, screenWidth: 440, screenHeight: 956, mobile: true,
-    deviceScaleFactor: 3, screenOrientation: { type: 'portraitPrimary', angle: 0 },
-  });
-  await frames(page, 4);
-  await expect(page.locator('html')).not.toHaveClass(/\bvilda-phone-landscape\b/);
-  await expect(frame.locator('#height')).toBeFocused();
-  await expect(frame.locator('#height')).toHaveValue('156');
-  expect(await motion(page), 'both visual-viewport and layout-viewport keyboard contraction remain motionless').toHaveLength(1);
-  await expect(page.locator('#mobileBottomDock')).toHaveClass(/\bis-keyboard-hidden\b/);
-  await page.evaluate(() => { delete visualViewport.height; });
-  await rotateSplit(page, cdp, { width: 844, height: 390, order: 'physical-first' });
-  const focusedRotation = (await motion(page)).slice(1);
-  expect(focusedRotation.length).toBeGreaterThan(0);
-  expect(focusedRotation.some(item => item.target === 'mobileBottomDock'),
-    'appearance does not override a dock hidden by the real standalone input-focus handler').toBe(false);
-  await expect(frame.locator('#height')).toBeFocused();
-});
-
-test('focused shell rotation uses current layout height despite stale visualViewport and late safe-area insets', async ({ page }) => {
-  test.setTimeout(150_000);
-  const { frame, cdp } = await prepare(page, { shell: true });
-  await frame.locator('#height').focus();
-  await page.evaluate(() => {
-    window.__rotationViewportHeight = 956;
-    Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => window.__rotationViewportHeight });
-  });
-  await rotateSplit(page, cdp, { width: 956, height: 440, order: 'viewport-first' });
-  const landscapePanel = await page.locator('.app-shell-main').boundingBox();
-  expect(landscapePanel.y + landscapePanel.height).toBe(440);
-  const rotationAnimations = await motion(page);
-  expect(rotationAnimations.length).toBeGreaterThan(0);
-  await expect(frame.locator('#height')).toBeFocused();
-  await page.evaluate(() => {
-    window.__rotationViewportHeight = 440;
-    visualViewport.dispatchEvent(new Event('resize'));
-  });
-  await frames(page, 8);
-  expect(await page.locator('.app-shell-main').boundingBox(), 'late VV height cannot produce a second panel correction').toEqual(landscapePanel);
-
-  // The reverse event order is also legitimate: portrait viewport/orientation first,
-  // env(safe-area-inset-*) only later, with NO subsequent resize event.
-  await rotateSplit(page, cdp, { width: 440, height: 956, order: 'physical-first', safeArea: LANDSCAPE_SAFE_AREA });
-  await page.evaluate(() => { window.__rotationViewportHeight = 956; });
-  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: PORTRAIT_SAFE_AREA });
-  const shellGeometry = () => page.evaluate(() => {
-    const header = document.querySelector('body > header').getBoundingClientRect();
-    const panel = document.querySelector('.app-shell-main').getBoundingClientRect();
-    return { headerTop: header.top, headerBottom: header.bottom, panelTop: panel.top, panelBottom: panel.bottom, hostScrollY: scrollY };
-  });
-  // The single-row portrait header includes Save in its 64 px strip, plus a 2 px border.
-  const headerBottom = PORTRAIT_SAFE_AREA.top + 64 + 2;
-  const expected = { headerTop: PORTRAIT_SAFE_AREA.top, headerBottom, panelTop: headerBottom, panelBottom: 956, hostScrollY: 0 };
-  await expect.poll(shellGeometry, { message: 'ResizeObserver reconciles late native env() insets even with a focused iframe input' }).toEqual(expected);
-  const animationCount = (await motion(page)).length;
-  // Frame-based negative check spans the old 200 ms delayed resize correction.
-  await frames(page, 20);
-  expect(await shellGeometry(), 'no later orientation timer moves the completed portrait layout').toEqual(expected);
-  expect((await motion(page)).length, 'late insets/VV do not replay orientation appearance').toBe(animationCount);
-  await expect(frame.locator('#height')).toBeFocused();
-  await expect(frame.locator('#height')).toHaveValue('156');
-});

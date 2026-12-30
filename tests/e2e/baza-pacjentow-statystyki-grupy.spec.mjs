@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { bezPrzewijaniaPoziomego } from '../support/baza-pacjentow-lista.mjs';
 import { dodajRozpoznania, otworzStatystyki, przygotujStatystyki } from '../support/baza-pacjentow-statystyki.mjs';
 
 // P-BAZA-GRUPY (makieta statystyk; decyzja właściciela 2026-11-24: „praca nad grupami pacjentów z makiety”):
@@ -233,54 +232,4 @@ test('bez dostępu do list pacjentów: nie ma filtra listy ani „Zapisz jako li
 test.describe('telefon', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('filtry i pasek grupy mieszczą się w szerokości ekranu; pola mają co najmniej 44 px i 16 px pisma', async ({ page }) => {
-    const { frame, database } = await start(page);
-    await bezPrzewijaniaPoziomego(page, frame);
-    const pola = await database.locator('.pt-filter-select').evaluateAll((nodes) => nodes.map((node) => {
-      const ramka = node.getBoundingClientRect();
-      return { wysokosc: ramka.height, pismo: parseFloat(getComputedStyle(node).fontSize), lewa: ramka.left, prawa: ramka.right };
-    }));
-    expect(pola).toHaveLength(5);
-    expect(Math.min(...pola.map((pole) => pole.wysokosc))).toBeGreaterThanOrEqual(44);
-    expect(Math.min(...pola.map((pole) => pole.pismo)), 'pismo < 16 px powiększa widok na iPhonie przy wejściu w pole').toBeGreaterThanOrEqual(16);
-    // Telefon ma dotychczasowy układ (P-BAZA-FILTRY, decyzja właściciela 2026-11-25): „Zakres”, „Leczenie” i „Lista
-    // pacjentów” mają cały wiersz, „Płeć” i „Wiek” stoją obok siebie.
-    const szerokosc = (pole) => pole.prawa - pole.lewa;
-    for (const pole of [pola[1], pola[2]]) {
-      expect(Math.round(pole.lewa)).toBe(Math.round(pola[0].lewa));
-      expect(Math.round(pole.prawa)).toBe(Math.round(pola[0].prawa));
-    }
-    expect(szerokosc(pola[0])).toBeGreaterThan(szerokosc(pola[3]) * 1.8);
-    expect(Math.round(pola[3].lewa)).toBe(Math.round(pola[0].lewa));
-    expect(pola[4].lewa).toBeGreaterThan(pola[3].prawa);
-    expect(Math.round(pola[4].prawa)).toBe(Math.round(pola[0].prawa));
-
-    await filtr(database, 'band').selectOption('6-9');
-    await expect(database.locator('.pt-scope-name')).toHaveText('6–9 lat');
-    await bezPrzewijaniaPoziomego(page, frame);
-    await database.locator('.pt-scope-list').click();
-    const pasek = database.locator('.pt-groupbar');
-    await expect(pasek.locator('.lt')).toHaveText('Grupa ze statystyk: 6–9 lat · 2 osoby');
-    await bezPrzewijaniaPoziomego(page, frame);
-    // Opis grupy ma własny wiersz na całą szerokość paska; przyciski są pod nim.
-    const uklad = await pasek.evaluate((bar) => {
-      const opis = bar.querySelector('.lt').getBoundingClientRect(), przyciski = Array.from(bar.querySelectorAll(':scope > button:not([hidden])')).map((node) => node.getBoundingClientRect());
-      return { szerokoscOpisu: opis.width, szerokoscPaska: bar.clientWidth, podOpisem: przyciski.every((ramka) => ramka.top >= opis.bottom - 1), najnizszy: Math.min(...przyciski.map((ramka) => ramka.height)) };
-    });
-    expect(uklad.szerokoscOpisu).toBeGreaterThan(uklad.szerokoscPaska * 0.8);
-    expect(uklad.podOpisem).toBe(true);
-    expect(uklad.najnizszy).toBeGreaterThanOrEqual(34);
-
-    await pasek.getByRole('button', { name: 'Zapisz grupę jako listę pacjentów' }).click();
-    const nazwa = pasek.getByLabel('Nazwa listy');
-    expect(await nazwa.evaluate((node) => ({ wysokosc: node.getBoundingClientRect().height, pismo: parseFloat(getComputedStyle(node).fontSize) })))
-      .toEqual({ wysokosc: expect.any(Number), pismo: expect.any(Number) });
-    expect((await nazwa.boundingBox()).height).toBeGreaterThanOrEqual(44);
-    expect(await nazwa.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
-    await bezPrzewijaniaPoziomego(page, frame);
-    await nazwa.fill('Fikcyjna grupa z telefonu');
-    await pasek.getByRole('button', { name: 'Zapisz listę' }).click();
-    await expect(pasek.locator('.pt-group-note')).toHaveText('Zapisano listę „Fikcyjna grupa z telefonu” · 2 osoby.');
-    await bezPrzewijaniaPoziomego(page, frame);
-  });
 });

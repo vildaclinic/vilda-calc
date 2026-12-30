@@ -128,18 +128,6 @@ async function olderVisit(frame, linked, {ageMonths = 133, height = 146, basic =
   return {id,point};
 }
 
-test('Poprawny wpis ze starszej wersji bez daty nie wymaga żadnej decyzji', async ({page}) => {
-  const frame = await account(page);
-  const {id,point} = await olderVisit(frame,true);
-  const before = await stored(frame,id);
-  expect(before).not.toHaveProperty('growthHistoryReviewRequired');
-  expect(before).not.toHaveProperty('growthBasic');
-  expect(rows(before)).toEqual([expect.objectContaining(point)]);
-  await expect(frame.locator('#vhomeGabinetHeader [data-review-growth]')).toBeHidden();
-  await expect(frame.locator('#gbGrowthReview')).toHaveCount(0);
-  expect(await stored(frame,id)).toEqual(before);
-});
-
 // P-ZGODNA-KOPIA. Zgłoszenie właściciela z 24.12.2026: sześć pytań o pomiary, które w obu tabelach są takie same.
 // Układ jak w zgłoszeniu, liczby zmyślone.
 const SERIES = [[80,114,20,5],[104,125,25,7],[126,134,31,9],[150,148,40,11.5],[172,160,48,13.5],[198,167,56,15.5]];

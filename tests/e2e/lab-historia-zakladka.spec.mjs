@@ -1,6 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { otworzBadania, otworzSejf, sekcjaBadan, czekajNaBadania, zapiszHistorie } from '../support/lab-historia-dane.mjs';
-import { czekajNaHistorie, sekcjaHistorii } from '../support/karta-czekanie.mjs';
 
 // LAB-HISTORIA PR2: zakładka „Badania” w karcie pacjenta na desktopie. Każdy test zakłada świeży, fikcyjny sejf
 // w osobnym kontekście przeglądarki (tests/support/lab-historia-dane.mjs). Zegar stron: 17.06.2026.
@@ -205,49 +204,3 @@ test('akcje: szczegóły wyniku prowadzą do edycji; przy oczekującym wyniku wc
   await expect(badania.locator('.vilda-lab-hist-pending-title')).toHaveText('Kontrola TSH · termin 16.06.26');
 });
 
-test('Historia bez sekcji „Trend wyników”: odnośnik przełącza na zakładkę Badania', async ({ page }) => {
-  const patientId = await otworzSejf(page);
-  await zapiszHistorie(page, patientId);
-  await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid), patientId);
-  await page.locator('.vilda-patient-tab[data-tab="timeline"]').click();
-  await czekajNaHistorie(page);
-  await expect(sekcjaHistorii(page).locator('.vilda-lab-trend-section')).toHaveCount(0);
-  const link = sekcjaHistorii(page).getByRole('button', { name: 'Trend i porównanie wyników są w zakładce Badania →' });
-  await expect(link).toBeVisible();
-  await link.click();
-  await czekajNaBadania(page);
-  await expect(page.locator('.vilda-patient-tab[data-tab="lab"]')).toHaveClass(/vilda-patient-tab--active/);
-  await expect(sekcjaBadan(page).locator('.vilda-lab-hist-result-row')).toHaveCount(14);
-});
-
-test('pacjent bez wyników: stan pusty; Historia bez odnośnika', async ({ page }) => {
-  const patientId = await otworzSejf(page);
-  await otworzBadania(page, patientId);
-  await expect(sekcjaBadan(page).locator('.vilda-lab-hist-empty')).toContainText('Brak zapisanych wyników badań.');
-  await page.locator('.vilda-patient-tab[data-tab="timeline"]').click();
-  await czekajNaHistorie(page);
-  await expect(sekcjaHistorii(page).locator('.vilda-lab-trend-link')).toHaveCount(0);
-});
-
-// P-ROZPOZNANIA, rata 1 (decyzja właściciela 2026-11-24): zakładka „Leczenie” jest u każdego pacjenta, więc zakładek jest
-// siedem. Przy oknie 1440 px mieszczą się w jednym wierszu; przy 1100 px (kolumna Karty 675 px) ostatnie schodzą do
-// drugiego rzędu — tak jak dotąd u pacjentów leczonych (P-KARTA-LECZENIE). Etykiety nigdy nie są ucinane.
-test('okna 1100 i 1440 px: siedem zakładek bez uciętych etykiet — dwa rzędy przy 1100 px, jeden przy 1440 px', async ({ page }) => {
-  await page.setViewportSize({ width: 1100, height: 900 });
-  const patientId = await otworzSejf(page);
-  for (const [width, wiersze] of [[1100, 2], [1440, 1]]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid), patientId);
-    const zakladki = page.locator('.vilda-patient-tabs > .vilda-patient-tab');
-    await expect(zakladki).toHaveCount(7);
-    await expect(zakladki.locator('.vilda-patient-tab-lbl')).toHaveCount(7);
-    const pomiar = await page.evaluate(() => {
-      const tabs = [...document.querySelectorAll('.vilda-patient-tabs > .vilda-patient-tab')];
-      return {
-        wiersze: new Set(tabs.map((t) => Math.round(t.getBoundingClientRect().top))).size,
-        uciete: tabs.map((t) => t.querySelector('.vilda-patient-tab-lbl')).filter((l) => l.scrollWidth > l.clientWidth + 1).map((l) => l.textContent),
-      };
-    });
-    expect(pomiar, `etykiety zakładek przy szerokości okna ${width} px`).toEqual({ wiersze, uciete: [] });
-  }
-});

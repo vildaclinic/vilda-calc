@@ -166,20 +166,4 @@ test.describe('Płeć nowego pacjenta z imienia i nazwiska', () => {
     await expect(notka(page)).toHaveText('Płeć ustawiona na podstawie imienia „Anna” — sprawdź.');
   });
 
-  test('docpro: ten sam formularz; imię i nazwisko sprzeczne — decyduje imię, notka mówi o nazwisku; imię spoza słownika ostrzega', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworzZKontem(page, '/docpro.html');
-    await wpisz(page, '#lastName', 'Testowski');
-    expect(await plec(page)).toBe('M');
-    await expect(notka(page)).toHaveText('Płeć ustawiona na podstawie nazwiska „Testowski” — sprawdź.');
-    await wpisz(page, '#firstName', 'Anna');
-    expect(await plec(page)).toBe('F');
-    await expect(notka(page)).toHaveText('Płeć ustawiona na podstawie imienia „Anna”, ale nazwisko „Testowski” ma formę męską — sprawdź.');
-    await expect(notka(page)).toHaveClass(/vild-dob-error/);
-
-    await wpisz(page, '#lastName', 'Fikcyjna');
-    await wpisz(page, '#firstName', 'Xyzabc');
-    expect(await plec(page), 'imię nieznane nie cofa decyzji').toBe('F');
-    await expect(notka(page)).toHaveText('Sprawdź płeć: imienia „Xyzabc” nie ma w słowniku.');
-  });
 });

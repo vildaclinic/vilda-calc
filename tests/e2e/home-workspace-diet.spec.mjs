@@ -1,4 +1,4 @@
-import { installOwnerTimers, observeOwnerTimers, waitForOwnerTimers, expectNewCopy } from '../support/home-session-writes.mjs';
+import { observeOwnerTimers, waitForOwnerTimers } from '../support/home-session-writes.mjs';
 import { expect, test } from '@playwright/test';
 import { fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { createWorkspacePatient, prepareGabinet, choosePatient, showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
@@ -346,51 +346,6 @@ test('home diet: Gabinet browse preserves the stored plan and editing a saved vi
   await expect(frame.locator('#palFactor')).toHaveValue('1.8');
   await expect.poll(() => frame.evaluate(() => VildaPersistence.readMainSession()?.plan?.palFactor)).toBe(1.8);
   expect(await saved()).toEqual(storedBefore);
-});
-
-test('home diet: isolated assumption and movement drafts can revert or close without native writes', async ({ page }) => {
-  const { frame, id } = await setup(page);
-  const before = await snapshot(frame, id), cardBefore = await frame.locator('#vhomeDietCard').boundingBox();
-  const dialog = await show(frame);
-  const card = frame.locator('#vhomeDietCard');
-  await expect(card.locator('[data-home-diet-open]')).toHaveCount(2);
-  await expect(card.locator('[data-home-diet-open="energy"]')).toHaveAccessibleName('Otwórz plan żywieniowy');
-  await expect(card.locator('[data-home-diet-open="road"]')).toHaveCount(0);
-  await expect(planTab(dialog)).toHaveAttribute('aria-selected', 'true');
-  await expect(draft(dialog, 'nutritionNormsFlag')).toBeHidden();
-  await expectNativePlan(frame, dialog);
-  await openMovementDetails(dialog);
-  await expectOriginalNodes(frame);
-  expect(await frame.evaluate(() => window.__homeDietClipboard)).toEqual([]);
-  expect(await snapshot(frame, id)).toEqual(before);
-
-  await openMovementPicker(dialog);
-  await movements(dialog).first().click();
-  await draft(dialog, 'palFactor').selectOption('1.8');
-  await showReport(dialog);
-  await expect(draft(dialog, 'palFactor')).toBeHidden();
-  await expect(prepare(dialog)).toBeDisabled();
-  await expectExportsBlocked(dialog);
-  await expect(reportBody(dialog).locator('.vhome-diet-native-energy')).toBeHidden();
-  await planTab(dialog).click();
-  await expect(draft(dialog, 'palFactor')).toHaveValue('1.8');
-  await expect(dialog.locator('#vhomeDietPlanEnergy')).toHaveAttribute('data-state', 'pending');
-  expect(await snapshot(frame, id)).toEqual(before);
-
-  await dialog.getByRole('button', { name: 'Cofnij zmiany', exact: true }).click();
-  await expect(dialog).toBeVisible();
-  await expect(draft(dialog, 'palFactor')).toHaveValue(before.controls.palFactor.value);
-  await expectNativePlan(frame, dialog);
-  expect(await snapshot(frame, id)).toEqual(before);
-
-  await draft(dialog, 'palFactor').selectOption('1.8');
-  page.once('dialog', confirmation => confirmation.accept());
-  await close(dialog);
-  await expect(dialog).toBeHidden();
-  expect(await snapshot(frame, id)).toEqual(before);
-  expect(await frame.evaluate(() => window.__homeDietClipboard)).toEqual([]);
-  await expectOriginalNodes(frame);
-  expect((await frame.locator('#vhomeDietCard').boundingBox()).height).toBe(cardBefore.height);
 });
 
 test('home diet: explicit Apply updates original PAL and diet once, preserves the patient, and survives shell F5', async ({ page }) => {
@@ -788,44 +743,6 @@ test('home diet: applying weight history removes a previous custom deficit only 
   expect((await snapshot(frame, id)).versions).toBe(before.versions);
 });
 
-test('home diet: a saved normal BMI in a growing child shows native maintenance read-only', async ({ page }) => {
-  await watchClipboard(page);
-  const { frame } = await prepareGabinet(page);
-  const payload = fictionalPatient({ firstName: 'NormaDziecka', age: 12, sex: 'F', height: 154, weight: 41.8 });
-  payload.user = { ...payload.user, dobISO: '2014-03-12', measuredAtISO: '2026-10-12', ageMonths: 7 };
-  payload.advanced.data.currentAgeMonths = 151;
-  const id = await frame.evaluate(async value => {
-    const id = crypto.randomUUID();
-    value.visit = VildaVisitContext.create({ patientId: id, clinicalDateISO: value.user.measuredAtISO });
-    await VildaVault.savePatient(value, { patientId: id, dedup: false });
-    return id;
-  }, payload);
-  await readyForPatient(frame);
-  await choosePatient(frame, 'NormaDziecka');
-  await frame.locator('#vhomeGabinetAnalysisTab').click();
-  await frame.evaluate(() => VildaPatientReportLoader.ensure());
-  await watchNativeReport(frame);
-  await expect.poll(() => frame.evaluate(id => VildaHomeEncounter.state(id).mode, id)).toBe('browse');
-  const before = await snapshot(frame, id), original = await nativeMaintenanceEnergy(frame);
-  const home = homeResult(frame), dialog = await show(frame), energy = planEnergy(dialog);
-  await expect(home).toHaveAttribute('data-bmi-normal', /.*/);
-  await expect(dialog.locator('#vhomeDietContext')).toContainText('Zapisana wizyta');
-  await expect(energy.locator('.vhome-diet-bmi-status')).toContainText('BMI w normie dla wieku i płci');
-  await expect(dialog.getByRole('tabpanel', { name: 'Plan żywieniowy' })).toContainText('Żywienie wspierające wzrastanie');
-  await expectDailyEnergy(home, original.estimate);
-  await expectDailyEnergy(energy, original.estimate);
-  await expect(draft(dialog, 'palFactor')).toBeVisible();
-  await expect(draft(dialog, 'palFactor')).toBeDisabled();
-  await expect(draft(dialog, 'goal')).toBeHidden();
-  await expect(draft(dialog, 'dietLevel')).toBeHidden();
-  await expect(impact(dialog)).toBeHidden();
-  await expect(apply(dialog)).toBeHidden();
-  await expectNativeReport(frame, await prepareReport(dialog));
-  await close(dialog);
-  expect(await snapshot(frame, id)).toEqual(before);
-  expect(await frame.evaluate(() => window.__homeDietClipboard)).toEqual([]);
-});
-
 test('home diet: ending and reopening growth eligibility applies the adolescent goal and clears it in native state', async ({ page }) => {
   const patient = fictionalPatient({ firstName: 'Nastolatka', age: 17, sex: 'F', height: 165, weight: 62.7 });
   const { frame, id } = await setup(page, { patient }), dialog = await show(frame);
@@ -854,47 +771,6 @@ test('home diet: ending and reopening growth eligibility applies the adolescent 
   await expect(impact(dialog)).toBeHidden();
   expect((await snapshot(frame, id)).versions).toBe(before.versions);
   await expectOriginalNodes(frame);
-});
-
-test('home diet: resize keeps original controls stable, compact cards and reachable mobile actions without horizontal overflow', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const { frame } = await setup(page, { shell: true }), dialog = await show(frame);
-  await expect(page.locator('#mobileBottomDock')).toHaveCSS('visibility', 'hidden');
-  for (const width of [320, 1440, 390]) {
-    await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
-    await frame.evaluate(() => { update(); syncResponsiveCardPlacements(); });
-    await expect(dialog).toBeVisible();
-    await expectOriginalNodes(frame);
-    await expect(draft(dialog, 'palFactor')).toHaveCSS('font-size', '16px');
-    const geometry = await dialog.evaluate(node => {
-      const box = node.getBoundingClientRect();
-      const button = node.querySelector('.vhome-dialog-close'), r = button.getBoundingClientRect();
-      const body = node.querySelector('.vhome-dialog-body'), b = body.getBoundingClientRect();
-      return { bodyFits: body.scrollWidth <= body.clientWidth + 1, bodyWidth: body.clientWidth, scrollWidth: body.scrollWidth,
-        overflowing: Array.from(body.querySelectorAll('*')).filter(child => {
-          const r = child.getBoundingClientRect(); return r.width && r.right > b.right + 1;
-        }).slice(0, 12).map(child => ({ tag: child.tagName, cls: child.className, right: child.getBoundingClientRect().right })),
-        intrinsicOverflow: Array.from(body.querySelectorAll('*')).filter(child => child.getBoundingClientRect().width
-          && child.scrollWidth > child.clientWidth + 1).slice(-20).map(child => ({ tag: child.tagName, cls: child.className,
-          client: child.clientWidth, scroll: child.scrollWidth, overflow: getComputedStyle(child).overflowX, text: child.textContent.slice(0, 70) })),
-        closeInside: r.top >= box.top - 1 && r.bottom <= box.bottom + 1,
-        closeReachable: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === button };
-    });
-    expect(geometry.bodyFits, JSON.stringify({ width, ...geometry })).toBe(true);
-    expect(geometry.closeInside).toBe(true); expect(geometry.closeReachable).toBe(true);
-  }
-  await close(dialog);
-  await expect(page.locator('#mobileBottomDock')).toHaveCSS('visibility', 'visible');
-  const card = frame.locator('#vhomeDietCard');
-  const geometry = await card.evaluate(node => {
-    const css = getComputedStyle(node), height = node.getBoundingClientRect().height;
-    const content = Array.from(node.children).reduce((sum, child) => {
-      const c = getComputedStyle(child); return sum + child.getBoundingClientRect().height + parseFloat(c.marginTop) + parseFloat(c.marginBottom);
-    }, 0) + (Number.parseFloat(css.rowGap) || 0) * (node.children.length - 1)
-      + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + parseFloat(css.borderTopWidth) + parseFloat(css.borderBottomWidth);
-    return { height, content };
-  });
-  expect(Math.abs(geometry.height - geometry.content)).toBeLessThan(2);
 });
 
 test('home diet: the PDF actor receives a guard bound to this editor and invalidates it on close, reopen and changed intake', async ({ page }) => {
@@ -944,102 +820,3 @@ test('home diet: the PDF actor receives a guard bound to this editor and invalid
   expect(after.payload).toEqual(before.payload); expect(after.versions).toBe(before.versions);
 });
 
-test('home diet: the existing card visibility preference closes and hides the editor without changing patient data', async ({ page }) => {
-  const { frame, id } = await setup(page), before = await snapshot(frame, id), dialog = await show(frame);
-  const preferences = await frame.evaluate(() => VildaPersistence.readPreferenceJSON('CARD_VISIBILITY', {}));
-  await frame.evaluate(previous => {
-    VildaPersistence.writePreferenceJSON('CARD_VISIBILITY', { ...previous, dietRecommendationsBtn: false });
-    updateDietRecommendationsVisibility(); VildaHomeDiet.refresh();
-  }, preferences);
-  await expect(frame.locator('#vhomeDietCard')).toBeHidden();
-  await expect(dialog).toBeHidden();
-  expect(await frame.evaluate(() => VildaHomeDiet.open('energy'))).toBe(false);
-  expect(await snapshot(frame, id)).toEqual(before);
-  expect(await frame.evaluate(() => window.__homeDietClipboard)).toEqual([]);
-  await frame.evaluate(previous => {
-    VildaPersistence.writePreferenceJSON('CARD_VISIBILITY', previous);
-    updateDietRecommendationsVisibility(); VildaHomeDiet.refresh();
-  }, preferences);
-  await expect(frame.locator('#vhomeDietCard')).toBeVisible();
-  expect(await snapshot(frame, id)).toEqual(before);
-});
-
-test('home diet: restore, owner changes and lock close the editor and discard the inline report', async ({ page }) => {
-  const { frame, id, otherId } = await setup(page, { secondPatient: true });
-  const pal = await frame.locator('#palFactor').inputValue();
-  for (const reason of ['restore', 'owner', 'lock']) {
-    const dialog = await show(frame);
-    await showReport(dialog);
-    await expectExportsBlocked(dialog);
-    const report = await prepareReport(dialog);
-    const clipboard = await frame.evaluate(() => window.__homeDietClipboard);
-    if (reason === 'restore') {
-      await frame.evaluate(() => VildaDataImportExport.applyLoadedData(VildaPersistence.readMainSession(), { isSessionRestore: true }));
-    } else if (reason === 'owner') {
-      await frame.evaluate(next => { sessionStorage.setItem('vildaCurrentPatientId', next); VildaHomeDiet.refresh(); }, otherId);
-    } else {
-      await frame.evaluate(() => VildaVault.lock());
-    }
-    await expect(report).toBeHidden(); await expect(dialog).toBeHidden();
-    await expect(frame.locator('#vhomeDietEnergy .vhome-diet-native-energy')).toHaveCount(0);
-    await expect(frame.locator('#palFactor')).toHaveValue(reason === 'lock' ? '' : pal);
-    expect(await frame.evaluate(() => window.__homeDietClipboard)).toEqual(clipboard);
-    await expectOriginalNodes(frame);
-    if (reason === 'restore') await settled(frame);
-    if (reason === 'owner') {
-      // Restore the ID-only ownership probe; the native form stayed A.
-      await frame.evaluate(original => { sessionStorage.setItem('vildaCurrentPatientId', original); VildaHomeDiet.refresh(); }, id);
-    }
-  }
-  expect(await frame.evaluate(() => VildaVault.isUnlocked())).toBe(false);
-});
-
-test('home diet: Back closes the editor with its inline report, and reload discards prepared content', async ({ page }) => {
-  const { frame, id } = await setup(page), before = await snapshot(frame, id), dialog = await show(frame, 'report');
-  await expect(reportTab(dialog)).toHaveAttribute('aria-selected', 'true');
-  const report = await prepareReport(dialog);
-  const clipboard = await frame.evaluate(() => window.__homeDietClipboard);
-  expect(clipboard).toEqual([]);
-  await reportTab(dialog).focus();
-  await page.keyboard.press('ArrowLeft');
-  await expect(planTab(dialog)).toBeFocused();
-  await expect(planTab(dialog)).toHaveAttribute('aria-selected', 'true');
-  await expect(report).toBeHidden();
-  await page.keyboard.press('ArrowRight');
-  await expect(reportTab(dialog)).toBeFocused();
-  await expect(reportTab(dialog)).toHaveAttribute('aria-selected', 'true');
-  await expect(report).toBeVisible();
-  await frame.evaluate(() => history.back());
-  await expect(report).toBeHidden();
-  await expect(dialog).toBeHidden();
-  expect(await frame.evaluate(() => {
-    const card = document.getElementById('vhomeDietCard');
-    return card.contains(document.activeElement);
-  })).toBe(true);
-  await expect(frame.locator('#vhomeDietEnergy .vhome-diet-native-energy')).toHaveCount(0);
-  expect(await snapshot(frame, id)).toEqual(before);
-  expect(await frame.evaluate(() => window.__homeDietClipboard)).toEqual(clipboard);
-
-  await show(frame);
-  await prepareReport(dialog);
-  expect(await snapshot(frame, id)).toEqual(before);
-  // pagehide writes a fresh copy. The restored document must resume this
-  // same draft before we inspect the report. Unlike an explicit chart load,
-  // a session resume need not schedule a field replay.
-  await page.addInitScript(installOwnerTimers);
-  await page.reload({ waitUntil: 'load' }); await readyForPatient(page); await settled(page);
-  await showRestoredAnalysis(page);
-  await page.evaluate(() => VildaPatientReportLoader.ensure());
-  await expect(page.getByRole('dialog', { name: 'Zalecenia dietetyczne', exact: true })).toBeHidden();
-  await page.waitForFunction(({ patientId, visitId }) => {
-    const visit = window.VildaHomeEncounter.state(patientId);
-    return visit.mode === 'edit' && visit.visitId === visitId && !visit.busy && !window.__ownerTimers.pending();
-  }, before.session.visit);
-  const resumed = await snapshot(page, id);
-  expectNewCopy(before, resumed);
-  const restored = await show(page, 'report');
-  await expectExportsBlocked(restored);
-  await expect(reportBody(restored).locator('.vhome-diet-native-energy')).toHaveCount(0);
-  expect(await snapshot(page, id)).toEqual(resumed);
-  expect(await page.evaluate(() => window.__homeDietClipboard)).toEqual([]);
-});

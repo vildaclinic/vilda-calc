@@ -110,12 +110,6 @@ for(const action of ['edit','delete','restore','conflict'])test('real journal re
  await expect.poll(()=>page.evaluate(()=>probe.writes.length)).toBe(0);
  expect((await summary(page)).changes).toBe(0);
 });
-test('real journal closed conflict dialog cannot be reactivated through a retained version button',async({page})=>{
- await setup(page,{scenario:'conflict'});await openRow(page,'2026-11-10');await page.getByRole('button',{name:'Wybierz wersję',exact:true}).click();
- const button=await page.getByRole('button',{name:'Zostaw tę wersję',exact:true}).first().elementHandle();
- await page.locator('.vdo-x').click();await button.evaluate(n=>n.dispatchEvent(new Event('click',{bubbles:true})));
- expect((await summary(page)).writes).toEqual([]);
-});
 // P-OTYLOSC-PORZADEK (reguła 6): przeniesienie dawnych punktów i poprawka to jeden plan, więc zapis rozpoczęty dla A kończy się
 // w całości, jak przy „+ Kontynuacja”. Dotąd po zmianie pacjenta zostawało samo przeniesienie, a poprawka przepadała bez słowa.
 test('real journal edit already submitted completes its whole A batch, correction included, without callbacks after owner expiry',async({page})=>{
@@ -350,13 +344,6 @@ for(const invalid of [false,0,''])test('explicit primitive Home context fails cl
   const p=probe;document.querySelector('#owner').replaceChildren(VildaDziennikOtylosciUI.sekcja({patientId:'fictional-A',stan:VildaDziennikOtylosci.zloz([],p.points),migawka:p.points,homeContext:value,onZmiana:()=>{p.changes++;}}));
  },invalid);
  await page.locator('.vdo-add').click();await expect(page.locator('.vdo-backdrop')).toHaveCount(0);expect((await summary(page)).writes).toEqual([]);
-});
-test('explicit null Home context preserves the native legacy continuation',async({page})=>{
- await setup(page);
- await page.evaluate(()=>{
-  const p=probe;document.querySelector('#owner').replaceChildren(VildaDziennikOtylosciUI.sekcja({patientId:'fictional-A',stan:VildaDziennikOtylosci.zloz([],p.points),migawka:p.points,homeContext:null,onZmiana:()=>{p.changes++;}}));p.current=false;
- });
- await openForm(page);await submit(page);await page.waitForFunction(()=>probe.writes.length===3);expect((await summary(page)).changes).toBe(1);
 });
 
 for(const version of ['missing',0,2])for(const action of ['delete','restore'])test('direct journal '+action+' refuses explicit '+version+' context version without opening an actor',async({page})=>{

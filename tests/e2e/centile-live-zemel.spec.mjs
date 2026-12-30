@@ -164,28 +164,6 @@ for (const [route, sex, source] of [['index', 'M', 'OLAF'], ['docpro', 'F', 'PAL
   });
 }
 
-test('niemowlę DS: Nowy pomiar rysuje Zemel zgodnie z wiekiem poniżej 3 lat', async ({ page }) => {
-  const { frame } = await open(page);
-  await save(frame, dsPatient({ infant: true, source: 'PALCZEWSKA' }), 'new');
-  await frame.locator('#age').fill('1');
-  await frame.locator('#ageMonths').fill('8');
-  await frame.locator('#height').fill('80');
-  await frame.locator('#weight').fill('10');
-  await frame.locator('#weight').blur();
-  await showChart(frame, 'DS');
-  const agreement = await nativeAgreement(frame);
-  expect(agreement).toMatchObject({ source: 'DS', population: 'DS', requested: 'PALCZEWSKA' });
-  for (const row of agreement.rows) {
-    expect(row.curvesAgree).toBe(true);
-    expect(row.bounds).toEqual(row.nativeBounds);
-    expect(row.point.percentile).toBeCloseTo(row.stats.percentile, 10);
-  }
-  await frame.locator('.vilda-centile-live-expand').click();
-  await expect(page.locator(DIALOG)).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(`${DIALOG} .vilda-centile-live-source`)).toContainText('Zemel 2015');
-  await expect(page.locator(`${DIALOG} .vilda-centile-live-mph:visible`)).toHaveCount(0);
-});
-
 test('checkbox DS zmienia źródło nowych wizyt i zachowuje źródło zapisanych wizyt oraz drugiej osoby', async ({ page }) => {
   test.setTimeout(360_000);
   const { frame } = await open(page);

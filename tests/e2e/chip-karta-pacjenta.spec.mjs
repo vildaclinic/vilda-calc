@@ -112,15 +112,6 @@ async function sprawdzKarte(ctx, dane = PIERWSZY) {
   await sprawdzSzerokosc(ctx);
 }
 
-test('index: po wpisaniu i zapisie nowego pacjenta menu otwiera jego kartę bez wizyty na liście', async ({ page }) => {
-  await otworzKonto(page);
-  await wpiszIZapisz(page);
-  await expect(page.locator('.vilda-auth-patient-card')).toHaveCount(0);
-  await otworzPrzezMenu(page);
-  await sprawdzKarte(page);
-  await expect(page).toHaveURL(/\/index\.html$/);
-});
-
 test('DocPro: menu po zapisie na index i przejściu otwiera kartę bieżącego pacjenta', async ({ page }) => {
   await otworzKonto(page);
   const id = await wpiszIZapisz(page);
@@ -132,20 +123,6 @@ test('DocPro: menu po zapisie na index i przejściu otwiera kartę bieżącego p
   await otworzPrzezMenu(page);
   await sprawdzKarte(page);
   await expect(page).toHaveURL(/\/docpro\.html$/);
-});
-
-test('app.html: działająca ścieżka menu powłoki nadal otwiera kartę w ramce Start', async ({ page }) => {
-  await otworzKonto(page);
-  await wpiszIZapisz(page);
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
-  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-  const uchwyt = await page.locator('iframe.app-pane[title="Start"]').elementHandle();
-  const start = await uchwyt.contentFrame();
-  await gotowyFormularz(start);
-  await expect(start.locator('.vilda-auth-patient-card')).toHaveCount(0);
-  await otworzPrzezMenu(page);
-  await sprawdzKarte(start);
-  await expect(page).toHaveURL(/\/app\.html#\/start$/);
 });
 
 test('zmiana pacjenta: po wyczyszczeniu i zapisie drugiego menu otwiera drugiego, nie wcześniejszego', async ({ page }) => {

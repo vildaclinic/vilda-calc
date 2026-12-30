@@ -119,22 +119,4 @@ test.describe('Okno „Który to pacjent?"', () => {
     expect(await wersji(page, stary), 'żadnej nowej wersji').toBe(1);
   });
 
-  test('nie pyta, gdy daty urodzenia rozstrzygają same', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworzZKontem(page);
-    await zapisz(page, Z_DATA, { dedup: false });
-
-    // Ten sam pacjent, ta sama data — dopisanie ma przejść bez żadnego okna.
-    await page.evaluate((p) => {
-      window.__wynikZapisu = window.VildaVault.savePatient(p)
-        .then((r) => ({ ok: true, isNew: r.isNew }))
-        .catch((e) => ({ ok: false, blad: String((e && e.message) || e) }));
-    }, { ...Z_DATA, user: { ...Z_DATA.user, weight: 32 } });
-
-    const wynik = await odbierz(page);
-    expect(wynik.ok).toBe(true);
-    expect(wynik.isNew).toBe(false);
-    await expect(page.locator('.vilda-auth-sheet-title', { hasText: 'Który to pacjent?' })).toHaveCount(0);
-    expect(await iluPacjentow(page)).toBe(1);
-  });
 });

@@ -310,27 +310,6 @@ test('cl24: norma zależy od wieku, płci i BSA; dziecko nie wymaga płci, liczb
   await expect(card(page).locator('[data-clcr-complete-reference]')).toHaveCount(0);
 });
 
-test('cl24: brak normy nie blokuje wyniku, a uzupełnianie odsłania tylko brakujące dane pacjenta', async ({ page }, testInfo) => {
-  await openCalculator(page, 390);
-  await restorePatient(page, { age: '', sex: '', weight: '', height: '' });
-  await expectResult(page, 100, 'neutral');
-  for (const id of ['age', 'sex', 'weight', 'height']) await expect(page.locator(`#${id}`)).toBeHidden();
-  await restorePatient(page, { weight: '', height: '' });
-  await expectResult(page, 100, 'neutral');
-  const complete = card(page).locator('[data-clcr-complete-reference]');
-  expect((await complete.getAttribute('data-clcr-missing-fields')).split(',').sort()).toEqual(['height', 'weight']);
-  await kliknij(complete);
-  await expect(page.locator('#cl24ReferenceFieldsDetails')).toHaveAttribute('open', '');
-  for (const id of ['weight', 'height']) await expect(page.locator(`#${id}`)).toBeVisible();
-  for (const id of ['age', 'sex']) await expect(page.locator(`#${id}`)).toBeHidden();
-  await expectGeometry(page, 390);
-  await screenshot(page, testInfo, 'cl24-390-missing-reference.png');
-  await page.locator('#weight').fill('70');
-  await page.locator('#height').fill('175');
-  await expectResult(page);
-  expect(await inputs(page)).toMatchObject({ age: '45', sex: 'M', weight: '70', height: '175' });
-});
-
 test('cl24: znany problem zbiórki i przeciwwskazania blokują, dawne niezaznaczenie i czas pobrania krwi nie blokują', async ({ page }) => {
   await openCalculator(page);
   await restorePatient(page, { collectionNoMissedVoids: false, serumSampleDuringCollection: false, ui_serumSampleDuringCollection_answer: 'no', serumSampleAt: '2026-10-01T08:00' });

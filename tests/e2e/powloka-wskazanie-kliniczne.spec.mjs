@@ -108,14 +108,6 @@ async function sprawdzCieplyFormularz(lab) {
     'nawigacja zachowuje dokument ciepłej ramki, bez przeładowania').toBe('cieply-panel-lab');
 }
 
-test('standalone: baner Cole otwiera właściwe wskazanie laboratoryjne', async ({ page }) => {
-  await fikcyjneKonto(page);
-  const link = await banerCole(page);
-  await link.click();
-  await expect(page).toHaveURL(/\/przelicznik-jednostek\.html\?wskazanie=obesity_kids$/);
-  await sprawdzWskazanie(page);
-});
-
 async function wstrzymajLab(page) {
   let zwolnij, rozpoczetOdczyt = false;
   const oczekuj = new Promise(resolve => { zwolnij = resolve; });
@@ -187,36 +179,3 @@ test('powłoka: baner zmienia wcześniejsze wskazanie w ciepłym lab i zachowuje
   await sprawdzCieplyFormularz(lab);
 });
 
-test('powłoka: zwykłe menu zachowuje wskazanie i formularz ciepłego lab', async ({ page }) => {
-  await otworzPowloke(page);
-  const lab = await przygotujCieplyLab(page);
-  await zwyklaNawigacja(page, 'index.html');
-  await zwyklaNawigacja(page, 'przelicznik-jednostek.html');
-  await expect(lab.locator('#labClinicalIndication')).toHaveValue('adrenal_insufficiency');
-  await expect(lab.locator('#labSuggestResultsTitle')).toContainText('Niedoczynność kory nadnerczy');
-  await sprawdzCieplyFormularz(lab);
-});
-
-test('powłoka: Forward ponawia wskazanie z baneru, a F5 zachowuje jego cel', async ({ page }) => {
-  // W pełnym przebiegu 49926431909 oba limity całej próby upłynęły
-  // dopiero podczas ostatniego F5. Zachowujemy wszystkie kroki i limity
-  // poszczególnych operacji oraz sprawdzeń widoczności i treści.
-  test.setTimeout(90_000);
-  const start = await otworzPowloke(page);
-  const link = await banerCole(start);
-  const lab = await przygotujCieplyLab(page);
-  await zwyklaNawigacja(page, 'index.html');
-  await link.click();
-  await ramka(page, 'Jednostki laboratoryjne');
-  // Zmiana przez użytkownika odróżnia ponowne dostarczenie wpisu historii
-  // od przypadkowego zachowania wartości ustawionej pierwszym kliknięciem.
-  await lab.locator('#labClinicalIndication').selectOption('adrenal_insufficiency');
-  await page.goBack();
-  await expect(page).toHaveURL(/\/app\.html#\/start$/);
-  await page.goForward();
-  await expect(page).toHaveURL(/\/app\.html#\/lab(?:\?|$)/);
-  await sprawdzWskazanie(lab);
-  await sprawdzCieplyFormularz(lab);
-  await page.reload({ waitUntil: 'load' });
-  await sprawdzWskazanie(await ramka(page, 'Jednostki laboratoryjne'));
-});

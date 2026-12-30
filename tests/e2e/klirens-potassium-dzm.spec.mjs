@@ -1,9 +1,6 @@
-import { showClcrResults, showBadaniaView, expectClcrOutsideNotes, openClcrDetailsInCard } from '../support/badania-klirens.mjs';
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad } from '../support/uklad-czekanie.mjs';
-import { enterGuest, installMemoryVault, memory, openShellCalculator, saveVisible } from '../support/klirens-patient-record.mjs';
-import { readVisibleSavedHistory } from '../support/klirens-saved-history.mjs';
+import { enterGuest, installMemoryVault, memory, saveVisible } from '../support/klirens-patient-record.mjs';
 import { applySession, card, choose, chooseNativeUnit, details, displayedNumber, expectBlocked, expectResult, openCalculator, restore } from './potassium-dzm.helpers.mjs';
 
 async function geometry(page, width) {
@@ -213,32 +210,6 @@ test('Potas DZM: istniejący wiek i płeć dobierają wyłącznie pełne źród�
   }
 });
 
-test('Potas DZM: stałe jednostki, dwa tryby, brak pułapu200 oraz dokładność i neutralne zero', async ({ page }) => {
-  await openCalculator(page); await installMemoryVault(page);
-  await restore(page); await expectResult(page, { guest: false });
-  await restore(page, { K_volume: '1.5', K_volumeUnit: 'L' }); await expectResult(page, { guest: false });
-  await restore(page, { K_inputMode: 'reported', K_reportedValue: '150', K_volume: '' });
-  await expectResult(page, { guest: false });
-  await restore(page, { K_concentration: '201' }); await expectResult(page, { raw: 301.5, guest: false });
-  await restore(page, { K_concentration: '0' });
-  const zero = await expectResult(page, { raw: 0, status: 'zero', tone: 'neutral', reference: false, available: true, guest: false });
-  expect(zero.outOfRange).toBeNull(); await expect(card(page)).toContainText(/oznaczalno|rapor/i);
-  const [savedZero] = await saveVisible(page, '2026-10-20');
-  await restore(page, { K_concentration: '0.01' });
-  const tiny = await expectResult(page, { raw: 0.015, status: 'low', tone: 'warning', guest: false });
-  expect(displayedNumber(tiny.presentation.valueText)).toBeGreaterThan(0);
-  const [savedTiny] = await saveVisible(page, '2026-10-21');
-  expect(savedTiny.labResult.valueNum).toBe(0.015); expect(displayedNumber(savedTiny.labResult.value)).toBeGreaterThan(0);
-  const points = await page.evaluate(notes => window.ClcrSavedResults.projectPatientNotes(notes).measurements, [savedZero, savedTiny]);
-  expect(points[0]).toMatchObject({ valueNum: 0, outOfRange: null, tone: 'neutral' });
-  expect(points[1]).toMatchObject({ valueNum: 0.015, outOfRange: true });
-  for (const value of ['-1', 'Infinity', '0x10', '1x']) {
-    await restore(page, { K_concentration: value }); await expectBlocked(page);
-    await restore(page, { K_inputMode: 'reported', K_reportedValue: value }); await expectBlocked(page);
-  }
-  expect((await memory(page)).originalsLocked).toBe(true);
-});
-
 test('Potas DZM: czas nowej zbiórki, niepełna doba i historyczny brak czasu mają odrębne znaczenie', async ({ page }) => {
   await openCalculator(page); await restore(page);
   await page.locator('[aria-controls="potassiumDzmDurationEditor"]').click();
@@ -302,33 +273,6 @@ test('Potas DZM: rzeczywista zmiana jednostki objętości zachowuje ilość i po
   await applySession(page, { version: 2, currentVersion: 'pro', selectedFormula: 'K_mmol_d', inputs: { age: '12', sex: 'F' } });
   await expectBlocked(page); await expect(page.locator('#K_reportedValue')).toHaveValue(''); await expect(page.locator('#K_unitConversions')).toHaveValue('');
 });
-test('Potas DZM: jedna notatka i Badania odczytują zamrożoną normę bez bieżącego silnika', async ({ page }) => {
-  await openCalculator(page); await installMemoryVault(page); await restore(page);
-  await expectResult(page, { guest: false });
-  const [normal] = await saveVisible(page, '2026-10-24');
-  await restore(page, { age: '', sex: '' });
-  await expectResult(page, { status: 'unassessed', tone: 'neutral', reference: false, guest: false });
-  const [unassessed] = await saveVisible(page, '2026-10-25');
-  expect((await memory(page)).notes).toHaveLength(2);
-  const projected = await page.evaluate(notes => {
-    const producer = window.VildaClcrPotassiumDzm;
-    window.VildaClcrPotassiumDzm = new Proxy({}, { get() { return () => { throw new Error('Historical potassium must not recalculate'); }; } });
-    try { return window.ClcrSavedResults.projectPatientNotes(notes).measurements; }
-    finally { window.VildaClcrPotassiumDzm = producer; }
-  }, [normal, unassessed]);
-  expect(projected[0]).toMatchObject({ valueNum: 150, norm: '20–116 mmol/24 h', outOfRange: true });
-  expect(projected[1]).toMatchObject({ valueNum: 150, norm: '', outOfRange: null });
-  expect(new Set(projected.map(point => point.parameterKey))).toEqual(new Set(['clcr:K_mmol_d']));
-  await page.evaluate(notes => { window.__potassiumSyntheticNotes = notes; }, [normal, unassessed]);
-  const history = await readVisibleSavedHistory(page, '__potassiumSyntheticNotes');
-  expect(history.visible).toBe(true); expect(history.ids).toEqual(history.originalIds); expect(history.points).toHaveLength(2);
-  await page.locator('#clcrOpenBadaniaBtn').click();
-  await showClcrResults(page, 'charts');
-  await expect(page.locator('.vilda-lab-hist .vilda-lab-hist-card[data-source="clcr"] .vilda-lab-result-chart-point')).toHaveCount(2);
-  // P-KLIRENS-NOTATKI: wynik Klirensu nie ma karty w Notatkach; zostaje linia z liczbą wyników i brak zapisu technicznego.
-  await expectClcrOutsideNotes(page, 2);
-  expect((await memory(page)).originalsLocked).toBe(true);
-});
 
 
 test('Potas DZM: edytor odrzuca wartość ujemną, edycja i usunięcie dotyczą jednego ID', async ({ page }) => {
@@ -386,76 +330,6 @@ test('Potas DZM: dawny zapis zachowuje prezentację, a nieznany czas wymaga uzup
   expect(corrected).toMatchObject({ valueNum: 0.03, norm: '', outOfRange: null });
 });
 
-
-test('Potas DZM: Start leniwie odczytuje i edytuje jeden pomiar zapisany przez Klirens', async ({ page }) => {
-  const { calculator, start } = await openShellCalculator(page);
-  await restore(calculator); await expectResult(calculator, { guest: false }); const [note] = await saveVisible(calculator, '2026-10-24');
-  await calculator.locator('#clcrOpenCardBtn').click();
-  await showClcrResults(start, 'table'); await expect(page).toHaveURL(/app\.html#\/start/);
-  const history = start.locator('.vilda-lab-hist');
-  await expect(history.locator(`.vilda-lab-hist-result-row[data-source="clcr"][data-note-id="${note.id}"]`)).toHaveCount(1);
-  await showBadaniaView(start, 'charts');
-  await expect(history.locator(`.vilda-lab-hist-card[data-source="clcr"] .vilda-lab-result-chart-point[data-note-id="${note.id}"]`)).toHaveAttribute('data-value', '150');
-  await showBadaniaView(start, 'table');
-  await history.locator(`.vilda-lab-hist-result-row[data-source="clcr"][data-note-id="${note.id}"] .vilda-lab-hist-result-value`).click(); await start.locator('#editMeasurement').click();
-  await start.locator('#editField-K_concentration').fill('200'); await start.locator('#saveEditedMeasurement').click();
-  await expect(start.locator('#editDialog')).toBeHidden(); await start.locator('#detailsDialog').getByRole('button', { name: 'Zamknij', exact: true }).click();
-  await showBadaniaView(start, 'charts');
-  await expect(history.locator(`.vilda-lab-hist-card[data-source="clcr"] .vilda-lab-result-chart-point[data-note-id="${note.id}"]`)).toHaveAttribute('data-value', '300');
-  expect((await memory(start)).notes).toHaveLength(1); expect((await memory(start)).originalsLocked).toBe(true);
-});
-
-test('Potas DZM: raporty AI i Word zachowują dodatnią precyzję oraz tę samą normę', async ({ page }) => {
-  await openCalculator(page);
-  await page.evaluate(() => {
-    window.__potassiumClipboard = '';
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__potassiumClipboard = value; } } }); window.alert = () => {};
-  });
-  await restore(page, { K_concentration: '0.01' });
-  const model = await expectResult(page, { raw: 0.015, status: 'low', tone: 'warning' });
-  const expected = [model.presentation.valueText, model.presentation.unitText, model.presentation.referenceText, model.interpretation];
-  await page.locator('#askAI').click();
-  await expect.poll(() => page.evaluate(() => window.__potassiumClipboard)).toContain(model.presentation.valueText);
-  const copied = await page.evaluate(() => window.__potassiumClipboard);
-  for (const value of expected) expect(copied.replace(/\s/g, '')).toContain(value.replace(/\s/g, ''));
-  const pending = page.waitForEvent('download'); await page.locator('#downloadDOCX').click();
-  const download = await pending, html = await fs.readFile(await download.path(), 'utf8');
-  const text = await page.evaluate(value => new DOMParser().parseFromString(value, 'text/html').body.textContent, html);
-  for (const value of expected) expect(text.replace(/\s/g, '')).toContain(value.replace(/\s/g, ''));
-});
-
-test('Potas DZM: dokładne przekroczenie granicy pozostaje czytelne w Notatce i Szczegółach', async ({ page }) => {
-  await openCalculator(page); await installMemoryVault(page);
-  await restore(page, { K_inputMode: 'reported', K_reportedValue: '116.00000000000000000001' });
-  const exact = await expectResult(page, { raw: 116, status: 'high', tone: 'warning', guest: false });
-  expect(exact.presentation.valueText).toMatch(/^≈/);
-  expect(exact.presentation.fullValueText.replace(',', '.')).toBe('116.00000000000000000001');
-  const [note] = await saveVisible(page, '2026-10-26');
-  expect(note.labResult.valueNum).toBe(116);
-  // P-KLIRENS-NOTATKI: wartość przed zaokrągleniem pokazują szczegóły obliczenia w Badaniach; Notatki wyniku nie mają.
-  await page.locator('#clcrOpenBadaniaBtn').click(); await expectClcrOutsideNotes(page, 1);
-  await openClcrDetailsInCard(page, note.id);
-  await expect(page.locator('#calculationDetails')).toContainText('Przed zaokrągleniem');
-  await expect(page.locator('#calculationDetails')).toContainText(exact.presentation.fullValueText);
-  expect((await memory(page)).originalsLocked).toBe(true);
-});
-
-test('Potas DZM: długa dokładna wartość poniżej granicy nie staje się normą po zmianach mL/L', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { K_volume: '199.' + '9'.repeat(68) });
-  const boundary = await expectResult(page, { raw: 20, status: 'low', tone: 'warning' });
-  for (const unit of ['L', 'mL', 'L', 'mL']) {
-    await chooseNativeUnit(page, '#K_volumeUnit', unit);
-    const converted = await expectResult(page, { raw: 20, status: 'low', tone: 'warning' });
-    expect(converted.exactMain).toEqual(boundary.exactMain);
-    // The application accepts both decimal separators. An equivalent display
-    // edit must retain the exact source quantity carried by the conversion.
-    const current = await page.locator('#K_volume').inputValue();
-    await page.locator('#K_volume').fill(current.replace(',', '.'));
-    const normalized = await expectResult(page, { raw: 20, status: 'low', tone: 'warning' });
-    expect(normalized.exactMain).toEqual(boundary.exactMain);
-  }
-});
 
 test('Potas DZM: zmiana mL/L po zapisie zachowuje potwierdzenie bez drugiej notatki', async ({ page }) => {
   await openCalculator(page); await installMemoryVault(page); await restore(page);

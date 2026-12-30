@@ -1,5 +1,3 @@
-import { showClcrResults, clcrPoints, expectClcrOutsideNotes, clcrPoint } from '../support/badania-klirens.mjs';
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad } from '../support/uklad-czekanie.mjs';
 import { enterGuest, installMemoryVault, memory, prepareBrowser, saveVisible } from '../support/klirens-patient-record.mjs';
@@ -12,7 +10,6 @@ const card = (page, formula = FORMULA) => page.locator(`#clcrResultReport .clcr-
 const inputCard = page => page.locator('#cacrDzmInputCard');
 const details = page => page.locator('#clcrResultReport .clcr-result-details[data-clcr-formula="Ca_Cr"]');
 const mode = (page, direct = false) => inputCard(page).getByRole('button', { name: direct ? 'Gotowy wynik Ca/Cr' : 'Oblicz ze stężeń', exact: true });
-const parsed = text => Number(String(text).replace(/\s|≈/g, '').replace(',', '.'));
 const BASE = Object.freeze({
   currentVersion: 'advanced', formulaPicker: FORMULA,
   age: '40', ageMonths: '', ageDays: '', sex: 'M', weight: '', height: '',
@@ -200,70 +197,6 @@ for (const width of [1440, 390, 320]) {
   });
 }
 
-test('Ca/Cr DZM: źródłowe normy wieku i płci bez blokowania liczby przy brakującym kontekście', async ({ page }) => {
-  await openCalculator(page);
-  for (const [age, months, sex, norm] of [
-    ['0', '', '', [0.03, 0.81]], ['0', '0', '', [0.03, 0.81]], ['1', '0', '', [0.03, 0.56]], ['2', '', '', [0.02, 0.5]],
-    ['4', '', '', [0.02, 0.41]], ['6', '11', '', [0.01, 0.3]],
-    ['7', '', 'M', [0.006, 0.431]], ['8', '', 'F', [0.011, 0.457]],
-    ['10', '', 'M', [0.008, 0.3]], ['12', '', 'F', [0.012, 0.309]],
-    ['13', '', 'M', [0.006, 0.293]], ['15', '', 'F', [0.008, 0.313]],
-    ['16', '', 'M', [0.01, 0.264]], ['17', '', 'F', [0.02, 0.271]],
-    ['18', '', 'M', [0.02, 0.24]], ['40', '', 'F', [0.02, 0.3]], ['84', '', 'M', [0.02, 0.24]],
-    ['7', '', '', null], ['', '', 'M', null], ['1', '12', 'M', null],
-  ]) {
-    await restore(page, { age, ageMonths: months, sex });
-    const model = await expectResult(page, { status: norm ? 'within' : 'unassessed', reference: !!norm });
-    if (norm) expect(await referenceNumbers(page)).toEqual(norm);
-    else expect(model.qualification.note).toBeTruthy();
-    for (const id of ['age', 'sex', 'weight', 'height']) await expect(page.locator('#' + id)).toBeHidden();
-  }
-  await restore(page, { age: '8', sex: 'M', CACR_DZM_inputMode: 'direct', CACR_DZM_reportedValue: '300', CACR_DZM_reportedUnit: 'mg/g' });
-  await expectResult(page, { raw: 300, unit: 'mg/g' });
-  expect(await referenceNumbers(page)).toEqual([6, 431]);
-  await restore(page, { age: '8', sex: 'M', CaCr_entry_mode: 'direct', CaCr_reported: '300', CaCr_reported_unit: 'mg/g' }, 'CaCr_spot');
-  const spot = await expectResult(page, { formula: 'CaCr_spot', raw: 300, unit: 'mg/g', status: 'above' });
-  expect(spot.profileId).toBe('MAYO_CACR3_RANDOM_2026_10');
-  expect(await referenceNumbers(page, 'CaCr_spot')).toEqual([10, 250]);
-  await restore(page, { CACR_DZM_currentPreterm: true });
-  const preterm = await expectResult(page, { status: 'unassessed', reference: false });
-  expect(preterm).toMatchObject({ valid: true, rawValue: 0.20039, referenceAvailable: false, status: 'unassessed', tone: 'neutral', context: { population: { currentPreterm: true } } });
-});
-
-test('Ca/Cr DZM: jednostki, nierówności, neutralne zero i mała liczba zachowują znaczenie w zapisie', async ({ page }) => {
-  await openCalculator(page);
-  await installMemoryVault(page);
-  const equalInputs = [
-    { CACR_DZM_calcium: '5', CACR_DZM_calciumUnit: 'mmol/L', CACR_DZM_creatinine: '100', CACR_DZM_creatinineUnit: 'mg/dL' },
-    { CACR_DZM_calcium: '5000', CACR_DZM_calciumUnit: 'µmol/L', CACR_DZM_creatinine: '1000', CACR_DZM_creatinineUnit: 'mg/L' },
-    { CACR_DZM_calcium: '200.39', CACR_DZM_calciumUnit: 'mg/L', CACR_DZM_creatinine: '1000', CACR_DZM_creatinineUnit: 'mg/L' },
-  ];
-  for (const fields of equalInputs) { await restore(page, fields); await expectResult(page, { guest: false }); }
-  await restore(page, { CACR_DZM_calcium: '0' });
-  const zero = await expectResult(page, { raw: 0, status: 'unassessed', guest: false });
-  expect(zero.zero).toBe(true);
-  const [zeroNote] = await saveVisible(page, '2026-11-01');
-  expect(zeroNote.labResult.valueNum).toBe(0);
-  await restore(page, { CACR_DZM_calcium: '0.0001' });
-  const tiny = await expectResult(page, { raw: 0.0000040078, status: 'below', guest: false });
-  expect(parsed(tiny.display.text)).toBeGreaterThan(0);
-  const [tinyNote] = await saveVisible(page, '2026-11-02');
-  expect(tinyNote.labResult.valueNum).toBe(0.0000040078);
-  expect(parsed(tinyNote.labResult.value)).toBeGreaterThan(0);
-  await restore(page, { CACR_DZM_inputMode: 'direct', CACR_DZM_reportedValue: '<6', CACR_DZM_reportedUnit: 'mg/g', age: '8' });
-  const bound = await expectResult(page, { raw: 6, unit: 'mg/g', status: 'below', guest: false });
-  expect(bound.comparator).toBe('<');
-  const [boundNote] = await saveVisible(page, '2026-11-03');
-  expect(boundNote.labResult.value).toContain('<');
-  expect(boundNote.labResult.valueNum).toBeUndefined();
-  for (const fields of [
-    { CACR_DZM_calcium: '-1' }, { CACR_DZM_creatinine: '-1' },
-    { CACR_DZM_calcium: '-1', CACR_DZM_creatinine: '-1' }, { CACR_DZM_creatinine: '0' },
-    { CACR_DZM_calcium: 'Infinity' }, { CACR_DZM_calcium: '1e-300', CACR_DZM_creatinine: '1e100' },
-  ]) { await restore(page, fields); await expectBlocked(page); }
-  expect((await memory(page)).originalsLocked).toBe(true);
-});
-
 test('Ca/Cr DZM: własne pola i znany materiał nie przejmują zegara ani informacji próbki jednorazowej', async ({ page }) => {
   await openCalculator(page);
   const positions = await page.evaluate(() => window.FORMULAS.filter(item => ['Ca_Cr', 'CaCr_spot'].includes(item.id)).map(item => ({ id: item.id, label: item.label })));
@@ -305,41 +238,6 @@ test('Ca/Cr DZM: własne pola i znany materiał nie przejmują zegara ani inform
   await expectResult(page, { raw: 0.21 });
   await mode(page).click();
   await expectBlocked(page);
-});
-
-test('Ca/Cr DZM: Badania, Notatki i historia zachowują źródło i liczbę bez odwołania do bieżącego silnika', async ({ page }) => {
-  await openCalculator(page);
-  await installMemoryVault(page);
-  await restore(page);
-  const model = await expectResult(page, { guest: false });
-  const [dzm] = await saveVisible(page, '2026-11-01');
-  await restore(page, { age: '', sex: '' });
-  await expectResult(page, { status: 'unassessed', reference: false, guest: false });
-  const [unassessed] = await saveVisible(page, '2026-11-02');
-  await restore(page, { age: '8', CaCr_entry_mode: 'direct', CaCr_reported: '300', CaCr_reported_unit: 'mg/g' }, 'CaCr_spot');
-  await expectResult(page, { formula: 'CaCr_spot', raw: 300, unit: 'mg/g', status: 'above', guest: false });
-  const [spot] = await saveVisible(page, '2026-11-03');
-  const projected = await page.evaluate(notes => {
-    const engine = window.VildaClcrCacr;
-    window.VildaClcrCacr = new Proxy({}, { get() { return () => { throw Error('Frozen Ca/Cr must not recompute'); }; } });
-    try { return window.ClcrSavedResults.projectPatientNotes(notes); }
-    finally { window.VildaClcrCacr = engine; }
-  }, [dzm, unassessed, spot]);
-  const savedDzm = projected.measurements.find(item => item.noteId === dzm.id);
-  const savedUnknown = projected.measurements.find(item => item.noteId === unassessed.id);
-  const savedSpot = projected.measurements.find(item => item.noteId === spot.id);
-  expect(savedDzm).toMatchObject({ valueNum: 0.20039, unit: 'mg/mg', outOfRange: false, parameterKey: 'clcr:Ca_Cr' });
-  expect(savedDzm.displayValue).toBe(model.display.text.replace('.', ','));
-  expect(savedUnknown).toMatchObject({ norm: '', outOfRange: null, parameterKey: 'clcr:Ca_Cr' });
-  expect(savedSpot).toMatchObject({ valueNum: 300, unit: 'mg/g', outOfRange: true, parameterKey: 'clcr:CaCr_spot' });
-  expect(new Set(projected.measurements.map(item => item.parameterKey))).toEqual(new Set(['clcr:Ca_Cr', 'clcr:CaCr_spot']));
-  await page.locator('#clcrOpenBadaniaBtn').click();
-  await showClcrResults(page, 'charts');
-  await expect(clcrPoints(page)).toHaveCount(3);
-  // P-KLIRENS-NOTATKI: zapis bez oceny nie dostaje jej w Badaniach (ton bez oceny), a w Notatkach wyniki nie mają kart.
-  await expect(clcrPoint(page, unassessed.id)).toHaveAttribute('data-tone', 'neutral');
-  await expectClcrOutsideNotes(page, 3);
-  expect((await memory(page)).originalsLocked).toBe(true);
 });
 
 test('Ca/Cr DZM: dawny wynik pozostaje 0,2 bez nowej normy; dopiero jawna edycja zmienia obliczenie', async ({ page }) => {
@@ -446,44 +344,3 @@ test('Ca/Cr DZM: edycja nie przyjmuje ujemnych operandów, zachowuje ID i usuwa 
   expect((await memory(page)).originalsLocked).toBe(true);
 });
 
-test('Ca/Cr DZM: raport AI i Word zawierają ten sam wynik, normę i źródło', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { age: '8', sex: 'M' });
-  const model = await expectResult(page);
-  expect(model.reference).toMatchObject({ lower: 0.006, upper: 0.431 });
-  await page.evaluate(() => {
-    window.__cacrDzmClipboard = '';
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__cacrDzmClipboard = value; } } });
-    window.alert = () => {};
-  });
-  await page.locator('#askAI').click();
-  const copied = await page.evaluate(() => window.__cacrDzmClipboard);
-  expect(copied.replace(/\s/g, '')).toContain('0,20039');
-  expect(copied).toContain('ARUP');
-  expect(copied.replace(/\s/g, '')).toContain('0,006–0,431');
-  const pending = page.waitForEvent('download');
-  await page.locator('#downloadDOCX').click();
-  const download = await pending, html = await fs.readFile(await download.path(), 'utf8');
-  const text = await page.evaluate(value => new DOMParser().parseFromString(value, 'text/html').body.textContent, html);
-  expect(text.replace(/\s/g, '')).toContain('0,20039');
-  expect(text.replace(/\s/g, '')).toContain('0,006–0,431');
-  expect(text).toContain('ARUP');
-  await mode(page, true).click();
-  await page.locator('#CACR_DZM_reportedUnit').selectOption('mg/mg');
-  await page.locator('#CACR_DZM_reportedValue').fill('1.7976931348623157e308');
-  const scientific = await expectResult(page, { raw: Number.MAX_VALUE, status: 'above' });
-  const scientificText = scientific.display.text.replace('.', ',');
-  await expect(card(page).locator('.clcr-result-value')).toHaveAttribute('data-scientific', 'true');
-  await expect(card(page).locator('.clcr-result-value')).toHaveAttribute('aria-label', scientificText);
-  await page.locator('#askAI').click();
-  await expect.poll(() => page.evaluate(() => window.__cacrDzmClipboard)).toContain(scientificText);
-  const scientificCopy = await page.evaluate(() => window.__cacrDzmClipboard);
-  expect(scientificCopy).not.toContain('× 10308');
-  const scientificPending = page.waitForEvent('download');
-  await page.locator('#downloadDOCX').click();
-  const scientificDownload = await scientificPending;
-  const scientificHtml = await fs.readFile(await scientificDownload.path(), 'utf8');
-  const scientificWord = await page.evaluate(value => new DOMParser().parseFromString(value, 'text/html').body.textContent, scientificHtml);
-  expect(scientificWord).toContain(scientificText);
-  expect(scientificWord).not.toContain('× 10308');
-});

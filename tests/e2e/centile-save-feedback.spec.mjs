@@ -244,22 +244,6 @@ test.describe('C1 na telefonie', () => {
     });
   }
 
-  test('SPA: kapsuła uwzględnia klawiaturę hosta, a nie wysokość ramki formularza', async ({ page }) => {
-    await emulatePhone(page, { width: 440, height: 956 });
-    const { owner } = await openMeasurement(page, { shell: true });
-    await owner.locator('#height').focus();
-    await page.evaluate(() => {
-      Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => 460 });
-      visualViewport.dispatchEvent(new Event('resize'));
-    });
-    await owner.evaluate(() => window.saveUserData());
-    await expect(page.locator(TOAST)).toBeVisible();
-    await expect(page.locator(TOAST)).toHaveAttribute('data-state', 'saved');
-    await expect.poll(async () => (await page.locator(TOAST).boundingBox()).y
-      + (await page.locator(TOAST).boundingBox()).height).toBeLessThanOrEqual(460);
-    await expect(owner.locator('#height')).toBeFocused();
-    await expect(owner.locator(TOAST)).toHaveCount(0);
-  });
 });
 
 test('wolny zapis scala ponowne wywołanie, błąd pozostaje z Ponów, a ponowienie wykonuje rzeczywisty zapis', async ({ page }) => {

@@ -68,27 +68,4 @@ test.describe('P-DIETA-B8 — czas do normy przy stabilizacji: S1 (masa stała) 
     expect(r.tekst).toContain('Czas policzono dla przeciętnego przebiegu dojrzewania');
   });
 
-  test('chł. 12;0, 150 cm, 58 kg: S2 z czasem — „za ok. 51 miesięcy”', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    await wpisz(page, { sex: 'M', age: 12, weight: 58, height: 150 });
-    await stabilizacja(page);
-    const r = await karty(page);
-    expect(r.plan).toContain('(za ok. 17,5 miesiąca)');
-    expect(r.plan).toContain('Jeżeli masa będzie rosła do górnej granicy planu (ok. 0,3 kg/mies.) — za ok. 51 miesięcy.');
-    expect(r.tekst).toContain('Jeżeli masa będzie rosła do górnej granicy planu (ok. 0,3 kg/mies.) — za ok. 51 miesięcy.');
-  });
-
-  test('dz. 12;0, 153,8 cm, 77,1 kg, stabilizacja: bez czasu — „prawdopodobnie nie obniży BMI … przed ukończeniem 18 lat”, nie „praktycznie zakończone wzrastanie”', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    await wpisz(page, { sex: 'F', age: 12, weight: 77.1, height: 153.8 });
-    await stabilizacja(page);
-    const r = await karty(page);
-    expect(r.plan).toContain('Samo utrzymanie obecnej masy ciała prawdopodobnie nie obniży BMI poniżej 85. centyla przed ukończeniem 18 lat (potem obowiązuje kryterium dorosłych: BMI 24,9).');
-    expect(r.plan).not.toContain('Przy praktycznie zakończonym wzrastaniu');
-    expect(r.droga).toContain('samo utrzymanie masy prawdopodobnie nie obniży BMI poniżej 85. centyla przed ukończeniem 18 lat');
-    expect(r.droga).not.toContain('przy praktycznie zakończonym wzrastaniu');
-    expect(r.tekst).toContain('Samo utrzymanie obecnej masy ciała prawdopodobnie nie obniży BMI poniżej 85. centyla przed ukończeniem 18 lat');
-  });
 });

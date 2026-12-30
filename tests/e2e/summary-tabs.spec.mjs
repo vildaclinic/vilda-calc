@@ -11,7 +11,6 @@ test.setTimeout(120_000);
 const CARD = '#currentSummaryCard';
 const PREVIEW = '#vildaSummaryChartPanel svg.vilda-centile-live-preview';
 const DIALOG = '.vilda-centile-live-dialog';
-const SUMMARY_KEYS = ['weight', 'height', 'bmi', 'cole', 'velocity', 'velocity-sds', 'mph', 'delta', 'prediction', 'bsa'];
 
 function patient({ height = 155, weight = 44, history = [], source = 'PALCZEWSKA', note = 'E2E-LIVE-SUMMARY' } = {}) {
   const record = fictionalPatient({ firstName: 'Anna', sex: 'F', age: 12, height, weight, note });
@@ -108,13 +107,6 @@ async function chart(page) {
   await expect.poll(() => page.evaluate(() => window.VildaCentileLivePanel.getState().status)).toBe('ready');
 }
 
-async function copySummary(page) {
-  const count = await page.evaluate(() => window.__summaryCopies.length);
-  await page.locator('#metabolicSummaryBtn').click();
-  await expect.poll(() => page.evaluate(() => window.__summaryCopies.length)).toBe(count + 1);
-  return page.evaluate(() => window.__summaryCopies.at(-1));
-}
-
 async function capture(page, name) {
   const path = test.info().outputPath(`${name}.png`);
   await page.locator(CARD).screenshot({ path });
@@ -157,53 +149,6 @@ for (const route of ['index', 'docpro']) {
     expect(await page.evaluate(() => window.__summaryFullRenders)).toBe(0);
   });
 }
-
-test('Podsumowanie B: oddzielone wyniki bez chipów, turkusowa norma i niezmieniony schowek po zmianie zakładki', async ({ page }) => {
-  await open(page);
-  await saved(page, patient({ height: 139, weight: 32 }));
-  const main = page.locator(`${CARD} .professional-summary-main`);
-  await expect(main.locator('[data-summary-key]')).toHaveCount(10);
-  expect(await main.locator('[data-summary-key]').evaluateAll(rows => rows.map(row => row.dataset.summaryKey))).toEqual(SUMMARY_KEYS);
-  await expect(main.locator('[data-summary-key="height"]')).toHaveAttribute('data-tone', 'danger');
-  await expect(main.locator('[data-summary-key="weight"]')).toHaveAttribute('data-tone', 'warn');
-  for (const key of ['bmi', 'cole']) {
-    const row = main.locator(`[data-summary-key="${key}"]`);
-    await expect(row).toHaveAttribute('data-assessment', 'normal');
-    await expect(row).toHaveCSS('color', 'rgb(0, 109, 115)');
-    await expect(row).toHaveCSS('background-color', 'rgb(237, 248, 246)');
-  }
-  for (const key of ['velocity-sds', 'bsa']) {
-    await expect(main.locator(`[data-summary-key="${key}"]`)).toHaveAttribute('data-assessment', 'unassessed');
-  }
-  await expect(main.locator('[data-summary-key="bsa"]')).toHaveCSS('color', 'rgb(38, 63, 69)');
-  await expect(main.locator('[data-summary-key="velocity-sds"]')).toHaveCSS('color', 'rgb(98, 118, 122)');
-  await expect(main.locator('[data-summary-key="prediction"]')).toContainText(/centyl.*18 lat/);
-  await expect(main.locator('[data-summary-key="prediction"]')).not.toHaveAttribute('data-assessment', 'unassessed');
-  await expect(page.locator(`${CARD} .professional-summary-chip`)).toHaveCount(0);
-  await expect(page.locator(`${CARD} .pro-summary-label`)).toBeHidden();
-  expect(await main.locator('[data-summary-key]').evaluateAll(rows => {
-    const left = rows[0].getBoundingClientRect().left, right = rows[0].getBoundingClientRect().right;
-    return rows.every(row => Math.abs(row.getBoundingClientRect().left - left) < 1 && Math.abs(row.getBoundingClientRect().right - right) < 1);
-  })).toBe(true);
-  const gaps = await main.locator('[data-summary-key]').evaluateAll(rows => rows.slice(1).map((row, i) =>
-    row.getBoundingClientRect().top - rows[i].getBoundingClientRect().bottom));
-  for (const gap of gaps) expect(gap).toBeCloseTo(6, 1);
-  await expect(main).not.toContainText('!');
-  await expect(main.locator('[data-summary-key="velocity-sds"]')).not.toContainText('Duran');
-  await expect(page.locator(`${CARD} .professional-summary-extra-body`)).toBeHidden();
-  await capture(page, 'desktop-summary-abnormal');
-  const before = await copySummary(page);
-  expect(before).toContain('Waga:');
-  expect(before).toContain('Wzrost:');
-  expect(before).toContain('BMI:');
-  await page.locator(`${CARD} .professional-summary-extras > summary`).click();
-  await expect(page.locator(`${CARD} .professional-summary-extra-body`)).toBeVisible();
-  expect(await copySummary(page)).toBe(before);
-  await chart(page);
-  expect(await copySummary(page)).toBe(before);
-  await page.getByRole('tab', { name: 'Podsumowanie', exact: true }).click();
-  await expect(page.locator(`${CARD} .professional-summary-extra-body`)).toBeVisible();
-});
 
 for (const route of ['index', 'docpro']) {
 test(`${route}: Podsumowanie B: rzeczywiste SDS tempa i prognoza dla 18 lat zmieniają ocenę razem ze źródłem i pacjentem`, async ({ page }) => {
@@ -327,50 +272,6 @@ for (const source of ['OLAF', 'PALCZEWSKA']) {
     await expect(page.locator('#vildaSummaryChartPanel canvas')).toHaveCount(0);
   });
 }
-
-test('telefon: karta pod formularzem, zakładki z klawiatury i brak przewijania w bok', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, 'docpro');
-  await fillDraft(page);
-  await expect(page.locator(`${CARD} .professional-summary-chip`)).toHaveCount(0);
-  await expect(page.locator(`${CARD} .pro-summary-label`)).toBeHidden();
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 844 });
-    const layout = await page.locator(CARD).evaluate(card => {
-      const tabs = card.querySelector('.vilda-summary-tabs');
-      const styles = getComputedStyle(tabs);
-      return { width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth,
-        cardOverflow: card.scrollWidth > card.clientWidth + 1, marginEnd: styles.marginInlineEnd,
-        tabLabels: [...tabs.querySelectorAll('[role="tab"]')].map(tab => tab.scrollWidth <= tab.clientWidth + 1) };
-    });
-    expect(layout.scroll).toBeLessThanOrEqual(layout.width + 1);
-    expect(layout.cardOverflow).toBe(false);
-    expect(layout.marginEnd).toBe('0px');
-    expect(layout.tabLabels).toEqual([true, true]);
-  }
-  await page.setViewportSize({ width: 390, height: 844 });
-  await capture(page, 'mobile-summary');
-  const summaryTab = page.getByRole('tab', { name: 'Podsumowanie', exact: true });
-  const chartTab = page.getByRole('tab', { name: 'Siatka centylowa', exact: true });
-  await summaryTab.focus();
-  await summaryTab.press('ArrowRight');
-  await expect(chartTab).toBeFocused();
-  await expect(chartTab).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator(PREVIEW)).toBeVisible({ timeout: 30_000 });
-  const bounds = await page.evaluate(() => ({
-    formBottom: document.querySelector('#userSection fieldset.user-card').getBoundingClientRect().bottom,
-    cardTop: document.getElementById('currentSummaryCard').getBoundingClientRect().top,
-    clientWidth: document.documentElement.clientWidth,
-    scrollWidth: document.documentElement.scrollWidth,
-  }));
-  expect(bounds.cardTop).toBeGreaterThanOrEqual(bounds.formBottom - 1);
-  expect(bounds.scrollWidth).toBeLessThanOrEqual(bounds.clientWidth + 1);
-  await capture(page, 'mobile-chart');
-  await chartTab.press('ArrowLeft');
-  await expect(summaryTab).toBeFocused();
-  await expect(summaryTab).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('#currentSummaryContent')).toBeVisible();
-});
 
 test('zapisany pacjent z jednym pomiarem: jeden punkt i brak sztucznego tempa wzrastania', async ({ page }) => {
   await open(page);

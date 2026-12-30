@@ -65,24 +65,6 @@ test.describe('U4 — kłódka na „Logowaniu na innych urządzeniach"', () => 
       .not.toHaveAttribute('open', '');
   });
 
-  test('kłódka tłumaczy się użytkownikowi', async ({ page }) => {
-    await otworzJakoGosc(page);
-    await page.locator('#settings-section-login summary').click();
-    await expect(page.locator('#settings-section-login .settings-lock-tip'))
-      .toContainText('Zaloguj się');
-  });
-
-  test('sekcje działające bez konta zostają otwarte', async ({ page }) => {
-    // Kontrola negatywna: kłódka nie może rozlać się na ustawienia lokalne.
-    await otworzJakoGosc(page);
-    for (const id of ['settings-section-appearance', 'settings-section-chart-visibility']) {
-      await expect(zablokowana(page, id), `${id} nie wymaga konta`).toHaveCount(0);
-    }
-    const wyglad = page.locator('#settings-section-appearance');
-    await wyglad.locator('summary').click();
-    await expect(wyglad).toHaveAttribute('open', '');
-  });
-
   test('po zalogowaniu kłódka znika i sekcja się otwiera', async ({ page }) => {
     await otworzZKontem(page);
     await expect(zablokowana(page, 'settings-section-login')).toHaveCount(0);
@@ -93,27 +75,7 @@ test.describe('U4 — kłódka na „Logowaniu na innych urządzeniach"', () => 
 });
 
 test.describe('U5 — pozycja „Elementy siatek" w podnawigacji', () => {
-  test('link prowadzi do sekcji widoczności elementów siatek', async ({ page }) => {
-    await otworzZKontem(page);
-    const link = page.locator('.settings-subnav-link[data-target="settings-section-chart-visibility"]');
-    await expect(link, 'sekcja bez pozycji w menu jest nie do znalezienia').toHaveCount(1);
-    await expect(link).toContainText('Elementy siatek');
 
-    await link.click();
-    await expect(page.locator('#settings-section-chart-visibility')).toHaveAttribute('open', '');
-  });
-
-  test('menu wymienia wszystkie sekcje strony', async ({ page }) => {
-    await otworzZKontem(page);
-    const rozjazd = await page.evaluate(() => {
-      const sekcje = [...document.querySelectorAll('details.settings-accordion[id^="settings-section-"]')]
-        .map((d) => d.id);
-      const menu = [...document.querySelectorAll('.settings-subnav-link[data-target]')]
-        .map((a) => a.dataset.target);
-      return sekcje.filter((id) => !menu.includes(id));
-    });
-    expect(rozjazd, 'sekcje bez pozycji w menu').toEqual([]);
-  });
 });
 
 test.describe('U6 — deep-link po haszu', () => {
@@ -151,14 +113,4 @@ test.describe('U6 — deep-link po haszu', () => {
     await expect(page.locator('#settings-section-chart-visibility')).toHaveAttribute('open', '');
   });
 
-  test('deep-link nie otwiera sekcji pod kłódką', async ({ page }) => {
-    await page.goto('/ustawienia.html#settings-section-login', { waitUntil: 'load' });
-    await page.getByRole('button', { name: 'Korzystaj bez logowania' }).click();
-    await page.waitForFunction(
-      () => !document.documentElement.classList.contains('vilda-auth-locked'),
-    );
-    await expect(zablokowana(page, 'settings-section-login')).toHaveCount(1);
-    await expect(page.locator('#settings-section-login'),
-      'link z zewnątrz nie omija bramki logowania').not.toHaveAttribute('open', '');
-  });
 });

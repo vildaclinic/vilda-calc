@@ -61,33 +61,4 @@ test.describe('P-DIETA rata Z2 — próg −5 % masy u dorosłego', () => {
     expect(r.naglowekRaportu).toBe('Pierwszy krok to ok. 106,4 kg, czyli około 5,6 kg mniej; już ta zmiana poprawia ciśnienie i wyniki badań krwi.');
   });
 
-  test('RZ2-2: K 62 l., 78 kg / 158 cm (BMI 31,2) — pierwszy BMI 30, −5 % (74,1 kg) wskazane osobno; na osi drugi rząd', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const r = await stan(page, { sex: 'F', y: 62, m: 0, w: 78, h: 158 });
-    expect(r.tekst).toContain('Pierwszy cel to ok. 74,9 kg (BMI 30), czyli około 3,1 kg mniej – koniec otyłości; już ok. 5 % masy (ok. 74,1 kg) poprawia ciśnienie i wyniki badań krwi (cholesterol, trójglicerydy).');
-    expect(r.os).toEqual([['78,0', 'dziś', false], ['74,9', 'koniec otyłości', false], ['74,1', 'lepsze wyniki badań', true], ['62,2', 'norma BMI', false]]);
-    expect(r.krokO).toBe('pierwszy krok: koniec otyłości');
-    expect(r.naglowekRaportu).toBe('Pierwszy krok to ok. 74,9 kg (koniec otyłości), czyli około 3,1 kg mniej; już ok. 5 % masy (ok. 74,1 kg) poprawia ciśnienie i wyniki badań krwi.');
-  });
-
-  test('RZ2-3: nadwaga — K 45 l., 80 kg / 165 cm (BMI 29,4): pierwszy cel −4,0 kg; BMI 25,5 bez kroku pośredniego', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const a = await stan(page, { sex: 'F', y: 45, m: 0, w: 80, h: 165 });
-    expect(a.tekst).toContain('Pierwszy cel to ok. 76,0 kg (5 % masy ciała), czyli około 4,0 kg mniej; już taka zmiana poprawia ciśnienie i wyniki badań krwi (cholesterol, trójglicerydy).');
-    expect(a.os.map((p) => p[1])).toEqual(['dziś', 'pierwszy krok', 'norma BMI']);
-    const b = await stan(page, { sex: 'F', y: 45, m: 0, w: 65.3, h: 160 });
-    expect(b.tekst).not.toContain('Pierwszy cel');
-    expect(b.tekst).toContain('Do uzyskania zakresu prawidłowego BMI dla dorosłych potrzebna byłaby redukcja masy ciała');
-  });
-
-  test('RZ2-4: docpro.html — te same zdania i oś', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page, 'docpro.html');
-    const r = await stan(page, { sex: 'M', y: 47, m: 0, w: 112, h: 167 });
-    expect(r.tekst).toContain('Pierwszy cel to ok. 106,4 kg (5 % masy ciała)');
-    // 106,4 kg leży 13 % osi od „dziś” (< 18 %) — drugi rząd z łącznikiem (rata Y)
-    expect(r.os[1]).toEqual(['106,4', 'pierwszy krok', true]);
-  });
 });

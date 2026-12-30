@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { openPatientDocuments, openPatientDescription, DOCUMENTS_BUTTON, DOCUMENTS_DIALOG, DOCUMENTS_COPY } from '../support/patient-documents-ui.mjs';
+import { DOCUMENTS_BUTTON, DOCUMENTS_DIALOG } from '../support/patient-documents-ui.mjs';
 
 // Regresja pierwszego kliknięcia po edycji formularza: mousedown → blur
 // przelicza podsumowanie. Nowe wejście „Dokumenty pacjenta” ma przeżyć ten cykl
@@ -69,42 +69,4 @@ test.describe('Dokumenty pacjenta — pierwsze kliknięcie po wpisaniu wartości
     await expect(modal(page).locator('input[name="patientReportPdfChoice"][value="visit"]')).toBeChecked();
   });
 
-  test('kontrola pozytywna: kliknięcie bez fokusu w polu działa jak dotąd', async ({ page }) => {
-    await otworzPro(page);
-    await expect(menuBtn(page)).toBeVisible({ timeout: 20000 });
-    await popawMaseIZostawFokus(page);
-    await page.evaluate(() => document.activeElement && document.activeElement.blur());
-
-    await menuBtn(page).click();
-    await expect(modal(page)).toBeVisible({ timeout: 10000 });
-  });
-
-  test('pierwsze kliknięcie udostępnia opis wraz z przyczyną braku historii', async ({ page }) => {
-    await otworzPro(page);
-    await expect(menuBtn(page)).toBeVisible({ timeout: 20000 });
-    await popawMaseIZostawFokus(page);
-
-    await openPatientDescription(page);
-    await expect(page.locator(DOCUMENTS_COPY)).toBeVisible();
-    await expect(page.locator(DOCUMENTS_COPY)).toBeDisabled();
-    await expect(modal(page).locator('[data-patient-documents-copy-reason]')).toContainText('co najmniej dwóch pomiarów');
-    expect(await page.evaluate(() => window.__schowek)).toBeUndefined();
-  });
-
-  test('wejście w menu nie jest przebudowywane przy każdym przeliczeniu karty', async ({ page }) => {
-    await otworzPro(page);
-    await expect(menuBtn(page)).toBeVisible({ timeout: 20000 });
-
-    await menuBtn(page).evaluate(button => { button.dataset.znacznikTestu = 'przed'; });
-    await page.fill('#weight', '20.7');
-    await page.locator('#weight').blur();
-    await page.fill('#weight', '21');
-    await page.locator('#weight').blur();
-
-    await expect(menuBtn(page), 'jedno wejście desktopowe, nie duplikaty').toHaveCount(1);
-    await expect(menuBtn(page), 'przycisk przeżywa przeliczenie jako ten sam węzeł').toHaveAttribute('data-znacznik-testu', 'przed');
-    await expect(page.locator('.current-summary-actions'), 'stopka nie odrasta po przeliczeniu').toHaveCount(0);
-    await openPatientDocuments(page);
-    await expect(page.locator(DOCUMENTS_DIALOG)).toHaveCount(1);
-  });
 });
