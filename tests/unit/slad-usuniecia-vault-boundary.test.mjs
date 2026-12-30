@@ -14,8 +14,8 @@ const between = (source, from, to) => source.slice(source.indexOf(from), source.
 describe('P-SLAD-USUNIECIA • warstwa sejfu nad P-BRAMA-DWA-OKNA', () => {
   it('odtwarza poprzedni obraz bajt w bajt', () => {
     const base = restoreDeletionTraceVaultBaseline(vault);
-    expect(digest(vault)).toBe('510b2d0dde4cf3efa34ff207b49dfba5dc97717df5ba11976d0b1095ac33a49f');
-    expect(digest(base)).toBe('1351697ad33d65e9490c370060dc71c04cd2df73fb207fbcd37adb7e028a0a45');
+    expect(digest(vault)).toBe('37eb637f519c9dd1aa36cbefa92dae9d72b0503ad3fc0c61515d9111c958fce2');
+    expect(digest(base)).toBe('0e6d543c4cb173d3f4f26c74eaf91aa751839da3f6cdc3372656ffcea54e14b9');
     expect(base).not.toContain('P-SLAD-USUNIECIA');
     expect(restoreDeletionTraceVaultBaseline(base)).toBe(base);
     expect(applyDeletionTraceVaultDelta(base)).toBe(vault);

@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 // P-GH-PUNKT-DWA-URZADZENIA. The outermost public vault layer, applied after P-SLAD-USUNIECIA.
 // The save gate also asks about treatment points changed or added elsewhere (obesity and bisphosphonates: P-PUNKTY-LECZENIA-DWA-URZADZENIA).
 // Reviewed in the readable fragment.
-const base = '510b2d0dde4cf3efa34ff207b49dfba5dc97717df5ba11976d0b1095ac33a49f';
-const integrated = 'c86f3d52bc410262191efc033bf8e365f5a5eb83ffce07291def01c488dd2d0a';
+const base = '37eb637f519c9dd1aa36cbefa92dae9d72b0503ad3fc0c61515d9111c958fce2';
+const integrated = '4944c270dc731f76b3211d8e277cd49a9186fdf311859f24d943a864b666ad8d';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./gh-punkt-dwa-urzadzenia-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-GH-PUNKT-DWA-URZADZENIA';

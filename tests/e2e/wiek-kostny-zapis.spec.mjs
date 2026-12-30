@@ -270,6 +270,37 @@ test.describe('Wiek kostny pomiaru przy zapisie wizyty (P-WIEK-KOSTNY-ZAPIS)', (
     expect(snapshots.find(s => s.snapshotId === a.snapshotId).payload.advanced.boneAgeContext.current.years).toBe(12.5);
   });
 
+  // P-BRAMA-DWA-OKNA (C3, decyzja właściciela 2026-12-24): wiek kostny poprawiony inaczej w obu kartach.
+  for (const { nr, opis, lata, miesiace, wzrost, masa, dzien, pole } of [
+    { nr: '3b', opis: 'wiersza historii', lata: 13, miesiace: 0, wzrost: 158, masa: 46, dzien: '17.06.2026', pole: async dialog => (await wiersz(dialog, 13, 0)).pole(4) },
+    { nr: '3c', opis: 'pomiaru wizyty A', lata: 13, miesiace: 5, wzrost: 160.4, masa: 47.6, dzien: '18.11.2026', pole: wiekKostnyWizyty },
+  ]) for (const { przycisk, zostaje } of [{ przycisk: 'Przyjmij dane z bazy', zostaje: 12.5 }, { przycisk: 'Zapisz to, co w formularzu', zostaje: 11.5 }]) {
+    test(`${nr}. wiek kostny ${opis} poprawiony w obu kartach: „${przycisk}” zostawia ${zostaje}`, async ({ page, context }) => {
+      const { frame, ids, a } = await wizytaOtwartaZA(page, { wWizycieA: karta => wpiszWiekKostny(karta, pole, 12) });
+      expect(await widoczneWpisy(frame, lata, miesiace)).toEqual([[String(wzrost), String(masa), '12']]);
+      await wiekKostnyWDrugiejKarcie(context, frame, ids.a, a, pole, 12.5);
+      await wpiszWiekKostny(frame, async dialog => (await wiersz(dialog, lata, miesiace)).pole(4), 11.5);
+
+      await fillMeasurement(frame, { height: '161.2', weight: '48.3' });
+      const wynik = await zapiszIZobacz(page, frame, ids.a);
+      const pomiar = kostny => `wiek ${lata} lat${miesiace ? ` ${miesiace} mies.` : ''}, wzrost ${wzrost} cm, masa ${masa} kg, wiek kostny ${kostny} l., dzień pomiaru ${dzien}`;
+      expect(wynik.okno, 'okno pokazuje obie wartości i wynik po każdym przycisku').toBe(['poprawiony w obu miejscach (wzrastanie, tryb zaawansowany)',
+        `W bazie: ${pomiar('12,5')}`, `W formularzu: ${pomiar('11,5')}`, `Po „Przyjmij dane z bazy” zostanie: ${pomiar('12,5')}`,
+        `Po „Zapisz to, co w formularzu” zostanie: ${pomiar('11,5')}`].join('\n'));
+      await sprawdzOknoNaTelefonie(page, frame);
+      await okno(frame).getByRole('button', { name: przycisk, exact: true }).click();
+      await expect(okno(frame)).toHaveCount(0);
+      const b = await zapisanaWersja(frame, ids.a, wynik.visitId), wiek = [[wzrost, masa, zostaje]], widok = [[String(wzrost), String(masa), String(zostaje)]];
+      expect(zapisanePomiary(b.payload, lata * 12 + miesiace)).toEqual(wiek);
+      expect(await widoczneWpisy(frame, lata, miesiace), 'formularz pokazuje wybraną wartość').toEqual(widok);
+      if (nr === '3c') expect(b.payload.advanced.boneAgeContext.last.years, 'ostatni znany wiek kostny idzie za wyborem').toBe(zostaje);
+
+      const po = await drugiZapisBezOkna(page, frame, ids.a, wynik.visitId);
+      expect(zapisanePomiary(po.payload, lata * 12 + miesiace)).toEqual(wiek);
+      expect(await widoczneWpisy(frame, lata, miesiace)).toEqual(widok);
+    });
+  }
+
   test('4. sam wiek kostny dawnego wiersza bez identyfikatora przy „Edytuj wizytę”: zapis się udaje, a kopia w „Spożyciu” dostaje ten sam identyfikator', async ({ page }) => {
     const { frame, ids } = await createFictionalVault(page);
     await openPatientOverview(frame, ids.a);
