@@ -108,7 +108,7 @@ describe('Dorośli', () => {
       expect(pro(x).kcal).toBe(1080);
       expect(pro(x)).toEqual(dotad(true).policz(x));
     }
-    // Konto Free nie ma historii wzrastania od 18 lat.
+    // Konto Free ma u dorosłego historię „Wzrastania”, ale nie ustala z niej kolejności pomiarów.
     const x = trzynasty([57.5, 60], ostatnia(57.5));
     expect(FREE.policz(x).kcal).toBe(1080);
   });
@@ -364,7 +364,7 @@ function losowaHistoria(rnd, { pro, dorosly, wielePomiarow }) {
     }
   }
   const bylo = wszystkie.filter((x) => !x.biezacy), wizyty = bylo.filter((x) => x.rodzaj === 'wizyta');
-  // Free: jedna, ostatnia wizyta z miesiąca, a od 18 lat nic. PRO: wszystko w kolejności dopisywania, punkty GH na końcu; czasem brakuje
+  // Free: jedna, ostatnia wizyta z miesiąca, a od 18 lat historia nie ustala kolejności. PRO: wszystko w kolejności dopisywania, punkty GH na końcu; czasem brakuje
   // jednego pomiaru.
   let znane = pro ? [...bylo.filter((x) => x.rodzaj !== 'gh'), ...bylo.filter((x) => x.rodzaj === 'gh')] : dorosly ? [] : wizyty.filter((x) => !wizyty.some((y) => y.m === x.m && y.nr > x.nr));
   if (pro && rnd() < 0.12) znane = znane.filter((_x, i, a) => i !== Math.floor(a.length / 2));

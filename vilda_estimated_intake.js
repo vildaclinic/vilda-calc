@@ -3,7 +3,9 @@
 // Po odświeżeniu strony i po otwarciu zapisanej wizyty tabela jest pusta albo ma tylko wiersze dopisane później
 // i punkty GH. Pomiary tej wizyty pamięta wtedy moduł zapisu, więc stoją przed nimi.
 function growthHistory(visit){
-  if(m.VildaGrowthMode?.free?.())return m.basicGrowthData?.measurements||[];
+  // P-FREE-DOROSLY-HISTORIA: konto Free zachowuje historię także od 18 lat, ale kolejności pomiarów dorosłego
+  // z niej nie ustala. Reguła działa u niego jak dotąd: tylko w miesiącu bieżącej wizyty.
+  if(m.VildaGrowthMode?.free?.())return visit?.ageMonths>=216?[]:m.basicGrowthData?.measurements||[];
   if(m.advancedGrowthData?.measurements)return m.advancedGrowthData.measurements;
   const table=m.collectAdvancedMeasurements?.(!1)||[];
   const kept=visit?.ageMonths>=216&&m.VildaDataImportExport?.visitGrowthRows?.()||[];

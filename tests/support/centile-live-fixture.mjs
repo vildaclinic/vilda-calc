@@ -254,7 +254,7 @@ export async function createFictionalVault(page, options, patients = {
   return { frame, ids, patients };
 }
 
-export async function loadPatient(frame, patientId, choice = 'new', { clear = false } = {}) {
+export async function loadPatient(frame, patientId, choice = 'new', { clear = false, keepsHeight = false } = {}) {
   // Like the app's own menu (vilda_chrome.js), open the card only after the auth UI has finished
   // starting and the vault is open. Right after a page navigation, a card opened earlier is
   // silently dropped or closed when the start-up completes, and „Wczytaj tego pacjenta” never shows.
@@ -327,7 +327,8 @@ export async function loadPatient(frame, patientId, choice = 'new', { clear = fa
   await frame.waitForFunction(id => sessionStorage.getItem('vildaCurrentPatientId') === id &&
     !window.VildaDobAge.restorePending() && !window.__vildaPersistRestoring && !window.__vildaLustroWpis, patientId);
   if (choice === 'new') {
-    await expect(frame.locator('#height')).toHaveValue('');
+    // On a Free account a new measurement of a person from the age of 19 keeps the last height.
+    if (!keepsHeight) await expect(frame.locator('#height')).toHaveValue('');
     await expect(frame.locator('#weight')).toHaveValue('');
   }
 }

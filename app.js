@@ -797,17 +797,52 @@ function vildaIntakeFormHasChosenVisit(){
     return choice==="restore"||choice==="new"||session.getItem("vildaDobAgeZapisV1")==="1";
   }catch{return false}
 }
+function vildaIntakeFormSavedHere(){
+  try{return window.sessionStorage.getItem("vildaDobAgeZapisV1")==="1"}catch{return false}
+}
+function vildaIntakeFormIsNewMeasurement(){
+  try{return window.sessionStorage.getItem("vildaLoadChoiceV1")==="new"}catch{return false}
+}
+// The typed age in months. A blank age, also with the default zero months, is null.
+function vildaIntakeBasisMonths(basis){
+  const [years,months]=basis?.values||[];
+  return years?.[0]==="number"||months?.[1]>0?12*(Number(years[1])||0)+(Number(months[1])||0):null;
+}
+function vildaIntakeRowMonths(row){
+  return 12*(Number(row.querySelector?.(".intake-ageY")?.value)||0)+(Number(row.querySelector?.(".intake-ageM")?.value)||0);
+}
 function wireAutosyncIntakeWithUserData(){
   vildaRememberIntakeUserResetBasis();
+  // An open card can calculate first and move the observed basis to the new values.
+  // Keep the one from before this event, only to recognize another adult without a card.
+  let beforeEvent=null;
+  const fields=["age","ageMonths","sex","weight","height"];
+  ["input","change"].forEach(type=>window.addEventListener?.(type,event=>{
+    if(fields.includes(event.target?.id))beforeEvent=vildaIntakeUserResetBasis;
+  },true));
   const changed=function(event){
     const current=vildaReadIntakeUserResetBasis();
     const previous=vildaIntakeUserResetBasis;
     const unchanged=vildaSameIntakeUserResetBasis(previous,current);
     // Suppressed restore events still move the observed input basis forward.
     vildaIntakeUserResetBasis=current;
-    if(shouldSuspendIntakeUserReset()||unchanged)return;
+    const before=beforeEvent||previous;
+    beforeEvent=null;
+    if(shouldSuspendIntakeUserReset())return;
+    const free=window.VildaGrowthMode?.free()===true,months=vildaIntakeBasisMonths(current);
+    const wasAdult=vildaIntakeBasisMonths(before)>=216;
+    const recordAge=/^age/.test(event?.target?.id)&&document.getElementById("dobInput")?.dataset?.dobSource==="record";
+    // P-FREE-DOROSLY-HISTORIA: without a card another age or sex can mean another person.
+    // The growth rows of an adult then go together with the intake table. An age counted
+    // from the birth date of a loaded file is still the same person.
+    const anotherAdult=free&&!recordAge&&!!current&&!current.patientId&&!before?.patientId&&(months>=216||wasAdult)&&
+      JSON.stringify(before?.values.slice(0,3))!==JSON.stringify(current.values.slice(0,3));
+    if(anotherAdult)window.vildaReleaseAdultBasicGrowth?.(wasAdult);
+    if(unchanged&&!(anotherAdult&&_getIntakeHistoryRows().some(_intakeRowHasAnyData)))return;
     // A registered consultation keeps its own history while the current row changes.
-    if(current?.patientId&&current.unlocked&&previous){
+    // An adult without a card keeps the rows only while age and sex stay.
+    const unsavedAdult=!anotherAdult&&free&&!!previous&&!!current&&!current.patientId&&months>=216;
+    if(previous&&(current?.patientId&&current.unlocked||unsavedAdult)){
       const visit=window.VildaHomeEncounter?.state(current.patientId);
       const sourceVisit=window.VildaVisitContext?.capture?.(null,{patientId:current.patientId,readOnly:true});
       const sameVisit=!!visit?.visitId&&sourceVisit?.patientId===current.patientId&&sourceVisit.visitId===visit.visitId;
@@ -823,18 +858,22 @@ function wireAutosyncIntakeWithUserData(){
       const measured=!dimensions&&sameVisit&&!restored?.loading&&!window.VildaGrowthMode?.free()&&
         _getIntakeHistoryRows().some(row=>_intakeRowHasAnyData(row)||restored?.createdPairs.some(pair=>pair.intake===row));
       // A Free account has no Gabinet visit. Rows restored from the loaded record
-      // of a child stay with that child when the weight or height of the restored
-      // visit or of a new measurement changes, and when the app then counts the age
-      // again from the birth date of the record. Name, sex and that date are
-      // read-only here. A chooser closed without a choice, an adult, a missing age,
-      // a table without an earlier measurement and a plan changed in the open tab
-      // keep the reset.
-      const [years,months]=current.values;
-      const recordAge=/^age/.test(event?.target?.id)&&document.getElementById("dobInput")?.dataset?.dobSource==="record";
-      const freeRecord=window.VildaGrowthMode?.free()===true&&(dimensions||recordAge)&&restored?.loading===false&&
-        !window.VildaPersistence?.isGrowthSessionBlocked?.()&&vildaIntakeFormHasChosenVisit()&&
-        (years[0]==="number"||months[1]>0)&&12*(years[1]||0)+(months[1]||0)<216&&
-        _getIntakeHistoryRows().some(_intakeRowHasAnyData);
+      // stay with that person when the weight or height of the restored visit or of
+      // a new measurement changes, and when the app then counts the age again from
+      // the birth date of the record. Name, sex and that date are read-only here.
+      // A chooser closed without a choice, a child without an age, a table without
+      // an earlier measurement and a plan changed in the open tab keep the reset.
+      // P-FREE-DOROSLY-HISTORIA: without a birth date an adult gets today's age by
+      // hand in every new measurement. While it is typed the field can be blank or
+      // show one digit, so an earlier measurement from the age of 18 also counts.
+      const [years,monthsField]=current.values;
+      const earlier=free?_getIntakeHistoryRows().filter(_intakeRowHasAnyData):[];
+      const adult=months>=216||earlier.some(row=>vildaIntakeRowMonths(row)>=216);
+      const chosen=unsavedAdult||vildaIntakeFormHasChosenVisit();
+      const restoredRows=restored?.loading===false||adult&&!restored&&(unsavedAdult||vildaIntakeFormSavedHere());
+      const typedAge=adult&&/^age/.test(event?.target?.id)&&vildaIntakeFormIsNewMeasurement();
+      const freeRecord=free&&(dimensions||recordAge||!unsavedAdult&&typedAge)&&restoredRows&&
+        !window.VildaPersistence?.isGrowthSessionBlocked?.()&&chosen&&(months!==null||adult)&&earlier.length>0;
       const keep=dimensions?[0,3]:freeRecord?[2,3]:[0,0];
       if((freeRecord||(dimensions||measured)&&(newVisit||sameCorrection))&&
         vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(...keep)},
@@ -844,7 +883,7 @@ function wireAutosyncIntakeWithUserData(){
         // When an input is cleared mid-edit the current row cannot be
         // refreshed. Never reuse yesterday's values in the next calculation.
         const [,,,weight,height]=current.values;
-        if((years[0]!=="number"&&months[0]!=="number")||weight[0]!=="number"||height[0]!=="number"){
+        if((years[0]!=="number"&&monthsField[0]!=="number")||weight[0]!=="number"||height[0]!=="number"){
           document.querySelector('#intakeMeasurements .measure-row-intake[data-locked="true"]')?.remove();
         }
         const result=document.getElementById("intakeResults");
@@ -858,7 +897,7 @@ function wireAutosyncIntakeWithUserData(){
     }
     resetIntakeCard(event);
   };
-  ["age","ageMonths","sex","weight","height"].forEach(function(id){
+  fields.forEach(function(id){
     const el=document.getElementById(id);
     if(el){el.addEventListener("input",changed);el.addEventListener("change",changed)}
   });
