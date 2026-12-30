@@ -2160,7 +2160,18 @@
       // Oba zdarzenia przychodzą też przy wpisywaniu wieku, więc tylko odświeżają prośbę pokazaną po końcu wpisu.
       d.addEventListener(nazwa, function () { if (ostatniaInformacja && ostatniaInformacja.dawne) prosbaPoprawkiWieku('historia'); });
     });
-    d.addEventListener('vilda:patient-loaded', function () { dataPomiarow = undefined; ocenySprzedZmiany.clear(); skonczPoprawkeWieku(); pokazInformacje(null); });
+    d.addEventListener('vilda:patient-loaded', function (e) {
+      dataPomiarow = undefined;
+      ocenySprzedZmiany.clear();
+      pokazInformacje(null);
+      if (!(e.detail && e.detail.source === 'save')) return skonczPoprawkeWieku();
+      // Zapis tej samej wizyty (także z okna punktu GH) nie kończy poprawki. Zakończona wizyta jej nie wznawia.
+      poprawkaWieku = null;
+      if (w.setTimeout && poprawkaWSesji() !== null) w.setTimeout(function () { wznowPoprawkeWieku(0); }, 0);
+    });
+    d.addEventListener('vilda:home-encounter-changed', function () {
+      if (poprawkaWieku && w.VildaVisitContext?.homeEncounterState?.()?.mode === 'browse') { skonczPoprawkeWieku(); pokazInformacje(null); }
+    });
     d.addEventListener('vilda:user-state-cleared', function () {
       odblokujPoWyczyszczeniuPacjenta();
     });

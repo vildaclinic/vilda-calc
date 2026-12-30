@@ -218,6 +218,11 @@ test('ręczna poprawka wieku: pomiar, punkt GH i oceny pokwitania mają własne 
 
   await poprawWiersz(f, '10');
   await expect(uwaga(f)).toHaveText([TEMPO.trim(), GH, oceny(2)].join(' '));
+  // Zwykły zapis bez kończenia wizyty nie gasi pozostałych próśb.
+  expect(await f.evaluate(async () => (await window.VildaDataImportExport.saveUserDataWithReceipt({ source: 'e2e' })).saved)).toBe(true);
+  await quiet(f, ids.a);
+  await f.waitForTimeout(1500);
+  await expect(uwaga(f)).toHaveText([TEMPO.trim(), GH, oceny(2)].join(' '));
   await usunOcene(f, 'P');
   await expect(uwaga(f)).toHaveText([TEMPO.trim(), GH, oceny(1)].join(' '));
 
@@ -229,6 +234,8 @@ test('ręczna poprawka wieku: pomiar, punkt GH i oceny pokwitania mają własne 
   await expect.poll(() => f.evaluate(() => window.ghTherapyPoints.map(p => p.ageYears * 12 + p.ageMonths))).toEqual([130]);
   await quiet(f, ids.a); // zapis wizyty po oknie punktu zamyka okna szczegółów
   await analysis(f);
+  await expect(uwaga(f)).toHaveText('Zmieniono tylko wiek bieżącego pomiaru. ' + oceny(1));
+  await f.waitForTimeout(1500);
   await expect(uwaga(f)).toHaveText('Zmieniono tylko wiek bieżącego pomiaru. ' + oceny(1));
   await usunOcene(f, 'G');
   await expect(uwaga(f)).toBeHidden();
@@ -247,6 +254,9 @@ test('ręczna poprawka wieku bez dawnych pomiarów: prośba o ocenę pokwitania 
   await readyForPatient(f);
   await expect(uwaga(f)).toHaveText(tekst);
   await zakoncz(f, ids.a);
+  await f.waitForTimeout(1500);
+  await expect(uwaga(f)).toHaveText(''); // zakończona wizyta nie prosi
+  expect(await f.evaluate(() => sessionStorage.getItem('vildaDobPoprawkaWiekuV1'))).toBeNull();
   const [zapis] = await wizyty(f, ids.a);
   expect(zapis.user).toMatchObject({ age: 11, ageMonths: 6 });
   expect(zapis.user.pubertyAssessment.observations.G).toMatchObject({ stage: 2, ageMonths: 120, observedAtISO: '2025-06-20' }); // bez przeliczania
