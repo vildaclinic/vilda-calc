@@ -303,6 +303,15 @@ Utraconych przed aktualizacją danych nie da się wiarygodnie odtworzyć.
 Historia w szczegółach obejmuje rozstrzygnięte konflikty. Pełne wersjonowanie
 każdej korekty jest osobnym zadaniem R-04.
 
+### Pomiary z wcześniejszej wizyty osoby dorosłej (2026-12-23)
+
+Najnowsza wizyta osoby dorosłej (PRO) może dostać pomiary z wcześniejszej wizyty tylko po decyzji lekarza w Karcie.
+Zapis podnosi rewizję tej samej wizyty i nie zmienia jej daty ani czasu zapisu. Źródło (wizyta, zapis, rewizja i skrót
+treści), autor, czas i pełna decyzja zostają w zaszyfrowanym dzienniku najnowszej wizyty
+(`_visitCorrection.growth.originals`), a wcześniejsza wizyta się nie zmienia. Gdy najnowsza albo wcześniejsza wizyta
+zmieniła się od pokazania listy, zapis jest wstrzymany. Równoległa korekta na innym urządzeniu trafia do „Konfliktu
+korekt”. Zasady: P-PRO-HISTORY „Odzyskanie pomiarów z wcześniejszej wizyty” w `docs/clinical/ALGORITHMS.md`.
+
 ### Wznowienie przed pierwszym zapisem (2026-12-16)
 
 Pierwszy zapis nowej wizyty zależy zarówno od zapisu źródłowego, jak i od
