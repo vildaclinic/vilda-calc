@@ -53167,7 +53167,8 @@ Masa ma zawsze jedno miejsce po przecinku. Czasu leczenia i przerw między cykla
 
 **Ograniczenia.** Zmiana w kg łączy pomiary domowe i z gabinetu, bez poprawki na wagę i ubranie; o różnym źródle mówi „pacjent” przy masie i „inne
 źródło” po rozwinięciu. U dziecka sama zmiana masy nie uwzględnia wzrastania, dlatego obok stoi BMI-SDS. BMI-SDS używa siatki pacjenta, a populacji
-(zespół Downa) widok nie podaje: `VildaBmi` bierze ją od pacjenta wczytanego na stronie, tak jak w „Analizie”.
+(zespół Downa) widok nie podaje: `VildaBmi` bierze ją od pacjenta wczytanego na stronie, tak jak w „Analizie”. *(Od P-OTYLOSC-SDS-POPULACJA, niżej:
+populację podaje Karta z rekordu swojego pacjenta.)*
 
 **Wpływ kliniczny.** Lekarz widzi nową liczbę i mniej danych naraz. Zapisane wpisy, wyniki „Przeglądu” i „Analizy”, ocena wg ChPL i listy
 pacjentów się nie zmieniają.
@@ -53175,6 +53176,67 @@ pacjentów się nie zmieniają.
 **Testy.** `tests/unit/otylosc-wpisy-widok.test.mjs` (wiersz i rozwinięcie, przypadki W1–W10, prawdziwe `zmianaKg` i `poprzedniaMasa`),
 `tests/unit/karta-leczenie.test.mjs` (W2 obok „Analizy”), `tests/unit/otylosc-wpisy-roznicowy.test.mjs`. W przeglądarce:
 `tests/e2e/otylosc-wpisy-widok.spec.mjs` (klawiatura, dotyk, „Popraw” i „Usuń”, szerokości 320–1440 px). Testy nie są dowodem poprawności medycznej.
+
+## Leczenie otyłości — BMI-SDS na siatce pacjenta, którego Karta jest otwarta (P-OTYLOSC-SDS-POPULACJA, `vilda_auth_ui.js`, `vilda_cykle_leczenia.js`, `vilda_ds_source.js`, 2026-12-30)
+
+**Status: zaakceptowane klinicznie przez właściciela** — „Akceptuję, scal 1503” (2026-12-30). Zmieniają się wyniki BMI-SDS, ΔBMI-SDS i czasem ocena odpowiedzi na Saxendę, w sytuacjach z punktu
+„Kiedy było źle”. Wzory, tablice LMS, progi, jednostki i dawki pozostają bez zmian.
+
+**Problem.** Sekcja „Leczenie otyłości” w Karcie liczyła BMI-SDS bez podania populacji. `VildaBmi` brał ją wtedy od pacjenta wczytanego na stronie
+(`VildaPopulacjaPacjenta`), a to bywa ktoś inny niż pacjent, którego Karta jest otwarta. Dziecko z zespołem Downa dostawało wynik z siatki ogólnej
+albo dziecko bez rozpoznania wynik z siatki zespołu Downa.
+
+**Reguła.**
+
+1. Populację podaje jedna funkcja, `VildaDsSource.populacjaKarty`, z rekordu pacjenta, którego Karta jest otwarta. Zaznaczony zespół Downa
+   (`clinical.downSyndrome`) albo kod `Q90`, `Q90.0`, `Q90.1`, `Q90.2`, `Q90.9` (`clinical.growthReferenceIcd10`) → siatka DS; brak rozpoznania → populacja ogólna.
+   - Gabinet i `docpro.html` w planie PRO: oba wskazania z wizyty pokazanej w Karcie (P-DS-ICD10), tak jak w trajektorii.
+   - `kalkulator-klirens.html` oraz plan Free: zaznaczenie z kartoteki pacjenta, czyli stąd, skąd reszta tych stron bierze je dla wczytanego pacjenta, a kod
+     Q90 z wizyty (kartoteka go nie zapisuje). Gdy kartoteki nie da się odczytać, zaznaczenie też z wizyty.
+2. Tę samą populację dostają „Wpisy”, „Przegląd”, „Analiza”, wykres ΔBMI-SDS i ocena wg ChPL. Pacjent wczytany na stronie nie ma na nie wpływu.
+3. Bez rekordu albo bez modułu rozpoznań (`vilda_ds_source.js`) BMI-SDS nie ma („—”). Strony bez tego modułu nie mają też tablic BMI, więc nic na
+   nich nie znika.
+4. Przy zespole Downa nie ma siatki zastępczej (P-DS-1, D2). Gdy karta ma choć jeden wynik z siatki DS, pod przełącznikiem stoi w każdym widoku:
+   „BMI-SDS wg siatki dla zespołu Downa (Zemel 2015)”. Na pasku nad zakładkami ΔbmiSDS z tej siatki ma dopisek „(Zemel)”, a pełną nazwę w dymku.
+5. W planie PRO zapisana wizyta zachowuje swoje rozpoznanie (P-DS-ICD10). Rozpoznanie dopisane później zmienia wynik od następnej zapisanej wizyty. Także przy
+   otwartej nowej wizycie sekcja liczy z wizyty, którą pokazuje Karta, tak jak trajektoria, a nie ze szkicu.
+
+**Źródło i populacja.** Siatka DS: Zemel BS, Pipan M, Stallings VA i wsp., „Growth Charts for Children With Down Syndrome in the United States”,
+*Pediatrics* 2015;136(5):e1204–e1211, PMID 26504127, DOI [10.1542/peds.2015-1652](https://doi.org/10.1542/peds.2015-1652); BMI w kg/m², obie płcie, od 24.
+miesiąca życia. Populacja ogólna: siatka z ustawienia pacjenta (OLAF, WHO, Palczewska), jak dotąd. Reguła dotyczy tylko doboru populacji.
+
+**Przypadki (dane fikcyjne).** Dziewczynka, Saxenda 3,0 mg, siatka OLAF; Włączenie w wieku 13 l. 0 mies.: 72 kg, 151 cm; kontrola 13 l. 5 mies., 153 cm.
+
+| Nr | Pacjentka Karty | Wczytana na stronie | Masa na kontroli | Przed zmianą | Po zmianie |
+|---|---|---|---|---|---|
+| SP1 | Q90.9 | bez rozpoznania albo nikt | 71 kg | +2,45 → +2,31, Δ −0,14 | +1,52 → +1,29, Δ −0,23 |
+| SP2 | bez rozpoznania | zespół Downa | 71 kg | +1,52 → +1,29, Δ −0,23 | +2,45 → +2,31, Δ −0,14 |
+| SP3 | zespół Downa zaznaczony w wizycie | bez rozpoznania | 71 kg | +2,45 → +2,31 | +1,52 → +1,29 |
+| SP4 | ta sama co wczytana | z zespołem Downa albo bez | 71 kg | dobrze | bez zmian |
+| SP5 | Q90.9 | bez rozpoznania | 75 kg (BMI +1,5%) | „wg ChPL odstawić i ponownie ocenić” | „Próg BMI (%) nieosiągnięty, ale bmiSDS spada — ocena kliniczna” |
+| SP6 | bez rozpoznania | zespół Downa | 75 kg (BMI +1,5%) | „ocena kliniczna” | „wg ChPL odstawić i ponownie ocenić” |
+| SP7 | dowolna, bez modułu rozpoznań | — | 71 kg | z siatki pacjenta strony | „—”, masa i BMI bez zmian |
+| SP8 | zespół Downa tylko w kartotece; Klirens albo plan Free | ta sama | 71 kg | +1,52 → +1,29, Δ −0,23 | bez zmian |
+| SP9 | jak SP8 | bez rozpoznania albo nikt | 71 kg | +2,45 → +2,31, Δ −0,14 | +1,52 → +1,29, Δ −0,23 |
+| SP10 | zespół Downa tylko w kartotece; Gabinet albo DocPro, plan PRO | ta sama | 71 kg | +2,45 → +2,31, Δ −0,14 | bez zmian do następnej wizyty |
+
+**Kiedy było źle.** Karta otwarta z globalnego „Szukaj” przy innym wczytanym pacjencie; Karta innego pacjenta w `docpro.html` i `kalkulator-klirens.html`;
+tam także wtedy, gdy nikt nie był wczytany, oraz w planie Free; w Klirensie również Karta wczytanej pacjentki z samym kodem Q90. Zwykłe otwarcie
+Karty w Gabinecie przełącza wczytanego pacjenta, więc liczby były poprawne.
+
+**Wpływ kliniczny.** Zły wybór siatki przesuwał BMI-SDS o około 1. Ocena wg ChPL zmienia się tylko przy Saxendzie 6–17 lat, bo tylko tam liczy się ΔBMI-SDS
+(SP5, SP6). Masa, BMI i ich procenty, okna oceny oraz zapisane dane się nie zmieniają.
+
+**Ograniczenia.** Sekcja nie liczy BMI-SDS od 18. urodzin także przy zespole Downa, choć siatka Zemel sięga 20 lat. W planie PRO pacjent bez
+żadnej zapisanej wizyty i zespół Downa zaznaczony w kartotece po ostatniej wizycie liczą się jak dotąd na siatce ogólnej (SP10). Ten sam pacjent ma wtedy w
+Klirensie siatkę DS (SP8); ta różnica między stronami jest starsza niż ta zmiana i dotyczy też „Statusu”. Na telefonie do około 390 px szerokości
+dopisek „(Zemel)” sprawia, że ΔbmiSDS nie mieści się na pasku i pasek go pomija; wartość jest wtedy tylko w „Leczeniu”. Poza sekcją populację pacjenta strony biorą nadal: „Status”, leczenie
+hormonem wzrostu, siatki centylowe, panel porównania i „Skopiuj podsumowanie”, więc w sytuacjach z „Kiedy było źle” reszta Karty może pokazać inną siatkę
+niż sekcja. Monitor DocPro bez zmian: liczy dla pacjenta wczytanego.
+
+**Testy.** `tests/unit/otylosc-sds-populacja.test.mjs` (SP1–SP10 na produkcyjnych funkcjach Karty i prawdziwych tablicach),
+`tests/unit/ds-source-readiness.test.mjs` (reguła wyboru), w przeglądarce `tests/e2e/otylosc-sds-populacja.spec.mjs` (dwie pacjentki, oba kierunki, DocPro;
+zaznaczenie tylko w kartotece: DocPro i Klirens, PRO i Free). Testy nie są dowodem poprawności medycznej.
 
 ## Leczenie otyłości — listy pacjentów z dziennika leczenia i żółta linia (P-OTYLOSC-LISTY, `vilda_cykle_leczenia.js`, `vilda_home_encounter.js`, `vilda_otylosc_karta_ui.js`, `vilda_auth_ui.js`, 2026-12-28)
 
@@ -64356,6 +64418,135 @@ i `tests/e2e/gabinet-pomiary-z-wczesniejszej-wizyty.spec.mjs` (okno na komputerz
 poprawka i usunięcie odzyskanego pomiaru, odmowa zapisu i blokada sejfu). Status: właściciel przyjął okno,
 brzmienia i zasady 2026-12-23 („Przyjmuję A i B”)
 a powrót dodanych pomiarów na listę, gdy brakuje ich w następnej wizycie, 2026-12-29.
+
+### P-WYLOGUJ-PYTANIE • „Wyloguj się” pyta o niezapisane zmiany (2026-12-23)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, normy, treść wizyty i zapis do sejfu
+bez zmian.
+
+**Objaw.** Lekarz zmieniał masę z 29,5 na 31,5 kg i wybierał „Wyloguj się”.
+Aplikacja wylogowywała bez pytania, choć przy nazwisku widać było „Niezapisane
+zmiany”. Po ponownym zalogowaniu w kartotece było 29,5 kg. Tak samo działało to
+w Gabinecie, na Starcie, w DocPro, na koncie Free i u nowego pacjenta bez karty.
+
+**Decyzja właściciela (23.12.2026).** „Wyloguj się” pyta o niezapisane zmiany.
+Automatyczna blokada po bezczynności działa bez pytania. W razie wątpliwości
+lepiej ostrzec niż zgubić wpis. Wygląd i tekst okna właściciel przyjął tego samego
+dnia na podstawie obrazów z komputera i telefonu.
+
+**Kiedy pyta.** Tylko po kliknięciu „Wyloguj się” w tej karcie przeglądarki,
+także w trybach „Komputer w pracy” i „Zaloguj jednorazowo”. Nie pyta blokada po
+bezczynności, usunięcie konta, zmiana hasła lub odebranie dostępu na innym
+urządzeniu ani wylogowanie w innej karcie przeglądarki. Te drogi wywołują sejf
+bezpośrednio.
+
+| Stan | Co widzi lekarz |
+|---|---|
+| Brak zmian | Wylogowanie od razu, bez okna |
+| Niezapisane zmiany | „Zapisz i wyloguj się”, „Odrzuć zmiany i wyloguj się”, „Wróć” |
+| Nowy pacjent bez karty | „Zapisz nowego i wyloguj się”, „Odrzuć dane i wyloguj się”, „Wróć” |
+| Tylko inna praca: obliczenie Klirensu, wyniki w Jednostkach lab., otwarte okno edycji | Okno wymienia tę pracę: „Wyloguj się bez zapisu”, „Wróć” |
+| Trwa zapis lub wczytywanie, także zwykłe „Zapisz” wybrane tuż przed „Wyloguj się” | Do 0,6 s czekania, potem ostrzeżenie. Po potwierdzeniu zapisu wylogowanie następuje samo |
+| Strona otwartego pacjenta dopiero się wczytuje po odświeżeniu | Tak samo: krótkie czekanie, potem ostrzeżenie. Gdy w odtworzonym formularzu nie ma zmian, wylogowanie następuje samo, a gdy są, okno proponuje zapis |
+| W formularzu są dane z innego planu lub sprzed zalogowania (P-PRO-HISTORY) | „Odrzucić te dane i wylogować się?”: „Odrzuć dane i wyloguj się”, „Anuluj” |
+| W karcie przeglądarki czeka szkic z innego planu lub sprzed zalogowania, zachowany przyciskiem „Zostaw” albo jeszcze bez odpowiedzi (P-PRO-HISTORY) | „Odrzucić szkic i wylogować się?”: „Odrzuć szkic i wyloguj się”, „Anuluj” |
+
+**Zasady.**
+
+- Okno i zapis są te same, co przy zmianie pacjenta (`VildaUnsavedGuard`).
+- „Zapisz i wyloguj się” wylogowuje dopiero po potwierdzeniu zapisu. Po odmowie,
+  błędzie lub braku odpowiedzi lekarz zostaje w karcie z komunikatem i nadal może
+  wybrać wylogowanie bez zapisu.
+- „Wróć” i Escape niczego nie zmieniają. Fokus wraca na „Wyloguj się”.
+- Podwójne kliknięcie „Wyloguj się” zostawia okno na ekranie: przez pierwsze
+  0,7 s kliknięcie w tło nie jest odpowiedzią. Później znaczy „Wróć”.
+- W powłoce okno otwiera się w głównym dokumencie, nie w ramce panelu, więc widać
+  je także z Terminarza lub Klirensu, a na telefonie zakrywa dolne menu.
+  Formularz w innym panelu zapisuje to samo polecenie, co „Zapisz zmiany” w menu.
+  Gdy z danego panelu nie da się zapisać, okno odsyła do formularza.
+- Gdy panel nie odpowiada, o pytaniu decyduje znacznik niezapisanych zmian tej
+  karty. Wylogować można się zawsze.
+- W „Komputer w pracy” i „Zaloguj jednorazowo” zapis istnieje tylko w sesji, więc
+  okno czeka, aż dane trafią do chmury. Dotyczy to zapisu z okna i zwykłego zapisu,
+  który kończy się już po wybraniu „Wyloguj się”. Bez internetu okno mówi,
+  że wylogowanie usunie dane. Po „Wróć” kolejne „Wyloguj się” znowu wysyła je
+  i pyta, dopóki nie dotrą do chmury.
+- Otwarte okno edycji liczy się od pierwszej zmiany: wpisanego lub skasowanego
+  tekstu, wyboru z listy, daty, godziny albo pola wyboru. Okno, w którym lekarz
+  niczego nie dotknął, nie jest pracą, także gdy aplikacja sama wypełniła jego
+  pola (np. „Zalecenia dietetyczne”, „Dodaj termin”, zapisana notatka). Przy
+  pierwszym kliknięciu, klawiszu lub wpisie w oknie strona zapamiętuje stan pól
+  i porównuje z nim późniejsze zmiany. Przywrócona wartość nie jest zmianą.
+  W Karcie i na wykresach listy tylko przełączają widok, więc liczy się tam sam
+  tekst.
+- Okno, które przy zamykaniu samo pyta o niezapisane zmiany, stosuje przy
+  wylogowaniu ten sam warunek. Tak działają: narzędzia Gabinetu (ciśnienie,
+  oddechy, obwody, posiłki, „Pomiary” w Spożyciu i pozostałe), „Zalecenia
+  dietetyczne”, „Zaawansowane obliczenia wzrostowe” (także usunięty wiersz
+  pomiaru), „Siatki centylowe”, dane okołoporodowe i pokwitaniowe, punkty GH,
+  rozpoznania i terapie w „Leczeniu” oraz „Moje szablony” w każdym kroku
+  kreatora.
+- Własny warunek mają też: epikryza (wpis z dowolnego kroku), kreator pakietu
+  badań, edytor adnotacji siatek i nazwa grupy pacjentów. W DocPro liczy się
+  wpisany, ale niedodany punkt leczenia GH, otyłości lub bisfosfonianem.
+- Korekta pomiaru w historii Karty i wpis w dzienniku leczenia otyłości
+  zamykają się bez pytania, ale przy wylogowaniu zmiana w nich pyta.
+- Gdy stanu jednego okna nie da się odczytać, liczy się ono jak zmienione,
+  a pozostałe okna sprawdza się normalnie.
+- O dane z innego planu pada jedno pytanie w jednym z dwóch brzmień. „Odrzucić te
+  dane…” dotyczy danych widocznych w formularzu, „Odrzucić szkic…” szkicu, którego
+  otwarta strona nie pokazuje. Oba pozwalają tylko odrzucić dane albo wrócić
+  przyciskiem „Anuluj”.
+- Po odświeżeniu strony na formularz czeka się tylko przy otwartym pacjencie
+  i widocznym formularzu, także w panelu Klirensu. Pusty formularz nie jest
+  odpowiedzią, dopóki panel otwiera konto i odtwarza pracę. Gdy odtwarzanie się
+  nie kończy, „Wyloguj się mimo to” działa.
+- Granica: wpis na Starcie, od razu odświeżenie strony i zaraz potem przejście do
+  panelu bez formularza pacjenta (np. Terminarza), zanim Start się wczyta.
+  „Wyloguj się” może wtedy nie zapytać, bo nie ma jeszcze formularza, z którym
+  można porównać wpis.
+- Poza tymi oknami zmiana zrobiona samym przyciskiem, bez pola, nie jest
+  wykrywana. Wartości wpisane tylko do kalkulatora, który nie należy do karty
+  pacjenta (np. dawkowanie antybiotyku), nie są niezapisaną zmianą.
+- Szybka ścieżka w trakcie zapisu albo z niepotwierdzonym zapisem rozpoznania ma
+  okno „Nie można jeszcze potwierdzić zapisu”, bo karta pacjenta już powstaje.
+- „Usuń”, „Cofnij” i „Przywróć” wpisu leczenia otyłości zapisują się bez okna.
+  „Wyloguj się” czeka na wynik tego zapisu, także gdy Karta jest w innym panelu
+  albo dotyczy innego pacjenta niż formularz. Po udanym zapisie wylogowanie
+  następuje samo, a po nieudanym lekarz zostaje i widzi błąd w Karcie.
+- „Zapisz i wyloguj się”, gdy rekord zmieniono w drugim oknie lub na innym
+  urządzeniu: okno wylogowania ustępuje i widać pytanie formularza „Ktoś inny
+  zmienił ten rekord…”. „Anuluj zapis” wraca do okna wylogowania bez zapisu,
+  a po wyborze wersji zapis się kończy i następuje wylogowanie.
+- Okno wylogowania nie powtarza zdania „Dodany wpis leczenia otyłości zostanie.”,
+  bo w trybach trzymających dane tylko w sesji mogłoby być nieprawdziwe.
+- Blokada sejfu zamyka otwarte pytanie bez wyboru. Pytanie niczego nie zapisuje
+  w pamięci przeglądarki, a wylogowanie czyści stan karty jak dotąd.
+- Karta przeglądarki ma własną sesję. Wylogowanie w jednej nie zamyka drugiej ani
+  nie usuwa jej niezapisanych zmian, więc okno o nich nie mówi.
+
+**Pliki.** `vilda_unsaved_guard.js` (`signOut`), `vilda_shell.js`
+(`getSignOutSource`), `vilda_chrome.js` (`Cm_signOut`, a `Cm_touchEditor`
+zapamiętuje stan pól okna edycji). Funkcję `vildaUnsaved` podają na swoim
+elemencie: `vilda_home_tools.js`, `vilda_home_diet.js`, `vilda_home_growth.js`,
+`vilda_home_growth_charts.js`, `vilda_home_perinatal.js`, `vilda_home_workspace.js`,
+`vilda_patient_treatment_ui.js`, `vilda_gh_punkty_karta.js`, `vilda_auth_ui.js`,
+`vilda_care_templates.js`, `vilda_publication_creator.js`, `vilda_patients_list.js`,
+`vilda_epicrisis_ui.js`, `vilda_lab_packages.js`, `gh_therapy_monitor.js`,
+`obesity_therapy_monitor.js` i `bisphos_therapy_monitor.js`. Trwający zapis wpisu
+podaje `vilda_otylosc_karta_ui.js` (`trwajacyZapis`), a o tym, czy widać pytanie
+formularza, decyduje `saveQuestionHidden` w `vilda_data_import_export.js`. Strony bez strażnika
+wczytują go przy kliknięciu; gdy się nie wczyta w 4 s (np. bez internetu), o niezapisane albo niepewne dane pyta samo
+okno przeglądarki.
+
+**Testy.** `tests/unit/wyloguj-pytanie.test.mjs`,
+`tests/e2e/wyloguj-pytanie.spec.mjs`, `tests/e2e/wyloguj-pytanie-okna.spec.mjs`
+(okna edycji: po zmianie i otwarte bez zmian, zapis wpisu leczenia otyłości, zmiana
+z drugiego okna), `tests/unit/native-save-owned-carry.test.mjs` i, dla telefonu,
+`tests/e2e/wyloguj-pytanie-mobile.spec.mjs`. Przypadek: fikcyjna Lena, zapisana masa
+29,5 kg, wpisana 31,5 kg. Zapis daje w kartotece 31,5 kg, odrzucenie i blokada po
+bezczynności 29,5 kg. W „Komputer w pracy” 31,5 kg jest po ponownym zalogowaniu
+w danych pobranych z chmury.
 
 ### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
 

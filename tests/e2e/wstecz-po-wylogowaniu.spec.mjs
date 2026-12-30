@@ -9,6 +9,7 @@
 import { expect, test } from '@playwright/test';
 import konfiguracja from '../../playwright.config.mjs';
 import { createFictionalVault, fictionalPatient, FICTIONAL_VAULT_PASSWORD, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { signOutDiscarding } from '../support/wylogowanie.mjs';
 
 test.use({ channel: 'chromium', serviceWorkers: 'block', reducedMotion: 'reduce',
   launchOptions: { ...(konfiguracja.use?.launchOptions || {}), ignoreDefaultArgs: ['--disable-back-forward-cache'] } });
@@ -68,8 +69,10 @@ async function przejdz(page, adres) {
 // Ekran logowania pokazuje się dopiero po ponownym wczytaniu strony; w CI trwało to ponad 4 s.
 const pytanieOKonto = page => expect(page.getByText('Wybierz profil')).toBeVisible({ timeout: 20_000 });
 // „Wyloguj się” z menu strony; koniec sesji karty i ekran logowania.
-async function wyloguj(page) {
-  await page.locator('aside.sidebar-v2 .sidebar-inner [data-menu-logout]').click();
+async function wyloguj(page, { szkic = false } = {}) {
+  // Niezapisany szkic tej karty: „Wyloguj się” pyta (P-WYLOGUJ-PYTANIE), a lekarz go odrzuca.
+  if (szkic) await signOutDiscarding(page);
+  else await page.locator('aside.sidebar-v2 .sidebar-inner [data-menu-logout]').click();
   await page.waitForFunction(klucz => sessionStorage.getItem(klucz) === null, SESJA);
   await pytanieOKonto(page);
 }
@@ -168,7 +171,7 @@ test('Cała aplikacja: po wylogowaniu na innej stronie „Wstecz” wraca do Sta
   const przed = await dokument(page);
   await przejdz(page, '/instrukcja.html');
   expect(pytania.get(page)).toEqual(['beforeunload']);
-  await wyloguj(page);
+  await wyloguj(page, { szkic: true });
   pytania.get(page).length = 0;
   await wstecz(page, '/app.html', przed);
   await page.waitForFunction(() => document.readyState === 'complete' && window.VildaAuthUI?.isBootReady());

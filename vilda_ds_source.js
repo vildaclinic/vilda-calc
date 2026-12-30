@@ -95,6 +95,25 @@
     return zRekordu(payload) || !!diagnosisCode(payload);
   }
 
+  // Dane kartoteki z rekordu sejfu, gdy strona nie czyta wizyty wczytanego pacjenta; null, gdy kartoteka jest nieczytelna.
+  // The standalone clearance calculator has no perinatal reader.
+  function daneKartoteki(rec) {
+    var source = w.VildaPerinatalSource;
+    if (source?.patientCardData) return source.patientCardData(rec);
+    var profile = w.__VILDA_HOME_GABINET_PREVIEW__ === true && rec?.profile;
+    if (profile) return ['ready', 'legacy'].includes(profile.status) ? profile.data : null;
+    return rec?.snapshots?.[0]?.payload;
+  }
+
+  /* P-OTYLOSC-SDS-POPULACJA: populacja pacjenta, którego Karta jest otwarta — z jego rekordu, nie z pacjenta strony.
+   * Tryb wizyty (Gabinet PRO) — pokazana wizyta (P-DS-ICD10). Poza nim zaznaczenie zespołu Downa bierzemy z kartoteki,
+   * tak jak wczytaj() dla pacjenta strony, a kod Q90 z wizyty, bo kartoteka go nie zapisuje. Nieczytelna kartoteka — wizyta. */
+  function populacjaKarty(rec, wizyta) {
+    var kartoteka = visitSource() ? null : daneKartoteki(rec);
+    return populacjaZFlagi(kartoteka && typeof kartoteka === 'object'
+      ? zRekordu(kartoteka) || !!diagnosisCode(wizyta) : usesZemel(wizyta));
+  }
+
   /* Pierwszeństwo źródeł. `maRekord` mówi, czy w ogóle jest wczytany pacjent; bez rekordu
    * nie ma rozpoznania, a stan interfejsu nigdy go nie zastępuje (P-DS-4).
    */
@@ -279,11 +298,8 @@
         var wybrany = wybranyPacjent();
         if (visitSource() || generacja !== generacjaOdczytu || podlaczonySejf !== V || !V.isUnlocked()
           || wybrany && wybrany !== patientId) return;
-        // The standalone clearance calculator has no perinatal reader.
         var profile = w.__VILDA_HOME_GABINET_PREVIEW__ === true && rec?.profile;
-        var source = w.VildaPerinatalSource;
-        var payload = source?.patientCardData ? source.patientCardData(rec)
-          : profile ? (['ready', 'legacy'].includes(profile.status) ? profile.data : null) : rec?.snapshots?.[0]?.payload;
+        var payload = daneKartoteki(rec);
         if (!payload || typeof payload !== 'object' || rec.patientId && rec.patientId !== patientId) {
           if (profile) {
             zapamietaj(null);
@@ -390,6 +406,7 @@
     readDiagnosisCode: readDiagnosisCode,
     diagnosisCode: diagnosisCode,
     usesZemel: usesZemel,
+    populacjaKarty: populacjaKarty,
     applyDiagnosisToVisit: applyDiagnosisToVisit,
     carryVisitReference: carryVisitReference,
     draftChanged: draftChanged,

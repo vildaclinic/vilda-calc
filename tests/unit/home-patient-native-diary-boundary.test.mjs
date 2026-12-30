@@ -63,6 +63,7 @@ function nativePanelArguments(requested = false, withTreatment = true) {
     sa: node('native Notes panel'), ca: node('native timeline panel'), GdLabHost: node('native lab panel'),
     CarePatientHost: node('native care panel'), HomeFormNotice: node('native home form notice'), Li: null,
     zo: node('native return action'),
+    l: { patientId: 'fictional-diary-patient', snapshots: [] }, // P-OTYLOSC-SDS-POPULACJA: rekord sejfu dla populacji BMI-SDS
     HomeInline: null, c: null, // P-OTYLOSC-DO-KARTY, etap 4: rodzaj Karty i pokazana wizyta dla żółtej linii karty otyłości
     HomePatientRequested: requested, HomePatientIsCurrent: nativeCurrent, HomePatientDialog: nativeDialog,
     VisitHistoryButton: node('native visit history action'), So: node('native versions action'), Co: null,
@@ -130,6 +131,7 @@ describe('home patient B1: native obesity diary presentation boundary', () => {
     expect(scope.actorLifetimeVersion).toBe(1);
     expect(scope.isCurrent).toBe(home.nativeCurrent);
     expect(scope.onDialog).toBe(home.nativeDialog);
+    expect(home.diaryArguments[11].kartoteka).toBe(home.context.l);
   });
 
   it.each([undefined, null, 0, 1, 2, '1'])('accepts a current presentation only with the exact supported actor capability: %s', version => {
