@@ -27662,7 +27662,12 @@ W przykładzie 9 plan diety nadal ocenia masę z formularza (38 kg).
   odświeżeniu strony i w zapisie to 2007 kcal/d bez ostrzeżenia.
 - Za ostatnią może uchodzić starsza wizyta: w koncie Free po okresie PRO, bo jego „Wzrastanie” nie zna wizyt z PRO,
   i u dorosłego, gdy na poprzedniej wizycie nie wpisano masy ani wzrostu.
-- Dorosły w koncie Free nie ma historii „Wzrastania”, więc reguła działa tylko w miesiącu bieżącej wizyty.
+- Dorosły w koncie Free: reguła nie korzysta z historii „Wzrastania”, więc działa tylko w miesiącu bieżącej wizyty.
+  Tak zostaje także po P-FREE-DOROSLY-HISTORIA, od której ta historia u dorosłego nie znika, również gdy pole wieku
+  jest puste albo niedopisane, a w historii jest pomiar od 18 lat.
+  Skutek uboczny przy pustym wieku po odświeżeniu strony (dorosła osoba bez daty urodzenia, dwa pomiary z jednego
+  miesiąca): przykład fikcyjny 2024 → 1757 kcal/d. Przy sprzecznych danych (wiek poniżej 18 lat, a w historii pomiar
+  od 18 lat) reguła też nie korzysta z tej historii.
 - Dorosły w PRO, wizyty zapisane przed P-SPOZYCIE-DOROSLY: kolejność we wcześniejszym miesiącu jest nieznana po
   ponownym otwarciu wizyty i w drugiej wizycie w następnym miesiącu. Wynik jest wtedy jak przed zmianą. W przykładzie 13
   jest to 1080 zamiast 2007 kcal/d, a w drugiej wizycie w 42;7 (57,1 kg) 1028 zamiast 1955 kcal/d, w obu z fałszywym
@@ -64471,9 +64476,9 @@ i treść nowego raportu.
     a jego tabela powstaje z jego zapisu. „Wyczyść”, blokada sejfu i inne konto
     zostawiają pustą tabelę.
   - Jak dotąd tabelę opróżnia okno wyboru zamknięte bez decyzji, wiek wpisany ręcznie
-    (bez daty urodzenia w kartotece, także w „Nowym pomiarze”), brak wieku, zmiana płci
-    i osoba dorosła, także gdy 18 lat kończy przy tym przeliczeniu. Gość, osoba jeszcze
-    niezapisana i PRO działają bez zmian. Free nie dostaje nowego dostępu do historii
+    (bez daty urodzenia w kartotece, także w „Nowym pomiarze”), brak wieku i zmiana płci.
+    Dorosłych opisuje następne uzupełnienie. Gość, osoba jeszcze niezapisana poniżej
+    18 lat i PRO działają bez zmian. Free nie dostaje nowego dostępu do historii
     „Wzrastania” PRO. Tak samo działa wpis w pierwszym ułamku sekundy po wyborze
     „Nowy pomiar”, zanim skończy się odtwarzanie: tabela i wynik są puste.
   - Poprawka daty urodzenia w Karcie pacjenta też zostawia pomiary, z zapisanym przy
@@ -64503,6 +64508,54 @@ i treść nowego raportu.
     druga tabela niżej.
   - Testy: `tests/unit/intake-input-replay.test.mjs`,
     `tests/e2e/free-spozycie-po-zmianie-masy.spec.mjs`.
+- Uzupełnienie P-FREE-DOROSLY-HISTORIA (30.12.2026, etap 1 projektu „Szacowane spożycie
+  energii” tylko do odczytu, przyjętego przez właściciela 30.12.2026). Konto Free, osoba
+  od 18 lat. Wcześniejsze pomiary zostają w „Szacowanym spożyciu energii” i w historii
+  „Wzrastania”, także w zapisie wizyty i po odświeżeniu strony. Dotąd nowa wizyta
+  zapisywała się bez historii „Wzrastania”, a po zmianie masy, wzrostu lub wieku często
+  także bez wcześniejszych pomiarów spożycia.
+  - Pacjent wczytany z kartoteki: pomiary zostają po zmianie masy, wzrostu i wieku
+    liczonego z daty urodzenia, także gdy kończy wtedy 18 lat, oraz po wpisaniu wieku
+    ręcznie w „Nowym pomiarze”, gdy w kartotece nie ma daty urodzenia.
+  - Osoba bez karty: poprawka masy albo wzrostu zostawia pomiary, a także wpisanie „0”
+    w puste pole miesięcy, bo wiek się nie zmienia. Zmiana wieku (także samych miesięcy)
+    lub płci usuwa je z obu miejsc, także przy rozwiniętej karcie spożycia, bo może to
+    być inna osoba. Pomiary dziecka wpisane we „Wzrastaniu” przestają się wtedy liczyć, także po zapisaniu dorosłego i kolejnej poprawce jego
+    wieku, a wracają po poprawieniu wieku na wiek dziecka. „Wyczyść” i otwarcie innego
+    pacjenta usuwają pomiary jak dotąd.
+  - Jak dotąd tabelę spożycia opróżnia okno wyboru zamknięte bez decyzji i ręczna zmiana
+    wieku po „Odtwórz zapis” bez daty urodzenia. Tak samo jest, gdy przy ręcznym wpisywaniu
+    wieku 18 lat kończy osoba, której wszystkie pomiary są sprzed 18. urodzin.
+  - Karta „Wzrastanie” jest od 18 lat nadal ukryta i niczego nie liczy. Zapisane wcześniej
+    wizyty się nie zmieniają. Osoba poniżej 18 lat i PRO działają bez zmian.
+  - Wzory, progi i zasady ostrzeżeń się nie zmieniają. Bez wcześniejszego pomiaru karta
+    nie miała wyniku. Teraz pokazuje kcal na dobę i może pokazać ostrzeżenie z korektą
+    zapotrzebowania × 0,85. Dotąd zależało to od tego, czy karta spożycia była rozwinięta
+    i jak wpisano liczby: rozwinięta karta zwykle zachowywała pomiary i dawała te same
+    wyniki, co teraz.
+  - Wynik liczy się od ostatniego wcześniejszego pomiaru, także z dzieciństwa (trzeci
+    przykład niżej). Tak samo działa rozwinięta karta i PRO.
+  - Po przejściu na PRO dorosły z historią „Wzrastania” z konta Free dostaje przed zapisem
+    „Sprawdź pomiary”, tak jak dziecko. Pomiary nie przechodzą same między PRO i Free.
+  - Testy: `tests/unit/intake-input-replay.test.mjs`,
+    `tests/unit/basic-history-accepted-hydration.test.mjs`,
+    `tests/unit/spozycie-dwa-pomiary-w-miesiacu.test.mjs`,
+    `tests/e2e/free-historia-doroslego.spec.mjs`.
+
+Przykłady fikcyjne dla P-FREE-DOROSLY-HISTORIA, policzone kodem aplikacji. Kobieta, 40 lat
+i 6 miesięcy, PAL 1,6, karta spożycia zwinięta przed wpisaniem pomiaru:
+
+| Wcześniejsze pomiary i sposób wpisania | Dziś | Dotąd | Teraz |
+| --- | --- | --- | --- |
+| 165 cm: 60 (38;0), 62 (39;0), zapis 64 kg (40;0), „Odtwórz zapis” | 66 kg | brak wyniku | 2201 kcal/d |
+| to samo, „Nowy pomiar” | 66 kg | brak wyniku | 2242 kcal/d |
+| 141 cm, 33 kg (10;0), zapis 165 cm, 64 kg (40;0), „Odtwórz zapis” | 66 kg | brak wyniku | 2016 kcal/d |
+| 165 cm: 66 (38;0), 65 (39;0), 63 kg (40;0), „Nowy pomiar” | 58 kg | brak wyniku | 1888 kcal/d |
+| 170 cm: 70 (38;0), 70 kg (40;0), „Nowy pomiar”, wiek wpisany ręcznie | 58 kg | brak wyniku | 1351 kcal/d |
+
+W ostatnim przykładzie pojawia się też ostrzeżenie: „Szybki spadek masy: 0,7%/tydz. lub
+2,9%/mies.” i korekta zapotrzebowania z 2106 na 1790 kcal na dobę. W pozostałych
+ostrzeżenia nie ma.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,

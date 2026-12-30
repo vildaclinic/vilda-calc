@@ -108,9 +108,21 @@ describe('Dorośli', () => {
       expect(pro(x).kcal).toBe(1080);
       expect(pro(x)).toEqual(dotad(true).policz(x));
     }
-    // Konto Free nie ma historii wzrastania od 18 lat.
+    // Konto Free ma u dorosłego historię „Wzrastania”, ale nie ustala z niej kolejności pomiarów.
     const x = trzynasty([57.5, 60], ostatnia(57.5));
     expect(FREE.policz(x).kcal).toBe(1080);
+  });
+
+  // P-FREE-DOROSLY-HISTORIA: przy pustym wieku (0 mies.) i po pierwszej cyfrze („4” z „41”) o dorosłym świadczy sama historia.
+  it('Free: wiek pusty albo niedopisany nie zmienia wyniku przez historię „Wzrastania”', () => {
+    for (const [masy40, kcal] of [[[57.5, 63], 1757], [[63, 57.5], 2024]]) for (const m of [0, 48, 492]) {
+      const historia = [kob(474, 66), ...masy40.map((w) => kob(480, w))];
+      const x = { teraz: kob(m, m === 492 ? 63 : null), historia };
+      const wzrastanie = [kob(474, 66, { uid: 'm-visit-1' }), kob(480, masy40[1] === 63 ? 57.5 : 63, { uid: 'm-visit-2' })];
+      const bez = FREE.policz(x);
+      expect(FREE.policz({ ...x, wzrastanie }), `${masy40} ${m}`).toEqual(bez);
+      if (!m) expect(bez.kcal).toBe(kcal);
+    }
   });
 
   it('historia zna z wcześniejszego miesiąca jedną wizytę, ale nie jest to ostatnia wizyta: kolejność nieznana, wynik jak dotąd', () => {
@@ -364,7 +376,7 @@ function losowaHistoria(rnd, { pro, dorosly, wielePomiarow }) {
     }
   }
   const bylo = wszystkie.filter((x) => !x.biezacy), wizyty = bylo.filter((x) => x.rodzaj === 'wizyta');
-  // Free: jedna, ostatnia wizyta z miesiąca, a od 18 lat nic. PRO: wszystko w kolejności dopisywania, punkty GH na końcu; czasem brakuje
+  // Free: jedna, ostatnia wizyta z miesiąca, a od 18 lat historia nie ustala kolejności. PRO: wszystko w kolejności dopisywania, punkty GH na końcu; czasem brakuje
   // jednego pomiaru.
   let znane = pro ? [...bylo.filter((x) => x.rodzaj !== 'gh'), ...bylo.filter((x) => x.rodzaj === 'gh')] : dorosly ? [] : wizyty.filter((x) => !wizyty.some((y) => y.m === x.m && y.nr > x.nr));
   if (pro && rnd() < 0.12) znane = znane.filter((_x, i, a) => i !== Math.floor(a.length / 2));
