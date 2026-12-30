@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.939';
+const SW_VERSION = '1.1.941';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -101,6 +101,8 @@ const CORE_SHELL_URLS = [
   // P-POWLOKA-DOMYSLNA: index.html sends bare visits to app.html#/start, so the shell document is required too.
   '/app.html',
   '/inter-font.css?v=1',
+  '/inline_o_aplikacji_00.css?v=2',
+  '/o-aplikacji.js?v=1',
   '/vilda_clinical_crypto.js?v=1',
   '/vilda_clinical_crypto.js?v=2',
   '/vilda_patient_checkpoint_store.js?v=1',
@@ -3120,7 +3122,6 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=493',
   '/vilda_chrome.js?v=494',
   '/vilda_chrome.js?v=495',
-  '/vilda_chrome.js?v=496',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -3473,7 +3474,6 @@ const CORE_SHELL_URLS = [
   '/vilda_auth_ui.css?v=115',
   '/vilda_auth_ui.css?v=116',
   '/vilda_auth_ui.css?v=117',
-  '/vilda_auth_ui.css?v=118',
   '/vilda_urodzeniowe_rozbieznosc.css?v=1',
   '/vilda_file_export.js',
   '/vilda_file_export.js?v=4',
@@ -4870,7 +4870,6 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=397',
   '/vilda_session_bridge.js?v=398',
   '/vilda_session_bridge.js?v=399',
-  '/vilda_session_bridge.js?v=400',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -5544,7 +5543,6 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=130',
   '/vilda_shell.js?v=131',
   '/vilda_shell.js?v=132',
-  '/vilda_shell.js?v=133',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
@@ -6176,6 +6174,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_dob_age.js?v=18',
   '/vilda_dob_age.js?v=19',
   '/vilda_dob_age.js?v=20',
+  '/vilda_dob_age.js?v=21',
   '/vilda_advanced_growth.js?v=50',
   '/vilda_advanced_growth.js?v=51',
   '/vilda_advanced_growth.js?v=52',
@@ -7096,7 +7095,6 @@ const OPTIONAL_ASSETS = [
   '/vilda_sync_integration.js?v=65',
   '/vilda_sync_integration.js?v=66',
   '/vilda_sync_integration.js?v=67',
-  '/vilda_sync_integration.js?v=68',
   '/vilda_nowe_urzadzenie.js?v=1',
   '/vilda_nowe_urzadzenie.js?v=2',
   '/vilda_nowe_urzadzenie.js?v=3',
@@ -7297,6 +7295,7 @@ const OPTIONAL_ASSETS = [
   '/inline_notatki_00.css?v=2',
   '/inline_notatki_00.css?v=3',
   '/inline_o_aplikacji_00.css?v=1',
+  '/o-aplikacji/rozmowa.webp',
   '/inline_polityka_prywatnosci_00.css?v=1',
   '/inline_polityka_prywatnosci_00.css?v=2',
   '/inline_przelicznik_jednostek_00.css?v=1',
@@ -9477,8 +9476,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-575cd1af743e.json",
-  "sha256": "575cd1af743e84d8d76881b478f3791b2cc5b0329b16cfc4846b703c5a9aedd6",
+  "url": "/runtime/visit-ui-precache/precache-5c56fa6688e1.json",
+  "sha256": "5c56fa6688e178fcd012284f6cce21db0102dc6106d80d3acc259392ff937c42",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9791,6 +9790,14 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     {
       "url": "/vilda_wejscie.css?v=4",
       "sha256": "5be3fd7b113f87c12a6184ba3f276491df30cf1e66c7d6b71998c8526fc70298"
+    },
+    {
+      "url": "/inline_o_aplikacji_00.css?v=2",
+      "sha256": "9d4421eec0a9e066b1a1a80936ac72dfb9d22995762639e3c2d93c1381044f48"
+    },
+    {
+      "url": "/o-aplikacji.js?v=1",
+      "sha256": "3273e0b9a00d5f889f947c23d67edf63eff331717a43ca533882096eea1d5e09"
     }
   ]
 });
@@ -9908,6 +9915,8 @@ function createClinicalWorkspacePrecacheState(config = CLINICAL_WORKSPACE_PRECAC
 function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShellCaches = []) {
   const types = new Map([
     ['/inter-font.css', 'text/css; charset=utf-8'],
+    ['/inline_o_aplikacji_00.css', 'text/css; charset=utf-8'],
+    ['/o-aplikacji.js', 'text/javascript; charset=utf-8'],
     ['/vilda_ui_intents.js', 'text/javascript; charset=utf-8'],
     ['/vilda_przerwana_praca.js', 'text/javascript; charset=utf-8'],
     ['/vilda_clear_recovery.js', 'text/javascript; charset=utf-8'],

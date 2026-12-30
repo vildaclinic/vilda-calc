@@ -18485,6 +18485,41 @@ Stąd kumulacja: pierwszy błąd tworzył warunki dla wszystkich następnych. Da
 
 *Uwaga o teście e2e:* prawdziwa ścieżka „Wczytaj tego pacjenta" siedzi w domknięciu `vilda_auth_ui.js` i nie da się jej wywołać z testu, więc wczytanie odtwarzamy przez `applyLoadedData` + zdarzenie `vilda:patient-loaded` — czyli te same funkcje produkcyjne, których używa aplikacja. Przy takim wywołaniu pola liczbowe formularza są zerowane asynchronicznie (zachowanie sprzed tej zmiany, sprawdzone na wersji z HEAD), dlatego test czeka na to zerowanie, zanim cokolwiek wpisze.
 
+### P-KLIRENS-DATA-BADANIA — wejście do Klirensu usuwało datę badania z niezapisanego wpisu (2026-12-29)
+
+**Skąd.** Błąd znaleziony przy kontroli P-SZKIC-F5-POKWITANIE. Właściciel polecił naprawę 2026-12-29.
+
+**Objaw.** Konto PRO, wpis z datą urodzenia (nowy pacjent z DocPro albo nowa wizyta z kartoteki). Pierwszy zapis szkicu
+w Klirensie usuwał `user.measuredAtISO`, a przy ocenie pokwitania także `observedAtISO` tej oceny.
+
+**Przyczyna.** Dzień pomiaru ustala `VildaDobAge.readMeasuredAtISO` z pola daty urodzenia. Klirens tego pola nie ma.
+
+**Reguła** (`dataZeSzkicuWizyty`, `vilda_dob_age.js`). W Klirensie zostaje data z niezapisanego wpisu tej samej wizyty
+i tej samej karty, gdy wpis ma datę urodzenia, a wiek w formularzu się nie zmienił:
+- masa i wzrost bez zmian — zostaje zapisana data;
+- masa albo wzrost poprawione — zostaje tylko data dzisiejsza, starsza data nie przechodzi na nowy pomiar.
+
+W pozostałych przypadkach data jest nieznana, jak dotąd. Data z przyszłości nie jest przyjmowana.
+
+**Klasyfikacja i wpływ kliniczny.** Integralność danych wpisu. Wzory, progi, jednostki, wynik klirensu i format zapisu bez
+zmian. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne, dzień 17.06.2026).
+
+| Wpis | Klirens | Przed zmianą | Po zmianie |
+| --- | --- | --- | --- |
+| ur. 10.08.2013, 168 cm, 76 kg, G3 | masa 77 kg | pomiar i G3 bez daty | pomiar i G3 z 17.06.2026 |
+| nowa wizyta z kartoteki, 168 cm, 76 kg | masa 77 kg | pomiar bez daty | pomiar z 17.06.2026 |
+| wpis z 17.06, Klirens 18.06 | masa 77 kg | bez daty | bez daty |
+
+**Strażnicy.** `tests/unit/klirens-data-badania.test.mjs`, `tests/e2e/klirens-data-badania.spec.mjs` (oba testy E2E padają na
+kodzie sprzed zmiany).
+
+**Granice** (tak samo było przed zmianą).
+- Korekta dawnej wizyty: po zmianie masy lub wzrostu w Klirensie szkic nadal traci starą datę. Zapis ze Startu ma ją poprawną.
+- Masa lub wzrost zmienione w Klirensie następnego dnia: bez daty zostaje także ocena pokwitania z poprzedniego dnia.
+- Nowy, niezapisany pacjent ze Startu oraz odświeżenie strony przy takim wpisie: Klirens nie przejmuje wizyty — starszy, osobny błąd.
+
 ### P-ODTWORZ-WIEK — „Odtwórz zapis" liczył wiek i centyle na dziś zamiast na dzień pomiaru (SW 1.1.198, 2026-10-08, zgłoszenie właściciela)
 
 **Gabinet, PR 2.** Po wznowieniu korekty historycznej wizyty aplikacja odświeża wiek dopiero z potwierdzonym kontekstem jej pomiaru. Przykład kontrolny obejmuje chłopca urodzonego 17.06.2013 i pomiar z 17.06.2026. Po poprawieniu 158 cm na 159 cm i F5 wiek pomiaru wynosi 13 lat i 0 miesięcy. W listopadzie wiek w nowej wizycie wynosi 13 lat i 5 miesięcy. Źródłem jest zapisana data pomiaru oraz dotychczasowa reguła P-ODTWORZ-WIEK.
@@ -40917,7 +40952,57 @@ wrócić na Start. Tak samo było przed tą zmianą.
 
 Wpis „Szybkiej ścieżki” z oceną pokwitania (zmierzone: chłopiec G3, dziewczynka Th1) nadal nie wraca po F5, także gdy
 lekarz nie wybierał diety. W chwili porównania szkicu formularz nie ma jeszcze odtworzonej oceny. Tak samo było przed
-tą zmianą. Wymaga osobnej poprawki.
+tą zmianą. Naprawione 2026-12-28: P-SZKIC-F5-POKWITANIE (następny wpis).
+
+## „Szybka ścieżka”: wpis nowego pacjenta z oceną pokwitania wraca po F5 (P-SZKIC-F5-POKWITANIE, 2026-12-28)
+
+**Skąd.** Granica zapisana w P-SPOZYCIE-F5-DIETA. Właściciel przyjął zalecenie naprawy 2026-12-28.
+
+**Objaw.** Konto PRO, „Szybka ścieżka”, nowy pacjent (chłopiec 13 l., 168 cm, 76 kg, G3 albo dziewczynka Th1). Po F5
+pola i ocena wracały do pamięci strony, ale zamiast wpisu był ekran „Rozpocznij pracę”, bo formularz nie dostał
+z powrotem identyfikatora wizyty. Bez oceny pokwitania wpis wracał.
+
+**Przyczyna.** `restoreMainSessionIfAny` (`Fe`, `vilda_data_import_export.js`) najpierw porównywało formularz ze szkicem
+(`restoreKeptFormVisit`), a dopiero potem oddawało ocenę pokwitania (`restoreSessionIfUninitialized`). W chwili porównania
+formularz nie miał więc oceny ani wyników, które z niej wynikają (`advanced.data.pubertyProfile`).
+
+**Reguła** (komentarz `P-SZKIC-F5-POKWITANIE`):
+
+1. Gdy szkic ma ocenę pokwitania, najpierw wraca ocena, potem formularz jest czytany od nowa i porównywany ze szkicem.
+2. Ocena wraca na dotychczasowych warunkach: osoba bez karty, niezmieniony szkic, zgodne nazwisko, data urodzenia, płeć, wiek,
+   wzrost i masa, bez wcześniejszej edycji na stronie.
+3. Formularz zmieniony od pierwszego odczytu albo szkic podmieniony w trakcie nie dają wizyty.
+4. Porównanie jest tak samo ścisłe jak dotąd, razem z oceną i wynikami, które od niej zależą.
+
+**Gdzie jeszcze działa.** Ta sama funkcja odtwarza wpis poza „Szybką ścieżką”, więc wizyta nie ginie też:
+- na zalogowanym koncie Free, na Starcie po F5 (dotąd kolejny szkic dostawał nowy identyfikator);
+- po wejściu ze Startu z oceną do DocPro niedostępnego w planie (dotąd powrót na Start blokował niepotwierdzony zapis);
+- w Klirensie w powłoce, gdy ocena nie ma daty badania.
+
+Gość bez konta: bez zmian.
+
+**Co się nie zmienia.** Wzory, progi, siatki, interpretacja pokwitania, format szkicu i zapisanej wizyty, sejf,
+synchronizacja. Szkic bez oceny pokwitania idzie dotychczasową drogą.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność sesji roboczej), nie kliniczna w rozumieniu
+AGENTS § 3. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne; nowy pacjent, 13 l., 168 cm, 76 kg, F5).
+
+| Wpis | Przed zmianą | Po zmianie |
+| --- | --- | --- |
+| Chłopiec, G3 | „Rozpocznij pracę” | „Analiza”, G3, ta sama wizyta |
+| Dziewczynka, Th1 | „Rozpocznij pracę” | „Analiza”, Th1, ta sama wizyta |
+| Chłopiec bez oceny | „Analiza” | „Analiza” |
+
+**Strażnicy.**
+- `tests/unit/gh-startup-restore.test.mjs` (11 nowych): niedostępny DocPro z oceną w szkicu; zgodny szkic; inna masa, nazwisko, wynik, ocena; edycja przed
+  odtworzeniem; odmowa oceny; szkic i masa zmienione w trakcie; szkic bez oceny.
+- `tests/e2e/szkic-f5-pokwitanie.spec.mjs` (2): G3 i Th1, dwa F5, zapis pacjenta z tą samą wizytą i oceną, następny pacjent
+  bez tej oceny.
+- Kontrola negatywna (kod sprzed zmiany): padają oba testy E2E i test jednostkowy zgodnego szkicu.
+
+**Granice.** Odświeżenie zaraz po wpisaniu, zanim powstanie pierwszy szkic, zachowuje się jak dotąd.
 
 ## Kalkulator i Gabinet: pomiar zatwierdzony w oknie „Szacowane spożycie energii” nie znika (P-SPOZYCIE-OKNO, 2026-12-24)
 
