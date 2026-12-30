@@ -72,7 +72,7 @@ describe('Strażnik P-DS-18: ocena BMI bez wieku 18 wpisanego na sztywno', () =>
 
   it('podsumowanie, schowek i raport: ocena BMI dorosłego tylko gdy silnik tak mówi; masa, wzrost i ciśnienie bez zmian', () => {
     expect(kod('vilda_summary_cards.js')).toContain('sB=s&&vildaSummaryBmiDorosly(n)');
-    expect(kod('vilda_patient_summary_copy.js')).toContain('BB=B&&GeBmi(i)');
+    expect(kod('vilda_patient_summary_copy.js')).toContain('BB=B&&GeBmi(i,pop)');
     const r = kod('vilda_patient_report.js');
     expect(r).toContain('function patientReportBmiDoroslyWiek(e){return patientReportIsAdultAgeForCurrentMode(e)&&patientReportBmiDoroslyWgSilnika(e)}');
     expect(r).toContain('bmiDorosly:r&&patientReportBmiDoroslyWiek(e)');
