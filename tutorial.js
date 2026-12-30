@@ -327,6 +327,11 @@
     return { defs, icons };
   })();
 
+  const sidebar = matchMedia('(min-width: 992px)');
+  function usesDrawer() {
+    return !sidebar.matches || document.documentElement.classList.contains('vilda-phone');
+  }
+
   function openGuide(mode, opener, onDismiss) {
     const dialog = document.createElement('dialog');
     dialog.id = 'ww-guide';
@@ -367,7 +372,6 @@
     );
     // Karta przenosi działania do paska pacjenta przy 680 px. Menu boczne zmienia się osobno.
     const compact = matchMedia('(max-width: 680px)');
-    const sidebar = matchMedia('(min-width: 992px)');
     const buttons = Array.from(dialog.querySelectorAll('.ww-steps button'));
     const headline = select('#ww-headline');
     const next = select('#ww-next');
@@ -380,7 +384,7 @@
     let index = 0;
 
     function redraw() {
-      const steps = material(compact.matches, !sidebar.matches)[mode];
+      const steps = material(compact.matches, usesDrawer())[mode];
       const [, title, description, symbol, hintTitle, hint, picture] = steps[index];
       buttons.forEach((button, i) => {
         button.querySelector('span').replaceChildren(i < index ? icon('Check') : String(i + 1));
@@ -502,7 +506,6 @@
       queued = false;
     const hostObserver = new MutationObserver(schedule);
     const pageObserver = new MutationObserver(schedule);
-    const sidebar = matchMedia('(min-width: 992px)');
     sidebar.addEventListener('change', schedule);
 
     function schedule() {
@@ -570,8 +573,7 @@
       if (status) hostObserver.observe(status, { attributeFilter: ['hidden', 'data-header-patient'] });
       // Na komputerze stan zapisu jest także w menu. Samo wpisanie
       // pomiaru bez wybrania pacjenta nie przesuwa wtedy przycisku.
-      const narrow = !sidebar.matches || document.documentElement.classList.contains('vilda-phone');
-      const busy = status && !status.hidden && (narrow || status.hasAttribute('data-header-patient'));
+      const busy = status && !status.hidden && (usesDrawer() || status.hasAttribute('data-header-patient'));
       let header = search.parentElement.querySelector('[data-ww-help-open]');
       if (mode && !busy && !header) {
         header = launcher();

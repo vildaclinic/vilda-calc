@@ -19,6 +19,6 @@ Przełączniki służące do prezentowania makiety nie są częścią interfejsu
 
 - `tutorial.js` zawiera czytelne źródło przewodnika i ilustracji SVG. `tutorial.css` odpowiada za układ i wygląd. Skrypty korzystają z lokalnego znaku i ikon. Tekst i grafika przewodnika nie zawierają danych z kartoteki.
 - Dokument nadrzędny wyświetla jeden dialog. W powłoce ustala kontekst z widocznej ramki, także po zmianie trasy. W ramce pozostaje obsługa starej podpowiedzi formularza. Zmiana stanu sesji, przejście na inną stronę lub pojawienie się komunikatu bezpieczeństwa zamyka nieaktualny przewodnik.
-- Przy szerokości do 680 px działania wizyty są dostępne po dotknięciu nazwiska. Od 992 px widoczne jest standardowe menu boczne. Przed zmianą etykiet lub progów w karcie, nagłówku i menu sprawdź też odpowiednie wskazówki.
+- Przy szerokości do 680 px działania wizyty są dostępne po dotknięciu nazwiska. Od 992 px widoczne jest standardowe menu boczne, z wyjątkiem telefonów w poziomie. Przed zmianą etykiet lub progów w karcie, nagłówku i menu sprawdź też odpowiednie wskazówki.
 - Testy `npm run test:e2e -- pierwsze-kroki karta-lustro-raz` obejmują powłokę, samodzielny Start, DocPro, powrót do edytowanej wizyty na telefonie, pierwszeństwo komunikatu bezpieczeństwa i brak wymuszania odczytu stylu wyników w trakcie wpisywania.
 - Kontrola wydania obejmuje również aktualizację z poprzedniej wersji, uruchomienie bez sieci, przejście po krokach, pominięcie, zamknięcie klawiszem Esc i ponowne otwarcie przyciskiem „Pomoc”.

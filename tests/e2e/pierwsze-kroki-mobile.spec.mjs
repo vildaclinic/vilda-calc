@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
@@ -45,4 +46,22 @@ test('telefon podczas wizyty otwiera Pomoc z menu i wraca do niezapisanych pomia
   await expect(masa).toBeEditable();
   await expect(masa).toHaveValue('47');
   expect(await wizyta()).toEqual(przed);
+});
+
+test.describe('szeroki telefon w poziomie', () => {
+  const rozmiar = { width: 1024, height: 480 };
+  test.use({ viewport: rozmiar, screen: rozmiar });
+
+  test('wskazówka zapisu odsyła do widocznego menu', async ({ page }) => {
+    await page.route('https://**/*', route => route.abort());
+    await createFictionalAccount(page, { shell: true, pro: false, waitForAccountReadyBeforeReload: true });
+    await expect(page.locator('html')).toHaveClass(/\bvilda-phone-landscape\b/);
+    await expect(page.locator('[data-vilda-chrome-menu-btn]')).toBeVisible();
+    await expect(page.locator('.sidebar-nav')).toBeHidden();
+    await page.locator('[data-ww-help-open]:visible').click();
+    const okno = page.locator('#ww-guide');
+    await okno.getByRole('button', { name: 'Dalej', exact: true }).click();
+    await expect(okno).toContainText('Otwórz menu w lewym górnym rogu i wybierz Zapisz dane');
+    await expect(okno).not.toContainText('W menu po lewej');
+  });
 });

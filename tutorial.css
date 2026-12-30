@@ -106,9 +106,6 @@ html:has(#ww-guide[open]) {
   min-height: 44px;
   border-radius: var(--radius-12) !important;
   padding: 0 var(--space-12px);
-  transition:
-    background 0.15s,
-    color 0.15s;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
@@ -490,7 +487,7 @@ html:has(#ww-guide[open]) {
     width: 44px;
     min-height: 44px;
     background: transparent !important;
-    border-color: transparent;
+    border-color: transparent !important;
   }
   #ww-guide .ww-scene {
     height: clamp(156px, 29vh, 235px);
