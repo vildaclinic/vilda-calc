@@ -1694,11 +1694,13 @@
             (row.normLow.trim() || row.normHigh.trim()));
         }));
       }
-      function readLabClearState() {
+      // P-WYLOGUJ-PYTANIE: otwarty kreator i okno przypięcia to nie zapis w toku. Przy „Wyloguj się” (signOut)
+      // odpowiadają za siebie jako okna edycji, a tu liczą się same wyniki.
+      function readLabClearState(signOut) {
         try {
           if (!clearReady || !runtimeReady() || !model() || !converter() || !snapshot() ||
-              state.busy || state.saving || state.view === 'creator') return 'busy';
-          var single = w.VildaLabPinResult?.readClearState?.();
+              state.busy || state.saving || signOut !== true && state.view === 'creator') return 'busy';
+          var single = w.VildaLabPinResult?.readClearState?.(signOut);
           if (single !== 'ready' && single !== 'pending') return 'busy';
           return packagePending() ? 'pending' : single;
         } catch (_) {
@@ -2488,6 +2490,10 @@
         var host = parts.creator = add(card, 'div', 'lab-pkg-creator');
         host.id = 'labPkgCreator';
         host.hidden = true;
+        // P-WYLOGUJ-PYTANIE: skład pakietu zmieniają też przyciski, więc liczy się szkic, a nie pola.
+        host.vildaUnsaved = function () {
+          return !!state.draft && (state.draft.name !== state.draft.original || state.draft.analytes.join() !== state.draft.opened);
+        };
         var head = add(host, 'div', 'lab-pkg-creator-head');
         parts.creatorTitle = add(head, 'h2', 'lab-pkg-creator-title');
         parts.creatorTitle.id = 'labPkgCreatorTitle';
@@ -2694,6 +2700,7 @@
           analytes: editing ? pkg.analytes.filter(function (id) { return !!parts.creatorOptions[id]; }) : [],
           touched: {}, confirm: false, error: ''
         };
+        state.draft.opened = state.draft.analytes.join();
         parts.creatorName.value = state.draft.name;
         parts.creatorListSig = null;
         parts.creatorSearch.value = '';
