@@ -196,6 +196,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     // Karta otyłości i dziennik leczenia; okno oceny ChPL od dawki podtrzymującej (obesity_response_criteria.js).
     'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs', 'karta-otylosc-cykle-rata-3.spec.mjs',
     'karta-otylosc-cykle-rata-4.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'status-dziennik.spec.mjs',
+    // „Status” po wizycie bez pomiaru, z masą z dziennika i bez niej (P-STATUS-OSTATNI-POMIAR).
+    'status-ostatni-pomiar.spec.mjs',
     'kotwica-okna-chpl.spec.mjs',
     // BMI-SDS na siatce pacjenta, którego Karta jest otwarta, przy innym pacjencie wczytanym w DocPro (P-OTYLOSC-SDS-POPULACJA).
     'otylosc-sds-populacja.spec.mjs',

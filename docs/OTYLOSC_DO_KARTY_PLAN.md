@@ -1018,6 +1018,15 @@ i 5d: `docs/ZRODLA_ARTEFAKTOW.md`, P-OTYLOSC-ZDARZENIA. Do wiadomości właścic
 - zmiana leku to dwa zapisy, bo sejf nie zapisuje dwóch notatek naraz. Zamknięcie strony między nimi zostawia samo Zakończenie, czyli poprawny stan;
 - dwa okna, które zapisują w tej samej chwili, mogą dać dwa Zakończenia. Nic nie ginie, a wpis porządkuje się w DocPro.
 
+**Stan PR 5b (2026-12-30): kod gotowy; tabela 17 przypadków przyjęta („Przyjmuję całość 5b”), uzupełnienia spoza tabeli czekają na akceptację.** Po wizycie bez pomiaru „Status” pokazuje ostatnie zmierzone wartości, każdą z
+datą i wiekiem z dnia pomiaru. Tabela 17 przypadków: `docs/clinical/ALGORITHMS.md`, P-STATUS-OSTATNI-POMIAR. Przy wizycie z
+samą masą albo samym wzrostem druga wartość jest z wcześniejszej wizyty (wiersze 11 i 12, przyjęte). Do wiadomości właściciela:
+
+- nie ma limitu wieku pomiaru; stary pomiar ma po prostu starą datę;
+- tempo wzrastania dalej znika do następnego pomiaru wzrostu;
+- skopiowane podsumowanie nie zawiera dawnego pomiaru;
+- wpis leczenia z wizyty przeniesionej do Kosza nadal się liczy.
+
 Zakres (makieta przed kodem):
 
 - **Jeden przełącznik w kodzie** (wzór: `DECYZJE` w `vilda_gh_punkty_karta.js`). Włączenie i wyłączenie etapu to jedna

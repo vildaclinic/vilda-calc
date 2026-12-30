@@ -632,7 +632,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
         'otylosc-sds-populacja.spec.mjs', 'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-strona.spec.mjs',
         'otylosc-wzrost-etap-1-mobile.spec.mjs',
         'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-zalecenia-siatka.spec.mjs', 'otylosc-zdarzenia-zapis.spec.mjs', 'otylosc-zgoda-poza-chpl.spec.mjs',
-        'status-dziennik.spec.mjs',
+        'status-dziennik.spec.mjs', 'status-ostatni-pomiar.spec.mjs',
         'wyczysc-punkty-terapii.spec.mjs',
       ]);
     });
