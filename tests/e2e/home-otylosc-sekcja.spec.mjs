@@ -16,7 +16,8 @@ test('sama otyłość: jeden nagłówek z nazwą, stanem, lekiem, datą i liczb�
   await expect(sekcja).toBeVisible();
   await expect(sekcja).toHaveAccessibleName('Leczenie otyłości');
   await expect(frame.locator(`${NAGLOWEK} .vpt-badge`)).toHaveText('Aktywne');
-  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toHaveText('Wegovy · od 17.01.2026 · 3 wpisy');
+  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toHaveText('Wegovy · od 17.01.2026');
+  await expect(frame.locator(`${SEKCJA} [data-widok="wpisy"]`)).toHaveText('Wpisy (3)'); // liczba wpisów stoi na zakładce, nie w nagłówku
   await expect(frame.locator(SWITCHER)).toHaveCount(0);
   await expect(frame.getByText('Nie zapisano jeszcze leczenia.')).toHaveCount(0);
   // Nagłówek karty zastępuje nagłówek sekcji: widać z niego tylko przyciski, w tym samym wierszu.
@@ -75,7 +76,8 @@ test('zakończona otyłość przy trwającym GH stoi pod „Zakończone (1)”',
   const sekcja = frame.locator(SEKCJA);
   await expect(sekcja).toBeVisible();
   await expect(frame.locator(`${NAGLOWEK} .vpt-badge`)).toHaveText('Zakończone');
-  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toHaveText('Wegovy · 17.01.2026 – 17.09.2026 · 3 wpisy');
+  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toHaveText('Wegovy · 17.01.2026 – 17.09.2026');
+  await expect(frame.locator(`${SEKCJA} [data-widok="wpisy"]`)).toHaveText('Wpisy (3)'); // liczba wpisów stoi na zakładce, nie w nagłówku
   // Bez aktywnego cyklu karta ma dwa przyciski z wyjaśnieniem — zostają widoczne pod nagłówkiem.
   await expect(sekcja.getByRole('button', { name: 'Włączenie w DocPro →' })).toBeVisible();
   await expect(sekcja).toContainText('Brak aktywnego cyklu');
@@ -142,7 +144,8 @@ test('Karta w oknie: kafel otyłości z datami i zawsze widoczna sekcja; „Prze
   const okno = frame.locator(OKNO), sekcja = okno.locator('[data-treatment-module="otylosc"]'), kafel = okno.locator('[data-treatment-therapy-module="otylosc"]');
   await expect(okno.locator('[data-treatment-module="gh-igf"]')).toBeVisible();
   await expect(sekcja).toBeVisible();
-  await expect(sekcja.locator('> .vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.01.2026 · 3 wpisy');
+  await expect(sekcja.locator('> .vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.01.2026');
+  await expect(sekcja.locator('[data-widok="wpisy"]')).toHaveText('Wpisy (3)'); // liczba wpisów stoi na zakładce, nie w nagłówku
   await expect(sekcja.locator('.vilda-gh-summary-badge')).toBeHidden();
   await expect(kafel).toContainText('Leczenie otyłości'); await expect(kafel).toContainText('Aktywne');
   await expect(kafel.locator('.vpt-episode-dates')).toHaveText('Włączenie17.01.2026Ostatni wpis17.09.2026');

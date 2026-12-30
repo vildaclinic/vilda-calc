@@ -39,8 +39,12 @@
       "sha256": "6086e45a97de141b880ec818176f45fdfaea188a41e76576dcebaf71d5806a18"
     },
     {
-      "path": "vilda_otylosc_karta_ui.js?v=2",
-      "sha256": "35c905e84ae27ec63e09929c2c41555af3509fcf1eb787a5b7ef59df75af24d5"
+      "path": "vilda_otylosc_karta_ui.js?v=3",
+      "sha256": "ee8289d647f75b1cf05adc28cde66eecca0ac230bb8c925af1793a91559807a4"
+    },
+    {
+      "path": "vilda_otylosc_wpisy.js?v=1",
+      "sha256": "bc9a54c59d5f3222be908ed48f73f441ca9075c98691d88de1f649eb3be696ef"
     },
     {
       "path": "vilda_home_workspace.js?v=18",
@@ -147,8 +151,8 @@
       "sha256": "297494d0e6e61ecde548a36cf8d1d449ca28089432147f40c2bb8989d7151a16"
     },
     {
-      "path": "vilda_patient_treatment_ui.js?v=48",
-      "sha256": "519364a6619b7fc16aed9078ed7be9edb99bb654a2b4fc65eb50bc367a5f6b1d"
+      "path": "vilda_patient_treatment_ui.js?v=49",
+      "sha256": "c7045bc3420737f353116174a36285b9f5cd6d18965975ca99094139565388df"
     },
     {
       "path": "vilda_patient_treatment_ui.css?v=28",
@@ -324,9 +328,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-5c56fa6688e1.json",
-    "sha256": "5c56fa6688e178fcd012284f6cce21db0102dc6106d80d3acc259392ff937c42",
-    "byteLength": 4050335
+    "path": "runtime/visit-ui-precache/precache-d4f7e76ef9cc.json",
+    "sha256": "d4f7e76ef9cc6403d6ab15b5939c692cb6af5b1a904d6f2997255c5d26e33dba",
+    "byteLength": 4078090
   },
   "historicalPacks": [
     {
@@ -1168,6 +1172,11 @@
       "path": "runtime/visit-ui-precache/precache-575cd1af743e.json",
       "sha256": "575cd1af743e84d8d76881b478f3791b2cc5b0329b16cfc4846b703c5a9aedd6",
       "byteLength": 4002550
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-5c56fa6688e1.json",
+      "sha256": "5c56fa6688e178fcd012284f6cce21db0102dc6106d80d3acc259392ff937c42",
+      "byteLength": 4050335
     }
   ]
 }

@@ -3,10 +3,13 @@ import { readFileSync } from 'node:fs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
 import assert from 'node:assert/strict';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(180_000);
 const nativeSource = readFileSync(new URL('../../vilda_cykle_leczenia.js', import.meta.url), 'utf8');
+// The entries table takes its numbers from this module; without it the section shows an error instead of the list.
+const tableSources = ['vilda_bmi.js', 'vilda_otylosc_wpisy.js'].map(name => readFileSync(new URL('../../' + name, import.meta.url), 'utf8'));
 const oldNativeSource = readFileSync(new URL('../fixtures/home-b1-before-diary-lifetime.js.txt', import.meta.url), 'utf8');
 const points = [
   { id:'fictional-start', type:'start', dateISO:'2026-04-14', ageYears:13, ageMonths:0, weight:80, height:160, drug:'Wegovy (semaglutyd) – s.c. 1×/tydz.', dose:'0,25 mg / tydz.' },
@@ -34,6 +37,7 @@ async function setup(page, { guarded = true, pending = false, scenario = null } 
     }};
   },{points,pending});
   await page.addScriptTag({content:nativeSource});
+  for (const content of tableSources) await page.addScriptTag({content});
   await page.evaluate(async ({guarded,scenario,pending})=>{
     const p=window.probe;
     if(scenario){
@@ -59,6 +63,7 @@ async function setup(page, { guarded = true, pending = false, scenario = null } 
   },{guarded,scenario,pending});
   return page;
 }
+const openRow=(page,date)=>rozwin(page.locator(`.vdo-list:not(.vdo-list-deleted)>.vdo-item[data-date="${date}"]`));
 async function openForm(page){
   await page.locator('.vdo-add').click();
   await page.locator('#vdoDate').fill('2026-11-10');
@@ -93,20 +98,20 @@ for(const action of ['edit','delete','restore','conflict'])test('real journal re
    await page.getByRole('button',{name:/^Usunięte wpisy/}).click();
    target=await page.getByRole('button',{name:'Przywróć',exact:true}).elementHandle();
  }else if(action==='conflict'){
-   await page.getByRole('button',{name:'Wybierz wersję',exact:true}).click();
+   await openRow(page,'2026-11-10');await page.getByRole('button',{name:'Wybierz wersję',exact:true}).click();
    target=await page.getByRole('button',{name:'Zostaw tę wersję',exact:true}).first().elementHandle();
  }else if(action==='edit'){
-   await page.getByRole('button',{name:/Popraw wpis z 10.11.2026/}).click();
+   await openRow(page,'2026-11-10');await page.getByRole('button',{name:/Popraw wpis z 10.11.2026/}).click();
    await page.locator('#vdoW').fill('74.2');
    target=await page.locator('.vdo-dialog form').elementHandle();
- }else target=await page.getByRole('button',{name:/Usuń wpis z 10.11.2026/}).elementHandle();
+ }else{await openRow(page,'2026-11-10');target=await page.getByRole('button',{name:/Usuń wpis z 10.11.2026/}).elementHandle();}
  await page.evaluate(()=>{probe.current=false;document.querySelector('#owner').remove();});
  await target.evaluate((n,action)=>n.dispatchEvent(new Event(action==='edit'?'submit':'click',{cancelable:true,bubbles:true})),action);
  await expect.poll(()=>page.evaluate(()=>probe.writes.length)).toBe(0);
  expect((await summary(page)).changes).toBe(0);
 });
 test('real journal closed conflict dialog cannot be reactivated through a retained version button',async({page})=>{
- await setup(page,{scenario:'conflict'});await page.getByRole('button',{name:'Wybierz wersję',exact:true}).click();
+ await setup(page,{scenario:'conflict'});await openRow(page,'2026-11-10');await page.getByRole('button',{name:'Wybierz wersję',exact:true}).click();
  const button=await page.getByRole('button',{name:'Zostaw tę wersję',exact:true}).first().elementHandle();
  await page.locator('.vdo-x').click();await button.evaluate(n=>n.dispatchEvent(new Event('click',{bubbles:true})));
  expect((await summary(page)).writes).toEqual([]);
@@ -115,7 +120,7 @@ test('real journal closed conflict dialog cannot be reactivated through a retain
 // w całości, jak przy „+ Kontynuacja”. Dotąd po zmianie pacjenta zostawało samo przeniesienie, a poprawka przepadała bez słowa.
 test('real journal edit already submitted completes its whole A batch, correction included, without callbacks after owner expiry',async({page})=>{
  // An entry reported by the patient, next to old points not moved to the diary yet: an entry from the clinic changes only in an open visit.
- await setup(page,{pending:true,scenario:'legacy'});await page.getByRole('button',{name:/Popraw wpis z 10.11.2026/}).click();
+ await setup(page,{pending:true,scenario:'legacy'});await openRow(page,'2026-11-10');await page.getByRole('button',{name:/Popraw wpis z 10.11.2026/}).click();
  await page.locator('#vdoW').fill('74.9');
  await page.evaluate(()=>{probe.form=document.querySelector('.vdo-dialog form');});await submit(page);
  await page.waitForFunction(()=>probe.writes.length===1);
@@ -359,7 +364,7 @@ for(const version of ['missing',0,2])for(const action of ['delete','restore'])te
  let target;
  if(action==='restore'){
   await page.getByRole('button',{name:/^Usunięte wpisy/}).click();target=await page.getByRole('button',{name:'Przywróć',exact:true}).elementHandle();
- }else target=await page.getByRole('button',{name:/Usuń wpis z 10.11.2026/}).elementHandle();
+ }else{await openRow(page,'2026-11-10');target=await page.getByRole('button',{name:/Usuń wpis z 10.11.2026/}).elementHandle();}
  await page.evaluate(version=>{if(version==='missing')delete probe.context.actorLifetimeVersion;else probe.context.actorLifetimeVersion=version;window.confirm=()=>true;},version);
  await target.evaluate(n=>n.dispatchEvent(new Event('click',{bubbles:true,cancelable:true})));
  await page.waitForTimeout(50);expect((await summary(page)).writes).toEqual([]);await expect(page.locator('.vdo-backdrop')).toHaveCount(0);
@@ -375,6 +380,17 @@ for(const transition of ['PRO','visit'])for(const action of ['delete','restore']
  },id);
  await section(page,'treatment');
  if(action==='delete'){
+  await openJournalEntries(page, true);
+  // The row opens on touch, and the old coordinator rejects local toggles: open it in the ordinary sheet of this same document
+  // first (as in "restore" below); the entry stays open when the physician returns to the sheet at home.
+  await page.evaluate(async id=>{
+   const note=(await VildaVault.listPatientNotesForPatient(id)).find(n=>n.category==='leczenie-otylosci'&&n.clinicalDateISO==='2026-11-10');
+   VildaAuthUI.showPatientCard(id,null,null,{activeTab:'leczenie',treatmentFocusNoteId:note.id});
+  },id);
+  await expect(page.locator('.vilda-auth-patient-card:not(.vhome-native-patient-card)')).toBeVisible();
+  await openJournalEntries(page, false);
+  await openRow(page,'2026-11-10');
+  await page.evaluate(id=>VildaAuthUI.showPatientCard(id,null,{homePatientPresentation:true},{activeTab:'treatment'}),id);
   await openJournalEntries(page, true);
   await expect(page.getByRole('button',{name:'Usuń wpis z 10.11.2026'})).toBeVisible();
  }

@@ -217,12 +217,20 @@ describe('po dodaniu wpisu', () => {
     const { U, w } = await pacjent(), pomiar = { weight: 74.6, height: 163 }, k = await karta(U, w.pid, 'wizyta', w.wizyta, { pomiar });
     const teraz = (zmiana) => { Object.assign(pomiar, zmiana); expect(k.w.VildaDziennikOtylosciUI.poZmianieWizyty(k.sekcja())).toBe(false); return k.komunikat(); };
     expect(k.komunikat()).toBe('');
-    expect(teraz({ weight: 67.9 })).toBe('W wizycie jest teraz 67,9 kg, a we wpisie 74,6 kg. Użyj „Popraw”, żeby je uzgodnić.');
-    expect(teraz({ gotowy: false })).toBe('W wizycie jest teraz 67,9 kg, a we wpisie 74,6 kg. Użyj „Popraw”, żeby je uzgodnić.');
-    expect(teraz({ gotowy: true, height: 151.8 })).toBe('W wizycie jest teraz 67,9 kg i 151,8 cm, a we wpisie 74,6 kg i 163 cm. Użyj „Popraw”, żeby je uzgodnić.');
-    expect(teraz({ height: null })).toBe('W wizycie jest teraz 67,9 kg bez wzrostu, a we wpisie 74,6 kg i 163 cm. Użyj „Popraw”, żeby je uzgodnić.');
+    expect(teraz({ weight: 67.9 })).toBe('W wizycie jest 67,9 kg, a we wpisie 74,6 kg.Popraw');
+    expect(teraz({ gotowy: false })).toBe('W wizycie jest 67,9 kg, a we wpisie 74,6 kg.Popraw');
+    expect(teraz({ gotowy: true, height: 151.8 })).toBe('W wizycie jest 67,9 kg i 151,8 cm, a we wpisie 74,6 kg i 163 cm.Popraw');
+    expect(teraz({ height: null })).toBe('W wizycie jest 67,9 kg bez wzrostu, a we wpisie 74,6 kg i 163 cm.Popraw');
+    // „Popraw” stoi przy samym ostrzeżeniu, bo zwinięty wiersz go nie pokazuje, i otwiera okno właściwego wpisu.
+    const wOstrzezeniu = () => k.sekcja().querySelector('.vdo-msg-warn').querySelectorAll('button');
+    expect(wOstrzezeniu().map((x) => [x.textContent, x.getAttribute('aria-label')])).toEqual([['Popraw', 'Popraw wpis z 10.11.2026']]);
+    wOstrzezeniu()[0].click();
+    expect([k.pole('vdoDate').value, k.pole('vdoW').value]).toEqual(['2026-11-10', '67,9']); // masa z wizyty, jak w PR C
+    k.wDialogu('Anuluj').click();
+    await vi.waitFor(() => expect(k.dialog()).toBeNull());
     expect(teraz({ weight: null })).toBe('');
     expect(teraz({ weight: 74.6, height: 163 })).toBe('');
+    expect(k.sekcja().querySelectorAll('.vdo-msg-warn button')).toEqual([]);
   });
 });
 
