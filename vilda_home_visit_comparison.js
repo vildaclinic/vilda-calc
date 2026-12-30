@@ -145,12 +145,21 @@
   }
   let lastChangeId;
   function recordChanged(signal) {
-    if (!scope || signal?.type !== 'note-changed' || !['patient-saved', 'patient-deleted'].includes(signal.action)) return;
+    if (!scope || signal?.type !== 'note-changed') return;
     if (signal.changeId && signal.changeId === lastChangeId) return;
     lastChangeId = signal.changeId;
+    if (!['patient-saved', 'patient-deleted'].includes(signal.action)) { profileChanged(); return; }
     // The cross-window notification contains no patient identity. Read only
     // the unlocked owner's chart and recheck the exact reference revision.
     refreshArchive();
+  }
+  // A chart correction is stored as a note and announced like any other note, so only
+  // a different date of birth rebuilds the comparison.
+  async function profileChanged() {
+    const owner = scope;
+    if (!owner.rows) { refreshArchive(); return; }
+    const birthDate = await readBirthDate(owner);
+    if (scope === owner && birthDate !== owner.birthDate) refreshArchive();
   }
   function storageChanged(event) {
     if (!scope || event.key !== 'vilda-note-changed-ping-v1' || !event.newValue) return;
@@ -167,6 +176,7 @@
     }
     vault.onPatientSaved?.(changed);
     vault.onPatientDeleted?.(changed);
+    vault.onPatientNoteChanged?.(changed);
   }
   function status(text, allowRetry = false) {
     shown = null;

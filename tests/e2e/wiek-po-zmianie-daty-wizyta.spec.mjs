@@ -457,3 +457,44 @@ test('„Edytuj pacjenta”: porównanie ma jeden ostatni pomiar i dopisek o sta
   // Zapisana wizyta zostaje taka, jak ją zapisano.
   expect((await wizyty(f, ids.a)).find(w => w.user.height === 140).user).toMatchObject({ dobISO: '2015-06-15', age: 10, ageMonths: 6 });
 });
+
+test('otwarte porównanie: data poprawiona w drugiej karcie przeglądarki zmienia wiek, a zwykła notatka nie odświeża', async ({ page }) => {
+  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true },
+    { a: osoba({ dobISO: '2015-06-15' }), b: fictionalPatient({ firstName: 'Beata' }) });
+  // Druga zapisana wizyta: 15.06.2026, 143 cm. Oglądana wizyta liczy wiek z daty w kartotece.
+  await f.evaluate(async id => {
+    const [r] = await window.VildaVault.getPatientVisits(id), p = JSON.parse(JSON.stringify(r.payload));
+    p.visit = window.VildaVisitContext.create({ patientId: id, clinicalDateISO: '2026-06-15' });
+    delete p.intake;
+    Object.assign(p.user, { age: 11, ageMonths: 0, height: 143, weight: 43, measuredAtISO: '2026-06-15', measurementUid: undefined });
+    p.advanced.data.currentAgeMonths = 132;
+    await window.VildaVault.savePatient(p, { patientId: id, dedup: false });
+  }, ids.a);
+  await openPatientOverview(f, ids.a);
+  await f.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true }).click();
+  const porownanie = f.locator('#vhomeVisitComparison'), zrodla = porownanie.locator('.vcomp-sources');
+  await expect(zrodla).toContainText('10 lat 6 mies.');
+  await expect(zrodla).toContainText('11 lat');
+  const okno = page.waitForEvent('popup');
+  await page.evaluate(() => { window.open('/index.html'); });
+  const druga = await okno;
+  await druga.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady(), null, { timeout: 60_000 });
+  await readyForPatient(druga);
+  await f.evaluate(() => {
+    window.__odswiezenia = 0;
+    new MutationObserver(() => { if (document.getElementById('vhomeVisitComparison').textContent.includes('Odświeżanie')) window.__odswiezenia += 1; })
+      .observe(document.getElementById('vhomeVisitComparison'), { childList: true, subtree: true, characterData: true });
+  });
+  await druga.evaluate(id => window.VildaVault.savePatientNote({ patientId: id, category: 'observation', title: 'Fikcyjna', body: 'Notatka testowa' }), ids.a);
+  await f.waitForTimeout(1500);
+  expect(await f.evaluate(() => window.__odswiezenia)).toBe(0);
+  await expect(zrodla).toContainText('10 lat 6 mies.');
+  await druga.evaluate(async id => {
+    const V = window.VildaVault, { profile } = await V.getPatient(id);
+    await V.savePatientProfile({ patientId: id, expectedRevisionId: profile.revisionId, data: { ...profile.data, user: { ...profile.data.user, dobISO: '2014-06-15' } } });
+  }, ids.a);
+  await expect(zrodla).toContainText('11 lat 6 mies.');
+  await expect(zrodla).toContainText('12 lat');
+  await expect(zrodla).not.toContainText('10 lat');
+  await expect(porownanie.locator('.vcomp-birth-date')).toContainText('Data w kartotece: 15-06-2014.');
+});
