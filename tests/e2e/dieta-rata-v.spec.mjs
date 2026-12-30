@@ -91,5 +91,4 @@ test.describe('P-DIETA rata V — REE Molnára, górna granica dnia, kontrola za
     expect(r.energia).toEqual({ podaz: 2700, gorna: true, celTee: 2731, ree: 'MOLNAR_1995' });
     expect(r.kafle).toContain(`≥ ${r.kontrola.progKg.toFixed(1).replace('.', ',')} kg | odejmij od planu | 100–200 kcal`);
   });
-
 });

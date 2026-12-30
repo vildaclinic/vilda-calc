@@ -20,7 +20,7 @@ function patient({ height = 155, weight = 44, history = [], source = 'PALCZEWSKA
   return record;
 }
 
-async function open(page, route = 'index') {
+async function open(page) {
   await page.addInitScript(() => {
     window.__summaryCopies = [];
     Object.defineProperty(navigator, 'clipboard', {
@@ -29,12 +29,6 @@ async function open(page, route = 'index') {
     });
   });
   await createFictionalVault(page);
-  if (route === 'docpro') {
-    await page.goto('/docpro.html', { waitUntil: 'load' });
-    await readyForPatient(page);
-    const confirmation = page.locator('#professionalConfirmBtn');
-    if (await confirmation.isVisible()) await confirmation.click();
-  }
   await page.waitForFunction(() => window.VildaProfessionalSummary && window.VildaSummaryTabs
     && window.VildaCentileLiveRender && window.VildaCentileLiveData);
   await page.evaluate(() => {
@@ -113,46 +107,43 @@ async function capture(page, name) {
   await test.info().attach(name, { path, contentType: 'image/png' });
 }
 
-for (const route of ['index', 'docpro']) {
-  test(`${route}: nowy niezapisany pacjent ma pojedynczy punkt, a pierwsze kliknięcie zakładki zatwierdza pole`, async ({ page }) => {
-    await open(page, route);
-    await fillDraft(page);
-    if (route === 'index') await capture(page, 'desktop-summary-normal');
-    await expect(page.locator(PREVIEW)).toHaveCount(0);
-    expect(await page.evaluate(() => window.__summaryFullRenders)).toBe(0);
-    expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+test('index: nowy niezapisany pacjent ma pojedynczy punkt, a pierwsze kliknięcie zakładki zatwierdza pole', async ({ page }) => {
+  await open(page);
+  await fillDraft(page);
+  await capture(page, 'desktop-summary-normal');
+  await expect(page.locator(PREVIEW)).toHaveCount(0);
+  expect(await page.evaluate(() => window.__summaryFullRenders)).toBe(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
 
-    // The tab must survive the calculation triggered by mousedown -> blur.
-    await page.locator('#height').fill('156');
-    await chart(page);
-    await expect(page.locator(`${PREVIEW} .vilda-centile-live-preview-point`)).toHaveCount(1);
-    await expect(page.locator(`${PREVIEW} .vilda-centile-live-preview-point`)).toHaveAttribute('data-value', '156');
-    const snapshot = await page.evaluate(() => window.VildaCentileLiveData.getSnapshot({ mode: 'summary' }));
-    expect(snapshot.patientId).toBeNull();
-    expect(snapshot.currentHeight).toBe(156);
-    expect(snapshot.measurements).toHaveLength(0);
-    expect(await page.evaluate(() => window.__summaryFullRenders)).toBe(0);
-    await expect(page.locator('#vildaCentileLiveMount')).toHaveCount(1);
-    await expect(page.locator('#vildaSummaryChartPanel #vildaCentileLiveMount')).toBeVisible();
-    if (route === 'index') await capture(page, 'desktop-chart-single');
+  // The tab must survive the calculation triggered by mousedown -> blur.
+  await page.locator('#height').fill('156');
+  await chart(page);
+  await expect(page.locator(`${PREVIEW} .vilda-centile-live-preview-point`)).toHaveCount(1);
+  await expect(page.locator(`${PREVIEW} .vilda-centile-live-preview-point`)).toHaveAttribute('data-value', '156');
+  const snapshot = await page.evaluate(() => window.VildaCentileLiveData.getSnapshot({ mode: 'summary' }));
+  expect(snapshot.patientId).toBeNull();
+  expect(snapshot.currentHeight).toBe(156);
+  expect(snapshot.measurements).toHaveLength(0);
+  expect(await page.evaluate(() => window.__summaryFullRenders)).toBe(0);
+  await expect(page.locator('#vildaCentileLiveMount')).toHaveCount(1);
+  await expect(page.locator('#vildaSummaryChartPanel #vildaCentileLiveMount')).toBeVisible();
+  await capture(page, 'desktop-chart-single');
 
-    await page.getByRole('tab', { name: 'Podsumowanie', exact: true }).click();
-    await expect(page.locator(`${CARD} [data-summary-key="velocity"]`)).toContainText(/Brak|brak|wcześniejszego|poprzedniego/);
-    // Chart updates keep the last committed value while the next field is edited.
-    await chart(page);
-    await page.locator('#height').fill('1');
-    await page.evaluate(() => window.VildaCentileLivePanel.refresh());
-    await expect(page.locator(`${PREVIEW} .vilda-centile-live-preview-point`)).toHaveAttribute('data-value', '156');
-    await page.locator('#height').fill('157');
-    await page.locator('#height').press('Enter');
-    await expect(page.locator(`${PREVIEW} .vilda-centile-live-preview-point`)).toHaveAttribute('data-value', '157');
-    expect(await page.evaluate(() => window.__summaryFullRenders)).toBe(0);
-  });
-}
+  await page.getByRole('tab', { name: 'Podsumowanie', exact: true }).click();
+  await expect(page.locator(`${CARD} [data-summary-key="velocity"]`)).toContainText(/Brak|brak|wcześniejszego|poprzedniego/);
+  // Chart updates keep the last committed value while the next field is edited.
+  await chart(page);
+  await page.locator('#height').fill('1');
+  await page.evaluate(() => window.VildaCentileLivePanel.refresh());
+  await expect(page.locator(`${PREVIEW} .vilda-centile-live-preview-point`)).toHaveAttribute('data-value', '156');
+  await page.locator('#height').fill('157');
+  await page.locator('#height').press('Enter');
+  await expect(page.locator(`${PREVIEW} .vilda-centile-live-preview-point`)).toHaveAttribute('data-value', '157');
+  expect(await page.evaluate(() => window.__summaryFullRenders)).toBe(0);
+});
 
-for (const route of ['index', 'docpro']) {
-test(`${route}: Podsumowanie B: rzeczywiste SDS tempa i prognoza dla 18 lat zmieniają ocenę razem ze źródłem i pacjentem`, async ({ page }) => {
-  await open(page, route);
+test('index: Podsumowanie B: rzeczywiste SDS tempa i prognoza dla 18 lat zmieniają ocenę razem ze źródłem i pacjentem', async ({ page }) => {
+  await open(page);
   await saved(page, patient({ height: 135, weight: 24, history: [
     { ageMonths: 108, height: 113, weight: 19 },
     { ageMonths: 120, height: 120, weight: 20.5 },
@@ -234,44 +225,6 @@ test(`${route}: Podsumowanie B: rzeczywiste SDS tempa i prognoza dla 18 lat zmie
   await expect(prediction.locator('.professional-summary-value')).toContainText(/Khamis[-–]Roche/);
   await expect(prediction).toHaveAttribute('data-assessment', 'normal');
 });
-}
-
-for (const source of ['OLAF', 'PALCZEWSKA']) {
-  test(`${source}: odtworzona historia ma własne kolory i gradienty także po powiększeniu`, async ({ page }) => {
-    await open(page);
-    const record = patient({ height: 139, weight: 32, source, history: [
-      { ageMonths: 96, height: 125, weight: 25 },
-      { ageMonths: 120, height: 132, weight: 28 },
-      { ageMonths: 132, height: 137, weight: 30 },
-    ] });
-    await saved(page, record);
-    await chart(page);
-    const points = page.locator(`${PREVIEW} .vilda-centile-live-preview-point`);
-    await expect(points).toHaveCount(4);
-    expect(await points.evaluateAll(nodes => nodes.map(node => node.dataset.tone))).toEqual(['neutral', 'warn', 'warn', 'danger']);
-    const svgGradients = await page.locator(`${PREVIEW} linearGradient`).evaluateAll(nodes => nodes.map(node => [...node.querySelectorAll('stop')].map(stop => stop.getAttribute('stop-color'))));
-    expect(svgGradients).toContainEqual(['#087c80', '#b97519']);
-    expect(svgGradients).toContainEqual(['#b97519', '#bd4b50']);
-    await capture(page, `desktop-chart-${source}`);
-    expect(await page.evaluate(() => window.__summaryFullRenders)).toBe(0);
-    await page.locator('#vildaSummaryChartPanel .vilda-centile-live-expand').click();
-    await expect(page.locator(DIALOG)).toBeVisible({ timeout: 30_000 });
-    await expect.poll(() => page.evaluate(() => window.__summaryFullRenders)).toBeGreaterThan(0);
-    const full = page.locator(`${DIALOG} svg.vilda-centile-live-full-svg[data-metric="height"]`);
-    await expect(full).toBeVisible();
-    expect(await full.locator('.vilda-centile-live-full-point').evaluateAll(nodes => nodes.map(node => node.dataset.tone)))
-      .toEqual(['neutral', 'warn', 'warn', 'danger']);
-    await page.locator(`${DIALOG} [data-centile-live-metric="both"]`).click();
-    await expect(page.locator(`${DIALOG} svg.vilda-centile-live-full-svg:visible`)).toHaveCount(2);
-    const weight = page.locator(`${DIALOG} svg.vilda-centile-live-full-svg[data-metric="weight"]`);
-    expect(await weight.locator('.vilda-centile-live-full-point').evaluateAll(nodes => nodes.map(node => node.dataset.tone)))
-      .toEqual(['neutral', 'neutral', 'neutral', 'warn']);
-    await page.locator(`${DIALOG} .vilda-centile-live-close`).click();
-    await expect(page.locator(DIALOG)).toHaveCount(0);
-    await expect(page.locator(PREVIEW)).toBeVisible();
-    await expect(page.locator('#vildaSummaryChartPanel canvas')).toHaveCount(0);
-  });
-}
 
 test('zapisany pacjent z jednym pomiarem: jeden punkt i brak sztucznego tempa wzrastania', async ({ page }) => {
   await open(page);

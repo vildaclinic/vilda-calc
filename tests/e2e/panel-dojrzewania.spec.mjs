@@ -3,8 +3,8 @@ import { fixturePreferences } from '../support/centile-live-fixture.mjs';
 import { prepareDocProUserFlow } from '../support/clear-current-state-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
-// GROWTH-PUB-ONE / GROWTH-HV-KARTA — panel „Dojrzewanie płciowe" w formularzu głównym
-// jako jedyne miejsce wpisu (decyzja właściciela 2026-09-09) i HV-SDS w karcie wzrostowej.
+// GROWTH-PUB-ONE — panel „Dojrzewanie płciowe" w formularzu głównym
+// jako jedyne miejsce wpisu (decyzja właściciela 2026-09-09).
 //
 // Pomiar idzie przez prawdziwy formularz: rozwinięcie panelu, wpis, zapis do rekordu
 // i powrót po ponownym wczytaniu. Sprzeczności sprawdzamy na żywym DOM, bo to jedyny
@@ -38,10 +38,6 @@ async function otworzPanel(page, opcjonalne = true) {
   }
 }
 
-test.describe('Panel jest jednym miejscem wpisu', () => {
-
-});
-
 test.describe('Sprzeczności są pokazywane, nie rozstrzygane', () => {
   test('Tanner I przy wpisanym starcie pokwitania', async ({ page }) => {
     await otworz(page);
@@ -57,7 +53,6 @@ test.describe('Sprzeczności są pokazywane, nie rozstrzygane', () => {
     await expect(etap(page, 1)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#pubertyOnsetAge')).toHaveValue('10');
   });
-
 });
 
 test.describe('Panel zapisuje do rekordu i z niego wraca', () => {
@@ -127,25 +122,6 @@ test.describe('Panel zapisuje do rekordu i z niego wraca', () => {
   });
 });
 
-test.describe('HV-SDS w karcie wzrostowej', () => {
-  // Od #1363 (P-TEMPO-DATY) tempo liczy się z bieżącym pomiarem wizyty (currentHeight), a ostatni
-  // wiersz historii nie zastępuje go już po cichu. Ten sam przedział podajemy więc jako historię
-  // i pomiar bieżący, tak jak robi to karta.
-  const KARTA = async (page, opcje) => page.evaluate((o) => {
-    const biezacy = o.pomiary[o.pomiary.length - 1];
-    const model = window.VildaTrajectoryAnalysis.analyze({
-      sex: o.sex,
-      currentAgeMonths: o.nowM,
-      currentHeight: biezacy.height,
-      currentWeight: biezacy.weight,
-      measurements: o.pomiary.slice(0, -1),
-      source: 'PALCZEWSKA',
-    });
-    return model ? window.VildaTrajectoryAnalysis.buildHtml(model) : null;
-  }, opcje);
-
-});
-
 test.describe('Wzrost przy menarche (GROWTH-PRED-TW2B) w panelu', () => {
   test('pole mieszka w panelu i zgłasza sprzeczności: u chłopca; większy niż wzrost obecny', async ({ page }) => {
     await otworz(page);
@@ -208,7 +184,6 @@ test.describe('„Wyczyść wszystkie pola” zostawia formularz w stanie wyjśc
 });
 
 test.describe('Objętość jąder mieszka w panelu, nie w karcie zaawansowanej', () => {
-
   test('u dziewczynki pole jest schowane tą samą regułą co dotąd', async ({ page }) => {
     await otworz(page);
     await otworzPanel(page);

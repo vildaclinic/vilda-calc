@@ -5,7 +5,7 @@ import { wytnijFunkcje } from './sesja-zapisu-uprzaz.mjs';
 // P-BLOKADA-POWLOKI (decyzja właściciela z 2026-12-03): blokada z bezczynności i „Wyloguj się” w powłoce app.html
 // przeładowują powłokę na jej własnym adresie, na Starcie z ekranem logowania. Samodzielne strony nadal przechodzą
 // na index.html. Produkcyjne funkcje z vilda_auth_ui.js wycięte po nazwie; atrapy dotyczą tylko okna.
-// Przebieg w przeglądarce: tests/e2e/blokada-powloki.spec.mjs i blokada-powloki-mobile.spec.mjs.
+// Przebieg w przeglądarce: tests/e2e/blokada-powloki.spec.mjs.
 const source = fs.readFileSync(new URL('../../vilda_auth_ui.js', import.meta.url), 'utf8');
 const cut = ['vildaShellHostDocument', 'vildaReloadShellAtStart'].map(name => wytnijFunkcje(source, name)).join(';');
 const helpers = win => new Function('i', cut + ';return {host:vildaShellHostDocument,reload:vildaReloadShellAtStart};')(win);

@@ -246,4 +246,3 @@ test('kontrola: zgodne dane w obu zapisach — ani ostrzeżenia w karcie SGA, an
   await expect(sekcja.locator('.vilda-ur, .vilda-ur-plakietka')).toHaveCount(0);
   await expect(sekcja).not.toHaveClass(/is-open/);
 });
-

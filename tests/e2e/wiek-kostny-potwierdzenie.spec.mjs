@@ -2,7 +2,7 @@
 //   1. prognoza wzrostu ostatecznego tylko z badania nie starszego niż 12 miesięcy, a karta mówi, dlaczego jej nie ma;
 //   2. dawna wartość bez daty badania należy do pierwszego pomiaru z tą liczbą („Przypisz do pierwszego”), a inny pomiar lekarz
 //      wskazuje w „Dane i pomiary”.
-// Liczenie: wiek-kostny-prognoza.test.mjs; telefon: wiek-kostny-potwierdzenie-mobile.spec.mjs. Wszystkie osoby i pomiary są
+// Liczenie: wiek-kostny-prognoza.test.mjs. Wszystkie osoby i pomiary są
 // fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalAccount, createFictionalVault, FICTIONAL_VAULT_PASSWORD, readyForPatient } from '../support/centile-live-fixture.mjs';

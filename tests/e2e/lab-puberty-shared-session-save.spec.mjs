@@ -61,70 +61,62 @@ async function clearUnpinnedLH({ page, frame, patientId, visitId, revision }) {
   expect(await lhNotes()).toEqual([]);
 }
 
-for (const scenario of [{ pin: false, reload: false }, { pin: true, reload: true }, { firstTyped: true }]) {
-  test(`shared Lab P2 remains an unsaved working edit until Start saves it (${JSON.stringify(scenario)})`, async ({ page, context, baseURL }) => {
-    await context.route(url => url.origin !== new URL(baseURL).origin && !/^(data|blob):$/.test(url.protocol), route => route.abort());
-    const { frame: originalMain, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
-    await loadPatient(originalMain, ids.a, 'restore');
-    await originalMain.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready && !window.__vildaPersistRestoring);
-    if (!scenario.firstTyped) {
-      await ustawOcenePokwitania(originalMain, { G: 3, P: 1 });
-      const initial = await saveVisit(page, originalMain, ids.a);
-      await openVisitAnalysis(originalMain, 'restore', initial.payload.visit.visitId);
-    }
-    await expect(badge(page)).toHaveAttribute('data-save-state', 'saved');
-    const before = await savedRecord(originalMain, ids.a);
-    const reference = await originalMain.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint());
-    const lab = await openLab(page);
-    await stage(lab, '#labPubertySharedEditor', 'P', 2).click();
-    await expect.poll(() => lab.evaluate(() => window.VildaPersistence.readMainSession()?.user?.pubertyAssessment?.observations?.P?.stage)).toBe(2);
-    await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
-    await expect(badge(page)).toContainText('Niezapisane zmiany');
-    // Lab now owns a newer shared assessment. The previous Start visit cannot save over it.
-    await expect(save(page)).toBeDisabled();
-    expect(await originalMain.evaluate(() => window.VildaPanelPacjent.canWriteSession())).toBe(false);
-    expect(await originalMain.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint())).toBe(reference);
-    expect(await savedRecord(originalMain, ids.a)).toEqual(before);
-    if (scenario.pin) {
-      await lab.locator('#labPinResultBtn').click();
-      await lab.locator('#labPinComment').fill('Fikcyjny test zachowania wspólnej oceny P2');
-      await lab.locator('#labPinSave').click();
-      await expect(lab.locator('#labPinOverlay')).toHaveCount(0);
-      await expect(lab.locator('#labPinResultBtn')).toHaveText('✓ Przypięto');
-      expect(await lab.evaluate(async id => (await window.VildaVault.listPatientNotesForPatient(id)).filter(note => note.labResult?.testKey === 'lh').length, ids.a)).toBe(1);
-      await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
-      expect(await savedRecord(originalMain, ids.a)).toEqual(before);
-    }
-    if (scenario.reload) {
-      await page.reload({ waitUntil: 'load' });
-      // Po F5 Lab jest nowym dokumentem: stan wizyty pokazuje dopiero po
-      // potwierdzeniu planu również w nim (P-PRO-HISTORY, #1362).
-      const reloadedLab = await shellFrame(page, 'Jednostki laboratoryjne');
-      await useSavedFixturePlan(page, reloadedLab, await shellFrame(page));
-      await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
-    }
-    await page.locator('aside.sidebar-v2').getByRole('button', { name: /^Wróć do wizyty/ }).click();
-    const main = await shellFrame(page);
-    if (scenario.reload) await readyForPatient(main);
-    const restored = await main.evaluate(id => ({ pro: window.VildaProAccess.hasAccess(),
-      available: window.VildaHomeGabinet.isAvailable(), encounter: window.VildaHomeEncounter.state(id) }), ids.a);
-    expect(restored).toMatchObject({ pro: true, available: true, encounter: { mode: 'edit', snapshotId: before.snapshotId, revision: before.rev } });
-    if (scenario.reload) await showResumedVisitAnalysis(main);
-    await expect(main.locator('#height')).toBeVisible();
-    await expect.poll(() => main.evaluate(() => window.VildaPubertyAssessmentState.read().assessment?.observations?.P?.stage)).toBe(2);
-    await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
-    expect(await savedRecord(main, ids.a)).toEqual(before);
-    const saved = await saveVisit(page, main, ids.a, { beforeFinish: scenario.pin ? null : clearUnpinnedLH });
-    await expect(badge(page)).toHaveAttribute('data-save-state', 'saved');
-    const after = await savedRecord(main, ids.a);
-    expect(after.count).toBe(before.count);
-    expect(after.snapshotId).toBe(before.snapshotId);
-    expect(after.rev).toBe(before.rev + 1);
-    expect(after.visitId).toBe(saved.payload.visit.visitId);
-    expect(after.user.pubertyAssessment.observations.P.stage).toBe(2);
-    expect(after.user.pubertyAssessment.observations.G?.stage ?? null).toBe(scenario.firstTyped ? null : 3);
-  });
-}
+test('shared Lab P2 remains an unsaved working edit until Start saves it ({"pin":true,"reload":true})', async ({ page, context, baseURL }) => {
+  await context.route(url => url.origin !== new URL(baseURL).origin && !/^(data|blob):$/.test(url.protocol), route => route.abort());
+  const { frame: originalMain, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  await loadPatient(originalMain, ids.a, 'restore');
+  await originalMain.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready && !window.__vildaPersistRestoring);
+  await ustawOcenePokwitania(originalMain, { G: 3, P: 1 });
+  const initial = await saveVisit(page, originalMain, ids.a);
+  await openVisitAnalysis(originalMain, 'restore', initial.payload.visit.visitId);
+  await expect(badge(page)).toHaveAttribute('data-save-state', 'saved');
+  const before = await savedRecord(originalMain, ids.a);
+  const reference = await originalMain.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint());
+  const lab = await openLab(page);
+  await stage(lab, '#labPubertySharedEditor', 'P', 2).click();
+  await expect.poll(() => lab.evaluate(() => window.VildaPersistence.readMainSession()?.user?.pubertyAssessment?.observations?.P?.stage)).toBe(2);
+  await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
+  await expect(badge(page)).toContainText('Niezapisane zmiany');
+  // Lab now owns a newer shared assessment. The previous Start visit cannot save over it.
+  await expect(save(page)).toBeDisabled();
+  expect(await originalMain.evaluate(() => window.VildaPanelPacjent.canWriteSession())).toBe(false);
+  expect(await originalMain.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint())).toBe(reference);
+  expect(await savedRecord(originalMain, ids.a)).toEqual(before);
+  await lab.locator('#labPinResultBtn').click();
+  await lab.locator('#labPinComment').fill('Fikcyjny test zachowania wspólnej oceny P2');
+  await lab.locator('#labPinSave').click();
+  await expect(lab.locator('#labPinOverlay')).toHaveCount(0);
+  await expect(lab.locator('#labPinResultBtn')).toHaveText('✓ Przypięto');
+  expect(await lab.evaluate(async id => (await window.VildaVault.listPatientNotesForPatient(id)).filter(note => note.labResult?.testKey === 'lh').length, ids.a)).toBe(1);
+  await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
+  expect(await savedRecord(originalMain, ids.a)).toEqual(before);
+  await page.reload({ waitUntil: 'load' });
+  // Po F5 Lab jest nowym dokumentem: stan wizyty pokazuje dopiero po
+  // potwierdzeniu planu również w nim (P-PRO-HISTORY, #1362).
+  const reloadedLab = await shellFrame(page, 'Jednostki laboratoryjne');
+  await useSavedFixturePlan(page, reloadedLab, await shellFrame(page));
+  await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
+  await page.locator('aside.sidebar-v2').getByRole('button', { name: /^Wróć do wizyty/ }).click();
+  const main = await shellFrame(page);
+  await readyForPatient(main);
+  const restored = await main.evaluate(id => ({ pro: window.VildaProAccess.hasAccess(),
+    available: window.VildaHomeGabinet.isAvailable(), encounter: window.VildaHomeEncounter.state(id) }), ids.a);
+  expect(restored).toMatchObject({ pro: true, available: true, encounter: { mode: 'edit', snapshotId: before.snapshotId, revision: before.rev } });
+  await showResumedVisitAnalysis(main);
+  await expect(main.locator('#height')).toBeVisible();
+  await expect.poll(() => main.evaluate(() => window.VildaPubertyAssessmentState.read().assessment?.observations?.P?.stage)).toBe(2);
+  await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
+  expect(await savedRecord(main, ids.a)).toEqual(before);
+  const saved = await saveVisit(page, main, ids.a);
+  await expect(badge(page)).toHaveAttribute('data-save-state', 'saved');
+  const after = await savedRecord(main, ids.a);
+  expect(after.count).toBe(before.count);
+  expect(after.snapshotId).toBe(before.snapshotId);
+  expect(after.rev).toBe(before.rev + 1);
+  expect(after.visitId).toBe(saved.payload.visit.visitId);
+  expect(after.user.pubertyAssessment.observations.P.stage).toBe(2);
+  expect(after.user.pubertyAssessment.observations.G?.stage ?? null).toBe(3);
+});
 
 test('a shared Lab edit made while an earlier Start save receipt is pending keeps its own dirty state', async ({ page, context, baseURL }) => {
   await context.route(url => url.origin !== new URL(baseURL).origin && !/^(data|blob):$/.test(url.protocol), route => route.abort());

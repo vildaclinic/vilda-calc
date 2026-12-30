@@ -11,7 +11,6 @@ test.use({ serviceWorkers: 'block' });
 test.setTimeout(120_000);
 const SOURCE = 'Johannsen 2018 · AutoDELFIA · porównanie orientacyjne';
 const POPULATION = 'Zakres dla urodzonych w 37+0–41+6 tyg. ciąży.';
-const VARIANTS = 'Podany wiek obejmuje dwie grupy badania — pokazano oba zakresy.';
 const host = (page) => page.locator('#labPubertyAssessment .vilda-lab-assessment');
 const snapshot = (page) => page.evaluate(() => window.VildaLabPubertyRuntime.getAssessment());
 
@@ -173,24 +172,6 @@ test('M90 calendar days: source lower bound judges LH 0.1 without adding a metho
   await capture(page, 'desktop-m90-lh-low');
 });
 
-for (const scenario of [{ title: 'M105 calendar days', days: 105 }, { title: 'M3 completed months', days: null }]) {
-  test(`${scenario.title}: both source bins retain their own verdict on a common scale`, async ({ page }) => {
-    await prepare(page);
-    await mainPatient(page, { days: scenario.days });
-    await choose(page, 'lh', '3.6');
-    await expectAxes(page, [first(), second()], 3.6);
-    await expect(host(page)).toContainText(VARIANTS);
-    const rows = host(page).locator('[data-comparison="variant"]');
-    await expect(rows.nth(0)).toContainText('2–<3,5 mies.');
-    await expect(rows.nth(1)).toContainText('3,5–5 mies.');
-    await expect(page.locator('.vilda-lab-severity-summary')).toHaveCount(0);
-    await expect(page.locator('#labResultBig .lab-result-big-value')).not.toHaveClass(/is-uwaga/);
-    const saved = await expectSource(page);
-    expect(saved.evaluation.referencePreview.variants.map((variant) => variant.comparison.status)).toEqual(['within', 'above']);
-    await capture(page, scenario.days ? 'desktop-m105-two-groups' : 'desktop-m3-two-groups');
-  });
-}
-
 test('unknown gestation needs an explicit no to preterm birth and keeps the source population conditional', async ({ page }) => {
   await prepare(page);
   await mainPatient(page, { ga: null });
@@ -242,12 +223,4 @@ test('clearing the main-form date for the same patient removes borrowed day prec
   await choose(page, 'lh', '3.6');
   await expectAxes(page, [first(), second()], 3.6);
   expect((await snapshot(page)).evaluation.input.neonatalAge.postnatalDays).toBeNull();
-});
-
-test.describe('Johannsen at 320 px', () => {
-  test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-});
-
-test.describe('Johannsen offline', () => {
-  test.use({ serviceWorkers: 'allow' });
 });

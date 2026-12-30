@@ -38,4 +38,3 @@ test('care plans mobile: result form remains usable in landscape and an unchecke
   });
   await noHorizontalOverflow(page);
 });
-

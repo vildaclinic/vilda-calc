@@ -187,4 +187,3 @@ test('care plans: patient choices and confirmation distinguish equal names, equa
   const saved = plans.find(plan => plan.title === 'Fikcyjny plan właściwego pacjenta o wspólnej nazwie');
   expect(saved.patientId).toBe(ids[1]);
 });
-

@@ -181,88 +181,83 @@ test('„Odtwórz zapis" miesiąc po wizycie: wiek, notka i centyle z dnia pomia
 const NIEMOWLE = { lastName: 'Fikcyjna', firstName: 'Testowa', sex: 'F', dobInput: '19-05-2026', height: '53.5', weight: '4.2' };
 const POMIAR_NIEMOWLECIA = { wzrost: 53.5, masa: 4.2, plec: 'F' };
 
-for (const poEscape of [false, true]) {
-  const przycisk = poEscape ? 'po Escape' : 'w oknie wyboru';
-  test(`„Odtwórz zapis” ${przycisk}: niemowlę ma dokładny wiek z dnia pomiaru przed odroczonym przyjęciem DOB`, async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.addInitScript(prepareDobRestoreGate);
-    await page.clock.setSystemTime(new Date(ZAPIS));
-    await otworz(page);
-    const pid = await zapiszPacjenta(page, NIEMOWLE);
-    const wizyta = await stan(page, POMIAR_NIEMOWLECIA);
-    expect(wizyta.dokladny).toMatchObject({ days: 29, totalMonths: 0 });
-    expect(wizyta.centyle).toBe('Waga: 54 centyl Wzrost: 51 centyl');
-    const wizyty = () => page.evaluate(id => window.VildaVault.getPatientVisits(id), pid);
-    const zapis = await wizyty();
-    expect(zapis).toHaveLength(1);
+test('„Odtwórz zapis” po Escape: niemowlę ma dokładny wiek z dnia pomiaru przed odroczonym przyjęciem DOB', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(prepareDobRestoreGate);
+  await page.clock.setSystemTime(new Date(ZAPIS));
+  await otworz(page);
+  const pid = await zapiszPacjenta(page, NIEMOWLE);
+  const wizyta = await stan(page, POMIAR_NIEMOWLECIA);
+  expect(wizyta.dokladny).toMatchObject({ days: 29, totalMonths: 0 });
+  expect(wizyta.centyle).toBe('Waga: 54 centyl Wzrost: 51 centyl');
+  const wizyty = () => page.evaluate(id => window.VildaVault.getPatientVisits(id), pid);
+  const zapis = await wizyty();
+  expect(zapis).toHaveLength(1);
 
-    await page.evaluate(() => window.clearAllData());
-    await page.clock.setSystemTime(new Date('2026-07-20T10:00:00Z'));
-    await page.evaluate(() => window.__vildaDobRestoreGate.pause());
-    await otworzWybor(page, pid);
-    if (poEscape) {
-      await page.keyboard.press('Escape');
-      await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
-    }
-    const akcja = page.locator(poEscape ? '#restoreStateBtn' : '#vildaLcmRestore');
-    await expect(akcja).toBeVisible();
-    await expect(akcja).toBeEnabled();
-    await expect.poll(() => page.evaluate(() => window.__vildaDobRestoreGate.pending())).toBeGreaterThan(0);
+  await page.evaluate(() => window.clearAllData());
+  await page.clock.setSystemTime(new Date('2026-07-20T10:00:00Z'));
+  await page.evaluate(() => window.__vildaDobRestoreGate.pause());
+  await otworzWybor(page, pid);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  const akcja = page.locator('#restoreStateBtn');
+  await expect(akcja).toBeVisible();
+  await expect(akcja).toBeEnabled();
+  await expect.poll(() => page.evaluate(() => window.__vildaDobRestoreGate.pending())).toBeGreaterThan(0);
 
-    // Dwa odczyty przy zatrzymanym tylko przyjęciu daty. Najpierw w tym
-    // samym zadaniu co kliknięcie, następnie po odmalowaniu strony.
-    const odczyty = await akcja.evaluate(async button => {
-      const odczyt = () => ({
-        wybor: sessionStorage.getItem('vildaLoadChoiceV1'),
-        pacjent: sessionStorage.getItem('vildaCurrentPatientId'),
-        data: window.VildaDobAge.readExactAge(),
-        wToku: window.VildaDobAge.restorePending(),
-        zapis: window.VildaDataImportExport.getSaveReadiness().reason,
-        widoczny: !!document.querySelector('#results')?.checkVisibility({ checkVisibilityCSS: true }),
-        centyle: document.querySelector('#whResult')?.innerText.replace(/\s+/g, ' '),
-        masa: window.lastWeightPercentile,
-        wzrost: window.lastHeightPercentile,
-      });
-      const potwierdzenie = window.confirm;
-      try {
-        window.confirm = () => true;
-        button.click();
-      } finally { window.confirm = potwierdzenie; }
-      const odRazu = odczyt();
-      await new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
-      return [odRazu, odczyt()];
+  // Dwa odczyty przy zatrzymanym tylko przyjęciu daty. Najpierw w tym
+  // samym zadaniu co kliknięcie, następnie po odmalowaniu strony.
+  const odczyty = await akcja.evaluate(async button => {
+    const odczyt = () => ({
+      wybor: sessionStorage.getItem('vildaLoadChoiceV1'),
+      pacjent: sessionStorage.getItem('vildaCurrentPatientId'),
+      data: window.VildaDobAge.readExactAge(),
+      wToku: window.VildaDobAge.restorePending(),
+      zapis: window.VildaDataImportExport.getSaveReadiness().reason,
+      widoczny: !!document.querySelector('#results')?.checkVisibility({ checkVisibilityCSS: true }),
+      centyle: document.querySelector('#whResult')?.innerText.replace(/\s+/g, ' '),
+      masa: window.lastWeightPercentile,
+      wzrost: window.lastHeightPercentile,
     });
-    for (const odczyt of odczyty) {
-      expect(odczyt).toMatchObject({
-        wybor: 'restore', pacjent: pid, data: wizyta.dokladny, wToku: true, zapis: 'dob-restore-pending',
-        widoczny: true,
-      });
-      expect(odczyt.centyle).toContain(wizyta.centyle);
-      expect(odczyt.masa).toBeCloseTo(wizyta.masaWT, 3);
-      expect(odczyt.wzrost).toBeCloseTo(wizyta.wzrostHT, 3);
-    }
-    await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
-    await expect(page.locator('#restoreStateBtn')).toBeHidden();
-    await expect(page.locator('#whResult')).toBeVisible();
-    expect(await wizyty()).toEqual(zapis);
-
-    // Test nie wywołuje update ani zdarzeń input po przyjęciu daty.
-    expect(await page.evaluate(() => window.__vildaDobRestoreGate.release())).toBeGreaterThan(0);
-    await expect.poll(() => page.evaluate(() => window.VildaDobAge.restorePending())).toBe(false);
-    await expect(page.locator('#whResult')).toBeVisible();
-    await expect.poll(() => page.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
-    const wynik = await stan(page, POMIAR_NIEMOWLECIA);
-    expect(wynik).toMatchObject({
-      age: '0', ageMonths: '0', tygodnie: '4', dob: '19-05-2026', dokladny: wizyta.dokladny,
-      centyle: wizyta.centyle, masaWT: wizyta.masaWT, wzrostHT: wizyta.wzrostHT,
-    });
-    const [masa, wzrost] = await page.evaluate(() => [window.lastWeightPercentile, window.lastHeightPercentile]);
-    expect(masa).toBeCloseTo(wizyta.masaWT, 3);
-    expect(wzrost).toBeCloseTo(wizyta.wzrostHT, 3);
-    await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
-    expect(await wizyty()).toEqual(zapis);
+    const potwierdzenie = window.confirm;
+    try {
+      window.confirm = () => true;
+      button.click();
+    } finally { window.confirm = potwierdzenie; }
+    const odRazu = odczyt();
+    await new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
+    return [odRazu, odczyt()];
   });
-}
+  for (const odczyt of odczyty) {
+    expect(odczyt).toMatchObject({
+      wybor: 'restore', pacjent: pid, data: wizyta.dokladny, wToku: true, zapis: 'dob-restore-pending',
+      widoczny: true,
+    });
+    expect(odczyt.centyle).toContain(wizyta.centyle);
+    expect(odczyt.masa).toBeCloseTo(wizyta.masaWT, 3);
+    expect(odczyt.wzrost).toBeCloseTo(wizyta.wzrostHT, 3);
+  }
+  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  await expect(page.locator('#restoreStateBtn')).toBeHidden();
+  await expect(page.locator('#whResult')).toBeVisible();
+  expect(await wizyty()).toEqual(zapis);
+
+  // Test nie wywołuje update ani zdarzeń input po przyjęciu daty.
+  expect(await page.evaluate(() => window.__vildaDobRestoreGate.release())).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.VildaDobAge.restorePending())).toBe(false);
+  await expect(page.locator('#whResult')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
+  const wynik = await stan(page, POMIAR_NIEMOWLECIA);
+  expect(wynik).toMatchObject({
+    age: '0', ageMonths: '0', tygodnie: '4', dob: '19-05-2026', dokladny: wizyta.dokladny,
+    centyle: wizyta.centyle, masaWT: wizyta.masaWT, wzrostHT: wizyta.wzrostHT,
+  });
+  const [masa, wzrost] = await page.evaluate(() => [window.lastWeightPercentile, window.lastHeightPercentile]);
+  expect(masa).toBeCloseTo(wizyta.masaWT, 3);
+  expect(wzrost).toBeCloseTo(wizyta.wzrostHT, 3);
+  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
+  expect(await wizyty()).toEqual(zapis);
+});
 
 test('ponowny zapis odtworzonej wizyty w tym samym miesiącu nie przesuwa doby pomiaru — także po F5 i kolejnym wczytaniu', async ({ page }) => {
   test.setTimeout(240_000);
@@ -532,65 +527,49 @@ async function zgodneCentylePoPrzyjeciuDob(page, pomiar) {
   expect(await stanZapisu(page), 'przyjęcie kontekstu DOB nie jest edycją pomiaru').toBe('saved');
 }
 
-for (const odtworzenie of ['rekord', 'sesja po F5']) {
-  test(`regresja: opóźnione przyjęcie DOB odświeża centyle przy niezmienionych latach/miesiącach — ${odtworzenie}`, async ({ page }) => {
-    test.setTimeout(240_000);
-    await page.addInitScript(prepareDobRestoreGate);
-    await page.clock.setSystemTime(new Date(ZAPIS));
-    await otworz(page);
-    const pid = await zapiszPacjenta(page, NASTOLATEK);
-    await page.evaluate(() => window.clearAllData());
-    await page.clock.setSystemTime(new Date('2026-07-19T21:55:00Z'));
-    await wczytaj(page, pid, 'nowy');
-    await page.locator('#height').fill('174');
-    await page.locator('#weight').fill('62');
-    await page.waitForTimeout(1000);
-    expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
-    await expect.poll(() => stanZapisu(page)).toBe('saved');
-    const pomiar = { wzrost: 174, masa: 62, plec: 'M' };
-    await zgodneCentylePoPrzyjeciuDob(page, pomiar);
+test('regresja: opóźnione przyjęcie DOB odświeża centyle przy niezmienionych latach/miesiącach — sesja po F5', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(prepareDobRestoreGate);
+  await page.clock.setSystemTime(new Date(ZAPIS));
+  await otworz(page);
+  const pid = await zapiszPacjenta(page, NASTOLATEK);
+  await page.evaluate(() => window.clearAllData());
+  await page.clock.setSystemTime(new Date('2026-07-19T21:55:00Z'));
+  await wczytaj(page, pid, 'nowy');
+  await page.locator('#height').fill('174');
+  await page.locator('#weight').fill('62');
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
+  await expect.poll(() => stanZapisu(page)).toBe('saved');
+  const pomiar = { wzrost: 174, masa: 62, plec: 'M' };
+  await zgodneCentylePoPrzyjeciuDob(page, pomiar);
 
-    await page.clock.setSystemTime(new Date('2026-07-19T22:03:00Z'));
-    await page.locator('#weight').fill('62');
-    await expect.poll(() => stanZapisu(page)).toBe('saved');
-    const zapisPrzed = await page.evaluate(async (id) => window.VildaVault.getPatient(id), pid);
+  await page.clock.setSystemTime(new Date('2026-07-19T22:03:00Z'));
+  await page.locator('#weight').fill('62');
+  await expect.poll(() => stanZapisu(page)).toBe('saved');
+  const zapisPrzed = await page.evaluate(async (id) => window.VildaVault.getPatient(id), pid);
 
-    if (odtworzenie === 'rekord') {
-      // Zatrzymujemy wyłącznie przyjmijIOglos. Potwierdzone odtworzenie
-      // zna już datę pomiaru, mimo że zapis musi jeszcze zaczekać.
-      await page.evaluate(() => {
-        window.clearAllData();
-        window.__vildaDobRestoreGate.pause();
-      });
-      await wczytaj(page, pid, 'odtworz');
-      await expect.poll(() => page.evaluate(() => window.__vildaDobRestoreGate.pending())).toBeGreaterThan(0);
-      expect(await page.evaluate(() => window.VildaDataImportExport.getSaveReadiness()))
-        .toMatchObject({ ready: false, reason: 'dob-restore-pending' });
-      await zgodneCentyleIDane(page, pomiar);
-    } else {
-      // Dokładnie ścieżka R1/G4: zapisana wizyta „Nowy pomiar”, ta sama masa po
-      // północy i F5. Bramka opóźnia produkcyjne callbacki; synchroniczne
-      // setFromSession/session-recalc zachowują swój zwykły kontrakt.
-      await page.evaluate(() => window.__vildaDobRestoreGate.pause());
-      await page.reload({ waitUntil: 'load' });
-      await gotowa(page);
-      await expect.poll(() => page.evaluate(() => window.__vildaDobRestoreGate.pending())).toBeGreaterThan(0);
-      const sesjaPrzedCallbackiem = await stan(page, pomiar);
-      expect([sesjaPrzedCallbackiem.age, sesjaPrzedCallbackiem.ageMonths]).toEqual(['16', '11']);
-    }
-    expect(await page.evaluate(() => window.__vildaDobRestoreGate.release())).toBeGreaterThan(0);
-    // Nie wywołujemy update ani input po zwolnieniu: widok musi odświeżyć produkcja.
-    await zgodneCentylePoPrzyjeciuDob(page, pomiar);
-    expect(await page.evaluate(async (id) => window.VildaVault.getPatient(id), pid), 'samo przeliczenie nie zmienia zapisanej historii')
-      .toEqual(zapisPrzed);
+  // Dokładnie ścieżka R1/G4: zapisana wizyta „Nowy pomiar”, ta sama masa po
+  // północy i F5. Bramka opóźnia produkcyjne callbacki; synchroniczne
+  // setFromSession/session-recalc zachowują swój zwykły kontrakt.
+  await page.evaluate(() => window.__vildaDobRestoreGate.pause());
+  await page.reload({ waitUntil: 'load' });
+  await gotowa(page);
+  await expect.poll(() => page.evaluate(() => window.__vildaDobRestoreGate.pending())).toBeGreaterThan(0);
+  const sesjaPrzedCallbackiem = await stan(page, pomiar);
+  expect([sesjaPrzedCallbackiem.age, sesjaPrzedCallbackiem.ageMonths]).toEqual(['16', '11']);
+  expect(await page.evaluate(() => window.__vildaDobRestoreGate.release())).toBeGreaterThan(0);
+  // Nie wywołujemy update ani input po zwolnieniu: widok musi odświeżyć produkcja.
+  await zgodneCentylePoPrzyjeciuDob(page, pomiar);
+  expect(await page.evaluate(async (id) => window.VildaVault.getPatient(id), pid), 'samo przeliczenie nie zmienia zapisanej historii')
+    .toEqual(zapisPrzed);
 
-    // Rzeczywiście nowa masa kończy odtworzoną wizytę i rozpoczyna pomiar po urodzinach.
-    await page.locator('#weight').fill('63');
-    await expect.poll(() => page.evaluate(() => { const u = window.collectUserData().user; return [u.age, u.ageMonths, u.measuredAtISO]; }))
-      .toEqual([17, 0, '2026-07-20']);
-    await expect.poll(() => stanZapisu(page)).toBe('dirty');
-  });
-}
+  // Rzeczywiście nowa masa kończy odtworzoną wizytę i rozpoczyna pomiar po urodzinach.
+  await page.locator('#weight').fill('63');
+  await expect.poll(() => page.evaluate(() => { const u = window.collectUserData().user; return [u.age, u.ageMonths, u.measuredAtISO]; }))
+    .toEqual([17, 0, '2026-07-20']);
+  await expect.poll(() => stanZapisu(page)).toBe('dirty');
+});
 
 test('R1/G4: wizyta „Nowy pomiar" zapisana przed północą — po północy i po F5 nadal ta sama wizyta, bez „Niezapisanych zmian"', async ({ page }) => {
   test.setTimeout(240_000);

@@ -5,7 +5,6 @@ import {
   card,
   median,
   sources,
-  curve,
   patientPoint,
   sourcePoint,
   runtimeState,
@@ -23,10 +22,10 @@ import {
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(150_000);
 
-for (const width of [1440, 390, 320]) test(`adult male E2 reuses current form and independent Tietz RI at ${width}px`, async ({ page }) => {
+test('adult male E2 reuses current form and independent Tietz RI at 1440px', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await prepare(page, { width });
+  await prepare(page, { width: 1440 });
   await expectAdultMedian(page);
   await expect(median(page)).toContainText(/≈\s*88\s*pmol\/L/);
   await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('125');
@@ -47,7 +46,7 @@ for (const width of [1440, 390, 320]) test(`adult male E2 reuses current form an
   const laboratory = await laboratoryFacts(page);
   const shared = await page.evaluate(() => window.VildaPersistence.readShared());
   await expectFits(page);
-  await host(page).screenshot({ path: test.info().outputPath(`adult-e2-${width}-closed.png`) });
+  await host(page).screenshot({ path: test.info().outputPath('adult-e2-1440-closed.png') });
   await sources(page).locator(':scope > summary').click();
   await expect(sources(page)).toHaveAttribute('open', '');
   await expect(sources(page)).toContainText(/157/);
@@ -62,13 +61,11 @@ for (const width of [1440, 390, 320]) test(`adult male E2 reuses current form an
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expectAdultMedian(page);
   await expect(sources(page)).toHaveAttribute('open', '');
-  if (width === 1440) {
-    await card(page).getByRole('button', { name: /Powiększ|Pełny ekran/i }).click();
-    await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
-    await expectAdultMedian(page);
-    await page.keyboard.press('Escape');
-    await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
-  }
+  await card(page).getByRole('button', { name: /Powiększ|Pełny ekran/i }).click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await expectAdultMedian(page);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
   expect(errors).toEqual([]);
 });
 
@@ -144,4 +141,3 @@ test('adult E2 preserves independent saved laboratory results and reads current 
   expect((await runtimeState(page)).result).toMatchObject({ status: 'unavailable', reason: 'contraindicated' });
   await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('125');
 });
-

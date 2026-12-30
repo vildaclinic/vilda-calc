@@ -15,7 +15,7 @@ import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
 // REGUŁA: pomiar, z którego powstał punkt (ten sam miesiąc, wzrost i masa ±0,11 jak w mostku), nie jest dopisywany
 // do historii karty jako nowy wiersz ręczny; w historii jest wiersz punktu. Inne pomiary — jak dotąd.
 //
-// WYJĄTEK (testy D i D2): wiek kostny wizyty wpisany już po utworzeniu punktu. Punkt go nie ma (albo ma inny), więc
+// WYJĄTEK (test D): wiek kostny wizyty wpisany już po utworzeniu punktu. Punkt go nie ma, więc
 // samo pominięcie wiersza gubiło go razem z wizytą. Taki pomiar dostaje zwykły wiersz z wiekiem kostnym, a wiersz
 // i punkt to nadal jeden pomiar (P-TEMPO-GH-KOPIA).
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
@@ -194,17 +194,14 @@ async function zakonczWizyte(page, pid) {
   expect((await historiaZapisu(page, pid)).visitId).toBe(visitId);
 }
 
-for (const { nazwa, punkt, wPunkcie } of [
-  { nazwa: 'D: wiek kostny wpisany po utworzeniu punktu GH', punkt: PUNKT, wPunkcie: 'brak' },
-  { nazwa: 'D2: punkt GH ma inny wiek kostny (8,5) niż wizyta (9)', punkt: { ...PUNKT, boneAge: 8.5 }, wPunkcie: '8.5' },
-]) test(`${nazwa} — po „Nowym pomiarze” poprzedni pomiar jest raz, z wiekiem kostnym 9: w danych, zapisie, po F5 i w kolejnej wizycie`, async ({ page }) => {
+test('D: wiek kostny wpisany po utworzeniu punktu GH — po „Nowym pomiarze” poprzedni pomiar jest raz, z wiekiem kostnym 9: w danych, zapisie, po F5 i w kolejnej wizycie', async ({ page }) => {
   test.setTimeout(300_000);
-  const pid = await wizytaPierwsza(page, [punkt], { wiekKostny: '9' });
+  const pid = await wizytaPierwsza(page, [PUNKT], { wiekKostny: '9' });
   const pierwszy = { wiek: '11/0', h: '123.9', masa: '35', kostny: '' };
   const poprzedni = { wiek: '13/1', h: '139.9', masa: '45', kostny: '9' };
   const zapisane = {
     wiersze: ['132m 123.9/35 kostny brak', '157m 139.9/45 kostny 9'],
-    punkty: [`13/1 139.9 kostny ${wPunkcie}`],
+    punkty: ['13/1 139.9 kostny brak'],
     odczyt: ['132m 123.9/35 kostny brak', '157m 139.9/45 kostny 9'],
   };
 

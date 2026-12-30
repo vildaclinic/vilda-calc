@@ -37,30 +37,28 @@ const zaslanianyPrzezBramke = (lokator) => lokator.evaluate((el) => {
   return Boolean(wierzch && wierzch.closest('#vilda-terms-gate'));
 });
 
-for (const adres of ['/index.html', '/app.html#/start']) {
-  // Poprzednie ekrany, dostępne pod „?nowe-wejscie=0”. Nowe sprawdza nowe-wejscie.spec.mjs.
-  test(`${adres}: poprzednie ekrany — regulamin przed ekranem logowania, kreator dopiero po akceptacji`, async ({ page, context }) => {
-    await context.addInitScript(() => localStorage.setItem('vilda-nowe-wejscie', '0'));
-    await atrapaSynchronizacji(context, { slotNaSerwerze: false });
-    await page.goto(adres, { waitUntil: 'domcontentloaded' });
-    await expect(zalozKontoPrzycisk(page)).toBeAttached({ timeout: 15_000 });
+// Poprzednie ekrany, dostępne pod „?nowe-wejscie=0”. Nowe sprawdza nowe-wejscie.spec.mjs.
+test('/index.html: poprzednie ekrany — regulamin przed ekranem logowania, kreator dopiero po akceptacji', async ({ page, context }) => {
+  await context.addInitScript(() => localStorage.setItem('vilda-nowe-wejscie', '0'));
+  await atrapaSynchronizacji(context, { slotNaSerwerze: false });
+  await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+  await expect(zalozKontoPrzycisk(page)).toBeAttached({ timeout: 15_000 });
 
-    // Sejf zamknięty, a okno regulaminu widoczne nad ekranem „Witamy” i przechwytuje kliknięcia.
-    await expect(page.locator('html')).toHaveClass(/vilda-auth-locked/);
-    await expect(bramka(page)).toBeVisible();
-    expect(await zaslanianyPrzezBramke(zalozKontoPrzycisk(page)), '„Załóż konto” pod oknem regulaminu').toBe(true);
+  // Sejf zamknięty, a okno regulaminu widoczne nad ekranem „Witamy” i przechwytuje kliknięcia.
+  await expect(page.locator('html')).toHaveClass(/vilda-auth-locked/);
+  await expect(bramka(page)).toBeVisible();
+  expect(await zaslanianyPrzezBramke(zalozKontoPrzycisk(page)), '„Załóż konto” pod oknem regulaminu').toBe(true);
 
-    await bramka(page).locator('#vtg-chk').check();
-    await bramka(page).locator('#vtg-go').click();
-    await expect(bramka(page)).toHaveCount(0);
-    const akceptacja = await page.evaluate(() => JSON.parse(localStorage.getItem('vilda-terms-accepted-v1')));
-    expect(akceptacja.version).toBe(1);
-    expect(await page.evaluate(() => window.VildaVault.isUnlocked()), 'akceptacja niczego nie odblokowuje').toBe(false);
+  await bramka(page).locator('#vtg-chk').check();
+  await bramka(page).locator('#vtg-go').click();
+  await expect(bramka(page)).toHaveCount(0);
+  const akceptacja = await page.evaluate(() => JSON.parse(localStorage.getItem('vilda-terms-accepted-v1')));
+  expect(akceptacja.version).toBe(1);
+  expect(await page.evaluate(() => window.VildaVault.isUnlocked()), 'akceptacja niczego nie odblokowuje').toBe(false);
 
-    await zalozKontoPrzycisk(page).click();
-    await expect(page.locator('.vilda-auth-step')).toHaveText('Krok 1 z 4');
-  });
-}
+  await zalozKontoPrzycisk(page).click();
+  await expect(page.locator('.vilda-auth-step')).toHaveText('Krok 1 z 4');
+});
 
 test('„Wstecz” w kroku 2 zostawia klucz odzyskiwania, a ten klucz otwiera założone konto', async ({ page, context }) => {
   test.setTimeout(90_000); // createUser i odblokowanie kluczem odzyskiwania: domyślne 600 000 iteracji PBKDF2

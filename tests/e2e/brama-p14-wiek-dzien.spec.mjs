@@ -444,4 +444,3 @@ test('wzrost i masa usunięte z ostatniej wizyty w drugim oknie: zapis nie tworz
   expect(wiersze.filter(row => row.height == null && row.weight == null)).toEqual([]);
   expect((await nastepnyZapis(page, praca)).wzrastanie).toEqual(oczekiwane);
 });
-

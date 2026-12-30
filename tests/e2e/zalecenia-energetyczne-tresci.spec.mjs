@@ -91,4 +91,3 @@ test('14-latek z nadwagą (bez otyłości): witamina D 1000–2000 IU bez podwoj
   expect(r.text).toContain(`BMI 27,5 kg/m², centyl ok. ${pctS} dla wieku i płci, z-score ${r.zS} – nadwaga (85.–97. centyl).`);
 
 });
-

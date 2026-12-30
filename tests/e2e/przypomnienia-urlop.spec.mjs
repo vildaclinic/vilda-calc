@@ -1,5 +1,4 @@
 import { fixturePreferences } from '../support/centile-live-fixture.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
@@ -15,8 +14,6 @@ import { expect, test } from '../support/test-czas.mjs';
 // Zmierzone przed poprawką: karta „Przypomnienia 3 · Zaległe 1 (Urlop wczoraj) · Dziś 2
 // (pacjent + Urlop dziś)”, odznaka data-count="3", Terminarz „⚠ Zaległe: 1 wydarzenie — Urlop”,
 // a modal pokazywał tylko jeden wiersz — czyli licznik i lista mówiły co innego.
-
-const previousCardTest = test.extend({baseURL:withPreviousHomeRelease});
 
 const HASLO = 'E2e#Urlop!2026guard';
 

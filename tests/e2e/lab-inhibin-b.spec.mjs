@@ -354,7 +354,3 @@ test('real pin, series and history retain mass units, source ranges and censored
     await expect(recorded).toContainText(note.labResult.value);
   }
 });
-
-test.describe('inhibin B offline', () => {
-  test.use({ serviceWorkers: 'allow' });
-});

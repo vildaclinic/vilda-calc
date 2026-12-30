@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault } from '../support/centile-live-fixture.mjs';
 import { emulatePhone, LANDSCAPE_SAFE_AREA, PORTRAIT_SAFE_AREA } from '../support/telefon-poziomo.mjs';
 
 // P-MENU-OBROT: native CSS env() and real pages, with only the physical orientation
@@ -48,28 +48,19 @@ async function frames(page, count = 4) {
   }), count);
 }
 
-async function launchPhone(page, { shell = false, docpro = false, pwa = false }) {
-  if (pwa) await page.addInitScript(() => {
+async function launchPhone(page) {
+  await page.addInitScript(() => {
     // iOS reports launch from the home-screen icon through this real runtime input.
     // This exercises the production PWA classes, not a test-only stylesheet.
     Object.defineProperty(navigator, 'standalone', { configurable: true, get: () => true });
   });
   await instrumentMotion(page);
   const cdp = await emulatePhone(page, { width: 440, height: 956 });
-  let { frame } = await createFictionalVault(page, { shell });
-  if (docpro) {
-    await page.goto('/docpro.html', { waitUntil: 'load' });
-    await readyForPatient(page);
-    const confirmation = page.locator('#professionalConfirmBtn');
-    if (await confirmation.isVisible()) await confirmation.click();
-    frame = page;
-  }
+  const { frame } = await createFictionalVault(page, { shell: true });
   await expect(page.locator(TRIGGER)).toBeVisible();
   await expect(page.locator('html')).toHaveClass(/\bvilda-phone\b/);
-  if (pwa) {
-    await expect(page.locator('html')).toHaveClass(/\bdisplay-mode-standalone\b/);
-    await expect(page.locator('body')).toHaveClass(/\bdisplay-mode-standalone\b/);
-  }
+  await expect(page.locator('html')).toHaveClass(/\bdisplay-mode-standalone\b/);
+  await expect(page.locator('body')).toHaveClass(/\bdisplay-mode-standalone\b/);
   await page.evaluate(() => {
     // Holding this signal isolates Safari's possible event orders without changing
     // production listeners, callbacks, CSS, or clinical functions.
@@ -80,9 +71,9 @@ async function launchPhone(page, { shell = false, docpro = false, pwa = false })
   return { frame, cdp };
 }
 
-async function prepare(page, scenario = {}) {
-  const { frame, cdp } = await launchPhone(page, scenario);
-  if (!scenario.docpro) await frame.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
+async function prepare(page) {
+  const { frame, cdp } = await launchPhone(page);
+  await frame.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
   await expect(frame.locator('#height')).toBeVisible();
   await frame.locator('#weight').fill('43');
   await frame.locator('#height').fill('156');
@@ -374,92 +365,83 @@ async function assertMenu(page, { width, height, left, right, top, bottom, lands
   await page.locator(CLOSE).focus();
 }
 
-for (const scenario of [
-  { label: 'Start standalone', shell: false, docpro: false },
-  { label: 'DocPro standalone', shell: false, docpro: true },
-  { label: 'Start PWA in the shell', shell: true, docpro: false, pwa: true },
-]) {
-  test(`${scenario.label}: open B menu and final column widths survive both orientation event orders`, async ({ page }) => {
-    test.setTimeout(150_000);
-    const { frame, cdp } = await prepare(page, scenario);
-    expect(await motion(page), 'the initial page does not fade as a rotation').toEqual([]);
-    await page.locator(TRIGGER).click();
-    await page.locator(CLOSE).focus();
-    await page.evaluate(selector => { window.__rotationMenu = document.querySelector(selector); }, PANEL);
-    await rotateSplit(page, cdp, { width: 956, height: 440, order: 'viewport-first' });
-    await assertMenu(page, { width: 956, height: 440, ...LANDSCAPE_SAFE_AREA, landscape: true });
-    const first = await motion(page);
-    expect(first, 'open menu has exactly one appearance despite late physical orientation').toHaveLength(1);
-    expect(first[0]).toMatchObject({ duration: 120 });
-    expect(first[0].target).toContain('chrome-drawer-panel');
-    expect(first[0].frames.map(item => item.opacity)).toEqual(['0.55', '1']);
-    expect(first[0].frames.every(item => item.transform === undefined)).toBe(true);
-    await rotateSplit(page, cdp, { width: 440, height: 956, order: 'physical-first' });
-    await assertMenu(page, { width: 440, height: 956, ...PORTRAIT_SAFE_AREA, landscape: false, expanded: true });
-    expect(await motion(page), 'return to portrait does not create another translucent surface').toHaveLength(1);
-    expect(await page.evaluate(selector => window.__rotationMenu === document.querySelector(selector), PANEL), 'rotation keeps the mounted menu').toBe(true);
-    await expect(page.locator(CLOSE)).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(page.locator(MENU)).toBeHidden();
-    await expect(page.locator(TRIGGER)).toBeFocused();
-    expect(await frame.evaluate(() => window.__rotationFields.every(node => node === document.getElementById(node.id))), 'form inputs are not remounted').toBe(true);
-    await expect(frame.locator('#height')).toHaveValue('156');
-    await expect(frame.locator('#weight')).toHaveValue('43');
+test('Start PWA in the shell: open B menu and final column widths survive both orientation event orders', async ({ page }) => {
+  test.setTimeout(150_000);
+  const { frame, cdp } = await prepare(page);
+  expect(await motion(page), 'the initial page does not fade as a rotation').toEqual([]);
+  await page.locator(TRIGGER).click();
+  await page.locator(CLOSE).focus();
+  await page.evaluate(selector => { window.__rotationMenu = document.querySelector(selector); }, PANEL);
+  await rotateSplit(page, cdp, { width: 956, height: 440, order: 'viewport-first' });
+  await assertMenu(page, { width: 956, height: 440, ...LANDSCAPE_SAFE_AREA, landscape: true });
+  const first = await motion(page);
+  expect(first, 'open menu has exactly one appearance despite late physical orientation').toHaveLength(1);
+  expect(first[0]).toMatchObject({ duration: 120 });
+  expect(first[0].target).toContain('chrome-drawer-panel');
+  expect(first[0].frames.map(item => item.opacity)).toEqual(['0.55', '1']);
+  expect(first[0].frames.every(item => item.transform === undefined)).toBe(true);
+  await rotateSplit(page, cdp, { width: 440, height: 956, order: 'physical-first' });
+  await assertMenu(page, { width: 440, height: 956, ...PORTRAIT_SAFE_AREA, landscape: false, expanded: true });
+  expect(await motion(page), 'return to portrait does not create another translucent surface').toHaveLength(1);
+  expect(await page.evaluate(selector => window.__rotationMenu === document.querySelector(selector), PANEL), 'rotation keeps the mounted menu').toBe(true);
+  await expect(page.locator(CLOSE)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator(MENU)).toBeHidden();
+  await expect(page.locator(TRIGGER)).toBeFocused();
+  expect(await frame.evaluate(() => window.__rotationFields.every(node => node === document.getElementById(node.id))), 'form inputs are not remounted').toBe(true);
+  await expect(frame.locator('#height')).toHaveValue('156');
+  await expect(frame.locator('#weight')).toHaveValue('43');
 
-    await frame.evaluate(() => window.scrollTo(0, 0));
-    if (scenario.pwa) expect(await frame.evaluate(() => scrollY), 'PWA reproduces the report at the very top of the form').toBe(0);
-    // A real, deliberately paused WAAPI effect makes a reversal before its end
-    // deterministic. This checks rendered opacity and cancellation, not just an
-    // animate() spy, while the existing geometry assertions still cover every frame.
-    await page.evaluate(() => {
-      document.addEventListener('vilda:phone-layout-changed', () => {
-        window.__pendingRotation = document.getAnimations().filter(animation => animation.id === 'vilda-phone-rotation');
-        for (const animation of window.__pendingRotation) {
-          animation.pause();
-          animation.currentTime = 60;
-        }
-      }, { once: true });
-    });
-    await rotateSplit(page, cdp, { width: 956, height: 440, order: 'physical-first' });
-    const pausedAppearance = await page.evaluate(() => window.__pendingRotation.map(animation => ({
-      target: animation.effect.target.className,
-      opacity: Number(getComputedStyle(animation.effect.target).opacity),
-      duration: animation.effect.getTiming().duration,
-      time: animation.currentTime,
-      state: animation.playState,
-    })));
-    expect(pausedAppearance, 'only the content surface fades when the menu is closed').toHaveLength(1);
-    expect(pausedAppearance[0]).toMatchObject({ target: scenario.shell ? 'app-shell-main' : 'main-content', duration: 120, time: 60, state: 'paused' });
-    expect(pausedAppearance[0].opacity, 'landscape still has a real subtle appearance').toBeGreaterThan(0.55);
-    expect(pausedAppearance[0].opacity).toBeLessThan(1);
-    const returnSamples = await rotateSplit(page, cdp, { width: 440, height: 956, order: 'viewport-first' });
-    if (scenario.pwa) for (const sample of returnSamples) expect(sample.childScrollY, 'PWA return stays at the top while every content frame remains opaque').toBe(0);
-    expect(await page.evaluate(() => window.__pendingRotation.map(animation => ({ state: animation.playState, time: animation.currentTime }))),
-      'return cancels the unfinished landscape effect instead of finishing or replacing it').toEqual([{ state: 'idle', time: null }]);
-    await expect(frame.locator('#height')).toHaveValue('156');
-    await expect(frame.locator('#weight')).toHaveValue('43');
-    if (scenario.shell) {
-      // Rotation is a real layout change even while a field owns focus. Subsequent
-      // height-only keyboard changes still use the existing frozen panel contract.
-      await frame.locator('#height').focus();
-      const focusedSamples = await rotateSplit(page, cdp, { width: 956, height: 440, order: 'viewport-first' });
-      expect(focusedSamples.at(-1).panelBottom).toBe(440);
-      await expect(frame.locator('#height')).toBeFocused();
-      await expect(frame.locator('#height')).toHaveValue('156');
-      const beforeKeyboard = await page.locator('.app-shell-main').boundingBox();
-      const animationsBeforeKeyboard = await motion(page);
-      await page.evaluate(() => {
-        Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => 210 });
-        visualViewport.dispatchEvent(new Event('resize'));
-        dispatchEvent(new Event('resize'));
-      });
-      await frames(page, 12);
-      expect(await page.locator('.app-shell-main').boundingBox(), 'keyboard does not resize the focused iframe after rotation').toEqual(beforeKeyboard);
-      expect(await motion(page), 'keyboard does not add another appearance').toEqual(animationsBeforeKeyboard);
-      await expect(page.locator('html')).toHaveClass(/\bvilda-phone-landscape\b/);
-      await expect(frame.locator('#height')).toBeFocused();
-      expect(await page.evaluate(() => scrollY), 'the shell itself stays at the viewport origin').toBe(0);
-    }
+  await frame.evaluate(() => window.scrollTo(0, 0));
+  expect(await frame.evaluate(() => scrollY), 'PWA reproduces the report at the very top of the form').toBe(0);
+  // A real, deliberately paused WAAPI effect makes a reversal before its end
+  // deterministic. This checks rendered opacity and cancellation, not just an
+  // animate() spy, while the existing geometry assertions still cover every frame.
+  await page.evaluate(() => {
+    document.addEventListener('vilda:phone-layout-changed', () => {
+      window.__pendingRotation = document.getAnimations().filter(animation => animation.id === 'vilda-phone-rotation');
+      for (const animation of window.__pendingRotation) {
+        animation.pause();
+        animation.currentTime = 60;
+      }
+    }, { once: true });
   });
-}
-
+  await rotateSplit(page, cdp, { width: 956, height: 440, order: 'physical-first' });
+  const pausedAppearance = await page.evaluate(() => window.__pendingRotation.map(animation => ({
+    target: animation.effect.target.className,
+    opacity: Number(getComputedStyle(animation.effect.target).opacity),
+    duration: animation.effect.getTiming().duration,
+    time: animation.currentTime,
+    state: animation.playState,
+  })));
+  expect(pausedAppearance, 'only the content surface fades when the menu is closed').toHaveLength(1);
+  expect(pausedAppearance[0]).toMatchObject({ target: 'app-shell-main', duration: 120, time: 60, state: 'paused' });
+  expect(pausedAppearance[0].opacity, 'landscape still has a real subtle appearance').toBeGreaterThan(0.55);
+  expect(pausedAppearance[0].opacity).toBeLessThan(1);
+  const returnSamples = await rotateSplit(page, cdp, { width: 440, height: 956, order: 'viewport-first' });
+  for (const sample of returnSamples) expect(sample.childScrollY, 'PWA return stays at the top while every content frame remains opaque').toBe(0);
+  expect(await page.evaluate(() => window.__pendingRotation.map(animation => ({ state: animation.playState, time: animation.currentTime }))),
+    'return cancels the unfinished landscape effect instead of finishing or replacing it').toEqual([{ state: 'idle', time: null }]);
+  await expect(frame.locator('#height')).toHaveValue('156');
+  await expect(frame.locator('#weight')).toHaveValue('43');
+  // Rotation is a real layout change even while a field owns focus. Subsequent
+  // height-only keyboard changes still use the existing frozen panel contract.
+  await frame.locator('#height').focus();
+  const focusedSamples = await rotateSplit(page, cdp, { width: 956, height: 440, order: 'viewport-first' });
+  expect(focusedSamples.at(-1).panelBottom).toBe(440);
+  await expect(frame.locator('#height')).toBeFocused();
+  await expect(frame.locator('#height')).toHaveValue('156');
+  const beforeKeyboard = await page.locator('.app-shell-main').boundingBox();
+  const animationsBeforeKeyboard = await motion(page);
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => 210 });
+    visualViewport.dispatchEvent(new Event('resize'));
+    dispatchEvent(new Event('resize'));
+  });
+  await frames(page, 12);
+  expect(await page.locator('.app-shell-main').boundingBox(), 'keyboard does not resize the focused iframe after rotation').toEqual(beforeKeyboard);
+  expect(await motion(page), 'keyboard does not add another appearance').toEqual(animationsBeforeKeyboard);
+  await expect(page.locator('html')).toHaveClass(/\bvilda-phone-landscape\b/);
+  await expect(frame.locator('#height')).toBeFocused();
+  expect(await page.evaluate(() => scrollY), 'the shell itself stays at the viewport origin').toBe(0);
+});

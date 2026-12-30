@@ -183,8 +183,3 @@ test.describe('Karta pacjenta — usuwanie rozpoznania (komputer)', () => {
   });
 
 });
-
-test.describe('Karta pacjenta — usuwanie rozpoznania (telefon)', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-});

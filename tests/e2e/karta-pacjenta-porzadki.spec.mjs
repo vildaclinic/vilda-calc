@@ -7,10 +7,7 @@ import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 // P1  ekrany „Pacjentów" nie reagowały na zmiany z zewnątrz (0 nasłuchów na `vilda:sync-merged`);
 // P4  pamięć podręczna karty (`xa`) trzymała gotowy DOM i nic jej nie unieważniało;
 // P2  martwy operator przecinkowy w żetonie terminu — etykieta nie rozróżniała zaległości;
-// P6  komunikaty sejfu trafiały na ekran razem z nazwą funkcji („savePatientNote: …");
 // P7  długość wizyty spoza zakresu 5–1440 znikała bez słowa;
-// P8  wynik badania niepasujący do wzorca liczby cicho nie trafiał na wykres trendu;
-// P11 kategoria „Klirens" była w słowniku, ale nie miała chipa — i przegrywała z labResult;
 // P12 kliknięcie wpisu w Historii nie wskazywało, o który wpis chodzi.
 //
 // Service worker zablokowany: przy pierwszej wizycie instaluje się i robi `location.reload()`

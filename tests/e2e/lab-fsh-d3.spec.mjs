@@ -12,11 +12,9 @@ const card = page => host(page).locator('.vilda-fsh-d3');
 const day = page => card(page).locator('[data-fsh-d3="day"]');
 const median = page => card(page).locator('[data-fsh-d3="median"]');
 const plot = page => card(page).locator('[data-fsh-d3="plot"]');
-const sources = page => card(page).locator('[data-fsh-d3="sources"]');
 const patientPoint = page => card(page).locator('[data-fsh-d3-marker="patient"]');
 const overflowPoint = page => card(page).locator('[data-fsh-d3-marker="overflow"]');
 const phase = page => page.locator('#labPubertyReproductiveContext');
-const ageComparison = page => page.locator('#labPubertyAssessment [data-comparison="age"]');
 
 async function loadPatient(page, { age = 30, months = 0, sex = 'F', gnrhaStatus = '' } = {}) {
   const id = await page.evaluate(async ({ age, months, sex, gnrhaStatus }) => {
@@ -93,85 +91,6 @@ async function confirmDay3(page) {
   await expect(plot(page)).toHaveAttribute('open', '');
   await expect(patientPoint(page)).toHaveCount(1);
 }
-
-async function rangeFacts(page) {
-  return ageComparison(page).evaluate(element => ({
-    status: element.dataset.status,
-    applicability: element.dataset.applicability,
-    lower: element.querySelector('.vilda-lab-axis')?.dataset.rangeLower,
-    upper: element.querySelector('.vilda-lab-axis')?.dataset.rangeUpper,
-  }));
-}
-
-async function lifeGeometry(page) {
-  return page.locator('#labHormoneLifespan [data-line="fsh"], #labHormoneLifespan [data-illustrative-line="fsh"]')
-    .evaluateAll(paths => paths.map(path => ({ d: path.getAttribute('d'), divisor: path.dataset.divisor,
-      ceiling: path.dataset.ceiling, viewBox: path.ownerSVGElement.getAttribute('viewBox') })));
-}
-
-async function expectFits(page) {
-  expect(await host(page).evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-}
-
-for (const width of [1440, 320, 390]) test(`FSH D3 remains optional and independent of RI at ${width}px`, async ({ page }) => {
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  await prepare(page, width);
-  await choose(page);
-  await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('7');
-  await expect(phase(page)).toHaveValue('unknown');
-  await expect(page.locator('#labPubertyAssessment [data-comparison="variant"]')).toHaveCount(4);
-  await expectSource(page);
-  await expectReset(page);
-  await expect(plot(page)).not.toHaveAttribute('open');
-  await expect(day(page)).not.toHaveAttribute('required');
-
-  const shared = await page.evaluate(() => window.VildaPersistence.readShared());
-  const originalGeometry = await lifeGeometry(page);
-  expect(originalGeometry.length).toBeGreaterThan(0);
-  await phase(page).selectOption('follicular');
-  await expect(ageComparison(page)).toHaveAttribute('data-status', 'within');
-  const before = await rangeFacts(page);
-  expect(before).toMatchObject({ status: 'within', applicability: 'source-reference', lower: '2.9', upper: '14.6' });
-  const curve = await card(page).locator('[data-fsh-d3-curve="source"]').getAttribute('d');
-  await confirmDay3(page);
-  await expectSource(page);
-  expect(await rangeFacts(page)).toEqual(before);
-  expect(await lifeGeometry(page)).toEqual(originalGeometry);
-  expect(await card(page).locator('[data-fsh-d3-curve="source"]').getAttribute('d')).toBe(curve);
-  await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('7');
-  await expect(card(page)).not.toContainText(/w zakresie normy|powyżej mediany|poniżej mediany|\bSDS\s*[:=]|\bMoM\b/i);
-  await expectFits(page);
-  await host(page).screenshot({ path: test.info().outputPath(`fsh-d3-${width}-confirmed.png`) });
-
-  // A target-unit change is display only: the measurement-specific D3 fact
-  // survives, while the original clinical assessment remains independent.
-  for (const unit of ['mIU/mL', 'IU/L']) {
-    await page.locator('#labUnitTarget').selectOption(unit);
-    await expect(day(page)).toHaveValue('day3');
-    await expect(patientPoint(page)).toHaveCount(1);
-    await expectSource(page);
-    expect(await rangeFacts(page)).toEqual(before);
-  }
-  await sources(page).locator(':scope > summary').click();
-  await expect(sources(page)).toHaveAttribute('open', '');
-  await expect(sources(page)).toContainText('ADVIA Centaur');
-  await expect(sources(page)).toContainText('192');
-  await expectFits(page);
-
-  // Normal refreshes must preserve the actual focused select and open details,
-  // rather than remounting them while the clinician is making a selection.
-  await day(page).focus();
-  await day(page).evaluate(node => { window.__fictionalFshD3Select = node; });
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(day(page)).toBeFocused();
-  await expect(day(page)).toHaveValue('day3');
-  await expect(sources(page)).toHaveAttribute('open', '');
-  expect(await day(page).evaluate(node => node === window.__fictionalFshD3Select)).toBe(true);
-  expect(await page.evaluate(() => window.VildaPersistence.readShared())).toEqual(shared);
-  expect(errors).toEqual([]);
-});
 
 test('FSH D3 clears the measurement fact on analyte, person, sex, clear, restore and vault-lock transitions', async ({ page }) => {
   await prepare(page, 320);

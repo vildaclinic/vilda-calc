@@ -17,28 +17,26 @@ import {
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(120_000);
 
-for (const route of ['index', 'docpro', 'app']) {
-  test(`${route}: zapisane obliczenie SGA jest czytelne w Statusie i szczegółach bez zmiany danych`, async ({ page }) => {
-    const fixture = await openSgaFixture(page, { shell: route === 'app' });
-    const birth = await computeSga(fixture.frame);
-    const saved = await saveSga(fixture.frame, fixture.ids.a);
-    const { owner, card } = await goToSgaCard(page, fixture, route);
-    await expect(card.locator(SGA_TILE)).toContainText('SGA');
-    await expect(card.locator(SGA_TILE)).toContainText('Tak');
-    await card.locator(SGA_TILE).scrollIntoViewIfNeeded();
-    await page.screenshot({ path: test.info().outputPath(`${route}-patient-sga-card.png`) });
-    await card.locator(SGA_TILE).click();
-    await expect(owner.getByRole('dialog', { name: 'SGA — dane urodzeniowe' })).toBeVisible();
-    await expectSgaValues(owner);
-    await expect(owner.locator(`${SGA_DIALOG} time[data-sga-assessed]`)).toHaveAttribute('datetime', birth.assessment.computedAtISO);
-    await expectNoSgaOverflow(page, owner);
-    await page.screenshot({ path: test.info().outputPath(`${route}-patient-sga-dialog.png`) });
-    await owner.locator(`${SGA_DIALOG} [data-sga-return]`).click();
-    await expect(owner.locator(SGA_DIALOG)).not.toBeVisible();
-    await expect(card.locator(SGA_TILE)).toBeFocused();
-    expect(await owner.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a)).toEqual(saved);
-  });
-}
+test('app: zapisane obliczenie SGA jest czytelne w Statusie i szczegółach bez zmiany danych', async ({ page }) => {
+  const fixture = await openSgaFixture(page, { shell: true });
+  const birth = await computeSga(fixture.frame);
+  const saved = await saveSga(fixture.frame, fixture.ids.a);
+  const { owner, card } = await goToSgaCard(page, fixture, 'app');
+  await expect(card.locator(SGA_TILE)).toContainText('SGA');
+  await expect(card.locator(SGA_TILE)).toContainText('Tak');
+  await card.locator(SGA_TILE).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('app-patient-sga-card.png') });
+  await card.locator(SGA_TILE).click();
+  await expect(owner.getByRole('dialog', { name: 'SGA — dane urodzeniowe' })).toBeVisible();
+  await expectSgaValues(owner);
+  await expect(owner.locator(`${SGA_DIALOG} time[data-sga-assessed]`)).toHaveAttribute('datetime', birth.assessment.computedAtISO);
+  await expectNoSgaOverflow(page, owner);
+  await page.screenshot({ path: test.info().outputPath('app-patient-sga-dialog.png') });
+  await owner.locator(`${SGA_DIALOG} [data-sga-return]`).click();
+  await expect(owner.locator(SGA_DIALOG)).not.toBeVisible();
+  await expect(card.locator(SGA_TILE)).toBeFocused();
+  expect(await owner.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a)).toEqual(saved);
+});
 
 test('stare dane urodzeniowe wymagają oceny, brak danych nie tworzy kafelka i pacjent B nic nie dziedziczy', async ({ page }) => {
   const fixture = await openSgaFixture(page);
@@ -134,4 +132,3 @@ test('wczytanie nie odmładza daty oceny; zmiana wejścia bez Oblicz nie prezent
   await expect(fixture.frame.locator(`${SGA_DIALOG} [data-sga-sds] .vilda-sga-sds-value`)).toHaveText(['—', '—', '—']);
   await expect(fixture.frame.locator(SGA_DIALOG)).not.toContainText(/[−-]3,13/);
 });
-

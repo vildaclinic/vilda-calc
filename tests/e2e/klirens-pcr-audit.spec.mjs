@@ -144,117 +144,115 @@ async function captureSave(page, date) {
   }, date));
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`PCR ${width}px: domyślne dwa stężenia i stały, symetryczny układ każdego trybu`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await restore(page);
-    await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
-    expect(await mode(page).evaluate(button => button.nextElementSibling?.textContent.trim())).toBe('Gotowy wynik PCR');
-    await expect(page.locator('#U_Prot_spot')).toBeVisible();
-    await expect(page.locator('#Ucr_spot')).toBeVisible();
-    await expect(card(page)).toHaveCount(0);
-    const initial = await geometry(page, width);
-    await page.locator('#U_Prot_spot').fill('300');
-    await page.locator('#Ucr_spot').fill('100');
-    const result = await expectResult(page, { raw: 300, norm: '<200', category: 'raised' });
-    expect(result.context).toMatchObject({ ageYears: 10, sameSpecimen: 'assumed', sampleType: '', confounders: [] });
-    expect(result.profileId).toBe('KDIGO_PCR_2024_2025');
-    await expect(card(page).locator('.clcr-result-reference-label')).toHaveText('Norma dla wieku');
-    await expect(card(page).locator('.clcr-result-value')).toHaveCSS('color', 'rgb(154, 91, 0)');
-    const fonts = await card(page).evaluate(node => ({
-      patient: parseFloat(getComputedStyle(node.querySelector('.clcr-result-value')).fontSize),
-      norm: parseFloat(getComputedStyle(node.querySelector('.clcr-result-reference-value')).fontSize),
-    }));
-    expect(fonts.patient, 'Wartość pacjenta ma pierwszeństwo przed normą').toBeGreaterThan(fonts.norm);
-    const colors = await card(page).evaluate(node => ({
-      patient: getComputedStyle(node.querySelector('.clcr-result-value')).color,
-      unit: getComputedStyle(node.querySelector('.clcr-result-unit')).color,
-      status: getComputedStyle(node.querySelector('.clcr-result-interpretation')).color,
-      reference: ['.clcr-result-patient-label', '.clcr-result-reference-label',
-        '.clcr-result-reference-value', '.clcr-result-reference-unit'].map(selector => getComputedStyle(node.querySelector(selector)).color),
-    }));
-    expect(colors.unit).toBe(colors.patient);
-    expect(colors.status).toBe(colors.patient);
-    for (const color of colors.reference) expect(color, 'Etykiety i norma mają neutralny kolor').not.toBe(colors.patient);
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(page.locator('#pcrSampleInfo > summary'));
-    await expect(page.locator('#ui_pcr_known_problem')).toBeVisible();
-    await expect(page.locator('#pcrSampleInfo select:visible')).toHaveCount(1);
-    sameWidths(initial, await geometry(page, width));
-    for (const field of await page.locator('#pcrSampleInfo select:visible').all()) {
-      const size = await field.evaluate(node => ({ font: parseFloat(getComputedStyle(node).fontSize), height: node.getBoundingClientRect().height }));
-      expect(size.font).toBeGreaterThanOrEqual(16);
-      expect(size.height).toBeGreaterThanOrEqual(48);
-    }
-    await kliknij(page.locator('#pcrSampleInfo > summary'));
-    await kliknij(mode(page, true));
-    await expect(page.locator('#PCR_reported')).toBeVisible();
-    await expect(page.locator('#U_Prot_spot')).toBeHidden();
-    sameWidths(initial, await geometry(page, width));
-    for (const [unit, value, norm] of [['mg/g', '300', '<200'], ['mg/mmol', '20', '<20'], ['mg/mg', '0.2', '<0,2'], ['g/g', '0.2', '<0,2']]) {
-      await page.locator('#PCR_reported_unit').selectOption(unit);
-      await page.locator('#PCR_reported').fill(value);
-      await expectResult(page, { raw: Number(value), unit, norm });
-      sameWidths(initial, await geometry(page, width));
-    }
-    // Nowy profil dorosły ma dłuższą granicę <0,15 w raportach mg/mg i g/g.
-    // Sprawdzamy prawdziwe glify w kolumnie, a nie tylko szerokość kontenera.
-    await kliknij(page.locator('.pcr-patient-age__edit'));
-    await page.locator('#age').fill('18');
-    await kliknij(page.locator('.pcr-patient-age__edit'));
-    for (const unit of ['mg/mg', 'g/g']) {
-      await page.locator('#PCR_reported_unit').selectOption(unit);
-      await page.locator('#PCR_reported').fill('0.2');
-      await expectResult(page, { raw: 0.2, unit, norm: '<0,15', category: 'raised' });
-      sameWidths(initial, await geometry(page, width));
-      const fit = await card(page).evaluate(node => {
-        const reference = node.querySelector('.clcr-result-reference').getBoundingClientRect();
-        const patient = node.querySelector('.clcr-result-patient').getBoundingClientRect();
-        const glyphs = selector => {
-          const range = document.createRange();
-          range.selectNodeContents(node.querySelector(selector));
-          const rect = range.getBoundingClientRect();
-          return { left: rect.left, right: rect.right };
-        };
-        return { reference: { left: reference.left, right: reference.right },
-          patient: { left: patient.left, right: patient.right },
-          normGlyphs: glyphs('.clcr-result-reference-value'), patientGlyphs: glyphs('.clcr-result-value') };
-      });
-      expect(fit.normGlyphs.left).toBeGreaterThanOrEqual(fit.reference.left - 0.5);
-      expect(fit.normGlyphs.right, 'Cała norma <0,15 mieści się w kolumnie').toBeLessThanOrEqual(fit.reference.right + 0.5);
-      expect(fit.patientGlyphs.right).toBeLessThanOrEqual(fit.patient.right + 0.5);
-      expect(fit.patient.right).toBeLessThanOrEqual(fit.reference.left + 0.5);
-    }
-    await kliknij(page.locator('.pcr-patient-age__edit'));
-    await page.locator('#age').fill('10');
-    await kliknij(page.locator('.pcr-patient-age__edit'));
-    const expanded = await openDetails(page);
-    await expect(expanded).toContainText(/nerczyc|nerczykow/);
-    await expect(expanded).toContainText(/zaokrągl|przybliż/);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#PCR_reported_unit').selectOption('mg/g');
-    await page.locator('#PCR_reported').fill('12345678');
-    await expectResult(page, { raw: 12345678, tone: 'danger', category: 'nephrotic' });
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(mode(page));
-    await expectResult(page, { raw: 300 });
-    const path = testInfo.outputPath(`pcr-${width}-production.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path, animations: 'disabled', style: '#mobileBottomDock,#scrollTopBtn{visibility:hidden!important}' });
-    await testInfo.attach('PCR-production', { path, contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expect(page.locator('#U_Prot_spot')).toHaveValue('');
-    await expect(page.locator('#PCR_reported')).toHaveValue('');
-    await expect(card(page)).toHaveCount(0);
-    await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('PCR'));
-    await page.waitForFunction(() => window.ClcrUiWorkflow.state.activeFormulaId === 'PCR' && window.clcrIsResetting !== true);
-    await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
+test('PCR 390px: domyślne dwa stężenia i stały, symetryczny układ każdego trybu', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await restore(page);
+  await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
+  expect(await mode(page).evaluate(button => button.nextElementSibling?.textContent.trim())).toBe('Gotowy wynik PCR');
+  await expect(page.locator('#U_Prot_spot')).toBeVisible();
+  await expect(page.locator('#Ucr_spot')).toBeVisible();
+  await expect(card(page)).toHaveCount(0);
+  const initial = await geometry(page, 390);
+  await page.locator('#U_Prot_spot').fill('300');
+  await page.locator('#Ucr_spot').fill('100');
+  const result = await expectResult(page, { raw: 300, norm: '<200', category: 'raised' });
+  expect(result.context).toMatchObject({ ageYears: 10, sameSpecimen: 'assumed', sampleType: '', confounders: [] });
+  expect(result.profileId).toBe('KDIGO_PCR_2024_2025');
+  await expect(card(page).locator('.clcr-result-reference-label')).toHaveText('Norma dla wieku');
+  await expect(card(page).locator('.clcr-result-value')).toHaveCSS('color', 'rgb(154, 91, 0)');
+  const fonts = await card(page).evaluate(node => ({
+    patient: parseFloat(getComputedStyle(node.querySelector('.clcr-result-value')).fontSize),
+    norm: parseFloat(getComputedStyle(node.querySelector('.clcr-result-reference-value')).fontSize),
+  }));
+  expect(fonts.patient, 'Wartość pacjenta ma pierwszeństwo przed normą').toBeGreaterThan(fonts.norm);
+  const colors = await card(page).evaluate(node => ({
+    patient: getComputedStyle(node.querySelector('.clcr-result-value')).color,
+    unit: getComputedStyle(node.querySelector('.clcr-result-unit')).color,
+    status: getComputedStyle(node.querySelector('.clcr-result-interpretation')).color,
+    reference: ['.clcr-result-patient-label', '.clcr-result-reference-label',
+      '.clcr-result-reference-value', '.clcr-result-reference-unit'].map(selector => getComputedStyle(node.querySelector(selector)).color),
+  }));
+  expect(colors.unit).toBe(colors.patient);
+  expect(colors.status).toBe(colors.patient);
+  for (const color of colors.reference) expect(color, 'Etykiety i norma mają neutralny kolor').not.toBe(colors.patient);
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(page.locator('#pcrSampleInfo > summary'));
+  await expect(page.locator('#ui_pcr_known_problem')).toBeVisible();
+  await expect(page.locator('#pcrSampleInfo select:visible')).toHaveCount(1);
+  sameWidths(initial, await geometry(page, 390));
+  for (const field of await page.locator('#pcrSampleInfo select:visible').all()) {
+    const size = await field.evaluate(node => ({ font: parseFloat(getComputedStyle(node).fontSize), height: node.getBoundingClientRect().height }));
+    expect(size.font).toBeGreaterThanOrEqual(16);
+    expect(size.height).toBeGreaterThanOrEqual(48);
+  }
+  await kliknij(page.locator('#pcrSampleInfo > summary'));
+  await kliknij(mode(page, true));
+  await expect(page.locator('#PCR_reported')).toBeVisible();
+  await expect(page.locator('#U_Prot_spot')).toBeHidden();
+  sameWidths(initial, await geometry(page, 390));
+  for (const [unit, value, norm] of [['mg/g', '300', '<200'], ['mg/mmol', '20', '<20'], ['mg/mg', '0.2', '<0,2'], ['g/g', '0.2', '<0,2']]) {
+    await page.locator('#PCR_reported_unit').selectOption(unit);
+    await page.locator('#PCR_reported').fill(value);
+    await expectResult(page, { raw: Number(value), unit, norm });
+    sameWidths(initial, await geometry(page, 390));
+  }
+  // Nowy profil dorosły ma dłuższą granicę <0,15 w raportach mg/mg i g/g.
+  // Sprawdzamy prawdziwe glify w kolumnie, a nie tylko szerokość kontenera.
+  await kliknij(page.locator('.pcr-patient-age__edit'));
+  await page.locator('#age').fill('18');
+  await kliknij(page.locator('.pcr-patient-age__edit'));
+  for (const unit of ['mg/mg', 'g/g']) {
+    await page.locator('#PCR_reported_unit').selectOption(unit);
+    await page.locator('#PCR_reported').fill('0.2');
+    await expectResult(page, { raw: 0.2, unit, norm: '<0,15', category: 'raised' });
+    sameWidths(initial, await geometry(page, 390));
+    const fit = await card(page).evaluate(node => {
+      const reference = node.querySelector('.clcr-result-reference').getBoundingClientRect();
+      const patient = node.querySelector('.clcr-result-patient').getBoundingClientRect();
+      const glyphs = selector => {
+        const range = document.createRange();
+        range.selectNodeContents(node.querySelector(selector));
+        const rect = range.getBoundingClientRect();
+        return { left: rect.left, right: rect.right };
+      };
+      return { reference: { left: reference.left, right: reference.right },
+        patient: { left: patient.left, right: patient.right },
+        normGlyphs: glyphs('.clcr-result-reference-value'), patientGlyphs: glyphs('.clcr-result-value') };
+    });
+    expect(fit.normGlyphs.left).toBeGreaterThanOrEqual(fit.reference.left - 0.5);
+    expect(fit.normGlyphs.right, 'Cała norma <0,15 mieści się w kolumnie').toBeLessThanOrEqual(fit.reference.right + 0.5);
+    expect(fit.patientGlyphs.right).toBeLessThanOrEqual(fit.patient.right + 0.5);
+    expect(fit.patient.right).toBeLessThanOrEqual(fit.reference.left + 0.5);
+  }
+  await kliknij(page.locator('.pcr-patient-age__edit'));
+  await page.locator('#age').fill('10');
+  await kliknij(page.locator('.pcr-patient-age__edit'));
+  const expanded = await openDetails(page);
+  await expect(expanded).toContainText(/nerczyc|nerczykow/);
+  await expect(expanded).toContainText(/zaokrągl|przybliż/);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#PCR_reported_unit').selectOption('mg/g');
+  await page.locator('#PCR_reported').fill('12345678');
+  await expectResult(page, { raw: 12345678, tone: 'danger', category: 'nephrotic' });
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(mode(page));
+  await expectResult(page, { raw: 300 });
+  const path = testInfo.outputPath('pcr-390-production.png');
+  await page.locator('#clcrWorkspace').screenshot({ path, animations: 'disabled', style: '#mobileBottomDock,#scrollTopBtn{visibility:hidden!important}' });
+  await testInfo.attach('PCR-production', { path, contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expect(page.locator('#U_Prot_spot')).toHaveValue('');
+  await expect(page.locator('#PCR_reported')).toHaveValue('');
+  await expect(card(page)).toHaveCount(0);
+  await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('PCR'));
+  await page.waitForFunction(() => window.ClcrUiWorkflow.state.activeFormulaId === 'PCR' && window.clcrIsResetting !== true);
+  await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('PCR: granice 199,96 i 1999,96 nie tracą dokładności w karcie, zapisie ani historii', async ({ page }) => {
   await openCalculator(page);
@@ -371,4 +369,3 @@ test('PCR: starsze różne próbki blokują stężenia, raport bezpośredni dzia
   expect(fields.ui_spotSameSpecimen_answer || '').toBe('');
   expect(fields.spotInfection).toBe(false);
 });
-

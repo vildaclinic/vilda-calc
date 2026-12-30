@@ -89,5 +89,4 @@ test.describe('P-DIETA-B5 — zespół Downa 19,0–19,99: ocena BMI z siatki DS
     expect(r.raport).toContain('Cel końcowy: 86,2 kg (85. centyl).');
     expect(r.raport).not.toMatch(/Cel końcowy: [\d,]+ kg \(BMI 24,9\)/);
   });
-
 });

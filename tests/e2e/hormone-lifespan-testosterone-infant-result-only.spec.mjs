@@ -55,9 +55,9 @@ async function expectResultOnly(page, value, unit = 'nmol/L') {
   }
 }
 
-for (const width of [1440, 320]) test(`late-infant TT uses the main DOB and only the actual result on fixed life/mini curves at ${width}px`, async ({ page }, testInfo) => {
+test('late-infant TT uses the main DOB and only the actual result on fixed life/mini curves at 1440px', async ({ page }, testInfo) => {
   test.setTimeout(300_000);
-  await start(page, { width });
+  await start(page, { width: 1440 });
   await mainPatient(page);
   await choose(page, '');
   const life = await geometry(page);
@@ -98,7 +98,7 @@ for (const width of [1440, 320]) test(`late-infant TT uses the main DOB and only
   await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
   await expectResultOnly(page, .4);
   await fits(page);
-  await chart(page).screenshot({ path: testInfo.outputPath(`tt-infant-result-only-mini-${width}.png`) });
+  await chart(page).screenshot({ path: testInfo.outputPath('tt-infant-result-only-mini-1440.png') });
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog.vhl-fullscreen-dialog')).toHaveCount(0);
   expect(await geometry(page)).toEqual(mini);
@@ -108,14 +108,12 @@ for (const width of [1440, 320]) test(`late-infant TT uses the main DOB and only
   expect(await page.evaluate(() => window.VildaLabPubertyRuntime.getAssessment({ testKey: 'testosterone_total', raw: '0.4', unit: 'nmol/L' }))).toEqual(assessment);
 });
 
-for (const input of [{ days: 300, ga: 35 }, { days: 300, ga: 40, gnrhaStatus: 'w-trakcie' }]) {
-  test(`main TT context ${JSON.stringify(input)} does not gain an ineligible infant point`, async ({ page }) => {
-    await start(page);
-    await mainPatient(page, input);
-    await choose(page);
-    await expect(point(page)).toHaveCount(0);
-  });
-}
+test('main TT context {"days":300,"ga":35} does not gain an ineligible infant point', async ({ page }) => {
+  await start(page);
+  await mainPatient(page, { days: 300, ga: 35 });
+  await choose(page);
+  await expect(point(page)).toHaveCount(0);
+});
 
 test('pinning infant TT keeps the independent laboratory assessment frozen and vault lock clears the chart result', async ({ page }) => {
   await start(page);

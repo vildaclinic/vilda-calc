@@ -6,25 +6,10 @@ import { G_DO_I, I_DO_G } from '../support/karta-leczenie.mjs';
 // P-GH-PROGRAM-BIEZACY (decyzja właściciela 2026-11-23: „popraw program w formularzu monitora DocPro”;
 // docs/clinical/ALGORITHMS.md) — komputer. PRAWDZIWE DocPro: pole „Program terapeutyczny” (#therProg, zablokowane przy
 // punktach) i wiersz „Program terapeutyczny: …” nad tabelą biorą program bieżący kursu (jak Karta pacjenta), nie program
-// Włączenia; lista preparatów, podpowiedź dawki, nowy punkt z karty, formularz wsteczny i wizyta kontrolna w Terminarzu
-// idą za polem. Dotąd (audyt e163b85a) po Włączeniu Increlex (IGF-1) i Kontynuacjach Genotropin (SNP) — IGF-1.
+// Włączenia, a lista preparatów idzie za polem. Dotąd (audyt e163b85a) po Włączeniu Increlex (IGF-1)
+// i Kontynuacjach Genotropin (SNP) — IGF-1.
 // Listę punktów zasiewamy w pamięci modułu, jak inne testy GH. Dane wyłącznie FIKCYJNE; własne konto sejfu.
-// P-GH-PROGRAM-EDYCJA (decyzja właściciela 2026-11-23: „popraw edycję punktu (pytanie 17)”): przy edycji punktu pole
-// i program zapisany edycją = program edytowanego punktu (bez programu — program bieżący kursu z chwili punktu), nie
-// program Włączenia — GPB-9, GPB-10 i zmienione GPB-7. Dotąd (audyt 77cb60dc) edycja Kontynuacji Genotropin po I→G
-// zapisywała IGF-1. Po przeglądzie (2026-11-23) — GPB-11: punkt bez programu bierze rodzaj z preparatu wybranego
-// w formularzu edycji, a formularz wsteczny otwarty w trakcie edycji — program i lek bieżący kursu.
 test.use({ serviceWorkers: 'block' });
-
-// 5a (E5 3–4): GH w DocPro tylko do odczytu — Włączenie, Kontynuacja, Wsteczny punkt, Edytuj i Usuń w monitorze oraz
-// „Dodaj wizytę kontrolną do Terminarza” w karcie GH nic nie zmieniają. Testy, które dodają, poprawiają albo usuwają
-// punkt w monitorze DocPro albo dodają z karty wizytę kontrolną (GPB-1–3, GPB-6–7, GPB-9–11), działają w trybie edycji
-// DocPro (droga cofnięcia 5a do etapu 5b, tests/support/gh-docpro-tryb.mjs). GPB-4, GPB-5 i GPB-8 tylko czytają pole
-// i wiersz programu, więc zostają w trybie produkcyjnym.
-test.describe('GPB-1–3 w trybie edycji DocPro: Kontynuacja z karty, formularz wsteczny, wizyta w Terminarzu, edycja punktu', () => {
-  test.use({ ghDocProTrybEdycji: true });
-
-});
 
 test('GPB-5 I→G z sejfu: wczytanie pacjenta na DocPro, karta i „Monitorowanie” — SNP; po odświeżeniu strony (F5) dalej SNP z listą SNP', async ({ page }) => {
   test.setTimeout(150_000);
@@ -53,12 +38,6 @@ test('GPB-5 I→G z sejfu: wczytanie pacjenta na DocPro, karta i „Monitorowani
   await expect.poll(() => page.evaluate(() => (window.ghTherapyPoints || []).length)).toBe(3);
   expect(await pole()).toEqual({ program: 'SNP', zablokowane: true, lekNaLiscie: true });
   await expect(page.locator('#ghTherapyTbody tr.gh-program-row')).toHaveText('Program terapeutyczny: SNP');
-});
-
-// 5a (E5 3–4): Kontynuacja z karty i edycja punktu w monitorze — tryb edycji DocPro (opis nad GPB-1–3).
-test.describe('GPB-6–7 w trybie edycji DocPro: Kontynuacja z karty i edycja punktu', () => {
-  test.use({ ghDocProTrybEdycji: true });
-
 });
 
 // Zdarzenie „load” nie znaczy, że nowy dokument wznowił już zalogowaną sesję. Do tego czasu sejf odmawia
@@ -143,13 +122,4 @@ test('DocPro: odrzuca inną osobę w wizycie i spóźniony odczyt A po zmianie o
   await page.evaluate(() => window.VildaVault.createUser('DrugieFikcyjne#2026', { label: 'Drugie konto testowe', iterations: 10000 }));
   expect(await page.evaluate(() => window.VildaVault.getCurrentUser().userId)).not.toBe(konto);
   expect(await poprzednieKonto.evaluate(finish => finish())).toEqual(odrzucony);
-});
-
-// 5a (E5 3–4): edycja i usuwanie punktów w monitorze, formularz wsteczny — tryb edycji DocPro (opis nad GPB-1–3).
-test.describe('GPB-9–11 w trybie edycji DocPro: edycja i usuwanie punktu, formularz wsteczny w trakcie edycji', () => {
-  test.use({ ghDocProTrybEdycji: true });
-
-  // Punkt bez programu i punkt niespójny (fikcyjne zapisy w starym kształcie).
-  const BEZ_PROGRAMU = [I_DO_G.ghTherapyPoints[0], I_DO_G.ghTherapyPoints[1], { ...I_DO_G.ghTherapyPoints[2], program: null }];
-
 });

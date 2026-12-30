@@ -47,11 +47,3 @@ test('„Wyczyść wszystkie pola” odblokowuje program terapeutyczny', async (
   await expect(page.locator('#ghTherapyTbody')).toContainText('Brak zapisanych punktów leczenia.');
   await expect(page.locator('#therProg')).toBeEnabled();
 });
-
-// 5a (E5 3–4): GH w DocPro tylko do odczytu — „Usuń” w monitorze nic nie zmienia. Ten test usuwa punkt w monitorze DocPro,
-// więc działa w trybie edycji DocPro (droga cofnięcia 5a do etapu 5b, tests/support/gh-docpro-tryb.mjs). „Wyczyść wszystkie
-// pola” nie korzysta z przycisków zmian punktów monitora i zostaje w trybie produkcyjnym.
-test.describe('usunięcie punktu w monitorze DocPro (tryb edycji)', () => {
-  test.use({ ghDocProTrybEdycji: true });
-
-});

@@ -3,7 +3,7 @@ import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-PANEL-ZWINIETY / P-MPH-KOLOR (decyzje właściciela 2026-09-16) — na PRAWDZIWYCH stronach:
 //   • po wczytaniu pacjenta z danymi pokwitaniowymi panel „Dane pokwitaniowe" zostaje zwinięty
-//     obiema drogami („Nowy pomiar" i „Odtwórz zapis"), na index i na docpro, a przycisk mówi
+//     obiema drogami („Nowy pomiar" i „Odtwórz zapis"), na index, a przycisk mówi
 //     „+ Dane pokwitaniowe (wpisane)";
 //   • kafelek MPH w Karcie pacjenta dostaje kolor jak kafelek wzrostu: bardzo niscy rodzice →
 //     centyl MPH < 3 → alarm; 3–10 → ostrzeżenie; MPH w normie → neutralny.

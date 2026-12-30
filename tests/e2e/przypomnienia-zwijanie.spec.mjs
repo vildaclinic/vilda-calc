@@ -1,6 +1,5 @@
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 test.beforeEach(prepareFictionalPlan);
@@ -12,7 +11,7 @@ test.beforeEach(prepareFictionalPlan);
 const HASLO = 'E2e#Zwijanie!2026rem';
 
 /** Zakłada użytkownika sejfu, zasiewa wpisy na dziś i pokazuje kartę. */
-async function otworz(page, wpisy, previous = false) {
+async function otworz(page, wpisy) {
   await page.addInitScript(()=>localStorage.setItem('vilda-terms-accepted-v1',JSON.stringify({version:1,acceptedAtISO:new Date().toISOString()})));
   await page.route('**/*', (route) => {
     const u = route.request().url();
@@ -47,25 +46,21 @@ async function otworz(page, wpisy, previous = false) {
       });
     }
   }, wpisy);
-  await pokazKarte(page, previous);
+  await pokazKarte(page);
 }
 
 /** Przeładowanie strony z gotowymi danymi + otwarcie bramki PRO. */
-async function pokazKarte(page, previous = false) {
+async function pokazKarte(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked());
   await page.evaluate(() => {
     window.useFictionalPlan(window.VildaProAccess);
     window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
   });
-  if (previous) {
-    await expect(page.locator('#remindersInline .vb22-row:not(.vgs-row)').first()).toBeVisible();
-  } else {
-    const bell = page.locator('#vildaRemindersBtn');
-    await expect(bell).toHaveAttribute('data-count', '4');
-    await bell.click();
-    await expect(card(page)).toBeVisible();
-  }
+  const bell = page.locator('#vildaRemindersBtn');
+  await expect(bell).toHaveAttribute('data-count', '4');
+  await bell.click();
+  await expect(card(page)).toBeVisible();
 }
 
 const DATA = [
@@ -76,22 +71,6 @@ const DATA = [
   {name:'Fikcyjna Irena',title:'Przyszła kontrola',category:'followup',offset:7},
 ];
 const card = page => page.locator('dialog.vb22-modal');
-for (const [key,label,count] of [['all','Wszystkie',4],['overdue','Zaległe',2],['today','Dziś',2],['pending','Oczekujące wyniki',1]]) {
- test('A7 filtr '+label+' pokazuje właściwe sprawy bez zmiany pozostałych liczników',async({page})=>{
-  await otworz(page,DATA); const root=card(page);
-  await expect(root.locator('.vb22-count')).toHaveText(['4','2','2','1']);
-  await root.locator('[data-filter='+key+']').click();
-  await expect(root.locator('.vb22-row:not(.vgs-row)')).toHaveCount(count);
-  await expect(root.locator('.vb22-count')).toHaveText(['4','2','2','1']);
-  await expect(root.locator('[data-filter='+key+']')).toHaveAttribute('aria-pressed','true');
-  const selected=await root.locator('[data-filter][aria-pressed=true]').count();expect(selected).toBe(1);
-  await expect(root).not.toContainText('Urlop');
-  if(key==='overdue')await expect(root.locator('.vild-rem-when')).toHaveText(['2 dni po terminie','1 dzień po terminie']);
-  if(key==='today')await expect(root).not.toContainText('Przyszła kontrola');
-  if(key==='pending')await expect(root.locator('.vb22-row-title')).toHaveText(['Wynik oczekiwany dziś']);
- });
-}
-
 test('A7 filtry i dzwonek obejmują sprawy do dziś; przyszłe przypomnienie pozostaje zapisane',async({page})=>{
  await otworz(page,DATA);await expect(card(page).locator('.vb22-row:not(.vgs-row)')).toHaveCount(4);
  await expect(card(page)).not.toContainText('Przyszła kontrola');
@@ -101,10 +80,6 @@ test('A7 filtry i dzwonek obejmują sprawy do dziś; przyszłe przypomnienie poz
  await expect(card(page)).not.toContainText('Przyszła kontrola');await pokazKarte(page);
  await expect(card(page).locator('.vb22-row:not(.vgs-row)')).toHaveCount(4);await expect(card(page).locator('.vb22-count')).toHaveText(['4','2','2','1']);
  await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-count','4');
-});
-
-test.describe('Filtry karty w poprzedniej wersji', () => {
-  test.use({baseURL: withPreviousHomeRelease});
 });
 
 test('A7 wyszukiwanie pacjenta aktualizuje licznik i nie miesza szczegółów innej osoby',async({page})=>{

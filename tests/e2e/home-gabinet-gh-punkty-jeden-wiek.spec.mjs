@@ -1,12 +1,8 @@
-// Decyzje właściciela WK 4 i L 8 (2026-12-12, makieta etapu 4c, plansze WK7–WK13) w Karcie pacjenta, otwarta wizyta w Gabinecie.
+// Decyzja właściciela WK 4 (2026-12-12, makieta etapu 4c, plansze WK7–WK13) w Karcie pacjenta, otwarta wizyta w Gabinecie.
 // - WK 4 p. 1–3, 5: dwa punkty leczenia w jednym wieku (para zapisana w DocPro przed #1261) — ostrzeżenie nad listą, dopisek
 //   „ten sam wiek”, „Połącz punkty z 10 l. 0 mies.” → okno bez wyboru domyślnego; zostaje Włączenie z danymi wybranej
 //   Kontynuacji, drugi punkt (z wcześniejszej wizyty) unieważniony jako „Punkt zdublowany” z notatką; zapis wizyty i ponowne
 //   otwarcie strony zachowują jeden punkt z rodzajem i danymi.
-// - WK 4 p. 6: Karta poza otwartą wizytą — samo ostrzeżenie z informacją, gdzie połączyć, bez przycisku.
-// - L 8 (p. 9–10): „Edytuj” Włączenia na Kontynuację — linia pod polem „Rodzaj punktu”, zapis, linia stanu, linia „Kurs bez
-//   „Włączenia leczenia”…”, potem Włączenie dopisane wstecz.
-// - WK 4 p. 12: telefon — przycisk na całą szerokość, karty wyboru jedna pod drugą, bez przewijania w bok.
 // Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
@@ -127,8 +123,4 @@ test('WK 4: ostrzeżenie, „ten sam wiek”, okno bez wyboru domyślnego; poł�
   expect(await modul(page)).toEqual([PARA[0], ZOSTAJE]);
   expect(await notes(page, id)).toHaveLength(1);
   expect(errors).toEqual([]);
-});
-
-test.describe('telefon (390 px)', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 });

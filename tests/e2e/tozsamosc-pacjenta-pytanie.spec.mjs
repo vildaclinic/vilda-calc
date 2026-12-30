@@ -118,5 +118,4 @@ test.describe('Okno „Który to pacjent?"', () => {
     expect(await iluPacjentow(page), 'żadnej nowej karty').toBe(1);
     expect(await wersji(page, stary), 'żadnej nowej wersji').toBe(1);
   });
-
 });

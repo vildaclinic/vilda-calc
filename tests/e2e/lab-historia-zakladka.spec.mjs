@@ -203,4 +203,3 @@ test('akcje: szczegóły wyniku prowadzą do edycji; przy oczekującym wyniku wc
   await expect(opis).toHaveCount(0);
   await expect(badania.locator('.vilda-lab-hist-pending-title')).toHaveText('Kontrola TSH · termin 16.06.26');
 });
-

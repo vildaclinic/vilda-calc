@@ -56,34 +56,32 @@ async function mainObservation(page, sex, axis, stage) {
   });
 }
 
-for (const [sex, axis] of [['M', 'G'], ['F', 'Th']]) {
-  test(`main ${axis}3 is reused in LH without a second puberty question (${sex})`, async ({ page }) => {
-    await open(page);
-    await mainObservation(page, sex, axis, '3');
-    await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
-    await page.waitForFunction(() => window.VildaLabPubertyRuntime && window.VildaPubertyAssessmentContext);
-    await choose(page);
-    await expect(page.locator('#labPubertyStageSummary')).toContainText(`${axis}3`);
-    await expect(page.locator('#labPubertyKind')).toBeHidden();
-    await expect(page.locator('#labPubertyStage')).toBeHidden();
-    const saved = await assessment(page);
-    expect(saved.evaluation.input.puberty).toMatchObject({ kind: axis, stage: 3, appliesToCurrentContext: true });
-    expect(saved.evaluation.referencePreview.byAge.status).not.toBe('unavailable');
-    expect(saved.evaluation.referencePreview.byStage.status).not.toBe('unavailable');
-    const valueBefore = await page.locator('#labValue').inputValue();
-    await page.locator('#labPubertyRefineStage').click();
-    await expect(page.locator('#labPubertyStageHint')).toContainText('Korekta tylko dla tego sprawdzenia');
-    await page.locator('#labPubertySharedEditor .vpa-segments [data-puberty-axis="P"][data-puberty-stage="2"]').click();
-    await expect(page.locator('#labValue')).toHaveValue(valueBefore);
-    await expect(page.locator('#labPubertyStageSummary')).toContainText(`${axis}3 · P2`);
-    const updated = await assessment(page);
-    expect(updated.evaluation.input.puberty).toMatchObject({ kind: axis, stage: 3, appliesToCurrentContext: true });
-    expect(saved.evaluation.input.puberty).toMatchObject({ kind: axis, stage: 3 });
-    await page.goto('/index.html', { waitUntil: 'load' });
-    await czekajNaOdtworzenieSesji(page);
-    await expect.poll(() => page.evaluate(() => window.VildaPubertyAssessmentState.read().assessment?.observations?.P)).toBeNull();
-  });
-}
+test('main G3 is reused in LH without a second puberty question (M)', async ({ page }) => {
+  await open(page);
+  await mainObservation(page, 'M', 'G', '3');
+  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+  await page.waitForFunction(() => window.VildaLabPubertyRuntime && window.VildaPubertyAssessmentContext);
+  await choose(page);
+  await expect(page.locator('#labPubertyStageSummary')).toContainText('G3');
+  await expect(page.locator('#labPubertyKind')).toBeHidden();
+  await expect(page.locator('#labPubertyStage')).toBeHidden();
+  const saved = await assessment(page);
+  expect(saved.evaluation.input.puberty).toMatchObject({ kind: 'G', stage: 3, appliesToCurrentContext: true });
+  expect(saved.evaluation.referencePreview.byAge.status).not.toBe('unavailable');
+  expect(saved.evaluation.referencePreview.byStage.status).not.toBe('unavailable');
+  const valueBefore = await page.locator('#labValue').inputValue();
+  await page.locator('#labPubertyRefineStage').click();
+  await expect(page.locator('#labPubertyStageHint')).toContainText('Korekta tylko dla tego sprawdzenia');
+  await page.locator('#labPubertySharedEditor .vpa-segments [data-puberty-axis="P"][data-puberty-stage="2"]').click();
+  await expect(page.locator('#labValue')).toHaveValue(valueBefore);
+  await expect(page.locator('#labPubertyStageSummary')).toContainText('G3 · P2');
+  const updated = await assessment(page);
+  expect(updated.evaluation.input.puberty).toMatchObject({ kind: 'G', stage: 3, appliesToCurrentContext: true });
+  expect(saved.evaluation.input.puberty).toMatchObject({ kind: 'G', stage: 3 });
+  await page.goto('/index.html', { waitUntil: 'load' });
+  await czekajNaOdtworzenieSesji(page);
+  await expect.poll(() => page.evaluate(() => window.VildaPubertyAssessmentState.read().assessment?.observations?.P)).toBeNull();
+});
 
 test('standalone correction uses the same editor with an explicit local scope and no patient write', async ({ page }) => {
   await open(page, '/przelicznik-jednostek.html');

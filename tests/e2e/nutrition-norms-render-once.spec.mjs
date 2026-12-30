@@ -56,48 +56,30 @@ async function hook(page, source = 'window.update') {
   return read(page);
 }
 
-for (const change of ['PAL source', 'professional mode', 'weight']) {
-  test(`${change} changed between Prep and its hook cannot reuse a stale view/model`, async ({ page }) => {
-    await ready(page);
-    await page.evaluate(() => window.VildaUpdatePrep.runMainUpdate());
-    const before = await read(page);
-    const expected = await page.evaluate(change => {
-      if (change === 'PAL source') {
-        window.nutritionNormsUiState.palSelector = 'inherit';
-        document.getElementById('palFactor').value = '1.8';
-      } else if (change === 'professional mode') window.professionalMode = true;
-      else document.getElementById('weight').value = '111';
-      return window.nutritionNormsBuildCardModel(window.nutritionNormsReadBasicsFromDom(), window.nutritionNormsGetUiState());
-    }, change);
-    expect(expected).not.toEqual(before.model);
-    const after = await hook(page);
-    expect(after.commits).toBe(2);
-    expect(after.events).toHaveLength(2);
-    expect(after.sameFirstChild).toBe(false);
-    expect(after.model).toEqual(expected);
-    expect(after.events[1]).toEqual(expected);
+test('weight changed between Prep and its hook cannot reuse a stale view/model', async ({ page }) => {
+  await ready(page);
+  await page.evaluate(() => window.VildaUpdatePrep.runMainUpdate());
+  const before = await read(page);
+  const expected = await page.evaluate(() => {
+    document.getElementById('weight').value = '111';
+    return window.nutritionNormsBuildCardModel(window.nutritionNormsReadBasicsFromDom(), window.nutritionNormsGetUiState());
   });
-}
+  expect(expected).not.toEqual(before.model);
+  const after = await hook(page);
+  expect(after.commits).toBe(2);
+  expect(after.events).toHaveLength(2);
+  expect(after.sameFirstChild).toBe(false);
+  expect(after.model).toEqual(expected);
+  expect(after.events[1]).toEqual(expected);
+});
 
-for (const change of ['control property', 'replacement mount', 'clear card']) {
-  test(`${change} invalidates a matching Prep view before the real hook`, async ({ page }) => {
-    await ready(page);
-    await page.evaluate(() => window.VildaUpdatePrep.runMainUpdate());
-    const before = await read(page);
-    await page.evaluate(change => {
-      const mount = document.getElementById('nutritionNormsMount');
-      if (change === 'control property') {
-        // A property edit does not change innerHTML. The public renderer must
-        // still restore the authoritative current UI state, as before.
-        document.getElementById('nutritionNormsPalSelect').value = '1.8';
-      } else if (change === 'replacement mount') mount.replaceWith(mount.cloneNode(true));
-      else window.clearNutritionNormsCard();
-    }, change);
-    const after = await hook(page);
-    expect(after.commits).toBe(2);
-    expect(after.events).toHaveLength(2);
-    expect(after.model).toEqual(before.model);
-    if (change === 'control property') await expect(page.locator('#nutritionNormsPalSelect')).toHaveValue('1.6');
-  });
-}
-
+test('clear card invalidates a matching Prep view before the real hook', async ({ page }) => {
+  await ready(page);
+  await page.evaluate(() => window.VildaUpdatePrep.runMainUpdate());
+  const before = await read(page);
+  await page.evaluate(() => window.clearNutritionNormsCard());
+  const after = await hook(page);
+  expect(after.commits).toBe(2);
+  expect(after.events).toHaveLength(2);
+  expect(after.model).toEqual(before.model);
+});

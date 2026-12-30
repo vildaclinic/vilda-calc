@@ -57,7 +57,6 @@ const dymek = (page, id) => page.locator(`#clcr-help-${id}`);
 const info = (page, id) => page.locator(`.clcr-field[data-clcr-field-id="${id}"] .clcr-info-button`);
 
 test.describe('etykiety pól Klirensu wskazują pole, nie przycisk „i"', () => {
-
   test('klik w nazwę pola wyboru przełącza pole, a „i" tylko otwiera pomoc', async ({ page }) => {
     await otworzKalkulator(page, { tryb: 'zgodnosci' });
     const pole = page.locator('#collectionStartVoidDiscarded');
@@ -74,10 +73,4 @@ test.describe('etykiety pól Klirensu wskazują pole, nie przycisk „i"', () =>
     await expect(dymek(page, 'collectionStartVoidDiscarded'), '„i" nadal otwiera pomoc').toBeVisible();
     await expect(pole, 'klik w „i" wewnątrz etykiety nie przełącza pola').not.toBeChecked();
   });
-
-});
-
-test.describe('ekran telefonu', () => {
-  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-
 });

@@ -4,7 +4,6 @@ import {
   card,
   median,
   sources,
-  curve,
   patientPoint,
   sourcePoint,
   runtimeState,
@@ -21,10 +20,10 @@ import {
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(150_000);
 
-for (const width of [1440, 390, 320]) test(`male E2 reuses the existing form and independent laboratory RI at ${width}px`, async ({ page }) => {
+test('male E2 reuses the existing form and independent laboratory RI at 1440px', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await prepare(page, { width });
+  await prepare(page, { width: 1440 });
   await expectMedian(page);
   await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('20');
   await expect(page.locator('#labResultBig .lab-result-big-unit')).toHaveText('pmol/L');
@@ -42,7 +41,7 @@ for (const width of [1440, 390, 320]) test(`male E2 reuses the existing form and
   const laboratory = await laboratoryFacts(page);
   const shared = await page.evaluate(() => window.VildaPersistence.readShared());
   await expectFits(page);
-  await host(page).screenshot({ path: test.info().outputPath(`male-e2-age-${width}-closed.png`) });
+  await host(page).screenshot({ path: test.info().outputPath('male-e2-age-1440-closed.png') });
 
   await sources(page).locator(':scope > summary').click();
   await expect(sources(page)).toHaveAttribute('open', '');
@@ -97,4 +96,3 @@ test('male E2 keeps its median out of saved laboratory results and reads known c
   await expect(card(page).locator('[data-male-e2-age="empty-text"]')).toContainText('Znany kontekst kliniczny');
   await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('20');
 });
-

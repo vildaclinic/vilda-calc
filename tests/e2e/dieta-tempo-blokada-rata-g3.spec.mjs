@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 
 // P-DIETA rata G3 (decyzja właściciela 2026-09-27, po makiecie): tempo wzrastania poniżej normy (B1) wygrywa z blokadą
 // stabilizacji z prognozy wzrostu końcowego („nie zdąży wyrosnąć”). Przełącznik stabilizacji zostaje aktywny, domyślna jest
-// stabilizacja, dymek ℹ mówi, dlaczego; ręczna redukcja nadal wygrywa; tempo w normie i „do oceny” (B2) bez zmian; index
-// i docpro liczą to samo. Dymek blokady bez nazwy serwisu. PRAWDZIWA strona; historia wzrostu dodawana przyciskiem karty
+// stabilizacja, dymek ℹ mówi, dlaczego; tempo w normie i „do oceny” (B2) bez zmian.
+// Dymek blokady bez nazwy serwisu. PRAWDZIWA strona; historia wzrostu dodawana przyciskiem karty
 // zaawansowanej, wzrost rodziców w polach karty. Dane FIKCYJNE.
 
 const NB = ' ';
@@ -110,5 +110,4 @@ test.describe('P-DIETA rata G3 — tempo poniżej normy a blokada stabilizacji z
     expect(b.przelaczniki).toMatchObject({ stabWylaczona: true });
     expect(b.strategia).toBe('reduction');
   });
-
 });

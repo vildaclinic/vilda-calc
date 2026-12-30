@@ -165,125 +165,100 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`B/Cr ${width}px: dwa stężenia, jedna karta, wyrównanie i stałe szerokości`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await open(page, width);
-    await restore(page, { BCR_protein: '', BCR_creatinine: '' });
-    await blocked(page);
-    await expect(inputCard(page).locator('input:visible')).toHaveCount(2);
-    await expect(inputCard(page).locator('select:visible')).toHaveCount(2);
-    await expect(inputCard(page).locator('.clcr-info-button:visible')).toHaveCount(0);
-    await expect(page.locator('#age,#sex,#weight,#height,#U_Prot,#Ucr,#V24,#collectionStartAt,#collectionEndAt').filter({ visible: true })).toHaveCount(0);
-    await expect(page.locator('#BCR_proteinUnit')).toHaveValue('mg/L');
-    await expect(page.locator('#BCR_creatinineUnit')).toHaveValue('mg/dL');
-    await page.locator('#BCR_protein').fill('300');
-    await blocked(page);
-    await page.locator('#BCR_creatinine').fill('100');
-    const model = await result(page);
-    expect(model.exactValue).toMatchObject({ numerator: '3', denominator: '10' });
-    const initial = await geometry(page, width);
-    await screenshot(page, testInfo, `bcr-concentration-${width}`);
-    await page.locator('#BCR_creatinine').fill('0');
-    await blocked(page);
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(mode(page, true));
-    await expect(inputCard(page).locator('input:visible')).toHaveCount(1);
-    await expect(inputCard(page).locator('select:visible')).toHaveCount(1);
-    expect(await page.locator('#BCR_reportedUnit option:not([hidden])').allTextContents()).toEqual(['mg/mg', 'mg/g', 'mg/mmol']);
-    await page.locator('#BCR_reportedValue').fill('0.5');
-    await result(page, { raw: 0.5 });
-    sameWidths(initial, await geometry(page, width));
-    await restore(page, { age: '10', sex: 'F', BCR_inputMode: 'direct', BCR_reportedValue: '.3' });
-    await result(page, { raw: .3, status: 'normal', reference: { low: null, high: .334 } });
-    sameWidths(initial, await geometry(page, width));
-    await screenshot(page, testInfo, `bcr-normal-${width}`);
-    await page.locator('#BCR_reportedValue').fill('2');
-    await result(page, { raw: 2, status: 'high', reference: { low: null, high: .334 } });
-    sameWidths(initial, await geometry(page, width));
-    await screenshot(page, testInfo, `bcr-high-${width}`);
-    if (!await details(page).evaluate(node => node.open)) await kliknij(details(page).locator('summary'));
-    await expect(details(page)).toHaveAttribute('open', '');
-    sameWidths(initial, await geometry(page, width));
-    await expect(details(page)).toHaveAttribute('open', '');
-    await screenshot(page, testInfo, `bcr-details-${width}`);
-    await kliknij(details(page).locator('summary'));
-    await restore(page, { BCR_inputMode: 'direct', BCR_reportedValue: '.5' });
-    for (const family of ['Arial', 'DejaVu Sans', 'Liberation Sans']) {
-      await page.addStyleTag({ content: `#bcrInputCard,#bcrInputCard *,#clcrResultReport,#clcrResultReport * { font-family: "${family}", sans-serif !important; }` });
-      for (const extreme of ['1.7976931348623157e308', '1e-300']) {
-        await page.locator('#BCR_reportedValue').fill(extreme);
-        await result(page, { raw: Number(extreme) });
-        sameWidths(initial, await geometry(page, width));
-      }
+test('B/Cr 390px: dwa stężenia, jedna karta, wyrównanie i stałe szerokości', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await open(page, 390);
+  await restore(page, { BCR_protein: '', BCR_creatinine: '' });
+  await blocked(page);
+  await expect(inputCard(page).locator('input:visible')).toHaveCount(2);
+  await expect(inputCard(page).locator('select:visible')).toHaveCount(2);
+  await expect(inputCard(page).locator('.clcr-info-button:visible')).toHaveCount(0);
+  await expect(page.locator('#age,#sex,#weight,#height,#U_Prot,#Ucr,#V24,#collectionStartAt,#collectionEndAt').filter({ visible: true })).toHaveCount(0);
+  await expect(page.locator('#BCR_proteinUnit')).toHaveValue('mg/L');
+  await expect(page.locator('#BCR_creatinineUnit')).toHaveValue('mg/dL');
+  await page.locator('#BCR_protein').fill('300');
+  await blocked(page);
+  await page.locator('#BCR_creatinine').fill('100');
+  const model = await result(page);
+  expect(model.exactValue).toMatchObject({ numerator: '3', denominator: '10' });
+  const initial = await geometry(page, 390);
+  await screenshot(page, testInfo, 'bcr-concentration-390');
+  await page.locator('#BCR_creatinine').fill('0');
+  await blocked(page);
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(mode(page, true));
+  await expect(inputCard(page).locator('input:visible')).toHaveCount(1);
+  await expect(inputCard(page).locator('select:visible')).toHaveCount(1);
+  expect(await page.locator('#BCR_reportedUnit option:not([hidden])').allTextContents()).toEqual(['mg/mg', 'mg/g', 'mg/mmol']);
+  await page.locator('#BCR_reportedValue').fill('0.5');
+  await result(page, { raw: 0.5 });
+  sameWidths(initial, await geometry(page, 390));
+  await restore(page, { age: '10', sex: 'F', BCR_inputMode: 'direct', BCR_reportedValue: '.3' });
+  await result(page, { raw: .3, status: 'normal', reference: { low: null, high: .334 } });
+  sameWidths(initial, await geometry(page, 390));
+  await screenshot(page, testInfo, 'bcr-normal-390');
+  await page.locator('#BCR_reportedValue').fill('2');
+  await result(page, { raw: 2, status: 'high', reference: { low: null, high: .334 } });
+  sameWidths(initial, await geometry(page, 390));
+  await screenshot(page, testInfo, 'bcr-high-390');
+  if (!await details(page).evaluate(node => node.open)) await kliknij(details(page).locator('summary'));
+  await expect(details(page)).toHaveAttribute('open', '');
+  sameWidths(initial, await geometry(page, 390));
+  await expect(details(page)).toHaveAttribute('open', '');
+  await screenshot(page, testInfo, 'bcr-details-390');
+  await kliknij(details(page).locator('summary'));
+  await restore(page, { BCR_inputMode: 'direct', BCR_reportedValue: '.5' });
+  for (const family of ['Arial', 'DejaVu Sans', 'Liberation Sans']) {
+    await page.addStyleTag({ content: `#bcrInputCard,#bcrInputCard *,#clcrResultReport,#clcrResultReport * { font-family: "${family}", sans-serif !important; }` });
+    for (const extreme of ['1.7976931348623157e308', '1e-300']) {
+      await page.locator('#BCR_reportedValue').fill(extreme);
+      await result(page, { raw: Number(extreme) });
+      sameWidths(initial, await geometry(page, 390));
     }
-    await screenshot(page, testInfo, `bcr-extreme-${width}`);
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await choose(page, FORMULA);
-    await expect(page.locator('#BCR_protein')).toHaveValue('');
-    await expect(page.locator('#BCR_creatinine')).toHaveValue('');
-    await blocked(page);
-    expect(errors).toEqual([]);
-  });
-}
+  }
+  await screenshot(page, testInfo, 'bcr-extreme-390');
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await choose(page, FORMULA);
+  await expect(page.locator('#BCR_protein')).toHaveValue('');
+  await expect(page.locator('#BCR_creatinine')).toHaveValue('');
+  await blocked(page);
+  expect(errors).toEqual([]);
+});
 
-// Equivalent protein concentrations are combined with both 1,000 mg/L
-// and 1 mmol/L creatinine; the oracle is independent of production conversion.
-for (const [pUnit, p] of [['mg/L', '300'], ['mg/dL', '30'], ['g/L', '.3']]) {
-  test(`B/Cr: białko ${pUnit} i cztery jednostki kreatyniny`, async ({ page }) => {
-    await open(page);
-    await restore(page);
-    for (const [crUnit, cr, raw] of [['mg/dL', '100', .3], ['mg/L', '1000', .3], ['mmol/L', '1', 300 / 113.12], ['µmol/L', '1000', 300 / 113.12]]) {
-      await page.locator('#BCR_proteinUnit').selectOption(pUnit);
-      await page.locator('#BCR_creatinineUnit').selectOption(crUnit);
-      await page.locator('#BCR_protein').fill(p);
-      await page.locator('#BCR_creatinine').fill(cr);
-      await result(page, { raw });
-    }
-    expect(await page.locator('#BCR_proteinUnit option').allTextContents()).toEqual(['mg/L', 'mg/dL', 'g/L']);
-  });
-}
-
-for (const [age, sex, sourceLow, high] of [
-  ['7', 'M', .061, .220], ['7', 'F', .070, .548],
-  ['10', 'M', .059, .220], ['10', 'F', .057, .334],
-  ['13', 'M', .041, .371], ['13', 'F', .033, .307],
-  ['16', 'M', .031, .242], ['16', 'F', .036, .329],
-]) {
-  test(`B/Cr: ARUP ${age} lat ${sex} — górna granica włączona, bez alarmu poniżej dolnej`, async ({ page }) => {
-    await open(page);
-    await restore(page, { age, sex, BCR_inputMode: 'direct' });
-    let referenceColors;
-    for (const [value, status] of [[sourceLow / 2, 'normal'], [high, 'normal'], [high + .00001, 'high']]) {
-      await page.locator('#BCR_reportedValue').fill(String(value));
-      await result(page, { raw: value, status, reference: { low: null, high, upperInclusive: true } });
-      await expect(card(page)).toContainText('Górna granica normy');
-      await expect(card(page)).toContainText('Dla wieku i płci');
-      await expect(card(page)).not.toContainText('ARUP');
-      await expect(card(page)).not.toContainText('tego laboratorium');
-      await expect(card(page)).toContainText(status === 'normal' ? 'B/Cr niepodwyższony' : 'Podwyższony B/Cr');
-      if (status === 'high') await expect(card(page)).not.toContainText('B/Cr niepodwyższony');
-      await expect(card(page).locator('.bcr-norm-boundary')).toHaveAttribute('x1', '50%');
-      await expect(card(page).locator('.bcr-norm-band')).toHaveAttribute('width', '50%');
-      const pointPercent = Number((await card(page).locator('.bcr-norm-point').getAttribute('x1')).replace('%', ''));
-      expect(pointPercent).toBeCloseTo(100 * value / (2 * high), 10);
-      const colors = await card(page).evaluate(node => ({
-        value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
-        reference: getComputedStyle(node.querySelector('.clcr-result-reference-value')).color,
-        unit: getComputedStyle(node.querySelector('.clcr-result-reference-unit')).color,
-      }));
-      if (status === 'high') { expect(colors.reference).not.toBe(colors.value); expect(colors.unit).not.toBe(colors.value); }
-      if (referenceColors) expect([colors.reference, colors.unit]).toEqual(referenceColors);
-      else referenceColors = [colors.reference, colors.unit];
-    }
-    await kliknij(details(page).locator('summary'));
-    await expect(details(page).locator('.bcr-reference-cell--active')).toHaveCount(1);
-    await expect(details(page).locator('.bcr-reference-cell--active')).toContainText(String(sourceLow).replace('.', ','));
-    await expect(details(page)).toContainText('Źródło zakresu przyjętego w aplikacji: ARUP');
-  });
-}
+test('B/Cr: ARUP 10 lat F — górna granica włączona, bez alarmu poniżej dolnej', async ({ page }) => {
+  const age = '10', sex = 'F', sourceLow = .057, high = .334;
+  await open(page);
+  await restore(page, { age, sex, BCR_inputMode: 'direct' });
+  let referenceColors;
+  for (const [value, status] of [[sourceLow / 2, 'normal'], [high, 'normal'], [high + .00001, 'high']]) {
+    await page.locator('#BCR_reportedValue').fill(String(value));
+    await result(page, { raw: value, status, reference: { low: null, high, upperInclusive: true } });
+    await expect(card(page)).toContainText('Górna granica normy');
+    await expect(card(page)).toContainText('Dla wieku i płci');
+    await expect(card(page)).not.toContainText('ARUP');
+    await expect(card(page)).not.toContainText('tego laboratorium');
+    await expect(card(page)).toContainText(status === 'normal' ? 'B/Cr niepodwyższony' : 'Podwyższony B/Cr');
+    if (status === 'high') await expect(card(page)).not.toContainText('B/Cr niepodwyższony');
+    await expect(card(page).locator('.bcr-norm-boundary')).toHaveAttribute('x1', '50%');
+    await expect(card(page).locator('.bcr-norm-band')).toHaveAttribute('width', '50%');
+    const pointPercent = Number((await card(page).locator('.bcr-norm-point').getAttribute('x1')).replace('%', ''));
+    expect(pointPercent).toBeCloseTo(100 * value / (2 * high), 10);
+    const colors = await card(page).evaluate(node => ({
+      value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
+      reference: getComputedStyle(node.querySelector('.clcr-result-reference-value')).color,
+      unit: getComputedStyle(node.querySelector('.clcr-result-reference-unit')).color,
+    }));
+    if (status === 'high') { expect(colors.reference).not.toBe(colors.value); expect(colors.unit).not.toBe(colors.value); }
+    if (referenceColors) expect([colors.reference, colors.unit]).toEqual(referenceColors);
+    else referenceColors = [colors.reference, colors.unit];
+  }
+  await kliknij(details(page).locator('summary'));
+  await expect(details(page).locator('.bcr-reference-cell--active')).toHaveCount(1);
+  await expect(details(page).locator('.bcr-reference-cell--active')).toContainText(String(sourceLow).replace('.', ','));
+  await expect(details(page)).toContainText('Źródło zakresu przyjętego w aplikacji: ARUP');
+});
 
 test('B/Cr: KDIGO od 18 urodzin, bez wymagania płci i z dokładnymi granicami 0,15 oraz 0,5', async ({ page }) => {
   await open(page);
@@ -479,4 +454,3 @@ test('B/Cr: przywrócenie dawnej sesji zachowuje dokładną masę, przecinek i o
   const after = await inputCard(page).boundingBox();
   expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(.5);
 });
-

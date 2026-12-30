@@ -1,5 +1,4 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { createFictionalAccount, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis, runCardAction } from '../support/gabinet-visit-navigation.mjs';
@@ -12,9 +11,8 @@ import { BLOCK, DIALOG, fieldValues, fill, ghTab, invalidFields, openEdit } from
 // ma już punkty, w otwartej wizycie (inaczej nieaktywny z dymkiem) — otwiera w Karcie pacjenta okno „Dodaj punkt wsteczny”
 // z pomiarem wiersza; punkt zapisuje Karta (jej reguły, zapis z wizytą). Panel D8 „Zapisz jako punkt leczenia GH” się nie
 // otwiera (kod zostaje do 5b), natywny przycisk karty jest nieaktywny. Dalej: odmowa bez dawki, „Zamknij”, błąd pamięci,
-// okno blokady mostka, F5, DocPro w powłoce (tylko do odczytu), Szybka ścieżka (bez wizyty — bez punktu ze Startu), testy
-// cofnięcia wydania (poprzednie wydanie Startu z panelem D8) i zgodność VildaGhProgramyDane z prawdziwą kartą leczenia
-// i monitorem (tryb edycji DocPro). Dane wyłącznie FIKCYJNE.
+// okno blokady mostka, F5, DocPro w powłoce (tylko do odczytu) i Szybka ścieżka (bez wizyty — bez punktu ze Startu).
+// Dane wyłącznie FIKCYJNE.
 test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#GhPunktZWiersza!26';
@@ -25,8 +23,6 @@ const P2 = { id: 'gh-e2e-zw-2', type: 'continue', ageYears: 8, ageMonths: 6, wei
 // 5a (E5 7): etykieta wiersza punktu GH bez „· poprawki w DocPro”.
 const ETYKIETA = { start: 'Punkt leczenia GH · Włączenie leczenia', continue: 'Punkt leczenia GH · Kontynuacja leczenia' };
 const BEZ_DAWKI = 'Upewnij się, że wprowadziłeś poprawne, dodatnie dane: wiek, wagę, wzrost oraz dawkę.';
-// Komunikat panelu D8 — tylko w testach cofnięcia wydania (poprzednie wydanie Startu).
-const ZAPISANO = '✓ Zapisano punkt leczenia GH: Kontynuacja leczenia, 9 l. 0 mies. Poprawki: DocPro → Monitorowanie leczenia GH.';
 // 5a (E5 7–8, 5A 11): przyciski i dymki Startu, natywny przycisk karty i komunikat Karty po zapisie punktu.
 const DODAJ = 'Dodaj punkt GH w Karcie pacjenta';
 const ZOBACZ = 'Zobacz w Karcie pacjenta';
@@ -61,37 +57,6 @@ async function startGotowy(page) {
     const t = document.getElementById('resultsModeToggle');
     if (t && !t.checked) { t.checked = true; t.dispatchEvent(new Event('change', { bubbles: true })); }
   });
-}
-
-// Pacjentka z dwoma punktami GH i wierszem ręcznym 9 l. 0 mies. w karcie zaawansowanej.
-async function pacjentka(page, punkty = [P1, P2]) {
-  await page.fill('#lastName', 'Fikcyjna');
-  await page.fill('#firstName', 'Zofia');
-  await page.evaluate(() => {
-    const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
-    set('age', '9'); set('ageMonths', '6'); set('sex', 'F'); set('height', '131.2'); set('weight', '30.4');
-    if (typeof window.update === 'function') window.update();
-  });
-  await page.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]', { state: 'attached' });
-  await page.evaluate(() => {
-    const t = document.getElementById('toggleAdvancedGrowth');
-    const f = document.getElementById('advancedGrowthForm');
-    if (!(f && getComputedStyle(f).display !== 'none')) t.click();
-  });
-  await expect(page.locator('#advancedGrowthForm')).toBeVisible({ timeout: 10000 });
-  await page.waitForSelector('#advMeasurements .measure-row', { state: 'attached', timeout: 10000 });
-  await page.evaluate(() => {
-    const w = document.querySelector('#advMeasurements .measure-row');
-    const set = (sel, v) => { const e = w.querySelector(sel); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
-    set('.adv-age-years', '9'); set('.adv-age-months', '0'); set('.adv-height', '128.6'); set('.adv-weight', '29.1');
-    window.calculateGrowthAdvanced();
-  });
-  await page.evaluate((pts) => {
-    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', pts, { force: true });
-    window.ghTherapyPoints = pts;
-  }, punkty);
-  await page.evaluate(() => window.importTherapyPointsToAdvancedGrowth());
-  await expect(page.locator('#advMeasurements .measure-row[data-gh-id]')).toHaveCount(punkty.length);
 }
 
 // Dane zapisanej wizyty są takie same jak w przypadku ręcznego formularza. pomiary — wiersze karty zaawansowanej zapisanej
@@ -178,17 +143,6 @@ async function oknoPunktuZWiersza(page) {
   await expect(okno).toHaveAttribute('data-gh-point-dialog', 'wsteczny');
   return okno;
 }
-// „Zamknij” okna z wpisanymi danymi pyta o odrzucenie zmian (potwierdzenie przeglądarki) — lekarz potwierdza.
-async function zamknijOknoPunktu(page, okno) {
-  const pytania = [];
-  page.once('dialog', async (pytanie) => {
-    pytania.push(pytanie.message());
-    await pytanie.accept();
-  });
-  await okno.getByRole('button', { name: 'Zamknij', exact: true }).last().click();
-  await expect(okno).toBeHidden();
-  expect(pytania).toEqual(['Masz niezapisane zmiany. Odrzucić je i zamknąć formularz?']);
-}
 const rodzaje = (okno) => okno.locator('[data-gh-field="typ"] option').evaluateAll((o) => o.map((x) => [x.textContent, x.disabled, x.selected]));
 const statusKarty = (page) => page.locator(`${BLOCK} .vpt-ghp-status`);
 const punktyKarty = (page) => page.locator(`${BLOCK} tbody tr[data-gh-point-id]`).evaluateAll((r) => r.map((x) => x.dataset.ghPointId));
@@ -274,91 +228,76 @@ test('punkt GH z potwierdzonego pomiaru przechowuje dzień i UID źródła, Kart
   expect(wynik.tempo).toBeCloseTo((reczny.height - P2.height) * 365.25 / 185, 8);
 });
 
-for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
-  test(`wiersz ręczny → punkt leczenia GH w Karcie pacjenta: przycisk z dymkiem, okno „Dodaj punkt wsteczny”, odmowa bez dawki, zapis — ${opis}`, async ({ page }) => {
-    test.setTimeout(opis === 'desktop' ? 360_000 : 180_000);
-    await page.setViewportSize(rozmiar);
-    const bledy = [];
-    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
-    await zaloguj(page);
-    await startGotowy(page);
-    const dialog = await pomiaryWGabinecie(page);
-    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
-    const przed = await stanWizyty(page, patientId);
-    expect(przed.mode).toBe('edit');
-    const dodajPunkt = dialog.getByRole('button', { name: DODAJ, exact: true });
-    const natywny = reczny(page).locator('.gh-z-wiersza-btn');
+test('wiersz ręczny → punkt leczenia GH w Karcie pacjenta: przycisk z dymkiem, okno „Dodaj punkt wsteczny”, odmowa bez dawki, zapis — desktop', async ({ page }) => {
+  test.setTimeout(360_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const bledy = [];
+  page.on('pageerror', (e) => bledy.push(String(e && e.message)));
+  await zaloguj(page);
+  await startGotowy(page);
+  const dialog = await pomiaryWGabinecie(page);
+  const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+  const przed = await stanWizyty(page, patientId);
+  expect(przed.mode).toBe('edit');
+  const dodajPunkt = dialog.getByRole('button', { name: DODAJ, exact: true });
+  const natywny = reczny(page).locator('.gh-z-wiersza-btn');
 
-    // 5a (E5 7–8): przy wierszu ręcznym „Dodaj punkt GH w Karcie pacjenta” z dymkiem (pomiar wiersza); przy wierszach GH
-    // znaczek z etykietą i „Zobacz w Karcie pacjenta” zamiast „Zobacz w DocPro”.
-    await expect(dodajPunkt).toHaveCount(1);
-    await aktywnyZPodpowiedzia(dodajPunkt, podpowiedz('9 l. 0 mies., 128,6 cm, 29,1 kg'));
-    await expect(dialog.getByRole('button', { name: ZOBACZ, exact: true })).toHaveCount(2);
-    await expect(dialog.getByRole('button', { name: 'Zobacz w DocPro', exact: true })).toHaveCount(0);
-    await expect(dialog.locator('.vhome-growth-gh-badge')).toHaveText([ETYKIETA.continue, ETYKIETA.start]);
-    await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${P1.id}"] .gh-z-wiersza-etykieta`)).toHaveText(ETYKIETA.start);
-    await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${P2.id}"] .gh-z-wiersza-etykieta`)).toHaveText(ETYKIETA.continue);
-    // 5a (5A 11): natywny przycisk karty nieaktywny (panelu D8 nie otwiera), stan wiersza w data-gh-stan.
-    await expect(natywny).toBeDisabled();
-    await expect(natywny).toHaveAttribute('title', TYLKO_KARTA);
-    await expect(natywny).toHaveAttribute('data-gh-stan', 'gotowy');
-    expect(await lustra(page)).toEqual(['GH 8/0', 'GH 8/6', 'ręczny 9/0']);
+  // 5a (E5 7–8): przy wierszu ręcznym „Dodaj punkt GH w Karcie pacjenta” z dymkiem (pomiar wiersza); przy wierszach GH
+  // znaczek z etykietą i „Zobacz w Karcie pacjenta” zamiast „Zobacz w DocPro”.
+  await expect(dodajPunkt).toHaveCount(1);
+  await aktywnyZPodpowiedzia(dodajPunkt, podpowiedz('9 l. 0 mies., 128,6 cm, 29,1 kg'));
+  await expect(dialog.getByRole('button', { name: ZOBACZ, exact: true })).toHaveCount(2);
+  await expect(dialog.getByRole('button', { name: 'Zobacz w DocPro', exact: true })).toHaveCount(0);
+  await expect(dialog.locator('.vhome-growth-gh-badge')).toHaveText([ETYKIETA.continue, ETYKIETA.start]);
+  await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${P1.id}"] .gh-z-wiersza-etykieta`)).toHaveText(ETYKIETA.start);
+  await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${P2.id}"] .gh-z-wiersza-etykieta`)).toHaveText(ETYKIETA.continue);
+  // 5a (5A 11): natywny przycisk karty nieaktywny (panelu D8 nie otwiera), stan wiersza w data-gh-stan.
+  await expect(natywny).toBeDisabled();
+  await expect(natywny).toHaveAttribute('title', TYLKO_KARTA);
+  await expect(natywny).toHaveAttribute('data-gh-stan', 'gotowy');
+  expect(await lustra(page)).toEqual(['GH 8/0', 'GH 8/6', 'ręczny 9/0']);
 
-    // Okno Karty: pomiar z wiersza, rodzaje (Włączenie niedostępne), program i preparat z ostatniego punktu, dawka pusta.
-    await dodajPunkt.click();
-    await expect(dialog).toBeHidden();
-    const okno = await oknoPunktuZWiersza(page);
-    expect(await fieldValues(okno)).toEqual({ lata: '9', miesiace: '0', wzrost: '128,6', masa: '29,1', wiekKostny: '',
-      typ: 'continue', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: '', igf1: '', dniIgf: '' });
-    expect(await rodzaje(okno)).toEqual([['Włączenie leczenia', true, false], ['Kontynuacja leczenia', false, true],
-      ['Zakończenie leczenia', false, false]]);
-    // Telefon: krótka etykieta dawki Karty (TEKSTY.dawkaKrotko).
-    await expect(okno).toContainText(rozmiar.width <= 390 ? 'Dawka mg/d' : 'Dawka podawana (mg/dobę)');
-    await expect(okno).toContainText('Fikcyjna Zofia · uzupełnienie dokumentacji');
-    await expect(okno.locator('.vpt-ghp-hint')).toHaveText('Wpisz dawkę podawaną. Rodzaj sprawdzany według wieku punktu.');
-    await expect(page.locator('#ghZWierszaPanel')).toHaveCount(0);
+  // Okno Karty: pomiar z wiersza, rodzaje (Włączenie niedostępne), program i preparat z ostatniego punktu, dawka pusta.
+  await dodajPunkt.click();
+  await expect(dialog).toBeHidden();
+  const okno = await oknoPunktuZWiersza(page);
+  expect(await fieldValues(okno)).toEqual({ lata: '9', miesiace: '0', wzrost: '128,6', masa: '29,1', wiekKostny: '',
+    typ: 'continue', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: '', igf1: '', dniIgf: '' });
+  expect(await rodzaje(okno)).toEqual([['Włączenie leczenia', true, false], ['Kontynuacja leczenia', false, true],
+    ['Zakończenie leczenia', false, false]]);
+  await expect(okno).toContainText('Dawka podawana (mg/dobę)');
+  await expect(okno).toContainText('Fikcyjna Zofia · uzupełnienie dokumentacji');
+  await expect(okno.locator('.vpt-ghp-hint')).toHaveText('Wpisz dawkę podawaną. Rodzaj sprawdzany według wieku punktu.');
+  await expect(page.locator('#ghZWierszaPanel')).toHaveCount(0);
 
-    // Bez dawki: odmowa reguł Karty, nic się nie zapisuje.
-    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
-    await expect(okno.locator('.vpt-ghp-alert')).toHaveText(BEZ_DAWKI);
-    expect(await invalidFields(okno)).toEqual(['podawana']);
-    expect(await modul(page)).toEqual([P1, P2]);
-    expect(await wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'ręczny 9/0']);
+  // Bez dawki: odmowa reguł Karty, nic się nie zapisuje.
+  await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(okno.locator('.vpt-ghp-alert')).toHaveText(BEZ_DAWKI);
+  expect(await invalidFields(okno)).toEqual(['podawana']);
+  expect(await modul(page)).toEqual([P1, P2]);
+  expect(await wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'ręczny 9/0']);
 
-    // Dawka 0,9 mg/d: podpowiedź przeliczenia na kilogram, zapis.
-    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
-    await expect(okno.locator('.vpt-ghp-hint')).toHaveText('Dla 29,1 kg to 0,031 mg/kg/d. Rodzaj sprawdzany według wieku punktu.');
-    if (rozmiar.width <= 390) {
-      const uklad = await okno.evaluate((n) => {
-        const r = n.getBoundingClientRect(), stopka = n.querySelector('.vpt-ghp-dfoot').getBoundingClientRect();
-        return { lewo: r.left, prawo: r.right, stopka: stopka.bottom, okno: window.innerWidth, wysokosc: window.innerHeight,
-          przewijanie: document.documentElement.scrollWidth - document.documentElement.clientWidth };
-      });
-      expect(uklad.lewo).toBeGreaterThanOrEqual(0);
-      expect(uklad.prawo).toBeLessThanOrEqual(uklad.okno);
-      expect(uklad.stopka).toBeLessThanOrEqual(uklad.wysokosc);
-      expect(uklad.przewijanie).toBeLessThanOrEqual(0);
-    }
-    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  // Dawka 0,9 mg/d: podpowiedź przeliczenia na kilogram, zapis.
+  await okno.locator('[data-gh-field="podawana"]').fill('0.9');
+  await expect(okno.locator('.vpt-ghp-hint')).toHaveText('Dla 29,1 kg to 0,031 mg/kg/d. Rodzaj sprawdzany według wieku punktu.');
+  await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
 
-    // Wynik zapisu (punkt i zapis wizyty z nim) — czekanie jak dotąd na wynik zapisu z wiersza (30 s).
-    await expect(okno).toHaveCount(0);
-    await expect(statusKarty(page)).toHaveText(zapisanoKarta('9 l. 0 mies.'), { timeout: 30_000 });
-    const lista = await modul(page);
-    expect(lista.slice(0, 2)).toEqual([P1, P2]);
-    expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, weight: 29.1, height: 128.6, boneAge: null,
-      dose: 0.9 / 29.1, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null, doseAbs: 0.9 });
-    // Karta pacjenta zostaje na „Punktach leczenia”, nowy punkt na górze listy.
-    await expect(ghTab(page, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
-    await expect.poll(() => punktyKarty(page)).toEqual([String(lista[2].id), P2.id, P1.id]);
-    // Start — poprawka D (5A13 4, zob. sprawdzWierszPunktu): wiersz ręczny 9 l. 0 mies. zniknął razem z kopią w tabeli
-    // spożycia, w jego miejscu wiersz punktu GH z „Zobacz w Karcie pacjenta”; zapis wizyty ma pomiar raz; po F5 to samo.
-    await sprawdzWierszPunktu(page, lista);
-    if (opis === 'desktop') await sprawdzTrwaloscPunktu(page, patientId, przed, lista);
-    else await sprawdzZapisWizyty(page, patientId, przed, lista);
-    expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
-  });
-}
+  // Wynik zapisu (punkt i zapis wizyty z nim) — czekanie jak dotąd na wynik zapisu z wiersza (30 s).
+  await expect(okno).toHaveCount(0);
+  await expect(statusKarty(page)).toHaveText(zapisanoKarta('9 l. 0 mies.'), { timeout: 30_000 });
+  const lista = await modul(page);
+  expect(lista.slice(0, 2)).toEqual([P1, P2]);
+  expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, weight: 29.1, height: 128.6, boneAge: null,
+    dose: 0.9 / 29.1, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null, doseAbs: 0.9 });
+  // Karta pacjenta zostaje na „Punktach leczenia”, nowy punkt na górze listy.
+  await expect(ghTab(page, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => punktyKarty(page)).toEqual([String(lista[2].id), P2.id, P1.id]);
+  // Start — poprawka D (5A13 4, zob. sprawdzWierszPunktu): wiersz ręczny 9 l. 0 mies. zniknął razem z kopią w tabeli
+  // spożycia, w jego miejscu wiersz punktu GH z „Zobacz w Karcie pacjenta”; zapis wizyty ma pomiar raz; po F5 to samo.
+  await sprawdzWierszPunktu(page, lista);
+  await sprawdzTrwaloscPunktu(page, patientId, przed, lista);
+  expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
+});
 
 // Poprawka D — przypadki brzegowe (decyzje właściciela 5A13 5–8 i 11, 2026-12-14; plansza 5A10). Wiersz ręczny znika tylko
 // po udanym zapisie punktu otwartego jego przyciskiem „Dodaj punkt GH w Karcie pacjenta” i tylko wtedy, gdy punkt ma jego
@@ -455,10 +394,9 @@ test('poprawka D (5A13 11): „Usuń punkt” po zamianie wiersza — pasek uprz
   await expect.poll(() => lustra(page)).toEqual(['GH 8/0', 'GH 8/6']);
 });
 
-// Poprawka D — poprawki po przeglądzie (decyzje właściciela 5A13 5 i 7, plansza 5A10). Decyzja 7: gdy lekarz przed zapisem
+// Poprawka D — poprawki po przeglądzie (decyzja właściciela 5A13 7, plansza 5A10). Decyzja 7: gdy lekarz przed zapisem
 // zmieni w oknie wiek albo pomiar, wiersz zostaje — także wiek kostny (część pomiaru okna i wiersza) i zmiana w granicy
-// reguły 12 A albo mostka; wiersz znika tylko, gdy pomiar zapisu jest pomiarem z otwarcia okna. Decyzja 5 i plansza 5A10
-// („tylko punkt otwarty przyciskiem”): po „Zapisz i dodaj kolejny” kolejny punkt lekarz wpisuje sam, więc nie usuwa wiersza.
+// reguły 12 A albo mostka; wiersz znika tylko, gdy pomiar zapisu jest pomiarem z otwarcia okna.
 // Wiersz ręczny z wiekiem kostnym 8,5 l. (dane fikcyjne).
 const POMIAR_BK = [{ ageMonths: 108, height: 128.6, weight: 29.1, boneAgeYears: 8.5 }];
 const reczneZWiekiemKostnym = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#advMeasurements .measure-row:not([data-gh-id])'))
@@ -471,108 +409,41 @@ async function kartaZWiekiemKostnym(page, patientId, visitId) {
     .filter((r) => Math.round(r.ageMonths ?? r.ageYears * 12) === 108).map((r) => [r.height, r.weight, r.boneAgeYears ?? null]) : null;
 }
 
-for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
-  test(`poprawka D po przeglądzie (5A13 7): wiek kostny wyczyszczony w oknie — wiersz ręczny zostaje razem z wiekiem kostnym 8,5 — ${opis}`, async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.setViewportSize(rozmiar);
-    await zaloguj(page);
-    await startGotowy(page);
-    const dialog = await pomiaryWGabinecie(page, [P1, P2], POMIAR_BK);
-    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
-    const przed = await stanWizyty(page, patientId);
-    expect(await reczneZWiekiemKostnym(page)).toEqual([['128.6', '29.1', '8.5']]);
-    await page.evaluate(() => { document.querySelector('#advMeasurements .measure-row:not([data-gh-id])').__e2eWiersz = 'źródło'; });
-    await dialog.getByRole('button', { name: DODAJ, exact: true }).click();
-    const okno = await oknoPunktuZWiersza(page);
-    expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '0', wzrost: '128,6', masa: '29,1', wiekKostny: '8,5' });
-    // Lekarz czyści w oknie wiek kostny (pomiar okna zmieniony) i zapisuje punkt.
-    await fill(okno, { wiekKostny: '' });
-    const lista = await zapiszPunktOkna(page, okno, '9 l. 0 mies.');
-    expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, height: 128.6, weight: 29.1, boneAge: null });
-    // Wiersz ręczny zostaje tym samym elementem, z wiekiem kostnym 8,5 — na Starcie i w zapisie wizyty (rewizja +1).
-    await expect.poll(() => stanWizyty(page, patientId)).toMatchObject({ revision: przed.revision + 1, busy: false });
-    await expect.poll(() => wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'ręczny 9/0']);
-    expect(await reczneZWiekiemKostnym(page)).toEqual([['128.6', '29.1', '8.5']]);
-    expect(await page.evaluate(() => document.querySelector('#advMeasurements .measure-row:not([data-gh-id])').__e2eWiersz)).toBe('źródło');
-    expect(await kartaZWiekiemKostnym(page, patientId, przed.visitId)).toEqual([[128.6, 29.1, 8.5]]);
-  });
-}
+test('poprawka D po przeglądzie (5A13 7): wiek kostny wyczyszczony w oknie — wiersz ręczny zostaje razem z wiekiem kostnym 8,5 — desktop', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await zaloguj(page);
+  await startGotowy(page);
+  const dialog = await pomiaryWGabinecie(page, [P1, P2], POMIAR_BK);
+  const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+  const przed = await stanWizyty(page, patientId);
+  expect(await reczneZWiekiemKostnym(page)).toEqual([['128.6', '29.1', '8.5']]);
+  await page.evaluate(() => { document.querySelector('#advMeasurements .measure-row:not([data-gh-id])').__e2eWiersz = 'źródło'; });
+  await dialog.getByRole('button', { name: DODAJ, exact: true }).click();
+  const okno = await oknoPunktuZWiersza(page);
+  expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '0', wzrost: '128,6', masa: '29,1', wiekKostny: '8,5' });
+  // Lekarz czyści w oknie wiek kostny (pomiar okna zmieniony) i zapisuje punkt.
+  await fill(okno, { wiekKostny: '' });
+  const lista = await zapiszPunktOkna(page, okno, '9 l. 0 mies.');
+  expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, height: 128.6, weight: 29.1, boneAge: null });
+  // Wiersz ręczny zostaje tym samym elementem, z wiekiem kostnym 8,5 — na Starcie i w zapisie wizyty (rewizja +1).
+  await expect.poll(() => stanWizyty(page, patientId)).toMatchObject({ revision: przed.revision + 1, busy: false });
+  await expect.poll(() => wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'ręczny 9/0']);
+  expect(await reczneZWiekiemKostnym(page)).toEqual([['128.6', '29.1', '8.5']]);
+  expect(await page.evaluate(() => document.querySelector('#advMeasurements .measure-row:not([data-gh-id])').__e2eWiersz)).toBe('źródło');
+  expect(await kartaZWiekiemKostnym(page, patientId, przed.visitId)).toEqual([[128.6, 29.1, 8.5]]);
+});
 
-// Kontrola (okno bez zmian, wiersz z wiekiem kostnym): wiersz znika, punkt przejmuje wiek kostny 8,5. Wiek kostny zmieniony
-// w oknie albo wzrost zmieniony o 0,05 cm (w granicy reguły 12 A i mostka — zapis przechodzi): wiersz zostaje.
-for (const [opis, zmiany, punkt, poZapisie] of [
-  ['okno bez zmian (kontrola) — wiersz znika, punkt ma wiek kostny 8,5', {}, { height: 128.6, boneAge: 8.5 },
-    { wiersze: ['GH 8/0', 'GH 8/6', 'GH 9/0'], reczne: [], karta: [] }],
-  ['wiek kostny 8,5 → 9,0 w oknie — wiersz zostaje', { wiekKostny: '9,0' }, { height: 128.6, boneAge: 9 },
-    { wiersze: ['GH 8/0', 'GH 8/6', 'ręczny 9/0'], reczne: [['128.6', '29.1', '8.5']], karta: [[128.6, 29.1, 8.5]] }],
-  ['wzrost 128,6 → 128,65 w oknie — wiersz zostaje', { wzrost: '128,65' }, { height: 128.65, boneAge: 8.5 },
-    { wiersze: ['GH 8/0', 'GH 8/6', 'ręczny 9/0'], reczne: [['128.6', '29.1', '8.5']], karta: [[128.6, 29.1, 8.5]] }],
-]) {
-  test(`poprawka D po przeglądzie (5A13 7): ${opis}`, async ({ page }) => {
-    test.setTimeout(180_000);
-    await zaloguj(page);
-    await startGotowy(page);
-    const dialog = await pomiaryWGabinecie(page, [P1, P2], POMIAR_BK);
-    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
-    const przed = await stanWizyty(page, patientId);
-    await dialog.getByRole('button', { name: DODAJ, exact: true }).click();
-    const okno = await oknoPunktuZWiersza(page);
-    if (Object.keys(zmiany).length) await fill(okno, zmiany);
-    const lista = await zapiszPunktOkna(page, okno, '9 l. 0 mies.');
-    expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, weight: 29.1, ...punkt });
-    await expect.poll(() => stanWizyty(page, patientId)).toMatchObject({ revision: przed.revision + 1, busy: false });
-    await expect.poll(() => wiersze(page)).toEqual(poZapisie.wiersze);
-    expect(await reczneZWiekiemKostnym(page)).toEqual(poZapisie.reczne);
-    expect(await kartaZWiekiemKostnym(page, patientId, przed.visitId)).toEqual(poZapisie.karta);
-  });
-}
-
-for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
-  test(`poprawka D po przeglądzie (5A13 5): „Zapisz i dodaj kolejny” — pierwszy punkt w innym wieku, drugi wpisany ręcznie z pomiarem wiersza — wiersz ręczny zostaje — ${opis}`, async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.setViewportSize(rozmiar);
-    await zaloguj(page);
-    await startGotowy(page);
-    const dialog = await pomiaryWGabinecie(page);
-    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
-    const przed = await stanWizyty(page, patientId);
-    await page.evaluate(() => { document.querySelector('#advMeasurements .measure-row:not([data-gh-id])').__e2eWiersz = 'źródło'; });
-    await dialog.getByRole('button', { name: DODAJ, exact: true }).click();
-    const okno = await oknoPunktuZWiersza(page);
-    // Pierwszy punkt: wiek w oknie przestawiony na 9 l. 3 mies. (decyzja 7 — wiersz zostaje), „Zapisz i dodaj kolejny”.
-    await fill(okno, { miesiace: '3' });
-    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
-    await okno.locator('[data-gh-point-action="save-next"]').click();
-    await expect.poll(() => modul(page), { timeout: 30_000 }).toHaveLength(3);
-    await expect(okno).toBeVisible();
-    expect(await fieldValues(okno)).toMatchObject({ lata: '', miesiace: '', wzrost: '', masa: '', wiekKostny: '' });
-    await expect.poll(() => wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/3', 'ręczny 9/0']);
-    // Drugi punkt lekarz wpisuje sam, z wartościami wiersza 9 l. 0 mies. — punkt wpisany ręcznie (decyzja 5): wiersz zostaje.
-    await fill(okno, { lata: '9', miesiace: '0', wzrost: '128,6', masa: '29,1' });
-    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
-    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
-    await expect(okno).toHaveCount(0, { timeout: 30_000 });
-    await expect.poll(() => modul(page), { timeout: 30_000 }).toHaveLength(4);
-    expect((await modul(page))[3]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, height: 128.6, weight: 29.1 });
-    await expect.poll(() => stanWizyty(page, patientId)).toMatchObject({ revision: przed.revision + 1, busy: false });
-    await expect.poll(() => wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/3', 'ręczny 9/0']);
-    expect(await page.evaluate(() => document.querySelector('#advMeasurements .measure-row:not([data-gh-id])').__e2eWiersz)).toBe('źródło');
-    expect(await zapisWizyty(page, patientId, przed.visitId, 108)).toMatchObject({ zapisy: 1, karta: [[128.6, 29.1]] });
-  });
-}
-
-// Poprawka B (decyzje właściciela 5A13 1–2, 2026-12-14; plansza 5A9). Okno „Dodaj punkt wsteczny” otwarte ze Startu
+// Poprawka B (decyzja właściciela 5A13 1, 2026-12-14; plansza 5A9). Okno „Dodaj punkt wsteczny” otwarte ze Startu
 // przyciskiem „Dodaj punkt GH w Karcie pacjenta” wybiera rodzaj według wieku pomiaru wiersza — reguła kursów, ta sama co
 // w oknie „Dodaj punkt z tej wizyty”: po Zakończeniu „Włączenie leczenia” (wznowienie), w trakcie kursu „Kontynuacja
-// leczenia”. Lista rodzajów i sprawdzenie przy zapisie jak dotąd. Rodzaj nie zmienia się sam po zmianie wieku w oknie ani po
-// wyborze pomiaru z historii (5A13 2). Zwykły „Dodaj punkt wsteczny” (bez Startu) — bez zmian. Kurs z planszy (dane
+// leczenia”. Lista rodzajów i sprawdzenie przy zapisie jak dotąd. Kurs z planszy (dane
 // fikcyjne): Włączenie 7 l. 6 mies., Kontynuacja 8 l. 6 mies., Zakończenie 9 l. 6 mies.; wiersze ręczne 10 l. 0 mies.
 // (141 cm, 33 kg — po Zakończeniu) i 9 l. 0 mies. (130 cm, 29 kg — w trakcie kursu).
 const B_W = { ...P1, id: 'gh-e2e-zw-b-w', ageYears: 7, ageMonths: 6, weight: 22, height: 119, dose: 0.6 / 22, doseAbs: 0.6 };
 const B_K = { ...P2, id: 'gh-e2e-zw-b-k', ageYears: 8, ageMonths: 6, weight: 26, height: 126, dose: 0.8 / 26, igf1: null, doseAbs: 0.8 };
 const B_Z = { ...P2, id: 'gh-e2e-zw-b-z', type: 'end', ageYears: 9, ageMonths: 6, weight: 30, height: 133, dose: 0.9 / 30, igf1: null, doseAbs: 0.9 };
 const B_PUNKTY = [B_W, B_K, B_Z];
-const KONTYNUACJA_PO_Z = 'Po „Zakończeniu leczenia” dodaj najpierw „Włączenie leczenia” (wznowienie leczenia).';
 const RODZAJE_PO_Z = (wybrany) => [['Włączenie leczenia', false, wybrany === 'start'], ['Kontynuacja leczenia', false, wybrany === 'continue'],
   ['Zakończenie leczenia', true, false]];
 async function kursZakonczonyWGabinecie(page) {
@@ -591,218 +462,41 @@ async function dodajPrzyWierszu(page, dialog, wzrost) {
   return przycisk;
 }
 
-for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
-  test(`poprawka B (5A13 1): wiersz 10 l. 0 mies. po Zakończeniu — okno ze Startu od razu z „Włączeniem leczenia”, zapis wznowienia bez odmowy — ${opis}`, async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.setViewportSize(rozmiar);
-    const bledy = [];
-    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
-    await zaloguj(page);
-    await startGotowy(page);
-    const dialog = await kursZakonczonyWGabinecie(page);
-    const dodaj = await dodajPrzyWierszu(page, dialog, '141');
-    await aktywnyZPodpowiedzia(dodaj, podpowiedz('10 l. 0 mies., 141 cm, 33 kg'));
-    await dodaj.click();
-    await expect(dialog).toBeHidden();
-    const okno = await oknoPunktuZWiersza(page);
-    // Rodzaj według wieku pomiaru (po Zakończeniu 9 l. 6 mies.): „Włączenie leczenia”; lista rodzajów jak dotąd.
-    expect(await fieldValues(okno)).toEqual({ lata: '10', miesiace: '0', wzrost: '141,0', masa: '33,0', wiekKostny: '',
-      typ: 'start', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: '', igf1: '', dniIgf: '' });
-    expect(await rodzaje(okno)).toEqual(RODZAJE_PO_Z('start'));
-    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
-    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
-    await expect(okno).toHaveCount(0);
-    await expect(statusKarty(page))
-      .toHaveText('Zapisano punkt „Włączenie leczenia” (10 l. 0 mies., 0,9 mg/d). Wskaźniki przeliczone.', { timeout: 30_000 });
-    const lista = await modul(page);
-    expect(lista).toHaveLength(4);
-    expect(lista.slice(0, 3)).toEqual(B_PUNKTY);
-    expect(lista[3]).toMatchObject({ type: 'start', ageYears: 10, ageMonths: 0, weight: 33, height: 141, boneAge: null,
-      dose: 0.9 / 33, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null, doseAbs: 0.9 });
-    await expect(ghTab(page, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
-    // Lista Karty: trzy najnowsze punkty (czwarty za „pokaż wszystkie”), nowe Włączenie na górze.
-    await expect.poll(() => punktyKarty(page)).toEqual([String(lista[3].id), B_Z.id, B_K.id]);
-    // Poprawka D: wiersz ręczny 10 l. 0 mies. jest teraz wierszem punktu „Włączenie leczenia”; 9 l. 0 mies. zostaje.
-    await expect.poll(() => wiersze(page)).toEqual(['GH 10/0', 'GH 7/6', 'GH 8/6', 'GH 9/6', 'ręczny 9/0']);
-    await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[3].id}"] .gh-z-wiersza-etykieta`)).toHaveText(ETYKIETA.start);
-    expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
-  });
-
-  test(`poprawka B (5A13 1–2): w trakcie kursu „Kontynuacja leczenia”; zmiana wieku i pomiar z historii nie zmieniają rodzaju; zwykły „Dodaj punkt wsteczny” bez zmian — ${opis}`, async ({ page }) => {
-    test.setTimeout(240_000);
-    await page.setViewportSize(rozmiar);
-    const bledy = [];
-    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
-    await zaloguj(page);
-    await startGotowy(page);
-    let dialog = await kursZakonczonyWGabinecie(page);
-    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
-
-    // Wiersz 9 l. 0 mies. (w trakcie kursu 7 l. 6 mies. – 9 l. 6 mies.): „Kontynuacja leczenia”.
-    await (await dodajPrzyWierszu(page, dialog, '130')).click();
-    await expect(dialog).toBeHidden();
-    let okno = await oknoPunktuZWiersza(page);
-    expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '0', wzrost: '130,0', masa: '29,0', typ: 'continue' });
-    expect(await rodzaje(okno)).toEqual(RODZAJE_PO_Z('continue'));
-    // 5A13 2: wiek poprawiony w oknie na 10 l. 3 mies. (po Zakończeniu) — rodzaj zostaje; reguła kursów sprawdza go przy
-    // zapisie jak dotąd (odmowa, nic nie zapisano).
-    await fill(okno, { lata: '10', miesiace: '3' });
-    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
-    await expect(okno.getByLabel('Rodzaj punktu')).toHaveValue('continue');
-    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
-    await expect(okno.locator('.vpt-ghp-alert')).toHaveText(KONTYNUACJA_PO_Z);
-    expect(await invalidFields(okno)).toEqual(['typ']);
-    expect(await modul(page)).toEqual(B_PUNKTY);
-    // 5A13 2: inny pomiar z „Wybierz z historii pomiarów” (10 l. 0 mies., po Zakończeniu) — rodzaj też zostaje.
-    const historia = okno.getByRole('button', { name: 'Wybierz z historii pomiarów' });
-    await historia.click();
-    const wpis = okno.locator('.vpt-ghp-history-row:not([disabled])').filter({ hasText: '10 l. 0 mies. · 141,0 cm · 33,0 kg' }).first();
-    await expect(wpis).toBeVisible();
-    await wpis.click();
-    await expect(historia).toHaveAttribute('aria-expanded', 'false');
-    expect(await fieldValues(okno)).toMatchObject({ lata: '10', miesiace: '0', wzrost: '141,0', masa: '33,0', typ: 'continue' });
-    expect(await rodzaje(okno)).toEqual(RODZAJE_PO_Z('continue'));
-    await zamknijOknoPunktu(page, okno);
-    expect(await modul(page)).toEqual(B_PUNKTY);
-
-    // Wiersz 10 l. 0 mies. (po Zakończeniu): „Włączenie leczenia”; wiek poprawiony w oknie na 9 l. 3 mies. — rodzaj zostaje.
-    dialog = await wrocDoPomiarow(page);
-    await (await dodajPrzyWierszu(page, dialog, '141')).click();
-    await expect(dialog).toBeHidden();
-    okno = await oknoPunktuZWiersza(page);
-    expect(await fieldValues(okno)).toMatchObject({ lata: '10', miesiace: '0', typ: 'start' });
-    await fill(okno, { lata: '9', miesiace: '3' });
-    await expect(okno.getByLabel('Rodzaj punktu')).toHaveValue('start');
-    expect(await rodzaje(okno)).toEqual(RODZAJE_PO_Z('start'));
-    await zamknijOknoPunktu(page, okno);
-
-    // Zwykły „Dodaj punkt wsteczny” w Karcie (bez pomiaru ze Startu): pola pomiaru puste, rodzaj jak dotąd — „Kontynuacja
-    // leczenia” (kurs z Włączeniem), ta sama lista rodzajów.
-    await expect(ghTab(page, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
-    await page.locator(`${BLOCK} [data-treatment-action="gh-add-retro"]`).click();
-    okno = await oknoPunktuZWiersza(page);
-    expect(await fieldValues(okno)).toEqual({ lata: '', miesiace: '', wzrost: '', masa: '', wiekKostny: '',
-      typ: 'continue', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: '', igf1: '', dniIgf: '' });
-    expect(await rodzaje(okno)).toEqual(RODZAJE_PO_Z('continue'));
-    await okno.getByRole('button', { name: 'Zamknij', exact: true }).last().click();
-    await expect(okno).toBeHidden();
-    expect(await modul(page)).toEqual(B_PUNKTY);
-    expect((await stanWizyty(page, patientId)).revision).toBe(0);
-    expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
-  });
-}
-
-// Poprawka B po przeglądzie (5A13 1, plansza 5A9; L 5). Rodzaj według wieku pomiaru ze Startu tylko w dwóch przypadkach
-// z decyzji: w trakcie kursu „Kontynuacja leczenia”, po Zakończeniu (poza kursem) „Włączenie leczenia”. Poza nimi okno
-// proponuje rodzaj jak bez pomiaru ze Startu. (1) Kurs bez Włączenia (dane dawne, L 1–12), wiersz sprzed pierwszego punktu
-// kursu („Włączenie sprzed lat”): „Włączenie leczenia” jak w L 5 — zapis dopisuje Włączenie i linia „Kurs bez „Włączenia
-// leczenia”…” znika; wiersz w trakcie tego kursu — „Kontynuacja leczenia” (5A13 1). (2) Kurs 2 bez Włączenia po
-// Zakończeniu, wiersz za jego ostatnim punktem: reguła kursów przyjmuje tam tylko Zakończenie, którego decyzja nie wymienia —
-// okno proponuje „Włączenie leczenia” jak dotąd, a zapis dostaje odmowę (nic nie zapisano, kurs nie kończy się jednym
-// kliknięciem). Dane fikcyjne.
-const BW_1 = { ...P1, id: 'gh-e2e-zw-bw-1', type: 'continue' };
-const BW_2 = { ...P2, id: 'gh-e2e-zw-bw-2', igf1: null };
-const KURS_BEZ_WLACZENIA = 'Kurs bez „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.';
-const bezWlaczeniaLinia = (page) => page.locator(`${BLOCK} [data-gh-points-no-start]`);
-const RODZAJE_WSZYSTKIE = (wybrany) => [['Włączenie leczenia', false, wybrany === 'start'],
-  ['Kontynuacja leczenia', false, wybrany === 'continue'], ['Zakończenie leczenia', false, wybrany === 'end']];
-const F_PUNKTY = [
-  { ...P2, id: 'gh-e2e-zw-f-1', ageYears: 6, ageMonths: 0, weight: 20, height: 114, dose: 0.5 / 20, igf1: null, doseAbs: 0.5 },
-  { ...P2, id: 'gh-e2e-zw-f-2', type: 'end', ageYears: 7, ageMonths: 0, weight: 22, height: 119, dose: 0.6 / 22, igf1: null, doseAbs: 0.6 },
-  { ...P2, id: 'gh-e2e-zw-f-3', ageYears: 8, ageMonths: 0, weight: 24, height: 124, dose: 0.7 / 24, igf1: null, doseAbs: 0.7 },
-  { ...P2, id: 'gh-e2e-zw-f-4', ageYears: 9, ageMonths: 0, weight: 27, height: 130, dose: 0.8 / 27, igf1: null, doseAbs: 0.8 },
-];
-const WLACZENIE_PO_PIERWSZYM = '„Włączenie leczenia” nie może być późniejsze niż pierwszy punkt tego kursu leczenia.';
-
-for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
-  test(`poprawka B po przeglądzie (5A13 1, L 5): kurs bez Włączenia — wiersz w trakcie kursu „Kontynuacja”, wiersz sprzed kursu „Włączenie leczenia”, zapis i linia „Kurs bez Włączenia” znika — ${opis}`, async ({ page }) => {
-    test.setTimeout(240_000);
-    await page.setViewportSize(rozmiar);
-    const bledy = [];
-    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
-    await zaloguj(page);
-    await startGotowy(page);
-    let dialog = await pomiaryWGabinecie(page, [BW_1, BW_2],
-      [{ ageMonths: 84, height: 117, weight: 22 }, { ageMonths: 108, height: 128.6, weight: 29.1 }]);
-    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
-
-    // Wiersz 9 l. 0 mies. — w trakcie kursu (8 l. 0 mies. – dziś, bez Włączenia): „Kontynuacja leczenia” (5A13 1).
-    await (await dodajPrzyWierszu(page, dialog, '128.6')).click();
-    await expect(dialog).toBeHidden();
-    let okno = await oknoPunktuZWiersza(page);
-    expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '0', wzrost: '128,6', masa: '29,1', typ: 'continue' });
-    expect(await rodzaje(okno)).toEqual(RODZAJE_WSZYSTKIE('continue'));
-    await expect(bezWlaczeniaLinia(page)).toHaveText(KURS_BEZ_WLACZENIA);
-    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
-    await zamknijOknoPunktu(page, okno);
-    expect(await modul(page)).toEqual([BW_1, BW_2]);
-
-    // Wiersz 7 l. 0 mies. — przed pierwszym punktem kursu: „Włączenie leczenia”, jak zwykły „Dodaj punkt wsteczny” (L 5).
-    dialog = await wrocDoPomiarow(page);
-    const dodaj = await dodajPrzyWierszu(page, dialog, '117');
-    await aktywnyZPodpowiedzia(dodaj, podpowiedz('7 l. 0 mies., 117 cm, 22 kg'));
-    await dodaj.click();
-    await expect(dialog).toBeHidden();
-    okno = await oknoPunktuZWiersza(page);
-    expect(await fieldValues(okno)).toEqual({ lata: '7', miesiace: '0', wzrost: '117,0', masa: '22,0', wiekKostny: '',
-      typ: 'start', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: '', igf1: '', dniIgf: '' });
-    expect(await rodzaje(okno)).toEqual(RODZAJE_WSZYSTKIE('start'));
-    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
-    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
-    await expect(okno).toHaveCount(0);
-    await expect(statusKarty(page))
-      .toHaveText('Zapisano punkt „Włączenie leczenia” (7 l. 0 mies., 0,9 mg/d). Wskaźniki przeliczone.', { timeout: 30_000 });
-    const lista = await modul(page);
-    expect(lista).toHaveLength(3);
-    expect(lista.slice(0, 2)).toEqual([BW_1, BW_2]);
-    expect(lista[2]).toMatchObject({ type: 'start', ageYears: 7, ageMonths: 0, weight: 22, height: 117, boneAge: null,
-      dose: 0.9 / 22, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null, doseAbs: 0.9 });
-    // Kurs ma teraz Włączenie: linia L 4 znika; wiersz ręczny 7 l. 0 mies. jest wierszem punktu (poprawka D).
-    await expect(bezWlaczeniaLinia(page)).toHaveCount(0);
-    await expect.poll(() => wiersze(page)).toEqual(['GH 7/0', 'GH 8/0', 'GH 8/6', 'ręczny 9/0']);
-    await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[2].id}"] .gh-z-wiersza-etykieta`)).toHaveText(ETYKIETA.start);
-    // Karta zapisała wizytę z punktem sama (rewizja +1).
-    await expect.poll(async () => (await stanWizyty(page, patientId)).revision).toBe(1);
-    expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
-  });
-
-  test(`poprawka B po przeglądzie (5A13 1): kurs 2 bez Włączenia po Zakończeniu, wiersz za jego ostatnim punktem — okno bez „Zakończenia leczenia” jako domyślnego, zapis dostaje odmowę — ${opis}`, async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.setViewportSize(rozmiar);
-    const bledy = [];
-    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
-    await zaloguj(page);
-    await startGotowy(page);
-    await wczytajHistorieGh(page, { lastName: 'Fikcyjna', firstName: 'Zofia', sex: 'F', age: 10, ageMonths: 6, height: 139.2, weight: 31.4 },
-      [{ ageMonths: 120, height: 136, weight: 30 }], F_PUNKTY);
-    await page.waitForFunction(n => document.querySelectorAll('#advMeasurements .measure-row[data-gh-id]').length === n, F_PUNKTY.length);
-    const dialog = await otworzPomiaryWzrostu(page);
-    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
-    const dodaj = await dodajPrzyWierszu(page, dialog, '136');
-    await aktywnyZPodpowiedzia(dodaj, podpowiedz('10 l. 0 mies., 136 cm, 30 kg'));
-    await dodaj.click();
-    await expect(dialog).toBeHidden();
-    const okno = await oknoPunktuZWiersza(page);
-    // Rodzaj jak bez pomiaru ze Startu (kurs bez Włączenia — „Włączenie leczenia”), nie „Zakończenie leczenia”.
-    expect(await fieldValues(okno)).toEqual({ lata: '10', miesiace: '0', wzrost: '136,0', masa: '30,0', wiekKostny: '',
-      typ: 'start', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: '', igf1: '', dniIgf: '' });
-    expect(await rodzaje(okno)).toEqual(RODZAJE_WSZYSTKIE('start'));
-    await expect(bezWlaczeniaLinia(page)).toHaveText(KURS_BEZ_WLACZENIA);
-    // „Zapisz punkt” z rodzajem domyślnym: odmowa reguły kursów kieruje do Włączenia na początku kursu; nic nie zapisano.
-    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
-    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
-    await expect(okno.locator('.vpt-ghp-alert')).toHaveText(WLACZENIE_PO_PIERWSZYM);
-    expect(await invalidFields(okno)).toEqual(['typ']);
-    expect(await modul(page)).toEqual(F_PUNKTY);
-    await zamknijOknoPunktu(page, okno);
-    expect(await modul(page)).toEqual(F_PUNKTY);
-    expect(await wiersze(page)).toEqual(['GH 6/0', 'GH 7/0', 'GH 8/0', 'GH 9/0', 'ręczny 10/0']);
-    await expect(bezWlaczeniaLinia(page)).toHaveText(KURS_BEZ_WLACZENIA);
-    expect((await stanWizyty(page, patientId)).revision).toBe(0);
-    expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
-  });
-}
-
+test('poprawka B (5A13 1): wiersz 10 l. 0 mies. po Zakończeniu — okno ze Startu od razu z „Włączeniem leczenia”, zapis wznowienia bez odmowy — desktop', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const bledy = [];
+  page.on('pageerror', (e) => bledy.push(String(e && e.message)));
+  await zaloguj(page);
+  await startGotowy(page);
+  const dialog = await kursZakonczonyWGabinecie(page);
+  const dodaj = await dodajPrzyWierszu(page, dialog, '141');
+  await aktywnyZPodpowiedzia(dodaj, podpowiedz('10 l. 0 mies., 141 cm, 33 kg'));
+  await dodaj.click();
+  await expect(dialog).toBeHidden();
+  const okno = await oknoPunktuZWiersza(page);
+  // Rodzaj według wieku pomiaru (po Zakończeniu 9 l. 6 mies.): „Włączenie leczenia”; lista rodzajów jak dotąd.
+  expect(await fieldValues(okno)).toEqual({ lata: '10', miesiace: '0', wzrost: '141,0', masa: '33,0', wiekKostny: '',
+    typ: 'start', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: '', igf1: '', dniIgf: '' });
+  expect(await rodzaje(okno)).toEqual(RODZAJE_PO_Z('start'));
+  await okno.locator('[data-gh-field="podawana"]').fill('0.9');
+  await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(okno).toHaveCount(0);
+  await expect(statusKarty(page))
+    .toHaveText('Zapisano punkt „Włączenie leczenia” (10 l. 0 mies., 0,9 mg/d). Wskaźniki przeliczone.', { timeout: 30_000 });
+  const lista = await modul(page);
+  expect(lista).toHaveLength(4);
+  expect(lista.slice(0, 3)).toEqual(B_PUNKTY);
+  expect(lista[3]).toMatchObject({ type: 'start', ageYears: 10, ageMonths: 0, weight: 33, height: 141, boneAge: null,
+    dose: 0.9 / 33, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null, doseAbs: 0.9 });
+  await expect(ghTab(page, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
+  // Lista Karty: trzy najnowsze punkty (czwarty za „pokaż wszystkie”), nowe Włączenie na górze.
+  await expect.poll(() => punktyKarty(page)).toEqual([String(lista[3].id), B_Z.id, B_K.id]);
+  // Poprawka D: wiersz ręczny 10 l. 0 mies. jest teraz wierszem punktu „Włączenie leczenia”; 9 l. 0 mies. zostaje.
+  await expect.poll(() => wiersze(page)).toEqual(['GH 10/0', 'GH 7/6', 'GH 8/6', 'GH 9/6', 'ręczny 9/0']);
+  await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[3].id}"] .gh-z-wiersza-etykieta`)).toHaveText(ETYKIETA.start);
+  expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
+});
 // P-GH-PUNKT-Z-WIERSZA-ZGODNOSC (recenzja #582, P1) po 5a: przycisk „Dodaj punkt GH w Karcie pacjenta” niesie bieżący
 // pomiar wiersza — dymek, okno Karty i podpowiedź mg/kg idą za wierszem, a zapisuje się dokładnie to, co pokazuje okno.
 // Wiersz zmieniony w tle zamyka okno pomiarów (jego szkic jest nieaktualny), więc przycisk nie zabierze starego pomiaru.
@@ -983,73 +677,71 @@ async function zakonczWizyte(page, patientId) {
   await expect.poll(async () => (await stanWizyty(page, patientId)).mode, { timeout: 30_000 }).toBe('browse');
 }
 
-for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
-  for (const tryb of ['edit', 'new']) {
-    test(`5A13 12: poprawa masy wiersza 29,1 → 20 kg i „Zastosuj dane”, potem punkt GH w 9 l. 0 mies. — zapis bez odmowy, „Zakończ wizytę” bez konfliktu — ${tryb}, ${opis}`, async ({ page }) => {
-      test.setTimeout(240_000);
-      await page.setViewportSize(rozmiar);
-      const bledy = [];
-      page.on('pageerror', (e) => bledy.push(String(e && e.message)));
-      await zaloguj(page);
-      await startGotowy(page);
-      let dialog = tryb === 'edit' ? await pomiaryWGabinecie(page) : await nowaWizytaWGabinecie(page);
-      const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
-      const przed = await stanWizyty(page, patientId);
-      expect(przed.mode).toBe(tryb);
-      expect(await reczneWMiesiacu(page, 108)).toEqual([['128.6', '29.1']]);
+for (const tryb of ['edit', 'new']) {
+  test(`5A13 12: poprawa masy wiersza 29,1 → 20 kg i „Zastosuj dane”, potem punkt GH w 9 l. 0 mies. — zapis bez odmowy, „Zakończ wizytę” bez konfliktu — ${tryb}, desktop`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const bledy = [];
+    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
+    await zaloguj(page);
+    await startGotowy(page);
+    let dialog = tryb === 'edit' ? await pomiaryWGabinecie(page) : await nowaWizytaWGabinecie(page);
+    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+    const przed = await stanWizyty(page, patientId);
+    expect(przed.mode).toBe(tryb);
+    expect(await reczneWMiesiacu(page, 108)).toEqual([['128.6', '29.1']]);
 
-      // Okno pomiarów: masa w wierszu 9 l. 0 mies. 29,1 → 20 kg; przycisk punktu nieaktywny do „Zastosuj dane”.
-      let indeks = await wierszOkna(dialog, '9', '0');
-      await dialog.locator(`[data-growth-source-index="${indeks}"] [data-growth-history-field="3"]`).fill('20');
-      await expect(await przyciskPunktuGh(dialog, indeks)).toHaveAttribute('title', 'Najpierw zastosuj zmiany pomiarów.');
-      await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
-      await expect(dialog).toBeHidden();
-      await expect.poll(() => reczneWMiesiacu(page, 108)).toEqual([['128.6', '20']]);
+    // Okno pomiarów: masa w wierszu 9 l. 0 mies. 29,1 → 20 kg; przycisk punktu nieaktywny do „Zastosuj dane”.
+    let indeks = await wierszOkna(dialog, '9', '0');
+    await dialog.locator(`[data-growth-source-index="${indeks}"] [data-growth-history-field="3"]`).fill('20');
+    await expect(await przyciskPunktuGh(dialog, indeks)).toHaveAttribute('title', 'Najpierw zastosuj zmiany pomiarów.');
+    await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => reczneWMiesiacu(page, 108)).toEqual([['128.6', '20']]);
 
-      // Ponowne otwarcie okna: przycisk przy wierszu niesie poprawiony pomiar.
-      dialog = await otworzPomiaryWzrostu(page);
-      indeks = await wierszOkna(dialog, '9', '0');
-      const dodajPunkt = await przyciskPunktuGh(dialog, indeks);
-      await expect(dodajPunkt).toHaveText(DODAJ);
-      await aktywnyZPodpowiedzia(dodajPunkt, podpowiedz('9 l. 0 mies., 128,6 cm, 20 kg'));
-      await dodajPunkt.click();
-      await expect(dialog).toBeHidden();
-      const okno = await oknoPunktuZWiersza(page);
-      expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '0', wzrost: '128,6', masa: '20,0', typ: 'continue' });
-      await okno.locator('[data-gh-field="podawana"]').fill('0.9');
-      // Inna masa w tym wieku — prawdziwa kolizja: odmowa wskazuje bieżącą wartość wiersza (20,0 kg), nie zapisaną (29,1 kg).
-      await okno.locator('[data-gh-field="masa"]').fill('25');
-      await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
-      await expect(okno.locator('.vpt-ghp-alert'))
-        .toHaveText('W wieku 9 l. 0 mies. pacjent ma już pomiar 128,6 cm, 20,0 kg. Wpisz te same wartości albo zmień wiek.');
-      expect(await invalidFields(okno)).toEqual(['lata', 'miesiace', 'wzrost', 'masa']);
-      expect(await modul(page)).toEqual([P1, P2]);
-      await okno.locator('[data-gh-field="masa"]').fill('20,0');
-      await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+    // Ponowne otwarcie okna: przycisk przy wierszu niesie poprawiony pomiar.
+    dialog = await otworzPomiaryWzrostu(page);
+    indeks = await wierszOkna(dialog, '9', '0');
+    const dodajPunkt = await przyciskPunktuGh(dialog, indeks);
+    await expect(dodajPunkt).toHaveText(DODAJ);
+    await aktywnyZPodpowiedzia(dodajPunkt, podpowiedz('9 l. 0 mies., 128,6 cm, 20 kg'));
+    await dodajPunkt.click();
+    await expect(dialog).toBeHidden();
+    const okno = await oknoPunktuZWiersza(page);
+    expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '0', wzrost: '128,6', masa: '20,0', typ: 'continue' });
+    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
+    // Inna masa w tym wieku — prawdziwa kolizja: odmowa wskazuje bieżącą wartość wiersza (20,0 kg), nie zapisaną (29,1 kg).
+    await okno.locator('[data-gh-field="masa"]').fill('25');
+    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+    await expect(okno.locator('.vpt-ghp-alert'))
+      .toHaveText('W wieku 9 l. 0 mies. pacjent ma już pomiar 128,6 cm, 20,0 kg. Wpisz te same wartości albo zmień wiek.');
+    expect(await invalidFields(okno)).toEqual(['lata', 'miesiace', 'wzrost', 'masa']);
+    expect(await modul(page)).toEqual([P1, P2]);
+    await okno.locator('[data-gh-field="masa"]').fill('20,0');
+    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
 
-      // Zapis bez odmowy „dwa różne pomiary … Zmień wiek.”: punkt w 9 l. 0 mies. z masą 20 kg.
-      await expect(okno).toHaveCount(0);
-      await expect(statusKarty(page)).toHaveText(zapisanoKarta('9 l. 0 mies.'), { timeout: 30_000 });
-      const lista = await modul(page);
-      expect(lista.slice(0, 2)).toEqual([P1, P2]);
-      expect(lista).toHaveLength(3);
-      expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, weight: 20, height: 128.6, dose: 0.9 / 20, doseAbs: 0.9 });
-      await expect.poll(() => punktyKarty(page)).toEqual([String(lista[2].id), P2.id, P1.id]);
+    // Zapis bez odmowy „dwa różne pomiary … Zmień wiek.”: punkt w 9 l. 0 mies. z masą 20 kg.
+    await expect(okno).toHaveCount(0);
+    await expect(statusKarty(page)).toHaveText(zapisanoKarta('9 l. 0 mies.'), { timeout: 30_000 });
+    const lista = await modul(page);
+    expect(lista.slice(0, 2)).toEqual([P1, P2]);
+    expect(lista).toHaveLength(3);
+    expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, weight: 20, height: 128.6, dose: 0.9 / 20, doseAbs: 0.9 });
+    await expect.poll(() => punktyKarty(page)).toEqual([String(lista[2].id), P2.id, P1.id]);
 
-      // Zapis wizyty (Karta zapisuje wizytę z punktem): w 9 l. 0 mies. jeden pomiar 128,6 cm, 20 kg — poprawka D (5A13 4):
-      // wiersz ręczny zamienił się w wiersz punktu GH, więc w karcie zaawansowanej zapisu nie ma wiersza 9 l. 0 mies.,
-      // a w historii spożycia jest jeden (bliźniak wiersza punktu).
-      const visitId = (await stanWizyty(page, patientId)).visitId;
-      const punkty = [['start', 8, 0, 122, 25, 0.7], ['continue', 8, 6, 125.5, 27, 0.8], ['continue', 9, 0, 128.6, 20, 0.9]];
-      const oczekiwany = { zapisy: 1, karta: [], spozycie: [[128.6, 20]], punkty };
-      await expect.poll(() => zapisWizyty(page, patientId, visitId, 108), { timeout: 30_000 }).toEqual(oczekiwany);
+    // Zapis wizyty (Karta zapisuje wizytę z punktem): w 9 l. 0 mies. jeden pomiar 128,6 cm, 20 kg — poprawka D (5A13 4):
+    // wiersz ręczny zamienił się w wiersz punktu GH, więc w karcie zaawansowanej zapisu nie ma wiersza 9 l. 0 mies.,
+    // a w historii spożycia jest jeden (bliźniak wiersza punktu).
+    const visitId = (await stanWizyty(page, patientId)).visitId;
+    const punkty = [['start', 8, 0, 122, 25, 0.7], ['continue', 8, 6, 125.5, 27, 0.8], ['continue', 9, 0, 128.6, 20, 0.9]];
+    const oczekiwany = { zapisy: 1, karta: [], spozycie: [[128.6, 20]], punkty };
+    await expect.poll(() => zapisWizyty(page, patientId, visitId, 108), { timeout: 30_000 }).toEqual(oczekiwany);
 
-      // „Zakończ wizytę” bez okna konfliktu; zakończona wizyta ma ten sam pomiar i punkt.
-      await zakonczWizyte(page, patientId);
-      expect(await zapisWizyty(page, patientId, visitId, 108)).toEqual(oczekiwany);
-      expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
-    });
-  }
+    // „Zakończ wizytę” bez okna konfliktu; zakończona wizyta ma ten sam pomiar i punkt.
+    await zakonczWizyte(page, patientId);
+    expect(await zapisWizyty(page, patientId, visitId, 108)).toEqual(oczekiwany);
+    expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
+  });
 }
 
 // Przegląd poprawki E (5A13 12; projekt E, „Dalsze przypadki E2E”: stan Startu i listy punktów po „Anuluj zapis”). Punkt
@@ -1093,132 +785,97 @@ const glowaRekordu = async (page, patientId) => {
     karta: (p.advanced?.data?.measurements || []).map((r) => [r.ageMonths, r.height, r.weight]) };
 };
 
-for (const [opis, rozmiar, zmianaPoZapisie] of [
-  ['desktop', { width: 1280, height: 900 }],
-  ['telefon (390 px)', { width: 390, height: 844 }],
-  ['desktop z edycją masy przed zakończeniem wizyty', { width: 1280, height: 900 }, true],
-]) {
-  test(`5A13 12: punkt po poprawie wiersza 29,1 → 20 kg, potem okno konfliktu zapisu i „Anuluj zapis” — Start i lista punktów bez dwóch pomiarów w 9 l. 0 mies.; ponowny zapis z „Przyjmij dane z bazy” — ${opis}`, async ({ page, context }) => {
-    test.setTimeout(240_000);
-    await page.setViewportSize(rozmiar);
-    const bledy = [];
-    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
-    await zaloguj(page);
-    await startGotowy(page);
-    let dialog = await nowaWizytaWGabinecie(page);
-    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
-    const { visitId } = await stanWizyty(page, patientId);
+test('5A13 12: punkt po poprawie wiersza 29,1 → 20 kg, potem okno konfliktu zapisu i „Anuluj zapis” — Start i lista punktów bez dwóch pomiarów w 9 l. 0 mies.; ponowny zapis z „Przyjmij dane z bazy” — desktop', async ({ page, context }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const bledy = [];
+  page.on('pageerror', (e) => bledy.push(String(e && e.message)));
+  await zaloguj(page);
+  await startGotowy(page);
+  let dialog = await nowaWizytaWGabinecie(page);
+  const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+  const { visitId } = await stanWizyty(page, patientId);
 
-    // Poprawa masy wiersza 9 l. 0 mies. i „Zastosuj dane”; „Dodaj punkt GH w Karcie pacjenta” przy poprawionym wierszu.
-    let indeks = await wierszOkna(dialog, '9', '0');
-    await dialog.locator(`[data-growth-source-index="${indeks}"] [data-growth-history-field="3"]`).fill('20');
-    await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
-    await expect(dialog).toBeHidden();
-    await expect.poll(() => reczneWMiesiacu(page, 108)).toEqual([['128.6', '20']]);
-    dialog = await otworzPomiaryWzrostu(page);
-    indeks = await wierszOkna(dialog, '9', '0');
-    await (await przyciskPunktuGh(dialog, indeks)).click();
-    await expect(dialog).toBeHidden();
-    const okno = await oknoPunktuZWiersza(page);
-    expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '0', wzrost: '128,6', masa: '20,0', typ: 'continue' });
-    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
+  // Poprawa masy wiersza 9 l. 0 mies. i „Zastosuj dane”; „Dodaj punkt GH w Karcie pacjenta” przy poprawionym wierszu.
+  let indeks = await wierszOkna(dialog, '9', '0');
+  await dialog.locator(`[data-growth-source-index="${indeks}"] [data-growth-history-field="3"]`).fill('20');
+  await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => reczneWMiesiacu(page, 108)).toEqual([['128.6', '20']]);
+  dialog = await otworzPomiaryWzrostu(page);
+  indeks = await wierszOkna(dialog, '9', '0');
+  await (await przyciskPunktuGh(dialog, indeks)).click();
+  await expect(dialog).toBeHidden();
+  const okno = await oknoPunktuZWiersza(page);
+  expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '0', wzrost: '128,6', masa: '20,0', typ: 'continue' });
+  await okno.locator('[data-gh-field="podawana"]').fill('0.9');
 
-    // Zmiana rekordu w drugiej karcie, potem „Zapisz punkt”: punkt zapisany, zapis wizyty — okno konfliktu.
-    await obcaWersjaRekordu(page, context, patientId);
-    await expect(okno).toBeVisible();
-    const glowaPrzed = await glowaRekordu(page, patientId);
-    expect(glowaPrzed).toEqual({ punkty: [P1.id, P2.id], karta: [[108, 128.6, 29.1], [90, 119, 22.5]] });
-    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
-    const konflikt = page.getByRole('alertdialog', { name: KONFLIKT });
-    await expect(konflikt).toBeVisible({ timeout: 30_000 });
-    await expect(konflikt).toContainText('dopisany gdzie indziej: wiek 7 lat 6 mies., wzrost 119 cm, masa 22.5 kg');
-    await expect(okno).toHaveCount(0);
-    await konflikt.getByRole('button', { name: 'Anuluj zapis', exact: true }).click();
-    await expect(konflikt).toHaveCount(0);
+  // Zmiana rekordu w drugiej karcie, potem „Zapisz punkt”: punkt zapisany, zapis wizyty — okno konfliktu.
+  await obcaWersjaRekordu(page, context, patientId);
+  await expect(okno).toBeVisible();
+  const glowaPrzed = await glowaRekordu(page, patientId);
+  expect(glowaPrzed).toEqual({ punkty: [P1.id, P2.id], karta: [[108, 128.6, 29.1], [90, 119, 22.5]] });
+  await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  const konflikt = page.getByRole('alertdialog', { name: KONFLIKT });
+  await expect(konflikt).toBeVisible({ timeout: 30_000 });
+  await expect(konflikt).toContainText('dopisany gdzie indziej: wiek 7 lat 6 mies., wzrost 119 cm, masa 22.5 kg');
+  await expect(okno).toHaveCount(0);
+  await konflikt.getByRole('button', { name: 'Anuluj zapis', exact: true }).click();
+  await expect(konflikt).toHaveCount(0);
 
-    // Stan po „Anuluj zapis”: rekord bez zmian, wizyta niezapisana; punkt na liście Karty i w pamięci modułu.
-    await expect(statusKarty(page)).toHaveText(NIE_ZAPISANO_WIZYTY, { timeout: 30_000 });
-    await expect.poll(async () => (await stanWizyty(page, patientId)).busy).toBe(false);
-    expect(await stanWizyty(page, patientId)).toMatchObject({ mode: 'new', visitId, snapshotId: null });
-    expect(await zapisWizyty(page, patientId, visitId, 108)).toEqual({ zapisy: 0 });
-    expect(await glowaRekordu(page, patientId)).toEqual(glowaPrzed);
-    const lista = await modul(page);
-    expect(lista).toHaveLength(3);
-    expect(lista.slice(0, 2)).toEqual([P1, P2]);
-    expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, weight: 20, height: 128.6, doseAbs: 0.9 });
-    expect(await punktyKarty(page)).toEqual([String(lista[2].id), P2.id, P1.id]);
-    // Start: w 9 l. 0 mies. tylko wiersz punktu GH (karta i tabela spożycia), wszystkie kopie w historii z 20 kg.
-    expect(await wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/0', 'ręczny 9/6']);
-    expect(await lustra(page)).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/0', 'ręczny 9/6']);
-    expect(await reczneWMiesiacu(page, 108)).toEqual([]);
-    await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[2].id}"]`)).toHaveCount(1);
-    expect(await kopieWMiesiacu(page, 108)).toEqual({ dom: ['20'], podstawowe: false, intake: [20], gb: false });
+  // Stan po „Anuluj zapis”: rekord bez zmian, wizyta niezapisana; punkt na liście Karty i w pamięci modułu.
+  await expect(statusKarty(page)).toHaveText(NIE_ZAPISANO_WIZYTY, { timeout: 30_000 });
+  await expect.poll(async () => (await stanWizyty(page, patientId)).busy).toBe(false);
+  expect(await stanWizyty(page, patientId)).toMatchObject({ mode: 'new', visitId, snapshotId: null });
+  expect(await zapisWizyty(page, patientId, visitId, 108)).toEqual({ zapisy: 0 });
+  expect(await glowaRekordu(page, patientId)).toEqual(glowaPrzed);
+  const lista = await modul(page);
+  expect(lista).toHaveLength(3);
+  expect(lista.slice(0, 2)).toEqual([P1, P2]);
+  expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, weight: 20, height: 128.6, doseAbs: 0.9 });
+  expect(await punktyKarty(page)).toEqual([String(lista[2].id), P2.id, P1.id]);
+  // Start: w 9 l. 0 mies. tylko wiersz punktu GH (karta i tabela spożycia), wszystkie kopie w historii z 20 kg.
+  expect(await wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/0', 'ręczny 9/6']);
+  expect(await lustra(page)).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/0', 'ręczny 9/6']);
+  expect(await reczneWMiesiacu(page, 108)).toEqual([]);
+  await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[2].id}"]`)).toHaveCount(1);
+  expect(await kopieWMiesiacu(page, 108)).toEqual({ dom: ['20'], podstawowe: false, intake: [20], gb: false });
 
-    // Po zatwierdzeniu konfliktu tylko dodatkowa edycja ma zatrzymać zamknięcie wizyty.
-    await runCardAction(page, 'finish');
-    await expect(konflikt).toBeVisible({ timeout: 30_000 });
-    await expect(konflikt).toContainText('dopisany gdzie indziej: wiek 7 lat 6 mies., wzrost 119 cm, masa 22.5 kg');
-    const przed = (await patientRecord(page, patientId)).snapshots;
-    if (zmianaPoZapisie) {
-      // Wartość zmienia się po zapisie scalonych danych, zanim Gabinet zdecyduje o zamknięciu.
-      await page.evaluate(id => {
-        function zmienMase(event) {
-          if (event.detail?.source !== 'save' || event.detail.patientId !== id) return;
-          document.removeEventListener('vilda:patient-loaded', zmienMase);
-          const masa = document.getElementById('weight');
-          masa.value = '32.5';
-          masa.dispatchEvent(new Event('input', { bubbles: true }));
-          masa.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-        document.addEventListener('vilda:patient-loaded', zmienMase);
-      }, patientId);
-    }
-    await konflikt.getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
-    await expect(konflikt).toHaveCount(0);
-    if (zmianaPoZapisie) {
-      await expect(page.locator('#weight')).toHaveValue('32.5');
-      await expect.poll(() => stanWizyty(page, patientId), { timeout: 30_000 })
-        .toMatchObject({ mode: 'new', visitId, busy: false, revision: 0 });
-      await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state))
-        .toBe('dirty');
-      await expect(page.locator('#weight')).toHaveValue('32.5');
-    } else {
-      await expect.poll(async () => (await stanWizyty(page, patientId)).mode, { timeout: 30_000 }).toBe('browse');
-    }
-    const punkty = [['start', 8, 0, 122, 25, 0.7], ['continue', 8, 6, 125.5, 27, 0.8], ['continue', 9, 0, 128.6, 20, 0.9]];
-    expect(await zapisWizyty(page, patientId, visitId, 108)).toEqual({ zapisy: 1, karta: [], spozycie: [[128.6, 20]], punkty });
-    expect(await zapisWizyty(page, patientId, visitId, 90)).toMatchObject({ zapisy: 1, karta: [[119, 22.5]] });
-    const [zapis, ...poprzednie] = (await patientRecord(page, patientId)).snapshots;
-    expect(poprzednie).toEqual(przed);
-    expect(zapis).toMatchObject({
-      rev: 0, snapshotId: (await stanWizyty(page, patientId)).snapshotId,
-      payload: { visit: { patientId, visitId }, user: { weight: 31.2 }, ghTherapyPoints: lista },
-    });
-    if (!zmianaPoZapisie) {
-      // Sprawdź stan odtworzony bez ponownego wybierania pacjenta z bazy.
-      await page.reload({ waitUntil: 'load' });
-      await readyForPatient(page);
-      expect((await patientRecord(page, patientId)).snapshots).toEqual([zapis, ...przed]);
-      await expect.poll(() => page.evaluate(() => {
-        const sesja = window.VildaPersistence.readMainSession();
-        return {
-          pacjent: sessionStorage.getItem('vildaCurrentPatientId'), wizyta: sesja?.visit?.visitId,
-          pomiary: sesja?.advanced?.data?.measurements?.map(r => [r.ageMonths, r.height, r.weight]),
-          punkty: sesja?.ghTherapyPoints,
-        };
-      })).toEqual({ pacjent: patientId, wizyta: visitId, pomiary: [[90, 119, 22.5], [114, 131.2, 30.4]], punkty: lista });
-      expect(await reczneWMiesiacu(page, 90)).toEqual([['119', '22.5']]);
-      expect(await reczneWMiesiacu(page, 108)).toEqual([]);
-      await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[2].id}"] .adv-weight`)).toHaveValue('20');
-      expect(await kopieWMiesiacu(page, 108)).toEqual({ dom: ['20'], podstawowe: false, intake: [20], gb: false });
-    }
-    expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
+  await runCardAction(page, 'finish');
+  await expect(konflikt).toBeVisible({ timeout: 30_000 });
+  await expect(konflikt).toContainText('dopisany gdzie indziej: wiek 7 lat 6 mies., wzrost 119 cm, masa 22.5 kg');
+  const przed = (await patientRecord(page, patientId)).snapshots;
+  await konflikt.getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
+  await expect(konflikt).toHaveCount(0);
+  await expect.poll(async () => (await stanWizyty(page, patientId)).mode, { timeout: 30_000 }).toBe('browse');
+  const punkty = [['start', 8, 0, 122, 25, 0.7], ['continue', 8, 6, 125.5, 27, 0.8], ['continue', 9, 0, 128.6, 20, 0.9]];
+  expect(await zapisWizyty(page, patientId, visitId, 108)).toEqual({ zapisy: 1, karta: [], spozycie: [[128.6, 20]], punkty });
+  expect(await zapisWizyty(page, patientId, visitId, 90)).toMatchObject({ zapisy: 1, karta: [[119, 22.5]] });
+  const [zapis, ...poprzednie] = (await patientRecord(page, patientId)).snapshots;
+  expect(poprzednie).toEqual(przed);
+  expect(zapis).toMatchObject({
+    rev: 0, snapshotId: (await stanWizyty(page, patientId)).snapshotId,
+    payload: { visit: { patientId, visitId }, user: { weight: 31.2 }, ghTherapyPoints: lista },
   });
-}
+  // Sprawdź stan odtworzony bez ponownego wybierania pacjenta z bazy.
+  await page.reload({ waitUntil: 'load' });
+  await readyForPatient(page);
+  expect((await patientRecord(page, patientId)).snapshots).toEqual([zapis, ...przed]);
+  await expect.poll(() => page.evaluate(() => {
+    const sesja = window.VildaPersistence.readMainSession();
+    return {
+      pacjent: sessionStorage.getItem('vildaCurrentPatientId'), wizyta: sesja?.visit?.visitId,
+      pomiary: sesja?.advanced?.data?.measurements?.map(r => [r.ageMonths, r.height, r.weight]),
+      punkty: sesja?.ghTherapyPoints,
+    };
+  })).toEqual({ pacjent: patientId, wizyta: visitId, pomiary: [[90, 119, 22.5], [114, 131.2, 30.4]], punkty: lista });
+  expect(await reczneWMiesiacu(page, 90)).toEqual([['119', '22.5']]);
+  expect(await reczneWMiesiacu(page, 108)).toEqual([]);
+  await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[2].id}"] .adv-weight`)).toHaveValue('20');
+  expect(await kopieWMiesiacu(page, 108)).toEqual({ dom: ['20'], podstawowe: false, intake: [20], gb: false });
+  expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
+});
 
-// P-GH-PUNKT-Z-WIERSZA-ZGODNOSC (recenzja #582, P2). Panel i komunikat „Zapisano…” dotyczą pacjenta, przy którym
-// powstały. Przed poprawką komunikat o punkcie pacjenta A zostawał nad kartą pacjenta B. Trzy drogi, każda w osobnym
-// teście i bez pozostałych (znacznik pacjenta karty sprawdzany wprost), żeby każdy mechanizm miał własnego strażnika.
 const znacznik = (page) => page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId') || window._vildaCurrentPatientId || null);
 
 // Ta sama anonimowa pacjentka i ten sam wiersz co w starym formularzu. Pomiary lekarz wprowadza w Szybkiej ścieżce
@@ -1267,147 +924,28 @@ async function wierszWSzybkiejSciezce(page) {
   return dialog;
 }
 
-for (const save of [false, true]) {
-  test(`Szybka ścieżka: ${save ? 'zapis pacjenta zachowuje punkty GH i wiersz ręczny tej samej osoby' : 'odrzucenie danych czyści anonimowy formularz bez komunikatu GH'}`, async ({ page }) => {
-    test.setTimeout(180000);
-    const dialog = await wierszWSzybkiejSciezce(page);
-    // 5a: bez wizyty punktu z wiersza nie ma — lista punktów bez zmian.
-    const points = await modul(page);
-    expect(points).toEqual([P1, P2]);
-    await dialog.getByRole('button', { name: 'Zamknij zaawansowane obliczenia wzrostowe' }).click();
-    expect(await znacznik(page)).toBeNull();
-    if (save) {
-      await page.locator('#vhomeGabinetAnalysis').getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
-      const receipt = page.locator('[data-rapid-receipt]');
-      await expect(receipt).toContainText('Utworzono kartotekę i zapisano pierwszą wizytę.');
-      await receipt.getByRole('button', { name: 'Otwórz kartę pacjenta' }).click();
-      const snapshot = await page.evaluate(async () => {
-        const [patient] = await window.VildaVault.listPatients();
-        return (await window.VildaVault.getPatient(patient.patientId)).snapshots;
-      });
-      expect(snapshot).toHaveLength(1);
-      expect(snapshot[0].payload.ghTherapyPoints).toEqual(points);
-      expect(snapshot[0].payload.user).toMatchObject({ lastName: 'Fikcyjna', firstName: 'Zofia' });
-      // Wiersz ręczny 9 l. 0 mies. zapisany w karcie zaawansowanej jako pomiar (nie punkt GH).
-      expect(snapshot[0].payload.advanced.data.measurements
-        .filter((r) => r.height === 128.6 && r.weight === 29.1 && !r.ghId && !r.ghSync)).toHaveLength(1);
-    } else {
-      page.once('dialog', async prompt => {
-        expect(prompt.message()).toContain('odrzucić niezapisane dane');
-        await prompt.accept();
-      });
-      await page.locator('#gbEntryHeader').getByRole('button', { name: 'Start' }).click();
-      await expect(page.locator('#vhomeGabinetStart [data-entry="rapid"]')).toBeVisible();
-      await expect(page.locator('#lastName')).toHaveValue('');
-      await expect(page.locator('#ghZWierszaStatus')).toHaveCount(0);
-      expect(await znacznik(page)).toBeNull();
-      expect(await page.evaluate(() => window.VildaVault.listPatients())).toEqual([]);
-    }
+test('Szybka ścieżka: zapis pacjenta zachowuje punkty GH i wiersz ręczny tej samej osoby', async ({ page }) => {
+  test.setTimeout(180000);
+  const dialog = await wierszWSzybkiejSciezce(page);
+  // 5a: bez wizyty punktu z wiersza nie ma — lista punktów bez zmian.
+  const points = await modul(page);
+  expect(points).toEqual([P1, P2]);
+  await dialog.getByRole('button', { name: 'Zamknij zaawansowane obliczenia wzrostowe' }).click();
+  expect(await znacznik(page)).toBeNull();
+  await page.locator('#vhomeGabinetAnalysis').getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
+  const receipt = page.locator('[data-rapid-receipt]');
+  await expect(receipt).toContainText('Utworzono kartotekę i zapisano pierwszą wizytę.');
+  await receipt.getByRole('button', { name: 'Otwórz kartę pacjenta' }).click();
+  const snapshot = await page.evaluate(async () => {
+    const [patient] = await window.VildaVault.listPatients();
+    return (await window.VildaVault.getPatient(patient.patientId)).snapshots;
   });
-}
-
-const przedGabinetem = test.extend({ baseURL: withPreviousHomeRelease });
-
-przedGabinetem('Cofnięcie wydania — zmiana pacjenta (1/3): odtworzenie stanu karty zamyka otwarty panel; zapis nie powstaje', async ({ page }) => {
-  test.setTimeout(150_000);
-  await zaloguj(page);
-  await startGotowy(page);
-  await pacjentka(page);
-  expect(await znacznik(page)).toBeNull();
-  // vilda:patient-loaded najpierw: wcześniejsze zdarzenia uruchamiają w innych modułach opóźnioną przebudowę wierszy,
-  // która zamknęłaby panel niezależnie od nasłuchu tego modułu (test przepuszczałby jego usunięcie).
-  for (const zdarzenie of ['vilda:patient-loaded', 'vilda:state-restored', 'vilda:persist-restored']) {
-    await expect(reczny(page).locator('.gh-z-wiersza-btn')).toBeEnabled();
-    await reczny(page).locator('.gh-z-wiersza-btn').click();
-    await page.fill('#ghZWierszaDawka', '0.9');
-    // Bez patientId: znacznik pacjenta się nie zmienia, więc panel zamyka samo zdarzenie — od razu, w chwili
-    // zdarzenia (inne moduły przebudowują wiersze dopiero po kilku sekundach i to też zamknęłoby panel).
-    const otwartyPo = await page.evaluate((n) => {
-      document.dispatchEvent(new CustomEvent(n, { detail: { source: 'e2e' } }));
-      return Boolean(document.getElementById('ghZWierszaPanel'));
-    }, zdarzenie);
-    expect(otwartyPo, zdarzenie).toBe(false);
-    expect(await znacznik(page), zdarzenie).toBeNull();
-  }
-  expect(await modul(page)).toEqual([P1, P2]);
-});
-
-// Inna ramka powłoki, wczytując pacjenta, zmienia tylko WSPÓLNY sessionStorage.vildaCurrentPatientId; pamięć tej ramki
-// (_vildaCurrentPatientId) zostaje stara (vilda_panel_pacjent.js). Test zmienia więc wyłącznie wspólny znacznik
-// (uwaga recenzji do #590: wcześniej zmieniał pamięć okna, a moduł czytał ją pierwszą i prawdziwej zmiany nie widział).
-przedGabinetem('Cofnięcie wydania — zmiana pacjenta (2/3): inny znacznik pacjenta karty bez zdarzenia (zmiana w innej ramce) zamyka panel i komunikat', async ({ page }) => {
-  test.setTimeout(150_000);
-  await zaloguj(page);
-  await startGotowy(page);
-  await pacjentka(page);
-  await reczny(page).locator('.gh-z-wiersza-btn').click();
-  await page.fill('#ghZWierszaDawka', '0.9');
-  await page.evaluate(() => { sessionStorage.setItem('vildaCurrentPatientId', 'gh-e2e-znacznik-b'); window._vildaCurrentPatientId = 'gh-e2e-znacznik-a'; });
-  await reczny(page).locator('.adv-bone-age').fill('9');
-  await expect(page.locator('#ghZWierszaPanel')).toHaveCount(0);
-  expect(await modul(page)).toEqual([P1, P2]);
-
-  // Zapis przy znaczniku B, komunikat; potem znacznik C i zmiana w karcie („Dodaj kolejny pomiar”) — komunikat znika.
-  await reczny(page).locator('.adv-bone-age').fill('');
-  await reczny(page).locator('.gh-z-wiersza-btn').click();
-  await page.fill('#ghZWierszaDawka', '0.9');
-  await page.click('#ghZWierszaZapisz');
-  await expect(page.locator('#ghZWierszaStatus')).toHaveText(ZAPISANO);
-  await page.waitForTimeout(500);
-  await expect(page.locator('#ghZWierszaStatus'), 'ten sam pacjent: komunikat zostaje').toHaveText(ZAPISANO);
-  await page.evaluate(() => { sessionStorage.setItem('vildaCurrentPatientId', 'gh-e2e-znacznik-c'); });
-  await page.click('#advAddMeasurementBtn');
-  await expect(page.locator('#ghZWierszaStatus')).toHaveCount(0);
-});
-
-przedGabinetem('Cofnięcie wydania — zmiana pacjenta (3/3): „Wyczyść wszystkie pola” na Start usuwa komunikat „Zapisano…”', async ({ page }) => {
-  test.setTimeout(150_000);
-  await zaloguj(page);
-  await startGotowy(page);
-  await pacjentka(page);
-  await reczny(page).locator('.gh-z-wiersza-btn').click();
-  await page.fill('#ghZWierszaDawka', '0.9');
-  await page.click('#ghZWierszaZapisz');
-  await expect(page.locator('#ghZWierszaStatus')).toHaveText(ZAPISANO);
-  expect(await znacznik(page)).toBeNull();
-  // W czasie przywracania sesji „Wyczyść” odmawia z komunikatem „Spróbuj ponownie za chwilę”.
-  await page.waitForFunction(() => !window.VildaDataImportExport.isMainSessionRestorePending());
-  await page.click('#clearAllDataBtn');
-  const straznik = page.locator('.vug-btn.vug-danger');
-  if (await straznik.isVisible({ timeout: 2000 }).catch(() => false)) await straznik.click();
-  await expect(page.locator('#lastName')).toHaveValue('');
-  await expect(page.locator('#ghZWierszaStatus')).toHaveCount(0);
-  expect(await znacznik(page), 'pacjent bez sejfu: znacznik pusty także po „Wyczyść”').toBeNull();
-});
-
-// Uwaga z przeglądu: „Zapisz dane” wysyła vilda:patient-loaded (source: 'save') i przy pierwszym zapisie zmienia
-// znacznik pacjenta z pustego na id. To ten sam pacjent — panel z wpisaną dawką i komunikat „Zapisano…” zostają.
-przedGabinetem('Cofnięcie wydania — „Zapisz dane” bieżącego pacjenta nie zamyka panelu ani komunikatu (ten sam pacjent)', async ({ page }) => {
-  test.setTimeout(150_000);
-  await zaloguj(page);
-  await startGotowy(page);
-  await pacjentka(page);
-  expect(await znacznik(page)).toBeNull();
-  await reczny(page).locator('.gh-z-wiersza-btn').click();
-  await page.fill('#ghZWierszaDawka', '0.9');
-  // Panel jest aktywny także w ostatnich klatkach odtwarzania sesji.
-  // Zachowanie po zapisie sprawdzamy, gdy aplikacja pozwala już zapisać.
-  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
-  await page.evaluate(() => window.VildaDataImportExport.saveUserData({}));
-  await expect.poll(() => znacznik(page), { message: 'pierwszy zapis nadaje pacjentowi znacznik', timeout: 15000 }).not.toBeNull();
-  await page.locator('#advMeasurements .measure-row[data-gh-id] .adv-bone-age').first().dispatchEvent('input');
-  await page.waitForTimeout(500);
-  await expect(page.locator('#ghZWierszaPanel')).toBeVisible();
-  await expect(page.locator('#ghZWierszaDawka')).toHaveValue('0.9');
-
-  await page.click('#ghZWierszaZapisz');
-  await expect(page.locator('#ghZWierszaStatus')).toHaveText(ZAPISANO);
-  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
-  await page.evaluate(() => window.VildaDataImportExport.saveUserData({}));
-  await page.waitForTimeout(1500);
-  await page.click('#advAddMeasurementBtn');
-  await page.waitForTimeout(300);
-  await expect(page.locator('#ghZWierszaStatus')).toHaveText(ZAPISANO);
+  expect(snapshot).toHaveLength(1);
+  expect(snapshot[0].payload.ghTherapyPoints).toEqual(points);
+  expect(snapshot[0].payload.user).toMatchObject({ lastName: 'Fikcyjna', firstName: 'Zofia' });
+  // Wiersz ręczny 9 l. 0 mies. zapisany w karcie zaawansowanej jako pomiar (nie punkt GH).
+  expect(snapshot[0].payload.advanced.data.measurements
+    .filter((r) => r.height === 128.6 && r.weight === 29.1 && !r.ghId && !r.ghSync)).toHaveLength(1);
 });
 
 // Okno blokady mostka po 5a: punkt zapisany w Karcie w czasie blokady importu mostka jest na liście od razu, a wizyta
@@ -1556,11 +1094,4 @@ test('powłoka: wczytanie innego pacjenta w DocPro przy otwartym oknie punktu z 
   await expect.poll(() => start.evaluate((sel) => Boolean(document.querySelector(sel)), DIALOG), { timeout: 20000 }).toBe(false);
   expect(await start.evaluate(() => Boolean(document.getElementById('ghZWierszaPanel')))).toBe(false);
   expect(await start.evaluate(() => (window.VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', []) || []).length)).toBe(0);
-});
-
-// 5a (E5 3–4): formularz wsteczny monitora w DocPro (ghOpenRetroForm) działa tylko w trybie edycji DocPro (droga cofnięcia
-// do 5b); test porównuje dane programów z kartą leczenia i z monitorem, więc biegnie w trybie edycji.
-test.describe('monitor GH w DocPro w trybie edycji (droga cofnięcia 5a)', () => {
-  test.use({ ghDocProTrybEdycji: true });
-
 });

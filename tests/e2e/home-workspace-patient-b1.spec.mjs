@@ -721,4 +721,3 @@ test('ICD-10: pending search cannot overwrite a saved code, physician names rema
   expect((await records(frame, id)).patient).toEqual(before.patient.patient);
   expect(await records(frame, ids.b)).toEqual(before.other); expect(await clinical(frame)).toEqual(before.clinical);
 });
-

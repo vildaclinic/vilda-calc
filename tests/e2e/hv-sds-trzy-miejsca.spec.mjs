@@ -1,12 +1,9 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
-// GROWTH-HV-3 — HV-SDS w trzech miejscach wskazanych przez właściciela (2026-09-09):
-//   1. karta „Podsumowanie wyników" — jedno zdanie pod tempem wzrastania;
-//   2. karta „Zaawansowane obliczenia wzrostowe" — kafelek obok wzrostu, masy i BMI;
-//   3. Karta pacjenta, zakładka Status — kafelek rozwijalny o komplet opisu pomiaru.
+// GROWTH-HV-3 — HV-SDS (decyzja właściciela 2026-09-09) w Gabinecie: zdanie pod tempem wzrastania
+// w podsumowaniu wyników i ta sama liczba w panelu „Wzrastanie” w Analizie.
 //
 // Ten plik istnieje z powodu konkretnej pomyłki: w SW 1.0.870 blok HV-SDS trafił do
 // buildHtml(), czyli do gałęzi, której aplikacja nie renderuje. Testy jednostkowe były
@@ -15,10 +12,6 @@ import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit
 test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#HvTrzy!26aa';
-
-// These physical positions and the former card entry are contractual in PR 1.
-// The current Gabinet analysis of the same longitudinal record is exercised below.
-const previousTest = test.extend({ baseURL: withPreviousHomeRelease });
 
 async function otworz(page) {
   await fixturePreferences(page);
@@ -45,158 +38,6 @@ async function otworz(page) {
     }
   });
 }
-
-previousTest.describe('Karta „Zaawansowane obliczenia wzrostowe”', () => {
-
-});
-
-previousTest.describe('Karta „Podsumowanie wyników”', () => {
-
-});
-
-previousTest.describe('Karta pacjenta, zakładka „Siatki centylowe”', () => {
-
-});
-
-previousTest.describe('Wynik przelicza się na żywo', () => {
-
-});
-
-previousTest.describe('Zdanie w podsumowaniu przeżywa niegotową globalną', () => {
-});
-
-previousTest.describe('Karta pacjenta — kafelek w zakładce Status', () => {
-});
-
-previousTest.describe('Ten sam pacjent — ta sama liczba w każdym miejscu', () => {
-  // Zgłoszenie właściciela (SW 1.0.874): Karta pacjenta „+2,2 · 98,6 centyl" (dziś: 99), a „Podsumowanie
-  // wyników" tego samego pacjenta „−2,5 (0,6 centyl)". Ujawnia się dopiero przy DWÓCH pomiarach
-  // historycznych: zdanie podsumowania liczyło wtedy tempo z samej historii, bez pomiaru
-  // dzisiejszego. Dlatego ten test ma dwa wiersze, a nie jeden jak pozostałe.
-  //
-  // Chłopiec 9 lat 8 mies., 129,5 cm; rok temu 122 cm (7,5 cm/rok); dwa lata temu 116 cm.
-  // Na CI pierwsza wersja tej funkcji wywracała się na ukrytych wierszach pomiarowych:
-  // pola wypełniane przez `fill` kolejkują opóźnione przeliczenia, a klik w przełącznik
-  // karty jest PRZEŁĄCZNIKIEM — trafiony w złym momencie zamyka kartę zamiast ją otworzyć.
-  // Dlatego: nazwisko i imię przez `fill` (bramka zapisu ich wymaga), reszta jak w
-  // policzPacjentke — wartości plus synchroniczne update(), odczekanie dwóch klatek,
-  // a po kliknięciu jawne sprawdzenie, że karta jest otwarta.
-  async function policzChlopca(page) {
-    await page.fill('#lastName', 'Probny');
-    await page.fill('#firstName', 'Jedrek');
-    await page.evaluate(() => {
-      const set = (id, v) => {
-        const e = document.getElementById(id);
-        e.value = v;
-        e.dispatchEvent(new Event('input', { bubbles: true }));
-        e.dispatchEvent(new Event('change', { bubbles: true }));
-      };
-      set('age', '9'); set('ageMonths', '8'); set('sex', 'M');
-      set('height', '129.5'); set('weight', '27.6');
-      if (typeof window.update === 'function') window.update();
-    });
-    await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => { requestAnimationFrame(r); }); }));
-    await page.waitForSelector(
-      '#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]',
-      { state: 'attached' },
-    );
-    await page.evaluate(() => {
-      const t = document.getElementById('toggleAdvancedGrowth');
-      const f = document.getElementById('advancedGrowthForm');
-      if (f && getComputedStyle(f).display !== 'none') return; // już otwarta — nie zamykaj
-      if (t) { t.disabled = false; t.click(); }
-    });
-    await expect(page.locator('#advancedGrowthForm'), 'karta zaawansowana się odsłoniła')
-      .toBeVisible();
-    await page.waitForSelector('#advMeasurements .measure-row');
-    await page.evaluate(() => { window.addAdvMeasurementRow(); });
-    await page.evaluate(() => {
-      const rows = document.querySelectorAll('#advMeasurements .measure-row');
-      const set = (w, sel, v) => {
-        const e = w.querySelector(sel);
-        if (e) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }
-      };
-      set(rows[0], '.adv-age-years', '7'); set(rows[0], '.adv-age-months', '8');
-      set(rows[0], '.adv-height', '116'); set(rows[0], '.adv-weight', '22');
-      set(rows[1], '.adv-age-years', '8'); set(rows[1], '.adv-age-months', '8');
-      set(rows[1], '.adv-height', '122'); set(rows[1], '.adv-weight', '25');
-      window.calculateGrowthAdvanced();
-    });
-    // Czekamy na OBECNOŚĆ kafelka, nie na jego widoczność. Kafelek powstaje przy każdym
-  // przeliczeniu karty zaawansowanej, niezależnie od tego, czy karta jest akurat rozwinięta —
-  // a asercje niżej czytają jego tekst, do czego widoczność nie jest potrzebna. Domyślny
-  // `waitForSelector` czeka na WIDOCZNOŚĆ i na CI wywrócił się z komunikatem
-  // „113 × locator resolved to hidden <div class=\"vtap-card cs vtap-hvc\">": karta była
-  // zwinięta, choć wynik był już policzony i poprawny.
-  await page.waitForSelector('#advResults .vtap-hvc', { state: 'attached' });
-  }
-
-  const zdanie = (page) => page.evaluate(() => String(window.generateMetabolicSummary() || '')
-    .split('\n').find((t) => /^SDS tempa/.test(t.trim())) || '');
-
-});
-
-previousTest.describe('Zdanie stoi także pod drugą gałęzią wiersza tempa', () => {
-  // Zgłoszenie właściciela (SW 1.0.877): u pacjenta „Monarcha Jan" Karta pacjenta pokazywała
-  // kafelek „SDS tempa +0,5 · 69 centyl · mediana 5,46 cm/rok", a „Podsumowanie wyników" tego
-  // samego pacjenta nie miało tego zdania — także po odświeżeniu strony. Rozstrzygający ślad:
-  // wiersz tempa brzmiał „Tempo wzrastania: 6,1 cm/rok (obliczono jako średnią z ostatnich
-  // 1 lat)", czyli powstał w DRUGIEJ gałęzi, do której HV-SDS nie był dopięty.
-  //
-  // Odstęp 16 mies. wypada poza okno 9–15 mies. używane przez normę tempa dla wieku
-  // (growthVelocityUsedLastYear = false), ale mieści się w oknie DONALD 6–18 mies., więc
-  // silnik ma z czego policzyć. Dokładnie ten przypadek odtwarzamy tutaj.
-  async function policzJana(page) {
-    await page.fill('#lastName', 'Probny');
-    await page.fill('#firstName', 'Jan');
-    await page.evaluate(() => {
-      const set = (id, v) => {
-        const e = document.getElementById(id);
-        e.value = v;
-        e.dispatchEvent(new Event('input', { bubbles: true }));
-        e.dispatchEvent(new Event('change', { bubbles: true }));
-      };
-      set('age', '11'); set('ageMonths', '10'); set('sex', 'M');
-      set('height', '143.2'); set('weight', '33.3');
-      if (typeof window.update === 'function') window.update();
-    });
-    await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => { requestAnimationFrame(r); }); }));
-    await page.waitForSelector(
-      '#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]',
-      { state: 'attached' },
-    );
-    await page.evaluate(() => {
-      const t = document.getElementById('toggleAdvancedGrowth');
-      const f = document.getElementById('advancedGrowthForm');
-      if (f && getComputedStyle(f).display !== 'none') return;
-      if (t) { t.disabled = false; t.click(); }
-    });
-    await expect(page.locator('#advancedGrowthForm')).toBeVisible();
-    await page.waitForSelector('#advMeasurements .measure-row');
-    await page.evaluate(() => {
-      const w = document.querySelector('#advMeasurements .measure-row');
-      const set = (sel, v) => {
-        const e = w.querySelector(sel);
-        if (e) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }
-      };
-      // 10 lat 6 mies. → odstęp do 11 lat 10 mies. wynosi 16 mies.
-      set('.adv-age-years', '10'); set('.adv-age-months', '6');
-      set('.adv-height', '135.05'); set('.adv-weight', '30');
-      window.calculateGrowthAdvanced();
-    });
-    // Czekamy na OBECNOŚĆ kafelka, nie na jego widoczność. Kafelek powstaje przy każdym
-  // przeliczeniu karty zaawansowanej, niezależnie od tego, czy karta jest akurat rozwinięta —
-  // a asercje niżej czytają jego tekst, do czego widoczność nie jest potrzebna. Domyślny
-  // `waitForSelector` czeka na WIDOCZNOŚĆ i na CI wywrócił się z komunikatem
-  // „113 × locator resolved to hidden <div class=\"vtap-card cs vtap-hvc\">": karta była
-  // zwinięta, choć wynik był już policzony i poprawny.
-  await page.waitForSelector('#advResults .vtap-hvc', { state: 'attached' });
-  }
-
-  const linie = (page) => page.evaluate(() => String(window.generateMetabolicSummary() || '')
-    .split('\n').map((t) => t.trim()).filter(Boolean));
-
-});
 
 const gabinetCases = [
   { label: 'dwa pomiary historyczne', firstName: 'Jacek', dobISO: '2016-10-17',

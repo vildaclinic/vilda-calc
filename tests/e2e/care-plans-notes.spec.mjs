@@ -197,4 +197,3 @@ test('a delayed native-detail read cannot close or overwrite a new unsaved care-
   await form.getByRole('button', { name: 'Anuluj formularz planu', exact: true }).click();
   expect(await notesFor(created.frame, created.ids.a)).toEqual(before);
 });
-

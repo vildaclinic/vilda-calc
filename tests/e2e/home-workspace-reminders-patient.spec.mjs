@@ -3,7 +3,7 @@
 import { expect, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { createFictionalVault, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
-import { withHomeDeployment, withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { withHomeDeployment } from '../support/home-rollout-server.mjs';
 import { openPatientReminders, openReminderDetail } from '../support/gabinet-reminders-navigation.mjs';
 import { mutatePlan } from '../support/care-plans-fixture.mjs';
 
@@ -601,10 +601,4 @@ test('Gabinet start lists the readable reminders and one sentence when another p
   await page.evaluate(() => window.VildaChrome.refreshRemindersBtn());
   await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-state', 'error');
   await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('aria-label', /Nie udało się wczytać przypomnień/);
-});
-
-// The intermediate Workspace preview had four fixed-height cards. Keep the
-// original geometry contract on the release that actually provides that view.
-test.describe('Poprzednia wersja z podglądem Workspace', () => {
-  test.use({baseURL:withPreviousHomeRelease});
 });

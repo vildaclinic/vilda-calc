@@ -98,7 +98,6 @@ test.describe('A2 — czas do normy: miesiące wieku liczone raz, stabilizacja z
     expect(zRuchem + szybciej).toBe(sym);
     expect(r.dane.czasDoNormy.miesiaceLabel).toBe('18,0'); // dotąd 17,5 — miesiące wieku liczone dwa razy
   });
-
 });
 
 test.describe('A3 — karta „Normy żywieniowe” liczy energię jak plan', () => {

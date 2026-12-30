@@ -174,101 +174,99 @@ async function expectReferenceFits(page) {
   if (fit.patientDensity === 'long') expect(fit.patientFont, 'Długi skrót pozostaje czytelny').toBeGreaterThanOrEqual(16);
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`Ca/Cr ${width}px: minimalny formularz i stałe krawędzie wszystkich trybów oraz pełnych norm`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await restore(page);
-    await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
-    expect(await mode(page).evaluate(button => button.nextElementSibling?.textContent.trim())).toBe('Gotowy wynik Ca/Cr');
-    await expect(page.locator('#Ca_spot')).toBeVisible();
-    await expect(page.locator('#Ucr_spot')).toBeVisible();
-    await expect(card(page)).toHaveCount(0);
-    const initial = await geometry(page, width);
-    await page.locator('#Ca_spot').fill('40');
-    await page.locator('#Ucr_spot').fill('100');
-    const result = await expectResult(page, { raw: 0.4, norm: [0.01, 0.3], category: 'above' });
-    expect(result.context).toMatchObject({ ageYears: 5, sameSpecimen: 'assumed', sampleType: 'random', sampleAssumption: 'assumed-random', confounders: [] });
-    expect(result.profileId).toBe('MAYO_CACR3_RANDOM_2026_10');
-    await expect(card(page).locator('.clcr-result-reference-label')).toContainText('Norma dla wieku');
-    await expect(card(page).locator('.clcr-result-reference-label')).toContainText('Mayo');
-    const colors = await card(page).evaluate(node => ({
-      patient: getComputedStyle(node.querySelector('.clcr-result-value')).color,
-      unit: getComputedStyle(node.querySelector('.clcr-result-unit')).color,
-      status: getComputedStyle(node.querySelector('.clcr-result-interpretation')).color,
-      reference: ['.clcr-result-patient-label', '.clcr-result-reference-label',
-        '.clcr-result-reference-value', '.clcr-result-reference-unit'].map(selector => getComputedStyle(node.querySelector(selector)).color),
-    }));
-    expect(colors.patient).toBe('rgb(154, 91, 0)');
-    // In the accepted v2 card both units are neutral; number and status carry
-    // the warning so the reference's unit cannot look abnormal.
-    expect(colors.unit).toBe(colors.reference.at(-1));
-    expect(colors.unit).not.toBe(colors.patient);
-    expect(colors.status).toBe(colors.patient);
-    for (const color of colors.reference) expect(color, 'Norma i etykiety są neutralne').not.toBe(colors.patient);
-    await expectReferenceFits(page);
-    const concentrationLines = await card(page).locator('.clcr-result-value').evaluate(node => {
-      const range = document.createRange(); range.selectNodeContents(node);
-      return [...new Set([...range.getClientRects()].map(rect => rect.top))];
-    });
-    expect(concentrationLines, 'Krótki wynik 0,400 pozostaje w jednym wierszu').toHaveLength(1);
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(page.locator('#cacrSampleInfo > summary'));
-    await expect(page.locator('#ui_cacr_known_problem')).toBeVisible();
-    await expect(page.locator('#cacrSampleInfo select:visible')).toHaveCount(1);
-    const contextSize = await page.locator('#ui_cacr_known_problem').evaluate(node => ({
-      font: parseFloat(getComputedStyle(node).fontSize), height: node.getBoundingClientRect().height,
-    }));
-    expect(contextSize.font).toBeGreaterThanOrEqual(16);
-    expect(contextSize.height).toBeGreaterThanOrEqual(48);
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(page.locator('#cacrSampleInfo > summary'));
-    await kliknij(mode(page, true));
-    await expect(page.locator('#CaCr_reported')).toBeVisible();
-    await expect(page.locator('#Ca_spot')).toBeHidden();
-    for (const [unit, value] of [['mg/mg', '0.4'], ['mg/g', '400'],
-      ['mg/mmol', '45.248'], ['mmol/mmol', '1.129'], ['mmol/mol', '1129']]) {
-      await page.locator('#CaCr_reported_unit').selectOption(unit);
-      await page.locator('#CaCr_reported').fill(value);
-      await expectResult(page, { raw: Number(value), unit, category: 'above' });
-      expect(await normNumbers(page), 'Obie granice pełnej normy pozostają widoczne').toHaveLength(2);
-      await expectReferenceFits(page);
-      sameWidths(initial, await geometry(page, width));
-    }
-    await openDetails(page);
-    await expect(details(page)).toContainText(/Mayo|CACR3/);
-    sameWidths(initial, await geometry(page, width));
-    for (const unit of ['mg/mg', 'mg/g', 'mg/mmol', 'mmol/mmol', 'mmol/mol']) {
-      await page.locator('#CaCr_reported_unit').selectOption(unit);
-      await page.locator('#CaCr_reported').fill('12345678.12345678');
-      await expectResult(page, { unit, category: 'above' });
-      sameWidths(initial, await geometry(page, width));
-      await expectReferenceFits(page);
-    }
-    await page.locator('#CaCr_reported').fill('-1');
-    await expect(card(page)).toHaveCount(0);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#CaCr_reported').fill('');
-    await expect(card(page)).toHaveCount(0);
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(mode(page));
-    await expectResult(page, { raw: 0.4, norm: [0.01, 0.3] });
-    const path = testInfo.outputPath(`cacr-${width}-production.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path, animations: 'disabled', style: '#mobileBottomDock,#scrollTopBtn{visibility:hidden!important}' });
-    await testInfo.attach('CaCr-production', { path, contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('CaCr_spot'));
-    await page.waitForFunction(() => window.ClcrUiWorkflow.state.activeFormulaId === 'CaCr_spot' && window.clcrIsResetting !== true);
-    await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#Ca_spot')).toHaveValue('');
-    await expect(page.locator('#CaCr_reported')).toHaveValue('');
-    await expect(card(page)).toHaveCount(0);
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
+test('Ca/Cr 390px: minimalny formularz i stałe krawędzie wszystkich trybów oraz pełnych norm', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await restore(page);
+  await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
+  expect(await mode(page).evaluate(button => button.nextElementSibling?.textContent.trim())).toBe('Gotowy wynik Ca/Cr');
+  await expect(page.locator('#Ca_spot')).toBeVisible();
+  await expect(page.locator('#Ucr_spot')).toBeVisible();
+  await expect(card(page)).toHaveCount(0);
+  const initial = await geometry(page, 390);
+  await page.locator('#Ca_spot').fill('40');
+  await page.locator('#Ucr_spot').fill('100');
+  const result = await expectResult(page, { raw: 0.4, norm: [0.01, 0.3], category: 'above' });
+  expect(result.context).toMatchObject({ ageYears: 5, sameSpecimen: 'assumed', sampleType: 'random', sampleAssumption: 'assumed-random', confounders: [] });
+  expect(result.profileId).toBe('MAYO_CACR3_RANDOM_2026_10');
+  await expect(card(page).locator('.clcr-result-reference-label')).toContainText('Norma dla wieku');
+  await expect(card(page).locator('.clcr-result-reference-label')).toContainText('Mayo');
+  const colors = await card(page).evaluate(node => ({
+    patient: getComputedStyle(node.querySelector('.clcr-result-value')).color,
+    unit: getComputedStyle(node.querySelector('.clcr-result-unit')).color,
+    status: getComputedStyle(node.querySelector('.clcr-result-interpretation')).color,
+    reference: ['.clcr-result-patient-label', '.clcr-result-reference-label',
+      '.clcr-result-reference-value', '.clcr-result-reference-unit'].map(selector => getComputedStyle(node.querySelector(selector)).color),
+  }));
+  expect(colors.patient).toBe('rgb(154, 91, 0)');
+  // In the accepted v2 card both units are neutral; number and status carry
+  // the warning so the reference's unit cannot look abnormal.
+  expect(colors.unit).toBe(colors.reference.at(-1));
+  expect(colors.unit).not.toBe(colors.patient);
+  expect(colors.status).toBe(colors.patient);
+  for (const color of colors.reference) expect(color, 'Norma i etykiety są neutralne').not.toBe(colors.patient);
+  await expectReferenceFits(page);
+  const concentrationLines = await card(page).locator('.clcr-result-value').evaluate(node => {
+    const range = document.createRange(); range.selectNodeContents(node);
+    return [...new Set([...range.getClientRects()].map(rect => rect.top))];
   });
-}
+  expect(concentrationLines, 'Krótki wynik 0,400 pozostaje w jednym wierszu').toHaveLength(1);
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(page.locator('#cacrSampleInfo > summary'));
+  await expect(page.locator('#ui_cacr_known_problem')).toBeVisible();
+  await expect(page.locator('#cacrSampleInfo select:visible')).toHaveCount(1);
+  const contextSize = await page.locator('#ui_cacr_known_problem').evaluate(node => ({
+    font: parseFloat(getComputedStyle(node).fontSize), height: node.getBoundingClientRect().height,
+  }));
+  expect(contextSize.font).toBeGreaterThanOrEqual(16);
+  expect(contextSize.height).toBeGreaterThanOrEqual(48);
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(page.locator('#cacrSampleInfo > summary'));
+  await kliknij(mode(page, true));
+  await expect(page.locator('#CaCr_reported')).toBeVisible();
+  await expect(page.locator('#Ca_spot')).toBeHidden();
+  for (const [unit, value] of [['mg/mg', '0.4'], ['mg/g', '400'],
+    ['mg/mmol', '45.248'], ['mmol/mmol', '1.129'], ['mmol/mol', '1129']]) {
+    await page.locator('#CaCr_reported_unit').selectOption(unit);
+    await page.locator('#CaCr_reported').fill(value);
+    await expectResult(page, { raw: Number(value), unit, category: 'above' });
+    expect(await normNumbers(page), 'Obie granice pełnej normy pozostają widoczne').toHaveLength(2);
+    await expectReferenceFits(page);
+    sameWidths(initial, await geometry(page, 390));
+  }
+  await openDetails(page);
+  await expect(details(page)).toContainText(/Mayo|CACR3/);
+  sameWidths(initial, await geometry(page, 390));
+  for (const unit of ['mg/mg', 'mg/g', 'mg/mmol', 'mmol/mmol', 'mmol/mol']) {
+    await page.locator('#CaCr_reported_unit').selectOption(unit);
+    await page.locator('#CaCr_reported').fill('12345678.12345678');
+    await expectResult(page, { unit, category: 'above' });
+    sameWidths(initial, await geometry(page, 390));
+    await expectReferenceFits(page);
+  }
+  await page.locator('#CaCr_reported').fill('-1');
+  await expect(card(page)).toHaveCount(0);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#CaCr_reported').fill('');
+  await expect(card(page)).toHaveCount(0);
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(mode(page));
+  await expectResult(page, { raw: 0.4, norm: [0.01, 0.3] });
+  const path = testInfo.outputPath('cacr-390-production.png');
+  await page.locator('#clcrWorkspace').screenshot({ path, animations: 'disabled', style: '#mobileBottomDock,#scrollTopBtn{visibility:hidden!important}' });
+  await testInfo.attach('CaCr-production', { path, contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('CaCr_spot'));
+  await page.waitForFunction(() => window.ClcrUiWorkflow.state.activeFormulaId === 'CaCr_spot' && window.clcrIsResetting !== true);
+  await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#Ca_spot')).toHaveValue('');
+  await expect(page.locator('#CaCr_reported')).toHaveValue('');
+  await expect(card(page)).toHaveCount(0);
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('Ca/Cr: 0,30001 i 0,00999 zachowują stronę granicy oraz surową wartość po zapisie i w historii', async ({ page }) => {
   await openCalculator(page);

@@ -167,9 +167,6 @@ async function sprawdzWspolne(page) {
   expect(szer.s).toBeLessThanOrEqual(szer.c + 1);
 }
 
-test.describe('telefon', () => {
-});
-
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1440, height: 1000 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
 

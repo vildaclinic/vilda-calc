@@ -56,4 +56,3 @@ test('nie przypisuje wzoru niemowlęciu po 28. dniu i przed ukończeniem roku', 
   await expect(page.locator('#clcrInfo')).not.toContainText('CKiD U25');
   await expect(page.locator('#clcrInfo')).not.toContainText('eGFR noworodka donoszonego');
 });
-

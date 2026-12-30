@@ -253,4 +253,3 @@ test('CKD-EPI pokazuje listę braków, a błąd ukrytego pola spot nie bramkuje 
     'Popraw nieprawidłowe wartości w aktywnym obliczeniu'
   );
 });
-

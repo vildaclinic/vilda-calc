@@ -1,17 +1,9 @@
 import { expect, test } from '../support/test-czas.mjs';
 
-// P-GH-PUNKTY-TESTY (T2): punkty terapii GH na prawdziwym DocPro — edycja i usuwanie po id, sygnały zapisu
-// (zdarzenie `vilda:therapy-points-changed`, pamięć modułu, kanał `gh-therapy-sync` z tabId karty, echo
-// odbiornika app.js) oraz powiązanie wizyty kontrolnej z ostatnim punktem (od P-GH-WZNOWIENIE, część 2 — wg wieku).
-// Test charakteryzujący: opisuje
-// DZISIEJSZE zachowanie monitora, zanim zapis punktów przejdzie do wspólnego API, także tam, gdzie zachowanie
-// czeka na decyzję właściciela (w nazwie „stan obecny — do decyzji”). Punkty zmieniamy przyciskami monitora;
-// listę startową zasiewamy w pamięci modułu, jak inne testy GH.
+// P-GH-PUNKTY-TESTY (T2): punkty terapii GH na prawdziwym DocPro — odbiornik app.js kanału `gh-therapy-sync`
+// (filtr tabId karty) odświeża monitor z pamięci modułu. Listę zasiewamy w pamięci modułu, jak inne testy GH.
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
-// 5a (E5 3–4): monitor GH i karta GH w DocPro są tylko do odczytu; testy A–D, F i G zmieniają punkty przyciskami monitora
-// i dodają wizytę kontrolną do Terminarza z karty GH (droga cofnięcia do etapu 5b), więc biegną w trybie edycji DocPro.
-// Test E (odbiornik app.js) punktów nie zmienia przyciskami i zostaje w trybie produkcyjnym (blok niżej).
-test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
+test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#GhPunkty!2026t';
 
@@ -154,6 +146,3 @@ test.describe('odbiornik app.js w trybie produkcyjnym DocPro (tylko do odczytu)'
     await expect(page.locator('#ghTherapyTbody .edit-gh-pt-btn[data-id="gh-e2e-p3"]')).toHaveCount(1);
   });
 });
-
-// ---- Wizyta kontrolna z karty GH/IGF-1 → Terminarz: powiązanie z punktem przez ghPointId ----
-

@@ -195,4 +195,3 @@ test('zablokowane pole tożsamości nie otwiera podpowiedzi pacjenta; wolne pole
   expect(await otwarcia(page), 'klawiatura na zablokowanym polu niczego nie otwiera ani nie wybiera').toBe(0);
   expect((await stan(page)).lastName).toBe('Fikcyjna');
 });
-

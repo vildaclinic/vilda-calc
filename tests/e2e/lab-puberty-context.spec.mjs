@@ -278,4 +278,3 @@ test('after a failed read the next refresh of the same patient suspends imported
   await expect(page.locator('#labPubertyStage')).toHaveValue('4');
   await expectAutomaticReference(page);
 });
-

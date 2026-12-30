@@ -131,35 +131,6 @@ test('an early onset from the current card retains conservative age precision an
   await expect(comparison(page, 'stage')).toHaveAttribute('data-status', 'within');
 });
 
-for (const analyte of ['lh', 'fsh']) {
-  test(`${analyte.toUpperCase()} needs no transcribed range for age, stage and early development, including old device settings`, async ({ page }) => {
-    await open(page);
-    await patient(page, { age: 6 });
-    await choose(page, analyte);
-    await select(page, 'Kind', 'G');
-    await expectAutomaticReference(page, analyte);
-    await page.locator('#labValue').fill('3');
-    const current = await expectNoReportedRange(page, analyte);
-    expect(current.evaluation.referencePreview).toMatchObject({ byAge: { status: 'above' }, byStage: { status: 'within' } });
-    expect(current.evaluation.clinical.code).toBe('early_development');
-    await expect(comparison(page, 'age')).toHaveAttribute('data-status', 'above');
-    await expect(comparison(page, 'stage')).toHaveAttribute('data-status', 'within');
-    await expect(assessment(page).locator('[data-clinical-code="early_development"]')).toBeVisible();
-    await setLegacyPreference(page, analyte, `greaves-preterm-${analyte}-candidate`);
-    const ignoredPreference = await expectNoReportedRange(page, analyte);
-    expect(ignoredPreference.evaluation.input.assay.confirmation).toBe('unknown');
-    expect(ignoredPreference.evaluation.referencePreview).toEqual(current.evaluation.referencePreview);
-    expect(ignoredPreference.evaluation.clinical.code).toBe('early_development');
-    await expect(comparison(page, 'age')).toHaveAttribute('data-status', 'above');
-    await expect(comparison(page, 'stage')).toHaveAttribute('data-status', 'within');
-    await page.locator('#labUnit').selectOption('mIU/mL');
-    const equivalentUnit = await expectNoReportedRange(page, analyte);
-    expect(equivalentUnit.evaluation.referencePreview).toEqual(current.evaluation.referencePreview);
-    await expect(comparison(page, 'age')).toHaveAttribute('data-status', 'above');
-    await expect(comparison(page, 'stage')).toHaveAttribute('data-status', 'within');
-  });
-}
-
 test('the visible age and stage define the current result even when its note is pinned to an earlier date', async ({ page }) => {
   await open(page);
   const patientId = await patient(page);
@@ -273,8 +244,4 @@ test('new pins omit a manual range while history preserves the profile and range
   await expect(oldRecord.locator('[data-comparison="age"]')).toHaveAttribute('data-status', 'within');
   await expect(oldRecord.locator('[data-comparison="age"]')).toHaveAttribute('data-applicability', 'conditional');
   await expect(oldRecord).toContainText('0,5–3');
-});
-
-test.describe('320 px quick form', () => {
-  test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
 });

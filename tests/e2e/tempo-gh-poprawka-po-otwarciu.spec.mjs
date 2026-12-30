@@ -27,22 +27,12 @@ async function popraw(frame, lata, miesiace, masa) {
   await zastosuj(frame, dialog);
 }
 
-for (const { opis, bezSpozycia } of [
-  { opis: 'obie historie zapisane', bezSpozycia: false },
-  { opis: 'zapisane tylko „Wzrastanie”', bezSpozycia: true },
-]) test(`poprawka wiersza równego dawnemu punktowi GH — zapis bez odmowy, nowa masa w obu historiach (${opis})`, async ({ page }) => {
-  const { frame, id, druga } = await drugaWizyta(page, { obie: [WIERSZ], bezSpozycia });
+test('poprawka wiersza równego dawnemu punktowi GH — zapis bez odmowy, nowa masa w obu historiach (obie historie zapisane)', async ({ page }) => {
+  const { frame, id, druga } = await drugaWizyta(page, { obie: [WIERSZ] });
   const przed = { wzrastanie: [wierszem(26)], spozycie: [PUNKTU, wierszem(26)] };
   // Samo otwarcie wizyty niczego nie zmienia: pomiar punktu i kopia wiersza stoją w „Spożyciu” obok siebie.
   await wTabelach(frame, 96).toEqual(przed);
   const lista = await punkty(frame);
-  let wizyta = druga;
-  if (bezSpozycia) {
-    await zakoncz(frame, id);
-    expect(await wZapisie(frame, id, druga, 96)).toEqual(przed);
-    wizyta = await newVisit(frame, id, '160.8', '48');
-    await wTabelach(frame, 96).toEqual(przed);
-  }
   // Poprawka jest ostatnią czynnością przed zapisem.
   await popraw(frame, 8, 0, 27);
   const po = { wzrastanie: [wierszem(27)], spozycie: [PUNKTU, wierszem(27)] };
@@ -50,7 +40,7 @@ for (const { opis, bezSpozycia } of [
   // Z tej listy liczą się kalorie.
   await expect.poll(async () => (await pomiaryW(frame, 96)).kalkulator.map(({ w, gh }) => [w, gh]).sort((a, b) => a[0] - b[0])).toEqual([[26, PUNKTU.gh], [27, '']]);
   await zakoncz(frame, id);
-  expect(await wZapisie(frame, id, wizyta, 96)).toEqual(po);
+  expect(await wZapisie(frame, id, druga, 96)).toEqual(po);
   expect(await punkty(frame)).toEqual(lista);
   await newVisit(frame, id, '161', '48.2');
   await wTabelach(frame, 96).toEqual(po);

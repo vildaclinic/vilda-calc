@@ -2,7 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 
 // P-KOSZ-ZAPISOW (decyzje właściciela 2026-09-30, makieta zaakceptowana w całości): usuwanie pomylonego zapisu do
 // kosza ze „Sprawdzenia spójności zapisów”, blokady (brak pomiarów w karcie drugiej osoby, brak jej karty), zapis
-// przypięty, kosz w Ustawieniach i w historii wersji, kopia .wiw przed usunięciem, telefon. Warstwę sejfu
+// przypięty, kosz w Ustawieniach i w historii wersji, kopia .wiw przed usunięciem. Warstwę sejfu
 // (nagrobki w synchronizacji, 30 dni, import) sprawdza tests/unit/kosz-zapisow.test.mjs.
 //
 // Własne, fikcyjne konto sejfu. Osoby fikcyjne: „Innyrecz Adam” (karta z pomyłką), „Probna Alicja” (zapis w karcie
@@ -313,5 +313,4 @@ test.describe('P-KOSZ-ZAPISOW — usuwanie pomylonego zapisu do kosza', () => {
       .find((x) => x.snapshotId === zly), id);
     expect(zapis && zapis.pinned, 'przypięcie zrobione po pierwszym przywróceniu zostaje').toBe(true);
   });
-
 });

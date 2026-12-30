@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // P-DIETA rata Z2 (decyzje właściciela 2026-09-24): u DOROSŁEGO szczebel „−5 % masy” (Wing 2011, doi:10.2337/dc10-2415)
 // w drabince celów — pierwszy krok, gdy leży najbliżej; inaczej „lepsze wyniki badań” na osi i wskazanie w zdaniach.
-// PRAWDZIWA strona (index i docpro), dane FIKCYJNE.
+// PRAWDZIWA strona, dane FIKCYJNE.
 
 async function otworz(page, strona) {
   await page.goto(`/${strona || 'index.html'}`, { waitUntil: 'load' });
@@ -60,5 +60,4 @@ test.describe('P-DIETA rata Z2 — próg −5 % masy u dorosłego', () => {
     expect(r.journey).toContain('Po drodze: −5,6 kg → −5 % masy — próg poprawy: ciśnienie, trójglicerydy, HDL (Wing 2011)');
     expect(r.naglowekRaportu).toBe('Pierwszy krok to ok. 106,4 kg, czyli około 5,6 kg mniej; już ta zmiana poprawia ciśnienie i wyniki badań krwi.');
   });
-
 });

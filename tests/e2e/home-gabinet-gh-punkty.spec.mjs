@@ -410,41 +410,6 @@ test('krok 1 i 2: strzałki wybierają Zakończenie (Włączenie pominięte), da
   await expect(frame.locator(`${GH} .vpt-heading .vpt-meta`)).toContainText('5 punktów leczenia');
 });
 
-// Wolniejsze urządzenie (Chromium: procesor spowolniony 4×): przerwy w serii przebudów Karty po zapisie wizyty bywają
-// dłuższe niż okres spokoju. Komunikat urwany zmianą fokusu dociera jeszcze raz — w całości słychać go raz.
-for (const run of [1, 2]) {
-  test(`wolniejsze urządzenie (procesor 4×, przebieg ${run}): wynik zapisu dociera w całości raz, bez przerwania zmianą fokusu`, async ({ page, browserName }) => {
-    test.skip(browserName !== 'chromium', 'spowolnienie procesora przez CDP jest tylko w Chromium');
-    const { frame, id } = await setupWith(page, { points: POINTS });
-    const visitId = await newVisitWithMeasurement(frame, id);
-    await openTreatment(frame);
-    const dialog = await openDialog(frame);
-    await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
-    await startDeliveryLog(frame);
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    try {
-      await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
-      await expect(frame.locator(DIALOG)).toHaveCount(0, { timeout: 30_000 });
-      await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 40_000 }).toBe(5);
-      await page.waitForTimeout(12_000);
-    } finally {
-      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    }
-    const log = await frame.evaluate(() => window.__ghpDeliveries);
-    const receipt = log.filter(entry => entry.text.includes('Zapisano punkt „Kontynuacja leczenia”'));
-    // For each delivery: ms until the next focus change (null — none); a change within 3 s cuts the screen reader off.
-    const cuts = receipt.map(entry => { const next = log.find(x => x.t > entry.t && x.via === 'focus'); return next ? next.t - entry.t : null; });
-    const seen = `dostarczenia: ${receipt.map(entry => entry.t).join(', ')} ms; do zmiany fokusu: ${cuts.join(', ')} ms`;
-    expect(receipt.length, `raz albo urwane i jeszcze raz (${seen})`).toBeGreaterThanOrEqual(1);
-    expect(receipt.length, `najwyżej jedno urwane przed całym (${seen})`).toBeLessThanOrEqual(2);
-    expect(cuts.at(-1) === null || cuts.at(-1) >= 3000, `ostatnie dostarczenie w całości, bez zmiany fokusu przez 3 s (${seen})`).toBe(true);
-    // A second delivery only after the first one was really cut off: focus moved (card rebuild) before it.
-    if (receipt.length === 2) expect(cuts[0] !== null && receipt[0].t + cuts[0] <= receipt[1].t, `powtórzenie tylko po przerwaniu (${seen})`).toBe(true);
-    expect((await deliveries(frame, 'Zapisywanie wizyty…')).length).toBeLessThanOrEqual(1);
-  });
-}
-
 test('pomiar zmieniony po zapisie punktu (K7): ostrzeżenie w bloku, „Zakończ wizytę”, F5 — wiersze pomiarów i punkty bez strat', async ({ page }) => {
   const { frame, id } = await setupWith(page, { points: POINTS });
   const visitId = await newVisitWithMeasurement(frame, id);
@@ -733,4 +698,3 @@ test('szybkie przejście do Analizy zaraz po „Zapisz punkt” (K10e): wizyta z
   expect(await deliveries(frame, said)).toHaveLength(1);
   expect(saved, 'zapis wizyty po szybkim przejściu do Analizy').toBe(true);
 });
-

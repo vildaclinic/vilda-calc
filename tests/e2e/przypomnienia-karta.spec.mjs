@@ -1,4 +1,3 @@
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { CHWILE } from '../support/czas.mjs';
 import { expect, test } from '../support/test-czas.mjs';
@@ -17,8 +16,6 @@ import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 //      się z magazynu: wizyta 09:00 lądowała po czterech wpisach całodniowych. Karta sortuje teraz
 //      sama: data rosnąco, a w obrębie doby wpisy całodniowe przed godzinowymi (decyzja właściciela
 //      2026-09-03 — tak samo, jak siatka Terminarza rysuje żetony całodniowe nad siatką godzin).
-
-const previousCardTest = test.extend({baseURL:withPreviousHomeRelease});
 
 const HASLO = 'E2e#Karta!2026rem';
 
@@ -149,12 +146,6 @@ test.describe('P1 — Pacific/Auckland: lokalna doba wyprzedza UTC', () => {
       .toBe('1 dzień po terminie');
     expect(dzisiejszy?.nazwa).toBe('Bogdan Dzisiejszy');
   });
-});
-
-test.describe('P1 — kontrola pozytywna w Europe/Warsaw', () => {
-  // Ta sama chwila co blok wyżej — na tym polega kontrola: identyczny moment, inna strefa.
-  test.use({ timezoneId: 'Europe/Warsaw', chwila: CHWILE.zwykla });
-
 });
 
 // Od PR 17 sekcja czasowa dzieli się jeszcze na kategorie, więc to sortowanie obowiązuje

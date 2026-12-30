@@ -181,7 +181,6 @@ test.describe('Modal na wąskim ekranie nie bije się z nawigacją', () => {
     await expect.poll(() => widoczny('#mobileBottomDock'),
       { message: 'dock wraca po zamknięciu modala', timeout: 15000 }).toBe(true);
   });
-
 });
 
 test('nowy klucz odzyskiwania wymaga hasła konta i umożliwia ustawienie nowego hasła', async ({page}) => {

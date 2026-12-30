@@ -115,4 +115,3 @@ test('karta zespołu Downa w dniu 2. urodzin (730 dób): BMI DS zamiast masy do 
   await expect(box).not.toContainText('Normy BMI DS obowiązują od 2. r.ż.');
   await expect(box).not.toContainText('Masa do długości (WFL DS)');
 });
-

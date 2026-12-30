@@ -304,4 +304,3 @@ test('fokus i wpis w polu dawki przetrwają przebudowę Karty', async ({ page })
   await expect(gw.locator('[data-gw="kg"]')).toHaveValue('0,02');
   await quiet(frame, id);
 });
-

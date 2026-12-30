@@ -189,8 +189,3 @@ test.describe('Karta pacjenta — „Rozpoznania pacjenta” w zakładce „Lecz
     await expect(page.locator('.vilda-kr-nakladka')).toHaveCount(0);
   });
 });
-
-test.describe('Karta pacjenta — „Rozpoznania pacjenta” (telefon)', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-});

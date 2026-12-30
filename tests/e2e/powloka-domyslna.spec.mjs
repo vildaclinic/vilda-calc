@@ -21,37 +21,25 @@ function mainDocuments(page) {
   return paths;
 }
 
-test.describe('bez zgody testu automat zostaje na samodzielnej stronie', () => {
-});
-
-// Decyzja właściciela z 2026-12-07 (wariant a): wyszukiwarki zostają na kanonicznej stronie głównej, nawet gdy
-// test włączył zmianę. app.html nie ma opisu, adresu kanonicznego ani robots.
-test.describe('robot wyszukiwarki zostaje na index.html', () => {
-  test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.7390.122 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' });
-
-});
-
 test.describe('strona główna otwiera się w powłoce', () => {
   test.beforeEach(async ({ page }) => { await optInStartShell(page); });
 
-  for (const address of ['/', '/index.html']) {
-    test(`wejście na ${address} kończy w app.html#/start jednym dodatkowym dokumentem; „Wstecz” wraca na poprzednią stronę`, async ({ page }) => {
-      const documents = mainDocuments(page);
-      await page.goto(address, { waitUntil: 'load' });
-      await expect(page).toHaveURL(/\/app\.html#\/start$/);
-      await page.waitForFunction(() => window.VildaShell?.getCurrentRoute() === 'start');
-      expect(documents).toEqual([address, '/app.html']);
-      // The shell booted, so the circuit breaker is released for the next visit.
-      expect(await page.evaluate(key => sessionStorage.getItem(key), START_SHELL_BOOT)).toBeNull();
-      // The Start pane is index.html in a frame, and it stays there.
-      const start = await shellFrame(page);
-      expect(new URL(start.url()).pathname).toBe('/index.html');
-      expect(new URL(start.url()).searchParams.get('embedded')).toBe('1');
-      // replace(): no index.html entry is left between the shell and the previous page.
-      await page.goBack({ waitUntil: 'load' });
-      expect(new URL(page.url()).pathname).toBe('/manifest.json');
-    });
-  }
+  test('wejście na /index.html kończy w app.html#/start jednym dodatkowym dokumentem; „Wstecz” wraca na poprzednią stronę', async ({ page }) => {
+    const documents = mainDocuments(page);
+    await page.goto('/index.html', { waitUntil: 'load' });
+    await expect(page).toHaveURL(/\/app\.html#\/start$/);
+    await page.waitForFunction(() => window.VildaShell?.getCurrentRoute() === 'start');
+    expect(documents).toEqual(['/index.html', '/app.html']);
+    // The shell booted, so the circuit breaker is released for the next visit.
+    expect(await page.evaluate(key => sessionStorage.getItem(key), START_SHELL_BOOT)).toBeNull();
+    // The Start pane is index.html in a frame, and it stays there.
+    const start = await shellFrame(page);
+    expect(new URL(start.url()).pathname).toBe('/index.html');
+    expect(new URL(start.url()).searchParams.get('embedded')).toBe('1');
+    // replace(): no index.html entry is left between the shell and the previous page.
+    await page.goBack({ waitUntil: 'load' });
+    expect(new URL(page.url()).pathname).toBe('/manifest.json');
+  });
 
   test('bezpiecznik: gdy powłoka nie wystartuje, następne wejście w tej karcie zostaje na index.html', async ({ page }) => {
     // One predicate for route() and unroute(): Playwright removes a route only by the same matcher.

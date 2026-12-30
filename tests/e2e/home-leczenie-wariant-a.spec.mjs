@@ -139,4 +139,3 @@ test('kilka leczeń: przełącznik zamiast kafli, szczegóły wybranego leczenia
     'Edytuj rozpoznanie E66.0zmiana w wizycie z 20.07.2026', 'Dodaj leczenie']);
   await page.keyboard.press('Escape');
 });
-

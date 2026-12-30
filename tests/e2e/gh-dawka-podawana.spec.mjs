@@ -181,8 +181,6 @@ test('B: Ngenla 24 mg, 40 kg — limit 12 mg na wstrzyknięcie, podpowiedź 60 m
   expect(s.ostrzezenie).toBe('');
 });
 
-// ---- Monitor (DocPro): nowy punkt z karty, edycja, punkt wsteczny, stary punkt Ngenla ----
-
 // ---- P-GH-INCRELEX-PODANIE: Increlex — dawka na podanie 2× na dobę, start 0,04 mg/kg, krok 0,1 mg, nie więcej niż 0,12 mg/kg ----
 //
 // ZMIERZONE przed zmianą (`audyt` cff739c), te same kroki:

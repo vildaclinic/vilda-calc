@@ -22,8 +22,7 @@ import {
   invalidFields,
   openRetro,
   working,
-  historyRows,
-  copies
+  historyRows
 } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
@@ -253,4 +252,3 @@ test('„Wybierz z historii pomiarów” w otwartej wizycie (kanał „wizyta”
   await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 30_000 }).toBe(5);
   expect((await visitRow(frame, id, visitId)).points[4]).toMatchObject({ type: 'continue', age: [11, 0], height: 143, weight: 36, doseAbs: 1 });
 });
-

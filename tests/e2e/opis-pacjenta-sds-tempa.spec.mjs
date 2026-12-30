@@ -104,5 +104,4 @@ test.describe('Opis pacjenta niesie SDS tempa', () => {
     expect(idx.indexOf('tempo-sds'), 'stoi zaraz po zdaniu o tempie')
       .toBe(idx.indexOf('tempo') + 1);
   });
-
 });

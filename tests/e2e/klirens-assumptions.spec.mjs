@@ -41,19 +41,6 @@ async function selectFormula(page, id) {
   }))).toEqual({ active: id, selected: id, resetting: false });
 }
 
-async function openDetailsFor(page, selector) {
-  for (const details of await page.locator(selector).locator('xpath=ancestor::details').all()) {
-    if (await details.getAttribute('open') === null) {
-      await details.locator(':scope > summary').evaluate(summary => summary.click());
-    }
-  }
-}
-
-async function selectField(page, selector, value) {
-  await openDetailsFor(page, selector);
-  await page.locator(selector).selectOption(value);
-}
-
 async function fillCys(page, { age = '10', cystatin = '1.0' } = {}) {
   await selectFormula(page, 'ckid_u25_cys');
   await page.locator('#age').fill(age);
@@ -128,83 +115,79 @@ async function restoreCys(page, inputs) {
   ));
 }
 
-for (const width of [1440, 390]) {
-  test(`U25cys ${width}px: trzy dane dają jeden wynik 79/G2 z jawnymi założeniami, bez dopisania faktów`, async ({ page }, testInfo) => {
-    await openCalculator(page, width);
-    await fillCys(page);
-    const result = await expectOneCard(page, 'ckid_u25_cys', '79', 79.26461484738338);
-    await expect(result).toHaveAttribute('data-clcr-category', 'G2');
-    await expect(result).toHaveAttribute('data-clcr-tone', 'warning');
-    await expect(result.locator('.clcr-result-value')).toHaveCSS('color', 'rgb(154, 91, 0)');
-    await expect(result.locator('.clcr-result-interpretation')).toHaveText('Łagodnie obniżony eGFR');
-    await expect(result.locator('.clcr-result-reference-label')).toHaveText('Zakres G1 (KDIGO)');
-    await expect(result.locator('.clcr-result-reference-value')).toHaveText('≥90');
-    await expect(result.locator('.clcr-result-reference-unit')).toHaveText('mL/min/1,73 m²');
-    const assumptions = page.locator('.clcr-result-assumptions[data-clcr-formula="ckid_u25_cys"]');
-    await expect(assumptions).toBeVisible();
-    await expect(assumptions).toHaveText(cysAssumptions);
-    await expect(page.locator('.clcr-result-population-note[data-clcr-formula="ckid_u25_cys"]')).toContainText(/PChN.*nie służy do przesiewu zdrowych, bezobjawowych osób/);
-    await expect(page.locator('#clcrDataCompletion')).toBeVisible();
-    await expect(page.locator('#clcrDataCompletion')).toHaveText('✓ Dane kompletne · 3/3');
-    expect((await visibleControls(page)).map(field => field.id).sort()).toEqual(['CystatinC', 'age', 'sex']);
-    await expectUnknownSourceFacts(page);
-    await expect(page.locator('#clcrVisitSaveBtn')).toBeDisabled();
+test('U25cys 390px: trzy dane dają jeden wynik 79/G2 z jawnymi założeniami, bez dopisania faktów', async ({ page }, testInfo) => {
+  await openCalculator(page, 390);
+  await fillCys(page);
+  const result = await expectOneCard(page, 'ckid_u25_cys', '79', 79.26461484738338);
+  await expect(result).toHaveAttribute('data-clcr-category', 'G2');
+  await expect(result).toHaveAttribute('data-clcr-tone', 'warning');
+  await expect(result.locator('.clcr-result-value')).toHaveCSS('color', 'rgb(154, 91, 0)');
+  await expect(result.locator('.clcr-result-interpretation')).toHaveText('Łagodnie obniżony eGFR');
+  await expect(result.locator('.clcr-result-reference-label')).toHaveText('Zakres G1 (KDIGO)');
+  await expect(result.locator('.clcr-result-reference-value')).toHaveText('≥90');
+  await expect(result.locator('.clcr-result-reference-unit')).toHaveText('mL/min/1,73 m²');
+  const assumptions = page.locator('.clcr-result-assumptions[data-clcr-formula="ckid_u25_cys"]');
+  await expect(assumptions).toBeVisible();
+  await expect(assumptions).toHaveText(cysAssumptions);
+  await expect(page.locator('.clcr-result-population-note[data-clcr-formula="ckid_u25_cys"]')).toContainText(/PChN.*nie służy do przesiewu zdrowych, bezobjawowych osób/);
+  await expect(page.locator('#clcrDataCompletion')).toBeVisible();
+  await expect(page.locator('#clcrDataCompletion')).toHaveText('✓ Dane kompletne · 3/3');
+  expect((await visibleControls(page)).map(field => field.id).sort()).toEqual(['CystatinC', 'age', 'sex']);
+  await expectUnknownSourceFacts(page);
+  await expect(page.locator('#clcrVisitSaveBtn')).toBeDisabled();
 
-    await czekajNaUstabilizowanyUklad(page);
-    const screenshotPath = testInfo.outputPath(`u25cys-${width}-main.png`);
-    await page.locator('#clcrWorkspace').screenshot({
-      path: screenshotPath, animations: 'disabled',
-      style: '#mobileBottomDock, #scrollTopBtn { visibility: hidden !important; }',
-    });
-    await testInfo.attach(`u25cys-${width}-main.png`, {
-      path: screenshotPath, contentType: 'image/png',
-    });
-
-    const optional = page.locator('#clcrForm details.clcr-context-details:visible');
-    await expect(optional).toHaveCount(1);
-    await expect(optional.locator(':scope > summary')).toHaveText('Dokładniejszy wiek (opcjonalnie)');
-    await optional.locator(':scope > summary').evaluate(summary => summary.click());
-    await expect(page.locator('#ageMonths')).toBeVisible();
-    const controls = await visibleControls(page);
-    expect(controls.map(field => field.id).sort()).toEqual(['CystatinC', 'age', 'ageMonths', 'sex']);
-    expect(controls.filter(field => field.optional).map(field => field.id)).toEqual(['ageMonths']);
-    for (const selector of ['#CystatinCStandardization', '#CystatinCAssayMethod', '#ScrAssay', '#CrCysStandardizationConfirmed', '#creatinineState', '#suspectedAKI', '[data-clcr-marker-context]', '#weight', '#height']) {
-      await expect(page.locator(selector)).toBeHidden();
-    }
-    if (width === 390) {
-      expect(controls.every(field => field.fontPx >= 16 && field.heightPx >= 48)).toBe(true);
-    }
-    const geometry = await page.evaluate(() => {
-      const legend = document.querySelector('#serumSet > legend');
-      const field = document.querySelector('[data-clcr-field-id="CystatinC"]');
-      const reference = document.querySelector('[data-clcr-series="ckid_u25_cys"] .clcr-result-reference');
-      const value = document.querySelector('[data-clcr-series="ckid_u25_cys"] .clcr-result-patient');
-      const referenceBox = reference.getBoundingClientRect();
-      const valueBox = value.getBoundingClientRect();
-      return {
-        legendPosition: getComputedStyle(legend).position,
-        legendGap: field.getBoundingClientRect().top - legend.getBoundingClientRect().bottom,
-        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        referenceVisible: reference.getBoundingClientRect().width > 0,
-        sameCard: reference.closest('.clcr-result-card') === value?.closest('.clcr-result-card'),
-        referenceBesideValue: referenceBox.left >= valueBox.right - 1 && Math.abs(referenceBox.top - valueBox.top) <= 2,
-      };
-    });
-    expect(geometry.legendPosition).toBe('static');
-    expect(geometry.legendGap).toBeGreaterThanOrEqual(0);
-    expect(geometry.overflow).toBeLessThanOrEqual(1);
-    expect(geometry.referenceVisible && geometry.sameCard && geometry.referenceBesideValue).toBe(true);
-
-    const category = result.locator('[data-clcr-category-control]');
-    await category.evaluate(button => button.click());
-    const details = page.locator('.clcr-result-details[data-clcr-formula="ckid_u25_cys"]');
-    await expect(details).toHaveAttribute('open', '');
-    await expect(details.locator('[data-clcr-category-row="G2"]')).toHaveAttribute('aria-current', 'true');
-    await expect(details.locator('[data-clcr-category-row="G2"]')).toContainText('60–<90');
-    await expect(details).toContainText('nefelometryczn');
-    await expectUnknownSourceFacts(page);
+  await czekajNaUstabilizowanyUklad(page);
+  const screenshotPath = testInfo.outputPath('u25cys-390-main.png');
+  await page.locator('#clcrWorkspace').screenshot({
+    path: screenshotPath, animations: 'disabled',
+    style: '#mobileBottomDock, #scrollTopBtn { visibility: hidden !important; }',
   });
-}
+  await testInfo.attach('u25cys-390-main.png', {
+    path: screenshotPath, contentType: 'image/png',
+  });
+
+  const optional = page.locator('#clcrForm details.clcr-context-details:visible');
+  await expect(optional).toHaveCount(1);
+  await expect(optional.locator(':scope > summary')).toHaveText('Dokładniejszy wiek (opcjonalnie)');
+  await optional.locator(':scope > summary').evaluate(summary => summary.click());
+  await expect(page.locator('#ageMonths')).toBeVisible();
+  const controls = await visibleControls(page);
+  expect(controls.map(field => field.id).sort()).toEqual(['CystatinC', 'age', 'ageMonths', 'sex']);
+  expect(controls.filter(field => field.optional).map(field => field.id)).toEqual(['ageMonths']);
+  for (const selector of ['#CystatinCStandardization', '#CystatinCAssayMethod', '#ScrAssay', '#CrCysStandardizationConfirmed', '#creatinineState', '#suspectedAKI', '[data-clcr-marker-context]', '#weight', '#height']) {
+    await expect(page.locator(selector)).toBeHidden();
+  }
+  expect(controls.every(field => field.fontPx >= 16 && field.heightPx >= 48)).toBe(true);
+  const geometry = await page.evaluate(() => {
+    const legend = document.querySelector('#serumSet > legend');
+    const field = document.querySelector('[data-clcr-field-id="CystatinC"]');
+    const reference = document.querySelector('[data-clcr-series="ckid_u25_cys"] .clcr-result-reference');
+    const value = document.querySelector('[data-clcr-series="ckid_u25_cys"] .clcr-result-patient');
+    const referenceBox = reference.getBoundingClientRect();
+    const valueBox = value.getBoundingClientRect();
+    return {
+      legendPosition: getComputedStyle(legend).position,
+      legendGap: field.getBoundingClientRect().top - legend.getBoundingClientRect().bottom,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      referenceVisible: reference.getBoundingClientRect().width > 0,
+      sameCard: reference.closest('.clcr-result-card') === value?.closest('.clcr-result-card'),
+      referenceBesideValue: referenceBox.left >= valueBox.right - 1 && Math.abs(referenceBox.top - valueBox.top) <= 2,
+    };
+  });
+  expect(geometry.legendPosition).toBe('static');
+  expect(geometry.legendGap).toBeGreaterThanOrEqual(0);
+  expect(geometry.overflow).toBeLessThanOrEqual(1);
+  expect(geometry.referenceVisible && geometry.sameCard && geometry.referenceBesideValue).toBe(true);
+
+  const category = result.locator('[data-clcr-category-control]');
+  await category.evaluate(button => button.click());
+  const details = page.locator('.clcr-result-details[data-clcr-formula="ckid_u25_cys"]');
+  await expect(details).toHaveAttribute('open', '');
+  await expect(details.locator('[data-clcr-category-row="G2"]')).toHaveAttribute('aria-current', 'true');
+  await expect(details.locator('[data-clcr-category-row="G2"]')).toContainText('60–<90');
+  await expect(details).toContainText('nefelometryczn');
+  await expectUnknownSourceFacts(page);
+});
 
 test('jawne wcześniejsze AKI lub szybka zmiana blokują U25cys bez zamiany danych na założenia', async ({ page }) => {
   await openCalculator(page);

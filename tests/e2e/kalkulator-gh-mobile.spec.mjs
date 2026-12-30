@@ -1,5 +1,5 @@
 // „Dawka GH / IGF-1” na telefonie (plansza 5B-4, decyzja właściciela 5B 3 z 2026-12-22): pola jedno pod drugim, masa nad
-// preparatem, wartości mieszczą się obok jednostek, cele dotyku ≥ 44 px, bez przewijania strony w bok; karta planu PRO.
+// preparatem, wartości mieszczą się obok jednostek, cele dotyku ≥ 44 px, bez przewijania strony w bok.
 import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { ostrzezenia, otworzStrone, pole, wpisz } from '../support/kalkulator-gh.mjs';
@@ -52,4 +52,3 @@ test('Pola jedno pod drugim, wartości mieszczą się w polach, bez przewijania 
   await expect(pole(page, 'kg')).toHaveValue('0,025');
   await sprawdz();
 });
-

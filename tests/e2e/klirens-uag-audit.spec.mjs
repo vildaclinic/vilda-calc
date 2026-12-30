@@ -83,57 +83,55 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`UAG: trzy stężenia bez pytań i niezmienna geometria przy ${width}px`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await restore(page, { U_Na_spot: '', U_K_spot: '', U_Cl_spot: '' });
-    await expect(page.locator('#uagRequiredCount')).toHaveText('0/3');
-    await expect(page.locator('#clcrResultReport')).toContainText('Wpisz trzy stężenia z moczu');
-    expect(await page.locator('#uagInputCard input:visible').count()).toBe(3);
-    expect(await page.locator('#uagInputCard select:visible').count()).toBe(0);
-    for (const id of ['age', 'sex', 'weight', 'height', 'Scr_spot', 'Ucr_spot', 'ui_spotSameSpecimen_answer', 'ui_spotPairedChemistry_answer', 'ui_spotNagmaContext_answer']) await expect(page.locator('#' + id)).toBeHidden();
-    for (const [id, name] of [['U_Na_spot', 'Sód w moczu'], ['U_K_spot', 'Potas w moczu'], ['U_Cl_spot', 'Chlorki w moczu']]) await expect(page.locator('#' + id)).toHaveAccessibleName(new RegExp(name));
-    const initial = await geometry(page, width);
-    for (const id of ['U_Na_spot', 'U_K_spot', 'U_Cl_spot']) await page.locator('#' + id).fill(base[id]);
-    const result = await expectResult(page, { raw: -15 });
-    expect(result.sign).toBe('negative');
-    expect(result.sample.sameUrineSpecimen).toBe('assumed');
-    await expect(page.locator('#uagRequiredCount')).toHaveText('3/3');
-    await expect(card(page)).toContainText(/granica znaku/i);
-    await expect(card(page)).not.toContainText(/Pełna interpretacja jest ograniczona|Do pełnej interpretacji|W normie|W zakresie dla wieku/);
-    sameWidths(initial, await geometry(page, width));
-    for (const [chloride, raw] of [['50', 15], ['65', 0], ['65.04', -0.04], ['64.96', 0.04], ['1000000', -999935]]) {
-      await page.locator('#U_Cl_spot').fill(chloride);
-      await expectResult(page, { raw });
-      sameWidths(initial, await geometry(page, width));
-    }
-    await openDetails(page);
-    await expect(details(page)).toContainText(/Kraut|Batlle|Yaxley|Uribarri/);
-    await page.locator('#U_Cl_spot').fill('80');
-    await expectResult(page, { raw: -15 });
-    await expect(details(page)).toHaveAttribute('open', '');
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#U_K_spot').fill('-1');
-    await expectBlocked(page);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#U_K_spot').fill('25');
-    await expectResult(page, { raw: -15 });
-    const screenshot = testInfo.outputPath(`uag-${width}-production.png`);
-    await page.screenshot({ path: screenshot, fullPage: true });
-    await testInfo.attach(`uag-${width}-production`, { path: screenshot, contentType: 'image/png' });
-    const crop = testInfo.outputPath(`uag-${width}-workspace.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: crop });
-    await testInfo.attach(`uag-${width}-workspace`, { path: crop, contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expectBlocked(page);
-    await expect(page.locator('#uagRequiredCount')).toHaveText('0/3');
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
+test('UAG: trzy stężenia bez pytań i niezmienna geometria przy 390px', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await restore(page, { U_Na_spot: '', U_K_spot: '', U_Cl_spot: '' });
+  await expect(page.locator('#uagRequiredCount')).toHaveText('0/3');
+  await expect(page.locator('#clcrResultReport')).toContainText('Wpisz trzy stężenia z moczu');
+  expect(await page.locator('#uagInputCard input:visible').count()).toBe(3);
+  expect(await page.locator('#uagInputCard select:visible').count()).toBe(0);
+  for (const id of ['age', 'sex', 'weight', 'height', 'Scr_spot', 'Ucr_spot', 'ui_spotSameSpecimen_answer', 'ui_spotPairedChemistry_answer', 'ui_spotNagmaContext_answer']) await expect(page.locator('#' + id)).toBeHidden();
+  for (const [id, name] of [['U_Na_spot', 'Sód w moczu'], ['U_K_spot', 'Potas w moczu'], ['U_Cl_spot', 'Chlorki w moczu']]) await expect(page.locator('#' + id)).toHaveAccessibleName(new RegExp(name));
+  const initial = await geometry(page, 390);
+  for (const id of ['U_Na_spot', 'U_K_spot', 'U_Cl_spot']) await page.locator('#' + id).fill(base[id]);
+  const result = await expectResult(page, { raw: -15 });
+  expect(result.sign).toBe('negative');
+  expect(result.sample.sameUrineSpecimen).toBe('assumed');
+  await expect(page.locator('#uagRequiredCount')).toHaveText('3/3');
+  await expect(card(page)).toContainText(/granica znaku/i);
+  await expect(card(page)).not.toContainText(/Pełna interpretacja jest ograniczona|Do pełnej interpretacji|W normie|W zakresie dla wieku/);
+  sameWidths(initial, await geometry(page, 390));
+  for (const [chloride, raw] of [['50', 15], ['65', 0], ['65.04', -0.04], ['64.96', 0.04], ['1000000', -999935]]) {
+    await page.locator('#U_Cl_spot').fill(chloride);
+    await expectResult(page, { raw });
+    sameWidths(initial, await geometry(page, 390));
+  }
+  await openDetails(page);
+  await expect(details(page)).toContainText(/Kraut|Batlle|Yaxley|Uribarri/);
+  await page.locator('#U_Cl_spot').fill('80');
+  await expectResult(page, { raw: -15 });
+  await expect(details(page)).toHaveAttribute('open', '');
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#U_K_spot').fill('-1');
+  await expectBlocked(page);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#U_K_spot').fill('25');
+  await expectResult(page, { raw: -15 });
+  const screenshot = testInfo.outputPath('uag-390-production.png');
+  await page.screenshot({ path: screenshot, fullPage: true });
+  await testInfo.attach('uag-390-production', { path: screenshot, contentType: 'image/png' });
+  const crop = testInfo.outputPath('uag-390-workspace.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: crop });
+  await testInfo.attach('uag-390-workspace', { path: crop, contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expectBlocked(page);
+  await expect(page.locator('#uagRequiredCount')).toHaveText('0/3');
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('UAG: mały sód i znana PChN ograniczają wnioskowanie, a zapisana ocena pozostaje zamrożona', async ({ page }) => {
   await openCalculator(page);

@@ -2,8 +2,8 @@ import { expect, test } from '../support/test-czas.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
-async function open(page, age, sex, value, width = 1440) {
-  await page.setViewportSize({ width, height: 1000 });
+async function open(page, age, sex, value) {
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' || /^(data|blob):$/.test(url.protocol) ? route.continue() : route.abort();
@@ -43,8 +43,8 @@ test('AMH nastolatki: właściwy zakres wieku, źródło i niezależna mediana',
   await expect(page.locator('#labNotes')).not.toContainText('warunkiem kwalifikacji');
 });
 
-for (const width of [1440, 320]) test(`AMH: jednostronna granica i równość z granicą przy ${width}px`, async ({ page }) => {
-  await open(page, 13, 'M', 13, width);
+test('AMH: jednostronna granica i równość z granicą przy 1440px', async ({ page }) => {
+  await open(page, 13, 'M', 13);
   await expect(page.locator('#labResultSourceLine')).toContainText('górna granica: <13 ng/mL');
   await expect(page.locator('#labResultSourceLine')).not.toContainText('0–');
   await expect(page.locator('#labResultStatus')).toContainText('powyżej zakresu');

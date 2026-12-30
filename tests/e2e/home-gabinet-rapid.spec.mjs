@@ -72,11 +72,6 @@ test('the four equal launcher tiles open an isolated calculator for adults and c
   expect(await listPatients(frame)).toEqual(before);
 });
 
-test.describe('Szybkie obliczenie na telefonie', () => {
-  test.use({ viewport: { width: 375, height: 568 }, isMobile: true, hasTouch: true });
-
-});
-
 test('registration and rapid intake use the PESEL name suggestion on blur and preserve the clinician choice until a fresh form', async ({ page }) => {
   const { frame } = await prepareGabinet(page);
   const patientsBefore = await listPatients(frame);

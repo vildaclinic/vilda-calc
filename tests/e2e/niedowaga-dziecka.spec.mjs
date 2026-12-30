@@ -5,10 +5,9 @@ import { expect, test } from '@playwright/test';
 // Po co: gałąź miała tylko „nadmiar" i „w normie". Dziecku z BMI poniżej 5. centyla (nawet z-score −4)
 // mówiła „Masa ciała dziecka mieści się w granicach normy", a potem dawała listę restrykcyjną dla
 // otyłości („ograniczać tłuste potrawy, żółty ser…"). Dziecko w normie dostawało tę samą listę i
-// `strategia: 'reduction'`. Te testy pilnują trzech rzeczy:
+// `strategia: 'reduction'`. Te testy pilnują dwóch rzeczy:
 //  1. niedowaga jest nazwana po imieniu, z progu SILNIKA BMI (5. centyl), a nie z kopii progu;
-//  2. lista restrykcyjna pojawia się WYŁĄCZNIE przy nadmiarze;
-//  3. dla nadmiaru i dla dorosłych nic się nie zmienia.
+//  2. dziecko z niedowagą i w normie nie dostaje listy restrykcyjnej.
 // Dane FIKCYJNE.
 
 async function otworz(page) {

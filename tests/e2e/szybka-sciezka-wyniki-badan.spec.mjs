@@ -270,4 +270,3 @@ test('korekta z menu bez opuszczania Lab zatrzymuje obie rozpoczęte zakładki',
   await expect(lab.locator('#labPkgSave')).toBeDisabled();
   expect(await frame.evaluate(async id => (await window.VildaVault.listPatientNotesForPatient(id)).filter(n => n.labResult), patientId)).toEqual([]);
 });
-

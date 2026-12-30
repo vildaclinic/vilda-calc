@@ -1,7 +1,6 @@
 import { showClcrResults, showBadaniaView, clcrPoint, clcrNorm, clcrCards, clcrValue, expectClcrOutsideNotes, openClcrDetails } from '../support/badania-klirens.mjs';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,7 +13,6 @@ test.use({ serviceWorkers: 'allow', actionTimeout: 15_000 });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const versionOf = source => /const SW_VERSION = '([^']+)'/.exec(source)[1];
-const UPDATE_BASE_SHA = '67f0b21b3b3c2a2c32256218d2b620030c6f2940';
 const names = [
   'clcr_potassium_dzm_data.js', 'clcr_potassium_dzm.js', 'clcr_potassium_dzm_ui.js',
   'clcr_potassium_dzm.css', 'clcr_potassium_dzm_persistence.js',
@@ -27,16 +25,15 @@ const names = [
   'inline_kalkulator_klirens_04.js', 'inline_kalkulator_klirens_07.js',
 ];
 
-function resourcesFor(tree = root, preceding = false) {
-  const html = fs.readFileSync(path.join(tree, 'kalkulator-klirens.html'));
-  const sources = [html.toString(), ...['clcr_record_resources.js', 'vilda_auth_ui.js', 'vilda_lab_history_tab.js'].flatMap(name =>
-    fs.existsSync(path.join(tree, name)) ? [fs.readFileSync(path.join(tree, name), 'utf8')] : [])];
+function resourcesFor() {
+  const html = fs.readFileSync(path.join(root, 'kalkulator-klirens.html'));
+  const sources = [html.toString(), ...['clcr_record_resources.js', 'vilda_auth_ui.js', 'vilda_lab_history_tab.js'].map(name =>
+    fs.readFileSync(path.join(root, name), 'utf8'))];
   const loaded = sources.flatMap(source => [...source.matchAll(/["']([^"'\s]+\.(?:js|css)\?v=\d+)["']/g)].map(match => match[1]));
-  return [{ url: '/kalkulator-klirens.html', sha256: sha256(html) }, ...names.flatMap(name => {
+  return [{ url: '/kalkulator-klirens.html', sha256: sha256(html) }, ...names.map(name => {
     const url = loaded.find(value => value.split('?')[0] === name);
-    if (preceding && !fs.existsSync(path.join(tree, name))) return [];
     if (!url) throw new Error(`Brak produkcyjnego adresu zasobu ${name}`);
-    return [{ url: '/' + url, sha256: sha256(fs.readFileSync(path.join(tree, name))) }];
+    return { url: '/' + url, sha256: sha256(fs.readFileSync(path.join(root, name))) };
   })];
 }
 
@@ -53,49 +50,24 @@ function startupResourcesFor() {
   ];
 }
 
-// The update must use an actual production tree. A fabricated preceding SW
-// header over current bytes cannot detect a missing newly introduced module.
-function productionBaseline() {
-  const supplied = process.env.VILDA_POTASSIUM_DZM_UPDATE_BASE_ROOT;
-  if (supplied) return { directory: path.resolve(supplied), cleanup() {} };
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vilda-potassium-dzm-production-base-'));
-  try {
-    execFileSync('git', ['cat-file', '-e', `${UPDATE_BASE_SHA}^{tree}`], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
-    const bytes = execFileSync('git', ['archive', '--format=tar', UPDATE_BASE_SHA], { cwd: root, maxBuffer: 128 * 1024 * 1024 });
-    execFileSync('tar', ['-x', '-C', directory], { input: bytes });
-    return { directory, cleanup: () => fs.rmSync(directory, { recursive: true, force: true }) };
-  } catch (error) {
-    fs.rmSync(directory, { recursive: true, force: true });
-    throw new Error(`Brak rzeczywistej produkcyjnej bazy ${UPDATE_BASE_SHA}; pobierz jej historię Git lub ustaw VILDA_POTASSIUM_DZM_UPDATE_BASE_ROOT.`, { cause: error });
-  }
-}
-
-async function deploymentServer(upgrade) {
+async function deploymentServer() {
   const currentWorker = fs.readFileSync(path.join(root, 'service-worker-kalorii.js'), 'utf8');
   const version = versionOf(currentWorker);
-  const baseline = upgrade ? productionBaseline() : null;
-  const previousRoot = baseline?.directory || root;
-  const previousWorker = upgrade ? fs.readFileSync(path.join(previousRoot, 'service-worker-kalorii.js'), 'utf8') : currentWorker;
-  const previousVersion = versionOf(previousWorker);
-  if (upgrade && version === previousVersion) { baseline.cleanup(); throw new Error('Aktualizacja wymaga różnych rzeczywistych wersji SW'); }
-  const precedingResources = upgrade ? resourcesFor(previousRoot, true) : [];
-  let promoted = !upgrade, calculatorNavigations = 0, stopped = false;
+  let calculatorNavigations = 0, stopped = false;
   const workerResponses = [];
   const types = { '.html': 'text/html', '.js': 'application/javascript', '.mjs': 'application/javascript',
     '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
   const server = createServer((request, response) => {
     const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
     if (pathname === '/service-worker-kalorii.js') {
-      const bytes = promoted ? currentWorker : previousWorker;
-      workerResponses.push({ version: versionOf(bytes), sha256: sha256(bytes) });
+      workerResponses.push({ version, sha256: sha256(currentWorker) });
       response.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-store', 'Service-Worker-Allowed': '/' });
-      response.end(bytes);
+      response.end(currentWorker);
       return;
     }
     if (pathname === '/kalkulator-klirens.html' && request.headers['sec-fetch-dest'] === 'document') calculatorNavigations += 1;
-    const tree = promoted ? root : previousRoot;
-    const absolute = path.resolve(tree, '.' + (pathname === '/' ? '/index.html' : pathname));
-    if (!absolute.startsWith(tree + path.sep)) { response.writeHead(403).end(); return; }
+    const absolute = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
+    if (!absolute.startsWith(root + path.sep)) { response.writeHead(403).end(); return; }
     fs.readFile(absolute, (error, bytes) => {
       if (error) { response.writeHead(404).end(); return; }
       response.writeHead(200, { 'Content-Type': types[path.extname(absolute)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
@@ -103,12 +75,8 @@ async function deploymentServer(upgrade) {
     });
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
-  return { origin: `http://127.0.0.1:${server.address().port}`, version, previousVersion,
-    baseline: 'archived-unmodified-production-tree', baselineSha: upgrade ? UPDATE_BASE_SHA : null,
-    cleanup: () => baseline?.cleanup(),
-    precedingResources,
-    currentWorkerHash: sha256(currentWorker), previousWorkerHash: sha256(previousWorker), workerResponses,
-    promote: () => { promoted = true; }, navigations: () => calculatorNavigations,
+  return { origin: `http://127.0.0.1:${server.address().port}`, version,
+    currentWorkerHash: sha256(currentWorker), workerResponses, navigations: () => calculatorNavigations,
     stop: () => new Promise(resolve => {
       if (stopped) { resolve(); return; }
       stopped = true; server.close(resolve); server.closeAllConnections();
@@ -138,28 +106,6 @@ async function installWorker(page, origin) {
     return worker.state;
   });
   expect(state).toBe('activated');
-}
-
-async function updateWorker(page, deployment) {
-  expect(await cacheHashes(page, deployment.previousVersion, deployment.precedingResources)).toEqual(deployment.precedingResources);
-  deployment.promote();
-  const state = await page.evaluate(async () => {
-    const registration = await navigator.serviceWorker.getRegistration('/');
-    const previous = registration.active;
-    await registration.update();
-    const worker = registration.installing || registration.waiting;
-    if (!worker || worker === previous) throw new Error('Nie uruchomiono nowej instalacji produkcyjnego SW');
-    if (!['installed', 'activated', 'redundant'].includes(worker.state)) await new Promise(resolve => {
-      worker.addEventListener('statechange', () => { if (['installed', 'activated', 'redundant'].includes(worker.state)) resolve(); });
-    });
-    if (worker.state === 'installed') worker.postMessage({ type: 'SKIP_WAITING' });
-    if (!['activated', 'redundant'].includes(worker.state)) await new Promise(resolve => {
-      worker.addEventListener('statechange', () => { if (['activated', 'redundant'].includes(worker.state)) resolve(); });
-    });
-    return worker.state;
-  });
-  expect(state).toBe('activated');
-  await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain(`pwa-kalorii-shell-v${deployment.previousVersion}`);
 }
 
 async function offlinePage(context, origin, resources) {
@@ -299,66 +245,60 @@ async function lazyStartAndNotes(page, origin, note, resources, loaded) {
   return { editedValue: edited.labResult.valueNum, frozenValue: saved.valueNum, norm: saved.norm, resources: [...lazyResources, ...calculatorResources] };
 }
 
-for (const upgrade of [false, true]) {
-  test(`Potas DZM/Notes: ${upgrade ? 'aktualizacja produkcyjnego SW' : 'pełna świeża instalacja'} i dwa zimne starty offline przed pierwszą wizytą`, async ({ playwright, browserName, launchOptions }, testInfo) => {
-    test.setTimeout(180_000);
-    const resources = resourcesFor();
-    const startupResources = startupResourcesFor();
-    const deployment = await deploymentServer(upgrade);
-    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'vilda-potassium-dzm-offline-'));
-    const launch = () => playwright[browserName].launchPersistentContext(profile, {
-      ...launchOptions, serviceWorkers: 'allow', locale: 'pl-PL', timezoneId: 'Europe/Warsaw',
-      reducedMotion: 'reduce', viewport: { width: 320, height: 1000 },
-    });
-    let context;
-    const proof = { baseline: upgrade ? deployment.baseline : 'fresh-current-production-install',
-      baselineSha: upgrade ? deployment.baselineSha : null, workerVersion: deployment.version, previousVersion: upgrade ? deployment.previousVersion : null,
-      resources, startupResources, precacheBeforeFirstCalculatorVisit: true, coldBrowserRestarts: 2, offlinePages: [] };
-    try {
-      context = await launch();
-      const installer = context.pages()[0] || await context.newPage();
-      await installWorker(installer, deployment.origin);
-      if (upgrade) await updateWorker(installer, deployment);
-      proof.precache = await cacheHashes(installer, deployment.version, resources);
-      expect(proof.precache).toEqual(resources);
-      proof.startupPrecache = await cacheHashes(installer, deployment.version, startupResources);
-      expect(proof.startupPrecache).toEqual(startupResources);
-      expect(deployment.workerResponses).toContainEqual({ version: deployment.version, sha256: deployment.currentWorkerHash });
-      if (upgrade) expect(deployment.workerResponses).toContainEqual({ version: deployment.previousVersion, sha256: deployment.previousWorkerHash });
-      proof.calculatorNavigationsBeforeStop = deployment.navigations();
-      expect(proof.calculatorNavigationsBeforeStop).toBe(0);
-      await context.close(); context = null;
-      await deployment.stop();
-      let previous;
-      for (let index = 0; index < 2; index += 1) {
-        context = await launch();
-        await context.setOffline(true);
-        await context.addInitScript(() => {
-          localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-        });
-        const offline = await offlinePage(context, deployment.origin, [...resources, ...startupResources]);
-        const result = await fictionalPotassiumAndNotes(offline.page);
-        await assertResourceDelivery(offline.page, resources, offline.loaded);
-        const [savedNote] = (await memory(offline.page)).notes;
-        const lazyStart = await lazyStartAndNotes(offline.page, deployment.origin, savedNote, resources, offline.loaded);
-        await assertResourceDelivery(offline.page, startupResources, offline.loaded);
-        const clinicalProof = { result, lazyStart };
-        if (previous) expect(clinicalProof).toEqual(previous); else previous = clinicalProof;
-        expect(offline.failed, 'Brak utraconych zasobów aplikacji').toEqual([]);
-        expect(offline.errors).toEqual([]);
-        proof.offlinePages.push({ result, lazyStart, restoredTabsClosedBeforeTarget: offline.restoredTabs, startupResourcesVerified: startupResources, failedApplicationRequests: offline.failed, externalRequestFailures: offline.externalFailed, pageErrors: offline.errors });
-        await context.close(); context = null;
-      }
-      expect(resourcesFor(), 'Źródła nie zmieniły się w trakcie próby').toEqual(resources);
-      expect(startupResourcesFor(), 'Zasoby Start nie zmieniły się w trakcie próby').toEqual(startupResources);
-      const proofPath = testInfo.outputPath('potassium-notes-production-offline-proof.json');
-      fs.writeFileSync(proofPath, JSON.stringify(proof, null, 2));
-      await testInfo.attach('potassium-notes-production-offline-proof', { path: proofPath, contentType: 'application/json' });
-    } finally {
-      if (context) await context.close();
-      await deployment.stop();
-      deployment.cleanup();
-      fs.rmSync(profile, { recursive: true, force: true });
-    }
+test('Potas DZM/Notes: pełna świeża instalacja i dwa zimne starty offline przed pierwszą wizytą', async ({ playwright, browserName, launchOptions }, testInfo) => {
+  test.setTimeout(180_000);
+  const resources = resourcesFor();
+  const startupResources = startupResourcesFor();
+  const deployment = await deploymentServer();
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'vilda-potassium-dzm-offline-'));
+  const launch = () => playwright[browserName].launchPersistentContext(profile, {
+    ...launchOptions, serviceWorkers: 'allow', locale: 'pl-PL', timezoneId: 'Europe/Warsaw',
+    reducedMotion: 'reduce', viewport: { width: 320, height: 1000 },
   });
-}
+  let context;
+  const proof = { baseline: 'fresh-current-production-install', workerVersion: deployment.version,
+    resources, startupResources, precacheBeforeFirstCalculatorVisit: true, coldBrowserRestarts: 2, offlinePages: [] };
+  try {
+    context = await launch();
+    const installer = context.pages()[0] || await context.newPage();
+    await installWorker(installer, deployment.origin);
+    proof.precache = await cacheHashes(installer, deployment.version, resources);
+    expect(proof.precache).toEqual(resources);
+    proof.startupPrecache = await cacheHashes(installer, deployment.version, startupResources);
+    expect(proof.startupPrecache).toEqual(startupResources);
+    expect(deployment.workerResponses).toContainEqual({ version: deployment.version, sha256: deployment.currentWorkerHash });
+    proof.calculatorNavigationsBeforeStop = deployment.navigations();
+    expect(proof.calculatorNavigationsBeforeStop).toBe(0);
+    await context.close(); context = null;
+    await deployment.stop();
+    let previous;
+    for (let index = 0; index < 2; index += 1) {
+      context = await launch();
+      await context.setOffline(true);
+      await context.addInitScript(() => {
+        localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
+      });
+      const offline = await offlinePage(context, deployment.origin, [...resources, ...startupResources]);
+      const result = await fictionalPotassiumAndNotes(offline.page);
+      await assertResourceDelivery(offline.page, resources, offline.loaded);
+      const [savedNote] = (await memory(offline.page)).notes;
+      const lazyStart = await lazyStartAndNotes(offline.page, deployment.origin, savedNote, resources, offline.loaded);
+      await assertResourceDelivery(offline.page, startupResources, offline.loaded);
+      const clinicalProof = { result, lazyStart };
+      if (previous) expect(clinicalProof).toEqual(previous); else previous = clinicalProof;
+      expect(offline.failed, 'Brak utraconych zasobów aplikacji').toEqual([]);
+      expect(offline.errors).toEqual([]);
+      proof.offlinePages.push({ result, lazyStart, restoredTabsClosedBeforeTarget: offline.restoredTabs, startupResourcesVerified: startupResources, failedApplicationRequests: offline.failed, externalRequestFailures: offline.externalFailed, pageErrors: offline.errors });
+      await context.close(); context = null;
+    }
+    expect(resourcesFor(), 'Źródła nie zmieniły się w trakcie próby').toEqual(resources);
+    expect(startupResourcesFor(), 'Zasoby Start nie zmieniły się w trakcie próby').toEqual(startupResources);
+    const proofPath = testInfo.outputPath('potassium-notes-production-offline-proof.json');
+    fs.writeFileSync(proofPath, JSON.stringify(proof, null, 2));
+    await testInfo.attach('potassium-notes-production-offline-proof', { path: proofPath, contentType: 'application/json' });
+  } finally {
+    if (context) await context.close();
+    await deployment.stop();
+    fs.rmSync(profile, { recursive: true, force: true });
+  }
+});

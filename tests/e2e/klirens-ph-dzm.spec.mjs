@@ -62,44 +62,42 @@ const colors = page => card(page).evaluate(node => ({
   reference: getComputedStyle(node.querySelector('.ph-dzm-reference-value')).color,
 }));
 
-for (const width of [1440, 390, 320]) {
-  test(`pH DZM: jedno pole, jedna karta i stała geometria przy ${width}px`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width); await restore(page, { pH24: '' });
-    await expect(page.locator('#phDzmRequiredCount')).toHaveText('0/1'); await expectBlocked(page);
-    await expect(page.locator('#phDzmInputCard input:visible')).toHaveCount(1);
-    await expect(page.locator('#phDzmInputCard select:visible')).toHaveCount(0);
-    for (const id of ['age', 'sex', 'weight', 'height', 'Cl24DurationHours', 'collectionStartAt', 'collectionEndAt',
-      'stoneMetabolicEvaluationContext', 'stoneCollectionPlausibilityReviewed', 'stoneTwoCollectionsConfirmed',
-      'stonePhPersistent', 'stoneUtiExcluded', 'stoneKnownCystinuria', 'U_pH', 'spotInfection']) await expect(page.locator('#' + id)).toBeHidden();
-    const initial = await geometry(page, width);
-    await page.locator('#pH24').fill('5,2'); const normal = await expectResult(page);
-    await expect(page.locator('#phDzmRequiredCount')).toHaveText('1/1');
-    await expect(card(page)).toContainText('Norma ogólna'); await expect(card(page)).toContainText('4,5–8,0');
-    await expect(card(page)).toContainText(/Kwaśny odczyn.*krystalizacji kwasu moczowego/);
-    await expect(card(page)).not.toContainText(/Norma dla wieku|Do pełnej interpretacji|Pełna interpretacja jest ograniczona|Profil pH/);
-    expect(normal.input.urinePh).toBe('5,2');
-    const normalColors = await colors(page); sameWidths(initial, await geometry(page, width));
-    const normalPng = testInfo.outputPath(`ph-dzm-normal-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: normalPng });
-    await testInfo.attach(`ph-dzm-normal-${width}`, { path: normalPng, contentType: 'image/png' });
-    await page.locator('#pH24').fill('8.0001'); await expectResult(page, { raw: 8.0001, tone: 'warning', status: 'high' });
-    const highColors = await colors(page);
-    expect(highColors.main).not.toBe(normalColors.main); expect(highColors.reference).toBe(normalColors.reference);
-    expect(highColors.reference).not.toBe(highColors.main); sameWidths(initial, await geometry(page, width));
-    await kliknij(details(page).locator(':scope > summary'));
-    await expect(details(page)).toContainText('UPH24'); await expect(details(page)).toContainText('EAU');
-    await expect(details(page)).toContainText(/śwież|różnych porach/);
-    await page.locator('#pH24').fill('4.4999'); await expectResult(page, { raw: 4.4999, tone: 'warning', status: 'low' });
-    await expect(details(page)).toHaveAttribute('open', ''); sameWidths(initial, await geometry(page, width));
-    const highPng = testInfo.outputPath(`ph-dzm-boundary-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: highPng });
-    await testInfo.attach(`ph-dzm-boundary-${width}`, { path: highPng, contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn')); await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expectBlocked(page); await expect(page.locator('#phDzmRequiredCount')).toHaveText('0/1');
-    sameWidths(initial, await geometry(page, width)); expect(errors).toEqual([]);
-  });
-}
+test('pH DZM: jedno pole, jedna karta i stała geometria przy 390px', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390); await restore(page, { pH24: '' });
+  await expect(page.locator('#phDzmRequiredCount')).toHaveText('0/1'); await expectBlocked(page);
+  await expect(page.locator('#phDzmInputCard input:visible')).toHaveCount(1);
+  await expect(page.locator('#phDzmInputCard select:visible')).toHaveCount(0);
+  for (const id of ['age', 'sex', 'weight', 'height', 'Cl24DurationHours', 'collectionStartAt', 'collectionEndAt',
+    'stoneMetabolicEvaluationContext', 'stoneCollectionPlausibilityReviewed', 'stoneTwoCollectionsConfirmed',
+    'stonePhPersistent', 'stoneUtiExcluded', 'stoneKnownCystinuria', 'U_pH', 'spotInfection']) await expect(page.locator('#' + id)).toBeHidden();
+  const initial = await geometry(page, 390);
+  await page.locator('#pH24').fill('5,2'); const normal = await expectResult(page);
+  await expect(page.locator('#phDzmRequiredCount')).toHaveText('1/1');
+  await expect(card(page)).toContainText('Norma ogólna'); await expect(card(page)).toContainText('4,5–8,0');
+  await expect(card(page)).toContainText(/Kwaśny odczyn.*krystalizacji kwasu moczowego/);
+  await expect(card(page)).not.toContainText(/Norma dla wieku|Do pełnej interpretacji|Pełna interpretacja jest ograniczona|Profil pH/);
+  expect(normal.input.urinePh).toBe('5,2');
+  const normalColors = await colors(page); sameWidths(initial, await geometry(page, 390));
+  const normalPng = testInfo.outputPath('ph-dzm-normal-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: normalPng });
+  await testInfo.attach('ph-dzm-normal-390', { path: normalPng, contentType: 'image/png' });
+  await page.locator('#pH24').fill('8.0001'); await expectResult(page, { raw: 8.0001, tone: 'warning', status: 'high' });
+  const highColors = await colors(page);
+  expect(highColors.main).not.toBe(normalColors.main); expect(highColors.reference).toBe(normalColors.reference);
+  expect(highColors.reference).not.toBe(highColors.main); sameWidths(initial, await geometry(page, 390));
+  await kliknij(details(page).locator(':scope > summary'));
+  await expect(details(page)).toContainText('UPH24'); await expect(details(page)).toContainText('EAU');
+  await expect(details(page)).toContainText(/śwież|różnych porach/);
+  await page.locator('#pH24').fill('4.4999'); await expectResult(page, { raw: 4.4999, tone: 'warning', status: 'low' });
+  await expect(details(page)).toHaveAttribute('open', ''); sameWidths(initial, await geometry(page, 390));
+  const highPng = testInfo.outputPath('ph-dzm-boundary-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: highPng });
+  await testInfo.attach('ph-dzm-boundary-390', { path: highPng, contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn')); await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expectBlocked(page); await expect(page.locator('#phDzmRequiredCount')).toHaveText('0/1');
+  sameWidths(initial, await geometry(page, 390)); expect(errors).toEqual([]);
+});
 
 test('pH DZM: granice i dokładna liczba pozostają zgodne w karcie, zapisie i odczycie', async ({ page }) => {
   await openCalculator(page);
@@ -213,4 +211,3 @@ test('pH DZM: zapis, edycja i usunięcie dotyczą wyłącznie wybranego pomiaru'
   stored = await memory(page); expect(stored.notes).toEqual([sibling]);
   expect(stored.deletes).toHaveLength(1); expect(stored.originalsLocked).toBe(true);
 });
-

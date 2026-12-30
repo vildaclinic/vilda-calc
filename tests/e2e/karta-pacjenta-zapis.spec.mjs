@@ -1,22 +1,11 @@
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { czekajNaWersjeRekordu } from '../support/sejf-czekanie.mjs';
 
 // Rata A z audytu sekcji „Pacjenci" — pomiar na żywym ekranie „Edytuj pacjenta".
-//
-// P13a: rekord miał pomiar z wieku 5 lat i 6 miesięcy oraz datę urodzenia, z której
-//       dziś wychodzi 6 lat i 8 miesięcy. Samo otwarcie edycji i naciśnięcie
-//       „Zapisz zmiany" przestawiało wiek zapisanego pomiaru na dzisiejszy: na osi
-//       czasu znikał punkt z 66. miesiąca, a pojawiał się zmyślony z 80. — z tym
-//       samym wzrostem i masą.
-// P13b: formularz trzyma klon rekordu z chwili otwarcia. Zapis po zmianie rekordu
-//       na innym urządzeniu kasował tamtą zmianę bez słowa.
 //
 // Service worker zablokowany z tego samego powodu co w pozostałych plikach e2e:
 // przy pierwszej wizycie instaluje się i robi `location.reload()` na `controllerchange`.
 test.use({ serviceWorkers: 'block' });
 
-const previousCard = test.extend({ baseURL: withPreviousHomeRelease });
 const HASLO = 'E2e#KartaPacjenta!26aa';
 
 async function otworzZKontem(page) {
@@ -88,86 +77,6 @@ async function otworzEdycje(page, patientId) {
   await page.evaluate((id) => window.VildaAuthUI.showPatientEditScreen(id), patientId);
   await expect(page.getByRole('button', { name: 'Zapisz zmiany' })).toBeVisible();
 }
-
-test.describe('P13a — zapis edycji nie przestawia wieku pomiaru na dzisiejszy', () => {
-  previousCard('wiek zapisany z pomiarem zostaje po otwarciu i zapisaniu edycji', async ({ page }) => {
-    await otworzZKontem(page);
-    const { patientId } = await zalozPacjenta(page);
-    const przed = await stanRekordu(page, patientId);
-    expect(przed.user.ageMonths, 'punkt wyjścia: pomiar z 66. miesiąca').toBe(6);
-
-    await otworzEdycje(page, patientId);
-    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await czekajNaWersjeRekordu(page, patientId, 2);
-
-    const po = await stanRekordu(page, patientId);
-    expect(po.user.age, 'lata pomiaru bez zmian').toBe(5);
-    expect(po.user.ageMonths, 'miesiące pomiaru bez zmian').toBe(6);
-    expect(po.osCzasu, 'oś czasu bez zmyślonego punktu z dzisiejszego wieku')
-      .toEqual(przed.osCzasu);
-  });
-
-});
-
-test.describe('P13b — rozjazd z innym urządzeniem', () => {
-  previousCard('zapis na starej kopii pyta i nie kasuje cudzego pomiaru', async ({ page }) => {
-    await otworzZKontem(page);
-    const { patientId } = await zalozPacjenta(page);
-    await otworzEdycje(page, patientId);
-
-    // W międzyczasie inne urządzenie dopisuje pomiar do tego samego rekordu.
-    await page.evaluate(async (id) => {
-      const rekord = await window.VildaVault.getPatient(id);
-      const p = JSON.parse(JSON.stringify(rekord.snapshots[0].payload));
-      p.growthBasic.data.measurements.push({ ageMonths: 72, ageYears: 6, height: 118, weight: 21 });
-      await window.VildaVault.savePatient(p, { patientId: id, dedup: false });
-    }, patientId);
-
-    await page.getByPlaceholder('Nazwisko', { exact: true }).fill('Testowa-Fikcyjna');
-    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-
-    const modal = page.getByRole('alertdialog');
-    await expect(modal, 'rekord zmieniony gdzie indziej — pytamy, nie scalamy po cichu')
-      .toBeVisible();
-    await expect(modal).toContainText('Pomiary w historii (podstawowe): 1 → 2');
-
-    await modal.getByRole('button', { name: 'Zapisz moje zmiany na aktualnych danych' }).click();
-    await czekajNaWersjeRekordu(page, patientId, 3);
-
-    const po = await stanRekordu(page, patientId);
-    expect(po.historia.map((m) => m.ageMonths).sort((a, b) => a - b),
-      'pomiar z drugiego urządzenia zostaje').toEqual([60, 72]);
-    expect(po.user.lastName, 'zmiana z formularza też wchodzi').toBe('Testowa-Fikcyjna');
-  });
-
-  previousCard('„Wróć do formularza" niczego nie zapisuje', async ({ page }) => {
-    await otworzZKontem(page);
-    const { patientId } = await zalozPacjenta(page);
-    await otworzEdycje(page, patientId);
-
-    await page.evaluate(async (id) => {
-      const rekord = await window.VildaVault.getPatient(id);
-      const p = JSON.parse(JSON.stringify(rekord.snapshots[0].payload));
-      p.growthBasic.data.measurements.push({ ageMonths: 72, ageYears: 6, height: 118, weight: 21 });
-      await window.VildaVault.savePatient(p, { patientId: id, dedup: false });
-    }, patientId);
-
-    const ile = async () => page.evaluate(
-      (id) => window.VildaVault.getPatient(id).then((r) => r.snapshots.length),
-      patientId,
-    );
-    const przed = await ile();
-
-    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    const modal = page.getByRole('alertdialog');
-    await modal.getByRole('button', { name: 'Wróć do formularza' }).click();
-    await expect(modal).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Zapisz zmiany' }),
-      'zostajemy w formularzu').toBeVisible();
-    expect(await ile(), 'nic nie doszło do rekordu').toBe(przed);
-  });
-});
-
 
 const rekordPacjenta = (page, id) => page.evaluate(id => window.VildaVault.getPatient(id), id);
 

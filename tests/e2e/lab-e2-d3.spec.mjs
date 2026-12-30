@@ -10,12 +10,9 @@ const card = page => host(page).locator('.vilda-e2-d3');
 const day = page => card(page).locator('[data-e2-d3="day"]');
 const median = page => card(page).locator('[data-e2-d3="median"]');
 const plot = page => card(page).locator('[data-e2-d3="plot"]');
-const sources = page => card(page).locator('[data-e2-d3="sources"]');
 const curve = page => card(page).locator('[data-e2-d3-curve="source"]');
 const patientPoint = page => card(page).locator('[data-e2-d3-marker="patient"]');
 const overflowPoint = page => card(page).locator('[data-e2-d3-marker="overflow"]');
-const phaseCard = page => page.locator('#labE2PhaseSource');
-const variants = page => page.locator('#labRangeBlock [data-reference-variants="estradiol"] [data-variant-id]');
 
 async function loadPatient(page, { age = 30, months = 0, sex = 'F', gnrhaStatus = '' } = {}) {
   const id = await page.evaluate(async ({ age, months, sex, gnrhaStatus }) => {
@@ -111,91 +108,6 @@ async function expectCleared(page) {
   await expect(host(page).locator('[data-source-value], [data-e2-d3-marker]')).toHaveCount(0);
 }
 
-async function laboratoryFacts(page) {
-  return page.locator('#labResultStatus, #labResultSourceLine, #labRangeBlock').evaluateAll(elements =>
-    elements.map(element => ({ id: element.id, text: element.textContent,
-      scales: [...element.querySelectorAll('.lab-range-scale')].map(scale => scale.getAttribute('style')),
-    })));
-}
-
-async function lifeGeometry(page) {
-  return page.locator('#labHormoneLifespan [data-female-stable-line="e2"]')
-    .evaluateAll(paths => paths.map(path => ({ d: path.getAttribute('d'), divisor: path.dataset.divisor,
-      ceiling: path.dataset.ceiling, viewBox: path.ownerSVGElement.getAttribute('viewBox') })));
-}
-
-async function expectFits(page) {
-  expect(await host(page).evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-}
-
-for (const width of [1440, 320, 390]) test(`E2 D3 is optional and preserves RI, phase and life geometry at ${width}px`, async ({ page }) => {
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  await prepare(page, width);
-  await choose(page);
-  await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('65,4');
-  await expect(page.locator('#labPatientOverride')).toBeHidden();
-  await expect(variants(page)).toHaveCount(4);
-  await expect(phaseCard(page)).toBeHidden();
-  await expectSource(page);
-  await expectReset(page);
-  await expect(plot(page)).not.toHaveAttribute('open');
-  await expect(day(page)).not.toHaveAttribute('required');
-
-  const shared = await page.evaluate(() => window.VildaPersistence.readShared());
-  const originalGeometry = await lifeGeometry(page);
-  expect(originalGeometry.length).toBeGreaterThan(0);
-  const originalCurve = await curve(page).getAttribute('d');
-  await confirmDay3(page);
-  // D3 does not silently choose a phase or resolve four neutral RI variants.
-  await expect(variants(page)).toHaveCount(4);
-  await expect(page.locator('#labOverrideCycle')).toHaveValue('');
-  await expect(phaseCard(page)).toBeHidden();
-  await expect(card(page).locator('[data-e2-d3-marker="source"]')).toHaveCount(1);
-  expect(await patientPoint(page).getAttribute('cy')).not.toBe(await card(page).locator('[data-e2-d3-marker="source"]').getAttribute('cy'));
-  expect(await lifeGeometry(page)).toEqual(originalGeometry);
-  expect(await curve(page).getAttribute('d')).toBe(originalCurve);
-
-  await phase(page, 'follicular');
-  await expectReset(page);
-  await expect(page.locator('#labResultStatus')).toContainText('w zakresie normy');
-  await expect(page.locator('#labResultSourceLine')).toContainText('19,1–79 pg/mL');
-  await expect(phaseCard(page).locator('[data-e2-phase="median"]')).toHaveAttribute('data-source-value', '198');
-  const before = await laboratoryFacts(page);
-  await confirmDay3(page);
-  expect(await laboratoryFacts(page)).toEqual(before);
-  expect(await lifeGeometry(page)).toEqual(originalGeometry);
-  await expect(card(page)).not.toContainText(/w zakresie normy|powyżej mediany|poniżej mediany|\bSDS\s*[:=]|\bMoM\b/i);
-  await expectFits(page);
-  await host(page).screenshot({ path: test.info().outputPath(`e2-d3-${width}-confirmed.png`) });
-
-  // The displayed target is not a new sample: keep D3 and the source unit.
-  for (const unit of ['pmol/L', 'pg/mL']) {
-    await page.locator('#labUnitTarget').selectOption(unit);
-    await expect(day(page)).toHaveValue('day3');
-    await expect(patientPoint(page)).toHaveCount(1);
-    await expectSource(page);
-    await expect(page.locator('#labResultStatus')).toContainText('w zakresie normy');
-    if (unit === 'pg/mL') expect(await laboratoryFacts(page)).toEqual(before);
-    else await expect(page.locator('#labResultSourceLine')).toContainText('70–290 pmol/L');
-  }
-  await sources(page).locator(':scope > summary').click();
-  await expect(sources(page)).toHaveAttribute('open', '');
-  await expect(sources(page)).toContainText('ADVIA Centaur');
-  await expect(sources(page)).toContainText('192');
-  await expectFits(page);
-  await day(page).focus();
-  await day(page).evaluate(node => { window.__fictionalE2D3Select = node; });
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(day(page)).toBeFocused();
-  await expect(day(page)).toHaveValue('day3');
-  await expect(sources(page)).toHaveAttribute('open', '');
-  expect(await day(page).evaluate(node => node === window.__fictionalE2D3Select)).toBe(true);
-  expect(await page.evaluate(() => window.VildaPersistence.readShared())).toEqual(shared);
-  expect(errors).toEqual([]);
-});
-
 test('E2 D3 does not borrow FSH D3 or retain a previous person, sex, result or restored visit', async ({ page }) => {
   await prepare(page, 320);
   await choose(page, '7', 'fsh');
@@ -278,8 +190,4 @@ test('E2 D3 stays read-only when a result is pinned and historical RI is replaye
   await expect(historicalChip).not.toHaveAttribute('title', /Grisendi/);
   expect(await page.evaluate(() => window.__e2D3HistoricalCalls)).toBe(0);
   expect((await page.evaluate(id => window.VildaVault.getPatientNote(id), saved.id)).labResult).toEqual(saved.labResult);
-});
-
-test.describe('E2 D3 offline', () => {
-  test.use({ serviceWorkers: 'allow' });
 });

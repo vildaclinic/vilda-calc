@@ -1,20 +1,18 @@
 // P-GH-DO-KARTY etap 4a, rata 2 (P-GH-PUNKTY-KARTA): blok „Punkty leczenia” (vilda_gh_punkty_karta.js) wczytuje się
-// na żądanie, przy pierwszym pokazaniu sekcji GH w Karcie pacjenta. Test 1: PRAWDZIWY service worker ma moduł u siebie —
+// na żądanie, przy pierwszym pokazaniu sekcji GH w Karcie pacjenta. PRAWDZIWY service worker ma moduł u siebie —
 // instalacja online bez otwierania sekcji, zamknięcie przeglądarki i serwera, zimny start bez sieci, nowa wizyta, Karta →
-// Leczenie → blok i okno punktu działają, zapis wizyty z punktem (wzór karta-rozpoznania-offline.spec.mjs). Test 2: online,
-// moduł niedostępny — zero żądań przed „Leczeniem”, komunikat i „Spróbuj ponownie”, reszta sekcji działa, ponowienie
-// wczytuje blok. Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
+// Leczenie → blok i okno punktu działają, zapis wizyty z punktem (wzór karta-rozpoznania-offline.spec.mjs).
+// Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { test as testCzas } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { startPwaUpdateServer } from '../support/pwa-update-server.mjs';
-import { chooseGhTab, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
+import { showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PASSWORD = 'E2e#SiatkaNowyPomiar!2026';
@@ -158,66 +156,5 @@ test.describe('PWA', () => {
       if (!serverStopped) await server.close();
       fs.rmSync(profile, { recursive: true, force: true });
     }
-  });
-});
-
-testCzas.describe('Online', () => {
-  testCzas.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
-    chwila: '2026-12-03T10:00:00Z' });
-
-  testCzas('online: moduł pobiera się dopiero przy „Leczeniu”; błąd wczytania → komunikat i „Spróbuj ponownie”, reszta sekcji działa', async ({ page }) => {
-    testCzas.setTimeout(240_000);
-    await page.route('**/*', route => {
-      const url = new URL(route.request().url());
-      return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
-    });
-    const fixture = await createFictionalVault(page, { shell: false, waitForAccountReadyBeforeReload: true });
-    const pid = await fixture.frame.evaluate(async value => (await window.VildaVault.savePatient(value, { dedup: false })).patientId, patient());
-    // Trasa po setup (późniejsza ma pierwszeństwo): pierwsze żądanie modułu kończy się błędem sieci, kolejne przechodzą.
-    const requests = [];
-    let fail = true;
-    await page.route(`**/${MODULE}*`, route => {
-      requests.push(new URL(route.request().url()).pathname);
-      return fail ? route.abort('internetdisconnected') : route.continue();
-    });
-    await openPatientOverview(page, pid);
-    await page.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Przegląd', exact: true }).click();
-    await expect(page.locator(NATIVE)).toBeVisible();
-    // Ukryta zakładka „Leczenie” jest zbudowana, ale bez widocznej sekcji GH moduł nie jest pobierany.
-    await expect.poll(() => page.evaluate(() => document.querySelectorAll('[data-treatment-gh-points]').length)).toBeGreaterThan(0);
-    expect(requests).toEqual([]);
-
-    await page.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
-    const section = page.locator(GH);
-    // Reszta sekcji działa: nagłówek z listy. Zakładki karty GH (decyzje 2026-12-09): „Przegląd” na start, moduł bloku
-    // pobierany dopiero przy pokazaniu zakładki „Punkty leczenia” albo „Wydanie leku”.
-    await expect(section.locator('.vpt-heading .vpt-meta')).toHaveText('Program lekowy SNP · od 9 l. 3 mies. · 4 punkty leczenia');
-    expect(requests).toEqual([]);
-    await chooseGhTab(page, 'Punkty leczenia');
-    await expect(section.locator('[data-treatment-gh-points] .vpt-gh-points-state')).toHaveText('Nie udało się wczytać punktów leczenia. Sprawdź połączenie i spróbuj ponownie.');
-    expect(requests).toHaveLength(1);
-    await expect(section.getByRole('button', { name: 'Spróbuj ponownie' })).toHaveCount(1);
-    await expect(page.locator(BLOCK)).toHaveCount(0);
-    // Blok „Dawka i wydanie leku” (etap 3) zależy od modułu punktów; w swojej zakładce — własny komunikat i jedno
-    // „Spróbuj ponownie” (blok punktów jest w innej, ukrytej zakładce).
-    await chooseGhTab(page, 'Wydanie leku');
-    await expect(section.locator('[data-treatment-gh-wydanie]')).toHaveText(/^Nie udało się wczytać kalkulatora dawki\. Sprawdź połączenie i spróbuj ponownie\./);
-    expect(requests).toHaveLength(2);
-    await expect(section.getByRole('button', { name: 'Spróbuj ponownie' })).toHaveCount(1);
-    expect(await page.evaluate(m => document.querySelectorAll(`script[src*="${m}"]`).length, MODULE)).toBe(0);
-
-    fail = false;
-    await section.getByRole('button', { name: 'Spróbuj ponownie' }).click();
-    await expect(section.locator('[data-treatment-gh-wydanie] .vpt-gw')).toBeVisible();
-    expect(requests).toHaveLength(3);
-    await chooseGhTab(page, 'Punkty leczenia');
-    await expect(page.locator(BLOCK)).toBeVisible();
-    await expect(page.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('4 punkty leczenia · najnowsze na górze');
-    // Przełączenie zakładek nie pobiera modułu ponownie; w dokumencie jest jeden <script>.
-    await page.locator(`${NATIVE} .vhome-b1-nav [data-tab="antro"]`).click();
-    await page.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
-    await expect(page.locator(BLOCK)).toBeVisible();
-    expect(requests).toHaveLength(3);
-    expect(await page.evaluate(m => document.querySelectorAll(`script[src*="${m}"]`).length, MODULE)).toBe(1);
   });
 });

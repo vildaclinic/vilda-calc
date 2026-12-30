@@ -7,4 +7,3 @@ test.setTimeout(180000);
 test('care-plan model: reading legacy parallel steps and reloading preserves encrypted records and saved patient state', async ({ page }) => {
   await legacyModelReadScenario(page);
 });
-

@@ -10,7 +10,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // - nowy kod — prawdziwy moduł i prawdziwe funkcje karty, które go wołają (_tzSaveVisit, _tzFmtNaPodanie, wycięte
 //   parserem z bieżącego gh_igf_therapy.js), z prawdziwym VildaGhDawka i atrapą zapisu.
 // Losowe, powtarzalne przypadki (także wartości spoza normalnego zakresu: brak, NaN, tekst, zero, ujemne) i przypadki
-// wybrane ręcznie. Okno i cały wpis z prawdziwego DocPro sprawdza tests/e2e/gh-notatka-terminarza.spec.mjs.
+// wybrane ręcznie.
 // Jedna zamierzona różnica (P-GH-KONTROLA-DOWIAZANIE, decyzja właściciela 2026-12-09, pytanie 13, makieta P1–P3):
 // punktZgodnyZKarta = dawna zgodność ORAZ ta sama masa (0,1 kg) i dawka w mg/d (0,01 mg) — reguła zgodnaMasaIDawka niżej,
 // zapisana w teście wprost z decyzji, nie skopiowana z modułu.

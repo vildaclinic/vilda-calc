@@ -346,9 +346,3 @@ test('DIET-STAB-FINAL-HEIGHT: prognoza ostateczna steruje dostępnością stabil
   expect(result.mphOnly.possible).toBe(false);
   expect(result.mphOnly.disabled).toBe(true);
 });
-
-// ── Język zaleceń energetycznych (2026-08-12; P-DIETA-REJESTR rata G 2026-09-21: tryb „Dla pacjenta"
-//    usunięty, zostaje standardowy, neutralny zapis kliniczny) ──
-
-// ── Ruch jako akcelerator + spójność wzrost/redukcja (2026-08-12, decyzje właściciela) ──
-

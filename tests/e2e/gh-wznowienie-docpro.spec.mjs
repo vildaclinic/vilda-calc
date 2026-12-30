@@ -2,20 +2,11 @@ import { expect, test } from '../support/test-czas.mjs';
 import { K8, KONTYNUACJA_PO_Z, W7, Z9, zaloguj } from '../support/gh-wznowienie.mjs';
 import { otworzPomiaryWzrostu, przyciskPunktuGh, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 
-// P-GH-WZNOWIENIE, część 2 (decyzje właściciela 2026-11-20, W2; docs/clinical/ALGORITHMS.md) — komputer. Wpis
-// wznowienia leczenia GH na PRAWDZIWYM DocPro: Włączenie po Zakończeniu przyciskiem karty i formularzem wstecznym,
-// odmowa Kontynuacji po Zakończeniu bez nowego Włączenia, tabela z wierszem „Kurs 2 — …”, metryki i B.64 z kursu 2;
-// lista z monitora w Karcie pacjenta („kurs 2 z 2”); wiersz na Start po Zakończeniu prowadzi do Włączenia (5a: przez okno
-// „Dodaj punkt wsteczny” Karty pacjenta zamiast panelu wiersza).
+// P-GH-WZNOWIENIE, część 2 (decyzje właściciela 2026-11-20, W2; docs/clinical/ALGORITHMS.md) — komputer. Wiersz
+// na Start po Zakończeniu prowadzi do Włączenia (5a: przez okno „Dodaj punkt wsteczny” Karty pacjenta zamiast panelu
+// wiersza).
 // Listę startową zasiewamy w pamięci modułu, jak inne testy GH. Dane wyłącznie FIKCYJNE; własne konto sejfu.
 test.use({ serviceWorkers: 'block' });
-
-// 5a (E5 3–4): GH w DocPro jest tylko do odczytu. GW-E1 i GW-E2 sprawdzają zapis, odmowy i edycję punktów w monitorze
-// DocPro (droga cofnięcia 5a do etapu 5b, tests/support/gh-docpro-tryb.mjs), więc działają w trybie edycji DocPro.
-test.describe('GW-E1–E2 w trybie edycji DocPro: wznowienie i odmowy w monitorze GH', () => {
-  test.use({ ghDocProTrybEdycji: true });
-
-});
 
 // 5a (E5 8, 5A 5–6): panel wiersza („＋ Zapisz jako punkt leczenia GH”) jest zawsze nieaktywny i się nie otwiera — punkt
 // z pomiaru wiersza dodaje się w Karcie pacjenta: „Dodaj punkt GH w Karcie pacjenta” otwiera Kartę na „Punktach leczenia”

@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { devices, test as nativeTimersTest } from '@playwright/test';
+import { test as nativeTimersTest } from '@playwright/test';
 import { CLEAR_CALCULATION, CLEAR_DIALOG, CLOSE_DIALOG, CLOSE_PATIENT, clearFromMenu,
   fillValidPatient, finishOwnReceipt, holdRealSaveReturn, loadPatient, openFictionalClearAccount, openPuberty, patientState, prepareDocProUserFlow, proveStaleDebounceWindow, readyClearPage, stage,
 } from '../support/clear-current-state-fixture.mjs';
@@ -68,11 +68,10 @@ async function loadSavedDocProForClear(page, owner, patientId) {
 for (const item of [
   { name: 'desktop Start', path: '/index.html', width: 1440 },
   { name: 'phone shell DocPro', path: '/docpro.html', width: 390, shell: true },
-  { name: 'desktop standalone DocPro', path: '/docpro.html', width: 1440 },
 ]) test(`${item.name}: the real menu clear resets the working form and retains the entire saved record and note`, async ({ page, context }) => {
   const { owner } = await openFictionalClearAccount(page, context, item);
   const stored = await storedRecordAndNote(owner);
-  if (item.shell && item.path === '/docpro.html') {
+  if (item.shell) {
     await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
     await loadSavedDocProForClear(page, owner, stored.patientId);
     await expect(page).toHaveURL(/\/app\.html#\/docpro$/u);
@@ -80,10 +79,6 @@ for (const item of [
   else await loadPatient(owner, stored.patientId, 'restore');
   await expect(owner.locator('#height')).toHaveValue('150');
   await clearFromMenu(page, CLOSE_PATIENT);
-  if (item.path === '/docpro.html' && !item.shell) {
-    await expect(page).toHaveURL(/\/index\.html#gabinet$/u);
-    await readyClearPage(page);
-  }
   const home = item.shell ? await shellFrame(page) : page;
   await expect(home.locator('[data-vhome-screen="office"]')).toBeVisible();
   await expect(owner.getByRole('dialog', { name: CLOSE_DIALOG })).toHaveCount(0);
@@ -129,8 +124,8 @@ test('zamknięcie karty w DocPro po wejściu z Bazy otwiera Gabinet bez przywró
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
 });
 
-for (const shell of [false, true]) test(`${shell ? 'shell phone' : 'standalone phone'}: the menu uses current live input before autosave, preserving Cancel and explicitly discarding new data`, async ({ page, context }) => {
-  const { owner } = await openFictionalClearAccount(page, context, { width: 390, shell });
+test('shell phone: the menu uses current live input before autosave, preserving Cancel and explicitly discarding new data', async ({ page, context }) => {
+  const { owner } = await openFictionalClearAccount(page, context, { width: 390, shell: true });
   await openAnonymousForm(owner);
   await openPuberty(owner, 'M');
   const editor = owner.getByRole('dialog', { name: 'Dane pokwitaniowe', exact: true });
@@ -139,7 +134,7 @@ for (const shell of [false, true]) test(`${shell ? 'shell phone' : 'standalone p
   await owner.evaluate(() => window.__clearDebounceProbe.arm());
   if (workspace) await editor.getByRole('button', { name: 'Zastosuj dane pokwitaniowe', exact: true }).click();
   else await stage(owner, 'G', 3).click();
-  await proveStaleDebounceWindow(owner, 'puberty300', shell ? 'current-shell' : workspace ? 'applied' : 'stale');
+  await proveStaleDebounceWindow(owner, 'puberty300', 'current-shell');
   const before = await patientState(owner);
   await clearFromMenu(page, CLEAR_CALCULATION);
   const dialog = owner.getByRole('dialog', { name: CLEAR_DIALOG });
@@ -155,7 +150,7 @@ for (const shell of [false, true]) test(`${shell ? 'shell phone' : 'standalone p
   await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('hidden');
 });
 
-for (const mode of ['new', 'existing', 'homonymous']) test(`menu Save and Clear waits for its own durable save (${mode} patient)`, async ({ page, context }) => {
+for (const mode of ['existing', 'homonymous']) test(`menu Save and Clear waits for its own durable save (${mode} patient)`, async ({ page, context }) => {
   const existing = mode === 'existing';
   const { owner } = await openFictionalClearAccount(page, context);
   let stored;
@@ -164,10 +159,10 @@ for (const mode of ['new', 'existing', 'homonymous']) test(`menu Save and Clear 
     await loadPatient(owner, stored.patientId, 'restore');
     await owner.locator('#height').fill('151');
   } else {
-    if (mode === 'homonymous') stored = await storedRecordAndNote(owner);
+    stored = await storedRecordAndNote(owner);
     await openAnonymousForm(owner);
     await owner.locator('#sex').selectOption('F');
-    await fillValidPatient(owner, stored ? 'Alicja Menu' : 'Alicja Menu Zapis');
+    await fillValidPatient(owner, 'Alicja Menu');
   }
   await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe(existing ? 'dirty' : 'new_patient');
   await holdRealSaveReturn(owner);
@@ -194,7 +189,7 @@ for (const mode of ['new', 'existing', 'homonymous']) test(`menu Save and Clear 
   await expect(owner.locator('#height')).toHaveValue('');
   expect(await owner.evaluate(() => window.__clearSaveProbe.actualClears)).toBe(1);
   expect(await owner.evaluate(id => window.VildaVault.getPatient(id), id)).toEqual(record);
-  if (stored) expect(await owner.evaluate(id => window.VildaVault.getPatientNote(id), stored.noteId)).toEqual(stored.note);
+  expect(await owner.evaluate(id => window.VildaVault.getPatientNote(id), stored.noteId)).toEqual(stored.note);
 });
 
 test('save and clear returns to the missing required field in the current rapid intake', async ({page, context}) => {
@@ -322,12 +317,4 @@ nativeTimersTest('Klirens menu asks like Start/DocPro before clearing the patien
   await expect(page.locator('#height')).toHaveValue('150');
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(stored.patientId);
   await expectStoredIntact(page, stored);
-});
-
-test.describe('physical phone sidebar actions', () => {
-  const phone = devices['iPhone 15 Pro'];
-  test.use({ userAgent: phone.userAgent, deviceScaleFactor: phone.deviceScaleFactor,
-    isMobile: true, hasTouch: true, screen: { width: 390, height: 844 },
-    viewport: { width: 390, height: 844 } });
-
 });

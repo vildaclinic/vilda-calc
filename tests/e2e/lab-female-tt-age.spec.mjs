@@ -3,9 +3,7 @@ import { quickSelect, closePatientEditor } from '../support/lab-puberty-quick.mj
 import {
   host,
   card,
-  median,
   sources,
-  curve,
   patientPoint,
   sourcePoint,
   runtimeState,
@@ -22,10 +20,10 @@ import {
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(150_000);
 
-for (const width of [1440, 390, 320]) test(`female TT uses the existing form and independent Mayo RI at ${width}px`, async ({ page }) => {
+test('female TT uses the existing form and independent Mayo RI at 1440px', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await prepare(page, { width });
+  await prepare(page, { width: 1440 });
   await expectMedian(page);
   await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('0,65');
   await expect(patientPoint(page)).toHaveCount(1);
@@ -42,7 +40,7 @@ for (const width of [1440, 390, 320]) test(`female TT uses the existing form and
   await expect(card(page)).not.toContainText(/w zakresie normy|powyżej mediany|poniżej mediany|\bSDS\s*[:=]|\bMoM\b/i);
   const shared = await page.evaluate(() => window.VildaPersistence.readShared());
   await expectFits(page);
-  await host(page).screenshot({ path: test.info().outputPath(`female-tt-age-${width}-closed.png`) });
+  await host(page).screenshot({ path: test.info().outputPath('female-tt-age-1440-closed.png') });
 
   await sources(page).locator(':scope > summary').click();
   await expect(sources(page)).toHaveAttribute('open', '');

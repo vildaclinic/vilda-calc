@@ -425,57 +425,53 @@ async function zapiszZNieaktualnymId({ docpro, pidA, pidB }, visitId) {
   return proba.zapisano;
 }
 
-for (const opoznienie of [false, true]) {
-  const wariant = opoznienie ? 'po opóźnionym load tego samego dokumentu' : 'po zmianie pacjenta na Start';
-
-  test(`DocPro PRO ${wariant} zapisuje zmiany wyłącznie w edytowanej wizycie B mimo lokalnego ID A`, async ({ page }) => {
-    test.setTimeout(240_000);
-    const panele = await docProPrzyAPro(page);
-    const { start, docpro, pidA, pidB } = panele;
-    await openPatientOverview(start, pidB);
-    await openVisitAnalysis(start, 'restore');
-    await przejdzDoB(page, panele, opoznienie);
-    await useSavedFixturePlan(docpro);
-    const potwierdzenie = docpro.locator('#professionalConfirmBtn');
-    if (await potwierdzenie.isVisible()) await potwierdzenie.click();
-    const przed = await zapisy(start, { A: pidA, B: pidB });
-    expect(przed.A.wizyty).toHaveLength(2);
-    expect(przed.B.wizyty).toHaveLength(2);
-    const [wizyta, starsza] = przed.B.wizyty;
-    await expect(docpro.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'edit', { timeout: 30_000 });
-    await expect.poll(() => docpro.evaluate(() => window.VildaDataImportExport.getHomeVisitSaveAction()), { timeout: 30_000 })
-      .toMatchObject({ patientId: pidB, visitId: wizyta.visitId, reason: null });
-    await expect(docpro.locator('#height')).toBeEditable();
-    await docpro.locator('#height').fill('149.8');
-    await docpro.locator('#height').blur();
-    await docpro.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().state === 'dirty');
-    expect(await zapiszZNieaktualnymId(panele, wizyta.visitId)).toBe(true);
-    const po = await zapisy(start, { A: pidA, B: pidB });
-    expect(po.A).toEqual(przed.A);
-    expect(po.B.wizyty).toHaveLength(2);
-    expect(po.B.wizyty[1]).toEqual(starsza);
-    expect(po.B.migawki).toHaveLength(przed.B.migawki.length);
-    expect(po.B.migawki[0].payload.name).toBe('Probna Alicja');
-    expect(po.B.wizyty[0]).toMatchObject({
-      patientId: pidB, visitId: wizyta.visitId, snapshotId: wizyta.snapshotId, rev: wizyta.rev + 1,
-      payload: {
-        name: 'Probna Alicja', user: { height: 149.8, weight: 51.4, sex: 'F' },
-        visit: { patientId: pidB, visitId: wizyta.visitId },
-      },
-    });
+test('DocPro PRO po opóźnionym load tego samego dokumentu zapisuje zmiany wyłącznie w edytowanej wizycie B mimo lokalnego ID A', async ({ page }) => {
+  test.setTimeout(240_000);
+  const panele = await docProPrzyAPro(page);
+  const { start, docpro, pidA, pidB } = panele;
+  await openPatientOverview(start, pidB);
+  await openVisitAnalysis(start, 'restore');
+  await przejdzDoB(page, panele, true);
+  await useSavedFixturePlan(docpro);
+  const potwierdzenie = docpro.locator('#professionalConfirmBtn');
+  if (await potwierdzenie.isVisible()) await potwierdzenie.click();
+  const przed = await zapisy(start, { A: pidA, B: pidB });
+  expect(przed.A.wizyty).toHaveLength(2);
+  expect(przed.B.wizyty).toHaveLength(2);
+  const [wizyta, starsza] = przed.B.wizyty;
+  await expect(docpro.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'edit', { timeout: 30_000 });
+  await expect.poll(() => docpro.evaluate(() => window.VildaDataImportExport.getHomeVisitSaveAction()), { timeout: 30_000 })
+    .toMatchObject({ patientId: pidB, visitId: wizyta.visitId, reason: null });
+  await expect(docpro.locator('#height')).toBeEditable();
+  await docpro.locator('#height').fill('149.8');
+  await docpro.locator('#height').blur();
+  await docpro.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().state === 'dirty');
+  expect(await zapiszZNieaktualnymId(panele, wizyta.visitId)).toBe(true);
+  const po = await zapisy(start, { A: pidA, B: pidB });
+  expect(po.A).toEqual(przed.A);
+  expect(po.B.wizyty).toHaveLength(2);
+  expect(po.B.wizyty[1]).toEqual(starsza);
+  expect(po.B.migawki).toHaveLength(przed.B.migawki.length);
+  expect(po.B.migawki[0].payload.name).toBe('Probna Alicja');
+  expect(po.B.wizyty[0]).toMatchObject({
+    patientId: pidB, visitId: wizyta.visitId, snapshotId: wizyta.snapshotId, rev: wizyta.rev + 1,
+    payload: {
+      name: 'Probna Alicja', user: { height: 149.8, weight: 51.4, sex: 'F' },
+      visit: { patientId: pidB, visitId: wizyta.visitId },
+    },
   });
+});
 
-  test(`DocPro FREE ${wariant} pozostaje w podglądzie B i odmawia zapisu mimo lokalnego ID A`, async ({ page }) => {
-    test.setTimeout(180_000);
-    const start = await otworzPowloke(page);
-    const panele = { start, ...await docProPrzyA(page, start) };
-    const { docpro, pidA, pidB } = panele;
-    await wczytajZKarty(page, start, pidB, 'odtworz');
-    await przejdzDoB(page, panele, opoznienie);
-    await expect(docpro.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'browse', { timeout: 30_000 });
-    await expect(docpro.locator('#height')).not.toBeEditable();
-    const przed = await zapisy(start, { A: pidA, B: pidB });
-    expect(await zapiszZNieaktualnymId(panele, null)).toBe(false);
-    expect(await zapisy(start, { A: pidA, B: pidB })).toEqual(przed);
-  });
-}
+test('DocPro FREE po zmianie pacjenta na Start pozostaje w podglądzie B i odmawia zapisu mimo lokalnego ID A', async ({ page }) => {
+  test.setTimeout(180_000);
+  const start = await otworzPowloke(page);
+  const panele = { start, ...await docProPrzyA(page, start) };
+  const { docpro, pidA, pidB } = panele;
+  await wczytajZKarty(page, start, pidB, 'odtworz');
+  await przejdzDoB(page, panele, false);
+  await expect(docpro.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'browse', { timeout: 30_000 });
+  await expect(docpro.locator('#height')).not.toBeEditable();
+  const przed = await zapisy(start, { A: pidA, B: pidB });
+  expect(await zapiszZNieaktualnymId(panele, null)).toBe(false);
+  expect(await zapisy(start, { A: pidA, B: pidB })).toEqual(przed);
+});

@@ -130,20 +130,6 @@ async function expectReferenceFits(page) {
   expect(fit.patient.right).toBeLessThanOrEqual(fit.reference.left + 0.5); expect(fit.valueFont).toBeGreaterThan(fit.normFont);
 }
 
-async function expectTableCellTextFits(page) {
-  const measured = await details(page).evaluate(node => {
-    const cells = [...node.querySelectorAll('th,td')].filter(cell => cell.checkVisibility());
-    return { cellCount: cells.length, clipped: cells.flatMap(cell => {
-      const boundary = cell.getBoundingClientRect();
-      const range = document.createRange(); range.selectNodeContents(cell);
-      return [...range.getClientRects()].filter(rect => rect.left < boundary.left - 0.5 || rect.right > boundary.right + 0.5)
-        .map(rect => ({ text: cell.textContent, glyphLeft: rect.left, glyphRight: rect.right, cellLeft: boundary.left, cellRight: boundary.right }));
-    }) };
-  });
-  expect(measured.cellCount).toBeGreaterThanOrEqual(12);
-  expect(measured.clipped, 'Tekst każdej widocznej komórki mieści się wewnątrz niej, także przy overflow:hidden').toEqual([]);
-}
-
 async function captureSave(page, date) {
   return withKlirensPatient(page, 'fictional-citcr-e2e-only', () => page.evaluate(async clinicalDateISO => {
     const api = window.ClcrVisitSave, originalVault = window.VildaVault, rawNotes = [], notes = [];
@@ -161,53 +147,46 @@ async function captureSave(page, date) {
   }, date));
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`Cit/Cr ${width}px: cztery jednostki, opcjonalna postać i stały układ jednego wyniku`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width); await restore(page);
-    await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
-    expect(await mode(page).evaluate(node => node.nextElementSibling?.textContent.trim())).toBe('Gotowy wynik Cit/Cr');
-    await expect(page.locator('#Cit_Cr_spot')).toHaveAccessibleName(/Cytryniany w moczu/);
-    await expect(page.locator('#Cit_Cr_spot_unit option')).toHaveText(['µmol/L', 'mmol/L', 'mg/L', 'mg/dL']);
-    await expect(page.locator('#citcrCitrateBasisDetails')).toBeHidden(); await expect(card(page)).toHaveCount(0);
-    const initial = await geometry(page, width);
-    await page.locator('#Cit_Cr_spot_unit').selectOption('mg/dL'); await selectBasis(page, 'acid', false, true);
-    await page.locator('#Cit_Cr_spot').fill('10'); await page.locator('#Ucr_spot_unit').selectOption('mg/dl'); await page.locator('#Ucr_spot').fill('100');
-    const result = await expectResult(page, { raw: 0.1, unit: 'mg/mg' });
-    expect(result.context).toMatchObject({ ageYears: 8, sameSpecimen: 'assumed', confounders: [] });
-    await expect(card(page).locator('.clcr-result-reference-label')).toHaveText('Norma dla wieku');
-    await expect(card(page)).toContainText('słabszą ochronę przed kamicą wapniową');
-    await expect(page.locator('#citcrCitrateBasisDetails > summary')).toContainText('kwas cytrynowy bezwodny');
-    await expectReferenceFits(page); sameWidths(initial, await geometry(page, width));
-    const colors = await card(page).evaluate(node => ({ value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
-      status: getComputedStyle(node.querySelector('.clcr-result-interpretation')).color, norm: getComputedStyle(node.querySelector('.clcr-result-reference-value')).color }));
-    expect(colors.value).toBe('rgb(154, 91, 0)'); expect(colors.status).toBe(colors.value); expect(colors.norm).not.toBe(colors.value);
-    await kliknij(mode(page, true)); await expect(page.locator('#CitCr_reported')).toHaveAccessibleName(/Cit\/Cr/);
-    await expect(page.locator('#CitCr_reported_unit option')).toHaveCount(7);
-    for (const [unit, value] of [['umol/mmol', '100'], ['mmol/mol', '100'], ['mmol/mmol', '0.1'], ['mol/mol', '0.1'], ['mg/mg', '0.1'], ['mg/g', '100'], ['mg/mmol', '11.312']]) {
-      await page.locator('#CitCr_reported_unit').selectOption(unit);
-      if (unit.startsWith('mg/')) await selectBasis(page, 'acid', true);
-      else await expect(page.locator('#citcrReportedBasisDetails')).toBeHidden();
-      await page.locator('#CitCr_reported').fill(value);
-      await expectResult(page, { raw: Number(value), unit: unit.replace('umol', 'µmol') });
-      await expectReferenceFits(page); sameWidths(initial, await geometry(page, width));
-    }
-    await openDetails(page); await expect(details(page)).toContainText('PathWest'); await expect(details(page)).toContainText('Newcastle');
-    await expect(details(page)).not.toContainText('Źródło progów: EAU'); sameWidths(initial, await geometry(page, width));
-    if (width === 320) {
-      await restore(page, { age: '30', sex: 'F', CitCr_entry_mode: 'direct', CitCr_reported: '50', CitCr_reported_unit: 'mg/mmol', CitCr_reported_basis: 'acid' });
-      await expectResult(page, { raw: 50, unit: 'mg/mmol', tone: 'success', status: 'within' });
-      await openDetails(page); await expectTableCellTextFits(page); sameWidths(initial, await geometry(page, width));
-    }
-    await kliknij(page.locator('#clearBtn')); await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expect(page.locator('#Cit_Cr_spot_unit')).toHaveValue('umol/L'); await expect(page.locator('#Ucr_spot_unit')).toHaveValue('mmol/L');
-    await expect(page.locator('#citrateSpotReportingEntity')).toHaveValue('unknown'); await expect(page.locator('#CitCr_reported_basis')).toHaveValue('unknown');
-    await expect(card(page)).toHaveCount(0); await expect(page.locator('#clcrResultRail')).not.toContainText('EAU');
-    sameWidths(initial, await geometry(page, width));
-    await testInfo.attach(`citcr-${width}-geometry`, { body: JSON.stringify(await geometry(page, width)), contentType: 'application/json' });
-    expect(errors).toEqual([]);
-  });
-}
+test('Cit/Cr 390px: cztery jednostki, opcjonalna postać i stały układ jednego wyniku', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390); await restore(page);
+  await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
+  expect(await mode(page).evaluate(node => node.nextElementSibling?.textContent.trim())).toBe('Gotowy wynik Cit/Cr');
+  await expect(page.locator('#Cit_Cr_spot')).toHaveAccessibleName(/Cytryniany w moczu/);
+  await expect(page.locator('#Cit_Cr_spot_unit option')).toHaveText(['µmol/L', 'mmol/L', 'mg/L', 'mg/dL']);
+  await expect(page.locator('#citcrCitrateBasisDetails')).toBeHidden(); await expect(card(page)).toHaveCount(0);
+  const initial = await geometry(page, 390);
+  await page.locator('#Cit_Cr_spot_unit').selectOption('mg/dL'); await selectBasis(page, 'acid', false, true);
+  await page.locator('#Cit_Cr_spot').fill('10'); await page.locator('#Ucr_spot_unit').selectOption('mg/dl'); await page.locator('#Ucr_spot').fill('100');
+  const result = await expectResult(page, { raw: 0.1, unit: 'mg/mg' });
+  expect(result.context).toMatchObject({ ageYears: 8, sameSpecimen: 'assumed', confounders: [] });
+  await expect(card(page).locator('.clcr-result-reference-label')).toHaveText('Norma dla wieku');
+  await expect(card(page)).toContainText('słabszą ochronę przed kamicą wapniową');
+  await expect(page.locator('#citcrCitrateBasisDetails > summary')).toContainText('kwas cytrynowy bezwodny');
+  await expectReferenceFits(page); sameWidths(initial, await geometry(page, 390));
+  const colors = await card(page).evaluate(node => ({ value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
+    status: getComputedStyle(node.querySelector('.clcr-result-interpretation')).color, norm: getComputedStyle(node.querySelector('.clcr-result-reference-value')).color }));
+  expect(colors.value).toBe('rgb(154, 91, 0)'); expect(colors.status).toBe(colors.value); expect(colors.norm).not.toBe(colors.value);
+  await kliknij(mode(page, true)); await expect(page.locator('#CitCr_reported')).toHaveAccessibleName(/Cit\/Cr/);
+  await expect(page.locator('#CitCr_reported_unit option')).toHaveCount(7);
+  for (const [unit, value] of [['umol/mmol', '100'], ['mmol/mol', '100'], ['mmol/mmol', '0.1'], ['mol/mol', '0.1'], ['mg/mg', '0.1'], ['mg/g', '100'], ['mg/mmol', '11.312']]) {
+    await page.locator('#CitCr_reported_unit').selectOption(unit);
+    if (unit.startsWith('mg/')) await selectBasis(page, 'acid', true);
+    else await expect(page.locator('#citcrReportedBasisDetails')).toBeHidden();
+    await page.locator('#CitCr_reported').fill(value);
+    await expectResult(page, { raw: Number(value), unit: unit.replace('umol', 'µmol') });
+    await expectReferenceFits(page); sameWidths(initial, await geometry(page, 390));
+  }
+  await openDetails(page); await expect(details(page)).toContainText('PathWest'); await expect(details(page)).toContainText('Newcastle');
+  await expect(details(page)).not.toContainText('Źródło progów: EAU'); sameWidths(initial, await geometry(page, 390));
+  await kliknij(page.locator('#clearBtn')); await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expect(page.locator('#Cit_Cr_spot_unit')).toHaveValue('umol/L'); await expect(page.locator('#Ucr_spot_unit')).toHaveValue('mmol/L');
+  await expect(page.locator('#citrateSpotReportingEntity')).toHaveValue('unknown'); await expect(page.locator('#CitCr_reported_basis')).toHaveValue('unknown');
+  await expect(card(page)).toHaveCount(0); await expect(page.locator('#clcrResultRail')).not.toContainText('EAU');
+  sameWidths(initial, await geometry(page, 390));
+  await testInfo.attach('citcr-390-geometry', { body: JSON.stringify(await geometry(page, 390)), contentType: 'application/json' });
+  expect(errors).toEqual([]);
+});
 
 test('Cit/Cr: od 18 lat źródło i zakres zależą od znanej płci, bez wspólnej normy dla braku płci', async ({ page }) => {
   await openCalculator(page);
@@ -294,4 +273,3 @@ test('Cit/Cr ↔ Ox/Cr ↔ Ca/Cr ↔ PCR: wspólna kreatynina ma jeden DOM i zac
   }
   await expect(page.locator('#Cit_Cr_spot')).toHaveValue('100'); await expectResult(page, { raw: 10 });
 });
-

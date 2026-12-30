@@ -141,8 +141,3 @@ test('switching analytes, resetting and loading another patient isolate observat
   await expect(page.locator('#labValue')).toHaveValue('');
   await expect(assessment(page).locator('[data-clinical-code="early_development"]')).toHaveCount(0);
 });
-
-test.describe('mobile standalone', () => {
-  test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-});
-

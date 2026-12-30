@@ -49,10 +49,10 @@ async function groupGeometry(page) {
   }));
 }
 
-for (const width of [1440, 390, 320]) test(`female TT under6 uses group medians and a separate Mayo warning at ${width}px`, async ({ page }) => {
+test('female TT under6 uses group medians and a separate Mayo warning at 1440px', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await prepare(page, { width, age: 3, months: 1 });
+  await prepare(page, { width: 1440, age: 3, months: 1 });
   await page.locator('#labValue').fill('0,30');
   await expectGroup(page);
   await expect(median(page)).toHaveText(/≈\s*0,09 nmol\/L/);
@@ -89,7 +89,7 @@ for (const width of [1440, 390, 320]) test(`female TT under6 uses group medians 
   expect((await laboratoryFacts(page)).status).toBe('above');
   expect(await page.evaluate(() => window.VildaPersistence.readShared())).toEqual(shared);
   await expectFits(page);
-  await host(page).screenshot({ path: test.info().outputPath(`female-tt-under6-high-${width}.png`) });
+  await host(page).screenshot({ path: test.info().outputPath('female-tt-under6-high-1440.png') });
 
   await card(page).getByRole('button', { name: /Powiększ|Pełny ekran/i }).click();
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);

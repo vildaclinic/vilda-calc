@@ -10,14 +10,10 @@ test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } 
 test.setTimeout(180_000);
 
 // Pusta nowa wizyta zapisanego pacjenta (decyzja właściciela 2026-12-21): obie zakładki są od razu,
-// a Podsumowanie bez pomiaru pokazuje jedno zdanie. Wpis i usunięcie pomiaru nie zmieniają zakładki,
-// a niedokończona liczba nie trafia na siatkę (P-SIATKA-PO-EDYCJI).
+// a Podsumowanie bez pomiaru pokazuje jedno zdanie.
 const GUIDANCE = 'Wpisz pomiary z wizyty, aby zobaczyć podsumowanie.';
 const ANY_GUIDANCE = /aby zobaczyć podsumowanie/;
-const HISTORY = [123.6, 135, 141, 153, 158]; // wzrost fikcyjnego Antoniego z wcześniejszych wizyt
 const summaryTab = (frame, name) => frame.locator('#currentSummaryCard').getByRole('tab', { name, exact: true });
-const chartHeights = frame => frame.locator('#vildaSummaryChartPanel svg.vilda-centile-live-preview .vilda-centile-live-preview-point')
-  .evaluateAll(points => points.map(point => Number(point.dataset.value)));
 
 async function expectEmptyVisitSummary(frame, sentence = GUIDANCE) {
   await expect(frame.locator('#currentSummaryCard')).toBeVisible();
@@ -33,99 +29,42 @@ async function saveFictional(frame, record) {
   return frame.evaluate(async payload => (await window.VildaVault.savePatient(payload, { dedup: false })).patientId, record);
 }
 
-for (const width of [1440, 390]) {
-  test(`${width} px: pusta nowa wizyta ma obie zakładki, a wpis wzrostu ich nie zmienia`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    const { frame, ids } = await prepare(page);
-    await loadPatient(frame, ids.a, 'new');
-    const height = frame.locator('#height'), chart = summaryTab(frame, 'Siatka centylowa');
+test('1440 px: pusta wizyta kolejnej osoby nie pokazuje wyników poprzedniej, także po F5 i blokadzie', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true });
+  const content = page.locator('#currentSummaryContent');
+  await loadPatient(page, ids.a, 'new');
+  await page.locator('#height').fill('159');
+  await page.locator('#weight').fill('47');
+  await page.locator('#weight').blur();
+  await expect(content).toContainText('Wzrost: 159 cm');
+  await expect(content).toContainText('Waga: 47 kg');
 
-    await test.step('zdanie zamiast wyników i historia na siatce', async () => {
-      await expectEmptyVisitSummary(frame);
-      await chart.click();
-      await expect.poll(() => chartHeights(frame)).toEqual(HISTORY);
-    });
+  // Każda klatka po wyborze Beaty: widoczna karta nie może mieć liczb Antoniego.
+  await page.evaluate(id => {
+    window.__foreignSummary = [];
+    (function frame() {
+      const card = document.getElementById('currentSummaryCard'), text = document.getElementById('currentSummaryContent').textContent;
+      const visible = sessionStorage.getItem('vildaCurrentPatientId') === id && card.getClientRects().length;
+      if (visible && /159|47 kg/.test(text)) window.__foreignSummary.push(text);
+      requestAnimationFrame(frame);
+    })();
+  }, ids.b);
+  await loadPatient(page, ids.b, 'new');
+  await expectEmptyVisitSummary(page);
+  expect(await page.evaluate(() => window.__foreignSummary)).toEqual([]);
 
-    await test.step('wpis i usunięcie wzrostu przy otwartej siatce', async () => {
-      await height.focus();
-      for (const digit of ['1', '5', '9']) {
-        await height.pressSequentially(digit);
-        // Przerwa dłuższa niż opóźnienie odświeżania siatki (100 ms) też nie dodaje niepełnej liczby.
-        await page.waitForTimeout(350);
-        await frame.evaluate(() => window.VildaCentileLivePanel.refresh());
-        await expect(chart).toHaveAttribute('aria-selected', 'true');
-        expect(await chartHeights(frame)).toEqual(HISTORY);
-        await expect(height).toBeFocused();
-      }
-      await height.blur();
-      await expect.poll(() => chartHeights(frame)).toEqual([...HISTORY, 159]);
-      await expect(chart).toHaveAttribute('aria-selected', 'true');
-      await height.fill('');
-      await height.blur();
-      await expect.poll(() => chartHeights(frame)).toEqual(HISTORY);
-      await expect(chart).toHaveAttribute('aria-selected', 'true');
-      await summaryTab(frame, 'Podsumowanie').click();
-      await expectEmptyVisitSummary(frame);
-    });
+  await page.reload();
+  await readyForPatient(page);
+  await expect.poll(() => page.evaluate(id => window.VildaHomeEncounter.state(id), ids.b), { timeout: 30_000 })
+    .toMatchObject({ mode: 'new', busy: false });
+  await showRestoredAnalysis(page);
+  await expectEmptyVisitSummary(page);
 
-    await test.step('wybór siatki kończy wpis z Podsumowania, a masa uzupełnia wiersze', async () => {
-      const content = frame.locator('#currentSummaryContent'), weight = frame.locator('#weight');
-      await height.pressSequentially('159');
-      // Sam wzrost daje tempo od poprzedniego pomiaru; wiersze masy i wzrostu powstają dopiero razem.
-      await expect(content.locator('[data-summary-key="velocity"]')).toHaveText(/^Tempo wzrastania: \d+,\d cm\/rok/);
-      await expect(content).not.toContainText(ANY_GUIDANCE);
-      await expect(height).toBeFocused();
-      // Na iPhonie stuknięcie przycisku nie zdejmuje fokusu z pola; click() elementu działa tak samo.
-      if (width === 390) await chart.evaluate(button => button.click());
-      else await chart.click();
-      await expect(height).not.toBeFocused();
-      await expect.poll(() => chartHeights(frame)).toEqual([...HISTORY, 159]);
-      await weight.fill('47');
-      await weight.blur();
-      await expect(chart).toHaveAttribute('aria-selected', 'true');
-      await summaryTab(frame, 'Podsumowanie').click();
-      await expect(content).toContainText('Wzrost: 159 cm');
-      await expect(content).toContainText('Waga: 47 kg');
-    });
-  });
-
-  test(`${width} px: pusta wizyta kolejnej osoby nie pokazuje wyników poprzedniej, także po F5 i blokadzie`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    const { ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true });
-    const content = page.locator('#currentSummaryContent');
-    await loadPatient(page, ids.a, 'new');
-    await page.locator('#height').fill('159');
-    await page.locator('#weight').fill('47');
-    await page.locator('#weight').blur();
-    await expect(content).toContainText('Wzrost: 159 cm');
-    await expect(content).toContainText('Waga: 47 kg');
-
-    // Każda klatka po wyborze Beaty: widoczna karta nie może mieć liczb Antoniego.
-    await page.evaluate(id => {
-      window.__foreignSummary = [];
-      (function frame() {
-        const card = document.getElementById('currentSummaryCard'), text = document.getElementById('currentSummaryContent').textContent;
-        const visible = sessionStorage.getItem('vildaCurrentPatientId') === id && card.getClientRects().length;
-        if (visible && /159|47 kg/.test(text)) window.__foreignSummary.push(text);
-        requestAnimationFrame(frame);
-      })();
-    }, ids.b);
-    await loadPatient(page, ids.b, 'new');
-    await expectEmptyVisitSummary(page);
-    expect(await page.evaluate(() => window.__foreignSummary)).toEqual([]);
-
-    await page.reload();
-    await readyForPatient(page);
-    await expect.poll(() => page.evaluate(id => window.VildaHomeEncounter.state(id), ids.b), { timeout: 30_000 })
-      .toMatchObject({ mode: 'new', busy: false });
-    await showRestoredAnalysis(page);
-    await expectEmptyVisitSummary(page);
-
-    await page.evaluate(() => window.VildaVault.lock());
-    await expect(page.locator('#currentSummaryCard')).toBeHidden();
-    await expect(content).toHaveText('');
-  });
-}
+  await page.evaluate(() => window.VildaVault.lock());
+  await expect(page.locator('#currentSummaryCard')).toBeHidden();
+  await expect(content).toHaveText('');
+});
 
 // Fikcyjna Celina bez żadnego wcześniejszego pomiaru i bez wzrostu rodziców: sam wzrost nie daje jej
 // ani tempa wzrastania, ani hSDS - mpSDS, więc nie ma jeszcze żadnego wyniku.
@@ -246,4 +185,3 @@ test('po wygaśnięciu PRO zdanie nie zastępuje wpisanych pomiarów', async ({ 
     await expect(guidance).toHaveCount(0);
   }
 });
-

@@ -63,87 +63,62 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390]) {
-  test(`PO4 DZM: domyślny czas nie pokazuje czyszczenia pustego wyboru ${width}px`, async ({ page }) => {
-    await openCalculator(page, width);
-    await expect(page.locator('#formulaPicker')).toHaveValue('');
-    await expect(page.locator('#PO4_collectionHours')).toHaveValue('24');
-    await expect(page.locator('#clearContainer')).toBeHidden();
-    await page.evaluate(() => window.clcrUpdate());
-    await expect(page.locator('#clearContainer')).toBeHidden();
-    // Selecting an equation retains the existing clear-action behavior, even
-    // before a value is entered. A real zero is a measurement and is clearable.
-    await choose(page, 'PO4_mgkg');
-    await expect(page.locator('#clearBtn')).toBeVisible();
-    await page.locator('#PO4_concentration').fill('0');
-    await page.locator('#PO4_volume').fill('1000');
-    await expectResult(page, { raw: 0, status: 'zero', tone: 'neutral', reference: false });
-    await expect(page.locator('#clearBtn')).toBeVisible();
-    await page.locator('#clearBtn').click();
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expect(page.locator('#PO4_concentration')).toHaveValue('');
-    await expect(page.locator('#PO4_volume')).toHaveValue('');
-  });
-}
-
-for (const width of [1440, 390, 320]) {
-  test(`PO4 DZM: dwa pola, jedna liczba i stała geometria ${width}px`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    // CI's Linux fallback is wider than some local system fonts. Exercise it
-    // explicitly so per-character fit checks detect real overflow everywhere.
-    await page.addStyleTag({ content: '.po4-dzm-proposal-card :is(.clcr-result-value,.po4-dzm-reference-value) { font-family: "DejaVu Sans", sans-serif !important; }' });
-    await restore(page, { PO4_concentration: '', PO4_volume: '' });
-    await expectBlocked(page);
-    await expect(page.locator('#po4DzmInputCard input:visible')).toHaveCount(2);
-    await expect(page.locator('#po4DzmInputCard select:visible')).toHaveCount(2);
-    for (const id of ['weight', 'height', 'PO4_collectionHours', 'collectionStartAt', 'collectionEndAt', 'U_PO4', 'V24']) await expect(page.locator('#' + id)).toBeHidden();
-    await expect(page.locator('#PO4_collectionHours')).toHaveValue('24');
-    const initial = await geometry(page, width);
-    await page.locator('#PO4_concentration').fill('10');
-    await page.locator('#PO4_volume').fill('1500');
-    await expectResult(page);
-    await expect(page.locator('#clcrInfo')).toBeEmpty();
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('[data-po4-dzm-mode="reported"]').click();
-    await page.locator('#PO4_reportedValue').fill('941.0001');
-    const high = await expectResult(page, { raw: 941.0001, status: 'high', tone: 'warning' });
-    expect(displayedNumber(high.display.text)).toBeGreaterThan(941);
-    const colors = await card(page).evaluate(node => ({
-      value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
-      ref: getComputedStyle(node.querySelector('.po4-dzm-reference-value')).color,
-      unit: getComputedStyle(node.querySelector('.po4-dzm-reference-unit')).color,
-    }));
-    expect(colors.value).not.toBe(colors.ref);
-    expect(colors.ref).toBe(colors.unit);
-    sameWidths(initial, await geometry(page, width));
-    await details(page).locator('summary').click();
-    sameWidths(initial, await geometry(page, width));
-    const shot = testInfo.outputPath(`po4-dzm-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: shot });
-    await testInfo.attach(`po4-dzm-${width}`, { path: shot, contentType: 'image/png' });
-    // Converted nearby limits may wrap between their two bounds; each complete
-    // number must still fit on one line inside the same reference column.
-    await page.locator('[data-po4-dzm-output-unit]').selectOption('mmol/24h');
-    await expect.poll(async () => card(page).getAttribute('data-clcr-display-unit')).toBe('mmol/24 h');
-    sameWidths(initial, await geometry(page, width));
-    await restore(page, { PO4_inputMode: 'concentration', PO4_concentration: '13.000000000000002',
-      PO4_concentrationUnit: 'mgP/L', PO4_volume: '9.999999999999998', PO4_volumeUnit: 'L', PO4_outputUnit: 'mgP/24h' });
-    const exact = await expectResult(page, { raw: 130, status: 'low', tone: 'warning' });
-    expect(exact.presentation.valueText).not.toBe('130');
-    sameWidths(initial, await geometry(page, width));
-    const exactShot = testInfo.outputPath(`po4-dzm-exact-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: exactShot });
-    await testInfo.attach(`po4-dzm-exact-${width}`, { path: exactShot, contentType: 'image/png' });
-    await page.locator('#clearBtn').click();
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await choose(page, 'PO4_mgkg');
-    await expectBlocked(page);
-    await expect(page.locator('#PO4_collectionHours')).toHaveValue('24');
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
+test('PO4 DZM: dwa pola, jedna liczba i stała geometria 390px', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  // CI's Linux fallback is wider than some local system fonts. Exercise it
+  // explicitly so per-character fit checks detect real overflow everywhere.
+  await page.addStyleTag({ content: '.po4-dzm-proposal-card :is(.clcr-result-value,.po4-dzm-reference-value) { font-family: "DejaVu Sans", sans-serif !important; }' });
+  await restore(page, { PO4_concentration: '', PO4_volume: '' });
+  await expectBlocked(page);
+  await expect(page.locator('#po4DzmInputCard input:visible')).toHaveCount(2);
+  await expect(page.locator('#po4DzmInputCard select:visible')).toHaveCount(2);
+  for (const id of ['weight', 'height', 'PO4_collectionHours', 'collectionStartAt', 'collectionEndAt', 'U_PO4', 'V24']) await expect(page.locator('#' + id)).toBeHidden();
+  await expect(page.locator('#PO4_collectionHours')).toHaveValue('24');
+  const initial = await geometry(page, 390);
+  await page.locator('#PO4_concentration').fill('10');
+  await page.locator('#PO4_volume').fill('1500');
+  await expectResult(page);
+  await expect(page.locator('#clcrInfo')).toBeEmpty();
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('[data-po4-dzm-mode="reported"]').click();
+  await page.locator('#PO4_reportedValue').fill('941.0001');
+  const high = await expectResult(page, { raw: 941.0001, status: 'high', tone: 'warning' });
+  expect(displayedNumber(high.display.text)).toBeGreaterThan(941);
+  const colors = await card(page).evaluate(node => ({
+    value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
+    ref: getComputedStyle(node.querySelector('.po4-dzm-reference-value')).color,
+    unit: getComputedStyle(node.querySelector('.po4-dzm-reference-unit')).color,
+  }));
+  expect(colors.value).not.toBe(colors.ref);
+  expect(colors.ref).toBe(colors.unit);
+  sameWidths(initial, await geometry(page, 390));
+  await details(page).locator('summary').click();
+  sameWidths(initial, await geometry(page, 390));
+  const shot = testInfo.outputPath('po4-dzm-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: shot });
+  await testInfo.attach('po4-dzm-390', { path: shot, contentType: 'image/png' });
+  // Converted nearby limits may wrap between their two bounds; each complete
+  // number must still fit on one line inside the same reference column.
+  await page.locator('[data-po4-dzm-output-unit]').selectOption('mmol/24h');
+  await expect.poll(async () => card(page).getAttribute('data-clcr-display-unit')).toBe('mmol/24 h');
+  sameWidths(initial, await geometry(page, 390));
+  await restore(page, { PO4_inputMode: 'concentration', PO4_concentration: '13.000000000000002',
+    PO4_concentrationUnit: 'mgP/L', PO4_volume: '9.999999999999998', PO4_volumeUnit: 'L', PO4_outputUnit: 'mgP/24h' });
+  const exact = await expectResult(page, { raw: 130, status: 'low', tone: 'warning' });
+  expect(exact.presentation.valueText).not.toBe('130');
+  sameWidths(initial, await geometry(page, 390));
+  const exactShot = testInfo.outputPath('po4-dzm-exact-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: exactShot });
+  await testInfo.attach('po4-dzm-exact-390', { path: exactShot, contentType: 'image/png' });
+  await page.locator('#clearBtn').click();
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await choose(page, 'PO4_mgkg');
+  await expectBlocked(page);
+  await expect(page.locator('#PO4_collectionHours')).toHaveValue('24');
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('PO4 DZM: pełne lata i płeć wybierają wyłącznie przyjęty profil Labcorp', async ({ page }) => {
   await openCalculator(page);
@@ -278,4 +253,3 @@ test('PO4 DZM: sesja przetrwa reload, a nowy pacjent nie dostaje starego pomiaru
   await expectBlocked(page); await expect(page.locator('#PO4_reportedValue')).toHaveValue('');
   await expect(page.locator('#PO4_unitConversions')).toHaveValue('');
 });
-

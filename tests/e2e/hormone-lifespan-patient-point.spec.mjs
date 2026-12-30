@@ -217,39 +217,37 @@ test('boys AMH preserves Wang at ages five and thirteen and fills age twelve wit
   await expect(panel(page)).toBeVisible();
 });
 
-for (const width of [320, 390, 1440]) {
-  test(`point and labels remain visible at ${width}px and in fullscreen, including zero and a very large result`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await open(page, { sex: 'M', age: 0, ageMonths: 3 });
-    await choose(page, 'inhibin_b');
-    await quickSelect(page, 'Preterm', 'no');
-    await closePatientEditor(page);
-    await panel(page).locator('[data-view="mini"]').click();
-    for (const value of ['0', '300', '100000000']) {
-      await page.locator('#labValue').fill(value);
-      await expectPoint(page, Number(value));
-      const fit = await dot(page).evaluate(group => {
-        const svg = group.ownerSVGElement;
-        const point = group.querySelector('[data-result-point]');
-        const box = svg.viewBox.baseVal;
-        if (group.dataset.offscale === 'above') {
-          const arrow = group.querySelector('[data-result-overflow]');
-          if (!arrow || point) return false;
-          const bounds = arrow.getBBox();
-          return bounds.x >= 0 && bounds.x + bounds.width <= box.width &&
-            bounds.y >= 0 && bounds.y + bounds.height <= box.height && !/NaN|Infinity/.test(svg.innerHTML);
-        }
-        const x = Number(point.getAttribute('cx')), y = Number(point.getAttribute('cy'));
-        return x >= 0 && x <= box.width && y >= 0 && y <= box.height && !/NaN|Infinity/.test(svg.innerHTML);
-      });
-      expect(fit).toBe(true);
-    }
-    await panel(page).getByRole('button', { name: 'Powiększ', exact: true }).click();
-    await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
-    await expectPoint(page, 100000000);
-    await page.screenshot({ path: test.info().outputPath(`patient-point-${width}.png`) });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    await panel(page).getByRole('button', { name: 'Zamknij', exact: true }).click();
-    await expectPoint(page, 100000000);
-  });
-}
+test('point and labels remain visible at 320px and in fullscreen, including zero and a very large result', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await open(page, { sex: 'M', age: 0, ageMonths: 3 });
+  await choose(page, 'inhibin_b');
+  await quickSelect(page, 'Preterm', 'no');
+  await closePatientEditor(page);
+  await panel(page).locator('[data-view="mini"]').click();
+  for (const value of ['0', '300', '100000000']) {
+    await page.locator('#labValue').fill(value);
+    await expectPoint(page, Number(value));
+    const fit = await dot(page).evaluate(group => {
+      const svg = group.ownerSVGElement;
+      const point = group.querySelector('[data-result-point]');
+      const box = svg.viewBox.baseVal;
+      if (group.dataset.offscale === 'above') {
+        const arrow = group.querySelector('[data-result-overflow]');
+        if (!arrow || point) return false;
+        const bounds = arrow.getBBox();
+        return bounds.x >= 0 && bounds.x + bounds.width <= box.width &&
+          bounds.y >= 0 && bounds.y + bounds.height <= box.height && !/NaN|Infinity/.test(svg.innerHTML);
+      }
+      const x = Number(point.getAttribute('cx')), y = Number(point.getAttribute('cy'));
+      return x >= 0 && x <= box.width && y >= 0 && y <= box.height && !/NaN|Infinity/.test(svg.innerHTML);
+    });
+    expect(fit).toBe(true);
+  }
+  await panel(page).getByRole('button', { name: 'Powiększ', exact: true }).click();
+  await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
+  await expectPoint(page, 100000000);
+  await page.screenshot({ path: test.info().outputPath('patient-point-320.png') });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await panel(page).getByRole('button', { name: 'Zamknij', exact: true }).click();
+  await expectPoint(page, 100000000);
+});

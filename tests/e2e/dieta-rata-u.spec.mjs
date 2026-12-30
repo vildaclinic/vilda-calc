@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 // osobno od PAL 1,4; podstawa diety = zapotrzebowanie dla masy docelowej (85c) − 200/350/500 kcal (Mazur 2022),
 // nie szybciej niż 1/1,5/2 kg/mies.; u 12–18 lat z otyłością domyślna dieta umiarkowana; oś planu PDF: „pierwszy krok”
 // tylko na pierwszym szczeblu, bliskie etykiety w drugim rzędzie; zdanie o ruchu prawdziwe; korzyść Reinehra tylko pod
-// progiem Reinehra. PRAWDZIWA strona (index i docpro), dane FIKCYJNE.
+// progiem Reinehra. PRAWDZIWA strona, dane FIKCYJNE.
 // P-DIETA rata V (2026-09-23): × 0,9 zastąpione równaniem Molnára 1995 (otyłość 10–18 lat, dane w
 // vilda_ree_rownania_data.js); liczby poniżej są liczbami raty V; kaloryczność dziecka to górna granica dnia (w dół do 50).
 
@@ -54,7 +54,6 @@ async function stan(page, c) {
 const CHLOPIEC = { sex: 'M', y: 15, m: 3, w: 102.5, h: 186.7 };
 
 test.describe('P-DIETA rata U — dieta dziecka z otyłością od masy docelowej, korekta REE, oś planu PDF', () => {
-
   test('RU-3: lekka i intensywna z selektu — rata V: ≤ 2 800 / ≤ 2 550 kcal (górna granica w dół do 50), deficyt 253 / 506', async ({ page }) => {
     test.setTimeout(120_000);
     await otworz(page);
@@ -63,5 +62,4 @@ test.describe('P-DIETA rata U — dieta dziecka z otyłością od masy docelowej
     const i = await stan(page, { ...CHLOPIEC, dieta: 'intense' });
     expect(i.energia.podaz).toBe(2550); expect(i.energia.def).toBe(506); expect(i.kafle[0]).toBe('≤ 2 550 kcal dziennie');
   });
-
 });

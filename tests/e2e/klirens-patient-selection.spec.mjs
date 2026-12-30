@@ -316,5 +316,3 @@ test('saving PCR does not discard a retained unsaved ACR; the guard clears only 
   expect((await memory(page)).notes.map(note => note.id)).toEqual([pcrNote.id, acrNote.id]);
   expect((await memory(page)).notes.every(note => note.patientId === PATIENT_ID)).toBe(true);
 });
-
-

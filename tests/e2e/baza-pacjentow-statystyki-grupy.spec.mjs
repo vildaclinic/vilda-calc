@@ -228,8 +228,3 @@ test('bez dostępu do list pacjentów: nie ma filtra listy ani „Zapisz jako li
   await expect(pasek.getByRole('button', { name: 'Zapisz grupę jako listę pacjentów' })).toHaveCount(0);
   await expect(pasek.getByRole('button', { name: 'Eksport grupy do Excela' })).toBeVisible();
 });
-
-test.describe('telefon', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-});

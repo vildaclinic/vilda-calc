@@ -1,11 +1,9 @@
 // P-GH-UNIEWAZNIENIE (krok 3, R-02; decyzje właściciela 2026-12-08, makieta U1–U6, T1–T3): w otwartej wizycie punkt leczenia
 // GH z wcześniejszej wizyty unieważnia się w Karcie pacjenta z wymaganą przyczyną zamiast usuwać. Najpierw jedna notatka
 // w Notatkach (kategoria „Leczenie”, tylko do odczytu, ponowienie bez drugiej notatki), potem lista robocza i zapis wizyty.
-// Punkt zostaje na liście przekreślony ze znaczkiem „Unieważniony”. Punkt dodany w tej wizycie usuwa się jak dotąd.
-// „Dodaj punkt wsteczny” przy jedynym Włączeniu z miesiąca pomiaru wizyty — nieaktywny z dymkiem. Powody nieaktywnych
-// przycisków bloku — w dymkach, bez notki. Telefon: pasek przyczyn w arkuszu. DocPro: gh-docpro-jedyny-punkt-wizyta.spec.mjs.
+// Punkt zostaje na liście przekreślony ze znaczkiem „Unieważniony”.
+// DocPro: gh-docpro-jedyny-punkt-wizyta.spec.mjs.
 // Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
-import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import {
   BLOCK,
@@ -45,7 +43,6 @@ async function invalidateBar(dialog) {
   await expect(bar).toBeVisible();
   return bar;
 }
-
 
 test('nowa wizyta: „Unieważnij punkt” z przyczyną — odmowy pól, jedna notatka „Leczenie”, wizyta bez punktu, wiersz przekreślony; Notatki tylko do odczytu bez linii programu', async ({ page }) => {
   const { frame, id } = await setup(page, { points: POINTS, firstName: 'Uniewaznienie' });
@@ -136,10 +133,4 @@ test('nowa wizyta: „Unieważnij punkt” z przyczyną — odmowy pól, jedna n
   await expect(card).toContainText('Przyczyna: Inna przyczyna — Dawki nie zmieniono.');
   await expect(card).not.toContainText('vildaGhUniewaznienie');
   await expect(card.getByRole('button', { name: /^(Edytuj|Usuń)/ })).toHaveCount(0);
-});
-
-// Projekt WebKit z CI ma widok komputera — ten blok ustawia rozmiar i dotyk iPhone'a (bez zmiany przeglądarki).
-const { defaultBrowserType: _browser, ...iphone } = devices['iPhone 15 Pro'] || devices['iPhone 14 Pro'] || devices['iPhone 13'];
-test.describe('telefon', () => {
-  test.use({ ...iphone });
 });

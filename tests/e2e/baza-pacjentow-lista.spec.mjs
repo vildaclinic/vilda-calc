@@ -3,7 +3,6 @@ import { expect, test } from '../support/test-czas.mjs';
 import {
   BAZA, PICKER, LISTA, DRUGA_LISTA, przygotujBaze, aktywnaBaza, otworzListe, sortuj, bezPrzewijaniaPoziomego, ustawSzerokoscBazy,
 } from '../support/baza-pacjentow-lista.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
@@ -47,10 +46,6 @@ test('desktop: źródła, wyszukiwanie i katalog Listy działają w jednym widok
   await database.locator('.pt-seg [data-filter="all"]').click();
   await expect(database.locator('.pt-row'), 'powrót do Wszyscy przywraca całą bazę, a nie ostatnią listę').toHaveCount(24);
   await bezPrzewijaniaPoziomego(page, frame);
-});
-
-test.describe('Wycofanie Gabinetu', () => {
-  test.use({ baseURL: withPreviousHomeRelease });
 });
 
 test('powrót z kart bazowego i zewnętrznego pacjenta zachowuje listę, query, sortowanie i scroll', async ({ page }) => {

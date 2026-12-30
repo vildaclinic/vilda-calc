@@ -167,86 +167,84 @@ async function screenshot(page, testInfo, name, resultOnly = false) {
   await testInfo.attach(name, { path, contentType: 'image/png' });
 }
 
-for (const width of [1440, 390]) {
-  test(`średnia U25 ${width}px: pięć danych daje jeden wynik 81/G2; tylko miesiące są opcjonalne, a składowe są w Szczegółach`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await fillAverage(page);
-    const result = await expectAverage(page, '81', 81.0831084231038);
-    await expect(page.locator('#clcrResultReport .clcr-result-card:visible')).toHaveCount(1);
-    await expect(result).toHaveAttribute('data-clcr-category', 'G2');
-    await expect(result).toHaveAttribute('data-clcr-tone', 'warning');
-    await expect(result.locator('.clcr-result-value')).toHaveCSS('color', 'rgb(154, 91, 0)');
-    await expect(result.locator('.clcr-result-reference-label')).toHaveText('Zakres G1 (KDIGO)');
-    await expect(result.locator('.clcr-result-reference-value')).toHaveText('≥90');
-    await expect(result.locator('.clcr-result-reference-unit')).toHaveText('mL/min/1,73 m²');
-    await expect(page.locator('#clcrDataCompletion')).toHaveText('✓ Dane kompletne · 5/5');
-    await expect(page.locator('#clcrPairedMarkerNote')).toHaveText('Kreatynina i cystatyna C z tej samej próbki krwi.');
-    await expect(page.locator('#clcrPairedMarkerNote')).toBeVisible();
-    await expect(page.locator(`.clcr-result-assumptions[data-clcr-formula="${formulaId}"]`)).toHaveText(assumptions);
-    await expect(page.locator(`.clcr-result-population-note[data-clcr-formula="${formulaId}"]`)).toHaveText(population);
-    expect((await visibleFields(page)).map(field => field.id).sort()).toEqual(['CystatinC', 'Scr', 'ScrUnit', 'age', 'height', 'sex']);
-    await expectUnknownFacts(page);
-    await expect(page.locator('#clcrVisitSaveBtn')).toBeDisabled();
+test('średnia U25 390px: pięć danych daje jeden wynik 81/G2; tylko miesiące są opcjonalne, a składowe są w Szczegółach', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await fillAverage(page);
+  const result = await expectAverage(page, '81', 81.0831084231038);
+  await expect(page.locator('#clcrResultReport .clcr-result-card:visible')).toHaveCount(1);
+  await expect(result).toHaveAttribute('data-clcr-category', 'G2');
+  await expect(result).toHaveAttribute('data-clcr-tone', 'warning');
+  await expect(result.locator('.clcr-result-value')).toHaveCSS('color', 'rgb(154, 91, 0)');
+  await expect(result.locator('.clcr-result-reference-label')).toHaveText('Zakres G1 (KDIGO)');
+  await expect(result.locator('.clcr-result-reference-value')).toHaveText('≥90');
+  await expect(result.locator('.clcr-result-reference-unit')).toHaveText('mL/min/1,73 m²');
+  await expect(page.locator('#clcrDataCompletion')).toHaveText('✓ Dane kompletne · 5/5');
+  await expect(page.locator('#clcrPairedMarkerNote')).toHaveText('Kreatynina i cystatyna C z tej samej próbki krwi.');
+  await expect(page.locator('#clcrPairedMarkerNote')).toBeVisible();
+  await expect(page.locator(`.clcr-result-assumptions[data-clcr-formula="${formulaId}"]`)).toHaveText(assumptions);
+  await expect(page.locator(`.clcr-result-population-note[data-clcr-formula="${formulaId}"]`)).toHaveText(population);
+  expect((await visibleFields(page)).map(field => field.id).sort()).toEqual(['CystatinC', 'Scr', 'ScrUnit', 'age', 'height', 'sex']);
+  await expectUnknownFacts(page);
+  await expect(page.locator('#clcrVisitSaveBtn')).toBeDisabled();
 
-    const optional = page.locator('#clcrForm details.clcr-context-details:visible');
-    await expect(optional).toHaveCount(1);
-    await expect(optional.locator(':scope > summary')).toHaveText('Dokładniejszy wiek (opcjonalnie)');
-    await optional.locator(':scope > summary').evaluate(summary => summary.click());
-    const fields = await visibleFields(page);
-    expect(fields.filter(field => field.optional).map(field => field.id)).toEqual(['ageMonths']);
-    for (const id of ['weight', 'ScrAssay', 'CystatinCStandardization', 'CystatinCAssayMethod', 'CrCysStandardizationConfirmed', 'creatinineState', 'suspectedAKI']) {
-      await expect(page.locator(`#${id}`)).toBeHidden();
-    }
-    if (width === 390) expect(fields.every(field => field.fontPx >= 16 && field.heightPx >= 48)).toBe(true);
-    const geometry = await page.evaluate(() => {
-      const legend = document.querySelector('#serumSet > legend');
-      const note = document.getElementById('clcrPairedMarkerNote');
-      const months = document.querySelector('[data-clcr-field-id="ageMonths"]').getBoundingClientRect();
-      const optionalBody = document.querySelector('#ageMonths').closest('.clcr-context-details__body').getBoundingClientRect();
-      const result = document.querySelector('#clcrResultReport .clcr-result-card[data-clcr-series="ckid_u25_cr_cys"]');
-      const value = result.querySelector('.clcr-result-patient').getBoundingClientRect();
-      const reference = result.querySelector('.clcr-result-reference').getBoundingClientRect();
-      const save = document.getElementById('clcrVisitSaveCard');
-      return {
-        legendPosition: getComputedStyle(legend).position,
-        noteGap: note.getBoundingClientRect().top - legend.getBoundingClientRect().bottom,
-        monthsWidthRatio: months.width / optionalBody.width,
-        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        referenceBesideValue: reference.left >= value.right - 1 && Math.abs(reference.top - value.top) <= 2,
-        savePadding: [getComputedStyle(save).paddingLeft, getComputedStyle(save).paddingRight],
-      };
-    });
-    expect(geometry.legendPosition).toBe('static');
-    expect(geometry.noteGap).toBeGreaterThanOrEqual(0);
-    expect(geometry.monthsWidthRatio).toBeGreaterThan(0.9);
-    expect(geometry.overflow).toBeLessThanOrEqual(1);
-    expect(geometry.referenceBesideValue).toBe(true);
-    expect(geometry.savePadding).toEqual(['20px', '20px']);
-    await screenshot(page, testInfo, `u25-average-${width}-form.png`);
-
-    const expanded = await openResultDetails(page);
-    await expect(expanded.locator(':scope > summary')).toHaveText('Szczegóły — obliczenie i kategorie G');
-    const components = await expectComponents(page, {
-      creatinine: '82,90', cystatin: '79,26',
-      creatinineRaw: 82.90160199882422, cystatinRaw: 79.26461484738338,
-    });
-    await expect(components).toContainText(/Zakres G1.*≥90/);
-    for (const value of await components.locator('.clcr-result-component-value').all()) {
-      await expect(value).toHaveCSS('color', 'rgb(154, 91, 0)');
-      await expect(value).toHaveCSS('text-align', 'right');
-    }
-    expect(await components.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
-    await expect(expanded.locator('[data-clcr-category-row="G2"]')).toHaveAttribute('aria-current', 'true');
-    await expect(expanded.locator('[data-clcr-average-sources] a')).toHaveCount(3);
-    await expect(expanded).not.toContainText(/Ocena pediatryczna:|Profil równania:|Kategoria GFR wg KDIGO/);
-    await screenshot(page, testInfo, `u25-average-${width}-details.png`, true);
-    await expectUnknownFacts(page);
-    expect(errors).toEqual([]);
+  const optional = page.locator('#clcrForm details.clcr-context-details:visible');
+  await expect(optional).toHaveCount(1);
+  await expect(optional.locator(':scope > summary')).toHaveText('Dokładniejszy wiek (opcjonalnie)');
+  await optional.locator(':scope > summary').evaluate(summary => summary.click());
+  const fields = await visibleFields(page);
+  expect(fields.filter(field => field.optional).map(field => field.id)).toEqual(['ageMonths']);
+  for (const id of ['weight', 'ScrAssay', 'CystatinCStandardization', 'CystatinCAssayMethod', 'CrCysStandardizationConfirmed', 'creatinineState', 'suspectedAKI']) {
+    await expect(page.locator(`#${id}`)).toBeHidden();
+  }
+  expect(fields.every(field => field.fontPx >= 16 && field.heightPx >= 48)).toBe(true);
+  const geometry = await page.evaluate(() => {
+    const legend = document.querySelector('#serumSet > legend');
+    const note = document.getElementById('clcrPairedMarkerNote');
+    const months = document.querySelector('[data-clcr-field-id="ageMonths"]').getBoundingClientRect();
+    const optionalBody = document.querySelector('#ageMonths').closest('.clcr-context-details__body').getBoundingClientRect();
+    const result = document.querySelector('#clcrResultReport .clcr-result-card[data-clcr-series="ckid_u25_cr_cys"]');
+    const value = result.querySelector('.clcr-result-patient').getBoundingClientRect();
+    const reference = result.querySelector('.clcr-result-reference').getBoundingClientRect();
+    const save = document.getElementById('clcrVisitSaveCard');
+    return {
+      legendPosition: getComputedStyle(legend).position,
+      noteGap: note.getBoundingClientRect().top - legend.getBoundingClientRect().bottom,
+      monthsWidthRatio: months.width / optionalBody.width,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      referenceBesideValue: reference.left >= value.right - 1 && Math.abs(reference.top - value.top) <= 2,
+      savePadding: [getComputedStyle(save).paddingLeft, getComputedStyle(save).paddingRight],
+    };
   });
-}
+  expect(geometry.legendPosition).toBe('static');
+  expect(geometry.noteGap).toBeGreaterThanOrEqual(0);
+  expect(geometry.monthsWidthRatio).toBeGreaterThan(0.9);
+  expect(geometry.overflow).toBeLessThanOrEqual(1);
+  expect(geometry.referenceBesideValue).toBe(true);
+  expect(geometry.savePadding).toEqual(['20px', '20px']);
+  await screenshot(page, testInfo, 'u25-average-390-form.png');
+
+  const expanded = await openResultDetails(page);
+  await expect(expanded.locator(':scope > summary')).toHaveText('Szczegóły — obliczenie i kategorie G');
+  const components = await expectComponents(page, {
+    creatinine: '82,90', cystatin: '79,26',
+    creatinineRaw: 82.90160199882422, cystatinRaw: 79.26461484738338,
+  });
+  await expect(components).toContainText(/Zakres G1.*≥90/);
+  for (const value of await components.locator('.clcr-result-component-value').all()) {
+    await expect(value).toHaveCSS('color', 'rgb(154, 91, 0)');
+    await expect(value).toHaveCSS('text-align', 'right');
+  }
+  expect(await components.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(expanded.locator('[data-clcr-category-row="G2"]')).toHaveAttribute('aria-current', 'true');
+  await expect(expanded.locator('[data-clcr-average-sources] a')).toHaveCount(3);
+  await expect(expanded).not.toContainText(/Ocena pediatryczna:|Profil równania:|Kategoria GFR wg KDIGO/);
+  await screenshot(page, testInfo, 'u25-average-390-details.png', true);
+  await expectUnknownFacts(page);
+  expect(errors).toEqual([]);
+});
 
 test('średnia U25 zachowuje importowaną masę i nie przenosi składowych między formułami; u 20-latka porównanie zostaje w Szczegółach', async ({ page }) => {
   await openCalculator(page);

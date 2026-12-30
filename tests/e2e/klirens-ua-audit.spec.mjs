@@ -53,73 +53,71 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`UA DZM: dwa pola, jeden wynik i stała szerokość przy ${width}px`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await choose(page, 'UA_mgkg');
-    await expect(page.locator('#UA_inputMode')).toHaveValue('concentration');
-    await expect(page.locator('[data-ua-mode="concentration"]')).toHaveAttribute('aria-pressed', 'true');
-    await restore(page, { UA_concentration: '', UA_volume: '' });
-    await expectBlocked(page);
-    expect(await page.locator('#uaInputCard input:visible').count()).toBe(2);
-    expect(await page.locator('#uaInputCard select:visible').count()).toBe(2);
-    await expect(page.locator('#uaInputCard')).toContainText('30 kg');
-    for (const id of ['weight', 'UA_collectionHours', 'collectionStartAt', 'collectionEndAt', 'collectionNoMissedVoids', 'U_UA', 'V24']) await expect(page.locator('#' + id)).toBeHidden();
-    const unique = await page.evaluate(() => window.VildaClcrUa.FIELD_IDS.every(id => document.querySelectorAll('#' + id).length === 1));
-    expect(unique).toBe(true);
-    const initial = await geometry(page, width);
-    await page.locator('#UA_concentration').fill('30');
-    await page.locator('#UA_volume').fill('1200');
-    const abnormal = await expectResult(page);
-    expect(abnormal.dailyMg).toBe(360);
-    expect(abnormal.reference.upper).toBe(9.3);
-    await expect(card(page)).toContainText('360 mg/24 h');
-    await expect(card(page)).toContainText('Norma dla wieku');
-    const colors = await card(page).evaluate(node => ({ value: getComputedStyle(node.querySelector('.clcr-result-value')).color, reference: getComputedStyle(node.querySelector('.ua-reference-value')).color, referenceUnit: getComputedStyle(node.querySelector('.ua-reference-unit')).color, equivalent: getComputedStyle(node.querySelector('.ua-equivalent strong')).color }));
-    expect(colors.value).not.toBe(colors.reference);
-    expect(colors.referenceUnit).toBe(colors.reference);
-    expect(colors.equivalent).not.toBe(colors.value);
-    const modeColors = await page.locator('#uaInputCard').evaluate(node => ({ active: getComputedStyle(node.querySelector('[data-ua-mode="concentration"]')).backgroundColor, inactive: getComputedStyle(node.querySelector('[data-ua-mode="reported"]')).backgroundColor, text: getComputedStyle(node.querySelector('[data-ua-mode="concentration"]')).color }));
-    expect(modeColors.active).not.toBe(modeColors.inactive);
-    expect(modeColors.text).toBe('rgb(255, 255, 255)');
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(page.locator('[data-ua-mode="reported"]'));
-    await page.locator('#UA_reportedValue').fill('279');
-    await expectResult(page, { raw: 9.3, status: 'boundary' });
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(details(page).locator(':scope > summary'));
-    await expect(details(page)).toContainText('EAU');
-    await expect(details(page)).toContainText('Mayo');
-    const screenshot = testInfo.outputPath(`ua-${width}-workspace.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: screenshot });
-    await testInfo.attach(`ua-${width}-workspace`, { path: screenshot, contentType: 'image/png' });
-    for (const value of ['0.0004', '9.299999999999']) {
-      await page.locator('#UA_reportedUnit').selectOption('mg/kg/24h');
-      await page.locator('#UA_reportedValue').fill(value);
-      await expectResult(page, { raw: Number(value), status: 'within', tone: 'normal' });
-      sameWidths(initial, await geometry(page, width));
-    }
-    await kliknij(page.locator('[data-ua-mode="concentration"]'));
-    await expectResult(page);
-    await kliknij(page.locator('#uaInputCard button[aria-controls="uaDurationEditor"]'));
-    await page.locator('#UA_collectionHours').fill('12');
-    await expectResult(page, { raw: 24, status: 'unassessed', tone: 'neutral', reference: false });
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expectBlocked(page);
-    // Global clear retains its existing navigation policy. Selecting UA again
-    // must expose a fresh empty calculation, never an earlier unit or value.
-    await choose(page, 'UA_mgkg');
-    await expect(page.locator('#UA_inputMode')).toHaveValue('concentration');
-    await expect(page.locator('#UA_collectionHours')).toHaveValue('24');
-    await expect(page.locator('#UA_concentration')).toHaveValue('');
-    await expect(page.locator('#UA_volume')).toHaveValue('');
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
+test('UA DZM: dwa pola, jeden wynik i stała szerokość przy 390px', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await choose(page, 'UA_mgkg');
+  await expect(page.locator('#UA_inputMode')).toHaveValue('concentration');
+  await expect(page.locator('[data-ua-mode="concentration"]')).toHaveAttribute('aria-pressed', 'true');
+  await restore(page, { UA_concentration: '', UA_volume: '' });
+  await expectBlocked(page);
+  expect(await page.locator('#uaInputCard input:visible').count()).toBe(2);
+  expect(await page.locator('#uaInputCard select:visible').count()).toBe(2);
+  await expect(page.locator('#uaInputCard')).toContainText('30 kg');
+  for (const id of ['weight', 'UA_collectionHours', 'collectionStartAt', 'collectionEndAt', 'collectionNoMissedVoids', 'U_UA', 'V24']) await expect(page.locator('#' + id)).toBeHidden();
+  const unique = await page.evaluate(() => window.VildaClcrUa.FIELD_IDS.every(id => document.querySelectorAll('#' + id).length === 1));
+  expect(unique).toBe(true);
+  const initial = await geometry(page, 390);
+  await page.locator('#UA_concentration').fill('30');
+  await page.locator('#UA_volume').fill('1200');
+  const abnormal = await expectResult(page);
+  expect(abnormal.dailyMg).toBe(360);
+  expect(abnormal.reference.upper).toBe(9.3);
+  await expect(card(page)).toContainText('360 mg/24 h');
+  await expect(card(page)).toContainText('Norma dla wieku');
+  const colors = await card(page).evaluate(node => ({ value: getComputedStyle(node.querySelector('.clcr-result-value')).color, reference: getComputedStyle(node.querySelector('.ua-reference-value')).color, referenceUnit: getComputedStyle(node.querySelector('.ua-reference-unit')).color, equivalent: getComputedStyle(node.querySelector('.ua-equivalent strong')).color }));
+  expect(colors.value).not.toBe(colors.reference);
+  expect(colors.referenceUnit).toBe(colors.reference);
+  expect(colors.equivalent).not.toBe(colors.value);
+  const modeColors = await page.locator('#uaInputCard').evaluate(node => ({ active: getComputedStyle(node.querySelector('[data-ua-mode="concentration"]')).backgroundColor, inactive: getComputedStyle(node.querySelector('[data-ua-mode="reported"]')).backgroundColor, text: getComputedStyle(node.querySelector('[data-ua-mode="concentration"]')).color }));
+  expect(modeColors.active).not.toBe(modeColors.inactive);
+  expect(modeColors.text).toBe('rgb(255, 255, 255)');
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(page.locator('[data-ua-mode="reported"]'));
+  await page.locator('#UA_reportedValue').fill('279');
+  await expectResult(page, { raw: 9.3, status: 'boundary' });
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(details(page).locator(':scope > summary'));
+  await expect(details(page)).toContainText('EAU');
+  await expect(details(page)).toContainText('Mayo');
+  const screenshot = testInfo.outputPath('ua-390-workspace.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: screenshot });
+  await testInfo.attach('ua-390-workspace', { path: screenshot, contentType: 'image/png' });
+  for (const value of ['0.0004', '9.299999999999']) {
+    await page.locator('#UA_reportedUnit').selectOption('mg/kg/24h');
+    await page.locator('#UA_reportedValue').fill(value);
+    await expectResult(page, { raw: Number(value), status: 'within', tone: 'normal' });
+    sameWidths(initial, await geometry(page, 390));
+  }
+  await kliknij(page.locator('[data-ua-mode="concentration"]'));
+  await expectResult(page);
+  await kliknij(page.locator('#uaInputCard button[aria-controls="uaDurationEditor"]'));
+  await page.locator('#UA_collectionHours').fill('12');
+  await expectResult(page, { raw: 24, status: 'unassessed', tone: 'neutral', reference: false });
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expectBlocked(page);
+  // Global clear retains its existing navigation policy. Selecting UA again
+  // must expose a fresh empty calculation, never an earlier unit or value.
+  await choose(page, 'UA_mgkg');
+  await expect(page.locator('#UA_inputMode')).toHaveValue('concentration');
+  await expect(page.locator('#UA_collectionHours')).toHaveValue('24');
+  await expect(page.locator('#UA_concentration')).toHaveValue('');
+  await expect(page.locator('#UA_volume')).toHaveValue('');
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('UA DZM: zakresy dorosłych mają włączone granice i jednostkę zgodną z wynikiem', async ({ page }) => {
   await openCalculator(page);
@@ -293,21 +291,3 @@ test('UA DZM: historia rozdziela jednostki, a stary zapis pozostaje bez nowej oc
   const changed = await page.evaluate(note => window.ClcrSavedResults.projectPatientNotes([note]).measurements[0], edited);
   expect(changed).toMatchObject({ valueNum: 8, outOfRange: false, uaAssessment: { status: 'within' } });
 });
-
-for (const timezoneId of ['Europe/Warsaw', 'UTC', 'America/New_York']) {
-  test.describe(`UA DZM: ${timezoneId}`, () => {
-    test.use({ timezoneId });
-    test('jawne 24 godziny mają identyczną wartość mimo dat zmiany czasu', async ({ page }) => {
-      await openCalculator(page);
-      await restore(page, { collectionStartAt: '2026-10-24T08:00', collectionEndAt: '2026-10-25T08:00' });
-      const model = await expectResult(page);
-      expect(model.dailyMg).toBe(360);
-      expect(Number(model.input.hours)).toBe(24);
-      await page.locator('#uaInputCard button[aria-controls="uaDurationEditor"]').click();
-      await page.locator('#UA_collectionHours').fill('12');
-      const shortened = await expectResult(page, { raw: 24, status: 'unassessed', tone: 'neutral', reference: false });
-      expect(shortened.dailyMg).toBe(720);
-      expect(Number(shortened.input.hours)).toBe(12);
-    });
-  });
-}

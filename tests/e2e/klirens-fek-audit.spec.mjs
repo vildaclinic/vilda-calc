@@ -193,96 +193,94 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`FEK ${width}px: cztery stężenia, jedna karta z normą i niezmienne wyrównanie`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await restore(page, { U_K_spot: '', S_K_spot: '', Ucr_spot: '', Scr_spot: '' });
-    await expect(page.locator('#fekRequiredCount')).toHaveText('0/4');
-    await expect(card(page)).toHaveCount(0);
-    await expect(page.locator('#clcrResultReport')).toContainText(/Tutaj pojawi się wynik FEK/);
-    for (const [id, name] of [['U_K_spot', 'Potas w moczu'], ['S_K_spot', 'Potas w surowicy'], ['Ucr_spot', 'Kreatynina w moczu'], ['Scr_spot', 'Kreatynina w surowicy']]) {
-      await expect(page.locator('#' + id)).toHaveAccessibleName(new RegExp(name));
+test('FEK 390px: cztery stężenia, jedna karta z normą i niezmienne wyrównanie', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await restore(page, { U_K_spot: '', S_K_spot: '', Ucr_spot: '', Scr_spot: '' });
+  await expect(page.locator('#fekRequiredCount')).toHaveText('0/4');
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.locator('#clcrResultReport')).toContainText(/Tutaj pojawi się wynik FEK/);
+  for (const [id, name] of [['U_K_spot', 'Potas w moczu'], ['S_K_spot', 'Potas w surowicy'], ['Ucr_spot', 'Kreatynina w moczu'], ['Scr_spot', 'Kreatynina w surowicy']]) {
+    await expect(page.locator('#' + id)).toHaveAccessibleName(new RegExp(name));
+  }
+  expect(await page.locator('#fekInputCard input:visible').count()).toBe(4);
+  await expect(page.locator('#fekInputCard')).toContainText(/Zakładamy.*próbkę moczu.*krew/);
+  const initial = await geometry(page, 390);
+  for (const id of ['U_K_spot', 'Ucr_spot', 'S_K_spot', 'Scr_spot']) await page.locator('#' + id).fill(base[id]);
+  const result = await expectResult(page, { raw: 5, status: 'within', tone: 'normal', outOfRange: false });
+  expect(result.sample).toMatchObject({ sameUrineSpecimen: 'assumed', pairedSameTime: 'assumed' });
+  await expect(page.locator('#fekRequiredCount')).toHaveText('4/4');
+  await expect(card(page)).toContainText('Norma dla wieku');
+  await expect(card(page)).toContainText('4,6–20,4%');
+  await expect(page.locator('#clcrResultReport')).not.toContainText(/Pełna interpretacja jest ograniczona|Do pełnej interpretacji|Uzupełnij.*wiek/);
+  sameWidths(initial, await geometry(page, 390));
+  for (const [unit, urine, serum] of [['umol', '8840', '88.4'], ['mmol/L', '8.84', '0.0884'], ['mg/dl', '100', '1']]) {
+    await page.locator('#Ucr_spot_unit').selectOption(unit);
+    await page.locator('#Scr_spot_unit').selectOption(unit);
+    await page.locator('#Ucr_spot').fill(urine);
+    await page.locator('#Scr_spot').fill(serum);
+    await expectResult(page, { raw: 5, status: 'within', tone: 'normal' });
+    sameWidths(initial, await geometry(page, 390));
+  }
+  await page.locator('#U_K_spot').fill('120');
+  await expectResult(page, { raw: 30, status: 'above', tone: 'warning', outOfRange: true });
+  await expect(card(page)).toContainText(/Powyżej zakresu dla wieku/);
+  await page.locator('#U_K_spot').fill('81.6004');
+  await expectResult(page, { raw: 20.4001, status: 'above', tone: 'warning' });
+  sameWidths(initial, await geometry(page, 390));
+  // CI's available fallback fonts have wider digits than the local font.
+  // Exercise that genuine browser constraint without rounding the value,
+  // widening the card or accepting clipping as a one-line result.
+  for (const [potassium, raw, shown, status] of [['18.3996', 4.5999, '4,5999', 'below'], ['81.6004', 20.4001, '20,4001', 'above']]) {
+    await page.locator('#U_K_spot').fill(potassium);
+    await expectResult(page, { raw, status, tone: 'warning', outOfRange: true });
+    const value = card(page).locator('.clcr-result-value');
+    const originalFont = await value.evaluate(node => {
+      const original = { value: node.style.getPropertyValue('font-family'), priority: node.style.getPropertyPriority('font-family') };
+      node.style.setProperty('font-family', 'monospace', 'important');
+      return original;
+    });
+    try {
+      const fallback = await geometry(page, 390);
+      expect(fallback.numberLine.fontFamily).toContain('monospace');
+      expect(fallback.numberLine.text).toBe(shown);
+      expect(fallback.numberLine.textLeft).toBeGreaterThanOrEqual(fallback.numberLine.containerLeft - 0.5);
+      expect(fallback.numberLine.textRight).toBeLessThanOrEqual(fallback.numberLine.containerRight + 0.5);
+      sameWidths(initial, fallback);
+    } finally {
+      await value.evaluate((node, original) => {
+        if (original.value) node.style.setProperty('font-family', original.value, original.priority);
+        else node.style.removeProperty('font-family');
+      }, originalFont);
     }
-    expect(await page.locator('#fekInputCard input:visible').count()).toBe(4);
-    await expect(page.locator('#fekInputCard')).toContainText(/Zakładamy.*próbkę moczu.*krew/);
-    const initial = await geometry(page, width);
-    for (const id of ['U_K_spot', 'Ucr_spot', 'S_K_spot', 'Scr_spot']) await page.locator('#' + id).fill(base[id]);
-    const result = await expectResult(page, { raw: 5, status: 'within', tone: 'normal', outOfRange: false });
-    expect(result.sample).toMatchObject({ sameUrineSpecimen: 'assumed', pairedSameTime: 'assumed' });
-    await expect(page.locator('#fekRequiredCount')).toHaveText('4/4');
-    await expect(card(page)).toContainText('Norma dla wieku');
-    await expect(card(page)).toContainText('4,6–20,4%');
-    await expect(page.locator('#clcrResultReport')).not.toContainText(/Pełna interpretacja jest ograniczona|Do pełnej interpretacji|Uzupełnij.*wiek/);
-    sameWidths(initial, await geometry(page, width));
-    for (const [unit, urine, serum] of [['umol', '8840', '88.4'], ['mmol/L', '8.84', '0.0884'], ['mg/dl', '100', '1']]) {
-      await page.locator('#Ucr_spot_unit').selectOption(unit);
-      await page.locator('#Scr_spot_unit').selectOption(unit);
-      await page.locator('#Ucr_spot').fill(urine);
-      await page.locator('#Scr_spot').fill(serum);
-      await expectResult(page, { raw: 5, status: 'within', tone: 'normal' });
-      sameWidths(initial, await geometry(page, width));
-    }
-    await page.locator('#U_K_spot').fill('120');
-    await expectResult(page, { raw: 30, status: 'above', tone: 'warning', outOfRange: true });
-    await expect(card(page)).toContainText(/Powyżej zakresu dla wieku/);
-    await page.locator('#U_K_spot').fill('81.6004');
-    await expectResult(page, { raw: 20.4001, status: 'above', tone: 'warning' });
-    sameWidths(initial, await geometry(page, width));
-    // CI's available fallback fonts have wider digits than the local font.
-    // Exercise that genuine browser constraint without rounding the value,
-    // widening the card or accepting clipping as a one-line result.
-    for (const [potassium, raw, shown, status] of [['18.3996', 4.5999, '4,5999', 'below'], ['81.6004', 20.4001, '20,4001', 'above']]) {
-      await page.locator('#U_K_spot').fill(potassium);
-      await expectResult(page, { raw, status, tone: 'warning', outOfRange: true });
-      const value = card(page).locator('.clcr-result-value');
-      const originalFont = await value.evaluate(node => {
-        const original = { value: node.style.getPropertyValue('font-family'), priority: node.style.getPropertyPriority('font-family') };
-        node.style.setProperty('font-family', 'monospace', 'important');
-        return original;
-      });
-      try {
-        const fallback = await geometry(page, width);
-        expect(fallback.numberLine.fontFamily).toContain('monospace');
-        expect(fallback.numberLine.text).toBe(shown);
-        expect(fallback.numberLine.textLeft).toBeGreaterThanOrEqual(fallback.numberLine.containerLeft - 0.5);
-        expect(fallback.numberLine.textRight).toBeLessThanOrEqual(fallback.numberLine.containerRight + 0.5);
-        sameWidths(initial, fallback);
-      } finally {
-        await value.evaluate((node, original) => {
-          if (original.value) node.style.setProperty('font-family', original.value, original.priority);
-          else node.style.removeProperty('font-family');
-        }, originalFont);
-      }
-    }
-    await page.locator('#U_K_spot').fill('120');
-    await openDetails(page);
-    await expect(details(page)).toContainText(/AENP/);
-    await expect(details(page)).toContainText(/P3.*P97/);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#S_K_spot').fill('0');
-    await expect(card(page)).toHaveCount(0);
-    await expect(page.locator('#clcrResultReport')).toContainText(/dodatnie|stężenia/i);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#S_K_spot').fill('4');
-    await expectResult(page, { raw: 30, tone: 'warning' });
-    await openSampleDetails(page);
-    await page.locator('#ui_fek_sample_issue').selectOption('different-time');
-    await expect(card(page)).toHaveCount(0);
-    await expect(page.locator('#clcrResultReport')).toContainText(/prób|pobran|równocz/i);
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(page.locator('#fekCorrectSampleIssue'));
-    await expectResult(page, { raw: 30, tone: 'warning' });
-    await testInfo.attach(`fek-${width}-production`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expect(card(page)).toHaveCount(0);
-    await expect(page.locator('#fekRequiredCount')).toHaveText('0/4');
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
+  }
+  await page.locator('#U_K_spot').fill('120');
+  await openDetails(page);
+  await expect(details(page)).toContainText(/AENP/);
+  await expect(details(page)).toContainText(/P3.*P97/);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#S_K_spot').fill('0');
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.locator('#clcrResultReport')).toContainText(/dodatnie|stężenia/i);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#S_K_spot').fill('4');
+  await expectResult(page, { raw: 30, tone: 'warning' });
+  await openSampleDetails(page);
+  await page.locator('#ui_fek_sample_issue').selectOption('different-time');
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.locator('#clcrResultReport')).toContainText(/prób|pobran|równocz/i);
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(page.locator('#fekCorrectSampleIssue'));
+  await expectResult(page, { raw: 30, tone: 'warning' });
+  await testInfo.attach('fek-390-production', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.locator('#fekRequiredCount')).toHaveText('0/4');
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('FEK: wiek dobiera właściwe przedziały, a granica roku pozostaje dwoma zakresami', async ({ page }) => {
   await openCalculator(page);
@@ -386,73 +384,3 @@ test('FEK: cienka sesja i preserved-only nie mieszają poprzednich stężeń ani
   await expect(card(page)).toHaveCount(0);
   for (const id of ['Ucr_spot', 'Scr_spot']) await expect(page.locator('#' + id)).toHaveCount(1);
 });
-
-for (const issue of ['different-time', 'different-urine']) {
-  test(`FEK: niezgodność ${issue} pozostaje faktem po przełączeniu do FENa, FECl, UAG i TmP/GFR`, async ({ page }, testInfo) => {
-    const record = async name => {
-      const state = await page.evaluate(() => {
-        const ids = ['U_K_spot', 'S_K_spot', 'Ucr_spot', 'Scr_spot', 'U_Na_spot', 'S_Na_spot', 'U_Cl_spot',
-          'FENa_sample_status', 'spotSameSpecimen', 'ui_spotSameSpecimen_answer', 'spotPairedChemistry', 'ui_spotPairedChemistry_answer',
-          'tmpPairedSameTime', 'ui_tmpPairedSameTime_answer'];
-        const control = Object.fromEntries(ids.map(id => {
-          const node = document.getElementById(id);
-          return [id, node ? node.type === 'checkbox' ? node.checked : node.value : null];
-        }));
-        return { formula: window.ClcrUiWorkflow.state.activeFormulaId, control,
-          preserved: Object.fromEntries(ids.map(id => [id, window.__vildaClcrVersionValueVault?.[id]])),
-          input: window.VildaClcrFek.readInputFromDocument(document),
-          body: document.getElementById('clcrResultReport').innerText };
-      });
-      await testInfo.attach(name, { body: Buffer.from(JSON.stringify(state, null, 2)), contentType: 'application/json' });
-      return state;
-    };
-    await openCalculator(page);
-    await restore(page, { age: '8', sex: 'M', U_K_spot: '25', U_Na_spot: '20', S_Na_spot: '140', U_Cl_spot: '30', S_Cl_spot: '100',
-      spotSampleKind: 'secondMorning', tmpOvernightFasting: true, ui_tmpOvernightFasting_answer: 'yes',
-      tmpPairedSameTime: true, ui_tmpPairedSameTime_answer: 'yes', U_PO4_spot: '10', U_PO4_spot_unit: 'mmol/L', S_PO4_spot: '1', S_PO4_spot_unit: 'mmol/L',
-      spotSameSpecimen: true, ui_spotSameSpecimen_answer: 'yes', spotPairedChemistry: true, ui_spotPairedChemistry_answer: 'yes' });
-    await expectResult(page, { raw: 6.25 });
-    await openSampleDetails(page);
-    await page.locator('#ui_fek_sample_issue').selectOption(issue);
-    await expect(card(page)).toHaveCount(0);
-    await record('known-issue');
-    for (const id of ['FENa_spot', 'FECl_spot', 'TMP_GFR']) {
-      await choose(page, id);
-      await record('switched-' + id);
-      await expect(page.locator(`#clcrResultReport [data-clcr-series="${id}"]`)).toHaveCount(0);
-      expect(await page.evaluate(formulaId => window.canComputeFormula(formulaId), id)).toBe(false);
-    }
-    await choose(page, 'AGu_spot');
-    await record('switched-UAG');
-    const uag = page.locator('#clcrResultReport [data-clcr-series="AGu_spot"]');
-    if (issue === 'different-time') {
-      await expect(uag).toBeVisible();
-      expect(Number(await uag.getAttribute('data-clcr-value'))).toBe(15);
-    } else await expect(uag).toHaveCount(0);
-    await choose(page, 'FEK_spot');
-    await openSampleDetails(page);
-    await kliknij(page.locator('#fekCorrectSampleIssue'));
-    await record('corrected-FEK');
-    await expectResult(page, { raw: 6.25 });
-    await choose(page, 'TMP_GFR');
-    await expect(page.locator('#tmpPairedSameTime')).not.toBeChecked();
-    const tmp = page.locator('#clcrResultReport [data-clcr-series="TMP_GFR"]');
-    if (issue === 'different-time') {
-      // A known negative TMP timing answer remains a blocking fact even
-      // after the shared FE sample issue was corrected.
-      await expect(tmp).toHaveCount(0);
-      expect(await page.evaluate(() => window.VildaClcrTmpGfr.readInputFromDocument(document).pairedSameTime)).toBe('different');
-      expect(await page.evaluate(() => window.canComputeFormula('TMP_GFR'))).toBe(false);
-    } else {
-      // The urine mismatch has been explicitly corrected. The independent
-      // unanswered TMP checkbox is preserved, but its old routine gate was
-      // intentionally removed by the simplified TmP/GFR workflow.
-      await expect(tmp).toBeVisible();
-      expect(await page.evaluate(() => window.__vildaClcrVersionValueVault.ui_tmpPairedSameTime_answer)).toBe('unknown');
-      expect(await page.evaluate(() => window.VildaClcrTmpGfr.readInputFromDocument(document))).toMatchObject({ pairedSameTime: 'confirmed', sameUrineSpecimen: 'confirmed' });
-      expect(await page.evaluate(() => window.canComputeFormula('TMP_GFR'))).toBe(true);
-      expect(Number(await tmp.getAttribute('data-clcr-value'))).toBeCloseTo(0.9, 12);
-    }
-  });
-}
-

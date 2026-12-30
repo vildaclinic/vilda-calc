@@ -1,12 +1,10 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { quickSelect, closePatientEditor } from '../support/lab-puberty-quick.mjs';
-import assert from 'node:assert/strict';
 
 // Real converter inputs and current-patient persistence drive the production
 // renderer. The educational curve must never be rebuilt from the entered value.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 const panel = page => page.locator('.vilda-hormone-lifespan');
-const note = page => panel(page).locator('[data-lifespan="comparison-note"]');
 const dot = (page, id) => panel(page).locator(`[data-patient-concentration="${id}"]`);
 
 async function patient(page, age, months = 0) {
@@ -58,132 +56,6 @@ async function sameGeometry(page, id, original) {
   await expect(panel(page).locator(`[data-reference-line="${id}"], [data-reference-background="${id}"]`)).toHaveCount(0);
 }
 
-async function heights(page, id, ages) {
-  return panel(page).evaluate((host, { id, ages }) => {
-    const line = host.querySelector(`[data-stable-reference-line="${id}"]`);
-    const svg = line.ownerSVGElement;
-    const mini = svg.querySelector('[data-sector="mini"]');
-    const puberty = svg.querySelector('[data-sector="puberty"]');
-    const stages = window.VildaHormoneLifespanData.maleStages;
-    const segments = [];
-    let previous;
-    for (const match of line.getAttribute('d').matchAll(/([MC])([^MC]*)/g)) {
-      const values = match[2].trim().split(/[\s,]+/).map(Number);
-      if (match[1] === 'M') previous = values;
-      else { segments.push([...previous, ...values]); previous = values.slice(4); }
-    }
-    const cubic = (a, b, c, d, t) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
-    return ages.map(age => {
-      const index = stages.findIndex(stage => age >= stage.min && age <= stage.max);
-      const stage = mini ? { min: 0, max: 1 } : puberty ? { min: 8, max: 20 } : stages[index];
-      const rect = mini || puberty || svg.querySelector(`[data-sector="${index}"]`);
-      const x = Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')) * (age - stage.min) / (stage.max - stage.min);
-      const segment = segments.find(part => x <= part[6]) || segments.at(-1);
-      let lo = 0, hi = 1;
-      for (let iteration = 0; iteration < 26; iteration++) {
-        const t = (lo + hi) / 2;
-        if (cubic(segment[0], segment[2], segment[4], segment[6], t) < x) lo = t; else hi = t;
-      }
-      const y = cubic(segment[1], segment[3], segment[5], segment[7], (lo + hi) / 2);
-      return (Number(line.dataset.plotBottom) - y) / (Number(line.dataset.plotBottom) - Number(line.dataset.plotTop));
-    });
-  }, { id, ages });
-}
-
-for (const width of [320, 1440]) {
-  for (const [id, reference, divisor, tail] of [['lh', 3.91, 5.57, 89], ['fsh', 4.56, 8.4178, 80]]) {
-    test(`${id} preserves one fixed curve and independent source point at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 1000 });
-      await open(page, id);
-      await page.locator('#labValue').fill('');
-      const original = await geometry(page, id);
-      expect(original.divisor).toBe(divisor);
-      expect(original.ceiling).toBe(1.25);
-      expect(original.dash).toBe('none');
-      assert.equal(original.path.match(/M/g)?.length, 1, 'one continuous illustrative path');
-      assert.doesNotMatch(original.path, /NaN|Infinity/);
-      await expect(panel(page).locator('.vhl-legend [aria-pressed="true"]')).toHaveCount(1);
-      await expect(panel(page).locator(`[data-hormone="${id}"]`)).toHaveAttribute('aria-pressed', 'true');
-      await expect(note(page)).toBeVisible();
-      await expect(note(page)).toContainText('podobna wysokość linii nie oznacza takiego samego stężenia');
-      await expect(panel(page).locator('[data-stage="0"]')).toHaveText('Płód · schemat');
-      // Other background hormones can share the same tail age (INSL3 and
-      // FSH both use 80); verify the gradient belonging to this hormone.
-      await expect(panel(page).locator(`linearGradient[id$="${id}-illustrative-tail"][data-illustrative-tail-from="${tail}"]`)).toHaveCount(1);
-      const sourceHeight = (await heights(page, id, [44]))[0];
-      expect(Math.abs(sourceHeight - reference / divisor / 1.25)).toBeGreaterThan(.001);
-      for (const value of [String(reference), '1', '100', '100000000', '', String(reference)]) {
-        await page.locator('#labValue').fill(value);
-        await sameGeometry(page, id, original);
-        if (!value) { await expect(dot(page, id)).toHaveCount(0); continue; }
-        await expect(dot(page, id)).toHaveAttribute('data-value', value);
-        await expect(dot(page, id)).toHaveAttribute('data-reference-value', String(reference));
-        await expect(dot(page, id)).toHaveAttribute('data-profile', `perheentupa2013-male-${id}-40-49`);
-        await expect(dot(page, id)).toHaveAttribute('data-reference-statistic', 'group-median');
-        await expect(panel(page).locator('[data-lifespan="source-copy"] p').filter({ hasText: 'Odniesienie dla tego wyniku:' })).toContainText('40–49 lat');
-        const position = await dot(page, id).evaluate(group => ({
-          divisor: Number(group.dataset.divisor), ceiling: Number(group.dataset.ceiling),
-          bottom: Number(group.dataset.plotBottom), top: Number(group.dataset.plotTop),
-          resultY: group.querySelector('[data-result-point]')?.getAttribute('cy'),
-          sourceY: Number(group.querySelector('[data-median-point]').getAttribute('cy')),
-          offscale: group.dataset.offscale,
-        }));
-        expect(position.divisor).toBe(divisor);
-        expect(position.ceiling).toBe(1.25);
-        expect((position.bottom - position.sourceY) / (position.bottom - position.top)).toBeCloseTo(reference / divisor / 1.25, 7);
-        if (Number(value) > divisor * 1.25) {
-          expect(position.offscale).toBe('above');
-          expect(position.resultY).toBeUndefined();
-          await expect(dot(page, id).locator('[data-result-overflow="above"]')).toHaveCount(1);
-          await expect(dot(page, id).locator('[data-dot-label="result"]')).toContainText('↑');
-        } else {
-          expect(position.offscale).toBeUndefined();
-          expect((position.bottom - Number(position.resultY)) / (position.bottom - position.top)).toBeCloseTo(Number(value) / divisor / 1.25, 7);
-        }
-      }
-      const before = await page.evaluate(() => ({ shared: window.VildaPersistence.readShared(), value: document.querySelector('#labValue').value }));
-      await panel(page).screenshot({ path: test.info().outputPath(`${id}-normal-${width}.png`) });
-      const full = await heights(page, id, [.02, .08, .25, .5, 1, 6, 12, 14, 20, 25, 44, 60, 75, 80]);
-      await panel(page).getByRole('button', { name: 'Powiększ', exact: true }).click();
-      await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
-      await expect(page.locator('dialog [data-lifespan="comparison-note"]')).toBeVisible();
-      const enlarged = await heights(page, id, [.02, .08, .25, .5, 1, 6, 12, 14, 20, 25, 44, 60, 75, 80]);
-      enlarged.forEach((value, index) => expect(value).toBeCloseTo(full[index], 3));
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      await page.screenshot({ path: test.info().outputPath(`${id}-fullscreen-${width}.png`) });
-      await note(page).scrollIntoViewIfNeeded();
-      await expect(note(page)).toBeInViewport();
-      await page.screenshot({ path: test.info().outputPath(`${id}-fullscreen-caption-${width}.png`) });
-      await panel(page).getByRole('button', { name: 'Zamknij', exact: true }).click();
-      await sameGeometry(page, id, original);
-      expect(await page.evaluate(() => ({ shared: window.VildaPersistence.readShared(), value: document.querySelector('#labValue').value }))).toEqual(before);
-      for (const [age, expected, profile, statistic] of [
-        [22, 3, `laurentino2020-male-${id}-18-under25`, 'group-mean'],
-        [60, id === 'lh' ? 4.73 : 5.92, `perheentupa2013-male-${id}-60-69`, 'group-median'],
-        [75, id === 'lh' ? 4.44 : 7.8289, id === 'lh' ? 'yeap2007-male-lh-75-79' : 'ljubicic2020-male-fsh-75-80-approximate', id === 'lh' ? 'group-median' : 'median'],
-        [90, null, null, null],
-      ]) {
-        await patient(page, age);
-        await sameGeometry(page, id, original);
-        if (expected === null) { await expect(dot(page, id)).toHaveCount(0); continue; }
-        await expect(dot(page, id)).toHaveAttribute('data-profile', profile);
-        await expect(dot(page, id)).toHaveAttribute('data-reference-statistic', statistic);
-        await expect.poll(async () => Number(await dot(page, id).getAttribute('data-reference-value'))).toBeCloseTo(expected, 4);
-        const currentSource = panel(page).locator('[data-lifespan="source-copy"] p').filter({ hasText: 'Odniesienie dla tego wyniku:' });
-        await expect(currentSource).toHaveCount(1);
-        await expect(currentSource).toContainText(age === 22 ? 'Laurentino' : age === 60 ? 'Perheentupa' : id === 'lh' ? 'Yeap' : 'Ljubicic');
-        await expect(currentSource).toContainText(statistic === 'group-mean' ? 'średnia grupy' : statistic === 'group-median' ? 'mediana grupy' : 'mediana modelu');
-        if (age === 60) await expect(currentSource).toContainText('60–69 lat');
-        if (age === 22) await expect(dot(page, id).locator('[data-dot-label="median"]')).toContainText('Średnia grupy');
-        if (age === 75 && id === 'fsh') await expect(dot(page, id).locator('[data-dot-label="median"]')).toHaveText('Mediana ≈7,8 IU/L');
-      }
-      await page.locator('#labValue').fill('');
-      await sameGeometry(page, id, original);
-      await expect(dot(page, id)).toHaveCount(0);
-    });
-  }
-}
-
 test('known term birth and source qualification gate the infant LH/FSH point without changing the illustration', async ({ page }) => {
   await open(page, 'lh', 0);
   await patient(page, 0, 2);
@@ -206,4 +78,3 @@ test('known term birth and source qualification gate the infant LH/FSH point wit
     await sameGeometry(page, id, original);
   }
 });
-

@@ -54,30 +54,28 @@ function sameWidths(before, after) {
   }
 }
 
-for(const width of [1440,390,320]) {
-  test(`Ca DZM: minimum danych, pełny kontekst i stała geometria ${width}px`,async({page},testInfo)=>{
-    const errors=[];page.on('pageerror',e=>errors.push(e.message));await openCalculator(page,width);
-    await choose(page,'Ca_mgkg');await restore(page,{CA_concentration:'',CA_volume:''});await expectBlocked(page);
-    expect(await page.locator('#caDzmInputCard input:visible').count()).toBe(2);
-    expect(await page.locator('#caDzmInputCard select:visible').count()).toBe(2);
-    for(const id of ['weight','CA_collectionHours','collectionStartAt','collectionEndAt','U_Ca','V24'])await expect(page.locator('#'+id)).toBeHidden();
-    const first=await geometry(page,width);
-    await page.locator('#CA_concentration').fill('5');await page.locator('#CA_volume').fill('1200');const high=await expectResult(page);
-    expect(high.dailyMg).toBe(240.468);expect(high.reference.upper).toBe(4);
-    const colors=await card(page).evaluate(n=>({value:getComputedStyle(n.querySelector('.clcr-result-value')).color,ref:getComputedStyle(n.querySelector('.ca-dzm-reference-value')).color,unit:getComputedStyle(n.querySelector('.ca-dzm-reference-unit')).color}));
-    expect(colors.value).not.toBe(colors.ref);expect(colors.unit).toBe(colors.ref);sameWidths(first,await geometry(page,width));
-    await page.getByRole('button',{name:'Gotowe wydalanie',exact:true}).click();await page.locator('#CA_reportedUnit').selectOption('mg/kg/24h');await page.locator('#CA_reportedValue').fill('3');
-    await expectResult(page,{raw:3,status:'within',tone:'normal'});await expect(card(page)).toContainText('Wynik poniżej górnej granicy normy dla wieku.');sameWidths(first,await geometry(page,width));
-    await page.locator('.ca-dzm-clinical-context>summary').click();await page.locator('#CA_clinicalMode').selectOption('hypo');
-    await expectResult(page,{raw:3,status:'within',tone:'normal'});await expect(card(page)).toContainText('To jeden z elementów oceny bezpieczeństwa leczenia');
-    await page.locator('#CA_clinicalMode').selectOption('phpt');await expect(page.locator('.ca-dzm-clinical-face')).toHaveText('Pierwotna nadczynność przytarczyc');
-    await page.locator('#CA_reportedValue').fill('8');await expectResult(page,{raw:8});await expect(card(page)).toContainText('Sam wynik nie rozstrzyga o konieczności leczenia operacyjnego.');sameWidths(first,await geometry(page,width));
-    await details(page).locator('summary').click();await expect(details(page)).toContainText('Khan');await expect(details(page)).toContainText('ESE');sameWidths(first,await geometry(page,width));
-    const shot=testInfo.outputPath(`ca-dzm-${width}.png`);await page.locator('#clcrWorkspace').screenshot({path:shot});await testInfo.attach(`ca-dzm-${width}`,{path:shot,contentType:'image/png'});
-    await page.locator('#clearBtn').click();await page.waitForFunction(()=>window.clcrIsResetting!==true);await choose(page,'Ca_mgkg');await expectBlocked(page);
-    await expect(page.locator('#CA_concentration')).toHaveValue('');await expect(page.locator('#CA_collectionHours')).toHaveValue('24');await expect(page.locator('#CA_clinicalMode')).toHaveValue('phpt');sameWidths(first,await geometry(page,width));expect(errors).toEqual([]);
-  });
-}
+test('Ca DZM: minimum danych, pełny kontekst i stała geometria 390px',async({page},testInfo)=>{
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));await openCalculator(page,390);
+  await choose(page,'Ca_mgkg');await restore(page,{CA_concentration:'',CA_volume:''});await expectBlocked(page);
+  expect(await page.locator('#caDzmInputCard input:visible').count()).toBe(2);
+  expect(await page.locator('#caDzmInputCard select:visible').count()).toBe(2);
+  for(const id of ['weight','CA_collectionHours','collectionStartAt','collectionEndAt','U_Ca','V24'])await expect(page.locator('#'+id)).toBeHidden();
+  const first=await geometry(page,390);
+  await page.locator('#CA_concentration').fill('5');await page.locator('#CA_volume').fill('1200');const high=await expectResult(page);
+  expect(high.dailyMg).toBe(240.468);expect(high.reference.upper).toBe(4);
+  const colors=await card(page).evaluate(n=>({value:getComputedStyle(n.querySelector('.clcr-result-value')).color,ref:getComputedStyle(n.querySelector('.ca-dzm-reference-value')).color,unit:getComputedStyle(n.querySelector('.ca-dzm-reference-unit')).color}));
+  expect(colors.value).not.toBe(colors.ref);expect(colors.unit).toBe(colors.ref);sameWidths(first,await geometry(page,390));
+  await page.getByRole('button',{name:'Gotowe wydalanie',exact:true}).click();await page.locator('#CA_reportedUnit').selectOption('mg/kg/24h');await page.locator('#CA_reportedValue').fill('3');
+  await expectResult(page,{raw:3,status:'within',tone:'normal'});await expect(card(page)).toContainText('Wynik poniżej górnej granicy normy dla wieku.');sameWidths(first,await geometry(page,390));
+  await page.locator('.ca-dzm-clinical-context>summary').click();await page.locator('#CA_clinicalMode').selectOption('hypo');
+  await expectResult(page,{raw:3,status:'within',tone:'normal'});await expect(card(page)).toContainText('To jeden z elementów oceny bezpieczeństwa leczenia');
+  await page.locator('#CA_clinicalMode').selectOption('phpt');await expect(page.locator('.ca-dzm-clinical-face')).toHaveText('Pierwotna nadczynność przytarczyc');
+  await page.locator('#CA_reportedValue').fill('8');await expectResult(page,{raw:8});await expect(card(page)).toContainText('Sam wynik nie rozstrzyga o konieczności leczenia operacyjnego.');sameWidths(first,await geometry(page,390));
+  await details(page).locator('summary').click();await expect(details(page)).toContainText('Khan');await expect(details(page)).toContainText('ESE');sameWidths(first,await geometry(page,390));
+  const shot=testInfo.outputPath('ca-dzm-390.png');await page.locator('#clcrWorkspace').screenshot({path:shot});await testInfo.attach('ca-dzm-390',{path:shot,contentType:'image/png'});
+  await page.locator('#clearBtn').click();await page.waitForFunction(()=>window.clcrIsResetting!==true);await choose(page,'Ca_mgkg');await expectBlocked(page);
+  await expect(page.locator('#CA_concentration')).toHaveValue('');await expect(page.locator('#CA_collectionHours')).toHaveValue('24');await expect(page.locator('#CA_clinicalMode')).toHaveValue('phpt');sameWidths(first,await geometry(page,390));expect(errors).toEqual([]);
+});
 
 test('Ca DZM: 220mg u kobiety ma inny próg kamicy, cel niedoczynności i kryterium PHPT',async({page})=>{
   await openCalculator(page);

@@ -138,4 +138,3 @@ test('V: punkt z wcześniejszej wizyty w tym samym wieku — bez odznaki i ostrz
   await expect(taWizyta(frame)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
-

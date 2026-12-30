@@ -132,8 +132,3 @@ test('wybrane „Leczenie”: bez pustej sekcji drugiego leczenia na ekranie i w
   await expect(gh).toBeVisible();
   await expect(otylosc).toBeVisible();
 });
-
-test.describe('telefon', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-});

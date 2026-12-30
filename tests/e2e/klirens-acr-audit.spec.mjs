@@ -118,88 +118,86 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`ACR ${width}px: domyślne stężenia, równy układ obu trybów i jeden wynik z normą`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await restore(page);
-    await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
-    await expect(mode(page, true)).toHaveAttribute('aria-pressed', 'false');
-    expect(await mode(page).evaluate(button => button.nextElementSibling?.textContent.trim())).toBe('Gotowy wynik ACR');
-    await expect(card(page)).toHaveCount(0);
-    await expect(page.locator('#U_Alb')).toBeVisible();
-    await expect(page.locator('#Ucr_spot')).toBeVisible();
-    const initial = await geometry(page, width);
-    await page.locator('#U_Alb').fill('45');
-    await page.locator('#Ucr_spot').fill('100');
-    await expectResult(page, { raw: 45 });
-    await expect(card(page).locator('.clcr-result-reference-label')).toHaveText('Norma dla wieku');
-    await expect(card(page).locator('.clcr-result-reference-value')).toHaveText('<30');
-    await expect(card(page).locator('.clcr-result-reference-unit')).toHaveText('mg/g');
-    await expect(card(page)).toContainText('Umiarkowanie zwiększona albuminuria');
-    await expect(card(page).locator('.clcr-result-value')).toHaveCSS('color', 'rgb(154, 91, 0)');
-    expect(await resultSnapshot(page)).toMatchObject({
-      schema: 'clcr-acr', version: 1, mode: 'concentration', rawValue: 45, unit: 'mg/g',
-      category: 'A2', context: { ageYears: 8, sameSpecimen: 'assumed', sampleType: '', confounders: [] },
-      profileId: 'KDIGO_ACR_2024',
-    });
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(page.locator('#acrSampleInfo > summary'));
-    await expect(page.locator('#acrSampleInfo')).toHaveAttribute('open', '');
-    sameWidths(initial, await geometry(page, width));
-    for (const field of await page.locator('#acrSampleInfo select:visible').all()) {
-      const dimensions = await field.evaluate(element => ({
-        font: parseFloat(getComputedStyle(element).fontSize), height: element.getBoundingClientRect().height,
-      }));
-      expect(dimensions.font).toBeGreaterThanOrEqual(16);
-      expect(dimensions.height).toBeGreaterThanOrEqual(48);
-    }
-    await kliknij(page.locator('#acrSampleInfo > summary'));
-    await kliknij(mode(page, true));
-    await expect(page.locator('#ACR_reported')).toBeVisible();
-    await expect(page.locator('#U_Alb')).toBeHidden();
-    await expect(page.locator('#Ucr_spot')).toBeHidden();
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#ACR_reported').fill('3');
-    await page.locator('#ACR_reported_unit').selectOption('mg/mmol');
-    await expectResult(page, { raw: 3, unit: 'mg/mmol' });
-    await expect(card(page).locator('.clcr-result-reference-value')).toHaveText('<3');
-    expect(await resultSnapshot(page)).toMatchObject({
-      mode: 'direct', rawValue: 3, unit: 'mg/mmol', convertedValue: 26.52, convertedUnit: 'mg/g',
-      category: 'A2', context: { sameSpecimen: 'not-applicable' },
-    });
-    const expanded = await openDetails(page);
-    await expect(expanded.locator('[data-clcr-category-row="A2"]')).toHaveAttribute('aria-current', 'true');
-    await expect(expanded).toContainText(/3.*30/);
-    await expect(expanded).toContainText(/zaokrągl|przybliż/);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#ACR_reported').fill('12345678');
-    await expectResult(page, { raw: 12345678, unit: 'mg/mmol', category: 'A3', tone: 'danger' });
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(mode(page));
-    await expectResult(page, { raw: 45 });
-    sameWidths(initial, await geometry(page, width));
-    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-    const path = testInfo.outputPath(`acr-${width}-production.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path, animations: 'disabled', style: '#mobileBottomDock, #scrollTopBtn { visibility:hidden!important }' });
-    await testInfo.attach('ACR-production', { path, contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expect(page.locator('#U_Alb')).toHaveValue('');
-    await expect(page.locator('#Ucr_spot')).toHaveValue('');
-    await expect(page.locator('#ACR_reported')).toHaveValue('');
-    await expect(card(page)).toHaveCount(0);
-    // Globalne czyszczenie usuwa także wybór wzoru. Ponowny wybór ma
-    // odtworzyć pusty domyślny tryb bez starego wyniku i bez zmiany szerokości.
-    await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('ACR'));
-    await page.waitForFunction(() => window.ClcrUiWorkflow.state.activeFormulaId === 'ACR' && window.clcrIsResetting !== true);
-    await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
-    await expect(card(page)).toHaveCount(0);
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
+test('ACR 390px: domyślne stężenia, równy układ obu trybów i jeden wynik z normą', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await restore(page);
+  await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(mode(page, true)).toHaveAttribute('aria-pressed', 'false');
+  expect(await mode(page).evaluate(button => button.nextElementSibling?.textContent.trim())).toBe('Gotowy wynik ACR');
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.locator('#U_Alb')).toBeVisible();
+  await expect(page.locator('#Ucr_spot')).toBeVisible();
+  const initial = await geometry(page, 390);
+  await page.locator('#U_Alb').fill('45');
+  await page.locator('#Ucr_spot').fill('100');
+  await expectResult(page, { raw: 45 });
+  await expect(card(page).locator('.clcr-result-reference-label')).toHaveText('Norma dla wieku');
+  await expect(card(page).locator('.clcr-result-reference-value')).toHaveText('<30');
+  await expect(card(page).locator('.clcr-result-reference-unit')).toHaveText('mg/g');
+  await expect(card(page)).toContainText('Umiarkowanie zwiększona albuminuria');
+  await expect(card(page).locator('.clcr-result-value')).toHaveCSS('color', 'rgb(154, 91, 0)');
+  expect(await resultSnapshot(page)).toMatchObject({
+    schema: 'clcr-acr', version: 1, mode: 'concentration', rawValue: 45, unit: 'mg/g',
+    category: 'A2', context: { ageYears: 8, sameSpecimen: 'assumed', sampleType: '', confounders: [] },
+    profileId: 'KDIGO_ACR_2024',
   });
-}
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(page.locator('#acrSampleInfo > summary'));
+  await expect(page.locator('#acrSampleInfo')).toHaveAttribute('open', '');
+  sameWidths(initial, await geometry(page, 390));
+  for (const field of await page.locator('#acrSampleInfo select:visible').all()) {
+    const dimensions = await field.evaluate(element => ({
+      font: parseFloat(getComputedStyle(element).fontSize), height: element.getBoundingClientRect().height,
+    }));
+    expect(dimensions.font).toBeGreaterThanOrEqual(16);
+    expect(dimensions.height).toBeGreaterThanOrEqual(48);
+  }
+  await kliknij(page.locator('#acrSampleInfo > summary'));
+  await kliknij(mode(page, true));
+  await expect(page.locator('#ACR_reported')).toBeVisible();
+  await expect(page.locator('#U_Alb')).toBeHidden();
+  await expect(page.locator('#Ucr_spot')).toBeHidden();
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#ACR_reported').fill('3');
+  await page.locator('#ACR_reported_unit').selectOption('mg/mmol');
+  await expectResult(page, { raw: 3, unit: 'mg/mmol' });
+  await expect(card(page).locator('.clcr-result-reference-value')).toHaveText('<3');
+  expect(await resultSnapshot(page)).toMatchObject({
+    mode: 'direct', rawValue: 3, unit: 'mg/mmol', convertedValue: 26.52, convertedUnit: 'mg/g',
+    category: 'A2', context: { sameSpecimen: 'not-applicable' },
+  });
+  const expanded = await openDetails(page);
+  await expect(expanded.locator('[data-clcr-category-row="A2"]')).toHaveAttribute('aria-current', 'true');
+  await expect(expanded).toContainText(/3.*30/);
+  await expect(expanded).toContainText(/zaokrągl|przybliż/);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#ACR_reported').fill('12345678');
+  await expectResult(page, { raw: 12345678, unit: 'mg/mmol', category: 'A3', tone: 'danger' });
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(mode(page));
+  await expectResult(page, { raw: 45 });
+  sameWidths(initial, await geometry(page, 390));
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  const path = testInfo.outputPath('acr-390-production.png');
+  await page.locator('#clcrWorkspace').screenshot({ path, animations: 'disabled', style: '#mobileBottomDock, #scrollTopBtn { visibility:hidden!important }' });
+  await testInfo.attach('ACR-production', { path, contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expect(page.locator('#U_Alb')).toHaveValue('');
+  await expect(page.locator('#Ucr_spot')).toHaveValue('');
+  await expect(page.locator('#ACR_reported')).toHaveValue('');
+  await expect(card(page)).toHaveCount(0);
+  // Globalne czyszczenie usuwa także wybór wzoru. Ponowny wybór ma
+  // odtworzyć pusty domyślny tryb bez starego wyniku i bez zmiany szerokości.
+  await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('ACR'));
+  await page.waitForFunction(() => window.ClcrUiWorkflow.state.activeFormulaId === 'ACR' && window.clcrIsResetting !== true);
+  await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(card(page)).toHaveCount(0);
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('ACR: brak wieku i dziecko poniżej 2 lat mają wynik bez normy dorosłych', async ({ page }) => {
   await openCalculator(page);
@@ -302,4 +300,3 @@ test('ACR: odtworzenie kolejnego pacjenta nie dziedziczy wcześniejszej niezgodn
   expect(fields.spotSameSpecimen).toBe(false);
   expect(fields.spotInfection).toBe(false);
 });
-

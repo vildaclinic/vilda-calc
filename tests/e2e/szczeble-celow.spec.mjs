@@ -60,5 +60,4 @@ test.describe('P-SZCZEBLE — Droga do normy BMI', () => {
     expect(r.tekst, 'jedyny nowy próg w aplikacji ma podane źródło').toContain('Reinehr 2016');
     expect(r.tekst).toContain('97. centyl — koniec otyłości');
   });
-
 });

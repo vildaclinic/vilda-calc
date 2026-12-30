@@ -129,4 +129,3 @@ test('niedowaga 2–4 lata: Z2 bez liczb, talerz malucha, kontrola co 4–6 tygo
   expect(zl(n12, 'talerz')).toMatch(/i awokado; nie należy ograniczać jakichkolwiek grup produktów\.$/u);
   expect(d8.punkty.talerz).toContain('nie ograniczać grup produktów');
 });
-

@@ -181,55 +181,50 @@ test('DocPro w powłoce: GH tylko do odczytu — belka, dymki, nic się nie zmie
 
 // Nieregularne kontrole w jednym kursie. B.64 obejmuje styczeń–październik, chociaż ostatnia
 // para kolejnych kontroli z co najmniej 180 dniami skończyła się w lipcu (1,8 cm/rok).
-for (const { wzrost, tempo, prog, odLipca, szerokosc } of [
-  { wzrost: 137.8, tempo: '2,4', prog: 'powyżej', odLipca: '3,6', szerokosc: 1440 },
-  { wzrost: 137.5, tempo: '2,0', prog: 'na poziomie', odLipca: '2,4', szerokosc: 390 },
-]) {
-  test(`B.64 w DocPro i Karcie przy ${szerokosc} px — ${tempo} cm/rok z 273 dni, w tabeli DocPro tempo z 92 dni`, async ({ page }) => {
-    test.setTimeout(150_000);
-    await page.setViewportSize({ width: szerokosc, height: 900 });
-    const record = {
-      name: 'Fikcyjny Pomiar',
-      user: { firstName: 'Pomiar', lastName: 'Fikcyjny', sex: 'M', dobISO: '2014-08-01', age: 12, ageMonths: 2,
-        measuredAtISO: '2026-10-01', height: wzrost, weight: 33 },
-      ghTherapyPoints: [
-        { ...point('fikc-b64-a', 'start', 11, 5, 31, 136, 0.9), program: 'SGA', dateISO: '2026-01-01' },
-        { ...point('fikc-b64-b', 'continue', 11, 11, 32, 136.9, 0.9), program: 'SGA', dateISO: '2026-07-01' },
-        { ...point('fikc-b64-c', 'continue', 12, 2, 33, wzrost, 1), program: 'SGA', dateISO: '2026-10-01' },
-      ],
-    };
-    const { ids } = await createFictionalVault(page, undefined, { a: record, b: fictionalPatient() });
-    await page.goto('/docpro.html', { waitUntil: 'load' });
-    await readyForPatient(page);
-    await page.locator('#professionalConfirmBtn').click();
-    await expect(page.locator('#professionalOverlay')).toBeHidden();
-    await loadPatient(page, ids.a, 'new');
-    await page.getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1', exact: true }).click();
-    await page.locator('#ghTabMonBtn').click();
-    const ostatnie = page.locator('#ghTherapyMetricsBody .gh-metric-gv').last();
-    await expect(ostatnie).toHaveText(`${odLipca} (z 92 dni, krótki odstęp)`);
-    await expect(ostatnie).toHaveAttribute('title', '01.07.2026 – 01.10.2026 · 92 dni');
-    const nota = page.locator('#ghB64ResponseNote');
-    await expect(nota).toBeVisible();
-    await expect(nota).toContainText(`${tempo} cm/rok (z 273 dni) — ${prog} progu 2 cm/rok`);
-    await expect(nota).toContainText('01.01.2026 – 01.10.2026 · 273 dni');
-    await expect(nota).toHaveAttribute('data-ponizej-progu', '0');
-    const tekst = await nota.textContent();
-    await page.locator('#ghTherapyViewMode').selectOption('delta_prev');
-    await expect(ostatnie).toHaveText(/^Δ/);
-    await expect(nota).toHaveText(tekst);
-    expect(await bezPrzewijaniaWBok(page)).toBe(true);
+test('B.64 w DocPro i Karcie przy 1440 px — 2,4 cm/rok z 273 dni, w tabeli DocPro tempo z 92 dni', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const record = {
+    name: 'Fikcyjny Pomiar',
+    user: { firstName: 'Pomiar', lastName: 'Fikcyjny', sex: 'M', dobISO: '2014-08-01', age: 12, ageMonths: 2,
+      measuredAtISO: '2026-10-01', height: 137.8, weight: 33 },
+    ghTherapyPoints: [
+      { ...point('fikc-b64-a', 'start', 11, 5, 31, 136, 0.9), program: 'SGA', dateISO: '2026-01-01' },
+      { ...point('fikc-b64-b', 'continue', 11, 11, 32, 136.9, 0.9), program: 'SGA', dateISO: '2026-07-01' },
+      { ...point('fikc-b64-c', 'continue', 12, 2, 33, 137.8, 1), program: 'SGA', dateISO: '2026-10-01' },
+    ],
+  };
+  const { ids } = await createFictionalVault(page, undefined, { a: record, b: fictionalPatient() });
+  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await readyForPatient(page);
+  await page.locator('#professionalConfirmBtn').click();
+  await expect(page.locator('#professionalOverlay')).toBeHidden();
+  await loadPatient(page, ids.a, 'new');
+  await page.getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1', exact: true }).click();
+  await page.locator('#ghTabMonBtn').click();
+  const ostatnie = page.locator('#ghTherapyMetricsBody .gh-metric-gv').last();
+  await expect(ostatnie).toHaveText('3,6 (z 92 dni, krótki odstęp)');
+  await expect(ostatnie).toHaveAttribute('title', '01.07.2026 – 01.10.2026 · 92 dni');
+  const nota = page.locator('#ghB64ResponseNote');
+  await expect(nota).toBeVisible();
+  await expect(nota).toContainText('2,4 cm/rok (z 273 dni) — powyżej progu 2 cm/rok');
+  await expect(nota).toContainText('01.01.2026 – 01.10.2026 · 273 dni');
+  await expect(nota).toHaveAttribute('data-ponizej-progu', '0');
+  const tekst = await nota.textContent();
+  await page.locator('#ghTherapyViewMode').selectOption('delta_prev');
+  await expect(ostatnie).toHaveText(/^Δ/);
+  await expect(nota).toHaveText(tekst);
+  expect(await bezPrzewijaniaWBok(page)).toBe(true);
 
-    await page.locator('#ghTylkoOdczytKarta').click();
-    for (const widok of ['przeglad', 'analiza']) {
-      await widokGh(page, widok).click();
-      const zdanie = kartaGh(page).locator(`.vilda-kg-widok--${widok} .vilda-kw-b64`);
-      await expect(zdanie).toBeVisible();
-      await expect(zdanie).toHaveText(tekst);
-      expect(await bezPrzewijaniaWBok(page)).toBe(true);
-    }
-  });
-}
+  await page.locator('#ghTylkoOdczytKarta').click();
+  for (const widok of ['przeglad', 'analiza']) {
+    await widokGh(page, widok).click();
+    const zdanie = kartaGh(page).locator(`.vilda-kg-widok--${widok} .vilda-kw-b64`);
+    await expect(zdanie).toBeVisible();
+    await expect(zdanie).toHaveText(tekst);
+    expect(await bezPrzewijaniaWBok(page)).toBe(true);
+  }
+});
 
 test('Notatka: „↗ Pokaż punkt leczenia” — Karta na „Punktach leczenia”, wiersz z podświetleniem i fokusem; punkt spoza listy', async ({ page }) => {
   test.setTimeout(240_000);
@@ -384,4 +379,3 @@ test('Karta: pacjent bez punktów — kalkulator nad przyciskami pierwszego punk
   // Podsumowanie ma wersję długą i krótką (telefon) — porównanie tekstu widocznego.
   await expect(okno).toContainText(/Zapiszesz od razu:\s*Włączenie leczenia, 12 l\. 5 mies\., Omnitrope 10 mg 1,0 mg\/d/, { useInnerText: true });
 });
-

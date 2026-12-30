@@ -1,12 +1,9 @@
 import { test as currentTest } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { createFictionalAccount, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { patientRecord } from '../support/visit-identity-fixture.mjs';
 import { registerFictionalPlan } from '../support/fictional-pro-fixture.mjs';
-
-const previousFormTest = test.extend({ baseURL: withPreviousHomeRelease });
 
 // P-CEL-WLASNY-ZAPIS (decyzja właściciela 2026-09-30): „Cel własny” (P-DIETA-CEL-WLASNY rata C/C′) zapisuje się
 // w rekordzie pacjenta (plan.customGoalKg). Wraca przy „Wczytaj → Odtwórz zapis” i po F5; „Wczytaj → Nowy pomiar”

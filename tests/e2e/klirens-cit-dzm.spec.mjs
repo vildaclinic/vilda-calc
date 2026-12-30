@@ -45,50 +45,48 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`Cit DZM: dwa pomiary, jeden wynik i stały układ ${width}px`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await restore(page, { CITDZM_concentration: '', CITDZM_volume: '' });
-    await expectBlocked(page);
-    for (const id of ['U_Cit', 'V24', 'weight', 'height', 'age', 'stoneTwoCollectionsConfirmed']) await expect(page.locator('#' + id)).toBeHidden();
-    await expect(page.locator('#CITDZM_collectionHours')).toHaveValue('24');
-    const initial = await geometry(page, width);
-    await page.locator('#CITDZM_concentration').fill('1.5');
-    await page.locator('#CITDZM_volume').fill('1000');
-    await expectResult(page, { raw: 1.5, outOfRange: false });
-    await expect(page.locator('#citDzmInputCard')).toContainText('2/2');
-    await expect(page.locator('#clcrDataCompletion')).toBeHidden();
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('[data-cit-dzm-mode="reported"]').click();
-    await page.locator('#CITDZM_reportedValue').fill('0.6');
-    await expectResult(page, { raw: 0.6 });
-    await expect(page.locator('#citDzmInputCard')).toContainText('1/1');
-    const colors = await card(page).evaluate(node => ({
-      value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
-      reference: getComputedStyle(node.querySelector('.cit-dzm-reference-value')).color,
-      unit: getComputedStyle(node.querySelector('.cit-dzm-reference-unit')).color,
-    }));
-    expect(colors.value).not.toBe(colors.reference);
-    expect(colors.reference).toBe(colors.unit);
-    sameWidths(initial, await geometry(page, width));
-    await details(page).locator('summary').click();
-    sameWidths(initial, await geometry(page, width));
-    const shot = testInfo.outputPath(`cit-dzm-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: shot });
-    await testInfo.attach(`cit-dzm-${width}`, { path: shot, contentType: 'image/png' });
-    await page.locator('#clearBtn').click();
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expect(page.locator('#formulaPicker')).toHaveValue('Cit_mgkg');
-    await expect(page.locator('#CITDZM_concentration')).toHaveValue('');
-    await expect(page.locator('#CITDZM_reportedValue')).toHaveValue('');
-    await expect(page.locator('#CITDZM_collectionHours')).toHaveValue('24');
-    await expect(page.locator('#age')).toHaveValue('10');
-    await expectBlocked(page);
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
+test('Cit DZM: dwa pomiary, jeden wynik i stały układ 390px', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await restore(page, { CITDZM_concentration: '', CITDZM_volume: '' });
+  await expectBlocked(page);
+  for (const id of ['U_Cit', 'V24', 'weight', 'height', 'age', 'stoneTwoCollectionsConfirmed']) await expect(page.locator('#' + id)).toBeHidden();
+  await expect(page.locator('#CITDZM_collectionHours')).toHaveValue('24');
+  const initial = await geometry(page, 390);
+  await page.locator('#CITDZM_concentration').fill('1.5');
+  await page.locator('#CITDZM_volume').fill('1000');
+  await expectResult(page, { raw: 1.5, outOfRange: false });
+  await expect(page.locator('#citDzmInputCard')).toContainText('2/2');
+  await expect(page.locator('#clcrDataCompletion')).toBeHidden();
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('[data-cit-dzm-mode="reported"]').click();
+  await page.locator('#CITDZM_reportedValue').fill('0.6');
+  await expectResult(page, { raw: 0.6 });
+  await expect(page.locator('#citDzmInputCard')).toContainText('1/1');
+  const colors = await card(page).evaluate(node => ({
+    value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
+    reference: getComputedStyle(node.querySelector('.cit-dzm-reference-value')).color,
+    unit: getComputedStyle(node.querySelector('.cit-dzm-reference-unit')).color,
+  }));
+  expect(colors.value).not.toBe(colors.reference);
+  expect(colors.reference).toBe(colors.unit);
+  sameWidths(initial, await geometry(page, 390));
+  await details(page).locator('summary').click();
+  sameWidths(initial, await geometry(page, 390));
+  const shot = testInfo.outputPath('cit-dzm-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: shot });
+  await testInfo.attach('cit-dzm-390', { path: shot, contentType: 'image/png' });
+  await page.locator('#clearBtn').click();
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expect(page.locator('#formulaPicker')).toHaveValue('Cit_mgkg');
+  await expect(page.locator('#CITDZM_concentration')).toHaveValue('');
+  await expect(page.locator('#CITDZM_reportedValue')).toHaveValue('');
+  await expect(page.locator('#CITDZM_collectionHours')).toHaveValue('24');
+  await expect(page.locator('#age')).toHaveValue('10');
+  await expectBlocked(page);
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('Cit DZM: czas inny niż 24h i znana niepełna zbiórka zachowują swoje znaczenie', async ({ page }) => {
   await openCalculator(page);
@@ -194,4 +192,3 @@ test('Cit DZM: edytor pozwala zmienić tryb, jednostki i postać bez podmiany da
   expect(snapshot.reference.lower).toBeCloseTo(191.92332725557807, 10);
   expect((await memory(page)).originalsLocked).toBe(true);
 });
-

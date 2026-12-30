@@ -139,5 +139,4 @@ test.describe('Ustawienia — techniczny panel siatek centylowych', () => {
     await expect(pierwszePole(page)).toHaveValue('2.5');
     await oczekujZapisu(page, 'majorVerticalGrid', 2.5, 'zapis do stanu, nie tylko widok');
   });
-
 });

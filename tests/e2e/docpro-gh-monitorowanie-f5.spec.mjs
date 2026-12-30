@@ -147,4 +147,3 @@ test('A: karta GH na „Monitorowanie” — F5 i powrót ze Start odtwarzają k
   await stabilny(page, NA_MONITOROWANIU, 'po powrocie ze Start karta otwarta na „Monitorowanie”');
   expect(await klikniecia(page), 'kliknięcia odtwarzania po powrocie').toEqual({ toggleIgfTests: 1, ghTabMonBtn: 1 });
 });
-

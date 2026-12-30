@@ -111,7 +111,6 @@ async function historia(page) {
 }
 
 test.describe('Karta pacjenta — tempo z jednego modelu', () => {
-
   test('poniżej normy: kafelek z flagą, a Historia ze „Spowolnieniem" w brzmieniu karty', async ({ page }) => {
     test.setTimeout(300_000);
     await otworz(page);

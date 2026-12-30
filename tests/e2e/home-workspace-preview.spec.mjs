@@ -353,4 +353,3 @@ test('preview doctor policy: standard restore changes only presentation mode aft
   await expect(page.locator('#height')).toHaveValue('158');
   await expect(page.locator('#weight')).toHaveValue('46');
 });
-

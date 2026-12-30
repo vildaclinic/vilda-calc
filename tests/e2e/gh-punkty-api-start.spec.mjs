@@ -2,14 +2,8 @@ import { expect, test } from '../support/test-czas.mjs';
 
 // P-GH-PUNKTY-API rata 1: moduł VildaGhPunkty (vilda_gh_punkty.js) na prawdziwych stronach. Na Start nikt go nie woła
 // (od raty 2 korzysta z niego monitor GH w DocPro) — test wywołuje go sam, jak zrobi to przyszła ścieżka na Start,
-// i sprawdza, że zapis przez API daje te same skutki co zapis listy L() monitora GH:
-// A — index.html (Start, bez monitora GH): pamięć modułu GH_THERAPY_POINTS, dokładnie jedno zdarzenie
-//     vilda:therapy-points-changed, jeden komunikat {type:'update', tabId} na kanale gh-therapy-sync; echo
-//     odbiera odbiornik app.js w tym samym dokumencie (filtr tabId) i woła mostek karty zaawansowanej, który
-//     buduje (a po zmianie punktu przebudowuje w miejscu) wiersz .measure-row[data-gh-id] w #advMeasurements.
-//     Punkt bieżącej wizyty (wiek, wzrost i masa z formularza) wiersza nie dostaje — mostek go pomija.
-// B — powłoka app.html: punkt zapisany przez API w ramce Start widzi DocPro (monitor GH) po przejściu do panelu.
-// C — index.html i docpro.html z załadowanym modułem: bez błędów konsoli i bez pageerror.
+// i sprawdza, że w powłoce app.html punkt zapisany przez API w ramce Start widzi DocPro (monitor GH) po przejściu
+// do panelu, bez błędów konsoli i bez pageerror.
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
 test.use({ serviceWorkers: 'block' });
 
@@ -130,8 +124,6 @@ const wierszeGh = (cel) => cel.evaluate(() => Array.from(document.querySelectorA
       kostny: v('.adv-bone-age'), wiekZablokowany: zablokowane,
     };
   }));
-
-// --- Powłoka app.html -------------------------------------------------------------------------------------------
 
 async function ramka(page, tytul) {
   await page.waitForFunction((n) => {

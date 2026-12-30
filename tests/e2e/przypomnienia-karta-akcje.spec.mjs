@@ -1,5 +1,4 @@
 import { fixturePreferences } from '../support/centile-live-fixture.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
@@ -13,8 +12,6 @@ import { expect, test } from '../support/test-czas.mjs';
 // @media (max-width:699px), więc na komputerze okno lądowało nieostylowane na dole strony —
 // stąd asercje geometrii (rozmiar „⋮”, position:fixed, wyśrodkowanie) przy szerokości 1440 px.
 test.use({ serviceWorkers: 'block' });
-
-const previousCardTest = test.extend({baseURL:withPreviousHomeRelease});
 
 const HASLO = 'E2e#RemKarta!26aa';
 const DLUGA_TRESC =

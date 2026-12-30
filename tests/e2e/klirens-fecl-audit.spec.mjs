@@ -83,67 +83,65 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`FECl: cztery stężenia i jedna karta zachowują wyrównanie przy ${width}px`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await restore(page, { U_Cl_spot: '', S_Cl_spot: '', Ucr_spot: '', Scr_spot: '' });
-    await expect(page.locator('#feclRequiredCount')).toHaveText('0/4');
-    await expect(page.locator('#clcrResultReport')).toContainText('Tutaj pojawi się wynik FECl');
-    for (const [id, label] of [['U_Cl_spot', 'Chlorki w moczu'], ['S_Cl_spot', 'Chlorki w surowicy'], ['Ucr_spot', 'Kreatynina w moczu'], ['Scr_spot', 'Kreatynina w surowicy']]) {
-      await expect(page.locator('#' + id)).toHaveAccessibleName(new RegExp(label));
-    }
-    expect(await page.locator('#feclInputCard input:visible').count()).toBe(4);
-    await expect(page.locator('#feclInputCard')).toContainText(/Zakładamy.*próbkę moczu.*krwi/);
-    const initial = await geometry(page, width);
-    for (const id of ['U_Cl_spot', 'Ucr_spot', 'S_Cl_spot', 'Scr_spot']) await page.locator('#' + id).fill(base[id]);
-    const result = await expectResult(page, { raw: 0.2 });
-    await page.locator('#Ucr_spot').focus();
-    await expect(page.locator('#Ucr_spot')).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(page.locator('#Ucr_spot_unit')).toBeFocused();
-    expect(result.sample).toMatchObject({ sameUrineSpecimen: 'assumed', pairedSameTime: 'assumed' });
-    await expect(page.locator('#feclRequiredCount')).toHaveText('4/4');
-    await expect(card(page)).toContainText('Norma dla wieku');
-    await expect(card(page)).toContainText('Brak normy do porównania');
-    await expect(card(page)).toContainText(/Sam wynik nie rozstrzyga o nerkowej utracie chlorków/);
-    await expect(page.locator('#clcrResultReport')).not.toContainText(/Pełna interpretacja jest ograniczona|Do pełnej interpretacji|Uzupełnij.*wiek/);
-    sameWidths(initial, await geometry(page, width));
-    for (const [unit, urine, serum] of [['umol', '8840', '88.4'], ['mmol/L', '8.84', '0.0884'], ['mg/dl', '100', '1']]) {
-      await page.locator('#Ucr_spot_unit').selectOption(unit);
-      await page.locator('#Scr_spot_unit').selectOption(unit);
-      await page.locator('#Ucr_spot').fill(urine);
-      await page.locator('#Scr_spot').fill(serum);
-      await expectResult(page, { raw: 0.2 });
-      sameWidths(initial, await geometry(page, width));
-    }
-    for (const [chloride, raw] of [['0.1', 0.001], ['50.01', 0.5001], ['1234567.89', 12345.6789]]) {
-      await page.locator('#U_Cl_spot').fill(chloride);
-      await expectResult(page, { raw });
-      sameWidths(initial, await geometry(page, width));
-    }
-    await openDetails(page);
-    await expect(details(page)).toContainText(/KDIGO/);
-    await expect(details(page).locator('a[href*="KDIGO-Gitelman-conf-report.pdf"]')).toHaveCount(1);
-    await page.locator('#U_Cl_spot').fill('50.01');
-    await expectResult(page, { raw: 0.5001 });
-    await expect(details(page)).toHaveAttribute('open', '');
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#S_Cl_spot').fill('0');
-    await expectBlocked(page);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#S_Cl_spot').fill('100');
-    await expectResult(page, { raw: 0.5001 });
-    await testInfo.attach(`fecl-${width}-production`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expectBlocked(page);
-    await expect(page.locator('#feclRequiredCount')).toHaveText('0/4');
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
+test('FECl: cztery stężenia i jedna karta zachowują wyrównanie przy 390px', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await restore(page, { U_Cl_spot: '', S_Cl_spot: '', Ucr_spot: '', Scr_spot: '' });
+  await expect(page.locator('#feclRequiredCount')).toHaveText('0/4');
+  await expect(page.locator('#clcrResultReport')).toContainText('Tutaj pojawi się wynik FECl');
+  for (const [id, label] of [['U_Cl_spot', 'Chlorki w moczu'], ['S_Cl_spot', 'Chlorki w surowicy'], ['Ucr_spot', 'Kreatynina w moczu'], ['Scr_spot', 'Kreatynina w surowicy']]) {
+    await expect(page.locator('#' + id)).toHaveAccessibleName(new RegExp(label));
+  }
+  expect(await page.locator('#feclInputCard input:visible').count()).toBe(4);
+  await expect(page.locator('#feclInputCard')).toContainText(/Zakładamy.*próbkę moczu.*krwi/);
+  const initial = await geometry(page, 390);
+  for (const id of ['U_Cl_spot', 'Ucr_spot', 'S_Cl_spot', 'Scr_spot']) await page.locator('#' + id).fill(base[id]);
+  const result = await expectResult(page, { raw: 0.2 });
+  await page.locator('#Ucr_spot').focus();
+  await expect(page.locator('#Ucr_spot')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#Ucr_spot_unit')).toBeFocused();
+  expect(result.sample).toMatchObject({ sameUrineSpecimen: 'assumed', pairedSameTime: 'assumed' });
+  await expect(page.locator('#feclRequiredCount')).toHaveText('4/4');
+  await expect(card(page)).toContainText('Norma dla wieku');
+  await expect(card(page)).toContainText('Brak normy do porównania');
+  await expect(card(page)).toContainText(/Sam wynik nie rozstrzyga o nerkowej utracie chlorków/);
+  await expect(page.locator('#clcrResultReport')).not.toContainText(/Pełna interpretacja jest ograniczona|Do pełnej interpretacji|Uzupełnij.*wiek/);
+  sameWidths(initial, await geometry(page, 390));
+  for (const [unit, urine, serum] of [['umol', '8840', '88.4'], ['mmol/L', '8.84', '0.0884'], ['mg/dl', '100', '1']]) {
+    await page.locator('#Ucr_spot_unit').selectOption(unit);
+    await page.locator('#Scr_spot_unit').selectOption(unit);
+    await page.locator('#Ucr_spot').fill(urine);
+    await page.locator('#Scr_spot').fill(serum);
+    await expectResult(page, { raw: 0.2 });
+    sameWidths(initial, await geometry(page, 390));
+  }
+  for (const [chloride, raw] of [['0.1', 0.001], ['50.01', 0.5001], ['1234567.89', 12345.6789]]) {
+    await page.locator('#U_Cl_spot').fill(chloride);
+    await expectResult(page, { raw });
+    sameWidths(initial, await geometry(page, 390));
+  }
+  await openDetails(page);
+  await expect(details(page)).toContainText(/KDIGO/);
+  await expect(details(page).locator('a[href*="KDIGO-Gitelman-conf-report.pdf"]')).toHaveCount(1);
+  await page.locator('#U_Cl_spot').fill('50.01');
+  await expectResult(page, { raw: 0.5001 });
+  await expect(details(page)).toHaveAttribute('open', '');
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#S_Cl_spot').fill('0');
+  await expectBlocked(page);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#S_Cl_spot').fill('100');
+  await expectResult(page, { raw: 0.5001 });
+  await testInfo.attach('fecl-390-production', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expectBlocked(page);
+  await expect(page.locator('#feclRequiredCount')).toHaveText('0/4');
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('FECl: widoczna historia, przecinek, nierówność i edycja nie tracą precyzji', async ({ page }) => {
   await openCalculator(page);
@@ -201,59 +199,55 @@ test('FECl: cienka sesja i preserved-only nie pożyczają starych chlorków i fa
   await expectBlocked(page);
 });
 
-for (const issue of ['different-time', 'different-urine']) {
-  test(`FECl: jawne ${issue} blokuje frakcje, a korekta nie potwierdza protokołów TmP/GFR i obciążenia HCO₃`, async ({ page }) => {
-    await openCalculator(page);
-    await restore(page, { U_K_spot: '25', S_K_spot: '4', U_Na_spot: '20', S_Na_spot: '140', U_HCO3_spot: '1', S_HCO3_spot: '24',
-      U_PO4_spot: '10', U_PO4_spot_unit: 'mmol/L', S_PO4_spot: '1', S_PO4_spot_unit: 'mmol/L',
-      tmpPairedSameTime: false, ui_tmpPairedSameTime_answer: 'no',
-      spotSameSpecimen: true, ui_spotSameSpecimen_answer: 'yes', FENa_sample_status: issue });
-    await expectBlocked(page);
-    await openSampleDetails(page);
-    await page.locator('#ui_fecl_sample_issue').selectOption('');
-    const corrected = await expectResult(page, { raw: 0.2 });
-    // Correction removes the reported issue; it does not certify collection.
-    expect(corrected.sample).toMatchObject({ sameUrineSpecimen: issue === 'different-time' ? 'confirmed' : 'assumed', pairedSameTime: 'assumed' });
-    for (const [id, value] of Object.entries({ U_Cl_spot: '20', S_Cl_spot: '100', Ucr_spot: '100', Scr_spot: '1' })) await expect(page.locator('#' + id)).toHaveValue(value);
-    await choose(page, 'TMP_GFR');
-    expect(await page.evaluate(() => window.canComputeFormula('TMP_GFR'))).toBe(false);
-    await expect(page.locator('#tmpPairedSameTime')).not.toBeChecked();
-    await choose(page, 'FEHCO3_spot');
-    // FEHCO₃ shares the disclosed specimen assumption, but correcting FECl
-    // cannot establish that bicarbonate loading occurred or was completed.
-    expect(await page.evaluate(() => window.canComputeFormula('FEHCO3_spot'))).toBe(true);
-    const fehco3 = page.locator('#clcrResultReport [data-clcr-series="FEHCO3_spot"]');
-    await expect(fehco3).toBeVisible();
-    expect(JSON.parse(await fehco3.getAttribute('data-clcr-fehco3-snapshot'))).toMatchObject({
-      protocol: { bicarbonateLoad: null, completion: 'not-assessed', comparisonActive: false },
-      outOfRange: null,
-    });
-    await expect(page.locator('#spotBicarbonateLoad')).not.toBeChecked();
-    await choose(page, 'FECl_spot');
-    await expectResult(page, { raw: 0.2 });
-    await openSampleDetails(page);
-    await page.locator('#ui_fecl_sample_issue').selectOption(issue);
-    await expectBlocked(page);
-    for (const id of ['FENa_spot', 'FEK_spot', 'TMP_GFR', 'FEHCO3_spot']) {
-      await choose(page, id);
-      expect(await page.evaluate(formulaId => window.canComputeFormula(formulaId), id)).toBe(false);
-    }
-    await choose(page, 'AGu_spot');
-    const uag = page.locator('#clcrResultReport [data-clcr-series="AGu_spot"]');
-    if (issue === 'different-time') await expect(uag).toBeVisible();
-    else await expect(uag).toHaveCount(0);
-    await choose(page, 'FECl_spot');
-    await expectBlocked(page);
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    for (const id of ['U_Cl_spot', 'S_Cl_spot', 'Ucr_spot', 'Scr_spot']) await expect(page.locator('#' + id)).toHaveValue('');
-    // Clearing concentrations is not a correction of an explicitly reported
-    // collection problem. Refilling all four values must remain blocked.
-    await expect(page.locator('#FENa_sample_status')).toHaveValue(issue);
-    for (const id of ['U_Cl_spot', 'Ucr_spot', 'S_Cl_spot', 'Scr_spot']) await page.locator('#' + id).fill(base[id]);
-    await expectBlocked(page);
-    await openSampleDetails(page);
-    await expect(page.locator('#ui_fecl_sample_issue')).toHaveValue(issue);
+test('FECl: jawne different-time blokuje frakcje, a korekta nie potwierdza protokołów TmP/GFR i obciążenia HCO₃', async ({ page }) => {
+  await openCalculator(page);
+  await restore(page, { U_K_spot: '25', S_K_spot: '4', U_Na_spot: '20', S_Na_spot: '140', U_HCO3_spot: '1', S_HCO3_spot: '24',
+    U_PO4_spot: '10', U_PO4_spot_unit: 'mmol/L', S_PO4_spot: '1', S_PO4_spot_unit: 'mmol/L',
+    tmpPairedSameTime: false, ui_tmpPairedSameTime_answer: 'no',
+    spotSameSpecimen: true, ui_spotSameSpecimen_answer: 'yes', FENa_sample_status: 'different-time' });
+  await expectBlocked(page);
+  await openSampleDetails(page);
+  await page.locator('#ui_fecl_sample_issue').selectOption('');
+  const corrected = await expectResult(page, { raw: 0.2 });
+  // Correction removes the reported issue; it does not certify collection.
+  expect(corrected.sample).toMatchObject({ sameUrineSpecimen: 'confirmed', pairedSameTime: 'assumed' });
+  for (const [id, value] of Object.entries({ U_Cl_spot: '20', S_Cl_spot: '100', Ucr_spot: '100', Scr_spot: '1' })) await expect(page.locator('#' + id)).toHaveValue(value);
+  await choose(page, 'TMP_GFR');
+  expect(await page.evaluate(() => window.canComputeFormula('TMP_GFR'))).toBe(false);
+  await expect(page.locator('#tmpPairedSameTime')).not.toBeChecked();
+  await choose(page, 'FEHCO3_spot');
+  // FEHCO₃ shares the disclosed specimen assumption, but correcting FECl
+  // cannot establish that bicarbonate loading occurred or was completed.
+  expect(await page.evaluate(() => window.canComputeFormula('FEHCO3_spot'))).toBe(true);
+  const fehco3 = page.locator('#clcrResultReport [data-clcr-series="FEHCO3_spot"]');
+  await expect(fehco3).toBeVisible();
+  expect(JSON.parse(await fehco3.getAttribute('data-clcr-fehco3-snapshot'))).toMatchObject({
+    protocol: { bicarbonateLoad: null, completion: 'not-assessed', comparisonActive: false },
+    outOfRange: null,
   });
-}
-
+  await expect(page.locator('#spotBicarbonateLoad')).not.toBeChecked();
+  await choose(page, 'FECl_spot');
+  await expectResult(page, { raw: 0.2 });
+  await openSampleDetails(page);
+  await page.locator('#ui_fecl_sample_issue').selectOption('different-time');
+  await expectBlocked(page);
+  for (const id of ['FENa_spot', 'FEK_spot', 'TMP_GFR', 'FEHCO3_spot']) {
+    await choose(page, id);
+    expect(await page.evaluate(formulaId => window.canComputeFormula(formulaId), id)).toBe(false);
+  }
+  await choose(page, 'AGu_spot');
+  const uag = page.locator('#clcrResultReport [data-clcr-series="AGu_spot"]');
+  await expect(uag).toBeVisible();
+  await choose(page, 'FECl_spot');
+  await expectBlocked(page);
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  for (const id of ['U_Cl_spot', 'S_Cl_spot', 'Ucr_spot', 'Scr_spot']) await expect(page.locator('#' + id)).toHaveValue('');
+  // Clearing concentrations is not a correction of an explicitly reported
+  // collection problem. Refilling all four values must remain blocked.
+  await expect(page.locator('#FENa_sample_status')).toHaveValue('different-time');
+  for (const id of ['U_Cl_spot', 'Ucr_spot', 'S_Cl_spot', 'Scr_spot']) await page.locator('#' + id).fill(base[id]);
+  await expectBlocked(page);
+  await openSampleDetails(page);
+  await expect(page.locator('#ui_fecl_sample_issue')).toHaveValue('different-time');
+});

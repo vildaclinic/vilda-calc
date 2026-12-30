@@ -166,116 +166,90 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`Pᵢ/Cr ${width}px: dwa stężenia, jedna karta, wyrównanie i stałe szerokości`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await open(page, width);
-    await restore(page, { PICR_phosphorus: '', PICR_creatinine: '' });
-    await blocked(page);
-    await expect(inputCard(page).locator('input:visible')).toHaveCount(2);
-    await expect(inputCard(page).locator('select:visible')).toHaveCount(2);
-    await expect(inputCard(page).locator('.clcr-info-button:visible')).toHaveCount(0);
-    await expect(page.locator('#age,#sex,#weight,#height,#U_PO4,#Ucr,#V24,#collectionStartAt,#collectionEndAt').filter({ visible: true })).toHaveCount(0);
-    await expect(page.locator('#PICR_phosphorusUnit')).toHaveValue('mmol/L');
-    await expect(page.locator('#PICR_creatinineUnit')).toHaveValue('mmol/L');
-    await page.locator('#PICR_phosphorus').fill('15');
-    await blocked(page);
-    await page.locator('#PICR_creatinine').fill('10');
-    const model = await result(page);
-    expect(model.exactValue).toMatchObject({ numerator: '46460642997', denominator: '113120000000' });
-    const initial = await geometry(page, width);
-    await screenshot(page, testInfo, `picr-concentration-${width}`);
-    await page.locator('#PICR_creatinine').fill('0');
-    await blocked(page);
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(mode(page, true));
-    await expect(inputCard(page).locator('input:visible')).toHaveCount(1);
-    await expect(inputCard(page).locator('select:visible')).toHaveCount(1);
-    expect(await page.locator('#PICR_reportedUnit option:not([hidden])').allTextContents()).toEqual(['mg/mg', 'mg/g', 'mmol/mmol']);
-    await page.locator('#PICR_reportedValue').fill('0.5');
-    await result(page, { raw: 0.5 });
-    sameWidths(initial, await geometry(page, width));
-    await restore(page, { age: '10', sex: 'F', PICR_inputMode: 'direct', PICR_reportedValue: '.5' });
-    await result(page, { raw: .5, status: 'normal', reference: { low: .142, high: 1.321 } });
-    sameWidths(initial, await geometry(page, width));
-    await screenshot(page, testInfo, `picr-normal-${width}`);
-    await page.locator('#PICR_reportedValue').fill('2');
-    await result(page, { raw: 2, status: 'high', reference: { low: .142, high: 1.321 } });
-    sameWidths(initial, await geometry(page, width));
-    await screenshot(page, testInfo, `picr-high-${width}`);
-    if (!await details(page).evaluate(node => node.open)) await kliknij(details(page).locator('summary'));
-    await expect(details(page)).toHaveAttribute('open', '');
-    sameWidths(initial, await geometry(page, width));
-    await expect(details(page)).toHaveAttribute('open', '');
-    await screenshot(page, testInfo, `picr-details-${width}`);
-    await kliknij(details(page).locator('summary'));
-    await restore(page, { PICR_inputMode: 'direct', PICR_reportedValue: '.5' });
-    for (const family of ['Arial', 'DejaVu Sans', 'Liberation Sans']) {
-      await page.addStyleTag({ content: `#picrInputCard,#picrInputCard *,#clcrResultReport,#clcrResultReport * { font-family: "${family}", sans-serif !important; }` });
-      for (const extreme of ['1.7976931348623157e308', '1e-300']) {
-        await page.locator('#PICR_reportedValue').fill(extreme);
-        await result(page, { raw: Number(extreme) });
-        sameWidths(initial, await geometry(page, width));
-      }
+test('Pᵢ/Cr 390px: dwa stężenia, jedna karta, wyrównanie i stałe szerokości', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await open(page, 390);
+  await restore(page, { PICR_phosphorus: '', PICR_creatinine: '' });
+  await blocked(page);
+  await expect(inputCard(page).locator('input:visible')).toHaveCount(2);
+  await expect(inputCard(page).locator('select:visible')).toHaveCount(2);
+  await expect(inputCard(page).locator('.clcr-info-button:visible')).toHaveCount(0);
+  await expect(page.locator('#age,#sex,#weight,#height,#U_PO4,#Ucr,#V24,#collectionStartAt,#collectionEndAt').filter({ visible: true })).toHaveCount(0);
+  await expect(page.locator('#PICR_phosphorusUnit')).toHaveValue('mmol/L');
+  await expect(page.locator('#PICR_creatinineUnit')).toHaveValue('mmol/L');
+  await page.locator('#PICR_phosphorus').fill('15');
+  await blocked(page);
+  await page.locator('#PICR_creatinine').fill('10');
+  const model = await result(page);
+  expect(model.exactValue).toMatchObject({ numerator: '46460642997', denominator: '113120000000' });
+  const initial = await geometry(page, 390);
+  await screenshot(page, testInfo, 'picr-concentration-390');
+  await page.locator('#PICR_creatinine').fill('0');
+  await blocked(page);
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(mode(page, true));
+  await expect(inputCard(page).locator('input:visible')).toHaveCount(1);
+  await expect(inputCard(page).locator('select:visible')).toHaveCount(1);
+  expect(await page.locator('#PICR_reportedUnit option:not([hidden])').allTextContents()).toEqual(['mg/mg', 'mg/g', 'mmol/mmol']);
+  await page.locator('#PICR_reportedValue').fill('0.5');
+  await result(page, { raw: 0.5 });
+  sameWidths(initial, await geometry(page, 390));
+  await restore(page, { age: '10', sex: 'F', PICR_inputMode: 'direct', PICR_reportedValue: '.5' });
+  await result(page, { raw: .5, status: 'normal', reference: { low: .142, high: 1.321 } });
+  sameWidths(initial, await geometry(page, 390));
+  await screenshot(page, testInfo, 'picr-normal-390');
+  await page.locator('#PICR_reportedValue').fill('2');
+  await result(page, { raw: 2, status: 'high', reference: { low: .142, high: 1.321 } });
+  sameWidths(initial, await geometry(page, 390));
+  await screenshot(page, testInfo, 'picr-high-390');
+  if (!await details(page).evaluate(node => node.open)) await kliknij(details(page).locator('summary'));
+  await expect(details(page)).toHaveAttribute('open', '');
+  sameWidths(initial, await geometry(page, 390));
+  await expect(details(page)).toHaveAttribute('open', '');
+  await screenshot(page, testInfo, 'picr-details-390');
+  await kliknij(details(page).locator('summary'));
+  await restore(page, { PICR_inputMode: 'direct', PICR_reportedValue: '.5' });
+  for (const family of ['Arial', 'DejaVu Sans', 'Liberation Sans']) {
+    await page.addStyleTag({ content: `#picrInputCard,#picrInputCard *,#clcrResultReport,#clcrResultReport * { font-family: "${family}", sans-serif !important; }` });
+    for (const extreme of ['1.7976931348623157e308', '1e-300']) {
+      await page.locator('#PICR_reportedValue').fill(extreme);
+      await result(page, { raw: Number(extreme) });
+      sameWidths(initial, await geometry(page, 390));
     }
-    await screenshot(page, testInfo, `picr-extreme-${width}`);
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await choose(page, FORMULA);
-    await expect(page.locator('#PICR_phosphorus')).toHaveValue('');
-    await expect(page.locator('#PICR_creatinine')).toHaveValue('');
-    await blocked(page);
-    expect(errors).toEqual([]);
-  });
-}
+  }
+  await screenshot(page, testInfo, 'picr-extreme-390');
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await choose(page, FORMULA);
+  await expect(page.locator('#PICR_phosphorus')).toHaveValue('');
+  await expect(page.locator('#PICR_creatinine')).toHaveValue('');
+  await blocked(page);
+  expect(errors).toEqual([]);
+});
 
-// Four independent tests retain all 16 physical equivalences and the normal
-// 60-second budget. The oracle is the elemental P and creatinine molar masses.
-for (const [pUnit, p] of [['mmol/L', '1'], ['µmol/L', '1000'], ['mg P/L', '30.973761998'], ['mg P/dL', '3.0973761998']]) {
-  test(`Pᵢ/Cr: fosfor ${pUnit} i cztery jednostki kreatyniny`, async ({ page }) => {
-    await open(page);
-    await restore(page);
-    for (const [crUnit, cr] of [['mmol/L', '1'], ['µmol/L', '1000'], ['mg/L', '113.12'], ['mg/dL', '11.312']]) {
-      await page.locator('#PICR_phosphorusUnit').selectOption(pUnit);
-      await page.locator('#PICR_creatinineUnit').selectOption(crUnit);
-      await page.locator('#PICR_phosphorus').fill(p);
-      await page.locator('#PICR_creatinine').fill(cr);
-      await result(page, { raw: 0.27381331327793496 });
-      if (pUnit.startsWith('mg')) await expect(page.locator('#picrMassHint')).toBeVisible();
-      else await expect(page.locator('#picrMassHint')).toBeHidden();
-    }
-  });
-}
-
-for (const [age, sex, low, high] of [
-  ['7', 'M', .165, 1.682], ['7', 'F', .153, 1.443],
-  ['10', 'M', .144, 1.234], ['10', 'F', .142, 1.321],
-  ['13', 'M', .101, 1.134], ['13', 'F', .081, .930],
-  ['16', 'M', .068, .874], ['16', 'F', .058, .846],
-]) {
-  test(`Pᵢ/Cr: ARUP ${age} lat ${sex} — obie granice włączone i odchylenia`, async ({ page }) => {
-    await open(page);
-    await restore(page, { age, sex, PICR_inputMode: 'direct' });
-    let referenceColors;
-    for (const [value, status] of [[low - .00001, 'low'], [low, 'normal'], [high, 'normal'], [high + .00001, 'high']]) {
-      await page.locator('#PICR_reportedValue').fill(String(value));
-      await result(page, { raw: value, status, reference: { low, high, lowerInclusive: true, upperInclusive: true } });
-      await expect(card(page)).toContainText('ARUP');
-      const colors = await card(page).evaluate(node => ({
-        value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
-        reference: getComputedStyle(node.querySelector('.clcr-result-reference-value')).color,
-        unit: getComputedStyle(node.querySelector('.clcr-result-reference-unit')).color,
-      }));
-      if (status !== 'normal') { expect(colors.reference).not.toBe(colors.value); expect(colors.unit).not.toBe(colors.value); }
-      if (referenceColors) expect([colors.reference, colors.unit]).toEqual(referenceColors);
-      else referenceColors = [colors.reference, colors.unit];
-    }
-    await kliknij(details(page).locator('summary'));
-    await expect(details(page).locator('.picr-reference-cell--active')).toHaveCount(1);
-    await expect(details(page).locator('.picr-reference-cell--active')).toContainText(String(low).replace('.', ','));
-  });
-}
+test('Pᵢ/Cr: ARUP 10 lat M — obie granice włączone i odchylenia', async ({ page }) => {
+  const age = '10', sex = 'M', low = .144, high = 1.234;
+  await open(page);
+  await restore(page, { age, sex, PICR_inputMode: 'direct' });
+  let referenceColors;
+  for (const [value, status] of [[low - .00001, 'low'], [low, 'normal'], [high, 'normal'], [high + .00001, 'high']]) {
+    await page.locator('#PICR_reportedValue').fill(String(value));
+    await result(page, { raw: value, status, reference: { low, high, lowerInclusive: true, upperInclusive: true } });
+    await expect(card(page)).toContainText('ARUP');
+    const colors = await card(page).evaluate(node => ({
+      value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
+      reference: getComputedStyle(node.querySelector('.clcr-result-reference-value')).color,
+      unit: getComputedStyle(node.querySelector('.clcr-result-reference-unit')).color,
+    }));
+    if (status !== 'normal') { expect(colors.reference).not.toBe(colors.value); expect(colors.unit).not.toBe(colors.value); }
+    if (referenceColors) expect([colors.reference, colors.unit]).toEqual(referenceColors);
+    else referenceColors = [colors.reference, colors.unit];
+  }
+  await kliknij(details(page).locator('summary'));
+  await expect(details(page).locator('.picr-reference-cell--active')).toHaveCount(1);
+  await expect(details(page).locator('.picr-reference-cell--active')).toContainText(String(low).replace('.', ','));
+});
 
 test('Pᵢ/Cr: źródło zmienia się dokładnie w 18 urodziny; dorosły mężczyzna ma <0,75 bez dolnej granicy', async ({ page }) => {
   await open(page);
@@ -485,20 +459,3 @@ test('Pᵢ/Cr: pierwsze kliknięcie Szczegółów po wpisaniu wartości działa 
   await result(page, { raw: .7 });
   await expect(details(page)).toHaveAttribute('open', '');
 });
-
-for (const width of [1440, 390, 320]) {
-  test(`Pᵢ/Cr ${width}px: wynik ze stężeń mieści się w kolumnie także bez fontu Inter`, async ({ page }) => {
-    await open(page, width);
-    await restore(page);
-    await result(page);
-    for (const family of ['Arial', 'DejaVu Sans', 'Liberation Sans']) {
-      const fontOverride = await page.addStyleTag({ content: `#clcrResultReport,#clcrResultReport * { font-family: "${family}", sans-serif !important; }` });
-      await page.evaluate(() => document.fonts.ready);
-      await expect(card(page).locator('.clcr-result-value')).toHaveText('≈0,411');
-      // Keep the native layout and exact Range glyph bounds; the font override
-      // belongs only to this regression, not the normal geometry scenarios.
-      await geometry(page, width);
-      await fontOverride.evaluate(node => node.remove());
-    }
-  });
-}

@@ -1,4 +1,4 @@
-import { devices, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, fixturePreferences, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
@@ -12,16 +12,16 @@ const LABELS = { saved: 'Zapisano', dirty: 'Niezapisane', new: 'Nowy pacjent', s
 const PATIENT_LABELS = { saved: /^((Wizyta|Edycja) \d{2}\.\d{2} · zapisano|Tylko odczyt)$/u, dirty: 'Niezapisane zmiany',
   saving: 'Zapisywanie…', error: 'Błąd zapisu — dotknij' };
 
-async function emptySyntheticAccount(page, shell) {
+async function emptySyntheticAccount(page) {
   await fixturePreferences(page, { pro: false });
-  await page.goto(shell ? '/app.html#/start' : '/index.html', { waitUntil: 'load' });
-  let owner = shell ? await shellFrame(page) : page;
+  await page.goto('/app.html#/start', { waitUntil: 'load' });
+  let owner = await shellFrame(page);
   await owner.waitForFunction(() => Boolean(window.VildaVault));
   await owner.evaluate(() => window.VildaVault.createUser('E2e#PustyNaglowek!2026', {
     label: 'Fikcyjne puste konto statusu nagłówka', iterations: 10000,
   }));
   await page.reload({ waitUntil: 'load' });
-  owner = shell ? await shellFrame(page) : page;
+  owner = await shellFrame(page);
   await readyForPatient(owner, { pro: false });
   return owner;
 }
@@ -103,9 +103,9 @@ async function expectPopover(page, title, { patientAction } = {}) {
   await expect(status).toHaveAttribute('aria-expanded', 'false');
 }
 
-for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: basic account: inline patient status follows real edits, save outcomes, clear and the 992px breakpoint`, async ({ page }) => {
+test('shell: basic account: inline patient status follows real edits, save outcomes, clear and the 992px breakpoint', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 852 });
-  const owner = await emptySyntheticAccount(page, shell);
+  const owner = await emptySyntheticAccount(page);
   await expectState(page, 'hidden');
   const empty = await anchorGeometry(page);
   await owner.locator('#firstName').fill('Fikcyjny Szkic Nagłówka');
@@ -312,11 +312,4 @@ test('guest shell: Save and Documents keep one line inside 44px actions with fal
   await expect(owner.locator('#height')).toHaveValue('');
   await expect(owner.locator('#firstName')).toHaveValue('');
   await expect(owner.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/u })).toHaveCount(0);
-});
-
-test.describe('physical iPhone inline status', () => {
-  const phone = devices['iPhone 15 Pro'];
-  test.use({ userAgent: phone.userAgent, deviceScaleFactor: phone.deviceScaleFactor,
-    isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
-
 });

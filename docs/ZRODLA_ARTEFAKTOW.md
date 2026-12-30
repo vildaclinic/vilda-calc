@@ -4325,7 +4325,7 @@ DocPro i sejf nie są zmienione przez tę adaptację.
 Podgląd Notatek Home wyklucza całą kategorię `leczenie-otylosci`, tak jak
 natywne `Ob_dzNotatki`; nie interpretuje treści JSON. Testy wywołują rzeczywiste
 kodowanie dwóch wersji wpisu i natywne argumenty konstruktora karty.
-Regresja `home-workspace-native-diary-lifetime.spec.mjs` zachowuje oryginalny
+Regresja `home-workspace-native-diary-lifetime.spec.mjs` (usunięta 30.12.2026) zachowywała oryginalny
 moduł prezentacji B1 z `96c31d23` w `home-b1-before-diary-lifetime.js.txt`
 z pochodzeniem i SHA256 w sąsiednim pliku `.origin.json`. Sprawdza również
 bezpośrednie usunięcie i przywrócenie przy starszym koordynatorze, bez kopiowania

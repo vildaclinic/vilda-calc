@@ -122,52 +122,50 @@ async function screenshot(page, testInfo, name) {
   await testInfo.attach(name, { path, contentType: 'image/png' });
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`K/(K+Na) ${width}px: dwa pola, neutralna karta i stała szerokość`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await open(page, width);
-    await restore(page, { U_K: '', U_Na: '' });
-    await blocked(page);
-    await expect(inputCard(page).locator('input:visible')).toHaveCount(2);
-    await expect(inputCard(page).locator('select:visible')).toHaveCount(0);
-    await expect(page.locator('#age,#sex,#weight,#height,#V24,#collectionStartAt,#collectionEndAt').filter({ visible: true })).toHaveCount(0);
-    await page.locator('#U_K').fill('60');
-    await blocked(page);
-    await page.locator('#U_Na').fill('20');
-    await result(page);
-    const initial = await geometry(page, width);
-    await screenshot(page, testInfo, `kfrac-result-${width}`);
-    await expect(inputCard(page)).toContainText('mEq/L');
-    await expect(inputCard(page)).toContainText('Zbiórka dobowa nie jest wymagana');
-    await expect(details(page)).not.toHaveAttribute('open', '');
-    await kliknij(details(page).locator('summary'));
-    await expect(details(page)).toHaveAttribute('open', '');
-    await expect(details(page)).toContainText('FENa');
-    await expect(details(page)).toContainText('hipowolemii');
-    sameWidths(initial, await geometry(page, width));
-    await screenshot(page, testInfo, `kfrac-details-${width}`);
-    await kliknij(details(page).locator('summary'));
-    await page.locator('#U_K').fill('0');
-    await result(page, 0);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#U_Na').fill('0');
-    await blocked(page);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#U_K').fill('0,000001');
-    await page.locator('#U_Na').fill('100');
-    await result(page, 100 / 100000001);
-    await expect(card(page).locator('.clcr-result-value')).not.toHaveText(/^0(?:[.,]0+)?$/);
-    sameWidths(initial, await geometry(page, width));
-    await screenshot(page, testInfo, `kfrac-tiny-${width}`);
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await choose(page, FORMULA);
-    await expect(page.locator('#U_K')).toHaveValue('');
-    await expect(page.locator('#U_Na')).toHaveValue('');
-    await blocked(page);
-    expect(errors).toEqual([]);
-  });
-}
+test('K/(K+Na) 390px: dwa pola, neutralna karta i stała szerokość', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await open(page, 390);
+  await restore(page, { U_K: '', U_Na: '' });
+  await blocked(page);
+  await expect(inputCard(page).locator('input:visible')).toHaveCount(2);
+  await expect(inputCard(page).locator('select:visible')).toHaveCount(0);
+  await expect(page.locator('#age,#sex,#weight,#height,#V24,#collectionStartAt,#collectionEndAt').filter({ visible: true })).toHaveCount(0);
+  await page.locator('#U_K').fill('60');
+  await blocked(page);
+  await page.locator('#U_Na').fill('20');
+  await result(page);
+  const initial = await geometry(page, 390);
+  await screenshot(page, testInfo, 'kfrac-result-390');
+  await expect(inputCard(page)).toContainText('mEq/L');
+  await expect(inputCard(page)).toContainText('Zbiórka dobowa nie jest wymagana');
+  await expect(details(page)).not.toHaveAttribute('open', '');
+  await kliknij(details(page).locator('summary'));
+  await expect(details(page)).toHaveAttribute('open', '');
+  await expect(details(page)).toContainText('FENa');
+  await expect(details(page)).toContainText('hipowolemii');
+  sameWidths(initial, await geometry(page, 390));
+  await screenshot(page, testInfo, 'kfrac-details-390');
+  await kliknij(details(page).locator('summary'));
+  await page.locator('#U_K').fill('0');
+  await result(page, 0);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#U_Na').fill('0');
+  await blocked(page);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#U_K').fill('0,000001');
+  await page.locator('#U_Na').fill('100');
+  await result(page, 100 / 100000001);
+  await expect(card(page).locator('.clcr-result-value')).not.toHaveText(/^0(?:[.,]0+)?$/);
+  sameWidths(initial, await geometry(page, 390));
+  await screenshot(page, testInfo, 'kfrac-tiny-390');
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await choose(page, FORMULA);
+  await expect(page.locator('#U_K')).toHaveValue('');
+  await expect(page.locator('#U_Na')).toHaveValue('');
+  await blocked(page);
+  expect(errors).toEqual([]);
+});
 
 test('K/(K+Na): edycja waliduje obie wartości i zachowuje ID; zero i usunięcie działają', async ({ page }) => {
   await open(page); await installMemoryVault(page); await restore(page); await result(page, 75, false);

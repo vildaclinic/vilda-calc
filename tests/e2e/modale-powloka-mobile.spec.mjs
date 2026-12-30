@@ -64,4 +64,3 @@ test('epikryza w iframie: powłoka chowa dock, stopka modala jest pod palcem; po
   expect(koniec.visibility, 'po zamknięciu dock wraca').toBe('visible');
   expect(await naWierzchu(page, 196, przed.top + przed.h / 2)).toContain('[w docku]');
 });
-

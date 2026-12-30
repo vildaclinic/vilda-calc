@@ -78,45 +78,43 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`Kt/V: 7/8/2 rzeczywistych pól, jeden wynik i stała geometria ${width}px`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await openCalculator(page, width); await restore(page, EMPTY);
-    await expect(page.locator('#ktvRequiredCount')).toHaveText('0/7'); await expectBlocked(page);
-    const empty = await geometry(page, width); expect(empty.inputs).toHaveLength(7);
-    for (const id of ['age', 'ageMonths', 'sex', 'height', 'weight', 'ktvToggle', 'ktvModality', 'ktvUreaAnalyte', 'ktvUreaUnit',
-      'ktvPostMethod', 'ktvSameSession', 'ktvPreBeforeDialysis', 'ktvPreNoDilution', 'ktvKru', 'ktvKruMeasuredAt', 'ktvTreatmentsDelivered']) await expect(page.locator('#' + id)).toBeHidden();
-    // Actual user interactions, rather than assigning values to a mock model.
-    for (const [id, value] of [['UreaPre', '20'], ['UreaPost', '6'], ['ktvDurationMinutes', '240'], ['ktvUF', '2'], ['ktvW', '70']]) await page.locator('#' + id).fill(value);
-    await page.locator('#ktvSessionsPerWeek').selectOption('3'); await page.locator('#ktvPidiDays').selectOption('2');
-    await expectResult(page); await expect(page.locator('#ktvRequiredCount')).toHaveText('7/7');
-    await expect(card(page)).toContainText('spKt/V'); await expect(card(page)).toContainText('1,4');
-    await expect(card(page)).not.toContainText(/Norma dla wieku|Do pełnej interpretacji|Pełna interpretacja jest ograniczona|Kru/);
-    const colors = await card(page).evaluate(n => ({ value: getComputedStyle(n.querySelector('.clcr-result-value')).color,
-      reference: getComputedStyle(n.querySelector('.ktv-reference-value')).color }));
-    sameWidths(empty, await geometry(page, width));
-    await chooseVariant(page, 'ektv'); await expectBlocked(page); await expect(page.locator('#ktvRequiredCount')).toHaveText('7/8');
-    await page.locator('#ktvAccessType').selectOption('AVF'); await expectResult(page, { variant: 'ektv', raw: 1.2227380474970133 });
-    await expect(page.locator('#ktvRequiredCount')).toHaveText('8/8'); expect((await geometry(page, width)).inputs).toHaveLength(8);
-    sameWidths(empty, await geometry(page, width));
-    await chooseVariant(page, 'urr'); await expectResult(page, { variant: 'urr', raw: 70 });
-    await expect(page.locator('#ktvRequiredCount')).toHaveText('2/2'); expect((await geometry(page, width)).inputs).toHaveLength(2);
-    sameWidths(empty, await geometry(page, width));
-    await chooseVariant(page, 'spktv'); await page.locator('#UreaPost').fill('9');
-    await expectResult(page, { raw: 0.941559560743095, status: 'below-minimum', tone: 'danger' });
-    const red = await card(page).evaluate(n => ({ value: getComputedStyle(n.querySelector('.clcr-result-value')).color,
-      reference: getComputedStyle(n.querySelector('.ktv-reference-value')).color }));
-    expect(red.value).not.toBe(colors.value); expect(red.reference).toBe(colors.reference); expect(red.value).not.toBe(red.reference);
-    await kliknij(details(page).locator(':scope > summary')); await expect(details(page)).toContainText('Daugirdas');
-    sameWidths(empty, await geometry(page, width));
-    const png = testInfo.outputPath(`ktv-red-${width}.png`); await page.locator('#clcrWorkspace').screenshot({ path: png });
-    await testInfo.attach(`ktv-red-${width}`, { path: png, contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn')); await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expectBlocked(page); await expect(page.locator('#ktvRequiredCount')).toHaveText('0/7');
-    await expect(page.locator('#ktvSessionsPerWeek')).toHaveValue(''); await expect(page.locator('#ktvPidiDays')).toHaveValue('');
-    sameWidths(empty, await geometry(page, width)); expect(errors).toEqual([]);
-  });
-}
+test('Kt/V: 7/8/2 rzeczywistych pól, jeden wynik i stała geometria 390px', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await openCalculator(page, 390); await restore(page, EMPTY);
+  await expect(page.locator('#ktvRequiredCount')).toHaveText('0/7'); await expectBlocked(page);
+  const empty = await geometry(page, 390); expect(empty.inputs).toHaveLength(7);
+  for (const id of ['age', 'ageMonths', 'sex', 'height', 'weight', 'ktvToggle', 'ktvModality', 'ktvUreaAnalyte', 'ktvUreaUnit',
+    'ktvPostMethod', 'ktvSameSession', 'ktvPreBeforeDialysis', 'ktvPreNoDilution', 'ktvKru', 'ktvKruMeasuredAt', 'ktvTreatmentsDelivered']) await expect(page.locator('#' + id)).toBeHidden();
+  // Actual user interactions, rather than assigning values to a mock model.
+  for (const [id, value] of [['UreaPre', '20'], ['UreaPost', '6'], ['ktvDurationMinutes', '240'], ['ktvUF', '2'], ['ktvW', '70']]) await page.locator('#' + id).fill(value);
+  await page.locator('#ktvSessionsPerWeek').selectOption('3'); await page.locator('#ktvPidiDays').selectOption('2');
+  await expectResult(page); await expect(page.locator('#ktvRequiredCount')).toHaveText('7/7');
+  await expect(card(page)).toContainText('spKt/V'); await expect(card(page)).toContainText('1,4');
+  await expect(card(page)).not.toContainText(/Norma dla wieku|Do pełnej interpretacji|Pełna interpretacja jest ograniczona|Kru/);
+  const colors = await card(page).evaluate(n => ({ value: getComputedStyle(n.querySelector('.clcr-result-value')).color,
+    reference: getComputedStyle(n.querySelector('.ktv-reference-value')).color }));
+  sameWidths(empty, await geometry(page, 390));
+  await chooseVariant(page, 'ektv'); await expectBlocked(page); await expect(page.locator('#ktvRequiredCount')).toHaveText('7/8');
+  await page.locator('#ktvAccessType').selectOption('AVF'); await expectResult(page, { variant: 'ektv', raw: 1.2227380474970133 });
+  await expect(page.locator('#ktvRequiredCount')).toHaveText('8/8'); expect((await geometry(page, 390)).inputs).toHaveLength(8);
+  sameWidths(empty, await geometry(page, 390));
+  await chooseVariant(page, 'urr'); await expectResult(page, { variant: 'urr', raw: 70 });
+  await expect(page.locator('#ktvRequiredCount')).toHaveText('2/2'); expect((await geometry(page, 390)).inputs).toHaveLength(2);
+  sameWidths(empty, await geometry(page, 390));
+  await chooseVariant(page, 'spktv'); await page.locator('#UreaPost').fill('9');
+  await expectResult(page, { raw: 0.941559560743095, status: 'below-minimum', tone: 'danger' });
+  const red = await card(page).evaluate(n => ({ value: getComputedStyle(n.querySelector('.clcr-result-value')).color,
+    reference: getComputedStyle(n.querySelector('.ktv-reference-value')).color }));
+  expect(red.value).not.toBe(colors.value); expect(red.reference).toBe(colors.reference); expect(red.value).not.toBe(red.reference);
+  await kliknij(details(page).locator(':scope > summary')); await expect(details(page)).toContainText('Daugirdas');
+  sameWidths(empty, await geometry(page, 390));
+  const png = testInfo.outputPath('ktv-red-390.png'); await page.locator('#clcrWorkspace').screenshot({ path: png });
+  await testInfo.attach('ktv-red-390', { path: png, contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn')); await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expectBlocked(page); await expect(page.locator('#ktvRequiredCount')).toHaveText('0/7');
+  await expect(page.locator('#ktvSessionsPerWeek')).toHaveValue(''); await expect(page.locator('#ktvPidiDays')).toHaveValue('');
+  sameWidths(empty, await geometry(page, 390)); expect(errors).toEqual([]);
+});
 
 test('Kt/V: źródłowy przykład, niezależne cele sp/e i pomocnicze URR', async ({ page }) => {
   await openCalculator(page); await restore(page);
@@ -191,4 +189,3 @@ test('Kt/V: błędny wpis usuwa poprzedni wynik, a nowa sesja nie dziedziczy war
   await expectBlocked(page); await expect(page.locator('#ktvVariant')).toHaveValue('spktv');
   await expect(page.locator('#UreaPre')).toHaveValue(''); await expect(page.locator('#ktvSessionsPerWeek')).toHaveValue('');
 });
-

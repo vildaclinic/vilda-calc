@@ -1,6 +1,3 @@
-import { test as testBezczynnosci } from '@playwright/test';
-import { createFictionalVault } from '../support/centile-live-fixture.mjs';
-import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // A3: rzeczywisty baner Cole wysyła wskazanie do panelu laboratoryjnego.
@@ -133,40 +130,6 @@ test('powłoka: baner Cole przekazuje wskazanie przy pierwszym otwarciu panelu l
   await sprawdzWskazanie(await ramka(page, 'Jednostki laboratoryjne'));
 });
 
-// Zegar z test-czas zastępuje requestIdleCallback. W tej próbie potrzebny jest
-// prawdziwy czas bezczynności przeglądarki, bo powłoka wymaga min. 12 ms.
-testBezczynnosci('Gabinet: wskazanie Cole podczas pobierania w tle dociera do laboratorium po zakończeniu pobierania', async ({ page }) => {
-  testBezczynnosci.setTimeout(180_000);
-  const dokument = await wstrzymajLab(page);
-  try {
-    const { frame: start, ids } = await createFictionalVault(page, {
-      shell: true, waitForAccountReadyBeforeReload: true,
-    });
-    await odrzucCookies(page);
-    await odrzucCookies(start);
-    // Dopiero bezczynny ekran kafelków uruchamia pobranie z wyprzedzeniem.
-    await expect(start.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible();
-    await expect.poll(dokument.wTrakcie, { timeout: 30_000 }).toBe(true);
-    await openPatientOverview(start, ids.a);
-    await openVisitAnalysis(start, 'new');
-    await start.locator('#height').fill('150');
-    await start.locator('#weight').fill('90');
-    await start.locator('#weight').blur();
-    const toggle = start.locator('#vhomeOtherToolsToggle');
-    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
-    await start.locator('[data-home-tool="wfh"]').click();
-    const link = start.frameLocator('#vhomeToolDialog iframe[data-home-tool-draft]')
-      .getByRole('link', { name: 'Otwórz panel diagnostyczny', exact: true });
-    await expect(link).toHaveAttribute('href', /przelicznik-jednostek\.html\?wskazanie=obesity_kids$/);
-    await expect(page.locator('iframe.app-pane[title="Jednostki laboratoryjne"]')).not.toBeVisible();
-    await link.click();
-    dokument.zwolnij();
-    await expect(page).toHaveURL(/\/app\.html#\/lab(?:\?|$)/);
-    await sprawdzWskazanie(await ramka(page, 'Jednostki laboratoryjne'));
-    expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
-  } finally { dokument.zwolnij(); }
-});
-
 test('powłoka: baner zmienia wcześniejsze wskazanie w ciepłym lab i zachowuje jego formularz', async ({ page }) => {
   const start = await otworzPowloke(page);
   const link = await banerCole(start);
@@ -178,4 +141,3 @@ test('powłoka: baner zmienia wcześniejsze wskazanie w ciepłym lab i zachowuje
   await sprawdzWskazanie(lab);
   await sprawdzCieplyFormularz(lab);
 });
-

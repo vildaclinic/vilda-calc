@@ -122,4 +122,3 @@ test('dawna próbka w pakiecie „Wzrost”: stadium z karty czeka na jedno potw
   const drugi = (await wynikiBadan(page, patientId)).filter((n) => n.clinicalDateISO === '2026-05-20');
   expect(drugi.map((n) => [n.labResult.testKey, n.labResult.range.range.id])).toEqual([['igf1', 'igf1_F_peripubertal_age']]);
 });
-

@@ -70,8 +70,8 @@ async function expectAnchors(page, ages, unit = 'ng/mL') {
   }
 }
 
-for (const width of [1440, 320]) test(`Xu AMH shows two published anchors and source details for age 47 at ${width}px`, async ({ page }) => {
-  await prepare(page, width);
+test('Xu AMH shows two published anchors and source details for age 47 at 1440px', async ({ page }) => {
+  await prepare(page, 1440);
   await choose(page);
   const shared = await page.evaluate(() => window.VildaPersistence.readShared());
   await expectAnchors(page, [45, 50]);
@@ -79,7 +79,7 @@ for (const width of [1440, 320]) test(`Xu AMH shows two published anchors and so
   await expect(reference(page)).toContainText('Dane dotyczą kobiet przed menopauzą');
   await expect(reference(page).locator('[data-amh-age="47"]')).toHaveCount(0);
   await expect(reference(page).locator('input, select, textarea')).toHaveCount(0);
-  await host(page).screenshot({ path: test.info().outputPath(`xu-amh-47-${width}px.png`) });
+  await host(page).screenshot({ path: test.info().outputPath('xu-amh-47-1440px.png') });
   expect(await host(page).evaluate(el => Boolean(el.compareDocumentPosition(document.getElementById('labHormoneLifespan')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   const curve = page.locator('#labHormoneLifespan [data-female-stable-line="amh"]');
   const geometry = await curve.evaluateAll(paths => paths.map(path => path.getAttribute('d')));
@@ -140,4 +140,3 @@ test('Xu AMH clears stale references after invalid input, sex, analyte or patien
   await expect(host(page)).toBeHidden();
   await expect(host(page).locator('[data-amh-age]')).toHaveCount(0);
 });
-

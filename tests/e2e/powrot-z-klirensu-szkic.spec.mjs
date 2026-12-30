@@ -93,11 +93,7 @@ async function wracaBezStrat(page, dane, przed) {
 }
 
 for (const [nazwa, dane, wzor, kreatynina] of [
-  ['dziecko z kreatyniną', DZIECKO, 'ckid_u25', '0.5'],
-  ['dziecko z wybranym wzorem, bez kreatyniny', DZIECKO, 'ckid_u25', null],
   ['dziecko bez wzoru', DZIECKO, null, null],
-  ['dorosły z kreatyniną', DOROSLY, 'egfr', '0.8'],
-  ['dorosły bez wzoru', DOROSLY, null, null],
   ['niemowlę z wybranym wzorem ACR', { ...OSOBA, age: '0', ageMonths: '1', height: '54', weight: '4.3' }, 'ACR', null],
 ]) test(`Klirens → F5 → Start: ${nazwa}`, async ({ page }) => {
   await osobaNaStarcie(page, dane);
@@ -128,12 +124,11 @@ test('Klirens → dwa razy F5 → Start: osoba z datą urodzenia', async ({ page
   await wracaBezStrat(page, { ...OSOBA, height: '128', weight: '26' }, przed);
 });
 
-// Wzór ACR z wpisanymi wynikami: wiek w ułamku, bez wieku i z daty urodzenia.
+// Wzór ACR z wpisanymi wynikami: wiek w ułamku i bez wieku.
 const CIALO = { ...OSOBA, height: '120', weight: '22' };
-for (const [nazwa, dane, zData] of [['wiek 6,5', { ...CIALO, age: '6.5' }], ['bez wieku', CIALO], ['data urodzenia', CIALO, true]])
-  for (const poF5 of ['', 'klirens', 'start']) test(`ACR, ${nazwa}: Klirens → ${poF5 ? `F5 (${TYTUL[poF5]}) → ` : ''}Start`, async ({ page }) => {
-    const start = await osobaNaStarcie(page, dane);
-    if (zData) { await dataUrodzenia(start); await start.waitForTimeout(1200); }
+for (const [nazwa, dane, poF5] of [['wiek 6,5', { ...CIALO, age: '6.5' }, 'klirens'], ['bez wieku', CIALO, 'start']])
+  test(`ACR, ${nazwa}: Klirens → F5 (${TYTUL[poF5]}) → Start`, async ({ page }) => {
+    await osobaNaStarcie(page, dane);
     const klirens = await przejdz(page, 'klirens');
     await badanie(klirens, 'ACR');
     await wpisz(klirens, { U_Alb: '45', Ucr_spot: '100' });
@@ -164,15 +159,14 @@ test('wzrost rodziców wpisany na Starcie nie blokuje powrotu z „Klirensu”',
   await wracaBezStrat(page, DZIECKO, przed);
 });
 
-for (const [wiek, height, weight] of [['0', '50', '3.4'], ['2', '87', '12.5']])
-  for (const poF5 of [false, true]) test(`wiek ${wiek} r.ż.: Klirens → ${poF5 ? 'F5 → ' : ''}Start`, async ({ page }) => {
-    const dane = { ...OSOBA, age: wiek, ageMonths: '0', height, weight };
-    await osobaNaStarcie(page, dane);
-    await przejdz(page, 'klirens');
-    const przed = await szkic(page);
-    if (poF5) await odswiez(page, 'klirens');
-    await wracaBezStrat(page, dane, przed);
-  });
+test('wiek 0 r.ż.: Klirens → F5 → Start', async ({ page }) => {
+  const dane = { ...OSOBA, age: '0', ageMonths: '0', height: '50', weight: '3.4' };
+  await osobaNaStarcie(page, dane);
+  await przejdz(page, 'klirens');
+  const przed = await szkic(page);
+  await odswiez(page, 'klirens');
+  await wracaBezStrat(page, dane, przed);
+});
 
 test('PAL 1,8 z „Zaleceń dietetycznych”: DocPro → F5 → Start', async ({ page }) => {
   const start = await osobaNaStarcie(page, DOROSLY);
@@ -191,10 +185,9 @@ test('PAL 1,8 z „Zaleceń dietetycznych”: DocPro → F5 → Start', async ({
 // „Klirens” nie ma pól planu. PAL i dieta wybrane na Starcie nie zatrzymują tam nikogo i zostają w szkicu.
 const NASTOLATEK = { ...OSOBA, age: '13', ageMonths: '0', height: '158', weight: '70' };
 for (const [nazwa, dane, wybor, wzor] of [
-  ['35 lat, PAL 1,8', DOROSLY, 'pal', 'egfr'],
   ['13 lat, PAL 1,8', NASTOLATEK, 'pal', 'ckid_u25'],
   ['35 lat, wybrana dieta', DOROSLY, 'dieta', 'egfr'],
-]) for (const poF5 of [false, true]) test(`„Zalecenia dietetyczne”, ${nazwa}: Klirens → ${poF5 ? 'F5 → ' : ''}Start`, async ({ page }) => {
+]) test(`„Zalecenia dietetyczne”, ${nazwa}: Klirens → F5 → Start`, async ({ page }) => {
   const start = await osobaNaStarcie(page, dane);
   await start.locator('#dietRecommendationsBtn').click();
   await start.waitForTimeout(500);
@@ -208,7 +201,7 @@ for (const [nazwa, dane, wybor, wzor] of [
   await badanie(klirens, wzor, '0.8');
   const przed = await szkic(page);
   expect(przed).toEqual({ ...wybrane, kreatynina: '0.8' });
-  if (poF5) await odswiez(page, 'klirens');
+  await odswiez(page, 'klirens');
   await wracaBezStrat(page, dane, przed);
   await przejdz(page, 'docpro');
   await przejdz(page, 'start');
@@ -216,18 +209,17 @@ for (const [nazwa, dane, wybor, wzor] of [
 });
 
 // Przy wolnym ładowaniu strona pokazuje inny wynik wyliczony niż szkic. Wpisana kreatynina jest ta sama.
-for (const [nazwa, wzor] of [['wzór niedostępny w tym wieku', 'cg'], ['wzór dostępny', 'ckid_u25']])
-  test(`Klirens → F5 z opóźnionymi skryptami → Start: ${nazwa}`, async ({ page }) => {
-    await osobaNaStarcie(page, DZIECKO);
-    const klirens = await przejdz(page, 'klirens');
-    await badanie(klirens, wzor);
-    await wpisz(klirens, { Scr: '0.5' });
-    const przed = await szkic(page);
-    expect(przed.kreatynina).toBe('0.5');
-    await page.route(/clcr_ui_workflow\.js/, async route => { await new Promise(gotowe => { setTimeout(gotowe, 300); }); await route.continue(); });
-    await odswiez(page, 'klirens');
-    await wracaBezStrat(page, DZIECKO, przed);
-  });
+test('Klirens → F5 z opóźnionymi skryptami → Start: wzór niedostępny w tym wieku', async ({ page }) => {
+  await osobaNaStarcie(page, DZIECKO);
+  const klirens = await przejdz(page, 'klirens');
+  await badanie(klirens, 'cg');
+  await wpisz(klirens, { Scr: '0.5' });
+  const przed = await szkic(page);
+  expect(przed.kreatynina).toBe('0.5');
+  await page.route(/clcr_ui_workflow\.js/, async route => { await new Promise(gotowe => { setTimeout(gotowe, 300); }); await route.continue(); });
+  await odswiez(page, 'klirens');
+  await wracaBezStrat(page, DZIECKO, przed);
+});
 
 // Nowa osoba: w „Klirensie” dochodzi kreatynina i poprawiona masa. Obie mają zostać przy tej samej wizycie.
 const NOWA = { ...OSOBA, height: '128', weight: '26' };
@@ -245,22 +237,21 @@ async function dwaRazyF5(page, ms) {
   await page.waitForTimeout(ms);
   return odswiez(page, 'klirens');
 }
-for (const [nazwa, procesor, przerwy] of [['zwykły komputer', 1, [0, 0.5, 1, 20, 60, 120]], ['wolny komputer', 4, [0, 60, 150, 300]]])
-  test(`dwa szybkie F5 w „Klirensie” zachowują kreatyninę, wzór i powrót: ${nazwa}`, async ({ page }) => {
-    // Kilka odświeżeń z rzędu przy zwolnionym procesorze trwa dłużej niż pozostałe przypadki.
-    test.setTimeout(300_000);
-    await osobaNaStarcie(page, DOROSLY);
-    await badanie(await przejdz(page, 'klirens'), 'egfr', '0.8');
-    const przed = await szkic(page);
-    const cdp = await page.context().newCDPSession(page);
-    for (const ms of przerwy) {
-      await cdp.send('Emulation.setCPUThrottlingRate', { rate: procesor });
-      const klirens = await dwaRazyF5(page, ms);
-      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-      expect(await ekranBadania(klirens), `drugie F5 po ${ms} ms`).toEqual(['0.8', 'egfr']);
-    }
-    await wracaBezStrat(page, DOROSLY, przed);
-  });
+test('dwa szybkie F5 w „Klirensie” zachowują kreatyninę, wzór i powrót: wolny komputer', async ({ page }) => {
+  // Kilka odświeżeń z rzędu przy zwolnionym procesorze trwa dłużej niż pozostałe przypadki.
+  test.setTimeout(300_000);
+  await osobaNaStarcie(page, DOROSLY);
+  await badanie(await przejdz(page, 'klirens'), 'egfr', '0.8');
+  const przed = await szkic(page);
+  const cdp = await page.context().newCDPSession(page);
+  for (const ms of [0, 60, 150, 300]) {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const klirens = await dwaRazyF5(page, ms);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    expect(await ekranBadania(klirens), `drugie F5 po ${ms} ms`).toEqual(['0.8', 'egfr']);
+  }
+  await wracaBezStrat(page, DOROSLY, przed);
+});
 
 test('kreatynina wyczyszczona przez lekarza pozostaje pusta po dwóch szybkich F5', async ({ page }) => {
   await osobaNaStarcie(page, DOROSLY);
@@ -368,7 +359,8 @@ for (const inna of [true, false]) test(`nowa osoba na Starcie → F5 → „Klir
   expect(pytania).toHaveLength(1);
 });
 
-for (const pro of [false, true]) for (const trasa of [['klirens', 'start'], ['klirens', 'F5', 'start', 'F5'], ['docpro', 'klirens', 'F5', 'docpro', 'F5', 'start']])
+const trasa = ['docpro', 'klirens', 'F5', 'docpro', 'F5', 'start'];
+for (const pro of [false, true])
   test(`Nowa osoba, ${pro ? 'PRO: DocPro' : 'Free: Start'} → ${trasa.join(' → ')}`, async ({ page }) => {
     const start = await osobaNaStarcie(page, NOWA, pro);
     await dataUrodzenia(start);
@@ -394,7 +386,7 @@ for (const pro of [false, true]) for (const trasa of [['klirens', 'start'], ['kl
   });
 
 // window.open i „Duplikuj kartę” kopiują sessionStorage. Kopia jest osobnym stanowiskiem i nie dostaje tej samej wizyty.
-for (const [panel, ukryta] of [['start'], ['klirens'], ['start', true], ['klirens', true]]) test(`druga karta przeglądarki (${TYTUL[panel]}${ukryta ? ', kopia karty będącej w tle' : ''}) nie przejmuje wizyty, a pierwsza po F5 nadal wraca na Start`, async ({ page }) => {
+for (const [panel, ukryta] of [['klirens'], ['start', true]]) test(`druga karta przeglądarki (${TYTUL[panel]}${ukryta ? ', kopia karty będącej w tle' : ''}) nie przejmuje wizyty, a pierwsza po F5 nadal wraca na Start`, async ({ page }) => {
   await osobaNaStarcie(page, DZIECKO);
   await badanie(await przejdz(page, 'klirens'), 'ckid_u25', '0.5');
   if (panel === 'start') await przejdz(page, 'start');

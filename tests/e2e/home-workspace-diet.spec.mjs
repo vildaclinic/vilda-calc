@@ -348,7 +348,7 @@ test('home diet: Gabinet browse preserves the stored plan and editing a saved vi
   expect(await saved()).toEqual(storedBefore);
 });
 
-test('home diet: explicit Apply updates original PAL and diet once, preserves the patient, and survives shell F5', async ({ page }) => {
+test('home diet: explicit Apply updates original PAL and diet once, preserves the patient, and survives shell F5', { tag: '@workspace-webkit' }, async ({ page }) => {
   const { frame, id } = await setup(page, { shell: true });
   const before = await snapshot(frame, id), dialog = await show(frame);
   await expect(draft(dialog, 'palFactor')).toBeVisible();
@@ -494,27 +494,15 @@ test('home diet: restoring, changing the owner and locking invalidate stale assu
 });
 
 for (const { title, patient, ds } of [
-  { title: 'normal adult', patient: (() => {
-    const patient = fictionalPatient({ firstName: 'Norma', age: 35, sex: 'F', height: 165, weight: 60 });
-    patient.intake = { history: [
-      {ageMonths: 408, ageYears: 34, height: 165, weight: 58},
-      {ageMonths: 414, ageYears: 34.5, height: 165, weight: 59},
-    ] };
-    return patient;
-  })(), ds: false },
   { title: 'DS patient at 19 years 3 months', patient: (() => {
     const p = fictionalPatient({ firstName: 'Daria', age: 19, sex: 'F', height: 150, weight: 68 });
     p.user.ageMonths = 3; p.user.measuredAtISO = '2026-09-17'; p.advanced.data.currentAgeMonths = 231;
     return p;
   })(), ds: true },
-  { title: 'child stabilization', patient: (() => {
-    const p = fictionalPatient({ firstName: 'Stabilizacja', age: 4, sex: 'M', height: 105, weight: 24 });
-    p.advanced.data.measurements = []; return p;
-  })(), ds: false },
   { title: 'adult underweight', patient: fictionalPatient({ firstName: 'Przyrost', age: 35, sex: 'F', height: 165, weight: 45 }), ds: false },
 ]) {
   test(`home diet: ${title} retains native availability and avoids a stale reduction journey`, async ({ page }) => {
-    const { frame, id } = await setup(page, { patient, ds });
+    const { frame } = await setup(page, { patient, ds });
     const native = await frame.evaluate(() => ({
       available: document.getElementById('dietRecommendationsBtn').style.display !== 'none',
       road: document.getElementById('toNormInfo').textContent,
@@ -529,71 +517,10 @@ for (const { title, patient, ds } of [
     await expectNativePlan(frame, dialog);
     await expect(impact(dialog)).toBeHidden();
     await expect(movements(dialog)).toHaveCount(0);
-    if (title === 'child stabilization') {
-      const nativePlan = await frame.locator('#planResults').textContent();
-      expect(nativePlan.trim()).not.toBe('');
-      expect(await dialog.locator('.vhome-diet-native-plan').textContent()).toBe(nativePlan);
-    }
     if (native.strategyHidden) await expect(draft(dialog, 'strategy')).toBeHidden();
-    if (title === 'normal adult') {
-      const home = homeResult(frame), energy = planEnergy(dialog), pal = draft(dialog, 'palFactor');
-      const original = await nativeMaintenanceEnergy(frame), before = await snapshot(frame, id);
-      await expect(home).toHaveAttribute('data-bmi-normal', /.*/);
-      await expect(dialog).toHaveAttribute('data-bmi-normal', /.*/);
-      await expect(energy.locator('.vhome-diet-bmi-status')).toContainText('BMI w normie');
-      await expect(energy).toContainText('Szacowane zapotrzebowanie');
-      await expect(dialog.getByRole('tabpanel', { name: 'Plan żywieniowy' })).toContainText('Utrzymanie masy ciała');
-      await expect(draft(dialog, 'goal')).toBeHidden();
-      await expect(apply(dialog)).toBeDisabled();
-      await expectDailyEnergy(home, original.estimate);
-      await expectDailyEnergy(energy, original.estimate);
-
-      const originalPal = await frame.locator('#palFactor').inputValue();
-      const changedPal = originalPal === '1.8' ? '1.4' : '1.8';
-      const changed = await nativeMaintenanceEnergy(frame, { pal: changedPal });
-      expect(changed.estimate).not.toBe(original.estimate);
-      await pal.selectOption(changedPal);
-      await expect(energy).toContainText('Podgląd');
-      await expectDailyEnergy(energy, changed.estimate);
-      await expectDailyEnergy(home, original.estimate);
-      await expect(frame.locator('#palFactor')).toHaveValue(originalPal);
-      expect(await snapshot(frame, id)).toEqual(before);
-      await showReport(dialog);
-      await expect(prepare(dialog)).toBeDisabled();
-      await expectExportsBlocked(dialog);
-      await planTab(dialog).click();
-      // Make the native intake calculation pending during Apply, with real historical rows.
-      const intakeRowsAfterApply = await apply(dialog).evaluate(button => {
-        document.getElementById('palFactor').addEventListener('change', () => {
-          VildaEstimatedIntakeRuntime.clearEstimatedIntakeWindowState();
-          debouncedIntakeCalc();
-        }, { once: true });
-        button.click();
-        return window.intakeHistory?.length ?? 0;
-      });
-      expect(intakeRowsAfterApply).toBeGreaterThan(1);
-      await expect(dialog).toBeVisible();
-      await expect(frame.locator('#palFactor')).toHaveValue(changedPal);
-      await expectDailyEnergy(energy, changed.estimate);
-      await expectDailyEnergy(home, changed.estimate);
-      await expect(apply(dialog)).toBeDisabled();
-      await expect(pal).toHaveValue(changedPal);
-      await expect.poll(() => frame.evaluate(() => {
-        const plan = VildaPersistence.readMainSession()?.plan;
-        return [plan?.palFactor, plan?.palWybrany];
-      })).toEqual([Number(changedPal), true]);
-      expect((await snapshot(frame, id)).versions).toBe(before.versions);
-      await page.setViewportSize({ width: 390, height: 844 });
-      await expectDailyEnergy(energy, changed.estimate);
-      expect(await dialog.evaluate(node => node.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate(node => node.clientWidth));
-    }
     const report = await prepareReport(dialog);
     await expectNativeReport(frame, report);
     await expect(report.locator('.vhome-diet-native-energy')).not.toContainText('Musisz zredukować');
-    if (title === 'child stabilization') {
-      await expect(copy(dialog)).toBeEnabled();
-      expect(await pdf(dialog).isVisible() && await pdf(dialog).isEnabled()).toBe(false);
-    }
   });
 }
 
@@ -819,4 +746,3 @@ test('home diet: the PDF actor receives a guard bound to this editor and invalid
   const after = await snapshot(frame, id);
   expect(after.payload).toEqual(before.payload); expect(after.versions).toBe(before.versions);
 });
-

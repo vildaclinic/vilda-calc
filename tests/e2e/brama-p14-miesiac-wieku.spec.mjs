@@ -20,16 +20,16 @@ import { chooseVisit, clickSave, fillMeasurement, patientRecord } from '../suppo
 //
 // Naprawa W1 (decyzja właściciela 2026-12-05): pierwszy zapis nowej wizyty Gabinetu podaje sejfowi wersję
 // (snapshotId, rev, updatedAtISO), z której otwarto formularz, a sejf pomija porównanie treści, gdy głowa
-// rekordu jest wciąż dokładnie tą wersją. Testy 1, 1b i 2 padały przed naprawą (audyt ae26e07–ca8bddcb) na fałszywym
+// rekordu jest wciąż dokładnie tą wersją. Testy 1b i 2 padały przed naprawą (audyt ae26e07–ca8bddcb) na fałszywym
 // oknie. Test 1b (odświeżenie strony w trakcie wizyty) odróżnia warianty naprawy: kopia bazy trzymana
 // tylko w pamięci strony go nie przechodzi.
-// Testy 3 i 4 pilnują ochrony: prawdziwa zmiana zapisana w drugiej karcie po otwarciu wizyty nadal daje
-// okno — także poprawka w miejscu (ta sama wersja, inny `rev`) — a „Przyjmij dane z bazy” ją zapisuje.
+// Test 4 pilnuje ochrony: prawdziwa poprawka w miejscu (ta sama wersja, inny `rev`) zapisana w drugiej karcie
+// po otwarciu wizyty nadal daje okno.
 // Raport: docs/AUDYT-BRAMA-P14-MIESIAC.md.
-// Test 5 (P-PARA-POMIARU, ALGORITHMS.md, K13): poprawiony gdzie indziej pomiar ma kopię w „Szacowanym spożyciu
-// energii”. Przyjęcie zmiany obejmuje oba miejsca, także w formularzu i przy następnym zapisie. Test 6: to samo z DocPro,
-// które zapisuje historię „Spożycia” z ukrytego Startu. Test 7: pomiar poprzedniej wizyty, poprawiony w Karcie. Jego kopia
-// w „Spożyciu” nie ma identyfikatora, bo formularz zapisał ją jako cztery liczby. Test 8: to samo z DocPro, a lekarz wpisuje
+// Test 6 (P-PARA-POMIARU, ALGORITHMS.md, K13): poprawiony gdzie indziej pomiar ma kopię w „Szacowanym spożyciu
+// energii”. Przyjęcie zmiany obejmuje oba miejsca, także w formularzu i przy następnym zapisie. Zapisuje DocPro,
+// które bierze historię „Spożycia” z ukrytego Startu. Test 8: pomiar poprzedniej wizyty, poprawiony w Karcie. Jego kopia
+// w „Spożyciu” nie ma identyfikatora, bo formularz zapisał ją jako cztery liczby. Zapisuje DocPro, a lekarz wpisuje
 // dzisiejszą masę od razu po „Przyjmij dane z bazy”. Kalkulator ukrytego Startu czeka wtedy na przeliczenie.
 //
 // Wyłącznie fikcyjny sejf w efemerycznym profilu przeglądarki; dane pacjenta są fikcyjne.
@@ -171,7 +171,6 @@ const obieHistorie = (payload, ageMonths) => [payload.advanced.data.measurements
   .map(rows => rows.filter(row => row.ageMonths === ageMonths).map(({ height, weight, uid }) => ({ h: height, w: weight, uid })));
 
 test.describe('Brama P14 a dwa pomiary w jednym miesiącu wieku (P-BRAMA-MIESIAC)', () => {
-
   test('1b. to samo po odświeżeniu strony (F5) w trakcie nowej wizyty: zapis bez okna', async ({ page }) => {
     const { frame, ids } = await wizytaOtwartaZA(page);
     await fillMeasurement(frame, { height: '161.2', weight: '48.3' });

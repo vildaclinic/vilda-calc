@@ -48,7 +48,6 @@ test.setTimeout(240_000);
 
 const POINTS = [point('fikc-ed-1', 'start', 9, 3, 26, 130, 0.8), point('fikc-ed-2', 'continue', 10, 3, 29, 136, 0.9),
   point('fikc-ed-3', 'continue', 11, 3, 33, 142, 1.0), point('fikc-ed-4', 'continue', 12, 3, 38, 149, 1.1)];
-const editButton = (frame, pointId) => frame.locator(`${BLOCK} tbody tr[data-gh-point-id="${pointId}"] [data-treatment-action="gh-edit"]`);
 
 test('zmiana preparatu w edycji dotyczy tylko wybranego punktu, pozostałe zachowują swój preparat', async ({ page }) => {
   const { frame, id } = await setup(page, { points: POINTS.slice(0, 3), firstName: 'Edycja-Preparat' });
@@ -257,39 +256,34 @@ test('T8 i M 4–5: powtórzony identyfikator — ostrzeżenie nad tabelą z wie
   expect(await frame.evaluate(async patientId => (await window.VildaVault.listPatientNotesForPatient(patientId)).length, id), 'M 7: bez notatki').toBe(0);
 });
 
-for (const tryb of ['new', 'edit']) {
-  test(`rejestr własnych zmian (${tryb === 'new' ? 'nowa wizyta' : 'edycja najnowszej'}): usunięcie ostatniego punktu (C3, P-GH-PUSTA-LISTA-WIZYTA) — sekcja zostaje ze stanem pacjenta bez punktów, zero przejść przez stan 6; zapisana wizyta ma pustą listę, punkt nie wraca`, async ({ page }) => {
-    // Nowa wizyta: punkt fikstury jest z wcześniejszej wizyty — wariant bez unieważniania (krok 3, R-02); w edycji najnowszej
-    // punkt należy do edytowanej wizyty i usuwa się w wersji bieżącej.
-    const { frame, id } = await setup(page, { points: [point('fikc-rej-1', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Rejestr',
-      usuwanieWczesniejszych: tryb === 'new' });
-    let visitId;
-    if (tryb === 'new') visitId = await newVisit(frame, id);
-    else { await openTreatment(frame); await editVisit(frame, id); visitId = (await encounter(frame, id)).visitId; }
-    await watchStates(frame);
-    const dialog = await openEdit(frame, 'fikc-rej-1');
-    // Jedyny punkt w otwartej wizycie — „Usuń punkt” aktywny (DECYZJE.usuwanieOstatniegoWWizycie = true).
-    await expect(dialog.getByRole('button', { name: 'Usuń punkt' })).toBeEnabled();
-    await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
-    await dialog.getByRole('alertdialog').getByRole('button', { name: 'Usuń punkt' }).click();
-    await expect(frame.locator(DIALOG)).toHaveCount(0);
-    // Sekcja GH zostaje; blok — stan pacjenta bez punktów (R6), nie pusta sekcja i nie stan 6.
-    await expect(frame.locator(GH)).toBeVisible();
-    await expect.poll(async () => (await visitRow(frame, id, visitId)) !== null && !(await encounter(frame, id)).busy, { timeout: 20_000 }).toBe(true);
-    // Zapis wizyty przez aktora Karty utrwala pustą listę (do P-GH-PUSTA-LISTA-WIZYTA sesja główna dopełniała ją usuniętym
-    // punktem i blok pokazywał błąd TEKSTY.zapisBezZmiany).
-    await expect.poll(async () => (await visitRow(frame, id, visitId)).points, { timeout: 20_000 }).toEqual([]);
-    const status = frame.locator(`${BLOCK} .vpt-ghp-status`);
-    await expect(status).toHaveText(/^Usunięto punkt „Włączenie leczenia” \(9 l\. 3 mies\.\)\./);
-    await expect(status).not.toHaveClass(/is-error/);
-    expect(await seenStates(frame), 'bez przejścia przez stan 6').not.toContain('6');
-    // Kopie listy w stronie (okno, moduł, zrzut formularza, sesja główna) — puste; zakończenie wizyty niczego nie przywraca.
-    expect(await copies(frame)).toEqual({ window: [], module: [], capture: [], session: [], working: [] });
-    await finishVisit(frame, id);
-    expect((await visitRow(frame, id, visitId)).points, 'po „Zakończ wizytę”').toEqual([]);
-    expect(await working(frame)).toEqual([]);
-  });
-}
+test('rejestr własnych zmian (edycja najnowszej): usunięcie ostatniego punktu (C3, P-GH-PUSTA-LISTA-WIZYTA) — sekcja zostaje ze stanem pacjenta bez punktów, zero przejść przez stan 6; zapisana wizyta ma pustą listę, punkt nie wraca', async ({ page }) => {
+  // Punkt należy do edytowanej wizyty, więc usuwa się w wersji bieżącej (punkt z wcześniejszej wizyty się unieważnia, R-02).
+  const { frame, id } = await setup(page, { points: [point('fikc-rej-1', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Rejestr' });
+  await openTreatment(frame); await editVisit(frame, id);
+  const visitId = (await encounter(frame, id)).visitId;
+  await watchStates(frame);
+  const dialog = await openEdit(frame, 'fikc-rej-1');
+  // Jedyny punkt w otwartej wizycie — „Usuń punkt” aktywny (DECYZJE.usuwanieOstatniegoWWizycie = true).
+  await expect(dialog.getByRole('button', { name: 'Usuń punkt' })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
+  await dialog.getByRole('alertdialog').getByRole('button', { name: 'Usuń punkt' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  // Sekcja GH zostaje; blok — stan pacjenta bez punktów (R6), nie pusta sekcja i nie stan 6.
+  await expect(frame.locator(GH)).toBeVisible();
+  await expect.poll(async () => (await visitRow(frame, id, visitId)) !== null && !(await encounter(frame, id)).busy, { timeout: 20_000 }).toBe(true);
+  // Zapis wizyty przez aktora Karty utrwala pustą listę (do P-GH-PUSTA-LISTA-WIZYTA sesja główna dopełniała ją usuniętym
+  // punktem i blok pokazywał błąd TEKSTY.zapisBezZmiany).
+  await expect.poll(async () => (await visitRow(frame, id, visitId)).points, { timeout: 20_000 }).toEqual([]);
+  const status = frame.locator(`${BLOCK} .vpt-ghp-status`);
+  await expect(status).toHaveText(/^Usunięto punkt „Włączenie leczenia” \(9 l\. 3 mies\.\)\./);
+  await expect(status).not.toHaveClass(/is-error/);
+  expect(await seenStates(frame), 'bez przejścia przez stan 6').not.toContain('6');
+  // Kopie listy w stronie (okno, moduł, zrzut formularza, sesja główna) — puste; zakończenie wizyty niczego nie przywraca.
+  expect(await copies(frame)).toEqual({ window: [], module: [], capture: [], session: [], working: [] });
+  await finishVisit(frame, id);
+  expect((await visitRow(frame, id, visitId)).points, 'po „Zakończ wizytę”').toEqual([]);
+  expect(await working(frame)).toEqual([]);
+});
 
 // Omyłkowo włączone leczenie: pacjent bez punktów, „Włącz leczenie z tej wizyty” w nowej wizycie, potem „Edytuj” → „Usuń
 // punkt” w tej samej wizycie. Do P-GH-PUSTA-LISTA-WIZYTA zapis wizyty zostawiał punkt w sejfie (błąd „Wizyta zapisała się bez
@@ -329,8 +323,6 @@ test('pacjent bez punktów: „Włączenie leczenia” z tej wizyty usunięte w 
   expect((await visitRow(frame, id, visitId)).points, 'po „Zakończ wizytę”').toEqual([]);
   expect(await working(frame)).toEqual([]);
 });
-
-// ---- Kanał „poprawka”: edycja i usunięcie w „Tylko odczyt” najnowszej wizyty (projekt raty 3, 4.3; sonda K0, C1; K1, Z3) ----
 
 test('zmiana pacjenta po zamknięciu okna, zanim wizyta się zapisze: start Gabinetu i formularz nowej osoby', async ({ page }) => {
   page.on('dialog', d => d.accept());

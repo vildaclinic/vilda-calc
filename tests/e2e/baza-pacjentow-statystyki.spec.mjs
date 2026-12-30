@@ -578,8 +578,3 @@ test('raport PDF i plik dla Excela: pobranie z lokalnych bibliotek, liczby z ekr
   await expect(pasek.locator('.pt-stat-export-status')).toHaveText('Raport i plik dla Excela zawierają liczby z tego ekranu, bez nazwisk i dat urodzenia.');
   await expect(pasek.locator('[data-export]')).toHaveCount(2);
 });
-
-test.describe('telefon', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-});

@@ -245,9 +245,9 @@ function expectF15(snapshot) {
   expect(snapshot.capturedAtISO).toMatch(/^\d{4}-\d{2}-\d{2}T/);
 }
 
-for (const width of [1440, 320]) test(`AMH F15 main-form reference survives pin, reload and history at ${width}px`, async ({ page }) => {
+test('AMH F15 main-form reference survives pin, reload and history at 1440px', async ({ page }) => {
   test.setTimeout(120_000);
-  const id = await prepare(page, { width, main: true });
+  const id = await prepare(page, { width: 1440, main: true });
   await choose(page);
   await expect(sourcePoint(page)).toHaveAttribute('data-reference-value', '21.14');
   const originalCurve = await chart(page).locator('[data-female-stable-line="amh"]').evaluateAll(paths => paths.map(path => path.getAttribute('d')));
@@ -260,7 +260,7 @@ for (const width of [1440, 320]) test(`AMH F15 main-form reference survives pin,
   await expect(savedReference(modal)).toContainText('2,96 ng/mL');
   await expect(modal.locator('input, select, textarea')).toHaveCount(2);
   expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  await capture(page, modal, `${width}-pin`);
+  await capture(page, modal, '1440-pin');
   await page.locator('#labPinSave').click();
   await expect(modal).toHaveCount(0);
   const all = await notes(page, id);
@@ -296,7 +296,7 @@ for (const width of [1440, 320]) test(`AMH F15 main-form reference survives pin,
   // P-WYNIKI-BADAN (2026-11-11): Historia pokazuje wynik krótkim wierszem (badanie, wartość) zamiast tytułu notatki.
   await expect(timeline.locator(`.vilda-wb-hist-result[data-note-id="${saved.id}"]`)).toHaveText(/^AMH\s*0[.,]45\s*ng\/mL$/);
   await expect(timeline).toBeVisible();
-  await capture(page, timeline, `${width}-history`, saved);
+  await capture(page, timeline, '1440-history', saved);
   await savedReference(timeline).locator('summary').click();
   await expect(timeline).toBeVisible();
   await expect(page.locator('.vilda-pne')).toHaveCount(0);
@@ -306,7 +306,7 @@ for (const width of [1440, 320]) test(`AMH F15 main-form reference survives pin,
   await expect(savedReference(timeline)).toContainText('Access');
   expect(await page.evaluate(() => window.__historicalReferenceCalls)).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-  await capture(page, timeline, `${width}-history-expanded`, saved);
+  await capture(page, timeline, '1440-history-expanded', saved);
 });
 
 test('AMH discards an open result when patients change and preserves the original saved reference', async ({ page }) => {

@@ -1,9 +1,8 @@
 // P-GH-DO-KARTY etap 4a, rata 2 (P-GH-PUNKTY-KARTA): blok „Punkty leczenia” w Karcie pacjenta otwartej w oknie
 // (VildaAuthUI.showPatientCard, okno nad Gabinetem). Wariant zalecany Q1: lista widoczna, przyciski nieaktywne z powodem
 // „Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.” (T3, rata 3 — także wsteczny i „Edytuj”), bez linków do wizyt. Karta innej osoby przy otwartej wizycie: jej własna
-// lista z jej wersji, bez działań; otwarta wizyta i lista robocza pierwszej osoby bez zmian. Drugi test sprawdza wariant
-// alternatywny Q1 (przełącznik w module podmieniony tylko w teście): okno punktu leży nad Kartą w oknie (z-index 999999)
-// i Esc zamyka tylko okno punktu. Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
+// lista z jej wersji, bez działań; otwarta wizyta i lista robocza pierwszej osoby bez zmian.
+// Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient } from '../support/centile-live-fixture.mjs';
@@ -143,4 +142,3 @@ test('Karta w oknie (Q1): lista widoczna, przyciski nieaktywne z powodem, bez li
   expect(await working(frame)).toEqual(workingBefore);
   expect(await records(frame, [a, b])).toEqual(before);
 });
-

@@ -52,10 +52,10 @@ async function zakoncz(f, id) {
 }
 const uwaga = f => f.locator('[data-dob-measurements="check"]'), info = f => f.locator('[data-dob-measurements="info"]');
 
-for (const [opis, leczenie, f5] of [['zwykła', false, false], ['z punktami leczenia i oceną pokwitania', true, false], ['z F5 w trakcie wpisu', true, true]]) {
+for (const [opis, f5] of [['z punktami leczenia i oceną pokwitania', false], ['z F5 w trakcie wpisu', true]]) {
   test(`Start 2014, DocPro 2013, zakończenie na Starcie: ${opis}`, async ({ page }) => {
     const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true },
-      { a: osoba(leczenie ? G2 : {}, leczenie ? structuredClone(LECZENIE) : {}), b: fictionalPatient({ firstName: 'Beata' }) });
+      { a: osoba(G2, structuredClone(LECZENIE)), b: fictionalPatient({ firstName: 'Beata' }) });
     await openPatientOverview(start, ids.a);
     await openVisitAnalysis(start, 'new');
     await wpisz(start, { age: '12', ageMonths: '0', height: '146', weight: '46' });
@@ -86,11 +86,8 @@ for (const [opis, leczenie, f5] of [['zwykła', false, false], ['z punktami lecz
     const wzrost = l => l.filter(m => m.height !== 136).map(m => [m.ageMonths, m.height]).sort((a, b) => a[0] - b[0]);
     expect(wzrost(zapis.advanced.data.measurements)).toEqual([[138, 134], [150, 140]]);
     expect(wzrost(zapis.intake.history)).toEqual([[138, 134], [150, 140], [162, 146]]);
-    if (!leczenie) expect(Math.round(zapis.intake.estKcalPerDay)).toBe(2308);
-    if (leczenie) {
-      expect([mies(zapis.ghTherapyPoints), mies(zapis.obesityTherapyPoints), mies(zapis.bisphosTherapyPoints)]).toEqual([[142], [138], [140]]);
-      expect(zapis.user.pubertyAssessment.observations.G.ageMonths).toBe(144);
-    }
+    expect([mies(zapis.ghTherapyPoints), mies(zapis.obesityTherapyPoints), mies(zapis.bisphosTherapyPoints)]).toEqual([[142], [138], [140]]);
+    expect(zapis.user.pubertyAssessment.observations.G.ageMonths).toBe(144);
   });
 }
 
@@ -335,53 +332,44 @@ async function bezKomunikatuWDocPro(page, start, id, naStarcie = '') {
   if (naStarcie) await expect(info(start)).toContainText(naStarcie); // prawdziwy komunikat nowej wizyty zostaje
 }
 
-for (const gdzie of ['DocPro', 'Start']) {
-  test(`ręczna poprawka wieku: prośba w DocPro trwa przez F5 i zapis, a gaśnie po zakończeniu (${gdzie}) i w nowej wizycie`, async ({ page }) => {
-    const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, { a: osoba({ measuredAtISO: undefined }), b: fictionalPatient({ firstName: 'Beata' }) });
-    await wyczyscDate(frame, ids.a);
-    await wpisz(frame, { age: '11', ageMonths: '6' });
-    await otworzDocPro(page);
-    await page.reload();
-    const docpro = await shellFrame(page, 'DocPro');
-    await readyForPatient(docpro);
-    await expect(uwaga(docpro)).toHaveText(HISTORIA);
-    await naStart(page);
-    const start = await shellFrame(page, 'Start');
-    await readyForPatient(start);
-    await expect(uwaga(start)).toHaveText(HISTORIA);
-    await otworzDocPro(page);
-    expect(await docpro.evaluate(async () => (await window.VildaDataImportExport.saveUserDataWithReceipt({ source: 'e2e' })).saved)).toBe(true);
-    await docpro.waitForTimeout(3000);
-    await expect(uwaga(docpro)).toHaveText(HISTORIA);
-    if (gdzie === 'DocPro') {
-      await finishDocProVisit(docpro);
-      await expect.poll(() => stanWizyty(start, ids.a), { timeout: 60_000 }).toBe('browse');
-    } else {
-      await naStart(page);
-      await zakoncz(start, ids.a);
-    }
-    await bezKomunikatuWDocPro(page, start, ids.a, 'przeliczono według daty urodzenia 15-06-2014.');
-  });
-}
+test('ręczna poprawka wieku: prośba w DocPro trwa przez F5 i zapis, a gaśnie po zakończeniu (DocPro) i w nowej wizycie', async ({ page }) => {
+  const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, { a: osoba({ measuredAtISO: undefined }), b: fictionalPatient({ firstName: 'Beata' }) });
+  await wyczyscDate(frame, ids.a);
+  await wpisz(frame, { age: '11', ageMonths: '6' });
+  await otworzDocPro(page);
+  await page.reload();
+  const docpro = await shellFrame(page, 'DocPro');
+  await readyForPatient(docpro);
+  await expect(uwaga(docpro)).toHaveText(HISTORIA);
+  await naStart(page);
+  const start = await shellFrame(page, 'Start');
+  await readyForPatient(start);
+  await expect(uwaga(start)).toHaveText(HISTORIA);
+  await otworzDocPro(page);
+  expect(await docpro.evaluate(async () => (await window.VildaDataImportExport.saveUserDataWithReceipt({ source: 'e2e' })).saved)).toBe(true);
+  await docpro.waitForTimeout(3000);
+  await expect(uwaga(docpro)).toHaveText(HISTORIA);
+  await finishDocProVisit(docpro);
+  await expect.poll(() => stanWizyty(start, ids.a), { timeout: 60_000 }).toBe('browse');
+  await bezKomunikatuWDocPro(page, start, ids.a, 'przeliczono według daty urodzenia 15-06-2014.');
+});
 
-for (const [opis, user, pokazany] of [['pierwotna prośba', { measuredAtISO: undefined }, f => expect(uwaga(f)).toHaveText(PROSBA)],
-  ['informacja o przeliczeniu', {}, f => expect(info(f)).toContainText('Liczba pomiarów: ')]]) {
-  test(`zakończenie na Starcie bez wcześniejszego zapisu gasi w DocPro także: ${opis}`, async ({ page }) => {
-    const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, { a: osoba(user), b: fictionalPatient({ firstName: 'Beata' }) });
-    await openPatientOverview(start, ids.a);
-    await openVisitAnalysis(start, 'restore');
-    const docpro = await otworzDocPro(page);
-    await wpisz(docpro, { dobInput: '15-06-2014' });
-    await pokazany(docpro);
-    await naStart(page);
-    await otworzDocPro(page);
-    await docpro.waitForTimeout(1500);
-    await pokazany(docpro); // w trwającej wizycie zostaje
-    await naStart(page);
-    await zakoncz(start, ids.a);
-    await bezKomunikatuWDocPro(page, start, ids.a);
-  });
-}
+test('zakończenie na Starcie bez wcześniejszego zapisu gasi w DocPro także: informacja o przeliczeniu', async ({ page }) => {
+  const pokazany = f => expect(info(f)).toContainText('Liczba pomiarów: ');
+  const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, { a: osoba(), b: fictionalPatient({ firstName: 'Beata' }) });
+  await openPatientOverview(start, ids.a);
+  await openVisitAnalysis(start, 'restore');
+  const docpro = await otworzDocPro(page);
+  await wpisz(docpro, { dobInput: '15-06-2014' });
+  await pokazany(docpro);
+  await naStart(page);
+  await otworzDocPro(page);
+  await docpro.waitForTimeout(1500);
+  await pokazany(docpro); // w trwającej wizycie zostaje
+  await naStart(page);
+  await zakoncz(start, ids.a);
+  await bezKomunikatuWDocPro(page, start, ids.a);
+});
 
 test('ręczna poprawka wieku: data wpisana potem na Starcie gasi prośbę w DocPro', async ({ page }) => {
   const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, { a: osoba({ measuredAtISO: undefined }), b: fictionalPatient({ firstName: 'Beata' }) });

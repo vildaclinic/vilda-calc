@@ -1,4 +1,3 @@
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
 import { clinicalFingerprint, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
@@ -139,10 +138,6 @@ async function verifyPrivacyAcrossPages(page, previous) {
 
 test('osłona prywatności Gabinetu i pełnego okna przetrwa odświeżenie oraz zmianę strony', async ({page}) => {
   await verifyPrivacyAcrossPages(page, false);
-});
-
-test.describe('Przełącznik prywatności w poprzedniej wersji karty', () => {
-  test.use({baseURL: withPreviousHomeRelease});
 });
 
 test('the eye protects independent outcome and care-plan dialogs while retaining their unsaved fictional drafts', async ({ page }) => {

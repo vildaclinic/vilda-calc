@@ -15,8 +15,8 @@ import {
 
 // P-KARTA-LECZENIE, etap 1 (decyzje właściciela 2026-11-19, D1–D5; docs/KARTA_LECZENIE_PLAN.md). Karta pacjenta na
 // PRAWDZIWEJ stronie (komputer): bloki leczenia w zakładce „Leczenie” (druga, po „Status”), nad paskiem zakładek pasek
-// leczenia — przycisk otwierający zakładkę. Pacjenci jak na zaakceptowanej makiecie: O1 (nastolatka na Wegovy, 2 punkty,
-// przed oknem oceny), G1 (chłopiec na GH, 7 punktów), X1 (GH zakończone + Wegovy trwa) i pacjent bez leczenia.
+// leczenia — przycisk otwierający zakładkę. Pacjentka jak na zaakceptowanej makiecie: O1 (nastolatka na Wegovy, 2 punkty,
+// przed oknem oceny).
 // Dane wyłącznie FIKCYJNE; sejf zakładany w teście. Pigułka od P-OCENA-OD-DAWKI (Z32) podaje datę: 12 tyg. od wpisu z 2,4 mg (10.11.2026).
 test.use({ serviceWorkers: 'block', chwila: '2026-11-19T11:00:00Z' });
 

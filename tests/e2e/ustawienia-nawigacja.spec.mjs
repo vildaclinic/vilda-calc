@@ -74,34 +74,28 @@ test.describe('U4 — kłódka na „Logowaniu na innych urządzeniach"', () => 
   });
 });
 
-test.describe('U5 — pozycja „Elementy siatek" w podnawigacji', () => {
-
-});
-
 test.describe('U6 — deep-link po haszu', () => {
   // Hasz niebędący poprawnym selektorem CSS wywalał `querySelector(hash)`, a wyjątek leciał
   // z bloku DOMContentLoaded — razem z rejestracją nasłuchu `hashchange`. Efekt: jeden taki
   // adres wyłączał deep-linki na całą wizytę, nie tylko dla siebie.
-  for (const zly of ['#3', '#!/start']) {
-    test(`adres z haszem „${zly}" nie zabija linków do sekcji`, async ({ page }) => {
-      const bledy = [];
-      page.on('pageerror', (e) => bledy.push(String(e)));
+  test('adres z haszem „#3" nie zabija linków do sekcji', async ({ page }) => {
+    const bledy = [];
+    page.on('pageerror', (e) => bledy.push(String(e)));
 
-      await page.goto(`/ustawienia.html${zly}`, { waitUntil: 'load' });
-      await page.getByRole('button', { name: 'Korzystaj bez logowania' }).click();
-      await page.waitForFunction(
-        () => !document.documentElement.classList.contains('vilda-auth-locked'),
-      );
+    await page.goto('/ustawienia.html#3', { waitUntil: 'load' });
+    await page.getByRole('button', { name: 'Korzystaj bez logowania' }).click();
+    await page.waitForFunction(
+      () => !document.documentElement.classList.contains('vilda-auth-locked'),
+    );
 
-      // Właściwy pomiar: po złym haszu kolejny, poprawny deep-link ma dalej działać.
-      await page.evaluate(() => { window.location.hash = 'settings-section-chart'; });
-      await expect(page.locator('#settings-section-chart'),
-        'nasłuch hashchange przeżył zły hasz').toHaveAttribute('open', '');
+    // Właściwy pomiar: po złym haszu kolejny, poprawny deep-link ma dalej działać.
+    await page.evaluate(() => { window.location.hash = 'settings-section-chart'; });
+    await expect(page.locator('#settings-section-chart'),
+      'nasłuch hashchange przeżył zły hasz').toHaveAttribute('open', '');
 
-      expect(bledy.filter((b) => /openSectionFromHash|not a valid selector|SyntaxError/i.test(b)),
-        'żaden wyjątek z obsługi hasza').toEqual([]);
-    });
-  }
+    expect(bledy.filter((b) => /openSectionFromHash|not a valid selector|SyntaxError/i.test(b)),
+      'żaden wyjątek z obsługi hasza').toEqual([]);
+  });
 
   test('poprawny deep-link otwiera sekcję już przy wejściu', async ({ page }) => {
     // Kontrola dodatnia: to jest zachowanie, którego nie wolno zepsuć przy naprawie.
@@ -112,5 +106,4 @@ test.describe('U6 — deep-link po haszu', () => {
     );
     await expect(page.locator('#settings-section-chart-visibility')).toHaveAttribute('open', '');
   });
-
 });

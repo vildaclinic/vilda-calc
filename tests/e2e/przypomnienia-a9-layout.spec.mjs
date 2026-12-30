@@ -1,4 +1,3 @@
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
@@ -37,11 +36,6 @@ async function openFull(page) {
   await page.locator('#vildaRemindersBtn').click();
   const workspace = page.locator(WORKSPACE); await expect(workspace).toBeVisible(); return workspace;
 }
-
-test.describe('Nagłówek globalnej karty w poprzedniej wersji', () => {
-  test.use({baseURL: withPreviousHomeRelease});
-});
-
 
 test('Gabinet odnajduje zakończoną sprawę spoza pierwszej strony w samodzielnej stronie i powłoce', async ({page}) => {
   const created = await seed(page);

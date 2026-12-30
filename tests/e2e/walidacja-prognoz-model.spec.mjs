@@ -6,7 +6,7 @@ import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 // TW Mark II ani „wzrostu przy menarche", a kolumna Reinehr/CDGP nigdy się nie wypełniała.
 //
 // Ten plik mierzy to, czego nie zmierzy test jednostkowy: czy po wpięciu modelu panel na
-// PRAWDZIWEJ stronie pokazuje więcej metod, kolumnę konsensusu i wypełnionego Reinehra —
+// PRAWDZIWEJ stronie pokazuje więcej metod i kolumnę konsensusu —
 // oraz czy hSDS, którego model potrzebuje do korekt i do Blum/ISS, naprawdę się liczy
 // (w środowisku testu jednostkowego siatek centylowych nie ma).
 // Dane wyłącznie FIKCYJNE.
@@ -99,5 +99,4 @@ test.describe('Panel walidacji liczy tą samą ścieżką, co karta zaawansowana
       document.querySelectorAll('.vgpv-tbl td.vgpv-konscell')).map((t) => (t.textContent || '').trim()));
     expect(konsensusy.filter((t) => /\d/.test(t)).length).toBeGreaterThanOrEqual(3);
   });
-
 });

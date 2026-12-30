@@ -9,7 +9,6 @@ import {
   bezPrzewijaniaWBok,
   karta,
   kartaGh,
-  kartaOtylosci,
   opisKartyGh,
   otworz,
   paski,

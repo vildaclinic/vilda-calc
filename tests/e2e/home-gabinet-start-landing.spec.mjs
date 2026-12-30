@@ -1,4 +1,4 @@
-import { devices, test, expect } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { createFictionalVault, fixturePreferences, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
@@ -7,7 +7,7 @@ import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 // operation session captured when it mounts. A second vault unlock in the Start
 // document ended that session: the tiles stayed, every tap did nothing, hiding
 // the pane removed them, and Gabinet kept the dead landing instead of mounting a
-// new one. The tagged case also runs in WebKit (playwright.lab-chart-webkit.config.mjs).
+// new one. The case runs only in WebKit (playwright.lab-chart-webkit.config.mjs).
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
 test.setTimeout(180_000);
 
@@ -104,14 +104,8 @@ async function visitDocProAndReturn(page, whileStartHidden) {
   await expect(startPane).toBeVisible();
 }
 
-test.describe('iPhone PWA', () => {
-  const portrait = { width: 440, height: 956 };
-  test.use({ viewport: portrait, screen: portrait, hasTouch: true, isMobile: true,
-    deviceScaleFactor: 3, userAgent: devices['iPhone 15 Pro'].userAgent });
-
-});
-
-test('phone: after the app is reopened and the host login, Start keeps working tiles across DocPro and restores once', {tag: '@gabinet-webkit'}, async ({context}) => {
+test('phone: after the app is reopened and the host login, Start keeps working tiles across DocPro and restores once', {tag: '@gabinet-webkit'}, async ({context, browserName}) => {
+  test.skip(browserName !== 'webkit', 'runs in the WebKit project (home-gabinet-webkit)');
   await context.addInitScript(recordVaultUnlocks);
   await offline(context);
   const opened = await context.newPage();

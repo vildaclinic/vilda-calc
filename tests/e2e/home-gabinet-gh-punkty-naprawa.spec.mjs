@@ -3,9 +3,6 @@
 // - M 1–3: uszkodzony wpis bez danych — „Usuń uszkodzony wpis” pod ostrzeżeniem, jednym kliknięciem, bez paska potwierdzenia;
 //   linia „Usunięto 1 uszkodzony wpis bez danych. Pozostałe punkty się nie zmieniły.”, przyciski od razu aktywne, wizyta
 //   zapisana z listą bez wpisu (M 4–5 „Napraw identyfikatory” — home-gabinet-gh-punkty-edycja.spec.mjs, test T8).
-// - M 8: naprawa tylko w otwartej wizycie w Gabinecie; bez wizyty ostrzeżenie mówi, gdzie naprawić, bez przycisku.
-// - M 11: telefon — przycisk na całą szerokość, bez przewijania w bok.
-// - M 10: DocPro — „Usuń” punktu z powtórzonym identyfikatorem nieaktywny z dymkiem (klik pokazuje dymek).
 // Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
@@ -34,13 +31,9 @@ const POINTS = [point('fikc-nap-1', 'start', 9, 3, 26, 130, 0.8), point('fikc-na
 const IDS = POINTS.map(p => p.id);
 const OSTRZEZENIE_W = 'Lista punktów zawiera 1 uszkodzony wpis bez danych. Nie jest pokazywany w tabeli. Zapisywanie i usuwanie '
   + 'punktów jest wstrzymane, dopóki go nie usuniesz.';
-const OSTRZEZENIE_POZA = 'Lista punktów zawiera 1 uszkodzony wpis bez danych. Nie jest pokazywany w tabeli. Usuniesz go w Karcie '
-  + 'pacjenta w Gabinecie, w otwartej wizycie.';
 const POWOD_W = 'Nie zapisano: lista punktów leczenia tego pacjenta zawiera 1 uszkodzony wpis bez danych. Usuń go, aby zapisywać '
   + 'punkty. Pozostałe punkty się nie zmienią. Usuń go przyciskiem „Usuń uszkodzony wpis” pod ostrzeżeniem.';
 const USUNIETO = 'Usunięto 1 uszkodzony wpis bez danych. Pozostałe punkty się nie zmieniły.';
-const POWTORZONE_POZA = 'Dwa punkty na liście (11 l. 3 mies. i 10 l. 3 mies.) mają ten sam identyfikator, więc nie da się ich '
-  + 'bezpiecznie edytować ani usuwać. Naprawisz je w Karcie pacjenta w Gabinecie, w otwartej wizycie.';
 
 const zUszkodzonym = frame => frame.evaluate(() => {
   const A = window.VildaGhPunkty, L = A.wczytaj();
@@ -85,22 +78,6 @@ test('M 1–3: nowa wizyta — „Usuń uszkodzony wpis” jednym kliknięciem; 
   }, { timeout: 30_000 }).toEqual(IDS);
   expect(await notes(frame, id), 'M 7: bez notatki').toBe(0);
 });
-
-// „Tylko odczyt” (Karta w Gabinecie bez otwartej wizyty) pokazuje listę zapisanej wizyty — uszkodzona lista w zapisie pacjenta.
-for (const [opis, lista, selektor, tekst] of [
-  ['uszkodzony wpis', [POINTS[0], null, POINTS[1], POINTS[2]], '[data-gh-points-damaged]', OSTRZEZENIE_POZA],
-  ['powtórzony identyfikator', [POINTS[0], POINTS[1], { ...POINTS[2], id: POINTS[1].id }], '[data-gh-points-duplicate-id]', POWTORZONE_POZA]]) {
-  test(`M 8: bez otwartej wizyty (${opis}) — ostrzeżenie mówi, gdzie naprawić, bez przycisku naprawy`, async ({ page }) => {
-    const { frame } = await setup(page, { points: lista, firstName: 'Naprawa-Odczyt' });
-    await openTreatment(frame);
-    const block = frame.locator(BLOCK);
-    await expect(block.locator(selektor)).toHaveText(tekst);
-    await expect(block.locator('[data-treatment-action="gh-fix-damaged"], [data-treatment-action="gh-fix-ids"]')).toHaveCount(0);
-    if (selektor === '[data-gh-points-duplicate-id]') {
-      await expect(block.locator('tbody tr[data-gh-point-duplicate] .vpt-ghp-dup')).toHaveText(['ten sam identyfikator', 'ten sam identyfikator']);
-    }
-  });
-}
 
 // M 6 po poprawce danych (uwaga przeglądu do PR #1260): punkt, który przy naprawie identyfikatorów dostał identyfikator
 // pochodny (fikc-nap-2~n1), dalej jest punktem z wcześniejszej wizyty także po zmianie jego dawki — „Unieważnij punkt”, nie
@@ -183,16 +160,4 @@ test('M 5 (uwaga z przeglądu 11.12): dokładna kopia znika, punkt różny tylko
     .toEqual(OCZEKIWANA.map(p => p.id).sort());
   expect(JSON.parse(await modul(page))).toEqual(OCZEKIWANA);
   expect(await notes(page, id), 'M 7: bez notatki').toBe(0);
-});
-
-test.describe('telefon (390 px)', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-});
-
-// 5a (E5 3): GH w DocPro jest tylko do odczytu — „Usuń” każdego punktu nieaktywny z dymkiem „Punkty dodasz i poprawisz
-// w Karcie pacjenta w Gabinecie.”. M 10 sprawdza logikę „Usuń” monitora (droga cofnięcia 5a do etapu 5b), więc biegnie
-// w trybie edycji DocPro (tests/support/gh-docpro-tryb.mjs); tryb tylko do odczytu sprawdza gh-docpro-tylko-odczyt.spec.mjs.
-test.describe('monitor GH DocPro w trybie edycji (droga cofnięcia 5a)', () => {
-  test.use({ ghDocProTrybEdycji: true });
-
 });

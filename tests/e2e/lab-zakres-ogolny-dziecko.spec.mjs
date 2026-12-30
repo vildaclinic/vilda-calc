@@ -124,4 +124,3 @@ test('dorosły z wierszem domyślnym i dziecko z wierszem dopasowanym — ocena 
   await expect(page.locator('#labRangeBlock .lab-range-general')).toHaveCount(0);
   expect(await tekst(page.locator('#labResultSourceLine'))).toBe('zakres: 0,6–4,8 mIU/L');
 });
-

@@ -71,4 +71,3 @@ test('plan PRO zapamiętany na urządzeniu: ekran ładowania zamiast banera, pot
   await expect(page.locator('#proGateBanner')).toBeHidden();
   await expect(page.locator('#proGateLoading')).toHaveAttribute('role', 'status');
 });
-

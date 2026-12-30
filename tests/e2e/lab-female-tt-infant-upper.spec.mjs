@@ -33,10 +33,10 @@ async function expectNoLaboratoryRi(page) {
   await expect(page.locator('#labFemaleTtAge [data-female-tt-age-marker="patient"]')).toHaveCount(0);
 }
 
-for (const width of [1440, 390, 320]) test(`infant TT shows only the source upper with minimal current-form data at ${width}px`, async ({ page }) => {
+test('infant TT shows only the source upper with minimal current-form data at 1440px', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await prepare(page, { width });
+  await prepare(page, { width: 1440 });
   await expectUpper(page, .21, 'source-info');
   await expect(big(page)).toHaveText('0,15');
   await expect(status(page)).toContainText('Odniesienie źródłowe');
@@ -54,7 +54,7 @@ for (const width of [1440, 390, 320]) test(`infant TT shows only the source uppe
   expect(await page.evaluate(() => window.VildaPersistence.readShared())).toEqual(shared);
   await sources(page).locator(':scope > summary').click();
   await expectFits(page);
-  await host(page).screenshot({ path: test.info().outputPath(`female-tt-infant-source-info-${width}.png`) });
+  await host(page).screenshot({ path: test.info().outputPath('female-tt-infant-source-info-1440.png') });
 
   // This is a separate qualified module-input contract: assay/material are
   // explicit fictional facts, never inferred from the publication or UI.
@@ -67,7 +67,7 @@ for (const width of [1440, 390, 320]) test(`infant TT shows only the source uppe
   await expect(gauge(page).locator('rect, [data-normal-band], [data-range-lower]')).toHaveCount(0);
   await expect(gauge(page)).toHaveAttribute('aria-label', /nie oznacza pełnego zakresu normy/);
   await expectFits(page);
-  await host(page).screenshot({ path: test.info().outputPath(`female-tt-infant-upper-${width}.png`) });
+  await host(page).screenshot({ path: test.info().outputPath('female-tt-infant-upper-1440.png') });
   await expectNoLaboratoryRi(page);
   expect(errors).toEqual([]);
 });

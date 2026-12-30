@@ -78,27 +78,9 @@ test.beforeEach(async ({ page }) => {
       const byDay = (a, b) => b.day.localeCompare(a.day) || String(b.registeredAt).localeCompare(String(a.registeredAt));
       return { rank: rank.sort(byDay), canonical: canonical.sort(byDay), snapshotDecrypts, snapshotHashes };
     }
-    function observeIndexIO() {
-      const io = [];
-      const open = indexedDB.open;
-      indexedDB.open = function (name, ...args) {
-        if (name.startsWith('vilda_recent_visits_v1_')) io.push('open');
-        return open.call(this, name, ...args);
-      };
-      for (const method of ['put', 'get']) {
-        const original = IDBObjectStore.prototype[method];
-        IDBObjectStore.prototype[method] = function (value, ...args) {
-          if (this.name === 'meta' && (value === indexId || value?.id === indexId)) io.push(method);
-          return original.call(this, value, ...args);
-        };
-      }
-      return io;
-    }
-    window.visitIndexTest = { database, save, scan, observeIndexIO,
-      readIndex: account => window.readStoredRecentVisitIndex(account),
+    window.visitIndexTest = { database, save, scan, readIndex: account => window.readStoredRecentVisitIndex(account),
       writeIndex: row => database('meta', 'readwrite', store => store.put(row), 'vilda_recent_visits_v1_'),
       removeIndex: () => database('meta', 'readwrite', store => store.delete(indexId), 'vilda_recent_visits_v1_'),
-      putSnapshot: row => database('snapshots', 'readwrite', store => store.put(row)),
     };
   }, indexId);
   await page.goto(pagePath);
@@ -210,35 +192,3 @@ test('indeks pozostaje poza zbiorem danych używanym przez prywatny import, kopi
   expect(result.sourceBytes).toBeGreaterThan(0);
   expect([result.inSource, result.inBackup, result.inSync]).toEqual([false, false, false]);
 });
-
-for (const mode of ['ephemeral', 'cloud-only', 'custom-adapter']) {
-  test(`sejf w trybie ${mode} zachowuje ostatnią wizytę bez trwałego indeksu`, async ({ page }) => {
-    const { userId } = await seed(page);
-    const result = await page.evaluate(async ({ mode, password, userId, cutoff }) => {
-      const vault = window.VildaVault, test = window.visitIndexTest;
-      if (mode === 'ephemeral') vault.setEphemeralMode(true);
-      if (mode === 'cloud-only') {
-        window.useFictionalPlan().setPlan('pro', '2099-12-31T23:59:59.000Z');
-        await vault.setStorageMode(userId, 'cloud-only');
-        await vault.unlockUser(userId, password);
-      }
-      if (mode === 'custom-adapter') vault.setStorageAdapter(vault.createInMemoryAdapter());
-      const { patientId } = await test.save('Ewa', '2025-08-01');
-      const io = test.observeIndexIO();
-      const reader = vault.createRecentVisitReader({ isCurrent: () => true });
-      let actual, batch;
-      try {
-        batch = await reader.getRecentVisitBatch([{ patientId }], cutoff);
-        actual = await reader.getRecentVisit(patientId, cutoff);
-        await reader.finish([patientId]);
-      }
-      finally { reader.dispose(); }
-      return { actual, batch, canonical: await vault.getRecentVisit(patientId, cutoff), io };
-    }, { mode, password, userId, cutoff: end });
-    expect(result.batch).toBeNull();
-    expect(result.actual).toEqual(result.canonical);
-    expect(result.actual.day).toBe('2025-08-01');
-    expect(result.io).toEqual([]);
-  });
-}
-

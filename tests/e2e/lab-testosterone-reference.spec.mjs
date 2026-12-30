@@ -188,8 +188,3 @@ test('rzeczywiste przypięcie przechowuje 300 ng/dL i historyczną ocenę bez pr
   await expect(historical.locator('[data-comparison="age"] .vilda-lab-axis')).toHaveAttribute('data-range-lower', '8.3208');
   expect((await page.evaluate(id => window.VildaVault.getPatientNote(id), note.id)).labResult.assessment.evaluation).toEqual(original.evaluation);
 });
-
-test.describe('telefon 320 px', () => {
-  test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-
-});

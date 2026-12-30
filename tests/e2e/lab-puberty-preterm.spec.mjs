@@ -161,11 +161,3 @@ test('main-form age and patient-card gestation need no repeated input', async ({
     postnatalDays: { lower: 42, upper: 43, source: 'main-calendar-dates' } });
   expect(before.evaluation.provenance.eligibilityPolicyId).toBeTruthy();
 });
-
-test.describe('preterm result at 320 px', () => {
-  test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-});
-
-test.describe('preterm profile offline', () => {
-  test.use({ serviceWorkers: 'allow' });
-});

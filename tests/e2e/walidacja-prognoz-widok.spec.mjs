@@ -6,9 +6,8 @@ import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 // tabela z ośmioma kolumnami wychodziła poza ekran, a tego, co aplikacja dokłada do każdej
 // metody, nie dało się sprawdzić nigdzie w interfejsie.
 //
-// Ten plik mierzy cztery rzeczy, których nie zmierzy test jednostkowy: że przełącznik naprawdę
-// PODMIENIA liczby na stronie, że na wąskim ekranie tabela ustępuje kartom punktów, że
-// metryczka metod jest w panelu razem ze źródłami i że kafel odmienia „metoda/metody/metod”.
+// Ten plik mierzy to, czego nie zmierzy test jednostkowy: że przełącznik naprawdę
+// PODMIENIA liczby na stronie.
 // Dane wyłącznie FIKCYJNE.
 test.use({ serviceWorkers: 'block' });
 
@@ -91,5 +90,4 @@ test.describe('Walidacja prognoz — widok etapu 2b', () => {
     await zPublikacji.click();
     expect((await wartosciTabeli(page)).join('|')).toBe(przed.join('|'));
   });
-
 });

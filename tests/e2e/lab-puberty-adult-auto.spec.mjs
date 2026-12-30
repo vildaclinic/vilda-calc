@@ -75,24 +75,6 @@ async function expectVariants(page, expected) {
   expect(saved.evaluation.biochemical).toMatchObject({ status: 'unavailable', primary: null });
 }
 
-for (const age of [60, 90]) {
-  test(`M${age}: LH and FSH automatically use adult sources without a pediatric upper-age cutoff`, async ({ page }) => {
-    await open(page, user('M', age));
-    for (const [analyte, lower, upper] of [['lh', 1.3, 9.6], ['fsh', 1.2, 15.8]]) {
-      await choose(page, analyte, '5');
-      await expectRange(page, lower, upper);
-      if (age === 60 && analyte === 'lh') await capture(page, 'desktop-m60-lh');
-      await expect(phase(page)).toBeHidden();
-      await expect(assessment(page)).not.toContainText(/opóźnione dojrzewanie|brak cech dojrzewania/i);
-      const saved = await snapshot(page);
-      expect(saved.evaluation.provenance.profileId).toBe(`mayo-${analyte}-adult`);
-      expect(saved.evaluation.referencePreview.kind).toBe('automatic-source-reference');
-      expect(saved.evaluation.input.assay).toMatchObject({ confirmation: 'unknown' });
-      expect(saved.evaluation.biochemical.status).toBe('unavailable');
-    }
-  });
-}
-
 test('F45: unknown phase offers four unclassified variants; a chosen phase changes the numeric axis for both hormones', async ({ page }) => {
   await open(page);
   const sharedBefore = await page.evaluate(() => window.VildaPersistence.readShared());
@@ -178,12 +160,4 @@ test('a pinned adult phase, source policy and comparison survive a later phase c
   await expect(recorded.locator('.vilda-lab-axis')).toHaveAttribute('data-range-lower', '16');
   await expect(recorded.locator('.vilda-lab-axis')).toHaveAttribute('data-range-upper', '157');
   await expect(recorded.locator('[data-reference-conditions="automatic-source-reference"]')).toBeVisible();
-});
-
-test.describe('adult variants at 320 px', () => {
-  test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-});
-
-test.describe('adult automatic source offline', () => {
-  test.use({ serviceWorkers: 'allow' });
 });

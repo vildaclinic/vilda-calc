@@ -123,4 +123,3 @@ test('dymek po „Podsumowanie wyników" stoi NAD dockiem i strzałką, w cało�
     }
   }
 });
-

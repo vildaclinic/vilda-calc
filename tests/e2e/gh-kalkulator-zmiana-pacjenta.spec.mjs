@@ -243,16 +243,6 @@ test('K2 powłoka: wizyta A zapisana i zakończona → B w nowej wizycie ma wart
   expect(await zapisana(), 'zapis A bez zmian').toMatchObject({ program: WPIS_A.program, drug: WPIS_A.preparat, days: 37 });
 });
 
-// 5a (E5 3–4): GH w DocPro tylko do odczytu — „Kontynuacja leczenia” w monitorze nic nie zmienia. K3 sprawdza punkt
-// dodany tym przyciskiem u B, więc działa w trybie edycji DocPro (droga cofnięcia 5a do etapu 5b,
-// tests/support/gh-docpro-tryb.mjs). Przełącznik daje `test` z tests/support/test-czas.mjs, więc cały plik bierze go
-// stamtąd (zegar strony startuje ze wspólnej chwili 17.06.2026 — tego dnia są też pomiary fikstury). Pozostałe testy
-// nie zmieniają punktów w DocPro i zostają w trybie produkcyjnym.
-test.describe('„Kontynuacja leczenia” w monitorze DocPro (tryb edycji)', () => {
-  test.use({ ghDocProTrybEdycji: true });
-
-});
-
 test('K4 powłoka: B ma zapisaną wizytę z własnym obliczeniem GH → pola robocze kalkulatora B bez wartości A', async ({ page }) => {
   test.setTimeout(240_000);
   const { start, ids } = await powloka(page, { obliczenieB: true });
@@ -302,4 +292,3 @@ test('K6 ten sam pacjent: wartości wpisane w kalkulatorze GH i otwarta karta wr
   expect(await otwarteKarty(doc), 'układ tego samego pacjenta wraca po F5').toContain('ghIgfTherapyCard');
   expect(await kalkulator(doc), 'wartości kalkulatora tego samego pacjenta wracają po F5').toEqual(przedF5);
 });
-

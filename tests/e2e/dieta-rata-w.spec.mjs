@@ -45,7 +45,6 @@ const r1 = (x) => Math.round(x * 10) / 10;
 const WAZENIE = 'Ważenie: rano, po toalecie, w bieliźnie, na tej samej wadze.';
 
 test.describe('P-DIETA rata W — kontrola z uwzględnieniem wzrastania', () => {
-
   test('RW-2: chłopiec 11 l, 150 cm, 60 kg, dieta lekka — bez flagi 12 tygodni z przyrostem; z „Wzrost zakończony” 6 tygodni, bez przyrostu i bez „wzrastania” w tekstach', async ({ page }) => {
     test.setTimeout(120_000);
     await otworz(page);

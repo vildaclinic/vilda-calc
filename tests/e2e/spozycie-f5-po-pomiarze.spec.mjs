@@ -147,4 +147,3 @@ test('pomiar poprawiony lub usunięty w dowolnej tabeli tuż przed F5 jest po ni
   }
   expect(dialogs).toEqual([]);
 });
-

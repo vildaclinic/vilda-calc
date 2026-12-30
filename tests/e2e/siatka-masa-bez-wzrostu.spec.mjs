@@ -172,27 +172,6 @@ test.describe('Masa bez wzrostu na siatkach Karty pacjenta stoi w wieku swojego 
     }, PACJENTKA);
   }
 
-  /** Środek punktu nr `k` siatki `metryka` w pikselach okna, gdy siatka przestała się przewijać. */
-  async function srodek(page, metryka, k) {
-    await page.evaluate((m) => [...document.querySelectorAll('.vilda-siatka-charts svg')]
-      .find((x) => x._vildaScale?.metric === m).scrollIntoView({ block: 'center' }), metryka);
-    let poprzednia = null, stoi = 0;
-    await expect.poll(async () => {
-      const teraz = await page.evaluate(({ m, n }) => {
-        const s = [...document.querySelectorAll('.vilda-siatka-charts svg')].find((x) => x._vildaScale?.metric === m);
-        const c = s._vildaScale, p = c.pts[n], q = s.createSVGPoint();
-        q.x = p.x; q.y = c.toY(p.val);
-        const e = q.matrixTransform(s.getScreenCTM());
-        return { x: e.x, y: e.y, h: innerHeight };
-      }, { m: metryka, n: k });
-      const rowno = poprzednia && Math.abs(teraz.y - poprzednia.y) < 0.5 && Math.abs(teraz.x - poprzednia.x) < 0.5 && teraz.y > 0 && teraz.y < teraz.h;
-      stoi = rowno ? stoi + 1 : 0;
-      poprzednia = teraz;
-      return stoi >= 3;
-    }, { intervals: [100] }).toBe(true);
-    return poprzednia;
-  }
-
   test('MB-4: starsza wizyta z samą masą — na siatce wagi i w analizie trajektorii', async ({ page }) => {
     test.setTimeout(120_000);
     await karta(page);
@@ -209,5 +188,4 @@ test.describe('Masa bez wzrostu na siatkach Karty pacjenta stoi w wieku swojego 
     // Analiza trajektorii liczy 5 pomiarów (dotąd 4 — bez wizyty 158).
     await expect(page.locator('.vtap .vtap-meta')).toContainText('5 pomiarów');
   });
-
 });

@@ -79,5 +79,3 @@ test('ADV-REPORT-4: podsumowanie podaje wiek kostny i pasmo celu rodzicielskiego
   // pasmo celu rodzicielskiego zamiast samej liczby MPH
   expect(out.summary).toMatch(/pasmo \d+,\d–\d+,\d[\s\u00A0]cm/);
 });
-
-

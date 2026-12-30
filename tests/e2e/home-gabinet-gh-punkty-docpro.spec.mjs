@@ -295,7 +295,3 @@ test('lista robocza niezgodna z dokumentem (druga ramka powłoki): okno odmawia 
   expect(savedA.filter(id => IDS_B.includes(id))).toEqual([]);
   expect(await snapshots(back, idB)).toEqual(beforeB);
 });
-
-// ---- Rata 3, kanał „poprawka” („Tylko odczyt” najnowszej wizyty): zmiana pacjenta w trakcie łańcucha poprawek i w trakcie
-// przeładowania widoku (projekt raty 3, 8.1 G1–G8). Dwie fikcyjne osoby; wybór drugiej w bazie pacjentów z DocPro.
-

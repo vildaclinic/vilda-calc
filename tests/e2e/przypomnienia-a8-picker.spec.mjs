@@ -141,8 +141,3 @@ test('A8 can retry a failed header read while retaining the reminder draft', asy
   await expect(workspace.getByLabel('Treść przypomnienia', { exact: true })).toHaveValue('Fikcyjny szkic zachowany po błędzie listy');
   await expect(workspace.getByRole('button', { name: 'Zapisz przypomnienie', exact: true })).toBeDisabled();
 });
-
-test.describe('A8 touch patient selection', () => {
-  test.use({ isMobile: true, hasTouch: true, viewport: { width: 393, height: 480 } });
-
-});

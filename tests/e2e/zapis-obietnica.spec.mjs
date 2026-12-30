@@ -60,7 +60,6 @@ const KOMPLET = {
 };
 
 test.describe('saveUserData() pozwala poczekać na zapis', () => {
-
   test('drugi zapis też jest domknięty przed powrotem z await', async ({ page }) => {
     test.setTimeout(120_000);
     await otworzZKontem(page);

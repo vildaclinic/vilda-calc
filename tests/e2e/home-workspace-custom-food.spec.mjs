@@ -130,4 +130,3 @@ test('własne produkty zachowują dane z etykiety po zastosowaniu i odtworzeniu 
   await expect.poll(liveRows).toEqual([]);
   await expect.poll(async () => (await patientFood()).custom).toBeUndefined();
 });
-

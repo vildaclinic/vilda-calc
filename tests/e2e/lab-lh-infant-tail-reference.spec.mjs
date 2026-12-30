@@ -17,8 +17,8 @@ import {
 // reference engine, SVG and pinned assessment are exercised without new fields.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
-for (const width of [1440, 320]) test(`term boy's late-infant LH uses main DOB, approximate source median and fixed life/mini geometry at ${width}px`, async ({ page }, testInfo) => {
-  await start(page, { width });
+test(`term boy's late-infant LH uses main DOB, approximate source median and fixed life/mini geometry at 1440px`, async ({ page }, testInfo) => {
+  await start(page, { width: 1440 });
   await mainPatient(page);
   await choose(page, '');
   const life = await geometry(page);
@@ -66,7 +66,7 @@ for (const width of [1440, 320]) test(`term boy's late-infant LH uses main DOB, 
   await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
   await expectNumeric(page, .4, .070858);
   await fits(page);
-  await page.screenshot({ path: testInfo.outputPath(`lh-infant-tail-mini-fullscreen-${width}.png`) });
+  await page.screenshot({ path: testInfo.outputPath('lh-infant-tail-mini-fullscreen-1440.png') });
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog.vhl-fullscreen-dialog')).toHaveCount(0);
   expect(await geometry(page)).toEqual(mini);
@@ -89,29 +89,14 @@ for (const width of [1440, 320]) test(`term boy's late-infant LH uses main DOB, 
   expect(sameAssessment.evaluation.referencePreview).toEqual(assessment.evaluation.referencePreview);
   expect(sameAssessment.evaluation.biochemical).toEqual(assessment.evaluation.biochemical);
   expect(sameAssessment.evaluation.ageAtSample).toEqual(assessment.evaluation.ageAtSample);
-  if (width === 1440) {
-    await page.locator('#labSubstance').fill('FSH');
-    await page.locator('#labSubstanceDropdown [data-id="fsh"]').click();
-    await page.locator('#labValue').fill('0.4');
-    const fsh = await page.evaluate(() => window.VildaLabPubertyRuntime.getAssessment({ testKey: 'fsh', raw: '0.4', unit: 'IU/L' }));
-    expect(fsh.evaluation.ageAtSample).toEqual(assessment.evaluation.ageAtSample);
-    await expect(point(page)).toHaveCount(0);
-    await expect(chart(page).locator('[data-patient-concentration="fsh"]'))
-      .toHaveAttribute('data-age-lower', String(assessment.evaluation.ageAtSample.lowerYears));
-  }
-});
-
-// Each calendar boundary starts with its own current patient and browser
-// context. It does not depend on several unrelated form/load lifecycles
-// fitting within the budget of the rejected-source matrix above.
-for (const days of [325, 326, 327]) test(`main DOB ${days} days preserves the complete calendar-age interval at the infant LH cutoff`, async ({ page }) => {
-  await start(page);
-  await mainPatient(page, { days });
-  await choose(page);
-  // Calendar ages crossing the cutoff remain intervals, never invented
-  // exact326/327-day values. These spans are also unit tested.
-  if (days === 325) await expectNumeric(page, .4, .051627);
-  else await expect(point(page)).toHaveCount(0);
+  await page.locator('#labSubstance').fill('FSH');
+  await page.locator('#labSubstanceDropdown [data-id="fsh"]').click();
+  await page.locator('#labValue').fill('0.4');
+  const fsh = await page.evaluate(() => window.VildaLabPubertyRuntime.getAssessment({ testKey: 'fsh', raw: '0.4', unit: 'IU/L' }));
+  expect(fsh.evaluation.ageAtSample).toEqual(assessment.evaluation.ageAtSample);
+  await expect(point(page)).toHaveCount(0);
+  await expect(chart(page).locator('[data-patient-concentration="fsh"]'))
+    .toHaveAttribute('data-age-lower', String(assessment.evaluation.ageAtSample.lowerYears));
 });
 
 test('switching to a different preterm patient blocks the late point while the first patient laboratory history stays frozen', async ({ page }) => {

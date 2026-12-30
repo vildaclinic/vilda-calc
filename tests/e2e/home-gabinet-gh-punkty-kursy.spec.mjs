@@ -2,9 +2,8 @@
 // punkt kursu zamkniętego Zakończeniem, po którym jest kolejny kurs, którego nie da się unieważnić osobno, dostaje pasek
 // „Unieważnij cały kurs” (A), a Zakończenie z Włączeniem kolejnego kursu — wybór „połącz kursy” / „unieważnij kurs” bez
 // wyboru domyślnego (B). Jedna przyczyna, notatka „Leczenie” przy każdym unieważnionym punkcie, jeden zapis listy i wizyty;
-// po „Zakończ wizytę” i ponownym otwarciu ten sam stan. „Edytuj” Włączenia kolejnego kursu na Kontynuację — odmowa
-// z podpowiedzią drogi przez „Połącz kursy”. Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
-import { devices } from '@playwright/test';
+// po „Zakończ wizytę” i ponownym otwarciu ten sam stan.
+// Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
 import { BLOCK, DIALOG, point, setup, newVisit, visitRow, finishVisit, openEdit, openTreatment } from '../support/gh-punkty-karta-r3.mjs';
 
@@ -138,9 +137,4 @@ test('B: na Zakończeniu wybór bez domyślnego — odmowa bez wyboru, napis prz
   await expect.poll(() => invalidatedIds(frame), { timeout: 15_000 }).toEqual(['fikc-k50-z9']);
   await expect.poll(() => activeIds(frame)).toEqual(['fikc-k50-k11', 'fikc-k50-w10', 'fikc-k50-k8', 'fikc-k50-w7']);
   expect(errors).toEqual([]);
-});
-
-const { defaultBrowserType: _browser, ...iphone } = devices['iPhone 15 Pro'] || devices['iPhone 14 Pro'] || devices['iPhone 13'];
-test.describe('telefon', () => {
-  test.use({ ...iphone });
 });

@@ -196,8 +196,3 @@ test('wybrane „Leczenie” po zmianie w bazie: statystyki czekają na policzen
   await baner.getByRole('button', { name: 'Pokaż listę' }).click();
   expect(await pacjenci(database)).toEqual(posortowane(ids.b, ids.c, ids.d, ids.e, ids.i, nowi.k));
 });
-
-test.describe('telefon', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-});

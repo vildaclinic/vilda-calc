@@ -4,6 +4,8 @@ Wersja początkowa rejestru dla bazowego `audyt` `4c36d8120018087d47cdba3f4aa153
 
 Rejestr jest inwentaryzacją techniczną. Nie nadaje opisanym modułom statusu walidowanego wyrobu medycznego ani nie potwierdza aktualności wszystkich źródeł.
 
+Wpisy mogą wskazywać testy przeglądarkowe usunięte 30.12.2026. Ich lista jest w `docs/TESTY_USUNIETE.md`.
+
 ## Inwentaryzacja
 
 | ID | Obszar | Główne pliki | Obecna ochrona automatyczna | Status |

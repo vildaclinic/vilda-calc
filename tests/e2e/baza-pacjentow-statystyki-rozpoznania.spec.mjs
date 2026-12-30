@@ -176,8 +176,3 @@ test('wybór rozpoznania: statystyki grupy (wiek, płeć, leczenie, kompletnoś�
   await expect(sekcja(database).locator('.pt-stat-card-hint')).toHaveText(ROZPOZNANIA.podpowiedz);
   await expect(database.locator('.pt-ob .pt-stat-card-hint')).toHaveText('leczonych: 5 · Saxenda 3 · Wegovy 2');
 });
-
-test.describe('telefon', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-});

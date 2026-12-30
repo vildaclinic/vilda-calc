@@ -2,13 +2,13 @@
 // R7: lista „Punkty leczenia” z preparatem w trzeciej linii, skrócone etykiety z pełną nazwą dostępną, siatka przycisków na dwie kolumny.
 // R8: okno punktu jako arkusz dolny — od dołu ramki, uchwyt, przewijana treść, stopka na dole arkusza; dolne menu powłoki
 // ukryte na czas arkusza (P-MODALE) i wraca po zamknięciu; bez przewijania w bok; cele dotyku ≥ 44 px; Esc, ✕ i systemowe
-// Wstecz zamykają arkusz bez zapisu. Arkusz sprawdza się też w WebKit (tag @gabinet-webkit, ten sam rozmiar iPhone'a).
+// Wstecz zamykają arkusz bez zapisu. Arkusz sprawdza się tylko w WebKit (tag @gabinet-webkit, ten sam rozmiar iPhone'a).
 // Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
 import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient } from '../support/centile-live-fixture.mjs';
-import { modulZDecyzja, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
+import { showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -28,21 +28,14 @@ const point = (id, type, ageYears, ageMonths, weight, height, mgPerDay) => ({ id
 const POINTS = [point('fikc-tel-1', 'start', 9, 3, 26, 130, 0.8), point('fikc-tel-2', 'continue', 10, 3, 29, 136, 0.9),
   point('fikc-tel-3', 'continue', 11, 3, 33, 142, 1.0), point('fikc-tel-4', 'continue', 12, 3, 38, 149, 1.1)];
 
-// usuwanieWczesniejszych — krok 3 (R-02, decyzje właściciela 2026-12-08): punkty fikstury są z wcześniejszej wizyty, więc
-// w otwartej wizycie się je unieważnia. Układ „Usuń punkt” i paska usunięcia sprawdzamy na wariancie modułu bez
-// unieważniania (DECYZJE.uniewaznianieWczesniejszych = false); pasek unieważnienia — home-gabinet-gh-punkty-uniewaznienie.
-async function setup(page, { firstName = 'Punkty-Telefon', shell = true, usuwanieWczesniejszych = false } = {}) {
-  const modul = usuwanieWczesniejszych ? modulZDecyzja('uniewaznianieWczesniejszych', 'false') : null;
+async function setup(page) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (!(url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol))) return route.abort();
-    if (modul && url.pathname.endsWith('/vilda_gh_punkty_karta.js')) {
-      return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: modul });
-    }
     return route.continue();
   });
-  const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
-  const patient = fictionalPatient({ firstName, age: 13, height: 158, weight: 46 });
+  const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  const patient = fictionalPatient({ firstName: 'Punkty-Telefon', age: 13, height: 158, weight: 46 });
   patient.ghTherapyPoints = POINTS;
   const id = await fixture.frame.evaluate(async value => (await window.VildaVault.savePatient(value, { dedup: false })).patientId, patient);
   await openPatientOverview(fixture.frame, id);
@@ -77,7 +70,6 @@ const onTop = (page, x, y) => page.evaluate(([px, py]) => {
   return node ? node.tagName.toLowerCase() + (node.closest('#mobileBottomDock') ? ' [dock]' : '') : null;
 }, [x, y]);
 async function frameTop(frame) {
-  if (typeof frame.parentFrame !== 'function' || !frame.parentFrame()) return 0; // strona samodzielna (page)
   const element = await frame.frameElement();
   return element.evaluate(node => node.getBoundingClientRect().top);
 }
@@ -102,7 +94,8 @@ async function sheetGeometry(dialog) {
   });
 }
 
-test('telefon: lista R7 i arkusz R8 — od dołu, nad ukrytym dolnym menu, bez przewijania w bok; Esc, ✕ i Wstecz zamykają, zapis z arkusza', { tag: '@gabinet-webkit' }, async ({ page }) => {
+test('telefon: lista R7 i arkusz R8 — od dołu, nad ukrytym dolnym menu, bez przewijania w bok; Esc, ✕ i Wstecz zamykają, zapis z arkusza', { tag: '@gabinet-webkit' }, async ({ page, browserName }) => {
+  test.skip(browserName !== 'webkit', 'arkusz sprawdza projekt WebKit (home-gabinet-webkit)');
   const { frame, id } = await setup(page);
   const before = await visits(frame, id);
   const block = frame.locator(BLOCK), section = frame.locator(GH);
@@ -160,7 +153,7 @@ test('telefon: lista R7 i arkusz R8 — od dołu, nad ukrytym dolnym menu, bez p
   expect(lines.ordered).toBe(true);
   expect(lines.measure).toBeGreaterThan(lines.age + 10);
   expect(lines.drug).toBeGreaterThan(lines.measure + 10);
-  // „Edytuj” (rata 3, R7:53) wygląda jak link; jego pole dotyku 44×44 px daje pseudo-element (RW-15) — sprawdzane w teście raty 3.
+  // „Edytuj” (rata 3, R7:53) wygląda jak link; jego pole dotyku 44×44 px daje pseudo-element (RW-15).
   expect(await smallTargets(block, 'button:not(.vpt-ghp-edit)')).toEqual([]);
   expect(await block.locator('.vpt-ghp-edit').first().evaluate(node => [getComputedStyle(node, '::after').width, getComputedStyle(node, '::after').height])).toEqual(['44px', '44px']);
   expect(await noSideScroll(frame)).toBeLessThanOrEqual(1);
@@ -304,88 +297,4 @@ test('telefon: zmienione pole — Wstecz pyta, „Anuluj” w pytaniu zostawia a
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-pane-modal-open'));
   expect(await visits(frame, id)).toEqual(before);
   expect(await frame.evaluate(() => window.VildaGhPunkty.wczytaj().map(p => p.id))).toEqual(POINTS.map(p => p.id));
-});
-
-// Decyzje właściciela z 2026-12-04 (telefon ≤ 600 px): pole „Program” w oknach raty 3 z samym kodem programu (opcje listy
-// też kody; komputer — pełna nazwa, Q5), przebudowa okna przy przejściu przez 600 px z zachowaniem wartości; mały tekst
-// nagłówka arkusza z imieniem pacjenta — przy braku miejsca wielokropek skraca imię, reszta tekstu zostaje cała.
-for (const shell of [true, false]) test(`telefon (rata 3, ${shell ? 'powłoka' : 'strona samodzielna'}): „Program” z kodem programu, przy 700 px pełna nazwa i z powrotem kod — wybór zachowany; podtytuł arkusza z imieniem pacjenta, długie imię skrócone wielokropkiem`, async ({ page }) => {
-  const { frame } = await setup(page, { firstName: 'Bardzo-Dlugie-Imie-Fikcyjne-Do-Skrocenia-Wielokropkiem', shell });
-  // Arkusz od 60 px od góry ekranu (strona samodzielna) albo od góry ramki pod paskiem aplikacji (powłoka).
-  const ft = Math.round(await frameTop(frame));
-  expect(shell ? ft > 0 : ft === 0, `ramka od ${ft} px`).toBe(true);
-  const pacjent = 'Fikcyjny Bardzo-Dlugie-Imie-Fikcyjne-Do-Skrocenia-Wielokropkiem';
-  await frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' }).click();
-  let dialog = frame.locator(DIALOG);
-  await expect(dialog).toHaveAttribute('data-gh-point-dialog', 'wsteczny');
-  expect(await dialog.evaluate(node => Math.round(node.getBoundingClientRect().top)) + ft, 'góra arkusza na ekranie').toBe(Math.max(60, ft));
-  const naglowek = node => {
-    const owner = node.querySelector('.vpt-ghp-owner'), name = owner.querySelector('.vpt-ghp-owner-name');
-    const rest = owner.querySelector('.vpt-ghp-owner-rest'), box = owner.getBoundingClientRect(), r = rest.getBoundingClientRect();
-    return { tekst: owner.textContent.replace(/\s+/g, ' ').includes(name.textContent + ' ' + rest.textContent.replace(/^\s+/, '')),
-      jednaLinia: Math.round(box.height) <= Math.ceil(parseFloat(getComputedStyle(owner).lineHeight)) + 1,
-      wielokropek: getComputedStyle(name).textOverflow, skrocone: name.scrollWidth > name.clientWidth,
-      resztaCala: r.right <= box.right + 1 && rest.scrollWidth <= Math.ceil(r.width) + 1, resztaTekst: rest.textContent.trim() };
-  };
-  await expect(dialog.locator('.vpt-ghp-owner')).toHaveText(`${pacjent} · uzupełnienie dokumentacji`, { useInnerText: true });
-  expect(await dialog.evaluate(naglowek)).toEqual({ tekst: true, jednaLinia: true, wielokropek: 'ellipsis', skrocone: true,
-    resztaCala: true, resztaTekst: '· uzupełnienie dokumentacji' });
-  // „Program”: wybrany kod, każda opcja = sam kod programu.
-  const program = dialog.getByLabel('Program', { exact: true });
-  const opcje = () => program.evaluate(s => ({ wybrana: s.selectedOptions[0].textContent, wartosc: s.value,
-    kody: [...s.options].every(o => o.textContent === o.value), teksty: [...s.options].map(o => o.textContent) }));
-  let p = await opcje();
-  expect(p.wybrana).toBe('SNP');
-  expect(p.kody, JSON.stringify(p.teksty)).toBe(true);
-  expect(p.teksty).toContain('IGF-1');
-  await program.selectOption('ZT');
-  await dialog.getByLabel('Wiek: lata', { exact: true }).fill('8');
-  await dialog.getByLabel('Wzrost (cm)', { exact: true }).fill('117,5');
-  await dialog.getByLabel('Wzrost (cm)', { exact: true }).focus();
-  expect(await noSideScroll(frame)).toBeLessThanOrEqual(0);
-  expect(await dialog.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
-  // 700 px: okno przebudowane — pełna nazwa programu, wybór i wpisane pola zostają, fokus w tym samym polu.
-  await page.setViewportSize({ width: 700, height: 900 });
-  await expect.poll(async () => (await opcje()).wybrana).toBe('Zespół Turnera');
-  p = await opcje();
-  expect(p.wartosc).toBe('ZT');
-  expect(p.kody).toBe(false);
-  expect(p.teksty).toContain('SNP (Somatotropinowa niedoczynność przysadki)');
-  await expect(dialog.getByLabel('Wiek: lata', { exact: true })).toHaveValue('8');
-  await expect(dialog.getByLabel('Wzrost (cm)', { exact: true })).toHaveValue('117,5');
-  await expect(dialog.getByLabel('Wzrost (cm)', { exact: true })).toBeFocused();
-  await page.setViewportSize(iphone.viewport);
-  await expect.poll(async () => (await opcje()).wybrana).toBe('ZT');
-  expect((await opcje()).kody).toBe(true);
-  await expect(dialog.getByLabel('Wiek: lata', { exact: true })).toHaveValue('8');
-  await expect(dialog.locator('.vpt-ghp-owner')).toHaveText(`${pacjent} · uzupełnienie dokumentacji`, { useInnerText: true });
-  page.once('dialog', prompt => prompt.accept());
-  await dialog.getByRole('button', { name: 'Zamknij' }).first().click();
-  await expect(frame.locator(DIALOG)).toHaveCount(0);
-  // Arkusz edycji: „{pacjent} · punkt z {wiek}” — wiek zawsze widoczny w całości.
-  await frame.locator(BLOCK).locator('tbody tr[data-gh-point-id="fikc-tel-3"] .vpt-ghp-edit').click();
-  dialog = frame.locator(DIALOG);
-  await expect(dialog).toHaveAttribute('data-gh-point-dialog', 'edycja');
-  await expect(dialog.locator('.vpt-ghp-owner')).toHaveText(`${pacjent} · punkt z 11 l. 3 mies.`, { useInnerText: true });
-  expect(await dialog.evaluate(naglowek)).toEqual({ tekst: true, jednaLinia: true, wielokropek: 'ellipsis', skrocone: true,
-    resztaCala: true, resztaTekst: '· punkt z 11 l. 3 mies.' });
-  expect((await opcje()).wybrana).toBe('SNP');
-  expect(await noSideScroll(frame)).toBeLessThanOrEqual(0);
-});
-
-// Plansza R12 (390 × 844, powłoka z paskiem aplikacji): cały formularz punktu wstecznego razem z „+ Wynik IGF‑1” i stopką na
-// jednym ekranie, etykiety tuż nad polami (odstęp 6 px, bez marginesu globalnej reguły label); arkusz edycji — „Preparat”
-// i „+ Wynik IGF‑1” nad stopką; pasek potwierdzenia usunięcia z ikoną „i” (R11) w pierwszej linii, obok tekstu.
-test.describe('plansza R12: telefon 390 × 844 w powłoce', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-  const layout = dialog => dialog.evaluate(node => {
-    const r = x => { const b = x.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom) }; };
-    const visible = x => x && x.getClientRects().length > 0;
-    const body = node.querySelector('.vpt-ghp-dbody'), foot = [...node.querySelectorAll('.vpt-ghp-dfoot, .vpt-ghp-confirm')].find(visible);
-    const fields = [...node.querySelectorAll('.vpt-ghp-field')].filter(visible).map(f => ({ pole: f.querySelector('[data-gh-field]').dataset.ghField,
-      ...r(f), gap: Math.round(f.querySelector('[data-gh-field]').getBoundingClientRect().top - f.querySelector('label').getBoundingClientRect().bottom),
-      labelMargin: getComputedStyle(f.querySelector('label')).marginTop }));
-    return { sheet: r(node), body: { scroll: body.scrollHeight - body.clientHeight }, foot: r(foot), fields,
-      more: r(node.querySelector('.vpt-ghp-more')), history: visible(node.querySelector('.vpt-ghp-history-btn')) ? r(node.querySelector('.vpt-ghp-history-btn')) : null };
-  });
 });

@@ -19,10 +19,6 @@ import { spozaWindows1250 } from '../support/windows1250.mjs';
 // Wyrocznią repertuaru jest dekoder Windows-1250 z Node, nie tabela modułu.
 test.use({ serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] });
 
-const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 '
-  + '(KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1';
-
-
 const ZNACZNIK = 'POPRZEDNIA-ZAWARTOSC-SCHOWKA-1234';
 const HASLO = 'E2e#Schowek!26a';
 
@@ -138,7 +134,7 @@ test('tekst ląduje w SYSTEMOWYM schowku, a druga droga zapisu nie rusza', async
   const wklejone = await wklejZeSchowka(page);
   expect(wklejone, 'schowek nie może zostać z poprzednią zawartością').not.toContain(ZNACZNIK);
   // P-SCHOWEK-HIS: na komputerze BEZ łącznika U+2060 — w HIS-ie pod Windows wracał jako „?" przed
-  // pierwszym wierszem. Łącznik zostaje tylko na iPhonie i iPadzie (osobny test niżej).
+  // pierwszym wierszem. Łącznik zostaje tylko na iPhonie i iPadzie.
   expect(wklejone.charCodeAt(0), 'pierwszy znak to litera etykiety, nie łącznik U+2060').toBe('W'.charCodeAt(0));
   expect(wklejone, 'od razu właściwa treść').toMatch(/^Waga:/);
   expect(spozaWindows1250(wklejone), 'każdy znak przeżyje stronę kodową Windows-1250').toEqual([]);
@@ -160,11 +156,6 @@ test('gdy kopiowanie się nie uda, przycisk mówi prawdę zamiast pokazywać „
 
   expect(komunikaty.join(' '), 'lekarz musi wiedzieć, że schowek został bez zmian').toMatch(/nie uda/i);
   await expect(page.locator('#vildaDymek'), 'żadnego fałszywego „skopiowane"').toHaveCount(0);
-});
-
-test.describe('na iPhonie (identyfikator przeglądarki iPhone’a)', () => {
-  test.use({ userAgent: IPHONE });
-
 });
 
 test('P-SCHOWEK-HIS: norma tempa wzrastania trafia do schowka słownie („co najmniej"), a karta dalej pokazuje „≥"', async ({ page }) => {

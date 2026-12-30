@@ -58,25 +58,6 @@ async function setPatient(page, {
   await page.locator('#height').fill(String(height));
 }
 
-async function confirmUrineCollectionProtocol(page) {
-  for (const id of [
-    'collectionStartVoidDiscarded',
-    'collectionFinalVoidIncluded',
-    'collectionNoMissedVoids',
-    'collectionNoSpillage',
-    'collectionNoExtraVoids',
-    'collectionStorageFollowed'
-  ]) {
-    await zaznacz(page.locator(`#${id}`));
-  }
-}
-
-async function confirmTimedCollectionProtocol(page) {
-  await confirmUrineCollectionProtocol(page);
-  await zaznacz(page.locator('#serumSampleDuringCollection'));
-  await page.locator('#serumSampleAt').fill('2026-07-27T12:00');
-}
-
 async function fillValidAdultKtv(page, overrides = {}) {
   const values = {
     sessions: 3,

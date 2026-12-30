@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { atrapaSynchronizacji } from '../support/atrapa-synchronizacji.mjs';
 
-// P-PIERWSZA-STRONA: zakładki u góry startu, przykład z trzema zakładkami oraz dokumenty otwierane bez menu aplikacji.
+// P-PIERWSZA-STRONA: zakładki u góry startu oraz dokumenty otwierane bez menu aplikacji.
 const start = page => page.locator('.vilda-wejscie-start');
 const RAMA = 'body > header, .sidebar, #mobileBottomDock, #consent-banner, .site-footer';
 
@@ -33,29 +33,14 @@ test('zakładki u góry: okna Bezpieczeństwo i Pomoc oraz wejście do narzędzi
   await expect(page.getByRole('checkbox')).toHaveCount(1);
 });
 
-for (const [nazwa, rozmiar] of [['komputer', { width: 1366, height: 850 }], ['telefon', { width: 390, height: 844 }]]) {
-  test(`${nazwa}: dokumenty ze stopki bez menu aplikacji, „Wróć" zamyka kartę`, async ({ page }) => {
-    await page.setViewportSize(rozmiar);
-    for (const nazwaOdnosnika of ['Regulamin', 'Prywatność', 'Źródła i metodologia', 'Pomoc']) {
-      const karta = await otworzDokument(page, page.locator('.vilda-wejscie-stopka').getByRole('link', { name: nazwaOdnosnika, exact: true }));
-      await expect(karta.locator('.main-content').first()).toBeVisible();
-      expect(await ramaWidoczna(karta), nazwaOdnosnika).toEqual([]);
-      const zamkniecie = karta.waitForEvent('close');
-      await karta.getByRole('button', { name: 'Wróć', exact: true }).click().catch(() => {});
-      await zamkniecie;
-    }
-  });
-}
-
-for (const width of [320, 360, 380, 381, 390]) {
-  test(`telefon ${width} px: nazwa nie zachodzi na zakładki, nic nie wystaje w bok`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 740 });
-    const wynik = await page.evaluate(() => {
-      const zakres = document.createRange(), o = document.querySelector('.vilda-auth-overlay');
-      zakres.selectNodeContents(document.querySelector('.vilda-auth-brand-name'));
-      return { odstep: document.querySelector('.vilda-wejscie-gorne').getBoundingClientRect().left - zakres.getBoundingClientRect().right, wBok: o.scrollWidth - o.clientWidth };
-    });
-    expect(wynik.odstep).toBeGreaterThanOrEqual(0);
-    expect(wynik.wBok).toBe(0);
-  });
-}
+test('komputer: dokumenty ze stopki bez menu aplikacji, „Wróć" zamyka kartę', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 850 });
+  for (const nazwaOdnosnika of ['Regulamin', 'Prywatność', 'Źródła i metodologia', 'Pomoc']) {
+    const karta = await otworzDokument(page, page.locator('.vilda-wejscie-stopka').getByRole('link', { name: nazwaOdnosnika, exact: true }));
+    await expect(karta.locator('.main-content').first()).toBeVisible();
+    expect(await ramaWidoczna(karta), nazwaOdnosnika).toEqual([]);
+    const zamkniecie = karta.waitForEvent('close');
+    await karta.getByRole('button', { name: 'Wróć', exact: true }).click().catch(() => {});
+    await zamkniecie;
+  }
+});

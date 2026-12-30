@@ -131,4 +131,3 @@ test('Szybka ścieżka przywraca dyskietkę do zapisu pacjenta bez wybranej kart
   await expect(frame.locator('[data-rapid-receipt]')).toBeVisible({ timeout: 15_000 });
   expect(await count()).toBe(before + 1);
 });
-

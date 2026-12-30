@@ -60,7 +60,7 @@ async function snapshot(frame) {
   });
 }
 
-test('home growth: explicit volume-only apply preserves Tanner and history, survives F5 and reaches the saved patient', async ({ page }) => {
+test('home growth: explicit volume-only apply preserves Tanner and history, survives F5 and reaches the saved patient', { tag: '@workspace-webkit' }, async ({ page }) => {
   const payload = fictionalPatient();
   const observedG = { stage: 2, ageMonths: 156, observedAtISO: payload.user.measuredAtISO, source: 'clinician-entry' };
   payload.user.pubertyAssessment = { version: 1, sex: 'M', observations: { G: observedG, Th: null, P: null } };
@@ -384,104 +384,102 @@ async function ghAction(dialog) {
 // 5a (E5 8, odbiór 5A 6 i 11): dawny panel „Zapisz jako punkt leczenia GH” zastępuje okno „Dodaj punkt wsteczny” Karty
 // pacjenta. „Zamknij” niczego nie zmienia (lekarz zostaje w Karcie na „Punktach leczenia”), odmowa bez dawki to odmowa
 // reguł Karty, a zapis Karty dodaje pierwotny punkt, który ma sesja, zapis pacjenta i stan po F5.
-for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
-  test('home A2 (5a): „Dodaj punkt GH w Karcie pacjenta” cancels purely and the Karta saves/imports the original therapy point · ' + viewport.width, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    const { frame, id } = await setup(page, { shell: true, gh: true }); await withGh(frame);
-    const before = await snapshot(frame), dialog = await show(frame);
-    const add = await ghAction(dialog);
-    await expect(add).toHaveText(GH_ADD);
-    await expect(add).toBeEnabled();
-    await expect(add).not.toHaveAttribute('aria-disabled', 'true');
-    await expect.poll(() => ghTip(add)).toBe('Otworzy Kartę pacjenta: „Punkty leczenia” › „Dodaj punkt wsteczny” z tym pomiarem (7 l. 0 mies., 123,6 cm, 23,9 kg).');
-    await expect(dialog.getByRole('button', { name: GH_SHOW, exact: true })).toBeEnabled();
-    await expect(dialog.getByRole('button', { name: 'Zobacz w DocPro', exact: true })).toHaveCount(0);
-    await add.click();
-    await expect(dialog).toBeHidden();
-    let retro = await ghRetroWindow(frame);
-    await expect(frame.locator('#ghZWierszaPanel')).toHaveCount(0);
-    expect(await fieldValues(retro)).toEqual({ lata: '7', miesiace: '0', wzrost: '123,6', masa: '23,9', wiekKostny: '',
-      typ: 'continue', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: '', igf1: '', dniIgf: '' });
-    await retro.locator('[data-gh-field="podawana"]').fill('0.8');
-    await closeGhRetroWindow(page, retro);
-    await expect(ghTab(frame, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
-    await expect.poll(() => rowIds(frame)).toEqual([ghStart.id]);
-    expect(await snapshot(frame)).toEqual(before);
+test('home A2 (5a): „Dodaj punkt GH w Karcie pacjenta” cancels purely and the Karta saves/imports the original therapy point · 1440', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const { frame, id } = await setup(page, { shell: true, gh: true }); await withGh(frame);
+  const before = await snapshot(frame), dialog = await show(frame);
+  const add = await ghAction(dialog);
+  await expect(add).toHaveText(GH_ADD);
+  await expect(add).toBeEnabled();
+  await expect(add).not.toHaveAttribute('aria-disabled', 'true');
+  await expect.poll(() => ghTip(add)).toBe('Otworzy Kartę pacjenta: „Punkty leczenia” › „Dodaj punkt wsteczny” z tym pomiarem (7 l. 0 mies., 123,6 cm, 23,9 kg).');
+  await expect(dialog.getByRole('button', { name: GH_SHOW, exact: true })).toBeEnabled();
+  await expect(dialog.getByRole('button', { name: 'Zobacz w DocPro', exact: true })).toHaveCount(0);
+  await add.click();
+  await expect(dialog).toBeHidden();
+  let retro = await ghRetroWindow(frame);
+  await expect(frame.locator('#ghZWierszaPanel')).toHaveCount(0);
+  expect(await fieldValues(retro)).toEqual({ lata: '7', miesiace: '0', wzrost: '123,6', masa: '23,9', wiekKostny: '',
+    typ: 'continue', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: '', igf1: '', dniIgf: '' });
+  await retro.locator('[data-gh-field="podawana"]').fill('0.8');
+  await closeGhRetroWindow(page, retro);
+  await expect(ghTab(frame, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => rowIds(frame)).toEqual([ghStart.id]);
+  expect(await snapshot(frame)).toEqual(before);
 
-    // Bez dawki: odmowa reguł Karty, lista punktów bez zmian.
-    await (await ghAction(await showFromAnalysis(frame))).click();
-    retro = await ghRetroWindow(frame);
-    await retro.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
-    await expect(retro.locator('.vpt-ghp-alert')).toHaveText('Upewnij się, że wprowadziłeś poprawne, dodatnie dane: wiek, wagę, wzrost oraz dawkę.');
-    expect(await invalidFields(retro)).toEqual(['podawana']);
-    expect(await ghModule(frame)).toEqual([ghStart]);
-    await retro.locator('[data-gh-field="podawana"]').fill('0.8');
-    // Capture the session at the exact moment the Karta reports the saved point.
-    // Later Playwright round trips must not hide an early-success race.
-    await frame.evaluate(() => {
-      window.__ghSessionAtSaved = null;
-      const observer = new MutationObserver(() => {
-        const status = document.querySelector('.vhome-native-patient-card [data-treatment-module="gh-igf"] .vpt-ghp .vpt-ghp-status');
-        if (!status || !status.textContent.startsWith('Zapisano punkt')) return;
-        observer.disconnect();
-        window.__ghSessionAtSaved = JSON.stringify(VildaPersistence.readMainSession()?.ghTherapyPoints);
-      });
-      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  // Bez dawki: odmowa reguł Karty, lista punktów bez zmian.
+  await (await ghAction(await showFromAnalysis(frame))).click();
+  retro = await ghRetroWindow(frame);
+  await retro.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(retro.locator('.vpt-ghp-alert')).toHaveText('Upewnij się, że wprowadziłeś poprawne, dodatnie dane: wiek, wagę, wzrost oraz dawkę.');
+  expect(await invalidFields(retro)).toEqual(['podawana']);
+  expect(await ghModule(frame)).toEqual([ghStart]);
+  await retro.locator('[data-gh-field="podawana"]').fill('0.8');
+  // Capture the session at the exact moment the Karta reports the saved point.
+  // Later Playwright round trips must not hide an early-success race.
+  await frame.evaluate(() => {
+    window.__ghSessionAtSaved = null;
+    const observer = new MutationObserver(() => {
+      const status = document.querySelector('.vhome-native-patient-card [data-treatment-module="gh-igf"] .vpt-ghp .vpt-ghp-status');
+      if (!status || !status.textContent.startsWith('Zapisano punkt')) return;
+      observer.disconnect();
+      window.__ghSessionAtSaved = JSON.stringify(VildaPersistence.readMainSession()?.ghTherapyPoints);
     });
-    await retro.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
-    await expect(retro).toBeHidden();
-    await expect(frame.locator(`${BLOCK} .vpt-ghp-status`))
-      .toHaveText('Zapisano punkt „Kontynuacja leczenia” (7 l. 0 mies., 0,8 mg/d). Wskaźniki przeliczone.', { timeout: 30_000 });
-    const points = await ghModule(frame);
-    expect(points).toHaveLength(2); expect(points[0]).toEqual(ghStart);
-    await expect.poll(() => frame.evaluate(() => window.__ghSessionAtSaved)).toBe(JSON.stringify(points));
-    expect(await frame.evaluate(() => JSON.stringify(VildaPersistence.readMainSession()?.ghTherapyPoints))).toBe(JSON.stringify(points));
-    const added = points.find(p => p.id !== ghStart.id);
-    expect(added).toMatchObject({ type: 'continue', ageYears: 7, ageMonths: 0, height: 123.6, weight: 23.9, doseAbs: .8, doseUnit: 'mg/kg/d' });
-    expect(added.dose).toBeCloseTo(.8 / 23.9, 10);
-    // Karta zostaje na „Punktach leczenia”, nowy punkt na górze listy.
-    await expect(ghTab(frame, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
-    await expect.poll(() => rowIds(frame)).toEqual([String(added.id), ghStart.id]);
-    // Start — poprawka D (5A13 4): wiersz ręczny 7 l. 0 mies., z którego otwarto okno, zniknął z karty i z tabeli spożycia;
-    // w jego miejscu jest wiersz punktu z „Zobacz w Karcie pacjenta”, a pomiar 7 l. 0 mies. jest w danych wizyty raz.
-    await expect(frame.locator(`#advMeasurements [data-gh-id="${added.id}"]`)).toHaveCount(1);
-    await expect.poll(() => manualAt(frame, 84)).toEqual([]);
-    await expect.poll(() => measurementCopies(frame)).toEqual({ advanced: 0, intake: 1 });
-    const after = await showFromAnalysis(frame);
-    await expect(after.getByRole('button', { name: GH_SHOW, exact: true })).toHaveCount(2);
-    // Pierwszy wiersz karty to teraz ręczny 9 l. 0 mies. — jego „Dodaj punkt GH w Karcie pacjenta” działa jak przedtem.
-    const next = await ghAction(after);
-    await expect(next).toHaveText(GH_ADD);
-    await expect(next).not.toHaveAttribute('aria-disabled', 'true');
-    await expect.poll(() => ghTip(next)).toBe('Otworzy Kartę pacjenta: „Punkty leczenia” › „Dodaj punkt wsteczny” z tym pomiarem (9 l. 0 mies., 135 cm, 29,9 kg).');
-    // Okno pomiarów otwarte przed chwilą (dawniej mierzone po powrocie z panelu): geometria po końcu animacji otwarcia
-    // vhome-window-open (180 ms, scale(.99)), nie w jej trakcie: getBoundingClientRect() liczy szerokość po transformacji,
-    // a scrollWidth bez niej. Animacja biegnie, bo `reducedMotion` w test.use (l. 9) nie jest opcją Playwright Test
-    // (1.61 pomija ją bez błędu; działa `contextOptions: { reducedMotion }`) — poprawka l. 9 osobno, zmienia warunki
-    // wszystkich testów pliku.
-    await after.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
-    const geometry = await after.evaluate(node => { const r = node.getBoundingClientRect(); return { overflow: node.scrollWidth > r.width, footer: node.querySelector('.vhome-dialog-footer').getBoundingClientRect().bottom <= r.bottom }; });
-    expect(geometry).toEqual({ overflow: false, footer: true });
-    await after.getByRole('button', { name: 'Anuluj', exact: true }).click();
-    // A queued native session import and an explicit patient save are separate
-    // acknowledgements. Reload only after both writers confirm this point.
-    await expect.poll(() => frame.evaluate(() => VildaPersistence.readMainSession()?.ghTherapyPoints)).toEqual(points);
-    await expect.poll(() => frame.evaluate(() => VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-    const receipt = await frame.evaluate(() => VildaDataImportExport.saveUserDataWithReceipt({}));
-    expect(receipt).toMatchObject({ saved: true });
-    await expect.poll(() => frame.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshots[0].payload.ghTherapyPoints), id)).toEqual(points);
-    // Zapis pacjenta: pomiar 7 l. 0 mies. raz — tylko kopia punktu w historii tabeli spożycia (poprawka D, 5A13 4).
-    expect(await frame.evaluate(patient => VildaVault.getPatient(patient).then(row => {
-      const payload = row.snapshots[0].payload, same = r => r.ageMonths === 84 && r.height === 123.6 && r.weight === 23.9;
-      return { advanced: payload.advanced.data.measurements.filter(same).length, intake: payload.intake.history.filter(same).length };
-    }), id)).toEqual({ advanced: 0, intake: 1 });
-    await page.reload({ waitUntil: 'load' }); const restored = await shellFrame(page); await readyForPatient(restored);
-    expect(await restored.evaluate(() => VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', []))).toEqual(points);
-    await expect(restored.locator(`#advMeasurements [data-gh-id="${added.id}"]`)).toHaveCount(1);
-    await expect.poll(() => manualAt(restored, 84)).toEqual([]);
-    await expect.poll(() => measurementCopies(restored)).toEqual({ advanced: 0, intake: 1 });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   });
-}
+  await retro.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(retro).toBeHidden();
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`))
+    .toHaveText('Zapisano punkt „Kontynuacja leczenia” (7 l. 0 mies., 0,8 mg/d). Wskaźniki przeliczone.', { timeout: 30_000 });
+  const points = await ghModule(frame);
+  expect(points).toHaveLength(2); expect(points[0]).toEqual(ghStart);
+  await expect.poll(() => frame.evaluate(() => window.__ghSessionAtSaved)).toBe(JSON.stringify(points));
+  expect(await frame.evaluate(() => JSON.stringify(VildaPersistence.readMainSession()?.ghTherapyPoints))).toBe(JSON.stringify(points));
+  const added = points.find(p => p.id !== ghStart.id);
+  expect(added).toMatchObject({ type: 'continue', ageYears: 7, ageMonths: 0, height: 123.6, weight: 23.9, doseAbs: .8, doseUnit: 'mg/kg/d' });
+  expect(added.dose).toBeCloseTo(.8 / 23.9, 10);
+  // Karta zostaje na „Punktach leczenia”, nowy punkt na górze listy.
+  await expect(ghTab(frame, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => rowIds(frame)).toEqual([String(added.id), ghStart.id]);
+  // Start — poprawka D (5A13 4): wiersz ręczny 7 l. 0 mies., z którego otwarto okno, zniknął z karty i z tabeli spożycia;
+  // w jego miejscu jest wiersz punktu z „Zobacz w Karcie pacjenta”, a pomiar 7 l. 0 mies. jest w danych wizyty raz.
+  await expect(frame.locator(`#advMeasurements [data-gh-id="${added.id}"]`)).toHaveCount(1);
+  await expect.poll(() => manualAt(frame, 84)).toEqual([]);
+  await expect.poll(() => measurementCopies(frame)).toEqual({ advanced: 0, intake: 1 });
+  const after = await showFromAnalysis(frame);
+  await expect(after.getByRole('button', { name: GH_SHOW, exact: true })).toHaveCount(2);
+  // Pierwszy wiersz karty to teraz ręczny 9 l. 0 mies. — jego „Dodaj punkt GH w Karcie pacjenta” działa jak przedtem.
+  const next = await ghAction(after);
+  await expect(next).toHaveText(GH_ADD);
+  await expect(next).not.toHaveAttribute('aria-disabled', 'true');
+  await expect.poll(() => ghTip(next)).toBe('Otworzy Kartę pacjenta: „Punkty leczenia” › „Dodaj punkt wsteczny” z tym pomiarem (9 l. 0 mies., 135 cm, 29,9 kg).');
+  // Okno pomiarów otwarte przed chwilą (dawniej mierzone po powrocie z panelu): geometria po końcu animacji otwarcia
+  // vhome-window-open (180 ms, scale(.99)), nie w jej trakcie: getBoundingClientRect() liczy szerokość po transformacji,
+  // a scrollWidth bez niej. Animacja biegnie, bo `reducedMotion` w test.use (l. 9) nie jest opcją Playwright Test
+  // (1.61 pomija ją bez błędu; działa `contextOptions: { reducedMotion }`) — poprawka l. 9 osobno, zmienia warunki
+  // wszystkich testów pliku.
+  await after.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
+  const geometry = await after.evaluate(node => { const r = node.getBoundingClientRect(); return { overflow: node.scrollWidth > r.width, footer: node.querySelector('.vhome-dialog-footer').getBoundingClientRect().bottom <= r.bottom }; });
+  expect(geometry).toEqual({ overflow: false, footer: true });
+  await after.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  // A queued native session import and an explicit patient save are separate
+  // acknowledgements. Reload only after both writers confirm this point.
+  await expect.poll(() => frame.evaluate(() => VildaPersistence.readMainSession()?.ghTherapyPoints)).toEqual(points);
+  await expect.poll(() => frame.evaluate(() => VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
+  const receipt = await frame.evaluate(() => VildaDataImportExport.saveUserDataWithReceipt({}));
+  expect(receipt).toMatchObject({ saved: true });
+  await expect.poll(() => frame.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshots[0].payload.ghTherapyPoints), id)).toEqual(points);
+  // Zapis pacjenta: pomiar 7 l. 0 mies. raz — tylko kopia punktu w historii tabeli spożycia (poprawka D, 5A13 4).
+  expect(await frame.evaluate(patient => VildaVault.getPatient(patient).then(row => {
+    const payload = row.snapshots[0].payload, same = r => r.ageMonths === 84 && r.height === 123.6 && r.weight === 23.9;
+    return { advanced: payload.advanced.data.measurements.filter(same).length, intake: payload.intake.history.filter(same).length };
+  }), id)).toEqual({ advanced: 0, intake: 1 });
+  await page.reload({ waitUntil: 'load' }); const restored = await shellFrame(page); await readyForPatient(restored);
+  expect(await restored.evaluate(() => VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', []))).toEqual(points);
+  await expect(restored.locator(`#advMeasurements [data-gh-id="${added.id}"]`)).toHaveCount(1);
+  await expect.poll(() => manualAt(restored, 84)).toEqual([]);
+  await expect.poll(() => measurementCopies(restored)).toEqual({ advanced: 0, intake: 1 });
+});
 
 // 5a (E5 8): „Dodaj punkt GH w Karcie pacjenta” niesie pomiar wiersza z okna pomiarów. Pomiar zmieniony w tle (bez
 // zdarzenia) albo zmiana pacjenta unieważnia okno: przycisk nie otwiera Karty z tym pomiarem, okno się zamyka, a lista

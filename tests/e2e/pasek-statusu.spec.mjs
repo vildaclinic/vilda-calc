@@ -73,7 +73,6 @@ async function niepelnyFormularz(page) {
 const widoczny = (page, id) => page.locator('#' + id);
 
 test.describe('Powiadomienie o wyniku zapisu', () => {
-
   test('nazywa braki, oznacza je czerwienią i prowadzi do pola', async ({ page }) => {
     test.setTimeout(120_000);
     await otworzZKontem(page, DESKTOP);
@@ -177,5 +176,4 @@ test.describe('Powiadomienie o wyniku zapisu', () => {
       { message: 'chip „Pacjent" wreszcie zapala się na czerwono' },
     ).toBe('error');
   });
-
 });

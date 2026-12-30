@@ -68,5 +68,4 @@ test.describe('Dokumenty pacjenta — pierwsze kliknięcie po wpisaniu wartości
     await expect(modal(page), 'jedno kliknięcie ma otworzyć Dokumenty pacjenta').toBeVisible({ timeout: 10000 });
     await expect(modal(page).locator('input[name="patientReportPdfChoice"][value="visit"]')).toBeChecked();
   });
-
 });

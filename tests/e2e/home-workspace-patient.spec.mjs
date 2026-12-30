@@ -143,7 +143,7 @@ async function selectNativeTab(frame, key) {
   await expect(panel).toBeVisible(); return panel;
 }
 
-test('home patient: native general-note Cancel is pure and Save survives F5 with the same record', async ({ page }) => {
+test('home patient: native general-note Cancel is pure and Save survives F5 with the same record', { tag: '@workspace-webkit' }, async ({ page }) => {
   const fixture = await setup(page, { shell: true }); let frame = fixture.frame;
   const before = { notes: await notes(frame, fixture.id), clinical: await clinical(frame) };
   let editor = await openNewNote(frame);
@@ -520,7 +520,6 @@ test.describe('home patient: browser-local dates', () => {
   });
 });
 
-
 test('home patient: historical hormone assessment remains the saved native snapshot when opened from the new card', async ({ page }) => {
   const { frame, ids } = await setup(page);
   const id = ids.b; await openPatientOverview(frame, id); await settled(frame);
@@ -711,4 +710,3 @@ test('home patient: a delayed native conflict reload cannot resurrect an old not
   await expect(currentPanel(frame)).toContainText('Fikcyjna nowsza zapisana wersja A.');
   await expect(currentPanel(frame)).not.toContainText('Fikcyjna lokalna wersja A przed zmianą pacjenta.');
 });
-

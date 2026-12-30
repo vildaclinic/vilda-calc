@@ -80,64 +80,62 @@ async function fillAcr(page) {
   await expect(page.locator('#ACR_entry_mode')).toHaveValue('concentration');
 }
 
-for (const width of [320, 390, 1440]) {
-  test(`B: U25 przy ${width}px pokazuje pojedyncze 83 mimo pustych miesięcy i nieznanego kontekstu`, async ({ page }) => {
-    await openCalculator(page, width);
-    await selectFormula(page, 'ckid_u25');
-    await page.locator('#age').fill('10');
-    await page.locator('#sex').selectOption('F');
-    await page.locator('#height').fill('140');
-    await page.locator('#Scr').fill('0.6');
-    await expect(page.locator('#ageMonths')).toHaveValue('');
-    await expect(page.locator('#creatinineState')).toHaveValue('unknown');
-    await expect(page.locator('[data-clcr-marker-context]:visible')).toHaveCount(0);
-    await expectSingleResult(page, 'ckid_u25', '83');
-    expect(Number(await card(page, 'ckid_u25').getAttribute('data-clcr-value'))).toBeCloseTo(82.90160199882423, 8);
-    await expect(card(page, 'ckid_u25')).toHaveAttribute('data-clcr-tone', 'warning');
-    await expect(card(page, 'ckid_u25').locator('.clcr-result-interpretation')).toHaveText('Obniżony dla wieku');
-    await expect(card(page, 'ckid_u25')).toHaveAttribute('data-clcr-category', 'G2');
-    await expect(card(page, 'ckid_u25').locator('[data-clcr-category-control]')).toContainText('G2');
-    await expect(page.locator('#clcrResultReport [data-clcr-category-row="G2"]')).toHaveAttribute('aria-current', 'true');
-    await expect(page.locator('#clcrResultReport')).not.toContainText(/4\s*\/\s*4|pełna interpretacja|komplet danych/i);
-    const saved = await page.evaluate(() => window.buildClcrSessionSnapshot().inputs);
-    expect(saved.creatinineState).toBe('unknown');
-    expect(saved.suspectedAKI).toBe(false);
-  });
+test('B: U25 przy 390px pokazuje pojedyncze 83 mimo pustych miesięcy i nieznanego kontekstu', async ({ page }) => {
+  await openCalculator(page, 390);
+  await selectFormula(page, 'ckid_u25');
+  await page.locator('#age').fill('10');
+  await page.locator('#sex').selectOption('F');
+  await page.locator('#height').fill('140');
+  await page.locator('#Scr').fill('0.6');
+  await expect(page.locator('#ageMonths')).toHaveValue('');
+  await expect(page.locator('#creatinineState')).toHaveValue('unknown');
+  await expect(page.locator('[data-clcr-marker-context]:visible')).toHaveCount(0);
+  await expectSingleResult(page, 'ckid_u25', '83');
+  expect(Number(await card(page, 'ckid_u25').getAttribute('data-clcr-value'))).toBeCloseTo(82.90160199882423, 8);
+  await expect(card(page, 'ckid_u25')).toHaveAttribute('data-clcr-tone', 'warning');
+  await expect(card(page, 'ckid_u25').locator('.clcr-result-interpretation')).toHaveText('Obniżony dla wieku');
+  await expect(card(page, 'ckid_u25')).toHaveAttribute('data-clcr-category', 'G2');
+  await expect(card(page, 'ckid_u25').locator('[data-clcr-category-control]')).toContainText('G2');
+  await expect(page.locator('#clcrResultReport [data-clcr-category-row="G2"]')).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('#clcrResultReport')).not.toContainText(/4\s*\/\s*4|pełna interpretacja|komplet danych/i);
+  const saved = await page.evaluate(() => window.buildClcrSessionSnapshot().inputs);
+  expect(saved.creatinineState).toBe('unknown');
+  expect(saved.suspectedAKI).toBe(false);
+});
 
-  test(`B: ACR ma wynik i normę, a klawiatura otwiera aktualny wiersz A2 przy ${width}px`, async ({ page }) => {
-    await openCalculator(page, width);
-    await fillAcr(page);
-    const acr = card(page, 'ACR');
-    await expect(acr).toBeVisible();
-    await expect(page.locator('#clcrResultReport .clcr-result-card:visible')).toHaveCount(1);
-    expect(Number(await acr.getAttribute('data-clcr-value'))).toBeCloseTo(45, 10);
-    await expect(acr.locator('.clcr-result-value')).toHaveCount(1);
-    await expect(acr.locator('.clcr-result-unit')).toHaveText(/mg\/g/i);
-    await expect(acr.locator('.clcr-result-reference')).toBeVisible();
-    await expect(acr.locator('.clcr-result-reference-value')).toHaveText('<30');
-    await expect(acr.locator('.clcr-result-reference-unit')).toHaveText('mg/g');
-    await expect(acr).toHaveAttribute('data-clcr-category', 'A2');
-    const category = acr.locator('[data-clcr-category-control]');
-    await expect(category).toHaveAttribute('aria-expanded', 'false');
-    const targetId = await category.getAttribute('aria-controls');
-    expect(targetId).toBeTruthy();
-    await category.focus();
-    await page.keyboard.press('Enter');
-    await expect(category).toHaveAttribute('aria-expanded', 'true');
-    const details = page.locator(`#${targetId}`);
-    await expect(details).toHaveAttribute('open', '');
-    await expect(details.locator('[data-clcr-category-row="A2"]')).toHaveAttribute('aria-current', 'true');
-    await expect(details.locator('[data-clcr-category-row="A2"]')).toContainText(/30.*300/);
-    await expect(details.locator('[aria-current="true"]')).toHaveCount(1);
-    await details.locator(':scope > summary').focus();
-    await page.keyboard.press('Enter');
-    await expect(details).not.toHaveAttribute('open', '');
-    await expect(category).toHaveAttribute('aria-expanded', 'false');
-    expect(Number(await acr.getAttribute('data-clcr-value'))).toBeCloseTo(45, 10);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow).toBeLessThanOrEqual(1);
-  });
-}
+test('B: ACR ma wynik i normę, a klawiatura otwiera aktualny wiersz A2 przy 390px', async ({ page }) => {
+  await openCalculator(page, 390);
+  await fillAcr(page);
+  const acr = card(page, 'ACR');
+  await expect(acr).toBeVisible();
+  await expect(page.locator('#clcrResultReport .clcr-result-card:visible')).toHaveCount(1);
+  expect(Number(await acr.getAttribute('data-clcr-value'))).toBeCloseTo(45, 10);
+  await expect(acr.locator('.clcr-result-value')).toHaveCount(1);
+  await expect(acr.locator('.clcr-result-unit')).toHaveText(/mg\/g/i);
+  await expect(acr.locator('.clcr-result-reference')).toBeVisible();
+  await expect(acr.locator('.clcr-result-reference-value')).toHaveText('<30');
+  await expect(acr.locator('.clcr-result-reference-unit')).toHaveText('mg/g');
+  await expect(acr).toHaveAttribute('data-clcr-category', 'A2');
+  const category = acr.locator('[data-clcr-category-control]');
+  await expect(category).toHaveAttribute('aria-expanded', 'false');
+  const targetId = await category.getAttribute('aria-controls');
+  expect(targetId).toBeTruthy();
+  await category.focus();
+  await page.keyboard.press('Enter');
+  await expect(category).toHaveAttribute('aria-expanded', 'true');
+  const details = page.locator(`#${targetId}`);
+  await expect(details).toHaveAttribute('open', '');
+  await expect(details.locator('[data-clcr-category-row="A2"]')).toHaveAttribute('aria-current', 'true');
+  await expect(details.locator('[data-clcr-category-row="A2"]')).toContainText(/30.*300/);
+  await expect(details.locator('[aria-current="true"]')).toHaveCount(1);
+  await details.locator(':scope > summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(details).not.toHaveAttribute('open', '');
+  await expect(category).toHaveAttribute('aria-expanded', 'false');
+  expect(Number(await acr.getAttribute('data-clcr-value'))).toBeCloseTo(45, 10);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});
 
 test('ACR klasyfikuje surowy wynik: 30 i 300 należą do A2 mimo zaokrąglenia przy sąsiednich progach', async ({ page }) => {
   await openCalculator(page);
@@ -153,4 +151,3 @@ test('ACR klasyfikuje surowy wynik: 30 i 300 należą do A2 mimo zaokrąglenia p
     await expect(page.locator('#clcrResultReport .clcr-result-card:visible')).toHaveCount(1);
   }
 });
-

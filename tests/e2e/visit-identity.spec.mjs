@@ -1,7 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import {
   currentClinicalState,
   currentVisit,
@@ -23,11 +22,6 @@ function advancedClinicalState(payload) {
   if (advanced?.data) delete advanced.data.calculationFingerprint;
   return advanced;
 }
-
-test.describe('Powrót do poprzedniej wersji formularza i historii pomiarów', () => {
-  test.use({ baseURL: withPreviousHomeRelease });
-
-});
 
 test('Szybka ścieżka wiąże pierwszą wizytę z nową kartoteką i zapisuje pomiary tylko raz', async ({ page }) => {
   const { frame, ids } = await createFictionalVault(page);

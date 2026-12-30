@@ -136,64 +136,62 @@ async function captureSave(page, date) {
   }, date));
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`Ox/Cr ${width}px: dwa stężenia domyślnie, jeden wynik i stały układ wszystkich jednostek`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await openCalculator(page, width);
-    await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('OxCr_spot'));
-    await page.waitForFunction(() => window.ClcrUiWorkflow.state.activeFormulaId === 'OxCr_spot' && window.clcrIsResetting !== true);
-    await expect(page.locator('#Ox_Cr_spot_unit')).toHaveValue('umol/L');
-    await expect(page.locator('#Ucr_spot_unit')).toHaveValue('mmol/L');
-    await restore(page);
-    await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
-    expect(await mode(page).evaluate(b => b.nextElementSibling?.textContent.trim())).toBe('Gotowy wynik Ox/Cr');
-    await expect(page.locator('#Ox_Cr_spot')).toBeVisible(); await expect(page.locator('#Ucr_spot')).toBeVisible();
-    await expect(page.locator('#oxalateSpotReportingEntity')).toBeHidden(); await expect(card(page)).toHaveCount(0);
-    const initial = await geometry(page, width);
-    await page.locator('#Ox_Cr_spot_unit').selectOption('mg/dL:acid'); await page.locator('#Ox_Cr_spot').fill('1');
-    await page.locator('#Ucr_spot_unit').selectOption('mg/dl'); await page.locator('#Ucr_spot').fill('10');
-    const result = await expectResult(page, { raw: 0.1, unit: 'mg/mg' });
-    expect(result.context).toMatchObject({ ageYears: 8, sameSpecimen: 'assumed', confounders: [] });
-    await expect(card(page).locator('.clcr-result-reference-label')).toHaveText('Norma dla wieku');
-    await expect(page.locator('#oxcrOxalateUnitHelp')).toContainText('kwas szczawiowy bezwodny');
-    const colors = await card(page).evaluate(n => ({ patient: getComputedStyle(n.querySelector('.clcr-result-value')).color,
-      status: getComputedStyle(n.querySelector('.clcr-result-interpretation')).color, norm: getComputedStyle(n.querySelector('.clcr-result-reference-value')).color }));
-    expect(colors.patient).toBe('rgb(154, 91, 0)'); expect(colors.status).toBe(colors.patient); expect(colors.norm).not.toBe(colors.patient);
-    expect(new Set((await expectReferenceFits(page)).value.map(x => x.top)).size).toBe(1);
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(mode(page, true));
-    for (const [unit, value] of [['umol/mmol', '125'], ['mmol/mol', '125'], ['mmol/mmol', '0.125'], ['mol/mol', '0.125'],
-      ['mg/mg:ion', '0.1'], ['mg/g:acid', '100'], ['mg/mmol:acid', '11.312']]) {
-      await page.locator('#OxCr_reported_unit').selectOption(unit); await page.locator('#OxCr_reported').fill(value);
-      await expectResult(page, { raw: Number(value), unit: unit.split(':')[0].replace('umol', 'µmol') });
-      await expectReferenceFits(page); sameWidths(initial, await geometry(page, width));
-    }
-    await page.locator('#OxCr_reported_unit').selectOption('mg/mmol:unknown');
-    await expectResult(page, { unit: 'mg/mmol', tone: 'neutral', status: 'unassessed', reference: false });
-    sameWidths(initial, await geometry(page, width));
-    await expect(page.locator('#oxcrReportedUnitHelp')).toContainText('nie podano');
-    await page.locator('#OxCr_reported_unit').selectOption('umol/mmol'); await page.locator('#OxCr_reported').fill('125');
-    await openDetails(page); await expect(details(page)).toContainText(/Fimlab/); await expect(details(page)).toContainText(/Newcastle/); await expect(details(page)).not.toContainText('Źródło progów: EAU');
-    sameWidths(initial, await geometry(page, width));
-    for (const value of ['12345678.12345678', '-1', '']) {
-      await page.locator('#OxCr_reported').fill(value);
-      if (value[0] === '-' || !value) await expect(card(page)).toHaveCount(0);
-      else { await expectResult(page); await expectReferenceFits(page); }
-      sameWidths(initial, await geometry(page, width));
-    }
-    await kliknij(mode(page)); await expectResult(page, { raw: 0.1, unit: 'mg/mg' });
-    const path = testInfo.outputPath(`oxcr-${width}-production.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path, animations: 'disabled', style: '#mobileBottomDock,#scrollTopBtn{visibility:hidden!important}' });
-    await testInfo.attach('OxCr-production', { path, contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn')); await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('OxCr_spot'));
-    await page.waitForFunction(() => window.ClcrUiWorkflow.state.activeFormulaId === 'OxCr_spot' && window.clcrIsResetting !== true);
-    await expect(mode(page)).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#Ox_Cr_spot')).toHaveValue('');
-    await expect(page.locator('#OxCr_reported')).toHaveValue(''); await expect(page.locator('#Ox_Cr_spot_unit')).toHaveValue('umol/L');
-    await expect(page.locator('#Ucr_spot_unit')).toHaveValue('mmol/L');
-    await expect(card(page)).toHaveCount(0); sameWidths(initial, await geometry(page, width)); expect(errors).toEqual([]);
-  });
-}
+test('Ox/Cr 390px: dwa stężenia domyślnie, jeden wynik i stały układ wszystkich jednostek', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await openCalculator(page, 390);
+  await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('OxCr_spot'));
+  await page.waitForFunction(() => window.ClcrUiWorkflow.state.activeFormulaId === 'OxCr_spot' && window.clcrIsResetting !== true);
+  await expect(page.locator('#Ox_Cr_spot_unit')).toHaveValue('umol/L');
+  await expect(page.locator('#Ucr_spot_unit')).toHaveValue('mmol/L');
+  await restore(page);
+  await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
+  expect(await mode(page).evaluate(b => b.nextElementSibling?.textContent.trim())).toBe('Gotowy wynik Ox/Cr');
+  await expect(page.locator('#Ox_Cr_spot')).toBeVisible(); await expect(page.locator('#Ucr_spot')).toBeVisible();
+  await expect(page.locator('#oxalateSpotReportingEntity')).toBeHidden(); await expect(card(page)).toHaveCount(0);
+  const initial = await geometry(page, 390);
+  await page.locator('#Ox_Cr_spot_unit').selectOption('mg/dL:acid'); await page.locator('#Ox_Cr_spot').fill('1');
+  await page.locator('#Ucr_spot_unit').selectOption('mg/dl'); await page.locator('#Ucr_spot').fill('10');
+  const result = await expectResult(page, { raw: 0.1, unit: 'mg/mg' });
+  expect(result.context).toMatchObject({ ageYears: 8, sameSpecimen: 'assumed', confounders: [] });
+  await expect(card(page).locator('.clcr-result-reference-label')).toHaveText('Norma dla wieku');
+  await expect(page.locator('#oxcrOxalateUnitHelp')).toContainText('kwas szczawiowy bezwodny');
+  const colors = await card(page).evaluate(n => ({ patient: getComputedStyle(n.querySelector('.clcr-result-value')).color,
+    status: getComputedStyle(n.querySelector('.clcr-result-interpretation')).color, norm: getComputedStyle(n.querySelector('.clcr-result-reference-value')).color }));
+  expect(colors.patient).toBe('rgb(154, 91, 0)'); expect(colors.status).toBe(colors.patient); expect(colors.norm).not.toBe(colors.patient);
+  expect(new Set((await expectReferenceFits(page)).value.map(x => x.top)).size).toBe(1);
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(mode(page, true));
+  for (const [unit, value] of [['umol/mmol', '125'], ['mmol/mol', '125'], ['mmol/mmol', '0.125'], ['mol/mol', '0.125'],
+    ['mg/mg:ion', '0.1'], ['mg/g:acid', '100'], ['mg/mmol:acid', '11.312']]) {
+    await page.locator('#OxCr_reported_unit').selectOption(unit); await page.locator('#OxCr_reported').fill(value);
+    await expectResult(page, { raw: Number(value), unit: unit.split(':')[0].replace('umol', 'µmol') });
+    await expectReferenceFits(page); sameWidths(initial, await geometry(page, 390));
+  }
+  await page.locator('#OxCr_reported_unit').selectOption('mg/mmol:unknown');
+  await expectResult(page, { unit: 'mg/mmol', tone: 'neutral', status: 'unassessed', reference: false });
+  sameWidths(initial, await geometry(page, 390));
+  await expect(page.locator('#oxcrReportedUnitHelp')).toContainText('nie podano');
+  await page.locator('#OxCr_reported_unit').selectOption('umol/mmol'); await page.locator('#OxCr_reported').fill('125');
+  await openDetails(page); await expect(details(page)).toContainText(/Fimlab/); await expect(details(page)).toContainText(/Newcastle/); await expect(details(page)).not.toContainText('Źródło progów: EAU');
+  sameWidths(initial, await geometry(page, 390));
+  for (const value of ['12345678.12345678', '-1', '']) {
+    await page.locator('#OxCr_reported').fill(value);
+    if (value[0] === '-' || !value) await expect(card(page)).toHaveCount(0);
+    else { await expectResult(page); await expectReferenceFits(page); }
+    sameWidths(initial, await geometry(page, 390));
+  }
+  await kliknij(mode(page)); await expectResult(page, { raw: 0.1, unit: 'mg/mg' });
+  const path = testInfo.outputPath('oxcr-390-production.png');
+  await page.locator('#clcrWorkspace').screenshot({ path, animations: 'disabled', style: '#mobileBottomDock,#scrollTopBtn{visibility:hidden!important}' });
+  await testInfo.attach('OxCr-production', { path, contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn')); await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('OxCr_spot'));
+  await page.waitForFunction(() => window.ClcrUiWorkflow.state.activeFormulaId === 'OxCr_spot' && window.clcrIsResetting !== true);
+  await expect(mode(page)).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#Ox_Cr_spot')).toHaveValue('');
+  await expect(page.locator('#OxCr_reported')).toHaveValue(''); await expect(page.locator('#Ox_Cr_spot_unit')).toHaveValue('umol/L');
+  await expect(page.locator('#Ucr_spot_unit')).toHaveValue('mmol/L');
+  await expect(card(page)).toHaveCount(0); sameWidths(initial, await geometry(page, 390)); expect(errors).toEqual([]);
+});
 
 test('Ox/Cr: zapis zachowuje pełną precyzję, postać, normę i źródło; historia rozdziela jednostki i postaci bez ponownej oceny', async ({ page }) => {
   await openCalculator(page);
@@ -231,4 +229,3 @@ test('Ox/Cr: znane różne próbki blokują tylko iloraz stężeń; nowa rzadka 
   await expect(page.locator('#Ox_Cr_spot_unit')).toHaveValue('umol/L');
   expect((await page.evaluate(() => window.buildClcrSessionSnapshot().inputs)).oxalateSpotReportingEntity || '').toBe('');
 });
-

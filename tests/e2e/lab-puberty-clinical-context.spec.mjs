@@ -221,7 +221,3 @@ test('older CNS symptoms and regression survive current form changes, pinning an
   await expectVisibleParagraph(recorded.locator('.vilda-lab-clinical'), /regresj/i);
   await expectWithinRanges(recorded);
 });
-
-test.describe('320 px clinical notices', () => {
-  test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-});

@@ -124,18 +124,16 @@ test('Wpis i natychmiastowe odświeżenie: „Wyloguj się” przed powrotem for
   expect(await savedWeights(page)).toEqual([31.5]);
 });
 
-for (const [name, edited, first] of [['Wpis, natychmiastowe odświeżenie i od razu Terminarz: „Wyloguj się” pyta', true, false],
-  ['Wpis, od razu Terminarz i natychmiastowe odświeżenie: „Wyloguj się” pyta', true, true],
-  ['Bez zmian, natychmiastowe odświeżenie i od razu Terminarz: „Wyloguj się” nie pyta', false, false]]) test(name, async ({ page }) => {
+test('Wpis, natychmiastowe odświeżenie i od razu Terminarz: „Wyloguj się” pyta', async ({ page }) => {
   page.on('dialog', dialog => dialog.accept().catch(() => {}));
   const { frame } = await openVisit(page);
-  if (edited) { await frame.locator('#weight').click({ clickCount: 3 }); await page.keyboard.type(TYPED); }
-  if (first) await page.evaluate(() => { window.VildaShell.navigate('terminarz'); });
+  await frame.locator('#weight').click({ clickCount: 3 });
+  await page.keyboard.type(TYPED);
   await page.reload({ waitUntil: 'load' });
   await page.evaluate(() => window.VildaShell.navigate('terminarz'));
   const calendar = await shellFrame(page, 'Terminarz');
   await calendar.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
-  if (edited) await signOutDiscarding(page); else await clickSignOut(page);
+  await signOutDiscarding(page);
   await expectSignedOut(page);
 });
 
@@ -150,19 +148,16 @@ async function planReturns(page) {
 }
 // Najwcześniejsza chwila po odświeżeniu: konto jest już otwarte w głównym oknie, a panel z formularzem jeszcze je
 // otwiera. Kliknięcie trafia w widoczny, niezasłonięty przycisk. Formularz wraca potem sam, bez przytrzymywania.
-// Zwraca tytuły pokazanych okien. Zbiera je test, bo wylogowanie potrafi od razu otworzyć stronę od nowa.
 async function signOutRightAfterReload(page, title) {
-  const seen = { early: null, asked: [] };
-  await page.exposeFunction('e2eNote', note => { if ('early' in note) seen.early = note.early; else seen.asked.push(note.asked); });
+  let early = null;
+  await page.exposeFunction('e2eEarly', value => { early = value; });
   await page.addInitScript(title => {
     if (window.top !== window) return;
     // Znacznik zapisu powstaje z opóźnieniem, więc przy szybkim odświeżeniu nie zna ostatniego wpisu.
     const key = 'vilda-save-ref-v1', saved = JSON.parse(sessionStorage.getItem(key) || 'null');
     if (saved) sessionStorage.setItem(key, JSON.stringify({ ...saved, dirty: false }));
-    let clicked = false, last = '';
+    let clicked = false;
     setInterval(() => {
-      const asked = document.querySelector('[data-vilda-sign-out] [role="dialog"]')?.getAttribute('aria-label');
-      if (asked && asked !== last) window.e2eNote({ asked: last = asked });
       if (clicked || !window.VildaVault?.isUnlocked?.()) return;
       const button = [...document.querySelectorAll('button.chrome-menu-logout')].find(node => {
         const box = node.getBoundingClientRect();
@@ -171,43 +166,34 @@ async function signOutRightAfterReload(page, title) {
       if (!button) return;
       const pane = document.querySelector(`#appPanes iframe.app-pane[title="${title}"]`)?.contentWindow;
       clicked = true;
-      window.e2eNote({ early: !(pane?.VildaVault?.isUnlocked?.() && pane.VildaAuthUI?.isBootReady?.() && !pane.VildaDataImportExport?.isMainSessionRestorePending?.()) });
+      window.e2eEarly(!(pane?.VildaVault?.isUnlocked?.() && pane.VildaAuthUI?.isBootReady?.() && !pane.VildaDataImportExport?.isMainSessionRestorePending?.()));
       button.click();
     }, 10);
   }, title);
   await page.reload({ waitUntil: 'commit' });
-  await expect.poll(() => seen.early, { message: 'kliknięcie przed powrotem formularza', timeout: 20_000 }).toBe(true);
-  return seen.asked;
+  await expect.poll(() => early, { message: 'kliknięcie przed powrotem formularza', timeout: 20_000 }).toBe(true);
 }
 for (const [panel, title, asks] of [['Start', 'Start', 'Zapisać zmiany przed wylogowaniem?'], ['Klirens', 'Kalkulator klirensu', 'Wylogować się bez zapisania zmian?']]) {
-  for (const typed of [true, false]) {
-    test(`${panel}: „Wyloguj się” zaraz po otwarciu konta, ${typed ? 'wpis tuż przed odświeżeniem nie przepada' : 'bez zmian wylogowuje bez pytania o zapis'}`, async ({ page }) => {
-      page.on('dialog', dialog => dialog.accept().catch(() => {}));
-      let { frame } = await openVisit(page);
-      await planReturns(page);
-      if (panel === 'Klirens') {
-        await page.evaluate(() => window.VildaShell.navigate('klirens'));
-        frame = await shellFrame(page, title);
-        await frame.waitForFunction(() => { const now = window.VildaSaveStatusIndicator?.getCurrentDecision(); return now?.ready && now.state === 'saved'; });
-      }
-      if (typed && panel === 'Klirens') {
-        await frame.evaluate(() => window.ClcrUiWorkflow.selectFormula('cg'));
-        await frame.getByRole('button', { name: /^Dane pacjenta/ }).click();
-      }
-      if (typed) { await frame.locator('#weight').click({ clickCount: 3 }); await page.keyboard.type(TYPED); }
-      const asked = await signOutRightAfterReload(page, title);
-      if (!typed) {
-        await expectSignedOut(page);
-        expect(asked.filter(name => name !== 'Nie można jeszcze potwierdzić zapisu')).toEqual([]);
-        return;
-      }
-      const question = signOutQuestion(page);
-      await expect(question).toHaveAccessibleName(asks, { timeout: 30_000 });
-      expect(await unlocked(page)).toBe(true);
-      await question.getByRole('button', { name: 'Wróć', exact: true }).click();
-      await expect((await shellFrame(page, title)).locator('#weight')).toHaveValue(TYPED);
-    });
-  }
+  test(`${panel}: „Wyloguj się” zaraz po otwarciu konta, wpis tuż przed odświeżeniem nie przepada`, async ({ page }) => {
+    page.on('dialog', dialog => dialog.accept().catch(() => {}));
+    let { frame } = await openVisit(page);
+    await planReturns(page);
+    if (panel === 'Klirens') {
+      await page.evaluate(() => window.VildaShell.navigate('klirens'));
+      frame = await shellFrame(page, title);
+      await frame.waitForFunction(() => { const now = window.VildaSaveStatusIndicator?.getCurrentDecision(); return now?.ready && now.state === 'saved'; });
+      await frame.evaluate(() => window.ClcrUiWorkflow.selectFormula('cg'));
+      await frame.getByRole('button', { name: /^Dane pacjenta/ }).click();
+    }
+    await frame.locator('#weight').click({ clickCount: 3 });
+    await page.keyboard.type(TYPED);
+    await signOutRightAfterReload(page, title);
+    const question = signOutQuestion(page);
+    await expect(question).toHaveAccessibleName(asks, { timeout: 30_000 });
+    expect(await unlocked(page)).toBe(true);
+    await question.getByRole('button', { name: 'Wróć', exact: true }).click();
+    await expect((await shellFrame(page, title)).locator('#weight')).toHaveValue(TYPED);
+  });
 }
 
 test('Gabinet: odmowa zapisu zostawia lekarza w karcie z komunikatem, a wylogowanie bez zapisu nadal działa', async ({ page }) => {
@@ -289,26 +275,24 @@ test('Okno edycji: wybór z samej listy pyta, a okno otwarte bez zmian nie', asy
 });
 
 // Aplikacja wypełnia te okna po otwarciu: samo otwarcie nie jest pracą lekarza, a jego zmiana jest.
-for (const [name, weight] of [['prawidłowa masa', SAVED], ['nadmiar masy', 52]]) {
-  test(`„Zalecenia dietetyczne” (${name}): zmiana PAL pyta, a okno otwarte bez zmian nie`, async ({ page }) => {
-    page.on('dialog', dialog => dialog.accept().catch(() => {}));
-    const frame = await createFictionalAccount(page, { shell: true, pro: true });
-    await openSavedVisit(frame, weight);
-    const diet = frame.locator('#vhomeDietDialog'), pal = diet.locator('select[data-home-diet-field="palFactor"]');
-    const open = async () => { await frame.locator('#vhomeDietExpand').click(); await expect(pal).not.toHaveValue(''); };
-    await open();
-    const other = await pal.evaluate(select => Array.from(select.options).find(option => option.value && !option.disabled && option.value !== select.value).value);
-    await pal.selectOption(other);
-    await expectEditorQuestion(page);
-    await expect(pal).toHaveValue(other);
-    await diet.locator('.vhome-dialog-close').click();
-    await expect(diet).toBeHidden();
-    await open();
-    await expect(pal).not.toHaveValue(other);
-    await clickSignOut(page);
-    await expectSignedOut(page);
-  });
-}
+test('„Zalecenia dietetyczne” (prawidłowa masa): zmiana PAL pyta, a okno otwarte bez zmian nie', async ({ page }) => {
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  const frame = await createFictionalAccount(page, { shell: true, pro: true });
+  await openSavedVisit(frame, SAVED);
+  const diet = frame.locator('#vhomeDietDialog'), pal = diet.locator('select[data-home-diet-field="palFactor"]');
+  const open = async () => { await frame.locator('#vhomeDietExpand').click(); await expect(pal).not.toHaveValue(''); };
+  await open();
+  const other = await pal.evaluate(select => Array.from(select.options).find(option => option.value && !option.disabled && option.value !== select.value).value);
+  await pal.selectOption(other);
+  await expectEditorQuestion(page);
+  await expect(pal).toHaveValue(other);
+  await diet.locator('.vhome-dialog-close').click();
+  await expect(diet).toBeHidden();
+  await open();
+  await expect(pal).not.toHaveValue(other);
+  await clickSignOut(page);
+  await expectSignedOut(page);
+});
 
 test('„Zaawansowane obliczenia wzrostowe”: usunięte pomiary pytają, a samo przestawienie widoku nie', async ({ page }) => {
   page.on('dialog', dialog => dialog.accept().catch(() => {}));

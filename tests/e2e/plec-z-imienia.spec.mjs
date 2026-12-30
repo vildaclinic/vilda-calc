@@ -165,5 +165,4 @@ test.describe('Płeć nowego pacjenta z imienia i nazwiska', () => {
     expect(await page.evaluate(() => window.VildaPlecZImienia.stan())).toBe('automat');
     await expect(notka(page)).toHaveText('Płeć ustawiona na podstawie imienia „Anna” — sprawdź.');
   });
-
 });

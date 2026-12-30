@@ -71,5 +71,3 @@ test('nie podstawia domyślnie płci do wzorów zależnych od płci', async ({ p
   await expect(page.locator('#clcrInfo')).toContainText('2021 CKD');
   await expect(page.locator('#clcrInfo')).toContainText('CKiD U25');
 });
-
-

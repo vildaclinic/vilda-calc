@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 // P-DIETA rata G1a (decyzje właściciela 2026-09-26): te same zdania w jednym rejestrze bezosobowym, bez odsyłania do lekarza
 // („wymaga to dalszej oceny, m.in. w kierunku przyczyn hormonalnych”), wariant B1 wg strategii efektywnej i powodu stabilizacji,
 // karta planu i „Droga do normy” przy B1, nagłówek raportu bez „Dodatkowo … Dodatkowo”, nota PAL bez „dopóki lekarz…”.
-// PRAWDZIWA strona (index i docpro), wiersze historii dodawane przyciskiem karty zaawansowanej. Dane FIKCYJNE.
+// PRAWDZIWA strona, wiersze historii dodawane przyciskiem karty zaawansowanej. Dane FIKCYJNE.
 
 async function otworz(page, strona) {
   await page.addInitScript(() => localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })));
@@ -104,7 +104,6 @@ const ZD_ALARM_RED = `Tempo wzrastania jest poniżej normy: 2,0 cm/rok (norma �
 const ZD_DO_OCENY = 'Tempo wzrastania wymaga oceny: 3,0 cm/rok (norma ≥ 4 cm/rok). W tym wieku zależy ono od etapu dojrzewania, dlatego wzrost dziecka jest mierzony na kolejnych wizytach kontrolnych. Jeśli tempo pozostanie poniżej 4 cm/rok, wymaga to dalszej oceny, m.in. w kierunku przyczyn hormonalnych.';
 const ZD_A_OSOBNE = 'Na każdej wizycie kontrolnej mierzone są masa ciała i wzrost dziecka; tempo wzrastania ocenia się na podstawie pomiarów wykonanych w odstępie co najmniej 6 miesięcy.';
 const ZD_A_KONTROLA = 'Na kontroli mierzony jest także wzrost — zbyt szybkie odchudzanie może spowolnić wzrastanie, dlatego tempo jest ograniczone i sprawdzane na każdej wizycie.';
-// rata G1a: plan PDF cytuje zdanie generatora (bez „mierzymy”/„dobrze”)
 const NAG_UTRZ = 'ZAPOTRZEBOWANIE ENERGETYCZNE (UTRZYMANIE MASY CIAŁA)';
 const NAG_RED = 'KALORYCZNOŚĆ DIETY I TEMPO REDUKCJI MASY CIAŁA';
 
@@ -112,7 +111,6 @@ const NAG_RED = 'KALORYCZNOŚĆ DIETY I TEMPO REDUKCJI MASY CIAŁA';
 const M3 = { sex: 'F', age: 13, w: 75, h: 155, tanner: 1, historia: [{ age: 12, h: 153, w: 72 }] };
 
 test.describe('P-DIETA rata G1 — tempo wzrastania w planie diety dziecka', () => {
-
   test('G1-2 (B2): ten sam chłopiec, 3 cm/rok — tempo „do oceny”: zdanie i żółta ramka, plan bez zmian', async ({ page }) => {
     test.setTimeout(120_000);
     await otworz(page);
@@ -172,7 +170,6 @@ test.describe('P-DIETA rata G1 — tempo wzrastania w planie diety dziecka', () 
     expect(r.pdf.pomiarWzrostu).toBe('');
     expect(r.karta.rows).toContain('Plan: dieta umiarkowana: ≤ 1800 kcal/d');
   });
-
 });
 
 test.describe('P-DIETA rata G1a — zdania w głosie lekarza, wariant wg strategii efektywnej, karty planu i drogi', () => {

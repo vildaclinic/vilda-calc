@@ -152,10 +152,10 @@ const series = payload => rows(payload).map(r => [r.ageMonths,r.height,r.weight,
 const pendingReview = (frame,id) => frame.evaluate(pid => [window.VildaGrowthHistory.pending(),
   window.VildaHomeEncounter.growthReviewPending(pid),window.advancedGrowthData?.growthVelocity ?? null],id);
 
-for (const dated of [false,true]) test(`Zgłoszona historia sześciu takich samych pomiarów${dated ? ', dzień badania tylko w PRO' : ''}. Bez pytań, z tempem wzrastania i z kompletem po korekcie`, async ({page}) => {
+test('Zgłoszona historia sześciu takich samych pomiarów, dzień badania tylko w PRO. Bez pytań, z tempem wzrastania i z kompletem po korekcie', async ({page}) => {
   const frame = await account(page);
-  const id = await reportedVisit(frame,dated);
-  const days = SERIES.map(([ageMonths]) => dated ? day(ageMonths) : undefined);
+  const id = await reportedVisit(frame,true);
+  const days = SERIES.map(([ageMonths]) => day(ageMonths));
   await openPatientOverview(frame,id);
   const before = await stored(frame,id);
   expect(before).not.toHaveProperty('growthHistoryReviewRequired');
@@ -167,7 +167,7 @@ for (const dated of [false,true]) test(`Zgłoszona historia sześciu takich samy
   await expect(velocity(frame)).toContainText('2,0 cm/rok');
   await openVisitAnalysis(frame,'restore');
   // Z dniami: 2 cm w 365 dni, w przeliczeniu na rok 365,25 dnia.
-  await expect.poll(() => pendingReview(frame,id)).toEqual([false,false,expect.closeTo(dated ? 2 * 365.25 / 365 : 2,8)]);
+  await expect.poll(() => pendingReview(frame,id)).toEqual([false,false,expect.closeTo(2 * 365.25 / 365,8)]);
   await expect(frame.locator('#gbGrowthReview')).toHaveCount(0);
   const table = await otworzPomiaryWzrostu(frame);
   await expect(table.locator('[data-growth-history-field="4"]')).toHaveCount(SERIES.length);

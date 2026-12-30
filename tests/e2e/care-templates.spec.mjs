@@ -252,4 +252,3 @@ test('care templates discard unsaved RAM on F5 and ignore an old decoded result 
   await expect(secondLibrary.locator('.vct-template-row')).toHaveCount(0);
   await expect(secondLibrary.getByText('Fikcyjny zapisany szablon pierwszego konta', { exact: true })).toHaveCount(0);
 });
-

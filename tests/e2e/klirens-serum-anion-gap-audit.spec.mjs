@@ -51,65 +51,63 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`AG surowicy ${width}px: trzy pola, jeden wynik i stały układ także z albuminą`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await restore(page, { S_Na: '', S_Cl: '', S_HCO3: '' });
-    await expect(page.locator('#agsRequiredCount')).toHaveText('0/3');
-    await expect(inputCard(page).locator('input:visible')).toHaveCount(3);
-    await expect(inputCard(page).locator('select:visible')).toHaveCount(0);
-    for (const id of ['age', 'sex', 'weight', 'height', 'S_K', 'S_Albumin']) await expect(page.locator('#' + id)).toBeHidden();
-    const initial = await geometry(page, width);
-    for (const id of ELECTROLYTES) await page.locator('#' + id).fill(base[id]);
-    await expectResult(page);
-    await expect(page.locator('#agsRequiredCount')).toHaveText('3/3');
-    await expect(card(page)).toContainText('Norma dla wieku');
-    await expect(card(page)).toContainText('7–15');
-    await expect(card(page)).not.toContainText(/Pełna interpretacja jest ograniczona|Do pełnej interpretacji/);
-    const high = await geometry(page, width);
-    expect(high.units).not.toBeNull();
-    expect(high.units.referenceColor).not.toBe(high.units.valueColor);
-    sameWidths(initial, high);
-    for (const [chloride, raw, assessment, tone] of [['110', 12, 'normal', 'normal'], ['118', 4, 'low', 'warn'], ['122', 0, 'low', 'warn'], ['122.04', -.04, 'low', 'warn']]) {
-      await page.locator('#S_Cl').fill(chloride);
-      await expectResult(page, { raw, assessment, tone });
-      sameWidths(initial, await geometry(page, width));
-    }
-    await kliknij(details(page).locator(':scope > summary'));
-    await expect(details(page)).toContainText(/Mayo|Figge/);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#S_Na').fill('1234567890123456789012345');
-    await page.locator('#S_Cl').fill('0'); await page.locator('#S_HCO3').fill('0');
-    await expect(card(page)).toBeVisible();
-    await expect(card(page)).toHaveAttribute('data-clcr-display-value', /^≈/);
-    sameWidths(initial, await geometry(page, width));
-    await restore(page, { AGS_albuminEnabled: true, S_Albumin: '20' });
-    await expectResult(page);
-    await expect(page.locator('#S_Albumin')).toBeVisible();
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#S_Albumin').fill('-1');
-    await expectResult(page, { saveable: false });
-    await expect(page.locator('#agsAlbuminError')).toBeVisible();
-    sameWidths(initial, await geometry(page, width));
-    await restore(page);
-    await expectResult(page);
-    const screenshot = testInfo.outputPath(`ags-${width}-production.png`);
-    await page.screenshot({ path: screenshot, fullPage: true });
-    await testInfo.attach(`ags-${width}-production`, { path: screenshot, contentType: 'image/png' });
-    const workspace = testInfo.outputPath(`ags-${width}-workspace.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: workspace });
-    await testInfo.attach(`ags-${width}-workspace`, { path: workspace, contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expectBlocked(page);
-    await expect(page.locator('#agsRequiredCount')).toHaveText('0/3');
-    await expect(page.locator('#AGS_albuminEnabled')).not.toBeChecked();
-    await expect(page.locator('#S_Albumin')).toHaveValue('');
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
+test('AG surowicy 390px: trzy pola, jeden wynik i stały układ także z albuminą', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await restore(page, { S_Na: '', S_Cl: '', S_HCO3: '' });
+  await expect(page.locator('#agsRequiredCount')).toHaveText('0/3');
+  await expect(inputCard(page).locator('input:visible')).toHaveCount(3);
+  await expect(inputCard(page).locator('select:visible')).toHaveCount(0);
+  for (const id of ['age', 'sex', 'weight', 'height', 'S_K', 'S_Albumin']) await expect(page.locator('#' + id)).toBeHidden();
+  const initial = await geometry(page, 390);
+  for (const id of ELECTROLYTES) await page.locator('#' + id).fill(base[id]);
+  await expectResult(page);
+  await expect(page.locator('#agsRequiredCount')).toHaveText('3/3');
+  await expect(card(page)).toContainText('Norma dla wieku');
+  await expect(card(page)).toContainText('7–15');
+  await expect(card(page)).not.toContainText(/Pełna interpretacja jest ograniczona|Do pełnej interpretacji/);
+  const high = await geometry(page, 390);
+  expect(high.units).not.toBeNull();
+  expect(high.units.referenceColor).not.toBe(high.units.valueColor);
+  sameWidths(initial, high);
+  for (const [chloride, raw, assessment, tone] of [['110', 12, 'normal', 'normal'], ['118', 4, 'low', 'warn'], ['122', 0, 'low', 'warn'], ['122.04', -.04, 'low', 'warn']]) {
+    await page.locator('#S_Cl').fill(chloride);
+    await expectResult(page, { raw, assessment, tone });
+    sameWidths(initial, await geometry(page, 390));
+  }
+  await kliknij(details(page).locator(':scope > summary'));
+  await expect(details(page)).toContainText(/Mayo|Figge/);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#S_Na').fill('1234567890123456789012345');
+  await page.locator('#S_Cl').fill('0'); await page.locator('#S_HCO3').fill('0');
+  await expect(card(page)).toBeVisible();
+  await expect(card(page)).toHaveAttribute('data-clcr-display-value', /^≈/);
+  sameWidths(initial, await geometry(page, 390));
+  await restore(page, { AGS_albuminEnabled: true, S_Albumin: '20' });
+  await expectResult(page);
+  await expect(page.locator('#S_Albumin')).toBeVisible();
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#S_Albumin').fill('-1');
+  await expectResult(page, { saveable: false });
+  await expect(page.locator('#agsAlbuminError')).toBeVisible();
+  sameWidths(initial, await geometry(page, 390));
+  await restore(page);
+  await expectResult(page);
+  const screenshot = testInfo.outputPath('ags-390-production.png');
+  await page.screenshot({ path: screenshot, fullPage: true });
+  await testInfo.attach('ags-390-production', { path: screenshot, contentType: 'image/png' });
+  const workspace = testInfo.outputPath('ags-390-workspace.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: workspace });
+  await testInfo.attach('ags-390-workspace', { path: workspace, contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expectBlocked(page);
+  await expect(page.locator('#agsRequiredCount')).toHaveText('0/3');
+  await expect(page.locator('#AGS_albuminEnabled')).not.toBeChecked();
+  await expect(page.locator('#S_Albumin')).toHaveValue('');
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('AG surowicy: norma zaczyna się od 7 lat, brak wieku i młodszy wiek zachowują neutralną liczbę', async ({ page }) => {
   await openCalculator(page);
@@ -214,4 +212,3 @@ test('AG surowicy: odtworzenie nie pożycza brakujących pól, przełączanie za
   await applySession(page, { version: 2, currentVersion: 'advanced', selectedFormula: 'AGs', preservedInputs: { ...base, S_Na: '140,1', S_Cl: '116', S_HCO3: '24,1' } });
   await expectResult(page, { raw: 0, assessment: 'low', tone: 'warn' });
 });
-

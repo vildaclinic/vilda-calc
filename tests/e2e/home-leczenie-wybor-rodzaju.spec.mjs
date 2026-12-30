@@ -103,4 +103,3 @@ test('pacjent bez punktów GH: wybór GH pokazuje sekcję w stanie początkowym;
   await expect(add).toBeFocused();
   expect(await records(frame, id)).toEqual(before);
 });
-

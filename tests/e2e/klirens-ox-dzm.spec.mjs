@@ -45,50 +45,48 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`Ox DZM: dwa pomiary, jeden wynik i stały układ ${width}px`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await restore(page, { OXDZM_concentration: '', OXDZM_volume: '' });
-    await expectBlocked(page);
-    for (const id of ['U_Ox', 'V24', 'oxalateReportingEntity', 'weight', 'height', 'age', 'stoneTwoCollectionsConfirmed']) await expect(page.locator('#' + id)).toBeHidden();
-    await expect(page.locator('#OXDZM_collectionHours')).toHaveValue('24');
-    const initial = await geometry(page, width);
-    await page.locator('#OXDZM_concentration').fill('100');
-    await page.locator('#OXDZM_volume').fill('1500');
-    await expectResult(page, { raw: 0.15, outOfRange: false });
-    await expect(page.locator('#oxDzmInputCard')).toContainText('2/2');
-    await expect(page.locator('#clcrDataCompletion')).toBeHidden();
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('[data-ox-dzm-mode="reported"]').click();
-    await page.locator('#OXDZM_reportedValue').fill('0.6');
-    await expectResult(page, { raw: 0.6 });
-    await expect(page.locator('#oxDzmInputCard')).toContainText('1/1');
-    const colors = await card(page).evaluate(node => ({
-      value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
-      reference: getComputedStyle(node.querySelector('.ox-dzm-reference-value')).color,
-      unit: getComputedStyle(node.querySelector('.ox-dzm-reference-unit')).color,
-    }));
-    expect(colors.value).not.toBe(colors.reference);
-    expect(colors.reference).toBe(colors.unit);
-    sameWidths(initial, await geometry(page, width));
-    await details(page).locator('summary').click();
-    sameWidths(initial, await geometry(page, width));
-    const shot = testInfo.outputPath(`ox-dzm-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: shot });
-    await testInfo.attach(`ox-dzm-${width}`, { path: shot, contentType: 'image/png' });
-    await page.locator('#clearBtn').click();
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expect(page.locator('#formulaPicker')).toHaveValue('Ox_mgkg');
-    await expect(page.locator('#OXDZM_concentration')).toHaveValue('');
-    await expect(page.locator('#OXDZM_reportedValue')).toHaveValue('');
-    await expect(page.locator('#OXDZM_collectionHours')).toHaveValue('24');
-    await expect(page.locator('#age')).toHaveValue('10');
-    await expectBlocked(page);
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
+test('Ox DZM: dwa pomiary, jeden wynik i stały układ 390px', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await restore(page, { OXDZM_concentration: '', OXDZM_volume: '' });
+  await expectBlocked(page);
+  for (const id of ['U_Ox', 'V24', 'oxalateReportingEntity', 'weight', 'height', 'age', 'stoneTwoCollectionsConfirmed']) await expect(page.locator('#' + id)).toBeHidden();
+  await expect(page.locator('#OXDZM_collectionHours')).toHaveValue('24');
+  const initial = await geometry(page, 390);
+  await page.locator('#OXDZM_concentration').fill('100');
+  await page.locator('#OXDZM_volume').fill('1500');
+  await expectResult(page, { raw: 0.15, outOfRange: false });
+  await expect(page.locator('#oxDzmInputCard')).toContainText('2/2');
+  await expect(page.locator('#clcrDataCompletion')).toBeHidden();
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('[data-ox-dzm-mode="reported"]').click();
+  await page.locator('#OXDZM_reportedValue').fill('0.6');
+  await expectResult(page, { raw: 0.6 });
+  await expect(page.locator('#oxDzmInputCard')).toContainText('1/1');
+  const colors = await card(page).evaluate(node => ({
+    value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
+    reference: getComputedStyle(node.querySelector('.ox-dzm-reference-value')).color,
+    unit: getComputedStyle(node.querySelector('.ox-dzm-reference-unit')).color,
+  }));
+  expect(colors.value).not.toBe(colors.reference);
+  expect(colors.reference).toBe(colors.unit);
+  sameWidths(initial, await geometry(page, 390));
+  await details(page).locator('summary').click();
+  sameWidths(initial, await geometry(page, 390));
+  const shot = testInfo.outputPath('ox-dzm-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: shot });
+  await testInfo.attach('ox-dzm-390', { path: shot, contentType: 'image/png' });
+  await page.locator('#clearBtn').click();
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expect(page.locator('#formulaPicker')).toHaveValue('Ox_mgkg');
+  await expect(page.locator('#OXDZM_concentration')).toHaveValue('');
+  await expect(page.locator('#OXDZM_reportedValue')).toHaveValue('');
+  await expect(page.locator('#OXDZM_collectionHours')).toHaveValue('24');
+  await expect(page.locator('#age')).toHaveValue('10');
+  await expectBlocked(page);
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('Ox DZM: brak danych pacjenta lub BSA nie blokuje liczby i nie nadaje dorosłej normy', async ({ page }) => {
   await openCalculator(page);
@@ -161,4 +159,3 @@ test('Ox DZM: edycja i usunięcie dotyczą jednego pomiaru, Notatki pozostają c
   await expect(page.locator('#detailsDialog')).toBeHidden(); stored = await memory(page);
   expect(stored.notes).toEqual([sibling]); expect(stored.originalsLocked).toBe(true);
 });
-

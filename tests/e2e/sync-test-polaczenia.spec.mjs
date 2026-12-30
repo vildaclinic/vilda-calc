@@ -67,4 +67,3 @@ test('E1 sieć przepuszcza: werdykt „działa prawidłowo” i raport bez ID ko
   if (material && material.slotId) expect(raport).not.toContain(material.slotId);
   if (material && material.authToken) expect(raport).not.toContain(material.authToken);
 });
-

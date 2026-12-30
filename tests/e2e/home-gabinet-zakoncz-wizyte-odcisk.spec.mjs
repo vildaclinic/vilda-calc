@@ -60,4 +60,3 @@ test('archiwum wizyty: odcisk obliczeń zaawansowanego wzrastania nie jest zmian
   expect(result).toEqual({ fingerprint: 'string', start: true, afterFingerprint: true, newArchiveMatches: true,
     afterOtherField: false, restored: true });
 });
-

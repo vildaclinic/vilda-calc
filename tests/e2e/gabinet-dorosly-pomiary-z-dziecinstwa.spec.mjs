@@ -202,4 +202,3 @@ test('pierwszy zapis w DocPro i poprawka na Start zachowują pozostałe pomiary'
   expect(visits[0]).toEqual({ weight: 60, growth: corrected, intake: corrected.map(row => row.slice(0, 3)) });
   expect(visits[1].growth).toEqual(CHILDHOOD);
 });
-

@@ -345,4 +345,3 @@ test('pakiety z innego urządzenia konta pojawiają się bez przeładowania; ost
   await expect(page.locator('#labPkgSelect')).toHaveValue('thyroid');
   await expect(karta.locator('.lab-pkg-row-label')).toHaveText(['TSH', 'fT4', 'fT3']);
 });
-

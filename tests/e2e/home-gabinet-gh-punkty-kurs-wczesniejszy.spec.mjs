@@ -3,7 +3,6 @@
 // wcześniejszego kursu razem (te same reguły kursów co dziś), a Kontynuacje między nimi dopisuje się potem zwykłym „Dodaj
 // punkt wsteczny”. Po „Zakończ wizytę” i ponownym otwarciu wizyty ten sam stan. Wszystkie osoby i punkty leczenia są
 // fikcyjne; sejf efemeryczny.
-import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import {
   BLOCK,
@@ -253,10 +252,4 @@ test('5D 4: „Usuń punkt” na Zakończeniu — ten sam pasek bez „Połącz 
   expect(await working(frame)).toEqual(OBECNY);
   await expect.poll(() => savedPoints(frame, id, visitId), { timeout: 20_000 }).toEqual([['start', 131], ['continue', 137]]);
   expect(await notatki(frame, id)).toBe(0);
-});
-
-const { defaultBrowserType: _browser, ...iphone } = devices['iPhone 15 Pro'] || devices['iPhone 14 Pro'] || devices['iPhone 13'];
-test.describe('telefon', () => {
-  test.use({ ...iphone });
-
 });

@@ -1,5 +1,4 @@
 import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
@@ -14,8 +13,6 @@ import { expect, test } from '../support/test-czas.mjs';
 // W dokumencie samodzielnym klasa `nav-ui-temporarily-hidden` chowa na czas okna strzałkę
 // `#scrollTopBtn` (istniejąca reguła style.css, ta sama co przy modalu hasła w Ustawieniach).
 test.use({ serviceWorkers: 'block', viewport: { width: 900, height: 600 } });
-
-const previousCardTest = test.extend({baseURL:withPreviousHomeRelease});
 
 const DLUGA = Array.from({ length: 14 }, (_, k) => `Punkt ${k + 1}: skierowanie, wynik, omówić z rodzicami.`).join('\n');
 async function dodajPrzypomnienie(frame) {

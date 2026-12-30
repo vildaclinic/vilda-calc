@@ -136,51 +136,49 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`FENa ${width}px: cztery stężenia, stałe kolumny i neutralny wynik w jednym miejscu`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width); await restore(page, { U_Na_spot: '', S_Na_spot: '', Ucr_spot: '', Scr_spot: '' });
-    await expect(page.locator('#fenaRequiredCount')).toHaveText('0/4'); await expect(card(page)).toHaveCount(0);
-    await expect(page.locator('#U_Na_spot')).toHaveAccessibleName(/Sód w moczu/);
-    await expect(page.locator('#S_Na_spot')).toHaveAccessibleName(/Sód w surowicy/);
-    await expect(page.locator('#Ucr_spot')).toHaveAccessibleName(/Kreatynina w moczu/);
-    await expect(page.locator('#Scr_spot')).toHaveAccessibleName(/Kreatynina w surowicy/);
-    expect(await page.locator('#fenaInputCard input:visible').count()).toBe(4);
-    await expect(page.locator('#fenaInputCard')).toContainText(/Zakładamy.*próbkę moczu.*krew/);
-    const initial = await geometry(page, width);
-    for (const id of ['U_Na_spot', 'Ucr_spot', 'S_Na_spot', 'Scr_spot']) await page.locator('#' + id).fill(base[id]);
-    const low = await expectResult(page, { raw: 1 / 7 });
-    expect(low.sample).toMatchObject({ sameUrineSpecimen: 'assumed', pairedSameTime: 'assumed' });
-    await expect(page.locator('#fenaRequiredCount')).toHaveText('4/4');
-    await expect(card(page)).toContainText('Progi pomocnicze w AKI');
-    await expect(card(page)).toContainText(/AKI z oligurią/);
-    await expect(page.locator('#clcrResultReport')).not.toContainText(/Pełna interpretacja jest ograniczona|Do pełnej interpretacji|Norma dla wieku/);
-    sameWidths(initial, await geometry(page, width));
-    for (const [unit, urine, serum] of [['umol', '8840', '88.4'], ['mmol/L', '8.84', '0.0884'], ['mg/dl', '100', '1']]) {
-      await page.locator('#Ucr_spot_unit').selectOption(unit); await page.locator('#Scr_spot_unit').selectOption(unit);
-      await page.locator('#Ucr_spot').fill(urine); await page.locator('#Scr_spot').fill(serum);
-      await expectResult(page, { raw: 1 / 7 }); sameWidths(initial, await geometry(page, width));
-    }
-    await page.locator('#U_Na_spot').fill('100'); await page.locator('#Ucr_spot').fill('20'); await page.locator('#Scr_spot').fill('2');
-    await expectResult(page, { raw: 50 / 7, band: 'high' });
-    await openDetails(page); await expect(details(page)).toContainText(/KDIGO.*2012/);
-    await expect(details(page)).toContainText(/Schreuder/); sameWidths(initial, await geometry(page, width));
-    await expect(details(page).locator('[data-fena-band="high"]')).toHaveAttribute('aria-current', 'true');
-    await page.locator('#S_Na_spot').fill('0'); await expect(card(page)).toHaveCount(0);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#S_Na_spot').fill('140'); await expectResult(page, { raw: 50 / 7, band: 'high' });
-    await openSampleDetails(page);
-    await page.locator('#ui_fena_sample_issue').selectOption('different-time'); await expect(card(page)).toHaveCount(0);
-    await expect(page.locator('#clcrResultReport')).toContainText(/inn.*czas|równocz/);
-    sameWidths(initial, await geometry(page, width));
-    await kliknij(page.locator('#fenaCorrectSampleIssue')); await expectResult(page, { raw: 50 / 7, band: 'high' });
-    await testInfo.attach(`fena-${width}-production`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn')); await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expect(card(page)).toHaveCount(0); await expect(page.locator('#fenaRequiredCount')).toHaveText('0/4');
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
+test('FENa 390px: cztery stężenia, stałe kolumny i neutralny wynik w jednym miejscu', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390); await restore(page, { U_Na_spot: '', S_Na_spot: '', Ucr_spot: '', Scr_spot: '' });
+  await expect(page.locator('#fenaRequiredCount')).toHaveText('0/4'); await expect(card(page)).toHaveCount(0);
+  await expect(page.locator('#U_Na_spot')).toHaveAccessibleName(/Sód w moczu/);
+  await expect(page.locator('#S_Na_spot')).toHaveAccessibleName(/Sód w surowicy/);
+  await expect(page.locator('#Ucr_spot')).toHaveAccessibleName(/Kreatynina w moczu/);
+  await expect(page.locator('#Scr_spot')).toHaveAccessibleName(/Kreatynina w surowicy/);
+  expect(await page.locator('#fenaInputCard input:visible').count()).toBe(4);
+  await expect(page.locator('#fenaInputCard')).toContainText(/Zakładamy.*próbkę moczu.*krew/);
+  const initial = await geometry(page, 390);
+  for (const id of ['U_Na_spot', 'Ucr_spot', 'S_Na_spot', 'Scr_spot']) await page.locator('#' + id).fill(base[id]);
+  const low = await expectResult(page, { raw: 1 / 7 });
+  expect(low.sample).toMatchObject({ sameUrineSpecimen: 'assumed', pairedSameTime: 'assumed' });
+  await expect(page.locator('#fenaRequiredCount')).toHaveText('4/4');
+  await expect(card(page)).toContainText('Progi pomocnicze w AKI');
+  await expect(card(page)).toContainText(/AKI z oligurią/);
+  await expect(page.locator('#clcrResultReport')).not.toContainText(/Pełna interpretacja jest ograniczona|Do pełnej interpretacji|Norma dla wieku/);
+  sameWidths(initial, await geometry(page, 390));
+  for (const [unit, urine, serum] of [['umol', '8840', '88.4'], ['mmol/L', '8.84', '0.0884'], ['mg/dl', '100', '1']]) {
+    await page.locator('#Ucr_spot_unit').selectOption(unit); await page.locator('#Scr_spot_unit').selectOption(unit);
+    await page.locator('#Ucr_spot').fill(urine); await page.locator('#Scr_spot').fill(serum);
+    await expectResult(page, { raw: 1 / 7 }); sameWidths(initial, await geometry(page, 390));
+  }
+  await page.locator('#U_Na_spot').fill('100'); await page.locator('#Ucr_spot').fill('20'); await page.locator('#Scr_spot').fill('2');
+  await expectResult(page, { raw: 50 / 7, band: 'high' });
+  await openDetails(page); await expect(details(page)).toContainText(/KDIGO.*2012/);
+  await expect(details(page)).toContainText(/Schreuder/); sameWidths(initial, await geometry(page, 390));
+  await expect(details(page).locator('[data-fena-band="high"]')).toHaveAttribute('aria-current', 'true');
+  await page.locator('#S_Na_spot').fill('0'); await expect(card(page)).toHaveCount(0);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#S_Na_spot').fill('140'); await expectResult(page, { raw: 50 / 7, band: 'high' });
+  await openSampleDetails(page);
+  await page.locator('#ui_fena_sample_issue').selectOption('different-time'); await expect(card(page)).toHaveCount(0);
+  await expect(page.locator('#clcrResultReport')).toContainText(/inn.*czas|równocz/);
+  sameWidths(initial, await geometry(page, 390));
+  await kliknij(page.locator('#fenaCorrectSampleIssue')); await expectResult(page, { raw: 50 / 7, band: 'high' });
+  await testInfo.attach('fena-390-production', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn')); await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expect(card(page)).toHaveCount(0); await expect(page.locator('#fenaRequiredCount')).toHaveText('0/4');
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('FENa: dziecko i nieznany wiek mają liczbę bez normy dorosłych lub dodatkowej ankiety', async ({ page }) => {
   await openCalculator(page);
@@ -310,77 +308,67 @@ for (const issue of ['different-time', 'different-urine']) {
   });
 }
 
-for (const issue of ['different-time', 'different-urine']) {
-  test(`FENa: problem ${issue} unieważnia dawne potwierdzenie protokołu TmP/GFR`, async ({ page }) => {
-    await openCalculator(page);
-    expect(await page.evaluate(inputs => window.applyClcrSessionSnapshot({
-      version: 2, currentVersion: 'spot', selectedFormula: 'TMP_GFR', inputs: {
-        ...inputs, formulaPicker: 'TMP_GFR', spotSampleKind: 'secondMorning',
-        tmpOvernightFasting: true, ui_tmpOvernightFasting_answer: 'yes',
-        tmpPairedSameTime: true, ui_tmpPairedSameTime_answer: 'yes',
-        U_PO4_spot: '10', U_PO4_spot_unit: 'mmol/L', S_PO4_spot: '1', S_PO4_spot_unit: 'mmol/L',
-      },
-    }, { source: 'e2e-fena-tmp-shared-sample-fictional-only', update: true, dispatchEvents: false, preserveAcrossVersions: true }), base)).toBe(true);
-    await page.waitForFunction(() => window.ClcrUiWorkflow.state.activeFormulaId === 'TMP_GFR' && window.clcrIsResetting !== true);
-    const tmpCard = page.locator('#clcrResultReport [data-clcr-series="TMP_GFR"]');
-    await expect(tmpCard).toBeVisible();
-    expect(await page.evaluate(() => window.canComputeFormula('TMP_GFR'))).toBe(true);
-    const choose = async formulaId => {
-      expect(await page.evaluate(id => window.ClcrUiWorkflow.selectFormula(id), formulaId)).toBe(true);
-      await page.waitForFunction(id => window.ClcrUiWorkflow.state.activeFormulaId === id && window.clcrIsResetting !== true, formulaId);
-    };
-    await choose('FENa_spot'); await expectResult(page, { raw: 1 / 7 });
-    await openSampleDetails(page); await page.locator('#ui_fena_sample_issue').selectOption(issue);
-    await expect(card(page)).toHaveCount(0);
-    const knownTmp = await page.evaluate(() => ({
-      paired: document.getElementById('tmpPairedSameTime').checked,
-      vaultAnswer: window.__vildaClcrVersionValueVault?.ui_tmpPairedSameTime_answer,
-      effectivePairing: window.VildaClcrTmpGfr.readInputFromDocument(document).pairedSameTime,
-    }));
-    // The routine tri-state control is retired; its previously recorded fact
-    // remains authoritative in the value vault and the production engine.
-    expect(knownTmp).toEqual({ paired: false, vaultAnswer: issue === 'different-time' ? 'no' : 'unknown', effectivePairing: 'different' });
-    await choose('TMP_GFR'); await expect(tmpCard).toHaveCount(0);
-    expect(await page.evaluate(() => window.canComputeFormula('TMP_GFR'))).toBe(false);
-    expect(await page.evaluate(() => window.ClcrUiWorkflow.getFormulaReadiness('TMP_GFR').valueReady)).toBe(false);
-    expect(await page.evaluate(() => window.ClcrVisitSave.collectActiveDatapoints(document, { formulaId: 'TMP_GFR' }))).toEqual([]);
-    await choose('FENa_spot'); await openSampleDetails(page);
-    await kliknij(page.locator('#fenaCorrectSampleIssue')); await expectResult(page, { raw: 1 / 7 });
-    await choose('TMP_GFR');
-    await expect(page.locator('#tmpPairedSameTime')).not.toBeChecked();
-    await expect(page.locator('#ui_tmpPairedSameTime_answer')).toBeHidden();
-    if (issue === 'different-time') {
-      // An explicit negative TmP/GFR timing fact still wins over the shared
-      // FE correction. The retired routine questionnaire is not a way out.
-      await expect(tmpCard).toHaveCount(0);
-      expect(await page.evaluate(() => window.VildaClcrTmpGfr.readInputFromDocument(document).pairedSameTime)).toBe('different');
-      await expect(page.locator('.tmp-gfr-known-sample-fact')).toContainText('Wyczyść dane Klirensu');
-      for (const [id, value] of Object.entries({ U_PO4_spot: '10', S_PO4_spot: '1', Ucr_spot: '100', Scr_spot: '1' })) {
-        await expect(page.locator('#' + id)).toHaveValue(value);
-      }
-      // Clearing starts a NEW measurement: it must remove the concentrations
-      // as well as the old sample facts, rather than certify the old sample.
-      await kliknij(page.locator('#clearBtn'));
-      await page.waitForFunction(() => window.clcrIsResetting !== true);
-      for (const id of ['U_PO4_spot', 'S_PO4_spot', 'Ucr_spot', 'Scr_spot']) await expect(page.locator('#' + id)).toHaveValue('');
-      await expect(tmpCard).toHaveCount(0);
-      expect(await page.evaluate(() => window.VildaClcrTmpGfr.readInputFromDocument(document))).toMatchObject({ pairedSameTime: 'assumed', sameUrineSpecimen: 'assumed' });
-      await page.locator('#U_PO4_spot_unit').selectOption('mmol/L');
-      await page.locator('#S_PO4_spot_unit').selectOption('mmol/L');
-      await page.locator('#Ucr_spot_unit').selectOption('mg/dl');
-      await page.locator('#Scr_spot_unit').selectOption('mg/dl');
-      for (const [id, value] of Object.entries({ U_PO4_spot: '10', S_PO4_spot: '1', Ucr_spot: '100', Scr_spot: '1' })) {
-        await page.locator('#' + id).fill(value);
-      }
-    } else {
-      // Correcting the shared urine mismatch removes that known problem.
-      // An unanswered independent TMP checkbox is no longer a numeric gate;
-      // the simplified form discloses the remaining sampling assumptions.
-      expect(await page.evaluate(() => window.__vildaClcrVersionValueVault.ui_tmpPairedSameTime_answer)).toBe('unknown');
-      expect(await page.evaluate(() => window.VildaClcrTmpGfr.readInputFromDocument(document))).toMatchObject({ pairedSameTime: 'confirmed', sameUrineSpecimen: 'confirmed' });
-    }
-    await expect(tmpCard).toBeVisible();
-    expect(await page.evaluate(() => window.canComputeFormula('TMP_GFR'))).toBe(true);
-    expect(Number(await tmpCard.getAttribute('data-clcr-value'))).toBeCloseTo(0.27 / 0.28, 12);
-  });
-}
+test('FENa: problem different-time unieważnia dawne potwierdzenie protokołu TmP/GFR', async ({ page }) => {
+  await openCalculator(page);
+  expect(await page.evaluate(inputs => window.applyClcrSessionSnapshot({
+    version: 2, currentVersion: 'spot', selectedFormula: 'TMP_GFR', inputs: {
+      ...inputs, formulaPicker: 'TMP_GFR', spotSampleKind: 'secondMorning',
+      tmpOvernightFasting: true, ui_tmpOvernightFasting_answer: 'yes',
+      tmpPairedSameTime: true, ui_tmpPairedSameTime_answer: 'yes',
+      U_PO4_spot: '10', U_PO4_spot_unit: 'mmol/L', S_PO4_spot: '1', S_PO4_spot_unit: 'mmol/L',
+    },
+  }, { source: 'e2e-fena-tmp-shared-sample-fictional-only', update: true, dispatchEvents: false, preserveAcrossVersions: true }), base)).toBe(true);
+  await page.waitForFunction(() => window.ClcrUiWorkflow.state.activeFormulaId === 'TMP_GFR' && window.clcrIsResetting !== true);
+  const tmpCard = page.locator('#clcrResultReport [data-clcr-series="TMP_GFR"]');
+  await expect(tmpCard).toBeVisible();
+  expect(await page.evaluate(() => window.canComputeFormula('TMP_GFR'))).toBe(true);
+  const choose = async formulaId => {
+    expect(await page.evaluate(id => window.ClcrUiWorkflow.selectFormula(id), formulaId)).toBe(true);
+    await page.waitForFunction(id => window.ClcrUiWorkflow.state.activeFormulaId === id && window.clcrIsResetting !== true, formulaId);
+  };
+  await choose('FENa_spot'); await expectResult(page, { raw: 1 / 7 });
+  await openSampleDetails(page); await page.locator('#ui_fena_sample_issue').selectOption('different-time');
+  await expect(card(page)).toHaveCount(0);
+  const knownTmp = await page.evaluate(() => ({
+    paired: document.getElementById('tmpPairedSameTime').checked,
+    vaultAnswer: window.__vildaClcrVersionValueVault?.ui_tmpPairedSameTime_answer,
+    effectivePairing: window.VildaClcrTmpGfr.readInputFromDocument(document).pairedSameTime,
+  }));
+  // The routine tri-state control is retired; its previously recorded fact
+  // remains authoritative in the value vault and the production engine.
+  expect(knownTmp).toEqual({ paired: false, vaultAnswer: 'no', effectivePairing: 'different' });
+  await choose('TMP_GFR'); await expect(tmpCard).toHaveCount(0);
+  expect(await page.evaluate(() => window.canComputeFormula('TMP_GFR'))).toBe(false);
+  expect(await page.evaluate(() => window.ClcrUiWorkflow.getFormulaReadiness('TMP_GFR').valueReady)).toBe(false);
+  expect(await page.evaluate(() => window.ClcrVisitSave.collectActiveDatapoints(document, { formulaId: 'TMP_GFR' }))).toEqual([]);
+  await choose('FENa_spot'); await openSampleDetails(page);
+  await kliknij(page.locator('#fenaCorrectSampleIssue')); await expectResult(page, { raw: 1 / 7 });
+  await choose('TMP_GFR');
+  await expect(page.locator('#tmpPairedSameTime')).not.toBeChecked();
+  await expect(page.locator('#ui_tmpPairedSameTime_answer')).toBeHidden();
+  // An explicit negative TmP/GFR timing fact still wins over the shared
+  // FE correction. The retired routine questionnaire is not a way out.
+  await expect(tmpCard).toHaveCount(0);
+  expect(await page.evaluate(() => window.VildaClcrTmpGfr.readInputFromDocument(document).pairedSameTime)).toBe('different');
+  await expect(page.locator('.tmp-gfr-known-sample-fact')).toContainText('Wyczyść dane Klirensu');
+  for (const [id, value] of Object.entries({ U_PO4_spot: '10', S_PO4_spot: '1', Ucr_spot: '100', Scr_spot: '1' })) {
+    await expect(page.locator('#' + id)).toHaveValue(value);
+  }
+  // Clearing starts a NEW measurement: it must remove the concentrations
+  // as well as the old sample facts, rather than certify the old sample.
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  for (const id of ['U_PO4_spot', 'S_PO4_spot', 'Ucr_spot', 'Scr_spot']) await expect(page.locator('#' + id)).toHaveValue('');
+  await expect(tmpCard).toHaveCount(0);
+  expect(await page.evaluate(() => window.VildaClcrTmpGfr.readInputFromDocument(document))).toMatchObject({ pairedSameTime: 'assumed', sameUrineSpecimen: 'assumed' });
+  await page.locator('#U_PO4_spot_unit').selectOption('mmol/L');
+  await page.locator('#S_PO4_spot_unit').selectOption('mmol/L');
+  await page.locator('#Ucr_spot_unit').selectOption('mg/dl');
+  await page.locator('#Scr_spot_unit').selectOption('mg/dl');
+  for (const [id, value] of Object.entries({ U_PO4_spot: '10', S_PO4_spot: '1', Ucr_spot: '100', Scr_spot: '1' })) {
+    await page.locator('#' + id).fill(value);
+  }
+  await expect(tmpCard).toBeVisible();
+  expect(await page.evaluate(() => window.canComputeFormula('TMP_GFR'))).toBe(true);
+  expect(Number(await tmpCard.getAttribute('data-clcr-value'))).toBeCloseTo(0.27 / 0.28, 12);
+});

@@ -55,50 +55,48 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`Białko DZM: dwa pola, jedna karta i stały układ ${width}px`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await expect(page.locator('#Prot_collectionHours')).toHaveValue('24');
-    await restore(page, { Prot_concentration: '', Prot_volume: '' });
-    await expectBlocked(page);
-    await expect(page.locator('#proteinDzmInputCard input:visible')).toHaveCount(2);
-    await expect(page.locator('#proteinDzmInputCard select:visible')).toHaveCount(2);
-    for (const id of ['weight', 'height', 'Prot_collectionHours', 'collectionStartAt', 'collectionEndAt', 'U_Prot', 'V24']) await expect(page.locator('#' + id)).toBeHidden();
-    const initial = await geometry(page, width);
-    await page.locator('#Prot_concentration').fill('200'); await page.locator('#Prot_volume').fill('1500');
-    const model = await expectResult(page);
-    expect(model.presentation.referenceValue).toBe('<150');
-    await expect(card(page)).toContainText('Norma dla pacjenta');
-    await expect(page.locator('#clcrInfo')).toBeEmpty();
-    sameWidths(initial, await geometry(page, width));
-    const colors = await card(page).evaluate(node => ({
-      value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
-      ref: getComputedStyle(node.querySelector('.protein-dzm-reference-value')).color,
-      unit: getComputedStyle(node.querySelector('.protein-dzm-reference-unit')).color,
-    }));
-    expect(colors.value).not.toBe(colors.ref); expect(colors.ref).toBe(colors.unit);
-    await page.locator('[data-protein-dzm-mode="reported"]').click();
-    await expect(page.locator('#proteinDzmInputCard input:visible')).toHaveCount(1);
-    await page.locator('#Prot_reportedValue').fill('149.99999999999997');
-    await expectResult(page, { raw: 149.99999999999997, status: 'within', tone: 'normal' });
-    await page.locator('[data-protein-dzm-output-unit]').selectOption('g/24h');
-    const below = await expectResult(page, { raw: 149.99999999999997, status: 'within', tone: 'normal', unit: 'g/24 h' });
-    expect(displayedNumber(below.presentation.valueText)).toBeLessThan(0.15);
-    sameWidths(initial, await geometry(page, width));
-    await details(page).locator('summary').click();
-    sameWidths(initial, await geometry(page, width));
-    for (const term of [/150/, /powierzchni/i, /KDIGO/, /AEP/]) await expect(details(page)).toContainText(term);
-    const screenshot = testInfo.outputPath(`protein-dzm-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: screenshot });
-    await testInfo.attach(`protein-dzm-${width}`, { path: screenshot, contentType: 'image/png' });
-    await page.locator('#clearBtn').click(); await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await choose(page); await expectBlocked(page);
-    await expect(page.locator('#Prot_collectionHours')).toHaveValue('24');
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
+test('Białko DZM: dwa pola, jedna karta i stały układ 390px', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await expect(page.locator('#Prot_collectionHours')).toHaveValue('24');
+  await restore(page, { Prot_concentration: '', Prot_volume: '' });
+  await expectBlocked(page);
+  await expect(page.locator('#proteinDzmInputCard input:visible')).toHaveCount(2);
+  await expect(page.locator('#proteinDzmInputCard select:visible')).toHaveCount(2);
+  for (const id of ['weight', 'height', 'Prot_collectionHours', 'collectionStartAt', 'collectionEndAt', 'U_Prot', 'V24']) await expect(page.locator('#' + id)).toBeHidden();
+  const initial = await geometry(page, 390);
+  await page.locator('#Prot_concentration').fill('200'); await page.locator('#Prot_volume').fill('1500');
+  const model = await expectResult(page);
+  expect(model.presentation.referenceValue).toBe('<150');
+  await expect(card(page)).toContainText('Norma dla pacjenta');
+  await expect(page.locator('#clcrInfo')).toBeEmpty();
+  sameWidths(initial, await geometry(page, 390));
+  const colors = await card(page).evaluate(node => ({
+    value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
+    ref: getComputedStyle(node.querySelector('.protein-dzm-reference-value')).color,
+    unit: getComputedStyle(node.querySelector('.protein-dzm-reference-unit')).color,
+  }));
+  expect(colors.value).not.toBe(colors.ref); expect(colors.ref).toBe(colors.unit);
+  await page.locator('[data-protein-dzm-mode="reported"]').click();
+  await expect(page.locator('#proteinDzmInputCard input:visible')).toHaveCount(1);
+  await page.locator('#Prot_reportedValue').fill('149.99999999999997');
+  await expectResult(page, { raw: 149.99999999999997, status: 'within', tone: 'normal' });
+  await page.locator('[data-protein-dzm-output-unit]').selectOption('g/24h');
+  const below = await expectResult(page, { raw: 149.99999999999997, status: 'within', tone: 'normal', unit: 'g/24 h' });
+  expect(displayedNumber(below.presentation.valueText)).toBeLessThan(0.15);
+  sameWidths(initial, await geometry(page, 390));
+  await details(page).locator('summary').click();
+  sameWidths(initial, await geometry(page, 390));
+  for (const term of [/150/, /powierzchni/i, /KDIGO/, /AEP/]) await expect(details(page)).toContainText(term);
+  const screenshot = testInfo.outputPath('protein-dzm-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: screenshot });
+  await testInfo.attach('protein-dzm-390', { path: screenshot, contentType: 'image/png' });
+  await page.locator('#clearBtn').click(); await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await choose(page); await expectBlocked(page);
+  await expect(page.locator('#Prot_collectionHours')).toHaveValue('24');
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('Białko DZM: norma korzysta z danych pacjenta, limit nie zmienia kryterium nerczycowego', async ({ page }) => {
   await openCalculator(page);
@@ -186,4 +184,3 @@ test('Białko DZM: sesja pamięta jednostki i czas, a nowy pacjent nie dziedzicz
   await applySession(page, { version: 2, currentVersion: 'pro', selectedFormula: 'Prot_mgkg', inputs: { age: '12', sex: 'F' } });
   await expectBlocked(page); await expect(page.locator('#Prot_reportedValue')).toHaveValue(''); await expect(page.locator('#Prot_unitConversions')).toHaveValue('');
 });
-

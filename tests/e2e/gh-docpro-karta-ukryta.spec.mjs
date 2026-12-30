@@ -25,7 +25,6 @@ const PUNKT = {
 };
 const W11 = ['11', '123.9', '35'];
 const W12 = ['12', '131.3', '40.3'];
-// Odtworzenie stanu DocPro biegnie w przebiegach do 1,5 s po starcie strony (+350 ms na zapis).
 
 const wiersze = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#advMeasurements .measure-row'))
   .map((r) => ({
@@ -187,12 +186,4 @@ test('B: wiersz ręczny dodany na Start zachowuje swoje wartości po wizycie w D
   expect(naStartPo).toContainEqual({ y: '12', h: '131.3', w: '40.3', gh: '' });
   expect(naStartPo.filter((r) => r.h === '139.9')).toEqual([{ y: '13', h: '139.9', w: '45', gh: PUNKT.id }]);
   punktBezZmian(await punkty(page));
-});
-
-// 5a (E5 3–4): GH w DocPro tylko do odczytu — „Usuń” w monitorze nic nie zmienia. D sprawdza usuwanie punktu w monitorze
-// DocPro, a E zmienia nim listę punktów, więc oba działają w trybie edycji DocPro (droga cofnięcia 5a do etapu 5b,
-// tests/support/gh-docpro-tryb.mjs). A–C nie zmieniają punktów w DocPro i zostają w trybie produkcyjnym.
-test.describe('usuwanie punktu w monitorze DocPro (tryb edycji)', () => {
-  test.use({ ghDocProTrybEdycji: true });
-
 });

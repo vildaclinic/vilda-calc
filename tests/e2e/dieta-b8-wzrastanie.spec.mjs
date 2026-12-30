@@ -67,5 +67,4 @@ test.describe('P-DIETA-B8 — czas do normy przy stabilizacji: S1 (masa stała) 
     expect(r.tekst).not.toContain('przy wzroście ok.');
     expect(r.tekst).toContain('Czas policzono dla przeciętnego przebiegu dojrzewania');
   });
-
 });

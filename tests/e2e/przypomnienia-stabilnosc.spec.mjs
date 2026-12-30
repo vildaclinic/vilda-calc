@@ -1,4 +1,3 @@
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault } from '../support/centile-live-fixture.mjs';
 
@@ -6,8 +5,6 @@ test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(120_000);
 const CARD = '#remindersInline';
 const TITLE = 'Fikcyjna kontrola przypomnień';
-
-const previousCardTest = test.extend({ baseURL: withPreviousHomeRelease });
 
 async function open(page, { inline = false } = {}) {
   await page.addInitScript(() => {

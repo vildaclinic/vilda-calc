@@ -26,7 +26,6 @@ async function wpisz(page, { sex, age, months = 0, weight, height }) {
 }
 
 test.describe('P-DIETA-AUDYT2 rata 2 — teksty zgodne z tym, co liczy silnik', () => {
-
   test('R2-1: historia masy z szybkim spadkiem — karta planu pokazuje ostrzeżenie i alarm, plan bez obniżki × 0,85', async ({ page }) => {
     test.setTimeout(120_000);
     await otworz(page);
@@ -45,5 +44,4 @@ test.describe('P-DIETA-AUDYT2 rata 2 — teksty zgodne z tym, co liczy silnik', 
     expect(r.tzs).toEqual({ kgMies: 2.97, limitKgMies: 2, dni: 42 });
     expect(r.alarm).toBe('⚠ Ubytek masy ok. 3,0 kg/mies. — szybciej niż górna granica planu (2 kg/mies.). Oceń przyczynę zbyt szybkiego ubytku; nie pogłębiaj deficytu.');
   });
-
 });

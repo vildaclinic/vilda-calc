@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // P-DIETA rata Z (decyzje właściciela 2026-09-23): u DOROSŁEGO w redukcji i przy celu własnym kaloryczność diety
 // to górna granica dnia (w dół do 50 kcal, nie poniżej podłogi K 1200 / M 1600), a plan ma kontrolę za 6 tygodni
 // (sama dieta, próg = połowa spodziewanego ubytku, obniżka 100–200 kcal) — w planie PDF, karcie „Droga do normy BMI”
-// i zaleceniach; „≤” także w karcie planu i „Raporcie po wizycie”. PRAWDZIWA strona (index i docpro), dane FIKCYJNE.
+// i zaleceniach; „≤” także w karcie planu i „Raporcie po wizycie”. PRAWDZIWA strona, dane FIKCYJNE.
 
 async function otworz(page, strona) {
   await page.goto(`/${strona || 'index.html'}`, { waitUntil: 'load' });
@@ -77,5 +77,4 @@ test.describe('P-DIETA rata Z — górna granica dnia i kontrola planu u dorosł
     expect(r.kcalInfo).toContain('1450');
     expect(r.raport && r.raport.value).toBe('≤ 1450 kcal/d');
   });
-
 });

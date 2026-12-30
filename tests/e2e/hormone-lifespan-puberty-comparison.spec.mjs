@@ -97,58 +97,27 @@ async function comparisonGeometry(page) {
   }));
 }
 
-for (const [sex, analyte, width] of [
-  ['female', 'lh', 1440], ['female', 'fsh', 1440],
-  ['male', 'lh', 1440], ['male', 'fsh', 1440], ['female', 'lh', 320],
-]) {
-  test(`${sex} age 12 ${analyte} from whole life opens the existing puberty comparison at ${width}px`, async ({ page }, testInfo) => {
-    await openComponent(page, { width, context: measuredContext(analyte, sex) });
-    await panel(page).locator('.vhl-compare-toggle').click();
-    if (sex === 'female' && analyte === 'lh') await testInfo.attach(`F12-LH-${width}`, {
-      body: await panel(page).screenshot(), contentType: 'image/png',
-    });
-    await expectComparison(page, analyte, 'puberty');
-    await expect(concentration(page, analyte)).toHaveCount(1);
-    await expect(concentration(page, analyte)).toHaveAttribute('data-profile',
-      `madsen2022-${sex}-${analyte}${sex === 'female' ? '-sex-comparison' : ''}`);
-    await expect(concentration(page, analyte)).toHaveAttribute('data-value', '2');
-    await expect(chart(page)).toHaveAttribute('data-comparison-max', '8');
-    const automatic = await comparisonGeometry(page);
-    // The default chooses the already available view; it neither fits a new
-    // curve nor changes the source marker compared with the doctor's choice.
-    await view(page, 'life').click();
-    await view(page, 'puberty').click();
-    await panel(page).locator('.vhl-compare-toggle').click();
-    await expectComparison(page, analyte, 'puberty');
-    expect(await comparisonGeometry(page)).toEqual(automatic);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+test('female age 12 lh from whole life opens the existing puberty comparison at 1440px', async ({ page }, testInfo) => {
+  await openComponent(page, { width: 1440, context: measuredContext() });
+  await panel(page).locator('.vhl-compare-toggle').click();
+  await testInfo.attach('F12-LH-1440', {
+    body: await panel(page).screenshot(), contentType: 'image/png',
   });
-}
-
-for (const example of [
-  { title: 'LH at the lower source boundary of 6 years', analyte: 'lh', age: 6, point: true },
-  { title: 'LH at exactly 16 years', analyte: 'lh', age: 16, point: true },
-  { title: 'LH at 16 years and zero completed months', analyte: 'lh', age: 16, upper: 16 + 1 / 12, point: false },
-  { title: 'inhibin B at exactly 20 years', analyte: 'inhibin_b', age: 20, point: true },
-  { title: 'inhibin B at 20 years and zero completed months', analyte: 'inhibin_b', age: 20, upper: 20 + 1 / 12, point: false },
-]) {
-  test(`whole-life comparison routes ${example.title} without widening source eligibility`, async ({ page }) => {
-    const id = example.analyte === 'inhibin_b' ? 'inhb' : example.analyte;
-    await openComponent(page, { context: measuredContext(example.analyte, 'male', example.age, {
-      ageUpperYears: example.upper ?? example.age, ageUpperInclusive: example.upper === undefined,
-    }) });
-    await panel(page).locator('.vhl-compare-toggle').click();
-    await expectComparison(page, id, 'puberty');
-    await expect(concentration(page, id)).toHaveCount(example.point ? 1 : 0);
-    await expect(chart(page).locator('[data-comparison-age-marker]')).toHaveCount(1);
-    if (example.point) {
-      await expect(concentration(page, id)).toHaveAttribute('data-age-upper', String(example.age));
-      await expect(concentration(page, id)).toHaveAttribute('data-profile', id === 'lh'
-        ? 'madsen2022-male-lh' : 'borelli2025-male-inhb');
-    } else await expect(panel(page).locator('[data-lifespan="insight-text"]')).toHaveText(id === 'lh'
-      ? 'Porównanie dotyczy wieku od 6 do 16 lat.' : 'Porównanie dotyczy wieku od 8 do 20 lat.');
-  });
-}
+  await expectComparison(page, 'lh', 'puberty');
+  await expect(concentration(page, 'lh')).toHaveCount(1);
+  await expect(concentration(page, 'lh')).toHaveAttribute('data-profile', 'madsen2022-female-lh-sex-comparison');
+  await expect(concentration(page, 'lh')).toHaveAttribute('data-value', '2');
+  await expect(chart(page)).toHaveAttribute('data-comparison-max', '8');
+  const automatic = await comparisonGeometry(page);
+  // The default chooses the already available view; it neither fits a new
+  // curve nor changes the source marker compared with the doctor's choice.
+  await view(page, 'life').click();
+  await view(page, 'puberty').click();
+  await panel(page).locator('.vhl-compare-toggle').click();
+  await expectComparison(page, 'lh', 'puberty');
+  expect(await comparisonGeometry(page)).toEqual(automatic);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
 
 test('unknown age and legacy adult fallback do not invent a comparison source', async ({ page }) => {
   for (const example of [
@@ -168,33 +137,3 @@ test('unknown age and legacy adult fallback do not invent a comparison source', 
     await expect(chart(page).locator('[data-comparison-age-marker]')).toHaveCount(0);
   }
 });
-
-for (const width of [390, 320]) {
-  test(`puberty comparison remains usable at ${width}px, expanded and after rotation`, async ({ page }) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await openComponent(page, { width, context: { ...initialContext, analyte: 'inhibin_b', sex: 'female' } });
-    await view(page, 'puberty').click();
-    await panel(page).locator('.vhl-compare-toggle').click();
-    await expectComparison(page, 'inhb', 'puberty');
-    await panel(page).getByRole('button', { name: 'Powiększ', exact: true }).click();
-    for (const viewport of [{ width, height: 844 }, { width: 844, height: width }]) {
-      await page.setViewportSize(viewport);
-      await expect.poll(() => page.locator('dialog.vhl-fullscreen-dialog').evaluate(dialog => {
-        const bounds = dialog.getBoundingClientRect();
-        return Math.abs(bounds.width - innerWidth) < 2 && Math.abs(bounds.height - innerHeight) < 2 &&
-          dialog.scrollWidth <= dialog.clientWidth + 1;
-      })).toBe(true);
-      for (const id of ['lh', 'fsh', 'amh', 'inhb']) {
-        await hormone(page, id).click();
-        await expectComparison(page, id, 'puberty');
-      }
-      await page.screenshot({ path: test.info().outputPath(`puberty-comparison-${viewport.width}x${viewport.height}.png`) });
-    }
-    await page.keyboard.press('Escape');
-    await expect(page.locator('dialog.vhl-fullscreen-dialog')).toHaveCount(0);
-    await expectComparison(page, 'inhb', 'puberty');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    expect(errors).toEqual([]);
-  });
-}

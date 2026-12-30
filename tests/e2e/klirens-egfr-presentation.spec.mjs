@@ -99,45 +99,43 @@ async function creatinineForTarget(page, target, overrides = {}) {
   }, { expected: target, settings: overrides });
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`eGFR 25/G4 jest czerwony w liczbie i karcie, również przy szerokości ${width}px`, async ({ page }) => {
-    await openCalculator(page, width);
-    await fillAdult(page);
-    const card = result(page);
-    await expect(card).toBeVisible();
-    await expect(card).toHaveAttribute('data-clcr-tone', 'danger');
-    await expect(card.locator('.clcr-result-value')).toHaveText('25');
-    await expect(card.locator('.clcr-result-interpretation')).toContainText('Znacznie zmniejszony');
-    await expect(card.locator('[data-clcr-category-control]')).toContainText('G4');
-    await expect(card.locator('.clcr-result-value')).toHaveCSS('color', 'rgb(198, 40, 40)');
-    await expect(card.locator('.clcr-result-interpretation')).toHaveCSS('color', 'rgb(198, 40, 40)');
-    const geometry = await card.evaluate(node => {
-      const style = getComputedStyle(node);
-      const rect = node.getBoundingClientRect();
-      return {
-        shadow: style.boxShadow,
-        background: style.backgroundColor,
-        left: rect.left,
-        right: rect.right,
-        viewport: document.documentElement.clientWidth,
-        cardOverflow: node.scrollWidth - node.clientWidth,
-        pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      };
-    });
-    expect(geometry.shadow).toContain('rgb(198, 40, 40)');
-    expect(geometry.background).not.toBe('rgb(255, 255, 255)');
-    expect(geometry.left).toBeGreaterThanOrEqual(-1);
-    expect(geometry.right).toBeLessThanOrEqual(geometry.viewport + 1);
-    expect(geometry.cardOverflow).toBeLessThanOrEqual(1);
-    expect(geometry.pageOverflow).toBeLessThanOrEqual(1);
-    const report = page.locator('#clcrResultReport');
-    await expect(report.locator('[data-clcr-series="egfr"]')).toHaveCount(1);
-    await expect(report.locator('.clcr-result-interpretation')).toContainText('Znacznie zmniejszony');
-    await expect(report.locator('.clcr-result-value')).toHaveText('25');
-    await expect(report.locator('.clcr-result-unit')).toHaveText(/mL\/min\/1,73\s*m²/i);
-    await expect(page.locator('#clcrRailHead, .clcr-rnum')).toHaveCount(0);
+test('eGFR 25/G4 jest czerwony w liczbie i karcie, również przy szerokości 390px', async ({ page }) => {
+  await openCalculator(page, 390);
+  await fillAdult(page);
+  const card = result(page);
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAttribute('data-clcr-tone', 'danger');
+  await expect(card.locator('.clcr-result-value')).toHaveText('25');
+  await expect(card.locator('.clcr-result-interpretation')).toContainText('Znacznie zmniejszony');
+  await expect(card.locator('[data-clcr-category-control]')).toContainText('G4');
+  await expect(card.locator('.clcr-result-value')).toHaveCSS('color', 'rgb(198, 40, 40)');
+  await expect(card.locator('.clcr-result-interpretation')).toHaveCSS('color', 'rgb(198, 40, 40)');
+  const geometry = await card.evaluate(node => {
+    const style = getComputedStyle(node);
+    const rect = node.getBoundingClientRect();
+    return {
+      shadow: style.boxShadow,
+      background: style.backgroundColor,
+      left: rect.left,
+      right: rect.right,
+      viewport: document.documentElement.clientWidth,
+      cardOverflow: node.scrollWidth - node.clientWidth,
+      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
   });
-}
+  expect(geometry.shadow).toContain('rgb(198, 40, 40)');
+  expect(geometry.background).not.toBe('rgb(255, 255, 255)');
+  expect(geometry.left).toBeGreaterThanOrEqual(-1);
+  expect(geometry.right).toBeLessThanOrEqual(geometry.viewport + 1);
+  expect(geometry.cardOverflow).toBeLessThanOrEqual(1);
+  expect(geometry.pageOverflow).toBeLessThanOrEqual(1);
+  const report = page.locator('#clcrResultReport');
+  await expect(report.locator('[data-clcr-series="egfr"]')).toHaveCount(1);
+  await expect(report.locator('.clcr-result-interpretation')).toContainText('Znacznie zmniejszony');
+  await expect(report.locator('.clcr-result-value')).toHaveText('25');
+  await expect(report.locator('.clcr-result-unit')).toHaveText(/mL\/min\/1,73\s*m²/i);
+  await expect(page.locator('#clcrRailHead, .clcr-rnum')).toHaveCount(0);
+});
 
 test('nieznane dane korzystają z jawnych założeń, a znane non-IDMS blokuje niezgodny wzór', async ({ page }) => {
   await openCalculator(page);

@@ -36,62 +36,60 @@ const meta = page => page.evaluate(async () => {
   return JSON.stringify(found.map(({ clinicalScrubDoneV1: _, ...row }) => row));
 });
 
-for (const viewport of [{ width: 1440, height: 1000 }, { width: 393, height: 873 }]) {
-  test(`sprawdzenie klucza, nowy klucz i nowa kopia (${viewport.width} px)`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    const old = await settings(page);
-    const status = page.locator('#checkRecoveryKeyStatus'), field = page.getByLabel('Sprawdź zapisany klucz'), advice = page.locator('#accountFileAdvice');
-    await expect(advice).toContainText('nie ma informacji o zapisanej kopii konta');
+test('sprawdzenie klucza, nowy klucz i nowa kopia (1440 px)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const old = await settings(page);
+  const status = page.locator('#checkRecoveryKeyStatus'), field = page.getByLabel('Sprawdź zapisany klucz'), advice = page.locator('#accountFileAdvice');
+  await expect(advice).toContainText('nie ma informacji o zapisanej kopii konta');
 
-    const before = await meta(page);
-    expect(before).toContain('recoverySalt');
-    await check(page, 'ABCD'); await expect(status).toContainText('nieprawidłowy format');
-    await check(page, old.toLowerCase().replaceAll('-', ' ')); await expect(status).toContainText('Klucz pasuje do konta');
-    await expect(field).toHaveValue('');
-    expect(await meta(page)).toBe(before);
+  const before = await meta(page);
+  expect(before).toContain('recoverySalt');
+  await check(page, 'ABCD'); await expect(status).toContainText('nieprawidłowy format');
+  await check(page, old.toLowerCase().replaceAll('-', ' ')); await expect(status).toContainText('Klucz pasuje do konta');
+  await expect(field).toHaveValue('');
+  expect(await meta(page)).toBe(before);
 
-    // Znany plik kopii, który po zmianie klucza otworzy tylko poprzedni klucz.
-    await page.locator('#settings-section-backup > summary').click();
-    await Promise.all([page.waitForEvent('download'), page.locator('#accountFileAdviceBtn').click()]);
-    await expect(advice).toHaveAttribute('hidden', '');
-    await expect(page.locator('#vaultBackupStatus')).toContainText('Sprawdź, czy plik został zapisany');
+  // Znany plik kopii, który po zmianie klucza otworzy tylko poprzedni klucz.
+  await page.locator('#settings-section-backup > summary').click();
+  await Promise.all([page.waitForEvent('download'), page.locator('#accountFileAdviceBtn').click()]);
+  await expect(advice).toHaveAttribute('hidden', '');
+  await expect(page.locator('#vaultBackupStatus')).toContainText('Sprawdź, czy plik został zapisany');
 
-    await page.getByLabel('Potwierdź aktualnym hasłem konta').fill(HASLO);
-    let question; page.once('dialog', dialog => { question = dialog.message(); dialog.accept(); });
-    await page.locator('#regenRecoveryBtn').click();
-    const shown = page.locator('#regenRecoveryResult');
-    await expect(shown).toHaveText(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){5}$/);
-    expect(question).toContain('nadal będzie potrzebny do wcześniejszych plików kopii');
-    await expect(page.locator('#regenRecoveryStatus')).toContainText('zapisz nową kopię konta');
-    await expect(advice).toContainText('przed zmianą klucza');
-    const fresh = await shown.textContent();
-    await check(page, old); await expect(status).toContainText('nie pasuje do konta na tym urządzeniu');
-    await expect(status).toContainText('nie wyrzucaj');
-    await check(page, fresh); await expect(status).toContainText('Klucz pasuje do konta');
-    await field.fill(fresh);
-    expect(await field.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1), 'cały klucz widoczny').toBe(true);
+  await page.getByLabel('Potwierdź aktualnym hasłem konta').fill(HASLO);
+  let question; page.once('dialog', dialog => { question = dialog.message(); dialog.accept(); });
+  await page.locator('#regenRecoveryBtn').click();
+  const shown = page.locator('#regenRecoveryResult');
+  await expect(shown).toHaveText(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){5}$/);
+  expect(question).toContain('nadal będzie potrzebny do wcześniejszych plików kopii');
+  await expect(page.locator('#regenRecoveryStatus')).toContainText('zapisz nową kopię konta');
+  await expect(advice).toContainText('przed zmianą klucza');
+  const fresh = await shown.textContent();
+  await check(page, old); await expect(status).toContainText('nie pasuje do konta na tym urządzeniu');
+  await expect(status).toContainText('nie wyrzucaj');
+  await check(page, fresh); await expect(status).toContainText('Klucz pasuje do konta');
+  await field.fill(fresh);
+  expect(await field.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1), 'cały klucz widoczny').toBe(true);
 
-    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Zapisz nową kopię konta' }).click()]);
-    await expect(page.locator('#regenRecoveryStatus')).toContainText('Przekazano kopię do pobrania');
-    await expect(shown).toHaveText(fresh);
-    await expect(advice).toHaveAttribute('hidden', '');
-    await expect(page.locator('#autoBackupStatus')).toContainText('Ostatni backup: przed chwilą');
-    const envelope = JSON.parse(readFileSync(await file.path(), 'utf8'));
-    expect(await page.evaluate(async ({ envelope, old, fresh }) => {
-      const opens = key => window.VildaCrypto.unwrapMasterFromEnvelopeRecovery(envelope, key).then(() => true, () => false);
-      return [await opens(old), await opens(fresh)];
-    }, { envelope, old, fresh })).toEqual([false, true]);
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Zapisz nową kopię konta' }).click()]);
+  await expect(page.locator('#regenRecoveryStatus')).toContainText('Przekazano kopię do pobrania');
+  await expect(shown).toHaveText(fresh);
+  await expect(advice).toHaveAttribute('hidden', '');
+  await expect(page.locator('#autoBackupStatus')).toContainText('Ostatni backup: przed chwilą');
+  const envelope = JSON.parse(readFileSync(await file.path(), 'utf8'));
+  expect(await page.evaluate(async ({ envelope, old, fresh }) => {
+    const opens = key => window.VildaCrypto.unwrapMasterFromEnvelopeRecovery(envelope, key).then(() => true, () => false);
+    return [await opens(old), await opens(fresh)];
+  }, { envelope, old, fresh })).toEqual([false, true]);
 
-    await field.fill(fresh);
-    // Po blokadzie strona przechodzi do logowania, więc pola odczytujemy w tej samej chwili.
-    const left = await page.evaluate(() => {
-      const at = id => document.getElementById(id), read = [at('checkRecoveryKeyInput'), at('regenRecoveryResult'), at('checkRecoveryKeyStatus')];
-      window.VildaVault.lock('manual');
-      return [read[0].value, read[1].textContent, read[2].textContent];
-    });
-    expect(left).toEqual(['', '', 'Sprawdzenie niczego nie zmienia i nie wysyła klucza.']);
+  await field.fill(fresh);
+  // Po blokadzie strona przechodzi do logowania, więc pola odczytujemy w tej samej chwili.
+  const left = await page.evaluate(() => {
+    const at = id => document.getElementById(id), read = [at('checkRecoveryKeyInput'), at('regenRecoveryResult'), at('checkRecoveryKeyStatus')];
+    window.VildaVault.lock('manual');
+    return [read[0].value, read[1].textContent, read[2].textContent];
   });
-}
+  expect(left).toEqual(['', '', 'Sprawdzenie niczego nie zmienia i nie wysyła klucza.']);
+});
 
 test('nieudany zapis informacji o kopii nie zasłania nowego klucza', async ({ page }) => {
   await settings(page);

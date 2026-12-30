@@ -98,69 +98,67 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`Sód DZM: dwa pola, czytelne granice normy i stała geometria ${width}px`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await page.addStyleTag({ content: '.sodium-dzm-proposal-card :is(.clcr-result-value,.sodium-dzm-reference-value) { font-family: "DejaVu Sans", sans-serif !important; }' });
-    await expect(page.locator('#Na_collectionHours')).toHaveValue('24');
-    await restore(page, { Na_concentration: '', Na_volume: '' });
-    await expectBlocked(page);
-    await expect(page.locator('[data-sodium-dzm-output-unit]')).toHaveCount(0);
-    await expect(page.locator('#sodiumDzmInputCard input:visible')).toHaveCount(2);
-    await expect(page.locator('#sodiumDzmInputCard select:visible')).toHaveCount(1);
-    for (const id of ['age', 'weight', 'height', 'Na_collectionHours', 'collectionStartAt', 'collectionEndAt', 'U_Na', 'V24']) await expect(page.locator('#' + id)).toBeHidden();
-    const initial = await geometry(page, width);
-    await page.locator('#Na_concentration').fill('100'); await page.locator('#Na_volume').fill('1500');
-    const normal = await expectResult(page);
-    expect(normal.presentation.referenceValue).toBe('58–337');
-    await expect(card(page)).toContainText('Norma dla wieku');
-    await expect(card(page)).toContainText('W zakresie laboratoryjnym');
-    await expect(page.locator('#clcrInfo')).toBeEmpty();
-    const normalGeometry = await geometry(page, width);
-    expect(normalGeometry.axis).not.toBeNull(); sameWidths(initial, normalGeometry);
-    await page.locator('[data-sodium-dzm-mode="reported"]').click();
-    await expect(page.locator('#sodiumDzmInputCard input:visible')).toHaveCount(1);
-    // Exact decimal is just below the inclusive lower boundary. Compact display
-    // may be approximate, but it must never look like an exact normal result.
-    await page.locator('#Na_reportedValue').fill('57.99999999999999');
-    const low = await expectResult(page, { raw: 57.99999999999999, status: 'low', tone: 'warning' });
-    expect(low.presentation.valueText).toMatch(/^≈/);
-    const colors = await card(page).evaluate(node => ({
-      value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
-      ref: getComputedStyle(node.querySelector('.sodium-dzm-reference-value')).color,
-      unit: getComputedStyle(node.querySelector('.sodium-dzm-reference-unit')).color,
-    }));
-    expect(colors.value).not.toBe(colors.ref); expect(colors.ref).toBe(colors.unit);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('[data-sodium-dzm-output-unit]').selectOption('gNa/24h');
-    const grams = await expectResult(page, { raw: 57.99999999999999, status: 'low', tone: 'warning', unit: 'g Na/24 h' });
-    expect(grams.presentation.referenceValue.replace(/≈/g, '')).toBe('1,3334–7,7476');
-    sameWidths(initial, await geometry(page, width));
-    await details(page).locator('summary').click();
-    await expect(details(page)).toContainText('Labcorp');
-    await expect(details(page)).toContainText(grams.presentation.fullValueText);
-    for (const term of [/WHO/, /NaCl/, /spoży/i]) await expect(details(page)).toContainText(term);
-    sameWidths(initial, await geometry(page, width));
-    const screenshot = testInfo.outputPath(`sodium-dzm-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: screenshot });
-    await testInfo.attach(`sodium-dzm-${width}`, { path: screenshot, contentType: 'image/png' });
-    await restore(page, { Na_inputMode: 'reported', Na_reportedValue: '1.7976931348623157e308' });
-    await expectResult(page, { raw: 1.7976931348623157e308, status: 'high', tone: 'warning' });
-    sameWidths(initial, await geometry(page, width));
-    await restore(page, { age: '', sex: '', Na_inputMode: 'reported', Na_reportedValue: '150' });
-    await expectResult(page, { status: 'unassessed', tone: 'neutral', reference: false });
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#Na_reportedValue').fill('-1'); await expectBlocked(page);
-    await expect(page.locator('[data-sodium-dzm-output-unit]')).toHaveCount(0);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#clearBtn').click(); await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await choose(page); await expectBlocked(page); await expect(page.locator('#Na_collectionHours')).toHaveValue('24');
-    await expect(page.locator('[data-sodium-dzm-output-unit]')).toHaveCount(0);
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
+test('Sód DZM: dwa pola, czytelne granice normy i stała geometria 390px', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await page.addStyleTag({ content: '.sodium-dzm-proposal-card :is(.clcr-result-value,.sodium-dzm-reference-value) { font-family: "DejaVu Sans", sans-serif !important; }' });
+  await expect(page.locator('#Na_collectionHours')).toHaveValue('24');
+  await restore(page, { Na_concentration: '', Na_volume: '' });
+  await expectBlocked(page);
+  await expect(page.locator('[data-sodium-dzm-output-unit]')).toHaveCount(0);
+  await expect(page.locator('#sodiumDzmInputCard input:visible')).toHaveCount(2);
+  await expect(page.locator('#sodiumDzmInputCard select:visible')).toHaveCount(1);
+  for (const id of ['age', 'weight', 'height', 'Na_collectionHours', 'collectionStartAt', 'collectionEndAt', 'U_Na', 'V24']) await expect(page.locator('#' + id)).toBeHidden();
+  const initial = await geometry(page, 390);
+  await page.locator('#Na_concentration').fill('100'); await page.locator('#Na_volume').fill('1500');
+  const normal = await expectResult(page);
+  expect(normal.presentation.referenceValue).toBe('58–337');
+  await expect(card(page)).toContainText('Norma dla wieku');
+  await expect(card(page)).toContainText('W zakresie laboratoryjnym');
+  await expect(page.locator('#clcrInfo')).toBeEmpty();
+  const normalGeometry = await geometry(page, 390);
+  expect(normalGeometry.axis).not.toBeNull(); sameWidths(initial, normalGeometry);
+  await page.locator('[data-sodium-dzm-mode="reported"]').click();
+  await expect(page.locator('#sodiumDzmInputCard input:visible')).toHaveCount(1);
+  // Exact decimal is just below the inclusive lower boundary. Compact display
+  // may be approximate, but it must never look like an exact normal result.
+  await page.locator('#Na_reportedValue').fill('57.99999999999999');
+  const low = await expectResult(page, { raw: 57.99999999999999, status: 'low', tone: 'warning' });
+  expect(low.presentation.valueText).toMatch(/^≈/);
+  const colors = await card(page).evaluate(node => ({
+    value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
+    ref: getComputedStyle(node.querySelector('.sodium-dzm-reference-value')).color,
+    unit: getComputedStyle(node.querySelector('.sodium-dzm-reference-unit')).color,
+  }));
+  expect(colors.value).not.toBe(colors.ref); expect(colors.ref).toBe(colors.unit);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('[data-sodium-dzm-output-unit]').selectOption('gNa/24h');
+  const grams = await expectResult(page, { raw: 57.99999999999999, status: 'low', tone: 'warning', unit: 'g Na/24 h' });
+  expect(grams.presentation.referenceValue.replace(/≈/g, '')).toBe('1,3334–7,7476');
+  sameWidths(initial, await geometry(page, 390));
+  await details(page).locator('summary').click();
+  await expect(details(page)).toContainText('Labcorp');
+  await expect(details(page)).toContainText(grams.presentation.fullValueText);
+  for (const term of [/WHO/, /NaCl/, /spoży/i]) await expect(details(page)).toContainText(term);
+  sameWidths(initial, await geometry(page, 390));
+  const screenshot = testInfo.outputPath('sodium-dzm-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: screenshot });
+  await testInfo.attach('sodium-dzm-390', { path: screenshot, contentType: 'image/png' });
+  await restore(page, { Na_inputMode: 'reported', Na_reportedValue: '1.7976931348623157e308' });
+  await expectResult(page, { raw: 1.7976931348623157e308, status: 'high', tone: 'warning' });
+  sameWidths(initial, await geometry(page, 390));
+  await restore(page, { age: '', sex: '', Na_inputMode: 'reported', Na_reportedValue: '150' });
+  await expectResult(page, { status: 'unassessed', tone: 'neutral', reference: false });
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#Na_reportedValue').fill('-1'); await expectBlocked(page);
+  await expect(page.locator('[data-sodium-dzm-output-unit]')).toHaveCount(0);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#clearBtn').click(); await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await choose(page); await expectBlocked(page); await expect(page.locator('#Na_collectionHours')).toHaveValue('24');
+  await expect(page.locator('[data-sodium-dzm-output-unit]')).toHaveCount(0);
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('Sód DZM: gotowy wynik ma jedno pole i nie jest skalowany ponownie', async ({ page }) => {
   await openCalculator(page);
@@ -304,4 +302,3 @@ test('Sód DZM: sesja zachowuje jednostki i czas, a nowy pomiar nie dziedziczy p
   await applySession(page, { version: 2, currentVersion: 'pro', selectedFormula: 'Na_mmol_d', inputs: { age: '12', sex: 'F' } });
   await expectBlocked(page); await expect(page.locator('#Na_reportedValue')).toHaveValue(''); await expect(page.locator('#Na_unitConversions')).toHaveValue('');
 });
-

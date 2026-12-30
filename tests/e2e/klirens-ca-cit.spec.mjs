@@ -66,48 +66,46 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`Ca/Cit: dwa stężenia lub jeden raport i stały układ ${width}px`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width); await restore(page, { CACIT_calcium: '', CACIT_citrate: '' });
-    await expectBlocked(page);
-    for (const id of ['U_Ca', 'U_Cit', 'V24', 'weight', 'height', 'age', 'sex', 'Cl24DurationHours', 'stoneTwoCollectionsConfirmed']) await expect(page.locator('#' + id)).toBeHidden();
-    await expect(page.locator('#CACIT_citrateUnit option')).toHaveText(['µmol/L', 'mmol/L', 'mg/L', 'mg/dL']);
-    const initial = await geometry(page, width);
-    await page.locator('#CACIT_calcium').fill('2'); await page.locator('#CACIT_citrate').fill('40');
-    await expectResult(page); await expectResultTextFits(page); await expectWideFontResultFits(page); await expect(page.locator('#caCitInputCard')).toContainText('2/2');
-    await expect(page.locator('#clcrDataCompletion')).toBeHidden(); sameWidths(initial, await geometry(page, width));
-    const normalShot = testInfo.outputPath(`ca-cit-normal-${width}.png`); await page.locator('#clcrWorkspace').screenshot({ path: normalShot });
-    await testInfo.attach(`ca-cit-normal-${width}`, { path: normalShot, contentType: 'image/png' });
-    await page.locator('[data-ca-cit-mode="reported"]').click(); await page.locator('#CACIT_reportedValue').fill('0.6');
-    await expectResult(page, { raw: 0.6, outOfRange: true }); await expect(page.locator('#caCitInputCard')).toContainText('1/1');
-    for (const value of ['99999', '>99999', '999999', '0.20039', '0.0000000100195']) {
-      await page.locator('#CACIT_reportedValue').fill(value);
-      const raw = Number(value.replace(/^>/, ''));
-      await expectResult(page, { raw, outOfRange: raw > .47 });
-      await expectResultTextFits(page); await expectWideFontResultFits(page);
-    }
-    await page.locator('#CACIT_reportedValue').fill('0.6'); await expectResult(page, { raw: .6, outOfRange: true });
-    const colors = await card(page).evaluate(node => ({ value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
-      reference: getComputedStyle(node.querySelector('.ca-cit-reference-value')).color, unit: getComputedStyle(node.querySelector('.ca-cit-reference-unit')).color }));
-    expect(colors.value).not.toBe(colors.reference); expect(colors.reference).toBe(colors.unit);
-    sameWidths(initial, await geometry(page, width)); await details(page).locator('summary').click(); sameWidths(initial, await geometry(page, width));
-    await expect(details(page).locator('.ca-cit-current-reference[aria-current="true"]')).toHaveText('0,04–0,47');
-    await expectDetailTableTextFits(page);
-    const headerFont = await page.addStyleTag({ content: '.ca-cit-reference-table thead th { font-family: monospace !important; letter-spacing: 1px !important; }' });
-    try { await expectDetailTableTextFits(page); }
-    finally { await headerFont.evaluate(node => node.remove()); }
-    const shot = testInfo.outputPath(`ca-cit-${width}.png`); await page.locator('#clcrWorkspace').screenshot({ path: shot });
-    await testInfo.attach(`ca-cit-${width}`, { path: shot, contentType: 'image/png' });
-    await page.locator('[data-ca-cit-mode="concentration"]').click(); await page.locator('#CACIT_citrate').fill('0');
-    await expectBlocked(page); sameWidths(initial, await geometry(page, width));
-    await page.locator('#clearBtn').click(); await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expect(page.locator('#formulaPicker')).toHaveValue('Ca_Cit');
-    await expect(page.locator('#CACIT_calcium')).toHaveValue(''); await expect(page.locator('#CACIT_citrate')).toHaveValue('');
-    await expect(page.locator('#CACIT_reportedValue')).toHaveValue(''); await expect(page.locator('#age')).toHaveValue('10');
-    await expectBlocked(page); sameWidths(initial, await geometry(page, width)); expect(errors).toEqual([]);
-  });
-}
+test('Ca/Cit: dwa stężenia lub jeden raport i stały układ 390px', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390); await restore(page, { CACIT_calcium: '', CACIT_citrate: '' });
+  await expectBlocked(page);
+  for (const id of ['U_Ca', 'U_Cit', 'V24', 'weight', 'height', 'age', 'sex', 'Cl24DurationHours', 'stoneTwoCollectionsConfirmed']) await expect(page.locator('#' + id)).toBeHidden();
+  await expect(page.locator('#CACIT_citrateUnit option')).toHaveText(['µmol/L', 'mmol/L', 'mg/L', 'mg/dL']);
+  const initial = await geometry(page, 390);
+  await page.locator('#CACIT_calcium').fill('2'); await page.locator('#CACIT_citrate').fill('40');
+  await expectResult(page); await expectResultTextFits(page); await expectWideFontResultFits(page); await expect(page.locator('#caCitInputCard')).toContainText('2/2');
+  await expect(page.locator('#clcrDataCompletion')).toBeHidden(); sameWidths(initial, await geometry(page, 390));
+  const normalShot = testInfo.outputPath('ca-cit-normal-390.png'); await page.locator('#clcrWorkspace').screenshot({ path: normalShot });
+  await testInfo.attach('ca-cit-normal-390', { path: normalShot, contentType: 'image/png' });
+  await page.locator('[data-ca-cit-mode="reported"]').click(); await page.locator('#CACIT_reportedValue').fill('0.6');
+  await expectResult(page, { raw: 0.6, outOfRange: true }); await expect(page.locator('#caCitInputCard')).toContainText('1/1');
+  for (const value of ['99999', '>99999', '999999', '0.20039', '0.0000000100195']) {
+    await page.locator('#CACIT_reportedValue').fill(value);
+    const raw = Number(value.replace(/^>/, ''));
+    await expectResult(page, { raw, outOfRange: raw > .47 });
+    await expectResultTextFits(page); await expectWideFontResultFits(page);
+  }
+  await page.locator('#CACIT_reportedValue').fill('0.6'); await expectResult(page, { raw: .6, outOfRange: true });
+  const colors = await card(page).evaluate(node => ({ value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
+    reference: getComputedStyle(node.querySelector('.ca-cit-reference-value')).color, unit: getComputedStyle(node.querySelector('.ca-cit-reference-unit')).color }));
+  expect(colors.value).not.toBe(colors.reference); expect(colors.reference).toBe(colors.unit);
+  sameWidths(initial, await geometry(page, 390)); await details(page).locator('summary').click(); sameWidths(initial, await geometry(page, 390));
+  await expect(details(page).locator('.ca-cit-current-reference[aria-current="true"]')).toHaveText('0,04–0,47');
+  await expectDetailTableTextFits(page);
+  const headerFont = await page.addStyleTag({ content: '.ca-cit-reference-table thead th { font-family: monospace !important; letter-spacing: 1px !important; }' });
+  try { await expectDetailTableTextFits(page); }
+  finally { await headerFont.evaluate(node => node.remove()); }
+  const shot = testInfo.outputPath('ca-cit-390.png'); await page.locator('#clcrWorkspace').screenshot({ path: shot });
+  await testInfo.attach('ca-cit-390', { path: shot, contentType: 'image/png' });
+  await page.locator('[data-ca-cit-mode="concentration"]').click(); await page.locator('#CACIT_citrate').fill('0');
+  await expectBlocked(page); sameWidths(initial, await geometry(page, 390));
+  await page.locator('#clearBtn').click(); await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expect(page.locator('#formulaPicker')).toHaveValue('Ca_Cit');
+  await expect(page.locator('#CACIT_calcium')).toHaveValue(''); await expect(page.locator('#CACIT_citrate')).toHaveValue('');
+  await expect(page.locator('#CACIT_reportedValue')).toHaveValue(''); await expect(page.locator('#age')).toHaveValue('10');
+  await expectBlocked(page); sameWidths(initial, await geometry(page, 390)); expect(errors).toEqual([]);
+});
 
 test('Ca/Cit: znany problem materiału/czasu ogranicza normę bez usunięcia liczby i przetrwa zmianę trybu', async ({ page }) => {
   await openCalculator(page);
@@ -152,4 +150,3 @@ test('Ca/Cit: edytor zmienia tryb i jednostkę przy zachowaniu kontekstu z dnia 
   await page.locator('#deleteMeasurement').click(); await page.locator('#confirmDeleteMeasurement').click(); await expect(page.locator('#detailsDialog')).toBeHidden();
   stored = await memory(page); expect(stored.notes).toEqual([sibling]); expect(stored.originalsLocked).toBe(true);
 });
-

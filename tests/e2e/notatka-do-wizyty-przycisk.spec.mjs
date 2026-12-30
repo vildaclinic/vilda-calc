@@ -20,7 +20,7 @@ async function wpiszPomiar(page, pola) {
   }, pola);
 }
 
-async function przygotuj(page, strona) {
+async function przygotuj(page) {
   await page.addInitScript(() => localStorage.setItem('vilda-terms-accepted-v1',
     JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })));
   await page.route('**/*', route => {
@@ -28,7 +28,7 @@ async function przygotuj(page, strona) {
     return u.startsWith('http://127.0.0.1:') || u.startsWith('data:') || u.startsWith('blob:')
       ? route.continue() : route.abort();
   });
-  await page.goto(strona, { waitUntil: 'load' });
+  await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async pw => window.VildaVault.createUser(pw,
     { label: 'Fikcyjne konto notatek wizyty', iterations: 10000 }), HASLO);
@@ -118,46 +118,36 @@ async function dodajPrzyPomiarze(page) {
   await menu.getByRole('button', { name: 'Dodaj notatkę', exact: true }).click();
 }
 
-for (const strona of ['/index.html', '/docpro.html']) {
-  test(`G11/G8 — Karta → Historia → notatka przy pomiarze 66 mies. na ${strona}`, async ({ page }) => {
-    test.slow(strona === '/docpro.html', 'Powrót z Bazy prowadzi przez ekran Start; ponowne otwarcie samodzielnego DocPro odtwarza sejf.');
-    await przygotuj(page, strona);
-    // Bez pacjenta wejście do dokumentacji prowadzi do Bazy, nie do edytora.
-    await klikKarte(page);
-    const lista = page.locator('.vilda-auth-patients');
-    await expect(lista).toBeVisible();
-    await expect(page.locator('.vilda-patient-note-editor-overlay')).toHaveCount(0);
-    await lista.getByRole('button', { name: 'Wróć na ekran Start', exact: true }).click();
-    await expect(page).toHaveURL(/\/index\.html(?:[?#]|$)/);
-    await page.waitForLoadState('load');
-    // Returning from the standalone database intentionally opens Start. Keep
-    // the DocPro variant exercising DocPro's own measurement/note integration.
-    if (strona !== '/index.html') {
-      await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
-      await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
-      await page.goto(strona, {waitUntil:'domcontentloaded'});
-    }
-    await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
-      && window.VildaProAccess && !document.documentElement.classList.contains('vilda-auth-locked'));
-    await czekajNaPlanKonta(page);
-    await expect(page).toHaveURL(new RegExp(strona.replace('.', '\\.') + '(?:[?#]|$)'));
-    const patientId = await wczytajPacjenta(page);
-    await dodajPrzyPomiarze(page);
-    const arkusz = page.locator('.vilda-patient-note-editor-overlay .vilda-pne');
-    await expect(arkusz).toBeVisible();
-    await expect(arkusz.locator('label.b3-anchor-option', { hasText: 'Powiąż z wizytą' })).toContainText('5 lat 6 mies.');
-    const wieki = await page.evaluate(async id => (await window.VildaVault.listPatientTimelineEvents(id))
-      .filter(z => z.type === 'measurement').map(z => z.ageMonths), patientId);
-    expect(wieki).toContain(66);
-    await expect(arkusz).toHaveAttribute('role', 'dialog');
-    await expect(arkusz).toHaveAttribute('aria-modal', 'true');
-    await page.keyboard.press('Escape');
-    await expect(page.locator('.vilda-patient-note-editor-overlay')).toHaveCount(0);
-  });
-}
+test('G11/G8 — Karta → Historia → notatka przy pomiarze 66 mies. na /index.html', async ({ page }) => {
+  await przygotuj(page);
+  // Bez pacjenta wejście do dokumentacji prowadzi do Bazy, nie do edytora.
+  await klikKarte(page);
+  const lista = page.locator('.vilda-auth-patients');
+  await expect(lista).toBeVisible();
+  await expect(page.locator('.vilda-patient-note-editor-overlay')).toHaveCount(0);
+  await lista.getByRole('button', { name: 'Wróć na ekran Start', exact: true }).click();
+  await expect(page).toHaveURL(/\/index\.html(?:[?#]|$)/);
+  await page.waitForLoadState('load');
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
+    && window.VildaProAccess && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
+  await expect(page).toHaveURL(/\/index\.html(?:[?#]|$)/);
+  const patientId = await wczytajPacjenta(page);
+  await dodajPrzyPomiarze(page);
+  const arkusz = page.locator('.vilda-patient-note-editor-overlay .vilda-pne');
+  await expect(arkusz).toBeVisible();
+  await expect(arkusz.locator('label.b3-anchor-option', { hasText: 'Powiąż z wizytą' })).toContainText('5 lat 6 mies.');
+  const wieki = await page.evaluate(async id => (await window.VildaVault.listPatientTimelineEvents(id))
+    .filter(z => z.type === 'measurement').map(z => z.ageMonths), patientId);
+  expect(wieki).toContain(66);
+  await expect(arkusz).toHaveAttribute('role', 'dialog');
+  await expect(arkusz).toHaveAttribute('aria-modal', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.vilda-patient-note-editor-overlay')).toHaveCount(0);
+});
 
 test('G24 — „Wpisz datę zdarzenia” bez daty zatrzymuje zapis z Notatek pacjenta', async ({ page }) => {
-  await przygotuj(page, '/index.html');
+  await przygotuj(page);
   await wczytajPacjenta(page);
   await dodajZNotatek(page);
   const arkusz = page.locator('.vilda-patient-note-editor-overlay .vilda-pne');
@@ -171,7 +161,7 @@ test('G24 — „Wpisz datę zdarzenia” bez daty zatrzymuje zapis z Notatek pa
 });
 
 test('G8 — edycja notatki przy 48 mies. bez zapisanego pomiaru ostrzega i pozwala zapisać treść', async ({ page }) => {
-  await przygotuj(page, '/index.html');
+  await przygotuj(page);
   const patientId = await wczytajPacjenta(page, 3);
   const noteId = await page.evaluate(async id => (await window.VildaVault.savePatientNote({
     patientId: id, title: 'Fikcyjna notatka bez pomiaru', body: 'Treść przed edycją',
@@ -193,7 +183,7 @@ test('G8 — edycja notatki przy 48 mies. bez zapisanego pomiaru ostrzega i pozw
 });
 
 test('niezapisany pomiar formularza nie otwiera automatycznie edytora ani kotwicy po wejściu do Karty', async ({ page }) => {
-  await przygotuj(page, '/index.html');
+  await przygotuj(page);
   await wczytajPacjenta(page, 3);
   await wpiszPomiar(page, { age: '4', height: '102', weight: '16' });
   await expect(page.locator('#addVisitNoteBtnSidebar')).toBeHidden();

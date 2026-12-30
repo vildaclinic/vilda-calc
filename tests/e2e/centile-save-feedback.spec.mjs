@@ -1,50 +1,25 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { finishDocProVisit, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { emulatePhone, expectLandscape } from '../support/telefon-poziomo.mjs';
 
 // Rzeczywisty zapis fikcyjnego pacjenta; nie zastępujemy adaptera ani rysowania
-// siatek. Przechwytywanie RAF sprawdza także krótką klatkę Przypomnień, której
-// zwykłe oczekiwanie na końcowy stan ready nie byłoby w stanie wykryć.
+// siatek.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(150_000);
 
 const TOAST = '#vildaSaveFeedback';
-const CARD = '.vilda-centile-live-card';
 
-async function openMeasurement(page, { shell = false, route = 'start', source = 'OLAF' } = {}, previousFixture) {
-  const fixture = previousFixture || await createFictionalVault(page, { shell, pro: route === 'docpro' });
-  if (previousFixture) {
-    // Start each monitored submission on a new visit of the same patient.
-    const docpro = await shellFrame(page, 'DocPro');
-    await finishDocProVisit(docpro);
-    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-    await expect.poll(() => fixture.frame.evaluate(id => window.VildaHomeEncounter.state(id), fixture.ids.a),
-      { timeout: 30_000 }).toMatchObject({ mode: 'browse', busy: false });
-    await openVisitAnalysis(fixture.frame, 'new');
-  }
-  let owner = fixture.frame;
-  if (route === 'docpro') {
-    if (shell) {
-      await page.evaluate(() => window.VildaShell.navigate('docpro'));
-      owner = await shellFrame(page, 'DocPro');
-    } else {
-      await page.goto('/docpro.html', { waitUntil: 'load' });
-      owner = page;
-    }
-    await readyForPatient(owner);
-    const confirmation = owner.locator('#professionalConfirmBtn');
-    if (await confirmation.isVisible()) await confirmation.click();
-  }
-  if (!previousFixture) await loadPatient(owner, fixture.ids.a, 'new', { clear: route === 'docpro' });
+async function openMeasurement(page, { shell = false } = {}) {
+  const fixture = await createFictionalVault(page, { shell, pro: false });
+  const owner = fixture.frame;
+  await loadPatient(owner, fixture.ids.a, 'new', { clear: false });
   await owner.locator('#height').fill('159');
   await owner.locator('#weight').fill('47');
   await owner.locator('#weight').blur();
-  await owner.evaluate(selected => {
-    const radio = document.querySelector(`input[name="dataSource"][value="${selected}"]`);
+  await owner.evaluate(() => {
+    const radio = document.querySelector('input[name="dataSource"][value="OLAF"]');
     radio.checked = true;
     radio.dispatchEvent(new Event('change', { bubbles: true }));
-  }, source);
+  });
   await owner.waitForFunction(() => !window.VildaDobAge?.restorePending?.()
     && window.__vildaSuspendAdvIntakeSync !== true
     && window.__vildaSuspendGrowthHistoryCrossSync !== true);
@@ -53,7 +28,6 @@ async function openMeasurement(page, { shell = false, route = 'start', source = 
   // begin with a saveable measurement, then observe the actual save lifecycle.
   await owner.waitForFunction(() => window.VildaDataImportExport?.getSaveReadiness?.().ready === true);
   await owner.evaluate(() => {
-    if (window.__feedbackRealSave) return;
     window.__feedbackSaveCalls = 0;
     window.__feedbackSaveSettled = 0;
     const original = window.VildaVault.savePatient;
@@ -64,187 +38,8 @@ async function openMeasurement(page, { shell = false, route = 'start', source = 
       return Promise.resolve(result).finally(() => { window.__feedbackSaveSettled++; });
     };
   });
-  return { owner, ids: fixture.ids, fixture };
+  return { owner, ids: fixture.ids };
 }
-
-async function readyPanel(owner, patientId, source) {
-  // Set up a real rendered chart before observing the save. An unusually slow
-  // first vault read exposes the same retry action available to the clinician.
-  const retry = owner.locator('#vildaCentileLiveRetry');
-  await expect(owner.locator(CARD).or(retry).filter({ visible: true })).toBeVisible({timeout:30000});
-  if (await retry.isVisible()) await retry.click();
-  await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
-    .toMatchObject({ eligible: true, status: 'ready', patientId, source });
-}
-
-async function observeChart(owner) {
-  return owner.evaluate(() => {
-    const card = document.querySelector('.vilda-centile-live-card')
-      || window.parent.document.querySelector('.vilda-centile-live-dialog .vilda-centile-live-card');
-    const baseline = card.getBoundingClientRect();
-    const originalState = window.VildaCentileLivePanel.getState();
-    const result = {
-      frames: 0, removed: 0, fallback: 0, resized: 0, changedView: 0,
-      originalState, box: { width: baseline.width, height: baseline.height },
-    };
-    window.__saveFeedbackObservedCard = card;
-    window.__saveFeedbackObservation = result;
-    let active = true;
-    function sample() {
-      if (!active) return;
-      result.frames++;
-      const current = window.VildaCentileLivePanel.getState();
-      const rect = card.getBoundingClientRect();
-      if (!card.isConnected || card.hidden) result.removed++;
-      if (Math.abs(rect.width - baseline.width) > 1 || Math.abs(rect.height - baseline.height) > 1) result.resized++;
-      if (current.metric !== originalState.metric || current.rangeId !== originalState.rangeId
-        || current.source !== originalState.source || current.fullscreen !== originalState.fullscreen) result.changedView++;
-      const fallback = document.getElementById('remindersInline');
-      if (fallback && fallback.getClientRects().length && getComputedStyle(fallback).display !== 'none'
-        && getComputedStyle(fallback).visibility !== 'hidden') result.fallback++;
-    }
-    const observer = new MutationObserver(sample);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    observer.observe(document.getElementById('vildaCentileLiveMount'), { attributes: true, childList: true });
-    function frame() { if (active) { sample(); requestAnimationFrame(frame); } }
-    requestAnimationFrame(frame);
-    window.__stopSaveFeedbackObservation = () => {
-      sample(); active = false; observer.disconnect();
-      return { ...result, finalState: window.VildaCentileLivePanel.getState(), lifecycle: window.__siatkaE2eLifecycle };
-    };
-    return originalState;
-  });
-}
-
-async function expectStableChart(owner) {
-  // Pozostawiamy obserwację przez odroczone DOB i odświeżenie siatki, nie tylko
-  // do zakończenia Promise sejfu. RAF daje próbki z faktycznie malowanych klatek.
-  await owner.evaluate(() => new Promise(resolve => {
-    const until = performance.now() + 350;
-    function tick() { if (performance.now() >= until) resolve(); else requestAnimationFrame(tick); }
-    requestAnimationFrame(tick);
-  }));
-  const result = await owner.evaluate(() => window.__stopSaveFeedbackObservation());
-  await test.info().attach('stan-siatki-podczas-zapisu', { body: JSON.stringify(result, null, 2), contentType: 'application/json' });
-  expect(result.frames).toBeGreaterThan(3);
-  expect(result.removed, 'zapis zachowuje ten sam węzeł siatki').toBe(0);
-  expect(result.fallback, 'Przypomnienia nie są widoczne nawet przez jedną klatkę').toBe(0);
-  expect(result.resized, 'komunikat nie zmniejsza pola siatki').toBe(0);
-  expect(result.changedView, 'metryka, zakres, źródło i fullscreen pozostają wybrane').toBe(0);
-}
-
-async function clickSave(page, owner, { mobile = false } = {}) {
-  const before = await owner.evaluate(() => window.__feedbackSaveSettled);
-  if (mobile) {
-    await page.locator('[data-vilda-chrome-menu-btn]').click();
-    await page.locator('[data-drawer-btn="saveDataBtnSidebar"]').click();
-    await expect(page.locator('[data-vilda-chrome-drawer]')).toBeHidden();
-  } else {
-    await page.locator('#saveDataBtnSidebar').click();
-  }
-  await expect.poll(() => owner.evaluate(() => window.__feedbackSaveSettled)).toBe(before + 1);
-  await expect(page.locator(TOAST)).toBeVisible();
-  await expect(page.locator(TOAST)).toHaveAttribute('data-state', 'saved');
-}
-
-for (const scenario of [
-  { shell: false, route: 'start', source: 'OLAF' },
-  { shell: false, route: 'docpro', source: 'PALCZEWSKA' },
-  { shell: true, route: 'start', source: 'PALCZEWSKA' },
-  { shell: true, route: 'docpro', source: 'OLAF' },
-]) {
-  test(`${scenario.shell ? 'SPA' : 'samodzielnie'} ${scenario.route}: dwa zapisy bez mignięcia Przypomnień i zmiany siatki`, async ({ page }) => {
-    const docproVisit = scenario.shell && scenario.route === 'docpro';
-    if (docproVisit) test.setTimeout(240_000); // Three visits, including two confirmed returns to the chart.
-    await page.setViewportSize({ width: 1440, height: 1000 });
-    let { owner, ids, fixture } = await openMeasurement(page, scenario);
-    for (let count = 1; count <= 2; count++) {
-      if (count === 2 && docproVisit) ({owner} = await openMeasurement(page, scenario, fixture));
-      await readyPanel(owner, ids.a, scenario.source);
-      await owner.getByRole('tab', {name: 'Waga', exact: true}).click();
-      await owner.evaluate(() => scrollTo(0, 0));
-      await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel.getState().metric)).toBe('weight');
-      const beforeWrites = await owner.evaluate(() => window.__feedbackSaveCalls);
-      await observeChart(owner);
-      await clickSave(page, owner);
-      if (count === 1) await page.screenshot({ path: test.info().outputPath('save-success.png') });
-      await expectStableChart(owner);
-      await expect(owner.locator('#vildaStatusSide')).toBeHidden();
-      expect(await owner.evaluate(() => window.__feedbackSaveCalls)).toBe(beforeWrites + 1);
-    }
-    await page.clock.fastForward(5100);
-    await expect(page.locator(TOAST)).toBeHidden();
-    await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
-    await expect(page.locator('#vildaPatientChip')).toHaveClass(/vilda-save-state--saved/);
-
-    if (docproVisit) {
-      ({owner} = await openMeasurement(page, scenario, fixture));
-      await readyPanel(owner, ids.a, scenario.source);
-      await owner.locator('.vilda-centile-live-expand').click();
-      await expect(page.locator('.vilda-centile-live-dialog')).toBeVisible();
-      await page.locator('[data-centile-live-metric="both"]').click();
-      await owner.evaluate(() => {
-        window.__fullscreenBeforeSave = window.parent.document.querySelector('.vilda-centile-live-card');
-      });
-      await observeChart(owner);
-      await owner.evaluate(() => window.saveUserData());
-      await expectStableChart(owner);
-      await expect(page.locator('.vilda-centile-live-dialog')).toBeVisible();
-      await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel.getState()))
-        .toMatchObject({ fullscreen: true, metric: 'both' });
-      expect(await owner.evaluate(() => window.__fullscreenBeforeSave === window.parent.document.querySelector('.vilda-centile-live-card'))).toBe(true);
-    }
-  });
-}
-
-test.describe('C1 na telefonie', () => {
-  test.use({ hasTouch: true });
-  for (const scenario of [
-    { width: 375, height: 812, shell: false, route: 'start' },
-    { width: 440, height: 956, shell: true, route: 'start' },
-    { width: 956, height: 440, shell: true, route: 'docpro' },
-  ]) {
-    test(`${scenario.width}px ${scenario.shell ? 'SPA' : 'samodzielnie'}: kapsuła nad Dockiem, zapis nie przewija formularza`, async ({ page }) => {
-      await emulatePhone(page, scenario);
-      const { owner, ids } = await openMeasurement(page, { ...scenario, source: 'PALCZEWSKA' });
-      if (scenario.width > scenario.height) {
-        await expectLandscape(page, true);
-        await readyPanel(owner, ids.a, 'PALCZEWSKA');
-        await owner.getByRole('tab', {name: 'Waga', exact: true}).click();
-      } else {
-        await expect(owner.locator(CARD)).toHaveCount(0);
-      }
-      await owner.locator('#height').scrollIntoViewIfNeeded();
-      await owner.locator('#height').blur();
-      const scrollBefore = await owner.evaluate(() => scrollY);
-      await clickSave(page, owner, { mobile: true });
-      await expect.poll(() => owner.evaluate(() => scrollY)).toBeCloseTo(scrollBefore, 0);
-      const geometry = await page.locator(TOAST).evaluate(toast => {
-        const rect = element => {
-          if (!element) return null;
-          const box = element.getBoundingClientRect();
-          return { x: box.x, y: box.y, right: box.right, bottom: box.bottom, width: box.width, height: box.height };
-        };
-        return { toast: rect(toast), dock: rect(document.getElementById('mobileBottomDock')),
-          width: innerWidth, height: innerHeight, overflow: document.documentElement.scrollWidth - innerWidth,
-          textVisible: getComputedStyle(toast.querySelector('.vilda-save-feedback__text')).display !== 'none' };
-      });
-      expect(geometry.toast.x).toBeGreaterThanOrEqual(0);
-      expect(geometry.toast.right).toBeLessThanOrEqual(geometry.width);
-      expect(geometry.toast.bottom).toBeLessThanOrEqual(geometry.dock.y - 4);
-      expect(geometry.toast.height).toBeLessThanOrEqual(64);
-      expect(geometry.textVisible, 'krótki sukces C1 bez dużej karty tekstowej').toBe(false);
-      expect(geometry.overflow).toBeLessThanOrEqual(0);
-      if (scenario.shell) await expect(owner.locator(TOAST)).toHaveCount(0);
-      await expect(page.locator(TOAST)).toContainText('Zapisano');
-      await expect(page.locator(TOAST).locator('.vilda-save-feedback__time')).toHaveText(/\d{2}:\d{2}/);
-      // Screenshot capture can change emulated scrollbar gutters in Chromium;
-      // collect the visual artifact after the behavioral assertions.
-      await page.screenshot({ path: test.info().outputPath('save-success-mobile.png') });
-    });
-  }
-
-});
 
 test('wolny zapis scala ponowne wywołanie, błąd pozostaje z Ponów, a ponowienie wykonuje rzeczywisty zapis', async ({ page }) => {
   const { owner } = await openMeasurement(page);

@@ -8,7 +8,7 @@
 //   - punkt z wcześniejszego kursu (tabela pokazuje obecny kurs) — bursztynowa linia z wiekiem punktu.
 // Notatka bez punktu („↗ Trend dawki / punkt GH”) zostaje przy „Trendzie dawki” (5A 9). Karta w Gabinecie (powłoka,
 // Start) — bez zmian: gh-docpro-tylko-odczyt.spec.mjs (skok z notatki na „Punkty leczenia”).
-// Komputer (1440 px) i telefon (390 × 844). Dane wyłącznie fikcyjne, własne konto sejfu w efemerycznym profilu przeglądarki.
+// Komputer (1440 px). Dane wyłącznie fikcyjne, własne konto sejfu w efemerycznym profilu przeglądarki.
 import { expect, test } from '../support/test-czas.mjs';
 
 test.use({ serviceWorkers: 'block' });
@@ -196,13 +196,8 @@ async function scenariusze(page, opis) {
 }
 
 test.describe('komputer', () => {
-
   test('5A14 15: „↗ Pokaż punkt leczenia” w Karcie bez Gabinetu — „Analiza” ze wskazaniem punktu albo bursztynowa linia', async ({ page }) => {
     test.setTimeout(240_000);
     await scenariusze(page, 'komputer');
   });
-});
-
-test.describe('telefon 390 px', () => {
-  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 });

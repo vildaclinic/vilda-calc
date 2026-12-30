@@ -155,4 +155,3 @@ test('Increlex tylko we wpisach Terminarza (bez punktów): tabela, wykres, legen
   // Zapis notatki bez zmian — dawka w rekordzie nadal w mg/kg/d.
   expect(stary.medication).toMatchObject({ doseNum: 0.24, doseUnit: 'mg/kg/d' });
 });
-

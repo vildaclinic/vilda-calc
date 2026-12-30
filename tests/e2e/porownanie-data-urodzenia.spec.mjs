@@ -4,8 +4,7 @@ import { kartaPoWczytaniu, sprawdzKarte } from '../support/porownanie-data-urodz
 // P-POROWNANIE-DATA (polecenie właściciela 2026-10-13): po wczytaniu pacjenta karta „Porównanie z poprzednim
 // pomiarem” liczy centyl wzrostu „Poprzednio” z wieku dokładnego od pierwszej klatki, niezależnie od tego, czy odczyt
 // z sejfu wyprzedzi wpis daty urodzenia. Zmierzone przed zmianą (CI #659, desktop): karta z wczytania pokazywała
-// 39. centyl (pełne miesiące), a dopiero pierwsza synchronizacja 38. (wiek dokładny). Telefon:
-// porownanie-data-urodzenia-mobile.spec.mjs. Dane wyłącznie FIKCYJNE.
+// 39. centyl (pełne miesiące), a dopiero pierwsza synchronizacja 38. (wiek dokładny). Dane wyłącznie FIKCYJNE.
 test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#PorownanieData!26';
@@ -14,4 +13,3 @@ test('wyścig wymuszony (data urodzenia 400 ms po odczycie z sejfu): „Poprzedn
   test.setTimeout(150_000);
   sprawdzKarte(await kartaPoWczytaniu(page, HASLO, { wymusWyscig: true }), 'wyścig wymuszony');
 });
-

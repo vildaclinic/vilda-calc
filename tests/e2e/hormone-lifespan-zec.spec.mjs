@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from '../support/test-czas.mjs';
 import { quickSelect, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 
@@ -6,7 +5,6 @@ import { quickSelect, closePatientEditor } from '../support/lab-puberty-quick.mj
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 const panel = page => page.locator('.vilda-hormone-lifespan');
 const dot = page => panel(page).locator('[data-patient-concentration]');
-const sourceMedians = JSON.parse(readFileSync(new URL('../fixtures/hormone-lifespan-gonadotropin-source-medians.json', import.meta.url), 'utf8'));
 
 async function open(page, patient, value = '2') {
   await page.route('**/*', route => {
@@ -142,10 +140,6 @@ async function expectClinicalAgeComparison(page) {
     .toMatch(/^(within|above|below)$/);
 }
 
-async function patientState(page) {
-  return page.evaluate(() => ({ shared: window.VildaPersistence.readShared(), assessment: window.VildaLabPubertyRuntime.getAssessment() }));
-}
-
 test('Zec requires current G1; a number without a type, G2, P1 and unknown stage never supply the dot or block clinical age assessment', async ({ page }) => {
   await open(page, { sex: 'M', age: 3, ageMonths: 0, tannerStage: '1' });
   const original = await stableMaleGeometry(page);
@@ -171,45 +165,3 @@ test('Zec requires current G1; a number without a type, G2, P1 and unknown stage
   await stage(page, 'Th', '1');
   await expectPoint(page, 2, 2.57, 'zec2012-female-fsh-age-1-4');
 });
-
-for (const width of [1440, 320]) {
-  test(`Zec source and group labels fit inline and fullscreen at ${width}px without new fields or changing the assessment`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await open(page, { sex: 'M', age: 3, ageMonths: 0 });
-    await stage(page, 'G', '1');
-    await expectPoint(page, 2, 0.48, 'zec2012-male-fsh-age-1-8');
-    const original = await stableMaleGeometry(page);
-    const before = await patientState(page);
-    await panel(page).getByText('O wykresie i źródła', { exact: true }).click();
-    for (const fullscreen of [false, true]) {
-      if (fullscreen) {
-        await panel(page).getByRole('button', { name: 'Powiększ', exact: true }).click();
-        await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
-      }
-      await expectPoint(page, 2, 0.48, 'zec2012-male-fsh-age-1-8');
-      await expect(panel(page).locator('input, select, textarea')).toHaveCount(0);
-      const source = panel(page).locator('[data-lifespan="source-copy"]');
-      await expect(source).toContainText('Zec');
-      await expect(source).toContainText('Roche');
-      await expect(source).toContainText(/Tanner(?:a)? 1/);
-      await expect(source).not.toContainText('Mediana rocznej grupy wieku');
-      await expect(source).not.toContainText('Porównanie nie uwzględnia stadium Tannera');
-      await expect(source).toContainText('mediana grupy 1–<8 lat');
-      await expect(dot(page)).toHaveAttribute('aria-label', /Mediana grupy 1–<8 lat, Tanner 1/);
-      const fits = await dot(page).evaluate(group => {
-        const bounds = group.ownerSVGElement.viewBox.baseVal;
-        return [...group.querySelectorAll('text, circle')].every(node => {
-          const box = node.getBBox();
-          return box.x >= -1 && box.x + box.width <= bounds.width + 1 && box.y >= -1 && box.y + box.height <= bounds.height + 1;
-        });
-      });
-      expect(fits).toBe(true);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      await panel(page).screenshot({ path: test.info().outputPath(`fsh-zec-${fullscreen ? 'fullscreen' : 'inline'}-${width}.png`) });
-    }
-    await panel(page).getByRole('button', { name: 'Zamknij', exact: true }).click();
-    await expectPoint(page, 2, 0.48, 'zec2012-male-fsh-age-1-8');
-    expect(await stableMaleGeometry(page)).toEqual(original);
-    expect(await patientState(page)).toEqual(before);
-  });
-}

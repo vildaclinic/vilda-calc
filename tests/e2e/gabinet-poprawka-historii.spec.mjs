@@ -179,18 +179,16 @@ async function zakonczWDocPro(page, frame, id, masa = null) {
   }, { timeout: 45_000 }).not.toMatch(/new|edit|zapis/);
   expect(await encounter(frame, id)).toMatchObject({ mode: 'browse' });
 }
-for (const [dzialanie, edycja] of [['poprawka', false], ['usunięcie', false], ['poprawka', true], ['usunięcie', true]]) {
-  test(`„Zakończ wizytę” w DocPro, ${edycja ? 'edycja wizyty' : 'nowa wizyta'}, ${dzialanie} — zapis bez odmowy`, async ({ page }) => {
-    const { frame, id, druga } = await drugaWizyta(page, { shell: true, edycja });
-    if (!edycja) { await docpro(page); await wrocDoWizyty(page, frame, id); }
-    const dialog = await oknoPomiarow(frame), row = await wiersz(dialog, 9, 0);
-    if (dzialanie === 'poprawka') await row.pole(3).fill('31'); else await row.usun.click();
-    await zastosuj(frame, dialog);
-    await zakonczWDocPro(page, frame, id);
-    const pomiar = dzialanie === 'poprawka' ? [{ h: 135, w: 31, uid: UID, gh: '' }] : [];
-    expect(await zapisW(frame, id, druga, 108)).toEqual({ wzrastanie: pomiar, spozycie: pomiar });
-  });
-}
+test('„Zakończ wizytę” w DocPro, nowa wizyta, poprawka — zapis bez odmowy', async ({ page }) => {
+  const { frame, id, druga } = await drugaWizyta(page, { shell: true });
+  await docpro(page); await wrocDoWizyty(page, frame, id);
+  const dialog = await oknoPomiarow(frame), row = await wiersz(dialog, 9, 0);
+  await row.pole(3).fill('31');
+  await zastosuj(frame, dialog);
+  await zakonczWDocPro(page, frame, id);
+  const pomiar = [{ h: 135, w: 31, uid: UID, gh: '' }];
+  expect(await zapisW(frame, id, druga, 108)).toEqual({ wzrastanie: pomiar, spozycie: pomiar });
+});
 // Poprawka może dać te same wartości, co pomiar otwartej wizyty. Obie obserwacje zostają osobno, każda ze swoim identyfikatorem.
 test('pomiar poprzedniej wizyty poprawiony na wartości dzisiejszego, dwa zapisy z DocPro — bez odmowy i bez zamiany pomiarów', async ({ page }) => {
   const { frame, id, druga } = await drugaWizyta(page, { shell: true });

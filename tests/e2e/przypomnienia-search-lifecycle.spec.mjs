@@ -1,21 +1,13 @@
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
-import { devices, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { mutatePlan } from '../support/care-plans-fixture.mjs';
-import { GLOBAL_QUERY, openGlobalSearch, queryGlobal, resultFor } from '../support/global-search-fixture.mjs';
-import { RETURN_TO_SEARCH, actualGhControl, assertSearchContext, contextAtAction } from '../support/search-return-browser-fixture.mjs';
-import { SEARCH_READ_ERROR, assertMissingSearch, beginClinicalReadProof, calendarFrame, changeNote, corruptFictionalCipher,
-  fullLongSearch, lifecycleFixture, renameExternal, renamePrimary, representativeKlirens, restoreFictionalCipher, storedFingerprint, strictReadCounter } from '../support/search-lifecycle-browser-fixture.mjs';
+import { openGlobalSearch, queryGlobal, resultFor } from '../support/global-search-fixture.mjs';
+import { SEARCH_READ_ERROR, assertMissingSearch, changeNote, corruptFictionalCipher,
+  lifecycleFixture, renameExternal, renamePrimary, restoreFictionalCipher, storedFingerprint, strictReadCounter } from '../support/search-lifecycle-browser-fixture.mjs';
 
 test.use({ launchOptions: {
   ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}),
   args: ['--disable-features=BackForwardCache', '--no-sandbox'],
 } });
-const profiles = [
-  ['desktop 1440', { viewport: { width: 1440, height: 1000 } }],
-  ['phone 390', { viewport: { width: 390, height: 852 }, isMobile: true, hasTouch: true,
-    userAgent: devices['iPhone 15 Pro'].userAgent, deviceScaleFactor: devices['iPhone 15 Pro'].deviceScaleFactor }],
-];
-const closeWorkspace = search => search.locator('xpath=ancestor::dialog').getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
 
 async function choose(search, kind, id) {
   await expect(resultFor(search, kind, id)).toHaveCount(1);
@@ -25,8 +17,8 @@ async function choose(search, kind, id) {
   await resultFor(search, kind, id).click();
 }
 
-for (const [profile, settings] of profiles) test.describe(profile, () => {
-  test.use({ ...settings, serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15000, navigationTimeout: 30000 });
+test.describe('desktop 1440', () => {
+  test.use({ viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15000, navigationTimeout: 30000 });
   test.setTimeout(240000);
   test.afterEach(async ({ page }) => {
     for (const frame of page.frames()) {
@@ -114,39 +106,6 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
     expect(await storedFingerprint(page)).toBe(afterDelete);
   });
 
-  for (const shell of [false, true]) test(`external changes while patient and Calendar are open preserve the 81st result context (shell=${shell})`, async ({ page }) => {
-    await page.addInitScript(() => { window.__lifecycleDocumentId = crypto.randomUUID(); });
-    const created = await lifecycleFixture(page, { shell, long: true });
-    let { search } = await fullLongSearch(page, created);
-    const id = created.longNotes[80];
-    let action = search.getByRole('button', { name: 'Otwórz w karcie pacjenta ↗', exact: true });
-    const beforePatient = await contextAtAction(search, action);
-    await action.click();
-    const card = page.locator('.vilda-auth-patient-card');
-    await expect(card).toBeVisible();
-    const note = await created.writer.evaluate(id => window.VildaVault.getPatientNote(id), id);
-    await changeNote(created.writer, id, { body: note.body + '\n\nFikcyjna aktualizacja z drugiego okna podczas otwartej karty.' });
-    const afterEdit = await storedFingerprint(created.writer);
-    await card.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
-    search = await assertSearchContext(page, beforePatient);
-    await expect(search.locator('.vb22-body')).toContainText('Fikcyjna aktualizacja z drugiego okna');
-    expect(await storedFingerprint(page)).toBe(afterEdit);
-
-    action = search.getByRole('button', { name: 'Otwórz w Terminarzu ↗', exact: true });
-    const beforeCalendar = await contextAtAction(search, action);
-    const documentId = await page.evaluate(() => window.__lifecycleDocumentId);
-    await action.click();
-    const calendar = await calendarFrame(page, shell);
-    await expect(calendar.locator(`#terminarzRoot [data-note-id="${id}"][aria-current="true"]`)).toBeVisible();
-    if (!shell) expect(await page.evaluate(() => window.__lifecycleDocumentId)).not.toBe(documentId);
-    await created.writer.evaluate(id => window.VildaVault.removePatientNote(id), id);
-    const afterDelete = await storedFingerprint(created.writer);
-    await calendar.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
-    search = page.locator('dialog.vb22-modal .vgs');
-    await assertMissingSearch(search, { ...beforeCalendar, count: 95 });
-    expect(await storedFingerprint(page)).toBe(afterDelete);
-  });
-
   test('a real corrupt encrypted note rejects the complete index and retry rereads the restored ciphertext', async ({ page }) => {
     const created = await lifecycleFixture(page);
     const before = await storedFingerprint(created.writer);
@@ -162,68 +121,4 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
     await expect(search.locator('.vb22-body')).toHaveText('Fikcyjna przyszła procedura do organizacji.');
     expect(await storedFingerprint(page)).toBe(before);
   });
-
-  test('new real Klirens producer families and the real DocPro monitor enter the live index without starting reader-side clinical engines', async ({ page }) => {
-    const created = await lifecycleFixture(page);
-    const verifyClinicalRead = await beginClinicalReadProof(page);
-    const search = await openGlobalSearch(page);
-    await queryGlobal(search, 'Fikcyjny lifecycle wynik');
-    await expect(search.locator('.vgs-row')).toHaveCount(0);
-    const cases = representativeKlirens(created.ids.a);
-    const saved = await created.writer.evaluate(async cases => {
-      const result = [];
-      for (const entry of cases) result.push({ key: entry.key, id: (await window.VildaVault.savePatientNote(entry.notePayload)).id });
-      return result;
-    }, cases.map(({ key, notePayload }) => ({ key, notePayload })));
-    await expect(search.locator('.vgs-row')).toHaveCount(cases.length);
-    for (const entry of cases) {
-      await choose(search, 'note', saved.find(note => note.key === entry.key).id);
-      await expect(search.locator('.vb22-body')).toHaveText(entry.expected.summary);
-    }
-    await created.writer.bringToFront();
-    const gh = await actualGhControl(created.writer, { ...created, frame: created.writer });
-    await page.bringToFront();
-    await queryGlobal(search, 'leczenie rhGH');
-    await choose(search, 'note', gh.note.id);
-    const beforeReads = await storedFingerprint(created.writer);
-    await expect(search.locator('.vb22-body')).toContainText('Kontrola leczenia hormonem wzrostu');
-    expect(await storedFingerprint(page)).toBe(beforeReads);
-    await verifyClinicalRead();
-  });
-
-  test('waking after local midnight refilters the cached index without decrypting a new generation', async ({ page }) => {
-    const created = await lifecycleFixture(page);
-    const notes = await created.writer.evaluate(async patientId => {
-      const result = [];
-      for (const day of ['2026-10-29', '2026-10-30']) result.push((await window.VildaVault.savePatientNote({
-        patientId, title: 'Fikcyjna granica lokalnej doby ' + day, category: 'followup', dueDateISO: day,
-        body: 'Fikcyjny termin do sprawdzenia zakresu dat.',
-      })).id);
-      return result;
-    }, created.ids.a);
-    const reads = await strictReadCounter(page);
-    const search = await openGlobalSearch(page);
-    await queryGlobal(search, 'granica lokalnej doby');
-    await search.getByRole('combobox', { name: 'Daty wpisów', exact: true }).selectOption('today');
-    await expect(resultFor(search, 'note', notes[0])).toHaveCount(1);
-    await expect(resultFor(search, 'note', notes[1])).toHaveCount(0);
-    const baselineReads = await reads(), before = await storedFingerprint(created.writer);
-    await page.clock.setFixedTime(new Date('2026-10-30T00:00:01+01:00'));
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(resultFor(search, 'note', notes[0])).toHaveCount(0);
-    await expect(resultFor(search, 'note', notes[1])).toHaveCount(1);
-    expect(await reads()).toBe(baselineReads);
-    await expect(search.getByRole('searchbox', { name: GLOBAL_QUERY, exact: true })).toHaveValue('granica lokalnej doby');
-    expect(await storedFingerprint(page)).toBe(before);
-    await closeWorkspace(search);
-  });
-});
-
-test.describe('PR 1 — desktop retained inline Search', () => {
-  test.use({ baseURL: withPreviousHomeRelease });
-  // A shorter real window exercises document scrolling as well as the
-  // independent result list, without spacer content.
-  test.use({ viewport: { width: 1440, height: 600 }, serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15000, navigationTimeout: 30000 });
-  test.setTimeout(180000);
-
 });

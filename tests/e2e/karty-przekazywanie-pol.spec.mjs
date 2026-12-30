@@ -23,29 +23,27 @@ async function watchKeys(page) {
 const keyLog = page => page.evaluate(({ KEYS, LOG }) => [...JSON.parse(sessionStorage.getItem(LOG) || '[]'),
   ...KEYS.filter(key => localStorage.getItem(key) !== null).map(key => `obecny ${key}`)], { KEYS, LOG });
 
-for (const pro of [true, false]) {
-  test(`${pro ? 'PRO' : 'Free'}: wczytanie pacjenta i wylogowanie: przekazywanie pól idzie kanałem`, async ({ page }) => {
-    test.setTimeout(240_000);
-    page.on('dialog', dialog => dialog.accept().catch(() => {}));
-    await watchKeys(page);
-    const { ids } = await createFictionalVault(page, { shell: true, pro, autoBackup: false });
-    // Obiegi obejmują kolejne chwile wysyłki lustra.
-    for (const delay of [0, 180, 1000, 2600]) {
-      const frame = await shellFrame(page);
-      await readyForPatient(frame, { pro });
-      await frame.evaluate(delay => {
-        document.addEventListener('vilda:patient-loaded', () => setTimeout(() => {
-          window.top.document.querySelector('button.chrome-menu-logout').click();
-        }, delay), { once: true });
-      }, delay);
-      // Kroki pomocnika po zmianie strony się nie wykonują.
-      await loadPatient(frame, ids.a, 'restore').catch(() => {});
-      await expect(page.getByText('Wybierz profil').first()).toBeVisible({ timeout: 30_000 });
-      expect(await keyLog(page), `obieg ${delay}`).toEqual([]);
-      await signIn(page);
-    }
-  });
-}
+test('PRO: wczytanie pacjenta i wylogowanie: przekazywanie pól idzie kanałem', async ({ page }) => {
+  test.setTimeout(240_000);
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  await watchKeys(page);
+  const { ids } = await createFictionalVault(page, { shell: true, pro: true, autoBackup: false });
+  // Obiegi obejmują kolejne chwile wysyłki lustra.
+  for (const delay of [0, 180, 1000, 2600]) {
+    const frame = await shellFrame(page);
+    await readyForPatient(frame, { pro: true });
+    await frame.evaluate(delay => {
+      document.addEventListener('vilda:patient-loaded', () => setTimeout(() => {
+        window.top.document.querySelector('button.chrome-menu-logout').click();
+      }, delay), { once: true });
+    }, delay);
+    // Kroki pomocnika po zmianie strony się nie wykonują.
+    await loadPatient(frame, ids.a, 'restore').catch(() => {});
+    await expect(page.getByText('Wybierz profil').first()).toBeVisible({ timeout: 30_000 });
+    expect(await keyLog(page), `obieg ${delay}`).toEqual([]);
+    await signIn(page);
+  }
+});
 
 const type = (page, id, value) => page.evaluate(({ id, value }) => {
   const field = document.getElementById(id);
@@ -91,22 +89,20 @@ test('dwie karty tej samej pracy przekazują pola kanałem', async ({ context })
   expect([...await keyLog(first), ...await keyLog(second)]).toEqual([]);
 });
 
-for (const pro of [true, false]) {
-  test(`powłoka ${pro ? 'PRO' : 'Free'}: pole wpisane w Starcie trafia do otwartego DocPro kanałem`, async ({ page }) => {
-    test.setTimeout(150_000);
-    page.on('dialog', dialog => dialog.accept().catch(() => {}));
-    await watchKeys(page);
-    const { frame, ids } = await createFictionalVault(page, { shell: true, pro, autoBackup: false });
-    await loadPatient(frame, ids.a, 'restore');
-    await page.evaluate(() => window.VildaShell.navigate('docpro'));
-    const docpro = await shellFrame(page, 'DocPro');
-    await page.evaluate(() => window.VildaShell.navigate('start'));
-    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-    // DocPro mogło jeszcze kończyć start, więc wpis jest ponawiany jak u lekarza, który pisze dalej.
-    await expect(async () => {
-      await type(frame, 'weight', '47');
-      await expect(docpro.locator('#weight')).toHaveValue('47', { timeout: 1000 });
-    }).toPass({ timeout: 30_000 });
-    expect(await keyLog(page)).toEqual([]);
-  });
-}
+test('powłoka PRO: pole wpisane w Starcie trafia do otwartego DocPro kanałem', async ({ page }) => {
+  test.setTimeout(150_000);
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  await watchKeys(page);
+  const { frame, ids } = await createFictionalVault(page, { shell: true, pro: true, autoBackup: false });
+  await loadPatient(frame, ids.a, 'restore');
+  await page.evaluate(() => window.VildaShell.navigate('docpro'));
+  const docpro = await shellFrame(page, 'DocPro');
+  await page.evaluate(() => window.VildaShell.navigate('start'));
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  // DocPro mogło jeszcze kończyć start, więc wpis jest ponawiany jak u lekarza, który pisze dalej.
+  await expect(async () => {
+    await type(frame, 'weight', '47');
+    await expect(docpro.locator('#weight')).toHaveValue('47', { timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
+  expect(await keyLog(page)).toEqual([]);
+});

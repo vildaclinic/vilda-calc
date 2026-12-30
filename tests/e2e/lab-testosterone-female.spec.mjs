@@ -194,7 +194,3 @@ test('żeńskie przypięcie zachowuje 60 ng/dL, wiek35 i zapisany zakres po pó�
   await expect(historical.locator('[data-comparison="age"] .vilda-lab-axis')).toHaveAttribute('data-range-upper', '2.0802');
   expect((await page.evaluate(noteId => window.VildaVault.getPatientNote(noteId), note.id)).labResult.assessment.evaluation).toEqual(original.evaluation);
 });
-
-test.describe('żeńskie TT na telefonie 320 px', () => {
-  test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-});

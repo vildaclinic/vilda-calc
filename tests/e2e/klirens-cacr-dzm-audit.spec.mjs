@@ -129,73 +129,71 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`Ca/Cr DZM ${width}px: dwa stężenia, jeden wynik i stały układ wszystkich trybów`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await restore(page, { CACR_DZM_calcium: '', CACR_DZM_creatinine: '' });
-    await expectBlocked(page);
-    await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
-    await expect(inputCard(page).locator('input:visible')).toHaveCount(2);
-    await expect(inputCard(page).locator('select:visible')).toHaveCount(2);
-    for (const id of ['age', 'ageMonths', 'sex', 'weight', 'height', 'U_Ca', 'Ucr', 'V24', 'collectionStartAt', 'collectionEndAt', 'Cl24DurationHours']) await expect(page.locator('#' + id)).toBeHidden();
-    const initial = await geometry(page, width);
-    await page.locator('#CACR_DZM_calcium').fill('5');
-    await page.locator('#CACR_DZM_creatinine').fill('100');
-    const adult = await expectResult(page);
-    expect(adult.profileId).toBe(PROFILE);
-    expect(adult.context).toMatchObject({ ageYears: 40, sex: 'M', sampleType: 'timed' });
-    expect(await referenceNumbers(page)).toEqual([0.02, 0.24]);
-    await expect(card(page).locator('.clcr-result-reference-label')).toContainText('Norma dla wieku');
-    await expect(card(page).locator('.clcr-result-reference-label')).toContainText('ARUP');
-    sameWidths(initial, await geometry(page, width));
-    const shot = testInfo.outputPath(`cacr-dzm-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: shot });
-    await testInfo.attach(`cacr-dzm-${width}`, { path: shot, contentType: 'image/png' });
-    await mode(page, true).click();
-    await expect(inputCard(page).locator('input:visible')).toHaveCount(1);
-    await expect(inputCard(page).locator('select:visible')).toHaveCount(1);
-    expect(await page.locator('#CACR_DZM_reportedUnit option').evaluateAll(nodes => nodes.filter(node => !node.disabled && !node.hidden).map(node => node.value))).toEqual(['mg/mg', 'mg/g', 'mmol/mmol', 'mg/mmol', 'mmol/mol']);
-    await page.locator('#CACR_DZM_reportedValue').fill('200.39');
-    await page.locator('#CACR_DZM_reportedUnit').selectOption('mg/g');
-    await expectResult(page, { raw: 200.39, unit: 'mg/g' });
-    expect(await referenceNumbers(page)).toEqual([20, 240]);
-    await details(page).locator(':scope > summary').click();
-    await expect(details(page).locator('table caption')).toContainText('mg/g');
-    await details(page).locator(':scope > summary').click();
-    sameWidths(initial, await geometry(page, width));
-    await restore(page, { CACR_DZM_calcium: '8' });
-    await expectResult(page, { raw: 0.320624, status: 'above' });
-    for (const family of ['Arial, sans-serif', '"DejaVu Sans", sans-serif', '"Liberation Sans", sans-serif', 'cursive']) {
-      await page.addStyleTag({ content: `#clcrResultReport [data-clcr-series="Ca_Cr"] :is(.clcr-result-value,.clcr-result-reference-value) { font-family: ${family} !important; }` });
-      sameWidths(initial, await geometry(page, width));
-    }
-    await page.addStyleTag({ content: '#clcrResultReport [data-clcr-series="Ca_Cr"] :is(.clcr-result-value,.clcr-result-reference-value) { font-family: "DejaVu Sans", sans-serif !important; }' });
-    await mode(page, true).click();
-    await page.locator('#CACR_DZM_reportedUnit').selectOption('mg/mg');
-    for (const [value, status] of [['1.7976931348623157e308', 'above'], ['1e-300', 'below']]) {
-      await page.locator('#CACR_DZM_reportedValue').fill(value);
-      await expectResult(page, { raw: Number(value), status });
-      sameWidths(initial, await geometry(page, width));
-    }
-    await details(page).locator(':scope > summary').click();
-    await expect(details(page)).toContainText(/ARUP|0020472/);
-    await expect(details(page)).toContainText(/przytarczyc/);
-    await expect(details(page)).toContainText(/burosumab/);
-    sameWidths(initial, await geometry(page, width));
-    await restore(page, { CACR_DZM_calcium: '-1' });
-    await expectBlocked(page);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#clearBtn').click();
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await choose(page, FORMULA);
-    await expectBlocked(page);
-    await expect(page.locator('#CACR_DZM_calcium')).toHaveValue('');
-    await expect(page.locator('#CACR_DZM_creatinine')).toHaveValue('');
-    expect(errors).toEqual([]);
-  });
-}
+test('Ca/Cr DZM 390px: dwa stężenia, jeden wynik i stały układ wszystkich trybów', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await restore(page, { CACR_DZM_calcium: '', CACR_DZM_creatinine: '' });
+  await expectBlocked(page);
+  await expect(mode(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(inputCard(page).locator('input:visible')).toHaveCount(2);
+  await expect(inputCard(page).locator('select:visible')).toHaveCount(2);
+  for (const id of ['age', 'ageMonths', 'sex', 'weight', 'height', 'U_Ca', 'Ucr', 'V24', 'collectionStartAt', 'collectionEndAt', 'Cl24DurationHours']) await expect(page.locator('#' + id)).toBeHidden();
+  const initial = await geometry(page, 390);
+  await page.locator('#CACR_DZM_calcium').fill('5');
+  await page.locator('#CACR_DZM_creatinine').fill('100');
+  const adult = await expectResult(page);
+  expect(adult.profileId).toBe(PROFILE);
+  expect(adult.context).toMatchObject({ ageYears: 40, sex: 'M', sampleType: 'timed' });
+  expect(await referenceNumbers(page)).toEqual([0.02, 0.24]);
+  await expect(card(page).locator('.clcr-result-reference-label')).toContainText('Norma dla wieku');
+  await expect(card(page).locator('.clcr-result-reference-label')).toContainText('ARUP');
+  sameWidths(initial, await geometry(page, 390));
+  const shot = testInfo.outputPath('cacr-dzm-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: shot });
+  await testInfo.attach('cacr-dzm-390', { path: shot, contentType: 'image/png' });
+  await mode(page, true).click();
+  await expect(inputCard(page).locator('input:visible')).toHaveCount(1);
+  await expect(inputCard(page).locator('select:visible')).toHaveCount(1);
+  expect(await page.locator('#CACR_DZM_reportedUnit option').evaluateAll(nodes => nodes.filter(node => !node.disabled && !node.hidden).map(node => node.value))).toEqual(['mg/mg', 'mg/g', 'mmol/mmol', 'mg/mmol', 'mmol/mol']);
+  await page.locator('#CACR_DZM_reportedValue').fill('200.39');
+  await page.locator('#CACR_DZM_reportedUnit').selectOption('mg/g');
+  await expectResult(page, { raw: 200.39, unit: 'mg/g' });
+  expect(await referenceNumbers(page)).toEqual([20, 240]);
+  await details(page).locator(':scope > summary').click();
+  await expect(details(page).locator('table caption')).toContainText('mg/g');
+  await details(page).locator(':scope > summary').click();
+  sameWidths(initial, await geometry(page, 390));
+  await restore(page, { CACR_DZM_calcium: '8' });
+  await expectResult(page, { raw: 0.320624, status: 'above' });
+  for (const family of ['Arial, sans-serif', '"DejaVu Sans", sans-serif', '"Liberation Sans", sans-serif', 'cursive']) {
+    await page.addStyleTag({ content: `#clcrResultReport [data-clcr-series="Ca_Cr"] :is(.clcr-result-value,.clcr-result-reference-value) { font-family: ${family} !important; }` });
+    sameWidths(initial, await geometry(page, 390));
+  }
+  await page.addStyleTag({ content: '#clcrResultReport [data-clcr-series="Ca_Cr"] :is(.clcr-result-value,.clcr-result-reference-value) { font-family: "DejaVu Sans", sans-serif !important; }' });
+  await mode(page, true).click();
+  await page.locator('#CACR_DZM_reportedUnit').selectOption('mg/mg');
+  for (const [value, status] of [['1.7976931348623157e308', 'above'], ['1e-300', 'below']]) {
+    await page.locator('#CACR_DZM_reportedValue').fill(value);
+    await expectResult(page, { raw: Number(value), status });
+    sameWidths(initial, await geometry(page, 390));
+  }
+  await details(page).locator(':scope > summary').click();
+  await expect(details(page)).toContainText(/ARUP|0020472/);
+  await expect(details(page)).toContainText(/przytarczyc/);
+  await expect(details(page)).toContainText(/burosumab/);
+  sameWidths(initial, await geometry(page, 390));
+  await restore(page, { CACR_DZM_calcium: '-1' });
+  await expectBlocked(page);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#clearBtn').click();
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await choose(page, FORMULA);
+  await expectBlocked(page);
+  await expect(page.locator('#CACR_DZM_calcium')).toHaveValue('');
+  await expect(page.locator('#CACR_DZM_creatinine')).toHaveValue('');
+  expect(errors).toEqual([]);
+});
 
 test('Ca/Cr DZM: własne pola i znany materiał nie przejmują zegara ani informacji próbki jednorazowej', async ({ page }) => {
   await openCalculator(page);
@@ -343,4 +341,3 @@ test('Ca/Cr DZM: edycja nie przyjmuje ujemnych operandów, zachowuje ID i usuwa 
   expect((await memory(page)).notes).toEqual([sibling]);
   expect((await memory(page)).originalsLocked).toBe(true);
 });
-

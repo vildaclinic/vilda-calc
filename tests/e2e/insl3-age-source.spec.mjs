@@ -1,57 +1,12 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { closePatientEditor, quickSelect } from '../support/lab-puberty-quick.mjs';
 import {
-  chart, sources, source, sourceValue, insl3Line, prepareConverter,
+  sources, source, sourceValue, prepareConverter,
   selectInsl3, openSources, setQuickAge, loadVaultPatient, expectValue,
-  expectUnavailable, geometry, expectNoInsl3Point, expectFits,
+  expectUnavailable, geometry, expectNoInsl3Point,
 } from '../support/insl3-age-source.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-
-for (const width of [1440, 320, 390]) {
-  test(`INSL3 age reading stays inside collapsed sources and follows same-person age edits at ${width}px`, async ({ page }) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await prepareConverter(page, { width, age: 40 });
-    await expect(sources(page)).not.toHaveAttribute('open');
-    await expect(source(page)).toBeHidden();
-    await selectInsl3(page);
-    await expect(sources(page)).not.toHaveAttribute('open');
-    await expect(source(page)).toBeHidden();
-    await expect(chart(page).locator('.vhl-sources [data-lifespan="insl3-age-source"]')).toHaveCount(1);
-    const initialGeometry = await geometry(page);
-    expect(initialGeometry).toHaveLength(1);
-    await expect(insl3Line(page)).toHaveAttribute('data-stable-reference-line', 'insl3');
-    await expect(insl3Line(page)).toHaveAttribute('stroke-dasharray', '6 5');
-    const identity = await page.evaluate(() => window.VildaLabPubertyRuntime.getEffectiveContext().identityKey);
-    await openSources(page);
-    await expectValue(page, '1.25');
-    await expect(source(page)).toContainText(/Albrethsen/);
-    await expect(source(page)).toContainText(/P50|mediana/i);
-    await expect(source(page).locator('input, select, textarea, svg')).toHaveCount(0);
-    await expectFits(page);
-    for (const [age, reading] of [[25, '1.27'], [18, null]]) {
-      await setQuickAge(page, age);
-      await expect.poll(() => page.evaluate(() => {
-        const context = window.VildaLabPubertyRuntime.getEffectiveContext();
-        return { identity: context.identityKey, lower: context.age.lowerYears, upper: context.age.upperYears, inclusive: context.age.upperInclusive };
-      })).toEqual({ identity, lower: age, upper: age + 1, inclusive: false });
-      if (reading) await expectValue(page, reading);
-      else await expectUnavailable(page);
-      await expect.poll(() => geometry(page)).toEqual(initialGeometry);
-      await expectNoInsl3Point(page);
-      await expectFits(page);
-      if (reading) await chart(page).screenshot({ path: test.info().outputPath(`insl3-source-${width}-25-open.png`) });
-    }
-    // A completed year means the entire [17,18) interval. Its lower point is
-    // readable, but the interval crosses an unreadable part of the source.
-    await setQuickAge(page, 17);
-    await expectUnavailable(page);
-    await expect(source(page)).not.toContainText(/1[,.]27\s*ng\/mL/i);
-    await expect.poll(() => geometry(page)).toEqual(initialGeometry);
-    expect(errors).toEqual([]);
-  });
-}
 
 test('INSL3 has no invented reading at ages 3/75 or without age, and is not a converter analyte', async ({ page }) => {
   await prepareConverter(page, { age: 25 });

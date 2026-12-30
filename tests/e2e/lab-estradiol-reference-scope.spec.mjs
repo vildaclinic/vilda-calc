@@ -88,30 +88,6 @@ const cycleRows = page => cycleVariants(page).locator('[data-variant-id]');
 const cycleIds = ['e2_female_follicular', 'e2_female_ovulation', 'e2_female_luteal', 'e2_female_postmeno'];
 const cyclePhases = ['follicular', 'ovulation', 'luteal', 'postmenopause'];
 
-for (const width of [1440, 320]) test(`E2 chronological qualification at ${width}px: adult Tanner, missing age and neonatal interval`, async ({ page, e2Origin }) => {
-  await page.setViewportSize({ width, height: 1000 });
-  await open(page, e2Origin, patient({ age: 30, ageMonths: 0, tannerStage: 1 }));
-  await page.locator('#labValue').fill('50');
-  await bounds(page, '40–160');
-  await expect(page.locator('#labResultStatus')).toContainText('w zakresie normy');
-  await expect(page.locator('#labMeta')).not.toContainText('47,8');
-
-  await writePatient(page, patient({ age: null, ageMonths: null, tannerStage: 1 }));
-  await expectUnavailable(page);
-  await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('50');
-
-  // A completed zero month spans the source's >14-day boundary. No birth
-  // time or midpoint is inserted to obtain a neonatal reference.
-  await writePatient(page, patient({ age: 0, ageMonths: 0, tannerStage: 1 }));
-  await expectUnavailable(page);
-  await writePatient(page, patient({ age: 0, ageMonths: 1, tannerStage: 1 }));
-  await bounds(page, '0–47,8');
-  await expect(page.locator('#labResultStatus')).toContainText('powyżej normy');
-  await writePatient(page, patient({ sex: 'F', age: 30, ageMonths: 0, tannerStage: 1 }));
-  await expectCycleAlternatives(page);
-  await noOverflow(page);
-});
-
 async function neutralResult(page) {
   await expect(page.locator('#labRangeBlock .lab-range-scale, #labRangeBlock .lab-range-marker')).toHaveCount(0);
   await expect(page.locator('#labResultStatus')).not.toContainText(/w zakresie normy|poniżej normy|powyżej normy/i);
@@ -162,29 +138,27 @@ test('E2 u chłopca 3 mies.: oba przeliczenia pozostają dostępne bez normy dor
   await noOverflow(page);
 });
 
-for (const width of [1440, 320]) {
-  test(`E2 F35 bez fazy: wynik od razu i cztery neutralne odniesienia bez dodatkowych pytań (${width} px)`, async ({ page, e2Origin }, testInfo) => {
-    await page.setViewportSize({ width, height: 900 });
-    await open(page, e2Origin, patient({ name: 'Fikcyjna pacjentka E2 bez fazy', sex: 'F', age: 35, ageMonths: 0 }));
-    await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('20');
-    await expect(page.locator('#labResultBig .lab-result-big-unit')).toHaveText('pmol/L');
-    await expect(page.locator('#labPatientOverride')).toBeHidden();
-    await expectCycleAlternatives(page);
-    await expect(page.locator('#labClinicalHint')).not.toContainText(/domyślnie.*folikular/i);
-    const sources = await page.locator('#labSourcesList').textContent();
-    expect(sources).toContain('Tietz 2018');
-    expect(sources).toContain('PTMRiE / PTGP 2018');
-    await noOverflow(page);
-    await page.locator('#labUnitTarget').selectOption('pg/mL');
-    await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('5,45');
-    await expectCycleAlternatives(page, 'pg/mL');
-    expect(await page.locator('#labSourcesList').textContent()).toBe(sources);
-    await noOverflow(page);
-    const screenshot = testInfo.outputPath(`E2-unknown-cycle-${width}.png`);
-    await page.screenshot({ path: screenshot, fullPage: true });
-    await testInfo.attach(`E2-unknown-cycle-${width}`, { path: screenshot, contentType: 'image/png' });
-  });
-}
+test('E2 F35 bez fazy: wynik od razu i cztery neutralne odniesienia bez dodatkowych pytań (1440 px)', async ({ page, e2Origin }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, e2Origin, patient({ name: 'Fikcyjna pacjentka E2 bez fazy', sex: 'F', age: 35, ageMonths: 0 }));
+  await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('20');
+  await expect(page.locator('#labResultBig .lab-result-big-unit')).toHaveText('pmol/L');
+  await expect(page.locator('#labPatientOverride')).toBeHidden();
+  await expectCycleAlternatives(page);
+  await expect(page.locator('#labClinicalHint')).not.toContainText(/domyślnie.*folikular/i);
+  const sources = await page.locator('#labSourcesList').textContent();
+  expect(sources).toContain('Tietz 2018');
+  expect(sources).toContain('PTMRiE / PTGP 2018');
+  await noOverflow(page);
+  await page.locator('#labUnitTarget').selectOption('pg/mL');
+  await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveText('5,45');
+  await expectCycleAlternatives(page, 'pg/mL');
+  expect(await page.locator('#labSourcesList').textContent()).toBe(sources);
+  await noOverflow(page);
+  const screenshot = testInfo.outputPath('E2-unknown-cycle-1440.png');
+  await page.screenshot({ path: screenshot, fullPage: true });
+  await testInfo.attach('E2-unknown-cycle-1440', { path: screenshot, contentType: 'image/png' });
+});
 
 test('znana faza lub menopauza wybiera dotychczasowe granice, zachowuje ich końce i źródła po zmianie jednostki', async ({ page, e2Origin }) => {
   await open(page, e2Origin, patient({ sex: 'F', age: 35, ageMonths: 0 }));

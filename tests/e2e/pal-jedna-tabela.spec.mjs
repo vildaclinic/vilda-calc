@@ -70,5 +70,4 @@ test.describe('P-PAL rata 1 — jedna tabela PAL, karta norm z planu, raport z o
     expect(w.normy.usedPal).toBe(1.8);
     expect(w.raport.badge).toBe('aktywny tryb życia'); expect(w.raport.note).toBe('');
   });
-
 });

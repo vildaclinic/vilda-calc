@@ -125,7 +125,6 @@ test.describe('P-POSTEPY — dorosły dostaje wykres zamiast komunikatu o siatka
     expect(tekst, 'punkt oceny wg ChPL dla liraglutydu')
       .toContain('Punkt oceny wg ChPL: 27.04.2026, 16. tydzień leczenia (4 tyg. zwiększania dawki wg ChPL + 12 tyg.).');
   });
-
 });
 
 test.describe('P-PDF — wydruk postępów jako prawdziwy PDF', () => {

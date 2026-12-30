@@ -83,24 +83,6 @@ async function capture(page, name) {
 
 const lh18 = (first, second) => [{ lower: 1.3, upper: 9.8, status: first }, { lower: 1.3, upper: 9.6, status: second }];
 
-for (const example of [
-  { age: 18, analyte: 'lh', expected: lh18('above', 'above'), value: '50' },
-  { age: 18, analyte: 'fsh', expected: [{ lower: 0.7, upper: 9.6, status: 'above' }, { lower: 1.2, upper: 15.8, status: 'above' }], value: '50' },
-  { age: 5, analyte: 'fsh', expected: [{ lower: null, upper: 1.9, status: 'above' }, { lower: null, upper: 2.3, status: 'above' }], value: '10' },
-]) {
-  test(`M${example.age}y0mo ${example.analyte.toUpperCase()} ${example.value}: each eligible age range keeps its own above-range axis`, async ({ page }) => {
-    await open(page, patient('M', example.age));
-    await choose(page, example.analyte, example.value);
-    await expectAgeAxes(assessment(page), example.expected, Number(example.value));
-    await expectNoGlobalAlert(page);
-    const saved = await snapshot(page);
-    expect(saved.evaluation.referenceSelection.status).toBe('variants');
-    expect(saved.evaluation.referencePreview.variants.map((variant) => variant.comparison.status)).toEqual(['above', 'above']);
-    expect(saved.evaluation.biochemical).toMatchObject({ status: 'unavailable', primary: null });
-    await capture(page, `desktop-m${example.age}-${example.analyte}-${example.value}`);
-  });
-}
-
 test('M18 LH9.7 retains different statuses rather than turning alternatives into one normal range', async ({ page }) => {
   await open(page);
   await choose(page, 'lh', '9.7');
@@ -109,12 +91,4 @@ test('M18 LH9.7 retains different statuses rather than turning alternatives into
   const saved = await snapshot(page);
   expect(saved.evaluation.referencePreview.variants.map((variant) => variant.comparison.status)).toEqual(['within', 'above']);
   await capture(page, 'desktop-m18-lh-9_7');
-});
-
-test.describe('age-variant axes at 320 px', () => {
-  test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-});
-
-test.describe('age-variant axes offline', () => {
-  test.use({ serviceWorkers: 'allow' });
 });

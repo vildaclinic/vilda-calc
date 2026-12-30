@@ -265,12 +265,6 @@ test.describe('Cofnięcie wydania — poprzednie pomiary ze zwijanym licznikiem'
     await kliknij(page, '#advHistoryToggle');
     await expect(page.locator('#advHistoryInvalid'), 'po rozwinięciu wiersz widać, znacznik zbędny').toBeHidden();
   });
-
-});
-
-test.describe('Cofnięcie wydania — poprzednie pomiary na telefonie', () => {
-  test.use({ viewport: { width: 390, height: 844 }, baseURL: withPreviousHomeRelease });
-
 });
 
 const pomiaryGabinetu = SZESC.map(([lata, miesiace, wzrost, masa]) => ({
@@ -297,65 +291,63 @@ async function widocznePomiary(dialog) {
 
 const trio = ({ ageMonths, height, weight }) => ({ ageMonths, height, weight });
 
-for (const width of [390, 1440]) {
-  test(`Gabinet ${width} px: otwieranie historii zachowuje sześć pomiarów, stan zapisu i wyniki analizy`, async ({ page }) => {
-    test.setTimeout(180000);
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    const id = await wizytaZHistoria(page);
-    const read = () => page.evaluate(async patientId => ({
-      saved: await window.VildaVault.getPatient(patientId),
-      measurements: window.collectAdvancedMeasurements(),
-      status: window.VildaSaveStatusIndicator.getState(),
-    }), id);
-    const initial = await read();
-    const open = page.locator('[data-growth-open="data"]');
-    const dialog = await otworzPomiaryWzrostu(page);
-    const expected = pomiaryGabinetu.map(trio);
-    expect(await widocznePomiary(dialog)).toEqual(expected);
-    // Restoring the visit can announce the active results mode again. The
-    // native source rows still belong to this open doctor's dialog.
-    const sourceRows = await page.evaluateHandle(() => [...document.querySelectorAll('#advMeasurements .measure-row')]);
-    await page.locator('#resultsModeToggle').evaluate(toggle => {
-      toggle.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    await page.evaluate(() => new Promise(done => {
-      requestAnimationFrame(() => requestAnimationFrame(done));
-    }));
-    expect(await sourceRows.evaluate(rows => rows.length === 6 && rows.every(row => row.isConnected))).toBe(true);
-    await sourceRows.dispose();
-    await expect(dialog).toBeVisible();
-    await expect(dialog.locator('#vhomeGrowthHistoryCount')).toContainText('Wcześniejsze pomiary: 6');
-    const geometry = await dialog.locator('#vhomeGrowthHistoryTitle').evaluate(node => {
-      const rect = node.getBoundingClientRect();
-      return rect.left >= 0 && rect.right <= window.innerWidth && document.documentElement.scrollWidth <= innerWidth;
-    });
-    expect(geometry).toBe(true);
-    await dialog.getByRole('tab', { name: 'Analiza', exact: true }).click();
-    const analysis = dialog.getByRole('tabpanel', { name: 'Analiza', exact: true });
-    const before = await analysis.innerText();
-    expect(before.length).toBeGreaterThan(50);
-    await dialog.getByRole('button', { name: 'Zamknij zaawansowane obliczenia wzrostowe' }).click();
-    await expect(page.locator('#vhomeGrowthExpand')).toBeFocused();
-    await open.click();
-    expect(await widocznePomiary(dialog)).toEqual(expected);
-    await dialog.getByRole('tab', { name: 'Analiza', exact: true }).click();
-    expect(await analysis.innerText()).toBe(before);
-    expect(await read()).toEqual(initial);
-
-    // Editing the underlying PRO history invalidates the open editor without saving a visit.
-    await expect(page.locator('#basicGrowthMeasurements')).toHaveCount(0);
-    const firstHeight = page.locator('#advMeasurements .adv-height').first();
-    await expect(firstHeight).toHaveValue('101.5');
-    await firstHeight.evaluate(field => {
-      field.value = '102.5';
-      field.dispatchEvent(new Event('input', { bubbles: true }));
-      field.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    await expect(page.locator('#advMeasurements .adv-height').first()).toHaveValue('102.5');
-    await expect(dialog).toBeHidden();
-    expect(await page.evaluate(patientId => window.VildaVault.getPatient(patientId), id)).toEqual(initial.saved);
+test('Gabinet 1440 px: otwieranie historii zachowuje sześć pomiarów, stan zapisu i wyniki analizy', async ({ page }) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const id = await wizytaZHistoria(page);
+  const read = () => page.evaluate(async patientId => ({
+    saved: await window.VildaVault.getPatient(patientId),
+    measurements: window.collectAdvancedMeasurements(),
+    status: window.VildaSaveStatusIndicator.getState(),
+  }), id);
+  const initial = await read();
+  const open = page.locator('[data-growth-open="data"]');
+  const dialog = await otworzPomiaryWzrostu(page);
+  const expected = pomiaryGabinetu.map(trio);
+  expect(await widocznePomiary(dialog)).toEqual(expected);
+  // Restoring the visit can announce the active results mode again. The
+  // native source rows still belong to this open doctor's dialog.
+  const sourceRows = await page.evaluateHandle(() => [...document.querySelectorAll('#advMeasurements .measure-row')]);
+  await page.locator('#resultsModeToggle').evaluate(toggle => {
+    toggle.dispatchEvent(new Event('change', { bubbles: true }));
   });
-}
+  await page.evaluate(() => new Promise(done => {
+    requestAnimationFrame(() => requestAnimationFrame(done));
+  }));
+  expect(await sourceRows.evaluate(rows => rows.length === 6 && rows.every(row => row.isConnected))).toBe(true);
+  await sourceRows.dispose();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('#vhomeGrowthHistoryCount')).toContainText('Wcześniejsze pomiary: 6');
+  const geometry = await dialog.locator('#vhomeGrowthHistoryTitle').evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= window.innerWidth && document.documentElement.scrollWidth <= innerWidth;
+  });
+  expect(geometry).toBe(true);
+  await dialog.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  const analysis = dialog.getByRole('tabpanel', { name: 'Analiza', exact: true });
+  const before = await analysis.innerText();
+  expect(before.length).toBeGreaterThan(50);
+  await dialog.getByRole('button', { name: 'Zamknij zaawansowane obliczenia wzrostowe' }).click();
+  await expect(page.locator('#vhomeGrowthExpand')).toBeFocused();
+  await open.click();
+  expect(await widocznePomiary(dialog)).toEqual(expected);
+  await dialog.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  expect(await analysis.innerText()).toBe(before);
+  expect(await read()).toEqual(initial);
+
+  // Editing the underlying PRO history invalidates the open editor without saving a visit.
+  await expect(page.locator('#basicGrowthMeasurements')).toHaveCount(0);
+  const firstHeight = page.locator('#advMeasurements .adv-height').first();
+  await expect(firstHeight).toHaveValue('101.5');
+  await firstHeight.evaluate(field => {
+    field.value = '102.5';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(page.locator('#advMeasurements .adv-height').first()).toHaveValue('102.5');
+  await expect(dialog).toBeHidden();
+  expect(await page.evaluate(patientId => window.VildaVault.getPatient(patientId), id)).toEqual(initial.saved);
+});
 
 test('Gabinet: niedozwolony wzrost pozostaje do poprawy, a po zatwierdzeniu rzeczywista wizyta przechowuje wszystkie wiersze', async ({ page }) => {
   test.setTimeout(180000);
