@@ -1018,7 +1018,7 @@ i 5d: `docs/ZRODLA_ARTEFAKTOW.md`, P-OTYLOSC-ZDARZENIA. Do wiadomości właścic
 - zmiana leku to dwa zapisy, bo sejf nie zapisuje dwóch notatek naraz. Zamknięcie strony między nimi zostawia samo Zakończenie, czyli poprawny stan;
 - dwa okna, które zapisują w tej samej chwili, mogą dać dwa Zakończenia. Nic nie ginie, a wpis porządkuje się w DocPro.
 
-**Stan PR 5b (2026-12-30): kod gotowy; tabela 17 przypadków przyjęta („Przyjmuję całość 5b”), uzupełnienia spoza tabeli czekają na akceptację.** Po wizycie bez pomiaru „Status” pokazuje ostatnie zmierzone wartości, każdą z
+**Stan PR 5b (2026-12-30): kod gotowy; tabela 17 przypadków przyjęta („Przyjmuję całość 5b”), trzy uzupełnienia spoza tabeli też („Przyjmuję uzupełnienia”).** Po wizycie bez pomiaru „Status” pokazuje ostatnie zmierzone wartości, każdą z
 datą i wiekiem z dnia pomiaru. Tabela 17 przypadków: `docs/clinical/ALGORITHMS.md`, P-STATUS-OSTATNI-POMIAR. Przy wizycie z
 samą masą albo samym wzrostem druga wartość jest z wcześniejszej wizyty (wiersze 11 i 12, przyjęte). Do wiadomości właściciela:
 

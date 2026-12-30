@@ -63301,8 +63301,9 @@ i dokumenty bez zmian. Decyzja kliniczna należy do lekarza.
 
 ## P-STATUS-OSTATNI-POMIAR — Karta pacjenta: „Status” po wizycie bez pomiaru (PR 5b etapu 5 otyłości, 2026-12-30)
 
-**Stan: tabela niżej (wiersze 1–17) zaakceptowana klinicznie przez właściciela 2026-12-30: „Przyjmuję całość 5b”.** Na akceptację
-czekają uzupełnienia spoza tabeli: reguła 8 (brak daty urodzenia), data przy talii i masa z wpisu leczenia pod kreską.
+**Stan: tabela niżej (wiersze 1–17) zaakceptowana klinicznie przez właściciela 2026-12-30: „Przyjmuję całość 5b”.** Tego samego
+dnia przyjął trzy uzupełnienia spoza tabeli („Przyjmuję uzupełnienia”): regułę 8 (brak daty urodzenia), datę przy talii i masę z
+wpisu leczenia pod kreską.
 
 **Stan przed zmianą.** Sekcja „Pomiar” brała masę i wzrost tylko z ostatniej wizyty. Po wizycie bez pomiaru (np. telefonicznej)
 znikały wzrost, masa, BMI i wskaźnik Cole'a. Nie było też widać nowszej masy od pacjenta z „Wpisów leczenia”.
@@ -63327,7 +63328,7 @@ znikały wzrost, masa, BMI i wskaźnik Cole'a. Nie było też widać nowszej mas
 6. Nie bierzemy wizyt z Kosza, zastąpionych wersji ani ręcznej tabeli dawnych pomiarów. Wpis leczenia zostaje po przeniesieniu
    wizyty do Kosza, więc nadal się liczy (wiersz 15).
 7. Brak płci: same liczby, daty i dopiski, bez centyli, kolorów, wskaźnika Cole'a i masy docelowej.
-8. Brak daty urodzenia (**uzupełnienie poza tabelą, czeka na akceptację właściciela**): wieku nie da się porównać z datą. Gdy w
+8. Brak daty urodzenia (uzupełnienie poza tabelą, przyjęte 2026-12-30): wieku nie da się porównać z datą. Gdy w
    wizycie nie zapisano daty pomiaru, „Status” podaje dzień wizyty („Zapisany pomiar · z wizyty 15.12.2025”, w kafelku „wizyta
    15.12.2025”), a w dawnym zapisie bez daty wizyty dzień zapisu („z zapisu 10.03.2024”). Próg 3 miesięcy liczy się z dni wizyt,
    nie z wpisanego wieku. Dzień zapisu albo sam wpisany wiek to za mało: u dziecka zostaje ostatnie zmierzone BMI i „potrzebny
