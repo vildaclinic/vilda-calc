@@ -215,6 +215,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'otylosc-zgoda-poza-chpl.spec.mjs',
     // Lek z „Ustaw” i zapis starszej wizyty z DocPro wobec listy z dziennika na Start (P-OTYLOSC-LISTY).
     'home-otylosc-lustro-docpro.spec.mjs',
+    // Włączenie, Zakończenie i zmiana leku: dziennik, zapis wizyty i listy pacjentów na prawdziwej stronie (P-OTYLOSC-ZDARZENIA, etap 5).
+    'otylosc-zdarzenia-zapis.spec.mjs',
   ]),
   zrodla: zrodlaOtylosci('obesity_therapy_monitor.js', 'obesity_therapy.js', 'obesity_response_criteria.js',
     'vilda_otylosc_leki_dane.js', 'vilda_cykle_leczenia.js', 'vilda_otylosc_wpisy.js', 'vilda_otylosc_karta_ui.js',

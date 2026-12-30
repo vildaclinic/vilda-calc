@@ -7612,6 +7612,35 @@ pliku ładowanego przez strony. Czytelne źródła:
 **Granice.** Sejf, manifest natywny, eksport, import, monitor DocPro i `vilda_otylosc_wpisy.js` bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
 `node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
 
+## Zdarzenia przebiegu leczenia otyłości w Karcie (P-OTYLOSC-ZDARZENIA, etap 5, PR 5a, 2026-12-30)
+
+Włączenie, Zakończenie i zmiana leku. Ustalenia: `docs/OTYLOSC_ETAP5_USTALENIA.md`. PR 5a daje samo API, bez okien i przycisków. Nie ma nowego pliku
+ładowanego przez strony. Czytelne źródła:
+
+- `vilda_cykle_leczenia.js`, przełącznik: `ZDARZENIA_W_KARCIE` (jedna linia, `false`; włącza go PR 5d). Przy `false` `zdarzenie` zwraca `wylaczone`, zanim cokolwiek
+  odczyta, a dostęp, jeden wpis z pomiarem wizyty, ostrzeżenie przed Koszem i wiek w „+ Kontynuacja” działają jak po etapie 4;
+- `vilda_cykle_leczenia.js`, dziennik: `planZdarzenia` (jeden plan; Zakończenie przed Włączeniem, które ma chwilę o 1 ms późniejszą, więc kolejność nie zależy od losowej końcówki numeru),
+  `sprawdzZdarzenie` (oba wpisy przez reguły przed zapisem, z numerami jak przy zapisie), `wpisyNaLiscie`
+  (czy zapisana wizyta zna wpisy), `wpisyZPomiaremWizyty`, `kontynuacjaPozaWizyta`, `maWiek` i `wiekDoWpisu`. `planNowego` odmawia nowego wpisu bez
+  wieku także przy wyłączonym przełączniku. Monitor DocPro odmawia go wcześniej tym samym warunkiem (lata i miesiące razem powyżej zera), więc nic się
+  w nim nie zmienia. Wartości ujemnych nie przyjmują dodatkowo `maWiek` i `planZdarzenia`, czyli tylko nowa droga z Karty. Okno „+ Kontynuacja” ma do PR 5d wyjątek (`bezWieku`);
+- `vilda_cykle_leczenia.js`, Karta: `VildaDziennikOtylosciUI.zdarzenie(ctx, opcje)` z `zapisz()` przy otwartym oknie (dziennik) i `zakoncz()` po jego zamknięciu (wizyta).
+  `VildaHomeEncounter.save` przy otwartym oknie nie zapisuje, dlatego kroki są dwa. Wyniki i kody są w komentarzu funkcji. `wizytaZapisana: true` obok `nic`
+  znaczy, że nowa wizyta już się zapisała, a wpis nie: okno z PR 5c ma wtedy napisać „Wpisu nie zapisano”;
+- `vilda_otylosc_karta_ui.js`: `wolnoZdarzenie` (dostęp ze świeżego odczytu), `dostepZdarzen` (to samo dla przycisków) i `wpisZInnymPomiarem` (tekst
+  i przycisk ostrzeżenia dotyczą tego samego wpisu).
+
+**Wynik zapisu** pochodzi z ponownego odczytu: po błędzie z dziennika, a po zapisie wizyty z listy w najpóźniej zapisanej wizycie. Nie decyduje o nim
+treść błędu ani wartość z `save`. Ponowienie idzie tym samym planem i tymi samymi numerami wpisów, więc niczego nie powtarza.
+
+**Testy.** `otylosc-zdarzenia-dostep`, `otylosc-zdarzenia-plan` i `otylosc-zdarzenia-zapis` (prawdziwy sejf i moduły) oraz
+`tests/e2e/otylosc-zdarzenia-zapis.spec.mjs` (prawdziwa strona, w zestawie otyłości). Przełącznik włącza w nich
+`tests/support/przelacznik-zdarzen-otylosci.mjs`, podmieniając jedną linię prawdziwego pliku.
+
+**Granice.** Sejf, manifest natywny, `vilda_home_encounter.js`, monitor DocPro, `vilda_auth_ui.js`, reguły cykli, wzory i progi bez zmian. Wersje ustawia
+`npm run podbij-wersje`; po nim `node tools/build-visit-ui-precache.mjs --write` i, gdy zmienił się `vilda_auth_ui.js`,
+`node tools/clinical-audit-auth-delta.mjs --write`.
+
 ## Widok „Wpisy” leczenia otyłości (P-OTYLOSC-WPISY-WIDOK, etap 7, część pierwsza, 2026-12-29)
 
 Liczby i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-WPISY-WIDOK; ustalenia: `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Etap 7”. Czytelne źródła:
@@ -7739,6 +7768,36 @@ wyłącznie z migawki. Wiek kostny tej wizyty liczy teraz `boneAgeForChart` w `v
 migawki (pole `boneAgeMonths`), z tej samej reguły P-WIEK-KOSTNY-ODCZYT. Reguła, wartości i zapis bez zmian.
 Test granicy: `centile-live-render-adapter.spec.mjs`; pole migawki: `centile-live-data.test.mjs`.
 `header-patient-status-offline.spec.mjs` porównuje sesję ze starszym wydaniem i zna teraz końcówkę klucza obliczeń z #1420.
+
+## Porządkowanie przekazywania pól między kartami (P-KARTY-PRZEKAZYWANIE, `custom-fixes.js`, `vilda_persistence_adapter.js`, 2026-12-30)
+
+Lustro pól formularza wysyłało tę samą wiadomość dwiema drogami. Teraz używa jednej: kanału `BroadcastChannel`.
+Mają go wszystkie przeglądarki, w których działa kartoteka (`Object.hasOwn`, Safari od 15.4). Treść wiadomości, chwile wysyłki, sprawdzanie osoby i uprawnień oraz odbiór bez zmian.
+Klucze przekazywania nie są stanem aplikacji, więc każda strona zaczyna bez nich, a `VildaPersistence.clearUserState` obejmuje także je.
+
+```js
+// custom-fixes.js, l(wiadomość): try{i&&i.postMessage(wiadomość)}catch{}
+//    (i — kanał "vilda-form-mirror"); oba wywołania l() nie wołają już osobno postMessage.
+// vilda_persistence_adapter.js: nowa funkcja clearFieldRelay() — wywołanie przy starcie adaptera i na początku Xe (clearUserState).
+```
+
+**Zmiana kliniczna: NIE.** Testy: `tests/unit/karty-przekazywanie-pol.test.mjs`, `tests/unit/form-mirror-writer-authority.test.mjs`
+(blok P-KARTY-PRZEKAZYWANIE), `tests/e2e/karty-przekazywanie-pol.spec.mjs`.
+
+## Łatka P-DOCPRO-COFNIETY-WPIS — wpis cofnięty w DocPro (`vilda_data_import_export.js`, 2026-12-29)
+
+Decyzja właściciela z 2026-12-29: zapisujemy tylko ostateczną wartość. Przyczyna, reguła, przypadki i granice:
+`docs/clinical/ALGORITHMS.md`, P-DOCPRO-COFNIETY-WPIS. Zmiana jest w czytelnym obszarze zapisu wizyty z DocPro.
+
+| Kotwica | Co wstawiono |
+|---|---|
+| `let anonymousClcrRestore=null,correctedHistory=null` i `invalidateSaveScope` | Zmienna `borrowedIntakeVisit` i jej zerowanie |
+| `docProIntakeForVisit`, warunek „pomiar bez zmian” | Dodatkowe `!borrowed`; przed zwróceniem wyniku kalkulatora zapamiętanie osoby i wizyty |
+| przed `growthPairProblem` | Nowa funkcja `carryUndoneDocProIntake` |
+| `mergeMainSessionOwnedFields`, wywołanie `applyDocProVisitIntake` | Gdy Start nie ma jeszcze cofniętego wpisu, szkic dostaje spożycie, z którym DocPro otworzył wizytę |
+
+Testy: `tests/unit/docpro-cofniety-wpis.test.mjs`, `tests/e2e/docpro-cofniety-wpis.spec.mjs`
+(pomocnik `tests/support/docpro-cofniety-wpis.mjs`). Wersje ustawia `npm run podbij-wersje`.
 
 ## Pasek o odmowie chmury w nagłówku (P-PASEK-ODMOWY-CHMURY, 2026-12-29)
 
