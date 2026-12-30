@@ -592,7 +592,9 @@
       var source = items[0]?.title.source;
       var shared = !!source && items.every(function (item) { return item.title.label && item.title.source === source; });
       reference.hidden = !shared;
-      if (shared && reference.textContent !== 'Siatki ' + source) reference.textContent = 'Siatki ' + source;
+      // Tytuł siatki zespołu Downa brzmi „siatka DS (Zemel 2015)”: nagłówek nie powtarza słowa „siatka”.
+      var heading = 'Siatki ' + String(source || '').replace(/^siatka /, '');
+      if (shared && reference.textContent !== heading) reference.textContent = heading;
       items.forEach(function (item) {
         if (!item.title.label) return;
         var label = item.title.label + (!shared && item.title.source ? ' · ' + item.title.source : '');

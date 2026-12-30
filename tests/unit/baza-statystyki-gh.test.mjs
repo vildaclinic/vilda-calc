@@ -11,6 +11,8 @@ function srodowisko() {
   loadBrowserScript('vilda_tempo_wzrastania.js', win);
   loadBrowserScript('vilda_trajectory_analysis.js', win);
   loadBrowserScript('vilda_patients_list.js', win);
+  win.document = { addEventListener() {}, getElementById: () => null, querySelectorAll: () => [] };
+  loadBrowserScript('vilda_ds_source.js', win); // reguła populacji pacjenta
   const deps = { tempo: win.VildaTempoWzrastania, kursy: win.VildaTrajectoryAnalysis.ghKursy };
   return { ...win.VildaPatientsList, deps, win };
 }
@@ -141,21 +143,22 @@ describe('Jeden pacjent leczony GH (ghPatient)', () => {
   });
 
   it('zmiana hSDS: kontrola 1. roku minus Włączenie, na siatce i populacji z karty; bez płci — brak', () => {
-    const { ghPatient, deps } = srodowisko();
+    const { ghPatient, deps, win } = srodowisko();
     const wywolania = [];
     const sds = (o) => { wywolania.push(o); return o.wzrost / 10 - o.wiekMies / 100; };
-    const wynik = ghPatient({ ...ALA, zscore: { dataSource: 'palczewska' }, clinical: { downSyndrome: true } }, { ...deps, sds, defaultSource: 'OLAF' });
+    const zapis = { ...ALA, zscore: { dataSource: 'palczewska' }, clinical: { downSyndrome: true } };
+    const wynik = ghPatient(zapis, { ...deps, sds, defaultSource: 'OLAF', populacja: win.VildaDsSource.populacjaKarty(null, zapis) });
     expect(wynik.deltaSds).toBeCloseTo((11.88 - 0.84) - (10.92 - 0.72), 6);
     expect(wywolania).toEqual([
       { wzrost: 109.2, plec: 'F', wiekMies: 72, zrodlo: 'PALCZEWSKA', populacja: 'DS' },
       { wzrost: 118.8, plec: 'F', wiekMies: 84, zrodlo: 'PALCZEWSKA', populacja: 'DS' },
     ]);
     wywolania.length = 0;
-    ghPatient(BARTEK, { ...deps, sds, defaultSource: 'WHO' });
+    ghPatient(BARTEK, { ...deps, sds, defaultSource: 'WHO', populacja: win.VildaDsSource.populacjaKarty(null, BARTEK) });
     expect(wywolania.map((o) => [o.zrodlo, o.populacja, o.plec])).toEqual([['WHO', 'OGOLNA', 'M'], ['WHO', 'OGOLNA', 'M']]);
-    expect(ghPatient({ ...ALA, user: { sex: '' } }, { ...deps, sds }).deltaSds, 'silnik hSDS nie dostaje zgadywanej płci').toBeNull();
-    expect(ghPatient(ALA, { ...deps, sds: () => null }).deltaSds).toBeNull();
-    expect(ghPatient(ALA, deps).deltaSds, 'strona bez silnika hSDS').toBeNull();
+    expect(ghPatient({ ...ALA, user: { sex: '' } }, { ...deps, sds, populacja: 'OGOLNA' }).deltaSds, 'silnik hSDS nie dostaje zgadywanej płci').toBeNull();
+    expect(ghPatient(ALA, { ...deps, sds: () => null, populacja: 'OGOLNA' }).deltaSds).toBeNull();
+    expect(ghPatient(ALA, { ...deps, populacja: 'OGOLNA' }).deltaSds, 'strona bez silnika hSDS').toBeNull();
   });
 });
 
