@@ -23,6 +23,13 @@ function loadAuthDependencies(){
   return f;
 }
 function getPendingAuthLoad(){return pendingAuthLoad}
+// After F5 the vault is still locked while the tab's saved session is being
+// reopened. This is not the same as having no login.
+function isRestoringLogin(){
+  if(!l()||E()||v())return false;
+  var auth=n.VildaAuthUI;
+  return auth?typeof auth.isBootReady==="function"&&!auth.isBootReady():!!pendingAuthLoad;
+}
 function I(){n.VildaLabSnapshot&&n.VildaLabTestosteroneUnits&&n.VildaLabAssessmentUI&&n.VildaSyncEpoch&&n.VildaHormoneReferenceSnapshot&&n.VildaLabRangeSnapshot&&n.VildaHormoneReferenceUI&&n.VildaLabHistory&&n.VildaLabResultPresentation&&n.VildaLabResultChart&&n.VildaResultDetailsDialog&&n.VildaLabHistoryTab&&n.VildaPubertyAssessment&&n.VildaCarePlans&&n.VildaRemindersPrivacy&&n.VildaGlobalSearch&&n.VildaGlobalSearchView&&n.VildaBirthAssessment&&n.VildaPatientSgaModel&&n.VildaPatientSgaUI&&n.VildaVault&&n.VildaProAccess||l()&&w()}// P-CHIP-STRONY: pages without a form read the same shared session as
 // Start/DocPro/Klirens. Load the indicator after auth; the shell host
 // keeps its own proxy and selection of the ready form owner.
@@ -90,7 +97,7 @@ if(n.document&&typeof n.document.addEventListener==="function")
   ["mousedown","keydown","touchstart","scroll","pointerdown"].forEach(function(type){
     try{n.document.addEventListener(type,relayTabActivity,{passive:true})}catch(_){}
   });
-var h=n.document;h&&(h.readyState==="loading"?h.addEventListener("DOMContentLoaded",function(){I();initPageSaveStatus()},{once:!0}):(I(),initPageSaveStatus())),n.VildaSession={VERSION:1,TOOLTIPS:c,isLoggedIn:v,isGuestMode:E,getCurrentUser:L,hasSessionKey:l,getPatient:p,getSaveButtonState:P,getPatientsButtonState:_,notifySessionChanged:g,fireEvent:y,ensureAuthLoaded:w,getPendingAuthLoad:getPendingAuthLoad}})(typeof window<"u"?window:this);
+var h=n.document;h&&(h.readyState==="loading"?h.addEventListener("DOMContentLoaded",function(){I();initPageSaveStatus()},{once:!0}):(I(),initPageSaveStatus())),n.VildaSession={VERSION:1,TOOLTIPS:c,isLoggedIn:v,isGuestMode:E,getCurrentUser:L,hasSessionKey:l,getPatient:p,getSaveButtonState:P,getPatientsButtonState:_,notifySessionChanged:g,fireEvent:y,ensureAuthLoaded:w,getPendingAuthLoad:getPendingAuthLoad,isRestoringLogin:isRestoringLogin}})(typeof window<"u"?window:this);
 
 /* The redesign allows a named chart with expressly unspecified sex. Two older
  * clinical editors cannot safely interpret or round-trip that chart yet. */
