@@ -20153,8 +20153,13 @@ rozkurczowy u chłopców o 10–25 mm Hg, u dziewczynek o 7–21; skurczowy u ch
 u dziewczynek o 5–14 wyżej. Ocena bywała więc zaniżona.
 
 **Wpływ kliniczny.** Część dzieci od 1 roku do 3 lat dostaje wyższą ocenę, a z nią zalecenia dotyczące diagnostyki
-i leczenia. Ocena niższa niż dotąd jest możliwa tylko u wysokich chłopców, gdy decyduje ciśnienie skurczowe: dawny próg
-bywał tam niższy o mniej niż 1 mm Hg. Przykłady (osoby fikcyjne, dobrane blisko progów; P95 skurczowe/rozkurczowe, przed → po; SDS CDC w obu):
+i leczenia. U wyższych chłopców (SDS wzrostu od ok. 0,3) ocena może też spaść o jeden stopień, także z II na I, gdy decyduje
+ciśnienie skurczowe. Dawny próg skurczowy bywał tam niższy niż w raporcie; przy SDS od −2 do 2 najwyżej o ok. 0,2 mm Hg
+dla 90. centyla, 0,6 dla 95. i 1,4 dla 99., od którego zależy II stopień. Przykład: chłopiec 2 lata 11 mies., 102 cm
+(SDS CDC +1,90), 125/60. Próg II stopnia (99. centyl + 5 mm Hg) wynosił 124,3, a według raportu wynosi 125,6, więc ocena
+zmienia się z II na I stopień. U dziewczynek i dla ciśnienia rozkurczowego dawne progi były zawsze wyższe.
+
+Przykłady (osoby fikcyjne, dobrane blisko progów; P95 skurczowe/rozkurczowe, przed → po; SDS CDC w obu):
 
 | Dziecko | Ciśnienie | P95 | Ocena |
 |---|---|---|---|

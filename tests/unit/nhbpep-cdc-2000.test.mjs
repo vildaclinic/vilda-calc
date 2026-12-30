@@ -358,6 +358,8 @@ describe('Moduł nadciśnienia: to, co widzi użytkownik', () => {
     ['M', 2, 6, 91, 112, 72, [104, 108, 115], [59, 64, 72], I],
     ['F', 2, 6, 90, 107, 60, [103, 106, 114], [61, 65, 73], I],
     ['F', 1, 6, 76, 100, 55, [99, 102, 109], [56, 60, 67], WYSOKIE],
+    // Wysoki chłopiec: próg II stopnia to 125,6 mm Hg. Dawny wzór dawał 124,3, czyli II stopień.
+    ['M', 2, 11, 102, 125, 60, [109, 113, 121], [64, 68, 76], I],
   ])('od 1 roku do 3 lat progi i ocena jak w raporcie: %s, %i l. %i mies., %i cm, %i/%i', (sex, age, ageMonths, height, sbp, dbp, s, d, ocena) => {
     const tekst = zalecenia({ sex, age, ageMonths, height, sbp, dbp });
     expect(tekst).toContain(`${sbp}/${dbp} mm Hg → ${ocena}`);
