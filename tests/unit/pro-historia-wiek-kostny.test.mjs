@@ -184,7 +184,8 @@ describe('okno „Sprawdź wcześniejsze pomiary”', () => {
     const w = {CustomEvent:class { constructor(type, init) { Object.assign(this, {type}, init); } }, VildaHomeWorkspace:{refresh() {}},
       VildaHomeEncounter:{growthReviewPending:() => true, state:() => ({mode:'edit'}),
         prepareGrowthReview:async () => ({items, current:() => true, submit:async wybor => { wyslane.push(wybor); return true; }})}};
-    const reviewGrowth = vm.runInNewContext('async ' + funkcjaZ(zrodlo('vilda_home_gabinet.js'), 'reviewGrowth') + '\nreviewGrowth', {
+    const reviewGrowth = vm.runInNewContext(['describeMeasurement', 'reviewGrowth'].map(nazwa =>
+      (nazwa === 'reviewGrowth' ? 'async ' : '') + funkcjaZ(zrodlo('vilda_home_gabinet.js'), nazwa)).join('\n') + '\nreviewGrowth', {
       w, d, owns:() => true, access:() => true, capturePatientScreen:() => () => true, editDisplayed:async () => true,
       selecting:false, historyView:null, screen:'edit', showMessage() {}, detach() {}, showOverview() {}, schedule() {},
     });
