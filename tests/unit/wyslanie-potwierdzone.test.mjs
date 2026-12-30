@@ -431,7 +431,7 @@ it('Terminarz zgłasza mostkowi każdą zmianę listy oczekujących i jej termin
 });
 
 // Strażnik wylogowania: strona główna i panele z własnym stanem zapisu.
-function wylogowanie({ stan = 'saved', okna = 1, tryb = 'cloud-only' } = {}) {
+function wylogowanie({ stan = 'saved', okna = 1, tryb = 'cloud-only', konflikt = null } = {}) {
   const doc = atrapaDokumentu(); doc.head = doc.documentElement.insertBefore(doc.createElement('head'), doc.body);
   doc.querySelector = () => null; doc.querySelectorAll = () => [];
   const zdjete = new Set(), dodaj = doc.addEventListener;
@@ -446,7 +446,7 @@ function wylogowanie({ stan = 'saved', okna = 1, tryb = 'cloud-only' } = {}) {
   const win = Object.assign(panele[0].win, {
     document: doc, setTimeout, clearTimeout, setInterval, clearInterval, addEventListener() {}, alert() {},
     VildaVault: { isUnlocked: () => true, onLock() {}, isCloudOnlyMode: () => tryb === 'cloud-only', isEphemeralMode: () => false },
-    VildaSaveStatusIndicator: { getCurrentDecision: () => ({ ready: true, state: stan, scope: zakres }), isCurrentDecision: () => true,
+    VildaSaveStatusIndicator: { getCurrentDecision: () => ({ ready: !konflikt, state: stan, scope: zakres, planConflict: konflikt }), isCurrentDecision: () => true,
       isCurrentDecisionOwner: () => true, isCurrentDecisionAfterSave: () => true, getLastPatientName: () => 'Fikcyjna Lena' },
     VildaDataImportExport: { isSaveUserDataPending: () => false }, VildaPersistence: { readMainSession: () => null },
     sessionStorage: magazyn(new Map()), VildaChrome: { editors: 'dialog' },
@@ -457,6 +457,7 @@ function wylogowanie({ stan = 'saved', okna = 1, tryb = 'cloud-only' } = {}) {
   const wyloguj = vi.fn(), zostan = vi.fn();
   return { win, panele, kolejnosc, wyloguj, zostan, kliknij: () => win.VildaUnsavedGuard.signOut({ vault: win.VildaVault, onProceed: wyloguj, onCancel: zostan }),
     okno: () => doc.body.querySelector('[role="dialog"]')?.getAttribute('aria-label') || null,
+    przyciski: () => doc.body.querySelectorAll('button').filter(b => !b.hidden).map(b => b.textContent),
     nacisnij: tekst => doc.body.querySelectorAll('button').find(b => b.textContent === tekst && !b.hidden).click() };
 }
 const CZEKA = 'Dane czekają na wysłanie do chmury';
@@ -502,6 +503,16 @@ describe('„Wyloguj się” przy zapisie bez potwierdzenia', () => {
     expect([h.kolejnosc, h.wyloguj.mock.calls.length]).toEqual([[1], 1]);
     const bez = wylogowanie({ stan: 'dirty' }); bez.kliknij(); await tick(0); bez.nacisnij('Odrzuć zmiany i wyloguj się');
     expect([bez.kolejnosc, bez.wyloguj.mock.calls.length]).toEqual([[], 1]);
+  });
+
+  it('plan zmieniony w trakcie sesji: po odrzuceniu danych z formularza okno wysyłania ma swoją treść i ponowienie', async () => {
+    const h = wylogowanie({ stan: 'dirty', konflikt: 'draft' }); h.panele[0].czeka = true; h.panele[0].wynik = async () => { throw Error('402'); };
+    h.kliknij(); await tick(0); expect(h.kolejnosc).toEqual([]);
+    h.nacisnij('Odrzuć dane i wyloguj się'); await tick(20);
+    expect([h.okno(), h.kolejnosc, h.wyloguj.mock.calls.length]).toEqual([CZEKA, [0], 0]);
+    expect(h.przyciski()).toEqual(['Wyślij ponownie i wyloguj się', 'Wyloguj się mimo to', 'Wróć']);
+    h.panele[0].wynik = async () => ({ action: 'uploaded' }); h.nacisnij('Wyślij ponownie i wyloguj się'); await tick(20);
+    expect([h.okno(), h.wyloguj.mock.calls.length]).toEqual([null, 1]);
   });
 
   it('wszystko potwierdzone: wylogowuje od razu, bez okna i bez wysyłania', () => {

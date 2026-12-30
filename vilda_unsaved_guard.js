@@ -585,7 +585,8 @@ function VildaGuardRunDecision(options, decision) {
   var leaving = options.reason === "signOut" ? options.leaving : null, own = decision.win || f, form = own.document;
   var proceed = typeof options.onProceed === "function" ? options.onProceed : function () {};
   var cancel = typeof options.onCancel === "function" ? options.onCancel : function () {};
-  var plan = !decision.ready && !!decision.planConflict;
+  // Okno wysyłania zapisanych danych nie jest pytaniem o dane z innego planu, choć formularz nadal może je mieć.
+  var plan = !decision.ready && !!decision.planConflict && !leaving?.saved;
   if (!leaving && (!decision.ready && !plan || !VildaGuardDecisionCurrent(decision))) {
     cancel(); VildaGuardUnavailable(decision.ready || plan); return;
   }
