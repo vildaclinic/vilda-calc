@@ -13,9 +13,11 @@ async function dwaRazyF5(page, ms) {
   await page.waitForTimeout(ms);
   return odswiez(page, 'klirens');
 }
-for (const [nazwa, procesor, przerwy] of [['zwykły komputer', 1, [0, 0.5, 1, 20, 60, 120]], ['wolny komputer', 4, [0, 60, 150, 300]]])
-  test(`dwa szybkie F5 w „Klirensie” zachowują kreatyninę, wzór i powrót: ${nazwa}`, async ({ page }) => {
-    // Kilka odświeżeń z rzędu przy zwolnionym procesorze trwa dłużej niż pozostałe przypadki.
+// Jedna runda przy zwolnionym procesorze trwa na CI ok. minuty, więc każda jest osobnym testem.
+for (const [nazwa, procesor, przerwy] of [['zwykły komputer', 1, [0, 0.5, 1]], ['zwykły komputer', 1, [20, 60, 120]],
+  ...[0, 60, 150, 300].map(ms => ['wolny komputer', 4, [ms]])])
+  test(`dwa szybkie F5 w „Klirensie” zachowują kreatyninę, wzór i powrót: ${nazwa}, ${przerwy.join('/')} ms`, async ({ page }) => {
+    // Odświeżenia przy zwolnionym procesorze trwają dłużej niż pozostałe przypadki.
     test.setTimeout(300_000);
     await osobaNaStarcie(page, DOROSLY);
     await badanie(await przejdz(page, 'klirens'), 'egfr', '0.8');

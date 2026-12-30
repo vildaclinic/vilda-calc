@@ -1,6 +1,6 @@
 {
   "opis": "Sekundy na plik (pierwsza próba każdego testu) z playwright.config.mjs. Odświeżenie: node tests/scripts/odlamki-e2e.mjs --pomoc.",
-  "zrodlo": "16 raportów JSON pełnego przebiegu CI (4 workery), Playwright 1.61.1, 2026-12-30. https://github.com/vildaclinic/vilda-calc/actions/runs/52817349281 Wyjątek: odłamek 14/16 został przerwany limitem czasu przed końcem pliku powrot-z-klirensu-szkic, dlatego tabelę złożono poza --czasy-z. Pięć plików powrot-z-klirensu-* (podział tamtego pliku) to sumy czasów poszczególnych testów z tego przebiegu, a 5 testów bez wyniku wpisano po 26 s, tyle co dwa ukończone testy tej samej pętli (25,7 i 26,0 s). Następne --czasy-z z pełnego przebiegu zastąpi je pomiarem. Scenariusze otyłości z SCENARIUSZE_OTYLOSCI poza trzema siatkami zachowują wcześniejszy stan tabeli (dawny pomiar albo brak wpisu): w tym przebiegu zajęły razem 87 min przy limicie 15 min z tests/unit/odlamki-e2e.test.mjs, a skład grupy i limit wymagają osobnej decyzji.",
+  "zrodlo": "16 raportów JSON pełnego przebiegu CI (4 workery), Playwright 1.61.1, 2026-12-30. https://github.com/vildaclinic/vilda-calc/actions/runs/52817349281 Wyjątek: odłamek 14/16 został przerwany limitem czasu przed końcem pliku powrot-z-klirensu-szkic, dlatego tabelę złożono poza --czasy-z. Pięć plików powrot-z-klirensu-* (podział tamtego pliku) to sumy czasów poszczególnych testów z tego przebiegu, a 5 testów bez wyniku wpisano po 26 s, tyle co dwa ukończone testy tej samej pętli (25,7 i 26,0 s). Do powrot-z-klirensu-odswiezenia doliczono szacunkowo cztery przygotowania danych po rozdzieleniu rund podwójnego F5. Następne --czasy-z z pełnego przebiegu zastąpi je pomiarem. Scenariusze otyłości z SCENARIUSZE_OTYLOSCI poza trzema siatkami zachowują wcześniejszy stan tabeli (dawny pomiar albo brak wpisu): w tym przebiegu zajęły razem 87 min przy limicie 15 min z tests/unit/odlamki-e2e.test.mjs, a skład grupy i limit wymagają osobnej decyzji.",
   "pliki": {
     "aktualizacje-ustawienia-mobile.spec.mjs": 53.7,
     "aktualizacje-ustawienia.spec.mjs": 128.2,
@@ -804,7 +804,7 @@
     "powloka-zrodla-wstecz.spec.mjs": 58.3,
     "powrot-z-klirensu-acr.spec.mjs": 399.7,
     "powrot-z-klirensu-nowa-osoba.spec.mjs": 336.2,
-    "powrot-z-klirensu-odswiezenia.spec.mjs": 405.9,
+    "powrot-z-klirensu-odswiezenia.spec.mjs": 560,
     "powrot-z-klirensu-szkic.spec.mjs": 748.3,
     "powrot-z-klirensu-wiek-diety.spec.mjs": 401.1,
     "pro-bez-banera-tempa.spec.mjs": 63.8,
