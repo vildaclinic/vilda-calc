@@ -43106,6 +43106,47 @@ zapisywała stosów. Że w CI zadziałała ta sama kolejność, wnioskuję z ide
 końcowego, braku wieku w nagłówku w zapisie przebiegu i kroków testu z CI, w których
 wspólne pola przeszły kontrolę przed nawigacją.
 
+### P-PIERWSZY-WPIS — dane wpisane zaraz po pokazaniu strony trafiają do wszystkich ekranów, 2026-12-30
+
+**Problem** (zmierzone na `audyt` 246655bb, prawdziwa klawiatura, dane fikcyjne). Po pokazaniu Startu autozapis czeka ok. 0,9 s.
+Pauza chroni przed zapisem niepełnego formularza w trakcie odtwarzania i przed spóźnionymi wpisami z kodu (inne ramki, poprzednia
+osoba). Wpis lekarza z tego czasu trafiał do kolejki, a wartość, którą strona z niego wylicza, była odrzucana razem ze spóźnionymi
+wpisami. Dotyczyło to wieku z daty urodzenia, nazwiska z imieniem oraz daty usuniętej przyciskiem. Wspólne pola zachowywały wtedy
+poprzedni wiek albo poprzednie nazwisko. „Wyczyść” zamyka magazyn na 2,5 s: dane nowej osoby wpisane w tym czasie nie trafiały nigdzie,
+a „Jednostki laboratoryjne” pracowały bez wieku. Start był poprawny do odświeżenia, poza jednym
+wyjątkiem: data usunięta przyciskiem „×” wracała na Start już przy powrocie z innego ekranu, a pole wieku pokazywało wtedy wiek z tej
+daty zamiast wpisanego. Po F5 w zwykłej pauzie Start też mógł pokazać poprzednią datę albo wiek, a po F5 w ciągu 2,5 s od „Wyczyść” był pusty.
+
+**Reguła.**
+1. Wartość, którą strona wpisuje w trakcie obsługi prawdziwego wpisu, wyboru albo kliknięcia, należy do tego wpisu. Czeka w tej samej
+   kolejce i podlega tej samej kontroli osoby, wizyty i konta.
+2. Wpis z kodu poza taką obsługą jest w pauzie pomijany jak dotąd. Długość pauzy się nie zmienia.
+3. Po wykonanym „Wyczyść”, bez wybranej osoby, prawdziwy wpis w pole pacjenta kończy zamknięcie magazynu (tak samo robi wczytanie
+   pacjenta). Pauza trwa dalej, więc spóźniony wpis z kodu nadal nie jest zapisywany. Kliknięcie, wpis w inne pole, odtwarzanie
+   i nieaktualny panel nie kończą zamknięcia.
+4. Przejście na inny ekran i F5 przed końcem pauzy zapisują kolejkę od razu. Samo pokazanie Startu niczego nie zapisuje.
+
+**Granice.** Badanie wpisane w „Klirensie” w ciągu 2,5 s po „Wyczyść”, bez wpisu w pole pacjenta, czeka jak dotąd na kolejną zmianę.
+Wartość, którą kod wpisuje dopiero po obsłużeniu wpisu (np. w opóźnionym przeliczeniu), nadal jest w pauzie pomijana.
+Zasady są takie same w PRO i Free.
+
+**Wpływ kliniczny.** Poprawność danych wejściowych: „Klirens” i „Jednostki laboratoryjne” liczą dla wieku i osoby widocznych na Starcie.
+Wzory, normy, progi, jednostki i zaokrąglenia bez zmian.
+
+Przypadki `wejście → wynik` (osoba 35 lat, 95 kg; wpis 0, 200, 500 i 850 ms po pokazaniu Startu):
+
+| Wejście | Przed | Po |
+|---|---|---|
+| data urodzenia sprzed 60 lat | „Jednostki lab.” 35 lat; „Klirens” po F5 35 lat | wszędzie 60 lat |
+| nowe nazwisko i imię | „Klirens” po F5: poprzednie nazwisko | wszędzie nowe |
+| data 60 lat usunięta „×”, wpisany wiek 35 | Start po powrocie: data wraca, 60 lat | wszędzie 35 lat, bez daty |
+| masa 70 kg, wzrost 160 cm | wszędzie poprawne | bez zmian |
+| „Wyczyść” i nowa osoba 60 lat | „Jednostki lab.” bez wieku | wszędzie nowa osoba |
+| samo pokazanie Startu | brak zapisu | bez zmian |
+
+**Testy.** `tests/unit/pierwszy-wpis-w-pauzie.test.mjs` (prawdziwe `vilda_persist_runtime.js`, adapter, `userData.js`, `vilda_dob_age.js`)
+i `tests/e2e/pierwszy-wpis-na-starcie.spec.mjs`. Testy nie stanowią walidacji klinicznej.
+
 ## Przycisk karty pacjenta w menu na innym panelu powłoki: karta wczytuje się raz (P-KARTA-Z-MENU, SW 1.1.680, `vilda_shell.js` 100, `vilda_home_gabinet.js` 39, 2026-12-03)
 
 **Zmiana kliniczna: NIE.** Wzory, progi, jednostki, dane, zapis, synchronizacja i treść karty bez zmian. Zmienia się
