@@ -162,8 +162,8 @@ describe('Pozostałe wywołania podają wiek jawnie (strażnik źródła)', () =
     const src = zrodlo('vilda_auth_ui.js');
     expect(src).toContain('var o=En(t,a,n,"HT",r,{wiekMies:null},Kp);');
     expect(src).toContain('var q=En(rt,S,18,"HT",h,{wiekMies:null},KartaPopulacja);');
-    expect(src).toContain('return i.getChildLMS(g,E/12,"HT",{wiekMies:null},Kp)}');
-    expect(src).toContain('return i.getChildLMS(g,E/12,"WT",{wiekMies:null},Kp)}');
+    expect(src).toContain('return i.getChildLMS(g,E/12,"HT",{wiekMies:null},Kp,c)}');
+    expect(src).toContain('return i.getChildLMS(g,E/12,"WT",{wiekMies:null},Kp,c)}');
     expect(src).not.toMatch(/getChildLMS\(g,E\/12,"(HT|WT)"\)/);
   });
 
@@ -191,7 +191,7 @@ describe('Pozostałe wywołania podają wiek jawnie (strażnik źródła)', () =
   });
 
   it('walidacja prognozy: f(…, { wiekMies: null })', () => {
-    expect(zrodlo('vilda_growth_prediction_validation_model.js')).toContain("var st = f(wzrost, plec, wiekLat, 'HT', { wiekMies: null }, populacja);");
+    expect(zrodlo('vilda_growth_prediction_validation_model.js')).toContain("var st = f(wzrost, plec, wiekLat, 'HT', { wiekMies: null }, populacja, siatka);");
   });
 
   it('wzrost rodziców na 18 lat w kartach Startu (inline_index_04, inline_index_07): {wiekMies:null}', () => {

@@ -110,7 +110,7 @@ describe('P-OTYLOSC-SAXENDA-18: próg BMI nieosiągnięty, a zmiany bmiSDS po 18
     expect(przed.tytul).toContain('ale bmiSDS spada — ocena kliniczna');
     const po = karta(cykl(PO, ocena(97, '3,0 mg', 'continue', bezWzrostu)));
     expect(po.tytul).toBe(NOWY);
-    expect(po.opis).toMatch(/Ocena z wpisu 04\.05\.2026 — ostatniego ze wzrostem; nowsze wpisy nie mają wzrostu\.$/);
+    expect(po.opis).toMatch(/Ocena z wpisu 04\.05\.2026 — ostatniego z masą i wzrostem; w nowszych brakuje jednego z nich\.$/);
   });
 
   // S18-6 (brak bmiSDS przed 18. urodzinami, brak płci): od P-OTYLOSC-OCENIA-LEKARZ w otylosc-ocenia-lekarz.test.mjs.

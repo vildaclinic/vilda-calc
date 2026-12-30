@@ -165,10 +165,10 @@ describe('Z37: „Postępy” dobierają kryterium ChPL według wieku przy Włą
   });
 
   // Decyzja mówi o wieku PRZY WŁĄCZENIU. Gdy go nie ma, „Postępy” biorą wiek obecny, tak jak dotąd.
+  // Cykl bez Włączenia: od P-OTYLOSC-ZDANIA-OCENY wiek z pierwszego wpisu (ZO-14 w otylosc-zdania-oceny.test.mjs).
   it.each([
     ['Włączenie bez wieku', (p) => { p[0].ageYears = p[0].ageMonths = undefined; }],
     ['wiek zapisany jako 0 l. 0 mies.', (p) => { p[0].ageYears = p[0].ageMonths = 0; }],
-    ['cykl bez Włączenia', (p) => { p[0].type = 'continue'; }],
   ])('WW-7: %s — w „Postępach” bez zmian, wiek obecny', (_opis, zmien) => {
     const punkty = cykl('saxenda', L17_11, PELNY.saxenda(95.5));
     zmien(punkty);
