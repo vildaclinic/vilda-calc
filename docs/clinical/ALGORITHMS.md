@@ -64229,6 +64229,8 @@ wizyty, lekarz może obejrzeć listę tych pomiarów i wybrać, które wracają.
   następna wizyta ma w tabeli pomiar wizyty z decyzją, nie są zaznaczone. Lista wraca więc także po „Zapisz to, co
   w formularzu” w oknie zapisu i po usunięciu wersją aplikacji sprzed 29.12.2026, która śladu nie zostawiała. Tak samo
   może wrócić pomiar z wizyty w dawnym kształcie (identyfikator `m-para-…`), najpierw poprawiony, a potem usunięty.
+  Gdy w jednym miesiącu były dwa pomiary o tych samych liczbach, a lekarz dodał jeden i pominął drugi, po ponownej
+  utracie tabeli dodany nie wraca na listę: pominięty ma ten sam miesiąc, wzrost i masę. Oba są we wcześniejszej wizycie.
 - W zapisie wizyty zostaje: kto i kiedy zdecydował, z której wizyty, co dodano i co zostawiono.
 - Gdy nie ma wcześniejszej wizyty, program nie ma skąd odzyskać pomiarów. Źródłem nie jest wizyta z kosza, historia
   Free ani kopia w „Szacowanym spożyciu energii”.
