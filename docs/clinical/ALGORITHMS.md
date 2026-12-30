@@ -16290,6 +16290,70 @@ W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
+### P-PUNKTY-LECZENIA-DWA-URZADZENIA — punkt leczenia otyłości i bisfosfonianem z innego urządzenia (29.12.2026)
+
+**Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj szkic PR”. Następna wizyta jest
+już otwarta na jednym urządzeniu, a na drugim zmieniono albo dodano punkt leczenia. Zapis
+otwartej wizyty zastępował listę starszą: zmiana znikała bez słowa. Leczenie GH ma na to
+okno (P-GH-PUNKT-DWA-URZADZENIA), te dwa leczenia go nie miały.
+
+**Zasada.** Zapis nowej wizyty porównuje punkty po identyfikatorze i pyta tym samym oknem:
+„punkt leczenia otyłości” albo „punkt leczenia bisfosfonianem” „zmieniony gdzie indziej”,
+„zmieniony w obu miejscach” albo „dodany gdzie indziej”. „Przyjmij dane z bazy” bierze cały
+punkt z bazy, „Zapisz to, co w formularzu” zostawia listę z formularza. Punkt przyjęty jest
+od razu w otwartym formularzu, także w DocPro.
+
+**Czym różni się od GH:**
+- data punktu jest porównywana. Od niej zależy kurs leczenia i roczna suma dawek
+  bisfosfonianu;
+- w jednym miesiącu wieku może być kilka punktów. Dopiero ten sam rodzaj punktu z tego
+  samego dnia, wpisany w obu miejscach, to dwie wersje jednego: zostaje wybrana;
+- punkt jest przyjmowany w całości. Nie ma łączenia pól zmienionych w dwóch miejscach;
+- dodany punkt staje w tym miejscu listy, w którym jest w bazie.
+
+**Bisfosfoniany: poprawka to usunięcie i ponowne dodanie**, bo punktu nie można edytować.
+Gdy dzień jest ten sam, okno pokazuje obie wersje. Gdy zmieniono dzień, okno pokazuje punkt
+z bazy jako dodany i wymienia dawny, którego nie ma już w bazie. Dawny zostaje
+w formularzu, więc lekarz usuwa go sam: po zapisie, w DocPro
+(„Punkty terapii”), i zapisuje wizytę jeszcze raz.
+Inaczej oba liczą się do rocznej sumy dawek.
+
+**Otyłość: punkty z dziennika leczenia rozstrzyga dziennik.** Ma on każdą wersję wpisu
+i własne okno „Wybierz wersję”, a zapis wizyty na Starcie odświeża z niego listę. Okno pyta
+więc tylko o punkty, których w dzienniku nie ma.
+
+**Dorosły bez tabeli wzrastania.** Pomiar poprzedniej wizyty widoczny tylko jako punkt GH
+znikał z osi po przyjęciu punktu przesuniętego gdzie indziej, gdy formularz osoby od 18 lat
+nie miał żadnego wiersza wzrastania. Teraz pomiar dostaje własny wiersz także wtedy.
+Najpierw wraca historia z bazy, jeśli wracała dotąd, a wiersz nie tworzy śladów usunięcia
+innych pomiarów (P-SLAD-USUNIECIA).
+
+**Kiedy okno nie pyta:** punkt zmieniono albo usunięto tylko w tym formularzu; ta sama zmiana
+jest już tutaj; różni się tylko zapis liczby, puste pole, BMI albo dane techniczne dziennika.
+Gdy okno nie da odpowiedzi, wchodzi zmiana z bazy, ale punkt zmieniony także tutaj zostaje
+z formularza. Gdy strona nie może zapytać, zapis jest odmówiony; komunikat mówi teraz
+„pomiary lub leczenie tego pacjenta zmieniono”.
+
+**Granice:**
+- punkt usunięty na innym urządzeniu nadal wraca bez pytania (jak przy GH);
+- zapis z DocPro nie odświeża listy z dziennika otyłości. Dziennik ma wtedy nową dawkę,
+  a zapis wizyty może mieć dawną;
+- okno nie sprawdza zasad kursu (na przykład dwóch Włączeń po przyjęciu punktu);
+- dawny punkt bez identyfikatora nie jest porównywany; wersja Free bez zmian.
+
+| Dane fikcyjne; następna wizyta otwarta wcześniej | Dotąd | Teraz |
+|---|---|---|
+| pamidronian 1 mg/kg, gdzie indziej usunięty i dodany z tego samego dnia jako 0,5 mg/kg | wraca 1 mg/kg bez pytania | okno pokazuje obie wersje |
+| wlew z 10.06 dodany gdzie indziej | znika bez pytania | okno pyta; po „Przyjmij dane z bazy” jest |
+| Wegovy 1 mg / tydz., gdzie indziej 1,7 mg / tydz., bez dziennika | wraca 1 mg bez pytania | okno pyta |
+| 19 lat, bez tabeli; punkt GH przesunięty z 19 l. na 18 l. 9 mies. | pomiar z 19 lat znika z osi | na osi są oba |
+
+**Wpływ kliniczny.** Dawka i data w nowej wizycie są tymi, które wybrał lekarz. Wzory, dawki
+i progi bez zmian. Kod: `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`, treść okna
+w `vilda_auth_ui.js`, formularz w `vilda_data_import_export.js`. Testy:
+`tests/unit/punkty-leczenia-dwa-urzadzenia.test.mjs`, `tests/e2e/punkty-leczenia-dwa-okna.spec.mjs`.
+**Status: zaakceptowane przez właściciela** (30.12.2026: zasada i treść okna).
+
 ### P-GH-PUNKT-DWA-URZADZENIA — dawka i punkt leczenia GH zmienione na innym urządzeniu (29.12.2026)
 
 **Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj poprawkę dawki”. Następna
@@ -16335,6 +16399,12 @@ Gdy strona nie może zapytać (zapis bez formularza), zapis jest odmówiony, tak
 przy pomiarach. Gdy okno nie da odpowiedzi, wchodzi zmiana z bazy, ale punkt
 zmieniony także tutaj zostaje z formularza.
 
+**Stan zapisu po przyjęciu punktu (30.12.2026).** Formularz sam dopisuje do „Szacowanego spożycia energii” kopię
+nowego punktu, a zapisana wizyta jej nie ma. Wskaźnik pokazywał przez to „Niezapisane zmiany” do następnego zapisu.
+Teraz pomija wiersz, który jest dokładną kopią punktu GH o tym samym identyfikatorze (miesiąc, wzrost, masa, data
+i powiązanie). Sama lista punktów jest porównywana w całości, a wiersz z każdą inną treścią nadal jest zmianą.
+Dane i zapis bez zmian. Kod: `vilda_save_status_indicator.js`. Testy: `save-status-navigation`, `gh-punkt-dwa-okna`.
+
 **Granice:**
 - punkt usunięty na innym urządzeniu nadal wraca bez pytania. Sam brak punktu nie
   dowodzi usunięcia, a punkty nie mają śladu, jaki mają pomiary (P-SLAD-USUNIECIA);
@@ -16344,7 +16414,7 @@ zmieniony także tutaj zostaje z formularza.
   Kontynuacja po dodanym Zakończeniu). Okno tego nie sprawdza; lista punktów
   pokazuje kurs jak dotąd;
 - dawny punkt bez identyfikatora nie jest porównywany;
-- punkty leczenia otyłości i bisfosfonianów mają ten sam błąd i zostają bez zmian;
+- punkty leczenia otyłości i bisfosfonianów: zob. P-PUNKTY-LECZENIA-DWA-URZADZENIA;
 - wersja Free bez zmian.
 
 | Dane fikcyjne: punkt „Włączenie”, 1,0 mg/d; następna wizyta otwarta wcześniej | Dotąd | Teraz |
@@ -20610,7 +20680,7 @@ działają jak dotąd.
 ukryty. Pytanie otwierało się w tym ukrytym formularzu: nie było go widać, przycisk zostawał na „Zapisuję…”, a wyniki
 nie trafiały do karty. Ukryty formularz nie przejąłby też przyjętych danych i jego następny zapis cofnąłby je bez
 pytania. Dlatego przy takim zapisie okno się nie otwiera. Gdy byłoby o co pytać albo gdy zapis przyjąłby bez pytania
-dzień dopisany gdzie indziej, niczego nie zapisuje, a „Jednostki lab.” piszą: „Wyników nie zapisano, bo pomiary tego
+dzień dopisany gdzie indziej, niczego nie zapisuje, a „Jednostki lab.” piszą: „Wyników nie zapisano, bo pomiary lub leczenie tego
 pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem
 „Zapisz zmiany”. Następnie wróć tutaj i zapisz wyniki jeszcze raz.” Wpisane wyniki zostają i czekają na pierwszy zapis
 tej wizyty. Późniejsza korekta wizyty kończy to czekanie, jak dotąd. Po takiej odmowie „Zapisz zmiany” działa także
@@ -20622,7 +20692,7 @@ dotąd: komunikat „Nie udało się potwierdzić zapisu. Sprawdź otwartą wizy
 zapisują najpierw jej szkic. Gdy ich okno leży na tej samej stronie co formularz wizyty, pytanie staje nad nim. Klawisz
 Escape znaczy w nim „Anuluj zapis”, a wpisany tekst zostaje w oknie. Okno przypomnień i Karta otwarta lupą w nagłówku
 należą do powłoki i zasłaniają formularz, więc przy wyniku i notatce pytania nie byłoby widać. Taki zapis niczego nie
-zapisuje i pisze: „Wpisu nie zapisano, bo pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez
+zapisuje i pisze: „Wpisu nie zapisano, bo pomiary lub leczenie tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez
 synchronizację. Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.” Treść wpisu zostaje w oknie.
 Po zamknięciu tych okien „Zapisz zmiany” w menu od razu znów działa. Rozpoznanie dodane w Karcie otwartej lupą nie
 należy do wizyty, więc zapisuje się od razu, jak dotąd.
@@ -20940,7 +21010,7 @@ oknie, a nie tylko w drugim. Było tak od włączenia Gabinetu (29.11.2026).
 
 **Teksty.** Po powrocie nowej wizyty: „Po otwarciu nowej wizyty zmieniono wcześniejsze dane tego pacjenta, na przykład
 w innym oknie albo na innym urządzeniu. Nowa wizyta nie jest jeszcze zapisana. Jeśli jej zapis cofnąłby zmieniony
-pomiar, aplikacja zapyta, którą wersję zachować. O inne zmienione dane, na przykład punkty leczenia GH, nie zapyta.” Gdy
+pomiar albo punkt leczenia, aplikacja zapyta, którą wersję zachować. O inne zmienione dane nie zapyta.” Gdy
 zapisu nie da się wznowić, po dotychczasowym powodzie: „Formularz w zakładce „Analiza” jest tylko do odczytu. Jeśli są
 w nim wpisy, których nie ma w historii wizyt, zanotuj je, zanim otworzysz aktualną wersję lub zamkniesz kartę.” Po
 kolejnym odświeżeniu powodem jest „Nie wznowiono otwartej wizyty.” Komunikaty są widoczne 20 s. Muszą być prawdziwe także
@@ -64365,7 +64435,8 @@ wizyty, lekarz może obejrzeć listę tych pomiarów i wybrać, które wracają.
   w formularzu” w oknie zapisu i po usunięciu wersją aplikacji sprzed 29.12.2026, która śladu nie zostawiała. Tak samo
   może wrócić pomiar z wizyty w dawnym kształcie (identyfikator `m-para-…`), najpierw poprawiony, a potem usunięty.
   Gdy w jednym miesiącu były dwa pomiary o tych samych liczbach, a lekarz dodał jeden i pominął drugi, po ponownej
-  utracie tabeli dodany nie wraca na listę: pominięty ma ten sam miesiąc, wzrost i masę. Oba są we wcześniejszej wizycie.
+  utracie tabeli dodany nie wraca na listę: pominięty ma ten sam miesiąc, wzrost i masę. Nie dotyczy to dwóch
+  pomiarów z różnymi identyfikatorami i dniami. Oba są we wcześniejszej wizycie.
 - W zapisie wizyty zostaje: kto i kiedy zdecydował, z której wizyty, co dodano i co zostawiono.
 - Gdy nie ma wcześniejszej wizyty, program nie ma skąd odzyskać pomiarów. Źródłem nie jest wizyta z kosza, historia
   Free ani kopia w „Szacowanym spożyciu energii”.
@@ -64420,6 +64491,7 @@ pomiary: 7 lat, 123,6 cm, 23,9 kg; 9 lat, 135 cm, 29,9 kg; 10 lat, 141 cm, 33 kg
 | wybrane 9 i 10 lat, tabelę traci dopiero następna wizyta | 9 i 10 lat oraz pomiar wizyty z decyzją (18 lat 6 mies.) |
 | 10 lat bez identyfikatora: nowsza wizyta 142 cm, starsza 141 cm | obie na liście, 141 cm niezaznaczone, zapis jednej |
 | 10 lat usunięte w Karcie, potem utrata reszty w tej samej wizycie | 10 lat na liście, niezaznaczone |
+| wcześniejsza wizyta: 7 lat oraz 10 lat, 141 cm, 33 kg z 01.06.2018; w najnowszej po utracie tylko 10 lat, 141 cm, 33 kg z 20.06.2018, inny identyfikator | na liście 7 lat, 10 lat z 01.06.2018 i 17 lat 11 mies. (dotąd brak listy) |
 | to samo, a w „Spożyciu” została zgodna kopia z tym samym identyfikatorem | 10 lat na liście, niezaznaczone |
 | w „Spożyciu” kopia z 10 lat ma 142 cm i ten sam identyfikator | 10 lat pokazane z obiema wartościami, nie do wyboru |
 | w „Spożyciu” jedyna kopia z 10 lat ma 142 cm i nie ma identyfikatora | 10 lat do wyboru, niezaznaczone, z podaną drugą wartością |
@@ -64443,6 +64515,10 @@ wieku.
 
 **Dwa pomiary z jednego miesiąca wieku.** Kopia w „Spożyciu”, która odpowiada zapisanemu pomiarowi z innego dnia, nie jest
 uznawana za poprawioną wartość.
+Pomiary o tych samych liczbach, ale z różnymi identyfikatorami i różnymi dniami, to dwa pomiary (poprawka 2026-12-30).
+Jeden z nich w nowszej wizycie nie dowodzi, że tabela wcześniejszej przetrwała, i nie zastępuje drugiego na liście.
+Decyzja o jednym nie ukrywa drugiego. Przedtem lista się wtedy nie pojawiała, więc nie było na niej żadnego utraconego
+pomiaru. Gdy brakuje dnia albo identyfikatora, takie same liczby w tym samym miesiącu to nadal ten sam pomiar.
 
 **Tabela tylko z pomiarem poprzedniej wizyty.** Formularz nowej wizyty miał wtedy wcześniejsze pomiary, a lekarz usunął je
 przyciskiem „×”. Lista może je pokazać, ale niezaznaczone, także gdy pomiar poprzedniej wizyty nie ma identyfikatora

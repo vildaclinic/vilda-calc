@@ -19,7 +19,9 @@ Warstwa `tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs` leży tuż pod odzyskani
 wizyty. Działa po P-SLAD-USUNIECIA (baza `510b2d0d…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji (`TreatmentPoint*`)
 jest `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`. Podstawienia w narzędziu zmieniają
-tylko bramę zapisu (`Bb6`). Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`.
+tylko bramę zapisu (`Bb6`) i jedno miejsce zapisu wizyty. Ta sama warstwa ma P-PUNKTY-LECZENIA-DWA-URZADZENIA
+(`TreatmentEntry*`): punkty leczenia otyłości i bisfosfonianem. Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`,
+`tests/unit/punkty-leczenia-dwa-urzadzenia.test.mjs`.
 
 ## P-SLAD-USUNIECIA w sejfie (29.12.2026)
 

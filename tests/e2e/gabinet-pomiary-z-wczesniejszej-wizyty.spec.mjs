@@ -3,7 +3,7 @@ import { fictionalPatient, FICTIONAL_VAULT_PASSWORD, readyForPatient, renewFicti
 import { choosePatient, createWorkspacePatient } from '../support/gabinet-patient-fixture.mjs';
 import { czekajNaHistorie, wybierzZakladkeKarty } from '../support/karta-czekanie.mjs';
 
-// P-PRO-HISTORY „Odzyskanie pomiarów z wcześniejszej wizyty” (EDM pkt 47). Najnowsza wizyta osoby dorosłej straciła tabelę
+// P-PRO-HISTORY „Odzyskanie pomiarów z wcześniejszej wizyty” (EDM pkt 51). Najnowsza wizyta osoby dorosłej straciła tabelę
 // „Wzrastanie”. Lekarz widzi w Karcie, czego w niej nie ma, i wybiera, co wraca. Prawdziwy sejf, osoby fikcyjne.
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: '2026-12-18T10:00:00Z' });
 test.setTimeout(240_000);
@@ -98,6 +98,23 @@ test('komputer: „Zdecyduję później” niczego nie zmienia, a dwa wybrane po
   await expect(button).toBeFocused();
   expect(await saved(frame, id)).toEqual(before);
 
+  await button.click();
+  // „Wyloguj się” pyta o zmienione zaznaczenia i o zapis w toku, a nie o samo otwarte okno (P-WYLOGUJ-PYTANIE).
+  const niezapisane = () => dialog.evaluate(node => node.vildaUnsaved());
+  expect(await niezapisane()).toBe(false);
+  await boxes.nth(3).uncheck();
+  expect(await niezapisane()).toBe(true);
+  await boxes.nth(3).check();
+  expect(await niezapisane()).toBe(false);
+  await frame.evaluate(() => {
+    const zapisz = window.VildaVault.recoverGrowthHistory;
+    window.VildaVault.recoverGrowthHistory = async () => { window.VildaVault.recoverGrowthHistory = zapisz;
+      window.__wTrakcie = document.getElementById('gbGrowthReview').vildaUnsaved(); throw new Error('Fikcyjna odmowa zapisu.'); };
+  });
+  await dialog.getByRole('button', { name: 'Dodaj zaznaczone (3)', exact: true }).click();
+  await expect(dialog.getByRole('status')).toHaveText('Fikcyjna odmowa zapisu.', { timeout: 40_000 });
+  expect([await frame.evaluate(() => window.__wTrakcie), await niezapisane()]).toEqual([true, false]);
+  await dialog.getByRole('button', { name: 'Zdecyduję później', exact: true }).click();
   await button.click();
   await boxes.nth(3).uncheck();
   await dialog.getByRole('button', { name: 'Dodaj zaznaczone (2)', exact: true }).click();
