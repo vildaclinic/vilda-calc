@@ -704,8 +704,8 @@
   "sha256": "871d97635e725fc429a4ba21b3478d62661abb4f314455cb0ed2870017d90a5d"
  },
  "clcr_ui_workflow.js": {
-  "v": 53,
-  "sha256": "6245dfd7639885d92ad585e67ed71fc482de6274e63195c8e154db9d9505d3f6"
+  "v": 54,
+  "sha256": "e2c6aff737161b340b55a26144dc87e35ff47915accfc46856739a1e889a1423"
  },
  "clcr_urate_creatinine.css": {
   "v": 1,
@@ -892,8 +892,8 @@
   "sha256": "555ca77dae012c28f79c6cd419963ab20f651a77ab20d04b49640b6fc4214abf"
  },
  "inline_kalkulator_klirens_07.js": {
-  "v": 43,
-  "sha256": "85de31e36cfe10c83ca48168377e76f2a86c39b2939a2c5230f873876eb34454"
+  "v": 44,
+  "sha256": "08e95978043b011e7e2f5ab8d466b3d6821ea73f95ca0f0dd8b558793c458749"
  },
  "inline_kalkulator_klirens_08.js": {
   "v": 1,
@@ -1332,8 +1332,8 @@
   "sha256": "22b6ba031e886c38fabea69445f9211d738c324b446b72ae931a46f6b6e1f435"
  },
  "vilda_data_import_export.js": {
-  "v": 200,
-  "sha256": "b6856d8058f72edc7c5b9a03a60618bc21d0a4ec1a176e9e81ad87cfa48ad151"
+  "v": 199,
+  "sha256": "2ff603b189db6dda40aa366bce96fc7a014431d5ed4ef0a6939ead4a27e3cd67"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -2276,8 +2276,8 @@
   "sha256": "acb4370512f753de7a6fed1b98422a18b346d003e0e6490b8a02616245710771"
  },
  "vilda_shell.js": {
-  "v": 134,
-  "sha256": "8098e693ef138304b719d493f460bc458afa96dc848abdbf04a8ab86a92c118f"
+  "v": 135,
+  "sha256": "70f1104bfce8bac5ae4e7156aaa49e6c79ddc4b95a7ec66c89d6e10437a5015e"
  },
  "vilda_skok_docpro.js": {
   "v": 2,

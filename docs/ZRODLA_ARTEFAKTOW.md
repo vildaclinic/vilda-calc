@@ -6586,8 +6586,15 @@ Porównanie nowego odczytu pól pomija wyłącznie czas utworzenia tej
 kopii. Oba zapisy muszą mieć zgodną całą treść wraz z czasem.
 W `vilda_panel_pacjent.js`
 `previousAnonymousDraftSource` potwierdza pochodzenie zapisu bez nadania
-ukrytej stronie prawa do zapisu. Po odświeżeniu DocPro brak poprzedniego
-dokumentu wyklucza takie potwierdzenie. Wspólne pola bez identyfikatora
+ukrytej stronie prawa do zapisu. Po odświeżeniu nie ma już poprzedniego
+dokumentu. Do pierwszego wyjścia z panelu klinicznego zastępuje go wizyta
+zapamiętana w `vildaShellDraftVisitV1` (`Sw_rememberDraft`,
+`Sw_storeDraftProof`, `Sw_confirmsReloadedDraft`; P-POWROT-SZKIC w `ALGORITHMS.md`;
+zapis tylko przy opuszczaniu strony, odczyt tylko po odświeżeniu,
+więc kopia karty go nie przyjmuje): to samo konto,
+ta sama wizyta, brak karty i niezmieniony szkic. Start po powrocie z Klirensu
+lub DocPro korzysta z `Sw_confirmsReturnDraft`. Strona otwarta bez powłoki
+porównuje sam szkic (`ownPageDraft`). Wspólne pola bez identyfikatora
 wizyty nie wystarczą. Ochronę sprawdzają `gh-startup-restore.test.mjs`
 i `shell-session-writer-handoff.test.mjs`.
 

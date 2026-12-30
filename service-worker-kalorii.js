@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.955';
+const SW_VERSION = '1.1.957';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -579,6 +579,7 @@ const CORE_SHELL_URLS = [
   '/inline_kalkulator_klirens_07.js?v=41',
   '/inline_kalkulator_klirens_07.js?v=42',
   '/inline_kalkulator_klirens_07.js?v=43',
+  '/inline_kalkulator_klirens_07.js?v=44',
   '/inline_kalkulator_klirens_08.js?v=1',
   '/inline_kalkulator_klirens_09.js?v=1',
   '/clcr_ui_workflow.css?v=1',
@@ -654,6 +655,7 @@ const CORE_SHELL_URLS = [
   '/clcr_ui_workflow.js?v=51',
   '/clcr_ui_workflow.js?v=52',
   '/clcr_ui_workflow.js?v=53',
+  '/clcr_ui_workflow.js?v=54',
   '/clcr_record_resources.js?v=1',
   '/clcr_record_resources.js?v=2',
   '/clcr_record_resources.js?v=3',
@@ -5619,6 +5621,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=132',
   '/vilda_shell.js?v=133',
   '/vilda_shell.js?v=134',
+  '/vilda_shell.js?v=135',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
@@ -6408,7 +6411,6 @@ const OPTIONAL_ASSETS = [
   '/vilda_data_import_export.js?v=197',
   '/vilda_data_import_export.js?v=198',
   '/vilda_data_import_export.js?v=199',
-  '/vilda_data_import_export.js?v=200',
   '/vilda_baseline_pacjenta.js?v=1',
   '/vilda_baseline_pacjenta.js?v=2',
   '/vilda_baseline_pacjenta.js?v=3',
