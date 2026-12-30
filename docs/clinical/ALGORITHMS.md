@@ -40630,6 +40630,64 @@ wersjonowanych) wersje bez zmian.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić ustalenie wyżej (osobne zadanie, poza tym PR).
 
+## DocPro: wpis cofnięty do wartości wyjściowej nie zostaje w historii spożycia (P-DOCPRO-COFNIETY-WPIS, 2026-12-29)
+
+**Decyzja właściciela (2026-12-29).** Zapisujemy tylko ostateczną wartość. Formularz główny ma zniknąć z DocPro, więc
+poprawka jest mała i nie zmienia budowy zapisu.
+
+**Usterka (PRO).** Baza → karta → „Edytuj wizytę” → DocPro → masa 46 → 47 → po około sekundzie z powrotem 46 → „Zapisz
+zmiany” albo „Zakończ wizytę”. Wizyta miała w sejfie 46 kg, ale w `intake.history` był pomiar 156 mies., 158 cm, 47 kg,
+a wynik kcal/d policzono dla 47 kg. Aplikacja nie ostrzegała. Tak samo działał wzrost, osoba dorosła oraz leczenie GH
+i otyłości.
+
+**Przyczyna.** DocPro nie ma kalkulatora spożycia. Po zmianie pomiaru `docProIntakeForVisit` bierze historię, kcal/d
+i PAL z kalkulatora Startu, a zapis roboczy wpisuje je do sesji głównej. Po cofnięciu pomiar jest taki sam jak na
+początku, więc funkcja wybierała gałąź „pomiar bez zmian”. Ta gałąź zostawia historię z sesji głównej, czyli wynik dla
+wartości pośredniej.
+
+**Reguła.**
+- Gdy DocPro raz weźmie wynik z kalkulatora Startu dla otwartej wizyty, do końca pracy z nią zawsze bierze go stamtąd
+  (`borrowedIntakeVisit`). Zapis czeka więc na obliczenie dla ostatecznej wartości, tak jak po każdej zmianie pomiaru.
+- Pamięć dotyczy jednej osoby i jednej wizyty. Kasuje ją wczytanie danych albo wyczyszczenie formularza.
+- Odświeżenie strony może nastąpić, zanim Start dostanie cofnięty wpis. Szkic w sesji głównej dostaje wtedy spożycie,
+  z którym DocPro otworzył wizytę (`carryUndoneDocProIntake`). Zapis wizyty do sejfu z tego nie korzysta. Nie dzieje się
+  tak, gdy punkty leczenia GH zmieniły się od otwarcia: wróciłby wtedy wiersz usuniętego punktu.
+- Żaden wiersz nie jest rozpoznawany ani usuwany po wartościach. Inne pomiary z tego samego wieku lub dnia zostają.
+
+**Wpływ kliniczny.** Wzory, progi, PAL, jednostki i zaokrąglenia bez zmian. Zmieniają się zapisane dane: po cofnięciu
+wpisu historia i kcal/d odpowiadają masie i wzrostowi wizyty. Wcześniej wynik kcal/d i późniejsze obliczenia z tej
+historii mogły opierać się na wartości, której lekarz nie zostawił. Źródło medyczne: nie dotyczy.
+
+**Przypadki `wejście → wynik`** (fikcyjny Antoni, chłopiec, PAL 1,6; wcześniejsze pomiary: 7 l. 123,6/23,9, 9 l. 135/29,9,
+10 l. 141/33, 12 l. 153/40; osoba dorosła i otyłość osobno).
+
+| Wizyta | Wpis w DocPro | Przed zmianą | Po zmianie |
+|---|---|---|---|
+| 13 l., 158 cm, 46 kg | masa 47 → 46 | 158/47, 2396 kcal/d | 158/46, 2362 kcal/d |
+| 13 l., 158 cm, 46 kg | wzrost 159 → 158 | 159/46, 2364 kcal/d | 158/46, 2362 kcal/d |
+| 13 l. 5 mies., 160,4 cm, 47,6 kg | masa 48 → 47,6 | 160,4/48, 2454 kcal/d | 160,4/47,6, 2428 kcal/d |
+| ta sama, 3 punkty GH | 48, 161 → 47,6, 160,4 | 161/47,6, 2430 kcal/d | 160,4/47,6, 2428 kcal/d |
+| ta sama | 49 → 47,6 → 48 | 160,4/48, 2454 kcal/d | bez zmian |
+| 30 l. 5 mies., 168 cm, 63 kg | 64, 169 → 63, 168 | 169/63, 2430 kcal/d | 168/63, 2426 kcal/d |
+| 13 l. 5 mies., 160,4 cm, 74 kg, PAL 1,4, leczenie otyłości | masa 75 → 74 | 160,4/75, 2370 kcal/d | 160,4/74, 2311 kcal/d |
+
+**Granice.**
+- Wizyt zapisanych wcześniej z błędną historią nie poprawiamy.
+- Ochrona przed natychmiastowym odświeżeniem (F5, zanim Start dostanie wpis) działa tylko przy powrocie do wartości,
+  z którą DocPro otworzył wizytę. Dwa przypadki istniały wcześniej i zostają bez poprawki:
+  - 48 → „Zapisz zmiany” → 49 → 48 → natychmiastowe F5 → zapis: w historii zostaje 49;
+  - częściowe cofnięcie albo zwykła zmiana wartości i natychmiastowe F5: w historii zostaje dodatkowy wiersz.
+- Gdy punkty GH zmieniły się od otwarcia wizyty, natychmiastowe F5 po cofnięciu działa jak przed zmianą.
+- Szkic pozostawiony w sesji głównej przez poprzednią wersję aplikacji też nie jest poprawiany.
+- Po „Zapisz zmiany” wizyta utworzona na Starcie dostaje nową wersję także wtedy, gdy niczego nie zmieniono (różni się
+  techniczny odcisk obliczeń wzrostowych). Tak było wcześniej.
+- Poza zakresem, decyzją właściciela: odmowa zapisu korekty starszej wizyty po F5 w DocPro oraz kończenie wizyty
+  w DocPro po wpisaniu dwóch różnych dat urodzenia.
+- Konto Free nie korzysta z tej drogi.
+
+**Testy.** `tests/unit/docpro-cofniety-wpis.test.mjs` (prawdziwe funkcje, udawane formularze) i
+`tests/e2e/docpro-cofniety-wpis.spec.mjs` (powłoka i prawdziwy zapis do sejfu).
+
 ## Start: sesja główna dostaje wynik obliczenia spożycia także przy szybkim przejściu do innego panelu (P-SPOZYCIE-SESJA, SW 1.1.759, `app.js` 246, `vilda_shell.js` 107, 2026-12-14)
 
 **Skąd.** Ustalenie z P-DOCPRO-ZAPISZ-ZAMKNIJ (PR #1280) i zlecenie właściciela z 2026-12-14. Reguła przyjęta przez
