@@ -1517,6 +1517,9 @@
     groupConfirm.type = 'submit';
     const groupCancel = button('pt-secondary', 'Anuluj', () => { if (!busy) { state.groupTask = null; syncControls(); if (!groupSave.hidden) groupSave.focus(); } });
     groupForm.appendChild(groupField); groupForm.appendChild(groupConfirm); groupForm.appendChild(groupCancel);
+    // P-WYLOGUJ-PYTANIE: nazwa zaproponowana przez aplikację nie jest wpisem lekarza.
+    let groupProposed = '';
+    groupForm.vildaUnsaved = () => !groupForm.hidden && groupInput.value !== groupProposed;
     groupForm.addEventListener('submit', (event) => { event.preventDefault(); saveGroupList(); });
     const groupNote = el('p', 'pt-group-note');
     groupNote.setAttribute('role', 'status'); groupNote.setAttribute('aria-live', 'polite');
@@ -3313,7 +3316,7 @@
       if (busy || !state.group || !mayUseLists()) return;
       state.groupTask = { mode: 'form', name: state.group.label.slice(0, 80), note: '', failed: false, listId: null };
       syncControls();
-      groupInput.value = state.groupTask.name;
+      groupProposed = groupInput.value = state.groupTask.name;
       groupInput.focus(); groupInput.select();
     }
     async function saveGroupList() {

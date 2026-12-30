@@ -1335,6 +1335,8 @@
     if (!dialog) {
       dialog = w.VildaHomeWorkspace.createDialog({ id: 'vhomeGrowthDialog', titleId: 'vhomeGrowthTitle', title: 'Zaawansowane obliczenia wzrostowe',
         applyLabel: 'Zastosuj dane', onApply: apply, onClose: function () { close(false); } });
+      // P-WYLOGUJ-PYTANIE: „Wyloguj się” pyta tylko o niezastosowane dane, tak samo jak zamknięcie tego okna.
+      dialog.vildaUnsaved = dirty;
       dialog.querySelector('.vhome-dialog-cancel').addEventListener('click', function (event) {
         if (!ghView) return;
         event.preventDefault(); event.stopImmediatePropagation();
