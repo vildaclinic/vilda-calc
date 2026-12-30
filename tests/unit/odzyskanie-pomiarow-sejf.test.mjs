@@ -1,4 +1,4 @@
-// P-PRO-HISTORY „Odzyskanie pomiarów z wcześniejszej wizyty” (EDM pkt 47): prawdziwy sejf, dane wyłącznie fikcyjne.
+// P-PRO-HISTORY „Odzyskanie pomiarów z wcześniejszej wizyty” (EDM pkt 51): prawdziwy sejf, dane wyłącznie fikcyjne.
 import { afterEach, describe, expect, it } from 'vitest';
 import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -78,6 +78,32 @@ describe('wyszukiwanie', () => {
     await v.deleteMeasurementRow(id, { uid: 'm-2' }); await zmien(v, id, p => { p.advanced.data.measurements.push(pierwszej); });
     await v.savePatient(zapis(osoba(19, 0), '2027-06-17', [HIST[0], pierwszej]), { patientId: id, dedup: false }); await v.deleteMeasurementRow(id, { uid: 'm-1' });
     expect(uidy(await glowa(v, id))).toEqual([pierwszej.uid]); expect(await szukaj()).toBeNull();
+  });
+  describe('dwa pomiary z jednego miesiąca wieku o tych samych liczbach', () => {
+    const p1 = row('m-a', 120, 141, 33, { dateISO: '2018-06-01' }), p20 = row('m-b', 120, 141, 33, { dateISO: '2018-06-20' });
+    // Najnowsza wizyta straciła tabelę, a potem lekarz dopisał jeden pomiar.
+    const zDopisanym = async (wiersz, wiersze = [HIST[0], p1]) => {
+      const k = await karta({ wiersze }); await zmien(k.v, k.id, p => { p.advanced.data = { measurements: [clone(wiersz)] }; }); return k;
+    };
+    it('inny identyfikator i inny dzień: dopisany nie zastępuje dawnego, a utracone są na liście i dają się dodać', async () => {
+      const { v, id, szukaj, odzyskaj } = await zDopisanym(p20), found = await szukaj();
+      expect(found?.sources[0].items.map(i => [i.row.ageMonths, i.row.dateISO, i.available])).toEqual([[84, null, true], [120, '2018-06-01', true], [215, null, true]]);
+      await odzyskaj(found, dostepne(found)); expect(uidy(await glowa(v, id)).filter(uid => /^m-[ab]$/.test(uid)).sort()).toEqual(['m-a', 'm-b']);
+      expect(await szukaj()).toBeNull();
+    });
+    it.each([
+      ['ten sam identyfikator z poprawionym dniem', { ...p20, uid: 'm-a' }], ['inny identyfikator, ten sam dzień', { ...p1, uid: 'm-b' }],
+      ['bez dnia', { ...p20, dateISO: null }], ['bez identyfikatora', { ...p20, uid: undefined }],
+    ])('%s: to nadal ten sam pomiar, więc tabela przetrwała i listy nie ma', async (_, wiersz) => {
+      expect(await (await zDopisanym(wiersz)).szukaj()).toBeNull();
+    });
+    it('decyzja o jednym nie ukrywa drugiego', async () => {
+      const { v, id, szukaj, odzyskaj } = await karta({ wiersze: [HIST[0], p1] }), found = await szukaj();
+      await odzyskaj(found, [{ source: 0, index: 0 }]);
+      await v.savePatient(zapis(osoba(18, 9), '2027-03-17', [HIST[0], p20]), { patientId: id, dedup: false });
+      await v.savePatient(zapis(osoba(19, 0), '2027-06-17', []), { patientId: id, dedup: false }); await utrata(v, id);
+      expect((await szukaj()).sources.flatMap(s => s.items.map(i => i.row)).filter(r => r.ageMonths === 120).map(r => r.dateISO)).toEqual(['2018-06-20']);
+    });
   });
   it('ten sam pomiar z innym wzrostem w dwóch wcześniejszych wizytach: starszy nie jest zaznaczony, a obu naraz nie da się dodać', async () => {
     const jeden = height => [row(null, 120, height, 33)], v0 = zapis(osoba(18, 0), '2026-06-03', jeden(141), []), v1 = zapis(osoba(18, 0), '2026-06-17', jeden(142), []);
