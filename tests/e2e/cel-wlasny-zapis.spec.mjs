@@ -218,7 +218,7 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
     await page.locator('.vilda-patient-tab[data-tab="leczenie"]').click();
     await page.locator('.vilda-ko-seg').getByRole('tab', { name: /^Wpisy/ }).click();
     await expect(page.locator('.vdo')).toBeVisible({ timeout: 15000 });
-    // Jak w otylosc-skok-docpro.spec.mjs: Karta ma już wpis nawigacji, a monitor DocPro przyjmuje skok.
+    // Karta ma już wpis nawigacji, a monitor DocPro przyjmuje skok.
     await page.waitForFunction(() => history.state?.vildaNavSentinel === true
       && typeof window.obesityTherapyMonitorSkok === 'function' && Boolean(window.VildaDziennikOtylosciUI));
     await page.getByRole('button', { name: 'Włączenie w DocPro →' }).click();

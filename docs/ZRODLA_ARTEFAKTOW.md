@@ -2607,7 +2607,7 @@ Opis działania i przypadki: `docs/clinical/ALGORITHMS.md`, „Leczenie otyłoś
 
 ## Łatka P-PWZ-ODTWORZENIE — odtworzony pacjent nie chowa modułów profesjonalnych (`vilda_professional_module.js` 13 → 14, 2026-11-19)
 
-**Błąd (był już na `audyt` 04fbc4fc).** „Odtwórz zapis” w DocPro (`restoreLoadedStateImmediately`, `vilda_data_import_export.js`) wpisuje do pola PWZ wartość z zapisu (`doctor.pwzNumber`, zwykle `null` — PWZ lekarza leży w `localStorage`, a pole jest puste po jego przyjęciu) i wysyła na nim `input`. Obsługa pola (`Ke`) traktowała puste pole jak niepoprawny PWZ i chowała moduły profesjonalne, w tym pasek `#abxButtonWrapper`. Sekundowe sprawdzenie w `obesity_therapy.js` (`ne`; podobne w `hypertension_therapy.js`) zamykało wtedy otwartą kartę „Leczenie otyłości” — po wczytaniu pacjenta karta zamykała się sama w ciągu sekundy od otwarcia. Wykrył to test DZM-0 (`tests/e2e/otylosc-dziennik-monitor.spec.mjs`); te same kroki na `audyt` bez zmian: karta widoczna zaraz po kliknięciu, po 2,5 s — zamknięta.
+**Błąd (był już na `audyt` 04fbc4fc).** „Odtwórz zapis” w DocPro (`restoreLoadedStateImmediately`, `vilda_data_import_export.js`) wpisuje do pola PWZ wartość z zapisu (`doctor.pwzNumber`, zwykle `null` — PWZ lekarza leży w `localStorage`, a pole jest puste po jego przyjęciu) i wysyła na nim `input`. Obsługa pola (`Ke`) traktowała puste pole jak niepoprawny PWZ i chowała moduły profesjonalne, w tym pasek `#abxButtonWrapper`. Sekundowe sprawdzenie w `obesity_therapy.js` (`ne`; podobne w `hypertension_therapy.js`) zamykało wtedy otwartą kartę „Leczenie otyłości” — po wczytaniu pacjenta karta zamykała się sama w ciągu sekundy od otwarcia. Wykrył to test DZM-0 (`tests/e2e/otylosc-dziennik-monitor.spec.mjs`, usunięty 2026-12-30); te same kroki na `audyt` bez zmian: karta widoczna zaraz po kliknięciu, po 2,5 s — zamknięta.
 
 ```js
 // vilda_professional_module.js
@@ -4774,7 +4774,7 @@ W plikach `vilda_home_comparison_clinical.js` i `vilda_home_visit_comparison.js`
 W tym samym pliku `vilda_cykle_leczenia.js` funkcja `okno` ustawia początkowy
 fokus formularza „Kontynuacja” na polu daty. Jeżeli w chwili wykonania tego
 zadania lekarz wybrał już pole w otwartym oknie, fokus pozostaje na tym polu.
-Obie kolejności i zapis masy od pacjenta sprawdza `otylosc-dziennik-karta-mobile.spec.mjs`.
+Obie kolejności sprawdzał test na telefonie, usunięty 2026-12-30.
 
 ### Powiązania pomiarów GH i spożycia w Gabinecie (2026-11-29)
 
@@ -7259,8 +7259,8 @@ node tools/rownowaznosc-js.mjs --esbuild <ścieżka do esbuild> obesity_therapy.
 RÓWNOWAŻNE (17254 znaczników)
 ```
 
-Osobno siatka „Zaleceń” w przeglądarce (`tests/e2e/otylosc-zalecenia-siatka.spec.mjs`) i testy jednostkowe przechodzą na
-czytelnym pliku bez zmiany wzorca. Polecenie wyżej dotyczy wersji z tego wpisu (`obesity_therapy.js` 16).
+Osobno siatka „Zaleceń” w przeglądarce (usunięta 2026-12-30; dziś `tests/unit/otylosc-zgoda-poza-chpl.test.mjs`) i testy
+jednostkowe przeszły na czytelnym pliku bez zmiany wzorca. Polecenie wyżej dotyczy wersji z tego wpisu (`obesity_therapy.js` 16).
 Od następnych zmian treści pliku różnica jest oczekiwana: wersja 17 kasuje zgodę na lek poza ChPL, gdy żaden preparat nie
 jest wybrany (P-OTYLOSC-ZGODA-CHPL, #1423), a krok 2b, część druga (2026-12-23), przeniósł nazwy, wiek, częstość i tabele
 dawek do `vilda_otylosc_leki_dane.js`. Brak zmiany wyników przy tym przeniesieniu wykazano osobno
@@ -7655,8 +7655,8 @@ Włączenie, Zakończenie i zmiana leku. Ustalenia: `docs/OTYLOSC_ETAP5_USTALENI
 **Wynik zapisu** pochodzi z ponownego odczytu: po błędzie z dziennika, a po zapisie wizyty z listy w najpóźniej zapisanej wizycie. Nie decyduje o nim
 treść błędu ani wartość z `save`. Ponowienie idzie tym samym planem i tymi samymi numerami wpisów, więc niczego nie powtarza.
 
-**Testy.** `otylosc-zdarzenia-dostep`, `otylosc-zdarzenia-plan` i `otylosc-zdarzenia-zapis` (prawdziwy sejf i moduły) oraz
-`tests/e2e/otylosc-zdarzenia-zapis.spec.mjs` (prawdziwa strona, w zestawie otyłości). Przełącznik włącza w nich
+**Testy.** `otylosc-zdarzenia-dostep`, `otylosc-zdarzenia-plan` i `otylosc-zdarzenia-zapis` (prawdziwy sejf i moduły).
+Test na prawdziwej stronie usunięto 2026-12-30; nowy ma powstać, gdy ta droga zostanie włączona. Przełącznik włącza w nich
 `tests/support/przelacznik-zdarzen-otylosci.mjs`, podmieniając jedną linię prawdziwego pliku.
 
 **Granice.** Sejf, manifest natywny, `vilda_home_encounter.js`, monitor DocPro, `vilda_auth_ui.js`, reguły cykli, wzory i progi bez zmian. Wersje ustawia

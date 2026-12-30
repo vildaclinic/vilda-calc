@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // P-OTYLOSC-DO-KARTY, etap 4, PR B: sekcja leczenia Karty (vilda_patient_treatment_ui.js) odświeża kartę otyłości po zmianach wizyty
 // i wpisów, odkłada rysunek przy otwartym oknie, oddaje fokus i ogłasza żółtą linię. Funkcje są wycięte z pliku produkcyjnego;
-// atrapą są elementy strony, sejf i VildaKartaOtylosci. Całość w przeglądarce: tests/e2e/home-otylosc-lustro.spec.mjs.
+// atrapą są elementy strony, sejf i VildaKartaOtylosci.
 const PLIK = readFileSync(new URL('../../vilda_patient_treatment_ui.js', import.meta.url), 'utf8');
 function fragment(od, doTekstu) {
   const i = PLIK.indexOf(od), j = PLIK.indexOf(doTekstu, i + od.length);
