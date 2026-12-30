@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-// P-GH-KOREKTA-WIZYTY. The outermost public vault layer, applied after P-WIEK-KOSTNY-ODCZYT.
+// P-GH-KOREKTA-WIZYTY. A public vault layer, applied after P-WIEK-KOSTNY-ODCZYT.
 // A height, weight or age corrected on another device in the visit from which the form was
 // opened is offered also when only a treatment point showed that measurement there.
 // Reviewed in the readable fragment.

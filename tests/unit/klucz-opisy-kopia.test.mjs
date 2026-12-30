@@ -169,7 +169,7 @@ describe('warstwa źródeł recovery-key-source-delta.json', () => {
   const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
   const layer = JSON.parse(read('tests/fixtures/recovery-key-source-delta.json'));
   it.each(Object.keys(layer))('%s odtwarza się w obie strony', file => {
-    const source = read(file), before = transformSource(source, true, layer[file]);
+    const source = priorSyncImportSource(file, read(file), layer[file].integratedSHA256), before = transformSource(source, true, layer[file]);
     expect(createHash('sha256').update(before).digest('hex')).toBe(layer[file].baseSHA256);
     expect(transformSource(before, false, layer[file])).toBe(source);
     expect(priorSyncImportSource(file, source, layer[file].baseSHA256)).toBe(before);

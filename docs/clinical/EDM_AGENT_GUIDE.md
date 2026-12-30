@@ -360,7 +360,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Pokazuje obie wersje z dniem. Wstęp nazywa inne okno, inne urządzenie
     i synchronizację. Pytaj wyłącznie, gdy zapis cofnąłby taką zmianę. Własna
     zmiana lekarza, wiek policzony na nowo z daty urodzenia i punkt GH nie dają
-    pytania. Dzień dopisany do pomiaru bez dnia zachowaj bez pytania. „Przyjmij
+    pytania (wyjątek: pkt 47). Dzień dopisany do pomiaru bez dnia zachowaj bez pytania. „Przyjmij
     dane z bazy” bierze tylko to, co zmieniono gdzie indziej: własna poprawka masy
     zostaje przy przyjęciu cudzego dnia, także razem z cudzym wzrostem, a okno
     pokazuje pomiar, który zostanie zapisany. Wartości z dwóch wersji łącz tylko
@@ -374,8 +374,8 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     dają pytania. Pomiar, któremu poprawka nadała identyfikator, łącz z dawnym
     tylko wtedy, gdy możliwa jest dokładnie jedna para. Przy dwóch pomiarach
     o jednej tożsamości nie porównuj wieku ani dnia i żadnego nie zastępuj. Różne
-    wartości tego samego pomiaru poprawione w dwóch oknach to osobna, późniejsza
-    poprawka. Zapis wizyty, której formularza nie widać (wyniki z „Jednostek
+    wartości tego samego pomiaru poprawione w dwóch oknach opisuje pkt 47.
+    Zapis wizyty, której formularza nie widać (wyniki z „Jednostek
     lab.”, „Zapisz zmiany” z menu nad innym narzędziem, wpis do wizyty z okna
     przypomnień albo z Karty otwartej lupą), nigdy nie otwiera pytania i niczego nie
     przyjmuje bez pytania: nie zapisuje nic i zostawia wpisane dane do zapisania
@@ -447,6 +447,66 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     z której otwarto następną, nie może zniknąć bez pytania, także gdy pomiar
     pokazuje tylko punkt leczenia GH. Zapis następnej wizyty podaje obie wartości
     i wybiera lekarz. Punktu leczenia GH ani poprzedniej wizyty ten wybór nie zmienia.
+47. **Tylko PRO: ten sam pomiar poprawiony w dwóch oknach (24.12.2026).**
+    Decyzja właściciela z 2026-12-24. Gdy zapis zastąpiłby wzrost, masę, wiek
+    albo dzień zmieniony gdzie indziej, zapytaj, zanim zapiszesz, także wtedy,
+    gdy ten sam pomiar poprawiono w formularzu. Dotyczy to też pomiaru
+    z ostatniej wizyty. Okno pokazuje wartość z bazy, wartość z formularza
+    i pomiar, który zostanie po każdym przycisku. „Przyjmij dane z bazy” bierze
+    tylko wartość zmienioną gdzie indziej, a pozostałe poprawki lekarza zostają.
+    Bez pewności, że to ten sam pomiar, żadnego nie zastępuj: zostaw oba i nazwij
+    pomiar z bazy dopisanym. Bez odpowiedzi lekarza zostaw wartość, którą wpisał,
+    a przy dawnym pomiarze bez wspólnego identyfikatora zostaw oba i nie łącz ich
+    wartości. O dzień dopisany gdzie indziej zapytaj, gdy tutaj zmieniono wiek.
+    Nie pytaj o tę samą wartość, o różnicę w zapisie lub zaokrągleniu,
+    o wiek policzony na nowo z daty urodzenia, o punkt GH ani o samą kopię
+    w „Szacowanym spożyciu energii”. Poprzednia wartość zostaje w historii
+    wersji. Zapis bez widocznego formularza działa według pkt 42. Wiek kostny
+    poprawiony inaczej w obu oknach to osobna, następna zmiana. O pomiarze usuniętym
+    w drugim oknie mówi pkt 48.
+    **Free bez zmian** (decyzja właściciela z 2026-12-28: „na koncie free nie
+    będzie żadnej synchronizacji ani żadnej ochrony niczego”): nie dokładaj tam
+    pytań z tego punktu ani nie usuwaj tego, co Free miało wcześniej.
+    Reguła: P-BRAMA-DWA-OKNA w ALGORITHMS.md.
+48. **Ślad usunięcia pomiaru (29.12.2026, P-SLAD-USUNIECIA).** Usunięcie pomiaru
+    zapisuje w rekordzie `removedMeasurements`: identyfikator, miesiąc, wzrost,
+    masę, dzień i licznik (nieparzysty: usunięty, parzysty: wrócił). Brak pomiaru bez śladu nie jest dowodem
+    usunięcia. Pole jest dodatkowe: starsze zapisy go nie mają i nadal się czytają.
+    O usunięciu z zapisywanej wizyty rozstrzyga lekarz. Poprzednie wizyty bez zmian.
+49. **Punkt leczenia GH z innego urządzenia (29.12.2026, P-GH-PUNKT-DWA-URZADZENIA).** Dawka zmieniona albo punkt
+    dodany gdzie indziej nie znika z nowej wizyty bez wiedzy lekarza: wersję wybiera on w oknie przed zapisem.
+    Format zapisu i poprzednie wizyty bez zmian. Tak samo punkty leczenia otyłości (poza dziennikiem, który ma
+    własne wersje) i bisfosfonianem (P-PUNKTY-LECZENIA-DWA-URZADZENIA).
+
+51. **Odzyskanie pomiarów z wcześniejszej wizyty (23.12.2026).** Właściciel przyjął okno i zasady. Wyjątek od pkt 40:
+    pomiary z tabeli „Wzrastanie” wcześniejszej wizyty tego samego pacjenta i konta PRO mogą trafić do najnowszej
+    wizyty osoby dorosłej tylko po decyzji lekarza w oknie „Pomiary z wcześniejszej wizyty”. Pokaż dzień lub wiek,
+    wzrost, masę, wiek kostny i wizytę źródłową; pozwól wybrać pojedyncze. Nie zapisuj niczego przy odczycie, otwarciu,
+    synchronizacji ani starcie. Nie usuwaj i nie nadpisuj istniejących pomiarów. Różne wartości pokaż, nie wybieraj;
+    dotyczy to także punktu leczenia GH i kopii w „Szacowanym spożyciu energii”. Nie twierdź, że brak pomiaru to błąd:
+    usunięcie i poprawka nie zostawiają śladu. Zaznacz od razu tylko pomiar, przy którym nic na nie nie wskazuje.
+    Zapisz autora, czas, visitId, snapshotId, rewizję i skrót źródła oraz całą decyzję. Nie proponuj ponownie
+    pomiarów, o których lekarz zdecydował, także gdy dodany pomiar usunie lub poprawi dopiero w następnej wizycie;
+    wyjątek to pomiary przez niego dodane, gdy ta albo następna wizyta znowu straciła całą tabelę. Z dwóch wartości
+    tego samego pomiaru zapisz najwyżej jedną. Nie używaj jako źródła wizyty z kosza, historii Free ani kopii
+    ze „Spożycia”. Odzyskany pomiar musi dać się potem poprawić i usunąć w Karcie razem z kopią. Listę czytaj przy
+    każdym otwarciu karty; po blokadzie sejfu albo zmianie konta usuń ją z pamięci.
+    Poza tym obowiązują pkt 6, 10, 33, 34 i 38 oraz P-PRO-HISTORY.
+50. **„Wyloguj się” pyta o niezapisane zmiany (23.12.2026).**
+    Właściciel zdecydował, że wylogowanie wybrane przez lekarza pyta
+    o niezapisane zmiany, a automatyczna blokada po bezczynności nie pyta.
+    W razie wątpliwości lepiej ostrzec niż zgubić wpis. „Zapisz i wyloguj się”
+    wylogowuje dopiero po potwierdzonym zapisie, a gdy dane są tylko w tej sesji,
+    po wysłaniu ich do chmury. Dotyczy to też zwykłego zapisu, na który okno
+    czekało. Pytanie nie może zablokować wylogowania ani zostawić danych pacjenta
+    w pamięci przeglądarki. Nową drogę wylogowania wybieraną przez lekarza prowadź
+    przez `VildaUnsavedGuard.signOut`, a wymuszoną wprost przez sejf.
+    Zasada dla okien jest jedna: wylogowanie pyta wtedy, gdy zamknięcie okna
+    pytałoby o niezapisane zmiany, a otwarcie bez zmian nie pyta. Nowe okno
+    z własnym pytaniem daje na swoim elemencie funkcję `vildaUnsaved` z tych
+    samych warunków. Okno bez niej musi być elementem `<dialog>` albo stać na
+    liście `VildaChrome.editors`. Dodaj test w obu kierunkach.
+    Szczegóły: P-WYLOGUJ-PYTANIE.
 
 ## 3. Reguły do brania pod uwagę
 

@@ -5,10 +5,14 @@ import { applyIntakeCopyVaultDelta, restoreIntakeCopyVaultBaseline } from './int
 import { applyBoneAgeWriteVaultDelta, restoreBoneAgeWriteVaultBaseline } from './wiek-kostny-zapis-vault-delta.mjs';
 import { applyMeasurementPairVaultDelta, restoreMeasurementPairVaultBaseline } from './para-pomiaru-vault-delta.mjs';
 import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline } from './measurement-age-day-vault-delta.mjs';
+import { applyDeletionTraceVaultDelta, restoreDeletionTraceVaultBaseline } from './slad-usuniecia-vault-delta.mjs';
+import { applyTreatmentPointVaultDelta, restoreTreatmentPointVaultBaseline } from './gh-punkt-dwa-urzadzenia-vault-delta.mjs';
+import { applyMeasurementTwoWindowsVaultDelta, restoreMeasurementTwoWindowsVaultBaseline } from './measurement-two-windows-vault-delta.mjs';
 import { applyMatchingCopyVaultDelta, restoreMatchingCopyVaultBaseline } from './zgodna-kopia-vault-delta.mjs';
 import { applyMeasurementMergeVaultDelta, restoreMeasurementMergeVaultBaseline } from './laczenie-pomiarow-vault-delta.mjs';
 import { applyBoneAgeReadVaultDelta, restoreBoneAgeReadVaultBaseline } from './wiek-kostny-odczyt-vault-delta.mjs';
 import { applyGhVisitCorrectionVaultDelta, restoreGhVisitCorrectionVaultBaseline } from './gh-korekta-wizyty-vault-delta.mjs';
+import { applyGrowthRecoveryVaultDelta, restoreGrowthRecoveryVaultBaseline } from './growth-recovery-vault-delta.mjs';
 import { applyCardReadPlanVaultDelta, restoreCardReadPlanVaultBaseline } from './odczyt-plan-vault-delta.mjs';
 
 // Keep the pre-fix session functions byte-exact for the historical vault checks.
@@ -31,8 +35,8 @@ const layer = {
 };
 
 export function restoreSessionRestoreVaultBaseline(source) {
-  source = restoreGhVisitCorrectionVaultBaseline(source);
-  source = restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(source)));
+  source = restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
+    restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(source))))))));
   source = restoreMeasurementAgeDayVaultBaseline(source);
   source = restoreMatchingCopyVaultBaseline(source);
   source = restoreBoneAgeWriteVaultBaseline(restoreMeasurementPairVaultBaseline(source));
@@ -45,5 +49,6 @@ export function applySessionRestoreVaultDelta(source) {
   source = applyMeasurementPairVaultDelta(applyBoneAgeWriteVaultDelta(source));
   source = applyMeasurementAgeDayVaultDelta(applyMatchingCopyVaultDelta(source));
   source = applyBoneAgeReadVaultDelta(applyCardReadPlanVaultDelta(applyMeasurementMergeVaultDelta(source)));
-  return applyGhVisitCorrectionVaultDelta(source);
+  source = applyTreatmentPointVaultDelta(applyDeletionTraceVaultDelta(applyMeasurementTwoWindowsVaultDelta(applyGhVisitCorrectionVaultDelta(source))));
+  return applyGrowthRecoveryVaultDelta(source);
 }

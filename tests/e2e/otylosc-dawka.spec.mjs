@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 // P-OTYLOSC-DAWKA (temat B projektu „Leczenie otyłości — wpisy poza wizytą”; decyzja właściciela 2026-11-19:
 // „Przecinek + podpowiedzi”). Dawka zostaje wolnym tekstem i zapisuje się tak, jak ją wpisano. Zmienia się widok:
@@ -133,8 +134,9 @@ test.describe('Dawka leczenia otyłości: przecinek dziesiętny i podpowiedzi z 
     await page.locator('.vilda-ko-seg').getByRole('tab', { name: /^Wpisy/ }).click();
     await expect(page.locator('.vdo')).toBeVisible({ timeout: 15000 });
     const wiersz = (d) => page.locator(`.vdo-list:not(.vdo-list-deleted) > .vdo-item[data-date="${d}"]`);
-    await expect(wiersz('2026-04-14').locator('.vdo-type')).toHaveText('Włączenie · 0,25');
-    await expect(wiersz('2026-10-13').locator('.vdo-type')).toHaveText('Kontynuacja · 2,4');
+    await expect(wiersz('2026-04-14').locator('.vdo-type, .vdo-dawka')).toHaveText(['Włączenie', '0,25']);
+    await expect(wiersz('2026-10-13').locator('.vdo-type, .vdo-dawka')).toHaveText(['2,4']); // „Kontynuacja” jest dopiero w szczegółach
+    await expect((await rozwin(wiersz('2026-10-13'))).locator('.vdo-para', { hasText: 'Rodzaj' }).locator('dd')).toHaveText('Kontynuacja');
     // P-KARTA-LECZENIE (etap 2): pola podsumowania zniknęły z góry karty leczenia — „Aktualna dawka” to kafelek
     // „Przeglądu” (dotąd pole .vilda-gh-summary-grid); ta sama wartość z przecinkiem.
     await page.locator('.vilda-ko-seg').getByRole('tab', { name: 'Przegląd' }).click();
