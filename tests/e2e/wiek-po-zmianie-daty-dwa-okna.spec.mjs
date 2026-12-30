@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { finishDocProVisit, openPatientOverview, openVisitAnalysis, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -436,4 +437,30 @@ test('Free: prośba podaje nazwę przycisku z tej karty pacjenta', async ({ page
   await expect(uwaga(f)).toHaveText(TEMPO + 'Popraw wiek wcześniejszych pomiarów (liczba: 1). Sprawdź wiek wcześniejszych ocen pokwitania (liczba: 2).');
   await page.getByText('Karta pacjenta', { exact: false }).filter({ visible: true }).first().click();
   await expect(f.getByRole('button', { name: 'Edytuj dane pacjenta', exact: true })).toBeVisible();
+});
+
+test('aplikacja osadzona w obcej stronie: „Wyczyść” usuwa datę urodzenia i wiek', async ({ page, baseURL }) => {
+  page.on('dialog', dialog => dialog.accept());
+  // Inny port to inne pochodzenie: strona nadrzędna nie jest częścią aplikacji.
+  const host = createServer((request, response) => {
+    response.setHeader('content-type', 'text/html');
+    response.end(`<iframe src="${baseURL}/index.html" width="1200" height="700"></iframe>`);
+  });
+  await new Promise(resolve => { host.listen(0, '127.0.0.1', resolve); });
+  page.on('close', () => host.close());
+  await page.goto(`http://127.0.0.1:${host.address().port}/`);
+  const frame = page.frameLocator('iframe');
+  await expect.poll(() => frame.locator('body').evaluate(() => typeof window.clearAllData === 'function' && Boolean(window.VildaDobAge)
+    && !window.__vildaPersistRestoring).catch(() => false), { timeout: 30_000 }).toBe(true);
+  await expect(async () => {
+    await frame.locator('#dobInput').evaluate(field => {
+      field.value = '15-06-2014';
+      for (const type of ['input', 'change']) field.dispatchEvent(new Event(type, { bubbles: true }));
+    });
+    await expect(frame.locator('#age')).not.toHaveValue('', { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  expect(await frame.locator('body').evaluate(() => { try { return Boolean(window.parent.document); } catch { return false; } })).toBe(false);
+  await frame.locator('body').evaluate(() => window.clearAllData());
+  await expect(frame.locator('#dobInput')).toHaveValue('');
+  await expect(frame.locator('#age')).toHaveValue('');
 });

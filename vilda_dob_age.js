@@ -1738,14 +1738,16 @@
   function skonczPoprawkeWieku(koniecWizyty) {
     poprawkaWieku = null;
     // DocPro nie dostaje zdarzenia o zakończeniu wizyty ani o wczytaniu innej, więc Start zdejmuje komunikat także tam.
-    Array.from(w.parent && w.parent !== w ? w.parent.frames : []).forEach(function (ramka) {
+    var ramki = [];
+    try { if (w.parent && w.parent !== w) ramki = Array.from(w.parent.frames); } catch (_) { /* aplikacja osadzona w obcej stronie */ }
+    ramki.forEach(function (ramka) {
       try { if (ramka !== w) ramka.VildaDobAge?.endAgeCorrection?.(!!koniecWizyty && !!pole('intakeMeasurements')); } catch (_) { /* ramka spoza aplikacji */ }
     });
     if (poprawkaWSesji() === null) return;
     try { w.sessionStorage.removeItem(KLUCZ_POPRAWKI_WIEKU); } catch (e) { zgloc('poprawka-wieku', e); }
   }
 
-  /* Poprawka skończyła się w drugim oknie. Koniec wizyty zdejmuje każdy komunikat, bo wszystkie dotyczą tamtej wizyty. */
+  /* Poprawka skończyła się w drugim oknie. Wczytanie innej wizyty zdejmuje każdy komunikat, bo wszystkie dotyczą poprzedniej. */
   function zdejmijPoprawkeWieku(koniecWizyty) {
     if (!poprawkaWieku && !koniecWizyty) return;
     poprawkaWieku = null;
