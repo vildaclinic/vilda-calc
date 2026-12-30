@@ -652,13 +652,20 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
       }
     });
 
-  it.each([['pro', undefined], ['pro', 'm-para-fikcyjny'], ['free', undefined]])(
-    '%s (%s): wiek kostny usunięty tam nie jest wartością do zachowania, więc zostaje jeden pomiar', async (plan, uid) => {
-      const { zapisane } = await zapisz({ plan, zapis: karta([inny, wiersz({ uid, dateISO: DZIEN, boneAgeYears: 10 })], [inny]),
+  // PRO: usunięcie wieku kostnego w drugim oknie to też jego zmiana. Okno pokazuje je przed wyborem (P-BRAMA-DWA-OKNA, C3).
+  it.each([['pro', undefined, 'scal', null], ['pro', 'm-para-fikcyjny', 'scal', null], ['pro', undefined, 'nadpisz', 11],
+    ['pro', 'm-para-fikcyjny', 'nadpisz', 11], ['free', undefined, 'scal', 11]])(
+    '%s (%s, %s): wiek kostny usunięty tam, a tutaj zmieniony: zostaje jeden pomiar', async (plan, uid, decyzja, zostaje) => {
+      const { pytania, zapisane } = await zapisz({ plan, decyzja, zapis: karta([inny, wiersz({ uid, dateISO: DZIEN, boneAgeYears: 10 })], [inny]),
         drugie: wersja(rows => { Object.assign(rows[1], { uid: 'm-tam-fikcyjny', ...pola.wiek[0] }); delete rows[1].boneAgeYears; }),
         formularz: dane => { dane.advanced.data.measurements[1].boneAgeYears = 11; return dane; } });
       expect(zapisane.advanced.data.measurements).toHaveLength(2);
-      expect(zapisane.advanced.data.measurements[1]).toMatchObject({ ...pola.wiek[0], boneAgeYears: 11 });
+      expect(zapisane.advanced.data.measurements[1].boneAgeYears ?? null).toBe(zostaje);
+      expect(zapisane.advanced.data.measurements[1]).toMatchObject(decyzja === 'scal' ? pola.wiek[0] : { ageMonths: 157 });
+      if (plan === 'pro') {
+        expect(pytania.map(p => p.length)).toEqual([1]);
+        expect([pytania[0][0].wBazie.boneAgeYears ?? null, pytania[0][0].wZapisie.boneAgeYears]).toEqual([null, 11]);
+      }
     });
 
   it.each([['przeniesiony tam razem z drugim', 0], ['przeniesiony tam do miesiąca nowego pomiaru', 1]])(
