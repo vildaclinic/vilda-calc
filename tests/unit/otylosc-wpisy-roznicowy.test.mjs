@@ -800,13 +800,17 @@ describe('moduł', () => {
     expect(kod).not.toMatch(/document|localStorage|sessionStorage|indexedDB|VildaVault|dispatchEvent/);
   });
 
-  // Krok 3 tylko dodaje plik. Etap 4 albo późniejszy podłączy go do stron i do service workera (z ?v= i wpisem precache)
-  // i wtedy zmieni ten test na sprawdzenie, że ładują go te strony, które go używają.
-  test('pliku nie ładuje jeszcze żadna strona, skrypt ani service worker', () => {
+  // Od etapu 7 z `tabela` korzysta widok „Wpisy” Karty (P-OTYLOSC-WPISY-WIDOK), więc moduł ładuje każda strona, która ładuje widok.
+  test('ładują go te strony, które ładują widok „Wpisy”, zaraz po nim, i ma go service worker; w kodzie używa go tylko ten widok', () => {
     const korzen = new URL('../../', import.meta.url);
-    const pliki = readdirSync(korzen).filter((n) => /\.(html|js|mjs|json|webmanifest)$/.test(n) && n !== W.PLIK);
-    expect(pliki).toEqual(expect.arrayContaining(['app.html', 'docpro.html', 'index.html', 'service-worker-kalorii.js', 'vilda_auth_ui.js']));
-    expect(pliki.filter((n) => /vilda_otylosc_wpisy|VildaOtyloscWpisy/.test(readFileSync(new URL(n, korzen), 'utf8')))).toEqual([]);
+    const pliki = readdirSync(korzen).filter((n) => /\.(html|js|mjs|json|webmanifest)$/.test(n) && n !== W.PLIK), tresc = (n) => readFileSync(new URL(n, korzen), 'utf8');
+    const strony = pliki.filter((n) => n.endsWith('.html'));
+    const zWidokiem = strony.filter((n) => tresc(n).includes('src="vilda_cykle_leczenia.js'));
+    expect(zWidokiem).toEqual(['app.html', 'docpro.html', 'index.html', 'kalkulator-klirens.html', 'notatki.html', 'subskrypcja.html', 'terminarz.html', 'ustawienia.html']);
+    expect(strony.filter((n) => tresc(n).includes('vilda_otylosc_wpisy.js'))).toEqual(zWidokiem);
+    for (const n of zWidokiem) expect(tresc(n), n).toMatch(/<script (?:defer )?src="vilda_cykle_leczenia\.js\?v=\d+"(?: defer)?><\/script>\s*<script (?:defer )?src="vilda_otylosc_wpisy\.js\?v=\d+"(?: defer)?><\/script>/);
+    expect(pliki.filter((n) => n.endsWith('.js') && tresc(n).includes('VildaOtyloscWpisy'))).toEqual(['vilda_cykle_leczenia.js']);
+    expect(tresc('service-worker-kalorii.js')).toMatch(/\/vilda_otylosc_wpisy\.js\?v=\d+/);
   });
 });
 

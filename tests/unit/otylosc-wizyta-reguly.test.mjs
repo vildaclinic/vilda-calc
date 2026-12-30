@@ -118,6 +118,8 @@ describe('„Scal pacjentów”: wizyta z Kosza zostaje pod dawną kartą', () =
 
 const ZDANIE = { bez: 'Wpisy z pomiarem z gabinetu poprawisz i usuniesz w otwartej wizycie.',
   okno: 'Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.' };
+/** Krótki powód w otwartym wierszu, w miejscu „Popraw” i „Usuń” (P-OTYLOSC-WPISY-WIDOK). */
+const POWOD = { [ZDANIE.bez]: 'Wpis poprawisz lub usuniesz w otwartej wizycie.', [ZDANIE.okno]: 'Wpis poprawisz lub usuniesz w Gabinecie, w otwartej wizycie.' };
 const ZMIENIONA = 'Wpisu nie zapisano, bo wizyta została usunięta lub zmieniła się. Otwórz ją ponownie i zapisz wpis jeszcze raz.';
 
 describe('gdzie wolno zmieniać wpisy', () => {
@@ -125,7 +127,8 @@ describe('gdzie wolno zmieniać wpisy', () => {
     [null, false, ZDANIE.okno, ' z pomiarem od pacjenta.'],    ['bez', false, ZDANIE.bez, ' z pomiarem od pacjenta.'], ['okno', false, ZDANIE.okno, ' z pomiarem od pacjenta.']])('%s', async (gdzie, gabinet, zdanie, koniec) => {
     const { U, w } = await pacjent(), k = await karta(U, w.pid, gdzie, w.wizyta);
     expect(k.przyciski(DATY.gabinet)).toEqual(gabinet ? ['Popraw', 'Usuń'] : []);
-    for (const z of ['pacjent', 'mieszany', 'odwrotny']) expect(k.przyciski(DATY[z]), z).toEqual(['Popraw', 'Usuń']);
+    expect(k.powod(DATY.gabinet)).toBe(zdanie ? POWOD[zdanie] : null);
+    for (const z of ['pacjent', 'mieszany', 'odwrotny']) expect([k.przyciski(DATY[z]), k.powod(DATY[z])], z).toEqual([['Popraw', 'Usuń'], null]);
     expect(k.podpowiedzi().filter((t) => t.startsWith('Wpisy z pomiarem'))).toEqual(zdanie ? [zdanie] : []);
     expect(k.podpowiedzi().some((t) => t.endsWith('Tu — Kontynuacje' + koniec))).toBe(true);
     expect(k.tekst()).toContain('Wpis z pomiarem z gabinetu dodajesz w otwartej wizycie i jest z nią powiązany. Wpis z masą od pacjenta nie tworzy wizyty i nie zmienia jej pomiarów.');
@@ -134,9 +137,9 @@ describe('gdzie wolno zmieniać wpisy', () => {
   it.each(['wizyta', 'bez', 'okno', null])('punkt bez masy nie ma „Popraw” ani „Usuń”: %s', async (gdzie) => {
     const { U, w } = await pacjent();
     const k = await karta(U, w.pid, gdzie, w.wizyta, { lista0: [START, punkt('bez-masy', '2026-06-10', { weight: null })] });
-    const wszystkie = k.przycisk('Pokaż wszystkie wpisy (6) ▾');
-    if (wszystkie) { wszystkie.click(); await k.rysuj(); }
-    expect(k.przyciski('2026-06-10')).toEqual([]);
+    // Szósty wpis to Włączenie, a ono jest na liście zawsze: nie ma czego odsłaniać.
+    expect(k.sekcja().querySelectorAll('.vdo-more').map((b) => b.textContent).filter((t) => t.startsWith('Pokaż'))).toEqual([]);
+    expect([k.przyciski('2026-06-10'), k.powod('2026-06-10')]).toEqual([[], 'Dawny, niepełny zapis — tylko do odczytu.']);
   });
 
   it('znaki: „ta wizyta” z jej pomiarem, „dodano w tej wizycie” przy innym; w innym miejscu bez nich', async () => {

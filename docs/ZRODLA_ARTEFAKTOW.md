@@ -2,10 +2,21 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## Odzyskanie pomiarów z wcześniejszej wizyty w sejfie (23.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to `tools/growth-recovery-vault-delta.mjs`. Działa po P-GH-PUNKT-DWA-URZADZENIA
+(baza `e3c2cbf8…`); nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`. Dodaje odczyt `getMissingGrowthHistory`, zapis
+`recoverGrowthHistory` i jedno wywołanie w `GrowthCorrection`, które dopisuje decyzję do dziennika. Czytelnym źródłem
+funkcji jest `tools/growth-recovery-vault.fragment.txt`. Warstwa odtwarza poprzedni obraz bajt w bajt. Po zmianie
+fragmentu trzeba policzyć `integrated`, a po dodaniu warstwy pod spodem także `base`; polecenia zapisu i kontroli są te
+same co przy P-WIEK-KOSTNY-ODCZYT niżej. Blok natywny bez zmian. Reguła: P-PRO-HISTORY „Odzyskanie pomiarów
+z wcześniejszej wizyty” w `docs/clinical/ALGORITHMS.md`. Testy: `tests/unit/odzyskanie-pomiarow-sejf.test.mjs`
+i `tests/unit/odzyskanie-pomiarow-vault-boundary.test.mjs`.
+
 ## P-GH-PUNKT-DWA-URZADZENIA w sejfie (29.12.2026)
 
-Najbardziej zewnętrzna warstwa łańcucha to `tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs`.
-Działa po P-SLAD-USUNIECIA (baza `510b2d0d…`); nakłada ją i zdejmuje
+Warstwa `tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs` leży tuż pod odzyskaniem pomiarów z wcześniejszej
+wizyty. Działa po P-SLAD-USUNIECIA (baza `510b2d0d…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji (`TreatmentPoint*`)
 jest `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`. Podstawienia w narzędziu zmieniają
 tylko bramę zapisu (`Bb6`). Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`.
@@ -49,7 +60,7 @@ i `tests/e2e/brama-p14-dwa-okna.spec.mjs`.
 ## P-GH-KOREKTA-WIZYTY w sejfie (28.12.2026)
 
 Warstwa `tools/gh-korekta-wizyty-vault-delta.mjs` działa po P-WIEK-KOSTNY-ODCZYT
-(baza `21260adf…`), a nad nią leżą P-BRAMA-DWA-OKNA i P-SLAD-USUNIECIA; nakłada ją i zdejmuje
+(baza `21260adf…`), a nad nią leżą P-BRAMA-DWA-OKNA, P-SLAD-USUNIECIA i odzyskanie pomiarów; nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji
 (`MeasurementVisitRows`, `MeasurementVisitPointList`, `MeasurementVisitYears`,
 `MeasurementVisitFacts`, `MeasurementVisitShown`,
@@ -5139,7 +5150,8 @@ P-ODCZYT-PLAN (`tools/odczyt-plan-vault-delta.mjs`),
 P-WIEK-KOSTNY-ODCZYT (`tools/wiek-kostny-odczyt-vault-delta.mjs`),
 P-GH-KOREKTA-WIZYTY (`tools/gh-korekta-wizyty-vault-delta.mjs`),
 P-BRAMA-DWA-OKNA (`tools/measurement-two-windows-vault-delta.mjs`)
-i P-SLAD-USUNIECIA (`tools/slad-usuniecia-vault-delta.mjs`).
+P-SLAD-USUNIECIA (`tools/slad-usuniecia-vault-delta.mjs`)
+i odzyskania pomiarów z wcześniejszej wizyty (`tools/growth-recovery-vault-delta.mjs`).
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
 `node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
 Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`
@@ -7467,14 +7479,13 @@ Zakończony cykl nie wymagał zmiany: „odpowiedź była niewystarczająca” w
 
 ## `vilda_otylosc_wpisy.js` — czytelne odpowiedniki funkcji monitora otyłości (P-OTYLOSC-WPISY-FUNKCJE, 2026-12-24)
 
-Nowy plik jest czytelnym źródłem; żaden artefakt się nie zmienia. Pliku nie ładuje jeszcze żadna strona, więc nie ma
-`?v=`, wpisu precache ani zmiany `SW_VERSION` — dojdą w etapie, który go podłączy. Opis i nazwane różnice:
+Nowy plik jest czytelnym źródłem; żaden artefakt się nie zmienia. Do 2026-12-29 pliku nie ładowała żadna strona; podłączył go widok „Wpisy”
+(P-OTYLOSC-WPISY-WIDOK, etap 7). Opis i nazwane różnice:
 `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-WPISY-FUNKCJE. Monitor (`obesity_therapy_monitor.js`) liczy nadal swoim
 kodem i do etapu 8b planu jest wzorcem testu różnicowego: zmiana reguły albo tekstu dotyczy obu miejsc naraz.
 
-Do podłączenia plik stoi na liście `NOT_LOADED_YET` w `tests/support/pwa-changed-resource-inventory.mjs`, bo testy trybu
-offline wymagają precache od każdego nowego pliku. Etap, który go podłączy, dodaje `?v=` i wpis precache, a plik usuwa z tej
-listy; testy same tego pilnują.
+Do podłączenia plik stał na liście `NOT_LOADED_YET` w `tests/support/pwa-changed-resource-inventory.mjs`, bo testy trybu
+offline wymagają precache od każdego nowego pliku. Podłączenie to `?v=`, wpis precache i usunięcie z tej listy; testy same tego pilnują.
 
 | Monitor | `vilda_otylosc_wpisy.js` |
 |---|---|
@@ -7605,6 +7616,23 @@ pliku ładowanego przez strony. Czytelne źródła:
 
 **Granice.** Sejf, manifest natywny, eksport, import, monitor DocPro i `vilda_otylosc_wpisy.js` bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
 `node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
+
+## Widok „Wpisy” leczenia otyłości (P-OTYLOSC-WPISY-WIDOK, etap 7, część pierwsza, 2026-12-29)
+
+Liczby i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-WPISY-WIDOK; ustalenia: `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Etap 7”. Czytelne źródła:
+
+- `vilda_cykle_leczenia.js` — `tabelaWpisow` (lista w blokach cykli, skrót, jeden otwarty wiersz), `trescWiersza`, `zmianaKg`, `poprzedniaMasa`,
+  `klasySporne`, `dopisekOdniesienia`, `zapamietanyWpis`, `przerysujZFokusem`; zastępują dawną listę `ul`/`li`;
+- `vilda_otylosc_wpisy.js` — zmienia się tylko komentarz nagłówkowy. Ładuje go osiem stron zaraz po `vilda_cykle_leczenia.js`;
+  w service workerze ma wpis precache i jedzie w paczce wizyt, bo jako osobne żądanie przekroczyłby budżet instalacji (601 z 600);
+- `vilda_otylosc_karta_ui.js` — zdanie ostrzeżenia o innym pomiarze wizyty;
+- `vilda_patient_treatment_ui.js` — nagłówek sekcji bez liczby wpisów; fokus po odświeżeniu rozróżnia przyciski po `aria-label`;
+- `vilda_auth_ui.css` — style tabeli na końcu pliku; progi zależą od szerokości listy (`@container`), nie okna.
+
+**`vilda_auth_ui.js`, zmiany w miejscu.** `Ob_dz` przekazuje sekcji `plec` i `siatka`; `Ko_karta` ukrywa pasek „Poprzednie cykle” w widoku „Wpisy”.
+
+**Granice.** Sejf, manifest natywny, eksport, import, monitor DocPro i dziennik (zapis, synchronizacja) bez zmian. Wersje ustawia
+`npm run podbij-wersje`; po nim `node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
 
 ## Opisy klucza odzyskiwania i informacja o kopii konta (P-KLUCZ-OPISY, 2026-12-28)
 

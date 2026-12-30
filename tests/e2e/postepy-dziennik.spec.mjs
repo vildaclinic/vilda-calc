@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 // P-POSTEPY-DZIENNIK (decyzje właściciela 2026-11-19: „Postępy i lista pacjentów z dziennika”; listy — „Bez zmiany
 // sejfu”). Karta pacjenta dorosłego na PRAWDZIWEJ stronie:
@@ -79,8 +80,11 @@ const odPacjenta = (page, pid) => page.evaluate(async ({ id, punkt }) => {
     wizycie (P-OTYLOSC-DO-KARTY, etap 4, PR C). Oddaje wiersz wpisu z gabinetu. */
 async function kontynuacjeWKarcie(page) {
   const odPacjentaWpis = wiersz(page, '2026-08-03'), gabinet = wiersz(page, '2026-07-06');
+  await rozwin(odPacjentaWpis);
   await expect(odPacjentaWpis.getByRole('button', { name: 'Popraw wpis z 03.08.2026' })).toBeVisible();
   await expect(odPacjentaWpis.getByRole('button', { name: 'Usuń wpis z 03.08.2026' })).toBeVisible();
+  await expect(odPacjentaWpis.getByRole('button', { name: 'Edytuj w DocPro →' })).toHaveCount(0);
+  await expect(await rozwin(gabinet)).toContainText('Wpis poprawisz lub usuniesz w Gabinecie, w otwartej wizycie.');
   await expect(gabinet.getByRole('button', { name: /^(Popraw|Usuń) wpis/ })).toHaveCount(0);
   await expect(page.locator('.vdo')).toContainText('Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
   for (const w of [odPacjentaWpis, gabinet]) await expect(w.getByRole('button', { name: 'Edytuj w DocPro →' })).toHaveCount(0);
@@ -124,6 +128,7 @@ test.describe('Postępy dorosłego i „Wpisy leczenia” na dzienniku leczenia'
     const start = wiersz(page, '2026-06-01');
     await expect(start).toContainText('Włączenie');
     // P-OTYLOSC-SKOK (etap 2): zamiast samego tekstu — przycisk do monitora DocPro i widoczny powód.
+    await rozwin(start);
     await expect(start.getByRole('button', { name: 'Edytuj w DocPro →' })).toBeVisible();
     await expect(start).toContainText('Od Włączenia zależą cykl, ocena wg ChPL i listy pacjentów.');
     await expect(start.getByRole('button', { name: /Popraw|Usuń/ })).toHaveCount(0);
@@ -141,7 +146,7 @@ test.describe('Postępy dorosłego i „Wpisy leczenia” na dzienniku leczenia'
     const pid = await pacjent(page, [{ ...MIGAWKA[0], substance: '' }, MIGAWKA[1]]);
     await odPacjenta(page, pid);
     await karta(page, pid);
-    await expect(wiersz(page, '2026-06-01').getByRole('button', { name: 'Edytuj w DocPro →' })).toBeVisible();
+    await expect((await rozwin(wiersz(page, '2026-06-01'))).getByRole('button', { name: 'Edytuj w DocPro →' })).toBeVisible();
     const kont = await kontynuacjeWKarcie(page);
     await expect(kont).not.toContainText('Ten wpis zmienia lek');
   });

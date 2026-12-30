@@ -89,8 +89,18 @@ export async function karta(U, pid, gdzie, wizyta, nad = {}) {
       doc.body.appendChild(sekcja);
       return stan;
     },
-    przyciski: (data) => sekcja.querySelectorAll('.vdo-item').find((x) => x.getAttribute('data-date') === data).querySelectorAll('button').map((b) => b.textContent),
-    przycisk: (napis, data) => (data ? sekcja.querySelectorAll('.vdo-item').find((x) => x.getAttribute('data-date') === data) : doc.documentElement).querySelectorAll('button').find((b) => b.textContent === napis),
+    /** Dotyka wiersza wpisu (jeżeli nie jest otwarty) i zwraca jego szczegóły: tam stoją „Popraw”, „Usuń” i powód ich braku. */
+    rozwin(data) {
+      const wiersz = sekcja.querySelectorAll('.vdo-item').find((x) => x.getAttribute('data-date') === data), guzik = wiersz.querySelector('.vdo-rozwin');
+      if (guzik.getAttribute('aria-expanded') === 'false') guzik.click();
+      const szczegoly = wiersz.querySelector('.vdo-szcz');
+      expect([guzik.getAttribute('aria-expanded'), szczegoly.hasAttribute('hidden'), guzik.getAttribute('aria-controls')], `wiersz ${data}`).toEqual(['true', false, szczegoly.id]);
+      return szczegoly;
+    },
+    przyciski: (data) => k.rozwin(data).querySelectorAll('button').map((b) => b.textContent),
+    /** Powód, dla którego otwarty wpis nie ma przycisków, albo null. */
+    powod: (data) => k.rozwin(data).querySelector('.vdo-row-docpro')?.textContent ?? null,
+    przycisk: (napis, data) => (data ? k.rozwin(data) : doc.documentElement).querySelectorAll('button').find((b) => b.textContent === napis),
     tekst: () => sekcja.textContent,
     podpowiedzi: () => teksty(sekcja, '.vdo-hint'),
     komunikat: () => sekcja.querySelectorAll('.vdo-msg').filter((m) => !m.hidden && m.textContent).map((m) => m.textContent).join('|'),
