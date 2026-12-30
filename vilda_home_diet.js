@@ -93,8 +93,9 @@
         || plan.palFactor != null && Number(plan.palFactor) !== Number(value('palFactor'))
         || plan.dietLevel && plan.dietLevel !== value('dietLevel')
         || (Number(plan.customGoalKg) || null) !== (Number(value('customGoalKg')) || null)) return false;
-    if (['growthEndedFlag', ...documentFields].some(id => { var input = byId(id); return input && input.checked !== input.defaultChecked; })) return false;
-    if (w.__vildaDietStrategyTouched && goalStrategy() !== w.dietDefaultStrategyFromDom?.()) return false;
+    if ((plan.wzrostZakonczony === true) !== (value('growthEndedFlag') === true)) return false;
+    if (documentFields.some(id => { var input = byId(id); return input && input.checked !== input.defaultChecked; })) return false;
+    if (plan.strategia ? goalStrategy() !== plan.strategia : w.__vildaDietStrategyTouched && goalStrategy() !== w.dietDefaultStrategyFromDom?.()) return false;
     var movement = hasRoad() && journeyState()?.moves;
     return !movement || (movement.walk === true && Object.keys(movement).every(key => key === 'walk' || !movement[key]));
   }

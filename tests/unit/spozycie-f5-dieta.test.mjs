@@ -26,8 +26,8 @@ function pamiec() {
 }
 
 /** Jedno wczytanie strony: puste pola i pusta lista diet, ta sama pamięć karty. */
-function strona({ sesja, lokalna }, { bezPol = [], pacjent = null, wizyta = null } = {}) {
-  const nasluch = { input: [], change: [], 'vilda:home-encounter-resumed': [] };
+function strona({ sesja, lokalna }, { bezPol = [], pacjent = null } = {}) {
+  const nasluch = { input: [], change: [] };
   const wyslij = (type, target, isTrusted = false) => nasluch[type]?.forEach(f => f({ type, target, isTrusted }));
   const pole = (id, reszta = {}) => ({ id, tagName: 'INPUT', type: 'number', value: '', dataset: {}, style: {}, disabled: false,
     closest: () => null, addEventListener() {}, dispatchEvent(e) { wyslij(e.type, this); return true; }, ...reszta });
@@ -46,9 +46,6 @@ function strona({ sesja, lokalna }, { bezPol = [], pacjent = null, wizyta = null
   const win = { document, sessionStorage: sesja, localStorage: lokalna, setTimeout, clearTimeout, Event, CustomEvent, console,
     location: { pathname: '/index.html' }, navigator: {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => true,
     vildaAppOnReady() {}, vildaLogSwallowedCatch() {} };
-  // Gabinet: tryb i identyfikator wizyty tak jak VildaHomeEncounter.state; po F5 wznawia ją dopiero wznow().
-  let otwarta = wizyta;
-  win.VildaHomeEncounter = { state: id => ({ mode: 'browse', visitId: null, ...(id === pacjent ? otwarta : null) }) };
   win.window = win; win.self = win; win.parent = win; win.top = win; document.defaultView = win;
   const okno = vm.createContext(win);
   for (const plik of ['vilda_persistence_adapter.js', 'vilda_data_import_export.js', 'vilda_persist_runtime.js']) {
@@ -77,11 +74,6 @@ function strona({ sesja, lokalna }, { bezPol = [], pacjent = null, wizyta = null
     plan: () => win.VildaDataImportExport.captureCurrentUserDataReadOnly().plan,
     zapisz() { win.vildaPersistFlushNow({ force: true }); return win.VildaPersistence.readShared()?._vildaPersist?.globals?.wybranaDieta; },
     odtworz() { win.vildaPersistRestoreAll(); win.vildaPersistRestoreFinishNow(); vi.advanceTimersByTime(1000); },
-    sladWizyty: () => win.VildaPersistence.readShared()?._vildaPersist?.globals?.strategiaWizyty,
-    wznow(stan, refused) {
-      otwarta = stan; win.debouncedUpdate = vi.fn();
-      nasluch['vilda:home-encounter-resumed'].forEach(f => f({ detail: { patientId: pacjent, refused } }));
-    },
     get stan() { return { dieta: pola.dietLevel?.value, strategia: pola.stabilizationToggle?.checked ? 'stabilization' : pola.reduceToggle?.checked ? 'reduction' : null }; },
   };
 }
@@ -205,77 +197,78 @@ describe('P-SPOZYCIE-F5-DIETA • dieta i strategia wybrane przez lekarza u pacj
     });
 });
 
-describe('P-STRATEGIA-F5-WIZYTA • strategia wybrana w otwartej wizycie pacjenta z kartą', () => {
-  const pacjent = 'fikcyjny-pacjent-z-karta', wizyta = { mode: 'new', visitId: 'fikcyjna-wizyta-1' };
-  const SLAD = { patientId: pacjent, visitId: wizyta.visitId, strategia: 'reduction' };
-  const wybor = (opcje = {}) => wpis(pamieci, { pacjent, wizyta, strategia: 'reduction', ...opcje });
+describe('P-STRATEGIA-ZAPIS • strategia i „Wzrost zakończony” w zapisie wizyty i w sesji', () => {
+  const POLA = ['reduceToggle', 'stabilizationToggle', 'growthEndedFlag'];
+  const otworz = (opcje = {}) => {
+    const s = strona(pamieci, opcje);
+    s.pola.growthEndedFlag = { ...s.pola.age, id: 'growthEndedFlag', type: 'checkbox', checked: false, dispatchEvent: vi.fn() };
+    for (const id of opcje.bezPol || []) delete s.pola[id];
+    s.plan = () => s.win.VildaDataImportExport.collectUserData().plan;
+    s.wczytaj = (plan, sesja) => s.win.VildaDataImportExport.applyLoadedData(
+      { version: 1, name: 'Fikcyjny Pacjent', user: { age: 13, ageMonths: 6, sex: 'M', height: 168, weight: 76 }, plan },
+      sesja ? { isSessionRestore: true } : {});
+    s.wzrost = () => s.pola.growthEndedFlag.checked;
+    s.wybrana = () => s.win.__vildaDietStrategyTouched === true;
+    return s;
+  };
 
-  it.each(['new', 'edit'])('wraca po dwóch F5 dopiero po wznowieniu tej samej wizyty (%s)', mode => {
-    // Dietę i PAL oddaje sesja wizyty, więc ślad ma tylko strategię.
-    expect(wybor({ wizyta: { ...wizyta, mode }, dieta: 'light' }).slad).toBeUndefined();
-    for (const _ of [1, 2]) {
-      const po = f5(pamieci, { pacjent });
-      expect(po.stan.strategia).toBe('stabilization');
-      // Autozapis przed wznowieniem nie gubi śladu.
-      po.zapisz();
-      po.wznow({ ...wizyta, mode });
-      expect(po.win.debouncedUpdate).toHaveBeenCalledTimes(1);
-      po.przelicz();
-      expect(po.stan.strategia).toBe('reduction');
-      po.zapisz();
-      expect(po.sladWizyty()).toEqual(SLAD);
+  it('zapis zawiera tylko wybór lekarza', () => {
+    const s = otworz();
+    s.przelicz();
+    expect(s.plan()).not.toHaveProperty('strategia');
+    expect(s.plan()).not.toHaveProperty('wzrostZakonczony');
+    s.strategia('reduction');
+    expect(s.plan().strategia).toBe('reduction');
+    s.strategia('stabilization');
+    expect(s.plan().strategia).toBe('stabilization');
+    s.pola.growthEndedFlag.checked = true;
+    expect(s.plan().wzrostZakonczony).toBe(true);
+  });
+
+  it.each(['reduction', 'stabilization'])('sesja oddaje wybór „%s” i zostaje on przy przeliczeniu', strategia => {
+    const s = otworz();
+    s.wczytaj({ strategia, wzrostZakonczony: true }, true);
+    s.przelicz({ strategia: strategia === 'reduction' ? 'stabilization' : 'reduction' });
+    expect(s.stan.strategia).toBe(strategia);
+    expect(s.wzrost()).toBe(true);
+    expect(s.plan()).toMatchObject({ strategia, wzrostZakonczony: true });
+  });
+
+  it('sesja bez wyboru i nieznana wartość nie zostawiają wyboru poprzedniej osoby', () => {
+    for (const plan of [{}, { strategia: 'nieznana', wzrostZakonczony: 'tak' }]) {
+      const s = otworz();
+      s.strategia('reduction'); s.pola.growthEndedFlag.checked = true;
+      s.wczytaj(plan, true); s.przelicz();
+      expect(s.stan.strategia).toBe('stabilization');
+      expect(s.wybrana()).toBe(false);
+      expect(s.wzrost()).toBe(false);
     }
   });
 
-  it('„Stabilizacja masy” też wraca', () => {
-    const plan = { strategia: 'reduction' };
-    wybor({ strategia: 'stabilization', plan });
-    const po = f5(pamieci, { pacjent, plan });
-    po.wznow(wizyta); po.przelicz(plan);
-    expect(po.stan.strategia).toBe('stabilization');
+  it('zwykłe wczytanie pacjenta (początek nowej wizyty) zaczyna od wartości domyślnych', () => {
+    const s = otworz();
+    s.pola.growthEndedFlag.checked = true;
+    s.wczytaj({ strategia: 'reduction', wzrostZakonczony: true }, false);
+    s.przelicz();
+    expect(s.stan.strategia).toBe('stabilization');
+    expect(s.wybrana()).toBe(false);
+    expect(s.wzrost()).toBe(false);
   });
 
-  it.each([
-    ['inna wizyta tej osoby', pacjent, { mode: 'new', visitId: 'fikcyjna-wizyta-2' }, false],
-    ['inna osoba', 'fikcyjny-pacjent-drugi', wizyta, false],
-    ['wizyta tylko do odczytu', pacjent, { mode: 'browse', visitId: wizyta.visitId }, true],
-  ])('nie przechodzi: %s', (_, kto, otwarta, refused) => {
-    wybor();
-    const po = f5(pamieci, { pacjent: kto });
-    po.wznow(otwarta, refused); po.przelicz();
-    expect(po.stan.strategia).toBe('stabilization');
-    expect(po.win.debouncedUpdate).not.toHaveBeenCalled();
-    po.zapisz();
-    if (!refused) expect(po.sladWizyty()).toBeUndefined();
+  it('strona bez tych pól (DocPro, Klirens) nie wymyśla wyboru', () => {
+    const s = otworz({ bezPol: POLA });
+    s.wczytaj({ strategia: 'reduction', wzrostZakonczony: true }, true);
+    expect(s.plan()).not.toHaveProperty('strategia');
+    expect(s.plan()).not.toHaveProperty('wzrostZakonczony');
   });
 
-  it('strategia domyślna, wizyta zamknięta i pacjent bez karty nie zostawiają śladu wizyty', () => {
-    for (const opcje of [{ strategia: null }, { wizyta: { ...wizyta, mode: 'browse' } }, { pacjent: null, wizyta: null }]) {
-      pamieci = { sesja: pamiec(), lokalna: pamiec() };
-      expect(wybor(opcje).sladWizyty()).toBeUndefined();
-    }
-  });
-
-  it('wybór zrobiony po F5, jeszcze przed wznowieniem, jest ważniejszy niż ślad', () => {
-    wybor();
-    const po = f5(pamieci, { pacjent });
-    po.strategia('stabilization'); po.wznow(wizyta); po.przelicz({ strategia: 'reduction' });
-    expect(po.stan.strategia).toBe('stabilization');
-  });
-
-  it('niedostępna stabilizacja nie jest przywracana', () => {
-    wybor({ strategia: 'stabilization', plan: { strategia: 'reduction' } });
-    const po = f5(pamieci, { pacjent, plan: { strategia: 'reduction' } });
-    po.pola.stabilizationToggle.disabled = true; po.wznow(wizyta);
-    expect(po.stan.strategia).toBe('reduction');
-    expect(po.win.__vildaDietStrategyTouched).not.toBe(true);
-  });
-
-  it('strona bez Gabinetu i pól strategii (DocPro, Klirens) zostawia ślad', () => {
-    wybor();
-    const docpro = strona(pamieci, { pacjent, bezPol: ['dietLevel', 'reduceToggle', 'stabilizationToggle'] });
-    docpro.odtworz(); docpro.zapisz();
-    expect(docpro.sladWizyty()).toEqual(SLAD);
+  it('dawny ślad wizyty znika ze stanu karty przeglądarki', () => {
+    const s = otworz();
+    const stan = s.win.VildaPersistence.readShared() || {};
+    stan._vildaPersist = { v: 1, byId: {}, byName: {}, globals: { strategiaWizyty: { patientId: 'x', visitId: 'y', strategia: 'reduction' } } };
+    s.win.VildaPersistence.writeShared(stan);
+    s.zapisz();
+    expect(s.win.VildaPersistence.readShared()._vildaPersist.globals).not.toHaveProperty('strategiaWizyty');
   });
 });
 
