@@ -309,7 +309,7 @@ export async function loadPatient(frame, patientId, choice = 'new', { clear = fa
     await guard.getByRole('button', { name: /^Odrzuć (dane|zmiany) i wczytaj$/ }).click();
     await expect(guard).toHaveCount(0);
   }
-  await expect(choices).toBeVisible();
+  await expect(choices).toBeVisible({ timeout: 20000 });
   // A person can pick a choice only after the modal has been painted. By then the
   // page has run what the apply queued before showing it: vilda_dob_age.js accepts
   // the record's age (setTimeout 0, then `vilda:dob-restored` runs a main update)

@@ -63716,11 +63716,12 @@ i treść nowego raportu.
   - Pacjent wczytany z kartoteki: pomiary zostają po zmianie masy, wzrostu i wieku
     liczonego z daty urodzenia, także gdy kończy wtedy 18 lat, oraz po wpisaniu wieku
     ręcznie w „Nowym pomiarze”, gdy w kartotece nie ma daty urodzenia.
-  - Osoba bez karty: poprawka masy albo wzrostu zostawia pomiary. Zmiana wieku lub płci
-    usuwa je z obu miejsc, także przy rozwiniętej karcie spożycia, bo może to być inna
-    osoba. Pomiary dziecka wpisane we
-    „Wzrastaniu” przestają się wtedy liczyć, a wracają po poprawieniu wieku na wiek
-    dziecka. „Wyczyść” i otwarcie innego pacjenta usuwają pomiary jak dotąd.
+  - Osoba bez karty: poprawka masy albo wzrostu zostawia pomiary. Zmiana wieku (także
+    samych miesięcy) lub płci usuwa je z obu miejsc, także przy rozwiniętej karcie
+    spożycia, bo może to być inna osoba. Pomiary dziecka wpisane we „Wzrastaniu”
+    przestają się wtedy liczyć, także po zapisaniu dorosłego i kolejnej poprawce jego
+    wieku, a wracają po poprawieniu wieku na wiek dziecka. „Wyczyść” i otwarcie innego
+    pacjenta usuwają pomiary jak dotąd.
   - Jak dotąd tabelę spożycia opróżnia okno wyboru zamknięte bez decyzji i ręczna zmiana
     wieku po „Odtwórz zapis” bez daty urodzenia. Tak samo jest, gdy przy ręcznym wpisywaniu
     wieku 18 lat kończy osoba, której wszystkie pomiary są sprzed 18. urodzin.

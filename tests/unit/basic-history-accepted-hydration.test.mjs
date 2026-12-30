@@ -263,4 +263,18 @@ describe('Free: growth history from the age of 18', () => {
     h.win.vildaReleaseAdultBasicGrowth(true); h.field('age', '9');
     expect(h.win.basicGrowthData.measurements).toEqual(ACCEPTED.measurements);
   });
+  it('rows typed for a child stay out of a saved adult while the age is typed again digit by digit', () => {
+    const h = open(ACCEPTED.measurements, '9');
+    h.field('age', '40'); h.win.vildaReleaseAdultBasicGrowth(false);
+    // The adult is saved now: app.js does not report another person any more.
+    for (const age of ['', '4', '41']) h.field('age', age);
+    expect(h.win.basicGrowthData).toBeNull();
+    h.field('age', '9');
+    expect(h.win.basicGrowthData.measurements).toEqual(ACCEPTED.measurements);
+    // The history of the next loaded adult is not held back.
+    h.field('age', '40');
+    h.win.vildaRehydrateBasicGrowthFromState({ data: { measurements: structuredClone(ROWS) } });
+    h.field('weight', '66');
+    expect(h.win.basicGrowthData).toEqual({ measurements: ROWS });
+  });
 });

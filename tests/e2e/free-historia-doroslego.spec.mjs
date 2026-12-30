@@ -146,6 +146,22 @@ test('Free, bez karty: pomiary dziecka nie stają się historią dorosłego', as
   await wpisz(page, '#height', '165');
   await wpisz(page, '#weight', '64');
   await expect.poll(() => stan(page)).toMatchObject({ growth: [], rows: ['40|0|165|64'] });
+
+  // Dorosły zapisany bez „Wyczyść”, potem poprawka wieku cyfra po cyfrze: pole pokazuje po drodze „4”.
+  await page.locator('#lastName').fill('Zmyślona');
+  await page.locator('#firstName').fill('Halina');
+  await page.locator('#sex').selectOption('F');
+  expect(await zapisz(page)).toBe(true);
+  const id = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+  expect(id).toBeTruthy();
+  await page.locator('#age').fill('');
+  await page.locator('#age').pressSequentially('41', { delay: 200 });
+  await page.locator('#age').blur();
+  await wpisz(page, '#weight', '65');
+  await expect.poll(() => stan(page)).toMatchObject({ growth: [], rows: ['41|0|165|65'] });
+  expect(await zapisz(page)).toBe(true);
+  expect((await wizyty(page, id)).map(({ weight, growth }) => ({ weight, growth })))
+    .toEqual([{ weight: 64, growth: [] }, { weight: 65, growth: [] }]);
 });
 
 test('Free, dorosły bez daty urodzenia: po „Nowym pomiarze” jest wynik i ostrzeżenie o szybkim spadku masy', async ({ page }) => {
