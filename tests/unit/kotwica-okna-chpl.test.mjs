@@ -193,7 +193,7 @@ describe('P-KOTWICA — Karta Pacjenta mówi, od czego liczy tygodnie', () => {
 
   it('w trakcie zwiększania dawki nie pokazuje ujemnego numeru tygodnia', () => {
     // Dotąd „Trwa zwiększanie dawki — minął N. tydz. leczenia”; od Z32 zdanie układa Ob_odDawki z dawki we wpisach, bez numeru tygodnia.
-    expect(UI).toContain('var Ob_od=f&&f.okno?Ob_odDawki(f,ht,Ob_m,Kl_dzis,a,n):null;Ob_od&&(gt=Ob_od);'); // płeć i siatka: ΔbmiSDS pełnego okresu
+    expect(UI).toContain('var Ob_od=f&&f.okno?Ob_odDawki(f,ht,Ob_m,Kl_dzis,a,n,Ob_pop):null;Ob_od&&(gt=Ob_od);'); // płeć, siatka i populacja: ΔbmiSDS pełnego okresu
     expect(UI).not.toContain('Trwa zwi\\u0119kszanie dawki');
   });
 

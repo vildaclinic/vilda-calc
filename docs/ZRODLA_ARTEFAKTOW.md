@@ -7629,6 +7629,21 @@ Liczby i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-WPISY-WIDOK; ustale
 **Granice.** Sejf, manifest natywny, eksport, import, monitor DocPro i dziennik (zapis, synchronizacja) bez zmian. Wersje ustawia
 `npm run podbij-wersje`; po nim `node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
 
+## Łatka P-OTYLOSC-SDS-POPULACJA — BMI-SDS sekcji otyłości z populacji pacjenta Karty (`vilda_auth_ui.js`, `vilda_cykle_leczenia.js`, `vilda_ds_source.js`, 2026-12-30)
+
+Reguły i przypadki: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-SDS-POPULACJA. Zmiana wprost w publikowanych plikach, bez ponownej minifikacji.
+
+- `vilda_ds_source.js`: nowa funkcja `populacjaKarty(rekordSejfu, wizyta)` i wydzielone z `wczytaj()` `daneKartoteki(rekord)`; odczyt pacjenta strony się nie zmienia.
+- Nowe czytelne funkcje przed `Ob_dz`: `Ob_populacja(rekord, kartoteka)` → `'DS'`, `'OGOLNA'` albo null (`showPatientCard` podaje cały rekord w opcji `kartoteka`) i `Ob_notaDs(…)` — nazwa siatki DS (`VildaBmi.NOTA_DS`), którą
+  `Ko_karta` wstawia pod przełącznikiem.
+- Populacja idzie ostatnim argumentem: `Ob_dz` → `Ml` → `Ob_pkt`, `Ob_odDawki` → `Ob_pelnyOkres`, `Al` → `Mn`; w części zminifikowanej nazywa się `Ob_pop`.
+  `Mn` bez `'DS'` albo `'OGOLNA'` zwraca null, a silnik zawsze dostaje populację jawnie.
+- `Kl_daneOb(wy, populacja)` dopisuje „(Zemel)” do ΔbmiSDS na pasku nad zakładkami, a `Kl_pasek` daje pełną nazwę w dymku (`title`).
+- `VildaDziennikOtylosciUI.sekcja` ma nową opcję `populacja`; `tabelaWpisow` podaje ją do `VildaOtyloscWpisy.tabela`, a bez niej nie pokazuje BMI-SDS.
+
+**Granice.** `vilda_otylosc_wpisy.js`, `vilda_bmi.js`, monitor DocPro, sejf i zapis bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
+`node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
+
 ## Opisy klucza odzyskiwania i informacja o kopii konta (P-KLUCZ-OPISY, 2026-12-28)
 
 **Po co.** Teksty o kluczu odzyskiwania nie mówiły, że sam klucz nie zawiera danych i że wcześniejszy plik kopii otwiera klucz z dnia jego

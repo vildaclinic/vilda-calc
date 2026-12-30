@@ -993,6 +993,10 @@
       }
       Array.from(actions.querySelectorAll('button')).forEach(function (item) { if (state.busy) item.disabled = true; }); footer.appendChild(actions);
     }
+    // P-WYLOGUJ-PYTANIE: te same warunki co w requestClose(). Kroki rysują pola od nowa, więc same pola nie wystarczą.
+    function unsaved() {
+      return !destroyed && !!(state.application && (state.application.pending || state.application.dirty) || state.draft && state.dirty || state.pending);
+    }
     function requestClose() {
       if (!current() || state.busy) return;
       if (state.confirmation) { cancelConfirmation(); return; }
@@ -1031,7 +1035,7 @@
     unsubscribe.push(observe(vault, changed, destroy)); doc.addEventListener('vilda:sync-merged', changed);
     doc.addEventListener('vildaProRenewalChanged', inspectOwner);
     if (typeof win.MutationObserver === 'function') { lifecycle = new win.MutationObserver(inspectOwner); lifecycle.observe(doc.body, { childList: true, subtree: true }); }
-    var controller = { refresh: refresh, destroy: destroy, requestClose: requestClose, create: function () { abandonThen(beginNew); }, copyFromPlan: copyFromPlan, open: readTemplate, exportTemplate: beginExport, importTemplate: importTemplate,
+    var controller = { refresh: refresh, destroy: destroy, requestClose: requestClose, isUnsaved: unsaved, create: function () { abandonThen(beginNew); }, copyFromPlan: copyFromPlan, open: readTemplate, exportTemplate: beginExport, importTemplate: importTemplate,
       isEditing: function () { return !!state.draft || !!state.application || !!state.transfer || state.busy; }, getNavigationContext: navigationContext, restoreNavigationContext: restoreNavigation,
       getContext: function () { return { view: state.view, templateId: state.templateId, wizardStep: state.wizardStep }; } };
     if (options.onBusy) options.onBusy(false, true); render();
@@ -1063,7 +1067,7 @@
         };
         fitViewport();
       }
-      controller = mount(dialog, Object.assign({}, options, { onClose: closedDialog }));
+      controller = mount(dialog, Object.assign({}, options, { onClose: closedDialog })); dialog.vildaUnsaved = controller.isUnsaved;
       if (options.onDialog) cleanup = options.onDialog(dialog); dialog.addEventListener('cancel', function (event) { event.preventDefault(); controller.requestClose(); }); dialog.showModal();
       var first = dialog.querySelector('.vcp-search'); if (first) first.focus({ preventScroll: true }); return controller;
     } catch (error) { if (controller) controller.destroy(); else { closedDialog(); if (options.onBusy) options.onBusy(false, false); } throw error; }
