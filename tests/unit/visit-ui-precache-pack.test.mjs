@@ -64,7 +64,7 @@ describe('independent visit UI resources in one verified transport', () => {
   it.each(['/', '/vilda-calc/'])('caches every original body and MIME under its own offline URL in %s', async scope => {
     const w = worker({ scope }); await w.installUI();
     expect(w.api.VISIT_UI_PRECACHE_PACK).toEqual(config);
-    expect(urls).toHaveLength(80);
+    expect(urls).toHaveLength(81);
     expect(urls).toContain('/inline_o_aplikacji_00.css?v=2');
     expect(urls).toContain('/o-aplikacji.js?v=1');
     expect(urls).toContain('/vilda_clear_recovery.js?v=2');
@@ -86,6 +86,7 @@ describe('independent visit UI resources in one verified transport', () => {
     // P-OTYLOSC-LEKI-DANE: tabela leków, którą w DocPro czyta obesity_therapy.js.
     expect(urls).toContain('/vilda_otylosc_leki_dane.js?v=1');
     expect(urls).toContain('/vilda_otylosc_karta_ui.js?v=3');
+    expect(urls).toContain('/vilda_otylosc_wpisy.js?v=1');
     // P-GH-KALKULATOR: kalkulator dawki GH z menu (skrypt, arkusz) i dane programów GH.
     expect(urls).toContain('/vilda_gh_kalkulator.js?v=1');
     expect(urls).toContain('/vilda_gh_kalkulator.css?v=2');

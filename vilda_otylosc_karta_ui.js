@@ -201,8 +201,8 @@
     if (!pomiar.gotowy) return null;
     var wzrost = tyleSamo(p.height, pomiar.wzrost);
     if (!pomiar.masa || (wzrost && tyleSamo(p.weight, pomiar.masa))) return '';
-    return 'W wizycie jest teraz ' + (wzrost ? kg(pomiar.masa) : wartosci(pomiar.masa, pomiar.wzrost)) + ', a we wpisie ' +
-      (wzrost ? kg(p.weight) : wartosci(p.weight, p.height)) + '. Użyj „Popraw”, żeby je uzgodnić.';
+    return 'W wizycie jest ' + (wzrost ? kg(pomiar.masa) : wartosci(pomiar.masa, pomiar.wzrost)) + ', a we wpisie ' +
+      (wzrost ? kg(p.weight) : wartosci(p.weight, p.height)) + '.';
   }
 
   /**

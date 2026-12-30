@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "76093432722a3c4cc965ab44a9efa024ca84398d6c36560c80853ccacc39fe45",
+  "integratedSHA256": "256dce410685ffaf2e6f3d7e9595ad850716b06152a8e74b0a4a833fe59c5691",
   "changes": [
     {
       "offset": 2607,
@@ -443,9 +443,9 @@
       "after": ""
     },
     {
-      "offset": 498452,
-      "before": "onZmiana: odswiez, onRysuj: function () { rysuj(biezacy); },\n          uklad: ko ? \"karta\" : void 0, wyjscie: ko ? wy.sekcja : void 0",
-      "after": "prezentacja: gabinet ? \"gabinet\" : \"okno\", captureVisitBinding: karta && karta.captureVisitBinding,\n          // Nowy wpis widać od razu: karta przechodzi na „Wpisy”.\n          onZmiana: function (o) { if (o && o.nowy) (gabinet ? Ko_widokiGabinetu : Ko_widoki)[t] = \"wpisy\"; odswiez(true); }, onRysuj: function () { rysuj(biezacy); },\n          uklad: ko ? \"karta\" : void 0, wyjscie: ko ? wy.sekcja : void 0, ocenaPoWpisie: function (x) { return Ob_dzPoWpisie(stan, x); }"
+      "offset": 498270,
+      "before": "atientId: t, stan: stan, urodzenieISO: (m && m.dobISO) || \"\", nazwa: (s && s.name) || \"\", migawka: migawka, homeContext: homeContext, captureNavigation: captureNavigation,\n          onZmiana: odswiez, onRysuj: function () { rysuj(biezacy); },\n          uklad: ko ? \"karta\" : void 0, wyjscie: ko ? wy.sekcja : void 0",
+      "after": "lec: S, siatka: h, patientId: t, stan: stan, urodzenieISO: (m && m.dobISO) || \"\", nazwa: (s && s.name) || \"\", migawka: migawka, homeContext: homeContext, captureNavigation: captureNavigation,\n          prezentacja: gabinet ? \"gabinet\" : \"okno\", captureVisitBinding: karta && karta.captureVisitBinding,\n          // Nowy wpis widać od razu: karta przechodzi na „Wpisy”.\n          onZmiana: function (o) { if (o && o.nowy) (gabinet ? Ko_widokiGabinetu : Ko_widoki)[t] = \"wpisy\"; odswiez(true); }, onRysuj: function () { rysuj(biezacy); },\n          uklad: ko ? \"karta\" : void 0, wyjscie: ko ? wy.sekcja : void 0, ocenaPoWpisie: function (x) { return Ob_dzPoWpisie(stan, x); }"
     },
     {
       "offset": 498658,
@@ -553,11 +553,6 @@
       "after": "3"
     },
     {
-      "offset": 592134,
-      "before": "",
-      "after": "  nakladka.vildaUnsaved = function () { return !zamkniete && (zmienione || zapis || niepewne); }; // P-WYLOGUJ-PYTANIE: jak w zamknij()\n"
-    },
-    {
       "offset": 604880,
       "before": "if (o && !o.tlo) { Ko_zapomnij(o.patientId);",
       "after": "// Gabinet przebudowuje Kartę (bez tlo) także po zapisie wizyty — tam pamięć widoku karty GH kończy nowe wczytanie\n  // pacjenta albo wyczyszczenie danych (Kg_nowePrzyjecie), żeby lekarz nie tracił zakładki „Punkty leczenia” po zapisie.\n  // Karta otyłości w Gabinecie tak samo (P-OTYLOSC-DO-KARTY, etap 4); Karta w oknie też ma homeContext, a zaczyna od „Przeglądu”.\n  if (o && !o.tlo) { if (o.prezentacja !== \"gabinet\") Ko_zapomnij(o.patientId); if (!o.homeContext)"
@@ -628,9 +623,14 @@
       "after": "  if (pods.glowa && sek.pasek) karta.insertBefore(sek.pasek, pods.glowa.nextSibling);\n  if (pods.glowa && sek.linia) karta.insertBefore(sek.linia, pods.glowa.nextSibling);\n"
     },
     {
-      "offset": 620503,
-      "before": "Ko_widoki",
-      "after": "wybrane"
+      "offset": 618798,
+      "before": "",
+      "after": "  // „Poprzednie cykle” z podsumowania: we „Wpisach” te same dane są w nagłówkach cykli.\n  var poprzednie = karta.querySelector(\".vilda-ob-hist\");\n"
+    },
+    {
+      "offset": 620494,
+      "before": "amietaj) Ko_widoki",
+      "after": "oprzednie) poprzednie.hidden = w === \"wpisy\";\n    if (pamietaj) wybrane"
     },
     {
       "offset": 621445,

@@ -825,10 +825,6 @@
     }
     return null;
   }
-  function entriesLabel(count) {
-    var tens = count % 100, units = count % 10;
-    return count + '\u00a0' + (count === 1 ? 'wpis' : units >= 2 && units <= 4 && (tens < 12 || tens > 14) ? 'wpisy' : 'wpisów');
-  }
   // Stan pozycji = stan, z którego karta pod nią się narysowała (VildaDziennikOtylosciUI.leczenie). Karta „wg notatek” powstaje
   // w vilda_auth_ui.js bez wpisów i bez danych do odczytu — jej lek i stan są w jej nagłówku. course — jest leczenie (z wpisów
   // albo wg notatek); own — nagłówek sekcji zastępuje nagłówek karty; bez tego karta zostaje ze swoim.
@@ -845,7 +841,7 @@
         : from && to ? from + ' –\u00a0' + to : from ? 'od\u00a0' + from : to ? 'do\u00a0' + to : '';
       return { course: true, own: true, closed: closed, notes: false, warn: data.konflikty > 0, drug: data.lek, short: data.lek, from: from, started: data.wlaczenie,
         last: data.ostatniISO ? dateLabel(data.ostatniISO) : '',
-        meta: [data.lek, many ? 'cykl\u00a0' + data.cykl + '\u00a0z\u00a0' + data.zCykli : '', period, many ? '' : entriesLabel(data.wpisy)].filter(Boolean).join(' · ') };
+        meta: [data.lek, many ? 'cykl\u00a0' + data.cykl + '\u00a0z\u00a0' + data.zCykli : '', period].filter(Boolean).join(' · ') };
     }
     var notes = badge && /^Leczenie otyłości(?: — (.+?))? \(wg notatek\)$/.exec(badge.textContent.trim());
     if (notes) {
@@ -2305,10 +2301,11 @@
     var focused = d.activeElement;
     if (!focused || !panel.contains(focused)) return null;
     var tab = focused.getAttribute('data-widok'), entry = focused.closest('[data-entry]')?.getAttribute('data-entry'), text = focused.textContent;
+    var label = focused.getAttribute('aria-label'); // dawny wpis bez identyfikatora i przycisk całego wiersza (bez tekstu) rozróżnia nazwa
     if (tab) return function () { return panel.querySelector('.vilda-ko-seg [data-widok="' + tab + '"]'); };
     return function () {
       var row = entry ? Array.from(panel.querySelectorAll('[data-entry]')).find(function (item) { return item.getAttribute('data-entry') === entry; }) : panel;
-      return Array.from(row ? row.querySelectorAll('button') : []).find(function (item) { return item.textContent === text; });
+      return Array.from(row ? row.querySelectorAll('button') : []).find(function (item) { return item.textContent === text && (row !== panel || item.getAttribute('aria-label') === label); });
     };
   }
   function drawPendingObesity(view) {

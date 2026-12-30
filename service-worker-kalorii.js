@@ -2502,6 +2502,7 @@ const CORE_SHELL_URLS = [
   '/vilda_otylosc_karta_ui.js?v=1',
   '/vilda_otylosc_karta_ui.js?v=2',
   '/vilda_otylosc_karta_ui.js?v=3',
+  '/vilda_otylosc_wpisy.js?v=1',
   '/vilda_home_growth.js?v=1',
   '/vilda_home_growth.js?v=2',
   '/vilda_home_growth.js?v=3',
@@ -3486,6 +3487,7 @@ const CORE_SHELL_URLS = [
   '/vilda_auth_ui.css?v=116',
   '/vilda_auth_ui.css?v=117',
   '/vilda_auth_ui.css?v=118',
+  '/vilda_auth_ui.css?v=119',
   '/vilda_urodzeniowe_rozbieznosc.css?v=1',
   '/vilda_file_export.js',
   '/vilda_file_export.js?v=4',
@@ -5960,6 +5962,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_cykle_leczenia.js?v=24',
   '/vilda_cykle_leczenia.js?v=25',
   '/vilda_cykle_leczenia.js?v=26',
+  '/vilda_cykle_leczenia.js?v=27',
   '/growth-basic-module.js?v=14',
   '/vilda_advanced_growth.js?v=35',
   '/vilda_auth_ui.js?v=414',
@@ -9507,8 +9510,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-b0eb2dd8ba28.json",
-  "sha256": "b0eb2dd8ba28b85dda1447e091ba77b8d53af3bf6872910c155da950707eae4c",
+  "url": "/runtime/visit-ui-precache/precache-d4f7e76ef9cc.json",
+  "sha256": "d4f7e76ef9cc6403d6ab15b5939c692cb6af5b1a904d6f2997255c5d26e33dba",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9548,7 +9551,11 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_otylosc_karta_ui.js?v=3",
-      "sha256": "0351ddec179222fad00071392940e154c07457d219e5ebe0a42d705a3330ae7f"
+      "sha256": "ee8289d647f75b1cf05adc28cde66eecca0ac230bb8c925af1793a91559807a4"
+    },
+    {
+      "url": "/vilda_otylosc_wpisy.js?v=1",
+      "sha256": "bc9a54c59d5f3222be908ed48f73f441ca9075c98691d88de1f649eb3be696ef"
     },
     {
       "url": "/vilda_home_workspace.js?v=19",
@@ -9656,7 +9663,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_patient_treatment_ui.js?v=49",
-      "sha256": "662bf854e647d61b256e5ad3067e7ace70bb88883c5107ef750f337c94fbcb34"
+      "sha256": "c7045bc3420737f353116174a36285b9f5cd6d18965975ca99094139565388df"
     },
     {
       "url": "/vilda_patient_treatment_ui.css?v=28",
@@ -9957,6 +9964,7 @@ function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShe
     ['/vilda_skok_docpro.js', 'text/javascript; charset=utf-8'],
     ['/vilda_otylosc_leki_dane.js', 'text/javascript; charset=utf-8'],
     ['/vilda_otylosc_karta_ui.js', 'text/javascript; charset=utf-8'],
+    ['/vilda_otylosc_wpisy.js', 'text/javascript; charset=utf-8'],
     ['/vilda_visit_context.js', 'text/javascript; charset=utf-8'],
     ['/vilda_visit_history_ui.js', 'text/javascript; charset=utf-8'],
     ['/vilda_visit_history_ui.css', 'text/css; charset=utf-8'],
