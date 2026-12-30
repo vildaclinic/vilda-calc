@@ -53103,7 +53103,8 @@ zastępują oceny klinicznej.
 
 **Zmiana kliniczna: TAK**, w interpretacji. Tytuły ocen w Karcie, progi, terminy i dawki się nie zmieniają (wyjątek: dwa tytuły przy braku masy, ZO-9).
 W „Postępach” cykl bez Włączenia dostaje kryterium według wieku z pierwszego wpisu (Z43).
-**Status:** kierunek przyjęty przez właściciela 2026-12-30 („Przyjmuję wszystkie”); tabela niżej czeka na akceptację kliniczną.
+**Status: zaakceptowane klinicznie przez właściciela 2026-12-30** — kierunek („Przyjmuję wszystkie”) i tabela „było – będzie” z PR #1510 („Akceptuję tabelę 1510”), razem z dwoma dodatkami
+spoza propozycji: ZO-9 i zdaniem o niższej dawce przy dawce zmniejszonej (reguła 6).
 
 **Źródło.** ChPL w wersjach z P-OTYLOSC-OCENA-DAWKA (wyżej), pkt 4.1 i 4.2. Zdania o młodzieży i maksymalnej tolerowanej dawce pochodzą z danych
 `ObesityResponseCriteria`; nowych cytatów nie ma.
