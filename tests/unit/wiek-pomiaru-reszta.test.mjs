@@ -211,8 +211,8 @@ describe('Masa poniżej 3 lat przy OLAF na Palczewskiej — jak formularz (decyz
     expect(En(87, 'M', 2, 'HT', 'OLAF', w, 'OGOLNA').percentile, 'wzrost zawsze przez rdzeń').toBe(51);
     expect(log.filter((l) => l[0] === 'pal').every((l) => l.length === 5), 'Palczewska masy bez wieku dokładnego (pełne miesiące)').toBe(true);
     expect(log.find((l) => l[0] === 'rdzen' && l[4] === 'WT')[5], 'rdzeń dostaje wiek pomiaru').toBe(w);
-    expect(karta('OLAF').En(12.2, 'M', 2, 'WT', null, w, 'OGOLNA').percentile, 'rekord bez źródła — bmiSource strony').toBe(28);
-    expect(karta('WHO').En(12.2, 'M', 2, 'WT', null, w, 'OGOLNA').percentile).toBe(51);
+    expect(karta('OLAF').En(12.2, 'M', 2, 'WT', null, w, 'OGOLNA').percentile, 'rekord bez źródła — OLAF').toBe(28);
+    expect(karta('WHO').En(12.2, 'M', 2, 'WT', null, w, 'OGOLNA').percentile, 'P-KARTA-ZRODLO: siatka strony (WHO) nie wchodzi do Karty').toBe(28);
   });
 
   it('kolumna „Poprzednio” (Se): ta sama reguła na źródle zapisu (Sw_masaPal), masa przez nią', () => {
