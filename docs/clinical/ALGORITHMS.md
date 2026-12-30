@@ -41168,7 +41168,8 @@ po pomiarach. Dotyczy tylko pacjenta, który nie ma jeszcze karty w bazie.
 3. Dieta i strategia domyślne nie zostawiają śladu. Po F5 dalej idą za danymi pacjenta.
 4. Gdy dla obecnych danych wybranej diety nie ma na liście albo stabilizacja nie jest dostępna, zostaje wartość domyślna,
    tak samo jak bez F5 po zmianie danych. Aplikacja nie podstawia innej diety „najbliższej”.
-5. Pacjent z kartą w bazie: ślad nie powstaje, a dawny znika. „Wyczyść” i wczytanie innej osoby usuwają ślad
+5. Pacjent z kartą w bazie: ten ślad nie powstaje, a dawny znika. Dietę i PAL oddaje sesja wizyty, a strategię osobny ślad
+   związany z wizytą (P-STRATEGIA-F5-WIZYTA, 2026-12-28). „Wyczyść” i wczytanie innej osoby usuwają ślad
    i zapamiętane przełączniki strategii. Strona bez tych pól (DocPro, Klirens) zostawia ślad bez zmian.
 6. Kopia nazwiska w wynikach wzrastania ma w szkicu i w zapisywanej wizycie zawsze wartość z pola, z którego pochodzi
    (`advName`). Porównanie szkicu się nie zmienia: inne nazwisko nadal oznacza inny szkic.
@@ -41191,17 +41192,17 @@ medyczne: nie dotyczy.
 | „Szybka ścieżka”, pomiary, a potem imię i nazwisko | „Rozpocznij pracę” | „Analiza”, ta sama wizyta |
 
 **Strażnicy.**
-- `tests/unit/spozycie-f5-dieta.test.mjs` (19): strategia w obie strony i po zmianie wyboru, dieta z „Drogi do normy”,
-  wartości domyślne, dieta spoza listy, brak planu diet, strona bez pól, pacjent z kartą (także jego własny wybór), ślad
+- `tests/unit/spozycie-f5-dieta.test.mjs` (18): strategia w obie strony i po zmianie wyboru, dieta z „Drogi do normy”,
+  wartości domyślne, dieta spoza listy, brak planu diet, strona bez pól, pacjent z kartą, ślad
   niezgodny z zapisanym polem, nazwisko wpisane, poprawione i skasowane, inne nazwisko.
 - `tests/unit/docpro-karty-reset-tozsamosci.test.mjs`: wczytanie innej osoby w DocPro usuwa ślad i przełączniki strategii.
 - `tests/e2e/spozycie-f5-dieta.spec.mjs` (3): „Redukcja masy” i nazwisko dopisane po pomiarach, dwa F5, zapis i następny
   pacjent; dieta lekka i nazwisko poprawione, F5 i zapis; konto Free, dieta z „Drogi do normy”.
 - Kontrola negatywna (`vilda_persist_runtime.js` i `vilda_data_import_export.js` sprzed zmiany): padają wszystkie 3 testy E2E,
-  10 z 19 testów jednostkowych i nowy test w `docpro-karty-reset-tozsamosci`.
+  10 z 19 ówczesnych testów jednostkowych i nowy test w `docpro-karty-reset-tozsamosci`.
 
 **Granice.** Szkic zapisany przed tą zmianą nie ma śladu, więc jego pierwsze F5 zachowa się jeszcze po staremu.
-Strategia w otwartej wizycie zapisanego pacjenta po F5 nadal wraca do domyślnej. Nie jest też zapisywana z wizytą:
+Strategia w otwartej wizycie zapisanego pacjenta wraca po F5 dopiero od P-STRATEGIA-F5-WIZYTA. Nie jest zapisywana z wizytą:
 zapisana wizyta z „Redukcją masy” (13 l., 168 cm, 76 kg, ≤ 2350 kcal/d) po ponownym otwarciu ma „Stabilizację masy”
 (≤ 2500 kcal/d). Konto Free w powłoce: po wyborze diety innej niż domyślna i F5 w zablokowanym DocPro nie da się
 wrócić na Start. Tak samo było przed tą zmianą.
@@ -41259,6 +41260,49 @@ AGENTS § 3. Źródło medyczne: nie dotyczy.
 - Kontrola negatywna (kod sprzed zmiany): padają oba testy E2E i test jednostkowy zgodnego szkicu.
 
 **Granice.** Odświeżenie zaraz po wpisaniu, zanim powstanie pierwszy szkic, zachowuje się jak dotąd.
+
+## Otwarta wizyta po F5 zachowuje strategię wybraną przez lekarza (P-STRATEGIA-F5-WIZYTA, 2026-12-28)
+
+**Skąd.** Granice wpisu P-SPOZYCIE-F5-DIETA. Decyzja właściciela z 28.12.2026 („Przyjmuję całą szóstkę”). Zapisywanie
+strategii razem z wizytą to osobna, następna zmiana.
+
+**Objaw.** Otwarta wizyta zapisanego pacjenta: chłopiec 13 lat 6 mies., 168 cm, 76 kg, „Redukcja masy”, limit ≤ 2350 kcal/d.
+Po F5 strategia wraca do domyślnej („Stabilizacja masy”, ≤ 2450 kcal/d), bez komunikatu.
+
+**Przyczyna.** `Pp_zapiszWybranaDiete` i `Pp_przywrocWybranaDiete` (`vilda_persist_runtime.js`) pomijają pacjenta z kartą, bo
+dietę i PAL oddaje mu sesja wizyty. Strategii nie ma ani w sesji, ani w zapisie wizyty.
+
+**Reguła.**
+1. W otwartej wizycie (nowej albo edytowanej) autozapis zapamiętuje strategię wybraną przez lekarza razem z identyfikatorem
+   pacjenta i wizyty (`_vildaPersist.globals.strategiaWizyty`). Strategia domyślna nie zostawia śladu.
+2. Strategia wraca dopiero, gdy Gabinet potwierdzi wznowienie wizyty (`vilda:home-encounter-resumed`) i zgadzają się pacjent
+   i wizyta. Inna osoba, inna wizyta, wizyta zakończona i formularz tylko do odczytu mają strategię domyślną.
+3. Wybór zrobiony po F5 jest ważniejszy niż ślad. Niedostępna stabilizacja nie wraca.
+4. Wczytanie danych pacjenta i „Wyczyść” usuwają ślad. DocPro i Klirens zostawiają go bez zmian.
+5. Ślad nie należy do sesji ani zapisu wizyty, więc nie wpływa na „Zapisano” i „Niezapisane zmiany”.
+
+**Co się nie zmienia.** Wzory, progi, reguła strategii domyślnej, format zapisanej wizyty, sejf, synchronizacja i wygląd.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność sesji), nie nowa reguła kliniczna. Skutek jest widoczny:
+po F5 limit kcal/d i nazwa strategii są takie, jak wybrał lekarz. Nowe źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne).
+
+| Działanie | Przed zmianą | Po zmianie |
+| --- | --- | --- |
+| Zapisany chłopiec 13 l. 6 mies., 168 cm, 76 kg, „Redukcja masy”, F5 | „Stabilizacja masy”, ≤ 2450 | „Redukcja masy”, ≤ 2350 |
+| Zapisana dziewczynka 8 l., 130 cm, 48 kg, pomiar 7 l. 123/42, „Stabilizacja masy”, F5 | „Redukcja masy”, ≤ 1650 | „Stabilizacja masy”, ≤ 1900 |
+
+**Strażnicy.**
+- `tests/unit/spozycie-f5-dieta.test.mjs`, część P-STRATEGIA-F5-WIZYTA (10).
+- `tests/e2e/strategia-f5-wizyta.spec.mjs` (3): nowa wizyta przed zapisem, po zapisie i po zakończeniu, następna wizyta i inna
+  osoba; edycja zapisanej wizyty i stan zapisu; formularz tylko do odczytu.
+- Kontrola negatywna (kod sprzed zmiany): padają 2 z 3 E2E. Trzeci pilnuje, żeby wybór nie przeszedł na formularz tylko do odczytu.
+
+**Granice.** Strategia nadal nie jest zapisywana z wizytą. Po zakończeniu i ponownym otwarciu wizyty jest domyślna. Wybór wraca
+tylko tam, gdzie wraca otwarta wizyta: w tej samej karcie przeglądarki. Konto Free nie ma otwartych wizyt Gabinetu, więc
+u zapisanego pacjenta po F5 strategia jest tam domyślna, jak przed zmianą. Pierwsze F5 po aktualizacji aplikacji zachowa się
+jeszcze po staremu.
 
 ## Kalkulator i Gabinet: pomiar zatwierdzony w oknie „Szacowane spożycie energii” nie znika (P-SPOZYCIE-OKNO, 2026-12-24)
 
@@ -44185,6 +44229,46 @@ opis pacjenta, epikryza), `werdykt-silnik` (odcisk raty 5 + dowody odwzorowania,
 `werdykt-faza-rata-5` (3) na prawdziwej stronie.
 
 **Co pozostaje decyzją właściciela.** Akceptacja kliniczna (udzielona 2026-09-27 przed kodowaniem); scalenie i wdrożenie.
+
+## Strategia domyślna od razu idzie za poprawionym dawnym pomiarem (P-STRATEGIA-DOMYSLNA, 2026-12-28)
+
+**Skąd.** Decyzja właściciela z 28.12.2026 („Przyjmuję całą szóstkę”). Reguły rat G1 i G3 (P-DIETA) się nie zmieniają.
+
+**Objaw.** Dziewczynka 8 lat, 130 cm, 48 kg, rodzice 160 i 172 cm. Po dopisaniu pomiaru 7 lat, 128 cm, 42 kg zostaje „Redukcja
+masy”, ≤ 1650 kcal/d, a dopiero po F5 jest „Stabilizacja masy”, ≤ 1900 kcal/d.
+
+**Która wartość jest poprawna.** „Stabilizacja masy”, ≤ 1900 kcal/d. Tempo 2 cm/rok jest poniżej normy dla wieku, a wtedy
+strategią domyślną dziecka z nadmiarem masy jest stabilizacja (raty G1 i G3). Wartość przed F5 była nieaktualna.
+
+**Przyczyna.** Strategię domyślną ustawia tylko pełne przeliczenie planu (`update()` → `updateDietRecommendationsVisibility`).
+Zatwierdzenie nowych wyników wzrastania (`commitAdvancedGrowthDataPayload`, `vilda_advanced_growth.js`) go nie zamawiało.
+
+**Reguła.** Gdy zmienia się coś, co plan czyta z wyników wzrastania (tempo i jego ocena, prognoza wzrostu, wzrost docelowy oraz
+wiek, wzrost i masa dawnych pomiarów), plan przelicza się od razu. Dotyczy to też wzrostu rodziców, wieku kostnego, pokwitania
+i historii, która stała się niepełna. Z mas dawnych pomiarów plan bierze ostrzeżenia o ubytku masy. Strategii wybranej przez lekarza to nie
+zmienia. Ten sam wynik nie zamawia następnego przeliczenia.
+
+Okno „Zalecenia dietetyczne” otwarte przed końcem przeliczenia (wolny komputer) pokazuje potem aktualne ostrzeżenia i wynik bez
+zamykania. Wcześniej zostawało z ostrzeżeniami z chwili otwarcia (`renderFollowup`, `vilda_home_diet.js`). Niezastosowanych założeń
+to nie dotyczy: wtedy okno, jak dotąd, nie pokazuje wyniku planu. Rozwinięty pełny wynik zostaje rozwinięty.
+Gdy przeliczenie zmienia samą strategię, okno, jak dotąd, zamyka się, a po otwarciu pokazuje nową.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (aktualność wyniku), nie nowa reguła. Limit kcal/d i nazwa strategii
+zgadzają się z obecnymi danymi bez odświeżania strony. Nowe źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne, ta sama dziewczynka, bez F5).
+
+| Działanie | Przed zmianą | Po zmianie |
+| --- | --- | --- |
+| Dopisany pomiar 7 l. 128/42 (2 cm/rok) | „Redukcja masy”, ≤ 1650 | „Stabilizacja masy”, ≤ 1900 |
+| Ten pomiar poprawiony na 123/42 (7 cm/rok) albo usunięty | „Stabilizacja masy”, ≤ 1900 | „Redukcja masy”, ≤ 1650 |
+| W pomiarze 128/42 zmieniona sama masa na 95 kg | brak ostrzeżenia do F5 | „Ubytek masy ok. 3,9 kg/mies.”, strategia bez zmian |
+| Ta masa poprawiona z powrotem na 42 kg | nieaktualne ostrzeżenie do F5 | ostrzeżenie znika |
+
+**Strażnicy.** `tests/unit/strategia-domyslna-po-pomiarze.test.mjs` (15) i `tests/e2e/strategia-domyslna-po-pomiarze.spec.mjs` (2).
+
+**Granice.** Konto Free: tempo z „Obliczeń wzrostowych” nie wpływa na plan ani przed F5, ani po nim, bo plan czyta tylko wyniki
+zaawansowane. Tak samo było przed zmianą.
 
 ## Tempo wzrastania poniżej normy wygrywa z blokadą stabilizacji z prognozy wzrostu końcowego (P-DIETA rata G3, SW 1.1.76, 2026-09-27)
 
