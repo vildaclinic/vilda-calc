@@ -16399,6 +16399,12 @@ Gdy strona nie może zapytać (zapis bez formularza), zapis jest odmówiony, tak
 przy pomiarach. Gdy okno nie da odpowiedzi, wchodzi zmiana z bazy, ale punkt
 zmieniony także tutaj zostaje z formularza.
 
+**Stan zapisu po przyjęciu punktu (30.12.2026).** Formularz sam dopisuje do „Szacowanego spożycia energii” kopię
+nowego punktu, a zapisana wizyta jej nie ma. Wskaźnik pokazywał przez to „Niezapisane zmiany” do następnego zapisu.
+Teraz pomija wiersz, który jest dokładną kopią punktu GH o tym samym identyfikatorze (miesiąc, wzrost, masa, data
+i powiązanie). Sama lista punktów jest porównywana w całości, a wiersz z każdą inną treścią nadal jest zmianą.
+Dane i zapis bez zmian. Kod: `vilda_save_status_indicator.js`. Testy: `save-status-navigation`, `gh-punkt-dwa-okna`.
+
 **Granice:**
 - punkt usunięty na innym urządzeniu nadal wraca bez pytania. Sam brak punktu nie
   dowodzi usunięcia, a punkty nie mają śladu, jaki mają pomiary (P-SLAD-USUNIECIA);

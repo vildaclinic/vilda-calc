@@ -71,6 +71,10 @@ test('dawka i punkt zmienione w drugim oknie: okno pyta, przyjęte zostają tak�
   // Otwarty formularz i sesja mają te same dawki, więc następny zapis ich nie cofa i nie pyta drugi raz.
   expect(dawki(await start.evaluate(() => ({ ghTherapyPoints: window.ghTherapyPoints })))).toEqual(przyjete);
   await expect.poll(async () => dawki(await start.evaluate(() => window.VildaPersistence.readMainSession()))).toEqual(przyjete);
+  // Formularz sam dopisuje kopię nowego punktu do „Spożycia”. To nie jest niezapisana zmiana, także po chwili.
+  await page.waitForTimeout(4_000);
+  expect(await start.evaluate(() => [window.collectUserData().intake.history.some(row => row.ghId === 'gh-fikc-2'),
+    window.VildaSaveStatusIndicator.getCurrentDecision().state])).toEqual([true, 'saved']);
   await fillMeasurement(start, { height: '160.4', weight: '47.8' });
   await zapisz(page);
   await zapisana(start, id, 1);
