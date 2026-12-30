@@ -1780,11 +1780,11 @@
     });
   }
 
-  /* Oceny z wcześniejszych wizyt, z dniem i bez dnia. Ten sam odczyt co przy przeliczaniu, bez zmiany wieku. */
+  /* Oceny z wcześniejszych wizyt, z dniem i bez dnia (trzecia wartość: czy jest dzień). Ten sam odczyt co przy przeliczaniu, bez zmiany wieku. */
   function wiekiOcen() {
     var oceny = [], stan = w.VildaPubertyAssessmentState;
     if (stan && typeof stan.recalculateHistoricalAges === 'function') stan.recalculateHistoricalAges(function (os, ocena) {
-      if (typeof ocena.ageMonths === 'number') oceny.push([os, ocena.ageMonths]);
+      if (typeof ocena.ageMonths === 'number') oceny.push([os, ocena.ageMonths, !!ocena.observedAtISO]);
       return ocena.ageMonths;
     });
     return oceny;
@@ -1813,9 +1813,11 @@
       var teraz = dawneWieki();
       wynik.dawne = {};
       Object.keys(teraz).forEach(function (rodzaj) {
-        wynik.dawne[rodzaj] = teraz[rodzaj].filter(function (p) {
+        var dawne = teraz[rodzaj].filter(function (p) {
           return (stan.dawne[rodzaj] || []).some(function (x) { return x[0] === p[0] && x[1] === p[1]; });
-        }).length;
+        });
+        wynik.dawne[rodzaj] = dawne.length;
+        if (rodzaj === 'oceny') wynik.dawne.ocenyZDniem = dawne.filter(function (p) { return p[2]; }).length;
       });
     }
     pokazInformacje(wynik);
@@ -1961,16 +1963,19 @@
 
   function free() { return !!(w.VildaGrowthMode && w.VildaGrowthMode.free && w.VildaGrowthMode.free()); }
 
-  /* Każda prośba mówi, gdzie poprawić wiek albo zamknąć prośbę. Na Free historia jest w tym samym formularzu, a punktów GH
-     nie da się poprawić. Wieku oceny pokwitania nie da się wpisać: ocenę można usunąć albo wpisać z tej wizyty. */
+  /* Prośba wskazuje miejsce poprawy tam, gdzie ono jest. Na Free historia jest w tym samym formularzu, a punktów leczenia
+     nie da się poprawić. Punkt bisfosfonianów można tylko usunąć, więc zostaje sama prośba o sprawdzenie. Wieku oceny
+     pokwitania nie da się wpisać. Oceny z dniem nie wolno usuwać: przeliczy ją nowa wizyta po dodaniu daty do
+     kartoteki. Na Free nowy pomiar nie bierze daty z kartoteki, więc tam prośba tego nie obiecuje. */
   function prosbyDawnychWiekow(ile) {
     var prosby = [], pro = !free();
     if (ile.historia) prosby.push('Popraw wiek wcześniejszych pomiarów (liczba: ' + ile.historia + ')' + (pro ? ' w Gabinecie, w „Dane i pomiary”.' : '.'));
     if (ile.punktyGh) prosby.push(pro ? 'Popraw wiek punktów leczenia GH (liczba: ' + ile.punktyGh + ') w Karcie pacjenta, w „Punkty leczenia”.'
       : 'Sprawdź wiek punktów leczenia GH (liczba: ' + ile.punktyGh + ').');
-    if (ile.punktyOtylosci) prosby.push('Sprawdź wiek punktów leczenia otyłości (liczba: ' + ile.punktyOtylosci + ').');
+    if (ile.punktyOtylosci) prosby.push((pro ? 'Popraw' : 'Sprawdź') + ' wiek punktów leczenia otyłości (liczba: ' + ile.punktyOtylosci + ')' + (pro ? ' w DocPro, w „Leczenie otyłości”.' : '.'));
     if (ile.punktyBisfosfonianow) prosby.push('Sprawdź wiek punktów leczenia bisfosfonianami (liczba: ' + ile.punktyBisfosfonianow + ').');
-    if (ile.oceny) prosby.push('Sprawdź wiek wcześniejszych ocen pokwitania (liczba: ' + ile.oceny + '). Ocenę z błędnym wiekiem możesz usunąć w „Dane pokwitaniowe”.');
+    if (ile.oceny) prosby.push('Sprawdź wiek wcześniejszych ocen pokwitania (liczba: ' + ile.oceny + ').' + (ile.ocenyZDniem && pro
+      ? ' Ocen z podanym dniem nie usuwaj: ich wiek przeliczy nowa wizyta, gdy dodasz datę urodzenia w „Edytuj pacjenta”.' : ''));
     if (prosby.length) prosby.unshift('Zmieniono tylko wiek bieżącego pomiaru' + (ile.historia || ile.punktyGh ? ', więc tempo wzrastania może być błędne.' : '.'));
     return prosby;
   }
@@ -2165,12 +2170,9 @@
       ocenySprzedZmiany.clear();
       pokazInformacje(null);
       if (!(e.detail && e.detail.source === 'save')) return skonczPoprawkeWieku();
-      // Zapis tej samej wizyty (także z okna punktu GH) nie kończy poprawki. Zakończona wizyta jej nie wznawia.
+      // Zapis tej samej wizyty (także z okna punktu GH) nie kończy poprawki. Zakończenie wczytuje wizytę od nowa i ją kończy.
       poprawkaWieku = null;
       if (w.setTimeout && poprawkaWSesji() !== null) w.setTimeout(function () { wznowPoprawkeWieku(0); }, 0);
-    });
-    d.addEventListener('vilda:home-encounter-changed', function () {
-      if (poprawkaWieku && w.VildaVisitContext?.homeEncounterState?.()?.mode === 'browse') { skonczPoprawkeWieku(); pokazInformacje(null); }
     });
     d.addEventListener('vilda:user-state-cleared', function () {
       odblokujPoWyczyszczeniuPacjenta();

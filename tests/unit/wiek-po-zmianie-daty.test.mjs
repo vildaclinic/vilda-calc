@@ -244,3 +244,21 @@ describe('P-WIEK-PO-ZMIANIE-DATY — nowa wizyta po zmianie daty w kartotece', (
     expect(wynik).toBeNull();
   });
 });
+
+describe('monitor bisfosfonianów', () => {
+  it('ogłasza zmianę listy punktów, żeby prośba o ich wiek mogła zgasnąć', () => {
+    const document = new EventTarget(), zdarzenia = [];
+    document.readyState = 'complete';
+    document.getElementById = () => null;
+    document.addEventListener('vilda:therapy-points-changed', e => zdarzenia.push([e.detail.source, win.bisphosTherapyPoints.length]));
+    const win = { document, addEventListener() {}, sessionStorage: { getItem: () => null } };
+    const bylo = globalThis.document;
+    globalThis.document = document;
+    try {
+      loadBrowserScript('bisphos_therapy_monitor.js', win);
+      win.bisphosTherapyMonitorSetPoints([{ id: 'b1' }]);
+      win.bisphosTherapyMonitorSetPoints([]);
+    } finally { globalThis.document = bylo; }
+    expect(zdarzenia).toEqual([['bisphos', 1], ['bisphos', 0]]);
+  });
+});

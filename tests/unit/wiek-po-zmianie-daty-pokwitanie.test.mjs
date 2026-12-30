@@ -152,16 +152,22 @@ describe('otwarty formularz', () => {
 describe('prośby po ręcznej poprawce wieku', () => {
   const dawne = { historia: 2, punktyGh: 1, punktyOtylosci: 3, punktyBisfosfonianow: 4, oceny: 1 };
   const tekst = (ile, free) => { const win = moduly(); win.VildaGrowthMode = { free: () => free, pro: () => !free }; return win.VildaDobAge.measurementNotice({ dawne: ile }).check; };
-  const OCENY = 'Sprawdź wiek wcześniejszych ocen pokwitania (liczba: 1). Ocenę z błędnym wiekiem możesz usunąć w „Dane pokwitaniowe”.';
+  const OCENY = 'Sprawdź wiek wcześniejszych ocen pokwitania (liczba: 1).';
+  const Z_DNIEM = ' Ocen z podanym dniem nie usuwaj: ich wiek przeliczy nowa wizyta, gdy dodasz datę urodzenia w „Edytuj pacjenta”.';
   it('każdy rodzaj danych ma własną liczbę i miejsce poprawy', () => {
     expect(tekst(dawne, false)).toBe('Zmieniono tylko wiek bieżącego pomiaru, więc tempo wzrastania może być błędne. '
       + 'Popraw wiek wcześniejszych pomiarów (liczba: 2) w Gabinecie, w „Dane i pomiary”. '
       + 'Popraw wiek punktów leczenia GH (liczba: 1) w Karcie pacjenta, w „Punkty leczenia”. '
-      + 'Sprawdź wiek punktów leczenia otyłości (liczba: 3). Sprawdź wiek punktów leczenia bisfosfonianami (liczba: 4). ' + OCENY);
+      + 'Popraw wiek punktów leczenia otyłości (liczba: 3) w DocPro, w „Leczenie otyłości”. Sprawdź wiek punktów leczenia bisfosfonianami (liczba: 4). ' + OCENY);
   });
-  it('Free nie odsyła do Gabinetu ani do edycji punktów GH', () => {
-    expect(tekst({ ...dawne, punktyOtylosci: 0, punktyBisfosfonianow: 0 }, true)).toBe('Zmieniono tylko wiek bieżącego pomiaru, więc tempo wzrastania może być błędne. '
-      + 'Popraw wiek wcześniejszych pomiarów (liczba: 2). Sprawdź wiek punktów leczenia GH (liczba: 1). ' + OCENY);
+  it('Free nie odsyła do Gabinetu, DocPro ani do edycji punktów GH', () => {
+    expect(tekst({ ...dawne, punktyBisfosfonianow: 0 }, true)).toBe('Zmieniono tylko wiek bieżącego pomiaru, więc tempo wzrastania może być błędne. '
+      + 'Popraw wiek wcześniejszych pomiarów (liczba: 2). Sprawdź wiek punktów leczenia GH (liczba: 1). Sprawdź wiek punktów leczenia otyłości (liczba: 3). ' + OCENY);
+  });
+  it('przy ocenie z dniem prośba ostrzega przed usunięciem; przy ocenie bez dnia i na Free nie obiecuje przeliczenia', () => {
+    expect(tekst({ oceny: 1, ocenyZDniem: 1 }, false)).toBe('Zmieniono tylko wiek bieżącego pomiaru. ' + OCENY + Z_DNIEM);
+    expect(tekst({ oceny: 1, ocenyZDniem: 1 }, true)).toBe('Zmieniono tylko wiek bieżącego pomiaru. ' + OCENY);
+    expect(tekst({ oceny: 1, ocenyZDniem: 0 }, false)).toBe('Zmieniono tylko wiek bieżącego pomiaru. ' + OCENY);
   });
   it('same oceny pokwitania nie mówią o tempie; bez dawnych danych nie ma prośby', () => {
     expect(tekst({ oceny: 1 }, false)).toBe('Zmieniono tylko wiek bieżącego pomiaru. ' + OCENY);
