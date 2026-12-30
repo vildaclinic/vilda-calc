@@ -42,7 +42,7 @@ export async function doLeczenia(frame) {
   await expect(frame.locator(SEKCJA)).toBeVisible();
 }
 /** Karta gotowa na następne działanie (jak openVisitAnalysis): zakończona wizyta wczytuje pacjenta jeszcze raz. */
-const gotowa = (frame, id) => frame.waitForFunction((i) => !window.VildaHomeEncounter.state(i).busy && window.VildaSaveStatusIndicator.getCurrentDecision()?.ready
+export const gotowa = (frame, id) => frame.waitForFunction((i) => !window.VildaHomeEncounter.state(i).busy && window.VildaSaveStatusIndicator.getCurrentDecision()?.ready
   && !window.VildaDataImportExport.getPatientLoadPresentation(), id);
 export async function otworzOstatnia(frame, id) { await gotowa(frame, id); await runCardAction(frame, 'edit'); await tryb(frame, id, 'edit'); }
 export async function otworzZDnia(frame, id, dzien) {
