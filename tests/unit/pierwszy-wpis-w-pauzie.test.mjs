@@ -95,6 +95,27 @@ describe('P-PIERWSZY-WPIS — pierwszy wpis w pauzie autozapisu', () => {
     expect(h.zapis().age).toEqual(['35', '35']);
   });
 
+  it('data zatwierdzona samym zdarzeniem change: wyliczony wiek też należy do wpisu', async () => {
+    const h = harness();
+    h.win.VildaPersistence.pauseAutosave(900);
+    h.wpisz('dobInput', '01-01-1966', 'change');
+    expect(h.fields.age.value).toBe('60');
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(h.zapis().age).toEqual(['60', '60']);
+  });
+
+  it('wartość, którą kod w trakcie wpisu zgłasza samym change, należy do wpisu', async () => {
+    const h = harness();
+    h.win.VildaPersistence.pauseAutosave(900);
+    h.fields.height.addEventListener('input', () => {
+      h.fields.weight.value = '70';
+      h.fields.weight.dispatchEvent({ type: 'change' });
+    });
+    h.wpisz('height', '160');
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(h.zapis().weight).toEqual(['70', '70']);
+  });
+
   it('wartość wpisana przez kod po obsłużeniu wpisu nadal nie jest wpisem lekarza', async () => {
     const h = harness();
     h.win.VildaPersistence.pauseAutosave(900);
@@ -171,12 +192,35 @@ describe('P-PIERWSZY-WPIS — wpis zaraz po „Wyczyść”', () => {
     expect(h.zapis()).toEqual(STARE);
   });
 
+  it('ochrona dłuższa niż pauza: po wpisie pauza trwa do jej końca i odrzuca spóźnione wpisy z kodu', async () => {
+    const h = wyczyszczony();
+    h.win.VildaPersistence.markClearInProgress(6000);
+    await vi.advanceTimersByTimeAsync(3000);
+    h.wpisz('weight', '70');
+    h.fields.age.value = '35';
+    h.send(h.fields.age, 'input', false);
+    expect(h.win.VildaPersistence.isAutosaveSuppressed()).toBe(true);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(h.zapis().weight).toEqual(['70', '70']);
+    expect(h.zapis().age[0]).toBeUndefined();
+  });
+
+  it('jedno „Wyczyść” kończy ochronę raz: następne rozpoczęte czyszczenie jest znowu chronione', () => {
+    const h = wyczyszczony();
+    h.wpisz('weight', '70');
+    expect(h.win.VildaPersistence.isClearInProgress()).toBe(false);
+    h.win.VildaPersistence.markClearInProgress(2500);
+    h.wpisz('age', '35');
+    expect(h.win.VildaPersistence.isClearInProgress()).toBe(true);
+  });
+
   it.each([
     ['wartość wpisana przez kod', h => { h.fields.age.value = '35'; h.send(h.fields.age, 'input', false); }],
     ['kliknięcie', h => h.send(h.fields.age, 'click', true)],
     ['wpis poza polami pacjenta', h => h.send({ id: 'fikcyjneHaslo', tagName: 'INPUT', type: 'password', value: 'x', dataset: {}, closest: () => null }, 'input', true)],
     ['wpis przy wybranej osobie', h => { h.win.sessionStorage.setItem('vildaCurrentPatientId', 'fictional-a'); h.wpisz('age', '35'); }],
     ['wpis w trakcie odtwarzania', h => { h.win.__vildaPersistRestoring = true; h.wpisz('age', '35'); }],
+    ['wpis przenoszony z innej ramki', h => { h.win.__vildaLustroWpis = true; h.wpisz('age', '35'); }],
     ['wpis w nieaktualnym panelu', h => { h.win.VildaPanelPacjent.nieaktualny = () => true; h.wpisz('age', '35'); }],
   ])('%s nie kończy ochrony wyczyszczonych danych', async (_nazwa, zdarzenie) => {
     const h = wyczyszczony();

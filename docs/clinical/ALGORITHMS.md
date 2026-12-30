@@ -42815,7 +42815,9 @@ Pauza chroni przed zapisem niepełnego formularza w trakcie odtwarzania i przed 
 osoba). Wpis lekarza z tego czasu trafiał do kolejki, a wartość, którą strona z niego wylicza, była odrzucana razem ze spóźnionymi
 wpisami. Dotyczyło to wieku z daty urodzenia, nazwiska z imieniem oraz daty usuniętej przyciskiem. Wspólne pola zachowywały wtedy
 poprzedni wiek albo poprzednie nazwisko. „Wyczyść” zamyka magazyn na 2,5 s: dane nowej osoby wpisane w tym czasie nie trafiały nigdzie,
-a „Jednostki laboratoryjne” pracowały bez wieku. Sam Start i jego szkic były poprawne, poza F5 w tych 2,5 s.
+a „Jednostki laboratoryjne” pracowały bez wieku. Start był poprawny do odświeżenia, poza jednym
+wyjątkiem: data usunięta przyciskiem „×” wracała na Start już przy powrocie z innego ekranu, a pole wieku pokazywało wtedy wiek z tej
+daty zamiast wpisanego. Po F5 w zwykłej pauzie Start też mógł pokazać poprzednią datę albo wiek, a po F5 w ciągu 2,5 s od „Wyczyść” był pusty.
 
 **Reguła.**
 1. Wartość, którą strona wpisuje w trakcie obsługi prawdziwego wpisu, wyboru albo kliknięcia, należy do tego wpisu. Czeka w tej samej
@@ -42839,6 +42841,7 @@ Przypadki `wejście → wynik` (osoba 35 lat, 95 kg; wpis 0, 200, 500 i 850 ms p
 |---|---|---|
 | data urodzenia sprzed 60 lat | „Jednostki lab.” 35 lat; „Klirens” po F5 35 lat | wszędzie 60 lat |
 | nowe nazwisko i imię | „Klirens” po F5: poprzednie nazwisko | wszędzie nowe |
+| data 60 lat usunięta „×”, wpisany wiek 35 | Start po powrocie: data wraca, 60 lat | wszędzie 35 lat, bez daty |
 | masa 70 kg, wzrost 160 cm | wszędzie poprawne | bez zmian |
 | „Wyczyść” i nowa osoba 60 lat | „Jednostki lab.” bez wieku | wszędzie nowa osoba |
 | samo pokazanie Startu | brak zapisu | bez zmian |
