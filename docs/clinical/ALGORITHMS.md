@@ -53240,7 +53240,8 @@ zaznaczenie tylko w kartotece: DocPro i Klirens, PRO i Free). Testy nie są dowo
 
 ## Karta pacjenta i Baza pacjentów — centyle i SDS na siatce właściwego pacjenta (P-KARTA-POPULACJA, `vilda_auth_ui.js`, `vilda_ds_source.js`, `app.js`, `bp_module.js`, `vilda_patient_summary_copy.js`, `vilda_growth_prediction_validation*.js`, `advanced_growth_kowd.js`, `vilda_patients_list.js`, `vilda_home_patient_native.js`, 2026-12-30)
 
-**Status: czeka na akceptację właściciela.** Zmieniają się centyle, SDS, wskaźnik Cole'a, linie siatek i kolory kafelków w sytuacjach z „Kiedy było źle” oraz
+**Status: zaakceptowane klinicznie przez właściciela 2026-12-30** („Akceptuję wszystko”): przypadki KP1–KP12 i zmiany przy właściwie wczytanym pacjencie, podpis „siatka DS od 2 lat” bez koloru BMI,
+normy ciśnienia w skopiowanym podsumowaniu bez zmian do osobnej decyzji ze źródłem, karta GH z listy roboczej według pokazanej wizyty. Zmieniają się centyle, SDS, wskaźnik Cole'a, linie siatek i kolory kafelków w sytuacjach z „Kiedy było źle” oraz
 trzy wyniki widoczne także przy właściwym pacjencie (reguły 4–6). Wzory, tablice LMS, progi, jednostki i zapis danych pozostają bez zmian.
 
 **Problem.** Poza sekcją „Leczenie otyłości” (P-OTYLOSC-SDS-POPULACJA) Karta liczyła bez podania populacji. Silniki pytały wtedy o nią pacjenta
