@@ -1,6 +1,6 @@
 {
   "opis": "Sekundy na plik (pierwsza próba każdego testu) z playwright.config.mjs. Odświeżenie: node tests/scripts/odlamki-e2e.mjs --pomoc.",
-  "zrodlo": "24 raport(y) JSON pełnego przebiegu, Playwright 1.61.1, 2026-11-29. 6c074aa685f6d6e89da6abd77288e5c6c3953f34 https://github.com/vildaclinic/vilda-calc/actions/runs/46217832781 Wyjątek: pięć skróconych plików leczenia otyłości (home-otylosc-sekcja-przejscia, otylosc-kontynuacja-wizyta, otylosc-monitor-dziennik-siatka, status-dziennik, trajektoria-dziennik) ma pomiar lokalny z 2026-12-30, 2 workery; na CI mogą trwać 2–3 razy dłużej. Dla gh-kalkulator-siatka szacunek 231 s z odstępów między startami kolejnych testów tego pliku (241,7 i 219,7 s w dwóch próbach https://github.com/vildaclinic/vilda-calc/actions/runs/49873830382, bez krótkiej kontroli końcowej). Następne --czasy-z z pełnego przebiegu zastąpi je pomiarem.",
+  "zrodlo": "24 raport(y) JSON pełnego przebiegu, Playwright 1.61.1, 2026-11-29. 6c074aa685f6d6e89da6abd77288e5c6c3953f34 https://github.com/vildaclinic/vilda-calc/actions/runs/46217832781 Wyjątek: sześć skróconych plików leczenia otyłości (home-otylosc-sekcja-przejscia, karta-leczenie-etap2, otylosc-kontynuacja-wizyta, otylosc-monitor-dziennik-siatka, status-dziennik, trajektoria-dziennik) ma pomiar lokalny z 2026-12-30, 2 workery; na CI mogą trwać 2–3 razy dłużej. Dla gh-kalkulator-siatka szacunek 231 s z odstępów między startami kolejnych testów tego pliku (241,7 i 219,7 s w dwóch próbach https://github.com/vildaclinic/vilda-calc/actions/runs/49873830382, bez krótkiej kontroli końcowej). Następne --czasy-z z pełnego przebiegu zastąpi je pomiarem.",
   "pliki": {
     "application.spec.mjs": 9.1,
     "arkusz-przypomnien-pisanie-mobile.spec.mjs": 34.7,
@@ -251,6 +251,7 @@
     "karta-gh-preparat-biezacy-mobile.spec.mjs": 2.3,
     "karta-gh-preparat-biezacy.spec.mjs": 9.3,
     "karta-gh-tempo-krotki-odstep.spec.mjs": 4.9,
+    "karta-leczenie-etap2.spec.mjs": 4.3,
     "karta-leczenie-etap3-mobile.spec.mjs": 5,
     "karta-leczenie-etap3.spec.mjs": 26,
     "karta-leczenie-mobile.spec.mjs": 9.5,

@@ -54239,8 +54239,8 @@ progi i reguły cykli się nie zmieniają.
 
 ## Leczenie otyłości — mniej testów w przeglądarce (P-OTYLOSC-MNIEJ-TESTOW, tylko testy, 2026-12-30)
 
-**Decyzja właściciela.** „wywal tyle testów ile się da”. Testy przeglądarkowe leczenia otyłości trwały w PR 87 min. Usunięto 47 plików
-`tests/e2e`, a 5 skrócono z 32 testów do 6. Aplikacja, wzory, progi, teksty i dane się nie zmieniają.
+**Decyzja właściciela.** „wywal tyle testów ile się da”. Testy przeglądarkowe leczenia otyłości trwały w PR 87 min. Usunięto 46 plików
+`tests/e2e`, a 6 skrócono z 42 testów do 7. Aplikacja, wzory, progi, teksty i dane się nie zmieniają.
 
 **Jak czytać starsze wpisy.** Wpisy w tym rejestrze opisują testy z dnia zmiany. Jeżeli wymieniają plik e2e z listy niżej, tego pliku już nie
 ma. Obok jest test, który sprawdza ten obszar dziś. Zwykle jest węższy: nie obejmuje układu strony, telefonu ani klikania na prawdziwej stronie.
@@ -54249,7 +54249,7 @@ ma. Obok jest test, który sprawdza ten obszar dziś. Zwykle jest węższy: nie 
 |---|---|
 | `otylosc-cykle-rata-1`, `otylosc-cykle-rata-2`, `otylosc-cykle-rata-4`, `otylosc-cykle-rata-4-modul`, `otylosc-edycja-punktu`, `otylosc-monitor-siatka`, `otylosc-dziennik-monitor`, `otylosc-monitor-lek` | `cykle-leczenia`, `otylosc-edycja-punktu`, `monitor-otylosci-dziennik`, `monitor-otylosci-lek`, `monitor-otylosci-r6`, `otylosc-wpisy-roznicowy` (na wzorcach dawnych siatek); e2e `otylosc-monitor-dziennik-siatka` (4 przypadki) |
 | `otylosc-dawka`, `otylosc-kryteria-chpl`, `otylosc-zalecenia-siatka`, `otylosc-zgoda-poza-chpl` | `otylosc-dawka`, `otylosc-leki-dane`, `kryteria-odpowiedzi-chpl`, `otylosc-zalecenia`, `otylosc-zgoda-poza-chpl` (dopisane progi 45 kg, 60 kg i BMI 27 oraz pominięta dawka) |
-| `otylosc-ocena-od-dawki`, `otylosc-ocena-od-dawki-mobile`, `kotwica-okna-chpl`, `karta-otylosc-cykle-rata-3`, `karta-otylosc-cykle-rata-4`, `karta-otylosc-bez-punktu-wlaczenia`, `otylosc-wzrost-etap-1`, `otylosc-wzrost-etap-1-mobile`, `karta-leczenie-etap2`, `karta-leczenie-etap2-mobile` | `otylosc-ocena-od-dawki`, `karta-ocena-od-dawki`, `kotwica-okna-chpl`, `karta-leczenie`, `karta-otylosc-r6`, `otylosc-punkt-oceny`, `otylosc-ocenia-lekarz`, `otylosc-zdania-oceny`; e2e `status-dziennik` (SD-4) |
+| `otylosc-ocena-od-dawki`, `otylosc-ocena-od-dawki-mobile`, `kotwica-okna-chpl`, `karta-otylosc-cykle-rata-3`, `karta-otylosc-cykle-rata-4`, `karta-otylosc-bez-punktu-wlaczenia`, `otylosc-wzrost-etap-1`, `otylosc-wzrost-etap-1-mobile`, `karta-leczenie-etap2-mobile` | e2e `karta-leczenie-etap2` (KO-6, dwa cykle), `otylosc-ocena-od-dawki`, `karta-ocena-od-dawki`, `kotwica-okna-chpl`, `karta-leczenie`, `karta-otylosc-r6`, `otylosc-punkt-oceny`, `otylosc-ocenia-lekarz`, `otylosc-zdania-oceny`; e2e `status-dziennik` (SD-4) |
 | `otylosc-dziennik-karta`, `otylosc-dziennik-karta-mobile`, `otylosc-wpisy-widok`, `status-dziennik-mobile` | `dziennik-otylosci`, `dziennik-otylosci-porzadek`, `otylosc-wpisy-widok`, `otylosc-karta-zapis`, `status-dziennik`; e2e `status-dziennik` (SD-4) |
 | `otylosc-sds-populacja` | `otylosc-sds-populacja`; e2e `karta-populacja` (poza zestawem PR) |
 | `otylosc-siatki`, `otylosc-strona` | `otylosc-siatki`, `otylosc-strona` |

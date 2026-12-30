@@ -155,6 +155,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'otylosc-kontynuacja-wizyta.spec.mjs',
     // Wpis dodany w Karcie: „Status”, „Przegląd” i zdanie oceny.
     'status-dziennik.spec.mjs',
+    // Dwa cykle: „Przegląd” i ocena z bieżącego, nie z zakończonego.
+    'karta-leczenie-etap2.spec.mjs',
     // Zakończone leczenie w „Analizie trajektorii” nie jest pokazane jako trwające.
     'trajektoria-dziennik.spec.mjs',
     // Zapasowy odczyt punktów z sejfu w monitorze po „Wyczyść” na Start (dane poprzedniego pacjenta, #553).
