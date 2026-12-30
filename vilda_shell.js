@@ -33,12 +33,17 @@ function Su_canFlushForAppUpdate(){
     return !(vault&&typeof vault.isUnlocked==="function"&&vault.isUnlocked()===false);
   }catch{return false}
 }
+// P-WYLOGUJ-PYTANIE: the last entry may still wait for its comparison with the saved visit.
+function Su_finishPendingEdit(route){try{Gp_w(route).VildaSaveStatusIndicator?.finishPendingEdit?.()}catch{}}
 function Su_prepareForAppReload(pagehide){
   if(Su_updateReloadPending||Su_updateReloadPreparing)return true;
   Su_updateReloadPreparing=true;
   try{
     // pagehide cannot be cancelled. A requested app update still can be.
-    if(Su_canFlushForAppUpdate()&&Gp_f(c)===false&&!pagehide)return false;
+    if(Su_canFlushForAppUpdate()){
+      if(Gp_f(c)===false&&!pagehide)return false;
+      Su_finishPendingEdit(c);
+    }
     Sw_storeDraftProof();
     Su_updateReloadPending=true;
     return true;
@@ -48,6 +53,8 @@ function Su_reloadForAppUpdate(){
   if(Su_updateReloadPending||Su_updateReloadPreparing)return true;
   try{
     if(a.VildaServiceWorkerClientLifecycle?.canReloadForUpdate?.()!==true)return false;
+    // P-WYSLANIE-POTWIERDZONE: a reload keeps one copy of the account; first let the panels send theirs.
+    if(a.VildaSession?.getUnsentWindows?.().length>1)return false;
     if(!Su_prepareForAppReload())return false;
     a.location.reload();
     return true;
@@ -1141,6 +1148,8 @@ function Su_discardSavedPane(frame){
     if(!entry||entry.frame!==frame||!entry.loaded||entry.stale||!frame.hidden||!frame.isConnected||c===route||
       a.sessionStorage.getItem("vildaCurrentPatientId")!==null)return false;
     var win=frame.contentWindow,doc=frame.contentDocument;
+    // P-WYSLANIE-POTWIERDZONE: only this pane can still send what it has saved.
+    if(win.VildaSession?.hasUnsentChanges?.()===true)return false;
     if(win.document!==doc||win.VildaPanelPacjent.isPatientOwnershipStale()!==true||
       win.VildaSaveStatusIndicator.getState()!=="saved")return false;
     if(entry.wasActive===false){
@@ -1943,6 +1952,7 @@ function Pp_odtworz(t,e,restoreSource){
 }
 function w(t,Sn_keepRequest,Sn_searchCalendarTransfer,beforeSwitch){Pl_cancel();t=y(t);var Sn_restoreSource=Sn_calendarPreserve(Sn_searchCalendarTransfer);Sn_restoreSource=!!(Sn_restoreSource&&Sn_restoreSource.sourceRoute===t&&Sn_restoreSource.phase!=="forward");if(Sn_focusTarget&&Sn_focusTarget.route!==t)Sn_cancelPaneFocus();var Gp_c=c;
 if(c&&c!==t&&Gp_f(c)===false){Sn_cancelRequest();return false}
+if(c&&c!==t)Su_finishPendingEdit(c);
 if(beforeSwitch)beforeSwitch();
 if(c&&c!==t)Dpd_invalidate();if(c&&c!==t){Sn_cancelRequest(Sn_keepRequest);Sn_clearTarget();Sn_quietClose(c,Sn_searchCalendarTransfer);b=null}if(c&&c!==t){Sm_parkMenuVisit(Gp_w(c));Sp_begin(t);if(l[c])l[c].sessionRestoreRequired=true}if(c!==t){Sc_prepare(t);Sw_invalidate(t)}var e=_(t);if(e){e.stale&&(e.stale=!1,B(t)),c&&c!==t&&l[c]&&(Pp_zapisz(l[c]),l[c].frame.hidden=!0),c&&c!==t&&Pw_start(e),Sn_closeFormulaSearch(t,"shell-route-entry"),e.wasActive=true,e.frame.hidden=!1,c=t;Gp_c!==t&&Sp_target(e);try{var r=o.documentElement;r.className=r.className.replace(/\bvilda-route-[a-z]+\b/g,"").replace(/\s{2,}/g," ").trim(),r.classList.add("vilda-route-"+t)}catch{}Sl_syncRouteGeometry();Gp_c&&Gp_c!==t&&Pp_odtworz(t,e,Sn_restoreSource);if(t==="start")try{var u=e.frame?e.frame.contentWindow:null;u&&typeof u.__vildaRemindersResync=="function"&&u.__vildaRemindersResync()}catch{}e.loaded?X():(z(),g(t));var Sm_previous=e.sessionStamp;Gp_c!==t&&Gp_p(t,e);Sm_previous!==e.sessionStamp&&Sm_dirty();Sm_refresh(t==="start");try{o.title=d[t].title+" \u2013 Waga i wzrost"}catch{}et(t),Ct(t),ot(t),at(),ut(),dt(),vt(),Bt(),Y(),ft(),Pl_schedule();try{a.performance&&a.performance.mark&&a.performance.mark("vilda-shell-show-"+t)}catch{}Sn_tryFocusPane()}}function jt(){try{return/iPhone|iPad|iPod/i.test(a.navigator.userAgent||"")?!!(a.matchMedia&&a.matchMedia("(display-mode: standalone)").matches||a.navigator.standalone===!0):!1}catch{return!1}}var A=null;/* P-MODALE (2026-09-17): modal otwarty WEWNATRZ iframe'a nie moze zaslonic docka ani przyciskow powloki — to elementy dokumentu-rodzica, zaden z-index w iframie ich nie przebije. Zmierzone na iPhonie: stopka epikryzy („Anuluj / Dalej") i dol paneli „Jak chronimy dane?" / „Sila szyfrowania" ladowaly pod dockiem. Rozwiazanie w JEDNYM miejscu: powloka patrzy na aktywny panel i gdy widoczna nakladka position:fixed (>=90% szerokosci, >=60% wysokosci okna) siega PONIZEJ gornej krawedzi docka, dodaje sobie klase vilda-pane-modal-open (CSS: dock, FAB i strzalka visibility:hidden — pudelko docka zostaje, wiec pomiary --vilda-shell-dock-h / --vilda-dol-wolny sie nie zmieniaja i nic nie skacze). Arkusze terminarza i ekrany auth koncza sie DOKLADNIE na krawedzi docka (same go mierza), wiec warunek ich nie lapie — ich dock zostaje widoczny, jak dotad. */var Mo=null,Mr=0;function Mw(){var n=!1;try{var t=c&&l[c],e=t&&t.frame?t.frame.contentDocument:null,w=t&&t.frame?t.frame.contentWindow:null,d=o.getElementById("mobileBottomDock");if(e&&e.body&&w&&d){var dr=d.getBoundingClientRect(),fr=t.frame.getBoundingClientRect();if(dr.height>0&&dr.top<fr.bottom){var W=w.innerWidth||0,H=w.innerHeight||0,els=e.querySelectorAll("body > *, body > * > *, dialog[open]");for(var i=0;i<els.length&&!n;i++){var el=els[i];
 // M1 is a non-modal tooltip on a full-size transparent canvas. Its bounds
