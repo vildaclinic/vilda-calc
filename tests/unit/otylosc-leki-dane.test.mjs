@@ -337,7 +337,7 @@ describe('„Zalecenia” i tabela leków — start strony, braki i próg wieku'
     for (const wiek of [prog, prog + 0.01, prog + 1, 40]) expect(zaMlody(wiek), `${wiek} l.`).toBe(false);
   });
 
-  it('docpro.html ładuje tabelę raz, bezpośrednio przed obesity_therapy.js, obie z defer; inne strony nie ładują żadnej', () => {
+  it('docpro.html ładuje tabelę raz, bezpośrednio przed obesity_therapy.js, obie z defer; strony z Kartą — raz, bezpośrednio przed vilda_cykle_leczenia.js', () => {
     const skrypty = (html) => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<script\b([^>]*)\bsrc="([^"?]+)(?:\?v=\d+)?"([^>]*)>/g)]
       .map((m) => [m[2], (m[1] + m[3]).trim()]);
     const docpro = skrypty(czytaj('docpro.html'));
@@ -348,7 +348,12 @@ describe('„Zalecenia” i tabela leków — start strony, braki i próg wieku'
     const inne = fs.readdirSync(ROOT).filter((n) => n.endsWith('.html') && n !== 'docpro.html');
     expect(inne).toEqual(expect.arrayContaining(['app.html', 'index.html']));
     for (const n of inne) {
-      expect(czytaj(n), n).not.toMatch(/\bsrc=["'](?:vilda_otylosc_leki_dane|obesity_therapy)\.js/);
+      expect(czytaj(n), n).not.toMatch(/\bsrc=["']obesity_therapy\.js/);
+      const strona = skrypty(czytaj(n)), zKarta = strona.findIndex(([plik]) => plik === 'vilda_cykle_leczenia.js');
+      expect(strona.filter(([plik]) => plik === 'vilda_otylosc_leki_dane.js'), n).toHaveLength(zKarta < 0 ? 0 : 1);
+      if (zKarta >= 0) expect(strona[zKarta - 1], n).toEqual(['vilda_otylosc_leki_dane.js', 'defer']);
     }
+    const zDziennikiem = inne.filter((n) => skrypty(czytaj(n)).some(([plik]) => plik === 'vilda_cykle_leczenia.js'));
+    expect(zDziennikiem.sort()).toEqual(['app.html', 'index.html', 'kalkulator-klirens.html', 'notatki.html', 'subskrypcja.html', 'terminarz.html', 'ustawienia.html']);
   });
 });

@@ -7704,6 +7704,36 @@ treść błędu ani wartość z `save`. Ponowienie idzie tym samym planem i tymi
 `npm run podbij-wersje`; po nim `node tools/build-visit-ui-precache.mjs --write` i, gdy zmienił się `vilda_auth_ui.js`,
 `node tools/clinical-audit-auth-delta.mjs --write`.
 
+### PR 5c: przyciski i okna Włączenia i Zakończenia (2026-12-30)
+
+Przełącznik `ZDARZENIA_W_KARCIE` zostaje `false`, a każda zmiana widoku jest za nim. Nie ma nowego pliku. Czytelne źródła:
+
+- `vilda_cykle_leczenia.js`: `przyciskiZdarzen` (nagłówek; zmienia się w miejscu po zmianie wizyty i po pierwszym odczycie), `oknoZdarzenia` (trzy okna),
+  `przebiegLeczenia`, `odmowaZdarzenia` (kod reguł i daty → zdanie z § 3 ustaleń; ta sama pomyłka w dacie daje kilka kodów, więc rozstrzyga porównanie
+  dat), `dokonczZdarzenie` („Zapisywanie…”, zapis wizyty, wynik), `fokusNaKomunikat`, `poleWieku` (wspólne z „+ Kontynuacja”) oraz `wlaczenie` i `powodWlaczenia` dla pustej sekcji.
+  Okno ma jeden region statusu (`czytane`, stale obecny, klasa `vdo-sr`); `przeczytaj` wpisuje do niego nowe pytania, ostrzeżenia i wynik zapisu.
+  Znak wizyty przy zdarzeniu zależy od samego oznaczenia wpisu, także przy źródle „pacjent”;
+- `vilda_otylosc_karta_ui.js`: `naCzasZdarzenia` i `trwaZdarzenie`. Zapis zdarzenia widać tylko w `trwajacyZapis()` („Wyloguj się”), nie w `zapisBezOkna()`: tamten
+  zatrzymałby samo zdarzenie. `naOdczyt` i `poznajNajnowsza` mówią przyciskom, która wizyta jest zapisana najpóźniej. Po każdym zapisie wizyty
+  `poznajPoZapisie` czyta to od nowa, także w pustej sekcji, a do końca odczytu stan jest nieznany (`nieswieze`). `wyborPomiaru` ma opcje
+  `bezWyboru`, `bezWizyty` i `strzalki`, a `zapamietaj` — `trwa` i `zamiastLinii`;
+- `vilda_patient_treatment_ui.js`: „+ Włączenie” w pustej sekcji (`slotEvents`, `slotHost`, `renderSlotEvent`); `vilda_home_patient_native.js`: fokus wraca też na ten przycisk;
+- `vilda_otylosc_leki_dane.js`: treść bez zmian (zmienia się komentarz). Ładuje go teraz też siedem stron z Kartą, bezpośrednio przed `vilda_cykle_leczenia.js`. Plik był już w pakiecie
+  wizyt, więc liczba żądań instalacji się nie zmienia. Leki, dawki, jednostki i wiek ze wskazania w oknach pochodzą tylko z niego;
+- `vilda_auth_ui.css`: klasy na końcu pliku. Regułą `:has()` komunikat o niezapisanej wizycie zastępuje żółtą linię, dopóki go widać; w innym widoku karty linia wraca.
+
+**`vilda_auth_ui.js`, dwie zmiany w miejscu** (każda kotwica występuje raz):
+
+1. `Ko_kafel("Aktualna dawka",` → nazwa „Ostatnia dawka”, gdy `pods.zakonczone` i przełącznik jest włączony;
+2. `VildaKartaOtylosci` ma nową metodę `pokazWpisy(patientId, gabinet)`: po Włączeniu z pustej sekcji nowa karta otwiera się na „Wpisach”, gdzie stoi komunikat o zapisie.
+
+**Testy.** `tests/unit/otylosc-zdarzenia-okna.test.mjs` (prawdziwy sejf, wizyta, reguły i dane leków; pomocnik `tests/support/karta-zdarzen-otylosci.mjs`). Rysunek przy wyłączonym
+przełączniku porównuje z sumami zapisanymi z kodu sprzed PR 5c (`tests/fixtures/otylosc-zdarzenia-wylaczone.json`, `tests/support/rysunek-karty-otylosci.mjs`). PR 5d, który
+włącza przełącznik, usuwa ten jeden test razem z plikiem sum.
+
+**Granice.** Sejf, manifest natywny, reguły cykli, wzory, progi, dawki, `vilda_home_encounter.js` i monitor DocPro bez zmian. Po `npm run podbij-wersje`:
+`node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
+
 ## Widok „Wpisy” leczenia otyłości (P-OTYLOSC-WPISY-WIDOK, etap 7, część pierwsza, 2026-12-29)
 
 Liczby i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-WPISY-WIDOK; ustalenia: `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Etap 7”. Czytelne źródła:

@@ -146,6 +146,9 @@ test('przełącznik jak w aplikacji: droga zdarzeń jest niedostępna', async ({
   const { frame, id } = await strona(page, false);
   await nowaWizyta(frame, id, '67.4', '151.6');
   await spokojna(frame, id);
+  // Na ekranie zostaje sama „+ Kontynuacja”: bez „Więcej”, „+ Włączenie” i okien zdarzeń.
+  await expect(frame.locator('[data-treatment-module="otylosc"] .vdo-head-actions').getByRole('button')).toHaveText([/Kontynuacja/]);
+  await expect(frame.locator('.vdo-zdarzenia, .vdo-wiecej, [data-zdarzenie], [data-treatment-action="slot-wlaczenie"]')).toHaveCount(0);
   const przed = await wSejfie(frame, id);
   expect(await zapisz(frame, id, [{ dane: dane('end'), zWizyty: true }])).toMatchObject({ stan: 'nic', kod: 'wylaczone' });
   expect([await wSejfie(frame, id), await wpisyDziennika(frame, id)]).toEqual([przed, []]);

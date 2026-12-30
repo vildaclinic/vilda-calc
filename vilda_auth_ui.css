@@ -6039,3 +6039,242 @@ textarea.vdo-input {
   height: 20px;
   margin: 0
 }
+
+/* P-OTYLOSC-ZDARZENIA (docs/OTYLOSC_ETAP5_USTALENIA.md): „Więcej ▾”, „+ Włączenie” i okna „Włączenie leczenia”, „Dopisz Włączenie”
+   i „Zakończ leczenie”. Klasy powstają tylko przy włączonym przełączniku ZDARZENIA_W_KARCIE. */
+.vdo-zdarzenia[hidden],
+.vdo-e5 [hidden],
+.vdo-wiecej-lista[hidden] {
+  display: none !important;
+}
+
+.vdo-zdarzenia .vdo-head-buttons {
+  position: relative;
+  flex-wrap: nowrap;
+}
+
+.vdo-zdarzenia > .vdo-hint {
+  max-width: 34ch;
+  text-align: right;
+}
+
+.vdo-zdarzenia .vdo-btn[aria-disabled="true"] {
+  opacity: .55;
+  cursor: default;
+}
+
+.vdo-wiecej-strz {
+  width: 7px;
+  height: 7px;
+  margin: -4px 2px 0 6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.vdo-wiecej[aria-expanded="true"] .vdo-wiecej-strz {
+  margin-top: 4px;
+  transform: rotate(225deg);
+}
+
+.vdo-wiecej-lista {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  gap: var(--space-6px);
+  min-width: 190px;
+  padding: var(--space-8px);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--card);
+  box-shadow: 0 10px 28px #173e4826;
+}
+
+.vdo-zdarzenia .vdo-wiecej-lista .vdo-btn {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  font-size: 14px;
+  justify-content: flex-start;
+}
+
+.vpt-slot-actions > .vpt-slot-glowny:not([aria-disabled="true"]) {
+  border-color: var(--primary) !important;
+  background: var(--primary) !important;
+  color: #fff !important;
+}
+
+/* Fokus po zapisie i po otwarciu „Zakończ leczenie” stoi na tekście, nie na przycisku. */
+.vdo-dialog-e5 .vdo-dialog-title:focus,
+.vdo-msg[tabindex="-1"]:focus {
+  outline: none;
+}
+
+html.vilda-home-workspace .vdo-dialog.vhome-b1-child-dialog.vdo-dialog-e5 {
+  width: min(600px, calc(100vw - 32px));
+  height: auto;
+  max-height: min(820px, calc(var(--vhome-dialog-viewport-height, 100dvh) - 32px));
+}
+
+.vdo-e5 {
+  gap: 18px;
+}
+
+.vdo-e5 .vdo-label {
+  padding: 0;
+}
+
+.vdo-e5 .vdo-krotka {
+  min-height: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.vdo-e5 .vdo-linia {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--space-14px);
+  margin-bottom: -14px;
+}
+
+.vdo-e5 .vdo-linia > .vdo-inny {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.vdo-e5 .vdo-inna {
+  margin-top: var(--space-8px);
+}
+
+.vdo-e5 .vdo-input {
+  width: 100%;
+  margin: 0;
+}
+
+.vdo-e5 .vdo-num {
+  width: 8rem;
+}
+
+.vdo-e5 .vdo-inna .vdo-input,
+.vdo-e5 .vdo-pola .vdo-num {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+}
+
+.vdo-e5 .vdo-pola {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-14px);
+  align-items: start;
+}
+
+.vdo-wiek .vdo-num {
+  width: 5rem;
+  min-width: 0;
+}
+
+.vdo-e5 .vdo-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10px);
+  min-height: 44px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.vdo-e5 .vdo-check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.vdo-e5 .vdo-cala {
+  margin: 0;
+}
+
+.vdo-e5 .vdo-nieznana {
+  margin: -4px 0;
+}
+
+.vdo-dialog .vdo-e5 .vdo-btn.vdo-inny {
+  width: auto;
+  min-height: 44px !important;
+  margin: 0 0 0 -4px !important;
+  padding: 0 var(--space-4px) !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #006b72 !important;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* „Zapisywanie…” i „Wpis zapisano, ale wizyty nie…” zastępują żółtą linię o listach, dopóki je widać: w innym widoku karty niż „Wpisy”
+   linia wraca. */
+.vilda-ko-karta:has(.vilda-ko-widok:not([hidden]) .vdo-msg[data-zamiast-linii]:not([hidden])) > .vdo-listy,
+.vdo:has(> .vdo-msg[data-zamiast-linii]:not([hidden])) > .vdo-listy {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  html.vilda-home-workspace .vdo-dialog.vhome-b1-child-dialog.vdo-dialog-e5 {
+    inset: 0 auto auto 0;
+    transform: none;
+    width: 100vw;
+    height: var(--vhome-dialog-viewport-height, 100dvh);
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .vdo-zdarzenia > .vdo-hint {
+    max-width: none;
+    text-align: left;
+  }
+
+  html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot[data-own-heading] .vpt-legacy .vilda-gh-summary-head:has(.vdo-zdarzenia) {
+    display: block;
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+
+  .vilda-ko-karta > .vilda-gh-summary-head > .vdo-zdarzenia.vdo-head-actions {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .vdo-zdarzenia .vdo-head-buttons {
+    flex-wrap: wrap;
+  }
+
+  .vdo-zdarzenia .vdo-head-buttons > .vdo-btn {
+    flex: 1 1 0;
+    width: auto;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  /* „Więcej” rozwija się pod rzędem przycisków, bez dymka wychodzącego za ekran */
+  .vdo-wiecej-lista {
+    position: static;
+    flex: 1 1 100%;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .vdo-zdarzenia .vdo-wiecej-lista .vdo-btn {
+    justify-content: center;
+  }
+}

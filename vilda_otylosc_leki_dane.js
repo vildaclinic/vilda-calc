@@ -26,7 +26,8 @@
  * (DO10). Pole `sha256` to początek sumy kontrolnej pobranego pliku. Porównanie: docs/clinical/ALGORITHMS.md,
  * P-OTYLOSC-LEKI-DANE. Zgodność z ChPL nie nadaje tabeli statusu „zwalidowana klinicznie”.
  *
- * Ładuje go tylko docpro.html, bezpośrednio przed obesity_therapy.js. Przy ładowaniu niczego nie czyta i nie zapisuje.
+ * Ładuje go docpro.html, bezpośrednio przed obesity_therapy.js, i każda strona z Kartą pacjenta, bezpośrednio przed
+ * vilda_cykle_leczenia.js (lista leków i dawek w oknie „Włączenie leczenia”). Przy ładowaniu niczego nie czyta i nie zapisuje.
  * Wszystko jest zamrożone.
  */
 (function (w) {

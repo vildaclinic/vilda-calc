@@ -3849,7 +3849,9 @@ function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captu
 i.VildaKartaOtylosci = Object.freeze({
   wersja: 1,
   przerysuj: function (box, wRysunku) { var k = box && box.vildaOtylosc; if (k) k.przerysuj(wRysunku); return !!k; },
-  odswiez: function (box, wRysunku) { var k = box && box.vildaOtylosc; return k ? k.odswiez(wRysunku) : Promise.resolve(false); }
+  odswiez: function (box, wRysunku) { var k = box && box.vildaOtylosc; return k ? k.odswiez(wRysunku) : Promise.resolve(false); },
+  // Pierwszy wpis z pustej sekcji: karta, która dopiero powstanie, otworzy się na „Wpisach”, jak po każdym nowym wpisie.
+  pokazWpisy: function (patientId, gabinet) { (gabinet ? Ko_widokiGabinetu : Ko_widoki)[patientId] = "wpisy"; }
 });
 /* P-POSTEPY-DZIENNIK (decyzja właściciela 2026-11-19: „Postępy i lista pacjentów z dziennika”): zakładka „Postępy”
    dorosłego liczy z tych samych punktów co kafelek „Leczenie otyłości” — z projekcji dziennika leczenia (wpisy poza
@@ -5866,7 +5868,7 @@ function Ko_kafelki(pods, prz) {
         : [{ t: sp.zWpisu }, { t: "potrzebny pomiar wzrostu", cls: "mocne", sep: " · " }]).concat([ocena, prog && !progMasa ? prog : null]), sp.szac)
     : null;
   return e("div", { class: "vilda-ko-kafelki" }, [
-    Ko_kafel("Aktualna dawka", dawka || kreska, "", czesciDawki),
+    Ko_kafel(pods.zakonczone && i.VildaDziennikOtylosci && i.VildaDziennikOtylosci.ZDARZENIA_W_KARCIE === true ? "Ostatnia dawka" : "Aktualna dawka", dawka || kreska, "", czesciDawki),
     Ko_kafel(p.czasK || "Czas leczenia", czas ? p.czasV : kreska, czas ? p.czasJ : "",
       p.wlData || p.wlWiek ? (p.wlData ? [{ t: "od " + p.wlData }, { t: p.wlWiek ? "(" + p.wlWiek + ")" : "" }] : [{ t: "w wieku " + p.wlWiek }]) : []),
     Ko_kafel("Masa", p.masaV || kreska, p.masaJ || "",

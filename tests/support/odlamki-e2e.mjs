@@ -219,6 +219,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'home-otylosc-lustro-docpro.spec.mjs',
     // Włączenie, Zakończenie i zmiana leku: dziennik, zapis wizyty i listy pacjentów na prawdziwej stronie (P-OTYLOSC-ZDARZENIA, etap 5).
     'otylosc-zdarzenia-zapis.spec.mjs',
+    // Okna tych zdarzeń klikane jak przez lekarza (PR 5c).
+    'otylosc-zdarzenia-okna.spec.mjs',
   ]),
   zrodla: zrodlaOtylosci('obesity_therapy_monitor.js', 'obesity_therapy.js', 'obesity_response_criteria.js',
     'vilda_otylosc_leki_dane.js', 'vilda_cykle_leczenia.js', 'vilda_otylosc_wpisy.js', 'vilda_otylosc_karta_ui.js',

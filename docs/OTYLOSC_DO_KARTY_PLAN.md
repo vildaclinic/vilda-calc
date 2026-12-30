@@ -1027,6 +1027,27 @@ samą masą albo samym wzrostem druga wartość jest z wcześniejszej wizyty (wi
 - skopiowane podsumowanie nie zawiera dawnego pomiaru;
 - wpis leczenia z wizyty przeniesionej do Kosza nadal się liczy.
 
+**Stan PR 5c (2026-12-30): kod, testy jednostkowe i testy w przeglądarce (`tests/e2e/otylosc-zdarzenia-okna.spec.mjs`) gotowe, przełącznik nadal wyłączony.** Są przyciski „+ Włączenie” i „Więcej”, okna „Włączenie leczenia”,
+„Dopisz Włączenie” i „Zakończ leczenie”, „+ Włączenie” w pustej sekcji, pole wieku także w „+ Kontynuacja” i „Ostatnia dawka” po zakończonym leczeniu.
+Dopóki `ZDARZENIA_W_KARCIE` jest `false`, lekarz widzi to samo co po PR 5b (test porównuje 47 rysunków Karty z kodem sprzed zmiany). Zostaje PR 5d:
+„Zmień lek”, teksty odsyłające do DocPro i włączenie przełącznika. Do decyzji właściciela przed PR 5d:
+
+- **teksty, których ustalenia nie podają.** Zły zegar: „Ostatnia wizyta ma późniejszą godzinę zapisu niż ten komputer. Sprawdź datę i godzinę.” Niepewny zapis:
+  „Nie wiadomo, czy wpis się zapisał. Spróbuj ponownie.” Brak danych leków: „Nie wczytano listy leków. Odśwież stronę.” Dawka: „Wpisz samą liczbę, np. 7,5.”
+  Data sprzed urodzenia: „Data jest sprzed urodzenia pacjenta. Popraw ją.” Inny cykl: „Ten wpis trafiłby do innego leczenia. Popraw datę.” Zmieniony pomiar: „Pomiar wizyty się zmienił. Sprawdź
+  dane w oknie i zapisz ponownie.” Pusta sekcja: „Nie udało się odczytać wpisów leczenia. Spróbuj ponownie.”;
+- pacjent bez daty urodzenia i bez wieku w formularzu Analizy: wiek podany w oknie nie wystarcza do zapisania wizyty. Okno mówi „Nie zapisano.
+  Spróbuj ponownie.”, a brakujący wiek nazywa tylko powiadomienie „Nie zapisano — uzupełnij: wiek.”;
+- lek w „Zakończ leczenie” jest z ostatniego wpisu cyklu, który go ma, a w „Dopisz Włączenie” z pierwszego: w dawnym cyklu z różnymi
+  lekami tylko taki przyjmą reguły. Bez leku okno pisze „lek nie zapisany”, a komunikat „Zakończono leczenie.”;
+- gdy wizyty nie da się już zapisać (jest zamknięta albo istnieje nowsza), komunikat to samo „Wpis zapisano, ale wizyty nie.”, a żółta linia zostaje;
+- „Nie znam daty włączenia”, gdy drugie okno zapisało w tym czasie Włączenie tego leczenia: Kontynuacja się zapisuje, a komunikat to samo
+  „Zapisano Kontynuację.”, bez odesłania do „Dopisz Włączenie”;
+- przy „Nie znam daty włączenia” ostrzeżenie o wieku mówi „W dniu pomiaru”, nie „W dniu włączenia”;
+- podpowiedź „0 mg” albo „odstawiono” zostaje w „+ Kontynuacja” i „Popraw”. W nowych oknach jej nie ma: Włączenie nie jest przerwą;
+- wpis z dwiema wersjami nie blokuje „Więcej”;
+- pacjent, którego leczenie jest znane tylko z notatek o lekach, nie ma jeszcze „+ Włączenie”.
+
 Zakres (makieta przed kodem):
 
 - **Jeden przełącznik w kodzie** (wzór: `DECYZJE` w `vilda_gh_punkty_karta.js`). Włączenie i wyłączenie etapu to jedna
