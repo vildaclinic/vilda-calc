@@ -7660,6 +7660,23 @@ i `inline_ustawienia_04.js`.
 
 **Testy.** `tests/unit/klucz-opisy-kopia.test.mjs`, `tests/e2e/klucz-opisy.spec.mjs`.
 
+## Czytelniejsze logowanie kodem QR (P-QR-NUMER, 2026-12-29)
+
+**Po co.** Oba urządzenia mają mówić to samo o tym, co lekarz zatwierdza, a ekrany nie mogą obiecywać, że nic nie zostanie na komputerze.
+
+- **Numer do porównania.** `showQrNumber` w `vilda_auth_ui.js` pokazuje sześć cyfr ze skrótu treści kodu QR na ekranie z kodem i w
+  Ustawieniach. Treść kodu, szyfrowanie i usługa bez zmian. Numer pomaga zauważyć zeskanowanie niewłaściwego ekranu. Nie chroni przed
+  fałszywą stroną, która pokaże własny kod i własny numer.
+- **Nazwa wyboru.** „Zapamiętaj mój profil” albo „Zaloguj jednorazowo” na obu urządzeniach.
+- **Osobna zgoda.** Zatwierdzenie sesji jednorazowej na koncie bez synchronizacji v4 wymaga zaznaczenia zgody pod ostrzeżeniem. Nieudany
+  odczyt stanu synchronizacji działa jak brak v4. Każdy nowy kod cofa zgodę. Logowanie jednorazowe kluczem na telefonie nie ma tego kroku.
+- **Dziennik dostępu.** Sesja jednorazowa nie tworzy bazy `vilda_audit_v1_*`. Przy starcie modułu usuwane są tylko bazy z pełnym
+  przedrostkiem `eph:` albo `eph-qr:`. Bez `indexedDB.databases()` stare bazy zostają.
+
+**Odtworzenie.** Warstwa `tests/fixtures/qr-login-source-delta.json` odtwarza poprzednie `inline_ustawienia_04.js`.
+
+**Testy.** `tests/e2e/logowanie-qr-numer.spec.mjs`, `tests/e2e/jednorazowe-bez-dziennika.spec.mjs`.
+
 ## Fakty techniczne w regulaminie i polityce prywatności (P-DOKUMENTY-FAKTY, 2026-12-28)
 
 **Po co.** Część zdań o działaniu aplikacji nie zgadzała się z kodem albo z innym miejscem tego samego dokumentu.
