@@ -27409,9 +27409,19 @@ i ponownym otwarciem wizyty.
 
 ## „Szacowane spożycie energii”: wybór okresu i ostrzeżenia z każdej pary pomiarów (P-SPOZYCIE-OKRES, 2026-12-30)
 
-**Status.** Decyzja właściciela z 2026-12-30: reguły i teksty tego wpisu. Granice 2, 3 i 24 miesięcy **nie mają źródła
-medycznego**. To reguła porządkowa aplikacji przyjęta decyzją właściciela, tak jak P-SPOZYCIE-MIESIAC. Lista pomiarów,
-jej edycja i format zapisu są takie jak dotąd.
+**Status.** Decyzja właściciela z 2026-12-30: reguły L5, K1–K4, O1–O4 i teksty przyjętego projektu. Granice 2, 3
+i 24 miesięcy **nie mają źródła medycznego**. To reguła porządkowa aplikacji przyjęta decyzją właściciela, tak jak
+P-SPOZYCIE-MIESIAC. Lista pomiarów, jej edycja i format zapisu są takie jak dotąd.
+
+**Czeka na potwierdzenie właściciela** (tego projekt nie opisywał, a decyzja z 2026-12-30 nie obejmuje):
+
+- pomiar sprzed 6. miesiąca życia nie zaczyna okresu, razem z dwoma tekstami o braku normy energii,
+- skutek reguł K1–K3 i O2: ostrzeżenie oparte tylko na kcal/d z krótkiego okresu może zniknąć w całości, a zapotrzebowanie
+  w planie rośnie wtedy o ok. 18%. Projekt podawał 0 takich osób na 2707,
+- krótkie teksty dodane przy wdrożeniu: „Nie liczony: w tym samym miesiącu jest późniejszy pomiar”, „Koniec okresu:
+  najpóźniejszy pomiar z tego miesiąca”, „Dzisiejsza wizyta. Do okresu liczy się późniejszy pomiar z tego miesiąca”,
+  „Tylko sprawdzenie spadku masy: do okresu liczy się inny pomiar z tego miesiąca”, „Nie ma wcześniejszego pomiaru, więc
+  spożycia nie obliczono”, „Po korekcie: …” i „Nie pokazuje spadku z ostatnich N miesięcy”.
 
 **Usterka.** Liczba kcal/d brała ostatni okres między pomiarami, nawet gdy trwał miesiąc. Wahanie 0,5 kg zmienia wtedy
 wynik o 126 kcal/d. Wynik zależał więc od odstępu wizyt.
@@ -27437,7 +27447,8 @@ i jednostki są bez zmian.
 
 Przy O1 nie ma granicy 24 miesięcy. Przy O4 plan tworzy pary od masy z formularza.
 
-Przed 6. miesiącem życia aplikacja nie ma normy energii, więc taki pomiar nie zaczyna okresu, także przy K1 i K2. Gdy
+Uzupełnienie wykonawcy, do potwierdzenia (zob. Status): przed 6. miesiącem życia aplikacja nie ma normy energii, więc
+taki pomiar nie zaczyna okresu, także przy K1 i K2. Gdy
 nie ma innego, karta pisze: „Przed 6. miesiącem życia nie ma normy energii, więc spożycia nie obliczono”. Do sprawdzenia
 masy pomiar wchodzi jak dotąd.
 
@@ -27530,7 +27541,7 @@ Wynik wymaga oceny lekarza, jak dotąd.
 
 **Testy.** `tests/unit/spozycie-zasady-liczenia.test.mjs`: granice 2, 3 i 24 miesięcy, pierwsze urodziny,
 pomiary sprzed 6. miesiąca życia, przykłady X,
-nr 8, 9 i 20, pary przy powodach, teksty i losowa kontrola powodów z masy.
+nr 8, 9 i 20, para starsza niż 24 miesiące, pary przy powodach, teksty i losowa kontrola powodów z masy.
 `tests/unit/spozycie-dwa-pomiary-w-miesiacu.test.mjs`: przykłady 1–20 z nowymi wynikami.
 `tests/e2e/spozycie-zgodnosc-odbiorcow.spec.mjs`: ta sama liczba i powody w karcie, planie, zaleceniach i „Drodze do
 normy” oraz zdanie o planie po zmianie PAL.

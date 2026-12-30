@@ -65,6 +65,14 @@ describe('kcal/d: pomiar sprzed 6. miesiąca życia', () => {
     expect(r.zapis.map((x) => x.ageMonths)).toEqual([...dawne.map((x) => x.m), teraz.m]);
   });
 
+  it('sprawdzenie, czy rozwinąć kartę, liczy ten sam okres co karta', () => {
+    const okresy = [], modul = win.VildaEstimatedIntake, dawna = modul.rowsForIntakePeriods;
+    modul.rowsForIntakePeriods = (...a) => { const w = dawna(...a); okresy.push(w.rows.map((x) => x.ageMonths)); return w; };
+    try { chlopiec(p(13, 78, 9.8), [p(5, 66, 7.4), p(11, 75, 9.4)]); } finally { modul.rowsForIntakePeriods = dawna; }
+    expect(okresy.length).toBeGreaterThan(0);
+    for (const x of okresy) expect(x).toEqual([11, 13]);
+  });
+
   it('gdy jest tylko taki pomiar, karta podaje powód braku wyniku', () => {
     for (const m of [9, 13]) {
       const r = chlopiec(p(m, 72, 9.5), [p(4, 64, 6.5)]);
@@ -90,6 +98,15 @@ describe('ostrzeżenia: każda para „wcześniejszy pomiar i dziś”', () => {
     expect([r.kcal, r.powody, Math.round(r.plan.utrzymanie)]).toEqual([1500, [szybki('0,5', '2,4')], 1742]);
     expect(r.plan.powody).toEqual(r.powody);
     expect(tekst(banerHtml())).toContain('Porównano: 60,0 kg (17 l. 6 mies.) i 51,5 kg (18 l. 0 mies.).');
+  });
+
+  it('porównanie masy nie ma granicy 24 miesięcy', () => {
+    // 43 kg sprzed 30 miesięcy i 43 kg dziś. Nowszy pomiar 40 kg pokazuje przyrost, więc sama ostatnia para nie ostrzega.
+    const dzis = p(180, 162, 43), nowszy = p(170, 160, 40), brak = (x) => x.powody.filter((t) => t.startsWith('Brak spodziewanego'));
+    const bez = licz({ teraz: dzis, historia: [nowszy] }), z = licz({ teraz: dzis, historia: [p(150, 155, 43), nowszy] });
+    expect([brak(bez).length, brak(z).length, brak(z.plan).length]).toEqual([0, 1, 1]);
+    expect(tekst(banerHtml()).replace(/\xa0/g, ' ')).toContain('43,0 kg (12 l. 6 mies.) i 43,0 kg (15 l. 0 mies.).');
+    expect([z.kcal, z.okresy]).toEqual([bez.kcal, bez.okresy]);
   });
 
   it('nr 9: karta liczy pary od 46 kg (późniejszy dzień), a plan od 38 kg z formularza', () => {
@@ -152,6 +169,14 @@ describe('teksty wyniku', () => {
     for (const opis of ['52 l. 0 mies. 168 cm 70,0 kg Dzisiejsza wizyta', '51 l. 11 mies. 168 cm 70,4 kg Tylko sprawdzenie spadku masy: za krótki odstęp',
       '51 l. 6 mies. 168 cm 71,0 kg Początek okresu', '51 l. 0 mies. 168 cm 72,5 kg Wcześniejszy okres',
       '49 l. 0 mies. 168 cm 66,0 kg Tylko sprawdzenie spadku masy: starszy niż 24 miesiące']) expect(strona).toContain(opis);
+  });
+
+  it('dwie masy z jednego dawnego miesiąca bez znanej kolejności: opis nie mówi o za krótkim odstępie', () => {
+    const r = licz({ teraz: p(480, 165, 58), historia: [p(474, 165, 60), p(474, 165, 70)], wzrastanie: [] }), opisy = tekst(r.pomiary);
+    expect(r.okresy.at(-1).od).toBe(474);
+    expect(opisy).toContain('Początek okresu');
+    expect(opisy).toContain('Tylko sprawdzenie spadku masy: do okresu liczy się inny pomiar z tego miesiąca');
+    expect(opisy).not.toContain('za krótki odstęp');
   });
 
   it('bez dzisiejszej masy inny pomiar z tego miesiąca nie jest podpisany jako dzisiejsza wizyta', () => {

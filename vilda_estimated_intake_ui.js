@@ -6,6 +6,7 @@ const ROW_NOTES={
   "period-start":"Początek okresu",
   "earlier-period":"Wcześniejszy okres",
   "too-close":"Tylko sprawdzenie spadku masy: za krótki odstęp",
+  "other-in-month":"Tylko sprawdzenie spadku masy: do okresu liczy się inny pomiar z tego miesiąca",
   "too-old":"Tylko sprawdzenie spadku masy: starszy niż 24 miesiące",
   "no-energy-norm":"Nie liczony do spożycia: przed 6. miesiącem życia nie ma normy energii",
   "same-month":"Nie liczony: w tym samym miesiącu jest późniejszy pomiar",
