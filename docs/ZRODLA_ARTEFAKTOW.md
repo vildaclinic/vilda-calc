@@ -7742,6 +7742,19 @@ i `inline_ustawienia_04.js`.
 
 **Testy.** `tests/e2e/logowanie-qr-numer.spec.mjs`, `tests/e2e/jednorazowe-bez-dziennika.spec.mjs`.
 
+## Łatka P-PIERWSZY-WPIS — wpis w pauzie autozapisu (`vilda_persist_runtime.js`, 2026-12-30)
+
+Przyczyna, reguła, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-PIERWSZY-WPIS.
+
+| Kotwica | Co wstawiono |
+|---|---|
+| przed `Pp_przyjmij` | `Pp_wpis` i `Pp_zWpisu`: zdarzenie z kodu wysłane w trakcie prawdziwego `input`, `change` albo `click` (`eventPhase` > 0) |
+| przed `Pp_przyjmij` | `Pp_wpisPoWyczyszczeniu`: koniec `__vildaPersistClearUntil` po wpisie w pole z `Pp_POLA`; `__vildaPersistPauseUntil` zostaje |
+| nasłuch `input` i `change` dokumentu | `ce(t,e.isTrusted)` → `ce(t,Pp_zWpisu(e))` |
+
+`userData.js` bez zmian: w pauzie nadal nie zapisuje, a wspólne pola uzupełnia zapis kolejki.
+Testy: `tests/unit/pierwszy-wpis-w-pauzie.test.mjs`, `tests/e2e/pierwszy-wpis-na-starcie.spec.mjs`.
+
 ## Fakty techniczne w regulaminie i polityce prywatności (P-DOKUMENTY-FAKTY, 2026-12-28)
 
 **Po co.** Część zdań o działaniu aplikacji nie zgadzała się z kodem albo z innym miejscem tego samego dokumentu.

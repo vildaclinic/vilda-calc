@@ -2092,8 +2092,8 @@
   "sha256": "cb10c50e8d6643fa2dc48b01acf84d346166862184285358a25a6bc15c4342e6"
  },
  "vilda_persist_runtime.js": {
-  "v": 41,
-  "sha256": "c952c01afe75a235214e41fc79b8e89631024b2f69dd7d3b26b720fd1fb2c80f"
+  "v": 42,
+  "sha256": "3e9ac656245d99314831502f7186d31139e5ab1b21832346220ee2c44de6bce2"
  },
  "vilda_persistence_adapter.js": {
   "v": 52,
