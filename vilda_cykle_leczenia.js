@@ -4257,7 +4257,7 @@
     var pH = el('input', { type: 'text', inputmode: 'decimal', id: 'vdoH', class: 'vdo-input vdo-num', placeholder: 'np. 163,5', 'aria-describedby': 'vdoHErr vdoHInfo' });
     var hErr = el('span', { id: 'vdoHErr', class: 'vdo-err', hidden: true });
     var hInfo = el('span', { id: 'vdoHInfo', class: 'vdo-info', hidden: true });
-    var pDose = el('input', { type: 'text', id: 'vdoDose', class: 'vdo-input' });
+    var pDose = el('input', { type: 'text', id: 'vdoDose', class: 'vdo-input', 'aria-describedby': 'vdoDoseHint' });
     var pNote = el('textarea', { id: 'vdoNote', class: 'vdo-input', rows: '2', placeholder: 'np. recepta wysłana' });
     var msg = el('div', { class: 'vdo-msg', role: 'status', 'aria-live': 'polite', hidden: true });
     var zapisz = el('button', { type: 'submit', class: 'vilda-auth-btn vilda-auth-btn-primary', text: popraw ? 'Zapisz poprawkę' : 'Zapisz wpis' });
@@ -4316,7 +4316,9 @@
         el('div', { class: 'vdo-field' }, [
           el('label', { for: 'vdoDose', class: 'vdo-label', text: 'Dawka' }),
           pDose,
-          dawkaSkad
+          dawkaSkad,
+          // Z44 (d): dopisków („lek odstawiono”) Karta nie odczyta i wstrzyma „kontynuować” i „odstawić”.
+          el('span', { id: 'vdoDoseHint', class: 'vdo-hint', text: 'Przerwę w leczeniu wpisz jako „0 mg” albo „odstawiono”.' })
         ])
       ]),
       el('div', { class: 'vdo-field' }, [

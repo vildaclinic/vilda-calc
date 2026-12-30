@@ -562,6 +562,9 @@
     var zDnia = ost && ost.mgTekst ? ost.mgTekst + (ost.dateISO && ost.dateISO !== punkty[punkty.length - 1].dateISO ? ' z ' + dataPl(ost.dateISO) : '') : '';
     var ostatnia = zDnia ? ' (ostatnia: ' + zDnia + ')' : '';
     var dalej = function (rada) { return zakonczony ? '' : '. ' + rada; };
+    /* Z42: niższa dawka u leczonego od dzieciństwa — zdanie z danych Karty (ChPL dopuszcza ocenę na maksymalnej dawce
+       tolerowanej). Kryteria dorosłych tego nie dopuszczają. Kropkę dostawia osadzOdDawki. */
+    var nizsza = grupa.maksDawkaTolerowana && ost && ost.mg > 0 ? String(grupa.zdanieBezDawki || '').replace(/\.$/, '') : '';
     /* Liczba większa niż w ChPL („30 mg”) to pomyłka w liczbie, a nie dopisek — jak w Karcie. */
     var K = w.ObesityResponseCriteria, spoza = function (p) { return !!K.czytajDawke(grupa, p.dose).spozaChpl; };
     var nieOdczytano = function (p) {
@@ -572,12 +575,12 @@
       case 'zakonczony-przed-oknem':
         return 'leczenie zakończono przed terminem oceny (' + dataPl(okno.oknoOdISO) + ')';
       case 'dawka-nieosiagnieta':
-        return (okno.nieodczytana ? nieOdczytano(okno.nieodczytana) + '. Ostatnia dawka: ' + zDnia : 'we wpisach nie ma dawki ' + mg + ostatnia) + dalej('Ocena po ' + pd.tygodnie + ' tyg. stosowania dawki ' + mg);
+        return (okno.nieodczytana ? nieOdczytano(okno.nieodczytana) + '. Ostatnia dawka: ' + zDnia : 'we wpisach nie ma dawki ' + mg + ostatnia) + dalej(nizsza || 'Ocena po ' + pd.tygodnie + ' tyg. stosowania dawki ' + mg);
       case 'dawka-zmniejszona':
         /* „0 mg” to przerwa, a nie zmniejszenie dawki — jak w Karcie. */
         return (ost.mg === 0 ? 'leczenie przerwano (ostatnia dawka: ' + zDnia + ')'
           : 'dawkę ' + mg + ' zmniejszono' + (zakonczony ? ' przed zakończeniem leczenia' : '') + ostatnia)
-          + dalej(pd.tygodnie + ' tyg. liczy się od powrotu do dawki ' + mg);
+          + dalej((okno.nizszaDawka && nizsza) || pd.tygodnie + ' tyg. liczy się od powrotu do dawki ' + mg);
       case 'bez-dawek':
         return 'we wpisach' + (ost ? ' po „Włączeniu”' : '') + ' nie ma dawki' + dalej('Uzupełnij dawkę we wpisach leczenia');
       case 'dawka-nieaktualna':
@@ -590,6 +593,18 @@
             + (okno.dawka || okno.pelnyOkres.dawka).okresTekst + ' już minęło'
           : 'wiadomo, od kiedy liczyć ' + pd.tygodnie + ' tyg. dawki ' + mg) + dalej('Uzupełnij datę wpisu');
     }
+  }
+
+  /* Z42: skąd wzięto kryterium u dorosłego, którego leczenie włączono przed 18. urodzinami, albo dlaczego go nie ma. Lek
+     nierozpoznany — bez zdania. */
+  function uwagaKryterium(lek, substancja, mies, zWlaczenia) {
+    var K = w && w.ObesityResponseCriteria;
+    if (!K || typeof K.resolveDrug !== 'function' || !K.resolveDrug(lek || '', substancja || '')) return '';
+    var lat = Math.floor(mies / 12);
+    if (K.getCriterion(lek || '', substancja || '', mies / 12)) {
+      return 'Kryterium według wieku ' + (zWlaczenia ? 'przy Włączeniu' : 'w pierwszym wpisie cyklu') + ' (' + lat + ' l.).';
+    }
+    return (zWlaczenia ? 'Przy Włączeniu' : 'W pierwszym wpisie cyklu') + ' pacjent miał ' + lat + ' l., poza wskazaniem ChPL w otyłości — kryterium nie podano.';
   }
 
   /* `punktyCyklu` — surowe wpisy bieżącego cyklu od Włączenia (te same, które ocenia Karta); `zakonczony` — cykl ma
@@ -763,13 +778,16 @@
     };
 
     /* KRYTERIUM ChPL WEDŁUG WIEKU PRZY WŁĄCZENIU (P-OTYLOSC-WIEK-WLACZENIA, decyzja właściciela 2026-12-24): od Włączenia
-       liczy się zmiana. Tak samo dobiera je Karta (Ob_dzKryterium). Bez Włączenia albo bez wieku przy nim (brak, zero)
-       zostaje obecny wiek pacjenta. Dostępność ekranu zależy tylko od obecnego wieku (`dostepne`). */
+       liczy się zmiana. Tak samo dobiera je Karta (Ob_dzKryterium). Cykl bez Włączenia: wiek z pierwszego wpisu cyklu (Z43).
+       Bez wieku w tym wpisie (brak, zero) zostaje obecny wiek pacjenta. Dostępność ekranu zależy tylko od obecnego wieku (`dostepne`). */
     var wlaczenie = cyklB ? cyklB.wlaczenie
       : (Array.isArray(o.punktyLeczenia) ? o.punktyLeczenia : []).filter(function (p) { return p && p.type === 'start'; })[0];
-    var wiekMies = (wlaczenie && wiekWMiesiacach(wlaczenie)) || liczba(o.wiekMies);
+    var wpisWieku = wlaczenie || (cyklB && cyklB.punkty[0]), wiekWpisu = (wpisWieku && wiekWMiesiacach(wpisWieku)) || null;
+    var wiekMies = wiekWpisu || liczba(o.wiekMies);
     if (wiekMies == null && liczba(o.wiekLat) != null) wiekMies = liczba(o.wiekLat) * 12;
     var wiekLat = wiekMies != null ? wiekMies / 12 : null;
+    /* Leczenie włączone przed 18. urodzinami (Z42): kryterium nie jest „dorosłe”, więc zakładka mówi, z jakiego wieku wynika. */
+    var wlaczonyMlodo = wiekWpisu != null && wiekWpisu < 216;
 
     /* LEK SAM SIĘ ZNAJDUJE. Zestaw pasm i punkt decyzyjny ChPL zależą od leku, a lek jest
        zapisany w punktach leczenia — wołający nie powinien musieć go stamtąd wyłuskiwać
@@ -829,6 +847,7 @@
       kamienie: [],
       zdarzenia: [],
       punktDecyzyjny: punktDecyzyjny(lek, substancja, wiekLat, odWlaczenia, !!cyklB && cyklB.stan === 'zakonczony'),
+      uwagaKryterium: wlaczonyMlodo ? uwagaKryterium(lek, substancja, wiekWpisu, !!wlaczenie) : '',
       /* Bieżący cykl leczenia (rata 4) — `null`, gdy modułu cykli nie ma albo nie ma punktów
          leczenia. Widok mówi o cyklach dopiero wtedy, gdy jest ich więcej niż jeden. */
       cykl: cyklB ? {

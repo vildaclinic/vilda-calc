@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { bezPrzewijaniaWBok, karta, kartaOtylosci, otworz, paski, widokKarty, zapisz } from '../support/karta-leczenie.mjs';
-import { MYSIMBA_111, NIZSZA, OD_17_SAXENDA_3, OD_17_WEGOVY, PRZERWA, PRZERWA_MYSIMBA, PRZERWA_PO_PROGU, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE_24, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE_27, ocena, postepy, wykresDawki } from '../support/otylosc-ocena-od-dawki.mjs';
+import { BEZ_PLCI, MYSIMBA_111, NIEODCZYTANA, NIZSZA, OD_17_SAXENDA_3, OD_17_WEGOVY, PRZERWA, PRZERWA_MYSIMBA, PRZERWA_PO_PROGU, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE_24, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE_27, ocena, postepy, wykresDawki } from '../support/otylosc-ocena-od-dawki.mjs';
 
 // P-OCENA-OD-DAWKI (Z32) na telefonie 390 px (projekt mobile-chromium): te same oceny co na komputerze, a nowe pigułki
 // i dłuższe zdania mieszczą się bez przewijania w bok. Dane wyłącznie FIKCYJNE; sejf zakładany w teście.
@@ -55,7 +55,11 @@ for (const [nazwa, chwila, rekord, tytul, pigulka, zdanie] of [
   ['ODM-12, Mysimba: próg nieosiągnięty, „odstawiono” i „0 tabl.” — „ocenia lekarz” zamiast „odstawić”', '2026-09-14', PRZERWA_MYSIMBA,
     'Próg nieosiągnięty, leczenie przerwane — ocenia lekarz', '⚖️ przerwa — ocenia lekarz', 'Osiągnięto −3,0% (masa ciała) po 36 tyg. · próg ChPL: '],
   ['ODM-14 (P-OTYLOSC-SAXENDA-18): próg BMI nieosiągnięty, zmiany bmiSDS po 18. urodzinach nie policzono', '2026-07-20', OD_17_SAXENDA_3,
-    'Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz', '⚖️ ocenia lekarz', 'BMI: −3,0% po 24 tyg. stosowania dawki podtrzymującej.'],
+    'Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz', '⚖️ ocenia lekarz', 'BMI: −3,0% po 24 tyg. stosowania dawki podtrzymującej. Po 18. urodzinach aplikacja nie liczy bmiSDS.'],
+  ['ODM-15 (P-OTYLOSC-OCENIA-LEKARZ): „lek odstawiono” — „Nie odczytano dawki”', '2026-07-20', NIEODCZYTANA,
+    'Nie odczytano dawki — ocenia lekarz', '⚖️ ocenia lekarz', 'Osiągnięto −6,0% (masa ciała) po 24 tyg.'],
+  ['ODM-16 (P-OTYLOSC-OCENIA-LEKARZ): brak płci w kartotece', '2026-07-20', BEZ_PLCI,
+    'Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz', '⚖️ ocenia lekarz', 'BMI: −3,0% po 24 tyg. stosowania dawki podtrzymującej. W kartotece nie ma płci'],
 ]) {
   test.describe(nazwa, () => {
     test.use({ chwila: `${chwila}T12:00:00Z` });
@@ -69,9 +73,17 @@ for (const [nazwa, chwila, rekord, tytul, pigulka, zdanie] of [
       expect(o.opis).toContain(zdanie);
       expect(o.tytul + o.pigulka).not.toMatch(/odstawić|kontynuować/);
       await sprawdzUklad(page);
+      if (rekord === NIEODCZYTANA) {
+        await kartaOtylosci(page).getByRole('button', { name: 'Kontynuacja' }).click();
+        const podpowiedz = page.locator('#vdoDoseHint');
+        await podpowiedz.scrollIntoViewIfNeeded();
+        expect(await miesciSie(podpowiedz.locator('xpath=..')), 'pole dawki z podpowiedzią').toBe(true);
+        expect(await bezPrzewijaniaWBok(page), 'okno wpisu').toBe(true);
+        return;
+      }
       if (rekord === ZMNIEJSZENIE_24) expect(o.opis).toContain('poddać je ocenie. Dawka 1,7 mg we wpisach od 20.07.2026 (12 tyg.), BMI −4,0%. Jeśli to maksymalna dawka tolerowana,');
       if (rekord === PRZERWA_PO_PROGU) {
-        expect(o.opis).toContain('leczenie należy przerwać. Dawka 0 mg we wpisach od 22.06.2026.');
+        expect(o.opis).toContain('leczenie należy przerwać. Leczenie przerwane we wpisach od 22.06.2026.');
         expect(await wykresDawki(page)).toMatchObject({ dawki: ['0,6 mg', '3 mg', '3 mg', '0 mg', '0 mg'], zachodza: [], naEkranie: true });
         expect(await bezPrzewijaniaWBok(page), 'wykres').toBe(true);
       }

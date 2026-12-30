@@ -204,6 +204,10 @@ describe('Karta: niepewna wersja wpisu a ocena wg ChPL (Ob_dzk)', () => {
       expect(karta(2, { dose: '0 mg' }, { dose: zapis }, WPISY).wynik, zapis).toBeNull();
       expect(tytul(karta(2, { dose: zapis }, { dose: '1,7 mg', comment: 'kontrola' }, WPISY)), zapis).toBe('Ocena wstrzymana — dwie wersje wpisu z 10.08.2026');
     }
+    // P-OTYLOSC-OCENIA-LEKARZ: zapis, którego Karta nie odczyta, to trzeci tytuł („Nie odczytano dawki — ocenia lekarz”).
+    for (const druga of ['0 mg', '1,7 mg'])
+      expect(tytul(karta(2, { dose: 'lek odstawiono' }, { dose: druga, comment: 'kontrola' }, WPISY)), druga).toBe('Ocena wstrzymana — dwie wersje wpisu z 10.08.2026');
+    expect(karta(2, { dose: 'lek odstawiono' }, { dose: 'przerwa' }, WPISY).wynik, 'obie nieodczytane').toBeNull();
   });
 
   // Mysimba: „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz” albo „wg ChPL odstawić”, zależnie od wybranej wersji. U dorosłego
