@@ -477,7 +477,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     dodany gdzie indziej nie znika z nowej wizyty bez wiedzy lekarza: wersję wybiera on w oknie przed zapisem.
     Format zapisu i poprzednie wizyty bez zmian.
 
-47. **„Wyloguj się” pyta o niezapisane zmiany (23.12.2026).**
+50. **„Wyloguj się” pyta o niezapisane zmiany (23.12.2026).**
     Właściciel zdecydował, że wylogowanie wybrane przez lekarza pyta
     o niezapisane zmiany, a automatyczna blokada po bezczynności nie pyta.
     W razie wątpliwości lepiej ostrzec niż zgubić wpis. „Zapisz i wyloguj się”

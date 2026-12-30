@@ -58,13 +58,8 @@ async function przygotuj(page, { bezKanalu = false, poLimicie = false } = {}) {
 
 const gotowe = page => page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
   && !document.documentElement.classList.contains('vilda-auth-locked'));
-// Przejście zleca protokół DevTools, a nie page.evaluate. Po każdym page.evaluate rejestrator śladu (włączony w CI) robi
-// migawkę ramek, także tej, która właśnie znika. W CI przeglądarka podawała „JavaScriptExecution” (skrypt uruchomiony na
-// stronie odłożonej do pamięci) i wczytywała stronę od nowa, więc test nie sprawdzał powrotu z pamięci. Lokalnie tego
-// nie odtworzono; polecenie protokołu nie wywołuje migawki, więc usuwa jedyny skrypt, który test sam tam wysyłał.
 async function przejdz(page, adres) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Runtime.evaluate', { expression: `window.location.href = ${JSON.stringify(adres)}` });
+  await page.evaluate(cel => { window.location.href = cel; }, adres);
   await page.waitForURL(url => url.pathname === adres.replace(/[?#].*$/, ''));
   await gotowe(page);
   // Strona opuszczona zaraz po wczytaniu kończy rozruch już w pamięci i Chromium czasem ją usuwa. Pomiar w CI na
@@ -82,20 +77,14 @@ async function wyloguj(page, { szkic = false } = {}) {
   await pytanieOKonto(page);
 }
 const dokument = page => page.evaluate(() => window.__e2eDokument);
-// Powroty z pamięci albo, gdy ich nie było, powód podany przez przeglądarkę. Strona widzi często tylko „masked”,
-// a dokładną nazwę i adres ramki podaje protokół DevTools.
-const powroty = (page, powody) => page.evaluate(klucz => JSON.parse(sessionStorage.getItem(klucz)), PAMIEC)
-  .then(dziennik => dziennik || { brakPowrotuZPamieci: powody });
+// Powroty z pamięci albo, gdy ich nie było, powód podany przez przeglądarkę.
+const powroty = page => page.evaluate(klucz => JSON.parse(sessionStorage.getItem(klucz))
+  || performance.getEntriesByType('navigation')[0]?.notRestoredReasons, PAMIEC);
 // Powrót: strona wróciła z pamięci z otwartym sejfem (punkt wyjścia testu), a potem wczytała się od nowa.
 async function wstecz(page, strona, poprzedni) {
-  const powody = [], cdp = await page.context().newCDPSession(page);
-  const zbierz = wezel => wezel && [...wezel.explanations.map(({ type, reason, context }) => ({ adres: wezel.url, type, reason, context })),
-    ...wezel.children.flatMap(zbierz)];
-  cdp.on('Page.backForwardCacheNotUsed', event => powody.push(...(zbierz(event.notRestoredExplanationsTree) || event.notRestoredExplanations)));
-  await cdp.send('Page.enable');
   await page.goBack({ waitUntil: 'commit' });
   await page.waitForURL(url => url.pathname === strona, { waitUntil: 'commit' });
-  await expect.poll(() => powroty(page, powody).catch(() => null), { timeout: 20_000 }).toEqual([{ strona, dokument: poprzedni, otwarty: true }]);
+  await expect.poll(() => powroty(page).catch(() => null), { timeout: 20_000 }).toEqual([{ strona, dokument: poprzedni, otwarty: true }]);
   await expect.poll(() => dokument(page).catch(() => poprzedni), { timeout: 20_000 }).not.toBe(poprzedni);
 }
 async function ekranLogowania(page) {
