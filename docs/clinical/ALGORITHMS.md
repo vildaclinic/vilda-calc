@@ -16193,7 +16193,8 @@ wymiarów:
   rekord po wczytaniu danych” pyta i podaje obie wartości („wiek kostny
   9,5 l.”, „bez wieku kostnego”). „Przyjmij dane z bazy” bierze tylko to, co
   zmieniono gdzie indziej. Własna zmiana wzrostu albo masy zostaje;
-- lekarz zmienił go w formularzu: jego wartość wygrywa bez pytania (K3);
+- lekarz zmienił go w formularzu: jego wartość wygrywa bez pytania (K3). W PRO, gdy gdzie indziej
+  zapisano inną, okno od 30.12.2026 pyta (P-BRAMA-DWA-OKNA, „Wiek kostny w obu oknach”);
 - pytania nie ma, gdy wartości są równe po odczycie („9,5”, „9.50” i 9,5),
   a także gdy różnią się tylko sposobem zapisu braku (puste pole, `null`,
   wartość spoza zakresu od 0 do 20 lat);
@@ -20777,7 +20778,7 @@ a po przyjęciu danych z bazy zostawały dwa pomiary z jednego dnia.
 
 **Decyzja (właściciel, 2026-12-24).** Okno pyta, którą wartość zostawić, i pokazuje wynik po każdym przycisku.
 „Przyjmij dane z bazy” bierze tylko wartość zmienioną w drugim oknie, a pozostałe poprawki lekarza zostają. Wiek kostny
-poprawiony inaczej w obu oknach to osobna, następna zmiana.
+poprawiony inaczej w obu oknach działa tak samo (dodane 30.12.2026, opis w „Wiek kostny w obu oknach” niżej).
 
 **Tylko PRO (decyzja właściciela, 2026-12-28).** „Na koncie free nie będzie żadnej synchronizacji ani żadnej ochrony
 niczego.” Konto Free działa więc jak przed tą regułą: te same pytania bramy P14 i ten sam zapis (P-BRAMA-WIEK-DZIEN
@@ -20795,6 +20796,23 @@ zmienił. Okno pyta, gdy zagrożona jest co najmniej jedna wartość.
 - Komentarz, wiek kostny i kopia w „Szacowanym spożyciu energii” idą za pomiarem jak w P-BRAMA-WIEK-DZIEN.
 - „Edytuj” w Karcie wymaga dnia. Poprawka masy pomiaru bez dnia zmienia więc gdzie indziej masę i dopisuje dzień.
   „Przyjmij dane z bazy” bierze jedno i drugie, a „Zapisz to, co w formularzu” zostawia pomiar bez dnia.
+
+**Wiek kostny w obu oknach (30.12.2026).** Wczytany wiek kostny zmieniono tutaj, a gdzie indziej zapisano inny. Dotąd
+zostawała wartość z formularza, bez słowa. Teraz okno pyta, tak jak o wzrost i masę. Pyta także wtedy, gdy wartości
+wcześniej nie było i w każdym oknie wpisano inną, albo gdy w jednym z nich ją usunięto. Wzrost, masa i dzień poprawione
+tylko tutaj zostają po „Przyjmij dane z bazy”. Bez odpowiedzi lekarza zostaje wartość z formularza.
+Okno nie pyta, gdy:
+- w obu oknach jest ta sama wartość albo różni się tylko jej zapis („10,0” i 10);
+- najnowszy zapis to inna wizyta, w której tego wieku kostnego nie ma: sam brak nie dowodzi, że ktoś go usunął;
+- najnowszy zapis może być starszy od kopii w formularzu i zapisano go przed otwarciem formularza;
+- jeden identyfikator mają w zapisie dwa pomiary.
+
+Dawny pomiar bez wspólnego identyfikatora i dnia, który w bazie ma też inny wzrost lub masę, może być innym pomiarem. Działa
+wtedy dotychczasowa reguła, a wiek kostny z formularza zostaje przy pomiarze z formularza. Gdy do dawnego pomiaru bez dnia
+dopisano gdzie indziej dzień i inny wiek kostny, bez odpowiedzi lekarza zostaje jeden pomiar: z tym dniem i z wiekiem kostnym
+z formularza. Po „Zapisz to, co w formularzu” dnia nie ma, co okno pokazuje. Zapis z „Jednostek lab.” bez widocznego
+formularza jest odmówiony, jak przy masie.
+Ostatni znany wiek kostny pacjenta idzie za wybraną wartością.
 
 **Czy to na pewno jeden pomiar.** Wartości z dwóch okien są łączone tylko w pomiarze, który P-BRAMA-WIEK-DZIEN uznaje za
 ten sam. Poprawka w formularzu też może zmienić klucz wiersza, na przykład nadać dawnemu pomiarowi identyfikator.
@@ -20867,11 +20885,16 @@ z formularza.”
 | masa 45 kg, bez identyfikatora | masa 44 kg | pytanie, dwa pomiary: 45 i 44 kg | pytanie, jeden pomiar: 44 kg |
 | masa 44 kg | masa 44 kg | bez pytania, 44 kg | bez pytania, 44 kg |
 | ostatnia wizyta: 46,5 kg | ostatnia wizyta: 46,2 kg | bez pytania, 46,5 kg | pytanie, 46,2 kg |
+| wiek kostny 10,0 l. (wczytany 9,0) | wiek kostny 9,5 l. | bez pytania, 10,0 l. | pytanie, 9,5 l. |
+| wiek kostny 10,0 l. i masa 45 kg (wczytany 9,0) | wiek kostny 9,5 l. | bez pytania, 10,0 l. i 45 kg | pytanie, 9,5 l. i 45 kg |
 
 **Granice.**
 
-- Wiek kostny poprawiony inaczej w obu oknach: zostaje wartość z formularza bez pytania (P-WIEK-KOSTNY-ZAPIS). Gdy okno
-  pyta o inną wartość tego pomiaru, pokazuje oba wieki kostne i ten, który zostanie.
+- Wiek kostny wpisany w obu oknach dla samej otwartej wizyty (nie dla wcześniejszego pomiaru) nie jest tu porównywany.
+- Wiek kostny pomiaru ostatniej wizyty zmieniony tutaj w punkcie leczenia GH, a gdzie indziej w tej wizycie: zostaje wartość
+  z punktu bez pytania (P-WIEK-KOSTNY-ZAPIS, pkt 2). Tak samo dawna wartość bez czasu oznaczenia usunięta gdzie indziej.
+- Gdy gdzie indziej usunięto wiek kostny wiersza, a jego punkt leczenia GH nadal go ma, okno pisze „bez wieku kostnego”.
+  Po „Przyjmij dane z bazy” aplikacja liczy wtedy z wartości punktu.
 - O pomiarze usuniętym w drugim oknie rozstrzyga P-SLAD-USUNIECIA (2026-12-29): okno pyta, gdy usunięcie zostawiło ślad.
 - Pomiar usunięty w formularzu znika bez pytania, choćby gdzie indziej go poprawiono. Wyjątek: dawny pomiar bez
   identyfikatora, któremu poprawka nadała identyfikator albo inny wiek, okno nazywa dopisanym i po przyjęciu wraca.

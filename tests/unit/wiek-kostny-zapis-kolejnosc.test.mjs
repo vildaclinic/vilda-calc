@@ -131,10 +131,11 @@ describe('wynik dopisany w poprzedniej wizycie, gdy jej wymiary sa juz rozne', (
 describe('dawny wiersz bez uid zmieniony po obu stronach (kazde urzadzenie nadaje mu inny uid)', () => {
   const start = p => { delete wiersz(p, 126).uid; };
   const naA = p => { Object.assign(wiersz(p, 126), {boneAgeYears: 9.5, uid: 'm-A'}); };
-  it('lekarz na B wpisal 10: jeden wiersz z 10, bez pytania', async () => {
+  // PRO pyta od P-BRAMA-DWA-OKNA (C3, decyzja wlasciciela 2026-12-24); dotad zostawalo 10 bez pytania.
+  it('lekarz na B wpisal 10: jedno pytanie i jeden wiersz z przyjetym 9,5', async () => {
     const r = await dwieStrony({start, naA, naB: f => { Object.assign(wiersz(f, 126), {boneAgeYears: 10, uid: 'm-B'}); }});
-    expect(r.pytania).toEqual([]);
-    expect(r.w(126)).toEqual([[126, 131.5, 26.5, 10]]);
+    expect(r.pytania).toEqual([[['zmieniony', 126, 131.5, 9.5]]]);
+    expect(r.w(126)).toEqual([[126, 131.5, 26.5, 9.5]]);
   });
   it('lekarz na B poprawil mase: jedno pytanie, jeden wiersz z obiema zmianami', async () => {
     const r = await dwieStrony({start, naA, naB: f => { Object.assign(wiersz(f, 126), {weight: 26.9, uid: 'm-B'}); }});
