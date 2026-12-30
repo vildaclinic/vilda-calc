@@ -87,3 +87,42 @@ test('dawny pomiar dopisany, poprawiony i usunięty od razu przelicza strategię
   await wzrastanie(pomiar('123'));
   await plan(page, 'Stabilizacja masy', '1 900');
 });
+
+test('okno zaleceń otwarte przed końcem przeliczenia: stare ostrzeżenie znika, a nowe się pojawia bez zamykania okna', async ({ page }) => {
+  await createFictionalVault(page);
+  await openAnonymousForm(page);
+  for (const [id, value] of Object.entries({ age: '8', ageMonths: '0', height: '130', weight: '48' })) await page.locator('#' + id).fill(value);
+  await page.locator('#sex').selectOption('F');
+  await page.locator('#weight').blur();
+  const okno = page.getByRole('dialog', { name: 'Zalecenia dietetyczne', exact: true });
+  const ostrzezenie = okno.getByText(/Ubytek masy ok\. 3,9/).filter({ visible: true });
+  const pomiar = async masa => {
+    await page.locator('[data-growth-open="data"]').first().click();
+    const dane = page.getByRole('dialog', { name: 'Zaawansowane obliczenia wzrostowe', exact: true });
+    if (!await dane.locator('[data-growth-row]').count()) await dane.locator('[data-growth-add]').click();
+    for (const [i, v] of ['7', '0', '128', masa].entries()) await dane.locator(`[data-growth-history-field="${i}"]`).fill(v);
+    await przycisk(dane, 'Zastosuj dane').click();
+    await expect(dane).toBeHidden();
+  };
+  await pomiar('42');
+  await plan(page, 'Stabilizacja masy', '1 900');
+  // Wolny komputer: przeliczenie planu po zmianie dawnego pomiaru czeka, aż okno zaleceń będzie otwarte.
+  for (const [masa, bylo, jest] of [['95', 0, 1], ['42', 1, 0]]) {
+    await page.evaluate(() => {
+      const przelicz = window.debouncedUpdate;
+      window.czeka = 0;
+      window.debouncedUpdate = () => { window.czeka += 1; };
+      window.dokoncz = () => { window.debouncedUpdate = przelicz; przelicz(); };
+    });
+    await pomiar(masa);
+    await expect.poll(() => page.evaluate(() => window.czeka)).toBeGreaterThan(0);
+    await przycisk(page, 'Otwórz plan żywieniowy').click();
+    await expect(okno).toBeVisible();
+    await expect(ostrzezenie).toHaveCount(bylo);
+    await page.evaluate(() => window.dokoncz());
+    await expect(ostrzezenie).toHaveCount(jest);
+    await expect(okno).toBeVisible();
+    await przycisk(okno, 'Zamknij zalecenia dietetyczne').click();
+    await expect(okno).toBeHidden();
+  }
+});

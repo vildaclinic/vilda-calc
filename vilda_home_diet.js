@@ -303,7 +303,9 @@
   }
   function renderFollowup(impact) {
     var host = byId('vhomeDietPlanSummary'), road = dirty() ? null : nativeRoad();
+    // P-STRATEGIA-DOMYSLNA: the plan may finish recalculating after this window opened; its text decides whether to redraw.
     var key = road ? 'road:' + Boolean(impact) : dirty() ? 'pending' : 'no-road';
+    if (!dirty()) key = JSON.stringify([key, nativeNotices(road).map(node => node.textContent), road?.textContent, byId('planResults')?.textContent]);
     if (draft.followupKey === key) return;
     draft.followupKey = key;
     var plan = byId('planResults');

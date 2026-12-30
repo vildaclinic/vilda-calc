@@ -2649,6 +2649,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_diet.js?v=10',
   '/vilda_home_diet.js?v=11',
   '/vilda_home_diet.js?v=12',
+  '/vilda_home_diet.js?v=13',
   '/vilda_home_diet_bmi.css?v=1',
   '/vilda_home_diet.css?v=1',
   '/vilda_home_diet.css?v=2',
@@ -9571,8 +9572,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-5ab8905730e7.json",
-  "sha256": "5ab8905730e775512a6f79773a1fc2176ade650152589e119b4554e2a5ff32e6",
+  "url": "/runtime/visit-ui-precache/precache-2fac06a574c4.json",
+  "sha256": "2fac06a574c4696b0f170ccc8b140b70a5ccee157e5371685071f5739f80c2e2",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9679,8 +9680,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "17149156e6dc761d03702aafc88fda669a7cac2c8fce40a3381c4febbd8deb72"
     },
     {
-      "url": "/vilda_home_diet.js?v=12",
-      "sha256": "c0cdc5e81a16207e5506d1c6f6f142f7c94ced7cdf53985b74f8bd769255c756"
+      "url": "/vilda_home_diet.js?v=13",
+      "sha256": "f2058ca02bdf1aa252330783a8e364217258119ce1b7ea9383490c3932ab096c"
     },
     {
       "url": "/vilda_home_diet_bmi.css?v=1",

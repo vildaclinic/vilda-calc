@@ -44220,6 +44220,10 @@ wiek, wzrost i masa dawnych pomiarów), plan przelicza się od razu. Dotyczy to 
 i historii, która stała się niepełna. Z mas dawnych pomiarów plan bierze ostrzeżenia o ubytku masy. Strategii wybranej przez lekarza to nie
 zmienia. Ten sam wynik nie zamawia następnego przeliczenia.
 
+Okno „Zalecenia dietetyczne” otwarte przed końcem przeliczenia (wolny komputer) pokazuje potem aktualne ostrzeżenia i wynik bez
+zamykania. Wcześniej zostawało z ostrzeżeniami z chwili otwarcia (`renderFollowup`, `vilda_home_diet.js`). Niezastosowanych założeń
+to nie dotyczy: wtedy okno, jak dotąd, nie pokazuje wyniku planu.
+
 **Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (aktualność wyniku), nie nowa reguła. Limit kcal/d i nazwa strategii
 zgadzają się z obecnymi danymi bez odświeżania strony. Nowe źródło medyczne: nie dotyczy.
 
@@ -44232,7 +44236,7 @@ zgadzają się z obecnymi danymi bez odświeżania strony. Nowe źródło medycz
 | W pomiarze 128/42 zmieniona sama masa na 95 kg | brak ostrzeżenia do F5 | „Ubytek masy ok. 3,9 kg/mies.”, strategia bez zmian |
 | Ta masa poprawiona z powrotem na 42 kg | nieaktualne ostrzeżenie do F5 | ostrzeżenie znika |
 
-**Strażnicy.** `tests/unit/strategia-domyslna-po-pomiarze.test.mjs` (15) i `tests/e2e/strategia-domyslna-po-pomiarze.spec.mjs` (1).
+**Strażnicy.** `tests/unit/strategia-domyslna-po-pomiarze.test.mjs` (15) i `tests/e2e/strategia-domyslna-po-pomiarze.spec.mjs` (2).
 
 **Granice.** Konto Free: tempo z „Obliczeń wzrostowych” nie wpływa na plan ani przed F5, ani po nim, bo plan czyta tylko wyniki
 zaawansowane. Tak samo było przed zmianą.
