@@ -3,6 +3,7 @@ import {
   TAB_TEST_OPTIONS, expectNoPatientAfterSignIn, expectShellSignIn, expectTabEnded, openShellWithPatient, shellDocument,
   signIn, tabLocks, waitForTabLock, watchTabLocks,
 } from '../support/bezczynnosc-karta.mjs';
+import { signOutDiscarding } from '../support/wylogowanie.mjs';
 
 // P-BEZCZYNNOSC-KARTA: jedna karta przeglądarki = jeden licznik bezczynności i jeden koniec sesji.
 // Prawdziwa powłoka app.html, prawdziwy sejf, moduł konta i ramki; wyłącznie fikcyjne konto i fikcyjna
@@ -113,7 +114,8 @@ test('R2: „Wyloguj się” w powłoce czyści stan roboczy karty przed ekranem
   const { patientId } = await openShellWithPatient(page);
   await watchTabLocks(page, { patientId }); // sam dziennik blokad, bez skracania limitu
   const shell = await shellDocument(page);
-  await page.locator('button.chrome-menu-logout:visible').first().click();
+  // W „Jednostkach lab.” jest niezapisany wynik pacjentki, więc „Wyloguj się” pyta (P-WYLOGUJ-PYTANIE).
+  await signOutDiscarding(page);
   await waitForTabLock(page, 20_000);
   const first = (await tabLocks(page))[0];
   // W chwili pierwszej blokady: wszystkie dokumenty karty zablokowane, stan roboczy pacjentki pusty.

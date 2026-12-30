@@ -2655,6 +2655,12 @@
     closeEditor();
   }
 
+  /* P-WYLOGUJ-PYTANIE: edytor stoi w dokumencie także po zamknięciu, więc sam pamięta wartości z otwarcia. */
+  function editorValues(ed) {
+    var own = ed.querySelector('.pubc-scope-own');
+    return JSON.stringify([ed.querySelector('textarea').value.trim(), !!(own && own.checked), ed.querySelector('.pubc-fs').value]);
+  }
+
   function openEditor(point, displayPos) {
     if (!ui) return;
     var ed = ui.editor;
@@ -2681,6 +2687,7 @@
     ed.style.left = left + 'px';
     ed.style.top = top + 'px';
     ed.style.display = 'block';
+    ed._opened = editorValues(ed);
     try { ed.querySelector('textarea').focus(); } catch (e) { /* ignore */ }
   }
 
@@ -3301,6 +3308,8 @@
        Pozwala rozdzieli\u0107 tre\u015b\u0107 mi\u0119dzy siatki (wsp\u00f3lna / tylko ta siatka) oraz
        ukry\u0107 adnotacj\u0119 na aktywnej siatce, zostawiaj\u0105c j\u0105 na drugiej. */
     var editor = el('div', 'position:absolute;z-index:30;background:#fff;border:1.5px solid ' + COLORS.primary + ';border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,0.25);padding:0.55rem;width:264px;box-sizing:border-box;display:none;');
+    editor.className = 'pubc-edytor';
+    editor.vildaUnsaved = function () { return editor.style.display !== 'none' && editorValues(editor) !== editor._opened; };
     var ta = document.createElement('textarea');
     ta.maxLength = 120;
     ta.setAttribute('aria-label', 'Tre\u015b\u0107 komentarza');
