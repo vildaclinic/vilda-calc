@@ -1,0 +1,146 @@
+import { expect, test } from '../support/test-czas.mjs';
+import {
+  createFictionalVault, fictionalPatient, FICTIONAL_VAULT_PASSWORD, readyForPatient,
+} from '../support/centile-live-fixture.mjs';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { openPatientOverview, openVisitAnalysis, runCardAction } from '../support/gabinet-visit-navigation.mjs';
+import { fillMeasurement } from '../support/visit-identity-fixture.mjs';
+
+// P-STRATEGIA-F5-WIZYTA (docs/clinical/ALGORITHMS.md). Dane wyłącznie fikcyjne.
+test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 20_000, chwila: '2026-12-17T13:00:00Z' });
+test.setTimeout(240_000);
+
+const przycisk = (gdzie, name) => gdzie.getByRole('button', { name, exact: true });
+const CHLOPIEC = { height: '168', weight: '76' };
+const zapisz = async page => przycisk(await visibleChromeMenu(page), 'Zapisz zmiany');
+const stanZapisu = page => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state);
+const wizyta = (page, id) => page.evaluate(patientId => {
+  const { mode, visitId, busy } = window.VildaHomeEncounter.state(patientId);
+  return { mode, visitId, busy };
+}, id);
+const analiza = page => page.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true }).click();
+/** Karta diety na „Analizie”: nazwa strategii i limit kcal na dobę. */
+async function plan(page, strategia, kcal) {
+  const karta = page.locator('#vhomeDietCard');
+  await expect(karta).toContainText(strategia);
+  await expect(karta).toContainText(new RegExp(`≤\\s${kcal.replace(' ', '\\s')}\\skcal`));
+}
+/** Strategia w formularzu, także gdy nie ma karty diety. */
+const pole = page => page.evaluate(() => document.getElementById('reduceToggle').checked ? 'reduction'
+  : document.getElementById('stabilizationToggle').checked ? 'stabilization' : null);
+async function wybierz(page, strategia) {
+  await przycisk(page, 'Otwórz plan żywieniowy').click();
+  const okno = page.getByRole('dialog', { name: 'Zalecenia dietetyczne', exact: true });
+  await okno.locator('[data-home-diet-field="strategy"]').selectOption(strategia);
+  const zastosuj = okno.getByRole('button', { name: /^(Zastosuj założenia|Zastosuj dane)$/ });
+  await zastosuj.click();
+  await expect(zastosuj).toBeDisabled();
+  await przycisk(okno, 'Zamknij zalecenia dietetyczne').click();
+  await expect(okno).toBeHidden();
+}
+async function odswiez(page, id) {
+  await page.reload({ waitUntil: 'load' });
+  await readyForPatient(page);
+  if (!id) return;
+  await expect.poll(async () => (await wizyta(page, id)).busy, { timeout: 30_000 }).toBe(false);
+  await analiza(page);
+}
+async function nowaWizyta(page, id) {
+  await openPatientOverview(page, id);
+  await openVisitAnalysis(page, 'new');
+  await fillMeasurement(page, CHLOPIEC);
+  await plan(page, 'Stabilizacja masy', '2 450');
+}
+
+test('nowa wizyta zapisanego pacjenta: „Redukcja masy” wraca po F5 przed zapisem i po nim, a po zakończeniu wizyty już nie', async ({ page }) => {
+  const { ids } = await createFictionalVault(page, undefined, { a: fictionalPatient(), b: fictionalPatient({ firstName: 'Bartosz' }) });
+  await nowaWizyta(page, ids.a);
+  await wybierz(page, 'reduction');
+  const { visitId } = await wizyta(page, ids.a);
+  for (const _ of [1, 2]) {
+    await plan(page, 'Redukcja masy', '2 350');
+    await odswiez(page, ids.a);
+    expect(await wizyta(page, ids.a)).toMatchObject({ mode: 'new', visitId });
+  }
+  await plan(page, 'Redukcja masy', '2 350');
+
+  await (await zapisz(page)).click();
+  await expect.poll(() => stanZapisu(page), { timeout: 60_000 }).toBe('saved');
+  await odswiez(page, ids.a);
+  await plan(page, 'Redukcja masy', '2 350');
+  // Strategii nie ma w zapisie wizyty, więc jej powrót nie jest niezapisaną zmianą.
+  expect(await stanZapisu(page)).toBe('saved');
+
+  await runCardAction(page, 'finish');
+  await expect.poll(async () => (await wizyta(page, ids.a)).mode, { timeout: 60_000 }).toBe('browse');
+  await odswiez(page);
+  await expect.poll(() => pole(page)).toBe('stabilization');
+  expect((await wizyta(page, ids.a)).mode).toBe('browse');
+
+  // Następna wizyta tej samej osoby i wizyta innej osoby zaczynają od domyślnej, także po F5.
+  await nowaWizyta(page, ids.a);
+  await odswiez(page, ids.a);
+  await plan(page, 'Stabilizacja masy', '2 450');
+  await wybierz(page, 'reduction');
+  await nowaWizyta(page, ids.b);
+  await odswiez(page, ids.b);
+  await plan(page, 'Stabilizacja masy', '2 450');
+});
+
+test('otwarta zapisana wizyta: „Stabilizacja masy” wraca po F5, a stan zapisu zostaje „Zapisano”', async ({ page }) => {
+  const dane = fictionalPatient({ firstName: 'Anna', sex: 'F', age: 8, height: 130, weight: 48 });
+  Object.assign(dane.advanced, { motherHeight: 160, fatherHeight: 172 });
+  Object.assign(dane.advanced.data, { motherHeight: 160, fatherHeight: 172,
+    measurements: [{ ageMonths: 84, ageYears: 7, height: 123, weight: 42, uid: 'm-fikc-84', dateISO: '2025-06-17' }] });
+  const { ids } = await createFictionalVault(page, undefined, { a: dane, b: fictionalPatient() });
+  await openPatientOverview(page, ids.a);
+  await openVisitAnalysis(page, 'restore');
+  await plan(page, 'Redukcja masy', '1 650');
+  await wybierz(page, 'stabilization');
+  await plan(page, 'Stabilizacja masy', '1 900');
+  const przed = await stanZapisu(page);
+  await odswiez(page, ids.a);
+  await plan(page, 'Stabilizacja masy', '1 900');
+  expect(await stanZapisu(page)).toBe(przed);
+  expect(przed).toBe('saved');
+
+  // Ponowne otwarcie zapisu zaczyna od domyślnej.
+  await openPatientOverview(page, ids.a);
+  await openVisitAnalysis(page, 'restore');
+  await plan(page, 'Redukcja masy', '1 650');
+  await odswiez(page, ids.a);
+  await plan(page, 'Redukcja masy', '1 650');
+});
+
+test('wizyta zmieniona w drugim oknie: po F5 formularz tylko do odczytu nie dostaje wybranej strategii', async ({ page, context }) => {
+  const { ids } = await createFictionalVault(page, undefined, { a: fictionalPatient(), b: fictionalPatient({ firstName: 'Bartosz' }) });
+  await openPatientOverview(page, ids.a);
+  await openVisitAnalysis(page, 'restore');
+  await fillMeasurement(page, CHLOPIEC);
+  await plan(page, 'Stabilizacja masy', '2 500');
+  await wybierz(page, 'reduction');
+  await expect.poll(() => page.evaluate(() => window.VildaPersistence.readMainSession()?.user?.weight)).toBe(76);
+
+  await page.clock.setSystemTime(new Date(await page.evaluate(() => Date.now()) + 60_000));
+  const okno = await context.newPage();
+  await okno.goto('/index.html', { waitUntil: 'load' });
+  await okno.getByText('Fikcyjny sejf testu panelu siatek', { exact: true }).click();
+  await okno.locator('#vilda-auth-ui-root input[type=password]').fill(FICTIONAL_VAULT_PASSWORD);
+  await okno.locator('#vilda-auth-ui-root input[type=password]').press('Enter');
+  await expect(okno.locator('#vilda-auth-ui-root .vilda-auth-overlay')).toHaveCount(0, { timeout: 60_000 });
+  await readyForPatient(okno);
+  await okno.waitForFunction(() => window.VildaGrowthMode?.pro());
+  await openPatientOverview(okno, ids.a);
+  await openVisitAnalysis(okno, 'restore');
+  await fillMeasurement(okno, { height: '158', weight: '46.5' });
+  await (await zapisz(okno)).click();
+  await expect.poll(() => stanZapisu(okno), { timeout: 60_000 }).toBe('saved');
+  await okno.close();
+  await page.bringToFront();
+
+  await odswiez(page, ids.a);
+  await expect(page.locator('#weight')).toHaveValue('76');
+  expect((await wizyta(page, ids.a)).mode).toBe('browse');
+  await expect.poll(() => pole(page)).toBe('stabilization');
+  expect(await page.evaluate(() => window.__vildaDietStrategyTouched === true)).toBe(false);
+});

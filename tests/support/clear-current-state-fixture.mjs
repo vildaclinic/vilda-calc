@@ -416,6 +416,9 @@ export async function proveStaleDebounceWindow(page, requiredOwner, statusMode =
     const rows = window.__clearDebounceProbe.snapshot();
     return [owner, 'status400'].every(source => rows.some(row => row.owner === source && row.held && !row.cancelled));
   }, requiredOwner);
+  // P-OKNA-ZNACZNIK: „Zastosuj” in a Start window rereads the form without waiting
+  // for the held debounces, so here the visible status must already be current.
+  if (statusMode === 'applied') await page.waitForFunction(() => window.VildaSaveStatusIndicator.getState() === 'new_patient');
   const evidence = await page.evaluate(() => ({ timers: window.__clearDebounceProbe.snapshot(),
     cachedState: window.VildaSaveStatusIndicator.getState(),
     user: window.VildaPersistence.readMainSession()?.user || null,
@@ -426,7 +429,8 @@ export async function proveStaleDebounceWindow(page, requiredOwner, statusMode =
   }));
   if (statusMode === 'stale') expect(evidence.cachedState).toBe('hidden');
   else {
-    expect(statusMode).toBe('current-shell');
+    expect(['applied', 'current-shell']).toContain(statusMode);
+    if (statusMode === 'applied') expect(evidence.cachedState).toBe('new_patient');
     // The shell may truthfully reconcile its active owner while another pane
     // finishes loading, independently of these held input/status debounces.
     // Keep the shell Cancel/Discard scenario and prove the live decision and
