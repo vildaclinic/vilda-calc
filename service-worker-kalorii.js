@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.969';
+const SW_VERSION = '1.1.970';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -858,6 +858,7 @@ const CORE_SHELL_URLS = [
   '/inline_ustawienia_07.js?v=10',
   '/inline_ustawienia_07.js?v=11',
   '/inline_ustawienia_07.js?v=12',
+  '/inline_ustawienia_07.js?v=13',
 
   '/sidebar.css',
   '/vilda_chrome.css',
@@ -3172,6 +3173,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=509',
   '/vilda_chrome.js?v=510',
   '/vilda_chrome.js?v=511',
+  '/vilda_chrome.js?v=512',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -3358,6 +3360,7 @@ const CORE_SHELL_URLS = [
   '/vilda_terminarz.js?v=206',
   '/vilda_terminarz.js?v=207',
   '/vilda_terminarz.js?v=208',
+  '/vilda_terminarz.js?v=209',
   '/vilda_chrome.css?v=11',
   '/vilda_chrome.css?v=12',
   '/vilda_chrome.css?v=15',
@@ -3574,6 +3577,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_therapy_resource_audit.js?v=43',
   '/vilda_gh_therapy_resource_audit.js?v=44',
   '/vilda_gh_therapy_resource_audit.js?v=45',
+  '/vilda_gh_therapy_resource_audit.js?v=46',
   '/vilda_app_helpers.js',
   '/vilda_app_helpers.js?v=2',
   '/vilda_app_helpers.js?v=3',
@@ -3862,6 +3866,7 @@ const CORE_SHELL_URLS = [
   '/vilda_save_status_indicator.js?v=73',
   '/vilda_save_status_indicator.js?v=74',
   '/vilda_save_status_indicator.js?v=75',
+  '/vilda_save_status_indicator.js?v=76',
   '/vilda_unsaved_guard.js?v=1',
   '/vilda_unsaved_guard.js?v=2',
   '/vilda_unsaved_guard.js?v=3',
@@ -3892,6 +3897,7 @@ const CORE_SHELL_URLS = [
   '/vilda_unsaved_guard.js?v=28',
   '/vilda_unsaved_guard.js?v=29',
   '/vilda_unsaved_guard.js?v=30',
+  '/vilda_unsaved_guard.js?v=31',
   '/vilda_clear_recovery.js?v=1',
   '/vilda_clear_recovery.js?v=2',
   '/vilda_diet_recommendations.js',
@@ -4102,6 +4108,7 @@ const CORE_SHELL_URLS = [
   '/ios26-ui.js?v=53',
   '/ios26-ui.js?v=54',
   '/ios26-ui.js?v=55',
+  '/ios26-ui.js?v=56',
   '/tutorial.js?v=6',
   '/tutorial.js?v=7',
   '/tutorial.js?v=8',
@@ -4974,6 +4981,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=415',
   '/vilda_session_bridge.js?v=416',
   '/vilda_session_bridge.js?v=417',
+  '/vilda_session_bridge.js?v=418',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -5653,6 +5661,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=133',
   '/vilda_shell.js?v=134',
   '/vilda_shell.js?v=135',
+  '/vilda_shell.js?v=136',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
@@ -7245,6 +7254,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_sync_integration.js?v=66',
   '/vilda_sync_integration.js?v=67',
   '/vilda_sync_integration.js?v=68',
+  '/vilda_sync_integration.js?v=69',
   '/vilda_nowe_urzadzenie.js?v=1',
   '/vilda_nowe_urzadzenie.js?v=2',
   '/vilda_nowe_urzadzenie.js?v=3',

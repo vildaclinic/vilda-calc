@@ -16,7 +16,7 @@ function environment({ publish = true } = {}) {
   const save = vi.fn(() => { session = clone(form); return true; });
   const win = {
     setTimeout, clearTimeout, setInterval, clearInterval,
-    console: { debug() {} }, addEventListener() {},
+    console: { debug() {} }, addEventListener(type, listener) { (events['window:' + type] ||= []).push(listener); },
     document: {
       readyState: 'complete',
       addEventListener(type, listener) { (events[type] ||= []).push(listener); },
@@ -67,6 +67,7 @@ function environment({ publish = true } = {}) {
     restorePatient(id) { storage.set('vildaCurrentPatientId', id); emit('vilda:persist-restored'); },
     changeSequence() { sequence += 1; },
     lock() { unlocked = false; },
+    leave() { for (const listener of events['window:pagehide']) listener({ type: 'pagehide' }); },
     stalePanel() { stale = true; },
   };
 }
@@ -90,6 +91,17 @@ describe('P-KREATOR-ZAPIS-PAUZA — świadoma edycja po opublikowaniu bazy', () 
     expect(env.indicator.getReferenceFingerprint()).toBe(reference);
     expect(env.indicator._computeCanonicalFingerprint()).not.toBe(reference);
     expect(env.indicator.getState()).toBe('dirty');
+  });
+
+  it('odświeżenie strony tuż po wpisie kończy porównanie od razu, także w trakcie pauzy; bez zmiany pozostaje saved', () => {
+    const zaraz = environment(), dirty = env => JSON.parse(env.win.sessionStorage.getItem('vilda-save-ref-v1')).dirty;
+    zaraz.edit(63); zaraz.leave();
+    expect([dirty(zaraz), zaraz.session().user.weight, zaraz.indicator.getState()]).toEqual([true, 63, 'dirty']);
+    const pauza = environment(); pauza.pause(900); pauza.edit(63); pauza.leave(); expect(dirty(pauza)).toBe(true);
+    const bezZmian = environment(); bezZmian.leave(); expect([dirty(bezZmian), bezZmian.save.mock.calls.length]).toEqual([false, 0]);
+    const taSama = environment(); taSama.edit(62); taSama.leave(); expect(dirty(taSama)).toBe(false);
+    const innyPacjent = environment(); innyPacjent.edit(63); innyPacjent.changePatient(); innyPacjent.leave(); expect(innyPacjent.save).not.toHaveBeenCalled();
+    const blokada = environment(); blokada.edit(63); blokada.lock(); blokada.leave(); expect(blokada.save).not.toHaveBeenCalled();
   });
 
   it('ponowne wpisanie tej samej masy pozostaje saved', () => {
