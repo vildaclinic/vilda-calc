@@ -3,7 +3,7 @@ import { signIn } from '../support/bezczynnosc-karta.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 // P-KARTY-PRZEKAZYWANIE: lustro pól formularza (custom-fixes.js) przekazuje wartości między ramkami i kartami
-// kanałem BroadcastChannel. Bez kanału działa zdarzenie storage. Wyłącznie fikcyjne konto i pacjenci.
+// kanałem BroadcastChannel. Wyłącznie fikcyjne konto i pacjenci.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 const KEYS = ['vilda-form-mirror-ping-v1', 'vilda-form-bulk-ping-v1'];
 const LOG = 'e2ePrzekazywanie';
@@ -73,48 +73,43 @@ const type = (page, id, value) => page.evaluate(({ id, value }) => {
   field.dispatchEvent(new Event('input', { bubbles: true }));
 }, { id, value });
 
-for (const channel of [true, false]) {
-  test(`dwie karty tej samej pracy przekazują pola ${channel ? 'kanałem' : 'zdarzeniem storage, gdy kanału nie ma'}`, async ({ context }) => {
-    test.setTimeout(90_000);
-    const open = async tabId => {
-      const page = await context.newPage();
-      await page.addInitScript(({ tabId, channel }) => {
-        if (window.sessionStorage.getItem('vildaTabIdV1') === null) window.sessionStorage.setItem('vildaTabIdV1', tabId);
-        localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-        if (!channel) delete window.BroadcastChannel;
-        window.__e2eLustro = [];
-        document.addEventListener('input', event => {
-          if (window.__vildaLustroWpis) window.__e2eLustro.push(`${event.target.id}=${event.target.value}`);
-        }, true);
-      }, { tabId, channel });
-      await watchKeys(page);
-      await page.goto('/index.html', { waitUntil: 'load' });
-      await page.waitForFunction(() => typeof window.collectUserData === 'function' && Boolean(window.VildaPersistence)
-        && !window.__vildaPersistRestoring);
-      await page.waitForTimeout(1500);
-      return page;
-    };
-    const first = await open('fikcyjna-karta-1'), second = await open('fikcyjna-karta-1'), other = await open('fikcyjna-karta-2');
-    const weight = page => page.locator('#weight').inputValue();
-    await type(first, 'weight', '31');
-    await expect.poll(() => weight(second)).toBe('31');
-    await type(second, 'height', '135');
-    await expect.poll(() => first.locator('#height').inputValue()).toBe('135');
-    // Kolejność: szybkie wpisy kończą się ostatnią wartością.
-    await first.evaluate(() => {
-      const field = document.getElementById('weight');
-      for (const value of ['3', '32', '32.5']) { field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); }
-    });
-    await expect.poll(() => weight(second)).toBe('32.5');
-    await type(first, 'weight', '');
-    await expect.poll(() => weight(second)).toBe('');
-    expect(await second.evaluate(() => window.__e2eLustro)).toEqual(['weight=31', 'weight=3', 'weight=32', 'weight=32.5', 'weight=']);
-    expect(await other.evaluate(() => window.__e2eLustro), 'inna karta przeglądarki ma własną pracę').toEqual([]);
-    const logs = [...await keyLog(first), ...await keyLog(second)];
-    if (channel) expect(logs).toEqual([]);
-    else expect(logs.filter(entry => !entry.startsWith('zapis '))).toEqual([]);
+test('dwie karty tej samej pracy przekazują pola kanałem', async ({ context }) => {
+  test.setTimeout(90_000);
+  const open = async tabId => {
+    const page = await context.newPage();
+    await page.addInitScript(({ tabId }) => {
+      if (window.sessionStorage.getItem('vildaTabIdV1') === null) window.sessionStorage.setItem('vildaTabIdV1', tabId);
+      localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
+      window.__e2eLustro = [];
+      document.addEventListener('input', event => {
+        if (window.__vildaLustroWpis) window.__e2eLustro.push(`${event.target.id}=${event.target.value}`);
+      }, true);
+    }, { tabId });
+    await watchKeys(page);
+    await page.goto('/index.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof window.collectUserData === 'function' && Boolean(window.VildaPersistence)
+      && !window.__vildaPersistRestoring);
+    await page.waitForTimeout(1500);
+    return page;
+  };
+  const first = await open('fikcyjna-karta-1'), second = await open('fikcyjna-karta-1'), other = await open('fikcyjna-karta-2');
+  const weight = page => page.locator('#weight').inputValue();
+  await type(first, 'weight', '31');
+  await expect.poll(() => weight(second)).toBe('31');
+  await type(second, 'height', '135');
+  await expect.poll(() => first.locator('#height').inputValue()).toBe('135');
+  // Kolejność: szybkie wpisy kończą się ostatnią wartością.
+  await first.evaluate(() => {
+    const field = document.getElementById('weight');
+    for (const value of ['3', '32', '32.5']) { field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); }
   });
-}
+  await expect.poll(() => weight(second)).toBe('32.5');
+  await type(first, 'weight', '');
+  await expect.poll(() => weight(second)).toBe('');
+  expect(await second.evaluate(() => window.__e2eLustro)).toEqual(['weight=31', 'weight=3', 'weight=32', 'weight=32.5', 'weight=']);
+  expect(await other.evaluate(() => window.__e2eLustro), 'inna karta przeglądarki ma własną pracę').toEqual([]);
+  expect([...await keyLog(first), ...await keyLog(second)]).toEqual([]);
+});
 
 for (const pro of [true, false]) {
   test(`powłoka ${pro ? 'PRO' : 'Free'}: pole wpisane w Starcie trafia do otwartego DocPro kanałem`, async ({ page }) => {

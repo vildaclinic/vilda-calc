@@ -7723,12 +7723,12 @@ Test granicy: `centile-live-render-adapter.spec.mjs`; pole migawki: `centile-liv
 
 ## Porządkowanie przekazywania pól między kartami (P-KARTY-PRZEKAZYWANIE, `custom-fixes.js`, `vilda_persistence_adapter.js`, 2026-12-30)
 
-Lustro pól formularza wysyłało tę samą wiadomość dwiema drogami. Teraz używa jednej: kanału `BroadcastChannel`, a zdarzenia
-`storage` tylko wtedy, gdy kanału nie ma albo odmówi wysyłki. Treść wiadomości, chwile wysyłki, sprawdzanie osoby i uprawnień oraz odbiór bez zmian.
+Lustro pól formularza wysyłało tę samą wiadomość dwiema drogami. Teraz używa jednej: kanału `BroadcastChannel`.
+Mają go wszystkie przeglądarki, w których działa kartoteka (`Object.hasOwn`, Safari od 15.4). Treść wiadomości, chwile wysyłki, sprawdzanie osoby i uprawnień oraz odbiór bez zmian.
 Klucze przekazywania nie są stanem aplikacji, więc każda strona zaczyna bez nich, a `VildaPersistence.clearUserState` obejmuje także je.
 
 ```js
-// custom-fixes.js, l(klucz, wiadomość): if(i)try{i.postMessage(wiadomość);return}catch{}  dalej zdarzenie storage
+// custom-fixes.js, l(wiadomość): try{i&&i.postMessage(wiadomość)}catch{}
 //    (i — kanał "vilda-form-mirror"); oba wywołania l() nie wołają już osobno postMessage.
 // vilda_persistence_adapter.js: nowa funkcja clearFieldRelay() — wywołanie przy starcie adaptera i na początku Xe (clearUserState).
 ```

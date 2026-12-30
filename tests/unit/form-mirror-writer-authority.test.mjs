@@ -217,8 +217,8 @@ describe('P-KARTA-LUSTRO-RAZ: one presentation per delayed replay', () => {
   });
 });
 
-// P-KARTY-PRZEKAZYWANIE: one message travels one way. With BroadcastChannel nothing goes through
-// localStorage; without it the storage event carries the packet.
+// P-KARTY-PRZEKAZYWANIE: one message travels one way, the BroadcastChannel. Nothing goes through
+// localStorage, also when the channel is missing or refuses a message.
 describe('P-KARTY-PRZEKAZYWANIE: transport of mirrored fields', () => {
   const KEYS = ['vilda-form-bulk-ping-v1', 'vilda-form-mirror-ping-v1'];
   function recorded() {
@@ -236,37 +236,26 @@ describe('P-KARTY-PRZEKAZYWANIE: transport of mirrored fields', () => {
     expect(left()).toEqual([]);
   });
 
-  it('a channel that refuses a message hands that message, and only that one, to the storage event', () => {
+  it('a channel that refuses a message does not stop the editing or the next message', () => {
     const { local, writes, left } = recorded(), h = harness({ local });
     h.docpro.win.fictionalChannelRefuses = true;
     h.docpro.input('weight', '47'); h.docpro.queue();
     vi.advanceTimersByTime(180);
     expect(h.docpro.sent).toEqual([]);
-    expect(writes.map(entry => entry.key)).toEqual(['vilda-form-mirror-ping-v1', 'vilda-form-bulk-ping-v1']);
-    expect(left()).toEqual([]);
-    h.start.receive(JSON.parse(writes[0].value), 'storage');
-    expect(h.start.fields.weight.value).toBe('47');
+    expect(h.docpro.fields.weight.value).toBe('47');
     h.docpro.win.fictionalChannelRefuses = false;
     h.docpro.input('weight', '48');
     expect(h.docpro.sent).toMatchObject([{ key: 'weight', value: '48' }]);
-    expect(writes).toHaveLength(2);
+    expect(writes).toEqual([]);
+    expect(left()).toEqual([]);
   });
 
-  it('without the channel sends the same packets by storage event', () => {
+  it('without the channel the form works and nothing is written', () => {
     const { local, writes, left } = recorded(), h = harness({ local, channel: false });
-    h.docpro.input('weight', '47');
+    h.docpro.input('weight', '47'); h.docpro.queue();
+    vi.advanceTimersByTime(3500);
+    expect(h.docpro.fields.weight.value).toBe('47');
+    expect(writes).toEqual([]);
     expect(left()).toEqual([]);
-    expect(writes.map(entry => entry.key)).toEqual(['vilda-form-mirror-ping-v1']);
-    h.start.receive(JSON.parse(writes[0].value), 'storage');
-    expect(h.start.fields.weight.value).toBe('47');
-    h.docpro.queue();
-    for (const [step, count] of [[180, 1], [820, 2], [1600, 3]]) {
-      vi.advanceTimersByTime(step);
-      expect(writes.filter(entry => entry.key === 'vilda-form-bulk-ping-v1')).toHaveLength(count);
-      expect(left()).toEqual([]);
-    }
-    h.start.fields.height.value = '1';
-    h.start.receive(JSON.parse(writes.at(-1).value), 'storage');
-    expect(h.start.fields.height.value).toBe('158');
   });
 });
