@@ -23595,6 +23595,8 @@ widoku nie używa historii masy, więc przy BMI od 25 pokazuje teraz tę samą k
   i zalecenia masę z formularza (jak w P-SPOZYCIE-MIESIAC). Przy BMI po dwóch stronach 25 karta i plan mogą się więc
   różnić. Przykład: M 40 l. 2 mies., 175 cm, PAL 1,4, w tabeli 85 kg (40;0), 80 kg (otwarta wizyta) i 76 kg (40;3).
   Karta ostrzega (76 kg, BMI 24,8), plan nie (80 kg, BMI 26,1; utrzymanie 2410, dotąd 2049 z ostrzeżeniem).
+  [Zmienione 2026-12-30, P-SPOZYCIE-OKRES: miesiąc po otwartej wizycie nie wchodzi do oceny, więc w tym przykładzie
+  karta też ocenia 80 kg i nie ostrzega. Różnica zostaje tylko przy późniejszym pomiarze z tego samego miesiąca.]
 
 **Przykłady `wejście → wynik`** (osoby fikcyjne, prawdziwe moduły, kcal/d; „utrzymanie” to zapotrzebowanie w planie):
 
@@ -23680,6 +23682,9 @@ nie ma, zmienia się tam tylko zapotrzebowanie.
 | chł. 6 l. 0 mies., 116 cm, PAL 1,4, 21,5 → 21,0 kg w miesiąc | 1063, pomarańczowe, utrzymanie 1185 | bez zmian |
 | dz. 12 l. 10 mies., 153 cm, PAL 1,6, 42 → 36 kg w 4 mies. | 1280, czerwone, utrzymanie 1623 | bez zmian |
 | chł. 3 l. 7 mies., 96,5 cm, PAL 1,4, trzy ważenia w tym miesiącu: 13,2 kg (10.06, ta wizyta), 14,5 kg (20.06) i 13,6 kg bez dnia | czerwone, utrzymanie 970 | czerwone (6,2%, od 14,5 do 13,6 kg), utrzymanie 1142 |
+
+[2026-12-30, P-SPOZYCIE-OKRES: okres jednego miesiąca nie daje już kcal/d, a 14,5 → 14,0 → 13,6 kg daje 1046 zamiast
+1054 kcal/d (okres 2 miesięcy, wynik orientacyjny). Komunikaty i utrzymanie w planie są takie same.]
 
 **Rachunek ręczny do pierwszego przykładu.** Zapotrzebowanie przy 14,5 kg to 1167,3, a przy 14,0 kg 1158,8 kcal/d,
 średnia 1163,0. Ubytek: 0,5 kg × 7700 / 30,4375 dnia = 126,5 kcal/d. Jest: 1163,0 − 126,5 = 1037. Dotąd:
@@ -27351,6 +27356,9 @@ tabela „Szacowanego spożycia energii” ma wszystkie pomiary, a „Wzrastanie
 
 W przykładzie 9 plan diety nadal ocenia masę z formularza (38 kg).
 
+[2026-12-30, P-SPOZYCIE-OKRES: przykłady 4, 5, 7, 8, 10, 13, 19 i 20 mają nowe wyniki. Tabela jest w tamtym wpisie.
+Wybór pomiaru z miesiąca jest bez zmian. Liczby w tym wpisie, także w „Ograniczeniach”, opisują stan z 2026-12-22.]
+
 **Rachunek ręczny do przykładu 4.** Zapotrzebowanie dziewczynki w wieku 10–18 lat to
 (9,40 × masa + 249 × wzrost w metrach + 462) × PAL × 1,01. Mnożnik 1,01 to dodatek na wzrastanie.
 
@@ -27398,6 +27406,117 @@ wzorcem.
 `tests/unit/save-status-navigation.test.mjs` sprawdza, że inna liczba kcal/d nie jest „Niezapisaną zmianą”.
 `tests/e2e/gabinet-dwie-wizyty-w-miesiacu.spec.mjs` powtarza przykłady 2, 3, 4 i 7 w Gabinecie, z zapisem
 i ponownym otwarciem wizyty.
+
+## „Szacowane spożycie energii”: wybór okresu i ostrzeżenia z każdej pary pomiarów (P-SPOZYCIE-OKRES, 2026-12-30)
+
+**Status.** Decyzja właściciela z 2026-12-30: reguły i teksty tego wpisu. Granice 2, 3 i 24 miesięcy **nie mają źródła
+medycznego**. To reguła porządkowa aplikacji przyjęta decyzją właściciela, tak jak P-SPOZYCIE-MIESIAC. Lista pomiarów,
+jej edycja i format zapisu są takie jak dotąd.
+
+**Usterka.** Liczba kcal/d brała ostatni okres między pomiarami, nawet gdy trwał miesiąc. Wahanie 0,5 kg zmienia wtedy
+wynik o 126 kcal/d. Wynik zależał więc od odstępu wizyt.
+Ostrzeżenie porównywało jedną parę wybraną z listy, więc nowy pomiar mógł zasłonić spadek z innego okresu. Miesiące po
+otwartej wizycie wchodziły do oceny tej wizyty.
+
+**Zmiana kliniczna: TAK.** Zmienia się wybór okresu i par pomiarów. Wzory, progi, 7700 kcal/kg, 30,4375 dnia, 0,85
+i jednostki są bez zmian.
+
+**Reguły**
+
+| Nr | Reguła |
+|---|---|
+| L5 | Miesiące po otwartej wizycie nie wchodzą do żadnej oceny. Zostają w tabeli i w zapisie. |
+| K1 | kcal/d liczy się z okresów co najmniej 3-miesięcznych i pomiarów do 24 miesięcy przed wizytą, włącznie. |
+| K2 | Gdy takiego okresu nie ma, liczy się okres 2 miesięcy z opisem „wynik orientacyjny”. |
+| K3 | Krótszy okres nie daje kcal/d. Zostaje utrzymanie masy. |
+| K4 | Przed pierwszymi urodzinami długość okresu jest dowolna, jak dotąd. |
+| O1 | Te same progi masy sprawdza się dla całej listy i dla każdej pary „wcześniejszy pomiar i dziś”. |
+| O2 | Powody „Spożycie < 60% TEE” i „Spożycie < BMR” liczy się od pokazanej liczby kcal/d. Bez liczby ich nie ma. |
+| O3 | Tempo w planie, blokada celu własnego i „ponad 8 kg w roku” biorą wszystkie pomiary do dnia wizyty. |
+| O4 | Gdy P-SPOZYCIE-MIESIAC wskazuje późniejszy pomiar z miesiąca wizyty, karta tworzy pary od niego, a plan nie. |
+
+Przy O1 nie ma granicy 24 miesięcy. Przy O4 plan tworzy pary od masy z formularza.
+
+Jeden rodzaj powodu pojawia się raz, z najcięższej pary. Przy równej wadze zostaje porównanie z całej listy. Dziecko od
+1. do 6. urodzin z nadmiarem masy ma sprawdzane także pary; u pozostałych małych dzieci spadek i tak liczy się od
+najwyższej wcześniejszej masy (P-RYZYKO-MALE-DZIECI).
+
+**Gdzie działa.** Karta, okno „Szacowane spożycie energii” w Gabinecie, ocena ryzyka, plan diety, zalecenia i „Droga
+do normy”. Okres wybiera `rowsForIntakePeriods` w `vilda_estimated_intake.js`, pary sprawdza `detectAnRisk`
+w `vilda_anorexia_risk.js`.
+
+**Teksty.** Wynik za okres („W okresie A → B”) i „Dziś: utrzymanie masy ciała” są osobno: pierwszy jest średnią
+z okresu, drugi dotyczy dzisiejszej masy. Utrzymanie jest pokazane przed korektą −15%, a pod nim liczba po korekcie, gdy
+korekta działa. Baner podaje porównaną parę pomiarów („Porównano: …”). Zdania z P-BANER-BEZ-KOREKTY
+i P-BANER-RZECZYWISTY-SPADEK są bez zmian. Przy każdym pomiarze jest napisane, do czego służy w obliczeniu.
+
+**Przykłady.** Osoby są fikcyjne, wyniki pochodzą z modułów aplikacji. „Plan” to utrzymanie przyjęte w planie diety.
+PAL 1,6, a w X2 i X2d 1,4.
+
+| Osoba i pomiary | kcal/d przed → po | Powody przed → po | Plan przed → po |
+|---|---|---|---|
+| X1: dz. 14;0, 162 cm, 52 (13;0, 160 cm), 52 (13;10), 47,5 kg | 1262 → **1733** | 3 → 2 | 1802 bez zmian |
+| X1c: K 40;0, 165 cm, 62 (39;0), 62 (39;10), dziś 57 kg | 1140 → **1667** | 3 → 1 | 1745 bez zmian |
+| X1d: dz. 16;0, 165 cm, 54 (15;0, 164 cm), 54,5 (15;10), 48 kg | 1039 → **1729** | 4 → 2 | 1819 bez zmian |
+| X2: M 45;0, 178 cm, 110 → 104 kg w 2 miesiące | 2105 → 2105, orientacyjny | brak | 2816 bez zmian |
+| X2d: ten sam, 110 → 107 kg w miesiąc | 2129 → **brak** | brak | 2864 bez zmian |
+| X2c: niemowlę 9 mies., 8,3 (7 mies.), 8,9 kg | 722 → 722 | brak | 674 bez zmian |
+| X9: dz. 15;0, 43 kg (12;6, 155 cm), 43 kg (162 cm) | 1732 → **brak** (30 miesięcy) | 3 → 3 | 1744 bez zmian |
+
+**Zmienione przykłady z P-SPOZYCIE-MIESIAC** (numery i osoby z tamtego wpisu)
+
+| Nr | Przed (kcal/d, powody) | Po |
+|---|---|---|
+| 4 | 1536, 2 | **1407, 3** |
+| 5 | 2185, 2 | **1513, 2** |
+| 7 | 1920, brak | **1972, brak** |
+| 8 | 1536, 2 (karta oceniała 37,5 kg z następnego miesiąca) | **1380, 3**, ocena 38 kg, jak nr 2 |
+| 9 | 2081, karta bez ostrzeżenia, plan 2 powody | karta bez zmian; plan 3 powody, utrzymanie 1666 bez zmian |
+| 10 | 1445, 3 | **1513, 3** |
+| 13 i 19 | 2007, brak | **1947, brak** |
+| 15 | 1655, 2 | **brak liczby, 2**; alarm tempa bez zmian |
+| 20 | 1999, brak | **1500, 1 nowy powód**; plan 2050 → **1742** |
+
+Nr 1–3, 6, 11, 12, 14 i 16–18 mają te same wyniki. Nr 20 to 60 kg pół roku temu i 51,5 kg dziś, czyli 2,4% na miesiąc
+przy BMI 18,9.
+
+**Rachunek ręczny do przykładu 4.** Okres 13;0 (46 kg) → 13;7 (37,5 kg), 158 cm, PAL 1,6.
+
+- Zapotrzebowanie: 46 kg 2081,1, 37,5 kg 1952,0, średnia 2016,5 kcal/d. Z korektą × 0,85: 1714,1 kcal/d.
+- Zmiana masy: −8,5 kg × 7700 / (7 × 30,4375) dnia = −307,2 kcal/d.
+- Spożycie: 1714,1 − 307,2 = 1407 kcal/d.
+
+**Źródło.** Granice 2, 3 i 24 miesięcy: decyzja właściciela, bez źródła medycznego. Wzory i progi mają źródła
+z P-SPOZYCIE-MIESIAC, P-SPOZYCIE-REE i P-RYZYKO-MALE-DZIECI.
+
+**Populacja.** Dzieci, młodzież i dorośli z co najmniej jednym wcześniejszym pomiarem masy.
+
+**Jednostki.** Wiek w pełnych miesiącach, masa w kg, wzrost w cm, energia w kcal/d, tempo w %/tydz. i %/mies.
+
+**Kontrola losowa.** 11 812 fikcyjnych osób, ta sama lista przed i po, w tym 2658 z ostrzeżeniem. Żaden powód z masy nie
+zniknął. U 629 osób zniknął tylko powód z kcal/d, a u jednej z nich razem z całym ostrzeżeniem: M 44 l., PAL 1,2,
+67 → 64,2 kg w 2 miesiące, jedyny powód „Spożycie < BMR”. U 200 osób doszło ostrzeżenie. Tempo,
+alarm, „8 kg w roku” i zapis były takie same u wszystkich. Losowanie nie mówi, jak częste są te sytuacje.
+
+**Ograniczenia.**
+
+- Pojedyncze ważenie sprzed miesiąca nadal może dać ostrzeżenie z samego wahania masy. Progi się nie zmieniły.
+- Średnia z długiego okresu nie pokazuje niedawnego spadku. Karta pisze o tym pod wynikiem, gdy powód pochodzi
+  z krótszego okresu.
+- Każda para z dawnym, wyższym pomiarem jest oceniana tymi samymi progami tempa, także sprzed kilku lat.
+- Gdy kolejność dwóch mas z jednego miesiąca jest nieznana, ostrzeżenie sprawdza się dla obu. Tak jest też w podglądzie
+  okna „Szacowane spożycie energii” z dopisanym pomiarem: 46 i 44 kg (13;6), dziś 43,5 kg (13;7) daje tam 1662 kcal/d
+  i 2 powody, a po „Zastosuj dane” kolejność jest znana i wynik to 1972 kcal/d bez ostrzeżenia.
+- Karta widzi tylko pomiary ze swojej listy. Pomiar zapisany wyłącznie we „Wzrastaniu” nie wchodzi do obliczenia.
+- Wizyta zapisana wcześniej pokazuje po otwarciu nową liczbę kcal/d. Nie jest to „Niezapisana zmiana”.
+- Gdy `vilda_estimated_intake.js` się nie wczyta, zapasowe obliczenia w `app.js` liczą jak dawniej.
+
+**Wpływ kliniczny.** Zmienia się kcal/d i lista powodów. Nowe ostrzeżenie może obniżyć zapotrzebowanie w planie o 15%.
+Wynik wymaga oceny lekarza, jak dotąd.
+
+**Testy.** `tests/unit/spozycie-zasady-liczenia.test.mjs`: granice 2, 3 i 24 miesięcy, pierwsze urodziny, przykłady X,
+nr 8, 9 i 20, pary przy powodach, teksty i losowa kontrola powodów z masy.
+`tests/unit/spozycie-dwa-pomiary-w-miesiacu.test.mjs`: przykłady 1–20 z nowymi wynikami.
 
 ## Ostrzeżenie o rozbieżnych danych urodzeniowych w karcie SGA, Karcie Pacjenta i epikryzie (P-URODZENIOWE-ROZBIEZNOSC, SW 1.1.127, `vilda_urodzeniowe_rozbieznosc.js` 1, 2026-09-30)
 

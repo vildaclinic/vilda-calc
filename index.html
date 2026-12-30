@@ -201,7 +201,7 @@
 <link href="inter-font.css?v=1" rel="stylesheet" integrity="sha384-fjXVFI3skLQcJfgfmUEJCwXCJzYNB14UCR/HH8do4SxVVRX2T3kSWHdWtzXDZI80">
 <!-- Zmieniamy nazwę pliku stylów na style_PWZ.css -->
 <link href="ios26-v2.css?v=27" rel="stylesheet">
-<link href="style.css?v=103" rel="stylesheet">
+<link href="style.css?v=104" rel="stylesheet">
 <link href="sidebar.css" rel="stylesheet">
 <link href="vilda_chrome.css?v=77" rel="stylesheet">
 <link href="vilda_auth_ui.css?v=120" rel="stylesheet">
@@ -497,7 +497,7 @@
 <script defer src="vilda_epicrisis.js?v=30"></script>
 <script defer src="vilda_epicrisis_ui.js?v=39"></script>
 <script defer src="vilda_publication_creator.js?v=30"></script>
-<script defer src="vilda_estimated_intake.js?v=6"></script>
+<script defer src="vilda_estimated_intake.js?v=7"></script>
 <script src="vilda_update_prep.js?v=102" defer></script>
 
 <script defer src="inline_index_01.js?v=1"></script>
@@ -1442,7 +1442,7 @@
           Δ masa – różnica masy (kg) między końcem i początkiem okresu;
           Oczekiwany przyrost – przyrost masy oszacowany na podstawie medianowych (50 c) przyrostów dla wieku oraz rzeczywistego wzrostu dziecka;
           Δ vs norma – różnica między rzeczywistym a oczekiwanym przyrostem;
-          Nadmiar/deficyt (kcal/d) – dzienny nadmiar lub deficyt energii względem zapotrzebowania.
+          Bilans energii (kcal/d) – dzienny nadmiar lub deficyt energii względem zapotrzebowania.
         </div>
       </section>
       <!-- ======== /Szacowane spożycie energii ======== -->
@@ -1902,7 +1902,7 @@
 <!-- Load Down syndrome growth tables before app.js; these define DS datasets as global variables -->
 <script src="ds_lms.js?v=4" defer></script>
 <script defer src="vilda_down_syndrome.js?v=6"></script>
-<script defer src="vilda_anorexia_risk.js?v=9"></script>
+<script defer src="vilda_anorexia_risk.js?v=10"></script>
 <!-- Palczewska centile data (weight, height, BMI) for 0–18 years. Loaded before app.js so it attaches centileData to window. -->
 <script src="centile_data.js" defer></script>
 <!-- Wspólny interpolator PCHIP krzywych centylowych Palczewskiej (monotoniczny spline Hermite'a).
@@ -1933,12 +1933,12 @@
 <script defer src="vilda_ree_rownania_data.js?v=3"></script>
 <script defer src="vilda_diet_plan_ui.js?v=50"></script>
 <script defer src="vilda_bmi_journey.js?v=29"></script>
-<script defer src="vilda_estimated_intake_ui.js?v=3"></script>
+<script defer src="vilda_estimated_intake_ui.js?v=4"></script>
 <script defer src="vilda_estimated_intake_runtime.js?v=2"></script>
-<script defer src="vilda_estimated_intake_input_model.js?v=2"></script>
+<script defer src="vilda_estimated_intake_input_model.js?v=3"></script>
 <script defer src="vilda_estimated_intake_dom_mount.js?v=1"></script>
 <script defer src="vilda_terms_gate.js?v=2"></script>
-<script src="app.js?v=262" defer></script>
+<script src="app.js?v=263" defer></script>
 <!-- PERF-P2e2 cykl 5 (2026-06-07): zalecenia dietetyczne (197 KB) + raport
      pacjenta (190 KB) ładowane LENIWIE i SEKWENCYJNIE (dieta -> raport), bo
      reguła deps "diet-recommendations-before-patient-report" mówi, że raport

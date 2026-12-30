@@ -139,7 +139,8 @@ test('prawidłowe BMI: pomiar wizyty zapisuje się w historii spożycia przy zam
   await emptyVisit(app, [63]);
   await fill(app, 62);
   await expect(app.frame.locator('#intakeCard')).toBeHidden();
-  expect(await complete(app)).toEqual({ rows: [[505, 63], [506, 62]], kcal: 1872 });
+  // P-SPOZYCIE-OKRES (2026-12-30): okres jednego miesiąca nie daje kcal/d.
+  expect(await complete(app)).toEqual({ rows: [[505, 63], [506, 62]], kcal: null });
   await isSaved(app, 'saved');
   expect((await visits(app)).find(row => row.visitId === original[0].visitId)).toEqual(original[0]);
 });
@@ -179,11 +180,12 @@ test('dwie wizyty w jednym miesiącu: następna liczy się z późniejszej, tak�
   await openVisitAnalysis(app.frame, 'new');
   await emptyVisit(app, [60, 64, 62, 63]);
   await fill(app, 61.8);
-  await expect.poll(result, { timeout: 20_000 }).toEqual([2066, 0]);
+  // P-SPOZYCIE-OKRES (2026-12-30): okres 42;0 → 42;2, bo miesiąc jest za krótki, a 40;0 ma ponad 24 miesiące.
+  await expect.poll(result, { timeout: 20_000 }).toEqual([1852, 0]);
   await reload(app);
   await isSaved(app, 'dirty');
-  await expect.poll(result, { timeout: 20_000 }).toEqual([2066, 0]);
-  expect((await complete(app)).kcal).toBe(2066);
+  await expect.poll(result, { timeout: 20_000 }).toEqual([1852, 0]);
+  expect((await complete(app)).kcal).toBe(1852);
   await isSaved(app, 'saved');
 });
 
@@ -202,16 +204,17 @@ test('pomiar dopisany po odświeżeniu strony liczy się tak samo po kolejnym od
   await openVisitAnalysis(app.frame, 'new');
   await emptyVisit(app, [62, 61, 60]);
   await fill(app, 57.3);
-  await expect.poll(result, { timeout: 20_000 }).toEqual([1080, 3]);
+  // P-SPOZYCIE-OKRES (2026-12-30): okres 42;0 → 42;7, więc bez powodów z samej liczby kcal/d.
+  await expect.poll(result, { timeout: 20_000 }).toEqual([1635, 1]);
   await reload(app);
-  await expect.poll(result, { timeout: 20_000 }).toEqual([1080, 3]);
+  await expect.poll(result, { timeout: 20_000 }).toEqual([1635, 1]);
   await addMeasurement(app, [42, 6, 165, 57.5]);
-  await expect.poll(result, { timeout: 20_000 }).toEqual([2007, 0]);
+  await expect.poll(result, { timeout: 20_000 }).toEqual([1947, 0]);
   await reload(app);
   await isSaved(app, 'dirty');
-  await expect.poll(result, { timeout: 20_000 }).toEqual([2007, 0]);
+  await expect.poll(result, { timeout: 20_000 }).toEqual([1947, 0]);
   const { visitId } = await encounter(app);
-  expect(await complete(app)).toEqual({ rows: [[480, 62], [504, 61], [510, 60], [510, 57.5], [511, 57.3]], kcal: 2007 });
+  expect(await complete(app)).toEqual({ rows: [[480, 62], [504, 61], [510, 60], [510, 57.5], [511, 57.3]], kcal: 1947 });
   expect((await visits(app)).find(item => item.visitId === visitId).payload.advanced.data.measurements.map(item => item.weight)).toEqual([61, 60, 57.5]);
   await isSaved(app, 'saved');
 });
@@ -244,7 +247,8 @@ test('dawna różnica kopii jedynego pomiaru z dzieciństwa nie wstrzymuje zapis
   await openVisitAnalysis(app.frame, 'new');
   await fill(app, 63);
   const { visitId } = await encounter(app);
-  expect(await complete(app)).toEqual({ rows: [[120, 33], [230, 63]], kcal: 2089 });
+  // P-SPOZYCIE-OKRES (2026-12-30): pomiar sprzed ponad 24 miesięcy nie daje kcal/d.
+  expect(await complete(app)).toEqual({ rows: [[120, 33], [230, 63]], kcal: null });
   const { advanced, intake } = (await visits(app)).find(row => row.visitId === visitId).payload;
   // „Wzrastanie” zapisu ma też pomiar poprzedniej wizyty (19 lat, 64 kg).
   expect([intake.history[0].height, advanced.data.measurements.map(row => [row.ageMonths, row.height, row.weight])])
