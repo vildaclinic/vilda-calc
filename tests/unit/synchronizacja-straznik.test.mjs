@@ -1,9 +1,6 @@
 import { fictionalSnapshotHead, fictionalSnapshotResponse, fictionalSnapshotCommit } from '../support/fictional-snapshot.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // P-SYNC-STRAZNIK (decyzja właściciela 2026-10-05: „zaczynaj od punktu 1, zwykły PR do audyt”) — luki
@@ -20,7 +17,6 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // Prawdziwe vilda_sync.js i vilda_sync_integration.js; serwer synchronizacji i sejf to atrapy (serwera nie ma
 // w repozytorium). Szyfrowanie bloba prawdziwe (AES-GCM, ten sam format co G()/ut()). Dane wyłącznie FIKCYJNE.
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SLOT = 'a'.repeat(64);
 const KLUCZ_STANU = `vilda-sync-state-v1:${SLOT}`;
 const KLUCZ_KURSORA = `vilda-sync-cursor-v3:0:${SLOT}`;
@@ -480,9 +476,4 @@ describe('Wysyłka, która się poddała, wraca po pierwszym udanym pobraniu', (
     await vi.advanceTimersByTimeAsync(60000);
     expect(syncPush).not.toHaveBeenCalled();
   });
-});
-
-describe('strażniki źródła', () => {
-  const SYNC = readFileSync(path.join(repoRoot, 'vilda_sync.js'), 'utf8');
-
 });

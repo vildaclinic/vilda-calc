@@ -15,15 +15,9 @@ import { describe, expect, it } from 'vitest';
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const zrodlo = (plik) => readFileSync(path.join(korzen, plik), 'utf8');
 const ui = zrodlo('vilda_auth_ui.js');
-const sejf = zrodlo('vilda_vault.js');
 const bramka = zrodlo('custom-fixes.js');
 
-describe('G14b — edytor rozmawia z sejfem numerem wersji', () => {
-
-});
-
 describe('G21 — niezapisany tekst notatki nie ginie bez pytania', () => {
-
   it('pyta na wszystkich trzech ścieżkach zamknięcia i przy przeładowaniu', () => {
     expect(ui, 'pytanie ma jedno brzmienie').toContain('i.confirm("Odrzuci\\u0107 niezapisan\\u0105 notatk\\u0119?")');
     expect(ui, '„Anuluj"').toContain('text:"Anuluj",onclick:function(){/* P-NOTATKI-3 (G21, D12) */if(!Qzap())return;');
@@ -57,7 +51,6 @@ describe('G21 — niezapisany tekst notatki nie ginie bez pytania', () => {
 });
 
 describe('G18 — arkusz mówi, dla kogo piszemy, a zapis zostawia ślad', () => {
-
   it('nie zgaduje: pseudopacjent, błąd odczytu i zamknięty arkusz zostawiają stary tekst', () => {
     expect(ui).toContain('Gp1.indexOf("__vilda")!==0');
     expect(ui).toContain('Gp5==="(b\\u0142\\u0105d odczytu)"');

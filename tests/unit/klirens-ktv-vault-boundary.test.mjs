@@ -23,15 +23,4 @@ describe('reviewed signed URR compatibility preserves native integrity proof', (
     expect(restoreKtvVaultBaseline(checked)).toBe(checked);
     expect(digest(reduceClinicalWorkspaceVault(checked))).toBe((manifest.nativeIntegrationBaseVaultSHA256 || manifest.baseVaultSHA256));
   });
-  for (const [label, original, replacement] of [
-    ['unit', 'const signedUrr = test === "URR — wskaźnik redukcji mocznika" && unit === "%"', 'const signedUrr = test === "URR — wskaźnik redukcji mocznika" && unit === "mg/L"'],
-    ['test name', 'const signedUrr = test === "URR — wskaźnik redukcji mocznika"', 'const signedUrr = test === "Other test"'],
-    ['canonical identity', 'testKey === "urrwskaznikredukcjimocznika"', 'testKey === "different"'],
-    ['signed exception condition', 't.valueNum >= 0 || signedSerumGap || signedUrr', 't.valueNum >= 0 || signedSerumGap || true'],
-  ]) {
-    it('rejects an altered reviewed ' + label, () => {
-      expect(source.includes(original)).toBe(true);
-      expect(() => reduceClinicalWorkspaceVault(source.replace(original, replacement))).toThrow();
-    });
-  }
 });

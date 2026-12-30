@@ -11,8 +11,6 @@ const ast = parse(auth, { ecmaVersion: 'latest' });
 const settingsAst = parse(settings, { ecmaVersion: 'latest' });
 const TARGET = 'fictional target B / żółw ' + 'x'.repeat(300);
 const GH = 'vilda:gh-jump', LOAD = 'vilda:pendingPatientLoad';
-const ownerDoseViewDelta = JSON.parse(fs.readFileSync(new URL('../fixtures/obesity-dose-auth-view-delta.json', import.meta.url), 'utf8'));
-const ownerChartViewDelta = JSON.parse(fs.readFileSync(new URL('../fixtures/obesity-chart-auth-view-delta.json', import.meta.url), 'utf8'));
 
 function find(node, predicate, found = []) {
   if (!node || typeof node !== 'object') return found;
@@ -381,8 +379,4 @@ describe('static and lazy native handoff dependencies', () => {
     expect(load.mock.calls.map(([entry]) => entry[config.property])).toEqual(dependencies.map(entry => entry[config.property]));
     globals.VildaUiIntents = { version: 1 }; expect(helper[0][config.ready]()).toBe(true);
   });
-});
-
-describe('exact reproducible Auth security delta', () => {
-
 });

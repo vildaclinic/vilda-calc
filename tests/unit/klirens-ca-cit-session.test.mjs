@@ -242,5 +242,4 @@ describe('Ca/Cit — actual session capture, migration and patient isolation', (
     expect(result.snapshot().inputs).toMatchObject(result.api.ClcrCaCitSession.DEFAULTS);
     expect(result.api.ClcrCaCitSession.legacyAliasValues()).toEqual({});
   });
-
 });

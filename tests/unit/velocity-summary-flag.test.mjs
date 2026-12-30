@@ -232,9 +232,6 @@ describe('Podsumowanie wyników — tony i highlighty linii obwodów (naprawa et
   });
 });
 
-describe('konsolidacja D5 → P-TEMPO etap 5: „Podsumowanie wyników" ma JEDEN builder', () => {
-});
-
 describe('Proporcja masy do wysokości: linia podsumowania, ton i highlight (Tabele 63–64 IMiD)', () => {
   function loadTone3(domValues) {
     const win = makeWindow(domValues);

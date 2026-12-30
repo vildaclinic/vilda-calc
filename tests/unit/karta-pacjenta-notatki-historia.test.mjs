@@ -27,12 +27,7 @@ const kod = source.split('\n')
   .filter((w) => !/^\s*\/\//.test(w))
   .join('\n');
 
-describe('P5 — edytor notatki pacjenta reaguje na wskrzeszenie', () => {
-
-});
-
 describe('P9/P10 — Historia w widoku domyślnym', () => {
-
   it('nie mówi „brak wydarzeń", gdy takie wpisy są', () => {
     expect(kod).toContain('if(vt.length===0&&!dt&&Gc0.length===0)');
   });
@@ -50,7 +45,6 @@ describe('P9/P10 — Historia w widoku domyślnym', () => {
 // żeby nie zaśmiecać Historii, i trafiał dokładnie tam, gdzie nie chciał. Skoro to Historia
 // ma rację (P9/P10 utrwaliły widok domyślny ze wszystkimi wpisami), poprawiamy teksty.
 describe('G10 — teksty edytora zgadzają się z tym, co robi Historia', () => {
-
   it('Historia odróżnia usunięty pomiar od nigdy niezapisanego (G8)', () => {
     expect(kod).toContain('text:Qdel?"Pomiar usuni\\u0119ty":"Brak zapisanego pomiaru"');
     expect(kod, 'etykieta bierze się z listy wieków usuniętych z rekordu')

@@ -207,7 +207,3 @@ describe('pending diet restore while the real select has no options', () => {
     expect(h.collect().plan).toMatchObject({ dietLevel: null, dietaWybrana: false });
   });
 });
-
-
-describe('pending diet integration patch', () => {
-});

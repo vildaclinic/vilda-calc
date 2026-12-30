@@ -263,7 +263,6 @@ describe('Jedno słownictwo', () => {
 });
 
 describe('Granice modułu', () => {
-
   it('jest ładowany na każdej stronie przed analizą trajektorii i jest w precache PWA', () => {
     for (const strona of fs.readdirSync(korzen).filter((f) => f.endsWith('.html'))) {
       const html = fs.readFileSync(path.join(korzen, strona), 'utf8');
@@ -276,5 +275,4 @@ describe('Granice modułu', () => {
     const sw = fs.readFileSync(path.join(korzen, 'service-worker-kalorii.js'), 'utf8');
     expect(sw).toMatch(/'\/vilda_tempo_wzrastania\.js\?v=\d+'/);
   });
-
 });

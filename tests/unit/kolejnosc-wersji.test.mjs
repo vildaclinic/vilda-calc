@@ -248,5 +248,4 @@ describe('Żadne miejsce zapisu wersji nie gubi numeru', () => {
     expect(bezNumeru, bezNumeru.join('\n')).toEqual([]);
     expect(src).toContain('return Object.assign(Bm1(version),version,{rev:mt(version)+1,updatedAtISO:changed,payloadCipher:cipher})');
   });
-
 });

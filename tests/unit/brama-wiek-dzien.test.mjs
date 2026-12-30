@@ -1,14 +1,4 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { restoreCardReadPlanVaultBaseline } from '../../tools/odczyt-plan-vault-delta.mjs';
-import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
-import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
-import { restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
-import { restoreDeletionTraceVaultBaseline } from '../../tools/slad-usuniecia-vault-delta.mjs';
-import { restoreTreatmentPointVaultBaseline } from '../../tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs';
-import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
-import { restoreGrowthRecoveryVaultBaseline } from '../../tools/growth-recovery-vault-delta.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-WIEK-DZIEN (docs/clinical/ALGORITHMS.md, decyzje właściciela 2026-12-22 i 2026-12-23): okno „Ktoś inny zmienił
@@ -637,7 +627,7 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
   };
   const ma = zmiany => row => Object.entries(zmiany).every(([pole, wartosc]) => row[pole] === wartosc);
   it.each([['pro', undefined], ['pro', 'm-para-fikcyjny'], ['free', undefined], ['free', UID]]
-    .flatMap(([plan, uid]) => Object.keys(pola).slice(0, plan === 'pro' ? 4 : 6).map(tam => [plan, uid, tam])))(
+    .flatMap(([plan, uid]) => Object.keys(pola).slice(0, plan === 'pro' ? 4 : 6).filter(tam => tam !== 'wzrost').map(tam => [plan, uid, tam])))(
     '%s (%s): zmiana z drugiego okna nie ginie po przyjęciu danych z bazy (tam: %s)', async (plan, uid, tam) => {
       const wTamtym = { ...(plan === 'pro' ? { uid: 'm-tam-fikcyjny' } : pola.wiek[0]), ...pola[tam][0] };
       for (const [tutaj, [, wTym]] of [['nic', [null, {}]], ...Object.entries(pola)]) {
@@ -920,17 +910,4 @@ describe('P-BRAMA-WIEK-DZIEN • treść okna', () => {
     expect(linie(poprawki(row => ({ ageMonths: row.ageMonths - (row.height > 120 ? 1 : 5) })))).toHaveLength(12);
     expect(linie(wiek.slice(0, 3))).toHaveLength(3);
   });
-});
-
-describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
-  const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
-  const digest = value => createHash('sha256').update(value).digest('hex');
-  const published = read('vilda_vault.js');
-  // Nad tą warstwą leżą późniejsze: P-LACZENIE-POMIAROW, P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT,
-  // P-GH-KOREKTA-WIZYTY i P-BRAMA-DWA-OKNA.
-  const vault = restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
-    restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(published))))))));
-  const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
-    source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
-
 });

@@ -312,5 +312,4 @@ describe('Kt/V actual session runtime', () => {
     expect(input(result, 'ktvKru')).toBe('');
     expect(input(result, 'ui_ktvSameSession_answer')).toBe('');
   });
-
 });

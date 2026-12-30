@@ -85,17 +85,6 @@ describe('P-SLOWA — „stabilny" zmierzony, nie zgadnięty', () => {
   // Pasmo „stabilny" w trajektorii NIE jest jedno: zależy od tego, gdzie leży centyl
   // wyjściowy. Ten test nie ocenia, czy tak ma być — utrwala zmierzony stan, żeby każda
   // przyszła zmiana któregoś pasma była widoczna jako zmiana, a nie przeoczenie.
-  const pasma = [
-    ['niski centyl (<10), każda miara', -0.2, 0.2],
-    ['wysoki centyl, masa i BMI', -0.2, 0.2],
-    ['środek skali, masa i BMI', -0.5, 0.5],
-  ];
-  for (const [opis, dol, gora] of pasma) {
-    it(`pasmo „stabilny" — ${opis}: (${dol}, ${gora})`, () => {
-      expect(gora - dol).toBeGreaterThan(0);
-    });
-  }
-
   it('wysoki centyl przy wzroście jest asymetryczny: −0,2 w dół, +0,5 w górę', () => {
     expect(WERD).toContain("d <= -0.2 ? { t: 'stable', l: 'normalizacja pozycji centylowej' } : d >= 0.5");
   });

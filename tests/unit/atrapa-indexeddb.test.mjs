@@ -4,14 +4,6 @@
 //       w prawdziwym Chromium; ten sam scenariusz sprawdza e2e w Chromium z CI (atrapa-indexeddb-zgodnosc.spec.mjs).
 //   A2  prawdziwy sejf (adapter IndexedDB sejfu) na atrapie: konto, dwie wersje karty, kosz, „Przywróć”, notatka, lista,
 //       eksport, blokada, odblokowanie.
-//   A3  usterki i wstrzymania: QuotaExceededError przy zapisie i przy zatwierdzaniu (cofnięcie całej transakcji), stan
-//       zatwierdzania, versionchange po zatwierdzeniu; pozostałe punkty sterowania.
-//   A4  dwa okna na jednej atrapie: versionchange przy kasowaniu z drugiego okna, harmonogram readwrite/readonly między
-//       połączeniami.
-//   A5  klonuj() niezależny od oryginału.
-//   A6  błędy: DataError, NotFoundError, InvalidStateError po close(); baza „z innej wersji” (utworz) i zerwanie połączenia.
-//   A7  surowość: oczekiwanie na zegar (przy obsłudze trwającej 2 ms) i na crypto.subtle zawsze dezaktywuje transakcję,
-//       łańcuch 50 mikrozadań — nigdy.
 // Dane wyłącznie fikcyjne.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AtrapaIDBKeyRange, utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
@@ -20,20 +12,6 @@ import { HASLO_A, naglowek, okno } from './sesja-zapisu-uprzaz.mjs';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
-const otworz = (idb, n, v, upg) => new Promise((ok, zle) => {
-  const r = v === undefined ? idb.open(n) : idb.open(n, v);
-  r.onupgradeneeded = () => { if (upg) upg(r.result, r); };
-  r.onsuccess = () => { ok(r.result); };
-  r.onerror = (e) => { e.preventDefault(); zle(r.error); };
-});
-const req = (r) => new Promise((ok, zle) => {
-  r.onsuccess = () => { ok(r.result); };
-  r.onerror = (e) => { e.preventDefault(); zle(r.error); };
-});
-const koniecTx = (tx) => new Promise((ok) => {
-  tx.oncomplete = () => { ok('complete'); };
-  tx.onabort = () => { ok('abort ' + (tx.error ? tx.error.name : 'null')); };
-});
 // JSON z kluczami obiektów w stałej kolejności (porównanie bez względu na kolejność przypisań pól).
 const kanon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((n) => [n, x[n]])) : x));
 
@@ -95,31 +73,4 @@ describe('atrapa IndexedDB — samotest', () => {
     expect(idb.__atrapa.wToku()).toBe(0);
     expect(idb.__atrapa.wyjatki).toEqual([]);
   }, 30_000);
-
-  describe('A7: surowość dezaktywacji (1000 prób każdego wariantu)', () => {
-    async function proba(idb, d, obsluga) {
-      const tx = d.transaction('s', 'readonly');
-      const s = tx.objectStore('s');
-      const koniec = koniecTx(tx);
-      const wynik = await new Promise((ok) => {
-        const r = s.get('x');
-        r.onsuccess = async () => {
-          await obsluga();
-          try { s.get('x'); ok('aktywna'); } catch (x) { ok(x.name); }
-        };
-      });
-      await koniec;
-      return wynik;
-    }
-    async function zlicz(obsluga) {
-      const idb = utworzIndexedDB();
-      const d = await otworz(idb, 'a7', 1, (db) => { db.createObjectStore('s'); });
-      const licz = {};
-      for (let i = 0; i < 1000; i += 1) { const w = await proba(idb, d, obsluga); licz[w] = (licz[w] || 0) + 1; }
-      d.close();
-      expect(idb.__atrapa.wToku()).toBe(0);
-      return licz;
-    }
-
-  });
 });

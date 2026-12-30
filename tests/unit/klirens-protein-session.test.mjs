@@ -212,5 +212,4 @@ describe('Protein DZM — complete production session runtime', () => {
     expect(result.api.__vildaClcrRehydrate()).toBe(true);
     expect(snapshot(result)).toMatchObject({ ...defaults, Prot_durationNeedsConfirmation: false });
   });
-
 });

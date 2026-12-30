@@ -17,7 +17,6 @@ const zrodlo = (p) => fs.readFileSync(path.join(korzen, p), 'utf8');
 // Dane wyłącznie FIKCYJNE.
 
 describe('Raport wzrastania — jedno źródło dla obu dróg', () => {
-
   it('przygotowanie raportu jest wspólne — brama świeżości liczona raz, nie dwa razy', () => {
     // Gdyby każda droga liczyła świeżość u siebie, jedna mogłaby wydrukować prognozy,
     // których druga by odmówiła (ADV-REPORT-1).

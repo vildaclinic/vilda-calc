@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { plik, strona } from '../support/gh-karta-atrapa.mjs';
+import { karta, plik, strona } from '../support/gh-karta-atrapa.mjs';
 
 // P-GH-DO-KARTY, etap 2, krok 3 — tabela programów (decyzja właściciela D8: przeniesienie 1:1 do pliku danych
 // z testem „te same wyniki”). Wartości oczekiwane niżej to DOSŁOWNIE stałe kalkulatora gh_igf_therapy.js sprzed
@@ -83,8 +83,6 @@ describe('VildaGhProgramyDane, od wersji 2 — tabela programów kalkulatora 1:1
 });
 
 describe('gh_igf_therapy.js czyta tabelę programów z danych', () => {
-  const karta = readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
-
   it('docpro.html ładuje dane programów przed kartą', () => {
     const html = readFileSync(new URL('../../docpro.html', import.meta.url), 'utf8');
     const dane = html.indexOf('src="vilda_gh_programy_dane.js?v=');
@@ -153,7 +151,6 @@ describe('zawartość sztuki leku: DRUG_UNITS karty = vilda_gh_opakowania_dane.j
     }
     expect(drugUnit('Nieznany 1 mg')).toBeNull();
   });
-
 });
 
 // P-GH-DO-KARTY, etap 2, krok 3 — dawki. Dawne stałe karty (audyt cff40b0): 0.66 mg/kg/tydz (Ngenla, 6 miejsc)
@@ -162,7 +159,6 @@ describe('dawka zalecana Ngenla i dawka początkowa IGF-1 z danych dawki', () =>
   const d = {};
   loadBrowserScript('vilda_gh_dawka_dane.js', d);
   const P = d.VildaGhDawkaDane.PREPARATY;
-  const kartaTekst = readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
 
   it('Ngenla 24 i 60 mg: 0.66 mg/kg/tydzień co do bitu, źródło do uzupełnienia przez właściciela', () => {
     for (const lek of ['Ngenla 24 mg', 'Ngenla 60 mg']) {
@@ -198,7 +194,6 @@ describe('VildaGhZalecenia — teksty zaleceń i notatek', () => {
   const z = {};
   loadBrowserScript('vilda_gh_dawka_dane.js', z);
   const Z = z.VildaGhZalecenia;
-  const kartaTekst = readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
 
   it('somatotropina: cztery numerowane linie (dane fikcyjne)', () => {
     expect(Z.somatotropina({ marka: 'Omnitrope', dawkaNaDobe: '0,8', mgKgDobe: '0,029', mgKgTydzien: '0,2', dni: 90,
@@ -229,5 +224,4 @@ describe('VildaGhZalecenia — teksty zaleceń i notatek', () => {
     expect(Z.notatkaNgenla('0,66')).toBe('Somatrogon (Ngenla): zalecana dawka <strong>0,66&nbsp;mg/kg/tydz</strong>.');
     expect(Z.notatkaIncrelex('0,04', '0,12')).toBe('IGF‑1 (mekasermina): dawka początkowa <strong>0,04&nbsp;mg/kg</strong> na podanie, <strong>2× na dobę</strong>; zwiększanie co 0,04&nbsp;mg/kg do <strong>0,12&nbsp;mg/kg</strong> na podanie — nie więcej (ChPL Increlex, pkt 4.2).');
   });
-
 });

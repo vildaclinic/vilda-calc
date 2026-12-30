@@ -701,7 +701,3 @@ describe('epikryza P5 — szlif językowy i rejestr medyczny (audyt 2026-08-08)'
     expect(t).toContain('dobrą odpowiedź wzrostową w wieku 10–11,5 roku (ΔSDS = +0,40)');
   });
 });
-
-describe('epikryza P6 — przycisk „Generuj epikryzę” w karcie (geometria i odstępy)', () => {
-
-});

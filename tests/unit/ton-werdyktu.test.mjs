@@ -33,8 +33,6 @@ describe('P-TON-1 — silnik oddaje kategorię, nie sam napis', () => {
 });
 
 describe('P-TON-1 — koniec czytania werdyktu z etykiety', () => {
-  /** Ciało applyProModePulse BEZ komentarzy — strażnik ma sprawdzać kod, nie prozę. */
-  const puls = () => kod(APP.slice(APP.indexOf('function applyProModePulse('), APP.indexOf('window.setPulseMode')));
   const severity = new Function('window', [
     funkcjaZ(PREP, 'vildaUpdatePrepResolveBmiSeverity'),
     'return vildaUpdatePrepResolveBmiSeverity;',
@@ -55,7 +53,6 @@ describe('P-TON-1 — koniec czytania werdyktu z etykiety', () => {
     expect(severity({ proActive: true })).toBe(null);
     expect(severity(null)).toBe(null);
   });
-
 });
 
 describe('P-TON-1 — zmierzone różnice wobec dawnego czytania etykiety', () => {
@@ -84,7 +81,6 @@ describe('P-TON-1 — zmierzone różnice wobec dawnego czytania etykiety', () =
     expect(dawny(k.etykieta, null), 'dawniej').toBe('warning');
     expect(nowy(k.kolor), 'teraz').toBe('danger');
   });
-
 });
 
 describe('P-TON-2 — kategoria Cole\'a i bramki karty też z klucza', () => {
@@ -125,26 +121,6 @@ describe('P-TON-2 — kategoria Cole\'a i bramki karty też z klucza', () => {
   });
 });
 
-describe('P-TON-2 — zmierzone skutki przepięcia Cole\'a', () => {
-  // Progi silnika Cole'a (PROGI.COLE) kontra dawne ręczne wyrażenie w karcie.
-  const silnik = (c) => (!isFinite(c) ? { e: '', k: 'brak', kolor: null }
-    : c < 90 ? { e: 'Niedowaga', k: 'niedowaga', kolor: 'alert' }
-      : c <= 110 ? { e: 'W normie', k: 'norma', kolor: null }
-        : c < 120 ? { e: 'Nadwaga', k: 'nadwaga', kolor: 'improve' }
-          : { e: 'Otyłość', k: 'otylosc', kolor: 'alert' });
-  const reczna = (c) => {
-    let m = 'W normie';
-    if (c < 90) m = 'Niedowaga'; else if (c > 110 && c < 120) m = 'Nadwaga'; else if (c >= 120) m = 'Otyłość';
-    return m;
-  };
-  const przemiataj = (fn) => {
-    const rozne = [];
-    for (let c = 60; c <= 200.0001; c += 0.1) { const x = Math.round(c * 10) / 10; if (fn(x)) rozne.push(x); }
-    return rozne;
-  };
-
-});
-
 describe('P-TON-3 — ton podsumowania przestaje czytać wydrukowany tekst', () => {
   const RAPORT = zrodlo('vilda_patient_report.js');
   const ton = () => kod(funkcjaZ(RAPORT, 'getProfessionalSummaryLineTone'));
@@ -155,23 +131,9 @@ describe('P-TON-3 — ton podsumowania przestaje czytać wydrukowany tekst', () 
     expect(f).toContain('bmiKategoriaDorosly');
     expect(f, 'koniec dopasowania etykiety').not.toContain('b.includes("Oty');
   });
-
 });
 
 describe('P-TON-3 — zmierzone skutki odejścia od wydrukowanej liczby', () => {
-  // Wiersz podsumowania niesie centyl ZAOKRĄGLONY (formatCentile), więc odczytywanie go
-  // z tekstu dawało ton liczony na innej liczbie niż ta, z której wiersz powstał.
-  const formatCentile = (e) => (e < 1 ? '<1' : e > 99 ? '>99' : String(Math.round(e)));
-  const dawnyWaga = (raw) => {
-    const t = formatCentile(raw);
-    const s = t === '<1' ? 0 : t === '>99' ? 100 : parseFloat(t);
-    return s <= 3 || s >= 97 ? 'danger' : (s > 3 && s < 10) || (s >= 90 && s < 97) ? 'warn' : 'normal';
-  };
-  const nowyWaga = (raw) => {
-    const k = raw < 3 ? 'alert' : raw < 10 ? 'improve' : raw < 90 ? null : raw < 97 ? 'improve' : 'alert';
-    return k === 'alert' ? 'danger' : k === 'improve' ? 'warn' : 'normal';
-  };
-
   it('BMI: niedowaga przestaje być łagodniejsza w podsumowaniu niż na karcie', () => {
     const dawny = (etykieta) => (String(etykieta).includes('Otyłość') ? 'danger'
       : etykieta === 'Niedowaga' || etykieta === 'Nadwaga' ? 'warn' : 'normal');
@@ -186,11 +148,6 @@ describe('P-TON-3 — zmierzone skutki odejścia od wydrukowanej liczby', () => 
     expect(nowy(win.VildaBmi.kategoriaDorosly(32).kolor)).toBe(dawny('Otyłość I stopnia'));
     expect(nowy(win.VildaBmi.kategoriaDorosly(22).kolor)).toBe(dawny('Prawidłowe'));
   });
-});
-
-describe('P-TON-3 — co jeszcze czyta tekst (dług przypięty, żeby nie rósł)', () => {
-  const RAPORT = zrodlo('vilda_patient_report.js');
-
 });
 
 describe('P-TON-3b — nagłówek raportu zgadza się z kafelkiem Cole\'a', () => {
@@ -252,5 +209,4 @@ describe('P-TON-3c — cztery bramki widoczności przestają zależeć od napisu
     const f = kod(funkcjaZ(APP, 'shouldSuggestWHR'));
     expect(f).toContain('ok==="nadwaga"||ok==="otylosc"');
   });
-
 });

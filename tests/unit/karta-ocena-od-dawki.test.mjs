@@ -513,7 +513,6 @@ describe('P-OTYLOSC-PRZERWA: próg osiągnięty, a ostatnia dawka to „0 mg”'
     expect([sax.tytul, sax.pigulka]).toEqual([PROG_NIE, PRZERWA_PIGULKA]);
     expect(sax.opis.endsWith(od('27.04.2026')), sax.opis).toBe(true);
   });
-
 });
 
 // Wykres „Dawka a przebieg leczenia” w „Analizie”. Rysunek ma 620 × 266: oś pozioma biegnie od x = 56 do 564 (wiek w pełnych miesiącach), a zero
@@ -756,31 +755,6 @@ describe('P-OCENA-OD-DAWKI: grupy bez okna od dawki podtrzymującej — bez zmia
     const P = punkt(lek, 40);
     expect(karta([P('start', '2026-01-05', '', 112), P('continue', '2026-07-20', '', 110)]).tytul).toBe('Ocena kliniczna — brak twardego progu SmPC');
   });
-});
-
-describe('P-OCENA-OD-DAWKI: losowe cykle — Karta mówi to, co policzył silnik', () => {
-  // Stałe ziarno: ten sam zestaw przy każdym uruchomieniu.
-  let ziarno = 20261223;
-  const los = () => { ziarno = (ziarno + 0x6D2B79F5) | 0; let q = Math.imul(ziarno ^ (ziarno >>> 15), 1 | ziarno); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; };
-  const z = (l) => l[Math.floor(los() * l.length)];
-  const DAWKI = { wegovy: ['0,25 mg', '1 mg', '1,7 mg', '2,4 mg', '2.4 mg / tydz.', '7,2 mg', '', 'bez zmian'], saxenda: ['0,6 mg', '1.8 mg', '2,4 mg', '3,0 mg', '3 mg / dobę', '', '0 mg', '30 mg'] };
-  function cykl() {
-    const [lek, lata] = z([['saxenda', 40], ['saxenda', 8], ['saxenda', 14], ['wegovy', 13]]), P = punkt(lek, lata), n = 1 + Math.floor(los() * 5);
-    const pts = [];
-    let dzien = 0, masa = 90;
-    for (let k = 0; k < n; k++) {
-      if (k) dzien += Math.floor(los() * 110);
-      const data = new Date(Date.UTC(2026, 0, 5) + dzien * 864e5).toISOString().slice(0, 10);
-      masa = Math.round(masa * (0.955 + los() * 0.05) * 10) / 10;
-      pts.push(P(k === 0 ? 'start' : k === n - 1 && los() < 0.3 ? 'end' : 'continue', los() < 0.05 ? '' : data, k && los() < 0.5 ? pts[k - 1].dose : z(DAWKI[lek]), masa,
-        { mies: Math.floor(dzien / 30.44), height: lata < 18 && los() < 0.2 ? null : lata < 18 ? 150 : 170 }));
-    }
-    // Część cykli: pełna dawka, a potem niższa — sam los rzadko daje pełne 12 tygodni przed zmniejszeniem.
-    // Co czwarty taki cykl kończy się przerwą („0 mg”), a nie niższą dawką.
-    const niska = los() < 0.25 ? '0 mg' : lek === 'saxenda' ? '2,4 mg' : '1,7 mg';
-    if (n >= 4 && los() < 0.6) pts.slice(1).forEach((p, k) => { if (p.dose) p.dose = k < 2 ? (lek === 'saxenda' ? '3,0 mg' : '2,4 mg') : niska; });
-    return pts;
-  }
 });
 
 // „Postępy” (tylko dorośli) stoją w Karcie obok pola oceny: ta sama data i ten sam powód, także na kartce do dokumentacji.

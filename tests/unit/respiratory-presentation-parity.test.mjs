@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 
 const read = relative => readFileSync(new URL(relative, import.meta.url), 'utf8');
 const original = read('../fixtures/respiratory-module-before-tools.js.txt');
-const origin = JSON.parse(read('../fixtures/respiratory-module-before-tools.origin.json'));
 const current = read('../../respiratory_module.js');
 const engineSource = read('../../vitalSigns.js');
 const engineWindow = {};
@@ -196,7 +195,6 @@ const cases = [
 });
 
 describe('respiratory presentation — pinned native parity', () => {
-
   it.each(cases)('%s keeps exact HTML, native access/engine order and pulse effects', (_name, scenario) => {
     const before = browser(original, scenario), after = browser(current, scenario);
     expect(before.failure).toBeUndefined();

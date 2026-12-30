@@ -1,4 +1,4 @@
-# Usunięte testy przeglądarkowe
+# Usunięte testy
 
 Porządki z 30.12.2026 na polecenie właściciela („usuń zbędne testy, zostaw tylko niezbędne”). Zasady wyboru są w `TESTING.md`.
 
@@ -212,3 +212,38 @@ Osobna uwaga: usunięto testy edycji punktów GH w DocPro, bo DocPro pokazuje GH
 - `zaawansowane-wzrostowe-uklad-mobile.spec.mjs`
 - `zalecenia-energetyczne-jezyk.spec.mjs`
 - `zdania-rol-zalecen.spec.mjs`
+
+## Usunięte testy jednostkowe
+
+Te same porządki objęły `tests/unit`. Pliki usunięte w całości (28):
+
+- `clcr-merge-retry-vault-boundary.test.mjs`
+- `clinical-workspace-current-base.test.mjs`
+- `cold-upgrade-record-proof.test.mjs`
+- `css-nieosiagalne.test.mjs`
+- `diagnosis-mutation-vault-boundary.test.mjs`
+- `gh-monitor-atrapa.test.mjs`
+- `laczenie-pomiarow-vault-boundary.test.mjs`
+- `odczyt-plan-vault-boundary.test.mjs`
+- `odzyskanie-pomiarow-vault-boundary.test.mjs`
+- `ostatnia-zmiana.test.mjs`
+- `para-pomiaru-vault-boundary.test.mjs`
+- `patient-profile-vault-boundary.test.mjs`
+- `patient-treatment-vault-boundary.test.mjs`
+- `profile-trash-vault-boundary.test.mjs`
+- `results-pulse-start-phase.test.mjs`
+- `sesja-zapisu-uprzaz.test.mjs`
+- `slad-usuniecia-vault-boundary.test.mjs`
+- `sync-cadence-source-delta.test.mjs`
+- `sync-disable-source-delta.test.mjs`
+- `sync-newer-snapshot-source-delta.test.mjs`
+- `tempo-gh-kopia-vault-boundary.test.mjs`
+- `treatment-documentation-vault-boundary.test.mjs`
+- `treatment-sync-hydration-vault-boundary.test.mjs`
+- `visit-document-vault-boundary.test.mjs`
+- `visits-vault-boundary.test.mjs`
+- `wiek-kostny-odczyt-vault-boundary.test.mjs`
+- `wiek-kostny-zapis-vault-boundary.test.mjs`
+- `zgodna-kopia-vault-boundary.test.mjs`
+
+Wiele innych plików w `tests/unit` skrócono: odpadły powtórzone warianty, kolejne losowe ziarna i testy samego tekstu źródła. Starsze wpisy mogą wskazywać usunięte przypadki. Usunięty plik odzyskasz przez `git log --diff-filter=D -- tests/unit/<plik>`, a skrócony przez `git log -p -- tests/unit/<plik>`.

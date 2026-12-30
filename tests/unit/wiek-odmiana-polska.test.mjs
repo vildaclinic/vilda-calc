@@ -140,7 +140,6 @@ describe('Etykieta wieku w Karcie pacjenta', () => {
     expect(f(144)).toBe('12 lat');
     expect(f(264)).toBe('22 lata');
   });
-
 });
 
 describe('Opis zapisu w podsumowaniu — „wiek ok.”', () => {
@@ -168,7 +167,6 @@ describe('Opis zapisu w podsumowaniu — „wiek ok.”', () => {
 });
 
 describe('Zalecenia żywieniowe — „w wieku …”', () => {
-
   it('zapasowa etykieta wieku odmienia się razem z wyświetlaną liczbą', () => {
     const src = zrodlo('vilda_diet_recommendations.js');
     const f = new Function(
@@ -197,9 +195,6 @@ describe('Etykieta wieku w normach żywienia', () => {
     expect(f(0.5, 6)).toBe('6 miesięcy');
     expect(f(0.08, 1)).toBe('1 miesiąc');
   });
-});
-
-describe('Nagłówek „Wiek:” w PDF-ie „Raport BMI & Metabolizmu”', () => {
 });
 
 describe('Kopie reguły nie rozjeżdżają się między modułami', () => {

@@ -229,5 +229,4 @@ describe('Potassium DZM — complete shipped session boundary', () => {
     expect(result.api.__vildaClcrRehydrate()).toBe(true);
     expect(snapshot(result)).toMatchObject(defaults);
   });
-
 });

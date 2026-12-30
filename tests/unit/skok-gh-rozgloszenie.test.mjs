@@ -27,19 +27,9 @@ const MONITOR = zrodlo('gh_therapy_monitor.js');
 // porównujemy na tekście ze zwiniętymi odstępami — łamanie linii ich nie zmienia.
 const ODBIORNIK = zrodlo('vilda_skok_docpro.js');
 const ODBIORNIK_ZWARTY = ODBIORNIK.replace(/\s+/g, ' ');
-const AUTH_UI = zrodlo('vilda_auth_ui.js');
 const FIXES = zrodlo('custom-fixes.js');
 
 describe('G27c — skok dociera tam, gdzie miał', () => {
-  // P-GH-DO-KARTY 5a (decyzja właściciela E5 9, 2026-12-13): skok do punktu GH z Notatek i Terminarza kończy się w Karcie
-  // pacjenta (sekcja „Leczenie”, „Punkty leczenia”, wiersz podświetlony), a nie w monitorze DocPro. Zamiar „gh-jump”
-  // i jego konsumpcja w odbiorniku (niżej) zostają dla skoku do leczenia otyłości w DocPro.
-  const gr = () => {
-    const i = AUTH_UI.indexOf('function Gr(t,a){');
-    expect(i).toBeGreaterThan(0);
-    return AUTH_UI.slice(i, AUTH_UI.indexOf('function UiIntentBoundary(', i));
-  };
-
   it('odbiornik konsumuje zamiar także ze zdarzenia storage z innej ramki', () => {
     expect(ODBIORNIK_ZWARTY).toContain("if (ev.key === 'vilda:gh-jump') { setTimeout(_consumeGhJump, 700); }");
     // Kontrola pozytywna: gałąź punktów GH zostaje w monitorze.

@@ -175,5 +175,4 @@ describe('P-MASA-3 — koniec trzech kopii progów', () => {
     expect(cialo).toContain('pm==="niedobor"||pm==="wysoka"');
     expect(cialo).toContain('pm==="niska"||pm==="podwyzszona"');
   });
-
 });

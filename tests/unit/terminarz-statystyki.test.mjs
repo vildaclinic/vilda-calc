@@ -56,9 +56,6 @@ const oISO = (przesuniecie, odniesienie) => {
   return I.R(d);
 };
 
-describe('Hook testowy __internals (PR 4) — czyste funkcje prezentacji i statystyk', () => {
-});
-
 describe('I11 — okno „poprzedni okres do dziś” przycięte do końca poprzedniego okresu (Wo)', () => {
   // Dotąd koniec okna poprzedniego to prevStart + s dni (s = długość bieżącego okresu do dziś)
   // BEZ przycięcia do prevEnd, więc pod koniec dłuższego miesiąca okno sięgało w miesiąc bieżący

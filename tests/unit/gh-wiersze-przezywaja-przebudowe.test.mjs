@@ -154,7 +154,6 @@ describe('P-GH-TOZSAMOSC rata 1 — wiersze punktów terapii przeżywają przebu
       { h: '139.9', gh: true, id: 'gh-1' },
     ]);
   });
-
 });
 
 describe('P-GH-TOZSAMOSC rata 1 — treść, którą ten test chroni', () => {

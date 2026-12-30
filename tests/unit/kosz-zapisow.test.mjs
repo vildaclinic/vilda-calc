@@ -437,11 +437,6 @@ describe('P-KOSZ-POPRAWKI: treść najnowszego usunięcia i wersja sprawdzana pr
   });
 });
 
-describe('strażniki źródła', () => {
-  const src = readFileSync(path.join(repoRoot, 'vilda_vault.js'), 'utf8');
-
-});
-
 // ── Interfejs: czyste funkcje vilda_kosz_zapisow.js i ich użycie w sprawdzeniu ─────────────────
 
 function modulKosza() {

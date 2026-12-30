@@ -1,14 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
-import { oknoZSilnikiem, wczytajDoOkna, zrodlo } from '../support/silnik-bmi.mjs';
+import { oknoZSilnikiem, wczytajDoOkna } from '../support/silnik-bmi.mjs';
 
 // P-OSTATNI-2a — jedna karta „Porównanie z poprzednim pomiarem" na całą szerokość formularza.
 // Decyzje właściciela (2026-09-17): wariant A na całą szerokość kontenera; osobna karta
 // „Podsumowanie wyników" w ścieżce Nowy pomiar traci sens — jej wiersze idą do tabeli
 // (podpis pod „Dziś") i do sekcji „Pozostałe wyniki" w tej samej karcie. Tu: czysta funkcja
-// podziału wierszy, model z centylami i strażnik źródeł (koniec podziału Left/Right,
-// martwych przycisków i pełnoszerokiego wrappera).
+// podziału wierszy i model z centylami.
 
 function stubDocument() {
   return {
@@ -110,10 +107,4 @@ describe('model porównania niesie centyle i ton tempa dla tabeli', () => {
     expect(w('wzrost').ton).toBeDefined();
     expect(w('bmi').kolorB === null || typeof w('bmi').kolorB === 'string').toBe(true);
   });
-});
-
-describe('strażnik: jedna karta na całą szerokość, koniec podziału Left/Right i martwych przycisków', () => {
-  const src = (f) => zrodlo(f);
-  const html = (f) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
-
 });

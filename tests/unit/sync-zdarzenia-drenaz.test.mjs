@@ -709,7 +709,6 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     expect(await L.markSyncCaughtUp()).toEqual({ ok: false, powod: 'zablokowany' });
     expect(B.indexedDB.__atrapa.log.slice(od).filter((x) => x[0] === 'tx' || x[0] === 'open'), 'przy zablokowanym sejfie bez odczytu metadanych').toEqual([]);
   });
-
 });
 
 // ── DZ16: A ≡ B na prawdziwym drenażu (wzorzec p. 7d, świat N1) ─────────────────────────────────────────────────────
@@ -813,4 +812,3 @@ describe('A ≡ B na prawdziwym drenażu: kwarantanna, aktualizacja, ponowienie 
     });
   }, 120_000);
 });
-

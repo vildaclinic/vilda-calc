@@ -91,26 +91,23 @@ function porownaj(S, N, p, opis) {
 }
 
 describe('gh_therapy_segments.js czytelny = poprzedni zminifikowany (odcinki i % dawki zalecanej)', () => {
-  for (const [nazwa, opcjeOkna] of [['z modułem kursów i tempa', {}], ['bez modułu kursów', { kursy: false }], ['bez modułu tempa', { tempo: false }],
-    ['dane wczytane przed odcinkami', { daneNajpierw: true }]]) {
-    it(`15 000 losowych list punktów (${nazwa}): wszystkie funkcje API bez różnic`, () => {
-      const S = modul(STARY, opcjeOkna), N = modul(NOWY, opcjeOkna);
-      const los = losowy(20261203);
-      let kursow = 0, odcinkow = 0, procentow = 0;
-      for (let i = 0; i < 15000; i++) {
-        const p = przypadek(los);
-        porownaj(S, N, p, `#${i}`);
-        const r = S.ghSegmentByDrug(p.lista, p.opcje);
-        if (r.segments.some((s) => s.kurs != null)) kursow++;
-        if (r.segments.length >= 2) odcinkow++;
-        if (Array.isArray(p.lista) && p.lista.some((pt) => S.ghDosePercent(pt) != null)) procentow++;
-      }
-      // Gałęzie występują licznie: kilka kursów (gdy moduł jest), kilka odcinków, procent dawki.
-      if (opcjeOkna.kursy !== false) expect(kursow).toBeGreaterThan(200);
-      expect(odcinkow).toBeGreaterThan(2000);
-      expect(procentow).toBeGreaterThan(5000);
-    }, 180_000);
-  }
+  it('15 000 losowych list punktów (z modułem kursów i tempa): wszystkie funkcje API bez różnic', () => {
+    const S = modul(STARY), N = modul(NOWY);
+    const los = losowy(20261203);
+    let kursow = 0, odcinkow = 0, procentow = 0;
+    for (let i = 0; i < 15000; i++) {
+      const p = przypadek(los);
+      porownaj(S, N, p, `#${i}`);
+      const r = S.ghSegmentByDrug(p.lista, p.opcje);
+      if (r.segments.some((s) => s.kurs != null)) kursow++;
+      if (r.segments.length >= 2) odcinkow++;
+      if (Array.isArray(p.lista) && p.lista.some((pt) => S.ghDosePercent(pt) != null)) procentow++;
+    }
+    // Gałęzie występują licznie: kilka kursów, kilka odcinków, procent dawki.
+    expect(kursow).toBeGreaterThan(200);
+    expect(odcinkow).toBeGreaterThan(2000);
+    expect(procentow).toBeGreaterThan(5000);
+  }, 180_000);
 
   it('ghRecommendedDose i ghDrugBrand dla każdej pary program × preparat × jednostka (także nazwy z prototypu)', () => {
     const S = modul(STARY), N = modul(NOWY);
@@ -177,5 +174,4 @@ describe('Dawki odniesienia jako dane (VildaGhProgramyDane.dawkiOdniesienia, wer
       expect(N.ghHasDrugSwitch(lista)).toBe(S.ghHasDrugSwitch(lista));
     }
   });
-
 });

@@ -1939,7 +1939,6 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
 });
 
 describe('E2-PR1 P-SYNC-STRONY: strażniki źródła vilda_sync.js', () => {
-
   it('D46: strażniki formatu klinicznego obu ścieżek z potwierdzonym EID — te same operacje PatientClinical*, te same kody CARE_* przy busy, strażnik przed i po scaleniu i przed każdym Kt', () => {
     const blok = ZRODLO.slice(ZRODLO.indexOf('/* P-SYNC-STRONY'), ZRODLO.indexOf('async function Bpw_pull('));
     const journal = wytnijFunkcje(ZRODLO, 'Bzd_zastosuj');

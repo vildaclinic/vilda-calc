@@ -322,10 +322,6 @@ const EMITERY = Object.freeze({
   Vn: 'onPatientSaved', ws: 'onPatientDeleted', qr: 'onPatientNoteChanged', Qr: 'onNoteChanged', jn: 'onPatientListChanged',
   Yn: 'onPasskeyChanged', Qe2: 'onCredentialChanged',
 });
-// Porównanie list miejsc (funkcja → nazwa → liczba) bez względu na kolejność kluczy.
-const uporzadkuj = (x) => (x && typeof x === 'object' && !Array.isArray(x)
-  ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, uporzadkuj(x[k])])) : x);
-const takieSame = (x, y) => JSON.stringify(uporzadkuj(x)) === JSON.stringify(uporzadkuj(y));
 
 function blok() {
   const a = ZRODLO.indexOf(POCZATEK);
@@ -1231,63 +1227,12 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
     }
   });
 
-  // Formy z literału miejsc w małych funkcjach (kształt jak w sejfie): sprzątanie po koncie (E2-PR3a1), emisja (E2-PR3a2),
-  // importy (E2-PR3a3), przegląd kolejki (E2-PR3a4: He z Bem_przeglad(true) na początku, Le z Bem_zChmury(t)) i haki
-  // scalania (E2-PR3b: Le z Bem_przegrane(t,N,e) po pętli nagrobków kart, Bsl_usunPacjenta z Bem_przegrany w gałęzi karty
-  // późniejszej niż nagrobek, Bnp_ratuj z Bem_ratunek po zapisie uratowanej wersji; E2-PR3c4: Le z Bem_wlasciciel w gałęzi
-// „ładunek wygrywa” po zapisie notatki).
-  const DOBRE = [
-    "async function DirectDeltaEncrypt(assertCurrent,payload){const slot=await LegacyEventSlot();const eid=ne();const plain=await PatientTransferSign(Object.assign({},payload,{eventBinding:Bev_transport(slot,eid)}),'delta');assertCurrent();const ciphertext=await V(plain);assertCurrent();return ciphertext;}",
-    'async function PatientTransferMatchesLocal(payload,check){for(const card of payload.patients){const local=Bev_karta(row,await PatientRecordOpenHeader(row,card.patientId),[]);check();if(!PatientTransferEqual(local,{...card,header:PatientTransferComparisonHeader(card.header,local.header),snapshots:[]}))return false;for(const version of card.snapshots){const decoded=await PatientRecordOpenSnapshot(row,card.patientId,version.snapshotId);check();const legacyPlain=v.VildaPatientRecordCrypto.format(row.payloadCipher)===0 && !decoded?.visit && !version?.payload?.visit;const plain=legacyPlain ? decoded : await Bvisit_read(decoded,card.patientId,row);check();if(!PatientTransferEqual(Bev_wersja(row,plain),version))return false;}}return true;}',
-    "function SyncEpochSourceIntake(account,assertCurrent,allows){const source=makeSource(account,assertCurrent,allows);return async function(env,expected){await source.verify();if(!expected||expected.slotId!==source.slotId||expected.epoch!==0)return {status:'unreadable',reason:'identity'};return Bev_zastosuj(env,{slotId:source.slotId,epoch:0,eid:expected.eid},null,source);};}",
-    'async function Js(t,e){const n=be(e),Bst_w=await I().getRegistryEntry(t);if(!Bst_w)throw new Error("x");const Bst_k=await Bob_przedTrybem(t,Bst_w,n);return await I().updateRegistryEntry(t,{storageMode:n}),b===t&&(lt=n),await Bob_poTrybie(Bst_k),{userId:t,storageMode:n}}',
-    'async function PatientCheckpointRemoveUser(userId,password){let rawKey,PatientCheckpointSyncMark;try {if(!meta){if(!AccountRemovalPending(entry))throw e;}else{rawKey=await AccountPasswordKey(password,meta);}PatientCheckpointSyncMark=Bob_oznacz(userId);await f();} catch(e){if (PatientCheckpointSyncMark) Bob_odznacz(userId, PatientCheckpointSyncMark);throw e;}finally{g();}}',
-    'async function xa(t,authorization,Bru_z){const started=await Bmk_blokada(async function(){await authorization.verify();await SyncEpochPurgeProfile(t,ephemeral,authorization.resume,beginRemoval);if(authorization.resume){beginRemoval();return null;}beginRemoval();return {deletion:adapter.deleteUserDatabase(t)};});if(started)await started.deletion; await adapter.removeRegistryEntry(t); Bob_poRejestrze(t); if(b===t)kn("user-removed"); await Bob_kasujKonto(t,Bru_z); return true;}',
-    'function He(t){ PatientRecordEnsureHistory().catch(()=>{}); Bem_przeglad(true); Bkr_wyczyscKarte(); $n.forEach(function(n){ n(e); }); try{go()}catch(x){r(x);} Bob_poOdblokowaniu(); Bkr_ponowDziennik(); }',
-    'async function Le(t,e){const A=b;PatientClinicalGuard(A);if(!T())throw new Error("x");if(!t||typeof t!="object")throw new Error("VildaVault.mergeSyncPayload: format.");Bem_zChmury(t);if(PatientPortablePayload(t))await PatientPortableModules();const N=new Set;Object.keys(m).forEach(function(P){N.add(P)});if(O){const P=Array.from(N);for(let F=0;F<P.length;F++){const j=P[F];w+=await Bsl_usunPacjenta(j,m[j],e,null)}for(let F=0;F<f.length;F++){const j=f[F];j&&j.patientId&&!N.has(j.patientId)&&await Bsl_zdejmijNagrobek(j.patientId,j.deletedAtISO,e)}}Bem_przegrane(t,N,e);let Bkz_n=0;await mergeLivePatientNotes(P,j,H,U,Qwl,Qmart,Qch,Qdn,e);return W(A,{})}',
-    'async function mergeLivePatientNotes(P,j,H,U,Qwl,Qmart,Qch,Qdn,e){for(const g of X)await Ac(g.id,async function(){const Qwp=await Qwl(g.patientId,M&&M.patientId);await P.putPatientNoteForUser(b,W(b,{id:g.id,patientId:Qwp})),Qch.push({id:g.id,patientId:Qwp,action:"merge"}),Qdn.add(g.id);if(Qwp!==g.patientId)Bem_wlasciciel(g.id,e)});return W(A,{})}',
-    "async function Bsl_usunPacjenta(patientId, deletedAtISO, opcje, ctx) {\n  return W(A, Bsl_podBlokada(patientId, async function () {\n    const rekord = await I().getPatientForUser(b, patientId);\n    if (rekord && (rekord.lastSavedAtISO || '') > deletedAtISO) {\n      if (ile && rekord.snapshotCount !== ile) {\n        await I().putPatientForUser(b, W(b, rekord));\n      }\n      Bem_przegrany(patientId, deletedAtISO, opcje);\n      return W(A, 0);\n    }\n    let usunieta = 0;\n    if (rekord) {\n      if (ctx && !(await Bsl_koszUsuwanejKarty(ctx, patientId, opcje))) return W(A, 0);\n      await I().removePatientForUser(b, W(b, patientId));\n      usunieta = 1;\n    }\n    return W(A, usunieta);\n  }, opcje));\n}",
-    "async function Bnp_ratuj(h, s, opcje) {\n  for (const [pid, ids] of wgPacjenta) {\n    try {\n      await Bsl_podBlokada(pid, async function () {\n        for (let i = 0; i < ids.length; i += 1) {\n          const id = ids[i], k = s.kanon[id];\n          await Ac(id, async function () {\n            const n = await h.getPatientNoteForUser(b, id);\n            if ((n.updatedAtISO || '') <= k.R) {\n              const u = new Date(Date.parse(k.R) + 1 + Bnp_h(z, n)).toISOString();\n              await h.putPatientNoteForUser(b, W(b, Object.assign({}, n, { updatedAtISO: u })));\n              s.zdarzenia.push({ id: id, patientId: n.patientId || null, action: 'merge' });\n              Bem_ratunek(id, u, opcje);\n              if (!s.liczone.has(id)) { s.liczone.add(id); zmienione += 1; }\n            }\n          });\n        }\n      }, opcje);\n    } catch (x) { g(); }\n  }\n}",
-    'function Buk_obce(uid) { try { Buk_usuniete.add(uid); Bob_poKasowaniuSejfu(uid); } catch (x) { g(); } }',
-    "function Vn(detail) {\n  PatientClinicalGuard(); Dn();\n  const signal = VaultChangeSignal(detail, 'patient-saved');\n  Bem_hak('onPatientSaved', detail);\n  Zr.forEach(function (callback) { try { callback(detail, signal); } catch {} });\n  try { Is(detail, signal); } catch {}\n}",
-    "function ws(detail) {\n  const signal = VaultChangeSignal(detail, 'patient-deleted');\n  Bem_hak('onPatientDeleted', detail);\n  Gr.forEach(function (callback) { try { callback(detail, signal); } catch {} });\n}",
-    "function qr(detail) {\n  PatientClinicalGuard();\n  const signal = VaultChangeSignal(detail);\n  Bem_hak('onPatientNoteChanged', detail);\n  Xr.forEach(function (callback) { try { callback(detail, signal); } catch {} });\n}",
-    'function Qr(t){PatientClinicalGuard();Bem_hak("onNoteChanged",t);Jr.forEach(function(e){try{e(t)}catch{}})}',
-    'function jn(t){PatientClinicalGuard();Bem_hak("onPatientListChanged",t);xr.forEach(function(e){try{e(t)}catch{}})}',
-    'function Yn(t){Bem_hak("onPasskeyChanged",t);ta.forEach(function(e){try{e(t)}catch{}});try{v.VildaSync&&v.VildaSync.syncPush()}catch(e){}}',
-    'function Qe2(t){Bem_hak("onCredentialChanged",t);Qe0.forEach(function(e){try{e(t)}catch{}})}',
-    'async function Ps(t,e,P){try{if(!T()||!b)return null;const o=new Date().toISOString();return M(P,await Bmk_zmien(b,function(n){return n},P))?(Bem_zmiana("pref",t),o):null}catch(x){return null}}',
-    'async function Aj(t,e){return W(A,(await Bmk_zmien(b,function(n){return n},O(null,b)),Bem_zmiana("pref",t),a))}',
-    "async function Jo(label,options){await Bmk_zmien(account,function(meta){return meta});state.assertCurrent();if(changed)Bem_zmiana('pref','wllists');if(scheduleChanged)Bem_zmiana('pref','wlsched');return result;}",
-    "async function completeWaitlistBooking(request){await Bmk_zmien(account,function(meta){return meta});state.assertCurrent();if(result.removed.length){Bem_zmiana('pref','wllists');Bem_zmiana('pref','wlsched');}return result;}",
-    "async function Bnp_poZapisie(id, kiedy, rev, patientId, o) {\n  if (k) {\n    await h.putPatientNoteTombstoneForUser(b, n);\n    Bem_zmiana('pnotetomb', id, o);\n    return undefined;\n  }\n}",
-    'async function PatientRecordMergeProtected(t,e,Bsc_s){for(let d=0;d<o.length;d+=1)await I().putSnapshotForUser(b,W(b,o[d])),Bpz_pilnuj(Bsc_s),Bem_zmiana("snap",{patientId:e,snapshotId:o[d].snapshotId},Bsc_s),a+=1;}',
-    "async function Bsc_podBlokada(){const saveOptions={async commit(){await adapter.commitPatientImportForUser(account,plan);check();for(const record of sourceRows)Bem_zmiana('snap',{patientId:targetId,snapshotId:record.snapshotId},session);}};}",
-    "async function PatientRecordMergeAncillary(){if(kept)effects.push(()=>{Bem_zmiana('pnotetomb',id,session);});}",
-    "async function Bkz_poImporcie(snapshotIds) {\n  const przepisane = [];\n  await Bkz_zmienListe([], t);\n  if (przepisane.length) Bem_zmiana('snap', przepisane);\n  return 1;\n}",
-    "async function Bkz_przywrocWSesji(patientId, snapshotId, Bses_o) {\n  const naglowekKarty = await Bkz_przebudujNaglowek(karta, z, Bses_o);\n  if (naglowekKarty) Bem_zmiana('snap', { patientId: karta, snapshotId: snapshotId }, Bses_o);\n  return 1;\n}",
-    "async function Bkz_doKosza(patientId, snapshotId, opcje) {\n  Bem_krokStart();\n  try {\n  return await Ap('pat:' + patientId, async function () {\n    if (!(await Bkz_jest(snapshotId))) await Bkz_zmienListe([wpis], []);\n    Bem_zmiana('stomb', snapshotId);\n    return {};\n  }, { timeoutMs: 3e4 });\n  } finally {\n    Bem_krokKoniec();\n  }\n}",
-    "async function Bkz_przytnij(patientId, opcje) {\n  return Ap('pat:' + patientId, async function () {\n    const zostaly = [];\n    if (zostaly.length) Bem_zmiana('stomb', zostaly);\n    return {};\n  }, { timeoutMs: 3e4 });\n}",
-    'async function Bsc0(t,e,Bpu_o){const Bsc_s=Bses_opcje(null);Bem_krokStart();try{return await Bzw_podBlokada(k,f)}catch(Bsc_x){throw Bpz_zamien(Bsc_s,Bsc_x)}finally{Bem_krokKoniec()}}',
-    'async function $a(t,e){const Bme_s=Bses_opcje(null);Bem_krokStart();try{return await f()}catch(Bme_x){throw Bpz_zamien(Bme_s,Bme_x)}finally{Bem_krokKoniec()}}',
-    'async function Bpu_usun(t,Bpu_s){Bem_krokStart();try{const A=b;return W(A,!0)}finally{Bem_krokKoniec()}}',
-    'async function Ad(t,e){Bem_krokStart();try{const A=b;return W(A,U)}finally{Bem_krokKoniec()}}',
-    "async function VisitTrashChange(patientId,visitId,options,restore){Bem_krokStart();try{return await Ap(patientId,async function(){await commit();if(change.removes.length)Bem_zmiana('stomb',change.removes,session);if(change.writes.length)Bem_zmiana('snap',change.writes.map(row=>({patientId,snapshotId:row.snapshotId})),session)})}finally{Bem_krokKoniec()}}",
-    'async function qa(){Bem_krokStart();try{if(!T())throw new Error("x");return{persons:a,notes:s}}finally{Bem_krokKoniec()}}',
-    'async function ns(t,e,Bpb_o){const Bpi_s=Bses_opcje(null);Bem_krokStart();try{const result=await PatientPortableMutationLock(k,()=>Bzw_podBlokada(i,()=>preparePatientFileImport()));if(!Bses_zmieniona(Bpi_s)){if(result.additions.length)Bem_zmiana("snap",result.additions,Bpi_s);for(const note of result.rescued)Bem_ratunek(note.id,note.updatedAtISO,Bpi_s);for(const change of result.changes)qr(change);if(result.notes.length)Bem_sekcje({patientNotes:result.notes},Bpi_s);Bem_partia("importPatientFromEnvelope")}return W(A,{patientId:i})}catch(Bpi_x){throw Bpz_zamien(Bpi_s,Bpi_x)}finally{Bem_krokKoniec()}}',
-    'async function ss(t,e,Bpb_o){Bem_krokStart();try{const A=b;for(const u of m)await Bzw_podBlokada(k,async function(){if(A>0){Bem_zmiana("snap",Bng_zs.map(function(Bq){return{patientId:u.patientId,snapshotId:Bq.snapshotId}}));y++}else{d++;if(Bng_zn.length)Bem_zmiana("snap",Bng_zn.map(function(Bq){return{patientId:u.patientId,snapshotId:Bq.snapshotId}}))}});await Le(a);Bem_sekcje(a);Bem_partia("mergeVaultBackup");return W(A,{mergedPatientCount:y})}finally{Bem_krokKoniec()}}',
-    'async function as(t,e,n){await Qe(),Ae();try{Bem_krokStart();try{for(const C of m){E+=1;if(J.length)Bem_zmiana("snap",J.filter(function(tt){return tt&&tt.snapshotId}).map(function(tt){return{patientId:C.patientId,snapshotId:tt.snapshotId}}))}await Le(p);Bem_sekcje(p);Bem_partia("restoreVaultBackup");return W(A,{userId:w})}finally{Bem_krokKoniec()}}finally{He()}}',
-  ].join('\n');
-  // Wariant jest czerwony, gdy wyszukiwacz zgłasza błąd formy albo lista miejsc różni się od literału (bez względu na kolejność).
-  const czerwony = (kod) => { const w = miejscaPozaBlokiem(kod); return w.bledy.length + (takieSame(w.miejsca, MIEJSCA_POZA_BLOKIEM) ? 0 : 1); };
-
   it('_eventLog dokładnie raz w pliku; zero odwołań przez obiekt (._eventLog, VildaVault._eventLog, [\'_eventLog\'])', () => {
     expect(ile(ZRODLO, '_eventLog')).toBe(1);
     expect(ZRODLO.match(/\._eventLog\b/g)).toBe(null);
     expect(ZRODLO.match(/VildaVault\s*\.\s*_eventLog/g)).toBe(null);
     expect(ZRODLO.match(/\[\s*['"`]_eventLog['"`]\s*\]/g)).toBe(null);
   });
-
 });
 
 describe('U2(b): pliki produktu poza sejfem nie znają nowego API', () => {
@@ -1872,7 +1817,6 @@ describe('U2(c): wywołania zakazane i reguła domknięcia części magazynu', (
       expect([...new Set(odwolania)].sort(), `${nazwa}: odwołania poza parametry, arguments i zmienne lokalne`).toEqual(spoza);
     }
   });
-
 });
 
 describe('U2(d): najwyższy poziom bloku — tylko deklaracje bez skutków przy ładowaniu', () => {

@@ -117,5 +117,4 @@ describe('P-KOPIA-REV: „Scal kopię konta” zachowuje rewizję i chwilę zmia
     expect(pola(naR), 'kontrola: odtworzenie konta zachowuje oba pola').toEqual(pola(naC));
     expect(pola(naN), '„Scal kopię konta” jak odtworzenie').toEqual(pola(naC));
   });
-
 });

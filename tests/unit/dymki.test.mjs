@@ -82,32 +82,6 @@ describe('VildaDymek — jeden dymek, pozycja z CSS, nie ze stylów inline', () 
 });
 
 describe('P-DYMKI — strażnik: jeden dół dla wszystkich dymków', () => {
-  const NIE_DOTYKAC = /position\s*[:=]\s*"?fixed"?[^}]{0,220}bottom\s*[:=]\s*"?(1rem|16px|18px|24px|26px)/;
-
-  /* Komentarz nagłówkowy modułu CELOWO wymienia zakazane nazwy (tłumaczy, czemu ich nie ma), więc
-     asercja musi najpierw odciąć komentarze — inaczej czytałaby dokumentację zamiast kodu. */
-  function bezKomentarzy(src) {
-    let out = '', i = 0, stan = 'kod', cudzyslow = '';
-    while (i < src.length) {
-      const c = src[i], d = src[i + 1];
-      if (stan === 'kod') {
-        if (c === '/' && d === '*') { stan = 'blok'; i += 2; continue; }
-        if (c === '/' && d === '/') { stan = 'linia'; i += 2; continue; }
-        if (c === '"' || c === "'" || c === '`') { stan = 'tekst'; cudzyslow = c; }
-        out += c; i += 1; continue;
-      }
-      if (stan === 'tekst') {
-        if (c === '\\') { out += c + (d || ''); i += 2; continue; }
-        if (c === cudzyslow) stan = 'kod';
-        out += c; i += 1; continue;
-      }
-      if (stan === 'blok') { if (c === '*' && d === '/') { stan = 'kod'; i += 2; } else i += 1; continue; }
-      if (c === '\n') { stan = 'kod'; out += c; }
-      i += 1;
-    }
-    return out;
-  }
-
   it('obaj właściciele docka publikują --vilda-dol-wolny, każdy w swoim trybie', () => {
     const ios = zrodlo('ios26-ui.js');
     expect(ios).toContain('v.setProperty("--vilda-dol-wolny"');

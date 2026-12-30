@@ -918,6 +918,3 @@ describe('P-SYNC-NADAWCA — cykl w pobraniu i uśpienie', () => {
     await czekajAz(async () => (await A.licz()).total === 0, 'partia importu wysłana');
   });
 });
-
-describe('P-SYNC-NADAWCA — strażniki źródła', () => {
-});

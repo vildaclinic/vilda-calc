@@ -518,4 +518,3 @@ describe('„Wyloguj się” przy zapisie bez potwierdzenia', () => {
     expect([h.okno(), h.kolejnosc, h.wyloguj.mock.calls.length]).toEqual([null, [], 1]);
   });
 });
-

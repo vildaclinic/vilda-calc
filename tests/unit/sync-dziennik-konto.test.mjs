@@ -1147,10 +1147,6 @@ describe('druga karta z tym samym kontem (blokada vilda-sync-db:<userId>)', () =
   }, 30_000);
 });
 
-describe('samotest uprzęży okna magazynu (drugie okno, Web Locks, localStorage, lista baz, moduły)', () => {
-
-});
-
 // ── P-SYNC-NADAWCA-WPIECIA (E2-PR4e2; plan wiersz 8e2; decyzja 4 z 2026-11-11) ──────────────────────────────────────
 // KT1–KT3  zmiana trybu przechowywania z „Komputer prywatny” na „Komputer w pracy” przy włączonym dzienniku
 //          (VildaSync.isEventLogEnabled() === true, atrapa VildaSync w oknie): najpierw wysyłka kolejki

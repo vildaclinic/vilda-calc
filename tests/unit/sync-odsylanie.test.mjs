@@ -968,7 +968,6 @@ describe('notatki i ładunki bez wersji — bez odsyłania, jak dziś', () => {
     expect(w.sejf.r.wiersze.filter((x) => x[0] === 'snap'), 'bez wierszy snap').toEqual([]);
     expect(w.sejf.przeglad, 'wiersze z przeglądu kolejki').toEqual(w['bez odsyłania'].przeglad);
   }, 2 * CZAS);
-
 });
 
 // ── kolejka, kroki, odbiorcy, łączenie wpisów ────────────────────────────────────────────────────────────
@@ -1410,7 +1409,6 @@ describe('wartownik treści przy włączonym przełączniku; samokontrola kopii 
     const sesyjne = typeof ss.klucze === 'function' ? ss.klucze().map((k) => ss.getItem(k)) : [];
     expect(JSON.stringify(sesyjne)).not.toContain(WZ);
   }, CZAS);
-
 });
 
 // ══ Odsyłanie wpisów Kosza (E3-PR0d, P-ZBIEZNOSC-ZDARZEN) ═══════════════════════════════════════════════════════════
@@ -1758,7 +1756,6 @@ describe('odsyłanie wpisów Kosza: zmiana sesji, usuwanie konta, strażnik toż
       expect(wierszeOd(o, s0).map(opis), `${kod}: wiersze`).toEqual([]);
     }
   }, 2 * CZAS);
-
 });
 
 describe('odsyłanie wpisów Kosza: błędy osobno dla każdego kandydata', () => {
@@ -1780,7 +1777,6 @@ describe('odsyłanie wpisów Kosza: błędy osobno dla każdego kandydata', () =
     expect(wierszeKosza(o,s0)).toEqual([unreadable(s.v),unreadable(q.w[0])]);
     h.rozbroj();
   }, CZAS);
-
 });
 
 describe('odsyłanie wpisów Kosza: stałe, kanon, reguła pola i samo wygaśnięcie z kodu sejfu', () => {
@@ -2080,7 +2076,6 @@ describe('odsyłanie wpisów Kosza: odbiorcy, samo wygaśnięcie treści i okno 
     expect((await zastosuj(X, odA[0])).status).toBe('applied');
     expect(wierszeOd(X, sX2).map(opis), 'B po granicy, kolejne zdarzenie z v: 0').toEqual([]);
   }, 2 * CZAS);
-
 });
 
 async function ukrytyWpis(o, { zQ = false, emisjaB = false } = {}) {
@@ -2203,7 +2198,6 @@ describe('odsyłanie ukrytego wpisu Kosza karty usuniętej: późniejsza wersja 
     expect(wierszeKosza(o, s0).map(opis), 'wiersze stomb').toEqual([]);
     expect(wierszeOd(o, s0).map((w) => [w.kind, String(w.entityKey).split('/').map((x) => (x === s.Q ? 'Q' : x === s.v ? 'v' : x === s.P ? 'P' : '?')).join('/'), w.state]), 'odesłanie wersji, która wróciła pod Q').toEqual([['snap', 'Q/v', 'pending']]);
   }, CZAS);
-
 });
 
 describe('odsyłanie ukrytego wpisu Kosza: drogi bez odsyłania (pełna kopia, delta, stara delta)', () => {
@@ -2263,11 +2257,6 @@ describe('odsyłanie ukrytego wpisu Kosza: „Usuń pacjenta” we własnym i w 
       expect(wierszeOd(s.B, sB).map(opis), 'B: wiersze').toEqual([]);
     }, 2 * CZAS);
   }
-
-});
-
-describe('odsyłanie ukrytego wpisu Kosza: błędy, sesja, usuwanie konta i koszt odczytu kart', () => {
-
 });
 
 describe('odsyłanie ukrytego wpisu Kosza: warunki z kodu sejfu (funkcje czyste) i forma odczytu kart', () => {
@@ -2370,7 +2359,6 @@ describe('odsyłanie ukrytego wpisu Kosza: przełącznik wyłączony, bramka i t
     expect({ sejf: a.echo, bez: b.echo }, 'odczyty pola przełącznika').toEqual({ sejf: MA_ECHO ? 2 : 0, bez: 0 });
     expect({ sejf: a.klucz, bez: b.klucz }, 'odczyty klucza przełącznika').toEqual({ sejf: MA_ECHO ? 2 : 0, bez: 0 });
   }, 2 * CZAS);
-
 });
 
 // Wstrzymanie „Usuń pacjenta”: na zatwierdzeniu nagrobka zastosowanie czeka, kolejka bez wierszy; na usunięciu karty

@@ -295,7 +295,6 @@ describe('Klirens — conditional update of one existing canonical note', () => 
     const created = await dev.vault.savePatientNote({ patientId: before.patientId, baseRev: 999, title: 'Fikcyjna nowa notatka' });
     expect(created.isNew).toBe(true);
   });
-
 });
 
 describe('Klirens — create-once acknowledgement without an unsafe upsert retry', () => {

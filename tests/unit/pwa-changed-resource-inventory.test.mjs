@@ -1,27 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { changedResources, NON_PRECACHE_DIAGNOSTICS, NOT_LOADED_YET, precacheUrls } from '../support/pwa-changed-resource-inventory.mjs';
-
-let directory, baselineTree, currentTree;
-function write(tree, name, value) { fs.writeFileSync(path.join(tree, name), value); }
-beforeEach(() => {
-  directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pwa-resource-inventory-test-'));
-  baselineTree = path.join(directory, 'baseline'); currentTree = path.join(directory, 'current');
-  fs.mkdirSync(baselineTree); fs.mkdirSync(currentTree);
-  write(baselineTree, 'service-worker-kalorii.js', "const PRECACHE_URLS = ['/old.js?v=1'];");
-  write(currentTree, 'service-worker-kalorii.js', "const PRECACHE_URLS = ['/old.js?v=1', '/old.js?v=2', '/new.js?v=1'];");
-  write(baselineTree, 'old.js', 'previous production bytes');
-  write(currentTree, 'old.js', 'reviewed current bytes');
-  write(currentTree, 'new.js', 'newly introduced production bytes');
-});
-afterEach(() => fs.rmSync(directory, { recursive: true, force: true }));
-
-describe('PWA upgrade inventory — changed existing files and genuine additions', () => {
-
-});
 
 // The offline upgrade specs run only at night. This check runs on every PR, so a new file without a precache entry
 // is found before the merge: P-OTYLOSC-WPISY-FUNKCJE passed PR checks and would have failed only the nightly run.

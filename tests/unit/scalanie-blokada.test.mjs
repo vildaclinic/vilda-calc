@@ -460,7 +460,6 @@ describe('Limit czasu blokady w scalaniu (Web Locks)', () => {
 
 describe('strażniki źródła', () => {
   const src = readFileSync(path.join(repoRoot, 'vilda_vault.js'), 'utf8');
-  const le = src.slice(src.indexOf('async function Le(t,e){'), src.indexOf('prunedSnapshotCount:Bkz_S.przyciete||0}'));
 
   it('delty na żywo idą tą samą drogą (applyEncryptedDelta → Le)', () => {
     expect(src).toContain('applyEncryptedDelta:ps,');

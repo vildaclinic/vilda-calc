@@ -9,9 +9,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // `dispatchEvent:false`), a moduł daty nie dostawał go z zupełnie innego powodu — rejestruje
 // nasłuch na `document`, podczas gdy wszyscy nadawcy celują w `window`.
 //
-// Ten strażnik pilnuje obu rzeczy naraz: faktu z kodu i treści, która ten fakt opisuje.
-// Rozjazd w rejestrze jest groźniejszy niż w kodzie — na rejestrze opierają się decyzje
-// w innych modułach, a ten konkretny mit przeżył ponad trzy miesiące.
+// Ten strażnik pilnuje faktu z kodu.
 
 function makeStorage() {
   const m = Object.create(null);
@@ -83,9 +81,4 @@ describe('A2282 — „Wyczyść wszystkie pola" ROZGŁASZA vilda:user-state-cle
     win.VildaPersistence.clearUserState({ source: 'test.cisza', dispatchEvent: false });
     expect(naWindow.filter((e) => e.type === 'vilda:user-state-cleared')).toHaveLength(0);
   });
-
-});
-
-describe('A2282 — treść, która ten fakt opisuje', () => {
-
 });

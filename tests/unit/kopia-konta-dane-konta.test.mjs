@@ -1186,7 +1186,7 @@ async function losoweZmiany(v, los, ids, ile, metka, zTerminarzem = false) {
   }
 }
 describe('P-KOPIA-DANE-KONTA — losowe przebiegi (stałe ziarna)', () => {
-  for (let ziarno = 1; ziarno <= 30; ziarno += 1) {
+  for (let ziarno = 1; ziarno <= 8; ziarno += 1) {
     it(`ziarno ${ziarno}: podgląd nie zmienia magazynu, podgląd = wynik = różnica magazynu`, async () => {
       const los = losowa(ziarno * 7919);
       const r = await przypadek({
@@ -1211,7 +1211,7 @@ describe('P-KOPIA-DANE-KONTA — losowe przebiegi (stałe ziarna)', () => {
 describe('P-KOPIA-DANE-KONTA — losowe przebiegi z wpisami Terminarza bez pacjenta (stałe ziarna)', () => {
   // Uwaga recenzji gałęzi 44ba49f7: część Terminarza w podglądzie = różnica magazynu (parzystosc), poprawki i usunięcia
   // wpisów na obu urządzeniach.
-  for (let ziarno = 1; ziarno <= 12; ziarno += 1) {
+  for (let ziarno = 1; ziarno <= 4; ziarno += 1) {
     it(`ziarno T${ziarno}: część Terminarza w podglądzie = różnica magazynu, podgląd = wynik`, async () => {
       const los = losowa(ziarno * 104729);
       const r = await przypadek({

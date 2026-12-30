@@ -116,5 +116,4 @@ describe('vilda_auth_ui.js — kształt źródła po audycie karty „Przypomnie
     // chwili porównuje ją zamiast rev (tests/unit/konflikt-edycji-notatki-chwila.test.mjs).
     expect(AUTH_UI_SOURCE).toContain('baseRev: row.n.rev || 0, baseUpdatedAtISO: row.n.updatedAtISO || null, action: kind');
   });
-
 });

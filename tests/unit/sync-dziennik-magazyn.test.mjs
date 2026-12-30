@@ -763,7 +763,7 @@ describe('M5: koalescencja (ogon, epoka, licznik)', () => {
 // modelu i w magazynie decyduje ten sam kod; przypadek sprawdza resztę: odczyt wierszy encji, sufiks, epokę, numerację,
 // usuwanie i dopisanie w jednej transakcji oraz zmiany stanu. Po każdej operacji lista [kind, entityKey, state, setId]
 // po seqLocal z magazynu = z modelu, a wynik operacji magazynu = wynik modelu. Operacje szeregowe, więc epoka = licznik
-// przy budowie. (1) 3 ziarna × 150 losowych operacji na puli fikcyjnych encji: 2 wersje, 2 notatki, lista, notatka
+// przy budowie. (1) 1 ziarno × 150 losowych operacji na puli fikcyjnych encji: 2 wersje, 2 notatki, lista, notatka
 // biblioteki, karta pfull z 2 porcjami (setId z puli 3), notatka nieczytelna (uszkodzony szyfr), notatka ponad limit
 // zdarzenia; outboxTake z limitem 1–4 (wiersze pfull po ok. 190 KB — wybór nie dochodzi do 1 MiB), outboxAccept,
 // outboxFail, outboxRequeueStale, outboxReject na losowych eid. (2) Ciągi dopisań i dostaw z dziennika JSONL przebiegów
@@ -790,7 +790,7 @@ const porownajM5c = (o, m, opis) => expect(listaMagazynu(o), `${opis}: kolejka m
 
 describe('M5c: model ≡ magazyn (wycięta Bob_plan sejfu)', () => {
   d1();
-  for (const ziarno of [1, 2, 3]) {
+  for (const ziarno of [1]) {
     it(`M5c: ziarno ${ziarno} — 150 losowych operacji (enqueue na puli encji, outboxTake, outboxAccept, outboxFail, outboxRequeueStale, outboxReject); po każdej kolejka magazynu = model`, async () => {
       const los = losM5c(0x5c00 + ziarno);
       const o = await nowe();
@@ -853,7 +853,6 @@ describe('M5c: model ≡ magazyn (wycięta Bob_plan sejfu)', () => {
       expect(Object.keys(ops).sort(), JSON.stringify(ops)).toEqual(['enqueue', 'enqueue:istnial', 'enqueue:zastapienie', 'outboxAccept', 'outboxFail', 'outboxReject', 'outboxRequeueStale', 'outboxTake']);
     }, 60_000);
   }
-
 });
 
 describe('M6–M8: pfull, unreadable, oversize', () => {

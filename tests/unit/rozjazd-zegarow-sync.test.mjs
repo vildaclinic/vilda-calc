@@ -202,5 +202,4 @@ describe('G17 — droga werdyktu do lekarza', () => {
     expect(i).toBeGreaterThan(0);
     expect(INLINE.slice(i, i + 200)).toContain('t.warn!==!0||!(t.offsetMs>0)');
   });
-
 });

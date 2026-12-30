@@ -18,7 +18,6 @@ const zmienione = (m) => {
 const wszystkie = (zestaw, re) => [...zestaw.values()].flatMap((t) => t.match(re) || []);
 
 describe('nazwa produktu na stronach i w manifeście', () => {
-
   it('zmyślona nazwa trafia wszędzie, a dawna zostaje tylko w wyjątkach', () => {
     const nowe = zmienione(zNazwa('Nazwa Testowa'));
     const zostalo = [...nowe].flatMap(([p, t]) => wystapieniaNazwy(t, marka, p).map((w) => `${p}: ${w.tekst}`)).sort();

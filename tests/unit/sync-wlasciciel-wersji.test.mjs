@@ -1577,7 +1577,7 @@ describe('P-SYNC-WLASCICIEL-2 — inna karta przeglądarki zmienia Y albo X mię
   // i wchodzi między wpisy x1 i x2. [Na 57dd05a czerwone 28 z 40 — oznaczone; na 32b6557 czerwone tylko testy kosza
   // i „Scal pacjentów” X → W (8) — tam x1 leży w oknie już pod Y, więc kosz w X odmawia, a scalenie X → W jej nie bierze.]
   // Dane FIKCYJNE.
-  const BLOKADY = { 'kolejka strony': () => null, 'atrapa Web Locks': () => atrapaLocks() };
+  const BLOKADY = { 'atrapa Web Locks': () => atrapaLocks() };
   const OKNA = ['V1', 'V2'];
   const jestGdzies = (s, nazwa) => Object.values(s.karty).some((k) => k.wersje.includes(nazwa));
 
@@ -2632,7 +2632,6 @@ describe('P-SYNC-WLASCICIEL — poprawka albo gwiazdka wizyty starej karty na ur
     expect(s.nagrobki).toEqual(['X', 'Y']);
     expect(s.sieroty).toBe(0);
   }, CZAS);
-
 });
 
 describe('P-SYNC-WLASCICIEL — rev wyniku bez nadmuchania i pętla scaleń', () => {
@@ -2815,9 +2814,6 @@ describe('P-SYNC-WLASCICIEL — retencja zachowuje poprawkę przeniesionej wizyt
       expect(pomiaryZ((await A.v.getLatestSnapshot(Z)).payload)).toBe('60:120,66:123,72:126,78:129,84:132,90:135,96:138');
     } finally { vi.useRealTimers(); }
   }, 120_000);
-});
-
-describe('P-SYNC-WLASCICIEL — pomocnik testów kartaWzgledem', () => {
 });
 
 // [CZERWONY na audyt — tych funkcji i wywołań nie było]
@@ -3347,7 +3343,6 @@ describe('strażniki źródła (P-SYNC-WLASCICIEL)', () => {
     expect(publish).toContain("Bsb_wyslij(A() + '/v1/slots/' + material.slotId + '/events', body, current)");
     expect(integ).toContain('function Bsb_wyslij(u,l,current){if(current&&!current()||!PatientClinicalLegacyAllowed("direct-delta"))return!1;var ok=!1;try{ok=n.navigator.sendBeacon(u,l)===!0}catch{}if(ok||typeof n.fetch!="function")return ok;');
   });
-
 });
 
 // ── E3-PR0e3: zapis wersji wracającej do karty wpisu tylko pod blokadą tej karty ─────────────────────────────────────

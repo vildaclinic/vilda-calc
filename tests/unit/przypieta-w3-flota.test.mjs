@@ -4,8 +4,7 @@
 // po sobie), 8 kolejności pierwszych scaleń, 3 rundy pełnej wymiany i runda kontrolna bez zapisów. Prawdziwy
 // vilda_vault.js, sejfy w pamięci, sztuczny zegar, dane wyłącznie fikcyjne („Testowy Jan”, wizyta 103 cm / 23 kg).
 // Uprząż: polkrata-uprzaz.mjs. Identyfikatory zgłoszeń (Z1, F-B…) — w nawiasach, opis w docs/clinical/ALGORITHMS.md
-// (P-PRZYPIETA-POLKRATA). Na końcu pliku przegląd 2 (2026-10-22): gałęzie bez testu zachowania (R2P-4) i znane
-// ograniczenia floty mieszanej (R2P-1, R2P-2, R2P-3, R2-K2, R2-K3) — do decyzji właściciela.
+// (P-PRZYPIETA-POLKRATA). Na końcu pliku przegląd 2 (2026-10-22): gałęzie bez testu zachowania (R2P-4).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   zegar, sztucznyZegar, przesunZegar, urzadzenia, sync, rundy, widoki, poprawMase, przypnij, przytnij, zeruj, zapisy, gdzie,
@@ -62,9 +61,6 @@ describe('W3 z odciskiem treści: zmiana gwiazdki i poprawka zrobione razem prze
   wszedzie('Z1a: C 74; P (221) poprawia 58, potem przypina', P221, async (u, s) => {
     await krok(() => poprawMase(u.C, s, 74)); await krok(() => poprawMase(u.P, s, 58)); await krok(() => przypnij(u.P, s, true));
   }, 'karta 58*');
-  wszedzie('Z1b: C 74; P (221) przypina, potem poprawia 58', P221, async (u, s) => {
-    await krok(() => poprawMase(u.C, s, 74)); await krok(() => przypnij(u.P, s, true)); await krok(() => poprawMase(u.P, s, 58));
-  }, 'karta 58*');
   wszedzie('Z1c: gwiazdka K na trzech; C 74; P (221) poprawia 58 i odpina', P221, async (u, s) => {
     await krok(async () => { await przypnij(u.K, s, true); await sync(u.K, u.P); await sync(u.K, u.C); });
     await krok(() => poprawMase(u.C, s, 74)); await krok(() => poprawMase(u.P, s, 58)); await krok(() => przypnij(u.P, s, false));
@@ -75,16 +71,6 @@ describe('W3 z odciskiem treści: zmiana gwiazdki i poprawka zrobione razem prze
   wszedzie('F-B B2: gwiazdka P na trzech; C (221) odpina; P bez wiedzy 58; C później 74', C221, async (u, s) => {
     await krok(async () => { await przypnij(u.P, s, true); await sync(u.P, u.C); await sync(u.P, u.K); });
     await krok(() => przypnij(u.C, s, false)); await krok(() => poprawMase(u.P, s, 58)); await krok(() => poprawMase(u.C, s, 74));
-  }, 'karta 74');
-  wszedzie('F-B U3: P 58; C (221) 74, potem przypina', C221, async (u, s) => {
-    await krok(() => poprawMase(u.P, s, 58)); await krok(() => poprawMase(u.C, s, 74)); await krok(() => przypnij(u.C, s, true));
-  }, 'karta 74*');
-  wszedzie('F-B U4: C (221) przypina i wysyła; P zna gwiazdkę i poprawia 58; C 74 przed pobraniem', C221, async (u, s) => {
-    await krok(async () => { await przypnij(u.C, s, true); await sync(u.C, u.P); await sync(u.C, u.K); });
-    await krok(() => poprawMase(u.P, s, 58)); await krok(() => poprawMase(u.C, s, 74));
-  }, 'karta 74*');
-  wszedzie('kontrola F-B B3: P 58; C (221) później 74, bez gwiazdki', C221, async (u, s) => {
-    await krok(() => poprawMase(u.P, s, 58)); await krok(() => poprawMase(u.C, s, 74));
   }, 'karta 74');
   // Z2: przypięcie i odpięcie starszej aplikacji, kopia z gwiazdką na K i C — odpięcie późniejsze wygrywa (odcisk ten sam:
   // starsza aplikacja wróciła do stanu rejestru).
@@ -123,10 +109,6 @@ describe('W3: poprawka z okna otwartego przed synchronizacją nie zmienia gwiazd
     await krok(() => przypnij(u.K, s, false)); await krok(() => sync(u.K, u.P));
     await krok(() => zapiszZOkna(u.P, s, kopia, 58));
   }, 'karta 58');
-  wszedzie('kontrola: gwiazdka K dochodzi do P po zapisie z okna', {}, async (u, s) => {
-    const kopia = await otworz(u.P, s); przesunZegar(M);
-    await krok(() => przypnij(u.K, s, true)); await krok(() => zapiszZOkna(u.P, s, kopia, 58));
-  }, 'karta 58*');
 });
 
 describe('W3: chwila treści wpisu kosza starszej aplikacji po aktualizacji — z treści (Z4)', () => {
@@ -181,17 +163,6 @@ describe('W3: „Odepnij i usuń” w starszej aplikacji — rejestr nagrobka ty
   };
   wszedzie('T4: P (221) przypina i „Odepnij i usuń”; C bez wiedzy poprawia 74', P221, t4, 'karta 74');
   wszedzie('T4b: jak T4, C potem przycina', P221, async (u, s) => { await t4(u, s); await krok(() => przytnij(u.C, s)); }, 'brak');
-  // Znane ograniczenie (ALGORITHMS, „Flota mieszana”): gdy inne urządzenie ma kopię z gwiazdką ze starszej aplikacji,
-  // jej odpięcia nie zna nikt (221 go nie zapisuje) — wizyta wraca z gwiazdką (T4K, T4d; f612fe09: 74 / brak albo kosz).
-  // Test pilnuje dzisiejszego wyniku; zmiana na cel D2 = a („karta 74” / „brak”) to sygnał do aktualizacji opisu.
-  const t4k = async (u, s) => {
-    await krok(async () => { await przypnij(u.P, s, true); await sync(u.P, u.K); });
-    await krok(() => doKosza(u.P, s)); await krok(() => poprawMase(u.C, s, 74));
-  };
-  // K odebrało gwiazdkę przed aktualizacją sejfu. P może wtedy jeszcze
-  // odpiąć wizytę w 221, bez współczesnego znacznika odpięcia.
-  wszedzie('znane ograniczenie T4K: P (221) przypina i wysyła K, „Odepnij i usuń” na P; C poprawia 74', { P:'S221', K:'S276' }, t4k, 'karta 74*');
-  wszedzie('znane ograniczenie T4d: jak T4K, C potem przycina', { P:'S221', K:'S276' }, async (u, s) => { await t4k(u, s); await krok(() => przytnij(u.C, s)); }, 'karta 23*');
 });
 
 describe('W3: wersje bez pól W3 (dane sprzed W3) — odpięcie starszej aplikacji (K2 MU1, Z3, Z2)', () => {
@@ -206,9 +177,6 @@ describe('W3: wersje bez pól W3 (dane sprzed W3) — odpięcie starszej aplikac
   const zaktualizuj = async (u, nazwy) => { for (const n of nazwy) u[n] = await aktualizuj(u[n], 'N'); };
   wszedzie('Z3 / MU1: odpięcie w drodze, potem aktualizacja P, K i C', S221, async (u, s) => {
     await przypnijOdepnij(u, s); await zaktualizuj(u, ['P', 'K', 'C']);
-  }, 'karta 23');
-  wszedzie('Z3: odpięcie w drodze, aktualizuje się tylko K', S221, async (u, s) => {
-    await przypnijOdepnij(u, s); await zaktualizuj(u, ['K']);
   }, 'karta 23');
   wszedzie('Z2 (dane sprzed W3): K i C zaktualizowane, P (221) przypina, wysyła i odpina', S221, async (u, s) => {
     await zaktualizuj(u, ['K', 'C']); await przypnijOdepnij(u, s);
@@ -236,15 +204,6 @@ describe('W3: poprawka wersji przypiętej bez stempla po przycięciu z zegara do
     await krok(async () => { await przytnijZPrzyszlosci(u.K, s); await sync(u.K, u.P); });
     await krok(() => poprawMase(u.P, s, 58)); przesunZegar(M); await krok(() => poprawMase(u.C, s, 74));
   }, 'karta 74*');
-  // Znane ograniczenie (rozjazd zegarów, G17/D13): poprawka zrobiona po przycięciu na urządzeniu, które o nim wie, a potem
-  // świadome odpięcie na urządzeniu, które go nie zna — chwila odpięcia jest przed chwilą przycięcia z zegara do przodu,
-  // więc retencja usuwa wizytę (wcześniej poprawka ze stemplem ją ratowała). Wizyta świadomie odpięta; retencja i tak
-  // usunęłaby ją przy następnym zapisie.
-  wszedzie('znane ograniczenie G1: P przypina i wysyła C; K (+60 min) przycina i wysyła P; P 58; C (bez nagrobka) odpina', {}, async (u, s) => {
-    await krok(async () => { await przypnij(u.P, s, true); await sync(u.P, u.C); });
-    await krok(async () => { await przytnijZPrzyszlosci(u.K, s); await sync(u.K, u.P); });
-    await krok(() => poprawMase(u.P, s, 58)); await krok(() => przypnij(u.C, s, false));
-  }, 'brak');
 });
 
 describe('W3: dwa różne rekordy złożone z tą samą rev i chwilą a starsza aplikacja (F-D)', () => {
@@ -450,91 +409,4 @@ describe('Przegląd 2: odcisk treści — przypięcie i odpięcie starszej aplik
     await krok(() => przypnij(u.P, s, true)); await krok(() => przypnij(u.P, s, false));
     await krok(() => przypnij(u.K, s, true));
   }, 'karta 33*');
-});
-
-// Znane ograniczenia floty mieszanej po przeglądzie 2 (ALGORITHMS, „Ograniczenia, flota mieszana”; decyzja właściciela).
-// Testy pilnują dzisiejszego wyniku; zmiana to sygnał do aktualizacji opisu i listy „Do potwierdzenia przez właściciela”.
-describe('Znane ograniczenia floty mieszanej (przegląd 2)', () => {
-  // R2P-1 / R4 (P-POZNIEJSZA-POPRAWKA): „Przywróć” w starszej aplikacji nie zmienia treści ani gwiazdki (ten sam odcisk),
-  // więc liczy się jak potwierdzenie gwiazdki, nie jak zmiana treści w chwili przywrócenia — poprawka 58 z C, zrobiona
-  // bez wiedzy o koszu, wygrywa z przywróceniem 23 (f612fe09 i flota samych 221: karta 23).
-  wszedzie('znane ograniczenie T-E: K do kosza i wysyła P; C bez wiedzy 58; P (221) „Przywróć”', { P: 'S221' }, async (u, s, urz) => {
-    await doKosza(u.K, s); await sync(u.K, u.P); przesunZegar(M);
-    await poprawMase(u.C, s, 58); przesunZegar(M);
-    await u.P.restoreTrashedSnapshot(urz.pid, s); przesunZegar(M);
-  }, 'karta 58');
-  // R2P-3: zapis starszej aplikacji bez zmiany treści (np. „Edytuj” wiersza z tymi samymi wartościami) — ten sam odcisk,
-  // więc rejestr gwiazdki w chwili zapisu: zdejmuje wcześniejsze przypięcie z innego urządzenia (T-D1, wbrew D1 = C)
-  // albo cofa świadome odpięcie (T-D2, wbrew D2 = a). f612fe09 i flota samych 221: ten sam wynik (bez regresji wobec
-  // wydania).
-  wszedzie('znane ograniczenie T-D1: K przypina; P (221) bez wiedzy zapisuje 23 → 23', { P: 'S221' }, async (u, s) => {
-    await krok(() => przypnij(u.K, s, true)); await krok(() => poprawMase(u.P, s, 23));
-  }, 'karta 23');
-  wszedzie('znane ograniczenie T-D2: K przypina i wysyła P; K odpina; P (221) zapisuje 23 → 23', { P: 'S221' }, async (u, s) => {
-    await krok(async () => { await przypnij(u.K, s, true); await sync(u.K, u.P); });
-    await krok(() => przypnij(u.K, s, false)); await krok(() => poprawMase(u.P, s, 23));
-  }, 'karta 23*');
-  wszedzie('znane ograniczenie T-F′: jak T-F, ale przycina samo P (jak f612fe09)', { P: 'S221', K: 'S221', C: 'S221' }, async (u, s) => {
-    await krok(async () => { await przypnij(u.P, s, true); await sync(u.P, u.K); await sync(u.P, u.C); });
-    await krok(() => przypnij(u.P, s, false));
-    for (const n of ['P', 'K', 'C']) u[n] = await aktualizuj(u[n], 'N');
-    await krok(() => przytnij(u.P, s));
-  }, 'karta 23*');
-  // R2-K2 (PD-13, F3): rekord złożony dostaje rev = wyższa + 1, a starsza aplikacja porównuje najpierw rev. Gwiazdka i
-  // poprawka 37 na dwóch niezsynchronizowanych nowych urządzeniach (rekord złożony 37* r2), potem poprawka 50 offline na
-  // starszym (r1), które najpierw pobiera: późniejsza poprawka 50 ginie na wszystkich, także na urządzeniu, które ją
-  // wpisało. Flota samych 221: 50 (wcześniejsza 37 i gwiazdka giną tam zamiast niej).
-  async function r2k2(flota, stary) {
-    const [A, B] = ['P', 'K', 'C'].filter((n) => n !== stary);
-    zegarRano();
-    const { u, sid } = await urzadzenia(['P', 'K', 'C'], flota);
-    przesunZegar(M); await poprawMase(u[B], sid, 37);
-    przesunZegar(M); await przypnij(u[A], sid, true);
-    przesunZegar(M); await sync(u[A], u[B]); await sync(u[B], u[A]);
-    przesunZegar(M); await poprawMase(u[stary], sid, 50);
-    przesunZegar(M); await sync(u[A], u[stary]); await sync(u[stary], u[A]);
-    const lista = Object.values(u);
-    await rundy(lista, 3);
-    const w = await widoki(u, sid);
-    zeruj(lista); await rundy(lista, 1);
-    return { w: [...new Set(Object.values(w))], zap: Object.values(zapisy(lista)).reduce((s, z) => s + z.lista + z.wersje + z.karty, 0) };
-  }
-  // R2-K3 (ta sama klasa co R2-K2, bez F-D): jeden blob jak w vilda_sync.js (wysyłka z If-Match, po 412 pobranie, scalenie,
-  // wysyłka). K 37 i C 41 offline, P przypina i wysyła, O (221) pobiera gwiazdkę; K, potem C wysyłają po kolei — C składa
-  // 41* z rekordem K (rev 3). O później poprawia 50 offline i wysyła: 50 ginie (f612fe09 i flota samych 221: 50*).
-  async function r2k3(flota) {
-    zegarRano();
-    const { u, sid } = await urzadzenia(['P', 'K', 'C', 'O'], flota);
-    const srv = { blob: null, etag: 0, autor: null };
-    const publikuj = async (v) => {
-      srv.blob = JSON.stringify(await v.exportSyncPayload());
-      srv.autor = v; v.__etag = ++srv.etag;
-    };
-    const pobierz = async (v) => {
-      if (srv.blob) {
-        try { await v.mergeSyncPayload(JSON.parse(srv.blob)); }
-        catch (error) {
-          if (error?.code !== 'PATIENT_RECORD_UPDATE_REQUIRED' || v.__app !== 'N' || srv.autor.__app === 'N') throw error;
-          Object.assign(srv.autor, await aktualizuj(srv.autor));
-          await publikuj(srv.autor);
-          await v.mergeSyncPayload(JSON.parse(srv.blob));
-        }
-      }
-      v.__etag = srv.etag;
-    };
-    const wyslij = async (v) => { if (v.__etag !== srv.etag) await pobierz(v); await publikuj(v); };
-    // Odbiorcy mają już tę samą historię. Stan początkowy publikuje K;
-    // O nadal edytuje offline prawdziwym kodem 221, aż do własnej wysyłki.
-    await wyslij(u.K);
-    for (const n of ['P', 'C', 'O']) await pobierz(u[n]);
-    przesunZegar(M); await poprawMase(u.K, sid, 37);
-    przesunZegar(M); await poprawMase(u.C, sid, 41);
-    przesunZegar(M); await przypnij(u.P, sid, true); await wyslij(u.P);
-    przesunZegar(M); await pobierz(u.O);
-    await wyslij(u.K); await wyslij(u.C);
-    przesunZegar(M); await poprawMase(u.O, sid, 50);
-    przesunZegar(M); await wyslij(u.O);
-    for (let r = 0; r < 3; r += 1) for (const n of ['P', 'K', 'C', 'O']) { await pobierz(u[n]); await wyslij(u[n]); }
-    return [...new Set(Object.values(await widoki(u, sid)))];
-  }
 });

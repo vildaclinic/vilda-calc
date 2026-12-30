@@ -317,12 +317,6 @@ export const SCENARIUSZE = {
     kroki: async (u) => { await przypnij(u, 'P', true); await doKosza(u, 'K'); await popraw(u, 'C', 74); await przytnij(u, 'C'); },
     regula: 'brak', alternatywa: 'karta 23*',
   },
-  'S4-kontrola': {
-    opis: 'S4 bez kosza: t1 gwiazdka na P; t3 C poprawia na 74; t4 C przycina',
-    przygotuj: 'jan12', kolejnosci: KOLEJNOSCI_8,
-    kroki: async (u) => { await przypnij(u, 'P', true); przesunZegar(60e3); await popraw(u, 'C', 74); await przytnij(u, 'C'); },
-    regula: 'brak', alternatywa: 'karta 23*',
-  },
   S5: {
     opis: '4 urządzenia: P gwiazdka i poprawka 99 (rev 2); K kosz; D poprawia po koszu na 74 (rev 1); C przycina',
     przygotuj: 'jan12x4', kolejnosci: KOLEJNOSCI_S5,
@@ -465,13 +459,6 @@ export const SCENARIUSZE = {
       await przywrocPierwsze(u);
     },
     poRundach: async (u) => ({ pierwsze: u.pierwszePrzywroc, ...(await przywrocNaP(u, 1)) }),
-    regula: 'karta 78',
-  },
-  'PRZ-kontrola': {
-    opis: 's2 ostatnią wersją karty na P: P poprawia s2 (78) i daje s1 do kosza; K (bez wiedzy) daje s2 do kosza później; po rundach „Przywróć” s2 na P',
-    przygotuj: 'jan2', kolejnosci: KOLEJNOSCI_8,
-    kroki: async (u) => { await popraw(u, 'P', 78); await doKosza(u, 'P', u.s1); await doKosza(u, 'K'); },
-    poRundach: (u) => przywrocNaP(u, 1),
     regula: 'karta 78',
   },
   'PRZ-po-koszu': {

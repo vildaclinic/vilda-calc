@@ -291,7 +291,6 @@ describe('pasek: wykres lekkiego renderera (decyzje 6.21, 6.22)', () => {
     expect(jeden.points[0].x).toBe((jeden.plotLeft + jeden.plotRight) / 2);
     expect(jeden.dateLabels.map((d) => d.index)).toEqual([0]);
   });
-
 });
 
 describe('pasek: kiedy jest ukryty (decyzja 6.9) i tożsamość pacjenta', () => {

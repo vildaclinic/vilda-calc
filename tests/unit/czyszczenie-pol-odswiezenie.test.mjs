@@ -29,14 +29,12 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // tożsamości punktów GH (vilda_advanced_growth.js) oraz daje importowi pierwszeństwo na ścieżce
 // wczytania (ghReimport). Trzeci blok testów pilnuje nowego zachowania.
 //
-// Test uruchamia PRAWDZIWY moduł na atrapie okna i woła prawdziwe `clearAllData`. Kontrola
-// negatywna przywraca `scheduleTimeout` w kroku zdarzeń i pokazuje, że wtedy zdarzenia nie lecą.
+// Test uruchamia PRAWDZIWY moduł na atrapie okna i woła prawdziwe `clearAllData`.
 
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const czytaj = (plik) => readFileSync(path.join(korzen, plik), 'utf8');
 const POLA_Z_ODSWIEZENIEM = ['age', 'ageMonths', 'height', 'weight', 'sex'];
 const QE_NAPRAWIONE = 'try{setTimeout(()=>{try{r.__vildaSuspendAdvIntakeSync=!1';
-const QE_ZEPSUTE = QE_NAPRAWIONE.replace('try{setTimeout(', 'try{scheduleTimeout(');
 
 function makeStorage() {
   const m = Object.create(null);
@@ -116,7 +114,6 @@ describe('P-MINI-WYCZYSC — „Wyczyść wszystkie pola" odświeża nasłuchy p
       expect(pola[id].zdarzenia, `${id}: change po wyczyszczeniu`).toContain('change');
     }
   });
-
 });
 
 describe('P-GH-TOZSAMOSC rata 2 — po wyczyszczeniu flagi zawieszenia opadają w następnym ticku', () => {
@@ -159,7 +156,6 @@ describe('P-GH-TOZSAMOSC rata 2 — po wyczyszczeniu flagi zawieszenia opadają 
 });
 
 describe('P-MINI-WYCZYSC — treść, którą ten test chroni', () => {
-
   it('mini-podsumowanie (custom-fixes.js) odświeża się z input/change — to te zdarzenia niesie poprawka', () => {
     const cf = czytaj('custom-fixes.js');
     // Powłoka app.html: nasłuch w fazie przechwytywania na dokumencie ramki Start.

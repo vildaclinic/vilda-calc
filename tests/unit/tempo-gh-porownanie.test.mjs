@@ -56,7 +56,6 @@ describe('Segmenty wg preparatu — jedna implementacja, pełna nazwa, tempo z o
     expect(r.segments[0].tempoKrotki).toBe(true);
     expect(r.segments[0].tempoOknoMies).toBe(2);
   });
-
 });
 
 describe('Panel porównania i warstwa GH Karty pacjenta liczą przez odcinek()', () => {
@@ -128,5 +127,4 @@ describe('Dietetyka — jedna kaskada prognozy wzrastania', () => {
       delete globalThis.KCAL_PER_KG; delete globalThis.CHILD_AGE_MIN; delete globalThis.getLMS; delete globalThis.toNormalBMITarget;
     }
   });
-
 });

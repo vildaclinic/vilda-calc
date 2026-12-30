@@ -1,7 +1,7 @@
 // E2-PR0 — test uprzęży tests/support/urzadzenie-sync.mjs. Pilnuje, że narzędzia mierzą to, co deklarują: dwa urządzenia
 // jednego konta (bliźniak przez klon stanu adaptera Ze) wymieniają bloby i delty przez prawdziwy vilda_sync.js i atrapę
 // workera, ruch jest przypisany do urządzenia po hoście, strażnik sieci łapie każde żądanie spoza atrapy, sprzątanie czeka
-// na pracę w tle, a atrapa Web Locks ze `steal` jest zgodna z atrapaLocks z tests/unit/sesja-zapisu-uprzaz.mjs.
+// na pracę w tle.
 // Dane wyłącznie FIKCYJNE.
 //
 // Przypadki:
@@ -14,38 +14,24 @@
 //   U4  dwa konta w jednej atrapie: różne sloty, równoległe rejestracje przypisane właściwym urządzeniom;
 //       vi.stubGlobal('fetch') + vi.unstubAllGlobals() wraca do strażnika, nie do prawdziwego fetch.
 //   U5  strażnik: globalny fetch spoza atrapy → TypeError i naruszenie; nieprzyjęte naruszenie → sprzątanie rzuca.
-//   U6  sprzątanie: wstrzymany drenaż zwolniony i dokończony przed zamknięciem; po zamknięciu żądanie = naruszenie
-//       'po-zamknieciu'; timery okna i blokady puste.
-//   U7a parzystość blokad (atrapaLocks i atrapaBlokad): exclusive FIFO, shared razem, exclusive czeka na shared,
-//       ifAvailable → cb(null), signal przed i w kolejce → AbortError, query().
-//   U7b steal: kradnący przyznany od razu przed kolejką; obietnica okradzionego odrzucona AbortError, jego callback
-//       kończy się bez wpływu; kolejka dostaje blokadę po kradnącym; wpisy 'skradziona' / 'kradziez'.
-//   U7c steal niedozwolone (ifAvailable, shared, signal) → NotSupportedError, nic nie przyznane.
 //   U8  bliźniak 'wszystko' (kopia localStorage/sessionStorage): od razu registered z tym samym ETagiem, kursorem i
 //       znacznikiem pobrania w sesji; pierwsze pobranie na B niezależnie weryfikuje pełną kopię.
-//   U9  samokontrola determinizmu: scenariusz U3 dwukrotnie na świeżych atrapach → identyczne rzuty osi i żądań.
 //   U10 cisza czeka na drenaż w locie (opóźniona odpowiedź /changes).
-//   U11 kryteria ciszy na atrapie liczników (każde z osobna wstrzymuje ciszę; domyślne K = 5).
-//   U12 naruszenie strażnika bez przyjęcia → sprzątanie rzuca.
-//   U13 d.zamknij() bez sprzątania: blokady zwolnione, połączenie odłączone.
-//   U14 bliźniak tuż po zapisie karty ma tę kartę (migawka z flushPersist).
-//   U15 operacja uśpiona po 412: cisza i sprzątanie czekają na jej koniec, krótki limit zgłasza operację w toku.
 //   U16 (E2-PR1) konto chmurowe przez opcję konto: isCloudOnlyMode() = true, rejestracja, delta i pobranie bez naruszeń.
 //
 // Czerwone na bazie: żadne — test narzędzi, zielony na e49ff33e.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 import {
-  atrapaBlokad, cisza, eksportKanoniczny, sprzatnijUrzadzenia, straznik, utworzUrzadzenie,
+  cisza, eksportKanoniczny, sprzatnijUrzadzenia, straznik, utworzUrzadzenie,
 } from '../support/urzadzenie-sync.mjs';
-import { HASLO_B, atrapaLocks } from './sesja-zapisu-uprzaz.mjs';
+import { HASLO_B } from './sesja-zapisu-uprzaz.mjs';
 
 beforeEach(() => { vi.spyOn(Math, 'random').mockReturnValue(0.5); });
 afterEach(async () => {
   try { await sprzatnijUrzadzenia(); } finally { vi.restoreAllMocks(); vi.unstubAllGlobals(); }
 });
 
-const kolejnaTura = () => new Promise((r) => { setImmediate(r); });
 async function para(opcjeB = {}, opcjeA = {}) {
   const atrapa = utworzAtrapeWorkera({ eventsEnabled: true });
   const A = await utworzUrzadzenie({ atrapa, nazwa: 'A', ...opcjeA });
@@ -193,48 +179,6 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
     expect(odp.status).toBe(404);
     await expect(sprzatnijUrzadzenia()).rejects.toThrow(/nieznana-trasa/);
     expect(inna.naruszenia).toEqual([]);
-  });
-
-  describe.each([['atrapaLocks', atrapaLocks], ['atrapaBlokad', atrapaBlokad]])('U7a: parzystość blokad — %s', (_nazwa, fabryka) => {
-    it('exclusive FIFO, shared razem, exclusive czeka na shared, ifAvailable, signal, query', async () => {
-      const L = fabryka();
-      const kolejnosc = [];
-      let puscA;
-      const a = L.request('x', () => { kolejnosc.push('a'); return new Promise((r) => { puscA = r; }); });
-      const b = L.request('x', () => { kolejnosc.push('b'); });
-      const c = L.request('x', { mode: 'exclusive' }, () => { kolejnosc.push('c'); });
-      await kolejnaTura();
-      expect(kolejnosc).toEqual(['a']);
-      expect((await L.query()).pending.map((p) => p.mode)).toEqual(['exclusive', 'exclusive']);
-      let zajeta = 'nie wołano';
-      await L.request('x', { ifAvailable: true }, (lock) => { zajeta = lock; });
-      expect(zajeta).toBe(null);
-      const ac = new AbortController();
-      const d = L.request('x', { signal: ac.signal }, () => { kolejnosc.push('d'); });
-      ac.abort();
-      await expect(d).rejects.toMatchObject({ name: 'AbortError' });
-      const ac2 = new AbortController();
-      ac2.abort();
-      await expect(L.request('x', { signal: ac2.signal }, () => {})).rejects.toMatchObject({ name: 'AbortError' });
-      puscA();
-      await Promise.all([a, b, c]);
-      expect(kolejnosc).toEqual(['a', 'b', 'c']);
-      const s = [];
-      let pusc1;
-      const s1 = L.request('y', { mode: 'shared' }, () => { s.push('s1'); return new Promise((r) => { pusc1 = r; }); });
-      const s2 = L.request('y', { mode: 'shared' }, () => { s.push('s2'); });
-      await kolejnaTura();
-      const e = L.request('y', () => { s.push('e'); });
-      await s2;
-      await kolejnaTura();
-      expect(s).toEqual(['s1', 's2']);
-      expect((await L.query()).held).toEqual([{ name: 'y', mode: 'shared' }]);
-      pusc1();
-      await Promise.all([s1, e]);
-      expect(s).toEqual(['s1', 's2', 'e']);
-      expect(await L.query()).toEqual({ held: [], pending: [] });
-      expect(L.zadania.map((z) => z.wynik)).toEqual(['przyznana', 'przyznana', 'przyznana', 'zajeta', 'przerwana', 'przerwana', 'przyznana', 'przyznana', 'przyznana']);
-    });
   });
 
   it('U8: bliźniak „wszystko” (kopia localStorage i sessionStorage) — od razu registered z tym samym ETagiem i kursorem', async () => {

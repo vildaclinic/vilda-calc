@@ -588,10 +588,6 @@ describe('P-AKTUALIZACJE-USTAWIENIA: sekcja „Aktualizacje aplikacji”', () =>
 
 describe('P-AKTUALIZACJE-USTAWIENIA: strażniki źródła', () => {
   const zrodlo = czytaj(PLIK);
-  const START = '/* P-AKTUALIZACJE-USTAWIENIA';
-  const KONIEC = '/* /P-AKTUALIZACJE-USTAWIENIA */';
-  const blok = zrodlo.slice(zrodlo.indexOf(START), zrodlo.indexOf(KONIEC) + KONIEC.length);
-  const bezKomentarzy = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/[^\n]*/g, '$1');
 
   it('S2: ustawienia.html — sekcja po „Konto i bezpieczeństwo”, przed strefą niebezpieczną, poza kłódką, z pozycją w menu', () => {
     const html = czytaj('ustawienia.html');

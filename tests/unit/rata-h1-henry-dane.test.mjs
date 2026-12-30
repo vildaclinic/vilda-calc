@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { bezKomentarzy, funkcjaZ, oknoZSilnikiem, wczytajDoOkna } from '../support/silnik-bmi.mjs';
+import { funkcjaZ, oknoZSilnikiem, wczytajDoOkna } from '../support/silnik-bmi.mjs';
 
 // P-DIETA rata H1 (polecenie właściciela 2026-09-24): współczynniki Henry 2005 (doi:10.1079/phn2005801)
 // przeniesione z silnika (energyHenryREEkcal w vilda_diet_plan_ui.js) do pliku danych
@@ -181,8 +181,7 @@ describe('rata H1: współczynniki Henry 2005 jako dane', () => {
   });
 });
 
-describe('rata H1: strażnik — jedna tabela danych, jedna zapieczętowana kopia przejściowa', () => {
-  const kod = bezKomentarzy(czytaj('vilda_diet_plan_ui.js'));
+describe('rata H1: strażnik — kolejność i wersje plików na stronach', () => {
   it('strony z silnikiem diety: plik danych przed silnikiem, oba z defer i bez async, oba w wersji z precache', () => {
     const sw = czytaj('service-worker-kalorii.js');
     for (const s of ['index.html', 'docpro.html', 'kalkulator-klirens.html']) {

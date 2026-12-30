@@ -201,5 +201,4 @@ describe('Shared DZM duration restoration — one numeric default, no historical
     expect(result.api.applyClcrSessionSnapshot({ selectedFormula, inputs: { age: '12' } }, { update: false })).toBe(true);
     expect(snapshot(result)).toMatchObject({ [field]: '24', [sourceId]: 'assumed-24h', [flag]: false, age: '12' });
   });
-
 });

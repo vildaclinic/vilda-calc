@@ -219,5 +219,4 @@ describe('P13 — ekran edycji pacjenta', () => {
       expect(kod, `przycisk „${przycisk}"`).toContain(przycisk);
     }
   });
-
 });

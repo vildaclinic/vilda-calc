@@ -1,13 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // Znak aplikacji nie zawiera liter, a nazwa obok jest zwykłym tekstem (docs/MARKA.md).
 // Test pilnuje, żeby pasek, ekran logowania, stopki i pamięć offline miały ten sam, bieżący znak.
 const czytaj = (plik) => readFileSync(new URL(`../../${plik}`, import.meta.url), 'utf8');
-const strony = execFileSync('git', ['ls-files', '*.html', ':!tests', ':!design-system'], {
-  cwd: new URL('../../', import.meta.url), encoding: 'utf8',
-}).trim().split('\n');
 
 describe('znak aplikacji', () => {
   it('pasek i ekran logowania ładują nowy znak, dostępny offline', () => {

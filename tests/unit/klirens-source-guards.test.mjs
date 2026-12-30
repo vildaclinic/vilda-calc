@@ -23,16 +23,8 @@ const safety = fs.readFileSync(
   path.join(repositoryRoot, 'clcr_clinical_safety.js'),
   'utf8'
 );
-const dialysisSafety = fs.readFileSync(
-  path.join(repositoryRoot, 'clcr_dialysis_safety.js'),
-  'utf8'
-);
 const stoneSafety = fs.readFileSync(
   path.join(repositoryRoot, 'clcr_stone_safety.js'),
-  'utf8'
-);
-const extendedEgfr = fs.readFileSync(
-  path.join(repositoryRoot, 'clcr_extended_egfr.js'),
   'utf8'
 );
 

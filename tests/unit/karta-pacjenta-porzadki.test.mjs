@@ -24,12 +24,10 @@ const bezKomentarzy = (nazwa) => readFileSync(path.join(repoRoot, nazwa), 'utf8'
 const kod = bezKomentarzy('vilda_auth_ui.js');
 
 describe('P1 — nasłuch zmian z zewnątrz', () => {
-
   it('odświeżenie odtwarza ekran, na którym stoi lekarz', () => {
     expect(kod).toMatch(/if\(t\.screen==="card"&&t\.patientId\)\{[^}]*se\(t\.patientId,le\.onPick,le\.listOptions,\{activeTab:t\.tab\|\|"antro",_navRestore:!0,_syncRefresh:!0\}\);return\}/);
     expect(kod).toMatch(/if\(t\.screen==="list"\)\{[^}]*Be\(le\.onPick,le\.listOptions,!0\);return\}/);
   });
-
 });
 
 describe('P4 — pamięć podręczna karty', () => {
@@ -50,7 +48,6 @@ describe('P4 — pamięć podręczna karty', () => {
 });
 
 describe('drobne', () => {
-
   it('P6 — techniczny prefiks nie trafia na ekran', () => {
     expect(kod).toContain('a=a.replace(/^[A-Za-z_$][A-Za-z0-9_$]*:\\s*/,"").trim()');
     expect(kod, 'komunikat wchodzi przez filtr, nie prosto z wyjątku').toContain('catch(Vt){Gd3(Gd0(Vt))}');

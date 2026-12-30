@@ -31,7 +31,6 @@ const kod = readFileSync(path.join(repoRoot, 'vilda_auth_ui.js'), 'utf8')
   .join('\n');
 
 describe('P3 — wiek, w którym karta pacjenta liczy centyle', () => {
-
   it.each([
     ['data pomiaru', '2026-01-10', { savedAtISO: '2026-02-01' }, '2026-01-10'],
     ['data zapisu wersji', null, { savedAtISO: '2026-02-01', lastSavedAtISO: '2026-04-15' }, '2026-02-01'],
@@ -53,5 +52,4 @@ describe('P3 — wiek, w którym karta pacjenta liczy centyle', () => {
       expect(age).toBeNull();
     }
   });
-
 });

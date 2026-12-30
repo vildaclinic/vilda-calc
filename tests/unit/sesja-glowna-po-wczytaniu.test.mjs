@@ -21,10 +21,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 //      odświeżana (`Gp_o`) — applyLoadedData renderuje ją przed przeliczeniem głównego formularza
 //      (requestAnimationFrame), a dla dziecka nic jej potem nie odświeżało (czerwony „E2E odłamek 2/3” w CI:
 //      komplet pól w panelu DocPro, podsumowanie bez BMI);
-//   6. strażnicy źródła: wymuszony zapis na końcu applyLoadedData i restoreLoadedState przed pingiem
-//      vilda:sharedLoadSeq, pomijany przy odtwarzaniu sesji; `Pe` identyczne z audyt; powłoka zapisuje
-//      panel źródłowy przed przełączeniem i odtwarza docelowy po zmianie odcisku sesji.
-// Kontrola negatywna: bez `Gp_k` wymuszony zapis nadpisuje sesję przed jej odtworzeniem. Dane FIKCYJNE.
+// Dane FIKCYJNE.
 
 const REKORD = () => ({ version: 1, name: 'Fikcyjna Ewa', user: { age: 9, ageMonths: 4, sex: 'K', height: 134, weight: 30.2 } });
 const CZESCIOWY = () => ({ version: 1, name: '', user: { age: 9, ageMonths: 4, height: 135, weight: 30.8 } });
@@ -180,5 +177,4 @@ describe('P-POWLOKA-PANELE — sesja główna po wczytaniu nie czeka na zdarzeni
     nasluchy.win.pagehide.forEach((f) => f({ type: 'pagehide' }));
     expect(zapisy).toHaveLength(1);
   });
-
 });

@@ -20,14 +20,11 @@
 //      (dotąd: 30 po kluczu); listy wersji pętli kart 70, jak dotąd; delta — 0; pierwsze pobranie na puste
 //      urządzenie — 0 (jak dotąd).
 //   K2 40 kart × 3 wizyty, 3 wpisy kosza (37 kart bez wpisów) — lista kart + 3 odczyty po kluczu (dotąd: 3).
-//   K5 40 kart × 3 wizyty, na 30 kartach dwie wizyty do kosza i „Usuń pacjenta” (60 wpisów kart, których tu nie ma) —
-//      lista kart + 10 list wersji pozostałych kart, 0 po kluczu (dotąd: 60 po kluczu).
 //   K3 retencja na każdej z 40 kart po 12 wizyt (450 wpisów retencji; 5 kart to cele „Scal pacjentów” starszych niż
 //      każdy wpis, nagrobki duplikatów znane na obu), stan zbieżny — sama lista kart, 0 po kluczu, 0 list wersji
-//      (dotąd: 450 po kluczu); to samo i 20 kart z jedną wizytą (bez wpisów) — lista kart + 20 list wersji
-//      (dotąd: 450). Faza wizyty, która przeżywa przycięcie (Bsw_przezyteRetencji): jedna lista kart, 0 odczytów karty
+//      (dotąd: 450 po kluczu). Faza wizyty, która przeżywa przycięcie (Bsw_przezyteRetencji): jedna lista kart, 0 odczytów karty
 //      (pierwsza wersja tej fazy: 5 — odczyt karty na każdy znany nagrobek D_i, choć tych kart tu już nie ma).
-//   K4 jak K3 bez kart jednowizytowych i 3 pary X → Y na A (stare duplikaty X żywe na B: B poprawił w nich wizytę), A daje
+//   K4 jak K3 i 3 pary X → Y na A (stare duplikaty X żywe na B: B poprawił w nich wizytę), A daje
 //      poprawioną wizytę do kosza pod Y — lista kart + 3 listy wersji (tylko stare duplikaty), 0 po kluczu (dotąd:
 //      443 po kluczu); wynik jak dotąd: wizyta w koszu z poprawką B (74), starych duplikatów nie ma.
 //   K6 40 kart × 3 wizyty i 3 pary X → Y na A; B poprawia w starej X wizytę x i daje do kosza inną (x5 — X ma własny
@@ -184,61 +181,57 @@ describe('P-KOSZ-PO-KLUCZU — koszt odczytów wyszukania po kluczu', () => {
     expect(zapisy(B.licz), 'bez zapisów').toBe(0);
   }, 300_000);
 
-  for (const jednowizytowe of [0, 20]) {
-    it(`K3: retencja na 40 kartach po 12 wizyt (450 wpisów retencji, 5 celów starszych „Scal pacjentów”)${jednowizytowe ? ` i ${jednowizytowe} kart z jedną wizytą` : ''}, stan zbieżny — ${jednowizytowe ? `lista kart i ${jednowizytowe} list wersji` : 'sama lista kart'}, bez odczytów po kluczu (dotąd: 450)`, async () => {
-      zegarOd();
-      const A = await urzadzenie('A'), B = await urzadzenie('B');
-      const ids = await konto(A, B, 40, 12, { zegar: true });
-      // „Scal pacjentów” starsze niż każdy wpis: duplikat D_i (jedna wizyta, dwie rewizje) → karta i (i < 5).
-      // Zachowujemy 450 rzeczywiście zbędnych rewizji do badania kosztu, bez przycinania głowy wizyty D_i.
-      const movedHeads = [];
-      for (let i = 0; i < 5; i += 1) {
-        krok();
-        const d = await A.v.savePatient(jan(i, 30), { dedup: false });
-        const visit = A.v.getCommittedSavePayload(d).visit;
-        krok();
-        const newer = await A.v.savePatient({ ...jan(i, 31), visit: { ...visit } }, { dedup: false, patientId: d.patientId });
-        expect(A.v.getCommittedSavePayload(newer).visit, 'same original visit, later technical revision').toEqual(visit);
-        expect(newer.savedAtISO > d.savedAtISO).toBe(true);
-        movedHeads.push({ patientId: ids[i][0], snapshotId: newer.snapshotId, visitId: visit.visitId, oldSnapshotId: d.snapshotId });
-        krok(); await A.v.mergePatients(d.patientId, ids[i][0]);
-      }
-      const extra = await konto(A, B, jednowizytowe, 1, { zegar: true });
-      await B.v.mergeSyncPayload(await A.v.exportSyncPayload());
+  it(`K3: retencja na 40 kartach po 12 wizyt (450 wpisów retencji, 5 celów starszych „Scal pacjentów”), stan zbieżny — sama lista kart, bez odczytów po kluczu (dotąd: 450)`, async () => {
+    zegarOd();
+    const A = await urzadzenie('A'), B = await urzadzenie('B');
+    const ids = await konto(A, B, 40, 12, { zegar: true });
+    // „Scal pacjentów” starsze niż każdy wpis: duplikat D_i (jedna wizyta, dwie rewizje) → karta i (i < 5).
+    // Zachowujemy 450 rzeczywiście zbędnych rewizji do badania kosztu, bez przycinania głowy wizyty D_i.
+    const movedHeads = [];
+    for (let i = 0; i < 5; i += 1) {
       krok();
-      const przyciete = await retencja(A, B, ids);
-      const lista = (await A.v.exportSyncPayload()).snapshotTombstones;
-      // 35 kart × 11 rewizji i 5 kart × 13 (12 rewizji celu i starsza rewizja duplikatu; dwie głowy wizyt zostają).
-      expect({ przyciete, lista: lista.length }, 'kontrola: każda przycięta wizyta we wpisie retencji').toEqual({ przyciete: 450, lista: 450 });
-      expect(lista.every((e) => e.powod === 'retencja')).toBe(true);
-      for (const head of movedHeads) {
-        expect(lista.some(row => row.snapshotId === head.oldSnapshotId), 'older same-visit revision is genuinely prunable').toBe(true);
-        expect(lista.some(row => row.snapshotId === head.snapshotId), 'canonical source visit never enters retention tombstones').toBe(false);
-        for (const device of [A.v, B.v]) {
-          const rows = (await device.getPatient(head.patientId)).snapshots.filter(row => row.payload.visit.visitId === head.visitId);
-          expect(rows.map(row => row.snapshotId)).toEqual([head.snapshotId]);
-          expect({ height: rows[0].payload.user.height, weight: rows[0].payload.user.weight }).toEqual({ height: 151, weight: 51 });
-        }
+      const d = await A.v.savePatient(jan(i, 30), { dedup: false });
+      const visit = A.v.getCommittedSavePayload(d).visit;
+      krok();
+      const newer = await A.v.savePatient({ ...jan(i, 31), visit: { ...visit } }, { dedup: false, patientId: d.patientId });
+      expect(A.v.getCommittedSavePayload(newer).visit, 'same original visit, later technical revision').toEqual(visit);
+      expect(newer.savedAtISO > d.savedAtISO).toBe(true);
+      movedHeads.push({ patientId: ids[i][0], snapshotId: newer.snapshotId, visitId: visit.visitId, oldSnapshotId: d.snapshotId });
+      krok(); await A.v.mergePatients(d.patientId, ids[i][0]);
+    }
+    await B.v.mergeSyncPayload(await A.v.exportSyncPayload());
+    krok();
+    const przyciete = await retencja(A, B, ids);
+    const lista = (await A.v.exportSyncPayload()).snapshotTombstones;
+    // 35 kart × 11 rewizji i 5 kart × 13 (12 rewizji celu i starsza rewizja duplikatu; dwie głowy wizyt zostają).
+    expect({ przyciete, lista: lista.length }, 'kontrola: każda przycięta wizyta we wpisie retencji').toEqual({ przyciete: 450, lista: 450 });
+    expect(lista.every((e) => e.powod === 'retencja')).toBe(true);
+    for (const head of movedHeads) {
+      expect(lista.some(row => row.snapshotId === head.oldSnapshotId), 'older same-visit revision is genuinely prunable').toBe(true);
+      expect(lista.some(row => row.snapshotId === head.snapshotId), 'canonical source visit never enters retention tombstones').toBe(false);
+      for (const device of [A.v, B.v]) {
+        const rows = (await device.getPatient(head.patientId)).snapshots.filter(row => row.payload.visit.visitId === head.visitId);
+        expect(rows.map(row => row.snapshotId)).toEqual([head.snapshotId]);
+        expect({ height: rows[0].payload.user.height, weight: rows[0].payload.user.weight }).toEqual({ height: 151, weight: 51 });
       }
-      expect((await B.v.exportSyncPayload()).tombstones.length, 'kontrola: nagrobki pacjenta D_i znane na B').toBe(5);
-      for (let k = 0; k < 2; k += 1) {
-        krok();
-        const ladunek = await A.v.exportSyncPayload();
-        B.zeruj();
-        await B.v.mergeSyncPayload(ladunek);
-        expect(szukanie(B.licz), `pełne scalenie ${k + 1}: odczyty wyszukania (dotąd: 450 po kluczu)`)
-          .toEqual({ karty: 1, listy: jednowizytowe, poKluczu: 0, razem: 1 + jednowizytowe });
-        expect(B.licz.getSnapshotForUser || 0, 'wszystkie odczyty po kluczu').toBe(0);
-        expect((B.licz.listSnapshotsForUser || 0) - jednowizytowe, 'listy wersji pętli kart: karty z ładunku i karty z wpisami, jak dotąd').toBe(80 + jednowizytowe);
-        expect(zapisy(B.licz), 'stan zbieżny bez zapisów').toBe(0);
-        // Faza wizyty, która przeżywa przycięcie: jedna lista kart, bez odczytu karty dla nagrobków D_i, których tu już
-        // nie ma (pierwsza wersja tej fazy — odczyt karty na każdy znany nagrobek pacjenta w każdym scaleniu).
-        expect({ lista: B.licz.v5_listPatientsForUser || 0, karta: B.licz.v5_getPatientForUser || 0 }, `pełne scalenie ${k + 1}: odczyty fazy przeżytych przycięć`)
-          .toEqual({ lista: 1, karta: 0 });
-      }
-      expect(extra.length).toBe(jednowizytowe);
-    }, 600_000);
-  }
+    }
+    expect((await B.v.exportSyncPayload()).tombstones.length, 'kontrola: nagrobki pacjenta D_i znane na B').toBe(5);
+    for (let k = 0; k < 2; k += 1) {
+      krok();
+      const ladunek = await A.v.exportSyncPayload();
+      B.zeruj();
+      await B.v.mergeSyncPayload(ladunek);
+      expect(szukanie(B.licz), `pełne scalenie ${k + 1}: odczyty wyszukania (dotąd: 450 po kluczu)`)
+        .toEqual({ karty: 1, listy: 0, poKluczu: 0, razem: 1 });
+      expect(B.licz.getSnapshotForUser || 0, 'wszystkie odczyty po kluczu').toBe(0);
+      expect(B.licz.listSnapshotsForUser || 0, 'listy wersji pętli kart: karty z ładunku i karty z wpisami, jak dotąd').toBe(80);
+      expect(zapisy(B.licz), 'stan zbieżny bez zapisów').toBe(0);
+      // Faza wizyty, która przeżywa przycięcie: jedna lista kart, bez odczytu karty dla nagrobków D_i, których tu już
+      // nie ma (pierwsza wersja tej fazy — odczyt karty na każdy znany nagrobek pacjenta w każdym scaleniu).
+      expect({ lista: B.licz.v5_listPatientsForUser || 0, karta: B.licz.v5_getPatientForUser || 0 }, `pełne scalenie ${k + 1}: odczyty fazy przeżytych przycięć`)
+        .toEqual({ lista: 1, karta: 0 });
+    }
+  }, 600_000);
 
   it('K4: retencja na 40 kartach (440 wpisów) i 3 stare duplikaty X żywe na B (B poprawił w nich wizytę po „Scal pacjentów” na A), A daje ją do kosza pod Y — listy wersji tylko trzech duplikatów, bez odczytów po kluczu (dotąd: 443); wizyta w koszu z poprawką 74, duplikatów nie ma', async () => {
     zegarOd();

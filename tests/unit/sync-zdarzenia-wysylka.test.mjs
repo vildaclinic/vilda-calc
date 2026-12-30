@@ -376,5 +376,4 @@ describe('P-SYNC-ZDARZENIA — włącznik dziennika i bramka sejfu', () => {
       expect(ls, fraza).toContain(fraza);
     }
   });
-
 });

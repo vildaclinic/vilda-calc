@@ -92,5 +92,4 @@ describe('durable visit identity in the current encrypted clinical workspace', (
       decrypt: async (...args) => { const result = await f.decrypt(...args); current = false; return result; },
       assertCurrent: () => { if (!current) throw new Error('fictional-session-changed'); } })).rejects.toThrow('fictional-session-changed');
   });
-
 });

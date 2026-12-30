@@ -101,5 +101,4 @@ describe('P-GH-NOWE-ID-MONITOR: monitor GH nadaje id nowym punktom przez VildaGh
     expect(atrapa.stan().modul.map((p) => p.id)).toEqual([id[0], id[2], id[3]]);
     expect(atrapa.ostrzezenia).toEqual([]);
   });
-
 });

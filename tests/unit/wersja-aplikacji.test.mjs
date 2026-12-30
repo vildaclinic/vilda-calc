@@ -724,12 +724,6 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: service worker odpowiada swoją SW_VERSION
 });
 
 describe('E2-PR1w P-WERSJA-APLIKACJI: strażniki źródła', () => {
-  const PLIK_ZRODLO = czytaj(PLIK);
-  const START = '/* P-WERSJA-APLIKACJI';
-  const KONIEC = '/* /P-WERSJA-APLIKACJI */';
-  const blok = () => PLIK_ZRODLO.slice(PLIK_ZRODLO.indexOf(START), PLIK_ZRODLO.indexOf(KONIEC) + KONIEC.length);
-  const bezKomentarzy = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/[^\n]*/g, '$1');
-
   it('S2: ustawienia.html — #settingsAppVersion bezpośrednio w .settings-content, po strefie niebezpiecznej, ostatni, poza details; 07 ostatnim skryptem', () => {
     const html = czytaj('ustawienia.html');
     const i = html.indexOf('id="settingsAppVersion"');

@@ -90,5 +90,4 @@ describe('P-SLOWA-MPH rata 3 — źródła bez „wzrostu docelowego” i „tar
     expect(t).not.toMatch(/target height/i);
     expect(t).toContain('"Potencjał genetyczny (MPH)"');
   });
-
 });

@@ -878,6 +878,3 @@ describe('pokrycie mutacji: wiersze kolejki i stan odbiorcy (E2-PR3a2, E2-PR3a3,
     }
   }
 });
-
-describe('pokrycie mutacji: samokontrola uprzęży (METODY_DANYCH)', () => {
-});

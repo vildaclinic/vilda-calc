@@ -73,5 +73,4 @@ describe('Strażnik P-TEMPO: jedno miejsce liczenia tempa', () => {
     const sw = fs.readFileSync(path.join(korzen, 'service-worker-kalorii.js'), 'utf8');
     expect(sw).toMatch(/'\/vilda_tempo_wzrastania\.js\?v=\d+'/);
   });
-
 });

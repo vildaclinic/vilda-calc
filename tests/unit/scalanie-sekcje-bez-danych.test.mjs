@@ -908,6 +908,4 @@ describe('P-SCALANIE-SEKCJE — strażnicy zgodności z formularzem', () => {
     }
     expect(rozjazdy).toEqual([]);
   }, 60_000); // ok. 400 scaleń na prawdziwym sejfie — więcej niż domyślne 10 s pod obciążeniem CI
-
-// ok. 220 scaleń z ponowieniem na prawdziwym sejfie
 });

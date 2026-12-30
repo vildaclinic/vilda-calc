@@ -19,7 +19,6 @@ const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 
 const silnik = () => loadBrowserScript('vilda_werdykt.js', {}).VildaWerdykt;
 
-const WERD = zrodlo('vilda_werdykt.js');
 const TRAJ = zrodlo('vilda_trajectory_analysis.js');
 const AUTH = zrodlo('vilda_auth_ui.js');
 
@@ -58,13 +57,6 @@ describe('silnik werdyktu — kształt modułu', () => {
   });
 });
 
-describe('jedno źródło — kopii reguły już nie ma', () => {
-  // Strażnik patrzy na KOD, nie na prozę: komentarz wyjaśniający przeniesioną regułę
-  // cytuje etykiety dosłownie, więc bez bezKomentarzy test czerwieniłby się sam na sobie.
-  const LABEL = /l:\s*'/;
-
-});
-
 describe('silnik jest podany wszędzie, gdzie werdykt jest potrzebny', () => {
   const strony = fs.readdirSync(korzen).filter((f) => f.endsWith('.html'));
 
@@ -100,48 +92,18 @@ describe('silnik jest podany wszędzie, gdzie werdykt jest potrzebny', () => {
 });
 
 describe('odcisk siatki — co która rata zmieniła i czego nie tknęła', () => {
-  // Odcisk policzony na kodzie SPRZED wydzielenia silnika (commit 7355953e, SW 1.1.2)
-  // tą samą funkcją tests/support/siatka-werdyktow.mjs. Siatka celuje w granice reguł:
-  // przy każdym progu ΔSDS i każdym progu centylowym stoi sąsiad po obu stronach, więc
-  // przesunięcie dowolnej nierówności o jeden krok zmienia odcisk.
-  const ODCISK_RATA_1 = 'a9a60858e6926c878cf06b8869a0df725be82a592581320f52fdf71e16d7a93d';
-  const ODCISK_RATA_2 = '62fa83552244e0565ce60b42beabbf9b033d794131553abcbe6e71eee2f8e15d';
-  // P-WERDYKT rata 5: gałąź poziomu „BMI w paśmie nadwagi (85.–97. centyl)" przy stabilnym torze BMI.
-  // Nakładka masa↔BMI dostaje w siatce werdykty bez `poziomBmi`, więc jej nowa gałąź poziomu odcisku nie rusza.
-  const ODCISK_RATA_5 = '82277490be7d68db80f1fd4fae397dd46391e52feb30334299ad8747c02fb883';
-  // P-WERDYKT rata 6 (audyt 2): w siatce zKontekstem jest wołane BEZ długości okna, więc gałęzie leczenia liczone
-  // na rok odcisku nie ruszają; jedyna zmiana w siatce to dopisek nakładki pozycyjnej „nadal poniżej 3. centyla"
-  // przy GH i centylu < 3 (dotąd nakładka przy GH milczała). Odwzorowanie: obcięcie tego dopisku.
-  const ODCISK_RATA_6 = 'f4464df1198b87c266fe0ee2f5922d3b00186bed44d57356b159d13d65a16847';
   // P-WERDYKT rata 7 (decyzja właściciela 2026-09-27): pasmo wysokie masy-do-wieku od 85c (dotąd 90c) — start
   // z 85–89c dostaje reguły pasma wysokiego (redukcja/przyrost od 0,2 SDS) zamiast środka siatki (tylko 0,5).
   // Reguły krótkiego okna i strażnik tempa NIE są w siatce (osobne funkcje z długością okna).
   const ODCISK_RATA_7 = '6fa8b66fd576e84be71063219814a4a78f05761df8a51fcd4986f4377e76dd3a';
-  const DOPISEK_RATA_6 = /(,| —) nadal poniżej 3\. centyla$/;
-  const bezDopisku6 = (v) => (v && typeof v.l === 'string' && DOPISEK_RATA_6.test(v.l) ? { t: v.t, l: v.l.replace(DOPISEK_RATA_6, '') } : v);
   const PRZYPADKOW = 6280776;
   // Trzy przemiatania po 6,3 mln przypadków w jednym pliku: pod pełnym obciążeniem suite domyślne 10 s bywa za mało.
-
-  // Trzy etykiety, które wprowadziła rata 2 — i nic poza nimi.
-  const ETYKIETY_POZIOMU = [
-    'tor stabilny, ale masa ciała znacznie powyżej typowego zakresu (>97c)',
-    'tor stabilny, masa ciała poniżej 3. centyla',
-    'tor stabilny, ale BMI znacznie poniżej typowego zakresu (<5c)',
-  ];
-  // Jedna etykieta, którą wprowadziła rata 5 w para() — i nic poza nią.
-  const ETYKIETY_RATA_5 = ['tor stabilny, ale BMI w paśmie nadwagi (85.–97. centyl)'];
-  const ST = {
-    height: 'stabilny tor wzrastania',
-    weight: 'stabilny tor masy ciała',
-    bmi: 'stabilny tor BMI',
-  };
 
   it(`odcisk bieżącego silnika jest zamrożony (${PRZYPADKOW} przypadków)`, () => {
     const wynik = odciskSiatki(silnik());
     expect(wynik.przypadkow, 'rozmiar siatki').toBe(PRZYPADKOW);
     expect(wynik.odcisk).toBe(ODCISK_RATA_7);
   }, 30_000);
-
 });
 
 describe('P-WERDYKT rata 2 — „stabilny tor" przestaje milczeć o poziomie', () => {

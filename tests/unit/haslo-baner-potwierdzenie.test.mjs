@@ -1,11 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { zwartyCss } from '../support/css-zwarty.mjs';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 // U2b: zmiana hasła jest zdarzeniem bezpieczeństwa, a sygnalizowaliśmy ją etykietą w karcie
 // Ustawień — na urządzeniu zmieniającym łatwą do przeoczenia, a na urządzeniach odbierających
@@ -216,21 +210,4 @@ describe('Potwierdzenie zmian danych dostępowych', () => {
     expect(events).toHaveLength(0);
     await expect(vault.unlockUser(userId, password)).resolves.toMatchObject({userId});
   });
-});
-
-const zrodlo = (n) => readFileSync(path.join(repoRoot, n), 'utf8')
-  .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
-  .replace(/\\x([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
-
-describe('modal potwierdzenia jest wpięty w warstwę logowania', () => {
-  // `vilda_auth_ui.js` ładuje się na wszystkich ośmiu stronach aplikacji, więc modal ma
-  // jedno miejsce zamieszkania i nie trzeba go powielać per strona.
-  const s = () => zrodlo('vilda_auth_ui.js');
-
-});
-
-describe('modal nie wchodzi w konflikt z nawigacją mobilną', () => {
-  // arkusz jest sformatowany (P-STYLE rata 1); cytaty niżej są w postaci zwartej
-  const css = () => zwartyCss(readFileSync(path.join(repoRoot, 'vilda_auth_ui.css'), 'utf8'));
-
 });

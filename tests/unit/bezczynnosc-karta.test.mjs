@@ -7,7 +7,6 @@ import { wytnijFunkcje } from './sesja-zapisu-uprzaz.mjs';
 // funkcje z vilda_auth_ui.js (wycięte po nazwie), prawdziwy vilda_persistence_adapter.js i prawdziwy
 // vilda_session_bridge.js; atrapy dotyczą tylko okien i sejfu. Dane fikcyjne.
 const source = fs.readFileSync(new URL('../../vilda_auth_ui.js', import.meta.url), 'utf8');
-const bridgeSource = fs.readFileSync(new URL('../../vilda_session_bridge.js', import.meta.url), 'utf8');
 const SESSION_RECORD = 'vilda-vault-session-v2';
 const MARKERS = ['vildaCurrentPatientId', 'vilda-save-ref-v1', 'vildaPrevSummaryPid', 'vildaPrevSummaryAnchor', 'vildaLoadChoiceV1', 'vildaDobAgeZapisV1',
   'vildaDobPomiaryV1', 'vildaDobBisfosfonianyV1', 'vildaDobPoprawkaWiekuV1'];

@@ -171,5 +171,4 @@ describe('vilda_summary_cards.js — karta czeka na datę urodzenia (Sd_poDacie)
     t.oglos();
     expect(t.schowane).toEqual(['G']);
   });
-
 });

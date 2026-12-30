@@ -1033,12 +1033,7 @@ describe('P-KREATOR-POZIOM — położenia ramek strony A4 poziomo', () => {
   });
 });
 
-describe('Integracja: generator siatek deleguje adnotacje do modułu', () => {
-  const generatorSource = fs.readFileSync(
-    path.join(repositoryRoot, 'inline_index_07.js'),
-    'utf8'
-  );
-
+describe('Integracja: precache kreatora i generatora siatek', () => {
   it('service worker precache zawiera nowe wersje plików', () => {
     const sw = fs.readFileSync(path.join(repositoryRoot, 'service-worker-kalorii.js'), 'utf8');
     expect(sw).toContain("'/vilda_publication_creator.js?v=1'");

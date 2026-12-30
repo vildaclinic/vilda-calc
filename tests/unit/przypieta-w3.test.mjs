@@ -6,10 +6,8 @@ import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs
 // w pamięci, sztuczny zegar, dane wyłącznie fikcyjne („Testowy Jan”). Uprząż: polkrata-uprzaz.mjs; starsza aplikacja —
 // tests/fixtures/vilda_vault-221.js.txt (54a84da3, D11 = a). Katalog scenariuszy: polkrata-katalog.test.mjs.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import {
-  repo, sztucznyZegar, przesunZegar, zegar, urzadzenia, aktualizuj, sync, rundy, gdzie, widoki, poprawMase, przypnij,
+  sztucznyZegar, przesunZegar, zegar, urzadzenia, aktualizuj, sync, rundy, gdzie, widoki, poprawMase, przypnij,
   doKosza, przytnij, zeruj, zapisy,
 } from './polkrata-uprzaz.mjs';
 
@@ -212,9 +210,4 @@ describe('W3: flota mieszana z 221 (tests/fixtures/vilda_vault-221.js.txt)', () 
     await rundy([u.P, u.K, u.C], 3);
     expect(await widoki(u, sid)).toEqual({ P: 'brak', K: 'brak', C: 'brak' });
   }, 120_000);
-});
-
-describe('strażnik źródła W3', () => {
-  const src = readFileSync(path.join(repo, 'vilda_vault.js'), 'utf8');
-  const czesc = (od, doo) => src.slice(src.indexOf(od), src.indexOf(doo));
 });

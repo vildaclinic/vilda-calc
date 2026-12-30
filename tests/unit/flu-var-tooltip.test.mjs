@@ -9,12 +9,10 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 // Naprawa 2026-08-20: recalculateVar() w flu_therapy.js od zawsze wołało
 // scheduleUpdateTooltip(), które nie istniało w żadnym zasięgu (bliźniaczy mechanizm
 // modułu grypowego jest prywatny wewnątrz initFluTherapyModule) — każde przeliczenie
-// zaleceń VAR na docpro kończyło się ReferenceError. Funkcje deklarowane są w tym samym
-// zasięgu skryptu, więc asercje źródłowe wystarczają do wykrycia regresji.
+// zaleceń VAR na docpro kończyło się ReferenceError. Regresję wykrywają testy niżej, które
+// wykonują prawdziwe recalculateVar(); tu zostaje wersja pliku w stronie i w service workerze.
 
 describe('moduł VAR: toast „Zalecenia zostały uaktualnione" (flu_therapy.js)', () => {
-  const src = fs.readFileSync(path.join(repoRoot, 'flu_therapy.js'), 'utf8');
-
   it('strona ładuje plik z nową wersją cache, a SW ją precache\'uje', () => {
     const page = fs.readFileSync(path.join(repoRoot, 'docpro.html'), 'utf8');
     expect(page).toMatch(/flu_therapy\.js\?v=([8-9]|\d{2,})/);
@@ -34,7 +32,7 @@ describe('moduł VAR: toast „Zalecenia zostały uaktualnione" (flu_therapy.js)
 // Bliźniaczy toast grypy od zawsze sprawdza widoczność #fluCard; VAR tego nie robił.
 //
 // Test wykonuje PRAWDZIWY flu_therapy.js w kontekście vm na atrapie DOM i woła prawdziwe
-// recalculateVar(). Kontrola negatywna odtwarza kod sprzed poprawki i pokazuje zgłoszony przebieg.
+// recalculateVar().
 
 function uruchom(zrodlo, { wynikWidoczny, prostokatKarty }) {
   const pole = (id, dodatki = {}) => ({
@@ -121,5 +119,4 @@ describe('P-VAR-TOAST: toast VAR tylko przy widocznej karcie', () => {
     expect(toast.style.left).toBe('700px');
     expect(toast.style.transform).toBe('translateX(-50%)');
   });
-
 });

@@ -25,7 +25,6 @@ const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 const zrodlo = (plik) => readFileSync(path.join(korzen, plik), 'utf8');
 const ui = zrodlo('vilda_auth_ui.js');
 const mostek = zrodlo('vilda_session_bridge.js');
-const bramka = zrodlo('custom-fixes.js');
 const chrom = zrodlo('vilda_chrome.js');
 
 describe('G26 — dziennik dostępu zna id utworzonej notatki', () => {
@@ -67,10 +66,6 @@ describe('G29 — pola tekstowe arkusza notatki nie gadają z przeglądarką', (
     expect(cialo).toContain('class:"vilda-auth-input b3-med-name",list:');
     expect(cialo).toContain('class:"vilda-auth-input b3-lab-test",list:');
   });
-});
-
-describe('G31 — typografia i jedno źródło tekstów bramki', () => {
-
 });
 
 describe('G32 — pozycje menu bocznego pod klawiaturą', () => {

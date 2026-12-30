@@ -50,7 +50,6 @@ describe('U5: każda sekcja Ustawień ma pozycję w podnawigacji', () => {
     const s = html();
     expect(pozycje(s)).toEqual(sekcje(s));
   });
-
 });
 
 describe('U4: kłódka na sekcjach wymagających logowania', () => {

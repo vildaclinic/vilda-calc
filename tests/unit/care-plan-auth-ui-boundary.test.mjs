@@ -287,7 +287,6 @@ describe('native note editor captures one documentation visit', () => {
 });
 
 describe('native notes and staged evidence respect the same document boundary', () => {
-
   it('opens a genuinely new note synchronously without a needless patient-plan read', () => {
     const f = fixture(), args = { patientId, note: null };
     f.api.ga(args);

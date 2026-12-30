@@ -374,7 +374,6 @@ describe('Monitor GH: dzisiejszy monitor z modułem VildaGhPunkty i monitor sprz
     expect(scenariusze.length).toBeGreaterThan(0);
     for (const s of scenariusze) porownaj(s);
   });
-
 });
 
 describe('Monitor GH z modułem: delegacja do VildaGhPunkty', () => {
@@ -544,7 +543,6 @@ describe('Monitor GH, rata 3 (D5): bez zgodnego modułu VildaGhPunkty nie zapisu
 
 describe('Monitor GH: łatka P-GH-PUNKTY-API rata 3 (D5) w artefakcie', () => {
   const tekst = zrodlo('gh_therapy_monitor.js');
-  const przedApi = zrodlo(MONITOR_PRZED_API);
 
   it('sprawdzenie edycji spoza listy stoi przed bramką modułu, a klej nie łapie wyjątków reguł API', () => {
     const he = tekst.slice(tekst.indexOf('function addTherapyPoint(type) {'), tekst.indexOf('function getCurrentUserMeasurementBasics('));

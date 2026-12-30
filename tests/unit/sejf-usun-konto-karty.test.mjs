@@ -1223,10 +1223,6 @@ describe('błędy ACCOUNT_REMOVED i APP_UPDATED', () => {
   }, 30_000);
 });
 
-describe('strażniki tekstowe: testy drugiej karty nie zamykają połączeń z bazą sejfu same', () => {
-
-});
-
 describe('identyfikator urządzenia przy usunięciu konta (osobny widok localStorage na okno)', () => {
   it('UK20: bramka otwarta, pierwsze dopisanie karty B wstrzymane na zatwierdzeniu, A usuwa X — dopisanie B ok, od versionchange karta B nie zapisuje identyfikatora urządzenia; po propaguj() brak w obu kartach', async () => {
     const o = await nowe({ bramka: true, localStorage: 'osobny' });

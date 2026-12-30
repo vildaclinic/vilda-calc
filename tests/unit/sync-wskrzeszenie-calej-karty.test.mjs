@@ -291,11 +291,6 @@ function wstrzymaj(o, wz) {
   return u;
 }
 
-// ── HK1 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-describe('HK1: równoważność Le przy zamkniętej bramce', () => {
-
-});
-
 // ── HK2–HK5: hak H1 ──────────────────────────────────────────────────────────────────────────────────────────────────
 // Karta A z trzema wizytami; bliźniak B usuwa kartę (koperta ptomb z chwili usunięcia); A dopisuje czwartą wizytę;
 // B dostaje zdarzenie snap tej wizyty (karta częściowa — nagrobek B przegrywa z nowszą chwilą karty).
@@ -1098,5 +1093,4 @@ describe('HK14–HK16: krok importu, tryby i sesja, hooki', () => {
     expect(Object.keys(v._eventLog), '_eventLog: 39 kluczy').toHaveLength(39);
     expect(Object.keys(v._eventLog)).toContain('markSyncCaughtUp');
   }, CZAS);
-
 });

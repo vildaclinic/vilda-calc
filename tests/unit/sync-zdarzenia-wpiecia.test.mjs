@@ -28,18 +28,12 @@
 //     (keepalive), zatrzymanie po 401 i odstęp; dokument z poprzednią tożsamością oddaje rolę nadawcy.
 // NW12h, NW12i (E2-PR4e2) sendOutboxBounded(ms) dla sejfu (zmiana trybu przechowywania): ta sama wysyłka co przed rotacją,
 //     z limitem ms (najwyżej 30 s), w ramce przez okno nadrzędne; bez dziennika null.
-// NW13 strażniki źródła.
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 import { cisza, sprzatnijUrzadzenia, utworzUrzadzenie } from '../support/urzadzenie-sync.mjs';
 import { AtrapaIDBKeyRange, utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
-const KORZEN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const czytaj = (p) => fs.readFileSync(path.join(KORZEN, p), 'utf8');
 const T0 = Date.UTC(2026, 10, 12, 9, 0, 0);
 const FLAGA = 'vilda-event-log-v1';
 const K_SYNC = 'vilda-sync-enabled-v1';
@@ -767,11 +761,4 @@ describe('P-SYNC-NADAWCA-WPIECIA — stan nadawcy po rotacji (E2-PR4e1)', () => 
     vi.mocked(A.vault.getSyncMaterial).mockRestore();
     expect((await A.sync.flushOutbox()).powod, 'bez zatrzymania po 401').not.toBe('zatrzymany');
   });
-});
-
-describe('P-SYNC-NADAWCA-WPIECIA — strażniki źródła (E2-PR4e1)', () => {
-  const sync = czytaj('vilda_sync.js');
-  const integ = czytaj('vilda_sync_integration.js');
-  const blok = sync.slice(sync.indexOf('/* P-SYNC-NADAWCA-WPIECIA (E2-PR4e1;'), sync.indexOf('/* P-SYNC-STRONY (E2-PR1;'));
-
 });

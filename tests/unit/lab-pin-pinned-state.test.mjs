@@ -774,9 +774,6 @@ describe('VildaLabClearState: ochrona wyniku w obu zakładkach przy czyszczeniu 
 describe('lab_pin_result.js: wywołania reguły w minifikowanej części (kontrakt źródła)', () => {
   const pin = readFileSync(new URL('../../lab_pin_result.js', import.meta.url), 'utf8');
   const ile = (fragment) => pin.split(fragment).length - 1;
-  const KONIEC_I = 'setTimeout(c,1200)}';
-  const URUCHOMIENIE_I = 'l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()}';
-  const POCZATEK_BLOKU = '/* Przypięty wynik (P-PRZYPIETY-WYNIK';
 
   it('okno przypięcia (V) woła PpDialog po znaczniku oczekującego wyniku — dokładnie raz', () => {
     expect(ile('var OwChoice=OwPinChoice(t,o);PpDialog(t,e,o);')).toBe(1);

@@ -1,8 +1,5 @@
-// Licznik odsyłania (E3-PR0b, tests/support/licznik-odsylania.mjs): przypadki na syntetycznych trójkach (przed, po,
-// ładunek) — warstwy echa, reguły pola (T domyślna, A i B diagnostyczne), klasy, przydział, usunięcia, żądania jak
-// Bob_wez, strony, bajty realne, budżet minuty slotu, echo na klonach na kluczach E, strażnik pól zawsze obecnych
-// i odcisk zgodny z sejfem; od E3-PR0e2a kanon wersji warstwy po2a bez rev i bez pól POLA_POMIJANE (chwila przypisania
-// wersji do karty, jak Bev_ECHO_POMIJANE sejfu). Dane wyłącznie fikcyjne („Ala”, masy umowne).
+// Licznik odsyłania (E3-PR0b, tests/support/licznik-odsylania.mjs): odcisk zgodny z sejfem i rozstrzygnięcie „nagrobek
+// wygrywa z wersją” wycięte z sejfu. Dane wyłącznie fikcyjne („Ala”, masy umowne).
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -19,10 +16,7 @@ const bezVisit = (w) => { const { visit: _v, ...p } = w.payload; return { ...w, 
 const echo = (przed, po, P, o = {}) => LO.echoScalenia(przed, po, P, o);
 const warstwy = (l) => Object.fromEntries(['surowe', 'po2a', 'wykA', 'wykB', 'wykT'].map((w) => [w, LO.wierszeEcha(w === 'surowe' ? l : l.filter((r) => r[w])).length]));
 
-describe('licznik odsyłania: warstwy echa, reguły pola, klasy i przydział', () => {
-});
-
-describe('licznik odsyłania: echo na klonach, pola zawsze obecne i odcisk', () => {
+describe('licznik odsyłania: odcisk', () => {
   it('odcisk modułu równy Bgw_odcisk sejfu (kod wycięty z vilda_vault.js)', () => {
     const src = readFileSync(path.join(repo, 'vilda_vault.js'), 'utf8');
     const sejf = new Function(`${wytnijFunkcje(src, 'Bgw_kanon')}\n${wytnijFunkcje(src, 'Bgw_odcisk')}\nreturn Bgw_odcisk;`)();
@@ -47,48 +41,6 @@ describe('licznik odsyłania: echo na klonach, pola zawsze obecne i odcisk', () 
     const wpisy = echo(lad({ patients: [karta('P', [wersja('w')])] }), kosz(konflikt), kosz(korekta));
     expect(wpisy.map(r => [r.klasa, r.wykT])).toEqual([['R4a′', true]]);
   });
-});
-
-describe('licznik odsyłania: żądania, strony, bajty realne i budżet minuty slotu', () => {
-});
-
-// E3-PR0c: model odsyłania (wyrocznia sejfu z włączonym przełącznikiem odsyłania) i warstwa „odesłane”.
-describe('licznik odsyłania: model odsyłania poprawionych wizyt (E3-PR0c) i warstwa „odesłane”', () => {
-  const zdarzenie = (o) => ({ event: { kind: 'snap', key: 'P/v', atISO: T1, dev: null }, ...lad(o) });
-  const zlozony = () => {
-    const przed = lad({ patients: [karta('P', [wersja('v', { payload: { _pinned: true, _pinnedState: { pin: true, at: T1 } } })])] });
-    const P = { patients: [karta('P', [wersja('v', { rev: 2, updatedAtISO: T1, payload: { user: { weight: 17.2 } } })])] };
-    const po = lad({ patients: [karta('P', [wersja('v', { rev: 3, updatedAtISO: T1, payload: { user: { weight: 17.2 }, _pinned: true, _pinnedState: { pin: true, at: T1 } } })])] });
-    return { przed, P, po };
-  };
-});
-
-// E3-PR0d: model odsyłania wpisów Kosza (stomb, klucz = snapshotId) — warstwa wykonalna reguły pola bez samego
-// wygaśnięcia treści (względem stanu przed scaleniem i względem ładunku po regule pola).
-describe('licznik odsyłania: model odsyłania wpisów Kosza (E3-PR0d)', () => {
-  const zd = (kind, key, o) => ({ event: { kind, key, atISO: T1, dev: null }, ...lad(o) });
-  const gw = { pin: true, at: T1 };
-  const karty = () => [karta('P', [wersja('w')])];
-  const modelK = (przed, po, P) => LO.modelEcha(przed, po, P).wiersze.filter((r) => r.kind === 'stomb').map((r) => [r.k, r.wLadunku, r.klasa]);
-  const bezTresci = (e) => { const { payload: _p, ...r } = e; return r; };
-});
-
-// E3-PR0d2: model odsyłania ukrytego wpisu Kosza karty usuniętej — wpis Kosza wersji, którą ładunek zdarzenia niósł pod
-// kartą P, zostaje po scaleniu, choć wersji nie ma pod żadną kartą; wersja wygrywa z każdym elementem wpisu (z żadnym
-// nie przegrywa w rozstrzygnięciu „nagrobek wygrywa z wersją” z kodu wyciętego z sejfu, LO.wygrywaZKodu); karty żadnego
-// elementu wpisu nie ma; karta P przegrała
-// z nagrobkiem pacjenta. Granica liczona z kopert i ładunków partii, przypisanie kopert klucza najpierw do odsyłania
-// wpisów E3-PR0d.
-describe('licznik odsyłania: model odsyłania ukrytego wpisu Kosza karty usuniętej (E3-PR0d2)', () => {
-  const nagrobekWygrywa = LO.wygrywaZKodu(readFileSync(path.join(repo, 'vilda_vault.js'), 'utf8'), wytnijFunkcje);
-  const T_PO = '2026-03-02T11:00:00.000Z'; // później niż T2
-  const zd = (kind, key, o) => ({ event: { kind, key, atISO: T2, dev: null }, ...lad(o) });
-  const nagrobek = (pid, at = T2) => ({ patientId: pid, deletedAtISO: at });
-  // Stan po „Usuń pacjenta” na tym urządzeniu: wpis Kosza v pod P (Kosz o T1), nagrobek P (T2), bez karty P.
-  const ukryty = (o = {}) => lad({ snapshotTombstones: [wpis('P', 'v')], tombstones: [nagrobek('P')], ...o });
-  // Koperta snap P/v z wersją zmienioną po Koszu (T2) pod kartą P zapisaną o T1.
-  const snapV = (w = {}, k = {}) => zd('snap', 'P/v', { patients: [karta('P', [wersja('v', { updatedAtISO: T2, ...w })], k)] });
-  const model = (przed, po, P) => LO.modelStanu(przed, po, P, { nagrobekWygrywa }).map((r) => [r.k, r.retencja]);
 });
 
 // E3-PR0d2: model ze stanu bierze z sejfu wyłącznie rozstrzygnięcie „nagrobek wygrywa z wersją” (Bkz_wygrywa z chwilą

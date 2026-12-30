@@ -92,7 +92,6 @@ describe('P-MODALE: powłoka chowa dock, gdy modal z iframe\'a sięga pod dock',
     expect(regula[1]).toContain('pointer-events:none!important');
     expect(regula[1], 'display:none zmieniłoby pomiar wysokości docka (--vilda-shell-dock-h) i przesunęło treść ramek').not.toContain('display');
   });
-
 });
 
 describe('P-MODALE: strony bezpośrednie — każda pełnoekranowa nakładka w CSS stoi ponad dockiem (1100) i strzałką (1201)', () => {

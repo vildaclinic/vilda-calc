@@ -111,7 +111,6 @@ describe('Karta pacjenta (vilda_auth_ui.js): podpisy kafelków', () => {
       .toContain('TwS&&Ee&&TwK.appendChild(e("div",{class:"vilda-patient-stat-extra",text:Ee}))');
     expect(auth).not.toContain('(Tf.pozaOknem?", poza oknem oceny normy":"")+")"');
   });
-
 });
 
 describe('Walidacja prognoz (vilda_growth_prediction_validation.js): liczba punktów', () => {
@@ -127,9 +126,4 @@ describe('Walidacja prognoz (vilda_growth_prediction_validation.js): liczba punk
       '21 punktów', '22 punkty', '25 punktów', '112 punktów',
     ]);
   });
-});
-
-describe('Siatka kafelków (vilda_auth_ui.css)', () => {
-  const css = zrodlo('vilda_auth_ui.css');
-
 });

@@ -138,8 +138,8 @@
 // - Model haka H1 zdarzenie po zdarzeniu (HAKI wyżej, hakiModelu): dotąd fałszywy alarm AB7, gdy stary nagrobek karty
 //   u odbiorcy niczego nie przegrał, a karta wracała późniejszymi zdarzeniami tej samej partii; przypadek
 //   deterministyczny w bloku AB7 (czerwony ze starym modelem, zielony z nowym).
-// - WYROCZNIA „nie zginęła ostatnia zmiana” (tests/support/ostatnia-zmiana.mjs; testy samej wyroczni:
-//   tests/unit/ostatnia-zmiana.test.mjs). Historia: każda mutacja() dopisuje zapis (eksport przed i po, chwila, wywołania
+// - WYROCZNIA „nie zginęła ostatnia zmiana” (tests/support/ostatnia-zmiana.mjs).
+//   Historia: każda mutacja() dopisuje zapis (eksport przed i po, chwila, wywołania
 //   API sejfu z argumentami); w świecie samych blobów p. 5 — pośrednik na metodach kroku. Ocena (widok karty i okna
 //   Kosza każdego urządzenia wobec ostatniej zmiany każdego pola): W1 — w punktach spoczynku na żywych urządzeniach,
 //   w p. 5 po zdarzeniach, w p. 6 po spoczynku; W4 — na klonach po pełnej wymianie (punkt spoczynku, p. 6 dla dwóch
@@ -173,8 +173,7 @@
 // - LICZNIK ODSYŁANIA (tests/support/licznik-odsylania.mjs; blok na końcu pliku): echo każdego scalenia w profilach
 //   podstawowym, koalescencji i pełnym — zdarzenie po zdarzeniu każdej strony dostawy i pół wymiany w pierwszym obiegu
 //   wymiany W4; włączony domyślnie (E2_AB_ODSYL=0 wyłącza). Izolowany jak kr_cicho (cichoLicznik), więc program ziaren
-//   i wszystkie dotychczasowe literały są te same; przebieg „determinizm” (ziarno 1, 20 mutacji) z licznikiem i bez daje
-//   ten sam dziennik operacji, eksporty i wynik. Asercje w każdym ziarnie (pola zawsze obecne, warstwa wykonalna = po2a
+//   i wszystkie dotychczasowe literały są te same. Asercje w każdym ziarnie (pola zawsze obecne, warstwa wykonalna = po2a
 //   między bieżącymi, budżet minuty slotu, powtórka partii — 0, odcisk testu = h) i literał ZNANE_ODSYL ziaren
 //   domyślnych.
 // - Urządzenie starszej aplikacji (urzadzenie(..., { app: 'S221' | 'S276' })): sejf i retencja v1 z fikstur
@@ -280,7 +279,7 @@
 // karty — inaczej ograniczenie E1), „Przywróć”, „Usuń pacjenta”, notatka pacjenta, notatka biblioteki, lista, zmiana
 // hasła, dostawy częściowe i pełne w obie strony. Pełny (charakterystyka; W3 i W4 z klasami profilu pełnego — zieleń):
 // dodatkowo retencja, „Scal pacjentów” z koszem po scaleniu, retencja przypiętej i „Zostaw notatkę” (wskrzeszenie notatki
-// pacjenta). Ziarna: E2_AB_ZIARNA (podstawowy 8, pełny 2) od E2_AB_START (1), E2_AB_KROKI (domyślnie 60–120 mutacji
+// pacjenta). Ziarna: E2_AB_ZIARNA (podstawowy 2, pełny 2) od E2_AB_START (1), E2_AB_KROKI (domyślnie 60–120 mutacji
 // z ziarna), E2_AB_WYNIKI=plik — JSONL z wynikiem ziarna (E2_AB_P5, E2_AB_P6 — wyniki bloków p. 5 i p. 6).
 //
 // BLOK DETERMINISTYCZNY (3.4). p. 1 — każdy z 14 builderów: mutacja jednej encji na A → koperty → świeży klon B ≡ klon B
@@ -1840,22 +1839,6 @@ describe('A ≡ B, emitery i model: porównanie w mutacji, kopia z rejestrem ła
     expect(EMITERY_NIEZGODNE.splice(0).length, 'niezgodności zapisane dla afterEach (AB1)').toBe(2);
     expect(S.stat.emitery, 'liczniki: niezgodne nie są zgodne ani „w randze”').toEqual({ porownan: 3, zgodnych: 1, wRandze: 0 });
   }, 60_000);
-  // Świat haków scalania (AB7, AB8; stan jak p. 7b bez łączenia wpisów): A poprawia notatkę n karty P, B „Usuń pacjenta”
-  // P (ptomb, pnotetomb n), A bez wiedzy poprawia wizytę P. W partii B→A nagrobek karty przegrywa z kartą A (hak H1),
-  // a notatka n wraca ratunkiem D-21 z nową chwilą (hak H2).
-  async function swiatHakow(nr) {
-    const S = swiat(nr);
-    const los = rng(0x7b00 + nr);
-    vi.spyOn(Math, 'random').mockImplementation(() => (S.losAlt || los)());
-    const u = await p6r3(S); u.S = S;
-    const v = u.A.stan.patients.find((p) => p.patientId === u.P).snapshots[0].snapshotId;
-    await p6notatka(u, u.A, 'Fikcyjna poprawka notatki A');
-    await p6usunPacjenta(u, u.B, u.P);
-    await popraw(u, u.A, v, 34.9);
-    expect(u.B.Q.map((e) => e.kind), 'Q_B').toEqual(['ptomb', 'pnotetomb']);
-    krok();
-    return u;
-  }
   // Ratunek notatki w trakcie partii (E2-PR3c1, poprawka modelu haków): B usuwa kartę P (z notatką n), A bez wiedzy
   // poprawia wizytę P; po dostawie A→B karta P wraca na B (bez notatki), a B „Zostaw notatkę” n. W partii B→A
   // [ptomb P, pnotetomb n, pnote n] nagrobek karty przegrywa z kartą A (hak H1), nagrobek notatki ratuje notatkę A
@@ -3755,20 +3738,17 @@ describe('A ≡ B, blok deterministyczny p. 7d: kwarantanna i „Zwolnij” (wym
   }
 });
 
-describe('A ≡ B, klasy 3.6: predykaty (pozytywy i negatywy), tabela DOZWOLONE, negatywy W4 i W4p', () => {
-  d1();
-  const nrP6 = (nazwa) => Object.keys(P6).indexOf(nazwa);
-});
-
 // ── Właściwość A ≡ B (program losowy) ───────────────────────────────────────────────────────────────────────────────
-// Ziarna: E2_AB_ZIARNA (domyślnie 8) od E2_AB_START (1); E2_AB_KROKI — liczba mutacji na ziarno (domyślnie 60–120
+// Ziarna: E2_AB_ZIARNA (domyślnie 2) od E2_AB_START (1); E2_AB_KROKI — liczba mutacji na ziarno (domyślnie 60–120
 // z ziarna, łącznie na A i B). Krok zegara 1–120 s (nagrobki < 365 dni, treść kosza < 30 dni — filtry nic nie tną).
-const ILE_ZIAREN = Number(process.env.E2_AB_ZIARNA) || 8;
+// Literały sum po wszystkich ziarnach domyślnych (ZNANE_W4_R4N, ZNANE_ODSYL) sprawdza przebieg z E2_AB_ZIARNA=8
+// i E2_AB_ZIARNA_KOAL=8; literały pojedynczych ziaren — każdy przebieg.
+const ILE_ZIAREN = Number(process.env.E2_AB_ZIARNA) || 2;
 const START_ZIAREN = Number(process.env.E2_AB_START) || 1;
 const ZIARNA = Array.from({ length: ILE_ZIAREN }, (_, i) => START_ZIAREN + i);
 const KROKI = Number(process.env.E2_AB_KROKI) || 0;
 // E2_AB_WYNIKI=plik — wynik każdego ziarna (liczniki, różnice, dziennik operacji) dopisywany jako JSONL (pomiar).
-const WYNIKI = { podstawowy: [], pelny: [], 'podstawowy:ogon': [], 'pelny:ogon': [], 'bez-polaczenia': [], determinizm: [], odsylanie: [] };
+const WYNIKI = { podstawowy: [], pelny: [], 'podstawowy:ogon': [], 'pelny:ogon': [], 'bez-polaczenia': [], odsylanie: [] };
 const wybierz = (los, lista) => lista[Math.floor(los() * lista.length)];
 const masa = (los) => 15 + Math.floor(los() * 300) / 10;
 // Mutacje profilu podstawowego (projekt.md 7.4): zapis karty i nowej wersji, poprawka w miejscu (preserveSavedAt),
@@ -4093,10 +4073,8 @@ async function punktSpoczynku(S, A, B, { ostatni = false } = {}) {
 // pełnej dostawy (inny program ziarna: klon W2s w kolejności losowej zużywa losowania).
 // E3-PR0a: dostawa i spoczynek — prawdopodobieństwa dostawy losowej w kroku i punktu spoczynku po mutacji (domyślnie
 // 0,3 i 1/25; profil „dłuższa praca bez połączenia” — PROFIL_BEZ_POLACZENIA niżej).
-// E3-PR0b: odsyl — licznik odsyłania (domyślnie ODSYL: włączony, E2_AB_ODSYL=0 wyłącza); kroki — liczba mutacji zamiast
-// liczby z ziarna (losowanie liczby z ziarna i tak się wykonuje, więc to początek tego samego programu); slad — zwrócony
-// wynik ma też dziennik operacji i eksporty końcowe (przebieg „determinizm”; ślad nie trafia do WYNIKI ani do JSONL).
-async function przebiegZiarna(ziarno, profil, { koalescencja = null, w2s = true, dostawa: pDostawy = 0.3, spoczynek: pSpoczynku = 1 / 25, nazwa = null, odsyl = ODSYL, kroki = 0, slad = false, echo = false } = {}) {
+// E3-PR0b: odsyl — licznik odsyłania (domyślnie ODSYL: włączony, E2_AB_ODSYL=0 wyłącza).
+async function przebiegZiarna(ziarno, profil, { koalescencja = null, w2s = true, dostawa: pDostawy = 0.3, spoczynek: pSpoczynku = 1 / 25, nazwa = null, odsyl = ODSYL, echo = false } = {}) {
   const t0 = performance.now();
   const S = swiat(ziarno + (profil === 'pelny' ? 100000 : 0));
   S.profil = profil;
@@ -4123,8 +4101,7 @@ async function przebiegZiarna(ziarno, profil, { koalescencja = null, w2s = true,
   A.Q.length = 0;
   if (S.odsyl) S.odsyl.os.length = 0;
   const B = await urzadzenie(S, 'B', A);
-  const zZiarna = KROKI || 60 + Math.floor(S.los() * 61);
-  const ile = kroki || zZiarna;
+  const ile = KROKI || 60 + Math.floor(S.los() * 61);
   let mutacji = 0;
   while (mutacji < ile) {
     S.nrKroku += 1;
@@ -4147,7 +4124,7 @@ async function przebiegZiarna(ziarno, profil, { koalescencja = null, w2s = true,
   WYNIKI[klucz].push(wynik);
   if (process.env.E2_AB_WYNIKI) appendFileSync(process.env.E2_AB_WYNIKI, JSON.stringify({ ...wynik, ...(odsylWynik ? { odsyl: odsylWynik } : {}), dziennik: S.dziennik, ...(S.kolejkaLog ? { kolejka: S.kolejkaLog } : {}) }) + '\n');
   if (WYR_PLIK) appendFileSync(WYR_PLIK, JSON.stringify({ typ: 'ziarno', swiat: S.wyrSwiat, ziarno, mutacji, spoczynki: S.stat.spoczynki, ...wynik.wyr, scisle: S.stat.scisle }) + '\n');
-  return slad ? { ...wynik, slad: { dziennik: S.dziennik.slice(), eksport: { A: await eksport(A), B: await eksport(B) } } } : wynik;
+  return wynik;
 }
 // Listy literałów (3.6): [ziarno, krok, [klasy]] punktów W1 z niepustym D, [ziarno, krok, strona, [klasy]] punktów W2r.
 const listaW1 = (w) => w.w1Bledy.map((b) => [w.ziarno, b.krok, b.klasy]);
@@ -4270,7 +4247,7 @@ describe('A ≡ B, właściwość: profil podstawowy (W3, W4, W4p — zieleń; W
 // podstawowego (ziarna E2_AB_ZIARNA).
 const DOMYSLNE_ZIARNA_KOAL = [1, 7, 8];
 const ZIARNA_KOAL = process.env.E2_AB_ZIARNA_KOAL
-  ? Array.from({ length: Number(process.env.E2_AB_ZIARNA_KOAL) }, (_, i) => START_ZIAREN + i) : DOMYSLNE_ZIARNA_KOAL;
+  ? Array.from({ length: Number(process.env.E2_AB_ZIARNA_KOAL) }, (_, i) => START_ZIAREN + i) : [1];
 const ZNANE_W1_KOAL = [];
 describe('A ≡ B, koalescencja kolejki (reguła ogona) — profil podstawowy bez W2s', () => {
   d1();
@@ -4383,8 +4360,8 @@ afterAll(() => {
 // połowy pierwszego obiegu wymiany każdej pary PO-A/PO-B w W4 na klonach (pół wymiany, źródło 'w4') — w warstwach
 // surowe, po2a, wyk (reguła T; E2_AB_ODSYL_REGULA=A|B — diagnostyka), nowe. Koperty nośników wierszy (bajty, żądania)
 // budują buildery odbiorcy w cichoLicznik: własny Math.random i własne numery klonów, bez S.nrPomiaru, więc istniejące
-// kr_cicho dostają te same ziarna, a program ziarna jest ten sam co bez licznika (strażnik: przebieg „determinizm” niżej;
-// zrzuty E2_AB_WYNIKI ziaren CI bez pól ms i odsyl są równe z licznikiem i bez). Bajty koperty = eventBytes sejfu
+// kr_cicho dostają te same ziarna, a program ziarna jest ten sam co bez licznika (zrzuty
+// E2_AB_WYNIKI ziaren CI bez pól ms i odsyl są równe z licznikiem i bez). Bajty koperty = eventBytes sejfu
 // (rozmiar szyfrogramu {iv, data} z długości jawnego JSON) z dev 'abcdefgh' zamiast null. Powtórka partii: raz na ziarno
 // pierwsza partia dostawy z co najmniej dwoma zdarzeniami jeszcze raz na świeżym klonie odbiorcy (źródło 'powtórka').
 // Asercje (describe „licznik odsyłania w profilach”, na wynikach ziaren tego przebiegu), w każdym ziarnie:
@@ -4404,7 +4381,7 @@ const ODSYL = process.env.E2_AB_ODSYL !== '0';
 const ODSYL_REGULA = process.env.E2_AB_ODSYL_REGULA || 'T';
 const WYK = 'wyk' + ODSYL_REGULA;
 const DEV_FIKCYJNY = 'abcdefgh';
-const ODSYL_WYNIKI = { podstawowy: [], pelny: [], 'podstawowy:ogon': [], 'pelny:ogon': [], 'bez-polaczenia': [], determinizm: [], odsylanie: [] };
+const ODSYL_WYNIKI = { podstawowy: [], pelny: [], 'podstawowy:ogon': [], 'pelny:ogon': [], 'bez-polaczenia': [], odsylanie: [] };
 const nowyLicznik = () => LO.nowyLicznikOdsylania({ regula: ODSYL_REGULA, rekordZlozony });
 // Izolacja pomiaru licznika (wzór kr_cicho, ale bez S.nrPomiaru): własny Math.random (S.losAlt) i numery klonów od
 // 5 000 000 na czas fn; licznik urządzeń przywracany.
@@ -4739,40 +4716,6 @@ describe.skipIf(!ODSYL)('A ≡ B, licznik odsyłania w profilach (E3-PR0b; wynik
   }
 });
 
-// Determinizm: ziarno 1 profilu podstawowego, 20 mutacji (początek programu ziarna 1), raz z licznikiem i powtórką
-// partii, raz bez — ten sam dziennik operacji, te same eksporty końcowe obu urządzeń i ten sam wynik (bez czasu). Ten
-// przebieg (nazwa 'determinizm') nie wchodzi do podsumowań AB2/AB7, ZNANE_WYR ani ZNANE_ODSYL.
-describe.skipIf(!ODSYL)('A ≡ B, licznik odsyłania: determinizm (ziarno z licznikiem i bez — ten sam program)', () => {
-  d1();
-  it('ziarno 1, 20 mutacji: dziennik operacji, eksporty końcowe A i B i wynik bez czasu równe z licznikiem i bez; powtórka partii — 0 wierszy surowych', async () => {
-    const z = await przebiegZiarna(1, 'podstawowy', { nazwa: 'determinizm', kroki: 20, odsyl: true, slad: true });
-    const o = ODSYL_WYNIKI.determinizm[ODSYL_WYNIKI.determinizm.length - 1];
-    await sprzatnijUrzadzenia();
-    vi.restoreAllMocks();
-    ustaw(START);
-    const b = await przebiegZiarna(1, 'podstawowy', { nazwa: 'determinizm', kroki: 20, odsyl: false, slad: true });
-    const bezCzasu = ({ ms: _ms, slad: _slad, ...r }) => r;
-    // Klucz główny konta pochodzi z prawdziwego źródła losowości (kryptoZiarna: z ziarna tylko identyfikatory i IV), więc
-    // jego szyfrogram w poświadczeniu różni się między przebiegami niezależnie od licznika — poza porównaniem.
-    const bezKlucza = (lad) => {
-      // The independent accounts also authenticate their complete exports with different MACs.
-      expect(lad.patientRecordProof).toEqual({version: 1, kind: 'full', mac: expect.stringMatching(/^[A-Za-z0-9+/]{43}=$/)});
-      const out = {...lad, patientRecordProof: {...lad.patientRecordProof, mac: '(MAC konta)'}};
-      if (lad.credential?.encryptedMasterByPassword) out.credential = {
-        ...lad.credential, encryptedMasterByPassword: {...lad.credential.encryptedMasterByPassword, data: '(klucz losowy)'}
-      };
-      return out;
-    };
-    const eksporty = (x) => ({ A: bezKlucza(x.slad.eksport.A), B: bezKlucza(x.slad.eksport.B) });
-    expect(z.mutacji).toBe(20);
-    expect(o.scalen.zdarzenie, 'scalenia zdarzeń z licznikiem').toBeGreaterThan(0);
-    expect(z.slad.dziennik, 'dziennik operacji').toEqual(b.slad.dziennik);
-    expect(eksporty(z), 'eksporty końcowe A i B').toEqual(eksporty(b));
-    expect(bezCzasu(z), 'wynik ziarna bez czasu').toEqual(bezCzasu(b));
-    expect([o.powtorka.partii, o.scalen['powtórka'] === o.powtorka.zdarzen, o.wiersze['powtórka:surowe'] || 0], 'powtórka partii: partii, scalenie na zdarzenie, wierszy surowych').toEqual([1, true, 0]);
-  }, 60_000);
-});
-
 // ══ Flota ze starszą aplikacją (E3-PR0b, P-ZBIEZNOSC-ZDARZEN; tylko testy) ═══════════════════════════════════════════
 // Trzy urządzenia jednego konta: A i B — bieżący sejf (bliźniaki), C — bliźniak A z sejfem starszej aplikacji
 // (urzadzenie(..., { app }); tests/support/starsza-aplikacja.mjs) i retencją v1 (E2_AB_RET_C=biezaca — kontrola); klon
@@ -4816,7 +4759,7 @@ describe.skipIf(!ODSYL)('A ≡ B, licznik odsyłania: determinizm (ziarno z licz
 //   E2_AB_SWIAT_FLOTA=<przesunięcie> zastępuje 200 000 / 400 000 (odtwarzanie światów z pomiarów przygotowawczych).
 // STRAŻNIK CHWIL (pomiar): każda updatedAtISO, _contentAtISO i _pinnedState.at wersji i wpisów Kosza w eksportach
 //   końcowych jest chwilą jakiejś operacji z historii (S.chwile — chwile mutacji).
-// Zmienne: E2_AB_FLOTA=221,276|0|N (domyślnie 221,276), E2_AB_ZIARNA_FLOTA221 (1,2,3), E2_AB_ZIARNA_FLOTA276 (2; też
+// Zmienne: E2_AB_FLOTA=221,276|0|N (domyślnie 221,276), E2_AB_ZIARNA_FLOTA221 (1), E2_AB_ZIARNA_FLOTA276 (2; też
 //   kontrola N), E2_AB_FLOTA_PROFIL=pelny, E2_AB_SWIAT_FLOTA, E2_AB_PROG_D221, E2_AB_D221=0, E2_AB_RET_C=biezaca,
 //   E2_AB_BLOB_C=publikuje, E2_AB_SLAD=<prefiks identyfikatora>[,…] (stan wersji i wpisu Kosza na A, B, C po każdym
 //   wierszu dziennika), E2_AB_WYNIKI (wiersze typ 'flota221' | 'flota276' | 'flotaN'), E2_AB_ECHO_KLONY=wszystkie (echo
@@ -4825,7 +4768,7 @@ describe.skipIf(!ODSYL)('A ≡ B, licznik odsyłania: determinizm (ziarno z licz
 const FLOTA_ENV = (process.env.E2_AB_FLOTA || '221,276').trim();
 const FLOTY = FLOTA_ENV === '0' ? [] : FLOTA_ENV.split(',').map((s) => s.trim()).filter(Boolean);
 const listaZiaren = (zmienna, dom) => (process.env[zmienna] ? process.env[zmienna].split(',').map(Number).filter(Number.isFinite) : dom);
-const ZIARNA_FLOTA_CI = Object.freeze({ 221: Object.freeze([1, 2, 3]), 276: Object.freeze([2]) });
+const ZIARNA_FLOTA_CI = Object.freeze({ 221: Object.freeze([1]), 276: Object.freeze([2]) });
 const ZIARNA_FLOTA = { 221: listaZiaren('E2_AB_ZIARNA_FLOTA221', ZIARNA_FLOTA_CI[221]), 276: listaZiaren('E2_AB_ZIARNA_FLOTA276', ZIARNA_FLOTA_CI[276]) };
 ZIARNA_FLOTA.N = ZIARNA_FLOTA[276];
 const FLOTA_PROFIL = process.env.E2_AB_FLOTA_PROFIL === 'pelny' ? 'pelny' : 'podstawowy';
@@ -5387,8 +5330,6 @@ function odciskFloty(biezace, starsza) {
 const ZNANE_FLOTA = {
   221: {
     1: { W1AB: { 'bez klasy': 13, 'rekord złożony po jednej stronie': 2 }, W4: { 'BC|kosz|pole nieznane starszej aplikacji (221)|pola Kosza 221': 2, 'BC|kosz|tożsamość wizyty nieznana starszej aplikacji|tożsamość wpisu Kosza': 4, 'BC|wersja|tożsamość wizyty nieznana starszej aplikacji|tożsamość wizyty': 12, 'CA|kosz|pole nieznane starszej aplikacji (221)|pola Kosza 221': 2, 'CA|kosz|tożsamość wizyty nieznana starszej aplikacji|tożsamość wpisu Kosza': 4, 'CA|wersja|tożsamość wizyty nieznana starszej aplikacji|tożsamość wizyty': 12 }, delty: { prog: { karta: 15 }, puste: { 'pnote:merge': 1, 'pnote:merge-delete': 4 }, zbudowane: { karta: 10, note: 2, notetomb: 1, pnote: 4, 'pnote:merge': 4, pnotetomb: 2 } }, odmowy: {}, odsyl: { 'blob221|snap|w ładunku|inne': { nowe: 1, wyk: 1 }, 'blob221|stomb|w ładunku|inne': { nowe: 1, wyk: 1 }, 'blobN|stomb|w ładunku|R4a′': { nowe: 1, wyk: 1 } }, obiegiW4: [1, 2, 2, 2] },
-    2: { W1AB: { R2: 1, R5: 1, 'bez klasy': 4 }, W4: { 'BC|kosz|tożsamość wizyty nieznana starszej aplikacji|tożsamość wizyty': 1, 'BC|kosz|tożsamość wizyty nieznana starszej aplikacji|tożsamość wpisu Kosza': 2, 'BC|wersja|tożsamość wizyty nieznana starszej aplikacji|tożsamość wizyty': 12, 'CA|kosz|tożsamość wizyty nieznana starszej aplikacji|tożsamość wizyty': 1, 'CA|kosz|tożsamość wizyty nieznana starszej aplikacji|tożsamość wpisu Kosza': 2, 'CA|wersja|tożsamość wizyty nieznana starszej aplikacji|tożsamość wizyty': 12 }, delty: { prog: { karta: 12 }, puste: { 'pnote:merge-delete': 2 }, zbudowane: { karta: 11, note: 2, pnote: 1, 'pnote:merge': 6, pnotetomb: 1, ptomb: 3 } }, odmowy: {}, odsyl: { 'blob221|snap|w ładunku|rekord złożony': { nowe: 1, wyk: 1 }, 'delta221|snap|w ładunku|inne': { nowe: 1, wyk: 1 }, 'zdarzenie|snap|w ładunku|gwiazdka': { nowe: 1, wyk: 1 } }, obiegiW4: [2, 2] },
-    3: { W1AB: { R4a: 2, R5: 1, 'bez klasy': 14 }, W4: { 'BC|kosz|pole nieznane starszej aplikacji (221)|pola Kosza 221': 4, 'BC|kosz|tożsamość wizyty nieznana starszej aplikacji|tożsamość wpisu Kosza': 5, 'BC|pnotetomb|pole nieznane starszej aplikacji (221)|nagrobek notatki usuniętej z kartą': 4, 'BC|wersja|tożsamość wizyty nieznana starszej aplikacji|tożsamość wizyty': 12, 'CA|kosz|pole nieznane starszej aplikacji (221)|pola Kosza 221': 4, 'CA|kosz|tożsamość wizyty nieznana starszej aplikacji|tożsamość wpisu Kosza': 5, 'CA|pnotetomb|pole nieznane starszej aplikacji (221)|nagrobek notatki usuniętej z kartą': 4, 'CA|wersja|tożsamość wizyty nieznana starszej aplikacji|tożsamość wizyty': 12 }, delty: { prog: { karta: 14 }, puste: { 'pnote:merge-delete': 4 }, zbudowane: { karta: 13, note: 2, pnote: 3, 'pnote:merge': 8, pnotetomb: 1 } }, odmowy: {}, odsyl: { 'blob221|stomb|w ładunku|inne': { nowe: 3, wyk: 3 }, 'delta221|snap|w ładunku|rekord złożony': { nowe: 4, wyk: 4 }, 'zdarzenie|snap|w ładunku|gwiazdka': { nowe: 1, wyk: 1 } }, obiegiW4: [2, 2] },
   },
   276: {
     2: { W1AB: {}, W4: { 'BC|kosz|tożsamość wizyty nieznana starszej aplikacji|tożsamość wpisu Kosza': 3, 'BC|wersja|tożsamość wizyty nieznana starszej aplikacji|tożsamość wizyty, odcisk przeliczony': 6, 'CA|kosz|tożsamość wizyty nieznana starszej aplikacji|tożsamość wpisu Kosza': 3, 'CA|wersja|tożsamość wizyty nieznana starszej aplikacji|tożsamość wizyty, odcisk przeliczony': 6 }, odmowy: {}, odsyl: { 'zdarzenie|snap|w ładunku|gwiazdka': { nowe: 1, wyk: 1 } }, obiegiW4: [1, 1, 1] },
@@ -5399,9 +5340,7 @@ const ZNANE_FLOTA = {
 // znane ograniczenie starszej wersji, naprawa — aktualizacja urządzeń, decyzja właściciela z 2026-11-16); naruszenie
 // bez klasy to czerwień zieleni floty, nie wpis tego literału. Ziarno bez wpisu — bez naruszeń.
 const ZNANE_WYR_FLOTY = {
-  221: {
-    3: { 'gwiazdka ze starszej aplikacji | W4 floty': 6, 'notatka bez ratunku D-21 (starsza aplikacja) | W4 floty': 12 },
-  },
+  221: {},
   276: {},
 };
 const kluczParyFloty = (p, r) => `${p}|${r.rodzaj}|${r.klasa || 'bez klasy'}${r.wariant ? '|' + r.wariant : ''}`;
@@ -7228,15 +7167,6 @@ const ODSYLANIE_OCZEKIWANE = (() => {
     'trzy urządzenia, z retencją|z echem': { koniec: { A: zlozony, B: zlozony, C: zlozony }, w1AB: false, kolejki: { A: [...wlasne.A, echoA, 'stomb v (echo)'], B: [...wlasne.B, 'stomb v', 'stomb v (echo)'], C: ['stomb v (echo)'] }, obiegi: 2, echo: 4 },
   };
 })();
-
-// Jedno ziarno CI z włączonym przełącznikiem: profil podstawowy, ziarno 1 (nazwa 'odsylanie': poza podsumowaniami AB2,
-// AB7, ZNANE_* i ZNANE_ODSYL, jak determinizm). Model haków i odsyłania zgodny w każdej partii (afterEach), koperty echa
-// > 0, bez ponownego wysłania tej samej wartości przez to samo urządzenie, spoczynek w każdym punkcie, wyrocznia bez
-// naruszeń bez klasy, zieleń profilu; przy liczniku odsyłania — warstwa „odesłane” bez kopert ponad model i bez wierszy
-// nieodesłanych.
-describe('A ≡ B, odsyłanie poprawionych wizyt (E3-PR0c): ziarno profilu podstawowego z włączonym przełącznikiem', () => {
-  d1();
-});
 
 // ══ Odsyłanie wpisów Kosza (E3-PR0d, P-ZBIEZNOSC-ZDARZEN): p. 6 z przełącznikiem, test wejściowy, klasa trybu ścisłego,
 // zegar i ziarno koalescencji ══════════════════════════════════════════════════════════════════════════════════════════

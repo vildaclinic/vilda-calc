@@ -96,10 +96,6 @@ describe('P-MASA — liczenie SDS i centyla', () => {
   });
 });
 
-describe('P-MASA — wiek ułamkowy kontra zaokrąglony (różnica wobec dzisiejszej ścieżki)', () => {
-
-});
-
 describe('P-MASA punkt 2 — zdanie tłumaczące rozjazd masa↔BMI', () => {
   it('milczy, gdy oba werdykty wskazują w tę samą stronę', () => {
     expect(M.wyjasnienieWzgledemBmi({ centylMasy: 50, kategoriaBmi: { klucz: 'prawidlowe' } }).rozne).toBe(false);
@@ -176,7 +172,6 @@ describe('P-MASA — wpięcie silnika i zdania w raporcie', () => {
       expect(app, t).toContain(t);
     }
   });
-
 });
 
 describe('P-MASA-3b — karta „Masa ciała" w raporcie na tym samym paśmie', () => {
@@ -243,5 +238,4 @@ describe('P-MASA-3b — karta „Masa ciała" w raporcie na tym samym paśmie', 
       expect(ton(brak)).toBe('normal');
     }
   });
-
 });

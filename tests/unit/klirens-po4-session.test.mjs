@@ -244,5 +244,4 @@ describe('PO4 DZM — portable collection provenance', () => {
     expect(snapshot(result)).toMatchObject(defaults);
     expect(snapshot(result).PO4_durationNeedsConfirmation).not.toBe(true);
   });
-
 });

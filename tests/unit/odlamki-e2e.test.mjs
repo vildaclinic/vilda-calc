@@ -322,7 +322,7 @@ describe('podziel — siatki (PLIKI_CIEZKIE) w osobnych odłamkach', () => {
     expect(nazwy(podziel([...wejscie].reverse(), { odlamki: 3 }))).toEqual(nazwy(podziel(wejscie, { odlamki: 3 })));
   });
 
-  it.each([3, 4, 6, 8, 12])('pełny zestaw z dysku na %i odłamków: z regułą najdłuższy odłamek nie jest dłuższy niż bez niej', (n) => {
+  it.each([3, 12])('pełny zestaw z dysku na %i odłamków: z regułą najdłuższy odłamek nie jest dłuższy niż bez niej', (n) => {
     // Ocena w modelu z kosztem siatek (symulujOdlamek). Przed dodaniem kosztu do kroku poprawy przy 12 odłamkach
     // odłamki z siatkami lądowały na szczycie szacunków, a najdłuższy wypadał gorzej niż bez reguły.
     const czasy = wczytajCzasy().pliki;
@@ -958,7 +958,7 @@ describe('skrypt z prawdziwym Playwrightem', () => {
   // Pierwszy odłamek dla konfiguracji PR, pełnej i dodatkowego podziału przez CLI: liczy podział z `playwright test --list`, zapisuje listę i sam
   // sprawdza, że Playwright z `--test-list` widzi dokładnie te pliki. Łapie np. aktualizację
   // Playwrighta, która zmieni rozumienie ścieżek w liście — wtedy odłamek dostałby 0 testów.
-  it.each([[3, false], [4, false], [8, false], [12, false], [16, false], [2, true]])('Playwright rozpoznaje całą listę 1/%i (WebKit=%s)', (n, webkit) => {
+  it.each([[16, false], [2, true]])('Playwright rozpoznaje całą listę 1/%i (WebKit=%s)', (n, webkit) => {
     const katalog = fs.mkdtempSync(path.join(os.tmpdir(), 'odlamki-test-'));
     try {
       const lista = path.join(katalog, 'odlamek.txt');

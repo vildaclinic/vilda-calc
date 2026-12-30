@@ -560,7 +560,6 @@ describe('B6/B7: bez zegara', () => {
     expect(json(po2.patientNotes[0])).toEqual(await zEksp());
     expect({ ...po2.patientNotes[0], clinicalDateISO: data }).toEqual(po1.patientNotes[0]);
   });
-
 });
 
 describe('B8: sesja, blokada i strażnik tożsamości', () => {
