@@ -10,7 +10,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 //   2. VildaDziennikOtylosci.pomiarStatusu — to źródło razem z dziennikiem leczenia i regułą „≈”;
 //   3. vilda_auth_ui.js — funkcje Sp_* i miejsca, w których bieżąca wizyta zostaje bieżącą wizytą.
 // Liczby z siatek i cały ekran sprawdza test w przeglądarce. Dane wyłącznie FIKCYJNE.
-// Wiersze 11 i 12 (pytanie do właściciela) mają osobny blok na końcu: przy odpowiedzi „nie” usuwa się tylko ten blok.
+// Wiersze 11 i 12 (przyjęte przez właściciela 2026-12-30) mają osobny blok na końcu: przy wyłączeniu reguły usuwa się tylko ten blok.
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const czytaj = (plik) => fs.readFileSync(path.join(ROOT, plik), 'utf8');
@@ -65,7 +65,7 @@ describe('zrodloPomiaru — z której wizyty są masa i wzrost', () => {
     expect(D.zrodloPomiaru([PUSTA, { ...WRZ, dataISO: null }]).baza).toMatchObject({ dataISO: null, wiekMies: 158, masa: 64.5 });
   });
 
-  it('odpowiedź „nie” na pytanie 1 to jedna zmiana: połowa pomiaru jak dotąd, pusta wizyta działa dalej', () => {
+  it('wyłączenie reguły wierszy 11 i 12 to jedna zmiana: połowa pomiaru jak dotąd, pusta wizyta działa dalej', () => {
     const linia = /var POLOWA_POMIARU_Z_WCZESNIEJSZEJ_WIZYTY = (?:true|false);/g;
     expect(CYKLE.match(linia)).toHaveLength(1);
     const w = {};
@@ -341,7 +341,7 @@ describe('granice: dawny pomiar tylko w „Statusie”', () => {
   });
 });
 
-// PYTANIE DO WŁAŚCICIELA (czeka na akceptację): przy odpowiedzi „nie” (POLOWA_POMIARU_Z_WCZESNIEJSZEJ_WIZYTY = false) usunąć ten blok
+// Przyjęte przez właściciela 2026-12-30; przy wyłączeniu reguły (POLOWA_POMIARU_Z_WCZESNIEJSZEJ_WIZYTY = false) usunąć ten blok
 // i test wierszy 11 i 12 w tests/e2e/status-ostatni-pomiar.spec.mjs. Pozostałe testy przechodzą przy obu odpowiedziach.
 describe('wiersze 11 i 12: ostatnia wizyta z samą masą albo samym wzrostem', () => {
   it('sama masa i sam wzrost w ostatniej wizycie (wiersze 11 i 12) — brakująca wartość z wcześniejszej', () => {

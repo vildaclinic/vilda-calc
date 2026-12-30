@@ -2612,7 +2612,7 @@
 
   // ── „Status” po wizycie bez pomiaru (P-STATUS-OSTATNI-POMIAR; tabela czeka na akceptację właściciela) ──────────
   /**
-   * WIZYTA Z POŁOWĄ POMIARU (wiersze 11 i 12 tabeli, pytanie 1; czeka na akceptację właściciela): ostatnia wizyta ma samą
+   * WIZYTA Z POŁOWĄ POMIARU (wiersze 11 i 12 tabeli, przyjęte przez właściciela 2026-12-30): ostatnia wizyta ma samą
    * masę albo sam wzrost, więc brakującą wartość bierzemy z wcześniejszej wizyty, z jej datą.
    * Odpowiedź „nie”: wpisz false. Taka wizyta wygląda wtedy jak dotąd; wizyta bez żadnego pomiaru działa dalej.
    */

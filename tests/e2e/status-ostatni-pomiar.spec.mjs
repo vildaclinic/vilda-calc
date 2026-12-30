@@ -50,7 +50,7 @@ const WIERSZE = [
   { nr: '1, bez daty urodzenia', k: 'dzieckoBezDaty', naglowek: 'Zapisany pomiar · z wizyty 15.12.2025 | 13 lat', docpro: 'Pomiar z wizyty 15.12.2025, w wieku 13 lat.', oceny: { BMI: 'Nadwaga', [COLE]: 'Otyłość' }, kafelki: BEZ_DATY },
   { nr: 15, k: 'koszZWpisem', naglowek: 'Pomiar', kafelki: { Wzrost: 'ok 157,0 cm | 34. centyl | 10.09.2026 gabinet', Masa: 'improve 64,5 kg | 92. centyl | 10.09.2026 gabinet', BMI: Z1009.BMI, [COLE]: Z1009[COLE] } },
 ];
-// Wiersze 11 i 12 to pytanie do właściciela: przy odpowiedzi „nie” (POLOWA_POMIARU_Z_WCZESNIEJSZEJ_WIZYTY = false) ten test usunąć.
+// Wiersze 11 i 12 przyjęte przez właściciela 2026-12-30; przy wyłączeniu reguły (POLOWA_POMIARU_Z_WCZESNIEJSZEJ_WIZYTY = false) ten test usunąć.
 const WIERSZE_11_12 = [
   { nr: 11, k: 'dzieckoSamaMasa', naglowek: 'Pomiar', kafelki: { Wzrost: 'ok 157,0 cm | 34. centyl | 10.09.2026 gabinet', Masa: 'improve 66,2 kg | 93. centyl | 03.12.2026 gabinet',
     BMI: 'szac ≈ 26,9 kg/m² | ≈ 97. centyl | masa 03.12 · wzrost 10.09 | zmierzone 10.09.2026 | 26,2 · 96. centyl', [COLE]: 'szac ≈ 141,4% | masa 03.12 · wzrost 10.09 | zmierzone 10.09.2026 | 138,3%' } },
