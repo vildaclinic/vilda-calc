@@ -1705,14 +1705,16 @@
   }
 
   /* Aplikacja prosi o tę drogę, gdy nie zna dnia pomiaru: wyczyść datę i wpisz wiek. To poprawka tej samej wizyty, więc
-     jej wiek kostny zostaje. Kończy ją nowa data, inna wizyta albo, bez Gabinetu, nowy pomiar. Znacznik w sesji (numer
-     wizyty i dawne wieki, bez danych osobowych) przenosi ją do drugiego okna tej wizyty i przez F5. */
+     jej wiek kostny zostaje. Kończy ją nowa data, inna wizyta albo, bez Gabinetu, nowy pomiar. Znacznik w sesji karty
+     przenosi ją do drugiego okna tej wizyty i przez F5. Nie ma nazwiska ani daty urodzenia, ale ma dane o zdrowiu: numer
+     wizyty, wieki pomiarów, ocen i punktów leczenia, a przy wierszu bez identyfikatora jego dzień albo wzrost i masę.
+     Usuwa go blokada konta (vilda_auth_ui.js, vildaClearTabWorkState) i wyczyszczenie danych. */
   var KLUCZ_POPRAWKI_WIEKU = 'vildaDobPoprawkaWiekuV1';
   var poprawkaWieku = null;
 
   function zacznijPoprawkeWieku() {
     if (!ostatniaInformacja || !ostatniaInformacja.wstrzymane) return;
-    podejmijPoprawkeWieku({ wizyta: wizytaZnacznika(), wiek: wiekZPol(), historia: wiekiHistorii(),
+    podejmijPoprawkeWieku({ wizyta: wizytaZnacznika(), wiek: wiekZPol(), dawne: dawneWieki(),
       przedUrodzeniem: ostatniaInformacja.przedUrodzeniem });
     try { w.sessionStorage.setItem(KLUCZ_POPRAWKI_WIEKU, JSON.stringify(poprawkaWieku.stan)); } catch (e) { zgloc('poprawka-wieku', e); }
   }
@@ -1729,16 +1731,21 @@
     w.VildaBoneAge?.correctVisitAge?.(poprawkaWieku);
   }
 
+  function poprawkaWSesji() {
+    try { return w.sessionStorage.getItem(KLUCZ_POPRAWKI_WIEKU); } catch (_) { return null; }
+  }
+
   function skonczPoprawkeWieku() {
     poprawkaWieku = null;
+    if (poprawkaWSesji() === null) return;
     try { w.sessionStorage.removeItem(KLUCZ_POPRAWKI_WIEKU); } catch (e) { zgloc('poprawka-wieku', e); }
   }
 
   /* Po odtworzeniu sesji: ta sama wizyta w drugim oknie, po powrocie na Start albo po F5. */
   function wznowPoprawkeWieku(proba) {
     var stan;
-    try { stan = JSON.parse(w.sessionStorage.getItem(KLUCZ_POPRAWKI_WIEKU)); } catch (_) { return; }
-    if (!stan) return;
+    try { stan = JSON.parse(poprawkaWSesji()); } catch (_) { return; }
+    if (!stan || !stan.dawne) return;
     if (odtwarzanieTrwa()) {
       if (proba < 40) w.setTimeout(function () { wznowPoprawkeWieku(proba + 1); }, 250);
       return;
@@ -1762,11 +1769,34 @@
         .filter(function (p) { return p && p.miesiace !== null && (p.wzrost !== null || p.masa !== null); });
       return wiersze.length;
     });
-    return wiersze.map(function (p) { return [p.uid || p.dzien || p.wzrost + '/' + p.masa, p.miesiace]; });
+    // Wiersz punktu GH poprawia się tylko w punkcie, więc liczy się tam.
+    return wiersze.filter(function (p) { return !p.lustro; })
+      .map(function (p) { return [p.uid || p.dzien || p.wzrost + '/' + p.masa, p.miesiace]; });
+  }
+
+  function wiekiPunktow(lista) {
+    return (Array.isArray(w[lista]) ? w[lista] : []).map(function (p, i) {
+      return [String(p.id || p.dateISO || i), Math.round((Number(p.ageYears) || 0) * 12 + (Number(p.ageMonths) || 0))];
+    });
+  }
+
+  /* Oceny z wcześniejszych wizyt, z dniem i bez dnia. Ten sam odczyt co przy przeliczaniu, bez zmiany wieku. */
+  function wiekiOcen() {
+    var oceny = [], stan = w.VildaPubertyAssessmentState;
+    if (stan && typeof stan.recalculateHistoricalAges === 'function') stan.recalculateHistoricalAges(function (os, ocena) {
+      if (typeof ocena.ageMonths === 'number') oceny.push([os, ocena.ageMonths]);
+      return ocena.ageMonths;
+    });
+    return oceny;
+  }
+
+  function dawneWieki() {
+    return { historia: wiekiHistorii(), punktyGh: wiekiPunktow('ghTherapyPoints'), punktyOtylosci: wiekiPunktow('obesityTherapyPoints'),
+      punktyBisfosfonianow: wiekiPunktow('bisphosTherapyPoints'), oceny: wiekiOcen() };
   }
 
   /* Aplikacja nie zna dnia bieżącego pomiaru, więc wieku historii sama nie zmienia. Dopóki wieku nie wpisano, zostaje
-     pierwotna prośba. Potem prosi o wiersze, które mają jeszcze dawny wiek. */
+     pierwotna prośba. Potem prosi o pomiary, punkty leczenia i oceny pokwitania, które mają jeszcze dawny wiek. */
   function prosbaPoprawkiWieku(wpisany) {
     if (!poprawkaWieku || odtwarzanieTrwa() || !poprawkaWieku()) return;
     var stan = poprawkaWieku.stan, wiek = wiekZPol();
@@ -1780,9 +1810,13 @@
     if (niepelny || wpisany === 'wznowienie' && wiek === stan.wiek) {
       Object.assign(wynik, { biezacyNiepewny: !stan.przedUrodzeniem, przedUrodzeniem: stan.przedUrodzeniem, wstrzymane: true });
     } else if (wiek !== stan.wiek) {
-      var teraz = wiekiHistorii();
-      wynik.historiaBezZmian = teraz.filter(function (p) { return stan.historia.some(function (x) { return x[0] === p[0] && x[1] === p[1]; }); }).length;
-      wynik.leczenieBezZmian = ['ghTherapyPoints', 'obesityTherapyPoints', 'bisphosTherapyPoints'].some(function (x) { return Array.isArray(w[x]) && w[x].length; });
+      var teraz = dawneWieki();
+      wynik.dawne = {};
+      Object.keys(teraz).forEach(function (rodzaj) {
+        wynik.dawne[rodzaj] = teraz[rodzaj].filter(function (p) {
+          return (stan.dawne[rodzaj] || []).some(function (x) { return x[0] === p[0] && x[1] === p[1]; });
+        }).length;
+      });
     }
     pokazInformacje(wynik);
   }
@@ -1925,12 +1959,27 @@
     } catch (e) { zgloc('bisfosfoniany', e); }
   }
 
+  function free() { return !!(w.VildaGrowthMode && w.VildaGrowthMode.free && w.VildaGrowthMode.free()); }
+
+  /* Każda prośba mówi, gdzie poprawić wiek albo zamknąć prośbę. Na Free historia jest w tym samym formularzu, a punktów GH
+     nie da się poprawić. Wieku oceny pokwitania nie da się wpisać: ocenę można usunąć albo wpisać z tej wizyty. */
+  function prosbyDawnychWiekow(ile) {
+    var prosby = [], pro = !free();
+    if (ile.historia) prosby.push('Popraw wiek wcześniejszych pomiarów (liczba: ' + ile.historia + ')' + (pro ? ' w Gabinecie, w „Dane i pomiary”.' : '.'));
+    if (ile.punktyGh) prosby.push(pro ? 'Popraw wiek punktów leczenia GH (liczba: ' + ile.punktyGh + ') w Karcie pacjenta, w „Punkty leczenia”.'
+      : 'Sprawdź wiek punktów leczenia GH (liczba: ' + ile.punktyGh + ').');
+    if (ile.punktyOtylosci) prosby.push('Sprawdź wiek punktów leczenia otyłości (liczba: ' + ile.punktyOtylosci + ').');
+    if (ile.punktyBisfosfonianow) prosby.push('Sprawdź wiek punktów leczenia bisfosfonianami (liczba: ' + ile.punktyBisfosfonianow + ').');
+    if (ile.oceny) prosby.push('Sprawdź wiek wcześniejszych ocen pokwitania (liczba: ' + ile.oceny + '). Ocenę z błędnym wiekiem możesz usunąć w „Dane pokwitaniowe”.');
+    if (prosby.length) prosby.unshift('Zmieniono tylko wiek bieżącego pomiaru' + (ile.historia || ile.punktyGh ? ', więc tempo wzrastania może być błędne.' : '.'));
+    return prosby;
+  }
+
   function measurementNotice(wynik) {
     if (!wynik) return { info: '', check: '' };
     var sprawdz = [];
-    if (wynik.biezacyNiepewny) sprawdz.push('Nie przeliczono wieku przy pomiarach, bo nie ma pewnego dnia bieżącego pomiaru. Sprawdź jego wiek. Aby go zmienić, wyczyść datę urodzenia i wpisz wiek. Datę dodaj potem w „Edytuj pacjenta”.');
-    if (wynik.historiaBezZmian) sprawdz.push('Zmieniono wiek bieżącego pomiaru, ale nie wiek przy wcześniejszych pomiarach (liczba: ' + wynik.historiaBezZmian + '). Tempo wzrastania może być błędne. Popraw wiek tych pomiarów' + (w.VildaGrowthMode?.pro?.() ? ' w Gabinecie, w „Dane i pomiary”.' : '.'));
-    if (wynik.leczenieBezZmian) sprawdz.push('Sprawdź też wiek w punktach leczenia. Aplikacja go nie zmieniła.');
+    if (wynik.biezacyNiepewny) sprawdz.push('Nie przeliczono wieku przy pomiarach, bo nie ma pewnego dnia bieżącego pomiaru. Sprawdź jego wiek. Aby go zmienić, wyczyść datę urodzenia i wpisz wiek. Datę dodaj potem w ' + (free() ? '„Edytuj dane pacjenta”.' : '„Edytuj pacjenta”.'));
+    if (wynik.dawne) sprawdz = sprawdz.concat(prosbyDawnychWiekow(wynik.dawne));
     if (wynik.niezgodne) sprawdz.push('Wiek przy pomiarach z podanym dniem nie zgadza się z datą urodzenia (liczba: ' + wynik.niezgodne + '). Aplikacja go nie zmieniła. Aby policzyć go od nowa, wybierz ponownie dzień pomiaru w „Dane i pomiary”.');
     if (wynik.niezgodnePunkty) sprawdz.push('Wiek w punktach leczenia nie zgadza się z ich dniem i datą urodzenia (liczba: ' + wynik.niezgodnePunkty + '). Aplikacja go nie zmieniła. Sprawdź go.');
     if (wynik.bezDnia) sprawdz.push('Sprawdź wiek przy pomiarach bez podanego dnia (liczba: ' + wynik.bezDnia + '). Aplikacja go nie zmieniła.');
@@ -2098,7 +2147,7 @@
     });
     ['vilda:main-session-restored', 'vilda:initial-main-session-restore-settled', 'vilda:persist-restored'].forEach(function (nazwa) {
       d.addEventListener(nazwa, function () {
-        if (w.setTimeout) w.setTimeout(function () { wznowPoprawkeWieku(0); }, 0);
+        if (w.setTimeout && poprawkaWSesji() !== null) w.setTimeout(function () { wznowPoprawkeWieku(0); }, 0);
         if (w.setTimeout && (rozpoczetaZmiana() || wstrzymaneBisfosfoniany() || ostatniaInformacja && ostatniaInformacja.punktyBisfosfonianow)) {
           w.setTimeout(function () { dokonczZmianeDaty(0); dokonczBisfosfoniany(0); }, 0);
         }
@@ -2106,6 +2155,10 @@
     });
     d.addEventListener('change', function (e) {
       if (e.target && e.target.closest && e.target.closest('.measure-row')) prosbaPoprawkiWieku('historia');
+    });
+    ['vilda:therapy-points-changed', 'vilda:puberty-assessment-changed'].forEach(function (nazwa) {
+      // Oba zdarzenia przychodzą też przy wpisywaniu wieku, więc tylko odświeżają prośbę pokazaną po końcu wpisu.
+      d.addEventListener(nazwa, function () { if (ostatniaInformacja && ostatniaInformacja.dawne) prosbaPoprawkiWieku('historia'); });
     });
     d.addEventListener('vilda:patient-loaded', function () { dataPomiarow = undefined; ocenySprzedZmiany.clear(); skonczPoprawkeWieku(); pokazInformacje(null); });
     d.addEventListener('vilda:user-state-cleared', function () {

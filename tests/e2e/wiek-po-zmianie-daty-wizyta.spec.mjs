@@ -238,7 +238,7 @@ test('DocPro: pełna data bez opuszczenia pola, F5 i zakończenie na Starcie: sp
   const nowe = ['10;6 134', '11;6 140'];
   await expect.poll(() => pomiary(start)).toEqual({ wiek: '12;6', wzrastanie: nowe, spozycie: nowe });
   await expect.poll(() => kcal(start)).toBe(2308);
-  expect(await start.evaluate(() => sessionStorage.getItem('vildaDobPomiaryV1'))).toBeNull();
+  await expect.poll(() => start.evaluate(() => sessionStorage.getItem('vildaDobPomiaryV1'))).toBeNull();
   await zakonczNaStarcie(start, ids.a);
   const zapis = (await wizyty(start, ids.a)).find(w => w.user.height === 146);
   expect(zapis.intake.history.map(m => m.ageMonths).sort()).toEqual([126, 138, 150]);
@@ -297,7 +297,7 @@ test('wizyta bez pewnego dnia: wiek można poprawić, a następna wizyta prosi o
   await expect(uwaga(f)).toContainText('Sprawdź jego wiek.');
   await f.locator('#dobClear').click();
   await expect(uwaga(f)).toContainText('Sprawdź jego wiek.');
-  const dawnePomiary = 'Zmieniono wiek bieżącego pomiaru, ale nie wiek przy wcześniejszych pomiarach (liczba: 1).';
+  const dawnePomiary = 'Popraw wiek wcześniejszych pomiarów (liczba: 1)';
   await wpisz(f, { age: '11', ageMonths: '7' });
   await expect(uwaga(f)).toContainText(dawnePomiary);
   await wpisz(f, { ageMonths: '6' });

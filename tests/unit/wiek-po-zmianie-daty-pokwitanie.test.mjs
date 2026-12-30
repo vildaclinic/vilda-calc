@@ -148,3 +148,23 @@ describe('otwarty formularz', () => {
     expect(f.stan.capture().raw).toEqual(nowszy);
   });
 });
+
+describe('prośby po ręcznej poprawce wieku', () => {
+  const dawne = { historia: 2, punktyGh: 1, punktyOtylosci: 3, punktyBisfosfonianow: 4, oceny: 1 };
+  const tekst = (ile, free) => { const win = moduly(); win.VildaGrowthMode = { free: () => free, pro: () => !free }; return win.VildaDobAge.measurementNotice({ dawne: ile }).check; };
+  const OCENY = 'Sprawdź wiek wcześniejszych ocen pokwitania (liczba: 1). Ocenę z błędnym wiekiem możesz usunąć w „Dane pokwitaniowe”.';
+  it('każdy rodzaj danych ma własną liczbę i miejsce poprawy', () => {
+    expect(tekst(dawne, false)).toBe('Zmieniono tylko wiek bieżącego pomiaru, więc tempo wzrastania może być błędne. '
+      + 'Popraw wiek wcześniejszych pomiarów (liczba: 2) w Gabinecie, w „Dane i pomiary”. '
+      + 'Popraw wiek punktów leczenia GH (liczba: 1) w Karcie pacjenta, w „Punkty leczenia”. '
+      + 'Sprawdź wiek punktów leczenia otyłości (liczba: 3). Sprawdź wiek punktów leczenia bisfosfonianami (liczba: 4). ' + OCENY);
+  });
+  it('Free nie odsyła do Gabinetu ani do edycji punktów GH', () => {
+    expect(tekst({ ...dawne, punktyOtylosci: 0, punktyBisfosfonianow: 0 }, true)).toBe('Zmieniono tylko wiek bieżącego pomiaru, więc tempo wzrastania może być błędne. '
+      + 'Popraw wiek wcześniejszych pomiarów (liczba: 2). Sprawdź wiek punktów leczenia GH (liczba: 1). ' + OCENY);
+  });
+  it('same oceny pokwitania nie mówią o tempie; bez dawnych danych nie ma prośby', () => {
+    expect(tekst({ oceny: 1 }, false)).toBe('Zmieniono tylko wiek bieżącego pomiaru. ' + OCENY);
+    expect(tekst({ historia: 0, punktyGh: 0, oceny: 0 }, false)).toBe('');
+  });
+});

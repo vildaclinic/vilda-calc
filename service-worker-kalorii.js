@@ -4630,6 +4630,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=655',
   '/vilda_auth_ui.js?v=656',
   '/vilda_auth_ui.js?v=657',
+  '/vilda_auth_ui.js?v=658',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',

@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { analysis, fill, openEdit, openTreatment, point } from '../support/gh-punkty-karta-r3.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 // P-WIEK-PO-ZMIANIE-DATY: dwie daty wpisane w dwóch oknach oraz ręczna poprawka wieku wizyty bez pewnego dnia. Osoby są fikcyjne.
@@ -93,7 +94,10 @@ for (const [opis, leczenie, f5] of [['zwykła', false, false], ['z punktami lecz
 }
 
 const PROSBA = 'Nie przeliczono wieku przy pomiarach, bo nie ma pewnego dnia bieżącego pomiaru. Sprawdź jego wiek. Aby go zmienić, wyczyść datę urodzenia i wpisz wiek. Datę dodaj potem w „Edytuj pacjenta”.';
-const HISTORIA = 'Zmieniono wiek bieżącego pomiaru, ale nie wiek przy wcześniejszych pomiarach (liczba: 1). Tempo wzrastania może być błędne. Popraw wiek tych pomiarów w Gabinecie, w „Dane i pomiary”.';
+const TEMPO = 'Zmieniono tylko wiek bieżącego pomiaru, więc tempo wzrastania może być błędne. ';
+const HISTORIA = TEMPO + 'Popraw wiek wcześniejszych pomiarów (liczba: 1) w Gabinecie, w „Dane i pomiary”.';
+const GH = 'Popraw wiek punktów leczenia GH (liczba: 1) w Karcie pacjenta, w „Punkty leczenia”.';
+const oceny = ile => `Sprawdź wiek wcześniejszych ocen pokwitania (liczba: ${ile}). Ocenę z błędnym wiekiem możesz usunąć w „Dane pokwitaniowe”.`;
 const kosc = f => f.evaluate(() => {
   const k = window.VildaDataImportExport.captureCurrentUserDataReadOnly().advanced.boneAgeContext, o = x => x && [x.years, x.atAgeMonths];
   return { pole: document.getElementById('advBoneAge').value, wizyta: o(k.current), ostatni: o(k.last) };
@@ -177,4 +181,85 @@ test('ręczna poprawka wieku przechodzi do DocPro, przez Klirens i F5; nie przec
   await expect(uwaga(start)).toBeHidden();
   await wpisz(start, { age: '12', ageMonths: '0' });
   expect(await kosc(start)).toEqual({ pole: '', wizyta: null, ostatni: [10, 138] });
+});
+
+const POKWITANIE = { measuredAtISO: undefined, pubertyAssessment: { version: 1, sex: 'M', observations: {
+  G: { stage: 2, sex: 'M', ageMonths: 120, observedAtISO: '2025-06-20', source: 'clinician-entry' }, Th: null,
+  P: { stage: 1, sex: 'M', ageMonths: 118, observedAtISO: null, source: 'clinician-entry' } } } };
+async function usunOcene(f, os) {
+  await f.locator('#tannerToggleBtn').click();
+  const okno = f.locator('#vhomePubertyDialog');
+  await okno.locator(`[data-puberty-select-axis="${os}"]`).selectOption('');
+  await okno.getByRole('button', { name: 'Zastosuj dane pokwitaniowe', exact: true }).click();
+  await expect(okno).toBeHidden();
+}
+async function poprawWiersz(f, lata) {
+  await f.locator('[data-growth-open="data"]').click();
+  const okno = f.locator('dialog[open]').filter({ has: f.getByRole('tab', { name: 'Dane i pomiary', exact: true }) });
+  await okno.locator('[data-growth-history-field="0"]:not([disabled])').first().fill(lata);
+  await okno.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect(okno).toBeHidden();
+}
+
+test('ręczna poprawka wieku: pomiar, punkt GH i oceny pokwitania mają własne prośby, a każdą da się zamknąć', async ({ page }) => {
+  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true },
+    { a: osoba(POKWITANIE, { ghTherapyPoints: [point('g1', 'start', 9, 10, 36, 136, 0.8)] }), b: fictionalPatient({ firstName: 'Beata' }) });
+  await wyczyscDate(f, ids.a);
+  await wpisz(f, { age: '11', ageMonths: '6' });
+  // Wiersz punktu GH nie wchodzi do liczby pomiarów z „Dane i pomiary”.
+  await expect(uwaga(f)).toHaveText([HISTORIA, GH, oceny(2)].join(' '));
+  await uwaga(f).scrollIntoViewIfNeeded();
+  if (process.env.WIEK_ZRZUTY) await page.screenshot({ path: `${process.env.WIEK_ZRZUTY}/komputer-poprawka-wszystkie.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await uwaga(f).scrollIntoViewIfNeeded();
+  expect(await f.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  if (process.env.WIEK_ZRZUTY) await page.screenshot({ path: `${process.env.WIEK_ZRZUTY}/telefon-poprawka-wszystkie.png` });
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await poprawWiersz(f, '10');
+  await expect(uwaga(f)).toHaveText([TEMPO.trim(), GH, oceny(2)].join(' '));
+  await usunOcene(f, 'P');
+  await expect(uwaga(f)).toHaveText([TEMPO.trim(), GH, oceny(1)].join(' '));
+
+  await openTreatment(f);
+  const okno = await openEdit(f, 'g1');
+  await fill(okno, { lata: '10', miesiace: '10' });
+  await okno.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(okno).toBeHidden();
+  await expect.poll(() => f.evaluate(() => window.ghTherapyPoints.map(p => p.ageYears * 12 + p.ageMonths))).toEqual([130]);
+  await analysis(f);
+  await expect(uwaga(f)).toHaveText('Zmieniono tylko wiek bieżącego pomiaru. ' + oceny(1));
+  await usunOcene(f, 'G');
+  await expect(uwaga(f)).toBeHidden();
+});
+
+test('ręczna poprawka wieku bez dawnych pomiarów: prośba o ocenę pokwitania z dniem zostaje po F5 i nie blokuje zapisu', async ({ page }) => {
+  const p = osoba(POKWITANIE);
+  p.advanced.data.measurements = [];
+  p.user.pubertyAssessment.observations.P = null;
+  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true }, { a: p, b: fictionalPatient({ firstName: 'Beata' }) });
+  await wyczyscDate(f, ids.a);
+  await wpisz(f, { age: '11', ageMonths: '6' });
+  const tekst = 'Zmieniono tylko wiek bieżącego pomiaru. ' + oceny(1);
+  await expect(uwaga(f)).toHaveText(tekst);
+  await page.reload();
+  await readyForPatient(f);
+  await expect(uwaga(f)).toHaveText(tekst);
+  await zakoncz(f, ids.a);
+  const [zapis] = await wizyty(f, ids.a);
+  expect(zapis.user).toMatchObject({ age: 11, ageMonths: 6 });
+  expect(zapis.user.pubertyAssessment.observations.G).toMatchObject({ stage: 2, ageMonths: 120, observedAtISO: '2025-06-20' }); // bez przeliczania
+});
+
+test('Free: prośba podaje nazwę przycisku z tej karty pacjenta', async ({ page }) => {
+  const { frame: f, ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true },
+    { a: osoba({ measuredAtISO: undefined }), b: fictionalPatient({ firstName: 'Beata' }) });
+  await loadPatient(f, ids.a, 'restore');
+  await wpisz(f, { dobInput: '15-06-2014' });
+  await expect(uwaga(f)).toHaveText(PROSBA.replace('„Edytuj pacjenta”', '„Edytuj dane pacjenta”'));
+  await f.locator('#dobClear').click();
+  await wpisz(f, { age: '11', ageMonths: '6' });
+  await expect(uwaga(f)).toHaveText(TEMPO + 'Popraw wiek wcześniejszych pomiarów (liczba: 1).');
+  await page.getByText('Karta pacjenta', { exact: false }).filter({ visible: true }).first().click();
+  await expect(f.getByRole('button', { name: 'Edytuj dane pacjenta', exact: true })).toBeVisible();
 });
