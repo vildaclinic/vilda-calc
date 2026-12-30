@@ -3286,7 +3286,7 @@
  * P-OTYLOSC-WPISY-WIDOK (makieta przyjęta 2026-12-29): lista wpisów to tabela w blokach cykli, jeden wpis w jednej linii (na
  * telefonie w dwóch). Zawsze widać datę, dawkę, masę i zmianę masy od Włączenia, u dziecka BMI-SDS. Wzrost, BMI, zmiana od
  * poprzedniego wpisu, źródło, cały komentarz oraz „Popraw”, „Usuń” i „Edytuj w DocPro →” są po dotknięciu wiersza; otwarty jest
- * jeden wpis. Procenty, BMI, BMI-SDS i wiek liczy VildaOtyloscWpisy.tabela (vilda_otylosc_wpisy.js; opcje plec i siatka). Tu
+ * jeden wpis. Procenty, BMI, BMI-SDS i wiek liczy VildaOtyloscWpisy.tabela (vilda_otylosc_wpisy.js; opcje plec, siatka i populacja). Tu
  * powstaje tylko zmiana masy w kg: z mas zaokrąglonych do 0,1 kg, czyli z tych w wierszach (zmianaKg).
  */
 (function (w) {
@@ -4662,7 +4662,11 @@
    */
   function tabelaWpisow(ctx, o, widoczne, gabinet, przyciski, zBledem) {
     var pid = ctx.patientId, T = w.VildaOtyloscWpisy;
-    var cykleTabeli = T && widoczne.length ? T.tabela(ctx.stan.punkty, { plec: plecDoTabeli(o.plec), siatka: String(o.siatka || 'OLAF').toUpperCase() }) : [];
+    // P-OTYLOSC-SDS-POPULACJA: populację podaje Karta z rekordu swojego pacjenta. Bez niej tabela wzięłaby populację pacjenta
+    // wczytanego na stronie, więc bez populacji nie ma i BMI-SDS (tabela nie liczy go bez płci; płeć służy w niej tylko do tego).
+    var znanaPopulacja = o.populacja === 'DS' || o.populacja === 'OGOLNA';
+    var cykleTabeli = T && widoczne.length ? T.tabela(ctx.stan.punkty, { plec: znanaPopulacja ? plecDoTabeli(o.plec) : '',
+      siatka: String(o.siatka || 'OLAF').toUpperCase(), populacja: o.populacja }) : [];
     var wynik = { wezel: null, wpisy: [], cykle: cykleTabeli || [], zablokowane: false };
     if (widoczne.length && !wynik.cykle.length) {
       wynik.wpisy = widoczne.slice();

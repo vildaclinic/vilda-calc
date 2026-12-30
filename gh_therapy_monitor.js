@@ -1140,6 +1140,12 @@
     const editedPoint = e.find((t) => t && String(t.id) === String(currentEditingId));
     return pointFingerprint(editedPoint) === editPointFingerprint;
   }
+  /* P-WYLOGUJ-PYTANIE: pola punktu stoją w dokumencie także po zamknięciu, więc kontener pamięta wartości z otwarcia. */
+  function ghPamietajPola(cont) {
+    const read = () => JSON.stringify(Array.from(cont.querySelectorAll('input,select'), (field) => field.value));
+    const opened = read();
+    cont.vildaUnsaved = () => cont.style.display !== 'none' && read() !== opened;
+  }
   function hideEditContainer() {
     try {
       const e = document.getElementById('ghTherapyEditContainer');
@@ -1395,6 +1401,9 @@
             window.ghEditDoseLabelUpdate();
           }
         } catch {}
+        if (editContainer) {
+          ghPamietajPola(editContainer);
+        }
         const progSel = document.getElementById('therProg');
         if (progSel && pt.program) {
           progSel.value = pt.program;
@@ -4374,6 +4383,7 @@ ${perKgFormatted} mg/kg/d`;
         );
         _ghRetroSyncTypeOptions();
         cont.style.display = '';
+        ghPamietajPola(cont);
       }
     };
     window.ghCancelRetroForm = function () {

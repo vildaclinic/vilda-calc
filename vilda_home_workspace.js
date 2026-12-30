@@ -470,6 +470,7 @@
     // A handled but not-ready request must not fall through to the live editor.
     if (!snapshot || !w.VildaPubertyAssessmentUI) return true;
     if (!pubertyDialog) pubertyDialog = createPubertyDialog();
+    pubertyDialog.vildaUnsaved = function () { return !!pubertyDraft && pubertyDraft.dirty; }; // P-WYLOGUJ-PYTANIE: jak w closePuberty()
     pubertyDraft = { fingerprint: JSON.stringify(snapshot), readOnly: snapshot.readOnly, context: snapshot.context, fields: Object.assign({}, snapshot.fields),
       axes: {}, changedFields: {}, sex: byId('sex').value, dirty: false, editor: null, timer: null };
     var body = pubertyDialog.querySelector('.vhome-dialog-body');

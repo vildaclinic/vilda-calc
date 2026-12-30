@@ -4,6 +4,7 @@ import {
   HOMA_REF, STATE_KEYS, TAB_ENDED, TAB_TEST_OPTIONS, expectNoPatientAfterSignIn, expectTabEnded, openShellWithPatient, signIn,
   tabLocks, tabState, waitForTabLock, watchTabLocks,
 } from '../support/bezczynnosc-karta.mjs';
+import { signOutDiscarding } from '../support/wylogowanie.mjs';
 
 // P-BEZCZYNNOSC-KARTA — pozostałe drogi blokady: ręczna zaczęta w ramce bez formularza wizyty, blokada
 // z innego powodu niż bezczynność i wylogowanie, panel HOMA-IR otwarty w sesji oraz przewinięcie panelu
@@ -76,7 +77,8 @@ test('panel HOMA-IR otwarty w sesji: po „Wyloguj się” jego znacznik pacjent
   await page.evaluate(([key, id]) => sessionStorage.setItem(key, id), [HOMA_REF, patientId]);
   await expect.poll(() => page.evaluate(key => sessionStorage.getItem(key), HOMA_REF)).toBeTruthy();
   await watchTabLocks(page, { patientId }); // sam dziennik blokad, bez skracania limitu
-  await page.locator('button.chrome-menu-logout:visible').first().click();
+  // W „Jednostkach lab.” jest niezapisany wynik pacjentki, więc „Wyloguj się” pyta (P-WYLOGUJ-PYTANIE).
+  await signOutDiscarding(page);
   await waitForTabLock(page, 20_000);
   const first = (await tabLocks(page))[0];
   expect({ reason: first.reason, unlockedLeft: first.unlockedLeft, patientKeys: first.patientKeys })

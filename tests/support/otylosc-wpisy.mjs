@@ -398,7 +398,7 @@ return { naglowki: (l) => Ob_cy(Kr(ui(l))).map(Ob_hl), Ml: Ml };`)(i);
     naglowki: (lista) => K.naglowki(kopia(lista)),
     /** Kafle „Analizy” bieżącego cyklu: { etykieta: { wartosc, opis } }. */
     analiza(lista, plec, siatka = 'OLAF') {
-      const kafle = K.Ml(kopia(lista), plec, siatka, null, { karta: true }, undefined).querySelectorAll('.vilda-gha-tile');
+      const kafle = K.Ml(kopia(lista), plec, siatka, null, { karta: true }, undefined, 'OGOLNA').querySelectorAll('.vilda-gha-tile');
       return Object.fromEntries(kafle.map((k) => [k.children[0].textContent, { wartosc: k.children[1].textContent, opis: k.children[2] ? k.children[2].textContent : '' }]));
     },
   };

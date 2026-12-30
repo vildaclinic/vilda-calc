@@ -2361,7 +2361,8 @@ function usesHomeVisitForm(){
 function formCovered(page,options){
   for(const layer of page?.querySelectorAll?.('#vilda-auth-ui-root, .vilda-edit2, dialog[open], [role="dialog"][aria-modal="true"]')||[]){
     if(layer.closest?.('[data-vilda-chrome-drawer]')||options?.documents&&
-      (layer.id==="patientDocumentsDialog"||layer.matches?.('.patient-report-pdf-choice-dialog')))continue;
+      (layer.id==="patientDocumentsDialog"||layer.matches?.('.patient-report-pdf-choice-dialog'))||
+      options?.signOut&&layer.closest?.('[data-vilda-sign-out]'))continue;
     if(layer.id==="vilda-auth-ui-root"&&!layer.querySelector('.vilda-auth-screen,.vilda-auth-overlay,.vilda-auth-patients,.vilda-auth-patient-card'))continue;
     if(layer.getClientRects?.().length)return true;
   }
@@ -2520,10 +2521,11 @@ function finishWorkingVisit(){
 }
 // The save question opens in this document. A hidden panel, or a panel under a window of the
 // shell (reminders, a patient card opened there), cannot show it, so such a save must not wait.
+// The sign-out question (P-WYLOGUJ-PYTANIE) steps aside for it, so it does not count as a cover.
 function saveQuestionHidden(){
   try{
     const frame=r.frameElement;
-    return !!frame&&(frame.hidden===true||formCovered(frame.ownerDocument));
+    return !!frame&&(frame.hidden===true||formCovered(frame.ownerDocument,{signOut:true}));
   }catch{return false}
 }
 function saveFormAction(options){
