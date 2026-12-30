@@ -234,13 +234,15 @@ test('wybór serwera dopuszcza kontakt z serwerem, wybór urządzenia nie; pierw
   await zalozKonto(page, 'Na serwerze i na tym urządzeniu');
   const kontakt = () => page.evaluate(() => window.VildaSyncIntegration.serverContactAllowed());
   expect(await kontakt()).toBe(true);
-  await page.evaluate(() => {
+  // Licznik czytany w tym samym kroku co zdarzenie: ok. 0,4 s później rusza osobna,
+  // pierwsza synchronizacja konta, więc późniejszy odczyt zależałby od szybkości maszyny.
+  expect(await page.evaluate(() => {
     window.__wysylki = 0;
     const pelna = window.VildaSync.syncFull;
     window.VildaSync.syncFull = (...a) => { window.__wysylki += 1; return pelna.apply(window.VildaSync, a); };
     document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro', validUntil: new Date(Date.now() + 864e5).toISOString() } }));
-  });
-  expect(await page.evaluate(() => window.__wysylki)).toBe(1);
+    return window.__wysylki;
+  })).toBe(1);
 });
 
 test('wybór „tylko na tym urządzeniu” nie dopuszcza kontaktu z serwerem', async ({ page, context }) => {
