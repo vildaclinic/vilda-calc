@@ -343,6 +343,32 @@ describe('native startup of an unassigned visit with a populated form', () => {
     },
   );
 
+  // P-POWROT-SZKIC: the draft kept by Start can hold values of controls which only DocPro has.
+  it.each(['known only to DocPro', 'other value read here', 'other value of a control present here'])(
+    'the hidden Start writer confirms a draft with DocPro fields only where it has nothing of its own (%s)', async cause => {
+      const h = anonymousShell();
+      const shell = h.host.VildaShell, writer = shell.captureSessionWriter(h.win);
+      h.inputs.set('intakePal', { id: 'intakePal', value: '1.8', tagName: 'SELECT' });
+      const fromDocPro = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      expect([fromDocPro.doctor.isDoctor, fromDocPro.bisphos.indication]).toEqual([null, null]);
+      fromDocPro.doctor.isDoctor = true;
+      fromDocPro.bisphos.indication = 'oi';
+      fromDocPro.bisphos.doseNumber = 'first';
+      h.setSession(fromDocPro);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(h.visit);
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+      const stored = h.persistence.readMainSession();
+      expect(stored).toMatchObject({ visit: h.visit, doctor: { isDoctor: true }, bisphos: { indication: 'oi' } });
+      h.frame.hidden = true;
+      shell.captureSessionWriter = () => null;
+      shell.isSessionWriterCurrent = () => false;
+      if (cause === 'other value read here') h.win.__vildaPlanPalTouched = true;
+      if (cause.endsWith('present here')) h.inputs.set('bisphosIndication', { id: 'bisphosIndication', value: '', tagName: 'SELECT' });
+      expect(h.api.confirmedDraftSource(JSON.stringify(stored), 'fictional-account')).toBe(cause === 'known only to DocPro' ? writer : null);
+    },
+  );
+
   for (const route of ['start', 'docpro']) it.each(['same', 'no renal section', 'other key', 'other visit', 'other account',
     'other patient', 'other user data', 'other measurement', 'different result', 'different time', 'missing', 'read failed', 'replaced during read'])(
     'the hidden ' + route + ' writer must match both the original record and any separate renal session (%s)', async cause => {
@@ -525,7 +551,7 @@ describe('native startup of an unassigned visit with a populated form', () => {
   );
 
   // P-POWROT-SZKIC: only what the doctor entered decides whose draft it is.
-  it.each(['the same former value in both forms', 'another former value than in the draft', 'calculated results', 'day unknown to the page', 'former copy of this measurement', 'keys in another order',
+  it.each(['own copy not shown yet', 'the same former value in both forms', 'another former value than in the draft', 'calculated results', 'day unknown to the page', 'former copy of this measurement', 'keys in another order',
     'PAL and diet chosen elsewhere', 'result calculated without the unavailable formula', 'puberty assessment not read yet',
     'other day', 'other weight', 'earlier measurement', 'former copy with a bone age', 'former copy with another height', 'other height of the mother',
     'PAL chosen in the draft only, control on the page', 'PAL chosen on this page only', 'other creatinine under the unavailable formula',
@@ -569,7 +595,8 @@ describe('native startup of an unassigned visit with a populated form', () => {
         Object.assign(renal, { selectedFormula: '', summary: { clcr: [{ text: 'CKiD U25 121 ml/min/1,73 m²', isOut: false }] } });
         if (cause.startsWith('other')) renal.inputs.Scr = '0.9';
       }
-      h.win.VildaClcrSessionRuntime = { captureCurrentSessionReadOnly: () => clone(renal) };
+      let shown = cause === 'own copy not shown yet' ? { ...renal, selectedFormula: '', inputs: { ...renal.inputs, Scr: '' } } : renal;
+      h.win.VildaClcrSessionRuntime = { captureCurrentSessionReadOnly: () => clone(shown), restoreAutosavedSession: () => { shown = renal; } };
       h.persistence.readClcrSession = () => clone(stored.clcr);
       h.host.VildaShell.confirmsRenalDraft = (win, payload) => win === h.win && payload === JSON.stringify(stored);
       h.win.VildaDobAge = { readMeasuredAtISO: () => cause === 'day unknown to the page' ? ''
@@ -578,7 +605,7 @@ describe('native startup of an unassigned visit with a populated form', () => {
       h.setSession(stored);
       await h.finishBoot();
       const accepted = ['calculated results', 'day unknown to the page', 'former copy of this measurement', 'keys in another order', 'PAL and diet chosen elsewhere',
-        'result calculated without the unavailable formula', 'puberty assessment not read yet', 'the same former value in both forms'].includes(cause);
+        'result calculated without the unavailable formula', 'puberty assessment not read yet', 'the same former value in both forms', 'own copy not shown yet'].includes(cause);
       expect(h.readVisit()).toEqual(accepted ? h.visit : null);
       expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
       if (cause === 'other height of the mother') expect(h.persistence.readMainSession().advanced.motherHeight).toBe(151);

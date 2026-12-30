@@ -133,3 +133,22 @@ describe('Klirens — sekcja badań poprzedniej osoby w szkicu nowej', () => {
     expect(zapisane).toEqual([]);
   });
 });
+
+// Prawdziwa funkcja pytania z „Klirensu”, wycięta z modułu widoku.
+describe('Klirens — odpowiedź na pytanie o osobę w samym „Klirensie”', () => {
+  const widok = readFileSync(new URL('../../clcr_ui_workflow.js', import.meta.url), 'utf8');
+  const od = widok.indexOf('  let specimenPerson = null');
+  const pytanie = widok.slice(od, widok.indexOf('  // A guest has no main draft to restore', od));
+  it.each([[true, ['pytanie', 'czyszczenie formularza', 'zmiana szkicu']], [false, ['pytanie']]])(
+    'szkic zmienia się dopiero po wyczyszczeniu formularza i tylko po „OK” (%s)', (inna, kolejnosc) => {
+      const kroki = [], pola = { fullName: 'Zmyślona Ewa', sex: 'F', age: '60', ageMonths: '0' };
+      vm.runInNewContext(`${pytanie}\nnoteSpecimenPerson(${JSON.stringify(ADAM)}); askAboutSpecimen();`, {
+        doc: { getElementById: id => ({ value: pola[id] }), documentElement: { classList: { contains: () => false } } },
+        hasMeasurementInputs: () => true, sessionPatientId: () => null,
+        newMeasurement: opcje => { expect(opcje.newPerson).toBe(true); kroki.push('czyszczenie formularza'); },
+        global: { VildaDataImportExport: { renalPerson: { changed: zmieniona,
+          confirmOther: () => { kroki.push('pytanie'); return inna; }, replaceDraft: () => kroki.push('zmiana szkicu') } } },
+      });
+      expect(kroki).toEqual(kolejnosc);
+    });
+});

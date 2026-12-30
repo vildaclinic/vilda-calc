@@ -307,24 +307,35 @@ const ukryj = (page, tak = true) => page.evaluate(ukryte => {
   }
   for (const okno of okna) okno.document.dispatchEvent(new okno.Event('visibilitychange'));
 }, tak);
-test('karta zamknięta przez system w tle: po przywróceniu „Klirensu” powrót na Start zachowuje dane', async ({ page, context }) => {
-  await osobaNaStarcie(page, DOROSLY);
-  await badanie(await przejdz(page, 'klirens'), 'egfr', '0.8');
-  const przed = await szkic(page);
-  await ukryj(page);
-  // Przywrócona karta dostaje sessionStorage z chwili ukrycia. Zdarzenia pagehide nie było.
-  const pamiec = await page.evaluate(() => ({ ...sessionStorage }));
-  await page.close();
-  const przywrocona = await context.newPage();
-  await przywrocona.addInitScript(dane => {
-    if (window !== top || sessionStorage.__przywrocono) return;
-    for (const [klucz, wartosc] of Object.entries({ ...dane, __przywrocono: '1' })) sessionStorage.setItem(klucz, wartosc);
-  }, pamiec);
-  await przywrocona.goto('/app.html#/klirens');
-  await expect(widoczny(przywrocona, 'klirens')).toBeVisible();
-  expect(await ekranBadania(await gotowy(await shellFrame(przywrocona, TYTUL.klirens)))).toEqual(['0.8', 'egfr']);
-  await wracaBezStrat(przywrocona, DOROSLY, przed);
-});
+// Dowód wizyty służy tylko odświeżeniu tej samej karty. Karta przywrócona po zamknięciu w tle i jej druga kopia pokazują dane,
+// ale nie wracają do wizyty, więc dwie karty nie zapisują jej naraz. Szkic zostaje nietknięty.
+for (const [nazwa, opuszczona] of [['zamkniętej przez system w tle', false], ['opuszczonej na innej stronie', true]])
+  test(`dwie kopie karty ${nazwa} nie przejmują jej wizyty, a szkic zostaje`, async ({ page, context }) => {
+    await osobaNaStarcie(page, DOROSLY);
+    await badanie(await przejdz(page, 'klirens'), 'egfr', '0.8');
+    const przed = await szkic(page);
+    if (opuszczona) await page.goto('/kontakt.html', { waitUntil: 'load' });
+    else await ukryj(page);
+    // Kopia dostaje sessionStorage z chwili ukrycia (bez zdarzenia pagehide) albo po wyjściu ze strony.
+    const pamiec = await page.evaluate(() => ({ ...sessionStorage }));
+    expect('vildaShellDraftVisitV1' in pamiec).toBe(opuszczona);
+    await page.close();
+    for (let numer = 0; numer < 2; numer += 1) {
+      const kopia = await context.newPage();
+      await kopia.addInitScript(dane => {
+        if (window !== top || sessionStorage.__przywrocono) return;
+        for (const [klucz, wartosc] of Object.entries({ ...dane, __przywrocono: '1' })) sessionStorage.setItem(klucz, wartosc);
+      }, pamiec);
+      await kopia.goto('/app.html#/klirens');
+      await expect(widoczny(kopia, 'klirens')).toBeVisible();
+      const klirens = await gotowy(await shellFrame(kopia, TYTUL.klirens));
+      expect(await ekranBadania(klirens)).toEqual(['0.8', 'egfr']);
+      expect(await klirens.evaluate(() => window.VildaVisitContext.capture(null, { patientId: null, readOnly: true })?.visitId ?? null)).not.toBe(przed.wizyta);
+      await klik(kopia, 'start');
+      await expect(klirens.getByText('Nie udało się potwierdzić zapisu kopii roboczej').first()).toBeVisible();
+      expect(await szkic(kopia)).toEqual(przed);
+    }
+  });
 
 // Pytanie „Klirensu” pada, gdy szkic nazywa już nową osobę, a badania wpisano dla poprzedniej.
 for (const inna of [true, false]) test(`nowa osoba na Starcie → F5 → „Klirens” → ${inna ? '„OK, inna osoba” → F5 → Start' : '„Anuluj”: badania zostają'}`, async ({ page }) => {

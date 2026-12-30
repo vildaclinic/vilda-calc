@@ -39,7 +39,7 @@ function Su_prepareForAppReload(pagehide){
   try{
     // pagehide cannot be cancelled. A requested app update still can be.
     if(Su_canFlushForAppUpdate()&&Gp_f(c)===false&&!pagehide)return false;
-    Sw_storeDraftProof(true);
+    Sw_storeDraftProof();
     Su_updateReloadPending=true;
     return true;
   }finally{Su_updateReloadPreparing=false}
@@ -69,7 +69,7 @@ function Bkr_czekanieUsuwania(t){
 // beforeunload remains unblocked so cancelling navigation keeps the form live.
 a.addEventListener("pagehide",Su_prepareForAppReload,true);
 a.addEventListener("pageshow",function(event){
-  if(event&&event.persisted){Su_updateReloadPending=false;Su_updateReloadPreparing=false;Sw_storeDraftProof(false)}
+  if(event&&event.persisted){Su_updateReloadPending=false;Su_updateReloadPreparing=false}
 },true);
 function W(){var t=String(a.location.hash||"").match(/^#\/([a-z]+)/);return y(t&&t[1])}function O(t){return t=String(t||""),/#\/terminarz/.test(t)||/(^|\/)terminarz\.html(\?|#|$)/.test(t)?"terminarz":/#\/lab/.test(t)||/przelicznik-jednostek\.html(\?|#|$)/.test(t)?"lab":/#\/klirens/.test(t)||/kalkulator-klirens\.html(\?|#|$)/.test(t)?"klirens":/#\/docpro/.test(t)||/(^|\/)docpro\.html(\?|#|$)/.test(t)?"docpro":/#\/start/.test(t)||/(^|\/)index\.html(\?|#|$)/.test(t)?"start":/#\/gh/.test(t)||/(^|\/)kalkulator-gh\.html(\?|#|$)/.test(t)?"gh":/#\/homa/.test(t)||/(^|\/)homa-ir\.html(\?|#|$)/.test(t)?"homa":/#\/steroidy/.test(t)||/(^|\/)steroidy\.html(\?|#|$)/.test(t)?"steroidy":/#\/notatki/.test(t)||/(^|\/)notatki\.html(\?|#|$)/.test(t)?"notatki":/#\/ustawienia/.test(t)||/(^|\/)ustawienia\.html(\?|#|$)/.test(t)?"ustawienia":/#\/edu/.test(t)||/(^|\/)materialy-edukacyjne\.html(\?|#|$)/.test(t)?"edu":/#\/cukrzyca/.test(t)||/(^|\/)cukrzyca\.html(\?|#|$)/.test(t)?"cukrzyca":null}function F(viewHeight){try{var t=o.getElementById("mobileBottomDock");if(!t)return 0;var e=t.getBoundingClientRect();if(!e||!e.height)return 0;var r=viewHeight>0?viewHeight:a.visualViewport&&a.visualViewport.height||a.innerHeight||0;if(!r)return 0;var n=Math.round(r-e.top);return n>0&&n<r?n:0}catch{return 0}}
 function U(){
@@ -447,34 +447,17 @@ function Sw_confirmsReturnDraft(win,payloadJSON){
 // P-POWROT-SZKIC: a reload destroys the pane that wrote the anonymous draft.
 // While that pane still works, keep only which visit it held and for which
 // account. This is no permission to write and carries no patient data.
-// A tab opened from this one or duplicated copies its sessionStorage. So the proof
-// is stored only while the page goes away and is taken back at once by the page
-// that follows in this tab. A hidden page may be discarded without a pagehide, but
-// it may also be duplicated while it still lives. It then holds a lock, and the
-// page that starts from its copy accepts the proof only once that lock is free.
-var Sw_draftKey="vildaShellDraftVisitV1",Sw_draftProof=null,Sw_pageLeft=false,Sw_releaseDraft=null;
+// It is stored only while the page goes away and serves only the reload of this tab.
+// A duplicated or reopened tab has a copy of sessionStorage, but it is not a reload.
+var Sw_draftKey="vildaShellDraftVisitV1",Sw_draftProof=null;
 try{
-  const proof=JSON.parse(a.sessionStorage.getItem(Sw_draftKey));
-  if(!proof?.hidden)Sw_draftProof=proof;
-  else a.navigator.locks.request(Sw_draftKey+proof.visitId,{ifAvailable:true},function(lock){
-    if(lock)Sw_draftProof??={userId:proof.userId,visitId:proof.visitId};
-  }).catch(function(){});
+  if(a.performance.getEntriesByType("navigation")[0]?.type==="reload")Sw_draftProof=JSON.parse(a.sessionStorage.getItem(Sw_draftKey));
+  a.sessionStorage.removeItem(Sw_draftKey);
 }catch{}
-Sw_storeDraftProof(false);
-function Sw_storeDraftProof(leaving,hidden){
-  try{
-    if(leaving)Sw_rememberDraft();
-    if(hidden&&Sw_pageLeft)return;
-    Sw_pageLeft=!!leaving&&!hidden;
-    Sw_releaseDraft?.();Sw_releaseDraft=null;
-    if(!leaving||!Sw_draftProof){a.sessionStorage.removeItem(Sw_draftKey);return}
-    if(!hidden){a.sessionStorage.setItem(Sw_draftKey,JSON.stringify(Sw_draftProof));return}
-    const visitId=Sw_draftProof.visitId,held=new Promise(function(resolve){Sw_releaseDraft=resolve});
-    a.navigator.locks.request(Sw_draftKey+visitId,function(){return held}).catch(function(){});
-    a.sessionStorage.setItem(Sw_draftKey,JSON.stringify({...Sw_draftProof,hidden:true}));
-  }catch{}
+function Sw_storeDraftProof(){
+  Sw_rememberDraft();
+  try{if(Sw_draftProof)a.sessionStorage.setItem(Sw_draftKey,JSON.stringify(Sw_draftProof))}catch{}
 }
-o.addEventListener("visibilitychange",function(){Sw_storeDraftProof(o.hidden,o.hidden)});
 function Sw_rememberDraft(){
   try{
     if(!Ss_routes.includes(c)||a.sessionStorage.getItem("vildaCurrentPatientId")!==null)return;
@@ -617,7 +600,7 @@ function Sc_watch(entry,doc){
     if(entry!==l[c]||entry.frame.contentDocument!==doc)return;
     // P-PRO-HISTORY: the cleared session also ends the shell's block after a plan change.
     a.VildaPersistence?.releaseClearedGrowthEditor?.();
-    Sw_draftProof=null;Sw_storeDraftProof(false);
+    Sw_draftProof=null;
     Sc_sync(true,null);
   }
   // The shared counter may repeat or be overwritten before storage fires.

@@ -153,13 +153,24 @@ describe('Klirens — leaving the page before the draft is restored', () => {
     expect(h.written.at(-1).inputs.U_Alb).toBe('45');
   });
 
-  it('stores what the clinician cleared before the restore ended', () => {
+  // Only what the clinician did before the restore ended may replace the stored values.
+  it.each([['cleared by the clinician', true], ['changed by the page itself', false]])(
+    'stores a form left before the restore ended only when it was %s', (_cause, isTrusted) => {
+      const h = runtime();
+      h.window.VildaPersistence.readClcrSession = () => ({ inputs: { U_Alb: '45' } });
+      waiting(h.window);
+      h.controls.U_Alb.value = '';
+      h.form.dispatch('input', { isTrusted });
+      h.window.dispatch('pagehide');
+      expect(h.written.map(copy => copy.inputs.U_Alb)).toEqual(isTrusted ? [''] : []);
+    },
+  );
+
+  it('stores the form before the restore ended when there is no copy to lose', () => {
     const h = runtime();
     waiting(h.window);
-    h.controls.U_Alb.value = '';
-    h.form.dispatch('input', { isTrusted: true });
     h.window.dispatch('pagehide');
-    expect(h.written.at(-1).inputs.U_Alb).toBe('');
+    expect(h.written.at(-1).inputs.U_Alb).toBe('45');
   });
 
   it('keeps the time of the stored copy when the form has not changed', () => {

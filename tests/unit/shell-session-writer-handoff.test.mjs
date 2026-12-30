@@ -324,19 +324,14 @@ describe('shell authorizes the actual restored document on handoff', () => {
   );
 
   // P-POWROT-SZKIC: a reload of the whole app removes the pane that wrote the draft.
-  it.each(['same', 'other visit', 'other account', 'chart in the tab', 'draft of a chart', 'other draft', 'changed draft',
-    'unconfirmed write', 'no proof', 'cleared', 'after an exit', 'wrong pane', 'opened in another tab', 'discarded while hidden', 'duplicated while hidden', 'cleared while hidden',
-    'shown again before another tab', 'reloaded twice'])(
-    'after a reload only the remembered visit of the same account confirms its draft (%s)', async cause => {
-      // Web Locks of the browser, common to all its tabs.
-      const held = new Map(), locks = { request: async (name, options, run = options) => {
-        if (held.has(name)) return run(null);
-        held.set(name, true);
-        try { return await run({ name }); } finally { held.delete(name); }
-      } };
+  // The proof serves only the reload of the same tab. Duplicated, reopened and discarded tabs get no visit.
+  it.each(['same', 'reloaded twice', 'other visit', 'other account', 'chart in the tab', 'chart opened before leaving', 'draft of a chart', 'other draft',
+    'changed draft', 'unconfirmed write', 'no proof', 'cleared', 'after an exit', 'wrong pane', 'duplicated while open', 'duplicated while hidden',
+    'discarded while hidden', 'copied after leaving'])(
+    'after a reload only the remembered visit of the same account confirms its draft (%s)', cause => {
       const VISIT = 'c1e2aea8-7e35-49be-b691-beda603793dc', store = new Map();
       let draft = { name: 'Fikcyjna Osoba', visit: { visitId: VISIT, patientId: null } };
-      const open = doctor => {
+      const open = (doctor, type) => {
         const vault = { isUnlocked: () => true, getCurrentUser: () => ({ userId: doctor }),
           captureSyncOperationSession: () => 0, assertSyncOperationSession() {} };
         const prepare = win => {
@@ -348,7 +343,7 @@ describe('shell authorizes the actual restored document on handoff', () => {
         };
         const p = powloka(null, win => {
           prepare(win);
-          win.navigator = { ...win.navigator, locks };
+          win.performance = { now: () => 0, getEntriesByType: name => name === 'navigation' ? [{ type }] : [] };
           win.sessionStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value),
             removeItem: key => store.delete(key) };
         });
@@ -356,38 +351,42 @@ describe('shell authorizes the actual restored document on handoff', () => {
         return { ...p, pane: prepare(p.load('docpro').contentWindow) };
       };
       if (cause === 'draft of a chart') draft.visit.patientId = 'fictional-patient';
-      const before = open('fictional-doctor');
+      const before = open('fictional-doctor', 'navigate');
+      if (cause === 'chart opened before leaving') store.set('vildaCurrentPatientId', 'fictional-patient');
       before.shell.navigate('lab');
+      const proof = () => [...store.keys()].filter(key => key !== 'vildaCurrentPatientId');
       // A tab opened now copies the storage of this one, so nothing is there yet.
-      expect([...store.keys()]).toEqual([]);
-      const show = hidden => { before.doc.hidden = hidden; before.doc.dispatchEvent({ type: 'visibilitychange' }); };
-      const clear = () => { draft = { name: '', visit: { visitId: null, patientId: null } }; before.shell.navigate('docpro'); before.pane.document.dispatchEvent({ type: 'vilda:user-state-cleared' }); };
-      if (cause === 'cleared') clear();
-      if (cause.includes('hidden') || cause.startsWith('shown')) show(true);
-      if (cause === 'cleared while hidden') clear();
-      if (cause.startsWith('shown')) show(false);
-      if (cause !== 'opened in another tab' && !cause.includes('hidden') && !cause.startsWith('shown')) before.win.dispatchEvent({ type: 'pagehide' });
-      const none = ['unconfirmed write', 'draft of a chart', 'cleared', 'cleared while hidden', 'opened in another tab', 'shown again before another tab'];
-      expect([...store.keys()]).toEqual(none.includes(cause) ? [] : ['vildaShellDraftVisitV1']);
+      expect(proof()).toEqual([]);
+      if (cause === 'cleared') {
+        draft = { name: '', visit: { visitId: null, patientId: null } };
+        before.shell.navigate('docpro');
+        before.pane.document.dispatchEvent({ type: 'vilda:user-state-cleared' });
+      }
+      if (cause.endsWith('hidden')) { before.doc.hidden = true; before.doc.dispatchEvent({ type: 'visibilitychange' }); }
+      const alive = cause.startsWith('duplicated') || cause.startsWith('discarded');
+      if (!alive) before.win.dispatchEvent({ type: 'pagehide' });
+      const none = alive || ['unconfirmed write', 'draft of a chart', 'cleared', 'chart opened before leaving'].includes(cause);
+      expect(proof()).toEqual(none ? [] : ['vildaShellDraftVisitV1']);
       expect(JSON.stringify([...store])).not.toContain('Osoba');
       if (cause === 'no proof') store.clear();
+      if (cause === 'chart opened before leaving') store.delete('vildaCurrentPatientId');
       if (cause === 'reloaded twice') {
         // The second reload comes before any pane could restore the draft.
-        const between = open('fictional-doctor');
+        const between = open('fictional-doctor', 'reload');
         between.pane.VildaVisitContext.capture = () => null;
-        expect([...store.keys()]).toEqual([]);
+        expect(proof()).toEqual([]);
         between.win.dispatchEvent({ type: 'pagehide' });
       }
       if (cause === 'other visit') draft.visit.visitId = '06a12f42-b3dc-4cac-9d4a-bd54727489a0';
-      if (cause === 'discarded while hidden') held.clear();
-      const after = open(cause === 'other account' ? 'different-doctor' : 'fictional-doctor');
-      await new Promise(resolve => { setTimeout(resolve, 0); });
+      const after = open(cause === 'other account' ? 'different-doctor' : 'fictional-doctor',
+        cause === 'duplicated while open' ? 'navigate' : cause === 'copied after leaving' ? 'back_forward' : 'reload');
+      expect(proof()).toEqual([]);
       if (cause === 'after an exit') { after.shell.navigate('start'); after.shell.navigate('docpro'); }
       if (cause === 'chart in the tab') store.set('vildaCurrentPatientId', 'fictional-patient');
       const payload = JSON.stringify(cause === 'other draft' ? { ...draft, name: 'Inna Osoba' } : draft);
       if (cause === 'changed draft') draft = { ...draft, name: 'Inna Osoba' };
       const receiver = cause === 'wrong pane' ? after.win : after.pane;
-      expect(after.shell.confirmsDocproDraft(receiver, payload)).toBe(['same', 'discarded while hidden', 'reloaded twice'].includes(cause));
+      expect(after.shell.confirmsDocproDraft(receiver, payload)).toBe(['same', 'reloaded twice'].includes(cause));
       expect(after.shell.confirmsReturnDraft(receiver, payload)).toBe(false);
       expect(after.shell.confirmsRenalDraft(receiver, payload)).toBe(false);
     },
