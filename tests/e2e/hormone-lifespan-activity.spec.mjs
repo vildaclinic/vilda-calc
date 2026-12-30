@@ -7,6 +7,10 @@ import { expect, test } from '../support/test-czas.mjs';
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 // The real shell also loads its other clinical frames. Leave room for account
 // setup on a busy CI worker; the inactivity window below remains only 3 s.
+// That window is measured on the page clock, which every frame shares. On a busy
+// machine a single click in the shell can take over 3 s of real time, and then the
+// lock was right and the test was wrong. The production timers, activity handlers
+// and lock run unchanged; the test only decides how much time passes between inputs.
 test.setTimeout(120_000);
 
 const idleMs = 3000;
@@ -68,6 +72,8 @@ async function openAuthenticatedChart(page, framed) {
 }
 
 async function startShortIdleWindow(page, owner) {
+  // The jump lets work queued by the opened chart finish before the window starts.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 60_000);
   for (const scope of new Set([page, owner])) {
     await scope.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
     await scope.evaluate(({ timeout, key }) => {
@@ -129,8 +135,12 @@ async function expectIdleLock(page, owner) {
       if (expanded) expanded.scrollBy(0, ++refresh % 2 ? 70 : -70);
     }, 250);
   });
+  await page.clock.runFor(idleMs);
+  // The clock stays paused here, so a lock that comes later than idleMs fails.
   await page.waitForFunction(() => ['__chartActivityTopLock', '__chartActivityOwnerLock']
     .some(key => sessionStorage.getItem(key) === 'idle'), {}, { timeout: idleMs * 3 });
+  // The locked application navigates and starts again, which needs a running clock.
+  await page.clock.resume();
   // The lock schedules legitimate navigation. Waiting for 'load' alone can
   // resolve for the old document just before that navigation starts (WebKit).
   // Retry only destroyed/detached contexts, and verify the complete final state
@@ -183,7 +193,7 @@ for (const framed of [false, true]) {
           await button.click();
         }
         await expect(button).toHaveAttribute('aria-pressed', 'true');
-        await page.waitForTimeout(300);
+        await page.clock.runFor(300);
       }
       await expectActiveAfterResume(page, owner);
     }
@@ -200,7 +210,7 @@ for (const framed of [false, true]) {
       const before = await dialog(page).evaluate(el => el.scrollTop);
       await page.mouse.wheel(0, i % 2 ? -160 : 160);
       await expect.poll(() => dialog(page).evaluate(el => el.scrollTop)).not.toBe(before);
-      await page.waitForTimeout(300);
+      await page.clock.runFor(300);
     }
     await expectActiveAfterResume(page, owner);
     await expectIdleLock(page, owner);

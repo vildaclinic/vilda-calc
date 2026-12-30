@@ -39,7 +39,16 @@ test('DocPro assigns a medication from notes only in an explicitly opened visit'
     if (await confirm.isVisible()) await confirm.click();
     const monitor = pane.locator('#obesityTabMonBtn');
     if (!await monitor.isVisible()) await pane.locator('#toggleObesityTherapy').click();
+    // DocPro renders the suggestion once at startup, while this tab is still hidden. Opening the
+    // tab reads the notes again and then replaces both buttons with new elements. Wait for that
+    // replacement: otherwise the steps below could hold a button that is about to be removed.
+    const setDrug = '#obesityMonDrugSuggest button.obs-act.sec';
+    const startupButton = await pane.waitForSelector(setDrug, {state: 'attached'});
     await monitor.click();
+    await pane.waitForFunction(([selector, previous]) => {
+      const current = document.querySelector(selector);
+      return !!current && current !== previous;
+    }, [setDrug, startupButton]);
     return pane;
   };
   let pane = await openMonitor();
