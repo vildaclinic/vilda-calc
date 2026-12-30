@@ -778,7 +778,7 @@ test('a real account lock on a passive route removes the retained patient presen
   // Lock reloads the shell at Start with the normal account chooser (P-BLOKADA-POWLOKI).
   // Wait for that actual document lifecycle instead of querying a destroyed Vault.
   await expectShellSignIn(page, shell);
-  await expect(page.getByRole('heading', { name: 'Kto się loguje?', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Wybierz profil', exact: true })).toBeVisible();
   // Every earlier pane document went with the old shell document; nothing in the new one is unlocked.
   expect((await unlockedVaults(page)).some(Boolean)).toBe(false);
   await expect(page.locator('[data-menu-save-status][data-save-state="saved"]:visible')).toHaveCount(0);

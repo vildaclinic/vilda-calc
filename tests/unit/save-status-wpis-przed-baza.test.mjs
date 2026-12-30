@@ -119,6 +119,19 @@ describe('P-WPIS-PRZED-BAZA — wpis przed ustaleniem bazy porównania', () => {
     expect(env.state()).toEqual({ label: 'saved', decision: 'saved' });
   });
 
+  it('zaznaczenie pomiaru w oknie Karty zaraz po otwarciu wizyty to nie zmiana formularza', () => {
+    const env = environment();
+    env.setDobPending(true);
+    env.restore();
+    const box = { closest: selector => (selector.includes('#gbGrowthReview') ? {} : null) };
+    env.trusted('pointerdown', box); env.trusted('input', box); env.trusted('change', box);
+    vi.advanceTimersByTime(150);
+    env.setDobPending(false);
+    env.emit('vilda:dob-restored');
+    vi.advanceTimersByTime(1000);
+    expect(env.state()).toEqual({ label: 'saved', decision: 'saved' });
+  });
+
   it('wpis, przed którym nie dało się odczytać formularza, ostrzega zamiast „Zapisano”', () => {
     const env = environment();
     env.setDobPending(true);

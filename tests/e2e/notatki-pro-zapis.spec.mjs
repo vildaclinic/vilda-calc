@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
+import { planPro } from '../support/nazwa-produktu.mjs';
 
 test.beforeEach(prepareFictionalPlan);
 const start = '2026-12-01T12:00:00Z';
@@ -66,7 +67,7 @@ test('Przypięcie i usunięcie sprawdzają plan w chwili zmiany', async ({page, 
   const notes = () => page.evaluate(async () => (await window.VildaVault.listNotes()).map(note => [note.title, !!note.pinned]));
   await page.clock.setFixedTime(new Date(expires));
   await pin.click();
-  await expect(page.locator('#notesContainer')).toContainText('Notatki to funkcja Vilda PRO');
+  await expect(page.locator('#notesContainer')).toContainText(`Notatki to funkcja ${planPro}`);
   expect(await notes()).toEqual([[original, false]]);
 
   await page.evaluate(until => window.VildaProAccess.setPlan('pro', until), renewed);
@@ -79,7 +80,7 @@ test('Przypięcie i usunięcie sprawdzają plan w chwili zmiany', async ({page, 
     window.confirm = () => { window.VildaProAccess.setPlan(null); return true; };
   });
   await remove.click();
-  await expect(page.locator('#notesContainer')).toContainText('Notatki to funkcja Vilda PRO');
+  await expect(page.locator('#notesContainer')).toContainText(`Notatki to funkcja ${planPro}`);
   expect(await notes()).toEqual([[original, true]]);
 
   await page.evaluate(until => {

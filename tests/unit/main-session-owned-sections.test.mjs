@@ -297,6 +297,19 @@ describe('main-session persistence respects partial-page ownership and the actua
     expect(h.main().birth).toBeNull();
   });
 
+  // P-OTYLOSC-DO-KARTY, etap 4: gdy w dzienniku wycofano wszystkie wpisy, okno i moduł muszą dostać pustą listę razem.
+  it('an emptied obesity journal list needs the window and the module together', () => {
+    const source = record(), h = harness(); h.load(source);
+    const old = h.main(); old.obesityTherapyPoints = [{ id: 'fictional-old', ageMonths: 121 }];
+    const edited = partial(source); edited.obesityTherapyPoints = []; h.win.obesityTherapyPoints = [];
+    h.modules.set('OBESITY_THERAPY_POINTS', structuredClone(old.obesityTherapyPoints));
+    h.previous(old); h.current(edited); h.save();
+    expect(h.main().obesityTherapyPoints).toEqual(old.obesityTherapyPoints);
+    h.modules.set('OBESITY_THERAPY_POINTS', []);
+    h.previous(old); h.current(edited); h.save();
+    expect(h.main().obesityTherapyPoints).toEqual([]);
+  });
+
   it.each(['missing-key', 'no-module-reader'])('empty therapy globals retain the previous-session fallback with %s', reason => {
     const source = record(), h = harness(); h.load(source);
     h.modules.clear();

@@ -1,7 +1,7 @@
 {
   "vilda_sync_integration.js": {
-    "baseSHA256": "7418b16d0ad3f2c7c2715d428817212ee229537bf68323d4426e3a217446e13b",
-    "integratedSHA256": "8c007bbf9d25be0c9e5c496099c1d42102d279c2c9adde176dd57a55a1bbccc7",
+    "baseSHA256": "0126c51ad3452f16c1d235864aa73f11bcbe6b0384b47c72ff4fe4d53cdf0798",
+    "integratedSHA256": "cb4dd99c3bc7aec490b541afd9c98206795da0c6574a588c4e28b4fd78df42fb",
     "changes": [
       {
         "offset": 2041,
@@ -94,7 +94,7 @@
         "after": "LocalCopy = beginCloudCopy(), confirmSession = n.VildaSession?.beginSending?.(), state = cloudWarning;\n  const confirmCloudCopy = () => { confirmLocalCopy(); confirmSession?.(); }"
       },
       {
-        "offset": 71402,
+        "offset": 71618,
         "before": "",
         "after": "resumeSessionChanges:()=>resumeSessionChanges(),planSessionChange,"
       }

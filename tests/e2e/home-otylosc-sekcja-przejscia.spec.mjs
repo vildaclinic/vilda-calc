@@ -27,7 +27,8 @@ test('„+ Kontynuacja” z sekcji: nagłówek i lista leczeń idą za zapisem, 
   await sekcja.getByRole('button', { name: 'Kontynuacja' }).click();
   await frame.locator('#vdoDate').fill('2026-12-01'); await frame.locator('#vdoW').fill('67,8');
   await frame.getByRole('button', { name: 'Zapisz wpis', exact: true }).click();
-  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toHaveText('Wegovy · od 17.01.2026 · 4 wpisy', { timeout: 20_000 });
+  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toHaveText('Wegovy · od 17.01.2026', { timeout: 20_000 });
+  await expect(frame.locator(`${SEKCJA} [data-widok="wpisy"]`)).toHaveText('Wpisy (4)'); // liczba wpisów stoi na zakładce, nie w nagłówku
   await expect(sekcja).toBeVisible(); await expect(frame.locator(GH)).toBeHidden();
   await expect(naLiscie(frame, 'Wegovy')).toHaveAttribute('aria-selected', 'true');
   await expect(frame.locator(`${ROOT} .vilda-ko-karta`)).toHaveCount(1);
@@ -116,7 +117,8 @@ test('pierwsze Włączenie: Karta → DocPro → zapis → powrót, sekcja pokaz
   await frame.getByRole('button', { name: 'Wróć do wizyty', exact: true }).click();
   await leczenie(frame);
   await expect(frame.locator(`${NAGLOWEK} .vpt-badge`)).toHaveText('Aktywne', { timeout: 30_000 });
-  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toContainText('od 10.12.2026 · 1 wpis');
+  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toContainText('od 10.12.2026');
+  await expect(frame.locator(`${SEKCJA} [data-widok="wpisy"]`)).toHaveText('Wpisy (1)'); // liczba wpisów stoi na zakładce, nie w nagłówku
   await expect(sekcja.getByRole('button', { name: 'Kontynuacja' })).toBeVisible();
   await expect(sekcja.locator('.vpt-slot-empty')).toHaveCount(0);
 });
@@ -139,7 +141,8 @@ test('błąd odczytu dokumentacji leczenia: karta otyłości zostaje widoczna pr
   const { frame } = await otworz(page, nastolatek({ gh: true, otylosc: OTYLOSC }), { gotowe: false, przed: BLAD_DOKUMENTACJI });
   await expect(frame.locator(ROOT)).toContainText('Nie udało się odczytać dokumentacji leczenia.');
   await expect(frame.locator(`${SEKCJA} .vilda-ko-karta`)).toBeVisible();
-  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toHaveText('Wegovy · od 17.01.2026 · 3 wpisy');
+  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toHaveText('Wegovy · od 17.01.2026');
+  await expect(frame.locator(`${SEKCJA} [data-widok="wpisy"]`)).toHaveText('Wpisy (3)'); // liczba wpisów stoi na zakładce, nie w nagłówku
   await expect(frame.locator(SEKCJA)).not.toHaveAttribute('role', 'tabpanel');
   // Karta GH stoi osobno, z własnym nagłówkiem — nie pod nagłówkiem „Leczenie otyłości”.
   await expect(frame.locator(`${SEKCJA} .vilda-kl-gh`)).toHaveCount(0);

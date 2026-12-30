@@ -3,6 +3,7 @@ import {
   G1, O1, O2, O2_DZIENNIK, O_OSTATNI_BEZ_WZROSTU, X1, aktywna, bezPrzewijaniaWBok, karta, kartaOtylosci, opisKarty, otworz, paski, tresc, uGory, widokKarty, zakladki,
   zapisz, zapiszZDziennikiem,
 } from '../support/karta-leczenie.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 // P-KARTA-LECZENIE, etap 2 (makieta hybrydy zaakceptowana 2026-11-19, „zaczynaj etap 2” 2026-11-21;
 // docs/KARTA_LECZENIE_PLAN.md). Karta pacjenta na PRAWDZIWEJ stronie (komputer): grupa leczenia otyłości w zakładce
@@ -90,14 +91,15 @@ test.describe('Karta pacjenta — karta leczenia otyłości z przełącznikiem (
     await expect(k.locator('.vdo-intro')).toBeHidden();
     await jak.click();
     await expect(jak).toHaveAttribute('aria-expanded', 'true');
-    await expect(k.locator('.vdo-intro')).toHaveText('Dziennik leczenia jest oddzielony od wizyt w gabinecie. Wpis z masą od pacjenta nie tworzy wizyty i nie zmienia jej pomiarów.');
+    await expect(k.locator('.vdo-intro')).toHaveText('Wpis z pomiarem z gabinetu dodajesz w otwartej wizycie i jest z nią powiązany. Wpis z masą od pacjenta nie tworzy wizyty i nie zmienia jej pomiarów.');
     await expect(k.locator('.vdo-jak-tresc .vdo-hint').first()).toBeVisible();
-    await expect(k.getByRole('button', { name: 'Edytuj w DocPro →' })).toBeVisible();
+    await expect(k.getByRole('button', { name: 'Edytuj w DocPro →' })).toHaveCount(0);
+    await expect((await rozwin(wpisy(page).last())).getByRole('button', { name: 'Edytuj w DocPro →' })).toBeVisible();
     await expect(dodaj).toBeVisible();
     expect(await bezPrzewijaniaWBok(page)).toBe(true);
   });
 
-  test('KO-2 zapis wpisu z „Wpisów” zostawia „Wpisy” (N + 1, Przegląd i pasek przeliczone); zapis z „Przeglądu” — „Przegląd”', async ({ page }) => {
+  test('KO-2 zapis wpisu z „Wpisów” zostawia „Wpisy” (N + 1, Przegląd i pasek przeliczone); zapis z „Przeglądu” przechodzi na „Wpisy”', async ({ page }) => {
     test.setTimeout(150_000);
     await otworz(page);
     const pid = await zapisz(page, O1);
@@ -113,10 +115,11 @@ test.describe('Karta pacjenta — karta leczenia otyłości z przełącznikiem (
     expect((await opisKarty(page)).kafelki).toEqual([['Aktualna dawka', '2,4 mg', '1×/tydz. · od 10.11.2026'], ['Czas leczenia', '21 tyg.', 'od 23.06.2026 (17 l. 6 mies.)'],
       ['Masa', '82,5 kg', '−9,4 kg (−10,2%) od włączenia'], ['BMI', '33,5', '−10,2% od włączenia · próg ChPL ≥5%']]);
 
-    // zapis z „Przeglądu” — karta zostaje na „Przeglądzie”
+    // zapis z „Przeglądu” — karta pokazuje nowy wpis na liście (P-OTYLOSC-DO-KARTY, etap 4, PR C; dotąd zostawała na „Przeglądzie”)
     await kontynuacja(page, { data: '2026-11-18', masa: '82,1', wzrost: '157' });
     await expect(widokKarty(page, 'wpisy')).toHaveText('Wpisy (4)');
-    expect(await opisKarty(page)).toEqual(expect.objectContaining({ wybrany: 'Przegląd', widoczne: ['przeglad'] }));
+    expect(await opisKarty(page)).toEqual(expect.objectContaining({ wybrany: 'Wpisy (4)', widoczne: ['wpisy'] }));
+    await widokKarty(page, 'przeglad').click();
     expect((await opisKarty(page)).kafelki[2]).toEqual(['Masa', '82,1 kg', '−9,8 kg (−10,7%) od włączenia']);
     await expect(paski(page).locator('.vilda-kl-pasek-t')).toHaveText('2,4 mg · 21 tyg. · BMI −10,7%');
   });
@@ -135,7 +138,8 @@ test.describe('Karta pacjenta — karta leczenia otyłości z przełącznikiem (
     expect(opis.kafelki[0]).toEqual(['Aktualna dawka', '2,4 mg', '1×/tydz. · od 09.06.2026']);
     await expect(kartaOtylosci(page).locator('.vilda-ko-werdykt')).toHaveCSS('border-top-style', 'solid');
     await widokKarty(page, 'wpisy').click();
-    await expect(wpisy(page)).toHaveCount(5);
+    await expect(wpisy(page)).toHaveCount(6); // 5 najnowszych i zawsze Włączenie
+    await expect(wpisy(page).last().locator('.vdo-type')).toHaveText('Włączenie');
     const wiecej = kartaOtylosci(page).getByRole('button', { name: 'Pokaż wszystkie wpisy (7) ▾' });
     await wiecej.click();
     await expect(wpisy(page)).toHaveCount(7);

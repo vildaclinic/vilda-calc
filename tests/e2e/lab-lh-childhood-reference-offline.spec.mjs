@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { initializeStorage, setCurrentPatient } from '../support/male-e2-age.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
 
 test.use({ serviceWorkers: 'allow', reducedMotion: 'reduce' });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -104,6 +105,7 @@ test('LH childhood reference survives production SW update, cold offline browser
   let context;
   try {
     context = await launch(false);
+    await zaakceptujRegulamin(context); // osobny profil przeglądarki
     const installer = context.pages()[0] || await context.newPage();
     await initializeStorage(installer);
     await installer.goto(`${server.origin}/tests/fixtures/service-worker-runner.html`);
@@ -124,6 +126,7 @@ test('LH childhood reference survives production SW update, cold offline browser
     // A new browser process, explicit offline mode and physically absent origin
     // prevent an open page or live server from concealing an incomplete cache.
     context = await launch(true);
+    await zaakceptujRegulamin(context); // osobny profil przeglądarki
     await initializeStorage(context);
     const page = context.pages()[0] || await context.newPage();
     const errors = [], failures = [], authoring = [], delivered = new Map();

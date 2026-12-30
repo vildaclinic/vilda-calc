@@ -317,6 +317,10 @@
         keepRefusedDraft(pid, valid, warning + measurementDifference(form, target));
         return;
       }
+      // Read before the visit becomes active: an edit made during this read must not count as the opened form.
+      const journalList = target && await obesityListFromJournal({patientId: pid, vault: scope.vault, mode: value.mode, snapshotId: value.snapshotId},
+        target.payload.obesityTherapyPoints, () => ticket.current());
+      if (!ticket.current()) return;
       // The form data stay as restored. Reopening the canonical snapshot here
       // would silently overwrite the clinician's edits.
       const model = w.VildaHomeVisitComparisonModel, basis = source || target;
@@ -358,7 +362,9 @@
         if (editing && accepted?.growthHistoryReviewRequired === true && !working.growthReview) {
           working.growthReview = working.growthSettled = true;
         }
-        if (api?.sameVisitArchiveContent?.(accepted, target.payload)) {
+        const archived = journalList && JSON.stringify(accepted?.obesityTherapyPoints) === journalList
+          ? {...target.payload, obesityTherapyPoints: accepted.obesityTherapyPoints} : target.payload;
+        if (api?.sameVisitArchiveContent?.(accepted, archived)) {
           rememberOpenedForm(working);
         }
       }
@@ -371,6 +377,66 @@
       d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-resumed', {detail: {patientId: pid}}));
     } catch (_) { /* Unavailable or changing vault: the form remains read-only. */ }
     finally { if (restoringIntent === scope) restoringIntent = null; notify(); }
+  }
+  // P-OTYLOSC-DO-KARTY (etap 4, PR B): the obesity treatment list of the saved visit comes from the treatment journal, so the
+  // patient lists see entries added outside a visit. Everything known only to a list stays (rules L1-L4 in
+  // vilda_cykle_leczenia.js). A patient without the journal and the switched-off LISTA_WIZYTY_Z_DZIENNIKA give no list (null)
+  // and nothing below changes. An empty list is a valid result: always test the list itself, never its length.
+  function obesityList(scope, isCurrent, lists) {
+    return w.VildaDziennikOtylosci.listaDoZapisu(scope.patientId, {vault: scope.vault, isCurrent, ...lists});
+  }
+  // The patient lists follow the most recently saved visit. Only that visit, or a new one, may take the journal's list.
+  function changesPatientLists(scope, newest) {
+    return w.VildaDziennikOtylosci.wlasciwa({mode: scope.mode, snapshotId: scope.snapshotId}, newest);
+  }
+  // After F5: the form's list, when it differs from the saved one only by what the journal brought as this visit was opened.
+  // Nothing in it is then the doctor's own unsaved change, and the reload may still be treated as an unmodified visit.
+  async function obesityListFromJournal(scope, saved, isCurrent) {
+    const form = w.obesityTherapyPoints, list = JSON.stringify(form);
+    if (!Array.isArray(form) || list === JSON.stringify(saved || []) || !w.VildaDziennikOtylosci?.listaDoZapisu) return null;
+    try {
+      const own = await obesityList(scope, isCurrent), withForm = await obesityList(scope, isCurrent, {formularz: form});
+      return own.lustro && changesPatientLists(scope, own.najnowsza) &&
+        JSON.stringify(own.lustro) === JSON.stringify(withForm.lustro) ? list : null;
+    } catch (_) { return null; }
+  }
+  function setObesityList(list) {
+    // An empty window list is not enough: an older module copy would refill it during the save.
+    if (list.length && JSON.stringify(w.obesityTherapyPoints) === JSON.stringify(list)) return true;
+    return w.VildaDziennikOtylosci.ustawListe(w, list);
+  }
+  // Refreshes the list just before a save. Returns true when saving this recorded visit changes the patient lists:
+  // „Zakończ wizytę” then saves it even though the form itself was not edited (ustalenie 5).
+  async function prepareObesityList(scope, source, {menu, finishVisit, waited, isCurrent}) {
+    // A passive tool has already sealed its copy of the form. The notice about the lists stays instead.
+    if (menu || !w.VildaDziennikOtylosci?.listaDoZapisu) return false;
+    let data;
+    // An unreadable journal keeps the form's list, as before. It never becomes an empty list.
+    try { data = await obesityList(scope, isCurrent, {formularz: source.obesityTherapyPoints}); } catch (_) { return false; }
+    if (!isCurrent() || !data.lustro || !changesPatientLists(scope, data.najnowsza)) return false;
+    const {zgodneListy} = w.VildaDziennikOtylosci;
+    const differ = !zgodneListy(data.zapisane, data.lustro);
+    // DocPro keeps its own list from the journal. After a checkpoint the form has to stay exactly as it was recorded.
+    // Finishing an unedited visit whose lists already agree must not add a revision, so the list is left alone.
+    if (source === w && !waited && (differ || !finishVisit || source.VildaSaveStatusIndicator.getCurrentDecision().state === 'dirty')) {
+      setObesityList(data.lustro);
+    }
+    return differ && !!scope.snapshotId && zgodneListy(source.obesityTherapyPoints, data.lustro);
+  }
+  // An entry with the measurement of the open visit has just been written to the journal. Its list joins the form of this visit
+  // and is saved with it. False: nothing changed here (an older visit, no journal list, or another visit is open now).
+  async function applyObesityEntry(patientId, visitId) {
+    if (!w.VildaDziennikOtylosci?.listaDoZapisu) return false;
+    const scope = working;
+    const isCurrent = () => working === scope && canSave(patientId) && scope.visitId === visitId && !loading;
+    if (!isCurrent()) return false;
+    // A save in progress compares the form with what it has captured. Join the list after it.
+    if (saving === scope) await savingRun?.done;
+    if (!isCurrent()) return false;
+    try {
+      const data = await obesityList(scope, isCurrent, {formularz: w.obesityTherapyPoints});
+      return isCurrent() && !saving && !!data.lustro && changesPatientLists(scope, data.najnowsza) && setObesityList(data.lustro);
+    } catch (_) { return false; }
   }
   function rememberOpenedForm(scope) {
     scope.opening = true;
@@ -815,6 +881,19 @@
         }
         if (!allowed() || afterOwnSave && !afterOwnSave()) return false;
         references.applyDiagnosisToVisit(payload, diagnosisCode);
+      }
+      if (choice !== 'restore' && w.VildaDziennikOtylosci?.listaDoZapisu) {
+        let data = null;
+        // An unreadable journal must not keep the visit closed. Its list is read again before the save (prepareObesityList).
+        try {
+          // A new visit, or the elected copy of disputed corrections, can hold points missing in the most recently saved list.
+          data = await obesityList(scope, allowed, choice === 'new' || visitConflict ? {szkic: row.payload.obesityTherapyPoints} : {});
+        } catch (_) { /* The list of the source visit stays. */ }
+        if (!allowed() || afterOwnSave && !afterOwnSave()) return false;
+        // A copy: at an edit `payload` can still be the archived record itself.
+        if (data?.lustro && (choice === 'new' || row.snapshotId === data.najnowsza?.snapshotId)) {
+          payload = {...payload, obesityTherapyPoints: data.lustro};
+        }
       }
       // Podczas odczytu sejfu stan wpisów w zachowanej ramce mógł się zmienić.
       if (!mayLeaveLabResults()) { transition?.onCancel?.(); return false; }
@@ -1312,6 +1391,14 @@
       finishWaiting = pending; notify();
       try { await pending.done; } finally { if (finishWaiting === pending) finishWaiting = null; }
     }
+    // P-OTYLOSC-KONTYNUACJA: „Usuń”, „Cofnij” and „Przywróć” of a treatment entry write to the journal without a window and,
+    // in a new visit, save it first. Until then the Karta counts as an open form and would refuse this click in silence. When
+    // the entry was not written, the Karta says why and the visit stays open.
+    const entry = active(patientId) && w.VildaOtyloscKartaUI?.zapisBezOkna?.(patientId);
+    if (entry) {
+      const visit = working;
+      if (!await entry || working !== visit) return false;
+    }
     if (!canSave(patientId) || loading || saving) return false;
     // Only the shell can attest the current DocPro pane, its native save API,
     // its visit and both unlocked accounts. Never accept a caller's receipt.
@@ -1376,6 +1463,8 @@
         }
       }
       if (!currentWriter()) return false;
+      const listsChange = await prepareObesityList(scope, source, {menu, finishVisit, waited, isCurrent: currentWriter});
+      if (!currentWriter()) return false;
       if (menu && !status.isSubmittedFormCurrent(menu.submitted)) return false;
       let archive = menu ? menu.archive : api.captureVisitArchiveSubmission(patientId, scope.visitId);
       if (!archive) {
@@ -1432,7 +1521,7 @@
           run.review = archive;
         }
         alreadySaved = !run.review && (matchesSaved ||
-          (decision.state === 'saved' && (finishVisit || scope.resumed || menu) && archive.sameSubmission(scope.openedForm)));
+          (!listsChange && decision.state === 'saved' && (finishVisit || scope.resumed || menu) && archive.sameSubmission(scope.openedForm)));
       } else if (menu) {
         // A changed head can require a conflict dialog in the native editor.
         // A passive tool cannot answer it or repeat a first save after a race.
@@ -1651,7 +1740,7 @@
   d.addEventListener('vilda:user-state-cleared', resetEncounter);
   w.VildaHomeEncounter = Object.freeze({load, start, editDisplayedVisit, state, save, finish, automaticDoctorResultsShown, canSave, manualSaveReason, history, guardLeave, describeVisitSwitch, consumeChoice, optionalField, revisionTarget, sourceVersion, saved, getVisitBisphosBaseline, currentCorrectionMessage, prepareLabDraft, ownsLabDraft, hasResumedVisit, captureBinding, captureDocumentationBinding, ensureRecorded,
     captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft, inheritedIntakeForVisit, archivedIntakeForVisit, captureMenuSave, captureReceipt, captureLabVersion, draftForSession, acceptsSessionDraft,
-    growthReviewPending, prepareGrowthReview});
+    growthReviewPending, prepareGrowthReview, applyObesityEntry});
 })(window, document);
 
 /* A blank rapid intake belongs to the open account and carries its own visit
@@ -1743,14 +1832,17 @@
     }
     return prior.after >= entered.through || entered.after >= prior.through;
   }
-  function retainPatientFacts(payload, previous) {
+  function retainPatientFacts(payload, previous, obesityList) {
     if (previous.guardian) payload.guardian = previous.guardian;
     if (previous.clinical) payload.clinical = previous.clinical;
     for (const key of ['perinatal', 'puberty']) {
       if (!payload[key] && previous[key]) payload[key] = previous[key];
     }
     for (const key of ['ghTherapyPoints', 'obesityTherapyPoints', 'bisphosTherapyPoints']) {
-      if (!payload[key]?.length && previous[key]?.length) payload[key] = previous[key];
+      if (payload[key]?.length) continue;
+      // P-OTYLOSC-DO-KARTY: the journal's list wins over the copy, also when empty (all entries withdrawn).
+      if (key === 'obesityTherapyPoints' && obesityList) payload[key] = obesityList;
+      else if (previous[key]?.length) payload[key] = previous[key];
     }
     for (const field of ['motherHeight', 'fatherHeight']) {
       if (payload.advanced && !payload.advanced[field] && previous.advanced?.[field]) {
@@ -1873,7 +1965,16 @@
       if (candidate.mismatch) return {status:'mismatch', candidate};
       if (candidate.dobISO && !payload.user.dobISO) payload.user.dobISO = candidate.dobISO;
       if (candidate.sex) payload.user.sex = candidate.sex;
-      retainPatientFacts(payload, previous);
+      let journal = null;
+      if (w.VildaDziennikOtylosci?.listaDoZapisu) {
+        // An unreadable journal does not stop the visit: it then keeps the list of the previous one, as before.
+        try {
+          journal = await w.VildaDziennikOtylosci.listaDoZapisu(candidate.patientId, {vault, szkic: previous.obesityTherapyPoints,
+            isCurrent: () => { assertCurrent(); return true; }});
+        } catch (_) { /* assertCurrent below repeats the refusal of a changed visit or account. */ }
+        assertCurrent();
+      }
+      retainPatientFacts(payload, previous, journal?.lustro);
       if (source) {
         rapidVisit.source = {snapshotId:source.snapshotId, revision:source.rev || 0, updatedAtISO:source.updatedAtISO,
           contentDigest:await vault.visitContentDigest(source.payload)};

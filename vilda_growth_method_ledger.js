@@ -106,7 +106,7 @@
 
   var WSTEP = 'Karty kliniczne pokazują metodę tak, jak podają ją autorzy. Konsensus liczy się '
     + 'z wartości po naszych korektach. Poniżej — wszystko, co aplikacja z każdą metodą robi, '
-    + 'warstwa po warstwie, ze źródłem każdej decyzji. Warstwa <b>„Silnik Vildy"</b> to to, '
+    + 'warstwa po warstwie, ze źródłem każdej decyzji. Warstwa <b>„Silnik aplikacji"</b> to to, '
     + 'co widać na kartach; warstwa <b>„Karta / konsensus"</b> to różnica między przełącznikiem '
     + '„Wartości z publikacji" a „Wartości w konsensusie".';
 
@@ -134,7 +134,7 @@
         + '<span class="vgml-nazwa">' + esc(p.nazwa) + '</span>'
         + '<span class="vgml-zrodlo">' + esc(p.zrodlo) + '</span></div>'
         + warstwa('Wzór autorów', p.wzor)
-        + warstwa('Silnik Vildy', p.silnik === '—' ? 'nie dotyczy — MPH nie jest metodą prognozy' : p.silnik, p.silnik === '—')
+        + warstwa('Silnik aplikacji', p.silnik === '—' ? 'nie dotyczy — MPH nie jest metodą prognozy' : p.silnik, p.silnik === '—')
         + warstwa('Karta / konsensus', p.karta)
         + '</div>';
     }).join('');

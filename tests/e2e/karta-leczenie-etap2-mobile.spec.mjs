@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { O1, O2, O2_DZIENNIK, O_OSTATNI_BEZ_WZROSTU, bezPrzewijaniaWBok, karta, kartaOtylosci, opisKarty, otworz, widokKarty, zakladki, zapisz, zapiszZDziennikiem } from '../support/karta-leczenie.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 // P-KARTA-LECZENIE, etap 2 — telefon (projekt mobile-chromium; makieta hybrydy 2026-11-19). Nagłówek karty: znacznik
 // i stan po lewej (stan pod znacznikiem), „+ Kontynuacja” 44 px po prawej; przełącznik w jednym wierszu, bez przewijania
@@ -77,8 +78,13 @@ test.describe('Karta pacjenta — karta leczenia otyłości (telefon)', () => {
     await expect(k.locator('.vdo-intro')).toBeHidden();
     await jak.click();
     await expect(k.locator('.vdo-intro')).toBeVisible();
-    await expect(k.locator('.vdo-jak-tresc .vdo-hint')).toHaveCount(2);
-    for (const h of await k.locator('.vdo-row-actions .vdo-btn').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(44);
+    await expect(k.locator('.vdo-jak-tresc .vdo-hint')).toHaveCount(3); // trzecia: gdzie poprawia się wpisy z gabinetu
+    const wiersze = k.locator('.vdo-list > .vdo-item');
+    for (const nr of [0, 1, await wiersze.count() - 1]) {
+      const guziki = (await rozwin(wiersze.nth(nr))).locator('.vdo-btn');
+      for (const h of await k.locator('.vdo-rozwin, .vdo-otwarty .vdo-btn').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(44);
+      if (nr > 1) await expect(guziki, 'Włączenie').toHaveText(['Edytuj w DocPro →']);
+    }
     expect(await bezPrzewijaniaWBok(page)).toBe(true);
 
     await k.getByRole('button', { name: 'Kontynuacja' }).click();
@@ -86,7 +92,6 @@ test.describe('Karta pacjenta — karta leczenia otyłości (telefon)', () => {
     await expect(okno).toBeVisible();
     await okno.locator('#vdoDate').fill('2026-11-17');
     await okno.locator('#vdoW').fill('79,1');
-    await okno.getByRole('radiogroup', { name: 'Kto zmierzył masę' }).getByRole('radio', { name: 'Pacjent' }).click();
     await okno.getByRole('button', { name: 'Zapisz wpis' }).click();
     await expect(okno).toBeHidden();
     await expect(widokKarty(page, 'wpisy')).toHaveText('Wpisy (8)');

@@ -113,9 +113,16 @@ function Sl_noteMode(){
   if(!Sl_isPhone())Sl_rotationViewport=null;
   Sl_lastLandscape=landscape;
 }
+var Sl_headerHeight=0;
 function Sl_watchGeometry(){
   if(typeof a.ResizeObserver!=="function")return;
-  if(!Sl_observer)Sl_observer=new a.ResizeObserver(function(){if(Sl_isPhone())Sl_syncGeometry(false)});
+  if(!Sl_observer)Sl_observer=new a.ResizeObserver(function(){
+    if(Sl_isPhone()){Sl_syncGeometry(false);return}
+    // Pasek o odmowie chmury zmienia wysokość nagłówka także na komputerze, również podczas pisania w polu.
+    var height=Sl_header?Sl_header.offsetHeight:0;
+    if(height===Sl_headerHeight)return;
+    Sl_headerHeight=height;Sl_allowFocusedResize=true;Sl_schedule();
+  });
   var header=o.querySelector("header"),dock=o.getElementById("mobileBottomDock");
   // Body ma stałą wysokość i border-box. Jego content-box reaguje także na
   // późny safe-area padding, który przesuwa header bez zmiany jego rozmiaru.

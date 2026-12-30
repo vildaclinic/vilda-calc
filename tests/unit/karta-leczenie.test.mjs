@@ -490,7 +490,7 @@ describe('P-KARTA-LECZENIE — blok, który się nie narysował, nie zostawia wa
   // Ob_b wypełnia obiekt wyjściowy paska przed wykresem (Al). Gdy wykres rzuci wyjątek, panel otyłości nie powstaje
   // (Ob_dz łapie błąd), więc pasek nie może pokazać czasu, redukcji ani oceny z tego panelu.
   it('O1: wykres panelu otyłości rzuca wyjątek → bez panelu; pasek tylko z dawką z podsumowania, bez pigułki', () => {
-    const KOD_BLAD = KOD.replace('function Al(t,a,n,r){', 'function Al(t,a,n,r){throw new Error("wykres: błąd testowy");');
+    const KOD_BLAD = KOD.replace('function Al(t,a,n,r,Ob_pop){', 'function Al(t,a,n,r,Ob_pop){throw new Error("wykres: błąd testowy");');
     expect(KOD_BLAD).not.toBe(KOD);
     const zgloszone = [];
     const K = new Function('i', 'jt', 'Ot', 'oe', `${KOD_BLAD}\nreturn { Kl_leczenie };`)(
@@ -760,6 +760,8 @@ const O_DWA_CYKLE = [OB2('c1-w', 'start', '2025-06-10', 16, 6, 95, 156, '0,25 mg
 const O_SZESC = [OB2('s6-w', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 mg'), OB2('s6-k1', 'continue', '2026-03-17', 17, 3, 90.3, 157, '0,5 mg'),
   OB2('s6-k2', 'continue', '2026-04-14', 17, 4, 88.4, 157, '1 mg'), OB2('s6-k3', 'continue', '2026-06-09', 17, 6, 85.1, 157.2, '2,4 mg'),
   OB2('s6-k4', 'continue', '2026-08-18', 17, 8, 82.2, 157.2, '2,4 mg'), OB2('s6-k5', 'continue', '2026-11-10', 17, 11, 79.4, 157.4, '2,4 mg')];
+// Siódmy wpis: skrót (5 najnowszych i zawsze Włączenie) ukrywa wtedy dokładnie jeden, z 17.03.2026.
+const O_SIEDEM = [...O_SZESC, OB2('s6-k6', 'continue', '2026-12-08', 18, 0, 78.6, 157.4, '2,4 mg')];
 const opisPola = (k) => tekst(k.karta.widok('analiza').querySelector('.vilda-oba-vd'));
 const tytulPola = (k) => tekst(k.karta.widok('analiza').querySelector('.vilda-oba-vt'));
 const ikonaPola = (k) => tekst(k.karta.widok('analiza').querySelector('.vilda-oba-vic'));
@@ -851,14 +853,29 @@ describe('P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości: nagłówek, pr
     expect(tekst(jak)).toBe('Jak działa dziennik leczenia⌄');
     expect([jak.getAttribute('aria-expanded'), jak.getAttribute('aria-controls'), tresc.hidden]).toEqual(['false', tresc.id, true]);
     expect(tresc.children.map(tekst)).toEqual([
-      'Dziennik leczenia jest oddzielony od wizyt w gabinecie. Wpis z masą od pacjenta nie tworzy wizyty i nie zmienia jej pomiarów.',
-      'Włączenie, Zakończenie i zmianę leku edytujesz w monitorze DocPro — „Edytuj w DocPro →” przy wpisie otwiera go od razu na tym wpisie. Tu — Kontynuacje.',
+      'Wpis z pomiarem z gabinetu dodajesz w otwartej wizycie i jest z nią powiązany. Wpis z masą od pacjenta nie tworzy wizyty i nie zmienia jej pomiarów.',
+      'Włączenie, Zakończenie i zmianę leku edytujesz w monitorze DocPro — „Edytuj w DocPro →” przy wpisie otwiera go od razu na tym wpisie. Tu — Kontynuacje z pomiarem od pacjenta.',
+      'Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.',
       'Wpisy z dawnych wizyt przeniesione ze źródłem „gabinet”.',
     ]);
     jak.click();
     expect([jak.getAttribute('aria-expanded'), tresc.hidden]).toEqual(['true', false]);
     jak.click();
     expect([jak.getAttribute('aria-expanded'), tresc.hidden]).toEqual(['false', true]);
+  });
+
+  // P-OTYLOSC-WPISY-WIDOK: „Wpisy” liczą kilogramy z mas zaokrąglonych do 0,1 kg (tych z wierszy), „Analiza” z dokładnych. Różnica przyjęta 2026-12-29.
+  it('masa 99,95 kg po 119,7 kg: „Wpisy” −19,7 kg, „Analiza” −19,8 kg, a procent wszędzie ten sam', () => {
+    const k = zbuduj({ obesityTherapyPoints: [OB('r-w', 'start', '2026-03-10', 40, 1, 119.7, 175, '0,25 mg'), OB('r-k', 'continue', '2026-10-20', 40, 8, 99.95, 175, '2,4 mg')] });
+    const wpis = k.karta.widok('wpisy').querySelector('.vdo-item');
+    expect(['.vdo-meas', '.vdo-gl', '.vdo-pct'].map((s) => tekst(wpis.querySelector(s)).replace(/\u00a0/g, ' '))).toEqual(['100,0 kg', '−19,7 kg', '−16,5%']);
+    expect(k.kafel('Redukcja masy')).toEqual({ v: '−19,8 kg', sub: '−16,5% od włączenia' });
+  });
+
+  it('„Poprzednie cykle” z podsumowania widać w „Przeglądzie” i „Analizie”, a we „Wpisach” nie: te same dane są w nagłówkach cykli', () => {
+    const k = zbuduj({ obesityTherapyPoints: O_DWA_CYKLE }).karta, hist = k.el.querySelector('.vilda-ob-hist');
+    expect(tekst(hist)).not.toBe('');
+    expect(k.zakladki.map((z) => { z.click(); return [z.getAttribute('data-widok'), !!hist.hidden]; })).toEqual([['przeglad', false], ['wpisy', true], ['analiza', false]]);
   });
 
   it('O1 Analiza: panel „Dane analityczne — otyłość” rozwinięty, bez belki; cicha linia „lek · substancja · 2 punkty kontrolne”', () => {
@@ -1025,30 +1042,34 @@ describe('P-KARTA-LECZENIE, etap 2 — stan widoku i przebudowa grupy', () => {
     return r;
   }
 
-  it('przebudowa grupy („Pokaż wszystkie wpisy (6)”) zostawia „Wpisy”; nowe otwarcie Karty — „Przegląd”; odświeżenie po synchronizacji (tlo) — „Wpisy”', () => {
+  it('przebudowa grupy („Pokaż wszystkie wpisy (7)”) zostawia „Wpisy”; nowe otwarcie Karty — „Przegląd”; odświeżenie po synchronizacji (tlo) — „Wpisy”', () => {
     const K = karta();
-    const r = otworzKarte(K, { obesityTherapyPoints: O_SZESC });
+    // Sześć wpisów, szósty to Włączenie: widać wszystkie, więc przycisku nie ma.
+    const szesc = kartaOtylosci(otworzKarte(K, { obesityTherapyPoints: O_SZESC }).tresc);
+    expect([szesc.przelacznik[1], szesc.widok('wpisy').querySelectorAll('.vdo-list .vdo-item').length, szesc.widok('wpisy').querySelector('.vdo-more')]).toEqual(['Wpisy (6)', 6, null]);
+    const r = otworzKarte(K, { obesityTherapyPoints: O_SIEDEM });
     let c = kartaOtylosci(r.tresc);
-    expect(c.przelacznik).toEqual(['Przegląd', 'Wpisy (6)', 'Analiza']);
+    expect(c.przelacznik).toEqual(['Przegląd', 'Wpisy (7)', 'Analiza']);
     c.zakladki[1].click();
     const stara = c.el;
     const wiecej = c.widok('wpisy').querySelector('.vdo-more');
-    expect(tekst(wiecej)).toBe('Pokaż wszystkie wpisy (6) ▾');
+    expect(tekst(wiecej)).toBe('Pokaż wszystkie wpisy (7) ▾');
+    expect(c.widok('wpisy').querySelectorAll('.vdo-list .vdo-item').map((x) => x.getAttribute('data-date'))).toEqual(['2026-12-08', '2026-11-10', '2026-08-18', '2026-06-09', '2026-04-14', '2026-02-17']);
     wiecej.click();
     c = kartaOtylosci(r.tresc);
     expect(c.el).not.toBe(stara); // grupa przebudowana
     expect([c.wybrany, c.widoczne]).toEqual(['wpisy', ['wpisy']]);
-    expect(c.widok('wpisy').querySelectorAll('.vdo-list .vdo-item')).toHaveLength(6);
+    expect(c.widok('wpisy').querySelectorAll('.vdo-list .vdo-item')).toHaveLength(7);
     // odświeżenie Karty po synchronizacji (ta sama Karta) — widok zostaje
-    expect(kartaOtylosci(otworzKarte(K, { obesityTherapyPoints: O_SZESC }, { tlo: true }).tresc).wybrany).toBe('wpisy');
+    expect(kartaOtylosci(otworzKarte(K, { obesityTherapyPoints: O_SIEDEM }, { tlo: true }).tresc).wybrany).toBe('wpisy');
     // nowe otwarcie Karty — „Przegląd”
-    expect(kartaOtylosci(otworzKarte(K, { obesityTherapyPoints: O_SZESC }).tresc).wybrany).toBe('przeglad');
-    expect(kartaOtylosci(otworzKarte(K, { obesityTherapyPoints: O_SZESC }, { tlo: true }).tresc).wybrany).toBe('przeglad');
+    expect(kartaOtylosci(otworzKarte(K, { obesityTherapyPoints: O_SIEDEM }).tresc).wybrany).toBe('przeglad');
+    expect(kartaOtylosci(otworzKarte(K, { obesityTherapyPoints: O_SIEDEM }, { tlo: true }).tresc).wybrany).toBe('przeglad');
   });
 
   it('„Jak działa dziennik leczenia” rozwinięte zostaje rozwinięte po przebudowie grupy', () => {
     const K = karta();
-    const r = otworzKarte(K, { obesityTherapyPoints: O_SZESC });
+    const r = otworzKarte(K, { obesityTherapyPoints: O_SIEDEM });
     let c = kartaOtylosci(r.tresc);
     c.widok('wpisy').querySelector('.vdo-jak').click();
     c.widok('wpisy').querySelector('.vdo-more').click();
@@ -1109,7 +1130,9 @@ describe('P-KARTA-LECZENIE, etap 2 — sekcja „Wpisy leczenia” bez opcji uk�
     const s = w.VildaDziennikOtylosciUI.sekcja({ patientId: 'pacjent-fikcyjny', stan, migawka: O1, wyjscie });
     expect(s.className).toBe('vdo');
     expect(s.getAttribute('aria-labelledby')).toBe('vdoTytul-pacjent-fikcyjny');
-    expect(s.children.map((c) => c.className)).toEqual(['vdo-head', 'vdo-hint', 'vdo-msg', 'vdo-list', 'vdo-hint']);
+    expect(s.children.map((c) => c.className)).toEqual(['vdo-head', 'vdo-hint', 'vdo-msg', 'vdo-msg', 'vdo-hint', 'vdo-cykle', 'vdo-hint']);
+    expect(s.children.filter((c) => c.className === 'vdo-msg').map((c) => c.hidden || c.hasAttribute('hidden'))).toEqual([true, true]); // komunikat i ostrzeżenie o pomiarze wizyty
+    expect(tekst(s.children[4])).toBe('Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
     const glowa = s.children[0];
     expect(glowa.children[0].children.map((c) => c.className)).toEqual(['vdo-title', 'vdo-intro']);
     expect(glowa.children[1].className).toBe('vdo-head-actions');
@@ -1435,7 +1458,8 @@ describe('P-KARTA-LECZENIE, etap 3 — stan widoku, odnośniki i karta, która s
     a.gh.zakladki[2].click();
     expect(zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, { tlo: true }).gh.wybrany).toBe('analiza');
     expect(zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }).gh.wybrany).toBe('przeglad');
-    expect(AUTH).toContain('if (o && !o.tlo) { Ko_zapomnij(o.patientId); if (!o.homeContext) Kg_zapomnij(o.patientId); }');
+    // P-OTYLOSC-DO-KARTY, etap 4: w Gabinecie karta otyłości też pamięta widok; Karta w oknie nadal zaczyna od „Przeglądu”.
+    expect(AUTH).toContain('if (o && !o.tlo) { if (o.prezentacja !== "gabinet") Ko_zapomnij(o.patientId); if (!o.homeContext) Kg_zapomnij(o.patientId); }');
   });
 
   it('opcja widokGh „trend” (notatka GH): karta na „Trendzie dawki” i pokazGh; bez „Trendu dawki” — „Przegląd” i Karta na „Siatkach centylowych”', () => {
@@ -1459,6 +1483,8 @@ describe('P-KARTA-LECZENIE, etap 3 — stan widoku, odnośniki i karta, która s
     const opcje = fragment('KlL=Kl_leczenie({', '),Kg_opcje=r=Kg_opcjeKarty(r,KlL),Ft=');
     expect(opcje).toContain('user:m,widokGh:r&&r.widokGh,');
     expect(opcje).toContain('zakladka:at(Kl_IKONA,"Leczenie"),tlo:GdTlo}');
+    // P-OTYLOSC-DO-KARTY, etap 4: rodzaj Karty i pokazana wizyta (jej listę karta otyłości bierze po zapisie).
+    expect(opcje).toContain('prezentacja:HomeInline?"gabinet":"okno",captureVisitBinding:HomeInline&&HomeInline.captureVisitBinding||null,snapshotId:c&&c.snapshotId||null,');
     expect(AUTH).toContain('ua(Kl_zakladka(ct,KlL)||"antro")}};}Kg_poOtwarciu(KlL,r);');
     // 5a (E5 9): notatka z identyfikatorem punktu prowadzi do punktu w Karcie, starsza (bez id) — do „Trendu dawki”.
     expect(AUTH).toContain('text:r&&r.ghPointId?"\\u2197 Poka\\u017C punkt leczenia":"\\u2197 Trend dawki / punkt GH"');
@@ -2808,12 +2834,19 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
       const k = kartaZ(SIEDEM, 0, { weight: 84.4 }, { weight: 78 });
       expect(k.tytul).toBe('Ocena wstrzymana — dwie wersje wpisu z 02.02.2026');
       expect(wiersze(k).map((x) => x.getAttribute('data-date'))).toEqual(['2026-10-26', '2026-08-17', '2026-07-06', '2026-05-25', '2026-04-13', '2026-02-02']);
-      expect(wiersze(k)[5].querySelectorAll('button').map(tekst)).toEqual(['Wybierz wersję']);
+      expect(wiersze(k)[5].querySelector('.vdo-szcz').querySelectorAll('button').map(tekst)).toEqual(['Wybierz wersję']);
+      expect(tekst(wiersze(k)[5].querySelector('.vdo-spor'))).toBe('dwie wersje');
       expect(tekst(k.karta.widok('wpisy').querySelector('.vdo-more'))).toBe('Pokaż wszystkie wpisy (7) ▾');
     });
-    it('tak samo wpis, którego wersji brakuje; bez nich — pięć najnowszych, jak dotąd', () => {
-      expect(wiersze(kartaZ(SIEDEM, 0, { weight: 78 })).map((x) => x.getAttribute('data-date')).pop()).toBe('2026-02-02');
-      expect(wiersze(kartaZ(SIEDEM))).toHaveLength(5);
+    it('tak samo wpis, którego wersji brakuje; bez nich — pięć najnowszych i Włączenie', () => {
+      const daty = (k) => wiersze(k).map((x) => x.getAttribute('data-date'));
+      const PIEC = ['2026-10-26', '2026-08-17', '2026-07-06', '2026-05-25', '2026-04-13'];
+      expect(daty(kartaZ(SIEDEM))).toEqual([...PIEC, '2026-02-02']);
+      expect(daty(kartaZ(SIEDEM, 0, { weight: 78 }))).toEqual([...PIEC, '2026-02-02']);
+      // Szósty od góry, więc poza skrótem: na liście jest tylko dlatego, że brakuje jego wersji.
+      const brakuje = kartaZ(SIEDEM, 1, { weight: 78 });
+      expect(daty(brakuje)).toEqual([...PIEC, '2026-03-02', '2026-02-02']);
+      expect(wiersze(brakuje).map((x) => x.querySelectorAll('.vdo-tag').map(tekst).join())).toEqual(['', '', '', '', '', 'brakuje innej wersji', '']);
     });
   });
 
@@ -2845,14 +2878,15 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
     });
 
     it.each([
-      ['ta sama zmiana z dwóch urządzeń i jedna inna', [{ weight: 74.4 }, { weight: 74.4 }, { weight: 73.2 }], 'dwie różne wersje', 2, 'Dwie wersje tego wpisu (poprawiony na dwóch urządzeniach albo w dwóch kartach). Wybierz prawidłową.', 'Odrzucona wersja pozostaje zapisana'],
-      ['trzy różne', [{ weight: 74.4 }, { weight: 73.2 }, { weight: 78 }], 'trzy różne wersje', 3, 'Kilka wersji tego wpisu (poprawiony na kilku urządzeniach albo w kilku kartach). Wybierz prawidłową.', 'Odrzucone wersje pozostają zapisane'],
-      ['pięć różnych', [70, 71, 72, 73, 75].map((weight) => ({ weight })), '5 różnych wersji', 5, 'Kilka wersji tego wpisu (poprawiony na kilku urządzeniach albo w kilku kartach). Wybierz prawidłową.', 'Odrzucone wersje pozostają zapisane'],
+      ['ta sama zmiana z dwóch urządzeń i jedna inna', [{ weight: 74.4 }, { weight: 74.4 }, { weight: 73.2 }], 'dwie różne wersje', 2, 'Wpis poprawiony na dwóch urządzeniach albo w dwóch kartach.', 'Odrzucona wersja pozostaje zapisana'],
+      ['trzy różne', [{ weight: 74.4 }, { weight: 73.2 }, { weight: 78 }], 'trzy różne wersje', 3, 'Wpis poprawiony na kilku urządzeniach albo w kilku kartach.', 'Odrzucone wersje pozostają zapisane'],
+      ['pięć różnych', [70, 71, 72, 73, 75].map((weight) => ({ weight })), '5 różnych wersji', 5, 'Wpis poprawiony na kilku urządzeniach albo w kilku kartach.', 'Odrzucone wersje pozostają zapisane'],
     ])('%s: pasek, wpis i okno liczą tak samo', (_nazwa, zmiany, ile, wersji, przyWpisie, pod) => {
       const K = karta(), { nowe, rownolegle } = dziennik(K), n = nowe(LECZENIE);
       const k = zOknem(zbuduj({}, [...n, ...rownolegle(n, LECZENIE, 2, ...zmiany).flat()], { K }), K);
       expect(pasek(k)[0].zdanie).toContain(` ma ${ile}: `);
       expect(tekst(wiersze(k)[0].querySelector('.vdo-conflict-t'))).toBe(przyWpisie);
+      expect(tekst(wiersze(k)[0].querySelector('.vdo-spor'))).toBe(wersji > 2 ? 'kilka wersji' : 'dwie wersje');
       const { okno, wersje } = oknoWyboru(k);
       expect(tekst(okno.querySelector('.vdo-dialog-title'))).toBe(`Ten wpis ma ${ile}`);
       expect(wersje).toHaveLength(wersji);
@@ -3007,12 +3041,18 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
     leczenie.forEach((d, i) => (d.dateISO ? dopisz(d) : przyjmij(D.planMigracji({ niezmigrowane: [{ id: `dawny-${i}`, punkt: { id: `dawny-${i}`, ...d } }] }, PID))));
     K.okno.VildaVault = { listPatientNotesForPatient: async () => notatki, savePatientNoteOnce: async (n) => { przyjmij([D.odkoduj(n)]); return { saved: true }; } };
     K.okno.document.removeEventListener = () => {}; // atrapa go nie ma, a potrzebuje go zamknięcie okna
+    // Od PR C etapu 4 wpisy z gabinetu zmienia się tylko w Gabinecie, w otwartej wizycie; tu trwa fikcyjna, zapisana wizyta.
+    const wizyta = { version: 1, visitId: '11111111-1111-4111-8111-111111111111', clinicalDateISO: '2026-12-08' };
+    K.okno.addEventListener = () => {};
+    K.okno.VildaHomeEncounter = { state: () => ({ mode: 'edit', snapshotId: 'fikcyjny-zapis', visitId: wizyta.visitId }), applyObesityEntry: async () => true };
+    loadBrowserScript('vilda_otylosc_karta_ui.js', K.okno);
+    const wWizycie = { prezentacja: 'gabinet', captureVisitBinding: () => ({ visitContext: wizyta, isCurrent: () => true, ensureRecorded: async () => true }) };
     return { K, D, stan, dopisz, id,
       usun: (dateISO, type) => plan(D.planUsuniecia(stan(), PID, id(dateISO, type), teraz())),
       popraw: (dateISO, dane) => plan(D.planPoprawki(stan(), PID, id(dateISO), dane, teraz())),
-      rysuj: (user = {}) => zbuduj({}, notatki, { K }, { user }) };
+      rysuj: (user = {}) => zbuduj({}, notatki, { K }, { user, ...wWizycie }) };
   }
-  const poczekaj = async () => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); };
+  const poczekaj = async () => { for (let i = 0; i < 40; i += 1) await Promise.resolve(); };
   const wKarcie = (k, selektor) => k.r.tresc.querySelectorAll(selektor);
   /** Lista „Usunięte wpisy” po rozwinięciu: opis, przycisk i — gdy nieaktywny — powód pod nim. */
   function usuniete(k) {

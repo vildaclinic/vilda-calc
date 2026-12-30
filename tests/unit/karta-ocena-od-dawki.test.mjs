@@ -39,6 +39,7 @@ function srodowisko(nad = {}) {
   doc.createElement = (tag) => { const n = utworz(tag); if (/^(input|textarea)$/i.test(tag)) n.value = ''; return n; };
   const w = { document: doc, ...nad };
   loadBrowserScript('vilda_cykle_leczenia.js', w); // + obesity_response_criteria.js (zależność)
+  loadBrowserScript('vilda_ds_source.js', w); // populacja BMI-SDS z rekordu pacjenta Karty
   const bledy = [];
   const { Kl_leczenie, Ko_dawkaOd, Ob_okno } = new Function('i', 'jt', 'Ot', 'oe', `${KOD}\nreturn { Kl_leczenie, Ko_dawkaOd, Ob_okno };`)(
     w, () => null, (gdzie, blad) => bledy.push(`${gdzie}: ${blad && blad.message}`), () => {});

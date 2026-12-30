@@ -485,6 +485,90 @@ describe('P-WYLOGUJ-PYTANIE — zapis wizyty już trwa', () => {
   });
 });
 
+describe('P-WYLOGUJ-PYTANIE — „Usuń”, „Cofnij” i „Przywróć” wpisu leczenia otyłości', () => {
+  // Prawdziwe VildaOtyloscKartaUI.naCzasZapisu. Zapis wpisu trwa, dopóki test go nie rozstrzygnie.
+  function zapisWpisu(okno, patientId = 'fikcyjna') {
+    const sluchacze = new Set(), zapis = {};
+    Object.assign(okno, { addEventListener: (typ, fn) => { if (typ === 'beforeunload') sluchacze.add(fn); }, removeEventListener: (typ, fn) => { sluchacze.delete(fn); } });
+    loadBrowserScript('vilda_otylosc_karta_ui.js', okno);
+    zapis.zacznij = () => okno.VildaOtyloscKartaUI.naCzasZapisu({ patientId }, () => new Promise((ok, zle) => { Object.assign(zapis, { ok, zle }); })).catch(() => {});
+    zapis.wyjscie = () => { const event = { preventDefault: vi.fn() }; sluchacze.forEach(fn => fn(event)); return event.preventDefault.mock.calls.length; };
+    return zapis;
+  }
+  const wynik = h => [h.wynik.wyloguj.mock.calls.length, h.wynik.zostan.mock.calls.length, !!h.okno()];
+
+  it('szybki zapis: wylogowuje bez okna, a po nieudanym lekarz zostaje', async () => {
+    for (const udany of [true, false]) {
+      const h = srodowisko({ stan: 'saved' }), zapis = zapisWpisu(h.win);
+      zapis.zacznij(); await chwila(); h.kliknij();
+      expect(wynik(h)).toEqual([0, 0, false]);
+      if (udany) zapis.ok(); else zapis.zle(new Error('Fikcyjna odmowa'));
+      await chwila(200);
+      expect(wynik(h)).toEqual([udany ? 1 : 0, udany ? 0 : 1, false]);
+    }
+  });
+
+  it('długi zapis: okno czeka; po udanym znika i wylogowuje, po nieudanym znika i nie wylogowuje, a następne kliknięcie działa', async () => {
+    for (const udany of [true, false]) {
+      const h = srodowisko({ stan: 'saved' }), zapis = zapisWpisu(h.win);
+      zapis.zacznij(); await chwila(); h.kliknij(); await chwila(1000);
+      expect(h.tresc()).toContain('Nie można jeszcze potwierdzić zapisu');
+      expect(h.przyciski()).toEqual(['Wyloguj się mimo to', 'Wróć']);
+      if (udany) zapis.ok(); else zapis.zle(new Error('Fikcyjna odmowa'));
+      await chwila(5000);
+      expect(wynik(h)).toEqual([udany ? 1 : 0, udany ? 0 : 1, false]);
+      if (!udany) { h.kliknij(); expect(wynik(h)).toEqual([1, 1, false]); }
+    }
+  });
+
+  it('po „Wróć” wynik zapisu niczego nie zmienia, a kolejne „Wyloguj się” czeka na ten sam zapis', async () => {
+    const h = srodowisko({ stan: 'saved' }), zapis = zapisWpisu(h.win);
+    zapis.zacznij(); await chwila(); h.kliknij(); await chwila(1000);
+    h.nacisnij('Wróć');
+    h.kliknij(); await chwila(1000);
+    expect(wynik(h)).toEqual([0, 1, true]);
+    zapis.zle(new Error('Fikcyjna odmowa')); await chwila(1000);
+    expect(wynik(h)).toEqual([0, 2, false]);
+  });
+
+  it('zapis dla innego pacjenta i w innym panelu niż formularz też się liczy', async () => {
+    const h = srodowisko({ stan: 'saved', powloka: win => ({ win, visible: true, klirens: null, save: null, busy: false }) });
+    const panel = { document: { querySelector: () => null, querySelectorAll: () => [] }, VildaChrome: { editors: '' } }, zapis = zapisWpisu(panel, 'fikcyjny-inny');
+    const szukaj = h.doc.querySelectorAll;
+    h.doc.querySelectorAll = css => /appPanes/.test(css) ? [{ contentWindow: panel }] : szukaj(css);
+    zapis.zacznij(); await chwila(); h.kliknij(); await chwila(1000);
+    expect(wynik(h)).toEqual([0, 0, true]);
+    zapis.ok(); await chwila(300);
+    expect(wynik(h)).toEqual([1, 0, false]);
+  });
+
+  it('przy niezapisanych zmianach wizyty po zapisie wpisu okno pyta o nie', async () => {
+    const h = srodowisko(), zapis = zapisWpisu(h.win);
+    zapis.zacznij(); await chwila(); h.kliknij(); await chwila(1000);
+    expect(h.tresc()).toContain('Nie można jeszcze potwierdzić zapisu');
+    zapis.ok(); await chwila(300);
+    expect(h.tresc()).toContain('Zapisać zmiany przed wylogowaniem?');
+    expect(wynik(h)).toEqual([0, 0, true]);
+  });
+
+  it('„mimo to”: przeglądarka nie pyta drugi raz, a gdyby wylogowanie się nie udało, po 5 s znowu pyta', async () => {
+    for (const wRamce of [false, true]) {
+      const h = srodowisko({ stan: 'saved', powloka: wRamce ? win => ({ win, visible: true, klirens: null, save: null, busy: false }) : null });
+      const okno = wRamce ? { parent: h.win, document: { querySelector: () => null, querySelectorAll: () => [] }, VildaChrome: { editors: '' } } : h.win, zapis = zapisWpisu(okno);
+      const szukaj = h.doc.querySelectorAll;
+      h.doc.querySelectorAll = css => /appPanes/.test(css) ? (wRamce ? [{ contentWindow: okno }] : []) : szukaj(css);
+      zapis.zacznij(); await chwila(); h.kliknij(); await chwila(1000);
+      expect(zapis.wyjscie()).toBe(1);
+      h.nacisnij('Wyloguj się mimo to');
+      expect([wynik(h), zapis.wyjscie()]).toEqual([[1, 0, false], 0]);
+      vi.advanceTimersByTime(5100);
+      expect(zapis.wyjscie()).toBe(1);
+      zapis.zle(new Error('Fikcyjna odmowa')); await chwila();
+      expect([wynik(h), zapis.wyjscie()]).toEqual([[1, 0, false], 0]);
+    }
+  });
+});
+
 describe('P-WYLOGUJ-PYTANIE — blokada i pamięć', () => {
   it('sejf zablokowany w trakcie pytania zamyka okno bez wyboru; niczego nie zapisano w pamięci przeglądarki', () => {
     const h = srodowisko();

@@ -213,7 +213,7 @@
 
   function drawFooter(ctx) {
     if (!elementEnabled('footer')) return;
-    var lead = 'Siatkę centylową wygenerowano ze strony';
+    var lead = 'Siatkę centylową wygenerowano w aplikacji';
     var site = ' wagaiwzrost.pl';
     ctx.textBaseline = 'bottom';
     ctx.textAlign = 'left';

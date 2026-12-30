@@ -257,7 +257,7 @@ test.describe('P-SPOJNOSC-ZAPISOW — sprawdzenie spójności zapisów', () => {
     await expect(page.locator('#recordConsistencyCounter')).toHaveText('0 z 3');
     // Automatyczna blokada (np. bezczynność) w środku sprawdzania.
     await page.evaluate(() => { window.__spojnoscZablokuj(); window.__spojnoscZwolnij(); });
-    await expect(page.getByText('Kto się loguje?')).toBeVisible();
+    await expect(page.getByText('Wybierz profil')).toBeVisible();
     await expect(wynik(page).locator('article')).toHaveCount(0);
     expect(await page.evaluate(() => window.localStorage.getItem('recordConsistencyLastCheck'))).toBeNull();
   });

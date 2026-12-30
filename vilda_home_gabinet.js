@@ -304,6 +304,12 @@
     growth.hidden = !!historyView || !w.VildaHomeEncounter.growthReviewPending?.(target);
     growth.disabled = busy || !!status.visitConflict;
     growth.textContent = draft ? 'Sprawdź pomiary' : 'Edytuj i sprawdź pomiary';
+    const missingKey = readOnly && !selecting && owns(target) && w.VildaGrowthMode?.pro() && !planBlocked() ?
+      JSON.stringify([target, status.snapshotId, status.revision, sequence]) : '';
+    if (missingKey !== missingGrowth.key) findMissingGrowth(missingKey, target);
+    const missing = header.querySelector('[data-missing-growth]');
+    missing.hidden = !missingGrowth.found || !!historyView;
+    missing.disabled = busy;
     const reason = draft && w.VildaHomeEncounter.manualSaveReason?.(target);
     // P-ZAKONCZ-AKTYWNY (owner's decision B, 2026-12-13): during a save of this open visit (the Karta GH after a point,
     // „Zapisz zmiany”) „Zakończ wizytę” stays active; the click waits for that save and ends the visit. Other work keeps it off.
@@ -473,7 +479,7 @@
       header.querySelector('h1').textContent = '';
       header.querySelector('.gb-identity-meta').textContent = '';
       header.querySelector('.gb-visit-context').hidden = true;
-      displayedVisit = null; measurementAge = null; pendingPatientAction = null;
+      displayedVisit = null; measurementAge = null; pendingPatientAction = null; forgetMissingGrowth();
       setVisitMenu(false);
       showMessage('');
     }
@@ -717,6 +723,14 @@
     return {patientId, current, get patientLabel() { return patientName(); }};
   }
   function requestPatientClose(button) {
+    // P-OTYLOSC-KONTYNUACJA: an entry deleted or restored in the Karta is still being written. Close after it, unless it failed:
+    // then the Karta says why.
+    const entry = target && w.VildaOtyloscKartaUI?.zapisBezOkna?.(target);
+    if (entry) {
+      const onScreen = capturePatientScreen(target);
+      entry.then(written => { if (written && onScreen() && button.isConnected) requestPatientClose(button); });
+      return true;
+    }
     if (w.VildaHomePatientNative?.hasOpenInlineEditor()) {
       showMessage('Zakończ edycję otwartego formularza, aby zamknąć kartę pacjenta.');
       return false;
@@ -890,7 +904,18 @@
   // z …” in a read-only visit). The header keeps its behaviour: edit opens Analysis, start keeps the overview.
   // Only the compatibility reader sees the previous format. This dialog
   // receives clinical values and candidate indexes for one pinned revision.
+  function describeMeasurement(row) {
+    if (!row) return 'Niepełny pomiar. Sprawdź dane źródłowe.';
+    const age = Math.floor(row.ageMonths / 12), m = row.ageMonths % 12;
+    return [row.dateISO ? row.dateISO.split('-').reverse().join('.') : 'Bez daty',
+      (age ? age + (age === 1 ? ' rok ' : age < 5 ? ' lata ' : ' lat ') : '') + m + ' mies.',
+      Number.isFinite(row.height) && row.height.toLocaleString('pl-PL') + ' cm',
+      Number.isFinite(row.weight) && row.weight.toLocaleString('pl-PL') + ' kg',
+      Number.isFinite(row.boneAgeYears) && 'Wiek kostny (lata) ' + row.boneAgeYears.toLocaleString('pl-PL')
+    ].filter(Boolean).join(' · ');
+  }
   async function reviewGrowth(id) {
+    const describe = describeMeasurement;
     const encounter = w.VildaHomeEncounter;
     if (!owns(id) || !encounter.growthReviewPending(id) || d.getElementById('gbGrowthReview')) return;
     if (encounter.state(id).mode === 'browse' && !await editDisplayed(id)) return;
@@ -928,16 +953,6 @@
     d.body.appendChild(dialog);
     dialog.showModal();
     events.forEach(name => d.addEventListener(name,check));
-    const describe = row => {
-      if (!row) return 'Niepełny pomiar. Sprawdź dane źródłowe.';
-      const age = Math.floor(row.ageMonths / 12), m = row.ageMonths % 12;
-      return [row.dateISO ? row.dateISO.split('-').reverse().join('.') : 'Bez daty',
-        (age ? age + (age === 1 ? ' rok ' : age < 5 ? ' lata ' : ' lat ') : '') + m + ' mies.',
-        Number.isFinite(row.height) && row.height.toLocaleString('pl-PL') + ' cm',
-        Number.isFinite(row.weight) && row.weight.toLocaleString('pl-PL') + ' kg',
-        Number.isFinite(row.boneAgeYears) && 'Wiek kostny (lata) ' + row.boneAgeYears.toLocaleString('pl-PL')
-      ].filter(Boolean).join(' · ');
-    };
     try {
       const review = await encounter.prepareGrowthReview(id,visible);
       if (!visible()) return close();
@@ -1007,6 +1022,133 @@
       if (!visible()) return close();
       status.textContent = error?.message || 'Nie udało się wczytać pomiarów. Sprawdź aktualność zapisu wizyty.';
     }
+  }
+  // P-PRO-HISTORY „Odzyskanie pomiarów z wcześniejszej wizyty” (EDM pkt 47). Reading a chart only finds the difference.
+  // The clinician reads the source visit, selects the measurements and confirms them. An open visit is never changed.
+  // The list belongs to one opening of the chart (`sequence`). The next opening reads it again: an earlier visit can
+  // change without a new revision of the displayed one. It never outlives a lock or another account.
+  let missingGrowth = {key: '', found: null};
+  function forgetMissingGrowth() { missingGrowth = {key: '', found: null}; }
+  function findMissingGrowth(key, id) {
+    const reading = missingGrowth = {key, found: null};
+    if (!key) return;
+    const isCurrent = () => missingGrowth === reading && owns(id);
+    // A failed reading changes nothing. The button stays hidden until the chart is opened again.
+    reading.ready = Promise.resolve().then(() => w.VildaVault.getMissingGrowthHistory?.(id, {isCurrent})).catch(() => null).then(found => {
+      if (!isCurrent()) return;
+      reading.found = found || null;
+      schedule();
+    });
+  }
+  async function recoverGrowth(id) {
+    const list = missingGrowth, {key} = list;
+    // After a refused save the list is being read again. A click waits for it instead of doing nothing.
+    if (!list.found) await list.ready;
+    const {found} = list;
+    if (!found || missingGrowth !== list || !owns(id) || !access() || d.getElementById('gbGrowthReview')) return;
+    const dialog = d.createElement('dialog');
+    dialog.id = 'gbGrowthReview';
+    dialog.setAttribute('aria-labelledby', 'gbGrowthHeading');
+    const make = (tag, text, parent = dialog) => {
+      const el = d.createElement(tag);
+      if (text) el.textContent = text;
+      parent.appendChild(el);
+      return el;
+    };
+    const day = iso => iso ? iso.split('-').reverse().join('.') : 'bez daty';
+    make('h2', 'Pomiary z wcześniejszej wizyty').id = 'gbGrowthHeading';
+    const describe = row => describeMeasurement(row).replace(/ (cm|kg|mies\.)/g, '\u00a0$1');
+    make('p', 'Tych pomiarów nie ma w najnowszej wizycie (' + day(found.visitDateISO) + '). Mógł je pominąć błąd programu przy zapisie wizyty osoby dorosłej. ' +
+      'Mogły też zostać celowo usunięte albo poprawione. Program tego nie rozróżnia.');
+    make('p', 'Zaznacz pomiary, które mają wrócić do historii pacjenta. Wcześniejsza wizyta się nie zmieni.');
+    const content = make('div'), status = make('p');
+    status.setAttribute('role', 'status');
+    const actions = make('div');
+    actions.className = 'gb-growth-actions';
+    const cancel = make('button', 'Zdecyduję później', actions), commit = make('button', '', actions);
+    const picked = new Set(), items = found.sources.flatMap(source => source.items), shown = items.length;
+    const marked = items.some(item => item.confirmed);
+    const total = () => {
+      commit.textContent = picked.size ? 'Dodaj zaznaczone (' + picked.size + ')' : 'Nie dodawaj żadnego pomiaru';
+      status.textContent = !picked.size ? 'Ta lista nie pojawi się ponownie. Pomiary zostaną we wcześniejszej wizycie.' :
+        picked.size < shown ? 'Pozostałe pomiary z tej listy nie pojawią się ponownie. Zostaną we wcześniejszej wizycie.' : '';
+    };
+    found.sources.forEach((source, position) => {
+      const group = make('fieldset', '', content);
+      make('legend', 'Wizyta z ' + day(source.clinicalDateISO), group);
+      source.items.forEach((item, index) => {
+        if (!item.available) {
+          const other = item.existing[0] || item.copies[0];
+          make('p', describe(item.row), group);
+          // A treatment point has no edit action in „Historia”.
+          make('p', item.existing.length ? 'W najnowszej wizycie jest już pomiar z tego wieku: ' + describe(other) +
+            '. Drugi nie zostanie dodany.' + (other.therapy ? '' : ' W razie potrzeby popraw go w zakładce „Historia”.') :
+            'W „Szacowanym spożyciu energii” ten pomiar jest zapisany inaczej: ' + describe(other) +
+            '. Mógł zostać celowo poprawiony, dlatego program go nie doda.', group);
+          return;
+        }
+        const label = make('label', '', group), box = make('input', '', label), choice = {source: position, index};
+        box.type = 'checkbox';
+        box.checked = item.confirmed;
+        if (box.checked) picked.add(choice);
+        make('span', describe(item.row), label);
+        if (item.copies.length) make('p', 'W „Szacowanym spożyciu energii” ten pomiar jest zapisany inaczej: ' + describe(item.copies[0]) + '. Mógł zostać celowo poprawiony.', group);
+        else if (marked && !item.confirmed) make('p', 'Sprawdź przed dodaniem. Ten pomiar mógł zostać celowo usunięty albo poprawiony.', group);
+        box.onchange = () => { if (box.checked) picked.add(choice); else picked.delete(choice); total(); };
+      });
+    });
+    total();
+    let writing = false, rejected = false;
+    const inScreen = capturePatientScreen(id);
+    const visible = () => dialog.open && missingGrowth.key === key && inScreen() && owns(id) && !selecting && !historyView &&
+      w.VildaHomeEncounter.state(id).mode === 'browse' && !w.VildaHomeEncounter.state(id).busy;
+    const close = () => { if (dialog.open) dialog.close(); dialog.remove(); };
+    const check = () => { if (!visible() || !access()) close(); };
+    const events = ['vilda:session-changed', 'vilda:user-state-cleared', 'vildaProAccessChanged', 'vilda:auth-hidden'];
+    cancel.onclick = close;
+    dialog.oncancel = event => { if (writing) event.preventDefault(); };
+    dialog.onclose = () => {
+      events.forEach(name => d.removeEventListener(name, check));
+      dialog.remove();
+      // After a refused save the button opens a list read again, not the same one.
+      if (rejected && missingGrowth.key === key) findMissingGrowth(key, id);
+    };
+    d.body.appendChild(dialog);
+    dialog.showModal();
+    events.forEach(name => d.addEventListener(name, check));
+    commit.onclick = async () => {
+      if (writing) return;
+      writing = true;
+      commit.disabled = cancel.disabled = true;
+      content.inert = true;
+      status.textContent = 'Zapisywanie decyzji…';
+      const count = picked.size;
+      try {
+        // The chart is read again after this save. That needs the form just opened to finish loading first.
+        const loading = () => w.VildaSaveStatusIndicator?.getCurrentDecision?.()?.ready === false;
+        for (let wait = 0; wait < 100 && visible() && loading(); wait += 1) await new Promise(done => { w.setTimeout(done, 100); });
+        await w.VildaVault.recoverGrowthHistory(id, found.ref, [...picked], {isCurrent: visible});
+        close();
+        forgetMissingGrowth();
+        if (!owns(id)) return;
+        d.dispatchEvent(new w.CustomEvent('vilda:measurement-changed', {detail: {patientId: id, action: 'recover'}}));
+        // The displayed visit has a new revision. Open the chart again, exactly like a pick from the directory.
+        const opened = await openPatient(id, {intent: 'browse', section: 'timeline'});
+        // The button that opened the window is gone. The keyboard goes on from the chart, as after a change of its tab.
+        if (opened && d.activeElement === d.body) header.querySelector('[role="tab"][aria-selected="true"]')?.focus({preventScroll: true});
+        if (owns(id)) w.VildaDymek?.pokaz(count ? 'Dodano pomiary: ' + count + '. Są w zakładce „Historia”.' :
+          'Zapisano decyzję. Nie dodano żadnego pomiaru.', {ton: 'ok'});
+        schedule();
+      } catch (error) {
+        if (!dialog.isConnected) return;
+        status.textContent = error?.message || 'Nie dodano pomiarów. Otwórz kartę pacjenta ponownie.';
+        rejected = true;
+        writing = false;
+        content.inert = false;
+        cancel.disabled = false;
+        commit.disabled = false;
+      }
+    };
   }
   async function editDisplayed(id, after) {
     const expected = displayedVisit;
@@ -1645,6 +1787,7 @@
       '<div class="gb-visit-context" hidden><span class="gb-visit-source"><span data-state-label></span> <time></time></span>' +
       '<button type="button" data-visit-conflict hidden>Konflikt korekt · Porównaj</button>' +
       '<button type="button" data-review-growth hidden>Sprawdź pomiary</button>' +
+      '<button type="button" data-missing-growth hidden>Pomiary z wcześniejszej wizyty</button>' +
       '<span class="gb-readonly-badge" hidden><span>Tylko odczyt</span></span></div></div></div>' +
       '<div class="gb-patient-nav"><div class="gb-patient-tabs" role="tablist" aria-label="Karta pacjenta"></div></div></div></div>' +
       '<div id="gbRapidHeader" hidden><h1 id="gbRapidTitle">Analiza</h1></div>' +
@@ -1711,7 +1854,8 @@
     };
     header.querySelector('[data-edit-visit]').onclick = () => { editDisplayed(target); };
     header.querySelector('[data-review-growth]').onclick = () => reviewGrowth(target);
-    w.VildaVault?.onLock?.(() => d.getElementById('gbGrowthReview')?.close());
+    header.querySelector('[data-missing-growth]').onclick = () => recoverGrowth(target);
+    w.VildaVault?.onLock?.(() => { forgetMissingGrowth(); d.getElementById('gbGrowthReview')?.close(); });
     const visitActions = header.querySelector('.gb-visit-actions'), toggle = visitActions.querySelector('[data-visit-actions]');
     toggle.onclick = () => {
       const open = toggle.getAttribute('aria-expanded') !== 'true';

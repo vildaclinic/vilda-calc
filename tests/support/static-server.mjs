@@ -44,9 +44,10 @@ function createE2eServiceWorker(source, wersja) {
   const visitPack = source.match(/const VISIT_UI_PRECACHE_PACK = Object\.freeze\((\{[\s\S]*?\})\);/);
   if (!visitPack) throw new Error('Test service worker requires the visit UI precache configuration.');
   const expectedVisitPaths = new Set([
-    '/inter-font.css', '/vilda_ui_intents.js', '/vilda_przerwana_praca.js', '/vilda_clear_recovery.js',
+    '/inter-font.css', '/vilda_ui_intents.js', '/vilda_przerwana_praca.js', '/vilda_clear_recovery.js', '/vilda_wejscie.js', '/vilda_wejscie.css',
+    '/inline_o_aplikacji_00.css', '/o-aplikacji.js',
     '/vilda_patient_record_crypto.js', '/vilda_patient_record_history.js', '/vilda_sync_epoch.js', '/vilda_epoch_sync.js', '/vilda_spreadsheet_export.js',
-    '/vilda_docpro_visit_guard.js', '/vilda_skok_docpro.js', '/vilda_otylosc_leki_dane.js',
+    '/vilda_docpro_visit_guard.js', '/vilda_skok_docpro.js', '/vilda_otylosc_leki_dane.js', '/vilda_otylosc_karta_ui.js', '/vilda_otylosc_wpisy.js',
     '/vilda_visit_context.js', '/vilda_visit_history_ui.js', '/vilda_visit_history_ui.css',
     '/vilda_home_workspace.js', '/vilda_home_workspace.css',
     '/vilda_home_perinatal.js', '/vilda_sga_birth_results.css', '/vilda_patient_sga_ui.css',

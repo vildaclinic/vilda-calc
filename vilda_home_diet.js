@@ -623,7 +623,7 @@
       byId('vhomeDietImpactHeading').focus({ preventScroll: true }); byId('vhomeDietImpact').scrollIntoView({ block: 'start' });
     }, 'vhome-diet-impact-jump'); jump.id = 'vhomeDietImpactJump'; jump.setAttribute('aria-controls', 'vhomeDietImpact');
     movement.append(title, choices, jump); assumptions.appendChild(movement);
-    var none = note('Vilda dobiera zalecenia do danych wizyty.'); none.id = 'vhomeDietNoSettings'; assumptions.append(none, planActions);
+    var none = note('Aplikacja dobiera zalecenia do danych wizyty.'); none.id = 'vhomeDietNoSettings'; assumptions.append(none, planActions);
     var status = note(''); status.id = 'vhomeDietDraftStatus'; status.setAttribute('role', 'status'); assumptions.appendChild(status);
     var followup = section('Cel i kontrola', 'vhome-diet-followup vhome-diet-native-road', grid);
     followup.id = 'vhomeDietPlanSummary'; followup.hidden = true;

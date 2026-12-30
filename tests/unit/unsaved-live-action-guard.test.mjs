@@ -92,6 +92,14 @@ describe('Trusted Clear reads current inputs before the header debounce', () => 
     for (const writer of Object.values(h.writes)) expect(writer).not.toHaveBeenCalled();
   });
 
+  // P-OTYLOSC-DO-KARTY, etap 4, PR C: wpis dodany w tej wizycie jest już w dzienniku, więc odrzucenie zmian go nie cofa.
+  it.each([[() => true, 1], [() => false, 0], [undefined, 0]])('wpis leczenia otyłości dodany po ostatnim zapisie wizyty (%s): zdanie w oknie %i raz', (dodanyPoZapisie, ile) => {
+    const h = environment({ live: 'dirty' });
+    if (dodanyPoZapisie) h.win.VildaOtyloscKartaUI = { dodanyPoZapisie };
+    h.clickClear();
+    expect(h.dialog().textContent.split('Dodany wpis leczenia otyłości zostanie.')).toHaveLength(ile + 1);
+  });
+
   it('reuses the captured decision in the modal instead of falling back to cached hidden', () => {
     const h = environment();
     h.indicator.getCurrentDecision.mockImplementationOnce(() => ({ ready: true, state: 'new_patient', scope: h.control.scope }))

@@ -368,6 +368,34 @@ Przypadki `wejście → oczekiwany wynik`:
 
 Testy nie stanowią walidacji klinicznej.
 
+### KLIRENS / P-KLIRENS-NOWSZE-DANE, P-KLIRENS-INNA-OSOBA — otwarty wcześniej „Klirens” bierze nowsze dane osoby ze wspólnego szkicu (2026-12-29)
+
+**Objaw** (zmierzone na `audyt` 3fc2813ee, dane fikcyjne; Free, gość, PRO w nowej i poprawianej wizycie). W powłoce „Klirens” z wybranym wzorem lub wpisanym wynikiem po powrocie pokazywał i liczył dawną masę, wzrost, wiek i płeć. Przy wyjściu zapisywał je z powrotem na Start. W PRO cofnięty pomiar mógł wejść do zapisanej wizyty.
+
+**Reguła.**
+1. Każda strona zapisuje wspólny szkic przy przejściu dalej, ukryciu i odświeżeniu, więc po powrocie jest on nowszy od kopii w „Klirensie”. Przy powrocie do „Klirensu” imię i nazwisko, wiek, płeć, masa i wzrost pochodzą z niego, a badania, jednostki i wzór ze szkicu „Klirensu”. Wynik liczy się ponownie. Pole wyczyszczone na innej stronie jest puste także w „Klirensie”. Wyjątkiem jest wiek: wspólny szkic od dawna zapisuje pusty wiek jako 0, tak samo pokazuje go DocPro.
+2. Wartość liczbowo równa zachowuje zapis z „Klirensu” („90,0”, puste miesiące). Zmiana wieku usuwa wpisane dni życia.
+3. Wczytanie zapisu z Karty, pliku lub historii dalej używa danych tego zapisu.
+4. Zmiana imienia i nazwiska, płci lub wieku przy wpisanych wynikach wywołuje jedno pytanie. „OK” czyści wyniki poprzedniej osoby, także z kopii we wspólnym szkicu, więc nie wracają po odświeżeniu strony. „OK” czyści też potwierdzenia dotyczące poprzedniej osoby: podejrzenie AKI, stabilność markerów, metodę i standaryzację oznaczenia, znaną PChN, dni życia i termin porodu, a także odpowiedzi o próbce („Różne próbki moczu”, problem zbiórki, źródło czasu zbiórki). Zostają jednostki, sposób wpisu i wzór. „Anuluj” zostawia wyniki i potwierdzenia. Zmiana masy lub wzrostu nie wywołuje pytania. Wiek pusty lub 0 też nie; następny wpisany wiek jest porównywany z wiekiem osoby, której są wyniki. Przy wybranej Karcie sama zmiana wieku nie pyta (poprawka albo data wizyty), chyba że Kartę właśnie założył pierwszy zapis na Starcie. Pytanie działa też po odświeżeniu strony i u gościa. Zmianę wybranego pacjenta dalej obsługuje blokada zapisu pomiaru.
+5. W PRO nową osobę zapisuje się w Gabinecie („Szybka ścieżka”, „Dodaj pacjenta”). O niezapisane obliczenie bez karty pyta tam, jak dotąd, istniejące okno aplikacji, więc wyniki poprzedniej osoby nie wchodzą do nowej kartoteki.
+
+6. Na koncie Free to samo pytanie pada przy pierwszym zapisie na Starcie, gdy nie ma wybranej Karty, w „Klirensie” są wpisane badania, a imię i nazwisko, płeć lub wiek różnią się od osoby, dla której je wpisano. „OK” usuwa badania i potwierdzenia (jak w punkcie 4) przed zapisem, więc nie trafiają do wizyty. „Anuluj” zapisuje je z wizytą, ale bez dawnego tekstu wyniku, bo policzono go dla poprzednich danych. Odpowiedź obowiązuje też w „Klirensie” i przy następnym zapisie. Na zapisanej Karcie zapis pod innym nazwiskiem jest, jak dotąd, odrzucany.
+7. „Wyczyść dane Klirensu” i „Nowy pomiar” usuwają też kopię badań we wspólnym szkicu, więc nie wracają po odświeżeniu strony.
+
+**Granice.** Gdy przy badaniach nie było nazwiska, a płeć i wiek nowej osoby są takie same, aplikacja nie odróżni jej od dopisania nazwiska i nie zapyta. Nagłe przerwanie karty (awaria przeglądarki) przy otwartym „Klirensie” cofa masę do ostatniego wspólnego zapisu, tak samo jak przed zmianą. Pytanie przy zapisie na Starcie i skutek „Anuluj”: akceptacja właściciela 29.12.2026.
+
+**Decyzja właściciela.** 2026-12-29: przyjęta naprawa oraz pytanie o wyczyszczenie wyników i jego tekst.
+
+**Wpływ kliniczny.** Zmiana integralności danych wejściowych. Wzory, współczynniki, progi, jednostki i normy bez zmian. Zapisane wizyty nie są poprawiane.
+
+Przypadki `wejście → oczekiwany wynik`:
+- 35 lat, M, 180 cm, 95 kg, Scr 1 mg/dl; Start 90 kg i 178 cm → „Klirens” 90 kg i 178 cm, Scr 1; Start dalej 90 kg i 178 cm;
+- potem „Klirens” 92 kg → Start 92 kg;
+- ta sama osoba, Start zmieniony na 60 lat, K, 160 cm, 70 kg → pytanie; „OK”: Scr puste; „Anuluj”: Scr 1, eGFR 64 ml/min/1,73 m²;
+- PRO, 13 lat, M, 158 cm, 46 kg, Scr 0,6; korekta 147 cm, 37 kg → CKiD U25 100 (zamiast 107), a zapisana wizyta ma 147 cm, 37 kg.
+
+**Testy.** `klirens-nowsze-dane-startu.spec.mjs`, `klirens-nowsze-dane-startu-mobile.spec.mjs` (390 px), `klirens-pierwszy-zapis-innej-osoby.spec.mjs`, `klirens-nowsze-dane-osoby.test.mjs`, `klirens-inna-osoba-ukryte-pola.test.mjs`, `klirens-pierwszy-zapis-innej-osoby.test.mjs`, `main-session-klirens-authority.test.mjs`. Testy nie stanowią walidacji klinicznej.
+
 ### KLIRENS / P-KLIRENS-WCZYTANIE — wczytanie rekordu z wynikiem klirensu przełącza całego pacjenta; ostatni wynik jest podglądem (2026-12-01, decyzja właściciela)
 
 **Zakres.** Strona Klirensu (`kalkulator-klirens.html`, samodzielna i w ramce). Rekord, który ma sekcję
@@ -2893,6 +2921,26 @@ przeliczane.
 
 Test: `tests/e2e/lab-data-badania.spec.mjs` (prawdziwa strona, silniki i sejf).
 
+### P-BADANIA-OKNO — „Szczegóły wyniku” zostają otwarte (`vilda_lab_history_tab.js` 2.8.0, 2026-12-29)
+
+**Klasyfikacja: bez wpływu na obliczenia** (wyłącznie prezentacja; normy, oceny
+i format zapisu bez zmian). Zlecenie właściciela z 2026-12-29.
+
+Zmiana dowolnego wpisu pacjenta (zapis, synchronizacja) odświeża zakładkę
+„Badania”. Dotąd zamykała przy tym okno szczegółów. Teraz okno zostaje przy tym
+samym wpisie i pokazuje dane po odświeżeniu; bez zmiany danych jego treść jest
+nietknięta. Okno zamyka się, gdy wpis usunięto, odczyt się nie udał, sejf jest
+zablokowany albo widok ukryto lub zamknięto.
+
+| Sytuacja przy otwartym oknie | Wynik |
+| --- | --- |
+| zapisano inny wpis tego pacjenta | okno bez zmian |
+| ten wynik zmieniono z 2,1 na 3,4 | to samo okno pokazuje 3,4 |
+| ten wpis usunięto | okno zamknięte |
+| sejf zablokowano | okno zamknięte |
+
+Testy: `lab-history-tab.test.mjs`, e2e `lab-okno-szczegolow.spec.mjs`.
+
 ### LAB-PAMIEC — dane, które nie przechodzą do następnego wyniku (`przelicznik-jednostek.html`, `lab_pin_result.js`, `vilda_shell.js`, 2026-12-28)
 
 **Klasyfikacja: możliwy wpływ kliniczny** (dobór zakresu i jednostek
@@ -2907,7 +2955,9 @@ Zlecenie właściciela z 2026-12-28.
 2. **Nazwa badania** na ekranie i badanie, którego jednostki, zakres i klucz
    idą do karty, są zawsze tym samym. Po wyjściu z pola wybieramy badanie
    tylko dla pełnej nazwy lub skrótu; fragment nazwy niczego nie wybiera, nawet
-   gdy pasuje do jednego badania. Zmiana badania czyści wartość. Bez wybranego
+   gdy pasuje do jednego badania. Zmiana badania czyści wartość. Enter działa
+   tak samo (od 2026-12-29); wybiera też pozycję zaznaczoną strzałkami, a przy
+   samym fragmencie zostawia otwartą listę. Bez wybranego
    badania wyniku nie da się przypiąć.
 3. **Data badania** w oknie przypięcia jest wymagana. Pusta nie zapisuje się
    już jako dzisiejsza.
@@ -2915,7 +2965,7 @@ Zlecenie właściciela z 2026-12-28.
 | Wejście | Oczekiwany wynik |
 |---|---|
 | wybrane AMH, wpisane „inhibina b”, od razu wartość 60 pg/mL | zapis: Inhibina B, `inhibin_b`, pg/mL |
-| wybrane AMH, wpisane „11-deoksykortykosteron” | badanie niewybrane (nie 11-deoksykortyzol) |
+| wybrane AMH, wpisane „11-deoksykortykosteron”, także z Enterem | badanie niewybrane (nie 11-deoksykortyzol) |
 | wiek poprawiony na 2 lata, koniec wizyty, ponowne otwarcie | wiek z danych pacjenta |
 | pusta data badania | „Podaj datę badania.”, brak zapisu |
 
@@ -16201,7 +16251,7 @@ w `tools/wiek-kostny-zapis-vault.fragment.txt`. Blok natywny bez zmian.
 
 **Poza zakresem.** Bez zmian zostają:
 - punkt GH zmieniony na innym urządzeniu (dawka, wiek kostny, nowy punkt):
-  zapis ze starszej kopii cofa bez pytania. O wzrost i masę poprzedniej
+  od 29.12.2026 w PRO pyta o niego okno (P-GH-PUNKT-DWA-URZADZENIA). O wzrost i masę poprzedniej
   wizyty okno w PRO pyta od 2026-12-23 (P-BRAMA-WIEK-DZIEN), ale nie wtedy, gdy
   jej pomiar jest punktem leczenia GH (P-WIEK-KOSTNY-ODCZYT, „Poza zakresem”);
 - wiek kostny usunięty gdzie indziej w nowej wizycie, a nie w tej, z której
@@ -16240,6 +16290,177 @@ W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
+### P-GH-PUNKT-DWA-URZADZENIA — dawka i punkt leczenia GH zmienione na innym urządzeniu (29.12.2026)
+
+**Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj poprawkę dawki”. Następna
+wizyta jest już otwarta na jednym urządzeniu, a na drugim lekarz zmienia dawkę
+w punkcie leczenia GH albo dodaje punkt. Brama zapisu porównywała tylko pomiary.
+Zapis otwartej wizyty zastępował więc całą listę punktów starszą: nowa dawka
+cofała się, a dodany punkt znikał, bez słowa.
+
+**Zasada.** Zapis nowej wizyty porównuje punkty leczenia GH po identyfikatorze
+i pyta istniejącym oknem „Ktoś inny zmienił ten rekord po wczytaniu danych”:
+„punkt leczenia GH zmieniony gdzie indziej” (dawka w bazie i w formularzu)
+albo „dodany gdzie indziej”. „Przyjmij dane z bazy” bierze punkt z bazy; otwarty
+formularz dostaje go od razu. „Zapisz to, co w formularzu” zostawia listę
+z formularza. Poprzednia wizyta zachowuje wtedy swoją dawkę.
+
+**Punkt zmieniony w obu miejscach.** Dawka, masa, wzrost, preparat i program idą
+zawsze razem, bo dawka na kilogram należy do tej masy i tego preparatu: zostaje jedna
+wersja, wybrana. Wiek kostny i wynik IGF-1 to osobne wyniki. Gdy tutaj zmieniono
+tylko taki wynik, a gdzie indziej tylko dawkę, „Przyjmij dane z bazy” zostawia obie
+zmiany, a okno podaje cały wynik. Dwa osobne punkty z tego samego miesiąca wieku
+wpisane w obu miejscach to dwie wersje jednego: zostaje wybrana. Tak samo, gdy punkt
+przesunięto na miesiąc zajęty na drugim urządzeniu: okno pokazuje oba punkty i mówi,
+że drugi zniknie albo wróci do wersji z bazy. Miesiąc, do którego wraca, jest sprawdzany
+tak samo. Dawka przeliczona na nowo z tej samej liczby miligramów nie jest zmianą dawki,
+także w dawnym punkcie, który ma zapisaną tylko dawkę na kilogram.
+
+**Pomiar i kopie.** Pomiar poprzedniej wizyty bywa w otwartym formularzu widoczny tylko
+jako punkt GH (P-GH-NOWY-POMIAR). Gdy przyjęty punkt ma inny wiek, wzrost albo masę,
+pomiar tamtej wizyty dostaje w historii własny wiersz, taki jak przy otwarciu wizyty po
+tej zmianie. Nie znika więc z tempa wzrastania, a jego badanie wieku kostnego zostaje
+przy nim. Jeśli ten pomiar usunięto na drugim urządzeniu, okno to mówi i po przyjęciu
+pomiar nie wraca; bez odpowiedzi ten punkt zostaje jak w formularzu. Kopia punktu w „Szacowanym spożyciu
+energii” idzie za przyjętym punktem, a punkt zostaje przy swoim pomiarze także po
+scaleniu kart pacjenta na drugim urządzeniu.
+
+**Kiedy okno nie pyta:**
+- punkt zmieniono tylko w tym formularzu albo zmiana z drugiego urządzenia jest już i tutaj;
+- różni się tylko zapis liczby, puste pole albo powiązanie z pomiarem;
+- punkt usunięto w tym formularzu: to decyzja lekarza, także gdy gdzie indziej
+  zmieniono jego dawkę.
+
+Gdy strona nie może zapytać (zapis bez formularza), zapis jest odmówiony, tak jak
+przy pomiarach. Gdy okno nie da odpowiedzi, wchodzi zmiana z bazy, ale punkt
+zmieniony także tutaj zostaje z formularza.
+
+**Granice:**
+- punkt usunięty na innym urządzeniu nadal wraca bez pytania. Sam brak punktu nie
+  dowodzi usunięcia, a punkty nie mają śladu, jaki mają pomiary (P-SLAD-USUNIECIA);
+- gdy ostatnią wizytę zapisało urządzenie, które nie znało nowej dawki, okno pokazuje
+  ją jako dawkę z formularza, a dawną jako dawkę z bazy;
+- przyjęty punkt może nie pasować do kursu zmienionego tutaj (na przykład
+  Kontynuacja po dodanym Zakończeniu). Okno tego nie sprawdza; lista punktów
+  pokazuje kurs jak dotąd;
+- dawny punkt bez identyfikatora nie jest porównywany;
+- punkty leczenia otyłości i bisfosfonianów mają ten sam błąd i zostają bez zmian;
+- wersja Free bez zmian.
+
+| Dane fikcyjne: punkt „Włączenie”, 1,0 mg/d; następna wizyta otwarta wcześniej | Dotąd | Teraz |
+|---|---|---|
+| dawka zmieniona gdzie indziej na 1,4 mg/d | wraca 1,0 mg/d bez pytania | okno pyta; po „Przyjmij dane z bazy” 1,4 mg/d |
+| dodana gdzie indziej Kontynuacja 1,6 mg/d | znika bez pytania | okno pyta; po „Przyjmij dane z bazy” jest |
+| 1,4 mg/d gdzie indziej, 1,2 mg/d tutaj | zostaje 1,2 mg/d bez pytania | okno pokazuje obie dawki |
+
+**Wpływ kliniczny.** Dawka w nowej wizycie i w Karcie jest tą, którą wybrał lekarz.
+Wzory, dawki i progi bez zmian. Kod: `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`,
+treść okna w `vilda_auth_ui.js`, formularz w `vilda_data_import_export.js`.
+Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`, `tests/e2e/gh-punkt-dwa-okna.spec.mjs`.
+**Status: zasada i treść okna zaakceptowane przez właściciela 29.12.2026 („Akceptuję”).**
+
+### P-SLAD-USUNIECIA — pomiar usunięty na innym urządzeniu nie wraca bez pytania (29.12.2026)
+
+**Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj szkic PR”. Następna
+wizyta jest już otwarta na jednym urządzeniu, a na drugim lekarz usuwa błędny
+pomiar. Formularz nadal go ma, więc zapis wizyty przywracał go bez słowa,
+a tempo wzrastania liczyło się z pomiaru, który lekarz skasował.
+
+**Zasada.** Usunięcie pomiaru zostawia w rekordzie pacjenta ślad: który to
+pomiar i że go usunięto. Zapis formularza, który ten pomiar nadal ma, pyta
+istniejącym oknem „Ktoś inny zmienił ten rekord po wczytaniu danych”:
+„usunięty gdzie indziej”, z wartościami pomiaru i skutkiem obu przycisków.
+„Przyjmij dane z bazy” usuwa pomiar także z zapisywanej wizyty, z jego kopią
+w „Szacowanym spożyciu energii” i z „ostatnim znanym” wiekiem kostnym, jeśli
+pochodził z niego. „Zapisz to, co w formularzu” zostawia pomiar.
+**Sam brak pomiaru w bazie nigdy nie znaczy, że go usunięto**: urządzenie,
+które zapisało wizytę, mogło go jeszcze nie znać. Bez śladu nie ma pytania
+i nic nie znika.
+
+**Co jest w śladzie** (`removedMeasurements` w treści zapisu): identyfikator
+pomiaru, jeśli go ma, miesiąc wieku, wzrost, masa, dzień i licznik. Liczba
+nieparzysta znaczy „usunięty”, parzysta „wrócił do rekordu”: ślad pomiaru, który
+wrócił, nie działa. Ślad przechodzi do następnych wizyt i na inne urządzenia.
+Zamiast godziny jest licznik, żeby to samo usunięcie na dwóch urządzeniach było
+jedną poprawką i nie dawało „Konfliktu korekt wizyty”; czas zmiany jest
+w historii wersji. Rekord trzyma do 100 śladów.
+
+**Kiedy okno nie pyta:**
+- pomiar jest nadal w rekordzie: w tabeli, w wizycie albo jako punkt leczenia
+  GH, w który go zamieniono;
+- w formularzu wpisano go dopiero po otwarciu;
+- zapisu nie potwierdza lekarz: usunięcie nigdy nie wchodzi bez odpowiedzi.
+
+**Nowy pomiar w miejscu usuniętego.** Gdy po usunięciu wpisano gdzie indziej
+podobny pomiar (aplikacja nadaje mu identyfikator), a formularz ma poprawkę
+usuniętego, okno wymienia nowy jako dopisany, a dawny jako usunięty. Wartości obu
+nie trafiają do jednego pomiaru. Gdy w obu miejscach wpisano to samo, zostaje
+jeden pomiar bez pytania. Pomiar, który lekarz mimo usunięcia zostawił z poprawką,
+jest znów w rekordzie: ślad przestaje działać.
+
+**Granice:**
+- pomiary usunięte przed tą zmianą nie mają śladu. Nie ma go też, gdy usuwa
+  starsza wersja aplikacji, a jej zapis może usunąć ślady już zapisane. Wtedy
+  pomiar wraca bez pytania, jak dotąd;
+- wybór wersji bez pomiaru w „Konflikcie korekt wizyty” i skasowanie samych
+  wymiarów wizyty (bez „Usuń pomiar”) nie zostawiają śladu;
+- dawny pomiar bez identyfikatora usunięty w jednym zapisie z dopisaniem innego
+  z tego samego miesiąca albo z tym samym wzrostem lub masą nie zostawia śladu,
+  bo mógł zostać poprawiony. Gdy poprawiono naraz wiek, wzrost i masę, okno mówi
+  o pomiarze dopisanym i usuniętym;
+- przy dwóch dawnych pomiarach z jednego miesiąca bez identyfikatorów okno może
+  mówić o poprawce zamiast o usunięciu albo nie zapytać;
+- dawny pomiar bez identyfikatora najpierw poprawiony, a potem usunięty na innym
+  urządzeniu wraca bez pytania, bo ślad ma wartości po poprawce;
+- gdy ten sam pomiar usunięto osobno na urządzeniu z nową i ze starszą wersją
+  aplikacji, zapisy różnią się śladem i „Konflikt korekt wizyty” prosi o wybór.
+  Pomiary są w obu takie same;
+- usunięcie jednego z dwóch takich samych pomiarów (ten sam miesiąc, wzrost
+  i masa) nie zostawia śladu, bo pomiar nadal jest w rekordzie. Duplikat może wrócić;
+- dawny pomiar bez identyfikatora usunięto w obu miejscach, a tutaj wpisano nowy
+  z tego samego miesiąca z równym wzrostem lub masą, z tym samym dniem albo gdy
+  dawny nie miał dnia: nowy wygląda jak poprawiony dawny. Okno pokazuje wartości
+  obu, a prawidłową odpowiedzią jest „Zapisz to, co w formularzu”;
+- gdy w usuniętym gdzie indziej dawnym pomiarze bez identyfikatora poprawiono
+  tutaj naraz dzień i wiek, wzrost lub masę, wygląda on jak nowy: okno nie pyta,
+  a pomiar zostaje;
+- gdy dawny pomiar bez identyfikatora poprawiono tutaj i w tym samym zapisie
+  dopisano obok podobny nowy, okno o usunięcie nie pyta, a oba zostają;
+- gdy ślad już działa, a w rekordzie została poprawiona wersja tego pomiaru
+  z nadanym identyfikatorem (wybór w „Konflikcie korekt wizyty”), okno nazywa
+  ją dopisaną, a dawną usuniętą;
+- gdy ślad zginął po drodze (zapis z urządzenia, które go jeszcze nie znało),
+  licznik zaczyna od nowa i późniejsze usunięcie może nie dać pytania;
+- okno dotyczy pomiarów z historii. Pomiar samej zapisywanej wizyty usunięty
+  gdzie indziej wraca z ponownym zapisem, jeśli zapis nie porównuje wersji wizyty;
+- po „Scal pacjentów” ślady ma tylko karta, która zostaje, a ponowiony zapis
+  z formularza dawnej karty nie pyta o usunięcia;
+- pomiar, który jest też punktem leczenia GH, nadal liczy się do tempa
+  z punktu, tak jak po „Usuń pomiar” w Karcie pacjenta. Punkt usuwa się osobno;
+- wersja Free bez zmian i bez śladu.
+
+| Dane fikcyjne: dawny pomiar 12 l. 6 mies., 155 cm, 43 kg; następna wizyta otwarta wcześniej | Dotąd | Teraz |
+|---|---|---|
+| usunięty na drugim urządzeniu | wraca bez pytania | okno pyta; po „Przyjmij dane z bazy” go nie ma |
+| w bazie nowsza wizyta z urządzenia, które go nie znało | zostaje | zostaje, bez pytania |
+| usunięty, a potem wpisany ponownie | zostaje | zostaje, bez pytania |
+
+**Poprawka (29.12.2026).** Ślad dopisuje sejf przy zapisie, a formularz go nie zwraca.
+Znacznik zapisu i „Zakończ wizytę” brały to za niezapisaną zmianę: wizyta, w której
+usunięto pomiar albo przyjęto usunięcie, zapisywała się drugi raz jako ta sama wizyta
+albo zostawała otwarta. Oba porównania pomijają teraz sam ślad. Usunięty lub zmieniony
+pomiar nadal jest zmianą. Dane i obliczenia bez zmian.
+Test: `tests/e2e/slad-usuniecia-zapisana-wizyta.spec.mjs`.
+
+**Wpływ kliniczny.** Tempo wzrastania i siatka nowej wizyty nie używają
+pomiaru, który lekarz usunął i którego usunięcie potwierdził. Wzory i progi bez
+zmian. Kod: `tools/slad-usuniecia-vault.fragment.txt`, treść okna
+w `vilda_auth_ui.js`, formularz w `vilda_data_import_export.js`.
+Testy: `tests/unit/slad-usuniecia-*.test.mjs`,
+`tests/e2e/slad-usuniecia-dwa-okna.spec.mjs`.
+**Akceptacja właściciela:** 29.12.2026, „Akceptuję zasadę i okno”, w odpowiedzi
+na pytanie o zasadę, ograniczenia i treść okna z ich listą.
+
 ### P-GH-KOREKTA-WIZYTY — poprawka poprzedniej wizyty z innego urządzenia, gdy jej pomiar jest punktem GH (28.12.2026)
 
 **Skąd.** Polecenie właściciela z 28.12.2026: „Przygotuj poprawkę GH”. Następna
@@ -16269,8 +16490,8 @@ poprawionym pomiarem, a usunięty w tamtej wizycie znika.
 - ostatni zapis w bazie to inna wizyta niż ta, z której otwarto formularz.
 
 **Granice:**
-- punkt GH zostaje bez zmian, także z dawką. Wzrost w punkcie poprawia się
-  przy punkcie;
+- poprawka samej wizyty nie zmienia punktu GH ani dawki. Wzrost w punkcie poprawia
+  się przy punkcie; o punkt poprawiony gdzie indziej pyta P-GH-PUNKT-DWA-URZADZENIA;
 - dawny punkt bez identyfikatora pomiaru zostaje drugim pomiarem obok wiersza,
   jak na jednym urządzeniu. Do poprawienia punktu tempo może się nie policzyć;
 - „Zapisz to, co w formularzu” zostawia w nowej wizycie wartość z punktu GH.
@@ -17677,7 +17898,9 @@ więc wartość mogła przepaść. Tę granicę zostawiono wcześniej w P-KREATO
 pierwszą zmianą użytkownika (dotknięcie, klawisz, zapowiedź wpisu). Jeżeli użytkownik
 coś zmienił, bazą jest ten odczyt. Jeżeli niczego nie zmienił, baza powstaje jak dotąd,
 po zakończeniu odtwarzania. Samo kliknięcie, zdarzenia aplikacji i wpis w wyszukiwarce
-pacjentów nie są zmianą. Gdy formularza nie dało się jeszcze odczytać, wpis ma stan
+pacjentów nie są zmianą. Nie jest nią też wybór w oknach Karty „Sprawdź wcześniejsze pomiary”
+i „Pomiary z wcześniejszej wizyty”: te okna same zapisują decyzję, a formularza nie zmieniają.
+Gdy formularza nie dało się jeszcze odczytać, wpis ma stan
 „Niezapisane zmiany”. Każde kolejne wczytanie zaczyna od nowa.
 
 **Zakres i regresje.** Bez zmiany wzorów, norm, danych pacjenta i zapisu do sejfu.
@@ -18263,6 +18486,41 @@ Stąd kumulacja: pierwszy błąd tworzył warunki dla wszystkich następnych. Da
 *Strażnicy:* `tests/unit/tozsamosc-pacjenta-przy-zapisie.test.mjs` (14: niesienie id, odczyt z `sessionStorage`, odporność normalizacji na wielkość liter i ogonki, bramka nazwiska, brak wczytanego rekordu, puste nazwy, brak sejfu, sejf bez `normalizePatientName`, `sessionStorage` rzucający wyjątkiem, brak okna, okablowanie zapisu). `tests/e2e/tozsamosc-pacjenta-duplikaty.spec.mjs` (3: odtworzenie zgłoszonego przebiegu, powtarzane zapisy, bramka przy zmianie nazwiska). `tests/e2e/data-urodzenia-wiek.spec.mjs` (+1: czyszczenie daty, tygodni i blokady wieku). **Zmierzone czerwone:** 14/14 jednostkowych oraz test czyszczenia pól.
 
 *Uwaga o teście e2e:* prawdziwa ścieżka „Wczytaj tego pacjenta" siedzi w domknięciu `vilda_auth_ui.js` i nie da się jej wywołać z testu, więc wczytanie odtwarzamy przez `applyLoadedData` + zdarzenie `vilda:patient-loaded` — czyli te same funkcje produkcyjne, których używa aplikacja. Przy takim wywołaniu pola liczbowe formularza są zerowane asynchronicznie (zachowanie sprzed tej zmiany, sprawdzone na wersji z HEAD), dlatego test czeka na to zerowanie, zanim cokolwiek wpisze.
+
+### P-KLIRENS-DATA-BADANIA — wejście do Klirensu usuwało datę badania z niezapisanego wpisu (2026-12-29)
+
+**Skąd.** Błąd znaleziony przy kontroli P-SZKIC-F5-POKWITANIE. Właściciel polecił naprawę 2026-12-29.
+
+**Objaw.** Konto PRO, wpis z datą urodzenia (nowy pacjent z DocPro albo nowa wizyta z kartoteki). Pierwszy zapis szkicu
+w Klirensie usuwał `user.measuredAtISO`, a przy ocenie pokwitania także `observedAtISO` tej oceny.
+
+**Przyczyna.** Dzień pomiaru ustala `VildaDobAge.readMeasuredAtISO` z pola daty urodzenia. Klirens tego pola nie ma.
+
+**Reguła** (`dataZeSzkicuWizyty`, `vilda_dob_age.js`). W Klirensie zostaje data z niezapisanego wpisu tej samej wizyty
+i tej samej karty, gdy wpis ma datę urodzenia, a wiek w formularzu się nie zmienił:
+- masa i wzrost bez zmian — zostaje zapisana data;
+- masa albo wzrost poprawione — zostaje tylko data dzisiejsza, starsza data nie przechodzi na nowy pomiar.
+
+W pozostałych przypadkach data jest nieznana, jak dotąd. Data z przyszłości nie jest przyjmowana.
+
+**Klasyfikacja i wpływ kliniczny.** Integralność danych wpisu. Wzory, progi, jednostki, wynik klirensu i format zapisu bez
+zmian. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne, dzień 17.06.2026).
+
+| Wpis | Klirens | Przed zmianą | Po zmianie |
+| --- | --- | --- | --- |
+| ur. 10.08.2013, 168 cm, 76 kg, G3 | masa 77 kg | pomiar i G3 bez daty | pomiar i G3 z 17.06.2026 |
+| nowa wizyta z kartoteki, 168 cm, 76 kg | masa 77 kg | pomiar bez daty | pomiar z 17.06.2026 |
+| wpis z 17.06, Klirens 18.06 | masa 77 kg | bez daty | bez daty |
+
+**Strażnicy.** `tests/unit/klirens-data-badania.test.mjs`, `tests/e2e/klirens-data-badania.spec.mjs` (oba testy E2E padają na
+kodzie sprzed zmiany).
+
+**Granice** (tak samo było przed zmianą).
+- Korekta dawnej wizyty: po zmianie masy lub wzrostu w Klirensie szkic nadal traci starą datę. Zapis ze Startu ma ją poprawną.
+- Masa lub wzrost zmienione w Klirensie następnego dnia: bez daty zostaje także ocena pokwitania z poprzedniego dnia.
+- Nowy, niezapisany pacjent ze Startu oraz odświeżenie strony przy takim wpisie: Klirens nie przejmuje wizyty — starszy, osobny błąd.
 
 ### P-ODTWORZ-WIEK — „Odtwórz zapis" liczył wiek i centyle na dziś zamiast na dzień pomiaru (SW 1.1.198, 2026-10-08, zgłoszenie właściciela)
 
@@ -20032,7 +20290,7 @@ Zmiana to jedna linia wyboru wieku, ale płynie w karcie wszędzie: centyle wzro
 **Kontrola końcowa (SW 1.0.845, PR #209) — cztery znaleziska z przeglądu całości.**
 - **K1.** Scalenie dokładało pomiar do rekordu, ale nie do formularza, więc kolejny „Zapisz" w tej samej wizycie pytał o to samo. Sejf oddaje teraz listę przyjętych wierszy, aplikacja je pamięta — pytanie pada raz. Pamięć jest związana z pacjentem, więc wczytanie innego rekordu unieważnia ją samo z siebie.
 - **K2.** Brama czytała głowę rekordu osobno, a zaraz po niej robiło to stare zabezpieczenie: dwa odszyfrowania całej historii na każdy zapis zamiast jednego.
-- **K3.** Brama porównywała wiersze kluczem `ageMonths|height`, więc poprawka **samej masy** zrobiona na innym urządzeniu była dla niej niewidoczna i zapis cicho ją cofał (masa wracała z 99 na 22). Wiersz ma teraz tożsamość (`ageMonths`) i treść (`height`, `weight`); własna zmiana lekarza dalej wygrywa bez pytania. Od 22.12.2026 do treści należy też wiek kostny, porównywany osobno od wymiarów (P-WIEK-KOSTNY-ZAPIS), a od 23.12.2026 wiek i dzień pomiaru (P-BRAMA-WIEK-DZIEN).
+- **K3.** Brama porównywała wiersze kluczem `ageMonths|height`, więc poprawka **samej masy** zrobiona na innym urządzeniu była dla niej niewidoczna i zapis cicho ją cofał (masa wracała z 99 na 22). Wiersz ma teraz tożsamość (`ageMonths`) i treść (`height`, `weight`); własna zmiana lekarza dalej wygrywa bez pytania. Od 22.12.2026 do treści należy też wiek kostny, porównywany osobno od wymiarów (P-WIEK-KOSTNY-ZAPIS), a od 23.12.2026 wiek i dzień pomiaru (P-BRAMA-WIEK-DZIEN). Od 24.12.2026 brama w PRO pyta także wtedy, gdy ten sam pomiar poprawiono i w formularzu, i w rekordzie (P-BRAMA-DWA-OKNA).
 - **K4.** „Zapisz to, co w formularzu" było po cichu cofane przez starą unię u pacjentów z terapią GH — zapisywało się `[50,60,80]` zamiast `[50,60]`. Decyzja lekarza wyłącza teraz tę unię dla tego zapisu.
 - *Strażnik:* `tests/unit/karta-pacjenta-zapis-z-kalkulatora.test.mjs` (7 czerwonych przed poprawką przy 16 zielonych, w tym dwie kontrole negatywne dla K3 i K4) oraz `tests/e2e/karta-pacjenta-zapis-z-kalkulatora.spec.mjs`.
 
@@ -20129,7 +20387,8 @@ porównanie. Bez zmian zostają:
 - poprawki zapisanych wizyt;
 - kolejne zapisy tej samej wizyty;
 - „Zapisz dane” poza Gabinetem;
-- algorytm `Bb6` (zmieniony 2026-12-23, P-BRAMA-WIEK-DZIEN niżej);
+- algorytm `Bb6` (zmieniony 2026-12-23 i 2026-12-24: P-BRAMA-WIEK-DZIEN niżej,
+  a w PRO także P-BRAMA-DWA-OKNA niżej);
 - tożsamość wiersza po miesiącu wieku;
 - K1;
 - reguła `aa()`: historia wzrastania trzyma jeden pomiar na miesiąc wieku, nowszy zastępuje starszy. Właściciel
@@ -20176,7 +20435,7 @@ nie pytało nigdy. Wiek i dzień wpływają na centyle i tempo wzrastania.
 - 2026-12-22: pytać o zmieniony wiek i o zmieniony dzień, a w oknie pokazywać dzień pomiaru.
 - 2026-12-23: pytać także o wzrost i masę pomiaru z ostatniej wizyty.
 - 2026-12-23: różne wartości tego samego pomiaru poprawione w dwóch oknach (w jednym wzrost, w drugim masa) to osobna,
-  późniejsza poprawka. Ta zmiana ich nie obejmuje.
+  późniejsza poprawka. Ta zmiana ich nie obejmuje (poprawka z 2026-12-24: P-BRAMA-DWA-OKNA niżej).
 - 2026-12-23: wstęp okna brzmi „… gdzie indziej — w innym oknie, na innym urządzeniu albo przez synchronizację”.
 
 **Reguła.** Porównywane są trzy wersje pomiaru: w rekordzie (R), wczytana do formularza (W) i z formularza (F).
@@ -20188,7 +20447,8 @@ nie pytało nigdy. Wiek i dzień wpływają na centyle i tempo wzrastania.
 | dzień pomiaru, także usunięty | R ≠ F, a F = W |
 
 - Wiek i dzień sprawdza się osobno. Własna zmiana masy w formularzu nie ukrywa więc zmiany dnia zapisanej gdzie indziej.
-- Własna zmiana wieku lub dnia w formularzu wygrywa bez pytania, także wiek policzony na nowo z daty urodzenia. Nie ma
+- Własna zmiana wieku lub dnia w formularzu wygrywa bez pytania, także wiek policzony na nowo z daty urodzenia. W PRO
+  jest tak tylko wtedy, gdy tej samej wartości nie zmieniono też gdzie indziej (P-BRAMA-DWA-OKNA niżej). Nie ma
   pytania, gdy w obu oknach wpisano to samo, ani o różnicę mniejszą niż pełny miesiąc.
 - Dzień dopisany do pomiaru, który go nie miał, niczego nie zastępuje. Gdy poza nim nic się nie różni od wersji
   wczytanej, a wiek jest ten sam, dzień (i identyfikator nadany przy dopisaniu) trafia do zapisu bez pytania, także
@@ -20227,18 +20487,20 @@ z niesprzecznym dniem. Rekord ma też mieć pod nowym kluczem tylko ten jeden wi
 drugi pomiar). Przed P-BRAMA-WIEK-DZIEN każda poprawka dawnego pomiaru była opisana jako dopisana.
 
 **Nic nie ginie po cichu.** Wiersz rozpoznany jako poprawiony nie jest już zgłaszany jako dopisany. Wersja, która
-zostanie po przyjęciu, musi więc zawierać każdą wartość zmienioną w rekordzie: wzrost, masę, wiek, dzień, wiek kostny
-i komentarz. Gdy którejś w niej brakuje, bo tutaj zmieniono to samo na co innego, okno pyta jak przed tą zmianą:
-nazywa wiersz dopisanym, a po przyjęciu zostają oba. Wyjątek: gdy najnowszym zapisem jest wcześniejsza wizyta zapisana
-przed otwarciem formularza, reguła obejmuje tylko wzrost i masę. Taka wizyta może mieć po prostu starszą kopię pomiaru.
-Pomiar bez własnego identyfikatora w formularzu, który ma go w rekordzie, jest chroniony w całości także wtedy.
+zostanie po przyjęciu, musi więc zawierać każdą wartość zmienioną w rekordzie: wzrost, masę, wiek, dzień, wiek kostny i
+komentarz. Gdy którejś w niej brakuje, bo tutaj zmieniono to samo na co innego, okno pyta jak przed tą zmianą: nazywa
+wiersz dopisanym, a po przyjęciu zostają oba. W PRO od 2026-12-24 dotyczy to już tylko wieku kostnego, komentarza,
+wcześniejszej wizyty i pomiaru, którego nie da się na pewno rozpoznać (P-BRAMA-DWA-OKNA niżej). Wyjątek: gdy najnowszym
+zapisem jest wcześniejsza wizyta zapisana przed otwarciem formularza, reguła obejmuje tylko wzrost i masę. Taka wizyta
+może mieć po prostu starszą kopię pomiaru. Pomiar bez własnego identyfikatora w formularzu, który ma go w rekordzie,
+jest chroniony w całości także wtedy.
 
 Przykłady (przyjęta poprawka z drugiego okna):
 
 | Wczytane | Drugie okno | Tutaj | Po przyjęciu |
 |---|---|---|---|
 | 150 mies., 155 cm, 43 kg | wiek 145 mies. | masa 44 kg | 145 mies., 155 cm, 44 kg |
-| 150 mies., 155 cm, 43 kg, bez własnego identyfikatora albo z innym w rekordzie | wiek 145 mies. | wiek 163 mies. | oba |
+| 150 mies., 155 cm, 43 kg, bez własnego identyfikatora albo z innym w rekordzie | wiek 145 mies. | wiek 163 mies. | PRO: 145 mies., 155 cm, 43 kg; Free: oba |
 | 144 mies. 153 cm i 150 mies. 155 cm (Free) | oba na 145 mies. | bez zmian | cztery: dwa wczytane i dwa z 145 mies. |
 | 167 cm i 164 cm z jednego miesiąca | wiek drugiego | drugi usunięty | oba: 167 cm bez zmian i 164 cm z nowym wiekiem |
 | 150 mies., 155 cm, 43 kg (Free) | wiek 145 mies. | usunięty, w jego miejsce 161 cm, 52 kg | oba |
@@ -20332,16 +20594,17 @@ w Karcie.
   wpisu nie jest zmianą zapisaną gdzie indziej, więc nie daje pytania.
 - Osoba dorosła w PRO: formularz nie pokazuje tabeli wzrastania, ale od SW 1.1.892 nowa wizyta zachowuje wcześniejsze
   pomiary z formularza. Poprawka jednego z nich w drugim oknie daje więc pytanie, jak u dziecka.
-- Gdy drugie okno poprawiło masę, a pierwsze wzrost tego samego pomiaru, okno nie pyta (osobna poprawka, decyzja wyżej).
+- Free: gdy drugie okno poprawiło masę, a pierwsze wzrost tego samego pomiaru, okno nie pyta. W PRO pyta
+  (P-BRAMA-DWA-OKNA niżej).
 - Wzrost i masa wierszy historii są porównywane jak dotąd, także z wcześniejszą wizytą zapisaną później.
-- Gdy okno pyta tylko o wiek kostny, a w drugim oknie zmieniono też wzrost, tutaj zaś masę (albo odwrotnie), okno
-  pokazuje i przyjmuje sam wiek kostny, jak dotąd. Wymiary obejmie osobna poprawka (decyzja wyżej).
+- Free: gdy okno pyta tylko o wiek kostny, a w drugim oknie zmieniono też wzrost, tutaj zaś masę (albo odwrotnie), okno
+  pokazuje i przyjmuje sam wiek kostny.
 - Wcześniejsza wizyta zapisana po otwarciu formularza może mieć starszą kopię poprawionego pomiaru. Okno wtedy pyta,
   a prawidłową odpowiedzią jest „Zapisz to, co w formularzu”.
-- Dawny pomiar bez identyfikatora, w którym zmieniono naraz wymiary i wiek lub dzień (albo wymiary w obu oknach), jest
-  nadal opisany jako dopisany, a po przyjęciu zostają dwa pomiary. Dotyczy to też pomiaru z dniem, ale bez
-  identyfikatora, gdy w formularzu poprawiono jego wzrost lub masę, a w drugim oknie wiek lub dzień. Identyfikator
-  nadany przy odczycie zgodnej kopii znaczy tyle, co jego brak, gdy rekord ma inny. Wyjątek: pomiar bez dnia, któremu
+- Dawny pomiar bez identyfikatora, w którym zmieniono naraz wymiary i wiek lub dzień, jest nadal opisany jako dopisany,
+  a po przyjęciu zostają dwa pomiary. We Free dotyczy to także wymiarów zmienionych w obu oknach. W PRO poprawki w obu
+  oknach opisuje P-BRAMA-DWA-OKNA niżej. Identyfikator nadany przy odczycie zgodnej kopii znaczy tyle, co jego brak,
+  gdy rekord ma inny. Wyjątek: pomiar bez dnia, któremu
   w drugim oknie dopisano dzień, a wieku nie zmieniono. Gdy wzrost lub masa się tam zgadza, zostaje jeden pomiar ze
   wszystkimi zmianami. Gdy zmieniono tam i wzrost, i masę, a tutaj nic, zostaje cały wiersz z rekordu.
 - Pomiar bez identyfikatora zastąpiony innym, z tego samego miesiąca i o tym samym wzroście albo masie, wygląda tak samo
@@ -20349,8 +20612,6 @@ w Karcie.
   zastąpiono takim innym, przechodzi więc na ten nowy bez pytania. Przed tą zmianą nie przechodził. Tak samo pomiar
   zastąpiony innym w drugim oknie: po przyjęciu nowy może dostać wiek kostny wczytanego. Okno o to pyta i pokazuje ten
   wiek kostny. To samo podobieństwo obejmuje wiek poprawiony w drugim oknie.
-- Dawny pomiar bez identyfikatora w PRO, w którym w obu oknach wpisano to samo: okno może nazwać go dopisanym,
-  a po przyjęciu zostają dwa równe pomiary, jak dotąd.
 - Pomiar bez własnego identyfikatora, nieruszony tutaj, któremu w drugim oknie zmieniono naraz wzrost i masę, dostaje
   cały wiersz z rekordu. Gdy najnowszy zapis nie ma wieku kostnego, bo to na przykład wcześniejsza wizyta poprawiona
   później, po przyjęciu wiek kostny znika. Okno pokazuje wtedy „bez wieku kostnego”, a „Zapisz to, co w formularzu” go
@@ -20364,8 +20625,7 @@ w Karcie.
 - Gdy w drugim oknie usunięto i wzrost, i masę ostatniej wizyty, ta wizyta nie ma już pomiaru, więc okno go nie
   porównuje. Zapis nowej wizyty zostawia w historii pomiar z formularza, jak przed tą zmianą. Usunięcie tylko jednej
   z tych wartości daje pytanie.
-- Pomiar usunięty w drugim oknie wraca bez pytania z zapisem otwartego formularza, jak dotąd. Ta reguła dotyczy wartości
-  pomiaru, a nie jego usunięcia.
+- Pomiar usunięty w drugim oknie ma osobną regułę (P-SLAD-USUNIECIA): w PRO zapis o niego pyta, w Free wraca jak dotąd.
 - Wiek lub dzień poprawiony we wcześniejszej wizycie na drugim urządzeniu przed otwarciem formularza,
   ale zsynchronizowany dopiero po nim, liczy się jak zmiana sprzed otwarcia i nie daje pytania. Tak samo działa zegar
   drugiego urządzenia spóźniony względem tego.
@@ -20383,6 +20643,188 @@ Strażnicy: `tests/unit/brama-wiek-dzien.test.mjs` (prawdziwy sejf, PRO i Free, 
 `tests/unit/unsaved-live-action-guard.test.mjs` i `tests/unit/save-status-current-decision.test.mjs` (okno niezapisanych
 zmian) i `tests/e2e/brama-p14-wiek-dzien.spec.mjs` (dwa okna, DocPro, „Jednostki lab.”, Karta w powłoce, zmiana
 pacjenta). Warstwa sejfu: `docs/ZRODLA_ARTEFAKTOW.md`.
+
+**Aktualizacja 2026-12-24 — PRO: ten sam pomiar poprawiony w dwóch oknach (P-BRAMA-DWA-OKNA).**
+
+Lekarz poprawia w formularzu masę dawnego pomiaru na 45 kg, a w drugim oknie zapisano już 44 kg. Zapis z formularza
+zastępował 44 kg bez pytania. Tak samo było ze wzrostem, wiekiem, dniem i pomiarem z ostatniej wizyty, także gdy każde
+okno poprawiło inną wartość tego samego pomiaru. Dawny pomiar bez identyfikatora był wtedy opisany jako dopisany,
+a po przyjęciu danych z bazy zostawały dwa pomiary z jednego dnia.
+
+**Decyzja (właściciel, 2026-12-24).** Okno pyta, którą wartość zostawić, i pokazuje wynik po każdym przycisku.
+„Przyjmij dane z bazy” bierze tylko wartość zmienioną w drugim oknie, a pozostałe poprawki lekarza zostają. Wiek kostny
+poprawiony inaczej w obu oknach to osobna, następna zmiana.
+
+**Tylko PRO (decyzja właściciela, 2026-12-28).** „Na koncie free nie będzie żadnej synchronizacji ani żadnej ochrony
+niczego.” Konto Free działa więc jak przed tą regułą: te same pytania bramy P14 i ten sam zapis (P-BRAMA-WIEK-DZIEN
+wyżej). Poprawka tego samego pomiaru zapisana w drugim oknie może tam zniknąć bez pytania, a zostaje wartość
+z formularza. Szyfrowanie i dawne odmowy zapisu na Free się nie zmieniają. Wszystko niżej dotyczy PRO.
+
+**Reguła.** R, W i F jak wyżej. Wzrost, masę, wiek i dzień sprawdza się osobno. Wartość jest zagrożona, gdy zmieniono ją
+gdzie indziej po otwarciu formularza (R ≠ W), a formularz ma inną (R ≠ F). Nie ma znaczenia, czy formularz też ją
+zmienił. Okno pyta, gdy zagrożona jest co najmniej jedna wartość.
+
+- „Przyjmij dane z bazy” bierze z rekordu zagrożone wartości. „Zapisz to, co w formularzu” zostawia formularz. „Anuluj
+  zapis” nie zmienia niczego, a następny zapis pyta o to samo.
+- Dzień wyznacza wiek. Gdy dzień poprawiono w obu miejscach, z dniem z bazy przychodzi jego wiek. Wiek policzony
+  w formularzu na nowo z daty urodzenia zostaje, gdy gdzie indziej zmieniono tylko dzień.
+- Komentarz, wiek kostny i kopia w „Szacowanym spożyciu energii” idą za pomiarem jak w P-BRAMA-WIEK-DZIEN.
+- „Edytuj” w Karcie wymaga dnia. Poprawka masy pomiaru bez dnia zmienia więc gdzie indziej masę i dopisuje dzień.
+  „Przyjmij dane z bazy” bierze jedno i drugie, a „Zapisz to, co w formularzu” zostawia pomiar bez dnia.
+
+**Czy to na pewno jeden pomiar.** Wartości z dwóch okien są łączone tylko w pomiarze, który P-BRAMA-WIEK-DZIEN uznaje za
+ten sam. Poprawka w formularzu też może zmienić klucz wiersza, na przykład nadać dawnemu pomiarowi identyfikator.
+Wczytany pomiar, którego formularz nie ma już pod dawnym kluczem, jest rozpoznany tylko wtedy, gdy dokładnie jeden nowy
+wiersz formularza może być jego poprawioną wersją.
+
+W razie wątpliwości nic nie jest łączone: okno nazywa pomiar z bazy dopisanym, a po przyjęciu zostają oba. Dotyczy to
+między innymi pomiaru bez identyfikatora i bez dnia, któremu w obu oknach zmieniono wymiary i wpisano dwa różne dni,
+oraz pomiaru bez identyfikatora, któremu w jednym z okien zmieniono naraz wzrost i masę, a w drugim choć jedną z tych
+wartości: mógł to być inny pomiar z tego samego miesiąca. Dotyczy to też dwóch pomiarów z jednego miesiąca życia bez
+identyfikatora (bez dnia albo z tym samym dniem), gdy jeden dopisano w formularzu (albo zmieniono mu tam wiek na ten miesiąc), a drugi
+dopisano gdzie indziej. Formularz nie znał pomiaru z bazy, więc to nie są dwie wersje jednego. Przykład: tutaj 10 lat,
+126,6 cm i 23,3 kg, gdzie indziej 10 lat, 127,7 cm i 24,4 kg. Dotąd drugi ginął bez pytania (na Free ginie nadal).
+Identyfikator nadany przy odczycie znaczy tu tyle, co jego brak i nie zostaje wspólny dla dwóch pomiarów.
+
+Identyfikator wizyty (`m-visit-…`) należy do jej własnego pomiaru i żadna poprawka nie nadaje go dawnemu wierszowi. Gdy
+w formularzu poprawiono dawny pomiar bez identyfikatora, a w bazie jest pomiar wizyty z tego samego miesiąca o innym
+wzroście lub masie, okno nazywa ten z bazy dopisanym, a po przyjęciu zostają oba. Wyjątek: dawny pomiar ma dzień tej
+wizyty. To może być jej własny pomiar zapisany kiedyś bez identyfikatora, więc zostaje jeden, jak przy zwykłej poprawce.
+
+**Bez odpowiedzi lekarza.** Gdy okno nie mogło się pokazać albo zgłosiło błąd, wzrost, masa, wiek i dzień zmienione
+w formularzu zostają. Z rekordu przychodzą tylko te wartości, których formularz nie zmienił, i pomiary dopisane. Dotyczy
+to pomiaru ze wspólnym identyfikatorem. Dawny pomiar bez niego mógł być w bazie zastąpiony innym z tego samego miesiąca,
+więc bez odpowiedzi zostają oba, a wartości nie są łączone. Przykład: wczytane 127 cm i 24 kg, tutaj 127,3 cm, w bazie
+127 cm i 25,7 kg. Zostają 127,3 cm z 24 kg oraz 127 cm z 25,7 kg.
+
+**Kiedy nie ma pytania.**
+
+- W obu oknach wpisano to samo, także w dawnym pomiarze bez identyfikatora. Pomiar zostaje raz.
+- Różnica jest tylko w zapisie albo zaokrągleniu: 43 i 43,0 to ta sama masa, tak jak każda różnica mniejsza niż 0,005
+  cm lub kg. Wieku nie różni mniej niż pełny miesiąc.
+- Wiek policzono na nowo z daty urodzenia, a gdzie indziej nikt go nie zmienił.
+- Zmieniono punkt GH albo tylko kopię w „Szacowanym spożyciu energii”: tych wartości okno nie porównuje.
+- Do pomiaru bez dnia dopisano gdzie indziej dzień, formularz dnia nie ma, a wieku tu nie zmieniono. Dzień trafia do
+  zapisu, jak dotąd. Gdy wiek tu zmieniono, okno pyta, bo dopisany dzień może mu przeczyć. Przykład: tutaj 12 lat 0 mies.,
+  gdzie indziej dzień, z którego wynika 12 lat 6 mies. „Zapisz to, co w formularzu” zostawia pomiar bez dnia, a „Przyjmij
+  dane z bazy” zostawia poprawiony wiek razem z tym dniem, co okno pokazuje. Gdy w dawnym pomiarze bez identyfikatora
+  zmieniono tutaj naraz wiek i wzrost lub masę, okno nazywa pomiar z bazy dopisanym i po przyjęciu zostają oba.
+- Najnowszy zapis to wcześniejsza wizyta zapisana przed otwarciem formularza. Może mieć starszą kopię pomiaru, więc
+  wartość zmieniona także tutaj wygrywa, jak dotąd.
+- Po „Przyjmij dane z bazy” i po „Zapisz to, co w formularzu” następny zapis nie wraca do tej sprawy.
+
+**Teksty okna.** Tytuł, wstęp i przyciski bez zmian. Opis pomiaru zmienionego także w formularzu ma pięć wierszy:
+
+```text
+poprawiony w obu miejscach (wzrastanie, tryb zaawansowany)
+W bazie: wiek 12 lat 6 mies., wzrost 155 cm, masa 44 kg, dzień pomiaru 17.12.2025
+W formularzu: wiek 12 lat 6 mies., wzrost 156 cm, masa 45 kg, dzień pomiaru 17.12.2025
+Po „Przyjmij dane z bazy” zostanie: wiek 12 lat 6 mies., wzrost 156 cm, masa 44 kg, dzień pomiaru 17.12.2025
+Po „Zapisz to, co w formularzu” zostanie: wiek 12 lat 6 mies., wzrost 156 cm, masa 45 kg, dzień pomiaru 17.12.2025
+```
+
+Więcej niż trzy pomiary, w których wersja z bazy różni się tylko wiekiem, przesuniętym o tyle samo miesięcy, to jeden
+wpis: „w 5 pomiarach poprawionych w obu miejscach różni się wiek. Przykład:”, a pod nim cały opis pierwszego z nich.
+
+Masa lub wzrost skasowane w jednej wersji są nazwane („bez masy”, „bez wzrostu”). Pomiar nieruszony w formularzu ma
+dawny opis „poprawiony gdzie indziej … — w formularzu: …”. Ramka „Co robią przyciski” ma jedno zdanie więcej:
+„Z pomiaru poprawionego w obu miejscach bierze z bazy tylko wartość zmienioną gdzie indziej; reszta zostaje
+z formularza.”
+
+**Przypadki (osoba fikcyjna, ur. 17.06.2013; dawny pomiar 12 l. 6 mies., 155 cm, 43 kg, dzień 17.12.2025):**
+
+| W formularzu | Gdzie indziej | Dotąd | Teraz, po „Przyjmij dane z bazy” |
+|---|---|---|---|
+| masa 45 kg | masa 44 kg | bez pytania, 45 kg | pytanie, 44 kg |
+| wzrost 156 cm | masa 44 kg | bez pytania, 156 cm i 43 kg | pytanie, 156 cm i 44 kg |
+| wzrost 156 cm, masa 45 kg | masa 44 kg | bez pytania, 156 cm i 45 kg | pytanie, 156 cm i 44 kg |
+| dzień 22.12.2025 | dzień 20.12.2025 | bez pytania, 22.12 | pytanie, 20.12 |
+| masa 45 kg | wzrost 156 cm i dzień 20.12.2025 | pytanie, 156 cm, 45 kg i 20.12 | bez zmian |
+| masa 45 kg, bez identyfikatora | masa 44 kg | pytanie, dwa pomiary: 45 i 44 kg | pytanie, jeden pomiar: 44 kg |
+| masa 44 kg | masa 44 kg | bez pytania, 44 kg | bez pytania, 44 kg |
+| ostatnia wizyta: 46,5 kg | ostatnia wizyta: 46,2 kg | bez pytania, 46,5 kg | pytanie, 46,2 kg |
+
+**Granice.**
+
+- Wiek kostny poprawiony inaczej w obu oknach: zostaje wartość z formularza bez pytania (P-WIEK-KOSTNY-ZAPIS). Gdy okno
+  pyta o inną wartość tego pomiaru, pokazuje oba wieki kostne i ten, który zostanie.
+- O pomiarze usuniętym w drugim oknie rozstrzyga P-SLAD-USUNIECIA (2026-12-29): okno pyta, gdy usunięcie zostawiło ślad.
+- Pomiar usunięty w formularzu znika bez pytania, choćby gdzie indziej go poprawiono. Wyjątek: dawny pomiar bez
+  identyfikatora, któremu poprawka nadała identyfikator albo inny wiek, okno nazywa dopisanym i po przyjęciu wraca.
+  Bez zmian.
+- DocPro: poprawka masy, wzrostu lub wieku pomiaru, który ma wspólny identyfikator z kopią w „Szacowanym spożyciu
+  energii”, nadal kończy się odmową zapisu („Dane tego samego pomiaru różnią się…”), zanim okno zdąży zapytać. Nic nie
+  ginie.
+- Wcześniejsza wizyta zapisana po otwarciu formularza może mieć starszą kopię pomiaru. Okno pyta wtedy także przy
+  własnej poprawce, a prawidłową odpowiedzią jest „Zapisz to, co w formularzu”.
+- Identyfikator powtórzony w jednym rekordzie nie wskazuje pomiaru, więc okno porównuje wiersze jak dotąd.
+- Pomiar bez identyfikatora, w którego miejsce wpisano tutaj inny z tego samego dnia i o tym samym wzroście albo masie,
+  wygląda jak poprawiony. Okno pokazuje wtedy jeden pomiar z wartościami obu, a prawidłową odpowiedzią jest „Zapisz to,
+  co w formularzu”. Dzień dopisany gdzie indziej do usuniętego pomiaru bez dnia przechodzi wtedy na nowy bez pytania.
+  Przykład: zamiast 127 cm i 24 kg wpisano tutaj 127 cm i 25,1 kg, a tam do dawnego dopisano 20.06.2025. Nowy dostaje ten
+  dzień. Przed tą regułą go nie dostawał.
+- To samo w drugą stronę: dawny pomiar bez identyfikatora poprawiono tutaj, a w bazie jest zamiast niego inny z tego
+  samego miesiąca, o równym wzroście albo masie, który nie jest pomiarem wizyty z innego dnia. Sejf nie odróżni go od zwykłej poprawki,
+  po której ma zostać jeden pomiar (decyzja wyżej). Okno pokazuje obie wersje i wynik. Po „Przyjmij dane z bazy” zostaje
+  jeden pomiar. Przykład: wczytane 127 cm i 24 kg, w bazie 127 cm i 25,7 kg. Gdy tutaj poprawiono masę na 24,3 kg, zostaje
+  127 cm i 25,7 kg. Gdy tutaj poprawiono wzrost na 127,3 cm, zostaje 127,3 cm i 25,7 kg, czyli wartości z dwóch pomiarów.
+  Gdy to dwa pomiary, prawidłową odpowiedzią jest „Zapisz to, co w formularzu”; pomiar z bazy zostaje w historii wersji
+  i trzeba go dopisać. Przed tą regułą po przyjęciu zostawały oba, ale tak samo podwajała się każda zwykła poprawka.
+  Tak samo jest, gdy tutaj zmieniono tylko wiek kostny lub komentarz: zostaje pomiar z bazy z wiekiem kostnym z formularza.
+  Gdy wiersz dostał tutaj sam identyfikator, ustępuje także pomiarowi o innym wzroście i masie, również bez odpowiedzi okna.
+- Rzadko: dawnemu pomiarowi bez identyfikatora dopisano tutaj dzień i dodano obok drugi bez identyfikatora, z tego samego
+  miesiąca i o równym wzroście albo masie. Okno uznaje drugi za wersję dawnego i pokazuje jeden pomiar z wartościami obu.
+  Prawidłową odpowiedzią jest „Zapisz to, co w formularzu”. Nowe wiersze zwykle mają identyfikator.
+- Wiek i dzień mogą sobie przeczyć także w drugą stronę: tutaj dopisano dzień i poprawiono wiek, a gdzie indziej zmieniono
+  sam wiek. Przykład: tutaj 10 lat i dzień 20.12.2024, tam 10 lat 2 mies. Po „Przyjmij dane z bazy” zostaje 10 lat 2 mies.
+  z tym dniem, co okno pokazuje. Przed tą regułą wiek z bazy ginął bez pytania.
+- Dawny pomiar bez identyfikatora, nieruszony w formularzu, może zostać zastąpiony innym z tego samego miesiąca życia.
+  Wystarczy, że pomiar w formularzu był w nim od otwarcia, nie ma identyfikatora, a dnia nie ma albo ma ten sam, i że w rekordzie już go nie
+  ma. Pomiar z rekordu może mieć identyfikator i dzień, także gdy jest pomiarem innej wizyty. Okno pokazuje wtedy jedną
+  pozycję „poprawiony gdzie indziej” z obiema wersjami. Po „Przyjmij dane z bazy” zostaje wersja z rekordu, a pomiar
+  z formularza znika z tej wizyty, choć nikt go nie usunął. Tak samo jest, gdy okno nie dało odpowiedzi. Po „Zapisz to,
+  co w formularzu” zostaje ten z formularza.
+  Przykład: w formularzu dawny pomiar 11 lat 8 mies., 133,33 cm, 27,77 kg; na drugim urządzeniu, które go nie znało,
+  zapisano wizytę w tym samym miesiącu (139,4 cm, 31,1 kg), a potem następną. Tak samo jest po „Scal pacjentów”. Bez
+  zmian względem P-BRAMA-WIEK-DZIEN, z jednym wyjątkiem: gdy w formularzu dopisano jeszcze inny pomiar bez identyfikatora
+  z tego miesiąca, dotąd pomiar z bazy ginął bez pytania, a teraz okno pyta. Nowe wiersze dostają identyfikator, więc
+  chodzi o dawne.
+- Kolejne zapisy i korekty wizyty, która jest już zapisana, mają własną kontrolę wersji i tej reguły nie używają.
+- Pacjent z punktem leczenia GH w tabeli: gdy ten sam pomiar poprawiono w obu oknach, a w formularzu usunięto też inny,
+  po „Przyjmij dane z bazy” usunięty tutaj pomiar wraca. Dla pomiaru bez identyfikatora zostają wtedy także dwie wersje
+  poprawionego pomiaru, choć okno zapowiada jedną. Robi to dawna ochrona historii, która dokłada wiersze rekordu, gdy
+  formularz ma ich mniej. Bez zmian.
+- Gabinet: zapis nowej wizyty z formularza karty, którą w drugim oknie scalono z inną, kończy się odmową, także po
+  ponowieniu. W karcie docelowej nic się nie zmienia, a wpis zostaje w formularzu. Bez zmian.
+- Poza wizytą w Gabinecie („Zapisz dane”) pierwszy zapis z takiego formularza kończy się odmową, a ponowiony dołącza do
+  karty docelowej bez okna, jak dotąd (P-LACZENIE-POMIAROW). Przy różnym wzroście, masie, wieku lub dniu zostają obie
+  wersje pomiaru. Mogą zginąć bez pytania wiek kostny i komentarz zmienione w karcie docelowej, gdy ten sam pomiar bez
+  wspólnego identyfikatora poprawiono też w formularzu. Zapis z formularza karty docelowej pyta według tej reguły.
+- Przy dwóch dawnych pomiarach z jednego miesiąca, bez identyfikatora i bez dnia, sam komentarz zmieniony gdzie indziej
+  albo inny wiek kostny nie daje pytania, gdy jeden z nich poprawiono tutaj. Dotąd okno pytało, ale po przyjęciu ginęła
+  poprawiona tutaj masa.
+- Komentarz zmieniony tylko gdzie indziej, bez zmiany wzrostu, masy, wieku lub dnia, nie daje pytania. Bez zmian. Wyjątek:
+  w dawnym pomiarze bez identyfikatora zmieniono tutaj naraz wiek i wzrost lub masę, a gdzie indziej sam komentarz albo sam
+  wiek kostny. Nie da się wtedy na pewno rozpoznać pomiaru, więc okno nazywa ten z bazy dopisanym, a po przyjęciu zostają
+  oba.
+
+**Razem z P-GH-KOREKTA-WIZYTY.** Poprawiony pomiar poprzedniej wizyty, który formularz zna tylko z punktu GH, ma w oknie
+opis „poprawiony gdzie indziej … — w formularzu, w punkcie leczenia GH: …”. Może stać obok pozycji „poprawiony w obu
+miejscach” o innym pomiarze, a każdy przycisk obejmuje wszystkie pozycje. Bez odpowiedzi lekarza ta poprawka dochodzi
+do zapisu.
+
+**Telefon.** Okno otwiera się od tytułu i porównania wartości, choć przyciski są niżej. Fokus ma, jak dotąd, przycisk
+główny.
+
+**Wpływ kliniczny.** Wzory, progi, jednostki i normy się nie zmieniają. Centyle, tempo i spożycie liczą się z wartości,
+którą lekarz wybrał po zobaczeniu obu, a nie z tej, którą zapisano ostatnio. Zapisanych wizyt reguła nie poprawia.
+
+Strażnicy: `tests/unit/brama-dwa-okna.test.mjs` (prawdziwy sejf, fałszywe pytania, treść okna, warstwa sejfu, Free bez
+zmian), `tests/unit/brama-free-jak-audyt.test.mjs` (losowe układy Free: to samo pytanie i ten sam zapis co sejf sprzed
+tej reguły), `tests/unit/brama-usuniety-jak-audyt.test.mjs` (PRO: pomiar, którego nie ma w bazie, zostaje bez pytania,
+z tym samym zapisem co sejf sprzed tej reguły), `tests/unit/brama-styk-punkt-gh.test.mjs` (punkty GH),
+`tests/e2e/brama-p14-dwa-okna.spec.mjs` (dwa okna: Gabinet, DocPro, konto Free) i
+`tests/e2e/brama-p14-dwa-okna-mobile.spec.mjs` (telefon). Warstwa sejfu: `docs/ZRODLA_ARTEFAKTOW.md`.
 
 **Aktualizacja 2026-12-24 — odświeżenie strony nie kończy niezapisanej wizyty, gdy dane pacjenta zmieniono w innym oknie
 (P-WIZYTA-F5-DWA-OKNA).**
@@ -37802,6 +38244,18 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 
 **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
 
+## Przejścia między stronami bez animacji (P-PRZEJSCIE-MIEDZY-STRONAMI, `style.css`, 2026-12-29)
+
+**Zmiana kliniczna: NIE (zmiana interfejsu); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; zapis, formaty danych i synchronizacja bez zmian.
+
+**Co było.** `style.css` włączał animowane przejścia między dokumentami (`@view-transition { navigation: auto }`). Gdy przeglądarka nie mogła odłożyć opuszczanej strony do pamięci („back/forward cache”), Chromium 149 po części przejść (z powłoki `app.html`, do niej z Instrukcji i Terminarza, z Instrukcji na Start) przestawało rysować nową stronę: była widoczna, ale nie dało się w nią kliknąć. Właściciel potwierdził takie zdarzenie w codziennej pracy (2026-12-29).
+
+**Co jest.** `@view-transition { navigation: none }`: strony zmieniają się bez animacji, tak jak dotąd w przeglądarkach, które jej nie znają. Przechodzenie między zakładkami wewnątrz powłoki się nie zmienia.
+
+**Ograniczenia.** Reguły wyglądu animacji i gałęzie `viewTransition` w `vilda_chrome.js` zostają nieużywane. Test wykrywa błąd w Chromium 149; nowsza wersja w Playwright może go nie wykryć. Chromium 159 błędu nie wykazywało także przed zmianą.
+
+**Walidacja.** `tests/e2e/przejscie-miedzy-stronami.spec.mjs` (4): powłoka → Instrukcja i Notatnik oraz z powrotem; strona rysuje kolejne klatki, a „Wyloguj się” działa.
+
 ## „Wstecz” po „Wyloguj się” nie otwiera bazy pacjentów (P-WSTECZ-PO-WYLOGOWANIU, SW 1.1.849, `vilda_auth_ui.js` 627, 2026-12-22)
 
 **Zmiana kliniczna: NIE (zmiana funkcjonalna, dostęp do danych); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; formaty danych, szyfrowanie, zapis i synchronizacja bez zmian. Decyzja właściciela 2026-12-22 („Napraw lukę”) po przeglądzie P-GH-KALKULATOR.
@@ -37825,6 +38279,8 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 - `tests/unit/wstecz-po-wylogowaniu.test.mjs` (23 testy): prawdziwy `vilda_vault.js` — zapis sesji bieżący, usunięty, innego logowania tego samego konta, innego konta, z innym kluczem, ze znacznikiem logowania jednorazowego i nieczytelny; wycięte po nazwie funkcje modułu konta — kolejność blokada → pusta strona → wczytanie, brak śladu w magazynach (także paneli), powłoka i panel w obu kolejnościach, powrót po limicie bezczynności, nazwa okna sesji jednorazowej, opróżniona strona po „Dalej”, nasłuch od wczytania modułu, błąd blokady, brak pytania „Opuścić stronę?”, drogi bez zmian.
 - `tests/unit/ui-intent-auth-integration.test.mjs`: zamykana strona nie pokazuje przy blokadzie własnego ekranu logowania.
 - `tests/e2e/wstecz-po-wylogowaniu.spec.mjs` (8 testów, pełne Chromium z włączoną pamięcią stron, dane fikcyjne): Notatnik otwarty osobno; cała aplikacja z niezapisanym szkicem wizyty; niezapisana notatka; inne konto zalogowane w tej samej karcie zwykle, jednorazowo i przy starej stronie po limicie bezczynności (jego pacjent, sesja i szkic zostają); brak pytania „Opuścić stronę?” na stronie, na której ktoś pisał; „Wstecz” bez wylogowania.
+  Od 29.12.2026 test wychodzi ze strony dopiero wtedy, gdy skończyła ona pracę. Chromium usuwa z pamięci stronę, w której po odłożeniu wykonał się jeszcze kod (`JavaScriptExecution`); na obciążonym komputerze zdarzało się to z dwóch powodów. (1) Powłoka zaczyna oczekującą automatyczną kopię konta przy `pagehide` (`vilda_file_export.js`): w CI z czynnym tylko tym plikiem 12 z 54 prób, z każdym innym plikiem lub grupą 0 z 432. (2) Strona opuszczona zaraz po wczytaniu kończy rozruch już w pamięci: Notatnik 14 z 288, po 2 s przerwy 0 z 288. Aplikacja bez zmian: „Wstecz” wczytuje wtedy stronę od nowa.
+- `tests/e2e/wstecz-po-wylogowaniu-bez-pamieci.spec.mjs` (1 test): samodzielnego Startu z otwartą kartą pacjenta nie ma w pamięci przeglądarki — po wylogowaniu „Wstecz” pokazuje ekran logowania, sejf jest zamknięty, a danych z karty nie ma na stronie.
 - Kontrola negatywna na kodzie sprzed zmiany (`c2ff891e2`): test bez wylogowania zielony, pozostałe czerwone. Odmiany „jednorazowo” i „po limicie” są czerwone także na pierwszej wersji tej zmiany (uwagi z niezależnego przeglądu).
 - Pomiar wszystkich 23 stron po zmianie: żadna nie wraca z otwartym sejfem.
 
@@ -38899,7 +39355,7 @@ lekarza, a scalanie z synchronizacji — po osobnej analizie.
 i `deleteSnapshot`. Żadna nie brała blokady pacjenta. Zmierzone na kodzie sprzed zmiany (sejf w pamięci, dane fikcyjne):
 w karcie A zapis czeka na odpowiedź na pytanie bramy „Ktoś inny zmienił ten rekord” (trzyma blokadę), a w karcie B
 lekarz poprawia wzrost pomiaru 5;6 na 150 cm — poprawka ląduje w wersji sprzed zapisu A, a bieżącą wersją zostaje zapis A
-z 123 cm; pomiar usunięty w B w tym samym oknie wraca w bieżącej wersji razem z zapisem A.
+z 123 cm; pomiar usunięty w B w tym samym oknie wraca w bieżącej wersji razem z zapisem A (od 29.12.2026 w PRO zapis A pyta o niego: P-SLAD-USUNIECIA).
 
 **Sejf (`vilda_vault.js` 192, blok `Bzw_*`, czytelny).**
 - `updateSnapshotPayload`, `deleteSnapshot`, `updateMeasurementRow`, `deleteMeasurementRow` i `setSnapshotPinned` idą pod
@@ -40498,7 +40954,57 @@ wrócić na Start. Tak samo było przed tą zmianą.
 
 Wpis „Szybkiej ścieżki” z oceną pokwitania (zmierzone: chłopiec G3, dziewczynka Th1) nadal nie wraca po F5, także gdy
 lekarz nie wybierał diety. W chwili porównania szkicu formularz nie ma jeszcze odtworzonej oceny. Tak samo było przed
-tą zmianą. Wymaga osobnej poprawki.
+tą zmianą. Naprawione 2026-12-28: P-SZKIC-F5-POKWITANIE (następny wpis).
+
+## „Szybka ścieżka”: wpis nowego pacjenta z oceną pokwitania wraca po F5 (P-SZKIC-F5-POKWITANIE, 2026-12-28)
+
+**Skąd.** Granica zapisana w P-SPOZYCIE-F5-DIETA. Właściciel przyjął zalecenie naprawy 2026-12-28.
+
+**Objaw.** Konto PRO, „Szybka ścieżka”, nowy pacjent (chłopiec 13 l., 168 cm, 76 kg, G3 albo dziewczynka Th1). Po F5
+pola i ocena wracały do pamięci strony, ale zamiast wpisu był ekran „Rozpocznij pracę”, bo formularz nie dostał
+z powrotem identyfikatora wizyty. Bez oceny pokwitania wpis wracał.
+
+**Przyczyna.** `restoreMainSessionIfAny` (`Fe`, `vilda_data_import_export.js`) najpierw porównywało formularz ze szkicem
+(`restoreKeptFormVisit`), a dopiero potem oddawało ocenę pokwitania (`restoreSessionIfUninitialized`). W chwili porównania
+formularz nie miał więc oceny ani wyników, które z niej wynikają (`advanced.data.pubertyProfile`).
+
+**Reguła** (komentarz `P-SZKIC-F5-POKWITANIE`):
+
+1. Gdy szkic ma ocenę pokwitania, najpierw wraca ocena, potem formularz jest czytany od nowa i porównywany ze szkicem.
+2. Ocena wraca na dotychczasowych warunkach: osoba bez karty, niezmieniony szkic, zgodne nazwisko, data urodzenia, płeć, wiek,
+   wzrost i masa, bez wcześniejszej edycji na stronie.
+3. Formularz zmieniony od pierwszego odczytu albo szkic podmieniony w trakcie nie dają wizyty.
+4. Porównanie jest tak samo ścisłe jak dotąd, razem z oceną i wynikami, które od niej zależą.
+
+**Gdzie jeszcze działa.** Ta sama funkcja odtwarza wpis poza „Szybką ścieżką”, więc wizyta nie ginie też:
+- na zalogowanym koncie Free, na Starcie po F5 (dotąd kolejny szkic dostawał nowy identyfikator);
+- po wejściu ze Startu z oceną do DocPro niedostępnego w planie (dotąd powrót na Start blokował niepotwierdzony zapis);
+- w Klirensie w powłoce, gdy ocena nie ma daty badania.
+
+Gość bez konta: bez zmian.
+
+**Co się nie zmienia.** Wzory, progi, siatki, interpretacja pokwitania, format szkicu i zapisanej wizyty, sejf,
+synchronizacja. Szkic bez oceny pokwitania idzie dotychczasową drogą.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność sesji roboczej), nie kliniczna w rozumieniu
+AGENTS § 3. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne; nowy pacjent, 13 l., 168 cm, 76 kg, F5).
+
+| Wpis | Przed zmianą | Po zmianie |
+| --- | --- | --- |
+| Chłopiec, G3 | „Rozpocznij pracę” | „Analiza”, G3, ta sama wizyta |
+| Dziewczynka, Th1 | „Rozpocznij pracę” | „Analiza”, Th1, ta sama wizyta |
+| Chłopiec bez oceny | „Analiza” | „Analiza” |
+
+**Strażnicy.**
+- `tests/unit/gh-startup-restore.test.mjs` (11 nowych): niedostępny DocPro z oceną w szkicu; zgodny szkic; inna masa, nazwisko, wynik, ocena; edycja przed
+  odtworzeniem; odmowa oceny; szkic i masa zmienione w trakcie; szkic bez oceny.
+- `tests/e2e/szkic-f5-pokwitanie.spec.mjs` (2): G3 i Th1, dwa F5, zapis pacjenta z tą samą wizytą i oceną, następny pacjent
+  bez tej oceny.
+- Kontrola negatywna (kod sprzed zmiany): padają oba testy E2E i test jednostkowy zgodnego szkicu.
+
+**Granice.** Odświeżenie zaraz po wpisaniu, zanim powstanie pierwszy szkic, zachowuje się jak dotąd.
 
 ## Kalkulator i Gabinet: pomiar zatwierdzony w oknie „Szacowane spożycie energii” nie znika (P-SPOZYCIE-OKNO, 2026-12-24)
 
@@ -52510,7 +53016,8 @@ W tym samym pytaniu podano, że nowy tytuł pojawia się także wtedy, gdy BMI w
 
 **Podstawa.** Plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 3, krok 3. Refaktoryzacja: reguły, które są dziś tylko
 w monitorze DocPro (`obesity_therapy_monitor.js`, w dużej części zminifikowany), dostają czytelną postać dla Karty
-pacjenta. **Pliku nie ładuje jeszcze żadna strona** i nie ma go w service workerze; monitor liczy nadal własnym kodem.
+pacjenta. Do 2026-12-29 pliku nie ładowała żadna strona; od P-OTYLOSC-WPISY-WIDOK (niżej) funkcji `tabela` używa widok „Wpisy” Karty.
+Monitor liczy nadal własnym kodem.
 
 **Funkcje (`window.VildaOtyloscWpisy`).** Bez DOM, zapisu i sejfu. Wynik 1:1 jak w monitorze.
 
@@ -52562,7 +53069,7 @@ wynik obu stron.
 | P8 | dziecko 14 l. | pełna tabela | „Postępów” nie ma (dorośli) |
 | F1, F5 | „75,2 kg”, „163 cm” | przyjmuje liczbę | okno Karty: odmowa przy polu |
 | F2 | masa „1 234” | przyjmuje jako 1 kg | odmowa |
-| F3 | masa „0x50” | odmowa | zapisuje 80 kg |
+| F3 | masa „0x50” | odmowa | odmowa (do P-OTYLOSC-KONTYNUACJA zapisywała 80 kg) |
 | F4, Dz1 | 501 kg albo 261 cm | przyjmuje na listę | okno Karty i dziennik: odmowa (granice 500 kg i 260 cm) |
 | F6 | brak masy albo daty | jedno zdanie o wieku i masie; data wymagana regułą cyklu | błąd przy polu |
 | F7 | dawka bez leku | odmowa | zapisuje |
@@ -52603,7 +53110,7 @@ z datą wpisywanej wizyty. Lekarz może je odczytać tak, że cykl już zakończ
 - cały wynik tabeli dla trzech cykli, także pola, których monitor nie rysuje (wartości nieprzybliżone, siatka,
   populacja, dni przerwy, niezgodności); zespół Downa podany jawnie i ze strony; kolejność wpisów z jednego dnia taka
   jak po zapisie w dzienniku;
-- piętnaście celowych zepsuć modułu — każde wykryte; sprawdzenie, że pliku nie ładuje żadna strona.
+- piętnaście celowych zepsuć modułu — każde wykryte; sprawdzenie, które strony ładują plik i że używa go tylko widok „Wpisy”.
 
 Jednorazowo, z innymi ziarnami: 72 000 losowych przypadków w tej uprzęży i 11 000 w prawdziwym `docpro.html`
 w Chromium — 0 różnic. Ze 146 różnych zepsuć modułu uruchomionych poza testem wykrył on 140. Pozostałe sześć nie zmienia
@@ -52611,6 +53118,317 @@ wyniku: pięć nigdy, a jedno tylko przy wpisie o numerze 0, którego aplikacja 
 
 **Wpływ kliniczny.** Brak: żaden wynik ani tekst w aplikacji się nie zmienia. Zgodność z monitorem nie oznacza walidacji
 klinicznej reguł.
+
+## Leczenie otyłości — widok „Wpisy” Karty: zmiana masy w kg od Włączenia i od poprzedniego wpisu (P-OTYLOSC-WPISY-WIDOK, `vilda_cykle_leczenia.js`, `vilda_otylosc_wpisy.js`, 2026-12-29)
+
+**Status: zaakceptowane przez właściciela** — „Przyjmuję prostszą makietę „Wpisów”” (2026-12-29). Razem z makietą przyjął nową liczbę „zmiana
+masy w kg od Włączenia”, liczoną z mas zaokrąglonych do 0,1 kg, i to, że może różnić się o 0,1 kg od „Analizy”, oraz „Popraw” i „Usuń” dopiero po
+dotknięciu wiersza. Wzory, progi, normy, jednostki, dawki i ocena wg ChPL pozostają bez zmian. Plan: `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 7.
+
+**Podstawa.** Arytmetyka na masach zapisanych we wpisach pacjenta: różnica dwóch pomiarów. Nie jest to wzór, próg ani norma z literatury, więc nie
+ma źródła medycznego. Liczba niczego nie ocenia i nie wchodzi do oceny odpowiedzi na lek; tę liczą dalej procenty.
+
+**Populacja.** Dorośli i dzieci leczeni z powodu otyłości, każdy lek i każde źródło pomiaru. Jednostka: kg.
+
+**Reguła.**
+
+1. **Zaokrąglanie** (`zmianaKg`). Obie masy zaokrąglamy do 0,1 kg, potem odejmujemy. Wynik ma jedno miejsce po przecinku i znak: „−5,7 kg”,
+   „+0,4 kg”, „0,0 kg”. Dzięki temu odjęcie liczb widocznych w wierszach zawsze daje pokazaną zmianę.
+2. **Od Włączenia.** Odniesieniem jest masa Włączenia cyklu, a w cyklu bez Włączenia jego pierwszego wpisu. Liczba stoi w wierszu wtedy, gdy
+   `VildaOtyloscWpisy.tabela` podaje przy nim procent, czyli dla wpisu po odniesieniu, z masą w obu miejscach. Procent liczy ta funkcja z mas dokładnych.
+3. **Od poprzedniego** (`poprzedniaMasa`), po rozwinięciu wiersza: ostatni wpis z masą z wcześniejszego dnia w tym samym cyklu, bez względu na
+   źródło. Inne źródło pomiaru jest nazwane („inne źródło”), a gdy odniesienie nie stoi w wierszu niżej — także jego data. Gdy poprzednim jest
+   Włączenie, tej linii nie ma, bo to ta sama liczba co w wierszu.
+4. **Kiedy liczby nie ma.** Włączenie; brak masy we wpisie albo w odniesieniu; dwie nierozstrzygnięte wersje wpisu albo odniesienia; wpis z tego
+   samego dnia co Włączenie albo wcześniejszy. „Od poprzedniego” nie ma też wtedy, gdy któraś wersja innego, nierozstrzygniętego wpisu ma datę
+   między tym wpisem a poprzednim: po jej wyborze poprzednim byłby tamten wpis. Zera ani kreski wtedy nie pokazujemy.
+
+**Przypadki (dane fikcyjne).**
+
+| Nr | Wejście | „Wpisy” | „Analiza” albo monitor |
+|---|---|---|---|
+| W1 | dorosła: Włączenie 104,6 kg, wpis 98,9 kg | −5,7 kg, −5,4% | tak samo |
+| W2 | Włączenie 119,7 kg, ostatni wpis 99,95 kg | masa „100,0 kg”, −19,7 kg, −16,5% | „Analiza” −19,8 kg (dokładnie −19,75), −16,5% |
+| W3 | Włączenie 104,6 kg i tego samego dnia Kontynuacja 103,8 kg | bez zmiany przy drugim wpisie | „Analiza” −0,8 kg i −0,8%; monitor „—” |
+| W4 | do W3 dochodzi późniejszy wpis 101,8 kg | −2,8 kg od Włączenia, −2,0 kg od poprzedniego | „Analiza” −2,8 kg |
+| W5 | dziecko: Włączenie 84,2 kg, dziś 77,1 kg, poprzedni wpis 79,6 kg | −7,1 kg; po rozwinięciu masa −8,4%, BMI −10,2%, od poprzedniego −2,5 kg | procenty tak samo |
+| W6 | wpis z gabinetu 79,3 kg po masie od pacjenta 81,9 kg | od poprzedniego −2,6 kg · inne źródło | nie ma tej liczby |
+| W7 | wpis bez masy albo Włączenie bez masy | „brak masy”, bez zmian | „—” |
+| W8 | dwie wersje masy wpisu | „dwie wersje” zamiast zmiany | — |
+| W9 | dwie wersje Włączenia | w całym cyklu bez zmian od Włączenia; pasek mówi, że pokażą się po wyborze wersji | — |
+| W10 | wpisy 102 kg (10.08) i 100 kg (10.10), a między nimi wpis 101 kg z wersjami z 10.09 i z 11.11 | 10.10: od Włączenia bez zmian, „od poprzedniego” brak do wyboru wersji | — |
+
+**Różnica z „Analizą”.** Bierze się tylko z kolejności zaokrąglania: „Analiza” odejmuje masy dokładne i dopiero wynik zaokrągla do 0,1 kg. Przy
+masach zapisanych z jednym miejscem po przecinku obie liczby są równe. Drugą różnicą jest wpis z dnia Włączenia (W3), nazwana już w
+P-OTYLOSC-WPISY-FUNKCJE jako T1. Obie zostają (DO10).
+
+**Co jeszcze widać inaczej.** W wierszu nie ma już wzrostu, BMI, wieku, rodzaju „Kontynuacja” ani znaku „gabinet” — są po dotknięciu wiersza.
+Masa ma zawsze jedno miejsce po przecinku. Czasu leczenia i przerw między cyklami we „Wpisach” nie ma. Komentarz pacjenta jest zawsze tekstem.
+
+**Ograniczenia.** Zmiana w kg łączy pomiary domowe i z gabinetu, bez poprawki na wagę i ubranie; o różnym źródle mówi „pacjent” przy masie i „inne
+źródło” po rozwinięciu. U dziecka sama zmiana masy nie uwzględnia wzrastania, dlatego obok stoi BMI-SDS. BMI-SDS używa siatki pacjenta, a populacji
+(zespół Downa) widok nie podaje: `VildaBmi` bierze ją od pacjenta wczytanego na stronie, tak jak w „Analizie”. *(Od P-OTYLOSC-SDS-POPULACJA, niżej:
+populację podaje Karta z rekordu swojego pacjenta.)*
+
+**Wpływ kliniczny.** Lekarz widzi nową liczbę i mniej danych naraz. Zapisane wpisy, wyniki „Przeglądu” i „Analizy”, ocena wg ChPL i listy
+pacjentów się nie zmieniają.
+
+**Testy.** `tests/unit/otylosc-wpisy-widok.test.mjs` (wiersz i rozwinięcie, przypadki W1–W10, prawdziwe `zmianaKg` i `poprzedniaMasa`),
+`tests/unit/karta-leczenie.test.mjs` (W2 obok „Analizy”), `tests/unit/otylosc-wpisy-roznicowy.test.mjs`. W przeglądarce:
+`tests/e2e/otylosc-wpisy-widok.spec.mjs` (klawiatura, dotyk, „Popraw” i „Usuń”, szerokości 320–1440 px). Testy nie są dowodem poprawności medycznej.
+
+## Leczenie otyłości — BMI-SDS na siatce pacjenta, którego Karta jest otwarta (P-OTYLOSC-SDS-POPULACJA, `vilda_auth_ui.js`, `vilda_cykle_leczenia.js`, `vilda_ds_source.js`, 2026-12-30)
+
+**Status: zaakceptowane klinicznie przez właściciela** — „Akceptuję, scal 1503” (2026-12-30). Zmieniają się wyniki BMI-SDS, ΔBMI-SDS i czasem ocena odpowiedzi na Saxendę, w sytuacjach z punktu
+„Kiedy było źle”. Wzory, tablice LMS, progi, jednostki i dawki pozostają bez zmian.
+
+**Problem.** Sekcja „Leczenie otyłości” w Karcie liczyła BMI-SDS bez podania populacji. `VildaBmi` brał ją wtedy od pacjenta wczytanego na stronie
+(`VildaPopulacjaPacjenta`), a to bywa ktoś inny niż pacjent, którego Karta jest otwarta. Dziecko z zespołem Downa dostawało wynik z siatki ogólnej
+albo dziecko bez rozpoznania wynik z siatki zespołu Downa.
+
+**Reguła.**
+
+1. Populację podaje jedna funkcja, `VildaDsSource.populacjaKarty`, z rekordu pacjenta, którego Karta jest otwarta. Zaznaczony zespół Downa
+   (`clinical.downSyndrome`) albo kod `Q90`, `Q90.0`, `Q90.1`, `Q90.2`, `Q90.9` (`clinical.growthReferenceIcd10`) → siatka DS; brak rozpoznania → populacja ogólna.
+   - Gabinet i `docpro.html` w planie PRO: oba wskazania z wizyty pokazanej w Karcie (P-DS-ICD10), tak jak w trajektorii.
+   - `kalkulator-klirens.html` oraz plan Free: zaznaczenie z kartoteki pacjenta, czyli stąd, skąd reszta tych stron bierze je dla wczytanego pacjenta, a kod
+     Q90 z wizyty (kartoteka go nie zapisuje). Gdy kartoteki nie da się odczytać, zaznaczenie też z wizyty.
+2. Tę samą populację dostają „Wpisy”, „Przegląd”, „Analiza”, wykres ΔBMI-SDS i ocena wg ChPL. Pacjent wczytany na stronie nie ma na nie wpływu.
+3. Bez rekordu albo bez modułu rozpoznań (`vilda_ds_source.js`) BMI-SDS nie ma („—”). Strony bez tego modułu nie mają też tablic BMI, więc nic na
+   nich nie znika.
+4. Przy zespole Downa nie ma siatki zastępczej (P-DS-1, D2). Gdy karta ma choć jeden wynik z siatki DS, pod przełącznikiem stoi w każdym widoku:
+   „BMI-SDS wg siatki dla zespołu Downa (Zemel 2015)”. Na pasku nad zakładkami ΔbmiSDS z tej siatki ma dopisek „(Zemel)”, a pełną nazwę w dymku.
+5. W planie PRO zapisana wizyta zachowuje swoje rozpoznanie (P-DS-ICD10). Rozpoznanie dopisane później zmienia wynik od następnej zapisanej wizyty. Także przy
+   otwartej nowej wizycie sekcja liczy z wizyty, którą pokazuje Karta, tak jak trajektoria, a nie ze szkicu.
+
+**Źródło i populacja.** Siatka DS: Zemel BS, Pipan M, Stallings VA i wsp., „Growth Charts for Children With Down Syndrome in the United States”,
+*Pediatrics* 2015;136(5):e1204–e1211, PMID 26504127, DOI [10.1542/peds.2015-1652](https://doi.org/10.1542/peds.2015-1652); BMI w kg/m², obie płcie, od 24.
+miesiąca życia. Populacja ogólna: siatka z ustawienia pacjenta (OLAF, WHO, Palczewska), jak dotąd. Reguła dotyczy tylko doboru populacji.
+
+**Przypadki (dane fikcyjne).** Dziewczynka, Saxenda 3,0 mg, siatka OLAF; Włączenie w wieku 13 l. 0 mies.: 72 kg, 151 cm; kontrola 13 l. 5 mies., 153 cm.
+
+| Nr | Pacjentka Karty | Wczytana na stronie | Masa na kontroli | Przed zmianą | Po zmianie |
+|---|---|---|---|---|---|
+| SP1 | Q90.9 | bez rozpoznania albo nikt | 71 kg | +2,45 → +2,31, Δ −0,14 | +1,52 → +1,29, Δ −0,23 |
+| SP2 | bez rozpoznania | zespół Downa | 71 kg | +1,52 → +1,29, Δ −0,23 | +2,45 → +2,31, Δ −0,14 |
+| SP3 | zespół Downa zaznaczony w wizycie | bez rozpoznania | 71 kg | +2,45 → +2,31 | +1,52 → +1,29 |
+| SP4 | ta sama co wczytana | z zespołem Downa albo bez | 71 kg | dobrze | bez zmian |
+| SP5 | Q90.9 | bez rozpoznania | 75 kg (BMI +1,5%) | „wg ChPL odstawić i ponownie ocenić” | „Próg BMI (%) nieosiągnięty, ale bmiSDS spada — ocena kliniczna” |
+| SP6 | bez rozpoznania | zespół Downa | 75 kg (BMI +1,5%) | „ocena kliniczna” | „wg ChPL odstawić i ponownie ocenić” |
+| SP7 | dowolna, bez modułu rozpoznań | — | 71 kg | z siatki pacjenta strony | „—”, masa i BMI bez zmian |
+| SP8 | zespół Downa tylko w kartotece; Klirens albo plan Free | ta sama | 71 kg | +1,52 → +1,29, Δ −0,23 | bez zmian |
+| SP9 | jak SP8 | bez rozpoznania albo nikt | 71 kg | +2,45 → +2,31, Δ −0,14 | +1,52 → +1,29, Δ −0,23 |
+| SP10 | zespół Downa tylko w kartotece; Gabinet albo DocPro, plan PRO | ta sama | 71 kg | +2,45 → +2,31, Δ −0,14 | bez zmian do następnej wizyty |
+
+**Kiedy było źle.** Karta otwarta z globalnego „Szukaj” przy innym wczytanym pacjencie; Karta innego pacjenta w `docpro.html` i `kalkulator-klirens.html`;
+tam także wtedy, gdy nikt nie był wczytany, oraz w planie Free; w Klirensie również Karta wczytanej pacjentki z samym kodem Q90. Zwykłe otwarcie
+Karty w Gabinecie przełącza wczytanego pacjenta, więc liczby były poprawne.
+
+**Wpływ kliniczny.** Zły wybór siatki przesuwał BMI-SDS o około 1. Ocena wg ChPL zmienia się tylko przy Saxendzie 6–17 lat, bo tylko tam liczy się ΔBMI-SDS
+(SP5, SP6). Masa, BMI i ich procenty, okna oceny oraz zapisane dane się nie zmieniają.
+
+**Ograniczenia.** Sekcja nie liczy BMI-SDS od 18. urodzin także przy zespole Downa, choć siatka Zemel sięga 20 lat. W planie PRO pacjent bez
+żadnej zapisanej wizyty i zespół Downa zaznaczony w kartotece po ostatniej wizycie liczą się jak dotąd na siatce ogólnej (SP10). Ten sam pacjent ma wtedy w
+Klirensie siatkę DS (SP8); ta różnica między stronami jest starsza niż ta zmiana i dotyczy też „Statusu”. Na telefonie do około 390 px szerokości
+dopisek „(Zemel)” sprawia, że ΔbmiSDS nie mieści się na pasku i pasek go pomija; wartość jest wtedy tylko w „Leczeniu”. Poza sekcją populację pacjenta strony biorą nadal: „Status”, leczenie
+hormonem wzrostu, siatki centylowe, panel porównania i „Skopiuj podsumowanie”, więc w sytuacjach z „Kiedy było źle” reszta Karty może pokazać inną siatkę
+niż sekcja. Monitor DocPro bez zmian: liczy dla pacjenta wczytanego.
+
+**Testy.** `tests/unit/otylosc-sds-populacja.test.mjs` (SP1–SP10 na produkcyjnych funkcjach Karty i prawdziwych tablicach),
+`tests/unit/ds-source-readiness.test.mjs` (reguła wyboru), w przeglądarce `tests/e2e/otylosc-sds-populacja.spec.mjs` (dwie pacjentki, oba kierunki, DocPro;
+zaznaczenie tylko w kartotece: DocPro i Klirens, PRO i Free). Testy nie są dowodem poprawności medycznej.
+
+## Leczenie otyłości — listy pacjentów z dziennika leczenia i żółta linia (P-OTYLOSC-LISTY, `vilda_cykle_leczenia.js`, `vilda_home_encounter.js`, `vilda_otylosc_karta_ui.js`, `vilda_auth_ui.js`, 2026-12-28)
+
+**Status: zaakceptowane klinicznie przez właściciela** — „Przyjmuję wszystkie, scal 1469” (2026-12-29): tabele przypadków niżej, ograniczenie L2,
+tekst linii o Koszu i dwa warianty linii bez pewnej daty. Zmienia się lista leczenia zapisywana w wizycie, a z nią
+wyniki, które ją czytają. Wzory, progi, normy, jednostki i dawki pozostają bez zmian. Plan: `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 4, PR B.
+
+**Po co.** Listy pacjentów („aktualnie leczeni”, „kiedykolwiek leczeni”, wg leku), porównanie wizyt i analiza trajektorii na Start czytają
+listę leczenia z zapisanej wizyty (`obesityTherapyPoints`). Wpis dodany w Karcie trafia do dziennika, więc wizyta go nie znała, dopóki nie
+zapisano jej z DocPro.
+
+**Reguła.** Lista wizyty powstaje z dziennika leczenia:
+
+- przy otwarciu nowej wizyty i przy „Edytuj wizytę” najpóźniej zapisanej (`savedAtISO`), a potem jeszcze raz tuż przed zapisem;
+- przy zapisie w szybkiej ścieżce;
+- starsza edytowana wizyta zachowuje swoją listę, bo jej zapis i tak nie zmienia list pacjentów;
+- pacjent bez wpisów w dzienniku ma listę jak dotąd; gdy dziennika nie da się odczytać, też zostaje dotychczasowa lista, nigdy pusta.
+
+**Czego lista nie traci.** To, co zna tylko lista, zostaje: L1 — dawny punkt bez wpisu w dzienniku i punkt wizyty, z której powstaje nowa;
+L2 — wpis lub poprawka z DocPro, której dziennik jeszcze nie przyjął; L3 — treść brakującej wersji wpisu; L4 — lek z przycisku „Ustaw”.
+Lek z L4 zostaje niezależnie od tego, gdzie jest zapisany (najpóźniej zapisana wizyta, wizyta, z której powstaje nowa, otwarty formularz), także
+gdy wpis dodany w Karcie zdążył już przenieść dawne punkty do dziennika bez leku. Punkt wycofany w dzienniku nie wraca.
+
+**Znane ograniczenie L2: usunięcie z DocPro, którego dziennik jeszcze nie przyjął.** Zapis wizyty na Start zostawia wtedy wpis na liście, bo
+dziennik nadal ma go jako obowiązujący. Sama lista nie odróżnia usunięcia od starszego formularza. Wynik zgadza się z Kartą. Usunięcie wpisu
+trafi do wizyty z zapisem wykonanym po przyjęciu go przez dziennik (DocPro ponawia zapis). Przy nieprzyjętym usunięciu Zakończenia pacjent jest
+do tego czasu „leczony kiedykolwiek”, a nie „aktualnie”. Przed zmianą zapis na Start brał listę z formularza, czyli już bez tego wpisu.
+
+**„Zakończ wizytę” bez zmian w formularzu** zapisuje wizytę tylko wtedy, gdy zmieni to listy pacjentów. Powstaje nowa wersja wizyty z tymi
+samymi pomiarami i tą samą chwilą pierwszego zapisu. Pusta nowa wizyta się nie zapisuje.
+
+**Reguła faktów i żółta linia.** `faktyList` zapisuje to, od czego zależą listy pacjentów: czy leczenie trwa i jakim lekiem oraz jakie leki
+były kiedykolwiek. Równe fakty dają równy wynik `previewPatientListRule` (test na losowych listach z prawdziwą regułą sejfu). Gdy fakty listy
+najpóźniej zapisanej wizyty i listy z dziennika się różnią, karta „Leczenie otyłości” pokazuje pod nagłówkiem linię:
+
+| Sytuacja | Tekst |
+|---|---|
+| otwarta wizyta, której zapis zmieni listy (nowa albo najpóźniej zapisana) | „Listy pacjentów zobaczą zmianę po zapisie tej wizyty.” |
+| otwarta inna wizyta | „Zapis tej wizyty nie zmieni list pacjentów. Zmieni je zapis wizyty z 24.11.2026 albo nowej wizyty.” |
+| nie ma otwartej wizyty, „Tylko odczyt”, Karta w oknie | „Listy pacjentów zobaczą zmianę po zapisie wizyty z 24.11.2026 albo nowej wizyty.” |
+| pacjent nie ma zapisanej wizyty | „Bez zapisanej wizyty pacjenta nie ma na listach leczenia otyłości. Wróci na nie po zapisie nowej wizyty albo przywróceniu wizyty z kosza.” (pusty Kosz: bez „ albo przywróceniu wizyty z kosza”) |
+
+Warianty: gdy ostatni zapis ma chwilę późniejszą niż zegar tego urządzenia, nie ma „ albo nowej wizyty”; przy dwóch wizytach z tą samą datą
+jest „z 24.11.2026, zapisanej o 14:32”; bez pewnej daty wizyty — „zapisanej 24.11.2026 o 14:32”; bez czytelnej chwili zapisu — „ostatnio
+zapisanej wizyty”. Gdy zapisu nie da się odczytać, linii nie ma.
+
+**Znane ograniczenie linii o Koszu.** Sejf podaje, że wizyta jest w Koszu, ale nie to, co było na jej liście leczenia. Jeżeli leczenia na niej nie
+było (zna je tylko dziennik), przywrócenie wizyty nie wprowadza pacjenta na listy. Karta pokazuje wtedy trzeci tekst z tabeli: o zapisie wizyty.
+
+**Wpływ kliniczny.** Porównanie wizyt i trajektoria widzą teraz wpisy z Karty: Zakończenie, nowe Włączenie, Kontynuacje od pacjenta i
+wycofania. Ocena zmienia się zgodnie z Kartą, np. z „redukcja w trakcie leczenia” na redukcję z podanym czasem leczenia. Zmienia się też
+skład list pacjentów. Pomiary w wizycie i data jej zapisu się nie zmieniają. **Kolor oceny może się zmienić** w obie strony, bo zmienia się sam
+werdykt: przy 71 kg bursztynowe „brak istotnej odpowiedzi na leczenie” staje się po Zakończeniu zielonym „stabilny tor masy ciała”, a po dopisaniu
+pierwszych wpisów odwrotnie (tabele A2 i C). Ograniczenie: Kontynuacja bez leku dodana po leku
+z „Ustaw” zdejmuje pacjenta z listy „aktualnie leczeni, lek …”; zostaje „aktualnie leczony” (ustalenie 11).
+
+**Przypadki.** Pacjent fikcyjny, chłopiec ur. 17.06.2013. Lista w zapisie „przed”: Włączenie 17.01.2026 (72 kg), Kontynuacja 17.06 (70,4 kg) i
+10.09 (68,9 kg), Wegovy. Nowa wizyta 10.12.2026. Teksty i kolory wypisały funkcje produkcyjne w uruchomionej aplikacji, przed zmianą i po niej:
+`VildaHomeComparisonClinical.compare`, karta „Zaawansowane obliczenia wzrostowe” na Start (`advancedGrowthTrajectory`, z pomiarami z dziennika)
+i `previewPatientListRule`.
+
+A. Nowa wizyta 66,5 kg, porównanie 10.09 → 10.12. Ocena masy i BMI jest zielona przed zmianą i po niej we wszystkich wierszach:
+
+| Zmiana tylko w dzienniku | Lista po zapisie | Ocena masy: przed → po | Ocena BMI: przed → po | Listy pacjentów: przed → po |
+|---|---|---|---|---|
+| Kontynuacja 01.12, 66 kg, z tym samym lekiem, od pacjenta | + Kontynuacja 01.12 | bez zmian | bez zmian | bez zmian |
+| Zakończenie 05.10 | + Zakończenie 05.10 | „redukcja w trakcie leczenia — wstępnie (3 mies.)” → „redukcja masy ciała w krótkim oknie — −2,4 kg (−3,5 %) w 3 mies., w tym 1 mies. leczenia redukcyjnego” | „redukcja w trakcie leczenia — wstępnie (3 mies.)” → „spadek BMI w krótkim oknie — −1,6 (−5,4 %) w 3 mies., nadal otyłość (>97c), w tym 1 mies. leczenia redukcyjnego” | aktualnie leczony Wegovy → tylko kiedykolwiek |
+| Zakończenie 05.10 i Włączenie Saxendy 20.11 | + oba | jak wyżej | jak wyżej | aktualnie Wegovy → aktualnie Saxenda |
+| wszystkie wpisy wycofane | pusta | „redukcja w trakcie leczenia — wstępnie (3 mies.)” → „redukcja masy ciała w krótkim oknie — −2,4 kg (−3,5 %) w 3 mies.” | „redukcja w trakcie leczenia — wstępnie (3 mies.)” → „spadek BMI w krótkim oknie — −1,6 (−5,4 %) w 3 mies., nadal otyłość (>97c)” | Wegovy → żadna |
+| zapis bez leczenia, w dzienniku Włączenie 17.06 i Kontynuacja 20.09 | Włączenie, Kontynuacja | „redukcja masy ciała w krótkim oknie — −2,4 kg (−3,5 %) w 3 mies.” → „redukcja w trakcie leczenia — wstępnie (3 mies.)” | „spadek BMI w krótkim oknie…” → „redukcja w trakcie leczenia — wstępnie (3 mies.)” | żadna → aktualnie Wegovy |
+| lek tylko z „Ustaw”, nowa Kontynuacja 01.12 bez leku | + Kontynuacja bez leku | bez zmian | bez zmian | znika „aktualnie, lek Wegovy”; zostaje „aktualnie leczony” i „kiedykolwiek Wegovy” |
+| Kontynuacja 20.07 dopisana wstecz, dawne Zakończenie 10.09 tylko na liście | + Kontynuacja 20.07, Zakończenie zostaje | bez zmian | bez zmian | bez zmian |
+| poprawka 68,9 → 68,2 kg i wycofana Kontynuacja 17.06 | Włączenie, Kontynuacja 10.09 (68,2 kg) | bez zmian | bez zmian | bez zmian |
+| dziennik zgodny z listą, brak dziennika | bez zmian | bez zmian | bez zmian | bez zmian |
+
+A2. To samo porównanie przy innej masie w nowej wizycie, z kolorem oceny. W pozostałych wierszach tabeli A ocena i kolor się nie zmieniają:
+
+| Masa 10.12 | Zmiana tylko w dzienniku | Ocena masy: przed → po | Ocena BMI: przed → po |
+|---|---|---|---|
+| 71 kg | Zakończenie 05.10, także z Włączeniem Saxendy | „brak istotnej odpowiedzi na leczenie — po 3 mies., wstępnie (3 mies.)” (bursztyn) → „stabilny tor masy ciała — w tym 1 mies. leczenia redukcyjnego” (**zielony**) | „brak istotnej odpowiedzi na leczenie — po 3 mies., wstępnie (3 mies.)” (bursztyn) → „utrzymująca się otyłość (>97c) — w tym 1 mies. leczenia redukcyjnego” (bursztyn) |
+| 71 kg | wszystkie wpisy wycofane | „brak istotnej odpowiedzi…” (bursztyn) → „stabilny tor masy ciała” (**zielony**) | „brak istotnej odpowiedzi…” (bursztyn) → „utrzymująca się otyłość (>97c)” (bursztyn) |
+| 71 kg | zapis bez leczenia, w dzienniku pierwsze wpisy | „stabilny tor masy ciała” (zielony) → „brak istotnej odpowiedzi na leczenie — po 3 mies., wstępnie (3 mies.)” (**bursztyn**) | „utrzymująca się otyłość (>97c)” (bursztyn) → „brak istotnej odpowiedzi…” (bursztyn) |
+| 75 kg | Zakończenie 05.10, także z Włączeniem Saxendy | „przyrost masy mimo leczenia redukcyjnego — wstępnie (3 mies.)” (bursztyn) → „przyrost masy w krótkim oknie — +6,1 kg (+8,9 %) w 3 mies., w tym 1 mies. leczenia redukcyjnego” (bursztyn) | „przyrost masy mimo leczenia redukcyjnego — wstępnie (3 mies.)” (bursztyn) → „wzrost BMI w krótkim oknie — +2,1 (+6,7 %) w 3 mies., nadal otyłość (>97c), w tym 1 mies. leczenia redukcyjnego” (bursztyn) |
+| 75 kg | wszystkie wpisy wycofane | jak wyżej, po zmianie bez „w tym 1 mies. leczenia redukcyjnego” | jak wyżej, po zmianie bez „w tym 1 mies. leczenia redukcyjnego” |
+| 75 kg | zapis bez leczenia, w dzienniku pierwsze wpisy | „przyrost masy w krótkim oknie — +6,1 kg (+8,9 %) w 3 mies.” (bursztyn) → „przyrost masy mimo leczenia redukcyjnego — wstępnie (3 mies.)” (bursztyn) | „wzrost BMI w krótkim oknie…” (bursztyn) → „przyrost masy mimo leczenia redukcyjnego — wstępnie (3 mies.)” (bursztyn) |
+
+B. „Edytuj wizytę” z 10.09 i „Zakończ wizytę” bez zmian w formularzu, porównanie 17.06 → 10.09:
+
+| Zmiana tylko w dzienniku | Nowa wersja wizyty | Ocena masy: przed → po |
+|---|---|---|
+| Kontynuacja od pacjenta z tym samym lekiem | nie | bez zmian |
+| lek tylko z „Ustaw”, nowa Kontynuacja 01.12 bez leku | tak | bez zmian; znika „aktualnie, lek Wegovy”, zostaje „aktualnie leczony” i „kiedykolwiek Wegovy” |
+| Zakończenie 05.10, także z Włączeniem Saxendy | tak | bez zmian; listy pacjentów jak w A |
+| wszystkie wpisy wycofane | tak | „…−1,5 kg (−2,1 %) w 2 mies., w trakcie leczenia (2 mies., ocena od 3 mies.)” → bez dopisku o leczeniu |
+| zapis bez leczenia, w dzienniku pierwsze wpisy | tak | odwrotnie: dopisek dochodzi |
+
+C. Analiza trajektorii na Start, otwarta nowa wizyta 71 i 75 kg. Ocena całego okresu leczenia, przed → po:
+
+| Zmiana tylko w dzienniku | Masa, 71 kg | BMI, 71 kg | Masa, 75 kg | BMI, 75 kg |
+|---|---|---|---|---|
+| Zakończenie 05.10 | „redukcja w trakcie leczenia” (zielony), bez zmian | „brak istotnej odpowiedzi na leczenie — po 10 mies.” (bursztyn) → „redukcja w trakcie leczenia” (**zielony**) | „brak istotnej odpowiedzi na leczenie — po 10 mies.” (bursztyn) → „redukcja w trakcie leczenia” (**zielony**) | jak masa |
+| Zakończenie i Włączenie Saxendy 20.11 | „redukcja w trakcie leczenia” (zielony) → brak oceny | „brak istotnej odpowiedzi na leczenie — po 10 mies.” (bursztyn) → brak oceny | „brak istotnej odpowiedzi na leczenie — po 10 mies.” (bursztyn) → brak oceny | jak masa |
+| zapis bez leczenia, w dzienniku pierwsze wpisy | brak oceny → „redukcja w trakcie leczenia — wstępnie (5 mies.)” (zielony) | brak oceny → „brak istotnej odpowiedzi na leczenie — po 5 mies., wstępnie (5 mies.)” (bursztyn) | brak oceny → „przyrost masy mimo leczenia redukcyjnego — wstępnie (5 mies.)” (bursztyn) | brak oceny → „brak istotnej odpowiedzi na leczenie — po 5 mies., wstępnie (5 mies.)” (bursztyn) |
+| wszystkie wpisy wycofane | brak oceny przed zmianą i po niej | jak masa | jak masa | jak masa |
+
+Okres leczenia kończy się na Zakończeniu, więc po zmianie nie obejmuje już przyrostu do 10.12. Zmienia się także długość leczenia w ocenie całej
+trajektorii: „w tym 10 mies. leczenia redukcyjnego” → „w tym 8 mies.…” po Zakończeniu, bez dopisku po wycofaniu, „w tym 5 mies.…” po pierwszych
+wpisach. Kolor tej oceny się nie zmienia.
+
+Ostatni odcinek trajektorii: po Zakończeniu i po pierwszych wpisach nie ma oceny ani przed zmianą, ani po niej, bo pomiar z dziennika dzieli go na
+części krótsze niż 3 miesiące. Po wycofaniu wszystkich wpisów przy 71 kg masa zmienia się z „brak istotnej odpowiedzi na leczenie — po 3 mies.,
+wstępnie (3 mies.)” na „tor masy ciała stabilny, ale BMI w paśmie otyłości (≥97c)”, a BMI na „utrzymująca się otyłość (>97c)”; przy 75 kg z „przyrost
+masy mimo leczenia redukcyjnego — wstępnie (3 mies.)” na „przyrost masy w krótkim oknie — +6,1 kg (+8,9 %) w 3 mies.” i „wzrost BMI w krótkim
+oknie — +2,1 (+6,7 %) w 3 mies., nadal otyłość (>97c)”. Kolor zostaje bursztynowy.
+
+**Wyłącznik.** `LISTA_WIZYTY_Z_DZIENNIKA = false` w `vilda_cykle_leczenia.js` przywraca listy jak przed zmianą i chowa linię. Zapisanych już
+list nie cofa.
+
+**Testy.** Jednostkowe na prawdziwym sejfie i dzienniku: `otylosc-lustro`, `otylosc-fakty-list`, `otylosc-zolta-linia`, `otylosc-lista-wizyty`,
+`otylosc-lista-szybka-sciezka`, `otylosc-linia-karty`; odświeżanie karty i ogłoszenie linii: `otylosc-karta-odswiezanie`. W przeglądarce:
+`home-otylosc-lustro.spec.mjs`, `home-otylosc-lustro-docpro.spec.mjs`, `home-otylosc-lustro-mobile.spec.mjs`. Testy nie są dowodem poprawności medycznej.
+
+## Leczenie otyłości — „+ Kontynuacja” z pomiarem wizyty; lek i dawka z wpisu sprzed daty pomiaru (P-OTYLOSC-KONTYNUACJA, `vilda_cykle_leczenia.js`, `vilda_otylosc_karta_ui.js`, 2026-12-29)
+
+**Status: zaakceptowane klinicznie przez właściciela** — „Przyjmuję całość PR C” (2026-12-29): tabela przypadków niżej, dwie reguły spoza ustaleń,
+zdanie o innej dawce z tego samego dnia i nieaktywne „Z tej wizyty” bez dnia pomiaru. Zmienia się lek i dawka, które okno
+„+ Kontynuacja” podpowiada i zapisuje. Wzory, progi, normy, jednostki, schematy dawek i reguły cykli pozostają bez zmian. Plan:
+`docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 4, PR C.
+
+**Podstawa.** Ustalenia właściciela z 2026-12-28: nr 3 (lek i dawka z ostatniego wpisu przed datą pomiaru, także w starszej wizycie i przy
+pomiarze od pacjenta) i nr 10 (także z Włączenia z tego samego dnia). To reguła podpowiedzi z dokumentacji tego pacjenta, a nie zalecenie
+dawkowania, więc nie ma źródła medycznego; dawki z ChPL zostają w P-OTYLOSC-DAWKA.
+
+**Po co.** Dotąd okno brało lek i dawkę z ostatniego wpisu w ogóle. Przy pomiarze z wcześniejszą datą podpowiadało więc dawkę, której pacjent w
+tym dniu jeszcze nie przyjmował, a po zmianie leku także inny lek.
+
+**Reguła** (`VildaDziennikOtylosci.wpisDoPodpowiedzi`). Dla daty pomiaru, w tej kolejności:
+
+1. Włączenie z tego samego dnia;
+2. ostatni wpis z datą wcześniejszą. Inny wpis z tego samego dnia się nie liczy;
+3. dawny wpis bez daty, gdy żaden z datą nie pasuje.
+
+Bez daty w oknie — ostatni wpis, jak dotąd. Podpowiedź liczy się od nowa po każdej zmianie daty i źródła pomiaru. **Dawki wpisanej ręcznie nic nie
+nadpisuje.** Gdy po jej wpisaniu data zmieniła substancję, okno przed zapisem pyta, czy dawka jest dobra. „Popraw” zostawia lek i dawkę wpisu. Dotyczy każdego dorosłego i dziecka z wpisami leczenia otyłości; dawka jest tekstem z wpisu, bez
+przeliczania jednostek.
+
+**Dwie reguły spoza ustaleń, przyjęte 2026-12-29:**
+
+- data przed pierwszym wpisem: dawka jest pusta, a lek jest z najbliższego późniejszego wpisu. Karta nie ma wyboru leku, więc bez tego wpis nie
+  miałby leku wcale;
+- wpis z dawką, ale bez leku, nadal się zapisuje (jak dotąd). Lek dopisuje się w DocPro.
+
+**Przypadki.** Pacjent fikcyjny, pomiar 77,7 kg. Lista podstawowa: Włączenie 17.01.2026 (0,25 mg), Kontynuacja 17.06 (1,7 mg) i 17.09 (2,4 mg), Wegovy
+co tydzień. „Przed” i „po” wypisało prawdziwe okno i prawdziwy zapis w obu wersjach kodu; „po” pilnuje
+`tests/unit/otylosc-podpowiedz-leku.test.mjs`.
+
+| Nr | Data pomiaru i lista | Podpowiedź przed | Podpowiedź po | Zapis po |
+|---|---|---|---|---|
+| 1 | 01.11.2026, po ostatnim wpisie | Wegovy 2,4 mg / tydz. | bez zmian | Wegovy 2,4 mg / tydz. |
+| 2 | 01.08.2026, między wpisami | Wegovy 2,4 mg / tydz. | Wegovy **1,7 mg / tydz.** (z 17.06) | Wegovy 1,7 mg / tydz. |
+| 3 | 18.09.2026 (starsza wizyta), jest już wpis 05.11 z 1,7 mg | Wegovy 1,7 mg / tydz. | Wegovy **2,4 mg / tydz.** (z 17.09) | Wegovy 2,4 mg / tydz. |
+| 4 | 17.09.2026, dzień ostatniej Kontynuacji | Wegovy 2,4 mg / tydz. | Wegovy **1,7 mg / tydz.** (z 17.06) | Wegovy 1,7 mg / tydz. |
+| 4a | 10.11.2026, dzień otwartej wizyty; dziecko, Włączenie 10.05 z 0,25 mg, Kontynuacja 10.07 z 1,7 mg i wpis z 10.11 z 2,4 mg (od pacjenta albo z gabinetu) | Wegovy 2,4 mg / tydz. | Wegovy **1,7 mg / tydz.** (z 10.07) | Wegovy 1,7 mg / tydz.; to ostatni wpis dnia, więc skutek jest pod tabelą |
+| 5 | 17.01.2026, dzień Włączenia | Wegovy 2,4 mg / tydz. | Wegovy **0,25 mg / tydz.** (z Włączenia) | Wegovy 0,25 mg / tydz. |
+| 6 | 17.10.2026, dzień Włączenia Saxendy 0,6 mg po Zakończeniu Wegovy 05.10; później Kontynuacja 05.11 z 1,2 mg | Saxenda 1,2 mg / dobę | Saxenda **0,6 mg / dobę** (z Włączenia) | Saxenda 0,6 mg / dobę |
+| 7 | 10.07.2025, wcześniejszy cykl: Saxenda od 10.02.2025, 3,0 mg od 12.05, Zakończenie 12.08 | Wegovy 2,4 mg / tydz.; zapis odrzucony, bo zmieniałby lek w cyklu | **Saxenda 3,0 mg / dobę** (z 12.05.2025) | Saxenda 3,0 mg / dobę |
+| 8 | 05.01.2026, przed Włączeniem | Wegovy 2,4 mg / tydz. | Wegovy, **dawka pusta** | odmowa jak dotąd: data wcześniejsza niż Włączenie |
+| 8b | 01.06.2026, pacjent bez Włączenia, pierwszy wpis 17.06 | Wegovy 2,4 mg / tydz. | Wegovy, **dawka pusta** | Wegovy bez dawki |
+| 9 | 01.08.2026, wpisy bez leku z dawką „1 mg” | „—”, 1 mg | bez zmian | bez leku, 1 mg |
+
+**Wpływ kliniczny.** Zapisana dawka i jej data są podstawą okna oceny odpowiedzi wg ChPL (P-OCENA-OD-DAWKI), a lek — cyklu, kryteriów oceny i list
+pacjentów. Po zmianie wpis z wcześniejszą datą nie przesuwa już początku dawki podtrzymującej na dzień, w którym pacjent jej nie przyjmował.
+W przypadku 4 lekarz widzi dawkę sprzed Kontynuacji z tego samego dnia, więc jeśli dawkę wtedy zmieniono, poprawia ją w oknie. Wpisy zapisane przed
+zmianą zostają bez zmian.
+
+**Przypadek 4a — skutek przyjęty 2026-12-29.** Kolejność wpisów z jednego dnia to kolejność ich zapisu, więc nowy wpis „Z tej wizyty” staje się obecną
+dawką. Gdy lekarz nie poprawi podpowiedzi, obecna dawka cofa się z 2,4 na 1,7 mg, okno oceny (u tego dziecka od 02.02.2027) znika, a następna
+„+ Kontynuacja” też podpowiada 1,7 mg. Przed zmianą zostawało 2,4 mg i to samo okno oceny. Dlatego okno mówi przy dawce: „Wpis z tego
+dnia ma dawkę 2,4 mg / tydz.”. Podpowiedzi to nie zmienia. Zdanie dotyczy ostatniego wpisu z dnia pomiaru z tym samym lekiem, bez Zakończenia,
+i znika, gdy w polu jest ta sama dawka. U dorosłych ChPL nie wyznacza okna oceny Wegovy, więc zmienia się sama obecna dawka i podpowiedź.
+
+**Pomiar wizyty.** Wpis „Z tej wizyty” bierze datę, masę i wzrost z formularza otwartej wizyty, bez przepisywania. Ta sama wizyta może mieć jeden taki
+wpis. Pomiar poza zakresem okna (masa ponad 500 kg, wzrost ponad 260 cm) nie zapisze się, a okno odsyła do Analizy. Gdy dawna wizyta nie ma znanego
+dnia pomiaru, „Z tej wizyty” jest nieaktywne: dzień zapisania karty datą pomiaru nie jest. Zmiana pomiaru w wizycie nie zmienia wpisu: Karta pokazuje obie wartości, a uzgadnia je „Popraw”. Wpis, w którym choć jedna wartość jest od
+pacjenta, liczy się jako wpis od pacjenta: nie zapisuje wizyty i jej nie zmienia.
+
+**„0x50” w masie i wzroście** nie jest już liczbą: okno odmawia przy polu (dotąd zapisywało 80 kg). Tak samo „0b…” i „0o…”. „80,5” i „,5” działają
+jak dotąd.
+
+**Testy.** Jednostkowe na prawdziwym sejfie i dzienniku: `otylosc-podpowiedz-leku`, `otylosc-wizyta-reguly`, `otylosc-karta-teksty`,
+`otylosc-karta-zapis`. W przeglądarce: `otylosc-kontynuacja-wizyta.spec.mjs`, `otylosc-kontynuacja-wizyta-mobile.spec.mjs` i
+`otylosc-kontynuacja-wizyta-offline.spec.mjs`. Testy nie są dowodem poprawności medycznej.
 
 ## Pomiary z dziennika leczenia na siatkach i w analizie trajektorii Karty pacjenta (P-OTYLOSC-SIATKI, SW 1.1.559, `vilda_cykle_leczenia.js` 11, `vilda_trajectory_analysis.js` 46, `vilda_auth_ui.js` 574, `vilda_auth_ui.css` 86, 2026-11-19)
 
@@ -62674,7 +63492,7 @@ nadawania identyfikatorów.
 - Dawny pomiar bez dnia, który w karcie, która zostaje, jest bieżącym pomiarem wizyty, nadal
   pojawia się osobno (pkt 7).
 - Pomiar usunięty ze wspólnej karty po scaleniu, a przed ponowieniem zapisu z formularza,
-  który nadal go ma, wraca. Tak było też wcześniej; zmiana wymaga decyzji właściciela.
+  który nadal go ma, wraca bez pytania, także mimo śladu usunięcia (P-SLAD-USUNIECIA, Granice). Zmiana wymaga decyzji właściciela.
 
 | Formularz dawnej karty (104 mies., dane fikcyjne) | Wspólna karta | Po ponowieniu zapisu |
 |---|---|---|
@@ -63394,7 +64212,8 @@ wizyty. Bez zmian działa Free oraz zapis wczytanego pliku bez karty pacjenta.
 Nowa wizyta osoby dorosłej zapisuje pomiary z dzieciństwa we „Wzrastaniu” także wtedy,
 gdy pacjent ma zapisany wzrost rodziców (P-SPOZYCIE-DOROSLY, 2026-12-22). Dotąd zostawały
 wtedy tylko w poprzedniej wizycie. Pomiary utracone przed tą poprawką nie wracają same.
-Mogą być w poprzedniej wizycie pacjenta albo w kopii zapasowej.
+Mogą być w poprzedniej wizycie pacjenta albo w kopii zapasowej. Z poprzedniej wizyty
+przywraca je decyzja lekarza (sekcja „Odzyskanie pomiarów z wcześniejszej wizyty”).
 
 **Wpływ kliniczny.** Po korekcie Karta nadal pokazuje wcześniejsze pomiary,
 a w miesiącu 18 l. 0 mies. także siatki i tempo wzrastania. Wzory, normy, progi
@@ -63436,6 +64255,169 @@ odświeżenie, granica 18 lat, starsze zapisy, Karta),
 nowa wizyta i korekta, „Zapisz” i „Zakończ wizytę”, „×” i poprawka z odświeżeniem,
 DocPro, poprawka przed pierwszym zapisem). Status: zgoda właściciela z 2026-12-22 na
 zachowanie pomiarów i na wyjątek dla różnicy, która jest już w zapisie.
+
+### P-PRO-HISTORY • Odzyskanie pomiarów z wcześniejszej wizyty (2026-12-23)
+
+**Problem.** Od 22.11.2026 (wersja 1.1.563) do 22.12.2026 (wersja 1.1.852) ponowny zapis wizyty osoby od 18 lat
+usuwał z niej pomiary z dzieciństwa. Karta pacjenta czyta najnowszą wizytę, więc znikały z „Historii” i z „Postępów”.
+Zostawały we wcześniejszej wizycie.
+
+**Zasada.** Gdy w najnowszej wizycie osoby dorosłej (PRO) nie ma żadnego pomiaru z tabeli „Wzrastanie” wcześniejszej
+wizyty, lekarz może obejrzeć listę tych pomiarów i wybrać, które wracają.
+- Program niczego nie dodaje sam: ani przy otwarciu karty, ani przy synchronizacji. Odczyt niczego nie zapisuje.
+- Wybrane pomiary są dopisywane do najnowszej wizyty ze wszystkimi polami. Wcześniejsza wizyta się nie zmienia.
+- Na liście jest też pomiar wykonany podczas samej wcześniejszej wizyty. Nie ma go tam, gdy jest późniejszy niż
+  najnowsza wizyta albo gdy Karta pokazuje go już jako punkt leczenia GH. Wyjątek: gdy tamta wizyta ma datowany wiek
+  kostny, którego punkt leczenia nie ma, pomiar jest na liście. Po dodaniu liczy się z punktem jako jeden
+  (P-TEMPO-GH-KOPIA).
+- Pomiar z czynnym śladem usunięcia (P-SLAD-USUNIECIA) w późniejszej wizycie jest na liście, ale nigdy nie jest od razu
+  zaznaczony, także gdy późniejsza wizyta miała go pod innym identyfikatorem (ten sam miesiąc, te same liczby i brak
+  dwóch różnych dni). Nie jest pomijany z powodu śladu, bo lekarz mógł go potem wpisać ponownie. Pozostałe warunki listy
+  się nie zmieniają: pomiar usunięty pojedynczo, gdy inne przetrwały, nie wraca. Ślad, po którym pomiar wrócił w jeszcze
+  późniejszej wizycie, nie działa. Odzyskanie pomiaru ze śladem pod tym samym identyfikatorem odnotowuje, że wrócił.
+- Program nie wie, czy pomiar zniknął przez błąd, czy lekarz go usunął lub poprawił. Lekarz widzi o tym informację.
+- Jeśli w najnowszej wizycie został choć jeden pomiar z tej tabeli, program uznaje, że pozostałe usunięto pojedynczo.
+  Tak samo porównuje wcześniejsze wizyty między sobą: gdy późniejsza zachowała część tabeli, pomiary usunięte kolejno
+  w następnych wizytach nie wracają z najstarszej.
+- Po decyzji lista nie wraca, także gdy dodany pomiar zostanie potem usunięty albo poprawiony w Karcie: w tej samej
+  albo dopiero w następnej wizycie. Odłożenie decyzji niczego nie zapisuje. Wyjątek: gdy ta albo następna wizyta
+  znowu straci całą tabelę, na listę wracają pomiary, które lekarz wtedy dodał. Pominięte nie wracają.
+- O tym, co stało się z dodanym pomiarem, świadczy pierwsza wizyta, w której go nie ma. Wizyta bez tabeli: pomiar
+  utracono. Ta sama wizyta z tabelą: usunięto go albo poprawiono. W następnej wizycie sam brak pomiaru niczego nie
+  dowodzi, bo mogło ją zapisać urządzenie, które nie znało jeszcze odzyskania. Dowodem jest nowy ślad usunięcia
+  (P-SLAD-USUNIECIA). Program uznaje wtedy, że tabela wizyty z decyzją przetrwała, i nie proponuje też jej pozostałych
+  pomiarów. Dodany pomiar bez identyfikatora dostaje go przy odzyskaniu, na każdym urządzeniu taki sam, więc jego poprawka jest rozpoznawana jako ten
+  sam pomiar. Bez dowodu dodane pomiary wracają na listę, a pominięte nie. Gdy
+  następna wizyta ma w tabeli pomiar wizyty z decyzją, nie są zaznaczone. Lista wraca więc także po „Zapisz to, co
+  w formularzu” w oknie zapisu i po usunięciu wersją aplikacji sprzed 29.12.2026, która śladu nie zostawiała. Tak samo
+  może wrócić pomiar z wizyty w dawnym kształcie (identyfikator `m-para-…`), najpierw poprawiony, a potem usunięty.
+  Gdy w jednym miesiącu były dwa pomiary o tych samych liczbach, a lekarz dodał jeden i pominął drugi, po ponownej
+  utracie tabeli dodany nie wraca na listę: pominięty ma ten sam miesiąc, wzrost i masę. Oba są we wcześniejszej wizycie.
+- W zapisie wizyty zostaje: kto i kiedy zdecydował, z której wizyty, co dodano i co zostawiono.
+- Gdy nie ma wcześniejszej wizyty, program nie ma skąd odzyskać pomiarów. Źródłem nie jest wizyta z kosza, historia
+  Free ani kopia w „Szacowanym spożyciu energii”.
+- Dane Free i PRO pozostają rozdzielone. Program nie dopisuje tempa, SDS ani prognoz.
+- Listy nie ma w trakcie edycji wizyty, przy „Konflikcie korekt” ani przed decyzją w „Sprawdź pomiary”.
+
+**Od razu zaznaczone** są tylko pomiary, przy których nic nie wskazuje na usunięcie ani poprawkę. To ustawienie pola
+wyboru, a nie ocena programu. Muszą być spełnione oba warunki:
+- kopia pomiaru w „Spożyciu” się nie różni, także wiekiem kostnym, i nie zniknęła, jeśli miała ją wcześniejsza wizyta;
+- następna wizyta straciła tabelę w pierwszym zapisie albo w jedynym zapisie po nim, więc nikt nie mógł w tym czasie
+  zmienić pomiaru w Karcie. Zamiast tego wystarczy, że w „Spożyciu” nadal jest zgodna kopia z tym samym identyfikatorem.
+
+**Dwie wcześniejsze wizyty z inną wartością tego samego pomiaru** (ten sam miesiąc wieku i brak dwóch różnych dni).
+Przy wspólnym identyfikatorze na liście jest tylko nowsza. Bez niego są obie, każda pod swoją wizytą, a starsza nie
+jest zaznaczona, bo mogła zostać poprawiona. Lekarz wybiera jedną; zapis obu naraz jest wstrzymany. Dwa pomiary
+z tabeli jednej wizyty wracają tak, jak były w niej zapisane.
+
+**Nie do wyboru** są pomiary, których dodanie dałoby dwie wartości tego samego pomiaru. Program pokazuje obie i żadnej
+nie wybiera:
+- w najnowszej wizycie jest już inny pomiar z tego miesiąca wieku i nie mają różnych dni. Może to być pomiar z tabeli,
+  bieżący pomiar albo punkt leczenia GH z inną liczbą. Punkt GH z tą samą liczbą (różnica do 0,11 cm i 0,11 kg) i dodany
+  wiersz to nadal jeden pomiar;
+- kopia w „Spożyciu” z tym samym identyfikatorem ma inną liczbę albo inny dzień, także gdy dzień jest tylko w jednym
+  z zapisów. Karta odmówiłaby potem poprawienia i usunięcia takiego pomiaru. Kopia punktu leczenia GH w „Spożyciu”
+  należy do punktu i nie jest z pomiarem porównywana.
+
+**Po odzyskaniu** pomiar można w Karcie poprawić i usunąć tak jak każdy inny, razem z jego kopią w „Spożyciu”, także
+bez wspólnego identyfikatora (K13). Wiek kostny czyta się tak jak w całej Karcie (P-WIEK-KOSTNY-ZAPIS), a zapisana
+wartość się nie zmienia. Dwa pomiary z tego samego miesiąca wieku i różnych dni zostają osobno.
+
+**Wpływ kliniczny.** Wzory, normy, progi i jednostki bez zmian. Bieżący pomiar się nie zmienia. „Historia” i siatki
+(do 18 lat 0 mies.) pokazują tempo policzone z większej liczby punktów, także z pomiaru samej wcześniejszej wizyty.
+„Postępy” osoby dorosłej znowu liczą zmianę masy i klasy BMI także z pomiarów z dzieciństwa, tak jak u osoby, u której
+pomiary nie zniknęły. Klasy BMI są tam klasami dla dorosłych także przy punktach sprzed 18. roku życia. To zachowanie
+sprzed tej zmiany; reguła odzyskiwania go nie ustala.
+
+**Przykłady (dane fikcyjne).** Joanna Fikcyjny, ur. 17.06.2008. Wizyta 17.05.2026 (17 lat 11 mies., 165 cm, 58 kg) ma
+pomiary: 7 lat, 123,6 cm, 23,9 kg; 9 lat, 135 cm, 29,9 kg; 10 lat, 141 cm, 33 kg, wiek kostny 9,5 roku; 12 lat, 153 cm,
+40 kg. Na wizycie 17.12.2026 (18 lat 6 mies.) poprawiono masę na 61 kg i pomiary zniknęły.
+
+| wejście | oczekiwany wynik |
+|---|---|
+| otwarcie karty | pięć pomiarów na liście (cztery i 17 lat 11 mies.), wszystkie zaznaczone; nic nie zapisano |
+| wybrane 9 i 10 lat | oba w najnowszej wizycie, 10 lat z wiekiem kostnym 9,5; masa 61 kg bez zmian; lista nie wraca |
+| nic nie wybrano, decyzja zapisana | bez nowych pomiarów; lista nie wraca, także po następnej wizycie |
+| w najnowszej wizycie został pomiar z 9 lat | brak listy |
+| wybrane 9 i 10 lat, potem ponowna utrata tabeli w tej samej wizycie | na liście tylko 9 i 10 lat |
+| wybrane 10 lat, w następnej wizycie usunięte albo poprawione w Karcie na 142 cm | brak listy |
+| wybrane 7 i 10 lat oraz 17 lat 11 mies.; drugie urządzenie, jeszcze bez tej zmiany, zapisuje następną wizytę | te trzy na liście, niezaznaczone; 9 i 12 lat nie wracają |
+| to samo, a drugie urządzenie wpisało w następnej wizycie własne 10 lat, 142 cm | 7 lat i 17 lat 11 mies. do wyboru, 10 lat pokazane z obiema wartościami, nie do wyboru |
+| 10 lat ma w późniejszej wizycie inny identyfikator, usunięte w Karcie, potem utrata reszty | 10 lat na liście, niezaznaczone |
+| wybrane 9 i 10 lat, tabelę traci dopiero następna wizyta | 9 i 10 lat oraz pomiar wizyty z decyzją (18 lat 6 mies.) |
+| 10 lat bez identyfikatora: nowsza wizyta 142 cm, starsza 141 cm | obie na liście, 141 cm niezaznaczone, zapis jednej |
+| 10 lat usunięte w Karcie, potem utrata reszty w tej samej wizycie | 10 lat na liście, niezaznaczone |
+| to samo, a w „Spożyciu” została zgodna kopia z tym samym identyfikatorem | 10 lat na liście, niezaznaczone |
+| w „Spożyciu” kopia z 10 lat ma 142 cm i ten sam identyfikator | 10 lat pokazane z obiema wartościami, nie do wyboru |
+| w „Spożyciu” jedyna kopia z 10 lat ma 142 cm i nie ma identyfikatora | 10 lat do wyboru, niezaznaczone, z podaną drugą wartością |
+| w „Spożyciu” dwie kopie z 10 lat: 142 i 143 cm, albo jedna z innym identyfikatorem | 10 lat do wyboru, niezaznaczone |
+| pomiar z dawnego zapisu (10 lat, 141 cm) poprawiony w Karcie na 142 cm albo na 10 lat 1 mies., tabela jest | brak listy |
+| wiek kostny 9,5 roku z 10 lat powtórzony w wizycie 17 lat 11 mies. | 9,5 tylko przy 10 latach, przy 17 latach 11 mies. brak |
+| w „Spożyciu” ta kopia ma inny tylko wiek kostny | 10 lat do wyboru, niezaznaczone |
+| punkt leczenia GH: 10 lat, 141 cm, 33 kg | 10 lat do wyboru; po dodaniu w „Historii” jeden pomiar z 10 lat |
+| punkt leczenia GH: 10 lat, 141 cm, 32 kg | 10 lat pokazane z obiema wartościami, nie do wyboru |
+| po odzyskaniu 10 lat: poprawka masy 33 → 34 kg w Karcie | 34 kg w „Historii” i w kopii w „Spożyciu”, wiek kostny 9,5 |
+| konto Free albo plan jeszcze nieustalony | brak listy |
+
+**Najnowsza wizyta w dawnym kształcie.** Wizyta zapisana, zanim historie Free i PRO rozdzielono, ma też tabelę podstawową.
+Karta pokazuje i zapisuje ją bez tej tabeli, więc odzyskanie robi tak samo. Pomiar obecny w obu tabelach zachowuje
+identyfikator, pod którym widzi go Karta (P-ZGODNA-KOPIA). Cały dawny zapis trafia przed decyzją do dziennika wizyty.
+Wyszukiwanie też porównuje wizyty w postaci, którą pokazuje Karta, więc rozpoznaje taki pomiar po poprawce i po zmianie
+wieku.
+
+**Wiek kostny wcześniejszej wizyty** wraca z jej własnym pomiarem tylko jako badanie z tej wizyty, według reguły listy
+„Historia” (P-WIEK-KOSTNY-ODCZYT). Wartość powtórzona z dawniejszego pomiaru zostaje przy dawniejszym pomiarze.
+
+**Dwa pomiary z jednego miesiąca wieku.** Kopia w „Spożyciu”, która odpowiada zapisanemu pomiarowi z innego dnia, nie jest
+uznawana za poprawioną wartość.
+
+**Tabela tylko z pomiarem poprzedniej wizyty.** Formularz nowej wizyty miał wtedy wcześniejsze pomiary, a lekarz usunął je
+przyciskiem „×”. Lista może je pokazać, ale niezaznaczone, także gdy pomiar poprzedniej wizyty nie ma identyfikatora
+albo w „Spożyciu” zostały zgodne kopie.
+
+**Ograniczenia.** Poprawka w Karcie nie zostawia śladu, którego pomiaru dotyczyła (R-14), tak samo usunięcie sprzed
+29.12.2026. Lista może też pokazać pomiar usunięty celowo, niezaznaczony. Lista pojawia się również wtedy, gdy nic nie
+zginęło, a lekarz usunął w następnej wizycie jedyny pomiar z tabeli albo kolejno wszystkie, także z kopią
+w „Spożyciu”. Takie pomiary są niezaznaczone. Gdy lekarz poprawił tak jedyny pomiar, który nie ma identyfikatora, lista
+pokazuje obie wartości, a pomiar jest nie do wyboru. Po decyzji lista może wrócić, gdy w następnej wizycie z całej
+tabeli został tylko nowo wpisany pomiar: program nie odróżnia wtedy usunięcia od utraty.
+Gdy wcześniejsza wizyta osoby dorosłej też nie ma tabeli, na liście są pomiary z dawniejszej wizyty z tabelą, a pomiaru
+wykonanego podczas tej wizyty bez tabeli nie ma. Gdy po decyzji wizyta z tą decyzją straci tabelę, a przed otwarciem
+listy ktoś dopisze w niej nowy pomiar, dodane wcześniej pomiary nie wracają na listę. Tak samo w następnej wizycie, gdy
+taki dopisany pomiar potem usunięto.
+Gdy wcześniejsza wizyta sama czeka na rozstrzygnięcie sprzecznych pomiarów, jej pomiar bez identyfikatora, w nowszej
+wizycie poprawiony w Karcie na inny wiek, może być na liście, niezaznaczony. Dodany ręcznie byłby w „Historii” dwa razy,
+pod dwoma wiekami.
+Zapisanej decyzji nie da się cofnąć. We wszystkich tych przypadkach pomiary zostają we wcześniejszej wizycie.
+
+**Przycisk i okno w Karcie.** Gdy jest co odzyskać, przy wizycie jest przycisk „Pomiary z wcześniejszej wizyty”.
+Widać go tylko w Karcie otwartej do odczytu. Nie ma go w trakcie edycji ani wtedy, gdy formularz trzyma dane z innego
+planu. Listę Karta czyta przy każdym otwarciu wizyty i nie trzyma jej w pamięci po blokadzie sejfu ani po zmianie
+konta. Gdy zapis został wstrzymany, bo wizyta się zmieniła, po zamknięciu okna przycisk otwiera listę odczytaną od nowa.
+Kliknięcie w trakcie tego odczytu czeka na nową listę.
+Brzmienia przyjął właściciel; zmiana wymaga jego zgody.
+- „Tych pomiarów nie ma w najnowszej wizycie (17.12.2026). Mógł je pominąć błąd programu przy zapisie wizyty osoby
+  dorosłej. Mogły też zostać celowo usunięte albo poprawione. Program tego nie rozróżnia.”
+- „Zaznacz pomiary, które mają wrócić do historii pacjenta. Wcześniejsza wizyta się nie zmieni.”
+- Pod wizytą źródłową są pomiary: dzień albo „Bez daty”, wiek, wzrost, masa i wiek kostny. Niezaznaczony obok
+  zaznaczonych: „Sprawdź przed dodaniem. Ten pomiar mógł zostać celowo usunięty albo poprawiony.”
+- Pomiar nie do wyboru nie ma pola. Program pokazuje obie wartości: „W najnowszej wizycie jest już pomiar z tego
+  wieku: […]. Drugi nie zostanie dodany. W razie potrzeby popraw go w zakładce „Historia”.” albo „W „Szacowanym
+  spożyciu energii” ten pomiar jest zapisany inaczej: […]. Mógł zostać celowo poprawiony, dlatego program go nie doda.”
+  Przy punkcie leczenia GH nie ma zdania o zakładce „Historia”, bo tego punktu nie poprawia się w tej zakładce.
+- Zapisuje dopiero „Dodaj zaznaczone (2)” albo „Nie dodawaj żadnego pomiaru”. Nad przyciskami jest zdanie, że
+  pozostałe pomiary nie pojawią się ponownie i zostaną we wcześniejszej wizycie. „Zdecyduję później” i Esc zamykają okno
+  bez zapisu, a przycisk zostaje.
+- Po zapisie Karta otwiera się na „Historii”. Klawiatura zaczyna od wybranej zakładki pacjenta, bo przycisku już nie ma.
+  Zapis czeka, aż formularz otwartej wizyty dokończy odczyt. Zaznaczanie w oknie nie jest zmianą formularza
+  (P-WPIS-PRZED-BAZA).
+
+Testy: `tests/unit/odzyskanie-pomiarow-sejf.test.mjs` (wyszukiwanie, zapis, wizyta w dawnym kształcie, dwa urządzenia, zgodność z K13, wiekiem
+kostnym i punktami leczenia GH), `tests/unit/odzyskanie-pomiarow-karta.test.mjs` (kiedy Karta czyta listę)
+i `tests/e2e/gabinet-pomiary-z-wczesniejszej-wizyty.spec.mjs` (okno na komputerze i telefonie, obie decyzje, odłożenie,
+poprawka i usunięcie odzyskanego pomiaru, odmowa zapisu i blokada sejfu). Status: właściciel przyjął okno,
+brzmienia i zasady 2026-12-23 („Przyjmuję A i B”)
+a powrót dodanych pomiarów na listę, gdy brakuje ich w następnej wizycie, 2026-12-29.
 
 ### P-WYLOGUJ-PYTANIE • „Wyloguj się” pyta o niezapisane zmiany (2026-12-23)
 
@@ -63529,6 +64511,16 @@ bezpośrednio.
   pacjenta (np. dawkowanie antybiotyku), nie są niezapisaną zmianą.
 - Szybka ścieżka w trakcie zapisu albo z niepotwierdzonym zapisem rozpoznania ma
   okno „Nie można jeszcze potwierdzić zapisu”, bo karta pacjenta już powstaje.
+- „Usuń”, „Cofnij” i „Przywróć” wpisu leczenia otyłości zapisują się bez okna.
+  „Wyloguj się” czeka na wynik tego zapisu, także gdy Karta jest w innym panelu
+  albo dotyczy innego pacjenta niż formularz. Po udanym zapisie wylogowanie
+  następuje samo, a po nieudanym lekarz zostaje i widzi błąd w Karcie.
+- „Zapisz i wyloguj się”, gdy rekord zmieniono w drugim oknie lub na innym
+  urządzeniu: okno wylogowania ustępuje i widać pytanie formularza „Ktoś inny
+  zmienił ten rekord…”. „Anuluj zapis” wraca do okna wylogowania bez zapisu,
+  a po wyborze wersji zapis się kończy i następuje wylogowanie.
+- Okno wylogowania nie powtarza zdania „Dodany wpis leczenia otyłości zostanie.”,
+  bo w trybach trzymających dane tylko w sesji mogłoby być nieprawdziwe.
 - Blokada sejfu zamyka otwarte pytanie bez wyboru. Pytanie niczego nie zapisuje
   w pamięci przeglądarki, a wylogowanie czyści stan karty jak dotąd.
 - Karta przeglądarki ma własną sesję. Wylogowanie w jednej nie zamyka drugiej ani
@@ -63542,13 +64534,16 @@ elemencie: `vilda_home_tools.js`, `vilda_home_diet.js`, `vilda_home_growth.js`,
 `vilda_patient_treatment_ui.js`, `vilda_gh_punkty_karta.js`, `vilda_auth_ui.js`,
 `vilda_care_templates.js`, `vilda_publication_creator.js`, `vilda_patients_list.js`,
 `vilda_epicrisis_ui.js`, `vilda_lab_packages.js`, `gh_therapy_monitor.js`,
-`obesity_therapy_monitor.js` i `bisphos_therapy_monitor.js`. Strony bez strażnika wczytują go przy kliknięciu; gdy się nie
-wczyta w 4 s (np. bez internetu), o niezapisane albo niepewne dane pyta samo
+`obesity_therapy_monitor.js` i `bisphos_therapy_monitor.js`. Trwający zapis wpisu
+podaje `vilda_otylosc_karta_ui.js` (`trwajacyZapis`), a o tym, czy widać pytanie
+formularza, decyduje `saveQuestionHidden` w `vilda_data_import_export.js`. Strony bez strażnika
+wczytują go przy kliknięciu; gdy się nie wczyta w 4 s (np. bez internetu), o niezapisane albo niepewne dane pyta samo
 okno przeglądarki.
 
 **Testy.** `tests/unit/wyloguj-pytanie.test.mjs`,
 `tests/e2e/wyloguj-pytanie.spec.mjs`, `tests/e2e/wyloguj-pytanie-okna.spec.mjs`
-(okna edycji: po zmianie i otwarte bez zmian) i, dla telefonu,
+(okna edycji: po zmianie i otwarte bez zmian, zapis wpisu leczenia otyłości, zmiana
+z drugiego okna), `tests/unit/native-save-owned-carry.test.mjs` i, dla telefonu,
 `tests/e2e/wyloguj-pytanie-mobile.spec.mjs`. Przypadek: fikcyjna Lena, zapisana masa
 29,5 kg, wpisana 31,5 kg. Zapis daje w kartotece 31,5 kg, odrzucenie i blokada po
 bezczynności 29,5 kg. W „Komputer w pracy” 31,5 kg jest po ponownym zalogowaniu

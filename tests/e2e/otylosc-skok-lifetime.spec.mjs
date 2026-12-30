@@ -1,5 +1,6 @@
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '@playwright/test';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 test.beforeEach(prepareFictionalPlan);
 
@@ -157,6 +158,9 @@ async function card(page, id) {
   await expect(page.locator('.vilda-auth-patient-card')).toBeVisible();
   await page.locator('.vilda-ko-seg').getByRole('tab', { name: /^Wpisy/ }).click();
   await expect(page.locator('.vdo')).toBeVisible();
+  // „Edytuj w DocPro →” jest po dotknięciu wiersza; karta innego pacjenta może nie mieć tego Włączenia.
+  const start = page.locator('.vdo-list:not(.vdo-list-deleted) > .vdo-item[data-date="2026-04-14"]');
+  if (await start.count()) await rozwin(start);
   await page.waitForFunction(() => history.state?.vildaNavSentinel === true);
 }
 const edit = page => page.locator('.vdo-list:not(.vdo-list-deleted) > .vdo-item[data-date="2026-04-14"]')

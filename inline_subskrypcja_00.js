@@ -1,4 +1,167 @@
-(function(){"use strict";var b=String(window.VILDA_SYNC_WORKER_URL||"https://vilda-sync.maciej-4b9.workers.dev").replace(/\/$/,""),e=document.getElementById("subTrialBtn"),P=document.getElementById("subTrialStatus"),f=document.getElementById("subBuyBtn"),c=document.getElementById("subBuyStatus");function z(t){try{return new Date(t).toLocaleDateString("pl-PL",{day:"2-digit",month:"long",year:"numeric"})}catch{return t}}function m(){var t=window.VildaVault,n=window.VildaProAccess,a=window.VildaSession,p=t&&typeof t.isUnlocked=="function"&&t.isUnlocked(),o=a&&typeof a.hasSessionKey=="function"&&a.hasSessionKey(),u=a&&typeof a.isGuestMode=="function"&&a.isGuestMode(),j=!u&&(p||o);if(!j){e.textContent="Zaloguj si\u0119, aby aktywowa\u0107",e.disabled=!1,e.className="sub-plan__cta sub-plan__cta--pro",e.onclick=function(){var i=window.VildaAuthUI;if(i)try{if(typeof i.isGuestMode=="function"&&i.isGuestMode()&&typeof i.exitGuestMode=="function"){i.exitGuestMode();return}if(typeof i.showStartupScreen=="function"){i.showStartupScreen({context:"pro-signup"});return}}catch{}window.location.href="index.html"};return}e.onclick=A;var r=n&&n.getSnapshot&&n.getSnapshot(),S=r&&r.userId||null,y=!1;if(S){var h=t&&typeof t.getCurrentUser=="function"?t.getCurrentUser():null,d=h&&h.userId||null;if(!d)try{var k=window.sessionStorage&&window.sessionStorage.getItem("vilda-vault-session-v2");if(k){var v=JSON.parse(k);d=v&&v.userId||null}}catch{}y=!!(d&&S===d)}if(y&&n&&typeof n.hasAccess=="function"&&n.hasAccess()){if(r&&r.validUntil){var w=Math.ceil((new Date(r.validUntil).getTime()-Date.now())/864e5),g="Okres pr\xF3bny PRO aktywny do "+z(r.validUntil)+".";w<=7&&w>0&&(g+=" Pozosta\u0142o "+w+" "+(w===1?"dzie\u0144":"dni")+"."),s(g,"success")}e.textContent="Wykup subskrypcj\u0119 \u2192",e.disabled=!1,e.className="sub-plan__cta sub-plan__cta--pro",e.onclick=function(){s("P\u0142atno\u015Bci online b\u0119d\u0105 dost\u0119pne wkr\xF3tce. Dzi\u0119kujemy za zainteresowanie! \u2709 kontakt@wagaiwzrost.pl","warn")};return}if(y&&r&&r.validUntil&&new Date(r.validUntil).getTime()<Date.now()){s("Tw\xF3j okres pr\xF3bny PRO wygas\u0142 "+z(r.validUntil)+".","warn"),e.textContent="Wykup subskrypcj\u0119 \u2192",e.disabled=!1,e.className="sub-plan__cta sub-plan__cta--pro",e.onclick=function(){s("P\u0142atno\u015Bci online b\u0119d\u0105 dost\u0119pne wkr\xF3tce. Dzi\u0119kujemy za zainteresowanie! \u2709 kontakt@wagaiwzrost.pl","warn")};return}e.textContent="Odblokuj 30 dni PRO za darmo \u2192",e.disabled=!1,e.className="sub-plan__cta sub-plan__cta--pro"}function s(t,n){P.textContent=t,P.className="sub-trial-status sub-trial-status--"+n}function T(){P.textContent="",P.className="sub-trial-status"}async function A(){var t=window.VildaVault;if(!t||typeof t.isUnlocked!="function"||!t.isUnlocked()){window.location.href="index.html";return}e.disabled=!0,e.textContent="Aktywuj\u0119\u2026",T();var n;try{n=await t.getSyncMaterial()}catch{s("Nie mo\u017Cna odczyta\u0107 danych konta. Spr\xF3buj ponownie.","error"),e.textContent="Odblokuj 30 dni PRO za darmo \u2192",e.disabled=!1;return}var a=n.slotId,p=n.authToken;try{var o=await fetch(b+"/v1/slots/"+a+"/trial",{method:"POST",headers:{Authorization:"Bearer "+p,"Content-Type":"application/json"}}),u;try{u=await window.VildaNetworkBody.json(o, window.VildaNetworkBody.limits.control)}catch{u={}}if(o.ok){window.VildaProAccess&&typeof window.VildaProAccess.setPlan=="function"&&window.VildaProAccess.setPlan("pro",u.validUntil||null);var j=o.status===200?"\u2705 Plan PRO zsynchronizowany! Za chwil\u0119 aplikacja si\u0119 od\u015Bwie\u017Cy\u2026":"\u{1F389} Plan PRO aktywowany! Za chwil\u0119 aplikacja si\u0119 od\u015Bwie\u017Cy\u2026";s(j,"success"),setTimeout(function(){window.location.reload()},1800)}else if(o.status===401||o.status===403){s("Rejestruj\u0119 konto\u2026","info");try{var r=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(p)),S=Array.from(new Uint8Array(r)).map(function(l){return l.toString(16).padStart(2,"0")}).join(""),y=await fetch(b+"/v1/slots/"+a+"/register-identity",{method:"POST",headers:{"X-Auth-Token-Hash":S}});if(!y.ok){var h;try{h=await window.VildaNetworkBody.json(y, window.VildaNetworkBody.limits.control)}catch{h={}}var d=h&&h.error;throw new Error(typeof d=="string"?d:d&&d.message||"B\u0142\u0105d rejestracji: "+y.status)}s("Aktywuj\u0119 plan PRO\u2026","info");var k=await fetch(b+"/v1/slots/"+a+"/trial",{method:"POST",headers:{Authorization:"Bearer "+p,"Content-Type":"application/json"}}),v;try{v=await window.VildaNetworkBody.json(k, window.VildaNetworkBody.limits.control)}catch{v={}}if(k.ok){window.VildaProAccess&&typeof window.VildaProAccess.setPlan=="function"&&window.VildaProAccess.setPlan("pro",v.validUntil||null),s("\u{1F389} Plan PRO aktywowany! Za chwil\u0119 aplikacja si\u0119 od\u015Bwie\u017Cy\u2026","success"),setTimeout(function(){window.location.reload()},1800);return}else{var w=v&&v.error,g=typeof w=="string"?w:w&&w.message||"B\u0142\u0105d serwera "+k.status;throw new Error(g)}}catch(l){s("B\u0142\u0105d aktywacji: "+(l.message||"Spr\xF3buj ponownie."),"error"),e.textContent="Odblokuj 30 dni PRO za darmo \u2192",e.disabled=!1;return}}else{var i=u&&u.error,C=typeof i=="string"?i:i&&i.message||"B\u0142\u0105d serwera "+o.status;throw new Error(C)}}catch(l){l.name==="TypeError"?s("Brak po\u0142\u0105czenia z serwerem. Sprawd\u017A internet i spr\xF3buj ponownie.","error"):s("B\u0142\u0105d: "+(l.message||"Spr\xF3buj ponownie."),"error"),e.textContent="Odblokuj 30 dni PRO za darmo \u2192",e.disabled=!1}}
+(function(){"use strict";var b=String(window.VILDA_SYNC_WORKER_URL||"https://vilda-sync.maciej-4b9.workers.dev").replace(/\/$/,""),e=document.getElementById("subTrialBtn"),P=document.getElementById("subTrialStatus"),f=document.getElementById("subBuyBtn"),c=document.getElementById("subBuyStatus");function z(t){try{return new Date(t).toLocaleDateString("pl-PL",{day:"2-digit",month:"long",year:"numeric"})}catch{return t}}
+// P-SUBSKRYPCJA-PROBA: „30 dni za darmo” tylko dla konta, ktore moze je jeszcze wlaczyc. O wykorzystanej probie wie serwer
+// (GET /trial: 200 z data takze po terminie, 409 bez daty, 404 = nieuzyta). Pamieci planu na urzadzeniu nie wystarcza:
+// znika po kazdym potwierdzonym braku PRO. Bez odpowiedzi serwera przycisk zostaje, a rozstrzyga proba aktywacji.
+const OFERTA = "Odblokuj 30 dni PRO za darmo →";
+let proba = null; // { kto, stan: "sprawdzam" | "wolna" | "uzyta" | "trwa", koniec }
+const minelo = data => new Date(data).getTime() <= Date.now();
+
+function pokazPrzyciskProby(widoczny) {
+  e.hidden = !widoczny;
+  document.querySelectorAll?.(".sub-plan--pro .sub-plan__price-trial, .sub-plan--pro .sub-plan__price-note, .sub-hero__pill, .th-pro-star").forEach(x => { x.hidden = !widoczny; });
+}
+function oferta() {
+  e.textContent = OFERTA;
+  e.disabled = false;
+}
+function probaUzyta(koniec) {
+  pokazPrzyciskProby(false);
+  // Po probie moze dzialac oplacony plan, ktorego podpis jest wlasnie sprawdzany: nie namawiamy do drugiego zakupu.
+  if (window.VildaProAccess?.getDisplayState?.() === "unknown") { T(); return; }
+  s((koniec ? "Darmowy okres próbny PRO zakończył się " + z(koniec) + "." : "Darmowe 30 dni PRO zostało już wykorzystane.") +
+    " Aby korzystać z PRO, wybierz „Subskrybuj PRO”.", "warn");
+}
+function probaTrwa(koniec) {
+  pokazPrzyciskProby(false);
+  const dni = Math.ceil((new Date(koniec).getTime() - Date.now()) / 864e5);
+  s("Okres próbny PRO aktywny do " + z(koniec) + "." + (dni <= 7 ? " Pozostało " + dni + " " + (dni === 1 ? "dzień" : "dni") + "." : ""), "success");
+}
+function kontoId() {
+  try { return window.VildaVault.getCurrentUser().userId || null; } catch { return null; }
+}
+async function sprawdzProbe(stan) {
+  const vault = window.VildaVault;
+  let wynik = { stan: "wolna" };
+  try {
+    const { slotId, authToken } = await vault.getSyncMaterial();
+    const response = await fetch(b + "/v1/slots/" + slotId + "/trial", {
+      headers: { Authorization: "Bearer " + authToken }, cache: "no-store", signal: AbortSignal.timeout(8000)
+    });
+    if (response.status === 409) wynik = { stan: "uzyta", koniec: null };
+    else if (response.ok) {
+      const data = await window.VildaNetworkBody.json(response, window.VildaNetworkBody.limits.control);
+      if (data?.plan === "pro" && Date.parse(data.validUntil)) wynik = { stan: minelo(data.validUntil) ? "uzyta" : "trwa", koniec: data.validUntil };
+    }
+  } catch { /* Bez odpowiedzi nie wiadomo; oferta zostaje, o wyniku zdecyduje serwer. */ }
+  if (proba !== stan || kontoId() !== stan.kto) return;
+  Object.assign(stan, wynik);
+  m();
+}
+function m() {
+  const vault = window.VildaVault, pro = window.VildaProAccess, sesja = window.VildaSession;
+  const otwarty = typeof vault?.isUnlocked === "function" && vault.isUnlocked();
+  const zalogowany = !sesja?.isGuestMode?.() && (otwarty || sesja?.hasSessionKey?.());
+  // W trakcie aktywacji napisy prowadzi A().
+  if (aktywacja) return;
+  e.className = "sub-plan__cta sub-plan__cta--pro";
+  if (!zalogowany) {
+    proba = null;
+    T();
+    pokazPrzyciskProby(true);
+    e.textContent = "Zaloguj się, aby aktywować";
+    e.disabled = false;
+    e.onclick = function () {
+      const ui = window.VildaAuthUI;
+      if (ui) try {
+        if (ui.isGuestMode?.() && typeof ui.exitGuestMode === "function") { ui.exitGuestMode(); return; }
+        if (typeof ui.showStartupScreen === "function") { ui.showStartupScreen({ context: "pro-signup" }); return; }
+      } catch { /* przejscie na strone startowa */ }
+      window.location.href = "index.html";
+    };
+    return;
+  }
+  e.onclick = A;
+  const kto = kontoId(), plan = pro?.getSnapshot?.();
+  const koniec = plan?.validUntil && plan.userId && plan.userId === kto ? plan.validUntil : null;
+  if (pro?.hasAccess?.()) {
+    proba = null; // po utracie PRO stan proby ustalamy od nowa
+    if (koniec && !minelo(koniec)) probaTrwa(koniec);
+    else { pokazPrzyciskProby(false); s("Plan PRO jest aktywny.", "success"); }
+    return;
+  }
+  if (koniec && minelo(koniec)) { probaUzyta(koniec); return; }
+  if (proba?.kto === kto && proba.stan === "uzyta") { probaUzyta(proba.koniec); return; }
+  if (proba?.kto === kto && proba.stan === "trwa") { probaTrwa(proba.koniec); return; }
+  pokazPrzyciskProby(true);
+  oferta();
+  if (!otwarty || !kto) return;
+  if (proba?.kto !== kto) {
+    // Konto „tylko to urzadzenie” nie laczy sie samo z serwerem i nie moglo jeszcze wlaczyc proby.
+    T();
+    proba = { kto, stan: "wolna" };
+    try { if (window.VildaSyncIntegration?.serverContactAllowed?.() === false) return; } catch { return; }
+    proba = { kto, stan: "sprawdzam" };
+    setTimeout(sprawdzProbe, 0, proba);
+  }
+  if (proba.stan === "sprawdzam") {
+    e.textContent = "Sprawdzam…";
+    e.disabled = true;
+  }
+}
+let aktywacja = false;
+/** Odpowiedz na aktywacje. Wykorzystana proba tez daje 200, z data z przeszlosci. */
+function poAktywacji(status, dane) {
+  aktywacja = false;
+  if (status === 409 || minelo(dane.validUntil)) {
+    proba = { kto: kontoId(), stan: "uzyta", koniec: dane.validUntil || null };
+    probaUzyta(proba.koniec);
+    return;
+  }
+  aktywacja = true;
+  window.VildaProAccess?.setPlan?.("pro", dane.validUntil);
+  s(status === 200 ? "✅ Plan PRO zsynchronizowany! Za chwilę aplikacja się odświeży…" : "🎉 Plan PRO aktywowany! Za chwilę aplikacja się odświeży…", "success");
+  setTimeout(() => window.location.reload(), 1800);
+}
+async function A() {
+  const vault = window.VildaVault;
+  if (typeof vault?.isUnlocked !== "function" || !vault.isUnlocked()) { window.location.href = "index.html"; return; }
+  if (aktywacja) return;
+  aktywacja = true;
+  e.disabled = true;
+  e.textContent = "Aktywuję…";
+  T();
+  const odczyt = async response => {
+    try { return await window.VildaNetworkBody.json(response, window.VildaNetworkBody.limits.control) || {}; } catch { return {}; }
+  };
+  const blad = (response, dane) => {
+    const x = dane.error;
+    return new Error(typeof x === "string" ? x : x?.message || "Błąd serwera " + response.status);
+  };
+  let material;
+  try { material = await vault.getSyncMaterial(); } catch {
+    aktywacja = false;
+    s("Nie można odczytać danych konta. Spróbuj ponownie.", "error");
+    oferta();
+    return;
+  }
+  const { slotId, authToken } = material;
+  const aktywuj = () => fetch(b + "/v1/slots/" + slotId + "/trial", {
+    method: "POST", headers: { Authorization: "Bearer " + authToken, "Content-Type": "application/json" }
+  });
+  try {
+    let response = await aktywuj();
+    if (response.status === 401 || response.status === 403) {
+      s("Rejestruję konto…", "info");
+      const skrot = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(authToken));
+      const hash = Array.from(new Uint8Array(skrot), x => x.toString(16).padStart(2, "0")).join("");
+      const rejestracja = await fetch(b + "/v1/slots/" + slotId + "/register-identity", { method: "POST", headers: { "X-Auth-Token-Hash": hash } });
+      if (!rejestracja.ok) throw blad(rejestracja, await odczyt(rejestracja));
+      s("Aktywuję plan PRO…", "info");
+      response = await aktywuj();
+    }
+    const dane = await odczyt(response);
+    if (response.status !== 409 && !response.ok) throw blad(response, dane);
+    // Bez poprawnej daty nie wiadomo, czy plan dziala: nie oglaszamy sukcesu.
+    if (response.ok && !Date.parse(dane.validUntil)) throw new Error("Serwer nie potwierdził terminu planu. Spróbuj ponownie.");
+    poAktywacji(response.status, dane);
+  } catch (err) {
+    aktywacja = false;
+    if (err.name === "TypeError") s("Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.", "error");
+    else s("Błąd: " + (err.message || "Spróbuj ponownie."), "error");
+    oferta();
+  }
+}
+function s(t,n){P.textContent=t,P.className="sub-trial-status sub-trial-status--"+n}function T(){P.textContent="",P.className="sub-trial-status"}
 function paymentLink(value, slotId) {
   if (typeof value !== "string" || !value.startsWith("https://")) return null;
   let url;

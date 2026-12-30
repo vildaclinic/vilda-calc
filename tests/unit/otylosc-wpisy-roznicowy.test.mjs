@@ -601,10 +601,16 @@ describe('nazwane różnice: sprawdzenie wpisu a okno „+ Kontynuacja” / „P
     expect(k).toMatchObject({ bledy });
   });
 
-  test('F3. „0x50”: moduł odmawia, Karta zapisuje 80 kg', async () => {
-    const { m, k } = await obie(A, { data: DATA, masa: '0x50' });
-    expect(m).toMatchObject({ ok: false, kod: 'braki', pola: ['masa'] });
-    expect(k.zapis.weight).toBe(80);
+  test('F3. „0x50”: moduł i Karta odmawiają (do etapu 4 Karta zapisywała 80 kg)', async () => {
+    for (const masa of ['0x50', '0X50', '0b1010000', '0o120']) {
+      const { m, k } = await obie(A, { data: DATA, masa });
+      expect(m, masa).toMatchObject({ ok: false, kod: 'braki', pola: ['masa'] });
+      expect(k, masa).toEqual({ bledy: { masa: MASA }, komunikat: null, przyciski: [] });
+    }
+    // Wzrost: moduł czyta zero, czyli brak wzrostu; Karta odmawia przy polu.
+    expect((await obie(A, { data: DATA, masa: '95', wzrost: '0xA3' })).k).toMatchObject({ bledy: { wzrost: WZROST } });
+    // Zwykły zapis liczby bez zmian.
+    expect((await obie(A, { data: DATA, masa: '80,5', wzrost: '' })).k.zapis).toMatchObject({ weight: 80.5, height: null });
   });
 
   test('F6. brak masy albo daty: inne zdania', async () => {
@@ -794,13 +800,17 @@ describe('moduł', () => {
     expect(kod).not.toMatch(/document|localStorage|sessionStorage|indexedDB|VildaVault|dispatchEvent/);
   });
 
-  // Krok 3 tylko dodaje plik. Etap 4 albo późniejszy podłączy go do stron i do service workera (z ?v= i wpisem precache)
-  // i wtedy zmieni ten test na sprawdzenie, że ładują go te strony, które go używają.
-  test('pliku nie ładuje jeszcze żadna strona, skrypt ani service worker', () => {
+  // Od etapu 7 z `tabela` korzysta widok „Wpisy” Karty (P-OTYLOSC-WPISY-WIDOK), więc moduł ładuje każda strona, która ładuje widok.
+  test('ładują go te strony, które ładują widok „Wpisy”, zaraz po nim, i ma go service worker; w kodzie używa go tylko ten widok', () => {
     const korzen = new URL('../../', import.meta.url);
-    const pliki = readdirSync(korzen).filter((n) => /\.(html|js|mjs|json|webmanifest)$/.test(n) && n !== W.PLIK);
-    expect(pliki).toEqual(expect.arrayContaining(['app.html', 'docpro.html', 'index.html', 'service-worker-kalorii.js', 'vilda_auth_ui.js']));
-    expect(pliki.filter((n) => /vilda_otylosc_wpisy|VildaOtyloscWpisy/.test(readFileSync(new URL(n, korzen), 'utf8')))).toEqual([]);
+    const pliki = readdirSync(korzen).filter((n) => /\.(html|js|mjs|json|webmanifest)$/.test(n) && n !== W.PLIK), tresc = (n) => readFileSync(new URL(n, korzen), 'utf8');
+    const strony = pliki.filter((n) => n.endsWith('.html'));
+    const zWidokiem = strony.filter((n) => tresc(n).includes('src="vilda_cykle_leczenia.js'));
+    expect(zWidokiem).toEqual(['app.html', 'docpro.html', 'index.html', 'kalkulator-klirens.html', 'notatki.html', 'subskrypcja.html', 'terminarz.html', 'ustawienia.html']);
+    expect(strony.filter((n) => tresc(n).includes('vilda_otylosc_wpisy.js'))).toEqual(zWidokiem);
+    for (const n of zWidokiem) expect(tresc(n), n).toMatch(/<script (?:defer )?src="vilda_cykle_leczenia\.js\?v=\d+"(?: defer)?><\/script>\s*<script (?:defer )?src="vilda_otylosc_wpisy\.js\?v=\d+"(?: defer)?><\/script>/);
+    expect(pliki.filter((n) => n.endsWith('.js') && tresc(n).includes('VildaOtyloscWpisy'))).toEqual(['vilda_cykle_leczenia.js']);
+    expect(tresc('service-worker-kalorii.js')).toMatch(/\/vilda_otylosc_wpisy\.js\?v=\d+/);
   });
 });
 

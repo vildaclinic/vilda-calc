@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { trescZWylaczonaLista } from '../support/przelacznik-listy-otylosci.mjs';
 import { clickSave } from '../support/visit-identity-fixture.mjs';
 
 // P-OTYLOSC-PORZADEK (docs/clinical/ALGORITHMS.md, reguła 7): monitor DocPro w powłoce app.html czyta dziennik leczenia także
@@ -100,7 +101,10 @@ const spokoj = (ramka) => ramka.waitForFunction(() => {
 }, null, { polling: 100, timeout: 30_000 });
 const ZAPISANO = 'Zapisano w dzienniku leczenia — wpis widać w Karcie pacjenta i na innych urządzeniach.';
 
-test('OP-1: pacjentka z powtórkami otwarta drugi raz — każdy pomiar stoi raz, a ✕ usuwa tylko ten jeden', async ({ page }) => {
+// Etap 4, PR B: otwarta wizyta ma listę z dziennika, więc powtórek nie ma już w tym, co powłoka wstawia do DocPro. Drugi przebieg
+// (przełącznik wyłączony) pilnuje, że DocPro sam scala powtórki z listy z zapisu wizyty.
+for (const zDziennika of [true, false]) test(`OP-1: pacjentka z powtórkami otwarta drugi raz${zDziennika ? '' : ' (lista wizyty z jej zapisu)'} — każdy pomiar stoi raz, a ✕ usuwa tylko ten jeden`, async ({ page }) => {
+  if (!zDziennika) await page.context().route('**/vilda_cykle_leczenia.js*', (r) => r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: trescZWylaczonaLista() }));
   test.setTimeout(180_000);
   page.on('dialog', (okno) => okno.accept());
   await planPro(page);
@@ -116,8 +120,10 @@ test('OP-1: pacjentka z powtórkami otwarta drugi raz — każdy pomiar stoi raz
   await openPatientOverview(start, id);
   await openVisitAnalysis(start, 'restore');
   await przejdz(page, 'DocPro');
-  await expect.poll(() => docpro.evaluate(() => window.__listy), { timeout: 30_000, message: 'powłoka znów wstawiła listę z zapisu wizyty' }).toContain(8);
+  if (zDziennika) await expect.poll(() => docpro.evaluate(() => window.__listy), { timeout: 30_000, message: 'powłoka znów wstawiła listę otwartej wizyty' }).toContain(4);
+  else await expect.poll(() => docpro.evaluate(() => window.__listy), { timeout: 30_000, message: 'powłoka znów wstawiła listę z zapisu wizyty' }).toContain(8);
   await spokoj(docpro);
+  if (zDziennika) expect(await docpro.evaluate(() => window.__listy)).not.toContain(8);
   expect(await lista(docpro)).toEqual(CZTERY);
   await monitor(docpro);
   await expect(docpro.locator('#obesityTherapyFixBanner button')).toHaveCount(0);

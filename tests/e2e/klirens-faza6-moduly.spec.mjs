@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // Faza 6 (twardówka) — pokrycie e2e POZOSTAŁYCH rodzin modułów klirensu
 // (poza eGFR/CKiD/Cockcroft, które mają już testy w klirens-visit-save.spec.mjs):

@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
 import { f5, gotowa, kopiaRobocza, pola, wczytaj, wpisz } from '../support/otylosc-formularz-pacjent.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 // P-OTYLOSC-MONITOR-LEK (docs/clinical/ALGORITHMS.md; zgoda właściciela 2026-12-23: „Popraw lek w monitorze”): lek wpisu
 // zmienia się tylko wtedy, gdy wybierze go lekarz. Zapisany pacjent, prawdziwy docpro.html i prawdziwa Karta:
@@ -140,7 +141,12 @@ test('ML-1: poprawka masy wpisów bez leku, gdy na liście jest Saxenda — wpis
   await page.locator('.vilda-ko-seg').getByRole('tab', { name: /^Wpisy/ }).click();
   const wpis = page.locator('.vdo-item[data-date="2026-07-14"]');
   await expect(wpis).toContainText('76,4 kg');
-  await wpis.getByRole('button', { name: /^Popraw/ }).click();
+  // Od P-OTYLOSC-KONTYNUACJA wpis z gabinetu poprawia się w Karcie tylko w otwartej wizycie, a tu jej nie ma (okno „Popraw” wpisu
+  // bez leku: tests/unit/otylosc-podpowiedz-leku.test.mjs). Brak leku widać w „+ Kontynuacja”.
+  await expect(wpis.locator('.vdo-k-lek')).toHaveText('lek nie podany');
+  await rozwin(wpis);
+  await expect(wpis.getByRole('button', { name: /^(Popraw|Usuń)/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /Kontynuacja$/ }).filter({ hasText: '+' }).click();
   await expect(page.locator('.vdo-form')).toContainText('Lek—');
 });
 

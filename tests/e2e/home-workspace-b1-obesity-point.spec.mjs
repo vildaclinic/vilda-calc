@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { prepareDocProUserFlow, readyClearPage } from '../support/clear-current-state-fixture.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 const CARD = '#vhomePatientOverview';
 const NATIVE = '.vhome-native-patient-card';
@@ -121,7 +122,7 @@ test('home B1 shell: selected patient Leczenie opens its existing obesity Włąc
   await entries.click();
   await expect(entries).toHaveAttribute('aria-selected', 'true');
   const entry = treatment.locator('.vdo-list:not(.vdo-list-deleted) > .vdo-item[data-date="2026-04-14"]');
-  await expect(entry).toContainText('Od Włączenia zależą cykl, ocena wg ChPL i listy pacjentów.');
+  await expect(await rozwin(entry)).toContainText('Od Włączenia zależą cykl, ocena wg ChPL i listy pacjentów.');
   await expect(start.locator('#vhomeGabinetHeader').getByRole('tab', {name: 'Przegląd', exact: true}))
     .toHaveAttribute('aria-selected', 'true');
   expect(await start.evaluate(patientId => window.VildaHomeEncounter.state(patientId).mode, id)).toBe('browse');

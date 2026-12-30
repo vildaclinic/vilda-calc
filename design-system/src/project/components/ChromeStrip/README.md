@@ -11,7 +11,7 @@ Na każdej stronie aplikacji z chrome (`body.has-vilda-chrome.has-sidebar`); pas
 - Na `<body>`: klasy `liquid-ios26 has-vilda-chrome has-sidebar` (skrypt dokłada je sam). Bez `has-vilda-chrome` header wraca do bazowego białego paska ze `style.css`.
 - Znacznik: `<header data-vilda-chrome-mounted="1"><div data-vilda-chrome-wrap><div class="chrome-strip" data-vilda-chrome-strip>…</div><div class="chrome-mobile-brand-bar" aria-hidden="true">wagaiwzrost.pl</div></div></header>`.
 - Wewnątrz `.chrome-strip`, w tej kolejności: `button.chrome-mobile-menu-btn[data-vilda-chrome-menu-btn]` (MobileTopNav), `a.chrome-brand[href="index.html"]` z `img.chrome-brand-logo` 38×38 i `span.chrome-brand-text` (`span.chrome-brand-name` „wagaiwzrost.pl”, `span.chrome-brand-tagline` „Vilda Clinic”), potem `div.chrome-chips` z plakietką PRO, kafelkami synchronizacji i przypomnień (ChromeActionButton), PatientChip i UserChip.
-- Logo w aplikacji to `logo_vilda.webp`; w podglądzie osadzone jako `data:` URI.
+- Logo w aplikacji to `logo_znak.webp`; w podglądzie osadzone jako `data:` URI.
 - Stały `id` nie jest wymagany na pasku; identyfikatory niosą chipy (`#vildaPatientChip`, `#vildaUserChip`, `#vildaProBadge`, `#vildaSyncBtn`, `#vildaRemindersBtn`).
 
 ## Warianty i stany

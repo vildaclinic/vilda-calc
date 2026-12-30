@@ -766,17 +766,17 @@ masy i BMI od Włączenia cyklu), sprawdzenie pól wpisu, przydział wpisu do cy
 nazwać, a nie wygładzić.
 
 **Krok 3 wykonany 2026-12-24 (P-OTYLOSC-WPISY-FUNKCJE w `ALGORITHMS.md`).** Funkcje `tabela`, `sprawdzWpis`
-i `przydzial` są w nowym, czytelnym `vilda_otylosc_wpisy.js` (`VildaOtyloscWpisy`). Pliku nie ładuje jeszcze żadna
-strona, a istniejące pliki aplikacji się nie zmieniły. Test uruchamia prawdziwy monitor i nie znajduje różnic; różnice
+i `przydzial` są w nowym, czytelnym `vilda_otylosc_wpisy.js` (`VildaOtyloscWpisy`). Pliku nie ładowała wtedy żadna
+strona (podłączyła go część pierwsza etapu 7, z funkcji `tabela`), a istniejące pliki aplikacji się nie zmieniły. Test uruchamia prawdziwy monitor i nie znajduje różnic; różnice
 wobec nagłówka cyklu, „Analizy”, „Postępów” i okna „+ Kontynuacja” są nazwane, z wynikiem obu stron. Sprostowanie
 wcześniejszego zdania tego planu: dokładnie −0,05% (125 → 124,9375 kg) monitor pisze „0,0%”, Karta „−0,1%”, a „Postępy”
 „−0,1 %”; „−0,0 %” w „Postępach” wychodzi przy innym wyniku (200 → 199,9 kg).
 
 Co zostaje na dalsze etapy (propozycje wykonawcy, do makiet):
 
-- **Etap 4:** pierwsze podłączenie pliku (`?v=`, precache, strony) i zmiana testu, który dziś pilnuje, że nikt go nie
-  ładuje. Okno Karty zostaje przy własnym odczycie liczb i granicach 500 kg i 260 cm: monitor przyjmuje „1 234” jako
-  1 kg. Do poprawki w Karcie: „0x50” zapisuje się dziś jako 80 kg, a ma dostać odmowę. Okno podaje funkcji źródło masy
+- **Etap 4:** pierwsze podłączenie pliku (`?v=`, precache, strony) i zmiana testu, który pilnował, że nikt go nie
+  ładuje — zrobione dopiero w części pierwszej etapu 7, bo etap 4 tych funkcji nie potrzebował. Okno Karty zostaje przy własnym odczycie liczb i granicach 500 kg i 260 cm: monitor przyjmuje „1 234” jako
+  1 kg. Poprawione w etapie 4 (PR C): „0x50” zapisywało się jako 80 kg, a teraz dostaje odmowę. Okno podaje funkcji źródło masy
   („Gabinet” albo „Pacjent”), bo zależy od niego kolejność wpisów z jednego dnia i wynik cyklu, oraz numer nowego wpisu.
   Strona, która ładuje ten plik, musi mieć też `vilda_cykle_leczenia.js`, `vilda_bmi.js` i `obesity_response_criteria.js`.
 - **Etap 5:** zdanie o przydziale dla wybranego rodzaju wpisu — w dniu Zakończenia monitor wskazuje inny cykl niż ten,
@@ -855,11 +855,61 @@ bajt w bajt jak dotąd. Gotowe są:
   odczytać jednej z notatek dziennika, która może być z tej wizyty, nawet jeśli inny wpis z niej jest czytelny: lista byłaby niepełna.
   Przeniesienie wizyty zostaje możliwe.
 
-**Znane ograniczenie, do rozstrzygnięcia przed PR C.** „Scal pacjentów” przenosi wpisy i wizyty, ale wizyta z Kosza zostaje pod dawną
+**Znane ograniczenie, rozwiązane w PR C.** „Scal pacjentów” przenosi wpisy i wizyty, ale wizyta z Kosza zostaje pod dawną
 kartą (tak działa sejf sprzed zmiany). Wpis z takiej wizyty dostanie po scaleniu znak „wizyty nie ma na tym urządzeniu”, choć wizyta
-jest w Koszu tego urządzenia. Dane wpisu i ich liczenie są poprawne.
+jest w Koszu tego urządzenia. Dane wpisu i ich liczenie są poprawne. Od PR C wersja wpisu pamięta numer swojej karty, a znak brzmi „wizyta
+usunięta”. Zostaje rzadki przypadek kart łączonych dwa razy, gdy z karty pośredniej nie ma żadnego wpisu z wizytą.
 
 Wpis przywrócony w wizycie ma w jej szczegółach tytuł „Przywrócono: …” (tekst spoza makiety, przyjęty przez właściciela 2026-12-28).
+
+**Warunek przed PR C spełniony.** Właściciel potwierdził 2026-12-28, że wszystkie urządzenia mają wersję z PR A: „wszyscy mają najnowszą
+wersję”. Pytanie wraca tylko wtedy, gdy dojdzie nowe urządzenie.
+
+**PR B (#1469)**: właściciel zaakceptował klinicznie tabelę przypadków (`docs/clinical/ALGORITHMS.md`, P-OTYLOSC-LISTY)
+i trzy pozostałe rekomendacje — „Przyjmuję wszystkie, scal 1469” (2026-12-29). Gotowe są:
+
+- lista leczenia z dziennika w nowej i w najpóźniej zapisanej wizycie, przy zapisie i w szybkiej ścieżce, z regułami L1–L4: zostaje dawny
+  punkt bez notatki, wpis nieprzyjęty przez dziennik, treść brakującej wersji i lek z „Ustaw” (także z formularza i z wizyty źródłowej);
+- „Zakończ wizytę” bez zmian w formularzu (ustalenie 5) i wznowienie wizyty po odświeżeniu strony;
+- żółta linia (ustalenie 4) w nowym pliku `vilda_otylosc_karta_ui.js`. Karta odświeża ją po zmianie wizyty, wpisów i zapisu;
+- karta otyłości w Gabinecie zostaje na wybranym widoku po „Zapisz zmiany”. Otwarcie i zakończenie wizyty wczytuje pacjenta od nowa, więc
+  karta zaczyna wtedy od „Przeglądu”, tak jak karta GH;
+- wyłącznik `LISTA_WIZYTY_Z_DZIENNIKA`.
+
+Okno „+ Kontynuacja” i „Popraw” działają jak dotąd (PR C). Przyjęte są też dwa warianty żółtej linii spoza makiety —
+wizyta bez pewnej daty („…po zapisie wizyty zapisanej 24.11.2026 o 14:32 albo nowej wizyty.”) i zapis bez czytelnej chwili („…po zapisie
+ostatnio zapisanej wizyty albo nowej wizyty.”).
+
+**Znane ograniczenie.** Monitor DocPro nadal pisze listę po swojemu (do 8b): punkt o nieznanym rodzaju i treść brakującej wersji giną przy
+zapisie wizyty z DocPro tak samo jak przed PR B.
+
+**Znane ograniczenie L2.** Usunięcie wpisu w DocPro, którego dziennik jeszcze nie przyjął, cofa się przy zapisie wizyty na Start: wpis zostaje
+na liście, zgodnie z Kartą, dopóki DocPro nie ponowi zapisu usunięcia. Lista nie odróżnia usunięcia od starszego formularza, więc aplikacja nie
+zgaduje.
+
+**Znane ograniczenie linii o Koszu.** Sejf nie podaje, co było na liście leczenia wizyty z Kosza. „Wróci na nie po … przywróceniu wizyty z kosza”
+jest więc nieprawdą, gdy leczenie zna tylko dziennik: po przywróceniu wizyty linia prosi o jej zapis. Dokładny tekst wymagałby zmiany sejfu.
+
+**PR C przygotowany 2026-12-29** (#1487, gałąź `agent/otylosc-etap4-c`). Właściciel zaakceptował klinicznie podpowiedź leku i dawki (tabela w
+`docs/clinical/ALGORITHMS.md`, P-OTYLOSC-KONTYNUACJA), okna i teksty spoza makiety — „Przyjmuję całość PR C” (2026-12-29). Gotowe są:
+
+- wybór „Skąd pomiar” zamiast dwóch pytań o źródło (ustalenie 1); pomiar otwartej wizyty jest w oknie tylko do odczytu. Okno otwarte, zanim wizyta się
+  wczytała, bierze jej pomiar samo, gdy tylko będzie gotowy, o ile lekarz niczego nie zmienił;
+- wpis z gabinetu dodaje się, poprawia, usuwa i przywraca tylko w otwartej wizycie; w nowej, niezapisanej wizycie zapisuje się razem z nią. Wpis od
+  pacjenta i mieszany nigdy nie zapisuje wizyty;
+- jeden wpis z pomiarem wizyty (ustalenie 2), ostrzeżenie o zmienionym pomiarze (6), znaki (7) i zdanie w oknie odrzucenia, także po odświeżeniu
+  strony (9);
+- lek i dawka z wpisu sprzed daty pomiaru albo z Włączenia z tego dnia (3 i 10);
+- po dodaniu wpisu komunikat i widok „Wpisy”. Wpis trafia na listę leczenia w formularzu wizyty, a do zapisanej wizyty — z jej zwykłym zapisem;
+- dawny punkt bez masy albo rodzaju jest w Karcie tylko do odczytu (DO14 d);
+- okna wpisu i „Wybierz wersję” zgłaszają niezapisane zmiany (`element.vildaUnsaved`) dla pytania przy „Wyloguj się”; przy odświeżeniu strony pyta
+  przeglądarka. Podczas zapisu okna nie da się zamknąć;
+- „Usuń”, „Cofnij” i „Przywróć” blokują przyciski wpisów do końca zapisu, a „Zakończ wizytę”, „Zapisz zmiany” i „Zamknij kartę” na niego czekają.
+
+**Decyzje właściciela przy PR C (2026-12-29):** okno mówi o innej dawce z tego samego dnia („Wpis z tego dnia ma dawkę …”, przypadek 4a w
+`docs/clinical/ALGORITHMS.md`), a dawna wizyta bez dnia pomiaru ma nieaktywne „Z tej wizyty”.
+
+**Znane ograniczenie.** Dwa okna tej samej przeglądarki mogą równocześnie dodać po wpisie z pomiarem tej samej wizyty: sejf nie zna tej reguły.
 
 Zakres:
 
@@ -1080,6 +1130,44 @@ Zakres (makieta przed kodem):
   telefon.
 
 ### Etap 7 — tabela i podpowiedzi
+
+**Część pierwsza przygotowana 2026-12-29: widok „Wpisy” (P-OTYLOSC-WPISY-WIDOK, gałąź `agent/otylosc-etap7-wpisy`).** Zaczęła się od słów
+właściciela: „jak jest Karta leczenie otyłości to nie podoba mi się ta sekcja Wpisy, załączam zdjęcie, czy w planach jest jest przebudowa?”
+i „Makieta Wpisów po PR C”. Pierwszą makietę, z kolumnami monitora, właściciel odrzucił: „Makieta jest dla mnie zbyt szczegółowa, zawiera za
+dużo informacji przez co potrafią umknąć te najważniejsze.  Popraw ją.” Prostszą przyjął: „Przyjmuję prostszą makietę „Wpisów”” (2026-12-29).
+Ustalenia z tej makiety; przy różnicy z dalszym opisem etapu obowiązują one:
+
+1. **Jeden wpis to jedna linia** (na telefonie dwie): data, dawka, masa i zmiana masy od Włączenia w kg i procentach, u dziecka BMI-SDS, na końcu
+   początek komentarza. Nazwa leku stoi raz, w nagłówku; przy różnych lekach albo braku leku — w każdym wierszu. „pacjent” jest tylko przy masie
+   od pacjenta, a znaku „gabinet” nie ma.
+2. **Reszta po dotknięciu wiersza**, jeden wpis naraz: cały komentarz, zmiana od poprzedniego wpisu, wzrost i BMI, źródło pomiaru, rodzaj, u dziecka
+   wiek i zmiana BMI w procentach. Kolumn „Wiek” i „Redukcja BMI” w wierszu nie ma.
+3. **„Popraw”, „Usuń” i „Edytuj w DocPro →” są dopiero w rozwinięciu.** Gdy przycisku nie ma, stoi tam powód. Reguły z PR C się nie zmieniły.
+4. **Zawsze widoczne** zostają: pasek i „dwie wersje” w wierszu, „ta wizyta”, „wizyta w koszu”, „brakuje innej wersji”, „możliwa powtórka”
+   i ostrzeżenie o innym pomiarze wizyty, teraz z przyciskiem „Popraw”. Dlatego wpis z otwartej wizyty, możliwa powtórka i wpis właśnie zapisany
+   są na liście także poza 5 najnowszymi, a ich zakończony cykl zaczyna rozwinięty (lekarz może go zwinąć). „Wizyta w koszu” i „wizyta usunięta”
+   ukrytego wpisu stoją przy nagłówku zwiniętego cyklu albo przy „Pokaż wszystkie wpisy”. Tych różnic nie było na makiecie; razem z układem
+   telefonu na komputerze przy samym tekście powiększonym dwukrotnie właściciel przyjął je osobno: „Przyjmuję różnice” (2026-12-29).
+5. **Na start 5 najnowszych wpisów i zawsze Włączenie.** Zakończone cykle są zwinięte do jednej linii z wynikiem (osobliwość M10 rozstrzygnięta
+   tak jak w monitorze); czasu leczenia i przerw we „Wpisach” nie ma, bo czas pokazuje „Analiza”.
+6. **Nowa liczba: zmiana masy w kg** od Włączenia i od poprzedniego wpisu, z mas zaokrąglonych do 0,1 kg. Może różnić się o 0,1 kg od „Analizy”.
+   Reguła, przypadki i zakres akceptacji: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-WPISY-WIDOK. Procenty, BMI, BMI-SDS i podział na cykle daje
+   `VildaOtyloscWpisy.tabela` — bez zmian, 1:1 z monitorem.
+7. **M3 i M5 w Karcie:** masa ma zawsze jedno miejsce po przecinku („100,0 kg”), tygodni nie pokazujemy, wzrost jest z dokładnością do 0,1 cm. To
+   zapis w widoku; monitor i funkcja `tabela` zostają, jak były.
+
+Widok działa w Karcie w Gabinecie, w Karcie w oknie i w klasycznej Karcie. Zapis, synchronizacja, model danych, „Przegląd”, „Analiza” i leczenie
+hormonem wzrostu się nie zmieniły. Z nagłówka sekcji zniknęła liczba wpisów, bo stoi na zakładce „Wpisy (N)”.
+
+**Zostaje na później:**
+
+- podpowiedź leku z notatek — tylko na prośbę właściciela, osobny PR po etapie 6 (niżej);
+- populacja pacjenta (zespół Downa) — poprawione 2026-12-30 w całej sekcji: „Wpisy”, „Przegląd”, „Analiza” i wykres biorą ją z rekordu pacjenta, którego
+  Karta jest otwarta (P-OTYLOSC-SDS-POPULACJA w `docs/clinical/ALGORITHMS.md`; zaakceptowane klinicznie 2026-12-30: „Akceptuję, scal 1503”). Status, GH i siatki Karty zostają osobną sprawą;
+- ujednolicenie zmian masy z „Analizą” i „Postępami” (DO10) — osobna zmiana kliniczna;
+- etap 7b: „Zalecenia” w Karcie i blok o przeciwwskazaniach i ostrożności (Z33).
+
+Opis etapu sprzed makiety:
 
 - Widok „Wpisy” dostaje układ tabeli w blokach cykli z kolumnami monitora: „Wiek”, „BMI-SDS”, „Redukcja masy”, „Redukcja
   BMI”, z nagłówkiem cyklu i przerwami między cyklami. Makieta rozstrzyga, czy zakończone cykle są zwinięte jak w
@@ -1302,7 +1390,7 @@ Stan sprzed 2026-12-23. Trzy pierwsze grupy z listy niżej (katalog leków, uwag
 `obesity_therapy.js`, który od tego dnia jest czytelny (krok 2b etapu 3). Nazwy, wiek, częstość i tabele dawek są od
 części drugiej tego kroku w `vilda_otylosc_leki_dane.js`; pominięta dawka, źródła, uwagi i teksty — w
 `obesity_therapy.js`. Reguły monitora nr 13–15, 17–22, 25–29 i 32 z załącznika A mają od 2026-12-24 czytelne odpowiedniki
-w `vilda_otylosc_wpisy.js` (krok 3), ale monitor liczy je nadal własnym kodem. Kolejność wpisów (nr 23) i podział na
+w `vilda_otylosc_wpisy.js` (krok 3; od etapu 7 używa go widok „Wpisy”), ale monitor liczy je nadal własnym kodem. Kolejność wpisów (nr 23) i podział na
 cykle (nr 24) moduł bierze z czytelnego `vilda_cykle_leczenia.js`. Nr 33–36 są zrobione częściowo: „– wybierz –” jako brak
 leku (`nazwa`, `listaWpisow`) i lek zapisanego wpisu przy poprawce bez wyboru (`odczytajPola`); lek z ostatniego punktu
 (`Eo`), ustawianie listy leków (`Eg`, `Lk…`) i `AssignDrug` nie mają czytelnej wersji. Nie mają jej też nr 16, 30, 31, 37
@@ -1503,14 +1591,14 @@ Monitor:
 |---|---|---|---|
 | M1 | masa 0,4 kg i wiek 1 miesiąc przyjmowane (BMI-SDS −19711,30) | poprawić: zakresy masy i wieku, poza nimi odmowa | osobny PR |
 | M2 | −4,95% pokazane jako „−5,0%” przy progu ChPL 5%; kolor niezgodny z pokazaną liczbą | poprawić: kolor i ocena od tej samej wartości, którą widać | osobny PR |
-| M3 | 99,95 pokazane jako „100”; tygodnie cyklu raz z ułamkiem, raz bez | poprawić | przy przenoszeniu do Karty (etap 7) |
+| M3 | 99,95 pokazane jako „100”; tygodnie cyklu raz z ułamkiem, raz bez | poprawić | w Karcie zrobione 2026-12-29 (etap 7, część pierwsza: „100,0 kg”, bez tygodni); monitor bez zmian |
 | M4 | punkt bez wzrostu pokazuje stare zapisane BMI i wzrost „0” | poprawić: „—” zamiast 0 i bez starego BMI | osobny PR |
-| M5 | wzrost w tabeli zaokrąglony do pełnych cm | poprawić: 0,1 cm | przy przenoszeniu do Karty (etap 7) |
+| M5 | wzrost w tabeli zaokrąglony do pełnych cm | poprawić: 0,1 cm | w Karcie zrobione 2026-12-29 (etap 7, część pierwsza); monitor bez zmian |
 | M6 | u dziewczynki bez wpisów w dzienniku BMI-SDS liczone jak dla chłopca po wczytaniu pacjentki („Odtwórz zapis”, „Nowy pomiar”); w formularzu tabela nie przeliczała się po zmianie płci (w obie strony) | poprawić — zrobione w PR #1314 (SW 1.1.795, `obesity_therapy_monitor.js` 34, wpis w ALGORITHMS, wzorce odtworzone); pacjent bez płci: monitor „—”, a Karta osobnym PR, z własną akceptacją kliniczną, przestaje zakładać „F” (wariant (a), decyzja 2026-12-16; zob. „Zadania poza planem”) | najpierw (zrobione) |
 | M7 | baner „Zapis wymaga uporządkowania” i `obesityTherapyMonitorSetPoints` zmieniają listę z pominięciem dziennika (U6) | poprawić — zrobione 2026-12-22 (P-OTYLOSC-PORZADEK) | etap 1, punkt 6 (zrobione) |
 | M8 | zmiana daty nie przelicza wieku; wiek „13,5” lat i „14” miesięcy bez normalizacji | poprawić: wiek z daty urodzenia i daty wpisu | osobny PR |
 | M9 | po dodaniu punktu czyszczą się masa, wzrost i data, a wiek, lek i dawka zostają | zostawić (DocPro wygaszany) | — |
-| M10 | zakończony cykl zwija się od razu | zostawić; rozstrzyga makieta Karty | etap 7 |
+| M10 | zakończony cykl zwija się od razu | zostawić; tak samo w Karcie (makieta przyjęta 2026-12-29) | etap 7 (zrobione) |
 | M11 | Kontynuacja w dniu Włączenia daje −0,9%; wizyta przed Włączeniem +1,0% w złym kolorze | poprawić | razem z regułą kolejności (etap 1, DO13) |
 | M12 | Kontynuacja bez leku, ale z dawką, przyjmowana | poprawić: odmowa — zrobione dla każdego rodzaju wizyty, razem z poprawką leku w monitorze (zgoda właściciela 2026-12-23: „Popraw lek w monitorze”; P-OTYLOSC-MONITOR-LEK w `ALGORITHMS.md`); przy poprawce starego wpisu odmowa tylko przy nowej albo zmienionej dawce; gdy w trwającym cyklu ostatni lek jest spoza listy (np. Orlistat), odmowa Kontynuacji kieruje do „+ Kontynuacja” w Karcie; zaakceptowane klinicznie 2026-12-24 (PR #1434) | osobny PR (gałąź `agent/otylosc-monitor-lek`) |
 | M13 | konflikt dwóch wersji: brak oznaczenia, usunięcie pyta i odmawia, odrzucona zmiana oznacza wizytę jako zmienioną | poprawić | etap 6 |
@@ -1791,6 +1879,9 @@ ChPL (Z10). Na pytanie prawne z DO2 (d) odpowiada prawnik albo właściciel.
   (nic się nie zmienia, ale nie zwalnia się miejsce na nowy plik) albo usunąć opisaną migracją. Propozycja: zostawić,
   jak w GH (`AGENTS.md` § 6). **Przyjęta 2026-12-16 według propozycji** w punktach (b)–(e); punkt (a) to potwierdzenia
   właściciela w trzech momentach wdrożenia.
+  **2026-12-29 właściciel potwierdził stan docelowy: „tak, w DocPro zostają tylko „Zalecenia” bez zapisu”** (pytanie zadane, bo
+  docelowo w DocPro ma nie być głównego formularza). „Zalecenia” przy Włączeniu wchodzą też do Karty (etap 7b). Gdy
+  formularz DocPro zniknie, „Zalecenia” dostaną własne pola na dane pacjenta — do makiety w tamtej pracy. Terminy 8a i 8b bez zmian.
 - **DO12** — kolejność prac: czy otyłość idzie równolegle z etapem 5b GH i czy bisfosfoniany czekają do 8a tego planu
   (propozycja: tak w obu sprawach). **Przyjęta 2026-12-15:** tak w obu sprawach.
 - **DO13** — kolejność wpisów z tą samą datą (zmiana kliniczna). Cel: przy zmianie leku jednego dnia najpierw kończy
