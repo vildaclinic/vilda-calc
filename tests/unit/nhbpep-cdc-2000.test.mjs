@@ -304,7 +304,7 @@ describe('Moduł nadciśnienia: to, co widzi użytkownik', () => {
   it('poniżej 1 roku moduł mówi, że nie ma centyla, oceny ani zaleceń, i nie każe sprawdzać poprawnych danych', () => {
     for (const dziecko of [{ age: 0, ageMonths: 11, height: 75 }, { age: 0, ageMonths: 6, height: 68 }]) {
       const tekst = zalecenia(dziecko);
-      expect(tekst).toContain('normy ciśnienia zaczynają się od 1. roku życia');
+      expect(tekst).toContain('normy ciśnienia zaczynają się od ukończenia 1. roku życia');
       expect(tekst).toContain('125/80 mm Hg — bez centyli moduł nie podaje oceny (np. stopnia nadciśnienia) ani zaleceń.');
       expect(tekst).toContain('konsultację pediatryczną');
       expect(tekst.toLowerCase()).not.toContain('sprawdź');

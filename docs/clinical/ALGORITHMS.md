@@ -20138,7 +20138,7 @@ zmian.
 
 **Dzieci poniżej 2 lat w „Leczeniu nadciśnienia”.** Od 1 roku do 2 lat moduł nadal podaje centyl, ocenę i zalecenia.
 SDS wzrostu bierze z tablicy długości ciała CDC, a progi z własnego wzoru `Re()`, jak dotąd. Poniżej 12 miesięcy nie
-podaje centyla, oceny ani zaleceń i pisze, że normy ciśnienia zaczynają się od 1. roku życia; dotąd liczył je
+podaje centyla, oceny ani zaleceń i pisze, że normy ciśnienia zaczynają się od ukończenia 1. roku życia; dotąd liczył je
 niemowlęciu z progów dla wieku 1 roku. Karta ciśnienia nadal ma normy NHBPEP dopiero od 3 lat.
 
 Przykłady (osoby fikcyjne; centyle skurczowy i rozkurczowy z „Leczenia nadciśnienia”, przed → po):

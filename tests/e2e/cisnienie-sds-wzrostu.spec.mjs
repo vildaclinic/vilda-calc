@@ -176,7 +176,7 @@ for (const [opis, user, teksty, brak] of [
   ['chłopiec 1 rok 6 mies.: centyl, ocena i zalecenia', { sex: 'M', age: 1, ageMonths: 6, height: 80, weight: 11, dobISO: '2025-05-24' },
     ['SBP ~100. centyl (P90≈102, P95≈106, P99≈112 mm Hg).', 'Nadciśnienie (II stopień)', 'Szybka ścieżka'], 'Nie policzono SDS'],
   ['chłopiec 11 mies.: jawny brak centyla, oceny i zaleceń', { sex: 'M', age: 0, ageMonths: 11, height: 75, weight: 9.5, dobISO: '2025-12-24' },
-    ['normy ciśnienia zaczynają się od 1. roku życia', 'bez centyli moduł nie podaje oceny (np. stopnia nadciśnienia) ani zaleceń'], 'Szybka ścieżka'],
+    ['normy ciśnienia zaczynają się od ukończenia 1. roku życia', 'bez centyli moduł nie podaje oceny (np. stopnia nadciśnienia) ani zaleceń'], 'Szybka ścieżka'],
 ]) {
   test(`„Leczenie nadciśnienia”, bez rozpoznania, ${opis}`, async ({ page }) => {
     await bezSieci(page);
