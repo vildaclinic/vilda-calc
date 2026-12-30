@@ -19,7 +19,9 @@ Warstwa `tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs` leży tuż pod odzyskani
 wizyty. Działa po P-SLAD-USUNIECIA (baza `510b2d0d…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji (`TreatmentPoint*`)
 jest `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`. Podstawienia w narzędziu zmieniają
-tylko bramę zapisu (`Bb6`). Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`.
+tylko bramę zapisu (`Bb6`) i jedno miejsce zapisu wizyty. Ta sama warstwa ma P-PUNKTY-LECZENIA-DWA-URZADZENIA
+(`TreatmentEntry*`): punkty leczenia otyłości i bisfosfonianem. Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`,
+`tests/unit/punkty-leczenia-dwa-urzadzenia.test.mjs`.
 
 ## P-SLAD-USUNIECIA w sejfie (29.12.2026)
 
@@ -7682,7 +7684,9 @@ i `inline_ustawienia_04.js`.
   fałszywą stroną, która pokaże własny kod i własny numer.
 - **Nazwa wyboru.** „Zapamiętaj mój profil” albo „Zaloguj jednorazowo” na obu urządzeniach.
 - **Osobna zgoda.** Zatwierdzenie sesji jednorazowej na koncie bez synchronizacji v4 wymaga zaznaczenia zgody pod ostrzeżeniem. Nieudany
-  odczyt stanu synchronizacji działa jak brak v4. Każdy nowy kod cofa zgodę. Logowanie jednorazowe kluczem na telefonie nie ma tego kroku.
+  odczyt stanu synchronizacji działa jak brak v4. Każdy nowy kod cofa zgodę.
+- **Klucz na telefonie.** Cudzy komputer nie zna rodzaju synchronizacji przed potwierdzeniem na telefonie, a po nim ma już dane
+  logowania. Ostrzeżenie jest więc warunkowe („Jeśli konto ma starszy rodzaj synchronizacji…”), a zgoda wymagana zawsze przed startem.
 - **Dziennik dostępu.** Sesja jednorazowa nie tworzy bazy `vilda_audit_v1_*`. Przy starcie modułu usuwane są tylko bazy z pełnym
   przedrostkiem `eph:` albo `eph-qr:`. Bez `indexedDB.databases()` stare bazy zostają.
 
