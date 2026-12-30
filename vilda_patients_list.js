@@ -265,8 +265,8 @@
     const sex = sexKey(data.user && data.user.sex);
     if (first && sex && typeof tools.sds === 'function') {
       const source = data.zscore && /^(OLAF|WHO|PALCZEWSKA)$/i.test(String(data.zscore.dataSource || '')) ? String(data.zscore.dataSource).toUpperCase() : tools.defaultSource || null;
-      const population = data.clinical && data.clinical.downSyndrome === true ? 'DS' : 'OGOLNA';
-      const at = (item) => tools.sds({ wzrost: item.height, plec: sex, wiekMies: item.ageMonths, zrodlo: source, populacja: population });
+      const population = tools.populacja; // P-KARTA-POPULACJA: rozstrzyga VildaDsSource (cardPopulation); bez niej hSDS nie ma
+      const at = (item) => population ? tools.sds({ wzrost: item.height, plec: sex, wiekMies: item.ageMonths, zrodlo: source, populacja: population }) : null;
       const before = at({ ageMonths: startAge, height: startHeight }), after = at(first);
       if (finite(before) !== null && finite(after) !== null) result.deltaSds = after - before;
     }
@@ -379,9 +379,14 @@
     result.drug = drugOf(start ? [start].concat(cycle.punkty) : raw);
     const startWeight = start ? measureOf(start.weight) : null;
     if (!start || startWeight === null) return stop('no-start');
-    const population = data.clinical && data.clinical.downSyndrome === true ? 'DS' : 'OGOLNA';
+    // P-KARTA-POPULACJA: rozstrzyga VildaDsSource (cardPopulation). Bez niej BMI-SDS nie ma, a dziecko i dorosły tylko
+    // wtedy, gdy granica wieku obu populacji (18 i 20 lat) daje to samo.
+    const population = tools.populacja || null;
     const startAge = therapyAge(start);
-    if (typeof tools.dorosly === 'function' && startAge !== null) result.child = !tools.dorosly(startAge, population);
+    if (typeof tools.dorosly === 'function' && startAge !== null) {
+      const adult = tools.dorosly(startAge, population || 'OGOLNA');
+      if (population || adult === tools.dorosly(startAge, 'DS')) result.child = !adult;
+    }
     // BMI punktu jak w Karcie pacjenta: z masy i wzrostu, a bez nich z zapisanego BMI.
     const bmiOf = (point) => {
       const weight = measureOf(point.weight), height = measureOf(point.height);
@@ -402,7 +407,7 @@
     const source = data.zscore && /^(OLAF|WHO|PALCZEWSKA)$/i.test(String(data.zscore.dataSource || '')) ? String(data.zscore.dataSource).toUpperCase() : tools.defaultSource || null;
     const sdsAt = (point, bmi) => {
       const age = therapyAge(point);
-      if (!sex || age === null || typeof tools.bmiSds !== 'function') return null;
+      if (!sex || age === null || !population || typeof tools.bmiSds !== 'function') return null;
       return finite(tools.bmiSds({ bmi, plec: sex, wiekMies: age, zrodlo: source, populacja: population }));
     };
     const startSds = startBmi !== null ? sdsAt(start, startBmi) : null;
@@ -458,6 +463,7 @@
     return {
       treated: list.length, ids: list.map((entry) => entry.id),
       children: list.filter((entry) => entry.ob.child === true).length, adults: list.filter((entry) => entry.ob.child === false).length,
+      ageUnknown: list.filter((entry) => entry.ob.child === null).length,
       windows, missing,
       drugs: Array.from(drugs.entries()).map(([drug, items]) => {
         const parts = {};
@@ -901,7 +907,7 @@
       if (!ob || !ob.treated) obSection.notes.push(nobody + 'otyłości.');
       else {
         obSection.hint = 'leczonych: ' + ob.treated + ' · ' + ob.drugs.map((item) => item.drug + ' ' + item.treated).join(' · ');
-        obSection.facts.push({ label: 'Leczonych', value: ob.treated, unit: '', text: String(ob.treated), note: 'dzieci: ' + ob.children + ' · dorośli: ' + ob.adults, only: 'sheet' });
+        obSection.facts.push({ label: 'Leczonych', value: ob.treated, unit: '', text: String(ob.treated), note: 'dzieci: ' + ob.children + ' · dorośli: ' + ob.adults + (ob.ageUnknown ? ' · nie ustalono: ' + ob.ageUnknown : ''), only: 'sheet' });
         if (!ob.engineReady) obSection.notes.push('Zmiany masy nie policzono, bo na stronie, z której liczono, nie wczytał się moduł cykli leczenia.');
         else {
           OBESITY_WINDOWS.forEach((range) => {
@@ -2450,6 +2456,14 @@
     function readCard(patientId, session) {
       return typeof vault.getNewestSnapshot === 'function' ? vault.getNewestSnapshot(patientId, session) : vault.getLatestSnapshot(patientId);
     }
+    // P-KARTA-POPULACJA: populacja norm pacjenta (zespół Downa z kodu Q90 albo zaznaczenia) — ta sama reguła co w Karcie.
+    // Czytana tylko przy leczeniu, bo tylko od niego zależą SDS i granica dziecko/dorosły w statystykach.
+    async function cardPopulation(patientId, payload, points) {
+      const rule = win.VildaDsSource;
+      const treated = (list) => Array.isArray(list) && list.length > 0;
+      if (!rule || typeof rule.populacjaZSejfu !== 'function' || !(treated(payload.ghTherapyPoints) || treated(points))) return null;
+      return rule.populacjaZSejfu(vault, patientId, payload);
+    }
     async function readJournal(session) {
       const journal = win.VildaDziennikOtylosci;
       if (!journal || typeof journal.zloz !== 'function' || typeof journal.jestWpisem !== 'function' || !journal.KATEGORIA
@@ -2470,7 +2484,7 @@
       const session = { strict: true, isCurrent: () => alive() && run === cardsRun };
       const deps = ghDeps(), obDeps = obesityDeps();
       // Wynik karty zależy też od tego, co wczytała strona (silnik tempa, siatki, pasma) — inny zestaw to inna pamięć.
-      const depsKey = [Boolean(annualWindow(deps.tempo)), Boolean(deps.kursy), deps.sdsReady, deps.defaultSource,
+      const depsKey = [win.VildaDsSource?.zrodloZaznaczenia?.() || '', Boolean(annualWindow(deps.tempo)), Boolean(deps.kursy), deps.sdsReady, deps.defaultSource,
         Boolean(obDeps.cykle && obDeps.tygodnie), obDeps.sdsReady, obDeps.defaultSource, obDeps.thresholds.join('/')].join('|');
       const cached = force !== true && state.cardCache && state.cardCache.deps === depsKey ? state.cardCache.items : null;
       const before = force !== true ? savedCards() : null;
@@ -2516,8 +2530,10 @@
                 if (therapy.failed) { entry.partial = true; entry.journal = '!'; }
               }
               entry.card = cardCompleteness(payload, record.header?.profileCard);
-              entry.gh = ghPatient(payload, deps);
-              entry.ob = obesityPatient(payload, points, obDeps);
+              const populacja = await cardPopulation(record.patientId, payload, points);
+              if (run !== cardsRun) return;
+              entry.gh = ghPatient(payload, Object.assign({}, deps, { populacja }));
+              entry.ob = obesityPatient(payload, points, Object.assign({}, obDeps, { populacja }));
               entry.read = true;
             } else if (record.snapshotCount === 0 && record.header?.profileCard) {
               entry.card = cardCompleteness(null, record.header.profileCard);

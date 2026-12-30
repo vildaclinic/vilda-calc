@@ -101,13 +101,15 @@
 
   /* hSDS w wieku punktu — tą samą ścieżką, którą liczy reszta aplikacji (źródło norm wg
    * `bmiSource`, z przełączeniem na Palczewską poniżej progu OLAF). Potrzebny bramkom
-   * `GROWTH-PRED-BIAS` (progi ±2 SDS) i metodzie Blum/ISS (hSDS ≤ −1,28). */
-  function hSds(wzrost, plec, wiekLat) {
-    if (wzrost === null || wiekLat === null) return null;
+   * `GROWTH-PRED-BIAS` (progi ±2 SDS) i metodzie Blum/ISS (hSDS ≤ −1,28).
+   * P-KARTA-POPULACJA: `populacja` ('DS' / 'OGOLNA') — populacja norm pacjenta, którego dotyczy rekord. Karta i eksport
+   * kohorty podają ją jawnie; null = nieznana, więc bez hSDS; undefined = bez podania, jak dotąd (pacjent strony). */
+  function hSds(wzrost, plec, wiekLat, populacja) {
+    if (wzrost === null || wiekLat === null || populacja === null) return null;
     try {
       var zrodlo = typeof w.bmiSource === 'string' ? String(w.bmiSource).toUpperCase() : 'OLAF';
       var progOlaf = typeof w.OLAF_DATA_MIN_AGE === 'number' ? w.OLAF_DATA_MIN_AGE : 3;
-      var pal = zrodlo === 'PALCZEWSKA' || (zrodlo === 'OLAF' && wiekLat < progOlaf);
+      var pal = populacja !== 'DS' && (zrodlo === 'PALCZEWSKA' || (zrodlo === 'OLAF' && wiekLat < progOlaf));
       var f = pal ? fun('calcPercentileStatsPal') : fun('calcPercentileStats');
       if (!f) f = fun('calcPercentileStats');
       if (!f) return null;
@@ -116,17 +118,18 @@
        * jawnie: { wiekMies: null } = pełne miesiące punktu. Bez tego calcPercentileStats brał
        * dokładny wiek dzisiejszej wizyty z formularza, gdy zgadzał się miesiąc życia. Ścieżka
        * Palczewskiej (calcPercentileStatsPal) bramki nie ma; z null też liczy pełne miesiące. */
-      var st = f(wzrost, plec, wiekLat, 'HT', { wiekMies: null });
+      var st = f(wzrost, plec, wiekLat, 'HT', { wiekMies: null }, populacja);
       return st && typeof st.sd === 'number' && isFinite(st.sd) ? st.sd : null;
     } catch (e) { return null; }
   }
 
   /* Mediana i LMS wzrostu dorosłego (18 l) — kotwica MPH w konsensusie i ocena wobec celu. */
-  function normyDorosle(plec) {
+  function normyDorosle(plec, populacja) {
+    if (populacja === null) return { median: null, lms: null };
     try {
       var f = fun('getChildLMS');
       if (!f) return { median: null, lms: null };
-      var L = f(plec, 18, 'h');
+      var L = f(plec, 18, 'h', undefined, populacja);
       if (!L || L.length < 2) return { median: null, lms: null };
       var l0 = Number(L[0]), m0 = Number(L[1]), s0 = L.length > 2 ? Number(L[2]) : NaN;
       var median = isFinite(m0) && m0 > 0 ? m0 : null;
@@ -291,7 +294,7 @@
         sex: ctx.plec, chronologicalAgeYears: punkt.ageYears, chronologicalAgeMonths: punkt.ageMonths,
         boneAgeYears: punkt.boneAgeYears, currentHeightCm: punkt.height, targetHeightCm: ctx.mph,
         heightSds: punkt.heightSds, testicularVolume: ctx.jadra, familyDelayedPuberty: ctx.wywiadOpoznienie,
-        growthExclusion: ctx.wykluczenie,
+        growthExclusion: ctx.wykluczenie, populacja: ctx.populacja,
         rwtDataComplete: punkt.height !== null && punkt.weight !== null && ctx.matka !== null && ctx.ojciec !== null
       });
     } catch (e) { return null; }
@@ -481,8 +484,10 @@
 
   /* ——— model ——— */
 
+  /* opcje.populacja — patrz hSds; ma ją rekord innego pacjenta niż wczytany na stronie. */
   function policzDlaPayloadu(payload, opcje) {
     var o = opcje && typeof opcje === 'object' ? opcje : {};
+    var populacja = 'populacja' in o ? (o.populacja === 'DS' || o.populacja === 'OGOLNA' ? o.populacja : null) : undefined;
     var pusty = { ok: false, reason: null, points: [], methods: [], summary: {}, konsensus: null, best: null };
     if (!payload || typeof payload !== 'object') { pusty.reason = 'no-payload'; return pusty; }
 
@@ -492,10 +497,10 @@
     var plec = plecKod(user.sex || (adv.data && adv.data.sex) || 'M');
     var matka = dodatnia(adv.motherHeight);
     var ojciec = dodatnia(adv.fatherHeight);
-    var normy = normyDorosle(plec);
+    var normy = normyDorosle(plec, populacja);
 
     var ctx = {
-      plec: plec, matka: matka, ojciec: ojciec,
+      populacja: populacja, plec: plec, matka: matka, ojciec: ojciec,
       mph: zaokr1(mphZRodzicow(plec, matka, ojciec)),
       medianaDorosla: normy.median, lmsDorosly: normy.lms,
       jadra: adv.testicularVolume == null ? '' : String(adv.testicularVolume),
@@ -513,7 +518,7 @@
     var zWzrostem = punkty.filter(function (p) { return p.height !== null; });
     if (!zWzrostem.length) { pusty.reason = 'no-height'; return pusty; }
 
-    punkty.forEach(function (p) { p.heightSds = hSds(p.height, plec, p.ageYears); });
+    punkty.forEach(function (p) { p.heightSds = hSds(p.height, plec, p.ageYears, populacja); });
 
     var ostatni = punkty[punkty.length - 1];
     var autoComplete = wzrostZakonczony(ostatni, plec);
