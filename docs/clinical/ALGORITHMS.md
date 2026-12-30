@@ -32,7 +32,7 @@ Rejestr jest inwentaryzacją techniczną. Nie nadaje opisanym modułom statusu w
 | LAB-HISTORY | Historia i porównanie zapisanych wyników badań (model bez UI) | `vilda_lab_history.js` | `lab-history-view.test.mjs`, `lab-history-vault.test.mjs` | test regresyjny modelu; moduł jeszcze nieładowany przez strony (PR1 planu historii) |
 | LAB-PANELS | Panele i interpretacje laboratoryjne | `lab_clinical_panels.js`, `lab_pin_result.js` | kontrola składni; brak dedykowanej regresji interpretacji klinicznych | wysoki priorytet; brak pełnego pokrycia klinicznego |
 | GH-IGF | Dawkowanie i monitorowanie GH/IGF-1 | `gh_igf_therapy.js`, `gh_therapy_monitor.js`, `gh_therapy_segments.js`, `vilda_gh_opakowania_dane.js`, `vilda_gh_opakowania.js`, `vilda_gh_dawka_dane.js`, `vilda_gh_dawka.js`; Karta pacjenta i kalkulator bez pacjenta (`kalkulator-gh.html`): `vilda_gh_wydanie.js`, `vilda_gh_wydanie_karta.js`, `vilda_gh_programy_dane.js`, `vilda_gh_kalkulator.js` | kontrola składni; testy PRO dotyczą uprawnień, nie dawkowania ani terapii; liczba wkładów, wstrzykiwaczy i fiolek: `gh-opakowania-waznosc` (Vitest + E2E, P-GH-WAZNOSC); dawka podawana, krok i limit jednego wstrzyknięcia: `gh-dawka-podawana` (Vitest + E2E, P-GH-DAWKA-PODAWANA); Increlex — dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg: `gh-dawka-podawana` (Vitest + E2E, P-GH-INCRELEX-PODANIE); „Aktualna dawka” Increlex w Karcie pacjenta: `karta-gh-increlex-dawka` (E2E, P-GH-INCRELEX-KARTA); pozostałe widoki dawki Increlex w Karcie pacjenta: `karta-gh-increlex-widoki` (E2E, P-GH-INCRELEX-WIDOKI); tytuł wpisów Increlex: `karta-pacjenta-historia-automat` (Vitest) i `gh-dawka-podawana` (E2E, P-GH-INCRELEX-TYTUL); zalecenia dla pacjenta i liczba iniekcji z podziałem dawki: `gh-dawka-podawana` (Vitest) i `gh-iniekcje-zalecenia` (E2E, P-GH-INIEKCJE-ZALECENIA); dawka domyślna niezależna od sposobu wpisania masy i program kursu ustawiany przez monitor: `gh-dawka-domyslna` (Vitest + E2E) i `gh-kalkulator-zmiana-pacjenta` K3 (E2E, P-GH-DAWKA-DOMYSLNA); edycja punktu nie zmienia leku ani dawki w karcie: `gh-edycja-karta` (Vitest + E2E, P-GH-EDYCJA-KARTA); wpis Increlexu przy zmianie masy i limit 0,12 mg/kg: `gh-increlex-masa` (Vitest + E2E, P-GH-INCRELEX-MASA); dawka i wydanie leku w Karcie: `gh-wydanie-siatka`, `gh-wydanie-karta` (Vitest), `home-gabinet-gh-wydanie` (E2E, P-GH-WYDANIE-KARTA); kalkulator bez pacjenta: `kalkulator-gh-plan` (Vitest), `kalkulator-gh*` (E2E, P-GH-KALKULATOR) | wysoki priorytet przeglądu klinicznego |
-| OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js`, `vilda_otylosc_leki_dane.js` | testy jednostkowe kryteriów ChPL, dawek i „Zaleceń”; siatki E2E monitora i „Zaleceń” | wysoki priorytet przeglądu klinicznego |
+| OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js`, `vilda_otylosc_leki_dane.js` | testy jednostkowe kryteriów ChPL, dawek, wpisów i „Zaleceń”; sześć krótkich plików E2E (P-OTYLOSC-MNIEJ-TESTOW) | wysoki priorytet przeglądu klinicznego |
 | ANTIBIOTIC-RX | Schematy antybiotykoterapii | `antibiotic_therapy.js` | kontrola składni; brak dedykowanej regresji dawkowania | wymaga ponownego przeglądu mapowania źródeł |
 | BISPHOS-RX | Bisfosfoniany | `bisphos_therapy.js`, `bisphos_therapy_monitor.js` | kontrola składni; brak dedykowanej regresji dawkowania | zinwentaryzowane; dawki i limity do rejestru szczegółowego |
 | OTHER-RX | Grypa, nadciśnienie i tarczyca | `flu_therapy.js`, `hypertension_therapy.js`, `thyroid_cancer_kids.js` | kontrola składni; brak dedykowanej regresji dawkowania | źródło do weryfikacji per moduł |
@@ -54241,6 +54241,42 @@ progi i reguły cykli się nie zmieniają.
 **Testy.** Jednostkowe na prawdziwym sejfie i dzienniku: `otylosc-podpowiedz-leku`, `otylosc-wizyta-reguly`, `otylosc-karta-teksty`,
 `otylosc-karta-zapis`. W przeglądarce: `otylosc-kontynuacja-wizyta.spec.mjs`, `otylosc-kontynuacja-wizyta-mobile.spec.mjs` i
 `otylosc-kontynuacja-wizyta-offline.spec.mjs`. Testy nie są dowodem poprawności medycznej.
+
+## Leczenie otyłości — mniej testów w przeglądarce (P-OTYLOSC-MNIEJ-TESTOW, tylko testy, 2026-12-30)
+
+**Decyzja właściciela.** „wywal tyle testów ile się da”. Testy przeglądarkowe leczenia otyłości trwały w PR 87 min. Usunięto 46 plików
+`tests/e2e`, a 6 skrócono z 42 testów do 7. Aplikacja, wzory, progi, teksty i dane się nie zmieniają.
+
+**Jak czytać starsze wpisy.** Wpisy w tym rejestrze opisują testy z dnia zmiany. Jeżeli wymieniają plik e2e z listy niżej, tego pliku już nie
+ma. Obok jest test, który sprawdza ten obszar dziś. Zwykle jest węższy: nie obejmuje układu strony, telefonu ani klikania na prawdziwej stronie.
+
+| Usunięte pliki (`tests/e2e/….spec.mjs`) | Co sprawdza ten obszar dziś (`tests/unit/….test.mjs`, o ile nie podano inaczej) |
+|---|---|
+| `otylosc-cykle-rata-1`, `otylosc-cykle-rata-2`, `otylosc-cykle-rata-4`, `otylosc-cykle-rata-4-modul`, `otylosc-edycja-punktu`, `otylosc-monitor-siatka`, `otylosc-dziennik-monitor`, `otylosc-monitor-lek` | `cykle-leczenia`, `otylosc-edycja-punktu`, `monitor-otylosci-dziennik`, `monitor-otylosci-lek`, `monitor-otylosci-r6`, `otylosc-wpisy-roznicowy` (na wzorcach dawnych siatek); e2e `otylosc-monitor-dziennik-siatka` (4 przypadki) |
+| `otylosc-dawka`, `otylosc-kryteria-chpl`, `otylosc-zalecenia-siatka`, `otylosc-zgoda-poza-chpl` | `otylosc-dawka`, `otylosc-leki-dane`, `kryteria-odpowiedzi-chpl`, `otylosc-zalecenia`, `otylosc-zgoda-poza-chpl` (dopisane progi 45 kg, 60 kg i BMI 27 oraz pominięta dawka) |
+| `otylosc-ocena-od-dawki`, `otylosc-ocena-od-dawki-mobile`, `kotwica-okna-chpl`, `karta-otylosc-cykle-rata-3`, `karta-otylosc-cykle-rata-4`, `karta-otylosc-bez-punktu-wlaczenia`, `otylosc-wzrost-etap-1`, `otylosc-wzrost-etap-1-mobile`, `karta-leczenie-etap2-mobile` | e2e `karta-leczenie-etap2` (KO-6, dwa cykle), `otylosc-ocena-od-dawki`, `karta-ocena-od-dawki`, `kotwica-okna-chpl`, `karta-leczenie`, `karta-otylosc-r6`, `otylosc-punkt-oceny`, `otylosc-ocenia-lekarz`, `otylosc-zdania-oceny`; e2e `status-dziennik` (SD-4) |
+| `otylosc-dziennik-karta`, `otylosc-dziennik-karta-mobile`, `otylosc-wpisy-widok`, `status-dziennik-mobile` | `dziennik-otylosci`, `dziennik-otylosci-porzadek`, `otylosc-wpisy-widok`, `otylosc-karta-zapis`, `status-dziennik`; e2e `status-dziennik` (SD-4) |
+| `otylosc-sds-populacja` | `otylosc-sds-populacja`; e2e `karta-populacja` (poza zestawem PR) |
+| `otylosc-siatki`, `otylosc-strona` | `otylosc-siatki`, `otylosc-strona` |
+| `postepy-dziennik`, `postepy-doroslego-cykle`, `kursy-otylosci-cykle` | `postepy-listy-dziennik`, `postepy-doroslego-cykle`, `kursy-otylosci-cykle`, `trajektoria-dziennik`; e2e `trajektoria-dziennik` (TR-1) |
+| `otylosc-skok-docpro`, `otylosc-skok-lifetime`, `otylosc-docpro-powloka`, `home-workspace-b1-obesity-point` | `otylosc-skok`, `otylosc-skok-lifetime`, `skok-docpro-odbiornik`, `gh-obesity-owned-import`; e2e `home-otylosc-sekcja-przejscia` |
+| `otylosc-formularz-pacjent`, `otylosc-formularz-pacjent-mobile` | `otylosc-formularz-kopia`, `monitor-otylosci-dziennik`; e2e `wyczysc-punkty-terapii` |
+| `home-otylosc-sekcja`, `home-otylosc-sekcja-mobile`, `home-otylosc-sekcja-odczyt` | `otylosc-sekcja-karty`; e2e `home-otylosc-sekcja-przejscia` |
+| `home-otylosc-lustro`, `home-otylosc-lustro-docpro`, `home-otylosc-lustro-mobile` | `otylosc-lustro`, `otylosc-lista-wizyty`, `otylosc-linia-karty`, `otylosc-fakty-list`, `otylosc-karta-odswiezanie` |
+| `otylosc-kontynuacja-wizyta-mobile`, `otylosc-kontynuacja-wizyta-offline` | `otylosc-wizyta-reguly`, `otylosc-karta-teksty`, `otylosc-karta-zapis`; e2e `otylosc-kontynuacja-wizyta` |
+| `otylosc-zdarzenia-zapis` | `otylosc-zdarzenia-zapis`, `otylosc-zdarzenia-plan`, `otylosc-zdarzenia-dostep`; nowy e2e potrzebny po włączeniu tej drogi |
+
+**Czego nie sprawdza już żaden test.**
+
+1. „Porównanie z poprzednim pomiarem” na Start, gdy koniec leczenia jest zapisany tylko w dzienniku.
+2. Leczenie otyłości na telefonie, układ, klawiatura i czytnik ekranu.
+3. Oznaczenia „od pacjenta” na rysunkach siatek i w PDF oraz „Porównaj 2 pomiary” z masą od pacjenta.
+4. Zdania „Wpisy są w najnowszej wizycie… Nie dodawaj drugiego Włączenia” i „Wpisy są w wizycie z …”.
+5. „Edytuj w DocPro →” u jednego pacjenta, gdy w DocPro stoi niedodany wpis innego; „Dodaj ponownie” i Włączenie po zakończonym cyklu,
+   klikane na prawdziwej stronie.
+6. „+ Kontynuacja” bez sieci po aktualizacji aplikacji.
+7. W „Zaleceniach”: pozostałe kombinacje danych, okna „Informacje o dawkowaniu” i „Źródła”, przycisk „Kopiuj”.
+8. „Zakończ wizytę” po odświeżeniu strony na prawdziwym formularzu, opis wpisu w „Historii”, zapis Orlistatu przez „+ Kontynuacja”.
 
 ## Pomiary z dziennika leczenia na siatkach i w analizie trajektorii Karty pacjenta (P-OTYLOSC-SIATKI, SW 1.1.559, `vilda_cykle_leczenia.js` 11, `vilda_trajectory_analysis.js` 46, `vilda_auth_ui.js` 574, `vilda_auth_ui.css` 86, 2026-11-19)
 
