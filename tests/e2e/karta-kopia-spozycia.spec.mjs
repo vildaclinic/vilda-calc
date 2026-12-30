@@ -95,7 +95,7 @@ test('Wizyta z omyłką 42 zamiast 47 kg, poprawka w Karcie: następna wizyta os
   expect(numbers(next)).toEqual(['120/141/33', '144/153/40', '159/158/47', '162/159/41']);
   expect(next.intake.estKcalPerDay).toBe(1427);
   await expect(frame.locator('#intakeResults')).toContainText(RISK);
-  await expect(frame.locator('#intakeResults')).toContainText('Szybka utrata masy ≥ 20% w 6 mies.');
+  await expect(frame.locator('#intakeResults')).toContainText('Szybka utrata masy: 12,8% w 3 miesiące.');
 });
 
 test('Omyłkowy pomiar usunięty w Karcie nie wraca do następnej wizyty', async ({ page }) => {

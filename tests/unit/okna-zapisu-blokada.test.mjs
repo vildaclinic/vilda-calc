@@ -73,7 +73,7 @@ afterEach(() => sprzatnij());
 const PLIK_UI = 'vilda_auth_ui.js';
 const KOTWICE = [
   'function e(t,a,n){', 'function Gr4(t){', 'function Gz1(t){', 'function Gz0(t){', 'function Gz3(t){',
-  'function Gz2(t){', 'function Gh2(t){', 'function Bsc9(t){', 'function Ga1(Sa,Sb){', 'function Ga2(Sa,Sb,Sc){',
+  'function Gz2(t){', 'function conflictList(item) {', 'function Gh2(t){', 'function Bsc9(t){', 'function Ga1(Sa,Sb){', 'function Ga2(Sa,Sb,Sc){',
   'function Gh3(){',
 ];
 const KOTWICE_GS = ['function Gs_zwiaz(){', 'function Gs_przyBlokadzie(zamknij){'];

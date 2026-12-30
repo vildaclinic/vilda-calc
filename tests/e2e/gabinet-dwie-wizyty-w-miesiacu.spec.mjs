@@ -117,7 +117,7 @@ test.describe('następna wizyta, miesiąc później (13;7)', () => {
   test('do wizyty 46 kg dopisane później 44 kg bez dnia, dziś 43,5 kg: 1920 kcal/d', async ({ page }) => {
     const scena = await nowaWizyta(page, poWizycie(46, '2026-11-12'), '43.5');
     // Samo 46 kg: 2,5 kg w miesiąc to 1120 kcal/d. Po dopisaniu 44 kg ubyło 0,5 kg.
-    await narzedzie(scena.frame, { kcal: 1120, powody: ['Szybka utrata masy ≥ 20% w 6 mies.', 'Ostry spadek masy 15–<20% w 3 mies.',
+    await narzedzie(scena.frame, { kcal: 1120, powody: ['Szybka utrata masy: 5,4% w 1 miesiąc.',
       'Gwałtowny spadek masy: 1,2%/tydz. lub 5,4%/mies.', 'Spożycie < 60% TEE (bardzo niskie).', 'Spożycie < BMR (bardzo niskie).'] },
     [13, 6, 158, 44], { kcal: 1920, powody: [] });
     await karta(scena.frame, 1920, []);

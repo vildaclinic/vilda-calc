@@ -512,8 +512,8 @@ const BsaveOperationReceipts=new WeakMap();
 const BsavePendingOperations=new Set();
 let saveScopeGeneration=0,saveClearDepth=0,saveRestoreDepth=0,saveOperationSequence=0,latestCommittedSaveSequence=0;
 let committedSaveWitness=null,automaticMainSessionPalProof=null,nativeSaveCarryWitness=null,restoredVisitReference=null;
-let anonymousClcrRestore=null,correctedHistory=null;
-function invalidateSaveScope(){discardLockedDocProRead();anonymousClcrRestore=null;correctedHistory=null;restoredVisitReference=null;nativeSaveCarryWitness=null;saveScopeGeneration+=1;ownSaveBlankAgeWitness=null;committedSaveWitness=null;automaticMainSessionPalProof=null}
+let anonymousClcrRestore=null,correctedHistory=null,borrowedIntakeVisit=null;
+function invalidateSaveScope(){discardLockedDocProRead();anonymousClcrRestore=null;correctedHistory=null;borrowedIntakeVisit=null;restoredVisitReference=null;nativeSaveCarryWitness=null;saveScopeGeneration+=1;ownSaveBlankAgeWitness=null;committedSaveWitness=null;automaticMainSessionPalProof=null}
 // A native explicit Save may supersede a not-yet-started startup snapshot,
 // provided its existing collector/carry checks confirm the complete payload.
 // Public observers must wait for that startup producer before calling it ready.
@@ -1597,6 +1597,21 @@ function restoreAcceptedGhPoints(points){
   r.refreshGHTherapyMonitor?.();
   return JSON.stringify(r.ghTherapyPoints)===JSON.stringify(points);
 }
+// P-PUNKTY-LECZENIA-DWA-URZADZENIA: the same for the obesity and bisphosphonate lists. Their monitors live in DocPro only.
+const TREATMENT_LISTS={ghTherapyPoints:null,obesityTherapyPoints:["OBESITY_THERAPY_POINTS","obesityTherapyMonitorSetPoints"],
+  bisphosTherapyPoints:["BISPHOS_THERAPY_POINTS","bisphosTherapyMonitorSetPoints"]};
+const treatmentListsState=()=>Object.fromEntries(Object.keys(TREATMENT_LISTS).map(name=>[name,JSON.stringify(r[name]||[])]));
+function restoreAcceptedTreatment(name,points){
+  if(name==="ghTherapyPoints")return restoreAcceptedGhPoints(points);
+  const [key,setter]=TREATMENT_LISTS[name],list=de(points),same=value=>JSON.stringify(value)===JSON.stringify(points);
+  if(typeof r[setter]==="function")r[setter](list);
+  else{
+    if(!r.VildaPersistence?.writeModuleJSON?.(key,list,{force:true}))return false;
+    r[name]=list;
+    if(name==="obesityTherapyPoints")r.document.dispatchEvent(new r.CustomEvent("vilda:therapy-points-changed",{detail:{source:"obesity"}}));
+  }
+  return same(r[name])&&same(r.VildaPersistence?.readModuleJSON?.(key));
+}
 function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   const receipt=committedSaveWitness;
   const current=()=>receipt&&receipt===committedSaveWitness&&receipt.scope===scope&&
@@ -1606,9 +1621,10 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   if(!current()||mergeHistoryState()!==submitted.history)return false;
   const saved=JSON.parse(receipt.payloadJSON);
   const target=new Set(result.przyjeteZBazy.map(item=>item.gdzie));
-  const points=target.delete("ghTherapyPoints")&&saved.ghTherapyPoints;
-  if(points&&(!Array.isArray(points)||JSON.stringify(r.ghTherapyPoints||[])!==submitted.points))return false;
-  if(points&&!target.size)return restoreAcceptedGhPoints(points)&&current();
+  const lists=Object.keys(TREATMENT_LISTS).filter(name=>target.delete(name)),now=treatmentListsState();
+  if(lists.some(name=>!Array.isArray(saved[name])||now[name]!==submitted.points[name]))return false;
+  const restoreLists=()=>lists.every(name=>restoreAcceptedTreatment(name,saved[name]));
+  if(lists.length&&!target.size)return restoreLists()&&current();
   const owner=beginGrowthHistoryRestore(saved);
   let restored,recalculate=[];
   try{
@@ -1637,7 +1653,7 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   }finally{restored=commitGrowthHistoryRestore(owner)}
   // Only once both restored histories are paired again.
   recalculate.forEach(run=>run());
-  return restored&&(!points||restoreAcceptedGhPoints(points))&&current();
+  return restored&&restoreLists()&&current();
 }
 // A partial page normally carries unmounted histories from the old draft.
 // During this save's own publication the vault receipt is newer. Replace
@@ -1649,7 +1665,7 @@ function carryAcceptedHistory(draft,authority){
   if(pub.scope!==committedSaveWitness?.scope||pub.result.snapshotId!==committedSaveWitness.snapshotId||
      !saveReceiptScopeCurrent(pub.scope,pub.result)||!sameIdentifiedVisit(draft.visit,pub.payload.visit))return false;
   for(const section of accepted.sections){
-    if(section==="ghTherapyPoints"){draft.ghTherapyPoints=de(pub.payload.ghTherapyPoints);continue}
+    if(section in TREATMENT_LISTS){draft[section]=de(pub.payload[section]);continue}
     if(section==="growthBasic"&&!freeGrowth())return false;
     if(f(section==="growthBasic"?"basicGrowthMeasurements":"advMeasurements"))continue;
     const data=pub.payload[section].data;
@@ -2043,7 +2059,11 @@ function docProIntakeForVisit(visit,user,flush,carried,ghPoints,pending){
   // An edited visit with a changed GH point list borrows the calculator's
   // history: DocPro's restored copy still has the old point mirrors.
   const ghChanged=ghPointMeasurementsChanged(ghPoints,baseline?JSON.parse(ref.applied):source);
-  if(!newMeasurement&&!ghChanged&&JSON.stringify(current)===JSON.stringify(intakeMeasurements(chartSource.user))&&
+  // P-DOCPRO-COFNIETY-WPIS: an entry corrected and then undone looks unchanged here, but the
+  // main session already has the calculator's result for the interim value. Once this pane
+  // took a result for the visit, only the calculator can supply the final one.
+  const borrowed=sameIdentifiedVisit(borrowedIntakeVisit,visit);
+  if(!newMeasurement&&!ghChanged&&!borrowed&&JSON.stringify(current)===JSON.stringify(intakeMeasurements(chartSource.user))&&
       JSON.stringify(current)===JSON.stringify(intakeMeasurements(previous.user))&&
       JSON.stringify(current)===JSON.stringify(intakeMeasurements(source.user))){
     if(!Array.isArray(archive)||!archive.some(row=>row&&(row.uid||row.dateISO||row.ghId||row.visitId||row.snapshotId)))return;
@@ -2115,6 +2135,7 @@ function docProIntakeForVisit(visit,user,flush,carried,ghPoints,pending){
   if(kept===null&&applied.intake?.history?.length)return null;
   const retained=archivedIntakeObservations(kept,archive,applied.intake?.history);
   if(kept&&retained===null)return null;
+  borrowedIntakeVisit={patientId:pid,visitId:visit.visitId};
   return {history:retained?.length?retained:history??null,estKcalPerDay:estimate??null,pal:pal||null};
 }
 function applyDocProVisitIntake(payload){
@@ -2126,6 +2147,15 @@ function applyDocProVisitIntake(payload){
     carryCorrectedHistoryDates(payload);
   }
   return intake!==null;
+}
+// P-DOCPRO-COFNIETY-WPIS: a reload can come before Start receives the undone entry. The draft must
+// not combine the original measurement with the interim result. Never used for a visit being saved.
+function carryUndoneDocProIntake(payload){
+  if(correctedHistory||!sameIdentifiedVisit(borrowedIntakeVisit,payload.visit)||!getRestoredVisitReference(payload.visit.patientId))return;
+  const applied=JSON.parse(restoredVisitReference.applied),{user,intake}=applied;
+  // The opened history can still have the row of a treatment point deleted since then.
+  if(intake&&!ghPointMeasurementsChanged(payload.ghTherapyPoints,applied)&&JSON.stringify(intakeMeasurements(user))===JSON.stringify(intakeMeasurements(payload.user)))
+    payload.intake=Object.assign({},payload.intake,intake);
 }
 const growthPairProblem="Dane tego samego pomiaru różnią się. W Gabinecie sprawdź „Pomiary i obliczenia” oraz „Szacowane spożycie energii”, popraw dane i zapisz ponownie.";
 // A detached document may be saved by another pane. Only the native editor
@@ -2650,7 +2680,7 @@ if(!acceptsGrowthWrite(a)){
   O(o,"Nie można potwierdzić źródła pomiarów. Otwórz ponownie właściwą wizytę.",t,{ton:"uwaga"});return null;
 }
 const savePayloadKey=BsavePayloadKey(a);
-const submittedMergeHistory=nativeSave?{history:mergeHistoryState(),visitId:a.visit?.visitId,boneAge:de(a.advanced?.boneAgeContext),points:JSON.stringify(r.ghTherapyPoints||[])}:null;
+const submittedMergeHistory=nativeSave?{history:mergeHistoryState(),visitId:a.visit?.visitId,boneAge:de(a.advanced?.boneAgeContext),points:treatmentListsState()}:null;
 const collectedReadiness=getSaveReadiness(EXPLICIT_SAVE_READINESS);
 if(!collectedReadiness.ready||saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope)){O(o,saveReadinessMessage(collectedReadiness.reason||"owner-unavailable"),t,{ton:"uwaga"});return null}
 if(t.__vildaSaveFeedbackScope&&savePayloadKey!==null&&BsaveInFlight&&BsaveInFlight.payloadKey===savePayloadKey&&(!BsaveInFlight.scope||saveReceiptScopeCurrent(BsaveInFlight.scope))&&BsaveFeedbackCurrent(BsaveInFlight.options))return BsaveInFlight.promise;
@@ -2802,7 +2832,7 @@ else{
 // kolejny „Zapisz" w tej samej wizycie ani nie pytal o to samo drugi raz, ani nie
 // potraktowal ich braku w formularzu jako swiadomego skasowania. Pamiec jest zwiazana
 // z pacjentem, wiec wczytanie innego rekordu unieważnia ja sama z siebie.
-try{if(s&&Array.isArray(s.przyjeteZBazy)&&s.przyjeteZBazy.length){s.patientId!==Bb4&&(Bb4=s.patientId,Bb5=[]);s.przyjeteZBazy.forEach(function(Bb7){const Bb8=Bb7&&Bb7.gdzie?(Bb7.usuniety?"-":"")+Bb7.gdzie+"|"+String(Bb7.pomiar&&Bb7.pomiar.ageMonths):"";if(Bb7&&Bb7.gdzie==="ghTherapyPoints"){/* P-GH-PUNKT-DWA-URZADZENIA: an accepted point is known by its ID. */Bb5=Bb5.filter(function(Bb9){return Bb9.gdzie!==Bb7.gdzie||String(Bb9.pomiar.id)!==String(Bb7.pomiar.id)});Bb5.push(Bb7);return}Bb8&&!Bb5.some(function(Bb9){return(Bb9.usuniety?"-":"")+Bb9.gdzie+"|"+String(Bb9.pomiar&&Bb9.pomiar.ageMonths)===Bb8})&&Bb5.push(Bb7)})}}catch(Bb3){l("vilda_data_import_export:saveUserData:pamiec-przyjetych",Bb3)}
+try{if(s&&Array.isArray(s.przyjeteZBazy)&&s.przyjeteZBazy.length){s.patientId!==Bb4&&(Bb4=s.patientId,Bb5=[]);s.przyjeteZBazy.forEach(function(Bb7){const Bb8=Bb7&&Bb7.gdzie?(Bb7.usuniety?"-":"")+Bb7.gdzie+"|"+String(Bb7.pomiar&&Bb7.pomiar.ageMonths):"";if(Bb7&&Bb7.gdzie in TREATMENT_LISTS){/* P-GH-PUNKT-DWA-URZADZENIA: an accepted point is known by its ID. */Bb5=Bb5.filter(function(Bb9){return Bb9.gdzie!==Bb7.gdzie||String(Bb9.pomiar.id)!==String(Bb7.pomiar.id)});Bb5.push(Bb7);return}Bb8&&!Bb5.some(function(Bb9){return(Bb9.usuniety?"-":"")+Bb9.gdzie+"|"+String(Bb9.pomiar&&Bb9.pomiar.ageMonths)===Bb8})&&Bb5.push(Bb7)})}}catch(Bb3){l("vilda_data_import_export:saveUserData:pamiec-przyjetych",Bb3)}
 
 }
 if(!(clcrRetry||acceptedHistory)||saveReceipt.referenceVerified){
@@ -2846,7 +2876,7 @@ const d=s&&s.header&&s.header.name?s.header.name:a.name,Bz5=s&&s.collision&&s.co
   }
 }
 }finally{committedVisitPublication=null}
-}).catch(function(s){saveReceipt={saved:false,reason:"not-confirmed"};if(saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope))return;/* P-SESJA-ZAPISU: zapis przerwany blokada sejfu albo zmiana konta nalezal do poprzedniej sesji — bez komunikatu i bez czerwonego wskaznika. */if(s&&s.code==="SESSION_CHANGED"){l("vilda_data_import_export:saveUserData:session-changed",s);return}if(s&&s.code==="VISIT_REVISION_CHANGED"){saveReceipt.reason="visit-revision-changed";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.code==="SAVE_NOT_READY"){saveReceipt.reason="not-ready";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.code==="MEASUREMENTS_CHANGED_ELSEWHERE"){saveReceipt.reason="measurements-changed";O(o,"Nie zapisano wizyty, bo pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”.",t,{ton:"uwaga"});return}if(s&&s.vildaSaveAborted===!0){saveReceipt.reason="cancelled";O(o,"Zapis anulowany \u2014 nic nie zmieniono.",t,{ton:"info"});return}/* P-ZAPISY-DWIE-KARTY: po 30 s czekania na zapis w innej karcie sejf niczego nie zapisal; formularz zostaje, chip przechodzi w blad. *//* P-ZAPIS-USUNIETEJ (A13): sejf odmowil zapisu do karty usunietej albo scalonej. Nic nie zapisano; formularz i baza zostaja. Okno przestaje celowac w te karte (klucze czyszczone tylko, gdy wskazuja wlasnie ja). Pamietamy odmowe dla tej samej bazy formularza: nastepny „Zapisz dane” trafi do karty docelowej scalenia (gdy tozsamosc sie zgadza), do zwyklego dopasowania (karta usunieta albo nieznany cel) albo nie zapisze nic (inna tozsamosc karty docelowej). */if(s&&s.code==="PATIENT_DELETED"){const saveFailureCurrent=BsaveFeedbackCurrent(t);const rejectedCarry=nativeSave?captureOwnRejectedSaveCarry(s,submittedSaveFailure,saveReceiptScope,saveWriterAuthority):null;Bzu_odm={x:s.patientId||null,y:s.mergedIntoPatientId||null,tenSam:s.mergedIntoSameIdentity===!0,lld:r.lastLoadedData,blad:s};
+}).catch(function(s){saveReceipt={saved:false,reason:"not-confirmed"};if(saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope))return;/* P-SESJA-ZAPISU: zapis przerwany blokada sejfu albo zmiana konta nalezal do poprzedniej sesji — bez komunikatu i bez czerwonego wskaznika. */if(s&&s.code==="SESSION_CHANGED"){l("vilda_data_import_export:saveUserData:session-changed",s);return}if(s&&s.code==="VISIT_REVISION_CHANGED"){saveReceipt.reason="visit-revision-changed";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.code==="SAVE_NOT_READY"){saveReceipt.reason="not-ready";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.code==="MEASUREMENTS_CHANGED_ELSEWHERE"){saveReceipt.reason="measurements-changed";O(o,"Nie zapisano wizyty, bo pomiary lub leczenie tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”.",t,{ton:"uwaga"});return}if(s&&s.vildaSaveAborted===!0){saveReceipt.reason="cancelled";O(o,"Zapis anulowany \u2014 nic nie zmieniono.",t,{ton:"info"});return}/* P-ZAPISY-DWIE-KARTY: po 30 s czekania na zapis w innej karcie sejf niczego nie zapisal; formularz zostaje, chip przechodzi w blad. *//* P-ZAPIS-USUNIETEJ (A13): sejf odmowil zapisu do karty usunietej albo scalonej. Nic nie zapisano; formularz i baza zostaja. Okno przestaje celowac w te karte (klucze czyszczone tylko, gdy wskazuja wlasnie ja). Pamietamy odmowe dla tej samej bazy formularza: nastepny „Zapisz dane” trafi do karty docelowej scalenia (gdy tozsamosc sie zgadza), do zwyklego dopasowania (karta usunieta albo nieznany cel) albo nie zapisze nic (inna tozsamosc karty docelowej). */if(s&&s.code==="PATIENT_DELETED"){const saveFailureCurrent=BsaveFeedbackCurrent(t);const rejectedCarry=nativeSave?captureOwnRejectedSaveCarry(s,submittedSaveFailure,saveReceiptScope,saveWriterAuthority):null;Bzu_odm={x:s.patientId||null,y:s.mergedIntoPatientId||null,tenSam:s.mergedIntoSameIdentity===!0,lld:r.lastLoadedData,blad:s};
 let patientSelectionRemoved=false;
 try{
   if(s.patientId&&r._vildaCurrentPatientId===s.patientId)r._vildaCurrentPatientId=null;
@@ -3378,7 +3408,7 @@ function mergeMainSessionOwnedFields(target,source,previous,previousWriter,scope
   field("foods.snacks",foods);field("foods.meals",foods);field("foods.custom",foods);
   if(r.VildaPubertyAssessmentState)r.VildaPubertyAssessmentState.mergeSession(target,incoming,Et);
   else Et(target,incoming);
-  if(sameIdentifiedVisit(target.visit,source.visit))applyDocProVisitIntake(target);
+  if(sameIdentifiedVisit(target.visit,source.visit)&&!applyDocProVisitIntake(target))carryUndoneDocProIntake(target);
   carryCorrectedHistoryDates(target);
 }
 // P-CHIP-KLIRENS: the dedicated draft is the current renal form, including

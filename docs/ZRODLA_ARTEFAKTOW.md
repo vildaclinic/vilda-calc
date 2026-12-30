@@ -19,7 +19,9 @@ Warstwa `tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs` leży tuż pod odzyskani
 wizyty. Działa po P-SLAD-USUNIECIA (baza `510b2d0d…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji (`TreatmentPoint*`)
 jest `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`. Podstawienia w narzędziu zmieniają
-tylko bramę zapisu (`Bb6`). Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`.
+tylko bramę zapisu (`Bb6`) i jedno miejsce zapisu wizyty. Ta sama warstwa ma P-PUNKTY-LECZENIA-DWA-URZADZENIA
+(`TreatmentEntry*`): punkty leczenia otyłości i bisfosfonianem. Testy: `tests/unit/gh-punkt-dwa-urzadzenia*.test.mjs`,
+`tests/unit/punkty-leczenia-dwa-urzadzenia.test.mjs`.
 
 ## P-SLAD-USUNIECIA w sejfie (29.12.2026)
 
@@ -7718,6 +7720,21 @@ wyłącznie z migawki. Wiek kostny tej wizyty liczy teraz `boneAgeForChart` w `v
 migawki (pole `boneAgeMonths`), z tej samej reguły P-WIEK-KOSTNY-ODCZYT. Reguła, wartości i zapis bez zmian.
 Test granicy: `centile-live-render-adapter.spec.mjs`; pole migawki: `centile-live-data.test.mjs`.
 `header-patient-status-offline.spec.mjs` porównuje sesję ze starszym wydaniem i zna teraz końcówkę klucza obliczeń z #1420.
+
+## Łatka P-DOCPRO-COFNIETY-WPIS — wpis cofnięty w DocPro (`vilda_data_import_export.js`, 2026-12-29)
+
+Decyzja właściciela z 2026-12-29: zapisujemy tylko ostateczną wartość. Przyczyna, reguła, przypadki i granice:
+`docs/clinical/ALGORITHMS.md`, P-DOCPRO-COFNIETY-WPIS. Zmiana jest w czytelnym obszarze zapisu wizyty z DocPro.
+
+| Kotwica | Co wstawiono |
+|---|---|
+| `let anonymousClcrRestore=null,correctedHistory=null` i `invalidateSaveScope` | Zmienna `borrowedIntakeVisit` i jej zerowanie |
+| `docProIntakeForVisit`, warunek „pomiar bez zmian” | Dodatkowe `!borrowed`; przed zwróceniem wyniku kalkulatora zapamiętanie osoby i wizyty |
+| przed `growthPairProblem` | Nowa funkcja `carryUndoneDocProIntake` |
+| `mergeMainSessionOwnedFields`, wywołanie `applyDocProVisitIntake` | Gdy Start nie ma jeszcze cofniętego wpisu, szkic dostaje spożycie, z którym DocPro otworzył wizytę |
+
+Testy: `tests/unit/docpro-cofniety-wpis.test.mjs`, `tests/e2e/docpro-cofniety-wpis.spec.mjs`
+(pomocnik `tests/support/docpro-cofniety-wpis.mjs`). Wersje ustawia `npm run podbij-wersje`.
 
 ## Pasek o odmowie chmury w nagłówku (P-PASEK-ODMOWY-CHMURY, 2026-12-29)
 

@@ -14942,6 +14942,32 @@ Przegląd sprawdził też wzrost rodziców w DocPro (druga przypadkowa zgodnoś�
 
 **Wersje.** `app.js` 236, `vilda_advanced_growth.js` 76, `vilda_auth_ui.js` 490 (wstrzykiwany: `vilda_chrome.js` 138, `vilda_session_bridge.js` 62), `vilda_patient_summary_copy.js` 16, `vilda_summary_cards.js` 61; SW 1.1.272 → 1.1.273 (numer 1.1.272 nadał równolegle #673).
 
+### P-ZRODLO-18-0 — w wieku 18 lat 0 miesięcy obowiązuje siatka wzrostu wybrana przez lekarza (2026-12-29)
+
+**Zlecenie właściciela (2026-12-29).** Silnik `vilda_sds_wzrostu.js` liczy wzrost na siatce OLAF do 216 mies. włącznie, a miesiąc 18. urodzin traktuje jako 216 (P-GRANICA-URODZIN niżej). Formularz dopuszczał jednak wybór siatki tylko poniżej 18 lat i w miesiącu 18;0 przełączał ją na WHO. Działo się tak także po samym otwarciu wizyty zapisanej z OLAF, a następny zapis utrwalał WHO.
+
+**Klasyfikacja:** zmiana kliniczna (AGENTS.md § 3). Zmienia hSDS i centyl wzrostu w jednym miesiącu życia.
+
+**Zasada.** Od 18;0 do ukończenia tego miesiąca wybór siatki działa tak jak w 17;11: zostaje siatka zapisana z wizytą albo wybrana ręcznie, a bez wyboru domyślna jest OLAF. Palczewska wymaga PRO, jak dotąd. Od 18;1 bez zmian: WHO. Granicę wyznaczają pełne miesiące z pól wieku. Miejsca zmiany: `isGrowthDataSourceAllowed` i `getDefaultGrowthDataSource` w `vilda_advanced_growth.js` oraz ich zapas w `app.js`. Start, Karta i DocPro biorą źródło stamtąd. Raport i epikryza mają od 18 lat własną, wcześniejszą regułę (OLAF); ta zmiana jej nie dotyczy.
+
+**Źródła, populacja, jednostki.** Dotychczasowe siatki P-SDS-1, bez nowych danych i bez ekstrapolacji: OLAF (Kułaga i wsp.) 36–216 mies., WHO 2007 do 216 mies. w tablicy wzrostu aplikacji, Palczewska do 222 mies. Obie płcie, wzrost w cm, wiek w miesiącach. Siatki zespołu Downa bez zmian.
+
+**Przypadki `wejście → oczekiwany wynik`** (18 lat 0 mies., dane fikcyjne; dotąd każdy wynik pochodził z WHO):
+
+| Wejście | Było (WHO) | Jest |
+|---|---|---|
+| chłopiec 163 cm, OLAF | hSDS −1,76, 4. centyl | hSDS −2,46, <1. centyla |
+| chłopiec 163 cm, Palczewska (PRO) | hSDS −1,76, 4. centyl | hSDS −2,48, <1. centyla |
+| chłopiec 163 cm, WHO | hSDS −1,76, 4. centyl | bez zmian |
+| chłopiec 176 cm, OLAF | 49. centyl | 34. centyl (hSDS −0,42) |
+| chłopiec 163 cm, 18;1, dowolny wybór | WHO | bez zmian |
+
+**Wpływ kliniczny.** Niski wzrost w miesiącu 18. urodzin nie jest już łagodzony zmianą siatki, której lekarz nie wybrał. Razem z hSDS zmieniają się wielkości liczone z tego samego źródła: centyl wzrostu docelowego (rodzice 165 i 180 cm, OLAF: 65. → 52.) i SDS wzrostu w normach ciśnienia NHBPEP (chłopiec 163 cm: normy skurczowe niższe o ok. 1,8 mm Hg). Masa: WHO nie ma masy powyżej 10 lat, więc przy OLAF centyl jest ten sam (60 kg: 14.); przy Palczewskiej liczy się z niej (13.). Kategoria BMI od 216 mies. jest kategorią dorosłych i nie zależy od siatki. Na koncie Free chłopiec 18;0 ze wzrostem 163 cm dostaje teraz to samo zalecenie co w 17;11 („Wzrost poniżej 3 centyla – skonsultuj dziecko z endokrynologiem dziecięcym”), bo centyl spada z 4. do <1.
+
+**Ograniczenia.** Wizyty z wieku 18;0 zapisane wcześniej z WHO zachowują WHO, bo nie da się odróżnić wyboru lekarza od przełączenia. Brak migracji. Rysowanie siatek centylowych pozostaje dostępne poniżej 18;0; zmienia się tylko nazwa siatki przy nieaktywnym przycisku. Wpis nie stanowi walidacji norm.
+
+*Testy:* `tests/unit/zrodlo-wzrostu-18-0.test.mjs`, `tests/e2e/zrodlo-wzrostu-18-0.spec.mjs` (Karta, Start i DocPro).
+
 ### P-GRANICA-URODZIN — siatkę wybierają pełne miesiące, wiek dokładny tylko interpoluje: urodziny 2, 3, 5, 18, 18,5 i 19 lat (SW 1.1.275, 2026-10-14, decyzja właściciela)
 
 **Decyzja właściciela (2026-10-14).** „Napraw granicę urodzin w osobnym PR”. Reguła: siatkę i bramki kategorii wybierają pełne miesiące kalendarzowe, a wiek dokładny (doby / 30,4375) tylko interpoluje w obrębie wybranej siatki. Granica 1. miesiąca (noworodek: WHO 2006 zamiast Palczewskiej) zostaje według dób, jak dotąd — wariant „noworodek wg dób”, wybrany przez właściciela. Wpis rozstrzyga „Do decyzji” z P-WIEK-POMIARU-2.
@@ -16290,6 +16316,70 @@ W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
+### P-PUNKTY-LECZENIA-DWA-URZADZENIA — punkt leczenia otyłości i bisfosfonianem z innego urządzenia (29.12.2026)
+
+**Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj szkic PR”. Następna wizyta jest
+już otwarta na jednym urządzeniu, a na drugim zmieniono albo dodano punkt leczenia. Zapis
+otwartej wizyty zastępował listę starszą: zmiana znikała bez słowa. Leczenie GH ma na to
+okno (P-GH-PUNKT-DWA-URZADZENIA), te dwa leczenia go nie miały.
+
+**Zasada.** Zapis nowej wizyty porównuje punkty po identyfikatorze i pyta tym samym oknem:
+„punkt leczenia otyłości” albo „punkt leczenia bisfosfonianem” „zmieniony gdzie indziej”,
+„zmieniony w obu miejscach” albo „dodany gdzie indziej”. „Przyjmij dane z bazy” bierze cały
+punkt z bazy, „Zapisz to, co w formularzu” zostawia listę z formularza. Punkt przyjęty jest
+od razu w otwartym formularzu, także w DocPro.
+
+**Czym różni się od GH:**
+- data punktu jest porównywana. Od niej zależy kurs leczenia i roczna suma dawek
+  bisfosfonianu;
+- w jednym miesiącu wieku może być kilka punktów. Dopiero ten sam rodzaj punktu z tego
+  samego dnia, wpisany w obu miejscach, to dwie wersje jednego: zostaje wybrana;
+- punkt jest przyjmowany w całości. Nie ma łączenia pól zmienionych w dwóch miejscach;
+- dodany punkt staje w tym miejscu listy, w którym jest w bazie.
+
+**Bisfosfoniany: poprawka to usunięcie i ponowne dodanie**, bo punktu nie można edytować.
+Gdy dzień jest ten sam, okno pokazuje obie wersje. Gdy zmieniono dzień, okno pokazuje punkt
+z bazy jako dodany i wymienia dawny, którego nie ma już w bazie. Dawny zostaje
+w formularzu, więc lekarz usuwa go sam: po zapisie, w DocPro
+(„Punkty terapii”), i zapisuje wizytę jeszcze raz.
+Inaczej oba liczą się do rocznej sumy dawek.
+
+**Otyłość: punkty z dziennika leczenia rozstrzyga dziennik.** Ma on każdą wersję wpisu
+i własne okno „Wybierz wersję”, a zapis wizyty na Starcie odświeża z niego listę. Okno pyta
+więc tylko o punkty, których w dzienniku nie ma.
+
+**Dorosły bez tabeli wzrastania.** Pomiar poprzedniej wizyty widoczny tylko jako punkt GH
+znikał z osi po przyjęciu punktu przesuniętego gdzie indziej, gdy formularz osoby od 18 lat
+nie miał żadnego wiersza wzrastania. Teraz pomiar dostaje własny wiersz także wtedy.
+Najpierw wraca historia z bazy, jeśli wracała dotąd, a wiersz nie tworzy śladów usunięcia
+innych pomiarów (P-SLAD-USUNIECIA).
+
+**Kiedy okno nie pyta:** punkt zmieniono albo usunięto tylko w tym formularzu; ta sama zmiana
+jest już tutaj; różni się tylko zapis liczby, puste pole, BMI albo dane techniczne dziennika.
+Gdy okno nie da odpowiedzi, wchodzi zmiana z bazy, ale punkt zmieniony także tutaj zostaje
+z formularza. Gdy strona nie może zapytać, zapis jest odmówiony; komunikat mówi teraz
+„pomiary lub leczenie tego pacjenta zmieniono”.
+
+**Granice:**
+- punkt usunięty na innym urządzeniu nadal wraca bez pytania (jak przy GH);
+- zapis z DocPro nie odświeża listy z dziennika otyłości. Dziennik ma wtedy nową dawkę,
+  a zapis wizyty może mieć dawną;
+- okno nie sprawdza zasad kursu (na przykład dwóch Włączeń po przyjęciu punktu);
+- dawny punkt bez identyfikatora nie jest porównywany; wersja Free bez zmian.
+
+| Dane fikcyjne; następna wizyta otwarta wcześniej | Dotąd | Teraz |
+|---|---|---|
+| pamidronian 1 mg/kg, gdzie indziej usunięty i dodany z tego samego dnia jako 0,5 mg/kg | wraca 1 mg/kg bez pytania | okno pokazuje obie wersje |
+| wlew z 10.06 dodany gdzie indziej | znika bez pytania | okno pyta; po „Przyjmij dane z bazy” jest |
+| Wegovy 1 mg / tydz., gdzie indziej 1,7 mg / tydz., bez dziennika | wraca 1 mg bez pytania | okno pyta |
+| 19 lat, bez tabeli; punkt GH przesunięty z 19 l. na 18 l. 9 mies. | pomiar z 19 lat znika z osi | na osi są oba |
+
+**Wpływ kliniczny.** Dawka i data w nowej wizycie są tymi, które wybrał lekarz. Wzory, dawki
+i progi bez zmian. Kod: `tools/gh-punkt-dwa-urzadzenia-vault.fragment.txt`, treść okna
+w `vilda_auth_ui.js`, formularz w `vilda_data_import_export.js`. Testy:
+`tests/unit/punkty-leczenia-dwa-urzadzenia.test.mjs`, `tests/e2e/punkty-leczenia-dwa-okna.spec.mjs`.
+**Status: zaakceptowane przez właściciela** (30.12.2026: zasada i treść okna).
+
 ### P-GH-PUNKT-DWA-URZADZENIA — dawka i punkt leczenia GH zmienione na innym urządzeniu (29.12.2026)
 
 **Skąd.** Polecenie właściciela z 29.12.2026: „Przygotuj poprawkę dawki”. Następna
@@ -16335,6 +16425,12 @@ Gdy strona nie może zapytać (zapis bez formularza), zapis jest odmówiony, tak
 przy pomiarach. Gdy okno nie da odpowiedzi, wchodzi zmiana z bazy, ale punkt
 zmieniony także tutaj zostaje z formularza.
 
+**Stan zapisu po przyjęciu punktu (30.12.2026).** Formularz sam dopisuje do „Szacowanego spożycia energii” kopię
+nowego punktu, a zapisana wizyta jej nie ma. Wskaźnik pokazywał przez to „Niezapisane zmiany” do następnego zapisu.
+Teraz pomija wiersz, który jest dokładną kopią punktu GH o tym samym identyfikatorze (miesiąc, wzrost, masa, data
+i powiązanie). Sama lista punktów jest porównywana w całości, a wiersz z każdą inną treścią nadal jest zmianą.
+Dane i zapis bez zmian. Kod: `vilda_save_status_indicator.js`. Testy: `save-status-navigation`, `gh-punkt-dwa-okna`.
+
 **Granice:**
 - punkt usunięty na innym urządzeniu nadal wraca bez pytania. Sam brak punktu nie
   dowodzi usunięcia, a punkty nie mają śladu, jaki mają pomiary (P-SLAD-USUNIECIA);
@@ -16344,7 +16440,7 @@ zmieniony także tutaj zostaje z formularza.
   Kontynuacja po dodanym Zakończeniu). Okno tego nie sprawdza; lista punktów
   pokazuje kurs jak dotąd;
 - dawny punkt bez identyfikatora nie jest porównywany;
-- punkty leczenia otyłości i bisfosfonianów mają ten sam błąd i zostają bez zmian;
+- punkty leczenia otyłości i bisfosfonianów: zob. P-PUNKTY-LECZENIA-DWA-URZADZENIA;
 - wersja Free bez zmian.
 
 | Dane fikcyjne: punkt „Włączenie”, 1,0 mg/d; następna wizyta otwarta wcześniej | Dotąd | Teraz |
@@ -20537,7 +20633,7 @@ działają jak dotąd.
 ukryty. Pytanie otwierało się w tym ukrytym formularzu: nie było go widać, przycisk zostawał na „Zapisuję…”, a wyniki
 nie trafiały do karty. Ukryty formularz nie przejąłby też przyjętych danych i jego następny zapis cofnąłby je bez
 pytania. Dlatego przy takim zapisie okno się nie otwiera. Gdy byłoby o co pytać albo gdy zapis przyjąłby bez pytania
-dzień dopisany gdzie indziej, niczego nie zapisuje, a „Jednostki lab.” piszą: „Wyników nie zapisano, bo pomiary tego
+dzień dopisany gdzie indziej, niczego nie zapisuje, a „Jednostki lab.” piszą: „Wyników nie zapisano, bo pomiary lub leczenie tego
 pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem
 „Zapisz zmiany”. Następnie wróć tutaj i zapisz wyniki jeszcze raz.” Wpisane wyniki zostają i czekają na pierwszy zapis
 tej wizyty. Późniejsza korekta wizyty kończy to czekanie, jak dotąd. Po takiej odmowie „Zapisz zmiany” działa także
@@ -20549,7 +20645,7 @@ dotąd: komunikat „Nie udało się potwierdzić zapisu. Sprawdź otwartą wizy
 zapisują najpierw jej szkic. Gdy ich okno leży na tej samej stronie co formularz wizyty, pytanie staje nad nim. Klawisz
 Escape znaczy w nim „Anuluj zapis”, a wpisany tekst zostaje w oknie. Okno przypomnień i Karta otwarta lupą w nagłówku
 należą do powłoki i zasłaniają formularz, więc przy wyniku i notatce pytania nie byłoby widać. Taki zapis niczego nie
-zapisuje i pisze: „Wpisu nie zapisano, bo pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez
+zapisuje i pisze: „Wpisu nie zapisano, bo pomiary lub leczenie tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez
 synchronizację. Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.” Treść wpisu zostaje w oknie.
 Po zamknięciu tych okien „Zapisz zmiany” w menu od razu znów działa. Rozpoznanie dodane w Karcie otwartej lupą nie
 należy do wizyty, więc zapisuje się od razu, jak dotąd.
@@ -20867,7 +20963,7 @@ oknie, a nie tylko w drugim. Było tak od włączenia Gabinetu (29.11.2026).
 
 **Teksty.** Po powrocie nowej wizyty: „Po otwarciu nowej wizyty zmieniono wcześniejsze dane tego pacjenta, na przykład
 w innym oknie albo na innym urządzeniu. Nowa wizyta nie jest jeszcze zapisana. Jeśli jej zapis cofnąłby zmieniony
-pomiar, aplikacja zapyta, którą wersję zachować. O inne zmienione dane, na przykład punkty leczenia GH, nie zapyta.” Gdy
+pomiar albo punkt leczenia, aplikacja zapyta, którą wersję zachować. O inne zmienione dane nie zapyta.” Gdy
 zapisu nie da się wznowić, po dotychczasowym powodzie: „Formularz w zakładce „Analiza” jest tylko do odczytu. Jeśli są
 w nim wpisy, których nie ma w historii wizyt, zanotuj je, zanim otworzysz aktualną wersję lub zamkniesz kartę.” Po
 kolejnym odświeżeniu powodem jest „Nie wznowiono otwartej wizyty.” Komunikaty są widoczne 20 s. Muszą być prawdziwe także
@@ -23719,6 +23815,78 @@ nie ma, zmienia się tam tylko zapotrzebowanie.
 **Akceptacja kliniczna:** właściciel, 2026-12-23 („Przyjmuję wszystkie trzy”: zakres wieku, progi, brak −15%)
 i 2026-12-24 po obejrzeniu zrzutów („Przyjmuję A i B”: dwa rzadkie tytuły i kilka ważeń z jednego miesiąca bez dni).
 Testy: `tests/unit/ryzyko-male-dzieci.test.mjs`, `tests/e2e/gabinet-spozycie-male-dziecko.spec.mjs`.
+
+## Baner ryzyka nie podaje korekty −15%, której plan nie stosuje (P-BANER-BEZ-KOREKTY, 2026-12-29)
+
+**Zlecenie właściciela (2026-12-29).** Uzupełnienie R2-1 z P-DIETA-AUDYT2 rata 2. Od tamtej raty plan i szacowane spożycie
+nie obniżają zapotrzebowania u osoby od 65 lat ani u dziecka z nadmiarem masy od 2 lat. Baner w karcie „Szacowane spożycie”
+nadal pisał jednak o zastosowanej korekcie i podawał obniżoną liczbę, której nie używało żadne obliczenie.
+
+**Zmiana (kliniczna: interpretacja; kalorie bez zmian).** Czy zapotrzebowanie jest obniżane, rozstrzyga jedna funkcja
+silnika planu: `energyRyzykoBezKorekty(wiek, klasa BMI)` w `vilda_diet_plan_ui.js`. Korzysta z niej plan, szacowane spożycie
+i baner. `vilda_anorexia_risk.js` dostaje gotową odpowiedź i nie ma kopii warunku.
+
+| Plan | Tekst banera |
+|---|---|
+| obniża (× 0,85) | bez zmian: „Wykryto ryzyko zaburzeń odżywiania – zastosowano korektę zapotrzebowania (−15%).”, powody, „TEE przed: … ➔ po: … (×0.85).” |
+| nie obniża | „Wykryto ryzyko zaburzeń odżywiania – oceń przyczynę.”, te same powody, „Zapotrzebowania energetycznego nie obniżono.” |
+
+**Populacja, jednostki, granice.** Wiek od 65 lat (dowolne BMI) oraz dziecko od 2 lat z nadwagą lub otyłością wg klasy BMI
+wybranej siatki. Zapotrzebowanie w kcal/dobę. Progi wykrywania ryzyka, wzory REE, PAL i współczynnik 0,85 bez zmian.
+Osobne teksty dla dzieci od 1 do poniżej 6 lat (P-RYZYKO-MALE-DZIECI) bez zmian. Brak nowego źródła medycznego:
+zakres braku korekty pochodzi z R2-1.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne; `tests/unit/baner-ryzyka-bez-korekty.test.mjs`):
+- K 65;0, 165 cm, 84 → 80 kg w miesiąc → plan 1942 kcal; baner bez −15% i bez „po” (dotąd 1942 → 1650);
+- M 70 l., 175 cm, 85 → 80 kg, PAL 1,4 → plan 2244 kcal; baner bez −15% (dotąd 2244 → 1907);
+- chł. 10 l., 140 cm, 62 → 55 kg → plan bez obniżki; baner bez −15% (dotąd 2141 → 1820, liczone bez równania dla nadwagi);
+- dorosły 19–64 lat z BMI poniżej 25 i szybkim spadkiem masy → baner i obniżka jak dotąd.
+
+Porównanie przed i po na 15 312 przypadkach (obie płcie, 0,5–90 lat, 11 wartości BMI, 6 spadków masy, 2 PAL, 2 spożycia):
+0 różnic w kaloriach planu i szacowanego spożycia. E2E: `tests/e2e/baner-ryzyka-bez-korekty.spec.mjs`.
+
+**Wpływ kliniczny.** Lekarz nie zobaczy już zapotrzebowania niższego o 15% od tego, na którym oparto plan. Ostrzeżenie
+o szybkim spadku masy zostaje. Do decyzji właściciela: brzmienie nowego banera.
+
+## Baner ryzyka podaje rzeczywisty spadek masy i czas (P-BANER-RZECZYWISTY-SPADEK, 2026-12-29)
+
+**Decyzja właściciela (2026-12-29).** Ostrzeżenie zostaje, ale baner ma podawać rzeczywisty spadek masy i czas. Dotąd
+powód brzmiał „Szybka utrata masy ≥ 20% w 6 mies.”, także gdy dziecko straciło 11% w 2 miesiące. Moduł przelicza tempo
+między dwoma ostatnimi pomiarami na pół roku i na kwartał i dopiero ten wynik porównuje z progiem.
+
+**Zmiana (kliniczna: treść ostrzeżenia).** Tylko `vilda_anorexia_risk.js`, osoby od 6 do poniżej 18 lat oraz niemowlęta
+do 1. urodzin.
+
+| Warunek (bez zmian) | Dotąd | Teraz |
+|---|---|---|
+| ubytek przeliczony na pół roku ≥ 20% | „Szybka utrata masy ≥ 20% w 6 mies.” | „Szybka utrata masy: 11,3% w 2 miesiące.” |
+| ubytek przeliczony na kwartał 15–<20% albo ≥ 20% | dodatkowo „Ostry spadek masy 15–<20% w 3 mies.” albo „Ostry spadek masy ≥20% w 3 mies.” | to samo jedno zdanie co wyżej, raz; punkty do poziomu ostrzeżenia liczą się jak dotąd |
+
+- Ubytek [%] = (masa poprzednia − masa ostatnia) / masa poprzednia × 100, z jednym miejscem po przecinku, jak w innych
+  powodach. Pomiary i odstęp są te same, z których moduł liczy tempo (najbliższy pomiar co najmniej 14 dni wcześniej).
+- Czas: pełne miesiące (30,44 dnia). Poniżej miesiąca w dniach. Poniżej 2,5 miesiąca (do 76 dni) także w dniach, jeśli
+  odstęp różni się od pełnej liczby miesięcy o więcej niż 3 dni (np. 46 dni).
+- Dwa pomiary z tego samego miesiąca wieku: moduł liczy tempo jak dla 1 dnia, ale prawdziwego odstępu nie zna. Tekst
+  mówi wtedy „między dwoma ostatnimi pomiarami”, bez okresu.
+- Bez zmian: powody, które podają samo tempo („> 1 kg/tydz.”, „1,3%/tydz. lub 5,6%/mies.”), teksty dzieci od 1 do
+  poniżej 6 lat (P-RYZYKO-MALE-DZIECI), wszystkie progi, poziom i kolor, decyzja o korekcie × 0,85 i kalorie.
+
+**Źródło.** Bez nowego źródła medycznego: progi i wzory się nie zmieniają.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne; `tests/unit/baner-rzeczywisty-spadek.test.mjs`):
+- chł. 10 l., 140 cm, 62 → 55 kg w 2 mies. → „Szybka utrata masy: 11,3% w 2 miesiące.”, czerwone (dotąd „≥ 20% w 6 mies.”
+  i „15–<20% w 3 mies.”);
+- ten sam, 62 → 50 kg w 5 mies. → „19,4% w 5 miesięcy”; 62 → 59 kg w miesiąc → „4,8% w 1 miesiąc”;
+- ten sam, 62 → 60 kg w pół miesiąca → „3,2% w 15 dni”;
+- ten sam, 62 → 61 kg w tym samym miesiącu wieku → „1,6% między dwoma ostatnimi pomiarami”;
+- próg: 100 → 93,34 kg w 2 mies. bez tego powodu, 100 → 93,33 kg z nim (jak dotąd).
+
+Porównanie przed i po na 95 040 przypadkach (obie płcie, 6 mies.–80 lat, 11 wartości BMI, 10 zmian masy, 8 odstępów,
+3 wartości spożycia): 0 różnic w wykryciu ryzyka, poziomie, pozostałych powodach, zapotrzebowaniu, dietach i korekcie.
+Tekst zmienił się w 15 378 przypadkach, w 11 286 z nich dwa zdania zastąpiło jedno. Zdanie o nadzorze w zaleceniach
+rozpoznaje powód po słowie „utrata” i nadal pisze „szybka utrata masy ciała”.
+
+**Wpływ kliniczny.** Lekarz widzi zmierzony ubytek zamiast prognozy na pół roku. Czułość ostrzeżenia bez zmian.
 
 ## Audyt zaleceń dietetycznych — rata 2: bezpieczeństwo i teksty, bez obniżania kcal (P-DIETA-AUDYT2 rata 2, SW 1.1.126, 2026-09-30)
 
@@ -40461,6 +40629,64 @@ wersjonowanych) wersje bez zmian.
 **Akceptacja właściciela** (2026-12-14, PR #1280): „tak, przyjmuję — zdejmij »NIE SCALAĆ«”.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić ustalenie wyżej (osobne zadanie, poza tym PR).
+
+## DocPro: wpis cofnięty do wartości wyjściowej nie zostaje w historii spożycia (P-DOCPRO-COFNIETY-WPIS, 2026-12-29)
+
+**Decyzja właściciela (2026-12-29).** Zapisujemy tylko ostateczną wartość. Formularz główny ma zniknąć z DocPro, więc
+poprawka jest mała i nie zmienia budowy zapisu.
+
+**Usterka (PRO).** Baza → karta → „Edytuj wizytę” → DocPro → masa 46 → 47 → po około sekundzie z powrotem 46 → „Zapisz
+zmiany” albo „Zakończ wizytę”. Wizyta miała w sejfie 46 kg, ale w `intake.history` był pomiar 156 mies., 158 cm, 47 kg,
+a wynik kcal/d policzono dla 47 kg. Aplikacja nie ostrzegała. Tak samo działał wzrost, osoba dorosła oraz leczenie GH
+i otyłości.
+
+**Przyczyna.** DocPro nie ma kalkulatora spożycia. Po zmianie pomiaru `docProIntakeForVisit` bierze historię, kcal/d
+i PAL z kalkulatora Startu, a zapis roboczy wpisuje je do sesji głównej. Po cofnięciu pomiar jest taki sam jak na
+początku, więc funkcja wybierała gałąź „pomiar bez zmian”. Ta gałąź zostawia historię z sesji głównej, czyli wynik dla
+wartości pośredniej.
+
+**Reguła.**
+- Gdy DocPro raz weźmie wynik z kalkulatora Startu dla otwartej wizyty, do końca pracy z nią zawsze bierze go stamtąd
+  (`borrowedIntakeVisit`). Zapis czeka więc na obliczenie dla ostatecznej wartości, tak jak po każdej zmianie pomiaru.
+- Pamięć dotyczy jednej osoby i jednej wizyty. Kasuje ją wczytanie danych albo wyczyszczenie formularza.
+- Odświeżenie strony może nastąpić, zanim Start dostanie cofnięty wpis. Szkic w sesji głównej dostaje wtedy spożycie,
+  z którym DocPro otworzył wizytę (`carryUndoneDocProIntake`). Zapis wizyty do sejfu z tego nie korzysta. Nie dzieje się
+  tak, gdy punkty leczenia GH zmieniły się od otwarcia: wróciłby wtedy wiersz usuniętego punktu.
+- Żaden wiersz nie jest rozpoznawany ani usuwany po wartościach. Inne pomiary z tego samego wieku lub dnia zostają.
+
+**Wpływ kliniczny.** Wzory, progi, PAL, jednostki i zaokrąglenia bez zmian. Zmieniają się zapisane dane: po cofnięciu
+wpisu historia i kcal/d odpowiadają masie i wzrostowi wizyty. Wcześniej wynik kcal/d i późniejsze obliczenia z tej
+historii mogły opierać się na wartości, której lekarz nie zostawił. Źródło medyczne: nie dotyczy.
+
+**Przypadki `wejście → wynik`** (fikcyjny Antoni, chłopiec, PAL 1,6; wcześniejsze pomiary: 7 l. 123,6/23,9, 9 l. 135/29,9,
+10 l. 141/33, 12 l. 153/40; osoba dorosła i otyłość osobno).
+
+| Wizyta | Wpis w DocPro | Przed zmianą | Po zmianie |
+|---|---|---|---|
+| 13 l., 158 cm, 46 kg | masa 47 → 46 | 158/47, 2396 kcal/d | 158/46, 2362 kcal/d |
+| 13 l., 158 cm, 46 kg | wzrost 159 → 158 | 159/46, 2364 kcal/d | 158/46, 2362 kcal/d |
+| 13 l. 5 mies., 160,4 cm, 47,6 kg | masa 48 → 47,6 | 160,4/48, 2454 kcal/d | 160,4/47,6, 2428 kcal/d |
+| ta sama, 3 punkty GH | 48, 161 → 47,6, 160,4 | 161/47,6, 2430 kcal/d | 160,4/47,6, 2428 kcal/d |
+| ta sama | 49 → 47,6 → 48 | 160,4/48, 2454 kcal/d | bez zmian |
+| 30 l. 5 mies., 168 cm, 63 kg | 64, 169 → 63, 168 | 169/63, 2430 kcal/d | 168/63, 2426 kcal/d |
+| 13 l. 5 mies., 160,4 cm, 74 kg, PAL 1,4, leczenie otyłości | masa 75 → 74 | 160,4/75, 2370 kcal/d | 160,4/74, 2311 kcal/d |
+
+**Granice.**
+- Wizyt zapisanych wcześniej z błędną historią nie poprawiamy.
+- Ochrona przed natychmiastowym odświeżeniem (F5, zanim Start dostanie wpis) działa tylko przy powrocie do wartości,
+  z którą DocPro otworzył wizytę. Dwa przypadki istniały wcześniej i zostają bez poprawki:
+  - 48 → „Zapisz zmiany” → 49 → 48 → natychmiastowe F5 → zapis: w historii zostaje 49;
+  - częściowe cofnięcie albo zwykła zmiana wartości i natychmiastowe F5: w historii zostaje dodatkowy wiersz.
+- Gdy punkty GH zmieniły się od otwarcia wizyty, natychmiastowe F5 po cofnięciu działa jak przed zmianą.
+- Szkic pozostawiony w sesji głównej przez poprzednią wersję aplikacji też nie jest poprawiany.
+- Po „Zapisz zmiany” wizyta utworzona na Starcie dostaje nową wersję także wtedy, gdy niczego nie zmieniono (różni się
+  techniczny odcisk obliczeń wzrostowych). Tak było wcześniej.
+- Poza zakresem, decyzją właściciela: odmowa zapisu korekty starszej wizyty po F5 w DocPro oraz kończenie wizyty
+  w DocPro po wpisaniu dwóch różnych dat urodzenia.
+- Konto Free nie korzysta z tej drogi.
+
+**Testy.** `tests/unit/docpro-cofniety-wpis.test.mjs` (prawdziwe funkcje, udawane formularze) i
+`tests/e2e/docpro-cofniety-wpis.spec.mjs` (powłoka i prawdziwy zapis do sejfu).
 
 ## Start: sesja główna dostaje wynik obliczenia spożycia także przy szybkim przejściu do innego panelu (P-SPOZYCIE-SESJA, SW 1.1.759, `app.js` 246, `vilda_shell.js` 107, 2026-12-14)
 
@@ -64371,7 +64597,8 @@ wizyty, lekarz może obejrzeć listę tych pomiarów i wybrać, które wracają.
   w formularzu” w oknie zapisu i po usunięciu wersją aplikacji sprzed 29.12.2026, która śladu nie zostawiała. Tak samo
   może wrócić pomiar z wizyty w dawnym kształcie (identyfikator `m-para-…`), najpierw poprawiony, a potem usunięty.
   Gdy w jednym miesiącu były dwa pomiary o tych samych liczbach, a lekarz dodał jeden i pominął drugi, po ponownej
-  utracie tabeli dodany nie wraca na listę: pominięty ma ten sam miesiąc, wzrost i masę. Oba są we wcześniejszej wizycie.
+  utracie tabeli dodany nie wraca na listę: pominięty ma ten sam miesiąc, wzrost i masę. Nie dotyczy to dwóch
+  pomiarów z różnymi identyfikatorami i dniami. Oba są we wcześniejszej wizycie.
 - W zapisie wizyty zostaje: kto i kiedy zdecydował, z której wizyty, co dodano i co zostawiono.
 - Gdy nie ma wcześniejszej wizyty, program nie ma skąd odzyskać pomiarów. Źródłem nie jest wizyta z kosza, historia
   Free ani kopia w „Szacowanym spożyciu energii”.
@@ -64426,6 +64653,7 @@ pomiary: 7 lat, 123,6 cm, 23,9 kg; 9 lat, 135 cm, 29,9 kg; 10 lat, 141 cm, 33 kg
 | wybrane 9 i 10 lat, tabelę traci dopiero następna wizyta | 9 i 10 lat oraz pomiar wizyty z decyzją (18 lat 6 mies.) |
 | 10 lat bez identyfikatora: nowsza wizyta 142 cm, starsza 141 cm | obie na liście, 141 cm niezaznaczone, zapis jednej |
 | 10 lat usunięte w Karcie, potem utrata reszty w tej samej wizycie | 10 lat na liście, niezaznaczone |
+| wcześniejsza wizyta: 7 lat oraz 10 lat, 141 cm, 33 kg z 01.06.2018; w najnowszej po utracie tylko 10 lat, 141 cm, 33 kg z 20.06.2018, inny identyfikator | na liście 7 lat, 10 lat z 01.06.2018 i 17 lat 11 mies. (dotąd brak listy) |
 | to samo, a w „Spożyciu” została zgodna kopia z tym samym identyfikatorem | 10 lat na liście, niezaznaczone |
 | w „Spożyciu” kopia z 10 lat ma 142 cm i ten sam identyfikator | 10 lat pokazane z obiema wartościami, nie do wyboru |
 | w „Spożyciu” jedyna kopia z 10 lat ma 142 cm i nie ma identyfikatora | 10 lat do wyboru, niezaznaczone, z podaną drugą wartością |
@@ -64449,6 +64677,10 @@ wieku.
 
 **Dwa pomiary z jednego miesiąca wieku.** Kopia w „Spożyciu”, która odpowiada zapisanemu pomiarowi z innego dnia, nie jest
 uznawana za poprawioną wartość.
+Pomiary o tych samych liczbach, ale z różnymi identyfikatorami i różnymi dniami, to dwa pomiary (poprawka 2026-12-30).
+Jeden z nich w nowszej wizycie nie dowodzi, że tabela wcześniejszej przetrwała, i nie zastępuje drugiego na liście.
+Decyzja o jednym nie ukrywa drugiego. Przedtem lista się wtedy nie pojawiała, więc nie było na niej żadnego utraconego
+pomiaru. Gdy brakuje dnia albo identyfikatora, takie same liczby w tym samym miesiącu to nadal ten sam pomiar.
 
 **Tabela tylko z pomiarem poprzedniej wizyty.** Formularz nowej wizyty miał wtedy wcześniejsze pomiary, a lekarz usunął je
 przyciskiem „×”. Lista może je pokazać, ale niezaznaczone, także gdy pomiar poprzedniej wizyty nie ma identyfikatora
