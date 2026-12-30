@@ -7740,6 +7740,21 @@ migawki (pole `boneAgeMonths`), z tej samej reguły P-WIEK-KOSTNY-ODCZYT. Reguł
 Test granicy: `centile-live-render-adapter.spec.mjs`; pole migawki: `centile-live-data.test.mjs`.
 `header-patient-status-offline.spec.mjs` porównuje sesję ze starszym wydaniem i zna teraz końcówkę klucza obliczeń z #1420.
 
+## Porządkowanie przekazywania pól między kartami (P-KARTY-PRZEKAZYWANIE, `custom-fixes.js`, `vilda_persistence_adapter.js`, 2026-12-30)
+
+Lustro pól formularza wysyłało tę samą wiadomość dwiema drogami. Teraz używa jednej: kanału `BroadcastChannel`.
+Mają go wszystkie przeglądarki, w których działa kartoteka (`Object.hasOwn`, Safari od 15.4). Treść wiadomości, chwile wysyłki, sprawdzanie osoby i uprawnień oraz odbiór bez zmian.
+Klucze przekazywania nie są stanem aplikacji, więc każda strona zaczyna bez nich, a `VildaPersistence.clearUserState` obejmuje także je.
+
+```js
+// custom-fixes.js, l(wiadomość): try{i&&i.postMessage(wiadomość)}catch{}
+//    (i — kanał "vilda-form-mirror"); oba wywołania l() nie wołają już osobno postMessage.
+// vilda_persistence_adapter.js: nowa funkcja clearFieldRelay() — wywołanie przy starcie adaptera i na początku Xe (clearUserState).
+```
+
+**Zmiana kliniczna: NIE.** Testy: `tests/unit/karty-przekazywanie-pol.test.mjs`, `tests/unit/form-mirror-writer-authority.test.mjs`
+(blok P-KARTY-PRZEKAZYWANIE), `tests/e2e/karty-przekazywanie-pol.spec.mjs`.
+
 ## Łatka P-DOCPRO-COFNIETY-WPIS — wpis cofnięty w DocPro (`vilda_data_import_export.js`, 2026-12-29)
 
 Decyzja właściciela z 2026-12-29: zapisujemy tylko ostateczną wartość. Przyczyna, reguła, przypadki i granice:

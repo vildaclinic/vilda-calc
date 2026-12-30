@@ -117,7 +117,8 @@ async function deployment() {
         const reviewedChanges = [
           ['function Fe(e){return A()||Gp5()||!growthMayWrite(e)||!e||typeof e!="object"?!1:writeGrowthDraft("session",a.MAIN_SESSION,e)}',
             'function Fe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.MAIN_SESSION,e)}'],
-          ['function Xe(e){resetGrowthEditor();', 'function Xe(e){'],
+          // P-KARTY-PRZEKAZYWANIE: czyszczenie obejmuje też dwa klucze przekazywania pól (custom-fixes.js).
+          ['function Xe(e){resetGrowthEditor();clearFieldRelay();', 'function Xe(e){'],
           ['function Je(e){return A()||Gp5()||isGrowthSessionBlocked()||!e', 'function Je(e){return A()||Gp5()||!e'],
           ['clearLegacyDocproState:Ve,isGrowthSessionBlocked,releaseClearedGrowthEditor,detachEmptyGrowthEditor,keptGrowthDraft,growthGeneration:()=>growthGeneration,readMainSession:ke,writeMainSession:Fe,readMainSessionVisit,blocksLegacyClinicalRoute,clearMainSession:Se',
             'clearLegacyDocproState:Ve,readMainSession:ke,writeMainSession:Fe,clearMainSession:Se'],
