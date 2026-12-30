@@ -518,6 +518,8 @@
     host.append(trigger, content); cards.after(host);
     dialog = w.VildaHomeWorkspace.createDialog({ id: 'vhomeToolDialog', titleId: 'vhomeToolDialogTitle',
       title: 'Dane pomiaru', applyLabel: 'Zastosuj dane', onClose: () => close(false), onApply: apply });
+    // P-WYLOGUJ-PYTANIE: jak w close(). Pola modułu stoją w osobnej ramce, więc strażnik ich nie widzi.
+    dialog.vildaUnsaved = () => !!active && active.mode === 'visit' && (active.busy || dirty(active));
     dialog.addEventListener('keydown', parentKey);
     const summary = byId('currentSummaryCard');
     if (summary) {

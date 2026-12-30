@@ -2806,8 +2806,8 @@ describe('native patient-load menu presentation', () => {
 
 // P-BRAMA-WIEK-DZIEN: sejf nie otwiera pytania, którego lekarz by nie zobaczył. Zapis kończy się wtedy powodem zamiast czekać.
 describe('zapis, przy którym pytania o zmiany zrobione gdzie indziej nie widać', () => {
-  const warstwa = (css, { widoczna = true, menu = false, karta = false } = {}) => ({ css, id: css.startsWith('#') ? css.slice(1) : '',
-    closest: selector => menu && selector === '[data-vilda-chrome-drawer]' ? {} : null, matches: () => false,
+  const warstwa = (css, { widoczna = true, menu = false, karta = false, wylogowanie = false } = {}) => ({ css, id: css.startsWith('#') ? css.slice(1) : '',
+    closest: selector => menu && selector === '[data-vilda-chrome-drawer]' || wylogowanie && selector === '[data-vilda-sign-out]' ? {} : null, matches: () => false,
     querySelector: () => karta ? {} : null, getClientRects: () => widoczna ? [{}] : [] });
   const ramka = (hidden, ...warstwy) => ({ hidden, matches: () => false, ownerDocument: {
     querySelectorAll: css => warstwy.filter(item => css.split(', ').includes(item.css)) } });
@@ -2822,6 +2822,10 @@ describe('zapis, przy którym pytania o zmiany zrobione gdzie indziej nie widać
     ['zamknięta Karta w powłoce', () => ramka(false, warstwa(KONTO)), false],
     ['niewidoczne okno w powłoce', () => ramka(false, warstwa(OKNO, { widoczna: false })), false],
     ['menu powłoki, z którego lekarz właśnie zapisuje', () => ramka(false, warstwa(OKNO, { menu: true })), false],
+    // P-WYLOGUJ-PYTANIE: okno „Wyloguj się” ustępuje pytaniu formularza. Inne okno pod nim nadal je zakrywa.
+    ['okno „Wyloguj się”, z którego lekarz właśnie zapisuje', () => ramka(false, warstwa(OKNO, { wylogowanie: true })), false],
+    ['okno „Wyloguj się” nad innym oknem powłoki', () => ramka(false, warstwa(OKNO, { wylogowanie: true }), warstwa('dialog[open]')), true],
+    ['okno „Wyloguj się” przy ukrytym panelu', () => ramka(true, warstwa(OKNO, { wylogowanie: true })), true],
   ])('%s', async (_, frameElement, bezOkna) => {
     const h = environment();
     h.win.frameElement = frameElement();
@@ -2832,7 +2836,7 @@ describe('zapis, przy którym pytania o zmiany zrobione gdzie indziej nie widać
     });
     expect(await h.save()).toEqual({ saved: false, reason: 'measurements-changed' });
     expect(h.vault.savePatient).toHaveBeenCalledOnce();
-    expect(h.win.VildaStatusBar.pokaz.mock.calls.at(-1)[0].tekst).toBe('Nie zapisano wizyty, bo pomiary tego pacjenta zmieniono w innym oknie, ' +
+    expect(h.win.VildaStatusBar.pokaz.mock.calls.at(-1)[0].tekst).toBe('Nie zapisano wizyty, bo pomiary lub leczenie tego pacjenta zmieniono w innym oknie, ' +
       'na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”.');
     expect(h.snapshots()).toEqual([]);
   });

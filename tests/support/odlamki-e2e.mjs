@@ -98,7 +98,8 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 // - SCENARIUSZE_OTYLOSCI (trzy siatki i wybrane scenariusze monitora DocPro, „Zaleceń”, Karty otyłości z dziennikiem
 //   i skoku Karta → monitor) idą, gdy PR zmienia kod otyłości (obesity_therapy_monitor.js, obesity_therapy.js,
 //   obesity_response_criteria.js, vilda_cykle_leczenia.js, od 2026-12-22 także odbiornik skoku vilda_skok_docpro.js,
-//   a od kroku 2b etapu 3 tabela leków vilda_otylosc_leki_dane.js, od etapu 4 żółta linia vilda_otylosc_karta_ui.js)
+//   a od kroku 2b etapu 3 tabela leków vilda_otylosc_leki_dane.js, od etapu 4 żółta linia vilda_otylosc_karta_ui.js,
+//   od etapu 7 tabela wpisów vilda_otylosc_wpisy.js)
 //   albo docpro.html. Wspólne pliki aplikacji z PLIKI
 //   siatek tej grupy nie uruchamiają: sam sejf zmienia się w 14,2% i 20,8% commitów audyt (od 2026-12-01 i od
 //   2026-11-01), a wspólne pliki sprawdza lista podstawowa i nocna regresja.
@@ -138,6 +139,10 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 // - żółta linia i lista leczenia w wizycie na Start (home-otylosc-lustro, home-otylosc-lustro-mobile, P-OTYLOSC-LISTY):
 //   z nimi grupa przekroczyłaby 15 min. Te same reguły na prawdziwym sejfie sprawdzają w każdym PR otylosc-lustro,
 //   otylosc-lista-wizyty i otylosc-linia-karty (testy jednostkowe). Część z DocPro jest w grupie.
+// - „+ Kontynuacja” z pomiarem wizyty na Start (otylosc-kontynuacja-wizyta, -mobile, -offline, P-OTYLOSC-KONTYNUACJA): powód ten sam. Reguły,
+//   teksty i zapis na prawdziwym sejfie sprawdzają otylosc-wizyta-reguly, otylosc-karta-teksty i otylosc-karta-zapis.
+// - widok „Wpisy” na Start (otylosc-wpisy-widok, P-OTYLOSC-WPISY-WIDOK): powód ten sam; wiersz, rozwinięcie i liczby sprawdza w każdym PR
+//   otylosc-wpisy-widok.test.mjs.
 // Reguły nie zastępują pełnej regresji: nocna regresja Chromium i pelny_e2e przed scaleniem zostają.
 export const POZA_ZRODLAMI_OTYLOSCI = Object.freeze(['vilda_auth_ui.js', 'vilda_patient_treatment_ui.js']);
 const zrodlaOtylosci = (...listy) => Object.freeze([...new Set(listy.flat())]
@@ -192,6 +197,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs', 'karta-otylosc-cykle-rata-3.spec.mjs',
     'karta-otylosc-cykle-rata-4.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'status-dziennik.spec.mjs',
     'kotwica-okna-chpl.spec.mjs',
+    // BMI-SDS na siatce pacjenta, którego Karta jest otwarta, przy innym pacjencie wczytanym w DocPro (P-OTYLOSC-SDS-POPULACJA).
+    'otylosc-sds-populacja.spec.mjs',
     // Ocena od dawki we wpisach: ten sam termin w Karcie, w „+ Kontynuacja” i w „Postępach” (P-OTYLOSC-OCENA-DAWKA).
     'otylosc-ocena-od-dawki.spec.mjs', 'otylosc-ocena-od-dawki-mobile.spec.mjs',
     // Strona główna z pomiarami od pacjenta — konsument dziennika (decyzja właściciela 2026-12-16).
@@ -208,7 +215,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'home-otylosc-lustro-docpro.spec.mjs',
   ]),
   zrodla: zrodlaOtylosci('obesity_therapy_monitor.js', 'obesity_therapy.js', 'obesity_response_criteria.js',
-    'vilda_otylosc_leki_dane.js', 'vilda_cykle_leczenia.js', 'vilda_otylosc_karta_ui.js', 'vilda_skok_docpro.js', 'docpro.html'),
+    'vilda_otylosc_leki_dane.js', 'vilda_cykle_leczenia.js', 'vilda_otylosc_wpisy.js', 'vilda_otylosc_karta_ui.js',
+    'vilda_skok_docpro.js', 'docpro.html'),
   dokumentyBezWersji: Object.freeze(['docpro.html']),
 });
 

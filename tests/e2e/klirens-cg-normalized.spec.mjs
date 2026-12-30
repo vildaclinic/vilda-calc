@@ -1,6 +1,10 @@
 import { withKlirensPatient } from '../support/klirens-synthetic-patient.mjs';
 import { expect, test } from '@playwright/test';
 import { kliknij } from '../support/uklad-czekanie.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
+
+// Test nie dotyczy regulaminu: wejście bez konta bez ekranu zgody (P-NOWE-WEJSCIE).
+test.beforeEach(({ context }) => zaakceptujRegulamin(context));
 
 // Guest mode, synthetic fixtures, actual served production calculator.
 // Expected numbers come from the independently audited CG/Du Bois cases.

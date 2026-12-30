@@ -228,7 +228,7 @@ describe('stan wizyty', () => {
     const o = (inne = {}) => ({ patientId: 'p', prezentacja: 'gabinet', captureVisitBinding: () => 'wiazanie', najnowsza: { snapshotId: 's', savedAtISO: new Date(Date.now() - 60e3).toISOString() }, ...inne });
     expect(stan(o())).toBeNull();
     S.wizyta = { mode: 'new', snapshotId: null, visitId: 'v' };
-    expect(stan(o())).toEqual({ visitId: 'v', nowa: true, starsza: false, wiazanie: 'wiazanie' });
+    expect(stan(o())).toEqual({ visitId: 'v', nowa: true, starsza: false, bezDaty: false, wiazanie: 'wiazanie' });
     expect(stan(o({ prezentacja: 'okno' }))).toBeNull();
     for (const captureVisitBinding of [null, () => null, () => ({ blocked: true }), () => { throw new Error('fikcyjny'); }]) expect(stan(o({ captureVisitBinding }))).toEqual({ blokada: true });
     S.wizyta = { mode: 'edit', snapshotId: 'dawna', visitId: 'd' };
@@ -300,6 +300,23 @@ describe('odświeżanie karty', () => {
     onZmiana();
     expect(await S.w.VildaKartaOtylosci.odswiez(k.box)).toBe(true);
     expect(k.box.firstChild).not.toBe(drugi);
+  });
+
+  it('po nowym wpisie karta przechodzi na „Wpisy”, po poprawce i usunięciu zostaje przy swoim widoku; sekcja zna wizytę', async () => {
+    for (const prezentacja of ['gabinet', 'okno']) {
+      const U = await gabinet(), pid = await wizyta(U, '2026-11-24', LISTA), S = stronaKarty(U), Ui = S.w.VildaDziennikOtylosciUI, captureVisitBinding = () => null;
+      let opcje = null;
+      S.w.VildaDziennikOtylosciUI = { ...Ui, sekcja: (o) => { opcje = o; return Ui.sekcja(o); } };
+      const k = await S.karta(pid, { prezentacja, captureVisitBinding });
+      await spokoj();
+      expect([opcje.prezentacja, opcje.captureVisitBinding]).toEqual([prezentacja, captureVisitBinding]);
+      for (const [o, widok] of [[{ nowy: false }, 'przeglad'], [undefined, 'przeglad'], [{ nowy: true }, 'wpisy']]) {
+        const przed = k.box.firstChild;
+        opcje.onZmiana(o);
+        await vi.waitFor(() => expect(k.box.firstChild).not.toBe(przed));
+        expect(k.widok(), prezentacja).toBe(widok);
+      }
+    }
   });
 
   it('po zapisie pokazanej wizyty karta bierze jej nową listę; karta starszej wizyty zostaje przy swojej', async () => {

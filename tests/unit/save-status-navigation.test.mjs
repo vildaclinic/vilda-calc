@@ -237,6 +237,32 @@ describe('P-CHIP-NAWIGACJA — porównanie wejść po odtworzeniu', () => {
     }
   });
 
+  // P-GH-PUNKT-DWA-URZADZENIA: formularz sam dopisuje do „Spożycia” kopię punktu GH przyjętego z bazy; zapis jej nie ma.
+  it('kopia punktu GH w „Spożyciu” nie jest niezapisaną zmianą, a każda inna różnica jest', () => {
+    const punkt = { id: 'gh-1', type: 'continue', ageYears: 12, ageMonths: 6, height: 154, weight: 43, doseAbs: 1.6 };
+    const kopia = { ageMonths: 150, ageYears: 12.5, height: 154, weight: 43, ghId: 'gh-1' };
+    const initial = fictionalPayload();
+    initial.ghTherapyPoints = [clone(punkt)]; initial.intake.history = [clone(INDEPENDENT)];
+    const env = environment({ initial });
+    const stan = (historia, punkty = [punkt]) => {
+      env.payload.intake.history = clone(historia); env.payload.ghTherapyPoints = clone(punkty); env.compare();
+      return env.indicator.getState();
+    };
+    expect(stan([INDEPENDENT, kopia])).toBe('saved');
+    for (const zmiana of [{ height: 154.5 }, { weight: 43.2 }, { ageMonths: 151 }, { ghId: 'gh-inny' }, { ghId: null }, { note: 'fikcyjna' },
+      { dateISO: '2026-01-05' }, { uid: 'm-fikc' }]) expect(stan([INDEPENDENT, { ...kopia, ...zmiana }]), JSON.stringify(zmiana)).toBe('dirty');
+    expect(stan([kopia]), 'usunięty osobny pomiar').toBe('dirty');
+    expect(stan([INDEPENDENT, kopia], [{ ...punkt, doseAbs: 1.8 }]), 'inna dawka').toBe('dirty');
+    expect(stan([INDEPENDENT, { ...kopia, height: 155 }], [{ ...punkt, height: 155 }]), 'punkt i kopia zmienione razem').toBe('dirty');
+    expect(stan([INDEPENDENT], []), 'usunięty punkt').toBe('dirty');
+    expect(stan([INDEPENDENT, kopia])).toBe('saved');
+    // Punkt odniesienia zapisany w karcie przeglądarki przez poprzednią wersję ma jeszcze kopię w treści.
+    const dawny = clone(initial); dawny.intake.history.push(clone(kopia));
+    const poAktualizacji = environment({ initial, legacyReference: { fp: JSON.stringify({ core: dawny }), dirty: false, savedAtISO: SAVED_AT } });
+    poAktualizacji.compare();
+    expect(poAktualizacji.indicator.getState(), 'po aktualizacji aplikacji').toBe('saved');
+  });
+
   it.each(['advanced', 'growthBasic'])('usunięcie z %s nie ginie za wyliczoną kopią intake', section => {
     const initial = fictionalPayload();
     calculatedIntake(initial);

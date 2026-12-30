@@ -139,7 +139,8 @@ test('Karta w oknie: wpis przychodzi w tle, a okno nie przeskakuje, gdy lekarz p
   expect(await przewiniecie()).toBeGreaterThan(0); expect(await przewiniecie(true)).toBe(0);
   await expect(wKarcieWOknie(frame)).not.toBeInViewport();
   await frame.evaluate(WPISY_W_DZIENNIKU, id);
-  await expect(wKarcieWOknie(frame).locator('.vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.01.2026 · 3 wpisy', { timeout: 20_000 });
+  await expect(wKarcieWOknie(frame).locator('.vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.01.2026', { timeout: 20_000 });
+  await expect(wKarcieWOknie(frame).locator('[data-widok="wpisy"]')).toHaveText('Wpisy (3)'); // liczba wpisów stoi na zakładce, nie w nagłówku
   await page.waitForTimeout(500); expect(await przewiniecie()).toBe(0);
 });
 
@@ -177,7 +178,8 @@ test('Karta w oknie po chwilowym błędzie odczytu wpisów: otwarcie sekcji i �
   await expect(sekcja).toContainText('Nie udało się odczytać wpisów leczenia.');
   await frame.evaluate(() => { window.fikcyjnieBezWpisow = false; window.fikcyjnyBladDziennika = false; });
   await sekcja.getByRole('button', { name: 'Spróbuj ponownie', exact: true }).click();
-  await expect(sekcja.locator('.vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.06.2026 · 1 wpis', { timeout: 15_000 });
+  await expect(sekcja.locator('.vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.06.2026', { timeout: 15_000 });
+  await expect(sekcja.locator('[data-widok="wpisy"]')).toHaveText('Wpisy (1)'); // liczba wpisów stoi na zakładce, nie w nagłówku
   await expect(sekcja.locator('.vpt-slot-empty')).toHaveCount(0);
   await expect(sekcja).toBeFocused(); await expect(sekcja).toBeInViewport();
 });
@@ -197,7 +199,8 @@ for (const wOknieKarty of [false, true]) {
     await expect(korzen).toContainText('Nie udało się odczytać dokumentacji leczenia.');
     await frame.evaluate(() => { window.fikcyjnyBladNotatek = false; });
     await korzen.locator('.vpt-content > .vpt-button', { hasText: 'Spróbuj ponownie' }).click();
-    await expect(korzen.locator('[data-treatment-module="otylosc"] > .vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.06.2026 · 1 wpis', { timeout: 15_000 });
+    await expect(korzen.locator('[data-treatment-module="otylosc"] > .vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.06.2026', { timeout: 15_000 });
+    await expect(korzen.locator('[data-treatment-module="otylosc"] [data-widok="wpisy"]')).toHaveText('Wpisy (1)'); // liczba wpisów stoi na zakładce, nie w nagłówku
     await expect(korzen).not.toContainText('Nie zapisano jeszcze leczenia.');
   });
 }
@@ -215,7 +218,8 @@ test('Karta w oknie, wpisy zapisane podczas błędu dokumentacji: po „Spróbuj
   const ponow = okno.locator('.vpt-content > .vpt-button', { hasText: 'Spróbuj ponownie' });
   // Karta mogła już sama wczytać się ponownie i przycisk znika; o wyniku mówi nagłówek sekcji niżej.
   if (await ponow.count()) await ponow.click({ timeout: 3000 }).catch(() => {});
-  await expect(sekcja.locator('.vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.01.2026 · 3 wpisy', { timeout: 15_000 });
+  await expect(sekcja.locator('.vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.01.2026', { timeout: 15_000 });
+  await expect(sekcja.locator('[data-widok="wpisy"]')).toHaveText('Wpisy (3)'); // liczba wpisów stoi na zakładce, nie w nagłówku
   await expect(sekcja).not.toContainText('Nie zapisano jeszcze wpisów leczenia.');
 });
 
@@ -226,12 +230,14 @@ test('Karta w oknie z błędem dokumentacji: GH ma własny nagłówek, a nagłó
   await expect(korzen).toContainText('Nie udało się odczytać dokumentacji leczenia.');
   await expect(sekcja.locator('.vilda-kl-gh')).toHaveCount(0);
   await expect(korzen.locator('.vilda-kl-gh .vilda-gh-summary-head')).toBeVisible();
-  await expect(sekcja.locator('.vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.01.2026 · 3 wpisy');
+  await expect(sekcja.locator('.vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.01.2026');
+  await expect(sekcja.locator('[data-widok="wpisy"]')).toHaveText('Wpisy (3)'); // liczba wpisów stoi na zakładce, nie w nagłówku
   await sekcja.getByRole('button', { name: 'Kontynuacja' }).click();
   await frame.locator('#vdoDate').fill('2026-12-01'); await frame.locator('#vdoW').fill('67,8');
   await frame.getByRole('button', { name: 'Zapisz wpis', exact: true }).click();
   await expect(sekcja.getByRole('tab', { name: 'Wpisy (4)' })).toBeVisible({ timeout: 20_000 });
-  await expect(sekcja.locator('.vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.01.2026 · 4 wpisy');
+  await expect(sekcja.locator('.vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.01.2026');
+  await expect(sekcja.locator('[data-widok="wpisy"]')).toHaveText('Wpisy (4)'); // liczba wpisów stoi na zakładce, nie w nagłówku
   await expect(korzen.locator('.vilda-kl-gh .vilda-gh-summary-head')).toBeVisible();
 });
 
@@ -244,7 +250,8 @@ test('pierwszy wpis zapisany w tle: otwarta pusta sekcja przechodzi w leczenie b
     const klatka = () => { const s = document.querySelector(sel); if (s) window.widziane.add(s.querySelector('.vpt-heading .vpt-meta')?.textContent); requestAnimationFrame(klatka); }; klatka();
   }, `${NATIVE} [data-treatment-module="otylosc"]`);
   await frame.evaluate(WPISY_W_DZIENNIKU, id);
-  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toHaveText('Wegovy · od 17.01.2026 · 3 wpisy', { timeout: 20_000 });
+  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toHaveText('Wegovy · od 17.01.2026', { timeout: 20_000 });
+  await expect(frame.locator(`${SEKCJA} [data-widok="wpisy"]`)).toHaveText('Wpisy (3)'); // liczba wpisów stoi na zakładce, nie w nagłówku
   const widziane = await frame.evaluate(() => [...window.widziane]);
   expect(widziane.filter(t => /Nie udało się|nie pokazuje/.test(t))).toEqual([]);
 });

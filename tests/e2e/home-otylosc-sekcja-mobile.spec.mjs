@@ -25,7 +25,8 @@ test('telefon, GH i otyłość: obie pozycje listy na ekranie, sekcja bez przewi
   expect(pozycja.height).toBeGreaterThanOrEqual(44);
   await naLiscie(frame, 'Wegovy').tap();
   await expect(frame.locator(SEKCJA)).toBeVisible();
-  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toHaveText('Wegovy · od 17.01.2026 · 3 wpisy');
+  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toHaveText('Wegovy · od 17.01.2026');
+  await expect(frame.locator(`${SEKCJA} [data-widok="wpisy"]`)).toHaveText('Wpisy (3)'); // liczba wpisów stoi na zakładce, nie w nagłówku
   expect(await wystaje(frame)).toEqual({ strona: 0, poza: [] });
   const pasek = await frame.locator(`${SEKCJA} .vilda-ko-werdykt`).evaluate(node => {
     const tekst = node.querySelector('.vilda-ko-werdykt-txt').getBoundingClientRect(), link = node.querySelector('.vilda-ko-werdykt-link'), ramka = node.getBoundingClientRect(), l = link.getBoundingClientRect(), styl = getComputedStyle(link);

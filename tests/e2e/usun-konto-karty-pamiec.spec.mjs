@@ -16,7 +16,7 @@ test.use({ channel: 'chromium', launchOptions: { ...(konfiguracja.use?.launchOpt
 const OPISY = {
   'PA14 (a)': 'kontrola — karta zalogowana wraca z innej strony z pamięci stron',
   'PA14 (b)': 'karta zalogowana na usuwane konto wraca po usunięciu — ekran logowania bez tego konta z banerem, znacznik karty, bez klucza sesji',
-  'PA14 (c)': 'karta bez sesji na „Kto się loguje?” wraca po usunięciu — lista kont bez usuniętego konta',
+  'PA14 (c)': 'karta bez sesji na „Wybierz profil” wraca po usunięciu — lista kont bez usuniętego konta',
 };
 
 test.describe('Sejf: „Usuń konto” a karta z pamięci przeglądarki', () => {
