@@ -104,3 +104,17 @@ export async function noweBadanie(klirens) {
 }
 export const poprawiony = przed => ({ masa: przed.osoba[5], kreatynina: przed.kreatynina });
 export const ekranBadania = klirens => klirens.evaluate(() => [document.getElementById('Scr').value, document.getElementById('formulaPicker').value]);
+// Ukrycie i pokazanie karty: najpierw dokument powłoki, potem panele (tak jak w przeglądarce).
+export const ukryj = (page, tak = true) => page.evaluate(ukryte => {
+  const okna = [window, ...[...document.querySelectorAll('iframe')].map(ramka => ramka.contentWindow)];
+  for (const { document: dokument } of okna) {
+    if (ukryte) {
+      Object.defineProperty(dokument, 'hidden', { configurable: true, get: () => true });
+      Object.defineProperty(dokument, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    } else {
+      delete dokument.hidden;
+      delete dokument.visibilityState;
+    }
+  }
+  for (const okno of okna) okno.document.dispatchEvent(new okno.Event('visibilitychange'));
+}, tak);

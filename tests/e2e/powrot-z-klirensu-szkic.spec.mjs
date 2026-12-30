@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
-import { TYTUL, OSOBA, DOROSLY, DZIECKO, gotowy, klik, widoczny, przejdz, wpisz, osobaNaStarcie, badanie, szkic, odswiez, wracaBezStrat, dataUrodzenia } from '../support/powrot-z-klirensu.mjs';
+import { TYTUL, OSOBA, DOROSLY, DZIECKO, gotowy, klik, widoczny, przejdz, wpisz, osobaNaStarcie, badanie, szkic, odswiez, wracaBezStrat, dataUrodzenia, ukryj } from '../support/powrot-z-klirensu.mjs';
 
 // P-POWROT-SZKIC: osoba wpisana na Starcie bez karty (konto Free, a od „Nowej osoby” także PRO). Z „Klirensu” i DocPro da się wrócić na Start
 // (także po F5), a szkic innej osoby nadal zatrzymuje przejście. Prawdziwe pozycje menu, tylko dane fikcyjne.

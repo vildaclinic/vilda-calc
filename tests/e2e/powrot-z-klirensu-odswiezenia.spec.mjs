@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
-import { TYTUL, DOROSLY, gotowy, klik, widoczny, przejdz, wpisz, osobaNaStarcie, badanie, szkic, odswiez, pola, wracaBezStrat, NOWA, ekranBadania } from '../support/powrot-z-klirensu.mjs';
+import { TYTUL, DOROSLY, gotowy, klik, widoczny, przejdz, wpisz, osobaNaStarcie, badanie, szkic, odswiez, pola, wracaBezStrat, ekranBadania, ukryj } from '../support/powrot-z-klirensu.mjs';
 
 // P-POWROT-SZKIC: osoba wpisana na Starcie bez karty (konto Free, a od „Nowej osoby” także PRO). Z „Klirensu” i DocPro da się wrócić na Start
 // (także po F5), a szkic innej osoby nadal zatrzymuje przejście. Prawdziwe pozycje menu, tylko dane fikcyjne.
@@ -61,20 +61,6 @@ test('powrót po F5, gdy „Klirens” odtwarza swoją kopię dopiero po szkicu'
   await wracaBezStrat(page, DOROSLY, przed);
 });
 
-// Ukrycie i pokazanie karty: najpierw dokument powłoki, potem panele (tak jak w przeglądarce).
-const ukryj = (page, tak = true) => page.evaluate(ukryte => {
-  const okna = [window, ...[...document.querySelectorAll('iframe')].map(ramka => ramka.contentWindow)];
-  for (const { document: dokument } of okna) {
-    if (ukryte) {
-      Object.defineProperty(dokument, 'hidden', { configurable: true, get: () => true });
-      Object.defineProperty(dokument, 'visibilityState', { configurable: true, get: () => 'hidden' });
-    } else {
-      delete dokument.hidden;
-      delete dokument.visibilityState;
-    }
-  }
-  for (const okno of okna) okno.document.dispatchEvent(new okno.Event('visibilitychange'));
-}, tak);
 // Dowód wizyty służy tylko odświeżeniu tej samej karty. Karta przywrócona po zamknięciu w tle i jej druga kopia pokazują dane,
 // ale nie wracają do wizyty, więc dwie karty nie zapisują jej naraz. Szkic zostaje nietknięty.
 for (const [nazwa, opuszczona] of [['zamkniętej przez system w tle', false], ['opuszczonej na innej stronie', true]])
