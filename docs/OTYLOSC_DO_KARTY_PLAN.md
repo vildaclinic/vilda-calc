@@ -1003,6 +1003,9 @@ leczenia z sesji w `vilda_data_import_export.js` — GH, otyłość, bisfosfonia
 
 ### Etap 5 — zdarzenia przebiegu w Karcie
 
+**Makieta i siedem rekomendacji przyjęte 2026-12-30: „Przyjmuję etap 5”.** Dokładne układy, teksty, odmowy i podział na PR 5a–5d są w
+`docs/OTYLOSC_ETAP5_USTALENIA.md`; przy różnicy z opisem niżej obowiązuje tamten dokument.
+
 Zakres (makieta przed kodem):
 
 - **Jeden przełącznik w kodzie** (wzór: `DECYZJE` w `vilda_gh_punkty_karta.js`). Włączenie i wyłączenie etapu to jedna
