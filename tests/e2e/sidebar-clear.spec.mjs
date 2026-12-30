@@ -140,7 +140,7 @@ for (const shell of [false, true]) test(`${shell ? 'shell phone' : 'standalone p
   await owner.evaluate(() => window.__clearDebounceProbe.arm());
   if (workspace) await editor.getByRole('button', { name: 'Zastosuj dane pokwitaniowe', exact: true }).click();
   else await stage(owner, 'G', 3).click();
-  await proveStaleDebounceWindow(owner, 'puberty300', shell ? 'current-shell' : 'stale');
+  await proveStaleDebounceWindow(owner, 'puberty300', shell ? 'current-shell' : workspace ? 'applied' : 'stale');
   const before = await patientState(owner);
   await clearFromMenu(page, CLEAR_CALCULATION);
   const dialog = owner.getByRole('dialog', { name: CLEAR_DIALOG });
