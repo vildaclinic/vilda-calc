@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.951';
+const SW_VERSION = '1.1.952';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -103,6 +103,8 @@ const CORE_SHELL_URLS = [
   '/inter-font.css?v=1',
   '/inline_o_aplikacji_00.css?v=2',
   '/o-aplikacji.js?v=1',
+  '/inline_kontakt_00.css?v=2',
+  '/kontakt.js?v=1',
   '/vilda_clinical_crypto.js?v=1',
   '/vilda_clinical_crypto.js?v=2',
   '/vilda_patient_checkpoint_store.js?v=1',
@@ -9540,8 +9542,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-e5da22738577.json",
-  "sha256": "e5da22738577865805986ed69e4d4c736b818981e34c850fce78274ec5229e6a",
+  "url": "/runtime/visit-ui-precache/precache-a967014b8157.json",
+  "sha256": "a967014b815752ae9845d4f4cfa9de1ad13047ede3eeadf5dbde0185244bbf5f",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9866,6 +9868,14 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     {
       "url": "/o-aplikacji.js?v=1",
       "sha256": "3273e0b9a00d5f889f947c23d67edf63eff331717a43ca533882096eea1d5e09"
+    },
+    {
+      "url": "/inline_kontakt_00.css?v=2",
+      "sha256": "7585bfb4a72796d59f77acbbeef61e8752334d76c64e6c01f078a31c2e9d4c37"
+    },
+    {
+      "url": "/kontakt.js?v=1",
+      "sha256": "90b4f35228cbc124de436dc84ecbda5479c6cb32ae1bcac6114730a8f5e09616"
     }
   ]
 });
@@ -9985,6 +9995,8 @@ function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShe
     ['/inter-font.css', 'text/css; charset=utf-8'],
     ['/inline_o_aplikacji_00.css', 'text/css; charset=utf-8'],
     ['/o-aplikacji.js', 'text/javascript; charset=utf-8'],
+    ['/inline_kontakt_00.css', 'text/css; charset=utf-8'],
+    ['/kontakt.js', 'text/javascript; charset=utf-8'],
     ['/vilda_ui_intents.js', 'text/javascript; charset=utf-8'],
     ['/vilda_przerwana_praca.js', 'text/javascript; charset=utf-8'],
     ['/vilda_clear_recovery.js', 'text/javascript; charset=utf-8'],
