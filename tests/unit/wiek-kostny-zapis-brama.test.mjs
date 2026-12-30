@@ -98,7 +98,6 @@ describe.each(TRYBY)('bez falszywych pytan: $nazwa', t => {
 
   it.each([
     ['lekarz zmienia 9 na 10, gdzie indziej bez zmian', 9, 9, 10, 10],
-    ['lekarz zmienia 9 na 10, gdzie indziej 9,5: wlasna zmiana wygrywa (K3)', 9, 9.5, 10, 10],
     ['lekarz wpisuje 10, gdzie indziej ten sam wynik 10', undefined, 10, 10, 10],
     ['lekarz kasuje 9, gdzie indziej bez zmian', 9, 9, null, null]
   ])('%s: bez pytania', async (_n, wKopii, wBazie, wFormularzu, wynik) => {
@@ -106,6 +105,16 @@ describe.each(TRYBY)('bez falszywych pytan: $nazwa', t => {
       wczytane: [zBa(wKopii), W132], gdzieIndziej: [zBa(wBazie), W132], formularz: [zBa(wFormularzu), W132]});
     expect(pytania).toEqual([]);
     expect(skrot).toEqual([[126, 131.5, 26.5, wynik], [132, 134.9, 28, null]]);
+  });
+
+  // PRO pyta od P-BRAMA-DWA-OKNA (C3, decyzja wlasciciela 2026-12-24). Free i sejf bez planu: wlasna zmiana wygrywa (K3).
+  it('lekarz zmienia 9 na 10, gdzie indziej 9,5: PRO pyta, a bez PRO wygrywa wlasna zmiana', async () => {
+    const dane = {wczytane: [zBa(9), W132], gdzieIndziej: [zBa(9.5), W132], formularz: [zBa(10), W132]}, pro = t.plan === 'pro';
+    const scal = await zapisZeStarejKopii(t, dane);
+    expect([scal.pytania.map(p => p.length), scal.skrot]).toEqual([pro ? [1] : [], [[126, 131.5, 26.5, pro ? 9.5 : 10], [132, 134.9, 28, null]]]);
+    await sprzatnij();
+    const nadpisz = await zapisZeStarejKopii(t, {...dane, odpowiedz: 'nadpisz'});
+    expect([nadpisz.pytania.length, nadpisz.skrot[0]]).toEqual([pro ? 1 : 0, [126, 131.5, 26.5, 10]]);
   });
 
   it('wiersz skasowany przez lekarza nie wraca, choc gdzie indziej dopisano mu wiek kostny', async () => {

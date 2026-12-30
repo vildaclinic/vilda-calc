@@ -227,10 +227,14 @@
       zeZnakiem(ost.zmianaMasyPct, 1) + ' %', W.zmianaMasy, W.zmianaMasy));
 
     /* BMI JEST NA OBU KARTKACH, także dla pacjenta (właściciel 2026-09-20). Procentu nie ma:
-       przy stałym wzroście procentowa zmiana BMI jest co do cyfry zmianą masy z kafelka obok. */
+       przy stałym wzroście procentowa zmiana BMI jest co do cyfry zmianą masy z kafelka obok. Wyjątek (Z42) — kartka do
+       dokumentacji pacjenta leczonego od dzieciństwa, gdy ChPL ocenia BMI: wtedy rósł, a o ocenie decyduje procent BMI. */
+    var pdB = model.punktDecyzyjny;
+    var procentBmi = wariant !== 'pacjent' && pdB && /^bmiPct/.test(pdB.metryka || '') && typeof ost.zmianaBmiPct === 'number'
+      ? ' (' + zeZnakiem(ost.zmianaBmiPct, 1) + ' %)' : '';
     if (typeof ost.bmi === 'number' && isFinite(ost.bmi)) {
       pola.push(pole('BMI dzisiaj', liczbaPl(ost.bmi, 1), 'kg/m²',
-        typeof ost.zmianaBmi === 'number' ? zeZnakiem(ost.zmianaBmi, 1) + ' kg/m²' : 'brak wyjściowego BMI',
+        typeof ost.zmianaBmi === 'number' ? zeZnakiem(ost.zmianaBmi, 1) + ' kg/m²' + procentBmi : 'brak wyjściowego BMI',
         null, typeof ost.zmianaBmi === 'number' ? W.bmi : null));
     }
     if (model.nadir && !model.nadir.ostatni) {
@@ -447,6 +451,10 @@
         + 'nie kryterium odstawienia leku.');
     }
     var pd = model.punktDecyzyjny;
+    if (model.uwagaKryterium) {
+      if (pd && pd.jest && pd.zdanie) cz.push(pd.zdanie); /* kryterium młodzieży na kartce dorosłego — z wyjaśnieniem */
+      cz.push(model.uwagaKryterium);
+    }
     if (pd && pd.zdanieOceny) {
       cz.push(pd.zdanieOceny); /* to samo zdanie co w panelu */
     } else if (pd && !pd.jest && pd.zdanie) {

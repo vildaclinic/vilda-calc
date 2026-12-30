@@ -847,6 +847,7 @@ describe('Aktualizacja po zamknięciu karty na Starcie', () => {
     ['inny dokument', p => { p.entry.loadedDocument = {}; }],
     ['niezapisany pomiar', p => { p.win.ClcrVisitSave.hasUnsavedMeasurement = () => true; }],
     ['brak potwierdzenia pomiaru', p => { delete p.win.ClcrVisitSave; }],
+    ['zapis czekający na wysłanie', p => { p.win.VildaSession = { hasUnsentChanges: () => true }; }],
     ['odtwarzanie', p => { p.win.VildaDataImportExport.isMainSessionRestorePending = () => true; }],
     ['inne konto', p => { p.auth.state.user = 'fictional-other'; }],
     ['niezapisana zmiana', p => { p.state.cached = 'dirty'; }],
