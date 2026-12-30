@@ -7440,7 +7440,9 @@ function conflictEntry(table, point, other) {
   const parts = [kind, date, "wiek " + Le(month(point))];
   if (table === "obesityTherapyPoints") {
     const name = key => blank(point[key]) || /^– wybierz –$/.test(point[key]) ? "" : point[key];
-    return [...parts, name("drug") || name("substance") || "bez preparatu", blank(point.dose) ? "bez dawki" : "dawka " + text(point.dose),
+    return [...parts, name("drug") || name("substance") || "bez preparatu",
+      ...(other && name("drug") && (point.drug || "") === (other.drug || "") && (point.substance || "") !== (other.substance || "") ?
+        [name("substance") ? "substancja: " + name("substance") : "bez: substancja"] : []), blank(point.dose) ? "bez dawki" : "dawka " + text(point.dose),
       ...own("weight", "masa", " kg"), ...own("height", "wzrost", " cm"), ...(!other || (point.comment || "") === (other.comment || "") ? [] :
         [blank(point.comment) ? "bez komentarza" : "komentarz: " + point.comment])].join(", ");
   }
@@ -7448,6 +7450,7 @@ function conflictEntry(table, point, other) {
   return [...parts, {oi: "OI", osteoporoza: "Osteoporoza", crmo: "CRMO"}[point.indication] || point.indication || "bez wskazania",
     {pamifos: "Pamifos", zomikos: "Zomikos"}[point.drug] || point.drug || "bez preparatu",
     blank(point.dosePerKg) ? "bez dawki" : "dawka " + text(point.dosePerKg) + " mg/kg" + (days ? " × " + days + (days === 1 ? " dzień" : " dni") : ""),
+    ...(other && blank(point.dosePerKg) ? own("cycleDays", "dni w cyklu") : []),
     ...own("weight", "masa", " kg"), ...own("infusionMin", "wlew", " min"), ...own("lsZ", "LS aBMD Z-score"), ...own("tblhZ", "TBLH Z-score"),
     ...own("fractures", "złamania od ost. wizyty"), ...own("heightSds", "wzrost-SDS"), ...own("vas", "ból VAS")].join(", ");
 }
@@ -7456,7 +7459,9 @@ function conflictEntryDetails(item) {
   if (!wZapisie) return named(pomiar) + "\nPo „Przyjmij dane z bazy” ten punkt zostanie." +
     "\nPo „Zapisz to, co w formularzu” nie będzie go w zapisanej wizycie." + (!zostaje.length ? "" :
     "\nW formularzu " + (zostaje.length === 1 ? "jest też punkt, którego nie ma już w bazie: " : "są też punkty, których nie ma już w bazie: ") + zostaje.map(point => named(point)).join("; ") +
-    ". Zostanie po obu przyciskach. Jeśli to dawna wersja punktu z bazy, usuń ją z listy.");
+    (zostaje.length === 1 ? ". Zostanie po obu przyciskach. Jeśli to dawna wersja punktu z bazy, usuń ją" :
+      ". Zostaną po obu przyciskach. Jeśli to dawne wersje punktów z bazy, usuń je") +
+    " po zapisie: w DocPro, w tabeli „Punkty terapii”. Potem zapisz wizytę jeszcze raz.");
   return ["", "W bazie: " + named(pomiar, wZapisie), "W formularzu: " + named(wZapisie, pomiar), "Po „Przyjmij dane z bazy” zostanie punkt z bazy.",
     "Po „Zapisz to, co w formularzu” zostanie punkt z formularza."].join("\n");
 }

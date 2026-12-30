@@ -40,7 +40,14 @@ for (const [t, nowy, dawki, pole] of [[OT, otylosc, ['1 mg / tydz.', '1,7 mg / t
     it('dodany gdzie indziej: nie znika, a dodany tutaj w tym samym miesiącu zostaje obok', async () => {
       const x = await przebieg(t, stan, l => { l.push(nowy('p-9', '2026-06-02', d2)); }, l => { l.push(nowy('p-5', '2026-06-28', d2)); });
       expect(x.pytania).toEqual([[t, 'dodany', 'p-9', null, false, []]]);
-      expect(x.lista).toEqual([['p-1', d1], ['p-5', d2], ['p-9', d2]]);
+      expect(x.lista).toEqual([['p-1', d1], ['p-9', d2], ['p-5', d2]]);
+    });
+    it('dodany gdzie indziej staje tam, gdzie jest w bazie', async () => {
+      const x = await przebieg(t, [nowy('p-1', '2026-05-10', d1), nowy('p-2', '2026-06-01', d1)], l => { l.splice(1, 0, nowy('p-9', '', d2)); });
+      expect(x.lista).toEqual([['p-1', d1], ['p-9', d2], ['p-2', d1]]);
+      await koniec();
+      const y = await przebieg(t, stan, l => { l.unshift(nowy('p-0', '2026-04-01', d2)); });
+      expect(y.lista).toEqual([['p-0', d2], ['p-1', d1]]);
     });
     it('w obu miejscach inna dawka: okno to mówi, a bez odpowiedzi zostaje formularz', async () => {
       const naB = l => { l[0][pole] = d3; }, x = await przebieg(t, stan, zmien, naB);
@@ -107,7 +114,7 @@ describe('P-PUNKTY-LECZENIA-DWA-URZADZENIA • poprawka przez usunięcie i ponow
   });
   it('dwa wpisy z jednego dnia: ten sam punkt nie jest brany dwa razy', async () => {
     const x = await przebieg(BF, stan, l => { l.push(bisfo('b-3', '2026-06-02', 0.7), bisfo('b-2', '2026-06-02', 0.5)); }, l => { l.push(bisfo('b-5', '2026-06-02', 0.5)); });
-    expect([x.pytania, x.lista]).toEqual([[[BF, 'dodany', 'b-3', null, false, []]], [['b-1', 1], ['b-5', 0.5], ['b-3', 0.7]]]);
+    expect([x.pytania, x.lista]).toEqual([[[BF, 'dodany', 'b-3', null, false, []]], [['b-1', 1], ['b-3', 0.7], ['b-5', 0.5]]]);
   });
 });
 
@@ -181,7 +188,23 @@ describe('P-PUNKTY-LECZENIA-DWA-URZADZENIA • treść okna', () => {
     const [t] = linie([{ gdzie: BF, rodzaj: 'dodany', pomiar: bisfo('b', '2026-05-12', 1), zostaje: [bisfo('a', '2026-05-10', 1)] }]);
     expect(t).toMatch(/^punkt leczenia bisfosfonianem dodany gdzie indziej: Kontynuacja leczenia, 12\.05\.2026,/);
     expect(t).toContain('\nW formularzu jest też punkt, którego nie ma już w bazie: Kontynuacja leczenia, 10.05.2026,');
-    expect(t).toContain('Zostanie po obu przyciskach. Jeśli to dawna wersja punktu z bazy, usuń ją z listy.');
+    expect(t).toContain('Zostanie po obu przyciskach. Jeśli to dawna wersja punktu z bazy, usuń ją po zapisie: w DocPro, w tabeli „Punkty terapii”. Potem zapisz wizytę jeszcze raz.');
+    const [dwa] = linie([{ gdzie: BF, rodzaj: 'dodany', pomiar: bisfo('b', '2026-05-12', 1), zostaje: [bisfo('a', '2026-05-10', 1), bisfo('c', '2026-06-10', 1)] }]);
+    expect(dwa).toContain('są też punkty, których nie ma już w bazie:');
+    expect(dwa).toContain('Zostaną po obu przyciskach. Jeśli to dawne wersje punktów z bazy, usuń je po zapisie:');
+  });
+  it('każda różnica, o którą pyta brama, jest widoczna w oknie', () => {
+    const wersje = (t, a, b) => linie([{ gdzie: t, rodzaj: 'zmieniony', pomiar: a, wZapisie: b }])[0].split('\n').slice(1, 3).map(x => x.replace(/^[^:]*: /, ''));
+    const inne = { type: 'end', dateISO: '2026-05-11', ageMonths: 6, weight: 31, height: 151, drug: 'zomikos', substance: 'Inna', dose: '2 mg', comment: 'fikcyjny', indication: 'crmo',
+      dosePerKg: 2, cycleDays: 1, infusionMin: 60, lsZ: -2, tblhZ: -1, fractures: 1, heightSds: -3, vas: 4 };
+    for (const [t, wpis, brak] of [[BF, bisfo('b', '2026-05-10', 1), { dosePerKg: null }], [OT, otylosc('o', '2026-05-10', '1 mg'), { dose: '' }]])
+      for (const podstawa of [wpis, { ...wpis, ...brak }]) for (const [pole, nowe] of Object.entries(inne)) {
+        if (!(pole in wpis) && pole !== 'comment' || pole === 'comment' && t === BF) continue;
+        for (const wartosc of [nowe, ...(['type', 'ageMonths'].includes(pole) || podstawa[pole] == null || podstawa[pole] === '' ? [] : [''])]) {
+          const [baza, form] = wersje(t, { ...podstawa, [pole]: wartosc }, podstawa);
+          expect(baza, t + ' ' + pole + '=' + wartosc).not.toBe(form);
+        }
+      }
   });
   it('otyłość: dawka tak, jak ją wpisano', () => {
     const [t] = linie([{ gdzie: OT, rodzaj: 'zmieniony', wObu: true, pomiar: otylosc('o', '2026-05-10', '1.7 mg / tydz.', { weight: 79.5 }), wZapisie: otylosc('o', '', '', { drug: '' }) }]);

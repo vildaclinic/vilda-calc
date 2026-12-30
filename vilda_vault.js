@@ -1939,8 +1939,8 @@ function TreatmentPointLateRow(payload) {
   const advanced = payload.advanced ||= {}, data = advanced.data ||= {};
   data.measurements = [...(data.measurements || []), JSON.parse(JSON.stringify(row))].sort((a, b) => tn(a) - tn(b));
 }
-function TreatmentPointAccept(payload, item) {
-  if (item.gdzie !== TreatmentPointTable) return TreatmentEntryAccept(payload, item);
+function TreatmentPointAccept(payload, item, head) {
+  if (item.gdzie !== TreatmentPointTable) return TreatmentEntryAccept(payload, item, head);
   const {wZapisie, kolizja} = item, list = payload[TreatmentPointTable].slice(), index = wZapisie ? list.indexOf(wZapisie) : -1;
   const point = item.pomiar = JSON.parse(JSON.stringify(TreatmentPointLink(payload, item.pomiar, wZapisie)));
   if (index >= 0) list[index] = point;
@@ -2029,13 +2029,18 @@ function TreatmentEntryChanges(table, head, form, base, accepted) {
   if (added && left.length) added.zostaje = left;
   return items;
 }
-function TreatmentEntryAccept(payload, item) {
+function TreatmentEntryAccept(payload, item, head) {
   const table = item.gdzie, list = payload[table].slice(), index = item.wZapisie ? list.indexOf(item.wZapisie) : -1;
   const point = item.pomiar = JSON.parse(JSON.stringify(item.pomiar));
   // As the monitor keeps them: otherwise the open form would differ from this record at once.
   if (table === 'obesityTherapyPoints') for (const key of ['drug', 'substance']) if (!point[key] || point[key] === '\u2013 wybierz \u2013') point[key] = '';
   if (index >= 0) list[index] = point;
-  else list.push(point);
+  else {
+    // In its place in the record: the obesity monitor keeps the journal's order, so an entry put last would leave the form unsaved.
+    const saved = TreatmentPointList(head, table).map(TreatmentEntryId), at = saved.indexOf(TreatmentEntryId(point)), place = entry => saved.indexOf(TreatmentEntryId(entry));
+    const before = list.map(entry => place(entry) >= 0 && place(entry) < at).lastIndexOf(true), after = list.findIndex(entry => place(entry) > at);
+    list.splice(before >= 0 ? before + 1 : after >= 0 ? after : list.length, 0, point);
+  }
   payload[table] = list;
 }
 // P-SLAD-USUNIECIA. A measurement missing from the record proves nothing: the newest record can come from a copy that never
@@ -2552,7 +2557,7 @@ const jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),corrected=z&&!MeasurementOwnUid(z).u
 // Przyjecie bierze z bazy tylko to, co zmieniono gdzie indziej: wlasny wiek kostny albo wymiary lekarza zostaja.
 (change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar,wZapisie:F})})});if(!Bdo)for(const item of MeasurementDeletedRows(a,n,e,i.concat(y).map(({wZapisie})=>wZapisie),o&&o.patientId===t&&Array.isArray(o.wiersze)?o.wiersze:[]))(item.znany?y:i).push(item);if(!Bdo)for(const item of TreatmentPointChanges(a,e,n,o&&o.patientId===t?o.wiersze:null))(item.znany?y:i).push(item);if(!i.length&&!y.length)return completed.length?{decyzja:"scal",liczba:0,wiersze:completed}:null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal",answered=!1;if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?(d=l,answered=!0):d="scal"}catch{d="scal"}
 MeasurementKept.set(e,answered&&d==="scal"?[]:i.filter(({rodzaj})=>rodzaj==="usuniety").map(({pomiar})=>pomiar));if(!answered){i.splice(0,i.length,...MeasurementUnanswered(i).filter(({wObu,usunietyPomiar})=>!wObu&&!usunietyPomiar));if(!i.length&&!y.length)return null}
-if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i.filter(({rodzaj})=>rodzaj!=="usuniety"||answered));if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};TreatmentPointVisitRow(e,p,a,n);BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a,n);p.sort((x,y)=>TreatmentPointListed(x)-TreatmentPointListed(y)).forEach(function(c){const l=c.gdzie;if(TreatmentPointListed(c))return TreatmentPointAccept(e,c);(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="usuniety"){const p=y.indexOf(c.wZapisie);p>=0&&y.splice(p,1)}else if(c.rodzaj==="zmieniony"){let p=y.indexOf(c[MeasurementReplaced]);for(let w=0;p<0&&w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.wZapisie)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.rodzaj==="usuniety"&&{usuniety:true}),...(c.kopia&&{kopia:c.kopia}),...(TreatmentPointListed(c)&&c.wZapisie&&{zamiast:c.wZapisie})}}).concat(completed)}}
+if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i.filter(({rodzaj})=>rodzaj!=="usuniety"||answered));if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};TreatmentPointVisitRow(e,p,a,n);BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a,n);p.sort((x,y)=>TreatmentPointListed(x)-TreatmentPointListed(y)).forEach(function(c){const l=c.gdzie;if(TreatmentPointListed(c))return TreatmentPointAccept(e,c,a);(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="usuniety"){const p=y.indexOf(c.wZapisie);p>=0&&y.splice(p,1)}else if(c.rodzaj==="zmieniony"){let p=y.indexOf(c[MeasurementReplaced]);for(let w=0;p<0&&w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.wZapisie)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.rodzaj==="usuniety"&&{usuniety:true}),...(c.kopia&&{kopia:c.kopia}),...(TreatmentPointListed(c)&&c.wZapisie&&{zamiast:c.wZapisie})}}).concat(completed)}}
 /* P-WIEK-KOSTNY-WIZYTY: kontekst v1 odroznia badanie biezace od ostatniego.
    Anti-clobber nadal chroni legacy oraz pomiary, ale nie zamienia jawnego current:null
    w poprzednia BA. Strona bez obslugi v1 zachowuje zapisany kontekst i jego pochodzenie. */

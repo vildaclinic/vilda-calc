@@ -182,8 +182,8 @@ function TreatmentPointLateRow(payload) {
   const advanced = payload.advanced ||= {}, data = advanced.data ||= {};
   data.measurements = [...(data.measurements || []), JSON.parse(JSON.stringify(row))].sort((a, b) => tn(a) - tn(b));
 }
-function TreatmentPointAccept(payload, item) {
-  if (item.gdzie !== TreatmentPointTable) return TreatmentEntryAccept(payload, item);
+function TreatmentPointAccept(payload, item, head) {
+  if (item.gdzie !== TreatmentPointTable) return TreatmentEntryAccept(payload, item, head);
   const {wZapisie, kolizja} = item, list = payload[TreatmentPointTable].slice(), index = wZapisie ? list.indexOf(wZapisie) : -1;
   const point = item.pomiar = JSON.parse(JSON.stringify(TreatmentPointLink(payload, item.pomiar, wZapisie)));
   if (index >= 0) list[index] = point;
@@ -272,12 +272,17 @@ function TreatmentEntryChanges(table, head, form, base, accepted) {
   if (added && left.length) added.zostaje = left;
   return items;
 }
-function TreatmentEntryAccept(payload, item) {
+function TreatmentEntryAccept(payload, item, head) {
   const table = item.gdzie, list = payload[table].slice(), index = item.wZapisie ? list.indexOf(item.wZapisie) : -1;
   const point = item.pomiar = JSON.parse(JSON.stringify(item.pomiar));
   // As the monitor keeps them: otherwise the open form would differ from this record at once.
   if (table === 'obesityTherapyPoints') for (const key of ['drug', 'substance']) if (!point[key] || point[key] === '\u2013 wybierz \u2013') point[key] = '';
   if (index >= 0) list[index] = point;
-  else list.push(point);
+  else {
+    // In its place in the record: the obesity monitor keeps the journal's order, so an entry put last would leave the form unsaved.
+    const saved = TreatmentPointList(head, table).map(TreatmentEntryId), at = saved.indexOf(TreatmentEntryId(point)), place = entry => saved.indexOf(TreatmentEntryId(entry));
+    const before = list.map(entry => place(entry) >= 0 && place(entry) < at).lastIndexOf(true), after = list.findIndex(entry => place(entry) > at);
+    list.splice(before >= 0 ? before + 1 : after >= 0 ? after : list.length, 0, point);
+  }
   payload[table] = list;
 }

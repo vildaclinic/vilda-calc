@@ -229,8 +229,8 @@
   }
   // Both notices must also be true when the doctor typed nothing or the visit is already saved.
   const changedSinceOpened = 'Po otwarciu nowej wizyty zmieniono wcześniejsze dane tego pacjenta, na przykład w innym oknie albo na innym urządzeniu. ' +
-    'Nowa wizyta nie jest jeszcze zapisana. Jeśli jej zapis cofnąłby zmieniony pomiar, aplikacja zapyta, którą wersję zachować. ' +
-    'O inne zmienione dane, na przykład punkty leczenia GH, nie zapyta.';
+    'Nowa wizyta nie jest jeszcze zapisana. Jeśli jej zapis cofnąłby zmieniony pomiar albo punkt leczenia, aplikacja zapyta, którą wersję zachować. ' +
+    'O inne zmienione dane nie zapyta.';
   const resumeNoticeTime = 20000;
   // A refused draft can no longer be saved. Its values stay on screen until the doctor leaves it.
   let draftRefused = false;

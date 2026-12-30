@@ -31,6 +31,10 @@ async function otworzIZmien(page, context, { dane, zmien, wpisz, ...opcje }) {
     b: fictionalPatient({ firstName: 'Beata', sex: 'F', age: 12, height: 150, weight: 41 }) });
   if (opcje.shell) await useSavedFixturePlan(start);
   await openPatientOverview(start, ids.a);
+  if (opcje.dziennik) await start.evaluate(async ({ id, dane }) => {
+    const D = window.VildaDziennikOtylosci, lista = (await window.VildaVault.getPatientVisits(id))[0].payload.obesityTherapyPoints;
+    await D.zapisz(id, D.planNowego(await D.wczytaj(id, lista), id, dane).wersje);
+  }, { id: ids.a, dane: opcje.dziennik });
   await openVisitAnalysis(start, 'new');
   const { visitId } = await stan(start, ids.a);
   await page.clock.setSystemTime(new Date(await start.evaluate(() => Date.now()) + 60_000));
@@ -43,12 +47,17 @@ async function otworzIZmien(page, context, { dane, zmien, wpisz, ...opcje }) {
   await expect(drugie.locator('#vilda-auth-ui-root .vilda-auth-overlay')).toHaveCount(0, { timeout: 60_000 });
   await readyForPatient(drugie);
   await drugie.waitForFunction(() => window.VildaGrowthMode?.pro());
-  await drugie.evaluate(async ({ id, zmien }) => {
+  await drugie.evaluate(async ({ id, zmien, spozaDziennika }) => {
     const vault = window.VildaVault, row = (await vault.getPatientVisits(id))[0], payload = JSON.parse(JSON.stringify(row.payload));
     for (const [lista, zmiana, nowy] of zmien) { Object.assign(payload[lista][0], zmiana); if (nowy) payload[lista].push(nowy); }
+    // Punkt bez daty zostaje poza dziennikiem; listę układa ta sama funkcja, co zapis wizyty.
+    if (spozaDziennika) {
+      const lista = async formularz => (await window.VildaDziennikOtylosci.listaDoZapisu(id, { vault, isCurrent: () => true, formularz })).lustro;
+      payload.obesityTherapyPoints = await lista([...await lista(), spozaDziennika]);
+    }
     await vault.updateSnapshotPayload(id, row.snapshotId, payload, { expectedVisit: { patientId: id, snapshotId: row.snapshotId, visitId: row.visitId,
       revision: row.rev, contentDigest: await vault.visitContentDigest(row.payload), isCurrent: () => true } });
-  }, { id: ids.a, zmien });
+  }, { id: ids.a, zmien, spozaDziennika: opcje.spozaDziennika });
   await drugie.close();
   await fillMeasurement(start, wpisz || { height: '160.4', weight: '47.6' });
   return { start, id: ids.a, visitId, okno: start.getByRole('alertdialog', { name: 'Ktoś inny zmienił ten rekord po wczytaniu danych' }) };
@@ -92,6 +101,28 @@ test('DocPro: przyjęte punkty są w tabelach obu monitorów, w zapisie i na Sta
   await expect.poll(async () => listy(await doc.evaluate(() => window.VildaPersistence.readMainSession()))).toEqual(PRZYJETE);
   await (await visibleChromeMenu(page)).locator('a[href="index.html"]').click();
   await expect.poll(async () => listy(await okna(start)), { timeout: 60_000 }).toEqual(PRZYJETE);
+});
+
+test('DocPro, pacjent z dziennikiem otyłości: po przyjęciu punktu spoza dziennika nie ma niezapisanych zmian', async ({ page, context }) => {
+  const { start, id, visitId } = await otworzIZmien(page, context, { dane: leczenie().dane, zmien: [], shell: true, waitForAccountReadyBeforeReload: true,
+    dziennik: { type: 'continue', dateISO: '2026-06-01', ageYears: 12, ageMonths: 11, weight: 79, weightSource: 'gabinet', height: 158, heightSource: 'gabinet',
+      drug: 'Wegovy (semaglutyd)', substance: 'Semaglutyd', dose: '1 mg / tydz.' }, spozaDziennika: { ...otylosc('o-9', '', '2,4 mg / tydz.'), type: 'continue' } });
+  await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').click();
+  const doc = await shellFrame(page, 'DocPro');
+  await useSavedFixturePlan(doc);
+  await expect(doc.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'edit', { timeout: 60_000 });
+  await zapisz(page);
+  const pytanie = doc.getByRole('alertdialog', { name: 'Ktoś inny zmienił ten rekord po wczytaniu danych' });
+  await expect(pytanie.locator('li')).toHaveText([/^punkt leczenia otyłości dodany gdzie indziej: Kontynuacja leczenia, bez daty/], { timeout: 60_000 });
+  await pytanie.getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
+  await expect(pytanie).toHaveCount(0);
+  await zapisana(start, id, 0);
+  const zapisane = async () => (await wizyta(doc, id, visitId)).obesityTherapyPoints.map(p => p.id);
+  expect(await zapisane()).toContain('o-9');
+  // Monitor układa listę ponownie po zapisie; stan sprawdzany także chwilę później.
+  await page.waitForTimeout(6_000);
+  expect((await okna(doc)).obesityTherapyPoints.map(p => p.id)).toEqual(await zapisane());
+  expect(await doc.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');
 });
 
 test('dorosły bez tabeli wzrastania: pomiar poprzedniej wizyty zostaje na osi po przesunięciu punktu GH, także po drugim zapisie', async ({ page, context }) => {

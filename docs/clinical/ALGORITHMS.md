@@ -16308,12 +16308,15 @@ od razu w otwartym formularzu, także w DocPro.
   bisfosfonianu;
 - w jednym miesiącu wieku może być kilka punktów. Dopiero ten sam rodzaj punktu z tego
   samego dnia, wpisany w obu miejscach, to dwie wersje jednego: zostaje wybrana;
-- punkt jest przyjmowany w całości. Nie ma łączenia pól zmienionych w dwóch miejscach.
+- punkt jest przyjmowany w całości. Nie ma łączenia pól zmienionych w dwóch miejscach;
+- dodany punkt staje w tym miejscu listy, w którym jest w bazie.
 
 **Bisfosfoniany: poprawka to usunięcie i ponowne dodanie**, bo punktu nie można edytować.
 Gdy dzień jest ten sam, okno pokazuje obie wersje. Gdy zmieniono dzień, okno pokazuje punkt
 z bazy jako dodany i wymienia dawny, którego nie ma już w bazie. Dawny zostaje
-w formularzu, więc lekarz usuwa go sam. Inaczej oba liczą się do rocznej sumy dawek.
+w formularzu, więc lekarz usuwa go sam: po zapisie, w DocPro
+(„Punkty terapii”), i zapisuje wizytę jeszcze raz.
+Inaczej oba liczą się do rocznej sumy dawek.
 
 **Otyłość: punkty z dziennika leczenia rozstrzyga dziennik.** Ma on każdą wersję wpisu
 i własne okno „Wybierz wersję”, a zapis wizyty na Starcie odświeża z niego listę. Okno pyta
@@ -20891,7 +20894,7 @@ oknie, a nie tylko w drugim. Było tak od włączenia Gabinetu (29.11.2026).
 
 **Teksty.** Po powrocie nowej wizyty: „Po otwarciu nowej wizyty zmieniono wcześniejsze dane tego pacjenta, na przykład
 w innym oknie albo na innym urządzeniu. Nowa wizyta nie jest jeszcze zapisana. Jeśli jej zapis cofnąłby zmieniony
-pomiar, aplikacja zapyta, którą wersję zachować. O inne zmienione dane, na przykład punkty leczenia GH, nie zapyta.” Gdy
+pomiar albo punkt leczenia, aplikacja zapyta, którą wersję zachować. O inne zmienione dane nie zapyta.” Gdy
 zapisu nie da się wznowić, po dotychczasowym powodzie: „Formularz w zakładce „Analiza” jest tylko do odczytu. Jeśli są
 w nim wpisy, których nie ma w historii wizyt, zanotuj je, zanim otworzysz aktualną wersję lub zamkniesz kartę.” Po
 kolejnym odświeżeniu powodem jest „Nie wznowiono otwartej wizyty.” Komunikaty są widoczne 20 s. Muszą być prawdziwe także
