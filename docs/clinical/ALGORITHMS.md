@@ -43976,6 +43976,38 @@ opis pacjenta, epikryza), `werdykt-silnik` (odcisk raty 5 + dowody odwzorowania,
 
 **Co pozostaje decyzją właściciela.** Akceptacja kliniczna (udzielona 2026-09-27 przed kodowaniem); scalenie i wdrożenie.
 
+## Strategia domyślna od razu idzie za poprawionym dawnym pomiarem (P-STRATEGIA-DOMYSLNA, 2026-12-28)
+
+**Skąd.** Decyzja właściciela z 28.12.2026 („Przyjmuję całą szóstkę”). Reguły rat G1 i G3 (P-DIETA) się nie zmieniają.
+
+**Objaw.** Dziewczynka 8 lat, 130 cm, 48 kg, rodzice 160 i 172 cm. Po dopisaniu pomiaru 7 lat, 128 cm, 42 kg zostaje „Redukcja
+masy”, ≤ 1650 kcal/d, a dopiero po F5 jest „Stabilizacja masy”, ≤ 1900 kcal/d.
+
+**Która wartość jest poprawna.** „Stabilizacja masy”, ≤ 1900 kcal/d. Tempo 2 cm/rok jest poniżej normy dla wieku, a wtedy
+strategią domyślną dziecka z nadmiarem masy jest stabilizacja (raty G1 i G3). Wartość przed F5 była nieaktualna.
+
+**Przyczyna.** Strategię domyślną ustawia tylko pełne przeliczenie planu (`update()` → `updateDietRecommendationsVisibility`).
+Zatwierdzenie nowych wyników wzrastania (`commitAdvancedGrowthDataPayload`, `vilda_advanced_growth.js`) go nie zamawiało.
+
+**Reguła.** Gdy zmienia się wynik wzrastania, który czyta plan (tempo i jego ocena, prognoza wzrostu, wzrost docelowy), plan
+przelicza się od razu. Dotyczy to też wzrostu rodziców, wieku kostnego i pokwitania. Strategii wybranej przez lekarza to nie
+zmienia. Ten sam wynik nie zamawia następnego przeliczenia.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (aktualność wyniku), nie nowa reguła. Limit kcal/d i nazwa strategii
+zgadzają się z obecnymi danymi bez odświeżania strony. Nowe źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne, ta sama dziewczynka, bez F5).
+
+| Działanie | Przed zmianą | Po zmianie |
+| --- | --- | --- |
+| Dopisany pomiar 7 l. 128/42 (2 cm/rok) | „Redukcja masy”, ≤ 1650 | „Stabilizacja masy”, ≤ 1900 |
+| Ten pomiar poprawiony na 123/42 (7 cm/rok) albo usunięty | „Stabilizacja masy”, ≤ 1900 | „Redukcja masy”, ≤ 1650 |
+
+**Strażnicy.** `tests/unit/strategia-domyslna-po-pomiarze.test.mjs` (7) i `tests/e2e/strategia-domyslna-po-pomiarze.spec.mjs` (1).
+
+**Granice.** Konto Free: tempo z „Obliczeń wzrostowych” nie wpływa na plan ani przed F5, ani po nim, bo plan czyta tylko wyniki
+zaawansowane. Tak samo było przed zmianą.
+
 ## Tempo wzrastania poniżej normy wygrywa z blokadą stabilizacji z prognozy wzrostu końcowego (P-DIETA rata G3, SW 1.1.76, 2026-09-27)
 
 **Zgłoszenie (ograniczenie zapisane w racie G1).** Blokada stabilizacji w `app.js` („nie zdąży wyrosnąć”) wygrywała z zasadą
