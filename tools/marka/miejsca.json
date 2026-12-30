@@ -83,7 +83,7 @@
   {"wzor":"var site = ' {{etykieta}}'","pliki":{"vilda_centile_landscape.js":1}},
   {"wzor":"Notatki to funkcja {{planPro}}<","zapis":"jsHtml","pliki":{"inline_notatki_00.js":1}},
   {"wzor":"'{{program}} — test połączenia z synchronizacją'","pliki":{"inline_ustawienia_06.js":1}},
-  {"wzor":"<span>{{etykieta}}</span>","zapis":"jsHtml","pliki":{"tutorial.js":1}},
+  {"wzor":"z planu <b>{{planPro}}</b>.","zapis":"jsHtml","pliki":{"tutorial.js":1}},
   {"wzor":"class:\"vilda-auth-brand-name\",text:\"{{etykieta}}\"","pliki":{"vilda_auth_ui.js":1}},
   {"wzor":"alt:\"{{nazwa}} \\u2014 Vilda Clinic\"","pliki":{"vilda_auth_ui.js":1}},
   {"wzor":"Klucz odzyskiwania {{etykieta}}","pliki":{"vilda_auth_ui.js":1}},

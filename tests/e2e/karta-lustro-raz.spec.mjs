@@ -56,12 +56,9 @@ for (const [entry, shell] of [['app.html', true], ['index.html', false]]) {
       window.updateProfessionalSummaryCard();
       return { ...window.__lustroRaz, presented, immediate: view(), documents: window.VildaPatientDocuments.getState() };
     });
-    // P-KARTA-POMOC-KLATKA: until the help launcher is resolved (results shown with age,
-    // weight and height), every form event checks the visibility of #results. Loading a
-    // visit sends dozens of them. The check stays, once, in the next frame (before paint),
-    // not inside the event. Measured on audyt 8b73016: {event: 1, frame: 0}.
+    // Pomoc pozostaje dostępna również po wyświetleniu wyników. Nie śledzi
+    // formularza, więc nie wymusza odczytu stylu wyników nawet w kolejnej klatce.
     const help = await frame.evaluate(() => new Promise(resolve => {
-      window.VildaPersistence.removeKey('session', 'wwOnboardingLauncherResolved:2026-03');
       const field = document.querySelector('#calcForm #weight');
       const style = window.getComputedStyle;
       const reads = { event: 0, frame: 0 };
@@ -86,6 +83,6 @@ for (const [entry, shell] of [['app.html', true], ['index.html', false]]) {
     expect(result.presented).toEqual(result.immediate);
     expect(result.documents.disabled).toBe(false);
     expect(help.event).toBe(0);
-    expect(help.frame).toBeGreaterThan(0);
+    expect(help.frame).toBe(0);
   });
 }

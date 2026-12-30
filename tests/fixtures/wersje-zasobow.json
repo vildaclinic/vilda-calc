@@ -1111,9 +1111,13 @@
   "v": 5,
   "sha256": "f348b4a8a396692ed9cf26f7d33f5cd9f6f0b17a7c06adb9d5f51563b2b8130e"
  },
+ "tutorial.css": {
+  "v": 1,
+  "sha256": "ee945092be74613ccf5a81e82761d9b25035647f9695664ab9b232b9dcab84f6"
+ },
  "tutorial.js": {
-  "v": 10,
-  "sha256": "ab721faed1d462223ee1e13863228dd447ce13dcf55ecaa50aa1c5e62f37bfd1"
+  "v": 11,
+  "sha256": "3f6e312bf31010f9084921be4974514a4112c0bcb75a4b7500bb46ffc634fd84"
  },
  "tw2_data.js": {
   "v": 4,
