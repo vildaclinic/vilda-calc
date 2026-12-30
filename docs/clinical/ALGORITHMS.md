@@ -53018,7 +53018,8 @@ W tym samym pytaniu podano, że nowy tytuł pojawia się także wtedy, gdy BMI w
 ## Leczenie otyłości — „ocenia lekarz”, gdy brak podstaw do zalecenia: przerwa na wizycie oceny, nieodczytana dawka, brak zmiany bmiSDS (P-OTYLOSC-OCENIA-LEKARZ, Z44 a i d, Z46, `vilda_auth_ui.js`, `vilda_cykle_leczenia.js`, 2026-12-30)
 
 **Zmiana kliniczna: TAK.** Zmienia się wniosek, który widzi lekarz. Progi, 12 i 16 tygodni, dawki, siatki i zapis danych się nie zmieniają.
-**Status: kierunek przyjęty przez właściciela 2026-12-30 („Przyjmuję wszystkie”); tabela przypadków czeka na akceptację kliniczną przed scaleniem.**
+**Status: zaakceptowane klinicznie przez właściciela 2026-12-30** — kierunek („Przyjmuję wszystkie”) i tabela „było – będzie” z PR #1508 („Akceptuję tabelę”). Poza tą zgodą jest wiersz OL-3a (cykl zakończony):
+w tabeli pokazanej właścicielowi go nie było. Czeka na osobną odpowiedź.
 
 **Problem.** Karta pisała „kontynuować leczenie” albo „wg ChPL odstawić” w czterech sytuacjach, w których nie miała do tego podstaw:
 (1) lekarz wpisał „0 mg” na wizycie oceny Saxendy albo Wegovy 12–17 lat, a Karta kazała odstawić lek, którego pacjent już nie bierze (Z44 a);
