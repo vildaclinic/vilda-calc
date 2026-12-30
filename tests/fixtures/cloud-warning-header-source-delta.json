@@ -1,0 +1,13 @@
+{
+  "vilda_sync_integration.js": {
+    "baseSHA256": "7418b16d0ad3f2c7c2715d428817212ee229537bf68323d4426e3a217446e13b",
+    "integratedSHA256": "0126c51ad3452f16c1d235864aa73f11bcbe6b0384b47c72ff4fe4d53cdf0798",
+    "changes": [
+      {
+        "offset": 70071,
+        "before": "  doc.body.appendChild(panel);\n",
+        "after": "  // Nagłówek mierzy swoją wysokość dla menu, paneli i bazy pacjentów, więc pasek w nim niczego nie zasłania.\n  const header = doc.querySelector('body > header');\n  (header?.getClientRects().length ? header : doc.body).appendChild(panel);\n"
+      }
+    ]
+  }
+}

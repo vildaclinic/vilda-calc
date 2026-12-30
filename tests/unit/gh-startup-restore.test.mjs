@@ -145,6 +145,54 @@ describe('native startup of an unassigned visit with a populated form', () => {
     expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
   });
 
+  // P-SZKIC-F5-POKWITANIE: the examination comes back from the draft itself, and the growth results depend on it.
+  it.each(['same', 'other weight', 'other name', 'other result', 'edited before', 'refused examination', 'other visit examination',
+    'session replaced during the restore', 'weight changed during the restore', 'no examination in the draft'])(
+    'compares the draft only after its own puberty examination is back in the form (%s)', async cause => {
+      const h = anonymousVisitStartup('Fikcyjna Wizyta');
+      const examination = { version: 1, sex: 'M', observations: { G: { stage: 3 }, Th: null, P: null } };
+      const growth = stage => ({ measurements: [], name: 'Fikcyjna Wizyta', pubertyProfile: stage ? { profile: 'G' + stage } : { missing: ['stage'] } });
+      let raw = null, tried = false;
+      const captured = () => ({ owned: tried, present: !!raw, raw: clone(raw), visitPresent: false, visitRaw: null });
+      h.win.VildaPubertyAssessmentState = {
+        captureForUserReadOnly: captured, capture: captured, hasFormData: () => !!raw,
+        applyToUser: user => { if (raw) user.pubertyAssessment = clone(raw); },
+        restoreSessionIfUninitialized: vi.fn(payload => {
+          if (tried) return false;
+          tried = true;
+          if (cause === 'refused examination' || payload.user.pubertyAssessment === undefined) return false;
+          raw = clone(payload.user.pubertyAssessment);
+          if (cause === 'other visit examination') raw.observations.G.stage = 4;
+          h.win.advancedGrowthData = growth(raw.observations.G.stage);
+          if (cause === 'session replaced during the restore') h.setSession({ ...draft, name: 'Nowszy wpis' });
+          if (cause === 'weight changed during the restore') h.inputs.get('weight').value = '47';
+          return true;
+        }),
+      };
+      const kept = cause === 'no examination in the draft';
+      if (!kept) raw = examination;
+      h.win.advancedGrowthData = growth(kept ? null : 3);
+      const draft = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      expect(draft.user.pubertyAssessment).toEqual(kept ? undefined : examination);
+      if (cause === 'other result') draft.advanced.data.pubertyProfile.profile = 'G5';
+      if (cause === 'other name') draft.name = draft.advanced.data.name = 'Inna Osoba';
+      // The reload: fields are back from the shared copy, the examination is not.
+      raw = null; h.win.advancedGrowthData = growth(null);
+      h.setSession(draft);
+      if (cause === 'other weight') h.inputs.get('weight').value = '47';
+      if (cause === 'edited before') {
+        const input = h.inputs.get('height'); input.matches = () => true;
+        h.api.initMainSessionPersistence(h.options);
+        h.doc.dispatchEvent({ type: 'input', isTrusted: true, target: input });
+      }
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(['same', 'no examination in the draft'].includes(cause) ? h.visit : null);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.initialApply).not.toHaveBeenCalled();
+      expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+    },
+  );
+
   function anonymousShell(route = 'start') {
     const h = anonymousVisitStartup('Fikcyjna Wizyta');
     const activation = { route };
@@ -605,6 +653,34 @@ describe('native startup of an unassigned visit with a populated form', () => {
       expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(false);
       expect(h.readVisit()).toBeNull();
       expect(h.persistence.readMainSession()).toEqual(h.session);
+    }
+    expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+    expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+  });
+
+  // P-SZKIC-F5-POKWITANIE: the first restore call returns true here and the later one false.
+  it('leaves a locked DocPro banner also when the draft has a puberty examination', async () => {
+    const h = lockedDocPro(), session = clone(h.session);
+    session.user.pubertyAssessment = { version: 1, sex: 'M', observations: { G: { stage: 3 }, Th: null, P: null } };
+    let raw = null, tried = false;
+    const captured = () => ({ owned: tried, present: !!raw, raw: clone(raw), visitPresent: false, visitRaw: null });
+    const restore = vi.fn(payload => {
+      if (tried) return false;
+      tried = true; raw = clone(payload.user.pubertyAssessment); return true;
+    });
+    h.win.VildaPubertyAssessmentState = {
+      captureForUserReadOnly: captured, capture: captured, hasFormData: () => !!raw,
+      applyToUser: user => { if (raw) user.pubertyAssessment = clone(raw); }, restoreSessionIfUninitialized: restore,
+    };
+    h.setSession(session);
+    h.shell.confirmsStartDraft = vi.fn((frame, payload) => frame === h.win && payload === JSON.stringify(session));
+    await h.finishBoot();
+    expect(restore).toHaveBeenCalled();
+    expect(raw).toEqual(session.user.pubertyAssessment);
+    for (const force of [false, true]) {
+      expect(h.api.saveMainSessionNow({ force })).toBe(false);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(false);
+      expect(h.persistence.readMainSession()).toEqual(session);
     }
     expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
     expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();

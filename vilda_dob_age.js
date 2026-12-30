@@ -679,6 +679,30 @@
     } catch (_) { return null; }
   }
 
+  /* P-KLIRENS-DATA-BADANIA: Klirens nie ma pola daty urodzenia, więc nie ustali dnia pomiaru sam.
+     Wpis tej samej wizyty już go zna — zostaje, dopóki wiek jest ten sam, a masa i wzrost bez zmian.
+     Poprawiona masa albo wzrost to pomiar z dziś: zostaje wtedy tylko data dzisiejsza. */
+  function dataZeSzkicuWizyty(dzis) {
+    if (pole('dobInput') || !pole('clcrForm')) return null;
+    try {
+      var id = w.sessionStorage.getItem('vildaCurrentPatientId') || null;
+      var panel = w.VildaPanelPacjent, vault = w.VildaVault;
+      if (id && (!vault?.isUnlocked() || !vault.getCurrentUser()?.userId ||
+          panel?.wlasciciel() !== id || panel.nieaktualny())) return null;
+      var visit = w.VildaVisitContext?.capture(null, {patientId: id, readOnly: true});
+      var szkic = w.VildaPersistence?.readMainSession();
+      if (!visit?.visitId || szkic?.visit?.visitId !== visit.visitId || (szkic.visit.patientId || null) !== id) return null;
+      var user = szkic.user, zrodlo = zrodloDobyPomiaru(szkic);
+      if (!user?.dobISO || !zrodlo?.zMiary || zrodlo.doba.getTime() > dzis.getTime()) return null;
+      if (['weight', 'height'].every(function (klucz) { return liczbaZZapisu(wartoscPola(klucz)) === null; })) return null;
+      if (['age', 'ageMonths'].some(function (klucz) {
+        return (liczbaZZapisu(wartoscPola(klucz)) || 0) !== (liczbaZZapisu(user[klucz]) || 0);
+      })) return null;
+      if (!pomiarNiezmieniony(szkic) && zrodlo.doba.getTime() !== dzis.getTime()) return null;
+      return user.measuredAtISO;
+    } catch (_) { return null; }
+  }
+
   /* Data pomiaru do zapisu (`user.measuredAtISO`) albo null — TYLKO gdy jest pewna:
      • odtworzona, niezmieniona wizyta: data pomiaru z rekordu, a gdy jej nie ma, dzień zapisu
        (`timestampISO`), jeśli data urodzenia go potwierdza (doba daje dokładnie zapisany wiek).
@@ -720,7 +744,8 @@
       return pomiar && pomiar.exact ? dobaISO : null;
     }
     var iso = readISO();
-    if (!iso || !ageFromDobISO(iso, dzis)) return null;
+    if (!iso) return dataZeSzkicuWizyty(dzis);
+    if (!ageFromDobISO(iso, dzis)) return null;
     if (liczbaZZapisu(wartoscPola('weight')) === null && liczbaZZapisu(wartoscPola('height')) === null) return null;
     return doISO(dzis.getFullYear(), dzis.getMonth() + 1, dzis.getDate());
   }
