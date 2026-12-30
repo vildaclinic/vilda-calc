@@ -186,7 +186,7 @@ describe('„Skopiuj podsumowanie” z Karty', () => {
   });
 
   // P-RR-CDC: NHBPEP liczy się z SDS wzrostu CDC 2000 (dotąd z siatki ogólnej: 94. i 70. centyl u dziewczynki 10 l., 92. i 89. u chłopca 4 l.).
-  it('ciśnienie: zespół Downa — sam pomiar bez centyla NHBPEP; OLAF bez zmian; pozostali z SDS wzrostu CDC 2000', () => {
+  it('ciśnienie: zespół Downa — ten sam centyl NHBPEP co na ekranie i bez rozpoznania (SDS wzrostu CDC 2000); OLAF bez zmian', () => {
     const rr = (sex, age, height, bp, populacja, norma) => {
       const dawne = okno.document.getElementById;
       okno.document.getElementById = (id) => (id === 'bpDataToggle' ? { checked: norma === 'NHBPEP' } : null);
@@ -195,14 +195,13 @@ describe('„Skopiuj podsumowanie” z Karty', () => {
           bp: { systolic: bp[0], diastolic: bp[1] }, advanced: { data: { measurements: [] } } }, { populacja }), { bezPytan: false }).split('\n').filter((w) => w.startsWith('RR '));
       } finally { okno.document.getElementById = dawne; }
     };
-    const bez = (s, d) => [`RR skurczowe: ${s} mmHg, bez centyla NHBPEP`, `RR rozkurczowe: ${d} mmHg, bez centyla NHBPEP`];
     const dziesiec = ['F', 10, 132, [116, 65]], cztery = ['M', 4, 98, [104, 62]];
-    expect(rr(...dziesiec, 'DS', 'NHBPEP')).toEqual(bez(116, 65));
-    expect(rr(...dziesiec, 'OGOLNA', 'NHBPEP')).toEqual(['RR skurczowe: 116 mmHg, 93 centyl', 'RR rozkurczowe: 65 mmHg, 69 centyl']);
+    const ekran = okno.bpModuleApi.computePediatricBp({ sex: 'F', ageYears: 10, heightCm: 132, sbp: 116, dbp: 65, datasetChoice: 'NHBPEP' });
+    expect([ekran.percSbp, ekran.percDbp].map(Math.round)).toEqual([93, 69]);
+    for (const populacja of ['DS', 'OGOLNA']) expect(rr(...dziesiec, populacja, 'NHBPEP')).toEqual(['RR skurczowe: 116 mmHg, 93 centyl', 'RR rozkurczowe: 65 mmHg, 69 centyl']);
     for (const populacja of ['DS', 'OGOLNA']) expect(rr(...dziesiec, populacja, 'OLAF')).toEqual(['RR skurczowe: 116 mmHg, 85 centyl', 'RR rozkurczowe: 65 mmHg, 70 centyl']);
     for (const norma of ['OLAF', 'NHBPEP']) { // 3–6 lat: zawsze NHBPEP
-      expect(rr(...cztery, 'DS', norma)).toEqual(bez(104, 62));
-      expect(rr(...cztery, 'OGOLNA', norma)).toEqual(['RR skurczowe: 104 mmHg, 89 centyl', 'RR rozkurczowe: 62 mmHg, 87 centyl']);
+      for (const populacja of ['DS', 'OGOLNA']) expect(rr(...cztery, populacja, norma)).toEqual(['RR skurczowe: 104 mmHg, 89 centyl', 'RR rozkurczowe: 62 mmHg, 87 centyl']);
     }
   });
 

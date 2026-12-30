@@ -235,9 +235,9 @@ describe('Normy NHBPEP z SDS wzrostu CDC 2000', () => {
 });
 
 describe('Moduł nadciśnienia: progi NHBPEP z tego samego SDS CDC', () => {
-  const kawalek = HTN.slice(HTN.indexOf('const $e='), HTN.indexOf('function ke('));
-  const modul = (window) => new Function('window', 'normInv', 'normalCDF', 'calcPercentileStats', `${kawalek}return{Zht,Re,Se};`)(
-    window, (p) => ({ 0.9: 1.281552, 0.95: 1.644854, 0.99: 2.326348 })[p], () => 0.5, () => ({ sd: 1.6, percentile: 95 }));
+  const kawalek = HTN.slice(HTN.indexOf('function wiekLataMianownik('), HTN.indexOf('function ke('));
+  const modul = (window) => new Function('window', 'normalCDF', 'calcPercentileStats', `${kawalek}return{Zht,Re,Se,Ee};`)(
+    window, () => 0.5, () => ({ sd: 1.6, percentile: 95 }));
 
   it('progi biorą SDS CDC z modułu ciśnienia, a hSDS oceny wzrastania zostaje z siatki aplikacji', () => {
     const dane = { sex: 'F', ageYears: 2.5, heightCm: 84 }, m = modul({ bpModuleApi: api });
@@ -245,6 +245,61 @@ describe('Moduł nadciśnienia: progi NHBPEP z tego samego SDS CDC', () => {
     expect(m.Zht(dane)).toBeLessThan(-1);
     expect(m.Se(dane).sd).toBe(1.6);
     expect(m.Re(2.5, 'F', m.Zht(dane)).sbp95).toBeLessThan(m.Re(2.5, 'F', 1.6).sbp95);
+  });
+
+  // Tabele 3 (chłopcy) i 4 (dziewczęta) raportu, s. 10 i 12: wiersze P50, P90, P95, P99 dla wieku 1 i 2 lat; kolumny to wzrost
+  // na 5., 10., 25., 50., 75., 90. i 95. centylu, najpierw skurczowe, potem rozkurczowe. Raport obcina ułamki mm Hg w dół.
+  const Z_WZROSTU = [-1.645, -1.28, -0.68, 0, 0.68, 1.28, 1.645]; // wartości z przypisu pod tabelami
+  it.each([
+    ['M', 1, [
+      [80, 81, 83, 85, 87, 88, 89, 34, 35, 36, 37, 38, 39, 39],
+      [94, 95, 97, 99, 100, 102, 103, 49, 50, 51, 52, 53, 53, 54],
+      [98, 99, 101, 103, 104, 106, 106, 54, 54, 55, 56, 57, 58, 58],
+      [105, 106, 108, 110, 112, 113, 114, 61, 62, 63, 64, 65, 66, 66]]],
+    ['M', 2, [
+      [84, 85, 87, 88, 90, 92, 92, 39, 40, 41, 42, 43, 44, 44],
+      [97, 99, 100, 102, 104, 105, 106, 54, 55, 56, 57, 58, 58, 59],
+      [101, 102, 104, 106, 108, 109, 110, 59, 59, 60, 61, 62, 63, 63],
+      [109, 110, 111, 113, 115, 117, 117, 66, 67, 68, 69, 70, 71, 71]]],
+    ['F', 1, [
+      [83, 84, 85, 86, 88, 89, 90, 38, 39, 39, 40, 41, 41, 42],
+      [97, 97, 98, 100, 101, 102, 103, 52, 53, 53, 54, 55, 55, 56],
+      [100, 101, 102, 104, 105, 106, 107, 56, 57, 57, 58, 59, 59, 60],
+      [108, 108, 109, 111, 112, 113, 114, 64, 64, 65, 65, 66, 67, 67]]],
+    ['F', 2, [
+      [85, 85, 87, 88, 89, 91, 91, 43, 44, 44, 45, 46, 46, 47],
+      [98, 99, 100, 101, 103, 104, 105, 57, 58, 58, 59, 60, 61, 61],
+      [102, 103, 104, 105, 107, 108, 109, 61, 62, 62, 63, 64, 65, 65],
+      [109, 110, 111, 112, 114, 115, 116, 69, 69, 70, 70, 71, 72, 72]]],
+  ])('progi równe gotowym tabelom raportu: %s, wiek %i', (sex, wiek, tabela) => {
+    const progi = Z_WZROSTU.map((z) => modul({ bpModuleApi: api }).Re(wiek, sex, z));
+    const wiersze = ['Mu', '90', '95', '99'].map((p) => ['sbp', 'dbp'].flatMap((c) => progi.map((t) => Math.floor(t[c + p]))));
+    expect(wiersze).toEqual(tabela);
+  });
+
+  it('w dniu 3. urodzin progi są takie same jak w module ciśnienia, a tuż przed nim bez skoku', () => {
+    const { Re, Zht } = modul({ bpModuleApi: api });
+    for (const [sex, heightCm] of [['M', 88], ['M', 96], ['M', 104], ['F', 86], ['F', 94], ['F', 102]]) {
+      const z = Zht({ sex, ageYears: 3, heightCm }), t = Re(3, sex, z);
+      const p = api.computePediatricBp({ ageYears: 3, sex, heightCm, sbp: 100, dbp: 60 }).thresholds;
+      const tuzPrzed = Re(2.999, sex, Zht({ sex, ageYears: 2.999, heightCm }));
+      for (const k of ['sbp90', 'sbp95', 'sbp99', 'dbp90', 'dbp95', 'dbp99']) {
+        expect(t[k]).toBeCloseTo(p[k], 9);
+        expect(Math.abs(tuzPrzed[k] - t[k])).toBeLessThan(0.05);
+      }
+    }
+  });
+
+  it('progi tylko dla 1-18 lat, znanej płci i policzonego SDS; karta ciśnienia dalej zaczyna normy od 3 lat', () => {
+    const { Re } = modul({ bpModuleApi: api });
+    for (const zle of [[0.999, 'M', 0], [0, 'F', 0], [18.01, 'M', 0], [null, 'M', 0], [2, null, 0], [2, 'M', null], [2, 'M', NaN]]) {
+      expect(Re(...zle), JSON.stringify(zle)).toBeNull();
+    }
+    for (const w of [undefined, {}, { bpModuleApi: {} }]) expect(modul(w).Re(2, 'M', 0)).toBeNull();
+    const mlodsze = { ageYears: 2.99, sex: 'M', heightCm: 95 };
+    expect(api.computePediatricBp({ ...mlodsze, sbp: 125, dbp: 80 }).ok).toBe(false);
+    expect(api.getPediatricBpReference(mlodsze).ok).toBe(false);
+    expect(api.buildPressurePreview({ ...mlodsze, heightRaw: '95', sbpRaw: '125', dbpRaw: '80' }).status).toBe('unavailable');
   });
 
   it('bez modułu ciśnienia albo poza zakresem 1-18 lat nie ma SDS, więc nie ma progów z innej siatki', () => {
@@ -286,17 +341,29 @@ describe('Moduł nadciśnienia: to, co widzi użytkownik', () => {
     }
   });
 
-  // Progi i centyle policzył osobny program (Python) z pliku lenageinf.csv i współczynników tego modułu.
+  // Dzieci z tabeli przyjętej przez właściciela 2026-12-30. Progi i oceny policzył osobny program (Python) z plików CDC
+  // i tabeli B-1 raportu. P90/P95/P99 skurczowe, potem rozkurczowe.
+  const [NORMA, WYSOKIE, I, II] = ['Prawidłowe (<90.', 'Wysokie prawidłowe', 'Nadciśnienie (I stopień)', 'Nadciśnienie (II stopień)'];
   it.each([
-    ['chłopiec 1 rok 6 mies., 80 cm, 125/80', { age: 1, ageMonths: 6, height: 80 }, 'Nadciśnienie (II stopień)', 'P90≈102, P95≈106, P99≈112 mm Hg'],
-    ['dziewczynka 1 rok 6 mies., 76 cm, 118/70', { age: 1, ageMonths: 6, height: 76, sex: 'F', sbp: 118, dbp: 70 }, 'Nadciśnienie (I stopień)', 'P90≈110, P95≈114, P99≈120 mm Hg'],
-    ['chłopiec 1 rok, 76 cm, 100/58', { age: 1, height: 76, sbp: 100, dbp: 58 }, 'Prawidłowe (<90. centyl)', 'P90≈102, P95≈105, P99≈112 mm Hg'],
-    ['chłopiec 1 rok 11 mies., 85 cm, 125/80', { age: 1, ageMonths: 11, height: 85 }, 'Nadciśnienie (II stopień)', 'P90≈104, P95≈107, P99≈114 mm Hg'],
-  ])('od 1 roku do 2 lat jest centyl, ocena i zalecenia: %s', (_opis, dziecko, ocena, progi) => {
-    const tekst = zalecenia(dziecko);
-    expect(tekst).toContain(`mm Hg → ${ocena}`);
-    expect(tekst).toContain(progi);
-    expect(tekst).toMatch(/SBP ~\d+\. centyl/);
+    ['M', 1, 0, 76, 98, 50, [100, 104, 111], [52, 57, 65], NORMA],
+    ['M', 1, 0, 76, 100, 58, [100, 104, 111], [52, 57, 65], I],
+    ['F', 1, 0, 74, 105, 56, [100, 104, 111], [54, 58, 66], I],
+    ['M', 1, 6, 80, 100, 62, [99, 103, 111], [54, 58, 66], I],
+    ['F', 1, 6, 80, 108, 58, [101, 105, 112], [57, 61, 68], I],
+    ['M', 1, 6, 80, 125, 80, [99, 103, 111], [54, 58, 66], II],
+    ['F', 1, 6, 76, 118, 70, [99, 102, 109], [56, 60, 67], II],
+    ['M', 1, 11, 85, 108, 66, [101, 105, 112], [56, 60, 68], I],
+    ['M', 2, 0, 87, 106, 64, [103, 107, 114], [57, 62, 70], I],
+    ['F', 2, 0, 85, 108, 66, [102, 106, 113], [59, 63, 71], I],
+    ['M', 2, 6, 91, 112, 72, [104, 108, 115], [59, 64, 72], I],
+    ['F', 2, 6, 90, 107, 60, [103, 106, 114], [61, 65, 73], I],
+    ['F', 1, 6, 76, 100, 55, [99, 102, 109], [56, 60, 67], WYSOKIE],
+  ])('od 1 roku do 3 lat progi i ocena jak w raporcie: %s, %i l. %i mies., %i cm, %i/%i', (sex, age, ageMonths, height, sbp, dbp, s, d, ocena) => {
+    const tekst = zalecenia({ sex, age, ageMonths, height, sbp, dbp });
+    expect(tekst).toContain(`${sbp}/${dbp} mm Hg → ${ocena}`);
+    for (const [skrot, p] of [['SBP', s], ['DBP', d]]) {
+      expect(tekst).toMatch(new RegExp(`${skrot} ~\\d+\\. centyl \\(P90≈${p[0]}, P95≈${p[1]}, P99≈${p[2]} mm Hg\\)`));
+    }
     expect(tekst).toContain('Szybka ścieżka kliniczna');
     expect(tekst).not.toContain('Nie policzono SDS');
   });

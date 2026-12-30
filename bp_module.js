@@ -196,6 +196,17 @@ function heightSdsCdc2000(sex, ageMonths, heightCm) {
 if (typeof window < "u") {
   window.bpModuleApi = window.bpModuleApi || {};
   window.bpModuleApi.heightSdsCdc2000 = heightSdsCdc2000;
+  window.bpModuleApi.nhbpepThresholds = nhbpepThresholds;
+}
+/* Progi NHBPEP (Fourth Report, Appendix B, tabela B-1) dla wieku 1-18 lat i SDS wzrostu CDC 2000: srednia, odchylenie, P90, P95 i P99.
+   Dla "Leczenia nadcisnienia" ponizej 3 lat; karta cisnienia zaczyna normy od 3 lat. Bez wieku z zakresu, plci lub SDS null. */
+function nhbpepThresholds(ageYears, sex, zht) {
+  const p = sex === "M" ? ne : sex === "F" ? oe : null;
+  if (!p || typeof zht != "number" || !isFinite(zht) || !(ageYears * 12 >= 12 && ageYears * 12 <= 216)) return null;
+  const sbpMu = U(ageYears, zht, p.SBP), dbpMu = U(ageYears, zht, p.DBP), sbpSigma = p.SBP.sigma, dbpSigma = p.DBP.sigma;
+  return { sbpMu, sbpSigma, dbpMu, dbpSigma,
+    sbp90: sbpMu + w * sbpSigma, sbp95: sbpMu + Z * sbpSigma, sbp99: sbpMu + W * sbpSigma,
+    dbp90: dbpMu + w * dbpSigma, dbp95: dbpMu + Z * dbpSigma, dbp99: dbpMu + W * dbpSigma };
 }
 function re(t,n,e){return heightSdsCdc2000(t,n,e)}
 
