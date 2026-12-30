@@ -188,3 +188,56 @@ describe('Moduł nadciśnienia: progi NHBPEP z tego samego SDS CDC', () => {
     for (const zle of [{ ...dane, ageYears: 1.5 }, { ...dane, ageYears: null }, { ...dane, heightCm: null }, { ...dane, sex: null }]) expect(m.Zht(zle)).toBeNull();
   });
 });
+
+describe('Moduł nadciśnienia: to, co widzi użytkownik', () => {
+  // Uruchamia cały moduł na atrapie strony i zwraca tekst do skopiowania (ta sama lista punktów co na ekranie).
+  function zalecenia({ age, ageMonths = 0, height, sex = 'M', sbp = 125, dbp = 80 }) {
+    const pola = { age, ageMonths, sex, height, weight: 11, htnSbp: sbp, htnDbp: dbp }, wezly = {};
+    const wezel = (value = '') => ({
+      value: String(value ?? ''), style: {}, dataset: {}, options: [], classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      zdarzenia: {}, addEventListener(typ, f) { this.zdarzenia[typ] = f; }, appendChild() {}, setAttribute() {}, closest: () => null, querySelector: () => null,
+    });
+    const okno = {
+      console, innerWidth: 1200, setTimeout() {}, clearTimeout() {}, setInterval() {}, clearInterval() {}, requestAnimationFrame() {},
+      addEventListener() {}, getComputedStyle: () => ({ display: 'block' }), bpModuleApi: api, vildaOnReady: (_nazwa, f) => f(),
+      normInv: (p) => ({ 0.9: 1.281552, 0.95: 1.644854, 0.99: 2.326348 })[p], normalCDF: (z) => 1 / (1 + Math.exp(-1.702 * z)),
+      document: { body: wezel(), createElement: () => wezel(), getElementById: (id) => (wezly[id] ??= wezel(pola[id])) },
+    };
+    okno.window = okno;
+    vm.runInNewContext(HTN, okno);
+    wezly.htnSbp.zdarzenia.input();
+    wezly.hypertensionCard.style.display = 'block';
+    wezly.htnSbp.zdarzenia.input();
+    return Object.values(wezly).map((w) => w.dataset.copyText).find(Boolean) || '';
+  }
+
+  it('od 2 lat jest ocena i zalecenia', () => {
+    for (const dziecko of [{ age: 2, height: 87 }, { age: 2, ageMonths: 6, height: 90 }]) {
+      const tekst = zalecenia(dziecko);
+      expect(tekst).toContain('Nadciśnienie (II stopień)');
+      expect(tekst).toContain('Szybka ścieżka kliniczna');
+      expect(tekst).not.toContain('Nie policzono SDS');
+    }
+  });
+
+  it('poniżej 2 lat moduł mówi, że nie ma centyla, oceny ani zaleceń, i nie każe sprawdzać poprawnych danych', () => {
+    for (const dziecko of [{ age: 1, ageMonths: 6, height: 80 }, { age: 1, ageMonths: 11, height: 85 }]) {
+      const tekst = zalecenia(dziecko);
+      expect(tekst).toContain('siatki zaczynają się od 2 lat');
+      expect(tekst).toContain('125/80 mm Hg — bez centyli moduł nie podaje oceny (np. stopnia nadciśnienia) ani zaleceń.');
+      expect(tekst).toContain('konsultację pediatryczną');
+      expect(tekst.toLowerCase()).not.toContain('sprawdź');
+      expect(tekst).not.toContain('potrzebne są');
+      expect(tekst).not.toMatch(/II stopień|SBP ~|Szybka ścieżka/);
+    }
+  });
+
+  it('przy braku wzrostu lub płci od 2 lat prosi o sprawdzenie danych', () => {
+    for (const dziecko of [{ age: 10, height: '' }, { age: 2, ageMonths: 6, height: 90, sex: '' }]) {
+      const tekst = zalecenia(dziecko);
+      expect(tekst).toContain('(sprawdź płeć, wiek i wzrost; siatki obejmują wiek 2–18 lat)');
+      expect(tekst).toContain('Dla pediatrii potrzebne są: płeć, wiek i wzrost');
+      expect(tekst).not.toContain('Szybka ścieżka');
+    }
+  });
+});

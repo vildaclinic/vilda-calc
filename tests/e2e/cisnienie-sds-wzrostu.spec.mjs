@@ -144,7 +144,7 @@ test('zespół Downa: Start i DocPro liczą ciśnienie z CDC 2000, a hSDS karty 
 // Poniżej 3 lat moduł ciśnienia nie ma norm i progi liczy sam moduł nadciśnienia.
 for (const [opis, user, centyl] of [
   ['2 lata 6 mies.: progi z SDS CDC, takie same jak bez rozpoznania', { age: 2, ageMonths: 6, height: 84, weight: 12, dobISO: '2024-05-24' }, true],
-  ['1 rok 6 mies.: poza siatkami CDC, jawny brak centyla', { age: 1, ageMonths: 6, height: 76, weight: 10, dobISO: '2025-05-24' }, false],
+  ['1 rok 6 mies.: poza siatkami CDC, jawny brak centyla, oceny i zaleceń', { age: 1, ageMonths: 6, height: 76, weight: 10, dobISO: '2025-05-24' }, false],
 ]) {
   test(`„Leczenie nadciśnienia”, zespół Downa, ${opis}`, async ({ page }) => {
     await bezSieci(page);
@@ -156,7 +156,10 @@ for (const [opis, user, centyl] of [
     const wynik = await otworz();
     if (!centyl) {
       await expect(wynik).toContainText('Nie policzono SDS wzrostu według siatek CDC 2000');
+      await expect(wynik).toContainText('bez centyli moduł nie podaje oceny (np. stopnia nadciśnienia) ani zaleceń');
       await expect(wynik).toContainText('hSDS');
+      await expect(wynik).not.toContainText('sprawdź');
+      await expect(wynik).not.toContainText('Szybka ścieżka');
       await expect(wynik).not.toContainText('SBP ~');
       return;
     }

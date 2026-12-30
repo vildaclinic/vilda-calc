@@ -73,10 +73,10 @@ describe('Moduł nadciśnienia (hypertension_therapy.js)', () => {
     expect(src).toContain('O=H&&typeof H.sd=="number"&&isFinite(H.sd)?H.sd:null,');
     expect(src).not.toContain('O=H&&typeof H.sd=="number"?H.sd:0');
     // P-RR-CDC: progi NHBPEP dostają SDS CDC 2000 (Zht), a O zostaje tylko oceną wzrastania w podsumowaniu.
-    expect(src).toContain('const Zc=Zht(i);');
+    expect(src).toContain('const Zc=Zht(i),');
     expect(src).toContain('const t=Zc==null?null:Re(i.ageYears,i.sex,Zc);');
     expect(src).not.toContain('Re(i.ageYears,i.sex,O)');
-    expect(src).toContain('Zc==null&&m.push({text:"Nie policzono SDS wzrostu wed\\u0142ug siatek CDC\\u00A02000 (obejmuj\\u0105 wiek 2\\u201318 lat)');
+    // Treść komunikatu i brak oceny sprawdza uruchomiony moduł w nhbpep-cdc-2000.test.mjs.
   });
 
   it('zapis „hSDS −1,23" i etykieta centyla wg ADV-REPORT-5 (koniec „100. centyl")', () => {

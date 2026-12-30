@@ -17517,8 +17517,8 @@ Etap 4 planu z P-SDS-1.
 **Uwaga kliniczna (nieaktualna od 2026-12-30, zob. P-RR-CDC):** do 30.12.2026 SDS wzrostu do NHBPEP pochodził z siatek
 OLAF, WHO lub Palczewskiej, a przy zespole Downa z siatki Zemel. Wielomian NHBPEP wyprowadzono na CDC 2000. Od P-RR-CDC
 aplikacja ma tablicę wzrostu CDC 2000 i używa jej wyłącznie do norm ciśnienia NHBPEP. Powyższe punkty o jednej siatce
-dla
-NHBPEP i karty opisują stan historyczny; hSDS na karcie i w podsumowaniu nadciśnienia dalej pochodzi z siatki aplikacji.
+dla NHBPEP i karty opisują stan historyczny; hSDS na karcie i w podsumowaniu nadciśnienia dalej pochodzi z siatki
+aplikacji.
 
 *Strażnicy:* `tests/e2e/cisnienie-sds-wzrostu.spec.mjs` (1: `zht` modułu ciśnienia równa się hSDS karty przy OLAF i przy PALCZEWSKA — dwie siatki, dwie liczby). `tests/unit/sds-cisnienie-i-wsad.test.mjs` (6: `re()` przez silnik ze źródłem aplikacji i zapas bez silnika; blokada tylko NHBPEP z jawnym komunikatem; `Se()` przez rdzeń z Palczewską w zapasie; koniec z = 0 i progów bez SDS; zapis hSDS i etykieta centyla; wsad z dokładnym wiekiem i źródłem, masa przez rdzeń). Wersje jak wyżej; `SW_VERSION` 1.0.953.
 
@@ -20073,9 +20073,23 @@ wysokie, a centyl ciśnienia wychodził za niski.
 
 **„Leczenie nadciśnienia” (`hypertension_therapy.js`).** Od 3 do 18 lat pierwszeństwo ma `computePediatricBp`. Własne
 progi (`Re()`) działają, gdy ten nie da wyniku, czyli w praktyce poniżej 3 lat. Dotąd dostawały SDS z siatki
-aplikacji, a przy zespole Downa z siatki Zemel; teraz dostają SDS CDC. Poniżej 2 lat plik CDC nie ma wzrostu stojąc,
-więc moduł mówi wprost, że centyla nie obliczono. Wcześniej podawał tam centyl z innej siatki. hSDS i centyl wzrostu w
-danych pacjenta bez zmian.
+aplikacji, a przy zespole Downa z siatki Zemel; teraz dostają SDS CDC. hSDS i centyl wzrostu w danych pacjenta bez
+zmian.
+
+**Dzieci poniżej 2 lat w „Leczeniu nadciśnienia” — skutek do akceptacji właściciela.** Plik CDC zaczyna się od 24
+miesięcy, więc moduł nie liczy tam progów. Razem z centylem znika **ocena ciśnienia (np. nadciśnienie II stopnia) i
+wszystkie punkty z zaleceniami**, bo zależą od oceny. Moduł pisze, że siatki zaczynają się od 2 lat i że bez centyli
+nie podaje oceny ani zaleceń, oraz odsyła do tabel dla tego wieku lub konsultacji pediatrycznej. Przykład (osoba
+fikcyjna): chłopiec 1 rok 6 mies., 80 cm, 125/80, siatka OLAF.
+
+| | Przed | Po |
+|---|---|---|
+| Centyl skurczowy / rozkurczowy | >99 / 96 | brak |
+| Ocena | nadciśnienie II stopnia | brak |
+| Zalecenia (diagnostyka, postępowanie, leki) | pokazane | brak |
+
+Dotychczasowe progi w tym wieku brały SDS z innej siatki i współczynniki inne niż w tabeli B-1, a normy NHBPEP w karcie
+ciśnienia zaczynają się od 3 lat.
 
 **Źródła.**
 - National High Blood Pressure Education Program, „The Fourth Report on the Diagnosis, Evaluation, and Treatment of High
@@ -20094,8 +20108,9 @@ danych pacjenta bez zmian.
 
 Przykład z raportu: chłopiec 12 lat, SDS wzrostu 1,28, 120 mm Hg daje 83,7. centyl.
 
-**Bez zmian.** Normy ciśnienia OLAF, współczynniki NHBPEP, próg 120/80, progi 90., 95. i 99. centyla, zalecenia, tętno,
-ocena wzrastania i zapis danych. Zapisane wizyty nie przechowują centyla ciśnienia; liczy się on przy otwarciu.
+**Bez zmian.** Normy ciśnienia OLAF, współczynniki NHBPEP, próg 120/80, progi 90., 95. i 99. centyla, tętno, ocena
+wzrastania i zapis danych. Treść zaleceń dla danej oceny też się nie zmienia, ale to, które się pokażą, zależy od nowej
+oceny, a poniżej 2 lat nie pokazują się wcale. Zapisane wizyty nie przechowują centyla ciśnienia; liczy się on przy otwarciu.
 
 **Ograniczenia.** CDC 2000 i NHBPEP opisują populację amerykańską. Modelu nie zbudowano osobno dla zespołu Downa. Własne
 progi `Re()` mają inne współczynniki niż tabela B-1 i ograniczają wiek do 1–17 lat; ta zmiana ich nie rusza.
