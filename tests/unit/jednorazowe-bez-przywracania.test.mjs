@@ -144,7 +144,9 @@ describe('P-JEDNORAZOWE-BEZ-PRZYWRACANIA: teksty', () => {
     expect(tekst('polityka-prywatnosci.html')).toContain('Wyjątek: sesji „Zaloguj jednorazowo” aplikacja po przywróceniu karty nie przyjmuje');
   });
 
-  it('opis opcji na ekranie logowania zostaje: „Po zakończeniu pracy nic nie zostanie.”', () => {
-    expect(fs.readFileSync(path.join(korzen, 'vilda_auth_ui.js'), 'utf8')).toContain('Po zako\\u0144czeniu pracy nic nie zostanie.');
+  it('ekrany logowania mówią, co się nie zapisuje, i nie obiecują, że nic nie zostanie', () => {
+    const ui = fs.readFileSync(path.join(korzen, 'vilda_auth_ui.js'), 'utf8').replace(/\\u([0-9a-f]{4})/gi, (_, k) => String.fromCharCode(parseInt(k, 16)));
+    expect(ui).toContain('Profil i kartoteka nie zostaną na nim zapisane.');
+    for (const obietnica of ['nic nie zostanie', 'Nic nie zostaje', 'Żadnych śladów', 'żadna kopia']) expect(ui).not.toContain(obietnica);
   });
 });

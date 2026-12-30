@@ -6000,3 +6000,42 @@ textarea.vdo-input {
     flex: 1 1 auto;
   }
 }
+
+/* Numer do porownania przy logowaniu kodem QR (komputer i Ustawienia na telefonie). */
+.vilda-qr-numer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4px);
+  margin: var(--space-12px) 0;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center
+}
+
+.vilda-qr-numer[hidden] {
+  display: none
+}
+
+.vilda-qr-numer-cyfry {
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #00464d
+}
+
+.vilda-qr-zgoda {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-8px);
+  margin: var(--space-12px) 0 0;
+  font-size: 14px;
+  font-weight: 600
+}
+
+.vilda-qr-zgoda input[type=checkbox] {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin: 0
+}
