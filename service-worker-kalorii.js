@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.951';
+const SW_VERSION = '1.1.952';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -4073,6 +4073,8 @@ const CORE_SHELL_URLS = [
   '/tutorial.js?v=8',
   '/tutorial.js?v=9',
   '/tutorial.js?v=10',
+  '/tutorial.js?v=11',
+  '/tutorial.css?v=1',
   '/bp_module.js',
   '/bp_module.js?v=4',
   '/circumference_module.js',

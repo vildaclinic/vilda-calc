@@ -125,11 +125,6 @@
       "count": 4
     }
   },
-  "tutorial.js": {
-    "no-irregular-whitespace": {
-      "count": 1
-    }
-  },
   "vilda_advanced_growth.js": {
     "no-useless-assignment": {
       "count": 3

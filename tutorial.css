@@ -1,0 +1,716 @@
+/* Start i DocPro. W ramce pozostają wyłącznie reguły układu formularza. */
+.ww-compare-instruction-suppressed {
+  display: none !important;
+}
+body.has-mobile-bottom-dock #scrollTopBtn {
+  bottom: var(--scroll-top-btn-bottom, 1rem) !important;
+}
+body.mobile-nav-ui-locked.has-mobile-bottom-dock-visible #scrollTopBtn {
+  bottom: var(--mobile-dock-pinned-scroll-top-bottom, var(--scroll-top-btn-bottom, 1rem)) !important;
+}
+
+/* ios26-v2 wymusza na przyciskach kolor, szkło i cień. Wyjątki dotyczą tylko pomocy. */
+body.vilda-header-menu .chrome-chips button[data-ww-help-open] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  height: auto;
+  width: auto;
+  padding: 0 13px;
+  margin: 0;
+  color: #006e71 !important;
+  background: #eaf8f6 !important;
+  border: var(--border-hairline) solid #bddfde !important;
+  border-radius: var(--radius-12) !important;
+  box-shadow: none !important;
+  font:
+    640 14px/1.2 Inter,
+    sans-serif;
+  cursor: pointer;
+}
+body.vilda-header-menu .chrome-chips button[data-ww-help-open]:hover {
+  background: #c9f3ea !important;
+}
+body.vilda-header-menu .chrome-chips [data-ww-help-open] svg {
+  width: 18px;
+  height: 18px;
+  color: inherit;
+}
+body [data-ww-help-open][hidden],
+body li[data-ww-help-row][hidden] {
+  display: none !important;
+}
+body [data-ww-help-open]:focus-visible {
+  outline: var(--border-pro) solid #0064a0;
+  outline-offset: 2px;
+}
+html:has(#ww-guide[open]) {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+@media print {
+  body [data-ww-help-open],
+  #ww-guide[open],
+  #ww-guide::backdrop {
+    display: none !important;
+  }
+}
+
+/* Pierwsze kroki. Lokalny układ dialogu jest niezależny od strony pod nim. */
+
+#ww-guide,
+#ww-guide * {
+  box-sizing: border-box;
+}
+#ww-guide {
+  --ww-ink: #103340;
+  --ww-muted: #42636d;
+  --ww-teal: #007978;
+  --ww-pad: clamp(28px, 3.8vw, 52px);
+  color: var(--ww-ink);
+  font:
+    450 16px/1.5 Inter,
+    Arial,
+    sans-serif;
+}
+#ww-guide h1,
+#ww-guide h2,
+#ww-guide h3,
+#ww-guide p {
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  text-wrap: pretty;
+}
+#ww-guide button {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  width: auto;
+  margin: 0;
+  box-shadow: none !important;
+  text-transform: none;
+  color: inherit !important;
+  font: inherit;
+  border: 0 !important;
+  background: none !important;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8px);
+  min-height: 44px;
+  border-radius: var(--radius-12) !important;
+  padding: 0 var(--space-12px);
+  transition:
+    background 0.15s,
+    color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+#ww-guide button:hover {
+  background: #e5f5f4 !important;
+}
+#ww-guide :focus-visible {
+  outline: var(--border-pro) solid #0064a0;
+  outline-offset: 3px;
+}
+#ww-guide h1:focus {
+  outline: none;
+}
+#ww-guide .ww-ic {
+  color: inherit;
+  height: 20px;
+  width: 20px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+#ww-guide [hidden] {
+  display: none !important;
+}
+#ww-guide b {
+  font-weight: 655;
+  color: #113e49;
+}
+#ww-guide {
+  color: var(--ww-ink);
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  width: min(986px, calc(100% - 68px));
+  max-width: none;
+  max-height: calc(100% - 46px);
+  max-height: calc(100dvh - 46px);
+  margin: auto;
+  border: 0;
+  border-radius: 30px;
+  box-shadow:
+    0 32px 84px -16px #042c3a4d,
+    0 3px 14px #042c3a12;
+  background: white;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#ww-guide::backdrop {
+  background: rgba(15, 48, 58, 0.38);
+  backdrop-filter: var(--blur-auth-overlay);
+  -webkit-backdrop-filter: var(--blur-auth-overlay);
+}
+#ww-guide .ww-wrap {
+  position: relative;
+  display: grid;
+  grid-template-columns: 58% 42%;
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-areas: "hd art" "nav art" "copy art" "foot art";
+  min-height: 552px;
+  overflow: hidden;
+}
+#ww-guide .ww-heading,
+#ww-guide .ww-steps,
+#ww-guide article,
+#ww-guide .ww-actions {
+  margin: 0 var(--ww-pad);
+}
+#ww-guide .ww-heading {
+  grid-area: hd;
+  display: flex;
+  align-items: center;
+  gap: var(--space-10px);
+  padding-top: 37px;
+  color: #006d71;
+  font-size: 12px;
+  font-weight: 690;
+  text-transform: uppercase;
+  letter-spacing: 0.145em;
+}
+#ww-guide .ww-heading img {
+  width: 29px;
+  height: 29px;
+}
+#ww-guide #ww-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  border: var(--border-hairline) solid #cfe6e4 !important;
+  border-radius: var(--radius-circle) !important;
+  background: #ffffffda !important;
+  color: #28545c !important;
+  z-index: var(--z-film-controls);
+  padding: 0;
+}
+#ww-guide #ww-close:hover {
+  background: #fff !important;
+  box-shadow: 0 4px 14px #13495118 !important;
+}
+#ww-guide #ww-close .ww-ic {
+  width: 21px;
+  height: 21px;
+}
+#ww-guide .ww-scene {
+  grid-area: art;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 18% 16%, #edfbf8aa, transparent 58%),
+    linear-gradient(148deg, #e1f6f1, #c8f1ec 55%, #a7e6df);
+  overflow: hidden;
+}
+#ww-guide .ww-scene svg {
+  display: block;
+  position: absolute;
+  width: 95%;
+  height: 95%;
+  left: 2.5%;
+  top: 2.5%;
+  overflow: visible;
+}
+#ww-guide .ww-radar {
+  position: absolute;
+  width: 92%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-circle);
+  background: radial-gradient(circle at 20% 30%, #f0fffccc, #82d7cf66);
+  box-shadow:
+    0 0 0 1px #fff9,
+    inset 0 0 40px #d2f6ee;
+}
+#ww-guide .ww-radar:before,
+#ww-guide .ww-radar:after {
+  content: "";
+  inset: -12%;
+  border: 1.5px solid #ffffffac;
+  position: absolute;
+  border-radius: var(--radius-circle);
+}
+#ww-guide .ww-radar:after {
+  inset: -24%;
+  border-color: #ffffff92;
+}
+#ww-guide .ww-radar i {
+  position: absolute;
+  left: 8%;
+  top: 11%;
+  border-radius: var(--radius-circle);
+  width: 8px;
+  height: 8px;
+  background: #6acac2;
+  box-shadow: 0 0 0 5px #fff6;
+}
+#ww-guide .ww-radar i:nth-child(2) {
+  left: 90%;
+  top: 92%;
+  width: 5px;
+  height: 5px;
+}
+#ww-guide .ww-radar i:nth-child(3) {
+  left: 79%;
+  top: 1%;
+  width: 5px;
+  height: 5px;
+  box-shadow: none;
+  background: white;
+}
+#ww-guide .ww-scene:before,
+#ww-guide .ww-scene:after {
+  content: "";
+  position: absolute;
+  left: 9%;
+  bottom: 21%;
+  width: 26px;
+  height: 26px;
+  background:
+    linear-gradient(#fff, #fff) center/100% 24% no-repeat,
+    linear-gradient(#fff, #fff) center/24% 100% no-repeat;
+  opacity: 0.95;
+}
+#ww-guide .ww-scene:after {
+  left: 87%;
+  top: 22%;
+  width: 16px;
+  height: 16px;
+  opacity: 0.88;
+}
+#ww-guide .ww-steps {
+  grid-area: nav;
+  margin-top: 23px;
+  display: flex;
+  gap: var(--space-12px);
+  align-items: center;
+}
+#ww-guide .ww-steps i {
+  height: 1.5px;
+  flex: auto;
+  background: #d6e6e7;
+}
+#ww-guide .ww-steps .ww-done + i {
+  background: #78c7bd;
+}
+#ww-guide .ww-steps button {
+  border-radius: var(--radius-8) !important;
+  font-size: 14px;
+  letter-spacing: -0.012em;
+  color: #546d76 !important;
+  padding: 0;
+}
+#ww-guide .ww-steps b {
+  font-weight: 540;
+  color: inherit;
+}
+#ww-guide .ww-steps span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+  border-radius: var(--radius-circle);
+  color: #526b75;
+  background: #f2f6f7;
+  border: var(--border-hairline) solid #dce8e9;
+  font-weight: 625;
+}
+#ww-guide .ww-steps .ww-ic {
+  height: 16px;
+  width: 16px;
+  stroke-width: 2.5px;
+}
+#ww-guide .ww-steps .ww-done span {
+  background: #dcf6ef;
+  color: #00746f;
+  border-color: #bfe7df;
+}
+#ww-guide .ww-steps button[aria-current] {
+  color: #007374 !important;
+}
+#ww-guide .ww-steps button[aria-current] b {
+  font-weight: 680;
+}
+#ww-guide .ww-steps button[aria-current] span {
+  background: var(--ww-teal) !important;
+  color: white !important;
+  border-color: transparent;
+  box-shadow: 0 3px 9px #007b7622 !important;
+}
+#ww-guide .ww-steps button:hover {
+  background: none !important;
+  color: #006765 !important;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#ww-guide article {
+  grid-area: copy;
+  margin-top: 25px;
+  font-size: 16.5px;
+  color: var(--ww-muted);
+  line-height: 1.56;
+  letter-spacing: -0.014em;
+}
+#ww-guide h1 {
+  font-size: clamp(32px, 3.25vw, 39px);
+  line-height: 1.13;
+  font-weight: 690;
+  letter-spacing: -0.055em;
+  color: var(--ww-ink);
+  margin: 0 0 var(--space-14px);
+}
+#ww-guide h1 em {
+  font-style: normal;
+  color: var(--ww-teal);
+}
+#ww-guide .ww-tip {
+  margin-top: 25px;
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  background: #eff9f7;
+  padding: var(--space-18px);
+  border: var(--border-hairline) solid #d7edeb;
+  border-radius: 17px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #365b64;
+}
+#ww-guide #ww-symbol {
+  padding-top: 2px;
+  color: #007c7a;
+  display: flex;
+}
+#ww-guide #ww-symbol .ww-ic {
+  width: 22px;
+  height: 22px;
+}
+#ww-guide h2 {
+  font-weight: 660;
+  font-size: 16px;
+  letter-spacing: -0.023em;
+  color: var(--ww-ink);
+  margin: 0 0 var(--space-4px);
+}
+#ww-guide .ww-actions {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 31px;
+  padding: 0 0 38px;
+  gap: var(--space-10px);
+}
+#ww-guide .ww-actions button {
+  padding: 0 var(--space-4px);
+  min-height: 48px;
+  font-weight: 575;
+  color: #43636c !important;
+  font-size: 15px;
+  letter-spacing: -0.012em;
+}
+#ww-guide #ww-next {
+  padding: 0 25px;
+  gap: var(--space-14px);
+  min-width: 139px;
+  background: var(--ww-teal) !important;
+  color: white !important;
+  font-weight: 640;
+  box-shadow: 0 4px 9px #00767521 !important;
+}
+#ww-guide #ww-next:hover {
+  background: #006263 !important;
+}
+@media (max-width: 1024px) {
+  #ww-guide .ww-wrap {
+    grid-template-columns: 61% 39%;
+  }
+  #ww-guide {
+    width: calc(100% - 36px);
+  }
+  #ww-guide .ww-steps {
+    gap: var(--space-8px);
+  }
+}
+@media (max-width: 860px) {
+  #ww-guide {
+    --ww-pad: 30px;
+  }
+  #ww-guide .ww-wrap {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  #ww-guide {
+    width: min(510px, calc(100% - 36px));
+    border-radius: 25px;
+  }
+  #ww-guide .ww-heading {
+    margin: 0;
+    height: 62px;
+    padding: 0 var(--ww-pad);
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    left: 0;
+    right: 0;
+    font-size: 11px;
+    gap: var(--space-8px);
+  }
+  #ww-guide .ww-heading img {
+    height: 24px;
+    width: 24px;
+  }
+  #ww-guide #ww-close {
+    top: 9px;
+    right: 12px;
+    width: 44px;
+    min-height: 44px;
+    background: transparent !important;
+    border-color: transparent;
+  }
+  #ww-guide .ww-scene {
+    height: clamp(156px, 29vh, 235px);
+    height: clamp(156px, 29dvh, 235px);
+    padding-top: 33px;
+  }
+  #ww-guide .ww-scene svg {
+    top: 17%;
+    height: 82%;
+    left: 5%;
+    width: 90%;
+  }
+  #ww-guide .ww-scene:before {
+    left: 13%;
+    bottom: 26%;
+    width: 20px;
+    height: 20px;
+  }
+  #ww-guide .ww-scene:after {
+    left: 83%;
+    top: 34%;
+  }
+  #ww-guide .ww-radar {
+    width: auto;
+    height: 85%;
+    top: 20%;
+  }
+  #ww-guide .ww-radar:before {
+    inset: -23%;
+  }
+  #ww-guide .ww-radar:after {
+    inset: -46%;
+  }
+  #ww-guide .ww-steps {
+    margin-top: var(--space-16px);
+    gap: 9px;
+  }
+  #ww-guide .ww-steps button {
+    font-size: 13.5px;
+    gap: var(--space-6px);
+  }
+  #ww-guide .ww-steps span {
+    width: 25px;
+    height: 25px;
+    font-size: 12px;
+  }
+  #ww-guide article {
+    margin-top: var(--space-16px);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  #ww-guide h1 {
+    font-size: 31px;
+    margin-bottom: var(--space-12px);
+  }
+  #ww-guide .ww-tip {
+    margin-top: 21px;
+    gap: 11px;
+    padding: 15px;
+    font-size: 14px;
+  }
+  #ww-guide h2 {
+    font-size: 15px;
+  }
+  #ww-guide .ww-actions {
+    margin-top: 23px;
+    padding: 0 0 calc(26px + env(safe-area-inset-bottom));
+  }
+  #ww-guide .ww-actions button {
+    font-size: 14px;
+  }
+  #ww-guide #ww-next {
+    min-width: 130px;
+  }
+}
+@media (max-width: 680px) {
+  #ww-guide {
+    --ww-pad: clamp(17px, 5.75vw, 26px);
+  }
+  #ww-guide {
+    border-radius: 25px 25px 0 0;
+    margin: auto auto 0;
+    width: 100%;
+    max-height: calc(100% - 14px);
+    max-height: calc(100dvh - 14px - env(safe-area-inset-top));
+  }
+  #ww-guide .ww-steps {
+    gap: clamp(6px, 1.9vw, 10px);
+  }
+  #ww-guide h1 {
+    font-size: clamp(26px, 7.65vw, 34px);
+  }
+}
+@media (max-width: 380px) {
+  #ww-guide .ww-steps button {
+    font-size: 12px;
+    gap: var(--space-4px);
+  }
+  #ww-guide .ww-steps span {
+    width: 21px;
+    height: 21px;
+    font-size: 11px;
+  }
+  #ww-guide .ww-steps {
+    gap: 5px;
+  }
+  #ww-guide .ww-actions button {
+    font-size: 13px;
+  }
+  #ww-guide #ww-next {
+    min-width: 112px;
+    padding: 0 var(--space-14px);
+  }
+  #ww-guide .ww-tip {
+    padding: var(--space-12px);
+    gap: var(--space-8px);
+  }
+}
+@media (max-width: 860px) and (max-height: 740px) {
+  #ww-guide .ww-scene {
+    height: clamp(125px, 25dvh, 183px);
+  }
+  #ww-guide .ww-scene svg {
+    height: 76%;
+    top: 22%;
+  }
+  #ww-guide .ww-steps {
+    margin-top: var(--space-8px);
+  }
+  #ww-guide article {
+    margin-top: 7px;
+    font-size: 15px;
+  }
+  #ww-guide h1 {
+    font-size: clamp(25px, 7vw, 30px);
+    margin-bottom: var(--space-8px);
+  }
+  #ww-guide .ww-tip {
+    margin-top: 13px;
+    padding: var(--space-12px);
+    font-size: 13.5px;
+  }
+  #ww-guide .ww-actions {
+    margin-top: var(--space-14px);
+    padding-bottom: calc(15px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 550px) {
+  #ww-guide .ww-scene {
+    display: none;
+  }
+  #ww-guide .ww-heading {
+    position: static;
+    height: 56px;
+    padding-top: 0;
+  }
+  #ww-guide .ww-wrap {
+    display: block;
+    min-height: 0;
+  }
+  #ww-guide {
+    width: min(650px, 100%);
+    max-height: 100dvh;
+  }
+  #ww-guide .ww-steps {
+    margin-top: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ww-guide * {
+    transition: none !important;
+  }
+}
+
+/* Wyraźne krawędzie i czytelne wyróżnienie bieżącego kroku. */
+body:is(.high-contrast-level-1, .high-contrast-level-2, .high-contrast-level-3) #ww-guide {
+  --ww-ink: #051f2a;
+  --ww-muted: #153540;
+  --ww-teal: #005e5c;
+}
+body:is(.high-contrast-level-1, .high-contrast-level-2, .high-contrast-level-3) #ww-guide .ww-tip,
+body:is(.high-contrast-level-1, .high-contrast-level-2, .high-contrast-level-3) #ww-guide .ww-steps span {
+  border-color: #206667;
+}
+@media (forced-colors: active) {
+  #ww-guide,
+  #ww-guide button {
+    border: var(--border-hairline) solid ButtonText !important;
+  }
+  #ww-guide .ww-steps [aria-current] {
+    outline: var(--border-emphasis) solid Highlight;
+  }
+  #ww-guide .ww-scene {
+    visibility: hidden;
+  }
+}
+
+/* Menu z wybranym pacjentem. */
+body.vilda-header-menu [data-ww-help-row] button[data-ww-help-open] {
+  display:flex;
+  align-items:center;
+  gap:var(--space-12px);
+  width:100%;
+  min-height:44px;
+  margin:0;
+  padding:var(--space-10px) var(--space-12px);
+  text-align:left;
+  justify-content:flex-start;
+  font:500 14px/1.35 Inter, sans-serif;
+  background:transparent!important;
+  color:var(--text-ink, #163d46)!important;
+  border:none!important;
+  box-shadow:none!important;
+  cursor:pointer;
+}
+body.vilda-header-menu [data-ww-help-row] button[data-ww-help-open]:hover {
+  background:#e4f5f4!important;
+}
+body.vilda-header-menu [data-ww-help-row] button[data-ww-help-open] svg {
+  color:#007e81;
+  width:20px;
+  height:20px;
+}
