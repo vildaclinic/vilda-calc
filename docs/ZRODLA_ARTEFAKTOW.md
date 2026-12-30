@@ -7610,6 +7610,35 @@ pliku ładowanego przez strony. Czytelne źródła:
 **Granice.** Sejf, manifest natywny, eksport, import, monitor DocPro i `vilda_otylosc_wpisy.js` bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
 `node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
 
+## Zdarzenia przebiegu leczenia otyłości w Karcie (P-OTYLOSC-ZDARZENIA, etap 5, PR 5a, 2026-12-30)
+
+Włączenie, Zakończenie i zmiana leku. Ustalenia: `docs/OTYLOSC_ETAP5_USTALENIA.md`. PR 5a daje samo API, bez okien i przycisków. Nie ma nowego pliku
+ładowanego przez strony. Czytelne źródła:
+
+- `vilda_cykle_leczenia.js`, przełącznik: `ZDARZENIA_W_KARCIE` (jedna linia, `false`; włącza go PR 5d). Przy `false` `zdarzenie` zwraca `wylaczone`, zanim cokolwiek
+  odczyta, a dostęp, jeden wpis z pomiarem wizyty, ostrzeżenie przed Koszem i wiek w „+ Kontynuacja” działają jak po etapie 4;
+- `vilda_cykle_leczenia.js`, dziennik: `planZdarzenia` (jeden plan; Zakończenie przed Włączeniem, które ma chwilę o 1 ms późniejszą, więc kolejność nie zależy od losowej końcówki numeru),
+  `sprawdzZdarzenie` (oba wpisy przez reguły przed zapisem, z numerami jak przy zapisie), `wpisyNaLiscie`
+  (czy zapisana wizyta zna wpisy), `wpisyZPomiaremWizyty`, `kontynuacjaPozaWizyta`, `maWiek` i `wiekDoWpisu`. `planNowego` odmawia nowego wpisu bez
+  wieku także przy wyłączonym przełączniku. Monitor DocPro odmawia go wcześniej tym samym warunkiem (lata i miesiące razem powyżej zera), więc nic się
+  w nim nie zmienia. Wartości ujemnych nie przyjmują dodatkowo `maWiek` i `planZdarzenia`, czyli tylko nowa droga z Karty. Okno „+ Kontynuacja” ma do PR 5d wyjątek (`bezWieku`);
+- `vilda_cykle_leczenia.js`, Karta: `VildaDziennikOtylosciUI.zdarzenie(ctx, opcje)` z `zapisz()` przy otwartym oknie (dziennik) i `zakoncz()` po jego zamknięciu (wizyta).
+  `VildaHomeEncounter.save` przy otwartym oknie nie zapisuje, dlatego kroki są dwa. Wyniki i kody są w komentarzu funkcji. `wizytaZapisana: true` obok `nic`
+  znaczy, że nowa wizyta już się zapisała, a wpis nie: okno z PR 5c ma wtedy napisać „Wpisu nie zapisano”;
+- `vilda_otylosc_karta_ui.js`: `wolnoZdarzenie` (dostęp ze świeżego odczytu), `dostepZdarzen` (to samo dla przycisków) i `wpisZInnymPomiarem` (tekst
+  i przycisk ostrzeżenia dotyczą tego samego wpisu).
+
+**Wynik zapisu** pochodzi z ponownego odczytu: po błędzie z dziennika, a po zapisie wizyty z listy w najpóźniej zapisanej wizycie. Nie decyduje o nim
+treść błędu ani wartość z `save`. Ponowienie idzie tym samym planem i tymi samymi numerami wpisów, więc niczego nie powtarza.
+
+**Testy.** `otylosc-zdarzenia-dostep`, `otylosc-zdarzenia-plan` i `otylosc-zdarzenia-zapis` (prawdziwy sejf i moduły) oraz
+`tests/e2e/otylosc-zdarzenia-zapis.spec.mjs` (prawdziwa strona, w zestawie otyłości). Przełącznik włącza w nich
+`tests/support/przelacznik-zdarzen-otylosci.mjs`, podmieniając jedną linię prawdziwego pliku.
+
+**Granice.** Sejf, manifest natywny, `vilda_home_encounter.js`, monitor DocPro, `vilda_auth_ui.js`, reguły cykli, wzory i progi bez zmian. Wersje ustawia
+`npm run podbij-wersje`; po nim `node tools/build-visit-ui-precache.mjs --write` i, gdy zmienił się `vilda_auth_ui.js`,
+`node tools/clinical-audit-auth-delta.mjs --write`.
+
 ## Widok „Wpisy” leczenia otyłości (P-OTYLOSC-WPISY-WIDOK, etap 7, część pierwsza, 2026-12-29)
 
 Liczby i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-WPISY-WIDOK; ustalenia: `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Etap 7”. Czytelne źródła:

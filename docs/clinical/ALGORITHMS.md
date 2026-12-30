@@ -53426,6 +53426,10 @@ pacjenta, liczy się jako wpis od pacjenta: nie zapisuje wizyty i jej nie zmieni
 **„0x50” w masie i wzroście** nie jest już liczbą: okno odmawia przy polu (dotąd zapisywało 80 kg). Tak samo „0b…” i „0o…”. „80,5” i „,5” działają
 jak dotąd.
 
+**Wpis bez wieku** (etap 5, PR 5a, 2026-12-30). Dziennik odmawia nowego wpisu bez wieku w dniu pomiaru, tym samym warunkiem co monitor DocPro. Dawne
+wpisy bez wieku i ich poprawki działają jak dotąd. Okno „+ Kontynuacja” zachowuje się na razie bez zmian: pewnego wieku będzie wymagać od PR 5d. Wzory,
+progi i reguły cykli się nie zmieniają.
+
 **Testy.** Jednostkowe na prawdziwym sejfie i dzienniku: `otylosc-podpowiedz-leku`, `otylosc-wizyta-reguly`, `otylosc-karta-teksty`,
 `otylosc-karta-zapis`. W przeglądarce: `otylosc-kontynuacja-wizyta.spec.mjs`, `otylosc-kontynuacja-wizyta-mobile.spec.mjs` i
 `otylosc-kontynuacja-wizyta-offline.spec.mjs`. Testy nie są dowodem poprawności medycznej.
