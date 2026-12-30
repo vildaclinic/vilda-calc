@@ -490,7 +490,7 @@ describe('P-KARTA-LECZENIE — blok, który się nie narysował, nie zostawia wa
   // Ob_b wypełnia obiekt wyjściowy paska przed wykresem (Al). Gdy wykres rzuci wyjątek, panel otyłości nie powstaje
   // (Ob_dz łapie błąd), więc pasek nie może pokazać czasu, redukcji ani oceny z tego panelu.
   it('O1: wykres panelu otyłości rzuca wyjątek → bez panelu; pasek tylko z dawką z podsumowania, bez pigułki', () => {
-    const KOD_BLAD = KOD.replace('function Al(t,a,n,r){', 'function Al(t,a,n,r){throw new Error("wykres: błąd testowy");');
+    const KOD_BLAD = KOD.replace('function Al(t,a,n,r,Ob_pop){', 'function Al(t,a,n,r,Ob_pop){throw new Error("wykres: błąd testowy");');
     expect(KOD_BLAD).not.toBe(KOD);
     const zgloszone = [];
     const K = new Function('i', 'jt', 'Ot', 'oe', `${KOD_BLAD}\nreturn { Kl_leczenie };`)(
