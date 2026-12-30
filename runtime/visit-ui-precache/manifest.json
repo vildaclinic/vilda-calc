@@ -1173,11 +1173,6 @@
       "path": "runtime/visit-ui-precache/precache-5c56fa6688e1.json",
       "sha256": "5c56fa6688e178fcd012284f6cce21db0102dc6106d80d3acc259392ff937c42",
       "byteLength": 4050335
-    },
-    {
-      "path": "runtime/visit-ui-precache/precache-6c126b435b9a.json",
-      "sha256": "6c126b435b9a2454cfdaef7fed05178218927cbf23d0798d172d0e0539fbe28f",
-      "byteLength": 4050348
     }
   ]
 }
