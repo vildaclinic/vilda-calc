@@ -512,8 +512,8 @@ const BsaveOperationReceipts=new WeakMap();
 const BsavePendingOperations=new Set();
 let saveScopeGeneration=0,saveClearDepth=0,saveRestoreDepth=0,saveOperationSequence=0,latestCommittedSaveSequence=0;
 let committedSaveWitness=null,automaticMainSessionPalProof=null,nativeSaveCarryWitness=null,restoredVisitReference=null;
-let anonymousClcrRestore=null,correctedHistory=null;
-function invalidateSaveScope(){discardLockedDocProRead();anonymousClcrRestore=null;correctedHistory=null;restoredVisitReference=null;nativeSaveCarryWitness=null;saveScopeGeneration+=1;ownSaveBlankAgeWitness=null;committedSaveWitness=null;automaticMainSessionPalProof=null}
+let anonymousClcrRestore=null,correctedHistory=null,borrowedIntakeVisit=null;
+function invalidateSaveScope(){discardLockedDocProRead();anonymousClcrRestore=null;correctedHistory=null;borrowedIntakeVisit=null;restoredVisitReference=null;nativeSaveCarryWitness=null;saveScopeGeneration+=1;ownSaveBlankAgeWitness=null;committedSaveWitness=null;automaticMainSessionPalProof=null}
 // A native explicit Save may supersede a not-yet-started startup snapshot,
 // provided its existing collector/carry checks confirm the complete payload.
 // Public observers must wait for that startup producer before calling it ready.
@@ -2043,7 +2043,11 @@ function docProIntakeForVisit(visit,user,flush,carried,ghPoints,pending){
   // An edited visit with a changed GH point list borrows the calculator's
   // history: DocPro's restored copy still has the old point mirrors.
   const ghChanged=ghPointMeasurementsChanged(ghPoints,baseline?JSON.parse(ref.applied):source);
-  if(!newMeasurement&&!ghChanged&&JSON.stringify(current)===JSON.stringify(intakeMeasurements(chartSource.user))&&
+  // P-DOCPRO-COFNIETY-WPIS: an entry corrected and then undone looks unchanged here, but the
+  // main session already has the calculator's result for the interim value. Once this pane
+  // took a result for the visit, only the calculator can supply the final one.
+  const borrowed=sameIdentifiedVisit(borrowedIntakeVisit,visit);
+  if(!newMeasurement&&!ghChanged&&!borrowed&&JSON.stringify(current)===JSON.stringify(intakeMeasurements(chartSource.user))&&
       JSON.stringify(current)===JSON.stringify(intakeMeasurements(previous.user))&&
       JSON.stringify(current)===JSON.stringify(intakeMeasurements(source.user))){
     if(!Array.isArray(archive)||!archive.some(row=>row&&(row.uid||row.dateISO||row.ghId||row.visitId||row.snapshotId)))return;
@@ -2115,6 +2119,7 @@ function docProIntakeForVisit(visit,user,flush,carried,ghPoints,pending){
   if(kept===null&&applied.intake?.history?.length)return null;
   const retained=archivedIntakeObservations(kept,archive,applied.intake?.history);
   if(kept&&retained===null)return null;
+  borrowedIntakeVisit={patientId:pid,visitId:visit.visitId};
   return {history:retained?.length?retained:history??null,estKcalPerDay:estimate??null,pal:pal||null};
 }
 function applyDocProVisitIntake(payload){
@@ -2126,6 +2131,15 @@ function applyDocProVisitIntake(payload){
     carryCorrectedHistoryDates(payload);
   }
   return intake!==null;
+}
+// P-DOCPRO-COFNIETY-WPIS: a reload can come before Start receives the undone entry. The draft must
+// not combine the original measurement with the interim result. Never used for a visit being saved.
+function carryUndoneDocProIntake(payload){
+  if(correctedHistory||!sameIdentifiedVisit(borrowedIntakeVisit,payload.visit)||!getRestoredVisitReference(payload.visit.patientId))return;
+  const applied=JSON.parse(restoredVisitReference.applied),{user,intake}=applied;
+  // The opened history can still have the row of a treatment point deleted since then.
+  if(intake&&!ghPointMeasurementsChanged(payload.ghTherapyPoints,applied)&&JSON.stringify(intakeMeasurements(user))===JSON.stringify(intakeMeasurements(payload.user)))
+    payload.intake=Object.assign({},payload.intake,intake);
 }
 const growthPairProblem="Dane tego samego pomiaru różnią się. W Gabinecie sprawdź „Pomiary i obliczenia” oraz „Szacowane spożycie energii”, popraw dane i zapisz ponownie.";
 // A detached document may be saved by another pane. Only the native editor
@@ -3376,7 +3390,7 @@ function mergeMainSessionOwnedFields(target,source,previous,previousWriter,scope
   field("foods.snacks",foods);field("foods.meals",foods);field("foods.custom",foods);
   if(r.VildaPubertyAssessmentState)r.VildaPubertyAssessmentState.mergeSession(target,incoming,Et);
   else Et(target,incoming);
-  if(sameIdentifiedVisit(target.visit,source.visit))applyDocProVisitIntake(target);
+  if(sameIdentifiedVisit(target.visit,source.visit)&&!applyDocProVisitIntake(target))carryUndoneDocProIntake(target);
   carryCorrectedHistoryDates(target);
 }
 // P-CHIP-KLIRENS: the dedicated draft is the current renal form, including
