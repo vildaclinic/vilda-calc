@@ -64292,7 +64292,8 @@ wizyty, lekarz może obejrzeć listę tych pomiarów i wybrać, które wracają.
   w formularzu” w oknie zapisu i po usunięciu wersją aplikacji sprzed 29.12.2026, która śladu nie zostawiała. Tak samo
   może wrócić pomiar z wizyty w dawnym kształcie (identyfikator `m-para-…`), najpierw poprawiony, a potem usunięty.
   Gdy w jednym miesiącu były dwa pomiary o tych samych liczbach, a lekarz dodał jeden i pominął drugi, po ponownej
-  utracie tabeli dodany nie wraca na listę: pominięty ma ten sam miesiąc, wzrost i masę. Oba są we wcześniejszej wizycie.
+  utracie tabeli dodany nie wraca na listę: pominięty ma ten sam miesiąc, wzrost i masę. Nie dotyczy to dwóch
+  pomiarów z różnymi identyfikatorami i dniami. Oba są we wcześniejszej wizycie.
 - W zapisie wizyty zostaje: kto i kiedy zdecydował, z której wizyty, co dodano i co zostawiono.
 - Gdy nie ma wcześniejszej wizyty, program nie ma skąd odzyskać pomiarów. Źródłem nie jest wizyta z kosza, historia
   Free ani kopia w „Szacowanym spożyciu energii”.
@@ -64347,6 +64348,7 @@ pomiary: 7 lat, 123,6 cm, 23,9 kg; 9 lat, 135 cm, 29,9 kg; 10 lat, 141 cm, 33 kg
 | wybrane 9 i 10 lat, tabelę traci dopiero następna wizyta | 9 i 10 lat oraz pomiar wizyty z decyzją (18 lat 6 mies.) |
 | 10 lat bez identyfikatora: nowsza wizyta 142 cm, starsza 141 cm | obie na liście, 141 cm niezaznaczone, zapis jednej |
 | 10 lat usunięte w Karcie, potem utrata reszty w tej samej wizycie | 10 lat na liście, niezaznaczone |
+| wcześniejsza wizyta: 7 lat oraz 10 lat, 141 cm, 33 kg z 01.06.2018; w najnowszej po utracie tylko 10 lat, 141 cm, 33 kg z 20.06.2018, inny identyfikator | na liście 7 lat, 10 lat z 01.06.2018 i 17 lat 11 mies. (dotąd brak listy) |
 | to samo, a w „Spożyciu” została zgodna kopia z tym samym identyfikatorem | 10 lat na liście, niezaznaczone |
 | w „Spożyciu” kopia z 10 lat ma 142 cm i ten sam identyfikator | 10 lat pokazane z obiema wartościami, nie do wyboru |
 | w „Spożyciu” jedyna kopia z 10 lat ma 142 cm i nie ma identyfikatora | 10 lat do wyboru, niezaznaczone, z podaną drugą wartością |
@@ -64370,6 +64372,10 @@ wieku.
 
 **Dwa pomiary z jednego miesiąca wieku.** Kopia w „Spożyciu”, która odpowiada zapisanemu pomiarowi z innego dnia, nie jest
 uznawana za poprawioną wartość.
+Pomiary o tych samych liczbach, ale z różnymi identyfikatorami i różnymi dniami, to dwa pomiary (poprawka 2026-12-30).
+Jeden z nich w nowszej wizycie nie dowodzi, że tabela wcześniejszej przetrwała, i nie zastępuje drugiego na liście.
+Decyzja o jednym nie ukrywa drugiego. Przedtem lista się wtedy nie pojawiała, więc nie było na niej żadnego utraconego
+pomiaru. Gdy brakuje dnia albo identyfikatora, takie same liczby w tym samym miesiącu to nadal ten sam pomiar.
 
 **Tabela tylko z pomiarem poprzedniej wizyty.** Formularz nowej wizyty miał wtedy wcześniejsze pomiary, a lekarz usunął je
 przyciskiem „×”. Lista może je pokazać, ale niezaznaczone, także gdy pomiar poprzedniej wizyty nie ma identyfikatora
