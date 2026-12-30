@@ -64354,7 +64354,8 @@ Testy: `tests/unit/odzyskanie-pomiarow-sejf.test.mjs` (wyszukiwanie, zapis, wizy
 kostnym i punktami leczenia GH), `tests/unit/odzyskanie-pomiarow-karta.test.mjs` (kiedy Karta czyta listę)
 i `tests/e2e/gabinet-pomiary-z-wczesniejszej-wizyty.spec.mjs` (okno na komputerze i telefonie, obie decyzje, odłożenie,
 poprawka i usunięcie odzyskanego pomiaru, odmowa zapisu i blokada sejfu). Status: właściciel przyjął okno,
-brzmienia i zasady 2026-12-23 („Przyjmuję A i B”).
+brzmienia i zasady 2026-12-23 („Przyjmuję A i B”)
+a powrót dodanych pomiarów na listę, gdy brakuje ich w następnej wizycie, 2026-12-29.
 
 ### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
 
