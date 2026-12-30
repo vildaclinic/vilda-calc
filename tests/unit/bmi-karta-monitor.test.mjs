@@ -125,7 +125,7 @@ describe('Kafelki, dymek siatki i oś czasu Karty — strażnicy źródła i kol
     expect(podpowiedz({ weight: null, height: null, bmi: 28.1 })).toMatch(NISKA);
   });
   it('dymek siatki i tryb porównania: BMI z silnika przed własnym wzorem LMS; toneCent BMI z kategorii', () => {
-    expect(karta).toContain('i.VildaBmi.policz({bmi:val,plec:sc.sex,wiekMies:age,zrodlo:i.bmiSource,populacja:sc.populacja})');
+    expect(karta).toContain('i.VildaBmi.policz({bmi:val,plec:sc.sex,wiekMies:age,zrodlo:sc.zrodlo,populacja:sc.populacja})');
     expect(karta).toContain('var _b=i.VildaBmi.policz({bmi:_v,plec:_g,wiekMies:_a,zrodlo:_s||"OLAF",populacja:Kp})');
     expect(karta).toContain('Tb.kategoriaDziecko(c,null,null).kolor');
     expect(karta, 'oś czasu sejfu z jednostką').toContain('T.fmtBmi(Number(v))+" kg/m\\xB2"');
