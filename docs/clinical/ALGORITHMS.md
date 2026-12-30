@@ -16324,7 +16324,7 @@ densytometrii zielone „+2,4”, jakby Z-score wzrósł z −2,4 do 0. Gdy bada
 w pierwszym punkcie, kolumna zmiany pokazywała „—” we wszystkich wierszach. Z-score wpisany
 jako „−2,4” (tak jak w podpowiedzi pola) znikał bez komunikatu.
 
-**Zasada (szkic, czeka na akceptację właściciela).**
+**Zasada (zaakceptowana przez właściciela 30.12.2026: „Akceptuję zasady”).**
 
 - puste pole to „—”, nigdy zero ani „null”; wpisane 0 jest wynikiem;
 - wizyta bez parametrów kostnych nie trafia do tabeli trendu;
