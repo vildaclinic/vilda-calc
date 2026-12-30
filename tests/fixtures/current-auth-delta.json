@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "bf5eaf0c0e5c12f282b3fa62657226bc11a6fd2be283a5cafeab745b59d9ba5a",
+  "integratedSHA256": "6bc79dc47568f0482eeb659f248e4406ba07179bbf69fc3f763cdae70ea29e84",
   "changes": [
     {
       "offset": 2607,
@@ -443,9 +443,9 @@
       "after": ""
     },
     {
-      "offset": 498452,
-      "before": "onZmiana: odswiez, onRysuj: function () { rysuj(biezacy); },\n          uklad: ko ? \"karta\" : void 0, wyjscie: ko ? wy.sekcja : void 0",
-      "after": "prezentacja: gabinet ? \"gabinet\" : \"okno\", captureVisitBinding: karta && karta.captureVisitBinding,\n          // Nowy wpis widać od razu: karta przechodzi na „Wpisy”.\n          onZmiana: function (o) { if (o && o.nowy) (gabinet ? Ko_widokiGabinetu : Ko_widoki)[t] = \"wpisy\"; odswiez(true); }, onRysuj: function () { rysuj(biezacy); },\n          uklad: ko ? \"karta\" : void 0, wyjscie: ko ? wy.sekcja : void 0, ocenaPoWpisie: function (x) { return Ob_dzPoWpisie(stan, x); }"
+      "offset": 498270,
+      "before": "atientId: t, stan: stan, urodzenieISO: (m && m.dobISO) || \"\", nazwa: (s && s.name) || \"\", migawka: migawka, homeContext: homeContext, captureNavigation: captureNavigation,\n          onZmiana: odswiez, onRysuj: function () { rysuj(biezacy); },\n          uklad: ko ? \"karta\" : void 0, wyjscie: ko ? wy.sekcja : void 0",
+      "after": "lec: S, siatka: h, patientId: t, stan: stan, urodzenieISO: (m && m.dobISO) || \"\", nazwa: (s && s.name) || \"\", migawka: migawka, homeContext: homeContext, captureNavigation: captureNavigation,\n          prezentacja: gabinet ? \"gabinet\" : \"okno\", captureVisitBinding: karta && karta.captureVisitBinding,\n          // Nowy wpis widać od razu: karta przechodzi na „Wpisy”.\n          onZmiana: function (o) { if (o && o.nowy) (gabinet ? Ko_widokiGabinetu : Ko_widoki)[t] = \"wpisy\"; odswiez(true); }, onRysuj: function () { rysuj(biezacy); },\n          uklad: ko ? \"karta\" : void 0, wyjscie: ko ? wy.sekcja : void 0, ocenaPoWpisie: function (x) { return Ob_dzPoWpisie(stan, x); }"
     },
     {
       "offset": 498658,
@@ -623,9 +623,14 @@
       "after": "  if (pods.glowa && sek.pasek) karta.insertBefore(sek.pasek, pods.glowa.nextSibling);\n  if (pods.glowa && sek.linia) karta.insertBefore(sek.linia, pods.glowa.nextSibling);\n"
     },
     {
-      "offset": 620503,
-      "before": "Ko_widoki",
-      "after": "wybrane"
+      "offset": 618798,
+      "before": "",
+      "after": "  // „Poprzednie cykle” z podsumowania: we „Wpisach” te same dane są w nagłówkach cykli.\n  var poprzednie = karta.querySelector(\".vilda-ob-hist\");\n"
+    },
+    {
+      "offset": 620494,
+      "before": "amietaj) Ko_widoki",
+      "after": "oprzednie) poprzednie.hidden = w === \"wpisy\";\n    if (pamietaj) wybrane"
     },
     {
       "offset": 621445,

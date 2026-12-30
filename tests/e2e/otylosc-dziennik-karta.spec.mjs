@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 // P-OTYLOSC-DZIENNIK (etapy 3 i 4 projektu „Leczenie otyłości — wpisy poza wizytą”; decyzje właściciela 2026-11-17/18,
 // „Etap 3 + 4 razem” 2026-11-18). Karta pacjenta na PRAWDZIWEJ stronie: sekcja „Wpisy leczenia” z dziennika,
@@ -91,7 +92,11 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     await expect(wiersze(page)).toHaveCount(2);
     await expect(wiersze(page).first()).toContainText('13.10.2026');
     await expect(wiersze(page).first()).toContainText('75,2 kg');
-    await expect(wiersze(page).first().locator('.vdo-src-gabinet')).toHaveCount(2);
+    // Dwa znaki „gabinet” (przy masie i wzroście) zastąpił jeden wiersz „Pomiar”, a w zwiniętym wierszu stoi tylko „pacjent”.
+    const szczegoly = await rozwin(wiersze(page).first());
+    await expect(szczegoly.locator('.vdo-para', { hasText: 'Pomiar' }).locator('dd')).toHaveText('gabinet');
+    await expect(szczegoly.locator('.vdo-para', { hasText: 'Wzrost' }).locator('dd')).toHaveText('162,9\u00a0cm · BMI\u00a028,3');
+    await expect(wiersze(page).first().locator('.vdo-src')).toHaveCount(0);
     await expect(page.locator('.vdo')).toContainText('Wpisy z dawnych wizyt przeniesione ze źródłem „gabinet”.');
     const wersjePrzed = await wersjeWizyty(page, pid);
 
@@ -106,7 +111,8 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     await expect(wiersze(page).first()).toContainText('10.11.2026');
     await expect(wiersze(page).first()).toContainText('74,6 kg');
     await expect(wiersze(page).first().locator('.vdo-src-pacjent')).toHaveCount(1);
-    await expect(wiersze(page).first()).toContainText('wzrost —');
+    await expect((await rozwin(wiersze(page).first())).locator('.vdo-para', { hasText: 'Wzrost' }).locator('dd')).toHaveText('nie podano');
+    await expect(wiersze(page).first().locator('.vdo-para', { hasText: 'Pomiar' }).locator('dd')).toHaveText('pacjent');
     // Zapis wpisu: przeniesione dawne punkty + nowy wpis; wizyta bez nowej wersji.
     expect(await wersjeWizyty(page, pid)).toBe(wersjePrzed);
     expect((await notatkiDziennika(page, pid)).map((n) => n.title).sort()).toEqual([
@@ -169,7 +175,7 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     let okno = await kontynuacja(page, { data: '2026-11-10', masa: '74,6' });
     await okno.getByRole('button', { name: 'Zapisz wpis' }).click();
     await expect(wiersze(page)).toHaveCount(3);
-    await wiersze(page).first().getByRole('button', { name: /Popraw wpis z 10.11.2026/ }).click();
+    await (await rozwin(wiersze(page).first())).getByRole('button', { name: /Popraw wpis z 10.11.2026/ }).click();
     okno = page.getByRole('dialog', { name: /Popraw wpis/ });
     await okno.locator('#vdoW').fill('74,1');
     await okno.getByRole('button', { name: 'Zapisz poprawkę' }).click();
@@ -178,7 +184,7 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     await expect(wiersze(page)).toHaveCount(3);
 
     page.once('dialog', (d) => d.accept());
-    await wiersze(page).first().getByRole('button', { name: /Usuń wpis z 10.11.2026/ }).click();
+    await (await rozwin(wiersze(page).first())).getByRole('button', { name: /Usuń wpis z 10.11.2026/ }).click();
     await expect(wiersze(page)).toHaveCount(2);
     await expect(page.locator('.vdo .vdo-msg-info')).toContainText('Wpis z 10.11.2026 usunięty z dziennika.');
     await page.locator('.vdo .vdo-msg-info').getByRole('button', { name: 'Cofnij' }).click();
@@ -210,7 +216,8 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     const konfl = page.locator('.vdo-item-conflict');
     await expect(konfl).toHaveCount(1);
     const okno = page.getByRole('dialog', { name: 'Ten wpis ma dwie różne wersje', exact: true });
-    await konfl.getByRole('button', { name: 'Wybierz wersję' }).click();
+    await expect(konfl.locator('.vdo-spor')).toHaveText('dwie wersje');
+    await (await rozwin(konfl)).getByRole('button', { name: 'Wybierz wersję' }).click();
     await expect(okno).toContainText('Testowa Zuzanna · wpis z 10.11.2026');
     await okno.getByRole('button', { name: 'Zamknij' }).click();
     await expect(okno).toBeHidden();
@@ -274,6 +281,11 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     const dopisek = wiersze(page).first().locator('.vdo-dop');
     await expect(dopisek).toHaveText('Na tym urządzeniu brakuje innej wersji tego wpisu (79 kg w zapisie wizyty). Zwykle dociera z synchronizacją. '
       + 'Jeżeli się nie pojawi, sprawdź wpis i zapisz go, nawet bez zmian. Wtedy ocena policzy się sama.');
+    await expect(dopisek).toBeHidden(); // w zwiniętym wierszu widać krótki znak, zdanie po dotknięciu
+    await expect(wiersze(page).first().locator('.vdo-tag')).toHaveText('brakuje innej wersji');
+    await expect(wiersze(page).first().locator('.vdo-tag')).toBeVisible();
+    await rozwin(wiersze(page).first());
+    await expect(dopisek).toBeVisible();
     await expect(page.locator('.vdo-wersje'), 'wybierać nie ma czego').toHaveCount(0);
     const ocena = page.locator('.vilda-oba-verdict .vilda-oba-vt');
     await widok(page, 'Analiza').click();
@@ -281,7 +293,7 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     await expect(page.locator('.vilda-oba-verdict .vilda-oba-vd')).toContainText('jest inna wersja tego wpisu (79 kg)');
 
     await widok(page, /^Wpisy/).click();
-    await wiersze(page).first().getByRole('button', { name: /Popraw wpis z 10.11.2026/ }).click();
+    await (await rozwin(wiersze(page).first())).getByRole('button', { name: /Popraw wpis z 10.11.2026/ }).click();
     const okno = page.getByRole('dialog', { name: /Popraw wpis/ });
     await okno.getByRole('button', { name: 'Zapisz poprawkę' }).click();
     await expect(okno).toBeHidden();
@@ -315,6 +327,7 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     await expect(wiersze(page).locator('.vdo-date')).toHaveText(['10.11.2026', '04.11.2026', '03.11.2026', '13.10.2026', '14.04.2026']);
     const dopisek = wiersze(page).locator('.vdo-dop');
     await expect(dopisek).toHaveText(['Możliwa powtórka wpisu z 03.11.2026. Jeżeli to ten sam pomiar, usuń jeden z nich.']);
+    await expect(wiersze(page).locator('.vdo-tag:visible')).toHaveText(['możliwa powtórka']);
 
     await page.getByRole('button', { name: 'Połączone powtórki (1) ▾' }).click();
     const polaczone = page.locator('.vdo-list-copies > .vdo-item');
@@ -326,7 +339,7 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
 
     page.once('dialog', (d) => d.accept());
     // Przeniesiony punkt ma źródło „gabinet”, więc poza wizytą usuwa się wpis od pacjenta (P-OTYLOSC-DO-KARTY, etap 4, PR C).
-    await wiersze(page).nth(2).getByRole('button', { name: /Usuń wpis z 03.11.2026/ }).click();
+    await (await rozwin(wiersze(page).nth(2))).getByRole('button', { name: /Usuń wpis z 03.11.2026/ }).click();
     await expect(wiersze(page)).toHaveCount(4);
     await expect(dopisek).toHaveCount(0);
     await expect(polaczone, 'usunięcie jednego wpisu nie rusza połączonej powtórki').toHaveCount(1);
@@ -360,7 +373,7 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     await karta(page, pid);
     for (const dzien of ['10.11.2026', '11.08.2026']) {
       page.once('dialog', (d) => d.accept());
-      await wiersze(page).getByRole('button', { name: `Usuń wpis z ${dzien}` }).click();
+      await (await rozwin(wiersze(page).filter({ hasText: dzien }))).getByRole('button', { name: `Usuń wpis z ${dzien}` }).click();
       await expect(page.locator('.vdo .vdo-msg-info')).toContainText(`Wpis z ${dzien} usunięty z dziennika.`);
     }
     await dopisz(page, pid, [{ type: 'end', dateISO: '2026-11-03', ageYears: 13, ageMonths: 6, weight: 74.9, height: 163 }]);
@@ -388,7 +401,7 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     await dopisz(page, pid, [{ type: 'continue', dateISO: '2026-10-13', ageYears: 13, ageMonths: 6, weight: 75.2, height: 162.9, weightSource: 'pacjent', heightSource: 'pacjent' }]);
     const notatki = await notatkiDziennika(page, pid);
     await karta(page, pid);
-    await wiersze(page).getByRole('button', { name: 'Popraw wpis z 13.10.2026' }).click();
+    await (await rozwin(wiersze(page).filter({ hasText: '13.10.2026' }))).getByRole('button', { name: 'Popraw wpis z 13.10.2026' }).click();
     const okno = page.getByRole('dialog', { name: /Popraw wpis/ }), pytanie = okno.locator('.vdo-msg-warn');
     await okno.locator('#vdoDate').fill('2026-02-13');
     await okno.getByRole('button', { name: 'Zapisz poprawkę' }).click();

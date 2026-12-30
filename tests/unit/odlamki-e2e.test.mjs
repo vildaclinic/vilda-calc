@@ -672,7 +672,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       // uruchamiają tylko siatki monitora.
       expect([...SCENARIUSZE_OTYLOSCI.zrodla].sort()).toEqual(['docpro.html', 'obesity_response_criteria.js',
         'obesity_therapy.js', 'obesity_therapy_monitor.js', 'vilda_cykle_leczenia.js', 'vilda_otylosc_karta_ui.js',
-        'vilda_otylosc_leki_dane.js', 'vilda_skok_docpro.js']);
+        'vilda_otylosc_leki_dane.js', 'vilda_otylosc_wpisy.js', 'vilda_skok_docpro.js']);
       for (const regula of REGULY) {
         expect(regula.zrodla.filter((plik) => POZA_ZRODLAMI_OTYLOSCI.includes(plik))).toEqual([]);
       }
@@ -722,6 +722,8 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
         'otylosc-kontynuacja-wizyta.spec.mjs': '„+ Kontynuacja” z pomiarem wizyty na Start; z nim grupa przekroczyłaby 15 min, reguły, '
           + 'teksty i zapis na prawdziwym sejfie sprawdzają tests/unit/otylosc-wizyta-reguly, otylosc-karta-teksty i otylosc-karta-zapis',
         'otylosc-kontynuacja-wizyta-mobile.spec.mjs': 'układ okna na telefonie; powód jak otylosc-kontynuacja-wizyta.spec.mjs',
+        'otylosc-wpisy-widok.spec.mjs': 'widok „Wpisy” na Start (klawiatura, dotyk, szerokości); z nim grupa przekroczyłaby 15 min, wiersz, '
+          + 'rozwinięcie i liczby sprawdza tests/unit/otylosc-wpisy-widok.test.mjs',
         'otylosc-kontynuacja-wizyta-offline.spec.mjs': 'ta sama droga bez sieci po aktualizacji service workera; powód jak otylosc-kontynuacja-wizyta.spec.mjs',
       };
       for (const plik of Object.keys(POZA_REGULA)) {
@@ -814,6 +816,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       ['obesity_response_criteria.js', 'wszystkie'],
       ['vilda_cykle_leczenia.js', 'wszystkie'],
       ['vilda_otylosc_karta_ui.js', 'wszystkie'],
+      ['vilda_otylosc_wpisy.js', 'wszystkie'],
       ['vilda_bmi.js', 'siatki monitora'],
       ['vilda_vault.js', 'siatki monitora'],
       ['app.js', 'siatki monitora'],

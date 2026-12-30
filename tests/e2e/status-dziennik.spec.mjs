@@ -3,6 +3,7 @@ import {
   A, A_BEZ_WPISU, A_WPIS_ZE_WZROSTEM, B, BEZ_LECZENIA, C, bezPrzewijaniaWBok, geometriaPomiaru, karta, kartaOtylosci, opisKarty, otworz,
   sekcjaPomiaru, tresc, widokKarty, zakladki, zapiszPacjenta,
 } from '../support/status-dziennik.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 // P-STATUS-DZIENNIK (decyzje właściciela 2026-11-28: reguła „≈”, próg 3 miesięcy; makieta zaakceptowana 2026-11-28).
 // Zakładka „Status” Karty pacjenta na PRAWDZIWEJ stronie, gdy dziennik leczenia ma masę nowszą niż ostatnia wizyta:
@@ -130,7 +131,7 @@ test.describe('Karta pacjenta — „Status” z masą z dziennika leczenia (kom
     await leczenie(page);
     await widokKarty(page, 'wpisy').click();
     page.once('dialog', (d) => d.accept());
-    await kartaOtylosci(page).getByRole('button', { name: /Usuń wpis z 12.11.2026/ }).click();
+    await (await rozwin(kartaOtylosci(page).locator('.vdo-item[data-date="2026-11-12"]'))).getByRole('button', { name: /Usuń wpis z 12.11.2026/ }).click();
     await expect(widokKarty(page, 'wpisy')).toHaveText('Wpisy (2)');
     await status(page);
     await expect(tresc(page, 'antro').locator('.vilda-patient-stats-grid').first()).not.toHaveAttribute('data-pomiar', /.+/);

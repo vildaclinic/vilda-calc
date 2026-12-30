@@ -330,7 +330,7 @@ describe('stanyWizyt i znaki w Karcie', () => {
     const k = nowaKarta();
     const stan = D.zloz([notatka(1, wizytaZ(V1), { dateISO: '2026-11-05' }), notatka(2, wizytaZ(V2), { dateISO: '2026-11-04' }), notatka(3, wizytaZ(V3), { dateISO: '2026-11-03' }),
       notatka(4, wizytaZ(V4), { dateISO: '2026-11-02' }), notatka(5, wizytaZ(V2), { dateISO: '2026-11-01', heightSource: 'pacjent' })], []);
-    const daty = (s) => teksty(s, '.vdo-date').map((t) => t.trim());
+    const daty = (s) => s.querySelectorAll('.vdo-item').map((x) => [...teksty(x, '.vdo-date'), ...teksty(x, '.vdo-znak').filter(Boolean)].join(' '));
     const sekcja = k.narysuj(stan);
     expect(daty(sekcja)).toEqual(['05.11.2026', '04.11.2026', '03.11.2026', '02.11.2026', '01.11.2026']);
     const zeZnakami = ['05.11.2026', '04.11.2026 wizyta w koszu', '03.11.2026 wizyta usunięta', '02.11.2026 wizyty nie ma na tym urządzeniu', '01.11.2026'];
@@ -358,6 +358,22 @@ describe('stanyWizyt i znaki w Karcie', () => {
     const komunikat = sekcja.children.find((x) => x.getAttribute('data-po-dzialaniu') === ''), przed = dawna.narysuj(S.zloz(n, LISTA)), dawny = przed.children[sekcja.children.indexOf(komunikat)];
     expect([komunikat, dawny].map((x) => [x.getAttribute('hidden'), x.textContent, x.children.length])).toEqual([['', '', 0], ['', '', 0]]);
     komunikat.remove(); dawny.remove();
+    // Lista ma od P-OTYLOSC-WPISY-WIDOK nowy wygląd (tabela, szczegóły po dotknięciu wiersza), a treść wpisów została cała.
+    const [lista, dawnaLista] = [sekcja.children.find((x) => x.className === 'vdo-cykle'), przed.children.find((x) => x.className === 'vdo-list')];
+    const pary = (x) => Object.fromEntries(x.querySelectorAll('.vdo-para').map((p) => p.children.map((c) => c.textContent)));
+    const jeden = (x, s) => teksty(x, s).join('');
+    const wierszeNowe = lista.querySelectorAll('.vdo-item').map((x) => { const p = pary(x); return {
+      id: [x.getAttribute('data-entry'), x.getAttribute('data-date')], data: jeden(x, '.vdo-date'), rodzaj: p.Rodzaj || jeden(x, '.vdo-type'), dawka: jeden(x, '.vdo-dawka'),
+      masa: jeden(x, '.vdo-meas').replace(',0', ''), wzrost: p['Wzrost'].split(' · ')[0], bmi: p['Wzrost'].split(' · ')[1],
+      zrodla: /–/.test(p.Pomiar) ? p.Pomiar.match(/(?<=– )\w+/g) : Array(2).fill(p.Pomiar.split(' ')[0]), komentarz: jeden(x, '.vdo-comment'), przyciski: teksty(x.querySelector('.vdo-szcz'), 'button'), etykiety: x.querySelector('.vdo-szcz').querySelectorAll('button').map((b) => b.getAttribute('aria-label')) }; });
+    const twarda = (t) => t.replace(/ (?=kg|cm)/g, '\u00a0').replace(/BMI /, 'BMI\u00a0').trim();
+    const wierszeDawne = dawnaLista.querySelectorAll('.vdo-item').map((x) => { const [masa, wzrost] = x.querySelectorAll('.vdo-meas'), [rodzaj, ...dawka] = jeden(x, '.vdo-type').split(' · '); return {
+      id: [x.getAttribute('data-entry'), x.getAttribute('data-date')], data: jeden(x, '.vdo-date'), rodzaj, dawka: dawka.join(' · '),
+      masa: twarda(masa.children[0].textContent), wzrost: twarda(wzrost.children[0].textContent), bmi: twarda(jeden(x, '.vdo-bmi')),
+      zrodla: [masa, wzrost].map((m) => jeden(m, '.vdo-src')), komentarz: jeden(x, '.vdo-comment'), przyciski: teksty(x, 'button'), etykiety: x.querySelectorAll('button').map((b) => b.getAttribute('aria-label')) }; });
+    expect(wierszeNowe).toHaveLength(3);
+    expect(wierszeNowe).toEqual(wierszeDawne);
+    lista.remove(); dawnaLista.remove();
     expect(html(sekcja)).toEqual(html(przed));
     expect(nowa.vault.getPatientVisits).not.toHaveBeenCalled();
   });
