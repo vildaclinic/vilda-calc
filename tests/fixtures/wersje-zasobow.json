@@ -2245,7 +2245,7 @@
  },
  "vilda_save_status_indicator.js": {
   "v": 75,
-  "sha256": "931cc23baff84e5e0bf4b14f558b11a0a81f00198574f0b38f04c78a5e67c38b"
+  "sha256": "0619520edee61c327ed3b6768e9b2b86e2b0029d45a309f08f4f1728920ce810"
  },
  "vilda_schowek.js": {
   "v": 5,
@@ -2261,7 +2261,7 @@
  },
  "vilda_session_bridge.js": {
   "v": 410,
-  "sha256": "51d2f80c0065f9ff4937592930402de954c86206dfd0b0fdbdc0dde71271a28d"
+  "sha256": "6e976261def68fddf88b4cc59606cd9dc319f8b4f4a8e23796241e2fe76eb3cb"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
