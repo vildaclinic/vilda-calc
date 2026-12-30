@@ -7663,3 +7663,14 @@ wyłącznie z migawki. Wiek kostny tej wizyty liczy teraz `boneAgeForChart` w `v
 migawki (pole `boneAgeMonths`), z tej samej reguły P-WIEK-KOSTNY-ODCZYT. Reguła, wartości i zapis bez zmian.
 Test granicy: `centile-live-render-adapter.spec.mjs`; pole migawki: `centile-live-data.test.mjs`.
 `header-patient-status-offline.spec.mjs` porównuje sesję ze starszym wydaniem i zna teraz końcówkę klucza obliczeń z #1420.
+
+## Pasek o odmowie chmury w nagłówku (P-PASEK-ODMOWY-CHMURY, 2026-12-29)
+
+Pasek „Chmura nie przyjęła zmian po wygaśnięciu PRO…” (`warnCloudPublicationRefused`, `vilda_sync_integration.js`) był przypięty do
+dołu okna i zasłaniał „Wyloguj się”, stopkę oraz dolne menu. Teraz jest ostatnim wierszem nagłówka (`body > header`). Wysokość
+nagłówka mierzą `Cm_sidebarPosition` i `--chrome-layout-header-height`, więc menu, panele i baza pacjentów zaczynają się pod paskiem.
+Powłoka przelicza wysokość paneli po zmianie wysokości nagłówka także na komputerze (`Sl_watchGeometry`, `vilda_shell.js`). Strona bez
+widocznego nagłówka zachowuje pasek na dole. Treść paska, plik kopii, wysyłka i zasady PRO/Free bez zmian.
+
+**Odtworzenie.** Warstwa `tests/fixtures/cloud-warning-header-source-delta.json` (`transformSource` z `tools/source-byte-delta.mjs`)
+odtwarza `vilda_sync_integration.js` w obu kierunkach; sprawdza to `npm run test:repo`. Układ: `tests/e2e/pasek-odmowa-chmury.spec.mjs`.

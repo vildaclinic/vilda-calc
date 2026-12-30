@@ -724,7 +724,9 @@ function warnCloudPublicationRefused() {
   watchCloudWarning(vault);
   n.addEventListener('beforeunload', warnBeforeCloudExit);
   n.addEventListener('pagehide', cloudPageHidden);
-  doc.body.appendChild(panel);
+  // Nagłówek mierzy swoją wysokość dla menu, paneli i bazy pacjentów, więc pasek w nim niczego nie zasłania.
+  const header = doc.querySelector('body > header');
+  (header?.getClientRects().length ? header : doc.body).appendChild(panel);
   button.addEventListener('click',async () => {
     if (!currentCloudWarning(state) || button.disabled) return;
     button.disabled = true; status.textContent = 'Przygotowywanie kopii…';
