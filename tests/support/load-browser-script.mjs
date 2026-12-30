@@ -110,5 +110,17 @@ function wykonaj(relativePath, browserGlobal) {
   const source = fs.readFileSync(absolutePath, 'utf8');
   const execute = new Function('window', 'globalThis', source);
   execute(browserGlobal, browserGlobal);
+  if (relativePath === 'vilda_cykle_leczenia.js' && browserGlobal.document) dolaczTabeleWpisow(browserGlobal);
   return browserGlobal;
+}
+
+// Widok „Wpisy” (VildaDziennikOtylosciUI) bierze liczby z vilda_otylosc_wpisy.js i bez niego pokazuje błąd zamiast listy.
+// Dotyczy tylko okien z dokumentem. Tabela dostaje własny VildaBmi: w oknie testu go nie przybywa, bo inne moduły liczą
+// z nim albo bez niego i test sprawdzałby wtedy co innego niż dotąd.
+function dolaczTabeleWpisow(browserGlobal) {
+  if (browserGlobal.VildaOtyloscWpisy) return;
+  const bmi = loadBrowserScript('vilda_bmi.js', {}).VildaBmi;
+  const okno = Object.create(browserGlobal, { VildaBmi: { value: bmi }, VildaOtyloscWpisy: { value: undefined, writable: true } });
+  wykonaj('vilda_otylosc_wpisy.js', okno);
+  browserGlobal.VildaOtyloscWpisy = okno.VildaOtyloscWpisy;
 }

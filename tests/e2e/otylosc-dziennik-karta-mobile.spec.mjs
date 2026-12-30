@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
 
 // P-OTYLOSC-DZIENNIK na telefonie (projekt mobile-chromium): sekcja „Wpisy leczenia” i okno „+ Kontynuacja” mieszczą się
 // na ekranie bez przewijania w bok, cele dotyku mają co najmniej 44 px, a wpis z masą od pacjenta zapisuje się z telefonu.
@@ -165,11 +166,16 @@ test('telefon: połączone i możliwe powtórki bez przewijania w bok', async ({
   await expect(widok(page, /^Wpisy/)).toHaveText('Wpisy (4)');
   const dopisek = page.locator('.vdo-list > .vdo-item .vdo-dop');
   await expect(dopisek).toHaveText(['Możliwa powtórka wpisu z 10.11.2026. Jeżeli to ten sam pomiar, usuń jeden z nich.']);
-  const rozwin = page.getByRole('button', { name: /^Połączone powtórki \(1\)/ });
-  await rozwin.scrollIntoViewIfNeeded();
-  expect(await wysokosc(rozwin)).toBeGreaterThanOrEqual(44);
-  await rozwin.click();
-  await expect(rozwin).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.vdo-list > .vdo-item .vdo-tag:visible')).toHaveText(['możliwa powtórka']);
+  const zPowtorka = page.locator('.vdo-list > .vdo-item').filter({ has: page.locator('.vdo-tag') });
+  expect(await wEkranie(await rozwin(zPowtorka))).toBe(true);
+  await expect(dopisek).toBeVisible();
+  expect(await bezPrzewijaniaWBok(page)).toBe(true);
+  const powtorki = page.getByRole('button', { name: /^Połączone powtórki \(1\)/ });
+  await powtorki.scrollIntoViewIfNeeded();
+  expect(await wysokosc(powtorki)).toBeGreaterThanOrEqual(44);
+  await powtorki.click();
+  await expect(powtorki).toHaveAttribute('aria-expanded', 'true');
   const polaczone = page.locator('.vdo-list-copies');
   await expect(polaczone).toContainText('Liczy się raz, jako wpis z 10.11.2026.');
   expect(await wEkranie(polaczone)).toBe(true);
@@ -198,7 +204,7 @@ test('telefon: powód przy „Przywróć” i pytanie o datę bez przewijania w 
   expect(await wEkranie(usuniete)).toBe(true);
   expect(await bezPrzewijaniaWBok(page)).toBe(true);
 
-  await page.getByRole('button', { name: 'Popraw wpis z 17.11.2026' }).click();
+  await (await rozwin(page.locator('.vdo-list:not(.vdo-list-deleted) > .vdo-item[data-date="2026-11-17"]'))).getByRole('button', { name: 'Popraw wpis z 17.11.2026' }).click();
   const okno = page.locator('.vdo-dialog'), pytanie = okno.locator('.vdo-msg-warn');
   await okno.locator('#vdoDate').fill('2026-10-17');
   await okno.getByRole('button', { name: 'Zapisz poprawkę' }).click();
