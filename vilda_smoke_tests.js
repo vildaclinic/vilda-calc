@@ -99,7 +99,7 @@
     'vilda_gh_therapy_resource_audit.js?v=46',
     'vilda_app_helpers.js?v=3',
     'vilda_macro_practice.js?v=3',
-    'vilda_data_import_export.js?v=202',
+    'vilda_data_import_export.js?v=203',
     'vilda_baseline_pacjenta.js?v=9',
     'vilda_dob_age.js?v=22',
     'vilda_food_summary.js?v=3',
@@ -122,7 +122,7 @@
     'vilda_estimated_intake_dom_mount.js?v=1',
     'app.js?v=266',
     'vilda_smoke_tests.js?v=77',
-    'vilda_diet_recommendations.js?v=71',
+    'vilda_diet_recommendations.js?v=72',
     'nutrition_norms.js?v=52',
     'nutrition_micros.js?v=30'
   ]);

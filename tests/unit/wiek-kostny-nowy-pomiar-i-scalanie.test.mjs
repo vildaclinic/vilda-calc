@@ -419,3 +419,14 @@ describe('„Scal pacjentów”', () => {
     }
   });
 });
+
+// P-STRATEGIA-ZAPIS: „+ Nowy pomiar” kopiuje ostatni zapis, ale strategii i „Wzrost zakończony” nie przenosi na nową wizytę.
+describe('„+ Nowy pomiar” a strategia żywieniowa', () => {
+  const plan = {palFactor: 1.8, palWybrany: true, strategia: 'reduction', wzrostZakonczony: true};
+  it.each([['następna wizyta', 142, {palFactor: 1.8, palWybrany: true}], ['wcześniejszy pomiar dopisany do tej wizyty', 120, plan]])('%s', async (_, miesiac, oczekiwany) => {
+    const s = await sejf(), id = await s.zapisz({...karta(130), plan: {...plan}});
+    await odstep();
+    await nowyPomiar(s, id, miesiac);
+    expect((await s.glowa(id)).plan).toEqual(oczekiwany);
+  });
+});

@@ -41831,6 +41831,54 @@ tylko tam, gdzie wraca otwarta wizyta: w tej samej karcie przeglądarki. Konto F
 u zapisanego pacjenta po F5 strategia jest tam domyślna, jak przed zmianą. Pierwsze F5 po aktualizacji aplikacji zachowa się
 jeszcze po staremu.
 
+Od 30.12.2026 ślad z tego wpisu zastępuje zapis strategii z wizytą: P-STRATEGIA-ZAPIS niżej.
+
+## Strategia i „Wzrost zakończony” zapisują się z wizytą (P-STRATEGIA-ZAPIS, 2026-12-30)
+
+**Skąd.** Granica wpisu P-STRATEGIA-F5-WIZYTA. Decyzja właściciela z 28.12.2026 („Przyjmuję całą szóstkę”), plan przyjęty
+30.12.2026 („Przyjmuję oba”).
+
+**Objaw.** Lekarz wybiera „Redukcja masy”, zapisuje i kończy wizytę. Po ponownym otwarciu tej wizyty strategia jest domyślna
+i limit kcal/d jest inny niż w chwili zapisu. „Wzrost zakończony” też nie wraca.
+
+**Reguła.**
+1. Zapis wizyty i sesja mają `plan.strategia` (`reduction` albo `stabilization`) tylko wtedy, gdy strategię wybrał lekarz,
+   i `plan.wzrostZakonczony: true` tylko przy zaznaczonym polu. Bez wyboru nie ma żadnego z tych pól.
+2. Otwarcie zapisanej wizyty i F5 przywracają oba. Nowa wizyta zaczyna od wartości domyślnych, jak cel własny,
+   także rozpoczęta na samodzielnej stronie DocPro lub Klirens i przez „+ Nowy pomiar”.
+3. Zapis bez tych pól (starszy albo bez wyboru) ma strategię domyślną i pusty „Wzrost zakończony”, także po innym pacjencie.
+4. Zmiana strategii lub „Wzrost zakończony” w wizycie jest niezapisaną zmianą.
+5. DocPro i Klirens nie mają tych kontrolek i przenoszą zapisane wartości bez zmian.
+6. „Stabilizacja masy” wybrana przez lekarza i zablokowana przez dane (prognoza wzrostu, wiek) pozostaje jego wyborem: plan liczy
+   się wtedy jako redukcja, a stabilizacja wraca, gdy blokada mija. Dotyczy to też chwili wpisywania wzrostu rodzica: dotąd
+   niedopisana liczba na stałe przełączała strategię na redukcję (`__vildaStabilizationHeld`, app.js). Nowy wybór kasuje tę pamięć.
+7. Ślad `strategiaWizyty` w stanie karty przeglądarki już nie powstaje, a dawny jest usuwany.
+
+**Co się nie zmienia.** Wzory, progi, normy, reguła strategii domyślnej, sejf, synchronizacja i wygląd. Wcześniejsze wizyty nie są
+przepisywane.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna i zmiana formatu zapisu (dwa pola dodatkowe), nie nowa reguła
+kliniczna. Skutek jest widoczny: ponownie otwarta wizyta pokazuje strategię i limit kcal/d, które wybrał lekarz. Nowe źródło
+medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne), ponowne otwarcie zapisanej wizyty.
+
+| Wizyta | Przed zmianą | Po zmianie |
+| --- | --- | --- |
+| Chłopiec 13 l. 6 mies., 168 cm, 76 kg, „Redukcja masy” | „Stabilizacja masy”, ≤ 2450 | „Redukcja masy”, ≤ 2350 |
+| Dziewczynka 8 l., 130 cm, 48 kg, pomiar 7 l. 123/42, „Stabilizacja masy” | „Redukcja masy”, ≤ 1650 | „Stabilizacja masy”, ≤ 1900 |
+| Ten sam chłopiec, „Wzrost zakończony” | „Stabilizacja masy”, ≤ 2450 | „Redukcja masy”, ≤ 2350 |
+
+**Strażnicy.**
+- `tests/unit/spozycie-f5-dieta.test.mjs`, część P-STRATEGIA-ZAPIS; „+ Nowy pomiar” w `wiek-kostny-nowy-pomiar-i-scalanie.test.mjs`.
+- `tests/e2e/strategia-f5-wizyta.spec.mjs` (6): zapis, zakończenie, ponowne otwarcie i następna wizyta; stan zapisu; formularz
+  tylko do odczytu; „Wzrost zakończony”; Klirens, DocPro i poprzedni pacjent z zablokowaną stabilizacją;
+  nowa wizyta z samodzielnego Klirensu i DocPro.
+
+**Granice.** „+ Nowy pomiar” i nowa wizyta nadal przenoszą wybrany PAL i dietę, jak dotąd. Gdy dane
+blokują wybraną stabilizację, okno „Zalecenia dietetyczne” pokazuje już redukcję, więc nie da się tam potwierdzić jej jako wyboru. Formularz tylko do odczytu po zmianie wizyty w drugim oknie pokazuje po F5 komplet niezapisanych danych, więc także strategię.
+Pierwsze F5 po aktualizacji aplikacji może wrócić do strategii domyślnej.
+
 ## Kalkulator i Gabinet: pomiar zatwierdzony w oknie „Szacowane spożycie energii” nie znika (P-SPOZYCIE-OKNO, 2026-12-24)
 
 **Skąd.** Błąd znaleziony 2026-12-24 przy kontroli P-SPOZYCIE-F5-WIERSZ. Istnieje od początku tego okna (#1012,
