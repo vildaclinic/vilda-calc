@@ -1062,6 +1062,17 @@
     if (!live) { live = node('p', 'vpt-slot-live'); live.setAttribute('role', 'status'); section.appendChild(live); }
     return live;
   }
+  function waitLists(view) {
+    w.clearTimeout(view.listsTimer);
+    view.listsTimer = w.setTimeout(function () { view.listsTimer = 0; if (current(view)) sayLists(view, true); }, LISTS_SAY_MS);
+  }
+  // Przebudowa Karty przenosi ten sam element (adopt). Wstawiony z tekstem mógłby zostać przeczytany drugi raz, więc ogłoszenie,
+  // które już padło, znika przed przeniesieniem, a oczekujące liczy swoją chwilę od nowa.
+  function moveLists(view) {
+    var section = slotSection(view, OBESITY_MODULE), live = section && section.querySelector(':scope > .vpt-slot-live');
+    if (live && live.dataset.lists != null) live.textContent = '';
+    if (view.listsTimer) waitLists(view);
+  }
   // Żółta linia karty otyłości i komunikat po działaniu na wpisie powstają od nowa przy każdej przebudowie Karty, więc same nie są
   // role=status. Przebudowa chowa linię na czas odczytu: zmiana liczy się dopiero wtedy, gdy po chwili nadal jest. Gdy sekcji nie
   // widać (inna zakładka Karty), tekst jest tylko zapamiętany — lekarz przeczyta go w treści karty, a ogłoszenie przyszłoby w
@@ -1070,17 +1081,17 @@
     var section = slotSection(view, OBESITY_MODULE), panel = section && obesityPanel(view);
     if (!panel) return;
     var place = view.root.closest('[role="dialog"]') ? 'okno' : 'gabinet', said = listsSaid.get(view.patientId) || {};
-    var visible = !section.hidden && section.getClientRects().length > 0, now = {};
+    var visible = !section.hidden && section.getClientRects().length > 0, now = {}, reading = false;
     [[place, '.vdo-listy'], [place + '-wpis', '[data-po-dzialaniu]']].forEach(function (item) {
       var line = panel.querySelector(item[1] + ':not([hidden])');
       if (line && item[1] === '[data-po-dzialaniu]' && visible && !line.getClientRects().length) return;
+      // Nowa Karta dopiero czyta listy: ukryta linia to jeszcze nie jej brak. Wynik sprawdzamy po odczycie.
+      if (!line && said[item[0]] && panel.querySelector(item[1] + '[data-odczyt]')) { reading = true; return; }
       if ((line ? line.textContent : '') !== (said[item[0]] || '')) now[item[0]] = line ? line.textContent : '';
     });
+    if (reading && !view.listsTimer) waitLists(view);
     if (!Object.keys(now).length) return;
-    if (!settled) {
-      if (!view.listsTimer) view.listsTimer = w.setTimeout(function () { view.listsTimer = 0; if (current(view)) sayLists(view, true); }, LISTS_SAY_MS);
-      return;
-    }
+    if (!settled) { if (!view.listsTimer) waitLists(view); return; }
     listsSaid.set(view.patientId, Object.assign(said, now));
     if (!visible) return;
     var text = Object.keys(now).map(function (key) { return now[key]; }).filter(Boolean).join(' ');
@@ -2236,6 +2247,7 @@
       else if (before) before.remove();
       else if (title && !view.root.contains(title)) view.root.querySelector('.vpt-toolbar-copy')?.prepend(title);
     }
+    moveLists(view);
     moveNode(host, view.root, null);
     if (typeof moved === 'function') { try { moved(); } catch (_) {} }
     // The previous card's GH panel and legacy panels leave with it; the reused blocks move out of its panel first.

@@ -13,6 +13,11 @@
   -moz-osx-font-smoothing: grayscale
 }
 
+/* Pytanie z formularza w ramce powłoki jest pod tą warstwą, więc na czas pytania ją ukrywamy (vilda_unsaved_guard.js). */
+.vilda-auth-root.is-under-question {
+  visibility: hidden
+}
+
 .vilda-auth-root:has(.vilda-auth-patient-card) {
   scrollbar-gutter: stable;
   overflow-anchor: none

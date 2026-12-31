@@ -21,7 +21,7 @@
     food: 'M7 3v7m-3-7v5a3 3 0 0 0 6 0V3M7 11v10M19 3c-4 4-4 8 0 9v9m0-18v9',
   };
   const adapters = new Map();
-  let dialog, grid, trigger, chartButton, downShortcut, active, resizeParent, frame = 0;
+  let dialog, grid, trigger, chartButton, downShortcut, active, resizeParent, frame = 0, readinessTimer = null;
   let legacyReminder, summaryReminder, adultCard, adultHistory;
   let summaryActions;
   const byId = id => d.getElementById(id);
@@ -442,8 +442,13 @@
   }
   function refresh() {
     frame = 0;
+    w.clearTimeout(readinessTimer); readinessTimer = null;
     if (active && !active.busy && !active.guard?.pending() && !current(active)) close(true);
     const enabled = ready();
+    // Odtworzenie sesji i wczytanie pacjenta kończą się przed upływem pauzy zapisu, a koniec pauzy
+    // nie ma zdarzenia. Bez tego kafle zostawały nieaktywne do następnej zmiany w formularzu.
+    const until = Math.max(Number(w.__vildaPersistClearUntil || 0), Number(w.__vildaPersistPauseUntil || 0));
+    if (!enabled && until > Date.now()) readinessTimer = w.setTimeout(schedule, until - Date.now() + 1);
     const deviceWidth = w.VildaHomeWorkspace.getDeviceViewportWidth();
     grid.dataset.columns = deviceWidth >= 1700 ? '4' : deviceWidth <= 600 ? '1' : '2';
     if (grid) grid.querySelectorAll('[data-home-tool]').forEach(button => {
@@ -558,7 +563,8 @@
       openDownSyndrome(trigger);
     }, true);
     ['input', 'change', 'vilda:data-applied', 'vilda:load-choice-applied', 'vilda:user-state-cleared', 'vilda:patient-loaded',
-      'vilda:main-session-restored', 'vilda:auth-boot-settled', 'vildaProRenewalChanged', 'vildaProAccessChanged', 'vilda:professional-summary-updated']
+      'vilda:main-session-restored', 'vilda:initial-main-session-restore-settled', 'vilda:intake-restore-readiness', 'vilda:dob-restored',
+      'vilda:auth-boot-settled', 'vildaProRenewalChanged', 'vildaProAccessChanged', 'vilda:professional-summary-updated']
       .forEach(name => d.addEventListener(name, schedule));
     ['vilda:user-state-cleared', 'vilda:patient-loaded', 'vilda:auth-loaded'].forEach(name => {
       d.addEventListener(name, () => { if (active && !active.guard?.pending() && !owned(active)) close(true); });

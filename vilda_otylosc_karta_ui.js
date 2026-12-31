@@ -494,8 +494,9 @@
     }
     function odczytaj() {
       var ta = ++proba;
+      wezel.setAttribute('data-odczyt', ''); // ukryta linia nie znaczy jeszcze, że jej nie ma
       return Promise.resolve().then(function () { return czytaj(o.patientId, o.vault()); }).catch(function () { return null; }).then(function (r) {
-        if (ta === proba) { dane = r; pokaz(); }
+        if (ta === proba) { dane = r; wezel.removeAttribute('data-odczyt'); pokaz(); }
         return r;
       });
     }

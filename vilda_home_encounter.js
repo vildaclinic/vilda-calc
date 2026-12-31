@@ -453,6 +453,7 @@
       delete scope.opening;
     }
   }
+  const VIEW_ONLY = '#vhomeGabinetHeader [role="tab"], .vhome-native-patient-card .vhome-b1-nav > [data-tab], .vhome-native-patient-card .vhome-b1-mobile-select';
   // An accepted load can publish its identity before intake/DOB hydration
   // settles. A later user edit may never become the original archive witness.
   for (const event of ['vilda:intake-restore-readiness','vilda:dob-restored','vilda:patient-load-presentation',
@@ -465,10 +466,11 @@
       if (!scope?.opening || !input.isTrusted) return;
       if (event === 'pointerdown' || event === 'keydown') {
         captureOpenedForm();
-        // Choosing the patient overview/analysis tab only changes the visible
-        // view. Its click can precede the native GH and intake restore.
-        if (input.target?.closest?.('#vhomeGabinetHeader [role="tab"]')) return;
       }
+      // Choosing a tab of the header or a section of the patient card only
+      // changes the visible view. It can precede the native DOB, GH and intake
+      // restore. The phone's section list also sends input and change.
+      if (input.target?.closest?.(VIEW_ONLY)) return;
       delete scope.opening;
     }, true);
   }
