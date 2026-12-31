@@ -1,5 +1,4 @@
-// P-OTYLOSC-ZDARZENIA, etap 5, PR 5c: wspólne kroki testów okien „Włączenie leczenia”, „Dopisz Włączenie” i „Zakończ leczenie”.
-// Przełącznik ZDARZENIA_W_KARCIE jest wyłączony w aplikacji; tu włącza go podmiana jednej linii prawdziwego pliku. Dane WYŁĄCZNIE fikcyjne.
+// P-OTYLOSC-ZDARZENIA, etap 5: wspólne kroki testów okien „Włączenie leczenia”, „Dopisz Włączenie”, „Zmień lek” i „Zakończ leczenie”. Dane WYŁĄCZNIE fikcyjne.
 import { expect } from '@playwright/test';
 import { ROOT } from './leczenie-wariant-a.mjs';
 import { treatmentAdd } from './leczenie-dzialania.mjs';
@@ -7,7 +6,6 @@ import { doAnalizy, okno, pomiar } from './otylosc-kontynuacja.mjs';
 import { runCardAction } from './gabinet-visit-navigation.mjs';
 import { tryb } from './otylosc-lustro.mjs';
 import { SEKCJA, leczenie, nastolatek, otworz, wOknie } from './otylosc-sekcja.mjs';
-import { trescZeZdarzeniami } from './przelacznik-zdarzen-otylosci.mjs';
 
 export const DZIS = '2026-12-10';
 /** Dorosły bez wpisów leczenia; `user` nadpisuje dane, np. dobISO: ''. */
@@ -20,7 +18,6 @@ export async function strona(page, pacjent, opcje) {
   page.on('dialog', (d) => d.accept());
   const bledy = [];
   page.on('pageerror', (e) => bledy.push(e.message));
-  await page.context().route('**/vilda_cykle_leczenia.js*', (r) => r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: trescZeZdarzeniami() }));
   return { ...await otworz(page, pacjent, opcje), bledy };
 }
 export const sekcja = (frame) => frame.locator(SEKCJA);

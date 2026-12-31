@@ -4,7 +4,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { krok, ustawZegar } from '../support/flota-dziennika.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { wlaczZdarzenia } from '../support/przelacznik-zdarzen-otylosci.mjs';
 import { BEZ_LEKU, dane, gabinet, najnowsza, notatki, opis, punkt, strona, wizyta } from '../support/wizyta-listy-otylosci.mjs';
 
 beforeEach(ustawZegar);
@@ -29,7 +28,7 @@ async function scena(gdzie = 'nowa', { lista = DAWNE } = {}) {
     U.vault[nazwa] = (...a) => (awaria[nazwa] ? awaria[nazwa](prawdziwy[nazwa], ...a) : prawdziwy[nazwa](...a));
   }
   const S = await strona(U), w = S.win;
-  wlaczZdarzenia(w);
+  loadBrowserScript('vilda_cykle_leczenia.js', w);
   loadBrowserScript('vilda_otylosc_karta_ui.js', w);
   const wyjscia = new Set();
   Object.assign(w, { addEventListener: (t, f) => t === 'beforeunload' && wyjscia.add(f), removeEventListener: (t, f) => t === 'beforeunload' && wyjscia.delete(f), setTimeout: (f) => setTimeout(f, 0) });

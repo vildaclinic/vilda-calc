@@ -232,24 +232,24 @@ describe('funkcje czyste', () => {
     expect(D.odkoduj({ ...n[0], visitContext: { version: 1, ...wizytaZ(V2) } }).wizyta).toEqual(wizytaZ(V1, true)); // treść ma pierwszeństwo
   });
 
-  it('wpisyWizyty: tylko żywe, dodane w tej wizycie i nie od pacjenta', () => {
+  it('wpisyWizyty: tylko żywe, dodane w tej wizycie, także od pacjenta', () => {
     const n = [];
     const zywy = N(n, 'dodaj', null, wizytaZ(V1, true));
     const usuniety = N(n, 'dodaj', null, wizytaZ(V1), { dateISO: '2026-10-01' });
     N(n, 'usun', usuniety, wizytaZ(V1));
-    N(n, 'dodaj', null, wizytaZ(V1), { dateISO: '2026-09-01', heightSource: 'pacjent' });
+    const odPacjenta = N(n, 'dodaj', null, wizytaZ(V1), { dateISO: '2026-09-01', heightSource: 'pacjent' });
     N(n, 'dodaj', null, null, { dateISO: '2026-08-01', weightSource: 'pacjent', heightSource: 'pacjent' });
     const inna = N(n, 'dodaj', null, wizytaZ(V2), { dateISO: '2026-07-01' });
     N(n, 'popraw', inna, wizytaZ(V1), { dateISO: '2026-07-01', weight: 70 });
     const stan = D.zloz(n, LISTA);
-    expect(D.wpisyWizyty(stan, V1).map((x) => x.entryId)).toEqual([zywy]);
+    expect(D.wpisyWizyty(stan, V1).map((x) => x.entryId)).toEqual([odPacjenta, zywy]);
     expect(D.wpisyWizyty(stan, V2).map((x) => x.entryId)).toEqual([inna]);
     expect([D.wpisyWizyty(stan, V3), D.wpisyWizyty(null, V1)]).toEqual([[], []]);
     // Dwie wersje do wyboru: wpis nadal się liczy.
     const rownolegle = [70.1, 70.2].map((weight, i) => D.zakoduj(PID, D.planPoprawki(stan, PID, zywy, dane({ weight }), { id: `otyl-fikcyjny-k${i}` }).wersje.at(-1)));
     const konflikt = D.zloz(rownolegle.concat(n), []);
     expect(konflikt.konflikty).toHaveLength(1);
-    expect(D.wpisyWizyty(konflikt, V1).map((x) => [x.entryId, x.stan])).toEqual([[zywy, 'konflikt']]);
+    expect(D.wpisyWizyty(konflikt, V1).map((x) => [x.entryId, x.stan])).toEqual([[odPacjenta, 'ok'], [zywy, 'konflikt']]);
   });
 
   it('pozycjeWizyty: co zrobiono w tej wizycie, treść z tej wizyty, niezależnie od kolejności notatek', () => {
@@ -326,14 +326,14 @@ describe('stanyWizyt i znaki w Karcie', () => {
   const nowaKarta = () => karta((okno) => loadBrowserScript('vilda_cykle_leczenia.js', okno));
   const notatka = (nr, wizyta, zmiany) => D.zakoduj(PID, D.planNowego(D.zloz([], []), PID, dane(zmiany), { id: `otyl-fikcyjny-u${nr}`, wizyta, teraz: new Date('2026-11-18T09:00:00.000Z') }).wersje[0]);
 
-  it('znak tylko przy wpisie z gabinetu, którego wizyty nie ma; po błędzie odczytu znika', async () => {
+  it('znak tylko przy wpisie, którego wizyty nie ma; po błędzie odczytu znika', async () => {
     const k = nowaKarta();
     const stan = D.zloz([notatka(1, wizytaZ(V1), { dateISO: '2026-11-05' }), notatka(2, wizytaZ(V2), { dateISO: '2026-11-04' }), notatka(3, wizytaZ(V3), { dateISO: '2026-11-03' }),
       notatka(4, wizytaZ(V4), { dateISO: '2026-11-02' }), notatka(5, wizytaZ(V2), { dateISO: '2026-11-01', heightSource: 'pacjent' })], []);
     const daty = (s) => s.querySelectorAll('.vdo-item').map((x) => [...teksty(x, '.vdo-date'), ...teksty(x, '.vdo-znak').filter(Boolean)].join(' '));
     const sekcja = k.narysuj(stan);
     expect(daty(sekcja)).toEqual(['05.11.2026', '04.11.2026', '03.11.2026', '02.11.2026', '01.11.2026']);
-    const zeZnakami = ['05.11.2026', '04.11.2026 wizyta w koszu', '03.11.2026 wizyta usunięta', '02.11.2026 wizyty nie ma na tym urządzeniu', '01.11.2026'];
+    const zeZnakami = ['05.11.2026', '04.11.2026 wizyta w koszu', '03.11.2026 wizyta usunięta', '02.11.2026 wizyty nie ma na tym urządzeniu', '01.11.2026 wizyta w koszu'];
     await vi.waitFor(() => expect(daty(sekcja)).toEqual(zeZnakami));
     // Następne rysowanie ma znaki od razu, a potem i tak pyta sejf jeszcze raz.
     k.vault.getPatientVisits.mockImplementation(async () => { throw new Error('fikcyjny błąd odczytu'); });
@@ -343,9 +343,10 @@ describe('stanyWizyt i znaki w Karcie', () => {
   });
 
   it('bez oznaczonych wpisów Karta wygląda jak przed zmianą i nie czyta wizyt', () => {
-    // Od PR C etapu 4 w otwartej wizycie (tylko w niej zmienia się wpisy z gabinetu) inne są trzy rzeczy: pierwsze zdanie „Jak działa
-    // dziennik leczenia”, pusty, ukryty element na ostrzeżenie o pomiarze i pusty komunikat, który ogłasza sekcja leczenia (bez role). Reszta porównuje się bez wyjątków.
-    const zdanie = (t) => t.replace('Wpis z pomiarem z gabinetu dodajesz w otwartej wizycie i jest z nią powiązany.', 'Dziennik leczenia jest oddzielony od wizyt w gabinecie.');
+    // Od PR C etapu 4 w otwartej wizycie (tylko w niej zmienia się wpisy z gabinetu) inne są trzy rzeczy: dwa zdania „Jak działa
+    // dziennik leczenia” (drugie od PR 5d), pusty, ukryty element na ostrzeżenie o pomiarze i pusty komunikat, który ogłasza sekcja leczenia (bez role). Reszta porównuje się bez wyjątków.
+    const zdanie = (t) => t.replace('Wpis z pomiarem z gabinetu dodajesz w otwartej wizycie i jest z nią powiązany.', 'Dziennik leczenia jest oddzielony od wizyt w gabinecie.')
+      .replace('Włączenie, Zakończenie i zmianę leku dodajesz w Gabinecie, w otwartej wizycie: „+\u00a0Włączenie” albo „Więcej”. Edytujesz je w', 'Włączenie, Zakończenie i zmianę leku edytujesz w');
     const html = (x) => [x.tagName, x.className, [...x.atrybuty].map(String), zdanie(x.wlasnyTekst), x.hidden, x.children.map(html)];
     const n = [notatka(1, null), notatka(2, null, { dateISO: '2026-11-02', weightSource: 'pacjent', comment: 'Fikcyjny komentarz' })];
     const nowa = nowaKarta(), dawna = karta((okno) => { loadBrowserScript('obesity_response_criteria.js', okno); new Function('window', DAWNY)(okno); });

@@ -54214,7 +54214,7 @@ co tydzień. „Przed” i „po” wypisało prawdziwe okno i prawdziwy zapis w
 | 6 | 17.10.2026, dzień Włączenia Saxendy 0,6 mg po Zakończeniu Wegovy 05.10; później Kontynuacja 05.11 z 1,2 mg | Saxenda 1,2 mg / dobę | Saxenda **0,6 mg / dobę** (z Włączenia) | Saxenda 0,6 mg / dobę |
 | 7 | 10.07.2025, wcześniejszy cykl: Saxenda od 10.02.2025, 3,0 mg od 12.05, Zakończenie 12.08 | Wegovy 2,4 mg / tydz.; zapis odrzucony, bo zmieniałby lek w cyklu | **Saxenda 3,0 mg / dobę** (z 12.05.2025) | Saxenda 3,0 mg / dobę |
 | 8 | 05.01.2026, przed Włączeniem | Wegovy 2,4 mg / tydz. | Wegovy, **dawka pusta** | odmowa jak dotąd: data wcześniejsza niż Włączenie |
-| 8b | 01.06.2026, pacjent bez Włączenia, pierwszy wpis 17.06 | Wegovy 2,4 mg / tydz. | Wegovy, **dawka pusta** | Wegovy bez dawki |
+| 8b | 01.06.2026, pacjent bez Włączenia, pierwszy wpis 17.06 | Wegovy 2,4 mg / tydz. | Wegovy, **dawka pusta** | Wegovy bez dawki; od etapu 5 (PR 5d) tylko w otwartej wizycie, z pomiarem z gabinetu. Pomiar od pacjenta: odmowa, bo taki wpis zaczyna leczenie |
 | 9 | 01.08.2026, wpisy bez leku z dawką „1 mg” | „—”, 1 mg | bez zmian | bez leku, 1 mg |
 
 **Wpływ kliniczny.** Zapisana dawka i jej data są podstawą okna oceny odpowiedzi wg ChPL (P-OCENA-OD-DAWKI), a lek — cyklu, kryteriów oceny i list
