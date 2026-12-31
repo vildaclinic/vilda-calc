@@ -108,6 +108,20 @@ async function ustabilizowanaWysokosc(page) {
 }
 
 /**
+ * Zrzut `fullPage` zwija okno na chwilę do 1×1 px. Stopka zawija się wtedy i rośnie, a vilda_chrome.js może
+ * zdążyć zapisać jej chwilową wysokość w zmiennej, od której zależy min-height karty formularza: treść na
+ * obrazie przesuwa się w dół. Arkusz z !important trzyma wysokości zmierzone w ustabilizowanym oknie.
+ */
+async function utrwalWysokoscFormularza(page) {
+  const wysokosci = await page.evaluate(() => {
+    const styl = getComputedStyle(document.documentElement);
+    return ['--chrome-layout-header-height', '--chrome-form-footer-height'].map((nazwa) => [nazwa, styl.getPropertyValue(nazwa).trim()]);
+  });
+  for (const [nazwa, wartosc] of wysokosci) expect(wartosc, nazwa).toMatch(/^\d+(\.\d+)?px$/);
+  await page.addStyleTag({ content: `:root{${wysokosci.map(([nazwa, wartosc]) => `${nazwa}:${wartosc}!important`).join(';')}}` });
+}
+
+/**
  * Formularz dopasowany do viewportu zachowuje okno projektu: powiększanie okna do wysokości
  * dokumentu zwiększałoby jego min-height i w każdym przebiegu wydłużało stronę. Natywne
  * `fullPage` Chromium przechwytuje treść poza oknem bez zmiany viewportu CSS.
@@ -123,6 +137,7 @@ async function kadrCalejStrony(page, szerokosc) {
   });
   if (formularzZaleznyOdOkna) {
     const { probki } = await ustabilizowanaWysokosc(page);
+    await utrwalWysokoscFormularza(page);
     return { okno: page.viewportSize().height, probki, fullPage: true };
   }
   let okno = 0;
