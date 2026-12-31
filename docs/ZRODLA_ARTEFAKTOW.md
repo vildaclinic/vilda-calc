@@ -4725,6 +4725,35 @@ i wymienia zawartość siatki. Zapis pacjenta, sejf, synchronizacja, „Wpisy le
 trajektorii, podsumowanie i schowek — bez zmian. Wersje `?v=`, precache i `SW_VERSION` ustawił
 `npm run podbij-wersje`.
 
+## Łatka P-STATUS-OSTATNI-POMIAR — Karta: „Status” po wizycie bez pomiaru (2026-12-30)
+
+Reguły i tabela przypadków: `docs/clinical/ALGORITHMS.md`, wpis P-STATUS-OSTATNI-POMIAR. Czytelne części zmiany:
+
+- `vilda_cykle_leczenia.js`: `POLOWA_POMIARU_Z_WCZESNIEJSZEJ_WIZYTY`, `zrodloPomiaru`, `pomiarStatusu`. `pomiarBiezacy` bez zmian;
+- `vilda_auth_ui.js`, blok `Sp_*`: nowe `Sp_dzienWizyty`, `Sp_zrodlo`, `Sp_opisZrodla`, `Sp_odKiedy`, `Sp_surowy`; `Sp_model`, `Sp_kafelki`, `Sp_nota` i `Sp_sekcja`
+  przyjmują źródło (`o.zrodloPomiaru`) i brak płci (`o.bezPlci`). Bez źródła idą dotychczasową drogą;
+- `vilda_auth_ui.js` `Ob_dzSiatki` i `vilda_centile_live_data.js` `reportedMeasurements`: wizyta bez masy i wzrostu nie wchodzi na oś;
+- `vilda_home_patient_native.js` `statusGroups`: nagłówek z datą i wiekiem źródła (`native.measurementSource`). Dawny pomiar nigdy
+  nie jest pomiarem tej wizyty (`sameVisitDate`).
+
+Zminifikowane miejsca w `showPatientCard`, każde z kotwicą występującą raz, bez ponownej minifikacji:
+
+```
+// 1. przed var H=[];try{var V=await o.listPatientTimelineEvents(t)
+//    → PsZ=Sp_zrodlo(HomeVisitRows||await o.getPatientVisits(t),c,{…}) tylko dla najnowszej wizyty bez masy albo wzrostu;
+//      PsUstaw(PsBaza) podstawia D, M, I, Gw0, Gw1, $, tt, ht ze źródła, PsUstaw(PsBiez) przywraca bieżącą wizytę.
+// 2. PsUstaw(PsBaza) przed var $=null i przed kafelkami „Pomiar”; PsUstaw(PsBiez) po obliczeniach i po sekcji „Pomiar”.
+//    Blok talii liczy się na bieżącej wizycie, a przy PsZ jej kafelek dostaje datę tej wizyty (Sp_dzienWizyty, Sp_liniaZr). Tempo, siatki, nagłówek i schowek są poza tymi odcinkami.
+// 3. Gb3: przy źródle Sp_opisZrodla(PsZ.baza)
+// 4. Sp_sekcja({host:Nt,kafelki:At,… → Sp_sekcja({host:Nt,zrodloPomiaru:PsZ,bezPlci:!!PsZ&&!S,kafelki:At,…
+//    a warunek Gabinetu ["F","K","M"].includes(m.sex) → (PsZ||["F","K","M"].includes(m.sex))
+// 5. przycisk „Skopiuj podsumowanie”: przy źródle liczy się bieżąca wizyta, a nie kafelki dawnego pomiaru
+// 6. VildaHomePatientNative.decorate({… measurementSource:{dateISO,dateKind,ageLabel,currentMeasured} …})
+```
+
+`PsUstaw` bez źródła nic nie robi, więc pacjent z pełną ostatnią wizytą idzie dotychczasową drogą. Sejf, zapis i synchronizacja bez
+zmian. Bez nowego pliku i stylu.
+
 ## Łańcuch dowodowy `vilda_auth_ui.js` i jego warstwa bieżąca (2026-11-28)
 
 `tools/clinical-audit-auth-delta.mjs` odtwarza kolejne przejrzane obrazy `vilda_auth_ui.js` z okresu
