@@ -433,7 +433,7 @@ export async function oknoKarty(punkty, { popraw = null, urodzenieISO = null } =
     loadBrowserScript('vilda_otylosc_karta_ui.js', okno);
     Object.assign(gabinet, { prezentacja: 'gabinet', captureVisitBinding: () => ({ visitContext: wizyta, isCurrent: () => true, ensureRecorded: async () => true }) });
   }
-  doc.body.appendChild(okno.VildaDziennikOtylosciUI.sekcja({ patientId: 'fikcyjna', stan: D.zloz([], kopia(punkty)), urodzenieISO, onZmiana() {}, ...gabinet }));
+  doc.body.appendChild(okno.VildaDziennikOtylosciUI.sekcja({ patientId: 'fikcyjna', stan: D.zloz([], kopia(punkty)), migawka: kopia(punkty), urodzenieISO, onZmiana() {}, ...gabinet }));
   const przyciski = (napis) => doc.documentElement.querySelectorAll('button').filter((b) => b.textContent === napis);
   (popraw === null ? przyciski('+\u00a0Kontynuacja')[0] : przyciski('Popraw')[popraw]).click();
   const formularz = doc.documentElement.querySelector('form'), pole = (id) => doc.getElementById(id);

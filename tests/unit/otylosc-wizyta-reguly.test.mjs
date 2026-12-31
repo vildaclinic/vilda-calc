@@ -291,7 +291,7 @@ describe('okno „+ Kontynuacja”: skąd lek i dawka', () => {
     const hint = () => k.okno().querySelectorAll('.vdo-hint').map((x) => x.textContent).filter((t) => /^(Z |Podpow)/.test(t));
     return { U, w, k, hint, stan: () => [k.pole('vdoDose').value, ...hint()] };
   }
-  const zOst = 'Z ostatniego wpisu. Zmiana leku — w DocPro.', zDnia = (d) => `Z wpisu z ${d}. Zmiana leku — w DocPro.`, dawka = (d) => `Podpowiedziana z wpisu z ${d}.`;
+  const zOst = 'Z ostatniego wpisu.', zDnia = (d) => `Z wpisu z ${d}.`, dawka = (d) => `Podpowiedziana z wpisu z ${d}.`;
 
   it('wcześniejsza data bierze dawkę sprzed niej i tak zapisuje; najnowsza ma dzisiejsze teksty', async () => {
     const { U, w, k, stan } = await otworz(LISTA);

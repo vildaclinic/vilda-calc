@@ -24,16 +24,18 @@ const PRZYPADKI = [
   ['6', 'pomiar z dnia Włączenia nowego leku', TEGO_DNIA, '2026-10-17', 'Saxenda', '0,6 mg / dobę', 'Saxenda | 0,6 mg / dobę'],
   ['7', 'pomiar z wcześniejszego cyklu z innym lekiem', DWA, '2025-07-10', 'Saxenda', '3,0 mg / dobę', 'Saxenda | 3,0 mg / dobę'],
   ['8', 'pomiar sprzed pierwszego wpisu', LISTA, '2026-01-05', 'Wegovy', '', 'Data 05.01.2026 jest wcześniej niż Włączenie (17.01.2026). Wizyta sprzed Włączenia nie należy do cyklu leczenia — popraw datę albo zapisz ją jako Włączenie.'],
-  ['8b', 'to samo u pacjenta bez Włączenia w dzienniku', LISTA.slice(1), '2026-06-01', 'Wegovy', '', 'Wegovy | brak'],
+  ['8b', 'to samo u pacjenta bez Włączenia w dzienniku', LISTA.slice(1), '2026-06-01', 'Wegovy', '', 'Ten wpis zaczyna leczenie albo zmienia lek. Dodasz go w Gabinecie, w otwartej wizycie.'],
+  ['8b', 'to samo w otwartej wizycie, wcześniejszy pomiar z gabinetu', LISTA.slice(1), '2026-06-01', 'Wegovy', '', 'Wegovy | brak', 'wizyta'],
   ['9', 'wpisy bez leku, z samą dawką', BEZ_LEKU, '2026-08-01', '—', '1 mg', 'brak | 1 mg'],
 ];
 
 describe('lek i dawka podpowiadane dla daty pomiaru — tabela z ALGORITHMS.md', () => {
-  it.each(PRZYPADKI)('%s. %s', async (_nr, _opis, lista, data, lek, dawka, zapisano) => {
-    const U = await urzadzenie('A'), w = await nowaWizyta(U, '2026-11-10', undefined, undefined, lista), k = await karta(U, w.pid, 'bez', w.wizyta, { lista0: lista });
+  it.each(PRZYPADKI)('%s. %s', async (_nr, _opis, lista, data, lek, dawka, zapisano, gdzie = 'bez') => {
+    const U = await urzadzenie('A'), w = await nowaWizyta(U, '2026-11-10', undefined, undefined, lista), k = await karta(U, w.pid, gdzie, w.wizyta, { lista0: lista, urodzenieISO: '2013-04-10' });
     k.doc.documentElement.querySelectorAll('button').find((b) => b.textContent.endsWith('Kontynuacja')).click();
+    if (gdzie === 'wizyta') k.wDialogu('Wcześniejszy z gabinetu').click();
     k.wpisz({ vdoDate: data, vdoW: '77,7' });
-    const okno = [k.okno().querySelectorAll('.vdo-value')[1].textContent, k.pole('vdoDose').value];
+    const okno = [k.okno().querySelectorAll('.vdo-value').at(-1).textContent, k.pole('vdoDose').value];
     expect(k.okno().textContent.match(/Wpis z tego dnia ma dawkę [^.]*\./)?.[0]).toBe(_nr === '4' ? 'Wpis z tego dnia ma dawkę 2,4 mg / tydz.' : undefined);
     k.okno().dispatch('submit');
     const wynik = async () => {

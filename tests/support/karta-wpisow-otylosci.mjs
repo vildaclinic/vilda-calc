@@ -54,6 +54,7 @@ function widoczne(x) { return x.hidden ? [] : [x, ...x.children.flatMap(widoczne
  * null (Karta, która nie podaje miejsca). Zwraca przyciski, komunikaty i to, co Karta zrobiła z wizytą (`slad`).
  * `nad.pomiar`: { weight, height, dateISO?, gotowy? } — masa i wzrost w formularzu wizyty, czytane przy każdym odczycie; bez niego
  * formularz nie jest gotowy; bezDaty: true — formularz nie zna dnia pomiaru. `nad.dataNiepewna` — dawna wizyta bez pewnej daty.
+ * `nad.urodzenieISO` — data urodzenia; bez niej wiek wpisu jest z wcześniejszych wpisów.
  * `wyjscie()` — czy przy odświeżeniu strony zapyta przeglądarka. `nad.starsza` — otwarta wizyta nie jest tą, której zapis zmienia listy pacjentów.
  */
 export async function karta(U, pid, gdzie, wizyta, nad = {}) {
@@ -84,7 +85,7 @@ export async function karta(U, pid, gdzie, wizyta, nad = {}) {
       if (sekcja) sekcja.remove();
       const stan = D.zloz(await notatki(U, pid), nad.lista0 || [START]);
       sekcja = w.VildaDziennikOtylosciUI.sekcja({ patientId: pid, stan: w.VildaDziennikOtylosci.zloz(await notatki(U, pid), nad.lista0 || [START]), migawka: nad.lista0 || [START],
-        onZmiana: (zmiana) => { slad.push(['odśwież']); k.zmiana = zmiana; }, onRysuj() {}, homeContext: nad.homeContext, prezentacja: gdzie === null ? undefined : gdzie === 'okno' ? 'okno' : 'gabinet',
+        onZmiana: (zmiana) => { slad.push(['odśwież']); k.zmiana = zmiana; }, onRysuj() {}, homeContext: nad.homeContext, urodzenieISO: nad.urodzenieISO, prezentacja: gdzie === null ? undefined : gdzie === 'okno' ? 'okno' : 'gabinet',
         captureVisitBinding: () => (gdzie === 'zajeta' ? { blocked: true } : otwarta() ? wiazanie : null) });
       doc.body.appendChild(sekcja);
       return stan;

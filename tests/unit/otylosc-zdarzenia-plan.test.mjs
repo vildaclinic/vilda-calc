@@ -1,12 +1,11 @@
 // Zdarzenia przebiegu z Karty (P-OTYLOSC-DO-KARTY, etap 5, PR 5a): plan zmiany leku, sprawdzenie obu wpisów, powtórka i wiek.
-// PRODUKCYJNE funkcje dziennika i reguł cykli; przełącznik włączony podmianą jednej linii. Dane wyłącznie FIKCYJNE.
+// PRODUKCYJNE funkcje dziennika i reguł cykli. Dane wyłącznie FIKCYJNE.
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { wlaczZdarzenia } from '../support/przelacznik-zdarzen-otylosci.mjs';
 
-const D = wlaczZdarzenia({}), okno = {};
+const okno = {};
 loadBrowserScript('vilda_cykle_leczenia.js', okno);
-const DZIS = okno.VildaDziennikOtylosci; // przełącznik tak jak w aplikacji
+const D = okno.VildaDziennikOtylosci;
 const PID = 'fikcyjny-pacjent-1', WIZYTA = { visitId: '11111111-1111-4111-8111-111111111111', clinicalDateISO: '2026-12-10' };
 const WEG = { drug: 'Wegovy (semaglutyd) – s.c. 1×/tydz.', substance: 'Semaglutyd', dose: '1 mg / tydz.' };
 const MOU = { drug: 'Mounjaro (tirzepatyd) – s.c. 1×/tydz.', substance: 'Tirzepatyd', dose: '2,5 mg / tydz.' };
@@ -104,19 +103,17 @@ describe('powtórka', () => {
 });
 
 describe('wiek', () => {
-  const nowy = (wiek, M = DZIS, opcje) => M.planNowego(stan, PID, dane('continue', { ageYears: undefined, ageMonths: undefined, ...wiek }), opcje);
-  it('nowy wpis bez wieku: odmowa, także przy wyłączonym przełączniku', () => {
-    for (const M of [D, DZIS]) {
-      for (const zly of [{}, { ageYears: null }, { ageYears: '', ageMonths: '' }, { ageYears: 'abc' }, { ageYears: 0, ageMonths: 0 }, { ageYears: 1, ageMonths: -12 }]) {
-        expect([zly, nowy(zly, M)]).toEqual([zly, { ok: false, bledy: ['wiek'] }]);
-      }
+  const nowy = (wiek, opcje) => D.planNowego(stan, PID, dane('continue', { ageYears: undefined, ageMonths: undefined, ...wiek }), opcje);
+  it('nowy wpis bez wieku: odmowa', () => {
+    for (const zly of [{}, { ageYears: null }, { ageYears: '', ageMonths: '' }, { ageYears: 'abc' }, { ageYears: 0, ageMonths: 0 }, { ageYears: 1, ageMonths: -12 }]) {
+      expect([zly, nowy(zly)]).toEqual([zly, { ok: false, bledy: ['wiek'] }]);
     }
     expect(D.planZdarzenia(stan, PID, [ZMIANA[0], { dane: dane('start', { ...MOU, ageYears: 0, ageMonths: 0 }) }])).toMatchObject({ ok: false, bledy: ['wiek'], ktory: 1 });
   });
 
   it('literówka „-1” w miesiącach: dziennik przyjmuje jak monitor, w którym punkt już stoi; zdarzenie z Karty odmawia', () => {
     const zMinusem = { ageYears: 14, ageMonths: -1 };
-    for (const M of [D, DZIS]) expect(nowy(zMinusem, M)).toMatchObject({ ok: true, wersje: [{}, {}, { dane: { ageYears: 14, ageMonths: 0 } }] });
+    expect(nowy(zMinusem)).toMatchObject({ ok: true, wersje: [{}, {}, { dane: { ageYears: 14, ageMonths: 0 } }] });
     expect(D.planZdarzenia(stan, PID, [{ dane: dane('end', zMinusem) }])).toMatchObject({ ok: false, bledy: ['wiek'] });
     expect([D.maWiek(zMinusem), D.maWiek({ ageYears: -1, ageMonths: 30 }), D.maWiek({ ageYears: 14, ageMonths: 2 })]).toEqual([false, false, true]);
   });
@@ -126,7 +123,7 @@ describe('wiek', () => {
   });
 
   it('dawna notatka bez wieku czyta się, przenosi i poprawia', () => {
-    const dawna = nowy({}, DZIS, { bezWieku: true }), n = notatki(dawna.wersje), po = D.zloz(n, LISTA);
+    const dawna = nowy({}, { bezWieku: true }), n = notatki(dawna.wersje), po = D.zloz(n, LISTA);
     expect(po.punkty.at(-1)).toMatchObject({ type: 'continue', ageYears: 0, ageMonths: 0, weight: 90 });
     expect(D.planPoprawki(po, PID, dawna.entryId, { ...po.punkty.at(-1), weight: 89 }).ok).toBe(true);
     const bezWieku = D.zloz([], [{ ...LISTA[0], ageYears: undefined, ageMonths: undefined }]);

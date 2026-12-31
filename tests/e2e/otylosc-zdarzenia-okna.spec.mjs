@@ -1,11 +1,11 @@
-// P-OTYLOSC-ZDARZENIA, etap 5, PR 5c: okna „Włączenie leczenia”, „Dopisz Włączenie” i „Zakończ leczenie” na prawdziwej stronie, klikane
-// jak przez lekarza (docs/OTYLOSC_ETAP5_USTALENIA.md, § 8 „Testy”). Tu trzy główne drogi (zasada P-OTYLOSC-MNIEJ-TESTOW). Pozostałe przypadki, teksty i kody: tests/unit/otylosc-zdarzenia-okna.
+// P-OTYLOSC-ZDARZENIA, etap 5, PR 5c: okna „Włączenie leczenia”, „Dopisz Włączenie”, „Zmień lek” (PR 5d) i „Zakończ leczenie” na prawdziwej stronie, klikane
+// jak przez lekarza (docs/OTYLOSC_ETAP5_USTALENIA.md, § 8 „Testy”). Tu cztery główne drogi (zasada P-OTYLOSC-MNIEJ-TESTOW). Pozostałe przypadki, teksty i kody: tests/unit/otylosc-zdarzenia-okna i otylosc-zmiana-leku.
 // Sejf efemeryczny, osoby i wpisy WYŁĄCZNIE fikcyjne.
 import { expect, test } from '../support/test-czas.mjs';
 import { doAnalizy, okno, wiersz } from '../support/otylosc-kontynuacja.mjs';
 import { widok } from '../support/otylosc-lustro.mjs';
 import { LEK_Z_NOTATKI, CHWILA, OTYLOSC, leczenie } from '../support/otylosc-sekcja.mjs';
-import { DZIS, dorosly, fokus, klik, listy, nowaBezWpisow, odmowa, otworzOkno, poZapisie, przyciski, pustaSekcja, sekcja, strona, wiecej, wypelnij, zapisane } from '../support/otylosc-zdarzenia-okna.mjs';
+import { DZIS, dorosly, fokus, klik, listy, nowaBezWpisow, odmowa, otworzOkno, poZapisie, przyciski, pustaSekcja, sekcja, strona, uklad, W_UKLADZIE, wiecej, wypelnij, zapisane } from '../support/otylosc-zdarzenia-okna.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: CHWILA });
 test.setTimeout(180_000);
@@ -96,7 +96,7 @@ test('bez daty urodzenia i bez daty włączenia: wiek podaje lekarz, potem „Do
   expect((await zapisane(frame, id)).ostatni).toMatchObject({ type: 'continue', wiek: [47, 7] });
 
   await wiecej(frame).click();
-  await expect(sekcja(frame).locator('.vdo-wiecej-lista button')).toHaveText(['Dopisz Włączenie', 'Zakończ leczenie']);
+  await expect(sekcja(frame).locator('.vdo-wiecej-lista button')).toHaveText(['Dopisz Włączenie', 'Zmień lek', 'Zakończ leczenie']);
   await wiecej(frame).click();
   await otworzOkno(frame, 'Dopisz Włączenie');
   await expect(o.locator('#vdoNieznana')).toHaveCount(0);
@@ -114,7 +114,7 @@ test('bez daty urodzenia i bez daty włączenia: wiek podaje lekarz, potem „Do
   await poZapisie(frame, id, 'Zapisano Włączenie: Wegovy.');
   expect((await zapisane(frame, id)).wizyta).toEqual(['start 2026-06-10', `continue ${DZIS}`]);
   await wiecej(frame).click();
-  await expect(sekcja(frame).locator('.vdo-wiecej-lista button')).toHaveText(['Zakończ leczenie']);
+  await expect(sekcja(frame).locator('.vdo-wiecej-lista button')).toHaveText(['Zmień lek', 'Zakończ leczenie']);
 });
 
 test('leczenie znane tylko z notatek o lekach: „+ Włączenie” pod kartą „wg notatek”', async ({ page }) => {
@@ -128,5 +128,32 @@ test('leczenie znane tylko z notatek o lekach: „+ Włączenie” pod kartą �
   await poZapisie(frame, id, 'Zapisano Włączenie: Wegovy.');
   expect(await przyciski(frame)).toEqual(['+ Kontynuacja', 'Więcej']);
   await expect(sekcja(frame)).not.toContainText('wg notatek');
+  expect(bledy).toEqual([]);
+});
+
+test('zmiana leku jednym zapisem na telefonie: dwa wpisy z jednego dnia, a na listach pacjentów nowy lek zamiast dawnego', async ({ page }) => {
+  const { frame, id, bledy } = await strona(page, dorosly());
+  await nowaBezWpisow(frame, id, '124.6', '178');
+  await pustaSekcja(frame);
+  await otworzOkno(frame, '+ Włączenie');
+  await wypelnij(frame, { lek: 'Wegovy', dawka: '2,4 mg / tydz.' });
+  await klik(frame, 'Zapisz Włączenie');
+  await poZapisie(frame, id, 'Zapisano Włączenie: Wegovy.');
+  expect(await listy(frame, id)).toEqual(['leczeni', 'wegovy']);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await otworzOkno(frame, 'Zmień lek');
+  await expect.poll(() => fokus(frame)).toBe('vdoLek');
+  await expect(okno(frame)).toContainText('Wegovy · 2,4 mg / tydz.');
+  await expect(okno(frame).getByLabel(/^Nowy lek \(cykl.2\)$/)).toBeVisible();
+  await wypelnij(frame, { lek: 'Mounjaro', dawka: '2,5 mg / tydz.', komentarz: 'fikcyjny powód zmiany' });
+  expect(await uklad(frame, '.vdo-dialog')).toEqual(W_UKLADZIE);
+  await klik(frame, 'Zmień lek');
+  await poZapisie(frame, id, 'Zmieniono lek: Wegovy → Mounjaro.');
+  expect(await listy(frame, id)).toEqual(['leczeni', 'mounjaro']);
+  const po = await zapisane(frame, id), wpisy = [`start ${DZIS}`, `end ${DZIS}`, `start ${DZIS}`];
+  expect([po.dziennik, po.wizyta]).toEqual([wpisy, wpisy]);
+  expect(po.ostatni).toMatchObject({ masa: 124.6, wzrost: 178, dawka: '2,5 mg / tydz.', komentarz: 'fikcyjny powód zmiany' });
+  expect(await przyciski(frame)).toEqual(['+ Kontynuacja', 'Więcej']);
   expect(bledy).toEqual([]);
 });
