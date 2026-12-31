@@ -70,8 +70,8 @@ test('urządzenie po przeładowaniu wznawia synchronizację i odrzuca wcześniej
   await unlock(page, userId);
   const notice = page.locator('#syncEpochRelinkNotice');
   await expect(notice).toHaveJSProperty('hidden', false);
-  await expect(notice).toContainText('Synchronizacja na tym urządzeniu została zatrzymana');
-  await expect(notice).toContainText('QR');
+  await expect(notice).toContainText('Synchronizacja na tym urządzeniu jest zatrzymana');
+  await expect(notice.locator('#syncEpochRelinkBtn')).toHaveText('Połącz ponownie');
   await expect(page.locator('#syncEpochSettings')).toHaveJSProperty('hidden', true);
   expect(await page.evaluate(pw => window.VildaVault.prepareSyncEpoch(pw).then(() => 'accepted', err => err.code), password))
     .toBe('SYNC_EPOCH_REPAIR_REQUIRED');

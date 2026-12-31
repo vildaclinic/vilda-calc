@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // P-ODZYSKIWANIE-Z-OCZEKIWANIEM. The outermost public vault layer, applied after the growth recovery layer: signing in with
 // the written V4 code understands the server's waiting time and case number. Reviewed in the readable fragment.
 const base = '7f6819623b69b07c019ae551f122fccefbbdbe155143bfd4d71e00985aa4563e';
-const integrated = '681493d4e10a05d17ae596d5e90b491b60987d168919b1820626cc61c0a567ec';
+const integrated = '8351c14d8f48f757745e2220e5841e622a7c939d0516a57954eb6c0951faa50e';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./recovery-wait-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'function SyncEpochCase(';
@@ -39,6 +39,15 @@ const edits = [
   // anything is prepared: a new code that will not work must not be shown.
   ['&& !localStatus.started) await SyncEpochContext(); account.assertCurrent();', '&& !localStatus.started) SyncEpochFullDevice(await SyncEpochContext()); account.assertCurrent();'],
   ["  if(!ctx) return null;\n  const account=await SyncEpochAccount(), state=await v.VildaSyncEpoch.read(account);", "  if(!ctx) return null;\n  SyncEpochFullDevice(ctx);\n  const account=await SyncEpochAccount(), state=await v.VildaSyncEpoch.read(account);"],
+  // P-PONOWNE-POLACZENIE: a device linked again in a later epoch may still have to close the old line.
+  ['grant.slotId!==account.slotId && grant.epoch===1', 'grant.slotId!==account.slotId'],
+  // P-PONOWNE-POLACZENIE: the QR request of a device that lost its link is made with the account open.
+  ["(options && typeof options.ephemeral === 'boolean')", "(options && (typeof options.ephemeral === 'boolean' || options.relink === true))"],
+  ["  QrContinuityRequire(!T(), 'QR_VAULT_UNLOCKED', 'Wyloguj się przed zalogowaniem przez QR.');\n  if (!QrPairingListening",
+    "  const relink = options?.relink === true;\n  if (relink) await QrRelinkNeeded();\n  else QrContinuityRequire(!T(), 'QR_VAULT_UNLOCKED', 'Wyloguj się przed zalogowaniem przez QR.');\n  if (!QrPairingListening"],
+  ['const ephemeral=options?.ephemeral===true;', 'const ephemeral=relink ? !!yt : options?.ephemeral===true;'],
+  ['privateKey: pair.privateKey, assertCurrent, timer };', 'privateKey: pair.privateKey, assertCurrent, timer, relink };'],
+  ['completeQRLogin:QrContinuityComplete,', 'completeQRLogin:QrContinuityComplete,relinkQRLogin:QrContinuityRelink,'],
   ['importSyncCode:SyncEpochImport,', 'importSyncCode:SyncEpochImport,requestRecovery:SyncEpochAsk,recoveryWaits:SyncEpochWaits,recoveryCaseNumber:SyncEpochCaseNumber,'],
 ];
 
