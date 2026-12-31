@@ -18,6 +18,9 @@ const pacjent = (strona, name) => strona.evaluate(n => window.VildaVault.savePat
 
 /** Konto lekarza powstaje przez sejf, więc ekran startowy trzeba zdjąć osobno. */
 async function lekarz(page, context) {
+  // Test włącza synchronizację zaraz po odblokowaniu. Sonda nowego urządzenia (600 ms po nim) trafiałaby w środek tej operacji
+  // i pytała o pobranie danych, zasłaniając pasek. To komputer lekarza, więc jest już sprawdzony.
+  await page.addInitScript(() => sessionStorage.setItem('vilda-probe-done-v1', '1'));
   const konto = await start(page, context, { wait: true });
   await page.evaluate(() => { localStorage.setItem('analyticsConsent', 'denied'); document.querySelector('#vilda-auth-ui-root').style.display = 'none'; document.documentElement.classList.remove('vilda-auth-locked'); document.querySelector('#cookieConsent, .cookie-banner')?.remove(); });
   return konto;
