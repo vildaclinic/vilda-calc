@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { restoreDeletionTraceVaultBaseline } from '../../tools/slad-usuniecia-vault-delta.mjs';
 import { restoreTreatmentPointVaultBaseline } from '../../tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs';
 import { restoreGrowthRecoveryVaultBaseline } from '../../tools/growth-recovery-vault-delta.mjs';
+import { restoreRecoveryWaitVaultBaseline } from '../../tools/recovery-wait-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { dwaUrzadzenia, klon, koniec, zegar } from '../support/dwa-urzadzenia-wizyta.mjs';
@@ -22,7 +23,7 @@ const kody = {};
 const sejf = audyt => ({ 'vilda_vault.js': win => {
   kody[audyt] ||= (() => {
     const kod = readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8'), hak = 'return Bgw_ustaw(tresc, chwila,';
-    const zrodlo = audyt ? restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(kod)))) : kod;
+    const zrodlo = audyt ? restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(restoreRecoveryWaitVaultBaseline(kod))))) : kod;
     expect(zrodlo.split(hak)).toHaveLength(2);
     return new Function('window', 'globalThis', zrodlo.replace(hak, () =>
       'if (window.__bezChwili()) { const dawna = {...tresc}; delete dawna._contentAtISO; delete dawna._pinnedState; delete dawna._visitCorrection; return dawna; }\n  ' + hak));

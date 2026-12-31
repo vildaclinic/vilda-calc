@@ -11,6 +11,7 @@ import { restoreDeletionTraceVaultBaseline } from '../../tools/slad-usuniecia-va
 import { restoreTreatmentPointVaultBaseline } from '../../tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { restoreGrowthRecoveryVaultBaseline } from '../../tools/growth-recovery-vault-delta.mjs';
+import { restoreRecoveryWaitVaultBaseline } from '../../tools/recovery-wait-vault-delta.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-WIEK-DZIEN (docs/clinical/ALGORITHMS.md, decyzje właściciela 2026-12-22 i 2026-12-23): okno „Ktoś inny zmienił
@@ -931,7 +932,7 @@ describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
   // Nad tą warstwą leżą późniejsze: P-LACZENIE-POMIAROW, P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT,
   // P-GH-KOREKTA-WIZYTY i P-BRAMA-DWA-OKNA.
   const vault = restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
-    restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(published))))))));
+    restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(restoreRecoveryWaitVaultBaseline(published)))))))));
   const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
     source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
   it('odtwarza poprzedni obraz bajt w bajt i odrzuca zmienione wejście', () => {

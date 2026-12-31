@@ -659,6 +659,48 @@ html.vilda-nowe-wejscie .vilda-wejscie-stan .vilda-wejscie-wstrzymane {
   color: #8a4a12;
 }
 
+html.vilda-nowe-wejscie .vilda-wejscie-pole {
+  display: block;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-pole > span,
+html.vilda-nowe-wejscie .vilda-wejscie-numer > span {
+  display: block;
+  margin-bottom: var(--space-6px);
+  font-size: 13px;
+  font-weight: 600;
+  color: #41606b;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-pole .vilda-auth-input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-pole textarea {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  resize: vertical;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-numer {
+  padding: var(--space-12px) var(--space-14px);
+  border: var(--border-hairline) solid #d5e6e4;
+  border-radius: var(--radius-13);
+  background: #fff;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-numer strong {
+  font: 600 20px/1.5 ui-monospace, Menlo, Consolas, monospace;
+  color: #10313f;
+}
+
+html.vilda-nowe-wejscie .vilda-wejscie-kod .vilda-auth-actions {
+  display: grid;
+  gap: var(--space-10px);
+  grid-template-columns: 1fr;
+}
+
 html.vilda-nowe-wejscie .vilda-wejscie-zgoda {
   display: grid;
   gap: var(--space-8px);
