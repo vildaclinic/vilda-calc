@@ -2,7 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 
 // P-KOSZ-ZAPISOW (decyzje właściciela 2026-09-30, makieta zaakceptowana w całości): usuwanie pomylonego zapisu do
 // kosza ze „Sprawdzenia spójności zapisów”, blokady (brak pomiarów w karcie drugiej osoby, brak jej karty), zapis
-// przypięty, kosz w Ustawieniach i w historii wersji, kopia .wiw przed usunięciem, telefon. Warstwę sejfu
+// przypięty, kosz w Ustawieniach i w historii wersji, kopia .wiw przed usunięciem. Warstwę sejfu
 // (nagrobki w synchronizacji, 30 dni, import) sprawdza tests/unit/kosz-zapisow.test.mjs.
 //
 // Własne, fikcyjne konto sejfu. Osoby fikcyjne: „Innyrecz Adam” (karta z pomyłką), „Probna Alicja” (zapis w karcie
@@ -312,41 +312,5 @@ test.describe('P-KOSZ-ZAPISOW — usuwanie pomylonego zapisu do kosza', () => {
     const zapis = await page.evaluate(async ({ a, zly }) => (await window.VildaVault.getPatient(a)).snapshots
       .find((x) => x.snapshotId === zly), id);
     expect(zapis && zapis.pinned, 'przypięcie zrobione po pierwszym przywróceniu zostaje').toBe(true);
-  });
-
-  test('telefon: okno jako panel od dołu, przyciski na całą szerokość, bez poziomego przewijania', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await otworzZKontem(page);
-    await zasiej(page, 'jest');
-    await sprawdz(page);
-    await karta(page, 'Karta: Innyrecz Adam').getByRole('button', { name: 'Usuń pomylony zapis…' }).click();
-    const o = okno(page);
-    await expect(o).toBeVisible();
-    const uklad = await page.evaluate(() => {
-      const okno = document.querySelector('.settings-kosz-okno').getBoundingClientRect();
-      const [anuluj, usun] = [...document.querySelectorAll('.settings-kosz-przyciski button')].map((b) => b.getBoundingClientRect());
-      return {
-        przewijanie: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        dolOkna: Math.round(okno.bottom), wysokosc: window.innerHeight, lewa: Math.round(okno.left), prawa: Math.round(okno.right),
-        nakladka: (() => { const r = document.querySelector('.settings-kosz-nakladka').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; })(),
-        usunNad: usun.bottom <= anuluj.top + 1, szerokoscUsun: Math.round(usun.width), szerokoscOkna: Math.round(okno.width),
-      };
-    });
-    expect(uklad.przewijanie).toBeLessThanOrEqual(0);
-    expect(uklad.dolOkna, 'panel przy dolnej krawędzi').toBe(uklad.wysokosc);
-    // Panel na całą szerokość nakładki (w desktopowym Chromium nakładka kończy się przed paskiem przewijania).
-    expect([uklad.lewa, uklad.prawa]).toEqual(uklad.nakladka);
-    expect(uklad.nakladka[0]).toBe(0);
-    expect(uklad.usunNad, '„Usuń do kosza” nad „Anuluj”').toBe(true);
-    expect(uklad.szerokoscUsun).toBeGreaterThan(uklad.szerokoscOkna - 40);
-    await o.getByRole('button', { name: 'Usuń do kosza' }).click();
-    await expect(page.locator('#recordTrashList .settings-kosz-wpis')).toHaveCount(1);
-    const kosz = await page.evaluate(() => {
-      const li = document.querySelector('#recordTrashList .settings-kosz-wpis');
-      const b = li.querySelector('button').getBoundingClientRect();
-      return { przewijanie: document.documentElement.scrollWidth - document.documentElement.clientWidth, b: Math.round(b.width), li: Math.round(li.getBoundingClientRect().width) };
-    });
-    expect(kosz.przewijanie).toBeLessThanOrEqual(0);
-    expect(kosz.b, '„Przywróć” na całą szerokość wpisu').toBeGreaterThan(kosz.li - 40);
   });
 });

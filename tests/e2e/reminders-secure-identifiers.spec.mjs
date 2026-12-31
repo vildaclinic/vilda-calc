@@ -49,37 +49,6 @@ async function verifyAria(locator) {
   expect(broken).toEqual([]);
 }
 
-test('secure fallback preserves outcome DOM/ARIA and native request retry identity', async ({ page }) => {
-  const { note } = await setup(page, 'fictional imported reminder / żółć 2026'); await outcome(page);
-  const dialog = page.locator(OUTCOME);
-  await expect(dialog.locator('h2')).toHaveAttribute('id', new RegExp('^rem-outcome-' + UUID + '-title$'));
-  await verifyAria(dialog);
-  await dialog.getByLabel('Co zostało zrobione? (opcjonalnie)', { exact: true }).fill('Fikcyjna pierwsza treść.');
-  await page.evaluate(() => {
-    const native = window.VildaVault.saveReminderOutcome;
-    window.__secureReminderRequests = [];
-    window.VildaVault.saveReminderOutcome = function (request) {
-      window.__secureReminderRequests.push(structuredClone(request));
-      if (window.__secureReminderRequests.length < 4) return Promise.reject(Error('Fikcyjna próba bez zapisu'));
-      return native.call(this, request);
-    };
-  });
-  const save = dialog.getByRole('button', { name: 'Zapisz wykonanie', exact: true });
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    await save.click(); await expect(dialog.getByRole('alert')).toHaveCount(attempt);
-  }
-  await dialog.getByLabel('Co zostało zrobione? (opcjonalnie)', { exact: true }).fill('Fikcyjna zmieniona treść.');
-  await save.click(); await expect(dialog.getByRole('alert')).toHaveCount(3);
-  await save.click(); await expect(page.locator(`${WORKSPACE} .vb22-notice`)).toContainText('Zapisano w Karcie pacjenta');
-  const data = await page.evaluate(async id => ({ requests: window.__secureReminderRequests,
-    stored: await window.VildaVault.getPatientNote(id) }), note.id);
-  const ids = data.requests.map(request => request.operationId);
-  ids.forEach(id => expect(id).toMatch(new RegExp('^' + UUID + '$')));
-  expect(ids[1]).toBe(ids[0]); expect(ids[2]).not.toBe(ids[0]); expect(ids[3]).toBe(ids[2]);
-  expect(data.requests.map(request => request.id)).toEqual(Array(4).fill(note.id));
-  expect(data.stored.id).toBe(note.id); expect(data.stored.body).toContain('Fikcyjna zmieniona treść.');
-});
-
 test('secure outcome retry after a real committed save reuses the operation and creates one child', async ({ page }) => {
   const { note, ids } = await setup(page); await outcome(page);
   const dialog = page.locator(OUTCOME);

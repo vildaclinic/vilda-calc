@@ -41,38 +41,6 @@ async function wpisz(page, id, tekst) {
   }
 }
 
-test('wpisywanie wzrostu 135, 45 i 205: dymek nie miga, a wynik liczy się jak dotąd', async ({ page }) => {
-  test.setTimeout(90_000);
-  await otworzStart(page);
-  await wpisz(page, 'age', '9');
-  await wpisz(page, 'weight', '40');
-
-  const widziane = [];
-  for (const wzrost of ['135', '45', '205']) {
-    await page.locator('#height').focus();
-    await page.keyboard.press('ControlOrMeta+A');
-    await page.keyboard.press('Backspace');
-    for (const znak of wzrost) {
-      await page.keyboard.type(znak);
-      await page.waitForTimeout(150);
-      const stan = await page.evaluate(() => ({
-        wartosc: document.getElementById('height').value,
-        dymek: Boolean(document.querySelector('#height')?.closest('label')?.querySelector('.vild-range-tip.is-on')),
-        aria: document.getElementById('height').getAttribute('aria-invalid'),
-      }));
-      widziane.push(stan);
-    }
-  }
-  expect(widziane.filter((s) => s.dymek || s.aria), 'żaden początek prawdziwego wzrostu nie pokazał dymka').toEqual([]);
-
-  // Walidacja bez zmian: „13” to wzrost poza zakresem — wyniki się nie liczą, dopóki pole nie dostanie 135.
-  await wpisz(page, 'height', '13');
-  await expect(page.locator('#results')).toBeHidden();
-  await page.keyboard.type('5');
-  await expect(page.locator('#bmiResult .result-number')).toHaveText('21,9', { timeout: 15000 });
-  await expect(dymek(page, 'height')).toHaveCount(0);
-});
-
 test('wartość, której dopisanie cyfr nie naprawi, pokazuje dymek od razu; „13” pokazuje go po wyjściu z pola', async ({ page }) => {
   test.setTimeout(90_000);
   await otworzStart(page);

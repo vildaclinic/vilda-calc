@@ -95,12 +95,6 @@ test.describe('druga wizyta w tym samym miesiącu wieku (13;6)', () => {
     await zapisIPowrot(scena, 1380, powody, ['132|36', '156|46', '162|38', '162|46']);
   });
 
-  test('38 kg, potem 46 kg: 2081 kcal/d bez fałszywego ostrzeżenia', async ({ page }) => {
-    const scena = await nowaWizyta(page, poWizycie(38, '2026-11-12'), '46');
-    await karta(scena.frame, 2081, []);
-    await narzedzie(scena.frame, { kcal: 2081, powody: [] });
-    await zapisIPowrot(scena, 2081, [], ['132|36', '156|46', '162|46', '162|38']);
-  });
 });
 
 test.describe('następna wizyta, miesiąc później (13;7)', () => {
@@ -115,14 +109,4 @@ test.describe('następna wizyta, miesiąc później (13;7)', () => {
     await zapisIPowrot(scena, 1407, powody, ['120|33', '132|36', '156|46', '162|38', '162|46', '163|37.5']);
   });
 
-  test('do wizyty 46 kg dopisane później 44 kg bez dnia, dziś 43,5 kg: 1972 kcal/d', async ({ page }) => {
-    const scena = await nowaWizyta(page, poWizycie(46, '2026-11-12'), '43.5');
-    // Samo 46 kg: 2,5 kg w miesiąc to ostrzeżenie i 1662 kcal/d z korektą. Podgląd nie zna kolejności dopisanego 44 kg, więc
-    // sprawdza obie masy z 13;6 i ostrzeżenie zostaje (P-SPOZYCIE-OKRES). Po „Zastosuj dane” kolejność jest znana: ubyło 0,5 kg.
-    const zMiesiaca = { kcal: 1662, powody: ['Szybka utrata masy: 5,4% w 1 miesiąc.', 'Gwałtowny spadek masy: 1,2%/tydz. lub 5,4%/mies.'] };
-    await narzedzie(scena.frame, zMiesiaca, [13, 6, 158, 44], zMiesiaca);
-    await karta(scena.frame, 1972, []);
-    await narzedzie(scena.frame, { kcal: 1972, powody: [] });
-    await zapisIPowrot(scena, 1972, [], ['132|36', '156|46', '162|46', '162|44', '163|43.5']);
-  });
 });

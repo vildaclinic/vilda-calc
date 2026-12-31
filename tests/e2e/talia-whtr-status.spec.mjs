@@ -58,15 +58,6 @@ test.describe('P-TALIA — obwód talii i WHtR w Statusie dorosłego', () => {
     await expect(w).toHaveClass(/vilda-patient-stat--improve/);
   });
 
-  test('TALIA-2: kobieta 165 cm, talia 90 cm → znacznie podwyższone (alert); WHtR 0,55', async ({ page }) => {
-    await otworzZKontem(page);
-    await zalozIOtworz(page, { imie: 'Talia-B', plec: 'F', wiekLat: 52, wzrost: 165, masa: 80, talia: 90 });
-    const t = kafelek(page, 'Obwód talii');
-    await expect(t).toContainText('znacznie podwyższone ryzyko (kobiety ≥ 88 cm)');
-    await expect(t).toHaveClass(/vilda-patient-stat--alert/);
-    await expect(kafelek(page, 'Talia / wzrost')).toContainText('0,55');
-  });
-
   test('TALIA-3: BMI ≥ 35 — talia oceniona, WHtR bez werdyktu; norma → zielony', async ({ page }) => {
     await otworzZKontem(page);
     await zalozIOtworz(page, { imie: 'Talia-C', plec: 'M', wiekLat: 47, wzrost: 167, masa: 112.4, talia: 118 });

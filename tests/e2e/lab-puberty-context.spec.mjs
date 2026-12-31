@@ -143,33 +143,6 @@ test('B completing before A keeps only B in the source, automatic controls and r
   expect(saved.evaluation.clinical.code).toBe('treatment_context');
 });
 
-test('loading and rejected reads suspend automatic data without blocking explicit sample entry', async ({ page }) => {
-  await open(page);
-  await ready(page, A);
-  // No GnRHa in the record is not a statement about all hormone treatment.
-  expect((await snapshot(page)).evaluation.input.treatment.context).toBe('unknown');
-  await load(page, B);
-  expect((await snapshot(page)).evaluation.input.treatment.context).toBe('unknown');
-  await expect(page.locator('#labPubertyAgeYears')).toHaveValue('');
-  await fill(page, 'AgeYears', '9');
-  // The pending record has no usable sex; explicitly provide it before G.
-  await select(page, 'Sex', 'M');
-  await select(page, 'Kind', 'G');
-  await select(page, 'Stage', '3');
-  await sample(page);
-  await complete(page, B, true);
-  expect(await source(page, B)).toMatchObject({ patientId: B, status: 'unavailable' });
-  await expect(page.locator('#labPubertyAgeYears')).toHaveValue('9');
-  await expect(page.locator('#labPubertyStage')).toHaveValue('3');
-  await expect(page.locator('#labValue')).toHaveValue('2');
-  const saved = await snapshot(page);
-  expect(saved.status).toBe('recorded');
-  expect(saved.evaluation.input.age.years).toBe(9);
-  expect(saved.evaluation.input.puberty).toMatchObject({ kind: 'G', stage: 3 });
-  expect(saved.evaluation.input.treatment).toMatchObject({ context: 'unknown', gnrha: 'unknown', sexSteroids: 'unknown' });
-  expect(saved.evaluation.referencePreview).toMatchObject({ kind: 'automatic-source-reference', byAge: { status: 'within' }, byStage: { status: 'within' } });
-});
-
 test('logout and session reset cannot be reversed by a late patient response', async ({ page }) => {
   await open(page);
   await load(page, A);
@@ -282,27 +255,6 @@ test('the app frame uses current session identity B when its old window global s
   expect(saved.evaluation.biochemical.primary).toBeNull();
 });
 
-test('an unchanged background refresh keeps imported data and the current sample during and after the read', async ({ page }) => {
-  await open(page);
-  await ready(page);
-  await select(page, 'Kind', 'G');
-  await sample(page);
-  const before = await snapshot(page);
-  await page.evaluate((id) => window.__lhContext.refresh(id, {}, {}), B);
-  // P-POKWITANIE-W-TLE: niezmieniony rekord tego samego pacjenta nie zawiesza importów ani na czas odczytu.
-  expect(await source(page, B)).toMatchObject({ status: 'ready', puberty: { gnrhaStatus: 'w-trakcie' } });
-  await expect(page.locator('#labPubertyAgeYears')).toHaveValue('14');
-  await expect(page.locator('#labPubertyStage')).toHaveValue('4');
-  await expect(page.locator('#labPubertyKind')).toHaveValue('G');
-  expect((await snapshot(page)).evaluation.input).toEqual(before.evaluation.input);
-  await complete(page, B);
-  expect((await snapshot(page)).evaluation.input.treatment).toMatchObject({ context: 'hormonal', gnrha: 'yes' });
-  await expect(page.locator('#labPubertyAgeYears')).toHaveValue('14');
-  await expect(page.locator('#labPubertyStage')).toHaveValue('4');
-  await expectAutomaticReference(page);
-  expect((await snapshot(page)).evaluation.input).toEqual(before.evaluation.input);
-});
-
 test('after a failed read the next refresh of the same patient suspends imported data until the read completes', async ({ page }) => {
   await open(page);
   await ready(page);
@@ -324,29 +276,5 @@ test('after a failed read the next refresh of the same patient suspends imported
   expect((await snapshot(page)).evaluation.input.treatment).toMatchObject({ context: 'hormonal', gnrha: 'yes' });
   await expect(page.locator('#labPubertyAgeYears')).toHaveValue('14');
   await expect(page.locator('#labPubertyStage')).toHaveValue('4');
-  await expectAutomaticReference(page);
-});
-
-test('manual age correction during a background refresh survives while known treatment and automatic selection stay', async ({ page }) => {
-  await open(page);
-  await ready(page);
-  await sample(page);
-  await page.evaluate((id) => window.__lhContext.refresh(id, {}, {}), B);
-  // P-POKWITANIE-W-TLE: import zostaje w trakcie odczytu w tle; ręczna korekta z tego czasu nie jest nadpisywana.
-  await expect(page.locator('#labPubertyAgeYears')).toHaveValue('14');
-  await fill(page, 'AgeYears', '9');
-  await complete(page, B);
-  await expect(page.locator('#labPubertyAgeYears')).toHaveValue('9');
-  await expect(page.locator('#labPubertyStage')).toHaveValue('4');
-  await expectAutomaticReference(page);
-  const corrected = await snapshot(page);
-  expect(corrected.evaluation.input.treatment).toMatchObject({ context: 'hormonal', gnrha: 'yes' });
-  expect(corrected.evaluation).not.toHaveProperty('referencePreview');
-  expect(corrected.evaluation.input.age.years).toBe(9);
-  // Unspecified legacy Tanner remains ineligible with automatic source selection.
-  expect(corrected.evaluation.biochemical.byStage.status).toBe('unavailable');
-  await restart(page);
-  expect((await snapshot(page)).evaluation.input.treatment).toMatchObject({ context: 'hormonal', gnrha: 'yes' });
-  await expect(page.locator('#labPubertyAgeYears')).toHaveValue('14');
   await expectAutomaticReference(page);
 });

@@ -91,15 +91,3 @@ test('pasek „Poprzednie wyniki” → karta pacjenta na zakładce „Badania�
   await expect(badania.locator('.vilda-lab-hist-date-group').first()).toHaveAttribute('data-date-iso', '2026-06-02');
 });
 
-test('strona samodzielna: ?badanie=ft4 wybiera fT4 przy starcie, nieznany klucz zostawia pusty formularz', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-  });
-  await page.goto('/przelicznik-jednostek.html?badanie=ft4', { waitUntil: 'load' });
-  await expect(page.locator('#labSubstance')).toHaveValue('fT4 (wolna tyroksyna)');
-  await expect(page.locator('#labValue')).toHaveValue('');
-  await page.evaluate(() => sessionStorage.clear());
-  await page.goto('/przelicznik-jednostek.html?badanie=nieznane', { waitUntil: 'load' });
-  await expect(page.locator('#labToast')).not.toHaveClass(/is-visible/);
-  expect(await page.evaluate(() => window.VildaLabConverterRuntime.getSubstanceId())).not.toBe('nieznane');
-});

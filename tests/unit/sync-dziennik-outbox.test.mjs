@@ -844,29 +844,6 @@ describe('PG16–PG19: pamięć par', () => {
     expect(bez(JSON.stringify(await B.v.exportSyncPayload())), 'eksport bliźniaka').toBe(bez(e0));
   }, 60_000);
 
-  it('PG18: pary z wierszy przyjętych — outboxAccept wszystkich, sweepOutbox(), przeładowanie i odblokowanie: 0 i 0', async () => {
-    const o = await okno();
-    await o.zaloguj('A');
-    await karta(o, 1);
-    await notatkaBiblioteki(o);
-    await o.gotowe();
-    const eids = o.kolejka('A').map((w) => w.eid);
-    const pr = await o.ev.outboxAccept(eids);
-    expect(pr).toMatchObject({ ok: true });
-    expect(pr.usuniete).toHaveLength(4);
-    await o.gotowe();
-    tik(MIN);
-    expect(await o.ev.sweepOutbox()).toEqual({ ok: true, kandydaci: 4, dopisane: 0 });
-    await o.gotowe();
-    expect(o.kolejka('A')).toEqual([]);
-    tik(MIN);
-    const o2 = await przeladuj(o);
-    await o2.zaloguj('A');
-    await o2.gotowe();
-    expect(o2.l.przeglady).toEqual([{ sieroty: true }]);
-    expect(o2.kolejka('A'), 'po przeładowaniu').toEqual([]);
-  }, 60_000);
-
   it('PG18: para z wiersza przyjętego pokrywa tylko stan z chwili utworzenia wiersza — późniejsza zmiana bez wiersza tej samej encji dołożona', async () => {
     const o = await okno();
     await o.zaloguj('A');

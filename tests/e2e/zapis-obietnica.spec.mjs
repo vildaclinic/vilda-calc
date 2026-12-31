@@ -60,30 +60,6 @@ const KOMPLET = {
 };
 
 test.describe('saveUserData() pozwala poczekać na zapis', () => {
-  test('zaraz po await rekord jest już w sejfie — bez odpytywania', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworzZKontem(page);
-    await wpisz(page, KOMPLET);
-
-    const wynik = await page.evaluate(async () => {
-      const przed = (await window.VildaVault.listPatients()).length;
-      const zwrocone = await window.saveUserData();
-      // ŻADNEGO czekania między zapisem a odczytem. To jest cała treść tego testu.
-      const po = await window.VildaVault.listPatients();
-      return {
-        przed,
-        po: po.length,
-        wersji: po.length ? (await window.VildaVault.getPatient(po[0].patientId)).snapshotCount : 0,
-        zwroconeMaNazwe: Boolean(zwrocone && zwrocone.name),
-      };
-    });
-
-    expect(wynik.przed).toBe(0);
-    expect(wynik.po, 'pacjent jest w sejfie natychmiast po await').toBe(1);
-    expect(wynik.wersji).toBeGreaterThan(0);
-    expect(wynik.zwroconeMaNazwe, 'obietnica rozwiązuje się tym samym payloadem, co dawniej').toBe(true);
-  });
-
   test('drugi zapis też jest domknięty przed powrotem z await', async ({ page }) => {
     test.setTimeout(120_000);
     await otworzZKontem(page);
@@ -97,21 +73,6 @@ test.describe('saveUserData() pozwala poczekać na zapis', () => {
       return (await window.VildaVault.getPatient(lista[0].patientId)).snapshotCount;
     });
     expect(wersji, 'druga wizyta dopisana i widoczna od razu').toBeGreaterThan(1);
-  });
-
-  test('niekompletny formularz nadal oddaje null, a nie obietnicę udanego zapisu', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworzZKontem(page);
-    await wpisz(page, { lastName: 'Obietnicowa', firstName: 'Zofia', age: '9', ageMonths: '0' });
-
-    const wynik = await page.evaluate(async () => {
-      const zwrocone = await window.saveUserData();
-      return { zwrocone, ilu: (await window.VildaVault.listPatients()).length };
-    });
-    // Wczesne wyjścia zostają synchroniczne — `await` radzi sobie z jednym i z drugim,
-    // więc wołający ma jednolity sposób użycia, a „nie zapisano" nadal znaczy null.
-    expect(wynik.zwrocone).toBeNull();
-    expect(wynik.ilu, 'nic nie trafiło do sejfu').toBe(0);
   });
 
   test('awaria sejfu nie odrzuca obietnicy — wołający nie dostaje nieobsłużonego błędu',

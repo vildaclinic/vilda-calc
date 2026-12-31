@@ -926,8 +926,7 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
      odbiornika przeniesione z `gh_therapy_monitor.js` bez zmian (razem z gałęziami dawnego skoku do punktu GH, których
      od 5a nikt nie wywołuje); nowe są tylko nasłuchy zebrane w jednym miejscu. Monitor zostawia u siebie dojście do
      wiersza punktu (`window.ghTherapyMonitorSkok`).
-     Skok do otyłości działa także wtedy, gdy pliku monitora GH nie ma na stronie (`tests/e2e/otylosc-skok-docpro.spec.mjs`,
-     SK-6; `tests/unit/gh-obesity-owned-import.test.mjs`); co budzi odbiornik — `tests/unit/skok-docpro-odbiornik.test.mjs`.
+     Skok do otyłości działa także wtedy, gdy pliku monitora GH nie ma na stronie (`tests/unit/gh-obesity-owned-import.test.mjs`); co budzi odbiornik — `tests/unit/skok-docpro-odbiornik.test.mjs`.
      Dla lekarza nic się nie zmienia.
   3. **Wyłączenie GH w DocPro** (E5 12, 13) — jeszcze bez zgody: najwcześniej 2026-12-28 (2 tygodnie po scaleniu #1276,
      E5 14), bez zgłoszeń braków w Karcie i wyłącznie na osobne słowo właściciela. Razem z monitorem znikają gałęzie

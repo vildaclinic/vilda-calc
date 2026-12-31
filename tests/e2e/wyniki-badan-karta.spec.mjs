@@ -175,33 +175,6 @@ test('Notatki: nowa notatka bez szablonu „Wynik badania”; wynik oczekująceg
   await expect(sekcjaBadan(page).locator('.vilda-lab-hist-result-row')).toHaveCount(1);
 });
 
-test('telefon 390 px: wiersze Historii co najmniej 44 px, akcje wyniku w Badaniach, bez poziomego przewijania', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const patientId = await otworzSejf(page);
-  const ids = await zapiszWyniki(page, patientId);
-  await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid, null, null, { activeTab: 'timeline' }), patientId);
-  await czekajNaHistorie(page);
-  const wiersze = sekcjaHistorii(page).locator('.vilda-wb-hist-result');
-  await expect(wiersze).toHaveCount(5);
-  for (const box of await wiersze.evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
-
-  await sekcjaHistorii(page).locator(`.vilda-wb-hist-result[data-note-id="${ids.tsh}"]`).click();
-  await czekajNaBadania(page);
-  const szczegoly = page.locator(`.vilda-lab-hist-result-details[data-note-id="${ids.tsh}"]`);
-  await expect(szczegoly).toBeVisible();
-  for (const name of ['Edytuj wpis', 'Usuń wpis']) {
-    const height = await szczegoly.getByRole('button', { name, exact: true }).evaluate((button) => button.getBoundingClientRect().height);
-    expect(height).toBeGreaterThanOrEqual(44);
-  }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
-
-  await page.locator('#labResultDetailsDialog .vilda-lab-hist-details-close').click();
-  await page.locator('.vilda-patient-tab[data-tab="notes"]').click();
-  await expect(sekcjaNotatek(page).getByRole('button', { name: 'Wyniki badań (5) są w zakładce Badania →' })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
-});
-
 test('wynik opisowy (bez liczby i oceny) zostaje w Historii pełnym wpisem z tytułem; w Notatkach go nie ma', async ({ page }) => {
   const patientId = await otworzSejf(page);
   const ids = await page.evaluate(async (pid) => {

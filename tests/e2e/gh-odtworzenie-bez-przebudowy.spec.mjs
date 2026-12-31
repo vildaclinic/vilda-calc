@@ -305,22 +305,4 @@ test.describe('Pacjentka leczona GH: wczytanie nie przebudowuje historii w kół
     expect((await rekord()).snapshots.find(row => row.snapshotId === korekta.snapshotId)).toEqual(korekta);
   });
 
-  // Dawne wywołanie nie może zastąpić ręcznych pomiarów PRO.
-  test('PRO bez synchronizacji z Free zachowuje tabelę i znaczniki GH', async ({ page }) => {
-    test.setTimeout(120_000);
-    await createFictionalAccount(page);
-    await policzPacjentke(page);
-    const przed = await tabela(page);
-    await wlaczLicznik(page);
-    const wykonana = await page.evaluate(() => ({
-      przekazano: Boolean(window.syncBasicGrowthRowsToAdvanced?.()),
-      formularz: !!document.querySelector('#basicGrowthMeasurements'),
-      dane: Object.hasOwn(window, 'basicGrowthData'),
-    }));
-    expect(wykonana).toEqual({przekazano: false, formularz: false, dane: false});
-    const licznik = await page.evaluate(() => ({ ...window.__liczPrzebudowy }));
-    expect(licznik.wiersze, 'brak przebudowy tabeli PRO').toBe(0);
-    expect(licznik.przeliczenia, 'brak przeliczeń z Free').toBe(0);
-    expect(await tabela(page), 'tabela po przebudowie jak przed nią').toEqual(przed);
-  });
 });

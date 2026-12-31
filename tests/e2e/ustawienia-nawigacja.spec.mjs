@@ -65,24 +65,6 @@ test.describe('U4 — kłódka na „Logowaniu na innych urządzeniach"', () => 
       .not.toHaveAttribute('open', '');
   });
 
-  test('kłódka tłumaczy się użytkownikowi', async ({ page }) => {
-    await otworzJakoGosc(page);
-    await page.locator('#settings-section-login summary').click();
-    await expect(page.locator('#settings-section-login .settings-lock-tip'))
-      .toContainText('Zaloguj się');
-  });
-
-  test('sekcje działające bez konta zostają otwarte', async ({ page }) => {
-    // Kontrola negatywna: kłódka nie może rozlać się na ustawienia lokalne.
-    await otworzJakoGosc(page);
-    for (const id of ['settings-section-appearance', 'settings-section-chart-visibility']) {
-      await expect(zablokowana(page, id), `${id} nie wymaga konta`).toHaveCount(0);
-    }
-    const wyglad = page.locator('#settings-section-appearance');
-    await wyglad.locator('summary').click();
-    await expect(wyglad).toHaveAttribute('open', '');
-  });
-
   test('po zalogowaniu kłódka znika i sekcja się otwiera', async ({ page }) => {
     await otworzZKontem(page);
     await expect(zablokowana(page, 'settings-section-login')).toHaveCount(0);
@@ -92,54 +74,28 @@ test.describe('U4 — kłódka na „Logowaniu na innych urządzeniach"', () => 
   });
 });
 
-test.describe('U5 — pozycja „Elementy siatek" w podnawigacji', () => {
-  test('link prowadzi do sekcji widoczności elementów siatek', async ({ page }) => {
-    await otworzZKontem(page);
-    const link = page.locator('.settings-subnav-link[data-target="settings-section-chart-visibility"]');
-    await expect(link, 'sekcja bez pozycji w menu jest nie do znalezienia').toHaveCount(1);
-    await expect(link).toContainText('Elementy siatek');
-
-    await link.click();
-    await expect(page.locator('#settings-section-chart-visibility')).toHaveAttribute('open', '');
-  });
-
-  test('menu wymienia wszystkie sekcje strony', async ({ page }) => {
-    await otworzZKontem(page);
-    const rozjazd = await page.evaluate(() => {
-      const sekcje = [...document.querySelectorAll('details.settings-accordion[id^="settings-section-"]')]
-        .map((d) => d.id);
-      const menu = [...document.querySelectorAll('.settings-subnav-link[data-target]')]
-        .map((a) => a.dataset.target);
-      return sekcje.filter((id) => !menu.includes(id));
-    });
-    expect(rozjazd, 'sekcje bez pozycji w menu').toEqual([]);
-  });
-});
-
 test.describe('U6 — deep-link po haszu', () => {
   // Hasz niebędący poprawnym selektorem CSS wywalał `querySelector(hash)`, a wyjątek leciał
   // z bloku DOMContentLoaded — razem z rejestracją nasłuchu `hashchange`. Efekt: jeden taki
   // adres wyłączał deep-linki na całą wizytę, nie tylko dla siebie.
-  for (const zly of ['#3', '#!/start']) {
-    test(`adres z haszem „${zly}" nie zabija linków do sekcji`, async ({ page }) => {
-      const bledy = [];
-      page.on('pageerror', (e) => bledy.push(String(e)));
+  test('adres z haszem „#3" nie zabija linków do sekcji', async ({ page }) => {
+    const bledy = [];
+    page.on('pageerror', (e) => bledy.push(String(e)));
 
-      await page.goto(`/ustawienia.html${zly}`, { waitUntil: 'load' });
-      await page.getByRole('button', { name: 'Korzystaj bez logowania' }).click();
-      await page.waitForFunction(
-        () => !document.documentElement.classList.contains('vilda-auth-locked'),
-      );
+    await page.goto('/ustawienia.html#3', { waitUntil: 'load' });
+    await page.getByRole('button', { name: 'Korzystaj bez logowania' }).click();
+    await page.waitForFunction(
+      () => !document.documentElement.classList.contains('vilda-auth-locked'),
+    );
 
-      // Właściwy pomiar: po złym haszu kolejny, poprawny deep-link ma dalej działać.
-      await page.evaluate(() => { window.location.hash = 'settings-section-chart'; });
-      await expect(page.locator('#settings-section-chart'),
-        'nasłuch hashchange przeżył zły hasz').toHaveAttribute('open', '');
+    // Właściwy pomiar: po złym haszu kolejny, poprawny deep-link ma dalej działać.
+    await page.evaluate(() => { window.location.hash = 'settings-section-chart'; });
+    await expect(page.locator('#settings-section-chart'),
+      'nasłuch hashchange przeżył zły hasz').toHaveAttribute('open', '');
 
-      expect(bledy.filter((b) => /openSectionFromHash|not a valid selector|SyntaxError/i.test(b)),
-        'żaden wyjątek z obsługi hasza').toEqual([]);
-    });
-  }
+    expect(bledy.filter((b) => /openSectionFromHash|not a valid selector|SyntaxError/i.test(b)),
+      'żaden wyjątek z obsługi hasza').toEqual([]);
+  });
 
   test('poprawny deep-link otwiera sekcję już przy wejściu', async ({ page }) => {
     // Kontrola dodatnia: to jest zachowanie, którego nie wolno zepsuć przy naprawie.
@@ -149,16 +105,5 @@ test.describe('U6 — deep-link po haszu', () => {
       () => !document.documentElement.classList.contains('vilda-auth-locked'),
     );
     await expect(page.locator('#settings-section-chart-visibility')).toHaveAttribute('open', '');
-  });
-
-  test('deep-link nie otwiera sekcji pod kłódką', async ({ page }) => {
-    await page.goto('/ustawienia.html#settings-section-login', { waitUntil: 'load' });
-    await page.getByRole('button', { name: 'Korzystaj bez logowania' }).click();
-    await page.waitForFunction(
-      () => !document.documentElement.classList.contains('vilda-auth-locked'),
-    );
-    await expect(zablokowana(page, 'settings-section-login')).toHaveCount(1);
-    await expect(page.locator('#settings-section-login'),
-      'link z zewnątrz nie omija bramki logowania').not.toHaveAttribute('open', '');
   });
 });

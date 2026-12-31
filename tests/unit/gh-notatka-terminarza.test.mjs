@@ -10,12 +10,11 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // - nowy kod — prawdziwy moduł i prawdziwe funkcje karty, które go wołają (_tzSaveVisit, _tzFmtNaPodanie, wycięte
 //   parserem z bieżącego gh_igf_therapy.js), z prawdziwym VildaGhDawka i atrapą zapisu.
 // Losowe, powtarzalne przypadki (także wartości spoza normalnego zakresu: brak, NaN, tekst, zero, ujemne) i przypadki
-// wybrane ręcznie. Okno i cały wpis z prawdziwego DocPro sprawdza tests/e2e/gh-notatka-terminarza.spec.mjs.
+// wybrane ręcznie.
 // Jedna zamierzona różnica (P-GH-KONTROLA-DOWIAZANIE, decyzja właściciela 2026-12-09, pytanie 13, makieta P1–P3):
 // punktZgodnyZKarta = dawna zgodność ORAZ ta sama masa (0,1 kg) i dawka w mg/d (0,01 mg) — reguła zgodnaMasaIDawka niżej,
 // zapisana w teście wprost z decyzji, nie skopiowana z modułu.
 
-const ZRODLO_MODULU = readFileSync(new URL('../../vilda_gh_dawka_dane.js', import.meta.url), 'utf8');
 const ZRODLO_KARTY = readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
 const WYROCZNIA = readFileSync(new URL('../fixtures/gh-notatka-terminarza-przed.txt', import.meta.url), 'utf8');
 
@@ -242,33 +241,6 @@ describe('VildaGhTerminarz = dawna notatka wizyty kontrolnej karty GH/IGF-1', ()
     expect(T.punktZgodnyZKarta({ drug: 'Ngenla 24 mg', program: 'SNP', dose: 21.8 / 33, doseUnit: 'mg/kg/tydz', weight: 33 },
       { drug: 'Ngenla 24 mg', program: 'SNP', mgKgWeek: 21.8 / 33, weight: 33, mgDay: 21.8 / 7 })).toBe(true);
   });
-
-  it('porównanie wykrywa zmianę: zmieniony moduł (zdanie, dawka do 2 miejsc, masa, mg/d, długość, Increlex, ghPointId, granica wieku) nie przechodzi porownaj()', () => {
-    for (const [stare, nowe] of [["'Masa: '", "'Masa ciała: '"], ['d1.toFixed(3) === d2.toFixed(3)', 'd1.toFixed(2) === d2.toFixed(2)'],
-      ['w1.toFixed(1) === w2.toFixed(1)', 'w1.toFixed(0) === w2.toFixed(0)'], ['m1.toFixed(2) === m2.toFixed(2)', 'm1.toFixed(1) === m2.toFixed(1)'],
-      ['(weekly ? d1 / 7 * w1 : d1 * w1)', '(d1 * w1)'],
-      ['dlugoscMin: 20', 'dlugoscMin: 15'], ["' mg/kg na podanie'", "' mg/kg/podanie'"],
-      ['payload.ghPointId = String(v.ghPointId)', 'payload.ghPointId = v.ghPointId'], ['(t > 0 && t < 1000)', '(t > 0 && t <= 1000)']]) {
-      expect(ZRODLO_MODULU.split(stare).length - 1, stare).toBe(1);
-      // Okno ze zmienionym modułem i tymi samymi funkcjami karty; ten sam realm, więc toEqual porównuje wprost.
-      const w = {};
-      loadBrowserScript('vilda_gh_programy_dane.js', w);
-      new Function('window', 'globalThis', ZRODLO_MODULU.replace(stare, nowe))(w, w);
-      loadBrowserScript('vilda_gh_dawka.js', w);
-      w.__zapisy = [];
-      w.VildaVault = { savePatientNote: (p) => { w.__zapisy.push(p); return 'zapisano'; } };
-      const Nm = karta(w);
-      const los = losowy(7);
-      let wykrytych = 0;
-      for (let i = 0; i < 3000; i++) {
-        try { porownaj(przypadek(los), `mutant #${i}`, w.VildaGhTerminarz, Nm); } catch (_) { wykrytych++; }
-      }
-      expect(wykrytych, `${stare} → ${nowe}`).toBeGreaterThan(0);
-    }
-    // Ten sam przebieg z prawdziwym modułem: bez wykrytych różnic (porównanie nie zgłasza fałszywie).
-    const los = losowy(7);
-    for (let i = 0; i < 3000; i++) porownaj(przypadek(los), `kontrola #${i}`);
-  }, 120_000);
 
   it('karta woła moduł, a dawnych funkcji notatki w niej nie ma', () => {
     for (const stara of ['function _tzFmtNum(', 'function _tzPointMatchesCard(', 'function _tzVisitFromPoint(', 'function _tzVisitFromCard(',

@@ -123,19 +123,3 @@ test('Karta pacjenta (terminarz): „Skopiuj podsumowanie wyników" bez znaków 
   expect(wynik.zModulem).toMatch(/BMI: [0-9]+,[0-9] kg\/m2/);
 });
 
-test('Przelicznik jednostek: kliknięta wartość „μmol/L" trafia do schowka ze znakiem mikro z Windows-1250', async ({ page }) => {
-  await przechwycSchowek(page);
-  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaSchowek) && Boolean(document.getElementById('labSubstance')));
-  // Kortyzol 400 w jednostce domyślnej — w tabeli wyników wiersz „μmol/L" z grecką literą mi.
-  await page.locator('#labSubstance').fill('Kortyzol');
-  await page.locator('#labSubstanceDropdown [data-id="cortisol"]').click();
-  await page.locator('#labValue').fill('400');
-  const komorka = page.locator('#labResultsCard td.lab-value[data-copy-text*="\u03BCmol/L"]');
-  await expect(komorka, 'kontrola: wiersz z greckim „\u03BC" w jednostce').toHaveCount(1, { timeout: 15000 });
-
-  // Tabela wszystkich jednostek bywa zwinięta — klik idzie w prawdziwą komórkę, przez prawdziwy nasłuch tabeli.
-  const wynik = await zModulemIBez(page, () => komorka.evaluate((td) => td.click()));
-  sprawdz(wynik);
-  expect(wynik.zModulem).toMatch(/^[0-9][0-9 ,]* \u00B5mol\/L$/);
-});

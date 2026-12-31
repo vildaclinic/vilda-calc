@@ -588,23 +588,6 @@ describe('P-AKTUALIZACJE-USTAWIENIA: sekcja „Aktualizacje aplikacji”', () =>
 
 describe('P-AKTUALIZACJE-USTAWIENIA: strażniki źródła', () => {
   const zrodlo = czytaj(PLIK);
-  const START = '/* P-AKTUALIZACJE-USTAWIENIA';
-  const KONIEC = '/* /P-AKTUALIZACJE-USTAWIENIA */';
-  const blok = zrodlo.slice(zrodlo.indexOf(START), zrodlo.indexOf(KONIEC) + KONIEC.length);
-  const bezKomentarzy = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/[^\n]*/g, '$1');
-
-  it('S1: blok między kolejką a wersją; cały plik ASCII; tylko textContent i atrybuty; bez magazynów i sieci poza update()', () => {
-    expect(zrodlo.split(START).length).toBe(2);
-    expect(zrodlo.indexOf(START)).toBeGreaterThan(zrodlo.indexOf('/* /P-SYNC-WIDOK-KOLEJKI */'));
-    expect(zrodlo.indexOf(KONIEC)).toBeLessThan(zrodlo.indexOf('/* P-WERSJA-APLIKACJI ('));
-    expect(zrodlo).toMatch(/^[\x00-\x7F]*$/); // eslint-disable-line no-control-regex -- strażnik ASCII
-    const kod = bezKomentarzy(blok);
-    expect(kod).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\bfetch\(|localStorage|sessionStorage|\bcaches\b|\.style\b|cssText|setProperty/);
-    expect(kod).not.toMatch(/(^|[^.\w])(document|navigator)\b/);
-    expect(kod).not.toMatch(/\d+\.\d+\.\d+/);
-    expect(kod.match(/postMessage\(\{ type: '[A-Z_]+' \}/g)).toEqual(["postMessage({ type: 'VILDA_WERSJA' }"]);
-    expect(kod).toMatch(/\(window\);\s*$/);
-  });
 
   it('S2: ustawienia.html — sekcja po „Konto i bezpieczeństwo”, przed strefą niebezpieczną, poza kłódką, z pozycją w menu', () => {
     const html = czytaj('ustawienia.html');

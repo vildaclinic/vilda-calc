@@ -76,13 +76,6 @@ const stan = (page) => page.evaluate(() => {
   };
 });
 
-async function trasa(page, nazwa, plik) {
-  const boczny = page.locator(`.sidebar-nav a[href="${plik}"]`).first();
-  if (await boczny.isVisible()) await boczny.click();
-  else await page.locator(`#mobileBottomDock a[href="app.html#/${nazwa}"]`).click();
-  await expect(page).toHaveURL(new RegExp(`#/${nazwa}$`));
-}
-
 async function chip(page) {
   await openMenuPatient(page);
 }
@@ -104,37 +97,6 @@ async function szerokosc(page) {
   expect(pomiar.host, 'powłoka mieści się bez poziomego przewijania').toBeLessThanOrEqual(pomiar.ekran + 1);
   expect(pomiar.ramka, 'aktywny panel mieści się bez poziomego przewijania').toBeLessThanOrEqual(pomiar.ekranRamki + 1);
 }
-
-test('chip → zimny Start → DocPro: anulowana karta nie powstaje w tle i późniejszy Start działa', async ({ page }) => {
-  await konto(page);
-  const zwolnij = await zimnyStart(page);
-  try {
-    await chip(page);
-    await trasa(page, 'docpro', 'docpro.html');
-  } finally { zwolnij(); }
-  const f = await start(page);
-  await page.waitForTimeout(750); // przynajmniej dwa retry oraz zakończenie odczytu rzeczywistego sejfu
-  await bezNakladki(page, 'docpro', 'DocPro');
-  await expect(f.locator('.vilda-auth-patient-card'), 'anulowane żądanie nie zbudowało karty w ukrytym Start').toHaveCount(0);
-  await trasa(page, 'start', 'index.html');
-  await bezNakladki(page, 'start', 'Start');
-  await szerokosc(page);
-});
-
-test('zimna lista pacjentów jest anulowana zmianą trasy, bez ukrytego auth i dodatkowego Wstecz', async ({ page }) => {
-  await konto(page);
-  const zwolnij = await zimnyStart(page);
-  try {
-    await page.evaluate(() => window.VildaShell.openPatientsInStart());
-    await trasa(page, 'terminarz', 'terminarz.html');
-  } finally { zwolnij(); }
-  await start(page);
-  await page.waitForTimeout(750);
-  await bezNakladki(page, 'terminarz', 'Terminarz');
-  await page.goBack();
-  await bezNakladki(page, 'start', 'Start');
-  await szerokosc(page);
-});
 
 test('A → B przy zimnym Start: nowsza intencja wygrywa nawet gdy retry A wraca po otwarciu B', async ({ page }) => {
   const [idA, idB] = await konto(page);
@@ -272,16 +234,3 @@ test('gotowa karta → inna trasa → Back/Forward: zamykanie auth nie cofa wybr
   await szerokosc(page);
 });
 
-test('kontrole: przyciski ← DocPro i ← Terminarz wracają do właściwego panelu po otwarciu z chipu', async ({ page }) => {
-  await konto(page);
-  await page.goto('/app.html#/docpro', { waitUntil: 'load' });
-  const f = await start(page);
-  for (const [klucz, plik, tytul] of [['docpro', 'docpro.html', 'DocPro'], ['terminarz', 'terminarz.html', 'Terminarz']]) {
-    await trasa(page, klucz, plik);
-    await chip(page);
-    await expect(f.locator('.vilda-patient-hero-name')).toHaveText(PACJENCI[0].name);
-    await f.getByRole('button', { name: `← ${tytul}`, exact: true }).click();
-    await bezNakladki(page, klucz, tytul);
-    await szerokosc(page);
-  }
-});

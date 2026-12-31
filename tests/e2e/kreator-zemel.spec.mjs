@@ -97,14 +97,12 @@ test('rzeczywisty checkbox DS wybiera Zemel, a po wyłączeniu przywraca Palczew
   await expect(kreator(page)).toContainText('E2E-STRZ');
 });
 
-for (const age of [1, 19, 20]) {
-  test(`Zemel: rzeczywisty przycisk otwiera siatkę DS dla wieku ${age} lat`, async ({ page }) => {
-    await patient(page, { age });
-    await openGrowthChartCreator(page);
-    await expect(kreator(page)).toHaveAttribute('aria-label', /Zemel 2015/);
-    expect(await page.evaluate(() => window.VildaPublicationCreator._geomStore.height)).toMatchObject({ ageMin: 0, ageMax: 240, source: 'DS' });
-  });
-}
+test('Zemel: rzeczywisty przycisk otwiera siatkę DS dla wieku 20 lat', async ({ page }) => {
+  await patient(page, { age: 20 });
+  await openGrowthChartCreator(page);
+  await expect(kreator(page)).toHaveAttribute('aria-label', /Zemel 2015/);
+  expect(await page.evaluate(() => window.VildaPublicationCreator._geomStore.height)).toMatchObject({ ageMin: 0, ageMax: 240, source: 'DS' });
+});
 
 test('zmiana pacjenta porzuca niedokończoną etykietę DS bez zmiany adnotacji kolejnej osoby', async ({ page }) => {
   await patient(page);

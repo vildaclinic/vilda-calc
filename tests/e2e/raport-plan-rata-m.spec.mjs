@@ -111,28 +111,3 @@ test('host PDF planu: nagłówki w <span>, brak gołego tekstu w flex/grid, ramk
   expect(a.kontrolaStyl.overflow === 'hidden' || a.kontrolaStyl.position === 'sticky', JSON.stringify(a.kontrolaStyl)).toBe(true);
 });
 
-test('zdania planu: bez zdania o diecie/PAL, pozycje małą literą, ruch „dojdziesz do celu o … wcześniej”', async ({ page }) => {
-  test.setTimeout(180_000);
-  await page.route('**cdnjs.cloudflare.com/**', (r) => r.abort());
-  await otworz(page);
-  await ustawPacjenta(page, { age: 16, months: 4, sex: 'F', w: 94.8, h: 175.5, opcje: false });
-  const a = await audytHosta(page);
-  expect(a.tekst).not.toContain('Wyliczone dla diety');
-  expect(a.tekst).not.toContain('Zmiana aktywności zmienia te liczby');
-  // (zdanie o ograniczonym tempie u dzieci zależy od wybranej diety — jego obecność w źródle pilnuje test jednostkowy)
-  // P-DIETA rata V pkt 1: u dziecka z planem otyłości nazwa diety niesie górną granicę dnia („dieta umiarkowana (do 2 000 kcal)”);
-  // P-RAPORT rata Y: „kcal dziennie”, a suma tygodniowa nazwana jako deficyt („… kcal tygodniowo mniej, niż organizm zużywa”)
-  expect(a.tekst).toMatch(/Twój zadeklarowany plan: dieta [a-ząćęłńóśźż]+ \(do [\d\s\u00A0\u202F]+ kcal dziennie\) i spacer 30 min\/d — razem to ok\. [\d\s\u00A0\u202F]+ kcal tygodniowo mniej, niż organizm zużywa\. Tempo pokazane powyżej dotyczy samej diety; z ruchem to ok\. −\d,\d[\s\u202F]kg tygodniowo\. Dzięki ruchowi dojdziesz do celu (o [^.]+ |nieco )wcześniej niż na samej diecie\./u);
-  expect(a.tekst).not.toContain('szybciej niż na samej diecie');
-  expect(a.tekst).not.toMatch(/ i Spacer /);
-  // dorosły: pod kaflami nic (ani zdania o diecie/PAL, ani zdania o tempie u dzieci)
-  await ustawPacjenta(page, { age: 47, months: 0, sex: 'M', w: 112, h: 167, opcje: false });
-  const b = await audytHosta(page);
-  expect(b.tekst).not.toContain('celowo ograniczone');
-  expect(b.tekst).not.toContain('Wyliczone dla diety');
-  expect(b.tekst).toMatch(/spodziewane tempo redukcji ?Twój zadeklarowany plan:/);
-  // P-DIETA rata Z (decyzja właściciela 2026-09-23): u dorosłego nazwa diety też niesie górną granicę dnia,
-  // a plan ma sekcję kontroli (dawniej: rata V tylko u dziecka)
-  expect(b.tekst).toMatch(/Twój zadeklarowany plan: dieta [a-ząćęłńóśźż]+ \(do [\d\s\u00A0\u202F]+ kcal dziennie\) i /u);
-  expect(b.tekst).toContain('KONTROLA ZA 6 TYGODNI');
-});

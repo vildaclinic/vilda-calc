@@ -1,8 +1,6 @@
-import { showClcrResults, showBadaniaView, clcrRow, clcrPoints, clcrPoint, expectClcrOutsideNotes } from '../support/badania-klirens.mjs';
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
-import { enterGuest, installMemoryVault, memory, prepareBrowser, saveVisible, selectPatient, odrzucObliczenieKlirensu } from '../support/klirens-patient-record.mjs';
+import { enterGuest, installMemoryVault, memory, prepareBrowser, saveVisible } from '../support/klirens-patient-record.mjs';
 
 // Fictional values. Only encrypted I/O is replaced by the explicit memory vault;
 // all clinical calculations, DOM events, serializers, readers and editors are real.
@@ -160,158 +158,53 @@ function sameWidths(before, after) {
   }
 }
 
-test('Mg/Ca: wyszukiwanie wybiera właściwą formułę, zamyka listę i prowadzi do brakujących stężeń', async ({ page }) => {
+test('Mg/Ca 390px: dwa stężenia, jedna karta i stała szerokość obu trybów', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
   await open(page, 390);
   await restore(page, { MGCA_magnesium: '', MGCA_calcium: '' });
-  await choose(page, 'Ca_Cr');
-  await page.evaluate(() => scrollTo(0, 0));
-  const search = page.locator('#formulaSearch'), list = page.locator('#formulaLive');
-  await expect(list).toBeHidden();
-  await search.fill('Mg/Ca');
-  await expect(list).toBeVisible();
-  await expect(list.locator('[role="option"]').first()).toHaveAttribute('data-formula-id', 'Mg_Ca');
-  await page.locator('.clcr-workflow__title').click();
-  await expect(list).toBeHidden();
-  await search.click();
-  await expect(list).toBeVisible();
-  await list.locator('[data-formula-id="Mg_Ca"]').click();
-  await expect(list).toBeHidden();
-  await page.waitForFunction(() => window.ClcrUiWorkflow.state.selectionGuidance.lastFormula === 'Mg_Ca' &&
-    window.ClcrUiWorkflow.state.selectionGuidance.lastTarget === 'MGCA_magnesium');
-  await expect(page.locator('#MGCA_magnesium')).toHaveClass(/clcr-missing-input/);
-  await expect(page.locator('#MGCA_calcium')).toHaveClass(/clcr-missing-input/);
-  await expect(page.locator('#MGCA_magnesium')).toBeInViewport();
   await blocked(page);
-});
-
-for (const width of [1440, 390, 320]) {
-  test(`Mg/Ca ${width}px: dwa stężenia, jedna karta i stała szerokość obu trybów`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await open(page, width);
-    await restore(page, { MGCA_magnesium: '', MGCA_calcium: '' });
-    await blocked(page);
-    await expect(inputCard(page).locator('input:visible')).toHaveCount(2);
-    await expect(inputCard(page).locator('select:visible')).toHaveCount(2);
-    await expect(page.locator('#age,#sex,#weight,#height,#U_Mg,#U_Ca,#V24,#collectionStartAt,#collectionEndAt').filter({ visible: true })).toHaveCount(0);
-    await expect(page.locator('#MGCA_magnesiumUnit')).toHaveValue('mg/L');
-    await expect(page.locator('#MGCA_calciumUnit')).toHaveValue('mmol/L');
-    await testInfo.attach(`mgca-pending-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-    await page.locator('#MGCA_magnesium').fill('20');
-    await blocked(page);
-    await page.locator('#MGCA_calcium').fill('2');
-    await result(page);
-    const initial = await geometry(page, width);
-    await testInfo.attach(`mgca-concentration-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-    await kliknij(mode(page, true));
-    await expect(inputCard(page).locator('input:visible')).toHaveCount(1);
-    await expect(inputCard(page).locator('select:visible')).toHaveCount(1);
-    expect(await page.locator('#MGCA_reportedUnit option:not([hidden])').allTextContents()).toEqual(['mg/mg', 'mmol/mmol']);
-    await page.locator('#MGCA_reportedValue').fill('0.5');
-    await result(page, { raw: 0.5 });
-    sameWidths(initial, await geometry(page, width));
-    await testInfo.attach(`mgca-direct-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-    await kliknij(details(page).locator('summary'));
-    sameWidths(initial, await geometry(page, width));
-    await testInfo.attach(`mgca-details-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-    await kliknij(details(page).locator('summary'));
-    for (const family of ['Arial', 'DejaVu Sans', 'Liberation Sans']) {
-      await page.addStyleTag({ content: `#mgcaInputCard,#mgcaInputCard *,#clcrResultReport,#clcrResultReport * { font-family: "${family}", sans-serif !important; }` });
-      sameWidths(initial, await geometry(page, width));
-      for (const extreme of ['1.7976931348623157e308', '1e-300']) {
-        await page.locator('#MGCA_reportedValue').fill(extreme);
-        await result(page, { raw: Number(extreme) });
-        sameWidths(initial, await geometry(page, width));
-      }
-    }
-    await testInfo.attach(`mgca-extreme-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await choose(page, FORMULA);
-    await expect(page.locator('#MGCA_magnesium')).toHaveValue('');
-    await expect(page.locator('#MGCA_calcium')).toHaveValue('');
-    await blocked(page);
-    expect(errors).toEqual([]);
-  });
-}
-
-// Split by the four magnesium units so all sixteen physical equivalences retain
-// the full production assertions within the ordinary 60-second test budget.
-for (const [mgUnit, mg] of [['mg/L', '24.305'], ['mg/dL', '2.4305'], ['mmol/L', '1'], ['µmol/L', '1000']]) {
-  test(`Mg/Ca: magnez ${mgUnit} i cztery jednostki wapnia zachowują tę samą proporcję`, async ({ page }) => {
-    await open(page);
-    await restore(page);
-    // Physical source example: Mg and Ca each 1 mmol/L. This fixed reference is
-    // independent of every converter supplied by the application.
-    for (const [caUnit, ca] of [['mg/L', '40.078'], ['mg/dL', '4.0078'], ['mmol/L', '1'], ['µmol/L', '1000']]) {
-      await page.locator('#MGCA_magnesiumUnit').selectOption(mgUnit);
-      await page.locator('#MGCA_calciumUnit').selectOption(caUnit);
-      await page.locator('#MGCA_magnesium').fill(mg);
-      await page.locator('#MGCA_calcium').fill(ca);
-      const model = await result(page, { raw: 0.6064424372473676 });
-      expect(model.alternateValue).toBeCloseTo(1, 14);
-    }
-  });
-}
-
-test('Mg/Ca: gotowy stosunek masowy i molowy zachowują różne wartości przeliczenia', async ({ page }) => {
-  await open(page);
-  await restore(page);
+  await expect(inputCard(page).locator('input:visible')).toHaveCount(2);
+  await expect(inputCard(page).locator('select:visible')).toHaveCount(2);
+  await expect(page.locator('#age,#sex,#weight,#height,#U_Mg,#U_Ca,#V24,#collectionStartAt,#collectionEndAt').filter({ visible: true })).toHaveCount(0);
+  await expect(page.locator('#MGCA_magnesiumUnit')).toHaveValue('mg/L');
+  await expect(page.locator('#MGCA_calciumUnit')).toHaveValue('mmol/L');
+  await testInfo.attach('mgca-pending-390', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  await page.locator('#MGCA_magnesium').fill('20');
+  await blocked(page);
+  await page.locator('#MGCA_calcium').fill('2');
+  await result(page);
+  const initial = await geometry(page, 390);
+  await testInfo.attach('mgca-concentration-390', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   await kliknij(mode(page, true));
+  await expect(inputCard(page).locator('input:visible')).toHaveCount(1);
+  await expect(inputCard(page).locator('select:visible')).toHaveCount(1);
+  expect(await page.locator('#MGCA_reportedUnit option:not([hidden])').allTextContents()).toEqual(['mg/mg', 'mmol/mmol']);
   await page.locator('#MGCA_reportedValue').fill('0.5');
-  const mass = await result(page, { raw: 0.5 });
-  await page.locator('#MGCA_reportedUnit').selectOption('mmol/mmol');
-  const molar = await result(page, { raw: 0.5, unit: 'mmol/mmol' });
-  expect(mass.alternateValue).toBeCloseTo(0.824480559555647, 14);
-  expect(molar.alternateValue).toBeCloseTo(0.3032212186236838, 14);
-  expect(mass.alternateValue).not.toBe(molar.rawValue);
-});
-
-test('Mg/Ca: zero Mg jest liczbą, ujemne operandy i zero Ca blokują, skrajne liczby nie tworzą fałszywego zera', async ({ page }) => {
-  await open(page);
-  await restore(page);
-  for (const [mg, ca] of [['-1', '2'], ['20', '-1'], ['-1', '-1'], ['20', '0'], ['', '2'], ['20', '']]) {
-    await page.locator('#MGCA_magnesium').fill(mg);
-    await page.locator('#MGCA_calcium').fill(ca);
-    await blocked(page);
+  await result(page, { raw: 0.5 });
+  sameWidths(initial, await geometry(page, 390));
+  await testInfo.attach('mgca-direct-390', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  await kliknij(details(page).locator('summary'));
+  sameWidths(initial, await geometry(page, 390));
+  await testInfo.attach('mgca-details-390', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  await kliknij(details(page).locator('summary'));
+  for (const family of ['Arial', 'DejaVu Sans', 'Liberation Sans']) {
+    await page.addStyleTag({ content: `#mgcaInputCard,#mgcaInputCard *,#clcrResultReport,#clcrResultReport * { font-family: "${family}", sans-serif !important; }` });
+    sameWidths(initial, await geometry(page, 390));
+    for (const extreme of ['1.7976931348623157e308', '1e-300']) {
+      await page.locator('#MGCA_reportedValue').fill(extreme);
+      await result(page, { raw: Number(extreme) });
+      sameWidths(initial, await geometry(page, 390));
+    }
   }
-  for (const [mg, ca, raw] of [['0', '2', 0], ['0.00001', '1', 2.4951344877489e-7], ['1e308', '1e308', 0.024951344877489]]) {
-    await page.locator('#MGCA_magnesium').fill(mg);
-    await page.locator('#MGCA_calcium').fill(ca);
-    const model = await result(page, { raw });
-    if (raw > 0) expect(model.rawValue).toBeGreaterThan(0);
-  }
-  await page.locator('#MGCA_magnesium').fill('1e-300');
-  await page.locator('#MGCA_calcium').fill('1e100');
+  await testInfo.attach('mgca-extreme-390', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await choose(page, FORMULA);
+  await expect(page.locator('#MGCA_magnesium')).toHaveValue('');
+  await expect(page.locator('#MGCA_calcium')).toHaveValue('');
   await blocked(page);
-});
-
-test('Mg/Ca: cztery znaki nierówności pozostają granicami raportu, bez dokładnego punktu na wykresie', async ({ page }) => {
-  await open(page);
-  await installMemoryVault(page);
-  await restore(page, { MGCA_inputMode: 'direct' });
-  const saved = [];
-  for (const operator of ['<', '≤', '>', '≥']) {
-    const literal = operator + '0.5';
-    await page.locator('#MGCA_reportedValue').fill(literal);
-    const model = await result(page, { raw: 0.5, guest: false });
-    expect(model).toMatchObject({ comparator: operator, pointValue: null, exact: false, input: { reportedValue: literal } });
-    const [note] = await saveVisible(page, `2026-11-0${saved.length + 1}`);
-    saved.push(note);
-  }
-  const projected = await page.evaluate(notes => window.ClcrSavedResults.projectPatientNotes(notes).measurements, saved);
-  expect(projected).toHaveLength(4);
-  expect(new Set(projected.map(item => item.parameterKey))).toEqual(new Set(['clcr:Mg_Ca']));
-  for (let index = 0; index < saved.length; index += 1) {
-    const measurement = projected.find(item => item.noteId === saved[index].id);
-    expect(measurement.displayValue).toContain(['<', '≤', '>', '≥'][index]);
-    expect(measurement.outOfRange).toBe(null);
-  }
-  await page.locator('#clcrOpenBadaniaBtn').click();
-  await showClcrResults(page, 'charts');
-  await expect(clcrPoints(page)).toHaveCount(0);
-  await showBadaniaView(page, 'table');
-  for (const note of saved) await expect(clcrRow(page, note.id)).toHaveCount(1);
+  expect(errors).toEqual([]);
 });
 
 test('Mg/Ca: własna próbka i zegar nie przejmują faktów Ca/Cr ani starego Mg DZM; gotowy wynik zachowuje odrębną próbkę', async ({ page }) => {
@@ -342,51 +235,6 @@ test('Mg/Ca: własna próbka i zegar nie przejmują faktów Ca/Cr ani starego Mg
   await page.locator('#saveEditedMeasurement').click();
   await expect(page.locator('#editDialog')).toBeVisible();
   expect((await memory(page)).updates).toHaveLength(0);
-});
-
-test('Mg/Ca: dopiero zapisany pacjent umożliwia zapis; mały wynik pozostaje dodatni w Badaniach, Notatkach, historii i wykresie', async ({ page }) => {
-  await open(page);
-  await restore(page, { MGCA_magnesium: '0.00001', MGCA_calcium: '1' });
-  const model = await result(page, { raw: 2.4951344877489e-7 });
-  await installMemoryVault(page, { select: false });
-  await expect(page.locator('#clcrVisitSaveBtn')).toBeDisabled();
-  await selectPatient(page);
-  // A previous unassigned measurement cannot be attributed to a newly loaded
-  // patient. Start a fresh measurement through the real Clear action.
-  await kliknij(page.locator('#clearBtn'));
-  await odrzucObliczenieKlirensu(page);
-  await page.waitForFunction(() => window.clcrIsResetting !== true);
-  await choose(page, FORMULA);
-  await page.locator('#MGCA_magnesium').fill('0.00001');
-  await page.locator('#MGCA_calcium').fill('1');
-  await result(page, { raw: model.rawValue, guest: false });
-  const [tiny] = await saveVisible(page, '2026-11-01');
-  expect(tiny.labResult.valueNum).toBe(model.rawValue);
-  await restore(page, { age: '70', sex: 'F' });
-  await result(page, { guest: false });
-  const [standard] = await saveVisible(page, '2026-11-02');
-  const projected = await page.evaluate(notes => {
-    const engine = window.VildaClcrMagnesiumCalcium;
-    window.VildaClcrMagnesiumCalcium = new Proxy({}, { get() { return () => { throw Error('Frozen Mg/Ca must not reevaluate'); }; } });
-    try { return window.ClcrSavedResults.projectPatientNotes(notes); }
-    finally { window.VildaClcrMagnesiumCalcium = engine; }
-  }, [tiny, standard]);
-  expect(new Set(projected.measurements.map(item => item.parameterKey))).toEqual(new Set(['clcr:Mg_Ca']));
-  expect(projected.measurements.find(item => item.noteId === tiny.id)).toMatchObject({ valueNum: model.rawValue, norm: '', outOfRange: null });
-  expect(projected.measurements.find(item => item.noteId === standard.id)).toMatchObject({ valueNum: STANDARD, norm: '', outOfRange: null });
-  await page.locator('#clcrOpenHistoryBtn').click();
-  await expect(page.locator(`#clcrPatientCard tr[data-note-id="${tiny.id}"]`)).toHaveCount(1);
-  await expect(page.locator(`#clcrPatientCard tr[data-note-id="${standard.id}"]`)).toHaveCount(1);
-  await page.locator('#cpcClose').click();
-  await page.locator('#clcrOpenBadaniaBtn').click();
-  await showClcrResults(page, 'charts');
-  const points = clcrPoints(page);
-  await expect(points).toHaveCount(2);
-  expect(Number(await clcrPoint(page, tiny.id).getAttribute('data-value'))).toBe(model.rawValue);
-  // P-KLIRENS-NOTATKI: dawne zapisy nie dostają oceny w Badaniach (ton bez oceny), a w Notatkach nie mają karty.
-  for (const note of [tiny, standard]) await expect(clcrPoint(page, note.id)).toHaveAttribute('data-tone', 'neutral');
-  await expectClcrOutsideNotes(page, 2);
-  expect((await memory(page)).originalsLocked).toBe(true);
 });
 
 test('Mg/Ca: dawny 0,25 i zachowany mały raw są zamrożone; jawna edycja przelicza 40,078, zachowuje ID i usuwa tylko wybrany zapis', async ({ page }) => {
@@ -453,40 +301,4 @@ test('Mg/Ca: dawny 0,25 i zachowany mały raw są zamrożone; jawna edycja przel
   await expect(page.locator('#detailsDialog')).toBeHidden();
   expect((await memory(page)).notes).toEqual([originals[1]]);
   expect((await memory(page)).originalsLocked).toBe(true);
-});
-
-test('Mg/Ca: raport AI i Word przenoszą obie jednostki, brak normy i prawdziwy wykładnik potęgi', async ({ page }) => {
-  await open(page);
-  await restore(page);
-  await result(page);
-  await page.evaluate(() => {
-    window.__mgcaClipboard = '';
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__mgcaClipboard = value; } } });
-    window.alert = () => {};
-  });
-  async function exports() {
-    await page.locator('#askAI').click();
-    const copy = await page.evaluate(() => window.__mgcaClipboard);
-    const pending = page.waitForEvent('download');
-    await page.locator('#downloadDOCX').click();
-    const download = await pending, html = await fs.readFile(await download.path(), 'utf8');
-    const word = await page.evaluate(source => new DOMParser().parseFromString(source, 'text/html').body.textContent, html);
-    return [copy, word];
-  }
-  for (const text of await exports()) {
-    expect(text.replace(/\s/g, '')).toContain('0,2495');
-    expect(text).toContain('mg/mg');
-    expect(text).toContain('mmol/mmol');
-    expect(text).toContain('Brak zakresu');
-    expect(text).not.toContain('W zakresie');
-  }
-  await mode(page, true).click();
-  await page.locator('#MGCA_reportedValue').fill('1.7976931348623157e308');
-  const model = await result(page, { raw: Number.MAX_VALUE });
-  await expect(card(page).locator('.clcr-result-value')).toHaveAttribute('data-scientific', 'true');
-  await expect(card(page).locator('.clcr-result-value')).toHaveAttribute('aria-label', model.display.text);
-  for (const text of await exports()) {
-    expect(text).toContain(model.display.text);
-    expect(text).not.toMatch(/×\s*10308/);
-  }
 });

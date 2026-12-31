@@ -175,21 +175,4 @@ describe('P-MASA-3 — koniec trzech kopii progów', () => {
     expect(cialo).toContain('pm==="niedobor"||pm==="wysoka"');
     expect(cialo).toContain('pm==="niska"||pm==="podwyzszona"');
   });
-
-  it('zdania nie mają już własnych progów masy', () => {
-    const cialo = funkcjaZ(PREP, 'vildaUpdatePrepBuildWeightHeightCentileWarnings');
-    expect(cialo, 'masa pyta o pasmo').toContain('vildaUpdatePrepPasmoMasy(e.statsW.percentile)');
-    expect(cialo, 'koniec zaokrąglania centyla masy').not.toContain('Math.round(e.statsW.percentile)');
-    expect(cialo, 'koniec własnego progu górnego dla masy')
-      .not.toContain('e.statsW.percentile>PERCENTILE_EXTREME_HIGH');
-  });
-
-  it('progi masy istnieją już tylko w silniku i w jawnie oznaczonym zapasie karty', () => {
-    const zapas = funkcjaZ(PREP, 'vildaUpdatePrepPasmoMasy');
-    expect(zapas).toContain('window.VildaMasa');
-    expect(zapas, 'zapas jest jeden i jest opisany').toContain('e<3?"niedobor"');
-    // Poza tą jedną funkcją plik nie ma już liczbowych pasm masy.
-    const bezZapasu = PREP.split(zapas).join('');
-    expect(bezZapasu).not.toContain('e>=90&&e<97');
-  });
 });

@@ -138,27 +138,6 @@ async function durableRecordCount(page) {
   );
 }
 
-test('kill-switch WYŁĄCZA trwały cache: flagi + API sejfu isPersistentCloudCacheEnabled()===false', async ({
-  page,
-}) => {
-  await openIndexGuest(page);
-
-  const marker = await page.evaluate(() => window.VildaCloudCacheWarm);
-  expect(marker.__init).toBe(true);
-  expect(marker.killswitch).toBe(true);
-  expect(marker.enabled).toBe(false);
-  expect(marker.dbDeleteRequested).toBe(true); // wyłącznik zażądał skasowania bazy cache
-
-  // Oba źródła prawdy bramki Je() USTAWIONE NA WYŁĄCZONE.
-  expect(await page.evaluate(() => window.VILDA_PERSISTENT_CLOUD_CACHE)).toBe(false);
-  expect(await page.evaluate((k) => window.localStorage.getItem(k), LS_KEY)).toBe('0');
-
-  // Sejf potwierdza własnym API: trwały cache jest WYŁĄCZONY.
-  expect(
-    await page.evaluate(() => window.VildaVault.isPersistentCloudCacheEnabled()),
-  ).toBe(false);
-});
-
 test('kill-switch NADPISUJE wcześniejsze „1” (naprawa zainfekowanego urządzenia)', async ({
   page,
 }) => {

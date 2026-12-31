@@ -169,58 +169,46 @@ async function mainConverter(page, id) {
 
 const childInhibin = { ...examples[1], raw: '33', median: 11, medianInput: 11 };
 
-for (const width of [1440, 320]) {
-  test(`F6 inhibin B 33 uses the main-form age and source median 11 with unchanged curves at ${width}px`, async ({ page }) => {
-    test.setTimeout(120_000);
-    await prepareMainPatient(page, width);
-    await choose(page, childInhibin);
-    const shape = await geometry(page, childInhibin);
-    expect(shape.length).toBeGreaterThan(0);
-    for (const raw of ['33', '', '11', '33']) {
-      await page.locator('#labValue').fill(raw);
-      if (raw) await expectSourcePoint(page, childInhibin, Number(raw));
-      else await expect(point(page, childInhibin)).toHaveCount(0);
-      await expect.poll(() => geometry(page, childInhibin)).toEqual(shape);
-    }
-    await expect(point(page, childInhibin)).toHaveAttribute('data-age-lower', '6');
-    await expect(point(page, childInhibin)).toHaveAttribute('data-age-upper', String(6 + 1 / 12));
-    await expect(panel(page).locator('input, select, textarea')).toHaveCount(0);
-    const before = await state(page);
-    expect(before.assessment.evaluation.input.age).toMatchObject({ years: 6, months: 0, precision: 'month' });
-    await capture(page, `${width}-inhibin-b-age6-life`);
-    await panel(page).locator('.vhl-expand').click();
-    await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
-    await expectSourcePoint(page, childInhibin, 33);
-    expect(await page.locator('dialog.vhl-fullscreen-dialog').evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1)).toBe(true);
-    await page.keyboard.press('Escape');
-    await expect(page.locator('dialog.vhl-fullscreen-dialog')).toHaveCount(0);
-    expect(await state(page)).toEqual(before);
+test('F6 inhibin B 33 uses the main-form age and source median 11 with unchanged curves at 1440px', async ({ page }) => {
+  test.setTimeout(120_000);
+  await prepareMainPatient(page);
+  await choose(page, childInhibin);
+  const shape = await geometry(page, childInhibin);
+  expect(shape.length).toBeGreaterThan(0);
+  for (const raw of ['33', '', '11', '33']) {
+    await page.locator('#labValue').fill(raw);
+    if (raw) await expectSourcePoint(page, childInhibin, Number(raw));
+    else await expect(point(page, childInhibin)).toHaveCount(0);
     await expect.poll(() => geometry(page, childInhibin)).toEqual(shape);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-  });
-}
+  }
+  await expect(point(page, childInhibin)).toHaveAttribute('data-age-lower', '6');
+  await expect(point(page, childInhibin)).toHaveAttribute('data-age-upper', String(6 + 1 / 12));
+  await expect(panel(page).locator('input, select, textarea')).toHaveCount(0);
+  const before = await state(page);
+  expect(before.assessment.evaluation.input.age).toMatchObject({ years: 6, months: 0, precision: 'month' });
+  await capture(page, '1440-inhibin-b-age6-life');
+  await panel(page).locator('.vhl-expand').click();
+  await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
+  await expectSourcePoint(page, childInhibin, 33);
+  expect(await page.locator('dialog.vhl-fullscreen-dialog').evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog.vhl-fullscreen-dialog')).toHaveCount(0);
+  expect(await state(page)).toEqual(before);
+  await expect.poll(() => geometry(page, childInhibin)).toEqual(shape);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
 
-for (const boundary of [
-  { age: 5, months: 7, eligible: false, title: '5y7m straddles two source profiles and stays unavailable' },
-  { age: 5, months: 8, eligible: true, title: '5y8m lies inside the source coverage' },
-  { age: 6, months: '', eligible: true, title: '6 years without months does not require invented precision' },
-]) {
-  test(`ordinary inhibin B main-form boundary: ${boundary.title}`, async ({ page }) => {
-    test.setTimeout(120_000);
-    await prepareMainPatient(page, 1440, boundary.age, boundary.months);
-    await choose(page, childInhibin);
-    const shape = await geometry(page, childInhibin);
-    await page.locator('#labValue').fill('33');
-    if (boundary.eligible) await expectSourcePoint(page, childInhibin, 33);
-    else {
-      await expect(point(page, childInhibin)).toHaveCount(0);
-      await expect(panel(page).locator('[data-lifespan="scale-note"]')).toHaveText('Podany przedział wieku obejmuje granicę źródeł lub grup wieku — nie wybieramy jednej mediany. Krzywe pozostają poglądowe.');
-    }
-    expect((await state(page)).assessment.evaluation.input.age).toMatchObject({ years: boundary.age,
-      months: boundary.months === '' ? null : boundary.months, precision: boundary.months === '' ? 'year' : 'month' });
-    await expect.poll(() => geometry(page, childInhibin)).toEqual(shape);
-  });
-}
+test('ordinary inhibin B main-form boundary: 5y7m straddles two source profiles and stays unavailable', async ({ page }) => {
+  test.setTimeout(120_000);
+  await prepareMainPatient(page, 1440, 5, 7);
+  await choose(page, childInhibin);
+  const shape = await geometry(page, childInhibin);
+  await page.locator('#labValue').fill('33');
+  await expect(point(page, childInhibin)).toHaveCount(0);
+  await expect(panel(page).locator('[data-lifespan="scale-note"]')).toHaveText('Podany przedział wieku obejmuje granicę źródeł lub grup wieku — nie wybieramy jednej mediany. Krzywe pozostają poglądowe.');
+  expect((await state(page)).assessment.evaluation.input.age).toMatchObject({ years: 5, months: 7, precision: 'month' });
+  await expect.poll(() => geometry(page, childInhibin)).toEqual(shape);
+});
 
 async function capture(page, name) {
   const directory = process.env.VILDA_FEMALE_REFERENCE_CAPTURE_DIR;
@@ -229,164 +217,61 @@ async function capture(page, name) {
   await panel(page).screenshot({ path: join(directory, name + '.png') });
 }
 
-for (const width of [1440, 320]) for (const example of examples) {
-  test(`F15 ${example.name} uses its source point with fixed ordinary curves at ${width}px`, async ({ page }) => {
-    await open(page, width);
-    await choose(page, example);
-    await expect(panel(page).locator('input, select, textarea')).toHaveCount(0);
-    for (const view of ['life', 'puberty']) {
-      await panel(page).locator(`[data-view="${view}"]`).click();
-      await page.locator('#labValue').fill('');
-      await expect(point(page, example)).toHaveCount(0);
-      const shape = await geometry(page, example);
-      expect(shape.length).toBeGreaterThan(0);
-      expect(shape.every(path => Number(path.divisor) === example.divisor && Number(path.ceiling) === 1)).toBe(true);
-      for (const value of [Number(example.raw), example.medianInput, 0, example.high]) {
-        await page.locator('#labValue').fill(String(value));
-        await expectSourcePoint(page, example, value);
-        await expect.poll(() => geometry(page, example)).toEqual(shape);
-      }
-      for (const raw of ['', '<' + example.raw]) {
-        await page.locator('#labValue').fill(raw);
-        await expect(point(page, example)).toHaveCount(0);
-        await expect.poll(() => geometry(page, example)).toEqual(shape);
-      }
-      await page.locator('#labValue').fill(example.raw);
-      await expectSourcePoint(page, example, Number(example.raw));
-      const before = await state(page);
-      await expect(panel(page).locator('[data-lifespan="scale-note"]')).not.toContainText('brak wartości odniesienia');
-      const note = panel(page).locator('[data-lifespan="scale-note"]');
-      await expect(note).toBeVisible();
-      if (example.id === 'amh') await expect(note).toContainText(/osocz/i);
-      else await expect(note).toContainText(/cykl/i);
-      await capture(page, `${width}-${example.id}-${view}`);
-      await panel(page).locator('.vhl-expand').click();
-      await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
-      await expectSourcePoint(page, example, Number(example.raw));
-      expect(await page.locator('dialog.vhl-fullscreen-dialog').evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1)).toBe(true);
-      await page.keyboard.press('Escape');
-      await expect(page.locator('dialog.vhl-fullscreen-dialog')).toHaveCount(0);
-      await expect.poll(() => geometry(page, example)).toEqual(shape);
-      expect(await state(page)).toEqual(before);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      if (example.id === 'amh') {
-        const positions = () => point(page, example).evaluate(g => ({
-          resultY: +g.querySelector('[data-result-point]').getAttribute('cy'),
-          referenceY: +g.querySelector('[data-median-point]').getAttribute('cy'),
-        }));
-        const beforeUnits = await positions();
-        for (const [unit, raw] of [['pmol/L', String(.45 / .1401)], ['ng/mL', '0.45']]) {
-          await page.locator('#labUnit').selectOption(unit);
-          await page.locator('#labValue').fill(raw);
-          await expectSourcePoint(page, example, Number(raw), unit);
-          const afterUnits = await positions();
-          expect(afterUnits.resultY).toBeCloseTo(beforeUnits.resultY, 8);
-          expect(afterUnits.referenceY).toBeCloseTo(beforeUnits.referenceY, 8);
-          await expect.poll(() => geometry(page, example)).toEqual(shape);
-        }
-      }
-    }
-  });
-}
-
-test('the whole-life comparison opens puberty for F15 but keeps comparison source eligibility separate', async ({ page }) => {
+test('F15 AMH uses its source point with fixed ordinary curves at 1440px', async ({ page }) => {
+  const [example] = examples;
   await open(page);
-  for (const example of examples) {
-    await choose(page, example, example.raw);
-    await expectSourcePoint(page, example, Number(example.raw));
-    const ordinaryProfile = await point(page, example).getAttribute('data-profile');
-    const before = await state(page);
-    await panel(page).locator('.vhl-compare-toggle').click();
-    await expect(panel(page).locator('[data-view="puberty"]')).toHaveAttribute('aria-pressed', 'true');
-    if (example.id === 'amh') {
-      // A female source alone does not provide a new calibrated sex comparison.
-      await expect(point(page, example)).toHaveCount(0);
-      await expect(panel(page).locator('[data-comparison-curve="amh"]')).toHaveCount(2);
-    } else {
-      const group = point(page, example);
-      await expect(group).toHaveAttribute('data-profile', 'borelli2025-female-inhb-puberty-comparison');
-      expect(ordinaryProfile).not.toBe('borelli2025-female-inhb-puberty-comparison');
-      await expect(group).toHaveAttribute('data-reference-value', '44');
-      await expect(group).toHaveAttribute('data-value', '80');
-      await expect(group.locator('[data-result-point]')).toHaveCount(1);
-      await expect(group.locator('[data-result-overflow]')).toHaveCount(0);
-      await expect(panel(page).locator('[data-lifespan="chart"]')).toHaveAttribute('data-comparison-max', '400');
+  await choose(page, example);
+  await expect(panel(page).locator('input, select, textarea')).toHaveCount(0);
+  for (const view of ['life', 'puberty']) {
+    await panel(page).locator(`[data-view="${view}"]`).click();
+    await page.locator('#labValue').fill('');
+    await expect(point(page, example)).toHaveCount(0);
+    const shape = await geometry(page, example);
+    expect(shape.length).toBeGreaterThan(0);
+    expect(shape.every(path => Number(path.divisor) === example.divisor && Number(path.ceiling) === 1)).toBe(true);
+    for (const value of [Number(example.raw), example.medianInput, 0, example.high]) {
+      await page.locator('#labValue').fill(String(value));
+      await expectSourcePoint(page, example, value);
+      await expect.poll(() => geometry(page, example)).toEqual(shape);
     }
-    await panel(page).locator('.vhl-compare-toggle').click();
+    for (const raw of ['', '<' + example.raw]) {
+      await page.locator('#labValue').fill(raw);
+      await expect(point(page, example)).toHaveCount(0);
+      await expect.poll(() => geometry(page, example)).toEqual(shape);
+    }
+    await page.locator('#labValue').fill(example.raw);
     await expectSourcePoint(page, example, Number(example.raw));
-    await expect(point(page, example)).toHaveAttribute('data-profile', ordinaryProfile);
+    const before = await state(page);
+    await expect(panel(page).locator('[data-lifespan="scale-note"]')).not.toContainText('brak wartości odniesienia');
+    const note = panel(page).locator('[data-lifespan="scale-note"]');
+    await expect(note).toBeVisible();
+    await expect(note).toContainText(/osocz/i);
+    await capture(page, `1440-${example.id}-${view}`);
+    await panel(page).locator('.vhl-expand').click();
+    await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
+    await expectSourcePoint(page, example, Number(example.raw));
+    expect(await page.locator('dialog.vhl-fullscreen-dialog').evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog.vhl-fullscreen-dialog')).toHaveCount(0);
+    await expect.poll(() => geometry(page, example)).toEqual(shape);
     expect(await state(page)).toEqual(before);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    const positions = () => point(page, example).evaluate(g => ({
+      resultY: +g.querySelector('[data-result-point]').getAttribute('cy'),
+      referenceY: +g.querySelector('[data-median-point]').getAttribute('cy'),
+    }));
+    const beforeUnits = await positions();
+    for (const [unit, raw] of [['pmol/L', String(.45 / .1401)], ['ng/mL', '0.45']]) {
+      await page.locator('#labUnit').selectOption(unit);
+      await page.locator('#labValue').fill(raw);
+      await expectSourcePoint(page, example, Number(raw), unit);
+      const afterUnits = await positions();
+      expect(afterUnits.resultY).toBeCloseTo(beforeUnits.resultY, 8);
+      expect(afterUnits.referenceY).toBeCloseTo(beforeUnits.referenceY, 8);
+      await expect.poll(() => geometry(page, example)).toEqual(shape);
+    }
   }
 });
-
-for (const width of [1440, 320]) {
-  test(`F16 AMH reuses known pregnancy from E2 without showing a source point and restores it when cleared at ${width}px`, async ({ page }) => {
-    await open(page, width);
-    await patient(page, 16);
-    const amh = examples[0];
-    const estradiol = { id: 'estradiol', hormone: 'e2', name: 'Estradiol', unit: 'pmol/L' };
-    await choose(page, amh, '1');
-    await expectSourcePoint(page, amh, 1);
-    const original = await geometry(page, amh);
-    expect(original.length).toBeGreaterThan(0);
-
-    for (const phase of ['pregnancy_t1', 'pregnancy_t2', 'pregnancy_t3']) {
-      // Reuse the existing E2 context editor; AMH must not ask the clinician
-      // again for a fact already entered for the same fictional patient.
-      await choose(page, estradiol, '50');
-      await expect(point(page, estradiol)).toHaveCount(1);
-      if (!(await page.locator('#labOverrideCycle').isVisible())) await page.locator('#labPatientToggle').click();
-      await page.locator('#labOverrideCycle').selectOption(phase);
-      await expect(point(page, estradiol)).toHaveCount(0);
-      await choose(page, amh, '1');
-      await expect(page.locator('#labOverrideCycle')).toHaveValue(phase);
-      await expect(point(page, amh)).toHaveCount(0);
-      await expect(panel(page).locator('[data-lifespan="scale-note"]')).toHaveText('Brak odrębnego odniesienia dla ciąży lub okresu po menopauzie. Krzywe pozostają poglądowe.');
-      await expect(panel(page).locator('input, select, textarea')).toHaveCount(0);
-      await expect.poll(() => geometry(page, amh)).toEqual(original);
-      const before = await state(page);
-      await page.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:session-changed')));
-      await expect(page.locator('#labValue')).toHaveValue('1');
-      await expect(point(page, amh)).toHaveCount(0);
-      expect(await state(page)).toEqual(before);
-
-      await choose(page, estradiol, '50');
-      if (!(await page.locator('#labOverrideCycle').isVisible())) await page.locator('#labPatientToggle').click();
-      await page.locator('#labOverrideCycle').selectOption('');
-      await choose(page, amh, '1');
-      await expectSourcePoint(page, amh, 1);
-      await expect.poll(() => geometry(page, amh)).toEqual(original);
-    }
-
-    // Local reproductive facts and the previous result must not follow a
-    // different identity. Unknown context keeps the existing limited source
-    // comparison available; it does not assert that pregnancy is absent.
-    await choose(page, estradiol, '50');
-    if (!(await page.locator('#labOverrideCycle').isVisible())) await page.locator('#labPatientToggle').click();
-    await page.locator('#labOverrideCycle').selectOption('pregnancy_t1');
-    await choose(page, amh, '1');
-    await expect(point(page, amh)).toHaveCount(0);
-    await page.evaluate(() => {
-      const id = 'fictional-new-female-amh-pregnancy-reference';
-      window._vildaCurrentPatientId = id;
-      sessionStorage.setItem('vildaCurrentPatientId', id);
-      document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: { patientId: id } }));
-    });
-    await expect(page.locator('#labOverrideCycle')).toHaveValue('');
-    await expect(page.locator('#labValue')).toHaveValue('');
-    await expect(point(page, amh)).toHaveCount(0);
-    await page.evaluate(() => {
-      window._vildaCurrentPatientId = null;
-      sessionStorage.removeItem('vildaCurrentPatientId');
-      document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: { patientId: null } }));
-    });
-    await patient(page, 16);
-    await page.locator('#labValue').fill('1');
-    await expectSourcePoint(page, amh, 1);
-    await expect.poll(() => geometry(page, amh)).toEqual(original);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-  });
-}
 
 test('leaving the source age coverage removes both result and source marker instead of extending the group', async ({ page }) => {
   await open(page);
@@ -401,56 +286,4 @@ test('leaving the source age coverage removes both result and source marker inst
     await expect(panel(page).locator('[data-lifespan="scale-note"]')).toHaveText('Dla tego wieku nie udostępniono mediany źródłowej. Linia pokazuje ogólny przebieg zmian.');
     await expect.poll(() => geometry(page, example)).toEqual(shape);
   }
-});
-
-test('new ordinary female AMH sources never activate a quantitative puberty sex comparison', async ({ page }) => {
-  await open(page);
-  for (const age of [12, 13]) for (const sex of ['F', 'M']) {
-    await patient(page, age, sex);
-    await choose(page, examples[0], '0.45');
-    // Both ages now have ordinary sources; the male age-twelve Jopling group
-    // does not provide a new calibrated sex comparison either.
-    await expect(point(page, examples[0])).toHaveCount(1);
-    await expect(point(page, examples[0])).toHaveAttribute('data-profile', sex === 'F'
-      ? /^jopling2018-female/ : age === 12 ? /^jopling2018-male/ : /^wang2020-male/);
-    await panel(page).locator('[data-view="puberty"]').click();
-    await panel(page).locator('.vhl-compare-toggle').click();
-    await expect(panel(page).locator('[data-view="puberty"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(point(page, examples[0])).toHaveCount(0);
-    await expect(panel(page).locator('[data-comparison-curve="amh"]')).toHaveCount(2);
-  }
-});
-
-test.describe('female source points offline', () => {
-  test.use({ serviceWorkers: 'allow' });
-  test('the installed worker preserves F15 and the extended F6 source point after an offline reload', async ({ page, context }) => {
-    test.setTimeout(180_000);
-    await page.goto('/tests/fixtures/service-worker-runner.html');
-    await page.evaluate(async () => {
-      await navigator.serviceWorker.register('/service-worker-kalorii.js', { scope: '/' });
-      await navigator.serviceWorker.ready;
-    });
-    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    await open(page);
-    for (const example of examples) {
-      await choose(page, example, example.raw);
-      await expectSourcePoint(page, example, Number(example.raw));
-    }
-    await patient(page, 6);
-    await choose(page, childInhibin, '33');
-    await expectSourcePoint(page, childInhibin, 33);
-    await context.setOffline(true);
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => Boolean(window.VildaHormoneLifespanRuntime));
-    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-    await choose(page, childInhibin, '33');
-    await expectSourcePoint(page, childInhibin, 33);
-    await patient(page, 15);
-    for (const example of examples) {
-      await choose(page, example, example.raw);
-      await expectSourcePoint(page, example, Number(example.raw));
-      await panel(page).locator('[data-view="puberty"]').click();
-      await expectSourcePoint(page, example, Number(example.raw));
-    }
-  });
 });

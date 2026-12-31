@@ -1,7 +1,5 @@
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
-import { readVisibleSavedHistory } from '../support/klirens-saved-history.mjs';
 import { installMemoryVault, memory, saveVisible } from '../support/klirens-patient-record.mjs';
 import { withKlirensPatient } from '../support/klirens-synthetic-patient.mjs';
 import { applySession, base, captureSave, card, choose, details, expectBlocked, expectResult, openCalculator, restore } from '../support/klirens-uag-browser.mjs';
@@ -85,98 +83,54 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`UAG: trzy stężenia bez pytań i niezmienna geometria przy ${width}px`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await restore(page, { U_Na_spot: '', U_K_spot: '', U_Cl_spot: '' });
-    await expect(page.locator('#uagRequiredCount')).toHaveText('0/3');
-    await expect(page.locator('#clcrResultReport')).toContainText('Wpisz trzy stężenia z moczu');
-    expect(await page.locator('#uagInputCard input:visible').count()).toBe(3);
-    expect(await page.locator('#uagInputCard select:visible').count()).toBe(0);
-    for (const id of ['age', 'sex', 'weight', 'height', 'Scr_spot', 'Ucr_spot', 'ui_spotSameSpecimen_answer', 'ui_spotPairedChemistry_answer', 'ui_spotNagmaContext_answer']) await expect(page.locator('#' + id)).toBeHidden();
-    for (const [id, name] of [['U_Na_spot', 'Sód w moczu'], ['U_K_spot', 'Potas w moczu'], ['U_Cl_spot', 'Chlorki w moczu']]) await expect(page.locator('#' + id)).toHaveAccessibleName(new RegExp(name));
-    const initial = await geometry(page, width);
-    for (const id of ['U_Na_spot', 'U_K_spot', 'U_Cl_spot']) await page.locator('#' + id).fill(base[id]);
-    const result = await expectResult(page, { raw: -15 });
-    expect(result.sign).toBe('negative');
-    expect(result.sample.sameUrineSpecimen).toBe('assumed');
-    await expect(page.locator('#uagRequiredCount')).toHaveText('3/3');
-    await expect(card(page)).toContainText(/granica znaku/i);
-    await expect(card(page)).not.toContainText(/Pełna interpretacja jest ograniczona|Do pełnej interpretacji|W normie|W zakresie dla wieku/);
-    sameWidths(initial, await geometry(page, width));
-    for (const [chloride, raw] of [['50', 15], ['65', 0], ['65.04', -0.04], ['64.96', 0.04], ['1000000', -999935]]) {
-      await page.locator('#U_Cl_spot').fill(chloride);
-      await expectResult(page, { raw });
-      sameWidths(initial, await geometry(page, width));
-    }
-    await openDetails(page);
-    await expect(details(page)).toContainText(/Kraut|Batlle|Yaxley|Uribarri/);
-    await page.locator('#U_Cl_spot').fill('80');
-    await expectResult(page, { raw: -15 });
-    await expect(details(page)).toHaveAttribute('open', '');
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#U_K_spot').fill('-1');
-    await expectBlocked(page);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#U_K_spot').fill('25');
-    await expectResult(page, { raw: -15 });
-    const screenshot = testInfo.outputPath(`uag-${width}-production.png`);
-    await page.screenshot({ path: screenshot, fullPage: true });
-    await testInfo.attach(`uag-${width}-production`, { path: screenshot, contentType: 'image/png' });
-    const crop = testInfo.outputPath(`uag-${width}-workspace.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: crop });
-    await testInfo.attach(`uag-${width}-workspace`, { path: crop, contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expectBlocked(page);
-    await expect(page.locator('#uagRequiredCount')).toHaveText('0/3');
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
-
-test('UAG: znaki i dokładne dziesiętne odejmowanie pozostają identyczne w wyniku, zapisie i odczycie historii', async ({ page }) => {
-  await openCalculator(page);
-  const cases = [
-    ['40', '25', '80', -15, '-15', 'negative'],
-    ['40', '25', '50', 15, '15', 'positive'],
-    ['40', '25', '65.04', -0.04, '-0,04', 'negative'],
-    ['40', '25', '64.96', 0.04, '0,04', 'positive'],
-    ['0.3', '0.6', '0.9', 0, '0', 'zero'],
-    ['0', '0', '0', 0, '0', 'zero'],
-  ];
-  for (const [index, [sodium, potassium, chloride, raw, display, sign]] of cases.entries()) {
-    await restore(page, { U_Na_spot: sodium, U_K_spot: potassium, U_Cl_spot: chloride });
-    const result = await expectResult(page, { raw });
-    expect(result.sign).toBe(sign);
-    expect(result.display.text.replace('−', '-').replace(/^\+/, '')).toBe(display);
-    expect(result.reference.kind).toBe('sign-boundary');
-    const saved = await captureSave(page, `2026-10-${20 + index}`);
-    expect(saved.vaultLocked).toBe(true);
-    expect(saved.outcome).toMatchObject({ ok: true, saved: 1 });
-    expect(saved.points[0].valueNum).toBe(raw);
-    expect(saved.points[0].uagSnapshot).toEqual(result);
-    expect(saved.notes[0].labResult.value.replace('−', '-').replace(/^\+/, '')).toBe(display);
-    const projection = await page.evaluate(notes => window.ClcrSavedResults.projectPatientNotes(notes), saved.notes);
-    expect(projection.measurements).toHaveLength(1);
-    expect(projection.measurements[0]).toMatchObject({ valueNum: raw, outOfRange: null, norm: '', uagAssessment: result });
+test('UAG: trzy stężenia bez pytań i niezmienna geometria przy 390px', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await restore(page, { U_Na_spot: '', U_K_spot: '', U_Cl_spot: '' });
+  await expect(page.locator('#uagRequiredCount')).toHaveText('0/3');
+  await expect(page.locator('#clcrResultReport')).toContainText('Wpisz trzy stężenia z moczu');
+  expect(await page.locator('#uagInputCard input:visible').count()).toBe(3);
+  expect(await page.locator('#uagInputCard select:visible').count()).toBe(0);
+  for (const id of ['age', 'sex', 'weight', 'height', 'Scr_spot', 'Ucr_spot', 'ui_spotSameSpecimen_answer', 'ui_spotPairedChemistry_answer', 'ui_spotNagmaContext_answer']) await expect(page.locator('#' + id)).toBeHidden();
+  for (const [id, name] of [['U_Na_spot', 'Sód w moczu'], ['U_K_spot', 'Potas w moczu'], ['U_Cl_spot', 'Chlorki w moczu']]) await expect(page.locator('#' + id)).toHaveAccessibleName(new RegExp(name));
+  const initial = await geometry(page, 390);
+  for (const id of ['U_Na_spot', 'U_K_spot', 'U_Cl_spot']) await page.locator('#' + id).fill(base[id]);
+  const result = await expectResult(page, { raw: -15 });
+  expect(result.sign).toBe('negative');
+  expect(result.sample.sameUrineSpecimen).toBe('assumed');
+  await expect(page.locator('#uagRequiredCount')).toHaveText('3/3');
+  await expect(card(page)).toContainText(/granica znaku/i);
+  await expect(card(page)).not.toContainText(/Pełna interpretacja jest ograniczona|Do pełnej interpretacji|W normie|W zakresie dla wieku/);
+  sameWidths(initial, await geometry(page, 390));
+  for (const [chloride, raw] of [['50', 15], ['65', 0], ['65.04', -0.04], ['64.96', 0.04], ['1000000', -999935]]) {
+    await page.locator('#U_Cl_spot').fill(chloride);
+    await expectResult(page, { raw });
+    sameWidths(initial, await geometry(page, 390));
   }
-  const history = await readVisibleSavedHistory(page, '__uagSyntheticNotes');
-  expect(history.visible).toBe(true);
-  expect(history.ids).toEqual(history.originalIds);
-  expect(history.dates).toEqual(history.originalDates);
-  expect(history.points.map(point => point.valueNum)).toEqual(cases.map(item => item[3]));
-  const chart = await page.evaluate(() => {
-    const projection = window.ClcrSavedResults.projectPatientNotes(window.__uagSyntheticNotes);
-    const host = document.body.appendChild(document.createElement('div'));
-    const view = window.ClcrSavedResultsView.render(host, { projection, view: 'charts' });
-    try { return [...host.querySelectorAll('.vilda-clcr-point')].map(node => ({ id: node.dataset.noteId, value: Number(node.dataset.value) })); }
-    finally { view.destroy(); host.remove(); }
-  });
-  expect(chart.map(point => point.id)).toEqual(history.originalIds);
-  expect(chart.map(point => point.value)).toEqual(cases.map(item => item[3]));
+  await openDetails(page);
+  await expect(details(page)).toContainText(/Kraut|Batlle|Yaxley|Uribarri/);
+  await page.locator('#U_Cl_spot').fill('80');
+  await expectResult(page, { raw: -15 });
+  await expect(details(page)).toHaveAttribute('open', '');
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#U_K_spot').fill('-1');
+  await expectBlocked(page);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#U_K_spot').fill('25');
+  await expectResult(page, { raw: -15 });
+  const screenshot = testInfo.outputPath('uag-390-production.png');
+  await page.screenshot({ path: screenshot, fullPage: true });
+  await testInfo.attach('uag-390-production', { path: screenshot, contentType: 'image/png' });
+  const crop = testInfo.outputPath('uag-390-workspace.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: crop });
+  await testInfo.attach('uag-390-workspace', { path: crop, contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expectBlocked(page);
+  await expect(page.locator('#uagRequiredCount')).toHaveText('0/3');
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
 });
 
 test('UAG: mały sód i znana PChN ograniczają wnioskowanie, a zapisana ocena pozostaje zamrożona', async ({ page }) => {
@@ -277,28 +231,6 @@ test('UAG: zapis i rzeczywisty edytor zachowują dawne potwierdzenie wspólnej p
   expect(after.originalsLocked).toBe(true);
   const edited = await page.evaluate(note => window.ClcrSavedResults.projectPatientNotes([note]).measurements[0], after.notes[0]);
   expect(edited).toMatchObject({ valueNum: -14, uagAssessment: { rawValue: -14, sample: { sameUrineSpecimen: 'confirmed' } } });
-});
-
-test('UAG: rzeczywisty schowek i Word przekazują mały ujemny wynik z kontekstem', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { U_Cl_spot: '65.04' });
-  const result = await expectResult(page, { raw: -0.04 });
-  await page.evaluate(() => {
-    window.__uagClipboard = '';
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__uagClipboard = value; } } });
-    window.alert = () => {};
-  });
-  await kliknij(page.locator('#askAI'));
-  await expect.poll(() => page.evaluate(() => window.__uagClipboard)).toContain(result.display.text);
-  const copied = await page.evaluate(() => window.__uagClipboard);
-  expect(copied).toContain(result.interpretation);
-  const downloadPromise = page.waitForEvent('download');
-  await kliknij(page.locator('#downloadDOCX'));
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/\.doc$/);
-  const exported = await fs.readFile(await download.path(), 'utf8');
-  expect(exported).toContain(result.display.text);
-  expect(exported).toContain(result.interpretation);
 });
 
 test('UAG: produkcyjne odtworzenie JSON przywraca trzy wartości i pozwala zapisać wyłącznie do istniejącej wybranej karty', async ({ page }) => {

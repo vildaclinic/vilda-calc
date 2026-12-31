@@ -2,6 +2,26 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-BISFO-DAWKA-ROCZNA i P-ZOLEDRONIAN-PIERWSZY-ROK w DocPro (30.12.2026)
+
+**`bisphos_therapy_monitor.js` (wersja 10).** Zmiana wprost w pliku; czytelnym źródłem jest sam plik, bez kroku budowania.
+Funkcje są zapisane czytelnie i z komentarzami: `rocznaDawka` (limity leku i wskazania, na początku
+pliku) oraz blok `P-BISFO-DAWKA-ROCZNA`: `numerDnia`, `sumaRoczna` (okno 365 dni, podania niepełne,
+drugi lek) i `ocenaRoczna` (tekst, ostrzeżenie, uwagi). Tabela wywołuje tylko `ocenaRoczna`. Pozostała, zminifikowana część
+pliku daje im `Lb` (pole niepuste i liczbowe), `b` (poprawna data), `A` (data DD.MM.RRRR), `w` (liczba z przecinkiem)
+i `k` (nazwy leków). Dalsze zmiany dawek rocznych wprowadzaj w tych funkcjach.
+
+**`bisphos_therapy.js` (wersja 9).** Bez nowego algorytmu: zmienione wartości i teksty w istniejących gałęziach. Zmienna `i` to dawka
+w mg/kg, `o` odstęp w miesiącach, `a` etap leczenia, `e` wiek, `m` lek, `n` wskazanie. Miejsca zmian:
+
+- OI i osteoporoza: `a==="first"?(i=…,o=…)` w gałęziach wieku (`e<2`, `e<5`, od 5 lat); osteoporoza bez wieku prosi o wiek;
+- CRMO: etap `a==="second"?(i=.025,o=3)`; opcję „Druga dawka” (`value="second"` w `docpro.html`) włącza `$()`;
+- opis wyniku: `f.push(…)` z uwagą dla wieku 2–3 lata i ze „Zwykłą pełną dawką roczną” oraz lista źródeł.
+
+Wartości wzorcowe są w tabeli reguły P-ZOLEDRONIAN-PIERWSZY-ROK w `docs/clinical/ALGORITHMS.md`; nie odtwarzaj ich z kodu.
+Testy: `tests/unit/bisfosfoniany-dawka-roczna.test.mjs`, `tests/unit/bisfosfoniany-zoledronian-schemat.test.mjs`,
+`tests/e2e/bisfosfoniany-dawka-roczna.spec.mjs`.
+
 ## Odzyskanie pomiarów z wcześniejszej wizyty w sejfie (23.12.2026)
 
 Najbardziej zewnętrzna warstwa łańcucha to `tools/growth-recovery-vault-delta.mjs`. Działa po P-GH-PUNKT-DWA-URZADZENIA
@@ -10,8 +30,7 @@ Najbardziej zewnętrzna warstwa łańcucha to `tools/growth-recovery-vault-delta
 funkcji jest `tools/growth-recovery-vault.fragment.txt`. Warstwa odtwarza poprzedni obraz bajt w bajt. Po zmianie
 fragmentu trzeba policzyć `integrated`, a po dodaniu warstwy pod spodem także `base`; polecenia zapisu i kontroli są te
 same co przy P-WIEK-KOSTNY-ODCZYT niżej. Blok natywny bez zmian. Reguła: P-PRO-HISTORY „Odzyskanie pomiarów
-z wcześniejszej wizyty” w `docs/clinical/ALGORITHMS.md`. Testy: `tests/unit/odzyskanie-pomiarow-sejf.test.mjs`
-i `tests/unit/odzyskanie-pomiarow-vault-boundary.test.mjs`.
+z wcześniejszej wizyty” w `docs/clinical/ALGORITHMS.md`. Test: `tests/unit/odzyskanie-pomiarow-sejf.test.mjs`.
 
 ## P-GH-PUNKT-DWA-URZADZENIA w sejfie (29.12.2026)
 
@@ -34,8 +53,7 @@ bramę zapisu (`Bb6`), zapis wizyty i jej poprawki, usuwanie pomiaru, `BpaKopie`
 i `MeasurementStudyAccept`. Po zmianie policz na nowo `integrated`, a potem uruchom
 `node tools/update-clinical-workspace-base.mjs --write` i te same polecenia co przy
 P-WIEK-KOSTNY-ODCZYT niżej. Blok natywny bez zmian.
-Testy: `tests/unit/slad-usuniecia-vault-boundary.test.mjs`
-i `tests/unit/slad-usuniecia-*.test.mjs`. Reguła: P-SLAD-USUNIECIA
+Testy: `tests/unit/slad-usuniecia-*.test.mjs`. Reguła: P-SLAD-USUNIECIA
 w `docs/clinical/ALGORITHMS.md`.
 
 ## P-BRAMA-DWA-OKNA w sejfie (24.12.2026)
@@ -50,7 +68,7 @@ a Free idzie dawnym, niezmienionym kodem pod nim. Osobnego kodu dla Free nie ma.
 Czytelnym źródłem jest `tools/measurement-two-windows-vault.fragment.txt`: `MeasurementVersions`
 wskazuje trzy wersje pomiaru (rekord, wczytana, formularz), a `MeasurementCertain` mówi, czy to na
 pewno jeden pomiar. `MeasurementUnanswered` pilnuje wartości lekarza, gdy okno nie dało odpowiedzi: bez wspólnego
-identyfikatora zostawia oba pomiary.
+identyfikatora zostawia oba pomiary. `MeasurementStudyBoth` rozpoznaje wiek kostny poprawiony inaczej w obu oknach (30.12.2026).
 Fragment używa funkcji warstwy P-BRAMA-WIEK-DZIEN i żadnej nie zmienia. Podstawienia w `Bb6`
 i `MeasurementStudyAccept` (badanie idzie za wierszem, który okno nazwało) są zapisane wprost
 w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same
@@ -110,7 +128,7 @@ node tools/check_clinical_workspace_boundary.mjs
 ```
 
 Warstwa odtwarza poprzedni obraz bajt w bajt. Blok natywny bez zmian. Testy:
-`tests/unit/wiek-kostny-odczyt-vault-boundary.test.mjs`, `tests/unit/wiek-kostny-odczyt-sejf.test.mjs`
+`tests/unit/wiek-kostny-odczyt-sejf.test.mjs`
 i `tests/unit/wiek-kostny-odczyt-przyjete.test.mjs`. Reguła: P-WIEK-KOSTNY-ODCZYT
 w `docs/clinical/ALGORITHMS.md`.
 
@@ -124,8 +142,8 @@ na plan konta (`GrowthClinical`) za ostatnie oczekiwanie. Karta czytana razem z 
 (`Bpz_czytaj`, `Bzw_przypnij`) same sprawdzają, czy plan się nie zmienił.
 Podstawienia są zapisane wprost w narzędziu. Warstwa odtwarza poprzedni obraz bajt
 w bajt. Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian.
-Reguła: P-ODCZYT-PLAN w `docs/clinical/ALGORITHMS.md`. Testy:
-`tests/unit/odczyt-plan-sejf.test.mjs` i `tests/unit/odczyt-plan-vault-boundary.test.mjs`.
+Reguła: P-ODCZYT-PLAN w `docs/clinical/ALGORITHMS.md`. Test:
+`tests/unit/odczyt-plan-sejf.test.mjs`.
 
 ## P-LACZENIE-POMIAROW w sejfie (24.12.2026)
 
@@ -144,7 +162,7 @@ przy zapisie (`BAK_legacyNo`). `GrowthRelinked` przenosi wskazania na pomiar, kt
 w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt.
 Polecenia zapisu i kontroli są te same co wyżej. Blok natywny bez zmian.
 Reguła: P-LACZENIE-POMIAROW w `docs/clinical/ALGORITHMS.md`. Testy:
-`tests/unit/laczenie-pomiarow.test.mjs`, `tests/unit/laczenie-pomiarow-vault-boundary.test.mjs`
+`tests/unit/laczenie-pomiarow.test.mjs`
 i `tests/e2e/scalanie-duplikatow.spec.mjs`.
 
 ## P-BRAMA-WIEK-DZIEN w sejfie (23.12.2026)
@@ -176,8 +194,8 @@ i identyfikatory rozpoznanych wierszy (`VildaGrowthHistory`: `review` i `clinica
 oraz ich rozpoznanie w bramie zapisu (`BbaDawny`).
 Podstawienia są zapisane wprost w narzędziu.
 Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te
-same co niżej. Blok natywny bez zmian. Testy: `tests/unit/zgodna-kopia-pomiaru.test.mjs`,
-`tests/unit/zgodna-kopia-dwie-karty.test.mjs` i `tests/unit/zgodna-kopia-vault-boundary.test.mjs`.
+same co niżej. Blok natywny bez zmian. Testy: `tests/unit/zgodna-kopia-pomiaru.test.mjs`
+i `tests/unit/zgodna-kopia-dwie-karty.test.mjs`.
 
 ## P-PARA-POMIARU w sejfie (23.12.2026)
 
@@ -192,8 +210,7 @@ i przekazuje jej decyzję formularzowi w polu `kopia` przyjętego pomiaru. O kop
 z warstwy „Kopia pomiaru w spożyciu przy korekcie w Karcie”.
 Czytelnym źródłem `BpaKopie` jest `tools/para-pomiaru-vault.fragment.txt`. Warstwa
 odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same co
-niżej. Blok natywny bez zmian. Testy: `tests/unit/para-pomiaru-sejf.test.mjs`
-i `tests/unit/para-pomiaru-vault-boundary.test.mjs`.
+niżej. Blok natywny bez zmian. Test: `tests/unit/para-pomiaru-sejf.test.mjs`.
 
 ## P-WIEK-KOSTNY-ZAPIS w sejfie (22.12.2026)
 
@@ -208,7 +225,7 @@ i dodaje funkcje `BbaLata`, `BbaZ`, `BbaJeden`, `BbaDawny` i `BbaWizyta`,
 których czytelnym źródłem jest `tools/wiek-kostny-zapis-vault.fragment.txt`.
 Pozostałe podstawienia są zapisane wprost w narzędziu. Warstwa odtwarza
 poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same co niżej.
-Blok natywny bez zmian. Test: `tests/unit/wiek-kostny-zapis-vault-boundary.test.mjs`.
+Blok natywny bez zmian. Testy: `tests/unit/wiek-kostny-zapis-*.test.mjs`.
 
 ## P-TEMPO-GH-KOPIA w sejfie (21–22.12.2026)
 
@@ -237,8 +254,7 @@ node tools/update-clinical-workspace-base.mjs
 node tools/check_clinical_workspace_boundary.mjs
 ```
 
-Blok natywny bez zmian. Testy: `tests/unit/tempo-gh-kopia-sejf.test.mjs`
-i `tests/unit/tempo-gh-kopia-vault-boundary.test.mjs`.
+Blok natywny bez zmian. Test: `tests/unit/tempo-gh-kopia-sejf.test.mjs`.
 
 ## Kopia pomiaru w spożyciu przy korekcie w Karcie, w sejfie (22.12.2026)
 
@@ -2611,7 +2627,7 @@ Opis działania i przypadki: `docs/clinical/ALGORITHMS.md`, „Leczenie otyłoś
 
 ## Łatka P-PWZ-ODTWORZENIE — odtworzony pacjent nie chowa modułów profesjonalnych (`vilda_professional_module.js` 13 → 14, 2026-11-19)
 
-**Błąd (był już na `audyt` 04fbc4fc).** „Odtwórz zapis” w DocPro (`restoreLoadedStateImmediately`, `vilda_data_import_export.js`) wpisuje do pola PWZ wartość z zapisu (`doctor.pwzNumber`, zwykle `null` — PWZ lekarza leży w `localStorage`, a pole jest puste po jego przyjęciu) i wysyła na nim `input`. Obsługa pola (`Ke`) traktowała puste pole jak niepoprawny PWZ i chowała moduły profesjonalne, w tym pasek `#abxButtonWrapper`. Sekundowe sprawdzenie w `obesity_therapy.js` (`ne`; podobne w `hypertension_therapy.js`) zamykało wtedy otwartą kartę „Leczenie otyłości” — po wczytaniu pacjenta karta zamykała się sama w ciągu sekundy od otwarcia. Wykrył to test DZM-0 (`tests/e2e/otylosc-dziennik-monitor.spec.mjs`); te same kroki na `audyt` bez zmian: karta widoczna zaraz po kliknięciu, po 2,5 s — zamknięta.
+**Błąd (był już na `audyt` 04fbc4fc).** „Odtwórz zapis” w DocPro (`restoreLoadedStateImmediately`, `vilda_data_import_export.js`) wpisuje do pola PWZ wartość z zapisu (`doctor.pwzNumber`, zwykle `null` — PWZ lekarza leży w `localStorage`, a pole jest puste po jego przyjęciu) i wysyła na nim `input`. Obsługa pola (`Ke`) traktowała puste pole jak niepoprawny PWZ i chowała moduły profesjonalne, w tym pasek `#abxButtonWrapper`. Sekundowe sprawdzenie w `obesity_therapy.js` (`ne`; podobne w `hypertension_therapy.js`) zamykało wtedy otwartą kartę „Leczenie otyłości” — po wczytaniu pacjenta karta zamykała się sama w ciągu sekundy od otwarcia. Wykrył to test DZM-0 (`tests/e2e/otylosc-dziennik-monitor.spec.mjs`, usunięty 2026-12-30); te same kroki na `audyt` bez zmian: karta widoczna zaraz po kliknięciu, po 2,5 s — zamknięta.
 
 ```js
 // vilda_professional_module.js
@@ -3523,7 +3539,7 @@ Nic istniejącego nie zostało zmienione. Opis i uzasadnienie: `docs/clinical/AL
    `getLatestSnapshot:hr,` — ten fragment mapy jest tekstem haka `41-Bvisit_list` warstwy trwałych wizyt.
 3. Przeliczone skróty (7 wartości w 5 plikach, jak przy każdej zmianie sejfu poza blokiem natywnym):
    `runtime/durable-visits-v1/manifest.json` (`baseVaultSHA256`, `integratedVaultSHA256`), `tools/visits-vault-delta.mjs`
-   (`BASE`), `tests/unit/visits-vault-boundary.test.mjs`, `runtime/clinical-workspace-v1/manifest.json`
+   (`BASE`), `runtime/clinical-workspace-v1/manifest.json`
    (`baseVaultSHA256`, `integratedVaultSHA256`), `tools/check_clinical_workspace_boundary.mjs` (`BASE`). Wartości niżej,
    w akapitach „Od P-BAZA-SZYBKIE”. Kontrola: `node tools/visits-vault-delta.mjs`,
    `node tools/check_clinical_workspace_boundary.mjs`.
@@ -3632,14 +3648,13 @@ i znaczniki co na tamtej gałęzi: czytelne źródło `runtime/diagnosis-mutatio
 - Warstwa jest najbardziej zewnętrzna. Baza: obraz warstwy leczenia `4f625ec4…` (bez zmian od raty 1); wynik:
   `46535d45…`. `restorePatientTreatmentBaseline` zdejmuje ją jako pierwszą (`restoreDiagnosisMutationBaseline`), więc
   skróty warstwy leczenia, trwałych wizyt i bloku natywnego **nie zmieniają się**, a obraz bazy dla repozytorium źródeł
-  modułu zostaje ten sam. Blok natywny bez zmian (sprawdza `tests/unit/diagnosis-mutation-vault-boundary.test.mjs`).
+  modułu zostaje ten sam. Blok natywny bez zmian (sprawdza `node tools/check_clinical_workspace_boundary.mjs`).
 - Odtworzenie: `node tools/diagnosis-mutation-vault-delta.mjs --build LECZENIE.js vilda_vault.js` (zapisuje też
   manifest); kontrola bieżącego pliku: `node tools/diagnosis-mutation-vault-delta.mjs`. Po zmianie sejfu pod spodem
   najpierw `node tools/patient-treatment-vault-delta.mjs --rebuild`, potem nowy skrót do stałej `BASE` narzędzia tej
   warstwy i `--build`.
 - Zmienione straże: `tools/patient-treatment-vault-delta.mjs` (zdejmuje warstwę zewnętrzną przed swoją),
-  `tests/unit/patient-treatment-vault-boundary.test.mjs` i `tests/unit/klirens-existing-note-update-vault.test.mjs`
-  (czytają i odtwarzają sejf przez obie warstwy).
+  `tests/unit/klirens-existing-note-update-vault.test.mjs` (czyta i odtwarza sejf przez obie warstwy).
 - Scalenie z gałęzią nowej strony głównej: tamtejsze pliki tych samych ścieżek zastępują tutejsze w całości (tutejsze
   wydanie jest podzbiorem), a jej łańcuch warstw nakłada się na obraz warstwy leczenia.
 - Lint: warstwa nie dokłada naruszeń do `eslint-suppressions.json`.
@@ -3670,7 +3685,7 @@ zmian) bazą warstwy jest obraz warstwy leczenia `08169375…`, a wynikiem —
 
 **3. Style (`vilda_auth_ui.css`)** — sekcja „P-ROZPOZNANIA, rata 3”: `.vilda-kr-usuwanie`, `.vilda-kr-arkusz .vilda-kr-usun`.
 
-Strażnicy: `tests/unit/diagnosis-mutation-vault.test.mjs`, `tests/unit/diagnosis-mutation-vault-boundary.test.mjs`,
+Strażnicy: `tests/unit/diagnosis-mutation-vault.test.mjs`,
 `tests/unit/patient-treatment-vault.test.mjs` (przypadek synchronizacji z tamtej gałęzi, bez zmian),
 `tests/e2e/karta-rozpoznania-usuwanie.spec.mjs`.
 
@@ -3700,7 +3715,7 @@ wszystkie w scalaniu notatek pacjenta (`Le`), obok istniejącego uzupełniania p
 - Odtworzenie: `node tools/treatment-sync-hydration-vault-delta.mjs --build USUWANIE.js vilda_vault.js`; kontrola:
   `node tools/treatment-sync-hydration-vault-delta.mjs`.
 - Zmienione straże: `tools/diagnosis-mutation-vault-delta.mjs` (zdejmuje nową warstwę przed swoją),
-  `tests/unit/diagnosis-mutation-vault-boundary.test.mjs`, `tests/unit/klirens-existing-note-update-vault.test.mjs`.
+  `tests/unit/klirens-existing-note-update-vault.test.mjs`.
 - Straż zapisów budowanych z poprzedniego rekordu (`tests/unit/notatka-pozniejsza-zapis.test.mjs`, E3-PR0b2b): zapis
   `Object.assign({}, stored, { bodyCipher })` z `TreatmentHydrateSyncRecord` jest na jej liście jawnie — przenosi pola
   chwil poprzedniego rekordu, więc wolno mu to tylko dlatego, że nie zmienia pól widocznych (równe pola odczytu poza
@@ -3720,7 +3735,7 @@ zmian) bazą warstwy jest obraz warstwy usuwania rozpoznania `5e2be9eb…`, a wy
 (`872594ee8907635464d6e7e76c54f161fa3bf817ddca7933ea03987461e67839`; manifest warstwy i `BASE` w narzędziu). Obrazy
 `81de091b…` i `7f863902…` odpowiadają stanowi sprzed E3-PR0e2b (`audyt` `d6434893` i `30008d8f`).
 
-Strażnicy: `tests/unit/treatment-sync-hydration-vault.test.mjs`, `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs`.
+Strażnik: `tests/unit/treatment-sync-hydration-vault.test.mjs`.
 
 ## Trwała tożsamość wizyt — źródło i granica artefaktu sejfu
 
@@ -3834,9 +3849,8 @@ najpierw odwraca dokładną deltę wizyt, następnie dotychczasową deltę Kt/V,
 po czym wykonuje wcześniejszy dowód granicy natywnej przestrzeni klinicznej.
 Nie usuwa dowolnych funkcji ani nie ignoruje zmian poza znanym blokiem.
 
-Testy `visits-vault-boundary.test.mjs` sprawdzają pełne odtworzenie, zachowanie
-starych skrótów oraz odrzucenie zmian w każdym punkcie wpięcia, w źródle
-i poza deltą. Dotychczasowe asercje Kt/V nadal sprawdzają niezmienione
+Pełne odtworzenie i skróty sprawdzają `node tools/visits-vault-delta.mjs`
+i `node tools/check_clinical_workspace_boundary.mjs`. Dotychczasowe asercje Kt/V nadal sprawdzają niezmienione
 jednostki, nazwę badania, tożsamość i warunek podpisanej wartości URR.
 
 ### Szyfrowana tożsamość usuniętej wizyty w przestrzeni klinicznej
@@ -4168,7 +4182,7 @@ skopiować do kopii.
 Potem delta trwałych wizyt: hak, którego tekst zmienił się wewnątrz bloku, usunąć albo przepisać
 (w 2c usunięty hak `40-visit-metadata`); bazę delty (odwrócenie delty wyżej, „Trwała tożsamość
 wizyt”) zapisać w `runtime/durable-visits-v1/manifest.json` (`baseVaultSHA256`),
-`tools/visits-vault-delta.mjs` (`BASE`) i `tests/unit/visits-vault-boundary.test.mjs`, a
+`tools/visits-vault-delta.mjs` (`BASE`), a
 `integratedVaultSHA256` = skrót nowego `vilda_vault.js`. Na końcu `node tools/visits-vault-delta.mjs`,
 `node tools/check_clinical_workspace_boundary.mjs` i testy rodziny i pamięci offline
 (`visits-workspace-codec`, `clinical-workspace-precache-pack`, `sw-precache-stron`). Blok natywny
@@ -4325,7 +4339,7 @@ DocPro i sejf nie są zmienione przez tę adaptację.
 Podgląd Notatek Home wyklucza całą kategorię `leczenie-otylosci`, tak jak
 natywne `Ob_dzNotatki`; nie interpretuje treści JSON. Testy wywołują rzeczywiste
 kodowanie dwóch wersji wpisu i natywne argumenty konstruktora karty.
-Regresja `home-workspace-native-diary-lifetime.spec.mjs` zachowuje oryginalny
+Regresja `home-workspace-native-diary-lifetime.spec.mjs` (usunięta 30.12.2026) zachowywała oryginalny
 moduł prezentacji B1 z `96c31d23` w `home-b1-before-diary-lifetime.js.txt`
 z pochodzeniem i SHA256 w sąsiednim pliku `.origin.json`. Sprawdza również
 bezpośrednie usunięcie i przywrócenie przy starszym koordynatorze, bez kopiowania
@@ -4780,7 +4794,7 @@ W plikach `vilda_home_comparison_clinical.js` i `vilda_home_visit_comparison.js`
 W tym samym pliku `vilda_cykle_leczenia.js` funkcja `okno` ustawia początkowy
 fokus formularza „Kontynuacja” na polu daty. Jeżeli w chwili wykonania tego
 zadania lekarz wybrał już pole w otwartym oknie, fokus pozostaje na tym polu.
-Obie kolejności i zapis masy od pacjenta sprawdza `otylosc-dziennik-karta-mobile.spec.mjs`.
+Obie kolejności sprawdzał test na telefonie, usunięty 2026-12-30.
 
 ### Powiązania pomiarów GH i spożycia w Gabinecie (2026-11-29)
 
@@ -5825,7 +5839,7 @@ Zmianę niesie publiczna warstwa `tests/fixtures/brama-zrodlo-wizyty-source-delt
 
 Warstwa jest ostatnią pozycją listy `revisions` w `tools/sync-import-source-delta.mjs`. Dlatego
 `priorSyncImportSource` i `tools/check_clinical_workspace_boundary.mjs` zdejmują ją przed swoimi kontrolami.
-`tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` sprawdza, że:
+Warstwa ma spełniać dwa warunki:
 
 - warstwa nałożona na obraz z `record-binding-source-delta.json` daje opublikowany sejf;
 - blok natywny się nie zmienia.
@@ -5847,7 +5861,6 @@ Testy:
 - `tests/unit/karta-pacjenta-zapis-z-kalkulatora.test.mjs`;
 - `tests/unit/home-encounter-resume.test.mjs`;
 - `tests/unit/ui-intents.test.mjs`;
-- `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs`;
 - `tests/e2e/brama-p14-miesiac-wieku.spec.mjs`;
 - `tests/e2e/visit-identity.spec.mjs`.
 
@@ -5861,7 +5874,7 @@ Punktem odniesienia jest publiczny commit `71b2435e411bce8c77dea60e3f53e60afbc02
 | `inline_ustawienia_04.js` | `reviewQr` oraz obsługa kamery i zdjęć w ustawieniach. Wynik poprzedniego odczytu zdjęcia lub kamery nie zastąpi aktualnie przeglądanego kodu. |
 | `vilda_auth_ui.js` | Widok logowania QR `Wa` wiąże oczekujący odczyt z otwartym oknem. Osobny generator `node tools/clinical-audit-auth-delta.mjs --write` odtwarza aktualną warstwę tego pliku również po aktualizacji numerów zasobów. |
 
-Po zmianie sejfu `node tools/update-clinical-workspace-base.mjs --write` przelicza jego publiczną bazę w `runtime/clinical-workspace-v1/manifest.json`. Polecenie `node tools/check_clinical_workspace_boundary.mjs` odtwarza natywny fragment i sprawdza jego moduły. Ustawienia oraz widok logowania weryfikują odpowiednio `node tools/check_clinical_workspace_backup_boundary.mjs` i `node tools/clinical-audit-auth-delta.mjs`. Test `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` odtwarza oba obrazy publiczne i sprawdza zakres podmian w sejfie i ustawieniach.
+Po zmianie sejfu `node tools/update-clinical-workspace-base.mjs --write` przelicza jego publiczną bazę w `runtime/clinical-workspace-v1/manifest.json`. Polecenie `node tools/check_clinical_workspace_boundary.mjs` odtwarza natywny fragment i sprawdza jego moduły. Ustawienia oraz widok logowania weryfikują odpowiednio `node tools/check_clinical_workspace_backup_boundary.mjs` i `node tools/clinical-audit-auth-delta.mjs`.
 
 ## Automatyczna synchronizacja kartoteki osobistej V4
 
@@ -5878,15 +5891,12 @@ wejściem do `transformSource` z `tools/source-byte-delta.mjs` jest treść z
 `git show c4618dbb:<plik>`, kierunek `false` i wpis tego pliku z warstwy.
 Funkcja weryfikuje SHA-256 wejścia i wyniku. Kierunek `true` odtwarza poprzednie
 wydanie. Granicę obu transportów sprawdza `node tools/check_clinical_workspace_sync_boundary.mjs`.
-Test `sync-cadence-source-delta.test.mjs` odtwarza również fragment nagłówka
-od `Ch_deliveryOwner` po treść statusu w `Ch_refreshSync`, niezależnie od numerów zasobów w innych
-częściach powłoki.
 
 ### Ponowienie odczytu po zmianie wersji pełnej kopii
 
 Warstwa `tests/fixtures/sync-newer-snapshot-source-delta.json` opisuje zmiany
-`vilda_sync.js` od wydania `b4f2a307`. Odtwarzanie w obu kierunkach z kontrolą
-SHA-256 sprawdza `sync-newer-snapshot-source-delta.test.mjs`, jak w sekcji powyżej.
+`vilda_sync.js` od wydania `b4f2a307`. Odtwarza się ją w obu kierunkach z kontrolą
+SHA-256, jak w sekcji powyżej.
 
 Przed scaleniem `Bpw_pull` ma jedno wspólne ponowienie odczytu. Jeśli zmienił się ETag
 w odpowiedzi na `/status` albo `/blob`, `LegacyPullChanged` wymaga świeżego potwierdzenia
@@ -5966,9 +5976,8 @@ npm run test:repo
 `runtime/clinical-workspace-v1/manifest.json`. `fragmentSHA256`, `sourceFragmentSHA256`,
 `moduleTreeSHA256` i `nativeIntegrationBaseVaultSHA256` się nie zmieniają; `vilda-source` nie wymaga
 przebudowy, ale przy następnej pracy w nim trzeba wziąć nową bazę sejfu z manifestu na `audyt`.
-`tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` sprawdza, że warstwa nałożona na obraz z
-`workspace-recovery-source-delta.json` daje obraz pod Notatnikiem, że wszystkie podmiany leżą wewnątrz
-`CalendarReadContext` i że blok natywny się nie zmienia.
+Warstwa nałożona na obraz z `workspace-recovery-source-delta.json` daje obraz pod Notatnikiem, wszystkie podmiany
+leżą wewnątrz `CalendarReadContext`, a blok natywny się nie zmienia.
 
 ### Pliki z czytelnymi blokami
 
@@ -6224,7 +6233,7 @@ node tools/update-clinical-workspace-base.mjs --write
 npm run test:repo
 ```
 
-`tools/update-clinical-workspace-base.mjs --write` przelicza `baseVaultSHA256` (`7ed283bb…9bc1` → `caa7ab1f…839f`) i `publicVaultSHA256` (`527bb882…ee0b` → `89b1715a…d248`) w `runtime/clinical-workspace-v1/manifest.json`. `fragmentSHA256`, `sourceFragmentSHA256`, `moduleTreeSHA256` i `nativeIntegrationBaseVaultSHA256` się nie zmieniają; `vilda-source` nie wymaga przebudowy, ale przy następnej pracy w nim trzeba wziąć nową bazę sejfu z manifestu na `audyt`. `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` sprawdza, że warstwa nałożona na obraz warstwy przypomnień daje obraz pod Notatnikiem, że jest odwracalna, że cztery podmiany leżą wyłącznie w `CareMvpList`, `Po`, `Ao` i `ProfileRawNotes` (każda z oznaczeniem `P-PLANY-ODCZYT`) i że blok natywny się nie zmienia.
+`tools/update-clinical-workspace-base.mjs --write` przelicza `baseVaultSHA256` (`7ed283bb…9bc1` → `caa7ab1f…839f`) i `publicVaultSHA256` (`527bb882…ee0b` → `89b1715a…d248`) w `runtime/clinical-workspace-v1/manifest.json`. `fragmentSHA256`, `sourceFragmentSHA256`, `moduleTreeSHA256` i `nativeIntegrationBaseVaultSHA256` się nie zmieniają; `vilda-source` nie wymaga przebudowy, ale przy następnej pracy w nim trzeba wziąć nową bazę sejfu z manifestu na `audyt`. Warstwa nałożona na obraz warstwy przypomnień daje obraz pod Notatnikiem i jest odwracalna, cztery podmiany leżą wyłącznie w `CareMvpList`, `Po`, `Ao` i `ProfileRawNotes` (każda z oznaczeniem `P-PLANY-ODCZYT`), a blok natywny się nie zmienia.
 
 ### Pliki z czytelnymi blokami
 
@@ -6238,7 +6247,7 @@ npm run test:repo
 | `vilda_care_plans.js`, `refresh` | `reusePatients = !!options.patientId && state.loaded`; wtedy `state.patients` zamiast `vault.listPatients()` | W Karcie jednego pacjenta pełny katalog (odszyfrowanie wszystkich rekordów) tylko przy pierwszym wczytaniu. Pełny widok planów bez zmian. |
 | `vilda_care_plans.js`, `create` | przy `options.patientId` odczyt `vault.listPatients()` w tle przed `showEditor`, aktualizacja `state.patients` i `state.names`, gdy widok jest nadal bieżący; błąd zostawia poprzedni katalog | Okno „Dodaj plan opieki” otwiera się od razu, a wyszukiwarka pacjentów (czyta `state.patients` przy każdym wpisaniu) dostaje świeży katalog. |
 
-Strażnicy: `tests/unit/plany-odczyt-vault.test.mjs` (prawdziwy sejf, adapter pamięciowy z trybem „cała baza”), `tests/unit/plany-odczyt-ui.test.mjs` (widok planów), `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` (warstwa sejfu) i `tests/e2e/plany-odczyt.spec.mjs` (`app.html`). Warstwę bieżącą `vilda_auth_ui.js` odtwarza `node tools/clinical-audit-auth-delta.mjs --write` (po `npm run podbij-wersje`), a pakiet precache wizyt `node tools/build-visit-ui-precache.mjs`.
+Strażnicy: `tests/unit/plany-odczyt-vault.test.mjs` (prawdziwy sejf, adapter pamięciowy z trybem „cała baza”), `tests/unit/plany-odczyt-ui.test.mjs` (widok planów) i `tests/e2e/plany-odczyt.spec.mjs` (`app.html`). Warstwę bieżącą `vilda_auth_ui.js` odtwarza `node tools/clinical-audit-auth-delta.mjs --write` (po `npm run podbij-wersje`), a pakiet precache wizyt `node tools/build-visit-ui-precache.mjs`.
 
 ## Łatka P-PRZYPOMNIENIA-KARTA — „+ Dodaj przypomnienie” w Karcie czyta tylko tego pacjenta, a jego plany równolegle z katalogiem (`vilda_vault.js` 316 → 317, `vilda_auth_ui.js` 608 → 609, SW 1.1.733, 2026-12-10, polecenie właściciela)
 
@@ -6274,7 +6283,7 @@ npm run test:repo
 
 `fragmentSHA256`, `sourceFragmentSHA256`, `moduleTreeSHA256` i `nativeIntegrationBaseVaultSHA256` się nie zmieniają. `vilda-source` nie wymaga przebudowy, ale przy następnej pracy w nim trzeba wziąć nową bazę sejfu z manifestu na `audyt`.
 
-`tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` sprawdza, że:
+Warstwa ma spełniać warunki:
 
 - warstwa nałożona na obraz warstwy planów daje obraz pod Notatnikiem i jest odwracalna;
 - pierwsza podmiana leży przed `CalendarReadContext` i niesie oznaczenie `P-PRZYPOMNIENIA-KARTA`;
@@ -6295,7 +6304,6 @@ Strażnicy:
 
 - `tests/unit/przypomnienia-karta-vault.test.mjs` (prawdziwy sejf, adapter pamięciowy z dziennikiem odczytów);
 - `tests/unit/home-reminders-patient-scope.test.mjs` i `tests/unit/reminders-a7-eligibility.test.mjs` (okno z Karty);
-- `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` (warstwa sejfu);
 - `tests/e2e/przypomnienia-karta-odczyt.spec.mjs` (`app.html`).
 
 Warstwę bieżącą `vilda_auth_ui.js` odtwarza `node tools/clinical-audit-auth-delta.mjs --write` (po `npm run podbij-wersje`). Pakiet precache wizyt sprawdzono przez `node tools/build-visit-ui-precache.mjs`; przebudowa nie była potrzebna.
@@ -6304,7 +6312,7 @@ Warstwę bieżącą `vilda_auth_ui.js` odtwarza `node tools/clinical-audit-auth-
 
 Decyzje właściciela (2026-12-12, makieta „Okienko pacjenta w nagłówku”): wariant A, bez powtórzonego stanu zapisu, bez linii synchronizacji, „Zamknij kartę pacjenta” w okienku; „wdrażaj wariant A okienka pacjenta”. **Zmiana kliniczna: NIE.** Układ, stany, pomiar i odstępstwa: `docs/clinical/ALGORITHMS.md`, P-OKIENKO-PACJENTA-A. Zmiana wprost w artefakcie, bez ponownej minifikacji; nowy kod w `vilda_chrome.js` jest czytelny, polskie znaki w napisach jako `\uXXXX`, jak w reszcie pliku.
 
-- `vilda_chrome.js`: `Ch_popoverIdentity` — dane pacjenta jako `div.vsp-identity` (bez przycisku „Otwórz kartę pacjenta”) z linią `[data-vsp-context]`. W miejsce `Ch_popoverVisit` nowe `Ch_vspIcons`, `Ch_vspIcon`, `Ch_clock`, `Ch_patientContext`, `Ch_saveCaption`, `Ch_patientPopoverModel`, `Ch_patientActionsHtml`, `Ch_popoverPatient`, `Ch_paintPatientPopover`, `Ch_runPatientAction`. `rt(value)` dla pacjenta zwraca `Ch_popoverPatient(value)`. `it()`: nazwa okna („Pacjent i wizyta” albo dawne „Status zapisu danych pacjenta”, ustawiana tylko przy zmianie wariantu), znacznik `h.__vildaPatient`, jeden delegowany `click` na `[data-vsp-actions]`, fokus na pierwszym aktywnym działaniu. `Ch_bindPopoverVisit` usunięte (jego „Wróć do wizyty” i „Zakończ wizytę” są w `Ch_runPatientAction`). `Ch_refreshSaveState`: przy otwartym okienku pacjenta woła `Ch_paintPatientPopover(state)` zamiast `Ch_paintVisitDetail`. Obszar `var Ch_deliveryOwner=` … `function Ch_bindVault(` (śledzenie wysyłki i `Ch_refreshSync`) bez zmian bajtowych, więc `tests/unit/sync-cadence-source-delta.test.mjs` odtwarza go jak dotąd.
+- `vilda_chrome.js`: `Ch_popoverIdentity` — dane pacjenta jako `div.vsp-identity` (bez przycisku „Otwórz kartę pacjenta”) z linią `[data-vsp-context]`. W miejsce `Ch_popoverVisit` nowe `Ch_vspIcons`, `Ch_vspIcon`, `Ch_clock`, `Ch_patientContext`, `Ch_saveCaption`, `Ch_patientPopoverModel`, `Ch_patientActionsHtml`, `Ch_popoverPatient`, `Ch_paintPatientPopover`, `Ch_runPatientAction`. `rt(value)` dla pacjenta zwraca `Ch_popoverPatient(value)`. `it()`: nazwa okna („Pacjent i wizyta” albo dawne „Status zapisu danych pacjenta”, ustawiana tylko przy zmianie wariantu), znacznik `h.__vildaPatient`, jeden delegowany `click` na `[data-vsp-actions]`, fokus na pierwszym aktywnym działaniu. `Ch_bindPopoverVisit` usunięte (jego „Wróć do wizyty” i „Zakończ wizytę” są w `Ch_runPatientAction`). `Ch_refreshSaveState`: przy otwartym okienku pacjenta woła `Ch_paintPatientPopover(state)` zamiast `Ch_paintVisitDetail`. Obszar `var Ch_deliveryOwner=` … `function Ch_bindVault(` (śledzenie wysyłki i `Ch_refreshSync`) bez zmian bajtowych.
 - `vilda_chrome.css`: reguły `.vsp-identity*`, `.vsp-error`, `.vsp-actions`, `.vsp-main-btn`, `.vsp-rows`, `.vsp-row-*`, `.vsp-sync` (widoczna tylko przy `data-sync-state` `relink`, `offline`, `stale`, `conflict`, `error`) zamiast `.vsp-visit*` i `.vsp-identity-open`; nadpisania `.liquid-ios26` dla nowych przycisków. Martwe deklaracje bazowe usunięte `node tests/scripts/usun-martwe-css.mjs`.
 - `vilda_home_gabinet.js` (plik czytelny): `getHeaderPatient()` dostaje `cardActions` i `runCardAction`; nowe `headerCardActions(id)` i `runHeaderCardAction(id, kind)`.
 
@@ -6929,8 +6937,8 @@ Warstwa `tests/fixtures/sync-disable-source-delta.json` odtwarza oba pliki
 od wydania `d98d8cbdcc94c811b263c7f7e9476ad7b1e7f68c`. Dla każdego pliku
 wejściem jest treść UTF-8 z `git show d98d8cbd:<plik>`. Funkcja `transformSource`
 z `tools/source-byte-delta.mjs` przyjmuje tę treść, kierunek `false` i wpis
-z warstwy. Kierunek `true` przywraca poprzednie wydanie. Oba kierunki
-sprawdza `tests/unit/sync-disable-source-delta.test.mjs`. Poprzednie warstwy
+z warstwy. Kierunek `true` przywraca poprzednie wydanie. Funkcja
+sprawdza SHA-256 w obu kierunkach. Poprzednie warstwy
 i granicę fragmentu klinicznego nadal weryfikuje
 `node tools/check_clinical_workspace_sync_boundary.mjs`.
 
@@ -7271,8 +7279,8 @@ node tools/rownowaznosc-js.mjs --esbuild <ścieżka do esbuild> obesity_therapy.
 RÓWNOWAŻNE (17254 znaczników)
 ```
 
-Osobno siatka „Zaleceń” w przeglądarce (`tests/e2e/otylosc-zalecenia-siatka.spec.mjs`) i testy jednostkowe przechodzą na
-czytelnym pliku bez zmiany wzorca. Polecenie wyżej dotyczy wersji z tego wpisu (`obesity_therapy.js` 16).
+Osobno siatka „Zaleceń” w przeglądarce (usunięta 2026-12-30; dziś `tests/unit/otylosc-zgoda-poza-chpl.test.mjs`) i testy
+jednostkowe przeszły na czytelnym pliku bez zmiany wzorca. Polecenie wyżej dotyczy wersji z tego wpisu (`obesity_therapy.js` 16).
 Od następnych zmian treści pliku różnica jest oczekiwana: wersja 17 kasuje zgodę na lek poza ChPL, gdy żaden preparat nie
 jest wybrany (P-OTYLOSC-ZGODA-CHPL, #1423), a krok 2b, część druga (2026-12-23), przeniósł nazwy, wiek, częstość i tabele
 dawek do `vilda_otylosc_leki_dane.js`. Brak zmiany wyników przy tym przeniesieniu wykazano osobno
@@ -7667,8 +7675,8 @@ Włączenie, Zakończenie i zmiana leku. Ustalenia: `docs/OTYLOSC_ETAP5_USTALENI
 **Wynik zapisu** pochodzi z ponownego odczytu: po błędzie z dziennika, a po zapisie wizyty z listy w najpóźniej zapisanej wizycie. Nie decyduje o nim
 treść błędu ani wartość z `save`. Ponowienie idzie tym samym planem i tymi samymi numerami wpisów, więc niczego nie powtarza.
 
-**Testy.** `otylosc-zdarzenia-dostep`, `otylosc-zdarzenia-plan` i `otylosc-zdarzenia-zapis` (prawdziwy sejf i moduły) oraz
-`tests/e2e/otylosc-zdarzenia-zapis.spec.mjs` (prawdziwa strona, w zestawie otyłości). Przełącznik włącza w nich
+**Testy.** `otylosc-zdarzenia-dostep`, `otylosc-zdarzenia-plan` i `otylosc-zdarzenia-zapis` (prawdziwy sejf i moduły).
+Test na prawdziwej stronie usunięto 2026-12-30; nowy ma powstać, gdy ta droga zostanie włączona. Przełącznik włącza w nich
 `tests/support/przelacznik-zdarzen-otylosci.mjs`, podmieniając jedną linię prawdziwego pliku.
 
 **Granice.** Sejf, manifest natywny, `vilda_home_encounter.js`, monitor DocPro, `vilda_auth_ui.js`, reguły cykli, wzory i progi bez zmian. Wersje ustawia
@@ -7715,7 +7723,9 @@ Reguły i przypadki: `docs/clinical/ALGORITHMS.md`, wpis P-KARTA-POPULACJA. Zmia
   czytelnych `populacja` (`Kw_policz`, `Sp_kafelki`, `Kg_zapiszKontekst`); siatka niesie ją w `_vildaScale.populacja`, z której czytają dymek i panel porównania.
   Funkcja bez `'DS'` albo `'OGOLNA'` nie zwraca wyniku. Nowe wywołanie silnika w Karcie musi podać tę wartość.
 - `app.js`: ostatni, nieobowiązkowy argument `population` w `getChildLMS`, `calcPercentileStats`, `getLMS` i `vildaWiekPomiaruMies` (dokładny wiek przycinają
-  granice siatek tej populacji); `bp_module.js`: pole `populacja` w `computePediatricBp`; `advanced_growth_kowd.js`: pole `populacja` w profilu KOWD.
+  granice siatek tej populacji); `bp_module.js`: pole `populacja` w `computePediatricBp`
+  (usunięte w P-RR-CDC: normy ciśnienia nie zależą już od populacji);
+  `advanced_growth_kowd.js`: pole `populacja` w profilu KOWD.
   Bez niego funkcje pytają pacjenta strony, jak dotąd.
 - `vilda_patient_summary_copy.js`, `vilda_growth_prediction_validation_model.js` i adapter walidacji: opcja `populacja`; podana jako null oznacza „nieznana”, czyli bez wyniku.
 - `vilda_ds_source.js`: `populacjaZSejfu(vault, patientId, wizyta)` dla list pacjentów i `zrodloZaznaczenia()` (`'wizyta'` albo `'kartoteka'`), które wchodzi do klucza
@@ -7856,3 +7866,12 @@ widocznego nagłówka zachowuje pasek na dole. Treść paska, plik kopii, wysył
 
 **Odtworzenie.** Warstwa `tests/fixtures/cloud-warning-header-source-delta.json` (`transformSource` z `tools/source-byte-delta.mjs`)
 odtwarza `vilda_sync_integration.js` w obu kierunkach; sprawdza to `npm run test:repo`. Układ: `tests/e2e/pasek-odmowa-chmury.spec.mjs`.
+
+## Zapis czeka na potwierdzenie serwera (P-WYSLANIE-POTWIERDZONE, 2026-12-28)
+
+`vilda_session_bridge.js`, `vilda_unsaved_guard.js`, `vilda_chrome.js` i `vilda_shell.js` zmieniono wprost w czytelnym źródle. Zasady i granice:
+`docs/clinical/ALGORITHMS.md`. `vilda_sync.js`, `vilda_epoch_sync.js` i `vilda_vault.js` bez zmian: potwierdzenie zgłasza istniejące
+wywołanie `beginCloudPublication()`.
+
+**Odtworzenie.** Warstwa `tests/fixtures/session-publication-source-delta.json` (`transformSource` z `tools/source-byte-delta.mjs`)
+odtwarza `vilda_sync_integration.js` w obu kierunkach. Sprawdza to `tests/unit/wyslanie-potwierdzone.test.mjs`.

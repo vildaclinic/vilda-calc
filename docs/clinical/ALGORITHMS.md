@@ -4,6 +4,8 @@ Wersja początkowa rejestru dla bazowego `audyt` `4c36d8120018087d47cdba3f4aa153
 
 Rejestr jest inwentaryzacją techniczną. Nie nadaje opisanym modułom statusu walidowanego wyrobu medycznego ani nie potwierdza aktualności wszystkich źródeł.
 
+Wpisy mogą wskazywać testy przeglądarkowe usunięte 30.12.2026. Ich lista jest w `docs/TESTY_USUNIETE.md`.
+
 ## Inwentaryzacja
 
 | ID | Obszar | Główne pliki | Obecna ochrona automatyczna | Status |
@@ -32,7 +34,7 @@ Rejestr jest inwentaryzacją techniczną. Nie nadaje opisanym modułom statusu w
 | LAB-HISTORY | Historia i porównanie zapisanych wyników badań (model bez UI) | `vilda_lab_history.js` | `lab-history-view.test.mjs`, `lab-history-vault.test.mjs` | test regresyjny modelu; moduł jeszcze nieładowany przez strony (PR1 planu historii) |
 | LAB-PANELS | Panele i interpretacje laboratoryjne | `lab_clinical_panels.js`, `lab_pin_result.js` | kontrola składni; brak dedykowanej regresji interpretacji klinicznych | wysoki priorytet; brak pełnego pokrycia klinicznego |
 | GH-IGF | Dawkowanie i monitorowanie GH/IGF-1 | `gh_igf_therapy.js`, `gh_therapy_monitor.js`, `gh_therapy_segments.js`, `vilda_gh_opakowania_dane.js`, `vilda_gh_opakowania.js`, `vilda_gh_dawka_dane.js`, `vilda_gh_dawka.js`; Karta pacjenta i kalkulator bez pacjenta (`kalkulator-gh.html`): `vilda_gh_wydanie.js`, `vilda_gh_wydanie_karta.js`, `vilda_gh_programy_dane.js`, `vilda_gh_kalkulator.js` | kontrola składni; testy PRO dotyczą uprawnień, nie dawkowania ani terapii; liczba wkładów, wstrzykiwaczy i fiolek: `gh-opakowania-waznosc` (Vitest + E2E, P-GH-WAZNOSC); dawka podawana, krok i limit jednego wstrzyknięcia: `gh-dawka-podawana` (Vitest + E2E, P-GH-DAWKA-PODAWANA); Increlex — dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg: `gh-dawka-podawana` (Vitest + E2E, P-GH-INCRELEX-PODANIE); „Aktualna dawka” Increlex w Karcie pacjenta: `karta-gh-increlex-dawka` (E2E, P-GH-INCRELEX-KARTA); pozostałe widoki dawki Increlex w Karcie pacjenta: `karta-gh-increlex-widoki` (E2E, P-GH-INCRELEX-WIDOKI); tytuł wpisów Increlex: `karta-pacjenta-historia-automat` (Vitest) i `gh-dawka-podawana` (E2E, P-GH-INCRELEX-TYTUL); zalecenia dla pacjenta i liczba iniekcji z podziałem dawki: `gh-dawka-podawana` (Vitest) i `gh-iniekcje-zalecenia` (E2E, P-GH-INIEKCJE-ZALECENIA); dawka domyślna niezależna od sposobu wpisania masy i program kursu ustawiany przez monitor: `gh-dawka-domyslna` (Vitest + E2E) i `gh-kalkulator-zmiana-pacjenta` K3 (E2E, P-GH-DAWKA-DOMYSLNA); edycja punktu nie zmienia leku ani dawki w karcie: `gh-edycja-karta` (Vitest + E2E, P-GH-EDYCJA-KARTA); wpis Increlexu przy zmianie masy i limit 0,12 mg/kg: `gh-increlex-masa` (Vitest + E2E, P-GH-INCRELEX-MASA); dawka i wydanie leku w Karcie: `gh-wydanie-siatka`, `gh-wydanie-karta` (Vitest), `home-gabinet-gh-wydanie` (E2E, P-GH-WYDANIE-KARTA); kalkulator bez pacjenta: `kalkulator-gh-plan` (Vitest), `kalkulator-gh*` (E2E, P-GH-KALKULATOR) | wysoki priorytet przeglądu klinicznego |
-| OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js`, `vilda_otylosc_leki_dane.js` | testy jednostkowe kryteriów ChPL, dawek i „Zaleceń”; siatki E2E monitora i „Zaleceń” | wysoki priorytet przeglądu klinicznego |
+| OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js`, `vilda_otylosc_leki_dane.js` | testy jednostkowe kryteriów ChPL, dawek, wpisów i „Zaleceń”; sześć krótkich plików E2E (P-OTYLOSC-MNIEJ-TESTOW) | wysoki priorytet przeglądu klinicznego |
 | ANTIBIOTIC-RX | Schematy antybiotykoterapii | `antibiotic_therapy.js` | kontrola składni; brak dedykowanej regresji dawkowania | wymaga ponownego przeglądu mapowania źródeł |
 | BISPHOS-RX | Bisfosfoniany | `bisphos_therapy.js`, `bisphos_therapy_monitor.js` | kontrola składni; brak dedykowanej regresji dawkowania | zinwentaryzowane; dawki i limity do rejestru szczegółowego |
 | OTHER-RX | Grypa, nadciśnienie i tarczyca | `flu_therapy.js`, `hypertension_therapy.js`, `thyroid_cancer_kids.js` | kontrola składni; brak dedykowanej regresji dawkowania | źródło do weryfikacji per moduł |
@@ -428,7 +430,7 @@ Przypadki `wejście → oczekiwany wynik`:
 - 35 lat, Scr 0,8, na Starcie nowa osoba 60 lat, F5, „Klirens”, „OK – to inna osoba”, F5 → Start: nowa osoba, bez Scr;
 - szkic innej osoby, z inną masą, wzrostem, płcią, dniem pomiaru, wcześniejszym pomiarem, kreatyniną albo wizytą karty → przejście zatrzymane, szkic bez zmian.
 
-**Testy.** `powrot-z-klirensu-szkic.spec.mjs`, `gh-startup-restore.test.mjs`, `shell-session-writer-handoff.test.mjs`, `klirens-session-writer-authority.test.mjs`, `klirens-pierwszy-zapis-innej-osoby.test.mjs`. Testy nie stanowią walidacji klinicznej.
+**Testy.** `powrot-z-klirensu-*.spec.mjs` (pięć plików), `gh-startup-restore.test.mjs`, `shell-session-writer-handoff.test.mjs`, `klirens-session-writer-authority.test.mjs`, `klirens-pierwszy-zapis-innej-osoby.test.mjs`. Testy nie stanowią walidacji klinicznej.
 
 ### KLIRENS / P-KLIRENS-WCZYTANIE — wczytanie rekordu z wynikiem klirensu przełącza całego pacjenta; ostatni wynik jest podglądem (2026-12-01, decyzja właściciela)
 
@@ -14935,7 +14937,7 @@ Przegląd sprawdził też wzrost rodziców w DocPro (druga przypadkowa zgodnoś�
   - Poza kartą zmiana dotyczy tylko wierszy wpisanych w miesiącach ułamkowych (karta zaawansowana i podstawowa → analiza trajektorii).
 - **Masa poniżej 3 lat przy OLAF** liczy się na Palczewskiej w pełnych miesiącach, tą samą regułą, co formularz (`usePal`) i podsumowanie (`ae`):
   - kolumna „Poprzednio” (`Se`, `Sw_masaPal` na źródle zapisu);
-  - kafelek „Waga” Karty pacjenta (`En`; źródło zapisu, a bez niego bieżące `bmiSource` strony);
+  - kafelek „Waga” Karty pacjenta (`En`; źródło zapisu, a bez niego OLAF — P-KARTA-ZRODLO; do 30.12.2026 bieżące `bmiSource` strony);
   - schowek (`I`; ta sama reguła, co granice 3. i 97. centyla tego wiersza).
 - **Wiek kostny to wiek odniesienia, nie pomiar** — jawne `{wiekMies:null}` w `heightSdsForBoneAge`.
 
@@ -16227,7 +16229,8 @@ wymiarów:
   rekord po wczytaniu danych” pyta i podaje obie wartości („wiek kostny
   9,5 l.”, „bez wieku kostnego”). „Przyjmij dane z bazy” bierze tylko to, co
   zmieniono gdzie indziej. Własna zmiana wzrostu albo masy zostaje;
-- lekarz zmienił go w formularzu: jego wartość wygrywa bez pytania (K3);
+- lekarz zmienił go w formularzu: jego wartość wygrywa bez pytania (K3). W PRO, gdy gdzie indziej
+  zapisano inną, okno od 30.12.2026 pyta (P-BRAMA-DWA-OKNA, „Wiek kostny w obu oknach”);
 - pytania nie ma, gdy wartości są równe po odczycie („9,5”, „9.50” i 9,5),
   a także gdy różnią się tylko sposobem zapisu braku (puste pole, `null`,
   wartość spoza zakresu od 0 do 20 lat);
@@ -16349,6 +16352,137 @@ okna, granice, warstwa sejfu), `tests/unit/pro-historia-wiek-kostny.test.mjs` (�
 W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
+
+### P-ZOLEDRONIAN-PIERWSZY-ROK — zoledronian w kalkulatorze DocPro: druga dawka i dawka roczna (30.12.2026)
+
+**Skąd.** Zaakceptowane przez właściciela 30.12.2026: „Akceptuję całość” (poprawiona propozycja po trzech
+sprawdzeniach w kolejnych źródłach). Kalkulator po zmniejszonej pierwszej dawce kazał podać pełne 0,05 mg/kg
+już po 3 miesiącach. Dawało to 0,125 albo 0,1125 mg/kg w 365 dni i czerwone ostrzeżenie w monitorze.
+
+| Wskazanie i wiek | Dotąd (mg/kg) | Teraz (mg/kg) |
+|---|---|---|
+| OI od 5 lat, osteoporoza od 2 lat | 0,025 → po 3 mies. 0,05 → co 6 mies. | 0,025 → po 6 mies. 0,05 → co 6 mies. |
+| OI 2–5 lat | 0,0125 → po 3 mies. 0,05 → co 6 mies. | 0,0125 → po 6 mies. 0,05 → co 6 mies. |
+| OI poniżej 2 lat | 0,0125 → po 3 mies. 0,05 → co 6 mies. | 0,0125 → 0,025 co 3 mies. |
+| Osteoporoza poniżej 2 lat | 0,0125 → 0,025 co 3 mies. | bez zmian |
+| CRMO | 0,0125 → po 3 mies. 0,05 → co 6 mies. | 0,0125 → po 3 mies. 0,025 → w 6. mies. 0,05 → co 6 mies. |
+
+- W CRMO z zoledronianem lista „Nr podania” ma dodatkową „Drugą dawkę”, a „Kolejna dawka” nazywa się tam
+  „Trzecia i kolejna dawka”. Po zmianie leku lub wskazania „Druga dawka” wraca do „Kolejna dawka”.
+- 0,1 mg/kg/rok to „zwykła pełna dawka roczna; część wytycznych traktuje ją jako maksimum”. W monitorze
+  powyżej 0,1 do 0,125 jest żółte, bo schemat CRMO daje w 12. miesiącu 0,025 + 0,05 + 0,05 = 0,125.
+  Granica 0,125 to decyzja właściciela wynikająca z tego schematu, nie próg ze źródła.
+- „Dodaj obie poprawki” (właściciel, 30.12.2026): (1) W OI i osteoporozie przy „Kolejnej dawce” w 3. roku życia
+  jest uwaga: jeśli pierwszą dawkę podano przed 2. rokiem życia, druga po 3 miesiącach to nadal 0,025 mg/kg
+  (z przeliczeniem na mg). Kalkulator bierze wiek z dnia obliczenia i nie zna daty pierwszej dawki. (2) Zoledronian
+  w osteoporozie bez wieku: prośba o wiek, jak w OI i CRMO. Dotąd liczył po cichu dawkę dla dziecka poniżej 2 lat.
+- Dawki podtrzymujące, maksimum jednego wlewu i pamidronian bez zmian.
+
+**Podstawa** (sprawdzone 30.12.2026). Żadne znalezione badanie nie porównuje drugiej dawki po 3 i po 6 miesiącach;
+schematy są praktyką ośrodków.
+
+- CRMO i osteoporoza: PNDS CRMO, Francja, wrzesień 2025, wzór zlecenia CeRéMAIA, s. 77. Główna tabela (s. 49)
+  podaje w CRMO zwykle 0,05 od pierwszej dawki. CRMO także: Chiotopoulou 2024, doi 10.1186/s12969-024-01005-y,
+  streszczenie P460 (zoledronian u 9 dzieci).
+- OI: protokół hiszpański (<2 lat 0,025 co 3 mies., >2 lat 0,05 co 6 mies., pierwszy wlew połowa dawki), cytowany
+  w doi 10.1186/s12903-025-06687-8, tab. 7. Czasu drugiej dawki osobno nie podaje. Protokół GOSH IN00062 (od 5 lat
+  0,025, potem 0,05 co 6 mies.; poniżej 5 lat 0,025 co 3 mies.) znany tylko z wyciągów wyszukiwarki.
+  Najsłabsze oparcie ma OI 2–5 lat.
+- Przeciw: protokół holenderski NVK z 2020 (s. 3) podaje dotychczasowe 0,05 po 3 miesiącach; wersja z maja 2024
+  (s. 3) ma po 3 miesiącach 0,025.
+
+Poprawiono też źródło podpisane „Trejo 2023”: autorzy to Kumar i wsp., doi 10.4103/ijem.ijem_268_22 (0,05 mg/kg
+co 6 miesięcy bez zmniejszonej pierwszej dawki, 10 dzieci).
+
+**Czego nie obejmuje.** Osobny schemat CRMO poniżej 2 lat; „Dawka podzielona” (druga część po 6 tygodniach).
+
+Kod: `bisphos_therapy.js`, `bisphos_therapy_monitor.js` (`j`, `Jo`), `docpro.html`.
+Testy: `tests/unit/bisfosfoniany-zoledronian-schemat.test.mjs`, `tests/e2e/bisfosfoniany-dawka-roczna.spec.mjs`.
+
+### P-BISFO-DAWKA-ROCZNA — skumulowana dawka roczna bisfosfonianów osobno dla leku (30.12.2026)
+
+**Skąd.** Zaakceptowane przez właściciela 30.12.2026: „Akceptuję limity i propozycję, przygotuj
+szkic PR”. Monitor w DocPro dodawał mg/kg pamidronianu i zoledronianu, a sumę porównywał
+z limitem leku z wiersza: zoledronian 0,05 mg/kg po dwóch cyklach pamidronianu dawał czerwone
+„6 mg/kg ⚠ >0,1”. Podanie bez daty nie wchodziło do sumy, a pozostałe wiersze miały zielone „✓”.
+
+**Zasada.** Suma obejmuje podania tego samego leku z 365 dni do daty wiersza (podanie dokładnie
+sprzed 365 dni już się nie liczy). Dni liczone z kalendarza, więc zmiana czasu ich nie przesuwa.
+
+| Lek | Wskazanie | Zielone, do | Żółte, do | Czerwone |
+|---|---|---|---|---|
+| Pamidronian | OI | 9 mg/kg/rok | 12 | powyżej 12 |
+| Pamidronian | Osteoporoza | 9 | – | powyżej 9 |
+| Pamidronian | CRMO | 11,5 | 12 (dotąd czerwone powyżej 11,5) | powyżej 12 |
+| Zoledronian | OI, osteoporoza, CRMO | 0,1 | 0,125 (P-ZOLEDRONIAN-PIERWSZY-ROK) | powyżej 0,125 |
+
+- Drugi lek z tych samych 365 dni jest podany w dopisku, także gdy jego podanie nie ma daty lub
+  dawki. Wspólnego limitu ani przelicznika nie ma.
+- Podanie bez daty, dawki lub preparatu, które może należeć do sumy: „suma niepełna”, bez „✓”.
+  Ostrzeżenie zostaje, gdy próg przekracza już znana część. Podaniem nie jest punkt bez leku
+  i bez dawki (np. sama densytometria), punkt z dawką 0 i „Zakończenie” bez dawki.
+- Gdy maksimum przekracza tylko podanie sprzed 351–364 dni (do 14 dni przed upływem roku),
+  a suma jest pełna: żółte z datą tego podania. 14 dni to decyzja właściciela, nie zalecenie
+  ze źródła.
+- Limit bierze się ze wskazania w wierszu, jak dotąd.
+- Pierwszy cykl 0,5 + 1 + 1 mg/kg wpisuje się jako dwa punkty (podpowiedź pod polami).
+
+**Źródła** (sprawdzone 30.12.2026, limity są praktyką protokołów, nie progiem toksyczności):
+
+- OI 9–12: Simm i wsp., konsensus APEG, manuskrypt, PDF s. 12 („vary from 9-12mg/kg/year”), dawka
+  początkowa 9: PDF s. 4. „Maksimum 12” z protokołu GOSH niepotwierdzone (dokument niedostępny).
+- Osteoporoza 9: Ward 2020, doi 10.3389/fendo.2020.00576, opis ryc. 4 (roczne maksimum na
+  początku leczenia 4,5–9; osteoporoza posteroidowa). SPARN 2026 dopuszcza 12 (s. 8).
+- CRMO 11,5: Miettunen 2009, doi 10.1186/1546-0096-7-2, Methods, „Treatment”; plany CARRA 2018,
+  doi 10.1002/acr.23462, tab. 2 i Appendix 1. 12: SPARN 2026, NSD610-013.19, s. 8. Schemat 3 mg/kg
+  co 3 miesiące daje 11,5 w pierwszym roku ze zmniejszoną pierwszą dawką, potem 12.
+- Zoledronian 0,1: APEG, PDF s. 4–5 (dawka zwykła, nie maksimum); jako maksimum: przegląd 2023,
+  doi 10.3389/fendo.2023.1266986, „Step 5”. Dla CRMO podstawa jest najsłabsza.
+
+Poprawiono też dwa źródła w kalkulatorze: link „Miettunen 2009” prowadził do pracy o laparotomii
+(PMID 19925649, właściwy 19138427), a „9 mg/kg/rok” przypisano pracy z 2025, która tej liczby
+nie podaje (teraz Ward 2020).
+
+Punkt bez liczby dni w cyklu liczy się jako 1 dzień (formularz zawsze ją zapisuje).
+
+**Czego nie obejmuje.** Dawka jednego wlewu, dawki podtrzymujące i roczne limity zoledronianu
+w mg. Zapis punktów bez zmian.
+
+Kod: `bisphos_therapy_monitor.js` (`j`, `Dn`, `J`, `Jo`, `Q`), `bisphos_therapy.js`, `docpro.html`,
+`inline_docpro_01.css`. Testy: `tests/unit/bisfosfoniany-dawka-roczna.test.mjs`,
+`tests/e2e/bisfosfoniany-dawka-roczna.spec.mjs`.
+
+### P-BISFO-PUSTE-POLA — monitor bisfosfonianów w DocPro: puste i nieczytelne pola (30.12.2026)
+
+**Skąd.** Polecenie właściciela z 30.12.2026: „Przygotuj szkic PR”. Monitor czytał puste pole
+punktu jak zero. Skutki: „null min” i „null/10”, „null” w złamaniach, a przy wizycie bez
+densytometrii zielone „+2,4”, jakby Z-score wzrósł z −2,4 do 0. Gdy badania nie było
+w pierwszym punkcie, kolumna zmiany pokazywała „—” we wszystkich wierszach. Z-score wpisany
+jako „−2,4” (tak jak w podpowiedzi pola) znikał bez komunikatu.
+
+**Zasada (zaakceptowana przez właściciela 30.12.2026: „Akceptuję zasady”).**
+
+- puste pole to „—”, nigdy zero ani „null”; wpisane 0 jest wynikiem;
+- wizyta bez parametrów kostnych nie trafia do tabeli trendu;
+- zmiana LS Z liczy się od pierwszego punktu, który ma LS Z (tak samo jak dotąd), a kolumna
+  nazywa się teraz „Δ LS Z od 1. badania”, bo to badanie nie musi być z dnia włączenia;
+- minus typograficzny „−”, półpauza „–” i odstęp po minusie znaczą minus;
+- pole musi zawierać dokładnie jedną liczbę, inaczej punkt nie jest dodawany: komunikat podaje
+  pole i wpis, a wszystkie pola zostają. Dotąd „-2, 4” zapisywało się jako −2, „3 h” wlewu
+  jako 3 min, a „1/2” dawki jako 1 mg/kg. Jednostki w polu („24 kg”) też trzeba usunąć;
+- liczba ujemna jest dozwolona tylko w LS Z, TBLH Z i Wzrost-SDS;
+- zmiana pokazana jako „0,0” nie ma koloru (dotąd bywała czerwona albo zielona);
+- pola LS Z, TBLH Z i Wzrost-SDS otwierają na telefonie pełną klawiaturę, bo liczbowa
+  klawiatura iPhone'a nie ma minusa.
+
+**Czego nie obejmuje.** Z-score utracony wcześniej przy dodawaniu punktu jest zapisany jako brak
+i nie da się go odtworzyć: lekarz musi go wpisać ponownie. Limity dawek i skumulowana dawka
+roczna bez zmian.
+
+Kod: `bisphos_therapy_monitor.js` (`Lb`, `p`, `Nb`, `V`, `X`), `docpro.html`. Testy:
+`tests/unit/bisfosfoniany-puste-pola.test.mjs`, `tests/e2e/bisfosfoniany-puste-pola.spec.mjs`.
+Przypadki (dane fikcyjne): LS Z −2,4, potem wizyta bez badania → „—” (dotąd zielone „+2,4”);
+bez badania, −2,4, −1,9 → „—”, „0”, „+0,5”.
 
 ### P-PYTANIE-ZAKLADKA — pytanie zapisu i zmiana zakładki (30.12.2026)
 
@@ -17602,7 +17736,11 @@ Etap 4 planu z P-SDS-1.
 - **Wsad XLSX** (`vilda_professional_module.js`, ?v 5 → 6): kolumna `Z_wzrost` liczona silnikiem z **dokładnym wiekiem wiersza** (lata z daty urodzenia × 12) i źródłem wsadu — WHO osiągalne (dotąd wymuszone OLAF), bez przecieku uściślenia wieku z formularza (`calcPercentileStats` bierze je z `VildaDobAge`, gdy wiek w miesiącach się zgadza — wsad go omija). Masa i BMI bez zmian.
 - Populacje specjalne bez zmian: zespół Downa (Zemel 2015) i SGA (Niklasson, Intergrowth) to osobne siatki poza zakresem planu; etykiety „<3. centyla / >97. centyla" w module Downa to kategorie ogonów (jak obwody), nie zaokrąglenie — nie mogą dać „0" ani „100".
 
-**Uwaga kliniczna (bez zmian względem audytu):** wielomian NHBPEP wyprowadzono na CDC 2000, którego aplikacja nie ma; SDS wzrostu z OLAF/WHO/Palczewskiej jest przybliżeniem — teraz przynajmniej jednym, tym samym w obu modułach i na karcie.
+**Uwaga kliniczna (nieaktualna od 2026-12-30, zob. P-RR-CDC):** do 30.12.2026 SDS wzrostu do NHBPEP pochodził z siatek
+OLAF, WHO lub Palczewskiej, a przy zespole Downa z siatki Zemel. Wielomian NHBPEP wyprowadzono na CDC 2000. Od
+P-RR-CDC aplikacja ma tablice długości ciała i wzrostu CDC 2000 i używa ich wyłącznie do norm ciśnienia NHBPEP.
+Powyższe punkty o jednej siatce dla NHBPEP i karty opisują stan historyczny; hSDS na karcie i w podsumowaniu
+nadciśnienia dalej pochodzi z siatki aplikacji.
 
 *Strażnicy:* `tests/e2e/cisnienie-sds-wzrostu.spec.mjs` (1: `zht` modułu ciśnienia równa się hSDS karty przy OLAF i przy PALCZEWSKA — dwie siatki, dwie liczby). `tests/unit/sds-cisnienie-i-wsad.test.mjs` (6: `re()` przez silnik ze źródłem aplikacji i zapas bez silnika; blokada tylko NHBPEP z jawnym komunikatem; `Se()` przez rdzeń z Palczewską w zapasie; koniec z = 0 i progów bez SDS; zapis hSDS i etykieta centyla; wsad z dokładnym wiekiem i źródłem, masa przez rdzeń). Wersje jak wyżej; `SW_VERSION` 1.0.953.
 
@@ -20205,6 +20343,112 @@ Wyniki mogące się zmienić po 3a: oceny obwodów dzieci 1–24 mies. z zapisan
 - **Etap 4 (SW 1.0.801):** raport pacjenta — przedział opisany jako „Typowy zakres (10.–90. centyl)" zamiast „Zakres prawidłowy", status z centylem i gradacją tonów 3/10/90/97 (7. centyl to już nie ten sam ton co patologia), zdania zbiorcze karty przeredagowane („typowy zakres dla wieku"); usunięta martwa zbiorcza nota źródłowa `ye` z bp_module; strażnicy poniżej.
 - **Strażnik:** `tests/unit/vital-signs.test.mjs`, blok HR — bramka temperatury (35 → bez korekty, 36/39 → korekta), szpital nigdy nie korygowany + flaga, `getHrValues` z T<36 identyczne z wersją bez temperatury, kotwice pasma „Birth" i band-midpoint, spójność Z↔centyl.
 
+## Karta „Ciśnienie tętnicze u dzieci” — SDS wzrostu do norm NHBPEP z CDC 2000 (P-RR-CDC, 2026-12-30)
+
+**Decyzja właściciela (2026-12-30):** „Przygotuj CDC 2000”. Zmiana kliniczna, zaakceptowana przez
+właściciela 2026-12-30 („Przyjmuję wszystkie”) w czterech punktach: SDS wzrostu z CDC 2000, progi od 1 roku do 3 lat
+z tabeli B-1, centyl NHBPEP w skopiowanym podsumowaniu przy zespole Downa i brak oceny poniżej 1 roku.
+
+**Co było.** Pierwszy krok obliczenia NHBPEP to SDS wzrostu z siatek CDC. Aplikacja brała SDS z siatki wybranej do
+oceny wzrastania (OLAF, WHO, Palczewska), a u wczytanego pacjenta z zespołem Downa z siatki Zemel. Ten sam pomiar
+ciśnienia miał więc różne centyle zależnie od wyboru siatek. Przy siatce Zemel dziecko niskie wyglądało na przeciętnie
+wysokie, a centyl ciśnienia wychodził za niski.
+
+**Co jest.**
+- SDS wzrostu liczy `heightSdsCdc2000(sex, ageMonths, heightCm)` w `bp_module.js`, udostępnione w
+  `window.bpModuleApi`. To jedyne miejsce wzoru. Wynik nie zależy od wybranych siatek, rozpoznania ani
+  silnika `VildaSdsWzrostu`.
+- Dwie tablice CDC 2000, w pliku danych `vilda_growth_reference_data.js` (`VildaCdc2000Data`), osobno od silnika. Od 12 do mniej niż 24 miesięcy: długość ciała (length-for-age), punkty 11,5; 12,5; …; 24,5.
+  Od 24 do 216 miesięcy: wzrost (stature-for-age), punkty 24; 24,5; 25,5; …; 216,5. O tablicy decyduje sam wiek.
+- Wzór: z = ((h/M)^L − 1)/(L·S), a dla L bliskiego 0 z = ln(h/M)/S. L, M i S są interpolowane liniowo dla ułamkowego
+  wieku w miesiącach między punktami pliku CDC. Liczby są przepisane bez zaokrągleń.
+- Zakres funkcji: 12–216 miesięcy, płeć M lub F, wzrost w cm większy od 0. Poza nim nie ma wyniku, nigdy z = 0. Dolna
+  granica to początek norm NHBPEP (1 rok), choć tablica długości CDC zaczyna się od urodzenia.
+- Granica 24 miesięcy. Tablica długości zakłada pomiar na leżąco, tablica wzrostu na stojąco. Mediana długości jest o
+  ok. 0,8 cm większa, więc ta sama liczba centymetrów daje od 24. miesiąca SDS wyższy o 0,2–0,3. To różnica
+  tablic CDC. Aplikacja nie pyta o sposób pomiaru i niczego nie dodaje ani nie odejmuje.
+- Korzystają z niej ekran karty, podgląd w oknie Gabinetu, `computePediatricBp` i `getPediatricBpReference`. Przez nie
+  ten sam wynik dostają podsumowanie wyników, kopiowane podsumowanie, raport pacjenta i „Leczenie nadciśnienia”.
+- Pole `zht` wyniku jest SDS wzrostu CDC do norm ciśnienia, nie oceną wzrastania. Żaden ekran go nie pokazuje.
+- Pod wynikiem NHBPEP jest nota o siatkach CDC 2000. Źródło jest też na liście w „Leczeniu nadciśnienia” i „O
+  aplikacji”.
+
+**„Leczenie nadciśnienia” (`hypertension_therapy.js`).** Od 3 do 18 lat wynik daje `computePediatricBp`. Od 1 roku do
+mniej niż 3 lat progi daje `nhbpepThresholds(ageYears, sex, zht)` z `bp_module.js`: te same współczynniki tabeli B-1
+i ten sam wzór co od 3 lat, SDS wzrostu CDC. Moduł nie ma już własnych współczynników, więc w dniu 3. urodzin progi nie
+skaczą. Wiek jest ułamkowy, w latach (lata + miesiące/12). hSDS i centyl wzrostu w danych pacjenta są nadal z siatki
+aplikacji.
+
+**Wzór.** μ = α + Σ β_j·(wiek − 10)^j + Σ γ_k·z^k (j, k = 1…4), z to SDS wzrostu; próg = μ + q·σ, gdzie q = 1,281552
+(P90), 1,644854 (P95), 2,326348 (P99); centyl = Φ((pomiar − μ)/σ). Ciśnienie w mm Hg. Przykład: chłopiec 1 rok, 76 cm,
+z = 0,16: skurczowe μ 85,9, P90 99,6, P95 103,5, P99 110,8; rozkurczowe μ 37,7, P90 52,5, P95 56,7, P99 64,6. Przy
+100/58 rozkurczowe jest powyżej P95, więc ocena to nadciśnienie I stopnia.
+
+**Poniżej 1 roku** nie ma centyla, oceny ani zaleceń; moduł pisze, że normy ciśnienia zaczynają się od ukończenia
+1. roku życia. Dotąd niemowlę dostawało progi dziecka rocznego. Karta ciśnienia na Starcie i w Gabinecie nadal ma normy
+NHBPEP dopiero od 3 lat.
+
+**Co zmieniły progi z tabeli B-1.** Do 2026-12-30 progi poniżej 3 lat pochodziły z osobnego wzoru w module, bez podanego
+źródła. Przy SDS wzrostu od −2 do 2 i wieku 12–35 miesięcy dawny próg 95. centyla był wyższy niż w raporcie:
+rozkurczowy u chłopców o 10–25 mm Hg, u dziewczynek o 7–21; skurczowy u chłopców od 1 niżej do 6 wyżej,
+u dziewczynek o 5–14 wyżej. Ocena bywała więc zaniżona.
+
+**Wpływ kliniczny.** Część dzieci od 1 roku do 3 lat dostaje wyższą ocenę, a z nią zalecenia dotyczące diagnostyki
+i leczenia. U wyższych chłopców (SDS wzrostu od ok. 0,3) ocena może też spaść o jeden stopień, także z II na I, gdy decyduje
+ciśnienie skurczowe. Dawny próg skurczowy bywał tam niższy niż w raporcie; przy SDS od −2 do 2 najwyżej o ok. 0,2 mm Hg
+dla 90. centyla, 0,6 dla 95. i 1,4 dla 99., od którego zależy II stopień. Przykład: chłopiec 2 lata 11 mies., 102 cm
+(SDS CDC +1,90), 125/60. Próg II stopnia (99. centyl + 5 mm Hg) wynosił 124,3, a według raportu wynosi 125,6, więc ocena
+zmienia się z II na I stopień. U dziewczynek i dla ciśnienia rozkurczowego dawne progi były zawsze wyższe.
+
+Przykłady (osoby fikcyjne, dobrane blisko progów; P95 skurczowe/rozkurczowe, przed → po; SDS CDC w obu):
+
+| Dziecko | Ciśnienie | P95 | Ocena |
+|---|---|---|---|
+| chłopiec 1 rok, 76 cm | 98/50 | 105/80 → 104/57 | prawidłowe, bez zmiany |
+| chłopiec 1 rok, 76 cm | 100/58 | 105/80 → 104/57 | prawidłowe → I stopień |
+| dziewczynka 1 rok, 74 cm | 105/56 | 117/78 → 104/58 | prawidłowe → I stopień |
+| chłopiec 1 rok 6 mies., 80 cm | 100/62 | 106/78 → 103/58 | prawidłowe → I stopień |
+| dziewczynka 1 rok 6 mies., 80 cm | 108/58 | 115/77 → 105/61 | prawidłowe → I stopień |
+| chłopiec 1 rok 6 mies., 80 cm | 125/80 | 106/78 → 103/58 | II stopień, bez zmiany |
+| dziewczynka 1 rok 6 mies., 76 cm | 118/70 | 114/77 → 102/60 | I stopień → II stopień |
+| chłopiec 1 rok 11 mies., 85 cm | 108/66 | 107/78 → 105/60 | I stopień, bez zmiany |
+| chłopiec 2 lata, 87 cm | 106/64 | 108/78 → 107/62 | wysokie prawidłowe → I stopień |
+| dziewczynka 2 lata, 85 cm | 108/66 | 114/77 → 106/63 | prawidłowe → I stopień |
+| chłopiec 2 lata 6 mies., 91 cm | 112/72 | 109/77 → 108/64 | I stopień, bez zmiany |
+| dziewczynka 2 lata 6 mies., 90 cm | 107/60 | 114/76 → 106/65 | prawidłowe → I stopień |
+
+**Źródła.**
+- National High Blood Pressure Education Program, „The Fourth Report on the Diagnosis, Evaluation, and Treatment of High
+  Blood Pressure in Children and Adolescents” (2004), Appendix B, s. 37–38, tabela B-1;
+  tabele 3 i 4 (s. 10–13) jako niezależne sprawdzenie. Populacja: dzieci 1–17 lat, obie płcie, USA.
+  Dla wieku 1 i 2 lat progi z funkcji po obcięciu do pełnych mm Hg są równe wszystkim liczbom tych tabel.
+- CDC 2000 stature-for-age: https://www.cdc.gov/growthcharts/data/zscore/statage.csv (kolumny Sex, Agemos, L, M, S).
+- CDC 2000 length-for-age: https://www.cdc.gov/growthcharts/data/zscore/lenageinf.csv (te same kolumny).
+
+**Przykłady (osoby fikcyjne, normy NHBPEP, centyl skurczowy).**
+
+| Dziecko | Ciśnienie | Siatka przed | Centyl przed | Centyl po | Ocena |
+|---|---|---|---|---|---|
+| dziewczynka 10 lat, 132 cm | 116/65 | OLAF | 94,3 | 93,4 | bez zmiany |
+| dziewczynka 10 lat, 132 cm | 116/65 | Zemel | 89,2 | 93,4 | prawidłowe → wysokie prawidłowe |
+| chłopiec 8 lat, 118 cm | 112/70 | OLAF | 96,5 | 95,4 | bez zmiany |
+| chłopiec 8 lat, 118 cm | 112/70 | Zemel | 89,5 | 95,4 | prawidłowe → nadciśnienie I stopnia |
+| chłopiec 5 lat, 100 cm | 106/64 | OLAF | 95,4 | 93,6 | nadciśnienie I stopnia → wysokie prawidłowe |
+
+Przykład z raportu: chłopiec 12 lat, SDS wzrostu 1,28, 120 mm Hg daje 83,7. centyl.
+
+**Bez zmian.** Normy ciśnienia OLAF, współczynniki NHBPEP, próg 120/80, progi 90., 95. i 99. centyla, tętno, ocena
+wzrastania i zapis danych. Treść zaleceń dla danej oceny też się nie zmienia, ale to, które się pokażą, zależy od nowej
+oceny, a poniżej 1 roku nie pokazują się wcale. Zapisane wizyty nie przechowują centyla ciśnienia; liczy się on przy
+otwarciu.
+
+**Ograniczenia.** CDC 2000 i NHBPEP opisują populację amerykańską. Modelu nie zbudowano osobno dla zespołu Downa.
+Siatka CDC poniżej 2 lat dotyczy długości mierzonej na leżąco.
+
+**Testy.** `tests/unit/nhbpep-cdc-2000.test.mjs`, `tests/unit/sds-cisnienie-i-wsad.test.mjs`,
+`tests/unit/pressure-presentation-parity.test.mjs`, `tests/unit/sds-straznik.test.mjs`,
+`tests/e2e/cisnienie-sds-wzrostu.spec.mjs`.
+
 ## Moduł „Terminarz" — audyt i naprawa PR 1–22 (2026-09-02 … 2026-09-04)
 
 - **Moduł:** strona `terminarz.html` z `vilda_terminarz.js` (wersja wewnętrzna 4.3.0; widoki miesiąc/tydzień/dzień, listy oczekujących, statystyki, serie nieobecności i zajęć, serie podań leku z dialogiem kolizji, partie z list oczekujących, przypomnienia „⚠ Zaległe") na sejfie `vilda_vault.js` (notatki pacjentów z `dueDateISO`, preferencje `wlsched`/`wllists`, synchronizacja `exportSyncPayload → mergeSyncPayload`). Daty kalendarzowe są w module łańcuchami `YYYY-MM-DD` interpretowanymi lokalnie (`R`/`H`); sejf normalizuje `dueDateISO` do `YYYY-MM-DDT00:00:00.000Z` i porównuje leksykalnie. Kalendarz świąt: święta stałe, Wielkanoc z algorytmu Meeusa/Jonesa/Butchera (+1 Poniedziałek Wielkanocny, +49 Zielone Świątki, +60 Boże Ciało), Wigilia od 2025.
@@ -20884,7 +21128,7 @@ a po przyjęciu danych z bazy zostawały dwa pomiary z jednego dnia.
 
 **Decyzja (właściciel, 2026-12-24).** Okno pyta, którą wartość zostawić, i pokazuje wynik po każdym przycisku.
 „Przyjmij dane z bazy” bierze tylko wartość zmienioną w drugim oknie, a pozostałe poprawki lekarza zostają. Wiek kostny
-poprawiony inaczej w obu oknach to osobna, następna zmiana.
+poprawiony inaczej w obu oknach działa tak samo (dodane 30.12.2026, opis w „Wiek kostny w obu oknach” niżej).
 
 **Tylko PRO (decyzja właściciela, 2026-12-28).** „Na koncie free nie będzie żadnej synchronizacji ani żadnej ochrony
 niczego.” Konto Free działa więc jak przed tą regułą: te same pytania bramy P14 i ten sam zapis (P-BRAMA-WIEK-DZIEN
@@ -20902,6 +21146,23 @@ zmienił. Okno pyta, gdy zagrożona jest co najmniej jedna wartość.
 - Komentarz, wiek kostny i kopia w „Szacowanym spożyciu energii” idą za pomiarem jak w P-BRAMA-WIEK-DZIEN.
 - „Edytuj” w Karcie wymaga dnia. Poprawka masy pomiaru bez dnia zmienia więc gdzie indziej masę i dopisuje dzień.
   „Przyjmij dane z bazy” bierze jedno i drugie, a „Zapisz to, co w formularzu” zostawia pomiar bez dnia.
+
+**Wiek kostny w obu oknach (30.12.2026).** Wczytany wiek kostny zmieniono tutaj, a gdzie indziej zapisano inny. Dotąd
+zostawała wartość z formularza, bez słowa. Teraz okno pyta, tak jak o wzrost i masę. Pyta także wtedy, gdy wartości
+wcześniej nie było i w każdym oknie wpisano inną, albo gdy w jednym z nich ją usunięto. Wzrost, masa i dzień poprawione
+tylko tutaj zostają po „Przyjmij dane z bazy”. Bez odpowiedzi lekarza zostaje wartość z formularza.
+Okno nie pyta, gdy:
+- w obu oknach jest ta sama wartość albo różni się tylko jej zapis („10,0” i 10);
+- najnowszy zapis to inna wizyta, w której tego wieku kostnego nie ma: sam brak nie dowodzi, że ktoś go usunął;
+- najnowszy zapis może być starszy od kopii w formularzu i zapisano go przed otwarciem formularza;
+- jeden identyfikator mają w zapisie dwa pomiary.
+
+Dawny pomiar bez wspólnego identyfikatora i dnia, który w bazie ma też inny wzrost lub masę, może być innym pomiarem. Działa
+wtedy dotychczasowa reguła, a wiek kostny z formularza zostaje przy pomiarze z formularza. Gdy do dawnego pomiaru bez dnia
+dopisano gdzie indziej dzień i inny wiek kostny, bez odpowiedzi lekarza zostaje jeden pomiar: z tym dniem i z wiekiem kostnym
+z formularza. Po „Zapisz to, co w formularzu” dnia nie ma, co okno pokazuje. Zapis z „Jednostek lab.” bez widocznego
+formularza jest odmówiony, jak przy masie.
+Ostatni znany wiek kostny pacjenta idzie za wybraną wartością.
 
 **Czy to na pewno jeden pomiar.** Wartości z dwóch okien są łączone tylko w pomiarze, który P-BRAMA-WIEK-DZIEN uznaje za
 ten sam. Poprawka w formularzu też może zmienić klucz wiersza, na przykład nadać dawnemu pomiarowi identyfikator.
@@ -20974,11 +21235,17 @@ z formularza.”
 | masa 45 kg, bez identyfikatora | masa 44 kg | pytanie, dwa pomiary: 45 i 44 kg | pytanie, jeden pomiar: 44 kg |
 | masa 44 kg | masa 44 kg | bez pytania, 44 kg | bez pytania, 44 kg |
 | ostatnia wizyta: 46,5 kg | ostatnia wizyta: 46,2 kg | bez pytania, 46,5 kg | pytanie, 46,2 kg |
+| wiek kostny 10,0 l. (wczytany 9,0) | wiek kostny 9,5 l. | bez pytania, 10,0 l. | pytanie, 9,5 l. |
+| wiek kostny 10,0 l. i masa 45 kg (wczytany 9,0) | wiek kostny 9,5 l. | bez pytania, 10,0 l. i 45 kg | pytanie, 9,5 l. i 45 kg |
+| wiek kostny 11,0 l. (wczytany 10,0) | wiek kostny usunięty | bez pytania, 11,0 l. | pytanie, bez wieku kostnego |
 
 **Granice.**
 
-- Wiek kostny poprawiony inaczej w obu oknach: zostaje wartość z formularza bez pytania (P-WIEK-KOSTNY-ZAPIS). Gdy okno
-  pyta o inną wartość tego pomiaru, pokazuje oba wieki kostne i ten, który zostanie.
+- Wiek kostny wpisany w obu oknach dla samej otwartej wizyty (nie dla wcześniejszego pomiaru) nie jest tu porównywany.
+- Wiek kostny pomiaru ostatniej wizyty zmieniony tutaj w punkcie leczenia GH, a gdzie indziej w tej wizycie: zostaje wartość
+  z punktu bez pytania (P-WIEK-KOSTNY-ZAPIS, pkt 2). Tak samo dawna wartość bez czasu oznaczenia usunięta gdzie indziej.
+- Gdy gdzie indziej usunięto wiek kostny wiersza, a jego punkt leczenia GH nadal go ma, okno pisze „bez wieku kostnego”.
+  Po „Przyjmij dane z bazy” aplikacja liczy wtedy z wartości punktu.
 - O pomiarze usuniętym w drugim oknie rozstrzyga P-SLAD-USUNIECIA (2026-12-29): okno pyta, gdy usunięcie zostawiło ślad.
 - Pomiar usunięty w formularzu znika bez pytania, choćby gdzie indziej go poprawiono. Wyjątek: dawny pomiar bez
   identyfikatora, któremu poprawka nadała identyfikator albo inny wiek, okno nazywa dopisanym i po przyjęciu wraca.
@@ -27614,7 +27881,12 @@ Wybór pomiaru z miesiąca jest bez zmian. Liczby w tym wpisie, także w „Ogra
   odświeżeniu strony i w zapisie to 2007 kcal/d bez ostrzeżenia.
 - Za ostatnią może uchodzić starsza wizyta: w koncie Free po okresie PRO, bo jego „Wzrastanie” nie zna wizyt z PRO,
   i u dorosłego, gdy na poprzedniej wizycie nie wpisano masy ani wzrostu.
-- Dorosły w koncie Free nie ma historii „Wzrastania”, więc reguła działa tylko w miesiącu bieżącej wizyty.
+- Dorosły w koncie Free: reguła nie korzysta z historii „Wzrastania”, więc działa tylko w miesiącu bieżącej wizyty.
+  Tak zostaje także po P-FREE-DOROSLY-HISTORIA, od której ta historia u dorosłego nie znika, również gdy pole wieku
+  jest puste albo niedopisane, a w historii jest pomiar od 18 lat.
+  Skutek uboczny przy pustym wieku po odświeżeniu strony (dorosła osoba bez daty urodzenia, dwa pomiary z jednego
+  miesiąca): przykład fikcyjny 2024 → 1757 kcal/d. Przy sprzecznych danych (wiek poniżej 18 lat, a w historii pomiar
+  od 18 lat) reguła też nie korzysta z tej historii.
 - Dorosły w PRO, wizyty zapisane przed P-SPOZYCIE-DOROSLY: kolejność we wcześniejszym miesiącu jest nieznana po
   ponownym otwarciu wizyty i w drugiej wizycie w następnym miesiącu. Wynik jest wtedy jak przed zmianą. W przykładzie 13
   jest to 1080 zamiast 2007 kcal/d, a w drugiej wizycie w 42;7 (57,1 kg) 1028 zamiast 1955 kcal/d, w obu z fałszywym
@@ -54014,6 +54286,49 @@ populację od P-KARTA-POPULACJA (niżej). Monitor DocPro bez zmian: liczy dla pa
 `tests/unit/ds-source-readiness.test.mjs` (reguła wyboru), w przeglądarce `tests/e2e/otylosc-sds-populacja.spec.mjs` (dwie pacjentki, oba kierunki, DocPro;
 zaznaczenie tylko w kartotece: DocPro i Klirens, PRO i Free). Testy nie są dowodem poprawności medycznej.
 
+## P-KARTA-ZRODLO — Karta pacjenta liczy na siatce zapisanej z wizytą, nie na siatce wczytanej na stronie (2026-12-30)
+
+**Status: zaakceptowane klinicznie przez właściciela 2026-12-30** („Tak, tabela i scalenie”): przypadki KZ1–KZ6 i OLAF dla wizyty bez zapisanej siatki.
+
+**Błąd.** Karta otwarta nad stroną z innym pacjentem (DocPro, Start) albo bez pacjenta (Klirens) ustawiała siatkę wizyty tylko w `window.bmiSource`. `calcPercentileStats`, `getChildLMS` i `getLMS` w `app.js` czytają własną zmienną `bmiSource`, więc centyl wzrostu i masy, hSDS oraz linie siatek szły na siatkę strony. Dymek siatki i porównanie pomiarów liczą się po narysowaniu Karty, więc też czytały siatkę strony. Centyl BMI i wskaźnik Cole'a w kafelkach oraz Gabinet PRO (jeden pacjent) były poprawne.
+
+**Klasyfikacja:** zmiana kliniczna (AGENTS.md § 3). Zmienia pokazany centyl i SDS; wzory, normy i progi bez zmian.
+
+**Zasada.**
+1. Karta liczy na siatce zapisanej z pokazaną wizytą (`zscore.dataSource`). Dotyczy to kafelków, hSDS i ΔhSDS w leczeniu, linii i punktów na siatkach, dymka, porównania pomiarów, trajektorii, skopiowanego podsumowania i sprawdzania prognoz.
+2. Wizyta bez zapisanej siatki: OLAF — tak samo, jak liczy już BMI w Karcie i jak normalizują oba silniki. Dotąd siatka strony.
+3. `calcPercentileStats`, `getChildLMS` i `getLMS` mają nieobowiązkowy argument `source`. Bez niego liczą na siatce strony, jak dotąd (Start, DocPro i Klirens bez zmian).
+4. Ta sama reguła obowiązuje skopiowane podsumowanie i sprawdzanie prognoz w Karcie oraz eksport prognoz. Sprawdzanie prognoz pacjenta strony (bez podanej populacji) zostaje przy siatce strony.
+
+**Źródła, populacja, jednostki.** Bez nowych danych: OLAF (Kułaga i wsp.), WHO, Palczewska w zakresach z P-SDS-1 i P-BMI. Obie płcie, wzrost w cm, masa w kg, wiek w miesiącach. Zespół Downa: jedna siatka DS niezależnie od wyboru, bez zmian.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne):
+
+| Nr | Wizyta | Siatka na stronie | Było | Jest |
+|---|---|---|---|---|
+| KZ1 | chłopiec 7;0, 120 cm, 24 kg, WHO | OLAF | wzrost 18., masa 46. centyl, hSDS −0,90 | wzrost 37., masa 63. centyl, hSDS −0,33 |
+| KZ2 | ten sam chłopiec, OLAF | WHO | wzrost 37., masa 63. centyl | wzrost 18., masa 46. centyl |
+| KZ3 | dziewczynka 12;0, 146 cm, OLAF | WHO | wzrost 22. centyl, hSDS −0,76 | 13. centyl, hSDS −1,14 |
+| KZ4 | chłopiec 4;0, 99 cm, 15 kg, OLAF | WHO | wzrost 15., masa 25. centyl | wzrost 7., masa 13. centyl |
+| KZ5 | chłopiec jak KZ1, bez zapisanej siatki | WHO | wzrost 37., masa 63. centyl | wzrost 18., masa 46. centyl (OLAF) |
+| KZ6 | dowolna wizyta | ta sama, co w wizycie | — | bez zmian |
+
+**Wizyty bez zapisanej siatki, osobno.** Start i DocPro zapisują siatkę z wizytą; Klirens nie ma wyboru siatki, więc jej nie zapisuje. Brak może też mieć starszy zapis. Dla takiej wizyty nikt nie wybrał siatki. Chłopiec 7;0, 120 cm, 24 kg, wzrost / masa w Karcie:
+
+| Siatka na stronie | Było | Jest |
+|---|---|---|
+| OLAF (domyślna) | 18. / 46. centyl | bez zmian |
+| WHO | 37. / 63. centyl | 18. / 46. centyl |
+| Palczewska | 21. / 53. centyl | 18. / 46. centyl |
+
+BMI na kafelku takiej wizyty już dotąd liczyło się na OLAF. Zapis się nie zmienia.
+
+**Wpływ kliniczny.** Ten sam pacjent ma ten sam centyl niezależnie od tego, kto jest wczytany na stronie. Przy wizycie na OLAF i stronie na WHO niski wzrost wyglądał łagodniej (KZ4: 15. zamiast 7. centyla). Zapisane dane się nie zmieniają.
+
+**Ograniczenia.** Centyl NHBPEP w skopiowanym podsumowaniu bierze SDS wzrostu z CDC 2000 (P-RR-CDC). Lista pacjentów dla rekordu bez zapisanej siatki używa siatki strony. Wpis nie stanowi walidacji norm.
+
+*Testy:* `tests/unit/karta-zrodlo-siatki.test.mjs` (każdy przypadek przy trzech siatkach strony), `tests/e2e/karta-zrodlo-siatki.spec.mjs` (DocPro, Klirens).
+
 ## Karta pacjenta i Baza pacjentów — centyle i SDS na siatce właściwego pacjenta (P-KARTA-POPULACJA, `vilda_auth_ui.js`, `vilda_ds_source.js`, `app.js`, `bp_module.js`, `vilda_patient_summary_copy.js`, `vilda_growth_prediction_validation*.js`, `advanced_growth_kowd.js`, `vilda_patients_list.js`, `vilda_home_patient_native.js`, 2026-12-30)
 
 **Status: zaakceptowane klinicznie przez właściciela 2026-12-30** („Akceptuję wszystko”): przypadki KP1–KP12 i zmiany przy właściwie wczytanym pacjencie, podpis „siatka DS od 2 lat” bez koloru BMI,
@@ -54045,8 +54360,11 @@ wynik z siatki ogólnej albo dziecko bez rozpoznania wynik z siatki zespołu Dow
    `VildaDsSource.populacjaZSejfu`: reguła z punktu 1 dla najnowszej wizyty. Cały rekord czyta się tylko wtedy, gdy rozstrzyga kartoteka.
    Strony bez modułu rozpoznań (powłoka, Terminarz, Notatki, Ustawienia, Subskrypcja) populacji nie znają: pacjent, który zaczął leczenie otyłości między 18. a 20.
    urodzinami, nie jest tam ani dzieckiem, ani dorosłym. Arkusz podaje takich osobno („nie ustalono: n”), żeby suma zgadzała się z liczbą leczonych.
-9. „Skopiuj podsumowanie”: siatka DS służy tylko ocenie wzrastania i nie wchodzi do norm ciśnienia. Przy zespole Downa kopia podaje zmierzone ciśnienie z dopiskiem „bez centyla NHBPEP”.
-   Centyl z norm OLAF (od 7 lat) nie zależy od wzrostu, więc zostaje. U pozostałych pacjentów NHBPEP liczy się z siatki ogólnej, także gdy wczytany jest pacjent z zespołem Downa.
+9. „Skopiuj podsumowanie”: siatka DS służy tylko ocenie wzrastania i nie wchodzi do norm ciśnienia.
+   Centyl z norm OLAF (od 7 lat) nie zależy od wzrostu. NHBPEP liczy się u wszystkich pacjentów, także
+   przy zespole Downa, z SDS wzrostu CDC 2000 (P-RR-CDC), niezależnie od siatki i od pacjenta wczytanego na stronie, więc
+   kopia ma ten sam centyl co ekran. Do 2026-12-30 kopia przy zespole Downa podawała „bez centyla NHBPEP”, bo aplikacja
+   nie miała siatek CDC; właściciel przyjął zmianę 2026-12-30 („Przyjmuję wszystkie”).
 
 **Źródło i populacja.** Siatka DS: Zemel BS, Pipan M, Stallings VA i wsp., „Growth Charts for Children With Down Syndrome in the United States”,
 *Pediatrics* 2015;136(5):e1204–e1211, PMID 26504127, DOI [10.1542/peds.2015-1652](https://doi.org/10.1542/peds.2015-1652); wzrost w cm, masa w kg, BMI w kg/m²,
@@ -54069,7 +54387,7 @@ z drugiej populacji.
 | KP10 | Dowolne, populacja nieznana | wynik z siatki pacjenta strony → brak | jak obok |
 | KP11 | Baza pacjentów: ΔhSDS, ΔBMI-SDS po 6 mies., kod Q90.9 | −0,12, −0,14 → +0,38, −0,23 | bez zmian |
 | KP12 | BMI 15,7 kg/m², chłopiec 1 r. 3 mies. (74 cm; 8,6 kg) | 11. centyl (Palczewska) → brak, podpis „siatka DS od 2 lat” | brak → 11. centyl (Palczewska) |
-| KP13 | Kopia, RR 116/65, NHBPEP, dziewczynka 10 l., 132 cm | centyl zależny od siatki wczytanego pacjenta → „116 mmHg, bez centyla NHBPEP” | zależny od siatki wczytanego pacjenta → 94. centyl |
+| KP13 | Kopia, RR 116/65, NHBPEP, dziewczynka 10 l., 132 cm | centyl zależny od siatki wczytanego pacjenta → „bez centyla NHBPEP”; od P-RR-CDC 93. centyl | zależny od siatki wczytanego pacjenta → 94. centyl; od P-RR-CDC 93. centyl |
 | KP14 | Kopia, RR 116/65, OLAF, ta sama dziewczynka | 85. centyl, bez zmian | 85. centyl, bez zmian |
 
 **Kiedy było źle.** Karta innego pacjenta niż wczytany w `docpro.html` i `kalkulator-klirens.html` (także otwarta z „Szukaj”) oraz w planie Free, również na stronie
@@ -54082,7 +54400,8 @@ grupy albo ukryć niski wzrost u dziecka bez rozpoznania; zmieniał też kolor k
 
 **Ograniczenia.** W planie PRO zespół Downa zaznaczony w kartotece po ostatniej wizycie działa od następnej wizyty (P-DS-ICD10); ten sam pacjent ma wtedy w Klirensie siatkę DS.
 „Status” traktuje pacjenta jako dorosłego od 18. urodzin, choć siatka Zemel sięga 20 lat. Karta GH z listy roboczej bierze populację pokazanej wizyty, a nie niezapisany kod z
-formularza. Moduł ciśnienia i „Leczenie nadciśnienia” nadal liczą NHBPEP z SDS wzrostu na siatce wczytanego pacjenta — osobna zmiana (P-RR-CDC). Linie siatki
+formularza. Moduł ciśnienia i „Leczenie nadciśnienia” liczą NHBPEP z SDS wzrostu CDC 2000,
+bez siatki wczytanego pacjenta (P-RR-CDC). Linie siatki
 BMI są wygładzane po węzłach co 12 miesięcy, więc na brzegu wykresu mogą odbiegać od tablicy o około 1 kg/m² (dla obu populacji, jak dotąd); centyl punktu liczy się z tablicy.
 Siatka źródłowa (OLAF, WHO, Palczewska) po otwarciu Karty nadal bywa brana ze strony — osobny błąd, poza tą zmianą.
 
@@ -54285,6 +54604,42 @@ progi i reguły cykli się nie zmieniają.
 **Testy.** Jednostkowe na prawdziwym sejfie i dzienniku: `otylosc-podpowiedz-leku`, `otylosc-wizyta-reguly`, `otylosc-karta-teksty`,
 `otylosc-karta-zapis`. W przeglądarce: `otylosc-kontynuacja-wizyta.spec.mjs`, `otylosc-kontynuacja-wizyta-mobile.spec.mjs` i
 `otylosc-kontynuacja-wizyta-offline.spec.mjs`. Testy nie są dowodem poprawności medycznej.
+
+## Leczenie otyłości — mniej testów w przeglądarce (P-OTYLOSC-MNIEJ-TESTOW, tylko testy, 2026-12-30)
+
+**Decyzja właściciela.** „wywal tyle testów ile się da”. Testy przeglądarkowe leczenia otyłości trwały w PR 87 min. Usunięto 46 plików
+`tests/e2e`, a 6 skrócono z 42 testów do 7. Aplikacja, wzory, progi, teksty i dane się nie zmieniają.
+
+**Jak czytać starsze wpisy.** Wpisy w tym rejestrze opisują testy z dnia zmiany. Jeżeli wymieniają plik e2e z listy niżej, tego pliku już nie
+ma. Obok jest test, który sprawdza ten obszar dziś. Zwykle jest węższy: nie obejmuje układu strony, telefonu ani klikania na prawdziwej stronie.
+
+| Usunięte pliki (`tests/e2e/….spec.mjs`) | Co sprawdza ten obszar dziś (`tests/unit/….test.mjs`, o ile nie podano inaczej) |
+|---|---|
+| `otylosc-cykle-rata-1`, `otylosc-cykle-rata-2`, `otylosc-cykle-rata-4`, `otylosc-cykle-rata-4-modul`, `otylosc-edycja-punktu`, `otylosc-monitor-siatka`, `otylosc-dziennik-monitor`, `otylosc-monitor-lek` | `cykle-leczenia`, `otylosc-edycja-punktu`, `monitor-otylosci-dziennik`, `monitor-otylosci-lek`, `monitor-otylosci-r6`, `otylosc-wpisy-roznicowy` (na wzorcach dawnych siatek); e2e `otylosc-monitor-dziennik-siatka` (4 przypadki) |
+| `otylosc-dawka`, `otylosc-kryteria-chpl`, `otylosc-zalecenia-siatka`, `otylosc-zgoda-poza-chpl` | `otylosc-dawka`, `otylosc-leki-dane`, `kryteria-odpowiedzi-chpl`, `otylosc-zalecenia`, `otylosc-zgoda-poza-chpl` (dopisane progi 45 kg, 60 kg i BMI 27 oraz pominięta dawka) |
+| `otylosc-ocena-od-dawki`, `otylosc-ocena-od-dawki-mobile`, `kotwica-okna-chpl`, `karta-otylosc-cykle-rata-3`, `karta-otylosc-cykle-rata-4`, `karta-otylosc-bez-punktu-wlaczenia`, `otylosc-wzrost-etap-1`, `otylosc-wzrost-etap-1-mobile`, `karta-leczenie-etap2-mobile` | e2e `karta-leczenie-etap2` (KO-6, dwa cykle), `otylosc-ocena-od-dawki`, `karta-ocena-od-dawki`, `kotwica-okna-chpl`, `karta-leczenie`, `karta-otylosc-r6`, `otylosc-punkt-oceny`, `otylosc-ocenia-lekarz`, `otylosc-zdania-oceny`; e2e `status-dziennik` (SD-4) |
+| `otylosc-dziennik-karta`, `otylosc-dziennik-karta-mobile`, `otylosc-wpisy-widok`, `status-dziennik-mobile` | `dziennik-otylosci`, `dziennik-otylosci-porzadek`, `otylosc-wpisy-widok`, `otylosc-karta-zapis`, `status-dziennik`; e2e `status-dziennik` (SD-4) |
+| `otylosc-sds-populacja` | `otylosc-sds-populacja`; e2e `karta-populacja` (poza zestawem PR) |
+| `otylosc-siatki`, `otylosc-strona` | `otylosc-siatki`, `otylosc-strona` |
+| `postepy-dziennik`, `postepy-doroslego-cykle`, `kursy-otylosci-cykle` | `postepy-listy-dziennik`, `postepy-doroslego-cykle`, `kursy-otylosci-cykle`, `trajektoria-dziennik`; e2e `trajektoria-dziennik` (TR-1) |
+| `otylosc-skok-docpro`, `otylosc-skok-lifetime`, `otylosc-docpro-powloka`, `home-workspace-b1-obesity-point` | `otylosc-skok`, `otylosc-skok-lifetime`, `skok-docpro-odbiornik`, `gh-obesity-owned-import`; e2e `home-otylosc-sekcja-przejscia` |
+| `otylosc-formularz-pacjent`, `otylosc-formularz-pacjent-mobile` | `otylosc-formularz-kopia`, `monitor-otylosci-dziennik`; e2e `wyczysc-punkty-terapii` |
+| `home-otylosc-sekcja`, `home-otylosc-sekcja-mobile`, `home-otylosc-sekcja-odczyt` | `otylosc-sekcja-karty`; e2e `home-otylosc-sekcja-przejscia` |
+| `home-otylosc-lustro`, `home-otylosc-lustro-docpro`, `home-otylosc-lustro-mobile` | `otylosc-lustro`, `otylosc-lista-wizyty`, `otylosc-linia-karty`, `otylosc-fakty-list`, `otylosc-karta-odswiezanie` |
+| `otylosc-kontynuacja-wizyta-mobile`, `otylosc-kontynuacja-wizyta-offline` | `otylosc-wizyta-reguly`, `otylosc-karta-teksty`, `otylosc-karta-zapis`; e2e `otylosc-kontynuacja-wizyta` |
+| `otylosc-zdarzenia-zapis` | `otylosc-zdarzenia-zapis`, `otylosc-zdarzenia-plan`, `otylosc-zdarzenia-dostep`; nowy e2e potrzebny po włączeniu tej drogi |
+
+**Czego nie sprawdza już żaden test.**
+
+1. „Porównanie z poprzednim pomiarem” na Start, gdy koniec leczenia jest zapisany tylko w dzienniku.
+2. Leczenie otyłości na telefonie, układ, klawiatura i czytnik ekranu.
+3. Oznaczenia „od pacjenta” na rysunkach siatek i w PDF oraz „Porównaj 2 pomiary” z masą od pacjenta.
+4. Zdania „Wpisy są w najnowszej wizycie… Nie dodawaj drugiego Włączenia” i „Wpisy są w wizycie z …”.
+5. „Edytuj w DocPro →” u jednego pacjenta, gdy w DocPro stoi niedodany wpis innego; „Dodaj ponownie” i Włączenie po zakończonym cyklu,
+   klikane na prawdziwej stronie.
+6. „+ Kontynuacja” bez sieci po aktualizacji aplikacji.
+7. W „Zaleceniach”: pozostałe kombinacje danych, okna „Informacje o dawkowaniu” i „Źródła”, przycisk „Kopiuj”.
+8. „Zakończ wizytę” po odświeżeniu strony na prawdziwym formularzu, opis wpisu w „Historii”, zapis Orlistatu przez „+ Kontynuacja”.
 
 ## Pomiary z dziennika leczenia na siatkach i w analizie trajektorii Karty pacjenta (P-OTYLOSC-SIATKI, SW 1.1.559, `vilda_cykle_leczenia.js` 11, `vilda_trajectory_analysis.js` 46, `vilda_auth_ui.js` 574, `vilda_auth_ui.css` 86, 2026-11-19)
 
@@ -64530,9 +64885,9 @@ i treść nowego raportu.
     a jego tabela powstaje z jego zapisu. „Wyczyść”, blokada sejfu i inne konto
     zostawiają pustą tabelę.
   - Jak dotąd tabelę opróżnia okno wyboru zamknięte bez decyzji, wiek wpisany ręcznie
-    (bez daty urodzenia w kartotece, także w „Nowym pomiarze”), brak wieku, zmiana płci
-    i osoba dorosła, także gdy 18 lat kończy przy tym przeliczeniu. Gość, osoba jeszcze
-    niezapisana i PRO działają bez zmian. Free nie dostaje nowego dostępu do historii
+    (bez daty urodzenia w kartotece, także w „Nowym pomiarze”), brak wieku i zmiana płci.
+    Dorosłych opisuje następne uzupełnienie. Gość, osoba jeszcze niezapisana poniżej
+    18 lat i PRO działają bez zmian. Free nie dostaje nowego dostępu do historii
     „Wzrastania” PRO. Tak samo działa wpis w pierwszym ułamku sekundy po wyborze
     „Nowy pomiar”, zanim skończy się odtwarzanie: tabela i wynik są puste.
   - Poprawka daty urodzenia w Karcie pacjenta też zostawia pomiary, z zapisanym przy
@@ -64562,6 +64917,54 @@ i treść nowego raportu.
     druga tabela niżej.
   - Testy: `tests/unit/intake-input-replay.test.mjs`,
     `tests/e2e/free-spozycie-po-zmianie-masy.spec.mjs`.
+- Uzupełnienie P-FREE-DOROSLY-HISTORIA (30.12.2026, etap 1 projektu „Szacowane spożycie
+  energii” tylko do odczytu, przyjętego przez właściciela 30.12.2026). Konto Free, osoba
+  od 18 lat. Wcześniejsze pomiary zostają w „Szacowanym spożyciu energii” i w historii
+  „Wzrastania”, także w zapisie wizyty i po odświeżeniu strony. Dotąd nowa wizyta
+  zapisywała się bez historii „Wzrastania”, a po zmianie masy, wzrostu lub wieku często
+  także bez wcześniejszych pomiarów spożycia.
+  - Pacjent wczytany z kartoteki: pomiary zostają po zmianie masy, wzrostu i wieku
+    liczonego z daty urodzenia, także gdy kończy wtedy 18 lat, oraz po wpisaniu wieku
+    ręcznie w „Nowym pomiarze”, gdy w kartotece nie ma daty urodzenia.
+  - Osoba bez karty: poprawka masy albo wzrostu zostawia pomiary, a także wpisanie „0”
+    w puste pole miesięcy, bo wiek się nie zmienia. Zmiana wieku (także samych miesięcy)
+    lub płci usuwa je z obu miejsc, także przy rozwiniętej karcie spożycia, bo może to
+    być inna osoba. Pomiary dziecka wpisane we „Wzrastaniu” przestają się wtedy liczyć, także po zapisaniu dorosłego i kolejnej poprawce jego
+    wieku, a wracają po poprawieniu wieku na wiek dziecka. „Wyczyść” i otwarcie innego
+    pacjenta usuwają pomiary jak dotąd.
+  - Jak dotąd tabelę spożycia opróżnia okno wyboru zamknięte bez decyzji i ręczna zmiana
+    wieku po „Odtwórz zapis” bez daty urodzenia. Tak samo jest, gdy przy ręcznym wpisywaniu
+    wieku 18 lat kończy osoba, której wszystkie pomiary są sprzed 18. urodzin.
+  - Karta „Wzrastanie” jest od 18 lat nadal ukryta i niczego nie liczy. Zapisane wcześniej
+    wizyty się nie zmieniają. Osoba poniżej 18 lat i PRO działają bez zmian.
+  - Wzory, progi i zasady ostrzeżeń się nie zmieniają. Bez wcześniejszego pomiaru karta
+    nie miała wyniku. Teraz pokazuje kcal na dobę i może pokazać ostrzeżenie z korektą
+    zapotrzebowania × 0,85. Dotąd zależało to od tego, czy karta spożycia była rozwinięta
+    i jak wpisano liczby: rozwinięta karta zwykle zachowywała pomiary i dawała te same
+    wyniki, co teraz.
+  - Wynik liczy się od ostatniego wcześniejszego pomiaru, także z dzieciństwa (trzeci
+    przykład niżej). Tak samo działa rozwinięta karta i PRO.
+  - Po przejściu na PRO dorosły z historią „Wzrastania” z konta Free dostaje przed zapisem
+    „Sprawdź pomiary”, tak jak dziecko. Pomiary nie przechodzą same między PRO i Free.
+  - Testy: `tests/unit/intake-input-replay.test.mjs`,
+    `tests/unit/basic-history-accepted-hydration.test.mjs`,
+    `tests/unit/spozycie-dwa-pomiary-w-miesiacu.test.mjs`,
+    `tests/e2e/free-historia-doroslego.spec.mjs`.
+
+Przykłady fikcyjne dla P-FREE-DOROSLY-HISTORIA, policzone kodem aplikacji. Kobieta, 40 lat
+i 6 miesięcy, PAL 1,6, karta spożycia zwinięta przed wpisaniem pomiaru:
+
+| Wcześniejsze pomiary i sposób wpisania | Dziś | Dotąd | Teraz |
+| --- | --- | --- | --- |
+| 165 cm: 60 (38;0), 62 (39;0), zapis 64 kg (40;0), „Odtwórz zapis” | 66 kg | brak wyniku | 2201 kcal/d |
+| to samo, „Nowy pomiar” | 66 kg | brak wyniku | 2242 kcal/d |
+| 141 cm, 33 kg (10;0), zapis 165 cm, 64 kg (40;0), „Odtwórz zapis” | 66 kg | brak wyniku | 2016 kcal/d |
+| 165 cm: 66 (38;0), 65 (39;0), 63 kg (40;0), „Nowy pomiar” | 58 kg | brak wyniku | 1888 kcal/d |
+| 170 cm: 70 (38;0), 70 kg (40;0), „Nowy pomiar”, wiek wpisany ręcznie | 58 kg | brak wyniku | 1351 kcal/d |
+
+W ostatnim przykładzie pojawia się też ostrzeżenie: „Szybki spadek masy: 0,7%/tydz. lub
+2,9%/mies.” i korekta zapotrzebowania z 2106 na 1790 kcal na dobę. W pozostałych
+ostrzeżenia nie ma.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
@@ -65332,7 +65735,8 @@ bezpośrednio.
   okno czeka, aż dane trafią do chmury. Dotyczy to zapisu z okna i zwykłego zapisu,
   który kończy się już po wybraniu „Wyloguj się”. Bez internetu okno mówi,
   że wylogowanie usunie dane. Po „Wróć” kolejne „Wyloguj się” znowu wysyła je
-  i pyta, dopóki nie dotrą do chmury.
+  i pyta, dopóki nie dotrą do chmury. Zapis zakończony wcześniej i zapis z innego
+  panelu opisuje P-WYSLANIE-POTWIERDZONE.
 - Otwarte okno edycji liczy się od pierwszej zmiany: wpisanego lub skasowanego
   tekstu, wyboru z listy, daty, godziny albo pola wyboru. Okno, w którym lekarz
   niczego nie dotknął, nie jest pracą, także gdy aplikacja sama wypełniła jego
@@ -65363,10 +65767,10 @@ bezpośrednio.
   i widocznym formularzu, także w panelu Klirensu. Pusty formularz nie jest
   odpowiedzią, dopóki panel otwiera konto i odtwarza pracę. Gdy odtwarzanie się
   nie kończy, „Wyloguj się mimo to” działa.
-- Granica: wpis na Starcie, od razu odświeżenie strony i zaraz potem przejście do
-  panelu bez formularza pacjenta (np. Terminarza), zanim Start się wczyta.
-  „Wyloguj się” może wtedy nie zapytać, bo nie ma jeszcze formularza, z którym
-  można porównać wpis.
+- Wpis i od razu odświeżenie strony: aplikacja porównuje ostatni wpis z zapisaną
+  wizytą jeszcze przed zamknięciem strony, a przy przejściu do innego panelu przed
+  tym przejściem. „Wyloguj się” pyta więc także w panelu
+  bez formularza pacjenta (np. w Terminarzu), zanim Start się wczyta.
 - Poza tymi oknami zmiana zrobiona samym przyciskiem, bez pola, nie jest
   wykrywana. Wartości wpisane tylko do kalkulatora, który nie należy do karty
   pacjenta (np. dawkowanie antybiotyku), nie są niezapisaną zmianą.
@@ -65409,6 +65813,74 @@ z drugiego okna), `tests/unit/native-save-owned-carry.test.mjs` i, dla telefonu,
 29,5 kg, wpisana 31,5 kg. Zapis daje w kartotece 31,5 kg, odrzucenie i blokada po
 bezczynności 29,5 kg. W „Komputer w pracy” 31,5 kg jest po ponownym zalogowaniu
 w danych pobranych z chmury.
+
+### P-WYSLANIE-POTWIERDZONE • Zapis czeka na potwierdzenie serwera („Komputer w pracy”, „Zaloguj jednorazowo”) (2026-12-28)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, normy, treść wizyty i zapis do sejfu
+bez zmian.
+
+**Zasada.** W obu trybach dane są tylko w tej karcie przeglądarki, więc zapis
+liczy się dopiero wtedy, gdy przyjmie go serwer. Aplikacja pamięta każdą taką
+zmianę do potwierdzenia: zapis i korektę wizyty, usunięcie wizyty, pacjenta lub
+wpisu, notatkę, termin, wynik badania i zmianę na liście pacjentów. Należą do nich też
+listy oczekujących na procedury i ich terminy, zmieniane w Terminarzu. „Komputer
+prywatny” działa jak dotąd.
+
+**Tylko PRO (decyzja właściciela z 28.12.2026).** Na koncie bez PRO nic się nie
+zmienia: zwykły termin wysyłki, bez dołączania synchronizacji do paneli, bez
+dodatkowego okna i ostrzeżenia. Decyduje plan w chwili zmiany. Gdy plan
+potwierdzi się chwilę później, obejmuje też tę zmianę, a gdy się skończy, zapis
+zrobiony w PRO nadal czeka na wysłanie. „Jednostki lab.”, Steroidy i Cukrzyca mają znacznik
+`vilda-sync-on-demand`: łączą się z serwerem tylko w takiej sesji PRO. W innej sesji i bez
+zalogowania mostek odrzuca każde ich zapytanie do serwera, tak jak dotąd reguła strony.
+
+| Sytuacja | Co robi aplikacja |
+|---|---|
+| Zmiana w dowolnym panelu | Wysyła ją po kilku sekundach, w „Zaloguj jednorazowo” także bez włączonego przełącznika synchronizacji, który dotyczy całej przeglądarki. Panel bez własnej synchronizacji („Jednostki lab.”, Steroidy, HOMA-IR, Cukrzyca, kalkulator GH) dołącza ją przy pierwszej zmianie |
+| „Wyloguj się”, wszystko potwierdzone | Wylogowuje od razu, bez okna |
+| „Wyloguj się”, zmiana czeka | Okno „Dane czekają na wysłanie do chmury” wysyła ją samo i potem wylogowuje |
+| „Odrzuć zmiany i wyloguj się”, wcześniejszy zapis czeka | Odrzuca tylko wpis z formularza, a wcześniejszy zapis najpierw wysyła |
+| Brak internetu, błąd serwera, odmowa albo 15 s bez odpowiedzi | To samo okno: „Wyślij ponownie i wyloguj się”, „Wyloguj się mimo to”, „Wróć” |
+| Powrót internetu albo koniec ograniczenia liczby zapytań | Gdy strona główna znów pobierze dane z serwera, wznawia wysyłkę u siebie i w otwartych panelach |
+| Odświeżenie strony | Pamięta, że coś czeka, i wysyła to po kilku sekundach |
+| Zamykanie lub odświeżanie karty, zmiana czeka | Przeglądarka pokazuje własne pytanie, czy opuścić stronę. Jego treść ustala przeglądarka; niektóre, zwłaszcza na telefonach i tabletach, go nie pokazują |
+
+**Zasady.**
+
+- Każda otwarta strona i każdy panel ma własną kopię danych, więc wysyła swoje
+  zmiany sam. Okno wysyła je po kolei.
+- Potwierdza tylko odpowiedź serwera na pełną wysyłkę. Szybkie powiadomienie
+  o zmianie nie jest potwierdzeniem. Zmiana zapisana w trakcie wysyłania czeka na
+  następne.
+- W pamięci karty przeglądarki zostaje tylko nazwa strony i identyfikator konta,
+  bez danych pacjenta. Potwierdzenie, blokada i wylogowanie je usuwają, także
+  po panelu, który jest już zamknięty.
+- Powłoka nie odłącza Klirensu ani DocPro przed aktualizacją aplikacji, dopóki
+  czeka w nich zapis.
+- „Wyloguj się mimo to” zawsze kończy sesję.
+- Pytanie przeglądarki zadaje tylko strona główna karty, także za panele. Nie ma go
+  po wyborze w oknie wylogowania i po blokadzie. Gdy czeka jedna strona, nie ma go też
+  przy aktualizacji w powłoce i przy przejściu na inną stronę aplikacji. Gdy czekają
+  co najmniej dwie, przejście pyta, a propozycja aktualizacji pojawia się dopiero po
+  ich wysłaniu.
+
+**Granice.** W „Komputer w pracy” z wyłączonym przełącznikiem synchronizacji aplikacja
+nie wysyła zmian w tle; robi to dopiero „Wyloguj się”. To nie jest pełne zabezpieczenie i nie zastępuje sprawdzenia, że
+zapis dotarł do chmury.
+
+**Pliki.** `vilda_session_bridge.js` (pamięć o zmianie, `hasUnsentChanges`,
+`getUnsentWindows`, `ensureSyncLoaded`, ostrzeżenie `warnBeforeExit`, `guardServerAccess`), `vilda_sync_integration.js`
+(potwierdzenie i termin wysyłki), `vilda_unsaved_guard.js`
+(`VildaGuardSendSaved`), `vilda_chrome.js` (`Cm_signOut`), `vilda_shell.js`
+(`Su_discardSavedPane`), `vilda_terminarz.js` (`waitlistStored`). `przelicznik-jednostek.html`,
+`steroidy.html` i `cukrzyca.html` mogą łączyć się z serwerem synchronizacji, tak
+jak pozostałe strony z danymi pacjenta.
+
+**Testy.** `tests/unit/wyslanie-potwierdzone.test.mjs`,
+`tests/unit/sidebar-navigation-presentation.test.mjs`,
+`tests/e2e/wyslanie-potwierdzone.spec.mjs`. Przypadek: fikcyjna Lena, zapisana masa
+29,5 kg, korekta na 31,5 kg i od razu „Wyloguj się”. Po ponownym zalogowaniu
+w danych z serwera jest 31,5 kg.
 
 ### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
 

@@ -24,11 +24,9 @@ import {
   SCENARIUSZE_OTYLOSCI,
   SCENARIUSZE_OKNA_SPOZYCIA,
   SIATKA_KALKULATORA_GH,
-  SIATKA_ZALECEN_OTYLOSCI,
   SIATKI_MONITORA_OTYLOSCI
 } from '../support/odlamki-e2e.mjs';
 import { PLIKI as PLIKI_MONITORA_OTYLOSCI } from '../support/otylosc-monitor-siatka.mjs';
-import { PLIKI as PLIKI_ZALECEN_OTYLOSCI } from '../support/otylosc-zalecenia-siatka.mjs';
 
 // E2E-ODŁAMKI (zlecenie właściciela 2026-10-08): CI dzieli e2e na odłamki po zmierzonym czasie
 // plików, a nie po liczbie testów (`--shard`). Ten plik pilnuje, że podział jest PODZIAŁEM — każdy
@@ -38,7 +36,7 @@ import { PLIKI as PLIKI_ZALECEN_OTYLOSCI } from '../support/otylosc-zalecenia-si
 const plik = (nazwa, sekundy, poz, testy = 1) => ({ plik: nazwa, sekundy, poz, testy, zmierzony: true });
 const nazwy = (odlamki) => odlamki.map((o) => o.pliki.map((p) => p.plik));
 
-function sprawdzPodzial(wejscie, odlamki) {
+function sprawdzPodzial(wejscie, odlamki, ciezkie = PLIKI_CIEZKIE) {
   const wszystkie = odlamki.flatMap((o) => o.pliki.map((p) => p.plik));
   expect(new Set(wszystkie).size, 'żaden plik nie trafia do dwóch odłamków').toBe(wszystkie.length);
   expect([...wszystkie].sort(), 'każdy plik trafia do jakiegoś odłamka').toEqual(wejscie.map((p) => p.plik).sort());
@@ -46,7 +44,7 @@ function sprawdzPodzial(wejscie, odlamki) {
     const poz = o.pliki.map((p) => p.poz);
     expect(poz, 'pliki odłamka w kolejności Playwrighta').toEqual([...poz].sort((a, b) => a - b));
     // Czas liczony przyrostowo w poprawie (bez/z jednym plikiem) = pełna symulacja odłamka.
-    expect(o.czas).toBeCloseTo(symulujOdlamek(o.pliki), 1);
+    expect(o.czas).toBeCloseTo(symulujOdlamek(o.pliki, WORKERY_NA_ODLAMEK, ciezkie), 1);
   }
 }
 
@@ -203,17 +201,22 @@ describe('podziel — równowaga czasu', () => {
 });
 
 describe('podziel — siatki (PLIKI_CIEZKIE) w osobnych odłamkach', () => {
-  const ilePlikowCiezkich = (odlamek) => odlamek.pliki.filter((p) => PLIKI_CIEZKIE.includes(p.plik)).length;
+  // Reguła planera na zestawie z czterema siatkami, jak w przebiegu 49673376148 (dwie z nich usunięto 2026-12-30). Nazwy
+  // są tu tylko danymi wejściowymi.
+  const CZTERY = ['gh-kalkulator-siatka.spec.mjs', 'otylosc-monitor-siatka.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs',
+    'otylosc-zalecenia-siatka.spec.mjs'];
+  const podzielCztery = (pliki, opcje) => podziel(pliki, { ciezkie: CZTERY, ...opcje });
+  const symulujCztery = (pliki) => symulujOdlamek(pliki, WORKERY_NA_ODLAMEK, CZTERY);
+  const ilePlikowCiezkich = (odlamek) => odlamek.pliki.filter((p) => CZTERY.includes(p.plik)).length;
   const gdzie = (odlamki, nazwa) => odlamki.findIndex((o) => o.pliki.some((p) => p.plik === nazwa));
-  const [GH, MONITOR, DZIENNIK, ZALECENIA] = PLIKI_CIEZKIE;
+  const [GH, MONITOR, DZIENNIK, ZALECENIA] = CZTERY;
 
-  it('pliki ciężkie to cztery siatki zamrażające, każda otwiera 4 konteksty przeglądarki naraz', () => {
-    expect(PLIKI_CIEZKIE).toEqual([SIATKA_KALKULATORA_GH.plik, ...SIATKI_MONITORA_OTYLOSCI.pliki, SIATKA_ZALECEN_OTYLOSCI.plik]);
+  it('pliki ciężkie to siatka GH i siatka monitora otyłości, każda otwiera 4 konteksty przeglądarki naraz', () => {
+    expect(PLIKI_CIEZKIE).toEqual([SIATKA_KALKULATORA_GH.plik, ...SIATKI_MONITORA_OTYLOSCI.pliki]);
     for (const nazwa of PLIKI_CIEZKIE) expect(fs.existsSync(path.join(korzen, 'tests/e2e', nazwa)), nazwa).toBe(true);
     const zrodlo = (wzgledna) => fs.readFileSync(path.join(korzen, wzgledna), 'utf8');
     expect(zrodlo('tests/e2e/gh-kalkulator-siatka.spec.mjs')).toMatch(/const ROWNOLEGLE = 4;/);
     expect(zrodlo('tests/support/otylosc-monitor-siatka.mjs')).toMatch(/wykonajWszystkie\(browser, przypadki, \{ rownolegle = 4\b/);
-    expect(zrodlo('tests/support/otylosc-zalecenia-siatka.mjs')).toMatch(/wykonajWszystkie\(browser, przypadki, \{ rownolegle = 4\b/);
   });
 
   it('każdy spec z równoległymi pracownikami siatki jest w PLIKI_CIEZKIE, i odwrotnie', () => {
@@ -232,7 +235,7 @@ describe('podziel — siatki (PLIKI_CIEZKIE) w osobnych odłamkach', () => {
   it('symulujOdlamek: plik ciężki czeka na wszystkie workery i zajmuje je wszystkie', () => {
     const wejscie = [plik('a.spec.mjs', 10, 0), plik(MONITOR, 100, 1), plik('b.spec.mjs', 10, 2)];
     // a na workerze 0 (10 s); siatka startuje po 10 s i zajmuje wszystkie do 110 s; b kończy po 120 s.
-    expect(symulujOdlamek(wejscie, 4)).toBe(120);
+    expect(symulujOdlamek(wejscie, 4, CZTERY)).toBe(120);
     // Bez reguły siatka biegnie obok a i b na osobnym workerze: 100 s.
     expect(symulujOdlamek(wejscie, 4, [])).toBe(100);
   });
@@ -256,25 +259,25 @@ describe('podziel — siatki (PLIKI_CIEZKIE) w osobnych odłamkach', () => {
 
   it('przypadek z CI: bez reguły trzy siatki w jednym odłamku, z regułą każda w innym', () => {
     // Kontrola dodatnia: wejście naprawdę odtwarza podział z CI (inaczej test nie sprawdzałby reguły).
-    const bezReguly = podziel(PRZEBIEG_49673376148, { odlamki: 3, ciezkie: [] });
+    const bezReguly = podzielCztery(PRZEBIEG_49673376148, { odlamki: 3, ciezkie: [] });
     expect(new Set(SIATKI_OTYLOSCI.map((n) => gdzie(bezReguly, n))).size).toBe(1);
     expect(bezReguly.map((o) => Math.round(o.czas))).toEqual([520, 65, 90]);
 
-    const odlamki = podziel(PRZEBIEG_49673376148, { odlamki: 3 });
-    sprawdzPodzial(PRZEBIEG_49673376148, odlamki);
+    const odlamki = podzielCztery(PRZEBIEG_49673376148, { odlamki: 3 });
+    sprawdzPodzial(PRZEBIEG_49673376148, odlamki, CZTERY);
     expect(odlamki.map(ilePlikowCiezkich)).toEqual([1, 1, 1]);
     // home-gabinet-overview (na CI ok. 12 min sam) idzie do odłamka z najkrótszą siatką, nie do monitora.
     expect(gdzie(odlamki, 'home-gabinet-overview.spec.mjs')).toBe(gdzie(odlamki, DZIENNIK));
     // Czasy przypięte jak w „przy niezmiennym maksimum…”: osłabiona poprawa przydziału je zmienia.
     expect(odlamki.map((o) => o.czas).sort((a, b) => b - a)).toEqual([674.4, 623.7, 615.1]);
-    for (const o of odlamki) expect(o.czas).toBeCloseTo(symulujOdlamek(o.pliki), 1);
+    for (const o of odlamki) expect(o.czas).toBeCloseTo(symulujCztery(o.pliki), 1);
   });
 
   it('przypadek z CI: poprawa przydziału przy siatkach nie dokłada pracy do odłamka z siatką „za darmo”', () => {
     // Bez kosztu siatki w modelu poprawa przenosiła home-gabinet-overview, home-gabinet-rapid i inne do odłamka
     // z siatką monitora (szacunek dalej 520,2 s, bo siatka zajmowała w nim jednego workera).
-    const samoLpt = podziel(PRZEBIEG_49673376148, { odlamki: 3, maksKrokow: 0 });
-    const zPoprawa = podziel(PRZEBIEG_49673376148, { odlamki: 3 });
+    const samoLpt = podzielCztery(PRZEBIEG_49673376148, { odlamki: 3, maksKrokow: 0 });
+    const zPoprawa = podzielCztery(PRZEBIEG_49673376148, { odlamki: 3 });
     const zMonitorem = zPoprawa[gdzie(zPoprawa, MONITOR)];
     const innaPraca = zMonitorem.pliki.filter((p) => p.plik !== MONITOR).reduce((s, p) => s + p.sekundy, 0);
     expect(innaPraca).toBeLessThanOrEqual(250);
@@ -283,8 +286,8 @@ describe('podziel — siatki (PLIKI_CIEZKIE) w osobnych odłamkach', () => {
 
   it('cztery siatki na trzy odłamki: najwyżej dwie razem i są to dwie najkrótsze', () => {
     const wejscie = [...PRZEBIEG_49673376148, plik(GH, 300, PRZEBIEG_49673376148.length)];
-    const odlamki = podziel(wejscie, { odlamki: 3 });
-    sprawdzPodzial(wejscie, odlamki);
+    const odlamki = podzielCztery(wejscie, { odlamki: 3 });
+    sprawdzPodzial(wejscie, odlamki, CZTERY);
     expect(odlamki.map(ilePlikowCiezkich).sort()).toEqual([1, 1, 2]);
     expect(gdzie(odlamki, GH)).toBe(gdzie(odlamki, DZIENNIK));
     expect(new Set([MONITOR, ZALECENIA, GH].map((n) => gdzie(odlamki, n))).size).toBe(3);
@@ -292,37 +295,37 @@ describe('podziel — siatki (PLIKI_CIEZKIE) w osobnych odłamkach', () => {
 
   it.each([1, 2, 3, 6, 12, 16])('%i odłamków: każdy ma najwyżej ceil(siatki / odłamki) siatek', (n) => {
     const wejscie = [...PRZEBIEG_49673376148, plik(GH, 300, PRZEBIEG_49673376148.length)];
-    const odlamki = podziel(wejscie, { odlamki: n });
-    sprawdzPodzial(wejscie, odlamki);
-    const limit = Math.ceil(PLIKI_CIEZKIE.length / n);
+    const odlamki = podzielCztery(wejscie, { odlamki: n });
+    sprawdzPodzial(wejscie, odlamki, CZTERY);
+    const limit = Math.ceil(CZTERY.length / n);
     expect(Math.max(...odlamki.map(ilePlikowCiezkich))).toBeLessThanOrEqual(limit);
-    expect(odlamki.map(ilePlikowCiezkich).reduce((s, x) => s + x, 0)).toBe(PLIKI_CIEZKIE.length);
+    expect(odlamki.map(ilePlikowCiezkich).reduce((s, x) => s + x, 0)).toBe(CZTERY.length);
   });
 
   it('bardzo nierówne czasy siatek: liczba siatek na odłamek i tak jest wyrównana', () => {
     // Samo LPT po sumach dałoby [GH] i [monitor, dziennik, „Zalecenia”]: trzy siatki w jednym odłamku.
     const wejscie = [plik(GH, 1000, 0), plik(MONITOR, 10, 1), plik(DZIENNIK, 10, 2), plik(ZALECENIA, 10, 3),
       plik('lekki-a.spec.mjs', 5, 4), plik('lekki-b.spec.mjs', 5, 5)];
-    const odlamki = podziel(wejscie, { odlamki: 2 });
-    sprawdzPodzial(wejscie, odlamki);
+    const odlamki = podzielCztery(wejscie, { odlamki: 2 });
+    sprawdzPodzial(wejscie, odlamki, CZTERY);
     expect(odlamki.map(ilePlikowCiezkich)).toEqual([2, 2]);
   });
 
   it('poprawa przydziału nie przenosi siatek: zostają tam, gdzie postawiło je LPT', () => {
     const wejscie = [...PRZEBIEG_49673376148, plik(GH, 300, PRZEBIEG_49673376148.length)];
-    const samoLpt = podziel(wejscie, { odlamki: 3, maksKrokow: 0 });
-    const zPoprawa = podziel(wejscie, { odlamki: 3 });
-    for (const nazwa of PLIKI_CIEZKIE) expect(gdzie(zPoprawa, nazwa), nazwa).toBe(gdzie(samoLpt, nazwa));
+    const samoLpt = podzielCztery(wejscie, { odlamki: 3, maksKrokow: 0 });
+    const zPoprawa = podzielCztery(wejscie, { odlamki: 3 });
+    for (const nazwa of CZTERY) expect(gdzie(zPoprawa, nazwa), nazwa).toBe(gdzie(samoLpt, nazwa));
     // Poprawa nadal działa na pozostałych plikach: skraca najdłuższy odłamek (857,8 → 846,2 s).
     expect(Math.max(...zPoprawa.map((o) => o.czas))).toBeLessThan(Math.max(...samoLpt.map((o) => o.czas)));
   });
 
   it('z siatkami podział jest deterministyczny i nie zależy od kolejności wejścia', () => {
     const wejscie = [...PRZEBIEG_49673376148, plik(GH, 300, PRZEBIEG_49673376148.length)];
-    expect(nazwy(podziel([...wejscie].reverse(), { odlamki: 3 }))).toEqual(nazwy(podziel(wejscie, { odlamki: 3 })));
+    expect(nazwy(podzielCztery([...wejscie].reverse(), { odlamki: 3 }))).toEqual(nazwy(podzielCztery(wejscie, { odlamki: 3 })));
   });
 
-  it.each([3, 4, 6, 8, 12])('pełny zestaw z dysku na %i odłamków: z regułą najdłuższy odłamek nie jest dłuższy niż bez niej', (n) => {
+  it.each([3, 12])('pełny zestaw z dysku na %i odłamków: z regułą najdłuższy odłamek nie jest dłuższy niż bez niej', (n) => {
     // Ocena w modelu z kosztem siatek (symulujOdlamek). Przed dodaniem kosztu do kroku poprawy przy 12 odłamkach
     // odłamki z siatkami lądowały na szczycie szacunków, a najdłuższy wypadał gorzej niż bez reguły.
     const czasy = wczytajCzasy().pliki;
@@ -335,8 +338,8 @@ describe('podziel — siatki (PLIKI_CIEZKIE) w osobnych odłamkach', () => {
   }, 60_000);
 
   it('bez siatek w zestawie podział jest taki sam jak bez reguły', () => {
-    const bezSiatek = PRZEBIEG_49673376148.filter((p) => !PLIKI_CIEZKIE.includes(p.plik));
-    expect(nazwy(podziel(bezSiatek, { odlamki: 3 }))).toEqual(nazwy(podziel(bezSiatek, { odlamki: 3, ciezkie: [] })));
+    const bezSiatek = PRZEBIEG_49673376148.filter((p) => !CZTERY.includes(p.plik));
+    expect(nazwy(podzielCztery(bezSiatek, { odlamki: 3 }))).toEqual(nazwy(podziel(bezSiatek, { odlamki: 3, ciezkie: [] })));
   });
 });
 
@@ -560,12 +563,12 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
     // docpro.html dodany w tym commicie to zmiana poza numerami ?v=, więc idą też scenariusze otyłości.
     [['docpro.html', 'vilda_patient_record_history.js'], [...migracje, SIATKA_KALKULATORA_GH.plik, ...SCENARIUSZE_OTYLOSCI.pliki]],
     [['vilda_cykle_leczenia.js'], SCENARIUSZE_OTYLOSCI.pliki],
-    [['vilda_schowek.js'], [SIATKA_KALKULATORA_GH.plik, SIATKA_ZALECEN_OTYLOSCI.plik]],
-    // Sejf i odtworzenie zapisu ładuje strona siatek monitora; nie ma ich w źródłach siatki GH ani pozostałych scenariuszy
+    [['vilda_schowek.js'], [SIATKA_KALKULATORA_GH.plik]],
+    // Sejf i odtworzenie zapisu ładuje strona siatki monitora; nie ma ich w źródłach siatki GH ani pozostałych scenariuszy
     // otyłości.
-    [['vilda_vault.js'], ['otylosc-monitor-siatka.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs']],
-    [['vilda_data_import_export.js'], ['otylosc-monitor-siatka.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs']],
-    [['custom-fixes.js'], ['otylosc-monitor-siatka.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs']],
+    [['vilda_vault.js'], ['otylosc-monitor-dziennik-siatka.spec.mjs']],
+    [['vilda_data_import_export.js'], ['otylosc-monitor-dziennik-siatka.spec.mjs']],
+    [['custom-fixes.js'], ['otylosc-monitor-dziennik-siatka.spec.mjs']],
     [['vilda_auth_ui.js'], []],
     [['vilda_home_tools_intake.js'], SCENARIUSZE_OKNA_SPOZYCIA.pliki],
     [['vilda_home_growth.js'], SCENARIUSZE_OKNA_SPOZYCIA.pliki],
@@ -582,13 +585,12 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
   });
 
   // P-OTYLOSC-DO-KARTY, etap 0 (docs/OTYLOSC_DO_KARTY_PLAN.md — plan w szkicu PR #1288): PR, który zmienia kod otyłości
-  // albo jego otoczenie, uruchamia scenariusze otyłości (trzy reguły, opis przy SCENARIUSZE_OTYLOSCI
+  // albo jego otoczenie, uruchamia scenariusze otyłości (dwie reguły, opis przy SCENARIUSZE_OTYLOSCI
   // w tests/support/odlamki-e2e.mjs); docpro.html liczy się tylko przy zmianie poza numerami ?v=.
   describe('scenariusze otyłości w zestawie PR', () => {
-    const REGULY = [SIATKA_ZALECEN_OTYLOSCI, SIATKI_MONITORA_OTYLOSCI, SCENARIUSZE_OTYLOSCI];
-    const SIATKI_MONITORA = ['otylosc-monitor-siatka.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs'];
-    const SIATKI = [...SIATKI_MONITORA, 'otylosc-zalecenia-siatka.spec.mjs'];
-    const otylosciowe = new Set([...SCENARIUSZE_OTYLOSCI.pliki, ...SIATKI_MONITORA_OTYLOSCI.pliki, SIATKA_ZALECEN_OTYLOSCI.plik]);
+    const REGULY = [SIATKI_MONITORA_OTYLOSCI, SCENARIUSZE_OTYLOSCI];
+    const SIATKI_MONITORA = ['otylosc-monitor-dziennik-siatka.spec.mjs'];
+    const otylosciowe = new Set([...SCENARIUSZE_OTYLOSCI.pliki, ...SIATKI_MONITORA_OTYLOSCI.pliki]);
     // Scenariusze otyłości, które zmiana z ostatniego commita dokłada do zestawu PR.
     const dodaneOtylosci = (repo) => {
       const stale = new Set(wybierzPlikiPR(plikiChromium, 'HEAD', repo).map(({ plik }) => plik));
@@ -605,14 +607,12 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
 
     // wybierzPlikiPR po cichu pomija scenariusz zależny, którego Playwright nie widzi — literówka albo zmiana nazwy
     // pliku wyłączyłaby go na zawsze bez żadnego błędu.
-    it('każdy scenariusz reguł otyłości jest plikiem tests/e2e i występuje raz; siatki zamrażające są w grupie', () => {
+    it('każdy scenariusz reguł otyłości jest plikiem tests/e2e i występuje raz; siatka monitora jest w grupie', () => {
       for (const pliki of [SCENARIUSZE_OTYLOSCI.pliki, SIATKI_MONITORA_OTYLOSCI.pliki]) {
         expect(pliki.filter((plik) => !naDysku.includes(plik))).toEqual([]);
         expect(new Set(pliki).size).toBe(pliki.length);
       }
-      expect(naDysku).toContain(SIATKA_ZALECEN_OTYLOSCI.plik);
-      for (const siatka of SIATKI) expect(SCENARIUSZE_OTYLOSCI.pliki).toContain(siatka);
-      expect(SIATKA_ZALECEN_OTYLOSCI.plik).toBe('otylosc-zalecenia-siatka.spec.mjs');
+      for (const siatka of SIATKI_MONITORA) expect(SCENARIUSZE_OTYLOSCI.pliki).toContain(siatka);
       expect([...SIATKI_MONITORA_OTYLOSCI.pliki]).toEqual(SIATKI_MONITORA);
     });
 
@@ -620,19 +620,8 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
     // pilnuje test spec-ów po nazwie) przeszłoby na zielono. Każda zmiana składu grupy wymaga świadomej zmiany tej listy.
     it('skład SCENARIUSZE_OTYLOSCI.pliki jest przypięty', () => {
       expect([...SCENARIUSZE_OTYLOSCI.pliki].sort()).toEqual([
-        'home-docpro-readonly.spec.mjs', 'home-otylosc-lustro-docpro.spec.mjs',
-        'karta-leczenie-etap2.spec.mjs', 'karta-otylosc-bez-punktu-wlaczenia.spec.mjs',
-        'karta-otylosc-cykle-rata-3.spec.mjs', 'karta-otylosc-cykle-rata-4.spec.mjs', 'karta-populacja.spec.mjs', 'kotwica-okna-chpl.spec.mjs',
-        'otylosc-cykle-rata-1.spec.mjs', 'otylosc-cykle-rata-2.spec.mjs', 'otylosc-cykle-rata-4-modul.spec.mjs',
-        'otylosc-cykle-rata-4.spec.mjs', 'otylosc-dawka.spec.mjs', 'otylosc-docpro-powloka.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs',
-        'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-monitor.spec.mjs', 'otylosc-edycja-punktu.spec.mjs',
-        'otylosc-formularz-pacjent-mobile.spec.mjs', 'otylosc-formularz-pacjent.spec.mjs',
-        'otylosc-kryteria-chpl.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs', 'otylosc-monitor-lek.spec.mjs', 'otylosc-monitor-siatka.spec.mjs',
-        'otylosc-ocena-od-dawki-mobile.spec.mjs', 'otylosc-ocena-od-dawki.spec.mjs',
-        'otylosc-sds-populacja.spec.mjs', 'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-strona.spec.mjs',
-        'otylosc-wzrost-etap-1-mobile.spec.mjs',
-        'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-zalecenia-siatka.spec.mjs', 'otylosc-zdarzenia-zapis.spec.mjs', 'otylosc-zgoda-poza-chpl.spec.mjs',
-        'status-dziennik.spec.mjs',
+        'home-otylosc-sekcja-przejscia.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'otylosc-kontynuacja-wizyta.spec.mjs',
+        'otylosc-monitor-dziennik-siatka.spec.mjs', 'status-dziennik.spec.mjs', 'trajektoria-dziennik.spec.mjs',
         'wyczysc-punkty-terapii.spec.mjs',
       ]);
     });
@@ -648,12 +637,8 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       expect(SIATKA_KALKULATORA_GH.dokumentyBezWersji).toBeUndefined();
     });
 
-    it('źródła: siatki — pliki stron testowych, pomocnik i wzorce; cała grupa — kod otyłości; bez POZA_ZRODLAMI_OTYLOSCI', () => {
+    it('źródła: siatka monitora — pliki strony testowej, pomocnik i wzorce; cała grupa — kod otyłości; bez POZA_ZRODLAMI_OTYLOSCI', () => {
       expect([...POZA_ZRODLAMI_OTYLOSCI].sort()).toEqual(['vilda_auth_ui.js', 'vilda_patient_treatment_ui.js']);
-      for (const plik of ['obesity_therapy.js', 'vilda_otylosc_leki_dane.js', 'docpro.html', 'tests/support/otylosc-zalecenia-siatka.mjs',
-        'tests/fixtures/otylosc-zalecenia-wzorzec.json', ...PLIKI_ZALECEN_OTYLOSCI]) {
-        expect(SIATKA_ZALECEN_OTYLOSCI.zrodla).toContain(plik);
-      }
       for (const plik of ['docpro.html', 'tests/support/otylosc-monitor-siatka.mjs',
         'tests/fixtures/otylosc-monitor-wzorzec.json', 'tests/fixtures/otylosc-monitor-dziennik-wzorzec.json',
         ...PLIKI_MONITORA_OTYLOSCI.filter((p) => !POZA_ZRODLAMI_OTYLOSCI.includes(p))]) {
@@ -702,29 +687,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
     // nazwy spec-u trzeba poprawić listę.
     it('każdy spec z „otylo”/„obesity” w nazwie jest w regule albo na liście wyłączeń z powodem', () => {
       const POZA_REGULA = {
-        'otylosc-siatki.spec.mjs': 'siatki centylowe Karty z pomiarami od pacjenta (konsument dziennika); SI-2 chwiejny '
-          + 'lokalnie pod obciążeniem, w nocnej regresji 2026-11-30…12-15 bez błędu',
-        'kursy-otylosci-cykle.spec.mjs': 'trajektoria; „telefon (390 px)” w nocnej regresji 2026-11-30…12-15 czerwony '
-          + 'także po powtórce (12-08) i dwa razy chwiejny (12-05, 12-14)',
-        'home-workspace-b1-obesity-point.spec.mjs': 'czerwony w 15 z 16 nocy nocnej regresji 2026-11-30…12-15 i lokalnie',
         'dieta-dziecko-otylosc.spec.mjs': 'plan odchudzania na index.html (ENERGY-CHILD-OBESITY), bez plików reguły',
-        'home-otylosc-sekcja.spec.mjs': 'lista leczeń, nagłówek i fokus w Karcie (vilda_patient_treatment_ui.js spoza źródeł); '
-          + 'ponad limit czasu grupy, skrót leczenia sprawdza tests/unit/otylosc-sekcja-karty.test.mjs',
-        'home-otylosc-sekcja-odczyt.spec.mjs': 'lista leczeń, nagłówek i fokus w Karcie (vilda_patient_treatment_ui.js spoza źródeł); '
-          + 'ponad limit czasu grupy, skrót leczenia sprawdza tests/unit/otylosc-sekcja-karty.test.mjs',
-        'home-otylosc-sekcja-przejscia.spec.mjs': 'lista leczeń, nagłówek i fokus w Karcie (vilda_patient_treatment_ui.js spoza źródeł); '
-          + 'ponad limit czasu grupy, skrót leczenia sprawdza tests/unit/otylosc-sekcja-karty.test.mjs',
-        'home-otylosc-sekcja-mobile.spec.mjs': 'lista leczeń, nagłówek i fokus w Karcie (vilda_patient_treatment_ui.js spoza źródeł); '
-          + 'ponad limit czasu grupy, skrót leczenia sprawdza tests/unit/otylosc-sekcja-karty.test.mjs',
-        'home-otylosc-lustro.spec.mjs': 'żółta linia i lista leczenia w wizycie na Start; z nim grupa przekroczyłaby 15 min, reguły '
-          + 'na prawdziwym sejfie sprawdzają tests/unit/otylosc-lustro, otylosc-lista-wizyty i otylosc-linia-karty',
-        'home-otylosc-lustro-mobile.spec.mjs': 'układ żółtej linii na telefonie; powód jak home-otylosc-lustro.spec.mjs',
-        'otylosc-kontynuacja-wizyta.spec.mjs': '„+ Kontynuacja” z pomiarem wizyty na Start; z nim grupa przekroczyłaby 15 min, reguły, '
-          + 'teksty i zapis na prawdziwym sejfie sprawdzają tests/unit/otylosc-wizyta-reguly, otylosc-karta-teksty i otylosc-karta-zapis',
-        'otylosc-kontynuacja-wizyta-mobile.spec.mjs': 'układ okna na telefonie; powód jak otylosc-kontynuacja-wizyta.spec.mjs',
-        'otylosc-wpisy-widok.spec.mjs': 'widok „Wpisy” na Start (klawiatura, dotyk, szerokości); z nim grupa przekroczyłaby 15 min, wiersz, '
-          + 'rozwinięcie i liczby sprawdza tests/unit/otylosc-wpisy-widok.test.mjs',
-        'otylosc-kontynuacja-wizyta-offline.spec.mjs': 'ta sama droga bez sieci po aktualizacji service workera; powód jak otylosc-kontynuacja-wizyta.spec.mjs',
       };
       for (const plik of Object.keys(POZA_REGULA)) {
         expect(naDysku, `${plik}: nie ma go w tests/e2e (usunięty albo przemianowany) — usuń albo popraw jego wpis `
@@ -736,34 +699,16 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
         + 'albo do POZA_REGULA w tests/unit/odlamki-e2e.test.mjs z powodem — dokładnie w jedno z tych miejsc').toEqual([]);
     });
 
-    // Strażnik kosztu reguły. Siatki zamrażające są poza limitami pozostałych scenariuszy: z założenia trwają minuty
-    // (każda otwiera 4 konteksty naraz i ma własny test.setTimeout), więc mają osobny, luźniejszy limit w teście niżej.
-    // Plik bez wpisu w tabeli (nowy scenariusz) strażnik scenariuszy pomija: planer szacuje go z liczby testów, a pomiar
-    // dochodzi przy odświeżeniu tabeli (--czasy-z). Siatki muszą mieć wpis wszystkie trzy (strażnik niżej).
-    it('koszt: scenariusze poza siatkami z pomiarem w tabeli — każdy ≤ 2,5 min, razem ≤ 15 min pracy workerów', () => {
+    // Strażnik kosztu grupy. Grupa urosła do 87 min i właściciel polecił ją obciąć (2026-12-30). Lokalnie trwa ok. 2,5 min,
+    // CI bywa 2–3× wolniejsze, stąd zapas. Czerwony strażnik znaczy: zastąp albo skróć test, nie podnoś limitu.
+    // Plik bez wpisu w tabeli (nowy scenariusz) strażnik pomija: pomiar dochodzi przy odświeżeniu tabeli (--czasy-z).
+    it('koszt: grupa otyłości z pomiarem w tabeli — każdy plik ≤ 2,5 min, razem ≤ 10 min pracy workerów', () => {
       const czasy = wczytajCzasy().pliki;
-      const zmierzone = SCENARIUSZE_OTYLOSCI.pliki.filter((plik) => !SIATKI.includes(plik) && Number.isFinite(czasy[plik]));
+      const zmierzone = SCENARIUSZE_OTYLOSCI.pliki.filter((plik) => Number.isFinite(czasy[plik]));
       // Strażnik nie przechodzi na pusto, np. po zmianie postaci kluczy w tabeli.
       expect(zmierzone.length).toBeGreaterThan(0);
       expect(zmierzone.filter((plik) => czasy[plik] > 150)).toEqual([]);
-      expect(zmierzone.reduce((suma, plik) => suma + czasy[plik], 0)).toBeLessThanOrEqual(15 * 60);
-    });
-
-    // Czasy siatek z CI (pierwsze próby; trzy siatki naraz w jednym odłamku, 12 kontekstów na 4 vCPU): przebieg
-    // 49643481296 (ee5ae416) monitor 587,4 s, dziennik 186,8 s, „Zalecenia” 502,7 s; przebieg 49660764689 (e69629f5)
-    // 452,9 / 145,6 / 379,7 s. W tabeli czasów jest średnia obu (opis w jej polu zrodlo). Lokalnie po poprawkach ok. 218 s
-    // i 67 s (monitor, dziennik), „Zalecenia” ok. 2 min, więc CI jest ok. 2–3× wolniejsze dla monitora i dziennika,
-    // a 3–4× dla „Zaleceń”; między przebiegami różni się o ok. 1,3×. Limity mają zapas ok. 1,3× nad tabelą i leżą poniżej
-    // test.setTimeout siatek (20 min formularz monitora i „Zalecenia”, 15 min dziennik). Czerwony strażnik znaczy: siatka
-    // zbliża się do własnego limitu czasu — trzeba ją zmniejszyć albo podzielić, a nie podnosić limit.
-    it('koszt: siatki otyłości z pomiarem w tabeli — każda ≤ 12 min, razem ≤ 25 min pracy workerów', () => {
-      const czasy = wczytajCzasy().pliki;
-      const zmierzone = SIATKI.filter((plik) => Number.isFinite(czasy[plik]));
-      // Wszystkie trzy siatki mają wpis w tabeli: zniknięcie któregoś (np. po --czasy-z z niepełnego przebiegu)
-      // czerwieni test.
-      expect(zmierzone).toEqual(SIATKI);
-      expect(zmierzone.filter((plik) => czasy[plik] > 12 * 60)).toEqual([]);
-      expect(zmierzone.reduce((suma, plik) => suma + czasy[plik], 0)).toBeLessThanOrEqual(25 * 60);
+      expect(zmierzone.reduce((suma, plik) => suma + czasy[plik], 0)).toBeLessThanOrEqual(10 * 60);
     });
 
     // Moduły, które kod importuje albo reeksportuje: import … from, export … from, import 'x' i import('x').
@@ -776,7 +721,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
     // Konwencja z nagłówków pomocników: wyłącznie moduły node:* i nic nie czytają przy imporcie, więc import reguły nie
     // ciągnie Playwrighta ani innych pomocników.
     it('pomocnicy siatek, z których reguły biorą listę PLIKI, importują wyłącznie moduły node:*', () => {
-      for (const pomocnik of ['gh-kalkulator-siatka.mjs', 'otylosc-monitor-siatka.mjs', 'otylosc-zalecenia-siatka.mjs']) {
+      for (const pomocnik of ['gh-kalkulator-siatka.mjs', 'otylosc-monitor-siatka.mjs']) {
         const kod = fs.readFileSync(path.join(korzen, 'tests/support', pomocnik), 'utf8');
         expect(importy(kod).length, pomocnik).toBeGreaterThan(0);
         expect(spozaNode(kod), pomocnik).toEqual([]);
@@ -806,7 +751,6 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
     const GRUPY = {
       wszystkie: [...otylosciowe],
       'siatki monitora': SIATKI_MONITORA,
-      'tylko siatka „Zaleceń”': [SIATKA_ZALECEN_OTYLOSCI.plik],
       'żadne': [],
     };
     it.each([
@@ -827,10 +771,8 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       ['tests/support/otylosc-monitor-siatka.mjs', 'siatki monitora'],
       ['tests/fixtures/otylosc-monitor-wzorzec.json', 'siatki monitora'],
       ['tests/fixtures/otylosc-monitor-dziennik-wzorzec.json', 'siatki monitora'],
-      ['vilda_schowek.js', 'tylko siatka „Zaleceń”'],
-      ['vilda_init.js', 'tylko siatka „Zaleceń”'],
-      ['tests/support/otylosc-zalecenia-siatka.mjs', 'tylko siatka „Zaleceń”'],
-      ['tests/fixtures/otylosc-zalecenia-wzorzec.json', 'tylko siatka „Zaleceń”'],
+      ['vilda_schowek.js', 'żadne'],
+      ['vilda_init.js', 'żadne'],
       ['index.html', 'żadne'],
       ['vilda_auth_ui.js', 'żadne'],
       ['vilda_patient_treatment_ui.js', 'żadne'],
@@ -862,7 +804,6 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       ['zmiana znaczników razem z ?v=', { 'docpro.html': docpro(14, '<div id="obesityCard" hidden></div>') }],
       ['nowy znacznik <script> bez ?v=', { 'docpro.html': `${docpro(13)}<script src="nowy.js"></script>\n` }],
       ['wersja nieliczbowa (?v=13a)', { 'docpro.html': docpro('13a') }],
-      // Siatka „Zaleceń” sprawdza postać obesity_therapy.js?v=<cyfry>, więc zniknięcie ?v= ze znacznika to zmiana.
       ['usunięcie ?v= ze znacznika', { 'docpro.html': docpro(13).replace('obesity_therapy.js?v=13', 'obesity_therapy.js') }],
       ['usunięcie pliku', { 'docpro.html': null }],
     ])('docpro.html — %s → wszystkie scenariusze otyłości', (_opis, po) => {
@@ -958,7 +899,7 @@ describe('skrypt z prawdziwym Playwrightem', () => {
   // Pierwszy odłamek dla konfiguracji PR, pełnej i dodatkowego podziału przez CLI: liczy podział z `playwright test --list`, zapisuje listę i sam
   // sprawdza, że Playwright z `--test-list` widzi dokładnie te pliki. Łapie np. aktualizację
   // Playwrighta, która zmieni rozumienie ścieżek w liście — wtedy odłamek dostałby 0 testów.
-  it.each([[3, false], [4, false], [8, false], [12, false], [16, false], [2, true]])('Playwright rozpoznaje całą listę 1/%i (WebKit=%s)', (n, webkit) => {
+  it.each([[16, false], [2, true]])('Playwright rozpoznaje całą listę 1/%i (WebKit=%s)', (n, webkit) => {
     const katalog = fs.mkdtempSync(path.join(os.tmpdir(), 'odlamki-test-'));
     try {
       const lista = path.join(katalog, 'odlamek.txt');

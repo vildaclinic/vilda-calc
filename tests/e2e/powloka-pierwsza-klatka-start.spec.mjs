@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalAccount, createFictionalVault, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers:'block' });
@@ -28,91 +28,6 @@ async function paintedMarker(page) {
     return null;
   },image.toString('base64'));
 }
-
-// Sample each rendering opportunity while the same readiness check that the
-// shell uses is pending. The opaque loading surface can pass pointer events
-// through, so test visible pixels and interaction independently.
-async function holdReturn(page) {
-  return page.evaluateHandle(() => {
-    const pane = document.querySelector('iframe.app-pane[title="Start"]');
-    const win = pane.contentWindow, api = win.VildaDataImportExport;
-    const original = api.isMainSessionRestorePending;
-    const probe = {frames:0,restoreChecks:0,exposed:[]};
-    api.isMainSessionRestorePending = function(...args) {
-      if (location.hash === '#/start') { probe.restoreChecks++; return true; }
-      return original.apply(this,args);
-    };
-    let animation;
-    function sample() {
-      if (location.hash === '#/start') {
-        probe.frames++;
-        const box = pane.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 3;
-        const paneStyle = getComputedStyle(pane), loader = document.getElementById('appShellSkeleton');
-        const cover = loader.getBoundingClientRect(), style = getComputedStyle(loader);
-        const opaque = style.visibility === 'visible' && style.opacity === '1' && style.backgroundColor.startsWith('rgb(') &&
-          Number(style.zIndex) > (Number(paneStyle.zIndex) || 0) && cover.left <= x && x < cover.right && cover.top <= y && y < cover.bottom;
-        const painted = box.width > 0 && box.height > 0 && paneStyle.visibility === 'visible' && paneStyle.opacity !== '0' && !opaque;
-        const interactive = !pane.inert && document.elementFromPoint(x,y) === pane;
-        if (painted || interactive) {
-          const view = pane.contentDocument.querySelector('[data-vhome-screen]')?.dataset.vhomeScreen || 'form';
-          if (!probe.exposed.includes(view)) probe.exposed.push(view);
-        }
-      }
-      animation = requestAnimationFrame(sample);
-    }
-    animation = requestAnimationFrame(sample);
-    return {probe,release() {
-      cancelAnimationFrame(animation);
-      api.isMainSessionRestorePending = original;
-      win.document.dispatchEvent(new win.CustomEvent('vilda:main-session-restored'));
-    }};
-  });
-}
-
-async function explicitStart(page, heading, {requiresRestore}) {
-  await expect(heading).toBeVisible({timeout:30_000});
-  const route = requiresRestore ? ['docpro.html','DocPro'] : ['terminarz.html','Terminarz'];
-  await menuLink(page,route[0]);
-  await shellFrame(page,route[1]);
-  const gate = await holdReturn(page);
-  let exposed;
-  try {
-    await menuLink(page,'index.html');
-    await expect.poll(() => gate.evaluate(value => value.probe.frames)).toBeGreaterThanOrEqual(3);
-    if (requiresRestore) await expect.poll(() => gate.evaluate(value => value.probe.restoreChecks)).toBeGreaterThan(0);
-    exposed = await gate.evaluate(value => value.probe.exposed);
-  } finally { await gate.evaluate(value => value.release()); await gate.dispose(); }
-  expect.soft(exposed.filter(view => view !== 'start')).toEqual([]);
-  if (!requiresRestore) expect.soft(exposed).toContain('start');
-  const frame = page.frameLocator('iframe[title="Start"]');
-  await expect(frame.getByRole('heading',{name:'Rozpocznij pracę'})).toBeVisible({timeout:30_000});
-  await frame.locator('[data-entry="office"]').click({trial:true});
-}
-
-test('Desktopowy Start pomija poprzedni widok przed pierwszą klatką, Wstecz przywraca Gabinet', async ({page,context,baseURL}) => {
-  await context.route(url => /^https?:$/.test(url.protocol) && url.origin !== new URL(baseURL).origin, route => route.abort());
-  const {frame} = await createFictionalVault(page,{shell:true,waitForAccountReadyBeforeReload:true});
-  await useSavedFixturePlan(page,frame);
-  const launcher = frame.locator('#vhomeGabinetStart [data-entry="office"]');
-  const office = frame.getByRole('heading',{name:'Gabinet',exact:true});
-  await launcher.click();
-  await expect(office).toBeVisible();
-  await menuLink(page,'terminarz.html');
-  await shellFrame(page,'Terminarz');
-  await page.goBack();
-  await expect(page).toHaveURL(/#\/start$/);
-  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-  await expect(office).toBeVisible();
-  await explicitStart(page,office,{requiresRestore:false});
-  await launcher.click();
-  await readyForPatient(frame);
-  await frame.getByRole('searchbox').fill('Antoni');
-  await frame.locator('#vgs-results').getByRole('button',{name:'Fikcyjny Antoni',exact:true}).click();
-  const chart = frame.locator('#vhomeGabinetHeader h1');
-  await expect(chart).toContainText('Antoni',{timeout:45_000});
-  await explicitStart(page,chart,{requiresRestore:true});
-
-});
 
 test('Przy zimnym błędzie Start nadal można użyć menu powłoki i ponowić wczytanie', async ({page,context,baseURL}) => {
   await context.route(url => /^https?:$/.test(url.protocol) && url.origin !== new URL(baseURL).origin, route => route.abort());

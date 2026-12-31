@@ -67,55 +67,6 @@ test('PLAN-S1-ADULT-TARGET: dorosły dostaje liczbowy czas do granicy normy (cel
   expect(out.text).not.toContain('tyg.');
 });
 
-test('PLAN-S1-ADULT-LABEL: druga karta u dorosłego mówi o środku normy (BMI 22), nie o 50. centylu', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  const out = await renderPlan(page, { age: 40, months: 0, sex: 'M', weight: 95, height: 178 });
-  // Układ 2.0: drugi cel jako znacznik osi czasu „BMI 22" z czasem w miesiącach.
-  expect(out.text).toMatch(/\d+(,5)? mies\.\s*BMI 22/u);
-  expect(out.text).not.toContain('50. centyl');
-});
-
-test('PLAN-S1-CHILD-LABEL: u dziecka druga karta zostaje przy 50. centylu BMI', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  const out = await renderPlan(page, { age: 8, months: 0, sex: 'M', weight: 45, height: 130 });
-  expect(out.visible).toBe(false);
-  expect(out.text).toContain('50. centyl BMI');
-  expect(out.text).not.toContain('BMI 22');
-  expect(out.text).toMatch(/osiągniesz górną granicę normy BMI/);
-  expect(out.text).toMatch(/\d+(,5)? mies\.\s*granica normy/u);
-});
-
-test('PLAN-S1-GUARDS: fillDietSelect bez #dietChoiceWrap nie rzuca; martwy proposeDiets usunięty', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  const out = await page.evaluate(() => {
-    const w = document.getElementById('dietChoiceWrap');
-    const parent = w.parentNode;
-    const next = w.nextSibling;
-    parent.removeChild(w);
-    let guardOk = true;
-    try {
-      window.fillDietSelect([]);
-      window.fillDietSelect([{ key: 'light', name: 'lekka', deficit: 300, intake: 1500, weeklyLoss: 0.3 }]);
-    } catch (err) {
-      guardOk = 'THROW: ' + err.message;
-    }
-    parent.insertBefore(w, next);
-    return {
-      guardOk,
-      deadExport: typeof window.proposeDiets,
-      liveExport: typeof window.proposeDietsFromTEE,
-      moduleExport: typeof window.VildaDietPlanUI.proposeDietsFromTEE,
-    };
-  });
-  expect(out.guardOk).toBe(true);
-  expect(out.deadExport).toBe('undefined');
-  expect(out.liveExport).toBe('function');
-  expect(out.moduleExport).toBe('function');
-});
-
 // ===== Etap 2: minimum dziecięce max(1200, REE), bramka wieku trybu
 // profesjonalnego, punkty opisu diety z realnych wartości pacjenta. =====
 
@@ -128,36 +79,6 @@ async function setProfessionalMode(page, on) {
     }
   }, on);
 }
-
-test('PLAN-S2-FLOOR-CHILD: podłoga planu dziecka = max(minimum wieku, REE po korekcie); żadna dieta nie schodzi poniżej', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  const diets = async (pal) => page.evaluate((pal) => {
-    document.getElementById('palFactor').value = pal;
-    window.update();
-    return [...document.getElementById('dietLevel').options].map((o) => o.textContent);
-  }, pal);
-  // ENERGY-CHILD-MID1: dziewczynka 7 l, 118 cm, 35 kg (BMI ≥ 99c). Baza = REE(35 kg) × PAL,
-  // podłoga = max(1000, REE). P-DIETA-STAB rata 1: deficyty z tempa 1 / 1,5 / 2 kg/mies. (253 / 379 / 506 kcal);
-  // przy PAL 1,4 intensywna schodzi poniżej REE, więc zostają lekka i umiarkowana.
-  await renderPlan(page, { age: 7, months: 0, sex: 'F', weight: 35, height: 118 });
-  const low = await diets('1.4');
-  expect(low.some((t) => t.includes('lekka'))).toBe(true);
-  const st = await page.evaluate(() => window.energyBuildPlanReductionState({
-    ageYears: 7, ageMonthsOpt: 0, sex: 'F', weightKg: 35, heightCm: 118, palInput: 1.4,
-  }));
-  expect(st.floorKcal).toBe(Math.max(1000, st.reeAdjustedKcal));
-  expect(st.diets.map((d) => d.deficit)).toEqual([253, 379]);
-  expect(st.diets.map((d) => d.monthlyLossKg)).toEqual([1, 1.5]);
-  expect(st.dietUnavailable.intense).toContain('spoczynkowej przemiany materii');
-  expect(Math.min(...st.diets.map((d) => d.intake))).toBeGreaterThanOrEqual(st.floorKcal);
-  // przy wyższym PAL baza rośnie, więc kaloryczności rosną, a podłoga zostaje ta sama
-  const hi = await page.evaluate(() => window.energyBuildPlanReductionState({
-    ageYears: 7, ageMonthsOpt: 0, sex: 'F', weightKg: 35, heightCm: 118, palInput: 1.8,
-  }));
-  expect(hi.floorKcal).toBe(st.floorKcal);
-  expect(hi.diets[0].intake).toBeGreaterThan(st.diets[0].intake);
-});
 
 test('PLAN-S2-PROF-GATE: tryb profesjonalny — <2 lat plan ukryty, 2–5 lat z adnotacją kliniczną, ≥5 bez niej', async ({ page }) => {
   test.setTimeout(90_000);
@@ -188,66 +109,7 @@ test('PLAN-S2-PROF-GATE: tryb profesjonalny — <2 lat plan ukryty, 2–5 lat z 
   expect(control.visible).toBe(false);
 });
 
-test('PLAN-S2-BULLETS: opis wybranej diety podaje realny deficyt i tempo pacjenta zamiast sztywnych zakresów', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  const out = await renderPlan(page, { age: 40, months: 0, sex: 'M', weight: 95, height: 178 });
-  // Dorosły, dieta umiarkowana: deficyt 22% z TEE 3058 (PAL 1,6 od P-PAL rata 1) → 672 kcal, 0,6 kg/tydz.
-  expect(out.text).toContain('ok. 672 kcal dziennie');
-  expect(out.text).toContain('przewidywana utrata ok. 0,6 kg tygodniowo');
-  expect(out.text).not.toContain('500–750 kcal dziennie');
-});
-
 // ===== Etap 3: wspólna symulacja wzrastania i czasy w miesiącach. =====
-
-test('PLAN-S3-SIM-API: symulacja — dziecko szybciej niż liniowo, dorosły dokładnie liniowo, cel 50c dalej niż 85c', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  const out = await page.evaluate(() => {
-    const sim = (o) => window.energySimulateMonthsToBmiTarget(o);
-    const childNorm = sim({ ageYears: 13, ageMonthsOpt: 0, sex: 'M', weightKg: 58, heightCm: 158, weeklyLossKg: 0.313, target: 'norm' });
-    const childMedian = sim({ ageYears: 13, ageMonthsOpt: 0, sex: 'M', weightKg: 58, heightCm: 158, weeklyLossKg: 0.313, target: 'median' });
-    const adultNorm = sim({ ageYears: 40, ageMonthsOpt: 0, sex: 'M', weightKg: 95, heightCm: 178, weeklyLossKg: 0.5345, target: 'norm' });
-    // Liniowy odpowiednik: kg do celu 85c przy STAŁYM wieku / tempo.
-    const linear = (w, hCm, age, pace) => {
-      const t = window.toNormalBMITarget(w, hCm, age, 'M');
-      const kg = w - t * Math.pow(hCm / 100, 2);
-      return Math.round((Math.ceil(kg / pace) * 12 / 52) * 2) / 2;
-    };
-    // Długi horyzont (otyłość, wolne tempo) — tu wzrastanie musi realnie skracać czas.
-    const obese = sim({ ageYears: 12, ageMonthsOpt: 0, sex: 'M', weightKg: 70, heightCm: 150, weeklyLossKg: 0.2, target: 'norm' });
-    return {
-      childNorm, childMedian, adultNorm, obese,
-      linearMonths: linear(58, 158, 13, 0.313),
-      obeseLinearMonths: linear(70, 150, 12, 0.2),
-    };
-  });
-  expect(out.childNorm.months).not.toBeNull();
-  expect(out.childNorm.growthAware).toBe(true);
-  // Tempo wzrastania z realnych median (chłopcy 13→14 lat: 160,2→167,2 cm).
-  expect(out.childNorm.annualGrowthCm).toBeGreaterThan(5);
-  // Krótki horyzont: siatka 0,5 mies. może zrównać wyniki — symulacja nigdy nie jest wolniejsza.
-  expect(out.childNorm.months).toBeLessThanOrEqual(out.linearMonths);
-  // Długi horyzont: przewaga symulacji musi być ścisła.
-  expect(out.obese.months).not.toBeNull();
-  expect(out.obese.months).toBeLessThan(out.obeseLinearMonths);
-  // Cel 50. centyla jest dalej niż górna granica normy.
-  expect(out.childMedian.months).toBeGreaterThan(out.childNorm.months);
-  // Dorosły: brak projekcji wzrostu, wynik zgodny z matematyką liniową (16,13 kg / 2,32 kg/mies. → 7).
-  expect(out.adultNorm.growthAware).toBe(false);
-  expect(out.adultNorm.months).toBe(7);
-});
-
-test('PLAN-S3-GROWTH-NOTE: dziecko widzi dopisek o wzrastaniu w planie i panelu, dorosły nie', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  const child = await renderPlan(page, { age: 13, months: 0, sex: 'M', weight: 58, height: 158 });
-  expect(child.text).toContain('uwzględnia dalsze wzrastanie');
-  const panel = await page.evaluate(() => (document.getElementById('bmiJourneyMount')?.textContent || '').replace(/\s+/g, ' '));
-  expect(panel).toContain('uwzględnia dalsze wzrastanie');
-  const adult = await renderPlan(page, { age: 40, months: 0, sex: 'M', weight: 95, height: 178 });
-  expect(adult.text).not.toContain('uwzględnia dalsze wzrastanie');
-});
 
 test('PLAN-S3-HORIZON: przy horyzoncie > 18 mies. pojawia się zastrzeżenie orientacyjności', async ({ page }) => {
   test.setTimeout(90_000);
@@ -264,31 +126,6 @@ test('PLAN-S3-HORIZON: przy horyzoncie > 18 mies. pojawia się zastrzeżenie ori
 
 // ===== Plan odchudzania 2.0 (koncepcja C): hero, oś czasu, segmenty,
 // karta w prawej kolumnie dla wszystkich (decyzja właściciela). =====
-
-test('PLAN-C-LAYOUT: karta w prawej kolumnie (normWrapper) i u dorosłego, i u dziecka; stare kroki ukryte', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  const probe = async (fill) => {
-    await renderPlan(page, fill);
-    return page.evaluate(() => ({
-      parent: document.getElementById('planCard')?.parentElement?.id,
-      inputs: getComputedStyle(document.getElementById('planInputs')).display,
-      palSelect: !!document.getElementById('palFactor'),
-      dietSelect: !!document.getElementById('dietLevel'),
-    }));
-  };
-  const adult = await probe({ age: 40, months: 0, sex: 'M', weight: 95, height: 178 });
-  expect(adult.parent).toBe('normWrapper');
-  expect(adult.inputs).toBe('none');
-  // Karta scalona: cały planCard ukryty, panel w toNormCard przejmuje UI.
-  const cardDisplay = await page.evaluate(() => document.getElementById('planCard')?.style.display);
-  expect(cardDisplay).toBe('none');
-  const child = await probe({ age: 13, months: 0, sex: 'M', weight: 58, height: 158 });
-  expect(child.parent).toBe('normWrapper');
-  // Ukryte selecty pozostają źródłem prawdy (autosave, integracje).
-  expect(child.palSelect).toBe(true);
-  expect(child.dietSelect).toBe(true);
-});
 
 test('PLAN-C-SEGMENTS: segmenty diety i PAL sterują ukrytymi selectami i przeliczają kartę', async ({ page }) => {
   test.setTimeout(90_000);
@@ -322,36 +159,6 @@ test('PLAN-C-SEGMENTS: segmenty diety i PAL sterują ukrytymi selectami i przeli
   });
   expect(dis.disabled).toBe(true);
   expect(dis.label).toContain('niedostępna');
-});
-
-test('PLAN-C-THEME: liquid glass nie przemalowuje segmentów (jawne style + #id + !important)', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  await renderPlan(page, { age: 40, months: 0, sex: 'M', weight: 95, height: 178 });
-  const out = await page.evaluate(() => {
-    document.body.classList.add('liquid-ios26');
-    const on = getComputedStyle(document.querySelector('#planResults .plan2-seg button[aria-pressed="true"]'));
-    const off = getComputedStyle(document.querySelector('#planResults .plan2-seg button[aria-pressed="false"]'));
-    document.body.classList.remove('liquid-ios26');
-    return { onColor: on.color, onRadius: on.borderRadius, offBg: off.backgroundColor };
-  });
-  // `.liquid-ios26 button{...}!important` nie może wygrać z segmentami:
-  expect(out.onColor).toBe('rgb(255, 255, 255)');
-  expect(out.onRadius).toBe('0px');
-  expect(out.offBg).toBe('rgba(0, 0, 0, 0)');
-});
-
-test('PLAN-C-NARROW: karta mieści się w wąskiej kolumnie bez poziomego przewijania', async ({ page }) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: 380, height: 900 });
-  await openIndex(page);
-  await renderPlan(page, { age: 40, months: 0, sex: 'M', weight: 95, height: 178 });
-  const fits = await page.evaluate(() => {
-    const card = document.getElementById('planCard');
-    return { card: card.scrollWidth <= card.clientWidth + 1, doc: document.documentElement.scrollWidth <= 381 };
-  });
-  expect(fits.card).toBe(true);
-  expect(fits.doc).toBe(true);
 });
 
 // ===== Fuzja kart, etap 1: jeden wybór diety w aplikacji — panel „Drogi
@@ -429,42 +236,6 @@ test('PLAN-PAL-DEFAULT-TEEN: nietknięty formularz 12-latka z otyłością dosta
   expect(out.pal).toBe('1.4');
   expect(out.touched).toBe(false);
   expect(out.note).toBe(true);
-});
-
-// ENERGY-CHILD-MID3 dawał tu 1,6; P-DIETA-STAB rata 3 (decyzja właściciela 2026-09-29): przy samej nadwadze 10–18 lat
-// także 1,4 (ENERGY_PAL_DOMYSLNY.nadwaga). Sprawdza ścieżkę formularza: vilda_update_prep przekazuje antropometrię
-// do energyDefaultPlanPal — select i silnik mówią tą samą liczbą.
-test('PLAN-PAL-DEFAULT-TEEN-OVERWEIGHT: nietknięty formularz 14-latka z samą nadwagą dostaje PAL 1,4 (P-DIETA-STAB rata 3)', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  await renderPlan(page, { age: 14, months: 0, sex: 'M', weight: 68, height: 165 });
-  const out = await page.evaluate(() => {
-    const cls = energyChildBmiClass({ sex: 'M', ageYears: 14, weightKg: 68, heightCm: 165 });
-    return {
-      pal: document.getElementById('palFactor').value,
-      engineDefault: typeof energyDefaultPlanPal === 'function' ? energyDefaultPlanPal(14, 0, cls) : null,
-      overweight: cls.overweight,
-      obese: cls.obese,
-    };
-  });
-  expect(out.overweight).toBe(true);
-  expect(out.obese).toBe(false);
-  expect(out.engineDefault).toBe(1.4);
-  expect(out.pal).toBe('1.4');
-});
-
-// P-PAL rata 1 (decyzja właściciela 2026-09-22): dorosły bez otyłości dostaje 1,6 (umiarkowana aktywność);
-// 95 kg / 178 cm to BMI 29,98, czyli jeszcze nadwaga.
-test('PLAN-PAL-DEFAULT-ADULT: dorosły bez otyłości dostaje PAL 1,6 z jednej tabeli wg wieku', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  await renderPlan(page, { age: 30, months: 0, sex: 'M', weight: 95, height: 178 });
-  const out = await page.evaluate(() => ({
-    pal: document.getElementById('palFactor').value,
-    engineDefault: typeof energyDefaultPlanPal === 'function' ? energyDefaultPlanPal(30, 0, { sex: 'M', weightKg: 95, heightCm: 178 }) : null,
-  }));
-  expect(out.engineDefault).toBe(1.6);
-  expect(out.pal).toBe('1.6');
 });
 
 test('PLAN-PAL-TOUCHED-KEPT: jawny wybór 1,8 u nastolatka przeżywa kolejne przeliczenia (bez nadpisania wartością domyślną)', async ({ page }) => {

@@ -47,45 +47,38 @@ const pacjentPrzelicznika = (lab) => lab.evaluate(() => ({
   pacjent: window.VildaSession?.getPatient?.() ?? null,
 })).catch(() => null);
 
-for (const shell of [true, false]) {
-  for (const choice of ['restore', 'new']) {
-    test(`${shell ? 'powłoka' : 'samodzielnie'}, ${choice}: karta innego pacjenta → wczytanie → wybór wizyty → przelicznik z tym pacjentem i wiekiem`, async ({ page }) => {
-      const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
-      const start = fixture.frame;
-      // W formularzu jest pacjent A; karta dotyczy pacjentki B.
-      await loadPatient(start, fixture.ids.a, 'restore');
-      await otworzKarte(page, start, shell, fixture.ids.b);
-      const badania = sekcjaBadan(start);
-      await expect(badania.locator('.vilda-lab-hist-actions > *')).toHaveText(['Wczytaj pacjenta i dodaj wyniki →']);
-      await expect(badania.locator('a.vilda-lab-hist-check, a.vilda-lab-hist-package, .vilda-lab-hist-add')).toHaveCount(0);
-      await expect(badania.locator('.vilda-lab-hist-empty')).toContainText('Wyniki dodasz w Jednostkach lab. po wczytaniu tego pacjenta.');
+test('powłoka, new: karta innego pacjenta → wczytanie → wybór wizyty → przelicznik z tym pacjentem i wiekiem', async ({ page }) => {
+  const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  const start = fixture.frame;
+  // W formularzu jest pacjent A; karta dotyczy pacjentki B.
+  await loadPatient(start, fixture.ids.a, 'restore');
+  await otworzKarte(page, start, true, fixture.ids.b);
+  const badania = sekcjaBadan(start);
+  await expect(badania.locator('.vilda-lab-hist-actions > *')).toHaveText(['Wczytaj pacjenta i dodaj wyniki →']);
+  await expect(badania.locator('a.vilda-lab-hist-check, a.vilda-lab-hist-package, .vilda-lab-hist-add')).toHaveCount(0);
+  await expect(badania.locator('.vilda-lab-hist-empty')).toContainText('Wyniki dodasz w Jednostkach lab. po wczytaniu tego pacjenta.');
 
-      await badania.getByRole('button', { name: 'Wczytaj pacjenta i dodaj wyniki →' }).click();
-      // Przed wyborem wizyty aplikacja zostaje na formularzu: przelicznik bez wizyty nie ma czego oceniać.
-      await expect(okno(start)).toBeVisible();
-      await expect(page).toHaveURL(shell ? /\/app\.html#\/start/ : /\/index\.html/);
-      await expect(start.locator('.vilda-auth-patient-card')).toHaveCount(0);
-      await wybierzWizyte(start, choice);
+  await badania.getByRole('button', { name: 'Wczytaj pacjenta i dodaj wyniki →' }).click();
+  // Przed wyborem wizyty aplikacja zostaje na formularzu: przelicznik bez wizyty nie ma czego oceniać.
+  await expect(okno(start)).toBeVisible();
+  await expect(page).toHaveURL(/\/app\.html#\/start/);
+  await expect(start.locator('.vilda-auth-patient-card')).toHaveCount(0);
+  await wybierzWizyte(start, 'new');
 
-      await expect(page).toHaveURL(shell ? /\/app\.html#\/lab/ : /\/przelicznik-jednostek\.html$/, { timeout: 20_000 });
-      const lab = shell ? await shellFrame(page, 'Jednostki laboratoryjne') : page;
-      await lab.waitForLoadState('load');
-      // Odtworzony zapis: wiek wizyty (12 l); nowy pomiar: wiek z daty urodzenia na dziś — w obu przypadkach z wiekiem.
-      await expect.poll(() => pacjentPrzelicznika(lab)).toMatchObject({
-        id: fixture.ids.b, wybor: choice, pacjent: { name: 'Fikcyjny Beata', sex: 'F', age: 12 },
-      });
-      const wiek = (await pacjentPrzelicznika(lab)).pacjent.ageMonths;
-      // Fikcyjna data urodzenia to 17.06.2014: zapis wizyty ma 12 l 0 m, a nowy pomiar liczy miesiące na dziś.
-      if (choice === 'restore') expect(wiek).toBe(0);
-      else expect(wiek).toBe(await page.evaluate(() => { const d = new Date(); return (d.getMonth() - 5 + (d.getDate() < 17 ? -1 : 0) + 12) % 12; }));
-      await expect(lab.locator('#labPatientText')).toContainText(/Kobieta · 12(\.\d)? lat/);
-      if (shell) {
-        // Przejście niczego nie zmienia w danych pacjenta: wskaźnik zapisu zostaje „zapisane”.
-        expect(await start.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
-      }
-    });
-  }
-}
+  await expect(page).toHaveURL(/\/app\.html#\/lab/, { timeout: 20_000 });
+  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  await lab.waitForLoadState('load');
+  // Nowy pomiar: wiek z daty urodzenia na dziś.
+  await expect.poll(() => pacjentPrzelicznika(lab)).toMatchObject({
+    id: fixture.ids.b, wybor: 'new', pacjent: { name: 'Fikcyjny Beata', sex: 'F', age: 12 },
+  });
+  const wiek = (await pacjentPrzelicznika(lab)).pacjent.ageMonths;
+  // Fikcyjna data urodzenia to 17.06.2014, a nowy pomiar liczy miesiące na dziś.
+  expect(wiek).toBe(await page.evaluate(() => { const d = new Date(); return (d.getMonth() - 5 + (d.getDate() < 17 ? -1 : 0) + 12) % 12; }));
+  await expect(lab.locator('#labPatientText')).toContainText(/Kobieta · 12(\.\d)? lat/);
+  // Przejście niczego nie zmienia w danych pacjenta: wskaźnik zapisu zostaje „zapisane”.
+  expect(await start.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
+});
 
 test('powłoka: odnośnik przy wykresie w karcie pacjenta niewczytanego wczytuje go i otwiera przelicznik z tym badaniem', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });

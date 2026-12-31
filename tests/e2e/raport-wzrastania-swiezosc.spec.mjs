@@ -72,23 +72,3 @@ test('ADV-REPORT-1: zmiana danych bez „Oblicz" unieważnia prognozy, a raport 
   expect(out.freshSummary).toContain('Prognoza wzrostu ostatecznego');
 });
 
-test('ADV-REPORT-1: punkt aktualny scala się z wierszem historycznym o tym samym wieku', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openGrowth(page);
-  const out = await page.evaluate(() => {
-    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
-    set('age', 10); set('ageMonths', 0); set('sex', 'F');
-    set('height', 145); set('weight', 55);
-    const api = window.VildaAdvancedGrowth;
-    const before = api.advGrowthCollectAllPointsForReport();
-    // pusty wiek nie może wyprodukować punktu „0 lat 0 mies. (akt.)"
-    set('age', ''); set('ageMonths', '');
-    const noAge = api.advGrowthCollectAllPointsForReport();
-    return {
-      currentCount: before.filter((p) => p.pointType === 'current' || p.isCurrentPoint === true).length,
-      zeroAgeRows: noAge.filter((p) => p.ageMonths === 0).length,
-    };
-  });
-  expect(out.currentCount).toBe(1);
-  expect(out.zeroAgeRows).toBe(0);
-});

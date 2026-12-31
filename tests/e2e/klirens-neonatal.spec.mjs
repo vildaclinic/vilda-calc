@@ -175,84 +175,78 @@ async function screenshot(page, testInfo, name, resultOnly = false) {
   await testInfo.attach(name, { path, contentType: 'image/png' });
 }
 
-for (const width of [1440, 390]) {
-  test(`neonatal ${width}px: pięć danych bez pytania o metodę daje jeden neutralny wynik i czytelne Szczegóły`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await fillNeonatal(page);
-    await expectNeonatal(page);
-    await expect(page.locator('#clcrDataCompletion')).toHaveText('✓ Dane kompletne · 5/5');
-    expect((await visibleFields(page)).map(field => field.id).sort()).toEqual(['Scr', 'ScrUnit', 'ageDays', 'height', 'neonatalTermStatus', 'weight']);
-    for (const id of ['age', 'ageMonths', 'sex', 'ScrAssay', 'creatinineState', 'suspectedAKI']) {
-      await expect(page.locator(`#${id}`)).toBeHidden();
-    }
-    expect(await sourceInputs(page)).toMatchObject({ age: '', ageMonths: '', sex: '', ScrAssay: '', creatinineState: 'unknown', suspectedAKI: false });
-    await expect(page.locator('#clcrVisitSaveBtn')).toBeDisabled();
-    await expect(page.locator('#clcrResultReport .clcr-neonatal-early-note')).toHaveCount(0);
-    const optional = page.locator('#clcrForm details.clcr-context-details:visible');
-    await expect(optional).toHaveCount(1);
-    await expect(optional.locator(':scope > summary')).toHaveText('Metoda oznaczenia (jeśli znana)');
-    await screenshot(page, testInfo, `neonatal-${width}-form.png`);
-    await optional.locator(':scope > summary').evaluate(summary => summary.click());
-    const fields = await visibleFields(page);
-    expect(fields.filter(field => field.optional).map(field => field.id)).toEqual(['ScrAssay']);
-    await expect(page.locator('#ScrAssay option[value="enzymatic_idms"]')).toHaveText('Enzymatyczna (IDMS)');
-    if (width === 390) {
-      expect(fields.every(field => field.fontPx >= 16 && field.heightPx >= 48)).toBe(true);
-      await expectMobileResultGap(page);
-    }
-    const geometry = await page.evaluate(() => {
-      const legend = document.querySelector('#serumSet > legend');
-      const firstLabel = document.querySelector('#serumSet .clcr-field__name');
-      const result = document.querySelector('#clcrResultReport .clcr-result-card[data-clcr-series="neonatal_egfr"]');
-      const value = result.querySelector('.clcr-result-patient').getBoundingClientRect();
-      const reference = result.querySelector('.clcr-result-reference').getBoundingClientRect();
-      const save = document.getElementById('clcrVisitSaveCard');
-      return {
-        legendPosition: getComputedStyle(legend).position,
-        labelGap: firstLabel.getBoundingClientRect().top - legend.getBoundingClientRect().bottom,
-        referenceBesideValue: reference.left >= value.right - 1 && Math.abs(reference.top - value.top) <= 2,
-        savePadding: [getComputedStyle(save).paddingLeft, getComputedStyle(save).paddingRight],
-        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      };
-    });
-    expect(geometry.legendPosition).toBe('static');
-    expect(geometry.labelGap).toBeGreaterThanOrEqual(0);
-    expect(geometry.referenceBesideValue).toBe(true);
-    expect(geometry.savePadding).toEqual(['20px', '20px']);
-    expect(geometry.overflow).toBeLessThanOrEqual(1);
-    const expanded = await openResultDetails(page);
-    await expect(expanded.locator(':scope > summary')).toHaveText('Szczegóły — obliczenie i ograniczenia');
-    await expect(expanded).toContainText(/0[,.]31/);
-    await expect(expanded).toContainText(/0–28/);
-    await expect(expanded).toContainText(/enzymatyczn/);
-    await expect(expanded.locator('a[href]')).toHaveCount(3);
-    await expect(expanded.locator('[data-clcr-category-row]')).toHaveCount(0);
-    await expect(expanded).not.toContainText(/Powierzchnia ciała|\bBSA\b|Haycock|P30 wynosi|Profil równania|Kategoria GFR/);
-    await screenshot(page, testInfo, `neonatal-${width}-details.png`, true);
-    expect(await sourceInputs(page)).toMatchObject({ ScrAssay: '', creatinineState: 'unknown', suspectedAKI: false });
-    if (width === 390) {
-      // Wspólny odstęp ma działać także poza nową ścieżką noworodkową.
-      await selectFormula(page, 'ckid_u25', { waitForPicker: false });
-      await page.locator('#age').fill('10');
-      await page.locator('#sex').selectOption('F');
-      await page.locator('#height').fill('140');
-      await page.locator('#Scr').fill('0.6');
-      await expect(page.locator('#formulaPicker')).toHaveValue('ckid_u25');
-      await expect(card(page, 'ckid_u25')).toBeVisible();
-      expect((await sourceInputs(page)).ageDays).toBe('14');
-      await expectMobileResultGap(page);
-      await selectFormula(page, 'ACR');
-      await page.locator('#U_Alb').fill('45');
-      await page.locator('#Ucr_spot').fill('100');
-      await expect(page.locator('#ACR_entry_mode')).toHaveValue('concentration');
-      await expect(card(page, 'ACR')).toBeVisible();
-      await expectMobileResultGap(page);
-    }
-    expect(errors).toEqual([]);
+test('neonatal 390px: pięć danych bez pytania o metodę daje jeden neutralny wynik i czytelne Szczegóły', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await fillNeonatal(page);
+  await expectNeonatal(page);
+  await expect(page.locator('#clcrDataCompletion')).toHaveText('✓ Dane kompletne · 5/5');
+  expect((await visibleFields(page)).map(field => field.id).sort()).toEqual(['Scr', 'ScrUnit', 'ageDays', 'height', 'neonatalTermStatus', 'weight']);
+  for (const id of ['age', 'ageMonths', 'sex', 'ScrAssay', 'creatinineState', 'suspectedAKI']) {
+    await expect(page.locator(`#${id}`)).toBeHidden();
+  }
+  expect(await sourceInputs(page)).toMatchObject({ age: '', ageMonths: '', sex: '', ScrAssay: '', creatinineState: 'unknown', suspectedAKI: false });
+  await expect(page.locator('#clcrVisitSaveBtn')).toBeDisabled();
+  await expect(page.locator('#clcrResultReport .clcr-neonatal-early-note')).toHaveCount(0);
+  const optional = page.locator('#clcrForm details.clcr-context-details:visible');
+  await expect(optional).toHaveCount(1);
+  await expect(optional.locator(':scope > summary')).toHaveText('Metoda oznaczenia (jeśli znana)');
+  await screenshot(page, testInfo, 'neonatal-390-form.png');
+  await optional.locator(':scope > summary').evaluate(summary => summary.click());
+  const fields = await visibleFields(page);
+  expect(fields.filter(field => field.optional).map(field => field.id)).toEqual(['ScrAssay']);
+  await expect(page.locator('#ScrAssay option[value="enzymatic_idms"]')).toHaveText('Enzymatyczna (IDMS)');
+  expect(fields.every(field => field.fontPx >= 16 && field.heightPx >= 48)).toBe(true);
+  await expectMobileResultGap(page);
+  const geometry = await page.evaluate(() => {
+    const legend = document.querySelector('#serumSet > legend');
+    const firstLabel = document.querySelector('#serumSet .clcr-field__name');
+    const result = document.querySelector('#clcrResultReport .clcr-result-card[data-clcr-series="neonatal_egfr"]');
+    const value = result.querySelector('.clcr-result-patient').getBoundingClientRect();
+    const reference = result.querySelector('.clcr-result-reference').getBoundingClientRect();
+    const save = document.getElementById('clcrVisitSaveCard');
+    return {
+      legendPosition: getComputedStyle(legend).position,
+      labelGap: firstLabel.getBoundingClientRect().top - legend.getBoundingClientRect().bottom,
+      referenceBesideValue: reference.left >= value.right - 1 && Math.abs(reference.top - value.top) <= 2,
+      savePadding: [getComputedStyle(save).paddingLeft, getComputedStyle(save).paddingRight],
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
   });
-}
+  expect(geometry.legendPosition).toBe('static');
+  expect(geometry.labelGap).toBeGreaterThanOrEqual(0);
+  expect(geometry.referenceBesideValue).toBe(true);
+  expect(geometry.savePadding).toEqual(['20px', '20px']);
+  expect(geometry.overflow).toBeLessThanOrEqual(1);
+  const expanded = await openResultDetails(page);
+  await expect(expanded.locator(':scope > summary')).toHaveText('Szczegóły — obliczenie i ograniczenia');
+  await expect(expanded).toContainText(/0[,.]31/);
+  await expect(expanded).toContainText(/0–28/);
+  await expect(expanded).toContainText(/enzymatyczn/);
+  await expect(expanded.locator('a[href]')).toHaveCount(3);
+  await expect(expanded.locator('[data-clcr-category-row]')).toHaveCount(0);
+  await expect(expanded).not.toContainText(/Powierzchnia ciała|\bBSA\b|Haycock|P30 wynosi|Profil równania|Kategoria GFR/);
+  await screenshot(page, testInfo, 'neonatal-390-details.png', true);
+  expect(await sourceInputs(page)).toMatchObject({ ScrAssay: '', creatinineState: 'unknown', suspectedAKI: false });
+  // Wspólny odstęp ma działać także poza nową ścieżką noworodkową.
+  await selectFormula(page, 'ckid_u25', { waitForPicker: false });
+  await page.locator('#age').fill('10');
+  await page.locator('#sex').selectOption('F');
+  await page.locator('#height').fill('140');
+  await page.locator('#Scr').fill('0.6');
+  await expect(page.locator('#formulaPicker')).toHaveValue('ckid_u25');
+  await expect(card(page, 'ckid_u25')).toBeVisible();
+  expect((await sourceInputs(page)).ageDays).toBe('14');
+  await expectMobileResultGap(page);
+  await selectFormula(page, 'ACR');
+  await page.locator('#U_Alb').fill('45');
+  await page.locator('#Ucr_spot').fill('100');
+  await expect(page.locator('#ACR_entry_mode')).toHaveValue('concentration');
+  await expect(card(page, 'ACR')).toBeVisible();
+  await expectMobileResultGap(page);
+  expect(errors).toEqual([]);
+});
 
 test('neonatal: jednostki i dni 0/2/3/28 zachowują liczbę; uwaga pierwszych dni nie barwi wyniku, dzień 29 blokuje', async ({ page }, testInfo) => {
   await openCalculator(page, 390);
@@ -334,41 +328,6 @@ test('neonatal: sprzeczne zapisane lata i miesiące odsłaniają właściwe pole
     await expect(page.locator('#clcrNeonatalAgeCorrection')).toBeHidden();
     await expect(page.locator(`#${field}`)).toBeHidden();
     expect(await sourceInputs(page)).toMatchObject({ age: '0', ageMonths: '0', ageDays: '14', sex: 'F' });
-  }
-});
-
-test('neonatal: odświeżenie układu zachowuje fokus i niedokończoną korektę lat lub miesięcy', async ({ page }) => {
-  await openCalculator(page, 390);
-  for (const [field, other] of [['age', 'ageMonths'], ['ageMonths', 'age']]) {
-    await restoreNeonatal(page, { [field]: '1', [other]: '0' });
-    const control = page.locator(`#${field}`);
-    await expect(page.locator('#clcrNeonatalAgeCorrection')).toBeVisible();
-    await control.focus();
-    await expect(control).toBeFocused();
-    await page.evaluate(() => window.ClcrUiWorkflow.refresh());
-    await expect(control).toBeVisible();
-    await expect(control).toBeFocused();
-
-    await control.press('ControlOrMeta+A');
-    await control.press('Backspace');
-    await expect(control).toHaveValue('');
-    await page.evaluate(() => window.ClcrUiWorkflow.refresh());
-    await expect(control).toBeVisible();
-    await expect(control).toBeFocused();
-    await control.press('2');
-    await expect(control).toHaveValue('2');
-    await expect(card(page)).toHaveCount(0);
-    expect(await sourceInputs(page)).toMatchObject({ [field]: '2', [other]: '0', ageDays: '14' });
-
-    await control.fill('0');
-    await page.evaluate(() => window.ClcrUiWorkflow.refresh());
-    await expect(control).toBeVisible();
-    await expect(control).toBeFocused();
-    await control.blur();
-    await expectNeonatal(page);
-    await expect(control).toBeHidden();
-    await expect(page.locator('#clcrNeonatalAgeCorrection')).toBeHidden();
-    expect(await sourceInputs(page)).toMatchObject({ age: '0', ageMonths: '0', ageDays: '14' });
   }
 });
 

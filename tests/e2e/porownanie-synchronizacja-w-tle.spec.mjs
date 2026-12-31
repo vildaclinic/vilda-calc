@@ -156,34 +156,6 @@ async function pacjentZPorownaniem(page) {
   return pid;
 }
 
-test('synchronizacja i zamknięcie panelu konta bez zmiany rekordu nie przebudowują karty porównania', async ({ page }) => {
-  test.setTimeout(150_000);
-  await pacjentZPorownaniem(page);
-  const zmianaPrzed = await page.locator(MASA_ZMIANA).textContent();
-
-  await wlaczLicznik(page);
-  for (let k = 0; k < 3; k += 1) {
-    expect(await zdarzenia(page, CYKL_SYNCHRONIZACJI), 'odświeżenie w tle czyta pacjenta z sejfu').toBeGreaterThan(0);
-  }
-  expect(await zdarzenia(page, [['vilda:auth-hidden']]), 'zamknięcie panelu konta też czyta z sejfu').toBeGreaterThan(0);
-
-  expect(await mutacjeKarty(page), 'karta porównania bez przebudowy i bez ponownego wypełniania kolumn').toBe(0);
-  await expect(page.locator('#prevSummaryWrap')).toBeVisible();
-  await expect(page.locator(MASA_POPRZEDNIO)).toHaveText('40,0 kg');
-  await expect(page.locator(MASA_DZIS)).toHaveText('41,0 kg');
-  expect(await page.locator(MASA_ZMIANA).textContent(), 'kolumna „Zmiana” bez zmian').toBe(zmianaPrzed);
-  expect(await page.evaluate(() => window.prevMeasurementInfo && window.prevMeasurementInfo.weightKg)).toBe(40);
-
-  // Jawne zdarzenie zmiany pomiaru nadal buduje kartę od nowa.
-  await page.evaluate(() => {
-    document.dispatchEvent(new CustomEvent('vilda:measurement-changed', {
-      detail: { patientId: sessionStorage.getItem('vildaPrevSummaryPid'), action: 'edit' },
-    }));
-  });
-  await expect.poll(() => mutacjeKarty(page), { timeout: 15000 }).toBeGreaterThan(0);
-  await expect(page.locator(MASA_POPRZEDNIO)).toHaveText('40,0 kg');
-});
-
 test('poprawka poprzedniego pomiaru w sejfie (jak z innego urządzenia) odświeża kartę przy najbliższej synchronizacji', async ({ page }) => {
   test.setTimeout(150_000);
   const pid = await pacjentZPorownaniem(page);

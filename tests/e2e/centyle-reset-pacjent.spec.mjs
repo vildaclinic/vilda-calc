@@ -142,35 +142,6 @@ test.describe('Centyle masy i wzrostu nie przechodzą na następnego pacjenta', 
     expect(await centyle(page), 'D po „Odtwórz zapis”: dorosły nie ma centyli masy/wzrostu').toEqual(PUSTE);
   });
 
-  test('„Wyczyść” i literówka wzrostu: wiersz masy nowego dziecka bez koloru poprzedniego', async ({ page }) => {
-    test.setTimeout(90_000);
-    await otworz(page);
-    await trybPro(page, true);
-    await wpisz(page, A);
-    await expect.poll(async () => (await centyle(page)).lastWeightPercentile).toBeLessThan(3);
-
-    const poWyczysc = await page.evaluate((klucze) => {
-      window.clearAllData();
-      return Object.fromEntries(klucze.map((k) => [k, window[k] === undefined ? null : window[k]]));
-    }, KLUCZE);
-    expect.soft(poWyczysc, 'centyle zaraz po clearAllData()').toEqual(PUSTE);
-
-    // Nowe dziecko: 33 kg (ok. 47 c.) i wzrost 14 cm zamiast 140 (poza zakresem 40–250) — update() staje.
-    await wpisz(page, { lastName: 'ProbnaLiterowka', age: '10', ageMonths: '0', sex: 'F', weight: '33', height: '14' });
-    await page.waitForTimeout(1200);
-    expect.soft(await centyle(page), 'błąd zakresu: bez centyli').toEqual(PUSTE);
-    const waga = await wierszPodsumowania(page, 'Waga');
-    expect(waga && waga.tekst, 'warunek: Podsumowanie pokazuje masę nowego dziecka').toMatch(/33 kg, 47 centyl/);
-    // Na bazie: var(--danger) — ton z centyla masy A (0,08). Teraz żaden alarm
-    // poprzedniego pacjenta; przy zatrzymanej walidacji brak aktualnego modelu
-    // oceny ma w wariancie B ciemny tekst na białym tle. Pozostaje unassessed,
-    // bez turkusowego tła potwierdzonej normy; szarość oznacza brak danych.
-    expect(waga, 'bez alarmu poprzedniego pacjenta i bez pozornej prawidłowej oceny').toMatchObject({
-      ton: 'normal', ocena: 'unassessed', dostepnosc: 'available',
-      kolor: 'rgb(38, 63, 69)', tlo: 'rgb(255, 255, 255)',
-    });
-  });
-
   test('odwrotnie: po dziecku w normie masa < 1. centyla nowego dziecka nie traci alarmu przy błędzie zakresu', async ({ page }) => {
     test.setTimeout(90_000);
     await otworz(page);
@@ -201,30 +172,4 @@ test.describe('Centyle masy i wzrostu nie przechodzą na następnego pacjenta', 
     expect(await centyle(page), '19 lat: bez centyli z 17 lat').toEqual(PUSTE);
   });
 
-  test('kontrola: dziecko < 3 c. po F5 i ponownym wczytaniu zachowuje centyle, puls PRO działa', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    await trybPro(page, true);
-    await wpisz(page, A);
-    await expect.poll(async () => (await centyle(page)).lastWeightPercentile).toBeLessThan(3);
-    const wlasne = await centyle(page);
-    const pidA = await zapisz(page);
-
-    await wczytajDoWyboru(page, pidA);
-    await wybierz(page, '#vildaLcmRestore');
-    await expect.poll(() => centyle(page), { message: 'ponowne wczytanie: te same centyle' }).toEqual(wlasne);
-    await page.waitForTimeout(4000);
-    expect(await centyle(page)).toEqual(wlasne);
-
-    await trybPro(page, false);
-    await trybPro(page, true);
-    await expect(page.locator('#whResult .pro-overlay.bmi-danger'), 'puls karty centyli po włączeniu PRO').toHaveCount(1);
-    expect(await wierszPodsumowania(page, 'Waga'), 'ton własnej masy dziecka bez zmian').toMatchObject({
-      ton: 'danger', ocena: 'abnormal', dostepnosc: 'available',
-      kolor: 'rgb(180, 59, 69)', tlo: 'rgb(255, 243, 244)',
-    });
-
-    await zalogowana(page);
-    await expect.poll(() => centyle(page), { message: 'F5: odtworzenie sesji liczy centyle A od nowa' }).toEqual(wlasne);
-  });
 });

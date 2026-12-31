@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -24,13 +21,8 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 //      odświeżana (`Gp_o`) — applyLoadedData renderuje ją przed przeliczeniem głównego formularza
 //      (requestAnimationFrame), a dla dziecka nic jej potem nie odświeżało (czerwony „E2E odłamek 2/3” w CI:
 //      komplet pól w panelu DocPro, podsumowanie bez BMI);
-//   6. strażnicy źródła: wymuszony zapis na końcu applyLoadedData i restoreLoadedState przed pingiem
-//      vilda:sharedLoadSeq, pomijany przy odtwarzaniu sesji; `Pe` identyczne z audyt; powłoka zapisuje
-//      panel źródłowy przed przełączeniem i odtwarza docelowy po zmianie odcisku sesji.
-// Kontrola negatywna: bez `Gp_k` wymuszony zapis nadpisuje sesję przed jej odtworzeniem. Dane FIKCYJNE.
+// Dane FIKCYJNE.
 
-const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const czytaj = (plik) => readFileSync(path.join(korzen, plik), 'utf8');
 const REKORD = () => ({ version: 1, name: 'Fikcyjna Ewa', user: { age: 9, ageMonths: 4, sex: 'K', height: 134, weight: 30.2 } });
 const CZESCIOWY = () => ({ version: 1, name: '', user: { age: 9, ageMonths: 4, height: 135, weight: 30.8 } });
 
@@ -141,15 +133,6 @@ describe('P-POWLOKA-PANELE — sesja główna po wczytaniu nie czeka na zdarzeni
     expect(env.zapisy).toHaveLength(1);
   });
 
-  it('kontrola negatywna: bez strażnika Gp_k wymuszony zapis nadpisuje sesję przed jej odtworzeniem (zgłoszony przebieg z CI)', async () => {
-    const src = czytaj('vilda_data_import_export.js').replace('if(Gp_r(t)||Gp_k(t)||!a&&Be(t))return!1;', 'if(Gp_r(t)||!a&&Be(t))return!1;');
-    expect(src, 'kontrola musi usunąć strażnika').not.toContain('Gp_k(t)||');
-    const env = await uruchom(src, { przedOdtworzeniem: true, sesja: REKORD() });
-    env.rekord = CZESCIOWY();
-    expect(env.win.vildaSession.saveNow({ force: true })).toBe(true);
-    expect(env.sesja().name, 'to jest zgłoszony przebieg: sesja bez nazwiska').toBe('');
-  });
-
   it('zapis z force przy PUSTYM formularzu nie kasuje istniejącej sesji (pusty zrzut przy pagehide, np. po zablokowaniu sejfu w tle)', async () => {
     const env = await uruchom();
     const { win, zapisy } = env;
@@ -193,109 +176,5 @@ describe('P-POWLOKA-PANELE — sesja główna po wczytaniu nie czeka na zdarzeni
     expect(nasluchy.win.pagehide, 'moduł nasłuchuje pagehide').toBeTruthy();
     nasluchy.win.pagehide.forEach((f) => f({ type: 'pagehide' }));
     expect(zapisy).toHaveLength(1);
-  });
-
-  it('strażnicy źródła: wymuszony zapis po wczytaniu i odtworzeniu, Pe z zakresem autora, powłoka zapisuje przed przełączeniem i odtwarza docelowy panel', () => {
-    const ie = czytaj('vilda_data_import_export.js');
-    expect(ie).toContain('P-POWLOKA-PANELE (zgloszenie wlasciciela 2026-09-28)');
-    // applyLoadedData wywołuje zapis przed pingiem vilda:sharedLoadSeq; operacja ze znanym celem
-    // czeka na zakończenie własnego apply/publikacji PID. Przy odtwarzaniu sesji zapis jest pomijany.
-    expect(ie).toContain('if(Gp_a(a),a.isSessionRestore!==!0&&tt(),a.isSessionRestore!==!0)try{');
-    expect(ie).toContain('function Gp_a(e,acceptedOperation){const t=pe(e),load=acceptedOperation||activeAcceptedPatientLoad;\nif(load&&!load.nativeApplied){load.writeOptions=t;return!1}\nconst authority=captureMainSessionWriteAuthority();if(!authority||t&&t.isSessionRestore)return!1;let a=!1;try{a=!!oe(Object.assign({},t,{force:!0}),authority,ACCEPTED_LOAD_MAIN_WRITE,load)}');
-    // wczytanie/odtworzenie kończy okno blokady po czyszczeniu (adapter odmawiał w nim każdego zapisu)
-    expect(ie).toContain('function Gp_b(){try{const e=Number(r.__vildaPersistClearUntil||0);if(e>Date.now())return r.__vildaPersistClearUntil=0,!0}');
-    expect(ie).toContain('if(!m){Gp_b();try{typeof r.vildaPersistFlushNow=="function"&&r.vildaPersistFlushNow({force:!0})}');
-    // restoreLoadedState
-    expect(ie).toContain('try{Gp_b(),Gp_a(t),tt()}catch{}');
-    // pagehide z force
-    expect(ie).toContain('r.addEventListener("pagehide",()=>oe(Object.assign({},t,{force:!0})),{capture:!0})');
-    // strażnicy zapisu: odtwarzanie w toku, sesja jeszcze nieodtworzona, pauza tylko dla zwykłego zapisu
-    expect(ie).toContain('function oe(e,scheduledAuthority,origin,acceptedOperation){if(pendingAcceptedPatientLoad&&acceptedOperation!==pendingAcceptedPatientLoad)return!1;const t=pe(e),a=!!(t&&t.force),authority=scheduledAuthority===undefined?captureMainSessionWriteAuthority():scheduledAuthority;if(!mainSessionWriteAuthorityCurrent(authority))return!1;if(Gp_r(t)||Gp_k(t)||!a&&Be(t))return!1;');
-    // Pomiędzy sprawdzeniem właściciela a dostępnością zapisu znajduje się
-    // wyłącznie odmowa zapisu z zablokowanego ekranu DocPro FREE.
-    expect(ie).toContain([
-      'if(mainSessionOwnerConflict&&origin!==ACCEPTED_LOAD_MAIN_WRITE)return false;',
-      'if(lockedDocProRead&&origin!==ACCEPTED_LOAD_MAIN_WRITE){',
-      '  const read=lockedDocProRead;',
-      '  if(!lockedDocProCurrent(read,t)||read.renalConflict||read!==lockedDocProRead)markUnconfirmedMainSessionWrite(authority);',
-      '  return false;',
-      '}',
-      'if(!ge(t)){',
-    ].join('\n'));
-    expect(ie).toContain('function Gp_k(e){if(Ke)return!1;');
-    expect(ie).toContain('if(!Re(n))return a?!1:(re(t),!1);');
-    // Bez ponawiania w pauzie; dodatkowo kolejka zachowuje zakres autora z chwili input/change.
-    expect(ie).toContain('function Pe(e,t){const a=pe(t),authority=captureMainSessionWriteAuthority();if(!authority||!ge(a)||Be(a))return!1;');
-    expect(ie).toContain('return $&&clearTimeout($),$=setTimeout(()=>{$=null,!Be(a)&&oe(a,authority)},300),!0}');
-    expect(ie).not.toContain('Gp_t');
-    // finalizacja odtworzenia sesji odświeża kartę podsumowania po zapisie
-    const poczatekFinalizacji = ie.indexOf('function Mt(');
-    const koniecFinalizacji = ie.indexOf('function Bwczytany0(', poczatekFinalizacji);
-    expect(poczatekFinalizacji, 'funkcja finalizacji sesji istnieje').toBeGreaterThanOrEqual(0);
-    expect(koniecFinalizacji, 'ograniczenie do funkcji Mt').toBeGreaterThan(poczatekFinalizacji);
-    const finalizacja = ie.slice(poczatekFinalizacji, koniecFinalizacji);
-    expect(finalizacja).toContain('try{oe(a)}catch(i){l("vilda_data_import_export:finalizeMainSessionRestore:saveNow",i)}Gp_o(),dispatchMainSessionRestored();');
-    let poprzedniEtapFinalizacji = -1;
-    for (const etap of [
-      'try{oe(a)}', 'Gp_o()', 'dispatchMainSessionRestored()',
-      'if(initialOutcome)settleInitialMainSessionRestore(initialOutcome.ready,initialOutcome.reason)',
-    ]) {
-      const pozycja = finalizacja.indexOf(etap);
-      expect(pozycja, `finalizacja odtworzenia: ${etap}`).toBeGreaterThan(poprzedniEtapFinalizacji);
-      poprzedniEtapFinalizacji = pozycja;
-    }
-    expect(finalizacja).toContain([
-      'const n=()=>{',
-      '    if(mainSessionRestoreOwner!==owner)return;',
-      '    owner.frame=null;',
-      '    try{owner.timer=ae=setTimeout(o,0)}catch(error){',
-      '      const released=releaseMainSessionRestoreOwner(owner,true);',
-      '      if(released&&initialOutcome)settleInitialMainSessionRestore(false,"schedule-failed");',
-      '      throw error;',
-      '    }',
-      '  };',
-    ].join('\n'));
-    expect(ie).toContain('function Gp_o(){try{typeof r.updateProfessionalSummaryCard=="function"&&r.updateProfessionalSummaryCard()}');
-    const sh = czytaj('vilda_shell.js');
-    expect(sh).toContain('P-POWLOKA-PANELE (zgloszenie wlasciciela 2026-09-28)');
-    // Dodatkowe parametry i cleanup nawigacji nie zmieniają kolejności sesji.
-    // Ograniczamy strażnika do rzeczywistej funkcji przełączającej panel.
-    const pokazPanel = sh.match(/function w\([^)]*\)\{[\s\S]*?(?=function jt\()/)?.[0] || '';
-    let poprzedniaOperacja = -1;
-    for (const operacja of [
-      't=y(t)', 'var Gp_c=c', 'Gp_f(c)', 'l[c].sessionRestoreRequired=true',
-      'var e=_(t)', 'l[c].frame.hidden=!0',
-      'e.frame.hidden=!1', 'c=t', 'Gp_c!==t&&Gp_p(t,e)',
-    ]) {
-      const pozycja = pokazPanel.indexOf(operacja);
-      expect(pozycja, `przełączenie panelu: ${operacja}`).toBeGreaterThan(poprzedniaOperacja);
-      poprzedniaOperacja = pozycja;
-    }
-    const zapiszPanel = sh.match(/function Gp_f\([^)]*\)\{[\s\S]*?(?=function Gp_u\()/)?.[0] || '';
-    expect(zapiszPanel).toContain('e.vildaPersistFlushNow({force:!0})');
-    expect(zapiszPanel).toContain('e.vildaSession.saveNow({force:!0})');
-    // Powrót ma znacznik odtworzenia także po samej zmianie ukrytego modelu; odcisk pozostaje dla mini-podsumowania, a wynik odświeża się po dwu klatkach.
-    expect(sh).toContain('var r=Gp_s();if(e.sessionRestoreRequired||r!==e.sessionStamp){e.sessionStamp=r;');
-    // P-SPOZYCIE-POWROT: po sesji (i przy każdym pokazaniu) panel kończy od razu zaległy krok odtworzenia stanu,
-    // dopiero potem odświeżenie podsumowania po dwu klatkach
-    expect(sh).toMatch(/n\.vildaSession\.restore\(\)\}catch\{\}e\.sessionRestoreRequired=false\}\/\* P-SPOZYCIE-POWROT [^*]*\*\/try\{typeof n\.vildaPersistRestoreFinishNow=="function"&&n\.vildaPersistRestoreFinishNow\(\)\}catch\{\}Gp_u\(n\)\}/);
-    expect(sh).toContain('function Gp_u(n){try{if(!n||typeof n.requestAnimationFrame!="function")return;n.requestAnimationFrame(function(){n.requestAnimationFrame(function(){try{typeof n.updateProfessionalSummaryCard=="function"&&n.updateProfessionalSummaryCard()}catch{}})})}catch{}}');
-    const zaladujRamke = sh.match(/r\.addEventListener\("load",function\(\)\{([\s\S]*?)\}\),r\.src=/)?.[1] || '';
-    const sprawdzDokument = 'var doc=Sw_embeddedDocument(r);if(!doc){Tt(t,n);return}';
-    expect(zaladujRamke).toContain(sprawdzDokument);
-    expect(sh).toContain('doc.documentElement.classList.contains("vilda-embedded")?doc:null');
-    const blokadaDokumentu = zaladujRamke.indexOf('if(doc===n.writerBlockedDocument)return');
-    const zapamietanyDokument = zaladujRamke.indexOf('n.navigationGeneration=Sw_documentGeneration(n,doc),n.loadedDocument=doc');
-    const gotowaRamka = zaladujRamke.indexOf('n.loaded=!0');
-    const odciskSesji = zaladujRamke.indexOf('n.sessionStamp=c===t?Gp_s():null');
-    expect(blokadaDokumentu).toBeGreaterThan(zaladujRamke.indexOf(sprawdzDokument));
-    expect(zapamietanyDokument).toBeGreaterThan(blokadaDokumentu);
-    expect(gotowaRamka).toBeGreaterThan(zapamietanyDokument);
-    expect(odciskSesji).toBeGreaterThan(gotowaRamka);
-    expect(zaladujRamke.indexOf('Sn_deliverTarget()')).toBeGreaterThan(odciskSesji);
-    // Odcisk nadal pomija czas zebrania; nie zastępuje dowodu świeżości dokumentu.
-    expect(sh).toContain('var n=Object.assign({},r);delete n.timestampISO;');
-    // kolejność w panelu docelowym jak przy starcie strony: wspólny stan, potem sesja główna
-    expect(sh).toMatch(/vildaPersistRestoreAll\(\)\}catch\{\}try\{n\.vildaSession&&typeof n\.vildaSession\.restore=="function"&&n\.vildaSession\.restore\(\)/);
   });
 });

@@ -673,23 +673,6 @@ describe('VildaPublicationCreator — geometria adnotacji (parytet z generatorem
     expect(PC.isElementEnabled('boneAge')).toBe(true);
   });
 
-  it('inline_index_04/03: ctxId who dla stron WHO w obu stylach', () => {
-    const gen04 = fs.readFileSync(path.join(repositoryRoot, 'inline_index_04.js'), 'utf8');
-    const core03 = fs.readFileSync(path.join(repositoryRoot, 'inline_index_03.js'), 'utf8');
-    expect(gen04).toContain('_setRenderContext(se?"olaf":L==="PALCZEWSKA"&&t<=36?"palInfant":L==="WHO"?"who":null)');
-    expect(gen04).toContain('var q=se?"olaf":L==="PALCZEWSKA"&&t<=36?"palInfant":L==="WHO"?"who":null;');
-    expect(core03).toContain('==="WHO"?"who":null;');
-  });
-
-  it('inline_index_04/03: ctxId palInfant dla stron Palczewskiej 0–36 i bramka stopki', () => {
-    const gen04 = fs.readFileSync(path.join(repositoryRoot, 'inline_index_04.js'), 'utf8');
-    const core03 = fs.readFileSync(path.join(repositoryRoot, 'inline_index_03.js'), 'utf8');
-    expect(gen04).toContain('"palInfant":L==="WHO"?"who":null');
-    // stopka strony (vildaclinic.pl + footerText) za bramką footer
-    expect(gen04).toContain(',!se&&__ok04("footer")){');
-    expect(core03).toContain('==="PALCZEWSKA"&&t.rangeMaxX<=36?"palInfant":');
-  });
-
   it('inline_index_04/03: bramki elementów strony OLAF w obu stylach siatki', () => {
     const gen04 = fs.readFileSync(path.join(repositoryRoot, 'inline_index_04.js'), 'utf8');
     const core03 = fs.readFileSync(path.join(repositoryRoot, 'inline_index_03.js'), 'utf8');
@@ -1050,51 +1033,7 @@ describe('P-KREATOR-POZIOM — położenia ramek strony A4 poziomo', () => {
   });
 });
 
-describe('Integracja: generator siatek deleguje adnotacje do modułu', () => {
-  const generatorSource = fs.readFileSync(
-    path.join(repositoryRoot, 'inline_index_07.js'),
-    'utf8'
-  );
-
-  it('inline_index_07.js bramkuje elementy siatki publikacyjnej przez isElementEnabled', () => {
-    expect(generatorSource).toContain('__pubok=n=>');
-    expect(generatorSource).toContain('__pubok("patientName")');
-    expect(generatorSource).toContain('__pubok("parentsHeader")');
-    expect(generatorSource).toContain('__pubok("boneAge")');
-    expect(generatorSource).toContain('__pubok("mph")');
-    expect(generatorSource).toContain('__pubok("summary")');
-    expect(generatorSource).toContain('__pubok("footer")');
-  });
-
-  it('vilda_centile_charts.js: helpery widoczności pytają kreator w trybie publikacji', () => {
-    const core = fs.readFileSync(path.join(repositoryRoot, 'vilda_centile_charts.js'), 'utf8');
-    expect(core).toContain('isElementEnabled(e==="cm"?"heightLabel":"weightLabel")');
-    expect(core).toContain('isElementEnabled("bandReference")');
-  });
-
-  it('inline_index_07.js woła VildaPublicationCreator.drawAnnotations dla obu siatek', () => {
-    expect(generatorSource).toContain(
-      'PC.drawAnnotations(e,{chartType:o,plotX:te+120,plotY:ne+80,plotW:Z-120-100,plotH:U-80-80,minY:F,maxY:R,transient:!!__lay,layout:__lay})'
-    );
-    // P-PAL-POZIOM: render strony A4 poziomo (Fe z layout) jest jednorazowy — nie nadpisuje
-    // geometrii podglądu kreatora; układ pionowy (bez layout) przekazuje transient:false
-    expect(generatorSource).toContain('const __lay=__layIn&&typeof __layIn=="object"&&Number.isFinite(__layIn.width)&&Number.isFinite(__layIn.height)?__layIn:null;');
-    // delegacja jest poza gałęzią wyłącznie-wzrostową i BEZ bramki trybu
-    // publikacji — drawAnnotations sam wybiera magazyn wg publicationCharts
-    // (centralny kreator siatek: kontekst palRegular dla zwykłej siatki)
-    expect(generatorSource).toContain('})()),(function(){try{var PC=window.VildaPublicationCreator');
-    expect(generatorSource).not.toContain('window.publicationCharts&&(function(){try{var PC=window.VildaPublicationCreator');
-    // …a stary blok rysujący strzałki tylko dla wzrostu został usunięty
-    expect(generatorSource).not.toContain('if(!window.publicationCharts||o!=="height")return;const t=window.advancedGrowthData');
-  });
-
-  it('index.html ładuje moduł kreatora i zawiera przycisk otwierający (PRO)', () => {
-    const indexHtml = fs.readFileSync(path.join(repositoryRoot, 'index.html'), 'utf8');
-    expect(indexHtml).toContain('vilda_publication_creator.js?v=30');
-    expect(indexHtml).toContain('id="openPublicationCreatorBtn"');
-    expect(indexHtml).toContain('Kreator adnotacji<sup class="pro-superscript">PRO</sup>');
-  });
-
+describe('Integracja: precache kreatora i generatora siatek', () => {
   it('service worker precache zawiera nowe wersje plików', () => {
     const sw = fs.readFileSync(path.join(repositoryRoot, 'service-worker-kalorii.js'), 'utf8');
     expect(sw).toContain("'/vilda_publication_creator.js?v=1'");

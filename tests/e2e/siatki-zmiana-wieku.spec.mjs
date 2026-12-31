@@ -55,42 +55,37 @@ async function saveAndCheck(page, frame, ids, input, source, percentile) {
   expect(growth.bayleyPinneau.profileModel.heightPercentile).toBe(percentile);
 }
 
-for (const pro of [false, true]) {
-  const mode = pro ? 'profesjonalne' : 'podstawowe';
-  const infant = pro ? 'PALCZEWSKA' : 'WHO';
+test('Wyniki podstawowe — zmiana 3 → 2 → 3 lata strzałkami zachowuje zgodność siatki w sejfie', async ({ page }) => {
+  const { frame, ids } = await newVisit(page, false, 'M');
+  const input = { age: 3, ageMonths: 0, weight: 16, height: 95 };
+  for (const [key, value] of Object.entries(input)) await frame.locator('#' + key).fill(String(value));
+  await frame.locator('#height').blur();
+  await displayed(frame, 'OLAF', '25 centyl');
+  const age = frame.locator('#age');
+  await age.press('ArrowDown');
+  await age.press('Tab');
+  await displayed(frame, 'WHO', '99 centyl');
+  expect.soft(await frame.evaluate(() => window.advGrowthPredictionsMatchCurrentInput())).toBe(true);
+  await age.press('ArrowUp');
+  await age.press('Tab');
+  await displayed(frame, 'OLAF', 'Wzrost: 25 centyl');
+  await saveAndCheck(page, frame, ids, { ...input, sex: 'M' }, 'OLAF', 25);
+});
 
-  test(`Wyniki ${mode} — zmiana 3 → 2 → 3 lata strzałkami zachowuje zgodność siatki w sejfie`, async ({ page }) => {
-    const { frame, ids } = await newVisit(page, pro, 'M');
-    const input = { age: 3, ageMonths: 0, weight: 16, height: 95 };
-    for (const [key, value] of Object.entries(input)) await frame.locator('#' + key).fill(String(value));
-    await frame.locator('#height').blur();
-    await displayed(frame, 'OLAF', '25 centyl');
-    const age = frame.locator('#age');
-    await age.press('ArrowDown');
-    await age.press('Tab');
-    await displayed(frame, infant, '99 centyl');
-    expect.soft(await frame.evaluate(() => window.advGrowthPredictionsMatchCurrentInput())).toBe(true);
-    await age.press('ArrowUp');
-    await age.press('Tab');
-    await displayed(frame, 'OLAF', pro ? '25 centyl (hSDS −0,67)' : 'Wzrost: 25 centyl');
-    await saveAndCheck(page, frame, ids, { ...input, sex: 'M' }, 'OLAF', 25);
-  });
-
-  test(`Wyniki ${mode} — wiek 15 miesięcy i wzrost w jednej klatce, potem zapis wizyty`, async ({ page }) => {
-    const { frame, ids } = await newVisit(page, pro, 'F');
-    const input = { age: 1, ageMonths: 3, weight: 10, height: 78 };
-    // Osobne wywołania fill pozwalały zdążyć automatycznej zmianie siatki przed wpisaniem wzrostu.
-    await frame.evaluate(values => {
-      for (const [key, value] of Object.entries(values)) {
-        const node = document.getElementById(key);
-        node.focus();
-        node.value = String(value);
-        node.dispatchEvent(new Event('input', { bubbles: true }));
-        node.dispatchEvent(new Event('change', { bubbles: true }));
-        node.blur();
-      }
-    }, input);
-    await displayed(frame, infant, pro ? '41 centyl (hSDS −0,23)' : 'Wzrost: 57 centyl');
-    await saveAndCheck(page, frame, ids, { ...input, sex: 'F' }, infant, pro ? 40.8 : 57.1);
-  });
-}
+test('Wyniki profesjonalne — wiek 15 miesięcy i wzrost w jednej klatce, potem zapis wizyty', async ({ page }) => {
+  const { frame, ids } = await newVisit(page, true, 'F');
+  const input = { age: 1, ageMonths: 3, weight: 10, height: 78 };
+  // Osobne wywołania fill pozwalały zdążyć automatycznej zmianie siatki przed wpisaniem wzrostu.
+  await frame.evaluate(values => {
+    for (const [key, value] of Object.entries(values)) {
+      const node = document.getElementById(key);
+      node.focus();
+      node.value = String(value);
+      node.dispatchEvent(new Event('input', { bubbles: true }));
+      node.dispatchEvent(new Event('change', { bubbles: true }));
+      node.blur();
+    }
+  }, input);
+  await displayed(frame, 'PALCZEWSKA', '41 centyl (hSDS −0,23)');
+  await saveAndCheck(page, frame, ids, { ...input, sex: 'F' }, 'PALCZEWSKA', 40.8);
+});

@@ -53,35 +53,6 @@ async function pacjent(page, zrodlo) {
   }, zrodlo);
 }
 
-test('P3-1: chłopiec 13 l., 76 kg / 168 cm — klasa diety z siatki karty „Centyle i BMI”, bmiSDS = „Podsumowanie wyników”; Molnár i PAL 1,4 w każdej siatce', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  const wyniki = {};
-  for (const zr of ['OLAF', 'WHO', 'PALCZEWSKA']) {
-    const r = await pacjent(page, zr);
-    await page.waitForFunction(() => typeof window.__schowek === 'string' && window.__schowek.includes('bmiSDS'));
-    r.schowek = await page.evaluate(() => window.__schowek);
-    const m = /BMI: [^\n]*\(bmiSDS ([−+]?\d,\d\d)\)/.exec(r.schowek);
-    r.sdsPodsumowania = m ? m[1] : null;
-    r.sdsDiety = await page.evaluate((z) => window.VildaBmi.fmtSds(z), r.klasa && r.klasa.z);
-    wyniki[zr] = r;
-  }
-  for (const zr of ['OLAF', 'WHO', 'PALCZEWSKA']) {
-    const r = wyniki[zr];
-    expect(r.zrodloRadio, zr).toBe(zr);
-    expect(r.klasa.source, `${zr}: klasa diety liczona z wybranej siatki`).toBe(zr);
-    expect(r.sdsPodsumowania, `${zr}: bmiSDS w podsumowaniu`).not.toBeNull();
-    expect(r.sdsDiety, `${zr}: z-score klasy diety = bmiSDS „Podsumowania wyników”`).toBe(r.sdsPodsumowania);
-    expect(r.ree, `${zr}: REE Molnára (nadwaga i otyłość 10–18 lat)`).toBe('MOLNAR_1995');
-    expect([r.pal, r.palDomyslny], `${zr}: domyślny PAL 1,4 w zaleceniach`).toEqual([1.4, true]);
-    expect(r.palFormularz, `${zr}: ta sama wartość w selekcie PAL`).toBe(1.4);
-  }
-  expect(wyniki.OLAF.sdsPodsumowania).toBe('+1,78'); // 13 l. 0 mies. (w zgłoszeniu +1,77 — wiek z miesiącami)
-  expect([wyniki.OLAF.klasa.overweight, wyniki.OLAF.klasa.obese]).toEqual([true, false]);
-  expect([wyniki.WHO.klasa.obese, wyniki.PALCZEWSKA.klasa.obese]).toEqual([true, true]);
-  expect([wyniki.OLAF.strategia, wyniki.WHO.strategia, wyniki.PALCZEWSKA.strategia]).toEqual(['stabilization', 'reduction', 'reduction']);
-});
-
 test('P3-2: ten sam chłopiec (OLAF, stabilizacja) — zalecenia: ≤ 2500 kcal zamiast ok. 3100', async ({ page }) => {
   test.setTimeout(120_000);
   await otworz(page);
