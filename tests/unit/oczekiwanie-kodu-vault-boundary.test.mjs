@@ -30,4 +30,9 @@ describe('P-ODZYSKIWANIE-Z-OCZEKIWANIEM • warstwa sejfu', () => {
     expect(altered).not.toBe(vault);
     expect(() => restoreRecoveryWaitVaultBaseline(altered)).toThrow();
   });
+  it('P-OSTRZEZENIE-KODU: ograniczone urządzenie dostaje odmowę, zanim powstanie nowy kod', () => {
+    const prepare = vault.slice(vault.indexOf('async function SyncEpochPrepare('), vault.indexOf('async function SyncEpochStatus('));
+    expect(prepare.indexOf('SyncEpochFullDevice(await SyncEpochContext())')).toBeGreaterThan(0);
+    expect(prepare.indexOf('SyncEpochFullDevice(')).toBeLessThan(prepare.indexOf('VildaSyncEpoch.prepare(account)'));
+  });
 });

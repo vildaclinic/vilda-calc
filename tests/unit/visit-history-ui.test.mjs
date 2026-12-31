@@ -448,25 +448,37 @@ describe('Potwierdzenie przeniesienia wizyty do Kosza', () => {
         dialog.potwierdz = onApply;
         return doc.body.appendChild(dialog);
       } } };
+    loadBrowserScript('vilda_cykle_leczenia.js', win);
     loadBrowserScript('vilda_home_visit_history.js', win);
     return { doc, win };
   }
+  const ZOSTANA = 'Zmiany w leczeniu otyłości zostaną:';
   const DOTAD = 'Niezapisane zmiany w tej wizycie zostaną odrzucone.';
   it.each([
     ['bez informacji o wpisach (dotychczasowe wywołanie)', undefined, DOTAD],
     ['bez wpisów', { wpisy: [] }, DOTAD],
-    ['jeden wpis', { wpisy: ['Kontynuacja z 24.11.2026'] }, 'W tej wizycie dodano wpis leczenia otyłości: Kontynuacja z 24.11.2026. Wpis zostanie i nadal będzie się liczył. Jeśli jest błędny, najpierw usuń go w tej wizycie.'],
-    ['trzy wpisy', { wpisy: ['Kontynuacja z 17.09.2026', 'Kontynuacja z 20.10.2026', 'Kontynuacja z 24.11.2026'] },
-      'W tej wizycie dodano wpisy leczenia otyłości: Kontynuacja z 17.09.2026, Kontynuacja z 20.10.2026 i Kontynuacja z 24.11.2026. Wpisy zostaną i nadal będą się liczyły. Jeśli któryś jest błędny, najpierw usuń go w tej wizycie.'],
-    ['zmiana leku: tych wpisów nie usuwa się w wizycie', { wpisy: ['Zakończenie z 24.11.2026', 'Włączenie z 24.11.2026'] },
-      'W tej wizycie dodano wpisy leczenia otyłości: Zakończenie z 24.11.2026 i Włączenie z 24.11.2026. Wpisy zostaną i nadal będą się liczyły. Jeśli któryś jest błędny, najpierw popraw go albo usuń w sekcji „Leczenie otyłości”.'],
+    ['jedna Kontynuacja', { wpisy: [['continue', '2026-11-24']] }, `${ZOSTANA} Kontynuacja z 24.11.2026. Jeśli jest błędna, najpierw ją usuń albo popraw.`],
+    ['jedno poprawione Włączenie', { wpisy: [['start', '2026-03-03', 'poprawiono']] }, `${ZOSTANA} Włączenie z 03.03.2026 (poprawione). Jeśli jest błędne, najpierw je usuń albo popraw.`],
+    ['zmiana leku: jedna wspólna data', { wpisy: [['end', '2026-12-10'], ['start', '2026-12-10']] }, `${ZOSTANA} Zakończenie i Włączenie z 10.12.2026. Jeśli są błędne, najpierw je usuń albo popraw.`],
+    ['trzy różne dni', { wpisy: [['continue', '2026-09-17'], ['continue', '2026-10-20', 'poprawiono'], ['end', '2026-11-24']] },
+      `${ZOSTANA} Kontynuacja z 17.09.2026, Kontynuacja z 20.10.2026 (poprawiona) i Zakończenie z 24.11.2026. Jeśli są błędne, najpierw je usuń albo popraw.`],
+    ['grupa z „i” w środku: „oraz”', { wpisy: [['continue', '2026-12-05'], ['end', '2026-12-10'], ['start', '2026-12-10']] },
+      `${ZOSTANA} Kontynuacja z 05.12.2026 oraz Zakończenie i Włączenie z 10.12.2026. Jeśli są błędne, najpierw je usuń albo popraw.`],
+    ['ta sama data, każdy z dopiskiem; są same usunięcia: bez drugiego zdania', { wpisy: [['end', '2026-12-10', 'usunieto'], ['start', '2026-12-10', 'uniewazniono']] },
+      `${ZOSTANA} Zakończenie z 10.12.2026 (usunięte) i Włączenie z 10.12.2026 (unieważnione).`],
+    ['usunięta i przywrócona Kontynuacja', { wpisy: [['continue', '2026-09-17', 'usunieto'], ['continue', '2026-10-20', 'przywrocono']] },
+      `${ZOSTANA} Kontynuacja z 17.09.2026 (usunięta) i Kontynuacja z 20.10.2026 (przywrócona). Jeśli są błędne, najpierw je usuń albo popraw.`],
+    ['dawny wpis bez daty', { wpisy: [['continue', '', 'uniewazniono']] }, `${ZOSTANA} Kontynuacja bez daty (unieważniona).`],
     ['wpisów nie da się odczytać', { wpisy: null }, 'Nie udało się sprawdzić, czy w tej wizycie dodano wpis leczenia otyłości. Jeśli tak, wpis zostanie i nadal będzie się liczył.'],
   ])('ostatni akapit: %s', async (_nazwa, dodatek, ostatni) => {
     const { doc, win } = okno();
+    dodatek = dodatek?.wpisy ? { wpisy: dodatek.wpisy.map(([typ, dateISO, zmiana = 'dodano']) => ({ entryId: 'fikcyjny', typ, dateISO, zmiana })) } : dodatek;
     const args = [{ patientName: 'Fikcyjna Zofia', date: '2026-11-24', dateCertain: true }, () => true, { isConnected: false }];
     const decyzja = win.VildaHomeVisitHistory.confirmRemoval(...args, ...(dodatek ? [dodatek] : []));
     const akapity = doc.body.querySelector('.vhome-dialog-body').querySelectorAll('p').map(p => p.textContent);
     expect(akapity.at(-1)).toBe(ostatni);
+    // Żółte tło i pogrubiony początek ma tylko zdanie o zmianach, a nie o nieudanym sprawdzeniu.
+    expect(doc.body.querySelectorAll('.vht-leczenie strong').map(x => x.textContent)).toEqual(ostatni.startsWith(ZOSTANA) ? [ZOSTANA] : []);
     expect(akapity.indexOf(DOTAD)).toBe(akapity.length - (ostatni === DOTAD ? 1 : 2));
     doc.body.querySelector('.okno').potwierdz();
     expect(await decyzja).toBe(true);

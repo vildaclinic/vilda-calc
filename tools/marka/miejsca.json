@@ -86,6 +86,7 @@
   {"wzor":"<span>{{etykieta}}</span>","zapis":"jsHtml","pliki":{"tutorial.js":1}},
   {"wzor":"class:\"vilda-auth-brand-name\",text:\"{{etykieta}}\"","pliki":{"vilda_auth_ui.js":1}},
   {"wzor":"alt:\"{{nazwa}} \\u2014 Vilda Clinic\"","pliki":{"vilda_auth_ui.js":1}},
+  {"wzor":"Kod odzyskiwania {{etykieta}}","pliki":{"vilda_ostrzezenie_kodu.js":1}},
   {"wzor":"Klucz odzyskiwania {{etykieta}}","pliki":{"vilda_auth_ui.js":1}},
   {"wzor":"<span class=\"chrome-brand-name\">{{etykieta}}<","zapis":"jsHtml","pliki":{"vilda_chrome.js":1}},
   {"wzor":"nazwa.textContent = \"{{etykieta}}\"","pliki":{"vilda_chrome.js":1}},

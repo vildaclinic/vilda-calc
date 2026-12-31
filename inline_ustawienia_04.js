@@ -317,6 +317,9 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     generation++;
     busy = false;
     password.value = "";
+    // The password typed next to "Wyloguj wszystkie urządzenia" must not outlive the session either.
+    const typed = byId("revokeDevicesPwInput");
+    if (typed) typed.value = "";
     code.value = "";
     confirmation.value = "";
     verification.hidden = true;
@@ -327,7 +330,6 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     reviewedSource = null;
     byId("syncEpochReview").hidden = true;
     byId("syncEpochApproveSource").checked = false;
-    byId("syncEpochKeepPasskeys").checked = false;
   }
   async function refresh() {
     const current = ++generation;
@@ -353,12 +355,19 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
       byId("syncEpochShortcutLink").textContent = retirementPending ? "Doko\u0144cz zabezpieczanie synchronizacji" : "Zabezpiecz synchronizacj\u0119 tego konta";
       legacyHelp.hidden = active;
       byId("syncCurrentCodeHelp").hidden = !active;
-      byId("syncEpochKeepPasskeysRow").hidden = !active || retirementPending;
       prepare.textContent = retirementPending ? "Doko\u0144cz przej\u015bcie" : "Przygotuj kod odzyskiwania";
       byId("syncEpochDescription").textContent = active
-        ? "To urz\u0105dzenie jest powi\u0105zane. Je\u015bli chcesz od\u0142\u0105czy\u0107 pozosta\u0142e urz\u0105dzenia, przygotuj nowy kod. B\u0119d\u0105 mog\u0142y wr\u00f3ci\u0107 do synchronizacji po ponownym powi\u0105zaniu."
+        ? (status.started
+          ? "Zmiana kodu odzyskiwania nie jest doko\u0144czona. Wysy\u0142anie i pobieranie s\u0105 wstrzymane."
+          : "To urz\u0105dzenie jest powi\u0105zane. Nowy kod od\u0142\u0105cza pozosta\u0142e urz\u0105dzenia. Po\u0142\u0105czysz je ponownie kodem QR.")
         : "Przed przej\u015bciem zsynchronizuj niewys\u0142ane wpisy na pozosta\u0142ych urz\u0105dzeniach. Nowa synchronizacja rozpocznie si\u0119 od kartoteki na tym urz\u0105dzeniu. Pozosta\u0142e urz\u0105dzenia zachowaj\u0105 swoje dane lokalne i b\u0119d\u0105 wymaga\u0107 jednorazowego powi\u0105zania.";
-      activate.textContent = active ? "Od\u0142\u0105cz pozosta\u0142e urz\u0105dzenia" : "W\u0142\u0105cz zabezpieczenie";
+      const ready = active && !retirementPending;
+      form.hidden = ready;
+      change.hidden = !ready;
+      if (ready) {
+        byId("syncEpochChangeBtn").textContent = status.started ? "Doko\u0144cz zmian\u0119 kodu" : "Zmie\u0144 kod odzyskiwania";
+        byId("syncEpochCheckBtn").hidden = !status.codeKnown || status.started;
+      }
       if (retirementPending) {
         byId("syncEpochDescription").textContent = "Nowa synchronizacja jest ju\u017c przygotowana. Sprawd\u017a poprzedni\u0105 kartotek\u0119 i zako\u0144cz przej\u015bcie.";
       }
@@ -378,6 +387,7 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     if (/RECOVERY.*(INVALID|MISMATCH)|BAD_RECOVERY/.test(key)) return "Wklej ca\u0142y kod z zapisanej kopii i spr\u00f3buj ponownie.";
     if (/CONFLICT|STALE|CHANGED|NOT_CAUGHT_UP/.test(key)) return "Stan synchronizacji uleg\u0142 zmianie. Zsynchronizuj urz\u0105dzenia i pon\u00f3w pr\u00f3b\u0119.";
     if (key === 'PRO_REQUIRED' || key === 'SYNC_BILLING_IDENTITY_REQUIRED') return error.message;
+    if (key === 'SYNC_DEVICE_RESTRICTED') return error.message;
     if (/RELINK|REVOKED|REPAIR_REQUIRED|GRANT_REQUIRED/.test(key)) return "Aby wznowi\u0107 synchronizacj\u0119, powi\u0105\u017c to urz\u0105dzenie przez QR lub u\u017cyj aktualnego kodu odzyskiwania.";
     if (/TEMPLATE|CLINICAL|WORKSPACE|PROTECTED/.test(key)) return "To konto korzysta z osobnej synchronizacji dokumentacji lub szablon\u00f3w. Doko\u0144cz jej obs\u0142ug\u0119 przed prze\u0142\u0105czeniem konta.";
     return "Nie uda\u0142o si\u0119 doko\u0144czy\u0107 operacji. Sprawd\u017a po\u0142\u0105czenie, has\u0142o i zapisany kod, po czym pon\u00f3w pr\u00f3b\u0119.";
@@ -425,7 +435,7 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
           byId("syncEnabledToggle").focus();
           return;
         }
-        const options = { keepRecoveryPasskeys: active && byId("syncEpochKeepPasskeys").checked };
+        const options = {};
         if (reviewedSource) options.reviewedSource = reviewedSource;
         const result = await sync.activateSyncEpoch(password.value, confirmation.value.trim(), options);
         if (!valid()) return;
@@ -478,6 +488,10 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     panel.open = true;
     password.focus();
   });
+  // P-ZMIANA-KODU: a protected account changes and checks its code on the screens of the main window.
+  const change = byId("syncEpochChange");
+  byId("syncEpochChangeBtn").addEventListener("click", () => win.VildaEpochSync?.noteCodeChange?.(vault, "zmien"));
+  byId("syncEpochCheckBtn").addEventListener("click", () => win.VildaEpochSync?.noteCodeChange?.(vault, "sprawdz"));
   const revoke = byId("revokeDevicesBtn");
   if (revoke) revoke.addEventListener("click", event => {
     if (!userId() || panel.hidden) return;
@@ -487,6 +501,11 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     if (section) section.open = true;
     panel.open = true;
     const priorPassword = byId("revokeDevicesPwInput");
+    if (!change.hidden) {
+      if (priorPassword) priorPassword.value = "";
+      byId("syncEpochChangeBtn").click();
+      return;
+    }
     if (priorPassword && priorPassword.value) {
       password.value = priorPassword.value;
       priorPassword.value = "";
@@ -495,6 +514,7 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
   }, true);
   if (typeof vault.onLock === "function") vault.onLock(sessionChanged);
   if (typeof vault.onUnlock === "function") vault.onUnlock(sessionChanged);
+  byId("syncEpochRelinkBtn").addEventListener("click", () => win.VildaEpochSync?.noteRelink?.(vault, true));
   doc.addEventListener("vilda:sync-relink-required", event => {
     if (event.detail?.userId !== userId()) return;
     reset();
@@ -502,6 +522,13 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
   });
   win.addEventListener("vilda:sync-relink-changed", () => {
     if (!busy && verification.hidden) void refresh();
+  });
+  win.addEventListener("vilda:sync-epoch-required", () => {
+    if (!busy && verification.hidden) void refresh();
+  });
+  // The link or the code may change in the main window or in another tab.
+  win.addEventListener("storage", event => {
+    if (["vilda-sync-v4-relink:" + userId(), "vilda-sync-v4:" + userId()].includes(event.key) && !busy && verification.hidden) void refresh();
   });
   win.addEventListener("pagehide", reset);
   win.addEventListener("pageshow", () => { if (!busy && verification.hidden) void refresh(); });

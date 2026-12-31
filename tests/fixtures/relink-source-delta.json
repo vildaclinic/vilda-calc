@@ -1,0 +1,55 @@
+{
+  "vilda_sync_integration.js": {
+    "baseSHA256": "7e9866ad045407354c22b758cb719747b0ac455d87e07612d7b28d4ec1d6a210",
+    "integratedSHA256": "7baaa96f702aba3e372cfd0e04459d41b667991e562f5791362e88247d8cf097",
+    "changes": [
+      {
+        "offset": 38549,
+        "before": "    if (!status?.active || status.started || status.retirementPending || status.erased || status.relinkRequired) return;\n",
+        "after": "    if (status?.relinkRequired && !status.erased) n.VildaEpochSync?.noteRelink?.(state.vault);\n    if (!status?.active || status.started || status.retirementPending || status.erased || status.relinkRequired) return;\n"
+      }
+    ]
+  },
+  "inline_ustawienia_04.js": {
+    "baseSHA256": "ee410f21d2315b106e062ca99994d3c29660219dbae4e6228d28e5ede9959dc0",
+    "integratedSHA256": "3c6067be8832abf7490c687e1d867c02d5df3ac6b582804c51023bf97d6d88a9",
+    "changes": [
+      {
+        "offset": 81873,
+        "before": "  doc.addEventListener(\"vilda:sync-relink-required\", event => {\n",
+        "after": "  byId(\"syncEpochRelinkBtn\").addEventListener(\"click\", () => win.VildaEpochSync?.noteRelink?.(vault, true));\n  doc.addEventListener(\"vilda:sync-relink-required\", event => {\n"
+      },
+      {
+        "offset": 82147,
+        "before": "  win.addEventListener(\"pagehide\", reset);\n",
+        "after": "  // The link may come back in the main window or in another tab.\n  win.addEventListener(\"storage\", event => {\n    if (event.key === \"vilda-sync-v4-relink:\" + userId() && !busy && verification.hidden) void refresh();\n  });\n  win.addEventListener(\"pagehide\", reset);\n"
+      }
+    ]
+  },
+  "vilda_epoch_sync.js": {
+    "baseSHA256": "28d68542c063ddecef296006388fb6bc46e34c0faeb30d49a6780fb37dc48865",
+    "integratedSHA256": "6a00224e370a4dd303b70d57f72e7b3a5c5b2693898f8dfaec76111783343920",
+    "changes": [
+      {
+        "offset": 2792,
+        "before": "  let reader = null, announced = false, pendingNotice = null;\n",
+        "after": "  let reader = null, announced = false;\n  const pendingNotices = new Map();\n"
+      },
+      {
+        "offset": 4409,
+        "before": "    if (root.VildaOstrzezenieKodu) { root.VildaOstrzezenieKodu.stan(state); return; }\n    const loading = !!pendingNotice;\n    pendingNotice = state;\n",
+        "after": "    notify('stan',state);\n  }\n  // P-PONOWNE-POLACZENIE. This device lost its link: the main window offers a new one for the profile that is open.\n  function noteRelink(vault, open) {\n    try {\n      const userId = vault.getCurrentUser()?.userId, host = mainWindow(userId);\n      if (!userId || !root.document) return;\n      if (host !== root) { host.VildaEpochSync.noteRelink(host.VildaVault,open); return; }\n      notify('rozlaczenie',{userId,otworz:open === true || pendingNotices.get('rozlaczenie')?.otworz === true});\n    } catch { /* A notice must never stop work with the patient record. */ }\n  }\n  function notify(name, value) {\n    if (root.VildaOstrzezenieKodu) { root.VildaOstrzezenieKodu[name](value); return; }\n    const loading = pendingNotices.size > 0;\n    pendingNotices.set(name,value);\n"
+      },
+      {
+        "offset": 4642,
+        "before": "    script.src = 'vilda_ostrzezenie_kodu.js?v=1';\n    script.onload = () => { const last = pendingNotice; pendingNotice = null; root.VildaOstrzezenieKodu?.stan(last); };\n    script.onerror = () => { pendingNotice = null; script.remove(); }; // The next read tries again.\n",
+        "after": "    script.src = 'vilda_ostrzezenie_kodu.js?v=2';\n    script.onload = () => { const last = [...pendingNotices]; pendingNotices.clear(); for (const [key,item] of last) root.VildaOstrzezenieKodu?.[key](item); };\n    script.onerror = () => { pendingNotices.clear(); script.remove(); }; // The next read tries again.\n"
+      },
+      {
+        "offset": 32493,
+        "before": "    publicationAllowed,noteState,recoveryDevices,objectRecovery,reviewRecoveryDevice});\n",
+        "after": "    publicationAllowed,noteState,noteRelink,recoveryDevices,objectRecovery,reviewRecoveryDevice});\n"
+      }
+    ]
+  }
+}

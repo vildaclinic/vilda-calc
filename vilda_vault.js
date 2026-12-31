@@ -21064,15 +21064,20 @@ async function SyncEpochVerifyPassword(account,password) {
   finally { Zt(plain); }
   account.assertCurrent();
 }
-async function SyncEpochPrepare(password) {
+async function SyncEpochPrepare(password,resume) {
   const account=await SyncEpochAccount();
   if(account.ephemeral || lt!==gt) SyncEpochFail('SYNC_EPOCH_PERSISTENT_REQUIRED','Przygotuj przełączenie na własnym, trwale zapisanym urządzeniu.');
   await SyncEpochVerifyPassword(account,password);
+  if(resume) {
+    const {draft}=await v.VildaSyncEpoch.read(account); account.assertCurrent();
+    if(!draft?.started) SyncEpochFail('SYNC_EPOCH_SETTLED','Ta zmiana kodu nie czeka już na dokończenie.');
+    return {recoveryCode:draft.recoveryCode};
+  }
   const localStatus=await SyncEpochStatus(); account.assertCurrent();
   if(localStatus.relinkRequired) SyncEpochFail('SYNC_EPOCH_REPAIR_REQUIRED','Najpierw potwierdź bieżący dostęp do konta kodem odzyskiwania lub QR.');
   if(localStatus.retirementPending) SyncEpochFail('SYNC_EPOCH_PENDING','Najpierw dokończ przenoszenie danych dotychczasowej synchronizacji.');
   if(SyncEpochRequired() && !localStatus.active && !localStatus.pending && !localStatus.erased) SyncEpochFail('SYNC_EPOCH_REPAIR_REQUIRED','Użyj kodu odzyskiwania lub zatwierdzonego QR.');
-  if(localStatus.active && !localStatus.started) await SyncEpochContext(); account.assertCurrent();
+  if(localStatus.active && !localStatus.started) SyncEpochFullDevice(await SyncEpochContext()); account.assertCurrent();
   const draft=await v.VildaSyncEpoch.prepare(account); account.assertCurrent();
   if(!SyncEpochMarker()) SyncEpochMark(account.userId,false,'draft');
   return {recoveryCode:draft.recoveryCode};
@@ -21082,7 +21087,7 @@ async function SyncEpochStatus() {
   if(!marker) return {relinkRequired:!!b && SyncEpochRelinkTag(b,yt)==="legacy",deviceTag:"legacy",active:false,pending:false,started:false,retirementPending:false,erased:false};
   const account=await SyncEpochAccount(), state=await v.VildaSyncEpoch.read(account);
   const deviceTag=state.active?.deviceHash || "legacy";
-  return {relinkRequired:SyncEpochRelinkTag(account.userId,account.ephemeral)===deviceTag,deviceTag,erased:!!state.erased,active:!!state.active,pending:!!state.draft,started:!!state.draft?.started,retirementPending:!!state.active?.retirement};
+  return {relinkRequired:SyncEpochRelinkTag(account.userId,account.ephemeral)===deviceTag,deviceTag,erased:!!state.erased,active:!!state.active,pending:!!state.draft,started:!!state.draft?.started,retirementPending:!!state.active?.retirement,codeKnown:!!state.active?.recoveryHash,codeTag:state.active?.recoveryHash || null,startedCode:state.draft?.started ? state.draft.recoveryHash : null};
 }
 // Available solely on the authenticated draft or grant that owns the pending
 // V1 source. Ordinary V4 sessions never receive a V1 event intake method.
@@ -21101,7 +21106,7 @@ function SyncEpochSourceIntake(account,assertCurrent,allows) {
     return Bev_zastosuj(env,{slotId:source.slotId,epoch:0,eid:expected.eid},null,source);
   };
 }
-async function SyncEpochBegin(password,code) {
+async function SyncEpochBegin(password,code,keep) {
   const account=await SyncEpochAccount(), service=v.VildaSyncEpoch;
   await SyncEpochVerifyPassword(account,password);
   const before=await service.read(account); account.assertCurrent();
@@ -21110,7 +21115,7 @@ async function SyncEpochBegin(password,code) {
     SyncEpochFail('SYNC_EPOCH_REPAIR_REQUIRED','Najpierw potwierdź dostęp do konta kodem odzyskiwania lub QR.');
   if(!before.draft || before.draft.recoveryCode!==String(code).trim()) SyncEpochFail('SYNC_RECOVERY_CONFIRM','Wprowadź pełny kod odzyskiwania wygenerowany w tym kroku.');
   SyncEpochMark(account.userId,account.ephemeral,'required');
-  const state=await service.begin(account,code), draft=state.draft;
+  const state=await service.begin(account,code,keep), draft=state.draft;
   const raw=service.decodeKey(draft.epochKey), syncEncKey=await service.contentKey(raw);
   raw.fill(0); account.assertCurrent();
   const readSubmission=()=>service.submission(account,draft.operationId);
@@ -21120,11 +21125,12 @@ async function SyncEpochBegin(password,code) {
   return {...(source ? {applyLegacySourceEvent:source} : {}),slotId:draft.slotId,sourceSlotId:account.slotId,sourceRetired:!!draft.sourceRetired,previousEpoch:state.active?.epoch || 0,epoch:draft.epoch,
     previousDeviceCapability:state.active?.deviceCapability || null,deviceCapability:draft.deviceCapability,
     deviceHash:draft.deviceHash,recoveryHash:draft.recoveryHash,recoveryCapsule:draft.recoveryCapsule,creationSeed:draft.creationSeed,
-    operationId:draft.operationId,syncEncKey,assertCurrent:account.assertCurrent,readSubmission,
+    operationId:draft.operationId,keepRecoveryPasskeys:draft.keepRecoveryPasskeys===true,syncEncKey,assertCurrent:account.assertCurrent,readSubmission,
     stageSubmission:value=>service.submission(account,draft.operationId,value),
-    async retryRotation() {
+    // `unsent`: nothing has left this device, so there is nothing to ask the server about.
+    async retryRotation(unsent) {
       if(!state.active || state.active.epoch+1!==draft.epoch) SyncEpochFail('SYNC_EPOCH_CHANGED','Poprzednia epoka jest niedostępna.');
-      const current=await v.VildaEpochSync.readState(state.active.slotId,state.active.deviceCapability,account.assertCurrent);
+      const current=unsent ? state.active : await v.VildaEpochSync.readState(state.active.slotId,state.active.deviceCapability,account.assertCurrent);
       if(current.epoch!==state.active.epoch || current.slotId!==state.active.slotId) SyncEpochFail('SYNC_EPOCH_CHANGED','Stan synchronizacji uległ zmianie.');
       await service.retryRotation(account,draft); account.assertCurrent();
       SyncEpochMark(account.userId,account.ephemeral,'active:'+state.active.deviceHash);
@@ -21168,7 +21174,7 @@ async function SyncEpochContext(options) {
   const grantMarker=SyncEpochMarker();
   const assertCurrent=()=>{ account.assertCurrent(); if(SyncEpochMarker()!==grantMarker) SyncEpochFail('SYNC_EPOCH_CHANGED','Uprawnienia urządzenia zmieniły się w innej karcie.'); };
   const retirement=grant.retirement;
-  const source = retirement?.sourceSlotId===account.slotId && grant.slotId!==account.slotId && grant.epoch===1
+  const source = retirement?.sourceSlotId===account.slotId && grant.slotId!==account.slotId
     ? SyncEpochSourceIntake(account,assertCurrent,current=>!current.draft?.started && current.active?.slotId===grant.slotId &&
         current.active.epoch===grant.epoch && current.active.deviceHash===grant.deviceHash &&
         current.active.retirement?.sourceSlotId===account.slotId && current.active.retirement.sourceEtag===retirement.sourceEtag &&
@@ -21200,6 +21206,7 @@ async function SyncEpochContext(options) {
 async function SyncEpochSecrets() {
   const ctx=await SyncEpochContext();
   if(!ctx) return null;
+  SyncEpochFullDevice(ctx);
   const account=await SyncEpochAccount(), state=await v.VildaSyncEpoch.read(account);
   if(!state.active || state.active.epoch!==ctx.epoch || state.draft?.started) SyncEpochFail('SYNC_EPOCH_CHANGED','Uprawnienia urządzenia zmieniły się podczas operacji.');
   return {...ctx,epochKey:v.VildaSyncEpoch.decodeKey(state.active.epochKey)};
@@ -21240,6 +21247,10 @@ async function SyncEpochRefusal(response,numbered,assertCurrent) {
   if(code==='recovery_case_used') SyncEpochFail('SYNC_RECOVERY_CASE_USED','Ten numer otworzył już kartotekę na innym urządzeniu. Aby wejść na tym urządzeniu, wyślij nowe zgłoszenie.');
   if(numbered && code==='checkpoint_conflict') SyncEpochFail('SYNC_RECOVERY_DEVICE_REFUSED','Nie udało się dodać tego urządzenia. Spróbuj ponownie.');
 }
+// Checks a written copy on this device only: asking the server with the code would open a case and alarm the doctor.
+async function SyncEpochCheckCode(code) {
+  return v.VildaSyncEpoch.matchesRecovery(await SyncEpochAccount(),code);
+}
 // True only when the server says that the written code has to wait. Without an answer the ordinary screen stays.
 async function SyncEpochWaits() {
   try {
@@ -21255,6 +21266,36 @@ async function SyncEpochAsk(code,number) {
   const proof=number ? {'X-Recovery-Case':number,'X-Recovery-Device':await v.VildaSyncEpoch.digest(deviceCapability)} : {}; assertCurrent();
   try { await SyncEpochRequest(slotId,'recovery',capability,undefined,assertCurrent,proof); return null; }
   catch(error) { if(error.recoveryCase) return error.recoveryCase; throw error; }
+}
+// P-PONOWNE-POLACZENIE. A device that lost its link takes new rights into the profile that is open now: the same patients,
+// password and unsent changes. The other device confirms the QR code as usual; only the same account can be linked.
+async function QrContinuityRelink(token, encryptedPayload) {
+  QrContinuityRequire(T() && B && it, 'QR_IDENTITY_UNAVAILABLE', 'Odblokuj konto z pełną tożsamością synchronizacji.');
+  const assertCurrent = QrContinuityFence();
+  QrContinuityRequire(QrPairingLocal(token).relink === true, 'QR_MODE_CHANGED', 'Wygeneruj nowy kod QR na tym urządzeniu.');
+  let bundle;
+  try {
+    bundle = await QrContinuityDecrypt(token, encryptedPayload, !!yt); assertCurrent();
+    QrContinuityRequire(QrContinuitySame(bundle.dek, B) && QrContinuitySame(bundle.sis, it), 'QR_OTHER_ACCOUNT',
+      'Kod QR potwierdzono na innym koncie. Potwierdź go na urządzeniu z tą samą kartoteką.');
+    QrContinuityRequire(bundle.grant, 'QR_DEVICE_NOT_LINKED', 'Urządzenie, które potwierdziło kod QR, nie ma jeszcze nowej synchronizacji. Użyj tego, na którym zmieniono kod odzyskiwania.');
+    bundle.consumeConsent();
+    try { await SyncEpochInstall(bundle.grant, {dek:B, sis:it, userId:b, assertCurrent, ephemeral:!!yt}); }
+    catch (error) {
+      if (error?.code !== 'SYNC_EPOCH_ROLLBACK') throw error;
+      SyncEpochFail(error.code, 'Drugie urządzenie używa innej synchronizacji niż to. Zapisz tutaj kopię do pliku i połącz się z pomocą.');
+    }
+    return {userId:b};
+  } finally { QrContinuityWipe(bundle); }
+}
+async function QrRelinkNeeded() {
+  const status = await SyncEpochStatus();
+  QrContinuityRequire(status.relinkRequired && !status.erased, 'QR_NOT_NEEDED', 'To urządzenie nie wymaga ponownego połączenia.');
+}
+function SyncEpochFullDevice(ctx) {
+  if(ctx?.remoteState?.restrictedUntil!==undefined) SyncEpochFail('SYNC_DEVICE_RESTRICTED',ctx.remoteState.readOnly===true
+    ? 'To urządzenie tylko czyta kartotekę. Potwierdź je najpierw na innym swoim urządzeniu.'
+    : 'To urządzenie dodano samym kodem odzyskiwania. Pełne prawa dostanie '+new Date(ctx.remoteState.restrictedUntil).toLocaleString('pl-PL',{dateStyle:'long',timeStyle:'short'})+' albo od razu po potwierdzeniu na innym Twoim urządzeniu.');
 }
 async function SyncEpochRequest(slotId,path,capability,body,assertCurrent,proof) {
   const response=await dn('/v4/slots/'+slotId+'/'+path,{method:body===undefined?'GET':'POST',cache:'no-store',redirect:'error',credentials:'omit',headers:{'Content-Type':'application/json',Authorization:'Bearer '+capability,...proof},body:JSON.stringify(body)});
@@ -21478,9 +21519,11 @@ async function QrContinuityResponse(response) {
   return body;
 }
 async function QrContinuityInitiate(options) {
-  QrContinuityRequire(options === undefined || (options && typeof options.ephemeral === 'boolean'),
+  QrContinuityRequire(options === undefined || (options && (typeof options.ephemeral === 'boolean' || options.relink === true)),
     'QR_MODE_CHANGED', 'Wybierz sposób logowania i wygeneruj nowy kod QR.');
-  QrContinuityRequire(!T(), 'QR_VAULT_UNLOCKED', 'Wyloguj się przed zalogowaniem przez QR.');
+  const relink = options?.relink === true;
+  if (relink) await QrRelinkNeeded();
+  else QrContinuityRequire(!T(), 'QR_VAULT_UNLOCKED', 'Wyloguj się przed zalogowaniem przez QR.');
   if (!QrPairingListening && typeof v.addEventListener === 'function') {
     v.addEventListener('pagehide', QrPairingNewAttempt);
     QrPairingListening = true;
@@ -21504,10 +21547,10 @@ async function QrContinuityInitiate(options) {
   // Even when the view closed during POST the returned token can be retired.
   try { assertCurrent(); QrPairingTime(expiresAt); }
   catch (error) { QrPairingRevoke(token); throw error; }
-  const ephemeral=options?.ephemeral===true;
+  const ephemeral=relink ? !!yt : options?.ephemeral===true;
   const secret = codec.bytesToBase64url(v.crypto.getRandomValues(new Uint8Array(32)));
   const timer = v.setTimeout(() => QrPairingForget(token), expiresAt - Date.now());
-  QrPairingPending = { binding: { token, recipient, secret, expiresAt, ephemeral, purposeVersion:4 }, privateKey: pair.privateKey, assertCurrent, timer };
+  QrPairingPending = { binding: { token, recipient, secret, expiresAt, ephemeral, purposeVersion:4 }, privateKey: pair.privateKey, assertCurrent, timer, relink };
   const qrData = [(ephemeral ? 'vsc4e-qr:' : 'vsc4-qr:') + token, expiresAt, recipient, secret].join('.');
   return { qrData, transferToken: token, payloadVersion: 3, expiresIn: Math.ceil((expiresAt - Date.now()) / 1000) };
 }
@@ -24654,4 +24697,4 @@ moveVisitToTrash:(patientId,visitId,options)=>VisitTrashChange(patientId,visitId
 listTrashedVisits:VisitTrashList,
 isVisitIdInTrash:FirstVisitIdInTrash,
 restoreTrashedVisit:(patientId,visitId,options)=>VisitTrashChange(patientId,visitId,options,true),
-restoreSnapshotAsNew:ro,setSnapshotPinned:ao,pruneSnapshotsForPatient:wr,updateSnapshotPayload:$e,deleteSnapshot:Ar,moveSnapshotToTrash:Bkz_doKosza,listTrashedSnapshots:Bkz_lista,restoreTrashedSnapshot:Bkz_przywroc,updateMeasurementRow:so,deleteMeasurementRow:io,removePatient:_n,getCurrentUserStats:co,exportPatientEnvelope:ts,previewPatientEnvelope:es,importPatientFromEnvelope:ns,exportVaultBackup:rs,restoreVaultBackup:as,importLegacyJsonPatient:fs,looksLikeLegacyPayload:Wr,shortHashOfPatientId:cn,onPatientSaved:ys,onPatientDeleted:hs,onPatientDirectoryChanged:OnPatientDirectoryChanged,onPasskeyChanged:As,onCredentialChanged:Qe1,onPreferenceChanged:Os,listNotes:uo,getNote:lo,saveNote:po,removeNote:fo,onNoteChanged:gs,NOTE_CATEGORIES:kr,sanitizeNoteText:Z,CARE_TEMPLATE_BACKUP_MAX_BYTES:CareTplBackupMax,exportCarePlanTemplateLibrary:CareTplExport,importCarePlanTemplateLibrary:CareTplImport,getVaultBackupScope:CareTplBackupScope,getCarePlanTemplateCapability:CareTplCapability,listCarePlanTemplates:CareTplList,getCarePlanTemplate:CareTplGet,listCarePlanTemplateRevisions:CareTplRevisions,saveCarePlanTemplateRevision:function(t){return CareTplMutate('save',t)},setCarePlanTemplateArchived:function(t){return CareTplMutate('archive',t)},resolveCarePlanTemplateConflict:function(t){return CareTplMutate('resolve',t)},getCarePlanTemplateOperation:CareTplOperation,getCarePlanTemplateDraftFromPlan:CareTplDraftFromPlan,onCarePlanTemplateChanged:CareTplOnChanged,hasCareTemplateLibraryForCurrentUser:CareTplPresent,ensurePatientRecordHistory:async function(){await PatientRecordEnsureHistory();},captureSyncOperationSession:CareTplCaptureNetworkSession,createPatientClinicalCheckpoint:PatientCheckpointCreate,inspectPatientAuthority:PatientClinicalInspect,inspectPatientAuthorityRecovery:PatientClinicalInspectRecovery,selectPatientClinicalRoute:PatientClinicalSelect,assertSyncOperationSession:CareTplAssertNetworkSession,captureCareTemplateSession:CareTplCapture,assertCareTemplateSession:function(t){CareTplAssert(t);return true;},getCareTemplateSyncState:CareTplSyncState,bindCareTemplateEpoch:CareTplBind,prepareCareTemplatePending:CareTplPending,applyCareTemplateEvents:CareTplApply,ackCareTemplateEvents:CareTplAck,mutateCarePlan:CareMvpMutate,listCarePlans:CareMvpList,getCarePlan:CareMvpGet,getCarePlanView:CareMvpGetView,listCarePlanResultCandidates:CareMvpResultCandidates,getCarePlanResultCandidate:CareMvpResultCandidate,getCarePlanResultReference:CareMvpResultReference,getCarePlanStepOmissions:CareMvpStepOmissions,getCarePlanNoteEntries:CareMvpNoteEntries,getCarePlanWriteCapability:CareMvpWriteCapability,getCarePlanSyncReview:CareMvpReview,getCarePlanCalendarRelations:CareMvpCalendarRelations,getCarePlanCalendarRelation:CareMvpCalendarRelation,needsCarePlanSyncRepair:CareMvpNeedsSyncRepair,saveReminderOutcome:RemB22SaveOutcome,savePatientNote:ie,savePatientNoteOnce:VildaSavePatientNoteOnce,updateExistingPatientNote:VildaUpdateExistingPatientNote,getPatientNote:Fe,listPatientNotesForPatient:Fn,sanitizeClinicalDateISO:Ct,sanitizeMedication:At,sanitizeLabResult:kt,listMedicationNamesForCurrentUser:Io,listLabTestNamesForCurrentUser:Oo,listAllPatientNotes:ht,removePatientNote:$o,removeExistingPatientNote:VildaRemoveExistingPatientNote,onPatientNoteChanged:ms,PATIENT_NOTE_CATEGORIES:Nr,CLINICAL_NOTE_CATEGORIES:Er,completePatientNote:ko,uncompletePatientNote:No,noShowPatientNote:Eo,snoozePatientNote:To,listPatientNotesDueByDate:_o,listPatientNotesDueForPatient:RemDueForPatient,listPatientNotesInRange:Mo,listReminderHistory:RemA8History,savePatientList:on,listPatientLists:Rn,getPatientList:sn,deletePatientList:Lo,addPatientToList:Wo,removePatientFromList:Zo,evaluatePatientListRule:De,getPatientListMembers:Vo,previewPatientListRule:Yo,patientListRuleHasUnknownFields:Ro,listPatientListsForPatient:Ho,onPatientListChanged:Do,PATIENT_LIST_GH_PROGRAMS:Dr,PATIENT_LIST_OBESITY_DRUGS:Lr,listProcedureWaitlist:Xo,getWaitlistSchedules:Br,setWaitlistSchedule:Go,getWaitlistLists:xn,addWaitlistList:Jo,removeWaitlistList:Qo,completeWaitlistBooking:completeWaitlistBooking,searchPatientNotes:So,EXTERNAL_PATIENT_ID:jt,ACTIVITY_PATIENT_ID:se,listPatientNotesBySeries:bo,listPatientTimelineEvents:qo,_extractSnapshotMeasurements:Bn,listPatientLabSeries:Po,listPatientTreatmentPeriods:Ao,getNewestSnapshot:Bnw_najnowsza,listPatientNotesByCategory:Bnw_notatki,_extractMeasurementHistory:Bn,_generateObservations:Vr,ageMonthsFromForm:Bag,sanitizeDobISO:ut,normalizePatientName:Ne,calcAgeFromDOB:En,resolvePatientAge:Ba,formatDobForDisplay:Ka,parseDobFromDisplay:Va,startIdleTimer:ea,stopIdleTimer:Hn,resetIdleTimer:ks,setIdleConfigProvider:Na,refreshPersistedSession:Ta,onUnlock:Es,onLock:Ns,previewVaultBackupMerge:os,mergeVaultBackup:ss,exportSyncCode:SyncEpochExport,importSyncCode:SyncEpochImport,requestRecovery:SyncEpochAsk,recoveryWaits:SyncEpochWaits,recoveryCaseNumber:SyncEpochCaseNumber,prepareSyncEpoch:SyncEpochPrepare,beginSyncEpochTransition:SyncEpochBegin,confirmLegacySnapshot:SyncLegacyCheckpoint,getEpochSyncContext:SyncEpochContext,getSyncEpochStatus:SyncEpochStatus,markSyncRelinkRequired:SyncEpochMarkRelink,epochSyncRequired:SyncEpochRequired,requireSyncEpoch:SyncEpochRequire,getSyncMaterial:Hr,getEntitlementSlotId:entitlementSlotId,exportSyncPayload:is,mergeSyncPayload:Le,getSyncStaleness:Gm,buildNoteDelta:cs,buildTombstoneDelta:us,buildNoteTombstoneDelta:ls,buildLibraryNoteDelta:Qb0,buildLibraryNoteTombstoneDelta:Qb1,buildPatientDelta:ds,applyEncryptedDelta:ps,encryptPayloadForCurrentUser:V,decryptPayloadForCurrentUser:G,isPrfSupported:Ts,registerPasskey:_s,registerPasskeyForRoaming:Cs,enablePasskeyEpochRecovery,prepareEpochRecoveryRecipients,unlockWithPasskey:Fs,unlockWithPasskeyConditional:js,unlockWithPasskeyEphemeral:Rs,unlockWithPasskeyAndPersist:Ds,completeQRLoginEphemeral:QrContinuityCompleteEphemeral,listPasskeys:zs,removePasskey:xs,adoptSyncedPasskey:Ms,listAdoptablePasskeys:Us,qrConsentVersion:4,initiateQRLogin:QrContinuityInitiate,cancelQRLogin:QrPairingCancel,pollQRLoginStatus:QrContinuityPoll,completeQRLogin:QrContinuityComplete,approveQRLogin:QrContinuityApprove,setEphemeralMode:Pe,isEphemeralMode:ka,setStorageAdapter:te,getStorageMode:pn,setStorageMode:Js,getCurrentStorageMode:Qs,getCurrentStorageModeSync:Xs,isCloudOnlyMode:qs,isCloudOnlyAdapterActive:Pa,canWarmStartCloudOnly:Aa,isPersistentCloudCacheEnabled:Je,STORAGE_MODE_LOCAL:gt,STORAGE_MODE_CLOUD_ONLY:Se,_eventLog:Bev_EKSPORT};EncounterPublishVault($s);CalendarInstallNoteGuards($s);ProfileInstallPresentation($s);VisitDocumentInstall($s);TreatmentDocumentationInstall($s);DiagnosisMutationInstall($s);DocumentOutcomesInstall($s);EncounterInstallCare($s)})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:null, undefined, typeof window<"u"?window:undefined);
+restoreSnapshotAsNew:ro,setSnapshotPinned:ao,pruneSnapshotsForPatient:wr,updateSnapshotPayload:$e,deleteSnapshot:Ar,moveSnapshotToTrash:Bkz_doKosza,listTrashedSnapshots:Bkz_lista,restoreTrashedSnapshot:Bkz_przywroc,updateMeasurementRow:so,deleteMeasurementRow:io,removePatient:_n,getCurrentUserStats:co,exportPatientEnvelope:ts,previewPatientEnvelope:es,importPatientFromEnvelope:ns,exportVaultBackup:rs,restoreVaultBackup:as,importLegacyJsonPatient:fs,looksLikeLegacyPayload:Wr,shortHashOfPatientId:cn,onPatientSaved:ys,onPatientDeleted:hs,onPatientDirectoryChanged:OnPatientDirectoryChanged,onPasskeyChanged:As,onCredentialChanged:Qe1,onPreferenceChanged:Os,listNotes:uo,getNote:lo,saveNote:po,removeNote:fo,onNoteChanged:gs,NOTE_CATEGORIES:kr,sanitizeNoteText:Z,CARE_TEMPLATE_BACKUP_MAX_BYTES:CareTplBackupMax,exportCarePlanTemplateLibrary:CareTplExport,importCarePlanTemplateLibrary:CareTplImport,getVaultBackupScope:CareTplBackupScope,getCarePlanTemplateCapability:CareTplCapability,listCarePlanTemplates:CareTplList,getCarePlanTemplate:CareTplGet,listCarePlanTemplateRevisions:CareTplRevisions,saveCarePlanTemplateRevision:function(t){return CareTplMutate('save',t)},setCarePlanTemplateArchived:function(t){return CareTplMutate('archive',t)},resolveCarePlanTemplateConflict:function(t){return CareTplMutate('resolve',t)},getCarePlanTemplateOperation:CareTplOperation,getCarePlanTemplateDraftFromPlan:CareTplDraftFromPlan,onCarePlanTemplateChanged:CareTplOnChanged,hasCareTemplateLibraryForCurrentUser:CareTplPresent,ensurePatientRecordHistory:async function(){await PatientRecordEnsureHistory();},captureSyncOperationSession:CareTplCaptureNetworkSession,createPatientClinicalCheckpoint:PatientCheckpointCreate,inspectPatientAuthority:PatientClinicalInspect,inspectPatientAuthorityRecovery:PatientClinicalInspectRecovery,selectPatientClinicalRoute:PatientClinicalSelect,assertSyncOperationSession:CareTplAssertNetworkSession,captureCareTemplateSession:CareTplCapture,assertCareTemplateSession:function(t){CareTplAssert(t);return true;},getCareTemplateSyncState:CareTplSyncState,bindCareTemplateEpoch:CareTplBind,prepareCareTemplatePending:CareTplPending,applyCareTemplateEvents:CareTplApply,ackCareTemplateEvents:CareTplAck,mutateCarePlan:CareMvpMutate,listCarePlans:CareMvpList,getCarePlan:CareMvpGet,getCarePlanView:CareMvpGetView,listCarePlanResultCandidates:CareMvpResultCandidates,getCarePlanResultCandidate:CareMvpResultCandidate,getCarePlanResultReference:CareMvpResultReference,getCarePlanStepOmissions:CareMvpStepOmissions,getCarePlanNoteEntries:CareMvpNoteEntries,getCarePlanWriteCapability:CareMvpWriteCapability,getCarePlanSyncReview:CareMvpReview,getCarePlanCalendarRelations:CareMvpCalendarRelations,getCarePlanCalendarRelation:CareMvpCalendarRelation,needsCarePlanSyncRepair:CareMvpNeedsSyncRepair,saveReminderOutcome:RemB22SaveOutcome,savePatientNote:ie,savePatientNoteOnce:VildaSavePatientNoteOnce,updateExistingPatientNote:VildaUpdateExistingPatientNote,getPatientNote:Fe,listPatientNotesForPatient:Fn,sanitizeClinicalDateISO:Ct,sanitizeMedication:At,sanitizeLabResult:kt,listMedicationNamesForCurrentUser:Io,listLabTestNamesForCurrentUser:Oo,listAllPatientNotes:ht,removePatientNote:$o,removeExistingPatientNote:VildaRemoveExistingPatientNote,onPatientNoteChanged:ms,PATIENT_NOTE_CATEGORIES:Nr,CLINICAL_NOTE_CATEGORIES:Er,completePatientNote:ko,uncompletePatientNote:No,noShowPatientNote:Eo,snoozePatientNote:To,listPatientNotesDueByDate:_o,listPatientNotesDueForPatient:RemDueForPatient,listPatientNotesInRange:Mo,listReminderHistory:RemA8History,savePatientList:on,listPatientLists:Rn,getPatientList:sn,deletePatientList:Lo,addPatientToList:Wo,removePatientFromList:Zo,evaluatePatientListRule:De,getPatientListMembers:Vo,previewPatientListRule:Yo,patientListRuleHasUnknownFields:Ro,listPatientListsForPatient:Ho,onPatientListChanged:Do,PATIENT_LIST_GH_PROGRAMS:Dr,PATIENT_LIST_OBESITY_DRUGS:Lr,listProcedureWaitlist:Xo,getWaitlistSchedules:Br,setWaitlistSchedule:Go,getWaitlistLists:xn,addWaitlistList:Jo,removeWaitlistList:Qo,completeWaitlistBooking:completeWaitlistBooking,searchPatientNotes:So,EXTERNAL_PATIENT_ID:jt,ACTIVITY_PATIENT_ID:se,listPatientNotesBySeries:bo,listPatientTimelineEvents:qo,_extractSnapshotMeasurements:Bn,listPatientLabSeries:Po,listPatientTreatmentPeriods:Ao,getNewestSnapshot:Bnw_najnowsza,listPatientNotesByCategory:Bnw_notatki,_extractMeasurementHistory:Bn,_generateObservations:Vr,ageMonthsFromForm:Bag,sanitizeDobISO:ut,normalizePatientName:Ne,calcAgeFromDOB:En,resolvePatientAge:Ba,formatDobForDisplay:Ka,parseDobFromDisplay:Va,startIdleTimer:ea,stopIdleTimer:Hn,resetIdleTimer:ks,setIdleConfigProvider:Na,refreshPersistedSession:Ta,onUnlock:Es,onLock:Ns,previewVaultBackupMerge:os,mergeVaultBackup:ss,exportSyncCode:SyncEpochExport,importSyncCode:SyncEpochImport,requestRecovery:SyncEpochAsk,recoveryWaits:SyncEpochWaits,recoveryCaseNumber:SyncEpochCaseNumber,checkRecoveryCode:SyncEpochCheckCode,prepareSyncEpoch:SyncEpochPrepare,beginSyncEpochTransition:SyncEpochBegin,confirmLegacySnapshot:SyncLegacyCheckpoint,getEpochSyncContext:SyncEpochContext,getSyncEpochStatus:SyncEpochStatus,markSyncRelinkRequired:SyncEpochMarkRelink,epochSyncRequired:SyncEpochRequired,requireSyncEpoch:SyncEpochRequire,getSyncMaterial:Hr,getEntitlementSlotId:entitlementSlotId,exportSyncPayload:is,mergeSyncPayload:Le,getSyncStaleness:Gm,buildNoteDelta:cs,buildTombstoneDelta:us,buildNoteTombstoneDelta:ls,buildLibraryNoteDelta:Qb0,buildLibraryNoteTombstoneDelta:Qb1,buildPatientDelta:ds,applyEncryptedDelta:ps,encryptPayloadForCurrentUser:V,decryptPayloadForCurrentUser:G,isPrfSupported:Ts,registerPasskey:_s,registerPasskeyForRoaming:Cs,enablePasskeyEpochRecovery,prepareEpochRecoveryRecipients,unlockWithPasskey:Fs,unlockWithPasskeyConditional:js,unlockWithPasskeyEphemeral:Rs,unlockWithPasskeyAndPersist:Ds,completeQRLoginEphemeral:QrContinuityCompleteEphemeral,listPasskeys:zs,removePasskey:xs,adoptSyncedPasskey:Ms,listAdoptablePasskeys:Us,qrConsentVersion:4,initiateQRLogin:QrContinuityInitiate,cancelQRLogin:QrPairingCancel,pollQRLoginStatus:QrContinuityPoll,completeQRLogin:QrContinuityComplete,relinkQRLogin:QrContinuityRelink,approveQRLogin:QrContinuityApprove,setEphemeralMode:Pe,isEphemeralMode:ka,setStorageAdapter:te,getStorageMode:pn,setStorageMode:Js,getCurrentStorageMode:Qs,getCurrentStorageModeSync:Xs,isCloudOnlyMode:qs,isCloudOnlyAdapterActive:Pa,canWarmStartCloudOnly:Aa,isPersistentCloudCacheEnabled:Je,STORAGE_MODE_LOCAL:gt,STORAGE_MODE_CLOUD_ONLY:Se,_eventLog:Bev_EKSPORT};EncounterPublishVault($s);CalendarInstallNoteGuards($s);ProfileInstallPresentation($s);VisitDocumentInstall($s);TreatmentDocumentationInstall($s);DiagnosisMutationInstall($s);DocumentOutcomesInstall($s);EncounterInstallCare($s)})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:null, undefined, typeof window<"u"?window:undefined);

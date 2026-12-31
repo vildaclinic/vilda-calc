@@ -11,6 +11,12 @@ Zmienia tylko żądania `recovery` i `recover` oraz `importSyncCode`; dodaje `re
 Po zmianie fragmentu trzeba policzyć `integrated` i uruchomić `node tools/update-clinical-workspace-base.mjs --write`.
 Blok natywny bez zmian. Opis działania: `docs/ARCHITECTURE.md`. Testy: `tests/unit/oczekiwanie-kodu-vault-boundary.test.mjs`
 i `tests/e2e/odzyskiwanie-z-oczekiwaniem.spec.mjs`.
+Ta sama warstwa (P-OSTRZEZENIE-KODU) dodaje `SyncEpochFullDevice`: urządzenie z ograniczonymi prawami dostaje odmowę przed
+przygotowaniem nowego kodu i przed użyciem klucza epoki. W `vilda_auth_ui.js` hak `podlacz` przekazuje dodatkowo `znak: Wo`.
+Zmiany w `vilda_sync_integration.js`, `inline_ustawienia_04.js` i `vilda_epoch_sync.js` opisuje `tests/fixtures/recovery-notice-source-delta.json`
+(ostatni wpis w `tools/sync-import-source-delta.mjs`).
+
+Ta sama warstwa (P-PONOWNE-POLACZENIE) dodaje `QrContinuityRelink` i `QrRelinkNeeded`: nowe uprawnienia dla profilu, który jest otwarty.
 
 ## P-BISFO-DAWKA-ROCZNA i P-ZOLEDRONIAN-PIERWSZY-ROK w DocPro (30.12.2026)
 
@@ -7777,6 +7783,24 @@ Okno „Zmień lek” jest w całości w `vilda_cykle_leczenia.js`. `oknoZdarzen
   zdanie o porządkowaniu cyklu (`Ob_dzCykl`) i dwa zdania w regule list pacjentów.
 
 **Testy.** `tests/unit/otylosc-zmiana-leku.test.mjs` i jeden test w `tests/e2e/otylosc-zdarzenia-okna.spec.mjs`. **Granice** jak w PR 5c.
+
+## Unieważnienie, wspólny zapis zmian i zdanie przed Koszem (P-OTYLOSC-DO-KARTY, etap 6, PR 6a, 2026-12-31)
+
+Zakres i teksty: `docs/OTYLOSC_ETAP6_USTALENIA.md`; działanie i przypadki: `docs/clinical/ALGORITHMS.md`, „Unieważnienie i zmiana zapisanych wpisów”.
+Zmiana wprost w czytelnych źródłach; sejf, `vilda_auth_ui.js` i monitor DocPro bez zmian.
+
+- `vilda_cykle_leczenia.js`, przełącznik: `UNIEWAZNIANIE_W_KARCIE` (jedna linia, `false` do PR 6d). Wyłącza tylko zapis z Karty: `zdarzenie` zwraca
+  `uniewaznianie-wylaczone`, zanim cokolwiek przeczyta. Odczyt unieważnienia działa zawsze. Testy włączają go przez `dziennikZUniewaznianiem`
+  (`tests/support/przelacznik-listy-otylosci.mjs`), jak przełącznik listy;
+- `vilda_cykle_leczenia.js`, dziennik: pole `przyczyna` (`przyczynaZapisu`, `opisPrzyczyny`, `PRZYCZYNY`), `wpis.uniewaznienie`, `planUniewaznienia`, blokady w
+  `planPoprawki` i `planPrzywrocenia`. Kroki zmiany: `planZmian`, `sprawdzZmiany`, `skutekZmian`, `wplywNaPrzebieg`, `widzianeWersje`, `zmianaLeku`,
+  `zmianyNaLiscie`, `maWersje`, `wpisPunktu`; `czynnosciWizyty` i `poprawkaObowiazuje` dla Kosza. `planZdarzenia` i `sprawdzZdarzenie` z etapu 5 wołają je i zwracają to samo co dotąd;
+- `vilda_cykle_leczenia.js`, Karta: `zdarzenie(ctx, { kroki, pokazany, … })`; zapisane kroki rozpoznaje po numerze wersji, nie wpisu. „Usunięte wpisy”,
+  „Cofnij” i „Wybierz wersję” znają unieważnienie. „Zamknij” zamiast „Anuluj” także po niepewnym zapisie, a gdy zapisu nie było, „Zmiany nie zapisano.”;
+- `vilda_home_visit_history.js`: `wpisyDoKosza` zwraca `[{ entryId, typ, dateISO, zmiana }]` (dotąd gotowe opisy), a `confirmRemoval` składa z tego zdanie;
+- `vilda_home_gabinet.css`: żółte tło tego zdania; `vilda_patient_treatment_ui.js`: `sayListsAfterClick`.
+
+**Starsza wersja aplikacji** (wzorzec `tests/fixtures/otylosc-dziennik-przed-wizyta.js.txt`) czyta unieważniony wpis jako usunięty.
 
 ## Widok „Wpisy” leczenia otyłości (P-OTYLOSC-WPISY-WIDOK, etap 7, część pierwsza, 2026-12-29)
 

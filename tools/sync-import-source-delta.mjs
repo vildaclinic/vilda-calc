@@ -14,7 +14,7 @@ const revisions = ['sync-import-source-delta.json', 'card-import-source-delta.js
   'sync-newer-snapshot-source-delta.json', 'sync-disable-source-delta.json', 'pro-growth-crypto-source-delta.json', 'cloud-copy-source-delta.json', 'recovery-key-source-delta.json',
   'cloud-warning-header-source-delta.json',
   'qr-login-source-delta.json',
-  'session-publication-source-delta.json']
+  'session-publication-source-delta.json', 'recovery-notice-source-delta.json', 'relink-source-delta.json', 'code-change-source-delta.json']
   .map(name => JSON.parse(readFileSync(new URL('../tests/fixtures/' + name, import.meta.url), 'utf8')));
 
 function layersFor(file) {

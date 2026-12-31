@@ -142,3 +142,88 @@ describe('wiek', () => {
     }
   });
 });
+
+// Etap 6, PR 6a: to, z czego skorzystają okna poprawiania i usuwania (6b) oraz pasek porządkowania (6c).
+describe('zmiana zapisanych wpisów: plan, skutek i para (etap 6)', () => {
+  const V = WIZYTA.visitId, INNA = { ...WIZYTA, visitId: '22222222-2222-4222-8222-222222222222' };
+  let ms = Date.parse('2026-12-10T10:00:00Z');
+  /** Stan po planach wykonanych kolejno, każdy na dzienniku po poprzednim. */
+  function po(...kroki) {
+    let n = [];
+    for (const k of kroki) {
+      const p = k(D.zloz(n, LISTA), { wizyta: WIZYTA, teraz: new Date(ms += 60e3) });
+      expect(p.ok, JSON.stringify(p)).toBe(true);
+      n = [...n, ...notatki(p.wersje)];
+    }
+    return D.zloz(n, LISTA);
+  }
+  const zmien = (wizyta = WIZYTA) => (s, o) => D.planZdarzenia(s, PID, ZMIANA, { ...o, wizyta });
+  const id = (s, typ) => s.wpisy.filter((x) => (x.punkt || x.biezaca.dane).type === typ && (x.punkt || x.biezaca.dane).dateISO === '2026-12-10')[0].entryId;
+  const krok = (s, rodzaj, typ, nad) => ({ rodzaj, id: id(s, typ), ...nad });
+  const usunPare = (s, o) => D.planZmian(s, PID, [krok(s, 'usun', 'end'), krok(s, 'usun', 'start')], o);
+
+  it('para, której nie ma: dwa różne działania, ten sam wpis, inny dzień, rozdzielone daty, trzy kroki — bez planu', () => {
+    const s = po(zmien()), p = (...k) => D.planZmian(s, PID, k, { wizyta: WIZYTA }), Z = (r, nad) => krok(s, r, 'end', nad), W = (r, nad) => krok(s, r, 'start', nad);
+    const m1 = s.punkty[0].id;
+    for (const zly of [p(Z('usun'), W('popraw', { dane: dane('start', MOU) })), p(Z('usun'), Z('usun')), p({ rodzaj: 'popraw', id: m1, dane: dane('start') }, Z('popraw', { dane: dane('end') })),
+      p(Z('popraw', { dane: dane('end', { dateISO: '2026-12-11' }) }), W('popraw', { dane: dane('start', MOU) })), p(Z('usun'), W('usun'), Z('usun')), p(), p({ rodzaj: 'nieznany', id: m1 })]) {
+      expect(zly).toMatchObject({ ok: false, bledy: ['zla-kolejnosc'] });
+    }
+    expect(p({ rodzaj: 'usun', id: 'nie-ma' })).toMatchObject({ ok: false, bledy: ['brak-wpisu'], ktory: 0 });
+    expect(p(Z('usun', { widziane: ['stara-wersja'] }), W('usun'))).toMatchObject({ ok: false, bledy: ['wpis-zmieniony'], ktory: 0 });
+  });
+
+  it('`ktory` to numer kroku z okna, a nie miejsce w zapisie; każda wersja ma to samo oznaczenie wizyty', () => {
+    const s = po(zmien()), p = usunPare(s, { wizyta: { ...WIZYTA, pomiar: true }, teraz: new Date(ms) });
+    expect(p.kroki.map((k) => [k.ktory, k.rodzaj, k.entryId])).toEqual([[1, 'usun', id(s, 'start')], [0, 'usun', id(s, 'end')]]);
+    expect(p.kroki.map((k) => k.wersjaId)).toEqual(p.wersje.map((v) => v.id));
+    expect(p.wersje.map((v) => v.wizyta)).toEqual([WIZYTA, WIZYTA]);
+  });
+
+  it('zmianaLeku: żywa i usunięta para; nie: pojedynczy wpis, usunięcie z innej wizyty, unieważniony, inna wizyta drugiego wpisu', () => {
+    const s = po(zmien());
+    for (const typ of ['end', 'start']) for (const v of [V, INNA.visitId]) expect(D.zmianaLeku(s, id(s, typ), v)).toMatchObject({ zakonczenie: { entryId: id(s, 'end') }, wlaczenie: { entryId: id(s, 'start') }, usunieta: false });
+    expect(D.zmianaLeku(s, s.punkty[0].id, V)).toBeNull();
+    const u = po(zmien(), usunPare);
+    expect(D.zmianaLeku(u, id(u, 'start'), V)).toMatchObject({ zakonczenie: { entryId: id(u, 'end') }, usunieta: true });
+    expect(D.zmianaLeku(u, id(u, 'start'), INNA.visitId)).toBeNull();
+    const n = po(zmien(), (x, o) => D.planZmian(x, PID, [krok(x, 'uniewaznij', 'end', { przyczyna: { kod: 'omylkowy' } }), krok(x, 'uniewaznij', 'start', { przyczyna: { kod: 'omylkowy' } })], { ...o, wizyta: INNA }));
+    expect(D.zmianaLeku(n, id(n, 'end'), INNA.visitId)).toBeNull();
+    const rozne = po((x, o) => D.planZdarzenia(x, PID, [ZMIANA[0]], o), (x, o) => D.planZdarzenia(x, PID, [ZMIANA[1]], { ...o, wizyta: INNA }));
+    expect(D.zmianaLeku(rozne, id(rozne, 'end'), V)).toBeNull();
+  });
+
+  it('wplywNaPrzebieg: poprawka oceniana przed zmianą i po niej', () => {
+    const w = (nad) => D.wplywNaPrzebieg(stan, { rodzaj: 'popraw', id: 'm2', dane: { ...LISTA[1], ...nad } });
+    expect([w({ weight: 91 }), w({ type: 'end' }), w({ drug: '', substance: '' })]).toEqual([null, 'zakonczenie', 'zmiana-leku']);
+    // Inny zapis tego samego leku: przebieg ten sam, ale filtr „Lek” na liście pacjentów szuka po tekście.
+    const zKryteriami = {};
+    for (const plik of ['obesity_response_criteria.js', 'vilda_cykle_leczenia.js']) loadBrowserScript(plik, zKryteriami);
+    const K = zKryteriami.VildaDziennikOtylosci;
+    expect(['Wegovy', WEG.drug].map((drug) => K.wplywNaPrzebieg(K.zloz([], LISTA), { rodzaj: 'popraw', id: 'm2', dane: { ...LISTA[1], drug } }))).toEqual(['listy', null]);
+    expect(w(MOU), 'reguły odmawiają: liczy się stan przed zmianą').toBeNull();
+    const zakonczone = D.zloz([], [...LISTA, { ...LISTA[1], id: 'm3', type: 'end', dateISO: '2026-08-10' }]);
+    expect(D.wplywNaPrzebieg(zakonczone, { rodzaj: 'popraw', id: 'm2', dane: { ...LISTA[1], dateISO: '2026-09-10' } })).toBe('pierwszy-wpis');
+    expect(['usun', 'uniewaznij'].map((rodzaj) => [D.wplywNaPrzebieg(stan, { rodzaj, id: 'm1' }), D.wplywNaPrzebieg(stan, { rodzaj, id: 'm2' })])).toEqual([['wlaczenie', null], ['wlaczenie', null]]);
+  });
+
+  it('zmianyNaLiscie: właściwa wersja wpisu nie wystarcza, gdy lista podaje inny lek albo przebieg', () => {
+    const s = po(zmien()), krokW = { rodzaj: 'popraw', entryId: id(s, 'start'), wersjaId: D.wpisPoId(s, id(s, 'start')).biezaca.id };
+    const lista = s.punkty;
+    expect(D.zmianyNaLiscie(s, lista, lista, [krokW])).toBe(true);
+    const innyLek = lista.map((p) => ({ ...p, ...MOU }));
+    expect(D.zgodneListy(innyLek, lista)).toBe(false);
+    expect(D.zmianyNaLiscie(s, innyLek, lista, [krokW])).toBe(false);
+  });
+
+  it('skutek: liczenie dwa razy daje ten sam klucz, także po przeniesieniu dawnych punktów; zmienia go inny cykl i lista leków', () => {
+    const k = [{ rodzaj: 'usun', id: 'm1' }], klucz = (s, kroki = k) => D.skutekZmian(s, kroki).klucz;
+    expect(klucz(stan)).toBe(klucz(D.zloz([], LISTA)));
+    const przeniesione = po((s) => ({ ok: true, wersje: D.planMigracji(s, PID) }));
+    expect(klucz(przeniesione)).toBe(klucz(stan));
+    expect(klucz(D.zloz([], [...LISTA, { ...dane('continue'), id: 'm3' }]))).toBe(klucz(stan));
+    expect(klucz(D.zloz([], [...LISTA, { ...dane('end'), id: 'm3' }]))).not.toBe(klucz(stan));
+    const s = D.skutekZmian(stan, k);
+    expect([s.przed.length, s.po.map((p) => p.id), s.wyniki[0].ok]).toEqual([2, ['m2'], true]);
+  });
+});

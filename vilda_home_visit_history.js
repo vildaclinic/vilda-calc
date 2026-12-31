@@ -91,28 +91,67 @@
     cancel.focus({preventScroll: true});
     return view;
   }
-  // P-OTYLOSC-DO-KARTY, etap 4: wpisy leczenia otyłości dodane w tej wizycie, które zostaną po przeniesieniu jej do kosza
-  // („Kontynuacja z 24.11.2026”), od najstarszego. null — nie udało się tego sprawdzić, także gdy nieczytelna notatka dziennika jest z tej wizyty
-  // albo nie wiadomo, z której: po nieudanym odszyfrowaniu sejf oddaje ją bez treści i bez visitContext. Przeniesione dawne
-  // punkty (`otylm-…`) nie mają wizyty.
+  // Co ta wizyta zrobiła z wpisem i nadal obowiązuje: 'dodano' | 'poprawiono' | 'usunieto' | 'uniewazniono' | 'przywrocono'; null — nic,
+  // bo zmiana została cofnięta. `czynnosci` — z VildaDziennikOtylosci.czynnosciWizyty.
+  function zmianaZWizyty(wpis, czynnosci, visitId) {
+    const nowy = czynnosci.includes('zapis');
+    const usuwanie = czynnosci.filter(x => x === 'wycofanie' || x === 'uniewaznienie' || x === 'przywrocenie');
+    const ostatnia = usuwanie.at(-1), uniewazniony = !!wpis.uniewaznienie && czynnosci.includes('uniewaznienie');
+    // Usunięcie z tej wizyty obowiązuje, dopóki jest bieżącą wersją; unieważnienie także po późniejszym zwykłym usunięciu gdzie indziej.
+    const usunieta = uniewazniony || wpis.liscie.some(x => x.retracted && x.wizyta?.visitId === visitId);
+    const usuniecie = uniewazniony || ostatnia === 'uniewaznienie' ? 'uniewazniono' : 'usunieto';
+    if (wpis.stan === 'usuniety') return usunieta && !nowy ? usuniecie : null;
+    if (nowy) return 'dodano';
+    if (usunieta && wpis.stan === 'konflikt') return usuniecie; // jedna z dwóch wersji nadal jest usunięta
+    if (w.VildaDziennikOtylosci.poprawkaObowiazuje(wpis, visitId)) return 'poprawiono';
+    // Usunięcie i przywrócenie w tej samej wizycie niczego nie zmieniło.
+    return ostatnia === 'przywrocenie' && usuwanie[0] === 'przywrocenie' ? 'przywrocono' : null;
+  }
+  // P-OTYLOSC-DO-KARTY, etapy 4 i 6: zmiany leczenia otyłości z tej wizyty, które zostaną po przeniesieniu jej do kosza, od
+  // najstarszej daty: [{ entryId, typ, dateISO, zmiana }]. null — nie udało się tego sprawdzić, także gdy nieczytelna notatka dziennika
+  // jest z tej wizyty albo nie wiadomo, z której: po nieudanym odszyfrowaniu sejf oddaje ją bez treści i bez visitContext. Przeniesione
+  // dawne punkty (`otylm-…`) nie mają wizyty.
   async function wpisyDoKosza(patientId, visitId) {
     try {
       const D = w.VildaDziennikOtylosci;
       const notes = (await w.VildaVault.listPatientNotesForPatient(patientId)).filter(note => note?.patientId === patientId);
       const stan = D.zloz(notes, []);
       if (stan.nieczytelne.some(note => note.visitContext ? note.visitContext.visitId === visitId : !/^otylm-/.test(note.id))) return null;
-      return D.wpisyWizyty(stan, visitId).map(wpis => wpis.punkt).sort((a, b) => a.dateISO < b.dateISO ? -1 : a.dateISO > b.dateISO ? 1 : 0)
-        .map(punkt => D.TYPY[punkt.type] + ' z ' + D.dataPL(punkt.dateISO));
+      const wpisy = new Map(); // wpis i dołączona do niego powtórka to jedna pozycja
+      D.czynnosciWizyty(notes, visitId).forEach(x => {
+        const wpis = D.wpisPoId(stan, x.entryId);
+        if (wpis) wpisy.set(wpis, [...(wpisy.get(wpis) || []), ...x.czynnosci]);
+      });
+      const lista = [...wpisy].map(([wpis, czynnosci]) => {
+        const dane = wpis.punkt || wpis.biezaca.dane;
+        return { entryId: wpis.entryId, typ: dane.type, dateISO: dane.dateISO || '', zmiana: zmianaZWizyty(wpis, czynnosci, visitId) };
+      }).filter(x => x.zmiana);
+      const miejsce = x => stan.punkty.findIndex(punkt => punkt.id === D.wpisPoId(stan, x.entryId).punkt?.id);
+      return lista.map(x => [x, miejsce(x)]).sort(([a, i], [b, j]) => a.dateISO < b.dateISO ? -1 : a.dateISO > b.dateISO ? 1 :
+        i < 0 || j < 0 ? (b.typ === 'end') - (a.typ === 'end') : i - j).map(([x]) => x);
     } catch (_) { return null; }
   }
+  const DOPISKI = {poprawiono: ' (poprawione)', usunieto: ' (usunięte)', uniewazniono: ' (unieważnione)', przywrocono: ' (przywrócone)'};
+  const wyliczenie = (czesci, spojnik) => czesci.length < 2 ? czesci.join('') : czesci.slice(0, -1).join(', ') + spojnik + czesci.at(-1);
   function ostrzezenieOWpisach(wpisy) {
-    if (!wpisy) return 'Nie udało się sprawdzić, czy w tej wizycie dodano wpis leczenia otyłości. Jeśli tak, wpis zostanie i nadal będzie się liczył.';
-    // Włączenia i Zakończenia Karta nie usuwa sama: przy wpisie jest „Edytuj w DocPro →”.
-    const rada = wpisy.every(wpis => wpis.startsWith('Kontynuacja')) ? 'usuń go w tej wizycie' : 'popraw go albo usuń w sekcji „Leczenie otyłości”';
-    if (wpisy.length === 1) return 'W tej wizycie dodano wpis leczenia otyłości: ' + wpisy[0] +
-      '. Wpis zostanie i nadal będzie się liczył. Jeśli jest błędny, najpierw ' + rada + '.';
-    return 'W tej wizycie dodano wpisy leczenia otyłości: ' + wpisy.slice(0, -1).join(', ') + ' i ' + wpisy.at(-1) +
-      '. Wpisy zostaną i nadal będą się liczyły. Jeśli któryś jest błędny, najpierw ' + rada + '.';
+    if (!wpisy) return element('p', 'Nie udało się sprawdzić, czy w tej wizycie dodano wpis leczenia otyłości. Jeśli tak, wpis zostanie i nadal będzie się liczył.');
+    const D = w.VildaDziennikOtylosci, grupy = [];
+    wpisy.forEach(x => {
+      const nazwa = D.TYPY[x.typ], data = x.dateISO ? ' z ' + D.dataPL(x.dateISO) : ' bez daty', poprzednia = grupy.at(-1);
+      let dopisek = DOPISKI[x.zmiana] || '';
+      if (x.typ === 'continue') dopisek = dopisek.replace('e)', 'a)');
+      // Wspólna data tylko bez dopisków: „(poprawione)” ma stać przy swoim wpisie.
+      if (!dopisek && poprzednia?.data === data) poprzednia.nazwy.push(nazwa);
+      else grupy.push({ nazwy: [nazwa], data: dopisek ? null : data, reszta: data + dopisek });
+    });
+    const czesci = grupy.map(g => wyliczenie(g.nazwy, ' i ') + g.reszta);
+    const zyje = wpisy.filter(x => x.zmiana !== 'usunieto' && x.zmiana !== 'uniewazniono');
+    const rada = !zyje.length ? '' : wpisy.length > 1 ? ' Jeśli są błędne, najpierw je usuń albo popraw.' :
+      zyje[0].typ === 'continue' ? ' Jeśli jest błędna, najpierw ją usuń albo popraw.' : ' Jeśli jest błędne, najpierw je usuń albo popraw.';
+    const akapit = element('p', '', 'vht-leczenie');
+    akapit.appendChild(element('strong', 'Zmiany w leczeniu otyłości zostaną:'));
+    akapit.appendChild(element('span', ' ' + wyliczenie(czesci, grupy.some(g => g.nazwy.length > 1) ? ' oraz ' : ' i ') + '.' + rada));
+    return akapit;
   }
   // `wpisy` — wynik wpisyDoKosza; bez niego (albo gdy lista jest pusta) okno wygląda jak dotąd.
   function confirmRemoval(capture, isCurrent, opener, {wpisy = []} = {}) {
@@ -134,7 +173,7 @@
       if (w.VildaSaveStatusIndicator?.getCurrentDecision()?.state === 'dirty') {
         view.body.append(element('p', 'Niezapisane zmiany w tej wizycie zostaną odrzucone.'));
       }
-      if (!wpisy || wpisy.length) view.body.append(element('p', ostrzezenieOWpisach(wpisy)));
+      if (!wpisy || wpisy.length) view.body.append(ostrzezenieOWpisach(wpisy));
     });
   }
   function correctionCopies(row) {

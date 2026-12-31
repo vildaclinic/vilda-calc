@@ -23,6 +23,10 @@ async function SyncEpochRefusal(response,numbered,assertCurrent) {
   if(code==='recovery_case_used') SyncEpochFail('SYNC_RECOVERY_CASE_USED','Ten numer otworzył już kartotekę na innym urządzeniu. Aby wejść na tym urządzeniu, wyślij nowe zgłoszenie.');
   if(numbered && code==='checkpoint_conflict') SyncEpochFail('SYNC_RECOVERY_DEVICE_REFUSED','Nie udało się dodać tego urządzenia. Spróbuj ponownie.');
 }
+// Checks a written copy on this device only: asking the server with the code would open a case and alarm the doctor.
+async function SyncEpochCheckCode(code) {
+  return v.VildaSyncEpoch.matchesRecovery(await SyncEpochAccount(),code);
+}
 // True only when the server says that the written code has to wait. Without an answer the ordinary screen stays.
 async function SyncEpochWaits() {
   try {
@@ -38,4 +42,34 @@ async function SyncEpochAsk(code,number) {
   const proof=number ? {'X-Recovery-Case':number,'X-Recovery-Device':await v.VildaSyncEpoch.digest(deviceCapability)} : {}; assertCurrent();
   try { await SyncEpochRequest(slotId,'recovery',capability,undefined,assertCurrent,proof); return null; }
   catch(error) { if(error.recoveryCase) return error.recoveryCase; throw error; }
+}
+// P-PONOWNE-POLACZENIE. A device that lost its link takes new rights into the profile that is open now: the same patients,
+// password and unsent changes. The other device confirms the QR code as usual; only the same account can be linked.
+async function QrContinuityRelink(token, encryptedPayload) {
+  QrContinuityRequire(T() && B && it, 'QR_IDENTITY_UNAVAILABLE', 'Odblokuj konto z pełną tożsamością synchronizacji.');
+  const assertCurrent = QrContinuityFence();
+  QrContinuityRequire(QrPairingLocal(token).relink === true, 'QR_MODE_CHANGED', 'Wygeneruj nowy kod QR na tym urządzeniu.');
+  let bundle;
+  try {
+    bundle = await QrContinuityDecrypt(token, encryptedPayload, !!yt); assertCurrent();
+    QrContinuityRequire(QrContinuitySame(bundle.dek, B) && QrContinuitySame(bundle.sis, it), 'QR_OTHER_ACCOUNT',
+      'Kod QR potwierdzono na innym koncie. Potwierdź go na urządzeniu z tą samą kartoteką.');
+    QrContinuityRequire(bundle.grant, 'QR_DEVICE_NOT_LINKED', 'Urządzenie, które potwierdziło kod QR, nie ma jeszcze nowej synchronizacji. Użyj tego, na którym zmieniono kod odzyskiwania.');
+    bundle.consumeConsent();
+    try { await SyncEpochInstall(bundle.grant, {dek:B, sis:it, userId:b, assertCurrent, ephemeral:!!yt}); }
+    catch (error) {
+      if (error?.code !== 'SYNC_EPOCH_ROLLBACK') throw error;
+      SyncEpochFail(error.code, 'Drugie urządzenie używa innej synchronizacji niż to. Zapisz tutaj kopię do pliku i połącz się z pomocą.');
+    }
+    return {userId:b};
+  } finally { QrContinuityWipe(bundle); }
+}
+async function QrRelinkNeeded() {
+  const status = await SyncEpochStatus();
+  QrContinuityRequire(status.relinkRequired && !status.erased, 'QR_NOT_NEEDED', 'To urządzenie nie wymaga ponownego połączenia.');
+}
+function SyncEpochFullDevice(ctx) {
+  if(ctx?.remoteState?.restrictedUntil!==undefined) SyncEpochFail('SYNC_DEVICE_RESTRICTED',ctx.remoteState.readOnly===true
+    ? 'To urządzenie tylko czyta kartotekę. Potwierdź je najpierw na innym swoim urządzeniu.'
+    : 'To urządzenie dodano samym kodem odzyskiwania. Pełne prawa dostanie '+new Date(ctx.remoteState.restrictedUntil).toLocaleString('pl-PL',{dateStyle:'long',timeStyle:'short'})+' albo od razu po potwierdzeniu na innym Twoim urządzeniu.');
 }

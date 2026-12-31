@@ -9,10 +9,14 @@ const sha = value => createHash('sha256').update(value).digest('hex');
 function fictionalAuthority({ missing = false, wait = false } = {}) {
   let legacy, active, revoke = false, presented = null, holdState;
   const removed = new Set();
+  const transfers = new Map();
   const calls = [], heads = new Map(), blobs = new Map();
   // The written code waits, as in the worker's recovery_case.js: every request gets a number, one number admits one device,
   // an objection moves both dates once. `shift` moves the server's time forward.
-  const hour = 3_600_000, day = 24 * hour, cases = new Map(), waiting = { shift: 0, objectedAt: null, loseRecover: false, delayRecover: 0 };
+  const hour = 3_600_000, day = 24 * hour, cases = new Map(), waiting = { shift: 0, objectedAt: null, loseRecover: false, delayRecover: 0, codeChangeAt: null,
+    // P-ZMIANA-KODU: `refuseRotate` [status, code] refuses, `loseRotate` breaks the connection 'before' or 'after' the server takes the change;
+    // a promise there holds the answer first. `holdVersions` holds the list of older versions.
+    freeChangeAt: null, refuseRotate: null, loseRotate: null, archive: false, versions: [], rotated: [], holdVersions: null };
   function checkCase(headers, deviceHash) {
     const now = Date.now() + waiting.shift, given = headers['x-recovery-case'];
     const number = given || String(cases.size + 1).padStart(4, '0') + '-M2XD-9RTA-HC6P-W3EN-5VJB';
@@ -24,6 +28,25 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
     if (now >= expiresAt) return invalid;
     if (item.device) return item.device === deviceHash ? null : [409, { error: { code: 'recovery_case_used' } }];
     return now >= opensAt ? null : [425, { error: { code: 'recovery_waiting' }, case: { number, openedAt: item.openedAt, opensAt, expiresAt, objected, now } }];
+  }
+  // P-OSTRZEZENIE-KODU, as in the worker's recovery_device.js: a device added by the code alone waits 7 days for its full rights.
+  const added = new Map(), serverNow = () => Date.now() + waiting.shift;
+  function rights(hash) {
+    const item = added.get(hash);
+    if (!item) return null;
+    return { addedAt: item.at, fullAt: item.readOnly ? null : item.fullAt, restricted: item.readOnly || serverNow() < item.fullAt, readOnly: item.readOnly };
+  }
+  function requests() {
+    const opened = [...cases.values()].map(item => item.openedAt);
+    if (!opened.length) return null;
+    const usual = Math.min(...opened) + 72 * hour, stopped = waiting.objectedAt !== null && waiting.objectedAt < usual + 14 * day;
+    return { firstAt: Math.min(...opened), lastAt: Math.max(...opened), opensAt: stopped ? Math.max(usual, waiting.objectedAt + 14 * day) : usual };
+  }
+  function warning(hash) {
+    const own = rights(hash);
+    if (own?.restricted) return own.readOnly ? { restrictedUntil: null, readOnly: true } : { restrictedUntil: own.fullAt };
+    const devices = [...added.keys()].filter(x => rights(x).restricted).length;
+    return requests() || devices || waiting.objectedAt !== null ? { recoveryNotice: { requests: requests(), devices, objectedAt: waiting.objectedAt } } : {};
   }
   function store(head, data) {
     heads.set(head.sequence, head);
@@ -42,7 +65,21 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
         initialized: false, epoch: 0, headSeq: 0, floorSeq: 0, eventsStored: 0, bytesStored: 0,
         limits: { maxEventBytes: 1048576, maxBodyBytes: 1048576, maxBatchEvents: 200, maxPageEvents: 200, maxAccountBytes: 67108864, maxAccountEvents: 16384 } });
     }
-    if (url.pathname === '/v1/health') return json(200, { ok: true, v4RecoveryWait: wait ? 'enforce' : 'off' });
+    if (url.pathname === '/v1/health') return json(200, { ok: true, v4RecoveryWait: wait ? 'enforce' : 'off', v4Archive: waiting.archive ? 'on' : 'off' });
+    const transfer = /^\/v3\/transfer(?:\/([A-Za-z0-9_-]{43}))?$/.exec(url.pathname);
+    if (transfer) {
+      if (req.method() === 'POST') {
+        const transferToken = String.fromCharCode(65 + transfers.size).repeat(43), expiresAt = Date.now() + 120_000;
+        transfers.set(transferToken, { asked: req.postDataJSON(), expiresAt });
+        return json(201, { transferToken, expiresAt, payloadVersion: 3 });
+      }
+      const item = transfers.get(transfer[1]);
+      if (!item) return json(404, {});
+      if (req.method() === 'DELETE') { transfers.delete(transfer[1]); return json(200, { ok: true }); }
+      if (req.method() === 'PUT') { item.answer = req.postDataJSON(); return json(200, { ok: true, payloadVersion: 3 }); }
+      return json(200, item.answer ? { status: 'ready', payloadVersion: 3, expiresAt: item.expiresAt, encryptedPayload: item.answer, accountLabel: item.answer.accountLabel }
+        : { status: 'pending', ...item.asked, expiresAt: item.expiresAt });
+    }
     const parsed = /^\/v(1|4)\/slots\/([a-f0-9]{64})\/([\w-]+)$/.exec(url.pathname);
     if (!parsed) return json(404, {});
     const [, version, slotId, action] = parsed;
@@ -84,6 +121,7 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
       if (action === 'recover') {
         if (removed.has(deviceHash)) return json(409, { error: { code: 'checkpoint_conflict' } });
         active.devices.add(deviceHash);
+        if (wait && !added.has(deviceHash)) added.set(deviceHash, { at: serverNow(), fullAt: serverNow() + 7 * day, readOnly: waiting.objectedAt !== null });
         if (wait) cases.get(req.headers()['x-recovery-case']).device = deviceHash;
         if (waiting.delayRecover) await new Promise(done => { setTimeout(done, waiting.delayRecover); });
         if (waiting.loseRecover) { waiting.loseRecover = false; return route.abort(); }
@@ -94,26 +132,66 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
     if (action === 'state') {
       const current = presented || active.head;
       if (holdState) { const barrier = holdState; holdState = null; barrier.enter(); await barrier.wait; }
-      return json(200, { ...current, recoveryRecipients: [] });
+      return json(200, { ...current, recoveryRecipients: [], ...warning(sha(bearer)) });
     }
     if (action === 'blob') {
       if (digest !== active.head.digest || sequence !== active.head.sequence) return json(409, {});
       return route.fulfill({ status: 200, headers, contentType: 'application/octet-stream', body: blobs.get(digest) });
     }
+    if (rights(sha(bearer))?.restricted && (action !== 'commit' || rights(sha(bearer)).readOnly)) return json(423, { error: { code: 'recovery_device_restricted' } });
+    if (action === 'grant' && req.method() === 'POST') {
+      const { epoch, deviceHash } = req.postDataJSON();
+      if (epoch !== active.head.epoch) return json(409, {});
+      active.devices.add(deviceHash);
+      return json(200, active.head);
+    }
+    if (action === 'recovery-devices') {
+      return json(200, { devices: [...added.keys()].map(x => ({ deviceHash: x, ...rights(x) })), requests: requests(), objectedAt: waiting.objectedAt, freeChangeAt: waiting.freeChangeAt, codeChangeAt: waiting.codeChangeAt });
+    }
+    if (action === 'object-recovery' && req.method() === 'POST') {
+      waiting.objectedAt ??= serverNow();
+      for (const [hash, item] of added) if (rights(hash).restricted) item.readOnly = true;
+      return json(200, { ok: true, objectedAt: waiting.objectedAt });
+    }
+    if (action === 'review-recovery-device' && req.method() === 'POST') {
+      const { deviceHash, decision } = req.postDataJSON();
+      if (!added.has(deviceHash)) return json(409, {});
+      if (decision === 'confirm') Object.assign(added.get(deviceHash), { readOnly: false, fullAt: Math.min(added.get(deviceHash).fullAt, serverNow()) });
+      else { added.delete(deviceHash); active.devices.delete(deviceHash); removed.add(deviceHash); waiting.objectedAt ??= serverNow(); }
+      return json(200, { ok: true, objectedAt: waiting.objectedAt });
+    }
     if (action === 'commit') {
       if (!data || digest !== sha(data) || sequence !== active.head.sequence + 1 ||
         fields.get('previous') !== active.head.digest) return json(409, {});
-      active.head = store({ protocol: 4, slotId, epoch: 1, sequence, digest }, data);
+      active.head = store({ protocol: 4, slotId, epoch: active.head.epoch, sequence, digest }, data);
+      return json(200, active.head);
+    }
+    if (action === 'prepare-recovery') return json(200, active.head);
+    if (action === 'versions') await waiting.holdVersions;
+    if (action === 'versions') return waiting.archive ? json(200, { versions: waiting.versions }) : json(404, {});
+    if (action === 'rotate') {
+      if (waiting.loseRotate === 'before') { waiting.loseRotate = null; return route.abort(); }
+      if (waiting.refuseRotate) return json(waiting.refuseRotate[0], { error: { code: waiting.refuseRotate[1] } });
+      const epoch = Number(fields.get('epoch'));
+      if (!data || digest !== sha(data) || epoch !== active.head.epoch + 1 || sequence !== active.head.sequence + 1 || fields.get('previous') !== active.head.digest) return json(409, {});
+      if (waiting.archive) waiting.versions.unshift({ epoch: active.head.epoch, sequence: active.head.sequence, digest: active.head.digest, size: 1, replacedAt: serverNow(), until: serverNow() + 30 * day, kind: 'code' });
+      active.head = store({ protocol: 4, slotId, epoch, sequence, digest }, data);
+      Object.assign(active, { devices: new Set([fields.get('deviceHash')]), recoveryHash: req.headers()['x-recovery-hash'], recoveryCapsule: req.headers()['x-recovery-capsule'] });
+      waiting.rotated.push({ epoch, keep: fields.get('keepRecoveryPasskeys') === '1' });
+      waiting.objectedAt = null; cases.clear(); added.clear();
+      if (waiting.loseRotate) { const held = waiting.loseRotate; waiting.loseRotate = null; await held; return route.abort(); }
       return json(200, active.head);
     }
     return json(404, {});
   }
-  return { handle, calls, waiting, objectNow() { waiting.objectedAt = Date.now() + waiting.shift; },
+  return { handle, calls, waiting, addCase() { const number = String(cases.size + 1).padStart(4, '0') + '-M2XD-9RTA-HC6P-W3EN-5VJB'; cases.set(number, { openedAt: serverNow() }); return number; }, objectNow() { waiting.objectedAt = Date.now() + waiting.shift; },
     removeCaseDevice() {
       for (const item of cases.values()) if (item.device) { active.devices.delete(item.device); removed.add(item.device); delete item.device; }
       waiting.objectedAt ??= Date.now() + waiting.shift;
     },
     setLegacy(value) { legacy = value; }, current() { return active.head; }, deviceCount() { return active.devices.size; },
+    /** What a change of the code does to every other device. */
+    unlinkOthers(kept) { for (const hash of active.devices) if (hash !== kept) active.devices.delete(hash); },
     replay(sequence) { presented = heads.get(sequence); }, live() { presented = null; }, revoke() { revoke = true; },
     hold() {
       let enter, release;
