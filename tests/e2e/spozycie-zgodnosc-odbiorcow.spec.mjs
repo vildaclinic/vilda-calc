@@ -84,7 +84,7 @@ test('szczupłe dziecko: zmiana PAL planu od razu daje planowi powód ze spożyc
   Object.assign(record.user, { ageMonths: 3, dobISO: '2015-03-17' });
   record.advanced.data = null;
   const wiersz = (ageMonths, height, weight) => ({ ageMonths, ageYears: ageMonths / 12, height, weight });
-  record.intake = { pal: '1.4', history: [wiersz(121, 127.8, 28.7), wiersz(135, 135.6, 27)] };
+  record.intake = { pal: '1.4', history: [wiersz(121, 127.8, 26.9), wiersz(135, 135.6, 27)] };
   const { ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true }, { a: record, b: osoba([]) });
   await loadPatient(page, ids.a, 'restore', { clear: true });
   await wybierz(page, 'intakePal', '1.4');
@@ -98,20 +98,20 @@ test('szczupłe dziecko: zmiana PAL planu od razu daje planowi powód ze spożyc
     return [document.getElementById('intakePal').value, window.intakeEstimatedKcalPerDay, Math.round(energia.utrzymanieKcal)];
   }, pal);
   const naPoczatku = await planPoZmianie('1.4');
-  expect(naPoczatku.slice(0, 2)).toEqual(['1.4', 1456]);
-  expect(await planPoZmianie('2.0')).toEqual(['1.4', 1233, 1809]);
-  await expect.poll(() => wynik(page)).toContain('Szacowane spożycie (kcal/d): 1233');
+  expect(naPoczatku.slice(0, 2)).toEqual(['1.4', 1477]);
+  expect(await planPoZmianie('2.0')).toEqual(['1.4', 1256, 1809]);
+  await expect.poll(() => wynik(page)).toContain('Szacowane spożycie (kcal/d): 1256');
   await expect(page.locator('#intakeResults #an-risk-banner')).toContainText('zastosowano korektę zapotrzebowania (−15%)');
 
   await planPoZmianie('1.4');
   await page.evaluate(() => { const karta = document.getElementById('intakeCard'); if (karta.style.display !== 'none') document.getElementById('toggleIntakeCard').click(); });
   await expect(page.locator('#intakeCard')).toBeHidden();
-  expect(await planPoZmianie('2.0')).toEqual(['1.4', 1233, 1809]);
+  expect(await planPoZmianie('2.0')).toEqual(['1.4', 1256, 1809]);
 
   await page.waitForTimeout(1500);
   await page.reload();
   await readyForPatient(page, { pro: false });
   await expect(page.locator('#palFactor')).toHaveValue('2.0');
-  await expect.poll(kcal).toBe(1233);
+  await expect.poll(kcal).toBe(1256);
   expect(await page.evaluate(() => Math.round(window.buildDietEnergyRecommendationResult().dane.energia.utrzymanieKcal))).toBe(1809);
 });

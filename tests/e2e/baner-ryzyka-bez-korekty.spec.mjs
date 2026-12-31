@@ -12,6 +12,9 @@ for (const [opis, { sex, age, height, przed, teraz, korekta, utrzymanie, spadek,
   // P-RYZYKO-SZCZUPLE-DZIECKO: jedynym powodem jest łagodna niska masa, więc ostrzeżenie zostaje, a plan ma 1766 kcal/d (dotąd 1501).
   'M 10 l., 25,6 → 27 kg, szczupły': { sex: 'M', age: 10, height: 140, przed: 25.6, teraz: 27, korekta: false, utrzymanie: 1766,
     powod: /Łagodne niedożywienie: 75–84% median BMI/, planBezBanera: true },
+  // Ten sam układ, ale masa spadła o 0,5 kg: to nie jest nowy powód, a korekta zostaje.
+  'M 10 l., 27,5 → 27 kg, szczupły': { sex: 'M', age: 10, height: 140, przed: 27.5, teraz: 27, korekta: true, utrzymanie: 1501,
+    powod: /Łagodne niedożywienie: 75–84% median BMI\. TEE przed.*Obniżono, bo masa ciała jest mniejsza niż wcześniej/ },
 })) test(`${opis}: baner zgodny z planem`, async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })));
