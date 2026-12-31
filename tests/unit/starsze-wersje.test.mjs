@@ -485,19 +485,103 @@ describe('Starsza wersja kartoteki', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('cała karta: nowsze dane z wizyty, której starsza wersja nie zna', async () => {
+  it('cała karta: wizyta, której starsza wersja nie zna, nie nadaje karcie nazwiska', async () => {
     const { a } = await para();
     const { patientId: id } = await a.savePatient(formularz('Dawne', '2026-11-14', 19), { dedup: false });
     await chwila();
     const dawna = await kopia(a);
-    await a.savePatient(nowe(formularz('Dawne', '2026-12-14', 20)), { patientId: id, dedup: false }); await chwila();
+    await a.savePatient(formularz('Dawne', '2026-11-15', 19.5), { patientId: id, dedup: false }); await chwila();
     await usunWizyte(a, id, '2026-11-14');
+    await a.savePatient(nowe(formularz('Dawne', '2026-12-14', 60)), { patientId: id, dedup: false }); await chwila();
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 5000 });
     try {
       await usunWizyte(a, id, '2026-12-14');
+      expect(await osoba(a, id)).toEqual(['Dawne Testowy', 'M']);
       await a.removePatient(id); await chwila();
       expect(await a.restoreOlderVersion(dawna, { cards: [id] })).toMatchObject({ ...nic, cards: 1 });
+      expect(await osoba(a, id)).toEqual(['Dawne Testowy', 'M']);
+      expect((await dzien(a, id, '2026-11-14')).payload.user.lastName).toBe('Dawne');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each(['przycięta', 'wrzucona do Kosza'])('cała karta: jedna kopia wizyty %s nie oznacza, że wizyty nie było', async co => {
+    const { a } = await para();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    try {
+      const { patientId: id } = await a.savePatient(formularz('Dawne', '2026-11-14', 19), { dedup: false });
+      vi.setSystemTime(Date.now() + 3 * 864e5);
+      const kopiaWizyty = await a.savePatient(nowe(formularz('Dawne', '2026-12-14', 20)), { patientId: id, dedup: false });
+      const dawna = await kopia(a);
+      vi.setSystemTime(Date.now() + 5000);
+      await a.savePatient(nowe(formularz('Dawne', '2026-12-14', 21)), { patientId: id, dedup: false });
+      vi.setSystemTime(Date.now() + 3 * 864e5);
+      if (co === 'przycięta') await a.pruneSnapshotsForPatient(id); else await a.moveSnapshotToTrash(id, kopiaWizyty.snapshotId);
+      expect((await a.exportSyncPayload()).snapshotTombstones.map(x => x.snapshotId)).toContain(kopiaWizyty.snapshotId);
+      vi.setSystemTime(Date.now() + 5000);
       expect(await osoba(a, id)).toEqual(['Nowe Testowy', 'F']);
+      await a.removePatient(id); vi.setSystemTime(Date.now() + 5000);
+      expect(await a.restoreOlderVersion(dawna, { cards: [id] })).toMatchObject({ ...nic, cards: 1 });
+      expect(await osoba(a, id)).toEqual(['Nowe Testowy', 'F']);
+      expect((await dzien(a, id, '2026-12-14')).payload.user).toMatchObject({ lastName: 'Nowe', weight: 20 });
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('cała karta: wyrzucony pojedynczy zapis wizyty nie nadaje karcie swojego nazwiska', async () => {
+    const { a } = await para();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    const dalej = () => vi.setSystemTime(Date.now() + 5000);
+    try {
+      const { patientId: id } = await a.savePatient(formularz('Dawne', '2026-12-14', 20), { dedup: false }); dalej();
+      const drugi = await a.savePatient(formularz('Dawne', '2026-12-14', 21), { patientId: id, dedup: false }); dalej();
+      const dawna = await kopia(a);
+      await zmienDane(a, id, '2026-12-14'); dalej();
+      expect(await osoba(a, id)).toEqual(['Nowe Testowy', 'F']);
+      await a.moveSnapshotToTrash(id, drugi.snapshotId); dalej();
+      expect(await osoba(a, id)).toEqual(['Dawne Testowy', 'M']);
+      await a.removePatient(id); dalej();
+      expect(await a.restoreOlderVersion(dawna, { cards: [id] })).toMatchObject({ ...nic, cards: 1 });
+      expect(await osoba(a, id)).toEqual(['Dawne Testowy', 'M']);
+      expect((await dzien(a, id, '2026-12-14')).payload.user).toMatchObject({ lastName: 'Dawne', weight: 21 });
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each([true, false])('przywrócona karta nie cofa nowszej gwiazdki z drugiego urządzenia (przypięta: %s)', async pin => {
+    const { a, b } = await para();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    const dalej = () => vi.setSystemTime(Date.now() + 5000);
+    try {
+      const id = await karta(a, 'Dawne'); dalej(); await wymien(a, b);
+      const gwiazdka = async v => !!(await dzien(v, id, '2026-12-14')).payload._pinned;
+      if (!pin) { await b.setSnapshotPinned(id, (await dzien(b, id, '2026-12-14')).snapshotId, true); dalej(); await wymien(a, b); }
+      const dawna = await kopia(a);
+      expect(await gwiazdka(a)).toBe(!pin); dalej();
+      await b.setSnapshotPinned(id, (await dzien(b, id, '2026-12-14')).snapshotId, pin); dalej(); await wymien(a, b); dalej();
+      await a.removePatient(id); dalej();
+      expect(await a.restoreOlderVersion(dawna, { cards: [id] })).toMatchObject({ ...nic, cards: 1 });
+      expect(await gwiazdka(a)).toBe(!pin); dalej();
+      await wymien(a, b);
+      expect([await gwiazdka(a), await gwiazdka(b)]).toEqual([pin, pin]);
+      // Gwiazdka zmieniona po przywróceniu działa jak zwykle.
+      dalej(); await a.setSnapshotPinned(id, (await dzien(a, id, '2026-12-14')).snapshotId, !pin); dalej();
+      await wymien(a, b);
+      expect([await gwiazdka(a), await gwiazdka(b)]).toEqual([!pin, !pin]);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('przywrócona wizyta nie znika z kartą usuniętą wcześniej na drugim urządzeniu', async () => {
+    const { a, b } = await para();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    try {
+      const id = await karta(a, 'Dawne'), dawna = await kopia(a);
+      vi.setSystemTime(Date.now() + 5000);
+      await usunWizyte(a, id, '2026-12-14'); await wymien(a, b);
+      vi.setSystemTime(Date.now() + 33 * 864e5); await wymien(a, b);
+      await b.removePatient(id);
+      vi.setSystemTime(Date.now() + 3 * 3600e3);
+      const { visits } = await a.compareOlderVersion(dawna);
+      expect(await a.restoreOlderVersion(dawna, { visits })).toMatchObject({ ...nic, visits: 1 });
+      await wymien(a, b);
+      for (const v of [a, b]) expect((await wizyty(v, id)).map(x => x[0]).sort()).toEqual(['2026-11-14', '2026-12-14']);
     } finally { vi.useRealTimers(); }
   });
 

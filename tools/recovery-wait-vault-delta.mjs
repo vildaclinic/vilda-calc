@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // P-ODZYSKIWANIE-Z-OCZEKIWANIEM. The outermost public vault layer, applied after the growth recovery layer: signing in with
 // the written V4 code understands the server's waiting time and case number. Reviewed in the readable fragment.
 const base = '7f6819623b69b07c019ae551f122fccefbbdbe155143bfd4d71e00985aa4563e';
-const integrated = '4e0f144c4df5b38793ec56850d4a74d55a2289092d763ef16c88e5bf1ce46c19';
+const integrated = 'b1a882616522cd04c48fedcaa528530a29b634b2d70c89e1b8812e29f63d3905';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./recovery-wait-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'function SyncEpochCase(';
@@ -59,11 +59,24 @@ const edits = [
   // `resume`: finishing an interrupted change must never make another code, even when that change has just been settled.
   ['async function SyncEpochPrepare(password) {', 'async function SyncEpochPrepare(password,resume) {'],
   ["  const localStatus=await SyncEpochStatus(); account.assertCurrent();\n", "  if(resume) {\n    const {draft}=await v.VildaSyncEpoch.read(account); account.assertCurrent();\n    if(!draft?.started) SyncEpochFail('SYNC_EPOCH_SETTLED','Ta zmiana kodu nie czeka już na dokończenie.');\n    return {recoveryCode:draft.recoveryCode};\n  }\n  const localStatus=await SyncEpochStatus(); account.assertCurrent();\n"],
+  // P-STARSZE-WERSJE: a version written again without any change of its content or pin keeps the times of both.
+  ["function Bgw_stan(rek, tresc) {\n",
+    "// P-STARSZE-WERSJE: a returned version is newer than an earlier deletion (`u`, the time of the record), while its content and pin keep\n// their own times. Null for every other version. Joining it with another copy must not lose that time.\nfunction Bgw_powrot(rek, tresc) {\n  const u = tresc && tresc._pinnedState && tresc._pinnedState.u;\n  return typeof u === 'string' && u && u === Bkz_zmiana(rek) ? u : null;\n}\nfunction Bgw_zPowrotem(tresc, zmiana, u) {\n  if (!u || u <= (zmiana || '')) return zmiana;\n  tresc._pinnedState = Object.assign({}, tresc._pinnedState, { u: u });\n  return u;\n}\nfunction Bgw_stan(rek, tresc) {\n"],
+  ["  if (r.pin !== pin) return { cz: zm ? u : c, pin: pin, at: u || null };\n",
+    "  if (r.pin !== pin) return { cz: zm ? u : c, pin: pin, at: u || null };\n  if (!zm && Bgw_powrot(rek, t)) return { cz: c, pin: pin, at: r.at };\n"],
+  ["    rev: Bgw_revMax(pk, lokalna, rp) + 1,\n    updatedAtISO: Bkz_pozniejsza(cz, rej.at),\n",
+    "    rev: Bgw_revMax(pk, lokalna, rp) + 1,\n    updatedAtISO: Bgw_zPowrotem(nowa, Bkz_pozniejsza(cz, rej.at), Bgw_powrot(lokalna, t)),\n"],
+  ["  const tresc = Bgw_ustaw(tr > 0 ? S.payload : tg, st.cz, { pin: rej.pin, at: rej.at }, true);\n",
+    "  const tresc = Bgw_ustaw(tr > 0 ? S.payload : tg, st.cz, { pin: rej.pin, at: rej.at }, true);\n  const zmiana = Bgw_zPowrotem(tresc, Bkz_pozniejsza(st.cz, rej.at), Bkz_pozniejsza(Bgw_powrot(S, S.payload), Bgw_powrot(g, tg)));\n"],
+  ["      rev: Math.max(mt(S), mt(g)) + 1, updatedAtISO: Bkz_pozniejsza(st.cz, rej.at), payloadCipher:",
+    "      rev: Math.max(mt(S), mt(g)) + 1, updatedAtISO: zmiana, payloadCipher:"],
+  ["  const rekord = {patientId, snapshotId, savedAtISO:source.savedAtISO || local.savedAtISO,\n    updatedAtISO:Bkz_pozniejsza(main.atISO, pin.at),",
+    "  const back = Bkz_pozniejsza(Bgw_powrot(incoming, remote), Bgw_powrot(local, plain));\n  if (back) tresc = {...tresc};\n  const rekord = {patientId, snapshotId, savedAtISO:source.savedAtISO || local.savedAtISO,\n    updatedAtISO:Bgw_zPowrotem(tresc, Bkz_pozniejsza(main.atISO, pin.at), back),"],
   // P-STARSZE-WERSJE: chosen data of an older version go through the import of a card, with its owners, trash and one transaction.
   ['async function preparePatientFileImport(payload, id, header, headerCipher, review, options, session, state) {', 'async function preparePatientFileImport(payload, id, header, headerCipher, review, options, session, state, older) {'],
   ["  checkMergedPatientImport(liveHistory,localNotes,", "  if(older && older.basis!==await OlderVersionBasis(adapter,account,id)) throw PatientImportChanged(); check();\n  const replaced=older ? await OlderVersionReplace(older.changes,liveHistory,id,check) : [];\n  for(const {before,after} of replaced)rows.push({store:'snapshots',key:after.snapshotId,before,after});\n  // The limits guard against a foreign file. These data come from this very account.\n  if(!older)checkMergedPatientImport(liveHistory,localNotes,"],
   ['const newest=await Bng_zPliku(liveHistory,additions,incoming,', '// Only notes come back: the card keeps its header. The technical row of a card without visits may be older.\n  const newest=older && patient && !additions.length && !replaced.length ? patient.headerCipher : await Bng_zPliku(liveHistory,[...additions,...replaced.map(row=>row.after)],incoming,'],
-  ["  const saved=patient && additions.reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||'');", "  const saved=patient && [...additions,...replaced.map(row=>({savedAtISO:row.after.updatedAtISO}))].reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||'');"],
+  ["  const saved=patient && additions.reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||'');", "  const saved=patient && [...additions.map(row=>older?{savedAtISO:row.updatedAtISO||row.savedAtISO}:row),...replaced.map(row=>({savedAtISO:row.after.updatedAtISO}))].reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||'');"],
   // The clock of the device that deleted the data may run ahead. What comes back must still be later than that deletion.
   ["  const record={patientId:id,headerCipher:newest,", "  const cardTombs=await adapter.listTombstonesForUser(account); check();\n  const cardTomb=cardTombs.find(row=>row.patientId===id);\n  const record={patientId:id,headerCipher:newest,"],
   ['lastSavedAtISO:saved||reviewedAt,snapshotCount:total};', 'lastSavedAtISO:saved||(older?Bpp_chwilaZmiany(reviewedAt,cardTomb?.deletedAtISO):reviewedAt),snapshotCount:total};'],
