@@ -83,16 +83,14 @@ test('zgłoszenie: pasek, „To ja”, następne zgłoszenie, zatrzymanie i prze
   await expect(okno(page)).toHaveCount(0);
   await expect(pasek(page)).toContainText('Zgłoszenie jest zatrzymane do');
 
-  // Kolejna zmiana kodu jest jeszcze zamknięta: termin przy pasku, bez przechodzenia do Ustawień.
+  // Kolejna zmiana kodu jest jeszcze zamknięta: osobny ekran z terminem.
   authority.waiting.codeChangeAt = Date.now() + 5 * DOBA;
   await pasek(page).getByRole('button', { name: 'Zmień kod' }).click();
-  await expect(pasek(page)).toContainText('Kod można zmienić ponownie od');
+  await expect(okno(page).locator('.vilda-auth-title')).toContainText('Kod zmienisz od');
+  await guzik(page, 'Rozumiem').click();
   authority.waiting.codeChangeAt = null;
   await pasek(page).getByRole('button', { name: 'Zmień kod' }).click();
-  await page.waitForURL(/ustawienia\.html/);
-  await expect(page.locator('#syncEpochSettings')).toHaveAttribute('open', '');
-  await expect(page.locator('#syncEpochPassword')).toBeFocused();
-  expect(await page.evaluate(() => sessionStorage.getItem('vilda-zmiana-kodu-v1'))).toBe(null);
+  await tytul(page, 'Zmień kod odzyskiwania');
 });
 
 test('blokada konta usuwa pasek i ekran', async ({ page, context }) => {
@@ -191,7 +189,7 @@ test('urządzenie, które dostało pełne prawa bez potwierdzenia, jest na liśc
   });
 });
 
-test('w aplikacji z panelami „Zmień kod” pokazuje pole hasła', async ({ page, context }) => {
+test('w aplikacji z panelami „Zmień kod” otwiera ekran zmiany', async ({ page, context }) => {
   const { authority } = await lekarz(page, context);
   authority.addCase();
   authority.objectNow();
@@ -199,8 +197,5 @@ test('w aplikacji z panelami „Zmień kod” pokazuje pole hasła', async ({ pa
   await page.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked?.() && window.VildaSync);
   await odczytaj(page);
   await pasek(page).getByRole('button', { name: 'Zmień kod' }).click();
-  const haslo = page.frameLocator('iframe[src*="ustawienia"]').locator('#syncEpochPassword');
-  await expect(haslo).toBeFocused({ timeout: 20_000 });
-  await page.waitForTimeout(1500);
-  await expect(haslo).toBeInViewport();
+  await tytul(page, 'Zmień kod odzyskiwania');
 });

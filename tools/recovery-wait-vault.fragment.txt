@@ -23,6 +23,10 @@ async function SyncEpochRefusal(response,numbered,assertCurrent) {
   if(code==='recovery_case_used') SyncEpochFail('SYNC_RECOVERY_CASE_USED','Ten numer otworzył już kartotekę na innym urządzeniu. Aby wejść na tym urządzeniu, wyślij nowe zgłoszenie.');
   if(numbered && code==='checkpoint_conflict') SyncEpochFail('SYNC_RECOVERY_DEVICE_REFUSED','Nie udało się dodać tego urządzenia. Spróbuj ponownie.');
 }
+// Checks a written copy on this device only: asking the server with the code would open a case and alarm the doctor.
+async function SyncEpochCheckCode(code) {
+  return v.VildaSyncEpoch.matchesRecovery(await SyncEpochAccount(),code);
+}
 // True only when the server says that the written code has to wait. Without an answer the ordinary screen stays.
 async function SyncEpochWaits() {
   try {

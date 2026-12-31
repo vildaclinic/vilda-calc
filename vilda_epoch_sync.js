@@ -95,13 +95,23 @@
       notify('rozlaczenie',{userId,otworz:open === true || pendingNotices.get('rozlaczenie')?.otworz === true});
     } catch { /* A notice must never stop work with the patient record. */ }
   }
+  // P-ZMIANA-KODU. The change runs in the main window, also when Settings are open in a pane. Without `step` it only reports
+  // that a change started earlier has not been finished: until then this account neither sends nor receives.
+  function noteCodeChange(vault, step) {
+    try {
+      const userId = vault.getCurrentUser()?.userId, host = mainWindow(userId);
+      if (!userId || !root.document) return;
+      if (host !== root) { host.VildaEpochSync.noteCodeChange(host.VildaVault,step); return; }
+      notify('zmiana',{userId,krok:step || pendingNotices.get('zmiana')?.krok || ''});
+    } catch { /* A notice must never stop work with the patient record. */ }
+  }
   function notify(name, value) {
     if (root.VildaOstrzezenieKodu) { root.VildaOstrzezenieKodu[name](value); return; }
     const loading = pendingNotices.size > 0;
     pendingNotices.set(name,value);
     if (loading) return;
     const script = root.document.createElement('script');
-    script.src = 'vilda_ostrzezenie_kodu.js?v=2';
+    script.src = 'vilda_ostrzezenie_kodu.js?v=3';
     script.onload = () => { const last = [...pendingNotices]; pendingNotices.clear(); for (const [key,item] of last) root.VildaOstrzezenieKodu?.[key](item); };
     script.onerror = () => { pendingNotices.clear(); script.remove(); }; // The next read tries again.
     root.document.head.append(script);
@@ -115,6 +125,7 @@
     return {...answer,ownDevice:ctx.deviceId};
   }
   const recoveryDevices = vault => deviceRequest(vault,'recovery-devices');
+  const olderVersions = vault => deviceRequest(vault,'versions');
   const objectRecovery = vault => deviceRequest(vault,'object-recovery',{});
   const reviewRecoveryDevice = (vault,deviceHash,decision) => deviceRequest(vault,'review-recovery-device',{deviceHash,decision});
   function hex(bytes) { return Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join(''); }
@@ -183,8 +194,13 @@
         if (response.status === 401 || response.status === 403 || response.status === 426) throw repair();
         if (response.status === 409 || response.status === 412) throw conflict();
         if (response.status === 423) throw restricted(false);
-        throw error(response.status === 429 ? 'RATE_LIMITED' : 'SYNC_EPOCH_HTTP',
-          'Nie udało się uzyskać potwierdzenia synchronizacji (' + response.status + ').', response.status);
+        let remoteCode;
+        if ([429,503,507].includes(response.status)) {
+          try { remoteCode = (await network.json(response,network.limits.control))?.error?.code; } catch { /* The status is enough. */ }
+          check();
+        }
+        throw Object.assign(error(response.status === 429 ? 'RATE_LIMITED' : 'SYNC_EPOCH_HTTP',
+          'Nie udało się uzyskać potwierdzenia synchronizacji (' + response.status + ').', response.status),{remoteCode});
       }
       const result = binary ? await network.bytes(response,network.limits.blob) :
         await network.json(response, options.limit || network.limits.control);
@@ -475,6 +491,11 @@
       await ctx.markErased(); hydrated.delete(vault); session(); return {action:'deleted'};
     });
   }
+  // Answers after which the server surely keeps the old code. 503 without its reason is not one of them.
+  function refusedChange(failure) {
+    return ['SYNC_EPOCH_CONFLICT','PRO_REQUIRED','SYNC_BILLING_IDENTITY_REQUIRED','SYNC_DEVICE_RESTRICTED','RATE_LIMITED'].includes(failure?.code)
+      || [400,413,507].includes(failure?.httpStatus) || failure?.remoteCode === 'archive_unavailable';
+  }
   async function activate(vault,password,code,session,options = {}) {
     const legacy = await vault.getSyncMaterial(); session();
     const status = await vault.getSyncEpochStatus(); session();
@@ -498,32 +519,34 @@
         if (observed.requiresReview && !matchingSource(options.reviewedSource,observed)) throw reviewNeeded(observed);
       }
     }
-    const draft = await vault.beginSyncEpochTransition(password,code); session();
+    const draft = await vault.beginSyncEpochTransition(password,code,options.keepRecoveryPasskeys); session();
     const check = () => { session(); draft.assertCurrent(); };
     return exclusive(draft.slotId,check,async () => {
       const rotate = draft.previousEpoch > 0;
       let staged = await draft.readSubmission(); check();
-      let old, ack;
-      if (staged) {
-        // Lost response: accept only the new credential and the exact durable candidate.
-        try { ack = await readState(draft.slotId,draft.deviceCapability,check,{quiet:true}); }
+      let old, ack, sent = !!staged, taken = false;
+      // Lost response: accept only the new credential and the exact durable candidate.
+      const accepted = async () => {
+        let head;
+        try { head = await readState(draft.slotId,draft.deviceCapability,check,{quiet:true}); }
         catch (failure) { if (failure.code !== 'REPAIR_REQUIRED' && failure.httpStatus !== 404) throw failure; }
-        if (ack) protocol(stagedHead(ack,draft,staged));
-      }
-      if (!ack && rotate) {
-        old = await readState(draft.slotId,draft.previousDeviceCapability,check);
-        if (old.epoch !== draft.previousEpoch) throw repair();
-        if (staged ? old.digest !== staged.previous || old.sequence + 1 !== staged.sequence : !same(old,previous)) {
-          await draft.retryRotation(); check(); throw conflict();
+        if (head) protocol(stagedHead(head,draft,staged));
+        return head;
+      };
+      if (staged) ack = await accepted();
+      if (!ack) try {
+        if (rotate) {
+          old = await readState(draft.slotId,draft.previousDeviceCapability,check);
+          if (old.epoch !== draft.previousEpoch) throw repair();
+          if (staged ? old.digest !== staged.previous || old.sequence + 1 !== staged.sequence : !same(old,previous)) throw conflict();
         }
-      }
-      if (!ack) {
         if (!staged) {
           const source = rotate || draft.sourceRetired ? {} : await confirmSource(vault,legacy,check,options.reviewedSource,false,draft.applyLegacySourceEvent);
           const sequence = rotate ? old.sequence + 1 : 1;
           const payload = await vault.exportSyncPayload({epochFullState:true}); check();
           const sealed = await seal(draft.slotId,draft.epoch,sequence,draft.syncEncKey,payload); check();
-          staged = await draft.stageSubmission({...source,...sealed,sequence,previous:rotate ? old.digest : null,keepRecoveryPasskeys:options.keepRecoveryPasskeys === true}); check();
+          staged = await draft.stageSubmission({...source,...sealed,sequence,previous:rotate ? old.digest : null,
+            keepRecoveryPasskeys:options.keepRecoveryPasskeys === true || options.keepRecoveryPasskeys === undefined && draft.keepRecoveryPasskeys === true}); check();
         }
         const query = {epoch:draft.epoch,sequence:staged.sequence,digest:staged.digest,op:draft.operationId,deviceHash:draft.deviceHash};
         if (rotate) {
@@ -538,11 +561,22 @@
           query.previous = staged.previous;
         }
         const endpoint = rotate ? 'rotate' : 'create', credential = rotate ? draft.previousDeviceCapability : draft.creationSeed;
+        sent = true;
         const post = await request(path(draft.slotId,endpoint,query),credential,check,{method:'POST',body:staged.bytes,
           headers:{'Content-Type':'application/octet-stream','X-Recovery-Hash':draft.recoveryHash,'X-Recovery-Capsule':draft.recoveryCapsule,...billingHeaders(legacy)}});
+        taken = true;
         protocol(same(checkpoint(post,draft.slotId),{epoch:draft.epoch,sequence:staged.sequence,digest:staged.digest}));
         ack = await readState(draft.slotId,draft.deviceCapability,check);
         protocol(stagedHead(ack,draft,staged));
+      } catch (failure) {
+        check();
+        // A started change stops the ordinary synchronization, so one that surely did not happen is taken back.
+        // Without a clear answer it stays started: only finishing it tells which code works.
+        if (!rotate || taken || sent && !refusedChange(failure)) throw failure;
+        // An earlier request of the same change may have arrived in the meantime.
+        if (sent) try { ack = await accepted(); } catch { check(); throw failure; }
+        check();
+        if (!ack) { await draft.retryRotation(!sent).catch(() => {}); check(); throw failure; }
       }
       await draft.commit(ack); session();
       const current = await vault.getEpochSyncContext({forTransport:true}); session();
@@ -552,5 +586,5 @@
     });
   }
   root.VildaEpochSync = Object.freeze({configure(helpers) { runtime = helpers; },seal,readState,run,erase,activate,review,verifiedPasswordMerge,patientRecordSource,
-    publicationAllowed,noteState,noteRelink,recoveryDevices,objectRecovery,reviewRecoveryDevice});
+    publicationAllowed,noteState,noteRelink,noteCodeChange,recoveryDevices,olderVersions,objectRecovery,reviewRecoveryDevice});
 })(typeof window !== 'undefined' ? window : globalThis);

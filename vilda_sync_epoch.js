@@ -213,10 +213,11 @@
     state=await mutate(account,s=>s.draft ? null : ((s.active?.epoch||0)+1===draft.epoch ? {...s,draft} : fail('SYNC_EPOCH_CONFLICT','Ponów przygotowanie w bieżącym stanie.')));
     return state.draft;
   }
-  async function begin(account,code) {
+  // `keep`: the doctor's choice about access keys. It survives an interrupted change, so finishing it later asks nothing again.
+  async function begin(account,code,keep) {
     const state=await mutate(account,s=>{
       ensure(typeof code==='string' && s.draft && s.draft.recoveryCode===code.trim(),'SYNC_RECOVERY_CONFIRM');
-      return s.draft.started ? null : {...s,draft:{...s.draft,started:true}};
+      return s.draft.started ? null : {...s,draft:{...s.draft,started:true,...(typeof keep==='boolean' && {keepRecoveryPasskeys:keep})}};
     });
     return state;
   }
@@ -230,7 +231,8 @@
       const floor=headOf(s.draft.slotId,s.draft.epoch,head);
       ensure(submission && (head.sequence>submission.sequence || (submission.digest===head.digest && submission.sequence===head.sequence)),'SYNC_EPOCH_SUBMISSION_MISMATCH');
       const retirement=s.draft.epoch===1 && !s.draft.sourceRetired ? {sourceSlotId:account.slotId,sourceEtag:submission.sourceEtag,sourceHead:submission.sourceHead} : null;
-      return {active:{...activeFields(s.draft),lastOperation:operationId,floor,applied:null,retirement}};
+      // The digest lets this device check a written copy of the code without asking the server.
+      return {active:{...activeFields(s.draft),recoveryHash:s.draft.recoveryHash,lastOperation:operationId,floor,applied:null,retirement}};
     });
   }
   async function checkpoint(account,epoch,input,applied) {
@@ -254,7 +256,10 @@
     await mutate(account,s=>{
       if (s.active) {
         ensure(s.active.slotId===grant.slotId && s.active.epoch<=record.epoch,'SYNC_EPOCH_ROLLBACK');
-        if (s.active.epoch===record.epoch) checkFloor(s.active.floor,head);
+        if (s.active.epoch===record.epoch) {
+          checkFloor(s.active.floor,head);
+          if (s.active.recoveryHash) record.recoveryHash=s.active.recoveryHash;
+        }
       }
       // A device linked again still owes the old line its last merge and closing.
       return {active:s.active?.retirement ? {...record,retirement:s.active.retirement} : record};
@@ -406,9 +411,17 @@
     }
     return {slotId,capability:keys.capability,deviceCapability,keep,finish(){for(const store of stores) store.removeItem(name);}};
   }
+  // True or false for the code of the epoch this device works in; null when the device has never seen that code.
+  async function matchesRecovery(account,code) {
+    const {slotId,secret}=parseCode(code);
+    let keys;
+    try { keys=await recoveryKeys(slotId,secret); } finally { secret.fill(0); }
+    const {active}=await read(account), hash=await digest(keys.capability); account.assertCurrent();
+    return active?.recoveryHash ? active.slotId===slotId && active.recoveryHash===hash : null;
+  }
   async function contentKey(raw) {
     return root.crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);
   }
-  root.VildaSyncEpoch=Object.freeze({read,prepare,begin,commit,install,legacyCheckpoint,withLegacyFullLock,checkpoint,decodeRecovery,recoveryAttempt,contentKey,
+  root.VildaSyncEpoch=Object.freeze({read,prepare,begin,commit,install,legacyCheckpoint,withLegacyFullLock,checkpoint,decodeRecovery,recoveryAttempt,matchesRecovery,contentKey,
     markErased,forgetUser,forgetEphemeralUser,mayHaveDevice,retryRotation,retirement,submission,validateHead:headOf,checkFloor,decodeKey:unbase64,encodeKey:base64,generateCapability:()=>hex(random(32)),digest});
 })(typeof window!=='undefined'?window:globalThis);

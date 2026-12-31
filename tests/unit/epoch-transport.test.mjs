@@ -282,6 +282,49 @@ describe('verified full-state transport',() => {
     expect(preparations).toBe(keep ? 1 : 0);
     expect(draft.prepareRecipients).toHaveBeenCalledTimes(keep ? 1 : 0);
   });
+  // P-ZMIANA-KODU: only a change that surely did not happen is taken back; `unsent` tells whether anything left the device.
+  it.each([
+    ['a refusal',{post:507},[false],null],
+    ['a conflict with another device',{post:409},[false],null],
+    ['a refusal that names its reason',{post:503,code:'archive_unavailable'},[false],null],
+    ['an unclear answer',{post:503},[],null],
+    ['a lost answer',{post:0},[],null],
+    ['an accepted change whose confirmation is refused',{post:200,confirm:429},[],null],
+    ['a refusal after an earlier request of the same change arrived',{post:409,arrived:true},[],'rotated'],
+    ['a refusal without an answer about the new code',{post:409,confirm:503},[],null],
+    ['records that cannot be packed',{unpacked:true},[true],null]
+  ])('settles a started code change after %s',async (_name,plan,released,action)=>{
+    const d=await setup(), {api,vault,ctx}=d, old=await d.publish(5,['existing']);
+    const newCapability='9'.repeat(64), newKey=await key(), oldHead={...old,recoveryRecipients:[]};
+    let staged=null, head=null, committed=false;
+    const retryRotation=vi.fn(async()=>{});
+    const draft={slotId:slot,previousEpoch:1,epoch:2,previousDeviceCapability:bearer,deviceCapability:newCapability,deviceHash:'1'.repeat(64),
+      recoveryHash:'2'.repeat(64),recoveryCapsule:'synthetic',syncEncKey:newKey,operationId:'7'.repeat(64),assertCurrent:noCheck,retryRotation,
+      readSubmission:()=>staged,stageSubmission:async value=>{staged=value;return value;},commit:async()=>{committed=true;}};
+    vault.getSyncMaterial=async()=>({slotId:sourceSlot,authToken:'d'.repeat(43)});
+    vault.getSyncEpochStatus=async()=>({active:true,pending:true,started:false});
+    vault.beginSyncEpochTransition=async()=>{ if(plan.unpacked) vault.exportSyncPayload=async()=>{throw new Error('unpacked');}; return draft; };
+    vault.getEpochSyncContext=async()=>committed ? {...ctx,epoch:2,deviceCapability:newCapability,syncEncKey:newKey} : ctx;
+    const normal=d.window.fetch;
+    d.window.fetch=async (url,args)=>{
+      const u=new URL(url);
+      if(u.pathname.endsWith('/state')) {
+        if(args.headers.Authorization==='Bearer '+bearer) return head ? new Response(null,{status:401}) : Response.json(oldHead);
+        if(plan.confirm) return new Response(null,{status:plan.confirm});
+        return head ? Response.json(head) : new Response(null,{status:401});
+      }
+      if(u.pathname.endsWith('/rotate')) {
+        if(plan.post===0) throw new TypeError('lost');
+        if(plan.post===200 || plan.arrived) head=checkpoint(2,6,u.searchParams.get('digest'));
+        return plan.post===200 ? Response.json(head) : Response.json(plan.code ? {error:{code:plan.code}} : {},{status:plan.post});
+      }
+      return normal(url,args);
+    };
+    const result=api.activate(vault,'pw','code',noCheck,{});
+    if(action) await expect(result).resolves.toMatchObject({action}); else await expect(result).rejects.toThrow();
+    expect(retryRotation.mock.calls.map(([unsent])=>unsent)).toEqual(released);
+    expect(committed).toBe(action==='rotated');
+  });
   it('requires recovery before further network access from a migrated device with no current proof',async()=>{
     const d=await setup(); d.vault.getEpochSyncContext=async()=>null;
     await expect(d.sync.syncPush()).rejects.toMatchObject({code:'REPAIR_REQUIRED'});

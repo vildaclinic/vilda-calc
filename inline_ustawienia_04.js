@@ -327,7 +327,6 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     reviewedSource = null;
     byId("syncEpochReview").hidden = true;
     byId("syncEpochApproveSource").checked = false;
-    byId("syncEpochKeepPasskeys").checked = false;
   }
   async function refresh() {
     const current = ++generation;
@@ -353,16 +352,22 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
       byId("syncEpochShortcutLink").textContent = retirementPending ? "Doko\u0144cz zabezpieczanie synchronizacji" : "Zabezpiecz synchronizacj\u0119 tego konta";
       legacyHelp.hidden = active;
       byId("syncCurrentCodeHelp").hidden = !active;
-      byId("syncEpochKeepPasskeysRow").hidden = !active || retirementPending;
       prepare.textContent = retirementPending ? "Doko\u0144cz przej\u015bcie" : "Przygotuj kod odzyskiwania";
       byId("syncEpochDescription").textContent = active
-        ? "To urz\u0105dzenie jest powi\u0105zane. Je\u015bli chcesz od\u0142\u0105czy\u0107 pozosta\u0142e urz\u0105dzenia, przygotuj nowy kod. B\u0119d\u0105 mog\u0142y wr\u00f3ci\u0107 do synchronizacji po ponownym powi\u0105zaniu."
+        ? (status.started
+          ? "Zmiana kodu odzyskiwania nie jest doko\u0144czona. Wysy\u0142anie i pobieranie s\u0105 wstrzymane."
+          : "To urz\u0105dzenie jest powi\u0105zane. Nowy kod od\u0142\u0105cza pozosta\u0142e urz\u0105dzenia. Po\u0142\u0105czysz je ponownie kodem QR.")
         : "Przed przej\u015bciem zsynchronizuj niewys\u0142ane wpisy na pozosta\u0142ych urz\u0105dzeniach. Nowa synchronizacja rozpocznie si\u0119 od kartoteki na tym urz\u0105dzeniu. Pozosta\u0142e urz\u0105dzenia zachowaj\u0105 swoje dane lokalne i b\u0119d\u0105 wymaga\u0107 jednorazowego powi\u0105zania.";
-      activate.textContent = active ? "Od\u0142\u0105cz pozosta\u0142e urz\u0105dzenia" : "W\u0142\u0105cz zabezpieczenie";
+      const ready = active && !retirementPending;
+      form.hidden = ready;
+      change.hidden = !ready;
+      if (ready) {
+        byId("syncEpochChangeBtn").textContent = status.started ? "Doko\u0144cz zmian\u0119 kodu" : "Zmie\u0144 kod odzyskiwania";
+        byId("syncEpochCheckBtn").hidden = !status.codeKnown || status.started;
+      }
       if (retirementPending) {
         byId("syncEpochDescription").textContent = "Nowa synchronizacja jest ju\u017c przygotowana. Sprawd\u017a poprzedni\u0105 kartotek\u0119 i zako\u0144cz przej\u015bcie.";
       }
-      openCodeChange();
     } catch {
       if (current === generation) panel.hidden = true;
     }
@@ -427,7 +432,7 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
           byId("syncEnabledToggle").focus();
           return;
         }
-        const options = { keepRecoveryPasskeys: active && byId("syncEpochKeepPasskeys").checked };
+        const options = {};
         if (reviewedSource) options.reviewedSource = reviewedSource;
         const result = await sync.activateSyncEpoch(password.value, confirmation.value.trim(), options);
         if (!valid()) return;
@@ -480,25 +485,10 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     panel.open = true;
     password.focus();
   });
-  // P-OSTRZEZENIE-KODU: the notice sends the doctor straight to the code change, also when this page is already open.
-  function openCodeChange() {
-    try {
-      const asked = Number(win.sessionStorage.getItem("vilda-zmiana-kodu-v1"));
-      if (!asked || !userId() || panel.hidden) return;
-      win.sessionStorage.removeItem("vilda-zmiana-kodu-v1");
-      if (Math.abs(Date.now() - asked) > 60000) return;
-    } catch { return; }
-    const section = panel.closest("details.settings-accordion");
-    if (section) section.open = true;
-    panel.open = true;
-    const show = () => panel.scrollIntoView({ block: "start" });
-    show();
-    // The browser goes to the address anchor once more when the page finishes loading.
-    if (doc.readyState !== "complete") win.addEventListener("load", () => win.requestAnimationFrame(() => win.requestAnimationFrame(show)), { once: true });
-    password.focus({ preventScroll: true });
-  }
-  win.addEventListener("storage", event => { if (event.key === "vilda-zmiana-kodu-v1") openCodeChange(); });
-  doc.addEventListener("vilda:zmiana-kodu", openCodeChange);
+  // P-ZMIANA-KODU: a protected account changes and checks its code on the screens of the main window.
+  const change = byId("syncEpochChange");
+  byId("syncEpochChangeBtn").addEventListener("click", () => win.VildaEpochSync?.noteCodeChange?.(vault, "zmien"));
+  byId("syncEpochCheckBtn").addEventListener("click", () => win.VildaEpochSync?.noteCodeChange?.(vault, "sprawdz"));
   const revoke = byId("revokeDevicesBtn");
   if (revoke) revoke.addEventListener("click", event => {
     if (!userId() || panel.hidden) return;
@@ -507,6 +497,10 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     const section = panel.closest("details.settings-accordion");
     if (section) section.open = true;
     panel.open = true;
+    if (!change.hidden) {
+      byId("syncEpochChangeBtn").click();
+      return;
+    }
     const priorPassword = byId("revokeDevicesPwInput");
     if (priorPassword && priorPassword.value) {
       password.value = priorPassword.value;
@@ -525,9 +519,12 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
   win.addEventListener("vilda:sync-relink-changed", () => {
     if (!busy && verification.hidden) void refresh();
   });
-  // The link may come back in the main window or in another tab.
+  win.addEventListener("vilda:sync-epoch-required", () => {
+    if (!busy && verification.hidden) void refresh();
+  });
+  // The link or the code may change in the main window or in another tab.
   win.addEventListener("storage", event => {
-    if (event.key === "vilda-sync-v4-relink:" + userId() && !busy && verification.hidden) void refresh();
+    if (["vilda-sync-v4-relink:" + userId(), "vilda-sync-v4:" + userId()].includes(event.key) && !busy && verification.hidden) void refresh();
   });
   win.addEventListener("pagehide", reset);
   win.addEventListener("pageshow", () => { if (!busy && verification.hidden) void refresh(); });
