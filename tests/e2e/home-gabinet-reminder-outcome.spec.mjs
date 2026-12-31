@@ -5,7 +5,7 @@ import { runCardAction } from '../support/gabinet-visit-navigation.mjs';
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
 test.setTimeout(150_000);
 
-test('a result received during a new visit keeps the old reminder origin and its independent receipt date', { tag: '@gabinet-webkit' }, async ({ page }) => {
+test('a result received during a new visit keeps the old reminder origin and its independent receipt date', async ({ page }) => {
   const { frame, ids } = await prepareGabinet(page);
   const title = 'Fikcyjne zlecenie wyniku z dawnej wizyty';
   const seed = await frame.evaluate(async ({ patientId, title }) => {

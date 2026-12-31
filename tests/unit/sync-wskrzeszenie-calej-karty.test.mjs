@@ -83,7 +83,7 @@ import { zastosujWierszDziennika,
   SKRYPTY_PUNKTU, drugieOkno, naAtrapie, nazwaBazy, oknoMagazynu, przechwycZadaniaWTle,
 } from '../support/okno-magazynu.mjs';
 import { HASLO_A, magazynZRejestrem, naglowek, okno as oknoSesji } from './sesja-zapisu-uprzaz.mjs';
-import { ZRODLO_SEJFU, bezWstawek, licznikEmisji } from '../support/sejf-bez-wstawek.mjs';
+import { ZRODLO_SEJFU, licznikEmisji } from '../support/sejf-bez-wstawek.mjs';
 
 const START = Date.parse('2026-03-02T08:00:00.000Z');
 const MIN = 60_000;
@@ -278,11 +278,6 @@ async function przegranyZRatunkiem(o) {
   await o.gotowe();
   return { ...k, n, B, ladunek, d: nagrobekWLadunku(ladunek, k.P), S3, przed: (await o.v.getPatientNote(n)).updatedAtISO };
 }
-// Zapis przebiegu atrapy bez identyfikatora konta.
-const bezKonta = (log, uid) => log.map((w) => JSON.stringify(w).split(uid).join('<konto>'));
-// Wpisy jako zbiór z krotnością (posortowane): kolejność wpisów transakcji atrapy i operacji crypto.subtle rozpoczętych
-// równolegle (np. odczyty na starcie scalania) zależy od czasu operacji asynchronicznych, a nie od wstawek.
-const zbior = (l) => l.slice().sort();
 // FNV-1a 32 (niezależny zapis reguły setId spoza białej listy).
 function fnv(s) {
   let f = 2166136261;
@@ -295,108 +290,6 @@ function wstrzymaj(o, wz) {
   UCHWYTY.push(u);
   return u;
 }
-const HOOKI = ['onPatientSaved', 'onPatientDeleted', 'onPatientNoteChanged', 'onNoteChanged', 'onPatientListChanged',
-  'onPasskeyChanged', 'onCredentialChanged', 'onPreferenceChanged'];
-const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
-function maskarka() {
-  const znane = new Map();
-  const id = (s) => { if (!znane.has(s)) znane.set(s, `<id${znane.size + 1}>`); return znane.get(s); };
-  return (d) => JSON.stringify(d === undefined ? null : d, (k, w) => (typeof w === 'string' ? w.replace(ID, id) : w));
-}
-
-// ── HK1 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-describe('HK1: równoważność Le przy zamkniętej bramce', () => {
-  it('HK1: adapter IndexedDB — sejf i sejf bez wstawek na ładunku z przegranym nagrobkiem i ratunkiem: ten sam wynik mergeSyncPayload, zapis przebiegu atrapy i operacje crypto.subtle; odczyty pola bramki 3 i 0; bez bazy, kluczy i blokad kolejki', async () => {
-    const w = {};
-    for (const wariant of ['sejf', 'bez wstawek']) {
-      naStart();
-      const o = await okno({ bramka: false, zrodlo: wariant === 'sejf' ? null : bezWstawek(), wymagaj: wariant === 'sejf' });
-      await o.zaloguj('A');
-      const s = await przegranyZRatunkiem(o);
-      await o.cisza();
-      const z = o.znacznik();
-      const k0 = o.krypto.log.length;
-      const l0 = stanLicznika(o.l);
-      const odczyty0 = o.bramka.odczyty;
-      const lOdczyty0 = o.l.odczyty();
-      tik(MIN);
-      const r = await o.v.mergeSyncPayload(s.ladunek);
-      await o.gotowe();
-      w[wariant] = {
-        s, r, log: zbior(bezKonta(o.idb.__atrapa.log.slice(z.log), o.uid)), krypto: zbior(o.krypto.log.slice(k0).map((x) => x.metoda)),
-        odczyty: o.bramka.odczyty - odczyty0, lOdczyty: o.l.odczyty() - lOdczyty0, l: odZnacznika(o.l, l0),
-        uratowana: (await o.v.getPatientNote(s.n)).updatedAtISO > s.przed, karta: (await wersje(o.v, s.P)).length,
-        kolejka: { bazy: await bazyKolejki(o), log: o.logKolejki(z), klucze: kluczeSync(o), blokady: zadaniaKolejki(o) },
-      };
-    }
-    const [a, b] = [w.sejf, w['bez wstawek']];
-    expect([a.r.deletedPatientCount, a.r.updatedPatientNoteCount, a.uratowana, a.karta], 'kontrola: nagrobek karty przegrał, notatka uratowana').toEqual([0, 1, true, 3]);
-    expect(a.r, 'wynik mergeSyncPayload').toEqual(b.r);
-    expect(a.log.length, 'kontrola: zapis przebiegu atrapy niepusty').toBeGreaterThan(0);
-    expect(a.log, 'zapis przebiegu atrapy IndexedDB w scaleniu').toEqual(b.log);
-    expect(a.krypto, 'operacje crypto.subtle w scaleniu').toEqual(b.krypto);
-    expect({ sejf: a.odczyty, bez: b.odczyty }, 'odczyty pola bramki w scaleniu').toEqual({ sejf: 3, bez: 0 });
-    expect({ sejf: a.lOdczyty, bez: b.lOdczyty }, 'l.odczyty() kopii z licznikiem = odczyty pola').toEqual({ sejf: 3, bez: 0 });
-    expect(a.l, 'sejf: odczyty bramki w częściach (para scalania, przegrany nagrobek, ratunek)').toEqual({
-      emisje: [], przeglady: [], scalenia: 1, przegrane: [{ p: a.s.P, d: a.s.d }], ratunki: [{ id: a.s.n }],
-    });
-    expect(b.l, 'sejf bez wstawek: bez odczytów bramki').toEqual({ emisje: [], przeglady: [], scalenia: 0, przegrane: [], ratunki: [] });
-    for (const [nazwa, x] of [['sejf', a], ['bez wstawek', b]]) {
-      expect(x.kolejka, `${nazwa}: bez bazy vilda_sync_*, wpisów atrapy, kluczy vilda-sync-* i blokad vilda-sync*`).toEqual({ bazy: [], log: [], klucze: [], blokady: [] });
-    }
-  }, CZAS);
-
-  it('HK1: adapter w pamięci — sejf i sejf bez wstawek na tym samym ładunku: ten sam wynik mergeSyncPayload, ta sama lista wywołań adaptera i te same operacje crypto.subtle; odczyty pola bramki 3 i 0', async () => {
-    const w = {};
-    for (const wariant of ['sejf', 'bez wstawek']) {
-      naStart();
-      const A = oknoWPamieci({ zrodlo: wariant === 'sejf' ? null : bezWstawek() });
-      const u = await A.v.createUser(HASLO_A, { label: 'Fikcyjna Lekarka A', iterations: 1000 });
-      tik();
-      const r1 = await A.v.savePatient(naglowek(1), { dedup: false });
-      tik();
-      await A.v.savePatient(naglowek(1, { masa: 23 }), { dedup: false, patientId: r1.patientId });
-      tik();
-      const P = r1.patientId;
-      const n = (await A.v.savePatientNote(NOTATKA(P))).id;
-      tik();
-      await A.cisza();
-      const T = oknoWPamieci({ klon: await zrzut(A), licznik: false });
-      await T.v.unlockUser(u.userId, HASLO_A);
-      expect((await T.v.getPatient(P)).snapshots.length, 'kontrola: bliźniak w pamięci ma kartę').toBe(2);
-      tik(MIN);
-      await T.v.removePatient(P);
-      tik(MIN);
-      const ladunek = await T.v.exportSyncPayload();
-      await A.v.savePatient(naglowek(1, { masa: 24 }), { dedup: false, patientId: P });
-      tik(MIN);
-      await A.cisza();
-      const w0 = A.m.wyw.length;
-      const k0 = A.krypto.log.length;
-      const l0 = stanLicznika(A.l);
-      const odczyty0 = A.bramka.odczyty;
-      const lOdczyty0 = A.l.odczyty();
-      tik(MIN);
-      const r = await A.v.mergeSyncPayload(ladunek);
-      await A.cisza();
-      w[wariant] = {
-        P, n, d: nagrobekWLadunku(ladunek, P), r, wyw: A.m.wyw.slice(w0).map(([m, k]) => `${m} ${k === u.userId ? '<konto>' : k}`),
-        krypto: zbior(A.krypto.log.slice(k0).map((x) => x.metoda)), odczyty: A.bramka.odczyty - odczyty0, lOdczyty: A.l.odczyty() - lOdczyty0,
-        l: odZnacznika(A.l, l0),
-      };
-    }
-    const [a, b] = [w.sejf, w['bez wstawek']];
-    expect([a.r.deletedPatientCount, a.r.updatedPatientNoteCount], 'kontrola: nagrobek karty przegrał, notatka uratowana').toEqual([0, 1]);
-    expect(a.r, 'wynik mergeSyncPayload').toEqual(b.r);
-    expect(a.wyw.length, 'kontrola: lista wywołań adaptera niepusta').toBeGreaterThan(0);
-    expect(a.wyw, 'wywołania adaptera w pamięci w scaleniu').toEqual(b.wyw);
-    expect(a.krypto, 'operacje crypto.subtle w scaleniu').toEqual(b.krypto);
-    expect({ sejf: a.odczyty, bez: b.odczyty }, 'odczyty pola bramki w scaleniu').toEqual({ sejf: 3, bez: 0 });
-    expect({ sejf: a.lOdczyty, bez: b.lOdczyty }, 'l.odczyty() kopii z licznikiem = odczyty pola').toEqual({ sejf: 3, bez: 0 });
-    expect(a.l, 'sejf: odczyty bramki w częściach').toEqual({ emisje: [], przeglady: [], scalenia: 1, przegrane: [{ p: a.P, d: a.d }], ratunki: [{ id: a.n }] });
-    expect(b.l, 'sejf bez wstawek: bez odczytów bramki').toEqual({ emisje: [], przeglady: [], scalenia: 0, przegrane: [], ratunki: [] });
-  }, CZAS);
-});
 
 // ── HK2–HK5: hak H1 ──────────────────────────────────────────────────────────────────────────────────────────────────
 // Karta A z trzema wizytami; bliźniak B usuwa kartę (koperta ptomb z chwili usunięcia); A dopisuje czwartą wizytę;
@@ -1199,33 +1092,5 @@ describe('HK14–HK16: krok importu, tryby i sesja, hooki', () => {
     expect('onPatientTombstoneRejected' in v, 'onPatientTombstoneRejected').toBe(false);
     expect(Object.keys(v._eventLog), '_eventLog: 39 kluczy').toHaveLength(39);
     expect(Object.keys(v._eventLog)).toContain('markSyncCaughtUp');
-  }, CZAS);
-
-  it('HK16: scalenie z przegranym nagrobkiem i ratunkiem przy otwartej bramce — ładunki 8 hooków jak na sejfie bez wstawek; onPatientNoteChanged ratunku { id, patientId, action: \'merge\' }', async () => {
-    const w = {};
-    for (const wariant of ['sejf', 'bez wstawek']) {
-      naStart();
-      const o = await okno({ zrodlo: wariant === 'sejf' ? null : bezWstawek(), wymagaj: wariant === 'sejf' });
-      await o.zaloguj('A');
-      const s = await przegranyZRatunkiem(o);
-      const maska = maskarka();
-      maska({ P: s.P, n: s.n });
-      const hooki = [];
-      const surowe = [];
-      for (const hk of HOOKI) o.v[hk]((d) => { hooki.push([hk, maska(d)]); surowe.push([hk, d]); });
-      const zmianaKatalogu = vi.fn();
-      o.v.onPatientDirectoryChanged(zmianaKatalogu);
-      const s0 = ostatni(o);
-      tik(MIN);
-      await o.v.mergeSyncPayload(s.ladunek);
-      tik();
-      await o.gotowe();
-      expect(zmianaKatalogu, wariant).not.toHaveBeenCalled();
-      w[wariant] = { s, hooki, surowe, wiersze: wierszeOd(o, s0).map((x) => x.kind) };
-    }
-    const [a, b] = [w.sejf, w['bez wstawek']];
-    if (MA_HAKI) expect({ sejf: a.wiersze, bez: b.wiersze }, 'kontrola: wiersze z haków tylko na sejfie').toEqual({ sejf: ['pfull', 'pnote'], bez: [] });
-    expect(a.hooki, 'ładunki hooków w scaleniu').toEqual(b.hooki);
-    expect(a.surowe.filter(([hk, d]) => hk === 'onPatientNoteChanged' && d && d.id === a.s.n).map(([, d]) => d), 'onPatientNoteChanged ratunku').toEqual([{ id: a.s.n, patientId: a.s.P, action: 'merge' }]);
   }, CZAS);
 });

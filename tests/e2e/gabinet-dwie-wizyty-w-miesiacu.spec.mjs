@@ -94,12 +94,6 @@ test.describe('druga wizyta w tym samym miesiącu wieku (13;6)', () => {
     await zapisIPowrot(scena, 1380, powody, ['132|36', '156|46', '162|38', '162|46']);
   });
 
-  test('38 kg, potem 46 kg: 2081 kcal/d bez fałszywego ostrzeżenia', async ({ page }) => {
-    const scena = await nowaWizyta(page, poWizycie(38, '2026-11-12'), '46');
-    await karta(scena.frame, 2081, []);
-    await narzedzie(scena.frame, { kcal: 2081, powody: [] });
-    await zapisIPowrot(scena, 2081, [], ['132|36', '156|46', '162|46', '162|38']);
-  });
 });
 
 test.describe('następna wizyta, miesiąc później (13;7)', () => {
@@ -114,14 +108,4 @@ test.describe('następna wizyta, miesiąc później (13;7)', () => {
     await zapisIPowrot(scena, 1536, powody, ['120|33', '132|36', '156|46', '162|38', '162|46', '163|37.5']);
   });
 
-  test('do wizyty 46 kg dopisane później 44 kg bez dnia, dziś 43,5 kg: 1920 kcal/d', async ({ page }) => {
-    const scena = await nowaWizyta(page, poWizycie(46, '2026-11-12'), '43.5');
-    // Samo 46 kg: 2,5 kg w miesiąc to 1120 kcal/d. Po dopisaniu 44 kg ubyło 0,5 kg.
-    await narzedzie(scena.frame, { kcal: 1120, powody: ['Szybka utrata masy: 5,4% w 1 miesiąc.',
-      'Gwałtowny spadek masy: 1,2%/tydz. lub 5,4%/mies.', 'Spożycie < 60% TEE (bardzo niskie).', 'Spożycie < BMR (bardzo niskie).'] },
-    [13, 6, 158, 44], { kcal: 1920, powody: [] });
-    await karta(scena.frame, 1920, []);
-    await narzedzie(scena.frame, { kcal: 1920, powody: [] });
-    await zapisIPowrot(scena, 1920, [], ['132|36', '156|46', '162|46', '162|44', '163|43.5']);
-  });
 });

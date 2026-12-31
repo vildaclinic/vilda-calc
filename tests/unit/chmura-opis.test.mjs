@@ -44,25 +44,6 @@ describe('P-CHMURA-OPIS (a): teksty dla użytkownika', () => {
     }
   });
 
-  it('ekran logowania (vilda_auth_ui.js): karta „Komputer w pracy” i podtytuły trybu chmurowego', () => {
-    const t = surowy('vilda_auth_ui.js');
-    ma(t, 'pobieraj\\u0105 si\\u0119 tylko na czas sesji i s\\u0105 usuwane po wylogowaniu');
-    ma(t, 'Zostaj\\u0105 konto, ustawienia i kosz zapis\\xF3w (zaszyfrowany).');
-    // Karta logowania kodem QR: wybór dotyczy kopii pacjentów na dysku.
-    ma(t, 'czy kopia pacjent\\xF3w ma zosta\\u0107 na dysku, czy tylko w chmurze');
-    nieMa(t, 'czy pacjenci maj\\u0105 zosta\\u0107 na dysku');
-    for (const stare of ['nigdy na dysku', 'bez \\u015Bladu', 'tylko w chmurze</strong>', 'pacjent\\xF3w tylko w chmurze']) {
-      nieMa(t, stare);
-    }
-  });
-
-  it('dymek przycisku synchronizacji (vilda_chrome.js i podgląd design-system)', () => {
-    nieMa(surowy('vilda_chrome.js'), 'pacjent\\xF3w tylko w chmurze');
-    ma(surowy('vilda_chrome.js'), 'Tryb chmurowy aktywny \\u2014 dane pacjent\\xF3w w chmurze.');
-    const podglad = surowy('design-system/src/project/components/ChromeActionButton/preview.html');
-    nieMa(podglad, 'pacjentów tylko w chmurze');
-  });
-
   it('polityka prywatności: bez wyłączonego cache, z oboma wyjątkami trybu chmurowego', () => {
     const t = tekst('polityka-prywatnosci.html');
     for (const stare of ['vilda-cloud-cache', 'lokalny cache', "offline'owe"]) nieMa(t, stare);

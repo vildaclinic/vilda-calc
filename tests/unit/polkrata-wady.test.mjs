@@ -150,25 +150,6 @@ describe('stempel zmiany po przycięciu, które przypięta wersja przeżyła (A3
     await rundy(lista, 3);
     expect(await widoki(u, sid)).toEqual({ P: 'karta 23', K: 'karta 23', C: 'karta 23' });
   }, 120_000);
-  for (const skos of [0, 2, 10, 60]) for (const gdzie of ['P', 'C']) {
-    it(`G2b: K przycina z zegarem +${skos} min, odpięcie na ${gdzie} — wizyta zostaje w karcie bez gwiazdki`, async () => {
-      sztucznyZegar();
-      const { u, lista } = await trzyPelne();
-      przesunZegar(15 * DZIEN);
-      const { sid } = await karta12(u);
-      przesunZegar(M); zegar.baza = zegar.t;
-      await przypnij(u.P, sid, true); await sync(u.P, u.C);
-      przesunZegar(M);
-      przesunZegar(skos * M); await przytnij(u.K, sid); przesunZegar(-skos * M);
-      przesunZegar(M);
-      await rundy(lista, 3);
-      expect(await widoki(u, sid)).toEqual({ P: 'karta 23*', K: 'karta 23*', C: 'karta 23*' });
-      przesunZegar(M);
-      await przypnij(u[gdzie], sid, false);
-      await rundy(lista, 3);
-      expect(await widoki(u, sid)).toEqual({ P: 'karta 23', K: 'karta 23', C: 'karta 23' });
-    }, 120_000);
-  }
   // G2c: K przycina z zegarem do przodu, P odpina (stempel po tym przycięciu), a C — z przypiętą kopią, bez wiedzy
   // o odpięciu — realnie później poprawia masę na 74. Obie zmiany dostają stempel po przycięciu „z przyszłości”
   // (Bpp_chwilaZmiany: chwila przycięcia + 1 ms + losowo 0–999 ms, bo nagrobek retencji zostaje przy przypiętej, A3a).

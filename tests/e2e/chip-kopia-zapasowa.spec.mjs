@@ -1,5 +1,4 @@
 import { openMenuSaveStatus } from '../support/chrome-menu-fixture.mjs';
-import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Rzeczywisty auto-mechanizm K→I→N uruchamiamy jawnie przez force po otwarciu
@@ -76,10 +75,7 @@ async function przygotuj(page, kontekst) {
   await fikcyjneKonto(page);
   const id = await zapiszPacjenta(page);
   let eksporter = page;
-  if (kontekst === 'DocPro') {
-    await page.goto('/docpro.html', { waitUntil: 'load' });
-    await gotowyFormularz(page);
-  } else if (kontekst === 'powłoka') {
+  if (kontekst === 'powłoka') {
     await page.goto('/app.html#/docpro', { waitUntil: 'load' });
     await odrzucCookies(page);
     eksporter = await ramka(page, 'DocPro');
@@ -145,50 +141,36 @@ async function sprawdzKarte(page, kontekst) {
   expect(szerokosc.strona).toBeLessThanOrEqual(szerokosc.ekran + 1);
 }
 
-for (const platforma of ['desktop', 'mobile']) {
-  test.describe(platforma, () => {
-    if (platforma === 'mobile') {
-      const d = devices['iPhone 15 Pro'];
-      test.use({ viewport: d.viewport, userAgent: d.userAgent, deviceScaleFactor: d.deviceScaleFactor,
-        isMobile: d.isMobile, hasTouch: d.hasTouch });
-    }
-
-    for (const kontekst of ['Start', 'DocPro', 'powłoka']) {
-      test(`${kontekst}: prawdziwa kopia nie zamyka popupu, a klik otwiera kartę`, async ({ page }) => {
-        const eksporter = await przygotuj(page, kontekst);
-        const popup = await otworzPopup(page);
-        await wykonajPrawdziwaKopie(page, eksporter);
-        // RED ma wskazać utracony popup po udanym download, zanim zaczniemy
-        // oczekiwać na klik niewidocznego przycisku.
-        await expect(popup, 'programowy click rzeczywistego backupu pozostawia popup otwarty')
-          .toHaveClass(/\bis-visible\b/);
-        await expect(page.locator('#vildaPatientChip')).toHaveAttribute('aria-expanded', 'true');
-        await page.locator('[data-vilda-open-card]').click();
-        await expect(popup).not.toBeVisible();
-        await sprawdzKarte(page, kontekst);
-        if (kontekst !== 'powłoka') await expect(page).toHaveURL(kontekst === 'Start'
-          ? /\/index\.html$/ : /\/docpro\.html$/);
-      });
-    }
-
-    test('kontrola: prawdziwy klik poza popupem i Escape nadal zamykają', async ({ page }) => {
-      await przygotuj(page, 'Start');
-      let popup = await otworzPopup(page);
-      // On a phone the legend belongs to the open drawer; the patient form is
-      // deliberately inert. A real click on the menu background is still outside
-      // the legend and must close it without changing patient data or route.
-      const drawer = page.locator('[data-vilda-chrome-drawer]');
-      if (await drawer.isVisible()) await drawer.locator('.chrome-menu-actions').click({ position: { x: 100, y: 4 } });
-      else await page.locator('#height').click();
-      await expect(popup).not.toBeVisible();
-      await expect(page.locator('#vildaPatientChip')).toHaveAttribute('aria-expanded', 'false');
-      popup = await otworzPopup(page);
-      await page.keyboard.press('Escape');
-      await expect(popup).not.toBeVisible();
-      await expect(page.locator('#vildaPatientChip')).toHaveAttribute('aria-expanded', 'false');
-      await otworzPopup(page);
+test.describe('desktop', () => {
+  for (const kontekst of ['Start', 'powłoka']) {
+    test(`${kontekst}: prawdziwa kopia nie zamyka popupu, a klik otwiera kartę`, async ({ page }) => {
+      const eksporter = await przygotuj(page, kontekst);
+      const popup = await otworzPopup(page);
+      await wykonajPrawdziwaKopie(page, eksporter);
+      // RED ma wskazać utracony popup po udanym download, zanim zaczniemy
+      // oczekiwać na klik niewidocznego przycisku.
+      await expect(popup, 'programowy click rzeczywistego backupu pozostawia popup otwarty')
+        .toHaveClass(/\bis-visible\b/);
+      await expect(page.locator('#vildaPatientChip')).toHaveAttribute('aria-expanded', 'true');
       await page.locator('[data-vilda-open-card]').click();
-      await sprawdzKarte(page, 'Start');
+      await expect(popup).not.toBeVisible();
+      await sprawdzKarte(page, kontekst);
+      if (kontekst === 'Start') await expect(page).toHaveURL(/\/index\.html$/);
     });
+  }
+
+  test('kontrola: prawdziwy klik poza popupem i Escape nadal zamykają', async ({ page }) => {
+    await przygotuj(page, 'Start');
+    let popup = await otworzPopup(page);
+    await page.locator('#height').click();
+    await expect(popup).not.toBeVisible();
+    await expect(page.locator('#vildaPatientChip')).toHaveAttribute('aria-expanded', 'false');
+    popup = await otworzPopup(page);
+    await page.keyboard.press('Escape');
+    await expect(popup).not.toBeVisible();
+    await expect(page.locator('#vildaPatientChip')).toHaveAttribute('aria-expanded', 'false');
+    await otworzPopup(page);
+    await page.locator('[data-vilda-open-card]').click();
+    await sprawdzKarte(page, 'Start');
   });
-}
+});

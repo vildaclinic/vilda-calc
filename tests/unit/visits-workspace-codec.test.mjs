@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { verifyHistoricalVisitWorkspaceFamily } from '../../tools/build-visits-workspace-family.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../../runtime/clinical-workspace-v1/manifest.json', import.meta.url), 'utf8'));
 const prefix = '../../runtime/clinical-workspace-v1/' + manifest.moduleTreeSHA256.slice(0, 12) + '/';
@@ -92,31 +91,5 @@ describe('durable visit identity in the current encrypted clinical workspace', (
     await expect(codec.captureWorkspaceSource({ readNativeImage: async () => f.image,
       decrypt: async (...args) => { const result = await f.decrypt(...args); current = false; return result; },
       assertCurrent: () => { if (!current) throw new Error('fictional-session-changed'); } })).rejects.toThrow('fictional-session-changed');
-  });
-
-  it('reproduces the retained historical family and keeps every earlier module byte unchanged', () => {
-    // The active family is built in the module source repository (vilda-source); the
-    // historical family remains exactly the base family plus the readable codec.
-    const built = verifyHistoricalVisitWorkspaceFamily();
-    expect(built.moduleTreeSHA256).toBe('67818dc1656fcd24871e8621feb2131008e2746f70e920dfd628819b869a299c');
-    expect(manifest.moduleTreeSHA256).not.toBe(built.moduleTreeSHA256);
-    expect(built.sources.size).toBe(51);
-    const retained = new Map(manifest.historicalFiles.map(entry => [entry.path, entry.sha256]));
-    for (const path of built.sources.keys()) expect(retained.has(path), path).toBe(true);
-    const previous = 'runtime/clinical-workspace-v1/e410c8725541/';
-    const differences = [];
-    for (const [path, source] of built.sources) {
-      const name = path.slice(built.prefix.length);
-      const old = readFileSync(new URL('../../' + previous + name, import.meta.url), 'utf8');
-      if (old !== source) differences.push(name);
-    }
-    expect(differences).toEqual(['client/patient-clinical-workspace-source/codec.mjs']);
-  });
-
-  it('keeps the durable-visit codec byte for byte equal to its last released module before record binding', () => {
-    const readable = readFileSync(new URL('../../runtime/durable-visits-v1/workspace-source-codec.mjs', import.meta.url));
-    const previousPath = 'runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-source/codec.mjs';
-    expect(manifest.historicalFiles.some(file => file.path === previousPath)).toBe(true);
-    expect(readable.equals(readFileSync(new URL('../../' + previousPath, import.meta.url)))).toBe(true);
   });
 });

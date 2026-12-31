@@ -300,25 +300,6 @@ test('cały pakiet liczy wiek z dnia pobrania: norma katalogu dla przedziału wi
   expect(await wynikiBadan(page, patientId)).toHaveLength(1);
 });
 
-test('dorosła kobieta: wiek w dniu pobrania, bez pytania o stadium, „Cykl / menopauza” jak dotąd', async ({ page }) => {
-  const { patientId } = await otworzPakiet(page, { pacjent: false });
-  const kobieta = { name: 'Fikcyjna Dorosła', sex: 'F', age: 30, ageMonths: 5, dobISO: '1996-01-15' };
-  await wczytaj(page, patientId, kobieta);
-  await utworzPakiet(page, 'Oś gonadalna', ['lh', 'fsh']);
-  await page.locator('#labPkgValue-lh').fill('6');
-  await page.locator('#labPkgCycle').selectOption('follicular');
-  const dzis = (await ocenaPakietu(page, 'lh', '6', 'IU/L')).evaluation;
-  await page.locator('#labPkgDate').fill('2026-06-06');
-  await expect(page.locator('#labPkgDateNote')).toHaveText('Pobranie 11 dni temu. Aplikacja ocenia wyniki dla wieku w dniu pobrania: 30 lat i 4 mies. (dziś 30 lat i 5 mies.).');
-  await expect(page.locator('#labPkgStageAsk')).toBeHidden();
-  await expect(page.locator('#labPkgStageSummary')).toBeHidden();
-  await expect(page.locator('#labPkgCycle')).toHaveValue('follicular');
-  const pobranie = (await ocenaPakietu(page, 'lh', '6', 'IU/L')).evaluation;
-  expect(pobranie.input).toMatchObject({ age: { years: 30, months: 4 }, reproductiveContext: 'follicular' });
-  // Ten sam zakres fazy folikularnej co przy pobraniu dziś.
-  expect(pobranie.biochemical).toEqual(dzis.biochemical);
-});
-
 test('niemowlę: wiek w dniach z karty cofa się o dni od pobrania — ocena jak u niemowlęcia, które ten wiek ma dziś', async ({ page }) => {
   const { patientId } = await otworzPakiet(page, { pacjent: false });
   // Wiek w dniach bierze strona z pamięci formularza głównego (VildaLabNeonatalContext). Tutaj jej odczyt

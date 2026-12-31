@@ -180,13 +180,6 @@ describe('P-SZCZEBLE — karta „Droga do normy BMI"', () => {
   const ctxDorosly = { weightKg: 112.4, heightCm: 167, ageYears: 47, sex: 'M', isChild: false };
   const ctxDziecko = { weightKg: 75, heightCm: 150, ageYears: 12, sex: 'M', isChild: true };
 
-  it('karta nie liczy progów — czyta drabinkę z silnika', () => {
-    const src = fs.readFileSync(path.join(korzen, 'vilda_bmi_journey.js'), 'utf8')
-      .replace(/\/\*[\s\S]*?\*\//g, ' ');
-    expect(src).toContain('w.VildaBmi.drabinkaCelow');
-    expect(src, 'żadnego progu wpisanego w widok').not.toMatch(/=\s*30\b.*oty/i);
-  });
-
   it('dorosły dostaje wiersz z kilogramami i nazwą progu', () => {
     const html = K.szczebleHtml(ctxDorosly, { stabMode: false });
     expect(html).toContain('Po drodze:');

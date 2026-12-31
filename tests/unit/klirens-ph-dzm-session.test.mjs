@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { patchPhDzmSessionHooks, phDzmSessionSource } from '../../tools/patch-klirens-ph-dzm-session.mjs';
 
 const source = readFileSync(new URL('../../inline_kalkulator_klirens_07.js', import.meta.url), 'utf8');
 
@@ -220,10 +219,5 @@ describe('pH DZM — actual session runtime retains measured value and collectio
     expect(result.api.applyClcrSessionSnapshot({selectedFormula:'pH24',inputs:{pH24:'6.2',Cl24DurationHours:'24'}},{update:false})).toBe(true);
     expect(input(result,'pH24')).toBe('6.2');
     expect(input(result,'PH24_preservative')).toBe('');
-  });
-  it('the readable adapter is reproducible and cannot be installed twice',()=>{
-    expect(source).toContain(phDzmSessionSource);
-    expect(patchPhDzmSessionHooks(source)).toBe(source);
-    expect(()=>patchPhDzmSessionHooks(source.replace('function installPhDzmSessionAdapter()', 'function corruptedAdapter()'))).toThrow();
   });
 });

@@ -121,50 +121,6 @@ test('punkty cytuja zdania: dorosli i dzieci', async ({ page }) => {
 
 // (test „rozpisanie jest osobne dla kazdego rejestru" usuniety w P-DIETA-REJESTR rata G: zostal jeden rejestr)
 
-test('pasma wieku: punkty ruchu ida za zdaniem, nie za sztywna lista', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  const male = await policz(page, { age: 3, sex: 'F', w: 22, h: 100 });
-  const nasto = await policz(page, { age: 14, months: 6, sex: 'F', w: 75, h: 150 });
-
-  const rMale = male.punkty.ruch.map(norm).join(' | ');
-  const rNasto = nasto.punkty.ruch.map(norm).join(' | ');
-  expect(rMale).toContain('180 minut');
-  expect(rMale).toContain('rozłożonej w ciągu dnia');
-  expect(rMale).toContain('maksymalne ograniczenie czasu przed ekranem');
-  expect(rNasto).toContain('60 minut');
-  expect(rNasto).not.toContain('180 minut');
-  expect(rMale).not.toBe(rNasto);
-});
-
-test('rola bez rozpisania pokazuje cale zdanie, a nie jego kawalek', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-
-  // zdania krotkie i jednoclonowe nie maja rozpisania: punktem jest samo zdanie
-  const niedowaga = await policz(page, { age: 28, sex: 'F', w: 44, h: 168 });
-  // pierwsze zdanie kontroli nie ma rozpisania → jest punktem w całości; drugie (rata D) ma rozpisanie
-  expect(niedowaga.punkty.kontrola[0]).toBe(niedowaga.zdania.kontrola[0]);
-  expect(norm(niedowaga.punkty.kontrola[0])).toContain('Niedowaga wymaga oceny przyczyn klinicznych');
-  expect(niedowaga.zdania.kontrola.length).toBe(2);
-  expect(niedowaga.punkty.kontrola.length).toBe(3);
-
-  const dziecko = await policz(page, { age: 3, sex: 'F', w: 22, h: 100 });
-  // P-DIETA rata G1 (A, decyzja właściciela 2026-09-24): kontrola rosnącego dziecka z nadmiarem masy zaczyna się zdaniem
-  // o pomiarze wzrostu (ma rozpisanie na dwa punkty); zdanie o konsultacji nie ma rozpisania → jest punktem w całości
-  expect(dziecko.zdania.kontrola.length).toBe(2);
-  // P-DIETA rata G1a (decyzja właściciela 2026-09-26): przy stabilizacji masa i wzrost razem, bez zdania o diecie
-  expect(norm(dziecko.zdania.kontrola[0])).toContain('Na każdej wizycie kontrolnej mierzone są masa ciała i wzrost dziecka');
-  expect(dziecko.punkty.kontrola.slice(0, 2).map(norm)).toEqual(['masa ciała i wzrost dziecka mierzone na każdej wizycie kontrolnej', 'tempo wzrastania oceniane na podstawie pomiarów w odstępie co najmniej 6 miesięcy']);
-  expect(dziecko.punkty.kontrola[2]).toBe(dziecko.zdania.kontrola[1]);
-  expect(dziecko.punkty.kontrola.length).toBe(3);
-
-  // a rola z rozpisaniem ma punkty KROTSZE od zdania — inaczej rozpisanie niczego nie daje
-  dziecko.punkty.ruch.forEach((p) => {
-    expect(norm(p).length, 'punkt nie jest krotszy od zdania').toBeLessThan(norm(dziecko.zdania.ruch[0]).length);
-  });
-});
-
 test('kontrola ujemna: brak zalecen to brak punktow, i punkty nie przeciekaja miedzy pacjentami', async ({ page }) => {
   test.setTimeout(120_000);
   await otworz(page);

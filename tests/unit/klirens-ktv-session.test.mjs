@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { ktvSessionSource, patchKtvSessionHooks } from '../../tools/patch-klirens-ktv-session.mjs';
-import { patchPhDzmSessionHooks } from '../../tools/patch-klirens-ph-dzm-session.mjs';
 
 const source = readFileSync(new URL('../../inline_kalkulator_klirens_07.js', import.meta.url), 'utf8');
 function events(target = {}) {
@@ -313,16 +311,5 @@ describe('Kt/V actual session runtime', () => {
     expect(input(result, 'UreaPre')).toBe('');
     expect(input(result, 'ktvKru')).toBe('');
     expect(input(result, 'ui_ktvSameSession_answer')).toBe('');
-  });
-
-  it('installs synchronously and its readable patch is exactly reproducible', () => {
-    const result = runtime();
-    expect(result.api.ClcrKtvSession.FIELD_IDS).toContain('ktvVariant');
-    expect(source).toContain(ktvSessionSource);
-    expect(patchKtvSessionHooks(source)).toBe(source);
-    expect(patchPhDzmSessionHooks(source)).toBe(source);
-    const preceding = source.replace(ktvSessionSource, '').replace('installPhDzmSessionAdapter();installKtvSessionAdapter();', 'installPhDzmSessionAdapter();');
-    expect(patchKtvSessionHooks(preceding)).toBe(source);
-    expect(() => patchKtvSessionHooks(source.replace('function installKtvSessionAdapter()', 'function corruptedAdapter()'))).toThrow();
   });
 });

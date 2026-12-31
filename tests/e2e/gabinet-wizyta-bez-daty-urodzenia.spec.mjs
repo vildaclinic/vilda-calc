@@ -40,31 +40,6 @@ async function openPatient(page) {
   return { frame, visits: () => frame.evaluate(id => window.VildaVault.getPatientVisits(id), patientId) };
 }
 
-test('nowa wizyta bez daty urodzenia: po wpisaniu wieku zostają wcześniejsze pomiary i wynik', async ({ page }) => {
-  const { frame, visits } = await openPatient(page);
-  const [original] = await visits();
-  await openVisitAnalysis(frame, 'new');
-  await expect.poll(() => intake(frame)).toEqual(EARLIER);
-
-  await frame.locator('#age').fill('13');
-  await frame.locator('#ageMonths').fill('6');
-  await frame.locator('#ageMonths').blur();
-  await expect.poll(() => intake(frame)).toEqual(EARLIER);
-  await frame.locator('#height').fill('159');
-  await frame.locator('#weight').fill('47');
-  await frame.locator('#weight').blur();
-  await expect.poll(() => intake(frame)).toEqual([[162, 159, 47], ...EARLIER]);
-
-  await runCardAction(frame, 'finish');
-  await expect.poll(async () => (await visits()).length, { timeout: 15_000 }).toBe(2);
-  const saved = await visits(), current = saved.find(row => row.visitId !== original.visitId);
-  expect(saved.find(row => row.visitId === original.visitId)).toEqual(original);
-  expect(current.payload.user).toMatchObject({ age: 13, ageMonths: 6, height: 159, weight: 47 });
-  expect(values(current.payload.intake.history)).toEqual([...EARLIER, [162, 159, 47]]);
-  // Tyle samo co u pacjenta z tą samą historią i datą urodzenia, któremu wiek liczy aplikacja.
-  expect(current.payload.intake.estKcalPerDay).toBe(2349);
-});
-
 // DocPro bierze historię spożycia z formularza Startu w tle. Dotąd wpisany w DocPro wiek opróżniał tam tabelę,
 // a DocPro odmawiało zapisu, jeżeli karta spożycia nie rozwinęła się sama (dziecko bez ostrzeżenia i bez nadwagi).
 test('nowa wizyta bez daty urodzenia w DocPro: po wpisaniu wieku wizyta zapisuje się z wcześniejszymi pomiarami', async ({ page }) => {

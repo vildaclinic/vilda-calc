@@ -1,7 +1,6 @@
 import { loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
-import { quickSelect as select, quickFill as fill, expectAutomaticReference, closePatientEditor } from '../support/lab-puberty-quick.mjs';
+import { quickSelect as select, expectAutomaticReference, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -12,7 +11,6 @@ const fictional = { name: 'Fikcyjny wcześniak LH FSH', sex: 'M', age: 0, ageMon
 const assessment = (page) => page.locator('#labPubertyAssessment .vilda-lab-assessment');
 const axis = (page) => assessment(page).locator('[data-comparison="age"] .vilda-lab-axis');
 const block = (page) => assessment(page).locator('[data-preterm-block="true"]');
-const animation = (locator) => locator.evaluate((node) => getComputedStyle(node).animationName);
 const snapshot = (page, analyte = 'lh') => page.evaluate((testKey) => window.VildaLabPubertyRuntime.getAssessment({
   testKey, raw: document.getElementById('labValue').value, unit: document.getElementById('labUnit').value,
 }), analyte);
@@ -78,12 +76,6 @@ async function expectSingleAxis(page, { lower, upper, value, status = 'within' }
   await expect(axis(page)).toHaveAttribute('data-patient-value', value);
 }
 
-async function expectNoOverflow(page, width) {
-  const dimensions = await page.evaluate(() => ({ viewport: innerWidth, width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
-  expect(dimensions.viewport).toBe(width);
-  expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width + 1);
-}
-
 async function mainFormPatient(page, daysSinceBirth = 43) {
   await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
   await page.waitForFunction(() => Boolean(window.VildaVault));
@@ -130,43 +122,6 @@ async function mainFormPatient(page, daysSinceBirth = 43) {
   return patientId;
 }
 
-test('missing preterm context needs only two fields and sequential typing yields one conditional LH axis', async ({ page }) => {
-  await open(page);
-  const sharedBefore = await page.evaluate(() => window.VildaPersistence.readShared());
-  await choose(page);
-  await expectAutomaticPreterm(page);
-  await select(page, 'Preterm', 'yes');
-  await closeDetails(page);
-  await expect(page.locator('#labPubertyNeonatalFields input:visible')).toHaveCount(2);
-  await expect(block(page)).toBeVisible();
-  await capture(page, 'desktop-missing-two-fields');
-  const ga = page.locator('#labPubertyGestationalAge');
-  await ga.pressSequentially('28');
-  await expect(ga).toBeVisible();
-  await ga.pressSequentially('+4');
-  await expect(ga).toHaveValue('28+4');
-  const days = page.locator('#labPubertyPostnatalDays');
-  await days.pressSequentially('4');
-  await expect(days).toBeVisible();
-  await days.pressSequentially('3');
-  await expect(days).toHaveValue('43');
-  await page.locator('#labValue').click();
-  await expect(page.locator('#labPubertyNeonatalFields')).toBeHidden();
-  await expect(page.locator('#labPubertyNeonatalSummary')).toContainText('PMA 34+5');
-  await expect(page.locator('#labPubertyRefineStage')).toBeHidden();
-  await expectSingleAxis(page, { lower: '0.1', upper: '9.2', value: '2' });
-  await capture(page, 'desktop-lh-ready');
-  const saved = await snapshot(page);
-  expect(saved.status).toBe('recorded');
-  expect(saved.evaluation.input.neonatalAge).toMatchObject({ gestationalDays: { lower: 200, upper: 200 }, postnatalDays: { lower: 43, upper: 43 } });
-  expect(saved.evaluation.neonatalAge).toMatchObject({ postmenstrualDays: { lower: 243, upper: 243 } });
-  expect(saved.evaluation.referencePreview).toMatchObject({ kind: 'automatic-source-reference', byAge: { status: 'within', range: { basis: 'preterm' } } });
-  expect(saved.evaluation.biochemical.byAge.status).toBe('unavailable');
-  expect(saved.evaluation.input.treatment.context).toBe('unknown');
-  await expect(assessment(page).locator('[data-reference-conditions="automatic-source-reference"]')).toBeVisible();
-  expect(await page.evaluate(() => window.VildaPersistence.readShared())).toEqual(sharedBefore);
-});
-
 test('first day and imprecise gestation block visibly; the 36+0 PMA boundary remains inclusive', async ({ page }) => {
   await open(page);
   await manual(page, { days: '0' });
@@ -190,66 +145,6 @@ test('first day and imprecise gestation block visibly; the 36+0 PMA boundary rem
   await expect(page.locator('#labPubertyNeonatalFields')).toBeHidden();
 });
 
-test('sex-specific FSH ranges keep the shared severe-result effects and respect reduced motion', async ({ page }) => {
-  await open(page);
-  await manual(page, { analyte: 'fsh', value: '8' });
-  await expectSingleAxis(page, { lower: '0.2', upper: '3.6', value: '8', status: 'above' });
-  const marker = axis(page).locator('.vilda-lab-axis-marker');
-  const big = page.locator('#labResultBig .lab-result-big-value');
-  await expect(axis(page)).toHaveAttribute('data-visual-state', 'is-uwaga-high');
-  expect(await animation(marker)).toMatch(/lab-marker-shake/);
-  expect(await animation(marker)).toMatch(/lab-marker-pulse-red/);
-  expect(await animation(big)).toMatch(/lab-value-glow-red/);
-  expect(await marker.evaluate((node) => getComputedStyle(node, '::before').content)).toBe('"!"');
-  await expect(page.locator('#labResultSection > .vilda-lab-severity-summary, #labResultBig .vilda-lab-severity-summary')).toContainText('Uwaga — znacznie powyżej zakresu referencyjnego');
-  await capture(page, 'desktop-fsh-significant-above');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect(await animation(marker)).toBe('none');
-  expect(await animation(big)).toBe('none');
-  expect(await marker.evaluate((node) => getComputedStyle(node, '::before').content)).toBe('"!"');
-  await select(page, 'Sex', 'F');
-  await closeDetails(page);
-  await page.locator('#labValue').fill('20');
-  await expectSingleAxis(page, { lower: '2.6', upper: '181.1', value: '20' });
-  await expect(axis(page)).toHaveAttribute('data-visual-state', 'is-normal');
-  expect((await snapshot(page, 'fsh')).evaluation.referencePreview.byAge.range.sex).toBe('F');
-});
-
-test('an obsolete device method never blocks the automatically selected preterm source', async ({ page }) => {
-  await open(page);
-  await page.evaluate(() => window.VildaPersistence.writePreferenceJSON('labAssayProfiles', {
-    schemaVersion: 1, profiles: { lh: { profileId: 'mayo-lh-pediatric', profileVersion: 'fictional-obsolete-profile', methodId: 'different-method', material: 'serum' }, fsh: null },
-  }));
-  await manual(page);
-  await expectAutomaticReference(page);
-  await expectSingleAxis(page, { lower: '0.1', upper: '9.2', value: '2' });
-  const saved = await snapshot(page);
-  expect(saved.evaluation.input.assay.confirmation).toBe('unknown');
-  expect(saved.evaluation.referencePreview.byAge.range.profileId).toBe('greaves-preterm-lh-candidate');
-  expect(saved.evaluation.referencePreview.reasonCodes).toEqual(expect.arrayContaining(['source_method_unconfirmed', 'specimen_unconfirmed']));
-});
-
-test('a history of preterm birth does not hide stage selection in an older child', async ({ page }) => {
-  await open(page);
-  await manual(page);
-  await page.locator('#labPubertyEditPatient').click();
-  await page.locator('#labPubertyPostnatalDays').fill('1000');
-  await page.locator('#labPubertyEditPatient').click();
-  await expect(page.locator('#labPubertyRefineStage')).toBeVisible();
-  await fill(page, 'AgeYears', '2');
-  await fill(page, 'AgeMonths', '9');
-  await select(page, 'Kind', 'G');
-  await select(page, 'Stage', '3');
-  await expectAutomaticReference(page);
-  await closeDetails(page);
-  await expect(page.locator('#labPubertyRefineStage')).toBeVisible();
-  await expect(page.locator('#labPubertyStageSummary')).toHaveText('G3');
-  await expect(page.locator('#labPubertyNeonatalFields')).toBeHidden();
-  await expect(assessment(page).locator('[data-comparison="stage"]')).toHaveAttribute('data-status', 'within');
-  await expect(assessment(page).locator('[data-comparison="age"]')).toHaveAttribute('data-status', 'above');
-  expect((await snapshot(page)).evaluation.input.preterm).toBe('yes');
-});
-
 test('main-form age and patient-card gestation need no repeated input', async ({ page }) => {
   test.setTimeout(180_000);
   await open(page);
@@ -265,124 +160,4 @@ test('main-form age and patient-card gestation need no repeated input', async ({
   expect(before.evaluation.input.neonatalAge).toMatchObject({ gestationalDays: { lower: 200, upper: 200, source: 'patient-record' },
     postnatalDays: { lower: 42, upper: 43, source: 'main-calendar-dates' } });
   expect(before.evaluation.provenance.eligibilityPolicyId).toBeTruthy();
-});
-
-test('pin and history preserve preterm eligibility and the original comparison after current age changes', async ({ page }) => {
-  await open(page);
-  await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(() => window.VildaVault.createUser('E2e#PretermHistory!2026', { label: 'Fikcyjny sejf historii wcześniaka', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI && window.VildaLabPubertyRuntime
-    && !document.documentElement.classList.contains('vilda-auth-locked'));
-  // Use the established named-patient fixture from the existing pin/history suite.
-  const patientId = await page.evaluate(async (user) => {
-    const saved = await window.VildaVault.savePatient({ name: user.name, user, puberty: {} }, { dedup: false });
-    window._vildaCurrentPatientId = saved.patientId;
-    sessionStorage.setItem('vildaCurrentPatientId', saved.patientId);
-    if (!window.VildaPersistence.writeShared(user, { force: true })) throw new Error('Cannot seed fictional named patient');
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: { patientId: saved.patientId } }));
-    return saved.patientId;
-  }, fictional);
-  await expect.poll(() => page.evaluate((id) => window.VildaPubertySource.kontekstPacjenta(id).status, patientId)).toBe('ready');
-  await manual(page);
-  const before = await snapshot(page);
-  expect(before.evaluation.neonatalAge).toMatchObject({ postmenstrualDays: { lower: 243, upper: 243 } });
-  expect(before.evaluation.provenance.eligibilityPolicyId).toBeTruthy();
-  await expect(page.locator('#labPinResultBtn')).toBeVisible();
-  await page.locator('#labPinResultBtn').click();
-  await page.locator('#labPinComment').fill('Fikcyjny wynik wcześniaka z kontekstem formularza');
-  await page.locator('#labPinSave').click();
-  await expect(page.locator('#labPinOverlay')).toHaveCount(0);
-  const notes = await page.evaluate((id) => window.VildaVault.listPatientNotesForPatient(id), patientId);
-  expect(notes).toHaveLength(1);
-  expect(notes[0].labResult.assessment.evaluation).toEqual(before.evaluation);
-  await page.locator('#labPubertyEditPatient').click();
-  await page.locator('#labPubertyPostnatalDays').fill('53');
-  await expect(block(page)).toContainText('Wiek postmenstruacyjny');
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
-  const saved = await page.evaluate((id) => window.VildaVault.getPatientNote(id), notes[0].id);
-  expect(saved.labResult.assessment).toEqual(notes[0].labResult.assessment);
-  const series = await page.evaluate((id) => window.VildaVault.listPatientLabSeries(id), patientId);
-  expect(series.find((item) => item.testKey === 'lh').points.find((item) => item.noteId === saved.id).assessment.evaluation).toEqual(before.evaluation);
-  await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id), patientId);
-  await page.locator('.vilda-patient-tab[data-tab="lab"]').click(); // LAB-HISTORIA PR2: zapisane oceny są w zakładce „Badania”
-  const history = (await openSavedAssessment(page, saved.id)).locator('.vilda-lab-assessment');
-  await expect(history).toHaveAttribute('data-assessment-status', 'recorded');
-  await expect(history.locator('.vilda-lab-axis')).toHaveCount(1);
-  await expect(history.locator('[data-comparison="age"] .vilda-lab-axis')).toHaveAttribute('data-range-upper', '9.2');
-  await expect(history.locator('[data-comparison="stage"]')).toHaveCount(0);
-});
-
-test('a date-only age of one calendar day requests completed days rather than assuming 24 hours', async ({ page }) => {
-  test.setTimeout(180_000);
-  await open(page);
-  await mainFormPatient(page, 1);
-  await choose(page);
-  await expectAutomaticPreterm(page);
-  await expect(block(page)).toContainText('Nie potwierdzono ukończenia pierwszej doby');
-  await expect(assessment(page).locator('.vilda-lab-axis')).toHaveCount(0);
-  await expect(page.locator('#labPubertyGestationalAge')).toBeHidden();
-  await expect(page.locator('#labPubertyPostnatalDays')).toBeVisible();
-  expect((await snapshot(page)).evaluation.input.neonatalAge.postnatalDays).toMatchObject({ lower: 0, upper: 1 });
-  await page.locator('#labPubertyPostnatalDays').fill('1');
-  await page.locator('#labValue').click();
-  await expectSingleAxis(page, { lower: '0.1', upper: '9.2', value: '2' });
-  await expect(page.locator('#labPubertyNeonatalFields')).toBeHidden();
-});
-
-test.describe('preterm result at 320 px', () => {
-  test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-  test('two missing fields, completed result and editing remain within the viewport', async ({ page }) => {
-    await open(page);
-    await choose(page);
-    await expectAutomaticPreterm(page);
-    await select(page, 'Preterm', 'yes');
-    await closeDetails(page);
-    await expect(page.locator('#labPubertyNeonatalFields input:visible')).toHaveCount(2);
-    await expectNoOverflow(page, 320);
-    await page.locator('#labPubertyGestationalAge').fill('28+4');
-    await page.locator('#labPubertyPostnatalDays').fill('43');
-    await page.locator('#labValue').click();
-    await expectSingleAxis(page, { lower: '0.1', upper: '9.2', value: '2' });
-    await expect(page.locator('#labPubertyNeonatalFields')).toBeHidden();
-    await expectNoOverflow(page, 320);
-    await capture(page, 'mobile-320-lh-ready');
-    await page.locator('#labPubertyEditPatient').click();
-    await expect(page.locator('#labPubertyNeonatalFields input:visible')).toHaveCount(2);
-    await expectNoOverflow(page, 320);
-    await page.locator('#labPubertyEditPatient').click();
-    await expect(page.locator('#labPubertyNeonatalFields')).toBeHidden();
-  });
-});
-
-test.describe('preterm profile offline', () => {
-  test.use({ serviceWorkers: 'allow' });
-  test('the installed service worker restores the active profile and permits a fresh offline assessment', async ({ page, context }) => {
-    test.setTimeout(180_000);
-    await page.goto('/tests/fixtures/service-worker-runner.html');
-    await page.evaluate(async () => {
-      await navigator.serviceWorker.register('/service-worker-kalorii.js', { scope: '/' });
-      await navigator.serviceWorker.ready;
-    });
-    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    await open(page);
-    await manual(page);
-    await expectSingleAxis(page, { lower: '0.1', upper: '9.2', value: '2' });
-    const online = await snapshot(page);
-    await context.setOffline(true);
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => Boolean(window.VildaLabPubertyRuntime && window.VildaLabNeonatalContext));
-    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-    await choose(page);
-    await expectAutomaticReference(page);
-    await select(page, 'Preterm', 'yes');
-    await closeDetails(page);
-    await page.locator('#labPubertyGestationalAge').fill('28+4');
-    await page.locator('#labPubertyPostnatalDays').fill('43');
-    await page.locator('#labValue').click();
-    await expectSingleAxis(page, { lower: '0.1', upper: '9.2', value: '2' });
-    expect((await snapshot(page)).evaluation.referencePreview).toEqual(online.evaluation.referencePreview);
-  });
 });

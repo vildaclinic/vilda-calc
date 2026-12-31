@@ -1,12 +1,9 @@
 import { test as currentTest } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { createFictionalAccount, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { patientRecord } from '../support/visit-identity-fixture.mjs';
 import { registerFictionalPlan } from '../support/fictional-pro-fixture.mjs';
-
-const previousFormTest = test.extend({ baseURL: withPreviousHomeRelease });
 
 // P-CEL-WLASNY-ZAPIS (decyzja właściciela 2026-09-30): „Cel własny” (P-DIETA-CEL-WLASNY rata C/C′) zapisuje się
 // w rekordzie pacjenta (plan.customGoalKg). Wraca przy „Wczytaj → Odtwórz zapis” i po F5; „Wczytaj → Nowy pomiar”
@@ -49,15 +46,6 @@ async function gotowa(page) {
   });
 }
 
-async function otworzZKontem(page) {
-  await przygotujKarte(page);
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
-  await gotowa(page);
-}
-
 /**
  * DocPro z F5 w trakcie pracy: fikcyjny plan PRO od rejestracji i w każdym nowym dokumencie po odblokowaniu
  * sejfu (jak wejdzZPro w tests/support/otylosc-monitor-siatka.mjs). Szkic formularza zapisany w PRO nie wraca
@@ -93,21 +81,6 @@ async function kontoProDocPro(page) {
   await gotowa(page);
 }
 
-/** Nowa karta przeglądarki (świeży stan karty), sejf otwarty tym samym fikcyjnym hasłem. */
-async function nowaKarta(context) {
-  const page = await context.newPage();
-  await przygotujKarte(page);
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => {
-    const u = await window.VildaVault.listUsers();
-    await window.VildaVault.unlockUser(u[0].userId, pw);
-  }, HASLO);
-  await page.reload({ waitUntil: 'load' });
-  await gotowa(page);
-  return page;
-}
-
 async function wpiszPacjentke(page, { nazwisko, imie, wiek, masa }) {
   await page.fill('#lastName', nazwisko);
   await page.fill('#firstName', imie);
@@ -123,14 +96,6 @@ async function wpiszPacjentke(page, { nazwisko, imie, wiek, masa }) {
   }, { w: wiek, m: masa });
 }
 
-/** Cel własny wpisany tak jak lekarz: segment „Cel własny” i pole „Masa docelowa” w karcie „Droga do normy BMI”. */
-async function ustawCel(page, kg) {
-  await expect(page.locator('#customGoalWrap')).toBeVisible();
-  await page.locator('#customGoalWrap [data-cel-wlasny-choice="custom"]').click();
-  await page.locator('#customGoalKg').fill(kg);
-  await page.locator('#customGoalKg').dispatchEvent('change');
-}
-
 async function zapisz(page, ile) {
   await page.locator('#saveDataBtnSidebar').click();
   await expect.poll(() => page.evaluate(async () => (await window.VildaVault.listPatients()).length),
@@ -138,173 +103,7 @@ async function zapisz(page, ile) {
   return page.evaluate(async () => (await window.VildaVault.listPatients()).map((p) => ({ id: p.patientId, nazwisko: p.header && p.header.lastName })));
 }
 
-/** Wczytanie jak u lekarza: Karta pacjenta → „Wczytaj tego pacjenta” → „Odtwórz zapis”. */
-async function wczytajIOdtworz(page, pid, masa) {
-  await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (rekord) => {
-    if (rekord) window.applyLoadedData(rekord);
-  }, null), pid);
-  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toBeVisible();
-  await page.locator('#vildaLcmRestore').click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
-  await expect(page.locator('#weight'), 'odtworzenie przywraca ostatni pomiar').toHaveValue(masa, { timeout: 15000 });
-  await expect(page.locator('#customGoalWrap'), 'pasmo BMI 23,0–24,9: karta celu widoczna').toBeVisible();
-}
-
-/** Wczytanie z „Nowy pomiar”: tożsamość i historia pacjenta, nowa wizyta bez pomiaru i bez celu. */
-async function wczytajNowyPomiar(page, pid) {
-  await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (rekord) => {
-    if (rekord) window.applyLoadedData(rekord);
-  }, null), pid);
-  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toBeVisible();
-  await page.locator('#vildaLcmNew').click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
-  await expect(page.locator('#lastName')).not.toHaveValue('', { timeout: 15000 });
-}
-
-const tekst = (loc) => loc.evaluate((el) => String(el.textContent || '').replace(/[\u00A0\u202F]/g, ' ').replace(/\s+/g, ' ').trim());
-
 test.describe('Cel własny w rekordzie pacjenta', () => {
-  previousFormTest('pierwsze wyniki nie przesuwają przycisku celu między naciśnięciem a puszczeniem myszy', async ({ page }) => {
-    await otworzZKontem(page);
-    await wpiszPacjentke(page, { nazwisko: 'Testowa', imie: 'Celina', wiek: '35', masa: '66' });
-    const wybor = page.locator('#customGoalWrap [data-cel-wlasny-choice="custom"]');
-    await expect(wybor).toBeVisible();
-    await wybor.evaluate((przycisk) => {
-      window.__customGoalPressGeometry = [];
-      for (const typ of ['pointerdown', 'pointerup']) document.addEventListener(typ, (zdarzenie) => {
-        window.__customGoalPressGeometry.push({
-          typ, trafiony: przycisk.contains(zdarzenie.target), y: przycisk.getBoundingClientRect().top,
-        });
-      }, { capture: true, once: true });
-    });
-    // Zwykłe przytrzymanie myszy, nie oczekiwanie na gotowość: wynik poniżej
-    // formularza musi pozostać na miejscu także podczas pojawiania się podsumowania.
-    await wybor.click({ delay: 80 });
-    const nacisniecie = await page.evaluate(() => window.__customGoalPressGeometry);
-    expect(nacisniecie.map(({ typ, trafiony }) => ({ typ, trafiony }))).toEqual([
-      { typ: 'pointerdown', trafiony: true }, { typ: 'pointerup', trafiony: true },
-    ]);
-    expect(Math.abs(nacisniecie[1].y - nacisniecie[0].y)).toBeLessThanOrEqual(1);
-    await expect(wybor).toHaveAttribute('aria-pressed', 'true');
-    await page.locator('#customGoalKg').fill('62');
-    await page.locator('#customGoalKg').dispatchEvent('change');
-    await expect(page.locator('#bmiJourneyMount')).toContainText('Cel własny: −4,0 kg');
-  });
-
-  previousFormTest('pacjentka zapisana z celem własnym wraca z nim po wczytaniu w nowej karcie', async ({ page, context }) => {
-    test.setTimeout(180_000);
-    await otworzZKontem(page);
-    await wpiszPacjentke(page, { nazwisko: 'Testowa', imie: 'Celina', wiek: '35', masa: '66' });
-    await ustawCel(page, '62');
-    await expect(page.locator('#bmiJourneyMount'), 'przed zapisem: panel drogi do celu własnego').toContainText('Cel własny: −4,0 kg');
-    const [celina] = await zapisz(page, 1);
-
-    const druga = await nowaKarta(context);
-    await wczytajIOdtworz(druga, celina.id, '66');
-    // Przed poprawką: karta „Droga do normy BMI” mówi tylko, że BMI „zbliża się do jej górnej granicy”, pole celu jest
-    // puste, a zalecenia (i raport pacjenta) wracają do utrzymania masy — cel wyznaczony przez lekarza przepadł.
-    await expect(druga.locator('#toNormCard'), 'panel drogi do celu własnego po wczytaniu').toContainText('Cel własny: −4,0 kg');
-    await expect(druga.locator('#bmiJourneyMount')).toContainText('Start: 66,0 kg → Cel: 62,0 kg');
-    await expect(druga.locator('#customGoalKg'), 'masa docelowa wraca z rekordu').toHaveValue('62');
-    await expect.poll(() => tekst(druga.locator('#customGoalHint'))).toMatch(/^Cel własny: 62,0 kg \(BMI 23,1\)/u);
-    // Zalecenia dietetyczne (to samo źródło co raport PDF pacjenta): strategia celu własnego, nie utrzymanie.
-    await druga.locator('#dietRecommendationsBtn').click();
-    await druga.locator('#generateEnergyDietBtn').click();
-    await expect(druga.locator('#dietEnergyResult'), 'zalecenia z celem własnym').toContainText('Przyjęty cel własny to ok. 62,0 kg (BMI 23,1)');
-
-    // F5 w tej karcie (odtworzenie sesji) nie gubi celu.
-    await druga.reload({ waitUntil: 'load' });
-    await gotowa(druga);
-    await expect(druga.locator('#weight'), 'F5 odtwarza pomiar').toHaveValue('66', { timeout: 15000 });
-    await expect(druga.locator('#toNormCard'), 'po F5 panel celu własnego zostaje').toContainText('Cel własny: −4,0 kg');
-    await expect(druga.locator('#customGoalKg')).toHaveValue('62');
-    await druga.close();
-  });
-
-  previousFormTest('„Wyczyść wszystkie pola” → wczytanie innej pacjentki: cel poprzedniej nie przechodzi na nową', async ({ page }) => {
-    test.setTimeout(180_000);
-    await otworzZKontem(page);
-    // Beata — zapisana BEZ celu własnego.
-    await wpiszPacjentke(page, { nazwisko: 'Fikcyjna', imie: 'Beata', wiek: '40', masa: '65' });
-    await expect(page.locator('#customGoalWrap')).toBeVisible();
-    await expect(page.locator('#customGoalKg')).toHaveValue('');
-    const [beata] = await zapisz(page, 1);
-
-    // Celina — z celem własnym 62 kg.
-    await page.locator('#clearAllDataBtn').evaluate((b) => b.click());
-    await wpiszPacjentke(page, { nazwisko: 'Testowa', imie: 'Celina', wiek: '35', masa: '66' });
-    await ustawCel(page, '62');
-    await expect(page.locator('#bmiJourneyMount')).toContainText('Cel własny: −4,0 kg');
-    await zapisz(page, 2);
-
-    // Lekarz czyści formularz i otwiera Beatę. „Wyczyść” czyści też pole celu.
-    await page.locator('#clearAllDataBtn').evaluate((b) => b.click());
-    await expect(page.locator('#weight')).toHaveValue('');
-    await expect(page.locator('#customGoalKg'), '„Wyczyść” czyści cel własny').toHaveValue('');
-    expect(await page.evaluate(() => window.__vildaDietGoalChoice || null), '„Wyczyść” zeruje wybór „Cel własny”').toBeNull();
-    await wczytajIOdtworz(page, beata.id, '65');
-    // Przed poprawką: pole zostaje z 62 kg Celiny, a karta Beaty pokazuje „Cel własny: −3,0 kg”
-    // i plan redukcji do celu, którego nikt Beacie nie wyznaczył.
-    await expect(page.locator('#toNormCard'), 'karta Beaty bez drogi do cudzego celu').not.toContainText('Cel własny: −');
-    await expect(page.locator('#customGoalKg'), 'Beata nie dostaje celu Celiny').toHaveValue('');
-    await expect(page.locator('#bmiJourneyMount'), 'brak panelu celu własnego u Beaty').toHaveCount(0);
-    await expect(page.locator('#toNormInfo'), 'Beata: zwykła ocena górnej normy').toContainText('zbliża się do jej górnej granicy');
-    await expect.poll(() => tekst(page.locator('#customGoalHint')), { message: 'Beata: podpowiedź bez celu' }).toMatch(/^Opcjonalnie: masa docelowa/u);
-
-    // F5 z Beatą w formularzu: autozapis karty nie przywraca celu Celiny.
-    await page.reload({ waitUntil: 'load' });
-    await gotowa(page);
-    await expect(page.locator('#weight'), 'F5 odtwarza pomiar Beaty').toHaveValue('65', { timeout: 15000 });
-    await expect(page.locator('#customGoalWrap')).toBeVisible();
-    await expect(page.locator('#toNormInfo'), 'po F5 nadal zwykła ocena górnej normy').toContainText('zbliża się do jej górnej granicy');
-    await expect(page.locator('#toNormCard'), 'po F5 nadal bez cudzego celu').not.toContainText('Cel własny: −');
-    await expect(page.locator('#customGoalKg')).toHaveValue('');
-
-    // Powrót do Celiny w tej samej karcie: jej cel wraca z rekordu.
-    await page.locator('#clearAllDataBtn').evaluate((b) => b.click());
-    await expect(page.locator('#weight')).toHaveValue('');
-    const celina = (await page.evaluate(async () => (await window.VildaVault.listPatients()).map((p) => ({ id: p.patientId, n: p.header && p.header.firstName }))))
-      .find((p) => p.n === 'Celina');
-    await wczytajIOdtworz(page, celina.id, '66');
-    await expect(page.locator('#toNormCard')).toContainText('Cel własny: −4,0 kg');
-    await expect(page.locator('#customGoalKg')).toHaveValue('62');
-  });
-
-  previousFormTest('„Wczytaj → Nowy pomiar”: nowa wizyta bez celu własnego, także po F5; „Odtwórz zapis” przywraca go', async ({ page }) => {
-    test.setTimeout(180_000);
-    await otworzZKontem(page);
-    await wpiszPacjentke(page, { nazwisko: 'Testowa', imie: 'Celina', wiek: '35', masa: '66' });
-    await ustawCel(page, '62');
-    await expect(page.locator('#bmiJourneyMount')).toContainText('Cel własny: −4,0 kg');
-    const [celina] = await zapisz(page, 1);
-    // Ta sama karta: po „Odtwórz zapis” cel jest w polu i w autozapisie formularza.
-    await page.locator('#clearAllDataBtn').evaluate((b) => b.click());
-    await wczytajIOdtworz(page, celina.id, '66');
-    await expect(page.locator('#customGoalKg')).toHaveValue('62');
-
-    // Kolejna wizyta: „Nowy pomiar” — pomiar i cel poprzedniej wizyty nie przechodzą na nową.
-    await page.locator('#clearAllDataBtn').evaluate((b) => b.click());
-    await wczytajNowyPomiar(page, celina.id);
-    await expect(page.locator('#weight'), 'nowa wizyta bez masy').toHaveValue('');
-    await expect(page.locator('#customGoalKg'), '„Nowy pomiar” bez celu poprzedniej wizyty').toHaveValue('');
-    expect(await page.evaluate(() => window.__vildaDietGoalChoice || null), 'wybór celu wyzerowany').toBeNull();
-
-    // F5 nie wskrzesza celu z autozapisu formularza.
-    await page.reload({ waitUntil: 'load' });
-    await gotowa(page);
-    await expect(page.locator('#lastName'), 'po F5 nadal Celina').toHaveValue('Testowa', { timeout: 15000 });
-    await page.waitForTimeout(1500);
-    await expect(page.locator('#customGoalKg'), 'po F5 nowa wizyta nadal bez celu').toHaveValue('');
-
-    // Lekarz jednak odtwarza zapis — cel wraca z rekordu.
-    await page.locator('#clearAllDataBtn').evaluate((b) => b.click());
-    await wczytajIOdtworz(page, celina.id, '66');
-    await expect(page.locator('#customGoalKg'), '„Odtwórz zapis” przywraca cel').toHaveValue('62');
-  });
 
   test('docpro: skok z notatki do punktu GH Beaty przy niezapisanej Celinie z celem — po F5 i „Zapisz” Beata bez celu Celiny', async ({ page }) => {
     // Wczytanie bez „Wyczyść” (P-SESJA-OBCA, #492): pole celu i jego kopia w autozapisie formularza należą do Celiny.

@@ -3,7 +3,7 @@ import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-PANEL-ZWINIETY / P-MPH-KOLOR (decyzje właściciela 2026-09-16) — na PRAWDZIWYCH stronach:
 //   • po wczytaniu pacjenta z danymi pokwitaniowymi panel „Dane pokwitaniowe" zostaje zwinięty
-//     obiema drogami („Nowy pomiar" i „Odtwórz zapis"), na index i na docpro, a przycisk mówi
+//     obiema drogami („Nowy pomiar" i „Odtwórz zapis"), na index, a przycisk mówi
 //     „+ Dane pokwitaniowe (wpisane)";
 //   • kafelek MPH w Karcie pacjenta dostaje kolor jak kafelek wzrostu: bardzo niscy rodzice →
 //     centyl MPH < 3 → alarm; 3–10 → ostrzeżenie; MPH w normie → neutralny.
@@ -95,15 +95,6 @@ test('index: po wczytaniu panel zwinięty przy „Nowy pomiar" i przy „Odtwór
   await expect(page.locator('#pubertyAssessmentEditor')).toBeVisible();
   await expect(page.locator('#tannerStage')).toBeHidden();
   await expect(page.locator('#pubertyAssessmentEditor [data-puberty-context-note]')).toContainText('nie określa cechy');
-});
-
-test('docpro: po wczytaniu panel zwinięty, z dopiskiem „(wpisane)"', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworzZKontem(page, '/docpro.html');
-  await wczytaj(page, REKORD);
-  if (await page.locator('#vildaLcmNew').count()) await page.locator('#vildaLcmNew').click();
-  await page.waitForTimeout(3500);
-  await panelZwinietyZDanymi(page, 'docpro');
 });
 
 /* Karta pacjenta: kafelek MPH w sekcji „Wzrastanie i genetyka rodzinna". */

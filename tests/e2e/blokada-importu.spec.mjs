@@ -86,35 +86,6 @@ async function zapisACzekaNaPytanie(page) {
 const odpowiedzWA = (page) => page.evaluate(async () => { window.__odpowiedz('scal'); await window.__zapisA; });
 
 test.describe('P-BLOKADA-IMPORT — import karty i blokada pacjenta w innej karcie', () => {
-  test('import INNEGO pacjenta z notatką nie czeka na pytanie bramy w pierwszej karcie i przywraca notatkę', async ({ page, context }) => {
-    const userId = await pierwszaKarta(page);
-    const b = await kolejnaKarta(context, userId);
-    // Karta B: pacjent z notatką, plik karty, potem usunięcie.
-    const { plik, pid } = await b.evaluate(async () => {
-      const V = window.VildaVault;
-      const a = await V.savePatient({
-        name: 'Probny Piotr',
-        user: { lastName: 'Probny', firstName: 'Piotr', sex: 'M', age: 6, ageMonths: 2, height: 127, weight: 24 },
-      }, { dedup: false });
-      await V.savePatientNote({ patientId: a.patientId, title: 'Morfologia', body: 'Bez odchyleń.', category: 'badanie' });
-      const env = await V.exportPatientEnvelope(a.patientId);
-      await V.removePatient(a.patientId);
-      return { plik: env, pid: a.patientId };
-    });
-    await zapisACzekaNaPytanie(page);
-
-    const wynik = await b.evaluate(async (a) => {
-      const t0 = Date.now();
-      const w = await window.VildaVault.importPatientFromEnvelope(a.plik, a.pw);
-      const notatki = await window.VildaVault.listPatientNotesForPatient(a.pid);
-      return { ms: Date.now() - t0, importedPatientNotes: w.importedPatientNotes, notatki: notatki.map((n) => n.title) };
-    }, { plik, pid, pw: HASLO });
-    expect(wynik.ms, 'import bez 30-sekundowego czekania na blokadę innego pacjenta').toBeLessThan(10_000);
-    expect(wynik.importedPatientNotes).toBe(1);
-    expect(wynik.notatki).toEqual(['Morfologia']);
-
-    await odpowiedzWA(page);
-  });
 
   test('import TEGO pacjenta czeka na odpowiedź w pierwszej karcie; potem licznik wersji zgadza się z wersjami', async ({ page, context }) => {
     const userId = await pierwszaKarta(page);

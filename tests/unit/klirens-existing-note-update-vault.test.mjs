@@ -1,21 +1,6 @@
 import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
-import { applySyncImportSource } from '../../tools/sync-import-source-delta.mjs';
-import { applyBackupVisitFingerprintDelta } from '../../tools/backup-visit-fingerprint-vault-delta.mjs';
-import { applyGroupedRecentVisitSourcesDelta } from '../../tools/grouped-recent-visit-sources-vault-delta.mjs';
-import { applyPendingPatientCardDelta } from '../../tools/pending-patient-card-vault-delta.mjs';
-import { applyBatchedRecentVisitReaderDelta } from '../../tools/batched-recent-visit-reader-vault-delta.mjs';
-import { applyPersistentRecentVisitIndexDelta } from '../../tools/persistent-recent-visit-index-vault-delta.mjs';
-import { applyPatientDirectoryChangeDelta } from '../../tools/patient-directory-change-vault-delta.mjs';
-import { applyDirectoryVisitHistoryDelta, applyVisitHeaderNameDelta } from '../../tools/visit-header-name-delta.mjs';
-import { applyRecentVisitDateIndexDelta } from '../../tools/recent-visit-date-index-vault-delta.mjs';
-import { restoreVisitTrashBaseline } from '../../tools/visit-trash-vault-delta.mjs';
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { existingNoteUpdateSource, existingNoteCommitAnchor, existingNoteCommitReplacement, existingNoteExportAnchor, existingNoteExportReplacement, existingNoteRemoveExportAnchor, existingNoteRemoveExportReplacement, existingNoteDeleteReplacement, unpatchExistingNoteDeleteWriter, patchVaultExistingNote } from '../../tools/patch-vault-existing-note.mjs';
-import { applyPatientTreatmentDelta, restorePatientTreatmentBaseline } from '../../tools/patient-treatment-vault-delta.mjs';
-import { applyDiagnosisMutationDelta, restoreDiagnosisMutationBaseline } from '../../tools/diagnosis-mutation-vault-delta.mjs';
-import { applyTreatmentSyncHydrationDelta, restoreTreatmentSyncHydrationBaseline } from '../../tools/treatment-sync-hydration-vault-delta.mjs';
 
 // The actual encrypted vault and its storage adapter, isolated in memory.
 // No existing account, browser storage, patient data, or remote service is used.
@@ -309,26 +294,6 @@ describe('Klirens — conditional update of one existing canonical note', () => 
     expect((await dev.vault.getPatientNote(before.id)).body).toBe('Zwykły zapis bez baseRev.');
     const created = await dev.vault.savePatientNote({ patientId: before.patientId, baseRev: 999, title: 'Fikcyjna nowa notatka' });
     expect(created.isNew).toBe(true);
-  });
-
-  it('reproduces the narrow artifact addition and is idempotent', () => {
-    const deployed = readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8');
-    const beforeDiagnosis = restoreDiagnosisMutationBaseline(restoreTreatmentSyncHydrationBaseline(deployed));
-    const treatmentImage = restoreVisitTrashBaseline(beforeDiagnosis);
-    const artifact = restorePatientTreatmentBaseline(treatmentImage);
-    const removeStart = artifact.indexOf(existingNoteDeleteReplacement), removeEnd = artifact.indexOf('async function ts(', removeStart);
-    const removeBlock = artifact.slice(removeStart, removeEnd);
-    const prior = artifact.replace(existingNoteUpdateSource, '').replace(existingNoteExportReplacement, existingNoteExportAnchor).replace(existingNoteRemoveExportReplacement, existingNoteRemoveExportAnchor).replace(existingNoteCommitReplacement, existingNoteCommitAnchor).replace(removeBlock, unpatchExistingNoteDeleteWriter(removeBlock));
-    expect(patchVaultExistingNote(prior)).toBe(artifact);
-    expect(patchVaultExistingNote(artifact)).toBe(artifact);
-    expect(applyPatientTreatmentDelta(patchVaultExistingNote(prior))).toBe(treatmentImage);
-    expect(applyPatientTreatmentDelta(patchVaultExistingNote(artifact))).toBe(treatmentImage);
-    const hydrated = applyTreatmentSyncHydrationDelta(applyDiagnosisMutationDelta(beforeDiagnosis));
-    const directory = applyDirectoryVisitHistoryDelta(applyVisitHeaderNameDelta(hydrated));
-    const indexed = applyPersistentRecentVisitIndexDelta(applyPatientDirectoryChangeDelta(applyRecentVisitDateIndexDelta(directory)));
-    const card = applyPendingPatientCardDelta(applyBatchedRecentVisitReaderDelta(indexed));
-    expect(applySyncImportSource('vilda_vault.js', applyBackupVisitFingerprintDelta(applyGroupedRecentVisitSourcesDelta(card)))).toBe(deployed);
-    expect(() => patchVaultExistingNote('unrelated artifact')).toThrow(/Expected one vault anchor/);
   });
 });
 

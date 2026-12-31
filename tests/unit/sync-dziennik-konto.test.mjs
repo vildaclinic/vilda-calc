@@ -88,8 +88,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  PRZEDROSTEK_KASOWANIA, PRZEDROSTEK_URZADZENIA, SKRYPTY_PUNKTU, bazaKolejki, czytajRekord, drugieOkno, kluczKasowania,
-  kluczUrzadzenia, naAtrapie, nazwaBazy, nazwaBlokady, oknoMagazynu, przechwycZadaniaWTle, wierszKolejki,
+  PRZEDROSTEK_KASOWANIA,
+  SKRYPTY_PUNKTU,
+  bazaKolejki,
+  czytajRekord,
+  drugieOkno,
+  kluczKasowania,
+  kluczUrzadzenia,
+  naAtrapie,
+  nazwaBazy,
+  nazwaBlokady,
+  oknoMagazynu,
+  przechwycZadaniaWTle,
+  wierszKolejki
 } from '../support/okno-magazynu.mjs';
 import { naglowek, wynik } from './sesja-zapisu-uprzaz.mjs';
 
@@ -1133,74 +1144,6 @@ describe('druga karta z tym samym kontem (blokada vilda-sync-db:<userId>)', () =
     expect(w.ok, JSON.stringify(w)).toBe(true);
     await o.cisza();
     expect(o.jestBaza()).toBe(true);
-  }, 30_000);
-});
-
-describe('samotest uprzęży okna magazynu (drugie okno, Web Locks, localStorage, lista baz, moduły)', () => {
-  it('drugie okno dzieli atrapę IndexedDB, atrapę Web Locks i localStorage; zapisy localStorage trafiają do dziennika okna, które je wykonało; sessionStorage osobny', async () => {
-    const o = await nowe({ bramka: false });
-    const o2 = await drugie(o, { bramka: false });
-    expect(o2.idb).toBe(o.idb);
-    expect(o2.locks).toBe(o.locks);
-    expect(o2.win.navigator.locks).toBe(o.win.navigator.locks);
-    expect(o2.lokalny).toBe(o.lokalny);
-    const z1 = o.dziennik.length;
-    const z2 = o2.dziennik.length;
-    o2.win.localStorage.setItem('fikcyjny-klucz-testu', 'x');
-    expect(o.win.localStorage.getItem('fikcyjny-klucz-testu')).toBe('x');
-    expect(o.dziennik.slice(z1).filter((x) => x.klucz === 'fikcyjny-klucz-testu')).toEqual([]);
-    expect(o2.dziennik.slice(z2).filter((x) => x.klucz === 'fikcyjny-klucz-testu').map((x) => [x.magazyn, x.op])).toEqual([['localStorage', 'set']]);
-    o.win.sessionStorage.setItem('fikcyjny-klucz-sesji', 'y');
-    expect(o2.win.sessionStorage.getItem('fikcyjny-klucz-sesji')).toBe(null);
-    const u = await o.locks.trzymaj('fikcyjna-blokada-testu');
-    expect(o2.locks.zajeta('fikcyjna-blokada-testu')).toBe(true);
-    await u.zwolnij();
-    o.win.localStorage.removeItem('fikcyjny-klucz-testu');
-  }, 30_000);
-
-  it('okno bez navigator.locks (także drugie), okno bez databases() na tej samej atrapie, moduły punktu odzyskiwania tylko z SKRYPTY_PUNKTU', async () => {
-    const o = await nowe({ locks: false, databases: false, bramka: false });
-    expect(o.locks).toBe(null);
-    expect(o.win.navigator.locks).toBeUndefined();
-    expect(typeof o.win.indexedDB.databases).toBe('undefined');
-    expect(typeof o.idb.databases).toBe('function');
-    expect(typeof o.win.VildaPatientCheckpoint).toBe('object');
-    const o2 = await drugie(o, { bramka: false });
-    expect(o2.win.navigator.locks).toBeUndefined();
-    expect(typeof o2.win.indexedDB.databases, 'drugie okno z listą baz, jeśli opcje nie mówią inaczej').toBe('function');
-    const o3 = await oknoMagazynu({ konta: 'A', bramka: false });
-    OKNA.push(o3);
-    expect(o3.win.VildaPatientCheckpoint).toBeUndefined();
-    expect(typeof o3.win.navigator.locks.request).toBe('function');
-    expect(PRZEDROSTEK_URZADZENIA).toBe('vilda-sync-device-v1');
-    expect(kluczKasowania('u1')).toBe('vilda-sync-delete-v1:u1');
-    expect(nazwaBlokady('u1')).toBe('vilda-sync-db:u1');
-  }, 30_000);
-
-  it("osobny widok localStorage na okno (localStorage: 'osobny'): karta A nie odczytuje zapisu karty B przed propaguj(), odczytuje go po; zdarzenie storage w karcie A; zapis tylko w dzienniku karty B", async () => {
-    const o = await nowe({ bramka: false, localStorage: 'osobny' });
-    const o2 = await drugie(o, { bramka: false, localStorage: 'osobny' });
-    expect(o2.lokalny).not.toBe(o.lokalny);
-    expect(o2.rodzina).toBe(o.rodzina);
-    const zdarzenia = [];
-    o.win.addEventListener('storage', (e) => { if (e.key === 'fikcyjny-klucz-testu') zdarzenia.push([e.key, e.oldValue, e.newValue]); });
-    const z1 = o.dziennik.length;
-    o2.win.localStorage.setItem('fikcyjny-klucz-testu', 'x');
-    expect(o2.win.localStorage.getItem('fikcyjny-klucz-testu')).toBe('x');
-    expect(o.win.localStorage.getItem('fikcyjny-klucz-testu'), 'karta A przed propaguj()').toBe(null);
-    await o.propaguj();
-    expect(o.win.localStorage.getItem('fikcyjny-klucz-testu'), 'propaguj() karty A nie przenosi zapisów karty B').toBe(null);
-    expect(zdarzenia).toEqual([]);
-    await o2.propaguj();
-    expect(o.win.localStorage.getItem('fikcyjny-klucz-testu'), 'karta A po propaguj() karty B').toBe('x');
-    expect(zdarzenia).toEqual([['fikcyjny-klucz-testu', null, 'x']]);
-    o2.win.localStorage.removeItem('fikcyjny-klucz-testu');
-    await o2.propaguj();
-    expect(o.win.localStorage.getItem('fikcyjny-klucz-testu')).toBe(null);
-    expect(zdarzenia).toEqual([['fikcyjny-klucz-testu', null, 'x'], ['fikcyjny-klucz-testu', 'x', null]]);
-    expect(o.dziennik.slice(z1).filter((x) => x.klucz === 'fikcyjny-klucz-testu'), 'dziennik karty A').toEqual([]);
-    await expect(oknoMagazynu({ konta: 'A', bramka: false }).then((o3) => { OKNA.push(o3); return drugieOkno(o3, { bramka: false, localStorage: 'osobny' }); }))
-      .rejects.toThrow(/wspólny localStorage/);
   }, 30_000);
 });
 

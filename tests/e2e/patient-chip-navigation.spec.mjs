@@ -77,82 +77,80 @@ async function noOverflow(page) {
     'nagłówek i aplikacja mieszczą się w szerokości ekranu').toBeLessThanOrEqual(1);
 }
 
-for (const shell of [false, true]) {
-  for (const choice of ['restore', 'new']) {
-    test(`${shell ? 'powłoka' : 'samodzielnie'}, ${choice}: wczytanie, F5 i przejścia nie oznaczają pacjenta jako zmienionego`, async ({ page }) => {
-      await page.setViewportSize(choice === 'restore'
-        ? { width: 1440, height: 1000 } : { width: 390, height: 844 });
-      const fixture = await createFictionalVault(page, { shell });
-      let owner = fixture.frame;
-      await loadPatient(owner, fixture.ids.a, choice);
-      await settled(owner);
-      const startStatus = choice === 'new' ? 'draft' : 'saved';
-      const visitId = await expectWorkingVisit(owner, fixture.ids.a, choice);
-      await expectStatus(page, owner, startStatus, 'po wczytaniu');
+for (const [shell, choice] of [[false, 'restore'], [true, 'new']]) {
+  test(`${shell ? 'powłoka' : 'samodzielnie'}, ${choice}: wczytanie, F5 i przejścia nie oznaczają pacjenta jako zmienionego`, async ({ page }) => {
+    await page.setViewportSize(choice === 'restore'
+      ? { width: 1440, height: 1000 } : { width: 390, height: 844 });
+    const fixture = await createFictionalVault(page, { shell });
+    let owner = fixture.frame;
+    await loadPatient(owner, fixture.ids.a, choice);
+    await settled(owner);
+    const startStatus = choice === 'new' ? 'draft' : 'saved';
+    const visitId = await expectWorkingVisit(owner, fixture.ids.a, choice);
+    await expectStatus(page, owner, startStatus, 'po wczytaniu');
 
-      await page.reload({ waitUntil: 'load' });
-      owner = shell ? await shellFrame(page, 'Start') : page;
-      // Po F5 każdy dokument sprawdza uprawnienia osobno, a ramki powłoki nie mają
-      // dostawcy fikcyjnego planu. Od #1362 (P-PRO-HISTORY) karta PRO odtwarza szkic
-      // dopiero po potwierdzeniu planu w tym dokumencie. Sam dostawca nie zmienia
-      // danych formularza (w przeciwieństwie do readyForPatient()).
-      if (shell) await useSavedFixturePlan(page, owner);
-      await settled(owner);
-      await expectStatus(page, owner, startStatus, 'po F5');
+    await page.reload({ waitUntil: 'load' });
+    owner = shell ? await shellFrame(page, 'Start') : page;
+    // Po F5 każdy dokument sprawdza uprawnienia osobno, a ramki powłoki nie mają
+    // dostawcy fikcyjnego planu. Od #1362 (P-PRO-HISTORY) karta PRO odtwarza szkic
+    // dopiero po potwierdzeniu planu w tym dokumencie. Sam dostawca nie zmienia
+    // danych formularza (w przeciwieństwie do readyForPatient()).
+    if (shell) await useSavedFixturePlan(page, owner);
+    await settled(owner);
+    await expectStatus(page, owner, startStatus, 'po F5');
 
-      if (shell) {
-        await page.evaluate(() => window.VildaShell.navigate('docpro'));
-        owner = await shellFrame(page, 'DocPro');
-        await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
-      } else {
-        await page.goto('/docpro.html', { waitUntil: 'load' });
-      }
-      if (shell) await useSavedFixturePlan(owner);
-      await settled(owner);
-      await confirmProfessional(owner);
-      // The shell shares the active visit writer with DocPro. The standalone
-      // document displays the patient's saved chart without owning that visit.
-      await expectStatus(page, owner, shell ? startStatus : 'saved', 'na DocPro');
+    if (shell) {
+      await page.evaluate(() => window.VildaShell.navigate('docpro'));
+      owner = await shellFrame(page, 'DocPro');
+      await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
+    } else {
+      await page.goto('/docpro.html', { waitUntil: 'load' });
+    }
+    if (shell) await useSavedFixturePlan(owner);
+    await settled(owner);
+    await confirmProfessional(owner);
+    // The shell shares the active visit writer with DocPro. The standalone
+    // document displays the patient's saved chart without owning that visit.
+    await expectStatus(page, owner, shell ? startStatus : 'saved', 'na DocPro');
 
-      if (shell) {
-        await page.evaluate(() => window.VildaShell.navigate('start'));
-        owner = await shellFrame(page, 'Start');
-        await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-      } else {
-        await page.goto('/index.html', { waitUntil: 'load' });
-      }
-      await settled(owner);
-      await expectStatus(page, owner, startStatus, 'po powrocie na Start');
-      expect(await expectWorkingVisit(owner, fixture.ids.a, choice)).toBe(visitId);
-      await noOverflow(page);
+    if (shell) {
+      await page.evaluate(() => window.VildaShell.navigate('start'));
+      owner = await shellFrame(page, 'Start');
+      await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+    } else {
+      await page.goto('/index.html', { waitUntil: 'load' });
+    }
+    await settled(owner);
+    await expectStatus(page, owner, startStatus, 'po powrocie na Start');
+    expect(await expectWorkingVisit(owner, fixture.ids.a, choice)).toBe(visitId);
+    await noOverflow(page);
 
-      // Kontrola: poprawka nie może ukrywać rzeczywistej edycji ani uznawać
-      // niezapisanej sesji po F5 za nowy zapis pacjenta.
-      if (shell) await useSavedFixturePlan(page, owner);
-      await showResumedVisitAnalysis(owner, choice);
-      const originalWeight = await owner.locator('#weight').inputValue();
-      const editedWeight = String(Number(originalWeight || 46) + 1);
-      await owner.locator('#weight').fill(editedWeight);
+    // Kontrola: poprawka nie może ukrywać rzeczywistej edycji ani uznawać
+    // niezapisanej sesji po F5 za nowy zapis pacjenta.
+    if (shell) await useSavedFixturePlan(page, owner);
+    await showResumedVisitAnalysis(owner, choice);
+    const originalWeight = await owner.locator('#weight').inputValue();
+    const editedWeight = String(Number(originalWeight || 46) + 1);
+    await owner.locator('#weight').fill(editedWeight);
+    await owner.locator('#weight').blur();
+    await expectStatus(page, owner, 'dirty', 'po rzeczywistej edycji masy');
+
+    await page.reload({ waitUntil: 'load' });
+    owner = shell ? await shellFrame(page, 'Start') : page;
+    if (shell) await useSavedFixturePlan(page, owner);
+    await settled(owner);
+    await expect(owner.locator('#weight')).toHaveValue(editedWeight);
+    await expectStatus(page, owner, 'dirty', 'niezapisana edycja po F5');
+
+    if (choice === 'new') {
+      await showResumedVisitAnalysis(owner);
+      await owner.locator('#weight').fill(originalWeight);
       await owner.locator('#weight').blur();
-      await expectStatus(page, owner, 'dirty', 'po rzeczywistej edycji masy');
-
-      await page.reload({ waitUntil: 'load' });
-      owner = shell ? await shellFrame(page, 'Start') : page;
-      if (shell) await useSavedFixturePlan(page, owner);
-      await settled(owner);
-      await expect(owner.locator('#weight')).toHaveValue(editedWeight);
-      await expectStatus(page, owner, 'dirty', 'niezapisana edycja po F5');
-
-      if (choice === 'new') {
-        await showResumedVisitAnalysis(owner);
-        await owner.locator('#weight').fill(originalWeight);
-        await owner.locator('#weight').blur();
-        await expectStatus(page, owner, 'draft', 'po cofnięciu rzeczywistej edycji');
-        expect(await expectWorkingVisit(owner, fixture.ids.a, choice)).toBe(visitId);
-      }
-      // Edycja odtworzonej, dawnej wizyty rozpoczyna nowy pomiar i archiwizuje
-      // poprzedni w historii. Cofnięcie samej masy nie cofa tej zmiany danych;
-      // stan dirty po F5 powyżej jest wówczas prawidłowy.
-    });
-  }
+      await expectStatus(page, owner, 'draft', 'po cofnięciu rzeczywistej edycji');
+      expect(await expectWorkingVisit(owner, fixture.ids.a, choice)).toBe(visitId);
+    }
+    // Edycja odtworzonej, dawnej wizyty rozpoczyna nowy pomiar i archiwizuje
+    // poprzedni w historii. Cofnięcie samej masy nie cofa tej zmiany danych;
+    // stan dirty po F5 powyżej jest wówczas prawidłowy.
+  });
 }

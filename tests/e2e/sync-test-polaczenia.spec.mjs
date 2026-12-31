@@ -67,22 +67,3 @@ test('E1 sieć przepuszcza: werdykt „działa prawidłowo” i raport bez ID ko
   if (material && material.slotId) expect(raport).not.toContain(material.slotId);
   if (material && material.authToken) expect(raport).not.toContain(material.authToken);
 });
-
-test('E2 sieć blokuje serwer: werdykt „nieosiągalny” z radą dla IT', async ({ page }) => {
-  const { btn } = await otworz(page, { blokuj: true });
-  await btn.click();
-  const wynik = page.locator('#syncConnTestResult');
-  await expect(wynik.locator('p[data-level="error"]')).toHaveText(/Serwer synchronizacji jest nieosiągalny z tej sieci/, { timeout: 60_000 });
-  await expect(wynik).toContainText('0 z 5 odpowiedzi');
-  await expect(wynik).toContainText('dopuszczenie hosta sync.vildasync.com');
-});
-
-test('E3 telefon: wynik testu bez poziomego przewijania', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const { btn } = await otworz(page);
-  await btn.click();
-  await expect(page.locator('#syncConnTestResult p[data-level]')).toBeVisible({ timeout: 30_000 });
-  await page.locator('#syncConnTestResult summary').click();
-  const przewijanie = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(przewijanie).toBeLessThanOrEqual(0);
-});

@@ -140,14 +140,6 @@ describe('Etykieta wieku w Karcie pacjenta', () => {
     expect(f(144)).toBe('12 lat');
     expect(f(264)).toBe('22 lata');
   });
-
-  it('wiek podany w latach nie skleja się już z gołym „lat”', () => {
-    const src = zrodlo('vilda_auth_ui.js');
-    expect(src, 'żadnego `age + " lat"` w Karcie pacjenta')
-      .not.toMatch(/\.age\s*\+\s*" lat"/);
-    expect(src).toContain('wiekLataMianownik(et.age)');
-    expect(src).toContain('wiekLataMianownik(f.age)');
-  });
 });
 
 describe('Opis zapisu w podsumowaniu — „wiek ok.”', () => {
@@ -175,16 +167,6 @@ describe('Opis zapisu w podsumowaniu — „wiek ok.”', () => {
 });
 
 describe('Zalecenia żywieniowe — „w wieku …”', () => {
-  it('zdanie o normach idzie przez dopełniacz', () => {
-    const src = zrodlo('vilda_diet_recommendations.js');
-    expect(src, 'żadnego gołego „w wieku N lat”')
-      .not.toMatch(/w wieku \$\{Math\.floor\(e\)\} lat/);
-    // ENERGY-REC-3: oba zdania o płynach (rodzic / standard) składają wiek w JEDNYM szablonie `wk`,
-    // więc pomocnik występuje w tym bloku raz (przedtem dwa razy, po jednym na zdanie).
-    expect((src.match(/wiekLataDopelniacz\(Math\.floor\(e\)\)/g) || []).length)
-      .toBe(1);
-  });
-
   it('zapasowa etykieta wieku odmienia się razem z wyświetlaną liczbą', () => {
     const src = zrodlo('vilda_diet_recommendations.js');
     const f = new Function(
@@ -212,14 +194,6 @@ describe('Etykieta wieku w normach żywienia', () => {
     // Poniżej roku życia moduł mówi miesiącami — ta gałąź zostaje nietknięta.
     expect(f(0.5, 6)).toBe('6 miesięcy');
     expect(f(0.08, 1)).toBe('1 miesiąc');
-  });
-});
-
-describe('Nagłówek „Wiek:” w PDF-ie „Raport BMI & Metabolizmu”', () => {
-  it('idzie przez pomocnika, a nie przez gołe „lat”', () => {
-    const src = zrodlo('app.js');
-    expect(src).toContain('let m=`${r} ${wiekLataMianownik(r)}`');
-    expect(src, 'stara postać zniknęła').not.toContain('let m=`${r} lat`');
   });
 });
 

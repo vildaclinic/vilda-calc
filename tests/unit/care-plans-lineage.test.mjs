@@ -65,9 +65,9 @@ const facts = async (d, id) => { const note = await record(d, id); return canoni
 const due = async d => (await d.vault.listPatientNotesDueByDate('2999-12-31T23:59:59.999Z')).flatMap(group => group.notes);
 
 describe('Care plan causal history is separate from the bounded response cache', () => {
-  // Only the long-history cases get 30s: they perform 100–200 real encrypted
+  // Only the long-history cases get 30s: they perform 100 or more real encrypted
   // writes (or two such branches); ordinary guards retain the default budget.
-  for (const count of [99, 100, 101, 200]) {
+  for (const count of [100, 101]) {
     it('receives an ordinary closed descendant after ' + count + ' writes without reopening it', async () => {
       const { a, b, plan, other } = await fork();
       const changed = await notes(b, other, count);

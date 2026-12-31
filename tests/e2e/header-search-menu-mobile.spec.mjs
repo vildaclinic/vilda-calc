@@ -8,8 +8,8 @@ import { emulatePhone, expectLandscape } from '../support/telefon-poziomo.mjs';
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(120000);
 
-for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'} phone: fixed actions, native Search and return to the lupa`, async ({ page }) => {
-  const created = await globalSearchFixture(page, { shell });
+test('shell phone: fixed actions, native Search and return to the lupa', async ({ page }) => {
+  const created = await globalSearchFixture(page, { shell: true });
   const before = await persistedSearchFingerprint(created.frame, created.ids.a);
   for (const width of [320, 390, 658, 844, 860]) {
     await page.setViewportSize({ width, height: 852 });

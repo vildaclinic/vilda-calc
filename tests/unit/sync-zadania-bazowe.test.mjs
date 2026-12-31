@@ -1,5 +1,5 @@
-// Dziewięć historycznych kombinacji wykonuje oryginalny sejf i synchronizator wydania 1.1.678 (9c03dcaa).
-// Dwie bieżące kombinacje wykonują te same zadania z kopertami /events i potwierdzają treść wizyt.
+// Dwie bieżące kombinacje wykonują zadania synchronizacji z kopertami /events i potwierdzają treść wizyt. Warianty
+// historyczne (sejf i synchronizator wydania 1.1.678) usunięto; został test przejścia z 1.1.678 na końcu pliku.
 // Starszy /delta nie niesie niezależnej tożsamości nadawcy. Odbiorca po aktualizacji pobiera pełną kopię.
 // Kontrakt wspólny dla obu wydań: obie ścieżki /changes pobierają najwyżej 200 wpisów. Potwierdzony kursor dotyczy
 // jednego konta i slotu. Pełne pobranie sprawdza aktualny odcisk i przejmuje pokrycie dziennika ze scalonej kopii.
@@ -83,26 +83,10 @@ afterEach(async () => {
   try { await sprzatnijUrzadzenia(); } finally { vi.restoreAllMocks(); vi.useRealTimers(); }
 });
 
-// Zapis bazowy legacy: pobieranie stronami wyłączone jawnie (klient nie rozróżnia v36 i v37a — te same oczekiwania).
-const WARIANTY = [
-  { nazwa: "v37a (produkcja, EVENTS_ENABLED=0), vilda-sync-paged-v1 = '0'", atrapa: { tryb: 'v37a', eventsEnabled: false }, flaga: '0' },
-  { nazwa: "v36, vilda-sync-paged-v1 = '0'", atrapa: { tryb: 'v36' }, flaga: '0' },
-  { nazwa: "v37a, vilda-sync-paged-v1 = '1' i VILDA_SYNC_PAGED = false", atrapa: { tryb: 'v37a', eventsEnabled: false }, flaga: '1', globalna: false },
-  { nazwa: 'v37a, brak klucza i VILDA_SYNC_PAGED = false', atrapa: { tryb: 'v37a', eventsEnabled: false }, globalna: false },
-];
-// Zapis bazowy domyślnie (E2-PR1b): brak klucza (stan każdego urządzenia po aktualizacji) i jawne '1' (to samo).
-const WARIANTY_DOMYSLNE = [
-  { nazwa: 'v37a (produkcja, EVENTS_ENABLED=0), brak klucza', atrapa: { tryb: 'v37a', eventsEnabled: false }, domyslnie: true },
-  { nazwa: 'v36, brak klucza', atrapa: { tryb: 'v36' }, domyslnie: true },
-  { nazwa: "v37a, vilda-sync-paged-v1 = '1'", atrapa: { tryb: 'v37a', eventsEnabled: false }, flaga: '1', domyslnie: true },
-  { nazwa: "v37a bez „events” (EVENTS_ENABLED=0, cofnięcie po E2-PR6), vilda-event-log-v1 = '1'", atrapa: { tryb: 'v37a', eventsEnabled: false }, dziennik: '1', domyslnie: true },
-  { nazwa: "v37a z „events” w health (EVENTS_ENABLED=1), vilda-event-log-v1 = '0'", atrapa: { tryb: 'v37a', eventsEnabled: true }, dziennik: '0', domyslnie: true },
-];
 // Flaga klienta (poza pokrętłami atrapy) na każdym urządzeniu zaraz po utworzeniu — przed znacznikMagazynu(), więc poza
 // rzutem magazynu. Bliźniak B dostaje klon 'sejf' (bez kopii localStorage A), więc flaga ustawiana osobno.
 function flagaKlienta(w, d) {
   if (w.flaga != null) d.win.localStorage.setItem('vilda-sync-paged-v1', w.flaga);
-  if (w.globalna !== undefined) d.win.VILDA_SYNC_PAGED = w.globalna;
   if (w.dziennik != null) d.win.localStorage.setItem('vilda-event-log-v1', w.dziennik);
   return d;
 }
@@ -123,15 +107,14 @@ const historyczneZrodla = Object.fromEntries(Object.entries(wydanie678).map(([pl
 // ── Świat: atrapa, A (nowe konto, karta 1), B (bliźniak A przed jakąkolwiek synchronizacją), C (inne konto, leniwie) ──
 async function swiat(w) {
   const atrapa = utworzAtrapeWorkera({ ...w.atrapa, zegar: zegarSterowany() });
-  const zrodla = w.historyczny ? historyczneZrodla : undefined;
-  const A = flagaKlienta(w, await utworzUrzadzenie({ atrapa, nazwa: 'A', zrodla: w.staryNadawca ? historyczneZrodla : zrodla }));
-  const B = flagaKlienta(w, await utworzUrzadzenie({ atrapa, nazwa: 'B', zBlizniaka: A, zrodla }));
+  const A = flagaKlienta(w, await utworzUrzadzenie({ atrapa, nazwa: 'A', zrodla: w.staryNadawca ? historyczneZrodla : undefined }));
+  const B = flagaKlienta(w, await utworzUrzadzenie({ atrapa, nazwa: 'B', zBlizniaka: A }));
   await A.zapiszKarte(1);
-  const wyslij = w.historyczny || w.staryNadawca ? A.wyslijHistorycznaDelteKarty : A.wyslijDelteKarty;
+  const wyslij = w.staryNadawca ? A.wyslijHistorycznaDelteKarty : A.wyslijDelteKarty;
   const s = { atrapa, A, B, wyslij, karty: {}, C: null };
   s.daj = async (nazwa) => {
     if (nazwa !== 'C') return s[nazwa];
-    if (!s.C) s.C = flagaKlienta(w, await utworzUrzadzenie({ atrapa, nazwa: 'C', haslo: HASLO_B, zrodla }));
+    if (!s.C) s.C = flagaKlienta(w, await utworzUrzadzenie({ atrapa, nazwa: 'C', haslo: HASLO_B }));
     return s.C;
   };
   s.wszystkie = () => [s.A, s.B, s.C].filter(Boolean);
@@ -516,75 +499,8 @@ const DOMYSLNIE = {
       ],
     },
   },
-  v36: {
-    B0: { drain: null },
-    B1: { drain: { tryb: 'legacy', stop: 'since0-legacy', http: null, kod: null, od: 0, do: 1, stron: 0 } },
-    B2: { drain: { tryb: 'legacy', stop: 'since0-legacy', http: null, kod: null, od: 0, do: 1, stron: 0 } },
-    B3: {
-      drain: { tryb: 'legacy', stop: 'legacy', http: null, kod: null, od: 1, do: 2, stron: 0 },
-      os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
-        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/blob [Bearer]', '← 200',
-        'vilda:sync-download-progress download', 'vilda:sync-download-progress decrypt', GLOWA, '← 200',
-        'vilda:sync-stale-device', '→ GET /v1/health', '← 200', 'koniec pull merged', 'test: rozstrzygnięte merged',
-        '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]', '← 200', 'vilda:sync-merged changes-drain',
-      ],
-    },
-    B4: {
-      drain: { tryb: 'legacy', stop: 'legacy', http: null, kod: null, od: 2, do: 3, stron: 0 },
-      os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
-        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'koniec pull up-to-date',
-        '→ GET /v1/slots/<slot>/changes?since=2&limit=200 [Bearer]', 'test: rozstrzygnięte up-to-date', '← 200',
-        'vilda:sync-merged changes-drain',
-      ],
-    },
-    B5: {
-      drain: { tryb: 'legacy', stop: 'legacy', http: null, kod: null, od: 2, do: 3, stron: 0 },
-      os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
-        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'blad pull SYNC_SNAPSHOT_UNVERIFIED',
-        'test: rozstrzygnięte SYNC_SNAPSHOT_UNVERIFIED',
-      ],
-    },
-    B6: { drain: { tryb: 'legacy', stop: 'since0-legacy', http: null, kod: null, od: 0, do: 0, stron: 0 } },
-    B7: { drain: null },
-    B8: {
-      drain: { tryb: 'legacy', stop: 'legacy', http: null, kod: null, od: 3, do: 4, stron: 0 },
-      os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
-        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'koniec pull up-to-date',
-        '→ GET /v1/slots/<slot>/changes?since=3&limit=200 [Bearer]', 'test: pierwsze rozstrzygnięte up-to-date',
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
-        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'koniec pull up-to-date',
-        'test: drugie rozstrzygnięte up-to-date', '← 200', 'vilda:sync-merged changes-drain',
-      ],
-    },
-    B9: { drain: { tryb: 'legacy', stop: 'since0-legacy', http: null, kod: null, od: 0, do: 2, stron: 0 } },
-    B10: { drain: { tryb: 'legacy', stop: 'since0-legacy', http: null, kod: null, od: 0, do: 1, stron: 0 } },
-    B11: {
-      drain: { tryb: 'legacy', stop: 'legacy', http: null, kod: null, od: 1, do: 1, stron: 0 },
-      os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
-        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/health', '← 200', 'koniec pull up-to-date',
-        'test: rozstrzygnięte up-to-date', '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]',
-        '← 429 rate_limited',
-      ],
-    },
-    B13: {
-      drain: { tryb: 'legacy', stop: 'legacy', http: null, kod: null, od: 1, do: 2, stron: 0 },
-      os: [
-        'start full', 'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
-        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/health', '← 200', 'koniec pull up-to-date',
-        'start push', '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]', GLOWA, '← 200', zapisKopii(3,1),
-        '← 200', GLOWA, '← 200', 'koniec push uploaded', 'koniec full', 'test: rozstrzygnięte up-to-date/uploaded',
-        '← 200', 'vilda:sync-merged changes-drain',
-      ],
-    },
-  },
 };
 
-const HISTORYCZNE = [...WARIANTY, ...WARIANTY_DOMYSLNE].map(w => ({ ...w, historyczny: true, nazwa: '1.1.678, ' + w.nazwa }));
 const BIEZACE = [
   { nazwa: 'bieżący, uwierzytelnione zdarzenia, stronicowanie wyłączone', atrapa: { tryb: 'v37a', eventsEnabled: true }, flaga: '0', dziennik: '0' },
   { nazwa: 'bieżący, uwierzytelnione zdarzenia, domyślne stronicowanie', atrapa: { tryb: 'v37a', eventsEnabled: true }, domyslnie: true, dziennik: '0' },
@@ -599,7 +515,7 @@ async function sprawdzKarte(zrodlo, odbiorca, id) {
   expect(wizyty(odebrana)).toEqual(wizyty(wyslana));
 }
 
-describe.each([...HISTORYCZNE, ...BIEZACE])('E2-PR0 zapis bazowy vilda_sync.js: $nazwa', (w) => {
+describe.each(BIEZACE)('E2-PR0 zapis bazowy vilda_sync.js: $nazwa', (w) => {
   const scenariusze = SCENARIUSZE.filter((sc) => !sc.tryby || sc.tryby.includes(w.atrapa.tryb));
   it.each(scenariusze.map((sc) => [`${sc.id} ${sc.nazwa}`, sc]))('%s', async (_opis, sc) => {
     if (w.domyslnie) { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.UTC(2026, 10, 2, 9, 0, 0)); }
@@ -610,9 +526,9 @@ describe.each([...HISTORYCZNE, ...BIEZACE])('E2-PR0 zapis bazowy vilda_sync.js: 
     const z = d.znacznik();
     const zm = d.znacznikMagazynu();
     const r = await KROKI[sc.id](s);
-    const os = (!w.historyczny && sc.osBiezaca) || dom?.os || sc.os;
+    const os = sc.osBiezaca || dom?.os || sc.os;
     expect(d.rzutOsi({ od: z }), `${sc.id}: oś urządzenia ${sc.urzadzenie}`).toEqual(os);
-    const oczekiwaneZapisy = w.historyczny ? sc.magazyn : sc.magazyn.map(k => k.replace('cursor-v2:', 'cursor-v3:'));
+    const oczekiwaneZapisy = sc.magazyn.map(k => k.replace('cursor-v2:', 'cursor-v3:'));
     expect(d.rzutMagazynu({ od: zm }).map(key=>key.replace(d.win.VildaVault.getCurrentUser().userId,'<użytkownik>')), `${sc.id}: zapisy kluczy vilda-sync-* / vilda-cloud-etag-*`).toEqual(oczekiwaneZapisy);
     const kursor = sc.kursor && typeof sc.kursor === 'object' ? sc.kursor[w.atrapa.tryb] : sc.kursor;
     if (kursor !== undefined) expect(d.kursor(), `${sc.id}: kursor`).toBe(kursor);
@@ -634,16 +550,12 @@ describe.each([...HISTORYCZNE, ...BIEZACE])('E2-PR0 zapis bazowy vilda_sync.js: 
       else expect(status).toMatchObject(dom.drain);
     }
     expect(wszystkie.filter((x) => x.transport === 'fetch-okna'), 'beacony bez rezerwy fetch okna').toEqual([]);
-    if (w.historyczny) {
-      expect(wszystkie.filter(x => x.trasa === 'events'), 'stary nadawca używał /delta').toEqual([]);
-    } else {
-      expect(wszystkie.filter(x => x.trasa === 'delta'), 'aktualny nadawca używa /events').toEqual([]);
-      const liczbaWysylek = sc.przygotuj.reduce((n,k) => n + (k === 'P9' ? 2 : Number(['P2','P5','P6','P8'].includes(k))), 0);
-      expect(wszystkie.filter(x => x.trasa === 'events').map(x => [x.metoda,x.transport]), 'każdą przygotowaną kartę wysłano raz')
-        .toEqual(Array.from({ length: liczbaWysylek }, () => ['POST','beacon']));
-      if (KARTA_PO_KROKU[sc.id]) await sprawdzKarte(s.A, d, s.karty[KARTA_PO_KROKU[sc.id]]);
-      if (sc.id === 'B11' || sc.id === 'B12') expect(await d.vault.getPatient(s.karty[4])).toBeNull();
-    }
+    expect(wszystkie.filter(x => x.trasa === 'delta'), 'aktualny nadawca używa /events').toEqual([]);
+    const liczbaWysylek = sc.przygotuj.reduce((n,k) => n + (k === 'P9' ? 2 : Number(['P2','P5','P6','P8'].includes(k))), 0);
+    expect(wszystkie.filter(x => x.trasa === 'events').map(x => [x.metoda,x.transport]), 'każdą przygotowaną kartę wysłano raz')
+      .toEqual(Array.from({ length: liczbaWysylek }, () => ['POST','beacon']));
+    if (KARTA_PO_KROKU[sc.id]) await sprawdzKarte(s.A, d, s.karty[KARTA_PO_KROKU[sc.id]]);
+    if (sc.id === 'B11' || sc.id === 'B12') expect(await d.vault.getPatient(s.karty[4])).toBeNull();
     expect(d.vault._eventLog.gateOpen(), 'bramka kolejki sejfu zamknięta').toBe(false);
     expect(wszystkie.filter((x) => x.pozaKontraktem).length, 'usterki POZA KONTRAKTEM tylko jawne (B5)').toBe(sc.pozaKontraktem || 0);
     expect(s.atrapa.naruszenia).toEqual([]);

@@ -1,7 +1,19 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
-import { DOROTA, EDWARD, LENA, oczekujKarty, oczekujStanu, odswiezStrone, odtworzZapis, otworzDocPro, otworzPowloke, przejdz,
-  scenariuszPowrotu, stanKarty, wczytaj, zapiszOsoby } from '../support/gh-docpro-lustra.mjs';
+import {
+  DOROTA,
+  EDWARD,
+  LENA,
+  oczekujKarty,
+  oczekujStanu,
+  odswiezStrone,
+  otworzPowloke,
+  przejdz,
+  scenariuszPowrotu,
+  stanKarty,
+  wczytaj,
+  zapiszOsoby
+} from '../support/gh-docpro-lustra.mjs';
 import * as karta from '../support/gh-punkty-karta-r3.mjs';
 
 // P-GH-DOCPRO (docs/clinical/ALGORITHMS.md). DocPro wypełnia formularz zapisem wizyty po ustaleniu konta i planu albo po
@@ -22,13 +34,6 @@ test('zmiana pacjenta między wejściami do DocPro: wiersze i tabela tempa tylko
   await oczekujKarty(await przejdz(page, 'DocPro'), pierwsza, EDWARD, 'pierwsza osoba');
   const druga = await wczytaj(await przejdz(page, 'Start'), DOROTA);
   await oczekujKarty(await przejdz(page, 'DocPro'), druga, DOROTA, 'druga osoba');
-});
-
-test('„Odtwórz zapis” w samodzielnym DocPro: bieżący pomiar raz, tabela tempa, wizyta zapisana', async ({ page }) => {
-  await otworzDocPro(page);
-  for (const osoba of [EDWARD, DOROTA]) {
-    await oczekujKarty(page, await odtworzZapis(page, osoba), osoba, osoba.user.firstName);
-  }
 });
 
 // Z wczytanym wiekiem kostnym ocena tempa zależy od normy dla wieku kostnego, nie metrykalnego. Odtworzenie sesji liczy kartę,

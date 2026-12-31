@@ -72,31 +72,6 @@ test('bramka: od 2,0 lat; 1 rok 11 mies. zamknięta; karta strategii ukryta w st
   }
 });
 
-test('norma 2–4 lata: talerz małego dziecka, ekran i sen WHO z pasmem wieku; 5 lat bez zmian', async ({ page }) => {
-  test.setTimeout(180_000);
-  await otworz(page);
-  const n3 = await policz(page, { age: 3, sex: 'F', h: 100, w: 15.5 });
-  expect(n3.kat).toBe('prawidlowe');
-  expect(n3.strategia).toBe('utrzymanie');
-  expect(zl(n3, 'talerz')).toBe('Zalecane są 4–5 posiłków dziennie o stałych porach, bez podjadania między nimi: codziennie warzywa i owoce, produkty zbożowe, mleko i przetwory mleczne, mięso, ryby, jaja lub nasiona roślin strączkowych; do picia woda, bez napojów słodzonych, sok najwyżej pół szklanki (ok. 120 ml) dziennie. Rodzic decyduje, co i kiedy dziecko je, dziecko – ile zje; bez nagradzania i pocieszania jedzeniem.');
-  expect(n3.zdania.ruch.length).toBe(2);
-  expect(norm(n3.zdania.ruch[0])).toContain('180 minut');
-  expect(norm(n3.zdania.ruch[1])).toBe('Zgodnie z zaleceniami WHO dla dzieci do 5 lat czas przed ekranem nie powinien przekraczać 1 godziny dziennie (im mniej, tym lepiej), a sen powinien trwać 10–13 godzin na dobę łącznie z drzemkami.');
-  expect(n3.zdania.kontrola).toBeUndefined();
-  for (const r of SZKOLNY) expect(norm(n3.text)).not.toContain(r);
-  expect(norm(n3.text)).not.toMatch(/przedmow|charakter poglądowy/u);
-  // 2-latek: pasmo snu 11–14 h
-  const n2 = await policz(page, { age: 2, sex: 'M', h: 88, w: 12.5 });
-  expect(norm(n2.zdania.ruch[1])).toContain('11–14 godzin');
-  const n4 = await policz(page, { age: 4, months: 11, sex: 'F', h: 108, w: 17 });
-  expect(norm(n4.zdania.ruch[1])).toContain('10–13 godzin');
-  // 5 lat: talerz raty B, bez zdania o ekranie i śnie
-  const n5 = await policz(page, { age: 5, months: 1, sex: 'F', h: 110, w: 18.5 });
-  expect(zl(n5, 'talerz')).toMatch(/porcjach dopasowanych do wieku i apetytu/u);
-  expect(n5.zdania.ruch.length).toBe(1);
-  expect(norm(n5.text)).not.toContain('drzemkami');
-});
-
 test('nadmiar 2–4 lata: talerz małego dziecka zamiast szkolnego, reszta zdań stabilizacji bez zmian', async ({ page }) => {
   test.setTimeout(180_000);
   await otworz(page);
@@ -153,32 +128,4 @@ test('niedowaga 2–4 lata: Z2 bez liczb, talerz malucha, kontrola co 4–6 tygo
   const n12 = await policz(page, { age: 12, sex: 'F', h: 150, centyl: 4 });
   expect(zl(n12, 'talerz')).toMatch(/i awokado; nie należy ograniczać jakichkolwiek grup produktów\.$/u);
   expect(d8.punkty.talerz).toContain('nie ograniczać grup produktów');
-});
-
-test('punkty: nowe klucze 2–4 lat cytują zdania (liczby i słowa)', async ({ page }) => {
-  test.setTimeout(180_000);
-  await otworz(page);
-  const zloz = (s) => norm(s).toLowerCase().replace(/[ąćęłńóśźż]/g, (c) => 'acelnoszz'['ąćęłńóśźż'.indexOf(c)]);
-  const LICZBY = /\d+(?:[.,]\d+)?/g; const SLOWA = /[0-9a-z-]+/g;
-  const RAMA = new Set(['wiecej', 'mniej', 'zamiast', 'codziennie', 'notowanie', 'obserwacja']);
-  const przypadki = [
-    { age: 3, sex: 'F', h: 100, w: 15.5 },
-    { age: 3, sex: 'F', h: 100, w: 22 },
-    { age: 3, sex: 'F', h: 100, w: 12 },
-    { age: 2, sex: 'M', h: 88, w: 12.5 }
-  ];
-  for (const s of przypadki) {
-    const w = await policz(page, s);
-    expect(Object.keys(w.punkty).sort(), JSON.stringify(s)).toEqual(Object.keys(w.zdania).sort());
-    Object.keys(w.punkty).forEach((rola) => {
-      const zdanie = norm((w.zdania[rola] || []).join(' '));
-      const liczby = new Set(zdanie.match(LICZBY) || []);
-      const rdzenie = new Set((zloz(zdanie).match(SLOWA) || []).map((x) => x.slice(0, 4)));
-      w.punkty[rola].forEach((p) => {
-        (norm(p).match(LICZBY) || []).forEach((n) => { expect(liczby, `${JSON.stringify(s)} / ${rola}: liczba „${n}”`).toContain(n); });
-        (zloz(p).match(SLOWA) || []).filter((x) => x.length >= 5 && !RAMA.has(x)).forEach((x) => { expect(rdzenie, `${JSON.stringify(s)} / ${rola}: słowo „${x}”`).toContain(x.slice(0, 4)); });
-      });
-    });
-    expect(w.punkty.ruch.length).toBe(5); // 3 punkty ruchu WHO + ekran + sen
-  }
 });

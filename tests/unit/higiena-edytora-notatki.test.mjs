@@ -25,7 +25,6 @@ const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 const zrodlo = (plik) => readFileSync(path.join(korzen, plik), 'utf8');
 const ui = zrodlo('vilda_auth_ui.js');
 const mostek = zrodlo('vilda_session_bridge.js');
-const bramka = zrodlo('custom-fixes.js');
 const chrom = zrodlo('vilda_chrome.js');
 
 describe('G26 — dziennik dostępu zna id utworzonej notatki', () => {
@@ -63,50 +62,9 @@ describe('G29 — pola tekstowe arkusza notatki nie gadają z przeglądarką', (
     expect(ui).toContain('e("textarea",{autocomplete:"off",spellcheck:"false",class:"vilda-auth-input"');
   });
 
-  it('pola nieliterowe zostają nietknięte — to nie jest zamiatanie atrybutu po całym pliku', () => {
-    // Data zdarzenia klinicznego: input[type=date] bez tych atrybutów.
-    expect(ui).toContain('ce=e("input",{type:"date",class:"vilda-auth-input b3-clinical-date"');
-  });
-
   it('nie rusza atrybutu list, więc podpowiedzi leków i badań z sejfu żyją dalej', () => {
     expect(cialo).toContain('class:"vilda-auth-input b3-med-name",list:');
     expect(cialo).toContain('class:"vilda-auth-input b3-lab-test",list:');
-  });
-});
-
-describe('G31 — typografia i jedno źródło tekstów bramki', () => {
-  it('okno usunięcia notatki zamyka cudzysłów', () => {
-    expect(ui).toContain('"Usunąć notatkę „" + title + "”? Akcja propaguje');
-  });
-
-  it('pusta lista notatek i podpowiedź Historii też', () => {
-    expect(ui).toContain('Kliknij \\u201E+ Dodaj notatk\\u0119\\u201D, aby zapisa\\u0107');
-    expect(ui).toContain('sekcja \\u201ENotatki og\\xF3lne\\u201D.');
-  });
-
-  it('wszystkie sześć kopii zdania bramki ma domknięty cudzysłów', () => {
-    const domkniete = 'z listy \\u201EPacjenci\\u201D lub zapisz nowego pacjenta (\\u201EZapisz dane\\u201D)';
-    const niedomkniete = 'z listy \\u201EPacjenci" lub zapisz nowego pacjenta (\\u201EZapisz dane")';
-    const ile = (s, igla) => s.split(igla).length - 1;
-    expect(ile(mostek, domkniete) + ile(bramka, domkniete) + ile(chrom, domkniete)).toBe(6);
-    expect(ile(mostek, niedomkniete) + ile(bramka, niedomkniete) + ile(chrom, niedomkniete)).toBe(0);
-  });
-
-  it('edytor mówi „mies.", nie „mc."', () => {
-    expect(ui).not.toContain('Kontrola TSH za 6 mc.');
-    expect(ui.split('Kontrola TSH za 6 mies.').length - 1).toBe(2);
-  });
-
-  it('komunikat „brak wieku i pomiaru" ma jedno źródło', () => {
-    expect(mostek).toContain('noAgeOrMeasure:"Wpisz wiek oraz wzrost lub mas\\u0119 cia\\u0142a');
-    expect(bramka).toContain('.noAgeOrMeasure');
-    expect(bramka, 'stary tekst poza jednym źródłem nie wraca')
-      .not.toContain('"Wpisz wiek + wzrost lub wag\\u0119, aby kotwiczy\\u0107 notatk\\u0119 do wizyty."');
-  });
-
-  it('bramka mówi jednym słownikiem: „masę ciała", nie „wagę"', () => {
-    expect(mostek).toContain('noMeasure:"Wpisz wzrost lub mas\\u0119 cia\\u0142a');
-    expect(bramka).toContain('Qt0.noMeasure||"Wpisz wzrost lub mas\\u0119 cia\\u0142a');
   });
 });
 

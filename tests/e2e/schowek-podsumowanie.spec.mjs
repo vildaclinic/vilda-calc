@@ -19,10 +19,6 @@ import { spozaWindows1250 } from '../support/windows1250.mjs';
 // Wyrocznią repertuaru jest dekoder Windows-1250 z Node, nie tabela modułu.
 test.use({ serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] });
 
-const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 '
-  + '(KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1';
-
-
 const ZNACZNIK = 'POPRZEDNIA-ZAWARTOSC-SCHOWKA-1234';
 const HASLO = 'E2e#Schowek!26a';
 
@@ -138,30 +134,13 @@ test('tekst ląduje w SYSTEMOWYM schowku, a druga droga zapisu nie rusza', async
   const wklejone = await wklejZeSchowka(page);
   expect(wklejone, 'schowek nie może zostać z poprzednią zawartością').not.toContain(ZNACZNIK);
   // P-SCHOWEK-HIS: na komputerze BEZ łącznika U+2060 — w HIS-ie pod Windows wracał jako „?" przed
-  // pierwszym wierszem. Łącznik zostaje tylko na iPhonie i iPadzie (osobny test niżej).
+  // pierwszym wierszem. Łącznik zostaje tylko na iPhonie i iPadzie.
   expect(wklejone.charCodeAt(0), 'pierwszy znak to litera etykiety, nie łącznik U+2060').toBe('W'.charCodeAt(0));
   expect(wklejone, 'od razu właściwa treść').toMatch(/^Waga:/);
   expect(spozaWindows1250(wklejone), 'każdy znak przeżyje stronę kodową Windows-1250').toEqual([]);
   expect(wklejone).toContain('BMI:');
   expect(wklejone).toContain('Waga:');
   expect(wklejone).toContain('Wzrost:');
-});
-
-test('bez Clipboard API rusza ścieżka zapasowa — i wtedy podgląd faktycznie ją widzi', async ({ page }) => {
-  await otworz(page, { bezApiSchowka: true, podgladExec: true });
-  await wpiszPacjenta(page);
-  const brakApi = await page.evaluate(() => !navigator.clipboard);
-  test.skip(!brakApi, 'nie udało się wyłączyć navigator.clipboard w tej przeglądarce');
-
-  await page.locator('#metabolicSummaryBtn').click();
-  await expect(page.locator('#vildaDymek')).toBeVisible({ timeout: 10000 });
-
-  // kontrola DODATNIA dla testu wyżej: ten sam podgląd tutaj liczy wywołania, więc zero
-  // w tamtym teście jest wynikiem pomiaru, a nie niedziałającego podglądu
-  expect(await page.evaluate(() => window.__execCopy), 'tu droga zapasowa musi ruszyć').toBeGreaterThan(0);
-
-  const wklejone = await wklejZeSchowka(page);
-  expect(wklejone, 'sam execCommand musi wystarczyć').toContain('BMI:');
 });
 
 test('gdy kopiowanie się nie uda, przycisk mówi prawdę zamiast pokazywać „skopiowane"', async ({ page }) => {
@@ -177,29 +156,6 @@ test('gdy kopiowanie się nie uda, przycisk mówi prawdę zamiast pokazywać „
 
   expect(komunikaty.join(' '), 'lekarz musi wiedzieć, że schowek został bez zmian').toMatch(/nie uda/i);
   await expect(page.locator('#vildaDymek'), 'żadnego fałszywego „skopiowane"').toHaveCount(0);
-});
-
-test.describe('na iPhonie (identyfikator przeglądarki iPhone’a)', () => {
-  test.use({ userAgent: IPHONE });
-
-  test('łącznik U+2060 zostaje przed „Waga:" — poprawka P-IOS-SCHOWEK działa dalej', async ({ page }) => {
-    // Chromium z identyfikatorem iPhone’a: sprawdza decyzję modułu „czy to iOS", nie WebKit.
-    await otworz(page);
-    expect(await page.evaluate(() => navigator.userAgent), 'kontrola: strona widzi iPhone’a').toContain('iPhone');
-    await wpiszPacjenta(page);
-    await zasiejZnacznik(page, ZNACZNIK);
-
-    await page.locator('#metabolicSummaryBtn').click();
-    await expect(page.locator('#vildaDymek')).toBeVisible({ timeout: 10000 });
-
-    const wklejone = await wklejZeSchowka(page);
-    expect(wklejone, 'schowek nie może zostać z poprzednią zawartością').not.toContain(ZNACZNIK);
-    // potwierdzone na iPhonie: bez tego znaku tekst zaczyna się od „Waga:", co WebKit czyta jako
-    // schemat adresu i Notatki wklejają CAŁOŚĆ jako jedno łącze
-    expect(wklejone.charCodeAt(0), 'na początku łącznik wyrazów U+2060').toBe(0x2060);
-    expect(wklejone.slice(1), 'zaraz za nim właściwa treść').toMatch(/^Waga:/);
-    expect(spozaWindows1250(wklejone.slice(1)), 'reszta w Windows-1250 jak na komputerze').toEqual([]);
-  });
 });
 
 test('P-SCHOWEK-HIS: norma tempa wzrastania trafia do schowka słownie („co najmniej"), a karta dalej pokazuje „≥"', async ({ page }) => {

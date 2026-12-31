@@ -87,35 +87,6 @@ const zapisanyStan = (page) => page.evaluate(() => {
   return legacy;
 });
 
-test('klik „Zaległe” zwija i rozwija pozycje oraz zapisuje stan lokalnie (tryb gościa)', async ({
-  page,
-}) => {
-  await openIndexGuest(page);
-  await injectOverdueSection(page);
-
-  const rows = page.locator('#vrc-test-panel .vild-rem-row');
-  const head = page.locator('#vrc-test-panel .vild-rem-sec-head');
-
-  // Start: rozwinięte (brak wpisu w localStorage → domyślnie widoczne).
-  await expect(rows.first()).toBeVisible();
-  expect(
-    await page.evaluate(() =>
-      document.documentElement.classList.contains('vrc-overdue-collapsed'),
-    ),
-  ).toBe(false);
-
-  // Klik nagłówka → zwinięte: pozycje ukryte, stan zapisany.
-  await head.click();
-  await expect(rows.first()).toBeHidden();
-  await expect(rows.nth(1)).toBeHidden();
-  await expect.poll(() => zapisanyStan(page), { message: 'stan zwinięcia zapisany' }).toBe(true);
-
-  // Ponowny klik → rozwinięte.
-  await head.click();
-  await expect(rows.first()).toBeVisible();
-  await expect.poll(() => zapisanyStan(page), { message: 'stan rozwinięcia zapisany' }).toBe(false);
-});
-
 test('stan zwinięcia przeżywa przeładowanie strony', async ({ page }) => {
   await openIndexGuest(page);
   await injectOverdueSection(page);

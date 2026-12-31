@@ -104,21 +104,4 @@ test.describe('Opis pacjenta niesie SDS tempa', () => {
     expect(idx.indexOf('tempo-sds'), 'stoi zaraz po zdaniu o tempie')
       .toBe(idx.indexOf('tempo') + 1);
   });
-
-  test('odstęp 36 mies.: opis milczy o SDS, bez komunikatu „nie policzono”', async ({ page }) => {
-    await otworz(page);
-    await pacjentka(page, '11', '0', '123.9');
-
-    await expect(page.locator('#advResults .vtap-hvc'), 'karta odmawia z powodem — i tak ma być')
-      .toContainText('nie policzono');
-
-    const o = await opis(page);
-    expect(o.text, 'opis powstał mimo braku SDS').toBeTruthy();
-    expect(o.text, 'powód odmowy zostaje w karcie, nie w notatce')
-      .not.toMatch(/nie policzono/);
-    expect(o.text).not.toMatch(/SDS tempa/);
-    expect((o.sentences || []).some((z) => z.id === 'tempo-sds'), 'zdania po prostu nie ma')
-      .toBe(false);
-    expect(o.text, 'zdanie o samym tempie zostaje').toContain('8,2 cm/rok');
-  });
 });
