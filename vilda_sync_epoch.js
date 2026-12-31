@@ -256,7 +256,8 @@
         ensure(s.active.slotId===grant.slotId && s.active.epoch<=record.epoch,'SYNC_EPOCH_ROLLBACK');
         if (s.active.epoch===record.epoch) checkFloor(s.active.floor,head);
       }
-      return {active:record};
+      // A device linked again still owes the old line its last merge and closing.
+      return {active:s.active?.retirement ? {...record,retirement:s.active.retirement} : record};
     });
   }
   async function markErased(account,grant) {
