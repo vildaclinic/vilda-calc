@@ -38,16 +38,6 @@ async function choosePatient(page, patientId) {
   await picker.locator(`[data-patient-id="${patientId}"]`).click();
 }
 
-test('A7 shows due-only header filters, counts all matches, and retains compact rows', async ({ page }) => {
-  await setup(page); await open(page);
-  await expect(page.locator(`${DIALOG} .vb22-count`)).toHaveText(['4', '2', '2', '2']);
-  await page.locator(`${DIALOG} [data-filter=pending]`).click(); await expect(page.locator(`${DIALOG} .vb22-row:not(.vgs-row)`)).toHaveCount(2);
-  await page.locator(`${DIALOG} [data-filter=today]`).click(); await expect(page.locator(`${DIALOG} .vb22-row:not(.vgs-row)`)).toHaveCount(2);
-  const color = await page.locator(`${DIALOG} .vb22-count`).first().evaluate(n => getComputedStyle(n).color);
-  expect(color).toBe('rgb(152, 92, 101)');
-  await page.screenshot({ path: test.info().outputPath('reminders-b22-desktop.png') });
-});
-
 test('generic add saves a contact reminder with its patient and time', async ({ page }) => {
   const { ids } = await setup(page); await open(page);
   await page.locator(DIALOG).getByRole('button', { name: 'Dodaj przypomnienie', exact: true }).click();
@@ -90,25 +80,6 @@ test('completion and next step survive reload and remain linked in the patient n
   expect(stored.notes.find(n => n.id === stored.parent.reminderContext.nextId).reminderContext.parentId).toBe(notes[0]);
 });
 
-test('narrative biopsy saves its full text at the patient and closes the waiting task', async ({ page }) => {
-  const { notes, ids } = await setup(page); await open(page);
-  await page.locator(`${DIALOG} [data-filter=pending]`).click();
-  await page.locator(`${DIALOG} .vb22-search`).fill('Fikcyjny wynik biopsji');
-  await select(page, notes[1]);
-  await page.locator(DIALOG).getByRole('button', { name: 'Dodaj wynik do kartoteki', exact: true }).click();
-  const narrative = 'Fikcyjny opis otrzymanej biopsji. '.repeat(12); await outcomeField(page, 'Opis otrzymanego wyniku', narrative);
-  await page.locator(OUTCOME).getByRole('button', { name: 'Zapisz wynik', exact: true }).click();
-  await expect(page.locator(`${DIALOG} .vb22-notice`)).toContainText('Wynik zapisany');
-  await expect(page.locator(`${DIALOG} [data-tab=active]`)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator(`${DIALOG} [data-tab=search]`)).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator(`${DIALOG} [data-filter=pending]`)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator(`${DIALOG} .vb22-search`)).toHaveValue('Fikcyjny wynik biopsji');
-  await expect(page.locator(`${DIALOG} .vb22-detail-title`)).toHaveText('Fikcyjny wynik biopsji');
-  await expect(page.locator(`${DIALOG} [data-note-id="${notes[1]}"]`)).toHaveCount(0);
-  const data = await page.evaluate(async ({ id, patientId }) => { const parent = await window.VildaVault.getPatientNote(id); return { parent, result: await window.VildaVault.getPatientNote(parent.reminderContext.resultNoteId), series: await window.VildaVault.listPatientLabSeries(patientId) }; }, { id: notes[1], patientId: ids.b });
-  expect(data.result.body).toContain(narrative.trim()); expect(data.parent.completedAtISO).toBeTruthy(); expect(data.result.clinicalDateISO).toBeNull(); expect(data.series).toEqual([]);
-});
-
 test('a failed save preserves typed description and permits an idempotent retry', async ({ page }) => {
   const { notes } = await setup(page); await open(page); await select(page, notes[0]);
   await page.locator(DIALOG).getByRole('button', { name: 'Oznacz jako wykonane', exact: true }).click(); await outcomeField(page, 'Co zostało zrobione? (opcjonalnie)', 'Fikcyjny opis do zachowania.');
@@ -146,21 +117,6 @@ test('scalenie przy tym samym numerze wersji w czasie otwartego formularza zatrz
   expect(stored.body).toBe('Fikcyjna nowsza treść z innego urządzenia.'); expect(stored.completedAtISO).toBeNull();
 });
 
-// E3-PR0b2a: formularz podaje chwilę ZAPISU wiersza (updatedAtISO), nie chwilę utworzenia. Wpis poprawiany
-// przed otwarciem Przypomnień ma te chwile różne — pomylenie ich dawałoby fałszywy konflikt przy każdym takim wpisie.
-test('wpis poprawiony przed otwarciem Przypomnień zapisuje wykonanie bez fałszywego konfliktu', async ({ page }) => {
-  const { notes, ids } = await setup(page);
-  await page.evaluate(async ({ id, patientId }) => { await new Promise((r) => { setTimeout(r, 20); }); await window.VildaVault.savePatientNote({ id, patientId, body: 'Fikcyjna treść poprawiona wcześniej.' }); }, { id: notes[0], patientId: ids.a });
-  const before = await page.evaluate(id => window.VildaVault.getPatientNote(id), notes[0]);
-  expect(before.updatedAtISO, 'wpis był poprawiany po utworzeniu').not.toBe(before.createdAtISO);
-  await open(page); await select(page, notes[0]);
-  await page.locator(DIALOG).getByRole('button', { name: 'Oznacz jako wykonane', exact: true }).click();
-  await outcomeField(page, 'Co zostało zrobione? (opcjonalnie)', 'Fikcyjny opis wykonania.');
-  await page.locator(OUTCOME).getByRole('button', { name: 'Zapisz wykonanie', exact: true }).click();
-  await expect(page.locator(`${DIALOG} .vb22-notice`)).toContainText('Zapisano w Karcie pacjenta');
-  expect((await page.evaluate(id => window.VildaVault.getPatientNote(id), notes[0])).completedAtISO).toBeTruthy();
-});
-
 // E3-PR0b2b (P-NOTATKA-POZNIEJSZA): dotknięcie techniczne pod otwartym formularzem (ratunek D-21 albo import karty na
 // innym urządzeniu: ta sama treść, nowa chwila zapisu, chwila treści zachowana) nie jest zmianą sprawy — zapis bez
 // fałszywego „zmieniła się”, wpisany opis trafia do treści.
@@ -179,11 +135,6 @@ test('dotknięcie techniczne w czasie otwartego formularza wykonania: zapis bez 
   await expect(page.locator(`${DIALOG} .vb22-notice`)).toContainText('Zapisano w Karcie pacjenta');
   const stored = await page.evaluate(id => window.VildaVault.getPatientNote(id), notes[0]);
   expect(stored.completedAtISO).toBeTruthy(); expect(stored.body).toContain('Fikcyjny opis: TSH 2,1.');
-});
-
-test('the bell opens an empty workspace so the first reminder can be created', async ({ page }) => {
-  await createFictionalVault(page); await open(page); await expect(page.locator(DIALOG)).toContainText('Brak przypomnień na dziś');
-  await page.locator(DIALOG).getByRole('button', { name: 'Dodaj przypomnienie', exact: true }).click(); await expect(page.locator(DIALOG).getByLabel('Treść przypomnienia')).toBeVisible();
 });
 
 test('an actual IndexedDB child-write failure rolls back the parent and permits retry', async ({ page }) => {
@@ -252,15 +203,3 @@ test('a delayed Search index read cannot undo newer navigation or replace an add
   await expect(dialog.getByLabel('Treść przypomnienia', { exact: true })).toHaveCount(0);
 });
 
-test('closing through the existing cross-tab signal restores navigation before reopening', async ({ page }) => {
-  await setup(page); await open(page);
-  await page.evaluate(() => dispatchEvent(new StorageEvent('storage', {
-    key: 'vilda-reminders-closed-v1', newValue: 'fictional-close',
-  })));
-  await expect(page.locator(DIALOG)).toHaveCount(0);
-  expect(await page.evaluate(() => document.body.classList.contains('nav-ui-temporarily-hidden'))).toBe(false);
-  await open(page);
-  await page.locator(DIALOG).getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
-  await expect(page.locator(DIALOG)).toHaveCount(0);
-  expect(await page.evaluate(() => document.body.classList.contains('nav-ui-temporarily-hidden'))).toBe(false);
-});

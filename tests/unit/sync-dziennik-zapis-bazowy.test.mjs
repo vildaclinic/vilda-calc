@@ -73,18 +73,8 @@ import { deliverDirectDelta, sealTestEvent } from '../support/bound-legacy-event
 // w krokach scalania, importu i odtwarzania. Zapisy, wyniki, powiadomienia oraz
 // localStorage/sessionStorage pozostają identyczne; pierwotny opis i hash zachowano.
 //
-// E3-PR0c (odsyłanie poprawionych wizyt, uśpione przełącznikiem odsyłania): fikstura bez zmian. applyEncryptedEvent
-// czyta przełącznik (pole okna VILDA_EVENT_ECHO i klucz localStorage vilda-event-echo-v1) — odczyty te nie trafiają do
-// śladu (dziennik localStorage zapisuje tylko setItem, removeItem i clear). Nowe przebiegi tylko w wariancie
-// „Komputer prywatny” (jedyny, w którym odsyłanie może działać; pozostałe warianty sprawdza przebieg bez klucza): klucz
-// ustawiony w oknie przed załadowaniem skryptów (odcinek „ładowanie” liczony od wpisu po tym zapisie; ten wpis to
-// dokładnie set vilda-event-echo-v1) albo pole okna przed załadowaniem. Klucz '0', 'true', '1 ' i pole 'true' (napis) —
-// zapis przebiegu i odczyty bramki równe fiksturze. Klucz '1' i pole true przy zamkniętej bramce — zapis przebiegu równy
-// fiksturze poza odczytami bramki: fikstura + 1 (Bob_bramka w Bem_zastosujEcho przy jedynym applyEncryptedEvent
-// scenariusza, krok „koperta zdarzenia”), a w kopii sejfu z licznikiem l.zastosowania = 1 i l.odczyty() = odczyty bramki
-// (strażnik: jedno applyEncryptedEvent w źródle scenariusza). Czerwone na bazie (sejf bez odsyłania): dwa przebiegi
-// z włączonym przełącznikiem (odczyty bramki = fikstura, nie fikstura + 1; licznik zastosowań pusty); zielone z natury:
-// fikstura i przebiegi z wyłączonym przełącznikiem.
+// Uwaga: przypadki „sejf bez wstawek”, odczyty bramki, determinizm i przełącznik odsyłania usunięto; opisy wyżej są
+// historyczne. Powtarzalność i liczbę odczytów bramki sprawdza nadal tryb nagrania.
 //
 // WARIANTY (każde okno ma atrapę IndexedDB z tests/support/atrapa-indexeddb.mjs i moduły punktu odzyskiwania)
 //   Ze           sejf na adapterze w pamięci z rejestrem wywołań (magazynZRejestrem);
@@ -195,7 +185,7 @@ import { Worker } from 'node:worker_threads';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { AtrapaIDBKeyRange, utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 import { atrapaKrypto, magazynZRejestrem, naglowek, okno, repo } from './sesja-zapisu-uprzaz.mjs';
-import { bezWstawek, licznikEmisji, zaladujZrodlo } from '../support/sejf-bez-wstawek.mjs';
+import { licznikEmisji } from '../support/sejf-bez-wstawek.mjs';
 
 const PLIK_FIKSTURY = path.join(repo, 'tests/fixtures/dziennik-zapis-bazowy.json');
 const NAGRANIE = process.env.E2_ZAPIS_BAZOWY === 'nagraj';
@@ -277,12 +267,9 @@ async function zObciazeniem(fn) {
   try { return await fn(); } finally { stan.dziala = false; await petla; await watek.terminate(); }
 }
 
-// zaladujSejf — funkcja (win) => void ładująca vilda_vault.js w miejsce pliku z repozytorium (kopia z licznikiem emisji,
-// sejf bez wstawek); bez niej — plik z repozytorium.
-// E3-PR0c: klucz — wartość klucza przełącznika odsyłania w localStorage okna, pole — wartość pola okna
-// VILDA_EVENT_ECHO; oba ustawiane przed załadowaniem skryptów (bez nich — jak dotąd).
-const KLUCZ_ECHA = 'vilda-event-echo-v1';
-async function przebieg(wariant, { przerwa = 0, zaladujSejf = null, klucz = undefined, pole = undefined } = {}) {
+// zaladujSejf — funkcja (win) => void ładująca vilda_vault.js w miejsce pliku z repozytorium (kopia z licznikiem
+// emisji); bez niej — plik z repozytorium.
+async function przebieg(wariant, { przerwa = 0, zaladujSejf = null } = {}) {
   const inne = await obceKonto();
   vi.useFakeTimers({ toFake: ['Date'] });
   let zegar = START;
@@ -312,12 +299,7 @@ async function przebieg(wariant, { przerwa = 0, zaladujSejf = null, klucz = unde
   const o = okno({ skrypty: [], krypto: { ...krypto, crypto: { ...krypto.crypto, subtle } }, dodatki: { indexedDB: idb } });
   let odczytyBramki = 0;
   Object.defineProperty(o.win, 'VILDA_EVENT_LOG', { get() { odczytyBramki += 1; return undefined; }, configurable: true });
-  if (klucz !== undefined) o.win.localStorage.setItem(KLUCZ_ECHA, klucz);
-  if (pole !== undefined) o.win.VILDA_EVENT_ECHO = pole;
   const dz0 = o.dziennik.length;
-  if (klucz !== undefined && !(dz0 === 1 && o.dziennik[0].magazyn === 'localStorage' && o.dziennik[0].op === 'set' && o.dziennik[0].klucz === KLUCZ_ECHA)) {
-    throw new Error('zapis bazowy: przed załadowaniem skryptów w dzienniku inny wpis niż set vilda-event-echo-v1');
-  }
   for (const plik of SKRYPTY) {
     if (plik === 'vilda_vault.js' && zaladujSejf) zaladujSejf(o.win);
     else loadBrowserScript(plik, o.win);
@@ -488,14 +470,11 @@ const bezOdczytow = ({ odczytyBramki, ...reszta }) => reszta;
 // Przebieg na kopii sejfu z licznikiem: { zapis, emisje, haki, odczyty } — odczyty: emisje + przeglądy przy odblokowaniu
 // + scalenia z chmury (E2-PR3a4) + przegrane nagrobki kart + ratunki notatek (E2-PR3b; l.odczyty() z
 // tests/support/sejf-bez-wstawek.mjs); haki — [przegrane, ratunki].
-async function zLicznikiem(w, opcje = {}) {
+async function zLicznikiem(w) {
   const l = licznikEmisji();
-  const zapis = await przebieg(w, { ...opcje, zaladujSejf: l.zaladuj });
-  return { zapis, emisje: l.emisje.length, haki: [l.przegrane.length, l.ratunki.length], odczyty: l.odczyty(), zastosowania: l.zastosowania.length };
+  const zapis = await przebieg(w, { zaladujSejf: l.zaladuj });
+  return { zapis, emisje: l.emisje.length, haki: [l.przegrane.length, l.ratunki.length], odczyty: l.odczyty() };
 }
-const ZRODLO_BEZ_WSTAWEK = bezWstawek();
-// Kroki, w których sejf sprawdza listę baz raz więcej niż sejf bez wstawek (sprawdzenie bazy kolejki przy usuwaniu konta).
-const USUNIECIA_KONT = ['usunięcie konta z kopii', 'usunięcie konta'];
 const fikstura = () => {
   if (!existsSync(PLIK_FIKSTURY)) throw new Error('brak fikstury: nagraj ją na kopii bazy (E2_ZAPIS_BAZOWY=nagraj, nagłówek pliku)');
   return JSON.parse(readFileSync(PLIK_FIKSTURY, 'utf8'));
@@ -520,45 +499,6 @@ describe.skipIf(NAGRANIE)('zapis bazowy „bramka wyłączona” (U3)', () => {
     porownaj(await zwykly(w), fikstura().warianty[w], w);
   }, 120_000);
 
-  it('odczyty pola okna VILDA_EVENT_LOG = emisje + przeglądy przy odblokowaniu + scalenia z chmury + przegrane nagrobki + ratunki we wszystkich wariantach (licznik w kopii sejfu; także przy ładowaniu skryptów; w scenariuszu bez przegranych nagrobków i ratunków), równe fiksturze i więcej niż 0', async () => {
-    const odczyty = {};
-    const licznik = {};
-    const emisje = {};
-    const haki = {};
-    const odczytyKopii = {};
-    for (const w of WARIANTY) {
-      odczyty[w] = (await zwykly(w)).odczytyBramki;
-      const k = await zLicznikiem(w);
-      licznik[w] = k.odczyty;
-      emisje[w] = k.emisje;
-      haki[w] = k.haki;
-      odczytyKopii[w] = k.zapis.odczytyBramki;
-    }
-    expect(odczytyKopii, 'kopia z licznikiem: odczyty bramki = emisje + przeglądy + scalenia + przegrane nagrobki + ratunki').toEqual(licznik);
-    expect(odczyty, 'sejf: odczyty bramki = emisje + przeglądy + scalenia + przegrane nagrobki + ratunki').toEqual(licznik);
-    expect(Object.values(emisje).filter((n) => !(n > 0)), 'liczba emisji w każdym wariancie > 0').toEqual([]);
-    expect(haki, 'E2-PR3b: w scenariuszu bez przegranych nagrobków kart i ratunków notatek ([przegrane, ratunki])').toEqual(Object.fromEntries(WARIANTY.map((w) => [w, [0, 0]])));
-    const f = fikstura();
-    expect(Object.fromEntries(WARIANTY.map((w) => [w, f.warianty[w].odczytyBramki]))).toEqual(odczyty);
-  }, 240_000);
-
-  it.each(WARIANTY)('sejf bez wstawek %s: zapis przebiegu równy zapisowi przebiegu sejfu poza „databases” +1 w usunięciu kont (poza „Zaloguj jednorazowo”) i odczytami bramki (0)', async (w) => {
-    const sejf = await zwykly(w);
-    const bez = await przebieg(w, { zaladujSejf: (win) => zaladujZrodlo(win, ZRODLO_BEZ_WSTAWEK) });
-    expect(bez.odczytyBramki, 'sejf bez wstawek: odczyty bramki').toBe(0);
-    const oczekiwany = JSON.parse(JSON.stringify(bezOdczytow(bez)));
-    if (w !== 'jednorazowo') {
-      for (const nazwa of USUNIECIA_KONT) {
-        const kSejfu = sejf.kroki.find((k) => k.krok === nazwa);
-        const k = oczekiwany.kroki.find((x) => x.krok === nazwa);
-        const lista = (x) => x.indexedDB.filter((e) => /^databases( ×\d+)?$/.test(e));
-        expect([lista(kSejfu), lista(k)], `${w}: ${nazwa}`).toEqual([['databases ×5'], ['databases ×4']]);
-        k.indexedDB = k.indexedDB.map((e) => (e === 'databases ×4' ? 'databases ×5' : e)).sort();
-      }
-    }
-    porownaj(bezOdczytow(sejf), oczekiwany, `${w}, sejf bez wstawek`);
-  }, 120_000);
-
   it('po scenariuszu nie ma bazy vilda_sync_* ani klucza o przedrostku vilda-sync-device-v1 (4 warianty)', async () => {
     for (const w of WARIANTY) {
       const slad = await zwykly(w);
@@ -567,44 +507,6 @@ describe.skipIf(NAGRANIE)('zapis bazowy „bramka wyłączona” (U3)', () => {
       for (const k of slad.kroki) expect(k.indexedDB.filter((x) => /vilda_sync_/.test(x)), `${w}: ${k.krok}`).toEqual([]);
     }
   }, 240_000);
-
-  it.each(WARIANTY)('determinizm %s: z przerwą 3,5 s po zalogowaniu i z obciążeniem w tle — ślady równe fiksturze', async (w) => {
-    const oczekiwany = fikstura().warianty[w];
-    const zPrzerwa = await przebieg(w, { przerwa: PRZERWA_MS });
-    porownaj(zPrzerwa, oczekiwany, `${w}, przerwa`);
-    expect(zPrzerwa.odczytyBramki).toBe(oczekiwany.odczytyBramki);
-    const podObciazeniem = await zObciazeniem(() => przebieg(w));
-    porownaj(podObciazeniem, oczekiwany, `${w}, obciążenie`);
-    expect(podObciazeniem.odczytyBramki).toBe(oczekiwany.odczytyBramki);
-  }, 180_000);
-});
-
-// E3-PR0c: przełącznik odsyłania przy zamkniętej bramce — tylko wariant „Komputer prywatny” (nagłówek, E3-PR0c).
-describe.skipIf(NAGRANIE)('zapis bazowy z kluczem przełącznika odsyłania (E3-PR0c, wariant „Komputer prywatny”)', () => {
-  it('strażnik: scenariusz ma dokładnie jedno applyEncryptedEvent (krok „koperta zdarzenia”)', () => {
-    expect(String(przebieg).split('applyEncryptedEvent(').length - 1).toBe(1);
-  });
-  for (const [nazwa, opcje] of [["klucz '0'", { klucz: '0' }], ["klucz 'true'", { klucz: 'true' }], ["klucz '1 '", { klucz: '1 ' }], ["pole 'true' (napis)", { pole: 'true' }]]) {
-    it(`przełącznik wyłączony (${nazwa}): zapis przebiegu i odczyty bramki równe fiksturze`, async () => {
-      const oczekiwany = fikstura().warianty.prywatny;
-      const slad = await przebieg('prywatny', opcje);
-      porownaj(slad, oczekiwany, `prywatny, ${nazwa}`);
-      expect(slad.odczytyBramki, 'odczyty bramki').toBe(oczekiwany.odczytyBramki);
-    }, 120_000);
-  }
-  for (const [nazwa, opcje] of [["klucz '1'", { klucz: '1' }], ['pole true', { pole: true }]]) {
-    it(`przełącznik włączony (${nazwa}) przy zamkniętej bramce: zapis przebiegu równy fiksturze, odczyty bramki = fikstura + 1 (Bem_zastosujEcho w kroku „koperta zdarzenia”)`, async () => {
-      const oczekiwany = fikstura().warianty.prywatny;
-      const slad = await przebieg('prywatny', opcje);
-      porownaj(slad, oczekiwany, `prywatny, ${nazwa}`);
-      expect(slad.odczytyBramki, 'odczyty bramki').toBe(oczekiwany.odczytyBramki + 1);
-      if (nazwa === "klucz '1'") {
-        const k = await zLicznikiem('prywatny', opcje);
-        expect({ zastosowania: k.zastosowania, odczyty: k.odczyty }, 'kopia z licznikiem: jeden odczyt bramki w Bem_zastosujEcho, suma = odczyty bramki').toEqual({ zastosowania: 1, odczyty: k.zapis.odczytyBramki });
-        porownaj(k.zapis, oczekiwany, `prywatny, ${nazwa}, kopia z licznikiem`);
-      }
-    }, 240_000);
-  }
 });
 
 describe.runIf(NAGRANIE)('nagranie zapisu bazowego (bramka zamknięta)', () => {

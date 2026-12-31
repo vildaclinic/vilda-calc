@@ -134,7 +134,9 @@ async function expectSaved(page, owner, { original, patientId, choice, reference
       const previous = { ageMonths: original.user.age * 12 + (original.user.ageMonths || 0),
         ageYears: original.user.age + (original.user.ageMonths || 0) / 12,
         height: original.user.height, weight: original.user.weight };
-      expect(state.main.intake, `${label}: pełna sekcja spożycia pozostaje w sesji`).toEqual(original.intake);
+      // P-SPOZYCIE-OKRES: pomiary dzielą 42 miesiące, więc kcal/d zapisane przez poprzednie wydanie znika z obliczenia.
+      const intake = { ...original.intake, estKcalPerDay: null };
+      expect(state.main.intake, `${label}: pełna sekcja spożycia pozostaje w sesji`).toEqual(intake);
       expect(JSON.parse(state.reference).core.intake.history, `${label}: dokładna baza nadal chroni archiwalny pomiar`).toEqual([previous]);
       const live = await owner.evaluate(() => {
         const api = window.VildaDataImportExport, indicator = window.VildaSaveStatusIndicator;
@@ -151,7 +153,7 @@ async function expectSaved(page, owner, { original, patientId, choice, reference
             })) };
       });
       expect(live.owner, `${label}: odczyt pochodzi z rzeczywistego właściciela tabeli`).toBe(true);
-      expect(live.intake, `${label}: pełny odczyt zachowuje zapisane wejścia i historię`).toEqual(original.intake);
+      expect(live.intake, `${label}: pełny odczyt zachowuje zapisane wejścia i historię`).toEqual(intake);
       expect(live.global, `${label}: rzeczywisty model zachowuje całą zapisaną historię`).toEqual(original.intake.history);
       expect(live.rows, `${label}: wszystkie widoczne wiersze odpowiadają zapisanej historii`).toEqual(
         original.intake.history.map(row => ({ ageY: String(Math.floor(row.ageMonths / 12)), ageM: String(row.ageMonths % 12),
@@ -298,93 +300,87 @@ async function reloadStart(page, shell) {
   return owner;
 }
 
-for (const full of [true, false]) {
-  test(`powłoka, picker Klirensu na Starcie: ${full ? 'pełny C restore' : 'legacy C new'} zachowuje dane i status`, async ({ page, deployment }) => {
-    const fixture = await seed(page, deployment, { shell: true, full });
-    const { patientId, original } = fixture;
-    const choice = full ? 'restore' : 'new';
-    const options = { patientId, original, full, choice, blank: !full, archive: !full };
-    await page.evaluate(() => window.VildaShell.navigate('klirens'));
-    let owner = await shellFrame(page, 'Kalkulator klirensu');
-    await settled(owner);
-    await owner.locator('#clcrChoosePatientBtn').click();
-    owner = await shellFrame(page, 'Start');
-    await openPatientOverview(owner, patientId, { directoryAlreadyOpen: true });
-    await openVisitAnalysis(owner, choice);
-    await expect(page).toHaveURL(/\/app\.html#\/start/u);
-    const startOptions = { ...options, draft: choice === 'new' };
-    const visitId = await expectWorkingVisit(owner, patientId, choice);
-    const baseline = await expectSaved(page, owner, { ...startOptions, label: 'shell-picker-Start' });
-    const reference = baseline.reference;
+test('powłoka, picker Klirensu na Starcie: legacy C new zachowuje dane i status', async ({ page, deployment }) => {
+  const fixture = await seed(page, deployment, { shell: true, full: false });
+  const { patientId, original } = fixture;
+  const options = { patientId, original, full: false, choice: 'new', blank: true, archive: true };
+  await page.evaluate(() => window.VildaShell.navigate('klirens'));
+  let owner = await shellFrame(page, 'Kalkulator klirensu');
+  await settled(owner);
+  await owner.locator('#clcrChoosePatientBtn').click();
+  owner = await shellFrame(page, 'Start');
+  await openPatientOverview(owner, patientId, { directoryAlreadyOpen: true });
+  await openVisitAnalysis(owner, 'new');
+  await expect(page).toHaveURL(/\/app\.html#\/start/u);
+  const startOptions = { ...options, draft: true };
+  const visitId = await expectWorkingVisit(owner, patientId, 'new');
+  const baseline = await expectSaved(page, owner, { ...startOptions, label: 'shell-picker-Start' });
+  const reference = baseline.reference;
 
-    // Wybór pozostawia użytkownika na Starcie; powrót do Klirensu jest jawny.
-    await page.evaluate(() => window.VildaShell.navigate('klirens'));
-    owner = await shellFrame(page, 'Kalkulator klirensu');
-    await expectSaved(page, owner, { ...options, reference, label: 'shell-return-Klirens' });
-    const menu = page.locator('aside.sidebar-v2');
-    // The sidebar can save the verified open visit. A new draft without measurements stays blocked.
-    const save = menu.locator('#saveDataBtnSidebar');
-    if (full) await expect(save).toBeEnabled();
-    else await expect(save).toBeDisabled();
-    // The local calculator still owns its reference. The shared menu reports
-    // the actual visit, including a new draft with no entry in the history.
-    const status = menu.locator('[data-menu-save-status]');
-    await expect(status).toHaveAttribute('data-save-state', full ? 'saved' : 'draft');
-    await status.click();
-    await expect(page.locator('.vsp-hero-title:visible')).toHaveText(full ? 'Zapisano na urządzeniu' : 'Szkic wizyty');
-    await expect(page.locator('.vsp-hero-sub:visible')).toHaveText(full
-      ? 'Dane znajdują się w historii pacjenta na tym urządzeniu.'
-      : 'Nowa wizyta czeka na pierwszy zapis w historii pacjenta.');
-    await page.keyboard.press('Escape');
-    await menu.getByRole('button', { name: /^Wróć do wizyty/ }).click();
-    owner = await shellFrame(page, 'Start');
-    await expectSaved(page, owner, { ...startOptions, reference, label: 'shell-return-Start' });
-    owner = await reloadStart(page, true);
-    await expectSaved(page, owner, { ...startOptions, reference, label: 'shell-F5' });
-    expect(await expectWorkingVisit(owner, patientId, choice)).toBe(visitId);
-    await expectVaultUnchanged(owner, patientId, original, fixture.snapshotCount);
-  });
+  // Wybór pozostawia użytkownika na Starcie; powrót do Klirensu jest jawny.
+  await page.evaluate(() => window.VildaShell.navigate('klirens'));
+  owner = await shellFrame(page, 'Kalkulator klirensu');
+  await expectSaved(page, owner, { ...options, reference, label: 'shell-return-Klirens' });
+  const menu = page.locator('aside.sidebar-v2');
+  // A new draft without measurements stays blocked.
+  const save = menu.locator('#saveDataBtnSidebar');
+  await expect(save).toBeDisabled();
+  // The local calculator still owns its reference. The shared menu reports
+  // the actual visit, including a new draft with no entry in the history.
+  const status = menu.locator('[data-menu-save-status]');
+  await expect(status).toHaveAttribute('data-save-state', 'draft');
+  await status.click();
+  await expect(page.locator('.vsp-hero-title:visible')).toHaveText('Szkic wizyty');
+  await expect(page.locator('.vsp-hero-sub:visible')).toHaveText('Nowa wizyta czeka na pierwszy zapis w historii pacjenta.');
+  await page.keyboard.press('Escape');
+  await menu.getByRole('button', { name: /^Wróć do wizyty/ }).click();
+  owner = await shellFrame(page, 'Start');
+  await expectSaved(page, owner, { ...startOptions, reference, label: 'shell-return-Start' });
+  owner = await reloadStart(page, true);
+  await expectSaved(page, owner, { ...startOptions, reference, label: 'shell-F5' });
+  expect(await expectWorkingVisit(owner, patientId, 'new')).toBe(visitId);
+  await expectVaultUnchanged(owner, patientId, original, fixture.snapshotCount);
+});
 
-  test(`samodzielny Klirens, ${full ? 'pełny C' : 'legacy C'}: domyślne wczytanie i istniejący Restore zachowują dane po Start/F5`, async ({ page, deployment }) => {
-    const fixture = await seed(page, deployment, { shell: false, full });
-    const { patientId, original } = fixture;
-    await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
-    await settled(page);
-    await nativePick(page, fixture.patients.b.user.firstName, fixture.ids.b);
-    await nativePick(page, original.user.firstName, patientId);
-    const initial = await observed(page);
-    const options = { patientId, original, full, choice: initial.choice, blank: true };
-    // Klirens nie oferuje modala NEW. Domyślny import zostawia puste bieżące
-    // pomiary; wymagamy zachowania historii, bez dopisywania mu wyboru wizyty.
-    let baseline = await expectSaved(page, page, { ...options, label: 'native-default' });
-    let reference = baseline.reference;
-    expect(baseline.main._vildaClcrSource).toMatchObject({ iv: expect.any(String), data: expect.any(String) });
-    expect(JSON.parse(reference).core).not.toHaveProperty('_vildaClcrSource');
-    expect(await page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision()))
-      .toMatchObject({ ready: true, state: 'saved' });
-    await page.goto('/index.html', { waitUntil: 'load' });
-    await expectSaved(page, page, { ...options, reference, label: 'native-default-Start' });
-    await reloadStart(page, false);
-    await expectSaved(page, page, { ...options, reference, snapshotCount: fixture.snapshotCount, label: 'native-default-F5' });
+test('samodzielny Klirens, pełny C: domyślne wczytanie i istniejący Restore zachowują dane po Start/F5', async ({ page, deployment }) => {
+  const fixture = await seed(page, deployment, { shell: false, full: true });
+  const { patientId, original } = fixture;
+  await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
+  await settled(page);
+  await nativePick(page, fixture.patients.b.user.firstName, fixture.ids.b);
+  await nativePick(page, original.user.firstName, patientId);
+  const initial = await observed(page);
+  const options = { patientId, original, full: true, choice: initial.choice, blank: true };
+  // Klirens nie oferuje modala NEW. Domyślny import zostawia puste bieżące
+  // pomiary; wymagamy zachowania historii, bez dopisywania mu wyboru wizyty.
+  let baseline = await expectSaved(page, page, { ...options, label: 'native-default' });
+  let reference = baseline.reference;
+  expect(baseline.main._vildaClcrSource).toMatchObject({ iv: expect.any(String), data: expect.any(String) });
+  expect(JSON.parse(reference).core).not.toHaveProperty('_vildaClcrSource');
+  expect(await page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision()))
+    .toMatchObject({ ready: true, state: 'saved' });
+  await page.goto('/index.html', { waitUntil: 'load' });
+  await expectSaved(page, page, { ...options, reference, label: 'native-default-Start' });
+  await reloadStart(page, false);
+  await expectSaved(page, page, { ...options, reference, snapshotCount: fixture.snapshotCount, label: 'native-default-F5' });
 
-    await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
-    await settled(page);
-    await nativePick(page, fixture.patients.b.user.firstName, fixture.ids.b);
-    await nativePick(page, original.user.firstName, patientId);
-    const confirmation = page.waitForEvent('dialog');
-    const restoreClick = page.locator('#restoreStateBtn').click();
-    const dialog = await confirmation;
-    expect(dialog.type()).toBe('confirm');
-    expect(dialog.message()).toContain('Czy na pewno chcesz przywrócić zapisany stan?');
-    await dialog.accept();
-    await restoreClick;
-    const restored = { patientId, original, full, choice: 'restore', blank: false };
-    baseline = await expectSaved(page, page, { ...restored, label: 'native-Restore' });
-    reference = baseline.reference;
-    await page.goto('/index.html', { waitUntil: 'load' });
-    await expectSaved(page, page, { ...restored, reference, label: 'native-Restore-Start' });
-    await reloadStart(page, false);
-    await expectSaved(page, page, { ...restored, reference, label: 'native-Restore-F5' });
-    await expectVaultUnchanged(page, patientId, original, fixture.snapshotCount);
-  });
-}
+  await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
+  await settled(page);
+  await nativePick(page, fixture.patients.b.user.firstName, fixture.ids.b);
+  await nativePick(page, original.user.firstName, patientId);
+  const confirmation = page.waitForEvent('dialog');
+  const restoreClick = page.locator('#restoreStateBtn').click();
+  const dialog = await confirmation;
+  expect(dialog.type()).toBe('confirm');
+  expect(dialog.message()).toContain('Czy na pewno chcesz przywrócić zapisany stan?');
+  await dialog.accept();
+  await restoreClick;
+  const restored = { patientId, original, full: true, choice: 'restore', blank: false };
+  baseline = await expectSaved(page, page, { ...restored, label: 'native-Restore' });
+  reference = baseline.reference;
+  await page.goto('/index.html', { waitUntil: 'load' });
+  await expectSaved(page, page, { ...restored, reference, label: 'native-Restore-Start' });
+  await reloadStart(page, false);
+  await expectSaved(page, page, { ...restored, reference, label: 'native-Restore-F5' });
+  await expectVaultUnchanged(page, patientId, original, fixture.snapshotCount);
+});

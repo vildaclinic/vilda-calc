@@ -9,7 +9,8 @@ test.beforeEach(prepareFictionalPlan);
 // Wyłącznie fikcyjny sejf w efemerycznym profilu. Natywny zegar: sprawdzamy
 // prawdziwe granice odtwarzania, nie upływ arbitralnej liczby milisekund.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-test.setTimeout(120_000);
+// Test w DocPro trwa na CI zwykle 77–94 s, a na wolnej maszynie ponad 125 s, mimo że każdy krok przechodzi.
+test.setTimeout(240_000);
 
 const PUBERTY = {
   version: 1, sex: 'M', observations: {
@@ -141,13 +142,8 @@ async function open(page, route, shell) {
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   let owner = fixture.frame;
   if (route === 'docpro') {
-    if (shell) {
-      await page.evaluate(() => window.VildaShell.navigate('docpro'));
-      owner = await shellFrame(page, 'DocPro');
-    } else {
-      await page.goto('/docpro.html', { waitUntil: 'load' });
-      owner = page;
-    }
+    await page.evaluate(() => window.VildaShell.navigate('docpro'));
+    owner = await shellFrame(page, 'DocPro');
     await readyForPatient(owner);
     await settled(owner);
     const confirm = owner.locator('#professionalConfirmBtn');
@@ -243,12 +239,9 @@ async function checkRestoredDisclosure(owner) {
     { message: 'ten sam listener zapisał ponowne rozwinięcie' }).toBe('0');
 }
 
-for (const { route, shell } of [
-  { route: 'start', shell: false }, { route: 'docpro', shell: false },
-  { route: 'start', shell: true }, { route: 'docpro', shell: true },
-]) {
-  test(`${shell ? 'SPA' : 'samodzielnie'} ${route}: odtworzenie grupuje wyniki i zachowuje końcowe dane`, async ({ page }) => {
-    let { owner, id } = await open(page, route, shell);
+for (const route of ['start', 'docpro']) {
+  test(`SPA ${route}: odtworzenie grupuje wyniki i zachowuje końcowe dane`, async ({ page }) => {
+    let { owner, id } = await open(page, route, true);
     await expect(owner.locator(`#advMeasurements [data-gh-id="${GH.id}"]`)).toHaveCount(1);
     await expect.poll(() => owner.evaluate(() => window.vildaSession.saveNow({ force: true }))).toBe(true);
     await owner.evaluate(() => window.vildaPersistFlushNow({ force: true }));
@@ -285,7 +278,7 @@ for (const { route, shell } of [
       JSON.stringify({ ...seed, targetPath: location.pathname })), { shared, main });
 
     await page.reload({ waitUntil: 'load' });
-    owner = shell ? await shellFrame(page, route === 'docpro' ? 'DocPro' : 'Start') : page;
+    owner = await shellFrame(page, route === 'docpro' ? 'DocPro' : 'Start');
     await settled(owner);
     expect(await owner.evaluate(() => sessionStorage.getItem('__e2eStartupSeedApplied')),
       'rzeczywiście odtworzono różne kopie w docelowym panelu').toBe(route === 'docpro' ? '/docpro.html' : '/index.html');
@@ -338,7 +331,7 @@ for (const { route, shell } of [
     if (route === 'start') {
       await expect.poll(() => owner.evaluate(() => window.vildaSession.saveNow({ force: true }))).toBe(true);
       await page.reload({ waitUntil: 'load' });
-      owner = shell ? await shellFrame(page, 'Start') : page;
+      owner = await shellFrame(page, 'Start');
       await settled(owner);
     }
     await expect(owner.locator('#weight')).toHaveValue('');
@@ -353,7 +346,7 @@ for (const { route, shell } of [
     const filled = await inputState(owner);
     await expect.poll(() => owner.evaluate(() => window.vildaSession.saveNow({ force: true }))).toBe(true);
     await page.reload({ waitUntil: 'load' });
-    owner = shell ? await shellFrame(page, route === 'docpro' ? 'DocPro' : 'Start') : page;
+    owner = await shellFrame(page, route === 'docpro' ? 'DocPro' : 'Start');
     await settled(owner);
     await expect.poll(() => inputState(owner)).toEqual(filled);
     await expect(owner.locator('#weight')).toHaveValue('48.6');

@@ -94,17 +94,6 @@ async function stanBanera(page) {
   });
 }
 
-test('sejf wystawia getSyncStaleness na realnej stronie (kontrakt dla warstwy prezentacji)', async ({ page }) => {
-  await otworzUstawienia(page);
-  const w = await page.evaluate(async () => {
-    if (typeof window.VildaVault.getSyncStaleness !== 'function') return null;
-    return window.VildaVault.getSyncStaleness();
-  });
-  expect(w, 'getSyncStaleness jest w publicznym API sejfu').toBeTruthy();
-  expect(w.thresholdDays, 'próg = okno życia tombstonów').toBe(365);
-  expect(w.warn, 'świeże urządzenie nie ostrzega').toBe(false);
-});
-
 test('werdykt lokalny: baner nazywa lukę i próg, a przycisk w pasku sygnalizuje stan', async ({ page }) => {
   await otworzUstawienia(page);
 

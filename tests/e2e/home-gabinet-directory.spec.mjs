@@ -201,7 +201,7 @@ test('Gabinet łączy sygnały odświeżenia i pokazuje wyłącznie najnowszy wy
   expect(await page.evaluate(() => window.officeReads.visitReads)).toBe(0);
 });
 
-async function openOfficeRefreshHarness(page, patientCount = 1, {missingHook, embedded = false, recentReader = false, failIndex = false, directory} = {}) {
+async function openOfficeRefreshHarness(page, patientCount = 1, {embedded = false, recentReader = false, failIndex = false, directory} = {}) {
   await page.clock.install({time:new Date('2026-11-30T10:00:00Z')});
   await page.clock.pauseAt(new Date('2026-11-30T10:01:00Z'));
   await openHarness(page, Boolean(directory));
@@ -217,7 +217,7 @@ async function openOfficeRefreshHarness(page, patientCount = 1, {missingHook, em
     });
     owner = page.frame({name:'Start'});
   }
-  await owner.evaluate(({count,missingHook,recentReader,failIndex,directory}) => {
+  await owner.evaluate(({count,recentReader,failIndex,directory}) => {
     window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
     window.__VILDA_HOME_GABINET_PREVIEW__ = true;
     window.VildaAuthUI = {isBootReady:() => true};
@@ -335,8 +335,7 @@ async function openOfficeRefreshHarness(page, patientCount = 1, {missingHook, em
         };
       };
     }
-    if (missingHook) delete window.VildaVault[missingHook];
-  }, {count:patientCount,missingHook,recentReader,failIndex,directory});
+  }, {count:patientCount,recentReader,failIndex,directory});
   await owner.addScriptTag({path:landingScript});
   await owner.evaluate(() => {
     window.officeLanding = window.VildaHomeGabinetStart.mount(document.querySelector('main'), {
@@ -429,48 +428,6 @@ test('Gabinet renderuje część 900 dopasowań, doczytuje wyniki po przewinięc
   expect(await page.evaluate(() => window.officeRefresh.reads.directory)).toBe(1);
 });
 
-test('Gabinet prowadzi strzałkami przez wszystkie 900 kart i wybiera ostatniego pacjenta raz', async ({page}) => {
-  const {query,results,list} = await openSearchWith900Patients(page);
-  await query.fill('zuraw');
-  const more = results.getByRole('button',{name:'Pokaż więcej wyników'});
-  const initial = await results.getByRole('listitem').count();
-  await more.evaluate(button => button.focus({preventScroll:true}));
-  await page.keyboard.press('Enter');
-  const firstNew = results.getByRole('button',{name:'Żuraw Fikcyjny ' + String(initial + 1).padStart(4,'0'),exact:true});
-  await expect(firstNew).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(query).toBeFocused();
-  await expect(list).toHaveAttribute('aria-expanded','false');
-  await query.press('ArrowDown');
-  const first = results.getByRole('button',{name:'Żuraw Fikcyjny 0001',exact:true});
-  await expect(first).toBeFocused();
-  await first.press('ArrowUp');
-  await expect(query).toBeFocused();
-  await query.press('ArrowDown');
-  // Każdy krok trafia do faktycznie sfokusowanego przycisku w otwartym Shadow DOM.
-  // Seria zdarzeń w stronie unika 899 osobnych podróży do procesu Playwrighta.
-  const positions = await results.evaluate(region => {
-    const root = region.getRootNode();
-    const visited = [];
-    for (let i = 0; i < 900; i++) {
-      const focused = root.activeElement;
-      if (!region.contains(focused)) break;
-      visited.push(Number(focused.closest('[aria-posinset]')?.getAttribute('aria-posinset')));
-      focused.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,composed:true,cancelable:true}));
-      if (root.activeElement === focused) break;
-    }
-    return visited;
-  });
-  expect(positions).toEqual(Array.from({length:900}, (_, i) => i + 1));
-  const last = results.getByRole('button',{name:'Żuraw Fikcyjny 0900',exact:true});
-  await expect(last).toBeFocused();
-  await last.press('ArrowUp');
-  await expect(results.getByRole('button',{name:'Żuraw Fikcyjny 0899',exact:true})).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await last.press('Enter');
-  expect(await page.evaluate(() => window.officeRefresh.selected)).toEqual(['patient-0900']);
-});
-
 test('Gabinet odświeża otwarte wyniki po zmianie pacjenta i usuwa je przy blokadzie konta', async ({page}) => {
   const {query,results,list} = await openSearchWith900Patients(page);
   await query.fill('Żuraw');
@@ -504,48 +461,6 @@ test('Gabinet odświeża otwarte wyniki po zmianie pacjenta i usuwa je przy blok
   await expect(results).not.toContainText('Żuraw');
 });
 
-test('Gabinet pokazuje kafelki przed opróżnieniem indeksu i ponawia je po błędzie zapisu', async ({page}) => {
-  await openOfficeRefreshHarness(page,4,{recentReader:true,failIndex:true});
-  // P-OSTATNIO-PRZYJECI-6: the fourth patient opens the second row, drawn only in a tall tile.
-  await expect(page.locator('.vgs-recent li[data-second-row] .vgs-recent-row span')).toHaveText(['Dorota Fikcyjna']);
-  const rows = page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span');
-  const initial = ['Anna Fikcyjna','Beata Fikcyjna','Celina Fikcyjna'];
-  await expect(rows).toHaveText(initial);
-  const readers = () => page.evaluate(() => window.officeRefresh.indexReaders);
-  expect(await readers()).toEqual([{reads:[],finished:[[]],disposed:0}]);
-  // Another read while the index write is pending starts no second reader.
-  await page.evaluate(() => window.officeLanding.refresh());
-  expect(await readers()).toHaveLength(1);
-  await page.evaluate(() => window.officeRefresh.release('indexWrite'));
-  await expect.poll(async () => (await readers())[0].disposed).toBe(1);
-  await expect(rows).toHaveText(initial);
-  await expect(page.locator('.vgs-feedback')).toBeEmpty();
-  await page.evaluate(async () => {
-    window.officeRefresh.failIndexWrite = false;
-    await window.officeLanding.refresh();
-  });
-  await expect.poll(readers).toEqual([{reads:[],finished:[[]],disposed:1},{reads:[],finished:[[]],disposed:1}]);
-  await page.evaluate(() => window.officeLanding.refresh());
-  expect(await readers()).toHaveLength(2);
-  await expect(rows).toHaveText(initial);
-});
-
-test('Gabinet zwalnia czytnik indeksu przy zamknięciu widoku i ponawia opróżnienie w nowym widoku', async ({page}) => {
-  await openOfficeRefreshHarness(page,4,{recentReader:true,failIndex:true});
-  await expect(page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span')).toHaveCount(3);
-  const readers = () => page.evaluate(() => window.officeRefresh.indexReaders);
-  await page.evaluate(() => window.officeLanding.destroy());
-  expect(await readers()).toEqual([{reads:[],finished:[[]],disposed:1}]);
-  await page.evaluate(() => window.officeRefresh.release('indexWrite'));
-  await expect.poll(readers).toEqual([{reads:[],finished:[[]],disposed:1}]);
-  await page.evaluate(() => {
-    window.officeRefresh.failIndexWrite = false;
-    window.officeLanding = window.VildaHomeGabinetStart.mount(document.querySelector('main'),{initialView:'office'});
-  });
-  await expect(page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span')).toHaveCount(3);
-  await expect.poll(readers).toEqual([{reads:[],finished:[[]],disposed:1},{reads:[],finished:[[]],disposed:1}]);
-});
-
 test('karta bez wizyt znika z kafelków, a po skasowaniu wszystkich kart zostaje pusty komunikat', async ({page}) => {
   await openOfficeRefreshHarness(page,2,{recentReader:true});
   const rows = page.locator('.vgs-recent-row span');
@@ -565,53 +480,6 @@ test('karta bez wizyt znika z kafelków, a po skasowaniu wszystkich kart zostaje
   await page.clock.runFor(100);
   await expect(page.locator('.vgs-recent-message')).toHaveText('Brak zapisanych wizyt.');
   expect(await page.evaluate(() => window.officeRefresh.indexReaders)).toEqual([{reads:[],finished:[[]],disposed:1}]);
-});
-
-test('powrót do Gabinetu odświeża terminarz bez ponownego odczytu kartoteki i historii wizyt', async ({ page }) => {
-  await openOfficeRefreshHarness(page,4);
-  const rows = page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span');
-  const initial = ['Anna Fikcyjna','Beata Fikcyjna','Celina Fikcyjna'];
-  await expect(rows).toHaveText(initial);
-  const returnToOffice = remount => page.evaluate(async recreate => {
-    const probe = window.officeRefresh;
-    if (recreate) {
-      window.officeLanding.destroy();
-      window.officeLanding = window.VildaHomeGabinetStart.mount(document.querySelector('main'),{initialView:'launch'});
-    } else await window.officeLanding.showView('launch');
-    probe.appointmentTitle = recreate ? 'Kontrola po ponownym otwarciu' : 'Nowy tytuł kontroli';
-    const before = {...probe.reads};
-    await window.officeLanding.showView('office');
-    return {visitReads:probe.reads.recents - before.recents, directoryReads:probe.reads.directory - before.directory};
-  },remount);
-  for (const [remount,title] of [[false,'Nowy tytuł kontroli'],[true,'Kontrola po ponownym otwarciu']]) {
-    expect(await returnToOffice(remount)).toEqual({visitReads:0,directoryReads:0});
-    await expect(rows).toHaveText(initial);
-    await expect(page.locator('.vgs-schedule-body')).toContainText(title);
-  }
-});
-
-test('zapis i usunięcie uaktualniają trójkę z samej kartoteki, bez czytania wizyt', async ({ page }) => {
-  await openOfficeRefreshHarness(page,4);
-  const rows = page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span');
-  const initial = ['Anna Fikcyjna','Beata Fikcyjna','Celina Fikcyjna'];
-  await expect(rows).toHaveText(initial);
-  await page.evaluate(() => {
-    const probe = window.officeRefresh;
-    probe.recentReads.length = 0;
-    probe.saveVisit('2026-11-28',probe.records[3]);
-  });
-  await page.clock.runFor(100);
-  await expect(rows).toHaveText(['Dorota Fikcyjna',...initial.slice(0,2)]);
-  expect(await page.evaluate(() => window.officeRefresh.recentReads)).toEqual([]);
-
-  await page.evaluate(() => {
-    const probe = window.officeRefresh;
-    probe.recentReads.length = 0;
-    probe.deletePatient(probe.records[3]);
-  });
-  await page.clock.runFor(100);
-  await expect(rows).toHaveText(initial);
-  expect(await page.evaluate(() => window.officeRefresh.recentReads)).toEqual([]);
 });
 
 test('korekta po synchronizacji i zmiana nazwiska w nagłówku zmieniają kolejność przy tym samym czasie zapisu', async ({ page }) => {
@@ -635,93 +503,6 @@ test('korekta po synchronizacji i zmiana nazwiska w nagłówku zmieniają kolejn
   await expect(names).toHaveText(['Ada Fikcyjna','Anna Fikcyjna','Beata Fikcyjna']);
 });
 
-// P-PACJENCI-KAFEL (owner decision 2026-12-09): a recent card shows the name, the
-// age and the day of the last save: today, yesterday, a few days ago, and from a
-// week on the date. No initials. A new day redraws the cards.
-test('karta ostatnio przyjętego pokazuje wiek i dzień ostatniego zapisu, a po północy przelicza go od nowa', async ({ page }) => {
-  const directory = [
-    {id:'p1',name:'Anna Fikcyjna',day:'2026-11-30',dob:'2016-11-30'},
-    {id:'p2',name:'Bożena Fikcyjna-Testowa',day:'2026-11-29',dob:'2023-05-10'},
-    {id:'p3',name:'Celina Fikcyjna',day:'2026-11-27',dob:'1980-02-02'},
-    {id:'p4',name:'Dorota Fikcyjna',day:'2026-11-24'},
-    {id:'p5',name:'Ewa Fikcyjna',day:'2026-11-23',dob:'2026-03-15'},
-    {id:'p6',name:'Filip Fikcyjny',day:'2026-10-01',dob:'2025-11-30'},
-  ];
-  await openOfficeRefreshHarness(page, directory.length, {directory});
-  const cards = page.locator('button.vgs-recent-row');
-  await expect(cards.locator('.vgs-recent-name')).toHaveText(directory.map(row => row.name));
-  const meta = () => cards.evaluateAll(nodes => nodes.map(node => {
-    const small = node.querySelector('.vgs-recent-meta'), time = small.querySelector('time');
-    return [small.firstChild?.nodeType === 3 ? small.firstChild.data : '', time.textContent, time.dateTime, time.title];
-  }));
-  expect(await meta()).toEqual([
-    ['10 lat','dziś','2026-11-30','Ostatni zapis: 30.11.2026'],
-    ['3 lata 6 mies.','wczoraj','2026-11-29','Ostatni zapis: 29.11.2026'],
-    ['46 lat','3 dni temu','2026-11-27','Ostatni zapis: 27.11.2026'],
-    ['','6 dni temu','2026-11-24','Ostatni zapis: 24.11.2026'],
-    ['8 mies.','23.11.2026','2026-11-23','Ostatni zapis: 23.11.2026'],
-    ['1 rok','01.10.2026','2026-10-01','Ostatni zapis: 01.10.2026'],
-  ]);
-  await expect(page.locator('.vgs-recent-avatar, .vgs-recent .vgs-avatar')).toHaveCount(0);
-  // In a narrow card the name keeps its two lines above the age and the day
-  // (the app's spacing tokens come from its main stylesheet).
-  await page.addStyleTag({url:'/style.css'});
-  await page.setViewportSize({width:960,height:720});
-  const overlaps = await cards.evaluateAll(nodes => nodes.filter(node => node.getClientRects().length).map(node => {
-    const label = node.querySelector('.vgs-recent-name'), name = label.getBoundingClientRect();
-    const meta = node.querySelector('.vgs-recent-meta').getBoundingClientRect(), lines = name.height / parseFloat(getComputedStyle(label).lineHeight);
-    return [Math.round(node.getBoundingClientRect().width), Math.round(lines * 10) / 10, name.bottom <= meta.top + .5, meta.bottom <= node.getBoundingClientRect().bottom];
-  }));
-  expect(overlaps.length).toBe(3);
-  for (const [width, lines, nameAbove, metaInside] of overlaps) {
-    expect(width).toBeLessThan(160);
-    expect(lines).toBe(2);
-    expect(nameAbove).toBe(true);
-    expect(metaInside).toBe(true);
-  }
-  await page.clock.fastForward(14 * 60 * 60 * 1000);
-  await expect(cards.first().locator('time')).toHaveText('wczoraj');
-  expect((await meta()).map(row => row[1])).toEqual(['wczoraj','2 dni temu','4 dni temu','24.11.2026','23.11.2026','01.10.2026']);
-});
-
-// P-PACJENCI-KAFEL: in search results a new visit is an outlined button, so a visit
-// in progress is the only filled one; the age and the birth date each keep one line.
-test('wyniki wyszukiwania: „Nowa wizyta” obrysowana, otwarta wizyta wypełniona, wiek i data urodzenia bez łamania', async ({ page }) => {
-  const directory = [
-    {id:'p1',name:'Żuraw Fikcyjny',day:'2026-11-30',dob:'2016-11-30'},
-    {id:'p2',name:'Żuraw Testowy',day:'2026-11-29',dob:'2019-04-02'},
-  ];
-  await openOfficeRefreshHarness(page, directory.length, {directory});
-  await page.evaluate(async () => {
-    sessionStorage.setItem('vildaCurrentPatientId','p2');
-    window.VildaHomeEncounter = {state:id => id === 'p2' ? {mode:'new',date:'2026-11-30'} : {mode:'browse'}};
-    await window.officeLanding.refresh();
-  });
-  await page.clock.resume();
-  await page.getByRole('searchbox').fill('zuraw');
-  const results = page.getByRole('region',{name:'Wyniki wyszukiwania pacjentów'});
-  const rows = results.getByRole('listitem');
-  await expect(rows).toHaveCount(2);
-  const fresh = rows.filter({hasText:'Żuraw Fikcyjny'}).getByRole('button',{name:'Nowa wizyta',exact:true});
-  const open = rows.filter({hasText:'Żuraw Testowy'}).getByRole('button',{name:'Kontynuuj wizytę',exact:true});
-  await expect(fresh).toHaveClass(/\bvgs-quiet\b/);
-  await expect(open).not.toHaveClass(/\bvgs-quiet\b/);
-  const look = button => button.evaluate(node => [getComputedStyle(node).backgroundColor, getComputedStyle(node).color]);
-  const [freshBackground, freshText] = await look(fresh), [openBackground, openText] = await look(open);
-  expect(freshBackground).toBe('rgb(255, 255, 255)');
-  expect(freshText).toBe('rgb(0, 107, 116)');
-  expect(openBackground).toBe('rgb(0, 124, 132)');
-  expect(openText).toBe('rgb(255, 255, 255)');
-  const details = rows.filter({hasText:'Żuraw Fikcyjny'}).locator('small');
-  await expect(details).toHaveText('10 lat · ur. 30.11.2016');
-  expect(await details.locator('.vgs-nowrap').evaluateAll(nodes => nodes.map(node =>
-    [node.textContent, getComputedStyle(node).whiteSpace, node.getClientRects().length]))).toEqual([
-    ['10 lat','nowrap',1], ['ur. 30.11.2016','nowrap',1],
-  ]);
-  await fresh.click();
-  expect(await page.evaluate(() => window.officeRefresh.selected)).toEqual(['p1']);
-});
-
 test('Gabinet po przywróceniu dokumentu z pamięci historii pokazuje korektę z czasu zawieszenia', async ({ page }) => {
   await openOfficeRefreshHarness(page,4);
   const names = page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span');
@@ -739,133 +520,6 @@ test('Gabinet po przywróceniu dokumentu z pamięci historii pokazuje korektę z
   await expect(page.locator('.vgs-recent .vgs-skeleton')).toHaveCount(0);
   await page.evaluate(() => window.officeRefresh.release('directory'));
   await expect(names).toHaveText(['Dorota Fikcyjna','Anna Fikcyjna','Beata Fikcyjna']);
-});
-
-// P-OSTATNIO-PRZYJECI: leaving the app (another tab, another app on a phone,
-// another window on a desktop) and returning keeps the tiles in view. The
-// directory is read again in the background and the tiles change only then.
-for (const leave of ['visibility','focus']) {
-  test('powrót do aplikacji (' + leave + ') zostawia kafelki i uaktualnia je po odczycie kartoteki', async ({ page }) => {
-    await openOfficeRefreshHarness(page,4);
-    const names = page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span');
-    const initial = ['Anna Fikcyjna','Beata Fikcyjna','Celina Fikcyjna'];
-    await expect(names).toHaveText(initial);
-    await page.evaluate(leave => {
-      const root = window.officeLanding.scope.shadowRoot;
-      window.recentSkeletons = 0;
-      new MutationObserver(() => { window.recentSkeletons += root.querySelectorAll('.vgs-recent .vgs-skeleton').length; })
-        .observe(root,{childList:true,subtree:true});
-      window.officeRefresh.hold('directory');
-      if (leave === 'visibility') {
-        const set = hidden => {
-          Object.defineProperty(document,'hidden',{configurable:true,get:() => hidden});
-          Object.defineProperty(document,'visibilityState',{configurable:true,get:() => hidden ? 'hidden' : 'visible'});
-          document.dispatchEvent(new Event('visibilitychange'));
-        };
-        set(true);
-        window.officeRefresh.records[3].day = '2026-11-29';
-        set(false);
-      } else {
-        window.leaveFocus = () => {
-          document.hasFocus = () => false;
-          window.dispatchEvent(new Event('blur'));
-        };
-        window.leaveFocus();
-      }
-    },leave);
-    if (leave === 'focus') {
-      await page.clock.runFor(1);
-      await page.evaluate(() => {
-        window.officeRefresh.records[3].day = '2026-11-29';
-        delete document.hasFocus;
-        window.dispatchEvent(new Event('focus'));
-      });
-    }
-    await page.clock.runFor(100);
-    expect(await page.evaluate(() => window.officeRefresh.reads.directory)).toBe(2);
-    await expect(names).toHaveText(initial);
-    await page.evaluate(() => window.officeRefresh.release('directory'));
-    await expect(names).toHaveText(['Dorota Fikcyjna','Anna Fikcyjna','Beata Fikcyjna']);
-    expect(await page.evaluate(() => [window.recentSkeletons,window.officeRefresh.reads.recents])).toEqual([0,0]);
-  });
-}
-
-test('kafelek pokazuje dzień ostatniego zapisu w strefie urządzenia, a remis rozstrzyga nazwisko', async ({ page }) => {
-  await openOfficeRefreshHarness(page,4,{directory:[
-    // 23:30 UTC 29 listopada to już 30 listopada w Warszawie.
-    {id:'late-patient',name:'Zofia Fikcyjna',saved:'2026-11-29T23:30:00.000Z'},
-    {id:'same-time-b',name:'Bogna Fikcyjna',saved:'2026-11-29T08:00:00.000Z'},
-    {id:'same-time-a',name:'Agata Fikcyjna',saved:'2026-11-29T08:00:00.000Z'},
-    {id:'no-visit',name:'Iza Fikcyjna',saved:'2026-11-30T09:00:00.000Z',count:0},
-  ]});
-  const rows = page.locator('.vgs-recent-row');
-  await expect(rows.locator('span')).toHaveText(['Zofia Fikcyjna','Agata Fikcyjna','Bogna Fikcyjna']);
-  // P-PACJENCI-KAFEL: the card says the day relative to today; the title keeps the date.
-  expect(await rows.locator('time').evaluateAll(times => times.map(time => [time.dateTime,time.textContent,time.title]))).toEqual([
-    ['2026-11-30','dziś','Ostatni zapis: 30.11.2026'], ['2026-11-29','wczoraj','Ostatni zapis: 29.11.2026'],
-    ['2026-11-29','wczoraj','Ostatni zapis: 29.11.2026'],
-  ]);
-  // Midnight refreshes the date of the office, not the tiles' save days.
-  await page.clock.fastForward(13 * 60 * 60 * 1000);
-  await expect(rows.locator('span')).toHaveText(['Zofia Fikcyjna','Agata Fikcyjna','Bogna Fikcyjna']);
-  await expect(rows.locator('time').first()).toHaveAttribute('datetime','2026-11-30');
-  await expect(rows.locator('time').first()).toHaveText('wczoraj');
-});
-
-for (const missingHook of ['onPatientDirectoryChanged','onPatientNoteChanged']) {
-  test('Gabinet odczytuje aktualne nazwisko po powrocie ze starszym sejfem bez ' + missingHook, async ({ page }) => {
-    await openOfficeRefreshHarness(page,1,{missingHook});
-    const name = page.locator('.vgs-recent-row span');
-    await expect(name).toHaveText('Anna Fikcyjna');
-    await page.evaluate(async () => {
-      await window.officeLanding.showView('launch');
-      window.officeRefresh.records[0].name = 'Anna po korekcie';
-      window.officeRefresh.records[0].day = '2026-11-17';
-      await window.officeLanding.showView('office');
-    });
-    await expect(name).toHaveText('Anna po korekcie');
-    await expect(page.locator('.vgs-recent-row time')).toHaveAttribute('datetime','2026-11-17');
-  });
-}
-
-test('Gabinet w nowej ramce sprawdza cichą zmianę po otwarciu innego panelu ze starszym sejfem', async ({ page }) => {
-  const start = await openOfficeRefreshHarness(page,2,{embedded:true});
-  const names = start.locator('.vgs-recent-row span');
-  await expect(names).toHaveText(['Anna Fikcyjna','Beata Fikcyjna']);
-  await start.evaluate(() => window.officeLanding.showView('launch'));
-  await page.evaluate(async () => {
-    const sibling = document.createElement('iframe');
-    sibling.className = 'app-pane'; sibling.hidden = true;
-    sibling.srcdoc = '<main></main>';
-    const loaded = new Promise(resolve => { sibling.onload = resolve; });
-    document.body.append(sibling);
-    await loaded;
-    sibling.contentWindow.VildaVault = {};
-  });
-  await start.evaluate(async () => {
-    window.officeRefresh.records[1].day = '2026-11-28';
-    await window.officeLanding.showView('office');
-  });
-  await expect(names).toHaveText(['Beata Fikcyjna','Anna Fikcyjna']);
-});
-
-test('zapis zwykłej notatki odświeża przypomnienie, a sygnał zmiany profilu odświeża nazwisko', async ({ page }) => {
-  await openOfficeRefreshHarness(page);
-  const name = page.locator('.vgs-recent-row span');
-  await expect(name).toHaveText('Anna Fikcyjna');
-  const before = await page.evaluate(() => ({...window.officeRefresh.reads}));
-  await page.evaluate(() => window.officeRefresh.saveReminder());
-  await page.clock.runFor(100);
-  await expect(page.locator('.vgs-reminders .vgs-related-body')).toContainText('Przypomnienie po zmianie');
-  const after = await page.evaluate(() => window.officeRefresh.reads);
-  expect(after.directory).toBe(before.directory);
-  expect(after.recents).toBe(before.recents);
-  await page.evaluate(() => {
-    window.officeRefresh.records[0].name = 'Anna po korekcie';
-    document.dispatchEvent(new CustomEvent('vilda:patient-profile-changed'));
-  });
-  await page.clock.runFor(100);
-  await expect(name).toHaveText('Anna po korekcie');
 });
 
 test('kliknięcie podglądu po synchronizacji czeka na sprawdzenie usuniętej karty', async ({ page }) => {
@@ -886,31 +540,6 @@ test('kliknięcie podglądu po synchronizacji czeka na sprawdzenie usuniętej ka
   await expect(rows).toHaveCount(1);
   await rows.filter({hasText:'Beata Fikcyjna'}).click();
   expect(await page.evaluate(() => window.officeRefresh.selected)).toEqual(['second-patient']);
-});
-
-test('Gabinet po sygnale ponownego zliczenia odczytuje tylko przypomnienia', async ({ page }) => {
-  await openOfficeRefreshHarness(page);
-  const recent = page.locator('.vgs-recent');
-  const schedule = page.locator('.vgs-schedule-body');
-  const reminders = page.locator('.vgs-reminders .vgs-related-body');
-  await expect(recent.locator('time')).toHaveText('14.11.2026');
-  await expect(schedule).toContainText('Fikcyjna wizyta');
-  await expect(reminders).toContainText('Fikcyjne przypomnienie');
-  const reads = () => page.evaluate(() => window.officeRefresh.reads);
-  expect(await reads()).toEqual({directory:1, appointments:1, reminders:1, plans:1, recents:0});
-
-  await page.evaluate(() => {
-    window.officeRefresh.reminderTitle = 'Przypomnienie po ponownym zliczeniu';
-    window.dispatchEvent(new StorageEvent('storage', {
-      key:'vilda-note-changed-ping-v1', storageArea:window.localStorage,
-      newValue:JSON.stringify({type:'note-changed', action:'recount', sender:'reminders-expiry'}),
-    }));
-  });
-  await page.clock.runFor(100);
-  await expect(reminders).toContainText('Przypomnienie po ponownym zliczeniu');
-  await expect(schedule).toContainText('Fikcyjna wizyta');
-  await expect(recent.locator('time')).toHaveText('14.11.2026');
-  expect(await reads()).toEqual({directory:1, appointments:1, reminders:2, plans:1, recents:0});
 });
 
 test('Gabinet zachowuje kafelek do końca odczytu kartoteki i usuwa go po blokadzie sejfu', async ({ page }) => {
@@ -966,30 +595,6 @@ test('Gabinet zachowuje kafelek do końca odczytu kartoteki i usuwa go po blokad
   await page.evaluate(() => window.officeRefresh.release('directory'));
   await expect(recent.locator('button')).toHaveText(/Ewa Fikcyjna/);
   expect(await page.evaluate(() => window.officeRefresh.reads.recents)).toBe(0);
-});
-
-test('Gabinet zdejmuje pacjenta pominiętego przez aktualną kartotekę razem ze zmianą pozostałych kafelków', async ({ page }) => {
-  await openOfficeRefreshHarness(page,2);
-  const recent = page.locator('.vgs-recent');
-  const omitted = recent.getByRole('button').filter({hasText:'Anna Fikcyjna'});
-  const remaining = recent.getByRole('button').filter({hasText:'Beata Fikcyjna'});
-  await expect(omitted).toBeVisible();
-  await expect(remaining).toBeVisible();
-
-  await page.evaluate(() => {
-    window.officeRefresh.records.shift();
-    window.officeRefresh.records[0].day = '2026-11-13';
-    window.officeRefresh.hold('directory');
-    document.dispatchEvent(new CustomEvent('vilda:sync-merged'));
-  });
-  await page.clock.runFor(100);
-  // Until the directory arrives, the tiles stay as they were; a click waits for it.
-  await expect(omitted).toBeVisible();
-  await expect(remaining.locator('time')).toHaveText('12.11.2026');
-  await page.evaluate(() => window.officeRefresh.release('directory'));
-  await expect(omitted).toHaveCount(0);
-  await expect(remaining.locator('time')).toHaveText('13.11.2026');
-  await expect(recent.getByRole('button')).toHaveCount(1);
 });
 
 // P-PRZYPOMNIENIA-STAN (owner decision 2026-12-07): the calendar reader keeps

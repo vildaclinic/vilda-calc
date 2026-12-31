@@ -540,7 +540,7 @@ DocPro nie dodaje oznaczenia wizyty, więc zdarzenie przebiegu zapisane tam do 8
   testami zamrażającymi z kroku 1 etapu 3; warunek jest spełniony. Rozstrzygnięcia tego PR właściciel przyjął 2026-12-16
   według rekomendacji: `vilda_auth_ui.js` i `vilda_patient_treatment_ui.js` zostają poza źródłami reguły; siatki
   monitora uruchamia zmiana 11 plików JS i `docpro.html`, a błąd w pozostałych ok. 220 skryptach wykryje dopiero nocna
-  regresja, więc najpierw jej naprawa (sekcja „Zadania poza planem”); `otylosc-strona.spec.mjs` jest w grupie otyłości;
+  regresja, więc najpierw jej naprawa (sekcja „Zadania poza planem”); `otylosc-strona.spec.mjs` jest w grupie otyłości (usunięty 2026-12-30);
   `powloka-moduly-przejecie.spec.mjs` poza grupą, dopóki jest czerwony na `audyt`; siatki w osobnych odłamkach, liczone
   zachowawczo; limity 12 min na siatkę i 25 min razem; pełnego przebiegu E2E na gałęzi PR teraz się nie uruchamia —
   wraca się do niego po naprawie nocnej regresji.
@@ -1017,6 +1017,15 @@ i 5d: `docs/ZRODLA_ARTEFAKTOW.md`, P-OTYLOSC-ZDARZENIA. Do wiadomości właścic
   późniejszego wpisu. Pola wieku musi dodać PR 5c;
 - zmiana leku to dwa zapisy, bo sejf nie zapisuje dwóch notatek naraz. Zamknięcie strony między nimi zostawia samo Zakończenie, czyli poprawny stan;
 - dwa okna, które zapisują w tej samej chwili, mogą dać dwa Zakończenia. Nic nie ginie, a wpis porządkuje się w DocPro.
+
+**Stan PR 5b (2026-12-30): kod gotowy; tabela 17 przypadków przyjęta („Przyjmuję całość 5b”), trzy uzupełnienia spoza tabeli też („Przyjmuję uzupełnienia”).** Po wizycie bez pomiaru „Status” pokazuje ostatnie zmierzone wartości, każdą z
+datą i wiekiem z dnia pomiaru. Tabela 17 przypadków: `docs/clinical/ALGORITHMS.md`, P-STATUS-OSTATNI-POMIAR. Przy wizycie z
+samą masą albo samym wzrostem druga wartość jest z wcześniejszej wizyty (wiersze 11 i 12, przyjęte). Do wiadomości właściciela:
+
+- nie ma limitu wieku pomiaru; stary pomiar ma po prostu starą datę;
+- tempo wzrastania dalej znika do następnego pomiaru wzrostu;
+- skopiowane podsumowanie nie zawiera dawnego pomiaru;
+- wpis leczenia z wizyty przeniesionej do Kosza nadal się liczy.
 
 Zakres (makieta przed kodem):
 
@@ -2238,7 +2247,9 @@ nazw i tytułów testów. Załącznik obejmuje pliki z pomiaru w tabeli „Stan 
 dotyczą otyłości inną drogą (pliki pomocnicze testów, „Postępy”, werdykty, kwalifikacja, skok, statystyki Bazy). Lista
 nie jest zamknięta.
 
-Przeglądarkowe (`tests/e2e`, 66 plików):
+Przeglądarkowe (`tests/e2e`, 66 plików w chwili klasyfikacji). 2026-12-30 właściciel polecił usunąć jak najwięcej testów
+przeglądarkowych leczenia otyłości. Usunięto 46 plików, także część wymienionych niżej. Spis: `docs/clinical/ALGORITHMS.md`,
+P-OTYLOSC-MNIEJ-TESTOW.
 
 | Grupa | Pliki | Klasyfikacja |
 |---|---|---|

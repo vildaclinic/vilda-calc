@@ -71,6 +71,22 @@ function Bba(rows){
   }catch{}
   return ctx;
 }
+// P-FREE-DOROSLY-HISTORIA: from the age of 18 this card is hidden and calculates nothing. The measurements stay
+// in the form and in the save, without results. With a blank age only an earlier measurement from the age of 18
+// proves an adult.
+let released=false;
+function adultHistory(age){
+  const rows=released?[]:de();
+  return rows.length&&(age>=18||rows.some(row=>row.ageMonths>=216))?{measurements:rows}:null;
+}
+// The age or sex of an adult without a patient card changed, so this can be another person. Rows typed for a child
+// only stop counting: they come back when the age is corrected to that of a child, as before. Only a new history
+// ends that. An age below 18 can be just the first digit of an adult's age, also after that adult has been saved.
+function releaseAdult(wasAdult){
+  if(wasAdult&&!released&&l("basicGrowthMeasurements")){q(l("basicGrowthMeasurements"));O()}
+  released=true;
+  z();
+}
 function refreshBasicResult(callback, element) {
   const render = callback;
   callback = () => { if (isCurrent()) render(); };
@@ -80,7 +96,7 @@ function refreshBasicResult(callback, element) {
     : callback();
 }
 function z(){
-  const e=l("basicGrowthResults");_();const t=P();if(!Number.isFinite(t)||t>=18){window.basicGrowthData=null,refreshBasicResult(function(){e&&(q(e),e.style.borderColor="",e.style.fontSize="")},e),W();return}const n=Math.round(t*12),a=l("sex")?l("sex").value:"M",r=S(l("height")?.value),i=S(l("weight")?.value),s=de(),d=le();let u=null,f=!1,p="",A=null;const currentDateISO=window.VildaDobAge?.measurementDayForVelocity?.()||null;
+  const e=l("basicGrowthResults");_();const t=P();if(!Number.isFinite(t)||t>=18){window.basicGrowthData=adultHistory(t),refreshBasicResult(function(){e&&(q(e),e.style.borderColor="",e.style.fontSize="")},e),W();return}const n=Math.round(t*12),a=l("sex")?l("sex").value:"M",r=S(l("height")?.value),i=S(l("weight")?.value),s=de(),d=le();let u=null,f=!1,p="",A=null;const currentDateISO=window.VildaDobAge?.measurementDayForVelocity?.()||null;
 const E=s.filter(w=>w&&typeof w.height=="number"&&Number.isFinite(w.height)).sort((w,b)=>w.ageMonths-b.ageMonths);let Tm0=null;if(E.length>=1&&typeof r=="number"&&Number.isFinite(r)){/* P-TEMPO: tempo liczy WYLACZNIE VildaTempoWzrastania; tu tylko odczyt. */const Tm1=window.VildaTempoWzrastania&&typeof window.VildaTempoWzrastania.policz=="function"?window.VildaTempoWzrastania.policz(E,{ageMonths:n,height:r,dateISO:currentDateISO},a,Bba(s)):null;if(Tm1&&typeof Tm1.cmPerYear=="number"){Tm0=Tm1,u=Tm1.cmPerYear,A=Tm1.gapM,f=!!Tm1.usedLastYear,p=f?`ostatnich ${Math.round(A)} mies.`:typeof window.formatVelocityContext=="function"?window.formatVelocityContext(Tm1.para.od.ageMonths,n,!1):""}}let L=!1,Lx=null,Ly=null;if(E.length>=1&&typeof r=="number"&&Number.isFinite(r)&&typeof window.calcPercentileStats=="function"){const Ls=(hv,ay)=>{try{/* P-SDS-2: regula siatki zyje w silniku SDS wzrostu; calcPercentileStats ja stosuje. */const st=window.calcPercentileStats(hv,a,ay,"HT");return st&&typeof st.sd=="number"&&Number.isFinite(st.sd)?st:null}catch{return null}},w=E.find(q=>q&&Number(q.ageMonths)>=36&&typeof q.ageYears=="number"&&typeof q.height=="number")||null;if(w&&n-w.ageMonths>0){const b=Ls(w.height,w.ageYears),C=Ls(r,t);if(b&&C){const G=C.sd-b.sd;G<=-1&&(L=!0,Lx=G,Ly=w.ageYears)}}}let V=!1,F="";Tm0&&(V=!!Tm0.alarm,F=Tm0.normLabel||"");let TJ=null;try{window.VildaTrajectoryAnalysis&&typeof window.VildaTrajectoryAnalysis.analyze=="function"&&(TJ=window.VildaTrajectoryAnalysis.analyze({measurements:s,currentDateISO,currentAgeMonths:n,currentAgeYears:t,currentHeight:r,currentWeight:i,sex:a,source:window.bmiSource,context:(function(){try{var c9=Bba(s);/* P-OSTATNI-2b: wspolny kontekst GH/otylosc/MPH jak w Karcie pacjenta. */try{var J9=window.VildaTrajectoryAnalysis,mh=l("advMotherHeight"),fh=l("advFatherHeight"),k9=J9&&typeof J9.buildClinicalContext=="function"?J9.buildClinicalContext({ghTherapyPoints:window.ghTherapyPoints,obesityTherapyPoints:window.obesityTherapyPoints,motherHeightCm:mh?parseFloat(mh.value):NaN,fatherHeightCm:fh?parseFloat(fh.value):NaN,sex:a,source:window.bmiSource}):null;k9&&(k9.gh&&(c9.gh=k9.gh),k9.red&&(c9.red=k9.red),/* P-GH-WZNOWIENIE: kursy leczenia obok koperty (jak karta zaawansowana) */k9.ghKursy&&(c9.ghKursy=k9.ghKursy),k9.redKursy&&(c9.redKursy=k9.redKursy),typeof k9.mpSds=="number"&&isFinite(k9.mpSds)&&(c9.mpSds=k9.mpSds))}catch{}return c9}catch{return null}})()}))}catch{TJ=null}if(TJ){try{let F9=null;for(const m9 of TJ.metrics||[])m9.metric==="height"&&(F9=m9.redFlag||null);L=!!F9,Lx=F9?F9.dSds:null,Ly=F9?F9.baseAgeMonths/12:null,TJ.velocity&&typeof TJ.velocity.cmPerYear=="number"&&(Tm0=TJ.velocity,u=TJ.velocity.cmPerYear,A=TJ.velocity.gapM,f=!!TJ.velocity.usedLastYear),V=!!(TJ.velocity&&TJ.velocity.alarm),F=TJ.velocity&&TJ.velocity.threshold&&TJ.velocity.threshold.label?TJ.velocity.threshold.label:F}catch{}}window.basicGrowthData={measurements:s,growthVelocity:u,growthVelocityUsedLastYear:f,growthVelocityContext:p,growthVelocityGapM:A,tempo:Tm0,currentAgeMonths:n,currentHeight:r,currentWeight:i,sex:a,name:d||"",isLosingGrowth:L,isSlowVelocity:V};refreshBasicResult(function(){if(e){let w="";if(u!==null&&Number.isFinite(u)){const Tf=Tm0&&window.VildaTempoWzrastania&&typeof window.VildaTempoWzrastania.formatuj=="function"?window.VildaTempoWzrastania.formatuj(Tm0):null;if(Tf){const Tn=Tf.odstep?` (${Tf.odstep}${Tf.pozaOknem?", poza oknem oceny normy":""})`:Tf.pozaOknem?" (poza oknem oceny normy)":"",To=Tf.ocena?` \u2014 ${Tf.ocena.zdanie}`:"";w+=`<p><strong>${Tf.etykieta}:</strong> ${Tf.wartosc}<span style="opacity:0.85;">${Tn}</span>${To}</p>`;if(Tf.opisPary)w+="<p><small>"+Tf.opisPary+"</small></p>"}else w+=`<p><strong>Tempo wzrastania:</strong> ${u.toFixed(1).replace(".",",")} cm/rok</p>`}else w+="<p><em>Brak wystarczaj\u0105cych danych (wymagane \u22652 pomiary wzrostu oddalone o \u22656 miesi\u0119cy), aby obliczy\u0107 tempo wzrastania.</em></p>";/* P-PRO-BEZ-BANEROW (decyzje wlasciciela 2026-10-20): w trybie profesjonalnym bez banerow karty (tempo, obnizenie pozycji) i bez ramki alarmowej */let AB="";const PB=false;try{TJ&&typeof window.VildaTrajectoryAnalysis.buildCardAlertsHtml=="function"&&(AB=window.VildaTrajectoryAnalysis.buildCardAlertsHtml(TJ,{profesjonalny:PB})||"")}catch{AB=""}if(AB)w+=AB;else{if(L&&!PB){const q0=typeof Lx=="number"&&Number.isFinite(Lx)?(function(z9g){return(parseFloat(z9g)===0?"":Lx<0?"\u2212":"+")+z9g.replace(".",",")})(Math.abs(Lx).toFixed(2)):null,q1=typeof Ly=="number"&&Number.isFinite(Ly)?(Math.round(Ly*10)/10).toString().replace(".",","):null,q2=q0?" (zmiana hSDS: "+q0+(q1?" wzgl\u0119dem pomiaru z ok. "+q1+" r.\u017C.":"")+")":"";w+='<p style="color: var(--danger); font-weight:600;">Z analizy siatki centylowej wynika istotne obni\u017Cenie pozycji centylowej wzrostu'+q2+' \u2014 obraz deceleracji wzrastania, wskazana konsultacja endokrynologiczna, <a href="https://vildaclinic.pl" target="_blank" rel="noopener noreferrer" style="color: var(--danger); text-decoration: underline;">um\xF3w wizyt\u0119</a></p>'}if(V&&!PB){const b=F?` <span style="font-weight:400;">(norma: ${F})</span>`:"";w+=`<p style="color: var(--danger); font-weight:600;">Tempo wzrastania poni\u017Cej normy dla wieku, wskazana konsultacja endokrynologiczna, <a href="https://vildaclinic.pl" target="_blank" rel="noopener noreferrer" style="color: var(--danger); text-decoration: underline;">um\xF3w wizyt\u0119</a>${b}</p>`}}ne(e,w,"growth-basic:resultsEl");try{typeof window.clearPulse=="function"&&window.clearPulse(e)}catch(b){h("Zignorowany b\u0142\u0105d pomocniczy w module podstawowego wzrastania",b)}if(e.style.borderColor="",e.style.fontSize="",!PB&&(V||L)){e.style.borderColor="var(--danger)",e.style.fontSize="1.15rem";try{typeof window.applyPulse=="function"&&window.applyPulse(e,"danger")}catch(b){h("Zignorowany b\u0142\u0105d pomocniczy w module podstawowego wzrastania",b)}}else e.style.borderColor="var(--primary)"}},e);Z()}
 async function Ce(){const e=we();if(!e.supported){e.message&&x(e.message);return}if(window.VildaDeps&&typeof window.VildaDeps.checkModuleDeps=="function"){const s=window.VildaDeps.checkModuleDeps("growth-basic-module-chart",{silent:!0});if(s&&s.ok===!1){x("Generator siatek centylowych nie jest jeszcze gotowy. Od\u015Bwie\u017C stron\u0119 i spr\xF3buj ponownie.",s);return}}const t=window.VildaDeps&&typeof window.VildaDeps.requireFunction=="function"?window.VildaDeps.requireFunction("generateCentileChart",{moduleName:"growth-basic-module-chart"}):typeof window.generateCentileChart=="function"?window.generateCentileChart:null;if(!t){x("Generator siatek centylowych nie jest jeszcze gotowy. Od\u015Bwie\u017C stron\u0119 i spr\xF3buj ponownie.");return}
   try {
@@ -101,6 +117,7 @@ function ke(){const e=l("growthCalculationsForm");if(e)try{const t=typeof window
 function hydrate(options = {}) {
   const box = l('basicGrowthMeasurements');
   if (!box) return;
+  released = false;
   if (Object.hasOwn(options, 'data')) {
     const data = options.data;
     const source = data && typeof data === 'object' && !Array.isArray(data)
@@ -164,6 +181,7 @@ const actions = {
   vildaRehydrateBasicGrowthFromState: hydrate,
   calculateBasicGrowth: z,
   addBasicGrowthMeasurementRow: X,
+  vildaReleaseAdultBasicGrowth: releaseAdult,
 };
 for (const [name, action] of Object.entries(actions)) {
   const bound = (...args) => {

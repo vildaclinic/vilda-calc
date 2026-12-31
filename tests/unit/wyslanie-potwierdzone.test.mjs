@@ -6,8 +6,6 @@ import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { transformSource } from '../../tools/source-byte-delta.mjs';
-import { priorSyncImportSource } from '../../tools/sync-import-source-delta.mjs';
 
 const tick = ms => vi.advanceTimersByTimeAsync(ms);
 const PREFIX = 'vilda-session-unsent-v1:';
@@ -519,12 +517,4 @@ describe('„Wyloguj się” przy zapisie bez potwierdzenia', () => {
     const h = wylogowanie({ okna: 3 }); h.kliknij();
     expect([h.okno(), h.kolejnosc, h.wyloguj.mock.calls.length]).toEqual([null, [], 1]);
   });
-});
-
-it('odtwarza vilda_sync_integration.js z poprzedniego wydania i z powrotem', () => {
-  const read = plik => readFileSync(new URL('../../' + plik, import.meta.url), 'utf8'), plik = 'vilda_sync_integration.js';
-  const warstwa = JSON.parse(read('tests/fixtures/session-publication-source-delta.json'))[plik];
-  const poprzednie = priorSyncImportSource(plik, read(plik), warstwa.baseSHA256);
-  const nowe = priorSyncImportSource(plik, read(plik), warstwa.integratedSHA256);
-  expect(transformSource(poprzednie, false, warstwa)).toBe(nowe); expect(transformSource(nowe, true, warstwa)).toBe(poprzednie);
 });

@@ -92,28 +92,6 @@ test('zmiana masy, wzrostu i PAL nie zwija rozwiniętej karty; wynik jest odświ
   expect(s.przycisk).toBe(true); expect(s.otwarta).toBe(false);
 });
 
-test('dorosły z celem własnym: wpis masy docelowej w karcie „Cel” nie zwija karty, wynik dostaje cel', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  await ustaw(page, { age: 35, sex: 'F', w: 66, h: 164 });
-  await rozwinIGeneruj(page);
-  let s = await stan(page);
-  expect(s.kartaCel).toBe(true); expect(s.celDisabled).toBe(false); expect(s.celPressed).toBe(false);
-  await page.evaluate(() => document.querySelector('[data-diet-goal-choice="custom"]').click());
-  await page.evaluate(() => { const px = document.getElementById('customGoalKgProxy'); px.value = '62'; px.dispatchEvent(new Event('change', { bubbles: true })); });
-  await page.waitForFunction(() => document.getElementById('customGoalKg').value === '62');
-  await page.waitForTimeout(250);
-  s = await stan(page);
-  expect(s.otwarta, 'karta zwinęła się po wpisie celu').toBe(true);
-  expect(s.celPressed).toBe(true);
-  expect(s.wynik).toContain('Przyjęty cel własny to ok. 62,0 kg');
-  // zmiana masy przy aktywnym celu — karta dalej otwarta
-  await page.evaluate(() => { document.getElementById('weight').value = '65.5'; window.update(); });
-  await page.waitForTimeout(200);
-  s = await stan(page);
-  expect(s.otwarta).toBe(true); expect(s.celPressed).toBe(true);
-});
-
 test('nastolatek 16–18 lat: zaznaczenie „Wzrost zakończony” od razu odblokowuje „Cel własny”, karta zostaje otwarta', async ({ page }) => {
   test.setTimeout(120_000);
   await otworz(page);

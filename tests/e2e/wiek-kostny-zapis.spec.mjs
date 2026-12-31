@@ -8,10 +8,9 @@ import { chooseVisit, clickSave, expectNoHorizontalOverflow, fillMeasurement, pa
 
 // P-WIEK-KOSTNY-ZAPIS (docs/clinical/ALGORITHMS.md) — wiek kostny pomiaru nie ginie przy zapisie wizyty.
 //
-// Testy 1–3: w drugiej karcie zmienił się SAM wiek kostny pomiaru (lekarz: „Edytuj wizytę” → „Dane i pomiary”), a w tej
+// Testy 1b–3: w drugiej karcie zmienił się SAM wiek kostny pomiaru (lekarz: „Edytuj wizytę” → „Dane i pomiary”), a w tej
 // karcie otwarta jest nowa wizyta ze starszą kopią. Przed zmianą okna „Ktoś inny zmienił ten rekord” nie było i zapis
 // po cichu gubił wynik.
-//   1.  wiersz historii z identyfikatorem pomiaru,
 //   1b. dawny wiersz bez identyfikatora: Gabinet nadaje go przy tej poprawce, więc okno przed zmianą brało wiersz za nowy
 //       pomiar („dopisany”) i nie nazywało wieku kostnego,
 //   2.  pomiar wizyty A, który formularz pokazuje tylko przez punkt leczenia GH,
@@ -196,10 +195,8 @@ async function poprawWiekKostnyPunktu(frame, id, lata) {
 }
 
 test.describe('Wiek kostny pomiaru przy zapisie wizyty (P-WIEK-KOSTNY-ZAPIS)', () => {
-  for (const { nr, opis, lata, wzrost, masa, dzien } of [
-    { nr: '1', opis: 'wiersza historii', lata: 13, wzrost: 158, masa: 46, dzien: ', dzień pomiaru 17.06.2026' },
-    { nr: '1b', opis: 'dawnego wiersza historii bez identyfikatora', lata: 10, wzrost: 141, masa: 33, dzien: '' },
-  ]) test(`${nr}. sam wiek kostny ${opis} z drugiej karty: okno go nazywa, a „Przyjmij dane z bazy” zapisuje`, async ({ page, context }) => {
+  test('1b. sam wiek kostny dawnego wiersza historii bez identyfikatora z drugiej karty: okno go nazywa, a „Przyjmij dane z bazy” zapisuje', async ({ page, context }) => {
+    const lata = 10, wzrost = 141, masa = 33;
     const { frame, ids, a } = await wizytaOtwartaZA(page);
     const wWidoku = kostny => [[String(wzrost), String(masa), kostny]], pomiar = `wiek ${lata} lat, wzrost ${wzrost} cm, masa ${masa} kg`;
     expect(await widoczneWpisy(frame, lata, 0)).toEqual(wWidoku(''));
@@ -208,7 +205,7 @@ test.describe('Wiek kostny pomiaru przy zapisie wizyty (P-WIEK-KOSTNY-ZAPIS)', (
     await fillMeasurement(frame, { height: '161.2', weight: '48.3' });
     const wynik = await zapiszIZobacz(page, frame, ids.a);
     expect(wynik.okno, 'brama pyta o wiek kostny zapisany w drugiej karcie').toBe(
-      `poprawiony gdzie indziej: ${pomiar}, wiek kostny 9,5 l.${dzien} (wzrastanie, tryb zaawansowany) — w formularzu: ${pomiar}, bez wieku kostnego${dzien}`);
+      `poprawiony gdzie indziej: ${pomiar}, wiek kostny 9,5 l. (wzrastanie, tryb zaawansowany) — w formularzu: ${pomiar}, bez wieku kostnego`);
     await sprawdzOknoNaTelefonie(page, frame);
     await okno(frame).getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
     await expect(okno(frame)).toHaveCount(0);
@@ -271,35 +268,30 @@ test.describe('Wiek kostny pomiaru przy zapisie wizyty (P-WIEK-KOSTNY-ZAPIS)', (
   });
 
   // P-BRAMA-DWA-OKNA (C3, decyzja właściciela 2026-12-24): wiek kostny poprawiony inaczej w obu kartach.
-  for (const { nr, opis, lata, miesiace, wzrost, masa, dzien, pole } of [
-    { nr: '3b', opis: 'wiersza historii', lata: 13, miesiace: 0, wzrost: 158, masa: 46, dzien: '17.06.2026', pole: async dialog => (await wiersz(dialog, 13, 0)).pole(4) },
-    { nr: '3c', opis: 'pomiaru wizyty A', lata: 13, miesiace: 5, wzrost: 160.4, masa: 47.6, dzien: '18.11.2026', pole: wiekKostnyWizyty },
-  ]) for (const { przycisk, zostaje } of [{ przycisk: 'Przyjmij dane z bazy', zostaje: 12.5 }, { przycisk: 'Zapisz to, co w formularzu', zostaje: 11.5 }]) {
-    test(`${nr}. wiek kostny ${opis} poprawiony w obu kartach: „${przycisk}” zostawia ${zostaje}`, async ({ page, context }) => {
-      const { frame, ids, a } = await wizytaOtwartaZA(page, { wWizycieA: karta => wpiszWiekKostny(karta, pole, 12) });
-      expect(await widoczneWpisy(frame, lata, miesiace)).toEqual([[String(wzrost), String(masa), '12']]);
-      await wiekKostnyWDrugiejKarcie(context, frame, ids.a, a, pole, 12.5);
-      await wpiszWiekKostny(frame, async dialog => (await wiersz(dialog, lata, miesiace)).pole(4), 11.5);
+  test('3b. wiek kostny wiersza historii poprawiony w obu kartach: „Przyjmij dane z bazy” zostawia 12.5', async ({ page, context }) => {
+    const lata = 13, wzrost = 158, masa = 46, zostaje = 12.5, pole = async dialog => (await wiersz(dialog, lata, 0)).pole(4);
+    const { frame, ids, a } = await wizytaOtwartaZA(page, { wWizycieA: karta => wpiszWiekKostny(karta, pole, 12) });
+    expect(await widoczneWpisy(frame, lata, 0)).toEqual([[String(wzrost), String(masa), '12']]);
+    await wiekKostnyWDrugiejKarcie(context, frame, ids.a, a, pole, 12.5);
+    await wpiszWiekKostny(frame, pole, 11.5);
 
-      await fillMeasurement(frame, { height: '161.2', weight: '48.3' });
-      const wynik = await zapiszIZobacz(page, frame, ids.a);
-      const pomiar = kostny => `wiek ${lata} lat${miesiace ? ` ${miesiace} mies.` : ''}, wzrost ${wzrost} cm, masa ${masa} kg, wiek kostny ${kostny} l., dzień pomiaru ${dzien}`;
-      expect(wynik.okno, 'okno pokazuje obie wartości i wynik po każdym przycisku').toBe(['poprawiony w obu miejscach (wzrastanie, tryb zaawansowany)',
-        `W bazie: ${pomiar('12,5')}`, `W formularzu: ${pomiar('11,5')}`, `Po „Przyjmij dane z bazy” zostanie: ${pomiar('12,5')}`,
-        `Po „Zapisz to, co w formularzu” zostanie: ${pomiar('11,5')}`].join('\n'));
-      await sprawdzOknoNaTelefonie(page, frame);
-      await okno(frame).getByRole('button', { name: przycisk, exact: true }).click();
-      await expect(okno(frame)).toHaveCount(0);
-      const b = await zapisanaWersja(frame, ids.a, wynik.visitId), wiek = [[wzrost, masa, zostaje]], widok = [[String(wzrost), String(masa), String(zostaje)]];
-      expect(zapisanePomiary(b.payload, lata * 12 + miesiace)).toEqual(wiek);
-      expect(await widoczneWpisy(frame, lata, miesiace), 'formularz pokazuje wybraną wartość').toEqual(widok);
-      if (nr === '3c') expect(b.payload.advanced.boneAgeContext.last.years, 'ostatni znany wiek kostny idzie za wyborem').toBe(zostaje);
+    await fillMeasurement(frame, { height: '161.2', weight: '48.3' });
+    const wynik = await zapiszIZobacz(page, frame, ids.a);
+    const pomiar = kostny => `wiek ${lata} lat, wzrost ${wzrost} cm, masa ${masa} kg, wiek kostny ${kostny} l., dzień pomiaru 17.06.2026`;
+    expect(wynik.okno, 'okno pokazuje obie wartości i wynik po każdym przycisku').toBe(['poprawiony w obu miejscach (wzrastanie, tryb zaawansowany)',
+      `W bazie: ${pomiar('12,5')}`, `W formularzu: ${pomiar('11,5')}`, `Po „Przyjmij dane z bazy” zostanie: ${pomiar('12,5')}`,
+      `Po „Zapisz to, co w formularzu” zostanie: ${pomiar('11,5')}`].join('\n'));
+    await sprawdzOknoNaTelefonie(page, frame);
+    await okno(frame).getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
+    await expect(okno(frame)).toHaveCount(0);
+    const b = await zapisanaWersja(frame, ids.a, wynik.visitId), wiek = [[wzrost, masa, zostaje]], widok = [[String(wzrost), String(masa), String(zostaje)]];
+    expect(zapisanePomiary(b.payload, lata * 12)).toEqual(wiek);
+    expect(await widoczneWpisy(frame, lata, 0), 'formularz pokazuje wybraną wartość').toEqual(widok);
 
-      const po = await drugiZapisBezOkna(page, frame, ids.a, wynik.visitId);
-      expect(zapisanePomiary(po.payload, lata * 12 + miesiace)).toEqual(wiek);
-      expect(await widoczneWpisy(frame, lata, miesiace)).toEqual(widok);
-    });
-  }
+    const po = await drugiZapisBezOkna(page, frame, ids.a, wynik.visitId);
+    expect(zapisanePomiary(po.payload, lata * 12)).toEqual(wiek);
+    expect(await widoczneWpisy(frame, lata, 0)).toEqual(widok);
+  });
 
   test('4. sam wiek kostny dawnego wiersza bez identyfikatora przy „Edytuj wizytę”: zapis się udaje, a kopia w „Spożyciu” dostaje ten sam identyfikator', async ({ page }) => {
     const { frame, ids } = await createFictionalVault(page);

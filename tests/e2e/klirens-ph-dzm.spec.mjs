@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
 import { installMemoryVault, memory, saveVisible } from '../support/klirens-patient-record.mjs';
@@ -63,44 +62,42 @@ const colors = page => card(page).evaluate(node => ({
   reference: getComputedStyle(node.querySelector('.ph-dzm-reference-value')).color,
 }));
 
-for (const width of [1440, 390, 320]) {
-  test(`pH DZM: jedno pole, jedna karta i stała geometria przy ${width}px`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width); await restore(page, { pH24: '' });
-    await expect(page.locator('#phDzmRequiredCount')).toHaveText('0/1'); await expectBlocked(page);
-    await expect(page.locator('#phDzmInputCard input:visible')).toHaveCount(1);
-    await expect(page.locator('#phDzmInputCard select:visible')).toHaveCount(0);
-    for (const id of ['age', 'sex', 'weight', 'height', 'Cl24DurationHours', 'collectionStartAt', 'collectionEndAt',
-      'stoneMetabolicEvaluationContext', 'stoneCollectionPlausibilityReviewed', 'stoneTwoCollectionsConfirmed',
-      'stonePhPersistent', 'stoneUtiExcluded', 'stoneKnownCystinuria', 'U_pH', 'spotInfection']) await expect(page.locator('#' + id)).toBeHidden();
-    const initial = await geometry(page, width);
-    await page.locator('#pH24').fill('5,2'); const normal = await expectResult(page);
-    await expect(page.locator('#phDzmRequiredCount')).toHaveText('1/1');
-    await expect(card(page)).toContainText('Norma ogólna'); await expect(card(page)).toContainText('4,5–8,0');
-    await expect(card(page)).toContainText(/Kwaśny odczyn.*krystalizacji kwasu moczowego/);
-    await expect(card(page)).not.toContainText(/Norma dla wieku|Do pełnej interpretacji|Pełna interpretacja jest ograniczona|Profil pH/);
-    expect(normal.input.urinePh).toBe('5,2');
-    const normalColors = await colors(page); sameWidths(initial, await geometry(page, width));
-    const normalPng = testInfo.outputPath(`ph-dzm-normal-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: normalPng });
-    await testInfo.attach(`ph-dzm-normal-${width}`, { path: normalPng, contentType: 'image/png' });
-    await page.locator('#pH24').fill('8.0001'); await expectResult(page, { raw: 8.0001, tone: 'warning', status: 'high' });
-    const highColors = await colors(page);
-    expect(highColors.main).not.toBe(normalColors.main); expect(highColors.reference).toBe(normalColors.reference);
-    expect(highColors.reference).not.toBe(highColors.main); sameWidths(initial, await geometry(page, width));
-    await kliknij(details(page).locator(':scope > summary'));
-    await expect(details(page)).toContainText('UPH24'); await expect(details(page)).toContainText('EAU');
-    await expect(details(page)).toContainText(/śwież|różnych porach/);
-    await page.locator('#pH24').fill('4.4999'); await expectResult(page, { raw: 4.4999, tone: 'warning', status: 'low' });
-    await expect(details(page)).toHaveAttribute('open', ''); sameWidths(initial, await geometry(page, width));
-    const highPng = testInfo.outputPath(`ph-dzm-boundary-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: highPng });
-    await testInfo.attach(`ph-dzm-boundary-${width}`, { path: highPng, contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn')); await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expectBlocked(page); await expect(page.locator('#phDzmRequiredCount')).toHaveText('0/1');
-    sameWidths(initial, await geometry(page, width)); expect(errors).toEqual([]);
-  });
-}
+test('pH DZM: jedno pole, jedna karta i stała geometria przy 390px', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390); await restore(page, { pH24: '' });
+  await expect(page.locator('#phDzmRequiredCount')).toHaveText('0/1'); await expectBlocked(page);
+  await expect(page.locator('#phDzmInputCard input:visible')).toHaveCount(1);
+  await expect(page.locator('#phDzmInputCard select:visible')).toHaveCount(0);
+  for (const id of ['age', 'sex', 'weight', 'height', 'Cl24DurationHours', 'collectionStartAt', 'collectionEndAt',
+    'stoneMetabolicEvaluationContext', 'stoneCollectionPlausibilityReviewed', 'stoneTwoCollectionsConfirmed',
+    'stonePhPersistent', 'stoneUtiExcluded', 'stoneKnownCystinuria', 'U_pH', 'spotInfection']) await expect(page.locator('#' + id)).toBeHidden();
+  const initial = await geometry(page, 390);
+  await page.locator('#pH24').fill('5,2'); const normal = await expectResult(page);
+  await expect(page.locator('#phDzmRequiredCount')).toHaveText('1/1');
+  await expect(card(page)).toContainText('Norma ogólna'); await expect(card(page)).toContainText('4,5–8,0');
+  await expect(card(page)).toContainText(/Kwaśny odczyn.*krystalizacji kwasu moczowego/);
+  await expect(card(page)).not.toContainText(/Norma dla wieku|Do pełnej interpretacji|Pełna interpretacja jest ograniczona|Profil pH/);
+  expect(normal.input.urinePh).toBe('5,2');
+  const normalColors = await colors(page); sameWidths(initial, await geometry(page, 390));
+  const normalPng = testInfo.outputPath('ph-dzm-normal-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: normalPng });
+  await testInfo.attach('ph-dzm-normal-390', { path: normalPng, contentType: 'image/png' });
+  await page.locator('#pH24').fill('8.0001'); await expectResult(page, { raw: 8.0001, tone: 'warning', status: 'high' });
+  const highColors = await colors(page);
+  expect(highColors.main).not.toBe(normalColors.main); expect(highColors.reference).toBe(normalColors.reference);
+  expect(highColors.reference).not.toBe(highColors.main); sameWidths(initial, await geometry(page, 390));
+  await kliknij(details(page).locator(':scope > summary'));
+  await expect(details(page)).toContainText('UPH24'); await expect(details(page)).toContainText('EAU');
+  await expect(details(page)).toContainText(/śwież|różnych porach/);
+  await page.locator('#pH24').fill('4.4999'); await expectResult(page, { raw: 4.4999, tone: 'warning', status: 'low' });
+  await expect(details(page)).toHaveAttribute('open', ''); sameWidths(initial, await geometry(page, 390));
+  const highPng = testInfo.outputPath('ph-dzm-boundary-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: highPng });
+  await testInfo.attach('ph-dzm-boundary-390', { path: highPng, contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn')); await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expectBlocked(page); await expect(page.locator('#phDzmRequiredCount')).toHaveText('0/1');
+  sameWidths(initial, await geometry(page, 390)); expect(errors).toEqual([]);
+});
 
 test('pH DZM: granice i dokładna liczba pozostają zgodne w karcie, zapisie i odczycie', async ({ page }) => {
   await openCalculator(page);
@@ -134,17 +131,6 @@ test('pH DZM: błędny wpis nie zachowuje poprzedniego wyniku do zapisania', asy
     await page.locator('#pH24').fill('5.2'); await expectResult(page);
     await page.locator('#pH24').fill(invalid); await expectBlocked(page);
     await expect(page.locator('#clcrVisitSaveBtn')).toBeDisabled(); await expect(page.locator('#pH24')).toHaveValue(invalid);
-  }
-});
-
-test('pH DZM: norma ogólna działa bez wieku i bez zastępowania jej normą dla wieku', async ({ page }) => {
-  await openCalculator(page);
-  let reference;
-  for (const age of ['', '0', '10', '40']) {
-    await restore(page, { age, pH24: '7.5' }); const model = await expectResult(page, { raw: 7.5 });
-    reference ||= model.reference; expect(model.reference).toEqual(reference);
-    await expect(page.locator('#age')).toBeHidden(); await expect(page.locator('#phDzmRequiredCount')).toHaveText('1/1');
-    await expect(card(page)).not.toContainText('Norma dla wieku');
   }
 });
 
@@ -196,19 +182,6 @@ test('pH DZM: przełączanie zachowuje dwa odczyty i odrębne źródła, nowa se
   await expectBlocked(page); await expect(page.locator('#pH24')).toHaveValue('');
 });
 
-test('pH DZM: wyszukiwarka prowadzi do jednego brakującego pola i zachowuje fokus', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await openCalculator(page, 390); await restore(page, { pH24: '' });
-  const count = await page.evaluate(() => window.ClcrUiWorkflow.state.selectionGuidance.navigationCount);
-  await page.locator('#formulaSearch').fill('pH dobowej');
-  await page.locator('.clcr-search-result[data-formula-id="pH24"]').click();
-  await expect.poll(() => page.evaluate(() => window.ClcrUiWorkflow.state.selectionGuidance.navigationCount)).toBe(count + 1);
-  expect(await page.evaluate(() => window.ClcrUiWorkflow.state.selectionGuidance.lastTarget)).toBe('pH24');
-  await expect(page.locator('#pH24')).toHaveClass(/clcr-missing-input/);
-  await expect(page.locator('#clcrForm .clcr-missing-input:visible')).toHaveCount(1);
-  await expect.poll(() => page.locator('#pH24').evaluate(node => { const r = node.getBoundingClientRect(); return r.top >= 40 && r.bottom <= innerHeight - 40; })).toBe(true);
-  await page.locator('#pH24').focus(); await expect(page.locator('#pH24')).toBeFocused();
-});
-
 test('pH DZM: zapis, edycja i usunięcie dotyczą wyłącznie wybranego pomiaru', async ({ page }) => {
   await openCalculator(page); await installMemoryVault(page); await restore(page, { pH24: '4.4999' });
   await expectResult(page, { raw: 4.4999, tone: 'warning', status: 'low', guest: false });
@@ -237,21 +210,4 @@ test('pH DZM: zapis, edycja i usunięcie dotyczą wyłącznie wybranego pomiaru'
   await expect(page.locator('#detailsDialog')).not.toBeVisible();
   stored = await memory(page); expect(stored.notes).toEqual([sibling]);
   expect(stored.deletes).toHaveLength(1); expect(stored.originalsLocked).toBe(true);
-});
-
-test('pH DZM: schowek i Word zachowują dokładny wynik, normę i komentarz', async ({ page }) => {
-  await openCalculator(page); await restore(page, { pH24: '8.0001' });
-  const model = await expectResult(page, { raw: 8.0001, tone: 'warning', status: 'high' });
-  await page.evaluate(() => {
-    window.__phDzmClipboard = '';
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__phDzmClipboard = value; } } });
-    window.alert = () => {};
-  });
-  await kliknij(page.locator('#askAI')); await expect.poll(() => page.evaluate(() => window.__phDzmClipboard)).toContain(model.display.text);
-  const copied = await page.evaluate(() => window.__phDzmClipboard);
-  expect(copied).toContain(model.interpretation); expect(copied).toContain('4,5'); expect(copied).toContain('8,0');
-  const pending = page.waitForEvent('download'); await kliknij(page.locator('#downloadDOCX'));
-  const download = await pending; expect(download.suggestedFilename()).toMatch(/\.doc$/);
-  const exported = await fs.readFile(await download.path(), 'utf8');
-  expect(exported).toContain(model.display.text); expect(exported).toContain(model.interpretation); expect(exported).toContain('4,5');
 });

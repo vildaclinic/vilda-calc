@@ -13,6 +13,7 @@ import { applyMeasurementMergeVaultDelta, restoreMeasurementMergeVaultBaseline }
 import { applyBoneAgeReadVaultDelta, restoreBoneAgeReadVaultBaseline } from './wiek-kostny-odczyt-vault-delta.mjs';
 import { applyGhVisitCorrectionVaultDelta, restoreGhVisitCorrectionVaultBaseline } from './gh-korekta-wizyty-vault-delta.mjs';
 import { applyGrowthRecoveryVaultDelta, restoreGrowthRecoveryVaultBaseline } from './growth-recovery-vault-delta.mjs';
+import { applyRecoveryWaitVaultDelta, restoreRecoveryWaitVaultBaseline } from './recovery-wait-vault-delta.mjs';
 import { applyCardReadPlanVaultDelta, restoreCardReadPlanVaultBaseline } from './odczyt-plan-vault-delta.mjs';
 
 // Keep the pre-fix session functions byte-exact for the historical vault checks.
@@ -36,7 +37,7 @@ const layer = {
 
 export function restoreSessionRestoreVaultBaseline(source) {
   source = restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
-    restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(source))))))));
+    restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(restoreRecoveryWaitVaultBaseline(source)))))))));
   source = restoreMeasurementAgeDayVaultBaseline(source);
   source = restoreMatchingCopyVaultBaseline(source);
   source = restoreBoneAgeWriteVaultBaseline(restoreMeasurementPairVaultBaseline(source));
@@ -50,5 +51,5 @@ export function applySessionRestoreVaultDelta(source) {
   source = applyMeasurementAgeDayVaultDelta(applyMatchingCopyVaultDelta(source));
   source = applyBoneAgeReadVaultDelta(applyCardReadPlanVaultDelta(applyMeasurementMergeVaultDelta(source)));
   source = applyTreatmentPointVaultDelta(applyDeletionTraceVaultDelta(applyMeasurementTwoWindowsVaultDelta(applyGhVisitCorrectionVaultDelta(source))));
-  return applyGrowthRecoveryVaultDelta(source);
+  return applyRecoveryWaitVaultDelta(applyGrowthRecoveryVaultDelta(source));
 }

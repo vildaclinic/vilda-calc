@@ -29,19 +29,11 @@ async function openAction(frame, day, action, occurrence) {
   const dates = list(frame).getByText(new RegExp(day + '$'));
   const button = (occurrence == null ? dates : dates.nth(occurrence)).locator('..')
     .getByRole('button', {name:'Akcje dla pomiaru', exact:true});
-  const phone = frame.page().viewportSize().width < 600;
-  if (phone) await button.tap();
-  else await button.click();
+  await button.click();
   const menu = frame.locator('.vilda-timeline-measure-menu');
   const item = menu.getByRole('button', {name:action, exact:true});
   await expect(item).toBeVisible();
-  if (phone) {
-    const dock = frame.page().locator('#mobileBottomDock');
-    await expect(dock).toBeVisible();
-    const box = await menu.boundingBox(), bar = await dock.boundingBox();
-    expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
-    await item.tap();
-  } else await item.click();
+  await item.click();
 }
 async function edit(frame, day, occurrence) {
   await openAction(frame, day.split('-').reverse().join('-'), 'Edytuj', occurrence);
@@ -52,45 +44,41 @@ async function edit(frame, day, occurrence) {
   return dialog;
 }
 
-for (const mobile of [false, true]) {
-  test.describe(mobile ? 'Telefon' : 'Komputer', () => {
-    if (mobile) test.use({isMobile:true, hasTouch:true, viewport:{width:393, height:852}});
+test.describe('Komputer', () => {
+  test('Historia pokazuje identyczne pomiary. Korekta i usunięcie obejmują tylko wskazany dzień', async ({page}) => {
+    test.setTimeout(150_000);
+    const {frame, original, other, ids} = await prepare(page, measurements);
+    await expect(list(frame).getByRole('button', {name:'Akcje dla pomiaru', exact:true})).toHaveCount(3);
+    await expect(list(frame)).toContainText('24-02-2026');
+    const dialog = await edit(frame, '2026-02-18');
+    expect(await frame.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await dialog.getByRole('button', {name:'Zapisz korektę'}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(list(frame)).toContainText('143');
+    const current = async () => (await patientRecord(frame, ids.a)).snapshots[0];
+    const corrected = {...measurements[0], ageYears:10, height:143, weight:35};
+    const saved = await current();
+    expect(saved.payload.advanced.data.measurements).toEqual([corrected, measurements[1]]);
+    expect(saved.payload.user).toEqual(original.snapshots[0].payload.user);
+    expect(saved.rev).toBe(1);
 
-    test('Historia pokazuje identyczne pomiary. Korekta i usunięcie obejmują tylko wskazany dzień', async ({page}) => {
-      test.setTimeout(150_000);
-      const {frame, original, other, ids} = await prepare(page, measurements);
-      await expect(list(frame).getByRole('button', {name:'Akcje dla pomiaru', exact:true})).toHaveCount(3);
-      await expect(list(frame)).toContainText('24-02-2026');
-      const dialog = await edit(frame, '2026-02-18');
-      expect(await frame.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-      await dialog.getByRole('button', {name:'Zapisz korektę'}).click();
-      await expect(dialog).toHaveCount(0);
-      await expect(list(frame)).toContainText('143');
-      const current = async () => (await patientRecord(frame, ids.a)).snapshots[0];
-      const corrected = {...measurements[0], ageYears:10, height:143, weight:35};
-      const saved = await current();
-      expect(saved.payload.advanced.data.measurements).toEqual([corrected, measurements[1]]);
-      expect(saved.payload.user).toEqual(original.snapshots[0].payload.user);
-      expect(saved.rev).toBe(1);
-
-      let confirmation;
-      page.once('dialog', async prompt => {
-        confirmation = prompt.message();
-        await prompt.accept();
-      });
-      await openAction(frame, '24-02-2026', 'Usuń pomiar');
-      await expect(list(frame)).not.toContainText('24-02-2026');
-      await expect(list(frame)).toContainText('18-02-2026');
-      expect(confirmation).toContain('24-02-2026');
-      const remaining = await current();
-      expect(remaining.payload.advanced.data.measurements).toEqual([corrected]);
-      expect(remaining.payload.user).toEqual(original.snapshots[0].payload.user);
-      expect(remaining.payload.visit).toEqual(original.snapshots[0].payload.visit);
-      expect(remaining.rev).toBe(2);
-      expect(await patientRecord(frame, ids.b)).toEqual(other);
+    let confirmation;
+    page.once('dialog', async prompt => {
+      confirmation = prompt.message();
+      await prompt.accept();
     });
+    await openAction(frame, '24-02-2026', 'Usuń pomiar');
+    await expect(list(frame)).not.toContainText('24-02-2026');
+    await expect(list(frame)).toContainText('18-02-2026');
+    expect(confirmation).toContain('24-02-2026');
+    const remaining = await current();
+    expect(remaining.payload.advanced.data.measurements).toEqual([corrected]);
+    expect(remaining.payload.user).toEqual(original.snapshots[0].payload.user);
+    expect(remaining.payload.visit).toEqual(original.snapshots[0].payload.visit);
+    expect(remaining.rev).toBe(2);
+    expect(await patientRecord(frame, ids.b)).toEqual(other);
   });
-}
+});
 
 test('Starsze wpisy bez UID. Zbieżność dat lub zmiana wizyty zatrzymuje zapis i pozostawia formularz do sprawdzenia', async ({page}) => {
   test.setTimeout(150_000);

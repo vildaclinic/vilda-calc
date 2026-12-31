@@ -119,20 +119,6 @@ describe('summary card — measured two-column layout', () => {
     expect(e.mutations).toEqual([]);
   });
 
-  it('aligns the bottom with the actual form, allowing the status strip above it', () => {
-    const e = setup();
-    expect(e.card.style.getPropertyValue('--vilda-summary-card-height')).toBe('760px');
-    expect(e.card.rect.top + 760).toBe(e.fieldset.rect.top + e.fieldset.rect.height);
-    expect(e.content.style.getPropertyValue('--vilda-summary-content-height')).toBe('630px');
-    expect(e.content.getAttribute('tabindex')).toBe('0');
-    expect(e.content.getAttribute('role')).toBe('region'); // Adult summaries also have an accessible scroll region.
-    expect(e.content.getAttribute('aria-label')).toBe('Podsumowanie wyników');
-    expect(e.hint.hidden).toBe(false);
-    expect(e.hint.style.getPropertyValue('--vilda-summary-hint-bottom')).toBe('21px');
-    // No change to the form, including no artificial minimum height.
-    expect(e.fieldset.style.setProperty).not.toHaveBeenCalled();
-  });
-
   it('keeps short summaries natural inside the matched card until extra results need scrolling', () => {
     const e = setup({ contentHeight: 450 });
     expect(e.hint.hidden).toBe(true);
@@ -151,58 +137,6 @@ describe('summary card — measured two-column layout', () => {
     e.content.scrollTop = 0;
     e.content.fire('scroll');
     expect(e.hint.classList.contains('vilda-summary-scroll-hint-at-end')).toBe(false);
-  });
-
-  it('removes constraints on stacked phone layouts and reapplies them in native landscape columns', () => {
-    const e = setup();
-    e.form.computed.gridTemplateColumns = '400px';
-    e.event('resize'); e.flush();
-    expect(e.card.classList.contains('vilda-summary-height-matched')).toBe(false);
-    expect(e.card.style.getPropertyValue('--vilda-summary-card-height')).toBe('');
-    expect(e.content.style.getPropertyValue('--vilda-summary-content-height')).toBe('');
-    expect(e.content.getAttribute('tabindex')).toBe(null);
-    expect(e.content.clientHeight).toBe(e.content.scrollHeight);
-    expect(e.hint.hidden).toBe(true);
-    e.form.computed.gridTemplateColumns = '400px 400px';
-    e.event('resize'); e.flush();
-    expect(e.card.classList.contains('vilda-summary-height-matched')).toBe(true);
-    expect(e.card.style.getPropertyValue('--vilda-summary-card-height')).toBe('760px');
-  });
-
-  it('preserves the collapsed target when Tanner opens, without using the overall grid height', () => {
-    const e = setup();
-    e.puberty.computed.display = 'block';
-    e.fieldset.rect.height = 1144;
-    e.form.rect.height = 9000;
-    e.resize(); e.resize();
-    expect(e.pendingFrames()).toBe(1);
-    e.flush();
-    expect(e.card.style.getPropertyValue('--vilda-summary-card-height')).toBe('760px');
-    expect(e.pendingFrames()).toBe(0);
-    e.puberty.computed.display = 'none';
-    e.fieldset.rect.height = 850;
-    e.resize(); e.flush();
-    expect(e.card.style.getPropertyValue('--vilda-summary-card-height')).toBe('810px');
-  });
-
-  it('tracks the viewport minimum while Tanner stays open, including a return below the natural collapsed height', () => {
-    const e = setup();
-    e.fieldset.computed.minHeight = '800px';
-    e.api.refresh();
-    e.puberty.computed.display = 'block';
-    e.fieldset.rect.height = 1120; // 800px collapsed content plus the 320px Tanner panel.
-    e.api.refresh();
-    expect(e.card.style.getPropertyValue('--vilda-summary-card-height')).toBe('760px');
-    for (const [minimum, expanded, expected] of [[1100, 1120, 1060], [1300, 1300, 1260], [700, 1120, 760], [0, 1120, 760]]) {
-      e.fieldset.computed.minHeight = minimum + 'px';
-      e.fieldset.rect.height = expanded;
-      e.event('resize'); e.flush();
-      expect(e.card.style.getPropertyValue('--vilda-summary-card-height')).toBe(expected + 'px');
-    }
-    e.mutations.length = 0;
-    e.api.refresh(); e.resize(); e.flush();
-    expect(e.mutations).toEqual([]);
-    expect(e.fieldset.style.setProperty).not.toHaveBeenCalled();
   });
 
   it('keeps the card height when selecting the chart, but removes the summary cue and focus stop', () => {

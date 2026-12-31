@@ -181,30 +181,25 @@ Lista podstawowa obejmuje również Szybką ścieżkę, korektę historycznej wi
 
 Do zestawu dochodzą scenariusze zależne od plików zmienionych w PR-ze; ich reguły są
 w tym samym pliku. Siatka kalkulatora GH idzie, gdy PR zmienia plik jej strony testowej,
-`docpro.html`, pomocnik albo wzorzec siatki (P-GH-DO-KARTY, etap 2). Otyłość ma trzy
-reguły (P-OTYLOSC-DO-KARTY, etap 0). Siatka „Zaleceń” i dwie siatki monitora idą, gdy PR
-zmienia plik, który liczy albo rozstrzyga ich wynik (lista `PLIKI` w pomocniku siatki),
-`docpro.html`, pomocnik albo wzorzec. Dla siatki „Zaleceń” to skrypty jej strony
-minimalnej; od innych skryptów `docpro.html` zależy tylko jej test porównania z pełną
-stroną. Siatki monitora działają na pełnym `docpro.html`, a ich lista obejmuje monitor
-i moduły, z których korzysta, formularz (`app.js`), sejf (`vilda_vault.js`) i odtworzenie
-zapisu (`vilda_data_import_export.js`, `custom-fixes.js`). Błąd strony z każdego innego
-skryptu `docpro.html` (ok. 220 plików) też czerwieni siatki monitora, ale takiego PR-a
+`docpro.html`, pomocnik albo wzorzec siatki (P-GH-DO-KARTY, etap 2). Otyłość ma dwie
+reguły (P-OTYLOSC-DO-KARTY, etap 0). Siatka monitora (`otylosc-monitor-dziennik-siatka`,
+cztery przypadki) idzie, gdy PR zmienia plik, który liczy albo rozstrzyga jej wynik (lista
+`PLIKI` w pomocniku siatki), `docpro.html`, pomocnik albo wzorzec. Działa na pełnym
+`docpro.html`, więc błąd strony z innego jego skryptu też ją czerwieni, ale takiego PR-a
 reguła nie wybiera; wykrywa go nocna regresja albo pełna regresja przed scaleniem.
-Wszystkie scenariusze otyłości — trzy siatki oraz wybrane scenariusze
-monitora DocPro, „Zaleceń”, Karty otyłości z dziennikiem i skoku do monitora — idą, gdy
-PR zmienia kod otyłości (`obesity_therapy_monitor.js`, `obesity_therapy.js`,
-`obesity_response_criteria.js`, `vilda_cykle_leczenia.js`, tabela leków
-`vilda_otylosc_leki_dane.js`, żółta linia karty `vilda_otylosc_karta_ui.js`, odbiornik skoku `vilda_skok_docpro.js`) albo `docpro.html`. W regułach otyłości `docpro.html` liczy się
-tylko przy zmianie poza numerami `?v=` (zniknięcie albo pojawienie się `?v=` przy pliku
-to też zmiana). Na commitach `audyt` od 2026-12-01
-(pierwszy rodzic) siatki monitora szłyby w ok. 30% z nich, a cała grupa w ok. 10%. Reguły
-otyłości pomijają `vilda_auth_ui.js` i `vilda_patient_treatment_ui.js`, bo zmieniają się
-często, a scenariusz zmieniony razem z nimi i tak wchodzi do zestawu jako zmieniony plik.
-To rozstrzygnięcie wykonawcy, a nie decyzja właściciela; czeka na jego przegląd, tak jak
-pominięcie pozostałych skryptów `docpro.html` w regule siatek monitora. Skutek:
-PR, który zmienia tylko `vilda_auth_ui.js`, nie uruchomi siatki monitora w trybie
-dziennika, choć jej wynik od tego pliku zależy. Nowy spec z „otylo” albo „obesity”
+Cała grupa otyłości — sześć plików, lokalnie ok. 2,5 min — idzie, gdy PR zmienia kod
+otyłości (`obesity_therapy_monitor.js`, `obesity_therapy.js`, `obesity_response_criteria.js`,
+`vilda_cykle_leczenia.js`, `vilda_otylosc_leki_dane.js`, `vilda_otylosc_karta_ui.js`,
+`vilda_otylosc_wpisy.js`, `vilda_skok_docpro.js`) albo `docpro.html`. W regułach otyłości
+`docpro.html` liczy się tylko przy zmianie poza numerami `?v=` (zniknięcie albo pojawienie
+się `?v=` przy pliku to też zmiana). Reguły pomijają `vilda_auth_ui.js`
+i `vilda_patient_treatment_ui.js`, bo zmieniają się często. Skutek: PR, który zmienia tylko
+te pliki, nie uruchomi grupy, choć część jej wyników od nich zależy.
+Grupa jest mała z polecenia właściciela z 2026-12-30: przedtem trwała 87 min. Nowy test
+przeglądarkowy otyłości dodawaj tylko wtedy, gdy usterki nie złapie test jednostkowy,
+a skutkiem byłby błędny wynik kliniczny, pomieszanie danych pacjentów albo niedziałająca
+główna czynność lekarza (P-OTYLOSC-MNIEJ-TESTOW w `docs/clinical/ALGORITHMS.md`).
+Nowy spec z „otylo” albo „obesity”
 w nazwie trzeba dopisać do `SCENARIUSZE_OTYLOSCI` albo do listy wyłączeń z powodem
 (`POZA_REGULA` w `tests/unit/odlamki-e2e.test.mjs`); pilnuje tego test jednostkowy, który
 czerwienieje także po usunięciu albo zmianie nazwy pliku z tej listy. Zmiana
@@ -237,7 +232,7 @@ można zlecić ręcznie, wybierając jej gałąź.
 
 W obu trybach Chromium podział wykorzystuje czasy z `tests/fixtures/czasy-e2e.json`,
 a każda lista jest sprawdzana przez `playwright test --list`. Siatki zamrażające
-(`PLIKI_CIEZKIE` w `tests/support/odlamki-e2e.mjs`: siatka GH i trzy siatki otyłości)
+(`PLIKI_CIEZKIE` w `tests/support/odlamki-e2e.mjs`: siatka GH i siatka monitora otyłości)
 otwierają po 4 konteksty przeglądarki naraz i obciążają do 4 rdzeni runnera. Planer
 zachowawczo liczy je tak, jakby zajmowały wszystkie workery odłamka, rozkłada je po odłamkach
 równo i potem ich nie przenosi. Model zawyża przez to czas odłamka z kilkoma siatkami, ale

@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { readFileSync } from 'node:fs';
-import { patchDietPendingSessionRestore, pendingDietRestoreSource } from '../../tools/patch-diet-pending-session-restore.mjs';
 
 const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
 const patient = (manual = false) => ({ version: 1, name: 'Fikcyjny Plan Przed Inicjalizacją',
@@ -207,22 +205,5 @@ describe('pending diet restore while the real select has no options', () => {
     const h = harness(); h.restore(patient(true));
     h.restore({ ...patient(), plan: { palFactor: 1.8, palWybrany: true, dietLevel: null, dietaWybrana: false } });
     expect(h.collect().plan).toMatchObject({ dietLevel: null, dietaWybrana: false });
-  });
-});
-
-
-describe('pending diet integration patch', () => {
-  it('reconstructs the deployed importer from unpatched hooks and is idempotent', () => {
-    const source = readFileSync(new URL('../../vilda_data_import_export.js', import.meta.url), 'utf8');
-    expect(source.split(pendingDietRestoreSource)).toHaveLength(2);
-    const before = source.replace(pendingDietRestoreSource, '')
-      .replace('function vildaDietaPoWczytaniu(p){vildaRememberPendingDietRestore(p);', 'function vildaDietaPoWczytaniu(p){')
-      .replace('...vildaDietPlanForCapture(readOnlyCapture)', 'dietLevel:(f("dietLevel")||{}).value||null,/* P-DIETA-AUDYT2 A1 */dietaWybrana:r.__vildaDietLevelTouched===!0')
-      .replace('function Rt(e){invalidateSaveScope();saveClearDepth+=1;try{beginGrowthHistoryRestore(null);vildaClearPendingDietRestore();', 'function Rt(e){invalidateSaveScope();saveClearDepth+=1;try{beginGrowthHistoryRestore(null);')
-      .replace('function sa(e){clearIncomingSgaUiState(e);vildaClearPendingDietRestore();Bdob0();', 'function sa(e){clearIncomingSgaUiState(e);Bdob0();')
-      .replace('if(!e||typeof e!="object")return!1;vildaResetIncomingDietRestore(e.plan);ownSaveBlankAgeWitness=null;const applySequence=', 'if(!e||typeof e!="object")return!1;ownSaveBlankAgeWitness=null;const applySequence=')
-      .replace('vildaResetIncomingDietRestore(u.plan);rememberIncomingMainSessionCarry(u,false,false,previousWriter);/* P-ODTWORZ-WIEK:', 'rememberIncomingMainSessionCarry(u,false,false,previousWriter);/* P-ODTWORZ-WIEK:');
-    expect(patchDietPendingSessionRestore(before)).toBe(source);
-    expect(patchDietPendingSessionRestore(source)).toBe(source);
   });
 });

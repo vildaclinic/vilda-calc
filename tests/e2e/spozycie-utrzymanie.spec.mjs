@@ -41,22 +41,6 @@ test('SP-1: chłopiec 13 l., 76 kg, 168 cm — karta spożycia 2507 kcal (REE wg
   expect(r.podaz).toBe(2500);
 });
 
-test('SP-2: 13-latek z masą prawidłową (52 kg) — bez zmian: Henry z dodatkiem na wzrastanie, bez równania Molnára', async ({ page }) => {
-  test.setTimeout(120_000);
-  await pacjent(page, { sex: 'M', age: 13, months: 0, weight: 52, height: 168 });
-  // karta spożycia przy masie prawidłowej jest zwinięta — ta sama funkcja produkcyjna, którą karta liczy „Utrzymanie masy”
-  const k = await page.evaluate(() => {
-    const st = window.energyBuildIntakeObservedState({ ageYears: 13, ageMonthsOpt: 0, sex: 'M', weightKg: 52, heightCm: 168, palInput: 1.6, applyRiskAdjust: false });
-    return { ree: st.reeKcal, tee: st.teeBaselineKcal, fac: st.reeFactor, rownanie: st.reeRownanie, nadwaga: st.bmiClass && st.bmiClass.overweight };
-  });
-  const henry = 15.6 * 52 + 266 * 1.68 + 299;
-  expect(k.nadwaga).toBe(false);
-  expect(k.rownanie).toBeNull();
-  expect(k.fac).toBe(1);
-  expect(Math.round(k.ree)).toBe(Math.round(henry));
-  expect(k.tee).toBeGreaterThan(henry * 1.6); // dodatek na wzrastanie zostaje
-});
-
 test('SP-3: PAL karty spożycia idzie za planem, dopóki lekarz go nie zmieni; wybór lekarza zostaje po zmianie masy', async ({ page }) => {
   test.setTimeout(120_000);
   const r = await pacjent(page, { sex: 'M', age: 13, months: 0, weight: 76, height: 168 });

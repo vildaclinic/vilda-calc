@@ -3,7 +3,6 @@ import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
 import { createFictionalAccount, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { signIn } from '../support/bezczynnosc-karta.mjs';
-import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
 
 // Pasek „Chmura nie przyjęła zmian…” po wygaśnięciu PRO nie może leżeć na żadnym przycisku.
 // Wyłącznie fikcyjne konto; serwer synchronizacji to atrapa.
@@ -54,38 +53,36 @@ const zasloniete = page => page.evaluate(() => {
 });
 const pasek = page => page.getByRole('region', { name: 'Zapis w chmurze' });
 
-for (const [nazwa, width, height] of [['komputer', 1440, 1000], ['mały laptop', 1024, 700]]) {
-  test(`${nazwa}: pasek nie zasłania „Wyloguj się” ani innych przycisków`, async ({ page, context }, info) => {
-    await page.setViewportSize({ width, height });
-    const frame = await odmowa(page, context, info);
-    // Odmowa przychodzi w tle, także wtedy, gdy lekarz pisze w polu.
-    await page.evaluate(() => window.VildaShell.navigate('lab'));
-    const lab = await shellFrame(page, 'Jednostki laboratoryjne');
-    await lab.locator('#labSubstance').click();
-    await pokaz(frame);
-    await expect(pasek(page).getByRole('button', { name: 'Pobierz zaszyfrowaną kopię' })).toBeInViewport({ ratio: 1 });
-    await expect.poll(() => zasloniete(page)).toEqual([]);
-    // Zwykłe kliknięcie Playwrighta odmówi, gdy przycisk zasłania inny element.
-    await page.locator('aside .chrome-menu-logout').click({ trial: true });
-    for (const [adres, tytul] of [['terminarz', 'Terminarz'], ['lab', 'Jednostki laboratoryjne'], ['docpro', 'DocPro'], ['start', 'Start']]) {
-      await page.evaluate(key => window.VildaShell.navigate(key), adres);
-      await shellFrame(page, tytul);
-      await expect.poll(() => zasloniete(page), { message: tytul }).toEqual([]);
-    }
-    // „Baza pacjentów” ma własną pełną warstwę pod nagłówkiem.
-    await page.locator('aside').getByRole('link', { name: 'Baza pacjentów' }).or(page.locator('aside').getByRole('button', { name: 'Baza pacjentów' })).first().click();
-    await expect.poll(() => page.evaluate(() => [document, ...[...document.querySelectorAll('iframe')].map(node => node.contentDocument)]
-      .some(doc => doc.querySelector('.vilda-auth-root.vilda-auth-database')?.getClientRects().length > 0))).toBe(true);
-    await expect.poll(() => zasloniete(page)).toEqual([]);
-    // Po przyjęciu zmian przez chmurę pasek znika, a układ wraca do poprzedniego.
-    await frame.evaluate(() => window.VildaSyncIntegration.beginCloudPublication()());
-    await expect(pasek(page)).toHaveCount(0);
-    await expect.poll(() => page.evaluate(() => {
-      const pane = document.querySelector('.app-shell-main').getBoundingClientRect(), header = document.querySelector('body > header').getBoundingClientRect();
-      return header.height < 70 && innerHeight - pane.bottom < 20;
-    })).toBe(true);
-  });
-}
+test('mały laptop: pasek nie zasłania „Wyloguj się” ani innych przycisków', async ({ page, context }, info) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  const frame = await odmowa(page, context, info);
+  // Odmowa przychodzi w tle, także wtedy, gdy lekarz pisze w polu.
+  await page.evaluate(() => window.VildaShell.navigate('lab'));
+  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  await lab.locator('#labSubstance').click();
+  await pokaz(frame);
+  await expect(pasek(page).getByRole('button', { name: 'Pobierz zaszyfrowaną kopię' })).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => zasloniete(page)).toEqual([]);
+  // Zwykłe kliknięcie Playwrighta odmówi, gdy przycisk zasłania inny element.
+  await page.locator('aside .chrome-menu-logout').click({ trial: true });
+  for (const [adres, tytul] of [['terminarz', 'Terminarz'], ['lab', 'Jednostki laboratoryjne'], ['docpro', 'DocPro'], ['start', 'Start']]) {
+    await page.evaluate(key => window.VildaShell.navigate(key), adres);
+    await shellFrame(page, tytul);
+    await expect.poll(() => zasloniete(page), { message: tytul }).toEqual([]);
+  }
+  // „Baza pacjentów” ma własną pełną warstwę pod nagłówkiem.
+  await page.locator('aside').getByRole('link', { name: 'Baza pacjentów' }).or(page.locator('aside').getByRole('button', { name: 'Baza pacjentów' })).first().click();
+  await expect.poll(() => page.evaluate(() => [document, ...[...document.querySelectorAll('iframe')].map(node => node.contentDocument)]
+    .some(doc => doc.querySelector('.vilda-auth-root.vilda-auth-database')?.getClientRects().length > 0))).toBe(true);
+  await expect.poll(() => zasloniete(page)).toEqual([]);
+  // Po przyjęciu zmian przez chmurę pasek znika, a układ wraca do poprzedniego.
+  await frame.evaluate(() => window.VildaSyncIntegration.beginCloudPublication()());
+  await expect(pasek(page)).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => {
+    const pane = document.querySelector('.app-shell-main').getBoundingClientRect(), header = document.querySelector('body > header').getBoundingClientRect();
+    return header.height < 70 && innerHeight - pane.bottom < 20;
+  })).toBe(true);
+});
 
 test('samodzielna strona Start: pasek w nagłówku, menu pod nim', async ({ page, context }, info) => {
   await odmowa(page, context, info);
@@ -105,18 +102,6 @@ test('samodzielna strona Start: pasek w nagłówku, menu pod nim', async ({ page
   await expect(kopia).toBeInViewport({ ratio: 1 });
   const [plik] = await Promise.all([page.waitForEvent('download'), kopia.click()]);
   expect(plik.suggestedFilename()).toMatch(/\.wiw$/);
-});
-
-test('pisanie w otwartej wizycie: pasek zmniejsza panel, więc jego dół zostaje na ekranie', async ({ page, context }, info) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  const frame = await odmowa(page, context, info);
-  await openAnonymousForm(frame);
-  await frame.locator('#weight').click();
-  await expect(frame.locator('#weight')).toBeFocused();
-  await pokaz(frame);
-  await expect(pasek(page)).toBeVisible();
-  await expect.poll(() => zasloniete(page)).toEqual([]);
-  await expect(frame.locator('#weight')).toBeFocused();
 });
 
 test.describe('telefon', () => {

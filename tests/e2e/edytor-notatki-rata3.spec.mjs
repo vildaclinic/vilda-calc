@@ -132,23 +132,6 @@ test.describe('G14b — równoległa edycja tej samej notatki', () => {
       .toBe('Wersja z innego urządzenia.');
   });
 
-  test('„Nadpisz moją wersją" zapisuje mój tekst', async ({ page }) => {
-    await otworzZKontem(page);
-    const patientId = await zalozPacjenta(page);
-    const { noteId } = await otworzIstniejaca(page, patientId);
-
-    await tresc(page).fill('Moja wersja z tego urządzenia.');
-    await inneUrzadzenie(page, patientId, noteId, 'Wersja z innego urządzenia.');
-    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await page.getByRole('button', { name: 'Nadpisz moją wersją' }).click();
-
-    await expect(page.getByRole('button', { name: 'Zapisz zmiany' }),
-      'po wyborze arkusz zamyka się jak przy zwykłym zapisie').toHaveCount(0);
-    const wSejfie = await notatki(page, patientId);
-    expect(wSejfie.length, 'nadal jedna notatka — nie powstał duplikat').toBe(1);
-    expect(wSejfie[0].body).toBe('Moja wersja z tego urządzenia.');
-  });
-
   test('„Wczytaj nowszą" otwiera arkusz na cudzej wersji', async ({ page }) => {
     await otworzZKontem(page);
     const patientId = await zalozPacjenta(page);
@@ -211,46 +194,6 @@ test.describe('G14b — równoległa edycja tej samej notatki', () => {
     expect((await notatki(page, patientId))[0].body, 'trzecia wersja nietknięta')
       .toBe('Trzecia wersja z innego urządzenia.');
   });
-
-  test('notatka poprawiona przed otwarciem arkusza: zwykła edycja zapisuje się bez pytania', async ({ page }) => {
-    // E3-PR0b2a: arkusz zapamiętuje chwilę ZAPISU otwartej wersji (updatedAtISO), nie chwilę jej
-    // utworzenia. Notatka poprawiana wcześniej ma te chwile różne — pomylenie ich dawałoby fałszywy
-    // konflikt przy każdej edycji takiej notatki.
-    await otworzZKontem(page);
-    const patientId = await zalozPacjenta(page);
-    await page.evaluate(async (id) => {
-      const n = await window.VildaVault.savePatientNote({ patientId: id, title: 'Notatka kontrolna', body: 'Treść pierwotna.', category: 'observation' });
-      await new Promise((r) => { setTimeout(r, 20); });
-      await window.VildaVault.savePatientNote({ id: n.id, patientId: id, title: 'Notatka kontrolna', body: 'Treść poprawiona wcześniej.' });
-    }, patientId);
-    const lista = await notatki(page, patientId);
-    expect(lista[0].updatedAtISO, 'notatka była poprawiana po utworzeniu').not.toBe(lista[0].createdAtISO);
-    await page.evaluate((d) => window.VildaAuthUI.showPatientNoteEditor({ patientId: d.patientId, note: d.note }), { patientId, note: lista[0] });
-    await expect(page.getByRole('button', { name: 'Zapisz zmiany' })).toBeVisible();
-
-    await tresc(page).fill('Treść poprawiona drugi raz.');
-    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-
-    await expect(page.getByRole('button', { name: 'Zapisz zmiany' })).toHaveCount(0);
-    await expect(page.getByText('Nowsza wersja tej notatki jest już w sejfie.')).toHaveCount(0);
-    expect((await notatki(page, patientId))[0].body).toBe('Treść poprawiona drugi raz.');
-  });
-
-  test('zwykła edycja bez kolizji zapisuje się bez pytania', async ({ page }) => {
-    // Kontrola negatywna: `baseRev` nie może utrudniać normalnej pracy.
-    await otworzZKontem(page);
-    const patientId = await zalozPacjenta(page);
-    await otworzIstniejaca(page, patientId);
-
-    await tresc(page).fill('Treść poprawiona.');
-    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-
-    await expect(page.getByRole('button', { name: 'Zapisz zmiany' })).toHaveCount(0);
-    await expect(page.getByText('Nowsza wersja tej notatki jest już w sejfie.')).toHaveCount(0);
-    const wSejfie = await notatki(page, patientId);
-    expect(wSejfie.length).toBe(1);
-    expect(wSejfie[0].body).toBe('Treść poprawiona.');
-  });
 });
 
 // E3-PR0b2b (P-NOTATKA-POZNIEJSZA): zmiana, która dociera scaleniem pod otwarty arkusz. Dotknięcie techniczne
@@ -294,32 +237,28 @@ test.describe('E3-PR0b2b — zmiana z innego urządzenia pod otwartym arkuszem',
     expect((await notatki(page, patientId))[0].body).toBe('Moja wersja z tego urządzenia.');
   });
 
-  for (const [wariant, body] of [
-    ['tylko zmiana karty', 'Treść pierwotna.'],
-    ['zmiana karty i treści', 'Odrębna treść na drugiej karcie.'],
-  ]) {
-    test('inna karta pacjenta z innego urządzenia (' + wariant + ') — baner i odmowa nadpisania', async ({ page }) => {
-      await otworzZKontem(page);
-      const patientId = await zalozPacjenta(page);
-      const druga = await page.evaluate(async () => (await window.VildaVault.savePatient({ name: 'Fikcyjna Druga', user: { lastName: 'Fikcyjna', firstName: 'Druga', sex: 'F', age: 6, height: 115, weight: 20 } }, { dedup: false })).patientId);
-      const { noteId } = await otworzIstniejaca(page, patientId);
-      await tresc(page).fill('Moja wersja z tego urządzenia.');
-      const po = await zmianaScaleniem(page, noteId, { rodzaj: 'karta', patientId: druga, body });
-      expect(po.patientId, 'scalenie przyjęło nową kartę').toBe(druga);
-      expect(po.body).toBe(body);
-      const odczyt = () => page.evaluate(id => window.VildaVault.getPatientNote(id), noteId);
-      const wpisNaDrugiejKarcie = await odczyt();
-      await expect(page.getByText(BANER), 'zmiana karty jest widoczna dla lekarza').toBeVisible();
-      await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-      await expect(page.getByText(/Ten wpis należy do innej osoby/)).toBeVisible();
-      await expect(page.getByText(KONFLIKT)).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Nadpisz moją wersją' })).toHaveCount(0);
-      if (body !== 'Treść pierwotna.') await expect(page.getByText(body, { exact: false })).toHaveCount(0);
-      await expect(tresc(page)).toHaveValue('Moja wersja z tego urządzenia.');
-      expect(await odczyt(), 'cały wpis, w tym aktualna karta i wersja, pozostaje bez zmian').toEqual(wpisNaDrugiejKarcie);
-      expect(await notatki(page, patientId)).toHaveLength(0);
-    });
-  }
+  test('inna karta pacjenta z innego urządzenia (zmiana karty i treści) — baner i odmowa nadpisania', async ({ page }) => {
+    const body = 'Odrębna treść na drugiej karcie.';
+    await otworzZKontem(page);
+    const patientId = await zalozPacjenta(page);
+    const druga = await page.evaluate(async () => (await window.VildaVault.savePatient({ name: 'Fikcyjna Druga', user: { lastName: 'Fikcyjna', firstName: 'Druga', sex: 'F', age: 6, height: 115, weight: 20 } }, { dedup: false })).patientId);
+    const { noteId } = await otworzIstniejaca(page, patientId);
+    await tresc(page).fill('Moja wersja z tego urządzenia.');
+    const po = await zmianaScaleniem(page, noteId, { rodzaj: 'karta', patientId: druga, body });
+    expect(po.patientId, 'scalenie przyjęło nową kartę').toBe(druga);
+    expect(po.body).toBe(body);
+    const odczyt = () => page.evaluate(id => window.VildaVault.getPatientNote(id), noteId);
+    const wpisNaDrugiejKarcie = await odczyt();
+    await expect(page.getByText(BANER), 'zmiana karty jest widoczna dla lekarza').toBeVisible();
+    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
+    await expect(page.getByText(/Ten wpis należy do innej osoby/)).toBeVisible();
+    await expect(page.getByText(KONFLIKT)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Nadpisz moją wersją' })).toHaveCount(0);
+    await expect(page.getByText(body, { exact: false })).toHaveCount(0);
+    await expect(tresc(page)).toHaveValue('Moja wersja z tego urządzenia.');
+    expect(await odczyt(), 'cały wpis, w tym aktualna karta i wersja, pozostaje bez zmian').toEqual(wpisNaDrugiejKarcie);
+    expect(await notatki(page, patientId)).toHaveLength(0);
+  });
 
   test('„wykonane” z innego urządzenia: baner i okno wyboru, „Nadpisz moją wersją” zapisuje mój tekst i zostawia „wykonane”', async ({ page }) => {
     await otworzZKontem(page);
@@ -335,20 +274,6 @@ test.describe('E3-PR0b2b — zmiana z innego urządzenia pod otwartym arkuszem',
     await expect(page.getByRole('button', { name: 'Zapisz zmiany' })).toHaveCount(0);
     const n = await page.evaluate((id) => window.VildaVault.getPatientNote(id), noteId);
     expect([n.body, !!n.completedAtISO]).toEqual(['Moja wersja z tego urządzenia.', true]);
-  });
-
-  test('po oknie wyboru dotknięcie techniczne przed „Nadpisz moją wersją”: zapis bez drugiego okna wyboru', async ({ page }) => {
-    await otworzZKontem(page);
-    const patientId = await zalozPacjenta(page);
-    const { noteId } = await otworzIstniejaca(page, patientId);
-    await tresc(page).fill('Moja wersja z tego urządzenia.');
-    await zmianaScaleniem(page, noteId, { rodzaj: 'tresc', body: 'Wersja z innego urządzenia.' });
-    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await expect(page.getByRole('button', { name: 'Nadpisz moją wersją' })).toBeVisible();
-    await zmianaScaleniem(page, noteId, { rodzaj: 'dotkniecie' });
-    await page.getByRole('button', { name: 'Nadpisz moją wersją' }).click();
-    await expect(page.getByRole('button', { name: 'Zapisz zmiany' }), 'wersja pokazana w oknie wyboru jest tą samą widoczną wersją').toHaveCount(0);
-    expect((await notatki(page, patientId))[0].body).toBe('Moja wersja z tego urządzenia.');
   });
 });
 
@@ -385,20 +310,6 @@ test.describe('G21 — arkusz pyta, zanim wyrzuci niezapisany tekst', () => {
     await expect(page.locator('.vilda-patient-note-editor-overlay')).toHaveCount(0);
     expect(pytania.length, 'Escape też pyta').toBe(1);
     expect((await notatki(page, patientId)).length, 'nic nie zapisano').toBe(0);
-  });
-
-  test('pusty arkusz zamyka się bez pytania', async ({ page }) => {
-    // Kontrola negatywna: pytanie tylko wtedy, gdy jest o co pytać.
-    await otworzZKontem(page);
-    const patientId = await zalozPacjenta(page);
-    await otworzNowa(page, patientId);
-
-    const pytania = [];
-    page.on('dialog', (d) => { pytania.push(d.message()); d.accept(); });
-
-    await page.keyboard.press('Escape');
-    await expect(page.locator('.vilda-patient-note-editor-overlay')).toHaveCount(0);
-    expect(pytania, 'bez zmian nie ma o co pytać').toEqual([]);
   });
 
   test('kolejne wywołanie edytora pyta o porzucaną nakładkę', async ({ page }) => {

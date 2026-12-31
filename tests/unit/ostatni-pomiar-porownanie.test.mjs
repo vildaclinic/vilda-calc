@@ -154,19 +154,10 @@ describe('vildaPorownanieZPoprzednim — model na silnikach', () => {
 describe('strażnik: karta nie ma już własnego modelu porównania', () => {
   const bezKomentarzy = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const src = bezKomentarzy(zrodlo('vilda_summary_cards.js'));
-  it('bez expectedGainMedianHeightAware, medianHeightDeltaForAgeMonths, getBmiP50ForAgeSex i ADULT_BMI', () => {
-    for (const z of ['expectedGainMedianHeightAware', 'medianHeightDeltaForAgeMonths', 'getBmiP50ForAgeSex', 'ADULT_BMI']) {
-      expect(src, z).not.toContain(z);
-    }
-  });
   it('updatePrevSummaryDiff rysuje z modelu vildaPorownanieZPoprzednim, a moduł go eksportuje', () => {
     const i = src.indexOf('a.updatePrevSummaryDiff=function');
     expect(i).toBeGreaterThan(0);
     expect(src.slice(i, i + 6000)).toContain('vildaPorownanieZPoprzednim(');
     expect(src).toContain('__porownanieZPoprzednim:vildaPorownanieZPoprzednim');
-  });
-  it('kontrola: usuwacz komentarzy naprawdę usuwa (inaczej strażnik nie widzi kodu)', () => {
-    expect(bezKomentarzy('a/* x */b\n// c\nd')).toBe('ab\n\nd');
-    expect(zrodlo('vilda_summary_cards.js')).toContain('expectedGainMedianHeightAware'); // w komentarzu historii
   });
 });

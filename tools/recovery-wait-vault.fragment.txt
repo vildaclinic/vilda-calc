@@ -1,0 +1,41 @@
+// P-ODZYSKIWANIE-Z-OCZEKIWANIEM. The server may answer the written code with a waiting time (425) and a case number.
+// Only `recovery` and `recover` pass `proof`; every other request keeps its previous handling.
+// The number may be typed by hand: case, spaces, dashes and look-alikes do not matter. Returns '' for a wrong one.
+function SyncEpochCaseNumber(text) {
+  const signs=String(text).toUpperCase().replace(/[\s\p{Pd}\u2212]/gu,'').replace(/O/g,'0').replace(/[IL]/g,'1');
+  return /^[0-9A-HJKMNP-TV-Z]{24}$/.test(signs) ? signs.match(/.{4}/g).join('-') : '';
+}
+function SyncEpochCase(value) {
+  const times=[value?.openedAt,value?.opensAt,value?.expiresAt,value?.now];
+  if(typeof value?.number!=='string' || SyncEpochCaseNumber(value.number)!==value.number || !times.every(Number.isSafeInteger) || value.opensAt>=value.expiresAt) return null;
+  // `skew`: this device's clock may be wrong, the server's decides.
+  return {number:value.number,openedAt:value.openedAt,opensAt:value.opensAt,expiresAt:value.expiresAt,objected:value.objected===true,skew:value.now-Date.now()};
+}
+async function SyncEpochRefusal(response,numbered,assertCurrent) {
+  if(response.status!==425 && response.status!==409) return;
+  const answer=await v.VildaNetworkBody.json(response,v.VildaNetworkBody.limits.control).catch(()=>null); assertCurrent();
+  const code=answer?.error?.code, item=response.status===425 && SyncEpochCase(answer?.case);
+  if(item) {
+    const error=new Error('Kod przyjęty. Kartoteka otworzy się po '+new Date(item.opensAt).toLocaleString('pl-PL')+'. Zapisz numer zgłoszenia: '+item.number+'.');
+    error.code='SYNC_RECOVERY_WAITING'; error.recoveryCase=item; throw error;
+  }
+  if(code==='recovery_case_invalid') SyncEpochFail('SYNC_RECOVERY_CASE_INVALID','Numer zgłoszenia nie pasuje do tego kodu albo stracił ważność. Sprawdź numer i kod.');
+  if(code==='recovery_case_used') SyncEpochFail('SYNC_RECOVERY_CASE_USED','Ten numer otworzył już kartotekę na innym urządzeniu. Aby wejść na tym urządzeniu, wyślij nowe zgłoszenie.');
+  if(numbered && code==='checkpoint_conflict') SyncEpochFail('SYNC_RECOVERY_DEVICE_REFUSED','Nie udało się dodać tego urządzenia. Spróbuj ponownie.');
+}
+// True only when the server says that the written code has to wait. Without an answer the ordinary screen stays.
+async function SyncEpochWaits() {
+  try {
+    const response=await dn('/v1/health',{cache:'no-store',credentials:'omit'});
+    return response.ok && (await v.VildaNetworkBody.json(response,v.VildaNetworkBody.limits.control))?.v4RecoveryWait==='enforce';
+  } catch { return false; }
+}
+// Sends a request (or asks about an earlier one). Returns the case, or null when the account can be opened now.
+async function SyncEpochAsk(code,number) {
+  if(T()) SyncEpochFail('SYNC_EPOCH_LOCK_REQUIRED','Wyloguj się przed odzyskaniem konta.');
+  const assertCurrent=QrContinuityFence(), {slotId,capability,deviceCapability}=await v.VildaSyncEpoch.recoveryAttempt(code,{lasting:true});
+  // The number may already belong to this device when the answer to `recover` was lost.
+  const proof=number ? {'X-Recovery-Case':number,'X-Recovery-Device':await v.VildaSyncEpoch.digest(deviceCapability)} : {}; assertCurrent();
+  try { await SyncEpochRequest(slotId,'recovery',capability,undefined,assertCurrent,proof); return null; }
+  catch(error) { if(error.recoveryCase) return error.recoveryCase; throw error; }
+}

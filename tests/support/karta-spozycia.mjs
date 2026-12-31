@@ -9,6 +9,7 @@ import { appSrc, funkcjaZ, oknoZSilnikiem, wczytajDoOkna, wytnij, zrodlo } from 
 
 const MODULY = ['vilda_estimated_intake.js', 'vilda_anorexia_risk.js', 'vilda_diet_plan_ui.js', 'vilda_estimated_intake_runtime.js',
   'vilda_estimated_intake_ui.js', 'vilda_estimated_intake_dom_mount.js', 'vilda_estimated_intake_input_model.js'];
+const LISTA = /<ul class="intake-row-notes"[\s\S]*?<\/ul>/;
 const REGULA = 'function rowsForCalculation(rows,visit=m.getUserBasics?.()){';
 
 /** Fragment app.js od getUserBasics() do końca calcEstimatedIntake(): same deklaracje funkcji karty. */
@@ -107,15 +108,16 @@ export function kartaSpozycia({ pro = true, bezReguly = false } = {}) {
   ustawGlobal('energyIsNumeric', win.energyIsNumeric);
   ustawGlobal('getBmiP50ForAgeSex', win.getBmiP50ForAgeSex);
 
-  const lista = (el) => [...(el.children.find((x) => x.id === 'an-risk-banner')?.innerHTML || '').matchAll(/<li>(.*?)<\/li>/g)].map((x) => x[1]);
+  // P-SPOZYCIE-OKRES: przy różnych parach powód w banerze kończy się zdaniem „Porównano…”. Sam powód jest taki jak w planie.
+  const lista = (el) => [...(el.children.find((x) => x.id === 'an-risk-banner')?.innerHTML || '').matchAll(/<li>(.*?)<\/li>/g)].map((x) => x[1].replace(/ Porównano: .*$/, ''));
   function policz({ teraz, historia = [], wzrastanie = null, dzien: dzienWizyty = null, plec = 'F', pal = 1.6, cel = null, bezBiezacego = false }) {
     ustawGlobal('document', doc);
     dzien = dzienWizyty;
     formularz = { sex: pole(plec), age: pole(Math.floor(teraz.m / 12)), ageMonths: pole(teraz.m % 12), weight: pole(teraz.w), height: pole(teraz.h), intakePal: pole(pal), palFactor: pole(pal) };
     wiersze = [...(bezBiezacego ? [] : [wiersz(teraz, true)]), ...historia.map((x) => wiersz(x))];
     miejsce = Object.fromEntries(miejsca.map((id) => [id, element(id)]));
-    // Stan w pamięci mają dzieci: w PRO advancedGrowthData, we Free basicGrowthData. U dorosłego zostają wiersze na stronie.
-    const pomiary = (wzrastanie || []).map(pomiar), stan = wzrastanie && teraz.m < 216 ? { measurements: pomiary } : null;
+    // Stan w pamięci mają dzieci w PRO (advancedGrowthData) i wszyscy we Free (basicGrowthData). U dorosłego w PRO zostają wiersze na stronie.
+    const pomiary = (wzrastanie || []).map(pomiar), stan = wzrastanie && (!pro || teraz.m < 216) ? { measurements: pomiary } : null;
     Object.assign(win, { intakeHistory: null, intakeEstimatedKcalPerDay: null, advancedGrowthData: pro ? stan : null, basicGrowthData: pro ? null : stan, collectAdvancedMeasurements: () => (pro ? pomiary : []) });
 
     app.calcEstimatedIntake();
@@ -132,7 +134,9 @@ export function kartaSpozycia({ pro = true, bezReguly = false } = {}) {
       plan: { powody: plan.risk?.reasons || [], utrzymanie: plan.maintenanceKcal ?? plan.teeBaselineKcal ?? null, tempo: plan.tempoObserwowaneKgMies, alarm: plan.tempoZaSzybkie, cel: plan.customGoal || null,
         diety: (plan.diets || []).map((x) => [x.key, x.gornaKcal ?? null]), rok: win.check12mLossOrange(win.intakeHistory, 'planResults') },
       kopia: { oceniana: zapas.lastRow?.weight ?? null, korekta: Number(zapas.teeFactor.toFixed(4)) },
-      zapis: win.intakeHistory, strona: miejsce.intakeResults.innerHTML,
+      zapis: win.intakeHistory,
+      // P-SPOZYCIE-OKRES: lista opisów wymienia wszystkie pomiary z tabeli, dlatego jest osobno (pomiary), a nie w wyniku (strona).
+      strona: miejsce.intakeResults.innerHTML.replace(LISTA, ''), pomiary: miejsce.intakeResults.innerHTML.match(LISTA)?.[0] ?? '',
     };
   }
   return { win, policz };

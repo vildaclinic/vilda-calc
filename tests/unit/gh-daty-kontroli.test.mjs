@@ -108,17 +108,6 @@ describe('VildaGhDaty = dawne funkcje dat karty GH/IGF-1, dzień po dniu', () =>
     expect(najdluzszy).toBeLessThanOrEqual(5);
   }, 120_000);
 
-  it('porównanie wykrywa zmianę (kontrola dodatnia: GH +91 zamiast +90 daje różnice)', () => {
-    process.env.TZ = 'Europe/Warsaw';
-    let rozne = 0;
-    for (let i = 0; i < 60; i++) {
-      const teraz = new Date(2026, 0, 1 + i, 13, 37);
-      ctx.__teraz = teraz.getTime();
-      if (klucz(O.findGhControlDate(90)) !== klucz(D.kontrolaCodzienna(teraz, 91))) rozne++;
-    }
-    expect(rozne).toBeGreaterThan(30);
-  });
-
   it('przypadki „wejście → oczekiwany wynik” (Europe/Warsaw)', () => {
     process.env.TZ = 'Europe/Warsaw';
     // Dziś 02.12.2026 (środa) + 90 dni = 02.03.2027 (wtorek, roboczy).

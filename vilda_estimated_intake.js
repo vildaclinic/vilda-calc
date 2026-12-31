@@ -3,7 +3,13 @@
 // Po odświeżeniu strony i po otwarciu zapisanej wizyty tabela jest pusta albo ma tylko wiersze dopisane później
 // i punkty GH. Pomiary tej wizyty pamięta wtedy moduł zapisu, więc stoją przed nimi.
 function growthHistory(visit){
-  if(m.VildaGrowthMode?.free?.())return m.basicGrowthData?.measurements||[];
+  // P-FREE-DOROSLY-HISTORIA: konto Free zachowuje historię także od 18 lat, ale kolejności pomiarów dorosłego
+  // z niej nie ustala. Reguła działa u niego jak dotąd: tylko w miesiącu bieżącej wizyty. Przy pustym albo
+  // niedopisanym wieku dorosłego poznajemy po pomiarze od 18 lat.
+  if(m.VildaGrowthMode?.free?.()){
+    const rows=m.basicGrowthData?.measurements||[];
+    return visit?.ageMonths>=216||rows.some(row=>row?.ageMonths>=216)?[]:rows;
+  }
   if(m.advancedGrowthData?.measurements)return m.advancedGrowthData.measurements;
   const table=m.collectAdvancedMeasurements?.(!1)||[];
   const kept=visit?.ageMonths>=216&&m.VildaDataImportExport?.visitGrowthRows?.()||[];
@@ -11,12 +17,77 @@ function growthHistory(visit){
     :["ageMonths","height","weight","dateISO"].every(key=>(item[key]??null)===(row[key]??null)));
   return [...kept.filter(row=>!shown(row)),...table];
 }
+// P-SPOZYCIE-OKRES (decyzja właściciela 2026-12-30): miesiące po otwartej wizycie nie wchodzą do żadnej oceny.
+// Bez wieku w formularzu wiersze zostają bez zmian. Rejestr: docs/clinical/ALGORITHMS.md.
+function rowsUpToVisit(rows,visit){
+  if(!Array.isArray(rows)||!(visit?.ageMonths>0))return rows;
+  const kept=rows.filter(row=>!(row?.ageMonths>visit.ageMonths));
+  return kept.length===rows.length?rows:kept;
+}
+// Granice okresu to reguła porządkowa przyjęta decyzją właściciela, bez źródła medycznego.
+const PERIOD={minMonths:3,shortMonths:2,maxAgeMonths:24,infantBelowMonths:12};
+const monthOf=row=>row?.months??row?.ageMonths;
+// Czy dla pomiaru jest norma energii. Ten sam warunek mają karta i sprawdzenie, czy ją rozwinąć (app.js).
+function energyNormCheck(deps,{sex,fallbackHeight,pal}){
+  return row=>deps.energyIsNumeric(deps.energyBuildIntakeObservedState?.({ageYears:row.ageYears,ageMonthsOpt:(row.ageMonths||0)%12,sex,
+    weightKg:row.weight,heightCm:deps.getIntakeRowHeight(row,fallbackHeight),palInput:pal,applyRiskAdjust:!1})?.teeRawKcal);
+}
+// Wiersze, z których liczy się kcal/d: od dzisiejszego pomiaru wstecz, co najmniej 3 miesiące między kolejnymi i do
+// 24 miesięcy przed wizytą. Bez takiego okresu liczy się okres 2 miesięcy (short). Przed 1. urodzinami bez granic.
+// hasEnergy: czy dla pomiaru jest norma energii. Bez niej (przed 6. miesiącem życia) pomiar nie zaczyna okresu.
+function rowsForIntakePeriods(rows,hasEnergy=()=>true){
+  if(!Array.isArray(rows)||!rows.length)return {rows:[],short:false};
+  const sorted=rows.slice().sort((a,b)=>monthOf(a)-monthOf(b)),now=monthOf(sorted[sorted.length-1]);
+  // Kilka pomiarów z miesiąca wizyty bez znanej kolejności: jak dotąd koniec okresu to pierwszy z nich (bieżąca wizyta).
+  const infant=now<PERIOD.infantBelowMonths,chain=[sorted.find(row=>monthOf(row)===now)];
+  const earlier=sorted.filter(row=>monthOf(row)<now&&hasEnergy(row));
+  for(const row of earlier.slice().reverse()){
+    const gap=monthOf(chain[0])-monthOf(row);
+    if(infant?gap>0:gap>=PERIOD.minMonths&&now-monthOf(row)<=PERIOD.maxAgeMonths)chain.unshift(row);
+  }
+  const start=chain.length===1&&!infant?earlier.find(row=>now-monthOf(row)===PERIOD.shortMonths):null;
+  return start?{rows:[start,...chain],short:true}:{rows:chain,short:false};
+}
+// Opis przy każdym pomiarze z tabeli. used: po P-SPOZYCIE-MIESIAC i bez miesięcy po wizycie; period: wiersze okresów.
+function rowNotes(rows,used,period,visit,hasEnergy){
+  const last=period[period.length-1],now=monthOf(last);
+  const isVisit=row=>monthOf(row)===visit?.ageMonths&&row.weight===visit.weight&&(!visit.height||row.height===visit.height);
+  // Bez dzisiejszej masy ostatni jest inny pomiar z tego miesiąca, a nie wizyta.
+  const other=!!last&&visit?.ageMonths>0&&!isVisit(last),later=other&&rows.some(isVisit);
+  return rows.map(row=>{
+    if(visit?.ageMonths>0&&monthOf(row)>visit.ageMonths)return "after-visit";
+    if(!used.includes(row))return later&&isVisit(row)?"visit-replaced":"same-month";
+    if(row===last)return other?"latest-in-month":"visit";
+    if(period.includes(row))return row===period[period.length-2]?"period-start":"earlier-period";
+    if(!hasEnergy(row))return "no-energy-norm";
+    if(now-monthOf(row)>PERIOD.maxAgeMonths)return "too-old";
+    // Dwie masy z jednego miesiąca o nieznanej kolejności: okres liczy się od jednej z nich, a odstęp nie jest za krótki.
+    return period.some(item=>monthOf(item)===monthOf(row))?"other-in-month":"too-close";
+  });
+}
+// Najkrótsze porównanie mas, które dało powód ostrzeżenia (bez powodu „brak przyrostu”).
+function shortestLossMonths(risk){
+  const months=(risk?.reasonPairs||[]).filter(pair=>pair?.kind==="loss").map(pair=>pair.to.ageMonths-pair.from.ageMonths);
+  const drop=risk?.isSmallChild&&risk.massDrop&&(risk.notice||risk.reasons?.some(text=>text.startsWith("Masa ciała: ")))?risk.massDrop:null;
+  if(drop&&drop.fromMonths!=null&&drop.toMonths!=null)months.push(drop.toMonths-drop.fromMonths);
+  return months.length?Math.min(...months):null;
+}
+// Utrzymanie masy dla dzisiejszego pomiaru: przed korektą −15% i po niej. Zdanie o planie diety jest prawdziwe tylko
+// wtedy, gdy plan liczy tę samą masę i ten sam poziom aktywności.
+function maintenanceToday(energy,input,row){
+  if(!energy)return null;
+  const visit=input.basics||{},raw=energy.teeRawKcal,corrected=energy.teeBaselineKcal;
+  return {rawKcal:raw,correctedKcal:Number.isFinite(raw)&&Number.isFinite(corrected)&&Math.abs(raw-corrected)>.5?corrected:null,
+    palUsed:energy.palUsed??null,wzor:energy.reeRownanie?.wzor||null,infant:energy.isInfantUnder6?"under-6":energy.isInfantButte?"butte":null,
+    asInPlan:Number(input.planPal)>0&&Number(input.planPal)===Number(input.pal)&&monthOf(row)===visit.ageMonths&&row.weight===visit.weight&&row.height===visit.height};
+}
 // P-SPOZYCIE-MIESIAC: z kilku pomiarów z jednego miesiąca wieku do obliczeń wchodzi najpóźniejszy,
 // o ile kolejność jest znana. Decydują znane dni pomiaru, a bez nich kolejność dopisania do historii
 // wzrastania. Pomiar bieżącej wizyty jest ostatni, chyba że inny ma znany, późniejszy dzień. Punkt
 // terapii GH bez rozstrzygającego dnia nie dowodzi kolejności, bo import dopisuje go na końcu.
 // Bez dowodu wiersze zostają bez zmian. Do tabeli i zapisu wizyty trafiają zawsze wszystkie pomiary.
 function rowsForCalculation(rows,visit=m.getUserBasics?.()){
+  rows=rowsUpToVisit(rows,visit);
   if(!Array.isArray(rows)||new Set(rows.map(row=>row?.ageMonths)).size===rows.length)return rows;
   const tempo=m.VildaTempoWzrastania,free=m.VildaGrowthMode?.free?.();
   const growth=tempo?growthHistory(visit):[];
@@ -53,4 +124,4 @@ function rowsForCalculation(rows,visit=m.getUserBasics?.()){
   }
   return older.size?rows.filter(row=>!older.has(row)):rows;
 }
-function A(t){if(!t||typeof t!="object")return t;const e=Number.isFinite(Number(t.months))?Number(t.months):Number.isFinite(Number(t.ageMonths))?Number(t.ageMonths):null,o=Number.isFinite(Number(t.ageMonths))?Number(t.ageMonths):e;return{ageYears:Number.isFinite(Number(t.ageYears))?Number(t.ageYears):Number.isFinite(Number(o))?Number(o)/12:null,ageMonths:o,months:e,weight:Number.isFinite(Number(t.weight))?Number(t.weight):t.weight,height:Number.isFinite(Number(t.height))?Number(t.height):t.height,...m.vildaIntakeObservationMetadata?.(t)}}function q(t){return Array.isArray(t)?t.map(A).filter(function(e){return e&&e.months!=null}):[]}function U(t){return Array.isArray(t)?t.map(function(e){return!e||typeof e!="object"?e:{from:e.from,to:e.to,days:e.days,dW:e.dW,expectedGain:e.expectedGain,deltaVsNorm:e.deltaVsNorm,energyDeltaPerDay:e.energyDeltaPerDay,intakePerDay:e.intakePerDay,isChild:!!e.isChild}}):[]}function T(t){const e=t||{};return e.observedModel&&typeof e.observedModel=="object"?e.observedModel:e}function V(t){const e=t||{},o=e.intervalDependencies&&typeof e.intervalDependencies=="object"?e.intervalDependencies:e;return{buildIntakeIntervals:typeof e.buildIntakeIntervals=="function"?e.buildIntakeIntervals:O,getIntakeRowHeight:typeof e.getIntakeRowHeight=="function"?e.getIntakeRowHeight:w,energyBuildIntakeObservedState:e.energyBuildIntakeObservedState||m.energyBuildIntakeObservedState,energyIsNumeric:e.energyIsNumeric||m.energyIsNumeric||function(n){return Number.isFinite(Number(n))},intervalDependencies:o}}function C(t,e,o){const n=t||{},s=T(e),h=V(o),y=n.basics||{},l=q(n.rows),c=n.sex||y.sex||"M",g=Object.prototype.hasOwnProperty.call(n,"height")?n.height:y.height,f=n.pal,p=typeof s.teeFactor=="number"&&isFinite(s.teeFactor)?s.teeFactor:1,u={step:"8O-9f",kind:"estimated-intake-calculation-model",pureModel:!0,rendersDom:!1,commitsWindowState:!1,mutatesDom:!1,mutatesWindowState:!1,branch:l.length?l.length===1?"single-row-maintenance":"multi-row-interval-render":"empty-rows-message",basics:{sex:c,height:g},pal:f,rows:l,rowCount:l.length,observed:{hasLastObservedState:!!s.lastObservedState,teeFactor:p,lastRow:s.lastRow?A(s.lastRow):null,lastHeight:Object.prototype.hasOwnProperty.call(s,"lastHeight")?s.lastHeight:null},modeBadge:null,single:null,intervals:[],hasChildIntervals:!1,commitPlan:{action:"clear",rows:[],intakeKcalPerDay:null},postRenderRiskPlan:null};if(!l.length)return u;if(l.length===1){const r=l[0],M=h.getIntakeRowHeight(r,g);let i=s.lastObservedState||null;!i&&typeof h.energyBuildIntakeObservedState=="function"&&(i=h.energyBuildIntakeObservedState({ageYears:r.ageYears,ageMonthsOpt:(r.ageMonths||0)%12,sex:c,weightKg:r.weight,heightCm:M,palInput:f,applyRiskAdjust:!1}));const I=i?i.isInfantUnder6?"infant-under-6":i.isInfantButte?"infant-butte":"maintenance":"energy-unavailable",H=i?h.energyIsNumeric(i.teeBaselineKcal)?i.teeBaselineKcal:i.teeRawKcal:null;return u.modeBadge=i&&i.modeBadge?i.modeBadge:null,u.single={kind:I,row:A(r),rowHeight:M,energy:i||null,teeRawKcal:i?i.teeRawKcal:null,teeBaselineKcal:i?i.teeBaselineKcal:null,maintenanceKcal:H,palUsed:i&&i.palUsed!=null?i.palUsed:null},u.commitPlan={action:"set",rows:l,intakeKcalPerDay:null},u.postRenderRiskPlan={shouldRun:!0,row:A(r),rowHeight:M,sex:c,pal:f,intakeKcalPerDay:null},u}const x=rowsForCalculation(l,y),b=U(h.buildIntakeIntervals(x,{sex:c,fallbackHeight:g,pal:f,teeFactor:p},h.intervalDependencies)),k=b[b.length-1]||null,v=x[x.length-1],d=h.getIntakeRowHeight(v,g);return u.modeBadge=s.lastObservedState&&s.lastObservedState.modeBadge?s.lastObservedState.modeBadge:null,u.intervals=b,u.hasChildIntervals=b.some(function(r){return r&&r.isChild}),u.commitPlan={action:"set",rows:l,intakeKcalPerDay:k?k.intakePerDay:null},u.postRenderRiskPlan={shouldRun:!0,row:A(v),rowHeight:d,sex:c,pal:f,intakeKcalPerDay:k?k.intakePerDay:null},u}function L(){return{version:F,readIntakeRows:typeof P=="function",getIntakeRowHeight:typeof w=="function",buildIntakeIntervals:typeof O=="function",collectIntakeRowsForAlertProbe:typeof K=="function",buildEstimatedIntakeCalculationModel:typeof C=="function"}}const W={__vildaEstimatedIntakeModule:!0,version:F,VERSION:F,readIntakeRows:P,getIntakeRowHeight:w,buildIntakeIntervals:O,collectIntakeRowsForAlertProbe:K,rowsForCalculation,buildEstimatedIntakeCalculationModel:C,getApiSurfaceStatus:L};m.VildaEstimatedIntake=W})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);
+function A(t){if(!t||typeof t!="object")return t;const e=Number.isFinite(Number(t.months))?Number(t.months):Number.isFinite(Number(t.ageMonths))?Number(t.ageMonths):null,o=Number.isFinite(Number(t.ageMonths))?Number(t.ageMonths):e;return{ageYears:Number.isFinite(Number(t.ageYears))?Number(t.ageYears):Number.isFinite(Number(o))?Number(o)/12:null,ageMonths:o,months:e,weight:Number.isFinite(Number(t.weight))?Number(t.weight):t.weight,height:Number.isFinite(Number(t.height))?Number(t.height):t.height,...m.vildaIntakeObservationMetadata?.(t)}}function q(t){return Array.isArray(t)?t.map(A).filter(function(e){return e&&e.months!=null}):[]}function U(t){return Array.isArray(t)?t.map(function(e){return!e||typeof e!="object"?e:{from:e.from,to:e.to,days:e.days,dW:e.dW,expectedGain:e.expectedGain,deltaVsNorm:e.deltaVsNorm,energyDeltaPerDay:e.energyDeltaPerDay,intakePerDay:e.intakePerDay,isChild:!!e.isChild}}):[]}function T(t){const e=t||{};return e.observedModel&&typeof e.observedModel=="object"?e.observedModel:e}function V(t){const e=t||{},o=e.intervalDependencies&&typeof e.intervalDependencies=="object"?e.intervalDependencies:e;return{buildIntakeIntervals:typeof e.buildIntakeIntervals=="function"?e.buildIntakeIntervals:O,getIntakeRowHeight:typeof e.getIntakeRowHeight=="function"?e.getIntakeRowHeight:w,energyBuildIntakeObservedState:e.energyBuildIntakeObservedState||m.energyBuildIntakeObservedState,energyIsNumeric:e.energyIsNumeric||m.energyIsNumeric||function(n){return Number.isFinite(Number(n))},intervalDependencies:o}}function C(t,e,o){const n=t||{},s=T(e),h=V(o),y=n.basics||{},l=q(n.rows),c=n.sex||y.sex||"M",g=Object.prototype.hasOwnProperty.call(n,"height")?n.height:y.height,f=n.pal,p=typeof s.teeFactor=="number"&&isFinite(s.teeFactor)?s.teeFactor:1,u={step:"8O-9f",kind:"estimated-intake-calculation-model",pureModel:!0,rendersDom:!1,commitsWindowState:!1,mutatesDom:!1,mutatesWindowState:!1,branch:l.length?l.length===1?"single-row-maintenance":"multi-row-interval-render":"empty-rows-message",basics:{sex:c,height:g},pal:f,rows:l,rowCount:l.length,observed:{hasLastObservedState:!!s.lastObservedState,teeFactor:p,lastRow:s.lastRow?A(s.lastRow):null,lastHeight:Object.prototype.hasOwnProperty.call(s,"lastHeight")?s.lastHeight:null},modeBadge:null,single:null,intervals:[],hasChildIntervals:!1,commitPlan:{action:"clear",rows:[],intakeKcalPerDay:null},postRenderRiskPlan:null};if(!l.length)return u;const x=rowsForCalculation(l,y);/* P-SPOZYCIE-OKRES: bez dzisiejszej masy lub wzrostu (i innego pomiaru z miesiaca wizyty) nie ma liczby; ostrzezenia z zapisanych mas zostaja. */if(y.ageMonths>0&&"weight"in y&&!(y.weight>0&&g>0)&&!x.some(r=>r.months===y.ageMonths)||!x.length){const r=x[x.length-1]||null;return u.branch="no-current-measurement",u.commitPlan={action:"set",rows:l,intakeKcalPerDay:null},u.postRenderRiskPlan=r&&{shouldRun:!0,row:A(r),rowHeight:h.getIntakeRowHeight(r,g),sex:c,pal:f,intakeKcalPerDay:null},u}if(l.length===1){const r=l[0],M=h.getIntakeRowHeight(r,g);let i=s.lastObservedState||null;!i&&typeof h.energyBuildIntakeObservedState=="function"&&(i=h.energyBuildIntakeObservedState({ageYears:r.ageYears,ageMonthsOpt:(r.ageMonths||0)%12,sex:c,weightKg:r.weight,heightCm:M,palInput:f,applyRiskAdjust:!1}));const I=i?i.isInfantUnder6?"infant-under-6":i.isInfantButte?"infant-butte":"maintenance":"energy-unavailable",H=i?h.energyIsNumeric(i.teeBaselineKcal)?i.teeBaselineKcal:i.teeRawKcal:null;return u.modeBadge=i&&i.modeBadge?i.modeBadge:null,u.single={kind:I,row:A(r),rowHeight:M,energy:i||null,teeRawKcal:i?i.teeRawKcal:null,teeBaselineKcal:i?i.teeBaselineKcal:null,maintenanceKcal:H,palUsed:i&&i.palUsed!=null?i.palUsed:null},u.maintenance=maintenanceToday(i,n,r),u.commitPlan={action:"set",rows:l,intakeKcalPerDay:null},u.postRenderRiskPlan={shouldRun:!0,row:A(r),rowHeight:M,sex:c,pal:f,intakeKcalPerDay:null},u}const hasEnergy=energyNormCheck(h,{sex:c,fallbackHeight:g,pal:f}),okr=rowsForIntakePeriods(x,hasEnergy),b=U(h.buildIntakeIntervals(okr.rows,{sex:c,fallbackHeight:g,pal:f,teeFactor:p},h.intervalDependencies)),k=b[b.length-1]||null,v=x[x.length-1],d=h.getIntakeRowHeight(v,g),kcal=k?k.intakePerDay:null,today=h.energyBuildIntakeObservedState?.({ageYears:v.ageYears,ageMonthsOpt:(v.ageMonths||0)%12,sex:c,weightKg:v.weight,heightCm:d,palInput:f,history:l.map(r=>({ageMonths:r.ageMonths,weight:r.weight})),intakeKcalPerDay:kcal,applyRiskAdjust:!0,renderRisk:!1})||null,loss=shortestLossMonths(today?.risk),span=k?Math.round((k.to-k.from)*12):null;return u.maintenance=maintenanceToday(today,n,v),u.period={months:span,short:okr.short&&!!k,missing:!k,noNorm:!k&&x.some(r=>{const gap=monthOf(v)-monthOf(r);return gap>=(monthOf(v)<PERIOD.infantBelowMonths?1:PERIOD.shortMonths)&&gap<=PERIOD.maxAgeMonths&&!hasEnergy(r)}),infant:monthOf(v)<PERIOD.infantBelowMonths,lossMonths:span&&loss!=null&&loss<span?loss:null},u.rowNotes=rowNotes(l,x,okr.rows,y,hasEnergy),u.modeBadge=s.lastObservedState&&s.lastObservedState.modeBadge?s.lastObservedState.modeBadge:null,u.intervals=b,u.hasChildIntervals=b.some(function(r){return r&&r.isChild}),u.commitPlan={action:"set",rows:l,intakeKcalPerDay:k?k.intakePerDay:null},u.postRenderRiskPlan={shouldRun:!0,row:A(v),rowHeight:d,sex:c,pal:f,intakeKcalPerDay:k?k.intakePerDay:null},u}function L(){return{version:F,readIntakeRows:typeof P=="function",getIntakeRowHeight:typeof w=="function",buildIntakeIntervals:typeof O=="function",collectIntakeRowsForAlertProbe:typeof K=="function",buildEstimatedIntakeCalculationModel:typeof C=="function"}}const W={__vildaEstimatedIntakeModule:!0,version:F,VERSION:F,readIntakeRows:P,getIntakeRowHeight:w,buildIntakeIntervals:O,collectIntakeRowsForAlertProbe:K,rowsForCalculation,rowsForIntakePeriods,energyNormCheck,buildEstimatedIntakeCalculationModel:C,getApiSurfaceStatus:L};m.VildaEstimatedIntake=W})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);

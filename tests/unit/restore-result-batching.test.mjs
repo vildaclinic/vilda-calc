@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -11,10 +10,6 @@ function load(win = {}, files = ['vilda_html.js']) {
 }
 
 describe('Explicit synchronous result restoration batch', () => {
-  it('keeps the deployment extension reproducible at every unique artifact anchor', () => {
-    const output = execFileSync(process.execPath, ['tools/apply_restore_result_batching.mjs', '--check'], { encoding: 'utf8' });
-    expect(output).toContain('18 exact anchors in 6 artifacts');
-  });
   it('keeps ordinary rendering immediate and preserves return values', () => {
     const html = load().VildaHtml;
     let result = 'before';

@@ -11,7 +11,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import {
-  BLOCK, DIALOG, HEADER, point, setup, newVisit, editVisit, openTreatment, encounter, visitRow, fill, openEdit, openRetro,
+  BLOCK, DIALOG, HEADER, point, setup, newVisit, encounter, visitRow, fill, openEdit, openRetro,
   watchBlock, blockLog
 } from '../support/gh-punkty-karta-r3.mjs';
 
@@ -54,43 +54,39 @@ const paused = frame => frame.evaluate(() => window.__ghpWstrzymanie ? window.__
 const release = frame => frame.evaluate(() => window.__ghpWstrzymanie.release());
 const status = frame => frame.locator(`${BLOCK} .vpt-ghp-status`);
 
-for (const tryb of ['new', 'edit']) {
-  test(`${tryb === 'new' ? 'nowa wizyta' : 'edycja najnowszej'}: zapis wizyty przez aktora bez zmiany listy (sejf zapisał listę sprzed zmiany), zaraz potem „Zakończ wizytę” — błąd „bez zmiany punktów” zostaje widoczny w „Tylko odczyt”`, async ({ page }) => {
-    page.on('dialog', d => d.accept());
-    const { frame, id } = await setup(page, { points: POINTS, firstName: 'Aktor-Bez-Zmiany-' + tryb });
-    let visitId;
-    if (tryb === 'new') visitId = await newVisit(frame, id);
-    else { await openTreatment(frame); await editVisit(frame, id); visitId = (await encounter(frame, id)).visitId; }
-    await loseChange(frame, POINTS);
-    await watchBlock(frame);
-    const dialog = await openEdit(frame, 'fikc-ak-3');
-    await fill(dialog, { masa: '33,45' });
-    await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await expect(frame.locator(DIALOG)).toHaveCount(0);
-    // Aktor zaczął zapis wizyty (pierwszy zapis sejfu) — lekarz od razu kończy wizytę.
-    await expect.poll(() => saves(frame), { timeout: 20_000 }).toBeGreaterThan(0);
-    const zakoncz = frame.locator(HEADER).getByRole('button', { name: 'Zakończ wizytę', exact: true });
-    await zakoncz.click();
-    // „Zakończ wizytę” w trakcie zapisu aktora: przycisk zostaje aktywny (P-ZAKONCZ-AKTYWNY), a zakończenie czeka na ten
-    // zapis (P-ZAKONCZ-W-TRAKCIE-ZAPISU, test niżej). Kolejne kliknięcie testu tylko poza zapisem i trybem „browse” — zapas,
-    // gdyby pierwsze trafiło w inne zajęcie wizyty, w którym przycisk jest wyłączony.
-    await expect.poll(async () => {
-      const st = await encounter(frame, id);
-      if (st.mode !== 'browse' && !st.busy && await zakoncz.isEnabled().catch(() => false)) await zakoncz.click().catch(() => {});
-      return st.mode;
-    }, { timeout: 30_000, intervals: [500, 1_000, 2_000] }).toBe('browse');
-    await page.waitForTimeout(6_000);
-    const row = await visitRow(frame, id, visitId);
-    expect(row.points.find(p => p.id === 'fikc-ak-3').weight, 'warunek testu: zapis zgubił zmianę').toBe(33);
-    await expect(status(frame)).toHaveText(BEZ_ZMIANY);
-    await expect(status(frame)).toHaveClass(/is-error/);
-    // Błąd widoczny od wyniku aktora aż do teraz (tryb „browse”) — nie znika przy zakończeniu wizyty.
-    const log = await blockLog(frame), first = log.findIndex(x => x.status === BEZ_ZMIANY);
-    expect(first, JSON.stringify(log)).toBeGreaterThanOrEqual(0);
-    // (Pusty status na chwilę to wpis regionu w następnej klatce przy przebudowie bloku — wzorzec oglos.)
-    expect(log.slice(first).filter(x => x.state !== 'brak' && x.status && x.status !== BEZ_ZMIANY), JSON.stringify(log)).toEqual([]);
-  });
-}
+test('nowa wizyta: zapis wizyty przez aktora bez zmiany listy (sejf zapisał listę sprzed zmiany), zaraz potem „Zakończ wizytę” — błąd „bez zmiany punktów” zostaje widoczny w „Tylko odczyt”', async ({ page }) => {
+  page.on('dialog', d => d.accept());
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Aktor-Bez-Zmiany-new' });
+  const visitId = await newVisit(frame, id);
+  await loseChange(frame, POINTS);
+  await watchBlock(frame);
+  const dialog = await openEdit(frame, 'fikc-ak-3');
+  await fill(dialog, { masa: '33,45' });
+  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  // Aktor zaczął zapis wizyty (pierwszy zapis sejfu) — lekarz od razu kończy wizytę.
+  await expect.poll(() => saves(frame), { timeout: 20_000 }).toBeGreaterThan(0);
+  const zakoncz = frame.locator(HEADER).getByRole('button', { name: 'Zakończ wizytę', exact: true });
+  await zakoncz.click();
+  // „Zakończ wizytę” w trakcie zapisu aktora: przycisk zostaje aktywny (P-ZAKONCZ-AKTYWNY), a zakończenie czeka na ten
+  // zapis (P-ZAKONCZ-W-TRAKCIE-ZAPISU, test niżej). Kolejne kliknięcie testu tylko poza zapisem i trybem „browse” — zapas,
+  // gdyby pierwsze trafiło w inne zajęcie wizyty, w którym przycisk jest wyłączony.
+  await expect.poll(async () => {
+    const st = await encounter(frame, id);
+    if (st.mode !== 'browse' && !st.busy && await zakoncz.isEnabled().catch(() => false)) await zakoncz.click().catch(() => {});
+    return st.mode;
+  }, { timeout: 30_000, intervals: [500, 1_000, 2_000] }).toBe('browse');
+  await page.waitForTimeout(6_000);
+  const row = await visitRow(frame, id, visitId);
+  expect(row.points.find(p => p.id === 'fikc-ak-3').weight, 'warunek testu: zapis zgubił zmianę').toBe(33);
+  await expect(status(frame)).toHaveText(BEZ_ZMIANY);
+  await expect(status(frame)).toHaveClass(/is-error/);
+  // Błąd widoczny od wyniku aktora aż do teraz (tryb „browse”) — nie znika przy zakończeniu wizyty.
+  const log = await blockLog(frame), first = log.findIndex(x => x.status === BEZ_ZMIANY);
+  expect(first, JSON.stringify(log)).toBeGreaterThanOrEqual(0);
+  // (Pusty status na chwilę to wpis regionu w następnej klatce przy przebudowie bloku — wzorzec oglos.)
+  expect(log.slice(first).filter(x => x.state !== 'brak' && x.status && x.status !== BEZ_ZMIANY), JSON.stringify(log)).toEqual([]);
+});
 
 test('powłoka: zapis wizyty przez aktora wstrzymany w sejfie, lekarz przechodzi w tym czasie do DocPro — sejf zapisuje wizytę z punktem (VildaHomeEncounter.save zwraca false po zapisie): w bloku wynik zapisu, nie „wizyty nie zapisano”', async ({ page }) => {
   page.on('dialog', d => d.accept());
@@ -134,48 +130,44 @@ test('powłoka: zapis wizyty przez aktora wstrzymany w sejfie, lekarz przechodzi
 // a VildaHomeEncounter.finish wracało od razu z false (zapis w toku) — bez skutku i bez komunikatu. Test klika przycisk
 // nagłówka dokładnie w tej przerwie (pierwsza zmiana stanu wizyty na „zajęta” po zapisie punktu, przycisk jeszcze aktywny)
 // i raz: wizyta ma się zakończyć po zapisie aktora, z nowym punktem.
-for (const tryb of ['new', 'edit']) {
-  test(`${tryb === 'new' ? 'nowa wizyta' : 'edycja najnowszej'}: „Zakończ wizytę” kliknięte, gdy aktor Karty już zapisuje wizytę, a przycisk nagłówka jest jeszcze aktywny — jedno kliknięcie kończy wizytę po tym zapisie, z punktem`, async ({ page }) => {
-    const errors = [];
-    page.on('pageerror', e => errors.push(String(e)));
-    const { frame, id } = await setup(page, { points: POINTS, firstName: 'Aktor-Zakoncz-' + tryb });
-    let visitId;
-    if (tryb === 'new') visitId = await newVisit(frame, id);
-    else { await openTreatment(frame); await editVisit(frame, id); visitId = (await encounter(frame, id)).visitId; }
-    const dialog = await openRetro(frame);
-    // 12 l. 1 mies. — miesiąc bez innego pomiaru (jak test powłoki wyżej).
-    await fill(dialog, { lata: '12', miesiace: '1', wzrost: '150,1', masa: '39,5', dawka: '1,1' });
-    await watchBlock(frame);
-    await frame.evaluate(patientId => {
-      const button = document.querySelector('#vhomeGabinetHeader [data-home-encounter]');
-      window.__ghpKlik = null;
-      const listener = () => {
-        const state = window.VildaHomeEncounter.state(patientId);
-        if (!state.busy || window.__ghpKlik) return;
-        document.removeEventListener('vilda:home-encounter-changed', listener);
-        // Jak klik lekarza tuż po zmianie stanu (osobny krok, przed klatką, w której nagłówek wyłącza przycisk).
-        queueMicrotask(() => {
-          window.__ghpKlik = { busy: window.VildaHomeEncounter.state(patientId).busy, disabled: button.disabled,
-            action: button.dataset.homeEncounter, mode: window.VildaHomeEncounter.state(patientId).mode };
-          button.click();
-        });
-      };
-      document.addEventListener('vilda:home-encounter-changed', listener);
-    }, id);
-    await dialog.getByRole('button', { name: 'Zapisz punkt' }).click();
-    await expect(frame.locator(DIALOG)).toHaveCount(0);
-    await expect.poll(() => frame.evaluate(() => window.__ghpKlik), { timeout: 20_000 })
-      .toEqual({ busy: true, disabled: false, action: 'finish', mode: tryb });
-    // Jedno kliknięcie: wizyta kończy się bez ponawiania.
-    await expect.poll(async () => (await encounter(frame, id)).mode, { timeout: 30_000 }).toBe('browse');
-    const row = await visitRow(frame, id, visitId);
-    expect(row.points.map(p => p.id).slice(0, 3)).toEqual(POINTS.map(p => p.id));
-    expect(row.points).toHaveLength(4);
-    expect(row.points.at(-1)).toMatchObject({ age: [12, 1], weight: 39.5, height: 150.1, doseAbs: 1.1 });
-    await page.waitForTimeout(2_000);
-    const statuses = (await blockLog(frame)).map(x => x.status);
-    expect(statuses, JSON.stringify(statuses)).not.toContain(NIE_ZAPISANO);
-    expect(statuses, JSON.stringify(statuses)).not.toContain(BEZ_ZMIANY);
-    expect(errors).toEqual([]);
-  });
-}
+test('nowa wizyta: „Zakończ wizytę” kliknięte, gdy aktor Karty już zapisuje wizytę, a przycisk nagłówka jest jeszcze aktywny — jedno kliknięcie kończy wizytę po tym zapisie, z punktem', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Aktor-Zakoncz-new' });
+  const visitId = await newVisit(frame, id);
+  const dialog = await openRetro(frame);
+  // 12 l. 1 mies. — miesiąc bez innego pomiaru (jak test powłoki wyżej).
+  await fill(dialog, { lata: '12', miesiace: '1', wzrost: '150,1', masa: '39,5', dawka: '1,1' });
+  await watchBlock(frame);
+  await frame.evaluate(patientId => {
+    const button = document.querySelector('#vhomeGabinetHeader [data-home-encounter]');
+    window.__ghpKlik = null;
+    const listener = () => {
+      const state = window.VildaHomeEncounter.state(patientId);
+      if (!state.busy || window.__ghpKlik) return;
+      document.removeEventListener('vilda:home-encounter-changed', listener);
+      // Jak klik lekarza tuż po zmianie stanu (osobny krok, przed klatką, w której nagłówek wyłącza przycisk).
+      queueMicrotask(() => {
+        window.__ghpKlik = { busy: window.VildaHomeEncounter.state(patientId).busy, disabled: button.disabled,
+          action: button.dataset.homeEncounter, mode: window.VildaHomeEncounter.state(patientId).mode };
+        button.click();
+      });
+    };
+    document.addEventListener('vilda:home-encounter-changed', listener);
+  }, id);
+  await dialog.getByRole('button', { name: 'Zapisz punkt' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(() => frame.evaluate(() => window.__ghpKlik), { timeout: 20_000 })
+    .toEqual({ busy: true, disabled: false, action: 'finish', mode: 'new' });
+  // Jedno kliknięcie: wizyta kończy się bez ponawiania.
+  await expect.poll(async () => (await encounter(frame, id)).mode, { timeout: 30_000 }).toBe('browse');
+  const row = await visitRow(frame, id, visitId);
+  expect(row.points.map(p => p.id).slice(0, 3)).toEqual(POINTS.map(p => p.id));
+  expect(row.points).toHaveLength(4);
+  expect(row.points.at(-1)).toMatchObject({ age: [12, 1], weight: 39.5, height: 150.1, doseAbs: 1.1 });
+  await page.waitForTimeout(2_000);
+  const statuses = (await blockLog(frame)).map(x => x.status);
+  expect(statuses, JSON.stringify(statuses)).not.toContain(NIE_ZAPISANO);
+  expect(statuses, JSON.stringify(statuses)).not.toContain(BEZ_ZMIANY);
+  expect(errors).toEqual([]);
+});

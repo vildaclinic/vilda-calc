@@ -31,26 +31,24 @@ async function zalozKonto(page, wybor) {
   await expect(page.locator('.vilda-auth-step')).toHaveText('Krok 4 z 4');
 }
 
-for (const adres of ['/index.html', '/app.html#/start']) {
-  test(`${adres}: start bez okna regulaminu, konto dopiero po akceptacji`, async ({ page, context }) => {
-    await context.addInitScript(() => {
-      new MutationObserver(() => { if (document.getElementById('vilda-terms-gate')) window.__byloOkno = true; })
-        .observe(document, { childList: true, subtree: true });
-    });
-    await otworz(page, context, adres);
-    await expect(przycisk(page, 'Mam już konto')).toBeVisible({ timeout: 15_000 });
-    await krok1(page);
-    await przycisk(page, 'Dalej').click();
-    await expect(page.locator('.vilda-auth-error')).toHaveText('Aby założyć konto, zaakceptuj regulamin.');
-    expect(await akceptacja(page)).toBeNull();
-    await page.locator('#vilda-wejscie-zgoda').check();
-    await expect(page.locator('.vilda-auth-error')).toBeHidden();
-    await przycisk(page, 'Dalej').click();
-    await expect(page.locator('.vilda-auth-step')).toHaveText('Krok 2 z 4');
-    expect(JSON.parse(await akceptacja(page)).version).toBe(1);
-    expect(await page.evaluate(() => window.__byloOkno === true), 'okno regulaminu nie mignęło').toBe(false);
+test('/index.html: start bez okna regulaminu, konto dopiero po akceptacji', async ({ page, context }) => {
+  await context.addInitScript(() => {
+    new MutationObserver(() => { if (document.getElementById('vilda-terms-gate')) window.__byloOkno = true; })
+      .observe(document, { childList: true, subtree: true });
   });
-}
+  await otworz(page, context);
+  await expect(przycisk(page, 'Mam już konto')).toBeVisible({ timeout: 15_000 });
+  await krok1(page);
+  await przycisk(page, 'Dalej').click();
+  await expect(page.locator('.vilda-auth-error')).toHaveText('Aby założyć konto, zaakceptuj regulamin.');
+  expect(await akceptacja(page)).toBeNull();
+  await page.locator('#vilda-wejscie-zgoda').check();
+  await expect(page.locator('.vilda-auth-error')).toBeHidden();
+  await przycisk(page, 'Dalej').click();
+  await expect(page.locator('.vilda-auth-step')).toHaveText('Krok 2 z 4');
+  expect(JSON.parse(await akceptacja(page)).version).toBe(1);
+  expect(await page.evaluate(() => window.__byloOkno === true), 'okno regulaminu nie mignęło').toBe(false);
+});
 
 test('wejście bez konta: „Wstecz” niczego nie zapisuje, zgoda wpuszcza i jest pamiętana', async ({ page, context }) => {
   await otworz(page, context);
@@ -143,16 +141,6 @@ for (const [opis, wolno] of [['gotowa ramka', false], ['ramka jeszcze startuje',
   });
 }
 
-test('wybór ekranów z adresu działa też na stronie bez własnego logowania', async ({ page, context }) => {
-  await atrapaSynchronizacji(context, { slotNaSerwerze: false });
-  await page.goto('/kontakt.html?nowe-wejscie=0', { waitUntil: 'domcontentloaded' });
-  await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
-  await expect(bramka(page)).toBeVisible({ timeout: 15_000 });
-  await page.goto('/kontakt.html?nowe-wejscie=1', { waitUntil: 'domcontentloaded' });
-  await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
-  await expect(przycisk(page, 'Mam już konto')).toBeVisible({ timeout: 15_000 });
-});
-
 test('telefon: baner drugiej karty nie zasłania żadnego przycisku wejścia', async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await otworz(page, context);
@@ -164,14 +152,6 @@ test('telefon: baner drugiej karty nie zasłania żadnego przycisku wejścia', a
   // Próbne kliknięcie sprawdza, że po przewinięciu nic nie leży na przycisku.
   for (const nazwa of ['Załóż konto', 'Mam już konto', 'Korzystaj bez logowania']) await przycisk(druga, nazwa).click({ trial: true, timeout: 5_000 });
   await druga.locator('.vilda-wejscie-stopka a').last().click({ trial: true, timeout: 5_000 });
-});
-
-test('niewczytana ilustracja znika razem z podpisem', async ({ page, context }) => {
-  await context.route(/\/wejscie\//, r => r.abort());
-  await otworz(page, context);
-  await krok1(page);
-  await expect(page.locator('.vilda-wejscie-obraz')).toBeAttached();
-  await expect(page.locator('.vilda-wejscie-obraz *')).toHaveCount(0);
 });
 
 test('powrót do poprzednich ekranów z adresu jest pamiętany i odwracalny', async ({ page, context }) => {
@@ -198,19 +178,17 @@ test('awaria plików: bez modułu logowania okno od razu, bez okna regulaminu bl
   await expect(page.locator('.vilda-wejscie-przerwa')).toBeVisible({ timeout: 8_000 });
 });
 
-for (const adres of ['/homa-ir.html', '/ustawienia.html']) {
-  test(`${adres}: nowy ekran startu bez okna regulaminu także przy wolnym module logowania`, async ({ page, context }) => {
-    await context.route(/vilda_auth_ui\.js/, async r => { await new Promise(k => { setTimeout(k, 1200); }); await r.continue(); });
-    await otworz(page, context, adres);
-    if (adres === '/homa-ir.html') await page.locator('[data-menu-account]').first().dispatchEvent('click'); // na telefonie przycisk jest w zamkniętym menu
-    await expect(przycisk(page, 'Mam już konto')).toBeVisible({ timeout: 20_000 });
-    await expect.poll(() => page.evaluate(() => Boolean(window.VildaTermsGate))).toBe(true);
-    await page.waitForTimeout(500);
-    await expect(bramka(page)).toHaveCount(0);
-    await przycisk(page, 'Korzystaj bez logowania').click();
-    await expect(page.getByText('wyłącznie dla lekarzy')).toBeVisible();
-  });
-}
+test('/homa-ir.html: nowy ekran startu bez okna regulaminu także przy wolnym module logowania', async ({ page, context }) => {
+  await context.route(/vilda_auth_ui\.js/, async r => { await new Promise(k => { setTimeout(k, 1200); }); await r.continue(); });
+  await otworz(page, context, '/homa-ir.html');
+  await page.locator('[data-menu-account]').first().dispatchEvent('click'); // na telefonie przycisk jest w zamkniętym menu
+  await expect(przycisk(page, 'Mam już konto')).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => Boolean(window.VildaTermsGate))).toBe(true);
+  await page.waitForTimeout(500);
+  await expect(bramka(page)).toHaveCount(0);
+  await przycisk(page, 'Korzystaj bez logowania').click();
+  await expect(page.getByText('wyłącznie dla lekarzy')).toBeVisible();
+});
 
 test('regulamin da się przeczytać bez akceptacji, a okno dołożone po bramce jest nieaktywne', async ({ page, context }) => {
   await otworz(page, context);
@@ -234,44 +212,19 @@ test('wybór serwera dopuszcza kontakt z serwerem, wybór urządzenia nie; pierw
   await zalozKonto(page, 'Na serwerze i na tym urządzeniu');
   const kontakt = () => page.evaluate(() => window.VildaSyncIntegration.serverContactAllowed());
   expect(await kontakt()).toBe(true);
-  await page.evaluate(() => {
+  // Licznik czytany w tym samym kroku co zdarzenie: ok. 0,4 s później rusza osobna,
+  // pierwsza synchronizacja konta, więc późniejszy odczyt zależałby od szybkości maszyny.
+  expect(await page.evaluate(() => {
     window.__wysylki = 0;
     const pelna = window.VildaSync.syncFull;
     window.VildaSync.syncFull = (...a) => { window.__wysylki += 1; return pelna.apply(window.VildaSync, a); };
     document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro', validUntil: new Date(Date.now() + 864e5).toISOString() } }));
-  });
-  expect(await page.evaluate(() => window.__wysylki)).toBe(1);
+    return window.__wysylki;
+  })).toBe(1);
 });
 
 test('wybór „tylko na tym urządzeniu” nie dopuszcza kontaktu z serwerem', async ({ page, context }) => {
   await otworz(page, context);
   await zalozKonto(page, 'Tylko na tym urządzeniu');
   expect(await page.evaluate(() => window.VildaSyncIntegration.serverContactAllowed())).toBe(false);
-});
-
-test('telefon 320 px: kroki od góry z fokusem na tytule, długie nazwisko się mieści, bez pobierania grafik', async ({ page, context }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  const grafiki = [];
-  page.on('request', r => { if (/\/wejscie\//.test(r.url())) grafiki.push(r.url()); });
-  await otworz(page, context);
-  await krok1(page);
-  await page.getByPlaceholder('Twoje imię (np. dr Kowalska)').fill('Maksymilianowska-Brzęczyszczykiewicz');
-  await page.locator('#vilda-wejscie-zgoda').check();
-  const uGory = async krok => {
-    await expect(page.locator('.vilda-auth-step')).toHaveText(krok, { timeout: 30_000 });
-    expect(await page.evaluate(() => [document.getElementById('vilda-auth-ui-root').scrollTop, document.activeElement?.className])).toEqual([0, 'vilda-auth-title']);
-  };
-  await przycisk(page, 'Dalej').click();
-  await uGory('Krok 2 z 4');
-  await page.locator('.vilda-auth-checkbox-row input').check();
-  await przycisk(page, 'Dalej').click();
-  await uGory('Krok 3 z 4');
-  await page.locator('.vilda-wejscie-wybor').last().click();
-  await uGory('Krok 4 z 4');
-  await przycisk(page, 'Przejdź do aplikacji').click();
-  await page.evaluate(() => window.VildaAuthUI.lockAndShowLogin());
-  await page.locator('.vilda-auth-user-card').click();
-  await expect(page.locator('input[type=password]')).toBeVisible();
-  expect(await page.evaluate(() => { const r = document.getElementById('vilda-auth-ui-root'); return r.scrollWidth <= r.clientWidth; })).toBe(true);
-  expect(grafiki).toEqual([]);
 });

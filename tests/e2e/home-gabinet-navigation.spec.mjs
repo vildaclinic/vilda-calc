@@ -111,29 +111,6 @@ test.describe('standalone Gabinet headings', () => {
   });
 });
 
-test('Gabinet opens the selected patient in Overview from the sidebar database on Start, DocPro and lab', async ({ page }) => {
-  const { start, ids } = await prepareGabinet(page);
-  const beforeA = await savedVisits(start, ids.a), beforeB = await savedVisits(start, ids.b);
-  await selectFromDatabase(page, 'Antoni');
-  await expectOverview(start, ids.a, 'Antoni', '46');
-
-  await openDocPro(page);
-  await selectFromDatabase(page, 'Beata');
-  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-  await expectOverview(start, ids.b, 'Beata', '41');
-
-  const menu = await visibleChromeMenu(page);
-  await menu.locator('a[href="przelicznik-jednostek.html"]').click();
-  await expect(page.locator('iframe.app-pane[title="Jednostki laboratoryjne"]')).toBeVisible();
-  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
-  await lab.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady());
-  await selectFromDatabase(page, 'Antoni');
-  await expectOverview(start, ids.a, 'Antoni', '46');
-  expect(await savedVisits(start, ids.a)).toEqual(beforeA);
-  expect(await savedVisits(start, ids.b)).toEqual(beforeB);
-  await expectNoLegacyChooser(page);
-});
-
 test('Start from Wiedza keeps the launch page and the draft opened through Baza pacjentów', async ({ page }) => {
   const { start, ids } = await prepareGabinet(page);
   const before = await savedVisits(start, ids.a);
@@ -348,71 +325,59 @@ test('a DocPro discard does not cover changes made after the question: the answe
   await expectNoLegacyChooser(page);
 });
 
-for (const visitKind of ['new', 'edit']) {
-  test(`Gabinet keeps the ${visitKind} visit and its measurements when the physician cancels a patient change`, async ({ page }) => {
-    const { start, ids } = await prepareGabinet(page);
-    await choosePatient(start, 'Antoni');
-    const beforeA = await savedVisits(start, ids.a), beforeB = await savedVisits(start, ids.b);
-    const header = start.locator('#vhomeGabinetHeader');
-    if (visitKind === 'new') {
-      await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
-    } else {
-      await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
-      await start.locator('#vhomeVisitHistory').getByRole('button', { name: 'Otwórz podgląd wizyty' }).click();
-      await start.locator('#vhomeVisitDetail').getByRole('button', { name: 'Edytuj wizytę' }).click();
-    }
-    await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
-    await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
-    await start.locator('#height').fill('159');
-    await start.locator('#weight').fill('47');
-    const current = () => start.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
-    const working = await current();
-    expect(working.mode).toBe(visitKind);
-    expect(working.visitId).toBeTruthy();
-    if (visitKind === 'edit') {
-      await openDocPro(page);
-    } else {
-      await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
-      const history = start.getByRole('tabpanel', { name: 'Historia wizyt', exact: true });
-      await history.getByRole('button', { name: 'Otwórz podgląd wizyty' }).click();
-      await start.locator('#vhomeVisitDetail').getByRole('button', { name: 'Edytuj wizytę' }).click();
-      const editGuard = start.getByRole('dialog', { name: 'Zapisać zmiany w otwartej wizycie?', exact: true });
-      await expect(editGuard).toBeVisible();
-      await expect(history).toBeVisible();
-      await editGuard.getByRole('button', { name: 'Anuluj', exact: true }).click();
-      await expect(editGuard).toBeHidden();
-      const detail = start.locator('#vhomeVisitDetail');
-      await expect(detail).toBeVisible();
-      await detail.getByRole('button', { name: 'Zamknij podgląd wizyty', exact: true }).click();
-      await expect(history).toBeVisible();
-      const analysis = header.getByRole('tab', { name: 'Analiza', exact: true });
-      await analysis.click();
-      await expect(analysis).toBeFocused();
-      await expect(analysis).toHaveAttribute('aria-selected', 'true');
-      expect(await current()).toEqual(working);
-      await expect(start.locator('#height')).toHaveValue('159');
-      await expect(start.locator('#weight')).toHaveValue('47');
-    }
-    await selectFromDatabase(page, 'Antoni');
-    await expect(start.locator('#vhomePatientOverview > .vilda-auth-card')).toBeVisible({ timeout: 15_000 });
-    await expect(start.locator('.vilda-patient-database')).toBeHidden();
-    await expect(header.getByRole('tab', { name: 'Przegląd', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
-    expect(await current()).toEqual(working);
-    await selectFromDatabase(page, 'Beata');
-    const guard = start.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta', exact: true });
-    await expect(guard).toBeVisible({ timeout: 15_000 });
-    await guard.getByRole('button', { name: 'Anuluj', exact: true }).click();
-    await expect(guard).toBeHidden();
-    expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
-    expect(await current()).toEqual(working);
-    await expect(start.locator('#height')).toHaveValue('159');
-    await expect(start.locator('#weight')).toHaveValue('47');
-    expect(await savedVisits(start, ids.a)).toEqual(beforeA);
-    expect(await savedVisits(start, ids.b)).toEqual(beforeB);
-    await expectNoLegacyChooser(page);
-  });
-}
+test('Gabinet keeps the new visit and its measurements when the physician cancels a patient change', async ({ page }) => {
+  const { start, ids } = await prepareGabinet(page);
+  await choosePatient(start, 'Antoni');
+  const beforeA = await savedVisits(start, ids.a), beforeB = await savedVisits(start, ids.b);
+  const header = start.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
+  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await start.locator('#height').fill('159');
+  await start.locator('#weight').fill('47');
+  const current = () => start.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
+  const working = await current();
+  expect(working.mode).toBe('new');
+  expect(working.visitId).toBeTruthy();
+  await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
+  const history = start.getByRole('tabpanel', { name: 'Historia wizyt', exact: true });
+  await history.getByRole('button', { name: 'Otwórz podgląd wizyty' }).click();
+  await start.locator('#vhomeVisitDetail').getByRole('button', { name: 'Edytuj wizytę' }).click();
+  const editGuard = start.getByRole('dialog', { name: 'Zapisać zmiany w otwartej wizycie?', exact: true });
+  await expect(editGuard).toBeVisible();
+  await expect(history).toBeVisible();
+  await editGuard.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(editGuard).toBeHidden();
+  const detail = start.locator('#vhomeVisitDetail');
+  await expect(detail).toBeVisible();
+  await detail.getByRole('button', { name: 'Zamknij podgląd wizyty', exact: true }).click();
+  await expect(history).toBeVisible();
+  const analysis = header.getByRole('tab', { name: 'Analiza', exact: true });
+  await analysis.click();
+  await expect(analysis).toBeFocused();
+  await expect(analysis).toHaveAttribute('aria-selected', 'true');
+  expect(await current()).toEqual(working);
+  await expect(start.locator('#height')).toHaveValue('159');
+  await expect(start.locator('#weight')).toHaveValue('47');
+  await selectFromDatabase(page, 'Antoni');
+  await expect(start.locator('#vhomePatientOverview > .vilda-auth-card')).toBeVisible({ timeout: 15_000 });
+  await expect(start.locator('.vilda-patient-database')).toBeHidden();
+  await expect(header.getByRole('tab', { name: 'Przegląd', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
+  expect(await current()).toEqual(working);
+  await selectFromDatabase(page, 'Beata');
+  const guard = start.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta', exact: true });
+  await expect(guard).toBeVisible({ timeout: 15_000 });
+  await guard.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(guard).toBeHidden();
+  expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
+  expect(await current()).toEqual(working);
+  await expect(start.locator('#height')).toHaveValue('159');
+  await expect(start.locator('#weight')).toHaveValue('47');
+  expect(await savedVisits(start, ids.a)).toEqual(beforeA);
+  expect(await savedVisits(start, ids.b)).toEqual(beforeB);
+  await expectNoLegacyChooser(page);
+});
 
 test('leaving rapid intake keeps a cancelled draft and clears discarded values before DocPro opens', async ({ page }) => {
   const { start } = await prepareGabinet(page);

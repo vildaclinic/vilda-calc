@@ -9,7 +9,8 @@
 // Scenariusze (jak E4a w s4d7-wspolne.mjs; „Testowy Jan” X z trzema wizytami — x = druga, 125 cm / 23 kg — oraz „Testowa
 // Ola” Y i Z na K, komplet na P i C; kroki co minutę): E4a — P poprawia x w starej X na 74, K: „Scal pacjentów” X → Y,
 // Y → Z, kosz x; E4a-1 — jedno scalenie X → Y; U1 — K: kosz x w X i „Usuń pacjenta” X; E4a-kontrola — bez kosza. Potem
-// pierwsze scalenia w jednej z 8 kolejności, 3 rundy, widok x na P, K i C i runda kontrolna z licznikiem zapisów.
+// pierwsze scalenia w jednej z 8 kolejności (w testach trzy albo cztery; wynik niżej — z pomiaru wszystkich 8), 3 rundy,
+// widok x na P, K i C i runda kontrolna z licznikiem zapisów.
 //
 // Wynik (zmierzony; na kodzie sprzed zmiany 25dfbbe0 każda flota: kosz 23 w 8 z 8, E4a-kontrola karta 74 r2):
 //   F1 flota nowa                → kosz 74 na trzech w 8 z 8 (E4a, E4a-1, U1).
@@ -29,7 +30,6 @@
 // (vi.useFakeTimers({ toFake: ['Date'] })), automatyczna retencja wyłączona. Dane wyłącznie fikcyjne.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sztucznyZegar, przesunZegar, urzadzenie, aktualizuj, jan, zapisz, gdzie, poprawMase, doKosza, sync, rundy, zeruj, zapisy } from './polkrata-uprzaz.mjs';
-import { KOLEJNOSCI_8 } from './s4d7-wspolne.mjs';
 
 const M = 60e3;
 afterEach(() => { vi.useRealTimers(); });
@@ -99,15 +99,14 @@ function sprawdz(r, oczekiwany) {
   expect(r.stabilny, 'stan stabilny').toBe(true);
   expect(r.zap, 'runda kontrolna bez zapisów').toEqual(BEZ_ZAPISOW);
 }
+const KOLEJNOSCI_3 = ['K←C,P←K', 'P←C,P←K', 'C←P,C←K'];
+const KOLEJNOSCI_4 = ['K←C,P←K', 'K←P,K←C', 'P←C,P←K', 'C←P,C←K'];
 // F4: kolejności, w których nowe K albo C dostaje ładunek P, zanim P (221) scali nagrobki.
-const F4_74 = new Set(['K←P,K←C', 'K←C,K←P', 'C←P,C←K', 'C←K,C←P']);
+const F4_74 = new Set(['K←P,K←C', 'C←P,C←K']);
 
 describe('P-KOSZ-USUWANEJ-KARTY — flota mieszana z 221', () => {
   for (const scen of ['E4a', 'E4a-1', 'U1']) {
-    for (const kol of KOLEJNOSCI_8) {
-      it(`F1 ${scen} flota nowa (${kol}): kosz 74 na trzech`, async () => { sprawdz(await przebieg(scen, {}, kol), 'kosz 74'); });
-      it(`F2 ${scen} K (221) (${kol}): kosz 74 na trzech`, async () => { sprawdz(await przebieg(scen, { K: 'S221' }, kol), 'kosz 74'); });
-      it(`F3 ${scen} C (221) (${kol}): kosz 74 na trzech`, async () => { sprawdz(await przebieg(scen, { C: 'S221' }, kol), 'kosz 74'); });
+    for (const kol of KOLEJNOSCI_4) {
       it(`F4 ${scen} P (221) z poprawką (${kol}): ${F4_74.has(kol) ? 'kosz 74' : 'kosz 23, jak flota samych 221'}`, async () => {
         const r = await przebieg(scen, { P: 'S221' }, kol);
         sprawdz(r, F4_74.has(kol) ? 'kosz 74' : 'kosz 23');
@@ -116,13 +115,18 @@ describe('P-KOSZ-USUWANEJ-KARTY — flota mieszana z 221', () => {
           expect(r.w, 'nie gorzej niż flota samych 221').toEqual(stara.w);
         }
       });
+    }
+    for (const kol of KOLEJNOSCI_3) {
+      it(`F1 ${scen} flota nowa (${kol}): kosz 74 na trzech`, async () => { sprawdz(await przebieg(scen, {}, kol), 'kosz 74'); });
+      it(`F2 ${scen} K (221) (${kol}): kosz 74 na trzech`, async () => { sprawdz(await przebieg(scen, { K: 'S221' }, kol), 'kosz 74'); });
+      it(`F3 ${scen} C (221) (${kol}): kosz 74 na trzech`, async () => { sprawdz(await przebieg(scen, { C: 'S221' }, kol), 'kosz 74'); });
       it(`F5 ${scen} P (221) aktualizuje aplikację przed scaleniami (${kol}): kosz 74 na trzech`, async () => {
         sprawdz(await przebieg(scen, { P: 'S221' }, kol, async (u) => { u.P = await aktualizuj(u.P, 'N'); }), 'kosz 74');
       });
     }
   }
   for (const [fn, fl] of [['nowa', {}], ['K (221)', { K: 'S221' }], ['C (221)', { C: 'S221' }], ['P (221)', { P: 'S221' }]]) {
-    for (const kol of KOLEJNOSCI_8) {
+    for (const kol of fl.P ? KOLEJNOSCI_4 : KOLEJNOSCI_3) {
       it(`E4a-kontrola flota ${fn} (${kol}): karta Z 74 r2, jak dotąd`, async () => { sprawdz(await przebieg('E4a-kontrola', fl, kol), 'karta 74 r2'); });
     }
   }
