@@ -2407,10 +2407,21 @@ function MeasurementStated(row, payload) {
 function MeasurementAt(list, row) {
   return list.filter(item => Bb7(item) === Bb7(row));
 }
+// P-POMIAR-NOWY-W-MIESIACU: a corrected older measurement gets an identifier with this prefix, a newly typed one without it.
+const MeasurementEarlierUid = 'm-earlier-';
+// `row` was typed as a new measurement, so it is not a correction of `was`, which had no identifier: the month or a size
+// they share proves nothing. The same size in the same month is still the same entry. Identifiers of a visit, a copy or
+// the review were given to measurements that already existed.
+function MeasurementTyped(row, was) {
+  return !MeasurementOwnUid(was).uid && /^m-(?!earlier-|para-|review-|visit-|archive-)/.test(row.uid || '') &&
+    MeasurementDifferences(row, was).some(key => key !== 'day');
+}
 // An undated measurement can get a different day in each version. With new sizes in both, these can be two.
 // The identifier of a visit names the measurement of that visit. A correction never gives it to an older row. Only a
 // row with the day of that visit can be the same measurement, kept without its identifier.
 function MeasurementCertain(was, head, form, opened, rows, submitted) {
+  // The same values on both sides: one row of them loses nothing.
+  if (MeasurementDifferences(head, form).some(key => key !== 'day') && (MeasurementTyped(head, was) || MeasurementTyped(form, was))) return false;
   const day = MeasurementRowDay, two = !MeasurementOwnUid(was).uid && !day(was) && day(head) && day(form) &&
     day(head) !== day(form) && !Bb4(head, was) && !Bb4(form, was);
   const visit = !MeasurementOwnUid(was).uid && String(head.uid).startsWith('m-visit-') &&
@@ -15817,7 +15828,7 @@ function MeasurementPromotion(history, group, user, latest) {
   if (latest.ghSync || latest.ghId || history.some(row => row && row !== latest && tn(row) === tn(latest)
       && (!MeasurementDay(latest.dateISO) || !MeasurementDay(row.dateISO)
         || MeasurementDay(latest.dateISO) === MeasurementDay(row.dateISO)))) throw MeasurementConflict();
-  if (!latest.uid) latest.uid = 'm-' + ne();
+  if (!latest.uid) latest.uid = MeasurementEarlierUid + ne();
   if (typeof latest.uid !== 'string' || !latest.uid.trim() || latest.uid === group.uid
       || history.some(row => row && row !== latest && row.uid === latest.uid)) throw MeasurementConflict();
   user.measurementUid = latest.uid;
@@ -16419,7 +16430,7 @@ function MeasurementEdit(payload, group, edit, copy) {
   const bone = edit.boneAgeYears, follow = MeasurementStudyFollow(payload, group);
   if (bone != null && (typeof bone !== 'number' || BbaLata(edit) === null))
     throw new Error('Wiek kostny musi być większy od 0 i nie większy niż 20 lat.');
-  const uid = group.uid || (group.copies.length ? 'm-' + ne() : null);
+  const uid = group.uid || (group.copies.length ? (MeasurementMode() === 'pro' ? MeasurementEarlierUid : 'm-') + ne() : null);
   function dimensions(row) {
     if (Number.isFinite(edit.height)) row.height = edit.height;
     if (Number.isFinite(edit.weight)) row.weight = edit.weight;
@@ -16451,7 +16462,7 @@ function MeasurementEdit(payload, group, edit, copy) {
     if (age != null) vr(user, age);
     if (day) user.measuredAtISO = day;
     else if (clearDay) delete user.measuredAtISO;
-    if (MeasurementMode() === 'pro') user.measurementUid = uid || 'm-' + ne();
+    if (MeasurementMode() === 'pro') user.measurementUid = uid || MeasurementEarlierUid + ne();
     Pr(payload);
   }
   follow(bone);

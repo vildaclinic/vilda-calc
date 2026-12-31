@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 
 // P-ODZYSKIWANIE-Z-OCZEKIWANIEM. The outermost public vault layer, applied after the growth recovery layer: signing in with
 // the written V4 code understands the server's waiting time and case number. Reviewed in the readable fragment.
-const base = '7f6819623b69b07c019ae551f122fccefbbdbe155143bfd4d71e00985aa4563e';
-const integrated = '0286308d563b68d05324c622b30fd7905506df6d5f9dc30d67e63fba77c77a76';
+const base = '5146ed2d70acf1795e18077ff2fb1107b1650a74a802bdcc5c3116387017677a';
+const integrated = '5da7974f0e64d85782f3b5208b7eadba22f508e4139041676a7c07d5ace2790c';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./recovery-wait-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'function SyncEpochCase(';

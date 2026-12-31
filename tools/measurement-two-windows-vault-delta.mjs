@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 // elsewhere. Accepting takes from the record only the values changed there. Only in PRO:
 // Bb6 computes `pro` once and uses it in three places. Free runs the earlier code, unchanged.
 const base = '6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8';
-const integrated = '0e6d543c4cb173d3f4f26c74eaf91aa751839da3f6cdc3372656ffcea54e14b9';
+const integrated = '9837a38493b0eef4b543fd29b541a3a9f9966e37cd0d9c42e3107c15bcb66aa2';
 const marker = 'P-BRAMA-DWA-OKNA';
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const fragment = read('./measurement-two-windows-vault.fragment.txt');
@@ -30,6 +30,13 @@ const edits = [
   ['      qe(payload.advanced).find(old => old && old.ghSync !== true && Bb7(old) === Bb7(wZapisie)); // the row replaced below\n',
     '      qe(payload.advanced).filter(old => old && old.ghSync !== true && Bb7(old) === Bb7(wZapisie))\n' +
     '        .sort((a, b) => (b === wZapisie) - (a === wZapisie))[0]; // the row replaced below\n'],
+  // P-POMIAR-NOWY-W-MIESIACU: the chart marks the identifier it gives to an older measurement.
+  ["const uid = group.uid || (group.copies.length ? 'm-' + ne() : null);",
+    "const uid = group.uid || (group.copies.length ? (MeasurementMode() === 'pro' ? MeasurementEarlierUid : 'm-') + ne() : null);"],
+  ["user.measurementUid = uid || 'm-' + ne();",
+    "user.measurementUid = uid || MeasurementEarlierUid + ne();"],
+  ["if (!latest.uid) latest.uid = 'm-' + ne();",
+    "if (!latest.uid) latest.uid = MeasurementEarlierUid + ne();"],
 ];
 
 function transform(source, reverse) {
