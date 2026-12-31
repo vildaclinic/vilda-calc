@@ -54076,7 +54076,7 @@ BMI na kafelku takiej wizyty już dotąd liczyło się na OLAF. Zapis się nie z
 
 **Wpływ kliniczny.** Ten sam pacjent ma ten sam centyl niezależnie od tego, kto jest wczytany na stronie. Przy wizycie na OLAF i stronie na WHO niski wzrost wyglądał łagodniej (KZ4: 15. zamiast 7. centyla). Zapisane dane się nie zmieniają.
 
-**Ograniczenia.** Centyl NHBPEP w skopiowanym podsumowaniu nadal bierze SDS wzrostu z siatki strony; zastąpi go CDC 2000 (P-RR-CDC). Lista pacjentów dla rekordu bez zapisanej siatki używa siatki strony. Wpis nie stanowi walidacji norm.
+**Ograniczenia.** Centyl NHBPEP w skopiowanym podsumowaniu bierze SDS wzrostu z CDC 2000 (P-RR-CDC). Lista pacjentów dla rekordu bez zapisanej siatki używa siatki strony. Wpis nie stanowi walidacji norm.
 
 *Testy:* `tests/unit/karta-zrodlo-siatki.test.mjs` (każdy przypadek przy trzech siatkach strony), `tests/e2e/karta-zrodlo-siatki.spec.mjs` (DocPro, Klirens).
 
