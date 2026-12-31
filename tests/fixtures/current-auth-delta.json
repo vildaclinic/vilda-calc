@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "a7591504394563a05dd9749392005dfefde2fe884f7ac141f10cb5b1db59a2f4",
+  "integratedSHA256": "70a3d6d3ac22f586a21131e63bf1e53c56350b61d523dd7138a8ff924317e2ae",
   "changes": [
     {
       "offset": 2607,
@@ -520,7 +520,7 @@
     {
       "offset": 499450,
       "before": "return box.firstChild ? box : null;\n}",
-      "after": "if (!box.firstChild) return null;\n  box.vildaOtylosc = { // dla VildaKartaOtylosci\n    przerysuj: function (wRysunku) {\n      if (zolta) zolta.pokaz();\n      if (!sekcja || !Ui || typeof Ui.poZmianieWizyty != \"function\" || !Ui.poZmianieWizyty(sekcja)) return;\n      wymuszony = true; // odłożony rysunek zrobi najbliższe odswiez()\n      var rysunek = function () { wymuszony = false; rysuj(biezacy); };\n      if (typeof wRysunku != \"function\") rysunek(); else wRysunku(rysunek);\n    },\n    odswiez: function (wRysunku) { return odswiez(false, wRysunku); }\n  };\n  if (zolta) zolta.odczytaj();\n  return box;\n}\n/** Dla sekcji leczenia Karty (vilda_patient_treatment_ui.js); box — element .vilda-ob-dz. przerysuj — zmienił się tylko stan\n    wizyty (bez czytania sejfu); odswiez — mogły się zmienić wpisy albo zapis wizyty: bez zmiany danych nic nie rysuje. */\ni.VildaKartaOtylosci = Object.freeze({\n  wersja: 1,\n  przerysuj: function (box, wRysunku) { var k = box && box.vildaOtylosc; if (k) k.przerysuj(wRysunku); return !!k; },\n  odswiez: function (box, wRysunku) { var k = box && box.vildaOtylosc; return k ? k.odswiez(wRysunku) : Promise.resolve(false); }\n});"
+      "after": "if (!box.firstChild) return null;\n  box.vildaOtylosc = { // dla VildaKartaOtylosci\n    przerysuj: function (wRysunku) {\n      if (zolta) zolta.pokaz();\n      if (!sekcja || !Ui || typeof Ui.poZmianieWizyty != \"function\" || !Ui.poZmianieWizyty(sekcja)) return;\n      wymuszony = true; // odłożony rysunek zrobi najbliższe odswiez()\n      var rysunek = function () { wymuszony = false; rysuj(biezacy); };\n      if (typeof wRysunku != \"function\") rysunek(); else wRysunku(rysunek);\n    },\n    odswiez: function (wRysunku) { return odswiez(false, wRysunku); }\n  };\n  if (zolta) zolta.odczytaj();\n  return box;\n}\n/** Dla sekcji leczenia Karty (vilda_patient_treatment_ui.js); box — element .vilda-ob-dz. przerysuj — zmienił się tylko stan\n    wizyty (bez czytania sejfu); odswiez — mogły się zmienić wpisy albo zapis wizyty: bez zmiany danych nic nie rysuje. */\ni.VildaKartaOtylosci = Object.freeze({\n  wersja: 1,\n  przerysuj: function (box, wRysunku) { var k = box && box.vildaOtylosc; if (k) k.przerysuj(wRysunku); return !!k; },\n  odswiez: function (box, wRysunku) { var k = box && box.vildaOtylosc; return k ? k.odswiez(wRysunku) : Promise.resolve(false); },\n  // Pierwszy wpis z pustej sekcji: karta, która dopiero powstanie, otworzy się na „Wpisach”, jak po każdym nowym wpisie.\n  pokazWpisy: function (patientId, gabinet) { (gabinet ? Ko_widokiGabinetu : Ko_widoki)[patientId] = \"wpisy\"; }\n});"
     },
     {
       "offset": 503464,
@@ -936,6 +936,11 @@
       "offset": 614260,
       "before": "",
       "after": "Ob_zeroMg({ dose: dawka }) ? \"\" : "
+    },
+    {
+      "offset": 615717,
+      "before": "",
+      "after": "pods.zakonczone && i.VildaDziennikOtylosci && i.VildaDziennikOtylosci.ZDARZENIA_W_KARCIE === true ? \"Ostatnia dawka\" : "
     },
     {
       "offset": 616495,

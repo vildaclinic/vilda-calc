@@ -16,16 +16,16 @@
   "sha256": "21efceee42b01b4a4975c804a3a34a158821289cc4890d41a76394b4f12feea6"
  },
  "bisphos_therapy.js": {
-  "v": 8,
-  "sha256": "fe698c438442590b665fcace52f750ee99588a2d002641cc86f3439115a3beb6"
+  "v": 9,
+  "sha256": "19315c27be3a70ef3934abb27ee313a52a92c1894d0ecce4fe8be10fcd5fe828"
  },
  "bisphos_therapy_monitor.js": {
-  "v": 9,
-  "sha256": "2c55a1c0416db21c442a07864956f323869ac71af1ec8724a5f10094b69c593f"
+  "v": 10,
+  "sha256": "72d3c7b23658e2a2572e9f299bdece452fe8b9e50e329c03bff1285f7c0fce63"
  },
  "bp_module.js": {
-  "v": 13,
-  "sha256": "aaa916e4797f7622aa146e46deb88ddf69b8293b3672fd52e53b0968f7ab7877"
+  "v": 14,
+  "sha256": "1d14deda46b923caf74ee802d1fe4e4d94d11da51fd891c900af2514c7de104f"
  },
  "circumference_module.js": {
   "v": 17,
@@ -780,8 +780,8 @@
   "sha256": "a5ba70683f7bba5590a7d399b108f04548146b84729932fe96c496ca5a8e0279"
  },
  "hypertension_therapy.js": {
-  "v": 11,
-  "sha256": "db8af221d017aba73b2f56c2fdeb59097c5084a8deb307a8aebd6268c3895060"
+  "v": 12,
+  "sha256": "45d7aadd6a89d4bfeef2355d7868b650b101d609cbe95d100c962338d9a42798"
  },
  "inline_cukrzyca_00.css": {
   "v": 1,
@@ -796,8 +796,8 @@
   "sha256": "ad284b7291f9dbc0462009850e5b8ca8b7130ef9bfe0f715fd2e7c590143f690"
  },
  "inline_docpro_01.css": {
-  "v": 8,
-  "sha256": "d3e29d2836e6fe7e285ba4a30df31767996bbfebffd35febd507dcbd6de4bfb2"
+  "v": 9,
+  "sha256": "679dfcb8cedbc443925c368cc9427b6e59b67db44e010eef18dcec484b55290b"
  },
  "inline_docpro_03.js": {
   "v": 5,
@@ -1176,12 +1176,12 @@
   "sha256": "e3951f82e5a9948064e47ca332bae00c33da67699cebf302ade8afe9cc549b31"
  },
  "vilda_auth_ui.css": {
-  "v": 120,
-  "sha256": "f6866549c6252dd9b83fe2c8e7831c22832218a24dbb90d9a741784b5bb66208"
+  "v": 121,
+  "sha256": "d82e155fe32722b07a5f577f7287ef4ae5c02be73580496b5ffd189af9d23c07"
  },
  "vilda_auth_ui.js": {
-  "v": 670,
-  "sha256": "a7591504394563a05dd9749392005dfefde2fe884f7ac141f10cb5b1db59a2f4"
+  "v": 671,
+  "sha256": "70a3d6d3ac22f586a21131e63bf1e53c56350b61d523dd7138a8ff924317e2ae"
  },
  "vilda_b64_checklist.js": {
   "v": 4,
@@ -1304,8 +1304,8 @@
   "sha256": "58e215b9e686db4e5df684e1ad73b5a85c9be1d0900dafce6cc54fa41a11b0e3"
  },
  "vilda_chrome.js": {
-  "v": 513,
-  "sha256": "e0aadc3f58a18fb438c9d65eaf00e06462623c03f97579a14e65f445ceb65485"
+  "v": 514,
+  "sha256": "087d35ddf29b2c1c3d8726a419536a875294ae2cd4c55d7aafd427374470c712"
  },
  "vilda_clear_recovery.js": {
   "v": 2,
@@ -1328,8 +1328,8 @@
   "sha256": "326ea4b7ce7710cc24181edcdff104a4d67d83ae56878a552448c30dff0b7e2b"
  },
  "vilda_cykle_leczenia.js": {
-  "v": 31,
-  "sha256": "037abc130428969da1c009709f9aeda29c1c479cd9c0a931e2af746d58b1de25"
+  "v": 32,
+  "sha256": "f6b16e1a2f6e3b7392e2504629e4ba6b3d056fe7f7cb1567008db2175cbfb890"
  },
  "vilda_data_import_export.js": {
   "v": 202,
@@ -1600,8 +1600,8 @@
   "sha256": "1674dcd66a715676ee61ecc1b99e122320649fef87dfacc950f099ff270d6822"
  },
  "vilda_growth_reference_data.js": {
-  "v": 1,
-  "sha256": "4ea4fcaef2dc4bf5bf7d934f8d65edad94ee8cf0b56125df500afe41d3a200ed"
+  "v": 2,
+  "sha256": "c9b7a76b04535ec793dab6733786d828d52a3936800127a13be0c3c1819eaea8"
  },
  "vilda_height_velocity.js": {
   "v": 4,
@@ -1684,8 +1684,8 @@
   "sha256": "297494d0e6e61ecde548a36cf8d1d449ca28089432147f40c2bb8989d7151a16"
  },
  "vilda_home_patient_native.js": {
-  "v": 38,
-  "sha256": "132e9a95f4572d6a4a7aa0a62f7e32b7ae409c520a4899b72cb85fbbeda992e6"
+  "v": 39,
+  "sha256": "f6e057328300a126a05bfb7bcb934a226c006def78a0f97b25ba2af968794686"
  },
  "vilda_home_patient_native_note.js": {
   "v": 4,
@@ -1996,12 +1996,12 @@
   "sha256": "70e9784e63bd9c4ec6c83f3fcd8497b3fc927919981ed47d435d1570403705e6"
  },
  "vilda_otylosc_karta_ui.js": {
-  "v": 5,
-  "sha256": "cd5206843639dc3683251762e0b2caca0cc8ef0f6c466a5aba992c899bd3b762"
+  "v": 6,
+  "sha256": "f310038f25d6e13778a443fe6d3d72c8d873cf7c40b082cd8a77d28fcdfaa409"
  },
  "vilda_otylosc_leki_dane.js": {
-  "v": 1,
-  "sha256": "6086e45a97de141b880ec818176f45fdfaea188a41e76576dcebaf71d5806a18"
+  "v": 2,
+  "sha256": "1ac8212724ea30b03679063c6c24c9d2c393e8bc0ca53781e25f5bdbb4313ea8"
  },
  "vilda_otylosc_wpisy.js": {
   "v": 1,
@@ -2068,16 +2068,16 @@
   "sha256": "fbf3f978be0f4d786b124e16564d28c9151a008460b97946bcb1ae5798ad87dd"
  },
  "vilda_patient_summary_copy.js": {
-  "v": 20,
-  "sha256": "67cb2b6eff7133f089d5b58ba3602edcaadc523dd740bbd6285607c783c74e38"
+  "v": 21,
+  "sha256": "b38ccb3649b355762d99def434c826060f45dcc6874656dcbcd0c0c4d385bef4"
  },
  "vilda_patient_treatment_ui.css": {
   "v": 28,
   "sha256": "5fc0be67e8e81c136bf217c4877515f5a4f5e3cf0d3911b61dac7f8066a83e0f"
  },
  "vilda_patient_treatment_ui.js": {
-  "v": 50,
-  "sha256": "0a0437c8a784c8fe8933b5cf50a75f849977222e5d2dff2d7914af956fc5946b"
+  "v": 51,
+  "sha256": "2800256d1563011cf349bde70a7d5bf60bfa3fd24cf8b289b827596f713c2723"
  },
  "vilda_patients_list.css": {
   "v": 17,
@@ -2260,8 +2260,8 @@
   "sha256": "61fecedd9b2f6ac3d4ee277679b1e6b15e17abf545196657c628d031253d7431"
  },
  "vilda_session_bridge.js": {
-  "v": 419,
-  "sha256": "4c206320ef66d0d9a8c9cf119b6729432101723c027fb4ad1be9717353cb11dd"
+  "v": 420,
+  "sha256": "6af52f9d71b6544b9c53cd75e4189fb65cb075f41324679a64cf544ff90a04fd"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
