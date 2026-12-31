@@ -1683,10 +1683,17 @@
    * Dwa widoczne wpisy, które mogą być tym samym pomiarem: wspólne pochodzenie, ale inny dzień albo rodzaj (dolaczPowtorke),
    * albo różne pochodzenie i te same liczby jednego dnia (punkt dodany w DocPro w dawnej wersji aplikacji). Aplikacja ich nie
    * łączy, bo nie ma pewności. `powtarza` — punkt pierwszego z nich — służy tylko dopiskowi w Karcie; lista i ocena bez zmian.
+   * Wpisy o różnych lekach nie są powtórką (decyzja właściciela 2026-12-31).
    */
   function mozliwaPowtorka(wpis, wczesniejsze) {
-    var pierwszy = wpis.punkt && wczesniejsze.filter(function (y) { return y.punkt; })[0];
+    var pierwszy = wpis.punkt && wczesniejsze.filter(function (y) { return y.punkt && !innyLek(wpis.punkt, y.punkt); })[0];
     if (pierwszy) wpis.powtarza = pierwszy.punkt;
+  }
+
+  /** Dwie różne substancje. Bez leku w którymś wpisie nie wiadomo, a preparaty tej samej substancji to nie inny lek. */
+  function innyLek(a, b) {
+    var x = w.VildaCykleLeczenia.substancja(a), y = w.VildaCykleLeczenia.substancja(b);
+    return !!x && !!y && x !== y;
   }
 
   function toSamoCo(a, b) {
@@ -1696,9 +1703,7 @@
   // Dwa Włączenia albo dwa Zakończenia tego samego leczenia z jedną datą — zwykle to samo zdarzenie wpisane na dwóch
   // urządzeniach, każde z własną masą. Reguła kolejności ich nie odróżni od dwóch cykli z jednego dnia.
   function toSamoZdarzenie(a, b) {
-    if (a.type !== b.type || a.type === 'continue' || !a.dateISO || a.dateISO !== b.dateISO) return false;
-    var sub = w.VildaCykleLeczenia.substancja, x = sub(a), y = sub(b);
-    return !x || !y || x === y;
+    return a.type === b.type && a.type !== 'continue' && !!a.dateISO && a.dateISO === b.dateISO && !innyLek(a, b);
   }
 
   // Zakończenie z dnia Włączenia, którego powtórki aplikacja już połączyła: dopisane, żeby rozdzielić powtórzone Włączenie
@@ -5142,6 +5147,8 @@
       nieznanaInfo.textContent = nieznana.checked ? 'Zapisze się Kontynuacja. Ocena leczenia ruszy, gdy dopiszesz Włączenie.' : '';
       nieznanaInfo.hidden = !nieznana.checked;
       przeczytaj();
+      // Zapisanego Zakończenia zamknięcie okna nie cofa, więc „Anuluj” by myliło (decyzja właściciela 2026-12-31).
+      anuluj.textContent = polowa ? 'Zamknij' : 'Anuluj';
       if (!zapisywanie) zapisz.textContent = polowa ? 'Zapisz ' + nazwaLeku(zapisywanyLek()) : nieznana.checked ? 'Zapisz Kontynuację' : Z.zapisz;
       zdanie.hidden = wizytaZapisana || !(otwarta.nowa || niezapisaneZmiany());
       ustawWiekLeku();

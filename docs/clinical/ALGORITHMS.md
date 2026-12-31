@@ -51323,6 +51323,8 @@ PO-8), a wpis usunięty na obu urządzeniach zniknie z leczenia i z oceny (PO-7)
 - *Możliwa powtórka (K3).* Dopisek „Możliwa powtórka wpisu z …. Jeżeli to ten sam pomiar, usuń jeden z nich.” Są dwa takie układy
   (pole `powtarza`): wspólne pochodzenie, ale inny dzień albo rodzaj (reguła 2), oraz różne pochodzenie, a ten sam rodzaj, dzień,
   masa i wzrost (np. punkt dodany kiedyś w DocPro). Aplikacja takich wpisów nie łączy, a oceny to nie wstrzymuje.
+  *Od 2026-12-31 (etap 5 leczenia otyłości, PR 5d, decyzja właściciela):* dopisku nie ma, gdy oba wpisy mają zapisane leki o różnych
+  substancjach. Bez leku w którymś wpisie i przy preparatach tej samej substancji (Ozempic i Wegovy) zostaje. Lista i ocena bez zmian.
 
 **Przypadki „przed → po”** (dane fikcyjne; dziewczynka 13 l., Wegovy; Włączenie 06.04.2026 80 kg 160 cm, Kontynuacje
 10.08.2026 77 kg, 26.10.2026 75 kg i 09.11.2026 74 kg, wzrost 161 cm; ocena w 31. tygodniu, próg BMI −5%):

@@ -159,6 +159,7 @@ describe('gdy coś się nie uda', () => {
   it('połowa: okno zostaje z zablokowanymi polami, „Zapisz Mounjaro” kończy ten sam plan', async () => {
     const X = await zmien(), napraw = await polowa(X);
     expect([X.wOknie('Zapisz Mounjaro').disabled, X.pole('vdoLek').disabled, X.wOknie('Inna data lub pomiar').disabled, X.okno().vildaUnsaved()]).toEqual([false, true, true, true]);
+    expect([X.wOknie('Zamknij').disabled, X.wOknie('Anuluj')], 'Zakończenia zamknięcie okna nie cofa').toEqual([false, undefined]);
     expect((await nowe(X)).map((v) => v.dane.type)).toEqual(['end']);
     X.zapisz(); // sejf nadal odmawia
     await X.koniec();
@@ -171,7 +172,7 @@ describe('gdy coś się nie uda', () => {
 
   it('zamknięcie po połowie: wizyta się zapisuje, listy znają zakończenie, nowy lek dodaje „+ Włączenie”', async () => {
     const X = await zmien(), napraw = await polowa(X);
-    X.wOknie('Anuluj').click();
+    X.wOknie('Zamknij').click();
     expect(X.Wi.trwaZdarzenie(X.pid)).toBe(true);
     await X.koniec();
     expect([X.okno(), X.komunikat(), await X.lista(), await X.leczony(), X.przyciski(), X.wyjscia.size]).toEqual([null, BEZ_NOWEGO, PO_POLOWIE, false, ['+ Włączenie'], 0]);
@@ -187,7 +188,7 @@ describe('gdy coś się nie uda', () => {
     const X = await zmien();
     await polowa(X);
     X.S.bladZapisu = true;
-    X.wOknie('Anuluj').click();
+    X.wOknie('Zamknij').click();
     await X.koniec();
     expect([X.komunikat(), X.karta.sekcja.querySelector('.vdo-msg-warn').hasAttribute('data-zamiast-linii')]).toEqual([BEZ_NOWEGO, false]);
   });
@@ -254,7 +255,7 @@ describe('gdy coś się nie uda', () => {
     X.zapisz();
     await vi.waitFor(() => expect(X.bledy()).toBe('Nie wiadomo, czy wpis się zapisał. Spróbuj ponownie.'));
     Object.keys(X.awaria).forEach((k) => delete X.awaria[k]);
-    X.wOknie('Anuluj').click();
+    X.wOknie('Zamknij').click();
     await X.koniec();
     expect([X.komunikat(), await X.lista()]).toEqual(['Zmieniono lek: Wegovy → Mounjaro.', PO_ZMIANIE]);
   });

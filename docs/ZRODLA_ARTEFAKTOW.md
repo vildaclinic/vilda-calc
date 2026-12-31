@@ -7750,7 +7750,8 @@ Każda zmiana widoku jest za przełącznikiem `ZDARZENIA_W_KARCIE`. Nie ma noweg
 
 ### PR 5d: okno „Zmień lek” i włączenie przełącznika (2026-12-31)
 
-`ZDARZENIA_W_KARCIE` jest `true`. Wycofanie to powrót tej jednej linii do `false`; teksty zmienione w `vilda_auth_ui.js` trzeba wtedy cofnąć osobno.
+`ZDARZENIA_W_KARCIE` jest `true`. Wycofanie to powrót tej jednej linii do `false`; teksty zmienione w `vilda_auth_ui.js` trzeba wtedy cofnąć osobno. Niezależnie od przełącznika
+`mozliwaPowtorka` w `vilda_cykle_leczenia.js` pomija od tego PR wpisy o różnych lekach (`innyLek`).
 Okno „Zmień lek” jest w całości w `vilda_cykle_leczenia.js`. `oknoZdarzenia` ma czwartą czynność `zmien`; zapis idzie planem z PR 5a:
 
 - `wpisy()` daje Zakończenie (lek i ostatnia dawka cyklu, bez komentarza) i Włączenie (nowy lek, komentarz), z tą samą datą, wiekiem i pomiarem. Lista

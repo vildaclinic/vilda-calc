@@ -1051,15 +1051,17 @@ Dopóki `ZDARZENIA_W_KARCIE` jest `false`, lekarz widzi to samo co po PR 5b (tes
 2. leczenie znane tylko z notatek o lekach ma „+ Włączenie” pod kartą „wg notatek”, gdy sprawdzono już, że Karta nie ukrywa wpisów;
 3. podpowiedź „0 mg” albo „odstawiono” zostaje tylko w „+ Kontynuacja” i „Popraw”: Włączenie i Zakończenie nie są przerwą.
 
-**Stan PR 5d (2026-12-31): kod i testy gotowe, przełącznik `ZDARZENIA_W_KARCIE` włączony. Akceptacja tekstów przez właściciela: czeka.** Doszło okno
+**Stan PR 5d (2026-12-31): kod i testy gotowe, przełącznik `ZDARZENIA_W_KARCIE` włączony. Przyjęte przez właściciela 2026-12-31 („Przyjmuję całość 5d”).** Doszło okno
 „Zmień lek” (Zakończenie dotychczasowego i Włączenie nowego leku z tego samego dnia). Teksty o dodawaniu Włączenia, Zakończenia i zmianie leku
 prowadzą teraz do Karty. Poprawianie istniejących Włączeń i Zakończeń, uzupełnianie ich danych i porządkowanie wpisów zostają w DocPro do etapu 6. Zakończonego
-leczenia bez Włączenia nie da się uzupełnić w Karcie, więc tam rada też prowadzi do DocPro. Do decyzji właściciela:
+leczenia bez Włączenia nie da się uzupełnić w Karcie, więc tam rada też prowadzi do DocPro. Przyjęte ustalenia:
 
 - odesłanie brzmi „w otwartej wizycie: „Więcej” › „Dopisz Włączenie””. Dopisek „w otwartej wizycie” nie jest w ustaleniach: bez niego tekst w Karcie
   otwartej z listy albo tylko do odczytu obiecywałby przycisk, którego tam nie ma;
 - lista „Nowy lek” pomija leki z tą samą substancją. Zamiana dawnego Ozempicu na Wegovy to „Zakończ leczenie” i „+ Włączenie”;
-- po zapisaniu samego Zakończenia przycisk zamknięcia okna nadal nazywa się „Anuluj”, jak w makiecie, choć Zakończenia nie cofa;
+- po zapisaniu samego Zakończenia przycisk zamknięcia okna nazywa się „Zamknij”, bo Zakończenia nie cofa (makieta miała „Anuluj”);
+- „+ Kontynuacja” wymaga wieku, gdy aplikacja go nie zna;
+- dopisku „możliwa powtórka” nie ma, gdy wpisy mają różne leki;
 - „+ Kontynuacja” od pacjenta z datą sprzed pierwszego wpisu, bez Włączenia, zaczynałaby leczenie, więc Karta jej odmawia. W otwartej wizycie zdanie
   brzmi: „Ten wpis zaczyna leczenie albo zmienia lek. Użyj „Więcej” albo „+ Włączenie”.”
 
