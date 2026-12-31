@@ -69,8 +69,14 @@
   function load(payload) {
     checkOwner(); previousVisitId = null; current = normalize(payload && payload.visit); currentOwner = owner(); return copy(current);
   }
-  function profileDraft(payload, data) {
-    const user = {...payload.user};
+  // P-WIEK-PO-ZMIANIE-DATY: which ages a draft got from the chart's date of birth.
+  const recalculations = new WeakMap();
+  function withChartAges(payload, dobISO) {
+    return root.VildaDobAge?.recalculateRecord?.(payload, dobISO) || {payload, summary: null};
+  }
+  function ageRecalculation(draft) { return recalculations.get(draft) || null; }
+  function profileDraft(source, data) {
+    const {payload, summary} = withChartAges(source, data.user.dobISO), user = {...payload.user};
     for (const key of ['firstName', 'lastName', 'dobISO', 'sex']) {
       if (Object.hasOwn(data.user, key)) user[key] = data.user[key];
       else delete user[key];
@@ -82,8 +88,8 @@
       if (Object.hasOwn(data.advanced || {}, key)) advanced[key] = data.advanced[key];
       else delete advanced[key];
     }
-    // The native New action still archives the previous measurement at its
-    // originally recorded age. Only the new draft uses the chart's identity.
+    // The saved visit stays as recorded. The draft uses the chart's identity,
+    // and its dated measurements the age on their day (P-WIEK-PO-ZMIANIE-DATY).
     const clinical = root.VildaGrowthHistory?.project(payload) ?? Object.fromEntries(
       Object.keys(payload).filter(key => !/^(?:growthBasic|basicGrowth)/.test(key)).map(key => [key, payload[key]]));
     const next = {...clinical, name, user, advanced,
@@ -102,6 +108,7 @@
         delete next.perinatal[key];
       }
     }
+    if (summary) recalculations.set(next, summary);
     return next;
   }
   function forImportedFile(payload, patientId) {
@@ -194,5 +201,5 @@
     }
     return null; // The vault supplies legacy inference; never invent a visit while editing.
   }
-  root.VildaVisitContext = Object.freeze({ create, beginNew, continuesVisit, load, profileDraft, forImportedFile, capture, homeEncounterState, commit, currentFor, clear, forMeasurement });
+  root.VildaVisitContext = Object.freeze({ create, beginNew, continuesVisit, load, profileDraft, withChartAges, ageRecalculation, forImportedFile, capture, homeEncounterState, commit, currentFor, clear, forMeasurement });
 })(typeof window !== "undefined" ? window : globalThis);

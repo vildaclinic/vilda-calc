@@ -4,7 +4,7 @@ import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
 import { createFictionalAccount, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { signIn } from '../support/bezczynnosc-karta.mjs';
 import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
-import { SAVED, addPatient, clickSignOut, expectEditorQuestion, expectSignedOut, openSavedVisit, signOutQuestion, unlocked } from '../support/wylogowanie.mjs';
+import { SAVED, addPatient, clickSignOut, expectEditorQuestion, expectSignedOut, openSavedVisit, signOutDiscarding, signOutQuestion, unlocked } from '../support/wylogowanie.mjs';
 
 // P-WYLOGUJ-PYTANIE (decyzja właściciela 2026-12-23): „Wyloguj się” pyta o niezapisane zmiany,
 // a automatyczna blokada po bezczynności nie pyta. Wyłącznie fikcyjne konto i fikcyjna pacjentka.
@@ -122,6 +122,21 @@ test('Wpis i natychmiastowe odświeżenie: „Wyloguj się” przed powrotem for
   await question.getByRole('button', { name: SAVE }).click();
   await expectSignedOut(page);
   expect(await savedWeights(page)).toEqual([31.5]);
+});
+
+for (const [name, edited, first] of [['Wpis, natychmiastowe odświeżenie i od razu Terminarz: „Wyloguj się” pyta', true, false],
+  ['Wpis, od razu Terminarz i natychmiastowe odświeżenie: „Wyloguj się” pyta', true, true],
+  ['Bez zmian, natychmiastowe odświeżenie i od razu Terminarz: „Wyloguj się” nie pyta', false, false]]) test(name, async ({ page }) => {
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  const { frame } = await openVisit(page);
+  if (edited) { await frame.locator('#weight').click({ clickCount: 3 }); await page.keyboard.type(TYPED); }
+  if (first) await page.evaluate(() => { window.VildaShell.navigate('terminarz'); });
+  await page.reload({ waitUntil: 'load' });
+  await page.evaluate(() => window.VildaShell.navigate('terminarz'));
+  const calendar = await shellFrame(page, 'Terminarz');
+  await calendar.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  if (edited) await signOutDiscarding(page); else await clickSignOut(page);
+  await expectSignedOut(page);
 });
 
 test('Odświeżenie bez zmian: „Wróć” działa, a gdy formularz wraca bez zmian, okno znika i wylogowuje samo', async ({ page }) => {

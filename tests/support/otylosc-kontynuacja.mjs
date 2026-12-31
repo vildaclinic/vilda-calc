@@ -1,4 +1,4 @@
-// P-OTYLOSC-DO-KARTY, etap 4, PR C: wspólne kroki testów „+ Kontynuacja” z pomiarem wizyty (otylosc-kontynuacja-wizyta*.spec.mjs).
+// P-OTYLOSC-DO-KARTY, etap 4, PR C: wspólne kroki testów „+ Kontynuacja” z pomiarem wizyty (otylosc-kontynuacja-wizyta.spec.mjs).
 // Sejf efemeryczny, osoby i wpisy WYŁĄCZNIE fikcyjne.
 import { expect } from '@playwright/test';
 import { runCardAction } from './gabinet-visit-navigation.mjs';
@@ -9,10 +9,6 @@ import { fillMeasurement } from './visit-identity-fixture.mjs';
 export const okno = (frame) => frame.locator('.vdo-dialog');
 export const sekcja = (frame) => frame.locator(SEKCJA);
 export const wiersz = (frame, data) => frame.locator(`${SEKCJA} .vdo-list:not(.vdo-list-deleted) > .vdo-item[data-date="${data}"]`);
-/** Komunikat i ostrzeżenie nad listą wpisów (widok „Wpisy”). */
-export const komunikaty = (frame) => frame.locator(`${SEKCJA} .vdo-karta > .vdo-msg:visible`);
-export const niezapisane = (frame) => okno(frame).evaluate((el) => el.vildaUnsaved());
-export const numerRewizji = (frame, id) => frame.evaluate(async (i) => (await window.VildaVault.getNewestSnapshot(i)).rev || 0, id);
 
 /** Stan otwartej wizyty: mode zostaje 'new' także po jej pierwszym zapisie; zapisaną poznaje się po numerze zapisu. */
 export const zapisana = (frame, id) => expect.poll(() => frame.evaluate((i) => { const s = window.VildaHomeEncounter.state(i); return !s.busy && !!s.snapshotId; }, id), { timeout: 30_000 }).toBe(true);
@@ -43,13 +39,6 @@ export async function nowaWizyta(frame, id, masa, wzrost) {
 export async function dodaj(frame) {
   await sekcja(frame).getByRole('button', { name: /Kontynuacja/ }).first().click();
   await expect(okno(frame)).toBeVisible();
-}
-/** Komunikat okna z tym tekstem widać w całości: jest nad paskiem przycisków i nic go nie zasłania. */
-export async function komunikatNaWierzchu(frame, tekst) {
-  const msg = okno(frame).locator('form .vdo-msg');
-  await expect(msg).toContainText(tekst, { timeout: 30_000 });
-  expect(await msg.evaluate((el) => { const r = el.getBoundingClientRect(), x = (r.left + r.right) / 2;
-    return [r.top + 3, (r.top + r.bottom) / 2, r.bottom - 3].map((y) => { const p = document.elementFromPoint(x, y); return !!p && el.contains(p); }); })).toEqual([true, true, true]);
 }
 export async function zapiszOkno(frame, napis = 'Zapisz wpis') {
   await okno(frame).getByRole('button', { name: napis, exact: true }).click();

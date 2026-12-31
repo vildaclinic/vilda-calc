@@ -712,7 +712,7 @@ async function otworzFormularz(page, p) {
     for (const [id, v] of Object.entries(glowny || {})) {
       const e = document.getElementById(id); e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true }));
     }
-    // Karta „Leczenie otyłości” (przycisk modułu) na zakładce monitora — jak tests/e2e/otylosc-cykle-rata-4.spec.mjs.
+    // Karta „Leczenie otyłości” (przycisk modułu) na zakładce monitora.
     if (karta) {
       const k = document.getElementById('obesityCard');
       if (!k || k.style.display === 'none' || !k.style.display) document.getElementById('toggleObesityTherapy').click();
@@ -727,7 +727,7 @@ async function otworzFormularz(page, p) {
   await cisza(page);
 }
 
-// Droga z tests/e2e/otylosc-dziennik-monitor.spec.mjs: fikcyjne konto sejfu (tylko w tej przeglądarce testowej),
+// Fikcyjne konto sejfu (tylko w tej przeglądarce testowej),
 // zgoda na regulamin, zapisany fikcyjny PWZ, moduł profesjonalny z dostępem PRO; okno „Moduł profesjonalny” i baner
 // analityki zamykane jak przez użytkownika.
 async function wejdzZPro(page) {

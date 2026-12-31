@@ -50,7 +50,7 @@ a Free idzie dawnym, niezmienionym kodem pod nim. Osobnego kodu dla Free nie ma.
 Czytelnym źródłem jest `tools/measurement-two-windows-vault.fragment.txt`: `MeasurementVersions`
 wskazuje trzy wersje pomiaru (rekord, wczytana, formularz), a `MeasurementCertain` mówi, czy to na
 pewno jeden pomiar. `MeasurementUnanswered` pilnuje wartości lekarza, gdy okno nie dało odpowiedzi: bez wspólnego
-identyfikatora zostawia oba pomiary.
+identyfikatora zostawia oba pomiary. `MeasurementStudyBoth` rozpoznaje wiek kostny poprawiony inaczej w obu oknach (30.12.2026).
 Fragment używa funkcji warstwy P-BRAMA-WIEK-DZIEN i żadnej nie zmienia. Podstawienia w `Bb6`
 i `MeasurementStudyAccept` (badanie idzie za wierszem, który okno nazwało) są zapisane wprost
 w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same
@@ -2611,7 +2611,7 @@ Opis działania i przypadki: `docs/clinical/ALGORITHMS.md`, „Leczenie otyłoś
 
 ## Łatka P-PWZ-ODTWORZENIE — odtworzony pacjent nie chowa modułów profesjonalnych (`vilda_professional_module.js` 13 → 14, 2026-11-19)
 
-**Błąd (był już na `audyt` 04fbc4fc).** „Odtwórz zapis” w DocPro (`restoreLoadedStateImmediately`, `vilda_data_import_export.js`) wpisuje do pola PWZ wartość z zapisu (`doctor.pwzNumber`, zwykle `null` — PWZ lekarza leży w `localStorage`, a pole jest puste po jego przyjęciu) i wysyła na nim `input`. Obsługa pola (`Ke`) traktowała puste pole jak niepoprawny PWZ i chowała moduły profesjonalne, w tym pasek `#abxButtonWrapper`. Sekundowe sprawdzenie w `obesity_therapy.js` (`ne`; podobne w `hypertension_therapy.js`) zamykało wtedy otwartą kartę „Leczenie otyłości” — po wczytaniu pacjenta karta zamykała się sama w ciągu sekundy od otwarcia. Wykrył to test DZM-0 (`tests/e2e/otylosc-dziennik-monitor.spec.mjs`); te same kroki na `audyt` bez zmian: karta widoczna zaraz po kliknięciu, po 2,5 s — zamknięta.
+**Błąd (był już na `audyt` 04fbc4fc).** „Odtwórz zapis” w DocPro (`restoreLoadedStateImmediately`, `vilda_data_import_export.js`) wpisuje do pola PWZ wartość z zapisu (`doctor.pwzNumber`, zwykle `null` — PWZ lekarza leży w `localStorage`, a pole jest puste po jego przyjęciu) i wysyła na nim `input`. Obsługa pola (`Ke`) traktowała puste pole jak niepoprawny PWZ i chowała moduły profesjonalne, w tym pasek `#abxButtonWrapper`. Sekundowe sprawdzenie w `obesity_therapy.js` (`ne`; podobne w `hypertension_therapy.js`) zamykało wtedy otwartą kartę „Leczenie otyłości” — po wczytaniu pacjenta karta zamykała się sama w ciągu sekundy od otwarcia. Wykrył to test DZM-0 (`tests/e2e/otylosc-dziennik-monitor.spec.mjs`, usunięty 2026-12-30); te same kroki na `audyt` bez zmian: karta widoczna zaraz po kliknięciu, po 2,5 s — zamknięta.
 
 ```js
 // vilda_professional_module.js
@@ -4780,7 +4780,7 @@ W plikach `vilda_home_comparison_clinical.js` i `vilda_home_visit_comparison.js`
 W tym samym pliku `vilda_cykle_leczenia.js` funkcja `okno` ustawia początkowy
 fokus formularza „Kontynuacja” na polu daty. Jeżeli w chwili wykonania tego
 zadania lekarz wybrał już pole w otwartym oknie, fokus pozostaje na tym polu.
-Obie kolejności i zapis masy od pacjenta sprawdza `otylosc-dziennik-karta-mobile.spec.mjs`.
+Obie kolejności sprawdzał test na telefonie, usunięty 2026-12-30.
 
 ### Powiązania pomiarów GH i spożycia w Gabinecie (2026-11-29)
 
@@ -6586,8 +6586,15 @@ Porównanie nowego odczytu pól pomija wyłącznie czas utworzenia tej
 kopii. Oba zapisy muszą mieć zgodną całą treść wraz z czasem.
 W `vilda_panel_pacjent.js`
 `previousAnonymousDraftSource` potwierdza pochodzenie zapisu bez nadania
-ukrytej stronie prawa do zapisu. Po odświeżeniu DocPro brak poprzedniego
-dokumentu wyklucza takie potwierdzenie. Wspólne pola bez identyfikatora
+ukrytej stronie prawa do zapisu. Po odświeżeniu nie ma już poprzedniego
+dokumentu. Do pierwszego wyjścia z panelu klinicznego zastępuje go wizyta
+zapamiętana w `vildaShellDraftVisitV1` (`Sw_rememberDraft`,
+`Sw_storeDraftProof`, `Sw_confirmsReloadedDraft`; P-POWROT-SZKIC w `ALGORITHMS.md`;
+zapis tylko przy opuszczaniu strony, odczyt tylko po odświeżeniu,
+więc kopia karty go nie przyjmuje): to samo konto,
+ta sama wizyta, brak karty i niezmieniony szkic. Start po powrocie z Klirensu
+lub DocPro korzysta z `Sw_confirmsReturnDraft`. Strona otwarta bez powłoki
+porównuje sam szkic (`ownPageDraft`). Wspólne pola bez identyfikatora
 wizyty nie wystarczą. Ochronę sprawdzają `gh-startup-restore.test.mjs`
 i `shell-session-writer-handoff.test.mjs`.
 
@@ -7264,8 +7271,8 @@ node tools/rownowaznosc-js.mjs --esbuild <ścieżka do esbuild> obesity_therapy.
 RÓWNOWAŻNE (17254 znaczników)
 ```
 
-Osobno siatka „Zaleceń” w przeglądarce (`tests/e2e/otylosc-zalecenia-siatka.spec.mjs`) i testy jednostkowe przechodzą na
-czytelnym pliku bez zmiany wzorca. Polecenie wyżej dotyczy wersji z tego wpisu (`obesity_therapy.js` 16).
+Osobno siatka „Zaleceń” w przeglądarce (usunięta 2026-12-30; dziś `tests/unit/otylosc-zgoda-poza-chpl.test.mjs`) i testy
+jednostkowe przeszły na czytelnym pliku bez zmiany wzorca. Polecenie wyżej dotyczy wersji z tego wpisu (`obesity_therapy.js` 16).
 Od następnych zmian treści pliku różnica jest oczekiwana: wersja 17 kasuje zgodę na lek poza ChPL, gdy żaden preparat nie
 jest wybrany (P-OTYLOSC-ZGODA-CHPL, #1423), a krok 2b, część druga (2026-12-23), przeniósł nazwy, wiek, częstość i tabele
 dawek do `vilda_otylosc_leki_dane.js`. Brak zmiany wyników przy tym przeniesieniu wykazano osobno
@@ -7472,6 +7479,33 @@ Nowa czytelna funkcja przed `Ob_pelnyOkres`: `Ob_bezSdsPo18(f, G, p)` — prawda
 
 Zakończony cykl nie wymagał zmiany: „odpowiedź była niewystarczająca” wymaga `cls` równego `bad`, a tu jest `wait`.
 
+## Łatka P-OTYLOSC-OCENIA-LEKARZ — „ocenia lekarz” zamiast zalecenia bez podstaw (Z44 a i d, Z46; `vilda_auth_ui.js`, `vilda_cykle_leczenia.js`, 2026-12-30)
+
+Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-OCENIA-LEKARZ. Zmiana wprost w publikowanym pliku, bez
+ponownej minifikacji. `obesity_response_criteria.js` bez zmian.
+
+Czytelne funkcje: `Ob_przerwaOceny(status, c)` bez warunku o Mysimbie i bez argumentu `G`; nowe `Ob_nieodczytana(status, G, c)`, `Ob_plec(plec)` i
+`Ob_powodBezSds(p, plec, populacja)`; `Ob_bezSds(f, G)` w miejscu `Ob_bezSdsPo18(f, G, p)`, bez warunku wieku. `Ob_dzOcena` dopisuje do porównania dwóch
+wersji „nieodczytana dawka”, a `Ob_odDawki` — „zmiany bmiSDS nie policzono”. W części zminifikowanej:
+
+| Kotwica | Co się zmienia |
+|---|---|
+| `Mn` | bez płci (`Ob_plec`) zwraca `null`; silnik BMI dostaje „M” albo „F” zamiast surowego tekstu |
+| `Ob_b`, gałęzie tytułu | kolejność: brak zmiany bmiSDS, nieodczytana dawka, próg osiągnięty, nieosiągnięty |
+| `Ob_b`, opis i linia „Przeglądu” | powód braku bmiSDS albo zdanie o nieodczytanej dawce |
+
+W `vilda_cykle_leczenia.js` (czytelne źródło) pole „Dawka” ma podpowiedź `vdoDoseHint` i wskazuje ją w `aria-describedby`.
+
+## Łatka P-OTYLOSC-ZDANIA-OCENY — zdania obok oceny (Z40, Z42, Z43, Z44 b, c, e, Z45, 2026-12-30)
+
+Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-ZDANIA-OCENY. Zmiana wprost w publikowanych plikach, bez ponownej minifikacji.
+
+- `vilda_auth_ui.js`, czytelne funkcje: nowe `Ob_brak(p)` (czego brakuje do BMI) i `Ob_zdaniePrzerwy(od)`; zmienione `Ob_pkt`, `Ob_pelnyOkres`, `Ob_odDawki`,
+  `Ob_wiekszaDawka`, `Ob_dawkaWykresu`, `Ko_kafelki`. W części zminifikowanej `Ob_b`: `Ob_pz` z `Ob_zdaniePrzerwy`, dopisek przed oknem, brak danych i brak
+  kryterium bez rad po Zakończeniu, podpis „Redukcji BMI”, `bmiBrakCzego`.
+- `obesity_response_criteria.js`: `reason` przy braku pomiaru w `evaluate`.
+- `vilda_postepy_doroslego.js`: `uwagaKryterium` w wyniku i wiek z pierwszego wpisu; `…_ui.js` i `…_wydruk.js` ją pokazują razem ze zmianą BMI w %.
+
 ## `vilda_otylosc_wpisy.js` — czytelne odpowiedniki funkcji monitora otyłości (P-OTYLOSC-WPISY-FUNKCJE, 2026-12-24)
 
 Nowy plik jest czytelnym źródłem; żaden artefakt się nie zmienia. Do 2026-12-29 pliku nie ładowała żadna strona; podłączył go widok „Wpisy”
@@ -7633,8 +7667,8 @@ Włączenie, Zakończenie i zmiana leku. Ustalenia: `docs/OTYLOSC_ETAP5_USTALENI
 **Wynik zapisu** pochodzi z ponownego odczytu: po błędzie z dziennika, a po zapisie wizyty z listy w najpóźniej zapisanej wizycie. Nie decyduje o nim
 treść błędu ani wartość z `save`. Ponowienie idzie tym samym planem i tymi samymi numerami wpisów, więc niczego nie powtarza.
 
-**Testy.** `otylosc-zdarzenia-dostep`, `otylosc-zdarzenia-plan` i `otylosc-zdarzenia-zapis` (prawdziwy sejf i moduły) oraz
-`tests/e2e/otylosc-zdarzenia-zapis.spec.mjs` (prawdziwa strona, w zestawie otyłości). Przełącznik włącza w nich
+**Testy.** `otylosc-zdarzenia-dostep`, `otylosc-zdarzenia-plan` i `otylosc-zdarzenia-zapis` (prawdziwy sejf i moduły).
+Test na prawdziwej stronie usunięto 2026-12-30; nowy ma powstać, gdy ta droga zostanie włączona. Przełącznik włącza w nich
 `tests/support/przelacznik-zdarzen-otylosci.mjs`, podmieniając jedną linię prawdziwego pliku.
 
 **Granice.** Sejf, manifest natywny, `vilda_home_encounter.js`, monitor DocPro, `vilda_auth_ui.js`, reguły cykli, wzory i progi bez zmian. Wersje ustawia
@@ -7824,3 +7858,12 @@ widocznego nagłówka zachowuje pasek na dole. Treść paska, plik kopii, wysył
 
 **Odtworzenie.** Warstwa `tests/fixtures/cloud-warning-header-source-delta.json` (`transformSource` z `tools/source-byte-delta.mjs`)
 odtwarza `vilda_sync_integration.js` w obu kierunkach; sprawdza to `npm run test:repo`. Układ: `tests/e2e/pasek-odmowa-chmury.spec.mjs`.
+
+## Zapis czeka na potwierdzenie serwera (P-WYSLANIE-POTWIERDZONE, 2026-12-28)
+
+`vilda_session_bridge.js`, `vilda_unsaved_guard.js`, `vilda_chrome.js` i `vilda_shell.js` zmieniono wprost w czytelnym źródle. Zasady i granice:
+`docs/clinical/ALGORITHMS.md`. `vilda_sync.js`, `vilda_epoch_sync.js` i `vilda_vault.js` bez zmian: potwierdzenie zgłasza istniejące
+wywołanie `beginCloudPublication()`.
+
+**Odtworzenie.** Warstwa `tests/fixtures/session-publication-source-delta.json` (`transformSource` z `tools/source-byte-delta.mjs`)
+odtwarza `vilda_sync_integration.js` w obu kierunkach. Sprawdza to `tests/unit/wyslanie-potwierdzone.test.mjs`.

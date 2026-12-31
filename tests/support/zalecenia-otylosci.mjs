@@ -7,8 +7,8 @@ import { loadBrowserScript } from './load-browser-script.mjs';
 //
 // Plik jest IIFE bez eksportów, więc wycinamy jego treść między dwiema stałymi kotwicami i zwracamy funkcje modułu —
 // bez kopii tekstów ani logiki. Gdy kotwice się zmienią, test pada głośno, a nie przechodzi po cichu na starej kopii.
-// Funkcja startowa `init` (zdarzenia strony) tu nie rusza; jej zachowanie zamraża siatka
-// tests/e2e/otylosc-zalecenia-siatka.spec.mjs.
+// Funkcja startowa `init` (zdarzenia strony) tu nie rusza; jej zachowanie sprawdza
+// tests/unit/otylosc-zgoda-poza-chpl.test.mjs.
 //
 // Nazwy, wiek, częstość i dawki moduł czyta przy ładowaniu z window.VildaOtyloscLekiDane, więc przed nim idzie prawdziwy
 // vilda_otylosc_leki_dane.js — jak w docpro.html.
