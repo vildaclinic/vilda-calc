@@ -9,7 +9,8 @@ import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 test.describe.configure({ timeout: 120_000 });
 
 async function unlock(page, userId) {
-  await page.waitForFunction(() => window.VildaVault && window.VildaSync);
+  // Po przeładowaniu aplikacja sama przywraca sesję. Odblokowanie w trakcie tego kroku słusznie kończy się „Sesja zmieniła się”.
+  await page.waitForFunction(() => window.VildaVault && window.VildaSync && window.VildaAuthUI?.isBootReady());
   await page.evaluate(async ({ uid, pw }) => {
     const vault = window.VildaVault;
     if (!vault.isUnlocked()) await vault.unlockUser(uid, pw);
