@@ -602,11 +602,17 @@ describe('zmiana zapisanych wpisów (etap 6)', () => {
     await X.S.nowa(X.pid);
     krok();
     const k = [await krokNa(X, 'uniewaznij', 'end', { przyczyna: { kod: 'inna', opis: 'Fikcyjny powód' } })];
-    let odczyty = 0;
-    X.awaria.listPatientNotesForPatient = (f, ...a) => { odczyty += 1; return f(...a); };
-    expect(await bezZapisu(X, () => kroki(X, k).zapisz())).toMatchObject({ stan: 'nic', kod: 'uniewaznianie-wylaczone', pewne: true });
-    expect(odczyty).toBe(0);
-    delete X.awaria.listPatientNotesForPatient;
+    // Odświeżanie strony w tle (odswiezWczytanego) też czyta dziennik, więc odczyty liczy osobny sejf, podany tylko tej akcji.
+    const sejf = X.w.VildaVault, odczyt = vi.fn(sejf.listPatientNotesForPatient), migawka = vi.fn(sejf.getNewestSnapshot);
+    let wAkcji = null;
+    expect(await bezZapisu(X, async () => {
+      X.w.VildaVault = { ...sejf, listPatientNotesForPatient: odczyt, getNewestSnapshot: migawka };
+      const r = await kroki(X, k).zapisz();
+      wAkcji = [odczyt.mock.calls.length, migawka.mock.calls.length];
+      X.w.VildaVault = sejf;
+      return r;
+    })).toMatchObject({ stan: 'nic', kod: 'uniewaznianie-wylaczone', pewne: true });
+    expect(wAkcji).toEqual([0, 0]);
     wlacz(X);
     expect(await dopisano(X, 1, () => pelny(kroki(X, k)))).toMatchObject({ stan: 'calosc' });
     expect([await X.leczony('wegovy'), await X.lista()]).toEqual([true, opis(DAWNE)]);
