@@ -1124,6 +1124,9 @@ Zakres (makieta przed kodem):
 
 ### Etap 6 — poprawianie, unieważnianie, naprawy
 
+**Makieta i sześć rekomendacji przyjęte 2026-12-31: „Przyjmuję etap 6”.** Dokładne okna, teksty, odmowy i podział na PR 6a–6d są w
+`docs/OTYLOSC_ETAP6_USTALENIA.md`; przy różnicy z opisem niżej obowiązuje tamten dokument.
+
 - **„Popraw”** dla każdego rodzaju wpisu. Zdarzenie przebiegu i poprawka zmieniająca przebieg — tylko w nowej albo
   najpóźniej zapisanej wizycie (zasada 4). Zwykła Kontynuacja ze źródłem „Gabinet” — w otwartej wizycie (DO2 e), także w
   starszej edytowanej, gdy to Kontynuacja z pomiarem tej wizyty, bez odświeżania lustra (DO4 b, 2026-12-16). Kontynuacja
@@ -1137,7 +1140,7 @@ Zakres (makieta przed kodem):
   „wycofana” bez przyczyny, z „Cofnij”. Wcześniejsze dostaje unieważnienie — wersję „wycofaną” z wymaganą przyczyną
   (trzy przyczyny jak w GH), bez „Przywróć”. W obu przypadkach wpis zostaje na liście „Usunięte wpisy” (zasada 8).
   Zwykła Kontynuacja zachowuje „Usuń” z „Cofnij” i „Przywróć” (poza wizytą tylko ze źródłem „Pacjent” — DO2 e). Tabela
-  wyraźnie oznacza, który wiersz można cofnąć, a który tylko unieważnić.
+  wyraźnie oznacza, który wiersz można cofnąć, a który tylko unieważnić (zmienione 2026-12-31: bez osobnego oznaczenia, różnicę pokazuje nazwa przycisku).
 - **Zapis unieważnienia:** dzisiejsza wersja „wycofana” z dodatkowym polem przyczyny. Bez nowej wartości operacji, bo
   dzisiejszy czytnik odrzuca nieznaną (`odkoduj`, `vilda_cykle_leczenia.js:999–1000`) i notatka stałaby się
   nieczytelna dla starszej wersji aplikacji.
