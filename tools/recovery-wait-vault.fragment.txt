@@ -149,7 +149,8 @@ const OlderVersionPersonKey = payload => { const header=Nn(payload);
 const OlderVersionSame = async (then,now,check) => await OlderVersionDigest(OlderVersionContent(then,now),check)===await OlderVersionDigest(now,check);
 const OlderVersionNoteFields=['title','body','category','clinicalDateISO','dueDateISO','dueTime','durationMin','externalName','completedAtISO','noShowAtISO',
   'medication','labResult','igf1','procedureType','waitlistPriority','recheckDays','reminderContext','treatmentContext','visitContext'];
-const OlderVersionNote = note => ({title:note.title || '',body:note.body || '',category:note.category || null,date:note.clinicalDateISO || null,age:ye(note.linkedAgeMonths)});
+const OlderVersionNote = note => ({title:note.title || '',body:note.body || '',category:note.category || null,date:note.clinicalDateISO || null,age:ye(note.linkedAgeMonths),
+  data:OlderVersionClean(Object.fromEntries(OlderVersionNoteFields.filter(key=>!['title','body','category','clinicalDateISO'].includes(key)).map(key=>[key,note[key]]))) || {}});
 const OlderVersionNoteDigest = (note,check) => CareMvpValueDigest(OlderVersionClean({...Object.fromEntries(OlderVersionNoteFields.map(key=>[key,note[key]])),age:ye(note.linkedAgeMonths)}) || {},check);
 async function OlderVersionVisits(rows,patientId,check) {
   const read=[];

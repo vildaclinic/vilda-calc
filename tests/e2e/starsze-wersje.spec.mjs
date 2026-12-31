@@ -36,6 +36,7 @@ async function lekarz(page, context, opcje) {
   const id = { anna: await karta(page, 'Anna', [['2026-11-14', 25], ['2026-12-14', 26]]), ewa: await karta(page, 'Ewa', [['2026-11-20', 30], ['2026-12-20', 31]]), iga: await karta(page, 'Iga', [['2026-12-21', 26.4]]) };
   await page.evaluate(x => window.VildaVault.savePatientNote({ patientId: x, title: 'Morfologia', body: 'Bez odchyleń.', category: 'wynik-badania' }), id.anna);
   await page.evaluate(x => window.VildaVault.savePatientNote({ patientId: x, title: 'IGF-1', body: 'W normie.', category: 'wynik-badania', linkedAgeMonths: 66 }), id.iga);
+  await page.evaluate(x => window.VildaVault.savePatientNote({ patientId: x, title: 'Leczenie', body: 'Start leczenia.', category: 'treatment', dueDateISO: '2027-02-10', medication: { name: 'Fikcyjny lek', action: 'start', dose: '10 mg' } }), id.iga);
   expect(await wyslij(page)).toBe('ok');
   const dobra = konto.authority.current().sequence;
   await page.evaluate(async x => {
@@ -231,16 +232,34 @@ test('rozłączenie w trakcie przywracania nie zabiera wyniku, a utrata praw go 
 test('notatka ze zmienionym wiekiem pokazuje oba wieki', async ({ page, context }, info) => {
   const { id } = await lekarz(page, context);
   await page.evaluate(async x => {
-    const [notatka] = await window.VildaVault.listPatientNotesForPatient(x);
+    const notatka = (await window.VildaVault.listPatientNotesForPatient(x)).find(y => y.title === 'IGF-1');
     await window.VildaVault.savePatientNote({ ...notatka, linkedAgeMonths: 72 });
   }, id.iga);
   await doPorownania(page);
   await pozycja(page, 'Notatka „IGF-1”').getByRole('button').click();
   await tytul(page, 'Iga Testowa notatka');
   await expect(okno(page)).toContainText(/Obecna\s*Wiek pacjenta: 6 lat.*Z tej wersji\s*Wiek pacjenta: 5 lat i 6 miesięcy/s);
-  await expect(okno(page)).not.toContainText('Różnią się pozostałe dane');
+  await expect(okno(page)).not.toContainText('Różnice');
   await bezPoziomego(page);
   await page.screenshot({ path: info.outputPath('notatka.png') });
+});
+
+test('notatka ze zmienioną dawką pokazuje obie dawki', async ({ page, context }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { id } = await lekarz(page, context);
+  await page.evaluate(async x => {
+    const notatka = (await window.VildaVault.listPatientNotesForPatient(x)).find(y => y.title === 'Leczenie');
+    await window.VildaVault.savePatientNote({ ...notatka, dueDateISO: '2027-03-15', medication: { ...notatka.medication, action: 'change', dose: '20 mg' } });
+  }, id.iga);
+  await doPorownania(page);
+  await pozycja(page, 'Notatka „Leczenie”').getByRole('button').click();
+  await tytul(page, 'Iga Testowa notatka');
+  await expect(okno(page).getByRole('row', { name: /^Dawka/ })).toContainText('20 mg10 mg');
+  await expect(okno(page).getByRole('row', { name: /^Leczenie/ })).toContainText('zmianarozpoczęcie');
+  await expect(okno(page).getByRole('row', { name: /^Termin/ })).toContainText('15.03.202710.02.2027');
+  await expect(okno(page).getByText('Start leczenia.')).toHaveCount(1);
+  await bezPoziomego(page);
+  await page.screenshot({ path: info.outputPath('dawka.png'), fullPage: true });
 });
 
 test('na telefonie długie nazwy pól nie rozpychają ekranu', async ({ page, context }, info) => {

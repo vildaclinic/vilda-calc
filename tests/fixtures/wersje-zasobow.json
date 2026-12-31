@@ -1997,7 +1997,7 @@
  },
  "vilda_ostrzezenie_kodu.js": {
   "v": 4,
-  "sha256": "b0e0cf50fb4f33fc1a722fb0b98335e67d297bd574a0fa06876192ed7e10ea6a"
+  "sha256": "74048d94fb4e1ed92bf64027e8c057bb0af566140316ab0fa40146a5c6a75b63"
  },
  "vilda_otylosc_karta_ui.js": {
   "v": 8,
@@ -2377,7 +2377,7 @@
  },
  "vilda_vault.js": {
   "v": 352,
-  "sha256": "3b5828282bd545b3ae8e81bc41a02a04a28b1a9aae5a43e24eb745dbc735bfe1"
+  "sha256": "29253b9f23c45bcb1afc9d9903e908bc10cd29bed7d0c2d546d8572e02cf202f"
  },
  "vilda_vault_protocol.js": {
   "v": 1,

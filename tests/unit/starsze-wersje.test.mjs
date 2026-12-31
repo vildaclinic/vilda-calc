@@ -34,6 +34,8 @@ async function para() {
   return { a, b };
 }
 const chwila = () => new Promise(r => { setTimeout(r, 5); });
+/** Chwila usunięcia do Kosza bywa zapisana do sekundy naprzód, więc następna zmiana musi być wyraźnie późniejsza. */
+const poKoszu = () => new Promise(r => { setTimeout(r, 1100); });
 const kopia = async v => JSON.parse(JSON.stringify(await v.exportSyncPayload()));
 const formularz = (nazwisko, dzien, masa) => ({
   name: nazwisko + ' Testowy', user: { lastName: nazwisko, firstName: 'Testowy', sex: 'M', age: 5, ageMonths: 6, height: 110, weight: masa, measuredAtISO: dzien },
@@ -194,6 +196,16 @@ describe('Starsza wersja kartoteki', () => {
     expect((await a.restoreOlderVersion(dawna, { cards: [dawnaKarta] })).cards).toBe(1);
     expect(await wizyty(a, nowa)).toHaveLength(2);
     expect(await wizyty(a, dawnaKarta)).toHaveLength(2);
+  });
+
+  it('w zmienionej notatce podaje obie dawki leku', async () => {
+    const { a } = await para();
+    const id = await karta(a, 'Lek'), lek = dose => ({ name: 'Fikcyjny lek', action: 'start', dose });
+    const { id: idNotatki } = await a.savePatientNote({ patientId: id, title: 'Leczenie', body: 'Start.', category: 'treatment', medication: lek('10 mg') });
+    const dawna = await kopia(a), notatka = (await a.listPatientNotesForPatient(id)).find(x => x.id === idNotatki);
+    await a.savePatientNote({ ...notatka, medication: lek('20 mg') });
+    const [zmiana] = (await a.compareOlderVersion(dawna)).changedNotes;
+    expect([zmiana.then.data.medication.dose, zmiana.now.data.medication.dose]).toEqual(['10 mg', '20 mg']);
   });
 
   it('pokazuje notatkę ze zmienionym wiekiem pacjenta', async () => {
@@ -756,6 +768,33 @@ describe('Starsza wersja kartoteki', () => {
       expect(JSON.stringify(wizyta)).not.toContain('_visitTrashGroup');
       expect(await v.listTrashedVisits(id)).toEqual([]);
     }
+  });
+
+  it('wizyta z karty połączonej, której poprawka leży w Koszu drugiego urządzenia, nie zatrzymuje synchronizacji', async () => {
+    const { a, b } = await para();
+    const znika = await karta(a, 'Znika'), zostaje = await karta(a, 'Zostaje'); await wymien(a, b);
+    await poprawMase(a, znika, '2026-12-14', 22); await chwila();
+    await poprawMase(b, znika, '2026-12-14', 33); await chwila(); await usunWizyte(b, znika, '2026-12-14'); await poKoszu();
+    await a.mergePatients(znika, zostaje); await chwila();
+    const poprawiona = (await a.getPatientVisits(zostaje)).find(x => x.payload.user.weight === 22);
+    await a.setSnapshotPinned(zostaje, poprawiona.snapshotId, true); await chwila();
+    await wymien(a, b); await wymien(a, b);
+    for (const v of [a, b]) {
+      const wizyta = (await v.getPatientVisits(zostaje)).find(x => x.visitId === poprawiona.visitId);
+      expect([wizyta.payload.user.weight, wizyta.payload._visitCorrection.alternatives.map(x => x.payload.user.weight)]).toEqual([33, [22]]);
+    }
+  });
+
+  it.each([false, true])('ta sama poprawka z Kosza drugiego urządzenia nie cofa następnej (najpierw B: %s)', async najpierwB => {
+    const { a, b } = await para();
+    const id = await karta(a); await wymien(a, b);
+    await poprawMase(a, id, '2026-12-14', 33); await chwila(); await poprawMase(a, id, '2026-12-14', 44); await chwila();
+    await poprawMase(b, id, '2026-12-14', 33); await chwila(); await usunWizyte(b, id, '2026-12-14'); await usunWizyte(a, id, '2026-12-14'); await poKoszu();
+    const [w] = await a.listTrashedVisits(id);
+    await a.restoreTrashedVisit(id, w.visitId, { trashId: w.trashId }); await chwila();
+    if (najpierwB) await wymien(b, a); else await wymien(a, b);
+    await wymien(a, b);
+    for (const v of [a, b]) expect((await wizyty(v, id)).sort()).toEqual([['2026-11-14', 19], ['2026-12-14', 44]]);
   });
 
   it('zwykłe przywrócenie z Kosza nie wypiera poprawki, której to urządzenie jeszcze nie zna', async () => {

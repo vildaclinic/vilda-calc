@@ -818,9 +818,14 @@
   const POLA = new Map([['user.weight', 'Masa ciała'], ['user.height', 'Wzrost'], ['name', 'Imię i nazwisko'], ['user.firstName', 'Imię'], ['user.lastName', 'Nazwisko'], ['visitTitle', 'Tytuł wizyty'],
     ['visit.clinicalDateISO', 'Data wizyty'], ['user.measuredAtISO', 'Data pomiaru'], ['user.dobISO', 'Data urodzenia'], ['user.sex', 'Płeć'], ['user.age', 'Wiek, lata'], ['user.ageMonths', 'Wiek, dodatkowe miesiące'],
     ['user.waist', 'Obwód talii'], ['user.hip', 'Obwód bioder'], ['user.tannerStage', 'Stopień Tannera'], ['bp.systolic', 'Ciśnienie skurczowe'], ['bp.diastolic', 'Ciśnienie rozkurczowe'], ['bp.heartRate', 'Tętno'],
-    ['advanced.boneAgeYears', 'Wiek kostny, lata'], ['advanced.motherHeight', 'Wzrost matki'], ['advanced.fatherHeight', 'Wzrost ojca']]);
-  const JEDNOSTKI = { 'user.weight': 'kg', 'user.height': 'cm', 'user.waist': 'cm', 'user.hip': 'cm', 'advanced.motherHeight': 'cm', 'advanced.fatherHeight': 'cm', 'bp.systolic': 'mmHg', 'bp.diastolic': 'mmHg', 'bp.heartRate': '/min' };
-  const TECHNICZNE = /^(_|timestampISO|removedMeasurements|visit\.(?!clinicalDateISO)|.*easurementUid$)/;
+    ['advanced.boneAgeYears', 'Wiek kostny, lata'], ['advanced.motherHeight', 'Wzrost matki'], ['advanced.fatherHeight', 'Wzrost ojca'],
+    // Notatka.
+    ['medication.name', 'Lek'], ['medication.action', 'Leczenie'], ['medication.dose', 'Dawka'], ['medication.doseNum', 'Dawka, liczba'], ['medication.doseUnit', 'Dawka, jednostka'], ['medication.freq', 'Jak często'], ['medication.previousDose', 'Poprzednia dawka'],
+    ['labResult.test', 'Badanie'], ['labResult.value', 'Wynik'], ['labResult.valueNum', 'Wynik, liczba'], ['labResult.unit', 'Jednostka'], ['labResult.norm', 'Norma'], ['igf1.value', 'IGF-1'], ['igf1.unit', 'IGF-1, jednostka'],
+    ['dueDateISO', 'Termin'], ['dueTime', 'Godzina'], ['durationMin', 'Czas trwania'], ['completedAtISO', 'Wykonano'], ['noShowAtISO', 'Nieobecność'], ['externalName', 'Osoba spoza bazy'], ['procedureType', 'Procedura'], ['waitlistPriority', 'Pilność'], ['recheckDays', 'Kontrola za']]);
+  const JEDNOSTKI = { 'user.weight': 'kg', 'user.height': 'cm', 'user.waist': 'cm', 'user.hip': 'cm', 'advanced.motherHeight': 'cm', 'advanced.fatherHeight': 'cm', 'bp.systolic': 'mmHg', 'bp.diastolic': 'mmHg', 'bp.heartRate': '/min', durationMin: 'min', recheckDays: 'dni' };
+  const ZNACZENIA = { 'medication.action': { start: 'rozpoczęcie', change: 'zmiana', stop: 'zakończenie' }, waitlistPriority: { urgent: 'pilne', normal: 'zwykłe' } };
+  const TECHNICZNE = /^(_|timestampISO|removedMeasurements|labResult\.testKey$|visit\.(?!clinicalDateISO)|.*easurementUid$)/;
   function tresc(payload) {
     const pola = new Map();
     const dodaj = (sciezka, x) => {
@@ -837,6 +842,9 @@
     if (x === undefined) return 'brak';
     if (typeof x === 'boolean') return x ? 'tak' : 'nie';
     if (/ISO$/.test(sciezka) && /^\d{4}-\d\d-\d\d$/.test(x)) return x.split('-').reverse().join('.');
+    if (sciezka === 'dueDateISO') return x.slice(0, 10).split('-').reverse().join('.');
+    if (sciezka === 'completedAtISO' || sciezka === 'noShowAtISO') return kalendarz(Date.parse(x)).split('-').reverse().join('.');
+    if (ZNACZENIA[sciezka]?.[x]) return ZNACZENIA[sciezka][x];
     if (sciezka === 'user.sex') return x === 'M' ? 'męska' : x === 'F' || x === 'K' ? 'żeńska' : String(x);
     return (typeof x === 'number' ? String(x).replace('.', ',') : String(x)) + (JEDNOSTKI[sciezka] ? ' ' + JEDNOSTKI[sciezka] : '');
   }
@@ -928,7 +936,8 @@
     ], 'starsze');
   }
   function ekranPodgladu({ klucz, rodzaj, x, osoba: kto }) {
-    const notatka = n => el('p', { class: 'vilda-kod-tresc', text: n.category === 'care-plan' ? 'Plan opieki. Jego treść zobaczysz po przywróceniu.' : n.body || 'Bez treści.' });
+    const notatka = n => el('div', {}, [el('p', { class: 'vilda-kod-tresc', text: n.category === 'care-plan' ? 'Plan opieki. Jego treść zobaczysz po przywróceniu.' : n.body || 'Bez treści.' }),
+      ...(n.category !== 'care-plan' && tresc(n.data).size ? widokWizyty(n.data) : [])]);
     pokaz([
       rodzaj === 'cards' ? tytul(kto, 'cała karta') : tytul(kto, rodzaj === 'visits' ? dataWizyty(x.date) : x.title || 'notatka'),
       opis('Tak wyglądały te dane w wersji ' + nazwaWersji(starsze.wersja) + '.'),
@@ -945,7 +954,13 @@
       const inne = ['title', 'body', 'date', 'age'].every(y => x.now[y] === x.then[y]), innyWiek = x.now.age !== x.then.age;
       const wiek = n => typeof n !== 'number' ? 'nie podano' : [n >= 12 ? ile(Math.floor(n / 12), 'rok') : '', n % 12 || !n ? ile(n % 12, 'miesiac') : ''].filter(Boolean).join(' i ');
       const strona = (nazwa, n) => [dzial(nazwa), n.date ? opis('Data: ' + dataWizyty(n.date)) : null, innyWiek ? opis('Wiek pacjenta: ' + wiek(n.age)) : null, n.title ? el('p', { class: 'vilda-kod-tresc' }, [el('strong', { text: n.title })]) : null, el('p', { class: 'vilda-kod-tresc', text: n.body || 'Bez treści.' })];
-      pokaz([tytul(x.name, 'notatka'), ...strona('Obecna', x.now), ...strona('Z tej wersji', x.then), inne ? uwaga('', 'Tytuł, treść i data są takie same. Różnią się pozostałe dane tej notatki, na przykład wynik, lek albo termin.') : null, uwaga('', 'Notatek nie da się tędy podmienić. Potrzebny fragment możesz skopiować do nowej notatki.'),
+      const dane = [x.now, x.then].map(n => tresc({ ...n.data, category: n.category })), pola = new Set([...dane[0].keys(), ...dane[1].keys()].filter(y => dane[0].get(y) !== dane[1].get(y)));
+      const glowne = nazwane(pola), reszta = pozostale(pola);
+      pokaz([tytul(x.name, 'notatka'),
+        ...(inne ? [opis('Tytuł, treść i data są takie same.'), ...strona('Notatka', x.now)] : [...strona('Obecna', x.now), ...strona('Z tej wersji', x.then)]),
+        glowne.length ? dzial('Różnice') : null, glowne.length ? tabela(glowne, ...dane) : null,
+        reszta.length ? zwiniete('Pozostałe różnice (' + reszta.length + ')', () => tabela(reszta, ...dane)) : null,
+        uwaga('', 'Notatek nie da się tędy podmienić. Potrzebny fragment możesz skopiować do nowej notatki.'),
         el('div', { class: 'vilda-auth-actions' }, [wstecz])], 'starsze');
       return;
     }
