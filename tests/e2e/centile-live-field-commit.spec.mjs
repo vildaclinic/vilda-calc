@@ -1,27 +1,15 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { selectAnalysisChart, expectSingleMobileChart, createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { selectAnalysisChart, expectSingleMobileChart, createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(120_000);
 
 const CARD = '.vilda-centile-live-card';
 
-async function openMeasurement(page, route, shell) {
+async function openMeasurement(page) {
   await page.setViewportSize({ width: 1536, height: 1120 });
-  const fixture = await createFictionalVault(page, { shell });
-  let owner = fixture.frame;
-  if (route === 'docpro') {
-    if (shell) {
-      await page.evaluate(() => window.VildaShell.navigate('docpro'));
-      owner = await shellFrame(page, 'DocPro');
-    } else {
-      await page.goto('/docpro.html', { waitUntil: 'load' });
-      owner = page;
-    }
-    await readyForPatient(owner);
-    const confirmation = owner.locator('#professionalConfirmBtn');
-    if (await confirmation.isVisible()) await confirmation.click();
-  }
+  const fixture = await createFictionalVault(page);
+  const owner = fixture.frame;
   // Observe the real renderer and normal calculator updates. No calculation,
   // snapshot, preview or result is substituted by the test.
   await owner.evaluate(() => {
@@ -64,7 +52,7 @@ async function openMeasurement(page, route, shell) {
       }
     });
   });
-  await loadPatient(owner, fixture.ids.a, 'new', { clear: route === 'docpro' });
+  await loadPatient(owner, fixture.ids.a, 'new', { clear: false });
   await selectAnalysisChart(owner);
   await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
     .toMatchObject({ eligible: true, status: 'ready', patientId: fixture.ids.a });
@@ -101,93 +89,86 @@ async function settleDraft(page, owner, height, weight, renderCount) {
   }
 }
 
-for (const { route, shell } of [
-  { route: 'start', shell: false }, { route: 'docpro', shell: false },
-  { route: 'start', shell: true }, { route: 'docpro', shell: true },
-]) {
-  test(`${shell ? 'SPA' : 'samodzielnie'} ${route}: podgląd zatwierdza wzrost i wagę dopiero po blur lub Enter`, async ({ page }) => {
-    test.slow(true, 'Każda wpisana cyfra przechodzi osobny odczyt zaszyfrowanej historii oraz sprawdzenie renderera.');
-    const { owner, ids } = await openMeasurement(page, route, shell);
-    const height = owner.locator('#height'), weight = owner.locator('#weight');
-    await settleDraft(page, owner, null, null);
-    const initialRenders = await owner.evaluate(() => window.__fieldCommitRenders.length);
-    const updatesBefore = await owner.evaluate(() => window.__fieldCommitUpdates);
-    await height.focus();
-    for (const digit of ['1', '8', '9']) {
-      await height.pressSequentially(digit);
-      await settleDraft(page, owner, null, null, initialRenders);
-    }
-    await expect(height).toHaveValue('189');
-    // Normal form data and calculations continue to see the text being edited.
-    expect(await owner.evaluate(() => window.collectUserData().user.height)).toBe(189);
-    await expect.poll(() => owner.evaluate(() => window.__fieldCommitUpdates)).toBeGreaterThan(updatesBefore);
-    expect((await owner.evaluate(() => window.__fieldCommitRenders)).every(row => row.height === null)).toBe(true);
+test('samodzielnie start: podgląd zatwierdza wzrost i wagę dopiero po blur lub Enter', async ({ page }) => {
+  test.slow(true, 'Każda wpisana cyfra przechodzi osobny odczyt zaszyfrowanej historii oraz sprawdzenie renderera.');
+  const { owner, ids } = await openMeasurement(page);
+  const height = owner.locator('#height'), weight = owner.locator('#weight');
+  await settleDraft(page, owner, null, null);
+  const initialRenders = await owner.evaluate(() => window.__fieldCommitRenders.length);
+  const updatesBefore = await owner.evaluate(() => window.__fieldCommitUpdates);
+  await height.focus();
+  for (const digit of ['1', '8', '9']) {
+    await height.pressSequentially(digit);
+    await settleDraft(page, owner, null, null, initialRenders);
+  }
+  await expect(height).toHaveValue('189');
+  // Normal form data and calculations continue to see the text being edited.
+  expect(await owner.evaluate(() => window.collectUserData().user.height)).toBe(189);
+  await expect.poll(() => owner.evaluate(() => window.__fieldCommitUpdates)).toBeGreaterThan(updatesBefore);
+  expect((await owner.evaluate(() => window.__fieldCommitRenders)).every(row => row.height === null)).toBe(true);
 
-    // Source synchronization while focus stays in the input is another route
-    // through after-update; it must also use the previous committed measurement.
-    await owner.evaluate(() => {
-      const source = document.getElementById('sourcePalczewska');
-      source.checked = true;
-      source.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    await settleDraft(page, owner, null, null);
-    await expect(height).toBeFocused();
-    await height.press('Tab');
-    // Begin the next field immediately, before the 100 ms render debounce.
-    // This is variant A: the finished height must not wait for weight's blur.
-    await weight.fill('4');
-    await settleDraft(page, owner, 189, null);
-    await expect.poll(() => latest(owner)).toMatchObject({ source: 'PALCZEWSKA' });
-    await weight.pressSequentially('7');
-    await settleDraft(page, owner, 189, null);
-    await weight.press('Enter');
-    await expectCurrent(owner, 189, 47);
-    // Enter starts another edit from the just-committed value while keeping the
-    // input focused; the next partial value must not bypass the boundary.
-    await expect(weight).toBeFocused();
-    await weight.fill('48.5');
-    await settleDraft(page, owner, 189, 47);
-    await weight.blur();
-    await expectCurrent(owner, 189, 48.5);
-
-    await height.fill('');
-    await settleDraft(page, owner, 189, 48.5);
-    await height.press('Enter');
-    await expectCurrent(owner, null, 48.5);
-    if (route === 'start') {
-      await height.fill('159');
-      const olaf = owner.locator('#sourceOlaf');
-      // A real click blurs the input before the radio's change event. The
-      // committed snapshot must include both the finished value and new source.
-      const reference = owner.getByRole('combobox', { name: 'Siatki referencyjne', exact: true });
-      if (await reference.isVisible()) {
-        await reference.click();
-        await reference.selectOption('OLAF');
-      } else {
-        await owner.locator('#dataToggleContainer label').filter({ has: olaf }).click();
-      }
-      await expect(olaf).toBeChecked();
-      await expectCurrent(owner, 159, 48.5);
-      await expect.poll(() => latest(owner)).toMatchObject({ source: 'OLAF' });
-    }
-    const sideEffects = await owner.evaluate(() => ({
-      saves: window.__fieldCommitSaves, submits: window.__fieldCommitSubmits,
-      enter: window.__fieldCommitEnter, currentId: sessionStorage.getItem('vildaCurrentPatientId'),
-    }));
-    expect(sideEffects).toMatchObject({ saves: 0, submits: 0, currentId: ids.a });
-    expect(sideEffects.enter).toEqual([{ id: 'weight', prevented: true }, { id: 'height', prevented: true }]);
-    expect(await owner.evaluate(() => window.__fieldCommitFullRenders), 'edycja ani przełączanie źródła nie tworzą pełnej grafiki').toBe(0);
-    expect(await owner.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-    await test.info().attach('field-commit-render-transitions.json', {
-      body: JSON.stringify(await owner.evaluate(() => ({ renders: window.__fieldCommitRenders,
-        calculatorUpdates: window.__fieldCommitUpdates, enter: window.__fieldCommitEnter })), null, 2),
-      contentType: 'application/json',
-    });
+  // Source synchronization while focus stays in the input is another route
+  // through after-update; it must also use the previous committed measurement.
+  await owner.evaluate(() => {
+    const source = document.getElementById('sourcePalczewska');
+    source.checked = true;
+    source.dispatchEvent(new Event('change', { bubbles: true }));
   });
-}
+  await settleDraft(page, owner, null, null);
+  await expect(height).toBeFocused();
+  await height.press('Tab');
+  // Begin the next field immediately, before the 100 ms render debounce.
+  // This is variant A: the finished height must not wait for weight's blur.
+  await weight.fill('4');
+  await settleDraft(page, owner, 189, null);
+  await expect.poll(() => latest(owner)).toMatchObject({ source: 'PALCZEWSKA' });
+  await weight.pressSequentially('7');
+  await settleDraft(page, owner, 189, null);
+  await weight.press('Enter');
+  await expectCurrent(owner, 189, 47);
+  // Enter starts another edit from the just-committed value while keeping the
+  // input focused; the next partial value must not bypass the boundary.
+  await expect(weight).toBeFocused();
+  await weight.fill('48.5');
+  await settleDraft(page, owner, 189, 47);
+  await weight.blur();
+  await expectCurrent(owner, 189, 48.5);
+
+  await height.fill('');
+  await settleDraft(page, owner, 189, 48.5);
+  await height.press('Enter');
+  await expectCurrent(owner, null, 48.5);
+  await height.fill('159');
+  const olaf = owner.locator('#sourceOlaf');
+  // A real click blurs the input before the radio's change event. The
+  // committed snapshot must include both the finished value and new source.
+  const reference = owner.getByRole('combobox', { name: 'Siatki referencyjne', exact: true });
+  if (await reference.isVisible()) {
+    await reference.click();
+    await reference.selectOption('OLAF');
+  } else {
+    await owner.locator('#dataToggleContainer label').filter({ has: olaf }).click();
+  }
+  await expect(olaf).toBeChecked();
+  await expectCurrent(owner, 159, 48.5);
+  await expect.poll(() => latest(owner)).toMatchObject({ source: 'OLAF' });
+  const sideEffects = await owner.evaluate(() => ({
+    saves: window.__fieldCommitSaves, submits: window.__fieldCommitSubmits,
+    enter: window.__fieldCommitEnter, currentId: sessionStorage.getItem('vildaCurrentPatientId'),
+  }));
+  expect(sideEffects).toMatchObject({ saves: 0, submits: 0, currentId: ids.a });
+  expect(sideEffects.enter).toEqual([{ id: 'weight', prevented: true }, { id: 'height', prevented: true }]);
+  expect(await owner.evaluate(() => window.__fieldCommitFullRenders), 'edycja ani przełączanie źródła nie tworzą pełnej grafiki').toBe(0);
+  expect(await owner.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await test.info().attach('field-commit-render-transitions.json', {
+    body: JSON.stringify(await owner.evaluate(() => ({ renders: window.__fieldCommitRenders,
+      calculatorUpdates: window.__fieldCommitUpdates, enter: window.__fieldCommitEnter })), null, 2),
+    contentType: 'application/json',
+  });
+});
 
 test('podczas edycji blokada pacjenta nadal natychmiast usuwa podgląd; telefon pokazuje jeden wykres w zakładce', async ({ page }) => {
-  const { owner } = await openMeasurement(page, 'start', false);
+  const { owner } = await openMeasurement(page);
   await test.info().attach('field-commit-desktop.png', { body: await page.screenshot(), contentType: 'image/png' });
   await page.setViewportSize({ width: 390, height: 844 });
   await expectSingleMobileChart(owner);

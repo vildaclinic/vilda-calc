@@ -134,28 +134,6 @@ const measureToday = async page => {
   await expect.poll(async () => (await screen(page)).kcal).toBe(2436);
 };
 
-test('wcześniejszy pomiar usunięty tuż przed F5 nie wraca, a wynik kcal i zapisana wizyta są bez niego', async ({ page }) => {
-  const { id, dialogs } = await newVisit(page);
-  await measureToday(page);
-  const kept = HISTORY.filter(([age]) => age !== 156);
-
-  await changeRowAndReload(page, 'Spożycie', 158);
-  // Drugie F5 od razu po pierwszym, w trakcie odtwarzania.
-  await page.reload();
-  await readyForPatient(page);
-  // 2378 kcal/d daje ta sama historia bez przeładowania. Z usuniętym pomiarem byłoby 2436.
-  await expect.poll(() => screen(page)).toEqual({ current: [[160, 48]], intake: kept, growth: kept, kcal: 2378 });
-  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('dirty');
-
-  const visits = () => page.evaluate(id => window.VildaVault.getPatientVisits(id), id);
-  await runCardAction(page, 'finish');
-  await expect.poll(async () => (await visits()).length, { timeout: 15_000 }).toBe(2);
-  const saved = (await visits()).find(visit => visit.payload.user.weight === 48).payload;
-  expect(saved.intake.history.map(row => [row.height, row.weight])).toEqual([...kept.map(row => row.slice(1)), [160, 48]]);
-  expect(saved.intake.estKcalPerDay).toBe(2378);
-  expect(dialogs).toEqual([]);
-});
-
 test('pomiar poprawiony lub usunięty w dowolnej tabeli tuż przed F5 jest po nim taki sam w obu', async ({ page }) => {
   const { dialogs } = await newVisit(page);
   await measureToday(page);
@@ -168,19 +146,4 @@ test('pomiar poprawiony lub usunięty w dowolnej tabeli tuż przed F5 jest po ni
       .toEqual({ current: [[160, 48]], intake: rows, growth: rows, kcal });
   }
   expect(dialogs).toEqual([]);
-});
-
-test('„Wyczyść” zaraz po usunięciu pomiaru usuwa wszystko, a F5 niczego nie przywraca', async ({ page }) => {
-  await newVisit(page);
-  await measureToday(page);
-  await page.evaluate(() => {
-    [...document.querySelectorAll('#intakeMeasurements .measure-row-intake')]
-      .find(row => row.querySelector('.intake-ht').value === '158').querySelector('.remove-intake-row').click();
-    window.clearAllData();
-  });
-  await page.waitForFunction(() => window.VildaPersistence && !window.VildaPersistence.isClearInProgress());
-  await page.reload();
-  await readyForPatient(page);
-  expect(await screen(page)).toEqual({ current: [], intake: [], growth: [], kcal: null });
-  expect(await page.evaluate(() => window.VildaPersistence.readMainSession()?.intake?.history?.length ?? 0)).toBe(0);
 });

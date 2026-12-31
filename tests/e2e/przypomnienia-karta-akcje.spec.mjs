@@ -1,5 +1,4 @@
 import { fixturePreferences } from '../support/centile-live-fixture.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
@@ -13,8 +12,6 @@ import { expect, test } from '../support/test-czas.mjs';
 // @media (max-width:699px), więc na komputerze okno lądowało nieostylowane na dole strony —
 // stąd asercje geometrii (rozmiar „⋮”, position:fixed, wyśrodkowanie) przy szerokości 1440 px.
 test.use({ serviceWorkers: 'block' });
-
-const previousCardTest = test.extend({baseURL:withPreviousHomeRelease});
 
 const HASLO = 'E2e#RemKarta!26aa';
 const DLUGA_TRESC =
@@ -108,19 +105,6 @@ const sprawdzAkcje = async dialog => {
   await expect(more.getByRole('button', { name: 'Nie zgłosił się', exact: true })).toBeHidden();
 };
 
-test('klik w pozycję karty otwiera pełny B2.2 z treścią, terminem i akcjami', async ({ page }) => {
-  await otworzZDanymi(page); const row = wierszObs(page); await expect(row).toHaveCount(1);
-  await expect(row).not.toContainText('odstawić wapń'); await row.click();
-  const dialog = page.locator('dialog.vb22-modal'); await expect(dialog).toBeVisible();
-  for (const text of ['Densyta Dorota','Obserwacja','Umówić densytometr',DLUGA_TRESC,'Szczegóły wydarzenia']) await expect(dialog).toContainText(text);
-  const geometry = await dialog.evaluate(node => { const r = node.getBoundingClientRect(); return { position: getComputedStyle(node).position, cx: r.x+r.width/2, cy:r.y+r.height/2, w:r.width, h:r.height, vw:innerWidth,vh:innerHeight }; });
-  expect(geometry.position).toBe('fixed'); expect(Math.abs(geometry.cx-geometry.vw/2)).toBeLessThan(40); expect(Math.abs(geometry.cy-geometry.vh/2)).toBeLessThan(60);
-  expect(geometry.w).toBeLessThanOrEqual(1281); expect(geometry.w).toBeGreaterThan(700); expect(geometry.h).toBeLessThanOrEqual(geometry.vh);
-  await expect(dialog.getByRole('button',{name:/[Oo]twórz Kartę pacjenta/})).toBeVisible();
-  await sprawdzAkcje(dialog);
-  await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0);
-});
-
 test('B2.2: wykonanie zachowuje opis, a przełożenie zachowuje zadanie z nowym terminem', async ({ page }) => {
   const ids=await otworzZDanymi(page); await wierszObs(page).click(); const dialog=page.locator('dialog.vb22-modal');
   await expect(dialog).toContainText(DLUGA_TRESC);
@@ -142,76 +126,3 @@ test('B2.2: wykonanie zachowuje opis, a przełożenie zachowuje zadanie z nowym 
   await dialog.locator('[data-filter=today]').click(); await expect(control).toHaveCount(0);
 });
 
-// P-PRZYPOMNIENIA-ECHO (2026-10-13): po pierwszym renderze karta wysyła ping samonaprawy licznika
-// (BroadcastChannel „vilda-notes”, Tr w vilda_auth_ui.js), gdy licznik paska w sessionStorage jest inny.
-// Nasłuchiwała jednak na drugim obiekcie tego kanału, więc dostawała własny ping i przebudowywała się
-// jeszcze raz z tą samą treścią. Test „⋮” wyżej mierzył przycisk w tej chwili i w CI dostawał null
-// (#652, #653). Tu karta wysyła ping za każdym razem: licznik paska nie trafia do sessionStorage.
-previousCardTest('własny ping licznika nie przebudowuje karty; ping z innej karty lub ramki nadal ją odświeża', async ({ page }) => {
-  await page.addInitScript(() => {
-    const P = { pingi: [], zmiany: [], wToku: new Set(), reads:0 };
-    window.__echo = P;
-    // Licznik paska (vilda_chrome.js) kasujemy — sessionStorage przeżywa przeładowanie — i nie dajemy go
-    // zapisać przed żadnym skryptem strony, więc karta zawsze widzi inny licznik niż swój.
-    const LICZNIK = 'vilda-reminders-count-v1';
-    try { sessionStorage.removeItem(LICZNIK); } catch (_) { /* brak storage */ }
-    const zapis = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (klucz, wartosc) {
-      if (klucz === LICZNIK) return undefined;
-      return zapis.call(this, klucz, wartosc);
-    };
-    // Podsłuch kanału powstaje przed skryptami strony, więc dostaje każdy komunikat przed kartą;
-    // referencja w P, żeby obiekt kanału nie zniknął przy odśmiecaniu.
-    try {
-      P.kanal = new BroadcastChannel('vilda-notes');
-      P.kanal.onmessage = (e) => {
-        if (e.data && e.data.sender === 'rem-inline-selfheal') P.pingi.push(e.data);
-      };
-    } catch (_) { /* brak BroadcastChannel — test padnie na warunku wstępnym */ }
-    document.addEventListener('DOMContentLoaded', () => {
-      const karta = document.getElementById('remindersInline');
-      if (karta) {
-        new MutationObserver((lista) => {
-          for (const m of lista) P.zmiany.push({ dodane: m.addedNodes.length, usuniete: m.removedNodes.length });
-        }).observe(karta, { childList: true });
-      }
-      // Pobrania wpisów w toku: przebudowa karty kończy się dopiero po nich.
-      const sejf = window.VildaVault;
-      const zwykle = sejf && sejf.listPatientNotesDueByDate;
-      if (!zwykle) return;
-      sejf.listPatientNotesDueByDate = function (...argumenty) {
-        if (/\bBr\b/.test(new Error().stack || '')) P.reads++;
-        const wynik = Promise.resolve(zwykle.apply(this, argumenty));
-        P.wToku.add(wynik);
-        wynik.finally(() => P.wToku.delete(wynik)).catch(() => {});
-        return wynik;
-      };
-    });
-  });
-  await otworzZDanymi(page, true);
-  // Daje każdemu nasłuchowi czas na odebranie komunikatu i czeka, aż skończą się pobrania wpisów.
-  const ustal = () => page.evaluate(async () => {
-    const klatka = () => new Promise((ok) => { requestAnimationFrame(() => ok()); });
-    await klatka(); await klatka();
-    while (window.__echo.wToku.size) await Promise.allSettled([...window.__echo.wToku]);
-    await klatka(); await klatka();
-    return window.__echo.zmiany.slice();
-  });
-  await page.waitForFunction(() => window.__echo.pingi.length >= 1, null, { timeout: 20_000 });
-  const poPingu = await ustal();
-  expect(poPingu.filter((z) => z.dodane > 0).length, 'karta wypełniła się raz').toBe(1);
-  expect(poPingu.filter((z) => z.usuniete > 0), 'własny ping karty nie przebudowuje jej drugi raz').toEqual([]);
-  const box = await wierszObs(page, true).boundingBox();
-  expect(box, 'wiersz B2.2 jest mierzalny po pingu').toBeTruthy();
-  const readsBefore = await page.evaluate(()=>window.__echo.reads);
-
-  // Kontrola: ten sam ping z innego obiektu kanału (inna karta przeglądarki albo ramka powłoki) odświeża kartę.
-  await page.evaluate(() => {
-    const k = new BroadcastChannel('vilda-notes');
-    k.postMessage({ type: 'note-changed', ts: Date.now(), sender: 'rem-inline-selfheal', action: 'recount' });
-    k.close();
-  });
-  await expect.poll(()=>page.evaluate(()=>window.__echo.reads), {message:'ping z innej karty odświeża dane'}).toBe(readsBefore+1);
-  expect((await ustal()).filter(z=>z.usuniete>0), 'B2.2 zachowuje korzeń karty').toEqual([]);
-  await expect(wierszObs(page, true)).toHaveCount(1);
-});

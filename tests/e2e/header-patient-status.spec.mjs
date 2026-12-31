@@ -1,4 +1,4 @@
-import { devices, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, fixturePreferences, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
@@ -12,16 +12,16 @@ const LABELS = { saved: 'Zapisano', dirty: 'Niezapisane', new: 'Nowy pacjent', s
 const PATIENT_LABELS = { saved: /^((Wizyta|Edycja) \d{2}\.\d{2} · zapisano|Tylko odczyt)$/u, dirty: 'Niezapisane zmiany',
   saving: 'Zapisywanie…', error: 'Błąd zapisu — dotknij' };
 
-async function emptySyntheticAccount(page, shell) {
+async function emptySyntheticAccount(page) {
   await fixturePreferences(page, { pro: false });
-  await page.goto(shell ? '/app.html#/start' : '/index.html', { waitUntil: 'load' });
-  let owner = shell ? await shellFrame(page) : page;
+  await page.goto('/app.html#/start', { waitUntil: 'load' });
+  let owner = await shellFrame(page);
   await owner.waitForFunction(() => Boolean(window.VildaVault));
   await owner.evaluate(() => window.VildaVault.createUser('E2e#PustyNaglowek!2026', {
     label: 'Fikcyjne puste konto statusu nagłówka', iterations: 10000,
   }));
   await page.reload({ waitUntil: 'load' });
-  owner = shell ? await shellFrame(page) : page;
+  owner = await shellFrame(page);
   await readyForPatient(owner, { pro: false });
   return owner;
 }
@@ -103,9 +103,9 @@ async function expectPopover(page, title, { patientAction } = {}) {
   await expect(status).toHaveAttribute('aria-expanded', 'false');
 }
 
-for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: basic account: inline patient status follows real edits, save outcomes, clear and the 992px breakpoint`, async ({ page }) => {
+test('shell: basic account: inline patient status follows real edits, save outcomes, clear and the 992px breakpoint', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 852 });
-  const owner = await emptySyntheticAccount(page, shell);
+  const owner = await emptySyntheticAccount(page);
   await expectState(page, 'hidden');
   const empty = await anchorGeometry(page);
   await owner.locator('#firstName').fill('Fikcyjny Szkic Nagłówka');
@@ -312,39 +312,4 @@ test('guest shell: Save and Documents keep one line inside 44px actions with fal
   await expect(owner.locator('#height')).toHaveValue('');
   await expect(owner.locator('#firstName')).toHaveValue('');
   await expect(owner.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/u })).toHaveCount(0);
-});
-
-test.describe('physical iPhone inline status', () => {
-  const phone = devices['iPhone 15 Pro'];
-  test.use({ userAgent: phone.userAgent, deviceScaleFactor: phone.deviceScaleFactor,
-    isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
-
-  test('basic account shell: empty, first entry and clear keep the lupa and bell reachable on the real phone layout', async ({ page }) => {
-    const owner = await emptySyntheticAccount(page, true);
-    await expect(page.locator('html')).toHaveClass(/\bvilda-phone\b/);
-    await expectState(page, 'hidden');
-    const actions = page.locator('[data-vilda-chrome-menu-btn], #vildaHeaderSearchBtn, #vildaRemindersBtn, [data-header-menu-save]:visible');
-    const expectActions = async count => {
-      await expect(actions).toHaveCount(count);
-      for (const action of await actions.all()) {
-        await expect(action).toBeVisible();
-        await expect.poll(() => action.evaluate(node => {
-          const r = node.getBoundingClientRect();
-          return r.width >= 44 && r.height >= 44 && node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-        }), { message: 'each real phone header action remains a reachable 44px target' }).toBe(true);
-      }
-    };
-    await expectActions(3);
-    const empty = await anchorGeometry(page);
-    await owner.locator('#firstName').fill('Fikcyjny Szkic Telefonu');
-    await expectState(page, 'new');
-    await expectStable(page, { ...empty, save: expect.objectContaining({ width: 44, height: 44 }) });
-    await expectActions(4);
-    await expectPopover(page, 'Nowy pacjent');
-    await owner.evaluate(() => window.clearAllData());
-    await expectState(page, 'hidden');
-    await expectStable(page, empty);
-    await expectActions(3);
-    await expect(page.locator('body > header input')).toHaveCount(0);
-  });
 });

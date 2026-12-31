@@ -87,13 +87,6 @@ async function wpisz(page, sel, tekst) {
   await page.keyboard.press('Tab');
 }
 
-async function wyczysc(page, sel) {
-  await page.locator(sel).click();
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.press('Backspace');
-  await page.keyboard.press('Tab');
-}
-
 // Każdy krok sprawdzany osobno (miękko): raport pokazuje wszystkie kroki niezgodne z regułą, nie tylko pierwszy.
 const miekko = expect.configure({ soft: true });
 const oczekuj = (page, krok, wzor) => miekko.poll(() => stan(page), { message: krok, timeout: 10_000 }).toMatchObject(wzor);
@@ -116,41 +109,3 @@ test('masa wpisana cyfra po cyfrze przy otwartej karcie daje propozycję program
   await oczekuj(page, 'Genotropin 12 mg, masa „85” cyfra po cyfrze', { masa: '85', podawana: '2.10', kotwica: 'kg', mgNaDobe: 2.1 });
 });
 
-test('po F5 nietknięta propozycja dalej idzie za masą', async ({ page }) => {
-  test.setTimeout(120_000);
-  const id = await docProZPacjentem(page, 'Odswiez');
-  await pokazKarte(page);
-  await wybierz(page, '#therProg', 'SNP');
-  await wybierz(page, '#therDrug', 'Omnitrope 10 mg');
-  await oczekuj(page, 'propozycja przy 33 kg przed F5', { podawana: '0.8', kotwica: 'kg' });
-  // Stan karty DocPro zapisuje się chwilę po zmianie; F5 dopiero po zapisie.
-  await expect.poll(() => page.evaluate(() => window.VildaPersistence.readDocproUi()?.moduleStates?.ghTherapy?.drug ?? null),
-    { timeout: 15_000 }).toBe('Omnitrope 10 mg');
-
-  await page.reload({ waitUntil: 'load' });
-  await docProGotowe(page, id);
-  await pokazKarte(page);
-  await oczekuj(page, 'po F5', { masa: '33', lek: 'Omnitrope 10 mg', podawana: '0.8', kotwica: 'kg' });
-
-  await wpisz(page, '#weight', '40');
-  await oczekuj(page, 'po F5 masa „40”', { masa: '40', podawana: '1.0', kotwica: 'kg', mgNaDobe: 1 });
-});
-
-test('wpisana dawka podawana zostaje po zmianie masy; wyczyszczenie pola wraca do propozycji programu', async ({ page }) => {
-  test.setTimeout(120_000);
-  await docProZPacjentem(page, 'Wpis');
-  await pokazKarte(page);
-  await wybierz(page, '#therProg', 'SNP');
-  await wybierz(page, '#therDrug', 'Omnitrope 10 mg');
-  await oczekuj(page, 'propozycja przy 33 kg', { podawana: '0.8', kotwica: 'kg' });
-
-  await wpisz(page, '#therDailyDoseAbs', '1.2');
-  await oczekuj(page, 'wpis 1,2 mg/d', { podawana: '1.2', kotwica: 'podawana', mgNaDobe: 1.2 });
-  await wpisz(page, '#weight', '40');
-  await oczekuj(page, 'wpis 1,2 mg/d, potem masa „40”', { masa: '40', podawana: '1.2', kotwica: 'podawana', mgNaDobe: 1.2 });
-
-  await wyczysc(page, '#therDailyDoseAbs');
-  await oczekuj(page, 'wyczyszczone pole dawki podawanej przy 40 kg', { masa: '40', podawana: '1.0', kotwica: 'kg', mgNaDobe: 1 });
-  await wpisz(page, '#weight', '33');
-  await oczekuj(page, 'po wyczyszczeniu masa „33”', { masa: '33', podawana: '0.8', kotwica: 'kg', mgNaDobe: 0.8 });
-});

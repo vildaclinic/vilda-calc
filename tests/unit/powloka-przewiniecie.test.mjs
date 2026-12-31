@@ -6,7 +6,7 @@ import { powloka } from '../support/powloka-harness.mjs';
 // w Chromium: ukrycie (display:none) zeruje przewinięcie dokumentu, a ukryta ramka czyta scrollY 0. Tu sprawdzamy
 // kolejność i przypadki brzegowe, których e2e nie rozstrzyga deterministycznie: cel nawigacji (także z historii),
 // nowy dokument w ramce, kilka przełączeń w jednym zadaniu. Przebieg na prawdziwej powłoce:
-// tests/e2e/powloka-przewiniecie-panelu.spec.mjs i powloka-przewiniecie-panelu-mobile.spec.mjs.
+// tests/e2e/powloka-przewiniecie-panelu.spec.mjs.
 
 function przewijana(frame) {
   const w = frame.contentWindow;

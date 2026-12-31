@@ -136,23 +136,6 @@ test('home perinatal: Gabinet browse is read-only in Start and DocPro, and a new
   expect(await saved()).toEqual(storedBefore);
 });
 
-test('home perinatal: pure live preview, native results, symmetric shortcuts and cancel preserve all data', async ({ page }) => {
-  const { frame } = await open(page);
-  const before = await snapshot(frame);
-  const a = await frame.locator('#tannerToggleBtn').boundingBox(), b = await frame.locator('#vhomePerinatalButton').boundingBox();
-  expect(a.height).toBe(b.height); expect(a.width).toBe(b.width); expect(a.y).toBe(b.y);
-  const dialog = await show(frame);
-  await expect(field(dialog, 'weeks')).toBeFocused(); await expect(field(dialog, 'weight')).toHaveValue('1650');
-  await compareSources(dialog); await field(dialog, 'weight').fill('1750');
-  await expect(dialog.locator('[data-home-birth-status]')).toHaveText('Wyniki aktualizowane automatycznie.');
-  await expect.poll(() => dialog.locator('.sga-birth-compare-table').first().innerText()).toContain('SGA');
-  expect(await snapshot(frame)).toEqual(before);
-  page.once('dialog', prompt => prompt.accept()); await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click();
-  expect(await snapshot(frame)).toEqual(before); await expect(frame.locator('#vhomePerinatalButton')).toBeFocused();
-  await show(frame); await expect(field(dialog, 'weight')).toHaveValue('1650');
-  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click();
-});
-
 test('home perinatal: explicit save survives F5, reaches native DocPro and preserves separate perinatal metadata', async ({ page }) => {
   const { frame, id } = await open(page, { shell: true });
   const count = await frame.evaluate(patient => window.VildaVault.getPatient(patient).then(value => value.snapshotCount), id);
@@ -218,18 +201,17 @@ test('home perinatal: mobile uses shared modal geometry and stale owners cannot 
   await expect(page.locator('#mobileBottomDock')).toHaveCSS('visibility', 'visible');
 });
 
-for (const withName of [true, false]) {
-test('home perinatal: a new measurement keeps its encounter and birth data before the first patient save — ' + (withName ? 'named' : 'anonymous'), async ({ page }) => {
+test('home perinatal: a new measurement keeps its encounter and birth data before the first patient save — anonymous', async ({ page }) => {
   const { frame } = await open(page, { perinatal: null });
   await frame.evaluate(() => window.clearAllData());
   await startAnonymousMeasurement(frame);
   await expect(frame.locator('#vhomePerinatalButton')).toBeEnabled();
-  for (const [id, value] of Object.entries({ firstName: withName ? 'Fikcyjny' : '', lastName: withName ? 'Nowy' : '', age: '13', weight: '49', height: '158' }))
+  for (const [id, value] of Object.entries({ firstName: '', lastName: '', age: '13', weight: '49', height: '158' }))
     await frame.locator('#' + id).fill(value);
   await frame.locator('#sex').selectOption('M');
   await frame.waitForFunction(() => window.VildaPersistence.readMainSession()?.user?.height === 158);
   const before = await snapshot(frame);
-  if (!withName) expect(before.payload.name).toBe('');
+  expect(before.payload.name).toBe('');
   expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
   const dialog = await show(frame);
   await field(dialog, 'weeks').selectOption('34'); await field(dialog, 'days').selectOption('2');
@@ -244,4 +226,3 @@ test('home perinatal: a new measurement keeps its encounter and birth data befor
   await expect.poll(() => page.evaluate(() => window.vildaBirthData)).toEqual(saved.birth);
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
 });
-}

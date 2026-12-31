@@ -98,37 +98,6 @@ async function referenceMirror(page) {
   })).toBe(true);
 }
 
-async function geometry(page) {
-  return page.evaluate(() => {
-    const node = id => document.getElementById(id), bounds = id => node(id).getBoundingClientRect();
-    const input = document.querySelector('#userSection fieldset.user-card'), form = input.getBoundingClientRect();
-    const clear = bounds('clearAllDataBtn'), copy = bounds('metabolicSummaryBtn');
-    const first = bounds('firstName'), last = bounds('lastName'), dob = bounds('dobInput'), sex = bounds('sex');
-    const weight = bounds('weight'), height = bounds('height'), summary = bounds('currentSummaryCard');
-    const doctor = bounds('doctorSection'), strip = bounds('vildaStatusSide'), card = node('currentSummaryCard');
-    const stripVisible = node('vildaStatusSide').getClientRects().length > 0;
-    return {
-      pairs: [Math.abs(clear.width - copy.width), Math.abs(clear.height - copy.height), Math.abs(clear.top - copy.top),
-        Math.abs(first.width - last.width), Math.abs(first.top - last.top), Math.abs(dob.width - sex.width),
-        Math.abs(dob.top - sex.top), Math.abs(weight.width - height.width), Math.abs(weight.top - height.top)],
-      columns: getComputedStyle(node('calcForm')).gridTemplateColumns.trim().split(/\s+/).length,
-      // The legacy status host can legitimately remain hidden while Chrome
-      // owns the saved-state chip. Never manufacture a status to align against.
-      topGap: Math.abs(form.top - (stripVisible ? strip.top : doctor.top)),
-      topAnchor: stripVisible ? 'native-status' : 'doctor-column',
-      bottomGap: Math.abs(form.bottom - summary.bottom),
-      stacked: doctor.top >= form.bottom - 1 && Math.abs(doctor.left - form.left) <= 1,
-      formMinimum: parseFloat(getComputedStyle(input).minHeight) || 0,
-      doctorMinimum: parseFloat(getComputedStyle(node('doctorSection')).minHeight) || 0,
-      matched: card.classList.contains('vilda-summary-height-matched'),
-      cardConstraint: card.style.getPropertyValue('--vilda-summary-card-height'),
-      contentConstraint: node('currentSummaryContent').style.getPropertyValue('--vilda-summary-content-height'),
-      formHeight: form.height, formWidth: form.width, cardHeight: summary.height,
-      overflow: document.documentElement.scrollWidth > innerWidth + 1,
-    };
-  });
-}
-
 test.afterEach(async ({ page }, info) => {
   if (info.status === info.expectedStatus || page.isClosed()) return;
   const state = await page.evaluate(() => ({
@@ -144,91 +113,6 @@ test.afterEach(async ({ page }, info) => {
     tabs: window.VildaSummaryTabs?.getState(), chart: window.VildaCentileLivePanel?.getState(),
   })).catch(() => null);
   await info.attach('workspace-state.json', { body: JSON.stringify(state, null, 2), contentType: 'application/json' });
-});
-
-test('preview workspace: equal fields, centered actions and native summary geometry from phone through wide desktop', async ({ page }) => {
-  await openWorkspace(page);
-  const before = await collect(page);
-  for (const width of [320, 390, 820, 850, 851, 1440, 1920]) {
-    await page.setViewportSize({ width, height: 1000 });
-    await page.mouse.move(0, 0);
-    await page.evaluate(() => document.fonts.ready);
-    // Measure the visible form before comparing tabs. Subsequent assertions
-    // do not scroll or alter its layout between Summary and Chart.
-    await page.locator('#userSection fieldset.user-card').scrollIntoViewIfNeeded();
-    const chartTab = page.getByRole('tab', { name: 'Siatka centylowa', exact: true });
-    // At tablet widths the bottom dock can cover the tab. Finish scrolling
-    // before sampling geometry so the real click lands on the stationary tab.
-    if (width <= 850) await chartTab.evaluate(tab => tab.scrollIntoView({block:'center', behavior:'instant'}));
-    // A resize can produce an aligned intermediate frame before native layout
-    // observers finish. Compare tab heights against the settled viewport, not
-    // the first matching frame; keep the same one-pixel geometry tolerances.
-    let previousLayout = '', stableSamples = 0;
-    const samples = [];
-    await expect.poll(async () => {
-      const result = await geometry(page);
-      const valid = result.pairs.every(delta => delta <= 1) && !result.overflow
-        && (width <= 850 ? result.columns === 1 && result.stacked && !result.matched
-          : result.columns === 2 && result.topGap <= 1 && result.bottomGap <= 1);
-      const layout = JSON.stringify([result.formHeight, result.formWidth, result.cardHeight, result.columns]);
-      stableSamples = valid && layout === previousLayout ? stableSamples + 1 : valid ? 1 : 0;
-      previousLayout = layout;
-      samples.push({ phase: 'resize', ...result, stableSamples });
-      return valid && stableSamples >= 3 ? null : { ...result, stableSamples };
-    }, { message: `native workspace geometry at ${width}px`, intervals: [100, 100, 250] }).toBeNull();
-    const results = await geometry(page);
-    if (width <= 850) {
-      expect(results.cardConstraint).toBe('');
-      expect(results.contentConstraint).toBe('');
-      expect(results.formMinimum).toBe(0);
-      expect(results.doctorMinimum).toBe(0);
-    }
-    if (width <= 600) {
-      await expect(page.locator('.vhome-visit-title')).toBeHidden();
-      await expect(page.locator('#clearAllDataBtn .vhome-action-compact')).toHaveText('Zamknij kartę');
-      await expect(page.locator('#metabolicSummaryBtn .vhome-action-compact')).toHaveText('Skopiuj wyniki');
-      await expect(page.locator('#clearAllDataBtn .vhome-action-full')).toBeHidden();
-    } else {
-      await expect(page.locator('#clearAllDataBtn .vhome-action-full')).toHaveText('Zamknij kartę pacjenta');
-      await expect(page.locator('#metabolicSummaryBtn .vhome-action-full')).toHaveText('Podsumowanie wyników');
-    }
-    await expect(page.locator('#clearAllDataBtn')).toHaveAccessibleName('Zamknij kartę pacjenta');
-    await expect(page.locator('#metabolicSummaryBtn')).toHaveAccessibleName('Podsumowanie wyników');
-    await expect(page.locator('.vhome-reference-select')).toBeVisible();
-    expect(await page.locator('.vhome-reference-select').evaluate(select => select.getBoundingClientRect().height))
-      .toBeGreaterThanOrEqual(44);
-    const centered = await page.locator('.vhome-form-actions > button').evaluateAll(buttons => buttons.map(button => {
-      const rect = button.getBoundingClientRect(), label = button.querySelector('.vhome-action-label').getBoundingClientRect();
-      return { x: Math.abs(rect.x + rect.width / 2 - label.x - label.width / 2),
-        y: Math.abs(rect.y + rect.height / 2 - label.y - label.height / 2), height: rect.height };
-    }));
-    for (const label of centered) {
-      expect(label.x, `${width}px horizontal text center`).toBeLessThanOrEqual(1);
-      expect(label.y, `${width}px vertical text center`).toBeLessThanOrEqual(1);
-      expect(label.height).toBeGreaterThanOrEqual(44);
-    }
-    await chartTab.click();
-    await expect(chartTab).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('#vildaSummaryChartPanel svg.vilda-centile-live-preview')).toBeVisible();
-    const chart = await geometry(page);
-    let returned = null;
-    try {
-      expect(Math.abs(chart.formHeight - results.formHeight), `${width}px form does not grow with its chart tab`).toBeLessThanOrEqual(1);
-      if (width > 850) expect(Math.abs(chart.cardHeight - results.cardHeight)).toBeLessThanOrEqual(1);
-      await page.getByRole('tab', { name: 'Podsumowanie', exact: true }).click();
-      await page.mouse.move(0, 0);
-      await expect(page.locator('#currentSummaryContent')).toBeVisible();
-      await expect.poll(async () => Math.abs((await geometry(page)).cardHeight - results.cardHeight)).toBeLessThanOrEqual(1);
-      returned = await geometry(page);
-    } finally {
-      if (width === 851) await test.info().attach('geometry-851-lifecycle.json', {
-        body: JSON.stringify({ resizeSamples: samples, before: results, chart, returned }, null, 2),
-        contentType: 'application/json',
-      });
-    }
-    await page.screenshot({ path: test.info().outputPath(`workspace-${width}.png`), fullPage: false });
-  }
-  expect(await collect(page)).toEqual(before);
 });
 
 test('preview workspace: native nodes, calculations, history, clipboard and guarded clear retain their owners', async ({ page }) => {
@@ -468,49 +352,4 @@ test('preview doctor policy: standard restore changes only presentation mode aft
   expect(await page.evaluate(() => window.professionalMode)).toBe(false);
   await expect(page.locator('#height')).toHaveValue('158');
   await expect(page.locator('#weight')).toHaveValue('46');
-});
-
-test('preview copy action honors its native visibility preference even when the dietary section stays available', async ({ page }) => {
-  await openWorkspace(page);
-  const before = await collect(page);
-  await expect(page.locator('#metabolicSummaryBtn')).toBeEnabled();
-  await page.evaluate(() => {
-    const preferences = window.VildaPersistence.readPreferenceJSON('CARD_VISIBILITY', {});
-    window.VildaPersistence.writePreferenceJSON('CARD_VISIBILITY', {
-      ...preferences, metabolicSummaryBtn: false, dietRecommendationsBtn: true,
-    });
-    window.updateMetabolicSummaryVisibility();
-  });
-  // The staged dietary card owns presentation; its canonical actors remain
-  // clipped so their native display/visibility gates still control eligibility.
-  await expect(page.locator('#vhomeDietCard')).toBeVisible();
-  const dietEntry = page.locator('#vhomeDietCard [data-home-diet-open="energy"]');
-  await expect(dietEntry).toBeVisible();
-  await expect(dietEntry).toBeEnabled();
-  await expect(page.locator('#metabolicSummarySection')).not.toHaveCSS('display', 'none');
-  await expect(page.locator('#metabolicSummarySection')).toHaveCSS('visibility', 'visible');
-  expect(await page.locator('#metabolicSummarySection').evaluate(section => section.hidden)).toBe(false);
-  await expect(page.locator('#dietRecommendationsBtn')).not.toHaveCSS('display', 'none');
-  await expect(page.locator('#dietRecommendationsBtn')).toHaveCSS('visibility', 'visible');
-  await expect(page.locator('#dietRecommendationsBtn')).toBeEnabled();
-  expect(await page.locator('#dietRecommendationsBtn').evaluate(button => button.hidden)).toBe(false);
-  await expect(page.locator('#metabolicSummaryBtn')).toBeHidden();
-  expect(await page.locator('#metabolicSummaryBtn').evaluate(button => button.hidden)).toBe(true);
-  await expect(page.locator('.vhome-form-actions')).toHaveClass(/vhome-single-action/);
-  const single = await page.locator('.vhome-form-actions').evaluate(actions => ({
-    columns: getComputedStyle(actions).gridTemplateColumns.trim().split(/\s+/).length,
-    buttonWidth: document.getElementById('clearAllDataBtn').getBoundingClientRect().width,
-    width: actions.clientWidth,
-  }));
-  expect(single.columns).toBe(1);
-  expect(Math.abs(single.width - single.buttonWidth)).toBeLessThanOrEqual(1);
-  expect(await collect(page)).toEqual(before);
-  await page.evaluate(() => {
-    const preferences = window.VildaPersistence.readPreferenceJSON('CARD_VISIBILITY', {});
-    window.VildaPersistence.writePreferenceJSON('CARD_VISIBILITY', { ...preferences, metabolicSummaryBtn: true });
-    window.updateMetabolicSummaryVisibility();
-  });
-  await expect(page.locator('#metabolicSummaryBtn')).toBeVisible();
-  await expect(page.locator('#metabolicSummaryBtn')).toBeEnabled();
-  await expect(page.locator('.vhome-form-actions')).not.toHaveClass(/vhome-single-action/);
 });

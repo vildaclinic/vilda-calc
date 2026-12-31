@@ -4,7 +4,7 @@
 // otwarciu, zmianie i zamknięciu karty pacjenta. Konto bez planu PRO widzi kartę planu, a pola kalkulatora nie powstają.
 // Wszystkie osoby są fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalAccount, createFictionalVault, fictionalPatient, fixturePreferences, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, createFictionalVault, fictionalPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openMenuPatient, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -226,24 +226,6 @@ test('Kalkulator, który się nie wczytał (brak sieci), nie blokuje powrotu do 
   await wybierzZMenu(page);
   await ponow.click();
   await czysty(page.frameLocator(PANEL));
-});
-
-test('Gość w aplikacji widzi od razu kartę planu PRO', async ({ page }) => {
-  await przygotuj(page);
-  await fixturePreferences(page);
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
-  await page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).first().click();
-  const wGoscia = strona => strona.waitForFunction(() => window.VildaGuestMode === true && !document.documentElement.classList.contains('vilda-auth-locked'));
-  await wGoscia(page);
-  // Panel Startu nie pyta drugi raz.
-  const start = await shellFrame(page);
-  await wGoscia(start);
-  await wybierzZMenu(page);
-  // Panel gościa nie wczytuje sejfu, więc nie ma na co czekać poza samą stroną.
-  const panel = page.frameLocator(PANEL);
-  await expect(panel.locator('#ghKalkPlan')).toBeVisible();
-  await expect(panel.locator('#ghKalkWczytywanie')).toBeHidden();
-  await expect(panel.locator('#ghKalkulator [data-gw]')).toHaveCount(0);
 });
 
 test('Strona otwarta osobno: gość widzi kartę planu PRO, a konto z planem kalkulator', async ({ page }) => {

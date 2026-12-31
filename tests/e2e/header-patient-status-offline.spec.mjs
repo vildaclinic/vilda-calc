@@ -431,282 +431,278 @@ async function searchRoundTrip(page, noteId) {
   await expect(trigger).toBeFocused();
 }
 
-for (const shell of [true, false]) {
-  test(`${shell ? 'app shell' : 'standalone'}: real PWA upgrade keeps the patient and header after a cold offline restart`, async ({ playwright, browserName, launchOptions }, info) => {
-    // Measured 2026-11-10. BASE's changed-asset list is not what makes this
-    // test slow: the service worker update takes 6.0–6.6 s for 7, 51, 70 and
-    // 88 changed files alike, and all list-dependent steps together cost about
-    // 3 s, so a closer BASE would not shorten it. The shell variant needs
-    // 45–48 s alone on a local 4-core machine and 77–81 s with four copies at
-    // once. In seven CI runs of 2026-11-09/10 (shard 5/8) it ran 13 times: six
-    // passed in 149.8–239.3 s, seven hit the former 240 s limit while already
-    // in the final checks (about 250 s needed), on the same commit too.
-    // Standalone took 103–150 s. The limit is about 1.9 times the CI need.
-    test.setTimeout(480_000);
-    const site = await deployment();
-    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'vilda-header-status-offline-'));
-    let context;
-    const launch = offline => playwright[browserName].launchPersistentContext(profile, {
-      ...launchOptions, viewport: { width: 1440, height: 1000 }, baseURL: site.origin,
-      locale: 'pl-PL', timezoneId: 'Europe/Warsaw', serviceWorkers: 'allow', reducedMotion: 'reduce', offline,
-    });
-    try {
-      context = await launch(false);
-      const installer = await context.newPage();
-      await installer.goto('/tests/fixtures/service-worker-runner.html');
-      expect(await activate(installer)).toBe('activated');
-      await cached(installer, site.previousVersion, site.oldResources);
-      const fixture = await createFictionalVault(installer);
-      const baselineEmptyMainSession = await nativeEmptyMainSession(installer);
-      // A NEW native Clear after upgrading leaves both age fields unknown.
-      // This is not migration of the baseline session or an explicit zero age:
-      // only the old collector's synthesized months zero changes to null.
-      // P-PRO-HISTORY (#1362): a PRO draft no longer carries the Free growth section.
-      const { growthBasic: baselineFreeGrowth, ...baselineProSession } = baselineEmptyMainSession;
-      expect(baselineFreeGrowth?.data?.measurements, 'the old build stored an empty Free section').toEqual([]);
-      // P-WIEK-KOSTNY-ODCZYT (#1420): the calculation key ends with the counted bone-age study, here none.
-      const baselineGrowth = baselineProSession.advanced.data;
-      expect(baselineGrowth.calculationFingerprint, 'the old build has no bone-age study in the key').not.toContain('wiek-kostny-odczyt');
-      const emptyMainSession = { ...baselineProSession,
-        advanced: { ...baselineProSession.advanced, data: { ...baselineGrowth,
-          calculationFingerprint: `${baselineGrowth.calculationFingerprint}~["wiek-kostny-odczyt-2",null,false,null]` } },
-        user: { ...baselineProSession.user, ageMonths: null } };
-      await loadPatient(installer, fixture.ids.a, 'restore', { clear: true });
-      await settled(installer);
-      await expect(installer.locator('#currentSummaryContent .professional-summary-main')).toBeVisible();
-      await expect.poll(() => installer.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
-      const noteId = await installer.evaluate(async ({ patientId, title }) => (await window.VildaVault.savePatientNote({
-        patientId, title, body: 'Wyłącznie fikcyjny opis organizacyjny testu PWA, bez zaleceń medycznych.', category: 'observation',
-      })).id, { patientId: fixture.ids.a, title: NOTE });
-      const ids = Object.values(fixture.ids);
-      const beforeUpgrade = await captureColdUpgradeRecords(installer, ids, { includeNotes: true });
-      const previousPresentation = await clinicalView(installer);
-      const userId = await installer.evaluate(() => window.VildaVault.getCurrentUser().userId);
-      await installer.evaluate(() => { window.vildaPersistFlushNow({ force: true }); window.VildaVault.lock('manual'); });
-      await installer.goto('/tests/fixtures/service-worker-runner.html');
-      site.promote();
-      expect(await activate(installer, true)).toBe('activated');
-      await cached(installer, site.currentVersion, site.newResources);
-      await expect.poll(() => installer.evaluate(() => caches.keys())).not.toContain('pwa-kalorii-shell-v' + site.previousVersion);
-      await context.close(); context = null;
-      await site.stop();
-      expect(await fetch(site.origin + '/app.html', { signal: AbortSignal.timeout(3000) }).then(() => false, () => true)).toBe(true);
-
-      // A separate Chromium process must open the upgraded production cache.
-      // No route interception, response substitution or mocked offline page.
-      context = await launch(true);
-      await observeColdUpgradeReceipt(context, beforeUpgrade);
-      const page = await context.newPage();
-      for (const restored of context.pages()) if (restored !== page) await restored.close();
-      const served = new Map(), failures = [], errors = [];
-      page.on('response', response => {
-        const url = new URL(response.url());
-        if (url.origin === site.origin) served.set(url.pathname + (url.pathname.endsWith('.html') ? '' : url.search), response.fromServiceWorker());
-      });
-      page.on('requestfailed', request => {
-        const url = new URL(request.url());
-        if (url.origin === site.origin && !url.pathname.startsWith(PROBE)) failures.push(request.url());
-      });
-      page.on('pageerror', error => errors.push(error.message));
-      await fixturePreferences(page);
-      await page.goto(shell ? '/app.html#/start' : '/index.html', { waitUntil: 'load' });
-      await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
-      expect(await page.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
-      const preLoginPaneAuth = shell ? await bootstrapCreatedPaneAuth(page) : [];
-      const login = page.locator('#vilda-auth-ui-root');
-      await login.getByRole('button', { name: /Fikcyjny sejf testu panelu siatek/ }).click();
-      await login.locator('input[type=password]').fill(PASSWORD);
-      await login.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
-      let owner = shell ? await shellFrame(page) : page;
-      await settled(owner);
-      expect(await owner.evaluate(() => window.VildaVault.getCurrentUser().userId)).toBe(userId);
-      expect(await page.evaluate(prefix => fetch(prefix + Date.now()).then(() => false, () => true), PROBE)).toBe(true);
-      await loadPatient(owner, fixture.ids.a, 'restore', { clear: true });
-      await settled(owner);
-      await projectedState(page, owner, 'saved');
-      const expected = await expectOfflineGrowthSummary(owner, previousPresentation, clinicalView);
-      const afterUpgrade = await captureColdUpgradeRecords(owner, ids, { includeNotes: true });
-      const allowedRawMigration = assertLegacyVisitUpgrade(beforeUpgrade, afterUpgrade, { includeNotes: true });
-      let fingerprint = afterUpgrade.fingerprint;
-      const originalFingerprint = fingerprint;
-      expect(await recordFingerprint(owner, ids)).toBe(fingerprint);
-      await headerAtWidths(page, owner, 'saved', info, shell ? 'shell' : 'standalone');
-      await searchRoundTrip(page, noteId);
-      await expect.poll(() => clinicalView(owner)).toEqual(expected);
-      expect(await recordFingerprint(owner, ids)).toBe(fingerprint);
-
-      if (shell) {
-        await page.evaluate(() => window.VildaShell.navigate('docpro', false));
-        owner = await shellFrame(page, 'DocPro');
-        await settled(owner);
-        await projectedState(page, owner, 'saved');
-        await expect(owner.locator('#weight')).toHaveValue(expected.fields.weight);
-        await expect(owner.locator('#height')).toHaveValue(expected.fields.height);
-        await page.evaluate(() => window.VildaShell.navigate('start', false));
-        owner = await shellFrame(page);
-        await settled(owner);
-        await projectedState(page, owner, 'saved');
-      }
-      await showResumedVisitAnalysis(owner, 'restore');
-      const editedWeight = String(Number(expected.fields.weight) + 1);
-      await owner.locator('#weight').fill(editedWeight);
-      await owner.locator('#weight').blur();
-      await projectedState(page, owner, 'dirty');
-      await headerAtWidths(page, owner, 'dirty', info, shell ? 'shell' : 'standalone');
-      expect(await recordFingerprint(owner, ids), 'editing does not silently persist a new snapshot').toBe(fingerprint);
-      const dirty = await clinicalView(owner);
-      await owner.evaluate(() => window.vildaPersistFlushNow({ force: true }));
-      await page.reload({ waitUntil: 'load' });
-      owner = shell ? await shellFrame(page) : page;
-      await settled(owner);
-      await projectedState(page, owner, 'dirty');
-      await expect(owner.locator('#weight')).toHaveValue(editedWeight);
-      await expect.poll(() => clinicalView(owner)).toEqual(dirty);
-      expect(await recordFingerprint(owner, ids)).toBe(fingerprint);
-      await loadPatient(owner, fixture.ids.a, 'restore');
-      await settled(owner);
-      await projectedState(page, owner, 'saved');
-      await expect.poll(() => clinicalView(owner)).toEqual(expected);
-      expect(await recordFingerprint(owner, ids)).toBe(fingerprint);
-
-      // All three modules must be the upgraded, cached production APIs. Save
-      // below is an actual user click while the origin is stopped and offline.
-      expect(await owner.evaluate(() => ({
-        vaultWitness: typeof window.VildaVault.getCommittedSavePayload,
-        committedWitness: typeof window.VildaDataImportExport.getCommittedSaveWitness,
-        readiness: typeof window.VildaDataImportExport.getSaveReadiness,
-      }))).toEqual({ vaultWitness: 'function', committedWitness: 'function', readiness: 'function' });
-      const beforeOfflineSave = await owner.evaluate(async id => ({
-        patient: await window.VildaVault.getPatient(id), notes: await window.VildaVault.listPatientNotesForPatient(id),
-      }), fixture.ids.a);
-      const untouchedPatient = await owner.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.b);
-      await owner.locator('#weight').fill(editedWeight);
-      await projectedState(page, owner, 'dirty');
-      const dirtyReference = await owner.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint());
-      await owner.locator('#clearAllDataBtn').click();
-      const clearWarning = owner.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
-      await expect(clearWarning).toBeVisible();
-      await clearWarning.getByRole('button', {name:'Wróć do wizyty',exact:true}).click();
-      await expect(clearWarning).toHaveCount(0);
-      await expect(owner.locator('#weight')).toHaveValue(editedWeight);
-      expect(await owner.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint())).toBe(dirtyReference);
-      expect(await recordFingerprint(owner, ids), 'native Dirty/Cancel preserves every stored record and note').toBe(fingerprint);
-      // Reopening this same patient retains the unfinished correction. Select the
-      // other patient and discard it in the real navigation guard, then return
-      // to the saved chart to start a separate consultation and append one snapshot.
-      await openPatientOverview(owner, fixture.ids.b);
-      await loadPatient(owner, fixture.ids.a, 'new');
-      await settled(owner);
-      await owner.locator('#height').fill(expected.fields.height);
-      await owner.locator('#weight').fill(editedWeight);
-      await projectedState(page, owner, 'dirty');
-      expect(await recordFingerprint(owner, ids)).toBe(fingerprint);
-      await owner.evaluate(() => {
-        window.__offlineCommittedSavePublications = [];
-        document.addEventListener('vilda:patient-loaded', event => {
-          if (event.detail?.source === 'save') {
-            // The witness belongs to this publication and expires on the next accepted load.
-            const witness = window.VildaDataImportExport.getCommittedSaveWitness(event.detail);
-            window.__offlineCommittedSavePublications.push({ detail: { ...event.detail }, witness });
-          }
-        });
-      });
-      const saveMenu = await visibleChromeMenu(page);
-      await saveMenu.locator('#saveDataBtnSidebar,[data-drawer-btn="saveDataBtnSidebar"]').click();
-      await projectedState(page, owner, 'saved');
-      const offlineCommit = await owner.evaluate(async id => {
-        const { detail, witness } = window.__offlineCommittedSavePublications.at(-1);
-        const patient = await window.VildaVault.getPatient(id);
-        return { detail, witness, patient, notes: await window.VildaVault.listPatientNotesForPatient(id) };
-      }, fixture.ids.a);
-      expect(offlineCommit.detail).toMatchObject({ source: 'save', patientId: fixture.ids.a, referenceVerified: true });
-      expect(offlineCommit.detail.snapshotId).toBeTruthy();
-      expect(offlineCommit.witness).toMatchObject({ patientId: fixture.ids.a, sourcePatientId: fixture.ids.a,
-        snapshotId: offlineCommit.detail.snapshotId, applySequence: offlineCommit.detail.applySequence });
-      const committedSnapshot = offlineCommit.patient.snapshots.find(snapshot => snapshot.snapshotId === offlineCommit.detail.snapshotId);
-      expect(committedSnapshot.payload.user.weight).toBe(Number(editedWeight));
-      expect(offlineCommit.witness.payload).toEqual(committedSnapshot.payload);
-      expect(offlineCommit.patient.snapshotCount).toBe(beforeOfflineSave.patient.snapshotCount + 1);
-      expect(offlineCommit.patient.snapshots.filter(snapshot => snapshot.snapshotId !== committedSnapshot.snapshotId))
-        .toEqual(beforeOfflineSave.patient.snapshots);
-      expect(offlineCommit.notes).toEqual(beforeOfflineSave.notes);
-      expect(await owner.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.b)).toEqual(untouchedPatient);
-      fingerprint = await recordFingerprint(owner, ids);
-      expect(fingerprint, 'one explicit offline Save creates the only intended record change').not.toBe(originalFingerprint);
-
-      // The new chrome action must execute the native clear while the working
-      // patient is saved, also after a genuine upgrade and cold offline start.
-      await page.setViewportSize({ width: shell ? 390 : 1440, height: 1000 });
-      const menu = await visibleChromeMenu(page), clear = menu.locator('[data-menu-clear]');
-      await expect(clear).toHaveText('Wyczyść');
-      await expect(clear).toHaveAttribute('data-clear-mode', 'patient');
-      await expect(clear).toBeEnabled();
-      await clear.click();
-      await expect(owner.locator('.vug-backdrop')).toHaveCount(0);
-      await expectCleared(page, owner, ids, fingerprint);
-      await clearedAtWidths(page, owner, ids, fingerprint, emptyMainSession, info, shell ? 'shell' : 'standalone');
-      // On a fast machine no autosave has run yet, so request one: the model
-      // must be checked in every run, not only when the native timer wins.
-      await owner.waitForFunction(() => !window.VildaPersistence.isAutosaveSuppressed()
-        && !window.VildaDataImportExport.isMainSessionAutosavePaused());
-      // Same recalculation of the empty form as for the baseline model.
-      await owner.evaluate(() => { window.calculateGrowthAdvanced(); });
-      expect(await owner.evaluate(() => window.VildaDataImportExport.saveMainSessionNow({ force: true }))).toBe(true);
-      expect(await mainSessionModel(owner), 'autosave after Clear stores the native empty PRO model').toEqual(emptyMainSession);
-      await page.reload({ waitUntil: 'load' });
-      owner = shell ? await shellFrame(page) : page;
-      await settled(owner);
-      // A fresh document can serialize the uninitialized chart editor as null.
-      // Native Clear initializes its empty annotation root as {}. Prove that the
-      // newly loaded form has no annotations and that any persisted session
-      // serializes that exact root, with every other baseline field intact.
-      const chartCreator = await owner.evaluate(() => window.VildaDataImportExport.captureCurrentUserDataReadOnly().chartCreator);
-      expect([null, {}]).toContainEqual(chartCreator);
-      await expectCleared(page, owner, ids, fingerprint, { ...emptyMainSession, chartCreator });
-
-      for (const asset of site.newResources.filter(item => item.precached)) {
-        const response = await page.evaluate(async url => {
-          const result = await fetch(url);
-          const digest = await crypto.subtle.digest('SHA-256', await result.arrayBuffer());
-          return { ok: result.ok, sha256: [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('') };
-        }, asset.url);
-        expect(response, asset.url + ' has the reviewed offline bytes').toEqual({ ok: true, sha256: asset.sha256 });
-        expect(served.get(asset.url), asset.url + ' served by the production SW').toBe(true);
-      }
-      expect(errors).toEqual([]);
-      expect(failures).toEqual([]);
-      for (const name of NON_PRECACHE_DIAGNOSTICS) {
-        expect([...served.keys()].some(url => url.split('?')[0] === '/' + name), name + ' is not requested by the offline UI').toBe(false);
-      }
-      expect(changedResources(ROOT, site.names), 'all reviewed production sources stay unchanged during PWA validation').toEqual(site.newResources);
-      expect(sha256(workerSource(ROOT)), 'the production worker stays unchanged during PWA validation').toBe(site.workerSha256);
-      const { stdout: finalCommit } = await execute('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
-      expect(finalCommit.trim(), 'the reviewed commit stays unchanged during PWA validation').toBe(site.sourceCommit);
-      const proof = info.outputPath('header-patient-status-cold-offline-proof.json');
-      fs.writeFileSync(proof, JSON.stringify({ base: BASE, mode: shell ? 'shell' : 'standalone',
-        sourceCommit: site.sourceCommit,
-        previousVersion: site.previousVersion, currentVersion: site.currentVersion,
-        workerSha256: site.workerSha256, unmodifiedProductionUpgrade: true, coldBrowserRestarts: 1, originStopped: true,
-        legacyFullRecordFingerprint: beforeUpgrade.fingerprint, beforeRawVaultFingerprint: beforeUpgrade.rawClinicalFingerprint, upgradedRawVaultFingerprint: afterUpgrade.rawClinicalFingerprint,
-        allowedRawMigration,
-        originalFullRecordFingerprint: originalFingerprint, unchangedFullRecordFingerprintAfterExplicitSave: fingerprint,
-        userId, expectedClinicalView: expected,
-        savedAfterRestore: true, dirtyAfterOfflineReload: true, searchPatientReturn: true,
-        preLoginPaneAuth, nativeSidebarClear: true, nativeDirtyClearCancel: true, emptyAfterOfflineReload: true,
-        offlineCommittedSave: { patientId: offlineCommit.detail.patientId, snapshotId: offlineCommit.detail.snapshotId,
-          applySequence: offlineCommit.detail.applySequence, referenceVerified: true, exactCommittedPayload: true },
-        emptyDefaultMainSession: emptyMainSession,
-        reviewedNativeClearSources: site.nativeClearSources,
-        viewportWidths: [1440, 320, 390, 860], oldResources: site.oldResources, resources: site.newResources,
-        introducedResources: site.introducedResources,
-        productionSourceUntampered: true, nonPrecachedChangedResources: site.changedNonPrecacheResources,
-        failedApplicationRequests: failures, pageErrors: errors,
-      }, null, 2));
-      await info.attach('header-patient-status-cold-offline-proof', { path: proof, contentType: 'application/json' });
-    } finally {
-      if (context) await context.close().catch(() => {});
-      await site.cleanup();
-      fs.rmSync(profile, { recursive: true, force: true });
-    }
+test('app shell: real PWA upgrade keeps the patient and header after a cold offline restart', async ({ playwright, browserName, launchOptions }, info) => {
+  // Measured 2026-11-10. BASE's changed-asset list is not what makes this
+  // test slow: the service worker update takes 6.0–6.6 s for 7, 51, 70 and
+  // 88 changed files alike, and all list-dependent steps together cost about
+  // 3 s, so a closer BASE would not shorten it. The shell variant needs
+  // 45–48 s alone on a local 4-core machine and 77–81 s with four copies at
+  // once. In seven CI runs of 2026-11-09/10 (shard 5/8) it ran 13 times: six
+  // passed in 149.8–239.3 s, seven hit the former 240 s limit while already
+  // in the final checks (about 250 s needed), on the same commit too.
+  // The limit is about 1.9 times the CI need.
+  test.setTimeout(480_000);
+  const site = await deployment();
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'vilda-header-status-offline-'));
+  let context;
+  const launch = offline => playwright[browserName].launchPersistentContext(profile, {
+    ...launchOptions, viewport: { width: 1440, height: 1000 }, baseURL: site.origin,
+    locale: 'pl-PL', timezoneId: 'Europe/Warsaw', serviceWorkers: 'allow', reducedMotion: 'reduce', offline,
   });
-}
+  try {
+    context = await launch(false);
+    const installer = await context.newPage();
+    await installer.goto('/tests/fixtures/service-worker-runner.html');
+    expect(await activate(installer)).toBe('activated');
+    await cached(installer, site.previousVersion, site.oldResources);
+    const fixture = await createFictionalVault(installer);
+    const baselineEmptyMainSession = await nativeEmptyMainSession(installer);
+    // A NEW native Clear after upgrading leaves both age fields unknown.
+    // This is not migration of the baseline session or an explicit zero age:
+    // only the old collector's synthesized months zero changes to null.
+    // P-PRO-HISTORY (#1362): a PRO draft no longer carries the Free growth section.
+    const { growthBasic: baselineFreeGrowth, ...baselineProSession } = baselineEmptyMainSession;
+    expect(baselineFreeGrowth?.data?.measurements, 'the old build stored an empty Free section').toEqual([]);
+    // P-WIEK-KOSTNY-ODCZYT (#1420): the calculation key ends with the counted bone-age study, here none.
+    const baselineGrowth = baselineProSession.advanced.data;
+    expect(baselineGrowth.calculationFingerprint, 'the old build has no bone-age study in the key').not.toContain('wiek-kostny-odczyt');
+    const emptyMainSession = { ...baselineProSession,
+      advanced: { ...baselineProSession.advanced, data: { ...baselineGrowth,
+        calculationFingerprint: `${baselineGrowth.calculationFingerprint}~["wiek-kostny-odczyt-2",null,false,null]` } },
+      user: { ...baselineProSession.user, ageMonths: null } };
+    await loadPatient(installer, fixture.ids.a, 'restore', { clear: true });
+    await settled(installer);
+    await expect(installer.locator('#currentSummaryContent .professional-summary-main')).toBeVisible();
+    await expect.poll(() => installer.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
+    const noteId = await installer.evaluate(async ({ patientId, title }) => (await window.VildaVault.savePatientNote({
+      patientId, title, body: 'Wyłącznie fikcyjny opis organizacyjny testu PWA, bez zaleceń medycznych.', category: 'observation',
+    })).id, { patientId: fixture.ids.a, title: NOTE });
+    const ids = Object.values(fixture.ids);
+    const beforeUpgrade = await captureColdUpgradeRecords(installer, ids, { includeNotes: true });
+    const previousPresentation = await clinicalView(installer);
+    const userId = await installer.evaluate(() => window.VildaVault.getCurrentUser().userId);
+    await installer.evaluate(() => { window.vildaPersistFlushNow({ force: true }); window.VildaVault.lock('manual'); });
+    await installer.goto('/tests/fixtures/service-worker-runner.html');
+    site.promote();
+    expect(await activate(installer, true)).toBe('activated');
+    await cached(installer, site.currentVersion, site.newResources);
+    await expect.poll(() => installer.evaluate(() => caches.keys())).not.toContain('pwa-kalorii-shell-v' + site.previousVersion);
+    await context.close(); context = null;
+    await site.stop();
+    expect(await fetch(site.origin + '/app.html', { signal: AbortSignal.timeout(3000) }).then(() => false, () => true)).toBe(true);
+
+    // A separate Chromium process must open the upgraded production cache.
+    // No route interception, response substitution or mocked offline page.
+    context = await launch(true);
+    await observeColdUpgradeReceipt(context, beforeUpgrade);
+    const page = await context.newPage();
+    for (const restored of context.pages()) if (restored !== page) await restored.close();
+    const served = new Map(), failures = [], errors = [];
+    page.on('response', response => {
+      const url = new URL(response.url());
+      if (url.origin === site.origin) served.set(url.pathname + (url.pathname.endsWith('.html') ? '' : url.search), response.fromServiceWorker());
+    });
+    page.on('requestfailed', request => {
+      const url = new URL(request.url());
+      if (url.origin === site.origin && !url.pathname.startsWith(PROBE)) failures.push(request.url());
+    });
+    page.on('pageerror', error => errors.push(error.message));
+    await fixturePreferences(page);
+    await page.goto('/app.html#/start', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
+    expect(await page.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
+    const preLoginPaneAuth = await bootstrapCreatedPaneAuth(page);
+    const login = page.locator('#vilda-auth-ui-root');
+    await login.getByRole('button', { name: /Fikcyjny sejf testu panelu siatek/ }).click();
+    await login.locator('input[type=password]').fill(PASSWORD);
+    await login.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
+    let owner = await shellFrame(page);
+    await settled(owner);
+    expect(await owner.evaluate(() => window.VildaVault.getCurrentUser().userId)).toBe(userId);
+    expect(await page.evaluate(prefix => fetch(prefix + Date.now()).then(() => false, () => true), PROBE)).toBe(true);
+    await loadPatient(owner, fixture.ids.a, 'restore', { clear: true });
+    await settled(owner);
+    await projectedState(page, owner, 'saved');
+    const expected = await expectOfflineGrowthSummary(owner, previousPresentation, clinicalView);
+    const afterUpgrade = await captureColdUpgradeRecords(owner, ids, { includeNotes: true });
+    const allowedRawMigration = assertLegacyVisitUpgrade(beforeUpgrade, afterUpgrade, { includeNotes: true });
+    let fingerprint = afterUpgrade.fingerprint;
+    const originalFingerprint = fingerprint;
+    expect(await recordFingerprint(owner, ids)).toBe(fingerprint);
+    await headerAtWidths(page, owner, 'saved', info, 'shell');
+    await searchRoundTrip(page, noteId);
+    await expect.poll(() => clinicalView(owner)).toEqual(expected);
+    expect(await recordFingerprint(owner, ids)).toBe(fingerprint);
+
+    await page.evaluate(() => window.VildaShell.navigate('docpro', false));
+    owner = await shellFrame(page, 'DocPro');
+    await settled(owner);
+    await projectedState(page, owner, 'saved');
+    await expect(owner.locator('#weight')).toHaveValue(expected.fields.weight);
+    await expect(owner.locator('#height')).toHaveValue(expected.fields.height);
+    await page.evaluate(() => window.VildaShell.navigate('start', false));
+    owner = await shellFrame(page);
+    await settled(owner);
+    await projectedState(page, owner, 'saved');
+    await showResumedVisitAnalysis(owner, 'restore');
+    const editedWeight = String(Number(expected.fields.weight) + 1);
+    await owner.locator('#weight').fill(editedWeight);
+    await owner.locator('#weight').blur();
+    await projectedState(page, owner, 'dirty');
+    await headerAtWidths(page, owner, 'dirty', info, 'shell');
+    expect(await recordFingerprint(owner, ids), 'editing does not silently persist a new snapshot').toBe(fingerprint);
+    const dirty = await clinicalView(owner);
+    await owner.evaluate(() => window.vildaPersistFlushNow({ force: true }));
+    await page.reload({ waitUntil: 'load' });
+    owner = await shellFrame(page);
+    await settled(owner);
+    await projectedState(page, owner, 'dirty');
+    await expect(owner.locator('#weight')).toHaveValue(editedWeight);
+    await expect.poll(() => clinicalView(owner)).toEqual(dirty);
+    expect(await recordFingerprint(owner, ids)).toBe(fingerprint);
+    await loadPatient(owner, fixture.ids.a, 'restore');
+    await settled(owner);
+    await projectedState(page, owner, 'saved');
+    await expect.poll(() => clinicalView(owner)).toEqual(expected);
+    expect(await recordFingerprint(owner, ids)).toBe(fingerprint);
+
+    // All three modules must be the upgraded, cached production APIs. Save
+    // below is an actual user click while the origin is stopped and offline.
+    expect(await owner.evaluate(() => ({
+      vaultWitness: typeof window.VildaVault.getCommittedSavePayload,
+      committedWitness: typeof window.VildaDataImportExport.getCommittedSaveWitness,
+      readiness: typeof window.VildaDataImportExport.getSaveReadiness,
+    }))).toEqual({ vaultWitness: 'function', committedWitness: 'function', readiness: 'function' });
+    const beforeOfflineSave = await owner.evaluate(async id => ({
+      patient: await window.VildaVault.getPatient(id), notes: await window.VildaVault.listPatientNotesForPatient(id),
+    }), fixture.ids.a);
+    const untouchedPatient = await owner.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.b);
+    await owner.locator('#weight').fill(editedWeight);
+    await projectedState(page, owner, 'dirty');
+    const dirtyReference = await owner.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint());
+    await owner.locator('#clearAllDataBtn').click();
+    const clearWarning = owner.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
+    await expect(clearWarning).toBeVisible();
+    await clearWarning.getByRole('button', {name:'Wróć do wizyty',exact:true}).click();
+    await expect(clearWarning).toHaveCount(0);
+    await expect(owner.locator('#weight')).toHaveValue(editedWeight);
+    expect(await owner.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint())).toBe(dirtyReference);
+    expect(await recordFingerprint(owner, ids), 'native Dirty/Cancel preserves every stored record and note').toBe(fingerprint);
+    // Reopening this same patient retains the unfinished correction. Select the
+    // other patient and discard it in the real navigation guard, then return
+    // to the saved chart to start a separate consultation and append one snapshot.
+    await openPatientOverview(owner, fixture.ids.b);
+    await loadPatient(owner, fixture.ids.a, 'new');
+    await settled(owner);
+    await owner.locator('#height').fill(expected.fields.height);
+    await owner.locator('#weight').fill(editedWeight);
+    await projectedState(page, owner, 'dirty');
+    expect(await recordFingerprint(owner, ids)).toBe(fingerprint);
+    await owner.evaluate(() => {
+      window.__offlineCommittedSavePublications = [];
+      document.addEventListener('vilda:patient-loaded', event => {
+        if (event.detail?.source === 'save') {
+          // The witness belongs to this publication and expires on the next accepted load.
+          const witness = window.VildaDataImportExport.getCommittedSaveWitness(event.detail);
+          window.__offlineCommittedSavePublications.push({ detail: { ...event.detail }, witness });
+        }
+      });
+    });
+    const saveMenu = await visibleChromeMenu(page);
+    await saveMenu.locator('#saveDataBtnSidebar,[data-drawer-btn="saveDataBtnSidebar"]').click();
+    await projectedState(page, owner, 'saved');
+    const offlineCommit = await owner.evaluate(async id => {
+      const { detail, witness } = window.__offlineCommittedSavePublications.at(-1);
+      const patient = await window.VildaVault.getPatient(id);
+      return { detail, witness, patient, notes: await window.VildaVault.listPatientNotesForPatient(id) };
+    }, fixture.ids.a);
+    expect(offlineCommit.detail).toMatchObject({ source: 'save', patientId: fixture.ids.a, referenceVerified: true });
+    expect(offlineCommit.detail.snapshotId).toBeTruthy();
+    expect(offlineCommit.witness).toMatchObject({ patientId: fixture.ids.a, sourcePatientId: fixture.ids.a,
+      snapshotId: offlineCommit.detail.snapshotId, applySequence: offlineCommit.detail.applySequence });
+    const committedSnapshot = offlineCommit.patient.snapshots.find(snapshot => snapshot.snapshotId === offlineCommit.detail.snapshotId);
+    expect(committedSnapshot.payload.user.weight).toBe(Number(editedWeight));
+    expect(offlineCommit.witness.payload).toEqual(committedSnapshot.payload);
+    expect(offlineCommit.patient.snapshotCount).toBe(beforeOfflineSave.patient.snapshotCount + 1);
+    expect(offlineCommit.patient.snapshots.filter(snapshot => snapshot.snapshotId !== committedSnapshot.snapshotId))
+      .toEqual(beforeOfflineSave.patient.snapshots);
+    expect(offlineCommit.notes).toEqual(beforeOfflineSave.notes);
+    expect(await owner.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.b)).toEqual(untouchedPatient);
+    fingerprint = await recordFingerprint(owner, ids);
+    expect(fingerprint, 'one explicit offline Save creates the only intended record change').not.toBe(originalFingerprint);
+
+    // The new chrome action must execute the native clear while the working
+    // patient is saved, also after a genuine upgrade and cold offline start.
+    await page.setViewportSize({ width: 390, height: 1000 });
+    const menu = await visibleChromeMenu(page), clear = menu.locator('[data-menu-clear]');
+    await expect(clear).toHaveText('Wyczyść');
+    await expect(clear).toHaveAttribute('data-clear-mode', 'patient');
+    await expect(clear).toBeEnabled();
+    await clear.click();
+    await expect(owner.locator('.vug-backdrop')).toHaveCount(0);
+    await expectCleared(page, owner, ids, fingerprint);
+    await clearedAtWidths(page, owner, ids, fingerprint, emptyMainSession, info, 'shell');
+    // On a fast machine no autosave has run yet, so request one: the model
+    // must be checked in every run, not only when the native timer wins.
+    await owner.waitForFunction(() => !window.VildaPersistence.isAutosaveSuppressed()
+      && !window.VildaDataImportExport.isMainSessionAutosavePaused());
+    // Same recalculation of the empty form as for the baseline model.
+    await owner.evaluate(() => { window.calculateGrowthAdvanced(); });
+    expect(await owner.evaluate(() => window.VildaDataImportExport.saveMainSessionNow({ force: true }))).toBe(true);
+    expect(await mainSessionModel(owner), 'autosave after Clear stores the native empty PRO model').toEqual(emptyMainSession);
+    await page.reload({ waitUntil: 'load' });
+    owner = await shellFrame(page);
+    await settled(owner);
+    // A fresh document can serialize the uninitialized chart editor as null.
+    // Native Clear initializes its empty annotation root as {}. Prove that the
+    // newly loaded form has no annotations and that any persisted session
+    // serializes that exact root, with every other baseline field intact.
+    const chartCreator = await owner.evaluate(() => window.VildaDataImportExport.captureCurrentUserDataReadOnly().chartCreator);
+    expect([null, {}]).toContainEqual(chartCreator);
+    await expectCleared(page, owner, ids, fingerprint, { ...emptyMainSession, chartCreator });
+
+    for (const asset of site.newResources.filter(item => item.precached)) {
+      const response = await page.evaluate(async url => {
+        const result = await fetch(url);
+        const digest = await crypto.subtle.digest('SHA-256', await result.arrayBuffer());
+        return { ok: result.ok, sha256: [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('') };
+      }, asset.url);
+      expect(response, asset.url + ' has the reviewed offline bytes').toEqual({ ok: true, sha256: asset.sha256 });
+      expect(served.get(asset.url), asset.url + ' served by the production SW').toBe(true);
+    }
+    expect(errors).toEqual([]);
+    expect(failures).toEqual([]);
+    for (const name of NON_PRECACHE_DIAGNOSTICS) {
+      expect([...served.keys()].some(url => url.split('?')[0] === '/' + name), name + ' is not requested by the offline UI').toBe(false);
+    }
+    expect(changedResources(ROOT, site.names), 'all reviewed production sources stay unchanged during PWA validation').toEqual(site.newResources);
+    expect(sha256(workerSource(ROOT)), 'the production worker stays unchanged during PWA validation').toBe(site.workerSha256);
+    const { stdout: finalCommit } = await execute('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
+    expect(finalCommit.trim(), 'the reviewed commit stays unchanged during PWA validation').toBe(site.sourceCommit);
+    const proof = info.outputPath('header-patient-status-cold-offline-proof.json');
+    fs.writeFileSync(proof, JSON.stringify({ base: BASE, mode: 'shell',
+      sourceCommit: site.sourceCommit,
+      previousVersion: site.previousVersion, currentVersion: site.currentVersion,
+      workerSha256: site.workerSha256, unmodifiedProductionUpgrade: true, coldBrowserRestarts: 1, originStopped: true,
+      legacyFullRecordFingerprint: beforeUpgrade.fingerprint, beforeRawVaultFingerprint: beforeUpgrade.rawClinicalFingerprint, upgradedRawVaultFingerprint: afterUpgrade.rawClinicalFingerprint,
+      allowedRawMigration,
+      originalFullRecordFingerprint: originalFingerprint, unchangedFullRecordFingerprintAfterExplicitSave: fingerprint,
+      userId, expectedClinicalView: expected,
+      savedAfterRestore: true, dirtyAfterOfflineReload: true, searchPatientReturn: true,
+      preLoginPaneAuth, nativeSidebarClear: true, nativeDirtyClearCancel: true, emptyAfterOfflineReload: true,
+      offlineCommittedSave: { patientId: offlineCommit.detail.patientId, snapshotId: offlineCommit.detail.snapshotId,
+        applySequence: offlineCommit.detail.applySequence, referenceVerified: true, exactCommittedPayload: true },
+      emptyDefaultMainSession: emptyMainSession,
+      reviewedNativeClearSources: site.nativeClearSources,
+      viewportWidths: [1440, 320, 390, 860], oldResources: site.oldResources, resources: site.newResources,
+      introducedResources: site.introducedResources,
+      productionSourceUntampered: true, nonPrecachedChangedResources: site.changedNonPrecacheResources,
+      failedApplicationRequests: failures, pageErrors: errors,
+    }, null, 2));
+    await info.attach('header-patient-status-cold-offline-proof', { path: proof, contentType: 'application/json' });
+  } finally {
+    if (context) await context.close().catch(() => {});
+    await site.cleanup();
+    fs.rmSync(profile, { recursive: true, force: true });
+  }
+});

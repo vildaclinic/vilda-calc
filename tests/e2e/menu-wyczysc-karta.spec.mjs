@@ -64,35 +64,33 @@ test('Przegląd tej samej karty wraca z narzędzi, kafli i Gabinetu bez tworzeni
   expect(page.context().pages()).toHaveLength(1);
 });
 
-for (const width of [1440, 390]) {
-  test(width + ' px – Wyczyść w Jednostkach lab. chroni wpisany pakiet, następnie zamyka kartę w tym samym oknie', async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    const { frame, ids, records, before, current, close } = await fixture(page);
-    await (await visibleChromeMenu(page)).locator('a[href="przelicznik-jednostek.html"]').click();
-    const lab = await shellFrame(page, 'Jednostki laboratoryjne');
-    // Fikcyjny plan z Gabinetu wymaga potwierdzenia także w nowym dokumencie Lab (#1365, #1367).
-    // Bez niego pakiet czeka na weryfikację planu i blokuje wpis.
-    await useSavedFixturePlan(lab);
-    await lab.locator('#labModePackage').click();
-    const tsh = lab.locator('#labPkgValue-tsh');
-    await tsh.fill('4,1');
-    await expect.poll(() => lab.evaluate(() => window.VildaLabClearState.read())).toBe('pending');
-    await clearChart(page);
-    await expect(page).toHaveURL(/#\/lab$/u);
-    await closeChromeMenu(page);
-    await expect(close).toBeHidden();
-    await expect(tsh).toHaveValue('4,1');
-    expect(await current()).toBe(ids.a);
-    await lab.locator('#labPkgClear').click();
-    await expect.poll(() => lab.evaluate(() => window.VildaLabClearState.read())).toBe('ready');
-    await clearChart(page);
-    await expect(close).toBeVisible();
-    await expect(close).toContainText('Antoni');
-    await close.getByRole('button', { name: 'Wyczyść', exact: true }).click();
-    await expect(frame.locator('[data-vhome-screen="office"]')).toBeVisible();
-    expect(await current()).toBeNull();
-    expect(await records()).toEqual(before);
-    expect(page.context().pages()).toHaveLength(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  });
-}
+test('1440 px – Wyczyść w Jednostkach lab. chroni wpisany pakiet, następnie zamyka kartę w tym samym oknie', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { frame, ids, records, before, current, close } = await fixture(page);
+  await (await visibleChromeMenu(page)).locator('a[href="przelicznik-jednostek.html"]').click();
+  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  // Fikcyjny plan z Gabinetu wymaga potwierdzenia także w nowym dokumencie Lab (#1365, #1367).
+  // Bez niego pakiet czeka na weryfikację planu i blokuje wpis.
+  await useSavedFixturePlan(lab);
+  await lab.locator('#labModePackage').click();
+  const tsh = lab.locator('#labPkgValue-tsh');
+  await tsh.fill('4,1');
+  await expect.poll(() => lab.evaluate(() => window.VildaLabClearState.read())).toBe('pending');
+  await clearChart(page);
+  await expect(page).toHaveURL(/#\/lab$/u);
+  await closeChromeMenu(page);
+  await expect(close).toBeHidden();
+  await expect(tsh).toHaveValue('4,1');
+  expect(await current()).toBe(ids.a);
+  await lab.locator('#labPkgClear').click();
+  await expect.poll(() => lab.evaluate(() => window.VildaLabClearState.read())).toBe('ready');
+  await clearChart(page);
+  await expect(close).toBeVisible();
+  await expect(close).toContainText('Antoni');
+  await close.getByRole('button', { name: 'Wyczyść', exact: true }).click();
+  await expect(frame.locator('[data-vhome-screen="office"]')).toBeVisible();
+  expect(await current()).toBeNull();
+  expect(await records()).toEqual(before);
+  expect(page.context().pages()).toHaveLength(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

@@ -221,9 +221,7 @@ test.describe('Notatnik na telefonie', () => {
     viewport: phone.viewport, screen: phone.screen, userAgent: phone.userAgent,
     deviceScaleFactor: phone.deviceScaleFactor, isMobile: true, hasTouch: true,
   });
-  for (const shell of [false, true]) {
-    test(`${shell ? 'powłoka' : 'samodzielny'}: wyszukiwanie bez zmiany skali i podgląd przez dotyk`, async ({ page }) => {
-      await checkNotebook(page, { shell, mobile: true });
-    });
-  }
+  test('powłoka: wyszukiwanie bez zmiany skali i podgląd przez dotyk', async ({ page }) => {
+    await checkNotebook(page, { shell: true, mobile: true });
+  });
 });

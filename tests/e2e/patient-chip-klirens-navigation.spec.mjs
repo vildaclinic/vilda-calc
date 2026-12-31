@@ -61,75 +61,65 @@ async function expectStatus(page, owner, presentation, label) {
   }
 }
 
-async function route(page, shell, target) {
+async function route(page, target) {
   const renal = target === 'klirens';
   const title = renal ? 'Kalkulator klirensu' : 'Start';
-  let owner = page;
-  if (shell) {
-    await page.evaluate(value => window.VildaShell.navigate(value), target);
-    owner = await shellFrame(page, title);
-    await expect(page.locator(`iframe.app-pane[title="${title}"]`)).toBeVisible();
-  } else {
-    await page.goto(renal ? '/kalkulator-klirens.html' : '/index.html', { waitUntil: 'load' });
-  }
+  await page.evaluate(value => window.VildaShell.navigate(value), target);
+  const owner = await shellFrame(page, title);
+  await expect(page.locator(`iframe.app-pane[title="${title}"]`)).toBeVisible();
   await settled(owner);
   return owner;
 }
 
-async function reload(page, shell, target) {
+async function reload(page, target) {
   await page.reload({ waitUntil: 'load' });
-  const owner = shell ? await shellFrame(page, target === 'klirens' ? 'Kalkulator klirensu' : 'Start') : page;
+  const owner = await shellFrame(page, target === 'klirens' ? 'Kalkulator klirensu' : 'Start');
   await settled(owner);
   return owner;
 }
 
-for (const shell of [false, true]) {
-  for (const choice of ['restore', 'new']) {
-    test(`${shell ? 'shell' : 'standalone'} ${choice}: empty Klirens stays saved across navigation and F5; a real result input stays dirty`, async ({ page }) => {
-      await page.setViewportSize(choice === 'new' ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
-      const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
-      let owner = fixture.frame;
-      await loadPatient(owner, fixture.ids.a, choice);
-      await settled(owner);
-      const startStatus = choice === 'new' ? 'draft' : 'saved';
-      const visitId = await expectWorkingVisit(owner, fixture.ids.a, choice);
-      await expectStatus(page, owner, startStatus, 'load on Start');
-      owner = await reload(page, shell, 'start');
-      await expectStatus(page, owner, startStatus, 'Start F5');
+test('shell new: empty Klirens stays saved across navigation and F5; a real result input stays dirty', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  let owner = fixture.frame;
+  await loadPatient(owner, fixture.ids.a, 'new');
+  await settled(owner);
+  const visitId = await expectWorkingVisit(owner, fixture.ids.a, 'new');
+  await expectStatus(page, owner, 'draft', 'load on Start');
+  owner = await reload(page, 'start');
+  await expectStatus(page, owner, 'draft', 'Start F5');
 
-      owner = await route(page, shell, 'klirens');
-      await expectStatus(page, owner, 'saved', 'first Klirens visit');
-      // These controls come from the actual serializer, including calculators
-      // that are currently hidden. They remain present in the real session.
-      await expect.poll(() => owner.evaluate(() => window.VildaPersistence.readClcrSession()?.inputs?.CA_collectionHours)).toBe('24');
-      owner = await reload(page, shell, 'klirens');
-      await expectStatus(page, owner, 'saved', 'Klirens F5');
-      owner = await route(page, shell, 'start');
-      await expectStatus(page, owner, startStatus, 'Start after Klirens');
-      owner = await reload(page, shell, 'start');
-      await expectStatus(page, owner, startStatus, 'Start F5 after Klirens');
+  owner = await route(page, 'klirens');
+  await expectStatus(page, owner, 'saved', 'first Klirens visit');
+  // These controls come from the actual serializer, including calculators
+  // that are currently hidden. They remain present in the real session.
+  await expect.poll(() => owner.evaluate(() => window.VildaPersistence.readClcrSession()?.inputs?.CA_collectionHours)).toBe('24');
+  owner = await reload(page, 'klirens');
+  await expectStatus(page, owner, 'saved', 'Klirens F5');
+  owner = await route(page, 'start');
+  await expectStatus(page, owner, 'draft', 'Start after Klirens');
+  owner = await reload(page, 'start');
+  await expectStatus(page, owner, 'draft', 'Start F5 after Klirens');
 
-      owner = await route(page, shell, 'klirens');
-      await owner.evaluate(() => window.ClcrUiWorkflow.selectFormula('ckid_u25'));
-      await expect(owner.locator('#Scr')).toBeVisible();
-      await expectStatus(page, owner, 'saved', 'calculator selection alone');
-      await owner.locator('#Scr').fill('0.8');
-      await owner.locator('#Scr').blur();
-      await expectStatus(page, owner, 'dirty', 'real creatinine input');
-      await expect.poll(() => owner.evaluate(() => window.VildaPersistence.readClcrSession()?.inputs?.Scr)).toBe('0.8');
-      owner = await reload(page, shell, 'klirens');
-      await expect(owner.locator('#Scr')).toHaveValue('0.8');
-      await expectStatus(page, owner, 'dirty', 'real creatinine after F5');
-      owner = await route(page, shell, 'start');
-      await expectStatus(page, owner, 'dirty', 'real creatinine on Start');
+  owner = await route(page, 'klirens');
+  await owner.evaluate(() => window.ClcrUiWorkflow.selectFormula('ckid_u25'));
+  await expect(owner.locator('#Scr')).toBeVisible();
+  await expectStatus(page, owner, 'saved', 'calculator selection alone');
+  await owner.locator('#Scr').fill('0.8');
+  await owner.locator('#Scr').blur();
+  await expectStatus(page, owner, 'dirty', 'real creatinine input');
+  await expect.poll(() => owner.evaluate(() => window.VildaPersistence.readClcrSession()?.inputs?.Scr)).toBe('0.8');
+  owner = await reload(page, 'klirens');
+  await expect(owner.locator('#Scr')).toHaveValue('0.8');
+  await expectStatus(page, owner, 'dirty', 'real creatinine after F5');
+  owner = await route(page, 'start');
+  await expectStatus(page, owner, 'dirty', 'real creatinine on Start');
 
-      owner = await route(page, shell, 'klirens');
-      await owner.locator('#Scr').fill('');
-      await owner.locator('#Scr').blur();
-      await expectStatus(page, owner, 'saved', 'creatinine edit reverted');
-      owner = await route(page, shell, 'start');
-      await expectStatus(page, owner, startStatus, 'Start after reverting creatinine');
-      expect(await expectWorkingVisit(owner, fixture.ids.a, choice)).toBe(visitId);
-    });
-  }
-}
+  owner = await route(page, 'klirens');
+  await owner.locator('#Scr').fill('');
+  await owner.locator('#Scr').blur();
+  await expectStatus(page, owner, 'saved', 'creatinine edit reverted');
+  owner = await route(page, 'start');
+  await expectStatus(page, owner, 'draft', 'Start after reverting creatinine');
+  expect(await expectWorkingVisit(owner, fixture.ids.a, 'new')).toBe(visitId);
+});

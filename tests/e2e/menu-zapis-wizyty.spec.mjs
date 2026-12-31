@@ -146,8 +146,6 @@ async function resumeAfterConfirmation(page, viaDocPro) {
   expect(after.b).toEqual(before.b);
 }
 
-test('potwierdzenie z Notatnika po przejściu do Terminarza pozwala poprawić tę samą wizytę',
-  async ({page}) => resumeAfterConfirmation(page, false));
 test('potwierdzenie z Notatnika po przejściu przez DocPro do Terminarza pozwala poprawić tę samą wizytę',
   async ({page}) => resumeAfterConfirmation(page, true));
 

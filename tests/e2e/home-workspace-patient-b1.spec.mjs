@@ -535,68 +535,6 @@ test('B1 treatment: a delayed real pre-write read cannot save after closing the 
   await frame.evaluate(() => { window.__treatmentPreWriteRead.restore(); delete window.__treatmentPreWriteRead; });
 });
 
-test('B1 treatment: an already pending native background read cannot replace a subsequently opened dirty editor', async ({ page }) => {
-  const { frame, id } = await setup(page);
-  const background = await frame.evaluate(async patientId => {
-    const saved = await window.VildaVault.savePatientNote({ patientId, title: 'Fikcyjne tło opóźnionego odczytu B1',
-      body: 'Fikcyjny początkowy zapis tła.', category: 'observation' });
-    return window.VildaVault.getPatientNote(saved.id);
-  }, id);
-  // Gd9 refreshes the independent AuthUI sheet and retains its current tab.
-  await openIndependentCard(frame, id);
-  await selectSection(frame, 'treatment');
-  const parent = await frame.locator(NATIVE).elementHandle(), clinicalBefore = await clinical(frame);
-  await frame.evaluate(patientId => {
-    const vault = window.VildaVault, original = vault.getPatient;
-    let release; const wait = new Promise(resolve => { release = resolve; });
-    const gate = { entered: 0, armed: true, pending: null };
-    vault.getPatient = function (id, ...args) {
-      const actual = Reflect.apply(original, this, [id, ...args]);
-      if (id !== patientId || !gate.armed) return actual;
-      gate.armed = false;
-      return Promise.resolve(actual).then(record => { gate.entered += 1; return wait.then(() => record); });
-    };
-    // Invoke the genuine public card actor with the same background options as
-    // native Gd9. Its returned promise is the deterministic completion witness;
-    // neither the read result nor any authority flag is fabricated by the test.
-    const native = window.VildaAuthUI.showPatientCard(patientId, null,
-      { homePatientPresentation: true, homePatientOpenerId: 'vhomeGabinetAnalysisTab' },
-      { activeTab: 'treatment', _navRestore: true, _syncRefresh: true });
-    gate.pending = Promise.resolve(native).then(value => ({ ok: true, value }), error => ({ ok: false, error: String(error) }));
-    gate.release = async () => { vault.getPatient = original; release(); return gate.pending; };
-    window.__treatmentBackgroundRead = gate;
-  }, id);
-  await expect.poll(() => frame.evaluate(() => window.__treatmentBackgroundRead.entered)).toBe(1);
-  // A changed ordinary note makes the old card fingerprint genuinely stale;
-  // without the late gate this completed background actor would replace it.
-  await frame.evaluate(async noteId => {
-    const payload = structuredClone(await window.VildaVault.exportSyncPayload());
-    const note = payload.patientNotes.find(row => row.id === noteId);
-    note.body = 'Fikcyjny nowszy zapis ujawniany po zakończeniu edycji.';
-    note.updatedAtISO = new Date(Math.max(Date.parse(note.updatedAtISO) + 1000, Date.now())).toISOString();
-    await window.VildaVault.mergeSyncPayload(payload);
-  }, background.id);
-  const recordsBeforeDraft = await records(frame, id);
-  await frame.locator(`${TREATMENT} [data-treatment-action="new-diagnosis"]`).click();
-  const editor = frame.locator(EDITOR); await expect(editor).toBeVisible();
-  await editor.locator('[name="name"]').fill('Fikcyjny prywatny tekst wpisany podczas odczytu w tle.');
-  await chooseDiagnosisCode(editor, 'I10'); const editorRoot = await editor.elementHandle();
-  const completed = await frame.evaluate(() => window.__treatmentBackgroundRead.release());
-  expect(completed.ok).toBe(true);
-  await expect(editor).toBeVisible(); await expect(editor.locator('[name="name"]')).toHaveValue('Fikcyjny prywatny tekst wpisany podczas odczytu w tle.');
-  expect(await parent.evaluate(node => node === document.querySelector('.vhome-native-patient-card'))).toBe(true);
-  expect(await editorRoot.evaluate(node => node === document.querySelector('#vhomePatientTreatmentDialog'))).toBe(true);
-  expect(await records(frame, id)).toEqual(recordsBeforeDraft); expect(await clinical(frame)).toEqual(clinicalBefore);
-  page.once('dialog', dialog => dialog.accept()); await editor.getByRole('button', { name: 'Anuluj', exact: true }).click();
-  await expect(editor).toBeHidden();
-  await expect.poll(() => parent.evaluate(node => node.isConnected)).toBe(false);
-  await expect(frame.locator(NATIVE)).toBeVisible();
-  const notesPanel = await selectSection(frame, 'notes');
-  await expect(notesPanel).toContainText('Fikcyjny nowszy zapis ujawniany po zakończeniu edycji.');
-  expect(await records(frame, id)).toEqual(recordsBeforeDraft); expect(await clinical(frame)).toEqual(clinicalBefore);
-  await frame.evaluate(() => { delete window.__treatmentBackgroundRead; });
-});
-
 test('B1 treatment: locking the real Vault wipes the open editor and never submits its draft', async ({ page }) => {
   const reports = []; await page.exposeFunction('__treatmentLockReport', value => { reports.push(value); });
   const { frame } = await setup(page); await openTreatment(frame);
@@ -621,57 +559,6 @@ test('B1 treatment: locking the real Vault wipes the open editor and never submi
   expect(reports[0].connected).toBe(false); expect(reports[0].text).not.toContain('Fikcyjny prywatny niezapisany wywiad B1.');
   expect(reports[0].values.every(value => value === '')).toBe(true); expect(reports[0].writes).toEqual([]);
   await expect(frame.locator(EDITOR)).toHaveCount(0); await expect(frame.locator(NATIVE)).toHaveCount(0);
-});
-
-test('B1 treatment: native DocPro Notes preserves its card when the treatment editor capability is unavailable', async ({ page }) => {
-  const fixture = await setup(page);
-  const diagnosis = await fixture.frame.evaluate(async patientId => {
-    const scope = window.VildaPatientTreatmentStore.createScope({ vault: window.VildaVault, patientId, isCurrent: () => true });
-    try { return await scope.createDiagnosis({ name: 'Fikcyjne rozpoznanie do odczytu w DocPro', code: 'I10', status: 'active', dateISO: '2026-10-01' }); }
-    finally { scope.dispose(); }
-  }, fixture.id);
-  await page.goto('/docpro.html', { waitUntil: 'load' });
-  await readyForPatient(page); await settled(page);
-  const confirmation = page.locator('#professionalConfirmBtn');
-  if (await confirmation.isVisible()) await confirmation.click();
-  await page.waitForFunction(() => window.VildaDocproStatePersistence?.isReady());
-  expect(await page.evaluate(() => typeof window.VildaHomePatientNative?.decorate)).toBe('undefined');
-  await page.evaluate(patientId => window.VildaAuthUI.showPatientCard(patientId, null, null, { activeTab: 'notes' }), fixture.id);
-  const card = page.locator('.vilda-auth-patient-card:not(.vhome-native-patient-card)');
-  const panel = card.locator('.vilda-patient-tab-content[data-tab="notes"]');
-  await expect(card).toBeVisible(); await expect(panel).toBeVisible();
-  const row = panel.locator(`.vilda-patient-note-card[data-note-id="${diagnosis.id}"]`);
-  await expect(row).toBeVisible();
-  await flushMain(page);
-  const before = { patient: await records(page, fixture.id), other: await records(page, fixture.ids.b), clinical: await clinical(page),
-    docpro: await page.evaluate(() => { const state = structuredClone(window.VildaPersistence.readDocproUi()); if (state) delete state.savedAt; return state; }) };
-  await page.evaluate(() => {
-    const vault = window.VildaVault, originals = {}, calls = [];
-    for (const name of ['savePatientNote', 'savePatientNoteOnce', 'updateExistingPatientNote', 'saveReminderOutcome']) {
-      if (typeof vault[name] !== 'function') continue;
-      originals[name] = vault[name]; vault[name] = function (...args) { calls.push(name); return Reflect.apply(originals[name], this, args); };
-    }
-    window.__b1DocproGuard = { root: document.querySelector('.vilda-auth-patient-card'), panel: document.querySelector('.vilda-patient-tab-content[data-tab="notes"]'), calls,
-      restore() { for (const name of Object.keys(originals)) vault[name] = originals[name]; } };
-  });
-  const question = page.waitForEvent('dialog');
-  const editing = row.getByRole('button', { name: 'Edytuj', exact: true }).click();
-  const alert = await question;
-  expect(alert.type()).toBe('alert');
-  expect(alert.message()).toBe('Otwórz Kartę pacjenta i wybierz Leczenie.');
-  await alert.accept();
-  await editing;
-  expect(await page.evaluate(() => document.querySelector('.vilda-auth-patient-card') === window.__b1DocproGuard.root
-    && document.querySelector('.vilda-patient-tab-content[data-tab="notes"]') === window.__b1DocproGuard.panel)).toBe(true);
-  await expect(card).toBeVisible(); await expect(panel).toBeVisible();
-  await expect(card.locator('.vilda-patient-tab-content:visible')).toHaveCount(1);
-  await expect(page.locator('.vilda-patient-note-editor-overlay, #vhomePatientTreatmentDialog')).toHaveCount(0);
-  await flushMain(page);
-  expect(await page.evaluate(() => window.__b1DocproGuard.calls)).toEqual([]);
-  expect(await records(page, fixture.id)).toEqual(before.patient); expect(await records(page, fixture.ids.b)).toEqual(before.other);
-  expect(await clinical(page)).toEqual(before.clinical);
-  expect(await page.evaluate(() => { const state = structuredClone(window.VildaPersistence.readDocproUi()); if (state) delete state.savedAt; return state; })).toEqual(before.docpro);
-  await page.evaluate(() => { window.__b1DocproGuard.restore(); delete window.__b1DocproGuard; });
 });
 
 test('B1 treatment: genuine reload veto retains an isolated dirty draft and releases protection after Cancel and Vault lock', async ({ page }) => {
@@ -833,39 +720,4 @@ test('ICD-10: pending search cannot overwrite a saved code, physician names rema
   expect(final.diagnoses.find(row => row.id === canonical.id)).toEqual(canonical); expect(final.episodes).toEqual([]);
   expect((await records(frame, id)).patient).toEqual(before.patient.patient);
   expect(await records(frame, ids.b)).toEqual(before.other); expect(await clinical(frame)).toEqual(before.clinical);
-});
-
-test('ICD-10: phone suggestions stay bounded and scroll by keyboard while search and Escape/Cancel leave clinical data unchanged', async ({ page }) => {
-  const { frame, id } = await setup(page);
-  const before = { records: await records(frame, id), clinical: await clinical(frame) };
-  await openTreatment(frame);
-  for (const [width, height] of [[390, 844], [320, 640]]) {
-    await page.setViewportSize({ width, height });
-    await frame.locator(`${TREATMENT} [data-treatment-action="new-diagnosis"]`).click();
-    const editor = frame.locator(EDITOR), query = editor.locator('.vpt-icd10-query');
-    await geometry(frame, EDITOR); await query.fill('E');
-    const popup = editor.getByRole('listbox', { name: 'Kody ICD-10', exact: true });
-    await expect(popup).toBeVisible(); await expect(popup.getByRole('option')).toHaveCount(13);
-    await popup.scrollIntoViewIfNeeded();
-    const bounds = await popup.evaluate(node => {
-      const rect = node.getBoundingClientRect(), owner = node.closest('dialog').getBoundingClientRect();
-      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, height: rect.height,
-        scrollHeight: node.scrollHeight, clientHeight: node.clientHeight, viewportWidth: innerWidth, viewportHeight: innerHeight,
-        ownerTop: owner.top, ownerBottom: owner.bottom, overflow: document.documentElement.scrollWidth - innerWidth };
-    });
-    expect(bounds.left).toBeGreaterThanOrEqual(0); expect(bounds.right).toBeLessThanOrEqual(bounds.viewportWidth);
-    expect(bounds.top).toBeGreaterThanOrEqual(bounds.ownerTop); expect(bounds.bottom).toBeLessThanOrEqual(bounds.ownerBottom);
-    expect(bounds.bottom).toBeLessThanOrEqual(bounds.viewportHeight); expect(bounds.scrollHeight).toBeGreaterThan(bounds.clientHeight);
-    expect(bounds.height).toBeGreaterThan(0); expect(bounds.overflow).toBeLessThanOrEqual(1);
-    await query.press('ArrowUp');
-    await expect(popup.locator('[aria-selected="true"]')).toHaveAttribute('data-icd10-manual', 'true');
-    expect(await popup.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
-    await expect(query).toHaveAttribute('aria-activedescendant', await popup.locator('[aria-selected="true"]').getAttribute('id'));
-    await expect(editor.locator('[name="code"]')).toHaveValue('');
-    await query.press('Escape');
-    await expect(popup).toBeHidden(); await expect(editor).toBeVisible(); await expect(query).toBeFocused();
-    await flushMain(frame); expect(await records(frame, id)).toEqual(before.records); expect(await clinical(frame)).toEqual(before.clinical);
-    await editor.getByRole('button', { name: 'Anuluj', exact: true }).click(); await expect(editor).toBeHidden();
-    expect(await records(frame, id)).toEqual(before.records); expect(await clinical(frame)).toEqual(before.clinical);
-  }
 });

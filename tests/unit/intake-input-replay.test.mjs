@@ -69,7 +69,8 @@ function harness() {
   vm.runInContext('let vildaIntakeUserResetBasis=null; let intakeAutofilledOnce=false;', context);
   for (const name of ['vildaReadIntakeUserResetBasis', 'vildaSameIntakeUserResetBasis',
     'vildaRememberIntakeUserResetBasis', 'vildaCopyVerifiedSaveReceipt', 'resetIntakeCard', 'shouldSuspendIntakeUserReset',
-    'vildaIntakeFormHasChosenVisit', 'wireAutosyncIntakeWithUserData', 'vildaHasIntakeCalculationDom', 'calcEstimatedIntake']) {
+    'vildaIntakeFormHasChosenVisit', 'vildaIntakeFormSavedHere', 'vildaIntakeFormIsNewMeasurement', 'vildaIntakeBasisMonths', 'vildaIntakeRowMonths',
+    'wireAutosyncIntakeWithUserData', 'vildaHasIntakeCalculationDom', 'calcEstimatedIntake']) {
     vm.runInContext(funkcjaZ(appSrc, name), context, { filename: `app.js:${name}` });
   }
   win.wireAutosyncIntakeWithUserData();
@@ -176,14 +177,19 @@ describe('estimated intake: replay is not a patient edit', () => {
   // A Free account has no Gabinet visit. The earlier measurements of a loaded child stay in the restored visit, in the
   // one saved here and in a new measurement (owner decision 2026-12-23): after a change of weight or height, and when
   // the app counts the age again from the birth date of the record. Anything else clears the table.
+  const intakeRow = months => ({ querySelector: field => ({
+    '.intake-ageY': { value: String(Math.floor(months / 12)) }, '.intake-ageM': { value: String(months % 12) },
+  })[field] ?? null });
   const FREE = {
     weight: h => h.event('weight', 'input', '43'),
     height: h => h.event('height', 'input', '152'),
     age: h => { h.elements.get('weight').value = '43'; h.event('ageMonths', 'input', '6'); },
   };
   function freeAccount({ dob = 'record', loading = false, blocked = false, rows = true, restored = true, mode = 'free',
-    choice = 'restore', savedHere = null } = {}) {
+    choice = 'restore', savedHere = null, age = '12', row = 144 } = {}) {
     const h = harness();
+    h.elements.get('age').value = age;
+    h.win.vildaRememberIntakeUserResetBasis();
     Object.assign(h.scope, { choice, savedHere });
     Object.assign(h.win, {
       VildaHomeEncounter: { state: () => ({ mode: 'browse', visitId: null, snapshotId: null, sourceSnapshotId: null }) },
@@ -191,13 +197,13 @@ describe('estimated intake: replay is not a patient edit', () => {
       VildaGrowthMode: { pro: () => mode === 'pro', free: () => mode === 'free', pending: () => mode === 'pending' },
       VildaPersistence: { isGrowthSessionBlocked: () => blocked },
       vildaCurrentGrowthHistoryRestore: () => restored ? { loading, createdPairs: [] } : null,
-      _getIntakeHistoryRows: () => [{}], _intakeRowHasAnyData: () => rows,
+      _getIntakeHistoryRows: () => [intakeRow(row)], _intakeRowHasAnyData: () => rows,
     });
     h.elements.set('dobInput', { dataset: dob ? { dobSource: dob } : {} });
     return h;
   }
   const CLEARED = { history: null, kcal: null, rows: '', result: '' };
-  // An adult without a birth date can be loaded with a blank age. It never counts as a child.
+  // A blank age. An earlier measurement from the age of 18 decides whether it is an adult.
   function noAge(h, months) {
     h.elements.get('age').value = ''; h.elements.get('ageMonths').value = months;
     h.win.calcEstimatedIntake();
@@ -235,7 +241,6 @@ describe('estimated intake: replay is not a patient edit', () => {
     ['another session', {}, h => { h.scope.sessionGeneration++; }],
     ['a locked account', {}, h => { h.scope.unlocked = false; }],
     ['another sex', {}, h => { h.elements.get('sex').value = 'F'; }],
-    ['an adult', {}, h => { h.elements.get('age').value = '18'; h.win.calcEstimatedIntake(); }],
   ])('Free: clears the table as before with %s', (_name, options, prepare = () => {}) => {
     for (const choice of ['restore', 'new']) for (const change of Object.values(FREE)) {
       const h = freeAccount({ choice, ...options });
@@ -252,13 +257,99 @@ describe('estimated intake: replay is not a patient edit', () => {
     ['weight after an age changed without its own event', {}, h => { h.elements.get('age').value = '11'; h.event('weight', 'input', '43'); }],
     ['weight without an age', {}, h => { noAge(h, ''); FREE.weight(h); }],
     ['height with zero months and no years', {}, h => { noAge(h, '0'); FREE.height(h); }],
-    ['weight on the day of the 18th birthday', {}, h => { h.elements.get('weight').value = '43'; h.event('age', 'input', '18'); }],
   ])('Free: clears the table as before after a change of %s', (_name, options, change) => {
     for (const choice of ['restore', 'new']) {
       const h = freeAccount({ choice, ...options });
       (FREE[change] || change)(h);
       expect(h.state()).toEqual(CLEARED);
     }
+  });
+
+  // P-FREE-DOROSLY-HISTORIA (accepted by the owner on 2026-12-30): an adult keeps the earlier measurements, too.
+  const ADULT = { age: '40', row: 456 }, DIMENSIONS = [FREE.weight, FREE.height];
+  const kept = (h, change) => {
+    const before = h.state();
+    change(h);
+    expect(h.state()).toEqual({ ...CLEARED, rows: before.rows });
+    expect(h.win.debouncedIntakeCalc).toHaveBeenCalled();
+  };
+
+  it('Free: keeps the earlier measurements of a loaded adult and on the 18th birthday', () => {
+    for (const choice of ['restore', 'new']) {
+      for (const change of Object.values(FREE)) kept(freeAccount({ ...ADULT, choice }), change);
+      kept(freeAccount({ age: '17', choice }), h => { h.elements.get('weight').value = '43'; h.event('age', 'input', '18'); });
+    }
+  });
+
+  it('Free: keeps them while the age of an adult without a birth date is typed in a new measurement', () => {
+    const h = freeAccount({ ...ADULT, dob: '', choice: 'new' });
+    for (const [id, value] of [['age', ''], ['height', '166'], ['age', '4'], ['age', '41'], ['ageMonths', '2'], ['weight', '66']]) {
+      kept(h, () => h.event(id, 'input', value));
+      h.win.calcEstimatedIntake();
+    }
+  });
+
+  it('Free: keeps them for an adult without a card, and for one saved from the form, only with the same age and sex', () => {
+    for (const options of [{ restored: false }, {}]) for (const change of DIMENSIONS) {
+      const h = freeAccount({ ...ADULT, dob: '', choice: null, ...options });
+      h.scope.patientId = null; h.win.vildaRememberIntakeUserResetBasis();
+      kept(h, change);
+    }
+    // A person from a loaded file: the app counts the age again from its birth date.
+    const file = freeAccount({ ...ADULT, choice: null });
+    file.scope.patientId = null; file.win.vildaRememberIntakeUserResetBasis();
+    kept(file, FREE.age);
+    for (const change of DIMENSIONS) {
+      kept(freeAccount({ ...ADULT, dob: '', restored: false, choice: 'restore', savedHere: '1' }), change);
+    }
+  });
+
+  it.each([
+    ['a chooser closed without a choice', { choice: null }], ['a record that is still loading', { loading: true }],
+    ['a plan changed in the open tab', { blocked: true }], ['no earlier measurement', { rows: false }],
+    ['rows that belong to no restored record', { restored: false }],
+    ['another patient', {}, h => { h.scope.patientId = 'fictional-other'; }],
+    ['another load', {}, h => { h.scope.sequence++; }],
+    ['another sex', {}, h => { h.elements.get('sex').value = 'F'; }],
+  ])('Free: still clears the table of an adult with %s', (_name, options, prepare = () => {}) => {
+    for (const change of Object.values(FREE)) {
+      const h = freeAccount({ ...ADULT, ...options });
+      prepare(h);
+      change(h);
+      expect(h.state()).toEqual(CLEARED);
+    }
+  });
+
+  it('Free: an age typed by hand clears the restored visit of an adult as before, and keeps the growth rows', () => {
+    const h = freeAccount({ ...ADULT, dob: '' });
+    h.win.vildaReleaseAdultBasicGrowth = vi.fn();
+    h.event('age', 'input', '41');
+    expect(h.state()).toEqual(CLEARED);
+    expect(h.win.vildaReleaseAdultBasicGrowth).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['age', '40', '41', [true]], ['age', '40', '9', [true]], ['age', '9', '40', [false]], ['sex', '40', 'F', [true]],
+    ['age', '9', '10', null], ['sex', '9', 'F', null],
+  ])('Free, no card: a change of %s from %s to %s clears both histories only for an adult', (field, age, value, call) => {
+    const h = freeAccount({ age, row: 60, dob: '', restored: false, choice: null }), release = h.win.vildaReleaseAdultBasicGrowth = vi.fn();
+    h.scope.patientId = null; h.win.vildaRememberIntakeUserResetBasis();
+    h.event(field, 'input', value);
+    expect(h.state()).toEqual(CLEARED);
+    expect(release.mock.calls).toEqual(call ? [call] : []);
+  });
+
+  it('Free, no card: a zero typed into blank months is the same age and keeps both histories of an adult', () => {
+    const h = freeAccount({ ...ADULT, dob: '', restored: false, choice: null }), release = h.win.vildaReleaseAdultBasicGrowth = vi.fn();
+    h.scope.patientId = null; h.elements.get('ageMonths').value = ''; h.win.vildaRememberIntakeUserResetBasis();
+    kept(h, () => h.event('ageMonths', 'input', '0'));
+    h.win.calcEstimatedIntake();
+    kept(h, () => h.event('ageMonths', 'input', ''));
+    expect(release).not.toHaveBeenCalled();
+    h.win.calcEstimatedIntake();
+    h.event('ageMonths', 'input', '6');
+    expect(h.state()).toEqual(CLEARED);
+    expect(release.mock.calls).toEqual([[true]]);
   });
 
   // "New measurement" blanks weight and height. The first typed value must not empty the table: the last saved

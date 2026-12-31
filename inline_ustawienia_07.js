@@ -596,7 +596,8 @@
     'start-synchronizacji': 'Zaktualizujesz j\u0105 po zako\u0144czeniu synchronizacji. Ponowne uruchomienie teraz przerwa\u0142oby pobieranie danych.',
     'nowe-urzadzenie': 'Zaktualizujesz j\u0105 po zako\u0144czeniu przenoszenia danych na to urz\u0105dzenie.',
     'przerwana-praca': 'Zaktualizujesz j\u0105 po zamkni\u0119ciu okna przerwanej pracy.',
-    'tryb-chmurowy': 'Zaktualizujesz j\u0105 po wczytaniu danych z chmury.'
+    'tryb-chmurowy': 'Zaktualizujesz j\u0105 po wczytaniu danych z chmury.',
+    'wysylanie-zmian': 'Zaktualizujesz j\u0105 po wys\u0142aniu zapisanych zmian do chmury.'
   };
   var Bau_POWOD_INNY = 'Zaktualizujesz j\u0105, gdy sko\u0144czy si\u0119 trwaj\u0105ca operacja.';
   var Bau = {

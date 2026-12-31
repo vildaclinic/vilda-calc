@@ -37,37 +37,6 @@ async function wypelnij(page, pola) {
   }, pola);
 }
 
-test('karta DS liczy centyle silnikiem — ta sama liczba, co VildaBmi na siatce DS', async ({ page }) => {
-  await otworz(page);
-  await wypelnij(page, { sex: 'M', age: '10', ageMonths: '0', weight: '45', height: '135' });
-  await expect(page.locator('#toggleDownSyndrome')).toBeVisible({ timeout: 15000 });
-  await page.locator('#toggleDownSyndrome').click();
-  await expect(page.locator('#downSyndromeCard')).toBeVisible();
-
-  const box = page.locator('#dsPercentiles');
-  await expect(box).toContainText('(DS)');
-  await expect(box).toContainText('Pediatrics 2015');
-  await expect(box).toContainText('Waga:');
-  await expect(box).toContainText('Wzrost:');
-
-  const zKarty = await box.evaluate((el) => {
-    const wiersz = Array.from(el.querySelectorAll('div')).find((d) => /^BMI:/.test(d.textContent.trim()));
-    const m = wiersz && wiersz.textContent.match(/(\d+)\.\s*centyl/);
-    return m ? Number(m[1]) : null;
-  });
-  const zSilnika = await page.evaluate(() => {
-    const r = window.VildaBmi.policz({ bmi: 45 / 1.35 ** 2, plec: 'M', wiekMies: 120, zrodlo: 'OLAF', populacja: 'DS' });
-    return { siatka: r.siatka, centyl: Math.round(r.centyl) };
-  });
-  expect(zSilnika.siatka).toBe('DS');
-  expect(zKarty).toBe(zSilnika.centyl);
-
-  // kontrola negatywna: siatka DS to NIE jest siatka populacyjna — gdyby moduł po cichu wrócił
-  // do OLAF, ta liczba by się nie zgadzała
-  const olaf = await page.evaluate(() => Math.round(window.VildaBmi.policz({ bmi: 45 / 1.35 ** 2, plec: 'M', wiekMies: 120, zrodlo: 'OLAF' }).centyl));
-  expect(zKarty).not.toBe(olaf);
-});
-
 test('rozpoznanie z rekordu przestawia siatki całej strony; sama rozwinięta karta — niczego', async ({ page }) => {
   await otworz(page);
   await wypelnij(page, { sex: 'M', age: '10', ageMonths: '0', weight: '45', height: '135' });

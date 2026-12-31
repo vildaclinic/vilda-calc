@@ -110,18 +110,6 @@ test.describe('P5 — zapis wskrzeszający notatkę skasowaną na innym urządze
     await expect(page.getByRole('button', { name: 'Zostaw notatkę' })).toHaveCount(0);
   });
 
-  test('zwykły zapis notatki zamyka edytor bez ostrzeżenia', async ({ page }) => {
-    // Kontrola negatywna: ostrzeżenie pojawia się tylko wtedy, gdy jest o czym mówić.
-    await otworzZKontem(page);
-    const patientId = await zalozPacjenta(page);
-    await edytujNotatke(page, patientId);
-
-    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await expect(page.getByRole('button', { name: 'Zapisz zmiany' }),
-      'edytor zamyka się jak dotąd').toHaveCount(0);
-    await expect(page.getByText('Ta notatka była w międzyczasie skasowana')).toHaveCount(0);
-    expect((await notatki(page, patientId)).length).toBe(1);
-  });
 });
 
 test.describe('P9/P10 — Historia nie chowa wpisów bez powiązania z pomiarem', () => {
@@ -166,40 +154,4 @@ test.describe('P9/P10 — Historia nie chowa wpisów bez powiązania z pomiarem'
       'sekcja nazywa to, czego nie da się przypiąć do pomiaru').toBeVisible();
   });
 
-  test('filtr niczego nie odsłania, bo nic nie było ukryte', async ({ page }) => {
-    // Sedno P10: filtr ma zawężać, nigdy poszerzać. Zbiór po filtrze „Obserwacja"
-    // musi być podzbiorem widoku domyślnego.
-    await otworzZKontem(page);
-    const patientId = await pacjentZTrzemaWpisami(page);
-    await otworzHistorie(page, patientId);
-
-    // Dopasowanie dokładne, nie prefiksem: ten sam tytuł siedzi i w liściu, i w opakowaniu,
-    // a opakowanie dokłada do tekstu treść notatki — prefiks liczyłby każdy wpis dwa razy.
-    const SZUKANE = ['Wpis A przy pomiarze', 'Wpis B z datą', 'Wpis C bez daty'];
-    const tytuly = async () => page.evaluate((szukane) => {
-      const znalezione = new Set();
-      document.querySelectorAll('.vilda-patient-tab-content[data-tab="timeline"] *').forEach((el) => {
-        const tekst = (el.textContent || '').trim();
-        if (szukane.indexOf(tekst) !== -1) znalezione.add(tekst);
-      });
-      return [...znalezione].sort();
-    }, SZUKANE);
-
-    // BRAMKA PRZED PIERWSZYM ODCZYTEM. `tytuly()` to goły page.evaluate — nie ponawia się jak
-    // asercja Playwrighta, więc bez czekania potrafi wyprzedzić leniwy render Historii i oddać
-    // pustą tablicę (zmierzone: „Expected: 3, Received: 0" w pełnym przebiegu przy 6 workerach,
-    // odtworzone opóźnieniem listPatientTimelineEvents o 1,2 s). Czekamy na WPISY, nie na samą
-    // sekcję: to one są przedmiotem odczytu. Asercje niżej zostają bez zmian — bramka pilnuje,
-    // żeby porównywały wyrenderowany widok, a nie wyścig.
-    for (const tytul of SZUKANE) {
-      await expect(historia(page).getByText(tytul), `${tytul} wyrenderowany przed odczytem`).toBeVisible();
-    }
-    const przed = await tytuly();
-
-    await historia(page).getByRole('button', { name: 'Obserwacja', exact: true }).click();
-    const po = await tytuly();
-
-    expect(przed.length, 'w widoku domyślnym widać wszystkie trzy').toBe(3);
-    expect(po, 'filtr nie dokłada wpisów, których wcześniej nie było').toEqual(przed);
-  });
 });

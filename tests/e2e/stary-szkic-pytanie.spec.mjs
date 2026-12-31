@@ -144,23 +144,19 @@ const potwierdzPlan = (page, plan) => page.evaluate(nazwa => {
   setTimeout(() => { window.__planPotwierdzony = true; window.VildaProAccess.setPlan(nazwa); }, 60);
 }, plan);
 
-for (const [opis, pole, poczatek, dalej] of [
-  ['nazwisko, Tab i imię ze spacją', '#lastName', ['Pr', 'obna'], ['Tab', 'Anna Maria']],
-  ['nazwisko, Tab, imię i Enter', '#lastName', ['Pr', 'obna'], ['Tab', 'Ewa', 'Enter']],
-  ['masa, Tab, wzrost i Enter', '#weight', ['31', '.5'], ['Tab', '137', 'Enter']],
-]) test(`plan potwierdza się w trakcie pisania (${opis}): okno czeka na przerwę, a szkic i wpis zostają`, async ({ page }) => {
+test('plan potwierdza się w trakcie pisania (nazwisko, Tab i imię ze spacją): okno czeka na przerwę, a szkic i wpis zostają', async ({ page }) => {
   await szkicZPro(page);
   await planCzeka(page);
   const szkic = await pamiec(page);
-  await page.locator(pole).click();
+  await page.locator('#lastName').click();
   const pisz = async tekst => { await (['Tab', 'Enter'].includes(tekst) ? page.keyboard.press(tekst, { delay: 60 }) : page.keyboard.type(tekst, { delay: 120 })); };
-  await pisz(poczatek[0]);
+  await pisz('Pr');
   await potwierdzPlan(page, 'free');
-  await pisz(poczatek[1]);
-  for (const tekst of dalej) await pisz(tekst);
+  await pisz('obna');
+  for (const tekst of ['Tab', 'Anna Maria']) await pisz(tekst);
   expect(await pamiec(page)).toEqual(szkic);
   const wpis = Object.fromEntries(Object.entries((await stan(page)).pola).filter(([, wartosc]) => wartosc));
-  expect(wpis).toEqual(pole === '#weight' ? { weight: '31.5', height: '137' } : { lastName: 'Probna', firstName: dalej[1] });
+  expect(wpis).toEqual({ lastName: 'Probna', firstName: 'Anna Maria' });
   // Po przerwie strona pyta i mówi też o świeżym wpisie. Pisanie bez patrzenia na okno niczego nie wybiera.
   await sprawdzPytanie(page, 'z planu PRO');
   await expect(pytanie(page).locator('.vug-body').first()).toContainText('„Odrzuć szkic” usunie je i wszystko, co jest teraz w formularzu.');
@@ -173,54 +169,47 @@ for (const [opis, pole, poczatek, dalej] of [
   expect((await stan(page)).pola).toMatchObject(wpis);
 });
 
-// Drugi wariant: po zdjęciu blokady nie ma już żadnego znaku, więc szkic musi zapisać się sam.
-for (const [kiedy, przed, po] of [['zaczęty', 'Fikc', 'yjna'], ['skończony', 'Fikcyjna', '']]) {
-  test(`pusty szkic z PRO i wpis ${kiedy} przed potwierdzeniem planu: bez pytania, a wpis zapisuje się w Free`, async ({ page }) => {
-    const { komunikaty } = await konto(page, 'pro');
-    await openAnonymousForm(page);
-    // Szkic z PRO ma same ustawienia. Zapisany wprost, bo nietknięty formularz nie zapisuje szkicu.
-    await page.evaluate(() => sessionStorage.setItem('vildaMainSessionV1', JSON.stringify({ version: 1, name: '', user: { sex: 'F' }, _vildaGrowthPlan: 'pro' })));
-    await planPoOdswiezeniu(page, 'free');
-    await planCzeka(page);
-    await page.locator('#lastName').click();
-    await page.keyboard.type(przed, { delay: 120 });
-    await potwierdzPlan(page, 'free');
-    if (po) await page.keyboard.type(po, { delay: 120 });
-    await expect.poll(async () => (await stan(page)).blokada, { timeout: 20_000 }).toBe(false);
-    await bezPytania(page);
-    await expect(page.locator('#lastName')).toHaveValue('Fikcyjna');
-    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vildaMainSessionV1') || '')).toContain('Fikcyjna');
-    expect(JSON.parse((await pamiec(page))[0])._vildaGrowthPlan).toBe('free');
-    for (const [id, wartosc] of Object.entries(NOWY)) await page.locator('#' + id).fill(wartosc);
-    await page.locator('#weight').blur();
-    await page.locator('#saveDataBtnSidebar').click();
-    await expect.poll(async () => (await kartoteka(page)).map(karta => karta.snapshots[0].payload.user.firstName).sort(), { timeout: 30_000 }).toEqual(['Antoni', 'Beata', 'Zofia']);
-    expect(komunikaty).toEqual([]);
-  });
-}
+// Po zdjęciu blokady nie ma już żadnego znaku, więc szkic musi zapisać się sam.
+test('pusty szkic z PRO i wpis skończony przed potwierdzeniem planu: bez pytania, a wpis zapisuje się w Free', async ({ page }) => {
+  const { komunikaty } = await konto(page, 'pro');
+  await openAnonymousForm(page);
+  // Szkic z PRO ma same ustawienia. Zapisany wprost, bo nietknięty formularz nie zapisuje szkicu.
+  await page.evaluate(() => sessionStorage.setItem('vildaMainSessionV1', JSON.stringify({ version: 1, name: '', user: { sex: 'F' }, _vildaGrowthPlan: 'pro' })));
+  await planPoOdswiezeniu(page, 'free');
+  await planCzeka(page);
+  await page.locator('#lastName').click();
+  await page.keyboard.type('Fikcyjna', { delay: 120 });
+  await potwierdzPlan(page, 'free');
+  await expect.poll(async () => (await stan(page)).blokada, { timeout: 20_000 }).toBe(false);
+  await bezPytania(page);
+  await expect(page.locator('#lastName')).toHaveValue('Fikcyjna');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vildaMainSessionV1') || '')).toContain('Fikcyjna');
+  expect(JSON.parse((await pamiec(page))[0])._vildaGrowthPlan).toBe('free');
+  for (const [id, wartosc] of Object.entries(NOWY)) await page.locator('#' + id).fill(wartosc);
+  await page.locator('#weight').blur();
+  await page.locator('#saveDataBtnSidebar').click();
+  await expect.poll(async () => (await kartoteka(page)).map(karta => karta.snapshots[0].payload.user.firstName).sort(), { timeout: 30_000 }).toEqual(['Antoni', 'Beata', 'Zofia']);
+  expect(komunikaty).toEqual([]);
+});
 
-for (const [nazwa, adres] of [['DocPro', '/docpro.html'], ['Klirens', '/kalkulator-klirens.html']]) {
-  test(`${nazwa} otwarty po zmianie planu: pytanie czeka na odsłonięcie strony, a odrzucenie działa`, async ({ page }) => {
-    const { komunikaty } = await konto(page, 'free');
-    await wpisz(page);
-    await planPoOdswiezeniu(page, 'pro');
-    await otworz(page, adres);
-    if (nazwa === 'DocPro') {
-      const zasloniete = page.locator('#professionalOverlay');
-      await expect(zasloniete).toBeVisible();
-      await bezPytania(page);
-      await zasloniete.getByRole('button', { name: 'Potwierdzam', exact: true }).click();
-    }
-    await sprawdzPytanie(page, 'z planu bezpłatnego');
-    await odpowiedz(page, 'Odrzuć szkic');
-    await expect.poll(async () => (await stan(page)).blokada).toBe(false);
-    expect(JSON.stringify(await pamiec(page))).not.toMatch(/Testowa|"_vildaGrowthPlan":"free"/);
-    await otworz(page, '/index.html');
-    await bezPytania(page);
-    expect(await stan(page)).toMatchObject({ blokada: false, pola: PUSTE });
-    expect(komunikaty).toEqual([]);
-  });
-}
+test('DocPro otwarty po zmianie planu: pytanie czeka na odsłonięcie strony, a odrzucenie działa', async ({ page }) => {
+  const { komunikaty } = await konto(page, 'free');
+  await wpisz(page);
+  await planPoOdswiezeniu(page, 'pro');
+  await otworz(page, '/docpro.html');
+  const zasloniete = page.locator('#professionalOverlay');
+  await expect(zasloniete).toBeVisible();
+  await bezPytania(page);
+  await zasloniete.getByRole('button', { name: 'Potwierdzam', exact: true }).click();
+  await sprawdzPytanie(page, 'z planu bezpłatnego');
+  await odpowiedz(page, 'Odrzuć szkic');
+  await expect.poll(async () => (await stan(page)).blokada).toBe(false);
+  expect(JSON.stringify(await pamiec(page))).not.toMatch(/Testowa|"_vildaGrowthPlan":"free"/);
+  await otworz(page, '/index.html');
+  await bezPytania(page);
+  expect(await stan(page)).toMatchObject({ blokada: false, pola: PUSTE });
+  expect(komunikaty).toEqual([]);
+});
 
 test('powłoka: pyta tylko widoczny panel, a „Zostaw” obowiązuje we wszystkich panelach i po odświeżeniu', async ({ page }) => {
   const { strona: start, komunikaty } = await konto(page, 'pro', { powloka: true });

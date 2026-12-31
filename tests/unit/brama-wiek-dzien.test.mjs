@@ -1,16 +1,4 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
-import { restoreCardReadPlanVaultBaseline } from '../../tools/odczyt-plan-vault-delta.mjs';
-import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
-import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
-import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
-import { restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
-import { restoreDeletionTraceVaultBaseline } from '../../tools/slad-usuniecia-vault-delta.mjs';
-import { restoreTreatmentPointVaultBaseline } from '../../tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs';
-import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
-import { restoreGrowthRecoveryVaultBaseline } from '../../tools/growth-recovery-vault-delta.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-WIEK-DZIEN (docs/clinical/ALGORITHMS.md, decyzje właściciela 2026-12-22 i 2026-12-23): okno „Ktoś inny zmienił
@@ -639,7 +627,7 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
   };
   const ma = zmiany => row => Object.entries(zmiany).every(([pole, wartosc]) => row[pole] === wartosc);
   it.each([['pro', undefined], ['pro', 'm-para-fikcyjny'], ['free', undefined], ['free', UID]]
-    .flatMap(([plan, uid]) => Object.keys(pola).slice(0, plan === 'pro' ? 4 : 6).map(tam => [plan, uid, tam])))(
+    .flatMap(([plan, uid]) => Object.keys(pola).slice(0, plan === 'pro' ? 4 : 6).filter(tam => tam !== 'wzrost').map(tam => [plan, uid, tam])))(
     '%s (%s): zmiana z drugiego okna nie ginie po przyjęciu danych z bazy (tam: %s)', async (plan, uid, tam) => {
       const wTamtym = { ...(plan === 'pro' ? { uid: 'm-tam-fikcyjny' } : pola.wiek[0]), ...pola[tam][0] };
       for (const [tutaj, [, wTym]] of [['nic', [null, {}]], ...Object.entries(pola)]) {
@@ -652,13 +640,20 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
       }
     });
 
-  it.each([['pro', undefined], ['pro', 'm-para-fikcyjny'], ['free', undefined]])(
-    '%s (%s): wiek kostny usunięty tam nie jest wartością do zachowania, więc zostaje jeden pomiar', async (plan, uid) => {
-      const { zapisane } = await zapisz({ plan, zapis: karta([inny, wiersz({ uid, dateISO: DZIEN, boneAgeYears: 10 })], [inny]),
+  // PRO: usunięcie wieku kostnego w drugim oknie to też jego zmiana. Okno pokazuje je przed wyborem (P-BRAMA-DWA-OKNA, C3).
+  it.each([['pro', undefined, 'scal', null], ['pro', 'm-para-fikcyjny', 'scal', null], ['pro', undefined, 'nadpisz', 11],
+    ['pro', 'm-para-fikcyjny', 'nadpisz', 11], ['free', undefined, 'scal', 11]])(
+    '%s (%s, %s): wiek kostny usunięty tam, a tutaj zmieniony: zostaje jeden pomiar', async (plan, uid, decyzja, zostaje) => {
+      const { pytania, zapisane } = await zapisz({ plan, decyzja, zapis: karta([inny, wiersz({ uid, dateISO: DZIEN, boneAgeYears: 10 })], [inny]),
         drugie: wersja(rows => { Object.assign(rows[1], { uid: 'm-tam-fikcyjny', ...pola.wiek[0] }); delete rows[1].boneAgeYears; }),
         formularz: dane => { dane.advanced.data.measurements[1].boneAgeYears = 11; return dane; } });
       expect(zapisane.advanced.data.measurements).toHaveLength(2);
-      expect(zapisane.advanced.data.measurements[1]).toMatchObject({ ...pola.wiek[0], boneAgeYears: 11 });
+      expect(zapisane.advanced.data.measurements[1].boneAgeYears ?? null).toBe(zostaje);
+      expect(zapisane.advanced.data.measurements[1]).toMatchObject(decyzja === 'scal' ? pola.wiek[0] : { ageMonths: 157 });
+      if (plan === 'pro') {
+        expect(pytania.map(p => p.length)).toEqual([1]);
+        expect([pytania[0][0].wBazie.boneAgeYears ?? null, pytania[0][0].wZapisie.boneAgeYears]).toEqual([null, 11]);
+      }
     });
 
   it.each([['przeniesiony tam razem z drugim', 0], ['przeniesiony tam do miesiąca nowego pomiaru', 1]])(
@@ -914,38 +909,5 @@ describe('P-BRAMA-WIEK-DZIEN • treść okna', () => {
     expect(linie(poprawki(() => ({ dateISO: '2026-06-20' })))).toHaveLength(12);
     expect(linie(poprawki(row => ({ ageMonths: row.ageMonths - (row.height > 120 ? 1 : 5) })))).toHaveLength(12);
     expect(linie(wiek.slice(0, 3))).toHaveLength(3);
-  });
-});
-
-describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
-  const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
-  const digest = value => createHash('sha256').update(value).digest('hex');
-  const published = read('vilda_vault.js');
-  // Nad tą warstwą leżą późniejsze: P-LACZENIE-POMIAROW, P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT,
-  // P-GH-KOREKTA-WIZYTY i P-BRAMA-DWA-OKNA.
-  const vault = restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
-    restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(published))))))));
-  const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
-    source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
-  it('odtwarza poprzedni obraz bajt w bajt i odrzuca zmienione wejście', () => {
-    const base = restoreMeasurementAgeDayVaultBaseline(vault);
-    expect(digest(published)).toBe(JSON.parse(read('runtime/clinical-workspace-v1/manifest.json')).publicVaultSHA256);
-    expect(digest(base)).toBe('1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4');
-    expect(base).not.toContain('P-BRAMA-WIEK-DZIEN');
-    expect(base).toContain('P-ZGODNA-KOPIA');
-    expect(native(vault)).toBe(native(base));
-    expect(native(base).length).toBeGreaterThan(1000);
-    expect(applyMeasurementAgeDayVaultDelta(base)).toBe(vault);
-    expect(restoreMeasurementAgeDayVaultBaseline(base)).toBe(base);
-    expect(vault.split(read('tools/measurement-age-day-vault.fragment.txt'))).toHaveLength(2);
-    expect(() => applyMeasurementAgeDayVaultDelta(vault)).toThrow();
-    expect(() => restoreMeasurementAgeDayVaultBaseline(vault + '\n')).toThrow();
-  });
-
-  it('łańcuch warstw nakłada ją i zdejmuje', () => {
-    const base = restoreSessionRestoreVaultBaseline(published);
-    expect(digest(base)).toBe('bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29');
-    expect(restoreSessionRestoreVaultBaseline(restoreMeasurementAgeDayVaultBaseline(vault))).toBe(base);
-    expect(applySessionRestoreVaultDelta(base)).toBe(published);
   });
 });

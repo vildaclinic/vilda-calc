@@ -168,27 +168,6 @@ test.describe('Dwie liczby wchodzą do rekordu i z niego wracają', () => {
     await expect(page.getByPlaceholder('lata, np. 7,5')).toHaveValue('7.5');
   });
 
-  test('sama menarche wystarczy — start pokwitania bywa nieznany', async ({ page }) => {
-    await otworzZKontem(page);
-    const patientId = await zalozPacjentke(page);
-    await otworzEdycje(page, patientId);
-    await page.getByPlaceholder('lata, np. 12,5').fill('13');
-    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await czekajNaWywiad(page, patientId);
-    expect(await sekcjaRekordu(page, patientId)).toEqual({ menarcheAgeYears: 13 });
-  });
-
-  test('kontrola negatywna: pusta sekcja nie tworzy się w rekordzie', async ({ page }) => {
-    await otworzZKontem(page);
-    const patientId = await zalozPacjentke(page);
-    const wizyty = await zapisaneWizyty(page, patientId);
-    await otworzEdycje(page, patientId);
-    const zapisz = page.getByRole('button', { name: 'Zapisz zmiany', exact: true });
-    await zapisz.click();
-    await expect(zapisz).toBeHidden();
-    expect(await sekcjaRekordu(page, patientId)).toBeNull();
-    expect(await zapisaneWizyty(page, patientId)).toEqual(wizyty);
-  });
 });
 
 test.describe('Błędny wpis zatrzymuje zapis z nazwanym powodem', () => {

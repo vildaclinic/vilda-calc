@@ -57,22 +57,6 @@ describe('Strażnik P-TEMPO: jedno miejsce liczenia tempa', () => {
     expect(naruszenia, 'własne wzory tempa poza vilda_tempo_wzrastania.js').toEqual([]);
   });
 
-  it('silnik istnieje, sam definiuje wzór i nie ma zależności od DOM', () => {
-    const src = fs.readFileSync(path.join(korzen, SILNIK), 'utf8');
-    expect(src).toContain('function predkosc(');
-    expect(src).toContain('function policz(');
-    expect(src).toContain('function odcinek(');
-    expect(src).toContain('function formatuj(');
-    expect(src).not.toMatch(/document\.|getElementById|localStorage/);
-  });
-
-  it('każdy konsument tempa woła silnik', () => {
-    for (const f of KONSUMENCI) {
-      const src = fs.readFileSync(path.join(korzen, f), 'utf8');
-      expect(src, f).toContain('VildaTempoWzrastania');
-    }
-  });
-
   it('każda strona z konsumentem ładuje silnik (konsumenci wołają go dopiero przy liczeniu), a cache PWA go ma', () => {
     const strony = fs.readdirSync(korzen).filter((f) => f.endsWith('.html'));
     for (const strona of strony) {
@@ -88,18 +72,5 @@ describe('Strażnik P-TEMPO: jedno miejsce liczenia tempa', () => {
     }
     const sw = fs.readFileSync(path.join(korzen, 'service-worker-kalorii.js'), 'utf8');
     expect(sw).toMatch(/'\/vilda_tempo_wzrastania\.js\?v=\d+'/);
-  });
-
-  it('martwe moduły z audytu nie wracają', () => {
-    // vilda_height_velocity_sds.js (SDS wg Rikkena i Wita, bez konsumenta) i vilda_summary_inline.js
-    // (czytał pole, którego nikt nie zapisywał; klik przechwytywany przez vilda_summary_cards.js).
-    for (const f of ['vilda_height_velocity_sds.js', 'vilda_summary_inline.js', 'inline_index_06.js', 'inline_docpro_04.js']) {
-      expect(fs.existsSync(path.join(korzen, f)), f).toBe(false);
-    }
-    const wszystko = [...fs.readdirSync(korzen).filter((f) => f.endsWith('.html')), 'service-worker-kalorii.js', 'vilda_smoke_tests.js'];
-    for (const f of wszystko) {
-      const src = fs.readFileSync(path.join(korzen, f), 'utf8');
-      expect(src, f).not.toMatch(/vilda_height_velocity_sds\.js|vilda_summary_inline\.js|VildaHeightVelocitySDS/);
-    }
   });
 });

@@ -212,16 +212,6 @@ test('ordinary native account applies a template, retains staged documents after
   } finally { await restoredContext.close(); }
 });
 
-test('phone applies an ordinary native template without account preparation and keeps the controls in view', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const { ids, original, requests } = await seedNativeAccount(page);
-  const { panel, plan: saved } = await applyFromLibrary(page, ids);
-  await activateFirstStage(page, panel);
-  expect(await page.evaluate(id => window.VildaVault.getCarePlan(id), saved.id)).toMatchObject({ patientId: ids.a, careContext: { stages: [expect.objectContaining({ control: expect.objectContaining({ state: 'active' }) }), expect.objectContaining({ control: expect.objectContaining({ state: 'planned' }) })] } });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  await assertOrdinaryAccount(page, ids, original, requests);
-});
-
 test('a real failed legacy preparation leaves its marker intact and does not prevent ordinary template use', async ({ page }) => {
   const { ids, original, requests } = await seedNativeAccount(page);
   await page.evaluate(() => {

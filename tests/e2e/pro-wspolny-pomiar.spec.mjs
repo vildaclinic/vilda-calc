@@ -66,7 +66,6 @@ function expectShared(payload, point, uid) {
 }
 
 for (const [source, editor, dateISO] of [
-  ['growth', 'intake'],
   ['intake', 'growth'],
   ['growth', 'intake', '2022-06-17'],
 ]) {

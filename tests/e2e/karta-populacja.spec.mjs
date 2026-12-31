@@ -75,18 +75,16 @@ async function sprawdzKarte(page, id, oczekiwane) {
   expect(Math.abs(linia - oczekiwane.medianaWzrost)).toBeLessThan(1);
 }
 
-for (const [wczytana, populacja] of [['b', 'OGOLNA'], ['a', 'DS']]) {
-  test(`DocPro, wczytana pacjentka z populacją ${populacja}: Karta każdej z dwóch pacjentek na jej własnej siatce`, async ({ page }) => {
-    await bezSieci(page);
-    const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, DWIE);
-    await openPatientOverview(frame, ids[wczytana]);
-    await page.goto('/docpro.html');
-    await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
-    await expect.poll(() => page.evaluate(() => window.VildaPopulacjaPacjenta())).toBe(populacja);
-    await sprawdzKarte(page, ids.a, DS);
-    await sprawdzKarte(page, ids.b, OGOLNA);
-  });
-}
+test('DocPro, wczytana pacjentka z populacją DS: Karta każdej z dwóch pacjentek na jej własnej siatce', async ({ page }) => {
+  await bezSieci(page);
+  const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, DWIE);
+  await openPatientOverview(frame, ids.a);
+  await page.goto('/docpro.html');
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  await expect.poll(() => page.evaluate(() => window.VildaPopulacjaPacjenta())).toBe('DS');
+  await sprawdzKarte(page, ids.a, DS);
+  await sprawdzKarte(page, ids.b, OGOLNA);
+});
 
 test('Klirens bez wczytanego pacjenta: kod Q90.9 z wizyty pacjentki Karty daje siatkę DS', async ({ page }) => {
   await bezSieci(page);

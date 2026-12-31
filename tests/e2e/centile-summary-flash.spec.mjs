@@ -1,7 +1,6 @@
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
-import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 
 test.beforeEach(prepareFictionalPlan);
 
@@ -126,7 +125,7 @@ async function painted(page, count = 20) {
 // pobieranie i padał na „Test ended”, choć wszystkie sprawdzenia były już zaliczone.
 test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 
-async function prepareDocPro(page, shell, { choice = 'new', route = 'docpro', waitForAccountReadyBeforeReload = false } = {}) {
+async function prepareDocPro(page) {
   await page.addInitScript(installSummaryProbe);
   // Publiczny hook wyłącznie fikcyjnego konta. Uprawnienie powstaje w rzeczywistym
   // dokumencie przed odtworzeniem; po reloadzie nie naprawiamy PRO ani wyników.
@@ -141,40 +140,21 @@ async function prepareDocPro(page, shell, { choice = 'new', route = 'docpro', wa
       grant();
     }.toString()})();` });
   });
-  const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload });
-  let owner;
-  if (route === 'start') {
-    owner = fixture.frame;
-  } else if (shell) {
-    await page.evaluate(() => window.VildaShell.navigate('docpro'));
-    owner = await shellFrame(page, 'DocPro');
-  } else {
-    await page.goto('/docpro.html', { waitUntil: 'load' });
-    owner = page;
-  }
+  const fixture = await createFictionalVault(page, { shell: false, waitForAccountReadyBeforeReload: false });
+  await page.goto('/docpro.html', { waitUntil: 'load' });
+  const owner = page;
   await readyForPatient(owner);
   const confirmation = owner.locator('#professionalConfirmBtn');
   if (await confirmation.isVisible()) await confirmation.click();
-  await loadPatient(owner, fixture.ids.a, choice);
+  await loadPatient(owner, fixture.ids.a, 'new');
   await owner.locator('#height').fill('159');
   await owner.locator('#weight').fill('47');
   await owner.locator('#weight').blur();
-  if (route === 'start') {
-    // P-GABINET-PODSUMOWANIE: w Gabinecie Podsumowanie zostaje obok karty „Zmiana od poprzedniej
-    // wizyty”, a siatka czeka w zakładce — jak przy oglądaniu i edycji zapisanej wizyty.
-    await expect.poll(() => owner.evaluate(() => window.VildaSummaryTabs?.getState()))
-      .toEqual({ mode: 'summary', selected: 'summary' });
-    await expect(owner.locator('#currentSummaryContent')).toContainText('159 cm');
-  } else if (choice === 'new') {
-    await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()))
-      .toMatchObject({ status: 'ready', eligible: true, patientId: fixture.ids.a });
-  } else {
-    await expect(owner.locator('#vildaCentileLiveMount')).toBeHidden();
-    await expect(owner.locator('#currentSummaryCard')).toBeVisible();
-  }
+  await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()))
+    .toMatchObject({ status: 'ready', eligible: true, patientId: fixture.ids.a });
   await expect.poll(() => owner.evaluate(() => window.vildaSession.saveNow({ force: true }))).toBe(true);
   await owner.evaluate(() => window.vildaPersistFlushNow({ force: true }));
-  return { owner, id: fixture.ids.a };
+  return { id: fixture.ids.a };
 }
 
 async function observations(page) {
@@ -194,18 +174,6 @@ function expectSlotFree(frames, id) {
     at: frame.at, status: frame.status, slotStatus: frame.slotStatus, mount: frame.mount,
     summaries: frame.summaries, comparison: frame.comparison, children: frame.children,
   })), 'Podsumowanie nigdy nie zajmuje miejsca przeznaczonego dla siatki').toEqual([]);
-}
-
-for (const shell of [false, true]) {
-  test(`DocPro ${shell ? 'SPA' : 'samodzielne'}: reload nie pokazuje Podsumowania w miejscu siatki`, async ({ page }) => {
-    const { id } = await prepareDocPro(page, shell);
-    await page.reload({ waitUntil: 'load' });
-    const owner = shell ? await shellFrame(page, 'DocPro') : page;
-    // Od tej chwili tylko odczyty: żadnego readyForPatient, update ani zmiany pól.
-    await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
-      .toMatchObject({ status: 'ready', eligible: true, patientId: id });
-    expectSlotFree(await observations(page), id);
-  });
 }
 
 async function holdComparisonOnReload(page) {
@@ -234,125 +202,9 @@ async function holdComparisonOnReload(page) {
   });
 }
 
-for (const route of ['docpro']) {
-  for (const shell of [false, true]) {
-    test(`${route} ${shell ? 'SPA' : 'samodzielne'}: opóźnione porównanie nie odsłania Podsumowania ani nie opóźnia siatki`, async ({ page }) => {
-      await holdComparisonOnReload(page);
-      const { id } = await prepareDocPro(page, shell, { route });
-      await page.evaluate(() => sessionStorage.setItem('__e2eHoldComparison', 'true'));
-      await page.reload({ waitUntil: 'load' });
-      const owner = shell ? await shellFrame(page, 'DocPro') : page;
-      await owner.waitForFunction(() => window.__e2eComparisonWaiting);
-      await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
-        .toMatchObject({ status: 'ready', eligible: true, patientId: id, presentation: 'dedicated' });
-      await expect(owner.locator('#prevSummaryWrap')).toBeHidden();
-      await expect(owner.locator('#currentSummaryWrap')).toBeHidden();
-      await expect(owner.locator('.vilda-centile-live-card')).toHaveCount(1);
-      const before = await observations(page);
-      expectSlotFree(before, id);
-      expect(before.filter(frame => frame.patientId === id && frame.summaryResults),
-        'brak choćby jednej klatki wyników przed zakończeniem rzeczywistego odczytu porównania').toEqual([]);
-      await owner.evaluate(() => { window.__e2eReservedChart = document.querySelector('.vilda-centile-live-card'); });
-      await owner.evaluate(() => window.__e2eReleaseComparison());
-      await expect(owner.locator('#prevSummaryWrap')).toBeVisible();
-      await expect(owner.locator('#currentSummaryWrap')).toBeHidden();
-      await expect.poll(() => owner.evaluate(() => window.VildaSummaryComparison.getState().status)).toBe('ready');
-      const after = await observations(page);
-      expectSlotFree(after, id);
-      expect(after.filter(frame => frame.patientId === id && frame.summaryResults)).toEqual([]);
-      expect(after.filter(frame => frame.chartCount > 1)).toEqual([]);
-      expect(await owner.evaluate(() => window.__e2eReservedChart === document.querySelector('.vilda-centile-live-card')),
-        'gotowa siatka nie jest niszczona przy zakończeniu odczytu porównania').toBe(true);
-      const final = after.at(-1);
-      expect(final.image && final.comparison).toBe(true);
-      expect(Math.abs(final.mount.top - final.input.top)).toBeLessThan(1);
-      expect(Math.abs(final.mount.bottom - final.input.bottom)).toBeLessThan(1);
-    });
-  }
-}
-
-// P-GABINET-PODSUMOWANIE (2026-12-02, polecenie właściciela): w Gabinecie porównanie należy do karty
-// „Zmiana od poprzedniej wizyty”, a dawną kartę chowa CSS. Dawne porównanie nie rezerwuje już miejsca
-// Podsumowania i nie zabiera jego wierszy — Podsumowanie stoi obok nowej karty od pierwszej klatki
-// Analizy do końca odczytu, a siatka czeka w zakładce i nie powstaje podwójnie.
-for (const shell of [false, true]) {
-  test(`start ${shell ? 'SPA' : 'samodzielne'}: opóźnione dawne porównanie nie chowa Podsumowania obok karty „Zmiana od poprzedniej wizyty”`, async ({ page }) => {
-    await holdComparisonOnReload(page);
-    const { id } = await prepareDocPro(page, shell, { route: 'start', waitForAccountReadyBeforeReload: shell });
-    await page.evaluate(() => sessionStorage.setItem('__e2eHoldComparison', 'true'));
-    await page.reload({ waitUntil: 'load' });
-    const owner = shell ? await shellFrame(page, 'Start') : page;
-    await showRestoredAnalysis(owner);
-    await owner.waitForFunction(() => window.__e2eComparisonWaiting);
-    const summaryTab = owner.getByRole('tab', { name: 'Podsumowanie', exact: true });
-    const results = owner.locator('#currentSummaryContent');
-    await expect(owner.locator('#vhomeVisitComparison')).toBeVisible();
-    await expect(owner.locator('#prevSummaryWrap')).toBeHidden();
-    await expect(summaryTab).toHaveAttribute('aria-selected', 'true');
-    await expect(results).toBeVisible();
-    await expect(results).toContainText('159 cm');
-    expect(await owner.evaluate(() => window.VildaSummaryComparison.getState().status)).not.toBe('ready');
-    await owner.evaluate(() => window.__e2eReleaseComparison());
-    await expect.poll(() => owner.evaluate(() => window.VildaSummaryComparison.getState().status)).toBe('ready');
-    await expect(owner.locator('#vhomeVisitComparison')).toBeVisible();
-    await expect(owner.locator('#prevSummaryWrap')).toBeHidden();
-    await expect(summaryTab).toHaveAttribute('aria-selected', 'true');
-    await expect(results).toBeVisible();
-    await expect(results).toContainText('159 cm');
-    await expect(owner.locator('#porownaniePozostale .current-summary-row')).toHaveCount(0);
-    const frames = (await observations(page)).filter(frame => frame.patientId === id && frame.mode === 'new');
-    const beside = frames.filter(frame => frame.form && frame.comparison);
-    expect(beside.length, 'próbnik zobaczył Analizę z kartą porównania').toBeGreaterThan(5);
-    expect(beside.filter(frame => !frame.summaryResults).map(frame => ({
-      at: frame.at, presentation: frame.presentation, selectedTab: frame.selectedTab, comparisonLoaded: frame.comparisonLoaded,
-    })), 'Podsumowanie nie znika obok karty porównania, także przy zakończeniu odczytu').toEqual([]);
-    expect(frames.filter(frame => frame.chartCount > 1)).toEqual([]);
-    await owner.getByRole('tab', { name: 'Siatka centylowa', exact: true }).click();
-    await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
-      .toMatchObject({ status: 'ready', eligible: true, patientId: id });
-    await expect(owner.locator('#vildaSummaryChartPanel svg.vilda-centile-live-preview')).toBeVisible();
-    await expect(results).toBeHidden();
-  });
-}
-
-test('DocPro: dopiero potwierdzony brak poprzedniego pomiaru udostępnia zakładki, także po reloadzie bez kotwicy', async ({ page }) => {
-  await holdComparisonOnReload(page);
-  await prepareDocPro(page, false);
-  const payload = fictionalPatient({ firstName: 'BezPomiaru', height: null, weight: null });
-  payload.advanced.data.measurements = [];
-  const id = await page.evaluate(async record => (await window.VildaVault.savePatient(record, { dedup: false })).patientId, payload);
-  await loadPatient(page, id, 'new', { clear: true });
-  await page.locator('#height').fill('159');
-  await page.locator('#weight').fill('47');
-  await page.locator('#weight').blur();
-  await expect.poll(() => page.evaluate(() => window.VildaSummaryComparison.getState().status)).toBe('absent');
-  await expect(page.getByRole('tab', { name: 'Podsumowanie', exact: true })).toHaveAttribute('aria-selected', 'true');
-  expect(await page.evaluate(() => sessionStorage.getItem('vildaPrevSummaryPid'))).toBeNull();
-  await expect.poll(() => page.evaluate(() => window.vildaSession.saveNow({ force: true }))).toBe(true);
-  await page.evaluate(() => {
-    window.vildaPersistFlushNow({ force: true });
-    sessionStorage.setItem('__e2eHoldComparison', 'true');
-  });
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.__e2eComparisonWaiting);
-  await expect(page.locator('#currentSummaryWrap')).toBeHidden();
-  await expect(page.getByRole('tab', { name: 'Podsumowanie', exact: true })).toBeHidden();
-  const pending = (await observations(page)).filter(frame => frame.patientId === id);
-  expect(pending.length).toBeGreaterThan(5);
-  expect(pending.filter(frame => frame.summaryResults)).toEqual([]);
-  await page.evaluate(() => window.__e2eReleaseComparison());
-  await expect.poll(() => page.evaluate(() => window.VildaSummaryComparison.getState().status)).toBe('absent');
-  await expect(page.getByRole('tab', { name: 'Podsumowanie', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('#currentSummaryContent')).toContainText('159 cm');
-  await expect(page.locator('#vildaCentileLiveMount')).toBeHidden();
-  await expect(page.locator('.vilda-centile-live-card')).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Siatka centylowa', exact: true }).click();
-  await expect(page.locator('#vildaSummaryChartPanel svg.vilda-centile-live-preview')).toBeVisible();
-});
-
 test('DocPro: brak skryptu siatki nie odsłania wyników przed rozstrzygnięciem porównania, a ponowienie przywraca siatkę', async ({ page }) => {
   await holdComparisonOnReload(page);
-  const { id } = await prepareDocPro(page, false);
+  const { id } = await prepareDocPro(page);
   let blockPanel = true;
   await page.route(/\/vilda_centile_live_panel\.js(?:\?|$)/u,
     request => blockPanel ? request.abort('failed') : request.continue());
@@ -384,49 +236,3 @@ test('DocPro: brak skryptu siatki nie odsłania wyników przed rozstrzygnięciem
   await expect(page.locator('#prevSummaryWrap')).toBeVisible();
   await expect(page.locator('#currentSummaryWrap')).toBeHidden();
 });
-
-test('DocPro Odtwórz: brak modułu siatki ma dostępne ponowienie także bez watchdogu ścieżki Nowy pomiar', async ({ page }) => {
-  await prepareDocPro(page, false, { choice: 'restore' });
-  await page.route(/\/vilda_centile_live_panel\.js(?:\?|$)/u, request => request.abort('failed'));
-  await page.reload({ waitUntil: 'load' });
-  await expect(page.locator('#currentSummaryContent')).toContainText('159 cm');
-  await expect(page.getByRole('tab', { name: 'Podsumowanie', exact: true })).toHaveAttribute('aria-selected', 'true');
-  expect(await page.evaluate(() => window.__vildaCentileLiveBootTimer)).toBeUndefined();
-  await page.getByRole('tab', { name: 'Siatka centylowa', exact: true }).click();
-  await expect(page.locator('#vildaCentileLiveLoadingMessage')).toBeVisible();
-  await expect(page.locator('#vildaCentileLiveRetry')).toHaveText('Odśwież stronę');
-  await expect(page.locator('#vildaCentileLiveRetry')).toBeVisible();
-  await page.getByRole('tab', { name: 'Podsumowanie', exact: true }).click();
-  await expect(page.locator('#currentSummaryContent')).toBeVisible();
-  await expect(page.locator('#vildaCentileLiveRetry')).toBeHidden();
-});
-
-for (const mobile of [false, true]) {
-  test(`DocPro ${mobile ? 'mobile' : 'desktop'}: Odtwórz zachowuje legalne Podsumowanie bez siatki`, async ({ page }) => {
-    if (mobile) await page.setViewportSize({ width: 390, height: 844 });
-    const { id } = await prepareDocPro(page, false, { choice: 'restore' });
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => window.VildaAuthUI?.isBootReady?.()
-      && window.VildaVault?.isUnlocked() && !window.__vildaPersistRestoring
-      && !window.VildaDataImportExport?.isMainSessionRestorePending?.());
-    await expect(page.locator('#currentSummaryCard')).toBeVisible();
-    await expect(page.locator('#currentSummaryContent')).toContainText('159 cm');
-    await expect(page.locator('#vildaCentileLiveMount')).toBeHidden();
-    await expect.poll(() => page.evaluate(() => window.VildaCentileLivePanel?.getState()))
-      .toMatchObject({ status: 'hidden', slotStatus: 'ineligible', eligible: false });
-    const frames = (await observations(page)).filter(frame => frame.patientId === id && frame.mode === 'restore');
-    expect(frames.length).toBeGreaterThan(5);
-    expect(frames.some(frame => frame.form && frame.summaries.some(summary => summary.shown))).toBe(true);
-    // Także baza 6d73f6e1 rezerwuje pending przed rozstrzygnięciem trybu
-    // Odtwórz. Ta poprawka prezentacji nie zmienia kolejności getEligibility.
-    // Wymagamy pełnego legalnego summary od ustalenia niekwalifikującej ścieżki.
-    const firstSettled = frames.findIndex(frame => frame.bootSettled && frame.slotStatus === 'ineligible');
-    expect(firstSettled).toBeGreaterThanOrEqual(0);
-    const settled = frames.slice(firstSettled);
-    expect(settled.length).toBeGreaterThan(5);
-    expect(settled.every(frame => frame.summaries.some(summary => summary.shown))).toBe(true);
-    expect(settled.filter(frame => frame.mountShown || frame.image
-      || /vilda-centile-live-(?:booting|reserved)/u.test(frame.classes))).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  });
-}

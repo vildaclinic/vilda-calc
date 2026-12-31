@@ -201,43 +201,39 @@ test('konto Free: pomiar usunięty w drugim oknie – bez pytania, zostaje w zap
 });
 
 // Usunięto jedyny pomiar z tabeli: po przyjęciu tabela jest pusta, a zapis i odświeżenie strony działają dalej.
-for (const odswiez of [false, true]) {
-  test(`jedyny pomiar usunięty w drugim oknie – po przyjęciu ${odswiez ? 'i odświeżeniu strony ' : ''}nie wraca, a następny zapis działa`, async ({ page, context }) => {
-    const row = Z_DNIEM, dane = pacjent(row);
-    dane.a.advanced.data.measurements = [{ ...row }];
-    // Pomiar ostatniej wizyty też trafia do tabeli, więc tamta wizyta go nie ma.
-    for (const [pola, klucze] of [[dane.a.user, ['height', 'weight']], [dane.a.advanced.data, ['currentHeight', 'currentWeight']]]) for (const klucz of klucze) delete pola[klucz];
-    const { frame: start, ids: { a: id } } = await createFictionalVault(page, {}, dane);
-    await openPatientOverview(start, id);
-    await openVisitAnalysis(start, 'new');
-    await fillMeasurement(start, { height: '160.4', weight: '47.6' });
-    const okno = start.getByRole('alertdialog', { name: TYTUL });
-    const gotowy = () => start.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
-    const zapiszKarte = async () => {
-      await gotowy();
-      await start.evaluate(() => { window.__zapisTestu = window.VildaDataImportExport.saveUserDataWithReceipt({ source: 'e2e-dwa-okna' }); });
-    };
-    const rekord = () => start.evaluate(async patientId => {
-      const { payload } = await window.VildaVault.getLatestSnapshot(patientId);
-      return { masa: payload.user.weight, tabela: payload.advanced?.data?.measurements || [] };
-    }, id);
-    await wDrugimOknie(page, context, start, usun(id, 150));
-    await zapiszKarte();
-    await expect(okno.locator('li')).toHaveText([usuniety(', dzień pomiaru 17.12.2025')], { timeout: 60_000 });
-    await wybierz(okno, 'Przyjmij dane z bazy');
-    expect(await start.evaluate(async () => (await window.__zapisTestu).referenceVerified)).toBe(true);
-    expect(await rekord()).toEqual({ masa: 47.6, tabela: [] });
-    if (odswiez) {
-      await page.reload({ waitUntil: 'load' });
-      await readyForPatient(start);
-      await expect(start.locator('#weight')).toHaveValue('47.6', { timeout: 60_000 });
-      await showResumedVisitAnalysis(start);
-    }
-    expect(await start.evaluate(() => (window.advancedGrowthData?.measurements || []).length)).toBe(0);
-    await fillMeasurement(start, { height: '160.4', weight: '47.8' });
-    await zapiszKarte();
-    await start.evaluate(() => window.__zapisTestu);
-    await expect(okno).toHaveCount(0);
-    expect(await rekord()).toEqual({ masa: 47.8, tabela: [] });
-  });
-}
+test('jedyny pomiar usunięty w drugim oknie – po przyjęciu i odświeżeniu strony nie wraca, a następny zapis działa', async ({ page, context }) => {
+  const row = Z_DNIEM, dane = pacjent(row);
+  dane.a.advanced.data.measurements = [{ ...row }];
+  // Pomiar ostatniej wizyty też trafia do tabeli, więc tamta wizyta go nie ma.
+  for (const [pola, klucze] of [[dane.a.user, ['height', 'weight']], [dane.a.advanced.data, ['currentHeight', 'currentWeight']]]) for (const klucz of klucze) delete pola[klucz];
+  const { frame: start, ids: { a: id } } = await createFictionalVault(page, {}, dane);
+  await openPatientOverview(start, id);
+  await openVisitAnalysis(start, 'new');
+  await fillMeasurement(start, { height: '160.4', weight: '47.6' });
+  const okno = start.getByRole('alertdialog', { name: TYTUL });
+  const gotowy = () => start.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
+  const zapiszKarte = async () => {
+    await gotowy();
+    await start.evaluate(() => { window.__zapisTestu = window.VildaDataImportExport.saveUserDataWithReceipt({ source: 'e2e-dwa-okna' }); });
+  };
+  const rekord = () => start.evaluate(async patientId => {
+    const { payload } = await window.VildaVault.getLatestSnapshot(patientId);
+    return { masa: payload.user.weight, tabela: payload.advanced?.data?.measurements || [] };
+  }, id);
+  await wDrugimOknie(page, context, start, usun(id, 150));
+  await zapiszKarte();
+  await expect(okno.locator('li')).toHaveText([usuniety(', dzień pomiaru 17.12.2025')], { timeout: 60_000 });
+  await wybierz(okno, 'Przyjmij dane z bazy');
+  expect(await start.evaluate(async () => (await window.__zapisTestu).referenceVerified)).toBe(true);
+  expect(await rekord()).toEqual({ masa: 47.6, tabela: [] });
+  await page.reload({ waitUntil: 'load' });
+  await readyForPatient(start);
+  await expect(start.locator('#weight')).toHaveValue('47.6', { timeout: 60_000 });
+  await showResumedVisitAnalysis(start);
+  expect(await start.evaluate(() => (window.advancedGrowthData?.measurements || []).length)).toBe(0);
+  await fillMeasurement(start, { height: '160.4', weight: '47.8' });
+  await zapiszKarte();
+  await start.evaluate(() => window.__zapisTestu);
+  await expect(okno).toHaveCount(0);
+  expect(await rekord()).toEqual({ masa: 47.8, tabela: [] });
+});

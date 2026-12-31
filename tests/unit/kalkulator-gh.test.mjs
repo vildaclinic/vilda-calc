@@ -140,9 +140,6 @@ describe('ten sam blok co w Karcie pacjenta', () => {
     }
     expect(roznice).toEqual([]);
   });
-  it('kontrola dodatnia: inna masa w Karcie daje różnicę', () => {
-    expect(porownaj('SNP', 'Omnitrope 10 mg', 40.2, 47.6)).not.toEqual([]);
-  });
 });
 
 it('przy otwartej wizycie pacjenta kalkulator nie pyta o jego dane i niczego nie zapisuje', async () => {

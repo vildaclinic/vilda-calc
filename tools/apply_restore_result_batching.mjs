@@ -155,6 +155,13 @@ function z(){
     }
   ],
   [
+    "Invalid age clears final view without stale queued child result",
+    {
+      file: "growth-basic-module.js",
+      anchor: 'window.basicGrowthData=adultHistory(t),refreshBasicResult(function(){e&&(q(e),e.style.borderColor="",e.style.fontSize="")},e),W();return'
+    }
+  ],
+  [
     "Basic pulse belongs to rendered result; cross-sync remains immediate",
     {
       file: "growth-basic-module.js",

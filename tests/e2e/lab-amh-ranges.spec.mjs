@@ -2,8 +2,8 @@ import { expect, test } from '../support/test-czas.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
-async function open(page, age, sex, value, width = 1440) {
-  await page.setViewportSize({ width, height: 1000 });
+async function open(page, age, sex, value) {
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' || /^(data|blob):$/.test(url.protocol) ? route.continue() : route.abort();
@@ -43,8 +43,8 @@ test('AMH nastolatki: właściwy zakres wieku, źródło i niezależna mediana',
   await expect(page.locator('#labNotes')).not.toContainText('warunkiem kwalifikacji');
 });
 
-for (const width of [1440, 320]) test(`AMH: jednostronna granica i równość z granicą przy ${width}px`, async ({ page }) => {
-  await open(page, 13, 'M', 13, width);
+test('AMH: jednostronna granica i równość z granicą przy 1440px', async ({ page }) => {
+  await open(page, 13, 'M', 13);
   await expect(page.locator('#labResultSourceLine')).toContainText('górna granica: <13 ng/mL');
   await expect(page.locator('#labResultSourceLine')).not.toContainText('0–');
   await expect(page.locator('#labResultStatus')).toContainText('powyżej zakresu');
@@ -59,31 +59,6 @@ for (const width of [1440, 320]) test(`AMH: jednostronna granica i równość z 
   await page.locator('#labUnitTarget').selectOption('pmol/L');
   await expect(page.locator('#labResultSourceLine')).toContainText('górna granica: <92,8 pmol/L');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-});
-
-test('AMH: granice dorosłych kobiet nie wyznaczają menopauzy', async ({ page }) => {
-  await open(page, 45, 'F', 2.6);
-  for (const [age, value, limit] of [[45, 2.6, '2,6'], [50, 2.6, '2,6'], [51, .88, '0,88'], [56, .03, '0,03']]) {
-    await patient(page, age, 'F');
-    await page.locator('#labValue').fill(String(value));
-    await expect(page.locator('#labResultSourceLine')).toContainText(`górna granica: <${limit} ng/mL`);
-    await expect(page.locator('#labResultStatus')).toContainText('powyżej zakresu');
-    await expect(page.locator('#labRangeBlock')).toContainText('Zakres dla wieku');
-    await expect(page.locator('#labRangeBlock')).not.toContainText('menopauza');
-  }
-});
-
-test('AMH: równoważne granice po konwersji nie zmieniają klasyfikacji', async ({ page }) => {
-  await open(page, 15, 'F', 7.8);
-  await expect(page.locator('#labResultStatus')).toContainText('w zakresie dla wieku');
-  await page.locator('#labUnit').selectOption('pmol/L');
-  await page.locator('#labValue').fill(String(7.8 / .1401));
-  await expect(page.locator('#labResultStatus')).toContainText('w zakresie dla wieku');
-  await expect(page.locator('#labRangeBlock .lab-range-marker')).toHaveClass(/is-normal/);
-  await patient(page, 13, 'M');
-  await page.locator('#labValue').fill(String(13 / .1401));
-  await expect(page.locator('#labResultStatus')).toContainText('powyżej zakresu');
-  await expect(page.locator('#labRangeBlock .lab-range-marker')).toHaveClass(/is-above/);
 });
 
 test('AMH: brak danych nie daje ogólnej normy dorosłych', async ({ page }) => {

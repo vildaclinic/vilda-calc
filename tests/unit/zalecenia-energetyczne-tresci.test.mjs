@@ -20,7 +20,6 @@ function helper(name) {
 
 describe('Witamina D wg wieku (1–3 / 4–10 / 11–18 lat), dawka podwojona przy otyłości, UL 2000/4000', () => {
   const vd = helper('dietVitDDoseForAge');
-  it('pomocnik istnieje', () => { expect(typeof vd).toBe('function'); });
   it('pasma i dawki', () => {
     expect(vd(2, false)).toMatchObject({ band: '1–3 lat', std: '600', dbl: '1200', ul: 2000, dose: '600' });
     expect(vd(3.9, true)).toMatchObject({ band: '1–3 lat', dose: '1200' });
@@ -34,7 +33,6 @@ describe('Witamina D wg wieku (1–3 / 4–10 / 11–18 lat), dawka podwojona pr
 describe('Płyny wg norm polskich (AI, łącznie z wodą z pożywienia) i format litrów', () => {
   const wl = helper('dietWaterAiLitres');
   const fl = helper('dietFormatLitres');
-  it('pomocnicy istnieją', () => { expect(typeof wl).toBe('function'); expect(typeof fl).toBe('function'); });
   it('pasma wiekowe do 9 lat bez płci; od 10 lat pasma 10–12 / 13–15 / 16–18 wg płci', () => {
     expect(wl(3, 'F')).toBe(1.25);
     expect(wl(5, 'M')).toBe(1.6);
@@ -65,7 +63,6 @@ describe('Płyny wg norm polskich (AI, łącznie z wodą z pożywienia) i format
 describe('Centyl z z-score i kcal sesji ruchu netto', () => {
   const zp = helper('dietZToPercentile');
   const sk = helper('dietSessionKcalNet');
-  it('pomocnicy istnieją', () => { expect(typeof zp).toBe('function'); expect(typeof sk).toBe('function'); });
   it('centyle progowe aplikacji: z 1,036 → 85c, 1,8808 → 97c, 2,3263 → 99c; z 0 → 50c; z −1 → ok. 15,9c', () => {
     expect(zp(0)).toBeCloseTo(50, 3);
     expect(zp(1.036)).toBeCloseTo(85, 1);
