@@ -50,6 +50,34 @@ async function setup() {
     setHead:value => { head=value; },blob:() => bytes,head:() => head};
 }
 describe('verified full-state transport',() => {
+  it('a read-only device reads, but sends nothing until the server allows it',async()=>{
+    const d=await setup(), head=await d.publish(1,['remote']);
+    const sent=vi.fn(); d.window.VildaSyncIntegration={sendWaitingChanges:sent};
+    d.setHead({...head,restrictedUntil:null,readOnly:true});
+    await expect(d.sync.syncPush()).rejects.toMatchObject({code:'SYNC_DEVICE_RESTRICTED',httpStatus:423});
+    expect(d.local()).toContain('remote'); expect(d.head().sequence).toBe(1);
+    expect(d.api.publicationAllowed(d.vault)).toBe(false);
+    d.setHead({...head,restrictedUntil:Date.now()+1000});
+    expect(sent).not.toHaveBeenCalled();
+    await d.sync.syncPull();
+    // Also after a reload: an earlier refusal need not be known to this window.
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(d.api.publicationAllowed(d.vault)).toBe(true);
+    await d.sync.syncPush();
+    expect(d.head().sequence).toBe(2);
+  });
+  it('a device decision names the device, checks the session and explains a refusal',async()=>{
+    const d=await setup(); let answer=()=>Response.json({devices:[]}); const asked=[];
+    d.ctx.deviceId='e'.repeat(64);
+    d.vault.captureSyncOperationSession=()=>1; d.vault.assertSyncOperationSession=vi.fn();
+    d.window.fetch=async(url,options)=>{asked.push([new URL(url).pathname.split('/').pop(),options.method,options.body]);return answer();};
+    expect(await d.api.recoveryDevices(d.vault)).toEqual({devices:[],ownDevice:'e'.repeat(64)});
+    await d.api.objectRecovery(d.vault); await d.api.reviewRecoveryDevice(d.vault,'f'.repeat(64),'remove');
+    expect(asked).toEqual([['recovery-devices','GET',undefined],['object-recovery','POST','{}'],['review-recovery-device','POST',JSON.stringify({deviceHash:'f'.repeat(64),decision:'remove'})]]);
+    expect(d.vault.assertSyncOperationSession).toHaveBeenCalled();
+    answer=()=>Response.json({},{status:423});
+    await expect(d.api.objectRecovery(d.vault)).rejects.toMatchObject({code:'SYNC_DEVICE_RESTRICTED'});
+  });
   it.each([false,true])('rejects a late V4 read after sync is disabled, then permits an explicit download (poll %s)',async poll=>{
     const d=await setup();
     const head=await d.publish(1,['remote']);

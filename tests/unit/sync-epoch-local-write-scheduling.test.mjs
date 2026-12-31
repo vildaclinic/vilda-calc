@@ -52,6 +52,17 @@ describe('automatyczna publikacja pełnej kartoteki V4',()=>{
   beforeEach(()=>vi.useFakeTimers());
   afterEach(()=>vi.useRealTimers());
 
+  it('urządzenie tylko do odczytu nie ponawia wysyłki, a po potwierdzeniu wysyła samo',async()=>{
+    const f=windowFixture(); let wolno=false;
+    f.win.VildaEpochSync={publicationAllowed:()=>wolno};
+    await tick(1000);
+    f.write.mockRejectedValueOnce(Object.assign(new Error('odczyt'),{code:'SYNC_DEVICE_RESTRICTED',httpStatus:423}));
+    f.change();await tick(2000);expect(f.saved).toHaveLength(1);
+    for(let i=0;i<3;i++){f.emit('complete',{operation:'pull',result:{action:'up-to-date'}});await tick(65000);}
+    expect(f.saved).toHaveLength(1);
+    wolno=true;f.emit('complete',{operation:'pull',result:{action:'up-to-date'}});await tick(3000);
+    expect(f.saved).toHaveLength(2);
+  });
   it.each(['local','cloud-only','ephemeral'])('grupuje zwykłe zapisy w pierwszym oknie 2 s (%s)',async mode=>{
     const f=windowFixture({mode});await tick(1000);
     f.change();await tick(500);f.change('note',{action:'save',id:'n1'});await tick(500);f.change('list',{action:'save'});

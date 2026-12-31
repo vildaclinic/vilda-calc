@@ -750,7 +750,7 @@
 
   w.VildaWejscie = Object.freeze({
     on: () => true, podlacz(funkcje) { api = funkcje; dolaczRegulamin(); obserwujSejf(); goscZPowloki(); }, t: klucz => TEKSTY[klucz],
-    powitanie, gosc, zgodaKrok1, sprawdzZgode, krok3, tekst4, aktywujPro, ozdoba, pokazano, kod, zgloszenie
+    powitanie, gosc, zgodaKrok1, sprawdzZgode, krok3, tekst4, aktywujPro, ozdoba, pokazano, kod, zgloszenie, znak: () => api?.znak?.()
   });
   d.addEventListener('vildaProAccessChanged', poZmianiePlanu);
   d.addEventListener('vilda:sync-status-changed', zdarzenie => {

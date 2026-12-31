@@ -77,6 +77,10 @@ async function runEpochWrite(state, keepalive) {
     if (!epochWriteCurrent(state)) { if (state === epochWrite) cancelEpochWrite(); return; }
     state.flight = false;
     if (billingWritesPaused() || error?.code === 'PRO_REQUIRED') return;
+    if (error?.code === 'SYNC_DEVICE_RESTRICTED') {
+      // Sent after the first read that says this device may write again.
+      state.waitForRead = true; state.failures = 0; state.retryAt = 0; return;
+    }
     var status = error?.httpStatus;
     if (status === 507 || (status >= 400 && status < 500 && ![408,409,412,425,429].includes(status))
         || ['SESSION_CHANGED','REPAIR_REQUIRED','SYNC_EPOCH_REPAIR_REQUIRED','SYNC_EPOCH_PENDING',
@@ -96,7 +100,8 @@ async function runEpochWrite(state, keepalive) {
 }
 function resumeEpochWriteAfterPull() {
   var state = epochWrite;
-  if (state?.waitForRead && epochWriteCurrent(state) && !c && !billingWritesPaused()) {
+  if (state?.waitForRead && epochWriteCurrent(state) && !c && !billingWritesPaused()
+      && n.VildaEpochSync?.publicationAllowed?.(state.vault) !== false) {
     state.waitForRead = false;
     armEpochWrite(state,1500);
   }
@@ -802,4 +807,4 @@ function warnCloudPublicationRefused() {
   });
   return true;
 }
-n.VildaSyncIntegration={__vildaSyncIntegration:!0,automaticPublicationPaused:billingWritesPaused,warnCloudPublicationRefused,beginCloudPublication,resumeSessionChanges:()=>resumeSessionChanges(),planSessionChange,getCloudCopyStatus:cloudCopyStatus,beginFileCopy,forgetCloudCopy,beginPullDiagnostic,serverContactAllowed:Bsz_dozwolony,isSyncEnabled:f,setSyncEnabled:mt,forcePullForCloudOnly:K,pullNow:S,applyDelta:Ft,isStartupSyncInProgress:Qn4,pullForNewDevice:Qd0}})(typeof window<"u"?window:null);
+n.VildaSyncIntegration={__vildaSyncIntegration:!0,automaticPublicationPaused:billingWritesPaused,warnCloudPublicationRefused,beginCloudPublication,resumeSessionChanges:()=>resumeSessionChanges(),sendWaitingChanges:()=>{if(personalEpochVault())I(2000)},planSessionChange,getCloudCopyStatus:cloudCopyStatus,beginFileCopy,forgetCloudCopy,beginPullDiagnostic,serverContactAllowed:Bsz_dozwolony,isSyncEnabled:f,setSyncEnabled:mt,forcePullForCloudOnly:K,pullNow:S,applyDelta:Ft,isStartupSyncInProgress:Qn4,pullForNewDevice:Qd0}})(typeof window<"u"?window:null);
