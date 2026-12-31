@@ -21256,12 +21256,13 @@ z formularza.”
 - Wcześniejsza wizyta zapisana po otwarciu formularza może mieć starszą kopię pomiaru. Okno pyta wtedy także przy
   własnej poprawce, a prawidłową odpowiedzią jest „Zapisz to, co w formularzu”.
 - Identyfikator powtórzony w jednym rekordzie nie wskazuje pomiaru, więc okno porównuje wiersze jak dotąd.
-- Pomiar bez identyfikatora, w którego miejsce wpisano tutaj inny z tego samego dnia i o tym samym wzroście albo masie,
-  wygląda jak poprawiony. Okno pokazuje wtedy jeden pomiar z wartościami obu, a prawidłową odpowiedzią jest „Zapisz to,
+- Do 31.12.2026 (poprawka: P-POMIAR-NOWY-W-MIESIACU niżej): pomiar bez identyfikatora, w którego miejsce wpisano tutaj
+  inny z tego samego dnia i o tym samym wzroście albo masie, wyglądał jak poprawiony. Teraz jest tak tylko wtedy, gdy nowy
+  wiersz też nie ma identyfikatora. Okno pokazuje wtedy jeden pomiar z wartościami obu, a prawidłową odpowiedzią jest „Zapisz to,
   co w formularzu”. Dzień dopisany gdzie indziej do usuniętego pomiaru bez dnia przechodzi wtedy na nowy bez pytania.
   Przykład: zamiast 127 cm i 24 kg wpisano tutaj 127 cm i 25,1 kg, a tam do dawnego dopisano 20.06.2025. Nowy dostaje ten
   dzień. Przed tą regułą go nie dostawał.
-- To samo w drugą stronę: dawny pomiar bez identyfikatora poprawiono tutaj, a w bazie jest zamiast niego inny z tego
+- To samo w drugą stronę, z tą samą poprawką dla nowego wiersza z własnym identyfikatorem: dawny pomiar bez identyfikatora poprawiono tutaj, a w bazie jest zamiast niego inny z tego
   samego miesiąca, o równym wzroście albo masie, który nie jest pomiarem wizyty z innego dnia. Sejf nie odróżni go od zwykłej poprawki,
   po której ma zostać jeden pomiar (decyzja wyżej). Okno pokazuje obie wersje i wynik. Po „Przyjmij dane z bazy” zostaje
   jeden pomiar. Przykład: wczytane 127 cm i 24 kg, w bazie 127 cm i 25,7 kg. Gdy tutaj poprawiono masę na 24,3 kg, zostaje
@@ -21288,6 +21289,40 @@ z formularza.”
   z tego miesiąca, dotąd pomiar z bazy ginął bez pytania, a teraz okno pyta. Nowe wiersze dostają identyfikator, więc
   chodzi o dawne.
 - Kolejne zapisy i korekty wizyty, która jest już zapisana, mają własną kontrolę wersji i tej reguły nie używają.
+
+**Aktualizacja 2026-12-31 — PRO: usunięty dawny pomiar i nowy z tego samego miesiąca (P-POMIAR-NOWY-W-MIESIACU).**
+
+Dawny pomiar bez identyfikatora usunięto w formularzu i wpisano nowy z tego samego miesiąca życia, o równym wzroście albo
+masie. W drugim oknie dawny poprawiono. Zapis brał nowy za poprawioną wersję dawnego: dzień badania dopisany tam przechodził
+na nowy bez pytania, a „Przyjmij dane z bazy” łączyło wartości dwóch pomiarów w jeden.
+
+**Przyczyna.** Nowy wpis i poprawka dawnego pomiaru dostawały w formularzu taki sam identyfikator (`m-…`). Sejf nie miał
+więc czym ich odróżnić i wystarczał mu równy miesiąc oraz jedna równa wartość.
+
+**Reguła.**
+
+- Dawny pomiar, który dostaje identyfikator przy poprawce (okna „Dane i pomiary” i „Szacowane spożycie energii”, „Edytuj”
+  w Karcie), ma przedrostek `m-earlier-`. Nowy wpis zostaje przy `m-…`.
+- Wiersz z nowym identyfikatorem i inną wartością nie jest wersją pomiaru bez identyfikatora. Okno nazywa pomiar z bazy
+  dopisanym, a po „Przyjmij dane z bazy” i bez odpowiedzi zostają oba, każdy ze swoimi wartościami i dniem. „Zapisz to, co
+  w formularzu” zostawia sam nowy. Tak samo, gdy nowy wpisano w drugim oknie, a dawny poprawiono tutaj.
+- Te same wartości w obu oknach to nadal jeden pomiar.
+- Pomiary z identyfikatorem, także nadanym przy odczycie (`m-para-…`), działają bez zmian: usunięty tutaj nie wraca i nie
+  ma pytania. Free bez zmian. Format zapisu się nie zmienia, a starsze zapisy nadal się czytają.
+
+**Przypadki (dane fikcyjne; dawny pomiar bez identyfikatora i dnia, usunięty w formularzu):**
+
+| Nowy w formularzu | Dawny w bazie, zmieniony gdzie indziej | Dotąd | Teraz, po „Przyjmij dane z bazy” |
+|---|---|---|---|
+| 39 lat 6 mies., 170 cm, 55 kg | 170 cm, 61,5 kg, dopisany dzień | bez pytania, 170 cm i 55 kg z tym dniem | pytanie, dwa pomiary, dzień przy dawnym |
+| 39 lat 6 mies., 170 cm, 55 kg | wzrost 172 cm, 61,5 kg | pytanie, jeden pomiar: 172 cm i 55 kg | pytanie, dwa pomiary |
+| 12 lat 6 mies., 155 cm, 38 kg | wzrost 157 cm, 43 kg | pytanie, jeden pomiar: 157 cm i 38 kg | pytanie, dwa pomiary |
+
+**Granice.** Dawny pomiar poprawiony w starszej wersji aplikacji ma identyfikator bez przedrostka. Gdy ten sam pomiar poprawiono
+inaczej w dwóch oknach, okno nazywa go wtedy dopisanym i po przyjęciu zostają oba: nic nie ginie, zbędny trzeba usunąć.
+Kopia dopisanego pomiaru nie trafia do „Szacowanego spożycia energii”, jak dotąd. Wzory, progi, jednostki i zaokrąglenia bez
+zmian. Źródło medyczne: nie dotyczy. Testy: `tests/unit/brama-dwa-okna.test.mjs`,
+`tests/unit/wiek-kostny-ostrzezenie-okno.test.mjs`, `tests/unit/spozycie-okno-dodane-pomiary.test.mjs`.
 - Pacjent z punktem leczenia GH w tabeli: gdy ten sam pomiar poprawiono w obu oknach, a w formularzu usunięto też inny,
   po „Przyjmij dane z bazy” usunięty tutaj pomiar wraca. Dla pomiaru bez identyfikatora zostają wtedy także dwie wersje
   poprawionego pomiaru, choć okno zapowiada jedną. Robi to dawna ochrona historii, która dokłada wiersze rekordu, gdy
@@ -41229,10 +41264,7 @@ historii mogły opierać się na wartości, której lekarz nie zostawił. Źród
 **Granice.**
 - Wizyt zapisanych wcześniej z błędną historią nie poprawiamy.
 - Ochrona przed natychmiastowym odświeżeniem (F5, zanim Start dostanie wpis) działa tylko przy powrocie do wartości,
-  z którą DocPro otworzył wizytę. Dwa przypadki istniały wcześniej i zostają bez poprawki:
-  - 48 → „Zapisz zmiany” → 49 → 48 → natychmiastowe F5 → zapis: w historii zostaje 49;
-  - częściowe cofnięcie albo zwykła zmiana wartości i natychmiastowe F5: w historii zostaje dodatkowy wiersz.
-- Gdy punkty GH zmieniły się od otwarcia wizyty, natychmiastowe F5 po cofnięciu działa jak przed zmianą.
+  z którą DocPro otworzył wizytę. Pozostałe przypadki, w których zostawał dodatkowy wiersz, poprawia P-DOCPRO-SZYBKI-POWROT niżej.
 - Szkic pozostawiony w sesji głównej przez poprzednią wersję aplikacji też nie jest poprawiany.
 - Po „Zapisz zmiany” wizyta utworzona na Starcie dostaje nową wersję także wtedy, gdy niczego nie zmieniono (różni się
   techniczny odcisk obliczeń wzrostowych). Tak było wcześniej.
@@ -41242,6 +41274,29 @@ historii mogły opierać się na wartości, której lekarz nie zostawił. Źród
 
 **Testy.** `tests/unit/docpro-cofniety-wpis.test.mjs` (prawdziwe funkcje, udawane formularze) i
 `tests/e2e/docpro-cofniety-wpis.spec.mjs` (powłoka i prawdziwy zapis do sejfu).
+
+## DocPro: szybki powrót na Start nie zostawia dawnej masy jako osobnego pomiaru (P-DOCPRO-SZYBKI-POWROT, 2026-12-31)
+
+**Usterka (PRO).** Lekarz zmienia masę w DocPro i od razu (do ok. 0,1 s) wraca na Start albo odświeża stronę. W „Szacowanym
+spożyciu energii” zostawały dwa pomiary z tego samego wieku, na przykład 62 i 63 kg, i oba trafiały do zapisanej wizyty.
+
+**Przyczyna.** DocPro nie ma kalkulatora spożycia. Szkic zapisany, zanim Start dostanie wpis, miał nową masę i historię
+z poprzedniego szkicu, w której dzisiejszy pomiar był jeszcze stary. Start przy odtwarzaniu pomija wiersz równy pomiarowi
+z formularza, a dawnego nie rozpoznawał i zostawiał go jako osobny.
+
+**Reguła.** Gdy szkic bierze historię z poprzedniego szkicu, a masa, wzrost lub wiek w formularzu się zmieniły, dzisiejszy
+wiersz dostaje wartości z formularza (`moveCurrentIntakeRow`). Dzisiejszy jest ten wiersz, który powstał z formularza zapisanego
+w tym samym poprzednim szkicu. Wynik kcal/d czeka na obliczenie. Wiersz z identyfikatorem, dniem, komentarzem albo z punktu
+leczenia GH nigdy nie jest dzisiejszym, więc zostaje, także przy równych wartościach. Zostają też wszystkie wcześniejsze
+pomiary, w tym pomiary osoby dorosłej z dzieciństwa. Nie ma opóźnienia ani czekania.
+
+| Wizyta (osoba fikcyjna) | Wpis w DocPro i natychmiastowy powrót | Dotąd | Teraz |
+|---|---|---|---|
+| 40 l. 1 mies., 64 kg | 65 kg | 64 i 65 kg | 65 kg |
+| 10 l. 1 mies., 33 kg | 34 kg | 33 i 34 kg | 34 kg |
+
+**Granice.** Reguła dotyczy wizyty pacjenta z karty. Wizyt zapisanych wcześniej z dodatkowym pomiarem nie poprawia. Wzory, progi,
+PAL, jednostki i zaokrąglenia bez zmian. Źródło medyczne: nie dotyczy. Test: `tests/unit/docpro-cofniety-wpis.test.mjs`.
 
 ## Start: sesja główna dostaje wynik obliczenia spożycia także przy szybkim przejściu do innego panelu (P-SPOZYCIE-SESJA, SW 1.1.759, `app.js` 246, `vilda_shell.js` 107, 2026-12-14)
 

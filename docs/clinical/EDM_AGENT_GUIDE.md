@@ -458,6 +458,9 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     pomiar z bazy dopisanym. Bez odpowiedzi lekarza zostaw wartość, którą wpisał,
     a przy dawnym pomiarze bez wspólnego identyfikatora zostaw oba i nie łącz ich
     wartości. O dzień dopisany gdzie indziej zapytaj, gdy tutaj zmieniono wiek.
+    Nowy wpis z tego samego miesiąca nie jest poprawką dawnego pomiaru bez
+    identyfikatora. Dawnemu pomiarowi nadaj przy poprawce identyfikator
+    `m-earlier-…`, a nowemu `m-…` (P-POMIAR-NOWY-W-MIESIACU, 31.12.2026).
     Nie pytaj o tę samą wartość, o różnicę w zapisie lub zaokrągleniu,
     o wiek policzony na nowo z daty urodzenia, o punkt GH ani o samą kopię
     w „Szacowanym spożyciu energii”. Poprzednia wartość zostaje w historii
