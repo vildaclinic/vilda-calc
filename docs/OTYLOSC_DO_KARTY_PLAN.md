@@ -1149,7 +1149,14 @@ Dopowiedzenia do ustaleń, do potwierdzenia przy odbiorze:
   a gdy Karta narysuje się od nowa i wpis już w niej jest, zostaje „Zmianę zapisano, ale wizyty nie. Użyj „Zapisz zmiany”…”;
 - zdanie Analizy o brakującym leku wskazuje „Popraw” zamiast DocPro już teraz; pozostałe teksty Analizy zmienia PR 6c.
 
-Zostają PR 6c i 6d.
+**Stan PR 6c (2026-12-31): kod i testy gotowe.** Pod nagłówkiem „Leczenie otyłości” stoi w każdej zakładce pasek porządkowania: jedno zdanie i jeden przycisk
+(§ 4 ustaleń). Przycisk otwiera okno; niczego nie zapisuje sam. „Zapisz zmianę leku” zapisuje Zakończenie i Włączenie w tej kolejności, a po przerwaniu
+prowadzi do drugiej części. Przy pasku nie ma dawnego baneru ani ramki o brakującym Włączeniu. Nagłówek cyklu pokazuje aktualny lek (M14). Monitor DocPro oznacza
+wpis z dwiema wersjami i odmawia zmiany przed pytaniem (M13). Okno „Unieważnij” jest gotowe, ale wyłączone (`UNIEWAZNIANIE_W_KARCIE = false`) do PR 6d.
+
+Dopowiedzenia do potwierdzenia przy odbiorze: `docs/OTYLOSC_ETAP6_USTALENIA.md`, § 12.
+
+Zostaje PR 6d.
 
 - **„Popraw”** dla każdego rodzaju wpisu. Zdarzenie przebiegu i poprawka zmieniająca przebieg — tylko w nowej albo
   najpóźniej zapisanej wizycie (zasada 4). Zwykła Kontynuacja ze źródłem „Gabinet” — w otwartej wizycie (DO2 e), także w
@@ -1693,8 +1700,8 @@ Monitor:
 | M10 | zakończony cykl zwija się od razu | zostawić; tak samo w Karcie (makieta przyjęta 2026-12-29) | etap 7 (zrobione) |
 | M11 | Kontynuacja w dniu Włączenia daje −0,9%; wizyta przed Włączeniem +1,0% w złym kolorze | poprawić | razem z regułą kolejności (etap 1, DO13) |
 | M12 | Kontynuacja bez leku, ale z dawką, przyjmowana | poprawić: odmowa — zrobione dla każdego rodzaju wizyty, razem z poprawką leku w monitorze (zgoda właściciela 2026-12-23: „Popraw lek w monitorze”; P-OTYLOSC-MONITOR-LEK w `ALGORITHMS.md`); przy poprawce starego wpisu odmowa tylko przy nowej albo zmienionej dawce; gdy w trwającym cyklu ostatni lek jest spoza listy (np. Orlistat), odmowa Kontynuacji kieruje do „+ Kontynuacja” w Karcie; zaakceptowane klinicznie 2026-12-24 (PR #1434) | osobny PR (gałąź `agent/otylosc-monitor-lek`) |
-| M13 | konflikt dwóch wersji: brak oznaczenia, usunięcie pyta i odmawia, odrzucona zmiana oznacza wizytę jako zmienioną | poprawić | etap 6 |
-| M14 | dwa Włączenia z nową substancją: brak przycisku naprawy; nagłówek cyklu pokazuje lek pierwszego punktu | poprawić: nagłówek z aktualnego leku, naprawa w Karcie | etap 6 |
+| M13 | konflikt dwóch wersji: brak oznaczenia, usunięcie pyta i odmawia, odrzucona zmiana oznacza wizytę jako zmienioną | poprawić | **zrobione** — etap 6, PR 6c |
+| M14 | dwa Włączenia z nową substancją: brak przycisku naprawy; nagłówek cyklu pokazuje lek pierwszego punktu | poprawić: nagłówek z aktualnego leku, naprawa w Karcie | **zrobione** — etap 6, PR 6c |
 | M15 | `obesityTherapyMonitorAssignDrug` zmienia listę bez oznaczenia wizyty jako zmienionej | nie poprawiać osobno — „Ustaw” nie przechodzi do Karty (DO8 d); od P-OTYLOSC-MONITOR-LEK samo „Ustaw” działa jak wybór z listy leków | 8a–8b |
 
 ### Ustalenia z porównania z ChPL (Z28–Z43, 2026-12-23, uzupełnione 2026-12-24)

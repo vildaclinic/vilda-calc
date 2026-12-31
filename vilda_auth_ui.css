@@ -3318,6 +3318,99 @@ body.vilda-modal-alert-open #scrollTopBtn {
   border-color: var(--danger) !important;
 }
 
+/* Etap 6c: pasek „Zapis wymaga uporządkowania” pod nagłówkiem karty leczenia — zdanie i jeden przycisk */
+.vdo-porzadek {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8px) var(--space-14px);
+  border-color: var(--warning);
+  background: var(--warning-bg);
+  color: var(--text-strong);
+}
+
+.vdo-porzadek p {
+  margin: 0;
+}
+
+.vdo-porzadek > p {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.vdo-porzadek-g {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4px) var(--space-8px);
+}
+
+.vdo-porzadek-g[hidden] {
+  display: none;
+}
+
+.vdo-porzadek .vdo-btn {
+  min-height: 44px !important;
+  margin: 0 !important;
+}
+
+.vdo-porzadek .vdo-porzadek-napraw,
+.vdo-porzadek .vdo-porzadek-napraw:hover {
+  border-color: var(--primary) !important;
+  background: var(--primary) !important;
+  color: var(--bg) !important;
+}
+
+.vdo-porzadek .vdo-porzadek-inne,
+.vdo-porzadek .vdo-porzadek-inne:hover {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--primary) !important;
+  text-decoration: underline;
+}
+
+@media (max-width: 560px) {
+  .vdo-porzadek > p,
+  .vdo-porzadek-g {
+    flex: 1 1 100%;
+  }
+
+  .vdo-porzadek .vdo-btn {
+    width: 100%;
+    white-space: normal;
+  }
+}
+
+/* Dwa leki w oknie „Zmień lek” z paska */
+.vdo-stale {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-14px);
+}
+
+/* Przyczyna w oknie „Unieważnij” */
+.vdo-dialog .vdo-przyczyny {
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  gap: 0;
+}
+
+.vdo-dialog .vdo-przyczyny legend {
+  position: static;
+  padding: 0;
+  background: transparent;
+  color: var(--text-strong);
+}
+
+.vdo-dialog .vdo-przyczyny .vdo-check {
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+}
+
 /* Okno dialogowe */
 
 .vdo-backdrop {
@@ -3925,7 +4018,7 @@ textarea.vdo-input {
 .vilda-ko-karta > .vilda-gh-summary-head + .vdo-msg[hidden] + .vilda-ko-seg,
 .vilda-ko-karta > .vilda-gh-summary-head + .vdo-msg[hidden] + .vdo-listy[hidden] + .vilda-ko-seg,
 .vilda-ko-karta > .vdo-listy:not([hidden]) + .vilda-ko-seg,
-.vilda-ko-karta > .vdo-wersje + .vilda-ko-seg {
+.vilda-ko-karta > :is(.vdo-wersje, .vdo-porzadek) + .vilda-ko-seg {
   margin-top: 0;
 }
 

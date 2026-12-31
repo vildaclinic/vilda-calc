@@ -107,7 +107,7 @@ describe('P-OTYLOSC-ZDANIA-OCENY: brakujący pomiar i rady po Zakończeniu (Z40)
     for (const p of [mys(null, 95), mys(100, null)]) {
       const k = karta(p);
       wypisz('ZO-5', [k.tytul, k.opis]);
-      expect([k.tytul, k.opis]).toEqual(['Za mało danych do oceny', 'Brakuje masy ciała przy Włączeniu albo na wizycie. Uzupełnij daty wizyt i pomiary w monitorze DocPro.']);
+      expect([k.tytul, k.opis]).toEqual(['Za mało danych do oceny', 'Brakuje masy ciała przy Włączeniu albo na wizycie. Uzupełnij daty i pomiary we „Wpisach”.']);
     }
     const po = karta(mys(null, 95, 'end'));
     wypisz('ZO-5 end', [po.tytul, po.opis]);
@@ -119,11 +119,11 @@ describe('P-OTYLOSC-ZDANIA-OCENY: brakujący pomiar i rady po Zakończeniu (Z40)
     const p = (typ) => cykl('mysimba', L14, [['2026-01-05', '1 tabl.', 100], ['2026-06-01', '4 tabl.', 95, 165, typ]]);
     const trwa = karta(p()), po = karta(p('end'));
     wypisz('ZO-6', [trwa.opis, po.opis]);
-    expect(trwa.opis).toContain('Sprawdź lek w punktach terapii (monitor DocPro).');
+    expect(trwa.opis).toContain('Sprawdź lek we „Wpisach”.');
     expect(po.opis).toContain('ocena automatyczna niedostępna.');
     expect(po.opis).not.toContain('Sprawdź lek');
     const bez = (typ) => p(typ).map((x, j) => (j ? x : { ...x, type: 'continue' }));
-    expect(karta(bez()).opis).toContain('Sprawdź lek i punkty terapii');
+    expect(karta(bez()).opis).toContain('Sprawdź lek i wpisy we „Wpisach”.');
     expect(karta(bez('end')).opis).not.toContain('Sprawdź lek');
   });
 
@@ -142,7 +142,7 @@ describe('P-OTYLOSC-ZDANIA-OCENY: brakujący pomiar i rady po Zakończeniu (Z40)
   it('ZO-8: niższa dawka i wynik pełnego okresu — nazwany jest ten pomiar, którego brakuje', () => {
     const nizsza = (kg, cm) => karta(cykl('wegovy', L14, [['2026-01-05', '0,25 mg', 100], ['2026-03-30', '1,7 mg', 99], ['2026-09-14', '1,7 mg', kg, cm]]));
     wypisz('ZO-8', [nizsza(null, 166).opis, nizsza(97, null).opis]);
-    expect(nizsza(null, 166).opis).toMatch(/zmiany BMI nie da się policzyć, bo ostatni wpis nie ma masy ciała\. .* Uzupełnij ostatni wpis w monitorze DocPro/);
+    expect(nizsza(null, 166).opis).toMatch(/zmiany BMI nie da się policzyć, bo ostatni wpis nie ma masy ciała\. .* Uzupełnij ostatni wpis we „Wpisach” \(„Popraw”\)/);
     expect(nizsza(97, null).opis).toMatch(/zmiany BMI nie da się policzyć, bo ostatni wpis nie ma wzrostu\. .* Poproś pacjenta o pomiar wzrostu/);
     const pelny = (kg, cm) => karta(cykl('wegovy', L14, [['2026-01-05', '0,25 mg', 100], ['2026-04-27', '2,4 mg', 99], ['2026-08-24', '1,7 mg', kg, cm], ['2026-09-21', '1,7 mg', 99, 166]]));
     wypisz('ZO-8b', [pelny(null, 166).opis, pelny(97, null).opis]);
@@ -154,9 +154,9 @@ describe('P-OTYLOSC-ZDANIA-OCENY: brakujący pomiar i rady po Zakończeniu (Z40)
     const wizyta = (typ) => karta(cykl('wegovy', L14, [WEG[0], WEG[1], ['2026-07-27', '2,4 mg', null, 166, typ]])), start = (typ) => karta(cykl('wegovy', L14, [['2026-01-05', '0,25 mg', null], WEG[1], [...WEG[2], 165, typ]]));
     wypisz('ZO-9', [wizyta().tytul, wizyta().opis, start().tytul, start().opis]);
     expect(wizyta().tytul).toBe('Potrzebna masa ciała do oceny ChPL');
-    expect(wizyta().opis).toContain('Ostatni wpis nie ma masy ciała. Uzupełnij go w monitorze DocPro');
+    expect(wizyta().opis).toContain('Ostatni wpis nie ma masy ciała. Uzupełnij go we „Wpisach” („Popraw”)');
     expect(start().tytul).toBe('Potrzebna masa ciała przy Włączeniu do oceny ChPL');
-    expect(start().opis).toContain('nie ma masy ciała — brak BMI odniesienia. Uzupełnij Włączenie w monitorze DocPro');
+    expect(start().opis).toContain('nie ma masy ciała — brak BMI odniesienia. Uzupełnij Włączenie we „Wpisach” („Popraw”)');
     for (const k of [wizyta('end'), start('end')]) expect(k.opis).not.toMatch(/Uzupełnij/);
   });
 });

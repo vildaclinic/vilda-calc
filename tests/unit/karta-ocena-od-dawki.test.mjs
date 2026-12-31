@@ -48,6 +48,20 @@ function srodowisko(nad = {}) {
 const WSPOLNE = srodowisko();
 const tekst = (el) => (el ? el.textContent : null);
 
+/**
+ * Włączenie albo Zakończenie bez daty (etap 6, PR 6c): pod nagłówkiem stoi pasek „Włączenie nie ma daty.”, a pole oceny czeka na
+ * uporządkowanie zapisu. Samo obliczenie zostaje bez zmian, więc przypadki sprawdzają je dalej na Karcie bez paska.
+ */
+function bezPaska(punkty, dzis) {
+  const k = karta(punkty, dzis);
+  expect([k.tytul, k.pigulka, k.opis]).toEqual(['Ocena wg ChPL wstrzymana', null, 'Policzy się po uporządkowaniu zapisu.']);
+  expect(tekst(k.r.tresc.querySelector('.vdo-porzadek'))).toContain('nie ma daty.');
+  const D = WSPOLNE.w.VildaDziennikOtylosci;
+  WSPOLNE.w.VildaDziennikOtylosci = Object.create(D, { porzadekZapisu: { value: () => null } });
+  try { return karta(punkty, dzis); } finally { WSPOLNE.w.VildaDziennikOtylosci = D; }
+}
+const oceniaj = (punkty, dzis) => (punkty.some((p) => p.type !== 'continue' && !p.dateISO) ? bezPaska : karta)(punkty, dzis);
+
 /** Karta z punktów cyklu na dzień `dzis`; opis pola oceny bez powtarzanego zdania o progu (ma własny test). */
 function karta(punkty, dzis = '2026-10-12', S = WSPOLNE) {
   S.bledy.length = 0;
@@ -139,9 +153,9 @@ describe('P-OCENA-OD-DAWKI: trwający cykl — wpisy → tytuł, pigułka i zdan
     ['dorosły: jak wyżej, już na wizycie, na której dawkę zmniejszono', [...SAX_BEZ_ZMIAN, S('continue', '2026-06-22', '2,4 mg', 109)], '2026-06-23',
       'Za mało danych do oceny', '⏳ popraw dawkę', `Nie odczytano dawki „bez zmian” z wpisu 16.03.2026. ${JAK_WPISAC}`],
     ['3,0 mg bez daty, potem zmniejszenie: z wieku 2–4 miesiące', [SAX_START, S('continue', '', '3,0 mg', 111, { mies: 3 }), S('continue', '2026-07-20', '2,4 mg', 109)], '2026-07-21',
-      'Za mało danych do oceny', '⏳ uzupełnij datę', 'Wpis z dawką „3,0 mg” nie ma daty, więc nie wiadomo, od kiedy liczyć ocenę. Uzupełnij ją w monitorze DocPro.'],
+      'Za mało danych do oceny', '⏳ uzupełnij datę', 'Wpis z dawką „3,0 mg” nie ma daty, więc nie wiadomo, od kiedy liczyć ocenę. Uzupełnij ją we „Wpisach”.'],
     ['bez daty jest wpis, na którym dawkę zmniejszono', [SAX_START, S('continue', '2026-03-02', '3,0 mg', 111), S('continue', '', '2,4 mg', 109, { mies: 5 })], '2026-07-21',
-      'Za mało danych do oceny', '⏳ uzupełnij datę', 'Ostatni wpis nie ma daty, więc nie wiadomo, od kiedy liczyć ocenę. Uzupełnij ją w monitorze DocPro.'],
+      'Za mało danych do oceny', '⏳ uzupełnij datę', 'Ostatni wpis nie ma daty, więc nie wiadomo, od kiedy liczyć ocenę. Uzupełnij ją we „Wpisach”.'],
     // „30 mg” to pomyłka w liczbie: rada „wpisz samą dawkę z mg” nic tu nie pomoże.
     ['dawka, której nie ma w ChPL', [SAX_START, S('continue', '2026-05-25', '30 mg', 108)], '2026-05-26', 'Za mało danych do oceny', '⏳ popraw dawkę',
       'Dawki „30 mg” z wpisu 25.05.2026 nie ma w ChPL. Sprawdź liczbę.'],
@@ -168,13 +182,13 @@ describe('P-OCENA-OD-DAWKI: trwający cykl — wpisy → tytuł, pigułka i zdan
     ['nastolatek na 1,7 mg od 20 tyg., w środku „jw.”', [CZTERY_TYG[0], W('continue', '2026-03-30', '1,7 mg', 88), W('continue', '2026-07-20', 'jw.', 87.5), W('continue', '2026-08-17', '1,7 mg', 87.3)], '2026-11-08',
       'Za mało danych do oceny', '⏳ popraw dawkę', 'Nie odczytano dawki „jw.” z wpisu 20.07.2026. Wpisz samą dawkę z „mg”, bez dopisków; przerwę w leczeniu jako „0 mg”.'],
     ['Włączenie bez daty, 12 tyg. pełnej dawki z datami, potem zmniejszenie', [S('start', '', '0,6 mg', 112, { mies: 0 }), S('continue', '2026-02-02', '3,0 mg', 111, { mies: 0 }), S('continue', '2026-04-28', '2,4 mg', 109, { mies: 3 }), S('continue', '2026-05-26', '2,4 mg', 109, { mies: 4 })], '2026-05-27',
-      'Za mało danych do oceny', '⏳ uzupełnij datę', 'Włączenie nie ma daty, więc nie wiadomo, od kiedy liczyć ocenę. Uzupełnij ją w monitorze DocPro.'],
+      'Za mało danych do oceny', '⏳ uzupełnij datę', 'Włączenie nie ma daty, więc nie wiadomo, od kiedy liczyć ocenę. Uzupełnij ją we „Wpisach”.'],
     ['wpis z dawką bez daty', [SAX_START, S('continue', '', '3,0 mg', 110, { mies: 2 }), S('continue', '2026-04-06', '3,0 mg', 108)], '2026-04-07', 'Za mało danych do oceny', '⏳ uzupełnij datę',
-      'Wpis z dawką 3,0 mg nie ma daty, więc nie wiadomo, od kiedy liczyć ocenę. Uzupełnij ją w monitorze DocPro.'],
+      'Wpis z dawką 3,0 mg nie ma daty, więc nie wiadomo, od kiedy liczyć ocenę. Uzupełnij ją we „Wpisach”.'],
     ['Włączenie bez daty', [S('start', '', '0,6 mg', 112), S('continue', '2026-02-06', '3,0 mg', 110), S('continue', '2026-04-06', '3,0 mg', 108)], '2026-04-07', 'Za mało danych do oceny', '⏳ uzupełnij datę',
-      'Włączenie nie ma daty, więc nie wiadomo, od kiedy liczyć ocenę. Uzupełnij ją w monitorze DocPro.'],
+      'Włączenie nie ma daty, więc nie wiadomo, od kiedy liczyć ocenę. Uzupełnij ją we „Wpisach”.'],
     ['daty nie po kolei, bo wpis z tego samego miesiąca nie ma daty', [SAX_START, S('continue', '', '1,2 mg', 111, { mies: 2 }), S('continue', '2026-03-20', '3,0 mg', 110), S('continue', '2026-03-06', '3,0 mg', 109)], '2026-03-21', 'Za mało danych do oceny', '⏳ sprawdź daty',
-      'Daty wpisów nie są w kolejności, więc nie wiadomo, od kiedy liczyć ocenę. Sprawdź datę wpisu z 20.03.2026 w monitorze DocPro.'],
+      'Daty wpisów nie są w kolejności, więc nie wiadomo, od kiedy liczyć ocenę. Sprawdź datę wpisu z 20.03.2026 we „Wpisach”.'],
     ['samo Włączenie: bez pigułki, nie ma czego poprawiać', [CZTERY_TYG[0]], '2026-01-06', 'Za mało danych do oceny', null,
       'Po Włączeniu nie ma jeszcze wpisu kontrolnego. Ocena po 12 tyg. stosowania dawki 2,4 mg.'],
     ['nastolatek od 28 tyg. na 1,7 mg', [CZTERY_TYG[0], W('continue', '2026-03-30', '1,7 mg', 88), W('continue', '2026-10-12', '1,7 mg', 87.3)], '2026-10-13',
@@ -236,7 +250,7 @@ describe('P-OCENA-OD-DAWKI: trwający cykl — wpisy → tytuł, pigułka i zdan
     ['nastolatek po zmianie 2,4 na 7,2 mg, potem 1,7 mg', [CZTERY_TYG[0], PELNY[1], W('continue', '2026-06-22', '7,2 mg', 87.5), PELNY[3], W('continue', '2026-08-31', '1,7 mg', 87.3)], '2026-09-01',
       'Dawkę 2,4 mg zmniejszono — ocenia lekarz', '⚖️ niższa dawka — ocenia lekarz', `${PELNY_ZDANIE.replace('dawki 2,4', 'dawki co najmniej 2,4')} Ostatnia dawka: 1,7 mg.`],
   ])('%s', (_nazwa, punkty, dzis, tytul, pigulka, opis) => {
-    const k = karta(punkty, dzis);
+    const k = oceniaj(punkty, dzis);
     expect([k.tytul, k.pigulka, k.opis]).toEqual([tytul, pigulka, opis]);
     expect(k.linia.replace(/^\S+?(?=\p{Lu})/u, ''), '„Przegląd”: ten sam tytuł, potem początek opisu').toMatch(tytul);
     expect(opis.startsWith(k.linia.slice(k.linia.indexOf(tytul) + tytul.length))).toBe(true);
@@ -410,7 +424,7 @@ describe('P-OTYLOSC-PRZERWA: próg osiągnięty, a ostatnia dawka to „0 mg”'
     ['jednego dnia „0 mg”, potem 3,0 mg: liczy się ostatnia', sax0(S('continue', '2026-06-22', '3,0 mg', 112.8)), KONTYNUOWAC, 'Osiągnięto −6,0% (masa ciała) po 20 tyg. stosowania dawki podtrzymującej · ', ''],
     ['„0 mg” tylko przy Włączeniu', [M('start', '2026-01-05', '0 mg', 110), M('continue', '2026-05-25', '', 103.4)], KONTYNUOWAC, 'Osiągnięto −6,0% (masa ciała) po 20 tyg. · ', ''],
   ])('%s', (_nazwa, wpisy, tytul, poczatek, koniec) => {
-    const k = karta(wpisy, wpisy[wpisy.length - 1].dateISO || '2026-10-12'), przerwa = tytul === PROG_PRZERWA;
+    const k = oceniaj(wpisy, wpisy[wpisy.length - 1].dateISO || '2026-10-12'), przerwa = tytul === PROG_PRZERWA;
     expect([k.tytul, k.pigulka]).toEqual([tytul, przerwa ? PRZERWA_PIGULKA : KON_PIGULKA]);
     expect(k.opis.startsWith(`${poczatek}próg ChPL: `), k.opis).toBe(true);
     if (przerwa) expect(k.opis.endsWith(`.${koniec}`), k.opis).toBe(true);
@@ -640,9 +654,9 @@ describe('P-OCENA-OD-DAWKI: cykl zakończony — powód, bez rad na przyszłoś�
 describe('P-OCENA-OD-DAWKI: wzrost i kafelki', () => {
   it('niższa dawka bez wzrostu w ostatnim wpisie i bez wzrostu Włączenia: zdanie mówi, czego brakuje', () => {
     const niska = (h0, h2) => karta([W('start', '2026-01-05', '0,25 mg', 90, { height: h0 }), W('continue', '2026-03-30', '1,7 mg', 88), W('continue', '2026-10-12', '1,7 mg', 87.3, { height: h2 })]);
-    expect(niska(165, null).opis).toBe(`Dawka 1,7 mg we wpisach od 30.03.2026 (28 tyg.); zmiany BMI nie da się policzyć, bo ostatni wpis nie ma wzrostu. ${NIZSZA_WEGOVY} Poproś pacjenta o pomiar wzrostu albo umów wizytę i dopisz wzrost w monitorze DocPro.`);
+    expect(niska(165, null).opis).toBe(`Dawka 1,7 mg we wpisach od 30.03.2026 (28 tyg.); zmiany BMI nie da się policzyć, bo ostatni wpis nie ma wzrostu. ${NIZSZA_WEGOVY} Poproś pacjenta o pomiar wzrostu albo umów wizytę i dopisz wzrost we „Wpisach”.`);
     expect(niska(165, null).wzrost).toEqual(['—', 'wpis bez wzrostu z 12.10.2026']);
-    expect(niska(null, 165).opis).toBe(`Dawka 1,7 mg we wpisach od 30.03.2026 (28 tyg.); zmiany BMI nie da się policzyć, bo „Włączenie” nie ma wzrostu. ${NIZSZA_WEGOVY} Uzupełnij wzrost Włączenia w monitorze DocPro (ołówek przy wizycie), jeśli był zmierzony.`);
+    expect(niska(null, 165).opis).toBe(`Dawka 1,7 mg we wpisach od 30.03.2026 (28 tyg.); zmiany BMI nie da się policzyć, bo „Włączenie” nie ma wzrostu. ${NIZSZA_WEGOVY} Uzupełnij wzrost Włączenia we „Wpisach” („Popraw”), jeśli był zmierzony.`);
     expect(niska(165, 165).wzrost).toEqual(['165 cm', 'pomiar z 12.10.2026']);
   });
 
@@ -669,14 +683,14 @@ describe('P-OCENA-OD-DAWKI: wzrost i kafelki', () => {
   it('bez wzrostu na wizycie, na której dawkę zmniejszono: wynik tylko ze wzrostu zmierzonego najpóźniej tego dnia', () => {
     const zmiana = (dawka, nad = {}, typ = 'continue') => karta([...PELNY.slice(0, 2), W(typ, 'dateISO' in nad ? nad.dateISO : '2026-08-03', dawka, 87, { height: null, ...nad })], '2026-08-04');
     const POCZATEK = 'Wegovy 12–17 l. ocenia odpowiedź z BMI. Okno oceny trwa od 20.07.2026 (12 tyg. stosowania dawki 2,4 mg). Ostatni wzrost: 165 cm z 27.04.2026 — przed oknem.';
-    const TYLKO = 'więc wynik 12 tyg. dawki 2,4 mg da się policzyć tylko ze wzrostu zmierzonego najpóźniej tego dnia. Jeśli był zmierzony na tej wizycie, dopisz go w monitorze DocPro.';
+    const TYLKO = 'więc wynik 12 tyg. dawki 2,4 mg da się policzyć tylko ze wzrostu zmierzonego najpóźniej tego dnia. Jeśli był zmierzony na tej wizycie, dopisz go we „Wpisach”.';
     expect(zmiana('1,7 mg').tytul).toBe('Potrzebny pomiar wzrostu do oceny ChPL');
     expect(zmiana('1,7 mg').opis).toContain(`${POCZATEK} Na wizycie 03.08.2026 zmniejszono dawkę, ${TYLKO} Masa od włączenia: `);
     expect(zmiana('0 mg').opis).toContain(`${POCZATEK} Na wizycie 03.08.2026 przerwano leczenie, ${TYLKO} Masa od włączenia: `);
     expect(zmiana('1,7 mg', { dateISO: '', mies: 9 }).opis).toContain(` Na ostatniej wizycie zmniejszono dawkę, ${TYLKO} Masa od włączenia: `);
     for (const k of [zmiana('1,7 mg'), zmiana('0 mg')]) expect(k.opis).not.toMatch(/Poproś|umów wizytę/);
     // Ta sama dawka albo puste pole: pomiar z następnej wizyty jeszcze się nadaje. Cykl zakończony — bez rad.
-    for (const d of ['2,4 mg', '']) expect(zmiana(d).opis).toContain(`${POCZATEK} Poproś pacjenta o pomiar wzrostu albo umów wizytę i dopisz wzrost w monitorze DocPro. Masa od włączenia: `);
+    for (const d of ['2,4 mg', '']) expect(zmiana(d).opis).toContain(`${POCZATEK} Poproś pacjenta o pomiar wzrostu albo umów wizytę i dopisz wzrost we „Wpisach”. Masa od włączenia: `);
     expect(zmiana('1,7 mg', {}, 'end').opis).not.toMatch(/Na wizycie|Poproś|dopisz/);
   });
 
@@ -741,10 +755,10 @@ describe('P-OCENA-OD-DAWKI: grupy bez okna od dawki podtrzymującej — bez zmia
     const start = M('start', '2026-01-05', '1 tabl.', 112), wpis = (mies, typ = 'continue') => M(typ, '', '2 tabl.', 110, { mies });
     const NIE_WIADOMO = 'a z wieku pacjenta wynika co najmniej 13 tyg. leczenia, więc nie wiadomo, czy minęło pełne 16 tyg.';
     const k = karta([start, wpis(4)], '2026-05-10');
-    expect([k.tytul, k.pigulka, k.opis, k.prog]).toEqual(['Za mało danych do oceny', '⏳ uzupełnij datę', `Ostatni wpis nie ma daty, ${NIE_WIADOMO} Uzupełnij daty w monitorze DocPro.`, null]);
-    const bezStartu = karta([{ ...start, dateISO: '' }, M('continue', '2026-05-10', '2 tabl.', 110)], '2026-05-10');
-    expect([bezStartu.tytul, bezStartu.pigulka, bezStartu.opis]).toEqual(['Za mało danych do oceny', '⏳ uzupełnij datę', `Włączenie nie ma daty, ${NIE_WIADOMO} Uzupełnij daty w monitorze DocPro.`]);
-    const koniec = karta([{ ...start, dateISO: '' }, M('end', '2026-05-10', '2 tabl.', 110)], '2026-12-23');
+    expect([k.tytul, k.pigulka, k.opis, k.prog]).toEqual(['Za mało danych do oceny', '⏳ uzupełnij datę', `Ostatni wpis nie ma daty, ${NIE_WIADOMO} Uzupełnij daty we „Wpisach”.`, null]);
+    const bezStartu = oceniaj([{ ...start, dateISO: '' }, M('continue', '2026-05-10', '2 tabl.', 110)], '2026-05-10');
+    expect([bezStartu.tytul, bezStartu.pigulka, bezStartu.opis]).toEqual(['Za mało danych do oceny', '⏳ uzupełnij datę', `Włączenie nie ma daty, ${NIE_WIADOMO} Uzupełnij daty we „Wpisach”.`]);
+    const koniec = oceniaj([{ ...start, dateISO: '' }, M('end', '2026-05-10', '2 tabl.', 110)], '2026-12-23');
     expect([koniec.tytul, koniec.pigulka, koniec.opis]).toEqual(['Cykl zakończony — bez oceny wg ChPL', null, `Włączenie nie ma daty, ${NIE_WIADOMO} Cykl zakończony 10.05.2026 — bez zaleceń na dziś.`]);
     // 5 miesięcy różnicy to na pewno pełnych 16 tygodni; próg osiągnięty — jak dotąd.
     expect(karta([start, wpis(5)], '2026-06-10').tytul).toBe('Odpowiedź niewystarczająca — wg ChPL odstawić');
