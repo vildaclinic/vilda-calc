@@ -67,6 +67,33 @@ describe('każdy inny powód: korekta −15% bez zmian', () => {
   });
 });
 
+// Lekarz może wybrać w planie inny PAL niż w karcie. Powody ze spożycia plan liczy od własnego PAL, a przy późniejszym
+// pomiarze z miesiąca wizyty (P-SPOZYCIE-MIESIAC) także od masy z formularza.
+const baner = () => document.getElementById('an-risk-banner')?.innerHTML ?? '';
+describe('plan z innym PAL niż karta: powód ze spożycia i korekta zostają', () => {
+  const osoba = { plec: 'F', teraz: p(135, 135.6, 27), historia: [p(121, 127.8, 28.7)] };
+  const licz = (palPlanu, o = osoba) => policz({ ...o, wzrastanie: o.historia, pal: 1.4, palPlanu });
+
+  it('dziewczynka 11;3, PAL karty 1,4: przy PAL planu 2,0 wynik jak dotąd, przy 1,4 bez obniżki', () => {
+    const inny = licz(2);
+    expect(inny.plan.powody).toEqual([LAGODNE, 'Spożycie < 60% TEE (bardzo niskie).']);
+    expect([inny.kcal, Math.round(inny.plan.utrzymanie)]).toEqual([1233, 1809]);
+    // Plan obniża zapotrzebowanie, więc karta nie może pisać „nie obniżono”. Wygląda tak jak dotąd.
+    expect(tekst(baner())).toContain('zastosowano korektę zapotrzebowania (−15%)');
+    expect(tekst(inny.strona)).toContain('Przed korektą −15%. Po korekcie: 1266 kcal/d.');
+    const ten = licz(1.4);
+    expect(ten.plan.powody).toEqual([LAGODNE]);
+    expect([ten.kcal, Math.round(ten.plan.utrzymanie)]).toEqual([1456, 1490]);
+    expect(tekst(baner())).toContain('nie obniżono');
+  });
+
+  it('inny PAL planu bez drugiego powodu: korekty nie ma ani w karcie, ani w planie', () => {
+    const w = policz({ plec: 'M', ...X3, wzrastanie: X3.historia, pal: 1.4, palPlanu: 1.6 });
+    expect(w.plan.powody).toEqual([LAGODNE]);
+    expect([w.korekta, Math.round(w.plan.utrzymanie)]).toEqual([1, 1766]);
+  });
+});
+
 describe('granice 75% i 85% mediany BMI', () => {
   it.each([[0.7401, true], [0.7499, true], [0.7501, true], [0.8, false], [0.8499, false], [0.8501, null]])('%s mediany', (czesc, korekta) => {
     const w = ocen({ teraz: p(120, 140, masa(czesc, 120, 140, 'M')), historia: [p(108, 134, masa(czesc, 108, 134, 'M'))] });
@@ -97,4 +124,35 @@ it('losowe osoby: korekta nie działa wyłącznie wtedy, gdy łagodna niska masa
     if (jedyny) szczuple++; else if (korekta) zKorekta++;
   }
   expect(Math.min(szczuple, zKorekta)).toBeGreaterThan(200);
+});
+
+it('losowe osoby z różnym PAL karty i planu: względem dotychczasowych zasad powody zostają, a plan zmienia się tylko w tym układzie', () => {
+  let ziarno = 20261231;
+  const los = () => (ziarno = (ziarno * 1103515245 + 12345) % 2147483648) / 2147483648, z = (lista) => lista[Math.floor(los() * lista.length)];
+  const wspolczynniki = win.VildaAnorexiaRisk.thresholds.correction, nowy = wspolczynniki.mildThinnessOnlyTeeFactor;
+  const dotad = (dane) => {
+    wspolczynniki.mildThinnessOnlyTeeFactor = wspolczynniki.teeFactor;
+    try { return { ...policz(dane), baner: baner() }; } finally { wspolczynniki.mildThinnessOnlyTeeFactor = nowy; }
+  };
+  let bezObnizki = 0, tylkoSpozycie = 0;
+  for (let i = 0; i < 3000; i++) {
+    const plec = z(['M', 'F']), m = 72 + Math.floor(los() * 84), wzrost = 75 + m * 0.53, odstep = 3 + Math.floor(los() * 21);
+    const teraz = p(m, wzrost, (0.76 + los() * 0.09) * mediana(m, plec) * (wzrost / 100) ** 2);
+    const historia = [p(m - odstep, wzrost - odstep * 0.5, teraz.w * (0.85 + los() * 0.5))];
+    // Co piąta osoba ma późniejszy pomiar z miesiąca wizyty: karta ocenia jego, a plan masę z formularza.
+    if (i % 5 === 0) historia.push({ ...p(m, wzrost, teraz.w * (0.94 + los() * 0.12)), d: '2026-05-20', uid: 'p-pozniejszy' });
+    const dane = { plec, teraz, historia, wzrastanie: historia, dzien: '2026-05-04', pal: z([1.2, 1.4, 1.6, 1.8]), palPlanu: z([1.2, 1.4, 1.6, 1.8, 2, 2.4]) };
+    const przed = dotad(dane), po = { ...policz(dane), baner: baner() }, opis = JSON.stringify(dane);
+    expect([po.powody, po.plan.powody], opis).toEqual([przed.powody, przed.plan.powody]);
+    const jedyny = po.plan.powody.length === 1 && po.plan.powody[0] === LAGODNE;
+    expect(Math.abs(po.plan.utrzymanie - przed.plan.utrzymanie / (jedyny ? 0.85 : 1)), opis).toBeLessThan(1.5);
+    // Drugi powód w planie: wszystko, co widać w karcie i w planie, zostaje. Pominięte są tylko współczynniki wstępne,
+    // sprzed policzenia spożycia; aplikacja ich nie pokazuje.
+    const widoczne = ({ korekta: _korekta, kopia: _kopia, ...reszta }) => reszta;
+    if (po.plan.powody.length > 1) expect(widoczne(po), opis).toEqual(widoczne(przed));
+    if (jedyny) bezObnizki++;
+    if (po.plan.powody.length === 2 && po.plan.powody[0] === LAGODNE && /^Spożycie/.test(po.plan.powody[1]) && po.powody.length === 1) tylkoSpozycie++;
+  }
+  expect(bezObnizki).toBeGreaterThan(500);
+  expect(tylkoSpozycie).toBeGreaterThan(10);
 });

@@ -24317,7 +24317,13 @@ wzmianki o −15%.
 **Skutek dla szacowanego spożycia.** Liczba kcal/d z okresu używa tego samego współczynnika co utrzymanie, więc też
 jest bez −15%. Powodem dodatkowym może być samo spożycie („Spożycie < BMR”), które zna się dopiero po obliczeniu. Dlatego
 `periodsForToday` w `vilda_estimated_intake.js` najpierw liczy je z korektą, jak dotąd. Gdy pojawia się drugi powód,
-zostaje dotychczasowy wynik. Żadne ostrzeżenie przez tę zmianę nie znika.
+zostaje dotychczasowy wynik.
+
+**Inny PAL w planie niż w karcie.** Tę samą liczbę kcal/d dostaje plan, który porównuje ją z zapotrzebowaniem dla własnego
+PAL i masy z formularza. Dlatego `periodsForToday` sprawdza spożycie z korektą także dla tych danych. Gdy plan ma drugi
+powód, plan, karta i okno zostają takie jak dotąd, z obniżką i tekstem o −15% (`otherReasonInPlan` w `detectAnRisk`).
+Zmiana PAL planu przelicza spożycie od razu, przed planem, także w zwiniętej karcie. Powody ostrzeżeń w karcie i w planie
+są takie same jak przed zmianą (kontrola losowa niżej).
 
 **Źródło.** Zakres braku obniżki to decyzja właściciela, bez nowego źródła medycznego. Progi, wzory i współczynnik 0,85
 są bez zmian.
@@ -24338,6 +24344,8 @@ BMI dla wieku i płci od 0,75 do poniżej 0,85. Zapotrzebowanie w kcal/d.
 | X3, ale 28,5 → 27 kg w 2 miesiące | 80,6 | łagodne, szybki spadek masy | 1501 bez zmian | 1559 bez zmian |
 | X3, ale 27 kg od dwóch lat | 80,6 | łagodne, brak przyrostu | 1501 bez zmian | 1516 bez zmian |
 | dz. 12;9, 140 cm, 41 → 30,5 kg w rok, PAL 1,4 | 83,7 | łagodne, spożycie < BMR | 1319 bez zmian | 1092 bez zmian |
+| dz. 11;3, 135,6 cm, 28,7 → 27 kg w 14 miesięcy, PAL 1,4 | 83,4 | 1 | 1266 → **1490** | 1233 → **1456** |
+| ta sama, PAL karty 1,4, PAL planu 2,0 | 83,4 | łagodne; w planie też spożycie < 60% TEE | 1809 bez zmian | 1233 bez zmian |
 | chł. 12;11, 155 cm, 36,6 kg | 82,0 | 1 | 1762 → **2073** | 1791 → **2093** |
 | chł. 13;0, 155 cm, 36,6 kg | 82,0 | łagodne, masa < 85% należnej | 1762 bez zmian | 1790 bez zmian |
 
@@ -24345,7 +24353,9 @@ Rachunek ręczny X3: REE = 15,6 × 27 + 266 × 1,40 + 299 = 1092,6; × 1,6 × 1,
 
 **Kontrola losowa.** 40 000 fikcyjnych osób przed i po, w tym 22 123 z ostrzeżeniem. Wynik zmienił się u 4273 i byli to
 dokładnie ci, u których łagodna niska masa jest jedynym powodem. Powody, poziom ostrzeżenia i zapis wizyty były takie
-same u wszystkich. Losowanie nie mówi, jak częste są te sytuacje.
+same u wszystkich. Osobno 20 000 osób z niezależnie losowanym PAL karty i planu, w PRO i we Free: plan zmienił się u 1864,
+wyłącznie w tym układzie, a powody w karcie i w planie były takie same u wszystkich. U 151 osób drugi powód widział tylko
+plan. Losowanie nie mówi, jak częste są te sytuacje.
 
 **Ograniczenia.**
 
@@ -24354,6 +24364,10 @@ same u wszystkich. Losowanie nie mówi, jak częste są te sytuacje.
 - „Jedyny powód” ustala moduł według swoich progów. Spadek masy wolniejszy niż próg (do ok. 2,1% na miesiąc) i brak
   przyrostu w ciągu roku nie są powodem, więc obniżka wtedy też znika. Skrajny przykład: dz. 12;9, 41 → 30,5 kg w rok,
   PAL 1,6: 1507 → 1773 kcal/d.
+- Gdy PAL karty jest wyższy niż PAL planu, powód „Spożycie < 60% TEE” może być tylko w karcie. Karta ma wtedy obniżkę,
+  a plan ocenia się według własnych powodów, więc przy jednym powodzie jej nie ma.
+- Zapasowe obliczenie w `app.js`, używane tylko po awarii modułu spożycia, nie sprawdza najpierw spożycia z korektą.
+  Powód ze spożycia może wtedy zniknąć (odczytane w kodzie, nieodtworzone).
 - Zapisane wizyty nie są przepisywane. Po otwarciu pokazują nową liczbę, a w zapisie zostaje dawna, dopóki lekarz nie zapisze
   korekty.
 

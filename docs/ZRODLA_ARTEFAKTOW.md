@@ -7201,7 +7201,9 @@ Zmiana wprost w artefaktach, bez generatora. Reguła i przykłady: `docs/clinica
 |---|---|
 | `vilda_anorexia_risk.js` | próg `correction.mildThinnessOnlyTeeFactor`, pole wyniku `mildThinnessOnly`, funkcja `energyFactor`; baner bez korekty także przy tym polu |
 | `vilda_diet_plan_ui.js` | `riskAdjusted` jest fałszem przy `mildThinnessOnly`; `riskBezKorekty` czyta `risk.any` (wynik bez zmian) |
-| `vilda_estimated_intake.js` | funkcja `periodsForToday` przed wyborem współczynnika dla kcal/d z okresu |
+| `vilda_estimated_intake.js` | funkcje `periodsForToday` i `planInput` przed wyborem współczynnika dla kcal/d z okresu, także dla PAL i masy planu |
+| `vilda_estimated_intake_runtime.js`, `vilda_home_tools_intake.js`, `app.js`, `vilda_diet_plan_ui.js` | przekazują `otherReasonInPlan` do modułu ryzyka |
+| `app.js` | zmiana `#palFactor` przelicza kartę spożycia od razu, także zwiniętą, gdy ma już wynik |
 
 ## Łatka P-RYZYKO-DOROSLY-BMI25 (2026-12-22)
 
