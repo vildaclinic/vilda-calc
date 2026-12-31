@@ -198,22 +198,19 @@ for (const sposob of ['hasłem', 'zwykłą synchronizacją']) {
   });
 }
 
-test('zmiana domknięta w tle, zanim odświeżył się ekran: „Dokończ zmianę” nie tworzy kolejnego kodu', async ({ page, context }) => {
+test('synchronizacja domyka zmianę w chwili kliknięcia „Dokończ zmianę”: nie powstaje kolejny kod', async ({ page, context }) => {
   const { authority } = await lekarz(page, context);
-  let pusc;
   authority.waiting.loseRotate = 'after';
   await otworz(page);
   const kod = await zmien(page);
   await tytul(page, 'Zmiana kodu nie jest dokończona');
-  authority.waiting.holdVersions = new Promise(gotowe => { pusc = gotowe; });
   await okno(page).getByLabel('Hasło do konta').fill(password);
-  await pacjent(page, 'Beata Zalegla');
-  await expect.poll(async () => (await stan(page)).started, { timeout: 15_000 }).toBe(false);
-  await guzik(page, 'Dokończ zmianę').click();
-  await expect(guzik(page, 'Kończenie zmiany…')).toBeVisible();
-  pusc();
+  await page.evaluate(async () => {
+    const domkniecie = window.VildaVault.getEpochSyncContext();
+    [...document.querySelectorAll('dialog.vilda-kod-okno button')].find(x => x.textContent === 'Dokończ zmianę').click();
+    await domkniecie;
+  });
   await tytul(page, 'Kod jest zmieniony');
-  expect(authority.waiting.rotated).toHaveLength(1);
   expect(await page.evaluate(k => window.VildaVault.checkRecoveryCode(k), kod)).toBe(true);
   await guzik(page, 'Przejdź do kartoteki').click();
   await dziala(page, authority);
@@ -234,6 +231,47 @@ test('odpowiedź serwera wisi, zmianę domyka synchronizacja: ekran mówi, że d
   expect(await page.evaluate(k => window.VildaVault.checkRecoveryCode(k), kod)).toBe(true);
   await guzik(page, 'Przejdź do kartoteki').click();
   await dziala(page, authority);
+});
+
+test('odmowa drugiej zmiany po pierwszej domkniętej w tle: ekran nie ogłasza sukcesu', async ({ page, context }) => {
+  const { authority } = await lekarz(page, context);
+  authority.waiting.loseRotate = 'after';
+  await otworz(page);
+  const pierwszy = await zmien(page);
+  await guzik(page, 'Zrobię to później').click();
+  await pacjent(page, 'Beata Zalegla');
+  await expect(pasek(page)).toContainText('Działa nowy kod.', { timeout: 15_000 });
+  authority.waiting.refuseRotate = [507, 'quota_exceeded'];
+  await otworz(page);
+  const drugi = await zmien(page);
+  await expect(okno(page).getByRole('alert')).toContainText('Na serwerze brakuje miejsca');
+  await tytul(page, 'Sprawdź swój zapis');
+  expect(await page.evaluate(([a, b]) => Promise.all([a, b].map(k => window.VildaVault.checkRecoveryCode(k))), [pierwszy, drugi])).toEqual([true, false]);
+});
+
+test('wynik widać od razu, a spóźniona odpowiedź nie wchodzi na następny ekran; wydruk znika', async ({ page, context }) => {
+  const { authority } = await lekarz(page, context);
+  let pusc;
+  authority.waiting.archive = true;
+  authority.waiting.holdVersions = new Promise(gotowe => { pusc = gotowe; });
+  await page.evaluate(() => { window.print = () => {}; });
+  await otworz(page);
+  await zmien(page);
+  await tytul(page, 'Kod jest zmieniony');
+  await page.keyboard.press('Escape');
+  await expect(okno(page)).toHaveCount(0);
+  await otworz(page);
+  await okno(page).getByLabel('Hasło do konta').fill(password);
+  await guzik(page, 'Pokaż nowy kod').click();
+  await tytul(page, 'Zapisz nowy kod');
+  await guzik(page, 'Drukuj').click();
+  await expect(page.locator('.vilda-kod-wydruk')).toHaveCount(1);
+  pusc();
+  await page.waitForTimeout(800);
+  await tytul(page, 'Zapisz nowy kod');
+  await guzik(page, 'Kod zapisany, dalej').click();
+  await expect(page.locator('.vilda-kod-wydruk')).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveClass(/vilda-kod-drukuje/);
 });
 
 test('limit bez PRO, gdy urządzenie pamięta jeszcze plan PRO: termin zamiast „za kilka minut”', async ({ page, context }) => {

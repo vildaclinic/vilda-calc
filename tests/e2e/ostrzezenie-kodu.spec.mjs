@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { connect, start } from '../support/serwer-epok.mjs';
+import { connect, password, start } from '../support/serwer-epok.mjs';
 
 // P-OSTRZEZENIE-KODU: pasek i ekrany na urządzeniu lekarza oraz ograniczenia urządzenia, które weszło samym kodem. Dane fikcyjne.
 test.describe.configure({ timeout: 120_000 });
@@ -92,6 +92,9 @@ test('zgłoszenie: pasek, „To ja”, następne zgłoszenie, zatrzymanie i prze
   authority.waiting.codeChangeAt = null;
   await pasek(page).getByRole('button', { name: 'Zmień kod' }).click();
   await tytul(page, 'Zmień kod odzyskiwania');
+  await okno(page).getByLabel('Hasło do konta').fill(password);
+  await guzik(page, 'Pokaż nowy kod').click();
+  await expect(okno(page)).toContainText('Obecny kod jest zatrzymany.');
 });
 
 test('blokada konta usuwa pasek i ekran', async ({ page, context }) => {

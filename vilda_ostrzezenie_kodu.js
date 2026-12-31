@@ -12,7 +12,7 @@
   if (!w || !w.document || w.VildaOstrzezenieKodu) return;
   const d = w.document, DOBA = 24 * 60 * 60 * 1000, SPRZECIW = 14 * DOBA, OGRANICZENIE = 7 * DOBA, MINUTA = 60000;
   const WIDZIANE = 'vilda-kod-widziane-v1:';
-  let sprawa = null, rozlaczone = null, zmiana = null, niedokonczona = null, zakonczona = null, trwaZmiana = false, qr = null, pasek = null, okno = null, zegar = 0, obserwowany = null, otwierajacy = null;
+  let sprawa = null, rozlaczone = null, zmiana = null, niedokonczona = null, zakonczona = null, trwaZmiana = false, sprzatnijWydruk = null, qr = null, pasek = null, okno = null, zegar = 0, obserwowany = null, otwierajacy = null;
   const pamiec = {};
 
   // ---- Stan ------------------------------------------------------------------------------------------------------
@@ -155,7 +155,7 @@
     const s = sprawa;
     if (rozlaczone) return ['Synchronizacja na tym urządzeniu jest zatrzymana. Połącz je ponownie.', 'Połącz', async () => ekranPolaczenia()];
     if (niedokonczona) return ['Zmiana kodu odzyskiwania nie jest dokończona. Wysyłanie i pobieranie są wstrzymane.', 'Dokończ', async () => ekranNiedokonczona()];
-    if (zakonczona) return ['Zmiana kodu odzyskiwania jest dokończona. Działa nowy kod.', 'Szczegóły', async aktualne => { const szczegoly = await poZmianie(); if (aktualne()) ekranZmieniono(szczegoly); }];
+    if (zakonczona) return ['Zmiana kodu odzyskiwania jest dokończona. Działa nowy kod.', 'Szczegóły', async () => { void ekranZmieniono(); }];
     if (!s) return null;
     if (s.tylkoOdczyt) return ['To urządzenie tylko czyta kartotekę. Nowe zmiany nie wysyłają się na serwer. Potwierdź je na innym swoim urządzeniu.', 'Szczegóły', () => ograniczenia()];
     if (s.sprzeciw) {
@@ -191,7 +191,7 @@
     if (!okno) return;
     const zamykane = okno;
     okno = null;
-    zmiana?.posprzataj?.();
+    sprzatnijWydruk?.();
     if (!trwaZmiana) zmiana = null;
     zamykane.close();
     zamykane.remove();
@@ -201,6 +201,7 @@
   }
   function pokaz(dzieci, nazwa) {
     przerwijQr();
+    sprzatnijWydruk?.();
     const ekran = el('div', { class: 'vilda-auth-screen vilda-auth-recovery vilda-wejscie-kod vilda-kod-ekran' }, dzieci);
     const nakladka = el('div', { class: 'vilda-auth-overlay' }, [el('div', { class: 'vilda-auth-card' }, [w.VildaWejscie?.znak?.(), ekran])]);
     w.VildaWejscie?.ozdoba?.(nakladka, ekran);
@@ -411,8 +412,7 @@
     const otwarta = zmiana, dokonczonaObok = Boolean(otwarta?.kod) && !stanSejfu.started && await zgodny(otwarta.kod);
     if (dokonczonaObok || okno?.dataset.ekran === 'niedokonczona' && !niedokonczona) {
       if (!zakonczona && !dokonczonaObok) { zamknij(); return; }
-      const szczegoly = await poZmianie();
-      if (osoba() === userId && okno && !trwaZmiana && zmiana === otwarta) ekranZmieniono(szczegoly);
+      if (osoba() === userId && okno && !trwaZmiana && zmiana === otwarta) void ekranZmieniono();
       return;
     }
     if (!dokad || wTrakcie || okno) return;
@@ -464,7 +464,7 @@
     ], 'zmiana');
   }
   const trescZapisu = () => 'Kod odzyskiwania wagaiwzrost.pl\nPrzygotowany: ' + new Date().toLocaleString('pl-PL') + '\n\n' + zmiana.kod +
-    '\n\nTen kod zacznie działać po ostatnim kroku zmiany w aplikacji. Do tego czasu działa poprzedni.\nTrzymaj go poza urządzeniem z kartoteką. Kto go ma, może otworzyć kartotekę.\n';
+    '\n\nTen kod zacznie działać po ostatnim kroku zmiany w aplikacji. Do tego czasu obowiązuje poprzedni.\nTrzymaj go poza urządzeniem z kartoteką. Kto go ma, może otworzyć kartotekę.\n';
   function zapiszKod() {
     const adres = w.URL.createObjectURL(new w.Blob([trescZapisu()], { type: 'text/plain;charset=utf-8' })), odnosnik = el('a', { href: adres, download: 'kod-odzyskiwania-wagaiwzrost.txt' });
     d.body.append(odnosnik);
@@ -475,11 +475,11 @@
   /** Na papier idzie sam kod, bez strony pod spodem. */
   function drukujKod() {
     const kartka = el('div', { class: 'vilda-kod-wydruk', text: trescZapisu() });
-    const posprzataj = () => { kartka.remove(); d.documentElement.classList.remove('vilda-kod-drukuje'); };
+    const posprzataj = () => { kartka.remove(); sprzatnijWydruk = null; d.documentElement.classList.remove('vilda-kod-drukuje'); };
     d.body.append(kartka);
     d.documentElement.classList.add('vilda-kod-drukuje');
     w.addEventListener('afterprint', posprzataj, { once: true });
-    zmiana.posprzataj = posprzataj;
+    sprzatnijWydruk = posprzataj;
     w.print();
   }
   function ekranKodu() {
@@ -497,7 +497,7 @@
       ]),
       stanZapisu,
       uwaga('', 'Trzymaj kod poza tym urządzeniem, na przykład w menedżerze haseł albo na wydruku. Kto go ma, może otworzyć kartotekę.'),
-      uwaga('Obecny kod jeszcze działa.', 'Zmieni się dopiero po ostatnim kroku.'),
+      uwaga(!sprawa?.sprzeciw ? 'Obecny kod jeszcze działa.' : Date.now() < sprawa.sprzeciw + SPRZECIW ? 'Obecny kod jest zatrzymany.' : 'Obecny kod tylko pokazuje dane.', 'Zmieni się dopiero po ostatnim kroku.'),
       el('div', { class: 'vilda-auth-actions' }, [przycisk('Kod zapisany, dalej', ekranPotwierdzenia), przycisk('Anuluj', zamknij, 'ghost')])
     ], 'zmiana');
   }
@@ -520,7 +520,9 @@
   }
   /** Jedna próba powtarza się sama, gdy inne urządzenie zapisało dane w tej samej chwili. Okna nie da się w tym czasie zamknąć. */
   async function przeprowadz(aktualne, opcje, dokanczanie) {
-    const biezaca = zmiana, nasze = () => osoba() === biezaca.userId, bylaNiedokonczona = niedokonczona || zakonczona;
+    const biezaca = zmiana, nasze = () => osoba() === biezaca.userId, bylaNiedokonczona = niedokonczona || (dokanczanie ? zakonczona : null);
+    // Wynik poprzedniej zmiany nie mówi nic o tej.
+    if (!dokanczanie) zakonczona = null;
     const pola = [...okno.querySelectorAll('button, input, textarea')].filter(x => !x.disabled);
     let wynik, blad = null, tagPrzed = bylaNiedokonczona?.tag;
     trwaZmiana = true;
@@ -547,15 +549,13 @@
       if (!nasze()) { zmiana = null; return; }
       dokonana = Boolean(stanSejfu) && !stanSejfu.started && (pasuje || Boolean(bylaNiedokonczona) && stanSejfu.codeTag === bylaNiedokonczona.kod);
     }
-    // Po udanej zmianie poprzedni ekran zostaje nieczynny: jego zdania o obecnym kodzie nie są już prawdą.
-    if (!dokonana) pola.forEach(x => { x.disabled = false; });
+    pola.forEach(x => { x.disabled = false; });
     if (dokonana) {
       niedokonczona = null;
       sprawa = null;
       rysuj();
       void wyslijZalegle();
-      const szczegoly = await poZmianie(wynik);
-      if (nasze()) ekranZmieniono(szczegoly);
+      void ekranZmieniono(wynik);
       return;
     }
     if (stanSejfu?.relinkRequired) { zmiana = null; await rozlaczenie({ userId: biezaca.userId, otworz: true }); return; }
@@ -591,17 +591,22 @@
     else if (d.getElementById(sekcja)) { const cel = d.getElementById(sekcja); cel.open = true; cel.scrollIntoView({ block: 'start' }); cel.querySelector('summary')?.focus({ preventScroll: true }); }
     else { w.VildaSession?.noteAppNavigation?.(); w.location.href = adres; }
   }
-  function ekranZmieniono({ czekanie, zachowajDo }) {
+  /** Pokazuje wynik od razu. Zdania zależne od serwera dochodzą później, o ile ten ekran jest jeszcze otwarty. */
+  async function ekranZmieniono(wynik) {
+    const polacz = uwaga('Połącz pozostałe urządzenia kodem QR.', 'Zeskanuje go to urządzenie.'), dopisek = el('div', { role: 'status' });
     zmiana = { userId: osoba() };
     zakonczona = null;
     rysuj();
     pokaz([
       tytul('Kod jest', 'zmieniony'),
       wiersze([['Nowy kod', 'Działa'], ['To urządzenie', 'Pracuje dalej'], ['Pozostałe urządzenia', 'Połącz ponownie', true]]),
-      uwaga('Połącz pozostałe urządzenia kodem QR.', 'Zeskanuje go to urządzenie.' + (czekanie ? ' Wejście samym kodem odzyskiwania oznacza 72 godziny czekania.' : '')),
-      zachowajDo ? uwaga('Poprzedni kod zachowaj do ' + dzien(zachowajDo) + '.', 'Tylko on otworzy wersje kartoteki sprzed zmiany.') : null,
+      polacz, dopisek,
       el('div', { class: 'vilda-auth-actions' }, [przycisk('Połącz inne urządzenie', () => przejdz('settings-section-login')), przycisk('Przejdź do kartoteki', zamknij, 'ghost')])
     ], 'zmiana');
+    const { czekanie, zachowajDo } = await poZmianie(wynik);
+    if (!dopisek.isConnected) return;
+    if (czekanie) polacz.append(' Wejście samym kodem odzyskiwania oznacza 72 godziny czekania.');
+    if (zachowajDo) dopisek.append(uwaga('Poprzedni kod zachowaj do ' + dzien(zachowajDo) + '.', 'Tylko on otworzy wersje kartoteki sprzed zmiany.'));
   }
   function ekranNiedokonczona(komunikat) {
     const blad = poleBledu();
