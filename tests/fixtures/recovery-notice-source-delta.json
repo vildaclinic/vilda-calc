@@ -1,0 +1,80 @@
+{
+  "vilda_sync_integration.js": {
+    "baseSHA256": "cb4dd99c3bc7aec490b541afd9c98206795da0c6574a588c4e28b4fd78df42fb",
+    "integratedSHA256": "7e9866ad045407354c22b758cb719747b0ac455d87e07612d7b28d4ec1d6a210",
+    "changes": [
+      {
+        "offset": 4209,
+        "before": "    var status = error?.httpStatus;\n",
+        "after": "    if (error?.code === 'SYNC_DEVICE_RESTRICTED') {\n      // Sent after the first read that says this device may write again.\n      state.waitForRead = true; state.failures = 0; state.retryAt = 0; return;\n    }\n    var status = error?.httpStatus;\n"
+      },
+      {
+        "offset": 5206,
+        "before": "  if (state?.waitForRead && epochWriteCurrent(state) && !c && !billingWritesPaused()) {\n",
+        "after": "  if (state?.waitForRead && epochWriteCurrent(state) && !c && !billingWritesPaused()\n      && n.VildaEpochSync?.publicationAllowed?.(state.vault) !== false) {\n"
+      },
+      {
+        "offset": 74998,
+        "before": "n.VildaSyncIntegration={__vildaSyncIntegration:!0,automaticPublicationPaused:billingWritesPaused,warnCloudPublicationRefused,beginCloudPublication,resumeSessionChanges:()=>resumeSessionChanges(),planSessionChange,getCloudCopyStatus:cloudCopyStatus,beginFileCopy,forgetCloudCopy,beginPullDiagnostic,serverContactAllowed:Bsz_dozwolony,isSyncEnabled:f,setSyncEnabled:mt,forcePullForCloudOnly:K,pullNow:S,applyDelta:Ft,isStartupSyncInProgress:Qn4,pullForNewDevice:Qd0}})(typeof window<\"u\"?window:null);\n",
+        "after": "n.VildaSyncIntegration={__vildaSyncIntegration:!0,automaticPublicationPaused:billingWritesPaused,warnCloudPublicationRefused,beginCloudPublication,resumeSessionChanges:()=>resumeSessionChanges(),sendWaitingChanges:()=>{if(personalEpochVault())I(2000)},planSessionChange,getCloudCopyStatus:cloudCopyStatus,beginFileCopy,forgetCloudCopy,beginPullDiagnostic,serverContactAllowed:Bsz_dozwolony,isSyncEnabled:f,setSyncEnabled:mt,forcePullForCloudOnly:K,pullNow:S,applyDelta:Ft,isStartupSyncInProgress:Qn4,pullForNewDevice:Qd0}})(typeof window<\"u\"?window:null);\n"
+      }
+    ]
+  },
+  "inline_ustawienia_04.js": {
+    "baseSHA256": "febc082128fec1388445eabce9cf2a204bb401fcea99c544b75290b2b4b3cfda",
+    "integratedSHA256": "ee410f21d2315b106e062ca99994d3c29660219dbae4e6228d28e5ede9959dc0",
+    "changes": [
+      {
+        "offset": 73508,
+        "before": "    } catch {\n",
+        "after": "      openCodeChange();\n    } catch {\n"
+      },
+      {
+        "offset": 74429,
+        "before": "    if (/RELINK|REVOKED|REPAIR_REQUIRED|GRANT_REQUIRED/.test(key)) return \"Aby wznowi\\u0107 synchronizacj\\u0119, powi\\u0105\\u017c to urz\\u0105dzenie przez QR lub u\\u017cyj aktualnego kodu odzyskiwania.\";\n",
+        "after": "    if (key === 'SYNC_DEVICE_RESTRICTED') return error.message;\n    if (/RELINK|REVOKED|REPAIR_REQUIRED|GRANT_REQUIRED/.test(key)) return \"Aby wznowi\\u0107 synchronizacj\\u0119, powi\\u0105\\u017c to urz\\u0105dzenie przez QR lub u\\u017cyj aktualnego kodu odzyskiwania.\";\n"
+      },
+      {
+        "offset": 79979,
+        "before": "  const revoke = byId(\"revokeDevicesBtn\");\n",
+        "after": "  // P-OSTRZEZENIE-KODU: the notice sends the doctor straight to the code change, also when this page is already open.\n  function openCodeChange() {\n    try {\n      const asked = Number(win.sessionStorage.getItem(\"vilda-zmiana-kodu-v1\"));\n      if (!asked || !userId() || panel.hidden) return;\n      win.sessionStorage.removeItem(\"vilda-zmiana-kodu-v1\");\n      if (Math.abs(Date.now() - asked) > 60000) return;\n    } catch { return; }\n    const section = panel.closest(\"details.settings-accordion\");\n    if (section) section.open = true;\n    panel.open = true;\n    const show = () => panel.scrollIntoView({ block: \"start\" });\n    show();\n    // The browser goes to the address anchor once more when the page finishes loading.\n    if (doc.readyState !== \"complete\") win.addEventListener(\"load\", () => win.requestAnimationFrame(() => win.requestAnimationFrame(show)), { once: true });\n    password.focus({ preventScroll: true });\n  }\n  win.addEventListener(\"storage\", event => { if (event.key === \"vilda-zmiana-kodu-v1\") openCodeChange(); });\n  doc.addEventListener(\"vilda:zmiana-kodu\", openCodeChange);\n  const revoke = byId(\"revokeDevicesBtn\");\n"
+      }
+    ]
+  },
+  "vilda_epoch_sync.js": {
+    "baseSHA256": "f8e8894621b4a099ac2bbb88633bf50f175262a4b7913bacc38adaca3217c5d1",
+    "integratedSHA256": "28d68542c063ddecef296006388fb6bc46e34c0faeb30d49a6780fb37dc48865",
+    "changes": [
+      {
+        "offset": 2114,
+        "before": "  function hex(bytes) { return Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join(''); }\n",
+        "after": "  // A device admitted by the written code alone has fewer rights for a time. This is not a lost link: the device stays.\n  function restricted(readOnly) {\n    return error('SYNC_DEVICE_RESTRICTED', readOnly\n      ? 'To urządzenie tylko czyta kartotekę. Nowe zmiany nie wysyłają się na serwer. Potwierdź je na innym swoim urządzeniu.'\n      : 'To urządzenie dodano samym kodem odzyskiwania. Ta czynność będzie możliwa po 7 dniach od dodania albo po potwierdzeniu urządzenia na innym Twoim urządzeniu.', 423);\n  }\n  // P-OSTRZEZENIE-KODU. The main window keeps the last answer about this account: a pane has no timer of its own\n  // and can be closed at any moment.\n  let reader = null, announced = false, pendingNotice = null;\n  function mainWindow(userId) {\n    try {\n      const top = root.top;\n      if (top && top !== root && top.VildaEpochSync?.noteState && top.VildaVault?.isUnlocked?.() === true && top.VildaVault.getCurrentUser()?.userId === userId) return top;\n    } catch { /* A foreign frame keeps its own answer. */ }\n    return root;\n  }\n  // False when the server lets this account only read here.\n  function publicationAllowed(vault) {\n    try {\n      const userId = vault.getCurrentUser()?.userId, host = mainWindow(userId);\n      return host === root ? !userId || reader !== userId : host.VildaEpochSync.publicationAllowed(host.VildaVault);\n    } catch { return true; }\n  }\n  function announce(vault, ctx, head) {\n    try {\n      const userId = vault.getCurrentUser?.()?.userId;\n      if (!userId || ctx.ephemeral) return;\n      mainWindow(userId).VildaEpochSync.noteState({userId,notice:head.recoveryNotice || null,restrictedUntil:head.restrictedUntil,readOnly:head.readOnly === true});\n    } catch { /* A notice must never stop reading the patient record. */ }\n  }\n  function noteState(state) {\n    // Changes made while the device could only read may come from an earlier page or from a pane: send the account once.\n    const resumed = reader === state.userId && !state.readOnly;\n    reader = state.readOnly ? state.userId : null;\n    if (resumed) root.VildaSyncIntegration?.sendWaitingChanges?.();\n    const relevant = !!state.notice || state.restrictedUntil !== undefined;\n    if (!root.document || (!relevant && !announced)) return;\n    announced = relevant;\n    if (root.VildaOstrzezenieKodu) { root.VildaOstrzezenieKodu.stan(state); return; }\n    const loading = !!pendingNotice;\n    pendingNotice = state;\n    if (loading) return;\n    const script = root.document.createElement('script');\n    script.src = 'vilda_ostrzezenie_kodu.js?v=1';\n    script.onload = () => { const last = pendingNotice; pendingNotice = null; root.VildaOstrzezenieKodu?.stan(last); };\n    script.onerror = () => { pendingNotice = null; script.remove(); }; // The next read tries again.\n    root.document.head.append(script);\n  }\n  async function deviceRequest(vault, action, body) {\n    const session = vault.captureSyncOperationSession(), ctx = await vault.getEpochSyncContext({forTransport:true});\n    const check = () => { vault.assertSyncOperationSession(session); ctx.assertCurrent(); };\n    if (!ctx) throw repair();\n    const answer = await request(path(ctx.slotId,action),ctx.deviceCapability,check,body === undefined ? {} :\n      {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});\n    return {...answer,ownDevice:ctx.deviceId};\n  }\n  const recoveryDevices = vault => deviceRequest(vault,'recovery-devices');\n  const objectRecovery = vault => deviceRequest(vault,'object-recovery',{});\n  const reviewRecoveryDevice = (vault,deviceHash,decision) => deviceRequest(vault,'review-recovery-device',{deviceHash,decision});\n  function hex(bytes) { return Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join(''); }\n"
+      },
+      {
+        "offset": 6510,
+        "before": "        throw error(response.status === 429 ? 'RATE_LIMITED' : 'SYNC_EPOCH_HTTP',\n",
+        "after": "        if (response.status === 423) throw restricted(false);\n        throw error(response.status === 429 ? 'RATE_LIMITED' : 'SYNC_EPOCH_HTTP',\n"
+      },
+      {
+        "offset": 8623,
+        "before": "    if (same(head,saved.applied) && sameLocalSession(vault,head)) return {head,result:{action:'up-to-date',etag:head.digest}};\n",
+        "after": "    announce(vault,ctx,head);\n    if (same(head,saved.applied) && sameLocalSession(vault,head)) return {head,result:{action:'up-to-date',etag:head.digest}};\n"
+      },
+      {
+        "offset": 12153,
+        "before": "        const pushed = await push(vault,ctx,check,pulled.head);\n",
+        "after": "        if (pulled.head.readOnly === true) throw restricted(true);\n        const pushed = await push(vault,ctx,check,pulled.head);\n"
+      },
+      {
+        "offset": 24302,
+        "before": "    }\n",
+        "after": "      // Refused later, a started change would stop the ordinary synchronization.\n      if (previous.restrictedUntil !== undefined) throw restricted(previous.readOnly === true);\n    }\n"
+      },
+      {
+        "offset": 28316,
+        "before": "  root.VildaEpochSync = Object.freeze({configure(helpers) { runtime = helpers; },seal,readState,run,erase,activate,review,verifiedPasswordMerge,patientRecordSource});\n",
+        "after": "  root.VildaEpochSync = Object.freeze({configure(helpers) { runtime = helpers; },seal,readState,run,erase,activate,review,verifiedPasswordMerge,patientRecordSource,\n    publicationAllowed,noteState,recoveryDevices,objectRecovery,reviewRecoveryDevice});\n"
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "72aa37f85cfceadeae4482332e7b852794602c4c23b33e1c4d0e17b96c9e5d30",
+  "integratedSHA256": "927bc670b1b82e30388e88c09ff790d5bf3b14b119f289dd74974af4860c1db0",
   "changes": [
     {
       "offset": 2607,
@@ -1485,7 +1485,7 @@
     {
       "offset": 1051097,
       "before": "if(i.VildaAuthUI=zs",
-      "after": "/* P-NOWE-WEJSCIE: ekrany rysuje vilda_wejscie.js (za wylacznikiem), dzialania zostaja tutaj. */\ni.VildaWejscie?.podlacz?.({pokaz:Zt,baner:Buk_baner,start:function(){return me()},kreator:function(){mn()},inneUrzadzenie:function(){Re()},zapasowyKod:fo,kodQR:function(){Wa({availableModes:[\"local\",\"cloud-only\"]})},wejdzJakoGosc:function(){Aa(!0);$t()},krok4:Yn,zakoncz:function(){$t();je()},zamknij:function(){$t()},sejf:jt});\nif(i.VildaAuthUI=zs,us()"
+      "after": "/* P-NOWE-WEJSCIE: ekrany rysuje vilda_wejscie.js (za wylacznikiem), dzialania zostaja tutaj. */\ni.VildaWejscie?.podlacz?.({znak:Wo,pokaz:Zt,baner:Buk_baner,start:function(){return me()},kreator:function(){mn()},inneUrzadzenie:function(){Re()},zapasowyKod:fo,kodQR:function(){Wa({availableModes:[\"local\",\"cloud-only\"]})},wejdzJakoGosc:function(){Aa(!0);$t()},krok4:Yn,zakoncz:function(){$t();je()},zamknij:function(){$t()},sejf:jt});\nif(i.VildaAuthUI=zs,us()"
     }
   ]
 }

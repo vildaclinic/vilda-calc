@@ -11,6 +11,10 @@ Zmienia tylko żądania `recovery` i `recover` oraz `importSyncCode`; dodaje `re
 Po zmianie fragmentu trzeba policzyć `integrated` i uruchomić `node tools/update-clinical-workspace-base.mjs --write`.
 Blok natywny bez zmian. Opis działania: `docs/ARCHITECTURE.md`. Testy: `tests/unit/oczekiwanie-kodu-vault-boundary.test.mjs`
 i `tests/e2e/odzyskiwanie-z-oczekiwaniem.spec.mjs`.
+Ta sama warstwa (P-OSTRZEZENIE-KODU) dodaje `SyncEpochFullDevice`: urządzenie z ograniczonymi prawami dostaje odmowę przed
+przygotowaniem nowego kodu i przed użyciem klucza epoki. W `vilda_auth_ui.js` hak `podlacz` przekazuje dodatkowo `znak: Wo`.
+Zmiany w `vilda_sync_integration.js`, `inline_ustawienia_04.js` i `vilda_epoch_sync.js` opisuje `tests/fixtures/recovery-notice-source-delta.json`
+(ostatni wpis w `tools/sync-import-source-delta.mjs`).
 
 ## P-BISFO-DAWKA-ROCZNA i P-ZOLEDRONIAN-PIERWSZY-ROK w DocPro (30.12.2026)
 
