@@ -20137,6 +20137,7 @@ async function preparePatientFileImport(payload, id, header, headerCipher, revie
   const known=new Set(liveHistory.map(row=>row.snapshotId)), incoming=payload.snapshots || [], additions=[];
   const localNotes=(await adapter.listPatientNotesForUser(account,id)).filter(row=>row.patientId===id); check();
   lists.push({store:'patientNotes',patientId:id,before:localNotes});
+  if(older && older.basis!==await OlderVersionBasis(adapter,account,id)) throw PatientImportChanged(); check();
   const replaced=older ? await OlderVersionReplace(older.changes,liveHistory,id,check) : [];
   for(const {before,after} of replaced)rows.push({store:'snapshots',key:after.snapshotId,before,after});
   // The limits guard against a foreign file. These data come from this very account.
@@ -21559,6 +21560,12 @@ async function OlderVersionCompare(payload,options) {
 }
 // Runs under the card's lock. The older content becomes the current one; what it replaces stays in the archive of the same visit,
 // so the chart keeps one measurement and another device sees an ordinary correction instead of a conflict.
+// What the decisions of a restore depend on: the versions of the card and its entries in the trash.
+async function OlderVersionBasis(adapter,account,patientId) {
+  const rows=await adapter.listSnapshotsForUser(account,patientId), meta=await adapter.getUserMeta(account);
+  const print=row=>[row.snapshotId,mt(row),row.updatedAtISO || null,row.deletedAtISO || null].join('|');
+  return JSON.stringify([rows.map(print).sort(),(meta?.snapshotTombstones || []).filter(row=>row?.patientId===patientId).map(print).sort()]);
+}
 async function OlderVersionReplace(changes,history,patientId,check) {
   const written=[];
   for(const {then,seen,person} of changes) {
@@ -21594,72 +21601,48 @@ async function OlderVersionRestore(payload,choices,options) {
   for(const item of choices?.notes || []) want(item.patientId).notes.add(item.id);
   const result={cards:0,visits:0,changed:0,notes:0,failed:[]};
   let restored=false;
-  // One transaction. Something else may be saved in the meantime, for example the date of the backup made a moment ago: then nothing
-  // of this was written, and everything is read again, including the check that the visit is still the one the doctor compared.
-  async function OlderVersionWrite(id,header,file,create,changes) {
+  // One transaction. Every decision below comes from the card and the trash as they were read (`basis`). If anything of that changed
+  // before the write, nothing is written, everything is read again and decided again.
+  async function OlderVersionWrite(id,header,file,create,changes,basis) {
     CareMvpPreflightPayload(file);
     const portable=PatientPortablePayload(file);
     if(portable) await PatientPortableModules();
-    for(let attempt=1;;attempt++) {
-      Bem_krokStart();
-      try {
-        // The doctor has already seen that a card with the same name exists.
-        const target=create ? await checkSeparateBackupCard(id,header,file,{confirmSeparatePatient:()=>true},session) : {}; check();
-        if(create && !target.create) throw new Error('Ta karta jest już w kartotece. Otwórz wersję ponownie.');
-        const cipher=await PatientRecordSealHeader(id,header); check();
-        const result=await PatientPortableMutationLock(state.account,()=>Bzw_podBlokada(id,()=>
-          preparePatientFileImport(file,id,header,cipher,target,options,session,state,{changes})),portable ? 'exclusive' : 'shared');
-        restored=true;
-        if(!Bses_zmieniona(session)) {
-          for(const key of result.shadowKeys) Bpc_pamiec().delete(key);
-          const touched=[...result.additions,...result.replaced];
-          if(touched.length) Bem_zmiana('snap',touched.map(row=>({patientId:id,snapshotId:row.snapshotId})),session);
-          for(const note of result.rescued) Bem_ratunek(note.id,note.updatedAtISO,session);
-          for(const change of result.changes) qr(change);
-          if(result.notes.length) Bem_sekcje({patientNotes:result.notes},session);
-          Bem_partia('restoreOlderVersion');
-        }
-        return;
-      } catch(error) {
-        if(error?.code!=='PATIENT_IMPORT_CHANGED' || attempt>3 || Bses_zmieniona(session)) throw error;
-      } finally { Bem_krokKoniec(); }
+    Bem_krokStart();
+    try {
+      // The doctor has already seen that a card with the same name exists.
+      const target=create ? await checkSeparateBackupCard(id,header,file,{confirmSeparatePatient:()=>true},session) : {}; check();
+      if(create && !target.create) throw new Error('Ta karta jest już w kartotece. Otwórz wersję ponownie.');
+      const cipher=await PatientRecordSealHeader(id,header); check();
+      const result=await PatientPortableMutationLock(state.account,()=>Bzw_podBlokada(id,()=>
+        preparePatientFileImport(file,id,header,cipher,target,options,session,state,{changes,basis})),portable ? 'exclusive' : 'shared');
+      restored=true;
+      if(!Bses_zmieniona(session)) {
+        for(const key of result.shadowKeys) Bpc_pamiec().delete(key);
+        const touched=[...result.additions,...result.replaced];
+        if(touched.length) Bem_zmiana('snap',touched.map(row=>({patientId:id,snapshotId:row.snapshotId})),session);
+        for(const note of result.rescued) Bem_ratunek(note.id,note.updatedAtISO,session);
+        for(const change of result.changes) qr(change);
+        if(result.notes.length) Bem_sekcje({patientNotes:result.notes},session);
+        Bem_partia('restoreOlderVersion');
+      }
+    } finally { Bem_krokKoniec(); }
+  }
+  async function again(work) {
+    for(let attempt=1;;attempt++) try { return await work(); }
+    catch(error) { if(error?.code!=='PATIENT_IMPORT_CHANGED' || attempt>3 || Bses_zmieniona(session)) throw error; }
+  }
+  // The version the card takes its personal data from, apart from the visits that are coming back.
+  async function source(id,without) {
+    for(const row of (await adapter.listSnapshotsForUser(account,id)).sort(yr)) {
+      const payload=await PatientRecordOpenSnapshot(row,id); check();
+      if(!without.has(payload.visit?.visitId)) return {payload,leads:other=>yr(other,row)<0};
     }
+    return null;
   }
   async function one(id,choice,card,progress) {
-    const trash=await OlderVersionTrash(scope), {rows,groups}=await OlderVersionVisits(card.snapshots || [],id,check);
-    const existing=await adapter.getPatientForUser(account,id); check();
-    if(!choice.card && !existing) throw new Error('Tej karty nie ma już w kartotece. Otwórz wersję ponownie.');
-    const present=new Set(existing ? (await OlderVersionLocal(scope,id)).groups.map(group=>group.visitId) : []);
-    const [head]=existing && !choice.card ? (await adapter.listSnapshotsForUser(account,id)).sort(yr) : []; check();
-    const person=head && await PatientRecordOpenSnapshot(head,id); check();
-    // Only a visit newer than the one the card takes its data from changes them.
-    const leading=row=>person && yr(row,head)<0;
-    const back=groups.filter(group=>choice.card || choice.visits.has(group.visitId)), own=[], whole=[], expected=new Map();
-    for(const group of back) {
-      if(present.has(group.visitId)) throw VisitChanged();
-      for(const snapshotId of group.sourceSnapshotIds) if(await OlderVersionElsewhere(scope,id,snapshotId,trash))
-        throw new Error('Te dane są już w innej karcie. Otwórz wersję ponownie.');
-      // The trash may keep a later content of this visit. It comes back first, so that nothing of it is lost.
-      const kept=await OlderVersionInTrash(scope,id,group,trash);
-      if(kept.trashId) {
-        whole.push({visitId:group.visitId,trashId:kept.trashId}); expected.set(group.visitId,await OlderVersionDigest(kept.payload,check)); continue;
-      }
-      const from=own.length;
-      const live=rows.filter(row=>group.sourceSnapshotIds.includes(row.snapshotId)), needed=live.filter(row=>trash.get(row.snapshotId)?.powod!=='retencja');
-      for(const row of needed.length ? needed : live) {
-        const payload=kept.copies.get(row.snapshotId) || row.payload;
-        own.push({...row,payload:leading(row) ? OlderVersionPerson(payload,person) : payload});
-      }
-      const [mine]=(await OlderVersionVisits(own.slice(from),id,check)).groups;
-      expected.set(group.visitId,await OlderVersionDigest(mine.payload,check));
-    }
+    const {rows,groups}=await OlderVersionVisits(card.snapshots || [],id,check);
+    const back=groups.filter(group=>choice.card || choice.visits.has(group.visitId)), returning=new Set(back.map(group=>group.visitId));
     if(!choice.card && back.length!==choice.visits.size) throw VisitChanged();
-    const notes=[];
-    for(const note of payload.patientNotes || []) {
-      if(note?.patientId!==id || !choice.card && !choice.notes.has(note.id)) continue;
-      const live=await adapter.getPatientNoteForUser(account,note.id); check();
-      if(!live) notes.push(note);
-    }
     const changes=[...choice.changed].map(([visitId,seen])=>{
       const group=groups.find(item=>item.visitId===visitId);
       if(!group) throw VisitChanged();
@@ -21667,25 +21650,59 @@ async function OlderVersionRestore(payload,choices,options) {
     });
     const header=card.header || Bng_zJawnych(card.snapshots) || {name:'Karta pacjenta '+cn(id)};
     const file=(snapshots,patientNotes)=>({patientId:id,patientHeader:header,createdAtISO:card.createdAtISO,snapshots,patientNotes});
-    if(choice.card || own.length || notes.length || changes.length) { await OlderVersionWrite(id,header,file(own,notes),choice.card,changes); progress.any=true; }
+    const whole=[], expected=new Map(), basis=()=>OlderVersionBasis(adapter,account,id);
+    await again(async ()=>{
+      const read=await basis(), trash=await OlderVersionTrash(scope); check();
+      const existing=await adapter.getPatientForUser(account,id); check();
+      if(!choice.card && !existing) throw new Error('Tej karty nie ma już w kartotece. Otwórz wersję ponownie.');
+      const present=new Set(existing ? (await OlderVersionLocal(scope,id)).groups.map(group=>group.visitId) : []);
+      const person=choice.card ? null : await source(id,returning), own=[];
+      whole.length=0; expected.clear();
+      for(const group of back) {
+        if(present.has(group.visitId)) throw VisitChanged();
+        for(const snapshotId of group.sourceSnapshotIds) if(await OlderVersionElsewhere(scope,id,snapshotId,trash))
+          throw new Error('Te dane są już w innej karcie. Otwórz wersję ponownie.');
+        // The trash may keep a later content of this visit. It comes back first, so that nothing of it is lost.
+        const kept=await OlderVersionInTrash(scope,id,group,trash);
+        if(kept.trashId) {
+          whole.push({visitId:group.visitId,trashId:kept.trashId}); expected.set(group.visitId,await OlderVersionDigest(kept.payload,check)); continue;
+        }
+        const from=own.length;
+        const live=rows.filter(row=>group.sourceSnapshotIds.includes(row.snapshotId)), needed=live.filter(row=>trash.get(row.snapshotId)?.powod!=='retencja');
+        for(const row of needed.length ? needed : live) {
+          const payload=kept.copies.get(row.snapshotId) || row.payload;
+          own.push({...row,payload:person?.leads(row) ? OlderVersionPerson(payload,person.payload) : payload});
+        }
+        const [mine]=(await OlderVersionVisits(own.slice(from),id,check)).groups;
+        expected.set(group.visitId,await OlderVersionDigest(mine.payload,check));
+      }
+      const notes=[];
+      for(const note of payload.patientNotes || []) {
+        if(note?.patientId!==id || !choice.card && !choice.notes.has(note.id)) continue;
+        const live=await adapter.getPatientNoteForUser(account,note.id); check();
+        if(!live) notes.push(note);
+      }
+      if(choice.card || own.length || notes.length || changes.length) { await OlderVersionWrite(id,header,file(own,notes),choice.card,changes,read); progress.any=true; }
+    });
     for(const {visitId,trashId} of whole) { await VisitTrashChange(id,visitId,{trashId},true); check(); restored=progress.any=true; }
     // The doctor chose the content of the older version. A later one stays in the archive of the same visit.
-    if(back.length) {
+    if(back.length) await again(async ()=>{
+      const read=await basis(), person=choice.card ? null : await source(id,returning);
       const now=new Map((await OlderVersionLocal(scope,id)).groups.map(group=>[group.visitId,group])), later=[];
       for(const group of back) {
         const live=now.get(group.visitId);
         if(!live) throw VisitChanged();
         const seen=await OlderVersionDigest(live.payload,check), same=await OlderVersionSame(group.payload,live.payload,check);
         const fixed=OlderVersionFixed(group.payload,live.payload);
-        const other=leading(live) && OlderVersionPersonKey(OlderVersionPerson(live.payload,person))!==OlderVersionPersonKey(live.payload);
+        const other=person?.leads(live) && OlderVersionPersonKey(OlderVersionPerson(live.payload,person.payload))!==OlderVersionPersonKey(live.payload);
         if(other && fixed) throw new Error('Wizyta wróciła, ale razem z nią dawne dane osobowe. Popraw je w karcie pacjenta.');
         if(!other && (same || fixed)) continue;
         // Another device or window brought the visit back in the meantime and changed it. The doctor has not seen that content.
         if(seen!==expected.get(group.visitId)) throw VisitChanged();
-        later.push({then:same ? live.payload : group.payload,seen,person:other ? person : null});
+        later.push({then:same ? live.payload : group.payload,seen,person:other ? person.payload : null});
       }
-      if(later.length) await OlderVersionWrite(id,header,file([],[]),false,later);
-    }
+      if(later.length) await OlderVersionWrite(id,header,file([],[]),false,later,read);
+    });
     if(choice.card) result.cards++;
     else { result.visits+=back.length; result.notes+=choice.notes.size; }
     result.changed+=changes.length;

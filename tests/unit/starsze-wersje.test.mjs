@@ -387,4 +387,30 @@ describe('Starsza wersja kartoteki', () => {
     expect(raz).toBe(true);
     expect(await wizyty(a, id)).toContainEqual(['2026-12-14', 63]);
   });
+
+  it.each([['z wersji', 'commitPatientImportForUser'], ['z Kosza', 'commitVisitTrashForUser']])('danych osobowych poprawionych w trakcie przywracania nie cofa (%s)', async (skad, metoda) => {
+    const { a } = await para();
+    const id = await karta(a, 'Panienskie'), dawna = await kopia(a), adapter = magazyny.get(a), konto = (await a.listUsers())[0].userId;
+    const dzien = async d => (await a.getPatientVisits(id)).find(x => x.clinicalDateISO === d);
+    const starsza = await dzien('2026-11-14'), najnowsza = await dzien('2026-12-14'), nowe = p => ({ ...p, name: 'Nowe Testowy', user: { ...p.user, lastName: 'Nowe', sex: 'F' } });
+    const przed = structuredClone(await adapter.getSnapshotForUser(konto, starsza.snapshotId));
+    await a.updateSnapshotPayload(id, starsza.snapshotId, nowe(starsza.payload), { preserveSavedAt: true });
+    const poprawiona = structuredClone(await adapter.getSnapshotForUser(konto, starsza.snapshotId));
+    await adapter.putSnapshotForUser(konto, przed);
+    if (skad === 'z Kosza') await usunWizyte(a, id, '2026-12-14'); else await a.deleteSnapshot(id, najnowsza.snapshotId);
+    const { visits } = await a.compareOlderVersion(dawna), zapis = adapter[metoda];
+    let raz = false;
+    adapter[metoda] = async function (...x) {
+      if (raz) return zapis.apply(this, x);
+      raz = true;
+      if (skad === 'z Kosza') { const wynik = await zapis.apply(this, x); await adapter.putSnapshotForUser(konto, poprawiona); return wynik; }
+      await adapter.putSnapshotForUser(konto, poprawiona);
+      return zapis.apply(this, x);
+    };
+    expect(await a.restoreOlderVersion(dawna, { visits })).toEqual({ ...nic, visits: 1, changed: 0, notes: 0, cards: 0 });
+    expect(raz).toBe(true);
+    const { header } = await a.getPatient(id);
+    expect([header.name, header.sex]).toEqual(['Nowe Testowy', 'F']);
+    expect(await wizyty(a, id)).toHaveLength(2);
+  });
 });
