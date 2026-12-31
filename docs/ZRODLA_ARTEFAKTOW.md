@@ -2,9 +2,39 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## Wejście kodem z oczekiwaniem w sejfie (31.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to `tools/recovery-wait-vault-delta.mjs` (P-ODZYSKIWANIE-Z-OCZEKIWANIEM).
+Działa po odzyskaniu pomiarów z wcześniejszej wizyty (baza `7f681962…`); nakłada ją i zdejmuje
+`tools/session-restore-vault-delta.mjs`. Czytelnym źródłem funkcji jest `tools/recovery-wait-vault.fragment.txt`.
+Zmienia tylko żądania `recovery` i `recover` oraz `importSyncCode`; dodaje `requestRecovery` i `recoveryWaits`.
+Po zmianie fragmentu trzeba policzyć `integrated` i uruchomić `node tools/update-clinical-workspace-base.mjs --write`.
+Blok natywny bez zmian. Opis działania: `docs/ARCHITECTURE.md`. Testy: `tests/unit/oczekiwanie-kodu-vault-boundary.test.mjs`
+i `tests/e2e/odzyskiwanie-z-oczekiwaniem.spec.mjs`.
+
+## P-BISFO-DAWKA-ROCZNA i P-ZOLEDRONIAN-PIERWSZY-ROK w DocPro (30.12.2026)
+
+**`bisphos_therapy_monitor.js` (wersja 10).** Zmiana wprost w pliku; czytelnym źródłem jest sam plik, bez kroku budowania.
+Funkcje są zapisane czytelnie i z komentarzami: `rocznaDawka` (limity leku i wskazania, na początku
+pliku) oraz blok `P-BISFO-DAWKA-ROCZNA`: `numerDnia`, `sumaRoczna` (okno 365 dni, podania niepełne,
+drugi lek) i `ocenaRoczna` (tekst, ostrzeżenie, uwagi). Tabela wywołuje tylko `ocenaRoczna`. Pozostała, zminifikowana część
+pliku daje im `Lb` (pole niepuste i liczbowe), `b` (poprawna data), `A` (data DD.MM.RRRR), `w` (liczba z przecinkiem)
+i `k` (nazwy leków). Dalsze zmiany dawek rocznych wprowadzaj w tych funkcjach.
+
+**`bisphos_therapy.js` (wersja 9).** Bez nowego algorytmu: zmienione wartości i teksty w istniejących gałęziach. Zmienna `i` to dawka
+w mg/kg, `o` odstęp w miesiącach, `a` etap leczenia, `e` wiek, `m` lek, `n` wskazanie. Miejsca zmian:
+
+- OI i osteoporoza: `a==="first"?(i=…,o=…)` w gałęziach wieku (`e<2`, `e<5`, od 5 lat); osteoporoza bez wieku prosi o wiek;
+- CRMO: etap `a==="second"?(i=.025,o=3)`; opcję „Druga dawka” (`value="second"` w `docpro.html`) włącza `$()`;
+- opis wyniku: `f.push(…)` z uwagą dla wieku 2–3 lata i ze „Zwykłą pełną dawką roczną” oraz lista źródeł.
+
+Wartości wzorcowe są w tabeli reguły P-ZOLEDRONIAN-PIERWSZY-ROK w `docs/clinical/ALGORITHMS.md`; nie odtwarzaj ich z kodu.
+Testy: `tests/unit/bisfosfoniany-dawka-roczna.test.mjs`, `tests/unit/bisfosfoniany-zoledronian-schemat.test.mjs`,
+`tests/e2e/bisfosfoniany-dawka-roczna.spec.mjs`.
+
 ## Odzyskanie pomiarów z wcześniejszej wizyty w sejfie (23.12.2026)
 
-Najbardziej zewnętrzna warstwa łańcucha to `tools/growth-recovery-vault-delta.mjs`. Działa po P-GH-PUNKT-DWA-URZADZENIA
+Warstwa `tools/growth-recovery-vault-delta.mjs` leży tuż pod wejściem kodem z oczekiwaniem. Działa po P-GH-PUNKT-DWA-URZADZENIA
 (baza `e3c2cbf8…`); nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`. Dodaje odczyt `getMissingGrowthHistory`, zapis
 `recoverGrowthHistory` i jedno wywołanie w `GrowthCorrection`, które dopisuje decyzję do dziennika. Czytelnym źródłem
 funkcji jest `tools/growth-recovery-vault.fragment.txt`. Warstwa odtwarza poprzedni obraz bajt w bajt. Po zmianie
@@ -7787,7 +7817,9 @@ Reguły i przypadki: `docs/clinical/ALGORITHMS.md`, wpis P-KARTA-POPULACJA. Zmia
   czytelnych `populacja` (`Kw_policz`, `Sp_kafelki`, `Kg_zapiszKontekst`); siatka niesie ją w `_vildaScale.populacja`, z której czytają dymek i panel porównania.
   Funkcja bez `'DS'` albo `'OGOLNA'` nie zwraca wyniku. Nowe wywołanie silnika w Karcie musi podać tę wartość.
 - `app.js`: ostatni, nieobowiązkowy argument `population` w `getChildLMS`, `calcPercentileStats`, `getLMS` i `vildaWiekPomiaruMies` (dokładny wiek przycinają
-  granice siatek tej populacji); `bp_module.js`: pole `populacja` w `computePediatricBp`; `advanced_growth_kowd.js`: pole `populacja` w profilu KOWD.
+  granice siatek tej populacji); `bp_module.js`: pole `populacja` w `computePediatricBp`
+  (usunięte w P-RR-CDC: normy ciśnienia nie zależą już od populacji);
+  `advanced_growth_kowd.js`: pole `populacja` w profilu KOWD.
   Bez niego funkcje pytają pacjenta strony, jak dotąd.
 - `vilda_patient_summary_copy.js`, `vilda_growth_prediction_validation_model.js` i adapter walidacji: opcja `populacja`; podana jako null oznacza „nieznana”, czyli bez wyniku.
 - `vilda_ds_source.js`: `populacjaZSejfu(vault, patientId, wizyta)` dla list pacjentów i `zrodloZaznaczenia()` (`'wizyta'` albo `'kartoteka'`), które wchodzi do klucza

@@ -578,6 +578,36 @@ function VildaGuardSignOut(options) {
   }
   check();
 }
+// Karta otwarta z „Szukaj” leży w dokumencie powłoki, nad ramkami. Pytanie z ramki, a także pytanie, które
+// zada potem zapis, byłyby pod nią. Na czas okna Karta jest niewidoczna, ale otwarta. Inny ekran w tej warstwie,
+// np. logowanie po blokadzie sejfu, od razu ją odsłania. Karta odświeżona w tle (synchronizacja) zostaje ukryta.
+function VildaGuardUncover() {
+  try {
+    if (!f.frameElement?.classList?.contains?.("app-pane")) return null;
+    var host = f.parent, root = host.document.getElementById("vilda-auth-ui-root"), focus = host.document.activeElement, shown = false;
+    if (!root || root.classList.contains("is-under-question") || !root.getClientRects().length) return null;
+    var changes = new host.MutationObserver(function () {
+      if (host.document.documentElement.classList.contains("vilda-auth-locked") || !root.querySelector(".vilda-auth-patient-card")) show();
+    });
+    function show() {
+      if (shown) return;
+      shown = true; changes.disconnect(); f.removeEventListener("pagehide", show); root.classList.remove("is-under-question");
+    }
+    changes.observe(root, { childList: true });
+    f.addEventListener("pagehide", show);
+    root.classList.add("is-under-question");
+    return function () { show(); try { if (root.contains(focus)) focus.focus({ preventScroll: true }); } catch (_) {} };
+  } catch (_) { return null; }
+}
+// „Wróć do wizyty” pokazuje wizytę, więc zamyka Kartę innej osoby, która ją zasłania.
+function VildaGuardCloseCard() {
+  [f].concat(f.frameElement?.classList?.contains?.("app-pane") ? f.parent : []).forEach(function (own) {
+    try {
+      if (!own.document.documentElement.classList.contains("vilda-auth-locked") &&
+          own.document.getElementById("vilda-auth-ui-root")?.getClientRects().length) own.VildaAuthUI.hide({ shellNavigation: true });
+    } catch (_) {}
+  });
+}
 function I(options) { return VildaGuardRunDecision(options, VildaGuardCurrentDecision()); }
 function VildaGuardRunDecision(options, decision) {
   options = options || {};
@@ -745,6 +775,7 @@ function VildaGuardRunDecision(options, decision) {
   save.hidden = !copy.primary;
   save.disabled = saveBlocked;
   doc.body.appendChild(backdrop);
+  var cover = VildaGuardUncover();
   if (modalOwner) {
     modalOwner.addEventListener("close", ownerClosed, { once: true });
     backdrop.addEventListener("cancel", function (event) { event.preventDefault(); if (!back.disabled) finish(cancel); });
@@ -772,6 +803,7 @@ function VildaGuardRunDecision(options, decision) {
       if (backdrop.open) backdrop.close();
     }
     try { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); } catch (_) {}
+    if (cover) cover();
     try { doc.removeEventListener("keydown", escape, true); } catch (_) {}
   }
   function finish(callback) { close(); if (typeof callback === "function") try { callback(); } catch (_) {} }
@@ -980,6 +1012,7 @@ function VildaGuardRunDecision(options, decision) {
     // then reopens the visit once that load has released its lock.
     finish(function () {
       try { if (typeof visit.onReturn === "function") visit.onReturn(); } catch (_) {}
+      VildaGuardCloseCard();
       cancel();
     });
   });

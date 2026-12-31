@@ -6,12 +6,13 @@ import { loadBrowserScript } from './load-browser-script.mjs';
 import { restoreDeletionTraceVaultBaseline } from '../../tools/slad-usuniecia-vault-delta.mjs';
 import { restoreTreatmentPointVaultBaseline } from '../../tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs';
 import { restoreGrowthRecoveryVaultBaseline } from '../../tools/growth-recovery-vault-delta.mjs';
+import { restoreRecoveryWaitVaultBaseline } from '../../tools/recovery-wait-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 
 let kod;
 // Opcja `zrodla` dla urzadzenie() i utworzUrzadzenie().
 export const SEJF_Z_AUDYT = { 'vilda_vault.js': win => {
-  kod ||= new Function('window', 'globalThis', restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8'))))));
+  kod ||= new Function('window', 'globalThis', restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(restoreRecoveryWaitVaultBaseline(readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8')))))));
   for (const plik of ['vilda_init.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js']) loadBrowserScript(plik, win);
   kod(win, win);
 } };

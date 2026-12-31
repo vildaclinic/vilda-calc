@@ -13,6 +13,11 @@
   -moz-osx-font-smoothing: grayscale
 }
 
+/* Pytanie z formularza w ramce powłoki jest pod tą warstwą, więc na czas pytania ją ukrywamy (vilda_unsaved_guard.js). */
+.vilda-auth-root.is-under-question {
+  visibility: hidden
+}
+
 .vilda-auth-root:has(.vilda-auth-patient-card) {
   scrollbar-gutter: stable;
   overflow-anchor: none
@@ -6059,21 +6064,21 @@ textarea.vdo-input {
 }
 
 .vdo-zdarzenia .vdo-btn[aria-disabled="true"] {
-  opacity: .55;
+  opacity: var(--opacity-disabled-label);
   cursor: default;
 }
 
 .vdo-wiecej-strz {
   width: 7px;
   height: 7px;
-  margin: -4px 2px 0 6px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
+  margin: -4px 2px 0 var(--space-6px);
+  border-right: var(--border-emphasis) solid currentColor;
+  border-bottom: var(--border-emphasis) solid currentColor;
   transform: rotate(45deg);
 }
 
 .vdo-wiecej[aria-expanded="true"] .vdo-wiecej-strz {
-  margin-top: 4px;
+  margin-top: var(--space-4px);
   transform: rotate(225deg);
 }
 
@@ -6081,7 +6086,7 @@ textarea.vdo-input {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  z-index: 5;
+  z-index: var(--z-mini-summary);
   display: grid;
   gap: var(--space-6px);
   min-width: 190px;
@@ -6119,7 +6124,7 @@ html.vilda-home-workspace .vdo-dialog.vhome-b1-child-dialog.vdo-dialog-e5 {
 }
 
 .vdo-e5 {
-  gap: 18px;
+  gap: var(--space-18px);
 }
 
 .vdo-e5 .vdo-label {

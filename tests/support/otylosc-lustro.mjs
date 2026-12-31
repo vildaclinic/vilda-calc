@@ -1,6 +1,7 @@
 // P-OTYLOSC-DO-KARTY, etap 4, PR B: wspólne kroki testów leczenia otyłości w wizycie (otylosc-kontynuacja-wizyta, wyloguj-pytanie-okna).
 // Sejf efemeryczny, osoby i wpisy WYŁĄCZNIE fikcyjne.
 import { expect } from '@playwright/test';
+import { runCardAction } from './gabinet-visit-navigation.mjs';
 import { SEKCJA, WEGOVY, leczenie } from './otylosc-sekcja.mjs';
 
 export const KONTYNUACJA = { type: 'continue', dateISO: '2026-12-01', weightSource: 'pacjent', heightSource: 'pacjent' };
@@ -27,5 +28,11 @@ export async function doLeczenia(frame) {
   await leczenie(frame);
   await expect(frame.locator(SEKCJA)).toBeVisible();
 }
+/** Karta gotowa na następne działanie (jak openVisitAnalysis): zakończona wizyta wczytuje pacjenta jeszcze raz. */
+export const gotowa = (frame, id) => frame.waitForFunction((i) => !window.VildaHomeEncounter.state(i).busy && window.VildaSaveStatusIndicator.getCurrentDecision()?.ready
+  && !window.VildaDataImportExport.getPatientLoadPresentation(), id);
+export async function otworzOstatnia(frame, id) { await gotowa(frame, id); await runCardAction(frame, 'edit'); await tryb(frame, id, 'edit'); }
+// Kliknięcie w chwili, gdy otwierana wizyta jeszcze się wczytuje, nie kończy jej (także przed etapem 4), więc najpierw gotowa Karta.
+export async function zakoncz(frame, id) { await gotowa(frame, id); await runCardAction(frame, 'finish'); await tryb(frame, id, 'browse'); }
 /** Widok karty: Przegląd | Wpisy | Analiza (kolejność zakładek wg data-widok). */
 export const widok = (frame, nazwa) => frame.locator(`${SEKCJA} .vilda-ko-seg [data-widok="${nazwa}"]`);
