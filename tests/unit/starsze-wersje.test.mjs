@@ -439,9 +439,9 @@ describe('Starsza wersja kartoteki', () => {
     }
   });
 
-  it.each([1, 2])('cała karta wraca z nowszymi danymi osobowymi, które zostały w Koszu (wizyt: %i)', async ile => {
+  it('cała karta wraca z nowszymi danymi osobowymi, które zostały w Koszu', async () => {
     const { a } = await para();
-    const id = ile === 2 ? await karta(a, 'Dawne') : (await a.savePatient(formularz('Dawne', '2026-12-14', 20), { dedup: false })).patientId;
+    const { patientId: id } = await a.savePatient(formularz('Dawne', '2026-12-14', 20), { dedup: false });
     await chwila();
     const dawna = await kopia(a);
     await zmienDane(a, id, '2026-12-14');
@@ -450,6 +450,124 @@ describe('Starsza wersja kartoteki', () => {
     expect(await a.restoreOlderVersion(dawna, { cards: [id] })).toMatchObject({ ...nic, cards: 1 });
     expect(await osoba(a, id)).toEqual(['Nowe Testowy', 'F']);
     expect((await dzien(a, id, '2026-12-14')).payload.user).toMatchObject({ lastName: 'Nowe', weight: 20 });
+  });
+
+  it.each(['zmieniona wizyta w Koszu', 'dawna wizyta w Koszu'])('cała karta wraca z danymi wizyty, która w niej została (%s)', async co => {
+    const { a } = await para();
+    const id = await karta(a, 'Dawne');
+    // Karta pokazuje dane najnowszej wizyty, a po jej usunięciu dane tej, która została.
+    if (co === 'dawna wizyta w Koszu') await zmienDane(a, id, '2026-11-14');
+    const dawna = await kopia(a);
+    if (co === 'zmieniona wizyta w Koszu') await zmienDane(a, id, '2026-12-14');
+    await usunWizyte(a, id, '2026-12-14');
+    const przed = await osoba(a, id);
+    expect(przed).toEqual(co === 'dawna wizyta w Koszu' ? ['Nowe Testowy', 'F'] : ['Dawne Testowy', 'M']);
+    await a.removePatient(id); await chwila();
+    expect(await a.restoreOlderVersion(dawna, { cards: [id] })).toMatchObject({ ...nic, cards: 1 });
+    expect(await osoba(a, id)).toEqual(przed);
+    expect(await wizyty(a, id)).toHaveLength(2);
+  });
+
+  it('cała karta: wraca z danymi sprzed usunięcia, nie z danymi wizyty o najpóźniejszej dacie', async () => {
+    const { a } = await para();
+    const id = await karta(a, 'Dawne'), dawna = await kopia(a);
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    try {
+      await usunWizyte(a, id, '2026-12-14');
+      vi.setSystemTime(Date.now() + 5000);
+      await zmienDane(a, id, '2026-11-14');
+      await usunWizyte(a, id, '2026-11-14');
+      vi.setSystemTime(Date.now() + 5000);
+      await a.removePatient(id); await chwila();
+      expect(await a.restoreOlderVersion(dawna, { cards: [id] })).toMatchObject({ ...nic, cards: 1 });
+      expect(await osoba(a, id)).toEqual(['Nowe Testowy', 'F']);
+      expect(await wizyty(a, id)).toHaveLength(2);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('cała karta: nowsze dane z wizyty, której starsza wersja nie zna', async () => {
+    const { a } = await para();
+    const { patientId: id } = await a.savePatient(formularz('Dawne', '2026-11-14', 19), { dedup: false });
+    await chwila();
+    const dawna = await kopia(a);
+    await a.savePatient(nowe(formularz('Dawne', '2026-12-14', 20)), { patientId: id, dedup: false }); await chwila();
+    await usunWizyte(a, id, '2026-11-14');
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 5000 });
+    try {
+      await usunWizyte(a, id, '2026-12-14');
+      await a.removePatient(id); await chwila();
+      expect(await a.restoreOlderVersion(dawna, { cards: [id] })).toMatchObject({ ...nic, cards: 1 });
+      expect(await osoba(a, id)).toEqual(['Nowe Testowy', 'F']);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('cała karta: dawne nazwisko ze starszej wizyty w Koszu nie wypiera obecnego', async () => {
+    const { a } = await para();
+    const id = await karta(a, 'Dawne');
+    await zmienDane(a, id, '2026-12-14');
+    const dawna = await kopia(a);
+    await usunWizyte(a, id, '2026-11-14');
+    await a.removePatient(id); await chwila();
+    expect(await a.restoreOlderVersion(dawna, { cards: [id] })).toMatchObject({ ...nic, cards: 1 });
+    expect(await osoba(a, id)).toEqual(['Nowe Testowy', 'F']);
+    expect((await dzien(a, id, '2026-11-14')).payload.user.lastName).toBe('Dawne');
+  });
+
+  it('cała karta: wizyta innej osoby wrzucona wcześniej do Kosza nie nadaje karcie nazwiska', async () => {
+    const { a } = await para();
+    const id = await karta(a, 'Dawne'), dawna = await kopia(a);
+    await a.savePatient(nowe(formularz('Dawne', '2026-12-20', 60)), { patientId: id, dedup: false }); await chwila();
+    await usunWizyte(a, id, '2026-12-20');
+    expect(await osoba(a, id)).toEqual(['Dawne Testowy', 'M']);
+    await a.removePatient(id); await chwila();
+    expect(await a.restoreOlderVersion(dawna, { cards: [id] })).toMatchObject({ ...nic, cards: 1 });
+    expect(await osoba(a, id)).toEqual(['Dawne Testowy', 'M']);
+  });
+
+  it('cała karta bez wizyt trafia na nowe urządzenie', async () => {
+    const { a, b } = await para();
+    const { patientId: id } = await a.savePatient(formularz('Pusta', '2026-12-14', 20), { dedup: false });
+    await a.savePatientNote({ patientId: id, title: 'Morfologia', body: 'Bez odchyleń.', category: 'wynik-badania' }); await chwila();
+    await usunWizyte(a, id, '2026-12-14');
+    const dawna = await kopia(a);
+    await a.removePatient(id); await chwila();
+    expect(await a.restoreOlderVersion(dawna, { cards: [id] })).toMatchObject({ ...nic, cards: 1 });
+    await wymien(a, b);
+    for (const v of [a, b]) { expect((await osoba(v, id))[0]).toBe('Pusta Testowy'); expect(await v.listPatientNotesForPatient(id)).toHaveLength(1); }
+  });
+
+  it.each(['karta', 'wizyta'])('przywrócone dane nie wracają do Kosza przez dawne usunięcie z drugiego urządzenia (%s)', async co => {
+    const { a, b } = await para();
+    const id = await karta(a, 'Powrot'), dawna = await kopia(a);
+    await wymien(a, b);
+    await usunWizyte(a, id, '2026-12-14'); await wymien(a, b);
+    const [w] = await b.listTrashedVisits(id);
+    await b.restoreTrashedVisit(id, w.visitId, { trashId: w.trashId }); await chwila();
+    if (co === 'karta') await b.removePatient(id); else await b.deleteSnapshot(id, (await dzien(b, id, '2026-12-14')).snapshotId);
+    await chwila();
+    // Usunięcie dostaje chwilę do sekundy późniejszą od znanych; człowiek nie przywraca w tym samym ułamku sekundy.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 10_000 });
+    try {
+      const { visits } = await b.compareOlderVersion(dawna);
+      await b.restoreOlderVersion(dawna, co === 'karta' ? { cards: [id] } : { visits });
+      await wymien(a, b);
+      for (const v of [a, b]) expect((await wizyty(v, id)).map(x => x[0]).sort()).toEqual(['2026-11-14', '2026-12-14']);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('przywrócona dawna treść nie wypiera nowszej poprawki z drugiego urządzenia', async () => {
+    const { a, b } = await para();
+    const id = await karta(a, 'Nowsza'), dawna = await kopia(a);
+    await wymien(a, b);
+    await poprawMase(b, id, '2026-12-14', 62);
+    await a.removePatient(id); await chwila();
+    await a.restoreOlderVersion(dawna, { cards: [id] });
+    await wymien(a, b);
+    for (const v of [a, b]) {
+      const { payload } = await dzien(v, id, '2026-12-14');
+      expect(payload.user.weight).toBe(62);
+      expect(payload._visitCorrection?.alternatives || []).toEqual([]);
+    }
   });
 
   it.each(['Kosz', 'bez Kosza'])('nierozstrzygnięty spór wraca z tymi samymi stronami (%s)', async droga => {

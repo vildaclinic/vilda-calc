@@ -10837,7 +10837,7 @@ async function VisitTrashChange(patientId, visitId, options, restore) {
         if (!group || live.length) throw VisitTrashConflict();
         const base = Date.parse(Bpp_chwilaZmiany(group.reduce((value, item) =>
           Bkz_pozniejsza(value, Bkz_ostatnie(item.entry), Bkz_znanaZmiana(item.entry)), '')));
-        const restored = [], person = options.older?.keepPerson ? await OlderVersionSource(rows, original, patientId) : null;
+        const restored = [], person = options.older ? await OlderVersionSource(rows, original, patientId) : null;
         guard();
         for (const {entry, payload, marker} of group) {
           const stamp = new Date(base + group.length - marker.index - 1).toISOString();
@@ -10850,7 +10850,7 @@ async function VisitTrashChange(patientId, visitId, options, restore) {
           restored.push(Object.assign({}, record, {payload: next}));
         }
         updated = restored[0].updatedAtISO;
-        if (options.older) options.older.returned(restored.find(row => row.snapshotId === group[0].marker.head) || restored[0]);
+        if (options.older) options.older(restored.find(row => row.snapshotId === group[0].marker.head) || restored[0]);
         result = VisitTrashSummary(group, patientId);
         remaining = rows.concat(restored);
       } else {
@@ -21377,6 +21377,22 @@ async function OlderVersionReturning(payload,row,person) {
   VisitCorrectionValidate(next);
   return next;
 }
+// What a removed card showed at the end. The visits that never went to the trash were still in it, and the newest of them gave it the
+// personal data. If all had gone to the trash one by one, the last of them did. A visit thrown away earlier, for example one saved for
+// another patient by mistake, must not name the card.
+async function OlderVersionLastPerson(card,rows,trash,check) {
+  const [live]=rows.filter(row=>trash.get(row.snapshotId)?.patientId!==card.patientId).sort(yr);
+  if(live) return live.payload.name ? live.payload : null;
+  const [last]=[...trash.values()].filter(entry=>entry.patientId===card.patientId)
+    .sort((a,c)=>a.deletedAtISO===c.deletedAtISO ? yr(a,c) : a.deletedAtISO>c.deletedAtISO ? -1 : 1);
+  const payload=last?.payloadCipher ? await VisitTrashPayload(last,check) : null;
+  return payload?.name && !VisitTrashIdentity({...last,payload}) ? payload : null;
+}
+function OlderVersionHeader(header,person) {
+  const {name,user}=OlderVersionPerson(VisitTrashIdentityPayload(header),person), next={...header,name};
+  for(const key of ['firstName','lastName','sex','dobISO']) if(user[key]!=null) next[key]=user[key]; else delete next[key];
+  return next;
+}
 const OlderVersionPersonKey = payload => JSON.stringify([payload.name,...['firstName','lastName','sex','dobISO'].map(key=>payload.user?.[key])].map(value=>value ?? null));
 const OlderVersionSame = async (then,now,check) => await OlderVersionDigest(OlderVersionContent(then,now),check)===await OlderVersionDigest(now,check);
 const OlderVersionNoteFields=['title','body','category','clinicalDateISO','dueDateISO','dueTime','durationMin','externalName','completedAtISO','noShowAtISO',
@@ -21673,7 +21689,8 @@ async function OlderVersionRestore(payload,choices,options) {
       if(!group) throw VisitChanged();
       return {then:group.payload,seen};
     });
-    const header=card.header || Bng_zJawnych(card.snapshots) || {name:'Karta pacjenta '+cn(id)};
+    const before=card.header || Bng_zJawnych(card.snapshots) || {name:'Karta pacjenta '+cn(id)};
+    let header=before;
     const file=(snapshots,patientNotes)=>({patientId:id,patientHeader:header,createdAtISO:card.createdAtISO,snapshots,patientNotes});
     const whole=[], expected=new Map(), basis=()=>OlderVersionBasis(adapter,account,id);
     await again(async ()=>{
@@ -21681,7 +21698,16 @@ async function OlderVersionRestore(payload,choices,options) {
       const existing=await adapter.getPatientForUser(account,id); check();
       if(!choice.card && !existing) throw new Error('Tej karty nie ma już w kartotece. Otwórz wersję ponownie.');
       const present=new Set(existing ? (await OlderVersionLocal(scope,id)).groups.map(group=>group.visitId) : []);
-      const own=[], person=choice.card ? null : await OlderVersionSource((await OlderVersionLocal(scope,id)).rows,existing,id); check();
+      const own=[]; let person;
+      if(choice.card) {
+        const last=await OlderVersionLastPerson(card,rows,trash,check);
+        header=last ? OlderVersionHeader(before,last) : before;
+        // The first of the visits written now gives the card its data. Those from the trash follow and take them from the card.
+        const kept=new Set((await VisitTrashGroups([...trash.values()],id,check)).map(items=>items[0].payload.visit.visitId));
+        const [first]=rows.filter(row=>!kept.has(row.payload.visit.visitId)).sort(yr);
+        person=last && {payload:last,leads:row=>row.snapshotId===first.snapshotId};
+      } else person=await OlderVersionSource((await OlderVersionLocal(scope,id)).rows,existing,id);
+      check();
       whole.length=0; expected.clear();
       for(const group of back) {
         if(present.has(group.visitId)) throw VisitChanged();
@@ -21697,13 +21723,17 @@ async function OlderVersionRestore(payload,choices,options) {
         for(const row of needed.length ? needed : live) {
           const payload=kept.copies.get(row.snapshotId) || row.payload;
           const next=person?.leads(row) ? await OlderVersionReturning(payload,row,person.payload) : null; check();
-          if(!next) { own.push({...row,payload}); continue; }
+          // Always a new version, also without a trace in this trash: another device may still keep the deletion. The content keeps its
+          // own time, so that it does not outrank a newer one there.
           const state=Bgw_stan(row,payload), at=Bpp_chwilaZmiany(row.updatedAtISO,row.savedAtISO);
-          own.push({...row,rev:mt(row)+1,updatedAtISO:at,payload:Bgw_ustaw(next,at,state)});
+          own.push({...row,rev:mt(row)+1,updatedAtISO:at,payload:Bgw_ustaw(next || payload,next ? at : state.cz,state)});
         }
         const [mine]=(await OlderVersionVisits(own.slice(from),id,check)).groups;
         expected.set(group.visitId,await OlderVersionDigest(mine.payload,check));
       }
+      // A card without visits is known to other devices only by its technical row.
+      if(choice.card && !back.length) own.push({snapshotId:VISIT_IDENTITY_PREFIX+VisitTrashId(),patientId:id,savedAtISO:'1970-01-01T00:00:00.000Z',
+        updatedAtISO:new Date().toISOString(),rev:0,payload:VisitTrashIdentityPayload(header)});
       const notes=[];
       for(const note of payload.patientNotes || []) {
         if(note?.patientId!==id || !choice.card && !choice.notes.has(note.id)) continue;
@@ -21712,10 +21742,12 @@ async function OlderVersionRestore(payload,choices,options) {
       }
       if(choice.card || own.length || notes.length || changes.length) { await OlderVersionWrite(id,header,file(own,notes),choice.card,changes,read); progress.any=true; }
     });
-    // A whole card comes back with an old header. There the newest content, also the one from the trash, decides about personal data.
+    // The newest first: it decides about the card, and the earlier ones keep the personal data they had.
+    const rank=new Map([...rows].sort(yr).map((row,index)=>[row.payload.visit.visitId,index]).reverse());
+    whole.sort((a,c)=>rank.get(a.visitId)-rank.get(c.visitId));
     for(const {visitId,trashId} of whole) {
       let back=null;
-      await VisitTrashChange(id,visitId,{trashId,older:{keepPerson:!choice.card,returned:row=>{ back=row; }}},true); check(); restored=progress.any=true;
+      await VisitTrashChange(id,visitId,{trashId,older:row=>{ back=row; }},true); check(); restored=progress.any=true;
       expected.set(visitId,await OlderVersionDigest(await Bvisit_read(back.payload,id,back),check));
     }
     // The doctor chose the content of the older version. A later one stays in the archive of the same visit.
