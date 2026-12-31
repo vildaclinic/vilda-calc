@@ -218,35 +218,3 @@ test('G27c — drugi skok z tego samego dokumentu też dochodzi do skutku', asyn
   expect(po.zdarzenia, 'drugi skok też niczego nie rozgłasza').toEqual([]);
 });
 
-test('G27b — bramka jest wąska: zwykłe wczytanie nadal pyta „Co chcesz zrobić?"', async ({ page }) => {
-  // Kontrola pozytywna dla WĄSKOŚCI bramki: zwykłe wczytanie, bez znacznika, nadal pokazuje modal.
-  // Do 5a działanie samej bramki mierzył test pierwszy (skok rozgłaszał ze znacznikiem). Od 5a skok do punktu GH
-  // niczego nie wczytuje, a znacznik skipLoadChoice wysyła skok do leczenia otyłości w DocPro — więc tutaj obie strony
-  // bramki: wczytanie ze znacznikiem modalu nie pokazuje (bez bramki w custom-fixes.js modal by się pojawił — przycisk
-  // „Odtwórz zapis” jest po wczytaniu widoczny), to samo wczytanie bez znacznika — pokazuje.
-  await otworzZKontem(page);
-  const idA = await zalozPacjenta(page, { lastName: 'Testowa', firstName: 'Aniela', age: 8, height: 126, weight: 25 });
-  const idB = await zalozPacjenta(page, { lastName: 'Probny', firstName: 'Bartosz', age: 11, height: 141, weight: 36 });
-  const notatkaB = await zalozNotatkeGH(page, idB, 'gh-fikcja-b1');
-
-  await wczytaj(page, idA);
-  await skocz(page, idB, notatkaB);
-  await oczekujKarty(page, 'Probny Bartosz');
-  expect((await stan(page)).modalWyboru, 'skok modalu nie pokazuje').toBe(false);
-
-  // Lekarz zamyka Kartę i wczytuje B zwykłą drogą.
-  await page.evaluate(() => window.VildaAuthUI.hide());
-  await expect(page.locator('.vilda-auth-card[role="dialog"]')).toHaveCount(0);
-  await nasluchuj(page);
-  await zwykleWczytanie(page, idB, { skipLoadChoice: true });
-  await page.waitForFunction((pid) => window._vildaCurrentPatientId === pid, idB);
-  await page.waitForTimeout(1500); // modal zwykłego wczytania pojawia się po setTimeout(0)
-  const zeZnacznikiem = await stan(page);
-  expect(zeZnacznikiem.zdarzenia.filter((z) => z.patientId === idB && z.skipLoadChoice), 'wczytanie ze znacznikiem rozgłoszone')
-    .toHaveLength(1);
-  expect(zeZnacznikiem.modalWyboru, 'znacznik skipLoadChoice wycisza modal').toBe(false);
-
-  // To samo wczytanie BEZ znacznika — modal musi wrócić.
-  await zwykleWczytanie(page, idB);
-  await expect(page.locator('#vildaLcmNew'), 'zwykłe wczytanie dostaje modal jak dotąd').toBeVisible({ timeout: 10000 });
-});

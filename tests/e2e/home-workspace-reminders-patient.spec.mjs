@@ -2,8 +2,8 @@
 // fictional Vault. No fixture moves, marks or manually mounts the home card.
 import { expect, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
-import { withHomeDeployment, withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { createFictionalVault, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { withHomeDeployment } from '../support/home-rollout-server.mjs';
 import { openPatientReminders, openReminderDetail } from '../support/gabinet-reminders-navigation.mjs';
 import { mutatePlan } from '../support/care-plans-fixture.mjs';
 
@@ -519,60 +519,6 @@ test('selected patient: replacing an account closes an active editor before its 
   await expect(card).toBeHidden();
 });
 
-test('selected patient: an unsupported parent bridge fails closed and a current bridge keeps the patient scope', async ({ page }) => {
-  const { frame, ids, notes, card } = await setup(page);
-  const before = await frame.evaluate(async ids => ({
-    a: await window.VildaVault.listPatientNotesForPatient(ids.a),
-    b: await window.VildaVault.listPatientNotesForPatient(ids.b),
-  }), ids);
-  const reports = await frame.evaluate(() => {
-    const host = window.top, originalAPI = host.VildaAuthUI;
-    const originalPresenter = host.VildaHomeRemindersPresentation;
-    const originalAlert = window.alert, originalHostAlert = host.alert;
-    const expand = document.querySelector('#vhomePatientRemindersSlot .vild-rem-all');
-    const reports = [];
-    for (const mode of ['old-api', 'missing-presenter']) {
-      let calleeCalls = 0;
-      const notices = [];
-      try {
-        const invoked = function () { calleeCalls += 1; return false; };
-        // Simulate the earlier shell API that ignores the new scope options,
-        // then the current API whose presenter is not available yet.
-        host.VildaAuthUI = mode === 'old-api' ? { maybeShowReminders: invoked }
-          : Object.assign({}, originalAPI, { maybeShowReminders: invoked });
-        host.VildaHomeRemindersPresentation = mode === 'missing-presenter' ? undefined : originalPresenter;
-        window.alert = host.alert = message => { notices.push(String(message)); };
-        expand.click();
-        reports.push({ mode, calleeCalls, notices, dialogs: host.document.querySelectorAll('dialog.vb22-modal,dialog.vb22-outcome').length });
-      } finally {
-        // No mocked bridge, renderer or alert survives this synchronous turn.
-        host.VildaAuthUI = originalAPI;
-        host.VildaHomeRemindersPresentation = originalPresenter;
-        window.alert = originalAlert; host.alert = originalHostAlert;
-      }
-    }
-    return { probes: reports, restored: host.VildaAuthUI === originalAPI
-      && host.VildaHomeRemindersPresentation === originalPresenter
-      && window.alert === originalAlert && host.alert === originalHostAlert };
-  });
-  expect(reports.restored).toBe(true);
-  for (const report of reports.probes) {
-    expect(report.calleeCalls, report.mode).toBe(0);
-    expect(report.dialogs, report.mode).toBe(0);
-    expect(report.notices, report.mode).toEqual(['Odśwież całą kartę przeglądarki, aby dokończyć aktualizację aplikacji.']);
-  }
-  await expect(page.locator('dialog.vb22-modal,dialog.vb22-outcome')).toHaveCount(0);
-  expect(await frame.evaluate(async ids => ({
-    a: await window.VildaVault.listPatientNotesForPatient(ids.a),
-    b: await window.VildaVault.listPatientNotesForPatient(ids.b),
-  }), ids)).toEqual(before);
-  const dialog = await open(page, card);
-  await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(3);
-  await expect(row(dialog, notes.aFuture)).toBeVisible();
-  await expect(dialog.locator(`[data-note-id="${notes.bPast}"]`)).toHaveCount(0);
-  await close(dialog);
-});
-
 // P-PRZYPOMNIENIA-STAN (owner decision 2026-12-07): with one patient's record
 // header unreadable in the real encrypted Vault, the Gabinet start keeps the
 // other reminders and names the skipped patient once. The patient card of
@@ -655,136 +601,4 @@ test('Gabinet start lists the readable reminders and one sentence when another p
   await page.evaluate(() => window.VildaChrome.refreshRemindersBtn());
   await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-state', 'error');
   await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('aria-label', /Nie udało się wczytać przypomnień/);
-});
-
-// P-PRZYPOMNIENIA-STAN, review fixes F1/F2: when the selected patient's own
-// record header cannot be opened, the patient card names it in one sentence,
-// inset exactly like its entries and heading, and its count is blank, not "0".
-test('the patient card names its own unreadable record with a blank count, inset like its entries', async ({ page }) => {
-  await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
-  const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
-  await frame.evaluate(async ({ a, b }) => {
-    const day = offset => { const date = new Date(); date.setDate(date.getDate() + offset); return date.toLocaleDateString('sv-SE'); };
-    for (const [patientId, title, offset] of [[a, 'Fikcyjna A zaległa kontrola', -2], [a, 'Fikcyjna A przyszła kontrola', 5],
-      [b, 'Fikcyjna B zaległa kontrola', -1]]) {
-      await window.VildaVault.savePatientNote({ patientId, title, category: 'reminder-contact',
-        body: 'Fikcyjne ustalenia przypomnienia.', dueDateISO: day(offset) });
-    }
-  }, ids);
-  await openPatientReminders(frame, ids.a); await settled(frame);
-  const card = frame.locator(CARD), count = card.locator('.vhome-reminders-count');
-  const notice = card.locator('[data-reminders-unreadable]');
-  await expect(card).toHaveAttribute('data-home-reminders-phase', 'ready', { timeout: 30_000 });
-  await expect(count).toHaveText('2');
-  // Left/right distances from the card's outer edges: the heading's content
-  // box, every entry and every sentence. The card itself has a 1 px border.
-  const geometry = () => frame.evaluate(selector => {
-    const card = document.querySelector(selector), box = card.getBoundingClientRect();
-    const head = card.querySelector('.vb22-head'), hb = head.getBoundingClientRect(), hs = getComputedStyle(head);
-    const edges = node => { const rect = node.getBoundingClientRect(); return { left: rect.left - box.left, right: box.right - rect.right }; };
-    return {
-      heading: { left: hb.left + parseFloat(hs.paddingLeft) - box.left, right: box.right - hb.right + parseFloat(hs.paddingRight) },
-      entries: Array.from(card.querySelectorAll('.vhome-reminders-entry')).map(edges),
-      notices: Array.from(card.querySelectorAll('[data-reminders-unreadable]')).map(edges),
-      scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    };
-  }, CARD);
-  const near = (actual, expected) => expect(Math.abs(actual - expected), `${actual} vs ${expected}`).toBeLessThanOrEqual(1);
-  const sizes = [[390, 844], [1440, 1000]], inset = {};
-  for (const [width, height] of sizes) {
-    await page.setViewportSize({ width, height });
-    const before = await geometry();
-    expect(before.entries).toHaveLength(2); expect(before.notices).toHaveLength(0);
-    for (const entry of before.entries) { near(entry.left, before.heading.left); near(entry.right, before.heading.right); }
-    expect(before.heading.left).toBeGreaterThan(2);
-    inset[width] = before.entries[0];
-  }
-
-  // Damage A's actual header ciphertext in this disposable fictional Vault.
-  await frame.evaluate(async own => {
-    const vault = window.VildaVault;
-    const db = await new Promise((resolve, reject) => {
-      const req = indexedDB.open(vault.USER_DB_PREFIX + vault.getCurrentUser().userId);
-      req.onupgradeneeded = () => req.transaction.abort();
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-    try {
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction('patients', 'readwrite'), rows = tx.objectStore('patients'), get = rows.get(own);
-        get.onsuccess = () => {
-          const row = get.result, data = row.headerCipher.data;
-          row.headerCipher.data = (data[0] === 'A' ? 'B' : 'A') + data.slice(1);
-          rows.put(row);
-        };
-        tx.oncomplete = resolve;
-        tx.onabort = () => reject(tx.error);
-      });
-    } finally { db.close(); }
-  }, ids.a);
-  await frame.evaluate(() => window.VildaAuthUI.renderRemindersInline(document.querySelector('#vhomePatientOverview #remindersInline')));
-  await expect(notice).toHaveText('Nie udało się odczytać przypomnień 1 pacjenta.');
-  await expect(notice).toHaveAttribute('data-reminders-unreadable', '1');
-  expect(await notice.evaluate(node => node.textContent)).toBe('Nie udało się odczytać przypomnień 1\u00a0pacjenta.');
-  await expect(card).toHaveAttribute('data-home-reminders-phase', 'ready');
-  await expect(card).not.toContainText('Fikcyjna A');
-  await expect(card).not.toContainText('Fikcyjna B');
-  await expect(card.locator('.vhome-reminders-empty, .vild-rem-empty')).toHaveCount(0);
-  // F1: no "0" next to the sentence.
-  await expect(count).toHaveText('');
-  for (const [width, height] of sizes) {
-    await page.setViewportSize({ width, height });
-    await expect(notice).toBeVisible();
-    const after = await geometry();
-    expect(after.notices).toHaveLength(1);
-    // F2: the sentence keeps the entries' and the heading's inset on both sides.
-    near(after.notices[0].left, inset[width].left); near(after.notices[0].right, inset[width].right);
-    near(after.notices[0].left, after.heading.left); near(after.notices[0].right, after.heading.right);
-    expect(after.scroll).toBeLessThanOrEqual(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-    await frame.locator('#vhomePatientRemindersSlot').screenshot({ path: test.info().outputPath(`patient-own-unreadable-${width}.png`) });
-  }
-});
-
-// The intermediate Workspace preview had four fixed-height cards. Keep the
-// original geometry contract on the release that actually provides that view.
-test.describe('Poprzednia wersja z podglądem Workspace', () => {
-  test.use({baseURL:withPreviousHomeRelease});
-  test('cztery karty zachowują kolejność i jednakową wysokość', async ({page}) => {
-    await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
-    const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
-    await loadPatient(frame, ids.a, 'restore');
-    await settled(frame);
-    await expect(frame.locator('#vhomeMainCards #remindersInline')).toHaveAttribute('data-home-reminders-presentation', 'true');
-    const slots = frame.locator('#vhomeMainCards > *');
-    await expect(slots).toHaveCount(4);
-    expect(await slots.evaluateAll(nodes => nodes.map(node => node.id))).toEqual(['vhomeGrowthCard', 'vhomePatientCard', 'vhomeDietCard', 'remindersInline']);
-    for (const box of await slots.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height))) expect(box).toBeCloseTo(352, 0);
-    const card = frame.locator('#vhomeMainCards #remindersInline .vhome-reminders-card');
-    await expect(card).toBeVisible();
-    expect((await card.boundingBox()).height).toBeCloseTo(352, 0);
-    expect((await card.locator('.vb22-head').boundingBox()).height).toBeCloseTo(80, 0);
-    await expect(card.locator('.vb22-head button:visible')).toHaveCount(1);
-    await expect(card.locator('.vb22-action-zone')).toBeHidden();
-    const compactGeometry = await card.evaluate(node => {
-      const box = node.getBoundingClientRect(), range = document.createRange();
-      range.selectNodeContents(node.querySelector('.vb22-head h2'));
-      const title = range.getBoundingClientRect(), arrow = node.querySelector('.vb22-foot button svg').getBoundingClientRect();
-      return { titleInset: title.left - box.left, arrowInset: box.right - arrow.right };
-    });
-    expect(Math.abs(compactGeometry.titleInset - 21)).toBeLessThanOrEqual(1);
-    expect(Math.abs(compactGeometry.arrowInset - 21)).toBeLessThanOrEqual(1);
-    await expect(card.getByRole('button', {name:'Wszystkie przypomnienia', exact:true})).toBeVisible();
-    await frame.evaluate(id => window.VildaVault.savePatientNote({patientId:id, category:'reminder-contact',
-      title:'Fikcyjne sprawdzenie poprzedniego widoku', body:'Zapis do próby poprzedniego układu.',
-      dueDateISO:new Date().toLocaleDateString('sv-SE')}), ids.a);
-    await card.getByRole('button', {name:'Powiększ Przypomnienia', exact:true}).click();
-    const dialog = page.locator(DIALOG);
-    await expect(dialog.getByRole('tab')).toHaveText(['Do wykonania', 'Historia', 'Plany']);
-    const row = dialog.locator('.vhome-reminders-full-entry > .vhome-reminders-entry-open').first();
-    await expect(row).toBeVisible();
-    expect(Math.abs((await row.locator('.vb22-row-title').boundingBox()).x - (await row.boundingBox()).x)).toBeLessThanOrEqual(1);
-    await dialog.getByRole('tab', {name:'Plany', exact:true}).click();
-    await expect(dialog.locator('.vb22-care-host')).toBeVisible();
-  });
 });

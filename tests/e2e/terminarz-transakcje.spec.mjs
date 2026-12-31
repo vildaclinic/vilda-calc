@@ -1311,27 +1311,21 @@ test.describe('I8 — usuwanie z UNDO w trybie wąskim', () => {
     expect(await istnieje(page, id)).toBe(true);
   });
 
-  for (const transition of ['F5', 'nawigacja']) {
-    test(transition + ' w oknie Cofnij pozwala ponownie otworzyć wpis i wymaga nowego gestu', async ({ page }) => {
-      const { userId, today } = await otworzTerminarz(page);
-      const pid = await zapiszPacjenta(page, 'Fikcyjna Wizyta');
-      const id = await dodajCalodniowa(page, pid, today, 'Przerwane usuwanie');
-      await pokazWiersz(page, id);
-      expect((await swipeUsun(page, id)).toast).toBe(true);
-      if (transition === 'nawigacja') {
-        await page.goto('/index.html', {waitUntil:'domcontentloaded'});
-        await page.goto('/terminarz.html', {waitUntil:'load'});
-        await odblokujPoReload(page, userId);
-      } else await refreshPage(page, userId);
-      await expect(review(page)).toBeVisible();
-      expect(await istnieje(page, id)).toBe(true);
-      await review(page).getByRole('button', {name:'Pokaż wpis'}).click();
-      await expect(page.locator('.tz-event-selected[data-note-id="'+id+'"]').first()).toBeVisible();
-      expect(await istnieje(page, id)).toBe(true);
-      expect((await swipeUsun(page, id)).toast).toBe(true);
-      await expect.poll(() => istnieje(page, id), {timeout:10000}).toBe(false);
-    });
-  }
+  test('F5 w oknie Cofnij pozwala ponownie otworzyć wpis i wymaga nowego gestu', async ({ page }) => {
+    const { userId, today } = await otworzTerminarz(page);
+    const pid = await zapiszPacjenta(page, 'Fikcyjna Wizyta');
+    const id = await dodajCalodniowa(page, pid, today, 'Przerwane usuwanie');
+    await pokazWiersz(page, id);
+    expect((await swipeUsun(page, id)).toast).toBe(true);
+    await refreshPage(page, userId);
+    await expect(review(page)).toBeVisible();
+    expect(await istnieje(page, id)).toBe(true);
+    await review(page).getByRole('button', {name:'Pokaż wpis'}).click();
+    await expect(page.locator('.tz-event-selected[data-note-id="'+id+'"]').first()).toBeVisible();
+    expect(await istnieje(page, id)).toBe(true);
+    expect((await swipeUsun(page, id)).toast).toBe(true);
+    await expect.poll(() => istnieje(page, id), {timeout:10000}).toBe(false);
+  });
 
   test('zmiana konta unieważnia gest; dane dawnego formatu nie zlecają zapisu', async ({ page }) => {
     const { userId, today } = await otworzTerminarz(page);

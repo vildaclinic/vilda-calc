@@ -1,9 +1,6 @@
 import { fictionalSnapshotHead, fictionalSnapshotResponse, fictionalSnapshotCommit } from '../support/fictional-snapshot.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // P-SYNC-STRAZNIK (decyzja właściciela 2026-10-05: „zaczynaj od punktu 1, zwykły PR do audyt”) — luki
@@ -20,7 +17,6 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // Prawdziwe vilda_sync.js i vilda_sync_integration.js; serwer synchronizacji i sejf to atrapy (serwera nie ma
 // w repozytorium). Szyfrowanie bloba prawdziwe (AES-GCM, ten sam format co G()/ut()). Dane wyłącznie FIKCYJNE.
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SLOT = 'a'.repeat(64);
 const KLUCZ_STANU = `vilda-sync-state-v1:${SLOT}`;
 const KLUCZ_KURSORA = `vilda-sync-cursor-v3:0:${SLOT}`;
@@ -479,31 +475,5 @@ describe('Wysyłka, która się poddała, wraca po pierwszym udanym pobraniu', (
     handlery.syncComplete({ operation: 'pull', result: { action: 'merged' } });
     await vi.advanceTimersByTimeAsync(60000);
     expect(syncPush).not.toHaveBeenCalled();
-  });
-});
-
-describe('strażniki źródła', () => {
-  const SYNC = readFileSync(path.join(repoRoot, 'vilda_sync.js'), 'utf8');
-
-  it('gałąź 409 nie scala w catch{} i nie przyjmuje ETagu z /status przed pobraniem', () => {
-    const i = SYNC.indexOf('if(v.status===409){');
-    // Bez komentarzy: komentarz opisuje dawne catch{}, a pilnujemy kodu.
-    const galaz = SYNC.slice(i, SYNC.indexOf('else if(v.status===429)', i)).replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(galaz).toContain('await Y(null,check,n),check(),Bss=!0;');
-    expect(galaz).not.toContain('mergeSyncPayload');
-    expect(galaz).not.toContain('catch{}');
-    expect(SYNC).toContain('if(!s.localEtag&&!Bss){await Y(null,check,n),check(),Bss=!0;');
-  });
-
-  it('kursor delt rusza tylko, gdy partia nie skończyła się MERGE_BUSY', () => {
-    const receiveDelta = SYNC.slice(SYNC.indexOf('async function Bdz_zastosuj('), SYNC.indexOf('function Bdz_kursorWGore('));
-    expect(receiveDelta).toContain("if (!(x && x.vildaMergeBusy)) return 'blad'");
-    expect(receiveDelta).toContain("return 'busy'");
-    const oldList = SYNC.slice(SYNC.indexOf('async function Bt('), SYNC.indexOf('async function Yt('));
-    expect(oldList).not.toContain('applyEncryptedDelta');
-    expect(oldList).toContain("Bzd_wymusPobranie(t,null,'identity')");
-    const receive = SYNC.slice(SYNC.indexOf('async function Bdz_wiersze('),SYNC.indexOf('async function Bdz_legacyStrona('));
-    expect(receive).toContain("if (status==='zmiana' || status==='ok' || status==='wlasne') Bdz_kursorWGore(t,d.seq)");
-    expect(receive).toContain("if (d.seq!==applied+1) return 'dziura'");
   });
 });

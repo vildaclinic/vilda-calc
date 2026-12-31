@@ -121,7 +121,6 @@ async function pin(page, id, { comment, date } = {}) {
 // the modal warns and refuses a second save; it is closed without saving. A different pin date would
 // invalidate the AMH reference, so the tests remove the earlier note before pinning the same result again.
 const DUPLICATE_DATE = 'Ten sam wynik z tą datą badania jest już w karcie. Zmień datę badania albo anuluj.';
-const removeNote = (page, noteId) => page.evaluate(id => window.VildaVault.removePatientNote(id), noteId);
 
 async function expectDuplicateBlocked(page, id) {
   const before = (await notes(page, id)).length;
@@ -246,9 +245,9 @@ function expectF15(snapshot) {
   expect(snapshot.capturedAtISO).toMatch(/^\d{4}-\d{2}-\d{2}T/);
 }
 
-for (const width of [1440, 320]) test(`AMH F15 main-form reference survives pin, reload and history at ${width}px`, async ({ page }) => {
+test('AMH F15 main-form reference survives pin, reload and history at 1440px', async ({ page }) => {
   test.setTimeout(120_000);
-  const id = await prepare(page, { width, main: true });
+  const id = await prepare(page, { width: 1440, main: true });
   await choose(page);
   await expect(sourcePoint(page)).toHaveAttribute('data-reference-value', '21.14');
   const originalCurve = await chart(page).locator('[data-female-stable-line="amh"]').evaluateAll(paths => paths.map(path => path.getAttribute('d')));
@@ -261,7 +260,7 @@ for (const width of [1440, 320]) test(`AMH F15 main-form reference survives pin,
   await expect(savedReference(modal)).toContainText('2,96 ng/mL');
   await expect(modal.locator('input, select, textarea')).toHaveCount(2);
   expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  await capture(page, modal, `${width}-pin`);
+  await capture(page, modal, '1440-pin');
   await page.locator('#labPinSave').click();
   await expect(modal).toHaveCount(0);
   const all = await notes(page, id);
@@ -297,7 +296,7 @@ for (const width of [1440, 320]) test(`AMH F15 main-form reference survives pin,
   // P-WYNIKI-BADAN (2026-11-11): Historia pokazuje wynik krótkim wierszem (badanie, wartość) zamiast tytułu notatki.
   await expect(timeline.locator(`.vilda-wb-hist-result[data-note-id="${saved.id}"]`)).toHaveText(/^AMH\s*0[.,]45\s*ng\/mL$/);
   await expect(timeline).toBeVisible();
-  await capture(page, timeline, `${width}-history`, saved);
+  await capture(page, timeline, '1440-history', saved);
   await savedReference(timeline).locator('summary').click();
   await expect(timeline).toBeVisible();
   await expect(page.locator('.vilda-pne')).toHaveCount(0);
@@ -307,84 +306,7 @@ for (const width of [1440, 320]) test(`AMH F15 main-form reference survives pin,
   await expect(savedReference(timeline)).toContainText('Access');
   expect(await page.evaluate(() => window.__historicalReferenceCalls)).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-  await capture(page, timeline, `${width}-history-expanded`, saved);
-});
-
-test('AMH pin captures an ordinary source independently of selected lines and comparison view, with source and display units', async ({ page }) => {
-  test.setTimeout(120_000);
-  const id = await prepare(page);
-  await choose(page, '21.14', 'pmol/L', 'ng/mL');
-  await expect(sourcePoint(page)).toHaveAttribute('data-reference-value', '21.14');
-  await chart(page).locator('[data-hormone="amh"]').click();
-  await expect(sourcePoint(page)).toHaveCount(0);
-  const deselected = await pin(page, id);
-  expectF15(deselected.labResult.hormoneReference);
-  expect(deselected.labResult.hormoneReference.measurement).toMatchObject({ raw: '21.14', sourceValue: 21.14,
-    sourceUnit: 'pmol/L', value: 21.14, unit: 'pmol/L', conversionFactor: 1 });
-  expect(deselected.labResult.hormoneReference.display).toMatchObject({ unit: 'pmol/L', factorFromCanonical: 1, referenceValue: 21.14 });
-  expect(deselected.labResult.valueNum).toBe(21.14);
-  expect(deselected.labResult.unit).toBe('pmol/L');
-  await chart(page).locator('[data-hormone="amh"]').click();
-  await chart(page).locator('[data-view="puberty"]').click();
-  await chart(page).locator('.vhl-compare-toggle').click();
-  // The chart view alone does not change the measurement: today's same result is already in the card.
-  await expectDuplicateBlocked(page, id);
-  await removeNote(page, deselected.id);
-  const comparison = await pin(page, id);
-  expectF15(comparison.labResult.hormoneReference);
-  expect(comparison.labResult.hormoneReference.reference).toEqual(deselected.labResult.hormoneReference.reference);
-  // '+21.14' is the same number as the saved 21.14 with the same sample date.
-  await removeNote(page, comparison.id);
-  for (const [raw, value] of [['+21.14', 21.14], ['1 000', 1000]]) {
-    await page.locator('#labValue').fill(raw);
-    const grouped = await pin(page, id);
-    expectF15(grouped.labResult.hormoneReference);
-    expect(grouped.labResult.hormoneReference.measurement).toMatchObject({ raw, sourceValue: value, value, sourceUnit: 'pmol/L' });
-    expect(grouped.labResult.valueNum).toBe(value);
-  }
-});
-
-test('AMH stores model and young-adult group medians and explicit source gaps without replacing the measured trend value', async ({ page }) => {
-  test.setTimeout(120_000);
-  const id = await prepare(page, { age: 44, sex: 'M' });
-  await choose(page, '5.77');
-  await expect(sourcePoint(page)).toHaveAttribute('data-profile', 'tehrani2017-male-amh');
-  const model = await pin(page, id);
-  expect(model.labResult.hormoneReference).toMatchObject({ status: 'recorded', context: { sex: 'male', ageYears: 44 },
-    reference: { statistic: 'median', profileId: 'tehrani2017-male-amh', ageGroup: null }, display: { unit: 'ng/mL' } });
-  expect(model.labResult.hormoneReference.display.referenceValue).toBeCloseTo(5.77, 8);
-  await page.evaluate(() => {
-    window.VildaPersistence.writeShared({ name: 'Fikcyjny młody dorosły AMH', sex: 'M', age: 19, ageMonths: 0 }, { force: true });
-    document.dispatchEvent(new CustomEvent('vilda:session-changed'));
-  });
-  await page.locator('#labValue').fill('2');
-  await expect(sourcePoint(page)).toHaveAttribute('data-profile', 'woloszynek2015-male-amh-age-18-20');
-  const youngAdult = await pin(page, id);
-  expect(youngAdult.labResult.hormoneReference).toMatchObject({ status: 'recorded',
-    context: { sex: 'male', ageYears: 19 }, measurement: { raw: '2', sourceUnit: 'ng/mL' },
-    reference: { statistic: 'group-median', profileId: 'woloszynek2015-male-amh-age-18-20',
-      ageGroup: { label: '18–30 lat', n: 63 } }, display: { unit: 'ng/mL' } });
-  expect(youngAdult.labResult.hormoneReference.display.referenceValue).toBeCloseTo(6.3, 8);
-  // The trend keeps the measured value, not the group median (read before the note is removed below).
-  const youngSeries = await page.evaluate(pid => window.VildaVault.listPatientLabSeries(pid), id);
-  expect(youngSeries.find(s => s.testKey === 'amh').points.find(p => p.noteId === youngAdult.id)).toMatchObject({ valueNum: 2, unit: 'ng/mL' });
-  await page.evaluate(() => {
-    window.VildaPersistence.writeShared({ name: 'Fikcyjny brak odniesienia AMH', sex: 'M', age: 71, ageMonths: 0 }, { force: true });
-    document.dispatchEvent(new CustomEvent('vilda:session-changed'));
-  });
-  await page.locator('#labValue').fill('2');
-  await expect(sourcePoint(page)).toHaveCount(0);
-  // Decisions 1 and 2: an age-only change with the same value and sample date is the same measurement — blocked.
-  await expectDuplicateBlocked(page, id);
-  await removeNote(page, youngAdult.id);
-  const gap = await pin(page, id);
-  expect(gap.labResult.hormoneReference).toMatchObject({ status: 'unavailable', reference: null,
-    context: { sex: 'male', ageYears: 71 }, measurement: { raw: '2', sourceUnit: 'ng/mL' } });
-  expect(gap.labResult.hormoneReference.reasonCodes.length).toBeGreaterThan(0);
-  const series = await page.evaluate(pid => window.VildaVault.listPatientLabSeries(pid), id);
-  expect(series.find(s => s.testKey === 'amh').points.find(p => p.noteId === gap.id)).toMatchObject({ valueNum: 2, unit: 'ng/mL' });
-  const timeline = await history(page, id);
-  await expect(timeline.locator('.vilda-hormone-reference[data-reference-status="unavailable"]')).toBeVisible();
+  await capture(page, timeline, '1440-history-expanded', saved);
 });
 
 test('AMH discards an open result when patients change and preserves the original saved reference', async ({ page }) => {

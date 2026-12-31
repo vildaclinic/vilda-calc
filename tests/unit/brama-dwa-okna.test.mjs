@@ -1,11 +1,4 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { restoreDeletionTraceVaultBaseline } from '../../tools/slad-usuniecia-vault-delta.mjs';
-import { restoreTreatmentPointVaultBaseline } from '../../tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs';
-import { restoreGrowthRecoveryVaultBaseline } from '../../tools/growth-recovery-vault-delta.mjs';
-import { restoreRecoveryWaitVaultBaseline } from '../../tools/recovery-wait-vault-delta.mjs';
-import { applyMeasurementTwoWindowsVaultDelta, restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { freeJakNaAudyt, SEJF_Z_AUDYT } from '../support/free-jak-audyt.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
@@ -649,7 +642,8 @@ describe('P-BRAMA-DWA-OKNA • dawny pomiar bez identyfikatora i inny z tego sam
     ['wzrost tutaj, równa masa tam', { height: 129 }, { height: 127.3 }],
     ['masa tutaj, równa masa tam', { height: 129 }, { weight: 24.3 }],
   ];
-  const PELNE = UKLADY.flatMap(([opis, tam, tu]) => [[undefined, {}], ['m-tutaj', {}], [undefined, { dateISO: DZIEN }]].map(([nadany, pola]) =>
+  // Identyfikator z formularza i dzień tylko przy pierwszym układzie: przy pozostałych idą tą samą ścieżką.
+  const PELNE = UKLADY.flatMap(([opis, tam, tu], i) => [[undefined, {}], ['m-tutaj', {}], [undefined, { dateISO: DZIEN }]].slice(0, i ? 1 : 3).map(([nadany, pola]) =>
     [`${opis}${nadany ? ', identyfikator nadany w formularzu' : ''}${pola.dateISO ? ', z dniem' : ''}`, tam, tu, nadany, pola]));
 
   it.each(PELNE)('bez odpowiedzi okna zostają oba, jak na audyt: %s', async (_, tam, tu, nadany, pola) => {
@@ -781,18 +775,5 @@ describe('P-BRAMA-DWA-OKNA • treść okna', () => {
     const wBazie = wiersz({ weight: 44 }), wZapisie = wiersz({ weight: 45 });
     expect(ramka([obie(wBazie, wZapisie, wBazie)])).toEqual([expect.stringContaining(`poprawione zastępują wersję z formularza. ${zdanie} „Zapisz to`), 'white-space:pre-line']);
     expect(ramka([{ gdzie: 'advanced', rodzaj: 'zmieniony', pomiar: wBazie, wZapisie }])[0]).not.toContain(zdanie);
-  });
-});
-
-describe('P-BRAMA-DWA-OKNA • warstwa sejfu', () => {
-  const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
-  const digest = value => createHash('sha256').update(value).digest('hex');
-  const published = restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(restoreRecoveryWaitVaultBaseline(read('vilda_vault.js')))));
-  it('leży pod P-SLAD-USUNIECIA i cofa się do wersji z P-GH-KOREKTA-WIZYTY', () => {
-    const before = restoreMeasurementTwoWindowsVaultBaseline(published);
-    expect(digest(before)).toBe('6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8');
-    expect(applyMeasurementTwoWindowsVaultDelta(before)).toBe(published);
-    expect(restoreMeasurementTwoWindowsVaultBaseline(before)).toBe(before);
-    expect(() => applyMeasurementTwoWindowsVaultDelta(published)).toThrow('Unexpected two windows vault input');
   });
 });

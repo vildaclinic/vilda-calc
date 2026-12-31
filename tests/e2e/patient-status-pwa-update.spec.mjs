@@ -143,141 +143,115 @@ async function deployAndDefer(page, server) {
   return next;
 }
 
-for (const { shell, trigger } of [
-  { shell: true, trigger: 'update' },
-  { shell: false, trigger: 'update' },
-  { shell: true, trigger: 'reload' },
-]) {
-  for (const dirty of [false, true]) {
-    test(`${shell ? 'powłoka z DocPro i Klirensem' : 'strona samodzielna'}: ${trigger === 'update' ? 'F5 z odroczoną aktualizacją PWA' : 'F5'} zachowuje ${dirty ? 'rzeczywistą edycję BP121' : 'zapisany pomiar'}`, async ({ page, updateServer }, testInfo) => {
-      const observations = {};
-      let owner;
-      try {
-        const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
-        owner = fixture.frame;
-        await loadPatient(owner, fixture.ids.a, 'restore', { clear: true });
-        await settled(owner);
-        await saveInputs(owner, { systolic: 118 });
-        await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 120_000 });
-        // Aktualizacja dotyczy wizyty, która już rozpoczęła się pod kontrolą SW.
-        await page.reload({ waitUntil: 'load' });
-        owner = shell ? await shellFrame(page, 'Start') : page;
-        // Ramki powłoki po F5 nie mają dostawcy planu testowego, a od #1362
-        // (P-PRO-HISTORY) szkic karty PRO wraca dopiero po potwierdzeniu planu
-        // w danym dokumencie. Zapisany plan konta i pola kliniczne bez zmian.
-        if (shell) await useSavedFixturePlan(page, owner);
-        await settled(owner);
+for (const { shell, dirty } of [{ shell: true, dirty: true }, { shell: false, dirty: false }]) {
+  test(`${shell ? 'powłoka z DocPro i Klirensem' : 'strona samodzielna'}: F5 z odroczoną aktualizacją PWA zachowuje ${dirty ? 'rzeczywistą edycję BP121' : 'zapisany pomiar'}`, async ({ page, updateServer }, testInfo) => {
+    const observations = {};
+    let owner;
+    try {
+      const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
+      owner = fixture.frame;
+      await loadPatient(owner, fixture.ids.a, 'restore', { clear: true });
+      await settled(owner);
+      await saveInputs(owner, { systolic: 118 });
+      await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 120_000 });
+      // Aktualizacja dotyczy wizyty, która już rozpoczęła się pod kontrolą SW.
+      await page.reload({ waitUntil: 'load' });
+      owner = shell ? await shellFrame(page, 'Start') : page;
+      // Ramki powłoki po F5 nie mają dostawcy planu testowego, a od #1362
+      // (P-PRO-HISTORY) szkic karty PRO wraca dopiero po potwierdzeniu planu
+      // w danym dokumencie. Zapisany plan konta i pola kliniczne bez zmian.
+      if (shell) await useSavedFixturePlan(page, owner);
+      await settled(owner);
 
-        if (shell) {
-          for (const [route, title] of [['docpro', 'DocPro'], ['klirens', 'Kalkulator klirensu']]) {
-            await page.evaluate(value => window.VildaShell.navigate(value), route);
-            owner = await shellFrame(page, title);
-            await useSavedFixturePlan(owner);
-            await settled(owner);
-            const professional = owner.locator('#professionalConfirmBtn');
-            if (await professional.isVisible()) await professional.click();
-          }
-          await page.evaluate(() => window.VildaShell.navigate('start'));
-          owner = await shellFrame(page, 'Start');
+      if (shell) {
+        for (const [route, title] of [['docpro', 'DocPro'], ['klirens', 'Kalkulator klirensu']]) {
+          await page.evaluate(value => window.VildaShell.navigate(value), route);
+          owner = await shellFrame(page, title);
+          await useSavedFixturePlan(owner);
           await settled(owner);
+          const professional = owner.locator('#professionalConfirmBtn');
+          if (await professional.isVisible()) await professional.click();
         }
-        // Ukryte panele powstały dla wcześniejszego pomiaru. Aktywny Start
-        // zapisuje nowy pomiar tego samego pacjenta i jego rzeczywistą datę.
-        // F5 utworzyło nowe dokumenty bez dostawcy planu testowego.
-        // Nie zmieniamy zapisanego planu ani pól klinicznych.
-        if (shell) await useSavedFixturePlan(page, owner);
-        else await useSavedFixturePlan(page);
-        await showResumedVisitAnalysis(owner, 'restore');
-        await saveInputs(owner, { weight: 47, systolic: 120 });
-        observations.saved = await observed(page, owner);
-        const saved = observations.saved.clinical;
-        expect(saved.current).toBe(saved.reference);
-        expect(saved.main.user.measuredAtISO).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
-        expect(saved.main.bp.systolic).toBe(120);
-        observations.savedVault = await owner.evaluate(async id => (
-          await window.VildaVault.getPatient(id)
-        ).snapshots, saved.patientId);
-
-        // The standalone Gabinet edits a draft in a dialog. DocPro's visible
-        // native field commits directly and has no separate Cancel action.
-        if (dirty && !shell) {
-          page.once('dialog', confirmation => confirmation.accept());
-          await pressureToolAction(owner, 122, undefined, 'Anuluj');
-          const cancelled = await observed(page, owner);
-          expect(cancelled.clinical.state).toBe('saved');
-          expect(cancelled.clinical.reference).toBe(saved.reference);
-          expect(cancelled.clinical.current).toBe(saved.current);
-          expect(cancelled.clinical.dom.bpSystolic).toBe('120');
-          expect(cancelled.clinical.main.bp).toEqual(saved.main.bp);
-          expect(await owner.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, saved.patientId))
-            .toEqual(observations.savedVault);
-        }
-        if (dirty) {
-          await fillPressure(owner, 121);
-          await expect.poll(() => owner.evaluate(() => ({
-            state: window.VildaSaveStatusIndicator?.getState(),
-            systolic: window.VildaPersistence.readMainSession()?.bp?.systolic,
-          }))).toEqual({ state: 'dirty', systolic: 121 });
-        }
-        observations.before = await observed(page, owner);
-        const before = observations.before.clinical;
-        expect(before.reference).toBe(saved.reference);
-        expect(before.patientId).toBe(saved.patientId);
-        expect(before.state).toBe(dirty ? 'dirty' : 'saved');
-        expect(before.current === before.reference).toBe(!dirty);
-        if (shell) {
-          expect(observations.before.host.panels).toEqual(expect.arrayContaining([
-            expect.objectContaining({ title: 'DocPro', hidden: true, bp: '118' }),
-            expect.objectContaining({ title: 'Kalkulator klirensu', hidden: true }),
-          ]));
-        }
-
-        let expectedCache = updateServer.cacheName();
-        if (trigger === 'update') expectedCache = await deployAndDefer(page, updateServer);
-        await page.reload({ waitUntil: 'load' });
-        owner = shell ? await shellFrame(page, 'Start') : page;
-        if (shell) await useSavedFixturePlan(page, owner);
+        await page.evaluate(() => window.VildaShell.navigate('start'));
+        owner = await shellFrame(page, 'Start');
         await settled(owner);
-        await expect.poll(async () => {
-          const state = await observed(page, owner);
-          return {
-            status: state.clinical.state,
-            reference: state.clinical.reference,
-            current: state.clinical.current,
-            patientId: state.clinical.patientId,
-          };
-        }, { timeout: 20_000 }).toEqual({
-          status: dirty ? 'dirty' : 'saved', reference: before.reference,
-          current: before.current, patientId: before.patientId,
-        });
-        observations.after = await observed(page, owner);
-        const after = observations.after.clinical;
-        expect(after.rawReference).toBe(before.rawReference);
-        expect(after.main.user).toEqual(before.main.user);
-        expect(after.main.bp).toEqual(before.main.bp);
-        expect(after.dom.bpSystolic).toBe(dirty ? '121' : '120');
-        expect(after.dom.weight).toBe('47');
-        expect(observations.after.host.caches).toContain(expectedCache);
-        if (trigger === 'update') {
-          await expect(page.locator('#sw-update-banner #sw-refresh')).toBeHidden();
-          expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).waiting?.state)).toBe('installed');
-        } else {
-          expect([...observations.after.host.caches].sort())
-            .toEqual([...observations.before.host.caches].sort());
-        }
-        await expect(page.locator('#vildaPatientChip'))
-          .toHaveClass(new RegExp(`vilda-save-state--${dirty ? 'dirty' : 'saved'}(?:\\s|$)`, 'u'));
-
-        const stored = await owner.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, saved.patientId);
-        expect(stored, 'aktualizacja nie zapisuje edycji ani nowej migawki w sejfie').toEqual(observations.savedVault);
-        expect(stored[0].payload.bp.systolic).toBe(120);
-      } catch (error) {
-        try { if (owner && !owner.isDetached?.()) observations.failure = await observed(page, owner); } catch { /* dokument w trakcie reload */ }
-        await testInfo.attach('patient-status-pwa-update', {
-          body: JSON.stringify(observations, null, 2), contentType: 'application/json',
-        });
-        throw error;
       }
-    });
-  }
+      // Ukryte panele powstały dla wcześniejszego pomiaru. Aktywny Start
+      // zapisuje nowy pomiar tego samego pacjenta i jego rzeczywistą datę.
+      // F5 utworzyło nowe dokumenty bez dostawcy planu testowego.
+      // Nie zmieniamy zapisanego planu ani pól klinicznych.
+      if (shell) await useSavedFixturePlan(page, owner);
+      else await useSavedFixturePlan(page);
+      await showResumedVisitAnalysis(owner, 'restore');
+      await saveInputs(owner, { weight: 47, systolic: 120 });
+      observations.saved = await observed(page, owner);
+      const saved = observations.saved.clinical;
+      expect(saved.current).toBe(saved.reference);
+      expect(saved.main.user.measuredAtISO).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+      expect(saved.main.bp.systolic).toBe(120);
+      observations.savedVault = await owner.evaluate(async id => (
+        await window.VildaVault.getPatient(id)
+      ).snapshots, saved.patientId);
+
+      if (dirty) {
+        await fillPressure(owner, 121);
+        await expect.poll(() => owner.evaluate(() => ({
+          state: window.VildaSaveStatusIndicator?.getState(),
+          systolic: window.VildaPersistence.readMainSession()?.bp?.systolic,
+        }))).toEqual({ state: 'dirty', systolic: 121 });
+      }
+      observations.before = await observed(page, owner);
+      const before = observations.before.clinical;
+      expect(before.reference).toBe(saved.reference);
+      expect(before.patientId).toBe(saved.patientId);
+      expect(before.state).toBe(dirty ? 'dirty' : 'saved');
+      expect(before.current === before.reference).toBe(!dirty);
+      if (shell) {
+        expect(observations.before.host.panels).toEqual(expect.arrayContaining([
+          expect.objectContaining({ title: 'DocPro', hidden: true, bp: '118' }),
+          expect.objectContaining({ title: 'Kalkulator klirensu', hidden: true }),
+        ]));
+      }
+
+      const expectedCache = await deployAndDefer(page, updateServer);
+      await page.reload({ waitUntil: 'load' });
+      owner = shell ? await shellFrame(page, 'Start') : page;
+      if (shell) await useSavedFixturePlan(page, owner);
+      await settled(owner);
+      await expect.poll(async () => {
+        const state = await observed(page, owner);
+        return {
+          status: state.clinical.state,
+          reference: state.clinical.reference,
+          current: state.clinical.current,
+          patientId: state.clinical.patientId,
+        };
+      }, { timeout: 20_000 }).toEqual({
+        status: dirty ? 'dirty' : 'saved', reference: before.reference,
+        current: before.current, patientId: before.patientId,
+      });
+      observations.after = await observed(page, owner);
+      const after = observations.after.clinical;
+      expect(after.rawReference).toBe(before.rawReference);
+      expect(after.main.user).toEqual(before.main.user);
+      expect(after.main.bp).toEqual(before.main.bp);
+      expect(after.dom.bpSystolic).toBe(dirty ? '121' : '120');
+      expect(after.dom.weight).toBe('47');
+      expect(observations.after.host.caches).toContain(expectedCache);
+      await expect(page.locator('#sw-update-banner #sw-refresh')).toBeHidden();
+      expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).waiting?.state)).toBe('installed');
+      await expect(page.locator('#vildaPatientChip'))
+        .toHaveClass(new RegExp(`vilda-save-state--${dirty ? 'dirty' : 'saved'}(?:\\s|$)`, 'u'));
+
+      const stored = await owner.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, saved.patientId);
+      expect(stored, 'aktualizacja nie zapisuje edycji ani nowej migawki w sejfie').toEqual(observations.savedVault);
+      expect(stored[0].payload.bp.systolic).toBe(120);
+    } catch (error) {
+      try { if (owner && !owner.isDetached?.()) observations.failure = await observed(page, owner); } catch { /* dokument w trakcie reload */ }
+      await testInfo.attach('patient-status-pwa-update', {
+        body: JSON.stringify(observations, null, 2), contentType: 'application/json',
+      });
+      throw error;
+    }
+  });
 }

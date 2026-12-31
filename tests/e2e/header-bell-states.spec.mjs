@@ -5,8 +5,8 @@ import { expectBell } from '../support/header-layout-fixture.mjs';
 test.use({ chwila: '2026-10-29T10:00:00+01:00', serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(150_000);
 
-for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: neutral bell uses badges and accessible status without changing size`, async ({ page }) => {
-  const created = await createFictionalVault(page, {shell, waitForAccountReadyBeforeReload:true});
+test('shell: neutral bell uses badges and accessible status without changing size', async ({ page }) => {
+  const created = await createFictionalVault(page, {shell: true, waitForAccountReadyBeforeReload:true});
   await expect(created.frame.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const bell = page.locator('#vildaRemindersBtn'), badge = page.locator('#vildaRemindersBadge');
@@ -29,7 +29,7 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: neut
     }, created.ids.a);
     await expect(bell).toHaveAttribute('data-state', 'today');
     await expect(bell).toHaveAttribute('data-count', '10');
-    if (shell) await expect(created.frame.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '10');
+    await expect(created.frame.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '10');
     await expect(bell).toHaveAttribute('aria-label', '10 przypomnień do sprawdzenia');
     await expect(badge).toBeVisible(); await expect(badge).toHaveText('9+');
     expect(await expectBell(page)).toEqual(neutral);
@@ -56,8 +56,8 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: neut
 
     // Refresh from every real header in one turn. Only the visible owner reads the vault.
     await page.evaluate(() => {
-      const pane = document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow;
-      const owners = pane ? [window, pane] : [window];
+      const pane = document.querySelector('iframe.app-pane[title="Start"]').contentWindow;
+      const owners = [window, pane];
       const probes = owners.map(owner => {
         const vault = owner.VildaVault;
         const create = vault.createCalendarReader, legacy = vault.listPatientNotesDueByDate;
@@ -84,7 +84,7 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: neut
     await expect(bell).toHaveAttribute('data-state', 'error');
     await expect(bell).toHaveAttribute('aria-label', /Nie udało się wczytać przypomnień/);
     await expect(badge).toHaveText('?');
-    if (shell) await expect(created.frame.locator('#vildaRemindersBtn')).toHaveAttribute('data-state', 'error');
+    await expect(created.frame.locator('#vildaRemindersBtn')).toHaveAttribute('data-state', 'error');
     expect(await expectBell(page)).toEqual(neutral);
     expect(await position()).toEqual(baseline);
     const reads = await page.evaluate(() => {
@@ -93,13 +93,13 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: neut
       window.VildaChrome.refreshRemindersBtn();
       return result;
     });
-    expect(reads).toEqual(shell ? [{ scoped: 1, legacy: 0 }, { scoped: 0, legacy: 0 }] : [{ scoped: 1, legacy: 0 }]);
+    expect(reads).toEqual([{ scoped: 1, legacy: 0 }, { scoped: 0, legacy: 0 }]);
     await expect(bell).toHaveAttribute('data-state', 'overdue');
     await created.frame.evaluate(async ids => {
       for (const id of ids) await window.VildaVault.completePatientNote(id);
     }, [...notes, overdue]);
     await expect(bell).toHaveAttribute('data-state', 'empty');
-    if (shell) await expect(created.frame.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '0');
+    await expect(created.frame.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '0');
     await expect(badge).toBeHidden();
     expect(await expectBell(page)).toEqual(neutral);
     expect(await position()).toEqual(baseline);

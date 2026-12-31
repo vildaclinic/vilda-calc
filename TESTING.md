@@ -40,17 +40,19 @@ ESLint kontroluje cały kod JavaScript. Zastane naruszenia starego, w dużej cz�
 npx eslint . --suppressions-location eslint-suppressions.json --prune-suppressions
 ```
 
-## Pomiar Gabinetu na 900 kartach
+## Które testy przeglądarkowe utrzymujemy
 
-```bash
-npm run test:e2e -- --project=desktop-chromium --workers=1 tests/e2e/gabinet-wydajnosc-900.spec.mjs
-```
+Decyzją właściciela z 30.12.2026 zostają tylko testy niezbędne:
 
-Test zakłada lokalne konto i zapisuje po trzy fikcyjne wizyty dla 900 osób, 30 dzisiejszych kontroli i 10 planów opieki. W raporcie Playwright załącznik `gabinet-wydajnosc-900.json` zawiera wyniki kolejnych czynności, w tym powrotu przez Wstecz, otwarcia przez menu Start oraz przeładowania strony. Liczniki odczytów i odszyfrowań są rozdzielone według dokumentu, dzięki czemu można odróżnić pracę Gabinetu od pracy innej otwartej podstrony.
+- wynik kliniczny, dawka lub przeciwwskazanie pokazane na prawdziwym ekranie, kilka na moduł;
+- zapis, korekta, odświeżenie strony, dwa okna i oddzielenie danych pacjentów;
+- logowanie, blokada, szyfrowanie, eksport, synchronizacja, PRO i Free;
+- praca bez sieci i aktualizacja PWA;
+- jedna główna ścieżka na ekran oraz test na konkretny, naprawiony błąd.
 
-Przy porównaniu rankingu między wersjami `recentCalls` zlicza pojedyncze odczyty, a `recentBatchCalls` wywołania partiami. `recentBatchPatients` podaje liczbę kart uwzględnionych w odpowiedziach. Suma `recentCalls` i `recentBatchPatients` pozwala sprawdzić, ile kart objęło ustalenie kolejności. Czas rankingu i operacje szyfrowania mają osobne liczniki.
+Nie dodawaj testu przeglądarkowego, gdy to samo sprawdza test jednostkowy na kodzie produkcyjnym, ani kolejnych wariantów tej samej drogi, samego wyglądu i brzmienia czy powtórek na telefonie. Listę usuniętych plików zawiera `docs/TESTY_USUNIETE.md`.
 
-Porównując dwie wersje aplikacji, uruchom test w tej samej przeglądarce, na tym samym komputerze i przy podobnym obciążeniu. Opcja `--repeat-each=3` pozwala porównać medianę oraz rozrzut czasów pokazania nazwisk i otwarcia karty. Łączny czas czynności obejmuje też asercje i oczekiwanie na zakończenie odczytów. Licznik powtórzeń AES porównuje szyfrogramy w obrębie jednej czynności i jednego dokumentu. Poprawność test sprawdza na podstawie tożsamości pacjenta, kolejności i dat wizyt.
+## Pomiar czasów Gabinetu
 
 ### Otwarcie karty z Gabinetu: czasy i profil CPU
 

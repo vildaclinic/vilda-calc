@@ -1,5 +1,4 @@
 import { showClcrResults, showBadaniaView } from '../support/badania-klirens.mjs';
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad } from '../support/uklad-czekanie.mjs';
 import { installMemoryVault, memory, saveVisible, openShellCalculator } from '../support/klirens-patient-record.mjs';
@@ -55,49 +54,27 @@ function sameWidths(before, after) {
   }
 }
 
-for(const width of [1440,390,320]) {
-  test(`Ca DZM: minimum danych, pełny kontekst i stała geometria ${width}px`,async({page},testInfo)=>{
-    const errors=[];page.on('pageerror',e=>errors.push(e.message));await openCalculator(page,width);
-    await choose(page,'Ca_mgkg');await restore(page,{CA_concentration:'',CA_volume:''});await expectBlocked(page);
-    expect(await page.locator('#caDzmInputCard input:visible').count()).toBe(2);
-    expect(await page.locator('#caDzmInputCard select:visible').count()).toBe(2);
-    for(const id of ['weight','CA_collectionHours','collectionStartAt','collectionEndAt','U_Ca','V24'])await expect(page.locator('#'+id)).toBeHidden();
-    const first=await geometry(page,width);
-    await page.locator('#CA_concentration').fill('5');await page.locator('#CA_volume').fill('1200');const high=await expectResult(page);
-    expect(high.dailyMg).toBe(240.468);expect(high.reference.upper).toBe(4);
-    const colors=await card(page).evaluate(n=>({value:getComputedStyle(n.querySelector('.clcr-result-value')).color,ref:getComputedStyle(n.querySelector('.ca-dzm-reference-value')).color,unit:getComputedStyle(n.querySelector('.ca-dzm-reference-unit')).color}));
-    expect(colors.value).not.toBe(colors.ref);expect(colors.unit).toBe(colors.ref);sameWidths(first,await geometry(page,width));
-    await page.getByRole('button',{name:'Gotowe wydalanie',exact:true}).click();await page.locator('#CA_reportedUnit').selectOption('mg/kg/24h');await page.locator('#CA_reportedValue').fill('3');
-    await expectResult(page,{raw:3,status:'within',tone:'normal'});await expect(card(page)).toContainText('Wynik poniżej górnej granicy normy dla wieku.');sameWidths(first,await geometry(page,width));
-    await page.locator('.ca-dzm-clinical-context>summary').click();await page.locator('#CA_clinicalMode').selectOption('hypo');
-    await expectResult(page,{raw:3,status:'within',tone:'normal'});await expect(card(page)).toContainText('To jeden z elementów oceny bezpieczeństwa leczenia');
-    await page.locator('#CA_clinicalMode').selectOption('phpt');await expect(page.locator('.ca-dzm-clinical-face')).toHaveText('Pierwotna nadczynność przytarczyc');
-    await page.locator('#CA_reportedValue').fill('8');await expectResult(page,{raw:8});await expect(card(page)).toContainText('Sam wynik nie rozstrzyga o konieczności leczenia operacyjnego.');sameWidths(first,await geometry(page,width));
-    await details(page).locator('summary').click();await expect(details(page)).toContainText('Khan');await expect(details(page)).toContainText('ESE');sameWidths(first,await geometry(page,width));
-    const shot=testInfo.outputPath(`ca-dzm-${width}.png`);await page.locator('#clcrWorkspace').screenshot({path:shot});await testInfo.attach(`ca-dzm-${width}`,{path:shot,contentType:'image/png'});
-    await page.locator('#clearBtn').click();await page.waitForFunction(()=>window.clcrIsResetting!==true);await choose(page,'Ca_mgkg');await expectBlocked(page);
-    await expect(page.locator('#CA_concentration')).toHaveValue('');await expect(page.locator('#CA_collectionHours')).toHaveValue('24');await expect(page.locator('#CA_clinicalMode')).toHaveValue('phpt');sameWidths(first,await geometry(page,width));expect(errors).toEqual([]);
-  });
-}
-
-test('Ca DZM: jednostki zachowują tę samą ilość, a brak masy lub wieku nie blokuje liczby',async({page})=>{
-  await openCalculator(page);
-  for(const [CA_concentration,CA_concentrationUnit] of [['5','mmol/L'],['20.039','mg/dL'],['200.39','mg/L']]){
-    await restore(page,{CA_concentration,CA_concentrationUnit,CA_volume:'1.2',CA_volumeUnit:'L'});await expectResult(page);
-  }
-  await restore(page,{weight:''});await expectResult(page,{raw:240.468,status:'unassessed',tone:'neutral',unit:'mg/24 h',reference:false});
-  await restore(page,{age:'',weight:''});await expectResult(page,{raw:240.468,status:'unassessed',tone:'neutral',unit:'mg/24 h',reference:false});
-  await restore(page,{age:'45',sex:'M',weight:''});await expectResult(page,{raw:240.468,status:'within',tone:'normal',unit:'mg/24 h'});
-});
-
-test('Ca DZM: dzieci i niemowlęta zachowują normę wieku we wszystkich kontekstach',async({page})=>{
-  await openCalculator(page);
-  for(const [age,ageMonths,value,upper,status,tone] of [['0','2','5',5,'within','normal'],['0','3','4',4,'boundary','warning'],['10','0','3',4,'within','normal']]){
-    for(const CA_clinicalMode of ['general','hypo','phpt']){
-      await restore(page,{age,ageMonths,CA_inputMode:'reported',CA_reportedValue:value,CA_reportedUnit:'mg/kg/24h',CA_clinicalMode});
-      const model=await expectResult(page,{raw:Number(value),status,tone});expect(model.reference.upper).toBe(upper);await expect(card(page)).not.toContainText('250');await expect(card(page)).not.toContainText('300');
-    }
-  }
+test('Ca DZM: minimum danych, pełny kontekst i stała geometria 390px',async({page},testInfo)=>{
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));await openCalculator(page,390);
+  await choose(page,'Ca_mgkg');await restore(page,{CA_concentration:'',CA_volume:''});await expectBlocked(page);
+  expect(await page.locator('#caDzmInputCard input:visible').count()).toBe(2);
+  expect(await page.locator('#caDzmInputCard select:visible').count()).toBe(2);
+  for(const id of ['weight','CA_collectionHours','collectionStartAt','collectionEndAt','U_Ca','V24'])await expect(page.locator('#'+id)).toBeHidden();
+  const first=await geometry(page,390);
+  await page.locator('#CA_concentration').fill('5');await page.locator('#CA_volume').fill('1200');const high=await expectResult(page);
+  expect(high.dailyMg).toBe(240.468);expect(high.reference.upper).toBe(4);
+  const colors=await card(page).evaluate(n=>({value:getComputedStyle(n.querySelector('.clcr-result-value')).color,ref:getComputedStyle(n.querySelector('.ca-dzm-reference-value')).color,unit:getComputedStyle(n.querySelector('.ca-dzm-reference-unit')).color}));
+  expect(colors.value).not.toBe(colors.ref);expect(colors.unit).toBe(colors.ref);sameWidths(first,await geometry(page,390));
+  await page.getByRole('button',{name:'Gotowe wydalanie',exact:true}).click();await page.locator('#CA_reportedUnit').selectOption('mg/kg/24h');await page.locator('#CA_reportedValue').fill('3');
+  await expectResult(page,{raw:3,status:'within',tone:'normal'});await expect(card(page)).toContainText('Wynik poniżej górnej granicy normy dla wieku.');sameWidths(first,await geometry(page,390));
+  await page.locator('.ca-dzm-clinical-context>summary').click();await page.locator('#CA_clinicalMode').selectOption('hypo');
+  await expectResult(page,{raw:3,status:'within',tone:'normal'});await expect(card(page)).toContainText('To jeden z elementów oceny bezpieczeństwa leczenia');
+  await page.locator('#CA_clinicalMode').selectOption('phpt');await expect(page.locator('.ca-dzm-clinical-face')).toHaveText('Pierwotna nadczynność przytarczyc');
+  await page.locator('#CA_reportedValue').fill('8');await expectResult(page,{raw:8});await expect(card(page)).toContainText('Sam wynik nie rozstrzyga o konieczności leczenia operacyjnego.');sameWidths(first,await geometry(page,390));
+  await details(page).locator('summary').click();await expect(details(page)).toContainText('Khan');await expect(details(page)).toContainText('ESE');sameWidths(first,await geometry(page,390));
+  const shot=testInfo.outputPath('ca-dzm-390.png');await page.locator('#clcrWorkspace').screenshot({path:shot});await testInfo.attach('ca-dzm-390',{path:shot,contentType:'image/png'});
+  await page.locator('#clearBtn').click();await page.waitForFunction(()=>window.clcrIsResetting!==true);await choose(page,'Ca_mgkg');await expectBlocked(page);
+  await expect(page.locator('#CA_concentration')).toHaveValue('');await expect(page.locator('#CA_collectionHours')).toHaveValue('24');await expect(page.locator('#CA_clinicalMode')).toHaveValue('phpt');sameWidths(first,await geometry(page,390));expect(errors).toEqual([]);
 });
 
 test('Ca DZM: 220mg u kobiety ma inny próg kamicy, cel niedoczynności i kryterium PHPT',async({page})=>{
@@ -138,15 +115,6 @@ test('Ca DZM: zapis, historia, edycja kontekstu i usunięcie dotyczą dokładnie
   let stored=await memory(page);const edited=stored.notes.find(n=>n.id===first.id);expect(stored.notes.find(n=>n.id===sibling.id)).toEqual(sibling);
   const point=await page.evaluate(n=>window.ClcrSavedResults.projectPatientNotes([n]).measurements[0],edited);expect(point).toMatchObject({valueNum:8,outOfRange:true,caDzmAssessment:{input:{clinicalContext:'phpt'}}});
   expect(original.interpretation).toContain('To jeden z elementów');await page.locator('#deleteMeasurement').click();await page.locator('#confirmDeleteMeasurement').click();await expect(page.locator('#detailsDialog')).toBeHidden();stored=await memory(page);expect(stored.notes).toEqual([sibling]);expect(stored.originalsLocked).toBe(true);
-});
-
-test('Ca DZM: AI i Word korzystają z tej samej liczby, normy i komentarza',async({page})=>{
-  await openCalculator(page);await restore(page,{CA_inputMode:'reported',CA_reportedValue:'3.999999999999',CA_reportedUnit:'mg/kg/24h',CA_clinicalMode:'hypo'});const model=await expectResult(page,{raw:3.999999999999,status:'within',tone:'normal'});
-  await page.evaluate(()=>{window.__caClipboard='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__caClipboard=value}}});window.alert=()=>{}});
-  await page.locator('#askAI').click();await expect.poll(()=>page.evaluate(()=>window.__caClipboard)).toContain(model.display.text);const copied=await page.evaluate(()=>window.__caClipboard);
-  for(const text of [model.display.text,model.unit,model.referenceText,model.interpretation])expect(copied).toContain(text);
-  const waiting=page.waitForEvent('download');await page.locator('#downloadDOCX').click();const download=await waiting;const exported=await fs.readFile(await download.path(),'utf8');const text=await page.evaluate(html=>new DOMParser().parseFromString(html,'text/html').body.textContent,exported);
-  for(const value of [model.display.text,model.unit,model.referenceText,model.interpretation])expect(text).toContain(value);
 });
 
 

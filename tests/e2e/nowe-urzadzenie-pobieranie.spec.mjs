@@ -310,21 +310,6 @@ test('Ustawienia po błędzie 503 i odłożeniu pobrania pamiętają wyłączeni
   await expect.poll(() => page.evaluate(async () => (await window.VildaVault.listPatients()).length), { timeout: 20_000 }).toBe(3);
 });
 
-test('wyłączenie synchronizacji na tej samej stronie (zdarzenie integracji) usuwa przypomnienie', async ({ page, context }) => {
-  await zaakceptujRegulamin(context);
-  const opcje = {};
-  await kontoZDanymiWChmurze(page, context, opcje, { adres: '/index.html' });
-  opcje.statusBloba = 503;
-  await przeladuj(page);
-  await expect(naglowek(page, 'Nie udało się pobrać danych')).toBeVisible({ timeout: 15_000 });
-  await okno(page).getByRole('button', { name: 'Pobierz później' }).click();
-  await expect(przypomnienie(page)).toBeVisible();
-
-  await page.evaluate(() => window.VildaSyncIntegration.setSyncEnabled(false));
-  await expect(przypomnienie(page)).toBeHidden();
-  expect(await znaczniki(page)).toBe(0);
-});
-
 test('inne konto w tej przeglądarce: pytanie z etapu 1 zamiast samego pobierania; „Pobierz dane z serwera” prowadzi do okna pobierania', async ({ page, context }) => {
   // Przełącznik synchronizacji jest dziś jeden dla przeglądarki (flaga per konto to etap 3), więc przy innych
   // kontach pobieranie nie włącza go samo.

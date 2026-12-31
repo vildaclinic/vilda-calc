@@ -1,4 +1,3 @@
-import { expectVaultUnchanged } from '../support/pro-history-upgrade.mjs';
 import { storedCharts, withHomeDeployment } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, FICTIONAL_VAULT_PASSWORD, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
@@ -186,92 +185,84 @@ const afterUpgrade = test.extend({
   baseURL: async ({ deployment }, use) => use(deployment.url),
 });
 
-for (const mode of ['restore', 'new', 'rollback']) {
-  const choice = mode === 'rollback' ? 'new' : mode;
-  const release = mode === 'rollback' ? 'aktualizacja, odmowa w PR 1 i powrót do zgodnego wydania' : 'aktualizacja';
-  afterUpgrade(`zapis Start w PR 1 → ${release} → DocPro B → C (${choice}) → Start → F5 zachowuje wejścia i stan zapisany`, async ({ page, deployment }) => {
-    test.slow(true, 'Zapis wszystkich modułów w PR 1, aktualizacja, kolejne dwie osoby, odtworzenie i F5.');
-    const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
-    const { patientId, original, snapshotCount } = await saveFullPatientOnStart(fixture.frame);
-    expect(patientId).not.toBe(fixture.ids.b);
-    deployment.deployCurrent();
-    await page.reload({waitUntil:'load'});
-    let start = await shellFrame(page, 'Start');
-    await readyForPatient(start);
-    if (mode === 'rollback') {
-      const userId = await start.evaluate(() => window.VildaVault.getCurrentUser().userId);
-      const before = await storedCharts(page, userId);
-      expect(before.version).toBe(6);
-      expect(before.patients).toHaveLength(3);
-      // PR 1 asks for version 5. The failed open may not downgrade the
-      // database, drop records or give the old UI access to a newer chart.
-      deployment.deployPrevious();
-      await page.reload({waitUntil:'load'});
-      const rolledBack = await shellFrame(page, 'Start');
-      await expect(page.getByRole('heading', { name: 'Kto się loguje?', exact: true })).toBeVisible({timeout: 30_000});
-      await expect(rolledBack.locator('#vhomeGabinetStart')).toHaveCount(0);
-      expect(await rolledBack.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
-      expect(await storedCharts(page, userId)).toEqual(before);
+afterUpgrade('zapis Start w PR 1 → aktualizacja, odmowa w PR 1 i powrót do zgodnego wydania → DocPro B → C (new) → Start → F5 zachowuje wejścia i stan zapisany', async ({ page, deployment }) => {
+  test.slow(true, 'Zapis wszystkich modułów w PR 1, aktualizacja, kolejne dwie osoby, odtworzenie i F5.');
+  const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  const { patientId, original, snapshotCount } = await saveFullPatientOnStart(fixture.frame);
+  expect(patientId).not.toBe(fixture.ids.b);
+  deployment.deployCurrent();
+  await page.reload({waitUntil:'load'});
+  let start = await shellFrame(page, 'Start');
+  await readyForPatient(start);
+  const userId = await start.evaluate(() => window.VildaVault.getCurrentUser().userId);
+  const before = await storedCharts(page, userId);
+  expect(before.version).toBe(6);
+  expect(before.patients).toHaveLength(3);
+  // PR 1 asks for version 5. The failed open may not downgrade the
+  // database, drop records or give the old UI access to a newer chart.
+  deployment.deployPrevious();
+  await page.reload({waitUntil:'load'});
+  const rolledBack = await shellFrame(page, 'Start');
+  await expect(page.getByRole('heading', { name: 'Kto się loguje?', exact: true })).toBeVisible({timeout: 30_000});
+  await expect(rolledBack.locator('#vhomeGabinetStart')).toHaveCount(0);
+  expect(await rolledBack.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
+  expect(await storedCharts(page, userId)).toEqual(before);
 
-      // Recover on the same origin and profile, using an older release that
-      // actually supports this schema. Keep every B → C, DocPro and F5 check.
-      deployment.deployCompatible();
-      await page.reload({waitUntil:'load'});
-      start = await shellFrame(page, 'Start');
-      await start.waitForFunction(() => window.VildaAuthUI?.isBootReady());
-      await start.evaluate(async ({ userId, password }) => {
-        if (!window.VildaVault.isUnlocked()) await window.VildaVault.unlockUser(userId, password);
-      }, { userId, password: FICTIONAL_VAULT_PASSWORD });
-      // Reacquire Start after the account change. The shell can replace the
-      // locked frame during sign-in, just as on the initial account setup.
-      await page.waitForFunction(id => {
-        const owner = document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow;
-        return [window, owner].every(view => view?.VildaVault?.getCurrentUser()?.userId === id
-          && view.VildaVault.isUnlocked() && view.VildaAuthUI?.isBootReady()
-          && !view.document.documentElement.classList.contains('vilda-auth-locked'));
-      }, userId);
-      start = await shellFrame(page, 'Start');
-      await readyForPatient(start);
-      expect(await start.evaluate(() => window.VildaVault.getCurrentUser().userId)).toBe(userId);
-      expect(await start.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots[0].payload, patientId)).toEqual(original);
-    }
-    await useSavedFixturePlan(page, start);
-    await page.evaluate(() => window.VildaShell.navigate('docpro'));
-    let owner = await shellFrame(page, 'DocPro');
-    await readyForPatient(owner);
-    const professional = owner.locator('#professionalConfirmBtn');
-    if (await professional.isVisible()) await professional.click();
-    await loadPatient(owner, fixture.ids.b, 'restore', { clear: true });
-    await settled(owner);
-    await loadPatient(owner, patientId, choice);
-    await settled(owner);
-    const visitId = await expectWorkingVisit(start, patientId, choice);
-    const reference = await expectSaved(page, owner, {
-      patientId, original, choice, label: `DocPro-${choice}`,
-    });
-
-    await page.evaluate(() => window.VildaShell.navigate('start'));
-    owner = await shellFrame(page, 'Start');
-    await settled(owner);
-    expect(await expectWorkingVisit(owner, patientId, choice)).toBe(visitId);
-    await expectSaved(page, owner, { patientId, original, choice, reference, label: `Start-${choice}` });
-
-    // Żadne collectUserData/readyForPatient pomiędzy nawigacją a F5: odczyty
-    // powyżej są bez efektów ubocznych, a reload uruchamia prawdziwy flush sesji.
-    await page.reload({ waitUntil: 'load' });
-    owner = await shellFrame(page, 'Start');
-    await useSavedFixturePlan(page, owner);
-    await settled(owner);
-    await expectSaved(page, owner, { patientId, original, choice, reference, label: `F5-${choice}` });
-    expect(await expectWorkingVisit(owner, patientId, choice)).toBe(visitId);
-    if (mode === 'rollback') {
-      // Poprzednie wydanie nadal czyta pierwotny format.
-      const snapshots = await owner.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, patientId);
-      expect(snapshots).toHaveLength(snapshotCount);
-      expect(snapshots[0].payload).toEqual(original);
-    } else await expectVaultUnchanged(owner, patientId, original, snapshotCount);
+  // Recover on the same origin and profile, using an older release that
+  // actually supports this schema. Keep every B → C, DocPro and F5 check.
+  deployment.deployCompatible();
+  await page.reload({waitUntil:'load'});
+  start = await shellFrame(page, 'Start');
+  await start.waitForFunction(() => window.VildaAuthUI?.isBootReady());
+  await start.evaluate(async ({ userId, password }) => {
+    if (!window.VildaVault.isUnlocked()) await window.VildaVault.unlockUser(userId, password);
+  }, { userId, password: FICTIONAL_VAULT_PASSWORD });
+  // Reacquire Start after the account change. The shell can replace the
+  // locked frame during sign-in, just as on the initial account setup.
+  await page.waitForFunction(id => {
+    const owner = document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow;
+    return [window, owner].every(view => view?.VildaVault?.getCurrentUser()?.userId === id
+      && view.VildaVault.isUnlocked() && view.VildaAuthUI?.isBootReady()
+      && !view.document.documentElement.classList.contains('vilda-auth-locked'));
+  }, userId);
+  start = await shellFrame(page, 'Start');
+  await readyForPatient(start);
+  expect(await start.evaluate(() => window.VildaVault.getCurrentUser().userId)).toBe(userId);
+  expect(await start.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots[0].payload, patientId)).toEqual(original);
+  await useSavedFixturePlan(page, start);
+  await page.evaluate(() => window.VildaShell.navigate('docpro'));
+  let owner = await shellFrame(page, 'DocPro');
+  await readyForPatient(owner);
+  const professional = owner.locator('#professionalConfirmBtn');
+  if (await professional.isVisible()) await professional.click();
+  await loadPatient(owner, fixture.ids.b, 'restore', { clear: true });
+  await settled(owner);
+  await loadPatient(owner, patientId, 'new');
+  await settled(owner);
+  const visitId = await expectWorkingVisit(start, patientId, 'new');
+  const reference = await expectSaved(page, owner, {
+    patientId, original, choice: 'new', label: 'DocPro-new',
   });
-}
+
+  await page.evaluate(() => window.VildaShell.navigate('start'));
+  owner = await shellFrame(page, 'Start');
+  await settled(owner);
+  expect(await expectWorkingVisit(owner, patientId, 'new')).toBe(visitId);
+  await expectSaved(page, owner, { patientId, original, choice: 'new', reference, label: 'Start-new' });
+
+  // Żadne collectUserData/readyForPatient pomiędzy nawigacją a F5: odczyty
+  // powyżej są bez efektów ubocznych, a reload uruchamia prawdziwy flush sesji.
+  await page.reload({ waitUntil: 'load' });
+  owner = await shellFrame(page, 'Start');
+  await useSavedFixturePlan(page, owner);
+  await settled(owner);
+  await expectSaved(page, owner, { patientId, original, choice: 'new', reference, label: 'F5-new' });
+  expect(await expectWorkingVisit(owner, patientId, 'new')).toBe(visitId);
+  // Poprzednie wydanie nadal czyta pierwotny format.
+  const snapshots = await owner.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, patientId);
+  expect(snapshots).toHaveLength(snapshotCount);
+  expect(snapshots[0].payload).toEqual(original);
+});
 
 test('stary zapis bez PAL: nowy pomiar z DocPro pozostaje szkicem po Start i F5', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });

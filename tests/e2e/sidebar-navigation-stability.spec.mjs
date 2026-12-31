@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { exposeFictionalPlan } from '../support/fictional-pro-fixture.mjs';
-import { createFictionalVault, fixturePreferences, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
-import { openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { createFictionalVault, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { observeRealSave, lastCommit, reference } from '../support/save-commit-reference-fixture.mjs';
 import { expectShellSignIn, shellDocument, unlockedVaults } from '../support/bezczynnosc-karta.mjs';
 
@@ -160,22 +159,6 @@ async function navigateMenu(page, href, openedMenu) {
   await link.click();
 }
 
-async function waitForInitialMenuPaint(menu) {
-  // The baseline must describe the opened menu, not a frame from its opening
-  // animation or an earlier hover transition. Never settle animations during
-  // the navigation being measured, or modify their playback.
-  await menu.evaluate(async node => {
-    const surface = node.closest('.chrome-drawer-panel, aside.sidebar-v2') || node;
-    for (;;) {
-      const animations = surface.getAnimations({ subtree: true }).filter(animation =>
-        animation.effect?.getComputedTiming().iterations !== Infinity
-        && (animation.pending || animation.playState === 'running'));
-      if (!animations.length) return;
-      await Promise.allSettled(animations.map(animation => animation.finished));
-    }
-  });
-}
-
 async function waitForActualOwner(page, title) {
   const frame = await shellFrame(page, title);
   await frame.waitForFunction(() => window.VildaAuthUI?.isBootReady()
@@ -202,56 +185,6 @@ async function resumeVisit(page, start, patientId, visitId) {
   expect(await start.evaluate(id => ({
     patientId: sessionStorage.getItem('vildaCurrentPatientId'), visitId: window.VildaHomeEncounter.state(id).visitId,
   }), patientId)).toEqual({ patientId, visitId });
-}
-
-// Both forms have already shown this visit once. The journey ends where the
-// cold one does: at Start, in the resumed visit.
-async function warmForms(page, fixture) {
-  await navigateMenu(page, 'docpro.html');
-  const docpro = await waitForActualOwner(page, 'DocPro');
-  await expect(docpro.locator('#height')).toHaveValue('158');
-  await navigateMenu(page, 'index.html');
-  const start = await waitForActualOwner(page, 'Start');
-  await resumeVisit(page, start, fixture.patientId, fixture.visitId);
-  await expect(start.locator('#height')).toHaveValue('158');
-  await expect(start.locator('#weight')).toHaveValue('46');
-  for (const frame of [docpro, start]) await frame.evaluate(() => { window.__sidebarWarmForm = true; });
-  return { DocPro: docpro, Start: start };
-}
-
-async function finishPaintObservation(page, title, patientId) {
-  // Dereference the visible pane in the shell itself. Keep its two native frames
-  // and the entire paint probe under CPU throttling, up to this exact document.
-  const destination = await page.waitForFunction(title => {
-    const pane = document.querySelector('iframe.app-pane:not([hidden])');
-    const doc = pane?.contentDocument, owner = doc?.defaultView;
-    if (pane?.title !== title || doc?.readyState !== 'complete' || !owner?.VildaVault
-      || !owner.VildaAuthUI?.isBootReady() || doc.documentElement.classList.contains('vilda-auth-locked')) return false;
-    if (['Start', 'DocPro'].includes(title) && !(owner.VildaDataImportExport?.getSaveReadiness().ready
-      && !owner.VildaDataImportExport.isMainSessionRestorePending()
-      && owner.VildaSaveStatusIndicator?.isReadyForSharedReference())) return false;
-    if (title === 'Start' && doc.querySelector('.main-content')?.dataset.vhomeScreen !== 'start') return false;
-    return doc;
-  }, title);
-  try {
-    return await destination.evaluate(async (doc, patientId) => {
-      const owner = doc.defaultView;
-      await new Promise(resolve => {
-        owner.requestAnimationFrame(() => owner.requestAnimationFrame(resolve));
-      });
-      const pane = owner.parent.document.querySelector('iframe.app-pane:not([hidden])');
-      if (pane?.contentDocument !== doc
-        || owner.sessionStorage.getItem('vildaCurrentPatientId') !== patientId) {
-        throw new Error('The active patient or destination document changed during the final paint frames');
-      }
-      const probe = window.__sidebarPaintProbe;
-      if (!probe.running) throw new Error('The shell lost its active paint observation');
-      probe.stop();
-      return owner.VildaSaveStatusIndicator?.getCurrentDecision?.() || null;
-    }, patientId);
-  } finally {
-    await destination.dispose();
-  }
 }
 
 async function savedMenuFixture(page, { coldDestination = false, editSavedVisit = true, archivedVisit = false } = {}) {
@@ -322,204 +255,11 @@ async function savedMenuFixture(page, { coldDestination = false, editSavedVisit 
     savedReference: await reference(start) };
 }
 
-function visibleEmptyFrames(samples, mobile) {
+function visibleEmptyFrames(samples) {
   return samples.frames.filter(frame => {
-    const control = frame.controls[mobile ? 'header:status' : 'desktop:status'];
+    const control = frame.controls['desktop:status'];
     return !control || !control.visible || control.state === 'hidden' || control.text === 'Brak danych';
   });
-}
-
-function presentationChanges(before, samples, mobile, names) {
-  const changes = [];
-  const prefix = mobile ? 'drawer:' : 'desktop:';
-  const palette = node => Object.fromEntries(['text', 'color', 'background', 'image', 'border', 'iconColor', 'opacity', 'filter', 'boxShadow',
-      'textFill', 'transitionProperty', 'transitionDuration', 'transitionDelay', 'transitionTimingFunction',
-      ...(!mobile ? ['ancestorOpacity', 'effectiveOpacity'] : [])]
-    .map(key => [key, node[key]]));
-  const differentBox = (a, b) => !a || !b || Object.keys(a).some(key => Math.abs(a[key] - b[key]) > 0.5);
-  for (const key of names.map(name => prefix + name)) {
-    const initial = before.controls[key];
-    if (!initial?.visible || initial.disabled) {
-      changes.push({ key, kind: 'initial-control-not-ready', actual: initial });
-      continue;
-    }
-    for (const frame of samples.frames) {
-      const current = frame.controls[key];
-      if (!current?.visible) {
-        if (!mobile) changes.push({ key, frame: frame.frame, kind: 'visible-control-disappeared', actual: current });
-        continue; // A mobile navigation intentionally closes the drawer.
-      }
-      const baseline = palette(initial), actual = palette(current);
-      // Until an owner is known the disabled button can show the generic action.
-      if (current.disabled && current.preparing === 'true') {
-        delete actual.text;
-        delete baseline.text;
-      }
-      if (JSON.stringify(actual) !== JSON.stringify(baseline)) {
-        changes.push({ key, frame: frame.frame, kind: 'palette', initial: palette(initial), actual: palette(current) });
-      }
-      if (key === 'desktop:save') {
-        // DocPro splits the same row into Save, a 4px gap and a 44px menu.
-        // Check the whole row and both children, including during the split.
-        const row = before.controls['desktop:line']?.box, line = frame.controls['desktop:line'];
-        const toggle = frame.controls['desktop:toggle'], split = toggle?.visible;
-        if (!line?.visible || differentBox(row, line.box)
-          || differentBox({ ...row, width: row.width - (split ? 48 : 0) }, current.box)
-          || split && differentBox({ ...row, x: row.x + row.width - 44, width: 44 }, toggle.box)) {
-          changes.push({ key, frame: frame.frame, kind: 'save-row', row, line: line?.box, save: current.box, toggle: toggle?.box });
-        }
-      } else if (differentBox(initial.box, current.box)) {
-        changes.push({ key, frame: frame.frame, kind: 'geometry', initial: initial.box, actual: current.box });
-      }
-    }
-  }
-  return changes;
-}
-
-for (const profile of [{ name: 'desktop normal', width: 1440, cpu: 1 },
-  { name: 'desktop slow CPU', width: 1440, cpu: 4 }, { name: 'mobile slow CPU', width: 390, cpu: 4 }]) {
-  // Every roundtrip owns a fresh fixture: on CI, longer journeys exhausted the
-  // unchanged 150 s budget after completed steps. The warm journey repeats the
-  // cold one first, unmeasured and at normal speed, in the same two documents.
-  for (const journey of [
-    { name: 'cold forms', routes: [['docpro.html', 'DocPro'], ['index.html', 'Start']] },
-    { name: 'warm forms', warm: true, routes: [['docpro.html', 'DocPro'], ['index.html', 'Start']] },
-    { name: 'clinical tool roundtrip', routes: [['kalkulator-klirens.html', 'Kalkulator klirensu'], ['index.html', 'Start']] },
-    { name: 'passive tool roundtrip', routes: [['przelicznik-jednostek.html', 'Jednostki laboratoryjne'], ['index.html', 'Start']] },
-  ]) {
-  test(`${profile.name}, ${journey.name}: same-patient navigation preserves the painted sidebar presentation`, async ({ page, context }, testInfo) => {
-    await page.setViewportSize({ width: profile.width, height: 1000 });
-    await installPaintProbe(page);
-    // These roundtrips measure a visit reopened from the vault. The separate
-    // Save tests exercise entering and committing the measurements in the UI.
-    const fixture = await savedMenuFixture(page, { archivedVisit: true });
-    await expect(fixture.frame.locator('#height')).toHaveValue('158');
-    await expect(fixture.frame.locator('#weight')).toHaveValue('46');
-    const warmed = journey.warm ? await warmForms(page, fixture) : null;
-    const session = await context.newCDPSession(page);
-    const transitions = [], failures = [];
-    let primaryError, observationError, cleanupError, attachmentError;
-    try {
-      for (const [href, title] of journey.routes) {
-        const initialMenu = await visibleChromeMenu(page);
-        if (/#\/(start|docpro)$/.test(await page.evaluate(() => location.hash))) {
-          for (const selector of ['.chrome-menu-save', '.chrome-menu-documents', '[data-menu-clear]']) {
-            await expect(initialMenu.locator(selector)).not.toHaveAttribute('aria-disabled', 'true');
-          }
-        }
-        await waitForInitialMenuPaint(initialMenu);
-        const label = (await page.evaluate(() => location.hash)) + ' → ' + title;
-        // Throttle the complete measured transition, including real readiness
-        // and every RAF sample. Prepare the next baseline and inspect stored
-        // evidence at normal speed, outside the observation interval.
-        await session.send('Emulation.setCPUThrottlingRate', { rate: profile.cpu });
-        const before = await page.evaluate(label => window.__sidebarPaintProbe.start(label), label);
-        await navigateMenu(page, href, initialMenu);
-        const finalDecision = await finishPaintObservation(page, title, fixture.patientId);
-        await session.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-        // Transfer a single lossless JSON string at normal speed. Passing every
-        // nested style property through Playwright separately distorts the timing.
-        const samples = JSON.parse(await page.evaluate(() => JSON.stringify(window.__sidebarPaintProbe.stop())));
-        transitions.push({ before, ...samples, finalDecision });
-        expect(samples.frames.length).toBeGreaterThan(0);
-        // A warm destination is the document prepared before the measurement.
-        if (warmed) expect(await warmed[title].evaluate(() => window.__sidebarWarmForm === true)).toBe(true);
-        const otherPatients = samples.frames.filter(frame => frame.owner && frame.owner.patientId !== fixture.patientId);
-        if (otherPatients.length) failures.push({ label, otherPatientFrames: otherPatients.map(frame => frame.frame) });
-        if (['Start', 'DocPro'].includes(title)) {
-          expect(finalDecision?.ready).toBe(true);
-          expect(finalDecision?.state).toBe('saved');
-        }
-        // The same unchanged patient stays Saved on clinical and passive
-        // tool routes. Button availability legitimately differs on tools.
-        const empty = visibleEmptyFrames(samples, profile.width < 992);
-        if (empty.length) failures.push({ label, emptyFrames: empty.map(frame => frame.frame) });
-        const statusKey = profile.width < 992 ? 'header:status' : 'desktop:status';
-        const wrongState = samples.frames.filter(frame => frame.controls[statusKey]?.state !== 'saved');
-        if (wrongState.length) failures.push({ label, wrongStateFrames: wrongState.map(frame => frame.frame) });
-        if (['Start', 'DocPro'].includes(title) && /#\/(start|docpro)$/.test(before.route)) {
-          const controls = ['save', 'documents', 'clear', 'status'];
-          const identity = profile.width < 992 ? 'drawer:identity' : 'desktop:identity';
-          expect(before.controls[identity].name).toBe('Fikcyjny Stabilny Panel');
-          expect(before.controls[identity].meta).toBeTruthy();
-          const lostIdentity = samples.frames.filter(frame =>
-            frame.controls[identity].name !== before.controls[identity].name
-            || frame.controls[identity].meta !== before.controls[identity].meta
-            || profile.width < 992 && !frame.controls['header:status']?.text.includes('Stabilny Panel'));
-          if (lostIdentity.length) failures.push({ label, lostIdentity: lostIdentity.map(frame => frame.frame) });
-          if (profile.width >= 992) expect(samples.frames.at(-1).controls['desktop:toggle'].visible).toBe(title === 'DocPro');
-          const changes = presentationChanges(before, samples, profile.width < 992, controls);
-          if (changes.length) failures.push({ label, changes });
-          if (profile.width < 992) {
-            // The closed drawer has no visible action palette to inspect.
-            // Reopen it normally to inspect the controls shared by both views.
-            await visibleChromeMenu(page);
-            await expect(page.locator('.chrome-drawer-panel')).toHaveCSS('transform', 'none');
-            const reopened = await page.evaluate(() => window.__sidebarPaintProbe.current());
-            const finalChanges = presentationChanges(before, { frames: [reopened] }, true, controls);
-            if (finalChanges.length) failures.push({ label, reopenedChanges: finalChanges });
-          }
-        }
-        if (title === 'Start') {
-          await expectStartTiles(fixture.frame);
-          const landingMenu = await visibleChromeMenu(page);
-          await expect(landingMenu.locator('[data-menu-clear]')).toBeEnabled();
-          await expect(landingMenu.locator('.chrome-menu-save')).toBeEnabled();
-          await expect(landingMenu.locator('.chrome-menu-documents')).toBeEnabled();
-          await resumeVisit(page, fixture.frame, fixture.patientId, fixture.visitId);
-          await expect(fixture.frame.locator('#height')).toHaveValue('158');
-          await expect(fixture.frame.locator('#weight')).toHaveValue('46');
-        } else if (title === 'DocPro') {
-          const formMenu = await visibleChromeMenu(page);
-          for (const selector of ['.chrome-menu-save', '.chrome-menu-documents', '[data-menu-clear]']) {
-            await expect(formMenu.locator(selector)).not.toHaveAttribute('aria-disabled', 'true');
-          }
-        }
-      }
-      const start = fixture.frame;
-      expect(await start.evaluate(async () => (await window.VildaVault.listPatients()).map(record => record.patientId).sort()))
-        .toEqual([...fixture.recordIds].sort());
-      expect(await start.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), fixture.recordIds)).toEqual(fixture.savedRecords);
-      expect(await reference(start)).toBe(fixture.savedReference);
-      expect(failures, 'RAF-visible false Brak danych/hidden status during same-patient form navigation').toEqual([]);
-    } catch (error) {
-      primaryError = error;
-    } finally {
-      if (!page.isClosed()) {
-        try {
-          const unfinished = await page.evaluate(() => window.__sidebarPaintProbe.running
-            ? window.__sidebarPaintProbe.stop() : null);
-          if (unfinished) transitions.push({ incomplete: true, ...unfinished });
-        } catch (error) { observationError = error; }
-      }
-      // Completed samples are already in Node memory. Preserve them even when
-      // a test timeout has closed the page before CDP cleanup can execute.
-      try {
-        await testInfo.attach('sidebar-painted-frames', { contentType: 'application/json',
-          body: JSON.stringify({ profile, journey: journey.name, transitions, failures,
-            observationError: observationError?.message }, null, 2) });
-      } catch (error) {
-        attachmentError = error;
-        testInfo.annotations.push({ type: 'attachment-error', description: error.message });
-      }
-      if (!page.isClosed()) {
-        try {
-          await session.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-          await session.detach();
-        } catch (error) {
-          cleanupError = error;
-          testInfo.annotations.push({ type: 'cleanup-error', description: error.message });
-        }
-      }
-    }
-    if (primaryError) throw primaryError;
-    if (attachmentError) throw attachmentError;
-    if (!page.isClosed()) {
-      if (observationError) throw observationError;
-      if (cleanupError) throw cleanupError;
-    }
-  });
-  }
 }
 
 test('DocPro → Start: a click while restoring asks for a retry, only the next click saves that visit', async ({ page }) => {
@@ -629,107 +369,102 @@ async function expectOriginalRecords(owner, fixture) {
   expect(await reference(owner)).toBe(fixture.savedReference);
 }
 
-for (const width of [1440, 390]) {
-  test(`${width}px: an immediate real edit stays Dirty through navigation and Clear still warns`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height: 1000 });
-    await installPaintProbe(page);
-    const fixture = await savedMenuFixture(page);
-    // The cold route has its own paint case. This case exercises the short
-    // input-to-navigation interval without a new document/network dependency.
-    await navigateMenu(page, 'docpro.html');
-    await waitForActualOwner(page, 'DocPro');
-    await navigateMenu(page, 'index.html');
-    const start = await waitForActualOwner(page, 'Start');
-    await resumeVisit(page, start, fixture.patientId, fixture.visitId);
-    let destination;
-    if (width > 992) destination = await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').boundingBox();
-    await page.evaluate(() => window.__sidebarPaintProbe.start('actual edit immediately before navigation'));
-    await start.locator('#height').fill('159');
-    if (destination) await page.mouse.click(destination.x + destination.width / 2, destination.y + destination.height / 2);
-    else await navigateMenu(page, 'docpro.html');
-    const docpro = await waitForActualOwner(page, 'DocPro');
-    const samples = await page.evaluate(() => window.__sidebarPaintProbe.stop());
-    await testInfo.attach('immediate-edit-frames', { contentType: 'application/json', body: JSON.stringify(samples, null, 2) });
-    await expect(docpro.locator('#height')).toHaveValue('159');
-    expect(await docpro.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('dirty');
-    const status = width < 992 ? 'header:status' : 'desktop:status';
-    const targetFrames = samples.frames.filter(frame => frame.route === '#/docpro');
-    expect(targetFrames.length).toBeGreaterThan(0);
-    expect(targetFrames.map(frame => frame.controls[status].state)).toEqual(targetFrames.map(() => 'dirty'));
-    await expectOriginalRecords(docpro, fixture);
-    const menu = await visibleChromeMenu(page);
-    await menu.locator('[data-menu-clear]').click();
-    const warning = docpro.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
-    await expect(warning).toBeVisible();
-    await warning.getByRole('button', {name:'Wróć do wizyty', exact:true}).click();
-    await expect(docpro.locator('#height')).toHaveValue('159');
-    expect(await docpro.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('dirty');
-    await expectOriginalRecords(docpro, fixture);
-  });
+test('1440px: an immediate real edit stays Dirty through navigation and Clear still warns', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await installPaintProbe(page);
+  const fixture = await savedMenuFixture(page);
+  // This case exercises the short input-to-navigation interval
+  // without a new document/network dependency.
+  await navigateMenu(page, 'docpro.html');
+  await waitForActualOwner(page, 'DocPro');
+  await navigateMenu(page, 'index.html');
+  const start = await waitForActualOwner(page, 'Start');
+  await resumeVisit(page, start, fixture.patientId, fixture.visitId);
+  const destination = await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').boundingBox();
+  await page.evaluate(() => window.__sidebarPaintProbe.start('actual edit immediately before navigation'));
+  await start.locator('#height').fill('159');
+  await page.mouse.click(destination.x + destination.width / 2, destination.y + destination.height / 2);
+  const docpro = await waitForActualOwner(page, 'DocPro');
+  const samples = await page.evaluate(() => window.__sidebarPaintProbe.stop());
+  await testInfo.attach('immediate-edit-frames', { contentType: 'application/json', body: JSON.stringify(samples, null, 2) });
+  await expect(docpro.locator('#height')).toHaveValue('159');
+  expect(await docpro.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('dirty');
+  const status = 'desktop:status';
+  const targetFrames = samples.frames.filter(frame => frame.route === '#/docpro');
+  expect(targetFrames.length).toBeGreaterThan(0);
+  expect(targetFrames.map(frame => frame.controls[status].state)).toEqual(targetFrames.map(() => 'dirty'));
+  await expectOriginalRecords(docpro, fixture);
+  const menu = await visibleChromeMenu(page);
+  await menu.locator('[data-menu-clear]').click();
+  const warning = docpro.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
+  await expect(warning).toBeVisible();
+  await warning.getByRole('button', {name:'Wróć do wizyty', exact:true}).click();
+  await expect(docpro.locator('#height')).toHaveValue('159');
+  expect(await docpro.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('dirty');
+  await expectOriginalRecords(docpro, fixture);
+});
 
-  test(`${width}px: real pointer clicks during a cold network wait never invoke the old form`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height: 1000 });
-    await installPaintProbe(page);
-    const fixture = await savedMenuFixture(page, { coldDestination: true });
-    let release;
-    const gate = new Promise(resolve => { release = resolve; });
-    let held = false;
-    const pattern = /\/docpro\.html(?:\?|$)/u;
-    await page.route(pattern, async route => {
-      const response = await route.fetch();
-      held = true;
-      await gate;
-      await route.fulfill({ response });
-    });
-    try {
-      const start = fixture.frame;
-      const beforeActions = await start.evaluate(() => [...window.__sidebarNativeActions]);
-      await expect(page.locator('iframe.app-pane[title="DocPro"]')).toHaveCount(0);
-      await navigateMenu(page, 'docpro.html');
-      await expect.poll(() => held).toBe(true);
-      const menu = await visibleChromeMenu(page);
-      if (width < 992) await expect(page.locator('.chrome-drawer-panel')).toHaveCSS('transform', 'none');
-      const controls = ['.chrome-menu-save', '.chrome-menu-documents', '[data-menu-clear]'];
-      for (const selector of controls) await expect(menu.locator(selector)).toHaveAttribute('aria-disabled', 'true');
-      await expect(menu.locator('[data-menu-clear]')).toBeDisabled();
-      await expect(menu.locator('[data-menu-clear]')).toHaveCSS('opacity', '1');
-      await page.evaluate(() => window.__sidebarPaintProbe.start('network-pending real pointer clicks'));
-      for (const selector of controls) {
-        const box = await menu.locator(selector).boundingBox();
-        expect(box).not.toBeNull();
-        expect(await menu.locator(selector).evaluate(node => {
-          const rect = node.getBoundingClientRect();
-          return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
-        }), 'the real pointer reaches the intended pending control').toBe(true);
-        // locator.click would auto-wait for enabled and would not exercise the
-        // pending handler. A real pointer clicks the currently painted target.
-        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      }
-      expect(await start.evaluate(() => window.__sidebarNativeActions)).toEqual(beforeActions);
-      await expect(start.locator('#height')).toHaveValue('158');
-      await expect(start.locator('#patientDocumentsDialog')).toHaveCount(0);
-      await expect(page.locator('#patientDocumentsDialog')).toHaveCount(0);
-      await expectOriginalRecords(start, fixture);
-      const samples = await page.evaluate(() => window.__sidebarPaintProbe.stop());
-      await testInfo.attach('pending-clicks', { contentType: 'application/json', body: JSON.stringify(samples, null, 2) });
-      release();
-      // Nowy dokument DocPro potwierdza zapisany fikcyjny plan PRO. Od #1362 szkic wizyty
-      // odtwarza się dopiero po ustaleniu planu (VildaGrowthMode).
-      await useSavedFixturePlan(await shellFrame(page, 'DocPro'));
-      const docpro = await waitForActualOwner(page, 'DocPro');
-      await expect(docpro.locator('#height')).toHaveValue('158');
-      await expectOriginalRecords(docpro, fixture);
-      const readyMenu = await visibleChromeMenu(page);
-      await expect(readyMenu.locator('.chrome-menu-documents')).not.toHaveAttribute('aria-disabled', 'true');
-      await readyMenu.locator('.chrome-menu-documents').click();
-      await expect(page.locator('#patientDocumentsDialog')).toBeVisible();
-      await expect(start.locator('#patientDocumentsDialog')).toHaveCount(0);
-    } finally {
-      release();
-      await page.unroute(pattern);
-    }
+test('1440px: real pointer clicks during a cold network wait never invoke the old form', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await installPaintProbe(page);
+  const fixture = await savedMenuFixture(page, { coldDestination: true });
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let held = false;
+  const pattern = /\/docpro\.html(?:\?|$)/u;
+  await page.route(pattern, async route => {
+    const response = await route.fetch();
+    held = true;
+    await gate;
+    await route.fulfill({ response });
   });
-}
+  try {
+    const start = fixture.frame;
+    const beforeActions = await start.evaluate(() => [...window.__sidebarNativeActions]);
+    await expect(page.locator('iframe.app-pane[title="DocPro"]')).toHaveCount(0);
+    await navigateMenu(page, 'docpro.html');
+    await expect.poll(() => held).toBe(true);
+    const menu = await visibleChromeMenu(page);
+    const controls = ['.chrome-menu-save', '.chrome-menu-documents', '[data-menu-clear]'];
+    for (const selector of controls) await expect(menu.locator(selector)).toHaveAttribute('aria-disabled', 'true');
+    await expect(menu.locator('[data-menu-clear]')).toBeDisabled();
+    await expect(menu.locator('[data-menu-clear]')).toHaveCSS('opacity', '1');
+    await page.evaluate(() => window.__sidebarPaintProbe.start('network-pending real pointer clicks'));
+    for (const selector of controls) {
+      const box = await menu.locator(selector).boundingBox();
+      expect(box).not.toBeNull();
+      expect(await menu.locator(selector).evaluate(node => {
+        const rect = node.getBoundingClientRect();
+        return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      }), 'the real pointer reaches the intended pending control').toBe(true);
+      // locator.click would auto-wait for enabled and would not exercise the
+      // pending handler. A real pointer clicks the currently painted target.
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    }
+    expect(await start.evaluate(() => window.__sidebarNativeActions)).toEqual(beforeActions);
+    await expect(start.locator('#height')).toHaveValue('158');
+    await expect(start.locator('#patientDocumentsDialog')).toHaveCount(0);
+    await expect(page.locator('#patientDocumentsDialog')).toHaveCount(0);
+    await expectOriginalRecords(start, fixture);
+    const samples = await page.evaluate(() => window.__sidebarPaintProbe.stop());
+    await testInfo.attach('pending-clicks', { contentType: 'application/json', body: JSON.stringify(samples, null, 2) });
+    release();
+    // Nowy dokument DocPro potwierdza zapisany fikcyjny plan PRO. Od #1362 szkic wizyty
+    // odtwarza się dopiero po ustaleniu planu (VildaGrowthMode).
+    await useSavedFixturePlan(await shellFrame(page, 'DocPro'));
+    const docpro = await waitForActualOwner(page, 'DocPro');
+    await expect(docpro.locator('#height')).toHaveValue('158');
+    await expectOriginalRecords(docpro, fixture);
+    const readyMenu = await visibleChromeMenu(page);
+    await expect(readyMenu.locator('.chrome-menu-documents')).not.toHaveAttribute('aria-disabled', 'true');
+    await readyMenu.locator('.chrome-menu-documents').click();
+    await expect(page.locator('#patientDocumentsDialog')).toBeVisible();
+    await expect(start.locator('#patientDocumentsDialog')).toHaveCount(0);
+  } finally {
+    release();
+    await page.unroute(pattern);
+  }
+});
 
 test('a new visit on the same patient shows Draft until the chart is closed', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -866,7 +601,7 @@ test('a real in-flight Save retains its status through native navigation and rea
     const targetFrames = afterClick.frames.filter(frame => frame.owner?.title === 'DocPro');
     expect(targetFrames.length).toBeGreaterThan(0);
     expect(targetFrames.every(frame => frame.owner.document === warmDocument)).toBe(true);
-    expect(visibleEmptyFrames(afterClick, false)).toEqual([]);
+    expect(visibleEmptyFrames(afterClick)).toEqual([]);
     expect(afterClick.frames.every(frame => ['saving', 'saved'].includes(frame.controls['desktop:status'].state))).toBe(true);
     await expect(docpro.locator('#weight')).toHaveValue('47');
     const records = await docpro.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), fixture.recordIds);
@@ -915,207 +650,3 @@ test('a real in-flight Save retains its status through native navigation and rea
   if (primaryError) throw primaryError;
   if (secondaryErrors.length) throw secondaryErrors[0].error;
 });
-
-// On a basic account the classic, empty Start form shares its owner with the
-// calculators. In the PRO workspace Rapid intake instead ends on navigation.
-async function emptyMenuFixture(page, context, { rapid = false, warm = false } = {}) {
-  await fixturePreferences(page, { pro: rapid });
-  await context.route(/https?:\/\/(?:[^/]+\.workers\.dev|sync\.vildasync\.com)(?:\/|$)/u, route => route.fulfill({
-    status: 404, headers: { 'access-control-allow-origin': '*' }, body: '{}',
-  }));
-  await context.routeWebSocket(/wss?:\/\/(?:[^/]+\.workers\.dev|sync\.vildasync\.com)(?:\/|$)/u, socket => socket.close());
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
-  let start = await shellFrame(page, 'Start');
-  await start.waitForFunction(() => typeof window.VildaVault?.createUser === 'function');
-  if (rapid) await start.evaluate(exposeFictionalPlan);
-  await start.evaluate(async pro => {
-    await window.VildaVault.createUser('Fikcyjny#PustyPanel26!', { label: 'Fikcyjny lekarz', iterations: 10000 });
-    // Konto PRO ma plan od rejestracji: unikamy zmiany planu w otwartym dokumencie. Jej skutku
-    // (od #1362 szkic Free z dokumentu rejestracji blokuje po przeładowaniu sesję wzrastania PRO)
-    // ten test nie ocenia.
-    if (pro) window.useFictionalPlan(window.VildaProAccess).setPlan('pro', '2099-12-31T23:59:59.000Z');
-  }, rapid);
-  await page.reload({ waitUntil: 'load' });
-  // Ramka Startu po przeładowaniu potwierdza plan, zanim czekamy na gotowość zapisu
-  // (od #1362 readiness czeka na ustalenie planu: growth-plan-pending).
-  if (rapid) await useSavedFixturePlan(page, await shellFrame(page, 'Start'));
-  start = await waitForActualOwner(page, 'Start');
-  if (rapid) {
-    await expectStartTiles(start);
-    await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toHaveAttribute('data-clear-mode','blocked');
-    await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toBeDisabled();
-    await openAnonymousForm(start);
-  } else {
-    expect(await start.evaluate(() => window.VildaProAccess.hasAccess())).toBe(false);
-    await expect(start.locator('#calcForm')).toBeVisible();
-    await expect(start.locator('#height')).toBeVisible();
-  }
-  if (warm) {
-    await navigateMenu(page, 'kalkulator-klirens.html');
-    const clcr = await waitForActualOwner(page, 'Kalkulator klirensu');
-    await expect(clcr.locator('#clcrForm')).toBeVisible();
-    await navigateMenu(page, 'index.html');
-    start = await waitForActualOwner(page, 'Start');
-  }
-  await expectEmptyOwner(start);
-  await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toBeEnabled();
-  return start;
-}
-
-async function expectEmptyOwner(frame, clcr = false) {
-  const fields = [...(clcr ? ['fullName'] : ['lastName', 'firstName']), 'age', 'ageMonths', 'height', 'weight'];
-  const state = await frame.evaluate(async fields => ({
-    fields: fields.map(id => document.getElementById(id)?.value),
-    patientId: sessionStorage.getItem('vildaCurrentPatientId'),
-    decision: window.VildaSaveStatusIndicator.getCurrentDecision(),
-    patients: await window.VildaVault.listPatients(),
-  }), fields);
-  expect(state.fields).toEqual(fields.map(() => ''));
-  expect(state.patientId).toBeNull();
-  expect(state.decision).toMatchObject({ ready: true, state: 'hidden' });
-  expect(state.patients).toEqual([]);
-}
-
-function emptyClearPalette(control) {
-  return Object.fromEntries(['color', 'background', 'image', 'border', 'iconColor', 'opacity', 'filter',
-    'boxShadow', 'textFill'].map(key => [key, control[key]]));
-}
-
-for (const width of [1440, 390]) {
-  test(`${width}px: empty form keeps Clear paint through warm Start–Klirens navigation at CPU4`, async ({ page, context }, testInfo) => {
-    await page.setViewportSize({ width, height: 1000 });
-    await installPaintProbe(page);
-    await emptyMenuFixture(page, context, { warm: true });
-    const cdp = await context.newCDPSession(page);
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    const key = width < 992 ? 'drawer:clear' : 'desktop:clear', transitions = [];
-    for (const [title, href] of [['Kalkulator klirensu', 'kalkulator-klirens.html'], ['Start', 'index.html'],
-      ['Kalkulator klirensu', 'kalkulator-klirens.html'], ['Start', 'index.html']]) {
-      const menu = await visibleChromeMenu(page);
-      await expect(menu.locator('[data-menu-clear]')).toBeEnabled();
-      await page.mouse.move(width - 4, 4);
-      await waitForInitialMenuPaint(menu);
-      const before = await page.evaluate(label => window.__sidebarPaintProbe.start(label), `empty → ${title}`);
-      await navigateMenu(page, href, menu);
-      const owner = await waitForActualOwner(page, title);
-      const clcr = title === 'Kalkulator klirensu';
-      await expect(owner.locator(clcr ? '#clcrForm' : '#calcForm')).toBeVisible();
-      await expect(owner.locator('#sex')).toBeEnabled();
-      await expect(owner.locator('#proGateBanner')).toBeHidden();
-      await expect(owner.locator('#professionalOverlay')).toBeHidden();
-      const clear = page.locator('aside.sidebar-v2 [data-menu-clear]');
-      await expect(clear).toBeEnabled();
-      await expect(clear).toHaveCSS('opacity', '1');
-      await expect(clear).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-      await expectEmptyOwner(owner, clcr);
-      // Keep every RAF sample at CPU4. Send the full evidence as a single
-      // string instead of marshalling every nested style through Playwright.
-      const samples = JSON.parse(await page.evaluate(() => JSON.stringify(window.__sidebarPaintProbe.stop())));
-      const readyMenu = await visibleChromeMenu(page);
-      const finalClear = readyMenu.locator('[data-menu-clear]');
-      await expect(finalClear).toBeEnabled();
-      await expect(finalClear).toHaveText('Wyczyść');
-      await expect(finalClear).toHaveAttribute('data-clear-mode', 'calculation');
-      await page.mouse.move(width - 4, 4);
-      const final = await page.evaluate(() => window.__sidebarPaintProbe.current());
-      transitions.push({ title, before, ...samples, final });
-    }
-    await testInfo.attach('empty-clear-painted-frames', { contentType: 'application/json', body: JSON.stringify(transitions) });
-    for (const transition of transitions) {
-      const before = transition.before.controls[key];
-      expect(before.visible).toBe(true);
-      expect(before.disabled).toBe(false);
-      const visible = transition.frames.filter(frame => frame.controls[key]?.visible);
-      expect(visible.length).toBeGreaterThan(0);
-      if (width >= 992) expect(visible.length).toBe(transition.frames.length);
-      for (const frame of visible) {
-        expect(frame.owner?.patientId ?? null).toBeNull();
-        expect(emptyClearPalette(frame.controls[key]), `${transition.title}, frame ${frame.frame}`).toEqual(emptyClearPalette(before));
-      }
-      expect(emptyClearPalette(transition.final.controls[key])).toEqual(emptyClearPalette(before));
-      expect(transition.final.controls[key].disabled).toBe(false);
-    }
-  });
-
-  test(`${width}px: empty Clear keeps its paint and rejects a real click during a cold request`, async ({ page, context }, testInfo) => {
-    await checkColdClear(page, context, testInfo, width, false);
-  });
-
-  test(`${width}px: leaving rapid intake preserves Clear paint and rejects a real click during a cold request`, async ({ page, context }, testInfo) => {
-    await checkColdClear(page, context, testInfo, width, true);
-  });
-}
-
-async function checkColdClear(page, context, testInfo, width, rapid) {
-  await page.setViewportSize({ width, height: 1000 });
-  await installPaintProbe(page);
-  const start = await emptyMenuFixture(page, context, { rapid });
-  const menuBefore = await visibleChromeMenu(page);
-  await expect(menuBefore.locator('[data-menu-clear]')).toBeEnabled();
-  await page.mouse.move(width - 4, 4);
-  await waitForInitialMenuPaint(menuBefore);
-  const before = await page.evaluate(() => window.__sidebarPaintProbe.current());
-  const actionsBeforeExit = await start.evaluate(() => [...window.__sidebarNativeActions]);
-  let release, held = false;
-  const gate = new Promise(resolve => { release = resolve; });
-  const pattern = /\/docpro\.html(?:\?|$)/u;
-  await page.route(pattern, async route => {
-    const response = await route.fetch();
-    held = true;
-    await gate;
-    await route.fulfill({ response });
-  });
-  try {
-    await expect(page.locator('iframe.app-pane[title="DocPro"]')).toHaveCount(0);
-    await navigateMenu(page, 'docpro.html');
-    await expect.poll(() => held).toBe(true);
-    const menu = await visibleChromeMenu(page), clear = menu.locator('[data-menu-clear]');
-    if (width < 992) await expect(page.locator('.chrome-drawer-panel')).toHaveCSS('transform', 'none');
-    await expect(clear).toBeDisabled();
-    await expect(clear).toHaveAttribute('aria-disabled', 'true');
-    await expect(clear).toHaveAttribute('data-menu-preparing', 'true');
-    // Keep the departing rapid form's paint until DocPro becomes available.
-    await expect(clear).toHaveAttribute('data-clear-mode', 'blocked');
-    await expect(clear).toHaveAttribute('aria-busy', 'true');
-    await expect(clear).toHaveAttribute('data-menu-was-enabled', 'true');
-    await expect(clear).toHaveCSS('opacity', '1');
-    await expect(menu.locator('.chrome-menu-save')).toHaveAttribute('aria-disabled', 'true');
-    await expect(menu.locator('.chrome-menu-documents')).toHaveAttribute('aria-disabled', 'true');
-    if (rapid) expect(await start.evaluate(() => window.VildaHomeGabinet.isRapidIntake())).toBe(false);
-    const originalActions = await start.evaluate(() => [...window.__sidebarNativeActions]);
-    if (!rapid) expect(originalActions).toEqual(actionsBeforeExit);
-    const pending = await page.evaluate(() => window.__sidebarPaintProbe.current());
-    const key = width < 992 ? 'drawer:clear' : 'desktop:clear';
-    expect(emptyClearPalette(pending.controls[key])).toEqual(emptyClearPalette(before.controls[key]));
-    await page.evaluate(() => window.__sidebarPaintProbe.start('empty cold pending click'));
-    const box = await clear.boundingBox();
-    expect(box).not.toBeNull();
-    expect(await clear.evaluate(node => {
-      const rect = node.getBoundingClientRect();
-      return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
-    })).toBe(true);
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.move(width - 4, 4);
-    expect(await start.evaluate(() => window.__sidebarNativeActions)).toEqual(originalActions);
-    await expectEmptyOwner(start);
-    const samples = await page.evaluate(() => window.__sidebarPaintProbe.stop());
-    await testInfo.attach('empty-cold-click', { contentType: 'application/json', body: JSON.stringify({ before, ...samples }) });
-    expect(samples.frames.length).toBeGreaterThan(0);
-    for (const frame of samples.frames) {
-      expect(frame.controls[key].visible).toBe(true);
-      expect(frame.controls[key].nativeDisabled).toBe(true);
-      expect(emptyClearPalette(frame.controls[key])).toEqual(emptyClearPalette(before.controls[key]));
-    }
-    // Once the cold document arrives its real PRO gate may disable Clear.
-    // Only the actual pending interval above promises retained presentation.
-    release();
-    // Jak wyżej: na koncie PRO nowy dokument DocPro potwierdza zapisany fikcyjny plan (#1362).
-    if (rapid) await useSavedFixturePlan(await shellFrame(page, 'DocPro'));
-    const docpro = await waitForActualOwner(page, 'DocPro');
-    await expectEmptyOwner(docpro);
-    expect(await docpro.evaluate(() => window.__sidebarNativeActions.filter(event => event.type === 'click'))).toEqual([]);
-  } finally {
-    release();
-    await page.unroute(pattern);
-  }
-}

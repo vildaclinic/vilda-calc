@@ -1,5 +1,4 @@
 import { createFictionalVault } from '../support/centile-live-fixture.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
@@ -24,8 +23,6 @@ import { expect, test } from '../support/test-czas.mjs';
 // po wyjściu ma wrócić bez przeładowania. Kontrolujemy obie klasy, oba dokumenty i trafienie
 // kursora — widoczność prostokąta za natywnym backdropem nie oznacza dostępności przycisku.
 
-const HASLO = 'E2e#Powloka!2026';
-
 const ramkaStart = (page) => page.frames().find((f) => f.url().includes('index.html?embedded=1'));
 
 const widokPowloki = async (page) => {
@@ -48,109 +45,6 @@ const widokPowloki = async (page) => {
   }));
   return { ...gora, ...ramka };
 };
-
-const previousHome = test.extend({ baseURL: withPreviousHomeRelease });
-
-previousHome('PR 1: powłoka: sidebar wraca po wejściu w kartę pacjenta z pełnoekranowych Przypomnień', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-    localStorage.setItem('analyticsConsent', 'denied');
-  });
-  await page.route('**/*', (route) => {
-    const u = route.request().url();
-    return (u.startsWith('http://127.0.0.1:') || u.startsWith('data:') || u.startsWith('blob:'))
-      ? route.continue() : route.abort();
-  });
-
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(
-    async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }),
-    HASLO,
-  );
-  await page.waitForFunction(() => window.VildaVault.isUnlocked());
-  await page.evaluate(async () => {
-    const V = window.VildaVault;
-    const p = (n) => String(n).padStart(2, '0');
-    const d = new Date();
-    const dzis = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-    const pac = await V.savePatient({ name: 'Fikcyjny Jan Powłokowy' });
-    await V.savePatientNote({
-      patientId: pac.id || pac.patientId, title: 'Kontrola', body: '',
-      category: 'followup', dueDateISO: dzis,
-    });
-  });
-
-  // Powłoka: sidebar mieszka w oknie nadrzędnym, strona główna jedzie w iframe.
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
-  await page.waitForFunction(() => Array.from(document.querySelectorAll('iframe'))
-    .some((f) => (f.getAttribute('src') || '').includes('index.html?embedded=1')), null, { timeout: 20000 });
-  await ramkaStart(page).waitForFunction(() => Boolean(window.VildaProAccess), null, { timeout: 20000 });
-  await ramkaStart(page).evaluate(() => {
-    // Karta jest za bramką PRO — podmieniamy wyłącznie bramkę, reszta ścieżki jest prawdziwa.
-    window.VildaProAccess.hasAccess = () => true;
-    window.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
-  });
-  await ramkaStart(page).waitForFunction(() => {
-    const el = document.getElementById('remindersInline');
-    return !!el && el.style.display !== 'none' && el.textContent.includes('Przypomnienia');
-  }, null, { timeout: 20000 });
-
-  expect(await widokPowloki(page), 'punkt wyjścia: sidebar widoczny').toMatchObject({
-    sidebarWidoczny: true, paneAuthOpen: false, remindersOpen: false, frameRemindersOpen: false,
-  });
-
-  // „Pokaż wszystkie" → natywny dialog powłoki, bez drugiego okna wewnątrz ramki.
-  await ramkaStart(page).evaluate(() => document.querySelector('#remindersInline .vild-rem-all').click());
-  const dialog = page.locator('dialog.vb22-modal');
-  await expect(dialog.locator('.vilda-reminders-row')).toHaveCount(1);
-  expect(await widokPowloki(page), 'modal blokuje tło — tak ma być').toMatchObject({
-    sidebarZablokowany: true, remindersOpen: true, nakladki: 1, natywnyModal: true,
-    frameRemindersOpen: false, frameNakladki: 0,
-  });
-
-  // W B2.2 klik wybiera szczegóły, a link otwiera natywną Kartę Pacjenta w powłoce.
-  await dialog.locator('.vilda-reminders-row').click();
-  await dialog.getByRole('button', { name: /[Oo]twórz Kartę pacjenta/ }).click();
-  await expect(dialog).toHaveCount(0);
-  const poKliku = await widokPowloki(page);
-  expect(poKliku.nakladki, 'nakładka zdjęta').toBe(0);
-  expect(poKliku.remindersOpen, 'klasa vilda-reminders-open nie może zostać po zdjęciu nakładki')
-    .toBe(false);
-
-  await expect(page.locator('.vilda-auth-patient-card')).toBeVisible();
-  await expect(page.locator('.vilda-auth-patient-card')).toContainText('Fikcyjny Jan Powłokowy');
-  expect(await widokPowloki(page), 'karta pacjenta chowa sidebar — tak ma być').toMatchObject({
-    remindersOpen: false, nakladki: 0, sidebarZablokowany: true,
-    frameRemindersOpen: false, frameNakladki: 0,
-  });
-
-  // „Wróć do listy" → lista pacjentów (nadal pełnoekranowa).
-  await page.evaluate(() => {
-    const b = Array.from(document.querySelectorAll('#vilda-auth-ui-root button'))
-      .find((x) => /Wróć do listy/.test(x.textContent));
-    if (!b) throw new Error('brak przycisku „Wróć do listy"');
-    b.click();
-  });
-  const database = page.locator('#vilda-auth-ui-root .vilda-patient-database');
-  await expect(database).toBeVisible();
-  await page.evaluate(() => { window.__fictionalDatabaseHomeDocument = 'shell-document-before-home'; });
-
-  // „Wróć do strony głównej” kończy widok Bazy. Sidebar wraca bez przeładowania.
-  await database.getByRole('button', { name: 'Wróć do strony głównej', exact: true }).click();
-  await expect(page).toHaveURL(/\/app\.html#\/start$/);
-  expect(await page.evaluate(() => window.__fictionalDatabaseHomeDocument)).toBe('shell-document-before-home');
-  await page.waitForFunction(() => {
-    const s = document.querySelector('aside.sidebar, aside[data-vilda-chrome-sidebar]');
-    return !!(s && s.getClientRects().length);
-  }, null, { timeout: 20000 });
-
-  expect(await widokPowloki(page), 'sidebar wrócił bez przeładowania strony').toMatchObject({
-    sidebarWidoczny: true, sidebarZablokowany: false, paneAuthOpen: false, remindersOpen: false,
-    frameRemindersOpen: false, frameNakladki: 0, nakladki: 0, natywnyModal: false,
-  });
-});
-
 
 test('Gabinet: menu powłoki działa po przejściu z dzwonka na kartę pacjenta i stronę główną', async ({ page }) => {
   test.setTimeout(180_000);

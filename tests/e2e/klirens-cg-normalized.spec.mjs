@@ -95,130 +95,70 @@ async function restorePatient(page, values = {}, id = formulaId) {
   ), id);
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`CG na 1,73 m² ${width}px: minimalny formularz, jeden neutralny wynik i czytelne ograniczenia`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await fillPatient(page);
-    const result = await expectResult(page);
-    await expect(page.locator('.clcr-active-panel__title')).toHaveText('Cockcroft–Gault (1,73 m²)');
-    await expect(page.locator('.clcr-active-panel__note')).toHaveText('Dorośli · rzeczywista masa ciała');
-    await expect(page.locator('#clcr-label-age')).toHaveText('Wiek (ukończone lata)');
-    await expect(page.locator('#clcrDataCompletion')).toHaveText('✓ Dane kompletne · 5/5');
-    await expect(page.locator('#clcrReadiness')).toBeHidden();
-    await expect(page.locator('#ageMonths')).toBeHidden();
-    await expect(page.locator('#patientSet .clcr-context-details')).toHaveCount(0);
-    for (const id of ['ScrAssay', 'creatinineState', 'suspectedAKI', 'fullName']) {
-      await expect(page.locator(`#${id}`)).toBeHidden();
-    }
-    await expect(result).toHaveAttribute('data-clcr-tone', 'neutral');
-    await expect(result).toHaveAttribute('data-clcr-category', '');
-    await expect(result).toHaveAttribute('data-clcr-reference-comparison', 'false');
-    await expect(result).toHaveAttribute('data-clcr-age-used-years', '60');
-    await expect(result).toHaveAttribute('data-clcr-age-policy', 'completed-years');
-    await expect(result.locator('.clcr-result-value')).toHaveCSS('color', 'rgb(68, 90, 100)');
-    await expect(result.locator('.clcr-result-unit')).toHaveText('mL/min/1,73 m²');
-    await expect(result.locator('[data-clcr-reference-note="cg_norm"]')).toHaveText(referenceNote);
-    await expect(result.locator('.clcr-result-reference, [data-clcr-category-control]')).toHaveCount(0);
-    await expect(page.locator('#clcrResultReport .clcr-result-card:visible')).toHaveCount(1);
-    await expect(page.locator('#clcrResultReport .clcr-result-assumptions')).toHaveText(assumptions);
-    await expect(page.locator('#clcr-cg-indexed-height-note')).toHaveText('Do przeliczenia wyniku na 1,73 m².');
-    await expect(page.locator('#height')).toHaveAttribute('aria-describedby', /\bclcr-cg-indexed-height-note\b/);
-    const measurements = await page.evaluate(() => {
-      const visible = element => {
-        if (!element.getClientRects().length || element.closest('details:not([open])')) return false;
-        for (let node = element; node; node = node.parentElement) {
-          const style = getComputedStyle(node);
-          if (node.hidden || style.display === 'none' || style.visibility === 'hidden') return false;
-        }
-        return true;
-      };
-      const fields = [...document.querySelectorAll('#clcrForm input, #clcrForm select')]
-        .filter(element => visible(element) && !element.matches('.clcr-canonical-picker,[type=hidden],[type=button],[type=submit],[type=reset],[type=file]'))
-        .map(element => ({ id: element.id, font: parseFloat(getComputedStyle(element).fontSize), height: element.getBoundingClientRect().height }));
-      const report = document.getElementById('clcrResultRail').getBoundingClientRect();
-      const clear = document.getElementById('clearBtn').getBoundingClientRect();
-      return { fields, gap: report.top - clear.bottom, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
-    });
-    expect(measurements.fields.map(field => field.id).sort()).toEqual(['Scr', 'ScrUnit', 'age', 'height', 'sex', 'weight'].sort());
-    expect(measurements.overflow).toBeLessThanOrEqual(1);
-    if (width < 600) {
-      expect(measurements.fields.every(field => field.font >= 16 && field.height >= 48)).toBe(true);
-      expect(measurements.gap).toBeGreaterThanOrEqual(20);
-    }
-    await details(page).locator(':scope > summary').evaluate(summary => summary.click());
-    await expect(details(page)).toHaveAttribute('open', '');
-    await expect(details(page)).toContainText('60 ukończonych lat');
-    await expect(details(page)).toContainText('1,96 m²');
-    await expect(details(page)).toContainText(/rzeczywist.*mas/);
-    await expect(details(page)).toContainText(/otyło|Otyło/);
-    await expect(details(page)).toContainText('obrzęki');
-    await expect(details(page)).toContainText(/standaryzacj/);
-    await expect(details(page)).not.toContainText(/ChPL|dawkowan|jawna polityka masy/);
-    await expect(details(page).locator('[data-clcr-series], .clcr-result-value')).toHaveCount(0);
-    await expect(details(page).locator('a[href="https://doi.org/10.1001/archinte.1916.00080130010002"]')).toHaveCount(1);
-    const image = testInfo.outputPath(`cg-normalized-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: image, animations: 'disabled', style: '#mobileBottomDock,#scrollTopBtn{visibility:hidden!important}' });
-    await testInfo.attach(`cg-normalized-${width}`, { path: image, contentType: 'image/png' });
-    expect(errors).toEqual([]);
-  });
-}
-
-for (const [sex, raw, display] of [['M', expectedRaw, '66'], ['F', 55.68639541987418, '56']]) {
-  test(`CG na 1,73 m² ${sex}: jednostki kreatyniny i końcowe zaokrąglenie bez podwójnego indeksowania`, async ({ page }) => {
-    await openCalculator(page);
-    await fillPatient(page, { sex });
-    await expectResult(page, raw, display);
-    await page.locator('#ScrUnit').selectOption('umol');
-    await page.locator('#Scr').fill('106.08');
-    await page.locator('#Scr').blur();
-    await expectResult(page, raw, display);
-    await page.locator('#ScrUnit').selectOption('mg/dl');
-    await page.locator('#Scr').fill('1.2');
-    await page.locator('#weight').fill('100');
-    await page.locator('#weight').blur();
-    await expectResult(page, sex === 'M' ? 74.48236166682872 : 63.31000741680441, sex === 'M' ? '74' : '63');
-    await page.locator('#height').fill('');
-    await expect(card(page)).toHaveCount(0);
-    expect(await page.evaluate(() => window.canComputeFormula('cg_norm'))).toBe(false);
-  });
-}
-
-test('CG na 1,73 m² używa ukończonych lat, ale zachowuje miesiące dla zwykłego CG i odtworzenia sesji', async ({ page }) => {
-  await openCalculator(page);
-  await restorePatient(page);
-  await expectResult(page);
-  await expect(page.locator('#ageMonths')).toHaveValue('6');
+test('CG na 1,73 m² 390px: minimalny formularz, jeden neutralny wynik i czytelne ograniczenia', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await fillPatient(page);
+  const result = await expectResult(page);
+  await expect(page.locator('.clcr-active-panel__title')).toHaveText('Cockcroft–Gault (1,73 m²)');
+  await expect(page.locator('.clcr-active-panel__note')).toHaveText('Dorośli · rzeczywista masa ciała');
+  await expect(page.locator('#clcr-label-age')).toHaveText('Wiek (ukończone lata)');
+  await expect(page.locator('#clcrDataCompletion')).toHaveText('✓ Dane kompletne · 5/5');
+  await expect(page.locator('#clcrReadiness')).toBeHidden();
   await expect(page.locator('#ageMonths')).toBeHidden();
-  expect(await sourceInputs(page)).toMatchObject({ age: '60', ageMonths: '6' });
-  await restorePatient(page, { ageMonths: '12' });
-  await expectResult(page);
-  expect(await sourceInputs(page)).toMatchObject({ age: '60', ageMonths: '12' });
-  expect(await page.evaluate(() => window.readClcrFormulaAge('cg').valid)).toBe(false);
-  expect(await sourceInputs(page)).toMatchObject({ age: '60', ageMonths: '12' });
-  // Preserve a valid nonzero age across actual switches. The separate legacy
-  // input handler normalizes invalid12 to11 when another formula activates;
-  // that shared behavior is outside the indexed CG age policy.
-  await restorePatient(page);
-  await selectFormula(page, 'cg');
-  await expect(page.locator('#clcr-label-age')).toHaveText('Wiek (lata)');
-  await expect(page.locator('#clcr-cg-indexed-height-note')).toBeHidden();
-  await page.locator('#Scr').fill('1.2');
-  await expect(card(page, 'cg').locator('.clcr-result-value')).toHaveText('74');
-  expect(Number(await card(page, 'cg').getAttribute('data-clcr-value'))).toBeCloseTo(73.61111111111111, 10);
-  expect(await sourceInputs(page)).toMatchObject({ age: '60', ageMonths: '6' });
-  await selectFormula(page);
-  await page.locator('#Scr').fill('1.2');
-  await expectResult(page);
-  await expect(page.locator('#clcr-cg-indexed-height-note')).toBeVisible();
-  expect(await sourceInputs(page)).toMatchObject({ age: '60', ageMonths: '6' });
-  await kliknij(page.locator('#clearBtn'));
-  await expect(card(page)).toHaveCount(0);
-  // P-KLIRENS-WYCZYSC (decyzja właściciela 2026-11-12): „Wyczyść dane Klirensu” zostawia
-  // dane pacjenta, w tym miesiące wieku; czyści badanie i wynik.
-  await expect(page.locator('#ageMonths')).toHaveValue('6');
-  await expect(page.locator('#Scr')).toHaveValue('');
+  await expect(page.locator('#patientSet .clcr-context-details')).toHaveCount(0);
+  for (const id of ['ScrAssay', 'creatinineState', 'suspectedAKI', 'fullName']) {
+    await expect(page.locator(`#${id}`)).toBeHidden();
+  }
+  await expect(result).toHaveAttribute('data-clcr-tone', 'neutral');
+  await expect(result).toHaveAttribute('data-clcr-category', '');
+  await expect(result).toHaveAttribute('data-clcr-reference-comparison', 'false');
+  await expect(result).toHaveAttribute('data-clcr-age-used-years', '60');
+  await expect(result).toHaveAttribute('data-clcr-age-policy', 'completed-years');
+  await expect(result.locator('.clcr-result-value')).toHaveCSS('color', 'rgb(68, 90, 100)');
+  await expect(result.locator('.clcr-result-unit')).toHaveText('mL/min/1,73 m²');
+  await expect(result.locator('[data-clcr-reference-note="cg_norm"]')).toHaveText(referenceNote);
+  await expect(result.locator('.clcr-result-reference, [data-clcr-category-control]')).toHaveCount(0);
+  await expect(page.locator('#clcrResultReport .clcr-result-card:visible')).toHaveCount(1);
+  await expect(page.locator('#clcrResultReport .clcr-result-assumptions')).toHaveText(assumptions);
+  await expect(page.locator('#clcr-cg-indexed-height-note')).toHaveText('Do przeliczenia wyniku na 1,73 m².');
+  await expect(page.locator('#height')).toHaveAttribute('aria-describedby', /\bclcr-cg-indexed-height-note\b/);
+  const measurements = await page.evaluate(() => {
+    const visible = element => {
+      if (!element.getClientRects().length || element.closest('details:not([open])')) return false;
+      for (let node = element; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (node.hidden || style.display === 'none' || style.visibility === 'hidden') return false;
+      }
+      return true;
+    };
+    const fields = [...document.querySelectorAll('#clcrForm input, #clcrForm select')]
+      .filter(element => visible(element) && !element.matches('.clcr-canonical-picker,[type=hidden],[type=button],[type=submit],[type=reset],[type=file]'))
+      .map(element => ({ id: element.id, font: parseFloat(getComputedStyle(element).fontSize), height: element.getBoundingClientRect().height }));
+    const report = document.getElementById('clcrResultRail').getBoundingClientRect();
+    const clear = document.getElementById('clearBtn').getBoundingClientRect();
+    return { fields, gap: report.top - clear.bottom, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  });
+  expect(measurements.fields.map(field => field.id).sort()).toEqual(['Scr', 'ScrUnit', 'age', 'height', 'sex', 'weight'].sort());
+  expect(measurements.overflow).toBeLessThanOrEqual(1);
+  expect(measurements.fields.every(field => field.font >= 16 && field.height >= 48)).toBe(true);
+  expect(measurements.gap).toBeGreaterThanOrEqual(20);
+  await details(page).locator(':scope > summary').evaluate(summary => summary.click());
+  await expect(details(page)).toHaveAttribute('open', '');
+  await expect(details(page)).toContainText('60 ukończonych lat');
+  await expect(details(page)).toContainText('1,96 m²');
+  await expect(details(page)).toContainText(/rzeczywist.*mas/);
+  await expect(details(page)).toContainText(/otyło|Otyło/);
+  await expect(details(page)).toContainText('obrzęki');
+  await expect(details(page)).toContainText(/standaryzacj/);
+  await expect(details(page)).not.toContainText(/ChPL|dawkowan|jawna polityka masy/);
+  await expect(details(page).locator('[data-clcr-series], .clcr-result-value')).toHaveCount(0);
+  await expect(details(page).locator('a[href="https://doi.org/10.1001/archinte.1916.00080130010002"]')).toHaveCount(1);
+  const image = testInfo.outputPath('cg-normalized-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: image, animations: 'disabled', style: '#mobileBottomDock,#scrollTopBtn{visibility:hidden!important}' });
+  await testInfo.attach('cg-normalized-390', { path: image, contentType: 'image/png' });
+  expect(errors).toEqual([]);
 });
 
 test('CG na 1,73 m² zachowuje granicę 18 lat i blokady znanych sprzeczności bez nowych pytań', async ({ page }) => {

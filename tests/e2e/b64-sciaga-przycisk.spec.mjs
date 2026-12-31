@@ -34,44 +34,6 @@ async function klik(page) {
   return page.evaluate(() => window.__schowek);
 }
 
-test('przycisk stoi w karcie SGA, obok pozostałych akcji', async ({ page }) => {
-  await otworz(page);
-  const gdzie = await page.evaluate(() => {
-    const b = document.getElementById('copyB64ChecklistBtn');
-    if (!b) return null;
-    const reset = document.getElementById('resetSgaBirth');
-    return {
-      tekst: b.textContent.trim(),
-      wTejSamejGrupie: Boolean(reset && reset.parentNode === b.parentNode),
-      wKarcie: Boolean(document.getElementById('sgaBirthCard').contains(b)),
-      poResecie: Boolean(reset && (reset.compareDocumentPosition(b)
-        & Node.DOCUMENT_POSITION_FOLLOWING)),
-    };
-  });
-  expect(gdzie, 'przycisk istnieje').not.toBeNull();
-  expect(gdzie.tekst).toBe('Kopiuj ściągę B.64');
-  expect(gdzie.wKarcie).toBe(true);
-  expect(gdzie.wTejSamejGrupie).toBe(true);
-  expect(gdzie.poResecie).toBe(true);
-});
-
-test('kliknięcie kopiuje zestawienie do schowka i nie pokazuje go na stronie', async ({ page }) => {
-  await otworz(page);
-  const dlugoscPrzed = await page.evaluate(() => document.body.innerText.length);
-  const t = await klik(page);
-
-  // Wszystkie osiem pozycji i stopka, która mówi, kto naprawdę kwalifikuje.
-  for (let nr = 1; nr <= 8; nr += 1) expect(t).toMatch(new RegExp(`\\n${nr}\\. `));
-  expect(t).toMatch(/Aplikacja nie kwalifikuje do programu/);
-  expect(t).toMatch(/Zespół Koordynacyjny/);
-  expect(t).toMatch(/muszą być spełnione łącznie/);
-
-  // Na stronie zestawienia nie ma — rośnie tylko o toast.
-  const dlugoscPo = await page.evaluate(() => document.body.innerText.length);
-  expect(dlugoscPo - dlugoscPrzed).toBeLessThan(120);
-  expect(await page.evaluate(() => document.body.innerText)).not.toContain('Zespół Koordynacyjny');
-});
-
 test('dane z karty urodzeniowej realnie trafiają do zestawienia', async ({ page }) => {
   await otworz(page);
   await page.evaluate(() => {

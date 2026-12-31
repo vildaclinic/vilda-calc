@@ -97,21 +97,6 @@ test('8-latka (97–99c): domyślna redukcja lekka −126 wszędzie; klik „Sta
   expect(r.pdf && r.pdf.available).toBe(false);
 });
 
-test('18-latka: tempo wzrastania 0 → bez „Wzrastanie nadal trwa" i bez dopisku o wzrastaniu; domyślnie redukcja', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openAll(page);
-  const r = await run(page, { age: 18, sex: 'F', w: 80, h: 165 });
-  expect(r.outlook.annualGrowthCm).toBe(0);
-  expect(r.outlook.practicallyEnded).toBe(true);
-  expect(r.active).toBe('reduction');
-  expect(r.text).not.toContain('Wzrastanie nadal trwa');
-  // P-DIETA-AUDYT2 rata 2: bez pomiaru tempa (wartość populacyjna 0 cm/rok) nie ma „pozostało nie więcej niż 3 cm” — zdanie mówi, skąd założenie
-  expect(r.text).toContain('Brak pomiaru tempa wzrastania — wzrastanie przyjęto jako praktycznie zakończone na podstawie wartości populacyjnej');
-  expect(r.text).not.toContain('pozostało nie więcej niż 3');
-  expect(r.plan).not.toContain('uwzględnia dalsze wzrastanie');
-  expect(r.journey).not.toContain('uwzględnia dalsze wzrastanie');
-});
-
 test('16-latka, jawna stabilizacja przy praktycznie zakończonym wzrastaniu → komunikat w narracji i na karcie', async ({ page }) => {
   test.setTimeout(120_000);
   await openAll(page);

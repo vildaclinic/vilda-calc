@@ -129,11 +129,15 @@ const SCEN = {
     KARTA(74, true, 4)],
 };
 
+// Tu wynik zależy albo dawniej zależał od kolejności, więc sprawdzamy wszystkie 8; w pozostałych cztery.
+const WSZYSTKIE_KOLEJNOSCI = new Set(['E4a-kp-ret', 'E4a-Cpin', 'E4a-Cpin-przed', 'E4a-kontrola-Cpin']);
+const KOLEJNOSCI_4 = ['K←C,P←K', 'K←P,K←C', 'P←C,P←K', 'C←P,C←K'];
+
 const podzbior = (o, wzor) => (o ? Object.fromEntries(Object.keys(wzor).map((k) => [k, o[k]])) : o);
 
 describe('P-KOSZ-USUWANEJ-KARTY — rodzina E4a, „Usuń pacjenta”, kontrole i znane ograniczenia', () => {
   for (const [nazwa, [kroki, oczek]] of Object.entries(SCEN)) {
-    for (const kol of KOLEJNOSCI_8) {
+    for (const kol of WSZYSTKIE_KOLEJNOSCI.has(nazwa) ? KOLEJNOSCI_8 : KOLEJNOSCI_4) {
       const oczekiwany = typeof oczek === 'function' ? oczek(kol) : oczek;
       it(`${nazwa} (${kol})`, async () => {
         const r = await przebieg({ przygotuj: 'trzyKarty', kroki }, kol);

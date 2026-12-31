@@ -80,15 +80,6 @@ const jeden = (r) => {
 };
 
 test.describe('P-TRAJ rata T4 — baner lekarza przy obniżeniu pozycji wzrostu', () => {
-  test('RT4-1 (P1): chłopiec 12 lat, Tanner I, 3 l. na 50. c → dziś 15. c — żółty, bez skierowania', async ({ page }) => {
-    await otworz(page);
-    const r = await model(page, { ...KOWD, tanner: 1 });
-    expect(r.rf && r.rf.kontekst).toMatchObject({ wariant: 'P1', ton: 'warn' });
-    const b = jeden(r);
-    expect(b.tekst).toMatch(/^Obniżenie pozycji centylowej wzrostu \(zmiana hSDS: −1,\d\d względem pomiaru z wieku 3 lat\) w wieku okołopokwitaniowym, bez cech dojrzewania \(G I\) — obraz częsty przy późniejszym skoku pokwitaniowym/);
-    expect(b.tekst).not.toMatch(/endokrynolog|umów wizytę/);
-    expect(b.kolor).toBe(ZOLTY);
-  });
 
   test('RT4-2 (P2): ta sama seria, Tanner III — czerwony, „mimo cech dojrzewania”, konsultacja', async ({ page }) => {
     await otworz(page);
@@ -96,33 +87,6 @@ test.describe('P-TRAJ rata T4 — baner lekarza przy obniżeniu pozycji wzrostu'
     expect(r.rf.kontekst.wariant).toBe('P2');
     const b = jeden(r);
     expect(b.tekst).toMatch(/^Z analizy siatki centylowej wynika istotne obniżenie pozycji centylowej wzrostu \(zmiana hSDS: −1,\d\d względem pomiaru z wieku 3 lat\) mimo cech dojrzewania \(G III\), gdy oczekiwany jest skok pokwitaniowy — obraz deceleracji wzrastania, wskazana konsultacja endokrynologiczna, umów wizytę$/);
-    expect(b.kolor).not.toBe(ZOLTY);
-  });
-
-  test('RT4-3 (P0): ta sama seria bez stadium Tannera — żółty, prośba o uzupełnienie', async ({ page }) => {
-    await otworz(page);
-    const r = await model(page, { ...KOWD, tanner: null });
-    expect(r.rf.kontekst.wariant).toBe('P0');
-    const b = jeden(r);
-    expect(b.tekst).toMatch(/w wieku okołopokwitaniowym — ocena zależy od etapu dojrzewania: .* Uzupełnij stadium Tannera\.$/);
-    expect(b.kolor).toBe(ZOLTY);
-  });
-
-  test('RT4-4 (R): chłopiec 8 lat, 3 l. na 97. c → dziś 72. c, rodzice 163/176 — żółty, w kierunku celu rodziców', async ({ page }) => {
-    await otworz(page);
-    const r = await model(page, { age: 8, months: 0, sex: 'M', w: 26, hc: 72, mo: 163, fa: 176, historia: [{ age: 3, months: 0, hc: 97, w: 16 }, { age: 5, months: 0, hc: 90, w: 20 }] });
-    expect(r.rf.kontekst.wariant).toBe('R');
-    const b = jeden(r);
-    expect(b.tekst).toMatch(/w kierunku potencjału genetycznego wzrostu \(hSDS − mpSDS: z \+\d,\d\d na [+−]?\d,\d\d\) — wzrost pozostaje w kanale rodzinnym; wskazana kontrola tempa wzrastania w kolejnych pomiarach\.$/);
-    expect(b.kolor).toBe(ZOLTY);
-  });
-
-  test('RT4-5 (D): dziewczynka 8 lat, 4 l. na 50. c → dziś 12. c — czerwony jak dotąd, wiek bazy w dopełniaczu', async ({ page }) => {
-    await otworz(page);
-    const r = await model(page, { age: 8, months: 0, sex: 'F', w: 24, hc: 12, historia: [{ age: 4, months: 0, hc: 50, w: 16 }, { age: 6, months: 0, hc: 42, w: 20 }] });
-    expect(r.rf.kontekst.wariant).toBe('D');
-    const b = jeden(r);
-    expect(b.tekst).toMatch(/^Z analizy siatki centylowej wynika istotne obniżenie pozycji centylowej wzrostu \(zmiana hSDS: −1,\d\d względem pomiaru z wieku 4 lat\) — obraz deceleracji wzrastania, wskazana konsultacja endokrynologiczna, umów wizytę$/);
     expect(b.kolor).not.toBe(ZOLTY);
   });
 
@@ -136,10 +100,4 @@ test.describe('P-TRAJ rata T4 — baner lekarza przy obniżeniu pozycji wzrostu'
     expect(tekst).not.toMatch(/umów wizytę|konsultacja endokrynologiczna/);
   });
 
-  test('RT4-6: docpro — ten sam wariant P1 i ta sama treść co index', async ({ page }) => {
-    await otworz(page, 'docpro.html');
-    const r = await model(page, { ...KOWD, tanner: 1 });
-    expect(r.rf.kontekst.wariant).toBe('P1');
-    expect(jeden(r).tekst).toMatch(/bez cech dojrzewania \(G I\) — obraz częsty przy późniejszym skoku pokwitaniowym/);
-  });
 });

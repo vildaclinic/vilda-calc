@@ -8,34 +8,32 @@ import { cancelNativeClear, expectSaveState, lastCommit, observeRealSave,
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(150_000);
 
-for (const shell of [false, true]) {
-  test(`${shell ? 'shell' : 'standalone'}: immediate Save commits the current edit, then another edit warns without changing its reference`, async ({ page }) => {
-    const { owner, ids } = await openCommittedPatient(page, { shell, pro: false });
-    const before = await record(owner, ids.a);
-    await observeRealSave(owner);
-    // Do not wait for the ordinary 300/400ms input debounces before Save.
-    await owner.locator('#height').fill('159');
-    const immediate = await owner.evaluate(() => window.VildaDataImportExport.getSaveReadiness?.() || null);
-    if (immediate) expect(immediate.ready, 'ordinary input debounce does not block an explicit Save').toBe(true);
-    await saveByVisibleMenu(page, owner);
-    await expectSaveState(owner, 'saved');
-    const committed = await lastCommit(owner);
-    expect(committed.snapshot.payload.user.height).toBe(159);
-    expect((await record(owner, ids.a)).snapshotCount).toBe(before.snapshotCount + 1);
-    const savedReference = await reference(owner);
-    expect(JSON.parse(savedReference).core.user.height).toBe(159);
-    await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'saved');
-    await owner.locator('#height').fill('160');
-    await expectSaveState(owner, 'dirty');
-    await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'dirty');
-    expect(await reference(owner)).toBe(savedReference);
-    const stored = await record(owner, ids.a);
-    await cancelNativeClear(owner);
-    await expect(owner.locator('#height')).toHaveValue('160');
-    expect(await record(owner, ids.a)).toEqual(stored);
-    expect(await reference(owner)).toBe(savedReference);
-  });
-}
+test('shell: immediate Save commits the current edit, then another edit warns without changing its reference', async ({ page }) => {
+  const { owner, ids } = await openCommittedPatient(page, { shell: true, pro: false });
+  const before = await record(owner, ids.a);
+  await observeRealSave(owner);
+  // Do not wait for the ordinary 300/400ms input debounces before Save.
+  await owner.locator('#height').fill('159');
+  const immediate = await owner.evaluate(() => window.VildaDataImportExport.getSaveReadiness?.() || null);
+  if (immediate) expect(immediate.ready, 'ordinary input debounce does not block an explicit Save').toBe(true);
+  await saveByVisibleMenu(page, owner);
+  await expectSaveState(owner, 'saved');
+  const committed = await lastCommit(owner);
+  expect(committed.snapshot.payload.user.height).toBe(159);
+  expect((await record(owner, ids.a)).snapshotCount).toBe(before.snapshotCount + 1);
+  const savedReference = await reference(owner);
+  expect(JSON.parse(savedReference).core.user.height).toBe(159);
+  await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'saved');
+  await owner.locator('#height').fill('160');
+  await expectSaveState(owner, 'dirty');
+  await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'dirty');
+  expect(await reference(owner)).toBe(savedReference);
+  const stored = await record(owner, ids.a);
+  await cancelNativeClear(owner);
+  await expect(owner.locator('#height')).toHaveValue('160');
+  expect(await record(owner, ids.a)).toEqual(stored);
+  expect(await reference(owner)).toBe(savedReference);
+});
 
 test('an SGA producer changing the form after durable commit stays Dirty against the exact committed snapshot', async ({ page }) => {
   const fixture = await openSgaFixture(page);

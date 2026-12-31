@@ -81,26 +81,6 @@ test('„Redukcja masy” i wpis z nazwiskiem dopisanym po pomiarach wracają po
   await expect(page.locator('#gbRapidTitle')).toBeVisible();
 });
 
-test('dieta lekka z „Zaleceń dietetycznych” i wpis z nazwiskiem poprawionym po pomiarach wracają po F5 i zapisują się bez zmian', async ({ page }) => {
-  await createFictionalVault(page);
-  await openAnonymousForm(page);
-  await wpisz(page, { lastName: 'Fikcyjn', firstName: 'Kontrolny', ...POMIAR, height: '155', weight: '80' });
-  await expect(karta(page)).toContainText(/≤\s2\s050\skcal/);
-  await wybierz(page, 'dietLevel', 'light');
-  await expect(karta(page)).toContainText(/≤\s2\s200\skcal/);
-  await wpisz(page, { lastName: 'Fikcyjny' });
-  const przed = await wizyta(page);
-  expect(przed).toBeTruthy();
-
-  await odswiez(page);
-  await expect(page.locator('#gbRapidTitle')).toBeVisible();
-  await expect(page.locator('#dietLevel')).toHaveValue('light');
-  await expect(karta(page)).toContainText(/≤\s2\s200\skcal/);
-  expect(await wizyta(page)).toBe(przed);
-  await zapisz(page);
-  expect(await zapisana(page, 'Kontrolny')).toEqual([{ visitId: przed, name: 'Fikcyjny Kontrolny', kopia: 'Fikcyjny Kontrolny', dieta: 'light', wybrana: true }]);
-});
-
 test('konto Free, dorosły z nadmiarem masy: dieta lekka z „Drogi do normy” i jej limit zostają po dwóch F5', async ({ page }) => {
   const { frame } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true });
   await wpisz(frame, { age: '35', ageMonths: '0', height: '180', weight: '95' });

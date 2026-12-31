@@ -131,7 +131,7 @@ test('editing a historical visit can cancel, trash all its versions and restore 
   await expect(weightDelta).toContainText('46');
 });
 
-test('trashing the sole visit leaves the patient available for a new consultation and restoration on a phone', { tag: '@gabinet-webkit' }, async ({ page }) => {
+test('trashing the sole visit leaves the patient available for a new consultation and restoration on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { frame, ids } = await prepareGabinet(page);
   const original = await frame.evaluate(async patientId => {
@@ -275,118 +275,115 @@ test('a trash confirmation cannot remove another revision or survive a patient s
 });
 
 // P-OTYLOSC-DO-KARTY, etap 4, PR A. Okno wpisu nie oznacza jeszcze wizyty, więc notatki zapisuje tu produkcyjne `zapisz`.
-for (const [label, viewport] of [['komputer', null], ['telefon', { width: 390, height: 844 }]]) {
-  test(`wpis leczenia otyłości z wizyty: szczegóły, ostrzeżenie przed Koszem i znak przy wpisie (${label})`, async ({ page }) => {
-    if (viewport) await page.setViewportSize(viewport);
-    const pageErrors = [];
-    page.on('pageerror', error => pageErrors.push(error.message));
-    const { frame, ids } = await prepareGabinet(page);
-    const { first, second } = await frame.evaluate(async patientId => {
-      const vault = window.VildaVault, D = window.VildaDziennikOtylosci;
-      const [base] = await vault.getPatientVisits(patientId), visits = [];
-      for (const [day, weight] of [['2026-09-18', 74.6], ['2026-11-15', 73.9]]) {
-        const visit = window.VildaVisitContext.create({ patientId, clinicalDateISO: day });
-        await vault.savePatient({ ...base.payload, visit, user: { ...base.payload.user, measuredAtISO: day, weight } }, { patientId, dedup: false });
-        visits.push({ visitId: visit.visitId, clinicalDateISO: day });
-      }
-      const [a, b] = visits;
-      const zapisz = async (akcja, wizyta) => {
-        const plan = D.planDzialania(D.zloz(await vault.listPatientNotesForPatient(patientId), []), patientId, akcja, { wizyta });
-        if (!plan.ok) throw new Error(JSON.stringify(plan.bledy));
-        await D.zapisz(patientId, plan.wersje, { vault, isCurrent: () => true });
-        return plan.entryId;
-      };
-      const dane = nad => ({ type: 'continue', dateISO: '2026-09-18', ageYears: 13, ageMonths: 3, weight: 74.6, weightSource: 'gabinet', height: 158,
-        heightSource: 'gabinet', drug: 'Wegovy (semaglutyd) – s.c. 1×/tydz.', dose: '1 mg / tydz.', comment: 'Fikcyjny komentarz do wpisu', ...nad });
-      await zapisz({ rodzaj: 'dodaj', dane: dane({ type: 'start', dateISO: '2026-06-17', ageMonths: 0, dose: '0,25 mg / tydz.', comment: '' }) }, null);
-      await vault.savePatientNoteOnce({ id: crypto.randomUUID(), patientId, title: 'Fikcyjna notatka lekarza', body: 'Fikcyjna obserwacja z wizyty',
-        category: 'observation', clinicalDateISO: a.clinicalDateISO, visitContext: { version: 1, ...a } }, { requireActiveVisit: true, isCurrent: () => true });
-      const id = await zapisz({ rodzaj: 'dodaj', dane: dane() }, { ...a, pomiar: true });
-      await zapisz({ rodzaj: 'popraw', id, dane: dane({ weight: 74.2 }) }, b);
-      return { first: a.visitId, second: b.visitId };
-    }, ids.a);
-    await choosePatient(frame, 'Antoni');
-    const header = headerOf(frame), history = frame.locator('#vhomeVisitHistory'), detail = frame.locator('#vhomeVisitDetail');
-    const fits = locator => locator.evaluate(node => node.scrollWidth <= node.clientWidth + 1);
-    await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
-    // Kartka: notatka lekarza, a nie wpis leczenia.
-    await expect(history.locator('.vhs-paper .vhs-note').filter({ hasText: 'Fikcyjna obserwacja z wizyty' })).toHaveCount(1);
-    await expect(history).not.toContainText(/vildaOtylosc|Leczenie otyłości/);
-    await history.getByRole('button', { name: 'Lista', exact: true }).click();
-    for (const [visitId, tytul, tresc] of [
-      [first, 'Kontynuacja z 18.09.2026 · Wegovy 1\u00a0mg\u00a0/\u00a0tydz.', '74,6 kg · 158 cm (gabinet)\nFikcyjny komentarz do wpisu'],
-      [second, 'Poprawka: Kontynuacja z 18.09.2026', '74,2 kg · 158 cm (gabinet)\nFikcyjny komentarz do wpisu'],
-    ]) {
-      await history.locator(`.vhs-list button[data-visit-id="${visitId}"]`).click();
-      const group = detail.locator('.vvisit-documents').filter({ has: frame.locator('h4', { hasText: 'Leczenie otyłości' }) });
-      await expect(group.locator('li')).toHaveCount(1);
-      expect(await group.locator('li strong').textContent()).toBe(tytul);
-      expect(await group.locator('li p').textContent()).toBe(tresc);
-      await expect(group.locator('li span')).toHaveCount(0);
-      await expect(detail.locator('.vvisit-documents')).toHaveCount(visitId === first ? 2 : 1);
-      await expect(detail).not.toContainText(/vildaOtylosc|nie edytuj/);
-      expect(await fits(detail)).toBe(true);
-      await detail.getByRole('button', { name: 'Zamknij podgląd wizyty', exact: true }).click();
-      await expect(detail).toHaveCount(0);
+test('wpis leczenia otyłości z wizyty: szczegóły, ostrzeżenie przed Koszem i znak przy wpisie (komputer)', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  const { frame, ids } = await prepareGabinet(page);
+  const { first, second } = await frame.evaluate(async patientId => {
+    const vault = window.VildaVault, D = window.VildaDziennikOtylosci;
+    const [base] = await vault.getPatientVisits(patientId), visits = [];
+    for (const [day, weight] of [['2026-09-18', 74.6], ['2026-11-15', 73.9]]) {
+      const visit = window.VildaVisitContext.create({ patientId, clinicalDateISO: day });
+      await vault.savePatient({ ...base.payload, visit, user: { ...base.payload.user, measuredAtISO: day, weight } }, { patientId, dedup: false });
+      visits.push({ visitId: visit.visitId, clinicalDateISO: day });
     }
+    const [a, b] = visits;
+    const zapisz = async (akcja, wizyta) => {
+      const plan = D.planDzialania(D.zloz(await vault.listPatientNotesForPatient(patientId), []), patientId, akcja, { wizyta });
+      if (!plan.ok) throw new Error(JSON.stringify(plan.bledy));
+      await D.zapisz(patientId, plan.wersje, { vault, isCurrent: () => true });
+      return plan.entryId;
+    };
+    const dane = nad => ({ type: 'continue', dateISO: '2026-09-18', ageYears: 13, ageMonths: 3, weight: 74.6, weightSource: 'gabinet', height: 158,
+      heightSource: 'gabinet', drug: 'Wegovy (semaglutyd) – s.c. 1×/tydz.', dose: '1 mg / tydz.', comment: 'Fikcyjny komentarz do wpisu', ...nad });
+    await zapisz({ rodzaj: 'dodaj', dane: dane({ type: 'start', dateISO: '2026-06-17', ageMonths: 0, dose: '0,25 mg / tydz.', comment: '' }) }, null);
+    await vault.savePatientNoteOnce({ id: crypto.randomUUID(), patientId, title: 'Fikcyjna notatka lekarza', body: 'Fikcyjna obserwacja z wizyty',
+      category: 'observation', clinicalDateISO: a.clinicalDateISO, visitContext: { version: 1, ...a } }, { requireActiveVisit: true, isCurrent: () => true });
+    const id = await zapisz({ rodzaj: 'dodaj', dane: dane() }, { ...a, pomiar: true });
+    await zapisz({ rodzaj: 'popraw', id, dane: dane({ weight: 74.2 }) }, b);
+    return { first: a.visitId, second: b.visitId };
+  }, ids.a);
+  await choosePatient(frame, 'Antoni');
+  const header = headerOf(frame), history = frame.locator('#vhomeVisitHistory'), detail = frame.locator('#vhomeVisitDetail');
+  const fits = locator => locator.evaluate(node => node.scrollWidth <= node.clientWidth + 1);
+  await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
+  // Kartka: notatka lekarza, a nie wpis leczenia.
+  await expect(history.locator('.vhs-paper .vhs-note').filter({ hasText: 'Fikcyjna obserwacja z wizyty' })).toHaveCount(1);
+  await expect(history).not.toContainText(/vildaOtylosc|Leczenie otyłości/);
+  await history.getByRole('button', { name: 'Lista', exact: true }).click();
+  for (const [visitId, tytul, tresc] of [
+    [first, 'Kontynuacja z 18.09.2026 · Wegovy 1\u00a0mg\u00a0/\u00a0tydz.', '74,6 kg · 158 cm (gabinet)\nFikcyjny komentarz do wpisu'],
+    [second, 'Poprawka: Kontynuacja z 18.09.2026', '74,2 kg · 158 cm (gabinet)\nFikcyjny komentarz do wpisu'],
+  ]) {
+    await history.locator(`.vhs-list button[data-visit-id="${visitId}"]`).click();
+    const group = detail.locator('.vvisit-documents').filter({ has: frame.locator('h4', { hasText: 'Leczenie otyłości' }) });
+    await expect(group.locator('li')).toHaveCount(1);
+    expect(await group.locator('li strong').textContent()).toBe(tytul);
+    expect(await group.locator('li p').textContent()).toBe(tresc);
+    await expect(group.locator('li span')).toHaveCount(0);
+    await expect(detail.locator('.vvisit-documents')).toHaveCount(visitId === first ? 2 : 1);
+    await expect(detail).not.toContainText(/vildaOtylosc|nie edytuj/);
+    expect(await fits(detail)).toBe(true);
+    await detail.getByRole('button', { name: 'Zamknij podgląd wizyty', exact: true }).click();
+    await expect(detail).toHaveCount(0);
+  }
 
-    // Wizyta, w której wpis tylko poprawiono: okno jak dotąd.
-    await editVisit(frame, second);
-    let confirmation = await openTrashConfirmation(frame);
-    await expect(confirmation).toContainText('15.11.2026');
-    await expect(confirmation).not.toContainText('leczenia otyłości');
-    await confirmation.getByRole('button', { name: 'Anuluj', exact: true }).click();
-    await runCardAction(frame, 'finish');
-    await expect(header.locator('[data-home-encounter]')).toHaveText('Nowa wizyta', { timeout: 15_000 });
+  // Wizyta, w której wpis tylko poprawiono: okno jak dotąd.
+  await editVisit(frame, second);
+  let confirmation = await openTrashConfirmation(frame);
+  await expect(confirmation).toContainText('15.11.2026');
+  await expect(confirmation).not.toContainText('leczenia otyłości');
+  await confirmation.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await runCardAction(frame, 'finish');
+  await expect(header.locator('[data-home-encounter]')).toHaveText('Nowa wizyta', { timeout: 15_000 });
 
-    // Wizyta, w której wpis dodano. Drugie kliknięcie podczas odczytu wpisów niczego nie uruchamia.
-    await editVisit(frame, first);
-    await frame.evaluate(() => {
-      const history = window.VildaHomeVisitHistory;
-      window.__odczyty = 0;
-      window.VildaHomeVisitHistory = { ...history, wpisyDoKosza: async (...args) => {
-        window.__odczyty++;
-        await new Promise(resolve => { window.__dokoncz = resolve; });
-        return history.wpisyDoKosza(...args);
-      } };
-    });
-    await openTrashConfirmation(frame);
-    confirmation = await openTrashConfirmation(frame);
-    expect(await frame.evaluate(() => window.__odczyty)).toBe(1);
-    await expect(confirmation).toBeHidden();
-    await frame.evaluate(() => window.__dokoncz());
-    await expect(confirmation).toBeVisible();
-    await expect(confirmation.locator('.vhome-dialog-body p').last()).toHaveText('W tej wizycie dodano wpis leczenia otyłości: Kontynuacja z 18.09.2026. '
-      + 'Wpis zostanie i nadal będzie się liczył. Jeśli jest błędny, najpierw usuń go w tej wizycie.');
-    expect(await fits(confirmation)).toBe(true);
-    const move = confirmation.getByRole('button', { name: 'Przenieś do kosza', exact: true });
-    for (const button of [move, confirmation.getByRole('button', { name: 'Anuluj', exact: true })]) await expect(button).toBeInViewport({ ratio: 1 });
-    await move.click();
-    await expect(confirmation).toBeHidden({ timeout: 15_000 });
-    await expect.poll(async () => (await activeVisits(frame, ids.a)).map(row => row.id)).not.toContain(first);
-
-    // Karta: wpis zostaje i ma znak, który znika po przywróceniu wizyty.
-    const card = frame.locator(`${ROOT} [data-treatment-module="otylosc"]`);
-    const entry = card.locator('.vdo-item[data-date="2026-09-18"]');
-    async function showEntries() {
-      await header.getByRole('tab', { name: 'Przegląd', exact: true }).click();
-      // Po Koszu i przywróceniu Karta rysuje się od nowa: showCardTab rozpoznaje układ dopiero po widocznej nawigacji.
-      await expect(frame.locator(`${NATIVE} .vhome-b1-mobile-select, ${NATIVE} .vhome-b1-nav [data-tab="treatment"]`)
-        .filter({ visible: true })).toHaveCount(1);
-      await showCardTab(frame, 'treatment');
-      await card.locator('.vilda-ko-seg [data-widok="wpisy"]').click();
-      await expect(entry).toBeVisible();
-      await expect(entry).toContainText('74,2 kg');
-    }
-    await showEntries();
-    await expect(entry.locator('.vdo-znak')).toHaveText('wizyta w koszu');
-    await expect(card.locator('.vdo-znak:visible')).toHaveCount(1);
-    expect(await fits(entry)).toBe(true);
-    await restoreVisit(frame, '18.09.2026');
-    await expect.poll(async () => (await activeVisits(frame, ids.a)).map(row => row.id)).toContain(first);
-    await showEntries();
-    await expect(entry.locator('.vdo-znak')).toBeHidden();
-    await expect(entry.locator('.vdo-znak')).toHaveText('');
-    expect(pageErrors).toEqual([]);
+  // Wizyta, w której wpis dodano. Drugie kliknięcie podczas odczytu wpisów niczego nie uruchamia.
+  await editVisit(frame, first);
+  await frame.evaluate(() => {
+    const history = window.VildaHomeVisitHistory;
+    window.__odczyty = 0;
+    window.VildaHomeVisitHistory = { ...history, wpisyDoKosza: async (...args) => {
+      window.__odczyty++;
+      await new Promise(resolve => { window.__dokoncz = resolve; });
+      return history.wpisyDoKosza(...args);
+    } };
   });
-}
+  await openTrashConfirmation(frame);
+  confirmation = await openTrashConfirmation(frame);
+  expect(await frame.evaluate(() => window.__odczyty)).toBe(1);
+  await expect(confirmation).toBeHidden();
+  await frame.evaluate(() => window.__dokoncz());
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation.locator('.vhome-dialog-body p').last()).toHaveText('W tej wizycie dodano wpis leczenia otyłości: Kontynuacja z 18.09.2026. '
+    + 'Wpis zostanie i nadal będzie się liczył. Jeśli jest błędny, najpierw usuń go w tej wizycie.');
+  expect(await fits(confirmation)).toBe(true);
+  const move = confirmation.getByRole('button', { name: 'Przenieś do kosza', exact: true });
+  for (const button of [move, confirmation.getByRole('button', { name: 'Anuluj', exact: true })]) await expect(button).toBeInViewport({ ratio: 1 });
+  await move.click();
+  await expect(confirmation).toBeHidden({ timeout: 15_000 });
+  await expect.poll(async () => (await activeVisits(frame, ids.a)).map(row => row.id)).not.toContain(first);
+
+  // Karta: wpis zostaje i ma znak, który znika po przywróceniu wizyty.
+  const card = frame.locator(`${ROOT} [data-treatment-module="otylosc"]`);
+  const entry = card.locator('.vdo-item[data-date="2026-09-18"]');
+  async function showEntries() {
+    await header.getByRole('tab', { name: 'Przegląd', exact: true }).click();
+    // Po Koszu i przywróceniu Karta rysuje się od nowa: showCardTab rozpoznaje układ dopiero po widocznej nawigacji.
+    await expect(frame.locator(`${NATIVE} .vhome-b1-mobile-select, ${NATIVE} .vhome-b1-nav [data-tab="treatment"]`)
+      .filter({ visible: true })).toHaveCount(1);
+    await showCardTab(frame, 'treatment');
+    await card.locator('.vilda-ko-seg [data-widok="wpisy"]').click();
+    await expect(entry).toBeVisible();
+    await expect(entry).toContainText('74,2 kg');
+  }
+  await showEntries();
+  await expect(entry.locator('.vdo-znak')).toHaveText('wizyta w koszu');
+  await expect(card.locator('.vdo-znak:visible')).toHaveCount(1);
+  expect(await fits(entry)).toBe(true);
+  await restoreVisit(frame, '18.09.2026');
+  await expect.poll(async () => (await activeVisits(frame, ids.a)).map(row => row.id)).toContain(first);
+  await showEntries();
+  await expect(entry.locator('.vdo-znak')).toBeHidden();
+  await expect(entry.locator('.vdo-znak')).toHaveText('');
+  expect(pageErrors).toEqual([]);
+});

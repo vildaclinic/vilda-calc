@@ -2,32 +2,25 @@ import { expect, test } from '@playwright/test';
 import { startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { createFictionalVault } from '../support/centile-live-fixture.mjs';
 
-for (const person of [{ age: 12, sex: 'F', height: 150, weight: 60 }, { age: 42, sex: 'M', height: 178, weight: 108 }]) {
-  test('Gabinet pokazuje strategię i wskazówkę odpowiednią dla wieku ' + person.age, async ({page}) => {
-    test.setTimeout(180_000);
-    const {frame} = await createFictionalVault(page, {waitForAccountReadyBeforeReload:true});
-    await startAnonymousMeasurement(frame);
-    for (const [field, value] of Object.entries({age:person.age, ageMonths:0, height:person.height, weight:person.weight})) {
-      await frame.locator('#' + field).fill(String(value));
-    }
-    await frame.locator('#sex').selectOption(person.sex);
-    await frame.locator('[data-home-diet-open="energy"]').click();
-    const dialog = frame.getByRole('dialog', {name:'Zalecenia dietetyczne', exact:true});
-    await dialog.getByRole('tab', {name:'Plan żywieniowy', exact:true}).click();
-    const strategy = dialog.getByRole('combobox', {name:'Strategia', exact:true});
-    const hint = 'U dzieci stabilizacja masy może być właściwa tylko w wybranych sytuacjach klinicznych.';
-    if (person.age === 12) {
-      await expect(strategy.locator('option')).toHaveText(['Redukcja masy', 'Stabilizacja masy']);
-      await strategy.selectOption({label:'Stabilizacja masy'});
-      await expect(strategy.locator('option:checked')).toHaveText('Stabilizacja masy');
-      await expect(dialog.getByText(hint, {exact:true})).toBeVisible();
-      await expect(strategy).toHaveAccessibleDescription(hint);
-    } else {
-      await expect(strategy.locator('option')).toHaveText(['Redukcja masy']);
-      await expect(dialog.getByText(hint, {exact:true})).toHaveCount(0);
-    }
-  });
-}
+test('Gabinet pokazuje strategię i wskazówkę odpowiednią dla wieku 12', async ({page}) => {
+  test.setTimeout(180_000);
+  const {frame} = await createFictionalVault(page, {waitForAccountReadyBeforeReload:true});
+  await startAnonymousMeasurement(frame);
+  for (const [field, value] of Object.entries({age:12, ageMonths:0, height:150, weight:60})) {
+    await frame.locator('#' + field).fill(String(value));
+  }
+  await frame.locator('#sex').selectOption('F');
+  await frame.locator('[data-home-diet-open="energy"]').click();
+  const dialog = frame.getByRole('dialog', {name:'Zalecenia dietetyczne', exact:true});
+  await dialog.getByRole('tab', {name:'Plan żywieniowy', exact:true}).click();
+  const strategy = dialog.getByRole('combobox', {name:'Strategia', exact:true});
+  const hint = 'U dzieci stabilizacja masy może być właściwa tylko w wybranych sytuacjach klinicznych.';
+  await expect(strategy.locator('option')).toHaveText(['Redukcja masy', 'Stabilizacja masy']);
+  await strategy.selectOption({label:'Stabilizacja masy'});
+  await expect(strategy.locator('option:checked')).toHaveText('Stabilizacja masy');
+  await expect(dialog.getByText(hint, {exact:true})).toBeVisible();
+  await expect(strategy).toHaveAccessibleDescription(hint);
+});
 
 // P-DIETA-POPRAWKI rata J (2026-09-22) — siedem poprawek właściciela w karcie „Zalecenia dietetyczne”:
 //  1. u dorosłego nie ma podpowiedzi o stabilizacji u dzieci ani znaczka ℹ;
@@ -93,65 +86,6 @@ function policz(page, s) {
   }, s);
 }
 
-const RUCH_A = 'Zalecana jest aktywność fizyczna o łącznym czasie 150–300 minut tygodniowo, rozłożona na większość dni, w tym 2–3 sesje ćwiczeń wzmacniających mięśnie. Pomaga też więcej zwykłego ruchu w ciągu dnia: schody zamiast windy, spacer zamiast krótkiej jazdy autem, przerwy od siedzenia.';
-const ALKOHOL = 'Alkohol jest kaloryczny, ale przede wszystkim szkodliwy dla zdrowia – zwiększa m.in. ryzyko nowotworów; nie ma bezpiecznej ilości spożycia.';
-
-test('dorosły: bez podpowiedzi o dzieciach i ℹ, niedostępne flagi ukryte (nie wyszarzone), ruch A, alkohol osobno', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  // najpierw dziecko z zaznaczonymi flagami — po przejściu na dorosłego mają zniknąć, po powrocie wrócić ze stanem
-  const dz = await policz(page, { age: 12, sex: 'F', w: 60, h: 150, rowiesnik: true });
-  expect(dz.hint).toBe(true);
-  expect(dz.flagi.vitDSuppFlag.widoczna).toBe(true); expect(dz.flagi.peerMassFlag.widoczna).toBe(true); expect(dz.flagi.peerMassFlag.checked).toBe(true);
-
-  const a = await policz(page, { age: 42, sex: 'M', w: 108, h: 178, rowiesnik: true });
-  expect(a.strategia).toBe('reduction');
-  expect(a.hint, 'podpowiedź o stabilizacji u dzieci widoczna u dorosłego').toBe(false);
-  expect(a.ikona).toBe(false);
-  for (const id of ['growthEndedFlag', 'vitDSuppFlag', 'hydrationFlag', 'peerMassFlag']) {
-    expect(a.flagi[id].hidden, id + ' bez atrybutu hidden').toBe(true);
-    expect(a.flagi[id].widoczna, id + ' nadal widoczna u dorosłego').toBe(false);
-  }
-  expect(a.flagi.journeyFlag.widoczna).toBe(true); expect(a.flagi.nutritionNormsFlag.widoczna).toBe(true);
-  expect(a.flagi.journeyFlag.hidden).toBe(false);
-
-  // 3. ruch — zdanie A i punkty raportu
-  expect(norm(a.zdania.ruch[0])).toBe(RUCH_A);
-  expect(a.punkty.ruch.map(norm)).toEqual([
-    '150–300 minut aktywności fizycznej tygodniowo, rozłożone na większość dni',
-    '2–3 sesje ćwiczeń wzmacniających mięśnie',
-    'więcej zwykłego ruchu w ciągu dnia: schody, spacer, przerwy od siedzenia'
-  ]);
-  expect(a.text).not.toContain('spontanicznej');
-
-  // 4. alkohol: osobne zdanie (rola talerz), wyliczanka bez „alkohol”
-  const talerz = (a.zdania.talerz || []).map(norm);
-  expect(talerz[0]).toContain('należy ograniczyć słodkie napoje, słodycze i żywność wysoko przetworzoną.');
-  expect(talerz[0]).not.toContain('alkohol');
-  expect(talerz.filter((z) => z === ALKOHOL).length).toBe(1);
-  expect((a.punkty.talerz || []).map(norm)).toContain('mniej: słodkie napoje, słodycze i żywność wysoko przetworzona');
-  expect((a.punkty.talerz || []).map(norm).filter((p) => /^mniej:/u.test(p) && /alkohol/u.test(p)).length).toBe(0);
-  expect(a.text).not.toContain('Przeciętna masa');
-
-  // powrót do dziecka: flagi znów widoczne i nadal zaznaczone
-  const dz2 = await policz(page, { age: 12, sex: 'F', w: 60, h: 150, flagi: {} });
-  expect(dz2.hint).toBe(true);
-  expect(dz2.flagi.vitDSuppFlag.widoczna).toBe(true); expect(dz2.flagi.vitDSuppFlag.hidden).toBe(false);
-  expect(dz2.flagi.peerMassFlag.widoczna).toBe(true);
-});
-
-test('dorosły w normie: wyliczanka talerza bez „alkohol”, osobne zdanie o alkoholu dokładnie raz', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  const n = await policz(page, { age: 40, sex: 'M', w: 70, h: 178 });
-  expect(n.strategia).toBe('utrzymanie');
-  const talerz = (n.zdania.talerz || []).map(norm);
-  expect(talerz[0]).not.toContain('alkohol');
-  expect(talerz.filter((z) => z === ALKOHOL).length).toBe(1);
-  expect(norm(n.text)).not.toContain('napoje, alkohol');
-  expect((n.punkty.talerz || []).map(norm).filter((p) => /alkohol/u.test(p) && /^mniej:/u.test(p)).length).toBe(0);
-});
-
 test('nastolatek z otyłością: pierwszy szczebel drabinki w akapicie o masie; rówieśnik tylko z opcji, osobnym akapitem', async ({ page }) => {
   test.setTimeout(120_000);
   await otworz(page);
@@ -179,46 +113,6 @@ test('nastolatek z otyłością: pierwszy szczebel drabinki w akapicie o masie; 
   expect(Math.abs(88 - q - dz)).toBeLessThan(0.11);
   // osobny akapit: między „etapami.” a zdaniem o rówieśniku nie ma innego tekstu tego samego akapitu w textOutput (nowa linia)
   expect(z.text.replace(/[\u00A0\u202F]/g, ' ')).toMatch(/etapami\.\s*\n[\s\S]*?Przeciętna masa ciała rówieśnika/u);
-});
-
-test('młodsze dziecko: „Waga dziecka” z pierwszym celem, bez rówieśnika; stabilizacja bez rówieśnika', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  const r = await policz(page, { age: 8, sex: 'M', w: 45, h: 130 });
-  expect(r.strategia).toBe('reduction');
-  const t = norm(r.text);
-  const sz = r.drab && r.drab.szczebel;
-  if (sz && sz.masa < 45 && sz.masa > r.masa.gornaNormaKg) {
-    expect(t).toContain('Waga dziecka: 45,0 kg. Pierwszy cel to ok. ' + przec(sz.masa, 1) + ' kg, czyli około ' + przec(45 - sz.masa, 1)
-      + (sz.klucz === 'reinehr' ? ' kg mniej; już taka zmiana poprawia ciśnienie i wyniki badań krwi (cholesterol, trójglicerydy).' : ' kg mniej (' + sz.opis + ').') + ' Aby masa ciała znalazła się w górnej granicy normy dla wieku i wzrostu, powinna wynosić ok. '
-      + przec(r.masa.gornaNormaKg, 1) + ' kg.');
-  } else {
-    expect(t).toContain('Waga dziecka: 45,0 kg. Aby masa ciała znalazła się w górnej granicy normy dla wieku i wzrostu, masa ciała powinna wynosić ok. ' + przec(r.masa.gornaNormaKg, 1) + ' kg');
-  }
-  expect(t).not.toContain('Przeciętna waga');
-  const p = await policz(page, { age: 8, sex: 'M', w: 45, h: 130, rowiesnik: true });
-  expect(norm(p.text)).toMatch(/Przeciętna waga rówieśnika o takim wzroście i w tym wieku to ok\. \d+,\d kg, co oznacza, że masa ciała dziecka jest o \d+,\d kg wyższa niż średnia\./u);
-  // stabilizacja (nastolatek) — bez szczebla i bez rówieśnika
-  const st = await policz(page, { age: 13, sex: 'F', w: 60, h: 150, flagi: { stabilizationToggle: true, reduceToggle: false } });
-  if (st.strategia === 'stabilization') {
-    expect(norm(st.text)).toContain('Zalecane jest utrzymanie obecnej masy ciała podczas dalszego wzrastania');
-    expect(st.text).not.toContain('Pierwszy cel');
-    expect(st.text).not.toContain('Przeciętna masa');
-  }
-});
-
-test('nawodnienie: norma łącznie z jedzeniem plus pasmo dla napojów (70–80 %), także na kartce raportu', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  const n = await policz(page, { age: 14, sex: 'M', w: 75, h: 165 });
-  expect(n.plyny && n.plyny.litry).toBe(2.35);
-  expect(n.plyny.napojeOdL).toBeCloseTo(2.35 * 0.7, 6);
-  expect(n.plyny.napojeDoL).toBeCloseTo(2.35 * 0.8, 6);
-  expect(norm(n.text)).toContain('Zalecane jest odpowiednie nawodnienie: według polskich norm żywienia wystarczające spożycie płynów w tym wieku i tej płci wynosi około 2,35 l dziennie, licząc też wodę z jedzenia. Około 20–30 % tej ilości dają posiłki (zupy, owoce, warzywa, nabiał), więc w napojach potrzeba ok. 1,6–1,9 l dziennie, najlepiej wody i napojów niesłodzonych.');
-  expect(n.text).not.toContain('łącznie z wodą zawartą w pożywieniu');
-  expect(norm(n.raport.replace(/<[^>]+>/g, ' '))).toContain('2,35 l dziennie licząc wodę z jedzenia; w napojach ok. 1,6–1,9 l, najlepiej woda i napoje niesłodzone');
-  const d = await policz(page, { age: 3, sex: 'F', w: 22, h: 100 });
-  expect(norm(d.text)).toContain('wynosi około 1,25 l dziennie, licząc też wodę z jedzenia. Około 20–30 % tej ilości dają posiłki (zupy, owoce, warzywa, nabiał), więc w napojach potrzeba ok. 0,9–1,0 l dziennie');
 });
 
 test('zapis PDF: iOS z ekranu głównego → arkusz udostępniania z plikiem PDF; poza nim pobranie; toast wg drogi', async ({ page }) => {

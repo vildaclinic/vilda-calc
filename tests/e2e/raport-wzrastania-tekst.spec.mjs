@@ -75,32 +75,6 @@ test('ADV-REPORT-8: raport z okna wyboru PDF ma tekst, a nie zdjęcie strony', a
   expect(out.rozmiar).toBeGreaterThan(5000);
 });
 
-test('ADV-REPORT-8: okno wyboru PDF oddaje ten sam dokument tekstowy, gdy raport jest jedynym zaznaczonym', async ({ page }) => {
-  test.setTimeout(180_000);
-  await ustawPacjenta(page);
-
-  const out = await page.evaluate(async () => {
-    const paczka = await window.patientReportBuildSelectedPdfPackage(['growth']);
-    const bajty = new Uint8Array(await paczka.blob.arrayBuffer());
-    let tekst = '';
-    for (let i = 0; i < bajty.length; i += 1) tekst += String.fromCharCode(bajty[i]);
-    return {
-      vector: paczka.vector === true,
-      nazwa: paczka.filename,
-      obrazy: (tekst.match(/\/Subtype\s*\/Image/g) || []).length,
-      fonty: (tekst.match(/\/FontFile/g) || []).length,
-      producent: /jsPDF/.test(tekst),
-    };
-  });
-
-  expect(out.vector).toBe(true);
-  expect(out.nazwa).toMatch(/^Raport_wzrastania.*\.pdf$/);
-  expect(out.fonty).toBeGreaterThan(0);
-  expect(out.obrazy).toBe(0);
-  // jsPDF składa strony z obrazów — jego obecność znaczyłaby powrót do wariantu rastrowego.
-  expect(out.producent).toBe(false);
-});
-
 // ADV-REPORT-10 (decyzja właściciela 2026-09-13): raport wzrastania zaznaczony RAZEM z innymi
 // raportami nie schodzi już do obrazu — wychodzi osobnym, wyszukiwalnym plikiem obok pakietu.
 test('ADV-REPORT-10: w pakiecie z innym raportem raport wzrastania idzie osobnym plikiem tekstowym', async ({ page }) => {

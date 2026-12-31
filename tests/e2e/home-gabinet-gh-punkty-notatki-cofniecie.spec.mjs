@@ -81,43 +81,6 @@ async function uniewaznijPunkt(page, przyczyna) {
   return dialog;
 }
 
-test('O 8 — „Unieważnij punkt”: nieudany zapis listy cofa notatkę; ponowienie z inną przyczyną (też nieudane) i z pierwszą — jedna notatka; po „Zakończ wizytę” i ponownym otwarciu strony bez zmian', async ({ page }) => {
-  const errors = [];
-  page.on('pageerror', e => errors.push(String(e)));
-  page.on('dialog', d => d.accept());
-  const { id } = await setup(page, { points: UW, firstName: 'Cofniecie-Uw' });
-  const visitId = await newVisit(page, id);
-  const przed = UW.map(p => [p.id, p.type]);
-
-  await psuj(page);
-  let dialog = await uniewaznijPunkt(page, 'Wpis omyłkowy');
-  await expect(dialog.locator('.vpt-ghp-alert')).toHaveText(NIE_UNIEWAZNIONO, { timeout: 20_000 });
-  expect(await notes(page, id)).toEqual([]);
-  expect(await working(page)).toEqual(przed);
-  await zamknij(page, dialog);
-
-  // Ponowne otwarcie okna, inna przyczyna — notatka poprzedniej próby nie blokuje (bez „konfliktu”), zapis znów się nie udaje.
-  dialog = await uniewaznijPunkt(page, 'Punkt zdublowany');
-  await expect(dialog.locator('.vpt-ghp-alert')).toHaveText(NIE_UNIEWAZNIONO, { timeout: 20_000 });
-  expect(await notes(page, id)).toEqual([]);
-  await zamknij(page, dialog);
-
-  await napraw(page);
-  await uniewaznijPunkt(page, 'Wpis omyłkowy');
-  await expect(page.locator(DIALOG)).toHaveCount(0, { timeout: 20_000 });
-  await quiet(page, id);
-  const po = przed.slice(0, 2);
-  expect(await working(page)).toEqual(po);
-  const notatki = [{ id: noteId(visitId, 'fikc-o8-k11'), reason: 'Przyczyna: Wpis omyłkowy.' }];
-  expect(await notes(page, id)).toEqual(notatki);
-  await expect.poll(() => invalidatedIds(page), { timeout: 15_000 }).toEqual(['fikc-o8-k11']);
-  await expect.poll(() => savedTypes(page, id, visitId), { timeout: 20_000 }).toEqual(po);
-
-  await sprawdzPoPrzeladowaniu(page, id, visitId, { zapisane: po, uniewaznione: ['fikc-o8-k11'],
-    aktywne: ['fikc-o8-k10', 'fikc-o8-w9'], notatki });
-  expect(errors).toEqual([]);
-});
-
 // „Połącz punkty”: Kontynuacja i Włączenie przy 10 l. 0 mies. (para zapisana w DocPro przed #1261).
 const GEN = { drug: 'Genotropin 12 mg' }, OMN = { drug: 'Omnitrope 10 mg' };
 const PARA = [point('fikc-o8-k8', 'continue', 8, 6, 23.0, 121.0, 0.6, GEN), point('fikc-o8-k', 'continue', 10, 0, 27.0, 130.0, 0.9, GEN),
@@ -213,52 +176,6 @@ test('O 8 — „Unieważnij cały kurs”: nieudany zapis listy cofa trzy notat
 
   await sprawdzPoPrzeladowaniu(page, id, visitId, { zapisane: po, uniewaznione: [...KURS1].sort(),
     aktywne: ['fikc-o8-k11b', 'fikc-o8-w10'], notatki });
-  expect(errors).toEqual([]);
-});
-
-async function polaczKursy(page, przyczyna) {
-  const dialog = await openEdit(page, 'fikc-o8-z9');
-  await dialog.getByRole('button', { name: 'Unieważnij punkt' }).click();
-  const bar = dialog.getByRole('alertdialog', { name: 'Potwierdź unieważnienie' });
-  await bar.getByRole('group', { name: 'Wybierz, co się stało:' }).getByRole('radio', { name: /^Przerwy w leczeniu nie było — połącz kursy/ }).check();
-  await bar.getByRole('group', { name: PRZYCZYNY }).getByRole('radio', { name: przyczyna }).check();
-  await bar.getByRole('button', { name: 'Połącz kursy' }).click();
-  return dialog;
-}
-
-test('O 8 — „Połącz kursy”: nieudany zapis listy cofa notatkę; ponowienie z inną przyczyną (też nieudane) i z pierwszą — jedna notatka; po „Zakończ wizytę” i ponownym otwarciu strony bez zmian', async ({ page }) => {
-  const errors = [];
-  page.on('pageerror', e => errors.push(String(e)));
-  page.on('dialog', d => d.accept());
-  const { id } = await setup(page, { points: KURSY, firstName: 'Cofniecie-Kursy' });
-  const visitId = await newVisit(page, id);
-  const przed = KURSY.map(p => [p.id, p.type]);
-
-  await psuj(page);
-  let dialog = await polaczKursy(page, 'Punkt zdublowany');
-  await expect(dialog.locator('.vpt-ghp-alert')).toHaveText(NIE_POLACZONO, { timeout: 20_000 });
-  expect(await notes(page, id)).toEqual([]);
-  expect(await working(page)).toEqual(przed);
-  await zamknij(page, dialog);
-
-  dialog = await polaczKursy(page, 'Wpis omyłkowy');
-  await expect(dialog.locator('.vpt-ghp-alert')).toHaveText(NIE_POLACZONO, { timeout: 20_000 });
-  expect(await notes(page, id)).toEqual([]);
-  await zamknij(page, dialog);
-
-  await napraw(page);
-  await polaczKursy(page, 'Punkt zdublowany');
-  await expect(page.locator(DIALOG)).toHaveCount(0, { timeout: 20_000 });
-  await quiet(page, id);
-  const po = [['fikc-o8-w7', 'start'], ['fikc-o8-k8b', 'continue'], ['fikc-o8-w10', 'continue'], ['fikc-o8-k11b', 'continue']];
-  expect(await working(page)).toEqual(po);
-  const notatki = [{ id: noteId(visitId, 'fikc-o8-z9'), reason: 'Przyczyna: Punkt zdublowany.' }];
-  expect(await notes(page, id)).toEqual(notatki);
-  await expect.poll(() => invalidatedIds(page), { timeout: 15_000 }).toEqual(['fikc-o8-z9']);
-  await expect.poll(() => savedTypes(page, id, visitId), { timeout: 20_000 }).toEqual(po);
-
-  await sprawdzPoPrzeladowaniu(page, id, visitId, { zapisane: po, uniewaznione: ['fikc-o8-z9'],
-    aktywne: ['fikc-o8-k11b', 'fikc-o8-k8b', 'fikc-o8-w10', 'fikc-o8-w7'].sort(), notatki });
   expect(errors).toEqual([]);
 });
 

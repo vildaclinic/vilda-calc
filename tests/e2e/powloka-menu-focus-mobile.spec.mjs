@@ -7,7 +7,6 @@ test.use({ serviceWorkers: 'block' });
 
 const MENU = '[data-vilda-chrome-drawer]';
 const TRIGGER = '[data-vilda-chrome-menu-btn]';
-const PANEL = `${MENU} [role="dialog"]`;
 const HASLO = 'E2e#FikcyjneMenuFocus!26';
 
 async function przygotuj(page, { host = true, width = 393, reduce = false } = {}) {
@@ -51,39 +50,6 @@ async function zamkniete(page) {
   await expect(page.locator(TRIGGER)).toHaveAttribute('aria-expanded', 'false');
 }
 
-const fokusWMenu = (page) => page.evaluate((selector) => {
-  const active = document.activeElement;
-  return Boolean(active && document.querySelector(selector)?.contains(active)
-    && active.getClientRects().length && getComputedStyle(active).visibility !== 'hidden');
-}, PANEL);
-
-async function klawiatura(page) {
-  await expect.poll(() => fokusWMenu(page), { message: 'otwarcie przenosi focus do dialogu menu' }).toBe(true);
-  await expect(page.locator(TRIGGER)).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator(PANEL)).toHaveAttribute('aria-modal', 'true');
-  const skraje = await page.locator(PANEL).evaluate((dialog) => {
-    const controls = [...dialog.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')]
-      .filter((el) => el.tabIndex >= 0 && !el.disabled
-        && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
-    const all = [...dialog.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')];
-    return { first: all.indexOf(controls[0]), last: all.indexOf(controls.at(-1)), count: controls.length };
-  });
-  expect(skraje.count, 'kontrola: w menu są dostępne kontrolki').toBeGreaterThan(2);
-  const controls = page.locator(`${PANEL} a[href],${PANEL} button,${PANEL} input,${PANEL} select,${PANEL} textarea,${PANEL} [tabindex]`);
-  await controls.nth(skraje.last).focus();
-  await page.keyboard.press('Tab');
-  await expect.poll(() => fokusWMenu(page), { message: 'Tab na końcu nie przechodzi do tła/iframe' }).toBe(true);
-  await expect(controls.nth(skraje.first), 'Tab naprawdę przechodzi do pierwszej kontrolki').toBeFocused();
-  await controls.nth(skraje.first).focus();
-  await page.keyboard.press('Shift+Tab');
-  await expect.poll(() => fokusWMenu(page), { message: 'Shift+Tab na początku nie przechodzi do nagłówka' }).toBe(true);
-  await expect(controls.nth(skraje.last), 'Shift+Tab naprawdę przechodzi do ostatniej kontrolki').toBeFocused();
-  for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']) {
-    await page.keyboard.press(key);
-    expect(await fokusWMenu(page), `focus po ${key} zostaje w widocznym dialogu`).toBe(true);
-  }
-}
-
 async function szerokosc(page) {
   const pomiar = await page.evaluate(() => {
     const iframe = [...document.querySelectorAll('iframe.app-pane')].find((el) => !el.hidden);
@@ -95,13 +61,6 @@ async function szerokosc(page) {
   if (pomiar.panel !== undefined) expect(pomiar.panel, 'brak poziomego przewijania aktywnej ramki')
     .toBeLessThanOrEqual(pomiar.panelViewport + 1);
 }
-
-const tlo = (page) => page.evaluate(() => ['header', '.desktop-layout', '#mobileBottomDock',
-  'iframe.app-pane[title="HOMA-IR"]'].map((selector) => {
-  const el = document.querySelector(selector);
-  return { selector, inert: el?.getAttribute('inert') ?? null,
-    tabindex: el?.getAttribute('tabindex') ?? null, ariaHidden: el?.getAttribute('aria-hidden') ?? null };
-}));
 
 test('host 393 px: wybór nowej i aktualnej trasy zamyka menu, focus oddaje panelowi i zachowuje HOMA', async ({ page }) => {
   await przygotuj(page);
@@ -137,44 +96,6 @@ test('host 393 px: wybór nowej i aktualnej trasy zamyka menu, focus oddaje pane
   await expect(homa.locator('#insulin')).toHaveValue('12');
   await homa.locator('#glucose').fill('91');
   await expect(homa.locator('#glucose')).toHaveValue('91'); // tło znów przyjmuje rzeczywistą edycję
-});
-
-test('host 393 px: Tab/Shift+Tab, Escape/przycisk/tło i szybkie reopen przywracają focus oraz atrybuty tła', async ({ page }) => {
-  await przygotuj(page);
-  const przed = await tlo(page);
-  await otworz(page, true);
-  await klawiatura(page);
-  await szerokosc(page);
-  for (const metoda of ['Escape', 'przycisk', 'tlo']) {
-    if (metoda === 'Escape') await page.keyboard.press('Escape');
-    else if (metoda === 'przycisk') await page.getByRole('button', { name: 'Zamknij menu', exact: true }).click();
-    else await page.locator(`${MENU} .chrome-drawer-backdrop`).click({ position: { x: 390, y: 450 } });
-    await zamkniete(page);
-    await expect(page.locator(TRIGGER)).toBeFocused();
-    expect(await tlo(page), 'wcześniejsze atrybuty tła są przywrócone').toEqual(przed);
-    await otworz(page, true);
-  }
-  // Zamknięcie i ponowne otwarcie przed zakończeniem animacji: timer poprzedniego
-  // zamknięcia nie może schować aktualnie otwartego dialogu.
-  await page.getByRole('button', { name: 'Zamknij menu', exact: true }).click();
-  await page.locator(TRIGGER).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator(MENU)).toHaveAttribute('aria-hidden', 'false');
-  await klawiatura(page);
-  const reopenedAt = await page.evaluate(() => performance.now());
-  // Negatywna kontrola starego cleanup (320 ms): obserwujemy stan także po jego
-  // deadline. Zwykłe oczekiwanie na otwarcie mogłoby skończyć się przed tym timerem.
-  await expect.poll(() => page.evaluate(({ selector, dialog, since }) => {
-    const menu = document.querySelector(selector);
-    return { deadline: performance.now() - since >= 400,
-      open: Boolean(menu && !menu.hidden && menu.getAttribute('aria-hidden') === 'false'
-        && document.body.classList.contains('chrome-drawer-open')),
-      focus: Boolean(document.querySelector(dialog)?.contains(document.activeElement)) };
-  }, { selector: MENU, dialog: PANEL, since: reopenedAt }),
-  { message: 'po dawnym cleanup dialog nadal jest otwarty i zachowuje focus' })
-    .toEqual({ deadline: true, open: true, focus: true });
-  await page.keyboard.press('Escape');
-  await zamkniete(page);
 });
 
 test('standalone 320 px reduced motion: blokada Dokumentów zostawia menu, Karta prowadzi do edytora notatki bez utraty fokusu', async ({ page }) => {
@@ -228,17 +149,3 @@ test('standalone 320 px reduced motion: blokada Dokumentów zostawia menu, Karta
   expect(await page.evaluate(async () => (await window.VildaVault.listAllPatientNotes()).length)).toBe(0);
 });
 
-test('standalone 393 px: klawiatura pozostaje w menu, anulowanie wraca do triggera, zwykły link otwiera stronę', async ({ page }) => {
-  await przygotuj(page, { host: false });
-  await otworz(page, true);
-  await klawiatura(page);
-  await page.keyboard.press('Escape');
-  await zamkniete(page);
-  await expect(page.locator(TRIGGER)).toBeFocused();
-  await otworz(page, true);
-  await page.locator(`${MENU} a[href="przelicznik-jednostek.html"]`).click();
-  await expect(page).toHaveURL(/\/przelicznik-jednostek\.html$/);
-  await zamkniete(page);
-  expect(await page.evaluate((selector) => !document.querySelector(selector)?.contains(document.activeElement), PANEL)).toBe(true);
-  await szerokosc(page);
-});

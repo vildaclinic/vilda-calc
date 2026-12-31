@@ -195,32 +195,3 @@ test('zablokowane pole tożsamości nie otwiera podpowiedzi pacjenta; wolne pole
   expect(await otwarcia(page), 'klawiatura na zablokowanym polu niczego nie otwiera ani nie wybiera').toBe(0);
   expect((await stan(page)).lastName).toBe('Fikcyjna');
 });
-
-test('docpro.html: to samo zachowanie na drugiej stronie, z kontrolą pozytywną', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworzZKontem(page);
-  await wpisz(page, { lastName: 'Fikcyjny', firstName: 'Jan', sex: 'M', age: '7', ageMonths: '0', weight: '24', height: '121' });
-  await zapisz(page);
-  await page.waitForTimeout(800);
-  await page.goto('/docpro.html', { waitUntil: 'load' });
-  await gotowe(page);
-  // DocPro chowa kalkulator za bramką PRO (html.vilda-pro-inactive → .container ukryty). Podpowiedź
-  // nie zależy od PRO; na potrzeby kliknięcia odsłaniamy kontener tak, jak widzi go użytkownik z planem.
-  await page.evaluate(() => {
-    document.documentElement.classList.remove('vilda-pro-inactive');
-    document.documentElement.classList.add('vilda-pro-active');
-  });
-  await page.waitForTimeout(2000);
-  await expect.poll(async () => (await stan(page)).lastNameRo, { message: 'docpro: nazwisko z kartoteki' }).toBe(true);
-  expect(await klikBezPodpowiedzi(page, '#lastName'), 'docpro: zablokowane pole nie otwiera listy').toBe(0);
-
-  // Kontrola pozytywna na tej stronie: po wyczyszczeniu podpowiedź działa.
-  await page.evaluate(() => window.clearAllData());
-  await expect.poll(() => page.evaluate(() => window.VildaPersistence.isAutosaveSuppressed()),
-    { message: 'zakończyła się pauza autosave po wyczyszczeniu', timeout: 10_000 }).toBe(false);
-  expect((await stan(page)).lastNameRo).toBe(false);
-  await page.locator('#lastName').click();
-  await page.keyboard.type('Fik');
-  await expect(lista(page), 'docpro: wolne pole podpowiada zapisanego pacjenta').toBeVisible({ timeout: 5000 });
-  await expect(lista(page).locator('.vilda-ac-row').first()).toContainText('Fikcyjny Jan');
-});

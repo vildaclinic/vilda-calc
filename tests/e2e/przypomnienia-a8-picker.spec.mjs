@@ -141,30 +141,3 @@ test('A8 can retry a failed header read while retaining the reminder draft', asy
   await expect(workspace.getByLabel('Treść przypomnienia', { exact: true })).toHaveValue('Fikcyjny szkic zachowany po błędzie listy');
   await expect(workspace.getByRole('button', { name: 'Zapisz przypomnienie', exact: true })).toBeDisabled();
 });
-
-test.describe('A8 touch patient selection', () => {
-  test.use({ isMobile: true, hasTouch: true, viewport: { width: 393, height: 480 } });
-
-  test('the searchable patient choice fits a reduced phone viewport and clears without losing the draft', async ({ page }) => {
-    const { ids } = await setup(page); await add(page);
-    const picker = page.locator(PICKER), workspace = page.locator(WORKSPACE);
-    const search = picker.getByRole('searchbox', { name: 'Szukaj pacjenta', exact: true });
-    await search.fill('antoni');
-    const option = picker.locator(`[data-patient-id="${ids.a}"]`);
-    await expect(option).toBeVisible();
-    const styles = await option.evaluate(node => {
-      const name = node.querySelector('.vb22-patient-name'), style = getComputedStyle(name);
-      return { height: node.getBoundingClientRect().height, size: style.fontSize, weight: style.fontWeight };
-    });
-    expect(styles.height).toBeGreaterThanOrEqual(44);
-    expect(styles.size).toBe('16.8px'); expect(styles.weight).toBe('400');
-    await choose(page, ids.a);
-    await workspace.getByLabel('Treść przypomnienia', { exact: true }).fill('Fikcyjny mobilny szkic po wyborze pacjenta');
-    await picker.getByRole('button', { name: 'Wyczyść wybór', exact: true }).tap();
-    await expect(search).toBeVisible();
-    await expect(workspace.getByLabel('Treść przypomnienia', { exact: true })).toHaveValue('Fikcyjny mobilny szkic po wyborze pacjenta');
-    await expect(workspace.getByRole('button', { name: 'Zapisz przypomnienie', exact: true })).toBeDisabled();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    await page.screenshot({ path: test.info().outputPath('a8-picker-phone.png') });
-  });
-});

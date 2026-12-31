@@ -9,9 +9,6 @@ import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixtur
 test.use({ serviceWorkers: 'block', reducedMotion: 'no-preference' });
 test.setTimeout(180_000);
 
-const MENU = '[data-vilda-chrome-drawer]';
-const TRIGGER = '[data-vilda-chrome-menu-btn]';
-
 async function harmlessCardPoint(page, frame, belowY) {
   const point = await frame.evaluate((below) => {
     const top = window.frameElement.getBoundingClientRect().top;
@@ -62,89 +59,3 @@ test('okienko pacjenta: dotknięcie treści karty zamyka okienko, a dotknięcie 
   await expect(pill).toHaveAttribute('aria-expanded', 'false');
 });
 
-async function openMenu(page) {
-  await page.locator(TRIGGER).click();
-  await expect(page.locator(MENU)).toHaveAttribute('aria-hidden', 'false');
-  await page.waitForFunction(() => [...document.querySelectorAll('.chrome-drawer-panel,.chrome-drawer-backdrop')]
-    .every((el) => el.getAnimations().every((animation) => animation.playState === 'finished')));
-}
-
-// Zamknięcie przyciskiem ✕ i odczyt stanu w tym samym zadaniu, bez czekania na klatkę.
-const closeAndRead = (page) => page.evaluate(() => {
-  const menu = document.querySelector('[data-vilda-chrome-drawer]');
-  menu.querySelector('.chrome-drawer-panel [data-vilda-chrome-drawer-close]').click();
-  const parts = [...menu.querySelectorAll('.chrome-drawer-panel,.chrome-drawer-backdrop')];
-  const width = innerWidth, height = innerHeight;
-  const hit = document.elementFromPoint(width - 12, Math.round(height / 2));
-  return {
-    hidden: menu.hidden, ariaHidden: menu.getAttribute('aria-hidden'), closing: menu.classList.contains('is-closing'),
-    bodyOpen: document.body.classList.contains('chrome-drawer-open'),
-    expanded: document.querySelector('[data-vilda-chrome-menu-btn]').getAttribute('aria-expanded'),
-    hitInsideMenu: !!hit && menu.contains(hit),
-    animations: parts.flatMap((el) => el.getAnimations().map((animation) => ({
-      name: animation.animationName, duration: animation.effect.getTiming().duration,
-      easing: animation.effect.getComputedTiming().easing,
-    }))),
-  };
-});
-
-test('menu boczne: wyjeżdża tym samym ruchem, strona pod nim działa od razu, ograniczony ruch bez animacji', async ({ page }) => {
-  const { frame } = await prepareGabinet(page);
-  await choosePatient(frame, 'Antoni');
-  const menu = page.locator(MENU);
-
-  await openMenu(page);
-  const openRight = await page.locator('.chrome-drawer-panel').evaluate((el) => el.getBoundingClientRect().right);
-  const closing = await closeAndRead(page);
-  expect(closing).toMatchObject({ hidden: false, ariaHidden: 'true', closing: true, bodyOpen: false, expanded: 'false', hitInsideMenu: false });
-  expect(closing.animations).toEqual(expect.arrayContaining([
-    expect.objectContaining({ name: 'chrome-drawer-leave', duration: 560 }),
-    expect.objectContaining({ name: 'chrome-drawer-backdrop-leave', duration: 440 }),
-  ]));
-  // Przeglądarka naprawdę interpoluje wyjazd: w połowie panel i tło są w ruchu.
-  const middle = await page.evaluate(async () => {
-    const menu = document.querySelector('[data-vilda-chrome-drawer]');
-    const panel = menu.querySelector('.chrome-drawer-panel'), backdrop = menu.querySelector('.chrome-drawer-backdrop');
-    const animations = [panel, backdrop].flatMap((el) => el.getAnimations());
-    animations.forEach((animation) => animation.pause());
-    await Promise.all(animations.map((animation) => animation.ready));
-    animations.forEach((animation) => { animation.currentTime = 140; });
-    const sample = { right: panel.getBoundingClientRect().right, backdrop: Number(getComputedStyle(backdrop).opacity), hidden: menu.hidden };
-    animations.forEach((animation) => animation.play());
-    return sample;
-  });
-  expect(middle.hidden).toBe(false);
-  expect(middle.right).toBeGreaterThan(1);
-  expect(middle.right).toBeLessThan(openRight - 1);
-  expect(middle.backdrop).toBeGreaterThan(0);
-  expect(middle.backdrop).toBeLessThan(1);
-  await expect(menu).toHaveAttribute('hidden', '');
-  await expect(menu).not.toHaveClass(/\bis-closing\b/u);
-  await expect(page.locator(TRIGGER)).toBeFocused();
-
-  // Ponowne otwarcie w trakcie wyjazdu: menu zostaje otwarte także po czasie starej animacji.
-  await openMenu(page);
-  await closeAndRead(page);
-  await page.locator(TRIGGER).click();
-  await expect(menu).toHaveAttribute('aria-hidden', 'false');
-  await expect(menu).not.toHaveClass(/\bis-closing\b/u);
-  await page.waitForTimeout(1200);
-  await expect(menu).not.toHaveAttribute('hidden', '');
-  await expect(menu).toHaveAttribute('aria-hidden', 'false');
-  await page.waitForFunction(() => [...document.querySelectorAll('.chrome-drawer-panel,.chrome-drawer-backdrop')]
-    .every((el) => el.getAnimations().every((animation) => animation.playState === 'finished')));
-
-  // Wybór pozycji menu: nawigacja startuje od razu, menu wyjeżdża nad nową stroną.
-  await page.locator('.chrome-drawer-panel').getByRole('link', { name: 'Jednostki lab.', exact: true }).tap();
-  await expect(menu).toHaveAttribute('aria-hidden', 'true');
-  await expect(menu).toHaveAttribute('hidden', '');
-  await expect(page.locator('iframe.app-pane:not([hidden])')).toHaveAttribute('title', /Jednostki|Lab/u);
-
-  // Ograniczony ruch: bez animacji wejścia i wyjścia, menu znika w tym samym zadaniu.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.locator(TRIGGER).click();
-  await expect(menu).toHaveAttribute('aria-hidden', 'false');
-  const reduced = await closeAndRead(page);
-  expect(reduced).toMatchObject({ hidden: true, ariaHidden: 'true', closing: false, bodyOpen: false, expanded: 'false' });
-  expect(reduced.animations).toEqual([]);
-});

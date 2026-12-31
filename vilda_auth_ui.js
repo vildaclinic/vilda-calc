@@ -3920,7 +3920,8 @@ function Ob_dzSiatki(wizyty, punkty, biezacy) {
   var Dz = i.VildaDziennikOtylosci;
   if (!Dz || typeof Dz.pomiaryDoSiatek != "function" || !Array.isArray(punkty) || !punkty.length) return baza;
   try {
-    var os = baza.concat(biezacy && biezacy.ageMonths != null ? [biezacy] : []);
+    // P-STATUS-OSTATNI-POMIAR: wizyta bez masy i wzrostu nie zasłania masy pacjenta z tego samego miesiąca.
+    var os = baza.concat(biezacy && biezacy.ageMonths != null && (biezacy.weight > 0 || biezacy.height > 0) ? [biezacy] : []);
     var dodaj = Dz.pomiaryDoSiatek(os, punkty).map(function (p) {
       return Object.assign({ sex: biezacy ? biezacy.sex : undefined }, p);
     });
@@ -4052,10 +4053,60 @@ function Sp_wiekDokladny(dobISO, dataISO, mies, populacja) {
     return null;
   }
 }
+/* P-STATUS-OSTATNI-POMIAR (tabela czeka na akceptację właściciela; ALGORITHMS.md): ostatnia wizyta bez masy albo wzrostu.
+   Sekcja „Pomiar” pokazuje wtedy ostatnie zmierzone wartości, każdą z jej datą i wiekiem (zrodloPomiaru, pomiarStatusu).
+   Tylko „Status”: formularz, zapis, dawki, tempo wzrastania i skopiowane podsumowanie biorą dalej bieżącą wizytę. */
+/** Dzień pomiaru z wizyty r (getPatientVisits albo { origin, clinicalDateISO, savedAtISO }): { dataISO, dataZ }. dataZ null —
+    data pomiaru. Bez daty urodzenia wieku nie da się z nią porównać, więc to tylko dzień wizyty („wizyta”), a w dawnym
+    zapisie dzień zapisu („zapis”). Z datą urodzenia, z którą wiek się nie zgadza, daty nie ma. */
+function Sp_dzienWizyty(u, r, mies, vault) {
+  var pewna = (r.origin === "explicit" ? Sp_dataWizyty(u, { savedAtISO: r.clinicalDateISO }, mies, vault) : null) || Sp_dataWizyty(u, r, mies, vault);
+  if (pewna || u.dobISO || !r.clinicalDateISO) return { dataISO: pewna || null, dataZ: null };
+  return { dataISO: r.clinicalDateISO, dataZ: r.origin === "explicit" ? "wizyta" : "zapis" };
+}
+/** Źródło pomiaru dla ostatniej wizyty c. wiersze — getPatientVisits (bez Kosza, jedna wersja wizyty, od najnowszej);
+    k — { wiekMies (wiek w wizycie c), vault, populacja }. null — „Status” jak dotąd. */
+function Sp_zrodlo(wiersze, c, k) {
+  var Dz = i.VildaDziennikOtylosci;
+  if (!Dz || typeof Dz.zrodloPomiaru != "function" || !Array.isArray(wiersze) || !c) return null;
+  var uzytkownik = function (r) { return r && r.payload && r.payload.user || {}; };
+  var maPomiar = function (r) { var u = uzytkownik(r); return parseFloat(u.height) > 0 || parseFloat(u.weight) > 0; };
+  var od = wiersze.findIndex(function (r) { return r && r.snapshotId === c.snapshotId; });
+  // Otwarty zapis nie jest ostatnią wizytą z pomiarem (np. zapisana dziś wizyta z dawną datą) — jak dotąd.
+  if (od < 0 || wiersze.slice(0, od).some(maPomiar) || maPomiar(wiersze[od]) && k.wiekMies == null) return null;
+  return Dz.zrodloPomiaru(wiersze.slice(od).map(function (r, nr) {
+    var u = uzytkownik(r), mies = nr === 0 ? k.wiekMies : u.age != null ? parseInt(u.age, 10) * 12 + (parseInt(u.ageMonths, 10) || 0) : null, dokl = null;
+    if (mies == null && u.dobISO && k.vault && typeof k.vault.calcAgeFromDOB == "function" && (u.measuredAtISO || r.savedAtISO)) {
+      var wiek = k.vault.calcAgeFromDOB(u.dobISO, u.measuredAtISO || r.savedAtISO);
+      if (wiek && isFinite(wiek.totalMonths)) mies = wiek.totalMonths;
+    }
+    try { if (mies != null && typeof i.vildaWiekPomiaruMies == "function") dokl = i.vildaWiekPomiaruMies(r.payload, null, mies, k.populacja); } catch (x) { dokl = null; }
+    var dzien = Sp_dzienWizyty(u, r, mies, k.vault);
+    return { masa: parseFloat(u.weight), wzrost: parseFloat(u.height), wiekMies: mies, wiekDokl: dokl, wiekPewny: !!u.dobISO, dataISO: dzien.dataISO, dataZ: dzien.dataZ };
+  }));
+}
+/** Linia nad zwykłymi kafelkami z wcześniejszej wizyty: „Pomiar z 10.09.2026, w wieku 13 lat 2 mies.”. Bez daty urodzenia
+    „Pomiar z wizyty …” (dawny zapis: „z zapisu …”), a bez żadnej daty „z wcześniejszej wizyty”. */
+function Sp_opisZrodla(p) {
+  return "Pomiar " + (p.dataISO ? Sp_odKiedy(p, p.wiekMies, "z ") : "z wcześniejszej wizyty") + ", w wieku " + Le(p.wiekMies).replace(/\.$/, "") + ".";
+}
+/** Brak płci: z kafelka zostaje sama liczba, bez centyla i koloru; kafelki zależne od płci znikają. */
+function Sp_surowy(kafel, xt) {
+  var l = kafel.querySelector(".vilda-patient-stat-label"), v = kafel.querySelector(".vilda-patient-stat-value");
+  return l && v && ["Wzrost", "Waga", "BMI"].indexOf(l.textContent) >= 0 ? xt(l.textContent, v.textContent, null, "neutral", null) : null;
+}
 /** Model sekcji „Pomiar”: { model (pomiarBiezacy), wiekMasy, wiekOdn: { mies, dokl } } albo null (Status jak dotąd). */
 function Sp_model(o, punkty) {
   var Dz = i.VildaDziennikOtylosci;
   if (!Dz || typeof Dz.pomiarBiezacy != "function" || !o || !o.bmi || o.wiekMies == null) return null;
+  if (o.zrodloPomiaru) {
+    var P = Dz.pomiarStatusu(o.zrodloPomiaru, punkty);
+    if (!P) return null;
+    var wiekZ = function (x) {
+      return x && { mies: Math.floor(x.wiekMies), dokl: x.zWizyty ? x.wiekDokl : Sp_wiekDokladny(o.user && o.user.dobISO || null, x.dataISO, x.wiekMies, o.populacja) };
+    };
+    return { model: P, bezPlci: !!o.bezPlci, wiekMasy: wiekZ(P.masa), wiekWzr: wiekZ(P.wzrost), wiekOdn: wiekZ(P.odniesienie) || wiekZ(P.masa), wiekPod: wiekZ(P.masaPodKreska) };
+  }
   if (!Array.isArray(punkty) || !punkty.length) return null;
   var M = Dz.pomiarBiezacy({ wiekMies: o.wiekMies, masa: o.masa, wzrost: o.wzrost, dataISO: Sp_dataWizyty(o.user, o.migawka, o.wiekMies, o.vault) }, punkty);
   if (!M) return null;
@@ -4070,6 +4121,10 @@ function Sp_model(o, punkty) {
 function Sp_kiedy(dataISO, mies) {
   return Sp_dataPL(dataISO) || "w wieku " + Le(mies);
 }
+/** Kiedy zmierzono x: jak + data, a gdy jest tylko dzień wizyty albo zapisu — „z wizyty …”, „z zapisu …”. */
+function Sp_odKiedy(x, mies, jak) {
+  return x.dataISO && x.dataZ ? (x.dataZ === "zapis" ? "z zapisu " : "z wizyty ") + Sp_dataPL(x.dataISO) : jak + Sp_kiedy(x.dataISO, mies);
+}
 /** „masa 12.11 · wzrost 13.10” — bez roku, gdy obie daty są z tego samego roku; bez daty — wiek pomiaru. */
 function Sp_para(masa, wzrost) {
   var a = masa && masa.dataISO, b = wzrost && wzrost.dataISO;
@@ -4080,10 +4135,10 @@ function Sp_linia(tekst, mocne) {
   return e("div", { class: "vilda-patient-stat-zr" + (mocne ? " vilda-patient-stat-zr--mocne" : ""), text: tekst });
 }
 /** Linia „data + źródło” pod wartością kafelka (źródło jak we „Wpisach leczenia”: gabinet / pacjent). */
-function Sp_liniaZr(dataISO, mies, zrodlo) {
+function Sp_liniaZr(dataISO, mies, zrodlo, dataZ) {
   var z = zrodlo === "pacjent" ? "pacjent" : "gabinet";
   return e("div", { class: "vilda-patient-stat-zr" }, [
-    e("span", { text: Sp_dataPL(dataISO) || Le(mies) }),
+    e("span", { text: dataISO ? (dataZ ? dataZ + " " : "") + Sp_dataPL(dataISO) : Le(mies) }),
     e("span", { class: "vilda-zr-src" + (z === "pacjent" ? " vilda-zr-src--pacjent" : ""), text: z })
   ]);
 }
@@ -4117,10 +4172,12 @@ function Sp_szac(kafel) {
     plec, zrodlo (siatka), populacja (Ob_populacja; bez niej centyli i Cole'a nie ma), odniesienieDoroslego, kafelki (kafelki wizyty — z nich zostają te, których reguła nie dotyczy). */
 function Sp_kafelki(S, o) {
   var M = S.model, Tb = o.bmi, St = o.St, et = o.et, xt = o.xt, tryb = M.tryb, odn = M.odniesienie;
-  var wM = S.wiekMasy, wO = S.wiekOdn, dorosly = wM.mies > 216;
+  var wM = S.wiekMasy, wO = S.wiekOdn, wW = S.wiekWzr || wO, dorosly = wM.mies > 216, bez = !!S.bezPlci;
+  var pod = M.masaPodKreska === undefined ? odn : M.masaPodKreska, wP = S.wiekPod || wO;
+  var brakuje = M.brak === "masa" ? "potrzebny pomiar masy" : "potrzebny pomiar wzrostu";
   var wiekDo = function (w) { return w.dokl != null ? w.dokl : w.mies; };
   var centyl = function (wartosc, w, metryka) {
-    if (w.mies > 216) return null;
+    if (w.mies > 216 || bez) return null;
     try {
       var r = o.En(wartosc, o.plec, w.mies / 12, metryka, o.zrodlo, { wiekMies: w.dokl }, o.populacja);
       return r && r.percentile != null ? r.percentile : null;
@@ -4128,26 +4185,27 @@ function Sp_kafelki(S, o) {
       return null;
     }
   };
-  var kolorCentyla = function (c) { return c == null ? null : c < 3 || c > 97 ? "alert" : c < 10 || c > 90 ? "improve" : null; };
+  var kolorCentyla = function (c) { return c == null ? bez ? "neutral" : null : c < 3 || c > 97 ? "alert" : c < 10 || c > 90 ? "improve" : null; };
   var bmiZ = function (masa, wzrost) {
     try { return masa > 0 && wzrost > 0 ? Tb.bmi({ masaKg: masa, wzrostCm: wzrost }) : null; } catch (x) { return null; }
   };
   // Ocena BMI w wieku pomiaru w: dziecko — centyl i kolor kategorii z silnika; dorosły — stopień i jego kolor.
   var ocenBmi = function (bmi, w) {
     if (bmi == null) return null;
+    if (bez) return { etykieta: null, kolor: "neutral" };
     if (w.mies > 216) {
       var k = Tb.kategoriaDorosly(bmi);
       return { etykieta: k.etykieta || null, kolor: k.kolor === "alert" ? "alert" : k.kolor === "improve" ? "improve" : null };
     }
     if (!o.populacja) return { etykieta: null, kolor: null };
-    var bez = Sp_bezBmi(o.populacja, wiekDo(w));
-    if (bez) return { etykieta: null, kolor: "neutral", bez: bez };
+    var bezSiatki = Sp_bezBmi(o.populacja, wiekDo(w));
+    if (bezSiatki) return { etykieta: null, kolor: "neutral", bez: bezSiatki };
     var r = Tb.ocen({ bmi: bmi, plec: o.plec, wiekMies: wiekDo(w), zrodlo: o.zrodlo, populacja: o.populacja });
     var c = typeof r.centyl == "number" && isFinite(r.centyl) ? r.centyl : null;
     return { etykieta: c != null ? et(c) : null, kolor: r.kategoria && r.kategoria.kolor || null };
   };
   var coleZ = function (bmi, w) {
-    if (bmi == null || w.mies > 216 || !o.populacja || typeof Tb.cole != "function") return null;
+    if (bmi == null || bez || w.mies > 216 || !o.populacja || typeof Tb.cole != "function") return null;
     try {
       var r = Tb.cole({ bmi: bmi, plec: o.plec, wiekMies: wiekDo(w), zrodlo: o.zrodlo, populacja: o.populacja });
       return r && isFinite(r.cole) ? { v: r.cole, kolor: r.kategoria && r.kategoria.kolor || null } : null;
@@ -4158,51 +4216,51 @@ function Sp_kafelki(S, o) {
   var bmiNowe = M.wzrost && tryb !== "zmierzone" ? bmiZ(M.masa.wartosc, M.wzrost.wartosc) : null;
   var bmiZm = odn && odn.masa != null ? bmiZ(odn.masa, odn.wzrost) : null;
   var para = M.wzrost ? Sp_para(M.masa, M.wzrost) : "";
-  var zPomiaru = odn ? "z pomiaru " + Sp_kiedy(odn.dataISO, wO.mies) : "";
-  var zmierzone = odn ? "zmierzone " + Sp_kiedy(odn.dataISO, wO.mies) : "";
+  var zPomiaru = odn ? Sp_odKiedy(odn, wO.mies, "z pomiaru ") : "";
+  var zmierzone = odn ? Sp_odKiedy(odn, wO.mies, "zmierzone ") : "";
   var out = [];
 
   if (M.wzrost) {
     var kW;
-    if (dorosly) {
+    if (dorosly || wW.mies > 216) {
       var sc = null, siatka = null;
       try {
         var SD = i.VildaSdsWzrostu, od = o.odniesienieDoroslego;
-        var sr = SD && typeof SD.policz == "function" && od && o.populacja ? SD.policz({ wzrost: M.wzrost.wartosc, plec: o.plec, wiekMies: od.wiekMies, zrodlo: od.zrodlo, populacja: o.populacja }) : null;
+        var sr = SD && typeof SD.policz == "function" && od && o.populacja && !bez ? SD.policz({ wzrost: M.wzrost.wartosc, plec: o.plec, wiekMies: od.wiekMies, zrodlo: od.zrodlo, populacja: o.populacja }) : null;
         if (sr && typeof sr.centyl == "number" && isFinite(sr.centyl)) { sc = sr.centyl; siatka = sr.siatka || null; }
       } catch (x) {
         sc = null; siatka = null;
       }
       kW = xt("Wzrost", St(M.wzrost.wartosc) + " cm", sc != null ? et(sc) : null, "neutral", sc != null ? "odniesienie: 18-latkowie" + (siatka ? ", " + siatka : "") : null);
     } else {
-      var cW = centyl(M.wzrost.wartosc, wO, "HT");
+      var cW = centyl(M.wzrost.wartosc, wW, "HT");
       kW = xt("Wzrost", St(M.wzrost.wartosc) + " cm", cW != null ? et(cW) : null, kolorCentyla(cW), null);
     }
-    kW.appendChild(Sp_liniaZr(M.wzrost.dataISO, wO.mies, M.wzrost.zrodlo));
+    kW.appendChild(Sp_liniaZr(M.wzrost.dataISO, wW.mies, M.wzrost.zrodlo, M.wzrost.dataZ));
     out.push(kW);
   }
 
   var kM;
   if (dorosly) {
     // Masa dorosłego nie ma własnej normy — kolor dzieli z BMI, ale tylko z BMI pełnego (nie z „≈”).
-    var oM = (tryb === "pomiar" || tryb === "pelne") && bmiNowe != null ? ocenBmi(bmiNowe, wM) : null;
+    var oM = !bez && (tryb === "pomiar" || tryb === "pelne") && bmiNowe != null ? ocenBmi(bmiNowe, wM) : null;
     kM = xt("Waga", St(M.masa.wartosc) + " kg", oM ? "ocena wg BMI" : null, oM ? oM.kolor : "neutral", null);
   } else {
     var cM = centyl(M.masa.wartosc, wM, "WT");
     kM = xt("Waga", St(M.masa.wartosc) + " kg", cM != null ? et(cM) : null, kolorCentyla(cM), null);
   }
-  kM.appendChild(Sp_liniaZr(M.masa.dataISO, wM.mies, M.masa.zrodlo));
-  if (odn && odn.masa != null) {
-    var opisO = St(odn.masa) + " kg", kolO;
-    if (wO.mies > 216) {
-      var oO = ocenBmi(bmiZm, wO);
+  kM.appendChild(Sp_liniaZr(M.masa.dataISO, wM.mies, M.masa.zrodlo, M.masa.dataZ));
+  if (pod && pod.masa != null) {
+    var opisO = St(pod.masa) + " kg", kolO;
+    if (wP.mies > 216) {
+      var oO = ocenBmi(pod === odn ? bmiZm : bmiZ(pod.masa, tryb === "pelne" ? M.wzrost.wartosc : null), wP);
       kolO = oO ? oO.kolor : null;
     } else {
-      var cO = centyl(odn.masa, wO, "WT");
+      var cO = centyl(pod.masa, wP, "WT");
       if (cO != null) opisO += " · " + et(cO);
       kolO = kolorCentyla(cO);
     }
-    Sp_dodajZm(kM, Sp_liniaZr(odn.dataISO, wO.mies, odn.zrodloMasy), opisO, kolO);
+    Sp_dodajZm(kM, Sp_liniaZr(pod.dataISO, wP.mies, pod.zrodloMasy, pod.dataZ), opisO, kolO);
   }
   out.push(kM);
 
@@ -4222,7 +4280,7 @@ function Sp_kafelki(S, o) {
   } else if (tryb === "zmierzone" && bmiZm != null) {
     var oT = ocenBmi(bmiZm, wO), kT = xt("BMI", St(bmiZm) + " kg/m²", oT.etykieta || oT.bez || null, oT.kolor, null);
     kT.appendChild(Sp_linia(zPomiaru));
-    kT.appendChild(Sp_linia("potrzebny pomiar wzrostu", true));
+    kT.appendChild(Sp_linia(brakuje, true));
     out.push(kT);
   }
 
@@ -4238,12 +4296,12 @@ function Sp_kafelki(S, o) {
     } else if (tryb === "zmierzone" && cZ) {
       kC = xt("Wskaźnik Cole'a", St(cZ.v) + "%", null, cZ.kolor, null);
       kC.appendChild(Sp_linia(zPomiaru));
-      kC.appendChild(Sp_linia("potrzebny pomiar wzrostu", true));
+      kC.appendChild(Sp_linia(brakuje, true));
     }
     if (kC) out.push(kC);
   }
 
-  if (dorosly && bmiNowe != null && typeof Tb.celMasyDorosly == "function") {
+  if (dorosly && !bez && bmiNowe != null && typeof Tb.celMasyDorosly == "function") {
     // Masa docelowa i próg pośredni — wszystkie liczby z VildaBmi.celMasyDorosly; przy „≈” także ze znakiem „≈”.
     var cel;
     try { cel = Tb.celMasyDorosly({ wzrostCm: M.wzrost.wartosc, masaKg: M.masa.wartosc, populacja: o.populacja }); } catch (x) { cel = null; }
@@ -4261,7 +4319,7 @@ function Sp_kafelki(S, o) {
 
   // Kafelki wizyty, których reguła nie dotyczy (obwód talii, talia / wzrost, skale odniesienia) — bez zmian, w swojej kolejności.
   var moje = { "Wzrost": 1, "Waga": 1, "Masa": 1, "BMI": 1, "Wskaźnik Cole'a": 1, "Masa ciała docelowa": 1, "Masa ciała w normie": 1 };
-  (o.kafelki || []).forEach(function (k) {
+  if (!bez) (o.kafelki || []).forEach(function (k) {
     var l = k && k.firstChild ? k.firstChild.textContent : "";
     if (!Object.prototype.hasOwnProperty.call(moje, l)) out.push(k);
   });
@@ -4274,19 +4332,31 @@ function Sp_miesiecy(n) {
 /** Linia nad kafelkami: z jakich dni są masa i wzrost i co z nich wynika dla BMI. */
 function Sp_nota(S) {
   var M = S.model, t = M.tryb, dorosly = S.wiekMasy.mies > 216;
+  if (M.masa.zWizyty) return ""; // P-STATUS-OSTATNI-POMIAR: masa z wizyty, więc daty wystarczą w kafelkach
+  var samoBmi = dorosly || S.bezPlci, wiekWzr = (S.wiekWzr || S.wiekOdn).mies;
   var zr = function (z) { return z === "pacjent" ? "od pacjenta" : "gabinet"; };
-  var zDnia = function (x, mies) { return x.dataISO ? "z " + Sp_dataPL(x.dataISO) : "z wieku " + Le(mies); };
+  var zDnia = function (x, mies) { return x.dataISO ? Sp_odKiedy(x, mies, "z ") : "z wieku " + Le(mies); };
   var masa = "Masa " + zDnia(M.masa, S.wiekMasy.mies) + " — " + zr(M.masa.zrodlo) + " (Wpisy leczenia).";
-  if (t === "pomiar") {
+  if (t === "pomiar" && !M.wzrost.zWizyty) {
     return M.masa.zrodlo === M.wzrost.zrodlo
       ? "Masa i wzrost " + zDnia(M.masa, S.wiekMasy.mies) + " — " + zr(M.masa.zrodlo) + " (Wpisy leczenia)."
       : "Masa " + zDnia(M.masa, S.wiekMasy.mies) + " — " + zr(M.masa.zrodlo) + ", wzrost — " + zr(M.wzrost.zrodlo) + " (Wpisy leczenia).";
   }
   if (!M.wzrost) return masa + " Wzrostu nie zmierzono, więc BMI nie ma.";
-  var wzrost = "Wzrost " + zDnia(M.wzrost, S.wiekOdn.mies) + " — " + zr(M.wzrost.zrodlo) + ".";
-  if (t === "pelne") return masa + " " + wzrost + " U dorosłego wzrost się nie zmienia, więc BMI i masa docelowa liczą się z nowej masy i tego wzrostu.";
-  if (t === "szacunek") return masa + " " + wzrost + " " + (dorosly ? "BMI przeliczone" : "BMI i wskaźnik Cole'a przeliczone") + " z tych dwóch pomiarów (≈), bez oceny kolorem.";
-  return masa + " " + (dorosly ? "Wzrost i BMI" : "Wzrost, BMI i wskaźnik Cole'a") + " z pomiaru " + Sp_kiedy(M.wzrost.dataISO, S.wiekOdn.mies)
+  var wzrost = "Wzrost " + zDnia(M.wzrost, wiekWzr) + " — " + zr(M.wzrost.zrodlo) + ".";
+  if (t === "pomiar") return masa + " " + wzrost;
+  if (t === "pelne") return masa + " " + wzrost + " U dorosłego wzrost się nie zmienia, więc " + (S.bezPlci ? "BMI liczy się" : "BMI i masa docelowa liczą się") + " z nowej masy i tego wzrostu.";
+  if (t === "szacunek") return masa + " " + wzrost + " " + (samoBmi ? "BMI przeliczone" : "BMI i wskaźnik Cole'a przeliczone") + " z tych dwóch pomiarów (≈), bez oceny kolorem.";
+  var wyniki = samoBmi ? "BMI" : "BMI i wskaźnik Cole'a", odn = M.odniesienie;
+  if (M.brak === "masa") return masa + " " + wzrost + (odn ? " " + wyniki + " " + Sp_odKiedy(odn, S.wiekOdn.mies, "z pomiaru ") + ", bo masa jest starsza niż wzrost." : "");
+  // Bez pewnego odstępu nie piszemy „ponad 3 miesiące”.
+  if (M.odstepPewny === false) return masa + " " + wzrost + (odn ? " " + wyniki + " " + Sp_odKiedy(odn, S.wiekOdn.mies, "z pomiaru ") + "." : "")
+    + " Nie wiadomo, ile czasu minęło między tymi pomiarami, więc BMI nie jest przeliczane z nowej masy.";
+  if (S.wiekWzr && (!odn || odn.dataISO !== M.wzrost.dataISO || odn.wiekMies !== M.wzrost.wiekMies)) {
+    return masa + " " + wzrost + (odn ? " " + wyniki + " " + Sp_odKiedy(odn, S.wiekOdn.mies, "z pomiaru ") + "." : "")
+      + " Wzrost ma ponad " + Sp_miesiecy(M.regula.maksOdstepMies) + ", więc BMI nie jest przeliczane z nowej masy.";
+  }
+  return masa + " " + (samoBmi ? "Wzrost i BMI" : "Wzrost, BMI i wskaźnik Cole'a") + " " + Sp_odKiedy(M.wzrost, S.wiekOdn.mies, "z pomiaru ")
     + ": wzrost ma ponad " + Sp_miesiecy(M.regula.maksOdstepMies) + ", więc BMI nie jest przeliczane z nowej masy.";
 }
 /** Sekcja „Pomiar” zakładki „Status”. Bez nowszej masy w dzienniku — te same węzły co dotąd (nagłówek, linia wieku,
@@ -4295,10 +4365,11 @@ function Sp_sekcja(o) {
   if (!o || !o.host || !Array.isArray(o.kafelki) || !o.kafelki.length || typeof o.xt != "function") return false;
   var Dz = i.VildaDziennikOtylosci;
   if (!Dz || typeof Dz.pomiarBiezacy != "function" || !o.bmi || o.wiekMies == null) return false;
-  var bazowe = o.kafelki.slice();
+  var bazowe = o.bezPlci ? o.kafelki.map(function (k) { return Sp_surowy(k, o.xt); }).filter(Boolean) : o.kafelki.slice();
   var naglowek = e("p", { class: "vilda-patient-section-h", text: "Pomiar" });
   var nota = o.nota ? e("p", { class: "vilda-patient-age-note", text: o.nota }) : null;
   var siatka = e("div", { class: "vilda-patient-stats-grid" }, bazowe);
+  if (o.bezPlci) siatka.setAttribute("data-bez-plci", "");
   o.host.appendChild(naglowek);
   if (nota) o.host.appendChild(nota);
   o.host.appendChild(siatka);
@@ -4325,7 +4396,7 @@ function Sp_sekcja(o) {
     else siatka.removeAttribute("data-pomiar");
   }
   var punkty0 = typeof Ob_dzPunkty == "function" ? Ob_dzPunkty(o.rekord, o.notatki) : null;
-  if (Array.isArray(punkty0) && punkty0.length) rysuj(punkty0);
+  if (o.zrodloPomiaru || Array.isArray(punkty0) && punkty0.length) rysuj(punkty0);
   if (typeof Ob_dzSluchacze != "undefined") Ob_dzSluchacze.push({ pid: o.patientId, ct: o.isCurrent ? siatka : o.host,
     home: !!o.isCurrent, isCurrent: o.isCurrent, fn: function (stan) { rysuj(stan && stan.punkty); } });
   return true;
@@ -7073,6 +7144,9 @@ if(HomeInline&&HomeInline.snapshotId)d=HomeInline.historicalSnapshots(d);var c=d
 // Gdy rekord nie ma zapisanego wieku, a ma date urodzenia, liczymy wiek NA DATE POMIARU
 // (user.measuredAtISO, w ostatecznosci data zapisu snapshotu) — nadal wiek pomiaru, nie dzisiejszy.
 var Gb0=null;if(b==null&&m.dobISO&&typeof o.calcAgeFromDOB=="function"){var Gb1=typeof m.measuredAtISO=="string"&&m.measuredAtISO?m.measuredAtISO:c?.savedAtISO||c?.lastSavedAtISO||null;if(Gb1){var Gb2=o.calcAgeFromDOB(m.dobISO,Gb1);Gb2&&isFinite(Gb2.totalMonths)&&(Gb0=Gb2.totalMonths)}}var I=b!=null?b:Gb0,R=!1;/* P-WIEK-POMIARU (decyzja wlasciciela 2026-10-13): dokladny wiek z doby TEGO pomiaru (data urodzenia z rekordu, nigdy z formularza — Karta bywa innym pacjentem niz formularz) albo null = pelne miesiace I. *//* P-KARTA-POPULACJA: populacja norm pacjenta tej Karty — jedna dla „Statusu”, leczenia GH i otylosci, siatek, porownania, prognoz i schowka. */var KartaPopulacja=Ob_populacja(s,l);var Gw0=null;try{typeof i.vildaWiekPomiaruMies=="function"&&I!=null&&(Gw0=i.vildaWiekPomiaruMies(s,null,I,KartaPopulacja))}catch{Gw0=null}var Gw1={wiekMies:Gw0};z&&isFinite(z.totalMonths)&&I!=null&&z.totalMonths!==I&&(R=!0);
+/* P-STATUS-OSTATNI-POMIAR: PsZ — skąd „Status” bierze masę i wzrost, gdy ostatnia wizyta nie ma obu; null = jak dotąd. PsUstaw podstawia pomiar źródła TYLKO na czas liczenia i budowy kafelków „Pomiar”; zaraz potem wracają wartości bieżącej wizyty (tempo, siatki, nagłówek, schowek). */
+var PsZ=null;if(HomeJournalStatus&&c&&!(D>0&&M>0)&&typeof Sp_zrodlo=="function"&&typeof o.getPatientVisits=="function")try{PsZ=Sp_zrodlo(HomeVisitRows||await o.getPatientVisits(t),c,{wiekMies:I,vault:o,populacja:KartaPopulacja})}catch(ct){Ot("status ostatni pomiar",ct)}
+var PsBiez=[D,M,I,Gw0],PsBaza=PsZ&&[PsZ.baza.wzrost,PsZ.baza.masa,PsZ.baza.wiekMies,PsZ.baza.wiekDokl],PsDodatkowe,PsUstaw=function(ct){if(!PsZ)return;D=ct[0];M=ct[1];I=ct[2];Gw0=ct[3];Gw1={wiekMies:Gw0};$=D>0&&M>0?M/Math.pow(D/100,2):null;tt=I!=null&&I>216;ht=I!=null&&isFinite(I)?I/12:W};
 var H=[];try{var V=await o.listPatientTimelineEvents(t);V=V?.clinicalMeasurements||V;H=(V||[]).filter(function(ct){return ct&&ct.type==="measurement"&&ct.height!=null}).map(function(ct){return{ageMonths:ct.ageMonths,ageYears:typeof ct.ageYears=="number"?ct.ageYears:ct.ageMonths/12,height:ct.height,weight:ct.weight,sex:ct.sex||S,boneAgeYears:ct.boneAgeYears,dateISO:ct.dateISO,uid:ct.uid}})}catch(ct){Ot("showPatientCard listPatientTimelineEvents for charts",ct),H=(k.measurements||[]).filter(function(Lt){return Lt&&Lt.height!=null})}/* P-OTYLOSC-SIATKI: H zostaje listą wizyt (Status, PDF); siatki i analiza — GdHSiatki z dziennikiem (we()). */var GdHWizyty=H,GdDzPunktyAkt=null,GdHWykres=H;/* P-SIATKI-SAMA-MASA (prośba właściciela 2026-12-08): wizyta z samą masą (bez wzrostu) jest na osi czasu sejfu, ale nie na liście wizyt H. Siatki i analiza trajektorii Karty biorą ją z GdHWykres; wizyta ze wzrostem z tego samego miesiąca wygrywa. H (Status, PDF, zakres) — bez zmian. */try{var GdHMasa=[];(Array.isArray(V)?V:[]).forEach(function(ct){if(!ct||ct.type!=="measurement"||ct.height!=null||!(typeof ct.weight=="number"&&isFinite(ct.weight)&&ct.weight>0))return;var Gm=Ma(ct);if(!isFinite(Gm)||H.concat(GdHMasa).some(function(Lt){return Math.abs(Ma(Lt)-Gm)<1}))return;GdHMasa.push({ageMonths:ct.ageMonths,ageYears:typeof ct.ageYears=="number"?ct.ageYears:Gm/12,height:null,weight:ct.weight,sex:ct.sex||S,boneAgeYears:ct.boneAgeYears})});GdHMasa.length&&(GdHWykres=H.concat(GdHMasa).sort(function(ct,Lt){return Ma(ct)-Ma(Lt)}))}catch(ct){Ot("showPatientCard wizyty z sama masa",ct)}var GdHSiatki=GdHWykres;if(!HomeMayDisplay(GdBilet)||!remReadCurrent(CareReadOwner)||SearchReturnToken&&!remSearchCurrentReturn(SearchReturnToken))return;if(GdTlo){var GdMiejsce=bn();if(GdMiejsce&&GdMiejsce.screen==="card"&&GdMiejsce.patientId===t)r.activeTab=GdMiejsce.tab||"antro"}
 // A background card refresh preserves the live plan/record position. Capture it
 // after reads, so a selection made while they were pending is the one restored.
@@ -7120,7 +7194,7 @@ function patientVelocity(){
 var Tm=patientVelocity(),Tf=tempoEngine?.formatuj(Tm),
   ut=Tm?.cmPerYear??null,wt=!!k.isLosingGrowth,bt=!!Tm?.alarm;
 const tempoParams={tempo:Tm,tempoMeasurements,currentUid:tempoCurrent.uid,currentDateISO:tempoCurrent.dateISO};
-H.sort(function(ct,Lt){return Ma(ct)-Ma(Lt)});var $=null;D!=null&&M!=null&&D>0&&($=M/Math.pow(D/100,2));var ot=null,gt=null,yt=null,tt=I!=null&&I>216,it=S,ht=I!=null&&isFinite(I)?I/12:W;try{if(!tt&&ht!=null&&isFinite(ht)){if(D!=null){var _=En(D,it,ht,"HT",h,Gw1,KartaPopulacja);_&&_.percentile!=null&&(ot=_.percentile)}if(M!=null){var Q=En(M,it,ht,"WT",h,Gw1,KartaPopulacja);Q&&Q.percentile!=null&&(gt=Q.percentile)}}var Tb=i.VildaBmi&&typeof i.VildaBmi.ocen=="function"?i.VildaBmi:null,Bk=null,Ck=null;if(!tt&&$!=null&&I!=null&&KartaPopulacja){if(Tb){/* P-BMI-3: kafelek BMI Karty z jednego wyniku silnika (wiek pomiaru, zrodlo preferowane): centyl i kolor kategorii (niedowaga < 5 c, alarm < 3 c, olbrzymia od 60 mies.). */var Bo=Tb.ocen({bmi:$,plec:it,wiekMies:Gw0!=null?Gw0:I,zrodlo:h,populacja:KartaPopulacja});typeof Bo.centyl=="number"&&isFinite(Bo.centyl)&&(yt=Bo.centyl),Bk=Bo.kategoria&&Bo.kategoria.kolor||null}}}catch{}var f=null;try{if(!tt&&$!=null&&I!=null&&KartaPopulacja){if(Tb){var Co=Tb.cole({bmi:$,plec:it,wiekMies:Gw0!=null?Gw0:I,zrodlo:h,populacja:KartaPopulacja});Co&&isFinite(Co.cole)&&(f=Co.cole,Ck=Co.kategoria&&Co.kategoria.kolor||null)}}}catch{}
+H.sort(function(ct,Lt){return Ma(ct)-Ma(Lt)});PsUstaw(PsBaza);var $=null;D!=null&&M!=null&&D>0&&($=M/Math.pow(D/100,2));var ot=null,gt=null,yt=null,tt=I!=null&&I>216,it=S,ht=I!=null&&isFinite(I)?I/12:W;try{if(!tt&&ht!=null&&isFinite(ht)){if(D!=null){var _=En(D,it,ht,"HT",h,Gw1,KartaPopulacja);_&&_.percentile!=null&&(ot=_.percentile)}if(M!=null){var Q=En(M,it,ht,"WT",h,Gw1,KartaPopulacja);Q&&Q.percentile!=null&&(gt=Q.percentile)}}var Tb=i.VildaBmi&&typeof i.VildaBmi.ocen=="function"?i.VildaBmi:null,Bk=null,Ck=null;if(!tt&&$!=null&&I!=null&&KartaPopulacja){if(Tb){/* P-BMI-3: kafelek BMI Karty z jednego wyniku silnika (wiek pomiaru, zrodlo preferowane): centyl i kolor kategorii (niedowaga < 5 c, alarm < 3 c, olbrzymia od 60 mies.). */var Bo=Tb.ocen({bmi:$,plec:it,wiekMies:Gw0!=null?Gw0:I,zrodlo:h,populacja:KartaPopulacja});typeof Bo.centyl=="number"&&isFinite(Bo.centyl)&&(yt=Bo.centyl),Bk=Bo.kategoria&&Bo.kategoria.kolor||null}}}catch{}var f=null;try{if(!tt&&$!=null&&I!=null&&KartaPopulacja){if(Tb){var Co=Tb.cole({bmi:$,plec:it,wiekMies:Gw0!=null?Gw0:I,zrodlo:h,populacja:KartaPopulacja});Co&&isFinite(Co.cole)&&(f=Co.cole,Ck=Co.kategoria&&Co.kategoria.kolor||null)}}}catch{}
 /* P-STATUS-DOROSLY: CENTYL WZROSTU DOROSLEGO NA SIATCE 18-LATKOW (decyzja wlasciciela
    2026-09-20). To samo odniesienie, ktore Karta stosuje juz do MPH (P-MPH-KOLOR), i ta
    sama droga: silnik wzrostu, wiek 216 mies., siatka nazwana w wyniku.
@@ -7145,6 +7219,7 @@ var SDc=null,SDsiatka=null;try{if(tt&&D!=null&&KartaPopulacja&&i.VildaSdsWzrostu
 /* Masa docelowa i prog posredni licza sie w silniku (VildaBmi.celMasyDorosly) — Karta nie
    zna progow BMI doroslego. */
 var SMc=null;try{if(tt&&Tb&&typeof Tb.celMasyDorosly=="function"&&D!=null&&M!=null)SMc=Tb.celMasyDorosly({wzrostCm:D,masaKg:M,populacja:KartaPopulacja})}catch{SMc=null}
+PsUstaw(PsBiez);
 var X=h,lt=X==="PALCZEWSKA"?"Palczewska":X==="WHO"?"WHO":X==="OLAF"?"OLAF":null,ft=y.motherHeight?parseFloat(y.motherHeight):null,st=y.fatherHeight?parseFloat(y.fatherHeight):null,rt=null,vt=null;if(ft>0&&st>0&&isFinite(ft)&&isFinite(st)){var dt=S.toLowerCase();dt==="m"||dt==="ch"||dt==="ch\u0142opiec"||dt==="male"?rt=(ft+st+13)/2:(dt==="k"||dt==="dz"||dt==="dziewczynka"||dt==="female"||dt==="f")&&(rt=(ft+st-13)/2)}if(rt!=null&&KartaPopulacja!=="DS")try{/* P-WIEK-POMIARU-2: wzrost rodzicow na 18 lat — wiek odniesienia, nie pomiar z formularza. P-OSTATNI-2d: przy zespole Downa samo MPH w cm, bez centyla. */var q=En(rt,S,18,"HT",h,{wiekMies:null},KartaPopulacja);q&&q.percentile!=null&&(vt=q.percentile)}catch{}function Y(ct,Lt,Yt){/* P-BMI-5: kolory BMI i Cole'a wylacznie z kategorii silnika (Bk/Ck, kategoriaDorosly); tu zostaja masa i wzrost. *//* P-STATUS-DOROSLY (decyzja wlasciciela 2026-09-20). Do tej wersji `Y` zwracalo doroslemu null dla wzrostu i wagi, a `xt` przy braku koloru doklada klase --ok (turkus). Karta mowila wiec „ok" do wagi 138 kg. Teraz: WAGA DZIELI KOLOR Z BMI, bo masa doroslego nie ma wlasnej normy i jedyne, co o niej wiadomo, przechodzi przez BMI; WZROST jest jawnie NEUTRALNY, nie „ok" — patrz komentarz przy centylu 18-latkow nizej. */if(tt){if(ct==="bmi"||ct==="weight"){var kA=$!=null&&Tb?Tb.kategoriaDorosly($).kolor:null;return kA==="alert"?"alert":kA==="improve"?"improve":null}if(ct==="height")return"neutral";return null}if(ct==="height"||ct==="weight")return Yt==null?null:Yt<3||Yt>97?"alert":Yt<10||Yt>90?"improve":null;return null}/* ADV-REPORT-5 (2026-09-13): prog liczony na wartosci SUROWEJ, nie po zaokragleniu — centyl 0,8 to „<1. centyl", nie „1. centyl". Jedna regula z app.js, epikryza i analiza trajektorii. */function et(ct){if(ct==null||!isFinite(ct))return"";return ct<1?"<1. centyl":ct>99?">99. centyl":Math.round(ct)+". centyl"}function xt(ct,Lt,Yt,ke,Ne){var ea="vilda-patient-stat";/* Klucz "neutral" = kafelek bez werdyktu: ani alarm, ani „ok". Bez niego kazda wartosc bez koloru dostawala turkus, czyli aplikacja chwalila liczbe, ktorej wcale nie ocenia. */ke==="alert"?ea+=" vilda-patient-stat--alert":ke==="improve"?ea+=" vilda-patient-stat--improve":ke!=="neutral"&&Lt&&Lt!=="\u2014"&&(ea+=" vilda-patient-stat--ok");var pa=[e("div",{class:"vilda-patient-stat-label",text:ct}),e("div",{class:"vilda-patient-stat-value",text:Lt||"\u2014"})];if(Yt){var On=ke==="alert"||ke==="improve"?"vilda-patient-stat-extra":"vilda-patient-stat-sub";pa.push(e("div",{class:On,text:Yt}))}return Ne&&pa.push(e("div",{class:"vilda-patient-stat-sub-alt",style:"font-size:0.72rem; color:#7a8788; font-style:italic; margin-top:2px;",text:Ne})),e("div",{class:ea},pa)}function St(ct,Lt){return ct==null||!isFinite(ct)?null:ct.toFixed(Lt??1).replace(".",",")}var Wt="";typeof I=="number"&&isFinite(I)&&I>=0?Wt=Le(I):W!=null&&(Wt=W+" "+wiekLataMianownik(W),F!=null&&F>0&&(Wt+=" i "+F+(F===1?" miesi\u0105c":F<5?" miesi\u0105ce":" miesi\u0119cy")));var G=[Wt,S].filter(Boolean).join(" \xB7 "),nt=c?.savedAtISO||c?.lastSavedAtISO?na(c?.savedAtISO||c?.lastSavedAtISO):"",j="";m.dobISO&&typeof o.formatDobForDisplay=="function"&&(j=o.formatDobForDisplay(m.dobISO));var E=[e("div",{class:"vilda-patient-hero-name",text:w})];if(G&&E.push(e("div",{class:"vilda-patient-hero-meta",text:G})),j&&E.push(e("div",{class:"vilda-patient-hero-meta vilda-patient-hero-meta--small",text:"ur. "+j})),_i()){var g=e("div",{class:"vilda-pl-chips"});E.push(g);try{$l(g,t,w)}catch{}}var B=e("button",{class:"vilda-auth-btn vilda-auth-btn-small vilda-patient-hero-edit-pill",type:"button",title:"Edytuj dane pacjenta","aria-label":"Edytuj dane pacjenta",onclick:function(){if(HomeInline)HomeInline.openedEdit=true;fi(t,a,n)}},[e("span",{class:"vilda-pill-ico","aria-hidden":"true",text:"\u270F"}),e("span",{class:"vilda-pill-label",text:"Edytuj"})]),U=e("button",{class:"vilda-auth-btn vilda-auth-btn-small vilda-patient-hero-new-measure-pill",type:"button",title:homePatientRoute()?"Rozpocznij nową wizytę":"Dodaj nowy pomiar (waga, wzrost)","aria-label":homePatientRoute()?"Rozpocznij nową wizytę":"Dodaj nowy pomiar",onclick:function(){hi(t,{onSaved:function(){se(t,a,n)}})}},[e("span",{class:"vilda-pill-ico","aria-hidden":"true",text:"+"}),e("span",{class:"vilda-pill-label",text:homePatientRoute()?"Rozpocznij nową wizytę":"Nowy pomiar"})]),O=e("div",{class:"vilda-patient-hero"},[e("div",{class:"vilda-patient-hero-info"},E),e("div",{class:"vilda-patient-hero-actions"},[B,U])]);if(HomeIdentity){B.disabled=true;B.title="Edycja danych będzie dostępna po zapisaniu wizyty."}function J(ct){return'<svg class="vilda-patient-tab-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ct+"</svg>"}function at(ct,Lt){return J(ct)+'<span class="vilda-patient-tab-lbl">'+Lt+"</span>"}var _t='<path d="M3 12h4l2 6 4-12 2 6h6"/>',It='<path d="M4 4v16h16"/><path d="M7 15l4-4 3 2 5-6"/>',Pt='<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',Mt='<path d="M3 4v5h5"/><path d="M3.5 9a9 9 0 1 1-1 4"/><path d="M12 8v4l3 2"/>',GdIkonaKolby='<path d="M9 3h6"/><path d="M10 3v6.5L4.6 18.4A1.75 1.75 0 0 0 6.1 21h11.8a1.75 1.75 0 0 0 1.5-2.6L14 9.5V3"/><path d="M7.2 15h9.6"/>',Et=e("button",{class:"vilda-patient-tab vilda-patient-tab--active",type:"button",html:at(_t,"Status"),"data-tab":"antro"}),Bt=e("button",{class:"vilda-patient-tab",type:"button",html:at(It,tt?"Post\u0119py":"Siatki centylowe"),"data-tab":"traj"}),pt=e("button",{class:"vilda-patient-tab",type:"button",html:at(Pt,"Notatki"),"data-tab":"notes"}),kt=e("button",{class:"vilda-patient-tab",type:"button",html:at(Mt,"Historia"),"data-tab":"timeline"}),GdLabTab=e("button",{class:"vilda-patient-tab",type:"button",html:at(GdIkonaKolby,"Badania"),"data-tab":"lab"}),CarePatientTab=e("button",{class:"vilda-patient-tab",type:"button",html:'<span class="vilda-patient-tab-lbl">Plany opieki</span>',"data-tab":"care"}),KlL=Kl_leczenie({patientId:t,rekord:s,populacja:KartaPopulacja,plec:S,zaawansowane:y,siatka:h,badania:boneStudies,notatki:GdNotatki,user:m,widokGh:r&&r.widokGh,prezentacja:HomeInline?"gabinet":"okno",captureVisitBinding:HomeInline&&HomeInline.captureVisitBinding||null,snapshotId:c&&c.snapshotId||null,homeContext:HomePatientRequested?{actorLifetimeVersion:1,isCurrent:HomePatientIsCurrent,onDialog:HomePatientDialog}:null,notificationIsCurrent:function(){return remReadCurrent(CareReadOwner)&&Eo&&Eo.isConnected&&(!HomePatientRequested||HomePatientIsCurrent())},captureNavigation:function(){var NavigationCard=Eo,NavigationOwner=CareReadOwner;return UiIntentCardNavigation(NavigationCard,function(){return Eo===NavigationCard&&CareReadOwner===NavigationOwner&&remReadCurrent(NavigationOwner)&&NavigationCard&&NavigationCard.isConnected&&(!HomePatientRequested||HomePatientIsCurrent())},HomeInline&&HomeInline.shell)},zakladka:at(Kl_IKONA,"Leczenie"),tlo:GdTlo}),Kg_opcje=r=Kg_opcjeKarty(r,KlL),Ft=e("div",{class:"vilda-patient-tabs",role:"tablist"},[Et,KlL&&!HomePatientRequested?KlL.zakladka:null,Bt,pt,kt,GdLabTab,CarePatientTab]),Nt=e("div",{class:"vilda-patient-tab-content","data-tab":"antro"}),zt=null;var At=[],HomePatientMetrics={},HomePatientAssessments={bmi:Bo&&Bo.kategoria&&Bo.kategoria.etykieta||"",cole:Co&&Co.kategoria&&Co.kategoria.etykieta||""};
 /* P-STATUS-DOROSLY (decyzja wlasciciela 2026-09-20): u doroslego te same kafelki znacza
    co innego niz u dziecka, wiec i podpisy sa inne. U dziecka podpisem jest centyl;
@@ -7152,6 +7227,7 @@ var X=h,lt=X==="PALCZEWSKA"?"Palczewska":X==="WHO"?"WHO":X==="OLAF"?"OLAF":null,
    a BMI — stopien otylosci wprost z silnika. Gola liczba „37,4 kg/m2" nie mowila
    lekarzowi, ktory to stopien, bo podpis kafelka bral sie z centyla, a centyla dla
    doroslego nie liczymy. */
+PsUstaw(PsBaza);
 if(D!=null){var Dt=Y("height",D,ot),ne=ot!=null?et(ot):null,nz=zt;if(tt){ne=SDc!=null?et(SDc):null;nz=SDc!=null?"odniesienie: 18-latkowie"+(SDsiatka?", "+SDsiatka:""):null}At.push(HomePatientMetrics.height=xt("Wzrost",St(D)+" cm",ne,Dt,nz))}
 if(M!=null){var Jt=Y("weight",M,gt),re=gt!=null?et(gt):null;if(tt)re=$!=null&&Tb?"ocena wg BMI":null;At.push(HomePatientMetrics.weight=xt("Waga",St(M)+" kg",re,Jt,zt))}
 if($!=null){var Pe=Tb&&!tt?Bk:Y("bmi",$,yt),Xt=yt!=null?et(yt):null;if(tt&&Tb)Xt=Tb.kategoriaDorosly($).etykieta||null;/* P-KARTA-POPULACJA: przed 2. rokiem zycia siatka DS nie ma BMI — kafelek mowi dlaczego i nie jest „ok". */var KpBz=tt?null:Sp_bezBmi(KartaPopulacja,Gw0!=null?Gw0:I);if(KpBz)Xt=KpBz,Pe="neutral",HomePatientAssessments.bmi="";At.push(HomePatientMetrics.bmi=xt("BMI",St($)+" kg/m\xB2",Xt,Pe,zt))}
@@ -7169,14 +7245,16 @@ else At.push(xt("Masa cia\u0142a w normie",St(SMc.zakresNormy.odMasa,1)+"\u2013"
    Dwa kafelki z werdyktem kolorem jak BMI. Progi i zrodla NIE SA tu wpisane — czyta je silnik vilda_obwod_talii.js
    z pliku danych vilda_obwod_talii_dane.js (WHO 2008 populacja europejska; NICE NG246 dla BMI < 35), a wynik niesie
    nazwe populacji. Dorosly liczony od 19 lat (228 mies.) jak w dietetyce, nie od 18 jak `tt` — decyzja wlasciciela. */
-if(I!=null&&I>=228&&typeof i.VildaObwodTalii=="object"&&i.VildaObwodTalii&&m.waist!=null){var TWc=parseFloat(m.waist);if(isFinite(TWc)&&TWc>0){var TWt,TWh;try{TWt=i.VildaObwodTalii.ocenTalie({obwodCm:TWc,plec:S})}catch{TWt=null}try{TWh=D!=null?i.VildaObwodTalii.ocenWHtR({obwodCm:TWc,wzrostCm:D,bmi:$}):null}catch{TWh=null}TWt&&At.push(xt("Obw\u00f3d talii",St(TWc,1)+" cm",TWt.etykieta+" ("+TWt.opisProgu+")",TWt.kolor,"progi WHO, "+TWt.zrodlo.populacjaOpis));TWh&&At.push(xt("Talia / wzrost",TWh.wartoscLabel,TWh.etykieta,TWh.kolor,TWh.nota))}}
+/* Talia jest z bieżącej wizyty: nie dzielimy jej przez dawny wzrost. */PsUstaw(PsBiez);PsDodatkowe=At.length;
+if(I!=null&&I>=228&&typeof i.VildaObwodTalii=="object"&&i.VildaObwodTalii&&m.waist!=null){var TWc=parseFloat(m.waist);if(isFinite(TWc)&&TWc>0){var TWt,TWh;try{TWt=i.VildaObwodTalii.ocenTalie({obwodCm:TWc,plec:S})}catch{TWt=null}try{TWh=D!=null?i.VildaObwodTalii.ocenWHtR({obwodCm:TWc,wzrostCm:D,bmi:$}):null}catch{TWh=null}TWt&&At.push(xt("Obw\u00f3d talii",St(TWc,1)+" cm",TWt.etykieta+" ("+TWt.opisProgu+")",TWt.kolor,"progi WHO, "+TWt.zrodlo.populacjaOpis));TWt&&PsZ&&/* nad kafelkami jest data dawnego pomiaru, więc talia niesie datę swojej wizyty */(function(){var TWd=Sp_dzienWizyty(m,Object.assign({savedAtISO:c.savedAtISO||c.lastSavedAtISO},s.visit),I,o);At[At.length-1].appendChild(Sp_liniaZr(TWd.dataISO,I,"gabinet",TWd.dataZ))})();TWh&&At.push(xt("Talia / wzrost",TWh.wartoscLabel,TWh.etykieta,TWh.kolor,TWh.nota))}}
+PsDodatkowe=At.length-PsDodatkowe;PsUstaw(PsBaza);
 /* SKALE ODNIESIENIA zamiast kafelka „Siatki centylowe" (wlasciciel 2026-09-20). Doroslemu
    nazwa siatki pediatrycznej nic nie mowila — mowi mu, CZYM mierzymy jedno i drugie. */
 /* Kafelek tlumaczy DWIE skale, wiec ma sens tylko wtedy, gdy jest co nimi zmierzyc. Rekord doroslego bez wzrostu i bez masy dostawal wczesniej zdanie o siatkach wzrostu, ktorych nie ma do czego przylozyc. */
 if(tt&&(D!=null||$!=null)){var SN=SDsiatka||SDo.zrodlo;At.push(xt("Skale odniesienia",SN+" \xB7 BMI","wzrost \u2014 siatki "+SN+" (18 lat)","neutral","masa cia\u0142a \u2014 standardy BMI dla doros\u0142ych"))}
 // Rata B: skoro nic juz nie przeliczamy, karta musi powiedziec wprost, z jakiej chwili sa dane.
-var Gb3="";try{if(R&&I!=null&&z&&isFinite(z.totalMonths)){var Gb4=String(S||"").trim().toUpperCase().charAt(0)==="K"?"pacjentka ma ":"pacjent ma ";Gb3="Dane z wieku "+Le(I)+" (aktualnie "+Gb4+Le(z.totalMonths)+")."}}catch{Gb3=""}
-/* P-STATUS-DZIENNIK (decyzje wlasciciela 2026-11-28): sekcje „Pomiar" rysuje Sp_sekcja — gdy dziennik leczenia ma mase nowsza niz wizyta, kafelki wg reguly „≈"; bez nowszej masy te same wezly co dotad. Bez bloku Sp_*, modulu dziennika albo silnika BMI — galaz po „||", jak dotad. */(!HomePatientRequested||HomeJournalStatus&&["F","K","M"].includes(m.sex))&&typeof Sp_sekcja=="function"&&Sp_sekcja({host:Nt,kafelki:At,nota:Gb3,patientId:t,rekord:s,migawka:c,user:m,notatki:GdNotatki,wiekMies:I,wiekDokladny:Gw0,masa:M,wzrost:D,plec:it,zrodlo:h,populacja:KartaPopulacja,bmi:Tb,odniesienieDoroslego:SDo,vault:o,xt:xt,et:et,St:St,En:En,isCurrent:HomePatientRequested?HomePatientIsCurrent:null})||At.length>0&&(Nt.appendChild(e("p",{class:"vilda-patient-section-h",text:"Pomiar"})),Gb3&&Nt.appendChild(e("p",{class:"vilda-patient-age-note",text:Gb3})),Nt.appendChild(e("div",{class:"vilda-patient-stats-grid"},At)));var ce=[];/* P-STATUS-DOROSLY (wlasciciel 2026-09-20): u doroslego nie ma tempa wzrastania, MPH, SDS tempa ani walidacji prognoz koncowego wzrostu — to pojecia o rosnacym dziecku. Bramka `!tt` zostawia `ce` puste, wiec naglowek „Wzrastanie i genetyka rodzinna" znika sam, bez wycinania go osobno. */if(!tt&&ut!=null){var Ee=wt?"\u26A0 deceleracja wzrastania":bt?"\u26A0 tempo poni\u017Cej normy":Tf&&Tf.ocena&&Tf.ocena.cls==="warn"?"\u26A0 do oceny":null,Ie=Ee?"improve":null,/* P-STATUS-KAFLE-ROWNE (decyzja wlasciciela 2026-11-23): w duzej czcionce sama wartosc, odstep i „poza oknem oceny normy" w podpisie — jak w kafelkach wzrostu, masy i BMI. Dlugi opis w polu wartosci wydluzal caly rzad kafelkow. */Tw=Tf?Tf.wartosc:St(ut)+" cm/rok",TwS=Tf&&Tf.odstep?Tf.odstep+(Tf.pozaOknem?" \xB7 poza oknem oceny normy":""):null,TwBasis=Tf?.opisPary&&!Tf.pozaOknem?(Tm.metoda==="dni"?Tm.gapDays+" dni":"wg wieku"):"",
+var Gb3="";try{if(R&&I!=null&&z&&isFinite(z.totalMonths)){var Gb4=String(S||"").trim().toUpperCase().charAt(0)==="K"?"pacjentka ma ":"pacjent ma ";Gb3="Dane z wieku "+Le(I)+" (aktualnie "+Gb4+Le(z.totalMonths)+")."}}catch{Gb3=""}if(PsZ)Gb3=Sp_opisZrodla(PsZ.baza);
+/* P-STATUS-DZIENNIK (decyzje wlasciciela 2026-11-28): sekcje „Pomiar" rysuje Sp_sekcja — gdy dziennik leczenia ma mase nowsza niz wizyta, kafelki wg reguly „≈"; bez nowszej masy te same wezly co dotad. Bez bloku Sp_*, modulu dziennika albo silnika BMI — galaz po „||", jak dotad. */(!HomePatientRequested||HomeJournalStatus&&(PsZ||["F","K","M"].includes(m.sex)))&&typeof Sp_sekcja=="function"&&Sp_sekcja({host:Nt,zrodloPomiaru:PsZ,bezPlci:!!PsZ&&!S,kafelki:At,nota:Gb3,patientId:t,rekord:s,migawka:c,user:m,notatki:GdNotatki,wiekMies:I,wiekDokladny:Gw0,masa:M,wzrost:D,plec:it,zrodlo:h,populacja:KartaPopulacja,bmi:Tb,odniesienieDoroslego:SDo,vault:o,xt:xt,et:et,St:St,En:En,isCurrent:HomePatientRequested?HomePatientIsCurrent:null})||At.length>0&&(Nt.appendChild(e("p",{class:"vilda-patient-section-h",text:"Pomiar"})),Gb3&&Nt.appendChild(e("p",{class:"vilda-patient-age-note",text:Gb3})),Nt.appendChild(e("div",{class:"vilda-patient-stats-grid"},At)));PsUstaw(PsBiez);var ce=[];/* P-STATUS-DOROSLY (wlasciciel 2026-09-20): u doroslego nie ma tempa wzrastania, MPH, SDS tempa ani walidacji prognoz koncowego wzrostu — to pojecia o rosnacym dziecku. Bramka `!tt` zostawia `ce` puste, wiec naglowek „Wzrastanie i genetyka rodzinna" znika sam, bez wycinania go osobno. */if(!tt&&ut!=null){var Ee=wt?"\u26A0 deceleracja wzrastania":bt?"\u26A0 tempo poni\u017Cej normy":Tf&&Tf.ocena&&Tf.ocena.cls==="warn"?"\u26A0 do oceny":null,Ie=Ee?"improve":null,/* P-STATUS-KAFLE-ROWNE (decyzja wlasciciela 2026-11-23): w duzej czcionce sama wartosc, odstep i „poza oknem oceny normy" w podpisie — jak w kafelkach wzrostu, masy i BMI. Dlugi opis w polu wartosci wydluzal caly rzad kafelkow. */Tw=Tf?Tf.wartosc:St(ut)+" cm/rok",TwS=Tf&&Tf.odstep?Tf.odstep+(Tf.pozaOknem?" \xB7 poza oknem oceny normy":""):null,TwBasis=Tf?.opisPary&&!Tf.pozaOknem?(Tm.metoda==="dni"?Tm.gapDays+" dni":"wg wieku"):"",
 TwK=xt("Tempo wzrastania",Tw,TwBasis?TwS+" · "+TwBasis:TwS||Ee,Ie);
 if(Tf?.opisPary){TwK.title=Tf.opisPary;TwK.setAttribute("aria-description",Tf.opisPary)}
 TwS&&Ee&&TwK.appendChild(e("div",{class:"vilda-patient-stat-extra",text:Ee}));ce.push(TwK)}if(!tt&&rt!=null){var Oe=vt!=null?et(vt):null;/* P-MPH-KOLOR (decyzja wlasciciela 2026-09-16): kafelek MPH podlega tej samej regule kolorow, co kafelek wzrostu — centyl MPH (na 18 lat) < 3 lub > 97 alarm, 3-10 lub 90-97 ostrzezenie. */ce.push(xt("MPH",St(rt)+" cm",Oe,KartaPopulacja==="DS"?"neutral":Y("height",rt,vt)))}/* Kafelek „Siatki centylowe" zostaje dzieciom; doroslemu zastapil go kafelek „Skale odniesienia" w siatce pomiaru wyzej. *//* P-KARTA-POPULACJA: przy zespole Downa siatka z ustawien (OLAF, WHO, Palczewska) nie daje zadnej liczby Karty, wiec kafelek nazywa siatke DS. */if(!tt&&KartaPopulacja==="DS"){[ot,gt,yt,f].some(function(Kx){return Kx!=null})&&ce.push(xt("Siatki centylowe","DS",i.VildaBmi.NOTA_DS,null))}else !tt&&lt&&ce.push(xt("Siatki centylowe",lt,null,null));
@@ -7242,7 +7320,7 @@ try{
     }
   }
 }catch(SgaError){Ot("showPatientCard SGA",SgaError)}
-if(ce.length>0&&(Nt.appendChild(e("p",{class:"vilda-patient-section-h vilda-patient-section-h--secondary",text:tt&&SgaTile&&ce.length===1?"Dane urodzeniowe":"Wzrastanie i genetyka rodzinna"})),Nt.appendChild(e("div",{class:"vilda-patient-stats-grid"},ce)),BhPanel&&Nt.appendChild(BhPanel),Ce&&Ce.panel&&Nt.appendChild(Ce.panel)),At.length===0&&ce.length===0&&Nt.appendChild(e("p",{class:"vilda-patient-empty-msg",text:HomeIdentity?"Brak zapisanych wizyt.":"Brak danych do wy\u015Bwietlenia."})),(At.length>0||ce.length>0)&&i.VildaPatientSummaryCopy&&typeof i.VildaPatientSummaryCopy.buildSummaryTextFromPayload=="function"){var Fi=e("button",{class:"vilda-auth-btn vilda-copy-summary-btn",type:"button",text:"Skopiuj podsumowanie wynik\xF3w",onclick:function(){var ct="";try{ct=i.VildaPatientSummaryCopy.buildSummaryTextFromPayload(s,{tempo:Tm,populacja:KartaPopulacja})||""}catch(Lt){Ot("copy summary build",Lt),ct=""}if(!ct){pi("Brak danych do skopiowania.",!1);return}Il(ct,function(){pi("\u2713 Dane skopiowane do schowka",!0)},function(){pi("Nie uda\u0142o si\u0119 skopiowa\u0107 \u2014 spr\xF3buj ponownie.",!1)})}});Nt.appendChild(e("div",{class:"vilda-copy-summary-row"},[Fi]))}var Ct=e("div",{class:"vilda-patient-tab-content vilda-patient-tab-content--hidden","data-tab":"traj"});function Ut(ct,Lt,Yt){if(!Lt)return!1;var ke="vilda-patient-section-h"+(Yt?"":" vilda-patient-section-h--secondary");return ae.appendChild(e("p",{class:ke,text:ct})),ae.appendChild(e("div",{class:"vilda-patient-chart-wrap"},[Lt])),!0}var Ht=0,Qt=e("div",{class:"vilda-siatka-overlay-host"}),ae=e("div",{class:"vilda-siatka-charts"}),_e=null,_ew=null,_rp=null;function we(){var H=typeof Ob_dzSiatki=="function"?Ob_dzSiatki(GdHWykres,GdDzPunktyAkt||(typeof Ob_dzPunkty=="function"?Ob_dzPunkty(s,GdNotatki):null),{ageMonths:I,weight:M,height:D,sex:it}):GdHWykres;GdHSiatki=H;typeof Ob_dzLegenda=="function"&&Ob_dzLegenda(Ct,H);oe(ae),Ht=0;var ct=KartaPopulacja==="DS"?" \xB7 "+i.VildaBmi.etykieta("DS"):lt?" \xB7 "+lt:"",Lt=function(pe,Ga,Tn){try{var Ke=(Array.isArray(pe)?pe:[]).filter(function(Ve){return Ve&&(Ve.type==="start"||Ve.type==="continue"||Ve.type==="end")});if(!Ke.length)return null;var Ca=function(Ve){return Math.round((Ve.ageYears||0)*12+(Ve.ageMonths||0))},fa=Ke.map(Ca).filter(function(Ve){return Ve>0});if(!fa.length)return null;for(var Za=null,Sa=null,he=0;he<Ke.length;he++)Ke[he].type==="start"&&!Za&&(Za=Ke[he]),Ke[he].type==="end"&&(Sa=Ke[he]);var Di=Za?Ca(Za):Math.min.apply(null,fa),As=Sa?Ca(Sa):Math.max(Math.max.apply(null,fa),I||0);return{startAgeM:Di,endAgeM:As,active:!Sa,label:Ga,color:Tn}}catch{return null}},Yt=Gw_pasy(s.ghTherapyPoints,function(pe){return Lt(pe,"GH","#0F6E56")}),ke=function(){/* P-TRAJEKTORIA-DZIENNIK: pas leczenia otylosci na siatce z dziennika (Ob_dzPunkty). */var _dzP=typeof Ob_dzPunkty=="function"?Ob_dzPunkty(s,GdNotatki):s.obesityTherapyPoints,pe=Lt(_dzP,"oty\u0142o\u015B\u0107","#b5731a");if(!pe)return null;try{for(var Ga=_dzP.filter(function(he){return he&&(he.type==="start"||he.type==="continue"||he.type==="end")}),Tn=function(he){return Math.round((he.ageYears||0)*12+(he.ageMonths||0))},Ke=Ga.slice().sort(function(he,Di){return Tn(he)-Tn(Di)}).pop(),Ca=null,fa=0;fa<Ga.length;fa++)if(Ga[fa].type==="start"){Ca=Ga[fa];break}var Za=Fe(Ke&&Ke.drug)||Fe(Ca&&Ca.drug)||"",Sa=Vr(Za);Sa&&(pe.label=Sa)}catch{}return pe}(),Ne=[].concat(Yt||[],ke||[]),ea=[ke].filter(Boolean),pa=I;try{/* P-OTYLOSC-SIATKI: wiek bieżącego pomiaru z wizyt — późniejszy wpis z dziennika go nie przesuwa. */var On=(GdHWizyty||[]).map(function(pe){return Ma(pe)}).filter(function(pe){return typeof pe=="number"&&isFinite(pe)});On.length&&(pa=Math.max.apply(null,On));/* P-SIATKA-MASA-BEZ-WZROSTU: lista wizyt ma tylko pomiary ze wzrostem. Bieżący pomiar bez wzrostu (sama masa) na niej nie stoi, więc wiek ostatniej wizyty ze wzrostem nie jest jego wiekiem — masa trafiałaby na wiek poprzedniej wizyty. Jego wiek to wiek zapisu (I), jak w analizie trajektorii i PDF siatek. */!(D>0)&&M>0&&typeof I=="number"&&isFinite(I)&&(pa=I)}catch{}var _fx=null;try{var _ma=(H||[]).map(function(pe){return Ma(pe)}).filter(function(pe){return typeof pe=="number"&&isFinite(pe)});isFinite(pa)&&_ma.push(pa);if(_ma.length){var _vv=Math.min.apply(null,_ma),_mm=Math.max.apply(null,_ma),_cy,_cx;var _fy=Math.max(0,Math.floor((_vv-12)/12)*12),_fz=Math.min(216,Math.ceil((_mm+12)/12)*12);_fz-_fy<36&&(_fz=Math.min(216,_fy+36));try{ae._vildaFullWin={y:_fy,x:_fz}}catch{}if(_ew&&isFinite(_ew.y)&&isFinite(_ew.x)&&_ew.x>_ew.y){_cy=Math.max(_fy,_ew.y),_cx=Math.min(_fz,_ew.x);_cx-_cy<1&&(_cx=Math.min(_fz,_cy+1))}else if(typeof _e=="number"&&_e>0){var _k=_mm-_vv;if(_k<=_e){var _w0=(_vv+_mm)/2;_cy=_w0-_e/2,_cx=_w0+_e/2}else{_cx=_mm+_e*.1,_cy=_cx-_e}_cy<0&&(_cy=0,_cx=Math.min(216,_e));_cx>216&&(_cx=216,_cy=Math.max(0,_cx-_e))}else{_cy=_fy,_cx=_fz}_fx={y:_cy,x:_cx}}}catch{}
+if(ce.length>0&&(Nt.appendChild(e("p",{class:"vilda-patient-section-h vilda-patient-section-h--secondary",text:tt&&SgaTile&&ce.length===1?"Dane urodzeniowe":"Wzrastanie i genetyka rodzinna"})),Nt.appendChild(e("div",{class:"vilda-patient-stats-grid"},ce)),BhPanel&&Nt.appendChild(BhPanel),Ce&&Ce.panel&&Nt.appendChild(Ce.panel)),At.length===0&&ce.length===0&&Nt.appendChild(e("p",{class:"vilda-patient-empty-msg",text:HomeIdentity?"Brak zapisanych wizyt.":"Brak danych do wy\u015Bwietlenia."})),(/* dawny pomiar sam nie daje przycisku */(PsZ?D!=null||M!=null||PsDodatkowe>0:At.length>0)||ce.length>0)&&i.VildaPatientSummaryCopy&&typeof i.VildaPatientSummaryCopy.buildSummaryTextFromPayload=="function"){var Fi=e("button",{class:"vilda-auth-btn vilda-copy-summary-btn",type:"button",text:"Skopiuj podsumowanie wynik\xF3w",onclick:function(){var ct="";try{ct=i.VildaPatientSummaryCopy.buildSummaryTextFromPayload(s,{tempo:Tm,populacja:KartaPopulacja})||""}catch(Lt){Ot("copy summary build",Lt),ct=""}if(!ct){pi("Brak danych do skopiowania.",!1);return}Il(ct,function(){pi("\u2713 Dane skopiowane do schowka",!0)},function(){pi("Nie uda\u0142o si\u0119 skopiowa\u0107 \u2014 spr\xF3buj ponownie.",!1)})}});Nt.appendChild(e("div",{class:"vilda-copy-summary-row"},[Fi]))}var Ct=e("div",{class:"vilda-patient-tab-content vilda-patient-tab-content--hidden","data-tab":"traj"});function Ut(ct,Lt,Yt){if(!Lt)return!1;var ke="vilda-patient-section-h"+(Yt?"":" vilda-patient-section-h--secondary");return ae.appendChild(e("p",{class:ke,text:ct})),ae.appendChild(e("div",{class:"vilda-patient-chart-wrap"},[Lt])),!0}var Ht=0,Qt=e("div",{class:"vilda-siatka-overlay-host"}),ae=e("div",{class:"vilda-siatka-charts"}),_e=null,_ew=null,_rp=null;function we(){var H=typeof Ob_dzSiatki=="function"?Ob_dzSiatki(GdHWykres,GdDzPunktyAkt||(typeof Ob_dzPunkty=="function"?Ob_dzPunkty(s,GdNotatki):null),{ageMonths:I,weight:M,height:D,sex:it}):GdHWykres;GdHSiatki=H;typeof Ob_dzLegenda=="function"&&Ob_dzLegenda(Ct,H);oe(ae),Ht=0;var ct=KartaPopulacja==="DS"?" \xB7 "+i.VildaBmi.etykieta("DS"):lt?" \xB7 "+lt:"",Lt=function(pe,Ga,Tn){try{var Ke=(Array.isArray(pe)?pe:[]).filter(function(Ve){return Ve&&(Ve.type==="start"||Ve.type==="continue"||Ve.type==="end")});if(!Ke.length)return null;var Ca=function(Ve){return Math.round((Ve.ageYears||0)*12+(Ve.ageMonths||0))},fa=Ke.map(Ca).filter(function(Ve){return Ve>0});if(!fa.length)return null;for(var Za=null,Sa=null,he=0;he<Ke.length;he++)Ke[he].type==="start"&&!Za&&(Za=Ke[he]),Ke[he].type==="end"&&(Sa=Ke[he]);var Di=Za?Ca(Za):Math.min.apply(null,fa),As=Sa?Ca(Sa):Math.max(Math.max.apply(null,fa),I||0);return{startAgeM:Di,endAgeM:As,active:!Sa,label:Ga,color:Tn}}catch{return null}},Yt=Gw_pasy(s.ghTherapyPoints,function(pe){return Lt(pe,"GH","#0F6E56")}),ke=function(){/* P-TRAJEKTORIA-DZIENNIK: pas leczenia otylosci na siatce z dziennika (Ob_dzPunkty). */var _dzP=typeof Ob_dzPunkty=="function"?Ob_dzPunkty(s,GdNotatki):s.obesityTherapyPoints,pe=Lt(_dzP,"oty\u0142o\u015B\u0107","#b5731a");if(!pe)return null;try{for(var Ga=_dzP.filter(function(he){return he&&(he.type==="start"||he.type==="continue"||he.type==="end")}),Tn=function(he){return Math.round((he.ageYears||0)*12+(he.ageMonths||0))},Ke=Ga.slice().sort(function(he,Di){return Tn(he)-Tn(Di)}).pop(),Ca=null,fa=0;fa<Ga.length;fa++)if(Ga[fa].type==="start"){Ca=Ga[fa];break}var Za=Fe(Ke&&Ke.drug)||Fe(Ca&&Ca.drug)||"",Sa=Vr(Za);Sa&&(pe.label=Sa)}catch{}return pe}(),Ne=[].concat(Yt||[],ke||[]),ea=[ke].filter(Boolean),pa=I;try{/* P-OTYLOSC-SIATKI: wiek bieżącego pomiaru z wizyt — późniejszy wpis z dziennika go nie przesuwa. */var On=(GdHWizyty||[]).map(function(pe){return Ma(pe)}).filter(function(pe){return typeof pe=="number"&&isFinite(pe)});On.length&&(pa=Math.max.apply(null,On));/* P-SIATKA-MASA-BEZ-WZROSTU: lista wizyt ma tylko pomiary ze wzrostem. Bieżący pomiar bez wzrostu (sama masa) na niej nie stoi, więc wiek ostatniej wizyty ze wzrostem nie jest jego wiekiem — masa trafiałaby na wiek poprzedniej wizyty. Jego wiek to wiek zapisu (I), jak w analizie trajektorii i PDF siatek. */!(D>0)&&M>0&&typeof I=="number"&&isFinite(I)&&(pa=I)}catch{}var _fx=null;try{var _ma=(H||[]).map(function(pe){return Ma(pe)}).filter(function(pe){return typeof pe=="number"&&isFinite(pe)});isFinite(pa)&&_ma.push(pa);if(_ma.length){var _vv=Math.min.apply(null,_ma),_mm=Math.max.apply(null,_ma),_cy,_cx;var _fy=Math.max(0,Math.floor((_vv-12)/12)*12),_fz=Math.min(216,Math.ceil((_mm+12)/12)*12);_fz-_fy<36&&(_fz=Math.min(216,_fy+36));try{ae._vildaFullWin={y:_fy,x:_fz}}catch{}if(_ew&&isFinite(_ew.y)&&isFinite(_ew.x)&&_ew.x>_ew.y){_cy=Math.max(_fy,_ew.y),_cx=Math.min(_fz,_ew.x);_cx-_cy<1&&(_cx=Math.min(_fz,_cy+1))}else if(typeof _e=="number"&&_e>0){var _k=_mm-_vv;if(_k<=_e){var _w0=(_vv+_mm)/2;_cy=_w0-_e/2,_cx=_w0+_e/2}else{_cx=_mm+_e*.1,_cy=_cx-_e}_cy<0&&(_cy=0,_cx=Math.min(216,_e));_cx>216&&(_cx=216,_cy=Math.max(0,_cx-_e))}else{_cy=_fy,_cx=_fz}_fx={y:_cy,x:_cx}}}catch{}
 var _savedRadioSource=i.__VILDA_HOME_GABINET_PREVIEW__===true&&KartaPopulacja&&String(s?.zscore?.dataSource||"").toUpperCase();
 var _archivedSource=/^(OLAF|WHO|PALCZEWSKA)$/.test(_savedRadioSource)?_savedRadioSource:null;
 try{var _adv=s&&s.advanced||{},_sx=s&&s.user&&s.user.sex||"",_csrc=_archivedSource||h||"OLAF",_J=i.VildaTrajectoryAnalysis;/* P-OSTATNI-2b: kontekst GH / MPH / redukcja buduje wspolny budowniczy w vilda_trajectory_analysis.js (te same reguly na stronie glownej i w karcie porownania z poprzednim pomiarem). */ae._vildaCmpCtx=_J&&typeof _J.buildClinicalContext=="function"?_J.buildClinicalContext({ghTherapyPoints:s.ghTherapyPoints,obesityTherapyPoints:typeof Ob_dzPunkty=="function"?Ob_dzPunkty(s,GdNotatki):s.obesityTherapyPoints,motherHeightCm:_adv.motherHeight!=null?parseFloat(_adv.motherHeight):NaN,fatherHeightCm:_adv.fatherHeight!=null?parseFloat(_adv.fatherHeight):NaN,sex:_sx,source:_csrc,population:KartaPopulacja}):null}catch{try{ae._vildaCmpCtx=null}catch{}}
@@ -7384,6 +7462,7 @@ if(HomePatientRequested&&i.VildaHomePatientNative&&typeof i.VildaHomePatientNati
   HomePatientPresentation=i.VildaHomePatientNative.decorate({
     root:Eo,patientId:t,patientName:w,referenceSex:m.sex,patientRecord:l,openerId:n&&n.homePatientOpenerId||"",ageLabel:Wt,measuredAtISO:m.measuredAtISO||s.visit&&s.visit.clinicalDateISO||null,
     tabs:Ft,panels:{antro:Nt,traj:Ct,notes:sa,timeline:ca,lab:GdLabHost,care:CarePatientHost},
+    measurementSource:PsZ?{dateISO:PsZ.baza.dataISO,dateKind:PsZ.baza.dataZ,ageLabel:Le(PsZ.baza.wiekMies),currentMeasured:D!=null||M!=null}:null,
     primaryMetrics:HomePatientMetrics,metricAssessments:HomePatientAssessments,measureNodes:At,growthNodes:ce,sgaNode:SgaTile,extraPanels:[BhPanel,Ce&&Ce.panel],
     legacyPanels:Cs.slice(2,Cs.indexOf(Ft)).filter(Boolean),legacySummary:i.VildaHomePatientNative.describeLegacy(KlL ? KlL.grupy : []),
     homeNavigation:!!homePatientRoute(),actions:{edit:B,newMeasure:U,visits:VisitHistoryButton,versions:So,load:Li,return:zo},

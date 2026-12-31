@@ -15,15 +15,15 @@
 // „Testowa Ola” Y i Z; komplet na P i C. P (bez wiedzy o scaleniach) poprawia x w starej X na 74 kg; K: „Scal pacjentów”
 // X → Y, Y → Z (x pod Z z rev 2) i x do kosza. Oczekiwane wszędzie: kosz 74, rev 2, x w żadnej karcie.
 //
-// Przypadki (gdzie zaznaczono — 8 kolejności pierwszych scaleń; potem 3 rundy „każdy z każdym” i runda kontrolna
+// Przypadki (gdzie zaznaczono — 3 kolejności pierwszych scaleń; potem 3 rundy „każdy z każdym” i runda kontrolna
 // z licznikiem zapisów). Wynik na kodzie sprzed zmiany (25dfbbe0) — zmierzony tymi samymi krokami:
-//   S1 (8 kolejności) P: zalogowanie od nowa (to samo konto) zaraz po usunięciu karty X z x w scaleniu na P — sprawdzenie
+//   S1 (3 kolejności) P: zalogowanie od nowa (to samo konto) zaraz po usunięciu karty X z x w scaleniu na P — sprawdzenie
 //      sesji przed nagrobkiem X kończy scalenie błędem SESSION_CHANGED: po przełączeniu żadnego zapisu, X znika bez
 //      lokalnego nagrobka (zapisze go następne scalanie), kosz P ma już 74 (lista zapisana przed usunięciem); po rundach
 //      kosz 74 na trzech. Dotąd kosz 23 (0/8); z decyzją kosza tylko na urządzeniu z kartą i bez zapisu listy przed
 //      usunięciem (prototyp A2 przeglądu) — 74 w 1 z 8, z decyzją także po stronie ładunku, ale bez zapisu przed
 //      usunięciem — 74 w 4 z 8.
-//   S1b (8) jak S1, a do tego K daje do kosza jedyną wizytę z1 karty Z, którą P potem poprawia — zapis listy przed
+//   S1b (3) jak S1, a do tego K daje do kosza jedyną wizytę z1 karty Z, którą P potem poprawia — zapis listy przed
 //      usunięciem X niesie tylko wpis x (nie całą mapę scalania): P zaraz po przerwaniu ma w koszu x, a nie z1.
 //   S2 P: zalogowanie od nowa zaraz po zapisie listy kosza z 74, przed usunięciem karty — karty X w nowej sesji nie
 //      usuwamy (SESSION_CHANGED, po przełączeniu żadnego zapisu karty, wersji ani nagrobka), X z x 74 zostaje na P,
@@ -48,7 +48,7 @@
 //      wpisu kosza: kosz 23 na K i C (jak dotąd; znane ograniczenie E4a-kp).
 //   S5 wersja x nieczytelna na P (uszkodzony szyfr w magazynie) — P←K bez błędu, wpis kosza bez treści z P (23), po
 //      rundach kosz 23 na trzech (jak dotąd; kontrola, zielony także na 25dfbbe0).
-//   S9 (8) retencja zamiast kosza (E4a-ret): wpis x na liście konta każdego urządzenia — nagrobek retencji bez treści i bez
+//   S9 (3) retencja zamiast kosza (E4a-ret): wpis x na liście konta każdego urządzenia — nagrobek retencji bez treści i bez
 //      cienia (decyzja 1: przycięcie nie robi cienia karty usuwanej; kontrola, zielony także na 25dfbbe0).
 //   S6 strażniki źródła: kolejność w Bsl_usunPacjenta, sprawdzenie sesji w Bsl_koszUsuwanejKarty i Bkz_zmienListe,
 //      wywołania w Le.
@@ -60,7 +60,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { profilTegoSamegoKonta, repo, SEJF, sztucznyZegar, przesunZegar, urzadzenie, jan, zapisz, gdzie, poprawMase, doKosza, przytnij, sync, rundy, zeruj, zapisy } from './polkrata-uprzaz.mjs';
-import { KOLEJNOSCI_8, ola } from './s4d7-wspolne.mjs';
+import { ola } from './s4d7-wspolne.mjs';
+
+const KOLEJNOSCI_3 = ['K←C,P←K', 'P←C,P←K', 'C←P,C←K'];
 
 const M = 60e3;
 const HASLO_B = 'Druga#Lekarka!2026bb';
@@ -229,7 +231,7 @@ async function kopiaWB(v) {
 }
 
 describe('P-KOSZ-USUWANEJ-KARTY — przerwane scalenie i zmiana sesji', () => {
-  for (const kol of KOLEJNOSCI_8) {
+  for (const kol of KOLEJNOSCI_3) {
     it(`S1 (${kol}): zalogowanie od nowa zaraz po usunięciu X z x na P — kosz P ma już 74, po rundach kosz 74 na trzech`, async () => {
       const u = await trzyKarty();
       await krokiE4a(u);
@@ -248,7 +250,7 @@ describe('P-KOSZ-USUWANEJ-KARTY — przerwane scalenie i zmiana sesji', () => {
     });
   }
 
-  for (const kol of KOLEJNOSCI_8) {
+  for (const kol of KOLEJNOSCI_3) {
     it(`S1b (${kol}): przerwanie po usunięciu X — zapis listy przed usunięciem niesie tylko wpis x, bez wpisu z1 poprawionego później na P`, async () => {
       const u = await trzyKarty();
       const z1 = (await u.P.getPatient(u.Z)).snapshots[0].snapshotId;
@@ -409,7 +411,7 @@ describe('P-KOSZ-USUWANEJ-KARTY — błąd zapisu listy, strona ładunku, wersja
     const e = (m.snapshotTombstones || []).find((x) => x.snapshotId === sid) || null;
     return e ? { powod: e.powod || null, tresc: !!(e.payloadCipher || (e.Bpk && e.Bpk.t && e.Bpk.t.c)) } : null;
   }
-  for (const kol of KOLEJNOSCI_8) {
+  for (const kol of KOLEJNOSCI_3) {
     it(`S9 (${kol}): E4a-ret — wpis retencji x bez treści i bez cienia na trzech`, async () => {
       sztucznyZegar();
       const u = { P: await urzadzenie('P'), K: await urzadzenie('K'), C: await urzadzenie('C') };

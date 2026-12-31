@@ -353,31 +353,6 @@ describe('Kafelek stoi w rzędzie kart, nie w martwej gałęzi', () => {
       .toBeLessThan(ciało.indexOf("html += '</div>';"));
   });
 
-  it('Karta pacjenta nie prosi już o wersję rozwijalną, a moduł jej nie ma', () => {
-    // Do SW 1.0.874 zakładka „Siatki centylowe" dostawała kafelek z <details>; właściciel
-    // zdecydował, że szczegóły są tylko pod kafelkiem w „Statusie". Martwa opcja poszła
-    // razem z martwym CSS-em.
-    const auth = fs.readFileSync(path.join(korzen, 'vilda_auth_ui.js'), 'utf8');
-    expect(auth).not.toContain('hvRozwijalny');
-    expect(src).not.toContain('hvRozwijalny');
-    expect(src).not.toContain('vtap-hv-tg');
-    expect(src, 'stary CSS rozwijania też poszedł').not.toMatch(/rozwiń szczegóły/);
-  });
-
-  it('kafelek w „Statusie" nie niesie podpisu źródła — ten jest w rozwinięciu', () => {
-    const auth = fs.readFileSync(path.join(korzen, 'vilda_auth_ui.js'), 'utf8');
-    // Cały blok kafelka SDS tempa: od jego zmiennych do bloku „Walidacji prognoz”.
-    // (Do P-STATUS-KAFLE-ROWNE było to okno ±1500 znaków wokół „vhv-tile”, które pękało
-    // przy każdym dopisku w tym bloku.)
-    const i = auth.indexOf('var Bh0=null,BhPanel=null');
-    const j = auth.indexOf('var Ce=null;try{var la=i.VildaGrowthPredictionValidation', i);
-    expect(i, 'znaleziono początek bloku kafelka').toBeGreaterThan(-1);
-    expect(j, 'znaleziono koniec bloku kafelka').toBeGreaterThan(i);
-    const blok = auth.slice(i, j);
-    expect(blok, 'podpis nie idzie na kafelek').not.toMatch(/text:Bh0\.podpis/);
-    expect(blok, 'rozwinięcie ma komplet szczegółów (w tym Norma … PMID)').toContain('Bh0.szczegoly.forEach');
-  });
-
   it('karta „Podsumowanie wyników” dopisuje wiersz po tempie wzrastania', () => {
     const sum = fs.readFileSync(path.join(korzen, 'vilda_summary_cards.js'), 'utf8');
     expect(sum).toContain('qHvSdsPush(e,C)');
@@ -477,20 +452,6 @@ describe('Zdanie podsumowania nie zależy od gotowości globalnej', () => {
 
 describe('Kafelek Karty pacjenta nie rozpycha siatki', () => {
   const auth = fs.readFileSync(path.join(korzen, 'vilda_auth_ui.js'), 'utf8');
-
-  it('szczegóły idą do osobnego panelu POD siatką, nie do wnętrza kafelka', () => {
-    // Zgłoszenie właściciela: <details> w komórce siatki rozciągał ją w dół
-    // i ciągnął za sobą sąsiednie kafelki.
-    expect(auth).toContain('class:"vhv-panel"');
-    expect(auth).toContain('BhPanel&&Nt.appendChild(BhPanel)');
-    expect(auth, 'panel dołącza się obok panelu walidacji prognoz, a nie do siatki')
-      .toMatch(/BhPanel&&Nt\.appendChild\(BhPanel\),Ce&&Ce\.panel/);
-    expect(auth, 'żadnego <details> w komórce siatki').not.toContain('vilda-patient-stat-details');
-  });
-
-  it('kafelek ma tę samą klasę wyglądu co wzrost, masa i BMI', () => {
-    expect(auth).toContain('vilda-patient-stat vilda-patient-stat--ok vhv-tile');
-  });
 
   it('kafelek jest dostępny z klawiatury', () => {
     expect(auth).toContain('role:"button",tabindex:"0"');

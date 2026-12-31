@@ -27,22 +27,12 @@ async function popraw(frame, lata, miesiace, masa) {
   await zastosuj(frame, dialog);
 }
 
-for (const { opis, bezSpozycia } of [
-  { opis: 'obie historie zapisane', bezSpozycia: false },
-  { opis: 'zapisane tylko „Wzrastanie”', bezSpozycia: true },
-]) test(`poprawka wiersza równego dawnemu punktowi GH — zapis bez odmowy, nowa masa w obu historiach (${opis})`, async ({ page }) => {
-  const { frame, id, druga } = await drugaWizyta(page, { obie: [WIERSZ], bezSpozycia });
+test('poprawka wiersza równego dawnemu punktowi GH — zapis bez odmowy, nowa masa w obu historiach (obie historie zapisane)', async ({ page }) => {
+  const { frame, id, druga } = await drugaWizyta(page, { obie: [WIERSZ] });
   const przed = { wzrastanie: [wierszem(26)], spozycie: [PUNKTU, wierszem(26)] };
   // Samo otwarcie wizyty niczego nie zmienia: pomiar punktu i kopia wiersza stoją w „Spożyciu” obok siebie.
   await wTabelach(frame, 96).toEqual(przed);
   const lista = await punkty(frame);
-  let wizyta = druga;
-  if (bezSpozycia) {
-    await zakoncz(frame, id);
-    expect(await wZapisie(frame, id, druga, 96)).toEqual(przed);
-    wizyta = await newVisit(frame, id, '160.8', '48');
-    await wTabelach(frame, 96).toEqual(przed);
-  }
   // Poprawka jest ostatnią czynnością przed zapisem.
   await popraw(frame, 8, 0, 27);
   const po = { wzrastanie: [wierszem(27)], spozycie: [PUNKTU, wierszem(27)] };
@@ -50,7 +40,7 @@ for (const { opis, bezSpozycia } of [
   // Z tej listy liczą się kalorie.
   await expect.poll(async () => (await pomiaryW(frame, 96)).kalkulator.map(({ w, gh }) => [w, gh]).sort((a, b) => a[0] - b[0])).toEqual([[26, PUNKTU.gh], [27, '']]);
   await zakoncz(frame, id);
-  expect(await wZapisie(frame, id, wizyta, 96)).toEqual(po);
+  expect(await wZapisie(frame, id, druga, 96)).toEqual(po);
   expect(await punkty(frame)).toEqual(lista);
   await newVisit(frame, id, '161', '48.2');
   await wTabelach(frame, 96).toEqual(po);
@@ -105,33 +95,6 @@ test('poprawka wiersza, z którego w Karcie powstał punkt GH — ta sama warto�
   expect(await punkty(frame)).toEqual(lista);
   await newVisit(frame, id, '161', '48.2');
   await wTabelach(frame, 132).toEqual({ wzrastanie: wiersz38, spozycie: wiersz38 });
-});
-
-// Ostatni pomiar przed wizytą decyduje o kaloriach. Punkt zapisany z niego nie zatrzymuje dawnej masy w „Spożyciu”.
-test('poprawka ostatniego pomiaru przed wizytą, z którego w Karcie powstał punkt GH — kalorie liczą się z nowej masy', async ({ page }) => {
-  const { frame, id } = await drugaWizyta(page, { bezSpozycia: true, bezPierwszej: true, firstName: 'Poprawka-Punktu' });
-  await openTreatment(frame);
-  const okno = await openRetro(frame);
-  await okno.getByRole('button', { name: 'Wybierz z historii pomiarów' }).click();
-  await okno.locator('.vpt-ghp-history-row').filter({ hasText: '158' }).click();
-  await okno.locator('[data-gh-field="podawana"]').fill('0.9');
-  await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
-  await expect(okno).toHaveCount(0, { timeout: 30_000 });
-  await quiet(frame, id);
-  const lista = await punkty(frame);
-  expect(lista).toContainEqual([expect.any(String), 158, 46, expect.stringMatching(/^m-visit-/)]);
-  await zakoncz(frame, id);
-  const trzecia = await newVisit(frame, id, '160.8', '48');
-  const kalorie = () => frame.evaluate(() => [Math.round(window.intakeEstimatedKcalPerDay), (window.intakeHistory || []).filter(r => Math.round(r.ageMonths) === 156).map(r => r.weight)]);
-  await expect.poll(kalorie, { timeout: 30_000 }).toEqual([2454, [46]]);
-  await popraw(frame, 13, 0, 48);
-  await expect.poll(kalorie, { timeout: 30_000 }).toEqual([2378, [48]]);
-  await zakoncz(frame, id);
-  const zapis = await zapisW(frame, id, trzecia, 156);
-  expect([zapis.wzrastanie, zapis.spozycie].map(rows => rows.map(({ w }) => w))).toEqual([[48], [48]]);
-  expect(await punkty(frame)).toEqual(lista);
-  await newVisit(frame, id, '161', '48.2');
-  await expect.poll(kalorie, { timeout: 30_000 }).toEqual([2392, [48]]);
 });
 
 test('poprawka i usunięcie kopii wiersza w „Szacowanym spożyciu energii” — pomiar punktu GH zostaje', async ({ page }) => {

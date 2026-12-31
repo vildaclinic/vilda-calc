@@ -29,14 +29,6 @@ async function otworz(page, dane) {
 
 const CHLOPIEC = { sex: 'M', age: 10, ageMonths: 0, tannerStage: '2' };
 
-test('opcja domyślna nazywa stadium z danych pacjenta', async ({ page }) => {
-  await otworz(page, CHLOPIEC);
-  await expect(page.locator('#labOverrideTannerDefault')).toHaveText('(z danych: Tanner II)');
-  await expect(page.locator('#labOverrideTannerNote')).toBeHidden();
-  await expect(page.locator('#labPatientText')).toContainText('Tanner II');
-  await expect(page.locator('#labPatientText')).not.toContainText('nadpisanie');
-});
-
 test('inny wybór jest oznaczony jako nadpisanie lokalne i nazywa stadium u pacjenta', async ({ page }) => {
   await otworz(page, CHLOPIEC);
   await page.locator('#labOverrideTanner').selectOption('4');

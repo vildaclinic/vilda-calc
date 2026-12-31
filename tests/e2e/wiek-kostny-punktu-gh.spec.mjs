@@ -186,14 +186,11 @@ test('zapis wizyty i F5: wiek kostny nadal przy pomiarze, a w zapisie tylko w pu
 });
 
 // Poprawiony wiersz. Dawny punkt łączą z wierszem tylko wymiary, więc po zmianie wzrostu punkt od razu jest osobnym
-// pomiarem ze swoim wiekiem kostnym. Punkt z identyfikatorem wiersza to ten sam pomiar także po poprawce; bez tego Analiza
-// miała dwa pomiary z jednym identyfikatorem i po ponownym otwarciu wizyty traciła całe tempo.
-for (const { osoba, poPoprawce } of [
-  { osoba: PACJENTKI[0], poPoprawce: [[132, 134.8, 9.5], [132, 135.6, null]] },
-  { osoba: PACJENTKI[2], poPoprawce: [[132, 135.6, 9.5]] },
-]) test('wzrost poprawiony w „Dane i pomiary”: Analiza od razu, po zapisie i po F5 jak Karta (' + osoba.opis + ')', async ({ page }) => {
+// pomiarem ze swoim wiekiem kostnym.
+test('wzrost poprawiony w „Dane i pomiary”: Analiza od razu, po zapisie i po F5 jak Karta (' + PACJENTKI[0].opis + ')', async ({ page }) => {
+  const poPoprawce = [[132, 134.8, 9.5], [132, 135.6, null]];
   const frame = await createFictionalAccount(page);
-  const id = await zapisz(frame, pacjentka(osoba));
+  const id = await zapisz(frame, pacjentka(PACJENTKI[0]));
   await openPatientOverview(frame, id);
   await openVisitAnalysis(frame, 'restore');
   const sprawdz = () => expect.poll(async () => {
@@ -202,7 +199,7 @@ for (const { osoba, poPoprawce } of [
   }, { timeout: 30_000 }).toEqual({ odczyt: poPoprawce, tempo: 6.5, norma: NORMA_KOSTNA });
   const dialog = await otworzDane(frame), wpis = dialog.locator('.vhome-growth-entry').first();
   await pole(wpis, 2).fill('135.6');
-  await expect(wpis.getByText(OPIS, { exact: true })).toBeVisible({ visible: osoba.imie === 'Ela' });
+  await expect(wpis.getByText(OPIS, { exact: true })).toBeVisible({ visible: false });
   await zastosuj(dialog);
   await sprawdz();
 
@@ -218,14 +215,10 @@ for (const { osoba, poPoprawce } of [
 });
 
 // Ta sama poprawka w „Szacowanym spożyciu energii”, a potem usunięcie wiersza. Dawny punkt ma w tabeli własny wiersz, więc
-// jego pomiar i wiek kostny liczą się od razu. Punkt z identyfikatorem wiersza tabela chowa za nim przy otwarciu wizyty, jak
-// przed tą regułą, dlatego po usunięciu wiersza wraca dopiero po ponownym otwarciu.
-for (const { osoba, poPoprawce } of [
-  { osoba: PACJENTKI[0], poPoprawce: [[132, 134.8, 9.5], [132, 135.6, null]] },
-  { osoba: PACJENTKI[2], poPoprawce: [[132, 135.6, 9.5]] },
-]) test('wzrost poprawiony i wiersz usunięty w „Szacowanym spożyciu energii”: pomiar punktu GH zostaje w Analizie (' + osoba.opis + ')', async ({ page }) => {
+// jego pomiar i wiek kostny liczą się od razu.
+test('wzrost poprawiony i wiersz usunięty w „Szacowanym spożyciu energii”: pomiar punktu GH zostaje w Analizie (' + PACJENTKI[0].opis + ')', async ({ page }) => {
   const frame = await createFictionalAccount(page);
-  const id = await zapisz(frame, pacjentka({ ...osoba, spozycie: true }));
+  const id = await zapisz(frame, pacjentka({ ...PACJENTKI[0], spozycie: true }));
   await openPatientOverview(frame, id);
   await openVisitAnalysis(frame, 'restore');
   const sprawdz = odczyt => expect.poll(async () => {
@@ -234,9 +227,9 @@ for (const { osoba, poPoprawce } of [
   }, { timeout: 30_000 }).toEqual({ odczyt: [[120, 128, null], [126, 131.5, null], ...odczyt], tempo: 6.5, norma: NORMA_KOSTNA });
   await sprawdz([[132, 134.8, 9.5]]);
   await zmienSpozycie(frame, 134.8, 135.6);
-  await sprawdz(poPoprawce);
+  await sprawdz([[132, 134.8, 9.5], [132, 135.6, null]]);
   await zmienSpozycie(frame, 135.6, null);
-  if (osoba.imie !== 'Ela') await sprawdz([[132, 134.8, 9.5]]);
+  await sprawdz([[132, 134.8, 9.5]]);
   await saveVisit(page, frame, id);
   await openPatientOverview(frame, id);
   await openVisitAnalysis(frame, 'restore');
@@ -341,14 +334,10 @@ test('Historia: po korekcie dnia pomiaru wpis o leczeniu stoi przy tym pomiarze'
 
 // Wiersz historii ma sam wzrost, a masę zapisano tylko w punkcie GH. To jeden pomiar z masą punktu: w obliczeniach, na siatkach,
 // w porównaniu wizyt i przy wierszu w „Danych i pomiarach”. Pole masy zostaje puste, a w Historii punkt ma swój wpis.
-const BEZ_MASY = [
-  { imie: 'Maja', opis: 'wiersze z identyfikatorem', wierszyPomiaru: 2, wiersze: WIERSZE.map(({ weight: _, ...r }) => r) },
-  { imie: 'Nela', opis: 'dawne wiersze bez identyfikatora', wierszyPomiaru: 1, wiersze: WIERSZE.map(({ weight: _, uid: __, ...r }) => r) },
-];
-for (const osoba of BEZ_MASY) test('masa zapisana tylko w punkcie GH jest w Karcie, porównaniu wizyt i Analizie, a pomiar liczy się raz (' + osoba.opis + ')', async ({ page }) => {
+test('masa zapisana tylko w punkcie GH jest w Karcie, porównaniu wizyt i Analizie, a pomiar liczy się raz (dawne wiersze bez identyfikatora)', async ({ page }) => {
   const frame = await createFictionalAccount(page);
-  const dane = pacjentka({ imie: osoba.imie, gh: ostatni({ boneAge: 9.5 }) });
-  dane.advanced.data.measurements = structuredClone(osoba.wiersze);
+  const dane = pacjentka({ imie: 'Nela', gh: ostatni({ boneAge: 9.5 }) });
+  dane.advanced.data.measurements = WIERSZE.map(({ weight: _, uid: __, ...r }) => r);
   const id = await zapisz(frame, dane);
   const karta = await frame.evaluate(async pid => {
     const payload = (await window.VildaVault.getPatient(pid)).snapshots[0].payload, events = await window.VildaVault.listPatientTimelineEvents(pid);
@@ -377,7 +366,7 @@ for (const osoba of BEZ_MASY) test('masa zapisana tylko w punkcie GH jest w Karc
   // Analiza wiersza historii (i wiersza punktu, gdy tabela go nie chowa) opisuje ten sam pomiar: pełny i z tempem.
   const opisy = await frame.evaluate(() => [...document.querySelectorAll('#advMeasurements .measure-row')].filter(r => r.querySelector('.adv-height').value === '134.8')
     .map(r => window.buildHistoricalPointAnalysis(r).text.split('\n').filter(x => /^(Waga|Tempo|Wiek kostny)/.test(x)).map(x => x.replace(/ — .*/, ''))));
-  expect(opisy).toHaveLength(osoba.wierszyPomiaru);
+  expect(opisy).toHaveLength(1);
   expect(opisy.at(-1)).toEqual(opisy[0]);
   expect(opisy[0].join('\n')).toMatch(/28,0 kg[\s\S]*6,6 cm\/rok[\s\S]*9,5 lat/);
   // Porównanie wizyt: ostatni pomiar ma masę z punktu GH.
@@ -400,55 +389,6 @@ for (const osoba of BEZ_MASY) test('masa zapisana tylko w punkcie GH jest w Karc
   await openPatientOverview(frame, id);
   await openVisitAnalysis(frame, 'restore');
   await expect.poll(stan, { timeout: 30_000 }).toEqual(oczekiwane);
-});
-
-// Pozostałe odczyty Analizy: przyrost wieku kostnego w TW2, profil pokwitania, porównanie prognoz i analiza wiersza.
-// Lista punktów ma pusty wpis (P-GH-PUNKTY-USZKODZONE), a „Dane i pomiary” mają się mimo niego otworzyć.
-test('obliczenia i analiza wiersza czytają wiek kostny punktów GH, także przy pustym wpisie na ich liście', async ({ page }) => {
-  const bledy = [];
-  page.on('pageerror', e => bledy.push(String(e?.message || e)));
-  const frame = await createFictionalAccount(page), kostne = [8.5, 9.1, 9.5];
-  const gh = [null, ...GH.map((p, i) => ({ ...p, boneAge: kostne[i], measurementUid: WIERSZE[i].uid }))];
-  await openPatientOverview(frame, await zapisz(frame, pacjentka({ imie: 'Lena', gh })));
-  await openVisitAnalysis(frame, 'restore');
-  await expect.poll(async () => (await stanAnalizy(frame)).tempo, { timeout: 30_000 }).toBeCloseTo(6.5, 6);
-
-  const dialog = await otworzDane(frame);
-  await expect(dialog.locator('.vhome-growth-entry')).toHaveCount(3);
-  await expect(dialog.locator('[data-growth-therapy-note]').filter({ hasText: 'Wiek kostny' })).toHaveText(kostne.map(String).reverse()
-    .map(v => `Wiek kostny z punktu leczenia GH: ${v.replace('.', ',')} (lata)`));
-  await dialog.locator('.vhome-dialog-cancel').click();
-  await expect(dialog).toBeHidden();
-
-  // Dzisiejszy wiek kostny 10,5 roku. Podsłuch argumentów prawdziwych funkcji; wyniki liczy aplikacja.
-  const odczyty = await frame.evaluate(() => {
-    const wynik = {}, lista = rows => rows.map(m => [m.ageMonths, m.boneAgeYears ?? null]);
-    const podsluch = (obiekt, nazwa, zapisz) => {
-      const prawdziwa = obiekt[nazwa];
-      obiekt[nazwa] = function (arg) { const r = prawdziwa.apply(this, arguments); zapisz(arg, r); return r; };
-      return () => { obiekt[nazwa] = prawdziwa; };
-    };
-    const cofnij = [
-      podsluch(window, 'calculateTW2Prediction', a => { wynik.tw2 = a.boneAgeIncrementYearsPerYear; }),
-      podsluch(window.VildaPubertyProfile, 'ocenProfil', (a, r) => { wynik.profil = [lista(a.historia), r.wskazniki.dBAdCA]; }),
-      podsluch(window.VildaPredictionDrift, 'analyze', a => { wynik.prognozy = lista(a.measurements); }),
-    ];
-    const pole = document.getElementById('advBoneAge');
-    pole.value = '10.5';
-    pole.dispatchEvent(new Event('input', { bubbles: true }));
-    window.calculateGrowthAdvanced();
-    window.VildaPatientNarrativeUI.describeCurrent();
-    cofnij.forEach(f => f());
-    wynik.analizaWiersza = [...document.querySelectorAll('#advMeasurements .measure-row')].map(r =>
-      window.buildHistoricalPointAnalysis(r).text.match(/Wiek kostny: ([\d,]+) lat/)?.[1] ?? null);
-    return wynik;
-  });
-  const historia = WIERSZE.map((w, i) => [w.ageMonths, kostne[i]]);
-  expect(odczyty.tw2).toBeCloseTo(1.4, 6); // (10,5 − 9,1) roku na 12 miesięcy
-  expect(odczyty.profil).toEqual([historia, 2]); // (10,5 − 9,5) roku na 6 miesięcy
-  expect(odczyty.prognozy).toEqual(historia);
-  expect(odczyty.analizaWiersza).toEqual(['8,5', '9,1', '9,5']);
-  expect(bledy).toEqual([]);
 });
 
 test('DocPro po „Odtwórz zapis” i po F5: te same pomiary, tempo i wiek kostny co w Gabinecie', async ({ page }) => {
