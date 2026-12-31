@@ -87,8 +87,9 @@ for (const [nazwa, opuszczona] of [['zamkniętej przez system w tle', false], ['
       const klirens = await gotowy(await shellFrame(kopia, TYTUL.klirens));
       expect(await ekranBadania(klirens)).toEqual(['0.8', 'egfr']);
       expect(await klirens.evaluate(() => window.VildaVisitContext.capture(null, { patientId: null, readOnly: true })?.visitId ?? null)).not.toBe(przed.wizyta);
-      await klik(kopia, 'start');
-      await expect(klirens.getByText('Nie udało się potwierdzić zapisu kopii roboczej').first()).toBeVisible();
+      // Komunikat sam znika po kilku sekundach, więc test czeka na niego już od kliknięcia, a nie dopiero po nim.
+      await Promise.all([klik(kopia, 'start'),
+        expect(klirens.getByText('Nie udało się potwierdzić zapisu kopii roboczej').first()).toBeVisible({ timeout: 15_000 })]);
       expect(await szkic(kopia)).toEqual(przed);
     }
   });

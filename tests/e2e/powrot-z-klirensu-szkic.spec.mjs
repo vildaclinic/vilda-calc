@@ -84,16 +84,17 @@ for (const [nazwa, zmiana, wychodzi] of [
   }, String(zmiana));
   await page.reload({ waitUntil: 'load' });
   await expect(widoczny(page, 'klirens')).toBeVisible();
-  await gotowy(await shellFrame(page, TYTUL.klirens));
+  const klirens = await gotowy(await shellFrame(page, TYTUL.klirens));
   const obcy = await page.evaluate(() => window.__obcy);
   expect(obcy).toBeTruthy();
-  await klik(page, 'start');
+  // Komunikat sam znika po kilku sekundach, więc test czeka na niego już od kliknięcia, a nie dopiero po nim.
+  const komunikat = wychodzi ? null : expect(klirens.getByText('Nie udało się potwierdzić zapisu kopii roboczej').first()).toBeVisible({ timeout: 15_000 });
+  await Promise.all([klik(page, 'start'), komunikat]);
   // Szkicu cudzej karty panel nie zapisuje wcale, więc nie zatrzymuje też przejścia (jak przed zmianą).
   if (wychodzi) {
     await expect(widoczny(page, 'start')).toBeVisible();
     await gotowy(await shellFrame(page, TYTUL.start));
   } else {
-    await expect((await shellFrame(page, TYTUL.klirens)).getByText('Nie udało się potwierdzić zapisu kopii roboczej').first()).toBeVisible();
     await expect(widoczny(page, 'klirens')).toBeVisible();
   }
   // Odczyt pomija techniczny znacznik planu, reszta szkicu ma być nietknięta.
