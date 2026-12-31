@@ -114,6 +114,17 @@ function OlderVersionContent(then,now) {
   }
   return next;
 }
+// A returning visit that is the newest one would also give the card its personal data. Today's data stay. The age belongs to the day of
+// that visit and to its measurement tables, so it is not touched.
+function OlderVersionPerson(payload,person) {
+  const next={...payload,user:{...payload.user}}, known=person.user || {}, only=person._visitPatientIdentityOnly===true;
+  if(person.name || !only) next.name=person.name;
+  for(const key of ['firstName','lastName','sex','dobISO']) {
+    if(known[key]!=null) next.user[key]=known[key]; else if(!only) delete next.user[key];
+  }
+  return next;
+}
+const OlderVersionPersonKey = payload => JSON.stringify([payload.name,...['firstName','lastName','sex','dobISO'].map(key=>payload.user?.[key])].map(value=>value ?? null));
 const OlderVersionSame = async (then,now,check) => await OlderVersionDigest(OlderVersionContent(then,now),check)===await OlderVersionDigest(now,check);
 const OlderVersionNoteFields=['title','body','category','clinicalDateISO','dueDateISO','dueTime','durationMin','externalName','completedAtISO','noShowAtISO',
   'medication','labResult','igf1','procedureType','waitlistPriority','recheckDays','reminderContext','treatmentContext','visitContext'];
@@ -322,7 +333,7 @@ async function OlderVersionCompare(payload,options) {
 // so the chart keeps one measurement and another device sees an ordinary correction instead of a conflict.
 async function OlderVersionReplace(changes,history,patientId,check) {
   const written=[];
-  for(const {then,seen} of changes) {
+  for(const {then,seen,person} of changes) {
     const rows=[];
     for(const row of history) { rows.push({...row,payload:await PatientRecordOpenSnapshot(row,patientId)}); check(); }
     const live=(await OlderVersionVisits(rows,patientId,check)).groups.find(group=>group.visitId===then.visit.visitId);
@@ -330,7 +341,8 @@ async function OlderVersionReplace(changes,history,patientId,check) {
     const row=history.find(item=>item.snapshotId===live.snapshotId), now=live.payload;
     const main=VisitCorrectionBranch(now,Bgw_stan(row,now).cz), reviewedAtISO=new Date().toISOString();
     const at=Date.parse(main.atISO || row.savedAtISO), atISO=Number.isFinite(at) ? new Date(at).toISOString() : reviewedAtISO;
-    const next=Bvisit_withMetadata(OlderVersionContent(OlderVersionBody(then),now),{...then.visit,patientId});
+    const content=OlderVersionContent(OlderVersionBody(then),now);
+    const next=Bvisit_withMetadata(person ? OlderVersionPerson(content,person) : content,{...then.visit,patientId});
     MeasurementKeepTraces(next,now,null);
     const growth=GrowthUnion(then,now);
     next._visitCorrection={version:1,ancestors:[...new Set([...main.ancestors,await VisitCorrectionId(main,Bses_opcje(null))])].sort(),alternatives:[],
@@ -390,6 +402,10 @@ async function OlderVersionRestore(payload,choices,options) {
     const existing=await adapter.getPatientForUser(account,id); check();
     if(!choice.card && !existing) throw new Error('Tej karty nie ma już w kartotece. Otwórz wersję ponownie.');
     const present=new Set(existing ? (await OlderVersionLocal(scope,id)).groups.map(group=>group.visitId) : []);
+    const [head]=existing && !choice.card ? (await adapter.listSnapshotsForUser(account,id)).sort(yr) : []; check();
+    const person=head && await PatientRecordOpenSnapshot(head,id); check();
+    // Only a visit newer than the one the card takes its data from changes them.
+    const leading=row=>person && yr(row,head)<0;
     const back=groups.filter(group=>choice.card || choice.visits.has(group.visitId)), own=[], whole=[];
     for(const group of back) {
       if(present.has(group.visitId)) throw VisitChanged();
@@ -399,7 +415,10 @@ async function OlderVersionRestore(payload,choices,options) {
       const kept=await OlderVersionInTrash(scope,id,group,trash);
       if(kept.trashId) { whole.push({visitId:group.visitId,trashId:kept.trashId}); continue; }
       const live=rows.filter(row=>group.sourceSnapshotIds.includes(row.snapshotId)), needed=live.filter(row=>trash.get(row.snapshotId)?.powod!=='retencja');
-      for(const row of needed.length ? needed : live) own.push(kept.copies.has(row.snapshotId) ? {...row,payload:kept.copies.get(row.snapshotId)} : row);
+      for(const row of needed.length ? needed : live) {
+        const payload=kept.copies.get(row.snapshotId) || row.payload;
+        own.push({...row,payload:leading(row) ? OlderVersionPerson(payload,person) : payload});
+      }
     }
     if(!choice.card && back.length!==choice.visits.size) throw VisitChanged();
     const notes=[];
@@ -423,8 +442,11 @@ async function OlderVersionRestore(payload,choices,options) {
       for(const group of back) {
         const live=now.get(group.visitId);
         if(!live) throw VisitChanged();
-        const seen=await OlderVersionDigest(live.payload,check);
-        if(!await OlderVersionSame(group.payload,live.payload,check) && !OlderVersionFixed(group.payload,live.payload)) later.push({then:group.payload,seen});
+        const seen=await OlderVersionDigest(live.payload,check), same=await OlderVersionSame(group.payload,live.payload,check);
+        const fixed=OlderVersionFixed(group.payload,live.payload);
+        const other=leading(live) && OlderVersionPersonKey(OlderVersionPerson(live.payload,person))!==OlderVersionPersonKey(live.payload);
+        if(other && fixed) throw new Error('Wizyta wróciła, ale razem z nią dawne dane osobowe. Popraw je w karcie pacjenta.');
+        if(other || !same && !fixed) later.push({then:same ? live.payload : group.payload,seen,person:other ? person : null});
       }
       if(later.length) await OlderVersionWrite(id,header,file([],[]),false,later);
     }

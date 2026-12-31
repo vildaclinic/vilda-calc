@@ -343,4 +343,25 @@ describe('Starsza wersja kartoteki', () => {
     const dawna = await kopia(a), przerwanie = new AbortController();
     await expect(a.compareOlderVersion(dawna, { signal: przerwanie.signal, onProgress: () => przerwanie.abort() })).rejects.toMatchObject({ name: 'AbortError' });
   });
+
+  it.each(['z wersji', 'z Kosza'])('przywrócona najnowsza wizyta nie cofa danych osobowych karty (%s)', async (skad) => {
+    const { a, b } = await para();
+    const id = await karta(a, 'Panienskie'), dawna = await kopia(a);
+    const wizytyPrzed = await a.getPatientVisits(id);
+    const najnowsza = [...wizytyPrzed].sort((x, y) => (y.savedAtISO > x.savedAtISO ? 1 : -1))[0], druga = wizytyPrzed.find(x => x !== najnowsza);
+    if (skad === 'z Kosza') await a.moveVisitToTrash(id, najnowsza.visitId, { snapshotId: najnowsza.snapshotId, revision: najnowsza.revision, contentDigest: a.visitContentDigest(najnowsza.payload) });
+    else await a.deleteSnapshot(id, najnowsza.snapshotId);
+    const osoba = { lastName: 'Nowe', sex: 'F', dobISO: '2021-06-01' };
+    await a.updateSnapshotPayload(id, druga.snapshotId, { ...druga.payload, name: 'Nowe Testowy', user: { ...druga.payload.user, ...osoba } }, { preserveSavedAt: true });
+    const { visits } = await a.compareOlderVersion(dawna);
+    expect(visits).toHaveLength(1);
+    expect(await a.restoreOlderVersion(dawna, { visits })).toEqual({ ...nic, visits: 1, changed: 0, notes: 0, cards: 0 });
+    await wymien(a, b);
+    for (const v of [a, b]) {
+      const { header } = await v.getPatient(id), wrocila = (await v.getPatientVisits(id)).find(x => x.visitId === najnowsza.visitId).payload;
+      expect([header.name, header.sex, header.dobISO]).toEqual(['Nowe Testowy', 'F', '2021-06-01']);
+      expect([wrocila.user.age, wrocila.user.weight]).toEqual([najnowsza.payload.user.age, najnowsza.payload.user.weight]);
+    }
+    expect((await a.compareOlderVersion(dawna)).visits).toEqual([]);
+  });
 });
