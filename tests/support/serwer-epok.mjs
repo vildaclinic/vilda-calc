@@ -16,7 +16,9 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
   const hour = 3_600_000, day = 24 * hour, cases = new Map(), waiting = { shift: 0, objectedAt: null, loseRecover: false, delayRecover: 0, codeChangeAt: null,
     // P-ZMIANA-KODU: `refuseRotate` [status, code] refuses, `loseRotate` breaks the connection 'before' or 'after' the server takes the change;
     // a promise there holds the answer first. `holdVersions` holds the list of older versions.
-    freeChangeAt: null, refuseRotate: null, loseRotate: null, archive: false, versions: [], rotated: [], holdVersions: null };
+    freeChangeAt: null, refuseRotate: null, loseRotate: null, archive: false, versions: [], rotated: [], holdVersions: null,
+    // P-STARSZE-WERSJE: `keep` keeps every replaced version, `brokenArchive` answers as with an unreadable list, `capsules` are envelopes of replaced codes.
+    keep: false, brokenArchive: false, capsules: [] };
   function checkCase(headers, deviceHash) {
     const now = Date.now() + waiting.shift, given = headers['x-recovery-case'];
     const number = given || String(cases.size + 1).padStart(4, '0') + '-M2XD-9RTA-HC6P-W3EN-5VJB';
@@ -138,6 +140,14 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
       if (digest !== active.head.digest || sequence !== active.head.sequence) return json(409, {});
       return route.fulfill({ status: 200, headers, contentType: 'application/octet-stream', body: blobs.get(digest) });
     }
+    if (action === 'versions' || action === 'version') {
+      await waiting.holdVersions;
+      if (waiting.brokenArchive) return json(503, { error: { code: 'archive_unavailable' } });
+      const own = rights(sha(bearer))?.restricted, seen = waiting.versions.filter(x => !own || x.epoch === active.head.epoch);
+      if (action === 'versions') return waiting.archive ? json(200, { versions: seen, ...(!own && { capsules: waiting.capsules }) }) : json(404, { error: { code: 'not_found' } });
+      const row = seen.find(x => x.digest === digest && x.sequence === sequence && x.epoch === Number(fields.get('epoch')));
+      return row ? route.fulfill({ status: 200, headers, contentType: 'application/octet-stream', body: blobs.get(digest) }) : json(404, { error: { code: 'version_not_found' } });
+    }
     if (rights(sha(bearer))?.restricted && (action !== 'commit' || rights(sha(bearer)).readOnly)) return json(423, { error: { code: 'recovery_device_restricted' } });
     if (action === 'grant' && req.method() === 'POST') {
       const { epoch, deviceHash } = req.postDataJSON();
@@ -163,18 +173,18 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
     if (action === 'commit') {
       if (!data || digest !== sha(data) || sequence !== active.head.sequence + 1 ||
         fields.get('previous') !== active.head.digest) return json(409, {});
+      if (waiting.keep) waiting.versions.unshift({ epoch: active.head.epoch, sequence: active.head.sequence, digest: active.head.digest, size: blobs.get(active.head.digest).length, replacedAt: serverNow(), until: serverNow() + 30 * day, kind: 'day' });
       active.head = store({ protocol: 4, slotId, epoch: active.head.epoch, sequence, digest }, data);
       return json(200, active.head);
     }
     if (action === 'prepare-recovery') return json(200, active.head);
-    if (action === 'versions') await waiting.holdVersions;
-    if (action === 'versions') return waiting.archive ? json(200, { versions: waiting.versions }) : json(404, {});
     if (action === 'rotate') {
       if (waiting.loseRotate === 'before') { waiting.loseRotate = null; return route.abort(); }
       if (waiting.refuseRotate) return json(waiting.refuseRotate[0], { error: { code: waiting.refuseRotate[1] } });
       const epoch = Number(fields.get('epoch'));
       if (!data || digest !== sha(data) || epoch !== active.head.epoch + 1 || sequence !== active.head.sequence + 1 || fields.get('previous') !== active.head.digest) return json(409, {});
       if (waiting.archive) waiting.versions.unshift({ epoch: active.head.epoch, sequence: active.head.sequence, digest: active.head.digest, size: 1, replacedAt: serverNow(), until: serverNow() + 30 * day, kind: 'code' });
+      if (waiting.archive) waiting.capsules.push({ epoch: active.head.epoch, recoveryCapsule: active.recoveryCapsule });
       active.head = store({ protocol: 4, slotId, epoch, sequence, digest }, data);
       Object.assign(active, { devices: new Set([fields.get('deviceHash')]), recoveryHash: req.headers()['x-recovery-hash'], recoveryCapsule: req.headers()['x-recovery-capsule'] });
       waiting.rotated.push({ epoch, keep: fields.get('keepRecoveryPasskeys') === '1' });

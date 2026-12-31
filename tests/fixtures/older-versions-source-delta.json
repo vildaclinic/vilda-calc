@@ -1,0 +1,59 @@
+{
+  "inline_ustawienia_04.js": {
+    "baseSHA256": "e3c06d4bf6b37666b074ce90c4b434fa2ad7aa76eafd07a82fc75071b427f990",
+    "integratedSHA256": "a326ff21447a957d4a7d879611a4ff5250472681044ce4d8983fa5b9c5ec72f2",
+    "changes": [
+      {
+        "offset": 70777,
+        "before": "\n",
+        "after": "  // P-STARSZE-WERSJE: offered only to an account whose older versions the server keeps.\n  const older = byId(\"olderVersionsCard\");\n  let olderOwner = null;\n  function offerOlder(owner, possible, current) {\n    if (owner && possible && olderOwner === owner) return;\n    older.hidden = true;\n    olderOwner = null;\n    if (!owner || !possible || typeof win.VildaEpochSync?.olderVersionsKept !== \"function\") return;\n    void win.VildaEpochSync.olderVersionsKept(vault).then(kept => {\n      if (!kept || current !== generation || owner !== userId()) return;\n      olderOwner = owner;\n      older.hidden = false;\n    });\n  }\n\n"
+      },
+      {
+        "offset": 71687,
+        "before": "    if (!owner) return;\n",
+        "after": "    if (!owner) { offerOlder(null); return; }\n"
+      },
+      {
+        "offset": 71840,
+        "before": "      active = status.active;\n",
+        "after": "      offerOlder(owner, status.active && !status.relinkRequired && !status.erased && vault.isEphemeralMode?.() !== true, current);\n      active = status.active;\n"
+      },
+      {
+        "offset": 80685,
+        "before": "  const revoke = byId(\"revokeDevicesBtn\");\n",
+        "after": "  byId(\"olderVersionsBtn\").addEventListener(\"click\", () => win.VildaEpochSync?.noteOlderVersions?.(vault));\n  const revoke = byId(\"revokeDevicesBtn\");\n"
+      }
+    ]
+  },
+  "vilda_epoch_sync.js": {
+    "baseSHA256": "736796a91c2ef331224603dd4588d5146f799f6040dd646949ac4d431f43bea1",
+    "integratedSHA256": "5fec8dfb0bf12497b4d714c6565346240f9965fee3fe0bf7605e95cbba2ce2b1",
+    "changes": [
+      {
+        "offset": 5702,
+        "before": "  function notify(name, value) {\n",
+        "after": "  // P-STARSZE-WERSJE: the list, the comparison and the restore open in the main window.\n  function noteOlderVersions(vault) {\n    try {\n      const userId = vault.getCurrentUser()?.userId, host = mainWindow(userId);\n      if (!userId || !root.document) return;\n      if (host !== root) { host.VildaEpochSync.noteOlderVersions(host.VildaVault); return; }\n      notify('starsze',{userId});\n    } catch { /* A notice must never stop work with the patient record. */ }\n  }\n  function notify(name, value) {\n"
+      },
+      {
+        "offset": 5986,
+        "before": "    script.src = 'vilda_ostrzezenie_kodu.js?v=3';\n",
+        "after": "    script.src = 'vilda_ostrzezenie_kodu.js?v=4';\n"
+      },
+      {
+        "offset": 6840,
+        "before": "    return {...answer,ownDevice:ctx.deviceId};\n",
+        "after": "    return {...answer,ownDevice:ctx.deviceId,currentEpoch:ctx.epoch};\n"
+      },
+      {
+        "offset": 7033,
+        "before": "  const objectRecovery = vault => deviceRequest(vault,'object-recovery',{});\n",
+        "after": "  // Whether to offer older versions at all. After the server stops keeping new ones, those already kept can still be read.\n  async function olderVersionsKept(vault) {\n    try {\n      const response = await (root.fetch || fetch)(runtime.base() + '/v1/health',{cache:'no-store',credentials:'omit'});\n      const mode = response.ok && (await root.VildaNetworkBody.json(response,root.VildaNetworkBody.limits.control))?.v4Archive;\n      return mode === 'on' || mode === 'off' && (await olderVersions(vault)).versions?.some(item => item?.kind !== 'last') === true;\n    } catch { return false; }\n  }\n  // Reads one older version; nothing is written here or on the server. A version from before a change of the code is opened\n  // only by that code, on this device: `previous` = {code,capsule}. The server is not told about the attempt.\n  async function readOlderVersion(vault, version, previous) {\n    const session = vault.captureSyncOperationSession(), ctx = await vault.getEpochSyncContext({forTransport:true});\n    if (!ctx) throw repair();\n    const check = () => { vault.assertSyncOperationSession(session); ctx.assertCurrent(); }; check();\n    const {epoch,sequence,digest:expected} = version;\n    protocol(positive(epoch) && positive(sequence) && hex64.test(expected) && epoch <= ctx.epoch);\n    let key = ctx.syncEncKey;\n    if (epoch !== ctx.epoch) {\n      const service = root.VildaSyncEpoch;\n      let secrets;\n      if (!previous?.code) throw error('SYNC_PREVIOUS_CODE_REQUIRED','Tę wersję otworzy tylko poprzedni kod odzyskiwania.');\n      try { secrets = await service.decodeRecovery(previous.code,{slotId:ctx.slotId,epoch,sequence,digest:expected},previous.capsule); }\n      catch (failure) {\n        if (failure?.code === 'SYNC_RECOVERY_INVALID') throw failure;\n        throw error('SYNC_PREVIOUS_CODE_OTHER','Ten kod nie otwiera tej wersji. Potrzebny jest kod, który działał przed zmianą.');\n      }\n      try { key = await service.contentKey(secrets.epochKey); }\n      finally { for (const part of Object.values(secrets)) part.fill(0); }\n      check();\n    }\n    const bytes = await request(path(ctx.slotId,'version',{epoch,sequence,digest:expected}),ctx.deviceCapability,check,{format:'bytes'});\n    const payload = await open({slotId:ctx.slotId,epoch,sequence,digest:expected},key,bytes); check();\n    return payload;\n  }\n  const objectRecovery = vault => deviceRequest(vault,'object-recovery',{});\n"
+      },
+      {
+        "offset": 35565,
+        "before": "    publicationAllowed,noteState,noteRelink,noteCodeChange,recoveryDevices,olderVersions,objectRecovery,reviewRecoveryDevice});\n",
+        "after": "    publicationAllowed,noteState,noteRelink,noteCodeChange,noteOlderVersions,recoveryDevices,olderVersions,olderVersionsKept,readOlderVersion,objectRecovery,reviewRecoveryDevice});\n"
+      }
+    ]
+  }
+}

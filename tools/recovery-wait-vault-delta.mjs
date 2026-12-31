@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // P-ODZYSKIWANIE-Z-OCZEKIWANIEM. The outermost public vault layer, applied after the growth recovery layer: signing in with
 // the written V4 code understands the server's waiting time and case number. Reviewed in the readable fragment.
 const base = '7f6819623b69b07c019ae551f122fccefbbdbe155143bfd4d71e00985aa4563e';
-const integrated = '0286308d563b68d05324c622b30fd7905506df6d5f9dc30d67e63fba77c77a76';
+const integrated = '81f5297fb0c033d4898596c303fa6b550140254d4cb1c5d7c16829c45d86b48a';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./recovery-wait-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'function SyncEpochCase(';
@@ -59,6 +59,19 @@ const edits = [
   // `resume`: finishing an interrupted change must never make another code, even when that change has just been settled.
   ['async function SyncEpochPrepare(password) {', 'async function SyncEpochPrepare(password,resume) {'],
   ["  const localStatus=await SyncEpochStatus(); account.assertCurrent();\n", "  if(resume) {\n    const {draft}=await v.VildaSyncEpoch.read(account); account.assertCurrent();\n    if(!draft?.started) SyncEpochFail('SYNC_EPOCH_SETTLED','Ta zmiana kodu nie czeka już na dokończenie.');\n    return {recoveryCode:draft.recoveryCode};\n  }\n  const localStatus=await SyncEpochStatus(); account.assertCurrent();\n"],
+  // P-STARSZE-WERSJE: chosen data of an older version go through the import of a card, with its owners, trash and one transaction.
+  ['async function preparePatientFileImport(payload, id, header, headerCipher, review, options, session, state) {', 'async function preparePatientFileImport(payload, id, header, headerCipher, review, options, session, state, older) {'],
+  ["  checkMergedPatientImport(liveHistory,localNotes,", "  const replaced=older ? await OlderVersionReplace(older.changes,liveHistory,id,check) : [];\n  for(const {before,after} of replaced)rows.push({store:'snapshots',key:after.snapshotId,before,after});\n  // The limits guard against a foreign file. These data come from this very account.\n  if(!older)checkMergedPatientImport(liveHistory,localNotes,"],
+  ['const newest=await Bng_zPliku(liveHistory,additions,incoming,', 'const newest=await Bng_zPliku(liveHistory,[...additions,...replaced.map(row=>row.after)],incoming,'],
+  ["  const saved=patient && additions.reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||'');", "  const saved=patient && [...additions,...replaced.map(row=>({savedAtISO:row.after.updatedAtISO}))].reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||'');"],
+  // The clock of the device that deleted the data may run ahead. What comes back must still be later than that deletion.
+  ["  const record={patientId:id,headerCipher:newest,", "  const cardTombs=await adapter.listTombstonesForUser(account); check();\n  const cardTomb=cardTombs.find(row=>row.patientId===id);\n  const record={patientId:id,headerCipher:newest,"],
+  ['lastSavedAtISO:saved||reviewedAt,snapshotCount:total};', 'lastSavedAtISO:saved||(older?Bpp_chwilaZmiany(reviewedAt,cardTomb?.deletedAtISO):reviewedAt),snapshotCount:total};'],
+  ["  const cardTombs=await adapter.listTombstonesForUser(account); check();\n  rows.push({store:'tombstones',key:id,before:cardTombs.find(row=>row.patientId===id),after:null});", "  rows.push({store:'tombstones',key:id,before:cardTomb,after:null});"],
+  ['Bnp_zImportu(note,reviewedAt):note', 'Bnp_zImportu(note,older?Bpp_chwilaZmiany(reviewedAt,tomb?.deletedAtISO):reviewedAt):note'],
+  ['notes.push(!patient&&!before&&note.updatedAtISO?', 'notes.push((older||!patient)&&!before&&note.updatedAtISO?'],
+  ['  return {additions,notes,changes,rescued,shadowKeys,result:{patientId:id,isNew:!patient,', '  return {additions,replaced:replaced.map(row=>row.after),notes,changes,rescued,shadowKeys,result:{patientId:id,isNew:!patient,'],
+  ['importPatientFromEnvelope:ns,', 'importPatientFromEnvelope:ns,compareOlderVersion:OlderVersionCompare,restoreOlderVersion:OlderVersionRestore,'],
 ];
 
 function transform(source, reverse) {
