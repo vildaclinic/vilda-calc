@@ -66015,6 +66015,30 @@ jak pozostałe strony z danymi pacjenta.
 29,5 kg, korekta na 31,5 kg i od razu „Wyloguj się”. Po ponownym zalogowaniu
 w danych z serwera jest 31,5 kg.
 
+### P-PRO-HISTORY • Karta z PRO zapisywana na koncie Free (P-FREE-PO-PRO, 2026-12-31)
+
+Konto Free zapisuje nową wizytę, poprawkę wizyty i korektę pomiaru w Karcie także wtedy, gdy kartę
+pacjenta zapisano wcześniej na PRO. Od #1362 sejf odrzucał każdy taki zapis komunikatem „Wizyta uległa
+zmianie. Otwórz ją ponownie z historii.”, choć nikt jej nie zmienił. Warunek chronił dziennik i pomiary
+PRO, których formularz Free nie zna. Teraz sejf je zachowuje, zamiast odmawiać zapisu.
+
+- Nowa wizyta i poprawka z formularza Free to nowa wersja. Wersje zapisane na PRO zostają bez zmian.
+- Formularz Free osoby dorosłej nie ma tabeli pomiarów PRO (`advanced.data.measurements`). Jej brak nie
+  oznacza usunięcia: zapis przejmuje tabelę z tej samej wizyty albo, w nowej wizycie, z ostatniego
+  zapisu (z wizyty, z której ją otwarto, gdy jest późniejsza). Przejmuje samą tabelę: wiek kostny i
+  pozostałe pola pochodzą z formularza, więc dawny wiek kostny nie staje się wynikiem nowej wizyty. Tak samo zostają ślady usunięcia (`removedMeasurements`). Dotyczy to każdej karty z taką tabelą.
+- Zapis w miejscu (korekta pomiaru w Karcie) zachowuje też dziennik PRO razem z oryginałami.
+- Pomiary nie przechodzą same między PRO i Free. Tabela PRO nie zasila obliczeń Free, a pomiary z Free
+  zostają w `growthBasic`. Po powrocie na PRO „Sprawdź pomiary” pyta tylko o te z Free.
+- Prawdziwy konflikt (wizyta zmieniona w innym oknie) jest nadal odrzucany. PRO, wzory, progi i format
+  zapisu bez zmian.
+
+Przykład fikcyjny: chłopiec, na PRO wizyty 158 cm / 46 kg (13;0) i 160 / 48 (13;6) oraz cztery pomiary
+z dzieciństwa. Free: poprawka na 49 kg, potem nowa wizyta 161 / 49,5 (13;9). Po powrocie na PRO bieżąca
+wizyta ma wszystkie pięć pomiarów PRO i jedno pytanie: 160 cm / 49 kg (13;6). Po zgodzie jest sześć pomiarów, każdy raz.
+
+Testy: `tests/unit/free-pacjent-zapisany-na-pro.test.mjs`, `tests/e2e/free-pacjent-zapisany-na-pro.spec.mjs`.
+
 ### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
 
 Właściciel zdecydował, że niezapisane dane z innego planu lub konta zostają

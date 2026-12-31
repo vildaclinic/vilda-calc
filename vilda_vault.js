@@ -2628,7 +2628,7 @@ let Bc0=null, originals=null;if(!i)try{
     // merge all sections via Bb6, including when the moved row is newest.
     Bc0=await VisitFirstHead(s,t.visit.visitId,clcrMerge?.source||n.zrodloWizyty,originals,Bcommit_scope,n.firstVisit);
   }else Bc0=await hr(s);
-}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(firstVisit||n[legacyPatientImportCommit])throw PatientClinicalCaught;Bc0=null}Bpz_pilnuj(Bpz_s);GrowthCheck(growthMode);if(!(n._import&&n[legacyPatientImportCommit])&&MeasurementIncomplete(Bc0?.payload))throw GrowthReviewRequired();if(growthMode==="free"&&GrowthProofs.has(Bc0?.payload))throw VisitChanged();if(n.rapidVisit)RapidVisitBase(n.rapidVisit,a,i,s,Bc0,r);const rapidSource=n.rapidVisit?.patientId?await VisitCorrectionRapid(n.rapidVisit,s,Bc0,b,Bpz_s):null;let Bc1=null;/* P-BRAMA-MIESIAC: pierwszy zapis nowej wizyty podaje wersje (snapshotId, rev, updatedAtISO), z ktorej otwarto formularz. Gdy glowa rekordu jest wciaz dokladnie ta wersja, nikt jej od otwarcia nie zapisal, wiec kazda roznica tresci jest zmiana tego formularza: porownanie P14 nie jest potrzebne. Kazda inna glowa (nowa wersja, poprawka w miejscu z nowym rev, rekord z innego urzadzenia z tym samym rev i inna chwila zmiany) jest porownywana jak dotad. */const Bgz_zr=n.zrodloWizyty,Bgz_glowaZrodlem=!!(Bc0&&Bgz_zr&&typeof Bgz_zr.snapshotId=="string"&&Bgz_zr.snapshotId&&Number.isInteger(Bgz_zr.rev)&&typeof Bgz_zr.updatedAtISO=="string"&&Bgz_zr.updatedAtISO&&Bc0.snapshotId===Bgz_zr.snapshotId&&(Bc0.rev||0)===Bgz_zr.rev&&Bc0.updatedAtISO===Bgz_zr.updatedAtISO);if(!i&&!Bgz_glowaZrodlem&&n.baselinePayload&&typeof n.baselinePayload=="object")Bc1=await Bb6(s,t,n.baselinePayload,Bc0,n.przyjeteZBazy,!!n.dolaczPoScaleniu,Bgz_zr);/* P-ZAPIS-USUNIETEJ (poprawka): ponowienie uzupelnilo pola z karty docelowej (Bdo_sekcje) — naglowek z ladunku po bramie. */Bpz_pilnuj(Bpz_s);if(!i&&n.dolaczPoScaleniu&&n.baselinePayload&&typeof n.baselinePayload=="object")Object.assign(r,Nn(t));if(!i&&n.skipAdvancedAntiClobber!==!0&&!(growthMode==="pro"&&n._import&&n[legacyPatientImportCommit]))try{const m=Bc0,E=m&&m.payload?m.payload:null,Ba2=!!(m&&typeof n.baseSnapshotId=="string"&&n.baseSnapshotId&&m.snapshotId!==n.baseSnapshotId),growthMerge=GrowthMerge(t,E),taken=!!Bc1?.wiersze?.some(row=>row?.usuniety),_=no(t.advanced,E?E.advanced:null,{force:Ba2,noUnion:taken||!!(Bc1&&Bc1.decyzja==="nadpisz"),taken,merge:growthMerge});GrowthRelinked(t,growthMerge.links);if(_.acted){t.advanced=_.advanced;try{typeof console<"u"&&console.warn&&console.warn("[vault] advanced anti-clobber:",_.reason)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}if(Ba2&&MeasurementUseBasic()){const Ba3=no(t.growthBasic,E?E.growthBasic:null,{force:!0,noUnion:!!(Bc1&&Bc1.decyzja==="nadpisz")});if(Ba3.acted){t.growthBasic=Ba3.advanced;try{typeof console<"u"&&console.warn&&console.warn("[vault] growthBasic anti-clobber:",Ba3.reason)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}MeasurementKeepTraces(t,Bc0?.payload,n.dolaczPoScaleniu?null:n.baselinePayload,null,n.przyjeteZBazy?.wiersze);TreatmentPointLateRow(t);t=GrowthNew(await Bvisit_save(t,s,Bc0,new Date().toISOString()),growthMode,!!(n._import&&n[legacyPatientImportCommit]));Bpz_pilnuj(Bpz_s);
+}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(firstVisit||n[legacyPatientImportCommit])throw PatientClinicalCaught;Bc0=null}Bpz_pilnuj(Bpz_s);GrowthCheck(growthMode);if(!(n._import&&n[legacyPatientImportCommit])&&MeasurementIncomplete(Bc0?.payload))throw GrowthReviewRequired();if(!n._import&&!n._restore)GrowthKeepPro(t,GrowthOpened(t,n.baselinePayload,Bc0?.payload,firstVisit));if(n.rapidVisit)RapidVisitBase(n.rapidVisit,a,i,s,Bc0,r);const rapidSource=n.rapidVisit?.patientId?await VisitCorrectionRapid(n.rapidVisit,s,Bc0,b,Bpz_s):null;let Bc1=null;/* P-BRAMA-MIESIAC: pierwszy zapis nowej wizyty podaje wersje (snapshotId, rev, updatedAtISO), z ktorej otwarto formularz. Gdy glowa rekordu jest wciaz dokladnie ta wersja, nikt jej od otwarcia nie zapisal, wiec kazda roznica tresci jest zmiana tego formularza: porownanie P14 nie jest potrzebne. Kazda inna glowa (nowa wersja, poprawka w miejscu z nowym rev, rekord z innego urzadzenia z tym samym rev i inna chwila zmiany) jest porownywana jak dotad. */const Bgz_zr=n.zrodloWizyty,Bgz_glowaZrodlem=!!(Bc0&&Bgz_zr&&typeof Bgz_zr.snapshotId=="string"&&Bgz_zr.snapshotId&&Number.isInteger(Bgz_zr.rev)&&typeof Bgz_zr.updatedAtISO=="string"&&Bgz_zr.updatedAtISO&&Bc0.snapshotId===Bgz_zr.snapshotId&&(Bc0.rev||0)===Bgz_zr.rev&&Bc0.updatedAtISO===Bgz_zr.updatedAtISO);if(!i&&!Bgz_glowaZrodlem&&n.baselinePayload&&typeof n.baselinePayload=="object")Bc1=await Bb6(s,t,n.baselinePayload,Bc0,n.przyjeteZBazy,!!n.dolaczPoScaleniu,Bgz_zr);/* P-ZAPIS-USUNIETEJ (poprawka): ponowienie uzupelnilo pola z karty docelowej (Bdo_sekcje) — naglowek z ladunku po bramie. */Bpz_pilnuj(Bpz_s);if(!i&&n.dolaczPoScaleniu&&n.baselinePayload&&typeof n.baselinePayload=="object")Object.assign(r,Nn(t));if(!i&&n.skipAdvancedAntiClobber!==!0&&!(growthMode==="pro"&&n._import&&n[legacyPatientImportCommit]))try{const m=Bc0,E=m&&m.payload?m.payload:null,Ba2=!!(m&&typeof n.baseSnapshotId=="string"&&n.baseSnapshotId&&m.snapshotId!==n.baseSnapshotId),growthMerge=GrowthMerge(t,E),taken=!!Bc1?.wiersze?.some(row=>row?.usuniety),_=no(t.advanced,E?E.advanced:null,{force:Ba2,noUnion:taken||!!(Bc1&&Bc1.decyzja==="nadpisz"),taken,merge:growthMerge});GrowthRelinked(t,growthMerge.links);if(_.acted){t.advanced=_.advanced;try{typeof console<"u"&&console.warn&&console.warn("[vault] advanced anti-clobber:",_.reason)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}if(Ba2&&MeasurementUseBasic()){const Ba3=no(t.growthBasic,E?E.growthBasic:null,{force:!0,noUnion:!!(Bc1&&Bc1.decyzja==="nadpisz")});if(Ba3.acted){t.growthBasic=Ba3.advanced;try{typeof console<"u"&&console.warn&&console.warn("[vault] growthBasic anti-clobber:",Ba3.reason)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}MeasurementKeepTraces(t,Bc0?.payload,n.dolaczPoScaleniu?null:n.baselinePayload,null,n.przyjeteZBazy?.wiersze);TreatmentPointLateRow(t);t=GrowthNew(await Bvisit_save(t,s,Bc0,new Date().toISOString()),growthMode,!!(n._import&&n[legacyPatientImportCommit]));Bpz_pilnuj(Bpz_s);
 if(clcrMerge&&(t.visit?.patientId!==s||t.visit.visitId!==n.firstVisit.visitId||
     !clcrMergeIdentity(t,clcrMerge.identity)))throw VisitChanged();
 let Bcommit_json=null;const l=new Date().toISOString(),Bng_r=Bpz_glowaNowsza(Bc0,l,r),p=ne(),y=await PatientRecordSealHeader(s,Bng_r),d=await PatientRecordSealSnapshot(s,p,Bgw_nowa(t,l),function(json){Bcommit_json=json}),Bm4=i?1:Bc0&&typeof Bc0.seq=="number"&&isFinite(Bc0.seq)?Bc0.seq+1:1,w={snapshotId:p,patientId:s,savedAtISO:l,rev:0,updatedAtISO:l,seq:Bm4,payloadCipher:d};Bpz_pilnuj(Bpz_s);const commitLegacy=n[legacyPatientImportCommit];
@@ -5898,10 +5898,12 @@ function GrowthClinical(payload) {
   const data = payload._visitCorrection;
   const project = !MeasurementUseBasic() || !!data?.growth;
   if (!project) return payload;
-  let active = v.VildaGrowthHistory.clinical(payload);
+  // P-FREE-PO-PRO: a visit corrected on Free also has the Free measurements. Free keeps its own table.
+  const read = MeasurementMode() === 'free' ? item => item : v.VildaGrowthHistory.clinical;
+  let active = read(payload);
   if (data) {
     const {growth, ...correction} = data;
-    const branch = item => ({...item,payload:v.VildaGrowthHistory.clinical(item.payload)});
+    const branch = item => ({...item,payload:read(item.payload)});
     active = {...active};
     if (!data.ancestors.length && !data.alternatives.length && !data.history.length) delete active._visitCorrection;
     else active._visitCorrection = {...correction,alternatives:data.alternatives.map(branch),history:data.history.map(branch)};
@@ -5945,6 +5947,29 @@ function GrowthNew(payload, mode, fromFile) {
   GrowthAssertClean(payload);
   return {...payload,_visitCorrection:{version:1,ancestors:[],alternatives:[],history:[],
     growth:{version:1,originals:[]}}};
+}
+
+// P-FREE-PO-PRO. The Free form of an adult has no professional table and never knows the deletion traces.
+// A missing table is not a removal: the record keeps the one it had, for the account's return to PRO.
+// The table comes from the same visit. A new visit takes it from the latest saved one, or from the visit it was opened
+// from when that one is later by its day: an older visit restored or saved again must not hide the later measurements.
+function GrowthOpened(next, loaded, head, first) {
+  const visit = next.visit, day = payload => payload?.visit?.clinicalDateISO || '';
+  if (!visit?.visitId || visit.visitId === head?.visit?.visitId) return head;
+  if (loaded?.visit?.visitId === visit.visitId) return loaded;
+  const follows = source => first || day(next) >= day(source);
+  if (loaded?.visit?.patientId && loaded.visit.patientId === head?.visit?.patientId && day(loaded) > day(head) && follows(loaded)) return loaded;
+  return follows(head) ? head : null;
+}
+function GrowthKeepPro(next, head) {
+  if (MeasurementMode() !== 'free' || !head) return;
+  if (qe(head.advanced).length && !GrowthHasTable(next)) {
+    const kept = structuredClone(head.advanced);
+    // Only the table. Bone age, parents and the rest are what this form says, also when it says nothing.
+    next.advanced = next.advanced && typeof next.advanced === 'object'
+      ? {...next.advanced,data:{...next.advanced.data,measurements:kept.data.measurements}} : kept;
+  }
+  if (head.removedMeasurements && !next.removedMeasurements) next.removedMeasurements = structuredClone(head.removedMeasurements);
 }
 
 // One AEAD record and one existing compare-and-swap. Store the recovery log
@@ -5995,7 +6020,10 @@ async function GrowthCorrection(old, original, record, next, pin, expected) {
   if (pin) return;
   const previous = old._visitCorrection?.growth;
   if (MeasurementMode() !== 'pro') {
-    if (previous || MeasurementMode() === 'pending') throw VisitChanged();
+    if (previous && MeasurementMode() !== 'free' || MeasurementMode() === 'pending') throw VisitChanged();
+    // P-FREE-PO-PRO: the log and the professional table stay with the corrected visit.
+    if (previous) next._visitCorrection.growth = previous;
+    GrowthKeepPro(next, old);
     return;
   }
   GrowthAssertClean(next);
