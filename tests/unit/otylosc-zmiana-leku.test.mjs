@@ -223,7 +223,7 @@ describe('gdy coś się nie uda', () => {
     X.zapisz();
     await vi.waitFor(() => expect(X.bledy()).toBe('Nie wiadomo, czy wpis się zapisał. Spróbuj ponownie.'));
     Object.keys(X.awaria).forEach((k) => delete X.awaria[k]);
-    X.wOknie('Anuluj').click();
+    X.wOknie('Zamknij').click();
     await X.koniec();
     expect([X.komunikat(), await X.lista(), await X.leczony(), X.przyciski()]).toEqual([BEZ_NOWEGO, PO_POLOWIE, false, ['+ Włączenie']]);
   });

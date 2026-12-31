@@ -510,6 +510,20 @@ describe('zapis: co widać, gdy coś się nie uda', () => {
     expect([X.komunikat(), (await X.wersje()).filter((v) => v.dane.type === 'end').length]).toEqual(['Zakończono leczenie: Wegovy.', 1]);
   });
 
+  it('napis „Zamknij” po niepewnym zapisie; „Anuluj” wraca, gdy ponowienie pokaże, że wpisu na pewno nie ma', async () => {
+    const X = await kartaZdarzen('edycja', { lista: TRWA }), napisy = () => ['Anuluj', 'Zamknij'].filter((x) => X.wOknie(x));
+    X.awaria.savePatientNoteOnce = async () => { X.awaria.listPatientNotesForPatient = async () => { throw new Error('odczyt'); }; throw new Error('połączenie'); };
+    await doZapisu(X);
+    await vi.waitFor(() => expect(X.bledy()).toBe('Nie wiadomo, czy wpis się zapisał. Spróbuj ponownie.'));
+    expect(napisy()).toEqual(['Zamknij']);
+    delete X.awaria.listPatientNotesForPatient;
+    X.awaria.savePatientNoteOnce = async () => { throw new Error('fikcyjna awaria'); };
+    X.zapisz();
+    await X.koniec();
+    await vi.waitFor(() => expect(napisy()).toEqual(['Anuluj']));
+    expect((await X.wersje()).some((v) => v.dane.type === 'end')).toBe(false);
+  });
+
   it('nie wiadomo, czy się zapisało, a lekarz zamyka okno: rozstrzyga dziennik', async () => {
     for (const jest of [true, false]) {
       const X = await kartaZdarzen('edycja', { lista: TRWA });
@@ -518,11 +532,19 @@ describe('zapis: co widać, gdy coś się nie uda', () => {
       await vi.waitFor(() => expect(X.bledy()).toBe('Nie wiadomo, czy wpis się zapisał. Spróbuj ponownie.'));
       Object.keys(X.awaria).forEach((k) => delete X.awaria[k]);
       krok();
-      X.wOknie('Anuluj').click();
+      X.wOknie('Zamknij').click();
       await X.koniec();
       expect([X.okno(), X.komunikat(), await X.leczony(), X.przyciski(), X.wyjscia.size]).toEqual(jest ? [null, 'Zakończono leczenie: Wegovy.', false, ['+ Włączenie'], 0]
-        : [null, '', true, ['+ Kontynuacja', 'Więcej'], 0]);
+        : [null, 'Zmiany nie zapisano.', true, ['+ Kontynuacja', 'Więcej'], 0]);
     }
+    // Dziennika nadal nie da się odczytać: Karta nie twierdzi, że zmiany nie ma.
+    const X = await kartaZdarzen('edycja', { lista: TRWA });
+    X.awaria.savePatientNoteOnce = async () => { X.awaria.listPatientNotesForPatient = async () => { throw new Error('odczyt'); }; throw new Error('połączenie'); };
+    await doZapisu(X);
+    await vi.waitFor(() => expect(X.wOknie('Zamknij')).toBeTruthy());
+    X.wOknie('Zamknij').click();
+    await X.koniec();
+    expect([X.okno(), X.komunikat()]).toEqual([null, '']);
   });
 
   it('drugie okno zmieniło dawkę: okno pokazuje nową i prosi o ponowny zapis', async () => {

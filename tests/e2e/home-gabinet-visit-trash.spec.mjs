@@ -328,11 +328,11 @@ test('wpis leczenia otyłości z wizyty: szczegóły, ostrzeżenie przed Koszem 
     await expect(detail).toHaveCount(0);
   }
 
-  // Wizyta, w której wpis tylko poprawiono: okno jak dotąd.
+  // Wizyta, w której wpis tylko poprawiono: poprawka zostanie.
   await editVisit(frame, second);
   let confirmation = await openTrashConfirmation(frame);
   await expect(confirmation).toContainText('15.11.2026');
-  await expect(confirmation).not.toContainText('leczenia otyłości');
+  await expect(confirmation.locator('.vht-leczenie')).toHaveText('Zmiany w leczeniu otyłości zostaną: Kontynuacja z 18.09.2026 (poprawiona). Jeśli jest błędna, najpierw ją usuń albo popraw.');
   await confirmation.getByRole('button', { name: 'Anuluj', exact: true }).click();
   await runCardAction(frame, 'finish');
   await expect(header.locator('[data-home-encounter]')).toHaveText('Nowa wizyta', { timeout: 15_000 });
@@ -354,8 +354,8 @@ test('wpis leczenia otyłości z wizyty: szczegóły, ostrzeżenie przed Koszem 
   await expect(confirmation).toBeHidden();
   await frame.evaluate(() => window.__dokoncz());
   await expect(confirmation).toBeVisible();
-  await expect(confirmation.locator('.vhome-dialog-body p').last()).toHaveText('W tej wizycie dodano wpis leczenia otyłości: Kontynuacja z 18.09.2026. '
-    + 'Wpis zostanie i nadal będzie się liczył. Jeśli jest błędny, najpierw usuń go w tej wizycie.');
+  await expect(confirmation.locator('.vhome-dialog-body p').last()).toHaveText('Zmiany w leczeniu otyłości zostaną: Kontynuacja z 18.09.2026. '
+    + 'Jeśli jest błędna, najpierw ją usuń albo popraw.');
   expect(await fits(confirmation)).toBe(true);
   const move = confirmation.getByRole('button', { name: 'Przenieś do kosza', exact: true });
   for (const button of [move, confirmation.getByRole('button', { name: 'Anuluj', exact: true })]) await expect(button).toBeInViewport({ ratio: 1 });

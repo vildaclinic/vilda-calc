@@ -2280,6 +2280,11 @@
     requestRefresh(view); emitSummary(view);
     return true;
   }
+  // Zmiana zakładki karty otyłości i łącze z werdyktu przełączają tylko `hidden`, czego obserwator strony nie widzi, a linię zasłoniętą
+  // `sayLists` pomija. Słuchacz przycisku działa wcześniej, więc widok jest tu już przełączony; bez nowego tekstu nic się nie ogłasza.
+  function sayListsAfterClick(view, event) {
+    if (event.target && event.target.closest && event.target.closest('.vilda-ko-karta') && current(view)) sayLists(view);
+  }
   function mount(host, options) {
     options = options || {};
     var vault = options.vault || w.VildaVault, user, token;
@@ -2308,6 +2313,7 @@
       view.legacyNodes.forEach(function (entry) { legacy.appendChild(entry); }); root.appendChild(legacy); view.legacy = legacy;
     }
     host.appendChild(root); instances.add(view);
+    root.addEventListener('click', function (event) { sayListsAfterClick(view, event); }, { signal: view.ownerAbort.signal });
     observeVault(vault);
     if (!observer && typeof w.MutationObserver === 'function') { observer = new w.MutationObserver(inspect); observer.observe(d.documentElement, { childList: true, subtree: true }); }
     requestRefresh(view);

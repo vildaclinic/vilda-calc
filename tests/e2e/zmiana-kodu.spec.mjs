@@ -28,6 +28,8 @@ const odslon = strona => strona.evaluate(() => {
   document.querySelector('#vilda-auth-ui-root').style.display = 'none';
   document.documentElement.classList.remove('vilda-auth-lock');
 });
+/** Bez synchronizacji w tle aplikacja nie domknie przyjętej zmiany sama, zanim test użyje ekranu. */
+const tlo = (strona, wlaczona) => strona.evaluate(x => window.VildaSyncIntegration.setSyncEnabled(x), wlaczona);
 const otworz = (strona, krok = 'zmien') => strona.evaluate(k => window.VildaEpochSync.noteCodeChange(window.VildaVault, k), krok);
 /** Kroki 1 i 2; zwraca nowy kod z ekranu. */
 async function doPotwierdzenia(strona) {
@@ -76,7 +78,7 @@ test('trzy kroki: zapis kodu, sprawdzenie kopii, nowy kod działa, a stary nie',
   await page.screenshot({ path: info.outputPath('krok-2.png') });
   await bezPoziomego(page);
 
-  const pobrany = page.waitForEvent('download');
+  const pobrany = page.waitForEvent('download', x => x.suggestedFilename().endsWith('.txt'));
   await guzik(page, 'Zapisz do pliku').click();
   const plik = await pobrany;
   expect(plik.suggestedFilename()).toBe('kod-odzyskiwania-wagaiwzrost.txt');
@@ -175,8 +177,7 @@ for (const sposob of ['hasłem', 'zwykłą synchronizacją']) {
   test('przerwane połączenie, serwer przyjął zmianę: dokończenie ' + sposob, async ({ page, context }) => {
     const { authority } = await lekarz(page, context);
     authority.waiting.loseRotate = 'after';
-    // Bez synchronizacji w tle aplikacja nie domknie zmiany sama, zanim test wpisze hasło.
-    if (sposob === 'hasłem') await page.evaluate(() => window.VildaSyncIntegration.setSyncEnabled(false));
+    await tlo(page, false);
     await otworz(page);
     const kod = await zmien(page, true);
     await tytul(page, 'Zmiana kodu nie jest dokończona');
@@ -186,6 +187,7 @@ for (const sposob of ['hasłem', 'zwykłą synchronizacją']) {
     } else {
       await guzik(page, 'Zrobię to później').click();
       await expect(pasek(page)).toContainText('Zmiana kodu odzyskiwania nie jest dokończona.');
+      await tlo(page, true);
       await pacjent(page, 'Beata Zalegla');
       await expect(pasek(page)).toContainText('Zmiana kodu odzyskiwania jest dokończona. Działa nowy kod.', { timeout: 15_000 });
       await pasek(page).getByRole('button', { name: 'Szczegóły' }).click();
@@ -201,6 +203,7 @@ for (const sposob of ['hasłem', 'zwykłą synchronizacją']) {
 test('synchronizacja domyka zmianę w chwili kliknięcia „Dokończ zmianę”: nie powstaje kolejny kod', async ({ page, context }) => {
   const { authority } = await lekarz(page, context);
   authority.waiting.loseRotate = 'after';
+  await tlo(page, false);
   await otworz(page);
   const kod = await zmien(page);
   await tytul(page, 'Zmiana kodu nie jest dokończona');
@@ -236,9 +239,11 @@ test('odpowiedź serwera wisi, zmianę domyka synchronizacja: ekran mówi, że d
 test('odmowa drugiej zmiany po pierwszej domkniętej w tle: ekran nie ogłasza sukcesu', async ({ page, context }) => {
   const { authority } = await lekarz(page, context);
   authority.waiting.loseRotate = 'after';
+  await tlo(page, false);
   await otworz(page);
   const pierwszy = await zmien(page);
   await guzik(page, 'Zrobię to później').click();
+  await tlo(page, true);
   await pacjent(page, 'Beata Zalegla');
   await expect(pasek(page)).toContainText('Działa nowy kod.', { timeout: 15_000 });
   authority.waiting.refuseRotate = [507, 'quota_exceeded'];
@@ -289,9 +294,11 @@ async function drugaKarta(context, userId) {
 test('druga zmiana odrzucona w innej karcie: ta karta nie ogłasza sukcesu z poprzedniej', async ({ page, context }) => {
   const { authority, userId } = await lekarz(page, context);
   authority.waiting.loseRotate = 'after';
+  await tlo(page, false);
   await otworz(page);
   await zmien(page);
   await guzik(page, 'Zrobię to później').click();
+  await tlo(page, true);
   await pacjent(page, 'Beata Zalegla');
   await expect(pasek(page)).toContainText('Działa nowy kod.', { timeout: 15_000 });
   const druga = await drugaKarta(context, userId);

@@ -141,6 +141,8 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   **Wdrożone w Karcie (etap 5, PR 5d, 2026-12-31):** Włączenie, Zakończenie i zmianę leku zapisuje się tylko w Gabinecie, w otwartej nowej albo
   najpóźniej zapisanej wizycie, także dla pomiaru od pacjenta, a każdy wpis dostaje oznaczenie wizyty. Dziennik odmawia nowego wpisu bez wieku,
   także z „+ Kontynuacja”. Dawne wpisy bez wieku czytają się jak dotąd. Poprawianie i usuwanie tych zdarzeń zostaje w DocPro do etapu 6.
+  **Przygotowane (etap 6, PR 6a):** droga zapisu poprawki, usunięcia, przywrócenia i unieważnienia zdarzeń tylko w tej samej wizycie co wyżej, z jej
+  oznaczeniem i zapisem od razu. Przyciski dojdą w PR 6b i 6c.
   Decyzja właściciela z 2026-12-16 (DO2 i DO4 w `docs/OTYLOSC_DO_KARTY_PLAN.md`; instrukcja
   § 2 pkt 29): zdarzenia przebiegu tylko w otwartej wizycie, z jej oznaczeniem; poza wizytą zostaje zapisany wyjątek dla
   pomiaru od pacjenta (Kontynuacja ze źródłem „Pacjent”, także ze zmianą dawki tego samego leku, z jej poprawką,
@@ -160,6 +162,10 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
 - **Status.** Do wdrożenia. Decyzja właściciela z 2026-12-16 (DO3 w `docs/OTYLOSC_DO_KARTY_PLAN.md`; instrukcja § 2
   pkt 29): zdarzenia przebiegu z wcześniejszej wizyty dostają unieważnienie z przyczyną, a dodane w bieżącej wizycie
   usuwa się z możliwością cofnięcia; zwykła Kontynuacja — jak dziś. Wchodzi w etapie 6 planu.
+  **Przygotowane (PR 6a), unieważnianie wyłączone do PR 6d:** wersja wycofana może mieć przyczynę („Wpis omyłkowy”, „Wpis zdublowany” albo opis).
+  Wpis jest unieważniony, gdy ma ją którakolwiek z jego wersji, a wtedy nie można go przywrócić; „Usunięte wpisy” pokazują dzień i przyczynę. Wyjątek:
+  wybór żywej wersji w „Wybierz wersję” (DO2 f). Usuniętego wpisu nie ożywia już poprawka. Urządzenie ze starszą wersją aplikacji pokazuje taki wpis
+  jako zwykle usunięty i może go przywrócić, dlatego unieważnianie włącza się dopiero, gdy wszystkie urządzenia mają nową wersję (DO11 a).
 
 ## R-13. Monitor leczenia otyłości w DocPro zapisuje poza zapisem wizyty
 
