@@ -2610,6 +2610,106 @@
     return wynik;
   }
 
+  // ── „Status” po wizycie bez pomiaru (P-STATUS-OSTATNI-POMIAR; tabela czeka na akceptację właściciela) ──────────
+  /**
+   * WIZYTA Z POŁOWĄ POMIARU (wiersze 11 i 12 tabeli, przyjęte przez właściciela 2026-12-30): ostatnia wizyta ma samą
+   * masę albo sam wzrost, więc brakującą wartość bierzemy z wcześniejszej wizyty, z jej datą.
+   * Odpowiedź „nie”: wpisz false. Taka wizyta wygląda wtedy jak dotąd; wizyta bez żadnego pomiaru działa dalej.
+   */
+  var POLOWA_POMIARU_Z_WCZESNIEJSZEJ_WIZYTY = true;
+
+  /**
+   * Skąd „Status” bierze masę i wzrost, gdy ostatnia wizyta nie ma obu. `wizyty` — obowiązujące wizyty spoza Kosza, od
+   * najnowszej; pierwsza to ostatnia wizyta: { masa, wzrost, wiekMies, wiekDokl, dataISO, dataZ, wiekPewny }.
+   *   dataZ — null: data pomiaru; 'wizyta' | 'zapis': tylko dzień wizyty albo zapisu (kartoteka bez daty urodzenia);
+   *   wiekPewny — false: wiek wpisany ręcznie, bez daty urodzenia.
+   * Wartość bez wieku pomiaru się nie liczy. Zwraca null, gdy ostatnia wizyta ma oba pomiary albo nie ma czego dodać („Status” jak dotąd), inaczej:
+   *   masa, wzrost — ostatnia wizyta z masą i ostatnia ze wzrostem (albo null);
+   *   pelny        — ostatnia wizyta z obiema wartościami albo null;
+   *   baza         — wizyta, z której są zwykłe kafelki „Pomiar”. Wiek i data zawsze z tego samego pomiaru co wartość.
+   */
+  function zrodloPomiaru(wizyty) {
+    var lista = (Array.isArray(wizyty) ? wizyty : []).map(function (x, nr) {
+      var v = x || {}, wiek = liczba(v.wiekMies), masa = liczba(v.masa), wzrost = liczba(v.wzrost), dokl = liczba(v.wiekDokl);
+      return { nr: nr, zWizyty: true, wiekMies: wiek, wiekDokl: dokl, dataISO: dataISO(v.dataISO) || null,
+        dataZ: v.dataZ === 'wizyta' || v.dataZ === 'zapis' ? v.dataZ : null, wiekPewny: v.wiekPewny !== false,
+        masa: wiek != null && masa > 0 ? masa : null, wzrost: wiek != null && wzrost > 0 ? wzrost : null,
+        zrodloMasy: 'gabinet', zrodloWzrostu: 'gabinet' };
+    });
+    var pierwsza = function (ma) { return lista.filter(ma)[0] || null; };
+    var ostatnia = lista[0];
+    if (!ostatnia || (ostatnia.masa != null && ostatnia.wzrost != null)) return null;
+    if (!POLOWA_POMIARU_Z_WCZESNIEJSZEJ_WIZYTY && (ostatnia.masa != null || ostatnia.wzrost != null)) return null;
+    var zMasa = pierwsza(function (x) { return x.masa != null; });
+    var zWzrostem = pierwsza(function (x) { return x.wzrost != null; });
+    if ((!zMasa || zMasa === ostatnia) && (!zWzrostem || zWzrostem === ostatnia)) return null;
+    var pelny = pierwsza(function (x) { return x.masa != null && x.wzrost != null; });
+    return { masa: zMasa, wzrost: zWzrostem, pelny: pelny, baza: pelny || zWzrostem || zMasa };
+  }
+
+  /**
+   * Model sekcji „Pomiar” dla źródła z `zrodloPomiaru` i wpisów dziennika. null — wszystko z jednej wizyty (zwykłe kafelki
+   * `baza`). Inaczej kształt jak w `pomiarBiezacy`, a dodatkowo:
+   *   zWizyty, wiekDokl, dataZ — przy masie, wzroście i odniesieniu;
+   *   odstepPewny: false — nie wiadomo, ile czasu minęło między wzrostem a masą (sam dzień zapisu albo wiek wpisany
+   *                       ręcznie): BMI dziecka nie jest wtedy przeliczane („≈”), zostaje ostatnie zmierzone;
+   *   brak: 'masa'      — wzrost nowszy od masy u dziecka: BMI wyszłoby zaniżone, zostaje ostatnie zmierzone;
+   *   masaPodKreska     — gdy masa jest z dziennika: ostatnia wcześniejsza masa z gabinetu (z wizyty albo z wpisu); inaczej null.
+   * Wpis i wizyta z tą samą datą: liczy się wizyta. Reguła „≈” i próg — trybBmiZOstatniegoWzrostu.
+   */
+  function pomiarStatusu(zrodlo, punkty, opcje) {
+    if (!zrodlo) return null;
+    var wpisy = uporzadkujPunkty((Array.isArray(punkty) ? punkty : []).filter(function (p) {
+      return p && (p.type === 'start' || p.type === 'continue' || p.type === 'end') && Number(p.weight) > 0 && miesiacePunktu(p) > 0;
+    })).map(function (p, i, lista) {
+      return { nr: lista.length - 1 - i, zWizyty: false, wiekMies: miesiacePunktu(p), wiekDokl: null, dataISO: dataISO(p.dateISO) || null,
+        dataZ: null, wiekPewny: zrodlo.baza.wiekPewny, masa: Number(p.weight), wzrost: Number(p.height) > 0 ? Number(p.height) : null,
+        zrodloMasy: p.weightSource === 'pacjent' ? 'pacjent' : 'gabinet', zrodloWzrostu: p.heightSource === 'pacjent' ? 'pacjent' : 'gabinet' };
+    });
+    // Ta sama lista — kolejność listy; wizyta i wpis — data, a bez pewnej daty miesiąc życia.
+    var nowszy = function (a, b) {
+      if (!b) return true;
+      if (a.zWizyty === b.zWizyty) return a.nr < b.nr;
+      if (a.dataISO && b.dataISO) return a.dataISO > b.dataISO;
+      return Math.floor(a.wiekMies) > Math.floor(b.wiekMies);
+    };
+    var ostatni = function (zWizyty, ma) {
+      var p = wpisy.filter(ma).pop();
+      return p && nowszy(p, zWizyty) ? p : zWizyty;
+    };
+    var zeWzrostem = function (p) { return p.wzrost != null; };
+    var m = ostatni(zrodlo.masa, function () { return true; }), w0 = ostatni(zrodlo.wzrost, zeWzrostem), pelny = ostatni(zrodlo.pelny, zeWzrostem);
+    if (!m || (m.zWizyty && (!w0 || w0 === m))) return null;
+    var wynik = {
+      masa: { wartosc: m.masa, wiekMies: m.wiekMies, wiekDokl: m.wiekDokl, dataISO: m.dataISO, dataZ: m.dataZ, zrodlo: m.zrodloMasy, zWizyty: m.zWizyty },
+      wzrost: w0 && { wartosc: w0.wzrost, wiekMies: w0.wiekMies, wiekDokl: w0.wiekDokl, dataISO: w0.dataISO, dataZ: w0.dataZ, zrodlo: w0.zrodloWzrostu, zWizyty: w0.zWizyty },
+      odniesienie: null, masaPodKreska: null, brak: null, tryb: 'brak-wzrostu', odstepMies: null, odstepPewny: true, zDat: false, regula: REGULA_BMI_Z_OSTATNIEGO_WZROSTU
+    };
+    if (!m.zWizyty && m !== w0) {
+      wynik.masaPodKreska = ostatni(zrodlo.masa, function (p) { return p !== m && p.zrodloMasy === 'gabinet'; });
+    }
+    if (!w0) return wynik;
+    var dzienPewny = function (p) { return !!p.dataISO && p.dataZ !== 'zapis'; };
+    if (m === w0 || (dzienPewny(m) && dzienPewny(w0) && m.dataISO === w0.dataISO)) {
+      wynik.tryb = 'pomiar';
+      return wynik;
+    }
+    var t = trybBmiZOstatniegoWzrostu(wynik.masa, wynik.wzrost, opcje);
+    wynik.tryb = t.tryb;
+    wynik.odstepMies = t.odstepMies;
+    wynik.zDat = t.zDat;
+    if (t.tryb !== 'pelne' && !(t.zDat ? dzienPewny(m) && dzienPewny(w0) : m.wiekPewny && w0.wiekPewny)) {
+      wynik.tryb = 'zmierzone';
+      wynik.odstepPewny = false;
+    }
+    if (t.tryb !== 'pelne' && nowszy(w0, m)) {
+      wynik.tryb = 'zmierzone';
+      wynik.brak = 'masa';
+    }
+    wynik.odniesienie = pelny;
+    return wynik;
+  }
+
   function maLek(p) { return !!(tekst(p && p.drug) || tekst(p && p.substance)); }
 
   /**
@@ -3377,6 +3477,8 @@
     REGULA_BMI_Z_OSTATNIEGO_WZROSTU: REGULA_BMI_Z_OSTATNIEGO_WZROSTU,
     trybBmiZOstatniegoWzrostu: trybBmiZOstatniegoWzrostu,
     pomiarBiezacy: pomiarBiezacy,
+    zrodloPomiaru: zrodloPomiaru,
+    pomiarStatusu: pomiarStatusu,
     dzisISO: dzisISO,
     wczytaj: wczytaj,
     zapisz: zapisz,

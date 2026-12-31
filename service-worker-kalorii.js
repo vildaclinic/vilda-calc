@@ -3174,6 +3174,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=510',
   '/vilda_chrome.js?v=511',
   '/vilda_chrome.js?v=512',
+  '/vilda_chrome.js?v=513',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -4266,6 +4267,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_patient_native.js?v=35',
   '/vilda_home_patient_native.js?v=36',
   '/vilda_home_patient_native.js?v=37',
+  '/vilda_home_patient_native.js?v=38',
   '/vilda_home_patient_native.css?v=1',
   '/vilda_home_patient_native.css?v=2',
   '/vilda_home_patient_native.css?v=3',
@@ -4714,6 +4716,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=667',
   '/vilda_auth_ui.js?v=668',
   '/vilda_auth_ui.js?v=669',
+  '/vilda_auth_ui.js?v=670',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -4985,6 +4988,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=416',
   '/vilda_session_bridge.js?v=417',
   '/vilda_session_bridge.js?v=418',
+  '/vilda_session_bridge.js?v=419',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -5052,6 +5056,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_centile_live_data.js?v=13',
   '/vilda_centile_live_data.js?v=14',
   '/vilda_centile_live_data.js?v=15',
+  '/vilda_centile_live_data.js?v=16',
   '/vilda_centile_live_render.js?v=1',
   '/vilda_centile_live_render.js?v=2',
   '/vilda_centile_live_render.js?v=3',
@@ -6072,6 +6077,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_cykle_leczenia.js?v=28',
   '/vilda_cykle_leczenia.js?v=29',
   '/vilda_cykle_leczenia.js?v=30',
+  '/vilda_cykle_leczenia.js?v=31',
   '/growth-basic-module.js?v=14',
   '/vilda_advanced_growth.js?v=35',
   '/vilda_auth_ui.js?v=414',
@@ -9648,8 +9654,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-4692b918885f.json",
-  "sha256": "4692b918885f0cd7230c616f08aac880455913be25310570dd0d194e1cc7500d",
+  "url": "/runtime/visit-ui-precache/precache-bbb404a6150b.json",
+  "sha256": "bbb404a6150b2fb7e643850b7963505d7d9d6aa67d108300ae45804f07e7cb2d",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9792,8 +9798,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "4d53f179f8ae5629b88b21f4682b768881ee395a69b295777ad37d0e3f398a36"
     },
     {
-      "url": "/vilda_home_patient_native.js?v=37",
-      "sha256": "dd1d3e9d3538f0aba8597403cce5803078e4ad444d9a7ed57edf37f293593c46"
+      "url": "/vilda_home_patient_native.js?v=38",
+      "sha256": "132e9a95f4572d6a4a7aa0a62f7e32b7ae409c520a4899b72cb85fbbeda992e6"
     },
     {
       "url": "/vilda_home_patient_native.css?v=16",

@@ -542,7 +542,8 @@
     if (!scope.patientId || !journal || typeof journal.pomiaryStrony !== 'function') return [];
     try {
       var list = Array.isArray(all) ? all : [];
-      var timeline = list.concat(input.age === null ? [] : [{ ageMonths: input.age, weight: input.weight,
+      // P-STATUS-OSTATNI-POMIAR: wizyta bez masy i wzrostu nie zasłania masy pacjenta z tego samego miesiąca.
+      var timeline = list.concat(input.age === null || !(input.weight > 0 || input.height > 0) ? [] : [{ ageMonths: input.age, weight: input.weight,
         height: input.height, dateISO: input.measuredAtISO }]);
       var later = input.age !== null && list.some(function (measurement) {
         var measuredAge = number(measurement && measurement.ageMonths);

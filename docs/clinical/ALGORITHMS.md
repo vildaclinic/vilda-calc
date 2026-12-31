@@ -64171,6 +64171,89 @@ i dokumenty bez zmian. Decyzja kliniczna należy do lekarza.
 1.1.597 — `npm run podbij-wersje`; baza `origin/audyt` `9d8aa36`. Sejf bez zmian. Łatki zminifikowanego
 `vilda_auth_ui.js`: `docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-STATUS-DZIENNIK”.
 
+## P-STATUS-OSTATNI-POMIAR — Karta pacjenta: „Status” po wizycie bez pomiaru (PR 5b etapu 5 otyłości, 2026-12-30)
+
+**Stan: tabela niżej (wiersze 1–17) zaakceptowana klinicznie przez właściciela 2026-12-30: „Przyjmuję całość 5b”.** Tego samego
+dnia przyjął trzy uzupełnienia spoza tabeli („Przyjmuję uzupełnienia”): regułę 8 (brak daty urodzenia), datę przy talii i masę z
+wpisu leczenia pod kreską.
+
+**Stan przed zmianą.** Sekcja „Pomiar” brała masę i wzrost tylko z ostatniej wizyty. Po wizycie bez pomiaru (np. telefonicznej)
+znikały wzrost, masa, BMI i wskaźnik Cole'a. Nie było też widać nowszej masy od pacjenta z „Wpisów leczenia”.
+
+**Podstawa.** Bez nowej normy i bez nowego wzoru. Liczą te same silniki i siatki co dotąd (`VildaBmi`, `VildaSdsWzrostu`,
+`calcPercentileStats`). Nowy jest tylko wybór, z którego pomiaru „Status” bierze wartości. Reguła „≈” i próg 3 miesięcy
+(P-STATUS-DZIENNIK, wyżej) bez zmian.
+
+**Reguły** (`VildaDziennikOtylosci`: `zrodloPomiaru`, `pomiarStatusu`):
+
+1. Wzrost i masa są z ostatniej wizyty, w której były oba. Gdy nigdy nie zmierzono ich razem, każde jest z ostatniej wizyty, w
+   której było. Nowsza masa z dziennika leczenia ma dopisek „pacjent” albo „gabinet”, a pod kreską jest ostatnia wcześniejsza masa
+   z gabinetu: z wizyty albo z wpisu leczenia, także wpisu bez wzrostu. Wizyta i wpis z tą samą datą: liczy się wizyta.
+2. Jeden pomiar ma jedną datę w nagłówku. Różne daty stoją w kafelkach.
+3. Wiek, centyl i kolor są z dnia pomiaru. Nie ma limitu wieku pomiaru.
+4. Wizyta z samą masą albo samym wzrostem (wiersze 11 i 12): brakująca wartość jest z wcześniejszej wizyty, z jej datą.
+   U dziecka wzrost nowszy od masy nie daje „≈”, bo BMI wyszłoby zaniżone; zostaje ostatnie zmierzone BMI i „potrzebny
+   pomiar masy”. Regułę można wyłączyć:
+   `POLOWA_POMIARU_Z_WCZESNIEJSZEJ_WIZYTY = false` i usunięcie testów wierszy 11 i 12 (osobny blok w każdym z dwóch plików
+   testów); wizyta bez żadnego pomiaru działa dalej, także po wcześniejszej wizycie z połową pomiaru.
+5. Zespół Downa: te same reguły na siatce DS. Rozpoznanie jest z ostatniej wizyty, jak w całej Karcie.
+6. Nie bierzemy wizyt z Kosza, zastąpionych wersji ani ręcznej tabeli dawnych pomiarów. Wpis leczenia zostaje po przeniesieniu
+   wizyty do Kosza, więc nadal się liczy (wiersz 15).
+7. Brak płci: same liczby, daty i dopiski, bez centyli, kolorów, wskaźnika Cole'a i masy docelowej.
+8. Brak daty urodzenia (uzupełnienie poza tabelą, przyjęte 2026-12-30): wieku nie da się porównać z datą. Gdy w
+   wizycie nie zapisano daty pomiaru, „Status” podaje dzień wizyty („Zapisany pomiar · z wizyty 15.12.2025”, w kafelku „wizyta
+   15.12.2025”), a w dawnym zapisie bez daty wizyty dzień zapisu („z zapisu 10.03.2024”). Próg 3 miesięcy liczy się z dni wizyt,
+   nie z wpisanego wieku. Dzień zapisu albo sam wpisany wiek to za mało: u dziecka zostaje ostatnie zmierzone BMI i „potrzebny
+   pomiar wzrostu”.
+
+**Przypadki syntetyczne** (dane fikcyjne; „dziś” 10.12.2026; siatka OLAF, w wierszu 8 Zemel 2015). Dziewczynka ur. 04.07.2013:
+14.05.2026 155 cm / 62 kg, 10.09.2026 157 cm / 64,5 kg. Dorosła ur. 02.03.1984, 168 cm: 10.09.2026 99,5 kg. Ostatnia wizyta
+03.12.2026. W nawiasach centyle. Słowną kategorię zwykłego BMI i Cole'a u dziecka pisze Gabinet; DocPro ma tę samą liczbę i kolor.
+
+| Nr | Sytuacja | Dziś | Po zmianie |
+|---|---|---|---|
+| 1 | Dziecko, 03.12 wizyta bez pomiaru | Brak wzrostu, masy, BMI i Cole'a | **Pomiar · 10.09.2026**, 13 lat 2 mies.: 157,0 cm (34. centyl); 64,5 kg (92.); BMI 26,2 (96.), Nadwaga; Cole 138,3%, Otyłość |
+| 2 | Dorosła, 03.12 wizyta bez pomiaru | „Brak danych do wyświetlenia.” | **Pomiar · 10.09.2026**, 42 lata 6 mies.: 168,0 cm; 99,5 kg; BMI 35,3, Otyłość II stopnia; masa docelowa 70,3 kg (−29,2 kg) |
+| 3 | Dziecko, 03.12 telefon i Zakończenie leczenia, masa od pacjenta 65,1 kg | Jak w 1; masy od pacjenta nie widać | 65,1 kg (92. centyl), **03.12.2026 pacjent**, pod kreską 10.09.2026 gabinet 64,5 kg; 157,0 cm (34.), 10.09.2026; BMI ≈ 26,4 i Cole ≈ 139,0% bez koloru, pod kreską zmierzone 26,2 i 138,3% |
+| 4 | Dorosła, 03.12 telefon i Zakończenie, masa od pacjenta 95,2 kg | „Brak danych do wyświetlenia.” | 95,2 kg, **03.12.2026 pacjent**, pod kreską 10.09.2026 gabinet 99,5 kg; 168,0 cm, 10.09.2026; BMI 33,7, Otyłość I stopnia; masa docelowa 70,3 kg (−24,9 kg) |
+| 5 | Dziecko, ostatni pomiar 10.06.2025 (149,2 cm / 54,8 kg), 03.12 bez pomiaru | Jak w 1 | **Pomiar · 10.06.2025**, 11 lat 11 mies.: 149,2 cm (27.); 54,8 kg (87.); BMI 24,6 (95.), Nadwaga; Cole 136,6%, Otyłość |
+| 6 | Jak 5, a 08.12 masa od pacjenta 65,1 kg | Jak w 1; masy nie widać | 65,1 kg (92.), **08.12.2026 pacjent**; 149,2 cm (27.), 10.06.2025; BMI 24,6 i Cole 136,6% „z pomiaru 10.06.2025”, **potrzebny pomiar wzrostu** |
+| 7 | Pomiar w wieku 17 lat 8 mies. (14.05.2026: 165,5 cm / 88 kg), 03.12 bez pomiaru, pacjentka ma już 18 lat | „Brak danych do wyświetlenia.” | **Pomiar · 14.05.2026**, 17 lat 8 mies., normy dziecięce z tego dnia: 165,5 cm (54.); 88,0 kg (>99.); BMI 32,1 (>99.), Otyłość; Cole 156,0%, Otyłość |
+| 8 | Zespół Downa, 10.09 144 cm / 52 kg, 03.12 bez pomiaru | Brak wzrostu, masy, BMI i Cole'a | **Pomiar · 10.09.2026**, siatka DS: 144,0 cm (71.); 52,0 kg (76.); BMI 25,1 (72.), Prawidłowe; Cole 113,0%, Nadwaga |
+| 9 | Pomiar z 10.09 w Koszu, 03.12 bez pomiaru | Jak w 1 | **Pomiar · 14.05.2026**, 12 lat 10 mies.: 155,0 cm (30.); 62,0 kg (91.); BMI 25,8 (96.), Nadwaga; Cole 138,0%, Otyłość |
+| 10 | Nigdy nie było pomiaru w wizycie | Brak pomiaru | Bez zmian |
+| 11 | 03.12 tylko masa: dziecko 66,2 kg; dorosła 96,3 kg | Sama masa. U dorosłej kolor turkusowy jak „w normie” | Dziecko: 66,2 kg (93.) 03.12; 157,0 cm 10.09; BMI ≈ 26,9; Cole ≈ 141,4%. Gdy wzrost jest z 10.06.2025: 66,2 kg (93.), 149,2 cm (27.), BMI 24,6 i Cole 136,6% „z pomiaru 10.06.2025”, **potrzebny pomiar wzrostu**. Dorosła: 96,3 kg 03.12; 168,0 cm 10.09; BMI 34,1, Otyłość I stopnia, czerwony; masa docelowa 70,3 kg (−26,0 kg) |
+| 12 | 03.12 tylko wzrost: dziecko 158,4 cm; dorosła 168 cm | Sam wzrost (u dziecka także tempo wzrastania) | Dziecko: 158,4 cm (38.) 03.12; 64,5 kg (92.) 10.09; BMI 26,2 i Cole 138,3% „z pomiaru 10.09.2026”, **potrzebny pomiar masy**; tempo bez zmian. Dorosła: 168,0 cm 03.12; 99,5 kg 10.09; BMI 35,3, Otyłość II stopnia; masa docelowa 70,3 kg (−29,2 kg) |
+| 13 | Jak 7, a 08.12 masa od pacjentki 85,4 kg (18 lat 3 mies.) | „Brak danych do wyświetlenia.” w pomiarach; masy nie widać | 85,4 kg bez oceny, **08.12.2026 pacjent**, pod kreską 14.05.2026 gabinet 88,0 kg (>99.); 165,5 cm (53., odniesienie: 18-latkowie), 14.05.2026; BMI 32,1 (>99.) „z pomiaru 14.05.2026”, **potrzebny pomiar wzrostu**; Cole'a nie ma |
+| 14 | Dziecko, 03.12 bez pomiaru, a 08.12 wpis leczenia z gabinetu: 158,4 cm / 65,1 kg | Jak w 1; pełnego pomiaru nie widać | Wszystko z **08.12.2026 gabinet**: 158,4 cm (37.); 65,1 kg (92.); BMI 25,9 (96.); Cole 136,5%, zwykłe wartości z kolorem |
+| 15 | Jak 9, ale w wizycie z 10.09 był wpis leczenia | Jak w 1 | Pomiar z wpisu, który nadal się liczy, **10.09.2026 gabinet**: 157,0 cm (34.); 64,5 kg (92.); BMI 26,2 (96.); Cole 138,3% |
+| 16 | Dziecko, wzrost i masa nigdy razem: 14.05 tylko 155 cm, 10.09 tylko 64,5 kg, 03.12 bez pomiaru | Jak w 1 | 155,0 cm (30.), 14.05.2026; 64,5 kg (92.), 10.09.2026; bez BMI i Cole'a (między pomiarami ponad 3 miesiące) |
+| 17 | Dziecko bez wpisanej płci, 03.12 bez pomiaru | Brak pomiaru | **Pomiar · 10.09.2026**: 157,0 cm; 64,5 kg; BMI 26,2, bez centyli i kolorów. Z nowszą masą od pacjenta 65,1 kg (08.12): ta masa z dopiskiem „pacjent”, wzrost 10.09, BMI ≈ 26,4 |
+
+**Bez zmian.** Pacjent z masą i wzrostem w ostatniej wizycie widzi to samo co dotąd. Pola masy i wzrostu w nowej wizycie zostają
+puste: dawny pomiar nie trafia do formularza, zapisu, dawek ani skopiowanego podsumowania. Tempo wzrastania i SDS tempa dalej
+czekają na następny pomiar wzrostu. Talia nie przechodzi z wcześniejszej wizyty, a dzisiejszej nie dzielimy przez dawny wzrost;
+przy dawnym pomiarze kafelek talii ma datę swojej wizyty. Wiek w nagłówku Karty, siatki i PDF biorą bieżącą wizytę.
+
+**Siatki.** Wizyta bez masy i wzrostu nie zasłania już masy pacjenta z tego samego miesiąca życia: na siatce Karty (`Ob_dzSiatki`)
+i na siatce Gabinetu (`vilda_centile_live_data.js`).
+
+**Jednostki i ograniczenia.** Masa w kg, wzrost w cm, wiek w miesiącach. Reguła działa przy najnowszej wizycie; otwarta starsza
+wizyta pokazuje własne dane. Wizyty bez znanego wieku pomiaru nie są źródłem. Nowszy pomiar wpisany tylko w ręcznej tabeli widać
+na siatkach, nie w „Statusie”. Gdy zapisany wiek nie zgadza się z datą urodzenia i dniem wizyty, daty nie podajemy: jest wiek
+i dopisek „z wcześniejszej wizyty”. U pacjenta bez płci,
+który ma pełną ostatnią wizytę, nowszej masy z dziennika nadal nie widać (jak dotąd).
+
+**Wpływ kliniczny.** Po wizycie bez pomiaru lekarz widzi ostatnie zmierzone wartości z datą zamiast pustego miejsca. Ryzyko: dawny
+pomiar wzięty za dzisiejszy; dlatego data (pomiaru, wizyty albo zapisu) albo dopisek „z wcześniejszej wizyty” stoi w nagłówku,
+a przy różnych dniach data albo wiek w kafelku. Dorosły z samą masą i wcześniejszym
+wzrostem dostaje BMI i jego kolor zamiast turkusowego kafelka masy. Decyzja kliniczna należy do lekarza.
+
+**Testy.** `tests/unit/status-ostatni-pomiar.test.mjs` (wybór źródła, granice 3 miesięcy i 18 lat, Kosz i korekta, brak daty, brak
+daty urodzenia, brak płci, kafelki i zdania, siatki, granice zmiany), `tests/e2e/status-ostatni-pomiar.spec.mjs` (w przeglądarce,
+Gabinet i DocPro: wybrane wiersze tabeli, brak daty urodzenia, puste pola, brak dawki GH i pusty schowek) i `tests/unit/centile-live-data.test.mjs` (siatka Gabinetu). Opis łatek:
+`docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-STATUS-OSTATNI-POMIAR”. Sejf bez zmian.
+
 ## Uzupełnianie dokumentacji leczenia po synchronizacji z wcześniejszej wersji
 
 Do gałęzi nowej strony głównej przeniesiono regułę zgodności z PR
