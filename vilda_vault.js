@@ -21634,19 +21634,24 @@ async function OlderVersionRestore(payload,choices,options) {
     const person=head && await PatientRecordOpenSnapshot(head,id); check();
     // Only a visit newer than the one the card takes its data from changes them.
     const leading=row=>person && yr(row,head)<0;
-    const back=groups.filter(group=>choice.card || choice.visits.has(group.visitId)), own=[], whole=[];
+    const back=groups.filter(group=>choice.card || choice.visits.has(group.visitId)), own=[], whole=[], expected=new Map();
     for(const group of back) {
       if(present.has(group.visitId)) throw VisitChanged();
       for(const snapshotId of group.sourceSnapshotIds) if(await OlderVersionElsewhere(scope,id,snapshotId,trash))
         throw new Error('Te dane są już w innej karcie. Otwórz wersję ponownie.');
       // The trash may keep a later content of this visit. It comes back first, so that nothing of it is lost.
       const kept=await OlderVersionInTrash(scope,id,group,trash);
-      if(kept.trashId) { whole.push({visitId:group.visitId,trashId:kept.trashId}); continue; }
+      if(kept.trashId) {
+        whole.push({visitId:group.visitId,trashId:kept.trashId}); expected.set(group.visitId,await OlderVersionDigest(kept.payload,check)); continue;
+      }
+      const from=own.length;
       const live=rows.filter(row=>group.sourceSnapshotIds.includes(row.snapshotId)), needed=live.filter(row=>trash.get(row.snapshotId)?.powod!=='retencja');
       for(const row of needed.length ? needed : live) {
         const payload=kept.copies.get(row.snapshotId) || row.payload;
         own.push({...row,payload:leading(row) ? OlderVersionPerson(payload,person) : payload});
       }
+      const [mine]=(await OlderVersionVisits(own.slice(from),id,check)).groups;
+      expected.set(group.visitId,await OlderVersionDigest(mine.payload,check));
     }
     if(!choice.card && back.length!==choice.visits.size) throw VisitChanged();
     const notes=[];
@@ -21674,7 +21679,10 @@ async function OlderVersionRestore(payload,choices,options) {
         const fixed=OlderVersionFixed(group.payload,live.payload);
         const other=leading(live) && OlderVersionPersonKey(OlderVersionPerson(live.payload,person))!==OlderVersionPersonKey(live.payload);
         if(other && fixed) throw new Error('Wizyta wróciła, ale razem z nią dawne dane osobowe. Popraw je w karcie pacjenta.');
-        if(other || !same && !fixed) later.push({then:same ? live.payload : group.payload,seen,person:other ? person : null});
+        if(!other && (same || fixed)) continue;
+        // Another device or window brought the visit back in the meantime and changed it. The doctor has not seen that content.
+        if(seen!==expected.get(group.visitId)) throw VisitChanged();
+        later.push({then:same ? live.payload : group.payload,seen,person:other ? person : null});
       }
       if(later.length) await OlderVersionWrite(id,header,file([],[]),false,later);
     }

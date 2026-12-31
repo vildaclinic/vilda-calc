@@ -364,4 +364,27 @@ describe('Starsza wersja kartoteki', () => {
     }
     expect((await a.compareOlderVersion(dawna)).visits).toEqual([]);
   });
+
+  it.each([['z wersji', 'commitPatientImportForUser'], ['z Kosza', 'commitVisitTrashForUser']])('wizyty zmienionej gdzie indziej w trakcie przywracania nie nadpisuje bez pokazania (%s)', async (skad, metoda) => {
+    const { a } = await para();
+    const id = await karta(a, 'Wyscig'), dawna = await kopia(a), adapter = magazyny.get(a), konto = (await a.listUsers())[0].userId;
+    const cel = (await a.getPatientVisits(id)).find(x => x.clinicalDateISO === '2026-12-14');
+    await poprawMase(a, id, '2026-12-14', 63);
+    const obca = structuredClone(await adapter.getSnapshotForUser(konto, cel.snapshotId));
+    await poprawMase(a, id, '2026-12-14', 20);
+    if (skad === 'z Kosza') await usunWizyte(a, id, '2026-12-14'); else await a.deleteSnapshot(id, cel.snapshotId);
+    const { visits } = await a.compareOlderVersion(dawna), zapis = adapter[metoda];
+    expect(visits).toHaveLength(1);
+    let raz = false;
+    adapter[metoda] = async function (...x) {
+      if (raz) return zapis.apply(this, x);
+      raz = true;
+      if (skad === 'z Kosza') { const wynik = await zapis.apply(this, x); await adapter.putSnapshotForUser(konto, obca); return wynik; }
+      await adapter.putSnapshotForUser(konto, obca);
+      return zapis.apply(this, x);
+    };
+    expect((await a.restoreOlderVersion(dawna, { visits })).failed).toHaveLength(1);
+    expect(raz).toBe(true);
+    expect(await wizyty(a, id)).toContainEqual(['2026-12-14', 63]);
+  });
 });
