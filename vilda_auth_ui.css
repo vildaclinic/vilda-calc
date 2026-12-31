@@ -242,6 +242,65 @@ body > header > .vilda-cloud-publication-warning [role=alert] {
   margin-bottom: 0;
 }
 
+.vilda-kod-pasek [role=status]:empty {
+  display: none;
+}
+
+/* P-OSTRZEZENIE-KODU: ekrany kodu odzyskiwania nad cala strona, bez ruszania nakladki logowania. */
+.vilda-kod-okno {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  background: #fff;
+}
+
+.vilda-kod-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vilda-kod-lista li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8px) var(--space-12px);
+  padding: var(--space-12px) 0;
+  border-bottom: var(--border-hairline) solid #d5e6e4;
+}
+
+.vilda-kod-lista p {
+  flex: 1 1 170px;
+  margin: 0;
+  font-size: 14px;
+  color: #41606b;
+}
+
+.vilda-kod-lista strong {
+  display: block;
+  font-size: 16px;
+  color: #10313f;
+}
+
+.vilda-kod-lista div {
+  display: flex;
+  gap: var(--space-8px);
+}
+
+.vilda-kod-lista .vilda-auth-btn {
+  white-space: nowrap;
+}
+
 body > header > .vilda-cloud-publication-warning [role=status] {
   flex-basis: 100%;
 }
@@ -1748,41 +1807,41 @@ select.vilda-auth-input {
   margin-top: 0!important
 }
 
-.vilda-auth-root .vilda-auth-btn-primary {
+:is(.vilda-auth-root, .vilda-kod-okno) .vilda-auth-btn-primary {
   background: var(--primary)!important;
   color: #fff!important;
   border: 1.5px solid var(--primary)!important;
   box-shadow: 0 6px 18px #00838d38!important
 }
 
-.vilda-auth-root .vilda-auth-btn-primary:hover {
+:is(.vilda-auth-root, .vilda-kod-okno) .vilda-auth-btn-primary:hover {
   background: #006d75!important;
   border-color: #006d75!important;
   box-shadow: 0 8px 22px #00838d4d!important
 }
 
-.vilda-auth-root .vilda-auth-btn-ghost {
+:is(.vilda-auth-root, .vilda-kod-okno) .vilda-auth-btn-ghost {
   background: #fff!important;
   color: #08202c!important;
   border: 1.5px solid #d6dde0!important;
   box-shadow: none!important
 }
 
-.vilda-auth-root .vilda-auth-btn-ghost:hover {
+:is(.vilda-auth-root, .vilda-kod-okno) .vilda-auth-btn-ghost:hover {
   background: #f5fafb!important;
   border-color: var(--primary)!important;
   color: var(--primary)!important;
   box-shadow: none!important
 }
 
-.vilda-auth-root .vilda-auth-btn-subtle {
+:is(.vilda-auth-root, .vilda-kod-okno) .vilda-auth-btn-subtle {
   background: transparent!important;
   border-color: transparent!important;
   color: #6a8089!important;
   box-shadow: none!important
 }
 
-.vilda-auth-root .vilda-auth-btn-subtle:hover {
+:is(.vilda-auth-root, .vilda-kod-okno) .vilda-auth-btn-subtle:hover {
   background: #00838d0f!important;
   border-color: transparent!important;
   color: var(--primary)!important;

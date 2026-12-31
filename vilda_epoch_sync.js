@@ -45,6 +45,65 @@
   }
   function repair() { return error('REPAIR_REQUIRED', 'To urządzenie wymaga aktualnego kodu odzyskiwania lub ponownego sparowania.'); }
   function conflict() { return error('SYNC_EPOCH_CONFLICT', 'Stan synchronizacji uległ zmianie.'); }
+  // A device admitted by the written code alone has fewer rights for a time. This is not a lost link: the device stays.
+  function restricted(readOnly) {
+    return error('SYNC_DEVICE_RESTRICTED', readOnly
+      ? 'To urządzenie tylko czyta kartotekę. Nowe zmiany nie wysyłają się na serwer. Potwierdź je na innym swoim urządzeniu.'
+      : 'To urządzenie dodano samym kodem odzyskiwania. Ta czynność będzie możliwa po 7 dniach od dodania albo po potwierdzeniu urządzenia na innym Twoim urządzeniu.', 423);
+  }
+  // P-OSTRZEZENIE-KODU. The main window keeps the last answer about this account: a pane has no timer of its own
+  // and can be closed at any moment.
+  let reader = null, announced = false, pendingNotice = null;
+  function mainWindow(userId) {
+    try {
+      const top = root.top;
+      if (top && top !== root && top.VildaEpochSync?.noteState && top.VildaVault?.isUnlocked?.() === true && top.VildaVault.getCurrentUser()?.userId === userId) return top;
+    } catch { /* A foreign frame keeps its own answer. */ }
+    return root;
+  }
+  // False when the server lets this account only read here.
+  function publicationAllowed(vault) {
+    try {
+      const userId = vault.getCurrentUser()?.userId, host = mainWindow(userId);
+      return host === root ? !userId || reader !== userId : host.VildaEpochSync.publicationAllowed(host.VildaVault);
+    } catch { return true; }
+  }
+  function announce(vault, ctx, head) {
+    try {
+      const userId = vault.getCurrentUser?.()?.userId;
+      if (!userId || ctx.ephemeral) return;
+      mainWindow(userId).VildaEpochSync.noteState({userId,notice:head.recoveryNotice || null,restrictedUntil:head.restrictedUntil,readOnly:head.readOnly === true});
+    } catch { /* A notice must never stop reading the patient record. */ }
+  }
+  function noteState(state) {
+    // Changes made while the device could only read may come from an earlier page or from a pane: send the account once.
+    const resumed = reader === state.userId && !state.readOnly;
+    reader = state.readOnly ? state.userId : null;
+    if (resumed) root.VildaSyncIntegration?.sendWaitingChanges?.();
+    const relevant = !!state.notice || state.restrictedUntil !== undefined;
+    if (!root.document || (!relevant && !announced)) return;
+    announced = relevant;
+    if (root.VildaOstrzezenieKodu) { root.VildaOstrzezenieKodu.stan(state); return; }
+    const loading = !!pendingNotice;
+    pendingNotice = state;
+    if (loading) return;
+    const script = root.document.createElement('script');
+    script.src = 'vilda_ostrzezenie_kodu.js?v=1';
+    script.onload = () => { const last = pendingNotice; pendingNotice = null; root.VildaOstrzezenieKodu?.stan(last); };
+    script.onerror = () => { pendingNotice = null; script.remove(); }; // The next read tries again.
+    root.document.head.append(script);
+  }
+  async function deviceRequest(vault, action, body) {
+    const session = vault.captureSyncOperationSession(), ctx = await vault.getEpochSyncContext({forTransport:true});
+    const check = () => { vault.assertSyncOperationSession(session); ctx.assertCurrent(); };
+    if (!ctx) throw repair();
+    const answer = await request(path(ctx.slotId,action),ctx.deviceCapability,check,body === undefined ? {} :
+      {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    return {...answer,ownDevice:ctx.deviceId};
+  }
+  const recoveryDevices = vault => deviceRequest(vault,'recovery-devices');
+  const objectRecovery = vault => deviceRequest(vault,'object-recovery',{});
+  const reviewRecoveryDevice = (vault,deviceHash,decision) => deviceRequest(vault,'review-recovery-device',{deviceHash,decision});
   function hex(bytes) { return Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join(''); }
   function randomId() { return hex(root.crypto.getRandomValues(new Uint8Array(32))); }
   async function digest(bytes) { return hex(await root.crypto.subtle.digest('SHA-256', bytes)); }
@@ -110,6 +169,7 @@
         if (response.status === 428) throw error('SYNC_BILLING_IDENTITY_REQUIRED','Serwer nie potwierdził konta subskrypcji dla tej synchronizacji. Otwórz ponownie sejf i spróbuj ponownie.',428);
         if (response.status === 401 || response.status === 403 || response.status === 426) throw repair();
         if (response.status === 409 || response.status === 412) throw conflict();
+        if (response.status === 423) throw restricted(false);
         throw error(response.status === 429 ? 'RATE_LIMITED' : 'SYNC_EPOCH_HTTP',
           'Nie udało się uzyskać potwierdzenia synchronizacji (' + response.status + ').', response.status);
       }
@@ -150,6 +210,7 @@
     verifyFloor(head,saved.floor);
     // Persist the authenticated head before any slow fetch, decrypt or local write.
     await ctx.pinCheckpoint(head); check();
+    announce(vault,ctx,head);
     if (same(head,saved.applied) && sameLocalSession(vault,head)) return {head,result:{action:'up-to-date',etag:head.digest}};
     const query = {epoch:head.epoch,sequence:head.sequence,digest:head.digest};
     const bytes = await request(path(head.slotId,'blob',query),ctx.deviceCapability,check,{format:'bytes'});
@@ -204,6 +265,7 @@
         if (!pulled) return;
         if (operation === 'pull') return pulled.result;
         if (pulled.result.action === 'merged') runtime.notifyPull?.(pulled.result);
+        if (pulled.head.readOnly === true) throw restricted(true);
         const pushed = await push(vault,ctx,check,pulled.head);
         return operation === 'full' ? {pull:pulled.result,push:pushed} : pushed;
       } catch (failure) {
@@ -413,6 +475,8 @@
       const ctx = await vault.getEpochSyncContext({forTransport:true}); session();
       const check = () => { session(); ctx.assertCurrent(); };
       previous = await exclusive(ctx.slotId,check,async () => (await pull(vault,ctx,check)).head);
+      // Refused later, a started change would stop the ordinary synchronization.
+      if (previous.restrictedUntil !== undefined) throw restricted(previous.readOnly === true);
     }
     if (!status.active && !status.erased) {
       await runtime.guardSource(legacy.slotId,legacy.authToken); session();
@@ -474,5 +538,6 @@
       return {action:rotate ? 'rotated' : 'activated',epoch:ack.epoch,sequence:ack.sequence};
     });
   }
-  root.VildaEpochSync = Object.freeze({configure(helpers) { runtime = helpers; },seal,readState,run,erase,activate,review,verifiedPasswordMerge,patientRecordSource});
+  root.VildaEpochSync = Object.freeze({configure(helpers) { runtime = helpers; },seal,readState,run,erase,activate,review,verifiedPasswordMerge,patientRecordSource,
+    publicationAllowed,noteState,recoveryDevices,objectRecovery,reviewRecoveryDevice});
 })(typeof window !== 'undefined' ? window : globalThis);
