@@ -1,45 +1,24 @@
 // Zdarzenia przebiegu z Karty (P-OTYLOSC-DO-KARTY, etap 5, PR 5a): kto i gdzie może je zapisać, kilka wpisów z pomiarem jednej wizyty,
 // ostrzeżenie o innym pomiarze i przed Koszem, wiek w „+ Kontynuacja”. PRODUKCYJNE moduły, prawdziwy sejf. Dane wyłącznie FIKCYJNE.
-import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { urzadzenie, ustawZegar } from '../support/flota-dziennika.mjs';
-import { D as DZIS, SAXENDA, START, V1, dane, karta, notatki, nowaWizyta, punkt, wizytaZ } from '../support/karta-wpisow-otylosci.mjs';
+import { D as DZIENNIK, SAXENDA, START, V1, dane, karta, notatki, nowaWizyta, punkt, wizytaZ } from '../support/karta-wpisow-otylosci.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { LINIA_PRZELACZNIKA, trescZeZdarzeniami, wlaczZdarzenia } from '../support/przelacznik-zdarzen-otylosci.mjs';
 
 beforeEach(ustawZegar);
 const PID = 'fikcyjny-pacjent-1', OSTATNI = { snapshotId: 'zapis-1', visitId: V1, savedAtISO: '2026-11-10T10:00:00.000Z' };
 const PRZYSZLY = { ...OSTATNI, savedAtISO: '2099-01-01T10:00:00.000Z' };
 
 /** Okno z modułem Karty; `wizyta` — stan VildaHomeEncounter. */
-function modul(wizyta, wlaczony = true) {
+function modul(wizyta) {
   const w = { document: { addEventListener() {} }, addEventListener() {}, WeakMap, sessionStorage: { getItem: () => PID },
     VildaHomeEncounter: { state: () => wizyta || { mode: 'browse' } } };
-  if (wlaczony) wlaczZdarzenia(w); else loadBrowserScript('vilda_cykle_leczenia.js', w);
+  loadBrowserScript('vilda_cykle_leczenia.js', w);
   loadBrowserScript('vilda_otylosc_karta_ui.js', w);
   return w;
 }
 const EDYCJA = { mode: 'edit', snapshotId: 'zapis-1', visitId: V1, dateCertain: true }, NOWA = { mode: 'new', snapshotId: null, visitId: V1, dateCertain: true };
 const ctx = (nad = {}) => ({ patientId: PID, prezentacja: 'gabinet', captureVisitBinding: () => ({ visitContext: { visitId: V1 } }), ...nad });
-
-describe('przełącznik', () => {
-  it('w aplikacji jest wyłączony i stoi w jednej linii', () => {
-    expect(DZIS.ZDARZENIA_W_KARCIE).toBe(false);
-    expect(readFileSync(new URL('../../vilda_cykle_leczenia.js', import.meta.url), 'utf8').split(LINIA_PRZELACZNIKA)).toHaveLength(2);
-    expect(() => trescZeZdarzeniami('var x;')).toThrow('występuje 0 razy');
-  });
-
-  it('wyłączony: droga zdarzeń nie czyta sejfu ani wizyty', async () => {
-    const w = modul(EDYCJA, false), dotkniete = vi.fn();
-    w.VildaVault = new Proxy({}, { get: (_c, k) => { dotkniete(k); } });
-    w.VildaHomeEncounter = { state: dotkniete };
-    const a = w.VildaDziennikOtylosciUI.zdarzenie(ctx(), { wpisy: [{ dane: dane({ type: 'end' }) }] });
-    expect(await a.zapisz()).toMatchObject({ stan: 'nic', kod: 'wylaczone', pewne: true });
-    expect(await a.zakoncz()).toMatchObject({ stan: 'nic' });
-    expect(w.VildaOtyloscKartaUI.wolnoZdarzenie(ctx(), OSTATNI)).toEqual({ ok: false, blokada: 'wylaczone', wizyta: null });
-    expect(dotkniete).not.toHaveBeenCalled();
-  });
-});
 
 describe('gdzie wolno zapisać zdarzenie', () => {
   const kod = (w, najnowsza, nad) => { const r = w.VildaOtyloscKartaUI.wolnoZdarzenie(ctx(nad), najnowsza); return r.ok ? r.wizyta.visitId : r.blokada; };
@@ -67,6 +46,10 @@ describe('gdzie wolno zapisać zdarzenie', () => {
     expect(k([])).toBe('pierwszy-wpis');
     expect(k([START, punkt('k', '2026-08-01', { type: 'end' })])).toBe('pierwszy-wpis');
     expect(k([START], { drug: SAXENDA })).toBe('zmiana-leku');
+    // Dawny wpis bez daty stoi na końcu; okno podpowiada lek z wpisu z datą.
+    const bezDaty = [START, punkt('k', '', { drug: '', substance: '' })];
+    expect([k(bezDaty), k(bezDaty, { drug: SAXENDA })]).toEqual([null, 'zmiana-leku']);
+    expect(k([START, punkt('k', '', { type: 'end' })])).toBe('pierwszy-wpis');
   });
 });
 
@@ -81,9 +64,6 @@ describe('wpisy jednej wizyty', () => {
     expect(k.punkt.type).toBe('continue');
     expect(rodzaje(D.wpisyZPomiaremWizyty(zKontynuacja, V1))).toEqual(['continue', 'start', 'end']);
     expect(rodzaje(D.wpisyZPomiaremWizyty(zKontynuacja, V1, [k.entryId]))).toEqual(['start', 'end']);
-    // Przełącznik wyłączony: jak dotąd jeden wpis, każdego rodzaju.
-    expect(rodzaje(DZIS.wpisyZPomiaremWizyty(zdarzenia, V1))).toHaveLength(1);
-    expect(DZIS.wpisZPomiaremWizyty(zdarzenia, V1, null, 'continue')).not.toBeNull();
   });
 
   it('ostrzeżenie o innym pomiarze: różni się tylko drugi wpis — tekst i przycisk o nim', () => {
@@ -104,37 +84,24 @@ describe('wpisy jednej wizyty', () => {
     const D = modul().VildaDziennikOtylosci, OD = { weightSource: 'pacjent', heightSource: 'pacjent' };
     const stan = zapisane(D, [{ type: 'end', ...OD, wizyta: wizytaZ(V1) }]);
     expect(rodzaje(D.wpisyWizyty(stan, V1))).toEqual(['end']);
-    expect(DZIS.wpisyWizyty(stan, V1)).toEqual([]);
     expect(D.wpisyWizyty(D.zloz(D.planNowego(D.zloz([], []), PID, dane(OD)).wersje.map((v) => D.zakoduj(PID, v)), []), V1)).toEqual([]);
   });
 });
 
 describe('„+ Kontynuacja”, wiek nowego wpisu', () => {
-  async function wKarcie(lista0, wlaczony = true) {
+  async function wKarcie(lista0) {
     const U = await urzadzenie('A'), w = await nowaWizyta(U, '2026-11-10', undefined, undefined, lista0);
     const k = await karta(U, w.pid, 'bez', w.wizyta, { lista0 });
-    if (wlaczony) wlaczZdarzenia(k.w);
-    await k.rysuj();
     k.przycisk('+\u00a0Kontynuacja').click();
-    const zapisy = async () => (await notatki(U, w.pid)).map(DZIS.odkoduj).filter((v) => v?.op === 'zapis');
+    const zapisy = async () => (await notatki(U, w.pid)).map(DZIENNIK.odkoduj).filter((v) => v?.op === 'zapis');
     return { k, zapisy, ile: async () => (await zapisy()).length };
   }
-  it.each([
-    ['wcześniejszy wpis bez wieku', '2026-05-20', { ...START, ageYears: 0, ageMonths: 0 }, [0, 0]],
-    ['data sprzed pierwszego wpisu', '2026-04-10', { ...START, type: 'continue', ageMonths: 6 }, [13, 6]],
-    ['żaden wpis nie ma daty', '2026-11-05', { ...START, dateISO: null, ageYears: 13, ageMonths: 1 }, [13, 1]],
-  ])('przełącznik wyłączony, %s: zapisuje jak dotąd', async (_opis, dzien, wpis, wiek) => {
-    const { k, zapisy } = await wKarcie([wpis], false);
-    k.wpisz({ vdoDate: dzien, vdoW: '71' });
-    k.okno().dispatch('submit');
-    await vi.waitFor(async () => expect((await zapisy()).map((v) => [v.dane.dateISO, v.dane.ageYears, v.dane.ageMonths])).toEqual([[dzien, ...wiek]]));
-  });
-
   it('bez pewnego wieku odmawia, z wiekiem wcześniejszego wpisu zapisuje', async () => {
     const { k, ile } = await wKarcie([{ ...START, ageYears: 0, ageMonths: 0 }]);
     k.wpisz({ vdoDate: '2026-11-05', vdoW: '71' });
     k.okno().dispatch('submit');
-    expect(k.bladOkna()).toBe('Nie wiadomo, ile lat miał pacjent w dniu pomiaru. Uzupełnij datę urodzenia.');
+    expect(k.pole('vdoLataErr').hidden).toBe(false);
+    expect(k.pole('vdoLataErr').textContent).toBe('Podaj wiek: lata i miesiące (0–11).');
     expect(await ile()).toBe(0);
     const z = await wKarcie([START]);
     z.k.wpisz({ vdoDate: '2026-11-05', vdoW: '71' });
@@ -144,8 +111,7 @@ describe('„+ Kontynuacja”, wiek nowego wpisu', () => {
 
   it('drugie okno zakończyło leczenie: wpis od pacjenta zacząłby je od nowa, więc odmowa', async () => {
     const U = await urzadzenie('A'), w = await nowaWizyta(U, '2026-11-10'), k = await karta(U, w.pid, 'bez', w.wizyta);
-    const D = wlaczZdarzenia(k.w);
-    await k.rysuj();
+    const D = k.w.VildaDziennikOtylosci;
     k.przycisk('+\u00a0Kontynuacja').click();
     await D.zapisz(w.pid, D.planNowego(D.zloz(await notatki(U, w.pid), [START]), w.pid, dane({ type: 'end', dateISO: '2026-11-01' })).wersje, { vault: U.vault });
     const przed = (await notatki(U, w.pid)).length;

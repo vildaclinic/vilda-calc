@@ -86,3 +86,7 @@ export const BLAD_DOKUMENTACJI = () => {
     return { ...scope, read: () => (window.fikcyjnyBladOdczytu ? Promise.reject(new Error('fikcyjny błąd odczytu')) : scope.read()) };
   } };
 };
+
+// — przygotowanie danych na stronie (przed otwarciem Karty) —
+export const LEK_Z_NOTATKI = async id => { await window.VildaVault.savePatientNote({ patientId: id, category: 'medication', clinicalDateISO: '2026-09-01',
+  title: 'Wegovy', body: 'Fikcyjna notatka.', medication: { name: 'Wegovy', dose: '0,25 mg', action: 'start' } }); };

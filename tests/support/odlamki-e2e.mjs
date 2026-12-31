@@ -149,7 +149,7 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
   pliki: Object.freeze([
     // Monitor DocPro na prawdziwym sejfie: źródło masy, data pomiaru, płeć poprzedniej pacjentki, dawka z podpowiedzi.
     ...SIATKI_MONITORA_OTYLOSCI.pliki,
-    // Droga Karta – DocPro: pierwsze Włączenie i jego edycja; nieczytelne wpisy nie wyglądają jak ich brak.
+    // Droga Karta – DocPro: Włączenie zapisane w Karcie i jego edycja w DocPro; nieczytelne wpisy nie wyglądają jak ich brak.
     'home-otylosc-sekcja-przejscia.spec.mjs',
     // „+ Kontynuacja” z masą i wzrostem z formularza nowej wizyty na Start.
     'otylosc-kontynuacja-wizyta.spec.mjs',
@@ -157,6 +157,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'status-dziennik.spec.mjs',
     // „Status” po wizycie bez pomiaru, z masą z dziennika i bez niej; puste pola i brak dawki GH (P-STATUS-OSTATNI-POMIAR).
     'status-ostatni-pomiar.spec.mjs',
+    // Okna „Włączenie leczenia”, „Dopisz Włączenie”, „Zmień lek” i „Zakończ leczenie” w Karcie: zapis, listy pacjentów (P-OTYLOSC-ZDARZENIA, etap 5).
+    'otylosc-zdarzenia-okna.spec.mjs',
     // Dwa cykle: „Przegląd” i ocena z bieżącego, nie z zakończonego.
     'karta-leczenie-etap2.spec.mjs',
     // Zakończone leczenie w „Analizie trajektorii” nie jest pokazane jako trwające.

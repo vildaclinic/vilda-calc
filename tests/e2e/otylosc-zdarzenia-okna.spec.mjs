@@ -1,0 +1,159 @@
+// P-OTYLOSC-ZDARZENIA, etap 5, PR 5c: okna „Włączenie leczenia”, „Dopisz Włączenie”, „Zmień lek” (PR 5d) i „Zakończ leczenie” na prawdziwej stronie, klikane
+// jak przez lekarza (docs/OTYLOSC_ETAP5_USTALENIA.md, § 8 „Testy”). Tu cztery główne drogi (zasada P-OTYLOSC-MNIEJ-TESTOW). Pozostałe przypadki, teksty i kody: tests/unit/otylosc-zdarzenia-okna i otylosc-zmiana-leku.
+// Sejf efemeryczny, osoby i wpisy WYŁĄCZNIE fikcyjne.
+import { expect, test } from '../support/test-czas.mjs';
+import { doAnalizy, okno, wiersz } from '../support/otylosc-kontynuacja.mjs';
+import { widok } from '../support/otylosc-lustro.mjs';
+import { LEK_Z_NOTATKI, CHWILA, OTYLOSC, leczenie } from '../support/otylosc-sekcja.mjs';
+import { DZIS, dorosly, fokus, klik, listy, nowaBezWpisow, odmowa, otworzOkno, poZapisie, przyciski, pustaSekcja, sekcja, strona, uklad, W_UKLADZIE, wiecej, wypelnij, zapisane } from '../support/otylosc-zdarzenia-okna.mjs';
+
+test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: CHWILA });
+test.setTimeout(180_000);
+const KONIEC_WEGOVY = 'Zakończono leczenie: Wegovy.';
+const BEZ_WLACZENIA = 'Zapisano Kontynuację. Gdy poznasz datę włączenia: „Więcej” › „Dopisz Włączenie”.';
+
+test('pierwsze Włączenie z pustej sekcji, Zakończenie i następne leczenie w jednej wizycie; listy pacjentów po każdej czynności', async ({ page }) => {
+  const { frame, id, bledy } = await strona(page, dorosly());
+  await nowaBezWpisow(frame, id, '124.6', '178');
+  await pustaSekcja(frame);
+  await expect.poll(() => przyciski(frame)).toEqual(['+ Włączenie', 'Anuluj']);
+  await otworzOkno(frame, '+ Włączenie');
+  await expect.poll(() => fokus(frame)).toBe('vdoLek');
+  await page.evaluate(() => history.back()); // „Wstecz” zamyka okno, a nie Kartę
+  await expect(okno(frame)).toHaveCount(0);
+  await expect(sekcja(frame)).toBeVisible();
+  await otworzOkno(frame, '+ Włączenie');
+  await expect(okno(frame).locator('.vdo-linia')).toHaveText(/Data włączenia\s*10\.12\.2026\s*Pomiar\s*124,6 kg · 178,?0? cm/);
+  await klik(frame, 'Zapisz Włączenie');
+  await expect(odmowa(frame)).toHaveText('Wybierz lek.');
+  expect(await fokus(frame)).toBe('vdoLek');
+  await wypelnij(frame, { lek: 'Wegovy' });
+  await klik(frame, 'Zapisz Włączenie');
+  await expect(odmowa(frame)).toContainText('Nie podano dawki. Zapisać bez niej?');
+  await klik(frame, 'Uzupełnij');
+  expect(await fokus(frame)).toBe('vdoDawka');
+  await wypelnij(frame, { dawka: '0,25 mg / tydz.' });
+  await klik(frame, 'Zapisz Włączenie');
+  await poZapisie(frame, id, 'Zapisano Włączenie: Wegovy.');
+  await expect.poll(() => fokus(frame)).toBe('Zapisano Włączenie: Wegovy.');
+  await expect(widok(frame, 'wpisy')).toHaveAttribute('aria-selected', 'true');
+  await expect(wiersz(frame, DZIS)).toContainText('ta wizyta');
+  expect(await listy(frame, id)).toEqual(['leczeni', 'wegovy']);
+  expect(await przyciski(frame)).toEqual(['+ Kontynuacja', 'Więcej']);
+
+  await otworzOkno(frame, 'Zakończ leczenie');
+  await expect(okno(frame).locator('.vdo-value').first()).toHaveText('Wegovy · 0,25 mg / tydz.');
+  await klik(frame, 'Zakończ leczenie');
+  await poZapisie(frame, id, KONIEC_WEGOVY);
+  expect(await listy(frame, id)).toEqual([]);
+  await expect(sekcja(frame)).toContainText('Zakończone');
+  expect(await przyciski(frame)).toEqual(['+ Włączenie']);
+
+  await otworzOkno(frame, '+ Włączenie');
+  await expect(okno(frame)).toContainText('Fikcyjny Marek · cykl\u00a02');
+  await wypelnij(frame, { lek: 'Saxenda', dawka: 'Inna dawka…', inna: '0.9' });
+  await klik(frame, 'Zapisz Włączenie');
+  await poZapisie(frame, id, 'Zapisano Włączenie: Saxenda.');
+  expect(await listy(frame, id)).toEqual(['leczeni', 'saxenda']);
+  const po = await zapisane(frame, id);
+  expect([po.wizyta, po.ostatni.dawka]).toEqual([[`start ${DZIS}`, `end ${DZIS}`, `start ${DZIS}`], '0,9 mg / dobę']);
+  expect(bledy).toEqual([]);
+});
+
+test('bez daty urodzenia i bez daty włączenia: wiek podaje lekarz, potem „Dopisz Włączenie” z wcześniejszą datą', async ({ page }) => {
+  const { frame, id } = await strona(page, dorosly([], { dobISO: '', age: 47, ageMonths: 5 }));
+  // Bez daty urodzenia wizyta zapisze się dopiero z wiekiem w formularzu (tak jest też bez zdarzeń).
+  await nowaBezWpisow(frame, id, '124.6', '178', ['', '']);
+  await pustaSekcja(frame);
+  await otworzOkno(frame, '+ Włączenie');
+  const o = okno(frame);
+  await expect(o.locator('.vdo-wiek')).toContainText('Wiek w dniu włączenia');
+  await wypelnij(frame, { lek: 'Wegovy', dawka: '1,0 mg / tydz.' });
+  await o.getByLabel(/Nie znam daty/).check();
+  await expect(o.locator('.vdo-wiek')).toContainText('Wiek w dniu pomiaru');
+  await expect(o.locator('.vdo-linia')).toContainText('Data pomiaru');
+  await expect(o.locator('#vdoNieznanaInfo')).toHaveText('Zapisze się Kontynuacja. Ocena leczenia ruszy, gdy dopiszesz Włączenie.');
+  await klik(frame, 'Zapisz Kontynuację');
+  await expect(odmowa(frame)).toHaveText('Podaj wiek: lata i miesiące (0–11).');
+  expect(await fokus(frame)).toBe('vdoLata');
+  await wypelnij(frame, { lata: '47', miesiace: '12' });
+  await klik(frame, 'Zapisz Kontynuację');
+  await expect(odmowa(frame)).toHaveText('Podaj wiek: lata i miesiące (0–11).');
+  await wypelnij(frame, { miesiace: '7' });
+  await klik(frame, 'Zapisz Kontynuację');
+  await expect(odmowa(frame)).toHaveText('Nie zapisano. Uzupełnij wiek w formularzu wizyty i spróbuj ponownie.', { timeout: 30_000 });
+  await klik(frame, 'Anuluj');
+  await doAnalizy(frame);
+  await frame.locator('#age').fill('47');
+  await frame.locator('#ageMonths').fill('7');
+  await leczenie(frame);
+  await otworzOkno(frame, '+ Włączenie');
+  await wypelnij(frame, { lek: 'Wegovy', dawka: '1,0 mg / tydz.', lata: '47', miesiace: '7' });
+  await o.getByLabel(/Nie znam daty/).check();
+  await klik(frame, 'Zapisz Kontynuację');
+  await poZapisie(frame, id, BEZ_WLACZENIA);
+  expect(await listy(frame, id)).toEqual(['leczeni', 'wegovy']);
+  expect((await zapisane(frame, id)).ostatni).toMatchObject({ type: 'continue', wiek: [47, 7] });
+
+  await wiecej(frame).click();
+  await expect(sekcja(frame).locator('.vdo-wiecej-lista button')).toHaveText(['Dopisz Włączenie', 'Zmień lek', 'Zakończ leczenie']);
+  await wiecej(frame).click();
+  await otworzOkno(frame, 'Dopisz Włączenie');
+  await expect(o.locator('#vdoNieznana')).toHaveCount(0);
+  await expect(o.locator('#vdoLek')).toHaveCount(0);
+  await expect(o.locator('.vdo-value').first()).toHaveText('Wegovy');
+  await expect(o.locator('#vdoDateHint')).toHaveText('Najpóźniej 10.12.2026, dzień pierwszego wpisu.');
+  await wypelnij(frame, { zrodlo: 'Od pacjenta', dawka: '0,25 mg / tydz.', data: '2026-12-11', masa: '131', wzrost: '178' });
+  await klik(frame, 'Zapisz Włączenie');
+  await expect(odmowa(frame)).toHaveText('Podaj datę nie późniejszą niż 10.12.2026.');
+  await wypelnij(frame, { data: '2026-06-10' });
+  await klik(frame, 'Zapisz Włączenie');
+  await expect(odmowa(frame)).toHaveText('Podaj wiek: lata i miesiące (0–11).'); // wieku z późniejszego wpisu okno nie bierze
+  await wypelnij(frame, { lata: '47', miesiace: '1' });
+  await klik(frame, 'Zapisz Włączenie');
+  await poZapisie(frame, id, 'Zapisano Włączenie: Wegovy.');
+  expect((await zapisane(frame, id)).wizyta).toEqual(['start 2026-06-10', `continue ${DZIS}`]);
+  await wiecej(frame).click();
+  await expect(sekcja(frame).locator('.vdo-wiecej-lista button')).toHaveText(['Zmień lek', 'Zakończ leczenie']);
+});
+
+test('leczenie znane tylko z notatek o lekach: „+ Włączenie” pod kartą „wg notatek”', async ({ page }) => {
+  const { frame, id, bledy } = await strona(page, dorosly(), { przed: LEK_Z_NOTATKI });
+  await nowaBezWpisow(frame, id, '124.6', '178');
+  await expect(sekcja(frame).locator('.vpt-heading')).toContainText('Aktywne (wg notatek)');
+  await expect.poll(() => przyciski(frame)).toEqual(['+ Włączenie']);
+  await otworzOkno(frame, '+ Włączenie');
+  await wypelnij(frame, { lek: 'Wegovy', dawka: '0,25 mg / tydz.' });
+  await klik(frame, 'Zapisz Włączenie');
+  await poZapisie(frame, id, 'Zapisano Włączenie: Wegovy.');
+  expect(await przyciski(frame)).toEqual(['+ Kontynuacja', 'Więcej']);
+  await expect(sekcja(frame)).not.toContainText('wg notatek');
+  expect(bledy).toEqual([]);
+});
+
+test('zmiana leku jednym zapisem na telefonie: dwa wpisy z jednego dnia, a na listach pacjentów nowy lek zamiast dawnego', async ({ page }) => {
+  const { frame, id, bledy } = await strona(page, dorosly());
+  await nowaBezWpisow(frame, id, '124.6', '178');
+  await pustaSekcja(frame);
+  await otworzOkno(frame, '+ Włączenie');
+  await wypelnij(frame, { lek: 'Wegovy', dawka: '2,4 mg / tydz.' });
+  await klik(frame, 'Zapisz Włączenie');
+  await poZapisie(frame, id, 'Zapisano Włączenie: Wegovy.');
+  expect(await listy(frame, id)).toEqual(['leczeni', 'wegovy']);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await otworzOkno(frame, 'Zmień lek');
+  await expect.poll(() => fokus(frame)).toBe('vdoLek');
+  await expect(okno(frame)).toContainText('Wegovy · 2,4 mg / tydz.');
+  await expect(okno(frame).getByLabel(/^Nowy lek \(cykl.2\)$/)).toBeVisible();
+  await wypelnij(frame, { lek: 'Mounjaro', dawka: '2,5 mg / tydz.', komentarz: 'fikcyjny powód zmiany' });
+  expect(await uklad(frame, '.vdo-dialog')).toEqual(W_UKLADZIE);
+  await klik(frame, 'Zmień lek');
+  await poZapisie(frame, id, 'Zmieniono lek: Wegovy → Mounjaro.');
+  expect(await listy(frame, id)).toEqual(['leczeni', 'mounjaro']);
+  const po = await zapisane(frame, id), wpisy = [`start ${DZIS}`, `end ${DZIS}`, `start ${DZIS}`];
+  expect([po.dziennik, po.wizyta]).toEqual([wpisy, wpisy]);
+  expect(po.ostatni).toMatchObject({ masa: 124.6, wzrost: 178, dawka: '2,5 mg / tydz.', komentarz: 'fikcyjny powód zmiany' });
+  expect(await przyciski(frame)).toEqual(['+ Kontynuacja', 'Więcej']);
+  expect(bledy).toEqual([]);
+});

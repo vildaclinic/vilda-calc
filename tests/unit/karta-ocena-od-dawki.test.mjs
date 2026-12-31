@@ -65,7 +65,7 @@ function karta(punkty, dzis = '2026-10-12', S = WSPOLNE) {
     opis: opis.replace(/ Próg \([^)]+\): .*?(?= ChPL nie zaleca|$)/, ''),
     prog: prog && prog[0].trim(),
     linia: (tekst(r.tresc.querySelector('.vilda-ko-werdykt')) || '').replace(/Szczegóły oceny$/, ''),
-    dawka: tekst(r.tresc.querySelector('.vilda-ko-kafel')).replace(/^Aktualna dawka/, ''),
+    dawka: tekst(r.tresc.querySelector('.vilda-ko-kafel')).replace(/^(Aktualna|Ostatnia) dawka/, ''),
     wzrost: kafel('Wzrost do oceny'),
     calosc: r.tresc.textContent,
   };

@@ -118,7 +118,7 @@
     return { ok: !blokada, blokada: blokada, wizyta: blokada ? null : wizyta };
   }
   /** To samo dla przycisków, z ostatniego odczytu żółtej linii. 'nie-wiadomo' — poczekaj na linia().odczytaj(). Zapis czyta sejf od nowa. */
-  function dostepZdarzen(o) { return wolnoZdarzenie(o, najnowsze.get(o.patientId)); }
+  function dostepZdarzen(o) { return wolnoZdarzenie(o, nieswieze.has(o.patientId) ? undefined : najnowsze.get(o.patientId)); }
 
   // ── Okno wpisu ───────────────────────────────────────────────────────────────────
   var POMIAR_NIEGOTOWY = 'Trwa przygotowanie danych wizyty. Spróbuj za chwilę.'; // jak przy punkcie leczenia GH
@@ -138,13 +138,15 @@
    * Wybór „Skąd pomiar” nowego wpisu w otwartej wizycie: { wezel, wartosc(), ustaw(z), odswiez(pomiar), zaznaczony() }; z to 'wizyta',
    * 'pacjent' albo 'wczesniejszy'. `o`: starsza (bez „Wcześniejszego z gabinetu”), pomiar, zajety (wizyta ma już wpis ze swoim
    * pomiarem), naZmiane(z) — po wyborze lekarza. Nieaktywny „Z tej wizyty” mówi dlaczego.
+   * Okna zdarzeń przebiegu: bezWyboru — na początku nic nie jest zaznaczone; bezWizyty — nie ma „Z tej wizyty”; strzalki — jeden
+   * przycisk w kolejności Tab, reszta strzałkami.
    */
   function wyborPomiaru(o) {
     var wartosc = '', przyciski = {}, zPomiarem = false;
     var powod = el('span', { id: 'vdoSkadPowod', class: 'vdo-hint' });
     var grupa = el('div', { class: 'vdo-chips vdo-skad' + (o.starsza ? ' vdo-skad-dwa' : ''), role: 'radiogroup', 'aria-labelledby': 'vdoSkad' });
     [['wizyta', 'Z tej wizyty'], ['pacjent', 'Od pacjenta'], ['wczesniejszy', 'Wcześniejszy z\u00a0gabinetu']].forEach(function (x) {
-      if (x[0] === 'wczesniejszy' && o.starsza) return;
+      if (x[0] === 'wczesniejszy' && o.starsza || x[0] === 'wizyta' && o.bezWizyty) return;
       var b = el('button', { type: 'button', role: 'radio', class: 'vdo-chip', 'data-skad': x[0], text: x[1] });
       b.addEventListener('click', function () {
         if (b.disabled || wartosc === x[0]) return;
@@ -157,8 +159,19 @@
     function ustaw(z) {
       wartosc = z;
       Object.keys(przyciski).forEach(function (k) { przyciski[k].setAttribute('aria-checked', k === z ? 'true' : 'false'); });
+      if (o.strzalki) czynne().forEach(function (k, i, lista) { przyciski[k].setAttribute('tabindex', k === z || (lista.indexOf(z) < 0 && i === 0) ? '0' : '-1'); });
     }
+    function czynne() { return Object.keys(przyciski).filter(function (k) { return !przyciski[k].disabled; }); }
+    if (o.strzalki) grupa.addEventListener('keydown', function (ev) {
+      var krok = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key], lista = czynne();
+      if (!krok || !lista.length) return;
+      ev.preventDefault();
+      var teraz = lista.filter(function (k) { return przyciski[k] === ev.target; })[0], cel = przyciski[lista[(lista.indexOf(teraz) + krok + lista.length) % lista.length]];
+      cel.click();
+      cel.focus();
+    });
     function odswiez(pomiar) {
+      if (o.bezWizyty) { powod.hidden = true; ustaw(wartosc); return; }
       zPomiarem = maPomiar(pomiar) && !o.zajety;
       powod.textContent = zPomiarem ? '' : o.zajety ? 'Ta wizyta ma już wpis leczenia — popraw go przez „Popraw”.'
         : !pomiar.gotowy ? POMIAR_NIEGOTOWY : pomiar.bezDaty ? 'Nie wiadomo, z którego dnia jest pomiar tej wizyty, więc nie można go użyć we wpisie.'
@@ -166,12 +179,14 @@
       powod.hidden = zPomiarem;
       przyciski.wizyta.disabled = !zPomiarem;
       if (zPomiarem) przyciski.wizyta.removeAttribute('aria-describedby'); else przyciski.wizyta.setAttribute('aria-describedby', 'vdoSkadPowod');
-      if (!wartosc || wartosc === 'wizyta') ustaw(zPomiarem ? 'wizyta' : 'pacjent');
+      if (o.bezWyboru && (!wartosc || wartosc === 'wizyta')) ustaw(zPomiarem ? wartosc : '');
+      else if (!wartosc || wartosc === 'wizyta') ustaw(zPomiarem ? 'wizyta' : 'pacjent');
     }
     odswiez(o.pomiar);
     return {
       wezel: el('div', { class: 'vdo-field' }, [el('span', { id: 'vdoSkad', class: 'vdo-label', text: 'Skąd pomiar' }), grupa, powod]),
-      wartosc: function () { return wartosc; }, ustaw: ustaw, odswiez: odswiez, zaznaczony: function () { return przyciski[wartosc]; }
+      wartosc: function () { return wartosc; }, ustaw: ustaw, odswiez: odswiez, zaznaczony: function () { return przyciski[wartosc] || (o.bezWyboru ? przyciski[czynne()[0]] : undefined); },
+      grupa: grupa, zablokuj: function (tak) { Object.keys(przyciski).forEach(function (k) { przyciski[k].disabled = tak; }); }
     };
   }
 
@@ -269,15 +284,37 @@
   var trwajacy = null; // { patientId, wynik }
   /** Trwający „Usuń”, „Cofnij” albo „Przywróć” tego pacjenta: obietnica z wynikiem (false — nie udał się, Karta mówi dlaczego); null — nie trwa. */
   function zapisBezOkna(patientId) { return trwajacy && trwajacy.patientId === patientId ? trwajacy.wynik : null; }
-  /** To samo dla dowolnego pacjenta: „Wyloguj się” czeka na każdy taki zapis. */
-  function trwajacyZapis() { return trwajacy ? trwajacy.wynik : null; }
+  /** To samo dla dowolnego pacjenta, także zapis zdarzenia przebiegu: „Wyloguj się” czeka na każdy taki zapis. */
+  function trwajacyZapis() { return trwajacy ? trwajacy.wynik : zdarzenieTrwa ? zdarzenieTrwa.wynik : null; }
+
+  var zdarzenieTrwa = null; // { patientId, wynik }
+  /**
+   * Zapis zdarzenia przebiegu (Włączenie, Zakończenie): od wpisu w dzienniku, przez zamknięcie okna, do zapisu wizyty. `praca()` →
+   * obietnica z true, gdy zapisało się wszystko. To nie jest zapisBezOkna: tamten zatrzymałby samo zdarzenie, a „Zapisz zmiany”,
+   * której ono używa, czekałaby na siebie. Przy odświeżeniu strony pyta samo zdarzenie (vilda_cykle_leczenia.js).
+   */
+  function naCzasZdarzenia(patientId, praca) {
+    var ten = { patientId: patientId };
+    zdarzenieTrwa = ten;
+    function koniec() { if (zdarzenieTrwa === ten) zdarzenieTrwa = null; }
+    ten.wynik = Promise.resolve().then(praca).then(function (udany) { koniec(); return udany === true; }, function () { koniec(); return false; });
+    return ten.wynik;
+  }
+  /** Czy trwa zapis zdarzenia przebiegu tego pacjenta: przyciski leczenia czekają na jego koniec. */
+  function trwaZdarzenie(patientId) { return !!zdarzenieTrwa && zdarzenieTrwa.patientId === patientId; }
 
   // ── Komunikat po działaniu i znacznik okna odrzucenia ────────────────────────────
   // Pamięć strony: Karta po zapisie rysuje się od nowa, a komunikat ma zostać. Znika po zapisie wizyty, następnym działaniu,
   // zmianie pacjenta i wyczyszczeniu danych.
-  var ostatni = null; // { patientId, rodzaj: 'info' | 'err', tekst }
+  var ostatni = null; // { patientId, rodzaj: 'info' | 'err' | 'warn', tekst, trwa, zamiastLinii }
 
-  function zapamietaj(patientId, rodzaj, tekst) { ostatni = { patientId: patientId, rodzaj: rodzaj, tekst: tekst }; }
+  /**
+   * `opcje` (zdarzenia przebiegu): trwa — „Zapisywanie…” przeżywa zapis wizyty, który sam wywołuje; zamiastLinii — zdanie o
+   * niezapisanej wizycie zastępuje żółtą linię, dopóki je widać (vilda_auth_ui.css).
+   */
+  function zapamietaj(patientId, rodzaj, tekst, opcje) {
+    ostatni = Object.assign({ patientId: patientId, rodzaj: rodzaj, tekst: tekst }, opcje);
+  }
   function komunikat(patientId) {
     if (ostatni && ostatni.patientId !== patientId) ostatni = null;
     return ostatni;
@@ -349,13 +386,36 @@
   // Ostatni odczyt pacjenta — przebudowa Karty bez zmiany danych od razu ma linię. Każda zmiana w sejfie go unieważnia.
   var pamiec = new Map(), zmiany = new Map(), wspolna = 0, sejfy = new WeakSet();
   var najnowsze = new Map(); // pacjent → najpóźniej zapisana wizyta z ostatniego odczytu; rozstrzyga, czy otwarta jest starsza
+  var nieswieze = new Set(); // pacjenci, u których od tego odczytu zapisano albo usunięto wizytę
+  var poOdczycie = new Map(), wTrakcie = new Map(); // przyciski leczenia czekające na odczyt; pacjent → liczba trwających odczytów
+
+  /** `fn()` po każdym odczycie najpóźniej zapisanej wizyty pacjenta. Jedno `miejsce` ma jednego słuchacza: ostatnio narysowany. */
+  function naOdczyt(patientId, miejsce, fn) { poOdczycie.set(miejsce, { patientId: patientId, fn: fn }); }
+  function poznana(patientId) { poOdczycie.forEach(function (x) { if (x.patientId === patientId) x.fn(); }); }
+  /** Odczyt dla dostepZdarzen, gdy nie wiadomo jeszcze, która wizyta jest zapisana najpóźniej. Trwający odczyt wystarczy. */
+  function poznajNajnowsza(patientId) {
+    if (wTrakcie.get(patientId)) return;
+    czytaj(patientId, w.VildaVault).catch(function () { /* przycisk zostaje nieaktywny; kliknięcie ponawia odczyt */ });
+  }
 
   function numer(patientId) { return wspolna + ':' + (zmiany.get(patientId) || 0); }
   function uniewaznij(patientId) {
     if (patientId) { pamiec.delete(patientId); zmiany.set(patientId, (zmiany.get(patientId) || 0) + 1); }
     else { pamiec.clear(); zmiany.clear(); wspolna++; }
   }
-  function wyczyscWszystko() { uniewaznij(null); najnowsze.clear(); zapomnij(null); zdejmijZnacznik(null); }
+  /**
+   * Po zapisie wizyty: do nowego odczytu nie wiadomo, która jest najpóźniejsza. Czyta go tu pacjent, na którego przyciski ktoś
+   * czeka: pusta sekcja nie ma żółtej linii, więc nikt inny by tego nie zrobił.
+   */
+  function poznajPoZapisie(patientId) {
+    var czeka = false;
+    nieswieze.add(patientId);
+    poOdczycie.forEach(function (x) { if (x.patientId === patientId) czeka = true; });
+    if (!czeka) return;
+    poznana(patientId);
+    w.setTimeout(function () { if (nieswieze.has(patientId)) poznajNajnowsza(patientId); }, 0);
+  }
+  function wyczyscWszystko() { uniewaznij(null); najnowsze.clear(); nieswieze.clear(); poOdczycie.clear(); zapomnij(null); zdejmijZnacznik(null); }
   function obserwuj(vault) {
     if (sejfy.has(vault)) return;
     sejfy.add(vault);
@@ -364,7 +424,10 @@
     });
     if (typeof vault.onPatientSaved === 'function') vault.onPatientSaved(function (zdarzenie) {
       var pid = zdarzenie && zdarzenie.patientId;
-      if (pid) { zapomnij(pid); zdejmijZnacznik(pid); }
+      if (!pid) return;
+      if (!(ostatni && ostatni.trwa)) zapomnij(pid);
+      zdejmijZnacznik(pid);
+      poznajPoZapisie(pid);
     });
     if (typeof vault.onLock === 'function') vault.onLock(wyczyscWszystko);
   }
@@ -382,8 +445,12 @@
     if (!D || typeof D.listaDoZapisu !== 'function' || !vault) return Promise.resolve(null);
     obserwuj(vault);
     nr = numer(patientId);
-    return D.listaDoZapisu(patientId, { vault: vault }).then(function (r) {
+    wTrakcie.set(patientId, (wTrakcie.get(patientId) || 0) + 1);
+    var koniec = function () { wTrakcie.set(patientId, wTrakcie.get(patientId) - 1); };
+    return D.listaDoZapisu(patientId, { vault: vault }).then(function (r) { koniec(); return r; }, function (blad) { koniec(); throw blad; }).then(function (r) {
       najnowsze.set(patientId, r.najnowsza);
+      if (numer(patientId) === nr) nieswieze.delete(patientId); // inaczej zapis w trakcie: niżej jest następny odczyt
+      poznana(patientId);
       var dane = { numer: nr, zapisane: r.zapisane, najnowsza: r.najnowsza, taSamaData: false, wKoszu: false,
         fakty: { zapisane: D.faktyList(r.zapisane), lustro: r.lustro && D.faktyList(r.lustro) } };
       if (dane.fakty.lustro === null || dane.fakty.lustro === dane.fakty.zapisane) return dane; // linii nie będzie
@@ -450,6 +517,7 @@
   w.VildaOtyloscKartaUI = Object.freeze({ VERSION: 1, linia: linia, stanWizyty: stanWizyty, nadalNowa: nadalNowa, wolno: wolno, wolnoZdarzenie: wolnoZdarzenie, dostepZdarzen: dostepZdarzen, dataWizyty: dataWizyty,
     POMIAR_NIEGOTOWY: POMIAR_NIEGOTOWY, pomiarWizyty: pomiarWizyty, gotowyPomiar: gotowyPomiar, tenSamPomiar: tenSamPomiar, maPomiar: maPomiar, opisPomiaru: opisPomiaru, wyborPomiaru: wyborPomiaru, pozaZakresem: pozaZakresem,
     zdanieBezWizyty: zdanieBezWizyty, zdanieZrodla: zdanieZrodla, zdaniePoprawki: zdaniePoprawki, notka: notka, wpisZInnymPomiarem: wpisZInnymPomiarem, ostrzezeniePomiaru: ostrzezeniePomiaru,
+    naCzasZdarzenia: naCzasZdarzenia, trwaZdarzenie: trwaZdarzenie, naOdczyt: naOdczyt, poznajNajnowsza: poznajNajnowsza,
     naCzasZapisu: naCzasZapisu, zapisBezOkna: zapisBezOkna, trwajacyZapis: trwajacyZapis, zapamietaj: zapamietaj, komunikat: komunikat, zapomnij: zapomnij, komunikatPoDodaniu: komunikatPoDodaniu,
     poDodaniu: poDodaniu, poUsunieciu: poUsunieciu, poPrzywroceniu: poPrzywroceniu, dodanyPoZapisie: dodanyPoZapisie });
 }(typeof window !== 'undefined' ? window : this));

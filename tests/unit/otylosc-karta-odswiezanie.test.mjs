@@ -46,7 +46,7 @@ function strona() {
   /** Karta pacjenta; dialog — Karta w oknie. */
   S.karta = (patientId = 'p', { dialog = false } = {}) => {
     const sekcja = element({ hidden: false, getClientRects: () => (S.widoczna ? [1] : []), querySelector: () => sekcja.dzieci.find((x) => x.className === 'live') || sekcja.dzieci[0] || null });
-    const panel = element({ querySelector: (s) => (s.startsWith('.vdo-listy') ? (S.naLinii ? { textContent: S.naLinii } : null)
+    const panel = element({ querySelector: (s) => (s.startsWith('.vdo-listy') ? (S.naLinii ? { textContent: S.naLinii, getClientRects: () => (S.liniaZaslonieta ? [] : [1]) } : null)
       : s.startsWith('[data-po-dzialaniu]') ? (S.komunikat ? { textContent: S.komunikat, getClientRects: () => (S.wpisyWidac ? [1] : []) } : null)
       : panel.querySelectorAll('*').find((x) => s.includes(`"${x.atrybuty['data-widok']}"`)) || null) });
     const view = { patientId, vault: sejf, disposed: false, parked: false, pendingObesity: false, listsTimer: 0, sekcja, panel, root: { closest: () => (dialog ? {} : null) } };
@@ -178,6 +178,16 @@ describe('ogłoszenie żółtej linii czytnikowi ekranu', () => {
     S.wyslij('vilda:patient-loaded', { patientId: 'inny' });
     po(S, c);
     expect(S.live(c)).toBe(LINIA);
+  });
+
+  it('linia zasłonięta w CSS przez komunikat o zapisie: czytany jest tylko komunikat', () => {
+    const S = strona(), a = S.karta();
+    Object.assign(S, { naLinii: LINIA, liniaZaslonieta: true, komunikat: 'Zapisywanie…', wpisyWidac: true });
+    po(S, a);
+    expect(S.live(a)).toBe('Zapisywanie…');
+    Object.assign(S, { liniaZaslonieta: false, komunikat: '' });
+    po(S, a);
+    expect(S.live(a)).toBe(LINIA);
   });
 
   it('komunikat po dodaniu wpisu: raz, gdy karta pokaże „Wpisy”; nie powtarza żółtej linii, a ona jego', () => {

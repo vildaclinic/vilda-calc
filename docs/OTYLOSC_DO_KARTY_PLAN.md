@@ -1027,6 +1027,44 @@ samą masą albo samym wzrostem druga wartość jest z wcześniejszej wizyty (wi
 - skopiowane podsumowanie nie zawiera dawnego pomiaru;
 - wpis leczenia z wizyty przeniesionej do Kosza nadal się liczy.
 
+**Stan PR 5c (2026-12-30): kod, testy jednostkowe i testy w przeglądarce (`tests/e2e/otylosc-zdarzenia-okna.spec.mjs`) gotowe, przełącznik nadal wyłączony.** Są przyciski „+ Włączenie” i „Więcej”, okna „Włączenie leczenia”,
+„Dopisz Włączenie” i „Zakończ leczenie”, „+ Włączenie” w pustej sekcji, pole wieku także w „+ Kontynuacja” i „Ostatnia dawka” po zakończonym leczeniu.
+Dopóki `ZDARZENIA_W_KARCIE` jest `false`, lekarz widzi to samo co po PR 5b (test porównuje 47 rysunków Karty z kodem sprzed zmiany). Zostaje PR 5d:
+„Zmień lek”, teksty odsyłające do DocPro i włączenie przełącznika. Do decyzji właściciela przed PR 5d:
+
+- **teksty, których ustalenia nie podają.** Zły zegar: „Ostatnia wizyta ma późniejszą godzinę zapisu niż ten komputer. Sprawdź datę i godzinę.” Niepewny zapis:
+  „Nie wiadomo, czy wpis się zapisał. Spróbuj ponownie.” Brak danych leków: „Nie wczytano listy leków. Odśwież stronę.” Dawka: „Wpisz samą liczbę, np. 7,5.”
+  Data sprzed urodzenia: „Data jest sprzed urodzenia pacjenta. Popraw ją.” Inny cykl: „Ten wpis trafiłby do innego leczenia. Popraw datę.” Zmieniony pomiar: „Pomiar wizyty się zmienił. Sprawdź
+  dane w oknie i zapisz ponownie.” Pusta sekcja: „Nie udało się odczytać wpisów leczenia. Spróbuj ponownie.”;
+- lek w „Zakończ leczenie” jest z ostatniego wpisu cyklu, który go ma, a w „Dopisz Włączenie” z pierwszego: w dawnym cyklu z różnymi
+  lekami tylko taki przyjmą reguły. Bez leku okno pisze „lek nie zapisany”, a komunikat „Zakończono leczenie.”;
+- gdy wizyty nie da się już zapisać (jest zamknięta albo istnieje nowsza), komunikat to samo „Wpis zapisano, ale wizyty nie.”, a żółta linia zostaje;
+- „Nie znam daty włączenia”, gdy drugie okno zapisało w tym czasie Włączenie tego leczenia: Kontynuacja się zapisuje, a komunikat to samo
+  „Zapisano Kontynuację.”, bez odesłania do „Dopisz Włączenie”;
+- przy „Nie znam daty włączenia” ostrzeżenie o wieku mówi „W dniu pomiaru”, nie „W dniu włączenia”;
+- wpis z dwiema wersjami nie blokuje „Więcej”.
+
+**Przyjęte przez właściciela 2026-12-31 („Przyjmuje.”), wykonane w PR 5c:**
+
+1. bez daty urodzenia i bez wieku w formularzu wizyty okno mówi „Nie zapisano. Uzupełnij wiek w formularzu wizyty i spróbuj ponownie.” Wiek podany
+   w oknie nadal nie wystarcza do zapisania wizyty;
+2. leczenie znane tylko z notatek o lekach ma „+ Włączenie” pod kartą „wg notatek”, gdy sprawdzono już, że Karta nie ukrywa wpisów;
+3. podpowiedź „0 mg” albo „odstawiono” zostaje tylko w „+ Kontynuacja” i „Popraw”: Włączenie i Zakończenie nie są przerwą.
+
+**Stan PR 5d (2026-12-31): kod i testy gotowe, przełącznik `ZDARZENIA_W_KARCIE` włączony. Przyjęte przez właściciela 2026-12-31 („Przyjmuję całość 5d”).** Doszło okno
+„Zmień lek” (Zakończenie dotychczasowego i Włączenie nowego leku z tego samego dnia). Teksty o dodawaniu Włączenia, Zakończenia i zmianie leku
+prowadzą teraz do Karty. Poprawianie istniejących Włączeń i Zakończeń, uzupełnianie ich danych i porządkowanie wpisów zostają w DocPro do etapu 6. Zakończonego
+leczenia bez Włączenia nie da się uzupełnić w Karcie, więc tam rada też prowadzi do DocPro. Przyjęte ustalenia:
+
+- odesłanie brzmi „w otwartej wizycie: „Więcej” › „Dopisz Włączenie””. Dopisek „w otwartej wizycie” nie jest w ustaleniach: bez niego tekst w Karcie
+  otwartej z listy albo tylko do odczytu obiecywałby przycisk, którego tam nie ma;
+- lista „Nowy lek” pomija leki z tą samą substancją. Zamiana dawnego Ozempicu na Wegovy to „Zakończ leczenie” i „+ Włączenie”;
+- po zapisaniu samego Zakończenia przycisk zamknięcia okna nazywa się „Zamknij”, bo Zakończenia nie cofa (makieta miała „Anuluj”);
+- „+ Kontynuacja” wymaga wieku, gdy aplikacja go nie zna;
+- dopisku „możliwa powtórka” nie ma, gdy wpisy mają różne leki;
+- „+ Kontynuacja” od pacjenta z datą sprzed pierwszego wpisu, bez Włączenia, zaczynałaby leczenie, więc Karta jej odmawia. W otwartej wizycie zdanie
+  brzmi: „Ten wpis zaczyna leczenie albo zmienia lek. Użyj „Więcej” albo „+ Włączenie”.”
+
 Zakres (makieta przed kodem):
 
 - **Jeden przełącznik w kodzie** (wzór: `DECYZJE` w `vilda_gh_punkty_karta.js`). Włączenie i wyłączenie etapu to jedna
