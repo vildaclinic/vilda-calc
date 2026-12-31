@@ -12,8 +12,8 @@
   "sha256": "850025ad35af4efecad6503001355298fd2cc1a3d70effe19a4e032a53482e8d"
  },
  "app.js": {
-  "v": 266,
-  "sha256": "21efceee42b01b4a4975c804a3a34a158821289cc4890d41a76394b4f12feea6"
+  "v": 267,
+  "sha256": "d00db9a8ad5bef0de52d5e02008add705e9a4f30c9e7469b3afe9d303d3573b5"
  },
  "bisphos_therapy.js": {
   "v": 9,
@@ -1104,8 +1104,8 @@
   "sha256": "3745f87e4c24d9cf358d1f49941769ad88f75effb90756bc980dbdd2553ba924"
  },
  "style.css": {
-  "v": 103,
-  "sha256": "13ad87cbd722c4427933b592035bc4b85a5f4b0d43963437b096cdcc8d4a3822"
+  "v": 104,
+  "sha256": "3d8095a1a07118e4cd18fcf68e2788307db6866907803700c68204eddb602676"
  },
  "thyroid_cancer_kids.js": {
   "v": 5,
@@ -1164,8 +1164,8 @@
   "sha256": "174ca9702d4bb79f3190cffc29199f0bcc56b748f92579b4736d58f53187ea8a"
  },
  "vilda_anorexia_risk.js": {
-  "v": 9,
-  "sha256": "c961573e68c8db2765935dd762c4db76fd407d1ab993d986f5766b0045ba128a"
+  "v": 10,
+  "sha256": "575348b285e69695e7e4c303ee8b26f7e9b39843e9d2b7024ccac53823143a23"
  },
  "vilda_app_helpers.js": {
   "v": 3,
@@ -1412,24 +1412,24 @@
   "sha256": "f8e8894621b4a099ac2bbb88633bf50f175262a4b7913bacc38adaca3217c5d1"
  },
  "vilda_estimated_intake.js": {
-  "v": 7,
-  "sha256": "f625e8b960b0d6c90d1e9a0793f261ceabbaeef06d33d76ef6fa3c1cb4fbef84"
+  "v": 8,
+  "sha256": "c4fc2658b051f6c4b1b7842cc0b8c70f256287aa4addfc2087994d7246748083"
  },
  "vilda_estimated_intake_dom_mount.js": {
   "v": 1,
   "sha256": "348ab8bb37e6221d03cf2b96a242ca76413d88e665db3d40d6fbc1a2a4d79ae8"
  },
  "vilda_estimated_intake_input_model.js": {
-  "v": 2,
-  "sha256": "3bb80f3f507cca72a91e6aec723e0e6ee55450bbef892b9841c0ce8a7975b0e0"
+  "v": 3,
+  "sha256": "c915478b018b0807295bdd4b25ea3b3f8530ead36f9ef9646e9cd15585cdcdbd"
  },
  "vilda_estimated_intake_runtime.js": {
   "v": 2,
   "sha256": "f2788b153755e329a4aa170fd72c592d4c1321c3d30fcd6d9048e02eb285d2af"
  },
  "vilda_estimated_intake_ui.js": {
-  "v": 3,
-  "sha256": "60705db21e46c0ff2dab069116b2d981894d9d799d96ab8fb4738e6710dbdd45"
+  "v": 4,
+  "sha256": "40f42126d3020dff022688d09052b936995e2ec7baa628e03068cda907409d89"
  },
  "vilda_farmakoterapia.js": {
   "v": 1,
