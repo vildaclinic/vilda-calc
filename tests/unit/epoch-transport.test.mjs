@@ -287,6 +287,7 @@ describe('verified full-state transport',() => {
     ['a refusal',{post:507},[false],null],
     ['a conflict with another device',{post:409},[false],null],
     ['a refusal that names its reason',{post:503,code:'archive_unavailable'},[false],null],
+    ['a refusal for maintenance',{post:503,code:'quota_freeze'},[false],null],
     ['an unclear answer',{post:503},[],null],
     ['a lost answer',{post:0},[],null],
     ['an accepted change whose confirmation is refused',{post:200,confirm:429},[],null],

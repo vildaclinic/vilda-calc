@@ -491,10 +491,10 @@
       await ctx.markErased(); hydrated.delete(vault); session(); return {action:'deleted'};
     });
   }
-  // Answers after which the server surely keeps the old code. 503 without its reason is not one of them.
+  // Answers after which the server surely keeps the old code. 503 counts only with a reason given before anything is written.
   function refusedChange(failure) {
     return ['SYNC_EPOCH_CONFLICT','PRO_REQUIRED','SYNC_BILLING_IDENTITY_REQUIRED','SYNC_DEVICE_RESTRICTED','RATE_LIMITED'].includes(failure?.code)
-      || [400,413,507].includes(failure?.httpStatus) || failure?.remoteCode === 'archive_unavailable';
+      || [400,413,507].includes(failure?.httpStatus) || ['archive_unavailable','quota_freeze','quota_inventory_required','billing_unavailable'].includes(failure?.remoteCode);
   }
   async function activate(vault,password,code,session,options = {}) {
     const legacy = await vault.getSyncMaterial(); session();

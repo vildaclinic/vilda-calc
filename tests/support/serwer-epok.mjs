@@ -14,8 +14,9 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
   // The written code waits, as in the worker's recovery_case.js: every request gets a number, one number admits one device,
   // an objection moves both dates once. `shift` moves the server's time forward.
   const hour = 3_600_000, day = 24 * hour, cases = new Map(), waiting = { shift: 0, objectedAt: null, loseRecover: false, delayRecover: 0, codeChangeAt: null,
-    // P-ZMIANA-KODU: `refuseRotate` [status, code] refuses, `loseRotate` breaks the connection 'before' or 'after' the server takes the change.
-    freeChangeAt: null, refuseRotate: null, loseRotate: null, archive: false, versions: [], rotated: [] };
+    // P-ZMIANA-KODU: `refuseRotate` [status, code] refuses, `loseRotate` breaks the connection 'before' or 'after' the server takes the change;
+    // a promise there holds the answer first. `holdVersions` holds the list of older versions.
+    freeChangeAt: null, refuseRotate: null, loseRotate: null, archive: false, versions: [], rotated: [], holdVersions: null };
   function checkCase(headers, deviceHash) {
     const now = Date.now() + waiting.shift, given = headers['x-recovery-case'];
     const number = given || String(cases.size + 1).padStart(4, '0') + '-M2XD-9RTA-HC6P-W3EN-5VJB';
@@ -166,6 +167,7 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
       return json(200, active.head);
     }
     if (action === 'prepare-recovery') return json(200, active.head);
+    if (action === 'versions') await waiting.holdVersions;
     if (action === 'versions') return waiting.archive ? json(200, { versions: waiting.versions }) : json(404, {});
     if (action === 'rotate') {
       if (waiting.loseRotate === 'before') { waiting.loseRotate = null; return route.abort(); }
@@ -177,7 +179,7 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
       Object.assign(active, { devices: new Set([fields.get('deviceHash')]), recoveryHash: req.headers()['x-recovery-hash'], recoveryCapsule: req.headers()['x-recovery-capsule'] });
       waiting.rotated.push({ epoch, keep: fields.get('keepRecoveryPasskeys') === '1' });
       waiting.objectedAt = null; cases.clear(); added.clear();
-      if (waiting.loseRotate === 'after') { waiting.loseRotate = null; return route.abort(); }
+      if (waiting.loseRotate) { const held = waiting.loseRotate; waiting.loseRotate = null; await held; return route.abort(); }
       return json(200, active.head);
     }
     return json(404, {});

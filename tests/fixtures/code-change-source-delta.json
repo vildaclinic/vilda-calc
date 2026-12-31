@@ -12,8 +12,13 @@
   },
   "inline_ustawienia_04.js": {
     "baseSHA256": "3c6067be8832abf7490c687e1d867c02d5df3ac6b582804c51023bf97d6d88a9",
-    "integratedSHA256": "043d64f59bed8715860e1937cd4823feb82a7bd77f995d1b285cb0b17e302ac0",
+    "integratedSHA256": "e3c06d4bf6b37666b074ce90c4b434fa2ad7aa76eafd07a82fc75071b427f990",
     "changes": [
+      {
+        "offset": 70981,
+        "before": "    code.value = \"\";\n",
+        "after": "    // The password typed next to \"Wyloguj wszystkie urządzenia\" must not outlive the session either.\n    const typed = byId(\"revokeDevicesPwInput\");\n    if (typed) typed.value = \"\";\n    code.value = \"\";\n"
+      },
       {
         "offset": 71304,
         "before": "    byId(\"syncEpochKeepPasskeys\").checked = false;\n",
@@ -50,9 +55,9 @@
         "after": "  // P-ZMIANA-KODU: a protected account changes and checks its code on the screens of the main window.\n  const change = byId(\"syncEpochChange\");\n  byId(\"syncEpochChangeBtn\").addEventListener(\"click\", () => win.VildaEpochSync?.noteCodeChange?.(vault, \"zmien\"));\n  byId(\"syncEpochCheckBtn\").addEventListener(\"click\", () => win.VildaEpochSync?.noteCodeChange?.(vault, \"sprawdz\"));\n"
       },
       {
-        "offset": 81505,
-        "before": "    const priorPassword = byId(\"revokeDevicesPwInput\");\n",
-        "after": "    if (!change.hidden) {\n      byId(\"syncEpochChangeBtn\").click();\n      return;\n    }\n    const priorPassword = byId(\"revokeDevicesPwInput\");\n"
+        "offset": 81561,
+        "before": "    if (priorPassword && priorPassword.value) {\n",
+        "after": "    if (!change.hidden) {\n      if (priorPassword) priorPassword.value = \"\";\n      byId(\"syncEpochChangeBtn\").click();\n      return;\n    }\n    if (priorPassword && priorPassword.value) {\n"
       },
       {
         "offset": 82256,
@@ -68,7 +73,7 @@
   },
   "vilda_epoch_sync.js": {
     "baseSHA256": "6a00224e370a4dd303b70d57f72e7b3a5c5b2693898f8dfaec76111783343920",
-    "integratedSHA256": "e1699dd547b730edfaf8abc3179f5d81b2a0863c25dd2fe503c97aaf215789ad",
+    "integratedSHA256": "736796a91c2ef331224603dd4588d5146f799f6040dd646949ac4d431f43bea1",
     "changes": [
       {
         "offset": 5027,
@@ -93,7 +98,7 @@
       {
         "offset": 28015,
         "before": "  async function activate(vault,password,code,session,options = {}) {\n",
-        "after": "  // Answers after which the server surely keeps the old code. 503 without its reason is not one of them.\n  function refusedChange(failure) {\n    return ['SYNC_EPOCH_CONFLICT','PRO_REQUIRED','SYNC_BILLING_IDENTITY_REQUIRED','SYNC_DEVICE_RESTRICTED','RATE_LIMITED'].includes(failure?.code)\n      || [400,413,507].includes(failure?.httpStatus) || failure?.remoteCode === 'archive_unavailable';\n  }\n  async function activate(vault,password,code,session,options = {}) {\n"
+        "after": "  // Answers after which the server surely keeps the old code. 503 counts only with a reason given before anything is written.\n  function refusedChange(failure) {\n    return ['SYNC_EPOCH_CONFLICT','PRO_REQUIRED','SYNC_BILLING_IDENTITY_REQUIRED','SYNC_DEVICE_RESTRICTED','RATE_LIMITED'].includes(failure?.code)\n      || [400,413,507].includes(failure?.httpStatus) || ['archive_unavailable','quota_freeze','quota_inventory_required','billing_unavailable'].includes(failure?.remoteCode);\n  }\n  async function activate(vault,password,code,session,options = {}) {\n"
       },
       {
         "offset": 29393,

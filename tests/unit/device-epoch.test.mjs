@@ -102,6 +102,26 @@ it('rediscovers the individual grant after losing the marker and retains a relin
   expect((await vault.beginSyncEpochTransition(password,replacement.recoveryCode)).sourceRetired).toBe(true);
 });
 
+it('finishes only a change that has started and never prepares another code for it',async()=>{
+  const win=windowFor(utworzIndexedDB()), vault=win.VildaVault;
+  vault.setStorageAdapter(vault.createInMemoryAdapter());
+  const password='Fikcyjna#Tozsamosc2026', {userId}=await vault.createUser(password,{label:'Użytkownik fikcyjny',iterations:1000});
+  await vault.unlockUser(userId,password);
+  const {recoveryCode}=await vault.prepareSyncEpoch(password);
+  await expect(vault.prepareSyncEpoch(password,true)).rejects.toMatchObject({code:'SYNC_EPOCH_SETTLED'});
+  const draft=await vault.beginSyncEpochTransition(password,recoveryCode,true);
+  expect(await vault.prepareSyncEpoch(password,true)).toEqual({recoveryCode});
+  expect(await vault.getSyncEpochStatus()).toMatchObject({started:true,codeKnown:false,codeTag:null,startedCode:draft.recoveryHash});
+  expect((await vault.beginSyncEpochTransition(password,recoveryCode)).keepRecoveryPasskeys).toBe(true);
+  const receipt=head(draft,1,'a');
+  await draft.stageSubmission(packet(receipt,43));
+  await draft.commit(receipt);
+  await expect(vault.prepareSyncEpoch(password,true)).rejects.toMatchObject({code:'SYNC_EPOCH_SETTLED'});
+  expect(await vault.getSyncEpochStatus()).toMatchObject({started:false,pending:false,codeTag:draft.recoveryHash,startedCode:null});
+  expect(await vault.checkRecoveryCode(recoveryCode)).toBe(true);
+  expect(await vault.checkRecoveryCode(recoveryCode.slice(0,-3)+'AAA')).toBe(false);
+});
+
 it('requires valid removal authorization before purging device grants, and can retry a blocked purge while the account still exists',async()=>{
   const {win}=okno({krypto:false,skrypty:SKRYPTY_PUNKTU,dodatki:{indexedDB:utworzIndexedDB()}});
   const vault=win.VildaVault, storage=vault.createInMemoryAdapter(), epoch=win.VildaSyncEpoch;

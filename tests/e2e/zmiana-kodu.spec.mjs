@@ -198,6 +198,75 @@ for (const sposob of ['hasłem', 'zwykłą synchronizacją']) {
   });
 }
 
+test('zmiana domknięta w tle, zanim odświeżył się ekran: „Dokończ zmianę” nie tworzy kolejnego kodu', async ({ page, context }) => {
+  const { authority } = await lekarz(page, context);
+  let pusc;
+  authority.waiting.loseRotate = 'after';
+  await otworz(page);
+  const kod = await zmien(page);
+  await tytul(page, 'Zmiana kodu nie jest dokończona');
+  authority.waiting.holdVersions = new Promise(gotowe => { pusc = gotowe; });
+  await okno(page).getByLabel('Hasło do konta').fill(password);
+  await pacjent(page, 'Beata Zalegla');
+  await expect.poll(async () => (await stan(page)).started, { timeout: 15_000 }).toBe(false);
+  await guzik(page, 'Dokończ zmianę').click();
+  await expect(guzik(page, 'Kończenie zmiany…')).toBeVisible();
+  pusc();
+  await tytul(page, 'Kod jest zmieniony');
+  expect(authority.waiting.rotated).toHaveLength(1);
+  expect(await page.evaluate(k => window.VildaVault.checkRecoveryCode(k), kod)).toBe(true);
+  await guzik(page, 'Przejdź do kartoteki').click();
+  await dziala(page, authority);
+  expect(authority.waiting.rotated).toHaveLength(1);
+});
+
+test('odpowiedź serwera wisi, zmianę domyka synchronizacja: ekran mówi, że działa nowy kod', async ({ page, context }) => {
+  const { authority } = await lekarz(page, context);
+  let zerwij;
+  authority.waiting.loseRotate = new Promise(gotowe => { zerwij = gotowe; });
+  await otworz(page);
+  const kod = await zmien(page);
+  await expect.poll(() => authority.waiting.rotated.length).toBe(1);
+  await page.evaluate(() => window.VildaVault.getEpochSyncContext().then(() => 0));
+  expect((await stan(page)).started).toBe(false);
+  zerwij();
+  await tytul(page, 'Kod jest zmieniony');
+  expect(await page.evaluate(k => window.VildaVault.checkRecoveryCode(k), kod)).toBe(true);
+  await guzik(page, 'Przejdź do kartoteki').click();
+  await dziala(page, authority);
+});
+
+test('limit bez PRO, gdy urządzenie pamięta jeszcze plan PRO: termin zamiast „za kilka minut”', async ({ page, context }) => {
+  const { authority } = await lekarz(page, context);
+  await page.evaluate(() => { const plan = window.VildaProAccess; window.VildaProAccess = new Proxy({}, { get: (_, x) => x === 'hasAccess' ? () => true : plan[x] }); });
+  expect(await page.evaluate(() => window.VildaProAccess.hasAccess())).toBe(true);
+  authority.waiting.freeChangeAt = Date.now() + DOBA;
+  authority.waiting.refuseRotate = [429, 'code_change_limited'];
+  await otworz(page);
+  await zmien(page);
+  await expect(okno(page).locator('.vilda-auth-title')).toContainText('Kod zmienisz od');
+  await expect(okno(page)).toContainText('raz na 24 godziny');
+  expect((await stan(page)).started).toBe(false);
+});
+
+test('dwie karty na tym samym kroku: po zmianie w jednej druga nie twierdzi, że działa poprzedni kod', async ({ page, context }) => {
+  const { authority, userId } = await lekarz(page, context);
+  const druga = await context.newPage();
+  await druga.goto('/ustawienia.html');
+  await druga.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaEpochSync);
+  await druga.evaluate(async ([u, h]) => { if (!window.VildaVault.isUnlocked()) await window.VildaVault.unlockUser(u, h); }, [userId, password]);
+  await odslon(druga);
+  await otworz(druga);
+  const kodObok = await doPotwierdzenia(druga);
+  await page.bringToFront();
+  await otworz(page);
+  expect(await zmien(page)).toBe(kodObok);
+  await tytul(page, 'Kod jest zmieniony');
+  await druga.bringToFront();
+  await tytul(druga, 'Kod jest zmieniony');
+  expect(authority.waiting.rotated).toHaveLength(1);
+});
+
 for (const [status, code, tekst] of [[402, 'pro_required', 'bez aktywnego planu PRO'], [429, 'rate_limited', 'Za dużo prób'], [507, 'quota_exceeded', 'brakuje miejsca'], [503, 'archive_unavailable', 'Serwer nie wykonał zmiany (503)']]) {
   test('odmowa ' + status + ' cofa zmianę: synchronizacja działa, a ten sam kod można użyć ponownie', async ({ page, context }) => {
     const { authority } = await lekarz(page, context);
@@ -309,7 +378,10 @@ test('Ustawienia: jeden przycisk zmiany, bez starego formularza; „Unieważnij�
   await panel.getByRole('button', { name: 'Sprawdź zapisany kod' }).click();
   await tytul(page, 'Sprawdź zapisany kod');
   await guzik(page, 'Zamknij').click();
+  const wpisane = page.locator('#revokeDevicesPwInput');
+  await wpisane.evaluate((x, h) => { x.value = h; }, password);
   await page.evaluate(() => document.getElementById('revokeDevicesBtn').click());
+  await expect(wpisane).toHaveValue('');
   await zmien(page);
   await tytul(page, 'Kod jest zmieniony');
   await guzik(page, 'Połącz inne urządzenie').click();

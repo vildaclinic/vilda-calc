@@ -317,6 +317,9 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     generation++;
     busy = false;
     password.value = "";
+    // The password typed next to "Wyloguj wszystkie urządzenia" must not outlive the session either.
+    const typed = byId("revokeDevicesPwInput");
+    if (typed) typed.value = "";
     code.value = "";
     confirmation.value = "";
     verification.hidden = true;
@@ -497,11 +500,12 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     const section = panel.closest("details.settings-accordion");
     if (section) section.open = true;
     panel.open = true;
+    const priorPassword = byId("revokeDevicesPwInput");
     if (!change.hidden) {
+      if (priorPassword) priorPassword.value = "";
       byId("syncEpochChangeBtn").click();
       return;
     }
-    const priorPassword = byId("revokeDevicesPwInput");
     if (priorPassword && priorPassword.value) {
       password.value = priorPassword.value;
       priorPassword.value = "";

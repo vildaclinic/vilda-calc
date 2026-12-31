@@ -21064,10 +21064,15 @@ async function SyncEpochVerifyPassword(account,password) {
   finally { Zt(plain); }
   account.assertCurrent();
 }
-async function SyncEpochPrepare(password) {
+async function SyncEpochPrepare(password,resume) {
   const account=await SyncEpochAccount();
   if(account.ephemeral || lt!==gt) SyncEpochFail('SYNC_EPOCH_PERSISTENT_REQUIRED','Przygotuj przełączenie na własnym, trwale zapisanym urządzeniu.');
   await SyncEpochVerifyPassword(account,password);
+  if(resume) {
+    const {draft}=await v.VildaSyncEpoch.read(account); account.assertCurrent();
+    if(!draft?.started) SyncEpochFail('SYNC_EPOCH_SETTLED','Ta zmiana kodu nie czeka już na dokończenie.');
+    return {recoveryCode:draft.recoveryCode};
+  }
   const localStatus=await SyncEpochStatus(); account.assertCurrent();
   if(localStatus.relinkRequired) SyncEpochFail('SYNC_EPOCH_REPAIR_REQUIRED','Najpierw potwierdź bieżący dostęp do konta kodem odzyskiwania lub QR.');
   if(localStatus.retirementPending) SyncEpochFail('SYNC_EPOCH_PENDING','Najpierw dokończ przenoszenie danych dotychczasowej synchronizacji.');
@@ -21082,7 +21087,7 @@ async function SyncEpochStatus() {
   if(!marker) return {relinkRequired:!!b && SyncEpochRelinkTag(b,yt)==="legacy",deviceTag:"legacy",active:false,pending:false,started:false,retirementPending:false,erased:false};
   const account=await SyncEpochAccount(), state=await v.VildaSyncEpoch.read(account);
   const deviceTag=state.active?.deviceHash || "legacy";
-  return {relinkRequired:SyncEpochRelinkTag(account.userId,account.ephemeral)===deviceTag,deviceTag,erased:!!state.erased,active:!!state.active,pending:!!state.draft,started:!!state.draft?.started,retirementPending:!!state.active?.retirement,codeKnown:!!state.active?.recoveryHash};
+  return {relinkRequired:SyncEpochRelinkTag(account.userId,account.ephemeral)===deviceTag,deviceTag,erased:!!state.erased,active:!!state.active,pending:!!state.draft,started:!!state.draft?.started,retirementPending:!!state.active?.retirement,codeKnown:!!state.active?.recoveryHash,codeTag:state.active?.recoveryHash || null,startedCode:state.draft?.started ? state.draft.recoveryHash : null};
 }
 // Available solely on the authenticated draft or grant that owns the pending
 // V1 source. Ordinary V4 sessions never receive a V1 event intake method.

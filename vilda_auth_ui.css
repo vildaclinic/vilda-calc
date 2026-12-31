@@ -381,7 +381,7 @@ body > header > .vilda-cloud-publication-warning [role=alert] {
   width: 22px;
   height: 22px;
   margin: 0;
-  accent-color: #00838d;
+  accent-color: var(--primary);
 }
 
 .vilda-kod-klucze strong {

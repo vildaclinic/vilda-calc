@@ -87,6 +87,7 @@ test('zgłoszenie: pasek, „To ja”, następne zgłoszenie, zatrzymanie i prze
   authority.waiting.codeChangeAt = Date.now() + 5 * DOBA;
   await pasek(page).getByRole('button', { name: 'Zmień kod' }).click();
   await expect(okno(page).locator('.vilda-auth-title')).toContainText('Kod zmienisz od');
+  await expect(okno(page)).toContainText('Zatrzymany');
   await guzik(page, 'Rozumiem').click();
   authority.waiting.codeChangeAt = null;
   await pasek(page).getByRole('button', { name: 'Zmień kod' }).click();

@@ -113,16 +113,18 @@
   }
   const poleBledu = () => el('div', { class: 'vilda-auth-error', role: 'alert' });
   function opisBledu(x) {
+    const oZmianie = ['zmiana', 'niedokonczona'].includes(okno?.dataset.ekran);
     if (x?.name === 'AbortError' || x instanceof TypeError || x?.code === 'TIMEOUT') return 'Brak odpowiedzi serwera. Sprawdź internet i spróbuj ponownie.';
-    if (x?.code === 'SYNC_EPOCH_CONFLICT') return zmiana ? 'W tym czasie zapisało dane inne urządzenie. Spróbuj ponownie.' : 'Lista urządzeń się zmieniła. Zamknij to okno i otwórz je ponownie.';
+    if (x?.code === 'SYNC_EPOCH_CONFLICT') return oZmianie ? 'W tym czasie zapisało dane inne urządzenie. Spróbuj ponownie.' : 'Lista urządzeń się zmieniła. Zamknij to okno i otwórz je ponownie.';
     if (x?.code === 'BAD_PASSWORD') return 'To hasło nie pasuje do konta. Sprawdź je i spróbuj ponownie.';
     if (x?.code === 'SYNC_EPOCH_PERSISTENT_REQUIRED') return 'Kod zmienisz na własnym urządzeniu, na którym konto jest zapisane na stałe.';
     if (x?.code === 'SYNC_RECOVERY_INVALID') return 'To nie jest cały kod odzyskiwania. Zaczyna się od „vsr4.”.';
-    if (zmiana && x?.code === 'PRO_REQUIRED') return 'Serwer nie przyjął zmiany bez aktywnego planu PRO.';
-    if (zmiana && x?.code === 'RATE_LIMITED') return 'Za dużo prób w krótkim czasie. Spróbuj ponownie za kilka minut.';
-    if (zmiana && x?.httpStatus === 507) return 'Na serwerze brakuje miejsca na zmianę kodu.';
-    if (zmiana && (x?.httpStatus === 413 || x?.code === 'SYNC_PAYLOAD_TOO_LARGE')) return 'Kartoteka przekracza limit wielkości synchronizacji.';
-    if (zmiana && x?.httpStatus) return 'Serwer nie wykonał zmiany (' + x.httpStatus + '). Spróbuj ponownie za chwilę.';
+    if (oZmianie && x?.code === 'PRO_REQUIRED') return 'Serwer nie przyjął zmiany bez aktywnego planu PRO.';
+    if (oZmianie && x?.remoteCode === 'code_change_limited') return 'Kod zmieniono niedawno. Bez aktywnego planu PRO następna zmiana jest możliwa po 24 godzinach.';
+    if (oZmianie && x?.code === 'RATE_LIMITED') return 'Za dużo prób w krótkim czasie. Spróbuj ponownie za kilka minut.';
+    if (oZmianie && x?.httpStatus === 507) return 'Na serwerze brakuje miejsca na zmianę kodu.';
+    if (oZmianie && (x?.httpStatus === 413 || x?.code === 'SYNC_PAYLOAD_TOO_LARGE')) return 'Kartoteka przekracza limit wielkości synchronizacji.';
+    if (oZmianie && x?.httpStatus) return 'Serwer nie wykonał zmiany (' + x.httpStatus + '). Spróbuj ponownie za chwilę.';
     return typeof x?.message === 'string' && x.message ? x.message : 'Nie udało się. Spróbuj ponownie.';
   }
   /** Jedno działanie naraz na całym ekranie; po blokadzie konta albo zamknięciu ekranu nic już nie rysujemy. */
@@ -219,7 +221,8 @@
 
   // ---- Rozmowa z serwerem ----------------------------------------------------------------------------------------
   /** Pełna lista. Na `state` nie czekamy: pasek zmienia się od razu po odpowiedzi. */
-  async function pobierz(aktualne) {
+  /** `limitBezPro`: serwer właśnie odmówił z powodu limitu, więc plan PRO zapamiętany na urządzeniu jest nieaktualny. */
+  async function pobierz(aktualne, limitBezPro) {
     const odpowiedz = await w.VildaEpochSync.recoveryDevices(sejf());
     if (!aktualne()) return null;
     sprawa ??= { userId: osoba() };
@@ -230,7 +233,7 @@
     if (wlasne && wlasne.dodane > (widziane().kod || 0)) zapamietaj({ kod: wlasne.dodane });
     sprawa = { ...sprawa, zgloszenia: zgloszenia(odpowiedz.requests), sprzeciw: liczba(odpowiedz.objectedAt), urzadzenia: niepewne(lista).length };
     rysuj();
-    return { lista, limit: liczba(odpowiedz.codeChangeAt), zmianaOd: Math.max(liczba(odpowiedz.codeChangeAt) || 0, w.VildaProAccess?.hasAccess?.() === true ? 0 : liczba(odpowiedz.freeChangeAt) || 0) };
+    return { lista, limit: liczba(odpowiedz.codeChangeAt), zmianaOd: Math.max(liczba(odpowiedz.codeChangeAt) || 0, !limitBezPro && w.VildaProAccess?.hasAccess?.() === true ? 0 : liczba(odpowiedz.freeChangeAt) || 0) };
   }
   async function sprawdz(aktualne) {
     const dane = await pobierz(aktualne);
@@ -400,14 +403,16 @@
     if (stanSejfu.relinkRequired) { if (dokad) await rozlaczenie({ userId, otworz: true }); return; }
     if (!stanSejfu.active || stanSejfu.erased) return;
     // Serwer mógł przyjąć zmianę mimo zerwanego połączenia. Pierwsza zwykła synchronizacja domyka ją wtedy sama.
-    const domknieta = niedokonczona?.tag && !stanSejfu.started && stanSejfu.deviceTag !== niedokonczona.tag;
-    niedokonczona = stanSejfu.started && !wTrakcie ? { userId, tag: stanSejfu.deviceTag } : null;
-    if (domknieta) zakonczona = { userId };
+    const byla = niedokonczona, domknieta = Boolean(niedokonczona) && !stanSejfu.started && stanSejfu.codeTag === niedokonczona.kod;
+    niedokonczona = stanSejfu.started && !wTrakcie ? { userId, tag: stanSejfu.deviceTag, kod: stanSejfu.startedCode } : null;
+    if (domknieta) zakonczona = byla;
     rysuj();
-    if (okno?.dataset.ekran === 'niedokonczona' && !niedokonczona) {
-      if (!domknieta) { zamknij(); return; }
+    // Krok 2 albo 3 z tym samym kodem, który właśnie zaczął działać dzięki innej karcie.
+    const otwarta = zmiana, dokonczonaObok = Boolean(otwarta?.kod) && !stanSejfu.started && await zgodny(otwarta.kod);
+    if (dokonczonaObok || okno?.dataset.ekran === 'niedokonczona' && !niedokonczona) {
+      if (!zakonczona && !dokonczonaObok) { zamknij(); return; }
       const szczegoly = await poZmianie();
-      if (osoba() === userId && okno?.dataset.ekran === 'niedokonczona') ekranZmieniono(szczegoly);
+      if (osoba() === userId && okno && !trwaZmiana && zmiana === otwarta) ekranZmieniono(szczegoly);
       return;
     }
     if (!dokad || wTrakcie || okno) return;
@@ -417,6 +422,8 @@
     if (dokad === 'sprawdz') ekranSprawdzenia();
     else await zacznijZmiane(() => zmiana === biezaca && osoba() === userId);
   }
+  /** Czy ten kod jest teraz kodem konta, według zapisu na tym urządzeniu. */
+  const zgodny = kod => sejf().checkRecoveryCode(kod).then(x => x === true, () => false);
   /** Najpierw urządzenia czekające na decyzję i termin następnej zmiany. Bez odpowiedzi rozstrzyga sama zmiana. */
   async function zacznijZmiane(aktualne) {
     let dane = null;
@@ -427,11 +434,13 @@
     else if (dane?.zmianaOd > Date.now()) ekranTerminu(dane);
     else ekranHasla();
   }
+  /** Po „To nie ja” obecny kod przez 14 dni nie otwiera niczego, a potem tylko pokazuje dane. */
+  const wierszKodu = () => !sprawa?.sprzeciw ? ['Obecny kod', 'Działa'] : ['Obecny kod', Date.now() < sprawa.sprzeciw + SPRZECIW ? 'Zatrzymany' : 'Tylko odczyt', true];
   function ekranTerminu(dane) {
     const od = Math.ceil(dane.zmianaOd / MINUTA) * MINUTA;
     pokaz([
       tytul('Kod zmienisz', 'od ' + dzien(od)),
-      wiersze([['Następna zmiana', new Date(od).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + godzina(od), true], ['Obecny kod', 'Działa'], ['Synchronizacja', 'Bez zmian']]),
+      wiersze([['Następna zmiana', new Date(od).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + godzina(od), true], wierszKodu(), ['Synchronizacja', 'Bez zmian']]),
       uwaga('', dane.limit && dane.limit >= dane.zmianaOd ? 'Kod można zmienić najwyżej 8 razy w ciągu 30 dni.' : 'Bez aktywnego planu PRO kod można zmienić raz na 24 godziny.'),
       el('div', { class: 'vilda-auth-actions' }, [przycisk('Rozumiem', zamknij)])
     ], 'zmiana');
@@ -455,7 +464,7 @@
     ], 'zmiana');
   }
   const trescZapisu = () => 'Kod odzyskiwania wagaiwzrost.pl\nPrzygotowany: ' + new Date().toLocaleString('pl-PL') + '\n\n' + zmiana.kod +
-    '\n\nTen kod zacznie działać po ostatnim kroku zmiany w aplikacji. Do tego czasu działa poprzedni.\nTrzymaj go poza urządzeniem z kartoteką. Kto go ma, może poprosić o dostęp do kartoteki.\n';
+    '\n\nTen kod zacznie działać po ostatnim kroku zmiany w aplikacji. Do tego czasu działa poprzedni.\nTrzymaj go poza urządzeniem z kartoteką. Kto go ma, może otworzyć kartotekę.\n';
   function zapiszKod() {
     const adres = w.URL.createObjectURL(new w.Blob([trescZapisu()], { type: 'text/plain;charset=utf-8' })), odnosnik = el('a', { href: adres, download: 'kod-odzyskiwania-wagaiwzrost.txt' });
     d.body.append(odnosnik);
@@ -487,7 +496,7 @@
         przycisk('Drukuj', drukujKod, 'ghost')
       ]),
       stanZapisu,
-      uwaga('', 'Trzymaj kod poza tym urządzeniem, na przykład w menedżerze haseł albo na wydruku. Kto go ma, może poprosić o dostęp do kartoteki.'),
+      uwaga('', 'Trzymaj kod poza tym urządzeniem, na przykład w menedżerze haseł albo na wydruku. Kto go ma, może otworzyć kartotekę.'),
       uwaga('Obecny kod jeszcze działa.', 'Zmieni się dopiero po ostatnim kroku.'),
       el('div', { class: 'vilda-auth-actions' }, [przycisk('Kod zapisany, dalej', ekranPotwierdzenia), przycisk('Anuluj', zamknij, 'ghost')])
     ], 'zmiana');
@@ -511,25 +520,36 @@
   }
   /** Jedna próba powtarza się sama, gdy inne urządzenie zapisało dane w tej samej chwili. Okna nie da się w tym czasie zamknąć. */
   async function przeprowadz(aktualne, opcje, dokanczanie) {
-    const biezaca = zmiana, nasze = () => osoba() === biezaca.userId, bylaNiedokonczona = niedokonczona;
+    const biezaca = zmiana, nasze = () => osoba() === biezaca.userId, bylaNiedokonczona = niedokonczona || zakonczona;
     const pola = [...okno.querySelectorAll('button, input, textarea')].filter(x => !x.disabled);
-    let wynik, blad = null;
+    let wynik, blad = null, tagPrzed = bylaNiedokonczona?.tag;
     trwaZmiana = true;
     pola.forEach(x => { x.disabled = true; });
     try {
       wynik = await blokada(biezaca.userId, { ifAvailable: true }, async zamek => {
         if (!zamek) throw new Error('Zmiana kodu trwa w innej karcie. Poczekaj na jej koniec.');
         if (!w.VildaSync) await w.VildaSession?.ensureSyncLoaded?.();
-        if (dokanczanie) biezaca.kod = (await sejf().prepareSyncEpoch(biezaca.haslo)).recoveryCode;
+        tagPrzed ??= (await sejf().getSyncEpochStatus()).deviceTag;
+        if (dokanczanie) biezaca.kod = (await sejf().prepareSyncEpoch(biezaca.haslo, true)).recoveryCode;
         for (let powtorka = false; ; powtorka = true) {
           try { return await w.VildaSync.activateSyncEpoch(biezaca.haslo, biezaca.kod, opcje); }
           catch (x) { if (x?.code !== 'SYNC_EPOCH_CONFLICT' || powtorka) throw x; }
         }
       });
     } catch (x) { blad = x; }
-    finally { trwaZmiana = false; pola.forEach(x => { x.disabled = false; }); }
+    finally { trwaZmiana = false; }
     if (!nasze()) { zmiana = null; return; }
-    if (!blad) {
+    let stanSejfu = null, dokonana = !blad;
+    if (blad) {
+      // Zmianę mogła w tym czasie domknąć zwykła synchronizacja albo inna karta. O tym, który kod działa, mówi zapis w sejfie.
+      const pasuje = Boolean(biezaca.kod) && await zgodny(biezaca.kod);
+      try { stanSejfu = await sejf().getSyncEpochStatus(); } catch { /* bez tej wiedzy zmiana zostaje do dokończenia */ }
+      if (!nasze()) { zmiana = null; return; }
+      dokonana = Boolean(stanSejfu) && !stanSejfu.started && (pasuje || Boolean(bylaNiedokonczona) && stanSejfu.codeTag === bylaNiedokonczona.kod);
+    }
+    // Po udanej zmianie poprzedni ekran zostaje nieczynny: jego zdania o obecnym kodzie nie są już prawdą.
+    if (!dokonana) pola.forEach(x => { x.disabled = false; });
+    if (dokonana) {
       niedokonczona = null;
       sprawa = null;
       rysuj();
@@ -538,18 +558,17 @@
       if (nasze()) ekranZmieniono(szczegoly);
       return;
     }
-    let stanSejfu = null;
-    try { stanSejfu = await sejf().getSyncEpochStatus(); } catch { /* zostaje poprzednia wiedza */ }
-    if (!nasze()) return;
     if (stanSejfu?.relinkRequired) { zmiana = null; await rozlaczenie({ userId: biezaca.userId, otworz: true }); return; }
     const powod = opisBledu(blad);
-    niedokonczona = (stanSejfu ? stanSejfu.started : bylaNiedokonczona) ? { userId: biezaca.userId, tag: stanSejfu?.deviceTag || bylaNiedokonczona?.tag } : null;
+    niedokonczona = !stanSejfu ? bylaNiedokonczona || { userId: biezaca.userId } : stanSejfu.started ? { userId: biezaca.userId, tag: stanSejfu.deviceTag, kod: stanSejfu.startedCode } : null;
     rysuj();
+    // Ani dokonana, ani cofnięta: uprawnienia urządzenia wymieniono obok, np. ponownym połączeniem. Nie twierdzimy, który kod działa.
+    if (stanSejfu && !stanSejfu.started && tagPrzed && stanSejfu.deviceTag !== tagPrzed) throw new Error('W tym czasie to urządzenie połączono ponownie. Zachowaj oba kody i otwórz zmianę kodu jeszcze raz.');
     if (niedokonczona) { ekranNiedokonczona(dokanczanie || blad?.code === 'BAD_PASSWORD' ? powod : ''); return; }
     // Zmiana jest cofnięta. Zwykły zapis na starym kodzie zamyka drogę jej spóźnionym odpowiedziom.
     void wyslijZalegle();
     if (blad?.code === 'RATE_LIMITED' || blad?.code === 'PRO_REQUIRED') {
-      const dane = await pobierz(nasze).catch(() => null);
+      const dane = await pobierz(nasze, blad.remoteCode === 'code_change_limited').catch(() => null);
       if (!nasze()) return;
       if (dane?.zmianaOd > Date.now()) { ekranTerminu(dane); return; }
     }
@@ -607,7 +626,7 @@
     const blad = poleBledu();
     pokaz([
       tytul('Kod nie został', 'zmieniony'),
-      wiersze([['Obecny kod', 'Działa'], ['Nowy kod', 'Nie działa', true], ['Synchronizacja', 'Bez zmian']]),
+      wiersze([wierszKodu(), ['Nowy kod', 'Nie działa', true], ['Synchronizacja', 'Bez zmian']]),
       uwaga('', powod), blad,
       el('div', { class: 'vilda-auth-actions' }, [guzikZadania('Spróbuj ponownie', 'Sprawdzanie…', blad, zacznijZmiane), przycisk('Zamknij', zamknij, 'ghost')])
     ], 'zmiana');
