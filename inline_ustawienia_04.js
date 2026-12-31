@@ -308,6 +308,20 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
   let busy = false;
   let retirementPending = false;
   let reviewedSource = null;
+  // P-STARSZE-WERSJE: offered only to an account whose older versions the server keeps.
+  const older = byId("olderVersionsCard");
+  let olderOwner = null;
+  function offerOlder(owner, possible, current) {
+    if (owner && possible && olderOwner === owner) return;
+    older.hidden = true;
+    olderOwner = null;
+    if (!owner || !possible || typeof win.VildaEpochSync?.olderVersionsKept !== "function") return;
+    void win.VildaEpochSync.olderVersionsKept(vault).then(kept => {
+      if (!kept || current !== generation || owner !== userId()) return;
+      olderOwner = owner;
+      older.hidden = false;
+    });
+  }
 
   function userId() {
     const user = vault.isUnlocked() && vault.getCurrentUser();
@@ -337,10 +351,11 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     panel.hidden = !owner;
     shortcut.hidden = true;
     byId("syncEpochRelinkNotice").hidden = true;
-    if (!owner) return;
+    if (!owner) { offerOlder(null); return; }
     try {
       const status = await vault.getSyncEpochStatus();
       if (current !== generation || owner !== userId()) return;
+      offerOlder(owner, status.active && !status.relinkRequired && !status.erased && vault.isEphemeralMode?.() !== true, current);
       active = status.active;
       retirementPending = Boolean(status.retirementPending);
       byId("syncEpochRelinkNotice").hidden = !status.relinkRequired;
@@ -492,6 +507,7 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
   const change = byId("syncEpochChange");
   byId("syncEpochChangeBtn").addEventListener("click", () => win.VildaEpochSync?.noteCodeChange?.(vault, "zmien"));
   byId("syncEpochCheckBtn").addEventListener("click", () => win.VildaEpochSync?.noteCodeChange?.(vault, "sprawdz"));
+  byId("olderVersionsBtn").addEventListener("click", () => win.VildaEpochSync?.noteOlderVersions?.(vault));
   const revoke = byId("revokeDevicesBtn");
   if (revoke) revoke.addEventListener("click", event => {
     if (!userId() || panel.hidden) return;
