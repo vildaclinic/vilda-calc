@@ -1145,7 +1145,8 @@ Dopowiedzenia do ustaleń, do potwierdzenia przy odbiorze:
 - „Zapisze się też cała ta wizyta.” także w oknie „Usuń”; „Wpis przejdzie do innego leczenia.”, gdy numer cyklu się nie zmienia; „Powstanie cykl 2.”, gdy nowy cykl ma Włączenie;
 - „Poprawiono tylko … . … jeszcze nie.” i „Przywrócono tylko …”, gdy zapisał się jeden z dwóch wpisów; „Nie wiadomo, czy zmiana się zapisała. Spróbuj ponownie.”;
 - lista leku także przy dawnym wpisie bez zapisanego leku (DO8 d);
-- „Najpierw wybierz wersję wpisu Włączenie Mounjaro.”, gdy drugi wpis zmiany leku ma dwie wersje; po niepewnym „Cofnij” albo „Przywróć” ten sam przycisk ponawia;
+- „Najpierw wybierz wersję wpisu Włączenie Mounjaro.”, gdy drugi wpis zmiany leku ma dwie wersje; po niepewnym „Cofnij” albo „Przywróć” ten sam przycisk ponawia,
+  a gdy Karta narysuje się od nowa i wpis już w niej jest, zostaje „Zmianę zapisano, ale wizyty nie. Użyj „Zapisz zmiany”…”;
 - zdanie Analizy o brakującym leku wskazuje „Popraw” zamiast DocPro już teraz; pozostałe teksty Analizy zmienia PR 6c.
 
 Zostają PR 6c i 6d.

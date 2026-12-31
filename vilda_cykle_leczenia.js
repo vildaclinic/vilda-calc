@@ -5067,6 +5067,7 @@
     'continue': { tytul: 'Popraw Kontynuację', data: 'pomiaru', zapisz: 'Zapisz zmiany' }
   });
   var ZMIENISZ_W_WIZYCIE = 'Zmienisz w nowej albo ostatnio założonej wizycie.', ZMIENISZ_W_GABINECIE = 'Zmienisz w Gabinecie, w otwartej wizycie.';
+  var WIZYTA_PO_ZMIANIE = 'Zmianę zapisano, ale wizyty nie. Użyj „Zapisz zmiany”, żeby listy pacjentów były aktualne.';
   var NIEPEWNE = 'Nie wiadomo, czy zmiana się zapisała. Spróbuj ponownie.';
   // Wpis albo skutek zmiany jest inny niż ten, który pokazało okno. Także odmowa reguł: przed otwarciem zapisu okno sprawdziło je na swoich wpisach.
   var INNY_NIZ_W_OKNIE = /^(wpis-zmieniony|skutek-zmieniony|usuniety|uniewazniony|konflikt|brak-wpisu|wczesniejszy|z-tej-wizyty|nie-z-tej-wizyty|reguly|inny-cykl)$/;
@@ -6262,9 +6263,9 @@
       var zPaskiem = cala && !brak && !!ostatnieUsuniecie[pid] && ostatnieUsuniecie[pid].zdanie === opis.zdanie; // zwykłą Kontynuację zapamiętał jej zapis
       if (cala && !brak && opis.cofnij) { ostatnieUsuniecie[pid] = opis.cofnij; zPaskiem = true; }
       if (opis.usuwa && !zPaskiem) delete ostatnieUsuniecie[pid]; // pasek dotyczy tylko ostatniego usunięcia
-      if (brak) Wi().zapamietaj(pid, 'warn', opis.polowa(r));
+      if (brak) Wi().zapamietaj(pid, r.pewne ? 'warn' : 'err', r.pewne ? opis.polowa(r) : NIEPEWNE); // o drugim wpisie nie wiadomo
       else if (!cala) {
-        Wi().zapamietaj(pid, 'warn', 'Zmianę zapisano, ale wizyty nie.' + (naprawi ? ' Użyj „Zapisz zmiany”, żeby listy pacjentów były aktualne.' : ''), { zamiastLinii: naprawi });
+        Wi().zapamietaj(pid, 'warn', naprawi ? WIZYTA_PO_ZMIANIE : 'Zmianę zapisano, ale wizyty nie.', { zamiastLinii: naprawi });
       } else if (zPaskiem) Wi().zapomnij(pid); // zdanie stoi w pasku „Cofnij”
       else Wi().zapamietaj(pid, 'info', opis.zdanie);
       odswiezKomunikat(ctx);
@@ -6490,9 +6491,10 @@
     if (!aktualny(ctx) || trwaZapis(ctx) || trwaZdarzenie(ctx)) return Promise.resolve(null);
     var pid = ctx.patientId, wpisy = ids.map(function (id) { return Dz().wpisPoId(ctx.stan, id); });
     // Po niepewnym zapisie ponawia się ta sama akcja: nowa uznałaby własny zapis za cudzy i nie zapisałaby wizyty.
-    var dawna = niepewnePrzywrocenie[pid];
+    // Klucz ma widziane wersje: po ponownym usunięciu tego samego wpisu to już inna akcja.
+    var dawna = niepewnePrzywrocenie[pid], klucz = JSON.stringify(wpisy.map(function (x) { return x ? [x.entryId, Dz().widzianeWersje(x)] : null; }));
     delete niepewnePrzywrocenie[pid];
-    if (dawna && dawna.klucz === ids.join() && dawna.visitId === wizytaZdarzen(ctx) && aktualny(dawna.ctx)) return prowadzPrzywrocenie(ctx, dawna);
+    if (dawna && dawna.klucz === klucz && dawna.visitId === wizytaZdarzen(ctx) && aktualny(dawna.ctx)) return prowadzPrzywrocenie(ctx, dawna);
     if (wpisy.some(function (x) { return !x || x.stan !== 'usuniety'; })) return zapiszPlan(ctx, null);
     var p = dostepPrzywrocenia(ctx, wpisy), wpisP = wpisy[0], entryId = wpisP.entryId, dane = wpisP.biezaca.dane;
     if (p.docpro) return Promise.reject(bladDlaLekarza(ZMIENISZ_W_WIZYCIE));
@@ -6503,7 +6505,7 @@
       if (!otwarta || otwarta.blokada) return Promise.reject(bladDlaLekarza(otwarta ? WIZYTA_ZAJETA : WIZYTA_ZMIENIONA));
       var akcja = zdarzenie(ctx, { otwarta: otwarta, kroki: p.kroki, pokazany: Dz().skutekZmian(ctx.stan, p.kroki).klucz });
       var opis = { zdanie: zdanie, ponow: true, polowa: wpisy.length > 1 ? zdaniePolowy('Przywrócono', wpisy.map(function (x) { return wpisZLekiem(x.biezaca.dane); })) : null };
-      return prowadzPrzywrocenie(ctx, { ctx: ctx, akcja: akcja, opis: opis, klucz: ids.join(), visitId: wizytaZdarzen(ctx) });
+      return prowadzPrzywrocenie(ctx, { ctx: ctx, akcja: akcja, opis: opis, klucz: klucz, ids: ids, visitId: wizytaZdarzen(ctx) });
     }
     var d = dostep(ctx, dane);
     if (!d.ok) return Promise.reject(odmowaDostepu(d, 'przywroc'));
@@ -6527,14 +6529,26 @@
 
   var niepewnePrzywrocenie = {}; // pacjent → akcja „Cofnij” albo „Przywróć”, po której nadal nie wiadomo, czy wpis wrócił
 
-  /** `x`: ctx i akcja — z `zdarzenie`, opis — dla dokonczZdarzenie, klucz — numery wpisów, visitId. */
+  /**
+   * Karta narysowana od nowa po niepewnym „Cofnij” albo „Przywróć”: gdy wpisy są już w dzienniku, przycisku nie ma, więc „Spróbuj
+   * ponownie” byłoby nieprawdą. Zostaje tylko zapis wizyty.
+   */
+  function wyjasnijPrzywrocenie(ctx) {
+    var x = niepewnePrzywrocenie[ctx.patientId], k = x && Wi().komunikat(ctx.patientId);
+    if (!x || !x.ids.every(function (id) { var wpis = Dz().wpisPoId(ctx.stan, id); return wpis && wpis.stan !== 'usuniety'; })) return;
+    delete niepewnePrzywrocenie[ctx.patientId];
+    delete ostatnieUsuniecie[ctx.patientId];
+    if (k && k.tekst === NIEPEWNE) Wi().zapamietaj(ctx.patientId, 'warn', WIZYTA_PO_ZMIANIE, { zamiastLinii: true });
+  }
+
+  /** `x`: ctx i akcja — z `zdarzenie`, opis — dla dokonczZdarzenie, klucz — wpisy i ich widziane wersje, ids, visitId. */
   function prowadzPrzywrocenie(ctx, x) {
     var pid = ctx.patientId;
     function dokoncz() {
       return dokonczZdarzenie(ctx, x.akcja, x.opis).then(function (udane) {
         var r = x.akcja.stan();
-        if (r && r.wpisy.zapisane.length) delete ostatnieUsuniecie[pid];
-        else if (r && !r.pewne) niepewnePrzywrocenie[pid] = x;
+        if (r && !r.pewne) niepewnePrzywrocenie[pid] = x; // także gdy wrócił jeden z dwóch wpisów, a o drugim nie wiadomo
+        else if (r && r.wpisy.zapisane.length) delete ostatnieUsuniecie[pid];
         return udane;
       });
     }
@@ -7192,6 +7206,7 @@
     if (!widoczne.length && !usuniete.length) return null;
     // P-KARTA-LECZENIE, etap 2: układ „karta” (opis wyżej, przy wejściu modułu).
     var karta = o.uklad === 'karta';
+    if (Wi()) wyjasnijPrzywrocenie(ctx);
 
     // W karcie bez role="status": Karta po zapisie rysuje się kilka razy, a komunikat ogłasza raz jej sekcja leczenia (sayLists).
     var msg = el('div', karta ? { class: 'vdo-msg', 'data-po-dzialaniu': '', hidden: true } : { class: 'vdo-msg', role: 'status', 'aria-live': 'polite', hidden: true });

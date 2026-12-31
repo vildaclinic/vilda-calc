@@ -24,6 +24,9 @@ export const usunZakonczenie = (page, patientId) => page.evaluate(async (id) => 
   const s = await stan(), plan = D.planUsuniecia(s, id, s.wpisy.find((x) => x.punkt.type === 'end').entryId, {});
   if (!plan.ok) throw new Error(plan.bledy.join());
   await D.zapisz(id, plan.wersje);
+  // Jak „Usuń” w Karcie: zapisana wizyta też nie ma już tego wpisu (inaczej następny zapis pyta o zmianę „gdzie indziej”).
+  const w = await V.getNewestSnapshot(id);
+  await V.updateSnapshotPayload(id, w.snapshotId, { ...w.payload, obesityTherapyPoints: w.payload.obesityTherapyPoints.filter((x) => x.type !== 'end') }, { preserveSavedAt: true });
 }, patientId);
 /** Karta na „Wpisach”: „Dodaj ponownie w DocPro →” przy usuniętym Zakończeniu. */
 export async function dodajPonownie(page) {

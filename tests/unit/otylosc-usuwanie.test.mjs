@@ -290,6 +290,46 @@ describe('gdy coś się nie uda', () => {
     expect([X.komunikat(), await X.leczony()]).toEqual([`Przywrócono Zakończenie z ${D28}.`, false]);
   });
 
+  /** Zapis numer `ktory` trafia do dziennika, ale zwraca błąd, a potem dziennik nie odpowiada. */
+  function urwij(X, ktory = 1) {
+    let n = 0;
+    X.awaria.savePatientNoteOnce = async (f, ...a) => {
+      n += 1;
+      const wynik = await f(...a);
+      if (n < ktory) return wynik;
+      X.awaria.listPatientNotesForPatient = async () => { throw new Error('fikcyjna awaria'); };
+      throw new Error('fikcyjna awaria');
+    };
+  }
+  const napraw = (X) => { delete X.awaria.savePatientNoteOnce; delete X.awaria.listPatientNotesForPatient; krok(); };
+  const PO_ZMIANIE = 'Zmianę zapisano, ale wizyty nie. Użyj „Zapisz zmiany”, żeby listy pacjentów były aktualne.';
+
+  it('niepewne „Cofnij”, a Karta narysowała się od nowa: bez „Spróbuj ponownie”, zostaje zapis wizyty; ponowne „Usuń” i „Cofnij” działają naprawdę', async () => {
+    const X = await kartaZdarzen('edycja', { lista: TRWA });
+    await zakoncz(X);
+    await usun(X, `Zakończenie z ${D28}`);
+    urwij(X); X.cofnij().click(); await X.koniec(); napraw(X);
+    expect(X.komunikat()).toContain(NIEPEWNE);
+    await X.rysuj();
+    expect([X.komunikat(), X.cofnij(), await X.wpisy()]).toEqual([PO_ZMIANIE, null, [...opis(TRWA), `end ${DZIEN} 74`]]);
+    await usun(X, `Zakończenie z ${D28}`);
+    X.cofnij().click(); await X.koniec();
+    expect([X.komunikat(), await X.wpisy(), await X.lista(), await X.leczony()])
+      .toEqual([`Przywrócono Zakończenie z ${D28}.`, [...opis(TRWA), `end ${DZIEN} 74`], [...opis(TRWA), `end ${DZIEN} 74`], false]);
+  });
+
+  it('niepewny drugi wpis przy „Cofnij” zmiany leku: nie „jeszcze nie”, tylko „Nie wiadomo”; ten sam przycisk kończy bez drugiej wersji', async () => {
+    const X = await kartaZdarzen('edycja', { lista: TRWA });
+    await zmienLek(X);
+    await usun(X, `Zakończenie z ${D28}`);
+    const przed = await wszystkie(X), guzik = X.cofnij();
+    urwij(X, 2); guzik.click(); await X.koniec(); napraw(X);
+    expect(X.komunikat()).toContain(NIEPEWNE);
+    guzik.click(); await X.koniec();
+    expect([X.komunikat(), await wszystkie(X), await X.lista()]).toEqual([`Przywrócono zmianę leku z ${D28}.`, przed + 2, await X.wpisy()]);
+    expect(await X.wpisy()).toHaveLength(TRWA.length + 2);
+  });
+
   it('wizyta się nie zapisała: usunięcie zostaje, zdanie mówi o wizycie, pasek „Cofnij” nie zasłania go', async () => {
     const X = await kartaZdarzen('edycja', { lista: TRWA });
     await zakoncz(X);
