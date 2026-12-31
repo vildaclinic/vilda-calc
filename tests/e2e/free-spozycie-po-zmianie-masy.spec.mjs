@@ -66,7 +66,7 @@ test('Free: po zmianie masy zostają wcześniejsze pomiary, także w sejfie i po
 
   await wpisz(page, '#weight', '41');
   await expect.poll(() => stan(page)).toEqual(poZmianie);
-  await expect(page.locator('#intakeResults')).toContainText('Okres: 12,00');
+  await expect(page.locator('#intakeResults')).toContainText('W okresie 12 l. 0 mies. →');
   await wpisz(page, '#weight', '46');
   await expect.poll(() => stan(page)).toEqual(zapisane);
   await wpisz(page, '#height', '159');
@@ -128,7 +128,9 @@ test('Free: po zmianie wzrostu i masy wynik liczy się tylko z zapisanej histori
 test('Free: „Nowy pomiar” zostawia wcześniejsze pomiary, a zapis tworzy wizytę z pełną historią', async ({ page }) => {
   const { ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true }, pacjenci());
   await loadPatient(page, ids.a, 'new', { clear: true });
-  await expect.poll(() => stan(page)).toEqual({ rows: PRZED_NOWYM, kcal: 2362, status: 'saved' });
+  // Bez dzisiejszej masy nie ma wyniku: karta prosi o jej wpisanie (P-SPOZYCIE-OKRES, 2026-12-30; dotąd 2362 sprzed pół roku).
+  await expect.poll(() => stan(page)).toEqual({ rows: PRZED_NOWYM, kcal: null, status: 'saved' });
+  await expect(page.locator('#intakeResults')).toContainText('Wpisz dzisiejszą masę i wzrost, aby zobaczyć wynik.');
 
   // Sam wzrost to jeszcze nie pomiar: wcześniejsze wiersze zostają, bieżącego nie ma.
   await wpisz(page, '#height', '159');
@@ -168,7 +170,8 @@ test('Free: „Nowy pomiar” porównuje masę z ostatnią wizytą tej samej oso
   await expect.poll(async () => (await stan(page)).rows).toEqual(['12|0|153|47', '13|5|158|48']);
   await wpisz(page, '#height', '158');
   await wpisz(page, '#weight', '45');
-  await expect.poll(() => stan(page)).toEqual({ rows: ['13|6|158|45', '12|0|153|47', '13|5|158|48'], kcal: 1225, status: 'dirty' });
+  // Okres 12;0 → 13;6 (P-SPOZYCIE-OKRES, 2026-12-30), a ostrzeżenie nadal z miesiąca. Dotąd 1225 kcal/d z miesiąca.
+  await expect.poll(() => stan(page)).toEqual({ rows: ['13|6|158|45', '12|0|153|47', '13|5|158|48'], kcal: 1936, status: 'dirty' });
   await expect(ostrzezenia(page).first()).toContainText('Gwałtowny spadek masy');
 
   // Inny pacjent wczytany w trakcie: „Nowy pomiar” ma tylko jego pomiary, na ekranie i w sejfie.

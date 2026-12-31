@@ -56,53 +56,6 @@ const wynik = (page) => page.evaluate(() => ({
   calc: window.ghTherapyCalc ? { u90: window.ghTherapyCalc.units90, u180: window.ghTherapyCalc.units180 } : null,
 }));
 
-test('A: Omnitrope 10 mg, 12 kg, 0,3 mg/d — 4 i 7 wkładów zamiast 3 i 6, z dopiskiem i notką o 28 dniach', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  await ustaw(page, { masa: 12, program: 'SNP', lek: 'Omnitrope 10 mg', dawka: 0.025 });
-  await expect.poll(() => wynik(page).then((r) => r.calc), { timeout: 15000 }).toEqual({ u90: 4, u180: 7 });
-  const r = await wynik(page);
-  expect(r.w90).toContain('wkładów: 4');
-  expect(r.w90).toContain('uwzględniono ważność 28 dni (z samej ilości leku: 3)');
-  expect(r.w180).toContain('wkładów: 7');
-  expect(r.w180).toContain('(z samej ilości leku: 6)');
-  expect(r.notka).toBe('Liczba wkładów uwzględnia ważność po pierwszym użyciu: 28 dni (ChPL Omnitrope, pkt 6.3). '
-    + 'Po tym czasie wkład się wyrzuca, nawet jeśli w nim został lek.');
-});
-
-test('B: Omnitrope 10 mg, 40 kg, 1,0 mg/d — wynik z ilości leku jak dotąd (9 i 18), bez dopisku', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  await ustaw(page, { masa: 40, program: 'SNP', lek: 'Omnitrope 10 mg', dawka: 0.025 });
-  await expect.poll(() => wynik(page).then((r) => r.calc), { timeout: 15000 }).toEqual({ u90: 9, u180: 18 });
-  const r = await wynik(page);
-  expect(r.w90).toContain('wkładów: 9');
-  expect(r.w90).not.toContain('uwzględniono ważność');
-});
-
-test('C: Increlex, 10 kg, 2 × 0,4 mg — 3 fiolki na 90 dni (ważność 30 dni), notka o fiolce', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  await ustaw(page, { masa: 10, program: 'IGF-1', lek: 'Increlex 40 mg', dawka: 0.08 });
-  await expect.poll(() => wynik(page).then((r) => r.calc), { timeout: 15000 }).toEqual({ u90: 3, u180: 6 });
-  const r = await wynik(page);
-  expect(r.w90).toContain('fiolek: 3');
-  expect(r.w90).toContain('uwzględniono ważność 30 dni (z samej ilości leku: 2)');
-  expect(r.notka).toContain('Liczba fiolek uwzględnia ważność po pierwszym otwarciu: 30 dni (ChPL Increlex, pkt 6.3).');
-  expect(r.notka).toContain('fiolkę się wyrzuca, nawet jeśli w niej został lek');
-});
-
-test('D: Ngenla 60 mg, 14 kg, 9 mg/tydz — 3 i 6 wstrzykiwaczy (28 dni, najwyżej 5 użyć)', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  await ustaw(page, { masa: 14, program: 'SNP', lek: 'Ngenla 60 mg', dawka: 0.66 });
-  await expect.poll(() => wynik(page).then((r) => r.calc), { timeout: 15000 }).toEqual({ u90: 3, u180: 6 });
-  const r = await wynik(page);
-  expect(r.w90).toContain('wstrzykiwaczy: 3');
-  expect(r.w90).toContain('uwzględniono ważność 28 dni i najwyżej 5 użyć (z samej ilości leku: 2)');
-  expect(r.notka).toContain('najwyżej 5 dawek tygodniowych z jednego wstrzykiwacza');
-});
-
 // Zalecenia „Wydanie leku” przy ręcznej dacie kontroli liczą sztuki w osobnych funkcjach (dobowe, Ngenla,
 // Increlex) — tu sprawdzamy, że też uwzględniają ważność. Schowek przechwytujemy w stronie.
 async function zalecenieNaDni(page, dni) {

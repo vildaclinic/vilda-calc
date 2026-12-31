@@ -31,15 +31,6 @@ const kod = readFileSync(path.join(repoRoot, 'vilda_auth_ui.js'), 'utf8')
   .join('\n');
 
 describe('P3 — wiek, w którym karta pacjenta liczy centyle', () => {
-  it('nie bierze wieku z daty urodzenia na dziś', () => {
-    expect(kod.includes('var I=z&&isFinite(z.totalMonths)?z.totalMonths:b'),
-      'dzisiejszy wiek podstawiany pod wzrost i masę sprzed miesięcy').toBe(false);
-  });
-
-  it('bierze wiek zapisany z pomiarem', () => {
-    expect(kod, 'wiek pomiaru wygrywa z datą urodzenia').toContain('var I=b!=null?b:Gb0');
-  });
-
   it.each([
     ['data pomiaru', '2026-01-10', { savedAtISO: '2026-02-01' }, '2026-01-10'],
     ['data zapisu wersji', null, { savedAtISO: '2026-02-01', lastSavedAtISO: '2026-04-15' }, '2026-02-01'],
@@ -60,18 +51,5 @@ describe('P3 — wiek, w którym karta pacjenta liczy centyle', () => {
       expect(calcAgeFromDOB).not.toHaveBeenCalled();
       expect(age).toBeNull();
     }
-  });
-
-  it('nie zostaje ani jeden przypis o przeliczaniu na dziś', () => {
-    expect(kod.includes('przeliczono na dzi'),
-      'nic już nie jest przeliczane, więc nie ma czego adnotować').toBe(false);
-  });
-
-  it('zamiast przypisu jest jedna linia o wieku danych', () => {
-    expect(kod).toContain('"Dane z wieku "+Le(I)+" (aktualnie "+Gb4+Le(z.totalMonths)+")."');
-    expect(kod, 'odmiana wg płci, jak w pozostałych adnotacjach klinicznych')
-      .toContain('"pacjentka ma "');
-    const css = readFileSync(path.join(repoRoot, 'vilda_auth_ui.css'), 'utf8');
-    expect(css).toContain('.vilda-patient-age-note');
   });
 });

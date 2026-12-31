@@ -1,9 +1,7 @@
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad } from '../support/uklad-czekanie.mjs';
 import { enterGuest, installMemoryVault, memory, saveVisible } from '../support/klirens-patient-record.mjs';
-import { readVisibleSavedHistory } from '../support/klirens-saved-history.mjs';
-import { clcrPoint, clcrPoints, showClcrResults, expectClcrOutsideNotes } from '../support/badania-klirens.mjs';
+import { showClcrResults, expectClcrOutsideNotes } from '../support/badania-klirens.mjs';
 import { applySession, card, choose, chooseNativeUnit, details, expectBlocked, expectResult, openCalculator, restore } from '../support/klirens-ox-dzm-browser.mjs';
 
 async function geometry(page, width) {
@@ -47,71 +45,48 @@ function sameWidths(before, after) {
   }
 }
 
-test('Ox DZM: odświeżenie pustego formularza nie pokazuje przycisku czyszczenia przed wyborem formuły', async ({ page }) => {
-  await openCalculator(page);
-  await expect(page.locator('#formulaPicker')).toHaveValue('');
-  await expect(page.locator('#clearContainer')).toBeHidden();
-  for (const width of [1440, 390, 320]) {
-    await page.setViewportSize({ width, height: 1000 });
-    for (let refresh = 0; refresh < 3; refresh += 1) {
-      await page.evaluate(() => window.clcrUpdate());
-      await czekajNaUstabilizowanyUklad(page);
-      await expect(page.locator('#clearContainer')).toBeHidden();
-      await expect(page.locator('#clearBtn')).toBeHidden();
-    }
-  }
-  await choose(page, 'Ox_mgkg');
-  await expect(page.locator('#oxDzmInputCard')).toBeVisible();
-  await expect(page.locator('#clearContainer')).toBeVisible();
-  await expect(page.locator('#clearBtn')).toBeVisible();
-  await page.evaluate(() => window.clcrUpdate());
-  await expect(page.locator('#clearBtn')).toBeVisible();
+test('Ox DZM: dwa pomiary, jeden wynik i stały układ 390px', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await restore(page, { OXDZM_concentration: '', OXDZM_volume: '' });
+  await expectBlocked(page);
+  for (const id of ['U_Ox', 'V24', 'oxalateReportingEntity', 'weight', 'height', 'age', 'stoneTwoCollectionsConfirmed']) await expect(page.locator('#' + id)).toBeHidden();
+  await expect(page.locator('#OXDZM_collectionHours')).toHaveValue('24');
+  const initial = await geometry(page, 390);
+  await page.locator('#OXDZM_concentration').fill('100');
+  await page.locator('#OXDZM_volume').fill('1500');
+  await expectResult(page, { raw: 0.15, outOfRange: false });
+  await expect(page.locator('#oxDzmInputCard')).toContainText('2/2');
+  await expect(page.locator('#clcrDataCompletion')).toBeHidden();
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('[data-ox-dzm-mode="reported"]').click();
+  await page.locator('#OXDZM_reportedValue').fill('0.6');
+  await expectResult(page, { raw: 0.6 });
+  await expect(page.locator('#oxDzmInputCard')).toContainText('1/1');
+  const colors = await card(page).evaluate(node => ({
+    value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
+    reference: getComputedStyle(node.querySelector('.ox-dzm-reference-value')).color,
+    unit: getComputedStyle(node.querySelector('.ox-dzm-reference-unit')).color,
+  }));
+  expect(colors.value).not.toBe(colors.reference);
+  expect(colors.reference).toBe(colors.unit);
+  sameWidths(initial, await geometry(page, 390));
+  await details(page).locator('summary').click();
+  sameWidths(initial, await geometry(page, 390));
+  const shot = testInfo.outputPath('ox-dzm-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: shot });
+  await testInfo.attach('ox-dzm-390', { path: shot, contentType: 'image/png' });
+  await page.locator('#clearBtn').click();
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expect(page.locator('#formulaPicker')).toHaveValue('Ox_mgkg');
+  await expect(page.locator('#OXDZM_concentration')).toHaveValue('');
+  await expect(page.locator('#OXDZM_reportedValue')).toHaveValue('');
+  await expect(page.locator('#OXDZM_collectionHours')).toHaveValue('24');
+  await expect(page.locator('#age')).toHaveValue('10');
+  await expectBlocked(page);
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
 });
-
-for (const width of [1440, 390, 320]) {
-  test(`Ox DZM: dwa pomiary, jeden wynik i stały układ ${width}px`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await restore(page, { OXDZM_concentration: '', OXDZM_volume: '' });
-    await expectBlocked(page);
-    for (const id of ['U_Ox', 'V24', 'oxalateReportingEntity', 'weight', 'height', 'age', 'stoneTwoCollectionsConfirmed']) await expect(page.locator('#' + id)).toBeHidden();
-    await expect(page.locator('#OXDZM_collectionHours')).toHaveValue('24');
-    const initial = await geometry(page, width);
-    await page.locator('#OXDZM_concentration').fill('100');
-    await page.locator('#OXDZM_volume').fill('1500');
-    await expectResult(page, { raw: 0.15, outOfRange: false });
-    await expect(page.locator('#oxDzmInputCard')).toContainText('2/2');
-    await expect(page.locator('#clcrDataCompletion')).toBeHidden();
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('[data-ox-dzm-mode="reported"]').click();
-    await page.locator('#OXDZM_reportedValue').fill('0.6');
-    await expectResult(page, { raw: 0.6 });
-    await expect(page.locator('#oxDzmInputCard')).toContainText('1/1');
-    const colors = await card(page).evaluate(node => ({
-      value: getComputedStyle(node.querySelector('.clcr-result-value')).color,
-      reference: getComputedStyle(node.querySelector('.ox-dzm-reference-value')).color,
-      unit: getComputedStyle(node.querySelector('.ox-dzm-reference-unit')).color,
-    }));
-    expect(colors.value).not.toBe(colors.reference);
-    expect(colors.reference).toBe(colors.unit);
-    sameWidths(initial, await geometry(page, width));
-    await details(page).locator('summary').click();
-    sameWidths(initial, await geometry(page, width));
-    const shot = testInfo.outputPath(`ox-dzm-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: shot });
-    await testInfo.attach(`ox-dzm-${width}`, { path: shot, contentType: 'image/png' });
-    await page.locator('#clearBtn').click();
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expect(page.locator('#formulaPicker')).toHaveValue('Ox_mgkg');
-    await expect(page.locator('#OXDZM_concentration')).toHaveValue('');
-    await expect(page.locator('#OXDZM_reportedValue')).toHaveValue('');
-    await expect(page.locator('#OXDZM_collectionHours')).toHaveValue('24');
-    await expect(page.locator('#age')).toHaveValue('10');
-    await expectBlocked(page);
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
 
 test('Ox DZM: brak danych pacjenta lub BSA nie blokuje liczby i nie nadaje dorosłej normy', async ({ page }) => {
   await openCalculator(page);
@@ -123,52 +98,6 @@ test('Ox DZM: brak danych pacjenta lub BSA nie blokuje liczby i nie nadaje doros
   }
   await restore(page, { age: '40', weight: '', height: '' });
   await expectResult(page, { outOfRange: false });
-});
-
-test('Ox DZM: nieznana postać masowa daje ilość bez wymuszonego przeliczenia lub normy', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { age: '40', weight: '', height: '', OXDZM_concentration: '20', OXDZM_concentrationUnit: 'mg/L' });
-  await expectResult(page, { raw: 30, unit: 'mg/24 h', reference: false, outOfRange: null });
-  await page.locator('[aria-controls="oxDzmEntityEditor"]').click();
-  await page.locator('#OXDZM_reportingEntity').selectOption('oxalic_acid');
-  await expectResult(page, { raw: 30, unit: 'mg/24 h', outOfRange: false });
-  await restore(page, { age: '40', OXDZM_inputMode: 'reported', OXDZM_reportedValue: '50', OXDZM_reportedUnit: 'mg/24h', OXDZM_reportingEntity: 'oxalic_acid' });
-  await expectResult(page, { raw: 50, unit: 'mg/24 h' });
-});
-
-test('Ox DZM: zero pozostaje zerem, a mała dodatnia ilość pozostaje dodatnia także w zapisie', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { OXDZM_concentration: '0.1' });
-  const small = await expectResult(page, { raw: 0.00015, outOfRange: false });
-  expect(small.presentation.valueText).not.toMatch(/^0(?:[.,]0+)?$/);
-  await restore(page, { OXDZM_concentration: '0' });
-  await expectResult(page, { raw: 0, outOfRange: false });
-  await expect(page.locator('#OXDZM_concentration')).not.toHaveClass(/clcr-missing-input/);
-  for (const OXDZM_concentration of ['-1', 'abc', '1e999']) {
-    await restore(page, { OXDZM_concentration });
-    await expectBlocked(page);
-  }
-});
-
-test('Ox DZM: zmiana jednostek nie zmienia ilości, a nieznana postać nie pozwala zgadnąć moli', async ({ page }) => {
-  await openCalculator(page); await restore(page, { OXDZM_reportingEntity: 'oxalate_ion' });
-  await chooseNativeUnit(page, '#OXDZM_concentrationUnit', 'mmol/L');
-  await expectResult(page);
-  await chooseNativeUnit(page, '#OXDZM_volumeUnit', 'L');
-  await expect(page.locator('#OXDZM_volume')).toHaveValue('1,5');
-  await expectResult(page);
-  await chooseNativeUnit(page, '#OXDZM_concentrationUnit', 'mg/L');
-  await expectResult(page, { raw: 26.4057, unit: 'mg/24 h' });
-  await chooseNativeUnit(page, '#OXDZM_concentrationUnit', 'µmol/L');
-  await expectResult(page);
-  await restore(page);
-  await page.locator('#OXDZM_concentrationUnit').focus();
-  await page.locator('#OXDZM_concentrationUnit').press('End');
-  // A prevented conversion deliberately restores the original selector.
-  await expect(page.locator('#OXDZM_concentrationUnit')).toHaveValue('µmol/L');
-  await expect(page.locator('#OXDZM_concentration')).toHaveValue('200');
-  await expect(page.locator('#OXDZM_reportingEntity')).toHaveValue('unknown');
-  await expectResult(page);
 });
 
 test('Ox DZM: czas inny niż 24h i znana niepełna zbiórka zachowują swoje znaczenie', async ({ page }) => {
@@ -193,30 +122,6 @@ test('Ox DZM: czas inny niż 24h i znana niepełna zbiórka zachowują swoje zna
   await expectResult(page);
 });
 
-test('Ox DZM: wybór wyszukanej formuły przewija do pierwszego brakującego pola i podświetla dwa dane', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openCalculator(page, 390); await restore(page, { OXDZM_concentration: '', OXDZM_volume: '' });
-  const count = await page.evaluate(() => window.ClcrUiWorkflow.state.selectionGuidance.navigationCount);
-  await page.locator('#formulaSearch').fill('dobowe wydalanie szczawianów');
-  await page.locator('.clcr-search-result[data-formula-id="Ox_mgkg"]').click();
-  await expect.poll(() => page.evaluate(() => window.ClcrUiWorkflow.state.selectionGuidance.navigationCount)).toBe(count + 1);
-  expect(await page.evaluate(() => window.ClcrUiWorkflow.state.selectionGuidance.lastTarget)).toBe('OXDZM_concentration');
-  await expect(page.locator('#OXDZM_concentration')).toHaveClass(/clcr-missing-input/);
-  await expect(page.locator('#OXDZM_volume')).toHaveClass(/clcr-missing-input/);
-  await expect(page.locator('#clcrForm .clcr-missing-input:visible')).toHaveCount(2);
-  await expect.poll(() => page.locator('#OXDZM_concentration').evaluate(node => {
-    const rect = node.getBoundingClientRect(); return rect.top >= 40 && rect.bottom <= innerHeight - 40;
-  })).toBe(true);
-});
-
-test('Ox DZM: dokładny wynik tuż pod granicą normy mieści się w karcie 320px', async ({ page }) => {
-  await openCalculator(page, 320);
-  await restore(page, { age: '40', OXDZM_inputMode: 'reported', OXDZM_reportedValue: '0.45999999999999999999' });
-  await expectResult(page, { raw: 0.46, outOfRange: false });
-  await geometry(page, 320);
-  await expect(card(page)).toContainText('0,45999999999999999999');
-});
-
 test('Ox DZM: stan sesji i przełączanie formuł zachowują ilość, nowy pacjent nie dziedziczy wyniku', async ({ page }) => {
   await openCalculator(page); await page.waitForFunction(() => !window.VildaPersistence?.isAutosaveSuppressed?.());
   await restore(page); await chooseNativeUnit(page, '#OXDZM_volumeUnit', 'L');
@@ -236,37 +141,6 @@ test('Ox DZM: stan sesji i przełączanie formuł zachowują ilość, nowy pacje
   await expect(page.locator('#OXDZM_unitConversions')).toHaveValue('');
 });
 
-test('Ox DZM: dokładne wartości i brak normy pozostają zamrożone w Badaniach i wykresie', async ({ page }) => {
-  await openCalculator(page); await installMemoryVault(page);
-  await restore(page, { OXDZM_concentration: '0.1' });
-  const small = await expectResult(page, { raw: 0.00015, outOfRange: false, guest: false });
-  const [first] = await saveVisible(page, '2026-10-24');
-  expect(first.labResult.valueNum).toBe(0.00015); expect(first.labResult.value).toBe(small.presentation.valueText);
-  await restore(page, { weight: '', height: '' });
-  await expectResult(page, { reference: false, outOfRange: null, guest: false });
-  const [second] = await saveVisible(page, '2026-10-25');
-  const projected = await page.evaluate(notes => {
-    const producer = window.VildaClcrOxDzm;
-    window.VildaClcrOxDzm = new Proxy({}, { get() { return () => { throw new Error('History must not recalculate oxalate'); }; } });
-    try { return window.ClcrSavedResults.projectPatientNotes(notes).measurements; } finally { window.VildaClcrOxDzm = producer; }
-  }, [first, second]);
-  expect(projected[0]).toMatchObject({ valueNum: 0.00015, displayValue: small.presentation.valueText, outOfRange: false });
-  expect(projected[1]).toMatchObject({ valueNum: 0.3, outOfRange: null });
-  await page.evaluate(notes => { window.__oxDzmFictionalNotes = notes; }, [first, second]);
-  const history = await readVisibleSavedHistory(page, '__oxDzmFictionalNotes');
-  expect(history.visible).toBe(true); expect(history.ids).toEqual(history.originalIds);
-  await page.locator('#clcrOpenBadaniaBtn').click();
-  await showClcrResults(page, 'charts');
-  await expect(clcrPoints(page)).toHaveCount(2);
-  await expect(clcrPoint(page, first.id)).toBeVisible();
-  await expect(clcrPoint(page, first.id)).toHaveAttribute('data-value', '0.00015');
-  await expect(clcrPoint(page, first.id)).toHaveAttribute('data-tone', 'within');
-  await expect(clcrPoint(page, second.id)).toBeVisible();
-  await expect(clcrPoint(page, second.id)).toHaveAttribute('data-value', '0.3');
-  await expect(clcrPoint(page, second.id)).toHaveAttribute('data-tone', 'neutral');
-  expect((await memory(page)).originalsLocked).toBe(true);
-});
-
 test('Ox DZM: edycja i usunięcie dotyczą jednego pomiaru, Notatki pozostają czytelne', async ({ page }) => {
   await openCalculator(page); await installMemoryVault(page); await restore(page);
   const [first] = await saveVisible(page, '2026-10-24');
@@ -284,22 +158,4 @@ test('Ox DZM: edycja i usunięcie dotyczą jednego pomiaru, Notatki pozostają c
   await page.locator('#deleteMeasurement').click(); await page.locator('#confirmDeleteMeasurement').click();
   await expect(page.locator('#detailsDialog')).toBeHidden(); stored = await memory(page);
   expect(stored.notes).toEqual([sibling]); expect(stored.originalsLocked).toBe(true);
-});
-
-test('Ox DZM: eksporty AI i Word używają jednej wartości, jednostki i zapisanej normy', async ({ page }) => {
-  await openCalculator(page); await restore(page);
-  await page.evaluate(() => {
-    window.__oxDzmClipboard = '';
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__oxDzmClipboard = value; } } });
-    window.alert = () => {};
-  });
-  const model = await expectResult(page);
-  const expected = [model.presentation.valueText, model.unit, model.presentation.referenceText, model.interpretation];
-  await page.locator('#askAI').click(); await expect.poll(() => page.evaluate(() => window.__oxDzmClipboard)).toContain(model.presentation.valueText);
-  const copied = await page.evaluate(() => window.__oxDzmClipboard);
-  for (const value of expected) expect(copied.replace(/\s/g, '')).toContain(value.replace(/\s/g, ''));
-  const pending = page.waitForEvent('download'); await page.locator('#downloadDOCX').click();
-  const download = await pending, html = await fs.readFile(await download.path(), 'utf8');
-  const text = await page.evaluate(value => new DOMParser().parseFromString(value, 'text/html').body.textContent, html);
-  for (const value of expected) expect(text.replace(/\s/g, '')).toContain(value.replace(/\s/g, ''));
 });

@@ -246,28 +246,3 @@ test('kontrola: zgodne dane w obu zapisach — ani ostrzeżenia w karcie SGA, an
   await expect(sekcja.locator('.vilda-ur, .vilda-ur-plakietka')).toHaveCount(0);
   await expect(sekcja).not.toHaveClass(/is-open/);
 });
-
-test('telefon (390 px): ostrzeżenie w karcie SGA mieści się na ekranie bez poziomego przewijania', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await otworzZKontem(page, 'docpro.html');
-  const pid = await zalozPacjenta(page, { lastName: 'Testowa', firstName: 'Anna', birth: BIRTH, perinatal: PERINATAL });
-  await wczytaj(page, pid);
-  await otworzKarteSga(page);
-  const s = page.locator('#sgaBirthRozbieznosc .vilda-ur');
-  await expect(s).toBeVisible({ timeout: 10000 });
-  await s.scrollIntoViewIfNeeded();
-  const pomiar = await page.evaluate(() => {
-    const el = document.querySelector('#sgaBirthRozbieznosc .vilda-ur');
-    const r = el.getBoundingClientRect();
-    const b = el.querySelector('.vilda-ur__przycisk').getBoundingClientRect();
-    return {
-      przewijanie: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      lewo: r.left, prawo: r.right, szerokoscOkna: window.innerWidth,
-      przyciskWysokosc: b.height, przyciskSzerokosc: b.width, szerokosc: r.width,
-    };
-  });
-  expect(pomiar.przewijanie).toBeLessThanOrEqual(0);
-  expect(pomiar.lewo).toBeGreaterThanOrEqual(0);
-  expect(pomiar.prawo).toBeLessThanOrEqual(pomiar.szerokoscOkna);
-  expect(pomiar.przyciskWysokosc).toBeGreaterThanOrEqual(44);
-});

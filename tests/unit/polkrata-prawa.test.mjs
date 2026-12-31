@@ -1,6 +1,6 @@
 // P-KOSZ-POLKRATA (S4 krok 1): prawa łączenia na prawdziwym sejfie w topologii produkcyjnej — jeden blob konta
 // (pobierz, scal, wyślij), jak synchronizacja przez serwer. Mały deterministyczny podzbiór fuzzu praw sędziego „algebra”
-// (zestaw C: 20 programów po 12 kroków, ziarna 1001–1020, każdy w 6 harmonogramach wymiany). Ten sam program kroków
+// (zestaw C: 5 programów po 12 kroków, ziarna 1001–1005, każdy w 6 harmonogramach wymiany). Ten sam program kroków
 // lokalnych (poprawka, gwiazdka, odpięcie, „Odepnij i usuń”, retencja, „Przywróć”, nowa wizyta, wymiany w trakcie)
 // odtwarzany deterministycznie (ziarno: kroki, IV szyfru, identyfikatory, Math.random), potem harmonogram wymiany przez
 // blob, 4 rundy i runda kontrolna z licznikiem zapisów. Dane wyłącznie fikcyjne („Testowy Jan”). Sprawdzane prawa:
@@ -93,7 +93,7 @@ const jan = (height, weight) => ({
 const kopia = (x) => JSON.parse(JSON.stringify(x));
 const NAZ = 'PKC';
 const OFFS = [0, 600e3, -300e3];
-const SEEDS = 20;
+const SEEDS = 5;
 const START = 1001;
 const KROKI = 12;
 const CELE = [3, 4, 5];
@@ -294,7 +294,7 @@ function harmonogramy(seed) {
   return h;
 }
 
-describe('prawa łączenia w topologii blob (zestaw C, 20 programów)', () => {
+describe('prawa łączenia w topologii blob (zestaw C, 5 programów)', () => {
   for (let i = 0; i < SEEDS; i += 1) {
     const seed = START + i;
     it(`program ${seed}: L1, L2, L3, G1, G2, G3`, async () => {

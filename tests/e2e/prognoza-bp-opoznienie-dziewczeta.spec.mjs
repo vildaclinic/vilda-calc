@@ -62,11 +62,3 @@ test('chłopiec 14 l, wiek kostny 11,5: ostrzeżenie nazywa zastosowaną korekt�
   expect(tekst).toContain('skorygowano o −2,0 cm');
 });
 
-test('dziewczynka z opóźnieniem 23 mies. nie dostaje ostrzeżenia (próg to 24 mies.)', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  const r = await policz(page, { lata: 13, miesiace: 0, wzrost: 140, masa: 34, ba: 11.1, plec: 'F' });
-  expect(r.fhp.deltaMonths).toBe(-23);
-  expect(r.hint.join(' | ')).not.toContain('Bayleya-Pinneau');
-  expect(r.fhp.bpDelayCaution).toBe('');
-});

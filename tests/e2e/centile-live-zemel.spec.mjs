@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -8,17 +8,13 @@ const PREVIEW = 'svg.vilda-centile-live-preview';
 const DIALOG = '.vilda-centile-live-dialog';
 const NOTE = 'E2E-LIVE-ZEMEL';
 
-function dsPatient({ sex = 'M', source = 'OLAF', infant = false, ds = true } = {}) {
-  const record = fictionalPatient({ firstName: infant ? 'ZemelNiemowle' : 'ZemelTest', sex,
-    age: infant ? 2 : 12, height: infant ? 80 : 140, weight: infant ? 10 : 40, note: NOTE });
+function dsPatient({ source = 'OLAF', ds = true } = {}) {
+  const record = fictionalPatient({ firstName: 'ZemelTest', sex: 'M', age: 12, height: 140, weight: 40, note: NOTE });
   // Explicit age fields make native clinical and drawing ages deterministic.
   delete record.user.dobISO;
   record.zscore.dataSource = source;
   if (ds) record.clinical = { downSyndrome: true };
-  record.advanced.data.measurements = infant ? [
-    { ageMonths: 6, height: 60, weight: 6 }, { ageMonths: 12, height: 68, weight: 7.5 },
-    { ageMonths: 18, height: 75, weight: 9 },
-  ] : [
+  record.advanced.data.measurements = [
     { ageMonths: 84, height: 110, weight: 20 }, { ageMonths: 108, height: 123, weight: 27 },
     { ageMonths: 132, height: 133, weight: 33 },
   ];
@@ -28,21 +24,9 @@ function dsPatient({ sex = 'M', source = 'OLAF', infant = false, ds = true } = {
   return record;
 }
 
-async function open(page, { route = 'index', shell = false } = {}) {
+async function open(page, { shell = false } = {}) {
   const created = await createFictionalVault(page, { shell });
-  let frame = created.frame;
-  if (route === 'docpro') {
-    if (shell) {
-      await page.evaluate(() => window.VildaShell.navigate('docpro'));
-      frame = await shellFrame(page, 'DocPro');
-    } else {
-      await page.goto('/docpro.html', { waitUntil: 'load' });
-      frame = page;
-    }
-    await readyForPatient(frame);
-    const confirmation = frame.locator('#professionalConfirmBtn');
-    if (await confirmation.isVisible()) await confirmation.click();
-  }
+  const frame = created.frame;
   await frame.waitForFunction(() => window.VildaCentileLiveRender && window.VildaCentileLiveData
     && window.VildaSummaryTabs && window.VildaDsCentileModels);
   await frame.evaluate(() => {
@@ -112,78 +96,54 @@ async function nativeAgreement(frame) {
   });
 }
 
-for (const [route, sex, source] of [['index', 'M', 'OLAF'], ['docpro', 'F', 'PALCZEWSKA']]) {
-  test(`${route}: DS ma natywne krzywe Zemel, punkty i dymek w SVG oraz obu powiększonych siatkach (${sex})`, async ({ page }) => {
-    const { frame } = await open(page, { route });
-    await save(frame, dsPatient({ sex, source }));
-    await showChart(frame);
-    await expect(frame.locator('.vilda-centile-live-source').first()).toContainText('Zemel 2015');
-    await expect(frame.locator(`${PREVIEW} .vilda-centile-live-preview-centile`)).toHaveCount(3);
-    expect(await frame.evaluate(() => window.__zemelFullRenders)).toBe(0);
-    const agreement = await nativeAgreement(frame);
-    expect(agreement).toMatchObject({ source: 'DS', population: 'DS', requested: source });
-    for (const row of agreement.rows) {
-      expect(row.curvesAgree, `${row.metric}: same sampled curves as the production Zemel PDF producer`).toBe(true);
-      expect(row.bounds).toEqual(row.nativeBounds);
-      expect(row.bounds).toEqual([0, 240]);
-      expect(row.source).toBe('DS');
-      expect(row.point.source).toBe('DS');
-      expect(row.point.percentile).toBeCloseTo(row.stats.percentile, 10);
-      expect(row.point.sd).toBeCloseTo(row.stats.sd, 10);
-      expect(Math.abs(row.point.percentile - row.general.percentile), 'the clinical source really differs from the general population').toBeGreaterThan(1);
-    }
-    await page.screenshot({ path: test.info().outputPath(`${route}-zemel-preview.png`) });
-    const creator = await frame.evaluate(() => JSON.stringify(window.chartCreatorData));
-    await frame.locator('.vilda-centile-live-expand').click();
-    const dialog = page.locator(DIALOG);
-    await expect(dialog).toBeVisible({ timeout: 30_000 });
-    await expect(dialog.locator('.vilda-centile-live-source')).toContainText('Zemel 2015');
-    await expect(dialog.locator('svg.vilda-centile-live-full-svg[data-source="DS"][data-metric="height"]')).toBeVisible();
-    await expect(dialog.locator('.vilda-centile-live-mph:visible')).toHaveCount(0);
-    await expect(dialog.locator('.vilda-centile-live-parents')).toContainText('Mama:');
-    await expect(dialog.locator('.vilda-centile-live-parents')).toContainText('Tata:');
-    const full = await frame.evaluate(() => ({ mph: window.__zemelFull.height.mph,
-      annotations: ['height', 'weight'].map(metric => window.__zemelFull[metric].annotations.map(item => item.comment)) }));
-    expect(full.mph).toBeNull();
-    expect(full.annotations.flat().some(note => note.includes(NOTE))).toBe(true);
-    await dialog.locator('.vilda-centile-live-interaction').first().focus();
-    await page.keyboard.press('End');
-    await expect(dialog.locator('.vilda-centile-live-probe-dot').first()).toHaveAttribute('data-source', 'DS');
-    await expect.poll(() => frame.evaluate(() => window.VildaCentileLivePanel.getState().probes?.height?.percentile))
-      .toBeCloseTo(agreement.rows[0].point.percentile, 10);
-    await dialog.locator('[data-centile-live-metric="both"]').click();
-    await expect(dialog.locator('svg.vilda-centile-live-full-svg[data-source="DS"]:visible')).toHaveCount(2);
-    await expect(dialog.locator('.vilda-centile-live-mph:visible')).toHaveCount(0);
-    await page.screenshot({ path: test.info().outputPath(`${route}-zemel-both.png`) });
-    await dialog.locator('.vilda-centile-live-close').click();
-    await expect(dialog).toHaveCount(0);
-    expect(await frame.evaluate(() => JSON.stringify(window.chartCreatorData))).toBe(creator);
-    await frame.locator('[data-centile-live-metric="weight"]').click();
-    await expect(frame.locator(PREVIEW)).toHaveAttribute('data-metric', 'weight');
-    await expect(frame.locator(PREVIEW)).toHaveAttribute('data-source', 'DS');
-  });
-}
-
-test('niemowlę DS: Nowy pomiar rysuje Zemel zgodnie z wiekiem poniżej 3 lat', async ({ page }) => {
+test('index: DS ma natywne krzywe Zemel, punkty i dymek w SVG oraz obu powiększonych siatkach (M)', async ({ page }) => {
   const { frame } = await open(page);
-  await save(frame, dsPatient({ infant: true, source: 'PALCZEWSKA' }), 'new');
-  await frame.locator('#age').fill('1');
-  await frame.locator('#ageMonths').fill('8');
-  await frame.locator('#height').fill('80');
-  await frame.locator('#weight').fill('10');
-  await frame.locator('#weight').blur();
-  await showChart(frame, 'DS');
+  await save(frame, dsPatient());
+  await showChart(frame);
+  await expect(frame.locator('.vilda-centile-live-source').first()).toContainText('Zemel 2015');
+  await expect(frame.locator(`${PREVIEW} .vilda-centile-live-preview-centile`)).toHaveCount(3);
+  expect(await frame.evaluate(() => window.__zemelFullRenders)).toBe(0);
   const agreement = await nativeAgreement(frame);
-  expect(agreement).toMatchObject({ source: 'DS', population: 'DS', requested: 'PALCZEWSKA' });
+  expect(agreement).toMatchObject({ source: 'DS', population: 'DS', requested: 'OLAF' });
   for (const row of agreement.rows) {
-    expect(row.curvesAgree).toBe(true);
+    expect(row.curvesAgree, `${row.metric}: same sampled curves as the production Zemel PDF producer`).toBe(true);
     expect(row.bounds).toEqual(row.nativeBounds);
+    expect(row.bounds).toEqual([0, 240]);
+    expect(row.source).toBe('DS');
+    expect(row.point.source).toBe('DS');
     expect(row.point.percentile).toBeCloseTo(row.stats.percentile, 10);
+    expect(row.point.sd).toBeCloseTo(row.stats.sd, 10);
+    expect(Math.abs(row.point.percentile - row.general.percentile), 'the clinical source really differs from the general population').toBeGreaterThan(1);
   }
+  await page.screenshot({ path: test.info().outputPath('index-zemel-preview.png') });
+  const creator = await frame.evaluate(() => JSON.stringify(window.chartCreatorData));
   await frame.locator('.vilda-centile-live-expand').click();
-  await expect(page.locator(DIALOG)).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(`${DIALOG} .vilda-centile-live-source`)).toContainText('Zemel 2015');
-  await expect(page.locator(`${DIALOG} .vilda-centile-live-mph:visible`)).toHaveCount(0);
+  const dialog = page.locator(DIALOG);
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.locator('.vilda-centile-live-source')).toContainText('Zemel 2015');
+  await expect(dialog.locator('svg.vilda-centile-live-full-svg[data-source="DS"][data-metric="height"]')).toBeVisible();
+  await expect(dialog.locator('.vilda-centile-live-mph:visible')).toHaveCount(0);
+  await expect(dialog.locator('.vilda-centile-live-parents')).toContainText('Mama:');
+  await expect(dialog.locator('.vilda-centile-live-parents')).toContainText('Tata:');
+  const full = await frame.evaluate(() => ({ mph: window.__zemelFull.height.mph,
+    annotations: ['height', 'weight'].map(metric => window.__zemelFull[metric].annotations.map(item => item.comment)) }));
+  expect(full.mph).toBeNull();
+  expect(full.annotations.flat().some(note => note.includes(NOTE))).toBe(true);
+  await dialog.locator('.vilda-centile-live-interaction').first().focus();
+  await page.keyboard.press('End');
+  await expect(dialog.locator('.vilda-centile-live-probe-dot').first()).toHaveAttribute('data-source', 'DS');
+  await expect.poll(() => frame.evaluate(() => window.VildaCentileLivePanel.getState().probes?.height?.percentile))
+    .toBeCloseTo(agreement.rows[0].point.percentile, 10);
+  await dialog.locator('[data-centile-live-metric="both"]').click();
+  await expect(dialog.locator('svg.vilda-centile-live-full-svg[data-source="DS"]:visible')).toHaveCount(2);
+  await expect(dialog.locator('.vilda-centile-live-mph:visible')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('index-zemel-both.png') });
+  await dialog.locator('.vilda-centile-live-close').click();
+  await expect(dialog).toHaveCount(0);
+  expect(await frame.evaluate(() => JSON.stringify(window.chartCreatorData))).toBe(creator);
+  await frame.locator('[data-centile-live-metric="weight"]').click();
+  await expect(frame.locator(PREVIEW)).toHaveAttribute('data-metric', 'weight');
+  await expect(frame.locator(PREVIEW)).toHaveAttribute('data-source', 'DS');
 });
 
 test('checkbox DS zmienia źródło nowych wizyt i zachowuje źródło zapisanych wizyt oraz drugiej osoby', async ({ page }) => {

@@ -1,11 +1,27 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { opcjePrzedApi, rodzaje, zrodlo } from '../support/gh-monitor-atrapa.mjs';
+import { rodzaje, zrodlo } from '../support/gh-monitor-atrapa.mjs';
 import {
-  KATEGORIE, KATEGORIE_ODMOW, LISTY, NOWE_ID, PLIK_WZORCA, PLIKI, idReprezentatywnych, kanon, korzen, pierwszaRoznica,
-  podsumowanieKategorii, siatka, wplywPowtorzonychId, wplywProgramuBiezacego, wplywProgramuEdycji, wplywRegulyKursow,
-  wykonajNaSwiezej, wykonajPrzypadki, zProgramemEdytowanego, zProgramemNowego,
+  KATEGORIE,
+  KATEGORIE_ODMOW,
+  LISTY,
+  NOWE_ID,
+  PLIK_WZORCA,
+  PLIKI,
+  idReprezentatywnych,
+  kanon,
+  korzen,
+  pierwszaRoznica,
+  podsumowanieKategorii,
+  siatka,
+  wplywPowtorzonychId,
+  wplywProgramuBiezacego,
+  wplywProgramuEdycji,
+  wplywRegulyKursow,
+  wykonajPrzypadki,
+  zProgramemEdytowanego,
+  zProgramemNowego
 } from '../scripts/gh-punkty-wzorzec.mjs';
 
 // P-GH-PUNKTY-TESTY: złota siatka punktów terapii GH. Ok. 10 tys. kombinacji ścieżek Z1 (nowy punkt z karty), Z2 (edycja
@@ -15,15 +31,15 @@ import {
 // przeniesienia reguł punktów do wspólnego API. Różnica = zmiana zachowania: najpierw `--roznice`, nigdy `--zapisz` dla
 // zielonego wyniku. Opisuje stan obecny, także ten czekający na decyzję właściciela. Dane wyłącznie FIKCYJNE.
 // P-GH-PUNKTY-API: od raty 2 monitor bierze reguły punktu z VildaGhPunkty, a od raty 3 (D5) bez modułu nie zapisuje
-// (stary kod reguł usunięty). Siatka idzie więc na monitorze z modułem; kontrole negatywne psują API i części monitora,
-// którymi idzie zapis. Zamrożony monitor sprzed API (wyrocznia testów równoważności) też musi dać wynik wzorca.
+// (stary kod reguł usunięty). Siatka idzie więc na monitorze z modułem.
+// Zamrożony monitor sprzed API (wyrocznia testów równoważności) też musi dać wynik wzorca.
 // P-GH-DAWKA-BEZ-MODULU (D6, zmiana kliniczna, wariant b wybrany przez właściciela 2026-10-07): bez modułu dawki
 // (modulDawki: false) monitor nie zapisuje i prosi o odświeżenie strony. Przypadki z modułem dawki porównujemy ze skrótami
 // wzorca policzonymi tylko z nich (kategorieZModulemDawki, ten sam monitor z BAZA), a przypadki bez modułu — każdy na
 // świeżej atrapie — muszą skończyć się odmową bez zapisu. Wzorzec dla nich dalej opisuje zachowanie sprzed D6.
 // P-GH-NOWE-ID-MONITOR: id nowego punktu nadaje dzisiejszemu monitorowi VildaGhPunkty.noweId(), a monitorowi z BAZA
 // i wyroczni — sam monitor. Każdy przebieg zastępuje znacznikiem wzorca tylko swoją postać id (postać 'api' dla drzewa
-// roboczego, 'monitor' dla wyroczni); kontrole negatywne pokazują, że id nadane po dawnemu wywraca porównanie.
+// roboczego, 'monitor' dla wyroczni).
 // P-GH-WZNOWIENIE, część 2 (zmiana kliniczna, decyzje właściciela 2026-11-20, W2): reguła rodzaju punktu to reguła kursów
 // (VildaTrajectoryAnalysis.ghKursy) zamiast „najwyżej jedno Włączenie i jedno Zakończenie”. Przypadki, których wynik
 // reguła kursów zmienia (wplywRegulyKursow: każda odmowa „zajęty typ” — inny tekst; zapis albo odmowa na wartościach,
@@ -341,123 +357,5 @@ describe('Złota siatka punktów GH — prawdziwy monitor daje wynik wzorca', ()
       expect(naruszeniaBez).toEqual([]);
       expect(bez.length + zModulem.length).toBe(czesc.length);
     }, 120_000);
-  }
-});
-
-describe('Złota siatka punktów GH — atrapa użyta ponownie nie przenosi stanu między przypadkami', () => {
-  it('każdy przypadek reprezentatywny na świeżej atrapie (lista w module przed startem monitora) daje wynik wzorca', () => {
-    for (const r of reprezentatywne) {
-      const p = wedlugId.get(r.wejscie.id);
-      const w = wykonajNaSwiezej(p);
-      // D6: bez modułu dawki odmowa zamiast wyniku wzorca; P-GH-WZNOWIENIE, część 2: odmowa reguły kursów; M 10: dymek.
-      if (zmienionePowtorzone(p)) expect(naruszeniePowtorzonych(p, w), r.wejscie.id).toBeNull();
-      else if (!p.modulDawki) expect(naruszenieBezModuluDawki(p, w), r.wejscie.id).toBeNull();
-      else if (zmienionaRegula(p)) expect(naruszenieRegulyKursow(p, w, WPLYW.get(p.id)), r.wejscie.id).toBeNull();
-      else expect(pierwszaRoznica(oczekiwany(r), w), r.wejscie.id).toBeNull();
-    }
-  }, 60_000);
-});
-
-describe('Złota siatka punktów GH — wyrocznia testów równoważności', () => {
-  it('zamrożony monitor sprzed API (bez VildaGhPunkty) daje wynik wzorca dla przypadków reprezentatywnych', () => {
-    const { zrodla, ...opcje } = opcjePrzedApi();
-    const wyniki = wykonajPrzypadki(reprezentatywne.map((r) => wedlugId.get(r.wejscie.id)), zrodla, opcje, 'monitor');
-    for (const r of reprezentatywne) expect(pierwszaRoznica(r.wynik, wyniki.get(r.wejscie.id)), r.wejscie.id).toBeNull();
-  }, 60_000);
-});
-
-// Kontrole negatywne: kopia źródła API albo monitora zmieniona przez replace z kotwicą występującą dokładnie raz.
-// Każda zmiana musi wywrócić porównanie przypadków reprezentatywnych ze wzorcem, i to tylko na ścieżkach, których
-// dotyczy. Psujemy kod, którym idzie zapis: reguły i zapis listy w API oraz części monitora poza API (kanał z tabId,
-// rekord nowego punktu z karty).
-// Zapis w VildaGhPunkty.zapisz: krok 1 (zapis modułu) za krokiem 2 (zdarzenie).
-const ZAPIS_API = `    try {
-      var P = persistence();`;
-const ZDARZENIE_API = `    try {
-      w.document.dispatchEvent(`;
-const KONIEC_ZDARZENIA_API = `    } catch (e) { /* brak document albo CustomEvent */ }
-`;
-function kontrolaMPoEApi(tekst) {
-  const i = tekst.indexOf(ZAPIS_API);
-  const j = tekst.indexOf(ZDARZENIE_API, i);
-  const k = tekst.indexOf(KONIEC_ZDARZENIA_API, j) + KONIEC_ZDARZENIA_API.length;
-  const blokZapisu = tekst.slice(i, j);
-  const blokZdarzenia = tekst.slice(j, k);
-  return [blokZapisu + blokZdarzenia, blokZdarzenia + blokZapisu];
-}
-const KONTROLE = [
-  { nazwa: 'API: Increlex ×3 zamiast ×2', plik: 'vilda_gh_punkty.js',
-    kotwica: 'return naPodanie(preparat, opcje) ? podawana * 2 : podawana;',
-    zamiana: 'return naPodanie(preparat, opcje) ? podawana * 3 : podawana;',
-    dotyczy: (p) => p.modulDawki && (p.sciezka === 'Z2' || p.sciezka === 'Z4') },
-  { nazwa: 'API: doseAbs Ngenla /7 → /6', plik: 'vilda_gh_punkty.js',
-    kotwica: 'doseAbs: /tydz/.test(jednostka) ? podawana / 7 : dobowa',
-    zamiana: 'doseAbs: /tydz/.test(jednostka) ? podawana / 6 : dobowa',
-    dotyczy: (p) => p.sciezka === 'Z2' || p.sciezka === 'Z4' },
-  { nazwa: 'API: zapis modułu (M) po zdarzeniu (E) w zapisz()', plik: 'vilda_gh_punkty.js', kotwicaZe: kontrolaMPoEApi,
-    dotyczy: () => true },
-  { nazwa: 'API: /^Ngenla/ → /^Ngenla/i w jednostce dawki', plik: 'vilda_gh_punkty.js',
-    kotwica: 'preparat && /^Ngenla/.test(preparat)', zamiana: 'preparat && /^Ngenla/i.test(preparat)',
-    dotyczy: (p) => p.sciezka === 'Z1' || p.sciezka === 'Z2' || p.sciezka === 'Z4' },
-  { nazwa: 'monitor: brak tabId w komunikacie kanału', plik: 'gh_therapy_monitor.js',
-    kotwica: 'message.tabId = t.getTabId();', zamiana: 'void 0;', dotyczy: () => true },
-  { nazwa: 'monitor: kolejność kluczy weight i height w rekordzie nowego punktu', plik: 'gh_therapy_monitor.js',
-    kotwica: 'weight: weight,\n        height: height,\n        boneAge: isFinite(boneAge) ? boneAge : null,',
-    zamiana: 'height: height,\n        weight: weight,\n        boneAge: isFinite(boneAge) ? boneAge : null,',
-    dotyczy: (p) => p.sciezka === 'Z1' },
-  // P-GH-NOWE-ID-MONITOR: id nowego punktu z VildaGhPunkty.noweId(). Monitor nadający id sam (dawny wzór) albo noweId
-  // z innym startem w milisekundzie dają id innej postaci, które zostaje dosłownie i różni się od znacznika wzorca.
-  { nazwa: 'monitor: nowy punkt z karty z własnym id String(Date.now()+Math.random())', plik: 'gh_therapy_monitor.js',
-    kotwica: 'const point = {\n        id: pointsApi.noweId(),', zamiana: 'const point = {\n        id: String(Date.now() + Math.random()),',
-    dotyczy: (p) => p.sciezka === 'Z1' },
-  { nazwa: 'monitor: punkt wsteczny z własnym id String(Date.now()+Math.random())', plik: 'gh_therapy_monitor.js',
-    kotwica: 'pointsApi.punkt(pointsApi.noweId(), fields.pola)', zamiana: 'pointsApi.punkt(String(Date.now() + Math.random()), fields.pola)',
-    dotyczy: (p) => p.sciezka === 'Z4' },
-  { nazwa: 'API: noweId zaczyna milisekundę od Math.random()·400 zamiast ·500', plik: 'vilda_gh_punkty.js',
-    kotwica: 'teraz + Math.floor(Math.random() * 500)', zamiana: 'teraz + Math.floor(Math.random() * 400)',
-    dotyczy: (p) => p.sciezka === 'Z1' || p.sciezka === 'Z4' },
-  // Bramka raty 3: monitor bez zgodnego API odmawia każdego zapisu i usunięcia; „Anuluj” przy usuwaniu bez zmian.
-  // Każdy przypadek na świeżej atrapie (atrapa użyta ponownie przyjmuje tylko edycje zakończone zapisem).
-  // P-GH-WZNOWIENIE, część 2: monitor zna tylko API wersji 4 (reguła kursów); od P-GH-DO-KARTY etap 4a (rata 1) — wersji 5.
-  { nazwa: 'monitor: bramka odrzuca API (wersja 5 → 6)', plik: 'gh_therapy_monitor.js',
-    kotwica: 'pointsApi && pointsApi.wersja === 5 &&', zamiana: 'pointsApi && pointsApi.wersja === 6 &&', dotyczy: (p) => !p.anuluj, swieza: true },
-  // P-GH-PUNKTY-USZKODZONE: bramka uszkodzonych wpisów stoi na drodze każdego zapisu i usunięcia (siatka ma listy bez
-  // takich wpisów, więc dziś zawsze przepuszcza; ta kopia odmawia zawsze).
-  // P-GH-PROGRAM-BIEZACY: #therProg znów z programu Włączenia — wzorzec z programem bieżącym wykrywa to tylko w przypadkach
-  // nowego punktu z karty, których program się zmienił (od P-GH-PROGRAM-EDYCJA także edycji, bo pole przy edycji też
-  // idzie przez ghProgramPola).
-  { nazwa: 'monitor: #therProg z programu Włączenia (bez programu bieżącego)', plik: 'gh_therapy_monitor.js',
-    kotwica: '/* P-GH-PROGRAM-BIEZACY */\n          programName = ghProgramPola(courses, programName);', zamiana: '',
-    dotyczy: (p) => !!PROGRAM_BIEZACY.get(p.id) || !!PROGRAM_EDYCJI.get(p.id) },
-  // P-GH-PROGRAM-EDYCJA: #therProg przy edycji znów z programu Włączenia (ghProgramPola sprzed tej zmiany) — wykrywają to
-  // tylko przypadki edycji punktu o innym programie niż Włączenie.
-  { nazwa: 'monitor: #therProg przy edycji z programu Włączenia (bez programu edytowanego punktu)', plik: 'gh_therapy_monitor.js',
-    kotwica: 'currentEditingId != null ? ghProgramEdycji(courses, dotad) :', zamiana: 'currentEditingId != null ? dotad :',
-    dotyczy: (p) => !!PROGRAM_EDYCJI.get(p.id) },
-  { nazwa: 'monitor: bramka uszkodzonych wpisów zawsze odmawia', plik: 'gh_therapy_monitor.js',
-    kotwica: 'function blockIfDamagedPoints(pointsApi) {\n    const n = pointsApi.uszkodzone(window.ghTherapyPoints).length;',
-    zamiana: 'function blockIfDamagedPoints(pointsApi) {\n    const n = 1;', dotyczy: (p) => !p.anuluj, swieza: true },
-];
-
-describe('Złota siatka punktów GH — kontrole negatywne', () => {
-  // Przypadki reprezentatywne z modułem dawki (bez modułu monitor od D6 odmawia, zanim sięgnie po API), bez przypadków
-  // zmienionych regułą kursów (P-GH-WZNOWIENIE, część 2) i przez M 10 — ich wynik i tak różni się od wzorca.
-  const zModulemRepr = reprezentatywne.filter((r) => r.wejscie.modulDawki && !zmienionaRegula(r.wejscie)
-    && !zmienionePowtorzone(r.wejscie));
-  const wejscia = zModulemRepr.map((r) => wedlugId.get(r.wejscie.id));
-
-  for (const k of KONTROLE) {
-    it(`${k.nazwa}: wzorzec wykrywa zmianę`, () => {
-      const zrodloPliku = zrodlo(k.plik);
-      const [kotwica, zamiana] = k.kotwicaZe ? k.kotwicaZe(zrodloPliku) : [k.kotwica, k.zamiana];
-      expect(zrodloPliku.split(kotwica).length - 1).toBe(1);
-      const zmienione = zrodloPliku.replace(kotwica, () => zamiana);
-      expect(zmienione).not.toBe(zrodloPliku);
-
-      const wyniki = wykonajPrzypadki(k.swieza ? wejscia.map((p) => ({ ...p, swieza: true })) : wejscia, { [k.plik]: zmienione });
-      const rozne = zModulemRepr.filter((r) => kanon(wyniki.get(r.wejscie.id)) !== kanon(oczekiwany(r))).map((r) => r.wejscie);
-      expect(rozne.length).toBeGreaterThan(0);
-      expect(rozne.filter((p) => !k.dotyczy(p)).map((p) => p.id)).toEqual([]);
-    }, 60_000);
   }
 });

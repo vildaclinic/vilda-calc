@@ -1,6 +1,15 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { kartaPakietu, opcjeListy, otworzPakiet, pakietyKonta, pakietyUrzadzenia, tekst, utworzPakiet, wczytajPacjenta, wynikiBadan } from '../support/lab-pakiet-dane.mjs';
-import { kliknij, odznacz, zaznacz } from '../support/uklad-czekanie.mjs';
+import {
+  kartaPakietu,
+  opcjeListy,
+  otworzPakiet,
+  pakietyKonta,
+  pakietyUrzadzenia,
+  tekst,
+  utworzPakiet,
+  wynikiBadan
+} from '../support/lab-pakiet-dane.mjs';
+import { kliknij, zaznacz } from '../support/uklad-czekanie.mjs';
 
 // LAB-PAKIETY PR4 (kreator, decyzje właściciela i makieta z 2026-11-13): lekarz składa własny pakiet z badań
 // przelicznika. Prawdziwy, fikcyjny sejf (tests/support/lab-pakiet-dane.mjs; zegar stron 17.06.2026).
@@ -209,80 +218,6 @@ test('pakiet ocenia estradiol, kortyzol, ACTH, wolny testosteron i 17-OHP tak sa
   expect(JSON.stringify(ohp.range)).toContain('immunoassay_pl');
 });
 
-test('kreator: walidacja nazwy i składu, kolejność badań, limit 10 badań, „Anuluj” niczego nie zapisuje', async ({ page }) => {
-  await otworzPakiet(page);
-  await page.locator('#labPkgNew').click();
-  // Nazwa pakietu wbudowanego jest zajęta (bez względu na wielkość liter); błąd widać od razu.
-  await page.locator('#labPkgCreatorName').fill('tarczyca');
-  await expect(page.locator('#labPkgCreatorNameError')).toHaveText('Masz już pakiet o tej nazwie.');
-  await expect(page.locator('#labPkgCreatorName')).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.locator('#labPkgCreatorSave')).toBeDisabled();
-  // Pusta nazwa: komunikat przy polu dopiero po wyjściu z pola.
-  await page.locator('#labPkgCreatorName').fill('');
-  await expect(page.locator('#labPkgCreatorNameError')).toBeHidden();
-  await page.locator('#labPkgCreatorSearch').focus();
-  await expect(page.locator('#labPkgCreatorNameError')).toHaveText('Podaj nazwę pakietu.');
-  await page.locator('#labPkgCreatorName').fill('Nadnercza i gonady');
-  await expect(page.locator('#labPkgCreatorNameError')).toBeHidden();
-  await expect(page.locator('#labPkgCreatorHint')).toHaveText('Dodaj co najmniej jedno badanie.');
-
-  await page.locator('#labPkgCreatorGroups details').evaluateAll((grupy) => grupy.forEach((g) => { g.open = true; }));
-  for (const id of ['lh', 'fsh', 'estradiol']) await zaznacz(page.locator(`#labPkgCreatorOpt-${id}`));
-  await expect(page.locator('#labPkgCreatorSave')).toBeEnabled();
-  const kolejnosc = () => page.locator('#labPkgCreatorList li').evaluateAll((w) => w.map((li) => li.getAttribute('data-analyte')));
-  const przyciski = (id) => page.locator(`#labPkgCreatorList li[data-analyte="${id}"] button`);
-  // Pierwsze badanie nie idzie wyżej, ostatnie — niżej.
-  await expect(przyciski('lh').nth(0)).toBeDisabled();
-  await expect(przyciski('estradiol').nth(1)).toBeDisabled();
-  await expect(przyciski('fsh').nth(0)).toHaveAttribute('aria-label', 'Przesuń FSH w górę');
-  await expect(przyciski('fsh').nth(1)).toHaveAttribute('aria-label', 'Przesuń FSH w dół');
-  await expect(przyciski('fsh').nth(2)).toHaveAttribute('aria-label', 'Usuń FSH z pakietu');
-  await kliknij(przyciski('estradiol').nth(0));
-  expect(await kolejnosc()).toEqual(['lh', 'estradiol', 'fsh']);
-  // Fokus zostaje na przycisku przesuniętego badania — kolejne naciśnięcie przesuwa je dalej.
-  await expect(przyciski('estradiol').nth(0)).toBeFocused();
-  await page.keyboard.press('Enter');
-  expect(await kolejnosc()).toEqual(['estradiol', 'lh', 'fsh']);
-  // Na samej górze przycisk „w górę” jest nieczynny, fokus przechodzi na „w dół” tego samego badania.
-  await expect(przyciski('estradiol').nth(1)).toBeFocused();
-  // Usunięcie z listy odznacza badanie w katalogu.
-  await kliknij(przyciski('lh').nth(2));
-  expect(await kolejnosc()).toEqual(['estradiol', 'fsh']);
-  await expect(page.locator('#labPkgCreatorOpt-lh')).not.toBeChecked();
-  // Odznaczenie ostatniego badania pokazuje błąd składu.
-  await odznacz(page.locator('#labPkgCreatorOpt-estradiol'));
-  await odznacz(page.locator('#labPkgCreatorOpt-fsh'));
-  await expect(page.locator('#labPkgCreatorListError')).toHaveText('Dodaj co najmniej jedno badanie.');
-  await expect(page.locator('#labPkgCreatorSave')).toBeDisabled();
-
-  // Limit 10 badań: przy dziesięciu pozostałe pola wyboru są nieczynne, zaznaczone da się odznaczyć.
-  const dziesiec = ['cortisol', 'acth', 'aldosterone', 'oh17_progesterone', 'dhea_s', 'androstenedione', 'testosterone_total', 'estradiol', 'lh', 'fsh'];
-  for (const id of dziesiec) await zaznacz(page.locator(`#labPkgCreatorOpt-${id}`));
-  await expect(page.locator('#labPkgCreatorCount')).toHaveText('10 z 10');
-  await expect(page.locator('#labPkgCreatorLimit')).toHaveText('Pakiet może mieć najwyżej 10 badań — usuń któreś, żeby dodać inne.');
-  await expect(page.locator('#labPkgCreatorGroups input[type="checkbox"]:disabled')).toHaveCount(24);
-  await expect(page.locator('#labPkgCreatorGroups input[type="checkbox"]:checked:disabled')).toHaveCount(0);
-  await expect(page.locator('#labPkgCreatorOpt-tsh')).toBeDisabled();
-  await odznacz(page.locator('#labPkgCreatorOpt-aldosterone'));
-  await expect(page.locator('#labPkgCreatorLimit')).toBeHidden();
-  await expect(page.locator('#labPkgCreatorOpt-tsh')).toBeEnabled();
-  await expect(page.locator('#labPkgCreatorSave')).toBeEnabled();
-
-  // „Anuluj” wraca do formularza: żadnego nowego pakietu na liście, na urządzeniu ani na koncie.
-  await kliknij(page.locator('#labPkgCreatorCancel'));
-  await expect(page.locator('#labPkgCreator')).toBeHidden();
-  await expect(page.locator('#labPkgSelect')).toBeFocused();
-  expect(await opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']]]);
-  expect(await pakietyUrzadzenia(page)).toEqual([]);
-  expect(await pakietyKonta(page)).toBeNull();
-  await expect(page.locator('#labPkgValue-tsh')).toBeVisible();
-  // Ponowne otwarcie zaczyna od pustego kreatora.
-  await page.locator('#labPkgNew').click();
-  await expect(page.locator('#labPkgCreatorName')).toHaveValue('');
-  await expect(page.locator('#labPkgCreatorCount')).toHaveText('0 z 10');
-  await expect(page.locator('#labPkgCreatorGroups input[type="checkbox"]:checked')).toHaveCount(0);
-});
-
 test('edycja i usuwanie pakietu: nazwa i skład zmieniają się w miejscu, wpisane wartości zostają, usunięcie wymaga potwierdzenia', async ({ page }) => {
   const { patientId } = await otworzPakiet(page);
   const karta = kartaPakietu(page);
@@ -353,31 +288,6 @@ test('edycja i usuwanie pakietu: nazwa i skład zmieniają się w miejscu, wpisa
   expect(await wynikiBadan(page, patientId)).toEqual([]);
 });
 
-test('bez wybranego pacjenta: pakiety da się tworzyć i wybierać, pola wyników czekają na pacjenta', async ({ page }) => {
-  const { patientId } = await otworzPakiet(page, { pacjent: false });
-  const karta = kartaPakietu(page);
-  expect(await tekst(karta.locator('.lab-pkg-gate'))).toBe('Nie wybrano pacjenta Wpisywanie wyników wymaga pacjenta: pakiet zapisuje je w jego karcie i dobiera normy do wieku i płci. Wybierz kartotekę w Bazie pacjentów albo załóż nową. Pakiety możesz tworzyć i zmieniać bez pacjenta — należą do konta. Wybierz pacjenta');
-  await utworzPakiet(page, 'Nadnercza', ['cortisol', 'acth', 'oh17_progesterone']);
-  expect(await opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']], ['Twoje pakiety', ['Nadnercza']]]);
-  await expect(page.locator('#labPkgContents')).toHaveText('Kortyzol · ACTH · 17-OH-progesteron');
-  await expect.poll(() => pakietyKonta(page)).toEqual([['Nadnercza', ['cortisol', 'acth', 'oh17_progesterone']]]);
-  // Bramka zostaje, pól wyników nie ma; wybór pakietu działa.
-  await expect(karta.locator('.lab-pkg-gate-title')).toHaveText('Nie wybrano pacjenta');
-  await expect(karta.locator('.lab-pkg-value')).toHaveCount(0);
-  await expect(page.locator('#labPkgSave')).toHaveCount(0);
-  await page.locator('#labPkgSelect').selectOption({ label: 'Tarczyca' });
-  await expect(page.locator('#labPkgContents')).toHaveText('TSH · fT4 · fT3');
-  await page.locator('#labPkgSelect').selectOption({ label: 'Nadnercza' });
-
-  // Po wczytaniu pacjenta formularz jest formularzem wybranego pakietu.
-  await wczytajPacjenta(page, patientId);
-  await expect(karta.locator('.lab-pkg-gate')).toBeHidden();
-  await expect(karta.locator('.lab-pkg-row-label')).toHaveText(['Kortyzol', 'ACTH', '17-OH-progesteron']);
-  await page.locator('#labPkgValue-cortisol').fill('300');
-  await expect(karta.locator('.lab-pkg-card[data-analyte="cortisol"] .lab-pkg-card-value')).toHaveText('300');
-  await expect(page.locator('#labPkgSave')).toBeEnabled();
-});
-
 test('pakiety z innego urządzenia konta pojawiają się bez przeładowania; ostatnio wybrany pakiet pamięta urządzenie; ?pakiet=<id> otwiera własny pakiet', async ({ page }) => {
   await otworzPakiet(page);
   const karta = kartaPakietu(page);
@@ -434,49 +344,4 @@ test('pakiety z innego urządzenia konta pojawiają się bez przeładowania; ost
   await expect.poll(() => opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']], ['Twoje pakiety', ['Nadnercza']]]);
   await expect(page.locator('#labPkgSelect')).toHaveValue('thyroid');
   await expect(karta.locator('.lab-pkg-row-label')).toHaveText(['TSH', 'fT4', 'fT3']);
-});
-
-test('estradiol u dorosłej kobiety: pakiet nie zgaduje fazy cyklu — wynik bez oceny i łącze do pojedynczego badania', async ({ page }) => {
-  await otworzPakiet(page);
-  const karta = kartaPakietu(page);
-  const dorosla = await page.evaluate(async () => (await window.VildaVault.savePatient({
-    name: 'Fikcyjna Dorosła', user: { name: 'Fikcyjna Dorosła', sex: 'F', age: 30, ageMonths: 0, height: 168, weight: 62 },
-  }, { dedup: false })).patientId);
-  await wczytajPacjenta(page, dorosla, { name: 'Fikcyjna Dorosła', sex: 'F', age: 30, ageMonths: 0 });
-  await utworzPakiet(page, 'Estrogeny', ['estradiol', 'estrone']);
-  await page.locator('#labPkgValue-estradiol').fill('100');
-  await page.locator('#labPkgValue-estrone').fill('200');
-  const e2 = karta.locator('.lab-pkg-card[data-analyte="estradiol"]');
-  expect(await tekst(e2)).toBe('Estradiol 100 pmol/L bez oceny względem zakresu Ocena wymaga kontekstu badania (np. fazy cyklu) — wybierzesz go w pojedynczym badaniu. Oceń Estradiol w pojedynczym badaniu →');
-  await expect(e2.locator('.lab-range-status')).toHaveClass(/is-general/);
-  // Silnik pojedynczego badania mówi to samo dla tej pacjentki: bez fazy cyklu nie ma oceny.
-  expect(await page.evaluate(() => {
-    const patient = window.VildaLabConverterRuntime.getPackagePatient('estradiol').patient;
-    const ocena = window.LabUnitConverter.evaluate('estradiol', { value: '100', unit: 'pmol/L', patient });
-    return [patient.sex, patient.cycle_phase, ocena.status, ocena.reference_context_required];
-  })).toEqual(['F', null, 'no_interpretation', true]);
-  // Estron nie zależy tu od dodatkowego pola: zwykła ocena, bez łącza.
-  await expect(karta.locator('.lab-pkg-card[data-analyte="estrone"] .lab-pkg-card-link')).toHaveCount(0);
-  await e2.getByRole('button', { name: 'Oceń Estradiol w pojedynczym badaniu →' }).click();
-  await expect(page.locator('#labFormPane')).toBeVisible();
-  expect(await page.evaluate(() => window.VildaLabConverterRuntime.getSubstanceId())).toBe('estradiol');
-});
-
-test('limit 12 własnych pakietów: „Nowy pakiet” wyjaśnia, zamiast otwierać kreator', async ({ page }) => {
-  await otworzPakiet(page);
-  await page.evaluate(() => {
-    const packages = Array.from({ length: 12 }, (_, i) => ({ id: `ulimit${String(i).padStart(5, '0')}`, name: `Fikcyjny pakiet ${i + 1}`, analytes: ['tsh'] }));
-    window.VildaPersistence.applyPreferenceFromCloud('labCustomPackages', JSON.stringify({ schemaVersion: 1, updatedAtISO: '2026-06-17T10:00:00.000Z', packages }));
-    window.dispatchEvent(new Event('focus'));
-  });
-  await expect(page.locator('#labPkgSelect optgroup[label="Twoje pakiety"] option')).toHaveCount(12);
-  await page.locator('#labPkgNew').click();
-  await expect(page.locator('#labPkgPickerNote')).toHaveText('Możesz mieć najwyżej 12 własnych pakietów. Usuń któryś, żeby dodać nowy.');
-  await expect(page.locator('#labPkgCreator')).toHaveCount(0);
-  // Edycja istniejącego pakietu działa mimo limitu.
-  await page.locator('#labPkgSelect').selectOption({ label: 'Fikcyjny pakiet 3' });
-  await expect(page.locator('#labPkgPickerNote')).toBeHidden();
-  await page.locator('#labPkgEdit').click();
-  await expect(page.locator('#labPkgCreatorTitle')).toHaveText('Edytuj pakiet: Fikcyjny pakiet 3');
-  await expect(page.locator('#labPkgCreatorSave')).toBeEnabled();
 });

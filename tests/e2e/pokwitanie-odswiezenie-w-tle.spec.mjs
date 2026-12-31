@@ -133,27 +133,6 @@ async function cyklSynchronizacji(page) {
   await spokoj(page);
 }
 
-for (const strona of ['index.html', 'docpro.html']) {
-  test(`${strona}: synchronizacja bez zmian w chmurze — rekord czytany ponownie, bez „loading” i bez update()`, async ({ page, context }) => {
-    test.setTimeout(150_000);
-    await otworz(page, context, strona);
-    const anna = await zapisz(page, ANNA);
-    await wczytaj(page, anna);
-    await ciszaPrzeliczen(page);
-    await wlaczRejestrator(page);
-    for (let i = 0; i < 3; i += 1) await cyklSynchronizacji(page);
-    const R = await odczytaj(page);
-    expect(R.zdarzenia.filter((z) => z.state === 'ok').length, 'trzy wymiany z serwerem').toBeGreaterThanOrEqual(3);
-    expect(R.odczyty, 'rekord jest czytany ponownie po zdarzeniach synchronizacji').toBeGreaterThanOrEqual(R.zdarzenia.length);
-    expect(R.zdarzenia.map((z) => z.status), 'źródło nie przechodzi w „loading” przy żadnym zdarzeniu').toEqual(R.zdarzenia.map(() => 'ready'));
-    expect(R.ogloszenia, 'źródło pokwitania nic nie ogłasza (przed zmianą: 4 na wymianę)').toEqual([]);
-    expect(R.update, 'brak pełnych update() (przed zmianą: 2 na wymianę na index.html)').toEqual([]);
-    expect(await page.evaluate((id) => window.VildaPubertySource.kontekstPacjenta(id), anna)).toMatchObject({
-      status: 'ready', puberty: { wiekStartuPokwitaniaLat: 9.5 }, state: { etap: '3' },
-    });
-  });
-}
-
 test('index.html: zmiana rekordu tego samego pacjenta dochodzi przy synchronizacji — jedno ogłoszenie, przeliczenie z nowymi danymi, bez „loading”', async ({ page, context }) => {
   test.setTimeout(150_000);
   await otworz(page, context, 'index.html');

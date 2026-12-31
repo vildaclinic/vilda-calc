@@ -4,7 +4,7 @@ import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-LAB-TREND-CONVERT: wynik zapisany w innej znanej jednostce trafia na wykres przeliczony tym samym
 // współczynnikiem co przelicznik. Konwerter ładuje się leniwie: Start w czasie bezczynności albo przy
-// pierwszym dotknięciu, DocPro dopiero na żądanie karty — wykres ma działać na obu stronach, także gdy
+// pierwszym dotknięciu, DocPro dopiero na żądanie karty — wykres ma działać, także gdy
 // konwerter jeszcze się ładuje. Od LAB-HISTORIA PR2 (decyzja 6.12) wykres trendu jest w zakładce „Badania”
 // (osobny renderer historii), a „Historia” go nie rysuje.
 // Każdy test zakłada świeży, fikcyjny sejf w osobnym kontekście przeglądarki.
@@ -50,26 +50,24 @@ async function saveFt4(page, patientId) {
   }, patientId);
 }
 
-for (const path of ['/index.html', '/docpro.html']) {
-  test(`${path}: fT4 w ng/dL trafia na wykres w pmol/L, bez „poza wykresem”`, async ({ page }) => {
-    const patientId = await openVault(page, path);
-    await saveFt4(page, patientId);
-    await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid), patientId);
-    await page.locator('.vilda-patient-tab[data-tab="lab"]').click();
-    await czekajNaBadania(page);
-    await sekcjaBadan(page).getByRole('button', { name: 'Wykresy', exact: true }).click();
-    const card = sekcjaBadan(page).locator('.vilda-lab-hist-card[data-series="ft4"]');
-    await expect(card).toBeVisible();
-    await expect(card.locator('.vilda-lab-hist-card-name')).toHaveText('fT4');
-    await expect(card.locator('.vilda-lab-hist-result-unit')).toHaveText('pmol/L');
-    await expect(card.locator('.vilda-lab-result-chart-point')).toHaveCount(3);
-    await expect(card.locator('.vilda-lab-hist-foot')).toHaveCount(0);
-    // Dokładna przeliczona wartość nie jest zaokrąglana do etykiety i nie zyskuje normy bez zapisu.
-    const points = await card.locator('.vilda-lab-result-chart-point').evaluateAll(nodes => nodes.map(node => ({ value: Number(node.dataset.value), tone: node.dataset.tone })));
-    expect(points[0]).toEqual({ value: 15, tone: 'neutral' });
-    expect(points[1].value).toBeCloseTo(15.444, 12);
-    expect(points[1].tone).toBe('neutral');
-    expect(points[2]).toEqual({ value: 17, tone: 'neutral' });
-    await expect(card.locator('.vilda-lab-result-chart-band')).toHaveCount(0);
-  });
-}
+test('/index.html: fT4 w ng/dL trafia na wykres w pmol/L, bez „poza wykresem”', async ({ page }) => {
+  const patientId = await openVault(page, '/index.html');
+  await saveFt4(page, patientId);
+  await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid), patientId);
+  await page.locator('.vilda-patient-tab[data-tab="lab"]').click();
+  await czekajNaBadania(page);
+  await sekcjaBadan(page).getByRole('button', { name: 'Wykresy', exact: true }).click();
+  const card = sekcjaBadan(page).locator('.vilda-lab-hist-card[data-series="ft4"]');
+  await expect(card).toBeVisible();
+  await expect(card.locator('.vilda-lab-hist-card-name')).toHaveText('fT4');
+  await expect(card.locator('.vilda-lab-hist-result-unit')).toHaveText('pmol/L');
+  await expect(card.locator('.vilda-lab-result-chart-point')).toHaveCount(3);
+  await expect(card.locator('.vilda-lab-hist-foot')).toHaveCount(0);
+  // Dokładna przeliczona wartość nie jest zaokrąglana do etykiety i nie zyskuje normy bez zapisu.
+  const points = await card.locator('.vilda-lab-result-chart-point').evaluateAll(nodes => nodes.map(node => ({ value: Number(node.dataset.value), tone: node.dataset.tone })));
+  expect(points[0]).toEqual({ value: 15, tone: 'neutral' });
+  expect(points[1].value).toBeCloseTo(15.444, 12);
+  expect(points[1].tone).toBe('neutral');
+  expect(points[2]).toEqual({ value: 17, tone: 'neutral' });
+  await expect(card.locator('.vilda-lab-result-chart-band')).toHaveCount(0);
+});

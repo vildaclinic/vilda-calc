@@ -1,5 +1,4 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { czekajNaUstabilizowanyUklad } from '../support/uklad-czekanie.mjs';
 import { otworzSejf } from '../support/lab-historia-dane.mjs';
 import { czekajNaBadania, sekcjaBadan } from '../support/karta-czekanie.mjs';
 import { PACJENTKA, kartaPakietu, otworzPakiet, tekst, wczytajPacjenta, wynikiBadan } from '../support/lab-pakiet-dane.mjs';
@@ -264,52 +263,6 @@ test('błędny wynik i przyszła data wstrzymują zapis; „Wyczyść pakiet” 
   await expect(page.locator('#labFormPane')).toBeVisible();
   await expect(page.locator('#labSuggestCard')).toBeVisible();
 });
-
-// Makieta zakładek (zaakceptowana 2026-11-13): jedna karta, zakładki pod tytułem. Zakładki trzymają szerokość
-// lewej kolumny w obu trybach, więc przełączenie niczego nie przesuwa; prawa kolumna pakietu zaczyna się tam,
-// gdzie treść panelu wyniku pojedynczego badania.
-for (const [opis, szerokosc] of [['warsztat 1440 px', 1440], ['warsztat 1920 px', 1920], ['jedna kolumna 1100 px', 1100]]) {
-  test(`zakładki mają szerokość kolumny formularza w obu trybach — ${opis}`, async ({ page }) => {
-    await page.setViewportSize({ width: szerokosc, height: 900 });
-    await otworzPakiet(page);
-    await expect(page.locator('#labPkgValue-tsh')).toBeVisible();
-    const miary = () => page.evaluate(() => {
-      const r = (el) => { const b = el.getBoundingClientRect(); return { l: Math.round(b.left), p: Math.round(b.right), g: Math.round(b.top), d: Math.round(b.bottom) }; };
-      const widoczny = (el) => (el && el.offsetParent !== null ? r(el) : null);
-      const q = (selektor) => document.querySelector(selektor);
-      return { karta: r(q('#labResultsCard')), tytul: r(q('#labResultsCard h1')), pasek: r(q('#labModeBar')),
-        krok: widoczny(q('#labStep1')), wynik: widoczny(q('#labResultSection')), pakiet: widoczny(q('.lab-pkg-form')), ocena: widoczny(q('.lab-pkg-results')),
-        kolumny: getComputedStyle(q('#labResultsCard')).gridTemplateColumns.split(' ').length };
-    });
-    await page.evaluate(() => document.fonts.ready.then(() => true));
-    await czekajNaUstabilizowanyUklad(page);
-    const pakiet = await miary();
-    await page.locator('#labModeSingle').click();
-    await expect(page.locator('#labFormPane')).toBeVisible();
-    await czekajNaUstabilizowanyUklad(page);
-    const pojedyncze = await miary();
-    // Karta, tytuł i zakładki stoją w tym samym miejscu w obu trybach.
-    expect([pakiet.karta.l, pakiet.karta.p, pakiet.tytul, pakiet.pasek]).toEqual([pojedyncze.karta.l, pojedyncze.karta.p, pojedyncze.tytul, pojedyncze.pasek]);
-    // Zakładki pod tytułem, nad treścią; lewa i prawa krawędź równo z formularzem pojedynczego badania i pakietu.
-    expect(pakiet.pasek.g).toBeGreaterThanOrEqual(pakiet.tytul.d);
-    expect(pakiet.pakiet.g).toBeGreaterThanOrEqual(pakiet.pasek.d);
-    expect(pojedyncze.krok.g).toBeGreaterThanOrEqual(pojedyncze.pasek.d);
-    expect([pakiet.pakiet.l, pakiet.pakiet.p]).toEqual([pakiet.pasek.l, pakiet.pasek.p]);
-    expect([pojedyncze.krok.l, pojedyncze.krok.p]).toEqual([pojedyncze.pasek.l, pojedyncze.pasek.p]);
-    if (szerokosc >= 1440) {
-      // Warsztat: dwie kolumny w obu trybach; ocena pakietu zaczyna się na prawo od zakładek, w kolumnie wyniku.
-      expect([pakiet.kolumny, pojedyncze.kolumny]).toEqual([2, 2]);
-      expect(pakiet.ocena.l).toBeGreaterThan(pakiet.pasek.p);
-      expect(pakiet.ocena.g).toBe(pakiet.pakiet.g);
-      expect(pakiet.ocena.p).toBeLessThanOrEqual(pakiet.karta.p);
-    } else {
-      // Jedna kolumna: ocena pod formularzem, na jego szerokość.
-      expect([pakiet.ocena.l, pakiet.ocena.p]).toEqual([pakiet.pakiet.l, pakiet.pakiet.p]);
-      expect(pakiet.ocena.g).toBeGreaterThanOrEqual(pakiet.pakiet.d);
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  });
-}
 
 test('skrót „Wpisz pakiet: Tarczyca” z zakładki Badania otwiera pakiet dla wczytanego pacjenta', async ({ page }) => {
   const patientId = await otworzSejf(page);

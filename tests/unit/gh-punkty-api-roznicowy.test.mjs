@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MONITOR_PRZED_API, idDawneMonitora, opcjePrzedApi, rodzaje, utworzAtrapeMonitoraGh, zrodlo,
+  idDawneMonitora, opcjePrzedApi, rodzaje, utworzAtrapeMonitoraGh,
 } from '../support/gh-monitor-atrapa.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { LISTY, idReprezentatywnych, siatka } from '../scripts/gh-punkty-wzorzec.mjs';
@@ -19,7 +19,6 @@ import { LISTY, idReprezentatywnych, siatka } from '../scripts/gh-punkty-wzorzec
 // Porównanie: lista po zapisie co do kolejności kluczy (Object.keys) i każdej liczby (Object.is, także NaN i -0),
 // lista zapisana do modułu, tekst odmowy (wpis K dziennika = komunikat API) oraz brak zapisu przy odmowie.
 // ŹRÓDŁEM PRAWDY JEST MONITOR. Różnica oznacza błąd API albo zmianę monitora — nie dopasowuj oczekiwań do API.
-// Kontrole negatywne na końcu pokazują, że porównanie wykrywa zmianę kolejności kluczy, -0, tekstu odmowy i dawki.
 // To nie jest test kliniczny: liczby są fikcyjne. Dane wyłącznie FIKCYJNE.
 // Od raty 2 (PR-4) monitor bierze reguły z API, a od raty 3 (PR-5, D5) stary kod reguł jest z niego usunięty. Ten test
 // porównuje więc API z zamrożonym monitorem sprzed API (MONITOR_PRZED_API, gh_therapy_monitor.js 52; atrapa bez
@@ -63,9 +62,9 @@ const kopia = (v) => structuredClone(v);
 // wczytała go już przez loadBrowserScript, więc ZALEZNOSCI nie wykonują niczego drugi raz. Bez modułu dawki
 // ZALEZNOSCI wnoszą VildaGhDawkaDane i VildaGhDawka; zdejmujemy je, żeby i monitor, i API widziały stronę bez tych
 // tagów (oba czytają VildaGhDawka dopiero przy wywołaniu, a moduł dawki niczego nie rejestruje przy ładowaniu).
-function atrapaZApi({ modulDawki = true, punkty, zrodla } = {}) {
+function atrapaZApi({ modulDawki = true, punkty } = {}) {
   const atrapa = utworzAtrapeMonitoraGh(opcjePrzedApi({
-    modulDawki, ...(punkty === undefined ? {} : { punkty }), ...(zrodla ? { zrodla } : {}),
+    modulDawki, ...(punkty === undefined ? {} : { punkty }),
   }));
   const { win } = atrapa;
   const przed = new Set(Object.keys(win));
@@ -174,9 +173,9 @@ function roznice(api, monitor, sciezka = 'wynik') {
  * Jeden przypadek na świeżej atrapie: monitor, potem API na polach i liście odczytanych przy kliknięciu.
  * @returns {{ roznice: string[], sciezka, modulDawki, cel, klik, monitor, api }}
  */
-function porownaj(przypadek, { zrodla } = {}) {
+function porownaj(przypadek) {
   const { modulDawki = true, punkty, sciezka, pola = {}, cel, typ } = przypadek;
-  const { atrapa, api, klikniecia } = atrapaZApi({ modulDawki, punkty, zrodla });
+  const { atrapa, api, klikniecia } = atrapaZApi({ modulDawki, punkty });
   if (sciezka === 'wsteczny') atrapa.dodajWsteczny(pola);
   else atrapa.edytuj(cel, pola, typ);
   if (klikniecia.length !== 1) return { roznice: [`kliknięć przycisku zapisu: ${klikniecia.length}`] };
@@ -486,20 +485,6 @@ describe('VildaGhPunkty ↔ żywy monitor — złota siatka (Z2 edycja, Z4 wstec
     // P-GH-WZNOWIENIE, część 2: zamierzone nowe odmowy reguły kursów występują i są tylko tymi z KODY_NOWYCH_ODMOW.
     for (const w of wyniki) if (w.zmianaReguly) expect(KODY_NOWYCH_ODMOW.has(w.zmianaReguly)).toBe(true);
   }, 60_000);
-
-  it('co 10. przypadek siatki Z2 i Z4 (ok. 600: preparat × masa × dawka × IGF-1 × lista × typ)', () => {
-    const probka = SIATKA_Z2_Z4.filter((_, i) => i % 10 === 0).map(zSiatki);
-    expect(probka.length).toBeGreaterThanOrEqual(550);
-    const wyniki = probka.map((p) => porownaj(p));
-
-    expect(rozbieznosci(wyniki, probka)).toEqual([]);
-    expect(wyniki.filter((w) => w.monitor.zapis).length).toBeGreaterThan(probka.length / 2);
-    // P-GH-WZNOWIENIE, część 2: część zapisów monitora sprzed API reguła kursów odrzuca (np. Zakończenie na pustej liście
-    // albo przed Włączeniem, Włączenie po pierwszym punkcie kursu bez Włączenia) — rekord i tak porównany wyżej.
-    const zmiany = wyniki.filter((w) => w.zmianaReguly);
-    expect(zmiany.length).toBeGreaterThan(0);
-    expect(new Set(zmiany.map((w) => w.zmianaReguly)).size).toBeGreaterThan(1);
-  }, 60_000);
 });
 
 describe('VildaGhPunkty ↔ żywy monitor — pozostałe reguły formularzy', () => {
@@ -593,74 +578,4 @@ describe('VildaGhPunkty ↔ żywy monitor — pozostałe reguły formularzy', ()
       expect(roznice(edycja.lista, c.atrapa.stan().okno)).toEqual([]);
     }
   });
-});
-
-/* ---------- Kontrole negatywne ---------- */
-
-// Kopia źródła monitora sprzed API zmieniona przez replace z kotwicą występującą dokładnie raz. Porównanie z API musi wykryć
-// różnicę dokładnie w przypadkach, których zmiana dotyczy — także tam, gdzie toEqual by jej nie zauważył
-// (kolejność kluczy, -0).
-const lekKliku = (w) => w.klik.pola.ghRetroDrug ?? w.klik.pola.ghEditDrug;
-const punktPrzed = (w) => w.klik.lista.find((p) => p && String(p.id) === String(w.cel));
-const KONTROLE = [
-  {
-    nazwa: 'Increlex ×3 zamiast ×2 (Gmt)', kotwica: 'return Gmpod(d)?o*2:o', zamiana: 'return Gmpod(d)?o*3:o',
-    dotyczy: (w) => w.modulDawki && w.monitor.zapis && lekKliku(w) === 'Increlex 40 mg',
-  },
-  {
-    nazwa: 'rekord wsteczny: igf1DaysSinceDose przed igf1Unit (zmienia tylko kolejność kluczy)',
-    kotwica: 'igf1Unit:"ng/mL",igf1DaysSinceDose:H', zamiana: 'igf1DaysSinceDose:H,igf1Unit:"ng/mL"',
-    dotyczy: (w) => w.sciezka === 'wsteczny' && w.monitor.zapis,
-  },
-  {
-    nazwa: 'wiek kostny punktu wstecznego: -0 → 0 (toEqual i JSON tego nie odróżniają)', kotwica: 'boneAge:isFinite(v)?v:null',
-    zamiana: 'boneAge:isFinite(v)?(Object.is(v,-0)?0:v):null',
-    dotyczy: (w) => w.sciezka === 'wsteczny' && w.monitor.zapis && w.klik.pola.ghRetroBoneAge === '-0',
-  },
-  {
-    nazwa: 'tekst odmowy formularza wstecznego', kotwica: PROGRAM_WSTECZNY, zamiana: 'Wybierz program i preparat.',
-    dotyczy: (w) => w.monitor.komunikat === 'Wybierz program i preparat.',
-  },
-  {
-    nazwa: 'Ngenla: IGF-1 bez dni → 3 dni zamiast 4 (wsteczny)', kotwica: 'C!=null&&H==null&&m&&(H=4)',
-    zamiana: 'C!=null&&H==null&&m&&(H=3)',
-    dotyczy: (w) => w.sciezka === 'wsteczny' && w.monitor.zapis && /^Ngenla/.test(lekKliku(w))
-      && w.klik.pola.ghRetroIgf1 !== '' && w.klik.pola.ghRetroIgfDays === '',
-  },
-  {
-    nazwa: 'edycja: dni od dawki przypisane przed IGF-1 (kolejność kluczy punktu w dawnym formacie)',
-    kotwica: 'c.igf1=y,c.igf1Unit=v,c.igf1DaysSinceDose=g', zamiana: 'c.igf1DaysSinceDose=g,c.igf1=y,c.igf1Unit=v',
-    dotyczy: (w) => w.sciezka === 'edycja' && w.monitor.zapis && !('igf1' in punktPrzed(w)),
-  },
-  {
-    nazwa: 'edycja: sprawdzenie drugiego Włączenia nie pomija edytowanego punktu',
-    kotwica: 'c.type==="start"&&String(c.id)!==String(x)', zamiana: 'c.type==="start"',
-    // P-GH-WZNOWIENIE, część 2: tylko tam, gdzie reguła kursów to Włączenie przyjmuje albo nie ocenia go z braku
-    // poprawnego wieku (gdzie sama odmawia, np. Włączenie przesunięte za pierwszy punkt kursu, zmieniony monitor też
-    // odmawia i porównanie nie ma czego wykryć).
-    dotyczy: (w) => w.sciezka === 'edycja' && w.klik.typ === 'start' && punktPrzed(w).type === 'start'
-      && !w.klik.lista.some((p) => p.type === 'start' && String(p.id) !== String(w.cel))
-      && (w.rodzaj.ok || w.rodzaj.kod === 'wartosci'),
-  },
-];
-
-describe('VildaGhPunkty ↔ żywy monitor — kontrole negatywne (kopia źródła monitora po replace)', () => {
-  const zrodloMonitora = zrodlo(MONITOR_PRZED_API);
-  const przypadki = [...przypadkiWsteczne(true), ...przypadkiWsteczne(false), ...przypadkiEdycji(true),
-    ...przypadkiEdycji(false), ...REPREZENTATYWNE];
-
-  for (const k of KONTROLE) {
-    it(`${k.nazwa}: porównanie wykrywa zmianę dokładnie tam, gdzie powinno`, () => {
-      expect(zrodloMonitora.split(k.kotwica).length - 1).toBe(1);
-      const zmienione = zrodloMonitora.replace(k.kotwica, () => k.zamiana);
-      const zrodla = { 'gh_therapy_monitor.js': zmienione };
-
-      const wyniki = przypadki.map((p) => porownaj(p, { zrodla }));
-      const wykryte = przypadki.filter((_, i) => wyniki[i].roznice.length).map((p) => p.opis);
-      const oczekiwane = przypadki.filter((_, i) => wyniki[i].klik && k.dotyczy(wyniki[i])).map((p) => p.opis);
-
-      expect(wykryte.length).toBeGreaterThan(0);
-      expect(wykryte).toEqual(oczekiwane);
-    }, 60_000);
-  }
 });

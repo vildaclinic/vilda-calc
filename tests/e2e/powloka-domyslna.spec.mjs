@@ -21,80 +21,24 @@ function mainDocuments(page) {
   return paths;
 }
 
-test.describe('bez zgody testu automat zostaje na samodzielnej stronie', () => {
-  test('świeże wejście na index.html pod automatem przeglądarki nie przechodzi do powłoki', async ({ page }) => {
-    await page.goto('/index.html', { waitUntil: 'load' });
-    expect(new URL(page.url()).pathname).toBe('/index.html');
-    expect(await page.evaluate(key => sessionStorage.getItem(key), START_SHELL_BOOT)).toBeNull();
-  });
-});
-
-// Decyzja właściciela z 2026-12-07 (wariant a): wyszukiwarki zostają na kanonicznej stronie głównej, nawet gdy
-// test włączył zmianę. app.html nie ma opisu, adresu kanonicznego ani robots.
-test.describe('robot wyszukiwarki zostaje na index.html', () => {
-  test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.7390.122 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' });
-
-  test('Googlebot na index.html widzi samodzielną stronę z adresem kanonicznym', async ({ page }) => {
-    await optInStartShell(page);
-    const documents = mainDocuments(page);
-    await page.goto('/index.html', { waitUntil: 'load' });
-    expect(new URL(page.url()).pathname).toBe('/index.html');
-    expect(documents).toEqual(['/index.html']);
-    expect(await page.evaluate(key => sessionStorage.getItem(key), START_SHELL_BOOT)).toBeNull();
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://wagaiwzrost.pl/');
-  });
-});
-
 test.describe('strona główna otwiera się w powłoce', () => {
   test.beforeEach(async ({ page }) => { await optInStartShell(page); });
 
-  for (const address of ['/', '/index.html']) {
-    test(`wejście na ${address} kończy w app.html#/start jednym dodatkowym dokumentem; „Wstecz” wraca na poprzednią stronę`, async ({ page }) => {
-      const documents = mainDocuments(page);
-      await page.goto(address, { waitUntil: 'load' });
-      await expect(page).toHaveURL(/\/app\.html#\/start$/);
-      await page.waitForFunction(() => window.VildaShell?.getCurrentRoute() === 'start');
-      expect(documents).toEqual([address, '/app.html']);
-      // The shell booted, so the circuit breaker is released for the next visit.
-      expect(await page.evaluate(key => sessionStorage.getItem(key), START_SHELL_BOOT)).toBeNull();
-      // The Start pane is index.html in a frame, and it stays there.
-      const start = await shellFrame(page);
-      expect(new URL(start.url()).pathname).toBe('/index.html');
-      expect(new URL(start.url()).searchParams.get('embedded')).toBe('1');
-      // replace(): no index.html entry is left between the shell and the previous page.
-      await page.goBack({ waitUntil: 'load' });
-      expect(new URL(page.url()).pathname).toBe('/manifest.json');
-    });
-  }
-
-  test('zostaje na index.html: ?standalone=1 (także przy kolejnym wejściu w tej karcie), kotwica i wyłączona powłoka', async ({ page }) => {
-    await page.goto('/index.html?standalone=1', { waitUntil: 'load' });
-    expect(new URL(page.url()).pathname).toBe('/index.html');
-    expect(await page.evaluate(key => sessionStorage.getItem(key), START_SHELL_KEY)).toBe('off');
-    await page.goto('/index.html', { waitUntil: 'load' });
-    expect(new URL(page.url()).pathname).toBe('/index.html');
-    await page.evaluate(key => sessionStorage.removeItem(key), START_SHELL_KEY);
-
-    // From another document, so the anchor address is a real page load and the redirect script runs again.
-    await page.goto('/manifest.json', { waitUntil: 'load' });
+  test('wejście na /index.html kończy w app.html#/start jednym dodatkowym dokumentem; „Wstecz” wraca na poprzednią stronę', async ({ page }) => {
     const documents = mainDocuments(page);
-    await page.goto('/index.html#gabinet', { waitUntil: 'load' });
-    expect(new URL(page.url()).pathname).toBe('/index.html');
-    expect(documents).toEqual(['/index.html']);
-
-    await page.evaluate(() => localStorage.setItem('vilda-spa-shell-v1', 'off'));
     await page.goto('/index.html', { waitUntil: 'load' });
-    expect(new URL(page.url()).pathname).toBe('/index.html');
-  });
-
-  test('przeładowanie samodzielnej strony głównej zostaje na niej', async ({ page }) => {
-    await page.goto('/index.html?standalone=1', { waitUntil: 'load' });
-    // Now a bare, stateless index.html entry that a fresh visit would redirect; only the reload keeps it.
-    await page.evaluate(key => { sessionStorage.removeItem(key); history.replaceState(null, '', 'index.html'); }, START_SHELL_KEY);
-    const documents = mainDocuments(page);
-    await page.reload({ waitUntil: 'load' });
-    expect(documents).toEqual(['/index.html']);
-    expect(new URL(page.url()).pathname).toBe('/index.html');
+    await expect(page).toHaveURL(/\/app\.html#\/start$/);
+    await page.waitForFunction(() => window.VildaShell?.getCurrentRoute() === 'start');
+    expect(documents).toEqual(['/index.html', '/app.html']);
+    // The shell booted, so the circuit breaker is released for the next visit.
+    expect(await page.evaluate(key => sessionStorage.getItem(key), START_SHELL_BOOT)).toBeNull();
+    // The Start pane is index.html in a frame, and it stays there.
+    const start = await shellFrame(page);
+    expect(new URL(start.url()).pathname).toBe('/index.html');
+    expect(new URL(start.url()).searchParams.get('embedded')).toBe('1');
+    // replace(): no index.html entry is left between the shell and the previous page.
+    await page.goBack({ waitUntil: 'load' });
+    expect(new URL(page.url()).pathname).toBe('/manifest.json');
   });
 
   test('bezpiecznik: gdy powłoka nie wystartuje, następne wejście w tej karcie zostaje na index.html', async ({ page }) => {

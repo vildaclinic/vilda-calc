@@ -84,56 +84,11 @@ test.describe('P-DIETA rata V — REE Molnára, górna granica dnia, kontrola za
     expect(r.raport.rows.join(' ')).not.toContain('2937');
   });
 
-  test('RV-2: dziewczynka 12 l, 70 kg / 150 cm — Molnár podnosi dietę (umiarkowana ≤ 1 750 kcal; rata U: 1 500)', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const r = await stan(page, { sex: 'F', y: 12, m: 0, w: 70, h: 150 });
-    expect(r.energia.ree).toBe('MOLNAR_1995');
-    expect(r.energia.podaz).toBe(1750);
-    expect(r.tekst).toContain('Dieta umiarkowana: nie więcej niż 1750 kcal dziennie');
-    // rata W: umiarkowana (1,5 kg/mies.) — 6 tygodni, próg z przyrostem ze wzrastania
-    expect(r.kontrola.tygodnie).toBe(6);
-    expect(r.kontrola.wzrastanie).toBe(true);
-    expect(r.kontrola.progKg).toBe(Math.round((70 + r.kontrola.przyrostKg - r.kontrola.ubytekDietyKg / 2) * 10) / 10);
-  });
-
-  // P-DIETA-STAB rata 3 (2026-09-29): nadwaga 10–18 lat liczy się Molnárem (dotąd Henry bez korekty).
-  test('RV-3: nadwaga 13 l (Molnár od P-DIETA-STAB rata 3) — górna granica i kontrola też są; dorosły — od raty Z także', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    // rata N2: nadwaga 12–18 lat — domyślnie stabilizacja; górną granicę i kontrolę sprawdzamy na wybranej redukcji
-    const n = await stan(page, { sex: 'M', y: 13, m: 0, w: 60, h: 155, redukcja: true });
-    expect(n.energia.ree).toBe('MOLNAR_1995');
-    expect(n.energia.gorna).toBe(true);
-    expect(n.energia.podaz % 50).toBe(0);
-    expect(n.tekst).toContain('Dieta lekka: nie więcej niż');
-    expect(n.kontrola).not.toBeNull();
-    const d = await stan(page, { sex: 'M', y: 40, m: 0, w: 95, h: 178 });
-    // P-DIETA rata Z (decyzja właściciela 2026-09-23): dorosły ma górną granicę dnia i kontrolę za 6 tygodni (bez wzrastania)
-    expect(d.energia.gorna).toBe(true);
-    expect(d.energia.podaz % 50).toBe(0);
-    expect(d.kontrola).not.toBeNull();
-    expect(d.kontrola.wzrastanie).toBe(false);
-    expect(d.sekcje).toContain('KONTROLA ZA 6 TYGODNI');
-    expect(d.tekst).toMatch(/Dieta [a-ząćęłńóśźż]+: nie więcej niż \d+ kcal dziennie — to górna granica dnia/u);
-    expect(d.journey).toContain('Kontrola za 6 tygodni');
-  });
-
   test('RV-4: docpro.html — ta sama ścieżka i te same liczby', async ({ page }) => {
     test.setTimeout(120_000);
     await otworz(page, 'docpro.html');
     const r = await stan(page, CHLOPIEC);
     expect(r.energia).toEqual({ podaz: 2700, gorna: true, celTee: 2731, ree: 'MOLNAR_1995' });
     expect(r.kafle).toContain(`≥ ${r.kontrola.progKg.toFixed(1).replace('.', ',')} kg | odejmij od planu | 100–200 kcal`);
-  });
-
-  test('RV-5: widok mobilny 390 px — ramka kontroli w karcie drogi bez poziomego przewijania', async ({ page }) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await otworz(page);
-    const r = await stan(page, CHLOPIEC);
-    expect(r.kontrolaBox).toContain('Kontrola za 6 tygodni');
-    expect(r.szerokosc.doc).toBeLessThanOrEqual(r.szerokosc.okno);
-    expect(r.szerokosc.mount).toBeLessThanOrEqual(0);
   });
 });

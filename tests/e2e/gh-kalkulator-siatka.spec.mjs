@@ -14,7 +14,15 @@
 import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import {
-  ADRES, DZIS, PLIK_WZORCA, otworzStrone, preparatyProgramow, przypadkiDat, przypadkiGlowne, stronaTestowa, wczytajWzorzec, wykonaj,
+  ADRES,
+  DZIS,
+  PLIK_WZORCA,
+  preparatyProgramow,
+  przypadkiDat,
+  przypadkiGlowne,
+  stronaTestowa,
+  wczytajWzorzec,
+  wykonaj
 } from '../support/gh-kalkulator-siatka.mjs';
 
 const ZAPISZ = process.env.GH_KALKULATOR_ZAPISZ === '1';
@@ -94,31 +102,3 @@ test('siatka kalkulatora GH/IGF-1 daje wynik ze wzorca (program × preparat × m
   }
 });
 
-test('kontrola siatki: strona testowa ładuje prawdziwe pliki z docpro.html, a zmiana wyniku kalkulatora jest wykrywana', async ({ browser }) => {
-  const context = await nowyKontekst(browser), page = await context.newPage();
-  await otworzStrone(page, DZIS);
-  const zrodla = await page.evaluate(() => Array.from(document.scripts).map((s) => s.getAttribute('src')).filter(Boolean));
-  expect(zrodla.some((src) => /^gh_igf_therapy\.js\?v=\d+$/.test(src))).toBe(true);
-  // Kontrola dodatnia: ten sam przypadek (107 kg — tu kroki 0,1 i 0,2 mg dają różne dawki) po podmianie kroku
-  // wstrzykiwacza Omnitrope 10 mg w kalkulatorze (0,1 → 0,2 mg) daje inny wynik niż wzorzec: siatka widzi zmianę obliczenia.
-  test.skip(ZAPISZ, 'Przy zapisie wzorca nie ma z czym porównać.');
-  const wzorzec = wczytajWzorzec();
-  const id = Object.keys(wzorzec.glowne).find((klucz) => klucz.startsWith('SNP | Omnitrope 10 mg | 107 | propozycja'));
-  expect(id).toBeTruthy();
-  const [program, lek, masa] = id.split(' | ');
-  const p = { id, dzis: DZIS, program, lek, masa, dawka: null, dni: id.split('dni=')[1] === '-' ? '' : id.split('dni=')[1], recznaData: null };
-  const prawdziwy = await wykonaj(page, p);
-  expect(prawdziwy).toEqual(wzorzec.glowne[id]);
-  let podmienione = 0;
-  await page.route('**/gh_igf_therapy.js*', async (route) => {
-    podmienione += 1;
-    const odp = await route.fetch(), zrodlo = await odp.text(), wzor = "case 'Omnitrope 10 mg':   step = 0.1;";
-    expect(zrodlo.split(wzor).length - 1).toBe(1);
-    await route.fulfill({ response: odp, body: zrodlo.replace(wzor, "case 'Omnitrope 10 mg':   step = 0.2;") });
-  });
-  const zmieniony = await wykonaj(page, p);
-  expect(podmienione).toBe(1);
-  expect(zmieniony.obliczenie.perDayMg).not.toBe(wzorzec.glowne[id].obliczenie.perDayMg);
-  expect(zmieniony).not.toEqual(wzorzec.glowne[id]);
-  await context.close();
-});

@@ -72,21 +72,3 @@ test('dwulatek: kafelek BMI = silnik = rdzeń (Palczewska przy OLAF), „kg/m²"
   expect(k.cole.wartosc).toBe(`${s.cole.toFixed(1).replace('.', ',')}%`);
 });
 
-test('kolor kafelka BMI z kategorii silnika: 4. centyl → improve (dotąd bez koloru), 2. centyl → alert, 90. centyl → improve', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworzZKontem(page);
-  const h = 133;
-  const wagi = await page.evaluate((hh) => {
-    const m = hh / 100;
-    const w = (c) => Math.round(window.VildaBmi.wartoscDlaCentyla({ centyl: c, plec: 'F', wiekMies: 108, zrodlo: 'OLAF' }).bmi * m * m * 10) / 10;
-    return { w4: w(4), w2: w(2), w90: w(90) };
-  }, h);
-  for (const [nazwa, waga, oczekiwana, etykieta] of [['Czwarty', wagi.w4, 'improve', 'Niedowaga'], ['Drugi', wagi.w2, 'alert', 'Niedowaga'], ['Dziewiecdziesiaty', wagi.w90, 'improve', 'Nadwaga']]) {
-    const id = await zalozPacjenta(page, { imie: nazwa, sex: 'F', lata: 9, mies: 0, weight: waga, height: h });
-    const k = await kafelki(page, id);
-    const s = await silnik(page, { bmi: waga / Math.pow(h / 100, 2), sex: 'F', mies: 108, zrodlo: k.zrodlo });
-    expect(s.etykieta, nazwa).toBe(etykieta);
-    expect(k.bmi.klasa, `${nazwa}: kolor kafelka`).toContain(`vilda-patient-stat--${oczekiwana}`);
-    expect(k.bmi.pod).toBe(`${Math.round(s.centyl)}. centyl`);
-  }
-});

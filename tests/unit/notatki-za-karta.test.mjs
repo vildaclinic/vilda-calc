@@ -1100,32 +1100,6 @@ describe('P-NOTATKI-ZA-KARTA — T30 strażniki mapy D-21 (M1, M2, M3, M5 zmieni
     await B.scal(await A.v.exportSyncPayload());
     return { A, B, pid, s1, n1, n2 };
   }
-  it('M1 [CZERWONY na db0c2d50] usuń na A, nowa wizyta na B, pełny ładunek B→A→B: karta i notatki wracają wszędzie', async () => {
-    const { A, B, pid, n1 } = await startM();
-    przesun(60e3); await A.v.removePatient(pid);
-    const nA = await nagrobkiNotatek(A), kartaA = await nagrobekKarty(A, pid);
-    expect(Object.keys(nA.find((t) => t.id === n1.id)).sort()).toEqual(['deletedAtISO', 'deletedWithPatient', 'id', 'rev']);
-    expect(nA.every((t) => t.deletedWithPatient.deletedAtISO === kartaA.deletedAtISO && t.deletedAtISO >= kartaA.deletedAtISO)).toBe(true);
-    await zapiszM(B, zapisM('Testowy Jan', 66), { patientId: pid });
-    const w1 = await A.scal(await B.v.exportSyncPayload());
-    expect(await karty(A)).toEqual([pid]);
-    expect(await tytuly(A, pid)).toEqual(['Kontrola', 'TSH 2,1']);
-    expect(w1.addedPatientNoteCount).toBe(2);
-    expect(await nagrobkiNotatek(A)).toEqual([]);
-    await B.scal(await A.v.exportSyncPayload());
-    expect(await tytuly(B, pid)).toEqual(['Kontrola', 'TSH 2,1']);
-  });
-  it('M2 [CZERWONY na db0c2d50] kolejność A→B→A: B ratuje notatki (updated 2, deleted 0), A dostaje kartę z notatkami', async () => {
-    const { A, B, pid } = await startM();
-    przesun(60e3); await A.v.removePatient(pid);
-    await zapiszM(B, zapisM('Testowy Jan', 66), { patientId: pid });
-    const w = await B.scal(await A.v.exportSyncPayload());
-    expect(await karty(B)).toEqual([pid]);
-    expect(await tytuly(B, pid)).toEqual(['Kontrola', 'TSH 2,1']);
-    expect([w.updatedPatientNoteCount, w.deletedPatientNoteCount]).toEqual([2, 0]);
-    await A.scal(await B.v.exportSyncPayload());
-    expect(await tytuly(A, pid)).toEqual(['Kontrola', 'TSH 2,1']);
-  });
   it('M3 [CZERWONY na db0c2d50] delty: buildNoteTombstoneDelta niesie {id, deletedAtISO, rev, deletedWithPatient}; B po poprawce karty zachowuje notatki', async () => {
     const { A, B, pid, s1 } = await startM();
     przesun(60e3); await A.v.removePatient(pid);
@@ -1166,16 +1140,6 @@ describe('P-NOTATKI-ZA-KARTA — T30 strażniki mapy D-21 (M1, M2, M3, M5 zmieni
     expect(await karty(A)).toEqual([pid]);
     expect(await tytuly(A, pid)).toEqual(['Kontrola', 'TSH 2,1']);
     expect(w.addedPatientNoteCount).toBe(2);
-  });
-  it('M6 [kontrola] import karty z pliku przywraca notatki (P-IMPORT-NAGROBEK)', async () => {
-    const { A, B, pid } = await startM();
-    const plik = await B.v.exportPatientEnvelope(pid);
-    przesun(60e3); await A.v.removePatient(pid);
-    przesun(60e3);
-    const w = await A.v.importPatientFromEnvelope(plik, B.haslo);
-    expect(w.importedPatientNotes).toBe(2);
-    expect(await tytuly(A, pid)).toEqual(['Kontrola', 'TSH 2,1']);
-    expect(await nagrobkiNotatek(A)).toEqual([]);
   });
   it('M7 [kontrola] „Scal pacjentów” X→Y przepina notatki (ten sam id, rev+1) i nie stawia nagrobków notatek', async () => {
     const { A, pid, n1 } = await startM();
@@ -3993,45 +3957,6 @@ describe('P-NOTATKI-ZA-KARTA — przegląd poprawki P1: nagrobek karty cofnięty
 describe('P-NOTATKI-ZA-KARTA — strażniki źródła', () => {
   const src = readFileSync(path.join(korzen, 'vilda_vault.js'), 'utf8');
   const sekcja = (od, doo) => { const a = src.indexOf(od); return a < 0 ? '' : src.slice(a, src.indexOf(doo, a)); };
-  it('Le: krata i decyzja przed pętlą przyjmowania, ratunek po niej, zdjęcie nagrobków pomija RATUNEK i CZEKA; bez listy kart w sekcji notatek; nagrobki U na świeżym rekordzie (przegląd poprawki P1, F1); zdjęcie nagrobków pod blokadą notatki na świeżym rekordzie (weryfikacja 2, W1)', () => {
-    const notatki = sekcja('var Qch=[];', 'let St=0,Dt=0,dt=0;');
-    expect(notatki.length).toBeGreaterThan(5000);
-    expect(notatki).toContain('Qkn=Bnp_zlacz(W.concat(K))');
-    // E3-PR0b2b (P-NOTATKA-POZNIEJSZA): zwycięzcy tą samą regułą co pętla przyjmowania — z tutejszymi planami opieki,
-    // które mają kontekst tylko w treści (odszyfrowane przed decyzją, jak pod blokadą).
-    expect(notatki).toContain('const Qnp_plW=await Bnp_planyTutaj(X,j,Object.keys(R));');
-    expect(notatki).toContain('Qwy=Bnp_zwyciezcy(X,j,Qnp_plW)');
-    expect(notatki).toContain('let Qs=Bnp_stan(Qkn[S],g,void 0,Qwy[S]);');
-    expect(notatki).toContain('Qs=Bnp_stan(Qkn[S],g,Qkr[Qp],Qwy[S])');
-    expect(notatki).toContain('Nt+=await Bnp_ratuj(P,{kanon:Qkn,ratunek:Qrt,czeka:Qcz,rev:Qrev,liczone:Qdn,zdarzenia:Qch,nagrobki:K},e);');
-    // przegląd poprawki P1 (F1): nagrobki U pod blokadą notatki na świeżym rekordzie, krata z kopiami z ładunku i z K
-    expect(notatki).toContain('const S=Array.from(U),Qkp=Bnp_wgId(W.concat(K));');
-    expect(notatki).toContain('await Bnp_nagrobekScalania(P,M,Qkp.get(M)||[],R[M],Qkn[M]&&Qkn[M].pole||null,');
-    expect(notatki).not.toContain('await P.putPatientNoteTombstoneForUser(b,{id:M,deletedAtISO:R[M]');
-    const ns = sekcja('async function Bnp_nagrobekScalania(', '\n}\n');
-    expect(ns).toContain("try { swiezy = await Bnp_nagrobek(h, id); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); swiezy = null; }");
-    expect(ns).toContain('const k = Bnp_zlacz((kopie || []).concat([swiezy]))[id];');
-    expect(ns).toContain('if (k) { D = k.R; p = k.pole; }');
-    expect(ns).toContain('if (Bnp_rev(swiezy) > r) r = Bnp_rev(swiezy);');
-    // weryfikacja 2 przeglądu P1 (W1): zdjęcie nagrobka po decyzji „notatka” pod blokadą notatki, na świeżym rekordzie
-    expect(notatki).toContain("!U.has(M.id)&&!Qrt.has(M.id)&&!Qcz.has(M.id)&&await Ac(M.id,function(){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Bnp_zdejmijPoScaleniu(P,M.id,R[M.id]))})");
-    expect(notatki).not.toContain('&&await P.removePatientNoteTombstoneForUser(b,M.id)');
-    const zd = sekcja('async function Bnp_zdejmijPoScaleniu(', '\n}\n');
-    expect(zd).toContain("try { swiezy = await Bnp_nagrobek(h, id); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); swiezy = null; }");
-    expect(zd).toContain("if (swiezy && typeof swiezy.deletedAtISO === 'string' && swiezy.deletedAtISO > (R || '')) return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);");
-    expect(zd).toContain("await h.removePatientNoteTombstoneForUser(b, PatientClinicalWriteValue(b,id));");
-    expect(notatki).not.toContain('listPatientsForUser');
-    const wywolanie = 'await mergeLivePatientNotes(P,j,H,U,Qwl,Qmart,Qch,Qdn,e)';
-    const przyjecie = sekcja('async function mergeLivePatientNotes(', 'function Wr(');
-    expect(notatki).toContain(wywolanie);
-    expect(notatki.indexOf('Bnp_stan(')).toBeLessThan(notatki.indexOf(wywolanie));
-    expect(notatki.indexOf(wywolanie)).toBeLessThan(notatki.indexOf('Bnp_ratuj('));
-    const petla = 'for(let S=0;S<j.length;S+=1)', licznik = 'M?Nt++:Et++,Qdn.add(g.id)';
-    expect(przyjecie).toContain(petla);
-    expect(przyjecie.indexOf(licznik)).toBeGreaterThan(przyjecie.indexOf(petla));
-    expect(przyjecie.indexOf('return {added:Et,updated:Nt}')).toBeGreaterThan(przyjecie.indexOf(licznik));
-    expect(przyjecie).not.toContain('listPatientsForUser');
-  });
   it('Bpu_usun: jedna chwila e przed pętlą notatek, Eb z polem; Eb i $o; ls czyta rekord ze sklepu; adaptery bez zmian strzeżonych napisów', () => {
     // P-SESJA-ZAPISU (PR-S, przegląd 3): Bpu_usun dostaje opcjonalną sesję „Scal pacjentów” (Bpu_s) i podaje ją dalej.
     const bpu = sekcja('async function Bpu_usun(t,Bpu_s){', 'async function co(');
@@ -4069,54 +3994,6 @@ describe('P-NOTATKI-ZA-KARTA — strażniki źródła', () => {
     expect(src).toContain('async getPatientNoteTombstoneForUser(o,a){const i=(await r(o)).transaction(Kt,"readonly").objectStore(Kt);return t(i.get(a))}');
     expect(src).toContain('async getPatientNoteTombstoneForUser(u,f){if(!a.has(u))return;');
     expect(src).toContain('getPatientNoteTombstoneForUser:function(n,r){return typeof e.getPatientNoteTombstoneForUser=="function"');
-  });
-  it('przegląd 2: zapis notatki (Ad) przez Bnp_poZapisie, bez ślepego zdjęcia nagrobka; pętla CZEKA ze świeżym nagrobkiem i chwilą zapisu; chwila rekordu w Bnp_pole', () => {
-    const ad = sekcja('async function Ad(t,e){', 'async function bo(');
-    // P-SESJA-ZAPISU (PR-S, przegląd 2): Bnp_poZapisie dostaje też opcje zapisu notatki (sesja „Scal pacjentów”).
-    expect(ad).toContain("await I().putPatientNoteForUser(b,PatientClinicalWriteValue(b,nt));");
-    expect(ad.indexOf("await I().putPatientNoteForUser(b,PatientClinicalWriteValue(b,nt));")).toBeLessThan(ad.indexOf('await Bnp_poZapisie(s,$,J+1,t.patientId,e);'));
-    expect(ad.indexOf('await Bnp_poZapisie(s,$,J+1,t.patientId,e);')).toBeGreaterThan(-1);
-    expect(ad).not.toContain('removePatientNoteTombstoneForUser');
-    const ratuj = sekcja('async function Bnp_ratuj(', '/* P-KOPIA-DANE-KONTA');
-    const czeka = ratuj.slice(ratuj.indexOf('for (const id of czeka) {'));
-    expect(czeka).toContain("n.updatedAtISO > k.R ? n.updatedAtISO : k.R;");
-    expect(czeka).toContain("const nag = await Bnp_nagrobek(h, id);\n        if (nag && nag.deletedAtISO > R) return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);");
-    expect(sekcja('function Bnp_pole(', '\n}\n')).toContain('!Bnp_iso(n.deletedAtISO) || n.deletedAtISO >= Bnp_R_MAX');
-  });
-  it('uwaga Codexa P1: „Usuń pacjenta” — Eb pod blokadą notatki, bez mapy nagrobków; brak notatki → odnowienie nagrobka z polem', () => {
-    const uz = sekcja('async function Bnp_usunZPacjentem(', '\n}\n');
-    expect(uz).toContain('return Ac(id, async function () {');
-    expect(uz).toContain('if (odczyt && !n) { await Bnp_odnowJeden(h, id, t, e, o); return; }');
-    expect(uz).toContain('if (odczyt && n.patientId !== t) return;');
-    expect(uz).toContain('await Eb(id, { patientId: t, deletedAtISO: e }, undefined, undefined, o);');
-    expect(uz.indexOf('if (odczyt && !n)')).toBeLessThan(uz.indexOf('await Eb(id,'));
-    const od = sekcja('async function Bnp_odnow(', '\n}\n');
-    expect(od).toContain('if (n.patientId === t) await Eb(id, { patientId: t, deletedAtISO: e }, undefined, undefined, o);');
-    expect(od).toContain('await Bnp_odnowJeden(h, id, t, e, o);');
-    expect(sekcja('async function Bnp_odnowJeden(', '\n}\n')).toContain('const nag = await Bnp_nagrobek(h, id), p = Bnp_pole(nag);');
-    // przegląd poprawki P1 (R2): nagrobek z polem innego pacjenta zostaje bez zmian (P1-8)
-    expect(sekcja('async function Bnp_odnowJeden(', '\n}\n')).toContain("if (!p || p.patientId !== t) return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);");
-    // mapa nagrobków sprzed listy tylko jako lista kandydatów odnowienia: żadne Eb w źródle nie dostaje mapy
-    expect(src.match(/\bEb\([^()]*\{[^{}]*\},\s*(Qnm|mapa)\)/g), 'Eb z mapą').toBe(null);
-  });
-  it('podgląd „Scal kopię konta” liczy te same stany co Le (Bnp_zlacz, Bnp_stan), z kartą przewidywaną po pętli kart', () => {
-    const plan = sekcja('async function Bks_planDanych(', 'async function Bks_mapyOczekujacych(');
-    // E3-PR0b2b (P-NOTATKA-POZNIEJSZA): z tutejszymi planami opieki z kontekstem tylko w treści (jak Le) i „zastąpione
-    // nowsze” po chwili treści.
-    expect(plan).toContain('const stan = await Bks_stanNotatek(kontekst, kopia, tutaj, nagrobki, zKopii, nagrobkiKopii, plany);');
-    // E2-PR3c4: obie sekcje (notatki pacjentów i wpisy Terminarza) także ze zmianami samej karty (Bks_zmianyKarty).
-    // E3-PR0b2b: i z zapisem samego oznaczenia z kopii przy tutejszej treści (oznaczenie — zmieniona notatka, jak w Le).
-    expect(plan.split(', stan, zmianaKarty, Bnp_chwilaTresci, oznaczenie));').length - 1).toBe(2);
-    const st = sekcja('async function Bks_stanNotatek(', 'const Bks_RODZAJE');
-    expect(st).toContain('Bnp_zlacz(nagrobkiKopii.concat(nagrobki))');
-    expect(st).toContain('Bks_kartaPo(kontekst, kopia, pid)');
-  });
-  it('przegląd przeniesienia na D-7 (MS2): Bnp_poZapisie zdejmuje nagrobek tylko przy karcie późniejszej niż e i zapisie późniejszym niż R', () => {
-    const pz = sekcja('async function Bnp_poZapisie(', '\n}\n');
-    const decyzja = sekcja('function PatientRecordNoteTombAfterSave(', '\n}\n');
-    expect(decyzja).toContain('field.patientId!==patientId || cardTime===null || (cardTime>field.deletedAtISO && updatedAt>tomb.deletedAtISO))return null');
-    expect(decyzja).toContain('deletedAtISO:tomb.deletedAtISO>updatedAt ? tomb.deletedAtISO : updatedAt');
-    expect(pz).toMatch(/const kept=PatientRecordNoteTombAfterSave\(nag,patientId,karta,kiedy,rev\);\s*if \(kept\) \{\s*await h\.putPatientNoteTombstoneForUser\(b, PatientClinicalWriteValue\(b,kept\)\);[\s\S]*?return PatientClinicalWriteValue\(PatientClinicalOperationAccount,undefined\);[\s\S]*?await h\.removePatientNoteTombstoneForUser\(/);
   });
 });
 

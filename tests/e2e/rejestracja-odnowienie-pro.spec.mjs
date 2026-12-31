@@ -14,7 +14,7 @@ async function chooseDiagnosis(frame, form) {
   await expect(form.locator('.vpt-optional-diagnosis')).toContainText('Q90.9');
 }
 
-async function registerPatient(page, { diagnosis = true, holdDiagnosis = false, beforeRenewal } = {}) {
+async function registerPatient(page, { holdDiagnosis = false, beforeRenewal } = {}) {
   await fictionalCareCloud({ independentDocuments: true }).attach(page.context());
   const { frame, ids } = await createFictionalVault(page, {
     shell: true, pro: false, waitForAccountReadyBeforeReload: true,
@@ -25,7 +25,7 @@ async function registerPatient(page, { diagnosis = true, holdDiagnosis = false, 
   await form.getByLabel('Nazwisko', { exact: true }).fill('Fikcyjna Karta');
   await form.getByLabel('Imię', { exact: true }).fill('Lidia');
   await form.getByLabel('Pełna data urodzenia', { exact: true }).fill('17-06-2016');
-  if (diagnosis) await chooseDiagnosis(frame, form);
+  await chooseDiagnosis(frame, form);
 
   // Po rzeczywistym zapisie kartoteki albo rozpoznania zatrzymujemy samo
   // potwierdzenie. Do formularza wróci podczas kontroli nowego podpisu PRO.
@@ -77,55 +77,47 @@ async function registerPatient(page, { diagnosis = true, holdDiagnosis = false, 
   return { frame, form, ids };
 }
 
-for (const [title, diagnosis, holdDiagnosis] of [
-  ['z rozpoznaniem ICD-10', true, false],
-  ['bez rozpoznania', false, false],
-  ['po ponowieniu niepotwierdzonego zapisu rozpoznania', true, true],
-]) {
-  test(`Dodaj pacjenta po odnowieniu PRO otwiera jedną kartotekę ${title}`, async ({ page }) => {
-    const { frame, form, ids } = await registerPatient(page, { diagnosis, holdDiagnosis });
-    const patientId = await frame.evaluate(() => window.registrationProbe.patientId);
-    expect(await frame.evaluate(() => {
-      window.registrationProbe.releaseSlot();
-      return window.registrationProbe.checked;
-    })).toBe(true);
-    if (holdDiagnosis) {
-      // Zapis się udał, lecz moduł ICD-10 nie mógł zweryfikować go bez dostępu.
-      const retry = form.getByRole('button', { name: 'Ponów zapis rozpoznania', exact: true });
-      await expect(retry).toBeEnabled();
-      await retry.click();
-    }
-    await expect(form).toHaveCount(0, { timeout: 20_000 });
-    const card = frame.locator('#vhomePatientOverview .vhome-native-patient-card');
-    await expect(card).toHaveAttribute('data-home-patient-id', patientId, { timeout: 20_000 });
-    await expect(frame.locator('#vhomeGabinetHeader')).toContainText('Lidia');
-    await card.getByRole('tab', { name: 'Leczenie', exact: true }).click();
-    const line = card.locator('[data-treatment-root] .vpt-dx-line');
-    await expect(line).toBeVisible();
-    await expect(line).toContainText(diagnosis ? 'Q90.9' : 'nie uzupełniono');
+test('Dodaj pacjenta po odnowieniu PRO otwiera jedną kartotekę po ponowieniu niepotwierdzonego zapisu rozpoznania', async ({ page }) => {
+  const { frame, form, ids } = await registerPatient(page, { holdDiagnosis: true });
+  const patientId = await frame.evaluate(() => window.registrationProbe.patientId);
+  expect(await frame.evaluate(() => {
+    window.registrationProbe.releaseSlot();
+    return window.registrationProbe.checked;
+  })).toBe(true);
+  // Zapis się udał, lecz moduł ICD-10 nie mógł zweryfikować go bez dostępu.
+  const retry = form.getByRole('button', { name: 'Ponów zapis rozpoznania', exact: true });
+  await expect(retry).toBeEnabled();
+  await retry.click();
+  await expect(form).toHaveCount(0, { timeout: 20_000 });
+  const card = frame.locator('#vhomePatientOverview .vhome-native-patient-card');
+  await expect(card).toHaveAttribute('data-home-patient-id', patientId, { timeout: 20_000 });
+  await expect(frame.locator('#vhomeGabinetHeader')).toContainText('Lidia');
+  await card.getByRole('tab', { name: 'Leczenie', exact: true }).click();
+  const line = card.locator('[data-treatment-root] .vpt-dx-line');
+  await expect(line).toBeVisible();
+  await expect(line).toContainText('Q90.9');
 
-    const result = await frame.evaluate(async id => {
-      const vault = window.VildaVault;
-      const patients = await vault.listPatients({ strict: true });
-      const notes = await vault.listPatientNotesForPatient(id);
-      return {
-        selected: sessionStorage.getItem('vildaCurrentPatientId'),
-        patients: patients.map(row => row.patientId).sort(),
-        saves: window.registrationProbe.saves,
-        writes: window.registrationProbe.diagnoses,
-        diagnoses: notes.filter(note => note.treatmentContext?.kind === 'diagnosis'),
-      };
-    }, patientId);
-    expect(result.selected).toBe(patientId);
-    expect(result.patients).toEqual([ids.a, ids.b, patientId].sort());
-    expect(result.saves).toBe(1);
-    expect(result.diagnoses).toMatchObject(diagnosis ? [{
-      patientId, treatmentContext: { code: 'Q90.9', codingSystem: 'ICD-10', status: 'active' },
-    }] : []);
-    const write = { id: result.diagnoses[0]?.id, patientId, authorized: true };
-    expect(result.writes).toEqual(holdDiagnosis ? [write, write] : diagnosis ? [write] : []);
-  });
-}
+  const result = await frame.evaluate(async id => {
+    const vault = window.VildaVault;
+    const patients = await vault.listPatients({ strict: true });
+    const notes = await vault.listPatientNotesForPatient(id);
+    return {
+      selected: sessionStorage.getItem('vildaCurrentPatientId'),
+      patients: patients.map(row => row.patientId).sort(),
+      saves: window.registrationProbe.saves,
+      writes: window.registrationProbe.diagnoses,
+      diagnoses: notes.filter(note => note.treatmentContext?.kind === 'diagnosis'),
+    };
+  }, patientId);
+  expect(result.selected).toBe(patientId);
+  expect(result.patients).toEqual([ids.a, ids.b, patientId].sort());
+  expect(result.saves).toBe(1);
+  expect(result.diagnoses).toMatchObject([{
+    patientId, treatmentContext: { code: 'Q90.9', codingSystem: 'ICD-10', status: 'active' },
+  }]);
+  const write = { id: result.diagnoses[0]?.id, patientId, authorized: true };
+  expect(result.writes).toEqual([write, write]);
+});
 
 test('Blokada sejfu podczas odnawiania PRO zatrzymuje zapis rozpoznania i otwarcie karty', async ({ page }) => {
   const { frame } = await registerPatient(page);

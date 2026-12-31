@@ -9,7 +9,7 @@ import { kliknij, zaznacz } from '../support/uklad-czekanie.mjs';
 
 // LAB-PAKIETY PR1: pakiet badań działa offline po instalacji produkcyjnego SW (AGENTS.md § 6).
 // Pełny precache, osobny profil, zatrzymany serwer i zimny restart przeglądarki; sejf, pacjentka i wyniki
-// powstają dopiero offline (dane wyłącznie fikcyjne). Wzór: lab-historia-przelicznik-offline.spec.mjs.
+// powstają dopiero offline (dane wyłącznie fikcyjne).
 test.use({ serviceWorkers: 'allow' });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const converter = fs.readFileSync(path.join(root, 'przelicznik-jednostek.html'), 'utf8');

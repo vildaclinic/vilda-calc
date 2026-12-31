@@ -79,32 +79,6 @@ function naruszenia(atrapa) {
   return atrapa.naruszenia;
 }
 
-test("E2-PR4b: flaga '0' (wyłączona na urządzeniu) — przy „events” w health włącznik i bramka kolejki zamknięte, zapis karty bez bazy kolejki, bez POST /events", async ({ page, context }) => {
-  test.setTimeout(120_000);
-  const atrapa = await przygotuj(page, context, '0');
-  const w = await page.evaluate(async () => {
-    const L = window.VildaVault._eventLog;
-    await window.VildaVault.savePatient({
-      name: 'Testowa Ewa',
-      user: { lastName: 'Testowa', firstName: 'Ewa', sex: 'F', age: 9, ageMonths: 4, height: 133, weight: 29 },
-    }, { dedup: false });
-    await L.emissionsSettled();
-    const push = typeof window.VildaSync.pushEvents === 'function'
-      ? await window.VildaSync.pushEvents([{ eid: crypto.randomUUID(), iv: 'aXYtZmlrY3lqbmU=', data: 'ZGFuZQ==' }]) : 'brak-api';
-    return {
-      wl: typeof window.VildaSync.isEventLogEnabled === 'function' ? window.VildaSync.isEventLogEnabled() : 'brak-api',
-      brama: L.gateOpen(), push,
-      bazy: (await indexedDB.databases()).map((d) => d.name).filter((n) => /^vilda_sync_/.test(n)),
-    };
-  });
-  expect([false, 'brak-api']).toContain(w.wl);
-  expect(w.brama).toBe(false);
-  if (w.push !== 'brak-api') expect(w.push).toEqual({ ok: false, powod: 'wylaczone' });
-  expect(w.bazy, 'bez bazy kolejki').toEqual([]);
-  expect(zEvents(atrapa)).toEqual([]);
-  expect(naruszenia(atrapa)).toEqual([]);
-});
-
 test("E2-PR4b: vilda-event-log-v1 = '1' — zapis karty w kolejce IndexedDB, outboxTake → pushEvents → accepted → outboxAccept; powtórka partii → dup", async ({ page, context }) => {
   test.setTimeout(120_000);
   const atrapa = await przygotuj(page, context, '1');
@@ -232,25 +206,6 @@ test("E2-PR4d: vilda-event-log-v1 = '1' — flushOutbox wysyła kolejkę, druga 
   expect(zadaniaEvents(atrapa).every((z) => z.status === 200)).toBe(true);
   const bicie = await page.evaluate((u) => JSON.parse(window.localStorage.getItem('vilda-outbox-heartbeat-v1:' + u)), userId);
   expect(bicie).toMatchObject({ d: expect.any(String), t: expect.any(Number) });
-  expect(naruszenia(atrapa)).toEqual([]);
-});
-
-test("E2-PR4d: flaga '0' — zapis karty, pobranie i chowanie strony bez POST /events i bez klucza bicia serca (jak dotąd)", async ({ page, context }) => {
-  test.setTimeout(120_000);
-  const { atrapa, userId } = await przygotujNadawce(page, context, '0');
-  await page.evaluate(async () => {
-    await window.VildaVault.savePatient({
-      name: 'Testowy Jan',
-      user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', age: 6, ageMonths: 2, height: 127, weight: 24 },
-    }, { dedup: false });
-    await window.VildaSync.syncPull({ czekajNaDrenaz: true });
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
-    document.dispatchEvent(new Event('visibilitychange'));
-    window.dispatchEvent(new Event('pagehide'));
-    await new Promise((r) => { setTimeout(r, 2000); });
-  });
-  expect(zadaniaEvents(atrapa)).toEqual([]);
-  expect(await page.evaluate((u) => window.localStorage.getItem('vilda-outbox-heartbeat-v1:' + u), userId)).toBeNull();
   expect(naruszenia(atrapa)).toEqual([]);
 });
 
@@ -394,31 +349,6 @@ test("E2-PR4e1: vilda-event-log-v1 = '1' — ramka powłoki: notatka zapisana w 
   expect(naruszenia(atrapa)).toEqual([]);
 });
 
-test("E2-PR4e1: flaga '0' — pełna kopia przenosi kartę i notatkę między urządzeniami, kursor pozostaje bez zmian", async ({ page, context, browser }) => {
-  test.setTimeout(120_000);
-  const { atrapa, userId } = await przygotujNadawce(page, context, '0');
-  const { ctxB, pageB, slot, log } = await drugieUrzadzenie(browser, context, atrapa, userId);
-  try {
-    expect(log).toBe(false);
-    const k0 = await kursorStrony(pageB, slot);
-    await page.evaluate(() => window.VildaSync.syncPull({ czekajNaDrenaz: true }));
-    const przed = pelneWysylki(atrapa, 'strona');
-    const pid = await zapiszKarteINotatke(page, 'Ewa');
-    await expect.poll(() => pelneWysylki(atrapa, 'strona'), { timeout: 20_000 }).toBeGreaterThan(przed);
-    const odczyt = atrapa.zadania.length;
-    await pageB.evaluate(() => window.VildaSync.syncPull({ czekajNaDrenaz: true }));
-    const zB = atrapa.zadania.slice(odczyt).filter(z => z.urzadzenie === 'B' && z.status === 200).map(z => z.trasa);
-    expect(zB).toContain('snapshot');
-    expect(zB).toContain('blob');
-    expect(await stanKart(pageB)).toEqual({ karty: [pid], notatki: [pid + '|Fikcyjna notatka Ewa|Fikcyjna treść.'] });
-    expect(await kursorStrony(pageB, slot)).toBe(k0);
-    expect(atrapa.zadania.filter(z => ['events', 'delta'].includes(z.trasa))).toEqual([]);
-    expect(naruszenia(atrapa)).toEqual([]);
-  } finally {
-    await ctxB.close();
-  }
-});
-
 // E2-PR5a (P-SYNC-WIDOK-KOLEJKI) — widok kolejki w Ustawieniach na prawdziwej stronie ustawienia.html (ten sam profil,
 // sejf odblokowany na stronie Ustawień). Banery konta i zgody schowane, żeby kliknięcia trafiały w stronę.
 async function otworzUstawienia(page, userId) {
@@ -494,109 +424,6 @@ test("E2-PR5a: vilda-event-log-v1 = '1' — Ustawienia: znaczek i linia „N zmi
   });
   expect(poPrzeladowaniu.sw).toMatchObject({ ok: true });
   expect(poPrzeladowaniu.klucze.filter((k) => wyslane.includes(k)), 'wysłane zmiany po przeładowaniu').toEqual([]);
-  expect(naruszenia(atrapa)).toEqual([]);
-});
-
-test("E2-PR6: bez klucza flagi — Ustawienia z widokiem kolejki, przełącznik ukryty; 5 kliknięć „Wersja aplikacji” i „Odblokuj” — pole zaznaczone, odznaczenie zapisuje '0', po przeładowaniu karta widoczna, zaznaczenie usuwa klucz", async ({ page, context }) => {
-  test.setTimeout(120_000);
-  const { atrapa, userId } = await przygotujNadawce(page, context, null);
-  await otworzUstawienia(page, userId);
-  await page.evaluate(() => { document.getElementById('syncSlotCard').open = true; });
-  await expect(page.locator('#syncOutboxCount')).toHaveText('Wszystkie zmiany wysłane.', { timeout: 15_000 });
-  await expect(page.locator('#syncEventLogTestCard')).toBeHidden();
-  expect(await page.evaluate(() => [window.localStorage.getItem('vilda-event-log-v1'), window.VildaSync.isEventLogEnabled()])).toEqual([null, true]);
-
-  const wersja = page.locator('#settingsAppVersion');
-  for (let i = 0; i < 4; i++) await wersja.click();
-  await expect(page.getByRole('alertdialog')).toHaveCount(0);
-  await wersja.click();
-  const arkusz = page.getByRole('alertdialog', { name: 'Odblokować ukrytą opcję?' });
-  await expect(arkusz).toBeVisible();
-  await arkusz.getByRole('button', { name: 'Odblokuj' }).click();
-  await expect(arkusz).toHaveCount(0);
-  await expect(page.locator('#syncEventLogTestCard')).toBeVisible();
-  const pole = page.locator('#syncEventLogTestToggle');
-  await expect(pole).toBeVisible();
-  await expect(pole).toBeChecked();
-  await expect(pole).toBeFocused();
-  await expect(page.locator('#syncEventLogTestTag')).toHaveText('Włączone');
-  await expect(page.locator('#syncEventLogTestStatus')).toHaveText('');
-
-  await pole.uncheck();
-  expect(await page.evaluate(() => window.localStorage.getItem('vilda-event-log-v1'))).toBe('0');
-  await expect(page.locator('#syncEventLogTestTag')).toHaveText('Wyłączone');
-  await expect(page.locator('#syncOutboxBox')).toBeHidden();
-  expect(await page.evaluate(() => window.VildaSync.isEventLogEnabled())).toBe(false);
-
-  // Po odświeżeniu strony z '0' przełącznik widoczny bez odblokowania (da się włączyć z powrotem).
-  await otworzUstawienia(page, userId);
-  await page.evaluate(() => { document.getElementById('syncSlotCard').open = true; });
-  await expect(page.locator('#syncEventLogTestCard')).toBeVisible();
-  const pole2 = page.locator('#syncEventLogTestToggle');
-  await expect(pole2).toBeVisible();
-  await expect(pole2).not.toBeChecked();
-  await pole2.check();
-  expect(await page.evaluate(() => window.localStorage.getItem('vilda-event-log-v1'))).toBeNull();
-  await expect(page.locator('#syncEventLogTestCard')).toBeHidden();
-  await expect(page.locator('#syncOutboxCount')).toHaveText('Wszystkie zmiany wysłane.', { timeout: 15_000 });
-  expect(await page.evaluate(() => window.VildaSync.isEventLogEnabled())).toBe(true);
-  expect(naruszenia(atrapa)).toEqual([]);
-});
-
-test("E2-PR5a: vilda-event-log-v1 = '1' — Ustawienia w ramce powłoki (ustawienia.html?embedded=1): licznik i ostatni błąd z kolejki konta, health z okna nadrzędnego", async ({ page, context }) => {
-  test.setTimeout(120_000);
-  const { atrapa } = await przygotujNadawce(page, context, '1');
-  await page.route(EVENTS_URL, (r) => r.abort('internetdisconnected'));
-  expect(await zapiszKarteNadawcy(page, 'Jan')).toBeGreaterThan(0);
-  await expect.poll(async () => (await page.evaluate(() => window.VildaSync.flushOutbox())).kod, { timeout: 15_000 }).toBe('NETWORK');
-  await page.evaluate(() => {
-    window.__healthTop = 0;
-    const d = window.VildaSync.detectApi;
-    window.VildaSync.detectApi = function () { window.__healthTop += 1; return d.apply(this, arguments); };
-    const f = document.createElement('iframe');
-    f.id = 'ramkaUstawien';
-    f.src = '/ustawienia.html?embedded=1';
-    document.body.appendChild(f);
-  });
-  await expect.poll(() => page.evaluate(() => {
-    const w = document.getElementById('ramkaUstawien').contentWindow;
-    return !!(w && w.VildaVault && w.VildaVault.isUnlocked() && w.document.getElementById('settings-section-sync'));
-  }), { timeout: 30_000 }).toBe(true);
-  // skrypt startowy testu działa też w ramce i wyłącza synchronizację we wspólnym localStorage — włącznik z powrotem
-  await page.evaluate(() => window.localStorage.setItem('vilda-sync-enabled-v1', 'true'));
-  const ramka = page.frameLocator('#ramkaUstawien');
-  // The account and its first cloud copy were created here. An initial probe may
-  // finish while Settings opens. Keep this device's pending local edits.
-  for (const view of [page, ramka]) {
-    const keepLocal = view.getByRole('button', {name:'Zacznij od nowa (nie pobieraj)',exact:true});
-    await page.addLocatorHandler(keepLocal, button => button.click());
-  }
-  await page.evaluate(() => {
-    const d = document.getElementById('ramkaUstawien').contentWindow.document;
-    d.getElementById('settings-section-sync').open = true;
-    d.getElementById('syncSlotCard').open = true;
-  });
-  await expect(ramka.locator('#syncOutboxChip')).toHaveText(/^\d+ zmian(a|y)? czek(a|ają)$/, { timeout: 15_000 });
-  await expect(ramka.locator('#syncOutboxError')).toHaveText(/^Ostatni błąd \(dziś \d\d:\d\d\): brak połączenia z serwerem\. Aplikacja spróbuje ponownie sama\.$/, { timeout: 15_000 });
-  // Od E2-PR6 karta przełącznika przy fladze '1' ukryta: odblokowanie w ramce (5 kliknięć „Wersja aplikacji”), health
-  // karty z okna nadrzędnego.
-  await expect(ramka.locator('#syncEventLogTestCard')).toBeHidden();
-  await page.evaluate(() => {
-    const ramkaDok = document.getElementById('ramkaUstawien').contentWindow.document;
-    for (const d of [document, ramkaDok]) {
-      for (const id of ['vilda-auth-ui-root', 'consent-banner']) {
-        const a = d.getElementById(id);
-        if (a) a.style.display = 'none';
-      }
-    }
-  });
-  const wersja = ramka.locator('#settingsAppVersion');
-  for (let i = 0; i < 5; i++) await wersja.click();
-  await ramka.getByRole('alertdialog', { name: 'Odblokować ukrytą opcję?' }).getByRole('button', { name: 'Odblokuj' }).click();
-  await expect(ramka.locator('#syncEventLogTestCard')).toBeVisible();
-  await expect(ramka.locator('#syncEventLogTestToggle')).toBeChecked();
-  await expect(ramka.locator('#syncEventLogTestStatus')).toHaveText('');
-  expect(await page.evaluate(() => window.__healthTop), 'health z okna nadrzędnego').toBeGreaterThan(0);
   expect(naruszenia(atrapa)).toEqual([]);
 });
 

@@ -5,8 +5,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // P-OTYLOSC-ZGODA-CHPL (docs/clinical/ALGORITHMS.md; plan docs/OTYLOSC_DO_KARTY_PLAN.md, Z35): zgoda lekarza na lek poza
 // ChPL trwa, dopóki ten preparat jest wybrany. Zmiana pacjenta czyści listy, więc przy następnym aplikacja pyta od nowa.
-// Test uruchamia cały produkcyjny obesity_therapy.js z jego funkcją startową na lekkiej atrapie strony. Prawdziwe drogi
-// zmiany pacjenta („Baza pacjentów”, „Wyczyść”, „Zamknij kartę”): tests/e2e/otylosc-zgoda-poza-chpl.spec.mjs.
+// Test uruchamia cały produkcyjny obesity_therapy.js z jego funkcją startową na lekkiej atrapie strony.
 // Dane wyłącznie FIKCYJNE.
 
 const ZRODLO = fs.readFileSync(new URL('../../obesity_therapy.js', import.meta.url), 'utf8');
@@ -49,6 +48,7 @@ function strona() {
       el('obesityBrand').value = preparat; el('obesityBrand').dispatch('change');
     },
     wynik: () => el('obesityResult').textContent,
+    uwagi: () => el('obesityEligibilityBox').textContent.replaceAll('&lt;', '<'),
     kopia: () => el('obesityCopyRec').dataset.copyText,
   };
 }
@@ -106,5 +106,36 @@ describe('zgoda na lek poza ChPL — „Zalecenia” leczenia otyłości', () =>
     s.wybierz('semaglutide', 'wegovy');
     expect(s.pytania).toEqual([]);
     expect(s.wynik()).toContain(ZALECENIA);
+  });
+});
+
+// Progi ChPL i pominięta dawka na tej samej prawdziwej drodze: pola formularza → uwagi i „Zalecenia”
+// (dawniej siatka e2e otylosc-zalecenia-siatka).
+describe('uwagi wg ChPL z pól formularza: progi masy i BMI', () => {
+  it.each([
+    ['liraglutide', 'saxenda', '8', '44,9', '150', '<45 kg', true],
+    ['liraglutide', 'saxenda', '8', '45', '150', '<45 kg', false],
+    ['liraglutide', 'saxenda', '14', '60', '160', '≤60 kg', true],
+    ['liraglutide', 'saxenda', '14', '60,1', '160', '≤60 kg', false],
+    ['semaglutide', 'wegovy', '14', '60', '160', '≤60 kg', true],
+    ['semaglutide', 'wegovy', '14', '60,1', '160', '≤60 kg', false],
+    ['semaglutide', 'wegovy', '40', '107,9', '200', 'BMI <27', true],
+    ['semaglutide', 'wegovy', '40', '108', '200', 'BMI <27', false],
+  ])('%s/%s, %s l., %s kg, %s cm: uwaga „%s” — %s', (substancja, preparat, wiek, masa, wzrost, prog, jest) => {
+    const s = strona();
+    s.dane(wiek, masa, wzrost);
+    s.wybierz(substancja, preparat);
+    const uwaga = `Uwaga: ${prog.startsWith('BMI') ? '' : 'masa ciała '}${prog}`;
+    expect(s.uwagi().includes(uwaga)).toBe(jest);
+  });
+
+  it.each([
+    ['liraglutide', 'saxenda', 'gdy przypomnienie nastąpi ≤12 h od zwykłej pory – podać; gdy >12 h – pominąć'],
+    ['tirzepatide', 'mounjaro', 'podać jak najszybciej w ciągu 4 dni (96 h) od pominiętej dawki; jeśli minęło >4 dni – pominąć dawkę'],
+  ])('%s/%s: pominięta dawka w tekście „Zaleceń” do skopiowania', (substancja, preparat, zdanie) => {
+    const s = strona();
+    s.dane('40', '120', '200');
+    s.wybierz(substancja, preparat);
+    expect(s.kopia()).toContain(zdanie);
   });
 });

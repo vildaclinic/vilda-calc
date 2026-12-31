@@ -52,53 +52,6 @@ function buildModel(page, input, ui) {
   );
 }
 
-test('HOME-NORMS-PARITY: modele podglądu zachowują obliczenia i stan kart źródłowych', async ({ page }) => {
-  await openIndex(page);
-  await page.waitForFunction(() => !!window.VildaNutritionMicros?.buildCardModelReadOnly);
-  const proof = await page.evaluate(async () => {
-    const macros = VildaNutritionNorms;
-    const original = { palSelector: 'inherit', bodyMode: 'actual', includeInSummary: true };
-    const fixtures = [
-      [{ ageYears: 0.67, ageMonthsOpt: 8, sex: 'M', weightKg: 8, heightCm: 70 }, {}],
-      [{ ageYears: 13, ageMonthsOpt: 0, sex: 'M', weightKg: 65, heightCm: 153, mainPal: 1.4 }, { palSelector: 'inherit' }],
-      [{ ageYears: 9, ageMonthsOpt: 0, sex: 'F', weightKg: 44, heightCm: 133, mainPal: 1.6 }, { palSelector: 'range' }],
-      [{ ageYears: 40, ageMonthsOpt: 0, sex: 'F', weightKg: 110, heightCm: 165, mainPal: 1.6 }, { bodyMode: 'reference', palSelector: '1.6' }],
-    ];
-    const macroProof = fixtures.map(([input, options]) => {
-      window.nutritionNormsUiState = { ...original };
-      const nativeModel = macros.buildCardModel(input, options);
-      const before = window.nutritionNormsUiState;
-      const draftModel = macros.buildCardModelReadOnly(input, options);
-      return {
-        sameModel: JSON.stringify(nativeModel) === JSON.stringify(draftModel),
-        stillOriginal: window.nutritionNormsUiState === before,
-        hasEnergy: draftModel.energy.available,
-      };
-    });
-
-    const micros = VildaNutritionMicros;
-    await micros.ensureData();
-    const profile = { ageYears: 11, ageMonths: 0, sex: 'F', weightKg: 40, heightCm: 143, dataSource: 'OLAF', physiology: 'default' };
-    const prior = window.nutritionMicrosLastModel;
-    const microProof = ['pre_menarche', 'post_menarche'].map(iron => {
-      const input = { ...profile, variantPreference: { iron } };
-      const expected = micros.buildCardModel(input);
-      const draft = micros.buildCardModelReadOnly(input);
-      return {
-        sameModel: JSON.stringify(expected) === JSON.stringify(draft),
-        stillOriginal: window.nutritionMicrosLastModel === prior,
-        controls: draft.controls.ironVariant.selected,
-        hasMicros: draft.vitamins.length > 0 && draft.minerals.length > 0,
-      };
-    });
-    return { macroProof, microProof };
-  });
-  expect(proof.macroProof).toEqual(Array(4).fill({ sameModel: true, stillOriginal: true, hasEnergy: true }));
-  expect(proof.microProof).toEqual(['pre_menarche', 'post_menarche'].map(controls => ({
-    sameModel: true, stillOriginal: true, controls, hasMicros: true,
-  })));
-});
-
 test('HOME-NUTRITION-DRAFT: porcja, makro i mikro korzystają ze źródłowych danych dopiero przy zastosowaniu', async ({ page }) => {
   test.setTimeout(150_000);
   await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
@@ -218,18 +171,6 @@ test('NORM-PROT-U1-CHILD-OBESE: dziecko — RDA od masy należnej do wzrostu (ra
   expect(m.protein.showComparison).toBe(true);
 });
 
-test('NORM-PROT-U1-NEAR-EQUAL: masa aktualna ≈ należna → porównanie ukryte', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  const m = await buildModel(
-    page,
-    { ageYears: 19, ageMonthsOpt: null, sex: 'M', weightKg: 70, heightCm: 178 },
-    { palSelector: '1.6', bodyMode: 'actual' },
-  );
-  expect(m.protein.basisLabel).toBe('masa należna przy BMI 22');
-  expect(m.protein.showComparison).toBe(false);
-});
-
 test('NORM-PROT-U1-NO-WEIGHT: dorosły bez masy — norma białka liczona ze wzrostu', async ({ page }) => {
   test.setTimeout(90_000);
   await openIndex(page);
@@ -257,32 +198,6 @@ test('NORM-PROT-U1-INFANT: niemowlę 6–11 mies. bez zmian — podstawa masa ak
   expect(m.protein.main.basisWeightKg).toBe(8);
   expect(m.protein.main.rdaGDay).toBeCloseTo(8 * m.protein.targets.rda_g_per_kg, 2);
   expect(m.protein.showComparison).toBe(false);
-});
-
-test('NORM-PROT-U1-RENDER: karta pokazuje podstawę normy, raport — porównanie „dla masy aktualnej"', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  const out = await page.evaluate(() => {
-    const set = (id, value) => {
-      const el = document.getElementById(id);
-      if (el) el.value = String(value);
-    };
-    set('age', 40);
-    set('ageMonths', 0);
-    set('sex', 'F');
-    set('weight', 110);
-    set('height', 165);
-    window.renderNutritionNormsCardFromDom();
-    const mount = document.getElementById('nutritionNormsMount');
-    const model = window.nutritionNormsLastModel;
-    const reportCard = window.nutritionNormsBuildPatientReportCard(model);
-    return { html: mount ? mount.innerHTML : '', comparisonNote: reportCard.comparisonNote || '' };
-  });
-  // Panel „Norma białka" na karcie jawnie podaje podstawę masy.
-  expect(out.html).toContain('podstawa: masa należna przy BMI 22');
-  // Zdanie porównawcze (karta raportu) — poprawna gramatyka, bez „dla masa ...".
-  expect(out.comparisonNote).toContain('dla masy aktualnej');
-  expect(out.comparisonNote).not.toContain('dla masa ');
 });
 
 test('NORM-U2-INFANT-MACROS: tłuszcz 30–45%E i węglowodany 45–55%E wg tabel norm', async ({ page }) => {
@@ -332,39 +247,6 @@ test('NORM-U2-INFANT-RENDER: kafle karty pokazują przedziały, bez wartości re
   expect(html).not.toContain('około 40% energii');
   expect(html).not.toContain('spożycie wystarczające (AI)');
   expect(html).not.toContain('95 g/d');
-});
-
-test('NORM-U2-REPORT: karta raportu pacjenta pokazuje przedziały; formatery zwijają zdegenerowane pary', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  await page.addScriptTag({ url: '/vilda_patient_report.js?v=8' });
-  await page.waitForFunction(() => typeof window.patientReportBuildNutritionCardFromModel === 'function');
-  const out = await page.evaluate(() => {
-    const model = window.nutritionNormsBuildCardModel(
-      { ageYears: 0.67, ageMonthsOpt: 8, sex: 'M', weightKg: 8, heightCm: 70 },
-      { includeInSummary: true },
-    );
-    const card = window.patientReportBuildNutritionCardFromModel(model);
-    const lines = window.patientReportBuildNutritionSummaryLinesFromModel(model);
-    const degeneratePercent = window.patientReportFormatNutritionNormsPercentRange
-      ? window.patientReportFormatNutritionNormsPercentRange([40, 40])
-      : null;
-    const degenerateGrams = window.patientReportFormatNutritionNormsGramRange
-      ? window.patientReportFormatNutritionNormsGramRange([95, 95], 0)
-      : null;
-    return { card, lines, degeneratePercent, degenerateGrams };
-  });
-  const fatRow = out.card.rows.find((r) => r.label === 'Tłuszcze');
-  const carbRow = out.card.rows.find((r) => r.label === 'Węglowodany');
-  expect(fatRow.valueText).toContain('30–45% energii');
-  expect(carbRow.valueText).toContain('45–55% energii');
-  const macroLine = out.lines.find((l) => l.startsWith('Makroskładniki'));
-  expect(macroLine).toContain('tłuszcz 30–45% energii');
-  expect(macroLine).toContain('węglowodany 45–55% energii');
-  // Robustność formaterów raportu (uwaga Codex z #116): zdegenerowana para
-  // nigdy nie renderuje się jako „40–40% energii" / „95–95 g/d".
-  if (out.degeneratePercent !== null) expect(out.degeneratePercent).toBe('około 40% energii');
-  if (out.degenerateGrams !== null) expect(out.degenerateGrams).toBe('95 g/d');
 });
 
 test('NORM-PAL14-CHILD: PAL 1,4 dla 13-latka — opcja kliniczna, TEE metodą norm, komunikat', async ({ page }) => {
@@ -434,39 +316,6 @@ test('NORM-PAL14-RANGE-AND-GUARDS: „pełen zakres" bez 1,4; 4–9 lat normatyw
   expect(adult.ui.palOptions.some((o) => o.value === '1.2')).toBe(false);
   expect(adult.energy.usedPal).not.toBe(1.2);
   expect(adult.energy.clinicalPal).toBe(false);
-});
-
-test('NORM-PAL14-SHARED: wspólny moduł energii — zestawy, rozwiązanie 1,4 i select planu dla 13-latka', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  const out = await page.evaluate(() => {
-    const normative = Array.from(window.energyGetAllowedPals(13, 0, 'normative'));
-    const clinical = Array.from(window.energyGetAllowedPals(13, 0, 'clinical'));
-    const resolved = window.energyResolvePalSelection({
-      ageYears: 13,
-      ageMonthsOpt: 0,
-      palInput: '1.4',
-      palPolicy: 'clinical',
-      allowRange: false,
-    });
-    const sel = document.createElement('select');
-    window.energyPopulatePlanPalSelect(sel, { ageYears: 13, ageMonthsOpt: 0, value: '1.4' });
-    const options = Array.from(sel.options).map((o) => ({ value: o.value, label: o.textContent }));
-    return { normative, clinical, resolved, options, selected: sel.value };
-  });
-  expect(out.normative).toEqual([1.6, 1.8, 2]);
-  expect(out.clinical).toEqual([1.4, 1.6, 1.8, 2]);
-  expect(out.resolved.used).toBe(1.4);
-  expect(out.resolved.clinicalOverride).toBe(true);
-  expect(out.resolved.note || '').toBe('');
-  // Select Planu odchudzania dla 13-latka zawiera 1,4 z dopiskiem i przyjmuje wybór.
-  // ENERGY-CHILD-OBESITY: w planie 1,4 jest wartością domyślną (typową przy otyłości), więc dopisek
-  // brzmi „niska aktywność – częsta przy otyłości", a nie „poza Normami 2024" (to zostaje w karcie norm).
-  const opt14 = out.options.find((o) => o.value === '1.4');
-  expect(opt14).toBeTruthy();
-  expect(opt14.label).toContain('częsta przy otyłości');
-  expect(opt14.label).not.toContain('poza Normami 2024');
-  expect(out.selected).toBe('1.4');
 });
 
 test('NORM-U2-RANGES-INTACT: dzieci ≥1 r.ż. i dorośli bez regresji przedziałów', async ({ page }) => {

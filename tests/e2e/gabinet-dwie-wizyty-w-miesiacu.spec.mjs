@@ -6,6 +6,7 @@ import { encounter, finishVisit, measure, quiet } from '../support/gh-punkty-kar
 // P-SPOZYCIE-MIESIAC: dwie wizyty w tym samym miesiącu wieku. „Szacowane spożycie energii” i ostrzeżenie liczą się
 // z najpóźniejszego pomiaru z miesiąca, a nie z masy poprzedniej wizyty. Tabela i zapis wizyty zachowują wszystkie pomiary.
 // Oczekiwane kcal/d policzono ręcznie (docs/clinical/ALGORITHMS.md, tests/unit/spozycie-dwa-pomiary-w-miesiacu.test.mjs).
+// Od P-SPOZYCIE-OKRES (2026-12-30) okres ma co najmniej 3 miesiące: w 13;7 liczy się od 13;0, a ostrzeżenie sprawdza też tę parę.
 // Osoby w całości fikcyjne.
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 test.setTimeout(240_000);
@@ -94,34 +95,18 @@ test.describe('druga wizyta w tym samym miesiącu wieku (13;6)', () => {
     await zapisIPowrot(scena, 1380, powody, ['132|36', '156|46', '162|38', '162|46']);
   });
 
-  test('38 kg, potem 46 kg: 2081 kcal/d bez fałszywego ostrzeżenia', async ({ page }) => {
-    const scena = await nowaWizyta(page, poWizycie(38, '2026-11-12'), '46');
-    await karta(scena.frame, 2081, []);
-    await narzedzie(scena.frame, { kcal: 2081, powody: [] });
-    await zapisIPowrot(scena, 2081, [], ['132|36', '156|46', '162|46', '162|38']);
-  });
 });
 
 test.describe('następna wizyta, miesiąc później (13;7)', () => {
   test.use({ chwila: '2026-12-22T10:00:00Z' });
 
-  test('po wizytach 46 i 38 kg waga 37,5 kg: 1536 kcal/d zamiast −436', async ({ page }) => {
-    const scena = await nowaWizyta(page, poWizycie(38, '2026-11-28', [pomiar(162, 46, '2026-11-12')]), '37.5'), powody = [NALEZNA, MEDIANA];
-    await karta(scena.frame, 1536, powody);
+  test('po wizytach 46 i 38 kg waga 37,5 kg: 1407 kcal/d zamiast −436', async ({ page }) => {
+    const scena = await nowaWizyta(page, poWizycie(38, '2026-11-28', [pomiar(162, 46, '2026-11-12')]), '37.5'), powody = [NALEZNA, MEDIANA, 'Szybki spadek masy: 0,6%/tydz. lub 2,6%/mies.'];
+    await karta(scena.frame, 1407, powody);
     // Dawny pomiar (10;0) dopisany w narzędziu nie zmienia ostatniego okresu ani po „Zastosuj dane”.
-    await narzedzie(scena.frame, { kcal: 1536, powody }, [10, 0, 141, 33]);
-    await karta(scena.frame, 1536, powody);
-    await zapisIPowrot(scena, 1536, powody, ['120|33', '132|36', '156|46', '162|38', '162|46', '163|37.5']);
+    await narzedzie(scena.frame, { kcal: 1407, powody }, [10, 0, 141, 33]);
+    await karta(scena.frame, 1407, powody);
+    await zapisIPowrot(scena, 1407, powody, ['120|33', '132|36', '156|46', '162|38', '162|46', '163|37.5']);
   });
 
-  test('do wizyty 46 kg dopisane później 44 kg bez dnia, dziś 43,5 kg: 1920 kcal/d', async ({ page }) => {
-    const scena = await nowaWizyta(page, poWizycie(46, '2026-11-12'), '43.5');
-    // Samo 46 kg: 2,5 kg w miesiąc to 1120 kcal/d. Po dopisaniu 44 kg ubyło 0,5 kg.
-    await narzedzie(scena.frame, { kcal: 1120, powody: ['Szybka utrata masy: 5,4% w 1 miesiąc.',
-      'Gwałtowny spadek masy: 1,2%/tydz. lub 5,4%/mies.', 'Spożycie < 60% TEE (bardzo niskie).', 'Spożycie < BMR (bardzo niskie).'] },
-    [13, 6, 158, 44], { kcal: 1920, powody: [] });
-    await karta(scena.frame, 1920, []);
-    await narzedzie(scena.frame, { kcal: 1920, powody: [] });
-    await zapisIPowrot(scena, 1920, [], ['132|36', '156|46', '162|46', '162|44', '163|43.5']);
-  });
 });

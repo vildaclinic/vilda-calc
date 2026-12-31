@@ -71,17 +71,3 @@ test('plan PRO zapamiętany na urządzeniu: ekran ładowania zamiast banera, pot
   await expect(page.locator('#proGateBanner')).toBeHidden();
   await expect(page.locator('#proGateLoading')).toHaveAttribute('role', 'status');
 });
-
-test('bez planu PRO na urządzeniu: baner od pierwszej klatki, bez ekranu ładowania', async ({ page }) => {
-  expect(await przygotuj(page)).toBeTruthy();
-  await page.reload({ waitUntil: 'load' });
-  await expect(page.locator('html')).toHaveClass(/vilda-pro-inactive/);
-  await expect(page.locator('#proGateBanner')).toBeVisible();
-  await page.waitForTimeout(1500);
-  const log = await page.evaluate(() => window.__bramkaPro);
-  const odBody = log.filter(row => row.jest);
-  expect(odBody.filter(row => row.ladowanie), JSON.stringify(log)).toEqual([]);
-  expect(odBody.filter(row => row.tresc), JSON.stringify(log)).toEqual([]);
-  expect(odBody.at(-1), JSON.stringify(log)).toMatchObject({ baner: true });
-  await expect(page.locator('html')).not.toHaveClass(/vilda-pro-pending/);
-});

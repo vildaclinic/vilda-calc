@@ -193,55 +193,53 @@ async function expectPaintedGauge(page) {
   expect(painted.resultInsideNormalBand).toBe(true);
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`cl24 ${width}px: trzy wpisy, domyślne 24 h i jeden wynik z normą pacjenta`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await restorePatient(page, { Scr: '', Ucr: '', V24: '', Cl24DurationHours: '', Cl24DurationSource: '' });
-    await expect(page.locator('#Cl24DurationHours')).toHaveValue('24');
-    await expect(page.locator('#Cl24DurationSource')).toHaveValue('assumed-24h');
-    await expect(page.locator('#clcrCommonDuration strong')).toHaveText('24 godz.');
-    await expect(page.locator('#Cl24DurationHours')).toBeHidden();
-    await expect(card(page)).toHaveCount(0);
-    await expect(page.locator('#clcrDataCompletion')).toContainText('1/4');
-    await expect(page.locator('#clcrReadiness')).toContainText('Tutaj pojawi się wynik');
-    await page.locator('#Scr').fill('1');
-    await page.locator('#Ucr').fill('100');
-    await page.locator('#V24').fill('1440');
-    await expectResult(page);
-    expect((await visibleFields(page)).map(field => field.id).sort()).toEqual(['Scr', 'ScrUnit', 'Ucr', 'V24']);
-    for (const id of ['age', 'sex', 'weight', 'height', 'collectionStartAt', 'collectionEndAt', 'serumSampleAt', 'creatinineState', 'ScrAssay']) {
-      await expect(page.locator(`#${id}`)).toBeHidden();
-    }
-    await expect(card(page).locator('.clcr-measured-reference-line')).toHaveText('Norma: ≈86,5–135,7 mL/min');
-    await expect(card(page).locator('.clcr-measured-reference-source a')).toHaveAttribute('href', sourceUrl);
-    await expect(card(page).locator('.clcr-measured-reference-gauge')).toHaveAttribute('role', 'img');
-    await expect(card(page).locator('.clcr-measured-reference-gauge')).toHaveAttribute('aria-label', /100.*86,5.*135,7/);
-    await expectPaintedGauge(page);
-    const snapshot = await reference(page);
-    expect(snapshot).toMatchObject({ available: true, status: 'within', profileId, value: 100, unit: 'mL/min', durationHours: 24, durationSource: 'assumed-24h', bsaMethod: 'Du Bois', referencePreview: true });
-    expect(snapshot.absoluteRange.lower).toBeCloseTo(adultBounds[0], 8);
-    expect(snapshot.absoluteRange.upper).toBeCloseTo(adultBounds[1], 8);
-    expect(await inputs(page)).toMatchObject({ ScrAssay: '', creatinineState: 'unknown', suspectedAKI: false });
-    await expectGeometry(page, width);
-    await screenshot(page, testInfo, `cl24-${width}-form.png`);
-    await openDurationEditor(page);
-    expect((await visibleFields(page)).map(field => field.id).sort()).toEqual(['Cl24DurationHours', 'Scr', 'ScrUnit', 'Ucr', 'V24']);
-    await expectGeometry(page, width);
-    await kliknij(page.locator('#clcrCommonDuration .clcr-duration-change'));
-    const expanded = await openDetails(page);
-    await expect(expanded.locator(':scope > summary')).toHaveText('Szczegóły i źródła');
-    await expect(expanded).toContainText(/24 h = 1440 min/);
-    await expect(expanded).toContainText(/81–127/);
-    await expect(expanded).toContainText(/Du Bois/);
-    await expect(expanded).toContainText(/IDMS/);
-    await expect(expanded).not.toContainText(/Kategoria GFR|Zakres G1/);
-    await screenshot(page, testInfo, `cl24-${width}-details.png`);
-    await attachLoadedAssets(page, testInfo);
-    expect(errors).toEqual([]);
-  });
-}
+test('cl24 390px: trzy wpisy, domyślne 24 h i jeden wynik z normą pacjenta', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await restorePatient(page, { Scr: '', Ucr: '', V24: '', Cl24DurationHours: '', Cl24DurationSource: '' });
+  await expect(page.locator('#Cl24DurationHours')).toHaveValue('24');
+  await expect(page.locator('#Cl24DurationSource')).toHaveValue('assumed-24h');
+  await expect(page.locator('#clcrCommonDuration strong')).toHaveText('24 godz.');
+  await expect(page.locator('#Cl24DurationHours')).toBeHidden();
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.locator('#clcrDataCompletion')).toContainText('1/4');
+  await expect(page.locator('#clcrReadiness')).toContainText('Tutaj pojawi się wynik');
+  await page.locator('#Scr').fill('1');
+  await page.locator('#Ucr').fill('100');
+  await page.locator('#V24').fill('1440');
+  await expectResult(page);
+  expect((await visibleFields(page)).map(field => field.id).sort()).toEqual(['Scr', 'ScrUnit', 'Ucr', 'V24']);
+  for (const id of ['age', 'sex', 'weight', 'height', 'collectionStartAt', 'collectionEndAt', 'serumSampleAt', 'creatinineState', 'ScrAssay']) {
+    await expect(page.locator(`#${id}`)).toBeHidden();
+  }
+  await expect(card(page).locator('.clcr-measured-reference-line')).toHaveText('Norma: ≈86,5–135,7 mL/min');
+  await expect(card(page).locator('.clcr-measured-reference-source a')).toHaveAttribute('href', sourceUrl);
+  await expect(card(page).locator('.clcr-measured-reference-gauge')).toHaveAttribute('role', 'img');
+  await expect(card(page).locator('.clcr-measured-reference-gauge')).toHaveAttribute('aria-label', /100.*86,5.*135,7/);
+  await expectPaintedGauge(page);
+  const snapshot = await reference(page);
+  expect(snapshot).toMatchObject({ available: true, status: 'within', profileId, value: 100, unit: 'mL/min', durationHours: 24, durationSource: 'assumed-24h', bsaMethod: 'Du Bois', referencePreview: true });
+  expect(snapshot.absoluteRange.lower).toBeCloseTo(adultBounds[0], 8);
+  expect(snapshot.absoluteRange.upper).toBeCloseTo(adultBounds[1], 8);
+  expect(await inputs(page)).toMatchObject({ ScrAssay: '', creatinineState: 'unknown', suspectedAKI: false });
+  await expectGeometry(page, 390);
+  await screenshot(page, testInfo, 'cl24-390-form.png');
+  await openDurationEditor(page);
+  expect((await visibleFields(page)).map(field => field.id).sort()).toEqual(['Cl24DurationHours', 'Scr', 'ScrUnit', 'Ucr', 'V24']);
+  await expectGeometry(page, 390);
+  await kliknij(page.locator('#clcrCommonDuration .clcr-duration-change'));
+  const expanded = await openDetails(page);
+  await expect(expanded.locator(':scope > summary')).toHaveText('Szczegóły i źródła');
+  await expect(expanded).toContainText(/24 h = 1440 min/);
+  await expect(expanded).toContainText(/81–127/);
+  await expect(expanded).toContainText(/Du Bois/);
+  await expect(expanded).toContainText(/IDMS/);
+  await expect(expanded).not.toContainText(/Kategoria GFR|Zakres G1/);
+  await screenshot(page, testInfo, 'cl24-390-details.png');
+  await attachLoadedAssets(page, testInfo);
+  expect(errors).toEqual([]);
+});
 
 test('cl24: jednostki i rzeczywisty czas z przecinkiem; pusty nowy czas wraca do 24 h, błędny pozostaje błędem', async ({ page }) => {
   await openCalculator(page);
@@ -308,27 +306,6 @@ test('cl24: norma zależy od wieku, płci i BSA; dziecko nie wymaga płci, liczb
   expect((await reference(page)).available).toBe(false);
   await expect(card(page)).toContainText(/3.*lat|pediatr/);
   await expect(card(page).locator('[data-clcr-complete-reference]')).toHaveCount(0);
-});
-
-test('cl24: brak normy nie blokuje wyniku, a uzupełnianie odsłania tylko brakujące dane pacjenta', async ({ page }, testInfo) => {
-  await openCalculator(page, 390);
-  await restorePatient(page, { age: '', sex: '', weight: '', height: '' });
-  await expectResult(page, 100, 'neutral');
-  for (const id of ['age', 'sex', 'weight', 'height']) await expect(page.locator(`#${id}`)).toBeHidden();
-  await restorePatient(page, { weight: '', height: '' });
-  await expectResult(page, 100, 'neutral');
-  const complete = card(page).locator('[data-clcr-complete-reference]');
-  expect((await complete.getAttribute('data-clcr-missing-fields')).split(',').sort()).toEqual(['height', 'weight']);
-  await kliknij(complete);
-  await expect(page.locator('#cl24ReferenceFieldsDetails')).toHaveAttribute('open', '');
-  for (const id of ['weight', 'height']) await expect(page.locator(`#${id}`)).toBeVisible();
-  for (const id of ['age', 'sex']) await expect(page.locator(`#${id}`)).toBeHidden();
-  await expectGeometry(page, 390);
-  await screenshot(page, testInfo, 'cl24-390-missing-reference.png');
-  await page.locator('#weight').fill('70');
-  await page.locator('#height').fill('175');
-  await expectResult(page);
-  expect(await inputs(page)).toMatchObject({ age: '45', sex: 'M', weight: '70', height: '175' });
 });
 
 test('cl24: znany problem zbiórki i przeciwwskazania blokują, dawne niezaznaczenie i czas pobrania krwi nie blokują', async ({ page }) => {

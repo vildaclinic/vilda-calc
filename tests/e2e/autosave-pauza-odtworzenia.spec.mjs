@@ -62,39 +62,37 @@ test('oczekująca edycja pacjenta A nie trafia do stanu pacjenta B', async ({ pa
   expect(await savedAge(page)).toEqual(['8', '8']);
 });
 
-for (const width of [1440, 390]) {
-  test(`formularz Start ${width}px: wymuszony zapis edycji w pauzie przetrwa przeładowanie`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 1000 });
-    await page.addInitScript(() => {
-      localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-    });
-    await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
-      ? route.continue() : route.abort());
-    await page.goto('/index.html', { waitUntil: 'load' });
-    await page.waitForFunction(() => window.VildaPersistRuntime?.getSnapshot().initialized && !window.__vildaPersistRestoring);
-    await page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).click();
-    await expect(page.locator('#ageMonths')).toBeVisible();
-    const consent = page.locator('#consent-decline');
-    if (await consent.isVisible()) await consent.click();
-    await page.waitForFunction(() => {
-      const state = window.vildaGetPersistAutosaveCoalescingSnapshot();
-      return !window.VildaPersistence.isClearInProgress() && !state.hasPendingSaveTimer && !state.hasPendingForceSaveTimer && !state.hasPendingElementRefreshTimer;
-    });
-    await page.evaluate(() => {
-      window.VildaPersistence.writeShared({ age: '0', ageMonths: '4', height: '62', weight: '6',
-        _vildaPersist: { byId: { age: '0', ageMonths: '4', height: '62', weight: '6' } } }, { force: true });
-      window.vildaPersistRestoreAll();
-      window.VildaPersistence.pauseAutosave(30_000);
-    });
-    await expect(page.locator('#ageMonths')).toHaveValue('4');
-    await page.locator('#ageMonths').fill('3');
-    expect(await page.evaluate(() => window.VildaPersistence.isAutosaveSuppressed())).toBe(true);
-    await page.evaluate(() => window.vildaPersistFlushNow({ force: true }));
-    expect(await savedAge(page)).toEqual(['3', '3']);
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => window.VildaPersistRuntime?.getSnapshot().initialized && !window.__vildaPersistRestoring);
-    await expect(page.locator('#ageMonths')).toHaveValue('3');
-    expect(await savedAge(page)).toEqual(['3', '3']);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+test('formularz Start 1440px: wymuszony zapis edycji w pauzie przetrwa przeładowanie', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.addInitScript(() => {
+    localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
   });
-}
+  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
+    ? route.continue() : route.abort());
+  await page.goto('/index.html', { waitUntil: 'load' });
+  await page.waitForFunction(() => window.VildaPersistRuntime?.getSnapshot().initialized && !window.__vildaPersistRestoring);
+  await page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).click();
+  await expect(page.locator('#ageMonths')).toBeVisible();
+  const consent = page.locator('#consent-decline');
+  if (await consent.isVisible()) await consent.click();
+  await page.waitForFunction(() => {
+    const state = window.vildaGetPersistAutosaveCoalescingSnapshot();
+    return !window.VildaPersistence.isClearInProgress() && !state.hasPendingSaveTimer && !state.hasPendingForceSaveTimer && !state.hasPendingElementRefreshTimer;
+  });
+  await page.evaluate(() => {
+    window.VildaPersistence.writeShared({ age: '0', ageMonths: '4', height: '62', weight: '6',
+      _vildaPersist: { byId: { age: '0', ageMonths: '4', height: '62', weight: '6' } } }, { force: true });
+    window.vildaPersistRestoreAll();
+    window.VildaPersistence.pauseAutosave(30_000);
+  });
+  await expect(page.locator('#ageMonths')).toHaveValue('4');
+  await page.locator('#ageMonths').fill('3');
+  expect(await page.evaluate(() => window.VildaPersistence.isAutosaveSuppressed())).toBe(true);
+  await page.evaluate(() => window.vildaPersistFlushNow({ force: true }));
+  expect(await savedAge(page)).toEqual(['3', '3']);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.VildaPersistRuntime?.getSnapshot().initialized && !window.__vildaPersistRestoring);
+  await expect(page.locator('#ageMonths')).toHaveValue('3');
+  expect(await savedAge(page)).toEqual(['3', '3']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});

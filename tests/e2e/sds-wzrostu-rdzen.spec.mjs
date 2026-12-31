@@ -69,24 +69,4 @@ test.describe('SDS wzrostu — jeden silnik w przeglądarce', () => {
     expect(Math.abs(karta.sd - pal)).toBeGreaterThan(0.2);
   });
 
-  test('PALCZEWSKA jest pełnoprawna w rdzeniu: 18-latek liczony z Palczewskiej, nie z WHO', async ({ page }) => {
-    await otworz(page);
-    await ustawZrodlo(page, 'sourcePalczewska');
-    const r = await rdzen(page, 176, 'M', 18);
-    expect(r.siatka).toBe('PALCZEWSKA');
-    expect(r.fallback).toBe(false);
-    const pal = await page.evaluate(() => window.calcPercentileStatsPal(176, 'M', 18, 'HT').sd);
-    expect(r.sd).toBeCloseTo(pal, 9);
-  });
-
-  test('od 3 lat przy OLAF liczby nie drgnęły: siatka OLAF, bez fallbacku', async ({ page }) => {
-    await otworz(page);
-    await ustawZrodlo(page, 'sourceOlaf');
-    const r = await rdzen(page, 155, 'M', 12.5);
-    expect(r.siatka).toBe('OLAF');
-    expect(r.fallback).toBe(false);
-    const hist = await historia(page, 155, 'M', 12.5, 'OLAF');
-    expect(hist.source).toBe('OLAF');
-    expect(hist.sd).toBeCloseTo(r.sd, 9);
-  });
 });

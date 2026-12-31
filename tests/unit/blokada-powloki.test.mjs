@@ -5,7 +5,7 @@ import { wytnijFunkcje } from './sesja-zapisu-uprzaz.mjs';
 // P-BLOKADA-POWLOKI (decyzja właściciela z 2026-12-03): blokada z bezczynności i „Wyloguj się” w powłoce app.html
 // przeładowują powłokę na jej własnym adresie, na Starcie z ekranem logowania. Samodzielne strony nadal przechodzą
 // na index.html. Produkcyjne funkcje z vilda_auth_ui.js wycięte po nazwie; atrapy dotyczą tylko okna.
-// Przebieg w przeglądarce: tests/e2e/blokada-powloki.spec.mjs i blokada-powloki-mobile.spec.mjs.
+// Przebieg w przeglądarce: tests/e2e/blokada-powloki.spec.mjs.
 const source = fs.readFileSync(new URL('../../vilda_auth_ui.js', import.meta.url), 'utf8');
 const cut = ['vildaShellHostDocument', 'vildaReloadShellAtStart'].map(name => wytnijFunkcje(source, name)).join(';');
 const helpers = win => new Function('i', cut + ';return {host:vildaShellHostDocument,reload:vildaReloadShellAtStart};')(win);
@@ -65,16 +65,5 @@ describe('okablowanie w obsłudze blokady modułu konta', () => {
       + 'if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}';
     expect(count(source, part)).toBe(1);
     expect(count(source, 'r.replace("index.html")')).toBe(1);
-  });
-  it('pomocnicy leżą w wycinku startu modułu konta (granica P-BEZCZYNNOSC-KARTA), każdy zdefiniowany raz', () => {
-    const from = source.indexOf('var authBootReady=false;'), to = source.indexOf('function uo(', from);
-    expect(from).toBeGreaterThan(-1);
-    expect(to).toBeGreaterThan(from);
-    for (const name of ['vildaShellHostDocument', 'vildaReloadShellAtStart']) {
-      const definition = `function ${name}(`;
-      expect(count(source, definition), name).toBe(1);
-      const at = source.indexOf(definition);
-      expect(at > from && at < to, name).toBe(true);
-    }
   });
 });

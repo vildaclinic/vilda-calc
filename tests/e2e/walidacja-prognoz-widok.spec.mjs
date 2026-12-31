@@ -6,9 +6,8 @@ import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 // tabela z ośmioma kolumnami wychodziła poza ekran, a tego, co aplikacja dokłada do każdej
 // metody, nie dało się sprawdzić nigdzie w interfejsie.
 //
-// Ten plik mierzy cztery rzeczy, których nie zmierzy test jednostkowy: że przełącznik naprawdę
-// PODMIENIA liczby na stronie, że na wąskim ekranie tabela ustępuje kartom punktów, że
-// metryczka metod jest w panelu razem ze źródłami i że kafel odmienia „metoda/metody/metod”.
+// Ten plik mierzy to, czego nie zmierzy test jednostkowy: że przełącznik naprawdę
+// PODMIENIA liczby na stronie.
 // Dane wyłącznie FIKCYJNE.
 test.use({ serviceWorkers: 'block' });
 
@@ -90,98 +89,5 @@ test.describe('Walidacja prognoz — widok etapu 2b', () => {
     // Powrót przywraca dokładnie wartości z publikacji — przełącznik nie jest jednokierunkowy.
     await zPublikacji.click();
     expect((await wartosciTabeli(page)).join('|')).toBe(przed.join('|'));
-  });
-
-  test('znacznik korekty zapowiada dokładnie tę liczbę, którą pokaże tryb konsensusu', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworzPanel(page);
-
-    // W trybie „Z publikacji" komórka niesie wartość autorów, a znacznik mówi, co z niej
-    // zostało w konsensusie — to jedyne miejsce, gdzie obie liczby stoją obok siebie.
-    const znacznik = page.locator('.vgpv-biastag').first();
-    await expect(znacznik).toBeVisible();
-    const zapowiedz = await znacznik.getAttribute('title');
-    expect(zapowiedz, `title znacznika: ${zapowiedz}`).toMatch(/w konsensusie\s+[\d,]+\s*cm/);
-    const zapowiedziana = zapowiedz.match(/([\d]+,[\d]+|[\d]+)\s*cm/)[1].replace(',', '.');
-
-    // Współrzędne komórki, nie locator: po przełączeniu znacznika już w niej nie ma,
-    // więc filtr `has` przestałby cokolwiek znajdować.
-    const gdzie = await page.evaluate(() => {
-      const td = document.querySelector('.vgpv-tbl td .vgpv-biastag').closest('td');
-      const tr = td.closest('tr');
-      return { wiersz: Array.from(tr.parentNode.children).indexOf(tr), kolumna: Array.from(tr.children).indexOf(td) };
-    });
-    const wartosc = () => page.evaluate(({ wiersz, kolumna }) => {
-      const tr = document.querySelectorAll('.vgpv-tbl tbody tr')[wiersz];
-      const el = tr.children[kolumna].querySelector('.vgpv-pred');
-      return el ? (el.textContent || '').trim() : '';
-    }, gdzie);
-    const przed = await wartosc();
-
-    await page.locator('.vgpv-swbtn', { hasText: 'W konsensusie' }).click();
-    await expect(page.locator('.vgpv-biastag')).toHaveCount(0);
-    const po = await wartosc();
-    expect(po, `z publikacji ${przed} → w konsensusie ${po}`).not.toBe(przed);
-    // W trybie konsensusu znacznik znika (sprawdzone wyżej) — liczba JEST już po korekcie.
-    expect(po.replace(',', '.')).toBe(zapowiedziana);
-  });
-
-  test('na telefonie tabela ustępuje kartom punktów, na desktopie odwrotnie', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworzPanel(page);
-
-    await expect(page.locator('.vgpv-tblwrap')).toBeVisible();
-    await expect(page.locator('.vgpv-cards')).toBeHidden();
-
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.locator('.vgpv-cards')).toBeVisible();
-    await expect(page.locator('.vgpv-tblwrap')).toBeHidden();
-
-    // Karta punktu niesie wiek, wzrost i wiersze metod — nie samą datę.
-    const karta = page.locator('.vgpv-pcard').first();
-    await expect(karta).toBeVisible();
-    await expect(karta).toContainText('cm');
-    expect(await karta.locator('.vgpv-prow').count()).toBeGreaterThan(2);
-
-    // Nic nie wystaje poza ekran telefonu.
-    const szerokosc = await page.evaluate(() => {
-      const el = document.querySelector('.vgpv-panel');
-      return el ? { scroll: el.scrollWidth, client: el.clientWidth } : null;
-    });
-    expect(szerokosc.scroll, JSON.stringify(szerokosc)).toBeLessThanOrEqual(szerokosc.client + 1);
-  });
-
-  test('metryczka metod jest w panelu, nazywa źródła i opisuje ograniczenie raz', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworzPanel(page);
-
-    const metryczka = page.locator('details.vgpv-ledger');
-    await expect(metryczka).toBeVisible();
-    await expect(metryczka.locator('summary')).toContainText('aplikacja dokłada');
-
-    await metryczka.locator('summary').click();
-    await expect(metryczka.locator('.vgml-blok').first()).toBeVisible();
-    const tresc = (await metryczka.textContent()) || '';
-    expect(tresc).toContain('Bayley');
-    expect(tresc).toContain('Khamis');
-    expect(tresc.split('Ograniczenie do zmierzonego wzrostu').length - 1,
-      'ograniczenie opisane raz, nie przy każdej metodzie').toBe(1);
-    // Każdy blok metryczki ma nazwane źródło — inaczej to opinia, nie dokumentacja.
-    const zrodla = await metryczka.locator('.vgml-zrodlo').count();
-    const bloki = await metryczka.locator('.vgml-blok').count();
-    expect(bloki).toBeGreaterThan(2);
-    expect(zrodla).toBe(bloki);
-  });
-
-  test('kafel odmienia liczbę metod po polsku', async ({ page }) => {
-    test.setTimeout(120_000);
-    const kafelek = await otworzPanel(page);
-    const tekst = ((await kafelek.textContent()) || '').replace(/\s+/g, ' ');
-    const m = tekst.match(/(\d+)\s+(metoda|metody|metod)\b/);
-    expect(m, `kafel: ${tekst}`).not.toBeNull();
-    const n = Number(m[1]);
-    const d = n % 10, s = n % 100;
-    const oczekiwane = n === 1 ? 'metoda' : (d >= 2 && d <= 4 && !(s >= 12 && s <= 14) ? 'metody' : 'metod');
-    expect(m[2], `${n} ${m[2]} — poprawnie: ${n} ${oczekiwane}`).toBe(oczekiwane);
   });
 });

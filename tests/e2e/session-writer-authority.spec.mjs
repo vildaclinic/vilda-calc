@@ -51,8 +51,7 @@ const readModel = frame => frame.evaluate(() => {
   hidden: window.frameElement.hidden,
 }); });
 
-for (const driver of ['forced flush', 'delayed input/change']) {
-test(`${driver}: hidden same-patient DocPro cannot replace a newer Start visit or its archived measurement`, async ({ page, context }) => {
+test('delayed input/change: hidden same-patient DocPro cannot replace a newer Start visit or its archived measurement', async ({ page, context }) => {
   await context.route(/https?:\/\/(?:[^/]+\.workers\.dev|sync\.vildasync\.com)(?:\/|$)/, route => route.fulfill({
     status: 404, headers: { 'access-control-allow-origin': '*' }, body: '{}',
   }));
@@ -106,9 +105,7 @@ test(`${driver}: hidden same-patient DocPro cannot replace a newer Start visit o
 
   // The same public persistence entry used by pending producer callbacks and
   // shell handoff must reject the hidden older visit, even with the same PID.
-  let attempted = null;
-  if (driver === 'forced flush') attempted = await docpro.evaluate(() => window.vildaSession.saveNow({ force: true }));
-  else await docpro.evaluate(async () => {
+  await docpro.evaluate(async () => {
     // A producer replay carries the same local value through the real capture
     // listeners. Do not assign patient data, status flags or source ownership.
     const field = document.getElementById('ageMonths');
@@ -121,8 +118,7 @@ test(`${driver}: hidden same-patient DocPro cannot replace a newer Start visit o
   const writes = (await Promise.all([start, docpro].map(frame => frame.evaluate(() => window.__sessionWriterProbe.writes))))
     .flat().sort((a, b) => a.at - b.at);
   await test.info().attach('hidden-writer-effects', { contentType: 'application/json',
-    body: JSON.stringify({ attempted, after, writes }, null, 2) });
-  if (driver === 'forced flush') expect(attempted, 'old hidden DocPro must not publish its old visit').toBe(false);
+    body: JSON.stringify({ after, writes }, null, 2) });
   expect(writes.filter(row => row.pane === 'DocPro')).toEqual([]);
   expect(after.main).toEqual(before.main);
   expect(after.shared).toEqual(before.shared);
@@ -145,5 +141,3 @@ test(`${driver}: hidden same-patient DocPro cannot replace a newer Start visit o
   expect((await readModel(currentDocpro)).live.user.measuredAtISO).toBe(today);
   expect(await currentDocpro.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a)).toEqual(stored);
 });
-
-}

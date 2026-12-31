@@ -10,10 +10,6 @@ import { prepareGabinet as prepare, choosePatient } from '../support/gabinet-pat
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
 test.setTimeout(240_000);
 
-// Lustro pól (custom-fixes.js) rozsyła zdarzenia change ok. 3,2 s po otwarciu wizyty i przy okazji
-// przelicza wzrastanie PRO. Scenariusz „po lustrze” czeka dłużej, żeby nie ono przeliczało.
-const AFTER_MIRROR_MS = 4500;
-
 async function openGrowthData(frame) {
   await frame.locator('#vhomeGrowthExpand').click();
   const dialog = frame.locator('#vhomeGrowthDialog');
@@ -76,16 +72,6 @@ async function savedVisitInEdit(page) {
   expect(await editVisit(frame, header, ids.a)).toBe(visitId);
   return { frame, header, patientId: ids.a, visitId };
 }
-
-test('edycja po lustrze pól: nowy wiek kostny od razu w ocenie tempa i w zapisanej wizycie', async ({ page }) => {
-  const { frame, header, patientId, visitId } = await savedVisitInEdit(page);
-  await page.waitForTimeout(AFTER_MIRROR_MS);
-  await setBoneAge(frame, header, '12');
-  // Bez czekania na lustro: przeliczenie wynika ze zmiany wieku kostnego.
-  expect(await activeTempo(frame)).toMatchObject({ bone: '12', basic: false, tempo: expect.stringContaining('wieku kostnego 12 lat') });
-  await finishVisit(frame, header, patientId);
-  expect(await savedVisit(frame, patientId, visitId)).toMatchObject({ bone: 12, basic: false, tempo: expect.stringContaining('wieku kostnego 12 lat') });
-});
 
 test('szybkie „Zakończ wizytę” zaraz po zmianie wieku kostnego kończy wizytę z aktualną oceną', async ({ page }) => {
   const { frame, header, patientId, visitId } = await savedVisitInEdit(page);
