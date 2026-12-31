@@ -151,6 +151,16 @@ describe('podziel — równowaga czasu', () => {
     expect(odlamki.map((o) => o.czas).sort((a, b) => b - a)).toEqual([16, 11, 8]);
   });
 
+  it.each([
+    ['0,8 s zostaje', 0.4, 0.8],
+    ['2 s znika', 1, 0],
+  ])('kończy poprawę, gdy odłamki różnią się najwyżej o sekundę: %s', (_, skala, roznica) => {
+    // Oba odłamki mają 100 s. Samo LPT dokłada 3+2+2 i 3+2, a zamiana 3 za 2 wyrównuje je do 6 i 6.
+    const wejscie = [100, 100, ...[3, 3, 2, 2, 2].map((s) => s * skala)].map((sekundy, i) => plik(`s${i}.spec.mjs`, sekundy, i));
+    const [a, b] = podziel(wejscie, { odlamki: 2, workery: 1 }).map((o) => o.czas);
+    expect(Math.abs(a - b)).toBeCloseTo(roznica, 1);
+  });
+
   it.each([1, 3, 4, 5])('%i workerów: poprawiony podział zgadza się z niezależną symulacją kolejki', (workery) => {
     const odlamki = podziel(remisy, { odlamki: 3, workery });
     expect(odlamki.flatMap((o) => o.pliki.map((p) => p.plik)).sort()).toEqual(remisy.map((p) => p.plik).sort());

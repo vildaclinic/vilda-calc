@@ -501,9 +501,15 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
   //    zbieżności). Limit to liczba kroków, nie czas zegara, więc podział zostaje deterministyczny.
   //    Pliki ciężkie nie są przenoszone ani zamieniane (zostają tam, gdzie postawił je krok 1),
   //    ale ich koszt w modelu kolejki (wszystkie workery) widać przy przenoszeniu innych plików.
+  //    Kończymy wcześniej, gdy odłamki różnią się najwyżej o sekundę, a najdłuższy jest najwyżej 1% powyżej
+  //    granicy, poniżej której zejść się nie da (cała praca bez przestojów workerów). Dalsze kroki urywały
+  //    dziesiąte części sekundy, a trwały dłużej niż cały dotychczasowy podział. Sama równość nie wystarcza:
+  //    odłamki bywają równe i wszystkie za długie.
+  const granica = pliki.reduce((s, p) => s + p.sekundy * (jestCiezki(p) ? workery : 1), 0) / (odlamki * workery);
   const czasy = grupy.map((g) => liczCzas(g));
   for (let krok = 0; krok < maksKrokow; krok += 1) {
     const obecny = klucz(czasy);
+    if (obecny[0] - obecny[odlamki - 1] <= 1 && obecny[0] <= granica * 1.01) break;
     let zrodlo = 0;
     for (let k = 1; k < odlamki; k += 1) if (czasy[k] > czasy[zrodlo] + EPS) zrodlo = k;
     let zmiana = null;
