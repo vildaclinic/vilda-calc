@@ -621,7 +621,8 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
     it('skład SCENARIUSZE_OTYLOSCI.pliki jest przypięty', () => {
       expect([...SCENARIUSZE_OTYLOSCI.pliki].sort()).toEqual([
         'home-otylosc-sekcja-przejscia.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'otylosc-kontynuacja-wizyta.spec.mjs',
-        'otylosc-monitor-dziennik-siatka.spec.mjs', 'status-dziennik.spec.mjs', 'trajektoria-dziennik.spec.mjs',
+        'otylosc-monitor-dziennik-siatka.spec.mjs', 'status-dziennik.spec.mjs', 'status-ostatni-pomiar.spec.mjs',
+        'trajektoria-dziennik.spec.mjs',
         'wyczysc-punkty-terapii.spec.mjs',
       ]);
     });
