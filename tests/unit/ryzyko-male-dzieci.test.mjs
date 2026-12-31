@@ -16,13 +16,15 @@ const INFO = 'intake-alert info', CZERWONE = 'intake-alert danger';
 const osoba = (m, weightKg) => ({ ageYears: Math.floor(m / 12), ageMonthsOpt: m % 12, sex: 'M', heightCm: m < 48 ? 96.5 : 112, weightKg });
 
 describe('małe dziecko (od 1. do 6. urodzin)', () => {
+  // P-SPOZYCIE-OKRES (decyzja właściciela 2026-12-30): okres miesiąca nie daje kcal/d (null), okres 2 miesięcy daje wynik
+  // orientacyjny. Ostrzeżenia i plan zostały takie same.
   it.each([
-    ['14,5 → 14,0 kg w miesiąc (3,4%)', [43, 96.5, 14], [[42, 96, 14.5]], INFO, 1037, 1159],
-    ['14,5 → 13,0 kg w miesiąc (10,3%)', [43, 96.5, 13], [[42, 96, 14.5]], CZERWONE, 773, 1137],
-    ['14,5 → 14,0 → 13,6 kg (razem 6,2%)', [44, 97, 13.6], [[42, 96, 14.5], [43, 96.5, 14]], CZERWONE, 1054, 1152],
-    ['14,5 → 14,0, po 2 tyg. (ten sam miesiąc wieku) 13,2 kg (9,0%)', [43, 96.5, 13.2], [[42, 96, 14.5], [43, 96.5, 14]], CZERWONE, 826, 1142],
+    ['14,5 → 14,0 kg w miesiąc (3,4%)', [43, 96.5, 14], [[42, 96, 14.5]], INFO, null, 1159],
+    ['14,5 → 13,0 kg w miesiąc (10,3%)', [43, 96.5, 13], [[42, 96, 14.5]], CZERWONE, null, 1137],
+    ['14,5 → 14,0 → 13,6 kg (razem 6,2%)', [44, 97, 13.6], [[42, 96, 14.5], [43, 96.5, 14]], CZERWONE, 1046, 1152],
+    ['14,5 → 14,0, po 2 tyg. (ten sam miesiąc wieku) 13,2 kg (9,0%)', [43, 96.5, 13.2], [[42, 96, 14.5], [43, 96.5, 14]], CZERWONE, null, 1142],
     ['16,0 → 15,0 kg w 6 mies. (6,3%)', [42, 101.3, 15], [[36, 97.5, 16]], CZERWONE, 1162, 1201],
-    ['16,0 → 15,8 kg w miesiąc (1,3%)', [42, 101.3, 15.8], [[41, 100.7, 16]], null, 1169, 1218],
+    ['16,0 → 15,8 kg w miesiąc (1,3%)', [42, 101.3, 15.8], [[41, 100.7, 16]], null, null, 1218],
   ])('%s', (_, teraz, historia, klasa, kcal, plan) => {
     const k = karta(teraz, historia);
     expect(k).toMatchObject({ klasa, kcal, plan, korekta: 1, rozwinieta: klasa !== null });
@@ -45,6 +47,15 @@ describe('małe dziecko (od 1. do 6. urodzin)', () => {
     expect(karta([42, 101.3, 19.8], [[41, 100.7, 21]]).klasa).toBe(CZERWONE);
   });
 
+  // Taką listę dostaje plan diety, gdy nie ma wcześniejszych pomiarów albo zapis jest niepełny.
+  it('dziecko z nadmiarem masy i lista bez pełnego pomiaru: brak ubytku, reszta oceny działa', () => {
+    const dziecko = { ageYears: 4, ageMonthsOpt: 0, sex: 'M', heightCm: 100, weightKg: 22 };
+    for (const history of [[], [{ ageMonths: 40, weight: null }], [{ ageMonths: null, weight: 21 }], [{ ageMonths: 40, weight: 21 }]]) {
+      expect(win.detectAnRisk(dziecko, { history })).toMatchObject({ massDrop: null, level: 'none' });
+      expect(win.detectAnRisk(dziecko, { history, intakeKcalPerDay: 700, bmr: 900 }).reasons).toEqual(['Spożycie < BMR (bardzo niskie).']);
+    }
+  });
+
   it('niska masa bez spadku: ostrzeżenie zostaje, bez −15%', () => {
     const k = karta([48, 104.9, 13.1], [[46, 103.7, 13]]);
     expect(k).toMatchObject({ klasa: CZERWONE, korekta: 1 });
@@ -56,7 +67,7 @@ describe('małe dziecko: karta, plan i podgląd mówią to samo', () => {
   it('konto Free: ten sam wynik, a karta z informacją się rozwija', () => {
     const free = kartaSpozycia({ pro: false }), historia = [{ m: 42, h: 96, w: 14.5 }];
     const r = free.policz({ teraz: { m: 43, h: 96.5, w: 14 }, historia, wzrastanie: historia, plec: 'M', pal: 1.4 });
-    expect([r.kcal, r.korekta, r.rozwinieta, Math.round(r.plan.utrzymanie)]).toEqual([1037, 1, true, 1159]);
+    expect([r.kcal, r.korekta, r.rozwinieta, Math.round(r.plan.utrzymanie)]).toEqual([null, 1, true, 1159]);
   });
 
   it('informacja nie barwi i nie pulsuje karty; moduł zapisuje ją także w podanym miejscu', () => {
@@ -188,7 +199,7 @@ describe('małe dziecko: treść komunikatu zgadza się z danymi', () => {
 describe('od 6. urodzin bez zmian', () => {
   it.each([
     ['12 lat 10 mies., 42 → 36 kg w 4 mies.', [154, 153, 36], [[150, 152, 42]], 'F', 1.6, 1280, '14,3% w 4 miesiące'],
-    ['8 lat, 27,6 → 26,6 kg w miesiąc', [96, 130.5, 26.6], [[95, 130, 27.6]], 'M', 1.6, 1290, '3,6% w 1 miesiąc'],
+    ['8 lat, 27,6 → 26,6 kg w miesiąc', [96, 130.5, 26.6], [[95, 130, 27.6]], 'M', 1.6, null, '3,6% w 1 miesiąc'], // miesiąc: bez kcal/d (P-SPOZYCIE-OKRES)
   ])('%s', (_, teraz, historia, plec, pal, kcal, spadek) => {
     const k = karta(teraz, historia, plec, pal);
     expect(k).toMatchObject({ klasa: CZERWONE, korekta: 0.85, rozwinieta: true });

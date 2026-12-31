@@ -6,6 +6,7 @@ import { finishVisit, measure, quiet } from '../support/gh-punkty-karta-r3.mjs';
 // P-RYZYKO-MALE-DZIECI (decyzja właściciela 2026-12-23): od 1. do 6. urodzin liczy się zmierzony ubytek od najwyższej
 // wcześniejszej masy. 2–<5% to neutralna informacja, od 5% czerwone ostrzeżenie. Bez −15% i bez słów o zaburzeniach
 // odżywiania. Rachunek ręczny (docs/clinical/ALGORITHMS.md): 1163,0 − 0,5 × 7700 / 30,4375 = 1037 kcal/d.
+// Od P-SPOZYCIE-OKRES (2026-12-30) okres jednego miesiąca nie daje kcal/d (null). Ostrzeżenia i utrzymanie zostały te same.
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: '2026-12-17T10:00:00Z' });
 test.setTimeout(180_000);
 
@@ -25,8 +26,8 @@ const stan = frame => frame.evaluate(() => {
     gruboscTresci: opis ? getComputedStyle(opis).fontWeight : null,
   };
 });
-const INFORMACJA = { rozwinieta: true, kcal: 1037, utrzymanie: 1159, klasa: 'intake-alert info', alarmKarty: [], kolorJakKarta: true, gruboscTresci: '400' };
-const CZERWONE = { rozwinieta: true, kcal: 773, utrzymanie: 1137, klasa: 'intake-alert danger', alarmKarty: ['bmi-danger'], kolorJakKarta: false };
+const INFORMACJA = { rozwinieta: true, kcal: null, utrzymanie: 1159, klasa: 'intake-alert info', alarmKarty: [], kolorJakKarta: true, gruboscTresci: '400' };
+const CZERWONE = { rozwinieta: true, kcal: null, utrzymanie: 1137, klasa: 'intake-alert danger', alarmKarty: ['bmi-danger'], kolorJakKarta: false };
 
 async function narzedzie(frame, sprawdz) {
   const przelacznik = frame.locator('#vhomeOtherToolsToggle');
@@ -91,7 +92,7 @@ test('dziecko 3 l. 7 mies.: 14,5 → 14,0 kg to informacja bez −15%, a 14,5 �
   await finishVisit(frame, id);
   const zapisane = await frame.evaluate(async id => (await window.VildaVault.getPatientVisits(id))
     .map(({ payload: { user, intake } }) => [user.weight, intake?.estKcalPerDay ?? null]).filter(([masa]) => masa), id);
-  expect(zapisane).toEqual(expect.arrayContaining([[14.5, null], [13, 773]]));
+  expect(zapisane).toEqual(expect.arrayContaining([[14.5, null], [13, null]]));
 });
 
 test('gość: karta z informacją rozwija się sama, a komunikat mieści się na telefonie', async ({ page }) => {

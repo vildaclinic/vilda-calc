@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.975';
+const SW_VERSION = '1.1.976';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -181,6 +181,7 @@ const CORE_SHELL_URLS = [
   '/style.css?v=101',
   '/style.css?v=102',
   '/style.css?v=103',
+  '/style.css?v=104',
   '/lab_clinical_panels.js?v=141',
   '/lab_clinical_panels.js?v=143',
   '/lab_clinical_panels.js?v=144',
@@ -3661,6 +3662,7 @@ const CORE_SHELL_URLS = [
   '/vilda_estimated_intake.js?v=5',
   '/vilda_estimated_intake.js?v=6',
   '/vilda_estimated_intake.js?v=7',
+  '/vilda_estimated_intake.js?v=8',
   '/vilda_growth_reference_data.js',
   '/vilda_growth_reference_data.js?v=1',
   '/vilda_growth_reference_data.js?v=2',
@@ -3762,12 +3764,14 @@ const CORE_SHELL_URLS = [
   '/vilda_estimated_intake_ui.js?v=1',
   '/vilda_estimated_intake_ui.js?v=2',
   '/vilda_estimated_intake_ui.js?v=3',
+  '/vilda_estimated_intake_ui.js?v=4',
   '/vilda_estimated_intake_runtime.js',
   '/vilda_estimated_intake_runtime.js?v=1',
   '/vilda_estimated_intake_runtime.js?v=2',
   '/vilda_estimated_intake_input_model.js',
   '/vilda_estimated_intake_input_model.js?v=1',
   '/vilda_estimated_intake_input_model.js?v=2',
+  '/vilda_estimated_intake_input_model.js?v=3',
   '/vilda_estimated_intake_dom_mount.js',
   '/vilda_estimated_intake_dom_mount.js?v=1',
   '/vilda_update_prep.js',
@@ -3957,6 +3961,7 @@ const CORE_SHELL_URLS = [
   '/vilda_anorexia_risk.js?v=7',
   '/vilda_anorexia_risk.js?v=8',
   '/vilda_anorexia_risk.js?v=9',
+  '/vilda_anorexia_risk.js?v=10',
   '/centile_data.js',
   '/bayley_pinneau_data.js',
   '/rwt_data.js',
@@ -7137,6 +7142,7 @@ const OPTIONAL_ASSETS = [
   '/app.js?v=264',
   '/app.js?v=265',
   '/app.js?v=266',
+  '/app.js?v=267',
   '/vilda_advanced_growth.js?v=63',
   '/vilda_advanced_growth.js?v=64',
   '/vilda_advanced_growth.js?v=65',
