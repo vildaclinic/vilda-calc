@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // P-ODZYSKIWANIE-Z-OCZEKIWANIEM. The outermost public vault layer, applied after the growth recovery layer: signing in with
 // the written V4 code understands the server's waiting time and case number. Reviewed in the readable fragment.
 const base = '7f6819623b69b07c019ae551f122fccefbbdbe155143bfd4d71e00985aa4563e';
-const integrated = 'bfab50f01d47c867eb8edd8c371038a234149dd17c5bea36c497d7266f9f313c';
+const integrated = 'a2c386a0c3527b153d1717d726b60ad597b0ad55943e9b9351a52143fe587837';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./recovery-wait-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'function SyncEpochCase(';
@@ -77,7 +77,8 @@ const edits = [
   ['version=await restoredImportSnapshot(version,deleted,check);', 'version=await restoredImportSnapshot(version,deleted,check,older);'],
   // A visit coming back from the trash through an older version takes today's personal data in the same transaction.
   ['        const restored = [];\n        for (const {entry, payload, marker} of group) {', '        const restored = [], person = options.older ? await OlderVersionSource(rows, original, patientId, options.chosen) : null;\n        guard();\n        for (const {entry, payload, marker} of group) {'],
-  ['          const body = Object.assign({}, payload); delete body._visitTrashGroup;\n          const next = Bgw_ustaw(', '          let body = Object.assign({}, payload); delete body._visitTrashGroup;\n          if (person && person.leads(entry)) body = await OlderVersionReturning(body, entry, person.payload) || body;\n          const next = Bgw_ustaw('],
+  ['          const body = Object.assign({}, payload); delete body._visitTrashGroup;\n          const next = Bgw_ustaw(', '          let body = Object.assign({}, payload), own = options.older && options.times.get(entry.snapshotId); delete body._visitTrashGroup;\n          const renamed = person && person.leads(entry) ? await OlderVersionReturning(body, entry, person.payload) : null;\n          if (renamed) { body = renamed; own = null; }\n          const next = Bgw_ustaw('],
+  ['Bgw_ustaw(Bvisit_owner(body, patientId), stamp, {pin: marker.pinned === true, at: stamp});', 'Bgw_ustaw(Bvisit_owner(body, patientId), own || stamp, {pin: marker.pinned === true, at: stamp});'],
   ['        updated = restored[0].updatedAtISO;\n', '        updated = restored[0].updatedAtISO;\n        if (options.older) options.older(restored.find(row => row.snapshotId === group[0].marker.head) || restored[0]);\n'],
   ['importPatientFromEnvelope:ns,', 'importPatientFromEnvelope:ns,compareOlderVersion:OlderVersionCompare,restoreOlderVersion:OlderVersionRestore,'],
 ];

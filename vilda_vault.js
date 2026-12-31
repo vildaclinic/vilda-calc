@@ -10841,9 +10841,10 @@ async function VisitTrashChange(patientId, visitId, options, restore) {
         guard();
         for (const {entry, payload, marker} of group) {
           const stamp = new Date(base + group.length - marker.index - 1).toISOString();
-          let body = Object.assign({}, payload); delete body._visitTrashGroup;
-          if (person && person.leads(entry)) body = await OlderVersionReturning(body, entry, person.payload) || body;
-          const next = Bgw_ustaw(Bvisit_owner(body, patientId), stamp, {pin: marker.pinned === true, at: stamp});
+          let body = Object.assign({}, payload), own = options.older && options.times.get(entry.snapshotId); delete body._visitTrashGroup;
+          const renamed = person && person.leads(entry) ? await OlderVersionReturning(body, entry, person.payload) : null;
+          if (renamed) { body = renamed; own = null; }
+          const next = Bgw_ustaw(Bvisit_owner(body, patientId), own || stamp, {pin: marker.pinned === true, at: stamp});
           const record = Object.assign({snapshotId: entry.snapshotId, patientId, savedAtISO: entry.savedAtISO,
             updatedAtISO: stamp, rev: mt(entry) + 1, payloadCipher: await PatientRecordSealSnapshot(patientId,entry.snapshotId,next)}, Bm1(entry));
           guard(); mark(record.snapshotId); change.writes.push(record);
@@ -21415,11 +21416,21 @@ async function OlderVersionTrash(scope) {
   return new Map((await Bkz_listaMetadanych(meta,scope.check)).map(row=>[row.snapshotId,row]));
 }
 // What the trash keeps of one visit: the whole deleted visit, or single copies of it. Restoring must not lose any of them.
-async function OlderVersionInTrash(scope,patientId,group,trash) {
+async function OlderVersionInTrash(scope,patientId,group,trash,rows) {
   for(const items of await VisitTrashGroups([...trash.values()],patientId,scope.check)) {
     if(items[0].payload.visit.visitId!==group.visitId) continue;
     const head=items.find(item=>item.entry.snapshotId===items[0].marker.head) || items[0];
-    return {trashId:items[0].marker.trashId,payload:await Bvisit_read(head.payload,patientId,head.entry),copies:new Map()};
+    // Moving to the trash gives the content the time of that moment. Where it is still the content of the older version, its own time is known:
+    // with it a correction made on another device, which this one has not seen yet, stays newer.
+    const times=new Map();
+    for(const {entry,payload} of items) {
+      const row=rows?.find(item=>item.snapshotId===entry.snapshotId); if(!row) continue;
+      const kept=await Bvisit_read(payload,patientId,entry), lineage=item=>JSON.stringify(item._visitCorrection ?? null);
+      if(lineage(kept)===lineage(row.payload) && await OlderVersionDigest(kept,scope.check)===await OlderVersionDigest(row.payload,scope.check)) {
+        times.set(entry.snapshotId,Bgw_stan(row,row.payload).cz);
+      }
+    }
+    return {trashId:items[0].marker.trashId,payload:await Bvisit_read(head.payload,patientId,head.entry),copies:new Map(),times};
   }
   const copies=new Map();
   for(const snapshotId of group.sourceSnapshotIds) {
@@ -21711,9 +21722,9 @@ async function OlderVersionRestore(payload,choices,options) {
         for(const snapshotId of group.sourceSnapshotIds) if(await OlderVersionElsewhere(scope,id,snapshotId,trash))
           throw new Error('Te dane są już w innej karcie. Otwórz wersję ponownie.');
         // The trash may keep a later content of this visit. It comes back first, so that nothing of it is lost.
-        const kept=await OlderVersionInTrash(scope,id,group,trash);
+        const kept=await OlderVersionInTrash(scope,id,group,trash,rows);
         if(kept.trashId) {
-          whole.push({visitId:group.visitId,trashId:kept.trashId}); continue;
+          whole.push({visitId:group.visitId,trashId:kept.trashId,times:kept.times}); continue;
         }
         const from=own.length;
         for(const row of written(group,trash)) {
@@ -21737,15 +21748,17 @@ async function OlderVersionRestore(payload,choices,options) {
         if(!live) notes.push(note);
       }
       if(choice.card || own.length || notes.length || changes.length) { await OlderVersionWrite(id,header,file(own,notes),choice.card && (chosen ? 'header' : true),changes,read); progress.any=true; }
+      // Nothing to write here, but what was read decides about the next steps.
+      else if(await basis()!==read) throw PatientImportChanged();
     });
     // The newest first: it decides about the card, and the earlier ones keep the personal data they had.
     const rank=new Map([...rows].sort(yr).map((row,index)=>[row.payload.visit.visitId,index]).reverse());
     whole.sort((a,c)=>rank.get(a.visitId)-rank.get(c.visitId));
     let broken=null;
-    for(const {visitId,trashId} of whole) {
+    for(const {visitId,trashId,times} of whole) {
       let back=null;
       try {
-        await VisitTrashChange(id,visitId,{trashId,chosen,older:row=>{ back=row; }},true); check(); restored=progress.any=true;
+        await VisitTrashChange(id,visitId,{trashId,chosen,times,older:row=>{ back=row; }},true); check(); restored=progress.any=true;
         expected.set(visitId,await OlderVersionDigest(await Bvisit_read(back.payload,id,back),check));
       } catch(error) {
         // The visits that are already back must not leave the card with the personal data of an earlier one.

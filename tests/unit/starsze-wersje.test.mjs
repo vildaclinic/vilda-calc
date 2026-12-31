@@ -650,6 +650,47 @@ describe('Starsza wersja kartoteki', () => {
     expect((await dzien(a, id, '2026-12-14')).payload.user.lastName).toBe('Nowe');
   });
 
+  it.each([['wizyta', false], ['wizyta', true], ['karta', false]])('wizyta z Kosza nie wypiera poprawki, której to urządzenie jeszcze nie zna (%s, poprawka po usunięciu: %s)', async (co, po) => {
+    const { a, b } = await para();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    const d = () => vi.setSystemTime(Date.now() + 5000);
+    try {
+      const { patientId: id } = await a.savePatient(formularz('Dawne', '2026-11-14', 19), { dedup: false }); d();
+      await a.savePatient(formularz('Dawne', '2026-12-14', 20), { patientId: id, dedup: false }); d(); await wymien(a, b); d();
+      const dawna = await kopia(a);
+      if (!po) { await poprawMase(b, id, '2026-12-14', 44); d(); }
+      await usunWizyte(a, id, '2026-12-14'); d();
+      if (po) { await poprawMase(b, id, '2026-12-14', 44); d(); }
+      if (co === 'karta') { await a.removePatient(id); d(); await a.restoreOlderVersion(dawna, { cards: [id] }); }
+      else { const { visits } = await a.compareOlderVersion(dawna); await a.restoreOlderVersion(dawna, { visits }); }
+      expect((await wizyty(a, id)).sort()).toEqual([['2026-11-14', 19], ['2026-12-14', 20]]); d();
+      await wymien(a, b);
+      for (const v of [a, b]) {
+        expect((await wizyty(v, id)).sort()).toEqual([['2026-11-14', 19], ['2026-12-14', 44]]);
+        expect(await v.listTrashedVisits(id)).toEqual([]);
+      }
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each([1, 2])('dane osobowe odebrane w chwili przywracania wizyty z Kosza zostają (odczyt %s)', async ktory => {
+    const { a, b } = await para();
+    const id = await karta(a, 'Dawne'), dawna = await kopia(a);
+    await usunWizyte(a, id, '2026-12-14'); await wymien(a, b); await zmienDane(b, id, '2026-11-14');
+    const zmiana = await kopia(b), { visits } = await a.compareOlderVersion(dawna);
+    const adapter = magazyny.get(a), odczyt = adapter.getPatientForUser;
+    let n = 0;
+    // Zmiana z drugiego urządzenia wchodzi zaraz po odczytaniu karty, a przed odczytaniem jej wizyt.
+    adapter.getPatientForUser = async function (...x) {
+      const wynik = await odczyt.apply(this, x);
+      if (++n === ktory) { adapter.getPatientForUser = odczyt; await a.mergeSyncPayload(zmiana); }
+      return wynik;
+    };
+    expect(await a.restoreOlderVersion(dawna, { visits })).toMatchObject({ ...nic, visits: 1 });
+    expect(n).toBe(ktory);
+    await wymien(a, b);
+    for (const v of [a, b]) expect(await osoba(v, id)).toEqual(['Nowe Testowy', 'F']);
+  });
+
   it('wizyta po wygaśnięciu Kosza nie wypiera nowszej poprawki z drugiego urządzenia', async () => {
     const { a, b } = await para();
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
