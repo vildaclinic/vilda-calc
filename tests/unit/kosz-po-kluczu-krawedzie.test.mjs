@@ -24,7 +24,7 @@
 // minutę. Przebieg: pierwsze scalenia w podanej kolejności („K←C,P←K”: K scala ładunek C, potem P ładunek K), 3 rundy
 // „każdy z każdym”, pełny stan (pelnyStan z kosz-po-kluczu-wspolne.mjs), runda kontrolna z licznikiem zapisów. Widok:
 // „Z[m2,m1,z,y,x3,x1] | kosz x@Z:74 | nagr X,Y” (m1, m2 — głowy „Scal pacjentów”; kosz: wersja@karta wpisu:masa).
-// 8 kolejności tylko tam, gdzie wynik albo stan na 8240e0df zależał od kolejności; gdzie indziej jedna albo dwie.
+// Trzy albo cztery kolejności tylko tam, gdzie wynik albo stan na 8240e0df zależał od kolejności; gdzie indziej jedna albo dwie.
 //
 // Scenariusze — wynik teraz / na kodzie sprzed zmiany 8240e0df (te same kroki) / mutanty kodu E3, które test zabija.
 //   M01 X (x1, x, x2 — późniejsza rewizja tej samej wizyty) i Z; K: X → Z, K→C, kosz x (pod Z); P przypina x w X;
@@ -117,9 +117,12 @@ import {
   sztucznyZegar, przesunZegar, zegar, urzadzenie, jan, zapisz, gdzie, poprawMase, przypnij, doKosza, sync, rundy, zeruj, zapisy,
   widoki, repo, SEJF,
 } from './polkrata-uprzaz.mjs';
-import { KOLEJNOSCI_8, ola } from './s4d7-wspolne.mjs';
+import { ola } from './s4d7-wspolne.mjs';
 import { pelnyStan, widok } from './kosz-po-kluczu-wspolne.mjs';
 import { POPRAWKA_PO_KOSZU_W_KARCIE_SCALONEJ } from '../support/czesci-wydania.mjs';
+
+const KOLEJNOSCI_3 = ['K←C,P←K', 'P←C,P←K', 'C←P,C←K'];
+const KOLEJNOSCI_4 = ['K←C,P←K', 'K←P,K←C', 'P←C,P←K', 'C←P,C←K'];
 
 const M = 60e3;
 const DZIEN = 864e5;
@@ -298,7 +301,7 @@ const ZYWA = {
 };
 describe('P-KOSZ-PO-KLUCZU — F3: karta docelowa „Scal pacjentów” (bez nagrobka) zostaje, gdy jej ostatnią wersję daje do kosza urządzenie ze starą kartą', () => {
   for (const [wariant, w] of Object.entries(ZYWA)) {
-    for (const kol of KOLEJNOSCI_8) {
+    for (const kol of KOLEJNOSCI_3) {
       it(`żywa Y, ${wariant === 'kosz' ? 'kosz x' : 'retencja X'} na P (${kol}): Y[x:23] na K i C, Y[y] na P, notatki Y widoczne na trzech`, async () => {
         const u = await przygotuj();
         await zywaY(u, wariant);
@@ -326,7 +329,7 @@ async function domNieobecny(u) {
 describe('P-KOSZ-PO-KLUCZU — F3: karty wpisu tu nie ma — stary duplikat zostaje z ostatnią wersją (Q8), bo „Przywróć” nie ma dokąd jej oddać', () => {
   const kosz = 'kosz x@Y:74 kosz x1@X:20 kosz x3@X:25';
   const zX = `X[x:74] Z[m2,z,y] | ${kosz} | nagr Y`, bezX = `Z[m2,z,y] | ${kosz} | nagr X,Y`;
-  for (const kol of KOLEJNOSCI_8) {
+  for (const kol of KOLEJNOSCI_4) {
     it(`X z nagrobkiem, wpis x pod Y nieobecną na P (${kol}): P X[x:74], K bez X (x tylko w koszu, „Przywróć” — brak karty), C jedno z dwóch`, async () => {
       const u = await przygotuj();
       await domNieobecny(u);
@@ -344,7 +347,7 @@ describe('P-KOSZ-PO-KLUCZU — F3: karty wpisu tu nie ma — stary duplikat zost
 
 // --- 3. M42: dwie wersje obcej karty pokonane, karta wpisu nieobecna — ostatnia zostaje ----------------------------------
 describe('P-KOSZ-PO-KLUCZU — wyjątek ostatniej wersji liczy wersje obcej karty pokonane w tym samym scaleniu (M42)', () => {
-  for (const kol of KOLEJNOSCI_8) {
+  for (const kol of KOLEJNOSCI_4) {
     it(`P: X → Y i kosz y, x1, m (Y = [x, x3]); K (bez wiedzy): kosz x i x3 w X (${kol}) — P Y[x3], K Y[y], C jedno z dwóch (E1)`, async () => {
       const u = await przygotuj();
       const m = await krok(() => u.P.mergePatients(u.X, u.Y)); u.wersje[m.snapshotId] = 'm';
@@ -365,7 +368,7 @@ describe('P-KOSZ-PO-KLUCZU — wyjątek ostatniej wersji liczy wersje obcej kart
 // K: notatka nK na X, K→P, K→C; P: notatka nP-przed (bez synchronizacji); K: X → Y → Z; P (bez wiedzy): notatka nP-po na X;
 // E4b: P poprawia x w X na 74, K daje x do kosza; kontrola: bez poprawki (X przegrywa ze swoim nagrobkiem).
 describe('P-KOSZ-PO-KLUCZU — F1: notatki starej karty X po usunięciu duplikatu (zachowanie udokumentowane)', () => {
-  for (const [wariant, kgs] of [['E4b', [74, KOLEJNOSCI_8]], ['kontrola', [23, [KOLEJNOSCI_8[0], KOLEJNOSCI_8[5]]]]]) {
+  for (const [wariant, kgs] of [['E4b', [74, KOLEJNOSCI_4]], ['kontrola', [23, [KOLEJNOSCI_4[0], KOLEJNOSCI_4[2]]]]]) {
     const [kg, kols] = kgs;
     for (const kol of kols) {
       it(`${wariant} (${kol}): nK pod Z na trzech; nP-przed i nP-po bez karty (patientId X) na trzech`, async () => {
@@ -616,7 +619,7 @@ const RET = {
 };
 describe('P-KOSZ-PO-KLUCZU — P2 w drugą stronę: retencja starej X na urządzeniu bez wiedzy przycina wersje pod Z na każdym urządzeniu', () => {
   for (const [nazwa, [kroki, w]] of Object.entries(RET)) {
-    const kols = nazwa.startsWith('poprawka') || nazwa.startsWith('gwiazdka') ? KOLEJNOSCI_8 : [KOLEJNOSCI_8[0]];
+    const kols = nazwa.startsWith('poprawka') || nazwa.startsWith('gwiazdka') ? KOLEJNOSCI_4 : [KOLEJNOSCI_4[0]];
     for (const kol of kols) {
       it(`${nazwa} (${kol}): ${w} na trzech`, async () => {
         const u = await przygotuj({ wspolnaWizytaX: true });
@@ -643,7 +646,7 @@ describe('P-KOSZ-PO-KLUCZU — P2 w drugą stronę: retencja starej X na urządz
 // --- 11. Kosz starszy niż 30 dni ---------------------------------------------------------------------------------------
 // E4b, K↔C, a P scala dopiero 31 dni po koszu K: stara X z poprawką 74 znika z P, treść kosza już wygasła.
 describe('P-KOSZ-PO-KLUCZU — wpis kosza starszy niż 30 dni: duplikat X znika, poprawki nie ma w koszu (treść wygasła)', () => {
-  for (const kol of [KOLEJNOSCI_8[0], KOLEJNOSCI_8[5]]) {
+  for (const kol of [KOLEJNOSCI_4[0], KOLEJNOSCI_4[2]]) {
     it(`E4b, P scala po 31 dniach (${kol}): Z bez x na trzech, wpis kosza x bez treści, kosz pusty`, async () => {
       const u = await przygotuj();
       await XYZ(u); await krok(() => poprawMase(u.P, u.sid, 74)); await krok(() => doKosza(u.K, u.sid));

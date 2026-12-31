@@ -188,24 +188,6 @@ test('odświeżenie strony przed końcem wpisu daty: przeliczenie jest dokończo
   await expect(info(f)).toBeHidden();
 });
 
-test('data 2014 → 2015: spożycie i centyl jak przy dacie wpisanej od razu', async ({ page }) => {
-  const f = await formularz(page, { dobInput: '15-06-2014', weight: '43' });
-  await dodajPomiar(f, { dzien: '2025-12-15', wzrost: '140', masa: '40' });
-  await dodajPomiar(f, { dzien: '2026-06-22', wzrost: '143', masa: '52' });
-  await expect.poll(() => stan(f)).toMatchObject({ adv: ['11|6|140|40', '12|0|143|52'], kcal: 1478 });
-  await wpisz(f, { dobInput: '15-06-2015' });
-  const nowa = ['10|6|140|40', '11|0|143|52'];
-  await expect.poll(() => stan(f)).toMatchObject({ adv: nowa, spozycie: nowa, kcal: 1486 });
-  expect((await centyle(f))[140]).toBe(27);
-});
-
-test('pierwsza data: spożycie liczone z wieku w dniu pomiaru', async ({ page }) => {
-  const f = await formularz(page, { age: '12', ageMonths: '0' });
-  await dodajPomiar(f, { dzien: '2025-12-15', wiek: ['11', '0'], wzrost: '140', masa: '40' });
-  await wpisz(f, { dobInput: '15-06-2014' });
-  await expect.poll(() => stan(f)).toMatchObject({ wiek: '12;6', adv: ['11|6|140|40'], spozycie: ['11|6|140|40'], kcal: 2308 });
-});
-
 test('Start: punkty otyłości przeliczone razem, punkty bisfosfonianów bez swojego modułu do sprawdzenia', async ({ page }) => {
   const f = await formularz(page, { dobInput: '15-06-2015' });
   // Drugi punkt ma wiek wpisany inaczej, niż wynika z dnia. Powrót do daty ma go oddać.

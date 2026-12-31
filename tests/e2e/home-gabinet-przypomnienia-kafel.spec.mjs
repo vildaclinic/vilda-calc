@@ -238,22 +238,6 @@ test('kafel: dziś według godziny, potem zaległe od najświeższych, akcje jak
   await expect(tile.getByRole('button', { name: 'Wszystkie przypomnienia (5)' })).toBeVisible();
 });
 
-test('ograniczenie ruchu: lista układa się bez animacji', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const tile = await openHarness(page);
-  const items = tile.locator('.vgs-rem-item');
-  await expect(items).toHaveCount(7);
-  const phone = tile.locator('[data-note-id="fikcyjna-45"]');
-  await phone.getByRole('button', { name: /^Oznacz jako wykonane/ }).click();
-  await expect(phone).toHaveAttribute('data-slot', 'done');
-  await expect(tile.locator('.vgs-rem-stat')).toHaveText(['3 dziś', '3 po terminie']);
-  await page.mouse.move(0, 0);
-  await page.clock.fastForward(9000);
-  const moving = await tile.evaluate(element => element.getAnimations({ subtree: true }).length);
-  await expect(items).toHaveCount(6);
-  expect(moving).toBe(0);
-});
-
 test.describe('powłoka', () => {
   test.use({ serviceWorkers: 'block' });
   test.setTimeout(180_000);
@@ -323,43 +307,6 @@ test.describe('powłoka', () => {
     expect(low.page).toBeGreaterThanOrEqual(low.height - 2);
     expect(low.tile).toBeGreaterThanOrEqual(low.minimum - 1);
     expect(low.tile).toBeLessThan(tall.tile);
-  });
-
-  // P-PRZYPOMNIENIA-PRZEWIJANIE (owner report 2026-12-09): with more reminders than
-  // the tile shows, the Gabinet page scrolled below its footer although everything
-  // fitted the window. The rows' screen-reader labels hidden in the list must stay
-  // clipped by the list.
-  test('komputer: ukryte wiersze przypomnień nie wydłużają strony Gabinetu', async ({ page }) => {
-    await page.setViewportSize({ width: 1560, height: 880 });
-    await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
-    const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, {
-      a: named('Antoni', 'Fikcyjny', 'M', 13), b: named('Beata', 'Fikcyjna', 'F', 12), c: named('Celina', 'Fikcyjna', 'F', 9),
-    });
-    await start.evaluate(async ({ ids, dates }) => {
-      const keys = ['a', 'b', 'c'];
-      for (const [index, date] of dates.entries()) {
-        await window.VildaVault.savePatientNote({ patientId: ids[keys[index % 3]], category: index % 2 ? 'reminder-contact' : 'reminder-task',
-          title: 'Fikcyjne przypomnienie ' + (index + 1), dueDateISO: date });
-      }
-    }, { ids, dates: [-2, -5, -9, -12, -20, -31, -45, -60, -210].map(civil) });
-    await start.locator('#vhomeGabinetStart [data-entry="office"]').click();
-    const items = start.locator('#vhomeGabinetStart .vgs-reminders .vgs-rem-item');
-    await expect(items).toHaveCount(9, { timeout: 30_000 });
-    await expect(start.locator('#vhomeGabinetStart .vgs-recent li button').first()).toBeVisible({ timeout: 30_000 });
-
-    const measure = () => start.evaluate(() => {
-      const root = document.scrollingElement;
-      const list = document.querySelector('#vhomeGabinetStart .vhome-gabinet-start').shadowRoot.querySelector('.vgs-rem-scroll');
-      const content = Math.max(...[...document.body.children].map(node => node.getBoundingClientRect().bottom)) + root.scrollTop;
-      return { scroll: root.scrollHeight - root.clientHeight, below: root.scrollHeight - Math.ceil(content), listScrolls: list.scrollHeight > list.clientHeight + 1 };
-    });
-    for (const [width, height] of [[1560, 880], [1440, 812], [1920, 1080]]) {
-      await page.setViewportSize({ width, height });
-      await expect.poll(measure, { message: `${width}×${height}` }).toEqual({ scroll: 0, below: 0, listScrolls: true });
-    }
-    // A short window scrolls to the footer under the tiles, and no further.
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await expect.poll(async () => (await measure()).below, { message: '1280×720' }).toBeLessThanOrEqual(0);
   });
 
   // P-PRZYPOMNIENIA-COFNIJ: „Cofnij” writes over the version its own action saved

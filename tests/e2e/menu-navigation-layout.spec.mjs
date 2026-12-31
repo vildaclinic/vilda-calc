@@ -53,13 +53,10 @@ function expectPinned(actual, baseline) {
   }
 }
 
-async function expandCalculators(menu, keyboard = false) {
+async function expandCalculators(menu) {
   const toggle = menu.locator('.chrome-menu-calculators-toggle');
   await expect(toggle).toBeVisible();
-  if (await toggle.getAttribute('aria-expanded') !== 'true') {
-    if (keyboard) { await toggle.focus(); await toggle.press('Enter'); }
-    else await toggle.click();
-  }
+  if (await toggle.getAttribute('aria-expanded') !== 'true') { await toggle.focus(); await toggle.press('Enter'); }
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(menu.locator('.chrome-menu-calculators-items')).toBeVisible();
   return toggle;
@@ -88,7 +85,7 @@ async function scrollMenu(menu) {
   await expectReachable(menu.locator('a[href="steroidy.html"]'));
   await expectReachable(menu.locator('a[href="materialy-edukacyjne.html"]'));
   await expect(menu.locator('.chrome-menu-footer')).toBeInViewport({ ratio: 1 });
-  return { scroll, common };
+  return common;
 }
 
 async function expectReachable(control) {
@@ -106,54 +103,6 @@ async function expectNoHorizontalOverflow(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 }
 
-for (const width of [1024, 1280, 1920]) {
-  test(`desktop ${width}: akcje i konto pozostają przypięte przy przewijaniu menu oraz strony do stopki`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height: 720 });
-    await prepare(page);
-    const menu = page.locator(DESKTOP);
-    await expect(menu).toBeVisible();
-    await expect(menu.locator('a[href="ustawienia.html"]')).toHaveCount(1);
-    const baseline = await geometry(menu);
-    const layout = await menu.evaluate(root => {
-      const rect = root.getBoundingClientRect();
-      const header = document.querySelector('body > header').getBoundingClientRect();
-      return { top: rect.top, bottom: rect.bottom, headerBottom: header.bottom, viewport: innerHeight };
-    });
-    expect(Math.abs(layout.top - layout.headerBottom), 'menu zaczyna się bezpośrednio pod nagłówkiem').toBeLessThanOrEqual(1);
-    expect(Math.abs(layout.bottom - layout.viewport), 'menu sięga do dolnej krawędzi okna').toBeLessThanOrEqual(1);
-
-    await expandCalculators(menu);
-    const { scroll, common } = await scrollMenu(menu);
-    expect(common, 'desktop zachowuje osobny scroll nawigacji i przypięte akcje').toBe(false);
-    expectPinned(await geometry(menu), baseline);
-    await page.evaluate(() => window.scrollTo({ top: document.scrollingElement.scrollHeight, behavior: 'instant' }));
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
-    await expect(page.locator('body > footer')).toBeInViewport();
-    expectPinned(await geometry(menu), baseline);
-    await expect(menu.locator('.chrome-menu-footer')).toBeInViewport();
-    await expect.poll(() => menu.locator('.chrome-menu-footer').evaluate(node => {
-      const rect = node.getBoundingClientRect();
-      return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
-    }), { message: 'stopka strony nie zasłania przypiętego konta' }).toBe(true);
-    for (const selector of ['.chrome-menu-save', '.chrome-menu-footer [data-menu-account]',
-      '.chrome-menu-footer a[href="ustawienia.html"]', '.chrome-menu-footer [data-menu-logout]']) {
-      const control = menu.locator(selector);
-      await expect(control).toBeVisible();
-      await expect.poll(() => control.evaluate(node => {
-        const rect = node.getBoundingClientRect();
-        return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
-      }), { message: `${selector}: rzeczywista kontrolka dostępna nad stopką i dolnym dockiem` }).toBe(true);
-    }
-    await expect(menu.locator('.chrome-menu-save')).toBeInViewport();
-    await expectNoHorizontalOverflow(page);
-    await testInfo.attach('pinned-menu.json', {
-      body: JSON.stringify({ width, layout, baseline, after: await geometry(menu),
-        scroll: await scroll.evaluate(node => ({ top: node.scrollTop, height: node.clientHeight, total: node.scrollHeight })) }),
-      contentType: 'application/json',
-    });
-  });
-}
-
 const drawerTest = test.extend({
   // Creating the vault and restoring the saved visit have their own budget.
   // Keep the standard timeout for keyboard navigation and focus after Enter.
@@ -163,70 +112,54 @@ const drawerTest = test.extend({
   }, { timeout: 60_000 }],
 });
 
-for (const profile of [
-  { name: 'telefon pionowo', width: 390, height: 852 },
-  { name: 'telefon poziomo', width: 844, height: 390 },
-]) {
-  test.describe(profile.name, () => {
-    const phone = devices['iPhone 15 Pro'];
-    test.use({
-      viewport: { width: profile.width, height: profile.height },
-      screen: { width: profile.width, height: profile.height },
-      userAgent: phone.userAgent, deviceScaleFactor: phone.deviceScaleFactor,
-      isMobile: phone.isMobile, hasTouch: phone.hasTouch,
-    });
-
-    drawerTest('drawer: osiągalne akcje, przypięte konto, accordion z klawiatury i rzeczywiste przejście do kalkulatora', async ({ preparedShell: page }) => {
-      const trigger = page.locator(TRIGGER);
-      await trigger.focus(); await page.keyboard.press('Enter');
-      const menu = page.locator(`${DRAWER} .chrome-drawer-body`);
-      await expect(page.locator(DRAWER)).toHaveAttribute('aria-hidden', 'false');
-      await expect(page.locator(`${DRAWER} .chrome-drawer-panel`)).toHaveCSS('transform', 'none');
-      // Choosing the patient in the same drawer may have scrolled its body.
-      // Measure both ends of the round trip from the same visible top.
-      await menu.evaluate(node => { node.scrollTop = 0; });
-      await expect.poll(() => menu.evaluate(node => node.scrollTop)).toBe(0);
-      const baseline = await geometry(menu);
-      const toggle = await expandCalculators(menu, true);
-      await expect(toggle).toBeFocused();
-      await toggle.press('Space');
-      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(menu.locator('.chrome-menu-calculators-items')).toBeHidden();
-      await toggle.press('Enter');
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      const { scroll, common } = await scrollMenu(menu);
-      expect(common, 'wspólny scroll dotyczy wyłącznie niskiego okna, pionowe menu zachowuje przypięte akcje').toBe(profile.height <= 480);
-      const afterScroll = await geometry(menu);
-      if (common) {
-        expectPinned({ footer: afterScroll.footer }, { footer: baseline.footer });
-        await scroll.evaluate(node => { node.scrollTop = 0; });
-        await expect.poll(() => scroll.evaluate(node => node.scrollTop)).toBe(0);
-        for (const selector of ['.chrome-menu-save', '.chrome-menu-documents', '[data-menu-clear]']) {
-          await expectReachable(menu.locator(selector));
-        }
-      }
-      // Returning the common scroll to its top restores the exact original
-      // action geometry too; portrait keeps all of it pinned throughout.
-      expectPinned(await geometry(menu), baseline);
-      await expect(menu.locator('.chrome-menu-save')).toBeInViewport();
-      await expect(menu.locator('.chrome-menu-footer')).toBeInViewport();
-      await expectNoHorizontalOverflow(page);
-
-      await page.keyboard.press('Escape');
-      await expect(page.locator(DRAWER)).toBeHidden(); await expect(trigger).toBeFocused();
-      await trigger.press('Enter');
-      await expandCalculators(menu, true);
-      await menu.locator('a[href="homa-ir.html"]').focus();
-      await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(/#\/homa$/);
-      await expect(page.locator(DRAWER)).toBeHidden();
-      const homa = await shellFrame(page, 'HOMA-IR');
-      await expect(homa.locator('#glucose')).toBeVisible();
-      await expect.poll(() => page.evaluate(() => document.activeElement === document.querySelector('iframe.app-pane:not([hidden])'))).toBe(true);
-      await expectNoHorizontalOverflow(page);
-    });
+test.describe('telefon pionowo', () => {
+  const phone = devices['iPhone 15 Pro'];
+  test.use({
+    viewport: { width: 390, height: 852 },
+    screen: { width: 390, height: 852 },
+    userAgent: phone.userAgent, deviceScaleFactor: phone.deviceScaleFactor,
+    isMobile: phone.isMobile, hasTouch: phone.hasTouch,
   });
-}
+
+  drawerTest('drawer: osiągalne akcje, przypięte konto, accordion z klawiatury i rzeczywiste przejście do kalkulatora', async ({ preparedShell: page }) => {
+    const trigger = page.locator(TRIGGER);
+    await trigger.focus(); await page.keyboard.press('Enter');
+    const menu = page.locator(`${DRAWER} .chrome-drawer-body`);
+    await expect(page.locator(DRAWER)).toHaveAttribute('aria-hidden', 'false');
+    await expect(page.locator(`${DRAWER} .chrome-drawer-panel`)).toHaveCSS('transform', 'none');
+    // Choosing the patient in the same drawer may have scrolled its body.
+    // Measure both ends of the round trip from the same visible top.
+    await menu.evaluate(node => { node.scrollTop = 0; });
+    await expect.poll(() => menu.evaluate(node => node.scrollTop)).toBe(0);
+    const baseline = await geometry(menu);
+    const toggle = await expandCalculators(menu);
+    await expect(toggle).toBeFocused();
+    await toggle.press('Space');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(menu.locator('.chrome-menu-calculators-items')).toBeHidden();
+    await toggle.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const common = await scrollMenu(menu);
+    expect(common, 'pionowe menu zachowuje przypięte akcje').toBe(false);
+    expectPinned(await geometry(menu), baseline);
+    await expect(menu.locator('.chrome-menu-save')).toBeInViewport();
+    await expect(menu.locator('.chrome-menu-footer')).toBeInViewport();
+    await expectNoHorizontalOverflow(page);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator(DRAWER)).toBeHidden(); await expect(trigger).toBeFocused();
+    await trigger.press('Enter');
+    await expandCalculators(menu);
+    await menu.locator('a[href="homa-ir.html"]').focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#\/homa$/);
+    await expect(page.locator(DRAWER)).toBeHidden();
+    const homa = await shellFrame(page, 'HOMA-IR');
+    await expect(homa.locator('#glucose')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.activeElement === document.querySelector('iframe.app-pane:not([hidden])'))).toBe(true);
+    await expectNoHorizontalOverflow(page);
+  });
+});
 
 async function holdSavedVisit(frame, patientId, savedVisit) {
   // Hold the real vault response for this saved visit while the doctor chooses

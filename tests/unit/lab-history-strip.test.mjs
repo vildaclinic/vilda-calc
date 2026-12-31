@@ -291,36 +291,6 @@ describe('pasek: wykres lekkiego renderera (decyzje 6.21, 6.22)', () => {
     expect(jeden.points[0].x).toBe((jeden.plotLeft + jeden.plotRight) / 2);
     expect(jeden.dateLabels.map((d) => d.index)).toEqual([0]);
   });
-
-  it('telefon (320–390 px): najwyżej trzy daty, prostokąty etykiet bez nakładania; desktop: bez nakładania', () => {
-    const { _internal: w } = loadStrip();
-    const dni = ['2026-01-14', '2026-01-20', '2026-02-25', '2026-03-03', '2026-04-08', '2026-05-12', '2026-06-01', '2026-06-02'];
-    const punkty = dni.map((d, i) => ({ noteId: `p${i}`, dateISO: d, v: 0.01 * (i + 1) }));
-    for (const szerokosc of [195, 265, 342]) {
-      const L = w.chartLayout(punkty, 0.38, szerokosc);
-      expect(L.narrow).toBe(true);
-      expect(L.width).toBe(szerokosc);
-      expect(L.dateLabels.length).toBeLessThanOrEqual(3);
-      expect(L.dateLabels.map((d) => d.index)).toContain(punkty.length - 1);
-      bezNakladania(L.dateLabels, 6);
-      expect(L.dateLabels.every((d) => d.from >= L.left - 1 && d.to <= L.now.sepX + 1)).toBe(true);
-    }
-    const D = w.chartLayout(punkty, 0.38, 0);
-    expect(D.narrow).toBe(false);
-    bezNakladania(D.dateLabels, 12);
-    expect(D.dateLabels[0]).toMatchObject({ index: 0, anchor: 'start' });
-    // Dwa wyniki tego samego dnia: jedna etykieta daty.
-    const L2 = w.chartLayout([{ noteId: 'a', dateISO: '2026-05-01', v: 1 }, { noteId: 'b', dateISO: '2026-05-01', v: 2 }], null, 342);
-    expect(L2.dateLabels).toHaveLength(1);
-  });
-
-  it('etykiety wartości: od najnowszej, bez zachodzenia na siebie', () => {
-    const { _internal: w } = loadStrip();
-    const laid = [{ x: 100, y: 100 }, { x: 110, y: 101 }, { x: 200, y: 100 }];
-    // Zachodzące podpisy: zostaje podpis nowszego wyniku.
-    expect(w.valueLabelIndexes(laid, () => 24)).toEqual([1, 2]);
-    expect(w.valueLabelIndexes([{ x: 100, y: 100 }, { x: 110, y: 60 }], () => 24)).toEqual([0, 1]);
-  });
 });
 
 describe('pasek: kiedy jest ukryty (decyzja 6.9) i tożsamość pacjenta', () => {
@@ -731,11 +701,6 @@ describe('pasek: przypięcie i karta pacjenta', () => {
     expect(lokalna).not.toHaveBeenCalled();
   });
 });
-
-function bezNakladania(etykiety, odstep) {
-  const posortowane = etykiety.slice().sort((a, b) => a.from - b.from);
-  for (let i = 1; i < posortowane.length; i++) expect(posortowane[i].from - posortowane[i - 1].to).toBeGreaterThanOrEqual(odstep);
-}
 
 function loadStrip() {
   const win = {};

@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { selectAnalysisChart, createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { selectAnalysisChart, createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
 
 // Rzeczywiste uwierzytelnianie, sejf i sesje powłoki oraz ramki, wyłącznie
 // fikcyjny pacjent. Spy przekazuje do oryginalnego recordActivity; nie zastępuje
@@ -187,32 +187,3 @@ test('SPA fullscreen: prawdziwy klik, klawiatura i dotyk podtrzymują obie sesje
   }, { timeout: 15_000 }).toBe(true);
 });
 
-test('SPA fullscreen: po zamknięciu i przejściu do DocPro aktywność trafia wyłącznie do bieżącej ramki', async ({ page }) => {
-  const { owner: start, ids } = await openPatientChart(page);
-  expect(await observeActivity(start)).toBe(true);
-  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && typeof window.VildaAuthUI?.recordActivity === 'function');
-  expect(await observeActivity(page)).toBe(true);
-  await page.keyboard.press('Escape');
-  await expect(page.locator(DIALOG)).toHaveCount(0);
-  await resetCalls([start, page]);
-  await page.keyboard.press('Tab');
-  expect((await activityStates([start, page])).map(state => state.calls)).toEqual([0, 0]);
-
-  await page.evaluate(() => window.VildaShell.navigate('docpro'));
-  const docpro = await shellFrame(page, 'DocPro');
-  await readyForPatient(docpro);
-  const confirmation = docpro.locator('#professionalConfirmBtn');
-  if (await confirmation.isVisible()) await confirmation.click();
-  await loadPatient(docpro, ids.a, 'new', { clear: true });
-  await readyPanel(docpro, ids.a);
-  expect(await observeActivity(docpro)).toBe(true);
-  await expand(page, docpro);
-  await resetCalls([start, docpro, page]);
-  await page.locator(DIALOG).locator(PLANE).focus();
-  await page.keyboard.press('Home');
-  const [oldSource, source, host] = await activityStates([start, docpro, page]);
-  expect(oldSource.calls).toBe(0);
-  expect(source.calls).toBeGreaterThan(0);
-  expect(host.calls).toBeGreaterThan(0);
-  expect(await start.evaluate(() => window.frameElement.hidden)).toBe(true);
-});

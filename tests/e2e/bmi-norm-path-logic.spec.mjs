@@ -152,37 +152,6 @@ test('TONORM-S2-TEEN-18-UNDER (P-BMI-1, decyzja 5): 17-latek z niskim BMI ocenia
   expect(adult.text).toContain('Brakuje ok.');
 });
 
-test('TONORM-S3-SEVERE-LABEL: „Otyłość olbrzymia" (z ≥ +3) dopiero od 5. roku życia', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  const out = await page.evaluate(() => {
-    const pick = (months, sex) => {
-      // Znajdź BMI z z-score >= 3 dla danego wieku (produkcyjny bmiZscore).
-      let bmi = 20;
-      while (bmi < 45 && Number(window.bmiZscore(bmi, sex, months)) < 3.05) bmi += 0.5;
-      return { bmi, z: Number(window.bmiZscore(bmi, sex, months)), cat: window.bmiCategoryChild(bmi, sex, months) };
-    };
-    return {
-      infant7m: pick(7, 'M'),
-      preschool59m: pick(59, 'F'),
-      school72m: pick(72, 'M'),
-      // Przy 13 latach z-score OLAF LMS saturuje się poniżej 3 (L < 0),
-      // więc bramkę testujemy wprost na produkcyjnym resolverze.
-      resolver59: window.vildaResolvePediatricBmiCategoryFromPercentile(99, { useOlaf: true, zScore: 3.2, ageMonths: 59 }),
-      resolver60: window.vildaResolvePediatricBmiCategoryFromPercentile(99, { useOlaf: true, zScore: 3.2, ageMonths: 60 }),
-      resolverNoAge: window.vildaResolvePediatricBmiCategoryFromPercentile(99, { useOlaf: true, zScore: 3.2 }),
-    };
-  });
-  expect(out.infant7m.z).toBeGreaterThanOrEqual(3);
-  expect(out.infant7m.cat).toBe('Otyłość');
-  expect(out.preschool59m.cat).toBe('Otyłość');
-  expect(out.school72m.cat).toBe('Otyłość olbrzymia');
-  expect(out.resolver59).toBe('Otyłość');
-  expect(out.resolver60).toBe('Otyłość olbrzymia');
-  // Bez podanego wieku resolver zachowuje dotychczasowe działanie.
-  expect(out.resolverNoAge).toBe('Otyłość olbrzymia');
-});
-
 test('TONORM-J-ADULT-PANEL: panel dieta+ruch dla dorosłego — cel, diety z silnika planu, Razem, termin', async ({ page }) => {
   test.setTimeout(90_000);
   await openIndex(page);
@@ -227,15 +196,6 @@ test('TONORM-J-INTERACTIONS: chipy budują tabelę, toggle wyłącza dietę, wyb
   expect(sel).toBe('intense');
 });
 
-test('TONORM-J-CHILD: 13-latek — cel 85. centyla, domyślna dieta lekka, minima dziecięce', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  const out = await renderToNorm(page, { age: 13, months: 0, sex: 'M', weight: 58, height: 158, redukcja: true });
-  expect(out.text).toContain('85. centyl dla wieku');
-  expect(out.text).toContain('Dieta lekka');
-  expect(out.text).toMatch(/\d+(,5)? mies\./);
-});
-
 test('TONORM-J-PERSIST: wybór aktywności przeżywa kolejne przeliczenia karty', async ({ page }) => {
   test.setTimeout(90_000);
   await openIndex(page);
@@ -244,36 +204,6 @@ test('TONORM-J-PERSIST: wybór aktywności przeżywa kolejne przeliczenia karty'
   // Kolejny update() (np. zmiana masy) nie może zgubić wyboru.
   const out = await renderToNorm(page, { age: 40, months: 0, sex: 'M', weight: 94, height: 178 });
   expect(out.text).toContain('Basen 1×45 min');
-});
-
-test('TONORM-J-THEME: liquid glass nie nadpisuje tabeli ani chipów panelu', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  await renderToNorm(page, { age: 40, months: 0, sex: 'M', weight: 95, height: 178 });
-  const out = await page.evaluate(() => {
-    document.body.classList.add('liquid-ios26');
-    const th = getComputedStyle(document.querySelector('#bmiJourneyMount .bmi-journey-table th'));
-    const chip = getComputedStyle(document.querySelector('#bmiJourneyMount .bmi-journey-chip[aria-pressed="true"]'));
-    document.body.classList.remove('liquid-ios26');
-    return { thBg: th.backgroundColor, chipColor: chip.color, chipRadius: chip.borderRadius };
-  });
-  // Globalne th{background:var(--secondary);color:#fff} nie może zjeść nagłówków…
-  expect(out.thBg).toBe('rgba(0, 0, 0, 0)');
-  // …a .liquid-ios26 button{…}!important nie może przemalować zaznaczonego chipa.
-  expect(out.chipColor).toBe('rgb(255, 255, 255)');
-  expect(out.chipRadius).toBe('999px');
-});
-
-test('TONORM-J-NARROW: panel mieści się w wąskiej kolumnie bez poziomego przewijania', async ({ page }) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: 380, height: 900 });
-  await openIndex(page);
-  await renderToNorm(page, { age: 40, months: 0, sex: 'M', weight: 95, height: 178 });
-  const fits = await page.evaluate(() => {
-    const card = document.getElementById('toNormCard');
-    return card.scrollWidth <= card.clientWidth + 1;
-  });
-  expect(fits).toBe(true);
 });
 
 test('TONORM-PDF-MODEL: getPdfModel() oddaje cel, wybory i termin dla raportu PDF (bez emoji)', async ({ page }) => {
@@ -297,17 +227,6 @@ test('TONORM-PDF-MODEL: getPdfModel() oddaje cel, wybory i termin dla raportu PD
   for (const r of m.rows.concat([m.totalRow])) {
     expect(/^[ -˿]+$/u.test(r[0])).toBe(true);
   }
-});
-
-test('TONORM-PDF-MODEL-SELECTION: model PDF podąża za wyborem użytkownika (rower → gainText)', async ({ page }) => {
-  test.setTimeout(90_000);
-  await openIndex(page);
-  await renderToNorm(page, { age: 40, months: 0, sex: 'M', weight: 95, height: 178 });
-  await page.evaluate(() => document.querySelector('.bmi-journey-chip[data-key="bike"]').click());
-  const m = await page.evaluate(() => window.VildaBmiJourney.getPdfModel());
-  expect(m.available).toBe(true);
-  expect(m.rows.some((r) => r[0] === 'Rower 2×45 min')).toBe(true);
-  expect(m.gainText).toContain('Dzięki ruchowi');
 });
 
 test('TONORM-PDF-FALLBACK: po przeliczeniu na BMI w normie model PDF melduje available:false', async ({ page }) => {

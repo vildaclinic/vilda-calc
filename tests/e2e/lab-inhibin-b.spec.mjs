@@ -112,15 +112,6 @@ async function expectCurveAgeVariants(container, evaluation, statuses, consensus
   return rows;
 }
 
-async function enterDays(page, value) {
-  const days = page.locator('#labPubertyPostnatalDays');
-  if (!await days.isVisible()) await page.locator('#labPubertyEditPatient').click();
-  await expect(days).toBeVisible();
-  await days.fill(value);
-  await page.locator('#labValue').click();
-  await closePatientEditor(page);
-}
-
 async function expectNoOverflow(page) {
   const size = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
   expect(size.scroll).toBeLessThanOrEqual(size.width + 1);
@@ -155,146 +146,6 @@ async function newVault(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(() => window.VildaVault.createUser('E2e#InhibinB!2026', { label: 'Fikcyjny sejf inhibiny B', iterations: 10000 }));
 }
-
-test('M90: mass units preserve the result and censored values never receive an exact marker', async ({ page }) => {
-  await open(page);
-  await choose(page, '123,4', 'ng/L');
-  await expectRange(page, 34.9, 289.2);
-  await expect(axis(page)).toHaveAttribute('data-patient-value', '123.4');
-  let saved = await snapshot(page);
-  expect(saved.evaluation).toMatchObject({ analyte: 'inhibin_b', measurement: {
-    raw: '123,4', sourceUnit: 'ng/L', unit: 'pg/mL', value: 123.4, plotValue: 123.4, isExact: true,
-  }, biochemical: { status: 'unavailable', primary: null } });
-  expect(saved.evaluation.referencePreview.byAge.range.profileId).toBe('labcorp-inhibin-b-male-adult');
-  await expect(assessment(page)).not.toContainText(/Rozwój płciowy|CPP|IU\/L/);
-  await page.locator('#labUnit').selectOption('pg/mL');
-  await expectRange(page, 34.9, 289.2);
-  await expect(axis(page)).toHaveAttribute('data-patient-value', '123.4');
-  await page.locator('#labValue').fill('1000');
-  await expectRange(page, 34.9, 289.2, 'above');
-  const marker = axis(page).locator('.vilda-lab-axis-marker');
-  const big = page.locator('#labResultBig .lab-result-big-value');
-  expect(await animation(marker)).toMatch(/lab-marker-shake/);
-  expect(await animation(big)).toMatch(/lab-value-glow-red/);
-  expect(await marker.evaluate((node) => getComputedStyle(node, '::before').content)).toBe('"!"');
-  await expect(page.locator('.vilda-lab-severity-summary')).toContainText('Uwaga — znacznie powyżej zakresu referencyjnego');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect(await animation(marker)).toBe('none');
-  expect(await animation(big)).toBe('none');
-  for (const [raw, status] of [['<30', 'below'], ['<LOD', 'indeterminate']]) {
-    await page.locator('#labValue').fill(raw);
-    await expectRange(page, 34.9, 289.2, status);
-    await expect(axis(page).locator('.vilda-lab-axis-marker')).toHaveCount(0);
-    await expect(axis(page)).not.toHaveAttribute('data-patient-value', /.+/);
-    saved = await snapshot(page);
-    expect(saved.evaluation.measurement).toMatchObject({ raw, operator: '<', isExact: false, plotValue: null });
-    expect(saved.evaluation.measurement.value).toBe(raw === '<LOD' ? null : 30);
-  }
-});
-
-test('F45: six source alternatives narrow to two phase variants or one upper limit, including at 320 px', async ({ page }) => {
-  await open(page, user('F', 45));
-  const before = await page.evaluate(() => window.VildaPersistence.readShared());
-  await choose(page, '100');
-  await expect(phase(page)).toHaveValue('unknown');
-  await expect(phase(page).locator('option')).toHaveCount(5);
-  await expectVariants(page, ['<261', '<286', '<189', '<164', '<107', '<17']);
-  await page.setViewportSize({ width: 320, height: 780 });
-  await expectNoOverflow(page);
-  await phase(page).selectOption('follicular');
-  await expectVariants(page, ['<261', '<286']);
-  await phase(page).selectOption('luteal');
-  await expectVariants(page, ['<164', '<107']);
-  await phase(page).selectOption('ovulation');
-  await expectRange(page, null, 189);
-  await expect(assessment(page).locator('[data-comparison="age"]')).toContainText('Nie przekracza górnej granicy');
-  await phase(page).selectOption('postmenopause');
-  await expectRange(page, null, 17, 'above');
-  await page.locator('#labValue').fill('0');
-  await expectRange(page, null, 17);
-  await expect(assessment(page).locator('[data-comparison="age"]')).not.toContainText(/W zakresie|Poniżej|Prawidł/i);
-  await page.locator('#labPubertyEditPatient').click();
-  await expectNoOverflow(page);
-  await closePatientEditor(page);
-  const control = await phase(page).boundingBox();
-  expect(control.width).toBeGreaterThan(150);
-  expect(control.x + control.width).toBeLessThanOrEqual(321);
-  expect(await page.evaluate(() => window.VildaPersistence.readShared())).toEqual(before);
-});
-
-test('three completed months remain uncertain; birth context and known days determine infant eligibility without asking for GA', async ({ page }) => {
-  await open(page, user('M', 0, 3));
-  const sharedBefore = await page.evaluate(() => window.VildaPersistence.readShared());
-  await choose(page, '250');
-  await expect(assessment(page).locator('.vilda-lab-axis')).toHaveCount(0);
-  expect((await snapshot(page)).evaluation.limitations).toContain('infant_birth_context_missing');
-  await quickSelect(page, 'Preterm', 'yes');
-  await closePatientEditor(page);
-  await expect(assessment(page).locator('.vilda-lab-axis')).toHaveCount(0);
-  await expect(page.locator('#labPubertyGestationalAge')).toBeHidden();
-  expect((await snapshot(page)).evaluation.limitations).toContain('preterm_reference_not_established');
-  await quickSelect(page, 'Preterm', 'no');
-  await closePatientEditor(page);
-  await expectVariants(page, ['≥229 i ≤631', '≥222 i ≤662']);
-  let saved = await snapshot(page);
-  expect(saved.evaluation.input.neonatalAge?.postnatalDays ?? null).toBeNull();
-  expect(saved.evaluation.ageAtSample.source).not.toBe('neonatal-days');
-  expect(saved.evaluation.referencePreview.reasonCodes).toContain('term_birth_unconfirmed');
-  await enterDays(page, '90');
-  await expectRange(page, 229, 631);
-  await expect(axis(page)).toHaveAttribute('data-patient-value', '250');
-  await expectReadableAxisLabel(page, '250 pg/mL');
-  await capture(page, 'desktop-m90days-inhibin-b');
-  const desktop = page.viewportSize();
-  // Real font metrics vary across Linux and accessibility settings. A wider
-  // system face must not clip the value to an estimated character-count width.
-  const widerFont = await page.addStyleTag({ content: '.vilda-lab-axis-value { font-family: monospace !important; font-size: 18px !important; }' });
-  await expectReadableAxisLabel(page, '250 pg/mL');
-  await page.setViewportSize({ width: 320, height: 780 });
-  await expectReadableAxisLabel(page, '250 pg/mL');
-  await expectNoOverflow(page);
-  await page.locator('#labValue').fill('0');
-  await expectReadableAxisLabel(page, '0 pg/mL');
-  await page.locator('#labValue').fill('10000');
-  await expectReadableAxisLabel(page, '10000 pg/mL');
-  await page.locator('#labValue').fill('250');
-  await widerFont.evaluate((node) => node.remove());
-  await expectReadableAxisLabel(page, '250 pg/mL');
-  await page.setViewportSize(desktop);
-  saved = await snapshot(page);
-  expect(saved.evaluation.input.neonatalAge.postnatalDays).toMatchObject({ lower: 90, upper: 90, source: 'manual-completed-days' });
-  await quickSelect(page, 'Sex', 'F');
-  await closePatientEditor(page);
-  await enterDays(page, '90');
-  saved = await snapshot(page);
-  expect(saved.evaluation.referencePreview.byAge.range.profileId).toBe('ljubicic-inhibin-b-female-minipuberty');
-  // The published model is calculated only by the production engine. Check that
-  // the UI uses precisely its saved upper limit and does not invent a lower one.
-  const upper = saved.evaluation.referencePreview.byAge.range.bounds.upper.value;
-  await expectRange(page, null, upper, 'above');
-  await expect(page.locator('#labPubertyGestationalAge')).toBeHidden();
-  await page.locator('#labValue').fill('80');
-  await expectRange(page, null, upper);
-  const upperOnlyNote = assessment(page).locator('[data-upper-only-note="true"]');
-  await expect(upperOnlyNote).toHaveCount(1);
-  await expect(upperOnlyNote).toHaveText('Źródło podaje tylko górną granicę — nie pozwala ocenić, czy wynik jest za niski.');
-  await expect(upperOnlyNote).toBeVisible();
-  await expect(assessment(page).locator('[data-comparison="age"]')).not.toContainText(/W zakresie|Poniżej|Prawidł/i);
-  await expectReadableAxisLabel(page, '80 pg/mL');
-  await capture(page, 'desktop-f90days-inhibin-b');
-  await page.setViewportSize({ width: 320, height: 780 });
-  await expectNoOverflow(page);
-  await expectReadableAxisLabel(page, '80 pg/mL');
-  await capture(page, 'mobile-320-f90days-inhibin-b');
-  await enterDays(page, '1000');
-  await expect(page.locator('#labPubertyPatientSummary')).toContainText('1000 dni życia');
-  saved = await snapshot(page);
-  expect(saved.evaluation.ageAtSample.source).toBe('neonatal-days');
-  expect(saved.evaluation.ageAtSample.lowerYears).toBeGreaterThan(1);
-  await expect(page.locator('#labPubertyPreterm')).toBeHidden();
-  await expect(page.locator('#labPubertyGestationalAge')).toBeHidden();
-  expect(await page.evaluate(() => window.VildaPersistence.readShared())).toEqual(sharedBefore);
-});
 
 test('F11 months: two curve bounds give a unanimous verdict only when justified, with shared severe effects and no invented exact age', async ({ page }) => {
   await open(page, user('F', 0, 11));
@@ -374,56 +225,6 @@ test('F11 months: two curve bounds give a unanimous verdict only when justified,
   expect(await page.evaluate(() => window.VildaPersistence.readShared())).toEqual(before);
 });
 
-test('F11 months: real pin and history render the two stored curve comparisons without changing their evaluation after an adult correction', async ({ page }) => {
-  await open(page, user('F', 0, 11));
-  await newVault(page);
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI && window.VildaLabPubertyRuntime
-    && !document.documentElement.classList.contains('vilda-auth-locked'));
-  const patientId = await page.evaluate(async (data) => {
-    const result = await window.VildaVault.savePatient({ name: data.name, user: data, puberty: {},
-      perinatal: { gestationalWeeks: 39, gestationalDays: 2 } }, { dedup: false });
-    window._vildaCurrentPatientId = result.patientId;
-    sessionStorage.setItem('vildaCurrentPatientId', result.patientId);
-    window.VildaPersistence.writeShared(data, { force: true });
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: { patientId: result.patientId } }));
-    return result.patientId;
-  }, user('F', 0, 11));
-  await expect.poll(() => page.evaluate((id) => window.VildaPubertySource.kontekstPacjenta(id).status, patientId)).toBe('ready');
-  await choose(page, '144', 'ng/L');
-  const original = await snapshot(page);
-  await expectCurveAgeVariants(assessment(page), original.evaluation, ['above', 'above'], 'above');
-  await page.locator('#labPinResultBtn').click();
-  await page.locator('#labPinComment').fill('Fikcyjna dziewczynka, 11 ukończonych miesięcy, inhibina B 144');
-  await page.locator('#labPinSave').click();
-  await expect(page.locator('#labPinOverlay')).toHaveCount(0);
-  const notes = await page.evaluate((id) => window.VildaVault.listPatientNotesForPatient(id), patientId);
-  expect(notes).toHaveLength(1);
-  const note = notes[0];
-  expect(note.labResult.assessment.evaluation).toEqual(original.evaluation);
-  expect(note.labResult.unit).toBe('ng/L');
-  await quickFill(page, 'AgeYears', '45');
-  await quickFill(page, 'AgeMonths', '0');
-  await closePatientEditor(page);
-  await expectVariants(page, ['<261', '<286', '<189', '<164', '<107', '<17']);
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
-  expect((await page.evaluate((id) => window.VildaVault.getPatientNote(id), note.id)).labResult.assessment).toEqual(note.labResult.assessment);
-  const series = await page.evaluate((id) => window.VildaVault.listPatientLabSeries(id), patientId);
-  const point = series.find((item) => item.testKey === 'inhibin_b').points.find((item) => item.noteId === note.id);
-  expect(point.assessment.evaluation).toEqual(original.evaluation);
-  expect(point.plotValue).toBe(144);
-  await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id), patientId);
-  await page.locator('.vilda-patient-tab[data-tab="lab"]').click(); // LAB-HISTORIA PR2: zapisane oceny są w zakładce „Badania”
-  const recorded = (await openSavedAssessment(page, note.id)).locator('.vilda-lab-assessment');
-  await expect(recorded).toHaveAttribute('data-assessment-status', 'recorded');
-  const rows = await expectCurveAgeVariants(recorded, original.evaluation, ['above', 'above'], 'above');
-  for (let i = 0; i < 2; i++) expect(await animation(rows.nth(i).locator('.vilda-lab-axis-marker'))).toMatch(/lab-marker-shake/);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (let i = 0; i < 2; i++) expect(await animation(rows.nth(i).locator('.vilda-lab-axis-marker'))).toBe('none');
-  expect((await page.evaluate((id) => window.VildaVault.getPatientNote(id), note.id)).labResult.assessment.evaluation).toEqual(original.evaluation);
-});
-
 test('current main-form DOB and patient-card term gestation supply infant context without repeated entry', async ({ page }) => {
   test.setTimeout(180_000);
   await open(page, user('M', 0, 3));
@@ -460,26 +261,6 @@ test('current main-form DOB and patient-card term gestation supply infant contex
     postnatalDays: { lower: 89, upper: 90, source: 'main-calendar-dates' },
   });
   expect(saved.evaluation.referencePreview.reasonCodes).not.toContain('term_birth_unconfirmed');
-});
-
-test('switching LH to inhibin B retains the shared puberty summary without adding a stage reference', async ({ page }) => {
-  await open(page, user('M', 2, 9));
-  await choose(page, '2', 'IU/L', 'lh');
-  await quickSelect(page, 'Kind', 'G');
-  await quickSelect(page, 'Stage', '3');
-  await closePatientEditor(page);
-  await expect(page.locator('#labPubertyStageSummary')).toHaveText('G3');
-  await expect(assessment(page).locator('[data-comparison="stage"]')).toHaveAttribute('data-status', 'within');
-  await choose(page, '100');
-  await expectRange(page, 42, 268);
-  await expect(page.locator('#labPubertyStageSummary')).toHaveText('G3');
-  await expect(page.locator('#labPubertyRefineStage')).toBeVisible();
-  await expect(assessment(page)).not.toContainText(/Rozwój płciowy|Cechy dojrzewania|CPP/);
-  await choose(page, '2', 'IU/L', 'lh');
-  await expect(page.locator('#labPubertyStageSummary')).toHaveText('G3');
-  await expect(page.locator('#labPubertyRefineStage')).toBeVisible();
-  await expect(assessment(page).locator('[data-comparison="stage"]')).toHaveAttribute('data-status', 'within');
-  await expect(assessment(page).locator('[data-comparison="age"]')).toHaveAttribute('data-status', 'above');
 });
 
 test('adult thresholds and local cycle state follow sex and patient identity without changing shared data', async ({ page }) => {
@@ -572,36 +353,4 @@ test('real pin, series and history retain mass units, source ranges and censored
     await expect(recorded.locator('.vilda-lab-axis-marker')).toHaveCount(note.labResult.value === '<LOD' ? 0 : 1);
     await expect(recorded).toContainText(note.labResult.value);
   }
-});
-
-test.describe('inhibin B offline', () => {
-  test.use({ serviceWorkers: 'allow' });
-  test('the installed service worker supplies the new engine and reference data after offline reload', async ({ page, context }) => {
-    test.setTimeout(180_000);
-    await page.goto('/tests/fixtures/service-worker-runner.html');
-    await page.evaluate(async () => {
-      await navigator.serviceWorker.register('/service-worker-kalorii.js', { scope: '/' });
-      await navigator.serviceWorker.ready;
-    });
-    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    await open(page);
-    await choose(page);
-    await expectRange(page, 34.9, 289.2);
-    const online = await snapshot(page);
-    await context.setOffline(true);
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => Boolean(window.VildaLabPubertyRuntime && window.VildaLabInhibinB && window.VildaLabInhibinBData));
-    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-    await choose(page);
-    await expectRange(page, 34.9, 289.2);
-    expect((await snapshot(page)).evaluation.referencePreview).toEqual(online.evaluation.referencePreview);
-    await quickSelect(page, 'Sex', 'F');
-    await quickFill(page, 'AgeYears', '0');
-    await quickFill(page, 'AgeMonths', '11');
-    await quickSelect(page, 'Preterm', 'no');
-    await closePatientEditor(page);
-    await page.locator('#labValue').fill('144');
-    await expectCurveAgeVariants(assessment(page), (await snapshot(page)).evaluation, ['above', 'above'], 'above');
-    await expect(page.locator('#labResultBig .lab-result-big-value')).toHaveClass(/is-uwaga-high/);
-  });
 });

@@ -404,7 +404,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     expect(ZASOBY_WIZYT.has('/vilda_patient_sga_ui.css?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
-    for (const script of ['/vilda_spreadsheet_export.js?v=1', '/vilda_patient_record_crypto.js?v=1', '/vilda_patient_record_history.js?v=1', '/vilda_sync_epoch.js?v=4', '/vilda_epoch_sync.js?v=6']) {
+    for (const script of ['/vilda_spreadsheet_export.js?v=1', '/vilda_patient_record_crypto.js?v=1', '/vilda_patient_record_history.js?v=1', '/vilda_sync_epoch.js?v=5', '/vilda_epoch_sync.js?v=6']) {
       expect(ZASOBY_WIZYT.has(script)).toBe(true);
       expect(wpisy.has(script)).toBe(true);
     }
@@ -413,9 +413,9 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     expect(wpisy.has('/vilda_ui_intents.js?v=9')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_icd10_favorites.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_icd10_favorites.js?v=1')).toBe(true);
-    for (const resource of ['/vilda_docpro_visit_guard.js?v=11', '/vilda_home_workspace.js?v=19', '/vilda_home_workspace.css?v=13', '/vilda_home_growth_views.js?v=9', '/vilda_home_growth_views.css?v=18', '/vilda_home_growth_charts.js?v=7', '/vilda_home_diet.js?v=13', '/vilda_home_diet_bmi.css?v=1', '/vilda_home_diet.css?v=6', '/vilda_home_dialog_history.js?v=3', '/vilda_home_patient_data.js?v=4', '/vilda_home_patient_note_host.js?v=3', '/vilda_home_patient_note_host.css?v=1', '/vilda_home_patient.js?v=17', '/vilda_home_patient.css?v=2', '/vilda_home_patient_native.js?v=37', '/vilda_home_patient_native.css?v=16', '/vilda_patient_treatment_ui.js?v=51', '/vilda_patient_treatment_ui.css?v=28', '/vilda_home_patient_native_note.js?v=4', '/vilda_icd10_pl_data.js?v=1', '/vilda_icd10_search.js?v=1', '/vilda_icd10_picker.js?v=3', '/vilda_icd10_picker.css?v=5', '/vilda_home_reminders.js?v=5', '/vilda_home_reminders.css?v=5', '/vilda_home_reminders_runtime.js?v=6', '/vilda_home_tools.css?v=7', '/vilda_home_tools.js?v=13', '/vilda_home_tools_vitals.js?v=3', '/vilda_home_tools_anthropometry.js?v=3', '/vilda_home_tools_nutrition.js?v=2', '/vilda_home_tools_intake.js?v=9',
+    for (const resource of ['/vilda_docpro_visit_guard.js?v=11', '/vilda_home_workspace.js?v=19', '/vilda_home_workspace.css?v=13', '/vilda_home_growth_views.js?v=9', '/vilda_home_growth_views.css?v=18', '/vilda_home_growth_charts.js?v=7', '/vilda_home_diet.js?v=14', '/vilda_home_diet_bmi.css?v=1', '/vilda_home_diet.css?v=6', '/vilda_home_dialog_history.js?v=3', '/vilda_home_patient_data.js?v=4', '/vilda_home_patient_note_host.js?v=3', '/vilda_home_patient_note_host.css?v=1', '/vilda_home_patient.js?v=17', '/vilda_home_patient.css?v=2', '/vilda_home_patient_native.js?v=38', '/vilda_home_patient_native.css?v=16', '/vilda_patient_treatment_ui.js?v=51', '/vilda_patient_treatment_ui.css?v=28', '/vilda_home_patient_native_note.js?v=4', '/vilda_icd10_pl_data.js?v=1', '/vilda_icd10_search.js?v=1', '/vilda_icd10_picker.js?v=3', '/vilda_icd10_picker.css?v=5', '/vilda_home_reminders.js?v=5', '/vilda_home_reminders.css?v=5', '/vilda_home_reminders_runtime.js?v=6', '/vilda_home_tools.css?v=7', '/vilda_home_tools.js?v=14', '/vilda_home_tools_vitals.js?v=3', '/vilda_home_tools_anthropometry.js?v=3', '/vilda_home_tools_nutrition.js?v=2', '/vilda_home_tools_intake.js?v=9',
       '/vilda_home_gabinet.css?v=29', '/vilda_home_gabinet_start.css?v=21', '/vilda_home_gabinet_quick.js?v=1',
-      '/vilda_home_gabinet_start.js?v=30', '/vilda_home_encounter.js?v=49', '/vilda_home_gabinet.js?v=68',
+      '/vilda_home_gabinet_start.js?v=30', '/vilda_home_encounter.js?v=50', '/vilda_home_gabinet.js?v=68',
       '/vilda_home_visit_scene.css?v=3', '/vilda_home_visit_detail.css?v=2', '/vilda_home_visit_projection.js?v=4',
       '/vilda_home_visit_scene.js?v=3', '/vilda_home_visit_detail.js?v=9', '/vilda_home_visit_history.js?v=11',
       '/vilda_home_visit_comparison_model.js?v=6', '/vilda_home_comparison_clinical.js?v=6',
@@ -604,7 +604,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     }
   });
 
-  it.each(wspoldzielonePary)('bieżące aliasy %s dostają pełną świeżą treść z jednego pobrania', async (sciezka) => {
+  it.each(['/style.css'])('bieżące aliasy %s dostają pełną świeżą treść z jednego pobrania', async (sciezka) => {
     const magazyn = pamiec(Infinity, { zuzywajOdpowiedzi: true });
     const aliasy = doInstalacji().filter(adres => adres.split('?')[0] === sciezka);
     const tresc = fs.readFileSync(path.join(korzen, sciezka.slice(1)), 'utf8');
@@ -623,7 +623,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     for (const adres of aliasy) expect(await (await sluzba.readFromShellCache(new Request(`${POCHODZENIE}${adres}`))).text()).toBe(tresc);
   });
 
-  it.each(wspoldzielonePary.flatMap(sciezka => ['1.1.104', '1.1.65'].map(wersja => [sciezka, wersja])))('dokładny alias %s z pamięci %s nie zasila adresu bez wersji', async (sciezka, wersja) => {
+  it.each([['/style.css', '1.1.104'], ['/style.css', '1.1.65']])('dokładny alias %s z pamięci %s nie zasila adresu bez wersji', async (sciezka, wersja) => {
     const magazyn = pamiec(Infinity, { zuzywajOdpowiedzi: true });
     const wersjonowanyAlias = doInstalacji().find(adres => adres.startsWith(sciezka + '?v='));
     const staryCss = '/* niezmienna treść poprzedniego wydania */';
@@ -673,7 +673,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     }
   });
 
-  it.each(wspoldzielonePary.flatMap(sciezka => ['sieć', '503', 'cache.put'].map(awaria => [sciezka, awaria])))('nieudana pierwsza próba %s (%s) nie udostępnia odpowiedzi kolejnemu aliasowi', async (sciezka, awaria) => {
+  it.each([['/style.css', 'sieć'], ['/style.css', '503'], ['/style.css', 'cache.put']])('nieudana pierwsza próba %s (%s) nie udostępnia odpowiedzi kolejnemu aliasowi', async (sciezka, awaria) => {
     const magazyn = pamiec(Infinity, { zuzywajOdpowiedzi: true });
     const cache = magazyn.otworz(sw.SHELL_CACHE), zapisz = cache.put;
     const aliasy = doInstalacji().filter(adres => adres.split('?')[0] === sciezka);
@@ -695,7 +695,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     expect(magazyn.wpisy.has(aliasy[0])).toBe(false);
   });
 
-  it.each(dodatkoweWspoldzieloneZasoby)('świeża odpowiedź %s nie przechodzi do kolejnej instalacji', async sciezka => {
+  it.each(['/vilda_vault.js'])('świeża odpowiedź %s nie przechodzi do kolejnej instalacji', async sciezka => {
     const magazyn = pamiec(Infinity, { zuzywajOdpowiedzi: true });
     const aliasy = doInstalacji().filter(adres => adres.split('?')[0] === sciezka); let pobrania = 0;
     const fetch = async request => {

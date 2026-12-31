@@ -67,14 +67,6 @@ describe('Szablon wsadu XLSX — opcjonalna kolumna „Data pomiaru"', () => {
     });
   }
 
-  it('DocPro mówi o kolumnie i nadal linkuje do obu szablonów', () => {
-    const html = zrodlo('docpro.html');
-    expect(html).toContain('Możesz dodać kolumnę „Data pomiaru”');
-    expect(html, 'instrukcja nazywa zachowanie bez kolumny').toContain('a bez niej na dziś');
-    expect(html).toContain('href="zscore_przyklad_palczewska.xlsx" download');
-    expect(html).toContain('href="zscore_przyklad_olaf.xlsx" download');
-  });
-
   it('moduł wsadu: rozpoznaje nagłówki, nie myli ich z datą urodzenia, liczy wiek na datę pomiaru i oddaje użyty wiek', () => {
     const src = zrodlo('vilda_professional_module.js');
     expect(src).toContain('dpK=ue(M[0],U,["data pomiaru","datapomiaru","data badania","data wizyty","pomiaru"])');

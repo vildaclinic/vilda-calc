@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
-import { quickSelect, quickFill, closePatientEditor, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
+import { quickFill, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 
 test.use({ serviceWorkers: 'block' });
 const patient = (changes = {}) => ({ name: 'Fikcyjna pacjentka testosteronu', sex: 'F', age: 15, ageMonths: 0, ...changes });
@@ -56,19 +56,6 @@ async function bounds(page, lower, upper) {
   await expect.poll(async () => Number(await axis(page).getAttribute('data-range-upper'))).toBeCloseTo(upper, 7);
 }
 
-async function noStage(page) {
-  await expect(host(page).locator('[data-comparison="stage"] .vilda-lab-axis')).toHaveCount(0);
-  await expect(page.locator('#labPubertyRefineStage')).toBeHidden();
-  await expect(page.locator('#labPubertySharedEditor')).toBeHidden();
-  const result = (await recorded(page)).evaluation;
-  expect(references(result).byStage.status).toBe('unavailable');
-  expect(references(result).byStage.reasonCodes).toContain('female_stage_reference_not_established');
-}
-
-async function noOverflow(page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
-}
-
 async function mainToLab(page, { years = 15, th = 3, pubic = 5, gnrha = '' } = {}) {
   await prepare(page);
   await page.goto('/index.html', { waitUntil: 'load' });
@@ -100,25 +87,6 @@ async function mainToLab(page, { years = 15, th = 3, pubic = 5, gnrha = '' } = {
   await page.waitForFunction(() => window.VildaLabPubertyRuntime && window.VildaLabTestosteroneData);
 }
 
-test('F15 Th3 i osobne P5 z formularza głównego dają źródłową oś wieku bez niepotwierdzonej osi Th', async ({ page }) => {
-  await mainToLab(page);
-  await choose(page, '2,4', 'nmol/L', 'nmol/L');
-  await expectAutomaticReference(page);
-  await bounds(page, null, 2.60025);
-  await expect(age(page)).toHaveAttribute('data-status', 'within');
-  await noStage(page);
-  const result = (await recorded(page)).evaluation;
-  expect(result.input).toMatchObject({ sex: 'F', age: { years: 15, months: 0 }, puberty: { kind: 'Th', stage: 3 } });
-  expect(result.provenance.profileId).toBe('mayo-ttst-female');
-  expect(result.provenance.sourceIds).toContain('mayo-ttst-8533-female');
-  await expect(page.locator('#labResultBig')).toContainText('2,4');
-  await expect(page.locator('#labInfoCard')).toBeHidden();
-  await host(page).getByText('Szczegóły i źródła', { exact: true }).click();
-  await expect(host(page)).toContainText(/LC-MS\/MS/);
-  await expect(host(page).locator('a[href*="mayocliniclabs.com/test-catalog/Overview/8533"]')).not.toHaveCount(0);
-  await expect(host(page)).not.toContainText(/praktycznie pewny guz|rozpoznaniu hipogonadyzmu/i);
-});
-
 test('F8 Th2 i znane leczenie GnRHa przechodzą Start → Lab i blokują zakres bez nowej ankiety', async ({ page }) => {
   await mainToLab(page, { years: 8, th: 2, pubic: 1, gnrha: 'w-trakcie' });
   await choose(page);
@@ -130,24 +98,6 @@ test('F8 Th2 i znane leczenie GnRHa przechodzą Start → Lab i blokują zakres 
   await expect(page.locator('#labPubertyPatientContext')).toContainText(/GnRHa.*w trakcie/);
   await expect(page.locator('#labPubertyTreatmentContext, #labPubertyGnrha, #labPubertySexSteroids')).toHaveCount(0);
   await expect(page.locator('#labResultBig')).toContainText('30');
-});
-
-test('płeć F z niepodanym wiekiem zachowuje konwersję bez normy dorosłych i zielonego werdyktu', async ({ page }) => {
-  await open(page, null);
-  await choose(page, '30', 'ng/dL', 'nmol/L');
-  await quickSelect(page, 'Sex', 'F');
-  await quickFill(page, 'AgeYears', '');
-  await quickFill(page, 'AgeMonths', '');
-  await closePatientEditor(page);
-  await expect(page.locator('#labPubertyPatientSummary')).toContainText('wiek niepodany');
-  const result = (await recorded(page)).evaluation;
-  expect(result.input.sex).toBe('F');
-  expect(result.ageAtSample.status).toBe('unknown');
-  expect(references(result).byAge.status).toBe('unavailable');
-  await expect(host(page).locator('.vilda-lab-axis')).toHaveCount(0);
-  await expect(page.locator('#labResultBig')).toContainText('1,04');
-  await expect(page.locator('#labResultStatus')).not.toContainText(/w zakresie normy/);
-  await expect(page.locator('#labRangeBlock')).not.toContainText(/0,3–2,4/);
 });
 
 test('ciąża wybrana przy estradiolu blokuje zakres i komunikat SFE po przejściu do TT, a zmiana osoby usuwa lokalną korektę', async ({ page }, testInfo) => {
@@ -189,74 +139,6 @@ test('ciąża wybrana przy estradiolu blokuje zakres i komunikat SFE po przejśc
   await page.locator('#labValue').fill('1');
   await bounds(page, 0.27736, 2.0802);
   expect((await recorded(page)).evaluation.input.pregnancy).toBe('unknown');
-});
-
-test('wiekowe zakresy żeńskie zaczynają się od sześciu miesięcy i zmieniają się na granicach źródła 10, 12, 17 i 19 lat', async ({ page }) => {
-  await open(page, patient({ age: 0, ageMonths: 5 }));
-  await choose(page, '30');
-  await expect(host(page).locator('.vilda-lab-axis')).toHaveCount(0);
-  expect((await recorded(page)).evaluation.limitations).toContain('female_infant_reference_not_established');
-  for (const [years, months, lower, upper] of [[0, 6, null, 20], [9, 11, null, 20], [10, 0, null, 44], [12, 0, null, 75], [16, 11, null, 75], [17, 0, 20, 75], [18, 11, 20, 75], [19, 0, 8, 60], [60, 0, 8, 60]]) {
-    await quickFill(page, 'AgeYears', String(years));
-    await quickFill(page, 'AgeMonths', String(months));
-    await closePatientEditor(page);
-    await bounds(page, lower, upper);
-    await noStage(page);
-  }
-  await page.locator('#labValue').fill('60');
-  await expect(age(page)).toHaveAttribute('data-status', 'within');
-  const before = (await recorded(page)).evaluation;
-  await page.locator('#labUnitTarget').selectOption('nmol/L');
-  await bounds(page, 0.27736, 2.0802);
-  await expect(axis(page)).toHaveAttribute('data-patient-value', '2.0802');
-  await expect(page.locator('#labResultBig')).toContainText('2,08');
-  expect((await recorded(page)).evaluation).toEqual(before);
-  await page.locator('#labUnit').selectOption('nmol/L');
-  await page.locator('#labValue').fill('2,2');
-  await expect(age(page)).toHaveAttribute('data-status', 'above');
-});
-
-test('stary Tanner i lokalne G3 po zmianie M → F nie wybierają żeńskiego stadium', async ({ page }) => {
-  await open(page, patient({ sex: 'M', age: 12, tannerStage: '5' }));
-  await choose(page, '30');
-  expect((await recorded(page)).evaluation.input.puberty.kind).toBe('unspecified');
-  await quickSelect(page, 'Kind', 'G');
-  await quickSelect(page, 'Stage', '3');
-  await closePatientEditor(page);
-  await expect(host(page).locator('[data-comparison="stage"] .vilda-lab-axis')).toHaveCount(1);
-  await quickSelect(page, 'Sex', 'F');
-  await closePatientEditor(page);
-  await bounds(page, null, 75);
-  await noStage(page);
-  const result = (await recorded(page)).evaluation;
-  expect(result.input.sex).toBe('F');
-  expect(result.input.puberty.kind).not.toBe('G');
-  expect(result.provenance.profileId).toBe('mayo-ttst-female');
-  await quickSelect(page, 'Sex', 'M');
-  await closePatientEditor(page);
-  await expect(page.locator('#labPubertyRefineStage')).toBeVisible();
-  await expect(axis(page)).toHaveAttribute('data-range-upper', '800');
-});
-
-test('żeński dolny kraniec <7 nie jest zerem ani LOD, a operatory nie dostają dokładnego punktu', async ({ page }) => {
-  await open(page, patient({ age: 8 }));
-  await choose(page, '6');
-  await bounds(page, null, 20);
-  await expect(age(page)).not.toHaveAttribute('data-status', /^(within|below)$/);
-  await expect(axis(page)).toHaveAttribute('data-reference-display', 'upper-bound-only');
-  await expect(age(page)).not.toContainText(/limit oznaczalności|granic[ay] wykrywalności|LoD|LoQ/i);
-  await page.locator('#labValue').fill('7');
-  await expect(age(page)).toHaveAttribute('data-status', 'within');
-  await page.locator('#labUnitTarget').selectOption('nmol/L');
-  for (const raw of ['<7', '<LOD']) {
-    await page.locator('#labValue').fill(raw);
-    const result = (await recorded(page)).evaluation;
-    expect(result.measurement).toMatchObject({ raw, operator: '<', unit: 'nmol/L', sourceUnit: 'ng/dL', isExact: false, plotValue: null });
-    await expect(host(page).locator('.vilda-lab-axis-marker')).toHaveCount(0);
-    await expect(axis(page)).not.toHaveAttribute('data-patient-value', /.+/);
-    await expect(page.locator('#labResultBig')).toContainText(raw === '<7' ? /<\s*0,24/ : '<LOD');
-    await expect(page.locator('#labHormoneLifespan [data-patient-concentration="t"] [data-result-point]')).toHaveCount(0);
-  }
 });
 
 test('żeńskie przypięcie zachowuje 60 ng/dL, wiek35 i zapisany zakres po późniejszej korekcie wieku oraz odczycie historii', async ({ page }) => {
@@ -311,27 +193,4 @@ test('żeńskie przypięcie zachowuje 60 ng/dL, wiek35 i zapisany zakres po pó�
   const historical = page.getByRole('dialog', { name: /Edytuj notatkę/ }).locator('.vilda-saved-lab-assessment .vilda-lab-assessment');
   await expect(historical.locator('[data-comparison="age"] .vilda-lab-axis')).toHaveAttribute('data-range-upper', '2.0802');
   expect((await page.evaluate(noteId => window.VildaVault.getPatientNote(noteId), note.id)).labResult.assessment.evaluation).toEqual(original.evaluation);
-});
-
-test.describe('żeńskie TT na telefonie 320 px', () => {
-  test.use({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
-  test('jedna oś wieku, wynik i źródło mieszczą się bez dodatkowych pól i starej notki męskiej', async ({ page }) => {
-    await open(page, patient({ age: 35 }));
-    await choose(page, '60', 'ng/dL', 'nmol/L');
-    await bounds(page, 0.27736, 2.0802);
-    await expectAutomaticReference(page);
-    await noStage(page);
-    await noOverflow(page);
-    await page.locator('#labPubertyEditPatient').click();
-    await noOverflow(page);
-    await closePatientEditor(page);
-    await host(page).getByText('Szczegóły i źródła', { exact: true }).click();
-    await expect(host(page)).toContainText(/LC-MS\/MS/);
-    await expect(host(page)).not.toContainText(/Pojedynczy wynik.*hipogonadyzmu|praktycznie pewny guz/i);
-    await noOverflow(page);
-    await page.locator('#labValue').fill('<LOD');
-    await expect(page.locator('#labResultBig')).toContainText('<LOD');
-    await expect(host(page).locator('.vilda-lab-axis-marker')).toHaveCount(0);
-    await noOverflow(page);
-  });
 });

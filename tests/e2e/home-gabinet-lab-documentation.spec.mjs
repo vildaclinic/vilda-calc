@@ -61,7 +61,7 @@ function checkOrigin(notes, patientId, visit) {
   }
 }
 
-test('Gabinet preserves the open visit and specimen dates for single and package lab results', { tag: '@gabinet-webkit' }, async ({ page }) => {
+test('Gabinet preserves the open visit and specimen dates for single and package lab results', async ({ page }) => {
   const {frame, patientId, visit, before} = await startVisit(page);
   const lab = await openLab(page);
   expect(await visits(frame, patientId)).toEqual(before);

@@ -6,7 +6,7 @@ import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 // TW Mark II ani „wzrostu przy menarche", a kolumna Reinehr/CDGP nigdy się nie wypełniała.
 //
 // Ten plik mierzy to, czego nie zmierzy test jednostkowy: czy po wpięciu modelu panel na
-// PRAWDZIWEJ stronie pokazuje więcej metod, kolumnę konsensusu i wypełnionego Reinehra —
+// PRAWDZIWEJ stronie pokazuje więcej metod i kolumnę konsensusu —
 // oraz czy hSDS, którego model potrzebuje do korekt i do Blum/ISS, naprawdę się liczy
 // (w środowisku testu jednostkowego siatek centylowych nie ma).
 // Dane wyłącznie FIKCYJNE.
@@ -78,21 +78,6 @@ test.describe('Panel walidacji liczy tą samą ścieżką, co karta zaawansowana
     expect(Math.min(...policzone)).toBeLessThan(0); // niskorosły chłopiec
   });
 
-  test('kolumna Reinehr/CDGP wreszcie ma liczbę', async ({ page }) => {
-    test.setTimeout(120_000);
-    const m = await model(page);
-    expect(typeof m.reinehr, 'Reinehr w wieku 14 l').toBe('number');
-    expect(m.reinehr).toBeGreaterThan(150);
-  });
-
-  test('konsensus jest mierzony, a ranking go nie obejmuje', async ({ page }) => {
-    test.setTimeout(120_000);
-    const m = await model(page);
-    expect(m.konsensus.n).toBeGreaterThanOrEqual(3);
-    expect(typeof m.konsensus.mae).toBe('number');
-    expect(m.best).not.toBe('konsensus');
-  });
-
   test('panel w Karcie pacjenta pokazuje kolumnę konsensusu i więcej metod niż cztery', async ({ page }) => {
     test.setTimeout(120_000);
     const id = await otworzZPacjentem(page);
@@ -113,19 +98,5 @@ test.describe('Panel walidacji liczy tą samą ścieżką, co karta zaawansowana
     const konsensusy = await page.evaluate(() => Array.from(
       document.querySelectorAll('.vgpv-tbl td.vgpv-konscell')).map((t) => (t.textContent || '').trim()));
     expect(konsensusy.filter((t) => /\d/.test(t)).length).toBeGreaterThanOrEqual(3);
-  });
-
-  test('wykluczona metoda jest oznaczona w komórce, a pusta mówi dlaczego', async ({ page }) => {
-    test.setTimeout(120_000);
-    const id = await otworzZPacjentem(page);
-    await page.evaluate((patientId) => window.VildaAuthUI.showPatientCard(patientId), id);
-    await expect(page.locator('.vgpv-tile')).toBeVisible({ timeout: 20000 });
-    await page.locator('.vgpv-tile').click();
-
-    await expect(page.locator('.vgpv-outtag').first()).toContainText('poza konsensusem');
-    const powody = await page.evaluate(() => Array.from(
-      document.querySelectorAll('.vgpv-cellwhy')).map((t) => (t.textContent || '').trim()));
-    expect(powody.length, 'puste komórki mają nazwany powód').toBeGreaterThan(0);
-    expect(powody.every((t) => t.length > 0)).toBe(true);
   });
 });

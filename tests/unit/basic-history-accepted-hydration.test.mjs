@@ -51,7 +51,8 @@ function harness() {
   new Function('window', 'document', 'globalThis', zrodlo('growth-basic-module.js'))(win, document, win);
   const rows = () => container.children.map(row => ({ ageYears: Number(row.querySelector('.bg-age-years').value),
     ageMonthsPart: Number(row.querySelector('.bg-age-months').value), height: row.querySelector('.bg-height').value, weight: row.querySelector('.bg-weight').value }));
-  return { win, container, rows };
+  const field = (id, value) => { elements.get(id).value = value; win.calculateBasicGrowth(); };
+  return { win, container, rows, field };
 }
 const ACCEPTED = { measurements: [{ ageMonths: 102, ageYears: 8.5, height: 131.7, weight: 29.1 }] };
 const STALE = { measurements: [{ ageMonths: 96, ageYears: 8, height: 128, weight: 27 }] };
@@ -213,5 +214,67 @@ describe('basic history hydrates from the accepted source before ordinary calcul
     expect(h.win.basicGrowthData.measurements).toEqual([
       { ...ACCEPTED.measurements[0], boneAgeYears: 0.25 },
     ]);
+  });
+});
+
+// P-FREE-DOROSLY-HISTORIA: the saved history of an adult keeps its measurements, without any result.
+describe('Free: growth history from the age of 18', () => {
+  const ROWS = [{ ageMonths: 444, ageYears: 37, height: 165, weight: 59 },
+    { ageMonths: 456, ageYears: 38, height: 165, weight: 60, uid: 'fictional-adult-row', dateISO: '2024-06-17' }];
+  const open = (rows, age) => {
+    const h = harness();
+    h.field('age', age);
+    h.win.vildaRehydrateBasicGrowthFromState({ data: { measurements: structuredClone(rows), growthVelocity: 5 } });
+    return h;
+  };
+  it('stays after a change of weight, height, age and with a blank age of a new measurement', () => {
+    const h = open(ROWS, '40');
+    expect(h.win.basicGrowthData).toEqual({ measurements: ROWS });
+    for (const [id, value] of [['weight', '66'], ['height', '166'], ['ageMonths', ''], ['age', ''], ['age', '4'], ['age', '41']]) {
+      h.field(id, value);
+      expect(h.win.basicGrowthData.measurements).toEqual(ROWS);
+    }
+    expect(h.win.basicGrowthData).toEqual({ measurements: ROWS });
+  });
+  it('keeps the measurements of a child who turns 18; a child with a blank age and an empty history stay as before', () => {
+    const h = open(ACCEPTED.measurements, '17');
+    h.field('age', '18');
+    expect(h.win.basicGrowthData).toEqual(ACCEPTED);
+    h.field('ageMonths', ''); h.field('age', '');
+    expect(h.win.basicGrowthData).toBeNull();
+    const empty = open([], '40');
+    empty.field('weight', '66');
+    expect(empty.win.basicGrowthData).toBeNull();
+  });
+  it('goes away with a change of an adult without a card, and never moves to the next person', () => {
+    const h = open(ROWS, '40');
+    h.win.vildaReleaseAdultBasicGrowth(true);
+    expect(h.win.basicGrowthData).toBeNull();
+    for (const age of ['41', '9']) {
+      h.field('age', age);
+      expect(h.win.basicGrowthData?.measurements ?? []).toEqual([]);
+    }
+  });
+  it('rows typed for a child do not become the history of an adult, and come back after a mistyped age', () => {
+    const h = open(ACCEPTED.measurements, '9');
+    h.field('age', '90'); h.win.vildaReleaseAdultBasicGrowth(false);
+    h.field('weight', '66');
+    expect(h.win.basicGrowthData).toBeNull();
+    h.win.vildaReleaseAdultBasicGrowth(true); h.field('age', '9');
+    expect(h.win.basicGrowthData.measurements).toEqual(ACCEPTED.measurements);
+  });
+  it('rows typed for a child stay out of a saved adult while the age is typed again digit by digit', () => {
+    const h = open(ACCEPTED.measurements, '9');
+    h.field('age', '40'); h.win.vildaReleaseAdultBasicGrowth(false);
+    // The adult is saved now: app.js does not report another person any more.
+    for (const age of ['', '4', '41']) h.field('age', age);
+    expect(h.win.basicGrowthData).toBeNull();
+    h.field('age', '9');
+    expect(h.win.basicGrowthData.measurements).toEqual(ACCEPTED.measurements);
+    // The history of the next loaded adult is not held back.
+    h.field('age', '40');
+    h.win.vildaRehydrateBasicGrowthFromState({ data: { measurements: structuredClone(ROWS) } });
+    h.field('weight', '66');
+    expect(h.win.basicGrowthData).toEqual({ measurements: ROWS });
   });
 });

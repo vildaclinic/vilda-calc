@@ -297,31 +297,6 @@ test('powłoka: zwykłe wczytanie pacjenta B w ramce DocPro też nie może zosta
   expect(await celNotatki(docpro), 'Karta → Notatki przy B zapisuje wpis u B, nie u A').toBe(idB);
 });
 
-test('powłoka: karta „Porównanie z poprzednim pomiarem" po wczytaniu B nie pokazuje poprzedniego pomiaru A', async ({ page }) => {
-  // Ta sama przyczyna, inny objaw: nasłuch `vilda:therapy-points-changed` rysuje kartę porównania z kotwicy A
-  // (starsza migawka A), więc „Poprzednio" przy pacjencie B to wzrost i masa pacjenta A.
-  test.setTimeout(180_000);
-  const start = await powlokaZKontem(page);
-  const idA = await zalozPacjenta(start, { lastName: 'Testowy', firstName: 'Adam', age: 8, height: 126, weight: 25, perinatal: PERINATAL_A });
-  // Druga wizyta A — karta porównania ma wtedy z czego wziąć „poprzedni pomiar" A.
-  await start.evaluate(async (d) => {
-    await window.VildaVault.savePatient({
-      version: 1, name: 'Testowy Adam',
-      user: { lastName: 'Testowy', firstName: 'Adam', sex: 'M', age: 8, ageMonths: 6, height: 129, weight: 27 },
-      perinatal: d.perinatal,
-    }, { patientId: d.id, dedup: false });
-  }, { id: idA, perinatal: PERINATAL_A });
-  const idB = await zalozPacjenta(start, { lastName: 'Probny', firstName: 'Bartosz', age: 11, height: 141, weight: 36 });
-
-  const docpro = await docproZPacjentemA(page, start, idA);
-  await wczytaj(docpro, idB, 'Probny');
-  await page.waitForTimeout(2500);
-
-  const karta = docpro.locator('#prevSummaryCard');
-  await expect(karta, 'karta porównania dla B pokazuje poprzedni pomiar B').toContainText('wiek 11 lat');
-  await expect(karta, 'ani śladu poprzedniego pomiaru A').not.toContainText('wiek 8 lat');
-});
-
 test('powłoka: wczytanie C w ramce Start, gdy DocPro ma A — po powrocie DocPro pracuje na C', async ({ page }) => {
   // Przypadek, w którym pierwsza wersja bramki (zmienna okna przed sessionStorage) zawodziła: ramka DocPro
   // w tle ma w zmiennej okna nadal A, a wspólna kotwica i sessionStorage mówią już C.

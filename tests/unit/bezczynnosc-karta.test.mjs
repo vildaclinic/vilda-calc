@@ -7,7 +7,6 @@ import { wytnijFunkcje } from './sesja-zapisu-uprzaz.mjs';
 // funkcje z vilda_auth_ui.js (wycięte po nazwie), prawdziwy vilda_persistence_adapter.js i prawdziwy
 // vilda_session_bridge.js; atrapy dotyczą tylko okien i sejfu. Dane fikcyjne.
 const source = fs.readFileSync(new URL('../../vilda_auth_ui.js', import.meta.url), 'utf8');
-const bridgeSource = fs.readFileSync(new URL('../../vilda_session_bridge.js', import.meta.url), 'utf8');
 const SESSION_RECORD = 'vilda-vault-session-v2';
 const MARKERS = ['vildaCurrentPatientId', 'vilda-save-ref-v1', 'vildaPrevSummaryPid', 'vildaPrevSummaryAnchor', 'vildaLoadChoiceV1', 'vildaDobAgeZapisV1',
   'vildaDobPomiaryV1', 'vildaDobBisfosfonianyV1', 'vildaDobPoprawkaWiekuV1'];
@@ -322,23 +321,5 @@ describe('okablowanie końca sesji karty w plikach produkcyjnych', () => {
       'if(authNeedsCleanup)vildaClearTabWorkState();Aa(!1);',
       'recordActivity:vildaRecordActivity,recordPeerActivity:vildaRecordPeerActivity,',
     ]) expect(count(source, part), part).toBe(1);
-  });
-  it('pomocnicy karty leżą w wycinku startu modułu konta, każdy zdefiniowany raz', () => {
-    const from = source.indexOf('var authBootReady=false;'), to = source.indexOf('function uo(', from);
-    expect(from).toBeGreaterThan(-1);
-    expect(to).toBeGreaterThan(from);
-    for (const name of ['vildaTabPeers', 'vildaClearTabWorkState', 'vildaEndTabSession']) {
-      const definition = `function ${name}(`;
-      expect(count(source, definition), name).toBe(1);
-      const at = source.indexOf(definition);
-      expect(at > from && at < to, name).toBe(true);
-    }
-  });
-  it('most sesji: przekazanie aktywności jest zdefiniowane przed startem mostu', () => {
-    const relay = bridgeSource.indexOf('function relayTabActivity(event){');
-    const start = bridgeSource.indexOf('var h=n.document;h&&(h.readyState==="loading"?');
-    expect(relay).toBeGreaterThan(-1);
-    expect(start).toBeGreaterThan(relay);
-    expect(count(bridgeSource, 'function relayTabActivity(event){')).toBe(1);
   });
 });

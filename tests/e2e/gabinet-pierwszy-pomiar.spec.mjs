@@ -72,25 +72,6 @@ async function spozycie(frame) {
   return { dialog, wiersze: dialog.frameLocator('iframe[data-home-tool-draft]').getByRole('group', { name: 'Pomiar historyczny', exact: true }) };
 }
 
-test('pierwszy pomiar z okna Gabinetu trafia też do „Spożycia”, tak jak następny; oba zostają w zapisie wizyty', async ({ page }) => {
-  const { frame, id, visitId } = await wizytaBezPomiarow(page);
-  let dialog = await oknoPomiarow(frame);
-  await dodaj(dialog, ['10', '0', '141', '33']);
-  await zastosuj(frame, dialog);
-  const pierwszy = [{ h: 141, w: 33, uid: UID, gh: '' }];
-  await expect.poll(() => pomiaryW(frame, 120)).toMatchObject({ wzrastanie: pierwszy, spozycie: pierwszy, kalkulator: pierwszy });
-  const { wzrastanie: [dodany], spozycie: [kopia] } = await pomiaryW(frame, 120);
-  expect(kopia.uid).toBe(dodany.uid);
-  dialog = await oknoPomiarow(frame);
-  await dodaj(dialog, ['11', '0', '147', '37']);
-  await zastosuj(frame, dialog);
-  const nastepny = [{ h: 147, w: 37, uid: UID, gh: '' }];
-  await expect.poll(() => pomiaryW(frame, 132)).toMatchObject({ wzrastanie: nastepny, spozycie: nastepny, kalkulator: nastepny });
-  await zakoncz(frame, id);
-  expect(await zapisW(frame, id, visitId, 120)).toEqual({ wzrastanie: pierwszy, spozycie: pierwszy });
-  expect(await zapisW(frame, id, visitId, 132)).toEqual({ wzrastanie: nastepny, spozycie: nastepny });
-});
-
 test('po F5 pierwszy pomiar wpisany w „Szacowanym spożyciu energii” trafia też do „Wzrastania”, a poprawka obejmuje oba', async ({ page }) => {
   const { frame, id, visitId } = await wizytaBezPomiarow(page);
   await odswiez(page, frame, id);

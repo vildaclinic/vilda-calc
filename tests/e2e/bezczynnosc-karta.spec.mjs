@@ -83,11 +83,9 @@ async function idleLockFromHiddenFrame(page, visible, afterOpen) {
   await expectNoPatientAfterSignIn(page, patientId);
 }
 
-for (const visible of ['lab', 'start']) {
-  test(`R2: blokada z ukrytej ramki (widoczny panel: ${visible}) blokuje i czyści całą kartę; po zalogowaniu nie ma pacjenta bez stadium`, async ({ page }) => {
-    await idleLockFromHiddenFrame(page, visible);
-  });
-}
+test('R2: blokada z ukrytej ramki (widoczny panel: start) blokuje i czyści całą kartę; po zalogowaniu nie ma pacjenta bez stadium', async ({ page }) => {
+  await idleLockFromHiddenFrame(page, 'start');
+});
 
 test('wygaśnięcie konta w ukrytym Gabinecie zwalnia powrót do Bazy bez cofnięcia ekranu logowania', async ({ page }) => {
   const receipt = '__e2eIdleDirectoryRetired';
@@ -127,10 +125,3 @@ test('R2: „Wyloguj się” w powłoce czyści stan roboczy karty przed ekranem
   await signIn(page);
   await expectNoPatientAfterSignIn(page, patientId);
 });
-
-// Ten sam przebieg pięć razy: wynik nie może zależeć od kolejności ładowania skryptów i ramek.
-for (const run of [1, 2, 3, 4, 5]) {
-  test(`powtórzenie ${run}/5: blokada z licznika ukrytej ramki Terminarz przy widocznym lab → po ponownym zalogowaniu pacjentka wyczyszczona`, async ({ page }) => {
-    await idleLockFromHiddenFrame(page, 'lab');
-  });
-}

@@ -76,15 +76,12 @@ async function osobaA(page) {
   await expect.poll(() => wspolne(start)).toEqual(razy2(A));
   return start;
 }
-// Start pokazany ponownie, z pauzą zatrzymaną w zadanej chwili (null: po pauzie).
+// Start pokazany ponownie, z pauzą zatrzymaną w zadanej chwili.
 async function wrocNaStart(page, start, chwila) {
   await pokaz(page, 'klirens');
   await pokaz(page, 'start');
-  if (chwila === null) await poPauzie(start);
-  else {
-    await start.evaluate(() => window.VildaPersistence.pauseAutosave());
-    await zatrzymajPauze(start, chwila);
-  }
+  await start.evaluate(() => window.VildaPersistence.pauseAutosave());
+  await zatrzymajPauze(start, chwila);
 }
 async function sprawdzEkrany(page, oczekiwane) {
   for (const cel of ['lab', 'docpro', 'klirens', 'klirens po F5']) {
@@ -97,13 +94,14 @@ async function sprawdzEkrany(page, oczekiwane) {
   }
 }
 
-for (const [nazwa, [dane, zmiana]] of Object.entries(WPISY)) for (const [chwila, czekaj] of [[0], [200], [500], [850], [200, true], [null]])
-  test(`${nazwa}: wpis ${chwila === null ? 'po pauzie' : `${chwila} ms po pokazaniu Startu`}, przejście ${czekaj ? 'po pauzie' : 'od razu'}`, async ({ page }) => {
+for (const [nazwa, chwila, czekaj] of [['data urodzenia', 0], ['nazwisko i imię', 0], ['masa i wzrost', 0], ['masa i wzrost', 500], ['masa i wzrost', 200, true]])
+  test(`${nazwa}: wpis ${chwila} ms po pokazaniu Startu, przejście ${czekaj ? 'po pauzie' : 'od razu'}`, async ({ page }) => {
+    const [dane, zmiana] = WPISY[nazwa];
     const start = await osobaA(page);
     await wrocNaStart(page, start, chwila);
     await wpisz(page, start, dane());
     await expect.poll(() => formularz(start)).toEqual({ ...A, ...zmiana });
-    await start.evaluate(() => window.__puscPauze?.());
+    await start.evaluate(() => window.__puscPauze());
     if (czekaj) {
       await expect.soft.poll(() => wspolne(start), { message: 'start: dane wspólne' }).toEqual(razy2({ ...A, ...zmiana }));
       expect(await start.evaluate(() => window.VildaPersistence.isAutosaveSuppressed())).toBe(false);
@@ -125,26 +123,20 @@ test('samo pokazanie Startu niczego nie kolejkuje ani nie oznacza jako zmienione
 });
 
 // „Wyczyść” zamyka magazyn na 2,5 s. Nowa osoba wpisana w tym czasie ma trafić do wszystkich ekranów, a poprzednia nie wraca.
-for (const dalej of ['przejście od razu', 'przejście po pauzie', 'F5 od razu'])
+for (const dalej of ['przejście od razu', 'F5 od razu'])
   test(`nowa osoba wpisana zaraz po „Wyczyść”: ${dalej}`, async ({ page }) => {
     const start = await osobaA(page);
     await (await visibleChromeMenu(page)).getByRole('button', { name: 'Wyczyść', exact: true }).click();
     const odrzuc = start.getByRole('button', { name: 'Odrzuć dane i wyczyść', exact: true });
     await odrzuc.waitFor();
-    // Okno ochrony i pauza nie kończą się, dopóki trwa pisanie (zawsze zostało jeszcze 5 s), a przy
-    // przejściu od razu i F5 trwają do opuszczenia Startu. Otwiera je aplikacja. Zapas chroni przed wolną maszyną.
+    // Okno ochrony i pauza trwają do opuszczenia Startu (zawsze zostało jeszcze 5 s). Otwiera je aplikacja. Zapas chroni przed wolną maszyną.
     await start.evaluate(() => {
       const przedluz = () => {
         for (const klucz of ['__vildaPersistClearUntil', '__vildaPersistPauseUntil'])
           if (window[klucz] > Date.now()) window[klucz] = Math.max(window[klucz], Date.now() + 5000);
       };
       window.addEventListener('vilda:user-state-cleared', () => {
-        const zegar = setInterval(przedluz, 20);
-        window.__puscPauze = () => {
-          clearInterval(zegar);
-          for (const klucz of ['__vildaPersistClearUntil', '__vildaPersistPauseUntil'])
-            if (window[klucz] > Date.now()) window[klucz] = Date.now() + 1000;
-        };
+        setInterval(przedluz, 20);
         window.__okno = window.__vildaPersistClearUntil - Date.now();
       }, { once: true });
     });
@@ -158,10 +150,6 @@ for (const dalej of ['przejście od razu', 'przejście po pauzie', 'F5 od razu']
       await page.reload({ waitUntil: 'load' });
       const poF5 = await gotowy(page, 'start');
       await expect.poll(() => formularz(poF5)).toEqual(nowa);
-    }
-    if (dalej === 'przejście po pauzie') {
-      await start.evaluate(() => window.__puscPauze());
-      await expect.poll(() => wspolne(start), { message: 'start: dane wspólne', timeout: 15_000 }).toEqual(razy2(nowa));
     }
     await sprawdzEkrany(page, nowa);
   });

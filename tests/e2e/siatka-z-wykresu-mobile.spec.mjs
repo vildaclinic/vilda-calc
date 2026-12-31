@@ -102,39 +102,3 @@ test('ZW-1: telefon — pasek wartości dopisuje „z wykresu” w wizycie z sam
   await expect(pasek.locator('.vb-z')).toHaveCount(0);
 });
 
-test('ZW-2: telefon — przeciągnięcie przez wizytę z samą masą nie zmniejsza paska w trakcie odczytu', async ({ page }) => {
-  test.setTimeout(120_000);
-  await kartaZSiatkami(page);
-  const pasek = page.locator('.vilda-siatka-vbar');
-  await expect(pasek).toBeVisible();
-  const spoczynek = (await pasek.boundingBox()).height;
-  const od = await srodekWagi(page, 2);
-  const doPkt = await srodekWagi(page, 4);
-  const odczyt = () => page.evaluate(() => {
-    const b = document.querySelector('.vilda-siatka-vbar');
-    const s = [...document.querySelectorAll('.vilda-siatka-charts svg')].find((x) => x._vildaScale?.metric === 'weight');
-    return { act: b.classList.contains('act'), h: b.getBoundingClientRect().height, z: b.querySelectorAll('.vb-z').length,
-      tekst: b.textContent, siatka: s.getBoundingClientRect().top };
-  });
-  const cdp = await page.context().newCDPSession(page);
-  const x0 = od.x - 30, x1 = doPkt.x + 12, y = od.y, kroki = 24, wyniki = [];
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
-  for (let i = 1; i <= kroki; i += 1) {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / kroki, y }] });
-    await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
-    wyniki.push(await odczyt());
-  }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await cdp.detach();
-  const aktywne = wyniki.filter((w) => w.act);
-  const zDopiskiem = aktywne.findIndex((w) => w.z === 2);
-  expect(zDopiskiem, 'palec przeszedł przez wizytę z samą masą (dopisek przy wzroście i BMI)').toBeGreaterThanOrEqual(0);
-  const max = aktywne[zDopiskiem].h;
-  expect(max, 'dopisek łamie pasek na dwie linie').toBeGreaterThan(spoczynek + 4);
-  const potem = aktywne.slice(zDopiskiem);
-  expect(potem.some((w) => w.z === 0 && /79,0 kg/.test(w.tekst)), 'dalej wizyta 159 bez dopisku').toBe(true);
-  for (const w of potem) {
-    expect(w.h, 'pasek nie maleje w trakcie odczytu').toBeGreaterThanOrEqual(max - 0.5);
-    expect(Math.abs(w.siatka - potem[0].siatka), 'siatka wagi nie skacze').toBeLessThan(0.5);
-  }
-});

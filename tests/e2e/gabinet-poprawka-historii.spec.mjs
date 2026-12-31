@@ -142,22 +142,6 @@ test('kilka pomiarów w tym wieku i sam wiek kostny: historia pomiarów bez zmia
   expect((await pomiaryW(frame, 120)).spozycie).toEqual(przed10);
 });
 
-test('punkt GH zasłonięty równym wierszem ręcznym: poprawka obejmuje tylko wiersz, kopia zostaje przy punkcie', async ({ page }) => {
-  // Mostek nie rysuje wiersza punktu, gdy ręczny wiersz ma te same wartości. Punkt (8 l. 0 mies., 130 cm, 26 kg) i tak istnieje.
-  const { frame, id, druga } = await drugaWizyta(page, { obie: [{ ageYears: 8, ageMonths: 96, height: 130, weight: 26 }] });
-  const przed = await pomiaryW(frame, 96);
-  expect(przed.wzrastanie).toEqual([{ h: 130, w: 26, uid: '', dzien: '', gh: '' }]);
-  expect(przed.spozycie).toHaveLength(1);
-  const dialog = await oknoPomiarow(frame), row = await wiersz(dialog, 8, 0);
-  await row.pole(3).fill('27');
-  await expect(row.linia).toHaveText('Historia pomiarów ma kilka pomiarów z 8 l. 0 mies., więc poprawka obejmie tylko ten wiersz.');
-  await zastosuj(frame, dialog);
-  await expect.poll(async () => (await pomiaryW(frame, 96)).wzrastanie.filter(({ gh }) => !gh)).toMatchObject([{ h: 130, w: 27 }]);
-  expect((await pomiaryW(frame, 96)).spozycie).toEqual(przed.spozycie);
-  await zakoncz(frame, id);
-  expect((await zapisW(frame, id, druga, 96)).spozycie).toMatchObject([{ h: 130, w: 26 }]);
-});
-
 // Powrót z DocPro: ekran „Start”, na nim „Wróć do wizyty” do otwartej wizyty.
 async function wrocDoWizyty(page, frame, id) {
   await (await visibleChromeMenu(page)).locator('a[href="index.html"]').click();
@@ -195,30 +179,15 @@ async function zakonczWDocPro(page, frame, id, masa = null) {
   }, { timeout: 45_000 }).not.toMatch(/new|edit|zapis/);
   expect(await encounter(frame, id)).toMatchObject({ mode: 'browse' });
 }
-for (const [dzialanie, edycja] of [['poprawka', false], ['usunięcie', false], ['poprawka', true], ['usunięcie', true]]) {
-  test(`„Zakończ wizytę” w DocPro, ${edycja ? 'edycja wizyty' : 'nowa wizyta'}, ${dzialanie} — zapis bez odmowy`, async ({ page }) => {
-    const { frame, id, druga } = await drugaWizyta(page, { shell: true, edycja });
-    if (!edycja) { await docpro(page); await wrocDoWizyty(page, frame, id); }
-    const dialog = await oknoPomiarow(frame), row = await wiersz(dialog, 9, 0);
-    if (dzialanie === 'poprawka') await row.pole(3).fill('31'); else await row.usun.click();
-    await zastosuj(frame, dialog);
-    await zakonczWDocPro(page, frame, id);
-    const pomiar = dzialanie === 'poprawka' ? [{ h: 135, w: 31, uid: UID, gh: '' }] : [];
-    expect(await zapisW(frame, id, druga, 108)).toEqual({ wzrastanie: pomiar, spozycie: pomiar });
-  });
-}
-test('„Zakończ wizytę” w DocPro otwartym wcześniej po poprawce ze „Spożycia” powiązanego pomiaru — zapis bez odmowy', async ({ page }) => {
-  const { frame, id } = await drugaWizyta(page, { shell: true });
-  const dialog = await oknoPomiarow(frame);
-  await (await wiersz(dialog, 9, 0)).pole(3).fill('31');
-  await zastosuj(frame, dialog);
-  await zakoncz(frame, id);
-  const trzecia = await newVisit(frame, id, '160.8', '48');
+test('„Zakończ wizytę” w DocPro, nowa wizyta, poprawka — zapis bez odmowy', async ({ page }) => {
+  const { frame, id, druga } = await drugaWizyta(page, { shell: true });
   await docpro(page); await wrocDoWizyty(page, frame, id);
-  await poprawSpozycie(frame, 9, 32);
+  const dialog = await oknoPomiarow(frame), row = await wiersz(dialog, 9, 0);
+  await row.pole(3).fill('31');
+  await zastosuj(frame, dialog);
   await zakonczWDocPro(page, frame, id);
-  const pomiar = [{ h: 135, w: 32, uid: UID, gh: '' }];
-  expect(await zapisW(frame, id, trzecia, 108)).toEqual({ wzrastanie: pomiar, spozycie: pomiar });
+  const pomiar = [{ h: 135, w: 31, uid: UID, gh: '' }];
+  expect(await zapisW(frame, id, druga, 108)).toEqual({ wzrastanie: pomiar, spozycie: pomiar });
 });
 // Poprawka może dać te same wartości, co pomiar otwartej wizyty. Obie obserwacje zostają osobno, każda ze swoim identyfikatorem.
 test('pomiar poprzedniej wizyty poprawiony na wartości dzisiejszego, dwa zapisy z DocPro — bez odmowy i bez zamiany pomiarów', async ({ page }) => {

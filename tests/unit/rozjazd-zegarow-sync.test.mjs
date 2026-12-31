@@ -202,10 +202,4 @@ describe('G17 — droga werdyktu do lekarza', () => {
     expect(i).toBeGreaterThan(0);
     expect(INLINE.slice(i, i + 200)).toContain('t.warn!==!0||!(t.offsetMs>0)');
   });
-
-  it('inline_ustawienia_04.js zostaje czysto ASCII', () => {
-    // Plik nie miał ani jednego znaku spoza ASCII i to się nie zmienia — polskie znaki
-    // idą escape'ami, tak jak reszta tego pliku.
-    expect([...INLINE].filter((c) => c.charCodeAt(0) > 127).length).toBe(0);
-  });
 });

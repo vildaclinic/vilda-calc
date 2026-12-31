@@ -239,7 +239,7 @@ test('phone: "Odrzuć" removes the copy, leaves the empty Start and does not ask
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 });
 
-test('phone: another account signing in sees nothing, and the copy waits for its own account', { tag: '@gabinet-webkit' }, async ({ context }) => {
+test('phone: another account signing in sees nothing, and the copy waits for its own account', async ({ context }) => {
   await context.addInitScript(homeScreenApp);
   await offline(context);
   // A second fictional account on the same device, created first.

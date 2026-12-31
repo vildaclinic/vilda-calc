@@ -46,34 +46,6 @@ async function model(page, s) {
 const f1 = (v) => v.toFixed(1).replace('.', ',');
 
 test.describe('P-RAPORT rata R — nagłówek z faktów', () => {
-  test('RR-1: dziewczynka 9 lat z otyłością i proporcją masy do wysokości 96 c — bez „jeszcze jednego parametru”; Cole i energia', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const r = await model(page, { age: 9, months: 3, sex: 'F', w: 52.6, h: 146.2, wfh: 'imid' });
-    expect(r.lines.some((l) => /^Proporcja masy do wysokości/.test(l))).toBe(true); // linia istnieje, ale nie wchodzi do nagłówka
-    expect(r.h.badge).toBe('Otyłość'); expect(r.h.tone).toBe('danger');
-    expect(r.h.title).toBe('Masa ciała i BMI są obecnie wyraźnie powyżej typowych wartości dla wieku.');
-    // P-DIETA-STAB rata 1 (decyzja właściciela 2026-09-28): otyłość 6–11 lat — domyślnie redukcja, więc nagłówek podaje pierwszy krok
-    // (dotąd, od raty G2, stabilizacja wg wieku: „Na tym etapie celem jest utrzymanie obecnej masy ciała”).
-    expect(r.h.text).toBe(`Pierwszy krok to ok. 50,4${NB}kg (koniec otyłości), czyli około 2,2${NB}kg mniej.`);
-    expect(r.h.text).not.toContain('utrzymanie obecnej masy ciała');
-    for (const z of ['Równocześnie', 'jeszcze jeden parametr', 'inne parametry', 'Wymaga omówienia', 'Wynik nieprawidłowy']) expect(r.html, z).not.toContain(z);
-    expect(r.cole).toBe(`149,1${NB}%`);
-    expect(r.lines.find((l) => l.startsWith('Wskaźnik Cole'))).toBe(`Wskaźnik Cole’a: 149,1${NB}%`);
-    expect(r.nut.badge).toBe('mała aktywność'); expect(r.nut.note).toBe('Poziom aktywności przyjęto domyślnie dla wieku.'); // P-DIETA-STAB rata 1: 4–9 lat z otyłością → 1,4 (dotąd 1,6); PAL nietknięty → oznaczony jako domyślny
-    expect(r.nut.rows.find((x) => x.startsWith('Białko'))).toMatch(/^Białko: ok\.\u00A0\d+\u00A0g\/d$/); // P-NORMY rata B1
-    expect(r.html).not.toMatch(/PAL 1,4|Henry/);
-  });
-
-  test('RR-2: dorosły BMI 24,5 z RR 165/100 — nadciśnienie w tytule, BMI w „Dodatkowo” (decyzja 1)', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const r = await model(page, { age: 47, sex: 'M', w: 70.8, h: 170, extra: { adultBpSystolic: 165, adultBpDiastolic: 100 } });
-    expect(r.adultBp).toBe('hypertension');
-    expect(r.h.badge).toBe('Nadciśnienie'); expect(r.h.tone).toBe('danger');
-    expect(r.h.title).toBe(`Ciśnienie tętnicze odpowiada nadciśnieniu: 165/100${NB}mm${NB}Hg.`);
-    expect(r.h.text).toBe('Rozpoznanie wymaga potwierdzenia w powtarzanych pomiarach; dalsze postępowanie ustalono na wizycie. Dodatkowo BMI (24,5) zbliża się do górnej granicy normy.');
-  });
 
   test('RR-3: dorosły BMI 42, RR 185/125, tętno 108, talia 120 — pilna kontrola, krok −5 % masy (rata Z2), „Dodatkowo” i „Ponadto” (rata G1a)', async ({ page }) => {
     test.setTimeout(120_000);

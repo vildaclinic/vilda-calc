@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 //
 // Tu: miejsce odbiornika i to, co go budzi (jedyny kod napisany przy przenosinach). Reguły samego odbioru wykonują na
 // przeniesionych funkcjach gh-obesity-owned-import, gh-startup-restore, skok-gh-rozgloszenie i notatki-pacjenta-integralnosc,
-// a skok w przeglądarce bez monitora GH — tests/e2e/otylosc-skok-docpro.spec.mjs (SK-6).
+// a skok w przeglądarce — tests/e2e/home-otylosc-sekcja-przejscia.spec.mjs.
 
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const zrodlo = (n) => fs.readFileSync(path.join(korzen, n), 'utf8');

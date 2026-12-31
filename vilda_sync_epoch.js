@@ -374,25 +374,36 @@
       return {dek,sis,epochKey:plain.slice(64)};
     } finally { plain.fill(0); }
   }
-  async function recoveryAttempt(code) {
+  async function recoveryAttempt(code,{lasting,renew}={}) {
     const {slotId,secret}=parseCode(code);
     let keys;
     try { keys=await recoveryKeys(slotId,secret); } finally { secret.fill(0); }
     const name='vilda-v4-rebind:'+slotId, aad=encoder.encode('vilda-v4-rebind:'+slotId);
-    const previous=root.sessionStorage.getItem(name);
-    let candidate;
-    if(previous) try {
-      const wrapped=unbase64(previous);
-      candidate=bytes(await root.crypto.subtle.decrypt({name:'AES-GCM',iv:wrapped.slice(0,12),additionalData:aad},keys.key,wrapped.slice(12)));
-    } catch { /* A newly issued recovery code starts a separate attempt. */ }
-    if(!candidate || candidate.length!==32) {
+    // `lasting`: the server binds a case number to this credential, so keep() lets it survive closing the tab. Until then nothing is written.
+    const stores=lasting ? [root.localStorage,root.sessionStorage] : [root.sessionStorage];
+    const previous=!renew && stores.map(store=>store.getItem(name)).find(Boolean);
+    const open=async text=>{
+      try {
+        const wrapped=unbase64(text), plain=bytes(await root.crypto.subtle.decrypt({name:'AES-GCM',iv:wrapped.slice(0,12),additionalData:aad},keys.key,wrapped.slice(12)));
+        return plain.length===32 ? plain : null;
+      } catch { return null; /* A newly issued recovery code starts a separate attempt. */ }
+    };
+    let candidate=previous ? await open(previous) : null, stored=previous;
+    if(!candidate) {
       candidate=random(32);
       const iv=random(12), cipher=bytes(await root.crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad},keys.key,candidate));
       const data=new Uint8Array(12+cipher.length); data.set(iv); data.set(cipher,12);
-      root.sessionStorage.setItem(name,base64(data));
+      stored=base64(data);
+      if(!lasting) root.sessionStorage.setItem(name,stored);
     }
     const deviceCapability=hex(candidate); candidate.fill(0);
-    return {slotId,capability:keys.capability,deviceCapability,finish(){root.sessionStorage.removeItem(name);}};
+    // Returns the credential to use. A parallel attempt may have saved its own first: the number can already belong to that one.
+    async function keep() {
+      const saved=root.localStorage.getItem(name), other=!renew && saved && saved!==stored ? await open(saved) : null;
+      if(other) { const chosen=hex(other); other.fill(0); return chosen; }
+      root.localStorage.setItem(name,stored); return deviceCapability;
+    }
+    return {slotId,capability:keys.capability,deviceCapability,keep,finish(){for(const store of stores) store.removeItem(name);}};
   }
   async function contentKey(raw) {
     return root.crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);

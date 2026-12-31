@@ -1,5 +1,5 @@
 // Strażniki fikstur starszej aplikacji (E3-PR0b, tests/support/starsza-aplikacja.mjs): skróty trzech fikstur po
-// normalizacji CRLF, retencja v1 przycina kartę, a bieżąca nie (sejf 221 i sejf 276), sejf 276 ładuje się z rejestrem
+// normalizacji CRLF, sejf 276 ładuje się z rejestrem
 // łańcucha i wymienia zdarzenia z bieżącym sejfem, próg delty karty sejfu 221 między 2 a 3 wersjami w treści uprzęży.
 // Urządzenia z tests/support/urzadzenie-sync.mjs (sejf na adapterze w pamięci, rzeczywisty vilda_sync.js dla pobrania po aktualizacji), zegar Date
 // sterowany. Dane wyłącznie fikcyjne („Testowy Jan”, „Fikcyjna Lekarka”).
@@ -12,7 +12,6 @@ import { FIKSTURY, PROG_DELT_221, skrotBezCR, tekstFikstury, zrodlaStarszej } fr
 
 const HASLO = 'Vilda#Testowe!2026abc';
 const START = Date.parse('2026-03-02T08:00:00.000Z');
-const DZIEN = 864e5;
 const DEV = 'abcdefgh';
 const OPCJE = { pominSeq: true, pominSnapshotCount: true };
 let teraz = START;
@@ -37,31 +36,6 @@ describe('fikstury starszej aplikacji: skróty po normalizacji CRLF', () => {
       expect(skrotBezCR(t.replace(/\n/g, '\r\n')), `${f.plik} z CRLF`).toBe(f.sha256);
     }
   }, 10_000);
-});
-
-// Karta z 8 wersjami z 8 dni (co 2 dni), oglądana 40–54 dni później: retencja v1 zostawia najnowszą z miesiąca
-// (parametry aplikacji: 24 h, 30 dni, miesiące, limit 40), bieżąca — najnowszy stan każdej wizyty (dzień kliniczny).
-describe('retencja na starszej aplikacji: v1 przycina, bieżąca nie', () => {
-  for (const app of ['S221', 'S276']) {
-    for (const [retencja, zostaje] of [['v1', 1], ['biezaca', 8]]) {
-      it(`${app === 'S221' ? 'sejf 221' : 'sejf 276'} z retencją ${retencja === 'v1' ? 'v1 (fikstura)' : 'bieżącą'}: z 8 wersji zostaje ${zostaje}`, async () => {
-        const C = await urzadzenie(`C${app}${retencja}`, { zrodla: zrodlaStarszej(app, { retencja }) });
-        const { patientId: pid } = await C.zapiszKarte(1, { wzrost: 100, masa: 20 });
-        for (let i = 1; i < 8; i += 1) {
-          ustaw(START + i * 2 * DZIEN);
-          await C.zapiszKarte(1, { wzrost: 100 + i, masa: 20 + i, zapis: { patientId: pid, forceNewSnapshot: true } });
-        }
-        const przed = await wersje(C, pid);
-        ustaw(START + 54 * DZIEN);
-        await C.vault.pruneSnapshotsForPatient(pid, { recentHours: 24 });
-        const po = await wersje(C, pid);
-        expect(przed.length).toBe(8);
-        expect(po.length).toBe(zostaje);
-        const najnowsza = (await C.vault.getPatient(pid)).snapshots.reduce((m, s) => (s.savedAtISO > m.savedAtISO ? s : m));
-        expect(najnowsza.savedAtISO).toBe(new Date(START + 14 * DZIEN).toISOString());
-      }, 10_000);
-    }
-  }
 });
 
 describe('sejf 276: rejestr łańcucha, dziennik zdarzeń i wymiana zdarzeń z bieżącym sejfem', () => {

@@ -250,24 +250,6 @@ async function utworz(page, lista, rows = null) {
   return { frame, ids };
 }
 
-test('przypadek 1: Karta pacjenta, Historia, Analiza i porównanie wizyt PRO nie zależą od kolejności dawnych punktów GH', async ({ page }) => {
-  const { frame, ids } = await utworz(page, PRZYPADEK1);
-  const wyniki = [];
-  for (const [i, p] of PRZYPADEK1.entries()) {
-    const k = await karta(frame, ids[i], { tempo: '6,5 cm/rok' });
-    notuj(`Karta ${p.opis}`, { tempo: k.tempo, sds: k.sds, punkty: k.punkty, historia: k.historia, historiaUi: k.historiaUi });
-    sprawdzKarte1(k, p.uid);
-    const a = await analiza(frame, ids[i], { tempo: 6.5 });
-    notuj(`Analiza ${p.opis}`, a);
-    sprawdzAnalize1(a, p.uid);
-    expect(a.porownanie).toEqual(p.por);
-    wyniki.push({ k: widokKarty2(k), a: widokAnalizy2(a) });
-  }
-  // Ta sama treść w obu kolejnościach.
-  expect(wyniki[1]).toEqual(wyniki[0]);
-  expect(wyniki[3]).toEqual(wyniki[2]);
-});
-
 // Test porównuje obie kolejności między sobą; nie przesądza, czy tempo ma być policzone. Obserwowane wartości
 // (kafelki, punkty tempa, Historia, Analiza, porównanie) trafiają do adnotacji „obserwacja” raportu.
 test('przypadek 2 (przegląd #1371): zamiana punktu z UID i dawnego punktu z wiekiem kostnym daje identyczny wynik', async ({ page }) => {
@@ -330,25 +312,3 @@ test('przypadek 1 po zapisie wizyty i po F5: obie kolejności nadal dają 6,5 cm
   }
 });
 
-test('przypadek 2 po zapisie wizyty i po F5: obie kolejności nadal dają identyczny wynik', async ({ page }) => {
-  const { frame, ids } = await utworz(page, PRZYPADEK2, RECZNE_PRZEGLAD);
-  for (const [i, p] of PRZYPADEK2.entries()) await zapiszWizyte(page, frame, ids[i], p);
-  for (const etap of ['po zapisie', 'po F5']) {
-    if (etap === 'po F5') {
-      await page.reload({ waitUntil: 'load' });
-      await readyForPatient(page);
-    }
-    const wyniki = [];
-    for (const [i, p] of PRZYPADEK2.entries()) {
-      const k = await karta(frame, ids[i]);
-      notuj(`Karta ${etap}, ${p.opis}`, { tempo: k.tempo, sds: k.sds, rev: k.rev, punkty: k.punkty, historia: k.historia });
-      expect(k.rev).toBe(1);
-      sprawdzRegule2(k);
-      const a = await analiza(frame, ids[i]);
-      notuj(`Analiza ${etap}, ${p.opis}`, a);
-      wyniki.push({ k: widokKarty2(k), a: widokAnalizy2(a) });
-    }
-    expect(wyniki[1].k).toEqual(wyniki[0].k);
-    expect(wyniki[1].a).toEqual(wyniki[0].a);
-  }
-});

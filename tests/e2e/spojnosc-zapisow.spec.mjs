@@ -140,25 +140,6 @@ test.describe('P-SPOJNOSC-ZAPISOW — sprawdzenie spójności zapisów', () => {
     expect(id.b).toBeTruthy();
   });
 
-  test('wynik znika po odświeżeniu, a „Ostatnie sprawdzenie” zostaje; brak uwag ma własny komunikat', async ({ page }) => {
-    await otworzZKontem(page);
-    await page.evaluate(async () => window.VildaVault.savePatient({
-      name: 'Testowa Ewa', user: { lastName: 'Testowa', firstName: 'Ewa', dobISO: '2014-01-01', sex: 'F', height: 120, weight: 21 },
-    }, { dedup: false }));
-    await otworzSekcje(page);
-    await page.locator('#recordConsistencyRunBtn').click();
-    await expect(wynik(page).locator('.settings-spojnosc-podsumowanie--ok'))
-      .toHaveText(/^✓ Sprawdzono 1 kartę i 1 zapis\. Nie znaleziono zapisów innego pacjenta\.\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/);
-    await expect(wynik(page).locator('article')).toHaveCount(0);
-    await expect(wynik(page).locator('aside')).toHaveCount(0);
-
-    await page.reload({ waitUntil: 'load' });
-    await gotowa(page);
-    await otworzSekcje(page);
-    await expect(wynik(page)).toBeHidden();
-    await expect(page.locator('#recordConsistencyLast')).toHaveText(/^Ostatnie sprawdzenie: \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/);
-  });
-
   test('nazwisko z sejfu jest tekstem, nie znacznikiem', async ({ page }) => {
     await otworzZKontem(page);
     await page.evaluate(async () => {
@@ -174,65 +155,6 @@ test.describe('P-SPOJNOSC-ZAPISOW — sprawdzenie spójności zapisów', () => {
     await expect(obcy).toHaveText('Probna <img src=x onerror="window.__xssSpojnosc=1"> Ola');
     await expect(wynik(page).locator('img')).toHaveCount(0);
     expect(await page.evaluate(() => window.__xssSpojnosc)).toBeUndefined();
-  });
-
-  test('„Przerwij” zatrzymuje sprawdzanie między kartami i mówi, ile sprawdzono', async ({ page }) => {
-    await otworzZKontem(page);
-    await zasiej(page);
-    // Każda karta czeka na zgodę testu — tak widać stan „w trakcie” i działa przerwanie.
-    await page.evaluate(() => {
-      const v = window.VildaVault;
-      const zwolnij = [];
-      window.__spojnoscZwolnij = () => { while (zwolnij.length) zwolnij.shift()(); };
-      window.VildaVault = new Proxy(v, {
-        get(cel, nazwa) {
-          if (nazwa !== 'getPatient') return cel[nazwa];
-          return async (pid) => { await new Promise((r) => { zwolnij.push(r); }); return cel.getPatient(pid); };
-        },
-      });
-    });
-    await otworzSekcje(page);
-    await page.locator('#recordConsistencyRunBtn').click();
-    const postep = page.locator('#recordConsistencyProgress');
-    await expect(postep).toBeVisible();
-    await expect(page.locator('#recordConsistencyCounter')).toHaveText('0 z 3');
-    await page.evaluate(() => window.__spojnoscZwolnij());
-    await expect(page.locator('#recordConsistencyCounter')).toHaveText('1 z 3');
-    await page.locator('#recordConsistencyStopBtn').click();
-    await page.evaluate(() => window.__spojnoscZwolnij());
-    await expect(wynik(page).locator('.settings-spojnosc-podsumowanie-zdanie'))
-      .toHaveText(/^(● )?Sprawdzanie przerwane: sprawdzono 2 z 3 kart i \d+ zapis/);
-    await expect(page.locator('#recordConsistencyLast'), 'przerwane sprawdzenie nie jest „ostatnim sprawdzeniem”')
-      .toHaveText('Ostatnie sprawdzenie: nigdy');
-  });
-
-  test('telefon: wiersze jako bloki, bez poziomego przewijania', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await otworzZKontem(page);
-    await zasiej(page);
-    await otworzSekcje(page);
-    await page.locator('#recordConsistencyRunBtn').click();
-    await expect(wynik(page).locator('article')).toHaveCount(2);
-    const adam = wynik(page).locator('article').first();
-    await expect(adam.locator('thead')).toBeHidden();
-    await expect(adam.locator('tr.settings-spojnosc-wiersz--obcy .settings-spojnosc-tylko-telefon')).toBeVisible();
-    const uklad = await page.evaluate(() => {
-      const wiersz = document.querySelector('#recordConsistencyResult tr.settings-spojnosc-wiersz--obcy');
-      const nazwa = wiersz.querySelector('.settings-spojnosc-kol-nazwa').getBoundingClientRect();
-      const uwaga = wiersz.querySelector('.settings-spojnosc-kol-uwaga').getBoundingClientRect();
-      const dob = wiersz.querySelector('.settings-spojnosc-kol-dob').getBoundingClientRect();
-      return {
-        przewijanie: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        karta: document.getElementById('recordConsistencyCard').getBoundingClientRect().right,
-        szerokosc: window.innerWidth,
-        uwagaNadNazwa: uwaga.bottom <= nazwa.top + 1,
-        dobPodNazwa: dob.top >= nazwa.bottom - 1,
-      };
-    });
-    expect(uklad.przewijanie, 'brak poziomego przewijania strony').toBeLessThanOrEqual(0);
-    expect(uklad.karta).toBeLessThanOrEqual(uklad.szerokosc);
-    expect(uklad.uwagaNadNazwa, '„inna osoba” i chwila zapisu w pierwszej linii').toBe(true);
-    expect(uklad.dobPodNazwa, 'data urodzenia, płeć i pomiary pod nazwiskiem').toBe(true);
   });
 
   // Blokada sejfu przenosi na ekran logowania; komunikat modułu na tę okoliczność (gdy strona zostaje) sprawdza

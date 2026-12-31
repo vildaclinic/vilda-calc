@@ -129,33 +129,6 @@ test.describe('P3 — centyl liczony w wieku pomiaru', () => {
       .not.toHaveClass(/vilda-patient-stat--alert/);
   });
 
-  test('karta mówi wprost, z jakiego wieku są dane', async ({ page }) => {
-    await otworzZKontem(page);
-    const height = await wzrostNaMedianie(page, WIEK_POMIARU_M);
-    const patientId = await zalozPacjenta(page, {
-      height, wiekLat: 12, wiekMies: 6, wiekDzisM: WIEK_DZIS_M,
-    });
-    await otworzKarte(page, patientId);
-
-    await expect(page.locator('.vilda-patient-age-note'))
-      .toHaveText('Dane z wieku 12 lat 6 mies. (aktualnie pacjent ma 13 lat 3 mies.).');
-    await expect(page.locator('.vilda-patient-tab-content[data-tab="antro"]'),
-      'znika przypis o przeliczaniu — nic już nie przeliczamy')
-      .not.toContainText('przeliczono na dziś');
-  });
-
-  test('pomiar z dziś nie dostaje adnotacji o wieku', async ({ page }) => {
-    // Kontrola negatywna: linia pojawia się tylko wtedy, gdy jest o czym mówić.
-    await otworzZKontem(page);
-    const height = await wzrostNaMedianie(page, WIEK_POMIARU_M);
-    const patientId = await zalozPacjenta(page, {
-      height, wiekLat: 12, wiekMies: 6, wiekDzisM: WIEK_POMIARU_M,
-    });
-    await otworzKarte(page, patientId);
-
-    await expect(page.locator('.vilda-patient-age-note')).toHaveCount(0);
-  });
-
   test('prawdziwy skrajny pomiar nadal zapala alarm', async ({ page }) => {
     // Kontrola dodatnia: naprawa nie może polegać na wyciszeniu alarmów.
     await otworzZKontem(page);

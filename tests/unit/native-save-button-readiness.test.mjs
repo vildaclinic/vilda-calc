@@ -211,3 +211,48 @@ describe('classic Save of a kartoteka form without an open card', () => {
     expect(h.button.disabled).toBe(false);
   });
 });
+
+// Po F5 u zalogowanej osoby pola są jeszcze puste, a sejf zamknięty. Powodem nie jest wtedy brak danych ani logowania.
+describe('Save reasons while the reloaded page is still restoring', () => {
+  const RESTORING = 'Trwa przywracanie danych pacjenta. Poczekaj chwilę i zapisz ponownie.';
+  const FIELDS = 'Uzupełnij: wiek, wagę i wzrost przed zapisem.';
+  const LOGIN = 'Zaloguj się, aby zapisywać dane pacjentów.';
+  const emptyForm = { age: '', ageMonths: '', height: '', weight: '' };
+  const tip = h => h.button.getAttribute('data-tip');
+  const emit = (h, type) => h.win.document.dispatchEvent(new h.win.CustomEvent(type));
+
+  it('names restoring while the account plan is awaited, then asks for the fields that are really empty', () => {
+    const h = environment({ values: emptyForm });
+    let pending = true, settled = null;
+    h.win.VildaGrowthMode = { pending: () => pending, free: () => !pending, pro: () => false };
+    h.win.VildaDataImportExport = { ...h.win.VildaDataImportExport, getInitialMainSessionRestoreState: () => settled };
+    emit(h, 'vilda:growth-mode-changed');
+    expect(h.win.VildaDataImportExport.getSaveReadiness().reason).toBe('growth-plan-pending');
+    expect(tip(h)).toBe(RESTORING);
+    expect(h.button.disabled).toBe(true);
+    pending = false; settled = { ready: true, reason: 'fictional-restored' };
+    emit(h, 'vilda:initial-main-session-restore-settled');
+    expect(tip(h)).toBe(FIELDS);
+    expect(h.button.disabled).toBe(true);
+  });
+
+  it('names restoring while the saved login is reopened, and login when that ends without an account', () => {
+    let restoring = true;
+    const h = environment({ loggedIn: false });
+    h.win.VildaSession.isRestoringLogin = () => restoring;
+    emit(h, 'vilda:auth-boot-settled');
+    expect(tip(h)).toBe(RESTORING);
+    expect(h.button.disabled).toBe(true);
+    restoring = false;
+    emit(h, 'vilda:auth-boot-settled');
+    expect(tip(h)).toBe(LOGIN);
+    expect(h.button.disabled).toBe(true);
+  });
+
+  it('keeps the login text for a person who is not logged in', () => {
+    const h = environment({ loggedIn: false, values: emptyForm });
+    h.win.VildaSession.isRestoringLogin = () => false;
+    emit(h, 'vilda:auth-boot-settled');
+    expect(tip(h)).toBe(LOGIN);
+  });
+});

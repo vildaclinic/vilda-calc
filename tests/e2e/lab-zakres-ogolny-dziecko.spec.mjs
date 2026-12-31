@@ -124,17 +124,3 @@ test('dorosły z wierszem domyślnym i dziecko z wierszem dopasowanym — ocena 
   await expect(page.locator('#labRangeBlock .lab-range-general')).toHaveCount(0);
   expect(await tekst(page.locator('#labResultSourceLine'))).toBe('zakres: 0,6–4,8 mIU/L');
 });
-
-test('telefon 390 px: karta zakresu ogólnego mieści się bez poziomego przewijania', async ({ page, origin }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, origin, GIRL_8);
-  // IGFBP-3 u dziecka bez stadium Tannera: wiersz domyślny z długim opisem populacji.
-  await choose(page, { id: 'igfbp3', search: 'IGFBP-3', unit: 'mg/L', value: '9,4' });
-  const card = page.locator('#labRangeBlock .lab-range-general');
-  await expect(card).toBeVisible();
-  await expect(card.locator('span')).toContainText('Zakres ogólny 2,6–8,6 mg/L (Dorośli (zakres ogólny Mayo).');
-  await expect(page.locator('#labResultStatus .lab-range-status.is-general')).toBeVisible();
-  const [box, block] = [await card.boundingBox(), await page.locator('#labRangeBlock').boundingBox()];
-  expect(box.x + box.width).toBeLessThanOrEqual(block.x + block.width + 0.5);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
-});

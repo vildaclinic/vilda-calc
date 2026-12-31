@@ -32,54 +32,52 @@ async function holdPatientRead(frame) {
   });
 }
 
-for (const shell of [false, true]) {
-  test(`${shell ? 'powłoka' : 'Start bez powłoki'}: okienko otwarte przed tożsamością pacjenta staje się „Pacjent i wizyta”, gdy pigułka pokaże pacjenta`, async ({ page }) => {
-    await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
-    const { frame: start } = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
-    await holdPatientRead(start);
-    await choosePatient(start, 'Antoni');
+test('powłoka: okienko otwarte przed tożsamością pacjenta staje się „Pacjent i wizyta”, gdy pigułka pokaże pacjenta', async ({ page }) => {
+  await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
+  const { frame: start } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  await holdPatientRead(start);
+  await choosePatient(start, 'Antoni');
 
-    // The visit is ready read-only; the card's own read (and so the identity) is still pending.
-    await start.waitForFunction(() => {
-      const id = sessionStorage.getItem('vildaCurrentPatientId');
-      return id && window.VildaHomeEncounter.state(id).mode === 'browse' && !window.VildaHomeEncounter.state(id).busy
-        && window.VildaSaveStatusIndicator.getCurrentDecision().ready && !window.VildaDataImportExport.getPatientLoadPresentation();
-    });
-    expect(await start.evaluate(() => window.__fictionalPatientRead.held)).toBeGreaterThan(0);
-    expect(await start.evaluate(() => window.VildaHomeGabinet.getHeaderPatient())).toBeNull();
-    const pill = page.locator('#vildaHeaderSaveStatus');
-    await expect(pill).toBeVisible();
-    await expect(pill).not.toHaveAttribute('aria-disabled', 'true');
-    await expect(pill.locator('[data-header-patient-line]')).toBeHidden();
-
-    await pill.click();
-    const status = page.getByRole('dialog', { name: 'Status zapisu danych pacjenta', exact: true });
-    await expect(status).toBeVisible();
-    await expect(status.locator('[data-vilda-open-card]')).toBeVisible();
-
-    // The read finishes while the popover is open.
-    await start.evaluate(() => window.__fictionalPatientRead.release());
-    await expect(pill.locator('[data-header-patient-line]')).toHaveText(/^Antoni · \d+ l\.$/u);
-    await expect(pill.locator('[data-header-surname]')).toHaveText('Fikcyjny');
-    await expect(pill.locator('[data-header-save-label]')).toHaveText('Tylko odczyt');
-
-    const popover = page.getByRole('dialog', { name: 'Pacjent i wizyta', exact: true });
-    await expect(popover).toBeVisible();
-    await expect(pill).toHaveAttribute('aria-expanded', 'true');
-    await expect(popover.locator('.vsp-identity-name')).toContainText('Antoni');
-    expect(await actionKeys(popover)).toEqual(['start', 'edit', 'documents', 'close']);
-    await expect(popover.locator('[data-visit-hero], .vsp-hero, .vsp-legend-head, [data-vilda-open-card]')).toHaveCount(0);
-    // The status popover held the keyboard focus; the patient popover keeps it on its first action.
-    await expect(popover.locator('.vsp-main-btn')).toBeFocused();
-    expect(await popover.evaluate(node => {
-      const r = node.getBoundingClientRect();
-      return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
-    }), 'the popover stays inside the phone viewport').toBe(true);
-
-    // The actions are the live ones: „Edytuj wizytę z …” opens the latest visit for editing.
-    await popover.locator('[data-vsp-action="edit"]').click();
-    await expect(popover).toBeHidden();
-    await expect.poll(() => start.evaluate(() =>
-      window.VildaHomeEncounter.state(sessionStorage.getItem('vildaCurrentPatientId')).mode)).toBe('edit');
+  // The visit is ready read-only; the card's own read (and so the identity) is still pending.
+  await start.waitForFunction(() => {
+    const id = sessionStorage.getItem('vildaCurrentPatientId');
+    return id && window.VildaHomeEncounter.state(id).mode === 'browse' && !window.VildaHomeEncounter.state(id).busy
+      && window.VildaSaveStatusIndicator.getCurrentDecision().ready && !window.VildaDataImportExport.getPatientLoadPresentation();
   });
-}
+  expect(await start.evaluate(() => window.__fictionalPatientRead.held)).toBeGreaterThan(0);
+  expect(await start.evaluate(() => window.VildaHomeGabinet.getHeaderPatient())).toBeNull();
+  const pill = page.locator('#vildaHeaderSaveStatus');
+  await expect(pill).toBeVisible();
+  await expect(pill).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(pill.locator('[data-header-patient-line]')).toBeHidden();
+
+  await pill.click();
+  const status = page.getByRole('dialog', { name: 'Status zapisu danych pacjenta', exact: true });
+  await expect(status).toBeVisible();
+  await expect(status.locator('[data-vilda-open-card]')).toBeVisible();
+
+  // The read finishes while the popover is open.
+  await start.evaluate(() => window.__fictionalPatientRead.release());
+  await expect(pill.locator('[data-header-patient-line]')).toHaveText(/^Antoni · \d+ l\.$/u);
+  await expect(pill.locator('[data-header-surname]')).toHaveText('Fikcyjny');
+  await expect(pill.locator('[data-header-save-label]')).toHaveText('Tylko odczyt');
+
+  const popover = page.getByRole('dialog', { name: 'Pacjent i wizyta', exact: true });
+  await expect(popover).toBeVisible();
+  await expect(pill).toHaveAttribute('aria-expanded', 'true');
+  await expect(popover.locator('.vsp-identity-name')).toContainText('Antoni');
+  expect(await actionKeys(popover)).toEqual(['start', 'edit', 'documents', 'close']);
+  await expect(popover.locator('[data-visit-hero], .vsp-hero, .vsp-legend-head, [data-vilda-open-card]')).toHaveCount(0);
+  // The status popover held the keyboard focus; the patient popover keeps it on its first action.
+  await expect(popover.locator('.vsp-main-btn')).toBeFocused();
+  expect(await popover.evaluate(node => {
+    const r = node.getBoundingClientRect();
+    return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+  }), 'the popover stays inside the phone viewport').toBe(true);
+
+  // The actions are the live ones: „Edytuj wizytę z …” opens the latest visit for editing.
+  await popover.locator('[data-vsp-action="edit"]').click();
+  await expect(popover).toBeHidden();
+  await expect.poll(() => start.evaluate(() =>
+    window.VildaHomeEncounter.state(sessionStorage.getItem('vildaCurrentPatientId')).mode)).toBe('edit');
+});

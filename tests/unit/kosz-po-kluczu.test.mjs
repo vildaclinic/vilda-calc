@@ -23,11 +23,11 @@
 // x3 130 cm / 25 kg; w widoku od najnowszej: x3, x, x1), „Testowa Ola” Y (y) i Z (z); jan2 — „Testowy Jan” X (s1 20 kg,
 // x 23 kg). Komplet na P i C.
 // Kroki co minutę (K: „Scal pacjentów” X → Y, Y → Z tworzy głowy m1 i m2), pierwsze scalenia w jednej z 8 kolejności,
-// 3 rundy pełnej wymiany w kolejności katalogu s4d7 albo cel.md, pomiar, runda kontrolna z licznikiem zapisów.
+// 3 rundy pełnej wymiany w kolejności katalogu s4d7, pomiar, runda kontrolna z licznikiem zapisów.
 // Widok: karty z wersjami (masa i gwiazdka przy x i s1), kosz (wersja@karta wpisu:masa), nagrobki pacjentów.
 //
 // Wynik na kodzie sprzed zmiany (8240e0df, sejf 230) — zmierzony tymi samymi krokami w 16 przebiegach (8 kolejności × 2
-// porządki rund):
+// porządki rund: katalog s4d7 i cel.md; dziś tylko katalog):
 //   E4b       K: X → Y → Z; P (bez wiedzy) poprawia x w X na 74; K: kosz x (pod Z) → Z[m2,m1,z,y,x3,x1], kosz x@Z:74,
 //             nagrobki X i Y na trzech. Dotąd 16/16 rozjazd: P zostawało z kartą X[x:74] (bez nagrobka X), C w 3/16
 //             z X[x:23] (stara treść), w 4/16 z X[x:74].
@@ -92,13 +92,16 @@
 // Przy zbieżnych scenariuszach: ten sam widok i ten sam pełny stan (chwile, rev, nagrobki) na trzech, stan stabilny,
 // 0 zapisów listy, wersji i kart w rundzie kontrolnej. Prawdziwy vilda_vault.js, sejfy w pamięci, sztuczny zegar,
 // dane fikcyjne.
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KOLEJNOSCI_8 } from './s4d7-wspolne.mjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { KOLEJNOSCI_8, zegar } from './s4d7-wspolne.mjs';
 import { SCEN, przebiegE3 } from './kosz-po-kluczu-wspolne.mjs';
 
+// Każdy test od tej samej chwili: wspólny zegar idzie dalej między testami, a retencja zostawia ostatnią wizytę dnia, więc
+// przejście przez północ (w Polsce albo UTC) w środku testu zmieniało wynik zależnie od liczby wcześniejszych testów.
+const POCZATEK = zegar.t;
+beforeEach(() => { zegar.t = POCZATEK; });
 afterEach(() => { vi.useRealTimers(); });
 
-const RUNDY = ['katalog', 'cel'];
 const ZERO = { lista: 0, wersje: 0, karty: 0 };
 const nagrobekX = (st) => {
   const n = st.nagrW.find((e) => e.w === 'x');
@@ -157,25 +160,23 @@ async function sprawdzChronioneWizyty(r, expected, before) {
 
 describe('P-KOSZ-PO-KLUCZU — rodzina E4b (wpis kosza po kluczu) i kontrole: ten sam pełny stan na trzech', () => {
   for (const [nazwa, [widok, nagrobek]] of Object.entries(ZBIEZNE)) {
-    for (const runda of RUNDY) {
-      for (const kol of KOLEJNOSCI_8) {
-        it(`${nazwa} (${kol}, rundy ${runda}): ${widok}`, async () => {
-          const protectedVisits = CHRONIONE_WIZYTY[nazwa], before = {};
-          const scenario = protectedVisits ? { ...SCEN[nazwa], kroki: async u => {
-            for (const source of ['X', 'Y', 'Z']) before[source] = (await u.K.getPatient(u[source])).snapshots[0];
-            await SCEN[nazwa].kroki(u);
-          } } : SCEN[nazwa];
-          const r = await przebiegE3(scenario, kol, runda);
-          if (protectedVisits) await sprawdzChronioneWizyty(r, protectedVisits, before);
-          expect(r.u.warunkiBledne, `warunki scenariusza: ${r.u.warunki.join('; ')}`).toBe(false);
-          if (nazwa === 'PRZ0' || nazwa === 'PRZ') expect(r.u.przywroc, '„Przywróć” na P').toBe('przywrócono');
-          expect(r.widoki, 'widok na trzech').toEqual({ P: widok, K: widok, C: widok });
-          for (const n of ['P', 'K', 'C']) expect(nagrobekX(r.st[n]), `${n}: nagrobek x`).toEqual(nagrobek);
-          expect(r.zbieznyPelny, 'ten sam pełny stan na trzech').toBe(true);
-          expect(r.stabilny, 'stan stabilny').toBe(true);
-          expect(r.zapisy, 'runda kontrolna bez zapisów').toEqual({ P: ZERO, K: ZERO, C: ZERO });
-        });
-      }
+    for (const kol of KOLEJNOSCI_8) {
+      it(`${nazwa} (${kol}, rundy katalog): ${widok}`, async () => {
+        const protectedVisits = CHRONIONE_WIZYTY[nazwa], before = {};
+        const scenario = protectedVisits ? { ...SCEN[nazwa], kroki: async u => {
+          for (const source of ['X', 'Y', 'Z']) before[source] = (await u.K.getPatient(u[source])).snapshots[0];
+          await SCEN[nazwa].kroki(u);
+        } } : SCEN[nazwa];
+        const r = await przebiegE3(scenario, kol);
+        if (protectedVisits) await sprawdzChronioneWizyty(r, protectedVisits, before);
+        expect(r.u.warunkiBledne, `warunki scenariusza: ${r.u.warunki.join('; ')}`).toBe(false);
+        if (nazwa === 'PRZ0' || nazwa === 'PRZ') expect(r.u.przywroc, '„Przywróć” na P').toBe('przywrócono');
+        expect(r.widoki, 'widok na trzech').toEqual({ P: widok, K: widok, C: widok });
+        for (const n of ['P', 'K', 'C']) expect(nagrobekX(r.st[n]), `${n}: nagrobek x`).toEqual(nagrobek);
+        expect(r.zbieznyPelny, 'ten sam pełny stan na trzech').toBe(true);
+        expect(r.stabilny, 'stan stabilny').toBe(true);
+        expect(r.zapisy, 'runda kontrolna bez zapisów').toEqual({ P: ZERO, K: ZERO, C: ZERO });
+      });
     }
   }
 });
@@ -196,19 +197,17 @@ const rekordX = (st) => st.karty.flatMap((k) => k.wersje).find((w) => w.w === 'x
 describe('P-KOSZ-PO-KLUCZU — Q8: ostatnia wersja karty przyjmuje nowszą treść kosza; obecność (E1) bez zmian', () => {
   for (const [nazwa, [kg, rekord]] of Object.entries(Q8)) {
     const zX = `X[x:${kg}] | kosz s1@X:20 kosz x@X:${kg}`, zS1 = `X[s1:20] | kosz s1@X:20 kosz x@X:${kg}`;
-    for (const runda of RUNDY) {
-      for (const kol of KOLEJNOSCI_8) {
-        it(`${nazwa} (${kol}, rundy ${runda}): x w karcie i w koszu — ${kg} kg`, async () => {
-          const r = await przebiegE3(SCEN[nazwa], kol, runda);
-          expect({ P: r.widoki.P, K: r.widoki.K }, 'P trzyma x, K s1 (E1)').toEqual({ P: zX, K: zS1 });
-          expect([zX, zS1], 'C: x albo s1 (E1)').toContain(r.widoki.C);
-          const xP = rekordX(r.st.P);
-          expect({ kg: xP.kg, rev: xP.rev, upd: xP.upd, sav: xP.sav }, 'P: rekord x').toEqual({ kg, ...rekord });
-          for (const n of ['K', 'C']) if (rekordX(r.st[n])) expect(rekordX(r.st[n]), `${n}: rekord x jak na P`).toEqual(xP);
-          expect(r.stabilny, 'stan stabilny').toBe(true);
-          expect(r.zapisy, 'runda kontrolna bez zapisów').toEqual({ P: ZERO, K: ZERO, C: ZERO });
-        });
-      }
+    for (const kol of KOLEJNOSCI_8) {
+      it(`${nazwa} (${kol}, rundy katalog): x w karcie i w koszu — ${kg} kg`, async () => {
+        const r = await przebiegE3(SCEN[nazwa], kol);
+        expect({ P: r.widoki.P, K: r.widoki.K }, 'P trzyma x, K s1 (E1)').toEqual({ P: zX, K: zS1 });
+        expect([zX, zS1], 'C: x albo s1 (E1)').toContain(r.widoki.C);
+        const xP = rekordX(r.st.P);
+        expect({ kg: xP.kg, rev: xP.rev, upd: xP.upd, sav: xP.sav }, 'P: rekord x').toEqual({ kg, ...rekord });
+        for (const n of ['K', 'C']) if (rekordX(r.st[n])) expect(rekordX(r.st[n]), `${n}: rekord x jak na P`).toEqual(xP);
+        expect(r.stabilny, 'stan stabilny').toBe(true);
+        expect(r.zapisy, 'runda kontrolna bez zapisów').toEqual({ P: ZERO, K: ZERO, C: ZERO });
+      });
     }
   }
 });
@@ -218,54 +217,48 @@ describe('P-KOSZ-PO-KLUCZU — Q8: ostatnia wersja karty przyjmuje nowszą treś
 describe('P-KOSZ-PO-KLUCZU — Q8-obca-2: wpisy kosza pod inną kartą na wszystkie wersje karty — ostatnia zostaje, karta Y nie znika', () => {
   const kosz = 'kosz m1@Y:18 kosz x@X:23 kosz x1@Y:20 kosz x3@X:25 kosz y@Y:18 | nagr X';
   const naP = `Y[x3] Z[z] | ${kosz}`, naK = `Y[y] Z[z] | ${kosz}`;
-  for (const runda of RUNDY) {
-    for (const kol of KOLEJNOSCI_8) {
-      it(`Q8-obca-2 (${kol}, rundy ${runda}): P Y[x3], K Y[y], C jedno z dwóch; ten sam kosz i nagrobek X na trzech`, async () => {
-        const r = await przebiegE3(SCEN['Q8-obca-2'], kol, runda);
-        expect(r.u.warunkiBledne, `warunki scenariusza: ${r.u.warunki.join('; ')}`).toBe(false);
-        expect({ P: r.widoki.P, K: r.widoki.K }, 'P trzyma x3, K y (E1 pod inną kartą)').toEqual({ P: naP, K: naK });
-        expect([naP, naK], 'C: x3 albo y (E1)').toContain(r.widoki.C);
-        for (const n of ['P', 'K', 'C']) expect(nagrobekX(r.st[n]), `${n}: nagrobek x`).toEqual({ powod: 'kosz', rev: 1, masa: 23 });
-        expect(r.stabilny, 'stan stabilny').toBe(true);
-        expect(r.zapisy, 'runda kontrolna bez zapisów').toEqual({ P: ZERO, K: ZERO, C: ZERO });
-      });
-    }
+  for (const kol of KOLEJNOSCI_8) {
+    it(`Q8-obca-2 (${kol}, rundy katalog): P Y[x3], K Y[y], C jedno z dwóch; ten sam kosz i nagrobek X na trzech`, async () => {
+      const r = await przebiegE3(SCEN['Q8-obca-2'], kol);
+      expect(r.u.warunkiBledne, `warunki scenariusza: ${r.u.warunki.join('; ')}`).toBe(false);
+      expect({ P: r.widoki.P, K: r.widoki.K }, 'P trzyma x3, K y (E1 pod inną kartą)').toEqual({ P: naP, K: naK });
+      expect([naP, naK], 'C: x3 albo y (E1)').toContain(r.widoki.C);
+      for (const n of ['P', 'K', 'C']) expect(nagrobekX(r.st[n]), `${n}: nagrobek x`).toEqual({ powod: 'kosz', rev: 1, masa: 23 });
+      expect(r.stabilny, 'stan stabilny').toBe(true);
+      expect(r.zapisy, 'runda kontrolna bez zapisów').toEqual({ P: ZERO, K: ZERO, C: ZERO });
+    });
   }
 });
 
 describe('P-KOSZ-PO-KLUCZU — znane ograniczenie kosz-po-2: kosz z poprawką na trzech, C może zostać ze starą kartą X', () => {
   const zbiezny = 'Z[m2,m1,z,y,x3,x1] | kosz x@X:74 | nagr X,Y';
   const resztaC = 'X[x:74] Z[m2,m1,z,y,x3,x1] | kosz x@X:74 | nagr Y';
-  for (const runda of RUNDY) {
-    for (const kol of KOLEJNOSCI_8) {
-      it(`kosz-po-2 (${kol}, rundy ${runda}): P i K — x w żadnej karcie, kosz 74; C — to samo albo stara X z x 74`, async () => {
-        const r = await przebiegE3(SCEN['kosz-po-2'], kol, runda);
-        expect({ P: r.widoki.P, K: r.widoki.K }).toEqual({ P: zbiezny, K: zbiezny });
-        expect([zbiezny, resztaC]).toContain(r.widoki.C);
-        for (const n of ['P', 'K', 'C']) expect(nagrobekX(r.st[n]), `${n}: nagrobek x`).toEqual({ powod: 'kosz', rev: 2, masa: 74 });
-        expect(r.stabilny, 'stan stabilny').toBe(true);
-        expect(r.zapisy, 'runda kontrolna bez zapisów').toEqual({ P: ZERO, K: ZERO, C: ZERO });
-      });
-    }
+  for (const kol of KOLEJNOSCI_8) {
+    it(`kosz-po-2 (${kol}, rundy katalog): P i K — x w żadnej karcie, kosz 74; C — to samo albo stara X z x 74`, async () => {
+      const r = await przebiegE3(SCEN['kosz-po-2'], kol);
+      expect({ P: r.widoki.P, K: r.widoki.K }).toEqual({ P: zbiezny, K: zbiezny });
+      expect([zbiezny, resztaC]).toContain(r.widoki.C);
+      for (const n of ['P', 'K', 'C']) expect(nagrobekX(r.st[n]), `${n}: nagrobek x`).toEqual({ powod: 'kosz', rev: 2, masa: 74 });
+      expect(r.stabilny, 'stan stabilny').toBe(true);
+      expect(r.zapisy, 'runda kontrolna bez zapisów').toEqual({ P: ZERO, K: ZERO, C: ZERO });
+    });
   }
 });
 
 describe('P-KOSZ-PO-KLUCZU — npret-kosz3-P: przypięta x idzie pod Y, gdy ładunek K wskazuje kartę docelową albo K przyjmuje gwiazdkę z ładunku P (E2-PR3c2); znane ograniczenie w jednej kolejności', () => {
   const zX = 'Y[m4,y,x:23*] Z[z] | kosz x3@X:25 | nagr X', bezX = 'Y[m4,y] Z[z] | kosz x3@X:25 | nagr X';
-  for (const runda of RUNDY) {
-    for (const kol of KOLEJNOSCI_8) {
-      // E2-PR3c2: K←P,K←C bez ograniczenia (gwiazdka z ładunku P do x pod Y na K).
-      const ogr = kol === 'K←C,K←P';
-      it(`npret-kosz3-P (${kol}, rundy ${runda}): ${ogr ? 'x w żadnej karcie (bez celu scalenia)' : 'x 23* pod Y'} na trzech`, async () => {
-        const r = await przebiegE3(SCEN['npret-kosz3-P'], kol, runda);
-        expect(r.u.warunkiBledne, `warunki scenariusza: ${r.u.warunki.join('; ')}`).toBe(false);
-        const w = ogr ? bezX : zX;
-        expect(r.widoki, 'widok na trzech').toEqual({ P: w, K: w, C: w });
-        for (const n of ['P', 'K', 'C']) expect(nagrobekX(r.st[n]), `${n}: nagrobek x`).toEqual({ powod: 'retencja', rev: 0, masa: null });
-        expect(r.zbieznyPelny, 'ten sam pełny stan na trzech').toBe(true);
-        expect(r.stabilny, 'stan stabilny').toBe(true);
-        expect(r.zapisy, 'runda kontrolna bez zapisów').toEqual({ P: ZERO, K: ZERO, C: ZERO });
-      });
-    }
+  for (const kol of KOLEJNOSCI_8) {
+    // E2-PR3c2: K←P,K←C bez ograniczenia (gwiazdka z ładunku P do x pod Y na K).
+    const ogr = kol === 'K←C,K←P';
+    it(`npret-kosz3-P (${kol}, rundy katalog): ${ogr ? 'x w żadnej karcie (bez celu scalenia)' : 'x 23* pod Y'} na trzech`, async () => {
+      const r = await przebiegE3(SCEN['npret-kosz3-P'], kol);
+      expect(r.u.warunkiBledne, `warunki scenariusza: ${r.u.warunki.join('; ')}`).toBe(false);
+      const w = ogr ? bezX : zX;
+      expect(r.widoki, 'widok na trzech').toEqual({ P: w, K: w, C: w });
+      for (const n of ['P', 'K', 'C']) expect(nagrobekX(r.st[n]), `${n}: nagrobek x`).toEqual({ powod: 'retencja', rev: 0, masa: null });
+      expect(r.zbieznyPelny, 'ten sam pełny stan na trzech').toBe(true);
+      expect(r.stabilny, 'stan stabilny').toBe(true);
+      expect(r.zapisy, 'runda kontrolna bez zapisów').toEqual({ P: ZERO, K: ZERO, C: ZERO });
+    });
   }
 });

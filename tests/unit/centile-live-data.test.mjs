@@ -533,6 +533,18 @@ describe('Panel nowego pomiaru — odczytowa migawka pacjenta', () => {
     expect(vault.listPatientTimelineEvents).toHaveBeenCalledWith('fikcyjny-a');
   });
 
+  // P-STATUS-OSTATNI-POMIAR: pusta wizyta nie zasłania masy pacjenta z tego samego miesiąca; wizyta z pomiarem — tak.
+  it('na oś dziennika leczenia bieżąca wizyta wchodzi tylko z masą albo wzrostem', async () => {
+    for (const [weight, height, osCzasu] of [['', '', [120]], ['46', '', [120, 158]], ['', '158', [120, 158]]]) {
+      const { api, win, fields } = setup({ working: false });
+      Object.assign(fields.weight, { value: weight }); Object.assign(fields.height, { value: height });
+      const pomiaryStrony = vi.fn(() => []);
+      win.VildaDziennikOtylosci = { pomiaryStrony };
+      await api.getSnapshot();
+      expect(pomiaryStrony.mock.calls[0][0].map((x) => x.ageMonths)).toEqual(osCzasu);
+    }
+  });
+
   it('dwa osobne wpisy w Historii nadal dają jeden punkt o tym samym wieku, wzroście i masie na siatce', async () => {
     const { api, vault } = setup({ working: false });
     const first = { type: 'measurement', ageMonths: 120, height: 142, weight: 34, uid: 'm-1', dateISO: '2026-02-18' };

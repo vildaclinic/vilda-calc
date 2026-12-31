@@ -630,7 +630,7 @@
     if (range) view.centileObserver.observe(range, { attributes: true, attributeFilter: ['style'], subtree: true });
   }
   function decorateStatusMetrics(native, grid) {
-    var diary = grid.hasAttribute('data-pomiar');
+    var diary = grid.hasAttribute('data-pomiar') || grid.hasAttribute('data-bez-plci');
     var labels = {Wzrost: 'height', Waga: 'weight', Masa: 'weight', BMI: 'bmi', "Wskaźnik Cole'a": 'cole'};
     Array.from(grid.children).forEach(function (item) {
       var label = item.querySelector('.vilda-patient-stat-label');
@@ -673,7 +673,9 @@
       groups.push(title);
     }
     var missingSex = native.referenceSex === '';
-    if (missingSex) {
+    // P-STATUS-OSTATNI-POMIAR: without a sex this grid already holds plain values with their own dates.
+    var plainGrid = missingSex && !!grids[0]?.hasAttribute('data-bez-plci');
+    if (missingSex && !plainGrid) {
       // Native legacy cards contain classifications even for an empty sex.
       // Expose only measurements and their units from this saved record.
       var rawGrid = node('div', 'vilda-patient-stats-grid');
@@ -689,6 +691,8 @@
         rawGrid.appendChild(tile);
       });
       if (rawGrid.childElementCount) grids[0] = rawGrid;
+    }
+    if (missingSex) {
       native.panels.traj.replaceChildren(node('p','vilda-patient-empty-msg',
         'Uzupełnij płeć w kartotece, aby wyświetlić siatki centylowe.'));
     }
@@ -700,9 +704,28 @@
       var visitDate = encounter?.dateCertain && dateLabel(encounter.date) ? encounter.date : null;
       var ageLabel = typeof native.ageLabel === 'string' ? native.ageLabel : '';
       var sameVisitDate = !!(view.workspaceHeader && encounter?.mode === 'browse' && visitDate && measurementDate === visitDate);
-      view.measurementContext = Object.freeze({ patientId: view.patientId, ageLabel: ageLabel,
+      // The values come from an earlier measurement: its own date and age, never the date of this visit.
+      var source = native.measurementSource || null;
+      if (!source || source.currentMeasured) view.measurementContext = Object.freeze({ patientId: view.patientId, ageLabel: ageLabel,
         measurementDateISO: date ? measurementDate : null, visitDateISO: visitDate, sameVisitDate: sameVisitDate });
-      if (sameVisitDate) {
+      var grid = grids[0], showSource = null, sourceHeading = null;
+      if (source) {
+        showSource = function () {
+          // Values of different days carry their dates in the tiles.
+          var mixed = grid.hasAttribute('data-pomiar'), sourceDate = dateLabel(source.dateISO);
+          var heading = mixed ? node('h3', 'vhome-b1-status-measure-title', 'Pomiar') : node('div', 'vhome-b1-status-context');
+          if (!mixed) {
+            // Without a birth date only the day of the visit (or of an old save) is known; it still marks an earlier visit.
+            heading.appendChild(node('strong', '', !sourceDate ? 'Zapisany pomiar · z wcześniejszej wizyty'
+              : source.dateKind ? 'Zapisany pomiar · ' + (source.dateKind === 'zapis' ? 'z zapisu ' : 'z wizyty ') + sourceDate
+                : (encounter?.mode === 'new' ? 'Ostatni pomiar' : 'Pomiar') + ' · ' + sourceDate));
+            heading.appendChild(node('span', '', source.ageLabel));
+          }
+          if (sourceHeading) sourceHeading.replaceWith(heading); else measure.appendChild(heading);
+          sourceHeading = heading;
+        };
+        showSource();
+      } else if (sameVisitDate) {
         measure.appendChild(node('h3', 'vhome-b1-status-measure-title', 'Pomiar'));
       } else {
         var label = encounter?.mode === 'new' ? 'Ostatni pomiar' : 'Pomiar';
@@ -711,18 +734,19 @@
         if (ageLabel) context.appendChild(node('span', '', ageLabel));
         measure.appendChild(context);
       }
-      var grid = grids[0];
       var ageNote = original.find(function (item) { return item.classList.contains('vilda-patient-age-note'); });
-      var duplicateAge = !!(view.workspaceHeader && visitDate && date && ageLabel);
+      var duplicateAge = !!source || !!(view.workspaceHeader && visitDate && date && ageLabel);
       measure.toggleAttribute('data-home-measurement-age-duplicate', duplicateAge);
       if (ageNote && (!duplicateAge || grid.hasAttribute('data-pomiar'))) measure.appendChild(ageNote);
       measure.appendChild(grid); groups.push(measure);
       if (missingSex) measure.appendChild(node('p', 'vilda-patient-empty-msg',
         'Uzupełnij płeć w kartotece, aby wyświetlić wyniki zależne od płci.'));
-      else {
+      if (!missingSex || plainGrid) {
         decorateStatusMetrics(native, grid);
         view.statusObserver = new w.MutationObserver(function () {
-          if (current(view)) decorateStatusMetrics(native, grid);
+          if (!current(view)) return;
+          decorateStatusMetrics(native, grid);
+          if (showSource) showSource();
         });
         view.statusObserver.observe(grid, { childList: true });
       }

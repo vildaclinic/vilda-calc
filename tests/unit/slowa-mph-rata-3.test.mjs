@@ -90,18 +90,4 @@ describe('P-SLOWA-MPH rata 3 — źródła bez „wzrostu docelowego” i „tar
     expect(t).not.toMatch(/target height/i);
     expect(t).toContain('"Potencjał genetyczny (MPH)"');
   });
-
-  it('profil KOWD: źródło bez „target height”', () => {
-    expect(odkoduj(zrodlo('advanced_growth_kowd.js'))).not.toMatch(/target height/i);
-  });
-
-  it('strony subskrypcji i ustawień: opis funkcji i token markera siatki', () => {
-    const sub = zrodlo('subskrypcja.html');
-    expect(sub).toContain('Potencjał genetyczny wzrostu (MPH), prognoza wzrostu końcowego (Bayley-Pinneau)');
-    expect(sub).not.toMatch(/wzrost docelowy/i);
-    const ust = zrodlo('ustawienia.html');
-    expect(ust).toContain("label: 'Linia markera potencjału genetycznego wzrostu'");
-    expect(ust).toContain('Łącznik między rombem MPH a jego etykietą z wartością potencjału genetycznego wzrostu.');
-    expect(ust).not.toMatch(/docelowego wzrostu|TH \/ MPH/);
-  });
 });

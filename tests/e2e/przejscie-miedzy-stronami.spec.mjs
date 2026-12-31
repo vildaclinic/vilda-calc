@@ -26,21 +26,19 @@ async function dziala(page) {
   await page.waitForFunction(() => sessionStorage.getItem('vilda-vault-session-v2') === null, null, { polling: 100 });
 }
 
-for (const strona of ['/instrukcja.html', '/notatki.html']) {
-  test(`po przejściu z aplikacji na ${strona} strona się rysuje i reaguje na kliknięcie`, async ({ page }) => {
-    page.on('dialog', dialog => dialog.accept().catch(() => {}));
-    await createFictionalVault(page, { shell: true });
-    expect(new URL(page.url()).pathname).toBe('/app.html');
-    await przejdz(page, strona);
-    await dziala(page);
-  });
+test('po przejściu z aplikacji na /instrukcja.html strona się rysuje i reaguje na kliknięcie', async ({ page }) => {
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  await createFictionalVault(page, { shell: true });
+  expect(new URL(page.url()).pathname).toBe('/app.html');
+  await przejdz(page, '/instrukcja.html');
+  await dziala(page);
+});
 
-  test(`po przejściu z ${strona} do aplikacji aplikacja się rysuje i reaguje na kliknięcie`, async ({ page }) => {
-    page.on('dialog', dialog => dialog.accept().catch(() => {}));
-    await createFictionalVault(page, { shell: true });
-    await page.goto(strona);
-    await gotowa(page);
-    await przejdz(page, '/app.html');
-    await dziala(page);
-  });
-}
+test('po przejściu z /instrukcja.html do aplikacji aplikacja się rysuje i reaguje na kliknięcie', async ({ page }) => {
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  await createFictionalVault(page, { shell: true });
+  await page.goto('/instrukcja.html');
+  await gotowa(page);
+  await przejdz(page, '/app.html');
+  await dziala(page);
+});

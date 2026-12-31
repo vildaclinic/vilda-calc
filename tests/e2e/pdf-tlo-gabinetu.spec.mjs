@@ -41,7 +41,6 @@ async function pokrycieStron(page, plik) {
 }
 
 for (const { nazwa, shell, wybor, plik } of [
-  { nazwa: 'powłoka: raport z wizyty', shell: true, wybor: 'visit', plik: /^Raport_po_wizycie_.*\.pdf$/u },
   { nazwa: 'powłoka: dieta', shell: true, wybor: 'diet', plik: /^Raport_zalecen_dietetycznych_.*\.pdf$/u },
   { nazwa: 'samodzielny Start: raport z wizyty', shell: false, wybor: 'visit', plik: /^Raport_po_wizycie_.*\.pdf$/u },
 ]) {

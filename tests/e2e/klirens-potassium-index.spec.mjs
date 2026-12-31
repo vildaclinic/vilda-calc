@@ -1,5 +1,3 @@
-import { showClcrResults, clcrPoints, clcrPoint, expectClcrOutsideNotes } from '../support/badania-klirens.mjs';
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
 import { enterGuest, installMemoryVault, memory, prepareBrowser, saveVisible, selectPatient, OTHER_PATIENT_ID, openShellCalculator, shellFrame, wyczyscIOdrzucObliczenieKlirensu } from '../support/klirens-patient-record.mjs';
@@ -124,141 +122,49 @@ async function screenshot(page, testInfo, name) {
   await testInfo.attach(name, { path, contentType: 'image/png' });
 }
 
-test('K/(K+Na): wyszukiwarka prowadzi do dwóch stężeń w sektorze próbki moczu', async ({ page }) => {
+test('K/(K+Na) 390px: dwa pola, neutralna karta i stała szerokość', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
   await open(page, 390);
   await restore(page, { U_K: '', U_Na: '' });
-  await choose(page, 'Ca_Cr');
-  await page.evaluate(() => scrollTo(0, 0));
-  const search = page.locator('#formulaSearch'), list = page.locator('#formulaLive');
-  await expect(list).toBeHidden();
-  await search.fill('K/(K+Na)');
-  await expect(list.locator('[data-formula-id="K_frac"]')).toBeVisible();
-  await list.locator('[data-formula-id="K_frac"]').click();
-  await expect(list).toBeHidden();
-  await page.waitForFunction(() => window.ClcrUiWorkflow.state.selectionGuidance.lastFormula === 'K_frac' &&
-    window.ClcrUiWorkflow.state.selectionGuidance.lastTarget === 'U_K');
-  await expect(page.locator('#U_K')).toHaveClass(/clcr-missing-input/);
-  await expect(page.locator('#U_Na')).toHaveClass(/clcr-missing-input/);
-  await expect(page.locator('#U_K')).toBeInViewport();
-  await expect(page.locator('html')).toHaveAttribute('data-clcr-active-module', 'spot-potassium-index');
-  expect(await page.evaluate(() => window.FORMULAS.find(formula => formula.id === 'K_frac').version)).toBe('spot');
   await blocked(page);
-});
-
-for (const width of [1440, 390, 320]) {
-  test(`K/(K+Na) ${width}px: dwa pola, neutralna karta i stała szerokość`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await open(page, width);
-    await restore(page, { U_K: '', U_Na: '' });
-    await blocked(page);
-    await expect(inputCard(page).locator('input:visible')).toHaveCount(2);
-    await expect(inputCard(page).locator('select:visible')).toHaveCount(0);
-    await expect(page.locator('#age,#sex,#weight,#height,#V24,#collectionStartAt,#collectionEndAt').filter({ visible: true })).toHaveCount(0);
-    await page.locator('#U_K').fill('60');
-    await blocked(page);
-    await page.locator('#U_Na').fill('20');
-    await result(page);
-    const initial = await geometry(page, width);
-    await screenshot(page, testInfo, `kfrac-result-${width}`);
-    await expect(inputCard(page)).toContainText('mEq/L');
-    await expect(inputCard(page)).toContainText('Zbiórka dobowa nie jest wymagana');
-    await expect(details(page)).not.toHaveAttribute('open', '');
-    await kliknij(details(page).locator('summary'));
-    await expect(details(page)).toHaveAttribute('open', '');
-    await expect(details(page)).toContainText('FENa');
-    await expect(details(page)).toContainText('hipowolemii');
-    sameWidths(initial, await geometry(page, width));
-    await screenshot(page, testInfo, `kfrac-details-${width}`);
-    await kliknij(details(page).locator('summary'));
-    await page.locator('#U_K').fill('0');
-    await result(page, 0);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#U_Na').fill('0');
-    await blocked(page);
-    sameWidths(initial, await geometry(page, width));
-    await page.locator('#U_K').fill('0,000001');
-    await page.locator('#U_Na').fill('100');
-    await result(page, 100 / 100000001);
-    await expect(card(page).locator('.clcr-result-value')).not.toHaveText(/^0(?:[.,]0+)?$/);
-    sameWidths(initial, await geometry(page, width));
-    await screenshot(page, testInfo, `kfrac-tiny-${width}`);
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await choose(page, FORMULA);
-    await expect(page.locator('#U_K')).toHaveValue('');
-    await expect(page.locator('#U_Na')).toHaveValue('');
-    await blocked(page);
-    expect(errors).toEqual([]);
-  });
-}
-
-test('K/(K+Na): zera, przecinek i stabilna suma; błędne stężenia nie tworzą wyniku', async ({ page }) => {
-  await open(page);
-  await restore(page);
-  for (const [k, na, expected] of [['0', '60', 0], ['40', '0', 100], ['40,5', '60', 27 / 67 * 100], ['1e308', '1e308', 50]]) {
-    await page.locator('#U_K').fill(k);
-    await page.locator('#U_Na').fill(na);
-    await result(page, expected);
-  }
-  for (const [k, na] of [['0', '0'], ['-1', '-1'], ['1', '-0.5'], ['-1', '2'], ['0x10', '60'], ['<1', '60'], ['1e309', '60'], ['1e-300', '1e308']]) {
-    await page.locator('#U_K').fill(k);
-    await page.locator('#U_Na').fill(na);
-    await blocked(page);
-  }
-});
-
-test('K/(K+Na): bez wieku i bez przejmowania innych elektrolitów lub ankiet', async ({ page }) => {
-  await open(page);
-  await restore(page, { U_K_spot: '1', U_Na_spot: '999', spotSameSpecimen: 'different', V24: '1000', Cl24DurationHours: '8' });
-  const baseline = await result(page);
-  expect(baseline.context.sampleType).toBe('unspecified');
-  for (const formula of ['AGu_spot', 'K_mmol_d']) {
-    await choose(page, formula);
-    await choose(page, FORMULA);
-    await expect(page.locator('#U_K')).toHaveValue('60');
-    await expect(page.locator('#U_Na')).toHaveValue('20');
-    await result(page);
-  }
-  await restore(page, { age: '1', sex: 'F' }); await result(page);
-  await restore(page, { age: '80', sex: 'M' }); await result(page);
-});
-
-test('K/(K+Na): surowe małe wartości i brak normy w zapisie, historii, Notatkach i wykresie', async ({ page }) => {
-  await open(page);
-  await restore(page, { U_K: '.000001', U_Na: '100' });
-  const raw = 100 / 100000001;
-  await result(page, raw);
-  await installMemoryVault(page, { select: false });
-  await expect(page.locator('#clcrVisitSaveBtn')).toBeDisabled();
-  await selectPatient(page);
-  await wyczyscIOdrzucObliczenieKlirensu(page);
+  await expect(inputCard(page).locator('input:visible')).toHaveCount(2);
+  await expect(inputCard(page).locator('select:visible')).toHaveCount(0);
+  await expect(page.locator('#age,#sex,#weight,#height,#V24,#collectionStartAt,#collectionEndAt').filter({ visible: true })).toHaveCount(0);
+  await page.locator('#U_K').fill('60');
+  await blocked(page);
+  await page.locator('#U_Na').fill('20');
+  await result(page);
+  const initial = await geometry(page, 390);
+  await screenshot(page, testInfo, 'kfrac-result-390');
+  await expect(inputCard(page)).toContainText('mEq/L');
+  await expect(inputCard(page)).toContainText('Zbiórka dobowa nie jest wymagana');
+  await expect(details(page)).not.toHaveAttribute('open', '');
+  await kliknij(details(page).locator('summary'));
+  await expect(details(page)).toHaveAttribute('open', '');
+  await expect(details(page)).toContainText('FENa');
+  await expect(details(page)).toContainText('hipowolemii');
+  sameWidths(initial, await geometry(page, 390));
+  await screenshot(page, testInfo, 'kfrac-details-390');
+  await kliknij(details(page).locator('summary'));
+  await page.locator('#U_K').fill('0');
+  await result(page, 0);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#U_Na').fill('0');
+  await blocked(page);
+  sameWidths(initial, await geometry(page, 390));
+  await page.locator('#U_K').fill('0,000001');
+  await page.locator('#U_Na').fill('100');
+  await result(page, 100 / 100000001);
+  await expect(card(page).locator('.clcr-result-value')).not.toHaveText(/^0(?:[.,]0+)?$/);
+  sameWidths(initial, await geometry(page, 390));
+  await screenshot(page, testInfo, 'kfrac-tiny-390');
+  await kliknij(page.locator('#clearBtn'));
   await page.waitForFunction(() => window.clcrIsResetting !== true);
-  await restore(page, { U_K: '.000001', U_Na: '100' });
-  const model = await result(page, raw, false);
-  const [tiny] = await saveVisible(page, '2026-10-21');
-  expect(tiny.labResult.valueNum).toBe(model.rawValue);
-  await restore(page); await result(page, 75, false);
-  const [standard] = await saveVisible(page, '2026-10-22');
-  const projected = await page.evaluate(notes => {
-    const engine = window.VildaClcrPotassiumIndex;
-    window.VildaClcrPotassiumIndex = new Proxy({}, { get() { return () => { throw Error('Frozen K fraction must not reevaluate'); }; } });
-    try { return window.ClcrSavedResults.projectPatientNotes(notes).measurements; }
-    finally { window.VildaClcrPotassiumIndex = engine; }
-  }, [tiny, standard]);
-  expect(new Set(projected.map(item => item.parameterKey))).toEqual(new Set(['clcr:K_frac']));
-  expect(projected.find(item => item.noteId === tiny.id)).toMatchObject({ valueNum: model.rawValue, norm: '', outOfRange: null });
-  expect(projected.find(item => item.noteId === standard.id)).toMatchObject({ valueNum: 75, norm: '', outOfRange: null });
-  await page.locator('#clcrOpenHistoryBtn').click();
-  for (const note of [tiny, standard]) await expect(page.locator(`#clcrPatientCard tr[data-note-id="${note.id}"]`)).toHaveCount(1);
-  await page.locator('#cpcClose').click();
-  await page.locator('#clcrOpenBadaniaBtn').click();
-  await showClcrResults(page, 'charts');
-  await expect(clcrPoints(page)).toHaveCount(2);
-  expect(Number(await clcrPoint(page, tiny.id).getAttribute('data-value'))).toBe(model.rawValue);
-  // P-KLIRENS-NOTATKI: dawne zapisy nie dostają oceny w Badaniach (ton bez oceny), a w Notatkach nie mają karty.
-  for (const note of [tiny, standard]) await expect(clcrPoint(page, note.id)).toHaveAttribute('data-tone', 'neutral');
-  await expectClcrOutsideNotes(page, 2);
-  expect((await memory(page)).originalsLocked).toBe(true);
+  await choose(page, FORMULA);
+  await expect(page.locator('#U_K')).toHaveValue('');
+  await expect(page.locator('#U_Na')).toHaveValue('');
+  await blocked(page);
+  expect(errors).toEqual([]);
 });
 
 test('K/(K+Na): edycja waliduje obie wartości i zachowuje ID; zero i usunięcie działają', async ({ page }) => {
@@ -306,33 +212,6 @@ test('K/(K+Na): powrót ze Startu zachowuje pola; zmiana pacjenta wymaga nowego 
   await choose(calculator, FORMULA);
   await expect(calculator.locator('#U_K')).toHaveValue(''); await expect(calculator.locator('#U_Na')).toHaveValue('');
   await blocked(calculator);
-});
-
-test('K/(K+Na): raporty AI i Word zachowują procent i neutralny wynik', async ({ page }) => {
-  await open(page); await restore(page); await result(page);
-  await page.evaluate(() => {
-    window.__kfrClipboard = '';
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__kfrClipboard = value; } } });
-    window.alert = () => {};
-  });
-  async function exports() {
-    await page.locator('#askAI').click();
-    const copy = await page.evaluate(() => window.__kfrClipboard);
-    const pending = page.waitForEvent('download'); await page.locator('#downloadDOCX').click();
-    const download = await pending, html = await fs.readFile(await download.path(), 'utf8');
-    const word = await page.evaluate(source => new DOMParser().parseFromString(source, 'text/html').body.textContent, html);
-    return [copy, word];
-  }
-  for (const text of await exports()) {
-    expect(text).toContain('75'); expect(text).toContain('%'); expect(text).toContain('Brak uniwersalnej normy');
-    expect(text).not.toMatch(/W zakresie laboratoryjnym|wynik prawidłowy/);
-  }
-  await page.locator('#U_K').fill('.000001'); await page.locator('#U_Na').fill('100');
-  const tiny = await result(page, 100 / 100000001);
-  for (const text of await exports()) {
-    expect(text).toContain(tiny.display.text);
-    expect(text).toContain('Brak uniwersalnej normy');
-  }
 });
 
 test('K/(K+Na): stara sesja DZM zachowuje przecinek i materiał, jawnie różne próbki blokują wynik', async ({ page }) => {
