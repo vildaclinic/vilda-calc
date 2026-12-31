@@ -5689,14 +5689,14 @@ async function Bkz_scalKoniec(ctx, opcje) {const PatientClinicalOperationAccount
 // „teraz”, zeby nagrobek z innego urzadzenia jej nie usunal.
 // A restored revision must win against the trash entry on the next sync. Its pin register
 // keeps the later explicit pin/unpin decision, including “unpin and delete”.
-async function restoredImportSnapshot(version, tombstone, check) {
+async function restoredImportSnapshot(version, tombstone, check, older) {
   const changed=Bpp_chwilaZmiany(version.updatedAtISO,version.savedAtISO,Bkz_znanaZmiana(tombstone),Bkz_ostatnie(tombstone));
   let cipher=version.payloadCipher;
   try {
     const payload=await PatientRecordOpenSnapshot(version); if(check)check();
     const current=Bgw_stan(version,payload);
     const original={pin:current.pin,at:current.at},later=Bgw_pozniejszy(original,Bgw_zWpisu(tombstone));
-    cipher=await PatientRecordSealSnapshot(version.patientId,version.snapshotId,Bgw_ustaw(payload,changed,later && later.pin!==current.pin ? later : original));
+    cipher=await PatientRecordSealSnapshot(version.patientId,version.snapshotId,Bgw_ustaw(payload,older ? current.cz : changed,later && later.pin!==current.pin ? later : original));
   } catch (error) { PatientClinicalRethrow(error); if(check)throw error; }
   return Object.assign(Bm1(version),version,{rev:mt(version)+1,updatedAtISO:changed,payloadCipher:cipher});
 }
@@ -10837,7 +10837,7 @@ async function VisitTrashChange(patientId, visitId, options, restore) {
         if (!group || live.length) throw VisitTrashConflict();
         const base = Date.parse(Bpp_chwilaZmiany(group.reduce((value, item) =>
           Bkz_pozniejsza(value, Bkz_ostatnie(item.entry), Bkz_znanaZmiana(item.entry)), '')));
-        const restored = [], person = options.older ? await OlderVersionSource(rows, original, patientId) : null;
+        const restored = [], person = options.older ? await OlderVersionSource(rows, original, patientId, options.chosen) : null;
         guard();
         for (const {entry, payload, marker} of group) {
           const stamp = new Date(base + group.length - marker.index - 1).toISOString();
@@ -20166,7 +20166,7 @@ async function preparePatientFileImport(payload, id, header, headerCipher, revie
     const deleted=trash.get(key);
     if(deleted){
       restoredIds.add(key);
-      if(deleted.patientId===id){version=await restoredImportSnapshot(version,deleted,check);check();}
+      if(deleted.patientId===id){version=await restoredImportSnapshot(version,deleted,check,older);check();}
     }
     additions.push(version); row.after=version;
   }
@@ -20187,7 +20187,9 @@ async function preparePatientFileImport(payload, id, header, headerCipher, revie
   // Only notes come back: the card keeps its header. The technical row of a card without visits may be older.
   const newest=older && patient && !additions.length && !replaced.length ? patient.headerCipher : await Bng_zPliku(liveHistory,[...additions,...replaced.map(row=>row.after)],incoming,patient?.headerCipher||headerCipher,id); check();
   const total=liveHistory.length+additions.length;
-  const saved=patient && [...additions.map(row=>older?{savedAtISO:row.updatedAtISO||row.savedAtISO}:row),...replaced.map(row=>({savedAtISO:row.after.updatedAtISO}))].reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||'');
+  // Whatever comes back, also a note alone, was saved in this card now. A deletion of the card made earlier elsewhere must not take it away.
+  const saved=patient && (older ? Bpp_chwilaZmiany(reviewedAt,patient.lastSavedAtISO,...[...additions,...replaced.map(row=>row.after)].map(row=>row.updatedAtISO))
+    : additions.reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||''));
   const cardTombs=await adapter.listTombstonesForUser(account); check();
   const cardTomb=cardTombs.find(row=>row.patientId===id);
   const record={patientId:id,headerCipher:newest,createdAtISO:patient?.createdAtISO||payload.createdAtISO||reviewedAt,
@@ -21336,31 +21338,32 @@ function OlderVersionDigest(payload,check) {
   return CareMvpValueDigest(OlderVersionClean(content) || {},check);
 }
 // The older content of a visit with today's personal data: the name, the sex and the date of birth belong to the card, and an older
-// visit must not take them back. The age written beside another date of birth stays with it.
+// visit must not take them back. The age written beside another date of birth stays with it. A person outside the patient base also has a
+// contact and a year of birth.
+const OlderVersionPersonTop=['name','external','contact'], OlderVersionPersonUser=['firstName','lastName','sex','dobISO','birthYear'];
 function OlderVersionContent(then,now) {
   const next={...then}, copy=(target,source,keys)=>{ for(const key of keys) if(source && Object.hasOwn(source,key)) target[key]=source[key]; else delete target[key]; };
-  copy(next,now,['name']);
+  copy(next,now,OlderVersionPersonTop);
   if(then.user && now.user) {
     next.user={...then.user};
-    const other=(then.user.dobISO || '')!==(now.user.dobISO || '');
-    copy(next.user,now.user,['firstName','lastName','sex','dobISO',...(other ? ['age','ageMonths'] : [])]);
+    const other=['dobISO','birthYear'].some(key=>(then.user[key] || '')!==(now.user[key] || ''));
+    copy(next.user,now.user,[...OlderVersionPersonUser,...(other ? ['age','ageMonths'] : [])]);
   }
   return next;
 }
 // A returning visit that is the newest one would also give the card its personal data. Today's data stay. The age belongs to the day of
 // that visit and to its measurement tables, so it is not touched.
 function OlderVersionPerson(payload,person) {
-  const next={...payload,user:{...payload.user}}, known=person.user || {}, only=person._visitPatientIdentityOnly===true;
-  if(person.name || !only) next.name=person.name;
-  for(const key of ['firstName','lastName','sex','dobISO']) {
-    if(known[key]!=null) next.user[key]=known[key]; else if(!only) delete next.user[key];
-  }
+  // All of them or none: a date of birth that the card does not have must not stay beside the name of someone else.
+  const next={...payload,user:{...payload.user}}, put=(target,source,keys)=>{ for(const key of keys) if(source[key]!=null) target[key]=source[key]; else delete target[key]; };
+  put(next,person,OlderVersionPersonTop); put(next.user,person.user || {},OlderVersionPersonUser);
   return next;
 }
 // Where a card takes its personal data from now: its newest visit. A card without visits has them only in its header; the technical
 // row kept in place of the visits may be older than the header.
-async function OlderVersionSource(rows,card,patientId) {
+async function OlderVersionSource(rows,card,patientId,chosen) {
   const row=[...rows].sort(yr).find(item=>!VisitTrashIdentity(item));
+  if(chosen) return {payload:chosen,leads:other=>!row || yr(other,row)<0};
   if(row) return {payload:row.payload,leads:other=>yr(other,row)<0};
   return {payload:VisitTrashIdentityPayload(await PatientRecordOpenHeader(card,patientId)),leads:()=>true};
 }
@@ -21377,7 +21380,9 @@ async function OlderVersionReturning(payload,row,person) {
   VisitCorrectionValidate(next);
   return next;
 }
-const OlderVersionPersonKey = payload => JSON.stringify([payload.name,...['firstName','lastName','sex','dobISO'].map(key=>payload.user?.[key])].map(value=>value ?? null));
+// Compared as the card shows them: a visit without separate first and last name gives the card the same name as one that has them.
+const OlderVersionPersonKey = payload => { const header=Nn(payload);
+  return JSON.stringify(['name','firstName','lastName','sex','dobISO','external','birthYear','contact'].map(key=>header[key] ?? null)); };
 const OlderVersionSame = async (then,now,check) => await OlderVersionDigest(OlderVersionContent(then,now),check)===await OlderVersionDigest(now,check);
 const OlderVersionNoteFields=['title','body','category','clinicalDateISO','dueDateISO','dueTime','durationMin','externalName','completedAtISO','noShowAtISO',
   'medication','labResult','igf1','procedureType','waitlistPriority','recheckDays','reminderContext','treatmentContext','visitContext'];
@@ -21674,6 +21679,7 @@ async function OlderVersionRestore(payload,choices,options) {
       return {then:group.payload,seen};
     });
     const header=card.header || Bng_zJawnych(card.snapshots) || {name:'Karta pacjenta '+cn(id)};
+    const chosen=choice.card && card.header ? VisitTrashIdentityPayload(card.header) : null;
     const written=(group,trash)=>{
       const all=rows.filter(row=>group.sourceSnapshotIds.includes(row.snapshotId)), needed=all.filter(row=>trash.get(row.snapshotId)?.powod!=='retencja');
       return needed.length ? needed : all;
@@ -21688,11 +21694,10 @@ async function OlderVersionRestore(payload,choices,options) {
       const own=[]; let person;
       if(choice.card) {
         // A removed card comes back with the personal data of the chosen version, the ones shown to the doctor. What it was called just before
-        // it was removed is not recorded anywhere, and the trash may hold a visit of another patient saved here by mistake. The newest of the
-        // visits written now carries these data. Those from the trash follow and take them from the card.
-        const kept=new Set((await VisitTrashGroups([...trash.values()],id,check)).map(items=>items[0].payload.visit.visitId));
-        const [first]=back.filter(group=>!kept.has(group.visitId)).flatMap(group=>written(group,trash)).sort(yr);
-        person=card.header && {payload:VisitTrashIdentityPayload(card.header),leads:row=>row.snapshotId===first.snapshotId};
+        // it was removed is not recorded anywhere, and the trash may hold a visit of another patient saved here by mistake. Only the newest
+        // visit carries these data. When it lies in the trash, it comes back in the next step, and the earlier ones stay as they were.
+        const [first]=back.flatMap(group=>written(group,trash)).sort(yr);
+        person=chosen && {payload:chosen,leads:row=>row.snapshotId===first.snapshotId};
       } else person=await OlderVersionSource((await OlderVersionLocal(scope,id)).rows,existing,id);
       check();
       whole.length=0; expected.clear();
@@ -21731,18 +21736,25 @@ async function OlderVersionRestore(payload,choices,options) {
     // The newest first: it decides about the card, and the earlier ones keep the personal data they had.
     const rank=new Map([...rows].sort(yr).map((row,index)=>[row.payload.visit.visitId,index]).reverse());
     whole.sort((a,c)=>rank.get(a.visitId)-rank.get(c.visitId));
+    let broken=null;
     for(const {visitId,trashId} of whole) {
       let back=null;
-      await VisitTrashChange(id,visitId,{trashId,older:row=>{ back=row; }},true); check(); restored=progress.any=true;
-      expected.set(visitId,await OlderVersionDigest(await Bvisit_read(back.payload,id,back),check));
+      try {
+        await VisitTrashChange(id,visitId,{trashId,chosen,older:row=>{ back=row; }},true); check(); restored=progress.any=true;
+        expected.set(visitId,await OlderVersionDigest(await Bvisit_read(back.payload,id,back),check));
+      } catch(error) {
+        // The visits that are already back must not leave the card with the personal data of an earlier one.
+        if(!chosen || Bses_zmieniona(session)) throw error;
+        broken=error; break;
+      }
     }
     // The doctor chose the content of the older version. A later one stays in the archive of the same visit.
-    if(back.length) await again(async ()=>{
-      const read=await basis(), person=choice.card ? null : await source(id,returning);
-      const now=new Map((await OlderVersionLocal(scope,id)).groups.map(group=>[group.visitId,group])), later=[];
+    if(back.length) try { await again(async ()=>{
+      const read=await basis(), now=new Map((await OlderVersionLocal(scope,id)).groups.map(group=>[group.visitId,group])), later=[];
+      const newest=[...now.values()].sort(yr)[0], person=chosen ? {payload:chosen,leads:live=>live===newest} : await source(id,returning);
       for(const group of back) {
         const live=now.get(group.visitId);
-        if(!live) throw VisitChanged();
+        if(!live) { if(broken) continue; throw VisitChanged(); }
         const seen=await OlderVersionDigest(live.payload,check), same=await OlderVersionSame(group.payload,live.payload,check);
         const fixed=OlderVersionFixed(group.payload,live.payload);
         const other=person?.leads(live) && OlderVersionPersonKey(OlderVersionPerson(live.payload,person.payload))!==OlderVersionPersonKey(live.payload);
@@ -21753,7 +21765,8 @@ async function OlderVersionRestore(payload,choices,options) {
         later.push({then:same ? live.payload : group.payload,seen,person:other ? person.payload : null});
       }
       if(later.length) await OlderVersionWrite(id,header,file([],[]),false,later,read);
-    });
+    }); } catch(error) { if(!broken) throw error; }
+    if(broken) throw broken;
     if(choice.card) result.cards++;
     else { result.visits+=back.length; result.notes+=choice.notes.size; }
     result.changed+=changes.length;
