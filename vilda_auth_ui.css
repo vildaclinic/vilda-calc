@@ -330,6 +330,84 @@ body > header > .vilda-cloud-publication-warning [role=alert] {
   white-space: nowrap;
 }
 
+.vilda-kod-nowy {
+  padding: var(--space-14px) var(--space-16px);
+  border: var(--border-hairline) solid #d5e6e4;
+  border-radius: var(--radius-12);
+  background: #fff;
+}
+
+.vilda-kod-nowy span {
+  display: block;
+  margin-bottom: var(--space-6px);
+  font-size: 14px;
+  font-weight: 600;
+  color: #41606b;
+}
+
+.vilda-kod-nowy code {
+  word-break: break-all;
+  font: 15px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #10313f;
+  user-select: all;
+}
+
+.vilda-kod-zapis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8px);
+}
+
+.vilda-kod-zapis .vilda-auth-btn {
+  flex: 1 1 auto;
+  width: auto;
+  margin: 0;
+  padding-inline: var(--space-14px);
+  white-space: nowrap;
+}
+
+.vilda-kod-klucze {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12px);
+  font-size: 14px;
+  line-height: 1.45;
+  color: #41606b;
+  cursor: pointer;
+}
+
+.vilda-kod-klucze input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.vilda-kod-klucze strong {
+  display: block;
+  font-size: 15px;
+  color: #10313f;
+}
+
+.vilda-kod-wydruk {
+  display: none;
+}
+
+@media print {
+  html.vilda-kod-drukuje body > * {
+    display: none!important;
+  }
+
+  html.vilda-kod-drukuje body > .vilda-kod-wydruk {
+    display: block!important;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 14px/1.6 ui-monospace, Menlo, Consolas, monospace;
+    color: #000;
+  }
+}
+
 body > header > .vilda-cloud-publication-warning [role=status] {
   flex-basis: 100%;
 }

@@ -4,13 +4,15 @@
    Pasek stoi w nagłówku okna głównego. Ekrany są we własnym <dialog>, a nie w nakładce logowania: tam może być otwarta
    baza pacjentów z niezapisanym formularzem. Blokada konta usuwa pasek i ekran.
    P-PONOWNE-POLACZENIE: ten sam pasek i to samo okno przywracają synchronizację urządzeniu, które straciło powiązanie.
+   P-ZMIANA-KODU: zmiana kodu odzyskiwania w trzech krokach, dokończenie przerwanej zmiany i sprawdzenie zapisanego kodu.
+   Hasło i nowy kod są tylko w pamięci otwartego okna; znikają z jego zamknięciem i z blokadą konta.
    O dostępie decyduje tylko serwer. Przeglądarka pamięta wyłącznie, które zgłoszenia lekarz już uznał za swoje. */
 (function (w) {
   'use strict';
   if (!w || !w.document || w.VildaOstrzezenieKodu) return;
   const d = w.document, DOBA = 24 * 60 * 60 * 1000, SPRZECIW = 14 * DOBA, OGRANICZENIE = 7 * DOBA, MINUTA = 60000;
-  const WIDZIANE = 'vilda-kod-widziane-v1:', ZMIANA = 'vilda-zmiana-kodu-v1';
-  let sprawa = null, rozlaczone = null, qr = null, pasek = null, okno = null, zegar = 0, obserwowany = null, otwierajacy = null;
+  const WIDZIANE = 'vilda-kod-widziane-v1:';
+  let sprawa = null, rozlaczone = null, zmiana = null, niedokonczona = null, zakonczona = null, trwaZmiana = false, sprzatnijWydruk = null, qr = null, pasek = null, okno = null, zegar = 0, obserwowany = null, otwierajacy = null;
   const pamiec = {};
 
   // ---- Stan ------------------------------------------------------------------------------------------------------
@@ -69,6 +71,8 @@
     w.clearTimeout(zegar);
     sprawa = null;
     rozlaczone = null;
+    niedokonczona = null;
+    zakonczona = null;
     pasek?.remove();
     pasek = null;
     otwierajacy = null;
@@ -95,10 +99,32 @@
   const wiersze = lista => el('dl', { class: 'vilda-wejscie-stan' }, lista.filter(Boolean).map(([nazwa, stanWiersza, wstrzymane]) =>
     el('div', {}, [el('dt', { text: nazwa }), el('dd', { text: stanWiersza, ...(wstrzymane ? { class: 'vilda-wejscie-wstrzymane' } : {}) })])));
   const uwaga = (mocne, reszta, ostrzezenie) => el('p', { class: 'vilda-wejscie-uwaga' + (ostrzezenie ? ' vilda-wejscie-uwaga--ostrzezenie' : '') }, [mocne ? el('strong', { text: mocne + ' ' }) : null, reszta]);
+  function pole(nazwa, wezel) {
+    wezel.classList.add('vilda-auth-input');
+    return el('label', { class: 'vilda-wejscie-pole' }, [el('span', { text: nazwa }), wezel]);
+  }
+  const krok = numer => el('div', { class: 'vilda-auth-step', text: 'Krok ' + numer + ' z 3' });
+  const poleKodu = () => el('textarea', { rows: '4', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  /** Enter w polu hasła działa jak główny przycisk. */
+  function poleHasla(guzik) {
+    const haslo = el('input', { type: 'password', autocomplete: 'current-password' });
+    haslo.addEventListener('keydown', zdarzenie => { if (zdarzenie.key === 'Enter' && !zdarzenie.isComposing) { zdarzenie.preventDefault(); guzik().click(); } });
+    return haslo;
+  }
   const poleBledu = () => el('div', { class: 'vilda-auth-error', role: 'alert' });
   function opisBledu(x) {
+    const oZmianie = ['zmiana', 'niedokonczona'].includes(okno?.dataset.ekran);
     if (x?.name === 'AbortError' || x instanceof TypeError || x?.code === 'TIMEOUT') return 'Brak odpowiedzi serwera. Sprawdź internet i spróbuj ponownie.';
-    if (x?.code === 'SYNC_EPOCH_CONFLICT') return 'Lista urządzeń się zmieniła. Zamknij to okno i otwórz je ponownie.';
+    if (x?.code === 'SYNC_EPOCH_CONFLICT') return oZmianie ? 'W tym czasie zapisało dane inne urządzenie. Spróbuj ponownie.' : 'Lista urządzeń się zmieniła. Zamknij to okno i otwórz je ponownie.';
+    if (x?.code === 'BAD_PASSWORD') return 'To hasło nie pasuje do konta. Sprawdź je i spróbuj ponownie.';
+    if (x?.code === 'SYNC_EPOCH_PERSISTENT_REQUIRED') return 'Kod zmienisz na własnym urządzeniu, na którym konto jest zapisane na stałe.';
+    if (x?.code === 'SYNC_RECOVERY_INVALID') return 'To nie jest cały kod odzyskiwania. Zaczyna się od „vsr4.”.';
+    if (oZmianie && x?.code === 'PRO_REQUIRED') return 'Serwer nie przyjął zmiany bez aktywnego planu PRO.';
+    if (oZmianie && x?.remoteCode === 'code_change_limited') return 'Kod zmieniono niedawno. Bez aktywnego planu PRO następna zmiana jest możliwa po 24 godzinach.';
+    if (oZmianie && x?.code === 'RATE_LIMITED') return 'Za dużo prób w krótkim czasie. Spróbuj ponownie za kilka minut.';
+    if (oZmianie && x?.httpStatus === 507) return 'Na serwerze brakuje miejsca na zmianę kodu.';
+    if (oZmianie && (x?.httpStatus === 413 || x?.code === 'SYNC_PAYLOAD_TOO_LARGE')) return 'Kartoteka przekracza limit wielkości synchronizacji.';
+    if (oZmianie && x?.httpStatus) return 'Serwer nie wykonał zmiany (' + x.httpStatus + '). Spróbuj ponownie za chwilę.';
     return typeof x?.message === 'string' && x.message ? x.message : 'Nie udało się. Spróbuj ponownie.';
   }
   /** Jedno działanie naraz na całym ekranie; po blokadzie konta albo zamknięciu ekranu nic już nie rysujemy. */
@@ -108,7 +134,7 @@
       if (!obszar || obszar.dataset.zajety) return;
       if (!okno) otwierajacy = guzik;
       const czyje = osoba(), napis = guzik.textContent;
-      const aktualne = () => guzik.isConnected && Boolean(sprawa || rozlaczone) && czyje !== '' && osoba() === czyje;
+      const aktualne = () => guzik.isConnected && Boolean(sprawa || rozlaczone || zmiana || niedokonczona || zakonczona) && czyje !== '' && osoba() === czyje;
       obszar.dataset.zajety = '1';
       blad.textContent = '';
       guzik.disabled = true;
@@ -128,6 +154,8 @@
   function trescPaska() {
     const s = sprawa;
     if (rozlaczone) return ['Synchronizacja na tym urządzeniu jest zatrzymana. Połącz je ponownie.', 'Połącz', async () => ekranPolaczenia()];
+    if (niedokonczona) return ['Zmiana kodu odzyskiwania nie jest dokończona. Wysyłanie i pobieranie są wstrzymane.', 'Dokończ', async () => ekranNiedokonczona()];
+    if (zakonczona) return ['Zmiana kodu odzyskiwania jest dokończona. Działa nowy kod.', 'Szczegóły', async () => { void ekranZmieniono(); }];
     if (!s) return null;
     if (s.tylkoOdczyt) return ['To urządzenie tylko czyta kartotekę. Nowe zmiany nie wysyłają się na serwer. Potwierdź je na innym swoim urządzeniu.', 'Szczegóły', () => ograniczenia()];
     if (s.sprzeciw) {
@@ -152,7 +180,7 @@
     // Klasa paska „Zapis w chmurze”: nagłówek mierzy swoją wysokość, więc menu i panele zaczynają się pod paskiem.
     const blad = el('p', { role: 'status' });
     const guzik = guzikZadania(tresc[1], 'Sprawdzanie…', blad, tresc[2], 'ghost');
-    pasek = el('section', { class: 'vilda-cloud-publication-warning vilda-kod-pasek', 'aria-label': rozlaczone ? 'Synchronizacja' : 'Kod odzyskiwania' }, [el('p', { role: 'alert', text: tresc[0] }), guzik, blad]);
+    pasek = el('section', { class: 'vilda-cloud-publication-warning vilda-kod-pasek', 'aria-label': rozlaczone || niedokonczona || zakonczona ? 'Synchronizacja' : 'Kod odzyskiwania' }, [el('p', { role: 'alert', text: tresc[0] }), guzik, blad]);
     pasek.dataset.tresc = tresc[0];
     miejsce.append(pasek);
   }
@@ -163,6 +191,8 @@
     if (!okno) return;
     const zamykane = okno;
     okno = null;
+    sprzatnijWydruk?.();
+    if (!trwaZmiana) zmiana = null;
     zamykane.close();
     zamykane.remove();
     const cel = otwierajacy?.isConnected && !otwierajacy.disabled ? otwierajacy : pasek?.querySelector('button');
@@ -171,14 +201,15 @@
   }
   function pokaz(dzieci, nazwa) {
     przerwijQr();
+    sprzatnijWydruk?.();
     const ekran = el('div', { class: 'vilda-auth-screen vilda-auth-recovery vilda-wejscie-kod vilda-kod-ekran' }, dzieci);
     const nakladka = el('div', { class: 'vilda-auth-overlay' }, [el('div', { class: 'vilda-auth-card' }, [w.VildaWejscie?.znak?.(), ekran])]);
     w.VildaWejscie?.ozdoba?.(nakladka, ekran);
-    nakladka.querySelector('.vilda-wejscie-obraz img')?.setAttribute('src', nazwa === 'polaczenie' ? 'wejscie/urzadzenia.svg' : 'wejscie/tarcza.svg');
+    nakladka.querySelector('.vilda-wejscie-obraz img')?.setAttribute('src', nazwa === 'polaczenie' ? 'wejscie/urzadzenia.svg' : nazwa === 'zmiana' || nazwa === 'niedokonczona' ? 'wejscie/klucz.svg' : 'wejscie/tarcza.svg');
     if (!okno?.isConnected) {
       okno = el('dialog', { class: 'vilda-kod-okno', 'aria-labelledby': 'vilda-kod-tytul' });
       okno.addEventListener('close', zamknij);
-      okno.addEventListener('cancel', zdarzenie => { if (qr?.konczy) zdarzenie.preventDefault(); });
+      okno.addEventListener('cancel', zdarzenie => { if (qr?.konczy || trwaZmiana) zdarzenie.preventDefault(); });
       d.body.append(okno);
       if (d.activeElement !== d.body) otwierajacy = d.activeElement;
       okno.showModal();
@@ -191,9 +222,11 @@
 
   // ---- Rozmowa z serwerem ----------------------------------------------------------------------------------------
   /** Pełna lista. Na `state` nie czekamy: pasek zmienia się od razu po odpowiedzi. */
-  async function pobierz(aktualne) {
+  /** `limitBezPro`: serwer właśnie odmówił z powodu limitu, więc plan PRO zapamiętany na urządzeniu jest nieaktualny. */
+  async function pobierz(aktualne, limitBezPro) {
     const odpowiedz = await w.VildaEpochSync.recoveryDevices(sejf());
     if (!aktualne()) return null;
+    sprawa ??= { userId: osoba() };
     const lista = (Array.isArray(odpowiedz.devices) ? odpowiedz.devices : []).filter(x => typeof x?.deviceHash === 'string' && liczba(x.addedAt))
       .map(x => ({ hash: x.deviceHash, dodane: x.addedAt, pelneOd: liczba(x.fullAt), restricted: x.restricted === true, tylkoOdczyt: x.readOnly === true, wlasne: x.deviceHash === odpowiedz.ownDevice }))
       .sort((a, b) => a.dodane - b.dodane);
@@ -201,7 +234,7 @@
     if (wlasne && wlasne.dodane > (widziane().kod || 0)) zapamietaj({ kod: wlasne.dodane });
     sprawa = { ...sprawa, zgloszenia: zgloszenia(odpowiedz.requests), sprzeciw: liczba(odpowiedz.objectedAt), urzadzenia: niepewne(lista).length };
     rysuj();
-    return { lista, zmianaOd: Math.max(liczba(odpowiedz.codeChangeAt) || 0, w.VildaProAccess?.hasAccess?.() === true ? 0 : liczba(odpowiedz.freeChangeAt) || 0) };
+    return { lista, limit: liczba(odpowiedz.codeChangeAt), zmianaOd: Math.max(liczba(odpowiedz.codeChangeAt) || 0, !limitBezPro && w.VildaProAccess?.hasAccess?.() === true ? 0 : liczba(odpowiedz.freeChangeAt) || 0) };
   }
   async function sprawdz(aktualne) {
     const dane = await pobierz(aktualne);
@@ -227,18 +260,10 @@
     if (prosby && prosby.firstAt === prosby.lastAt && prosby.lastAt <= urzadzenie.dodane) zapamietaj({ lastAt: Math.max(prosby.lastAt, widziane().lastAt || 0) });
     await sprawdz(aktualne);
   }
+  /** „Zmień kod” z paska i z ekranów ostrzeżenia. */
   async function zmienKod(aktualne) {
-    const dane = await pobierz(aktualne);
-    if (!dane) return;
-    if (niepewne(dane.lista).length) { ekranListy(dane, 'Najpierw zdecyduj o każdym urządzeniu, które czeka na potwierdzenie.'); return; }
-    if (dane.zmianaOd > Date.now()) throw new Error('Kod można zmienić ponownie od ' + termin(Math.ceil(dane.zmianaOd / MINUTA) * MINUTA) + '.');
-    zamknij();
-    // Znacznik otwiera właściwą część Ustawień (inline_ustawienia_04.js), także gdy są już otwarte w panelu albo w tym oknie.
-    try { w.sessionStorage.setItem(ZMIANA, String(Date.now())); } catch { /* otworzy się sama sekcja */ }
-    const adres = 'ustawienia.html#settings-section-sync';
-    if (typeof w.VildaShell?.navigate === 'function') w.VildaShell.navigate('ustawienia', w.location.hash !== '#/ustawienia', adres);
-    else if (d.getElementById('syncEpochSettings')) d.dispatchEvent(new w.Event('vilda:zmiana-kodu'));
-    else { w.VildaSession?.noteAppNavigation?.(); w.location.href = adres; }
+    zmiana = { userId: osoba() };
+    await zacznijZmiane(aktualne);
   }
   const guzikZmiany = (blad, rodzaj) => guzikZadania('Zmień kod odzyskiwania', 'Sprawdzanie…', blad, zmienKod, rodzaj);
 
@@ -330,8 +355,8 @@
     pokaz([
       trwa ? tytul('Zgłoszenie', 'zatrzymane') : tytul('Zmień', 'kod odzyskiwania'),
       trwa ? opis('Do ' + termin(koniec) + ' nikt nie wejdzie tym kodem.') : null,
-      trwa ? uwaga('Został jeszcze jeden krok: zmień kod.', 'Po ' + dzien(koniec) + ' obecny kod pokaże dane do odczytu każdemu, kto go ma. Nowy kod zamyka tę drogę.', true)
-        : uwaga('Minęło 14 dni od zatrzymania.', 'Obecny kod pokazuje dane do odczytu każdemu, kto go ma. Nowy kod zamyka tę drogę.', true),
+      trwa ? uwaga('Został jeszcze jeden krok: zmień kod.', 'Po ' + dzien(koniec) + ' obecny kod pokaże dane do odczytu każdemu, kto go ma. Po zmianie nowe dane otworzy tylko nowy kod.', true)
+        : uwaga('Minęło 14 dni od zatrzymania.', 'Obecny kod pokazuje dane do odczytu każdemu, kto go ma. Po zmianie nowe dane otworzy tylko nowy kod.', true),
       blad,
       el('div', { class: 'vilda-auth-actions' }, [guzikZmiany(blad), przycisk('Zrobię to później', zamknij, 'ghost')]),
       dane.lista.some(x => !x.wlasne) ? przycisk('Urządzenia dodane samym kodem', () => ekranListy(dane), 'ghost vilda-auth-btn-subtle') : null
@@ -365,6 +390,286 @@
     }, 700);
   }
 
+  // ---- Zmiana kodu -----------------------------------------------------------------------------------------------
+  const blokada = (userId, opcje, zadanie) => w.navigator.locks.request('vilda-zmiana-kodu:' + userId, opcje, zadanie);
+  /** Woła vilda_epoch_sync.js. `krok`: 'zmien' albo 'sprawdz' z Ustawień; pusty, gdy synchronizacja trafiła na niedokończoną zmianę. */
+  async function zmianaKodu({ userId, krok: dokad }) {
+    if (!osoba() || userId !== osoba() || trwaZmiana) return;
+    let stanSejfu;
+    try { stanSejfu = await sejf().getSyncEpochStatus(); } catch { return; }
+    // Zmiana trwająca w innej karcie nie jest przerwana.
+    const wTrakcie = stanSejfu.started && await blokada(userId, { ifAvailable: true }, zamek => !zamek);
+    if (userId !== osoba() || trwaZmiana) return;
+    obserwuj();
+    if (stanSejfu.relinkRequired) { if (dokad) await rozlaczenie({ userId, otworz: true }); return; }
+    if (!stanSejfu.active || stanSejfu.erased) return;
+    // Serwer mógł przyjąć zmianę mimo zerwanego połączenia. Pierwsza zwykła synchronizacja domyka ją wtedy sama.
+    const byla = niedokonczona, domknieta = Boolean(niedokonczona) && !stanSejfu.started && stanSejfu.codeTag === niedokonczona.kod;
+    niedokonczona = stanSejfu.started && !wTrakcie ? { userId, tag: stanSejfu.deviceTag, kod: stanSejfu.startedCode } : null;
+    // „Dokończona” dotyczy tylko kodu, który obowiązuje teraz, i nigdy nie stoi obok nowszej rozpoczętej zmiany.
+    if (domknieta) zakonczona = byla;
+    else if (stanSejfu.started || zakonczona?.kod !== stanSejfu.codeTag) zakonczona = null;
+    rysuj();
+    // Krok 2 albo 3 z tym samym kodem, który właśnie zaczął działać dzięki innej karcie.
+    const otwarta = zmiana, dokonczonaObok = Boolean(otwarta?.kod) && !stanSejfu.started && await zgodny(otwarta.kod);
+    if (dokonczonaObok || okno?.dataset.ekran === 'niedokonczona' && !niedokonczona) {
+      if (!zakonczona && !dokonczonaObok) { zamknij(); return; }
+      if (osoba() === userId && okno && !trwaZmiana && zmiana === otwarta) void ekranZmieniono();
+      return;
+    }
+    if (!dokad || wTrakcie || okno) return;
+    if (niedokonczona) { ekranNiedokonczona(); return; }
+    zmiana = { userId };
+    const biezaca = zmiana;
+    if (dokad === 'sprawdz') ekranSprawdzenia();
+    else await zacznijZmiane(() => zmiana === biezaca && osoba() === userId);
+  }
+  /** Czy ten kod jest teraz kodem konta, według zapisu na tym urządzeniu. */
+  const zgodny = kod => sejf().checkRecoveryCode(kod).then(x => x === true, () => false);
+  /** Najpierw urządzenia czekające na decyzję i termin następnej zmiany. Bez odpowiedzi rozstrzyga sama zmiana. */
+  async function zacznijZmiane(aktualne) {
+    let dane = null;
+    try { dane = await pobierz(aktualne); } catch { /* np. starszy serwer bez tej listy */ }
+    if (!aktualne()) return;
+    zmiana ??= { userId: osoba() };
+    if (dane && niepewne(dane.lista).length) ekranListy(dane, 'Najpierw zdecyduj o każdym urządzeniu, które czeka na potwierdzenie.');
+    else if (dane?.zmianaOd > Date.now()) ekranTerminu(dane);
+    else ekranHasla();
+  }
+  /** Po „To nie ja” obecny kod przez 14 dni nie otwiera niczego, a potem tylko pokazuje dane. */
+  const wierszKodu = () => !sprawa?.sprzeciw ? ['Obecny kod', 'Działa'] : ['Obecny kod', Date.now() < sprawa.sprzeciw + SPRZECIW ? 'Zatrzymany' : 'Tylko odczyt', true];
+  function ekranTerminu(dane) {
+    const od = Math.ceil(dane.zmianaOd / MINUTA) * MINUTA;
+    pokaz([
+      tytul('Kod zmienisz', 'od ' + dzien(od)),
+      wiersze([['Następna zmiana', new Date(od).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + godzina(od), true], wierszKodu(), ['Synchronizacja', 'Bez zmian']]),
+      uwaga('', dane.limit && dane.limit >= dane.zmianaOd ? 'Kod można zmienić najwyżej 8 razy w ciągu 30 dni.' : 'Bez aktywnego planu PRO kod można zmienić raz na 24 godziny.'),
+      el('div', { class: 'vilda-auth-actions' }, [przycisk('Rozumiem', zamknij)])
+    ], 'zmiana');
+  }
+  function ekranHasla() {
+    const blad = poleBledu();
+    const dalej = guzikZadania('Pokaż nowy kod', 'Sprawdzanie hasła…', blad, async aktualne => {
+      if (!haslo.value) { haslo.focus(); throw new Error('Wpisz hasło do konta.'); }
+      const { recoveryCode } = await sejf().prepareSyncEpoch(haslo.value);
+      if (!aktualne()) return;
+      zmiana = { userId: osoba(), haslo: haslo.value, kod: recoveryCode };
+      ekranKodu();
+    });
+    const haslo = poleHasla(() => dalej);
+    pokaz([
+      krok(1), tytul('Zmień kod', 'odzyskiwania'),
+      wiersze([['To urządzenie', 'Pracuje dalej'], ['Pozostałe urządzenia', 'Połączysz ponownie', true], ['Logowania jednorazowe', 'Zakończą się', true], ['Obecny kod', 'Nie otworzy nowych danych', true]]),
+      uwaga('Masz kartotekę także na innym urządzeniu?', 'Najpierw otwórz ją tam z internetem i poczekaj na „Wysyłka potwierdzona”.', true),
+      pole('Hasło do konta', haslo), blad,
+      el('div', { class: 'vilda-auth-actions' }, [dalej, przycisk('Anuluj', zamknij, 'ghost')])
+    ], 'zmiana');
+  }
+  const trescZapisu = () => 'Kod odzyskiwania wagaiwzrost.pl\nPrzygotowany: ' + new Date().toLocaleString('pl-PL') + '\n\n' + zmiana.kod +
+    '\n\nTen kod zacznie działać po ostatnim kroku zmiany w aplikacji. Do tego czasu obowiązuje poprzedni.\nTrzymaj go poza urządzeniem z kartoteką. Kto go ma, może otworzyć kartotekę.\n';
+  function zapiszKod() {
+    const adres = w.URL.createObjectURL(new w.Blob([trescZapisu()], { type: 'text/plain;charset=utf-8' })), odnosnik = el('a', { href: adres, download: 'kod-odzyskiwania-wagaiwzrost.txt' });
+    d.body.append(odnosnik);
+    odnosnik.click();
+    odnosnik.remove();
+    w.setTimeout(() => w.URL.revokeObjectURL(adres), 30000);
+  }
+  /** Na papier idzie sam kod, bez strony pod spodem. */
+  function drukujKod() {
+    sprzatnijWydruk?.();
+    const kartka = el('div', { class: 'vilda-kod-wydruk', text: trescZapisu() });
+    const posprzataj = () => { kartka.remove(); sprzatnijWydruk = null; d.documentElement.classList.remove('vilda-kod-drukuje'); };
+    d.body.append(kartka);
+    d.documentElement.classList.add('vilda-kod-drukuje');
+    w.addEventListener('afterprint', posprzataj, { once: true });
+    sprzatnijWydruk = posprzataj;
+    w.print();
+  }
+  function ekranKodu() {
+    const stanZapisu = el('p', { class: 'vilda-auth-side-note', role: 'status' }), kod = el('code', { text: zmiana.kod });
+    pokaz([
+      krok(2), tytul('Zapisz', 'nowy kod'),
+      el('div', { class: 'vilda-kod-nowy' }, [el('span', { text: 'Nowy kod odzyskiwania' }), kod]),
+      el('div', { class: 'vilda-kod-zapis' }, [
+        przycisk('Kopiuj', async () => {
+          try { await w.navigator.clipboard.writeText(kod.textContent); stanZapisu.textContent = 'Skopiowano. Wklej kod w bezpieczne miejsce.'; }
+          catch { w.getSelection()?.selectAllChildren(kod); stanZapisu.textContent = 'Kod jest zaznaczony. Skopiuj go ręcznie.'; }
+        }, 'ghost'),
+        przycisk('Zapisz do pliku', () => { zapiszKod(); stanZapisu.textContent = 'Sprawdź, czy plik się zapisał, i przenieś go poza to urządzenie.'; }, 'ghost'),
+        przycisk('Drukuj', drukujKod, 'ghost')
+      ]),
+      stanZapisu,
+      uwaga('', 'Trzymaj kod poza tym urządzeniem, na przykład w menedżerze haseł albo na wydruku. Kto go ma, może otworzyć kartotekę.'),
+      uwaga(!sprawa?.sprzeciw ? 'Obecny kod jeszcze działa.' : Date.now() < sprawa.sprzeciw + SPRZECIW ? 'Obecny kod jest zatrzymany.' : 'Obecny kod tylko pokazuje dane.', 'Zmieni się dopiero po ostatnim kroku.'),
+      el('div', { class: 'vilda-auth-actions' }, [przycisk('Kod zapisany, dalej', ekranPotwierdzenia), przycisk('Anuluj', zamknij, 'ghost')])
+    ], 'zmiana');
+  }
+  const bezOdstepow = tekst => tekst.replace(/\s+/g, '');
+  function ekranPotwierdzenia() {
+    const blad = poleBledu(), kopia = poleKodu(), klucze = el('input', { type: 'checkbox' });
+    const dalej = guzikZadania('Zmień kod', 'Zmienianie kodu…', blad, async aktualne => {
+      if (bezOdstepow(kopia.value) !== zmiana.kod) { kopia.focus(); throw new Error('To nie jest nowy kod. Wklej cały kod z miejsca, w którym go zapisano.'); }
+      await przeprowadz(aktualne, { keepRecoveryPasskeys: klucze.checked });
+    });
+    pokaz([
+      krok(3), tytul('Sprawdź', 'swój zapis'),
+      opis('Wklej nowy kod z miejsca, w którym go zapisano.'),
+      pole('Zapisany kod', kopia),
+      el('label', { class: 'vilda-kod-klucze' }, [klucze, el('span', {}, [el('strong', { text: 'Zachowaj odzyskiwanie kluczem dostępu' }),
+        ' Bez zaznaczenia klucze dostępu przestaną odzyskiwać kartotekę. Nie zaznaczaj, jeśli któryś może być na utraconym urządzeniu.'])]),
+      blad,
+      el('div', { class: 'vilda-auth-actions' }, [dalej, przycisk('Pokaż kod jeszcze raz', ekranKodu, 'ghost')])
+    ], 'zmiana');
+  }
+  /** Jedna próba powtarza się sama, gdy inne urządzenie zapisało dane w tej samej chwili. Okna nie da się w tym czasie zamknąć. */
+  async function przeprowadz(aktualne, opcje, dokanczanie) {
+    const biezaca = zmiana, nasze = () => osoba() === biezaca.userId, bylaNiedokonczona = niedokonczona || (dokanczanie ? zakonczona : null);
+    // Wynik poprzedniej zmiany nie mówi nic o tej.
+    if (!dokanczanie) zakonczona = null;
+    const pola = [...okno.querySelectorAll('button, input, textarea')].filter(x => !x.disabled);
+    let wynik, blad = null, tagPrzed = bylaNiedokonczona?.tag;
+    trwaZmiana = true;
+    pola.forEach(x => { x.disabled = true; });
+    try {
+      wynik = await blokada(biezaca.userId, { ifAvailable: true }, async zamek => {
+        if (!zamek) throw new Error('Zmiana kodu trwa w innej karcie. Poczekaj na jej koniec.');
+        if (!w.VildaSync) await w.VildaSession?.ensureSyncLoaded?.();
+        tagPrzed ??= (await sejf().getSyncEpochStatus()).deviceTag;
+        if (dokanczanie) biezaca.kod = (await sejf().prepareSyncEpoch(biezaca.haslo, true)).recoveryCode;
+        for (let powtorka = false; ; powtorka = true) {
+          try { return await w.VildaSync.activateSyncEpoch(biezaca.haslo, biezaca.kod, opcje); }
+          catch (x) { if (x?.code !== 'SYNC_EPOCH_CONFLICT' || powtorka) throw x; }
+        }
+      });
+    } catch (x) { blad = x; }
+    finally { trwaZmiana = false; }
+    if (!nasze()) { zmiana = null; return; }
+    let stanSejfu = null, dokonana = !blad;
+    if (blad) {
+      // Zmianę mogła w tym czasie domknąć zwykła synchronizacja albo inna karta. O tym, który kod działa, mówi zapis w sejfie.
+      const pasuje = Boolean(biezaca.kod) && await zgodny(biezaca.kod);
+      try { stanSejfu = await sejf().getSyncEpochStatus(); } catch { /* bez tej wiedzy zmiana zostaje do dokończenia */ }
+      if (!nasze()) { zmiana = null; return; }
+      dokonana = Boolean(stanSejfu) && !stanSejfu.started && (pasuje || Boolean(bylaNiedokonczona) && stanSejfu.codeTag === bylaNiedokonczona.kod);
+    }
+    pola.forEach(x => { x.disabled = false; });
+    if (dokonana) {
+      niedokonczona = null;
+      sprawa = null;
+      rysuj();
+      void wyslijZalegle();
+      void ekranZmieniono(wynik);
+      return;
+    }
+    if (stanSejfu?.relinkRequired) { zmiana = null; await rozlaczenie({ userId: biezaca.userId, otworz: true }); return; }
+    const powod = opisBledu(blad);
+    niedokonczona = !stanSejfu ? bylaNiedokonczona || { userId: biezaca.userId } : stanSejfu.started ? { userId: biezaca.userId, tag: stanSejfu.deviceTag, kod: stanSejfu.startedCode } : null;
+    zakonczona = null;
+    rysuj();
+    // Ani dokonana, ani cofnięta: uprawnienia urządzenia wymieniono obok, np. ponownym połączeniem. Nie twierdzimy, który kod działa.
+    if (stanSejfu && !stanSejfu.started && tagPrzed && stanSejfu.deviceTag !== tagPrzed) throw new Error('W tym czasie to urządzenie połączono ponownie. Zachowaj oba kody i otwórz zmianę kodu jeszcze raz.');
+    if (niedokonczona) { ekranNiedokonczona(dokanczanie || blad?.code === 'BAD_PASSWORD' ? powod : ''); return; }
+    // Zmiana jest cofnięta. Zwykły zapis na starym kodzie zamyka drogę jej spóźnionym odpowiedziom.
+    void wyslijZalegle();
+    if (blad?.code === 'RATE_LIMITED' || blad?.code === 'PRO_REQUIRED') {
+      const dane = await pobierz(nasze, blad.remoteCode === 'code_change_limited').catch(() => null);
+      if (!nasze()) return;
+      if (dane?.zmianaOd > Date.now()) { ekranTerminu(dane); return; }
+    }
+    if (dokanczanie || !aktualne()) ekranCofnieto(powod); else throw blad;
+  }
+  /** Zdania na ostatnim ekranie, które są prawdą tylko przy włączonych funkcjach serwera. */
+  async function poZmianie(wynik) {
+    const [czekanie, wersje] = await Promise.all([
+      sejf().recoveryWaits().catch(() => false),
+      w.VildaEpochSync.olderVersions(sejf()).then(x => Array.isArray(x.versions) ? x.versions : []).catch(() => [])
+    ]);
+    // Od najnowszej; bez wyniku chodzi o ostatnią zmianę.
+    const zachowana = wersje.find(x => x?.kind === 'code' && (!wynik || x.epoch === wynik.epoch - 1) && liczba(x.until));
+    return { czekanie, zachowajDo: zachowana ? zachowana.until : null };
+  }
+  function przejdz(sekcja) {
+    zamknij();
+    const adres = 'ustawienia.html#' + sekcja;
+    if (typeof w.VildaShell?.navigate === 'function') w.VildaShell.navigate('ustawienia', w.location.hash !== '#/ustawienia', adres);
+    else if (d.getElementById(sekcja)) { const cel = d.getElementById(sekcja); cel.open = true; cel.scrollIntoView({ block: 'start' }); cel.querySelector('summary')?.focus({ preventScroll: true }); }
+    else { w.VildaSession?.noteAppNavigation?.(); w.location.href = adres; }
+  }
+  /** Pokazuje wynik od razu. Zdania zależne od serwera dochodzą później, o ile ten ekran jest jeszcze otwarty. */
+  async function ekranZmieniono(wynik) {
+    const polacz = uwaga('Połącz pozostałe urządzenia kodem QR.', 'Zeskanuje go to urządzenie.'), dopisek = el('div', { role: 'status' });
+    zmiana = { userId: osoba() };
+    zakonczona = null;
+    rysuj();
+    pokaz([
+      tytul('Kod jest', 'zmieniony'),
+      wiersze([['Nowy kod', 'Działa'], ['To urządzenie', 'Pracuje dalej'], ['Pozostałe urządzenia', 'Połącz ponownie', true]]),
+      polacz, dopisek,
+      el('div', { class: 'vilda-auth-actions' }, [przycisk('Połącz inne urządzenie', () => przejdz('settings-section-login')), przycisk('Przejdź do kartoteki', zamknij, 'ghost')])
+    ], 'zmiana');
+    const { czekanie, zachowajDo } = await poZmianie(wynik);
+    if (!dopisek.isConnected) return;
+    if (czekanie) polacz.append(' Wejście samym kodem odzyskiwania oznacza 72 godziny czekania.');
+    if (zachowajDo) dopisek.append(uwaga('Poprzedni kod zachowaj do ' + dzien(zachowajDo) + '.', 'Tylko on otworzy wersje kartoteki sprzed zmiany.'));
+  }
+  function ekranNiedokonczona(komunikat) {
+    const blad = poleBledu();
+    zmiana = { userId: osoba() };
+    if (komunikat) blad.textContent = komunikat;
+    const dalej = guzikZadania('Dokończ zmianę', 'Kończenie zmiany…', blad, async aktualne => {
+      if (!haslo.value) { haslo.focus(); throw new Error('Wpisz hasło do konta.'); }
+      zmiana = { userId: osoba(), haslo: haslo.value };
+      await przeprowadz(aktualne, {}, true);
+    });
+    const haslo = poleHasla(() => dalej);
+    pokaz([
+      tytul('Zmiana kodu', 'nie jest dokończona'),
+      opis('Połączenie przerwało się w trakcie.'),
+      wiersze([['Pacjenci i wizyty', 'Są na tym urządzeniu'], ['Wysyłanie i pobieranie', 'Wstrzymane', true]]),
+      uwaga('Zachowaj oba kody, poprzedni i nowy.', 'Który działa, okaże się po dokończeniu.', true),
+      pole('Hasło do konta', haslo), blad,
+      el('div', { class: 'vilda-auth-actions' }, [dalej, przycisk('Zrobię to później', zamknij, 'ghost')])
+    ], 'niedokonczona');
+  }
+  function ekranCofnieto(powod) {
+    const blad = poleBledu();
+    pokaz([
+      tytul('Kod nie został', 'zmieniony'),
+      wiersze([wierszKodu(), ['Nowy kod', 'Nie działa', true], ['Synchronizacja', 'Bez zmian']]),
+      uwaga('', powod), blad,
+      el('div', { class: 'vilda-auth-actions' }, [guzikZadania('Spróbuj ponownie', 'Sprawdzanie…', blad, zacznijZmiane), przycisk('Zamknij', zamknij, 'ghost')])
+    ], 'zmiana');
+  }
+  function ekranSprawdzenia() {
+    const blad = poleBledu(), kopia = poleKodu(), wynik = el('div', { role: 'status' });
+    kopia.addEventListener('input', () => { if (wynik.childElementCount) { wynik.replaceChildren(); guziki.replaceChildren(...przed); } });
+    const sprawdzenie = guzikZadania('Sprawdź kod', 'Sprawdzanie…', blad, async aktualne => {
+      wynik.replaceChildren();
+      const zgodny = await sejf().checkRecoveryCode(bezOdstepow(kopia.value));
+      if (!aktualne()) return;
+      if (zgodny === null) throw new Error('To urządzenie nie zna obecnego kodu, więc nie może go sprawdzić.');
+      if (!zgodny) throw new Error('To nie jest obecny kod tego konta. Poszukaj nowszego zapisu albo zmień kod.');
+      const zatrzymany = sprawa?.sprzeciw;
+      wynik.replaceChildren(zatrzymany
+        ? uwaga('Kod się zgadza, ale ' + (Date.now() < zatrzymany + SPRZECIW ? 'jest zatrzymany.' : 'tylko pokazuje dane.'), 'Po „To nie ja” trzeba go zmienić.', true)
+        : uwaga('Kod się zgadza.', 'Zadziała, o ile nie zmieniono go później na innym urządzeniu.'));
+      const gotowe = przycisk('Gotowe', zamknij);
+      guziki.replaceChildren(gotowe, nowy);
+      gotowe.focus({ preventScroll: true });
+    });
+    const nowy = guzikZadania('Zmień kod', 'Sprawdzanie…', blad, zacznijZmiane, 'ghost'), przed = [sprawdzenie, przycisk('Zamknij', zamknij, 'ghost')];
+    const guziki = el('div', { class: 'vilda-auth-actions' }, przed);
+    pokaz([
+      tytul('Sprawdź', 'zapisany kod'),
+      opis('Kod sprawdza to urządzenie. Nic nie jest wysyłane.'),
+      pole('Zapisany kod', kopia), wynik, blad,
+      guziki
+    ], 'zmiana');
+  }
+  // Zmiana dokończona albo zaczęta w innej karcie.
+  w.addEventListener('storage', zdarzenie => { if (osoba() && zdarzenie.key === 'vilda-sync-v4:' + osoba()) void zmianaKodu({ userId: osoba() }); });
+  w.addEventListener('vilda:sync-epoch-required', () => { if (niedokonczona || zmiana?.kod) void zmianaKodu({ userId: osoba() }); });
+
   // ---- Ponowne połączenie ----------------------------------------------------------------------------------------
   const tryb = () => { try { return sejf().isEphemeralMode?.() ? 'jednorazowo' : sejf().isCloudOnlyMode?.() ? 'chmura' : 'trwale'; } catch { return 'trwale'; } };
   /** Urządzenie straciło powiązanie; woła vilda_epoch_sync.js. `otworz`: lekarz wybrał „Połącz ponownie” w Ustawieniach. */
@@ -377,6 +682,8 @@
     if (rozlaczone?.userId !== userId) {
       rozlaczone = { userId };
       sprawa = null;
+      niedokonczona = null;
+      zakonczona = null;
       w.clearTimeout(zegar);
       zamknij();
       rysuj();
@@ -543,5 +850,5 @@
 
   // Decyzja w innej karcie tej przeglądarki.
   w.addEventListener('storage', zdarzenie => { if (sprawa && zdarzenie.key === WIDZIANE + sprawa.userId) rysuj(); });
-  w.VildaOstrzezenieKodu = Object.freeze({ stan, rozlaczenie });
+  w.VildaOstrzezenieKodu = Object.freeze({ stan, rozlaczenie, zmiana: zmianaKodu });
 })(typeof window !== 'undefined' ? window : null);
