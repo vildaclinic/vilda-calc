@@ -3,13 +3,14 @@
    `recoveryNotice` albo `restrictedUntil`; bez tych pól nic się nie wczytuje i nic nie widać.
    Pasek stoi w nagłówku okna głównego. Ekrany są we własnym <dialog>, a nie w nakładce logowania: tam może być otwarta
    baza pacjentów z niezapisanym formularzem. Blokada konta usuwa pasek i ekran.
+   P-PONOWNE-POLACZENIE: ten sam pasek i to samo okno przywracają synchronizację urządzeniu, które straciło powiązanie.
    O dostępie decyduje tylko serwer. Przeglądarka pamięta wyłącznie, które zgłoszenia lekarz już uznał za swoje. */
 (function (w) {
   'use strict';
   if (!w || !w.document || w.VildaOstrzezenieKodu) return;
   const d = w.document, DOBA = 24 * 60 * 60 * 1000, SPRZECIW = 14 * DOBA, OGRANICZENIE = 7 * DOBA, MINUTA = 60000;
   const WIDZIANE = 'vilda-kod-widziane-v1:', ZMIANA = 'vilda-zmiana-kodu-v1';
-  let sprawa = null, pasek = null, okno = null, zegar = 0, obserwowany = null, otwierajacy = null;
+  let sprawa = null, rozlaczone = null, qr = null, pasek = null, okno = null, zegar = 0, obserwowany = null, otwierajacy = null;
   const pamiec = {};
 
   // ---- Stan ------------------------------------------------------------------------------------------------------
@@ -67,6 +68,7 @@
   function sprzatnij() {
     w.clearTimeout(zegar);
     sprawa = null;
+    rozlaczone = null;
     pasek?.remove();
     pasek = null;
     otwierajacy = null;
@@ -106,7 +108,7 @@
       if (!obszar || obszar.dataset.zajety) return;
       if (!okno) otwierajacy = guzik;
       const czyje = osoba(), napis = guzik.textContent;
-      const aktualne = () => guzik.isConnected && Boolean(sprawa) && czyje !== '' && osoba() === czyje;
+      const aktualne = () => guzik.isConnected && Boolean(sprawa || rozlaczone) && czyje !== '' && osoba() === czyje;
       obszar.dataset.zajety = '1';
       blad.textContent = '';
       guzik.disabled = true;
@@ -125,6 +127,7 @@
   // ---- Pasek -----------------------------------------------------------------------------------------------------
   function trescPaska() {
     const s = sprawa;
+    if (rozlaczone) return ['Synchronizacja na tym urządzeniu jest zatrzymana. Połącz je ponownie.', 'Połącz', async () => ekranPolaczenia()];
     if (!s) return null;
     if (s.tylkoOdczyt) return ['To urządzenie tylko czyta kartotekę. Nowe zmiany nie wysyłają się na serwer. Potwierdź je na innym swoim urządzeniu.', 'Szczegóły', () => ograniczenia()];
     if (s.sprzeciw) {
@@ -149,13 +152,14 @@
     // Klasa paska „Zapis w chmurze”: nagłówek mierzy swoją wysokość, więc menu i panele zaczynają się pod paskiem.
     const blad = el('p', { role: 'status' });
     const guzik = guzikZadania(tresc[1], 'Sprawdzanie…', blad, tresc[2], 'ghost');
-    pasek = el('section', { class: 'vilda-cloud-publication-warning vilda-kod-pasek', 'aria-label': 'Kod odzyskiwania' }, [el('p', { role: 'alert', text: tresc[0] }), guzik, blad]);
+    pasek = el('section', { class: 'vilda-cloud-publication-warning vilda-kod-pasek', 'aria-label': rozlaczone ? 'Synchronizacja' : 'Kod odzyskiwania' }, [el('p', { role: 'alert', text: tresc[0] }), guzik, blad]);
     pasek.dataset.tresc = tresc[0];
     miejsce.append(pasek);
   }
 
   // ---- Okno ------------------------------------------------------------------------------------------------------
   function zamknij() {
+    przerwijQr();
     if (!okno) return;
     const zamykane = okno;
     okno = null;
@@ -165,18 +169,21 @@
     otwierajacy = null;
     if (cel) { if (cel.disabled) w.setTimeout(() => { if (cel.isConnected && d.activeElement === d.body) cel.focus({ preventScroll: true }); }, 0); else cel.focus({ preventScroll: true }); }
   }
-  function pokaz(dzieci) {
+  function pokaz(dzieci, nazwa) {
+    przerwijQr();
     const ekran = el('div', { class: 'vilda-auth-screen vilda-auth-recovery vilda-wejscie-kod vilda-kod-ekran' }, dzieci);
     const nakladka = el('div', { class: 'vilda-auth-overlay' }, [el('div', { class: 'vilda-auth-card' }, [w.VildaWejscie?.znak?.(), ekran])]);
     w.VildaWejscie?.ozdoba?.(nakladka, ekran);
-    nakladka.querySelector('.vilda-wejscie-obraz img')?.setAttribute('src', 'wejscie/tarcza.svg');
+    nakladka.querySelector('.vilda-wejscie-obraz img')?.setAttribute('src', nazwa === 'polaczenie' ? 'wejscie/urzadzenia.svg' : 'wejscie/tarcza.svg');
     if (!okno?.isConnected) {
       okno = el('dialog', { class: 'vilda-kod-okno', 'aria-labelledby': 'vilda-kod-tytul' });
       okno.addEventListener('close', zamknij);
+      okno.addEventListener('cancel', zdarzenie => { if (qr?.konczy) zdarzenie.preventDefault(); });
       d.body.append(okno);
       if (d.activeElement !== d.body) otwierajacy = d.activeElement;
       okno.showModal();
     }
+    okno.dataset.ekran = nazwa || '';
     okno.replaceChildren(nakladka);
     okno.scrollTop = 0;
     ekran.querySelector('.vilda-auth-title')?.focus({ preventScroll: true });
@@ -358,7 +365,183 @@
     }, 700);
   }
 
+  // ---- Ponowne połączenie ----------------------------------------------------------------------------------------
+  const tryb = () => { try { return sejf().isEphemeralMode?.() ? 'jednorazowo' : sejf().isCloudOnlyMode?.() ? 'chmura' : 'trwale'; } catch { return 'trwale'; } };
+  /** Urządzenie straciło powiązanie; woła vilda_epoch_sync.js. `otworz`: lekarz wybrał „Połącz ponownie” w Ustawieniach. */
+  async function rozlaczenie({ userId, otworz }) {
+    if (!osoba() || userId !== osoba()) return;
+    let stanSejfu;
+    try { stanSejfu = await sejf().getSyncEpochStatus(); } catch { return; }
+    if (userId !== osoba() || !stanSejfu.relinkRequired || stanSejfu.erased) return;
+    obserwuj();
+    if (rozlaczone?.userId !== userId) {
+      rozlaczone = { userId };
+      sprawa = null;
+      w.clearTimeout(zegar);
+      zamknij();
+      rysuj();
+    }
+    if (otworz && okno?.dataset.ekran !== 'polaczenie') ekranPolaczenia();
+  }
+  /** Powiązanie mogło wrócić w innej karcie albo po odczycie, który serwer znów przyjął. */
+  async function sprawdzPolaczenie() {
+    const czyje = rozlaczone;
+    if (!czyje) return;
+    let stanSejfu;
+    try { stanSejfu = await sejf().getSyncEpochStatus(); } catch { return; }
+    if (rozlaczone !== czyje || stanSejfu.relinkRequired) return;
+    if (qr?.konczy) return;
+    polaczono();
+    if (okno?.dataset.ekran === 'polaczenie') zamknij();
+    void wyslijZalegle();
+  }
+  function polaczono() { rozlaczone = null; rysuj(); }
+  /** Bez trwałego zapisu każdy panel ma własną kopię danych: to okno i panele, których zmian serwer nie potwierdził. */
+  function oknaZeZmianami() {
+    const czekaja = tryb() === 'trwale' ? [] : w.VildaSession?.getUnsentWindows?.(true) || [];
+    return [w, ...czekaja.filter(x => x !== w)];
+  }
+  function przerwijQr() {
+    const stary = qr;
+    qr = null;
+    if (stary && !stary.konczy) { stary.przerwij.abort(); if (stary.token) try { sejf().cancelQRLogin(stary.token); } catch { /* kod i tak wygaśnie */ } }
+  }
+  async function zapiszKopie(aktualne, stanKopii) {
+    if (tryb() === 'trwale' && w.VildaFileExport?.exportVaultBackupToFile) await w.VildaFileExport.exportVaultBackupToFile();
+    else {
+      const kopie = [];
+      for (const x of oknaZeZmianami()) kopie.push(await x.VildaVault.exportVaultBackup());
+      if (!aktualne()) return;
+      const teraz = new Date(), dzien = new Date(teraz - teraz.getTimezoneOffset() * MINUTA).toISOString().slice(0, 10);
+      kopie.forEach((kopia, i) => {
+        const adres = w.URL.createObjectURL(new w.Blob([JSON.stringify(kopia)], { type: 'application/octet-stream' }));
+        const odnosnik = el('a', { href: adres, download: 'kopia_konta_' + dzien + (i ? '_' + (i + 1) : '') + '.wiw' });
+        d.body.append(odnosnik);
+        odnosnik.click();
+        odnosnik.remove();
+        w.setTimeout(() => w.URL.revokeObjectURL(adres), 30000);
+      });
+      if (kopie.length > 1) {
+        stanKopii.textContent = 'Sprawdź, czy zapisały się wszystkie pliki (' + kopie.length + '). Zachowaj je razem: zmiany z otwartych paneli są w osobnych plikach. Otworzy je hasło tego konta.';
+        return;
+      }
+    }
+    if (aktualne()) stanKopii.textContent = 'Sprawdź, czy plik się zapisał. Otworzy go hasło tego konta.';
+  }
+  function ekranPolaczenia(komunikat) {
+    const blad = poleBledu(), stanKopii = el('p', { class: 'vilda-auth-side-note', role: 'status' }), jak = tryb();
+    if (komunikat) blad.textContent = komunikat;
+    pokaz([
+      tytul('Połącz to urządzenie', 'ponownie'),
+      opis('Na innym Twoim urządzeniu prawdopodobnie zmieniono kod odzyskiwania albo odłączono to urządzenie.'),
+      wiersze([
+        jak === 'trwale' ? ['Pacjenci i wizyty', 'Są na tym urządzeniu'] : ['Niewysłane zmiany', 'Tylko w tej otwartej karcie', true],
+        ['Wysyłanie i pobieranie', 'Wstrzymane', true]
+      ]),
+      uwaga('', 'Pokaż kod QR i zeskanuj go urządzeniem, na którym zmieniono kod. Niewysłane zmiany stąd wyślą się po połączeniu.'),
+      jak === 'jednorazowo' ? uwaga('Nie wylogowuj się i nie zamykaj karty.', 'Zmiany, które nie zostały wysłane, przepadną.', true)
+        : jak === 'chmura' ? uwaga('Nie wylogowuj się i nie zamykaj karty.', 'Jeśli to nie Twoja zmiana albo nie możesz teraz połączyć urządzenia, najpierw zapisz kopię do pliku.', true)
+          : uwaga('To nie Twoja zmiana?', 'Zapisz kopię do pliku i nie usuwaj kartoteki z tego urządzenia.', true),
+      blad,
+      el('div', { class: 'vilda-auth-actions' }, [
+        guzikZadania('Pokaż kod QR', 'Przygotowywanie…', blad, ekranQr),
+        jak === 'jednorazowo' ? null : guzikZadania('Zapisz kopię do pliku', 'Zapisywanie…', blad, aktualne => zapiszKopie(aktualne, stanKopii), 'ghost'),
+        przycisk('Później', zamknij, 'ghost')
+      ]),
+      stanKopii
+    ], 'polaczenie');
+  }
+  let biblioteka = null;
+  function wczytajQr() {
+    if (typeof w.QRCode === 'function') return Promise.resolve();
+    biblioteka ??= new Promise((gotowe, odmowa) => {
+      const skrypt = el('script', { src: 'qrcode.min.js?v=1' });
+      skrypt.onload = gotowe;
+      skrypt.onerror = () => { biblioteka = null; skrypt.remove(); odmowa(new Error('Nie udało się przygotować kodu QR. Sprawdź internet i spróbuj ponownie.')); };
+      d.head.append(skrypt);
+    });
+    return biblioteka;
+  }
+  async function ekranQr(aktualne) {
+    await wczytajQr();
+    if (!aktualne()) return;
+    przerwijQr();
+    const nowy = { przerwij: new AbortController(), token: '', konczy: false };
+    const prosba = await sejf().initiateQRLogin({ relink: true, signal: nowy.przerwij.signal });
+    if (!aktualne()) { sejf().cancelQRLogin(prosba.transferToken); return; }
+    nowy.token = prosba.transferToken;
+    nowy.koniec = Date.now() + prosba.expiresIn * 1000;
+    const kod = el('div', { class: 'vilda-kod-qr', role: 'img', 'aria-label': 'Kod QR do zeskanowania drugim urządzeniem' });
+    const numer = el('div', { class: 'vilda-qr-numer', hidden: 'hidden' }), tresc = el('code', { text: prosba.qrData });
+    nowy.stan = el('p', { class: 'vilda-auth-side-note', role: 'status', text: 'Kod jest ważny 2 minuty.' });
+    const wybor = tryb() === 'jednorazowo' ? 'Zaloguj jednorazowo' : 'Zapamiętaj mój profil';
+    nowy.wroc = przycisk('Wróć', () => ekranPolaczenia(), 'ghost');
+    pokaz([
+      tytul('Zeskanuj', 'kod QR'),
+      opis('Na drugim urządzeniu otwórz Ustawienia → „Logowanie na innych urządzeniach” → „Skanuj kod QR” i zatwierdź „' + wybor + '”. Pacjenci na tym urządzeniu zostaną. Jeśli w tym czasie zmieniono hasło konta, może ono zastąpić hasło na tym urządzeniu.'),
+      kod, numer, nowy.stan,
+      el('details', { class: 'vilda-kod-bez-kamery' }, [el('summary', { text: 'Drugie urządzenie nie ma kamery?' }), tresc,
+        przycisk('Kopiuj kod', async zdarzenie => { const guzik = zdarzenie.currentTarget; try { await w.navigator.clipboard.writeText(prosba.qrData); guzik.textContent = 'Skopiowano'; } catch { w.getSelection()?.selectAllChildren(tresc); } }, 'ghost vilda-auth-btn-small')]),
+      el('div', { class: 'vilda-auth-actions' }, [nowy.wroc])
+    ], 'polaczenie');
+    qr = nowy;
+    new w.QRCode(kod, { text: prosba.qrData, width: 220, height: 220, colorDark: '#00464d', colorLight: '#ffffff', correctLevel: w.QRCode.CorrectLevel.M });
+    kod.removeAttribute('title');
+    void w.VildaAuthUI?.showQrNumber?.(numer, prosba.qrData, 'Drugie urządzenie pokaże ten sam numer. Jeśli jest inny, nie zatwierdzaj.');
+    void czekajNaZgode(nowy);
+  }
+  async function czekajNaZgode(biezacy) {
+    try {
+      for (;;) {
+        await new Promise(dalej => { w.setTimeout(dalej, 2000); });
+        if (qr !== biezacy) return;
+        if (Date.now() >= biezacy.koniec - 1000) throw new Error('Kod QR wygasł. Pokaż nowy.');
+        const zgoda = await sejf().pollQRLoginStatus(biezacy.token);
+        if (qr !== biezacy) return;
+        if (!zgoda) continue;
+        biezacy.konczy = true;
+        biezacy.wroc.disabled = true;
+        biezacy.stan.textContent = 'Łączenie…';
+        await sejf().relinkQRLogin(biezacy.token, zgoda.encryptedPayload);
+        const widoczny = qr === biezacy;
+        polaczono();
+        if (widoczny) biezacy.stan.textContent = 'Połączono. Wysyłanie zmian…';
+        const blad = await wyslijZalegle();
+        if (qr === biezacy) ekranPolaczono(blad);
+        return;
+      }
+    } catch (x) {
+      if (qr === biezacy) { qr = null; if (rozlaczone) ekranPolaczenia(opisBledu(x)); else zamknij(); }
+    }
+  }
+  /** '' po potwierdzonej wysyłce, inaczej powód, dla którego zmiany jeszcze czekają. */
+  async function wyslijZalegle() {
+    const reczna = w.VildaSyncIntegration;
+    if (tryb() !== 'jednorazowo' && reczna?.isSyncEnabled?.() === false) return 'Synchronizacja jest wyłączona w Ustawieniach.';
+    let powod = '';
+    // Kolejno: następne okno dołącza to, co wysłało poprzednie.
+    for (const x of oknaZeZmianami()) {
+      try {
+        const potwierdz = x.VildaSession?.beginSending?.();
+        if (!x.VildaSync) await x.VildaSession.ensureSyncLoaded();
+        await x.VildaSync.syncPush();
+        potwierdz?.();
+      } catch (blad) { powod ||= opisBledu(blad); try { x.VildaSyncIntegration?.sendWaitingChanges?.(); } catch { /* panel zamknięto */ } }
+    }
+    return powod || (tryb() !== 'trwale' && w.VildaSession?.getUnsentWindows?.(true).length ? 'Część zmian jeszcze czeka. Nie zamykaj karty.' : '');
+  }
+  function ekranPolaczono(blad) {
+    pokaz([
+      tytul('Urządzenie', 'połączone'),
+      wiersze([['Pacjenci i wizyty', tryb() === 'trwale' ? 'Są na tym urządzeniu' : 'Są w tej karcie'], [tryb() === 'trwale' ? 'Zmiany z tego urządzenia' : 'Zmiany z tej karty', blad ? 'Czekają na wysłanie' : 'Wysłane', Boolean(blad)]]),
+      blad ? uwaga('', blad, true) : null,
+      el('div', { class: 'vilda-auth-actions' }, [przycisk('Przejdź do kartoteki', zamknij)])
+    ], 'polaczenie');
+  }
+  w.addEventListener('vilda:sync-relink-changed', sprawdzPolaczenie);
+  w.addEventListener('storage', zdarzenie => { if (rozlaczone && zdarzenie.key === 'vilda-sync-v4-relink:' + rozlaczone.userId) void sprawdzPolaczenie(); });
+
   // Decyzja w innej karcie tej przeglądarki.
   w.addEventListener('storage', zdarzenie => { if (sprawa && zdarzenie.key === WIDZIANE + sprawa.userId) rysuj(); });
-  w.VildaOstrzezenieKodu = Object.freeze({ stan });
+  w.VildaOstrzezenieKodu = Object.freeze({ stan, rozlaczenie });
 })(typeof window !== 'undefined' ? window : null);

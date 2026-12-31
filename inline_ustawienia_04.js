@@ -516,6 +516,7 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
   }, true);
   if (typeof vault.onLock === "function") vault.onLock(sessionChanged);
   if (typeof vault.onUnlock === "function") vault.onUnlock(sessionChanged);
+  byId("syncEpochRelinkBtn").addEventListener("click", () => win.VildaEpochSync?.noteRelink?.(vault, true));
   doc.addEventListener("vilda:sync-relink-required", event => {
     if (event.detail?.userId !== userId()) return;
     reset();
@@ -523,6 +524,10 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
   });
   win.addEventListener("vilda:sync-relink-changed", () => {
     if (!busy && verification.hidden) void refresh();
+  });
+  // The link may come back in the main window or in another tab.
+  win.addEventListener("storage", event => {
+    if (event.key === "vilda-sync-v4-relink:" + userId() && !busy && verification.hidden) void refresh();
   });
   win.addEventListener("pagehide", reset);
   win.addEventListener("pageshow", () => { if (!busy && verification.hidden) void refresh(); });
