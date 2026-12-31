@@ -54651,7 +54651,29 @@ jak dotąd.
 wpisy bez wieku i ich poprawki działają jak dotąd. Okno „+ Kontynuacja” zachowuje się na razie bez zmian: pewnego wieku będzie wymagać od PR 5d. Wzory,
 progi i reguły cykli się nie zmieniają.
 
-**Testy.** Jednostkowe na prawdziwym sejfie i dzienniku: `otylosc-podpowiedz-leku`, `otylosc-wizyta-reguly`, `otylosc-karta-teksty`,
+**Unieważnienie i zmiana zapisanych wpisów** (etap 6, PR 6a, 2026-12-31). Wzory, progi, reguły cykli i wyniki bez zmian; zmienia się ochrona dokumentacji.
+
+- *Notatka.* Unieważnienie to `op: "wycofanie"` z polem `przyczyna: { kod, opis }`, kod `omylkowy`, `zdublowany` albo `inna` (opis wymagany). Zwykłe
+  usunięcie zapisuje się dokładnie jak dotąd. Kod nieznany (z nowszej wersji aplikacji) to nadal unieważnienie.
+- *Stan.* Usunięty wpis jest unieważniony, gdy przyczynę ma którakolwiek z jego wersji, poza tymi, które lekarz odrzucił, wybierając żywą wersję w
+  „Wybierz wersję”. Unieważnienie powtórki, która stała w osobnym wierszu, nie przechodzi na wpis, do którego ją potem dołączono.
+  Żywy wpis i wpis z dwiema wersjami unieważniony nie jest: zostaje na listach i czeka na wybór.
+- *Blokady.* Usuniętego wpisu nie można poprawić, a unieważnionego przywrócić.
+- *Zmiana leku* (Zakończenie i Włączenie z jednego dnia) zapisuje się jako całość, w kolejności, po której dziennik jest poprawny także wtedy, gdy
+  zapisze się tylko pierwszy krok: usunięcie i unieważnienie — Włączenie, Zakończenie; przywrócenie — odwrotnie; wspólna data wcześniejsza albo bez
+  zmian — Zakończenie, Włączenie; późniejsza — Włączenie, Zakończenie; brakujące Zakończenie i Kontynuacja zmieniana na Włączenie — w tej kolejności.
+
+| Przypadek (dane fikcyjne) | Oczekiwany wynik |
+|---|---|
+| unieważnienie na jednym urządzeniu, później zwykłe usunięcie na drugim | unieważniony, bez „Przywróć” |
+| unieważnienie i równoległa poprawka masy | dwie wersje: „jedna unieważniona, druga 73,2 kg” |
+| z tych dwóch wybrana żywa, potem zwykłe usunięcie | usunięty, z „Przywróć” |
+| poprawka usuniętego wpisu | odmowa, bez zapisu |
+| powtórka unieważniona osobno, potem wpis poprawiony na tę samą treść i zwykle usunięty | usunięty, z „Przywróć” |
+| dawny punkt 80 kg w otwartym oknie, a do dziennika trafił z 85 kg | odmowa: wpis zmieniony |
+| usunięcie zmiany leku przerwane po Włączeniu | cykl zakończony, bez niezgodności; ponowienie usuwa też Zakończenie |
+
+**Testy.** Etap 6: `otylosc-uniewaznienie`, `otylosc-zdarzenia-zapis`, `otylosc-zdarzenia-plan`, `whole-visit-trash`. Jednostkowe na prawdziwym sejfie i dzienniku: `otylosc-podpowiedz-leku`, `otylosc-wizyta-reguly`, `otylosc-karta-teksty`,
 `otylosc-karta-zapis`. W przeglądarce: `otylosc-kontynuacja-wizyta.spec.mjs`, `otylosc-kontynuacja-wizyta-mobile.spec.mjs` i
 `otylosc-kontynuacja-wizyta-offline.spec.mjs`. Testy nie są dowodem poprawności medycznej.
 

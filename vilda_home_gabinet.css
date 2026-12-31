@@ -379,6 +379,7 @@ html.vilda-home-workspace #vhomeVisitTrashConfirm .vhome-dialog-apply { backgrou
 :is(#vhomeVisitTrashConfirm,#vhomeVisitTrash) .vhome-dialog-body h3 { margin: 0; color: var(--text-heading); }
 :is(#vhomeVisitTrashConfirm,#vhomeVisitTrash) .vht-meta { color: var(--text-muted); }
 #vhomeVisitTrashConfirm .vht-visit { margin: var(--space-4px) 0; font-weight: 600; }
+#vhomeVisitTrashConfirm .vht-leczenie { padding: var(--space-12px) var(--space-14px); color: var(--text-strong); background: #fff7e4; border: var(--border-hairline) solid #e3bd6d; border-radius: var(--radius-8); }
 #vhomeVisitTrash .vht-list { margin: var(--space-16px) 0 0; padding: 0; list-style: none; }
 #vhomeVisitTrash .vht-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-12px); padding: var(--space-14px) 0; border-top: var(--border-hairline) solid var(--line); }
 #vhomeVisitTrash .vht-list li div { display: grid; gap: var(--space-4px); }
