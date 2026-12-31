@@ -406,7 +406,9 @@
     // Serwer mógł przyjąć zmianę mimo zerwanego połączenia. Pierwsza zwykła synchronizacja domyka ją wtedy sama.
     const byla = niedokonczona, domknieta = Boolean(niedokonczona) && !stanSejfu.started && stanSejfu.codeTag === niedokonczona.kod;
     niedokonczona = stanSejfu.started && !wTrakcie ? { userId, tag: stanSejfu.deviceTag, kod: stanSejfu.startedCode } : null;
+    // „Dokończona” dotyczy tylko kodu, który obowiązuje teraz, i nigdy nie stoi obok nowszej rozpoczętej zmiany.
     if (domknieta) zakonczona = byla;
+    else if (stanSejfu.started || zakonczona?.kod !== stanSejfu.codeTag) zakonczona = null;
     rysuj();
     // Krok 2 albo 3 z tym samym kodem, który właśnie zaczął działać dzięki innej karcie.
     const otwarta = zmiana, dokonczonaObok = Boolean(otwarta?.kod) && !stanSejfu.started && await zgodny(otwarta.kod);
@@ -474,6 +476,7 @@
   }
   /** Na papier idzie sam kod, bez strony pod spodem. */
   function drukujKod() {
+    sprzatnijWydruk?.();
     const kartka = el('div', { class: 'vilda-kod-wydruk', text: trescZapisu() });
     const posprzataj = () => { kartka.remove(); sprzatnijWydruk = null; d.documentElement.classList.remove('vilda-kod-drukuje'); };
     d.body.append(kartka);
@@ -561,6 +564,7 @@
     if (stanSejfu?.relinkRequired) { zmiana = null; await rozlaczenie({ userId: biezaca.userId, otworz: true }); return; }
     const powod = opisBledu(blad);
     niedokonczona = !stanSejfu ? bylaNiedokonczona || { userId: biezaca.userId } : stanSejfu.started ? { userId: biezaca.userId, tag: stanSejfu.deviceTag, kod: stanSejfu.startedCode } : null;
+    zakonczona = null;
     rysuj();
     // Ani dokonana, ani cofnięta: uprawnienia urządzenia wymieniono obok, np. ponownym połączeniem. Nie twierdzimy, który kod działa.
     if (stanSejfu && !stanSejfu.started && tagPrzed && stanSejfu.deviceTag !== tagPrzed) throw new Error('W tym czasie to urządzenie połączono ponownie. Zachowaj oba kody i otwórz zmianę kodu jeszcze raz.');
@@ -645,7 +649,10 @@
       if (!aktualne()) return;
       if (zgodny === null) throw new Error('To urządzenie nie zna obecnego kodu, więc nie może go sprawdzić.');
       if (!zgodny) throw new Error('To nie jest obecny kod tego konta. Poszukaj nowszego zapisu albo zmień kod.');
-      wynik.replaceChildren(uwaga('Kod się zgadza.', 'Zadziała, o ile nie zmieniono go później na innym urządzeniu.'));
+      const zatrzymany = sprawa?.sprzeciw;
+      wynik.replaceChildren(zatrzymany
+        ? uwaga('Kod się zgadza, ale ' + (Date.now() < zatrzymany + SPRZECIW ? 'jest zatrzymany.' : 'tylko pokazuje dane.'), 'Po „To nie ja” trzeba go zmienić.', true)
+        : uwaga('Kod się zgadza.', 'Zadziała, o ile nie zmieniono go później na innym urządzeniu.'));
       const gotowe = przycisk('Gotowe', zamknij);
       guziki.replaceChildren(gotowe, nowy);
       gotowe.focus({ preventScroll: true });
@@ -661,7 +668,7 @@
   }
   // Zmiana dokończona albo zaczęta w innej karcie.
   w.addEventListener('storage', zdarzenie => { if (osoba() && zdarzenie.key === 'vilda-sync-v4:' + osoba()) void zmianaKodu({ userId: osoba() }); });
-  w.addEventListener('vilda:sync-epoch-required', () => { if (niedokonczona) void zmianaKodu({ userId: osoba() }); });
+  w.addEventListener('vilda:sync-epoch-required', () => { if (niedokonczona || zmiana?.kod) void zmianaKodu({ userId: osoba() }); });
 
   // ---- Ponowne połączenie ----------------------------------------------------------------------------------------
   const tryb = () => { try { return sejf().isEphemeralMode?.() ? 'jednorazowo' : sejf().isCloudOnlyMode?.() ? 'chmura' : 'trwale'; } catch { return 'trwale'; } };

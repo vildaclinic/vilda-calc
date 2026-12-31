@@ -265,6 +265,7 @@ test('wynik widać od razu, a spóźniona odpowiedź nie wchodzi na następny ek
   await guzik(page, 'Pokaż nowy kod').click();
   await tytul(page, 'Zapisz nowy kod');
   await guzik(page, 'Drukuj').click();
+  await guzik(page, 'Drukuj').click();
   await expect(page.locator('.vilda-kod-wydruk')).toHaveCount(1);
   pusc();
   await page.waitForTimeout(800);
@@ -272,6 +273,61 @@ test('wynik widać od razu, a spóźniona odpowiedź nie wchodzi na następny ek
   await guzik(page, 'Kod zapisany, dalej').click();
   await expect(page.locator('.vilda-kod-wydruk')).toHaveCount(0);
   await expect(page.locator('html')).not.toHaveClass(/vilda-kod-drukuje/);
+});
+
+async function drugaKarta(context, userId) {
+  const druga = await context.newPage();
+  await druga.goto('/ustawienia.html');
+  await druga.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaEpochSync);
+  await druga.evaluate(async ([u, h]) => {
+    if (!window.VildaVault.isUnlocked()) await window.VildaVault.unlockUser(u, h);
+    if (!window.VildaSync) await window.VildaSession.ensureSyncLoaded();
+  }, [userId, password]);
+  await odslon(druga);
+  return druga;
+}
+test('druga zmiana odrzucona w innej karcie: ta karta nie ogłasza sukcesu z poprzedniej', async ({ page, context }) => {
+  const { authority, userId } = await lekarz(page, context);
+  authority.waiting.loseRotate = 'after';
+  await otworz(page);
+  await zmien(page);
+  await guzik(page, 'Zrobię to później').click();
+  await pacjent(page, 'Beata Zalegla');
+  await expect(pasek(page)).toContainText('Działa nowy kod.', { timeout: 15_000 });
+  const druga = await drugaKarta(context, userId);
+  authority.waiting.refuseRotate = [503, 'unclear'];
+  await otworz(druga);
+  await zmien(druga);
+  await tytul(druga, 'Zmiana kodu nie jest dokończona');
+  await page.bringToFront();
+  await page.evaluate(() => window.VildaEpochSync.noteCodeChange(window.VildaVault));
+  await expect(pasek(page)).toContainText('nie jest dokończona');
+  await otworz(page);
+  await tytul(page, 'Zmiana kodu nie jest dokończona');
+  authority.waiting.refuseRotate = [507, 'quota_exceeded'];
+  await druga.bringToFront();
+  await okno(druga).getByLabel('Hasło do konta').fill(password);
+  await guzik(druga, 'Dokończ zmianę').click();
+  await tytul(druga, 'Kod nie został zmieniony');
+  await expect(okno(page)).toHaveCount(0);
+  await expect(pasek(page)).toHaveCount(0);
+  expect(authority.waiting.rotated).toHaveLength(1);
+});
+
+test('karta na kroku 2 sama domyka zmianę wysłaną przez zamkniętą kartę i mówi o tym', async ({ page, context }) => {
+  const { authority, userId } = await lekarz(page, context);
+  const druga = await drugaKarta(context, userId);
+  await otworz(druga);
+  const kod = await doPotwierdzenia(druga);
+  authority.waiting.loseRotate = new Promise(() => {});
+  await page.bringToFront();
+  await otworz(page);
+  expect(await zmien(page)).toBe(kod);
+  await expect.poll(() => authority.waiting.rotated.length).toBe(1);
+  await page.close();
+  await druga.evaluate(() => window.VildaSync.syncPull().catch(() => {}));
+  await tytul(druga, 'Kod jest zmieniony');
+  expect(await druga.evaluate(k => window.VildaVault.checkRecoveryCode(k), kod)).toBe(true);
 });
 
 test('limit bez PRO, gdy urządzenie pamięta jeszcze plan PRO: termin zamiast „za kilka minut”', async ({ page, context }) => {
@@ -289,11 +345,7 @@ test('limit bez PRO, gdy urządzenie pamięta jeszcze plan PRO: termin zamiast �
 
 test('dwie karty na tym samym kroku: po zmianie w jednej druga nie twierdzi, że działa poprzedni kod', async ({ page, context }) => {
   const { authority, userId } = await lekarz(page, context);
-  const druga = await context.newPage();
-  await druga.goto('/ustawienia.html');
-  await druga.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaEpochSync);
-  await druga.evaluate(async ([u, h]) => { if (!window.VildaVault.isUnlocked()) await window.VildaVault.unlockUser(u, h); }, [userId, password]);
-  await odslon(druga);
+  const druga = await drugaKarta(context, userId);
   await otworz(druga);
   const kodObok = await doPotwierdzenia(druga);
   await page.bringToFront();
