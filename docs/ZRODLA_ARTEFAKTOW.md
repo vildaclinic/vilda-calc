@@ -16,6 +16,8 @@ przygotowaniem nowego kodu i przed użyciem klucza epoki. W `vilda_auth_ui.js` h
 Zmiany w `vilda_sync_integration.js`, `inline_ustawienia_04.js` i `vilda_epoch_sync.js` opisuje `tests/fixtures/recovery-notice-source-delta.json`
 (ostatni wpis w `tools/sync-import-source-delta.mjs`).
 
+Ta sama warstwa (P-PONOWNE-POLACZENIE) dodaje `QrContinuityRelink` i `QrRelinkNeeded`: nowe uprawnienia dla profilu, który jest otwarty.
+
 ## P-BISFO-DAWKA-ROCZNA i P-ZOLEDRONIAN-PIERWSZY-ROK w DocPro (30.12.2026)
 
 **`bisphos_therapy_monitor.js` (wersja 10).** Zmiana wprost w pliku; czytelnym źródłem jest sam plik, bez kroku budowania.

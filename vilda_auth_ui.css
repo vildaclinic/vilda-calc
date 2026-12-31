@@ -263,6 +263,35 @@ body > header > .vilda-cloud-publication-warning [role=alert] {
   background: #fff;
 }
 
+.vilda-kod-qr {
+  align-self: center;
+  box-sizing: content-box;
+  width: 220px;
+  height: 220px;
+  margin: 0 auto;
+  padding: var(--space-12px);
+  border-radius: var(--radius-12);
+  background: #fff;
+}
+
+.vilda-kod-bez-kamery {
+  font-size: 14px;
+  color: #41606b;
+}
+
+.vilda-kod-bez-kamery summary {
+  min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
+}
+
+.vilda-kod-bez-kamery code {
+  display: block;
+  margin-bottom: var(--space-8px);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
 .vilda-kod-lista {
   margin: 0;
   padding: 0;

@@ -9,6 +9,7 @@ const sha = value => createHash('sha256').update(value).digest('hex');
 function fictionalAuthority({ missing = false, wait = false } = {}) {
   let legacy, active, revoke = false, presented = null, holdState;
   const removed = new Set();
+  const transfers = new Map();
   const calls = [], heads = new Map(), blobs = new Map();
   // The written code waits, as in the worker's recovery_case.js: every request gets a number, one number admits one device,
   // an objection moves both dates once. `shift` moves the server's time forward.
@@ -62,6 +63,20 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
         limits: { maxEventBytes: 1048576, maxBodyBytes: 1048576, maxBatchEvents: 200, maxPageEvents: 200, maxAccountBytes: 67108864, maxAccountEvents: 16384 } });
     }
     if (url.pathname === '/v1/health') return json(200, { ok: true, v4RecoveryWait: wait ? 'enforce' : 'off' });
+    const transfer = /^\/v3\/transfer(?:\/([A-Za-z0-9_-]{43}))?$/.exec(url.pathname);
+    if (transfer) {
+      if (req.method() === 'POST') {
+        const transferToken = String.fromCharCode(65 + transfers.size).repeat(43), expiresAt = Date.now() + 120_000;
+        transfers.set(transferToken, { asked: req.postDataJSON(), expiresAt });
+        return json(201, { transferToken, expiresAt, payloadVersion: 3 });
+      }
+      const item = transfers.get(transfer[1]);
+      if (!item) return json(404, {});
+      if (req.method() === 'DELETE') { transfers.delete(transfer[1]); return json(200, { ok: true }); }
+      if (req.method() === 'PUT') { item.answer = req.postDataJSON(); return json(200, { ok: true, payloadVersion: 3 }); }
+      return json(200, item.answer ? { status: 'ready', payloadVersion: 3, expiresAt: item.expiresAt, encryptedPayload: item.answer, accountLabel: item.answer.accountLabel }
+        : { status: 'pending', ...item.asked, expiresAt: item.expiresAt });
+    }
     const parsed = /^\/v(1|4)\/slots\/([a-f0-9]{64})\/([\w-]+)$/.exec(url.pathname);
     if (!parsed) return json(404, {});
     const [, version, slotId, action] = parsed;
@@ -121,6 +136,12 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
       return route.fulfill({ status: 200, headers, contentType: 'application/octet-stream', body: blobs.get(digest) });
     }
     if (rights(sha(bearer))?.restricted && (action !== 'commit' || rights(sha(bearer)).readOnly)) return json(423, { error: { code: 'recovery_device_restricted' } });
+    if (action === 'grant' && req.method() === 'POST') {
+      const { epoch, deviceHash } = req.postDataJSON();
+      if (epoch !== active.head.epoch) return json(409, {});
+      active.devices.add(deviceHash);
+      return json(200, active.head);
+    }
     if (action === 'recovery-devices') {
       return json(200, { devices: [...added.keys()].map(x => ({ deviceHash: x, ...rights(x) })), requests: requests(), objectedAt: waiting.objectedAt, freeChangeAt: null, codeChangeAt: waiting.codeChangeAt });
     }
@@ -150,6 +171,8 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
       waiting.objectedAt ??= Date.now() + waiting.shift;
     },
     setLegacy(value) { legacy = value; }, current() { return active.head; }, deviceCount() { return active.devices.size; },
+    /** What a change of the code does to every other device. */
+    unlinkOthers(kept) { for (const hash of active.devices) if (hash !== kept) active.devices.delete(hash); },
     replay(sequence) { presented = heads.get(sequence); }, live() { presented = null; }, revoke() { revoke = true; },
     hold() {
       let enter, release;

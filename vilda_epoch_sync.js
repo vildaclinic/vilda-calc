@@ -53,7 +53,8 @@
   }
   // P-OSTRZEZENIE-KODU. The main window keeps the last answer about this account: a pane has no timer of its own
   // and can be closed at any moment.
-  let reader = null, announced = false, pendingNotice = null;
+  let reader = null, announced = false;
+  const pendingNotices = new Map();
   function mainWindow(userId) {
     try {
       const top = root.top;
@@ -83,14 +84,26 @@
     const relevant = !!state.notice || state.restrictedUntil !== undefined;
     if (!root.document || (!relevant && !announced)) return;
     announced = relevant;
-    if (root.VildaOstrzezenieKodu) { root.VildaOstrzezenieKodu.stan(state); return; }
-    const loading = !!pendingNotice;
-    pendingNotice = state;
+    notify('stan',state);
+  }
+  // P-PONOWNE-POLACZENIE. This device lost its link: the main window offers a new one for the profile that is open.
+  function noteRelink(vault, open) {
+    try {
+      const userId = vault.getCurrentUser()?.userId, host = mainWindow(userId);
+      if (!userId || !root.document) return;
+      if (host !== root) { host.VildaEpochSync.noteRelink(host.VildaVault,open); return; }
+      notify('rozlaczenie',{userId,otworz:open === true || pendingNotices.get('rozlaczenie')?.otworz === true});
+    } catch { /* A notice must never stop work with the patient record. */ }
+  }
+  function notify(name, value) {
+    if (root.VildaOstrzezenieKodu) { root.VildaOstrzezenieKodu[name](value); return; }
+    const loading = pendingNotices.size > 0;
+    pendingNotices.set(name,value);
     if (loading) return;
     const script = root.document.createElement('script');
-    script.src = 'vilda_ostrzezenie_kodu.js?v=1';
-    script.onload = () => { const last = pendingNotice; pendingNotice = null; root.VildaOstrzezenieKodu?.stan(last); };
-    script.onerror = () => { pendingNotice = null; script.remove(); }; // The next read tries again.
+    script.src = 'vilda_ostrzezenie_kodu.js?v=2';
+    script.onload = () => { const last = [...pendingNotices]; pendingNotices.clear(); for (const [key,item] of last) root.VildaOstrzezenieKodu?.[key](item); };
+    script.onerror = () => { pendingNotices.clear(); script.remove(); }; // The next read tries again.
     root.document.head.append(script);
   }
   async function deviceRequest(vault, action, body) {
@@ -539,5 +552,5 @@
     });
   }
   root.VildaEpochSync = Object.freeze({configure(helpers) { runtime = helpers; },seal,readState,run,erase,activate,review,verifiedPasswordMerge,patientRecordSource,
-    publicationAllowed,noteState,recoveryDevices,objectRecovery,reviewRecoveryDevice});
+    publicationAllowed,noteState,noteRelink,recoveryDevices,objectRecovery,reviewRecoveryDevice});
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -454,6 +454,7 @@ function startEpochReceiver() {
   }).then(function (status) {
     if (!epochReceiverCurrent(state)) return;
     if (status?.retirementPending || status?.started) state.retryAt=Date.now()+epochPollIdle;
+    if (status?.relinkRequired && !status.erased) n.VildaEpochSync?.noteRelink?.(state.vault);
     if (!status?.active || status.started || status.retirementPending || status.erased || status.relinkRequired) return;
     state.ready=true;
     watchEpochActivity(n.document);
