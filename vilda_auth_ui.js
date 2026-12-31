@@ -10015,6 +10015,8 @@ function Ii() {
     try { directorySignal(JSON.parse(event.newValue)); } catch { clearPatientSuggestions(); }
   });
   i.document.addEventListener('click', function (event) {
+    // Automatyczna kopia pobiera plik programowym kliknięciem odnośnika. To nie jest kliknięcie obok listy.
+    if (event.isTrusted === false && event.target?.matches?.('a[download]')) return;
     if (ie && !ie.contains(event.target) && event.target !== Xe) Ua();
   }, true);
   for (var type of ['vilda:patient-loaded', 'vilda:patient-saved', 'vilda:patient-profile-changed', 'vilda:sync-merged']) {
