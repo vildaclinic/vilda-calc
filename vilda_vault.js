@@ -20185,7 +20185,8 @@ async function preparePatientFileImport(payload, id, header, headerCipher, revie
     }
   }
   // Only notes come back: the card keeps its header. The technical row of a card without visits may be older.
-  const newest=older && patient && !additions.length && !replaced.length ? patient.headerCipher : await Bng_zPliku(liveHistory,[...additions,...replaced.map(row=>row.after)],incoming,patient?.headerCipher||headerCipher,id); check();
+  // A removed card has the header of the chosen version at once, also while its newest visit is still in the trash.
+  const newest=older && (patient ? !additions.length && !replaced.length : older.header) ? patient?.headerCipher || headerCipher : await Bng_zPliku(liveHistory,[...additions,...replaced.map(row=>row.after)],incoming,patient?.headerCipher||headerCipher,id); check();
   const total=liveHistory.length+additions.length;
   // Whatever comes back, also a note alone, was saved in this card now. A deletion of the card made earlier elsewhere must not take it away.
   const saved=patient && (older ? Bpp_chwilaZmiany(reviewedAt,patient.lastSavedAtISO,...[...additions,...replaced.map(row=>row.after)].map(row=>row.updatedAtISO))
@@ -21359,13 +21360,11 @@ function OlderVersionPerson(payload,person) {
   put(next,person,OlderVersionPersonTop); put(next.user,person.user || {},OlderVersionPersonUser);
   return next;
 }
-// Where a card takes its personal data from now: its newest visit. A card without visits has them only in its header; the technical
-// row kept in place of the visits may be older than the header.
+// Today's personal data are the ones the card shows: its header. It says the same as the newest visit, except in a card without visits and in
+// a card that is just coming back while its newest visit is still in the trash. `row`: the newest visit now, or null.
 async function OlderVersionSource(rows,card,patientId,chosen) {
-  const row=[...rows].sort(yr).find(item=>!VisitTrashIdentity(item));
-  if(chosen) return {payload:chosen,leads:other=>!row || yr(other,row)<0};
-  if(row) return {payload:row.payload,leads:other=>yr(other,row)<0};
-  return {payload:VisitTrashIdentityPayload(await PatientRecordOpenHeader(card,patientId)),leads:()=>true};
+  const row=[...rows].sort(yr).find(item=>!VisitTrashIdentity(item)) || null;
+  return {payload:chosen || VisitTrashIdentityPayload(await PatientRecordOpenHeader(card,patientId)),row,leads:other=>!row || yr(other,row)<0};
 }
 // The visit comes back already with today's personal data, as a correction of what it was: another device that still has the visit then
 // sees a newer content instead of a conflict. An unresolved conflict keeps all its sides.
@@ -21644,7 +21643,7 @@ async function OlderVersionRestore(payload,choices,options) {
       if(create && !target.create) throw new Error('Ta karta jest już w kartotece. Otwórz wersję ponownie.');
       const cipher=await PatientRecordSealHeader(id,header); check();
       const result=await PatientPortableMutationLock(state.account,()=>Bzw_podBlokada(id,()=>
-        preparePatientFileImport(file,id,header,cipher,target,options,session,state,{changes,basis})),portable ? 'exclusive' : 'shared');
+        preparePatientFileImport(file,id,header,cipher,target,options,session,state,{changes,basis,header:create==='header'})),portable ? 'exclusive' : 'shared');
       restored=true;
       if(!Bses_zmieniona(session)) {
         for(const key of result.shadowKeys) Bpc_pamiec().delete(key);
@@ -21685,6 +21684,7 @@ async function OlderVersionRestore(payload,choices,options) {
       return needed.length ? needed : all;
     };
     const file=(snapshots,patientNotes)=>({patientId:id,patientHeader:header,createdAtISO:card.createdAtISO,snapshots,patientNotes});
+    let today=null;
     const whole=[], expected=new Map(), basis=()=>OlderVersionBasis(adapter,account,id);
     await again(async ()=>{
       const read=await basis(), trash=await OlderVersionTrash(scope); check();
@@ -21698,7 +21698,12 @@ async function OlderVersionRestore(payload,choices,options) {
         // visit carries these data. When it lies in the trash, it comes back in the next step, and the earlier ones stay as they were.
         const [first]=back.flatMap(group=>written(group,trash)).sort(yr);
         person=chosen && {payload:chosen,leads:row=>row.snapshotId===first.snapshotId};
-      } else person=await OlderVersionSource((await OlderVersionLocal(scope,id)).rows,existing,id);
+      } else {
+        person=await OlderVersionSource((await OlderVersionLocal(scope,id)).rows,existing,id);
+        // Changed by someone between two attempts: that visit is written before the header of the card.
+        if(today && person.row && (!today.row || OlderVersionPersonKey(person.row.payload)!==OlderVersionPersonKey(today.row.payload))) person.payload=person.row.payload;
+        today=person;
+      }
       check();
       whole.length=0; expected.clear();
       for(const group of back) {
@@ -21731,7 +21736,7 @@ async function OlderVersionRestore(payload,choices,options) {
         const live=await adapter.getPatientNoteForUser(account,note.id); check();
         if(!live) notes.push(note);
       }
-      if(choice.card || own.length || notes.length || changes.length) { await OlderVersionWrite(id,header,file(own,notes),choice.card,changes,read); progress.any=true; }
+      if(choice.card || own.length || notes.length || changes.length) { await OlderVersionWrite(id,header,file(own,notes),choice.card && (chosen ? 'header' : true),changes,read); progress.any=true; }
     });
     // The newest first: it decides about the card, and the earlier ones keep the personal data they had.
     const rank=new Map([...rows].sort(yr).map((row,index)=>[row.payload.visit.visitId,index]).reverse());
@@ -21752,6 +21757,8 @@ async function OlderVersionRestore(payload,choices,options) {
     if(back.length) try { await again(async ()=>{
       const read=await basis(), now=new Map((await OlderVersionLocal(scope,id)).groups.map(group=>[group.visitId,group])), later=[];
       const newest=[...now.values()].sort(yr)[0], person=chosen ? {payload:chosen,leads:live=>live===newest} : await source(id,returning);
+      // Nobody has changed that visit since: the card has the personal data it showed before.
+      if(person && today?.row && OlderVersionPersonKey(person.payload)===OlderVersionPersonKey(today.row.payload)) person.payload=today.payload;
       for(const group of back) {
         const live=now.get(group.visitId);
         if(!live) { if(broken) continue; throw VisitChanged(); }

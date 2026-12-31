@@ -627,6 +627,29 @@ describe('Starsza wersja kartoteki', () => {
     expect([await osoba(a, id), (await wizyty(a, id)).length]).toEqual([['Nowe Testowy', 'F'], 2]);
   });
 
+  it.each(['aplikacja zamknięta', 'dawna wizyta ze sporem korekt'])('cała karta: po przerwanym powrocie reszta wraca bez dawnych danych osobowych (%s)', async co => {
+    const { a, b } = await para();
+    const id = await karta(a, 'Dawne'); await zmienDane(a, id, '2026-12-14'); await wymien(a, b);
+    if (co.includes('spor')) {
+      await poprawMase(a, id, '2026-11-14', 31); await poprawMase(b, id, '2026-11-14', 32); await wymien(a, b);
+      expect((await dzien(a, id, '2026-11-14')).payload._visitCorrection.alternatives).toHaveLength(1);
+    }
+    const dawna = await kopia(a), adapter = magazyny.get(a), { commitVisitTrashForUser: kosz, commitPatientImportForUser: zapis } = adapter;
+    await usunWizyte(a, id, '2026-12-14'); await a.removePatient(id); await chwila();
+    adapter.commitVisitTrashForUser = async () => {
+      if (co.includes('zamknięta')) adapter.commitPatientImportForUser = async () => { throw new Error('Zamknięta'); };
+      throw new Error('Zapis przerwany');
+    };
+    expect((await a.restoreOlderVersion(dawna, { cards: [id] })).failed).toMatchObject([{ patientId: id, partial: true, message: 'Zapis przerwany' }]);
+    Object.assign(adapter, { commitVisitTrashForUser: kosz, commitPatientImportForUser: zapis });
+    expect(await osoba(a, id)).toEqual(['Nowe Testowy', 'F']);
+    const { visits } = await a.compareOlderVersion(dawna);
+    expect(visits.map(x => x.date)).toEqual(['2026-12-14']);
+    expect(await a.restoreOlderVersion(dawna, { visits })).toMatchObject({ ...nic, visits: 1 });
+    expect(await osoba(a, id)).toEqual(['Nowe Testowy', 'F']);
+    expect((await dzien(a, id, '2026-12-14')).payload.user.lastName).toBe('Nowe');
+  });
+
   it('wizyta po wygaśnięciu Kosza nie wypiera nowszej poprawki z drugiego urządzenia', async () => {
     const { a, b } = await para();
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });

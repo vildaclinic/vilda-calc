@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // P-ODZYSKIWANIE-Z-OCZEKIWANIEM. The outermost public vault layer, applied after the growth recovery layer: signing in with
 // the written V4 code understands the server's waiting time and case number. Reviewed in the readable fragment.
 const base = '7f6819623b69b07c019ae551f122fccefbbdbe155143bfd4d71e00985aa4563e';
-const integrated = '574792a3e43f6807f73293d4585d3dd6881cfcedb128b3a766168b84a432e6f8';
+const integrated = 'bfab50f01d47c867eb8edd8c371038a234149dd17c5bea36c497d7266f9f313c';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./recovery-wait-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'function SyncEpochCase(';
@@ -62,7 +62,7 @@ const edits = [
   // P-STARSZE-WERSJE: chosen data of an older version go through the import of a card, with its owners, trash and one transaction.
   ['async function preparePatientFileImport(payload, id, header, headerCipher, review, options, session, state) {', 'async function preparePatientFileImport(payload, id, header, headerCipher, review, options, session, state, older) {'],
   ["  checkMergedPatientImport(liveHistory,localNotes,", "  if(older && older.basis!==await OlderVersionBasis(adapter,account,id)) throw PatientImportChanged(); check();\n  const replaced=older ? await OlderVersionReplace(older.changes,liveHistory,id,check) : [];\n  for(const {before,after} of replaced)rows.push({store:'snapshots',key:after.snapshotId,before,after});\n  // The limits guard against a foreign file. These data come from this very account.\n  if(!older)checkMergedPatientImport(liveHistory,localNotes,"],
-  ['const newest=await Bng_zPliku(liveHistory,additions,incoming,', '// Only notes come back: the card keeps its header. The technical row of a card without visits may be older.\n  const newest=older && patient && !additions.length && !replaced.length ? patient.headerCipher : await Bng_zPliku(liveHistory,[...additions,...replaced.map(row=>row.after)],incoming,'],
+  ['const newest=await Bng_zPliku(liveHistory,additions,incoming,', '// Only notes come back: the card keeps its header. The technical row of a card without visits may be older.\n  // A removed card has the header of the chosen version at once, also while its newest visit is still in the trash.\n  const newest=older && (patient ? !additions.length && !replaced.length : older.header) ? patient?.headerCipher || headerCipher : await Bng_zPliku(liveHistory,[...additions,...replaced.map(row=>row.after)],incoming,'],
   ["  const saved=patient && additions.reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||'');", "  // Whatever comes back, also a note alone, was saved in this card now. A deletion of the card made earlier elsewhere must not take it away.\n  const saved=patient && (older ? Bpp_chwilaZmiany(reviewedAt,patient.lastSavedAtISO,...[...additions,...replaced.map(row=>row.after)].map(row=>row.updatedAtISO))\n    : additions.reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||''));"],
   // The clock of the device that deleted the data may run ahead. What comes back must still be later than that deletion.
   ["  const record={patientId:id,headerCipher:newest,", "  const cardTombs=await adapter.listTombstonesForUser(account); check();\n  const cardTomb=cardTombs.find(row=>row.patientId===id);\n  const record={patientId:id,headerCipher:newest,"],
