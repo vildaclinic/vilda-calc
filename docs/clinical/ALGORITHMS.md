@@ -54673,7 +54673,29 @@ progi i reguły cykli się nie zmieniają.
 | dawny punkt 80 kg w otwartym oknie, a do dziennika trafił z 85 kg | odmowa: wpis zmieniony |
 | usunięcie zmiany leku przerwane po Włączeniu | cykl zakończony, bez niezgodności; ponowienie usuwa też Zakończenie |
 
-**Testy.** Etap 6: `otylosc-uniewaznienie`, `otylosc-zdarzenia-zapis`, `otylosc-zdarzenia-plan`, `whole-visit-trash`. Jednostkowe na prawdziwym sejfie i dzienniku: `otylosc-podpowiedz-leku`, `otylosc-wizyta-reguly`, `otylosc-karta-teksty`,
+**Poprawianie i usuwanie zdarzeń w Karcie** (etap 6, PR 6b, 2026-12-31). Wzory, progi i reguły cykli bez zmian. Zmienia się miejsce, w którym lekarz poprawia dane,
+z których liczą się oceny. Każde działanie dopisuje wersję; poprzednie zostają w dzienniku.
+
+- *Dostęp.* Zdarzenie przebiegu (Włączenie, Zakończenie, pierwszy wpis leczenia) poprawia się w nowej albo najpóźniej zapisanej wizycie, usuwa i przywraca — tylko w tej, w której je dodano.
+  Zwykła Kontynuacja jak dotąd.
+- *Droga zapisu.* Zmiana, która wpływa na przebieg, zapisuje się razem z wizytą, a każda zmiana jest przed zapisem sprawdzana na świeżo odczytanym dzienniku.
+- *Dane.* Lek i dawka, których lekarz nie zmienia, zapisują się co do znaku, źródła pomiaru zostają. Wiek zostaje przy tej samej dacie; przy innej liczy się z daty urodzenia, a bez niej podaje go lekarz.
+  Wpis z pomiarem otwartej wizyty bierze przy poprawce jej obecny pomiar. Masa albo wzrost poprawione potem ręcznie zostają, dopóki lekarz sam ich nie zmieni.
+- *Zmiana leku.* Wspólna data, masa i wzrost zmieniają się w obu wpisach, o ile były równe. Lek, dawka i komentarz tylko w otwartym.
+- *Pytania* (jedna ramka, „Wróć” / „Zapisz mimo to”) mają te same warunki co monitor DocPro. Jedyne odstępstwo z ustaleń (§ 10, pytanie 2): o ocenę całego leczenia Karta pyta tylko
+  po zmianie daty, masy, wzrostu, leku lub dawki Włączenia, po którym są wpisy; monitor po każdej poprawce Włączenia, także samego komentarza. Ponadto, zgodnie z § 3, pyta o powtórkę, a o przyszłą datę tylko, gdy ją zmieniono.
+
+| Przypadek (dane fikcyjne) | Oczekiwany wynik |
+|---|---|
+| Włączenie 10.03.2026 80 → 81 kg, jest Kontynuacja z 10.06 | pytanie o ocenę całego leczenia; po zgodzie odniesienie 81 kg |
+| Kontynuacja przesunięta za Zakończenie | pytanie: „Powstanie cykl 2 bez Włączenia. Jego ocena się wstrzyma.” |
+| wpis z tej wizyty: masa 74 → ręcznie 73,2 kg, potem sam komentarz albo dawka | 73,2 kg zostaje, przy zmianie leku w obu wpisach |
+| dziecko bez daty urodzenia, data przesunięta o rok | puste, wymagane pole wieku |
+| usunięte Zakończenie ostatniego leczenia | leczenie znowu trwa, pacjent od razu na liście „aktualnie leczeni” |
+| usunięte Zakończenie z dnia Włączenia, które rozdziela jedno leczenie | jedno leczenie; powrotu nie ma i okno to mówi |
+| usunięta zmiana leku, odświeżona strona, „Przywróć” | oba wpisy wracają, lista „lek X” z nowym lekiem |
+
+**Testy.** Etap 6: `otylosc-uniewaznienie`, `otylosc-zdarzenia-zapis`, `otylosc-zdarzenia-plan`, `whole-visit-trash`, `otylosc-poprawianie`, `otylosc-usuwanie`, `otylosc-pytania-roznicowy` (Karta wobec produkcyjnego monitora, także 1500 losowych poprawek), e2e `otylosc-zdarzenia-okna`. Jednostkowe na prawdziwym sejfie i dzienniku: `otylosc-podpowiedz-leku`, `otylosc-wizyta-reguly`, `otylosc-karta-teksty`,
 `otylosc-karta-zapis`. W przeglądarce: `otylosc-kontynuacja-wizyta.spec.mjs`, `otylosc-kontynuacja-wizyta-mobile.spec.mjs` i
 `otylosc-kontynuacja-wizyta-offline.spec.mjs`. Testy nie są dowodem poprawności medycznej.
 

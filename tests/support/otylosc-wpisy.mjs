@@ -430,19 +430,20 @@ export async function oknoKarty(punkty, { popraw = null, urodzenieISO = null } =
   if (popraw !== null) {
     const wizyta = { version: 1, visitId: '11111111-1111-4111-8111-111111111111', clinicalDateISO: D.dzisISO() };
     okno.VildaHomeEncounter = { state: () => ({ mode: 'edit', snapshotId: 'fikcyjny-zapis', visitId: wizyta.visitId }), applyObesityEntry: async () => true };
+    loadBrowserScript('vilda_otylosc_leki_dane.js', okno);
     loadBrowserScript('vilda_otylosc_karta_ui.js', okno);
     Object.assign(gabinet, { prezentacja: 'gabinet', captureVisitBinding: () => ({ visitContext: wizyta, isCurrent: () => true, ensureRecorded: async () => true }) });
   }
   doc.body.appendChild(okno.VildaDziennikOtylosciUI.sekcja({ patientId: 'fikcyjna', stan: D.zloz([], kopia(punkty)), migawka: kopia(punkty), urodzenieISO, onZmiana() {}, ...gabinet }));
   const przyciski = (napis) => doc.documentElement.querySelectorAll('button').filter((b) => b.textContent === napis);
-  (popraw === null ? przyciski('+\u00a0Kontynuacja')[0] : przyciski('Popraw')[popraw]).click();
+  (popraw === null ? przyciski('+\u00a0Kontynuacja')[0] : doc.documentElement.querySelectorAll('.vdo-item').filter((x) => x.textContent.includes('Kontynuacja')).map((x) => x.querySelectorAll('button').find((b) => b.textContent === 'Popraw'))[popraw]).click();
   const formularz = doc.documentElement.querySelector('form'), pole = (id) => doc.getElementById(id);
   const ID = { data: 'vdoDate', masa: 'vdoW', wzrost: 'vdoH', dawka: 'vdoDose' };
   return {
     wpisz(pola) { for (const [k, v] of Object.entries(pola)) { pole(ID[k]).value = v; pole(ID[k]).dispatch('input'); } },
     /** { zapis } — dane wpisu z dziennika albo { bledy, komunikat, przyciski } z otwartego okna. */
     async zapisz() {
-      formularz.dispatch('submit');
+      if (popraw === null) formularz.dispatch('submit'); else formularz.querySelector('.vilda-auth-btn-primary').click(); // „Popraw” zapisuje tylko przycisk
       for (let i = 0; i < 4; i += 1) await new Promise((ok) => { setTimeout(ok, 0); });
       const zapisane = notatki.map((n) => D.odkoduj(n)).filter((x) => x && x.op !== 'migracja').map((x) => x.dane);
       if (zapisane.length) return { zapis: zapisane[0] };

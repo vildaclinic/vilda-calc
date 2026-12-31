@@ -212,7 +212,7 @@ test('DocPro: niedodany punkt leczenia otyłości i bisfosfonianem pyta, a otwar
   await leaveWithoutSaving(page, native);
 });
 
-// „Usuń” wpisu leczenia otyłości zapisuje się bez okna. Test wstrzymuje zapis w sejfie i sam decyduje o jego wyniku.
+// „Usuń” wpisu leczenia otyłości: małe okno zostaje do końca zapisu (etap 6, PR 6b). Test wstrzymuje zapis w sejfie i sam decyduje o jego wyniku.
 async function usunWpis(page, { wstrzymaj = true } = {}) {
   await page.clock.install({ time: new Date(CHWILA) });
   await page.clock.resume();
@@ -230,6 +230,7 @@ async function usunWpis(page, { wstrzymaj = true } = {}) {
     };
   });
   await (await rozwin(usuwany)).getByRole('button', { name: /^Usuń/ }).click();
+  await frame.locator('.vdo-dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
   if (wstrzymaj) await frame.waitForFunction(() => window.e2eEntry);
   return { frame, id, usuwany };
 }
@@ -260,14 +261,14 @@ test('„Usuń” wpisu leczenia otyłości w trakcie zapisu: okno czeka i po za
   expect(await wpisyPoZalogowaniu(page, id)).toEqual(POZOSTALE);
 });
 
-test('„Usuń” wpisu leczenia otyłości nie zapisało się: okno znika, sejf jest otwarty, a Karta podaje błąd', async ({ page, native }) => {
+test('„Usuń” wpisu leczenia otyłości nie zapisało się: pytanie znika, sejf jest otwarty, a okno „Usuń” podaje błąd', async ({ page, native }) => {
   const { frame, usuwany } = await usunWpis(page);
   native.length = 0;
   await clickSignOut(page);
   await expect(signOutQuestion(page)).toHaveAccessibleName(NIEPEWNY);
   await frame.evaluate(() => window.e2eEntry.reject());
   await expect(signOutQuestion(page)).toHaveCount(0);
-  await expect(frame.locator('.vdo-msg-err:visible')).toContainText('Fikcyjna odmowa zapisu');
+  await expect(frame.locator('.vdo-dialog .vdo-msg-err:visible')).toHaveText('Nie zapisano. Spróbuj ponownie.');
   await expect(usuwany).toHaveCount(1);
   // Okno sprawdza stan co 0,25 s. Także później nie wylogowuje.
   await page.waitForTimeout(1000);

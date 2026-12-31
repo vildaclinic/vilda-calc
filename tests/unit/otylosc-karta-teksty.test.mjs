@@ -99,7 +99,7 @@ describe('nowy wpis: „Skąd pomiar”', () => {
     expect([k.bladOkna(), k.slad]).toEqual([tekst, []]);
     const x = await pacjent(), p = await karta(x.U, x.w.pid, 'wizyta', x.w.wizyta, { pomiar });
     p.przycisk('Popraw', DATY.gabinet).click();
-    zapisz(p);
+    p.zapiszZmiany();
     expect([p.bladOkna(), p.slad]).toEqual([tekst, []]);
   });
 
@@ -148,15 +148,15 @@ describe('„Popraw”', () => {
   }
   // We wpisie z tej wizyty: 74,6 kg i 163 cm z 10.11.2026.
   it.each([
-    [{ weight: 74.6, height: 163 }, 'Pomiar poprawisz w Analizie.'],
-    [{ weight: 67.4, height: 163 }, 'We wpisie jest jeszcze 74,6 kg. „Zapisz poprawkę” wstawi pomiar z wizyty.'],
-    [{ weight: 74.6, height: 151.6 }, 'We wpisie jest jeszcze 163 cm. „Zapisz poprawkę” wstawi pomiar z wizyty.'],
-    [{ weight: 67.4, height: 151.6 }, 'We wpisie jest jeszcze 74,6 kg i 163 cm. „Zapisz poprawkę” wstawi pomiar z wizyty.'],
-    [{ weight: 74.6, height: 163, dateISO: '2026-11-09' }, 'We wpisie jest jeszcze 74,6 kg z 10.11.2026. „Zapisz poprawkę” wstawi pomiar z wizyty.'],
+    [{ weight: 74.6, height: 163 }, null],
+    [{ weight: 67.4, height: 163 }, 'We wpisie jest jeszcze 74,6 kg. „Zapisz zmiany” wstawi pomiar z wizyty.'],
+    [{ weight: 74.6, height: 151.6 }, 'We wpisie jest jeszcze 163 cm. „Zapisz zmiany” wstawi pomiar z wizyty.'],
+    [{ weight: 67.4, height: 151.6 }, 'We wpisie jest jeszcze 74,6 kg i 163 cm. „Zapisz zmiany” wstawi pomiar z wizyty.'],
+    [{ weight: 74.6, height: 163, dateISO: '2026-11-09' }, 'We wpisie jest jeszcze 74,6 kg z 10.11.2026. „Zapisz zmiany” wstawi pomiar z wizyty.'],
   ])('wpis z pomiarem tej wizyty, w wizycie %j', async (pomiar, zdanie) => {
     const k = await popraw('gabinet', 'wizyta', { pomiar });
-    expect([k.teksty('vdo-label')[0], k.teksty('vdo-hint')]).toEqual(['Pomiar z tej wizyty', [zdanie, 'Zmiana leku — w DocPro.', 'Przerwę w leczeniu wpisz jako „0 mg” albo „odstawiono”.']]);
-    expect(k.teksty('vdo-note')).toEqual(['Poprawka zapisuje się od razu, także na innych Twoich urządzeniach.']);
+    expect([k.teksty('vdo-label'), k.teksty('vdo-hint')]).toEqual([['Dawka', 'Data pomiaru', 'Pomiar', 'Komentarz (opcjonalnie)'], ['Przerwę w leczeniu wpisz jako „0 mg” albo „odstawiono”.', zdanie].filter(Boolean)]);
+    expect(k.teksty('vdo-note')).toEqual([]); // zapisana wizyta: poprawka zwykłej Kontynuacji jej nie zapisuje
   });
 
   it('wpis bez wzrostu, w wizycie ze wzrostem', async () => {
@@ -164,28 +164,32 @@ describe('„Popraw”', () => {
     await dopisz(U, w.pid, { height: null, heightSource: null, weight: 67.4 }, { ...w.wizyta, pomiar: true });
     const k = await karta(U, w.pid, 'wizyta', w.wizyta, { pomiar: { weight: 67.4, height: 151.8 } });
     k.przycisk('Popraw', DZIEN).click();
-    expect(k.teksty('vdo-hint')[0]).toBe('We wpisie jest jeszcze 67,4 kg bez wzrostu. „Zapisz poprawkę” wstawi pomiar z wizyty.');
+    expect(k.teksty('vdo-roznica')[0]).toBe('We wpisie jest jeszcze 67,4 kg bez wzrostu. „Zapisz zmiany” wstawi pomiar z wizyty.');
   });
 
   it.each([
-    ['gabinet', { weight: null }, 'Źródło pomiaru zostaje bez zmian: gabinet.'],
-    ['pacjent', POMIAR, 'Źródło pomiaru zostaje bez zmian: pacjent.'],
-    ['mieszany', POMIAR, 'Źródło pomiaru zostaje bez zmian: masa – gabinet, wzrost – pacjent.'],
-    ['odwrotny', POMIAR, 'Źródło pomiaru zostaje bez zmian: masa – pacjent, wzrost – gabinet.'],
-  ])('%s: zdanie o źródle, w nowej wizycie notka według źródła', async (co, pomiar, zdanie) => {
+    ['gabinet', { weight: null }, ['gabinet', 'gabinet']],
+    ['pacjent', POMIAR, ['pacjent', 'pacjent']],
+    ['mieszany', POMIAR, ['gabinet', 'pacjent']],
+    ['odwrotny', POMIAR, ['pacjent', 'gabinet']],
+  ])('%s: źródła zostają po poprawce masy; o zapisie wizyty okno mówi tylko przy wpisie z gabinetu', async (co, pomiar, zrodla) => {
     const k = await popraw(co, 'nowa', { pomiar });
-    expect([k.teksty('vdo-hint')[0], k.teksty('vdo-note')]).toEqual([zdanie, [co === 'gabinet'
-      ? 'Poprawka zapisuje się od razu, także na innych Twoich urządzeniach. Razem z nią zapisze się ta wizyta ze wszystkim, co jest już w formularzu.' : NOTKA_PACJENTA]]);
+    expect([k.teksty('vdo-chip'), k.teksty('vdo-note')]).toEqual([[], co === 'gabinet' ? ['Zapisze się też cała ta wizyta.'] : []]);
+    k.wpisz({ vdoW: '71,1' });
+    k.zapiszZmiany();
+    await vi.waitFor(() => expect(k.dialog()).toBeNull());
+    const v = (await k.wersje(k.id[co])).find((x) => x.op === 'poprawka');
+    expect([v.dane.weight, v.dane.weightSource, v.dane.heightSource]).toEqual([71.1, ...zrodla]);
   });
 
   it('zapis bierze obecny pomiar wizyty i oznacza wersję jako jej pomiar', async () => {
     const k = await popraw('gabinet', 'wizyta', { pomiar: POMIAR });
-    zapisz(k);
+    k.zapiszZmiany();
     await vi.waitFor(() => expect(k.dialog()).toBeNull());
     const ostatnia = (await k.wersje(k.id.gabinet)).find((v) => v.dane.weight !== 74.6);
     expect([ostatnia.dane.weight, ostatnia.dane.height, ostatnia.dane.weightSource, ostatnia.wizyta.pomiar]).toEqual([67.9, 151.8, 'gabinet', true]);
     await k.rysuj();
-    expect(k.komunikat()).toBe(''); // po „Popraw” bez „Dodano wpis…” i bez ostrzeżenia
+    expect(k.komunikat()).toBe('Poprawiono Kontynuację z 10.11.2026.'); // bez ostrzeżenia o pomiarze
   });
 });
 
@@ -225,9 +229,9 @@ describe('po dodaniu wpisu', () => {
     expect(teraz({ height: null })).toBe('W wizycie jest 67,9 kg bez wzrostu, a we wpisie 74,6 kg i 163 cm.Popraw');
     // „Popraw” stoi przy samym ostrzeżeniu, bo zwinięty wiersz go nie pokazuje, i otwiera okno właściwego wpisu.
     const wOstrzezeniu = () => k.sekcja().querySelector('.vdo-msg-warn').querySelectorAll('button');
-    expect(wOstrzezeniu().map((x) => [x.textContent, x.getAttribute('aria-label')])).toEqual([['Popraw', 'Popraw wpis z 10.11.2026']]);
+    expect(wOstrzezeniu().map((x) => [x.textContent, x.getAttribute('aria-label')])).toEqual([['Popraw', 'Popraw Kontynuację z 10.11.2026']]);
     wOstrzezeniu()[0].click();
-    expect([k.pole('vdoDate').value, k.pole('vdoW').value]).toEqual(['2026-11-10', '67,9']); // masa z wizyty, jak w PR C
+    expect(k.teksty('vdo-krotka')).toEqual(['10.11.2026', '67,9 kg · wzrost —'.replace('wzrost —', 'bez wzrostu')]); // masa z wizyty, jak w PR C
     k.wDialogu('Anuluj').click();
     await vi.waitFor(() => expect(k.dialog()).toBeNull());
     expect(teraz({ weight: null })).toBe('');
@@ -238,12 +242,12 @@ describe('po dodaniu wpisu', () => {
 
 describe('„Usuń” i „Przywróć”', () => {
   it.each([
-    ['nowa', 'gabinet', 'Usunąć wpis z 10.11.2026? Usunięcie można cofnąć. Razem z tym zapisze się ta wizyta.', 'Przywrócić wpis z 10.11.2026? Razem z tym zapisze się ta wizyta.'],
-    ['wizyta', 'gabinet', 'Usunąć wpis z 10.11.2026? Usunięcie można cofnąć.', null],
-    ['nowa', 'mieszany', 'Usunąć wpis z 04.10.2026? Usunięcie można cofnąć.', null],
+    ['nowa', 'gabinet', 'Usunąć Kontynuację z 10.11.2026? Zapisze się też cała ta wizyta.', 'Przywrócić wpis z 10.11.2026? Razem z tym zapisze się ta wizyta.'],
+    ['wizyta', 'gabinet', 'Usunąć Kontynuację z 10.11.2026?', null],
+    ['nowa', 'mieszany', 'Usunąć Kontynuację z 04.10.2026?', null],
   ])('wizyta %s, wpis %s', async (gdzie, co, usun, przywroc) => {
     const { U, w } = await pacjent(), k = await karta(U, w.pid, gdzie, w.wizyta, { pomiar: POMIAR });
-    k.przycisk('Usuń', DATY[co]).click();
+    k.usun(DATY[co]);
     await vi.waitFor(() => expect(k.slad.at(-1)).toEqual(['odśwież']));
     expect(k.pytania).toEqual([usun]);
     krok();
@@ -258,14 +262,14 @@ describe('„Usuń” i „Przywróć”', () => {
 describe('sekcja', () => {
   const PIERWSZE = 'Wpis z pomiarem z gabinetu dodajesz w otwartej wizycie i jest z nią powiązany. Wpis z masą od pacjenta nie tworzy wizyty i nie zmienia jej pomiarów.';
   it.each([
-    ['wizyta', null, null, 'Tu — Kontynuacje.'],
-    ['bez', 'Wpisy z pomiarem z gabinetu poprawisz i usuniesz w otwartej wizycie.', 'Przywrócisz w otwartej wizycie.', 'Tu — Kontynuacje z pomiarem od pacjenta.'],
-    ['okno', 'Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.', 'Przywrócisz w Gabinecie, w otwartej wizycie.', 'Tu — Kontynuacje z pomiarem od pacjenta.'],
+    ['wizyta', null, null, 'dotknięciu jego wiersza.'],
+    ['bez', 'Wpisy z pomiarem z gabinetu poprawisz i usuniesz w otwartej wizycie.', 'Przywrócisz w otwartej wizycie.', 'dotknięciu jego wiersza.'],
+    ['okno', 'Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.', 'Przywrócisz w Gabinecie, w otwartej wizycie.', 'dotknięciu jego wiersza.'],
   ])('%s', async (gdzie, nadLista, zamiast, koniec) => {
     const { U, w } = await pacjent();
     await dopisz(U, w.pid, { dateISO: '2026-10-20' });
     const dawna = await karta(U, w.pid, 'wizyta', w.wizyta);
-    dawna.przycisk('Usuń', '2026-10-20').click();
+    dawna.usun('2026-10-20');
     await vi.waitFor(() => expect(dawna.slad.at(-1)).toEqual(['odśwież']));
     const k = await karta(U, w.pid, gdzie, w.wizyta);
     k.przycisk('Usunięte wpisy (1) ▾').click();

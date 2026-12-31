@@ -239,7 +239,7 @@ describe('Karta', () => {
     const Y = await scena();
     await zapisz(Y.U, Y.pid, D.planUsuniecia(await Y.stan(), Y.pid, Y.id));
     const k = await karta(Y.U, Y.pid, 'wizyta', Y.w.wizyta);
-    expect(await lista(k)).toBe('10.11.2026 · Kontynuacja · 74,6 kgPrzywróć');
+    expect(await lista(k)).toBe('10.11.2026 · Kontynuacja · 74,6 kg — usunięto 18.11.2026Przywróć');
   });
 
   it('„Przywróć” z Karty narysowanej przed unieważnieniem: wpis nie wraca po cichu, są dwie wersje do wyboru', async () => {
@@ -258,7 +258,7 @@ describe('Karta', () => {
 
   it('„Cofnij” po usunięciu w Karcie znika, gdy drugie urządzenie ten sam wpis unieważniło', async () => {
     const { U, w, pid, id } = await scena(), k = await karta(U, pid, 'wizyta', w.wizyta), przed = await stanU(U, pid);
-    k.przycisk('Usuń', '2026-11-10').click();
+    k.usun('2026-11-10');
     await vi.waitFor(async () => expect(wpisZ(await stanU(U, pid), id).stan).toBe('usuniety'));
     await k.rysuj();
     expect(k.przycisk('Cofnij')).toBeDefined();
