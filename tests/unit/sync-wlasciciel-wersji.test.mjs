@@ -3326,8 +3326,9 @@ describe('strażniki źródła (P-SYNC-WLASCICIEL)', () => {
     }
     expect(przygotuj.match(/rows\.push\(\{store:'(?:patients|tombstones)'.*?\}\)/g)).toEqual([
       "rows.push({store:'patients',key:id,before:patient,after:record})",
-      "rows.push({store:'tombstones',key:id,before:cardTombs.find(row=>row.patientId===id),after:null})",
+      "rows.push({store:'tombstones',key:id,before:cardTomb,after:null})",
     ]);
+    expect(przygotuj).toContain('const cardTomb=cardTombs.find(row=>row.patientId===id);');
     expect(notatki).not.toMatch(/store:\s*['"](?:patients|tombstones)['"]/);
     expect(przygotuj).toContain('await adapter.commitPatientImportForUser(account,{rows,lists,assertCurrent:check,signal:options?.signal});');
   });

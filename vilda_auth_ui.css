@@ -390,6 +390,75 @@ body > header > .vilda-cloud-publication-warning [role=alert] {
   color: #10313f;
 }
 
+/* P-STARSZE-WERSJE: lista danych do przywrócenia i porównanie dwóch treści wizyty. */
+.vilda-kod-okno .vilda-wejscie-stan :is(dt, dd) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vilda-kod-dzial {
+  margin: var(--space-8px) 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.vilda-kod-lista :is(p, label) span {
+  display: block;
+}
+
+.vilda-kod-lista .vilda-kod-klucze {
+  flex: 1 1 170px;
+  align-items: center;
+}
+
+.vilda-kod-wybor {
+  display: grid;
+  gap: var(--space-14px);
+}
+
+.vilda-kod-tresc {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #10313f;
+}
+
+.vilda-kod-porownanie {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: 15px;
+  color: #10313f;
+}
+
+.vilda-kod-porownanie :is(th, td) {
+  padding: var(--space-10px) var(--space-8px);
+  border: 0;
+  border-bottom: var(--border-hairline) solid #d5e6e4;
+  background: none;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.vilda-kod-porownanie th {
+  font-size: 14px;
+  font-weight: 600;
+  color: #41606b;
+}
+
+.vilda-kod-porownanie .vilda-kod-inne td {
+  font-weight: 700;
+}
+
+.vilda-kod-porownanie .vilda-kod-inne td:last-child {
+  background: #eaf5f4;
+}
+
 .vilda-kod-wydruk {
   display: none;
 }

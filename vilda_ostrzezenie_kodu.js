@@ -6,13 +6,14 @@
    P-PONOWNE-POLACZENIE: ten sam pasek i to samo okno przywracają synchronizację urządzeniu, które straciło powiązanie.
    P-ZMIANA-KODU: zmiana kodu odzyskiwania w trzech krokach, dokończenie przerwanej zmiany i sprawdzenie zapisanego kodu.
    Hasło i nowy kod są tylko w pamięci otwartego okna; znikają z jego zamknięciem i z blokadą konta.
+   P-STARSZE-WERSJE: lista starszych wersji kartoteki, porównanie z obecną i przywracanie wybranych danych.
    O dostępie decyduje tylko serwer. Przeglądarka pamięta wyłącznie, które zgłoszenia lekarz już uznał za swoje. */
 (function (w) {
   'use strict';
   if (!w || !w.document || w.VildaOstrzezenieKodu) return;
   const d = w.document, DOBA = 24 * 60 * 60 * 1000, SPRZECIW = 14 * DOBA, OGRANICZENIE = 7 * DOBA, MINUTA = 60000;
   const WIDZIANE = 'vilda-kod-widziane-v1:';
-  let sprawa = null, rozlaczone = null, zmiana = null, niedokonczona = null, zakonczona = null, trwaZmiana = false, sprzatnijWydruk = null, qr = null, pasek = null, okno = null, zegar = 0, obserwowany = null, otwierajacy = null;
+  let sprawa = null, rozlaczone = null, zmiana = null, niedokonczona = null, zakonczona = null, starsze = null, trwaZmiana = false, sprzatnijWydruk = null, qr = null, pasek = null, okno = null, zegar = 0, obserwowany = null, otwierajacy = null;
   const pamiec = {};
 
   // ---- Stan ------------------------------------------------------------------------------------------------------
@@ -73,6 +74,8 @@
     rozlaczone = null;
     niedokonczona = null;
     zakonczona = null;
+    starsze?.przerwanie?.abort();
+    starsze = null;
     pasek?.remove();
     pasek = null;
     otwierajacy = null;
@@ -134,7 +137,7 @@
       if (!obszar || obszar.dataset.zajety) return;
       if (!okno) otwierajacy = guzik;
       const czyje = osoba(), napis = guzik.textContent;
-      const aktualne = () => guzik.isConnected && Boolean(sprawa || rozlaczone || zmiana || niedokonczona || zakonczona) && czyje !== '' && osoba() === czyje;
+      const aktualne = () => guzik.isConnected && Boolean(sprawa || rozlaczone || zmiana || niedokonczona || zakonczona || starsze) && czyje !== '' && osoba() === czyje;
       obszar.dataset.zajety = '1';
       blad.textContent = '';
       guzik.disabled = true;
@@ -193,6 +196,8 @@
     okno = null;
     sprzatnijWydruk?.();
     if (!trwaZmiana) zmiana = null;
+    starsze?.przerwanie?.abort();
+    starsze = null;
     zamykane.close();
     zamykane.remove();
     const cel = otwierajacy?.isConnected && !otwierajacy.disabled ? otwierajacy : pasek?.querySelector('button');
@@ -209,7 +214,7 @@
     if (!okno?.isConnected) {
       okno = el('dialog', { class: 'vilda-kod-okno', 'aria-labelledby': 'vilda-kod-tytul' });
       okno.addEventListener('close', zamknij);
-      okno.addEventListener('cancel', zdarzenie => { if (qr?.konczy || trwaZmiana) zdarzenie.preventDefault(); });
+      okno.addEventListener('cancel', zdarzenie => { if (qr?.konczy || trwaZmiana || starsze?.trwa) zdarzenie.preventDefault(); });
       d.body.append(okno);
       if (d.activeElement !== d.body) otwierajacy = d.activeElement;
       okno.showModal();
@@ -670,6 +675,371 @@
   w.addEventListener('storage', zdarzenie => { if (osoba() && zdarzenie.key === 'vilda-sync-v4:' + osoba()) void zmianaKodu({ userId: osoba() }); });
   w.addEventListener('vilda:sync-epoch-required', () => { if (niedokonczona || zmiana?.kod) void zmianaKodu({ userId: osoba() }); });
 
+  // ---- Starsze wersje kartoteki ----------------------------------------------------------------------------------
+  /* P-STARSZE-WERSJE. Oglądanie i porównanie niczego nie zapisują. Wybrane dane wracają jako nowe zmiany, po zapisaniu kopii obecnej
+     kartoteki. Odszyfrowana wersja jest tylko w pamięci otwartego okna i znika z jego zamknięciem albo z blokadą konta. */
+  const ODMIANY = { karta: ['karta', 'karty', 'kart'], wizyta: ['wizyta', 'wizyty', 'wizyt'], notatka: ['notatka', 'notatki', 'notatek'], rok: ['rok', 'lata', 'lat'], miesiac: ['miesiąc', 'miesiące', 'miesięcy'] };
+  function ile(n, slowo) {
+    const [jedna, kilka, wiele] = ODMIANY[slowo];
+    return n + ' ' + (n === 1 ? jedna : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? kilka : wiele);
+  }
+  const kalendarz = czas => new Date(czas - new Date(czas).getTimezoneOffset() * MINUTA).toISOString().slice(0, 10);
+  function zastapiona(czas) {
+    const dnia = kalendarz(czas), dzis = Date.now();
+    return (dnia === kalendarz(dzis) ? 'dziś' : dnia === kalendarz(dzis - DOBA) ? 'wczoraj' : dzien(czas)) + ', ' + godzina(czas);
+  }
+  /** Data wizyty: rok tylko wtedy, gdy nie jest bieżący. */
+  function dataWizyty(iso) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(iso || '')) return 'bez daty';
+    const [rok, miesiac, dnia] = iso.split('-').map(Number);
+    return new Date(rok, miesiac - 1, dnia).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', ...(rok !== new Date().getFullYear() && { year: 'numeric' }) });
+  }
+  const nazwaWersji = x => x.kind === 'last' || !liczba(x.replacedAt) ? 'tuż przed obecną' : 'do ' + zastapiona(x.replacedAt);
+  const wielka = tekst => tekst.charAt(0).toUpperCase() + tekst.slice(1);
+  const megabajty = n => n < 100000 ? 'poniżej 0,1 MB' : (n / 1e6).toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB';
+  const dzial = tekst => el('h3', { class: 'vilda-kod-dzial', text: tekst });
+  const malyGuzik = (tekst, dzialanie, opisany) => { const guzik = przycisk(tekst, dzialanie, 'ghost vilda-auth-btn-small'); if (opisany) guzik.setAttribute('aria-describedby', opisany); return guzik; };
+  const maPro = () => { try { return typeof w.VildaProAccess?.hasAccess !== 'function' || w.VildaProAccess.hasAccess() === true; } catch { return false; } };
+  /** Plan jest właśnie potwierdzany: chwilę później odpowiedź może być inna, więc niczego nie obiecujemy. */
+  const planNieznany = () => { try { return !maPro() && w.VildaProAccess?.getDisplayState?.() === 'unknown'; } catch { return false; } };
+  /** Powód, dla którego to urządzenie tylko ogląda, albo ''. */
+  function tylkoOgladanie() {
+    if (!w.VildaEpochSync.publicationAllowed(sejf())) return 'To urządzenie ma dostęp tylko do odczytu, więc nie może przywracać danych.';
+    if (planNieznany()) return 'Aplikacja sprawdza jeszcze Twój plan. Otwórz tę wersję ponownie za chwilę.';
+    return tryb() === 'chmura' && !maPro() ? 'Plan PRO jest nieaktywny, a to konto nie zapisuje kartoteki na tym komputerze. Przywrócone dane nie miałyby gdzie zostać.' : '';
+  }
+
+  /** Woła vilda_epoch_sync.js po wybraniu „Pokaż starsze wersje” w Ustawieniach. */
+  async function starszeWersje({ userId }) {
+    if (!osoba() || userId !== osoba() || trwaZmiana || okno || tryb() === 'jednorazowo') return;
+    let stanSejfu;
+    try { stanSejfu = await sejf().getSyncEpochStatus(); } catch { return; }
+    if (userId !== osoba() || okno) return;
+    obserwuj();
+    if (stanSejfu.relinkRequired) { await rozlaczenie({ userId, otworz: true }); return; }
+    if (stanSejfu.started) { await zmianaKodu({ userId, krok: 'zmien' }); return; }
+    if (!stanSejfu.active || stanSejfu.erased) return;
+    await pokazListe();
+  }
+  const zamknijWersje = () => przycisk('Zamknij', zamknij, 'ghost');
+  /** Ekran na czas pobierania. Zwraca warunek: to okno nadal czeka na ten sam wynik. */
+  function czekaj(dalszy, poczatek, akcent, tekst) {
+    starsze?.przerwanie?.abort();
+    const userId = osoba(), biezace = starsze = { ...dalszy, userId };
+    pokaz([tytul(poczatek, akcent), el('p', { class: 'vilda-auth-subtitle', role: 'status', text: tekst }), el('div', { class: 'vilda-auth-actions' }, [zamknijWersje()])], 'starsze');
+    return () => starsze === biezace && osoba() === userId && okno?.dataset.ekran === 'starsze';
+  }
+  async function pokazListe(komunikat) {
+    const aktualne = czekaj({}, 'Starsze wersje', 'kartoteki', 'Pobieranie listy…');
+    let odpowiedz;
+    try { odpowiedz = await w.VildaEpochSync.olderVersions(sejf()); }
+    catch (x) { if (aktualne()) ekranBezWersji(x, () => pokazListe()); return; }
+    if (aktualne()) ekranWersji(odpowiedz, komunikat);
+  }
+  function ekranWersji(odpowiedz, komunikat) {
+    const wersje = (Array.isArray(odpowiedz.versions) ? odpowiedz.versions : []).filter(x => liczba(x?.epoch) && liczba(x.sequence) && typeof x.digest === 'string' && x.epoch <= odpowiedz.currentEpoch);
+    const koperta = x => (Array.isArray(odpowiedz.capsules) ? odpowiedz.capsules : []).find(y => y?.epoch === x.epoch)?.recoveryCapsule || '';
+    const obecne = wersje.filter(x => x.epoch === odpowiedz.currentEpoch), wszystkieDawne = wersje.filter(x => x.epoch !== odpowiedz.currentEpoch), dawne = wszystkieDawne.filter(koperta);
+    const blad = poleBledu();
+    if (komunikat) blad.textContent = komunikat;
+    const wiersz = (x, i, dawna) => {
+      const id = 'vilda-kod-wersja-' + (dawna ? 'd' : 'o') + i;
+      return el('li', {}, [
+        el('p', { id }, [el('strong', { text: wielka(nazwaWersji(x)) }),
+          (liczba(x.until) ? 'Zachowana do ' + dzien(x.until) : 'Zniknie przy następnym zapisie') + (liczba(x.size) ? ', ' + megabajty(x.size) : ''),
+          dawna ? el('span', { text: 'Potrzebny poprzedni kod' }) : null]),
+        el('div', {}, [malyGuzik('Zobacz', () => { if (dawna) ekranPoprzedniegoKodu(x, koperta(x)); else void otworzWersje(x); }, id)])
+      ]);
+    };
+    pokaz([
+      tytul('Starsze wersje', 'kartoteki'),
+      opis(wersje.length ? 'Gdy coś zostało usunięte lub zmienione przez pomyłkę. Samo oglądanie niczego nie zmienia.' : 'Serwer nie ma jeszcze żadnej starszej wersji. Pojawią się po kolejnych zapisach.'),
+      obecne.length ? el('ul', { class: 'vilda-kod-lista' }, obecne.map((x, i) => wiersz(x, i))) : null,
+      ...(dawne.length ? [dzial('Sprzed zmiany kodu'), el('ul', { class: 'vilda-kod-lista' }, dawne.map((x, i) => wiersz(x, i, true)))] : []),
+      dawne.length < wszystkieDawne.length ? uwaga('', 'Części wersji sprzed zmiany kodu nie można stąd otworzyć.') : null,
+      blad,
+      el('div', { class: 'vilda-auth-actions' }, [zamknijWersje()])
+    ], 'starsze');
+  }
+  function ekranPoprzedniegoKodu(wersja, koperta, komunikat) {
+    const blad = poleBledu(), kod = poleKodu();
+    if (komunikat) blad.textContent = komunikat;
+    pokaz([
+      tytul('Wpisz', 'poprzedni kod'),
+      opis('Ta wersja jest sprzed zmiany kodu. Otworzy ją tylko kod, który działał wcześniej.'),
+      pole('Poprzedni kod odzyskiwania', kod),
+      uwaga('', 'Kod sprawdza to urządzenie. Hasło ani nowy kod nie otworzą tej wersji.'), blad,
+      el('div', { class: 'vilda-auth-actions' }, [
+        przycisk('Otwórz wersję', () => {
+          if (!kod.value.trim()) { blad.textContent = 'Wpisz poprzedni kod.'; kod.focus(); return; }
+          void otworzWersje(wersja, { code: bezOdstepow(kod.value), capsule: koperta });
+        }),
+        przycisk('Wstecz', () => { void pokazListe(); }, 'ghost')
+      ])
+    ], 'starsze');
+  }
+  async function otworzWersje(wersja, poprzedni) {
+    const przerwanie = new AbortController();
+    const aktualne = czekaj({ wersja, przerwanie }, 'Wersja', nazwaWersji(wersja), 'Pobieranie i porównywanie z obecną kartoteką…'), postep = okno.querySelector('[role=status]');
+    try {
+      // Najpierw zmiany z innych urządzeń, żeby nowa wizyta nie wyglądała na usuniętą. Samo pobranie nie kasuje żadnej wersji.
+      let niepelne = true;
+      if (w.VildaSyncIntegration?.isSyncEnabled?.() !== false) {
+        try { if (!w.VildaSync) await w.VildaSession?.ensureSyncLoaded?.(); await w.VildaSync.syncPull(); niepelne = false; } catch { /* porównanie pokaże ostrzeżenie */ }
+        if (!aktualne()) return;
+      }
+      try { await w.VildaProAccess?.waitForRenewal?.(); } catch { /* plan sprawdza każdy ekran */ }
+      if (!aktualne()) return;
+      const dane = await w.VildaEpochSync.readOlderVersion(sejf(), wersja, poprzedni);
+      if (!aktualne()) return;
+      const wynik = await sejf().compareOlderVersion(dane, { signal: przerwanie.signal, onProgress: (ktora, razem) => { if (razem > 50 && ktora % 10 === 0 && aktualne()) postep.textContent = 'Porównywanie kart: ' + ktora + ' z ' + razem + '…'; } });
+      if (!aktualne()) return;
+      starsze = { userId: osoba(), wersja, dane, wynik, niepelne, wybor: new Map(), obejrzane: new Set() };
+      ekranPorownania();
+    } catch (x) {
+      if (!aktualne()) return;
+      if (x?.code === 'SYNC_PREVIOUS_CODE_OTHER' || x?.code === 'SYNC_RECOVERY_INVALID') { ekranPoprzedniegoKodu(wersja, poprzedni?.capsule, opisBledu(x)); return; }
+      if (x?.remoteCode === 'version_not_found') { void pokazListe('Tej wersji już nie ma na serwerze. Wybierz inną.'); return; }
+      ekranBezWersji(x, () => otworzWersje(wersja, poprzedni));
+    }
+  }
+  function ekranBezWersji(x, ponow) {
+    const siec = x?.name === 'AbortError' || x instanceof TypeError || x?.code === 'TIMEOUT';
+    pokaz([
+      tytul('Nie można teraz', 'odczytać wersji'),
+      opis('Obecna kartoteka działa bez zmian.'),
+      wiersze([['Pacjenci i wizyty', tryb() === 'trwale' ? 'Są na tym urządzeniu' : 'Bez zmian'], ['Starsze wersje', 'Chwilowo niedostępne', true]]),
+      uwaga('', siec ? 'Brak odpowiedzi serwera. Sprawdź internet i spróbuj ponownie.' : x?.httpStatus || !x?.message ? 'Spróbuj za kilka minut. Jeśli to się powtarza, napisz do nas.' : opisBledu(x)),
+      el('div', { class: 'vilda-auth-actions' }, [przycisk('Spróbuj ponownie', () => { void ponow(); }), zamknijWersje()])
+    ], 'starsze');
+  }
+
+  // Treść wizyty: pola opisane po polsku, a reszta pod nazwą, pod którą jest zapisana.
+  const POLA = new Map([['user.weight', 'Masa ciała'], ['user.height', 'Wzrost'], ['name', 'Imię i nazwisko'], ['user.firstName', 'Imię'], ['user.lastName', 'Nazwisko'], ['visitTitle', 'Tytuł wizyty'],
+    ['visit.clinicalDateISO', 'Data wizyty'], ['user.measuredAtISO', 'Data pomiaru'], ['user.dobISO', 'Data urodzenia'], ['user.sex', 'Płeć'], ['user.age', 'Wiek, lata'], ['user.ageMonths', 'Wiek, dodatkowe miesiące'],
+    ['user.waist', 'Obwód talii'], ['user.hip', 'Obwód bioder'], ['user.tannerStage', 'Stopień Tannera'], ['bp.systolic', 'Ciśnienie skurczowe'], ['bp.diastolic', 'Ciśnienie rozkurczowe'], ['bp.heartRate', 'Tętno'],
+    ['advanced.boneAgeYears', 'Wiek kostny, lata'], ['advanced.motherHeight', 'Wzrost matki'], ['advanced.fatherHeight', 'Wzrost ojca'],
+    // Notatka.
+    ['category', 'Rodzaj'], ['medication.name', 'Lek'], ['medication.action', 'Leczenie'], ['medication.dose', 'Dawka'], ['medication.doseNum', 'Dawka, liczba'], ['medication.doseUnit', 'Dawka, jednostka'], ['medication.freq', 'Jak często'], ['medication.previousDose', 'Poprzednia dawka'],
+    ['labResult.test', 'Badanie'], ['labResult.value', 'Wynik'], ['labResult.valueNum', 'Wynik, liczba'], ['labResult.unit', 'Jednostka'], ['labResult.norm', 'Norma'], ['igf1.value', 'IGF-1'], ['igf1.unit', 'IGF-1, jednostka'],
+    ['dueDateISO', 'Termin'], ['dueTime', 'Godzina'], ['durationMin', 'Czas trwania'], ['completedAtISO', 'Wykonano'], ['noShowAtISO', 'Nieobecność'], ['externalName', 'Osoba spoza bazy'], ['procedureType', 'Procedura'], ['waitlistPriority', 'Pilność'], ['recheckDays', 'Kontrola za, dni'],
+    ['seriesRule.stepDays', 'Powtarzanie co, dni'], ['seriesRule.horizonMonths', 'Powtarzanie przez, miesiące'], ['seriesRule.anchorISO', 'Powtarzanie od'], ['seriesRule.time', 'Powtarzanie, godzina'], ['seriesRule.durationMin', 'Powtarzanie, czas trwania']]);
+  const JEDNOSTKI = { 'user.weight': 'kg', 'user.height': 'cm', 'user.waist': 'cm', 'user.hip': 'cm', 'advanced.motherHeight': 'cm', 'advanced.fatherHeight': 'cm', 'bp.systolic': 'mmHg', 'bp.diastolic': 'mmHg', 'bp.heartRate': '/min', durationMin: 'min', 'seriesRule.durationMin': 'min' };
+  const ZNACZENIA = { category: { followup: 'Kontrola', observation: 'Obserwacja', treatment: 'Leczenie', 'wynik-badania': 'Badanie', 'wynik-klirens': 'Klirens', procedura: 'Procedura', absence: 'Nieobecność', 'gh-therapy': 'Terapia GH', 'reminder-contact': 'Kontakt z pacjentem', 'reminder-exam': 'Organizacja badania', 'reminder-task': 'Sprawa do wykonania', 'reminder-other': 'Inne' },
+    'medication.action': { start: 'rozpoczęcie', change: 'zmiana', stop: 'zakończenie' }, waitlistPriority: { urgent: 'pilne', normal: 'zwykłe' } };
+  const TECHNICZNE = /^(_|timestampISO|removedMeasurements|visitContext\.|treatmentContext\.(schemaVersion|version|kind|id)$|treatmentContext\..*(\.id|diagnosisIds\[\d+\])$|treatmentContext\..*visitContext\.|labResult\.\w+\.(schemaVersion|kind)$|visit\.(?!clinicalDateISO)|.*easurementUid$)/;
+  function tresc(payload) {
+    const pola = new Map();
+    const dodaj = (sciezka, x) => {
+      if (TECHNICZNE.test(sciezka) || x == null || x === '') return;
+      if (typeof x === 'object') { for (const [k, y] of Object.entries(x)) dodaj(sciezka + (Array.isArray(x) ? '[' + (Number(k) + 1) + ']' : '.' + k), y); return; }
+      pola.set(sciezka, x);
+    };
+    for (const [k, x] of Object.entries(payload || {})) dodaj(k, x);
+    // Te same dwie liczby zapisane drugi raz.
+    for (const [kopia, zrodlo] of [['advanced.data.currentHeight', 'user.height'], ['advanced.data.currentWeight', 'user.weight']]) if (pola.get(kopia) === pola.get(zrodlo)) pola.delete(kopia);
+    return pola;
+  }
+  function wartosc(sciezka, x) {
+    if (x === undefined) return 'brak';
+    if (typeof x === 'boolean') return x ? 'tak' : 'nie';
+    if (/ISO$/.test(sciezka) && /^\d{4}-\d\d-\d\d$/.test(x)) return x.split('-').reverse().join('.');
+    if (sciezka === 'dueDateISO') return x.slice(0, 10).split('-').reverse().join('.');
+    if (sciezka === 'completedAtISO' || sciezka === 'noShowAtISO') return kalendarz(Date.parse(x)).split('-').reverse().join('.') + ', ' + godzina(Date.parse(x));
+    if (ZNACZENIA[sciezka]?.[x]) return ZNACZENIA[sciezka][x];
+    if (sciezka === 'user.sex') return x === 'M' ? 'męska' : x === 'F' || x === 'K' ? 'żeńska' : String(x);
+    return (typeof x === 'number' ? String(x).replace('.', ',') : String(x)) + (JEDNOSTKI[sciezka] ? ' ' + JEDNOSTKI[sciezka] : '');
+  }
+  const nazwane = sciezki => [...POLA.keys()].filter(x => sciezki.has(x)), pozostale = sciezki => [...sciezki].filter(x => !POLA.has(x));
+  /** Zwijana część z długą listą pól; rysowana dopiero po otwarciu. */
+  function zwiniete(napis, buduj) {
+    const calosc = el('details', { class: 'vilda-kod-bez-kamery' }, [el('summary', { text: napis })]);
+    calosc.addEventListener('toggle', () => { if (calosc.open && calosc.childElementCount === 1) calosc.append(buduj()); });
+    return calosc;
+  }
+  function tabela(sciezki, obecna, zWersji) {
+    const komorka = (tekst, cechy) => el('td', { text: tekst, ...cechy });
+    return el('table', { class: 'vilda-kod-porownanie' }, [
+      el('thead', {}, [el('tr', {}, [el('th', { scope: 'col', 'aria-label': 'Pole' }), el('th', { scope: 'col', text: 'Obecna' }), el('th', { scope: 'col', text: 'Z tej wersji' })])]),
+      el('tbody', {}, sciezki.map(x => el('tr', obecna.get(x) !== zWersji.get(x) ? { class: 'vilda-kod-inne' } : {}, [el('th', { scope: 'row', text: POLA.get(x) || x }), komorka(wartosc(x, obecna.get(x))), komorka(wartosc(x, zWersji.get(x)))])))
+    ]);
+  }
+  function widokWizyty(payload) {
+    const pola = tresc(payload), sciezki = new Set(pola.keys()), inne = pozostale(sciezki);
+    return [wiersze(nazwane(sciezki).map(x => [POLA.get(x), wartosc(x, pola.get(x))])),
+      inne.length ? zwiniete('Pozostałe zapisane pola (' + inne.length + ')', () => wiersze(inne.map(x => [x, wartosc(x, pola.get(x))]))) : null];
+  }
+  const nazwaNotatki = x => (x.title ? 'Notatka „' + x.title + '”' : 'Notatka') + (x.date ? ', ' + dataWizyty(x.date) : '');
+
+  const uwagaDoPrzeniesionej = x => x.fixed === 'trash' ? 'Nowsza treść jest w Koszu zapisów, przywróć ją stamtąd' : 'Karta jest połączona z inną' + (x.target ? ' (' + x.target + ')' : '') + '. Sprawdź jej Kosz zapisów';
+  function wrocDoPorownania(klucz) {
+    const miejsce = starsze.przewiniecie || 0;
+    ekranPorownania();
+    okno.scrollTop = miejsce;
+    [...okno.querySelectorAll('[data-klucz]')].find(x => x.dataset.klucz === klucz)?.focus({ preventScroll: true });
+  }
+  function ekranPorownania() {
+    const { wersja, wynik, wybor, obejrzane } = starsze, odczyt = tylkoOgladanie(), nazwa = nazwaWersji(wersja);
+    const usuniete = [
+      ...wynik.cards.map(x => ({ klucz: 'k' + x.patientId, rodzaj: 'cards', x, osoba: x.name || 'Karta bez nazwiska', opis: ['Cała karta: ' + ile(x.visits.length, 'wizyta') + (x.notes.length ? ', ' + ile(x.notes.length, 'notatka') : ''), x.similar ? 'W kartotece jest inna karta o tym nazwisku' : ''] })),
+      ...wynik.visits.map(x => ({ klucz: 'w' + x.patientId + '/' + x.visitId, rodzaj: 'visits', x, osoba: x.name, stala: Boolean(x.fixed), opis: ['1 wizyta, ' + dataWizyty(x.date),
+        x.fixed ? uwagaDoPrzeniesionej(x) : x.newer ? 'Nowsza treść z Kosza zostanie w jej historii' : '', x.sameDay ? 'W karcie jest inna wizyta z tego dnia' : ''] })),
+      ...wynik.notes.map(x => ({ klucz: 'n' + x.id, rodzaj: 'notes', x, osoba: x.name, stala: Boolean(x.fixed), opis: [nazwaNotatki(x), x.fixed ? 'Karta jest połączona z inną' + (x.target ? ' (' + x.target + ')' : '') + '. Tej notatki nie ma w Koszu, skopiuj jej treść z podglądu' : ''] }))
+    ];
+    const zmienione = [
+      ...wynik.changed.map(x => ({ klucz: 'z' + x.patientId + '/' + x.visitId, rodzaj: 'changed', x, osoba: x.name, stala: Boolean(x.fixed), opis: ['1 wizyta, ' + dataWizyty(x.date), x.fixed ? 'Tylko do obejrzenia' : ''] })),
+      ...wynik.changedNotes.map(x => ({ klucz: 'm' + x.id, rodzaj: 'changedNotes', x, osoba: x.name, stala: true, opis: [nazwaNotatki({ ...x.then, date: x.date }), 'Tylko do obejrzenia'] })),
+      ...wynik.details.map(x => ({ klucz: 'o' + x.patientId, x, osoba: x.name || x.then, stala: true, bezPodgladu: true, opis: ['Dane osobowe pacjenta', x.then && x.then !== x.name ? 'W tej wersji: ' + x.then : 'Zmienione, tylko do wiadomości'] }))
+    ];
+    const doPrzywrocenia = usuniete.filter(p => !p.stala);
+    const liczby = wiersze([wynik.plans ? ['Zmienione plany opieki', wynik.plans + ', bez porównania'] : null, wynik.same ? ['Bez zmian', ile(wynik.same, 'karta')] : null, wynik.added ? ['Dodane później', ile(wynik.added, 'karta') + (odczyt ? '' : wynik.added === 1 ? ', zostanie' : ', zostaną')] : null,
+      wynik.unreadable ? ['Nie udało się porównać', ile(wynik.unreadable, 'karta'), true] : null]);
+    const zakres = uwaga('', 'Porównujemy karty, wizyty i notatki pacjentów. Notatnika, list pacjentów i terminów spoza kart tu nie ma.');
+    const ostrzezenie = starsze.niepelne ? uwaga('Nie pobrano zmian z innych urządzeń.', 'Część danych może być na nich nadal, choć tu wygląda na usuniętą.', true) : null;
+    if (!usuniete.length && !zmienione.length) {
+      pokaz([
+        tytul('Nie ma nic', 'do przywrócenia'),
+        opis((wynik.unreadable ? 'W pozostałych kartach nic nie zginęło: wizyty i notatki pacjentów z wersji ' : 'Karty, wizyty i notatki pacjentów z wersji ') + nazwa + ' są w obecnej kartotece.'), ostrzezenie, liczby, zakres,
+        uwaga('', 'Szukasz czegoś usuniętego wcześniej? Sprawdź starszą wersję. Pojedyncze wizyty mogą też być w Koszu zapisów.'),
+        el('div', { class: 'vilda-auth-actions' }, [przycisk('Inna wersja', () => { void pokazListe(); }), przycisk('Kosz zapisów', () => przejdz('settings-section-backup'), 'ghost')])
+      ], 'starsze');
+      return;
+    }
+    const dalej = przycisk('Dalej', ekranPrzywracania), odswiez = () => { dalej.disabled = !wybor.size; dalej.textContent = wybor.size ? 'Dalej, wybrane: ' + wybor.size : 'Zaznacz, co ma wrócić'; };
+    let numer = 0;
+    const wiersz = (p, porownaj) => {
+      const id = 'vilda-kod-dane-' + ++numer, napisy = el('span', { id }, [el('strong', { text: p.osoba }), ...p.opis.filter(Boolean).map(t => el('span', { text: t }))]);
+      const otworz = () => { starsze.przewiniecie = okno.scrollTop; if (porownaj) ekranRoznicy(p); else ekranPodgladu(p); };
+      if (p.bezPodgladu) return el('li', {}, [el('p', {}, [napisy])]);
+      const guzik = malyGuzik(porownaj ? 'Porównaj' : 'Zobacz', otworz, id);
+      guzik.dataset.klucz = p.klucz;
+      if (odczyt || p.stala) return el('li', {}, [el('p', {}, [napisy]), el('div', {}, [guzik])]);
+      const znacznik = el('input', { type: 'checkbox' });
+      znacznik.checked = wybor.has(p.klucz);
+      znacznik.addEventListener('change', () => {
+        // Starszej treści nie wybiera się w ciemno.
+        if (znacznik.checked && porownaj && !obejrzane.has(p.klucz)) { znacznik.checked = false; otworz(); return; }
+        if (znacznik.checked) wybor.set(p.klucz, p); else wybor.delete(p.klucz);
+        odswiez();
+      });
+      return el('li', {}, [el('label', { class: 'vilda-kod-klucze' }, [znacznik, napisy]), el('div', {}, [guzik])]);
+    };
+    const lista = (pozycje, porownaj) => el('ul', { class: 'vilda-kod-lista' }, pozycje.map(p => wiersz(p, porownaj)));
+    odswiez();
+    pokaz([
+      ...(odczyt ? [tytul('Tu możesz tylko', 'oglądać'), opis(odczyt)] : [tytul('Wersja', nazwa), opis('Porównanie z obecną kartoteką. Zaznacz, co ma wrócić.')]),
+      ostrzezenie,
+      ...(usuniete.length ? [dzial('Usunięte później'), lista(usuniete)] : []),
+      !odczyt && doPrzywrocenia.length > 3 ? przycisk('Zaznacz wszystkie usunięte', () => { doPrzywrocenia.forEach(p => wybor.set(p.klucz, p)); starsze.przewiniecie = okno.scrollTop; wrocDoPorownania(''); }, 'ghost vilda-auth-btn-subtle') : null,
+      ...(zmienione.length ? [dzial('Zmienione później'), lista(zmienione, true)] : []),
+      liczby, zakres,
+      odczyt && !planNieznany() ? uwaga('', w.VildaEpochSync.publicationAllowed(sejf()) ? 'Po włączeniu PRO otwórz tę wersję jeszcze raz i przywróć dane.' : 'Otwórz tę samą wersję na urządzeniu z pełnymi prawami i tam przywróć dane.') : null,
+      el('div', { class: 'vilda-auth-actions' }, [odczyt ? null : dalej, przycisk('Inna wersja', () => { void pokazListe(); }, 'ghost')])
+    ], 'starsze');
+  }
+  function ekranPodgladu({ klucz, rodzaj, x, osoba: kto }) {
+    const notatka = n => el('div', {}, [el('p', { class: 'vilda-kod-tresc', text: n.category === 'care-plan' ? 'Plan opieki. Jego treść zobaczysz po przywróceniu.' : n.body || 'Bez treści.' }),
+      ...(n.category !== 'care-plan' && tresc(n.data).size ? widokWizyty(n.data) : [])]);
+    pokaz([
+      rodzaj === 'cards' ? tytul(kto, 'cała karta') : tytul(kto, rodzaj === 'visits' ? dataWizyty(x.date) : x.title || 'notatka'),
+      opis('Tak wyglądały te dane w wersji ' + nazwaWersji(starsze.wersja) + '.'),
+      ...(rodzaj === 'cards' ? [
+        ...x.visits.map(y => zwiniete('Wizyta, ' + dataWizyty(y.date), () => el('div', {}, widokWizyty(y.payload)))),
+        ...x.notes.map(y => zwiniete(nazwaNotatki(y), () => notatka(y)))
+      ] : rodzaj === 'visits' ? widokWizyty(x.payload) : [notatka(x)]),
+      el('div', { class: 'vilda-auth-actions' }, [przycisk('Wstecz', () => wrocDoPorownania(klucz), 'ghost')])
+    ], 'starsze');
+  }
+  function ekranRoznicy(p) {
+    const { x, klucz } = p, wstecz = przycisk('Wstecz', () => wrocDoPorownania(klucz), 'ghost');
+    if (p.rodzaj === 'changedNotes') {
+      const inne = ['title', 'body', 'date', 'age'].every(y => x.now[y] === x.then[y]), innyWiek = x.now.age !== x.then.age;
+      const wiek = n => typeof n !== 'number' ? 'nie podano' : [n >= 12 ? ile(Math.floor(n / 12), 'rok') : '', n % 12 || !n ? ile(n % 12, 'miesiac') : ''].filter(Boolean).join(' i ');
+      const strona = (nazwa, n) => [dzial(nazwa), n.date ? opis('Data: ' + dataWizyty(n.date)) : null, innyWiek ? opis('Wiek pacjenta: ' + wiek(n.age)) : null, n.title ? el('p', { class: 'vilda-kod-tresc' }, [el('strong', { text: n.title })]) : null, el('p', { class: 'vilda-kod-tresc', text: n.body || 'Bez treści.' })];
+      const dane = [x.now, x.then].map(n => tresc({ ...n.data, category: n.category })), pola = new Set([...dane[0].keys(), ...dane[1].keys()].filter(y => dane[0].get(y) !== dane[1].get(y)));
+      const glowne = nazwane(pola), reszta = pozostale(pola);
+      pokaz([tytul(x.name, 'notatka'),
+        ...(inne ? [opis('Tytuł, treść i data są takie same.'), ...strona('Notatka', x.now)] : [...strona('Obecna', x.now), ...strona('Z tej wersji', x.then)]),
+        inne && !pola.size ? opis('Różnią się tylko powiązania tej notatki, na przykład z wizytą.') : null,
+        glowne.length ? dzial('Różnice') : null, glowne.length ? tabela(glowne, ...dane) : null,
+        reszta.length ? zwiniete('Pozostałe różnice (' + reszta.length + ')', () => tabela(reszta, ...dane)) : null,
+        uwaga('', 'Notatek nie da się tędy podmienić. Potrzebny fragment możesz skopiować do nowej notatki.'),
+        el('div', { class: 'vilda-auth-actions' }, [wstecz])], 'starsze');
+      return;
+    }
+    const obecna = tresc(x.now), zWersji = tresc(x.then), wszystkie = new Set([...obecna.keys(), ...zWersji.keys()]);
+    const rozne = new Set([...wszystkie].filter(y => obecna.get(y) !== zWersji.get(y))), glowne = nazwane(new Set([...rozne, ...['user.weight', 'user.height'].filter(y => wszystkie.has(y))])), inne = pozostale(rozne);
+    starsze.obejrzane.add(klucz);
+    const tylko = tylkoOgladanie() || p.stala;
+    const opcja = (nazwa, tekst, zaznaczona) => {
+      const pole1 = el('input', { type: 'radio', name: 'vilda-kod-tresc' });
+      pole1.checked = zaznaczona;
+      return [pole1, el('label', { class: 'vilda-kod-klucze' }, [pole1, el('span', {}, [el('strong', { text: nazwa }), tekst])])];
+    };
+    const [, zostaw] = opcja('Obecna', 'Nic się nie zmieni.', !starsze.wybor.has(klucz)), [starsza, przywroc] = opcja('Z tej wersji', 'Obecna treść zostanie w historii tej wizyty.', starsze.wybor.has(klucz));
+    pokaz([
+      tytul(x.name, dataWizyty(x.date)),
+      opis(tylko ? 'Ta wizyta była później zmieniona.' : 'Ta wizyta była później zmieniona. Która treść ma obowiązywać?'),
+      tabela(glowne, obecna, zWersji),
+      inne.length ? zwiniete('Pozostałe różnice (' + inne.length + ')', () => tabela(inne, obecna, zWersji)) : null,
+      p.stala ? uwaga('', x.fixed === 'conflict' ? 'Ta wizyta ma nierozstrzygnięte korekty. Najpierw porównaj je w Gabinecie.' : x.fixed === 'moved' ? 'Ta karta jest teraz połączona z inną. Popraw wizytę w połączonej karcie na podstawie tego porównania.' : x.fixed === 'pending' ? 'Aplikacja sprawdza jeszcze Twój plan. Otwórz tę wersję ponownie za chwilę.' : 'Tej treści nie da się przywrócić automatycznie. Popraw wizytę ręcznie na podstawie tego porównania.') : null,
+      ...(tylko ? [] : [el('div', { class: 'vilda-kod-wybor', role: 'radiogroup', 'aria-label': 'Obowiązująca treść wizyty' }, [zostaw, przywroc])]),
+      el('div', { class: 'vilda-auth-actions' }, [
+        tylko ? null : przycisk('Zapisz wybór', () => { if (starsza.checked) starsze.wybor.set(klucz, p); else starsze.wybor.delete(klucz); wrocDoPorownania(klucz); }), wstecz
+      ])
+    ], 'starsze');
+  }
+  const wierszeWyniku = x => [x.cards ? ['Karty pacjentów', String(x.cards)] : null, x.visits ? ['Pojedyncze wizyty', String(x.visits)] : null, x.changed ? ['Starsza treść wizyty', String(x.changed)] : null, x.notes ? ['Notatki', String(x.notes)] : null];
+  function ekranPrzywracania() {
+    if (tylkoOgladanie()) { ekranPorownania(); return; }
+    const biezace = starsze, blad = poleBledu(), stanKopii = el('p', { class: 'vilda-auth-side-note', role: 'status' }), pro = maPro();
+    const wybrane = rodzaj => [...biezace.wybor.values()].filter(p => p.rodzaj === rodzaj).map(p => p.x);
+    const wybor = { cards: wybrane('cards').map(x => x.patientId), visits: wybrane('visits'), changed: wybrane('changed'), notes: wybrane('notes') };
+    const guzik = guzikZadania('Zapisz kopię i przywróć', 'Przywracanie…', blad, async aktualne => {
+      const pola = [...okno.querySelectorAll('button')].filter(x => !x.disabled);
+      biezace.trwa = true;
+      pola.forEach(x => { x.disabled = true; });
+      let wynik;
+      try {
+        // Bez kopii niczego nie zmieniamy.
+        const kopia = await zapiszKopie(aktualne, stanKopii);
+        if (!aktualne()) return;
+        // Prawa mogły się zmienić, odkąd ten ekran jest otwarty.
+        if (tylkoOgladanie()) { ekranPorownania(); return; }
+        wynik = { ...await sejf().restoreOlderVersion(biezace.dane, wybor), kopia };
+      } finally { biezace.trwa = false; pola.forEach(x => { x.disabled = false; }); }
+      if (aktualne()) void ekranPrzywrocono(wynik, pro);
+    });
+    pokaz([
+      pro ? tytul('Przywróć', 'wybrane dane') : tytul('Przywróć', 'na tym urządzeniu'),
+      wiersze([...wierszeWyniku({ cards: wybor.cards.length, visits: wybor.visits.length, changed: wybor.changed.length, notes: wybor.notes.length }), ['Obecne dane', 'Zostają'], pro ? null : ['Wysyłka na serwer', 'Po włączeniu PRO', true]]),
+      pro ? uwaga('Najpierw aplikacja przygotuje plik z kopią obecnej kartoteki.', 'Potem doda wybrane dane. Pojawią się też na innych Twoich urządzeniach.')
+        : uwaga('Plan PRO jest nieaktywny.', 'Dane wrócą na to urządzenie, ale nie trafią na serwer ani na inne urządzenia.', true),
+      pro ? null : uwaga('', 'Najpierw aplikacja przygotuje plik z kopią obecnej kartoteki.'),
+      biezace.niepelne ? uwaga('Nie pobrano zmian z innych urządzeń.', 'Sprawdź najpierw, czy tych danych tam nie ma.', true) : null,
+      stanKopii, blad,
+      el('div', { class: 'vilda-auth-actions' }, [guzik, przycisk('Wstecz', () => wrocDoPorownania(''), 'ghost')])
+    ], 'starsze');
+  }
+  /** Dane są już na urządzeniu. Wysyłka trwa dalej, także po zamknięciu tego ekranu. */
+  async function ekranPrzywrocono(wynik, pro) {
+    const cokolwiek = wynik.cards + wynik.visits + wynik.changed + wynik.notes > 0;
+    starsze = { userId: osoba() };
+    const lista = wiersze([...wierszeWyniku(wynik), cokolwiek ? ['Wysyłka na serwer', pro ? 'Trwa…' : 'Po włączeniu PRO', !pro] : null]), komunikat = el('div', { role: 'status' });
+    pokaz([
+      cokolwiek ? tytul('Dane są', 'przywrócone') : wynik.failed.some(x => x.partial) ? tytul('Wróciła', 'część danych') : tytul('Nic nie zostało', 'przywrócone'), lista,
+      ...wynik.failed.map(x => uwaga((x.name || 'Jedna karta') + (x.partial ? ': wróciła tylko część danych.' : ': nie udało się.'), x.message, true)),
+      wynik.kopia === 'fsa' ? uwaga('', 'Plik z kopią sprzed przywrócenia jest zapisany.') : uwaga('Sprawdź, czy plik z kopią się zapisał.', 'Szukaj go w pobranych plikach.'),
+      komunikat,
+      el('div', { class: 'vilda-auth-actions' }, [przycisk('Przejdź do kartoteki', zamknij), przycisk('Starsze wersje', () => { void pokazListe(); }, 'ghost')])
+    ], 'starsze');
+    if (!cokolwiek || !pro) return;
+    const powod = await wyslijZalegle(), stanWysylki = [...lista.querySelectorAll('dd')].at(-1);
+    if (!stanWysylki.isConnected) return;
+    stanWysylki.textContent = powod ? 'Czeka' : 'Potwierdzona';
+    if (powod) { stanWysylki.classList.add('vilda-wejscie-wstrzymane'); komunikat.append(uwaga('', powod + (tryb() === 'trwale' ? ' Dane są na tym urządzeniu.' : ' Dane są tylko w tej otwartej karcie. Nie zamykaj jej, dopóki się nie wyślą.'), true)); }
+  }
+
   // ---- Ponowne połączenie ----------------------------------------------------------------------------------------
   const tryb = () => { try { return sejf().isEphemeralMode?.() ? 'jednorazowo' : sejf().isCloudOnlyMode?.() ? 'chmura' : 'trwale'; } catch { return 'trwale'; } };
   /** Urządzenie straciło powiązanie; woła vilda_epoch_sync.js. `otworz`: lekarz wybrał „Połącz ponownie” w Ustawieniach. */
@@ -685,10 +1055,11 @@
       niedokonczona = null;
       zakonczona = null;
       w.clearTimeout(zegar);
-      zamknij();
+      // Trwające przywracanie kończy się i pokazuje wynik. Rozłączenie zgłasza pasek.
+      if (!starsze?.trwa) zamknij();
       rysuj();
     }
-    if (otworz && okno?.dataset.ekran !== 'polaczenie') ekranPolaczenia();
+    if (otworz && !starsze?.trwa && okno?.dataset.ekran !== 'polaczenie') ekranPolaczenia();
   }
   /** Powiązanie mogło wrócić w innej karcie albo po odczycie, który serwer znów przyjął. */
   async function sprawdzPolaczenie() {
@@ -714,7 +1085,8 @@
     if (stary && !stary.konczy) { stary.przerwij.abort(); if (stary.token) try { sejf().cancelQRLogin(stary.token); } catch { /* kod i tak wygaśnie */ } }
   }
   async function zapiszKopie(aktualne, stanKopii) {
-    if (tryb() === 'trwale' && w.VildaFileExport?.exportVaultBackupToFile) await w.VildaFileExport.exportVaultBackupToFile();
+    let sposob = 'download';
+    if (tryb() === 'trwale' && w.VildaFileExport?.exportVaultBackupToFile) sposob = (await w.VildaFileExport.exportVaultBackupToFile())?.method;
     else {
       const kopie = [];
       for (const x of oknaZeZmianami()) kopie.push(await x.VildaVault.exportVaultBackup());
@@ -730,10 +1102,11 @@
       });
       if (kopie.length > 1) {
         stanKopii.textContent = 'Sprawdź, czy zapisały się wszystkie pliki (' + kopie.length + '). Zachowaj je razem: zmiany z otwartych paneli są w osobnych plikach. Otworzy je hasło tego konta.';
-        return;
+        return sposob;
       }
     }
     if (aktualne()) stanKopii.textContent = 'Sprawdź, czy plik się zapisał. Otworzy go hasło tego konta.';
+    return sposob;
   }
   function ekranPolaczenia(komunikat) {
     const blad = poleBledu(), stanKopii = el('p', { class: 'vilda-auth-side-note', role: 'status' }), jak = tryb();
@@ -850,5 +1223,5 @@
 
   // Decyzja w innej karcie tej przeglądarki.
   w.addEventListener('storage', zdarzenie => { if (sprawa && zdarzenie.key === WIDZIANE + sprawa.userId) rysuj(); });
-  w.VildaOstrzezenieKodu = Object.freeze({ stan, rozlaczenie, zmiana: zmianaKodu });
+  w.VildaOstrzezenieKodu = Object.freeze({ stan, rozlaczenie, zmiana: zmianaKodu, starsze: starszeWersje });
 })(typeof window !== 'undefined' ? window : null);
