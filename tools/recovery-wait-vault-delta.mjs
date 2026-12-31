@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // P-ODZYSKIWANIE-Z-OCZEKIWANIEM. The outermost public vault layer, applied after the growth recovery layer: signing in with
 // the written V4 code understands the server's waiting time and case number. Reviewed in the readable fragment.
 const base = '7f6819623b69b07c019ae551f122fccefbbdbe155143bfd4d71e00985aa4563e';
-const integrated = 'a9f823db897f8bf049fe14e4fea5a3b3e7472543d6eec8437435f4757cadc603';
+const integrated = '4d48adcc9bf7bf946b788bb55980c98affc1363d8bd30785999e0195c4fea70b';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./recovery-wait-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'function SyncEpochCase(';
@@ -62,7 +62,7 @@ const edits = [
   // P-STARSZE-WERSJE: chosen data of an older version go through the import of a card, with its owners, trash and one transaction.
   ['async function preparePatientFileImport(payload, id, header, headerCipher, review, options, session, state) {', 'async function preparePatientFileImport(payload, id, header, headerCipher, review, options, session, state, older) {'],
   ["  checkMergedPatientImport(liveHistory,localNotes,", "  if(older && older.basis!==await OlderVersionBasis(adapter,account,id)) throw PatientImportChanged(); check();\n  const replaced=older ? await OlderVersionReplace(older.changes,liveHistory,id,check) : [];\n  for(const {before,after} of replaced)rows.push({store:'snapshots',key:after.snapshotId,before,after});\n  // The limits guard against a foreign file. These data come from this very account.\n  if(!older)checkMergedPatientImport(liveHistory,localNotes,"],
-  ['const newest=await Bng_zPliku(liveHistory,additions,incoming,', 'const newest=await Bng_zPliku(liveHistory,[...additions,...replaced.map(row=>row.after)],incoming,'],
+  ['const newest=await Bng_zPliku(liveHistory,additions,incoming,', '// Only notes come back: the card keeps its header. The technical row of a card without visits may be older.\n  const newest=older && patient && !additions.length && !replaced.length ? patient.headerCipher : await Bng_zPliku(liveHistory,[...additions,...replaced.map(row=>row.after)],incoming,'],
   ["  const saved=patient && additions.reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||'');", "  const saved=patient && [...additions,...replaced.map(row=>({savedAtISO:row.after.updatedAtISO}))].reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||'');"],
   // The clock of the device that deleted the data may run ahead. What comes back must still be later than that deletion.
   ["  const record={patientId:id,headerCipher:newest,", "  const cardTombs=await adapter.listTombstonesForUser(account); check();\n  const cardTomb=cardTombs.find(row=>row.patientId===id);\n  const record={patientId:id,headerCipher:newest,"],
@@ -72,9 +72,9 @@ const edits = [
   ['notes.push(!patient&&!before&&note.updatedAtISO?', 'notes.push((older||!patient)&&!before&&note.updatedAtISO?'],
   ['  return {additions,notes,changes,rescued,shadowKeys,result:{patientId:id,isNew:!patient,', '  return {additions,replaced:replaced.map(row=>row.after),notes,changes,rescued,shadowKeys,result:{patientId:id,isNew:!patient,'],
   // A visit coming back from the trash through an older version takes today's personal data in the same transaction.
-  ['        const restored = [];\n        for (const {entry, payload, marker} of group) {', '        const restored = [], person = options.older ? await OlderVersionSource(rows, original, patientId) : null;\n        guard();\n        for (const {entry, payload, marker} of group) {'],
+  ['        const restored = [];\n        for (const {entry, payload, marker} of group) {', '        const restored = [], person = options.older?.keepPerson ? await OlderVersionSource(rows, original, patientId) : null;\n        guard();\n        for (const {entry, payload, marker} of group) {'],
   ['          const body = Object.assign({}, payload); delete body._visitTrashGroup;\n          const next = Bgw_ustaw(', '          let body = Object.assign({}, payload); delete body._visitTrashGroup;\n          if (person && person.leads(entry)) body = await OlderVersionReturning(body, entry, person.payload) || body;\n          const next = Bgw_ustaw('],
-  ['        updated = restored[0].updatedAtISO;\n', '        updated = restored[0].updatedAtISO;\n        if (options.older) options.older(restored.find(row => row.snapshotId === group[0].marker.head) || restored[0]);\n'],
+  ['        updated = restored[0].updatedAtISO;\n', '        updated = restored[0].updatedAtISO;\n        if (options.older) options.older.returned(restored.find(row => row.snapshotId === group[0].marker.head) || restored[0]);\n'],
   ['importPatientFromEnvelope:ns,', 'importPatientFromEnvelope:ns,compareOlderVersion:OlderVersionCompare,restoreOlderVersion:OlderVersionRestore,'],
 ];
 

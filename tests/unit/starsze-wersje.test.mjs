@@ -439,6 +439,53 @@ describe('Starsza wersja kartoteki', () => {
     }
   });
 
+  it.each([1, 2])('cała karta wraca z nowszymi danymi osobowymi, które zostały w Koszu (wizyt: %i)', async ile => {
+    const { a } = await para();
+    const id = ile === 2 ? await karta(a, 'Dawne') : (await a.savePatient(formularz('Dawne', '2026-12-14', 20), { dedup: false })).patientId;
+    await chwila();
+    const dawna = await kopia(a);
+    await zmienDane(a, id, '2026-12-14');
+    await usunWizyte(a, id, '2026-12-14');
+    await a.removePatient(id); await chwila();
+    expect(await a.restoreOlderVersion(dawna, { cards: [id] })).toMatchObject({ ...nic, cards: 1 });
+    expect(await osoba(a, id)).toEqual(['Nowe Testowy', 'F']);
+    expect((await dzien(a, id, '2026-12-14')).payload.user).toMatchObject({ lastName: 'Nowe', weight: 20 });
+  });
+
+  it.each(['Kosz', 'bez Kosza'])('nierozstrzygnięty spór wraca z tymi samymi stronami (%s)', async droga => {
+    const { a, b } = await para();
+    const id = await karta(a, 'Spor');
+    await poprawMase(a, id, '2026-12-14', 22); await wymien(a, b);
+    await poprawMase(a, id, '2026-12-14', 30); await poprawMase(b, id, '2026-12-14', 40);
+    await wymien(a, b);
+    const strony = async v => { const { payload: p } = await dzien(v, id, '2026-12-14'); return [p, ...p._visitCorrection.alternatives.map(x => x.payload)].map(x => x.user.weight).sort(); };
+    expect(await strony(a)).toEqual([30, 40]);
+    const dawna = await kopia(a);
+    if (droga === 'Kosz') await usunWizyte(a, id, '2026-12-14'); else await a.deleteSnapshot(id, (await dzien(a, id, '2026-12-14')).snapshotId);
+    await zmienDane(a, id, '2026-11-14');
+    const { visits } = await a.compareOlderVersion(dawna);
+    expect(await a.restoreOlderVersion(dawna, { visits })).toMatchObject({ ...nic, visits: 1 });
+    await wymien(a, b);
+    for (const v of [a, b]) { expect(await strony(v)).toEqual([30, 40]); expect(await osoba(v, id)).toEqual(['Nowe Testowy', 'F']); }
+  });
+
+  it('karta bez wizyt: przywrócenie samej notatki nie cofa danych osobowych', async () => {
+    const { a } = await para();
+    const { patientId: id } = await a.savePatient(formularz('Dawne', '2026-12-14', 20), { dedup: false });
+    await a.savePatientNote({ patientId: id, title: 'Morfologia', body: 'Bez odchyleń.', category: 'wynik-badania' }); await chwila();
+    const dawna = await kopia(a);
+    await usunWizyte(a, id, '2026-12-14');
+    const [w] = await a.listTrashedVisits(id);
+    await a.restoreTrashedVisit(id, w.visitId, { trashId: w.trashId }); await chwila();
+    await zmienDane(a, id, '2026-12-14');
+    await usunWizyte(a, id, '2026-12-14');
+    await a.removePatientNote((await a.listPatientNotesForPatient(id))[0].id); await chwila();
+    const { notes } = await a.compareOlderVersion(dawna);
+    expect(await a.restoreOlderVersion(dawna, { notes })).toMatchObject({ ...nic, notes: 1 });
+    expect(await a.listPatientNotesForPatient(id)).toHaveLength(1);
+    expect(await osoba(a, id)).toEqual(['Nowe Testowy', 'F']);
+  });
+
   it.each([['wygasły Kosz', true], ['wygasły Kosz', false], ['kopia w Koszu', true], ['kopia w Koszu', false], ['bez Kosza', true], ['bez Kosza', false]])(
     'urządzenie, które nadal ma wizytę, nie widzi sporu po jej przywróceniu (%s, wcześniejsza poprawka: %s)', async (droga, poprawka) => {
       const { a, b } = await para();

@@ -137,10 +137,9 @@ async function OlderVersionReturning(payload,row,person) {
   const next=OlderVersionPerson(payload,person);
   if(OlderVersionPersonKey(next)===OlderVersionPersonKey(payload)) return null;
   const known=payload._visitCorrection;
-  if(known?.alternatives?.length) return next;
   const main=VisitCorrectionBranch(payload,Bgw_stan(row,payload).cz), reviewedAtISO=new Date().toISOString();
   const at=Date.parse(main.atISO || row.savedAtISO), atISO=Number.isFinite(at) ? new Date(at).toISOString() : reviewedAtISO;
-  next._visitCorrection={version:1,ancestors:[...new Set([...main.ancestors,await VisitCorrectionId(main,Bses_opcje(null))])].sort(),alternatives:[],
+  next._visitCorrection={version:1,ancestors:[...new Set([...main.ancestors,await VisitCorrectionId(main,Bses_opcje(null))])].sort(),alternatives:known?.alternatives || [],
     history:[...(known?.history || []),{payload:main.payload,atISO,reviewedAtISO}],...(known?.growth && {growth:known.growth})};
   VisitCorrectionValidate(next);
   return next;
@@ -480,9 +479,10 @@ async function OlderVersionRestore(payload,choices,options) {
       }
       if(choice.card || own.length || notes.length || changes.length) { await OlderVersionWrite(id,header,file(own,notes),choice.card,changes,read); progress.any=true; }
     });
+    // A whole card comes back with an old header. There the newest content, also the one from the trash, decides about personal data.
     for(const {visitId,trashId} of whole) {
       let back=null;
-      await VisitTrashChange(id,visitId,{trashId,older:row=>{ back=row; }},true); check(); restored=progress.any=true;
+      await VisitTrashChange(id,visitId,{trashId,older:{keepPerson:!choice.card,returned:row=>{ back=row; }}},true); check(); restored=progress.any=true;
       expected.set(visitId,await OlderVersionDigest(await Bvisit_read(back.payload,id,back),check));
     }
     // The doctor chose the content of the older version. A later one stays in the archive of the same visit.

@@ -10837,7 +10837,7 @@ async function VisitTrashChange(patientId, visitId, options, restore) {
         if (!group || live.length) throw VisitTrashConflict();
         const base = Date.parse(Bpp_chwilaZmiany(group.reduce((value, item) =>
           Bkz_pozniejsza(value, Bkz_ostatnie(item.entry), Bkz_znanaZmiana(item.entry)), '')));
-        const restored = [], person = options.older ? await OlderVersionSource(rows, original, patientId) : null;
+        const restored = [], person = options.older?.keepPerson ? await OlderVersionSource(rows, original, patientId) : null;
         guard();
         for (const {entry, payload, marker} of group) {
           const stamp = new Date(base + group.length - marker.index - 1).toISOString();
@@ -10850,7 +10850,7 @@ async function VisitTrashChange(patientId, visitId, options, restore) {
           restored.push(Object.assign({}, record, {payload: next}));
         }
         updated = restored[0].updatedAtISO;
-        if (options.older) options.older(restored.find(row => row.snapshotId === group[0].marker.head) || restored[0]);
+        if (options.older) options.older.returned(restored.find(row => row.snapshotId === group[0].marker.head) || restored[0]);
         result = VisitTrashSummary(group, patientId);
         remaining = rows.concat(restored);
       } else {
@@ -20184,7 +20184,8 @@ async function preparePatientFileImport(payload, id, header, headerCipher, revie
       }
     }
   }
-  const newest=await Bng_zPliku(liveHistory,[...additions,...replaced.map(row=>row.after)],incoming,patient?.headerCipher||headerCipher,id); check();
+  // Only notes come back: the card keeps its header. The technical row of a card without visits may be older.
+  const newest=older && patient && !additions.length && !replaced.length ? patient.headerCipher : await Bng_zPliku(liveHistory,[...additions,...replaced.map(row=>row.after)],incoming,patient?.headerCipher||headerCipher,id); check();
   const total=liveHistory.length+additions.length;
   const saved=patient && [...additions,...replaced.map(row=>({savedAtISO:row.after.updatedAtISO}))].reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||'');
   const cardTombs=await adapter.listTombstonesForUser(account); check();
@@ -21369,10 +21370,9 @@ async function OlderVersionReturning(payload,row,person) {
   const next=OlderVersionPerson(payload,person);
   if(OlderVersionPersonKey(next)===OlderVersionPersonKey(payload)) return null;
   const known=payload._visitCorrection;
-  if(known?.alternatives?.length) return next;
   const main=VisitCorrectionBranch(payload,Bgw_stan(row,payload).cz), reviewedAtISO=new Date().toISOString();
   const at=Date.parse(main.atISO || row.savedAtISO), atISO=Number.isFinite(at) ? new Date(at).toISOString() : reviewedAtISO;
-  next._visitCorrection={version:1,ancestors:[...new Set([...main.ancestors,await VisitCorrectionId(main,Bses_opcje(null))])].sort(),alternatives:[],
+  next._visitCorrection={version:1,ancestors:[...new Set([...main.ancestors,await VisitCorrectionId(main,Bses_opcje(null))])].sort(),alternatives:known?.alternatives || [],
     history:[...(known?.history || []),{payload:main.payload,atISO,reviewedAtISO}],...(known?.growth && {growth:known.growth})};
   VisitCorrectionValidate(next);
   return next;
@@ -21712,9 +21712,10 @@ async function OlderVersionRestore(payload,choices,options) {
       }
       if(choice.card || own.length || notes.length || changes.length) { await OlderVersionWrite(id,header,file(own,notes),choice.card,changes,read); progress.any=true; }
     });
+    // A whole card comes back with an old header. There the newest content, also the one from the trash, decides about personal data.
     for(const {visitId,trashId} of whole) {
       let back=null;
-      await VisitTrashChange(id,visitId,{trashId,older:row=>{ back=row; }},true); check(); restored=progress.any=true;
+      await VisitTrashChange(id,visitId,{trashId,older:{keepPerson:!choice.card,returned:row=>{ back=row; }}},true); check(); restored=progress.any=true;
       expected.set(visitId,await OlderVersionDigest(await Bvisit_read(back.payload,id,back),check));
     }
     // The doctor chose the content of the older version. A later one stays in the archive of the same visit.
