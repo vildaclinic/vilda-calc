@@ -5189,7 +5189,19 @@ async function Bgw_zloz(ctx, patientId, lokalna, tresc, e, opcje) {const Patient
     try {
       const Bpc_c = await Bpc_pelny(pk.t.c); // P-CIEN-POZA-LISTA: bez rekordu — jak cien wygasly (tresc tutejsza)
       const c = Bpc_c ? await PatientRecordOpen('snapshot',e.patientId,e.snapshotId,Bpc_c) : null;
-      if (c && typeof c === 'object') { zrodlo = c; cz = Bpk_cz(pk.t); }
+      if (c && typeof c === 'object') {
+        const kosz = c._visitTrashGroup, chwila = kosz && typeof kosz.own === 'string' && kosz.own || Bpk_cz(pk.t);
+        const zKosza = Object.assign({}, c); delete zKosza._visitTrashGroup;
+        if (chwila > st.cz) { zrodlo = zKosza; cz = chwila; }
+        // Dwie poprawki tej samej wizyty: jak bez Kosza decyduje ich pochodzenie, a nie sam czas; niezalezne zostaja obie.
+        if (kosz && VisitCorrectionPair(zKosza, t)) {
+          let razem = null;
+          try { razem = await VisitCorrectionMerge({ snapshotId: e.snapshotId, patientId: patientId, rev: mt(pk.t.o), updatedAtISO: chwila, savedAtISO: lokalna.savedAtISO, payload: Bgw_ustaw(Bvisit_owner(zKosza, patientId), chwila, null) }, lokalna, t, patientId); }
+          catch (blad) { if (!blad || blad.code !== 'PATIENT_RECORD_INVALID') throw blad; /* bez porownania, jak dotad pozniejsza tresc */ }
+          if (razem && razem.localCorrection) { zrodlo = t; cz = st.cz; }
+          else if (razem && razem.tresc) { zrodlo = razem.tresc; cz = Bgw_stan(razem.rekord, zrodlo).cz; }
+        }
+      }
     } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); /* tresc tutejsza */ }
   }
   const rej = Bgw_pozniejszy({ pin: st.pin, at: st.at }, pk.g);
@@ -5498,7 +5510,11 @@ async function Bkz_zostawOstatnia(ctx, patientId, e, lokalna, tresc, st, od, Bpk
     try {
       const c = await Bpc_pelny(pk.t.c);
       const t2 = c ? await PatientRecordOpen('snapshot',e.patientId,e.snapshotId,c) : null;
-      if (t2 && typeof t2 === 'object') { const s2 = Bgw_stan(pk.t.o, t2); zr = { t: t2, o: pk.t.o, cz: Bpk_cz(pk.t), rej: { pin: s2.pin, at: s2.at } }; }
+      if (t2 && typeof t2 === 'object') {
+        const s2 = Bgw_stan(pk.t.o, t2), kosz = t2._visitTrashGroup, chwila = kosz && typeof kosz.own === 'string' && kosz.own || Bpk_cz(pk.t), t3 = Object.assign({}, t2);
+        delete t3._visitTrashGroup;
+        if (lepsza(chwila)) zr = { t: kosz ? Bgw_ustaw(t3, chwila, { pin: s2.pin, at: s2.at }) : t2, o: pk.t.o, cz: chwila, rej: { pin: s2.pin, at: s2.at } };
+      }
     } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); /* zostaje tresc tutejsza */ }
   }
   const x = ctx.Bkz_kand && ctx.Bkz_kand.get(e.snapshotId);
@@ -5700,14 +5716,14 @@ async function Bkz_scalKoniec(ctx, opcje) {const PatientClinicalOperationAccount
 // „teraz”, zeby nagrobek z innego urzadzenia jej nie usunal.
 // A restored revision must win against the trash entry on the next sync. Its pin register
 // keeps the later explicit pin/unpin decision, including “unpin and delete”.
-async function restoredImportSnapshot(version, tombstone, check) {
+async function restoredImportSnapshot(version, tombstone, check, older) {
   const changed=Bpp_chwilaZmiany(version.updatedAtISO,version.savedAtISO,Bkz_znanaZmiana(tombstone),Bkz_ostatnie(tombstone));
   let cipher=version.payloadCipher;
   try {
     const payload=await PatientRecordOpenSnapshot(version); if(check)check();
     const current=Bgw_stan(version,payload);
     const original={pin:current.pin,at:current.at},later=Bgw_pozniejszy(original,Bgw_zWpisu(tombstone));
-    cipher=await PatientRecordSealSnapshot(version.patientId,version.snapshotId,Bgw_ustaw(payload,changed,later && later.pin!==current.pin ? later : original));
+    cipher=await PatientRecordSealSnapshot(version.patientId,version.snapshotId,Bgw_ustaw(payload,older ? current.cz : changed,later && later.pin!==current.pin ? later : original));
   } catch (error) { PatientClinicalRethrow(error); if(check)throw error; }
   return Object.assign(Bm1(version),version,{rev:mt(version)+1,updatedAtISO:changed,payloadCipher:cipher});
 }
@@ -10848,17 +10864,21 @@ async function VisitTrashChange(patientId, visitId, options, restore) {
         if (!group || live.length) throw VisitTrashConflict();
         const base = Date.parse(Bpp_chwilaZmiany(group.reduce((value, item) =>
           Bkz_pozniejsza(value, Bkz_ostatnie(item.entry), Bkz_znanaZmiana(item.entry)), '')));
-        const restored = [];
+        const restored = [], person = options.older ? await OlderVersionSource(rows, original, patientId, options.chosen) : null;
+        guard();
         for (const {entry, payload, marker} of group) {
           const stamp = new Date(base + group.length - marker.index - 1).toISOString();
-          const body = Object.assign({}, payload); delete body._visitTrashGroup;
-          const next = Bgw_ustaw(Bvisit_owner(body, patientId), stamp, {pin: marker.pinned === true, at: stamp});
+          let body = Object.assign({}, payload), own = marker.own; delete body._visitTrashGroup;
+          const renamed = person && person.leads(entry) ? await OlderVersionReturning(body, entry, person.payload) : null;
+          if (renamed) { body = renamed; own = null; }
+          const next = Bgw_ustaw(Bvisit_owner(body, patientId), own || stamp, {pin: marker.pinned === true, at: stamp});
           const record = Object.assign({snapshotId: entry.snapshotId, patientId, savedAtISO: entry.savedAtISO,
             updatedAtISO: stamp, rev: mt(entry) + 1, payloadCipher: await PatientRecordSealSnapshot(patientId,entry.snapshotId,next)}, Bm1(entry));
           guard(); mark(record.snapshotId); change.writes.push(record);
           restored.push(Object.assign({}, record, {payload: next}));
         }
         updated = restored[0].updatedAtISO;
+        if (options.older) options.older(restored.find(row => row.snapshotId === group[0].marker.head) || restored[0]);
         result = VisitTrashSummary(group, patientId);
         remaining = rows.concat(restored);
       } else {
@@ -10879,7 +10899,7 @@ async function VisitTrashChange(patientId, visitId, options, restore) {
         updated = Bpp_chwilaZmiany(contentStamp);
         const group = [];
         for (const [index, row] of live.entries()) {
-          const marker = {version: 1, trashId, head: options.snapshotId, count: live.length, index, pinned: !!row.payload._pinned};
+          const marker = {version: 1, trashId, head: options.snapshotId, count: live.length, index, pinned: !!row.payload._pinned, own: Bgw_stan(row, row.payload).cz};
           const payload = Bgw_ustaw(Object.assign({}, row.payload, {_visitTrashGroup: marker}), contentStamp, {pin: false, at: contentStamp});
           const entry = Object.assign({patientId, snapshotId: row.snapshotId, savedAtISO: row.savedAtISO, rev: mt(row),
             updatedAtISO: contentStamp, deletedAtISO: updated, trescISO: contentStamp, visitCipher: await PatientRecordSeal('visit-identity',patientId,row.snapshotId,{version:1,visitId}),
@@ -20123,7 +20143,7 @@ function checkMergedPatientImport(history,localNotes,newVisits,newNotes) {
   for(const row of existing.values())bytes+=stored(row.bodyCipher);
   if(bytes>limits.cardBytes)limit('8 MiB');
 }
-async function preparePatientFileImport(payload, id, header, headerCipher, review, options, session, state) {
+async function preparePatientFileImport(payload, id, header, headerCipher, review, options, session, state, older) {
   const adapter=I(), account=b;
   function check() {
     Bpz_pilnuj(session); PatientWorkspaceCheck(state); PatientClinicalGuard(account);
@@ -20148,7 +20168,11 @@ async function preparePatientFileImport(payload, id, header, headerCipher, revie
   const known=new Set(liveHistory.map(row=>row.snapshotId)), incoming=payload.snapshots || [], additions=[];
   const localNotes=(await adapter.listPatientNotesForUser(account,id)).filter(row=>row.patientId===id); check();
   lists.push({store:'patientNotes',patientId:id,before:localNotes});
-  checkMergedPatientImport(liveHistory,localNotes,incoming.filter(row=>row?.snapshotId&&!known.has(row.snapshotId)&&!owners.snapshots.has(row.snapshotId)),
+  if(older && older.basis!==await OlderVersionBasis(adapter,account,id)) throw PatientImportChanged(); check();
+  const replaced=older ? await OlderVersionReplace(older.changes,liveHistory,id,check) : [];
+  for(const {before,after} of replaced)rows.push({store:'snapshots',key:after.snapshotId,before,after});
+  // The limits guard against a foreign file. These data come from this very account.
+  if(!older)checkMergedPatientImport(liveHistory,localNotes,incoming.filter(row=>row?.snapshotId&&!known.has(row.snapshotId)&&!owners.snapshots.has(row.snapshotId)),
     (payload.patientNotes||[]).filter(row=>row?.id&&!owners.notes.has(row.id)));
   const trash=new Map(owners.trash.map(row=>[row.snapshotId,row]));
   const restoredIds=new Set(),shadowKeys=[];
@@ -20170,7 +20194,7 @@ async function preparePatientFileImport(payload, id, header, headerCipher, revie
     const deleted=trash.get(key);
     if(deleted){
       restoredIds.add(key);
-      if(deleted.patientId===id){version=await restoredImportSnapshot(version,deleted,check);check();}
+      if(deleted.patientId===id){version=await restoredImportSnapshot(version,deleted,check,older);check();}
     }
     additions.push(version); row.after=version;
   }
@@ -20188,14 +20212,19 @@ async function preparePatientFileImport(payload, id, header, headerCipher, revie
       }
     }
   }
-  const newest=await Bng_zPliku(liveHistory,additions,incoming,patient?.headerCipher||headerCipher,id); check();
+  // Only notes come back: the card keeps its header. The technical row of a card without visits may be older.
+  // A removed card has the header of the chosen version at once, also while its newest visit is still in the trash.
+  const newest=older && (patient ? !additions.length && !replaced.length : older.header) ? patient?.headerCipher || headerCipher : await Bng_zPliku(liveHistory,[...additions,...replaced.map(row=>row.after)],incoming,patient?.headerCipher||headerCipher,id); check();
   const total=liveHistory.length+additions.length;
-  const saved=patient && additions.reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||'');
-  const record={patientId:id,headerCipher:newest,createdAtISO:patient?.createdAtISO||payload.createdAtISO||reviewedAt,
-    lastSavedAtISO:saved||reviewedAt,snapshotCount:total};
-  rows.push({store:'patients',key:id,before:patient,after:record});
+  // Whatever comes back, also a note alone, was saved in this card now. A deletion of the card made earlier elsewhere must not take it away.
+  const saved=patient && (older ? Bpp_chwilaZmiany(reviewedAt,patient.lastSavedAtISO,...[...additions,...replaced.map(row=>row.after)].map(row=>row.updatedAtISO))
+    : additions.reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||''));
   const cardTombs=await adapter.listTombstonesForUser(account); check();
-  rows.push({store:'tombstones',key:id,before:cardTombs.find(row=>row.patientId===id),after:null});
+  const cardTomb=cardTombs.find(row=>row.patientId===id);
+  const record={patientId:id,headerCipher:newest,createdAtISO:patient?.createdAtISO||payload.createdAtISO||reviewedAt,
+    lastSavedAtISO:saved||(older?Bpp_chwilaZmiany(reviewedAt,cardTomb?.deletedAtISO):reviewedAt),snapshotCount:total};
+  rows.push({store:'patients',key:id,before:patient,after:record});
+  rows.push({store:'tombstones',key:id,before:cardTomb,after:null});
 
   const notes=[],current=Object.create(null),pending=new Map(),changes=[];
   for(const item of payload.patientNotes||[]){
@@ -20206,7 +20235,7 @@ async function preparePatientFileImport(payload, id, header, headerCipher, revie
     const tomb=await adapter.getPatientNoteTombstoneForUser(account,item.id); check();
     rows.push({store:'patientNoteTombstones',key:item.id,before:tomb,after:null});
     const note={...item,patientId:id};
-    notes.push(!patient&&!before&&note.updatedAtISO?Bnp_zImportu(note,reviewedAt):note);
+    notes.push((older||!patient)&&!before&&note.updatedAtISO?Bnp_zImportu(note,older?Bpp_chwilaZmiany(reviewedAt,tomb?.deletedAtISO):reviewedAt):note);
   }
   let imported=0,rescued=[];
   if(notes.length){
@@ -20228,7 +20257,7 @@ async function preparePatientFileImport(payload, id, header, headerCipher, revie
     imported=merged.added+merged.updated+rescued.length; check();
   }
   await adapter.commitPatientImportForUser(account,{rows,lists,assertCurrent:check,signal:options?.signal});
-  return {additions,notes,changes,rescued,shadowKeys,result:{patientId:id,isNew:!patient,addedSnapshots:additions.length,
+  return {additions,replaced:replaced.map(row=>row.after),notes,changes,rescued,shadowKeys,result:{patientId:id,isNew:!patient,addedSnapshots:additions.length,
     skippedSnapshots:skipped,totalSnapshots:total,importedPatientNotes:imported,skippedPatientNotes:owners.notes.size,headerName:header?.name||null}};
 }
 const Bpb_IMPORT=Object.freeze({});async function ns(t,e,Bpb_o){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119 przed importem.");const Bpi_s=Bses_opcje(null);
@@ -21307,6 +21336,499 @@ function SyncEpochFullDevice(ctx) {
   if(ctx?.remoteState?.restrictedUntil!==undefined) SyncEpochFail('SYNC_DEVICE_RESTRICTED',ctx.remoteState.readOnly===true
     ? 'To urządzenie tylko czyta kartotekę. Potwierdź je najpierw na innym swoim urządzeniu.'
     : 'To urządzenie dodano samym kodem odzyskiwania. Pełne prawa dostanie '+new Date(ctx.remoteState.restrictedUntil).toLocaleString('pl-PL',{dateStyle:'long',timeStyle:'short'})+' albo od razu po potwierdzeniu na innym Twoim urządzeniu.');
+}
+// P-STARSZE-WERSJE. An older version of the record is never merged: a deletion or a later edit would win over it. It is compared
+// with the current record, and what the doctor chooses comes back as a new change, one transaction for each card.
+function OlderVersionScope(options) {
+  const session=Bses_opcje(null), state=PatientWorkspaceCapture(), account=b;
+  function check() {
+    Bpz_pilnuj(session); PatientWorkspaceCheck(state); PatientClinicalGuard(account);
+    if(options?.signal?.aborted) throw new DOMException('Przerwano.','AbortError');
+  }
+  check();
+  return {session,state,account,check,adapter:I()};
+}
+const OlderVersionBody = payload => VisitCorrectionBranch(payload,'').payload;
+// What makes two contents the same for the doctor: technical marks, identifiers and fields left empty do not count.
+function OlderVersionClean(value) {
+  if(Array.isArray(value)) { const list=value.map(OlderVersionClean); return list.some(item=>item!==undefined) ? list.map(item=>item===undefined ? null : item) : undefined; }
+  if(!value || typeof value!=='object') return value==null || value==='' ? undefined : value;
+  const next={};
+  for(const [key,item] of Object.entries(value)) {
+    const clean=/easurementUid$/.test(key) ? undefined : OlderVersionClean(item);
+    if(clean!==undefined) next[key]=clean;
+  }
+  return Object.keys(next).length ? next : undefined;
+}
+function OlderVersionDigest(payload,check) {
+  const content=VisitCorrectionContent({payload:OlderVersionBody(payload)});
+  for(const key of Object.keys(content)) if(key[0]==='_' || key==='removedMeasurements') delete content[key];
+  content.visit={clinicalDateISO:content.visit?.clinicalDateISO};
+  return CareMvpValueDigest(OlderVersionClean(content) || {},check);
+}
+// The older content of a visit with today's personal data: the name, the sex and the date of birth belong to the card, and an older
+// visit must not take them back. The age written beside another date of birth stays with it. A person outside the patient base also has a
+// contact and a year of birth.
+const OlderVersionPersonTop=['name','external','contact'], OlderVersionPersonUser=['firstName','lastName','sex','dobISO','birthYear'];
+function OlderVersionContent(then,now) {
+  const next={...then}, copy=(target,source,keys)=>{ for(const key of keys) if(source && Object.hasOwn(source,key)) target[key]=source[key]; else delete target[key]; };
+  copy(next,now,OlderVersionPersonTop);
+  if(then.user && now.user) {
+    next.user={...then.user};
+    const other=['dobISO','birthYear'].some(key=>(then.user[key] || '')!==(now.user[key] || ''));
+    copy(next.user,now.user,[...OlderVersionPersonUser,...(other ? ['age','ageMonths'] : [])]);
+  }
+  return next;
+}
+// A returning visit that is the newest one would also give the card its personal data. Today's data stay. The age belongs to the day of
+// that visit and to its measurement tables, so it is not touched.
+function OlderVersionPerson(payload,person) {
+  // All of them or none: a date of birth that the card does not have must not stay beside the name of someone else.
+  const next={...payload,user:{...payload.user}}, put=(target,source,keys)=>{ for(const key of keys) if(source[key]!=null) target[key]=source[key]; else delete target[key]; };
+  put(next,person,OlderVersionPersonTop); put(next.user,person.user || {},OlderVersionPersonUser);
+  return next;
+}
+// Today's personal data are the ones the card shows: its header. It says the same as the newest visit, except in a card without visits and in
+// a card that is just coming back while its newest visit is still in the trash. `row`: the newest visit now, or null.
+async function OlderVersionSource(rows,card,patientId,chosen) {
+  const row=[...rows].sort(yr).find(item=>!VisitTrashIdentity(item)) || null;
+  return {payload:chosen || VisitTrashIdentityPayload(await PatientRecordOpenHeader(card,patientId)),row,leads:other=>!row || yr(other,row)<0};
+}
+// The visit comes back already with today's personal data, as a correction of what it was: another device that still has the visit then
+// sees a newer content instead of a conflict. An unresolved conflict keeps all its sides.
+async function OlderVersionReturning(payload,row,person) {
+  const next=OlderVersionPerson(payload,person);
+  if(OlderVersionPersonKey(next)===OlderVersionPersonKey(payload)) return null;
+  const known=payload._visitCorrection;
+  const main=VisitCorrectionBranch(payload,Bgw_stan(row,payload).cz), reviewedAtISO=new Date().toISOString();
+  const at=Date.parse(main.atISO || row.savedAtISO), atISO=Number.isFinite(at) ? new Date(at).toISOString() : reviewedAtISO;
+  next._visitCorrection={version:1,ancestors:[...new Set([...main.ancestors,await VisitCorrectionId(main,Bses_opcje(null))])].sort(),alternatives:known?.alternatives || [],
+    history:[...(known?.history || []),{payload:main.payload,atISO,reviewedAtISO}],...(known?.growth && {growth:known.growth})};
+  VisitCorrectionValidate(next);
+  return next;
+}
+// Compared as the card shows them: a visit without separate first and last name gives the card the same name as one that has them.
+const OlderVersionPersonKey = payload => { const header=Nn(payload);
+  return JSON.stringify(['name','firstName','lastName','sex','dobISO','external','birthYear','contact'].map(key=>header[key] ?? null)); };
+const OlderVersionSame = async (then,now,check) => await OlderVersionDigest(OlderVersionContent(then,now),check)===await OlderVersionDigest(now,check);
+const OlderVersionNoteFields=['title','body','category','clinicalDateISO','dueDateISO','dueTime','durationMin','externalName','completedAtISO','noShowAtISO',
+  'medication','labResult','igf1','procedureType','waitlistPriority','recheckDays','seriesRule','treatmentContext','visitContext'];
+// `testKey` is only the catalogue name of the same test. `reminderContext` only links the steps of a reminder.
+const OlderVersionNoteField = (note,key) => key==='labResult' && note.labResult ? {...note.labResult,testKey:undefined} : note[key];
+const OlderVersionNote = note => ({title:note.title || '',body:note.body || '',category:note.category || null,date:note.clinicalDateISO || null,age:ye(note.linkedAgeMonths),
+  data:OlderVersionClean(Object.fromEntries(OlderVersionNoteFields.filter(key=>!['title','body','category','clinicalDateISO'].includes(key)).map(key=>[key,OlderVersionNoteField(note,key)]))) || {}});
+const OlderVersionNoteDigest = (note,check) => CareMvpValueDigest(OlderVersionClean({...Object.fromEntries(OlderVersionNoteFields.map(key=>[key,OlderVersionNoteField(note,key)])),age:ye(note.linkedAgeMonths)}) || {},check);
+async function OlderVersionVisits(rows,patientId,check) {
+  const read=[];
+  for(const row of rows) {
+    if(!row?.snapshotId || VisitTrashIdentity(row)) continue;
+    read.push({...row,payload:await Bvisit_read(row.payload,patientId,row)}); check();
+  }
+  return {rows:read,groups:Bvisit_groups(read,patientId)};
+}
+async function OlderVersionLocal(scope,patientId) {
+  const rows=[];
+  for(const row of await scope.adapter.listSnapshotsForUser(scope.account,patientId)) {
+    rows.push({...row,payload:await PatientRecordOpenSnapshot(row,patientId)}); scope.check();
+  }
+  return OlderVersionVisits(rows,patientId,scope.check);
+}
+// “Scal pacjentów” moves visits and notes to another card. They are not missing and must not come back here.
+// `live`: the card where that copy is now; `trash`: the card in whose trash it lies.
+async function OlderVersionElsewhere(scope,patientId,snapshotId,trash) {
+  const row=await scope.adapter.getSnapshotForUser(scope.account,snapshotId); scope.check();
+  if(row) return row.patientId!==patientId ? {live:row.patientId} : null;
+  const owner=trash.get(snapshotId)?.patientId;
+  return owner && owner!==patientId ? {trash:owner} : null;
+}
+async function OlderVersionTrash(scope) {
+  const meta=await scope.adapter.getUserMeta(scope.account); scope.check();
+  return new Map((await Bkz_listaMetadanych(meta,scope.check)).map(row=>[row.snapshotId,row]));
+}
+// What the trash keeps of one visit: the whole deleted visit, or single copies of it. Restoring must not lose any of them.
+async function OlderVersionInTrash(scope,patientId,group,trash) {
+  for(const items of await VisitTrashGroups([...trash.values()],patientId,scope.check)) {
+    if(items[0].payload.visit.visitId!==group.visitId) continue;
+    const head=items.find(item=>item.entry.snapshotId===items[0].marker.head) || items[0];
+    return {trashId:items[0].marker.trashId,payload:await Bvisit_read(head.payload,patientId,head.entry),copies:new Map()};
+  }
+  const copies=new Map();
+  for(const snapshotId of group.sourceSnapshotIds) {
+    const entry=trash.get(snapshotId);
+    if(entry?.patientId!==patientId || !entry.payloadCipher) continue;
+    const payload=await VisitTrashPayload(entry,scope.check);
+    if(payload && !payload._visitTrashGroup) copies.set(snapshotId,await Bvisit_read(payload,patientId,entry));
+    scope.check();
+  }
+  return {trashId:null,payload:copies.get(group.snapshotId) || null,copies};
+}
+// Why the older content of a visit can only be read here, or ''.
+function OlderVersionFixed(then,now) {
+  if(now._visitCorrection?.alternatives?.length || then._visitCorrection?.alternatives?.length) return 'conflict';
+  const mode=MeasurementMode(), growth=v.VildaGrowthHistory;
+  // The plan is still being checked. A moment later the answer may be different.
+  if(mode==='pending') return 'pending';
+  if(mode!=='pro' && (then._visitCorrection?.growth || now._visitCorrection?.growth) ||
+      growth.hasLegacy(then)!==growth.hasLegacy(now)) return 'growth';
+  return '';
+}
+const OlderVersionDate = group => group.clinicalDateISO || String(group.savedAtISO || '').slice(0,10) || null;
+const OlderVersionShown = payload => GrowthClinical(OlderVersionBody(payload));
+async function OlderVersionCompare(payload,options) {
+  if(!T()) throw new Error('Zaloguj się, aby porównać wersję kartoteki.');
+  if(!payload || !Array.isArray(payload.patients)) throw new Error('Ta wersja kartoteki jest nieczytelna.');
+  checkBackupCollections(payload);
+  const scope=OlderVersionScope(options), {adapter,account,check}=scope;
+  const result={cards:[],visits:[],changed:[],notes:[],changedNotes:[],details:[],plans:0,same:0,added:0,unreadable:0};
+  const lists=['cards','visits','changed','notes','changedNotes','details'], plans=new Set(), broken=new Set();
+  // One damaged card must not hide the others. A changed session or account still stops here.
+  async function safely(id,work) {
+    if(broken.has(id)) return;
+    try { await work(); }
+    catch { check(); for(const key of lists) result[key]=result[key].filter(item=>item.patientId!==id); broken.add(id); }
+  }
+  const local=new Map((await adapter.listPatientsForUser(account)).map(row=>[row.patientId,row])); check();
+  const localNotes=new Map((await adapter.listPatientNotesForUser(account)).map(row=>[row.id,row])); check();
+  const trash=await OlderVersionTrash(scope), oldNotes=new Map(), names=new Map(), headers=new Map();
+  for(const note of payload.patientNotes || []) if(note?.id && note.patientId) {
+    if(!oldNotes.has(note.patientId)) oldNotes.set(note.patientId,[]);
+    oldNotes.get(note.patientId).push(note);
+  }
+  for(const [id,row] of local) {
+    try {
+      const plain=await PatientRecordOpenHeader(row,id);
+      headers.set(id,plain);
+      names.set(id,(ProfileEnabled() ? await ProfileEffectiveHeader(id,plain) : plain)?.name || '');
+    } catch(error) { PatientClinicalRethrow(error); names.set(id,''); }
+    check();
+  }
+  const taken=new Set([...names.values()].map(Ne).filter(Boolean)), cards=new Map();
+  for(const card of payload.patients) if(typeof card?.patientId==='string' && card.patientId && !cards.has(card.patientId)) cards.set(card.patientId,card);
+  // Where each visit is today. A card joined with another keeps its visits there under the same number.
+  const places=new Map(), opened=new Map(), missed=[];
+  let done=0;
+  for(const id of local.keys()) {
+    const read=async ()=>{ for(const group of (opened.set(id,(await OlderVersionLocal(scope,id)).groups),opened.get(id))) places.set(group.visitId,id); };
+    if(cards.has(id)) {
+      await safely(id,async ()=>{ await read(); await known(id,cards.get(id)); });
+      options?.onProgress?.(++done,cards.size);
+    } else {
+      result.added++;
+      try { await read(); } catch { check(); }
+    }
+    // The contents of one card at a time: the whole record would not fit in the memory of a phone.
+    opened.delete(id);
+  }
+  // Only now is it known where a visit that is not in its card is today.
+  for(const [id,name,group,days] of missed) await safely(id,async ()=>{ await away(id,name,group,days); });
+  for(const [id,card] of cards) if(!local.has(id)) {
+    await safely(id,()=>gone(id,card));
+    options?.onProgress?.(++done,cards.size);
+  }
+  check();
+  result.unreadable=broken.size;
+  result.plans=[...plans].filter(key=>!broken.has(key.split('\0')[0])).length;
+  const reported=new Set([...broken,...[...plans].map(key=>key.split('\0')[0]),...lists.flatMap(key=>result[key].map(item=>item.patientId))]);
+  result.same=[...cards.keys()].filter(id=>!reported.has(id)).length;
+  return result;
+
+  async function missing(id,name,group,days) {
+    const kept=await OlderVersionInTrash(scope,id,group,trash);
+    const newer=!!kept.payload && !await OlderVersionSame(group.payload,kept.payload,check);
+    return {patientId:id,name,visitId:group.visitId,date:OlderVersionDate(group),payload:OlderVersionShown(group.payload),
+      sameDay:!!group.clinicalDateISO && !!days?.has(group.clinicalDateISO),newer,fixed:newer && OlderVersionFixed(group.payload,kept.payload) ? 'trash' : ''};
+  }
+  // A living copy decides. One technical copy in the trash does not mean that the visit was deleted.
+  async function moved(id,group) {
+    let place=null;
+    for(const snapshotId of group.sourceSnapshotIds) {
+      const found=await OlderVersionElsewhere(scope,id,snapshotId,trash);
+      if(found?.live) return found;
+      place=place || found;
+    }
+    const owner=places.get(group.visitId);
+    return owner && owner!==id ? {live:owner} : place;
+  }
+  async function differs(id,name,group,live,fixed) {
+    if(await OlderVersionSame(group.payload,live.payload,check)) return;
+    result.changed.push({patientId:id,name,visitId:group.visitId,date:OlderVersionDate(group),seen:await OlderVersionDigest(live.payload,check),
+      then:OlderVersionShown(OlderVersionContent(group.payload,live.payload)),now:OlderVersionShown(live.payload),fixed:fixed || OlderVersionFixed(group.payload,live.payload)});
+  }
+  // A visit that is not in its card: joined with another card, or deleted.
+  async function away(id,name,group,days) {
+    const place=await moved(id,group);
+    if(!place) { result.visits.push(await missing(id,name,group,days)); return ''; }
+    if(!place.live) { result.visits.push({...await missing(id,name,group),fixed:'moved',target:names.get(place.trash) || ''}); return place.trash; }
+    if(!opened.has(place.live)) { opened.clear(); opened.set(place.live,(await OlderVersionLocal(scope,place.live)).groups); }
+    const live=opened.get(place.live).find(item=>item.visitId===group.visitId);
+    if(live) await differs(id,name,group,live,'moved');
+    return place.live;
+  }
+  async function noteDiffers(id,name,note,row) {
+    if(note.profileContext || row.updatedAtISO===note.updatedAtISO && mt(row)===mt(note)) return;
+    if(Bnp_planOpieki(note) || Bnp_planOpieki(row)) { plans.add(id+'\0'+note.id); return; }
+    const plain=await Ft(row,{strict:true}); check();
+    if(await OlderVersionNoteDigest(note,check)!==await OlderVersionNoteDigest(plain,check))
+      result.changedNotes.push({patientId:id,name,id:note.id,date:note.clinicalDateISO || null,then:OlderVersionNote(note),now:OlderVersionNote(plain)});
+  }
+  async function known(id,card) {
+    const name=names.get(id) || card.header?.name || '';
+    const old=await OlderVersionVisits(card.snapshots || [],id,check), current=opened.get(id);
+    const now=new Map(current.map(group=>[group.visitId,group])), days=new Set(current.map(group=>group.clinicalDateISO).filter(Boolean));
+    for(const group of old.groups) {
+      const live=now.get(group.visitId);
+      if(live) await differs(id,name,group,live);
+      else missed.push([id,name,group,days]);
+    }
+    // A revision of the card's personal data is not a note of the doctor.
+    const before=(oldNotes.get(id) || []).filter(note=>note.profileContext).map(note=>note.id).sort().join();
+    const after=[];
+    for(const row of localNotes.values()) if(row.patientId===id && ProfileEnabled()) {
+      const plain=await Ft(row); check();
+      if(plain.profileContext) after.push(row.id);
+    }
+    const [then,today]=[card.header,headers.get(id)].map(header=>header ? backupIdentityFields(header) : null);
+    if(then && today && then.some((field,index)=>(field || '')!==(today[index] || '')) || ProfileEnabled() && before!==after.sort().join())
+      result.details.push({patientId:id,name,then:card.header?.name || ''});
+    for(const note of oldNotes.get(id) || []) {
+      if(note.profileContext) continue;
+      const row=localNotes.get(note.id);
+      if(!row) { result.notes.push({patientId:id,name,id:note.id,...OlderVersionNote(note),plan:Bnp_planOpieki(note)}); continue; }
+      await noteDiffers(id,name,note,row);
+    }
+  }
+  async function gone(id,card) {
+    const {groups}=await OlderVersionVisits(card.snapshots || [],id,check), name=card.header?.name || '', left=[];
+    const own=(oldNotes.get(id) || []).filter(note=>!note.profileContext), notes=own.filter(note=>!localNotes.has(note.id));
+    let target='';
+    for(const group of groups) { const place=await moved(id,group); target=place?.live || target || place?.trash || ''; }
+    for(const note of oldNotes.get(id) || []) { const owner=localNotes.get(note.id)?.patientId; if(owner && owner!==id) target=target || owner; }
+    if(target) {
+      // The card was joined with another one. As a separate card it would be the same patient for the second time.
+      for(const group of groups) {
+        if(await moved(id,group)) await away(id,name,group);
+        else result.visits.push({...await missing(id,name,group),fixed:'moved',target:names.get(target) || ''});
+      }
+      for(const note of own) if(localNotes.has(note.id)) await noteDiffers(id,name,note,localNotes.get(note.id));
+      for(const note of notes) result.notes.push({patientId:id,name,id:note.id,...OlderVersionNote(note),fixed:'moved',target:names.get(target) || ''});
+      return;
+    }
+    for(const group of groups) left.push(await missing(id,name,group));
+    result.cards.push({patientId:id,name,similar:!!name && taken.has(Ne(name)),visits:left,notes:notes.map(OlderVersionNote)});
+  }
+}
+// What the decisions of a restore depend on: the versions of the card and its entries in the trash.
+async function OlderVersionBasis(adapter,account,patientId) {
+  const rows=await adapter.listSnapshotsForUser(account,patientId), meta=await adapter.getUserMeta(account);
+  const card=await adapter.getPatientForUser(account,patientId);
+  const print=row=>[row.snapshotId,mt(row),row.updatedAtISO || null,row.deletedAtISO || null].join('|');
+  return JSON.stringify([card?.headerCipher || null,rows.map(print).sort(),(meta?.snapshotTombstones || []).filter(row=>row?.patientId===patientId).map(print).sort()]);
+}
+// Runs under the card's lock. The older content becomes the current one; what it replaces stays in the archive of the same visit,
+// so the chart keeps one measurement and another device sees an ordinary correction instead of a conflict.
+async function OlderVersionReplace(changes,history,patientId,check) {
+  const written=[];
+  for(const {then,seen,person} of changes) {
+    const rows=[];
+    for(const row of history) { rows.push({...row,payload:await PatientRecordOpenSnapshot(row,patientId)}); check(); }
+    const live=(await OlderVersionVisits(rows,patientId,check)).groups.find(group=>group.visitId===then.visit.visitId);
+    if(!live || await OlderVersionDigest(live.payload,check)!==seen || OlderVersionFixed(then,live.payload)) throw VisitChanged();
+    const row=history.find(item=>item.snapshotId===live.snapshotId), now=live.payload;
+    const main=VisitCorrectionBranch(now,Bgw_stan(row,now).cz), reviewedAtISO=new Date().toISOString();
+    const at=Date.parse(main.atISO || row.savedAtISO), atISO=Number.isFinite(at) ? new Date(at).toISOString() : reviewedAtISO;
+    const content=OlderVersionContent(OlderVersionBody(then),now);
+    const next=Bvisit_withMetadata(person ? OlderVersionPerson(content,person) : content,{...then.visit,patientId});
+    MeasurementKeepTraces(next,now,null);
+    const growth=GrowthUnion(then,now);
+    next._visitCorrection={version:1,ancestors:[...new Set([...main.ancestors,await VisitCorrectionId(main,Bses_opcje(null))])].sort(),alternatives:[],
+      history:[...(now._visitCorrection?.history || []),{payload:main.payload,atISO,reviewedAtISO}],...(growth && {growth})};
+    VisitCorrectionValidate(next);
+    const {tresc,chwila}=await Bgw_poZapisie(next,row,row.snapshotId,false); check();
+    written.push({before:row,after:Object.assign(Bsw_przypisanie(row),{snapshotId:row.snapshotId,patientId,savedAtISO:row.savedAtISO,rev:mt(row)+1,updatedAtISO:chwila,
+      payloadCipher:await PatientRecordSealSnapshot(patientId,row.snapshotId,tresc)},Bm1(row))}); check();
+  }
+  return written;
+}
+// `choices`: cards [patientId], visits [{patientId,visitId}], changed [{patientId,visitId,seen}], notes [{patientId,id}].
+// A card that cannot be restored is reported by name and does not stop the others.
+async function OlderVersionRestore(payload,choices,options) {
+  if(!T()) throw new Error('Zaloguj się, aby przywrócić dane.');
+  const scope=OlderVersionScope(options), {session,state,adapter,account,check}=scope, wanted=new Map();
+  const want=id=>{ if(!wanted.has(id)) wanted.set(id,{card:false,visits:new Set(),changed:new Map(),notes:new Set()}); return wanted.get(id); };
+  for(const id of choices?.cards || []) want(id).card=true;
+  for(const item of choices?.visits || []) want(item.patientId).visits.add(item.visitId);
+  for(const item of choices?.changed || []) want(item.patientId).changed.set(item.visitId,item.seen);
+  for(const item of choices?.notes || []) want(item.patientId).notes.add(item.id);
+  const result={cards:0,visits:0,changed:0,notes:0,failed:[]};
+  let restored=false;
+  // One transaction. Every decision below comes from the card and the trash as they were read (`basis`). If anything of that changed
+  // before the write, nothing is written, everything is read again and decided again.
+  async function OlderVersionWrite(id,header,file,create,changes,basis) {
+    CareMvpPreflightPayload(file);
+    const portable=PatientPortablePayload(file);
+    if(portable) await PatientPortableModules();
+    Bem_krokStart();
+    try {
+      // The doctor has already seen that a card with the same name exists.
+      const target=create ? await checkSeparateBackupCard(id,header,file,{confirmSeparatePatient:()=>true},session) : {}; check();
+      if(create && !target.create) throw new Error('Ta karta jest już w kartotece. Otwórz wersję ponownie.');
+      const cipher=await PatientRecordSealHeader(id,header); check();
+      const result=await PatientPortableMutationLock(state.account,()=>Bzw_podBlokada(id,()=>
+        preparePatientFileImport(file,id,header,cipher,target,options,session,state,{changes,basis,header:create==='header'})),portable ? 'exclusive' : 'shared');
+      restored=true;
+      if(!Bses_zmieniona(session)) {
+        for(const key of result.shadowKeys) Bpc_pamiec().delete(key);
+        const touched=[...result.additions,...result.replaced];
+        if(touched.length) Bem_zmiana('snap',touched.map(row=>({patientId:id,snapshotId:row.snapshotId})),session);
+        for(const note of result.rescued) Bem_ratunek(note.id,note.updatedAtISO,session);
+        for(const change of result.changes) qr(change);
+        if(result.notes.length) Bem_sekcje({patientNotes:result.notes},session);
+        Bem_partia('restoreOlderVersion');
+      }
+    } finally { Bem_krokKoniec(); }
+  }
+  async function again(work) {
+    for(let attempt=1;;attempt++) try { return await work(); }
+    catch(error) { if(error?.code!=='PATIENT_IMPORT_CHANGED' || attempt>3 || Bses_zmieniona(session)) throw error; }
+  }
+  // The visit the card would take its personal data from without the visits that have just come back.
+  async function source(id,without) {
+    for(const row of (await adapter.listSnapshotsForUser(account,id)).sort(yr)) {
+      const payload=await PatientRecordOpenSnapshot(row,id); check();
+      if(!VisitTrashIdentity({...row,payload}) && !without.has(payload.visit?.visitId)) return {payload,leads:other=>yr(other,row)<0};
+    }
+    return null;
+  }
+  async function one(id,choice,card,progress) {
+    const {rows,groups}=await OlderVersionVisits(card.snapshots || [],id,check);
+    const back=groups.filter(group=>choice.card || choice.visits.has(group.visitId)), returning=new Set(back.map(group=>group.visitId));
+    if(!choice.card && back.length!==choice.visits.size) throw VisitChanged();
+    const changes=[...choice.changed].map(([visitId,seen])=>{
+      const group=groups.find(item=>item.visitId===visitId);
+      if(!group) throw VisitChanged();
+      return {then:group.payload,seen};
+    });
+    const header=card.header || Bng_zJawnych(card.snapshots) || {name:'Karta pacjenta '+cn(id)};
+    const chosen=choice.card && card.header ? VisitTrashIdentityPayload(card.header) : null;
+    const written=(group,trash)=>{
+      const all=rows.filter(row=>group.sourceSnapshotIds.includes(row.snapshotId)), needed=all.filter(row=>trash.get(row.snapshotId)?.powod!=='retencja');
+      return needed.length ? needed : all;
+    };
+    const file=(snapshots,patientNotes)=>({patientId:id,patientHeader:header,createdAtISO:card.createdAtISO,snapshots,patientNotes});
+    let today=null;
+    const whole=[], expected=new Map(), basis=()=>OlderVersionBasis(adapter,account,id);
+    await again(async ()=>{
+      const read=await basis(), trash=await OlderVersionTrash(scope); check();
+      const existing=await adapter.getPatientForUser(account,id); check();
+      if(!choice.card && !existing) throw new Error('Tej karty nie ma już w kartotece. Otwórz wersję ponownie.');
+      const present=new Set(existing ? (await OlderVersionLocal(scope,id)).groups.map(group=>group.visitId) : []);
+      const own=[]; let person;
+      if(choice.card) {
+        // A removed card comes back with the personal data of the chosen version, the ones shown to the doctor. What it was called just before
+        // it was removed is not recorded anywhere, and the trash may hold a visit of another patient saved here by mistake. Only the newest
+        // visit carries these data. When it lies in the trash, it comes back in the next step, and the earlier ones stay as they were.
+        const [first]=back.flatMap(group=>written(group,trash)).sort(yr);
+        person=chosen && {payload:chosen,leads:row=>row.snapshotId===first.snapshotId};
+      } else {
+        person=await OlderVersionSource((await OlderVersionLocal(scope,id)).rows,existing,id);
+        // Changed by someone between two attempts: that visit is written before the header of the card.
+        if(today && person.row && (!today.row || OlderVersionPersonKey(person.row.payload)!==OlderVersionPersonKey(today.row.payload))) person.payload=person.row.payload;
+        today=person;
+      }
+      check();
+      whole.length=0; expected.clear();
+      for(const group of back) {
+        if(present.has(group.visitId)) throw VisitChanged();
+        for(const snapshotId of group.sourceSnapshotIds) if(await OlderVersionElsewhere(scope,id,snapshotId,trash))
+          throw new Error('Te dane są już w innej karcie. Otwórz wersję ponownie.');
+        // The trash may keep a later content of this visit. It comes back first, so that nothing of it is lost.
+        const kept=await OlderVersionInTrash(scope,id,group,trash);
+        if(kept.trashId) {
+          whole.push({visitId:group.visitId,trashId:kept.trashId}); continue;
+        }
+        const from=own.length;
+        for(const row of written(group,trash)) {
+          const payload=kept.copies.get(row.snapshotId) || row.payload;
+          const next=person?.leads(row) ? await OlderVersionReturning(payload,row,person.payload) : null; check();
+          // Always a new version, also without a trace in this trash: another device may still keep the deletion. The content keeps its
+          // own time, so that it does not outrank a newer one there. The pin comes back as it was in the version.
+          const state=Bgw_stan(row,payload), at=Bpp_chwilaZmiany(row.updatedAtISO,row.savedAtISO);
+          own.push({...row,rev:mt(row)+1,updatedAtISO:at,payload:Bgw_ustaw(next || payload,next ? at : state.cz,state)});
+        }
+        const [mine]=(await OlderVersionVisits(own.slice(from),id,check)).groups;
+        expected.set(group.visitId,await OlderVersionDigest(mine.payload,check));
+      }
+      // A card without visits is known to other devices only by its technical row.
+      if(choice.card && !back.length) own.push({snapshotId:VISIT_IDENTITY_PREFIX+VisitTrashId(),patientId:id,savedAtISO:'1970-01-01T00:00:00.000Z',
+        updatedAtISO:new Date().toISOString(),rev:0,payload:VisitTrashIdentityPayload(header)});
+      const notes=[];
+      for(const note of payload.patientNotes || []) {
+        if(note?.patientId!==id || !choice.card && !choice.notes.has(note.id)) continue;
+        const live=await adapter.getPatientNoteForUser(account,note.id); check();
+        if(!live) notes.push(note);
+      }
+      if(choice.card || own.length || notes.length || changes.length) { await OlderVersionWrite(id,header,file(own,notes),choice.card && (chosen ? 'header' : true),changes,read); progress.any=true; }
+      // Nothing to write here, but what was read decides about the next steps.
+      else if(await basis()!==read) throw PatientImportChanged();
+    });
+    // The newest first: it decides about the card, and the earlier ones keep the personal data they had.
+    const rank=new Map([...rows].sort(yr).map((row,index)=>[row.payload.visit.visitId,index]).reverse());
+    whole.sort((a,c)=>rank.get(a.visitId)-rank.get(c.visitId));
+    let broken=null;
+    for(const {visitId,trashId} of whole) {
+      let back=null;
+      try {
+        await VisitTrashChange(id,visitId,{trashId,chosen,older:row=>{ back=row; }},true); check(); restored=progress.any=true;
+        expected.set(visitId,await OlderVersionDigest(await Bvisit_read(back.payload,id,back),check));
+      } catch(error) {
+        // The visits that are already back must not leave the card with the personal data of an earlier one.
+        if(!chosen || Bses_zmieniona(session)) throw error;
+        broken=error; break;
+      }
+    }
+    // The doctor chose the content of the older version. A later one stays in the archive of the same visit.
+    if(back.length) try { await again(async ()=>{
+      const read=await basis(), now=new Map((await OlderVersionLocal(scope,id)).groups.map(group=>[group.visitId,group])), later=[];
+      const newest=[...now.values()].sort(yr)[0], person=chosen ? {payload:chosen,leads:live=>live===newest} : await source(id,returning);
+      // Nobody has changed that visit since: the card has the personal data it showed before.
+      if(person && today?.row && OlderVersionPersonKey(person.payload)===OlderVersionPersonKey(today.row.payload)) person.payload=today.payload;
+      for(const group of back) {
+        const live=now.get(group.visitId);
+        if(!live) { if(broken) continue; throw VisitChanged(); }
+        const seen=await OlderVersionDigest(live.payload,check), same=await OlderVersionSame(group.payload,live.payload,check);
+        const fixed=OlderVersionFixed(group.payload,live.payload);
+        const other=person?.leads(live) && OlderVersionPersonKey(OlderVersionPerson(live.payload,person.payload))!==OlderVersionPersonKey(live.payload);
+        if(other && fixed) throw new Error('Wizyta wróciła, ale razem z nią dawne dane osobowe. Popraw je w karcie pacjenta.');
+        if(!other && (same || fixed)) continue;
+        // Another device or window brought the visit back in the meantime and changed it. The doctor has not seen that content.
+        if(seen!==expected.get(group.visitId)) throw VisitChanged();
+        later.push({then:same ? live.payload : group.payload,seen,person:other ? person.payload : null});
+      }
+      if(later.length) await OlderVersionWrite(id,header,file([],[]),false,later,read);
+    }); } catch(error) { if(!broken) throw error; }
+    if(broken) throw broken;
+    if(choice.card) result.cards++;
+    else { result.visits+=back.length; result.notes+=choice.notes.size; }
+    result.changed+=changes.length;
+  }
+  try {
+    Bem_krokStart();
+    try {
+      for(const [id,choice] of wanted) {
+        const card=payload.patients.find(item=>item?.patientId===id), progress={any:false};
+        try {
+          if(!card) throw new Error('Tej karty nie ma w wybranej wersji.');
+          await one(id,choice,card,progress);
+        } catch(error) {
+          // Another account or a locked one: nothing more may be written, and what was written stays.
+          if(Bses_zmieniona(session)) throw Bpz_przerwany();
+          result.failed.push({patientId:id,name:card?.header?.name || '',partial:progress.any,message:error?.message || 'Nie udało się zapisać.'});
+        }
+        options?.onProgress?.(result);
+      }
+      return result;
+    } finally { Bem_krokKoniec(); }
+  } finally { if(restored && !Bses_zmieniona(session)) PatientDirectoryChanged(); }
 }
 async function SyncEpochRequest(slotId,path,capability,body,assertCurrent,proof) {
   const response=await dn('/v4/slots/'+slotId+'/'+path,{method:body===undefined?'GET':'POST',cache:'no-store',redirect:'error',credentials:'omit',headers:{'Content-Type':'application/json',Authorization:'Bearer '+capability,...proof},body:JSON.stringify(body)});
@@ -24708,4 +25230,4 @@ moveVisitToTrash:(patientId,visitId,options)=>VisitTrashChange(patientId,visitId
 listTrashedVisits:VisitTrashList,
 isVisitIdInTrash:FirstVisitIdInTrash,
 restoreTrashedVisit:(patientId,visitId,options)=>VisitTrashChange(patientId,visitId,options,true),
-restoreSnapshotAsNew:ro,setSnapshotPinned:ao,pruneSnapshotsForPatient:wr,updateSnapshotPayload:$e,deleteSnapshot:Ar,moveSnapshotToTrash:Bkz_doKosza,listTrashedSnapshots:Bkz_lista,restoreTrashedSnapshot:Bkz_przywroc,updateMeasurementRow:so,deleteMeasurementRow:io,removePatient:_n,getCurrentUserStats:co,exportPatientEnvelope:ts,previewPatientEnvelope:es,importPatientFromEnvelope:ns,exportVaultBackup:rs,restoreVaultBackup:as,importLegacyJsonPatient:fs,looksLikeLegacyPayload:Wr,shortHashOfPatientId:cn,onPatientSaved:ys,onPatientDeleted:hs,onPatientDirectoryChanged:OnPatientDirectoryChanged,onPasskeyChanged:As,onCredentialChanged:Qe1,onPreferenceChanged:Os,listNotes:uo,getNote:lo,saveNote:po,removeNote:fo,onNoteChanged:gs,NOTE_CATEGORIES:kr,sanitizeNoteText:Z,CARE_TEMPLATE_BACKUP_MAX_BYTES:CareTplBackupMax,exportCarePlanTemplateLibrary:CareTplExport,importCarePlanTemplateLibrary:CareTplImport,getVaultBackupScope:CareTplBackupScope,getCarePlanTemplateCapability:CareTplCapability,listCarePlanTemplates:CareTplList,getCarePlanTemplate:CareTplGet,listCarePlanTemplateRevisions:CareTplRevisions,saveCarePlanTemplateRevision:function(t){return CareTplMutate('save',t)},setCarePlanTemplateArchived:function(t){return CareTplMutate('archive',t)},resolveCarePlanTemplateConflict:function(t){return CareTplMutate('resolve',t)},getCarePlanTemplateOperation:CareTplOperation,getCarePlanTemplateDraftFromPlan:CareTplDraftFromPlan,onCarePlanTemplateChanged:CareTplOnChanged,hasCareTemplateLibraryForCurrentUser:CareTplPresent,ensurePatientRecordHistory:async function(){await PatientRecordEnsureHistory();},captureSyncOperationSession:CareTplCaptureNetworkSession,createPatientClinicalCheckpoint:PatientCheckpointCreate,inspectPatientAuthority:PatientClinicalInspect,inspectPatientAuthorityRecovery:PatientClinicalInspectRecovery,selectPatientClinicalRoute:PatientClinicalSelect,assertSyncOperationSession:CareTplAssertNetworkSession,captureCareTemplateSession:CareTplCapture,assertCareTemplateSession:function(t){CareTplAssert(t);return true;},getCareTemplateSyncState:CareTplSyncState,bindCareTemplateEpoch:CareTplBind,prepareCareTemplatePending:CareTplPending,applyCareTemplateEvents:CareTplApply,ackCareTemplateEvents:CareTplAck,mutateCarePlan:CareMvpMutate,listCarePlans:CareMvpList,getCarePlan:CareMvpGet,getCarePlanView:CareMvpGetView,listCarePlanResultCandidates:CareMvpResultCandidates,getCarePlanResultCandidate:CareMvpResultCandidate,getCarePlanResultReference:CareMvpResultReference,getCarePlanStepOmissions:CareMvpStepOmissions,getCarePlanNoteEntries:CareMvpNoteEntries,getCarePlanWriteCapability:CareMvpWriteCapability,getCarePlanSyncReview:CareMvpReview,getCarePlanCalendarRelations:CareMvpCalendarRelations,getCarePlanCalendarRelation:CareMvpCalendarRelation,needsCarePlanSyncRepair:CareMvpNeedsSyncRepair,saveReminderOutcome:RemB22SaveOutcome,savePatientNote:ie,savePatientNoteOnce:VildaSavePatientNoteOnce,updateExistingPatientNote:VildaUpdateExistingPatientNote,getPatientNote:Fe,listPatientNotesForPatient:Fn,sanitizeClinicalDateISO:Ct,sanitizeMedication:At,sanitizeLabResult:kt,listMedicationNamesForCurrentUser:Io,listLabTestNamesForCurrentUser:Oo,listAllPatientNotes:ht,removePatientNote:$o,removeExistingPatientNote:VildaRemoveExistingPatientNote,onPatientNoteChanged:ms,PATIENT_NOTE_CATEGORIES:Nr,CLINICAL_NOTE_CATEGORIES:Er,completePatientNote:ko,uncompletePatientNote:No,noShowPatientNote:Eo,snoozePatientNote:To,listPatientNotesDueByDate:_o,listPatientNotesDueForPatient:RemDueForPatient,listPatientNotesInRange:Mo,listReminderHistory:RemA8History,savePatientList:on,listPatientLists:Rn,getPatientList:sn,deletePatientList:Lo,addPatientToList:Wo,removePatientFromList:Zo,evaluatePatientListRule:De,getPatientListMembers:Vo,previewPatientListRule:Yo,patientListRuleHasUnknownFields:Ro,listPatientListsForPatient:Ho,onPatientListChanged:Do,PATIENT_LIST_GH_PROGRAMS:Dr,PATIENT_LIST_OBESITY_DRUGS:Lr,listProcedureWaitlist:Xo,getWaitlistSchedules:Br,setWaitlistSchedule:Go,getWaitlistLists:xn,addWaitlistList:Jo,removeWaitlistList:Qo,completeWaitlistBooking:completeWaitlistBooking,searchPatientNotes:So,EXTERNAL_PATIENT_ID:jt,ACTIVITY_PATIENT_ID:se,listPatientNotesBySeries:bo,listPatientTimelineEvents:qo,_extractSnapshotMeasurements:Bn,listPatientLabSeries:Po,listPatientTreatmentPeriods:Ao,getNewestSnapshot:Bnw_najnowsza,listPatientNotesByCategory:Bnw_notatki,_extractMeasurementHistory:Bn,_generateObservations:Vr,ageMonthsFromForm:Bag,sanitizeDobISO:ut,normalizePatientName:Ne,calcAgeFromDOB:En,resolvePatientAge:Ba,formatDobForDisplay:Ka,parseDobFromDisplay:Va,startIdleTimer:ea,stopIdleTimer:Hn,resetIdleTimer:ks,setIdleConfigProvider:Na,refreshPersistedSession:Ta,onUnlock:Es,onLock:Ns,previewVaultBackupMerge:os,mergeVaultBackup:ss,exportSyncCode:SyncEpochExport,importSyncCode:SyncEpochImport,requestRecovery:SyncEpochAsk,recoveryWaits:SyncEpochWaits,recoveryCaseNumber:SyncEpochCaseNumber,checkRecoveryCode:SyncEpochCheckCode,prepareSyncEpoch:SyncEpochPrepare,beginSyncEpochTransition:SyncEpochBegin,confirmLegacySnapshot:SyncLegacyCheckpoint,getEpochSyncContext:SyncEpochContext,getSyncEpochStatus:SyncEpochStatus,markSyncRelinkRequired:SyncEpochMarkRelink,epochSyncRequired:SyncEpochRequired,requireSyncEpoch:SyncEpochRequire,getSyncMaterial:Hr,getEntitlementSlotId:entitlementSlotId,exportSyncPayload:is,mergeSyncPayload:Le,getSyncStaleness:Gm,buildNoteDelta:cs,buildTombstoneDelta:us,buildNoteTombstoneDelta:ls,buildLibraryNoteDelta:Qb0,buildLibraryNoteTombstoneDelta:Qb1,buildPatientDelta:ds,applyEncryptedDelta:ps,encryptPayloadForCurrentUser:V,decryptPayloadForCurrentUser:G,isPrfSupported:Ts,registerPasskey:_s,registerPasskeyForRoaming:Cs,enablePasskeyEpochRecovery,prepareEpochRecoveryRecipients,unlockWithPasskey:Fs,unlockWithPasskeyConditional:js,unlockWithPasskeyEphemeral:Rs,unlockWithPasskeyAndPersist:Ds,completeQRLoginEphemeral:QrContinuityCompleteEphemeral,listPasskeys:zs,removePasskey:xs,adoptSyncedPasskey:Ms,listAdoptablePasskeys:Us,qrConsentVersion:4,initiateQRLogin:QrContinuityInitiate,cancelQRLogin:QrPairingCancel,pollQRLoginStatus:QrContinuityPoll,completeQRLogin:QrContinuityComplete,relinkQRLogin:QrContinuityRelink,approveQRLogin:QrContinuityApprove,setEphemeralMode:Pe,isEphemeralMode:ka,setStorageAdapter:te,getStorageMode:pn,setStorageMode:Js,getCurrentStorageMode:Qs,getCurrentStorageModeSync:Xs,isCloudOnlyMode:qs,isCloudOnlyAdapterActive:Pa,canWarmStartCloudOnly:Aa,isPersistentCloudCacheEnabled:Je,STORAGE_MODE_LOCAL:gt,STORAGE_MODE_CLOUD_ONLY:Se,_eventLog:Bev_EKSPORT};EncounterPublishVault($s);CalendarInstallNoteGuards($s);ProfileInstallPresentation($s);VisitDocumentInstall($s);TreatmentDocumentationInstall($s);DiagnosisMutationInstall($s);DocumentOutcomesInstall($s);EncounterInstallCare($s)})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:null, undefined, typeof window<"u"?window:undefined);
+restoreSnapshotAsNew:ro,setSnapshotPinned:ao,pruneSnapshotsForPatient:wr,updateSnapshotPayload:$e,deleteSnapshot:Ar,moveSnapshotToTrash:Bkz_doKosza,listTrashedSnapshots:Bkz_lista,restoreTrashedSnapshot:Bkz_przywroc,updateMeasurementRow:so,deleteMeasurementRow:io,removePatient:_n,getCurrentUserStats:co,exportPatientEnvelope:ts,previewPatientEnvelope:es,importPatientFromEnvelope:ns,compareOlderVersion:OlderVersionCompare,restoreOlderVersion:OlderVersionRestore,exportVaultBackup:rs,restoreVaultBackup:as,importLegacyJsonPatient:fs,looksLikeLegacyPayload:Wr,shortHashOfPatientId:cn,onPatientSaved:ys,onPatientDeleted:hs,onPatientDirectoryChanged:OnPatientDirectoryChanged,onPasskeyChanged:As,onCredentialChanged:Qe1,onPreferenceChanged:Os,listNotes:uo,getNote:lo,saveNote:po,removeNote:fo,onNoteChanged:gs,NOTE_CATEGORIES:kr,sanitizeNoteText:Z,CARE_TEMPLATE_BACKUP_MAX_BYTES:CareTplBackupMax,exportCarePlanTemplateLibrary:CareTplExport,importCarePlanTemplateLibrary:CareTplImport,getVaultBackupScope:CareTplBackupScope,getCarePlanTemplateCapability:CareTplCapability,listCarePlanTemplates:CareTplList,getCarePlanTemplate:CareTplGet,listCarePlanTemplateRevisions:CareTplRevisions,saveCarePlanTemplateRevision:function(t){return CareTplMutate('save',t)},setCarePlanTemplateArchived:function(t){return CareTplMutate('archive',t)},resolveCarePlanTemplateConflict:function(t){return CareTplMutate('resolve',t)},getCarePlanTemplateOperation:CareTplOperation,getCarePlanTemplateDraftFromPlan:CareTplDraftFromPlan,onCarePlanTemplateChanged:CareTplOnChanged,hasCareTemplateLibraryForCurrentUser:CareTplPresent,ensurePatientRecordHistory:async function(){await PatientRecordEnsureHistory();},captureSyncOperationSession:CareTplCaptureNetworkSession,createPatientClinicalCheckpoint:PatientCheckpointCreate,inspectPatientAuthority:PatientClinicalInspect,inspectPatientAuthorityRecovery:PatientClinicalInspectRecovery,selectPatientClinicalRoute:PatientClinicalSelect,assertSyncOperationSession:CareTplAssertNetworkSession,captureCareTemplateSession:CareTplCapture,assertCareTemplateSession:function(t){CareTplAssert(t);return true;},getCareTemplateSyncState:CareTplSyncState,bindCareTemplateEpoch:CareTplBind,prepareCareTemplatePending:CareTplPending,applyCareTemplateEvents:CareTplApply,ackCareTemplateEvents:CareTplAck,mutateCarePlan:CareMvpMutate,listCarePlans:CareMvpList,getCarePlan:CareMvpGet,getCarePlanView:CareMvpGetView,listCarePlanResultCandidates:CareMvpResultCandidates,getCarePlanResultCandidate:CareMvpResultCandidate,getCarePlanResultReference:CareMvpResultReference,getCarePlanStepOmissions:CareMvpStepOmissions,getCarePlanNoteEntries:CareMvpNoteEntries,getCarePlanWriteCapability:CareMvpWriteCapability,getCarePlanSyncReview:CareMvpReview,getCarePlanCalendarRelations:CareMvpCalendarRelations,getCarePlanCalendarRelation:CareMvpCalendarRelation,needsCarePlanSyncRepair:CareMvpNeedsSyncRepair,saveReminderOutcome:RemB22SaveOutcome,savePatientNote:ie,savePatientNoteOnce:VildaSavePatientNoteOnce,updateExistingPatientNote:VildaUpdateExistingPatientNote,getPatientNote:Fe,listPatientNotesForPatient:Fn,sanitizeClinicalDateISO:Ct,sanitizeMedication:At,sanitizeLabResult:kt,listMedicationNamesForCurrentUser:Io,listLabTestNamesForCurrentUser:Oo,listAllPatientNotes:ht,removePatientNote:$o,removeExistingPatientNote:VildaRemoveExistingPatientNote,onPatientNoteChanged:ms,PATIENT_NOTE_CATEGORIES:Nr,CLINICAL_NOTE_CATEGORIES:Er,completePatientNote:ko,uncompletePatientNote:No,noShowPatientNote:Eo,snoozePatientNote:To,listPatientNotesDueByDate:_o,listPatientNotesDueForPatient:RemDueForPatient,listPatientNotesInRange:Mo,listReminderHistory:RemA8History,savePatientList:on,listPatientLists:Rn,getPatientList:sn,deletePatientList:Lo,addPatientToList:Wo,removePatientFromList:Zo,evaluatePatientListRule:De,getPatientListMembers:Vo,previewPatientListRule:Yo,patientListRuleHasUnknownFields:Ro,listPatientListsForPatient:Ho,onPatientListChanged:Do,PATIENT_LIST_GH_PROGRAMS:Dr,PATIENT_LIST_OBESITY_DRUGS:Lr,listProcedureWaitlist:Xo,getWaitlistSchedules:Br,setWaitlistSchedule:Go,getWaitlistLists:xn,addWaitlistList:Jo,removeWaitlistList:Qo,completeWaitlistBooking:completeWaitlistBooking,searchPatientNotes:So,EXTERNAL_PATIENT_ID:jt,ACTIVITY_PATIENT_ID:se,listPatientNotesBySeries:bo,listPatientTimelineEvents:qo,_extractSnapshotMeasurements:Bn,listPatientLabSeries:Po,listPatientTreatmentPeriods:Ao,getNewestSnapshot:Bnw_najnowsza,listPatientNotesByCategory:Bnw_notatki,_extractMeasurementHistory:Bn,_generateObservations:Vr,ageMonthsFromForm:Bag,sanitizeDobISO:ut,normalizePatientName:Ne,calcAgeFromDOB:En,resolvePatientAge:Ba,formatDobForDisplay:Ka,parseDobFromDisplay:Va,startIdleTimer:ea,stopIdleTimer:Hn,resetIdleTimer:ks,setIdleConfigProvider:Na,refreshPersistedSession:Ta,onUnlock:Es,onLock:Ns,previewVaultBackupMerge:os,mergeVaultBackup:ss,exportSyncCode:SyncEpochExport,importSyncCode:SyncEpochImport,requestRecovery:SyncEpochAsk,recoveryWaits:SyncEpochWaits,recoveryCaseNumber:SyncEpochCaseNumber,checkRecoveryCode:SyncEpochCheckCode,prepareSyncEpoch:SyncEpochPrepare,beginSyncEpochTransition:SyncEpochBegin,confirmLegacySnapshot:SyncLegacyCheckpoint,getEpochSyncContext:SyncEpochContext,getSyncEpochStatus:SyncEpochStatus,markSyncRelinkRequired:SyncEpochMarkRelink,epochSyncRequired:SyncEpochRequired,requireSyncEpoch:SyncEpochRequire,getSyncMaterial:Hr,getEntitlementSlotId:entitlementSlotId,exportSyncPayload:is,mergeSyncPayload:Le,getSyncStaleness:Gm,buildNoteDelta:cs,buildTombstoneDelta:us,buildNoteTombstoneDelta:ls,buildLibraryNoteDelta:Qb0,buildLibraryNoteTombstoneDelta:Qb1,buildPatientDelta:ds,applyEncryptedDelta:ps,encryptPayloadForCurrentUser:V,decryptPayloadForCurrentUser:G,isPrfSupported:Ts,registerPasskey:_s,registerPasskeyForRoaming:Cs,enablePasskeyEpochRecovery,prepareEpochRecoveryRecipients,unlockWithPasskey:Fs,unlockWithPasskeyConditional:js,unlockWithPasskeyEphemeral:Rs,unlockWithPasskeyAndPersist:Ds,completeQRLoginEphemeral:QrContinuityCompleteEphemeral,listPasskeys:zs,removePasskey:xs,adoptSyncedPasskey:Ms,listAdoptablePasskeys:Us,qrConsentVersion:4,initiateQRLogin:QrContinuityInitiate,cancelQRLogin:QrPairingCancel,pollQRLoginStatus:QrContinuityPoll,completeQRLogin:QrContinuityComplete,relinkQRLogin:QrContinuityRelink,approveQRLogin:QrContinuityApprove,setEphemeralMode:Pe,isEphemeralMode:ka,setStorageAdapter:te,getStorageMode:pn,setStorageMode:Js,getCurrentStorageMode:Qs,getCurrentStorageModeSync:Xs,isCloudOnlyMode:qs,isCloudOnlyAdapterActive:Pa,canWarmStartCloudOnly:Aa,isPersistentCloudCacheEnabled:Je,STORAGE_MODE_LOCAL:gt,STORAGE_MODE_CLOUD_ONLY:Se,_eventLog:Bev_EKSPORT};EncounterPublishVault($s);CalendarInstallNoteGuards($s);ProfileInstallPresentation($s);VisitDocumentInstall($s);TreatmentDocumentationInstall($s);DiagnosisMutationInstall($s);DocumentOutcomesInstall($s);EncounterInstallCare($s)})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:null, undefined, typeof window<"u"?window:undefined);
