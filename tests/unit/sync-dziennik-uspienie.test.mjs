@@ -267,6 +267,8 @@ const ID_BEV_BOB = /(?<![A-Za-z0-9_$])B(?:ev|ob|em)_[A-Za-z0-9_$]*/g;
 // P-TERMINARZ-LISTY-STALE: atomowy create i cleanup zapisują wllists/wlsched jednym zapisem metadanych.
 // Dwie emisje pref w Jo i dwie w completeWaitlistBooking następują po zatwierdzeniu i sprawdzeniu sesji;
 // duplikat albo zachowana lista niczego nie emituje — 37 miejsc, 53 wywołania Bem_.
+// Starsze wersje kartoteki: OlderVersionWrite zapisuje kartę tą samą drogą co import z pliku i podlega tym samym regułom
+// (emisja dopiero po zatwierdzeniu i sprawdzeniu sesji); OlderVersionRestore obejmuje krokiem wszystkie wybrane karty.
 const MIEJSCA_POZA_BLOKIEM = Object.freeze({
   DirectDeltaEncrypt: { Bev_transport: 1 },
   'SyncEpochSourceIntake/(funkcja zagnieżdżona)': { Bev_zastosuj: 1 },
@@ -308,6 +310,8 @@ const MIEJSCA_POZA_BLOKIEM = Object.freeze({
   'VisitTrashChange/(funkcja zagnieżdżona)': { Bem_zmiana: 2 },
   qa: { Bem_krokStart: 1, Bem_krokKoniec: 1 },
   ns: { Bem_krokStart: 1, Bem_krokKoniec: 1, Bem_zmiana: 1, Bem_ratunek: 1, Bem_sekcje: 1, Bem_partia: 1 },
+  OlderVersionRestore: { Bem_krokStart: 1, Bem_krokKoniec: 1 },
+  OlderVersionWrite: { Bem_krokStart: 1, Bem_krokKoniec: 1, Bem_zmiana: 1, Bem_ratunek: 1, Bem_sekcje: 1, Bem_partia: 1 },
   ss: { Bem_krokStart: 1, Bem_krokKoniec: 1, Bem_sekcje: 1, Bem_partia: 1 },
   'ss/(funkcja zagnieżdżona)': { Bem_zmiana: 2 },
   as: { Bem_krokStart: 1, Bem_krokKoniec: 1, Bem_zmiana: 1, Bem_sekcje: 1, Bem_partia: 1 },
@@ -315,7 +319,9 @@ const MIEJSCA_POZA_BLOKIEM = Object.freeze({
 // Importy partią (E2-PR3a3): funkcja → nazwa metody API, którą podaje jedyny argument Bem_partia (literał napisu).
 // W `as` (odtworzenie konta z kopii) krok leży w bloku try, którego finally woła He() (słuchacze odblokowania) — wpisy
 // partii idą do łańcucha, zanim ruszą słuchacze odblokowania.
-const IMPORTY = Object.freeze({ ns: 'importPatientFromEnvelope', ss: 'mergeVaultBackup', as: 'restoreVaultBackup' });
+const IMPORTY = Object.freeze({ ns: 'importPatientFromEnvelope', ss: 'mergeVaultBackup', as: 'restoreVaultBackup', OlderVersionWrite: 'restoreOlderVersion' });
+// Zapis jednej karty: funkcja → nazwa sesji, która rozpoczęła zapis.
+const ZAPIS_KARTY = Object.freeze({ ns: 'Bpi_s', OlderVersionWrite: 'session' });
 // Emitery hooków (E2-PR3a2): funkcja → nazwa hooka, którą podaje pierwszy argument Bem_hak (drugi — pierwszy parametr
 // emitera, czyli ładunek bez zmian).
 const EMITERY = Object.freeze({
@@ -465,7 +471,7 @@ function miejscaPozaBlokiem(zrodlo) {
       if (guard?.type !== 'IfStatement' || guard.consequent !== node || guard.alternate) continue;
       const t = guard.test;
       if (t.type !== 'UnaryExpression' || t.operator !== '!' || !wywolanie(t.argument, 'Bses_zmieniona')
-          || t.argument.arguments.length !== 1 || !nazwany(t.argument.arguments[0], 'Bpi_s')) continue;
+          || t.argument.arguments.length !== 1 || !nazwany(t.argument.arguments[0], ZAPIS_KARTY[fn.id.name])) continue;
       const body = rodzic.get(guard)?.body;
       return Array.isArray(body) && body.slice(0, body.indexOf(guard)).some(statement =>
         statement.type === 'VariableDeclaration' && statement.kind === 'const' && statement.declarations.some(d =>
@@ -610,7 +616,7 @@ function miejscaPozaBlokiem(zrodlo) {
     const fImp = f && f.type === 'FunctionDeclaration' ? f : deklaracja(id);
     const imp = fImp && fImp.id && Object.hasOwn(IMPORTY, fImp.id.name) ? fImp.id.name : null;
     if (imp && ['Bem_zmiana', 'Bem_sekcje', 'Bem_partia'].includes(id.name) && !wKroku(p, fImp)) bledy.push(`${gdzie}: poza blokiem try kroku importu`);
-    if (imp === 'ns' && ['Bem_zmiana', 'Bem_ratunek', 'Bem_sekcje', 'Bem_partia'].includes(id.name) && !poZatwierdzeniuKarty(p, fImp)) {
+    if (Object.hasOwn(ZAPIS_KARTY, imp || '') && ['Bem_zmiana', 'Bem_ratunek', 'Bem_sekcje', 'Bem_partia'].includes(id.name) && !poZatwierdzeniuKarty(p, fImp)) {
       bledy.push(`${gdzie}: emisja przed zatwierdzeniem importu karty lub poza sprawdzeniem sesji`);
     }
     if ((id.name === 'Bem_sekcje' || id.name === 'Bem_partia') && (!imp || f !== fImp)) bledy.push(`${gdzie}: poza funkcją importu (${Object.keys(IMPORTY).join(', ')}) albo w funkcji zagnieżdżonej`);
@@ -687,7 +693,7 @@ function miejscaPozaBlokiem(zrodlo) {
         bledy.push(`${gdzie}: nie w gałęzi karty późniejszej niż nagrobek tuż przed return`);
       }
     }
-    if (id.name === 'Bem_ratunek' && fn === 'ns') {
+    if (id.name === 'Bem_ratunek' && Object.hasOwn(ZAPIS_KARTY, fn)) {
       const petla = rodzic.get(wyzej);
       const pole = (x, object, key) => x?.type === 'MemberExpression' && !x.computed && nazwany(x.object, object) && nazwany(x.property, key);
       const element = (loop, key) => loop?.type === 'ForOfStatement' && pole(loop.right, 'result', key) && loop.left.kind === 'const'
@@ -695,7 +701,7 @@ function miejscaPozaBlokiem(zrodlo) {
       const note = element(petla, 'rescued');
       const [idNotatki, czas, sesja] = p.arguments;
       if (!note || petla.body !== wyzej || p.arguments.length !== 3 || !pole(idNotatki, note, 'id')
-          || !pole(czas, note, 'updatedAtISO') || !nazwany(sesja, 'Bpi_s')) bledy.push(`${gdzie}: błędna emisja uratowanej notatki`);
+          || !pole(czas, note, 'updatedAtISO') || !nazwany(sesja, ZAPIS_KARTY[fn])) bledy.push(`${gdzie}: błędna emisja uratowanej notatki`);
       const zmiany = nastepna(petla);
       const change = element(zmiany, 'changes');
       const sygnal = zmiany?.body?.expression;

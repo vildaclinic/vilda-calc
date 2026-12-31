@@ -236,8 +236,9 @@ test('trashing the sole visit leaves the patient available for a new consultatio
   expect(restored).toEqual(original.snapshots.map(row => {
     const actual = restored.find(snapshot => snapshot.snapshotId === row.snapshotId);
     expect(actual).toBeDefined();
-    expect(Date.parse(actual.payload._contentAtISO)).toBeGreaterThan(Date.parse(row.payload._contentAtISO));
-    expect(actual.payload._pinnedState.at).toBe(actual.payload._contentAtISO);
+    // Treść zachowuje własny czas (nowsza poprawka z innego urządzenia wygrywa), przesuwa się chwila przywrócenia.
+    expect(actual.payload._contentAtISO).toBe(row.payload._contentAtISO);
+    expect(Date.parse(actual.payload._pinnedState.at)).toBeGreaterThan(Date.parse(row.payload._contentAtISO));
     return { ...row, payload: { ...row.payload, _contentAtISO: actual.payload._contentAtISO,
       _pinnedState: { ...row.payload._pinnedState, at: actual.payload._pinnedState.at } } };
   }));
