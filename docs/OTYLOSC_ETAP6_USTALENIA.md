@@ -199,7 +199,8 @@ Okno „Przenieść wizytę do kosza?” bez nowych akapitów. Dzisiejszy ostatn
 „**Zmiany w leczeniu otyłości zostaną:** Zakończenie i Włączenie z 10.12.2026. Jeśli są błędne, najpierw je usuń albo popraw.”
 
 - Akapit ma żółte tło, żeby nie zginął wśród dwóch szarych. O listach pacjentów okno nie pisze; mówi o nich żółta linia w Karcie.
-- Wpisy sprzed tej wizyty mają dopisek „(poprawione)”, „(usunięte)” albo „(unieważnione)”. Wpis dodany i usunięty w tej samej wizycie jest pominięty.
+- Wpisy sprzed tej wizyty mają dopisek „(poprawione)”, „(usunięte)”, „(unieważnione)” albo „(przywrócone)” (ostatni
+  przyjęty przez właściciela 2026-12-31: „Dodaj dopisek”). Wpis dodany i usunięty w tej samej wizycie jest pominięty.
 - Gdy są same usunięcia i unieważnienia, drugiego zdania nie ma.
 - Wizyta bez takich zmian: okno jak dziś. Kosza nie blokujemy.
 - Znaki „wizyta w koszu” i „wizyta usunięta” przy wpisie już działają.

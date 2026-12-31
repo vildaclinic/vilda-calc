@@ -1132,7 +1132,7 @@ wersji, nie poprawia usuniętego wpisu i nie przywraca unieważnionego. Droga za
 unieważnienie, także zmiany leku jako całości; żaden przycisk jeszcze z niej nie korzysta. Unieważnianie wyłącza przełącznik `UNIEWAZNIANIE_W_KARCIE`
 (`false` do PR 6d). Lekarz widzi: nowe zdanie przed Koszem, „Zamknij” zamiast „Anuluj” po niepewnym zapisie zdarzenia („Zmiany nie zapisano.” po zamknięciu, gdy wpisu nie ma), a przy wpisie unieważnionym
 (np. po włączeniu 6d na innym urządzeniu) dzień i przyczynę zamiast „Przywróć”. Czytnik ekranu ogłasza żółtą linię także po zmianie zakładki karty.
-Do potwierdzenia przy odbiorze: dopisek „(przywrócone)” przed Koszem, którego ustalenia nie wymieniają.
+Dopisek „(przywrócone)” przed Koszem właściciel przyjął 2026-12-31 („Dodaj dopisek”). Scalone jako PR #1542.
 
 **Stan PR 6b (2026-12-31): kod i testy gotowe.** „Popraw” to jedno okno dla Włączenia, Zakończenia i Kontynuacji, z polami z wpisu. Pytania stoją w jednej
 ramce, odmowy przy polu. „Usuń” to małe okno; „Cofnij” i „Przywróć” działają dla zdarzeń dodanych i usuniętych w tej wizycie, także po odświeżeniu strony.
