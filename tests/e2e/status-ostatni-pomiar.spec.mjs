@@ -5,8 +5,7 @@ import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
 import { createFictionalAccount, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { NATIVE } from '../support/leczenie-wariant-a.mjs';
-import { wiersz } from '../support/otylosc-kontynuacja.mjs';
-import { TERAZ, doDocPro, status, wDocPro, wGabinecie, wizyty, zapisz } from '../support/status-ostatni-pomiar.mjs';
+import { TERAZ, doDocPro, status, wDocPro, wGabinecie, zapisz } from '../support/status-ostatni-pomiar.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: TERAZ });
 test.setTimeout(180_000);

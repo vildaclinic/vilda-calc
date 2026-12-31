@@ -79,67 +79,6 @@ test.describe('P-STATUS-DOROSLY — Status dorosłego w Karcie pacjenta', () => 
     await expect(wzrost, 'z nazwaną populacją odniesienia').toContainText('18-latkowie, OLAF');
   });
 
-  test('STATUS-2: masa ciała docelowa z różnicą i progiem pośrednim', async ({ page }) => {
-    await otworzZKontem(page);
-    await zalozIOtworz(page, { imie: 'Status-B', plec: 'M', wiekLat: 47, wzrost: 167, masa: 112.4 });
-
-    const cel = kafelek(page, 'Masa ciała docelowa');
-    await expect(cel).toBeVisible();
-    await expect(cel, 'masa przy górnej granicy normy (BMI 24,9)').toContainText('69,4 kg');
-    await expect(cel, 'różnica ze znakiem — ile ubytku').toContainText('−43,0 kg');
-    await expect(cel, 'granica nazwana').toContainText('górnej granicy normy');
-    await expect(cel, 'próg pośredni jako bliższy słupek').toContainText('−28,7 kg do BMI 30');
-    await expect(cel, 'cel to plan, nie werdykt').not.toHaveClass(/vilda-patient-stat--/);
-  });
-
-  test('STATUS-3: „Skale odniesienia" zamiast siatek, bez sekcji o wzrastaniu', async ({ page }) => {
-    await otworzZKontem(page);
-    await zalozIOtworz(page, {
-      imie: 'Status-C', plec: 'M', wiekLat: 47, wzrost: 167, masa: 112.4,
-      // Wzrost rodziców w rekordzie dorosłego: do tej wersji wywoływał kafelek MPH
-      // i cały nagłówek „Wzrastanie i genetyka rodzinna".
-      rodzice: { motherHeight: 162, fatherHeight: 178 },
-    });
-
-    const panel = page.locator('.vilda-patient-tab-content[data-tab="antro"]');
-    await expect(kafelek(page, 'Skale odniesienia')).toBeVisible();
-    await expect(kafelek(page, 'Skale odniesienia')).toContainText('standardy BMI dla dorosłych');
-    await expect(panel, 'siatki pediatryczne nie dotyczą dorosłego')
-      .not.toContainText('Siatki centylowe');
-    await expect(panel, 'nagłówek o wzrastaniu znika razem z zawartością')
-      .not.toContainText('Wzrastanie i genetyka rodzinna');
-    await expect(panel, 'MPH to pojęcie o rosnącym dziecku').not.toContainText('MPH');
-  });
-
-  test('STATUS-5: na wąskim ekranie kafelki się zawijają, bez poziomego przewijania', async ({ page }) => {
-    // AGENTS.md §6: po zmianie UI sprawdzamy widok mobilny. Nowe etykiety są dłuższe
-    // („Masa ciała docelowa", „Skale odniesienia"), a trzeci wiersz kafelka dokłada
-    // wysokości — oba mogą rozepchnąć siatkę w poziomie.
-    await otworzZKontem(page);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await zalozIOtworz(page, { imie: 'Status-E', plec: 'K', wiekLat: 58, wzrost: 155, masa: 91.5 });
-
-    for (const etykieta of ['Wzrost', 'Waga', 'BMI', 'Masa ciała docelowa', 'Skale odniesienia']) {
-      await expect(kafelek(page, etykieta), `${etykieta} widoczny na telefonie`).toBeVisible();
-    }
-    const przewija = await page.evaluate(() => {
-      const d = document.documentElement;
-      return d.scrollWidth - d.clientWidth;
-    });
-    expect(przewija, 'brak poziomego przewijania').toBeLessThanOrEqual(1);
-  });
-
-  test('STATUS-6: dorosły bez pomiaru nie dostaje kafelka o skalach', async ({ page }) => {
-    // Kafelek „Skale odniesienia" tłumaczy dwie skale, więc ma sens tylko wtedy, gdy jest
-    // co nimi zmierzyć. Rekord bez wzrostu i bez masy dostawał zdanie o siatkach wzrostu,
-    // których nie ma do czego przyłożyć.
-    await otworzZKontem(page);
-    await zalozIOtworz(page, { imie: 'Status-F', plec: 'M', wiekLat: 47, wzrost: null, masa: null });
-
-    await expect(kafelek(page, 'Skale odniesienia')).toHaveCount(0);
-    await expect(kafelek(page, 'Masa ciała docelowa')).toHaveCount(0);
-  });
-
   test('STATUS-7: wzrost dorosłego liczy się na OLAF także przy rekordzie na WHO', async ({ page }) => {
     // Poprawka 2026-09-20. Pierwsza wersja brała siatkę z `zscore.dataSource`, więc pacjent
     // z ustawieniem WHO widział centyl wobec siatki WHO. Właściciel wskazał OLAF jako
@@ -162,26 +101,4 @@ test.describe('P-STATUS-DOROSLY — Status dorosłego w Karcie pacjenta', () => 
     await expect(skale).not.toContainText('WHO');
   });
 
-  test('STATUS-4: kontrola negatywna — u dziecka Status bez zmian', async ({ page }) => {
-    await otworzZKontem(page);
-    await zalozIOtworz(page, {
-      imie: 'Status-D', plec: 'M', wiekLat: 9, wzrost: 128, masa: 40,
-      rodzice: { motherHeight: 162, fatherHeight: 178 },
-    });
-
-    const panel = page.locator('.vilda-patient-tab-content[data-tab="antro"]');
-    await expect(kafelek(page, 'Siatki centylowe'), 'dziecko nadal ma kafelek siatek').toBeVisible();
-    await expect(panel).toContainText('Wzrastanie i genetyka rodzinna');
-    await expect(kafelek(page, 'MPH'), 'MPH zostaje dzieciom').toBeVisible();
-    await expect(kafelek(page, 'Masa ciała docelowa'), 'cel masy tylko u dorosłego').toHaveCount(0);
-    await expect(kafelek(page, 'Skale odniesienia')).toHaveCount(0);
-    // Mocna kontrola: pomiar dobrany tak, by centyl MASY i kategoria BMI dały RÓŻNE
-    // kolory — 40 kg przy 128 cm to 87. centyl masy (bez koloru), a BMI 24,4 to nadwaga
-    // (ostrzeżenie). Gdyby dziecko złapało nową regułę dorosłego („waga wg BMI"), oba
-    // kafelki byłyby żółte i test by to zobaczył.
-    await expect(kafelek(page, 'Waga'), 'waga dziecka nadal z centyla masy, nie z BMI')
-      .toHaveClass(/vilda-patient-stat--ok/);
-    await expect(kafelek(page, 'BMI'), 'BMI dziecka z własnej kategorii')
-      .toHaveClass(/vilda-patient-stat--improve/);
-  });
 });

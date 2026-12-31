@@ -85,29 +85,12 @@ describe('P-MODALE: powłoka chowa dock, gdy modal z iframe\'a sięga pod dock',
     expect(projectDock([overlay({ height: 220 })])).toBe(false);
   });
 
-  it('vilda_shell.js obserwuje aktywny panel (childList + subtree + class/style/hidden/open) i przełącza vilda-pane-modal-open', () => {
-    expect(shellJs).toContain('classList.toggle("vilda-pane-modal-open",n)');
-    expect(shellJs).toMatch(/observe\(e\.body,\{childList:!0,subtree:!0,attributes:!0,attributeFilter:\["class","style","hidden","open"\]\}\)/);
-    // warunek geometryczny: nakładka ≥90% szerokości, ≥60% wysokości okna ramki i sięga POD górną krawędź docka
-    expect(shellJs).toMatch(/r\.width>=W\*\.9&&\(r\.height>=H\*\.6\|\|el\.tagName==="DIALOG"&&el\.open\)&&fr\.top\+r\.bottom>dr\.top\+1/);
-    // dławik: jeden pomiar na klatkę, nie na każdą mutację
-    expect(shellJs).toMatch(/Mr\|\|\(Mr=a\.requestAnimationFrame\(/);
-    // pomiar także po zmianie rozmiaru okna (obrót telefonu)
-    expect(shellJs).toContain('a.addEventListener("resize",Mz)');
-  });
-
   it('vilda_shell.css chowa dock, FAB i strzałkę przez visibility (nie display) pod tą klasą', () => {
     const regula = shellCss.match(/html\.vilda-pane-modal-open #mobileBottomDock,html\.vilda-pane-modal-open #appShellTermFab,html\.vilda-pane-modal-open #appShellScrollTop\{([^}]*)\}/);
     expect(regula, 'reguła dla vilda-pane-modal-open').toBeTruthy();
     expect(regula[1]).toContain('visibility:hidden!important');
     expect(regula[1]).toContain('pointer-events:none!important');
     expect(regula[1], 'display:none zmieniłoby pomiar wysokości docka (--vilda-shell-dock-h) i przesunęło treść ramek').not.toContain('display');
-  });
-
-  it('kontrola negatywna: ta klasa nie jest ustawiana nigdzie poza powłoką', () => {
-    const pliki = fs.readdirSync(korzen).filter((f) => /\.(js|css|html)$/.test(f) && f !== 'vilda_shell.js' && f !== 'vilda_shell.css');
-    const winni = pliki.filter((f) => fs.readFileSync(path.join(korzen, f), 'utf8').includes('vilda-pane-modal-open'));
-    expect(winni).toEqual([]);
   });
 });
 

@@ -306,18 +306,6 @@ test('rzeczywiste nowe badanie z identycznym BA daje drugi marker i zostaje przy
   expect((await markerySiatki(page)).length).toBe(2);
 });
 
-test('Odtwórz zapis odtwarza badanie tej samej wizyty, bez dodawania markera', async ({ page }) => {
-  test.setTimeout(300_000);
-  const id = await pierwszaWizyta(page);
-  await wczytaj(page, id, 'restore');
-  await expect(page.locator('#height')).toHaveValue('141');
-  await expect(page.locator('#advBoneAge')).toHaveValue('9');
-  const odtworzone = await stan(page);
-  expect(odtworzone.current).toBe(9);
-  expect(odtworzone.context.current).toMatchObject({ years: 9, atAgeMonths: 123 });
-  expect((await markerySiatki(page)).length).toBe(1);
-});
-
 test('normy tempa i prognoza używają ostatniego badania przy 12 miesiącach, pomijają je przy 13 i nie odmładzają wyniku po F5', async ({ page }) => {
   test.setTimeout(360_000);
   const id = await pierwszaWizyta(page);

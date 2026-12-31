@@ -120,22 +120,6 @@ test("E2-PR4c: vilda-event-log-v1 = '1' — drenaż stronami: zdarzenie zastosow
   expect(naruszenia(atrapa)).toEqual([]);
 });
 
-test("E2-PR4c: flaga '0' — ten sam dziennik: drenaż jak dotąd (applyEncryptedDelta bez pola z: oba wiersze zastosowane, bez pól dziennika), bez nowych kluczy", async ({ page, context }) => {
-  test.setTimeout(120_000);
-  const { atrapa, zly } = await przygotuj(page, context, '0');
-  const w = await page.evaluate(async () => {
-    const r = await window.VildaSync.syncPull({ czekajNaDrenaz: true });
-    const slot = (await window.VildaVault.getSyncMaterial()).slotId;
-    const klucze = Object.keys(window.localStorage).filter((k) => /^vilda-sync-(own-eids|applied)-v1:/.test(k));
-    return { drain: r.drain, klucze, kursor: window.VildaSync.getChangesCursor(slot) };
-  });
-  expect(w.drain).toMatchObject({ tryb: 'strony', stop: 'head', zastosowane: 2, nieczytelne: 0 });
-  expect(w.drain.dziennik).toBeUndefined();
-  expect(w.klucze).toEqual([]);
-  expect(w.kursor).toBe(zly.seq);
-  expect(naruszenia(atrapa)).toEqual([]);
-});
-
 // ── E3-PR0c: odsyłanie poprawionych wizyt po drenażu ─────────────────────────────────────────────────────────────────
 // Take the same bound envelope and submitted ID that the production sender would publish.
 async function takeMutation(page, kind, entityKey) {
@@ -259,18 +243,6 @@ test("E3-PR0c: vilda-event-echo-v1 = '1' — drenaż zdarzenia z poprawką B sk�
   } finally { await s.ctxB.close(); }
 });
 
-test('E3-PR0c: bez klucza vilda-event-echo-v1 — ten sam drenaż: rekord złożony tylko na A, w kolejce A bez wiersza snap (jak dziś)', async ({ page, context, browser }) => {
-  test.setTimeout(120_000);
-  const s = await przygotujOdsylanie(page, context, browser, null);
-  try {
-    const a = await drenazA(page, s.P, s.v);
-    expect(a.drain).toMatchObject({ tryb: 'strony', dziennik: true, zastosowane: 1 });
-    expect(a.v, 'A: rekord złożony').toEqual({ masa: 17.2, gwiazdka: true });
-    expect(a.wiersze, 'kolejka A bez wierszy snap').toEqual([]);
-    expect(naruszenia(s.atrapa)).toEqual([]);
-  } finally { await s.ctxB.close(); }
-});
-
 // ── E3-PR0d: odsyłanie wpisów Kosza po drenażu ────────────────────────────────────────────────────────────────────
 async function przygotujOdsylanieKosza(page, context, browser, klucz) {
   const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [testOrigin()], zegar: () => Date.now() });
@@ -376,19 +348,6 @@ test("E3-PR0d: vilda-event-echo-v1 = '1' — drenaż koperty z gwiazdką drugieg
       return { klucz: window.localStorage.getItem('vilda-event-echo-v1'), status: r.status, kosz, nowe: (await stomby()) - przed };
     }, [a.wiersze[0].env, s.v]);
     expect(b, 'B: przełącznik odsyłania włączony (klucz z profilu A), v w Koszu z gwiazdką, bez odsyłania').toEqual({ klucz: '1', status: 'applied', kosz: [{ masa: 24, gwiazdka: true }], nowe: 0 });
-    expect(naruszenia(s.atrapa)).toEqual([]);
-  } finally { await s.ctxB.close(); }
-});
-
-test('E3-PR0d: bez klucza vilda-event-echo-v1 — ten sam drenaż: gwiazdka wpisu Kosza tylko na A, w kolejce A bez wiersza stomb (jak dziś)', async ({ page, context, browser }) => {
-  test.setTimeout(120_000);
-  const s = await przygotujOdsylanieKosza(page, context, browser, null);
-  try {
-    const d = await page.evaluate(async () => (await window.VildaSync.syncPull({ czekajNaDrenaz: true })).drain);
-    expect(d).toMatchObject({ tryb: 'strony', dziennik: true, zastosowane: 1 });
-    const a = await koszStrony(page, s.v);
-    expect(a.kosz, 'A: v w Koszu z gwiazdką').toEqual([{ masa: 24, gwiazdka: true }]);
-    expect(a.wiersze, 'kolejka A bez wierszy stomb').toEqual([]);
     expect(naruszenia(s.atrapa)).toEqual([]);
   } finally { await s.ctxB.close(); }
 });

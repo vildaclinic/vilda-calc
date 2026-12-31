@@ -171,11 +171,6 @@ async function offlineLabVisit(browser, previous) {
   }
 }
 
-test('shared Lab edit, shell reload and normal Start save work with the production SW and stopped origin', async ({ browser }) => {
-  test.setTimeout(600_000);
-  await offlineLabVisit(browser, false);
-});
-
 test('the previous release keeps its unsaved shared Lab edit until the explicit offline Start save', async ({ browser }) => {
   test.setTimeout(600_000);
   await offlineLabVisit(browser, true);

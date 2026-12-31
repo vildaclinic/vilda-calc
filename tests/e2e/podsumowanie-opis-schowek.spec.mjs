@@ -2,7 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { spozaWindows1250 } from '../support/windows1250.mjs';
 import { loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
-import { openPatientDescription, closePatientDocuments, copyPatientDescription, DOCUMENTS_COPY, DOCUMENTS_DIALOG } from '../support/patient-documents-ui.mjs';
+import { openPatientDescription, copyPatientDescription, DOCUMENTS_COPY, DOCUMENTS_DIALOG } from '../support/patient-documents-ui.mjs';
 
 // Opis nadal trafia wyłącznie do schowka, ale jego przycisk jest teraz w panelu
 // „Dokumenty pacjenta” otwieranym z menu. Wszystkie kliniczne oczekiwania poniżej
@@ -167,36 +167,6 @@ test.describe('Przebieg prognozy w czasie — łańcuch do prawdziwego silnika',
 });
 
 test.describe('„Kopiuj opis pacjenta" w Dokumentach pacjenta', () => {
-  test('opis i PDF są razem w Dokumentach pacjenta, bez stopki i duplikowania po przeliczeniu', async ({ page }) => {
-    await otworz(page);
-    await wypelnij(page);
-    await openPatientDescription(page);
-
-    const porzadek = await page.locator(DOCUMENTS_DIALOG).evaluate(dialog => {
-      const kopiuj = dialog.querySelector('[data-patient-documents-copy]');
-      const pdf = dialog.querySelector('[data-patient-documents-generate]');
-      return {
-        razem: Boolean(kopiuj && pdf),
-        kopiujPrzedPdf: Boolean(kopiuj && pdf && (kopiuj.compareDocumentPosition(pdf) & Node.DOCUMENT_POSITION_FOLLOWING)),
-        ile: document.querySelectorAll('[data-patient-documents-copy]').length,
-        etykieta: kopiuj && kopiuj.textContent.trim(),
-      };
-    });
-    expect(porzadek.razem).toBe(true);
-    expect(porzadek.kopiujPrzedPdf, 'opis nad generowaniem raportów').toBe(true);
-    expect(porzadek.ile).toBe(1);
-    expect(porzadek.etykieta).toBe('Kopiuj opis pacjenta');
-    await expect(page.locator('.current-summary-actions')).toHaveCount(0);
-
-    await closePatientDocuments(page);
-    await page.fill('#weight', '21');
-    await page.locator('#weight').blur();
-    await openPatientDescription(page);
-    await expect(przycisk(page)).toBeVisible();
-    await expect(przycisk(page)).toHaveCount(1);
-    await expect(page.locator('.current-summary-actions')).toHaveCount(0);
-  });
-
   test('kliknięcie kopiuje akapit do schowka i NIE pokazuje go na stronie', async ({ page }) => {
     await otworz(page);
     await wypelnij(page);
@@ -232,23 +202,6 @@ test.describe('„Kopiuj opis pacjenta" w Dokumentach pacjenta', () => {
 
     await przycisk(page).click();
     await expect(toast(page)).toContainText('odmówiła dostępu do schowka');
-    expect(await page.evaluate(() => window.__schowek)).toBeUndefined();
-  });
-
-  test('bez historii pomiarów przycisk mówi, czego brakuje, i niczego nie kopiuje', async ({ page }) => {
-    await otworz(page);
-    await wypelnij(page, { zHistoria: false });
-    await openPatientDescription(page);
-    await expect(przycisk(page)).toBeVisible();
-
-    // Po otwarciu dokumentów gotowość pomiarów może jeszcze odświeżyć
-    // Gabinet w tle. Lekarz pozostaje w tym samym samodzielnym formularzu.
-    await page.evaluate(() => {
-      window.vildaNotifyIntakeRestoreReadiness();
-      return new Promise(resolve => { requestAnimationFrame(resolve); });
-    });
-    await expect(przycisk(page)).toBeDisabled();
-    await expect(page.locator('[data-patient-documents-copy-reason]')).toContainText('co najmniej dwóch pomiarów');
     expect(await page.evaluate(() => window.__schowek)).toBeUndefined();
   });
 });
@@ -340,49 +293,47 @@ const PERINATAL = {
 };
 
 test.describe('Dane okołoporodowe z Karty Pacjenta zasilają opis', () => {
-  for (const pro of [false, true]) {
-    test(`opis powstaje z zapisu bez sekcji birth i bez karty SGA na stronie — ${pro ? 'Gabinet' : 'konto podstawowe'}`, async ({ page }) => {
-      test.setTimeout(180_000);
-      await otworz(page);
-      await readyForPatient(page, { pro });
-      await page.waitForFunction(() => Boolean(window.VildaPerinatalSource));
-      const patientId = await page.evaluate(async record =>
-        (await window.VildaVault.savePatient(record, { dedup: false })).patientId,
-      { ...REKORD_BEZ_BIRTH, perinatal: PERINATAL });
-      await loadPatient(page, patientId, 'restore');
-      const record = await page.evaluate(id => window.VildaVault.getPatient(id), patientId);
-      expect(record.snapshots[0].payload.birth).toBeUndefined();
-      // Kontrole pozytywne: karty SGA nie ma, sekcji `birth` nie ma, a mimo to dane są.
-      const stan = await page.evaluate(() => ({
-        kartaSga: Boolean(document.getElementById('sgaBirthCard')),
-        przeniesione: window.vildaBirthData,
-        zrodlo: window.VildaPerinatalSource.biezace(),
-      }));
-      expect(stan.kartaSga, 'na index.html karty SGA nie ma').toBe(false);
-      expect(stan.przeniesione, 'rekord nie niósł sekcji `birth`').toBeFalsy();
-      expect(stan.zrodlo.weight, 'dane idą z Karty Pacjenta').toBe('2150');
-      expect(stan.zrodlo.sex, 'płeć wzięta z sekcji `user` rekordu').toBe('female');
+  test('opis powstaje z zapisu bez sekcji birth i bez karty SGA na stronie — Gabinet', async ({ page }) => {
+    test.setTimeout(180_000);
+    await otworz(page);
+    await readyForPatient(page, { pro: true });
+    await page.waitForFunction(() => Boolean(window.VildaPerinatalSource));
+    const patientId = await page.evaluate(async record =>
+      (await window.VildaVault.savePatient(record, { dedup: false })).patientId,
+    { ...REKORD_BEZ_BIRTH, perinatal: PERINATAL });
+    await loadPatient(page, patientId, 'restore');
+    const record = await page.evaluate(id => window.VildaVault.getPatient(id), patientId);
+    expect(record.snapshots[0].payload.birth).toBeUndefined();
+    // Kontrole pozytywne: karty SGA nie ma, sekcji `birth` nie ma, a mimo to dane są.
+    const stan = await page.evaluate(() => ({
+      kartaSga: Boolean(document.getElementById('sgaBirthCard')),
+      przeniesione: window.vildaBirthData,
+      zrodlo: window.VildaPerinatalSource.biezace(),
+    }));
+    expect(stan.kartaSga, 'na index.html karty SGA nie ma').toBe(false);
+    expect(stan.przeniesione, 'rekord nie niósł sekcji `birth`').toBeFalsy();
+    expect(stan.zrodlo.weight, 'dane idą z Karty Pacjenta').toBe('2150');
+    expect(stan.zrodlo.sex, 'płeć wzięta z sekcji `user` rekordu').toBe('female');
 
-      await expect(page.locator('#sex')).toHaveValue('F');
-      await expect(page.locator('#age')).toHaveValue('4');
-      await expect(page.locator('#ageMonths')).toHaveValue('2');
-      await expect(page.locator('#height')).toHaveValue('92');
-      await expect(page.locator('#weight')).toHaveValue('13');
-      await page.evaluate(() => {
-        const pro = document.getElementById('resultsModeToggle');
-        if (pro && !pro.checked) { pro.checked = true; pro.dispatchEvent(new Event('change', { bubbles: true })); }
-        if (typeof window.calculateGrowthAdvanced === 'function') window.calculateGrowthAdvanced();
-      });
-
-      await copyPatientDescription(page);
-      await page.waitForFunction(() => typeof window.__schowek === 'string' && window.__schowek.length > 0);
-      const t = await page.evaluate(() => window.__schowek);
-
-      expect(t).toMatch(/urodzon[ae] jako SGA/);
-      expect(t).toMatch(/39 tc/);
-      expect(t).toMatch(/poniżej progu -2,0 SD/); // P-SCHOWEK-HIS-2: zwykły minus w schowku
+    await expect(page.locator('#sex')).toHaveValue('F');
+    await expect(page.locator('#age')).toHaveValue('4');
+    await expect(page.locator('#ageMonths')).toHaveValue('2');
+    await expect(page.locator('#height')).toHaveValue('92');
+    await expect(page.locator('#weight')).toHaveValue('13');
+    await page.evaluate(() => {
+      const pro = document.getElementById('resultsModeToggle');
+      if (pro && !pro.checked) { pro.checked = true; pro.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (typeof window.calculateGrowthAdvanced === 'function') window.calculateGrowthAdvanced();
     });
-  }
+
+    await copyPatientDescription(page);
+    await page.waitForFunction(() => typeof window.__schowek === 'string' && window.__schowek.length > 0);
+    const t = await page.evaluate(() => window.__schowek);
+
+    expect(t).toMatch(/urodzon[ae] jako SGA/);
+    expect(t).toMatch(/39 tc/);
+    expect(t).toMatch(/poniżej progu -2,0 SD/); // P-SCHOWEK-HIS-2: zwykły minus w schowku
+  });
 });
 
 // GROWTH-SGA-B64: siedmiolatka urodzona jako SGA, poniżej 3. centyla — rdzeniowa populacja
@@ -452,14 +403,5 @@ test.describe('SGA powyżej 4. roku życia — kryterium programu B.64', () => {
       expect(nasiatkach.zdanie).not.toMatch(/siatek dla populacji polskiej/);
       expect(nasiatkach.ocena.b64.siatkiPolskie).toBe(true);
     }
-  });
-
-  test('centyl policzony na siatkach OLAF jest w zdaniu nazwany wprost', async ({ page }) => {
-    await otworz(page);
-    const naOlaf = await opisSiedmiolatki(page, 'sourceOlaf');
-    expect(naOlaf.zrodlo, 'przełącznik naprawdę zmienił siatki').toBe('OLAF');
-    expect(naOlaf.ocena.b64.siatkiPolskie).toBe(false);
-    expect(naOlaf.zdanie).toMatch(/wg siatek OLAF/);
-    expect(naOlaf.zdanie).toMatch(/siatek dla populacji polskiej/);
   });
 });

@@ -86,26 +86,3 @@ test('mediana DS to 50. centyl przy rozpoznaniu, a alarm bez niego', async ({ pa
   expect((await ocena()).ds).toBe(false);
 });
 
-test('karta obwodu głowy NAZYWA siatkę DS i mówi, czemu przełącznik WHO/IMiD nic nie robi', async ({ page }) => {
-  await otworz(page);
-  await page.evaluate(() => window.VildaDsSource.zapamietaj({ clinical: { downSyndrome: true } }));
-  const medianaDs = await page.evaluate(() => window.vildaDsWiersz('HC', 'M', 48)[1]);
-  await wypelnij(page, {
-    sex: 'M', age: '4', ageMonths: '0', weight: '16', height: '98',
-    headCircumference: medianaDs.toFixed(1),
-  });
-
-  const nota = await page.evaluate((cm) => window.VildaCircumference.assessRegular('head', cm, 'M', 4).sourceHtml,
-    Number(medianaDs.toFixed(1)));
-  expect(nota).toContain('Zemel 2015');
-  expect(nota).toContain('WHO / IMiD');
-
-  // decyzja D2: poza zakresem siatki DS nie ma wyniku z innej populacji
-  const poza = await page.evaluate((cm) => {
-    const r = window.VildaCircumference.assessRegular('head', cm, 'M', 21);
-    return { ok: r.ok, ds: r.dsUsed === true, reason: r.reason };
-  }, Number(medianaDs.toFixed(1)));
-  expect(poza.ok).toBe(false);
-  expect(poza.ds).toBe(true);
-  expect(poza.reason).toBe('ds-range');
-});

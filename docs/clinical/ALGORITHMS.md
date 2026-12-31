@@ -4,6 +4,8 @@ Wersja początkowa rejestru dla bazowego `audyt` `4c36d8120018087d47cdba3f4aa153
 
 Rejestr jest inwentaryzacją techniczną. Nie nadaje opisanym modułom statusu walidowanego wyrobu medycznego ani nie potwierdza aktualności wszystkich źródeł.
 
+Wpisy mogą wskazywać testy przeglądarkowe usunięte 30.12.2026. Ich lista jest w `docs/TESTY_USUNIETE.md`.
+
 ## Inwentaryzacja
 
 | ID | Obszar | Główne pliki | Obecna ochrona automatyczna | Status |
@@ -32,7 +34,7 @@ Rejestr jest inwentaryzacją techniczną. Nie nadaje opisanym modułom statusu w
 | LAB-HISTORY | Historia i porównanie zapisanych wyników badań (model bez UI) | `vilda_lab_history.js` | `lab-history-view.test.mjs`, `lab-history-vault.test.mjs` | test regresyjny modelu; moduł jeszcze nieładowany przez strony (PR1 planu historii) |
 | LAB-PANELS | Panele i interpretacje laboratoryjne | `lab_clinical_panels.js`, `lab_pin_result.js` | kontrola składni; brak dedykowanej regresji interpretacji klinicznych | wysoki priorytet; brak pełnego pokrycia klinicznego |
 | GH-IGF | Dawkowanie i monitorowanie GH/IGF-1 | `gh_igf_therapy.js`, `gh_therapy_monitor.js`, `gh_therapy_segments.js`, `vilda_gh_opakowania_dane.js`, `vilda_gh_opakowania.js`, `vilda_gh_dawka_dane.js`, `vilda_gh_dawka.js`; Karta pacjenta i kalkulator bez pacjenta (`kalkulator-gh.html`): `vilda_gh_wydanie.js`, `vilda_gh_wydanie_karta.js`, `vilda_gh_programy_dane.js`, `vilda_gh_kalkulator.js` | kontrola składni; testy PRO dotyczą uprawnień, nie dawkowania ani terapii; liczba wkładów, wstrzykiwaczy i fiolek: `gh-opakowania-waznosc` (Vitest + E2E, P-GH-WAZNOSC); dawka podawana, krok i limit jednego wstrzyknięcia: `gh-dawka-podawana` (Vitest + E2E, P-GH-DAWKA-PODAWANA); Increlex — dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg: `gh-dawka-podawana` (Vitest + E2E, P-GH-INCRELEX-PODANIE); „Aktualna dawka” Increlex w Karcie pacjenta: `karta-gh-increlex-dawka` (E2E, P-GH-INCRELEX-KARTA); pozostałe widoki dawki Increlex w Karcie pacjenta: `karta-gh-increlex-widoki` (E2E, P-GH-INCRELEX-WIDOKI); tytuł wpisów Increlex: `karta-pacjenta-historia-automat` (Vitest) i `gh-dawka-podawana` (E2E, P-GH-INCRELEX-TYTUL); zalecenia dla pacjenta i liczba iniekcji z podziałem dawki: `gh-dawka-podawana` (Vitest) i `gh-iniekcje-zalecenia` (E2E, P-GH-INIEKCJE-ZALECENIA); dawka domyślna niezależna od sposobu wpisania masy i program kursu ustawiany przez monitor: `gh-dawka-domyslna` (Vitest + E2E) i `gh-kalkulator-zmiana-pacjenta` K3 (E2E, P-GH-DAWKA-DOMYSLNA); edycja punktu nie zmienia leku ani dawki w karcie: `gh-edycja-karta` (Vitest + E2E, P-GH-EDYCJA-KARTA); wpis Increlexu przy zmianie masy i limit 0,12 mg/kg: `gh-increlex-masa` (Vitest + E2E, P-GH-INCRELEX-MASA); dawka i wydanie leku w Karcie: `gh-wydanie-siatka`, `gh-wydanie-karta` (Vitest), `home-gabinet-gh-wydanie` (E2E, P-GH-WYDANIE-KARTA); kalkulator bez pacjenta: `kalkulator-gh-plan` (Vitest), `kalkulator-gh*` (E2E, P-GH-KALKULATOR) | wysoki priorytet przeglądu klinicznego |
-| OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js`, `vilda_otylosc_leki_dane.js` | testy jednostkowe kryteriów ChPL, dawek i „Zaleceń”; siatki E2E monitora i „Zaleceń” | wysoki priorytet przeglądu klinicznego |
+| OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js`, `vilda_otylosc_leki_dane.js` | testy jednostkowe kryteriów ChPL, dawek, wpisów i „Zaleceń”; sześć krótkich plików E2E (P-OTYLOSC-MNIEJ-TESTOW) | wysoki priorytet przeglądu klinicznego |
 | ANTIBIOTIC-RX | Schematy antybiotykoterapii | `antibiotic_therapy.js` | kontrola składni; brak dedykowanej regresji dawkowania | wymaga ponownego przeglądu mapowania źródeł |
 | BISPHOS-RX | Bisfosfoniany | `bisphos_therapy.js`, `bisphos_therapy_monitor.js` | kontrola składni; brak dedykowanej regresji dawkowania | zinwentaryzowane; dawki i limity do rejestru szczegółowego |
 | OTHER-RX | Grypa, nadciśnienie i tarczyca | `flu_therapy.js`, `hypertension_therapy.js`, `thyroid_cancer_kids.js` | kontrola składni; brak dedykowanej regresji dawkowania | źródło do weryfikacji per moduł |
@@ -428,7 +430,7 @@ Przypadki `wejście → oczekiwany wynik`:
 - 35 lat, Scr 0,8, na Starcie nowa osoba 60 lat, F5, „Klirens”, „OK – to inna osoba”, F5 → Start: nowa osoba, bez Scr;
 - szkic innej osoby, z inną masą, wzrostem, płcią, dniem pomiaru, wcześniejszym pomiarem, kreatyniną albo wizytą karty → przejście zatrzymane, szkic bez zmian.
 
-**Testy.** `powrot-z-klirensu-szkic.spec.mjs`, `gh-startup-restore.test.mjs`, `shell-session-writer-handoff.test.mjs`, `klirens-session-writer-authority.test.mjs`, `klirens-pierwszy-zapis-innej-osoby.test.mjs`. Testy nie stanowią walidacji klinicznej.
+**Testy.** `powrot-z-klirensu-*.spec.mjs` (pięć plików), `gh-startup-restore.test.mjs`, `shell-session-writer-handoff.test.mjs`, `klirens-session-writer-authority.test.mjs`, `klirens-pierwszy-zapis-innej-osoby.test.mjs`. Testy nie stanowią walidacji klinicznej.
 
 ### KLIRENS / P-KLIRENS-WCZYTANIE — wczytanie rekordu z wynikiem klirensu przełącza całego pacjenta; ostatni wynik jest podglądem (2026-12-01, decyzja właściciela)
 
@@ -16227,7 +16229,8 @@ wymiarów:
   rekord po wczytaniu danych” pyta i podaje obie wartości („wiek kostny
   9,5 l.”, „bez wieku kostnego”). „Przyjmij dane z bazy” bierze tylko to, co
   zmieniono gdzie indziej. Własna zmiana wzrostu albo masy zostaje;
-- lekarz zmienił go w formularzu: jego wartość wygrywa bez pytania (K3);
+- lekarz zmienił go w formularzu: jego wartość wygrywa bez pytania (K3). W PRO, gdy gdzie indziej
+  zapisano inną, okno od 30.12.2026 pyta (P-BRAMA-DWA-OKNA, „Wiek kostny w obu oknach”);
 - pytania nie ma, gdy wartości są równe po odczycie („9,5”, „9.50” i 9,5),
   a także gdy różnią się tylko sposobem zapisu braku (puste pole, `null`,
   wartość spoza zakresu od 0 do 20 lat);
@@ -16349,6 +16352,38 @@ okna, granice, warstwa sejfu), `tests/unit/pro-historia-wiek-kostny.test.mjs` (�
 W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
+
+### P-BISFO-PUSTE-POLA — monitor bisfosfonianów w DocPro: puste i nieczytelne pola (30.12.2026)
+
+**Skąd.** Polecenie właściciela z 30.12.2026: „Przygotuj szkic PR”. Monitor czytał puste pole
+punktu jak zero. Skutki: „null min” i „null/10”, „null” w złamaniach, a przy wizycie bez
+densytometrii zielone „+2,4”, jakby Z-score wzrósł z −2,4 do 0. Gdy badania nie było
+w pierwszym punkcie, kolumna zmiany pokazywała „—” we wszystkich wierszach. Z-score wpisany
+jako „−2,4” (tak jak w podpowiedzi pola) znikał bez komunikatu.
+
+**Zasada (zaakceptowana przez właściciela 30.12.2026: „Akceptuję zasady”).**
+
+- puste pole to „—”, nigdy zero ani „null”; wpisane 0 jest wynikiem;
+- wizyta bez parametrów kostnych nie trafia do tabeli trendu;
+- zmiana LS Z liczy się od pierwszego punktu, który ma LS Z (tak samo jak dotąd), a kolumna
+  nazywa się teraz „Δ LS Z od 1. badania”, bo to badanie nie musi być z dnia włączenia;
+- minus typograficzny „−”, półpauza „–” i odstęp po minusie znaczą minus;
+- pole musi zawierać dokładnie jedną liczbę, inaczej punkt nie jest dodawany: komunikat podaje
+  pole i wpis, a wszystkie pola zostają. Dotąd „-2, 4” zapisywało się jako −2, „3 h” wlewu
+  jako 3 min, a „1/2” dawki jako 1 mg/kg. Jednostki w polu („24 kg”) też trzeba usunąć;
+- liczba ujemna jest dozwolona tylko w LS Z, TBLH Z i Wzrost-SDS;
+- zmiana pokazana jako „0,0” nie ma koloru (dotąd bywała czerwona albo zielona);
+- pola LS Z, TBLH Z i Wzrost-SDS otwierają na telefonie pełną klawiaturę, bo liczbowa
+  klawiatura iPhone'a nie ma minusa.
+
+**Czego nie obejmuje.** Z-score utracony wcześniej przy dodawaniu punktu jest zapisany jako brak
+i nie da się go odtworzyć: lekarz musi go wpisać ponownie. Limity dawek i skumulowana dawka
+roczna bez zmian.
+
+Kod: `bisphos_therapy_monitor.js` (`Lb`, `p`, `Nb`, `V`, `X`), `docpro.html`. Testy:
+`tests/unit/bisfosfoniany-puste-pola.test.mjs`, `tests/e2e/bisfosfoniany-puste-pola.spec.mjs`.
+Przypadki (dane fikcyjne): LS Z −2,4, potem wizyta bez badania → „—” (dotąd zielone „+2,4”);
+bez badania, −2,4, −1,9 → „—”, „0”, „+0,5”.
 
 ### P-PYTANIE-ZAKLADKA — pytanie zapisu i zmiana zakładki (30.12.2026)
 
@@ -20884,7 +20919,7 @@ a po przyjęciu danych z bazy zostawały dwa pomiary z jednego dnia.
 
 **Decyzja (właściciel, 2026-12-24).** Okno pyta, którą wartość zostawić, i pokazuje wynik po każdym przycisku.
 „Przyjmij dane z bazy” bierze tylko wartość zmienioną w drugim oknie, a pozostałe poprawki lekarza zostają. Wiek kostny
-poprawiony inaczej w obu oknach to osobna, następna zmiana.
+poprawiony inaczej w obu oknach działa tak samo (dodane 30.12.2026, opis w „Wiek kostny w obu oknach” niżej).
 
 **Tylko PRO (decyzja właściciela, 2026-12-28).** „Na koncie free nie będzie żadnej synchronizacji ani żadnej ochrony
 niczego.” Konto Free działa więc jak przed tą regułą: te same pytania bramy P14 i ten sam zapis (P-BRAMA-WIEK-DZIEN
@@ -20902,6 +20937,23 @@ zmienił. Okno pyta, gdy zagrożona jest co najmniej jedna wartość.
 - Komentarz, wiek kostny i kopia w „Szacowanym spożyciu energii” idą za pomiarem jak w P-BRAMA-WIEK-DZIEN.
 - „Edytuj” w Karcie wymaga dnia. Poprawka masy pomiaru bez dnia zmienia więc gdzie indziej masę i dopisuje dzień.
   „Przyjmij dane z bazy” bierze jedno i drugie, a „Zapisz to, co w formularzu” zostawia pomiar bez dnia.
+
+**Wiek kostny w obu oknach (30.12.2026).** Wczytany wiek kostny zmieniono tutaj, a gdzie indziej zapisano inny. Dotąd
+zostawała wartość z formularza, bez słowa. Teraz okno pyta, tak jak o wzrost i masę. Pyta także wtedy, gdy wartości
+wcześniej nie było i w każdym oknie wpisano inną, albo gdy w jednym z nich ją usunięto. Wzrost, masa i dzień poprawione
+tylko tutaj zostają po „Przyjmij dane z bazy”. Bez odpowiedzi lekarza zostaje wartość z formularza.
+Okno nie pyta, gdy:
+- w obu oknach jest ta sama wartość albo różni się tylko jej zapis („10,0” i 10);
+- najnowszy zapis to inna wizyta, w której tego wieku kostnego nie ma: sam brak nie dowodzi, że ktoś go usunął;
+- najnowszy zapis może być starszy od kopii w formularzu i zapisano go przed otwarciem formularza;
+- jeden identyfikator mają w zapisie dwa pomiary.
+
+Dawny pomiar bez wspólnego identyfikatora i dnia, który w bazie ma też inny wzrost lub masę, może być innym pomiarem. Działa
+wtedy dotychczasowa reguła, a wiek kostny z formularza zostaje przy pomiarze z formularza. Gdy do dawnego pomiaru bez dnia
+dopisano gdzie indziej dzień i inny wiek kostny, bez odpowiedzi lekarza zostaje jeden pomiar: z tym dniem i z wiekiem kostnym
+z formularza. Po „Zapisz to, co w formularzu” dnia nie ma, co okno pokazuje. Zapis z „Jednostek lab.” bez widocznego
+formularza jest odmówiony, jak przy masie.
+Ostatni znany wiek kostny pacjenta idzie za wybraną wartością.
 
 **Czy to na pewno jeden pomiar.** Wartości z dwóch okien są łączone tylko w pomiarze, który P-BRAMA-WIEK-DZIEN uznaje za
 ten sam. Poprawka w formularzu też może zmienić klucz wiersza, na przykład nadać dawnemu pomiarowi identyfikator.
@@ -20974,11 +21026,17 @@ z formularza.”
 | masa 45 kg, bez identyfikatora | masa 44 kg | pytanie, dwa pomiary: 45 i 44 kg | pytanie, jeden pomiar: 44 kg |
 | masa 44 kg | masa 44 kg | bez pytania, 44 kg | bez pytania, 44 kg |
 | ostatnia wizyta: 46,5 kg | ostatnia wizyta: 46,2 kg | bez pytania, 46,5 kg | pytanie, 46,2 kg |
+| wiek kostny 10,0 l. (wczytany 9,0) | wiek kostny 9,5 l. | bez pytania, 10,0 l. | pytanie, 9,5 l. |
+| wiek kostny 10,0 l. i masa 45 kg (wczytany 9,0) | wiek kostny 9,5 l. | bez pytania, 10,0 l. i 45 kg | pytanie, 9,5 l. i 45 kg |
+| wiek kostny 11,0 l. (wczytany 10,0) | wiek kostny usunięty | bez pytania, 11,0 l. | pytanie, bez wieku kostnego |
 
 **Granice.**
 
-- Wiek kostny poprawiony inaczej w obu oknach: zostaje wartość z formularza bez pytania (P-WIEK-KOSTNY-ZAPIS). Gdy okno
-  pyta o inną wartość tego pomiaru, pokazuje oba wieki kostne i ten, który zostanie.
+- Wiek kostny wpisany w obu oknach dla samej otwartej wizyty (nie dla wcześniejszego pomiaru) nie jest tu porównywany.
+- Wiek kostny pomiaru ostatniej wizyty zmieniony tutaj w punkcie leczenia GH, a gdzie indziej w tej wizycie: zostaje wartość
+  z punktu bez pytania (P-WIEK-KOSTNY-ZAPIS, pkt 2). Tak samo dawna wartość bez czasu oznaczenia usunięta gdzie indziej.
+- Gdy gdzie indziej usunięto wiek kostny wiersza, a jego punkt leczenia GH nadal go ma, okno pisze „bez wieku kostnego”.
+  Po „Przyjmij dane z bazy” aplikacja liczy wtedy z wartości punktu.
 - O pomiarze usuniętym w drugim oknie rozstrzyga P-SLAD-USUNIECIA (2026-12-29): okno pyta, gdy usunięcie zostawiło ślad.
 - Pomiar usunięty w formularzu znika bez pytania, choćby gdzie indziej go poprawiono. Wyjątek: dawny pomiar bez
   identyfikatora, któremu poprawka nadała identyfikator albo inny wiek, okno nazywa dopisanym i po przyjęciu wraca.
@@ -27606,7 +27664,12 @@ W przykładzie 9 plan diety nadal ocenia masę z formularza (38 kg).
   odświeżeniu strony i w zapisie to 2007 kcal/d bez ostrzeżenia.
 - Za ostatnią może uchodzić starsza wizyta: w koncie Free po okresie PRO, bo jego „Wzrastanie” nie zna wizyt z PRO,
   i u dorosłego, gdy na poprzedniej wizycie nie wpisano masy ani wzrostu.
-- Dorosły w koncie Free nie ma historii „Wzrastania”, więc reguła działa tylko w miesiącu bieżącej wizyty.
+- Dorosły w koncie Free: reguła nie korzysta z historii „Wzrastania”, więc działa tylko w miesiącu bieżącej wizyty.
+  Tak zostaje także po P-FREE-DOROSLY-HISTORIA, od której ta historia u dorosłego nie znika, również gdy pole wieku
+  jest puste albo niedopisane, a w historii jest pomiar od 18 lat.
+  Skutek uboczny przy pustym wieku po odświeżeniu strony (dorosła osoba bez daty urodzenia, dwa pomiary z jednego
+  miesiąca): przykład fikcyjny 2024 → 1757 kcal/d. Przy sprzecznych danych (wiek poniżej 18 lat, a w historii pomiar
+  od 18 lat) reguła też nie korzysta z tej historii.
 - Dorosły w PRO, wizyty zapisane przed P-SPOZYCIE-DOROSLY: kolejność we wcześniejszym miesiącu jest nieznana po
   ponownym otwarciu wizyty i w drugiej wizycie w następnym miesiącu. Wynik jest wtedy jak przed zmianą. W przykładzie 13
   jest to 1080 zamiast 2007 kcal/d, a w drugiej wizycie w 42;7 (57,1 kg) 1028 zamiast 1955 kcal/d, w obu z fałszywym
@@ -54181,6 +54244,42 @@ progi i reguły cykli się nie zmieniają.
 `otylosc-karta-zapis`. W przeglądarce: `otylosc-kontynuacja-wizyta.spec.mjs`, `otylosc-kontynuacja-wizyta-mobile.spec.mjs` i
 `otylosc-kontynuacja-wizyta-offline.spec.mjs`. Testy nie są dowodem poprawności medycznej.
 
+## Leczenie otyłości — mniej testów w przeglądarce (P-OTYLOSC-MNIEJ-TESTOW, tylko testy, 2026-12-30)
+
+**Decyzja właściciela.** „wywal tyle testów ile się da”. Testy przeglądarkowe leczenia otyłości trwały w PR 87 min. Usunięto 46 plików
+`tests/e2e`, a 6 skrócono z 42 testów do 7. Aplikacja, wzory, progi, teksty i dane się nie zmieniają.
+
+**Jak czytać starsze wpisy.** Wpisy w tym rejestrze opisują testy z dnia zmiany. Jeżeli wymieniają plik e2e z listy niżej, tego pliku już nie
+ma. Obok jest test, który sprawdza ten obszar dziś. Zwykle jest węższy: nie obejmuje układu strony, telefonu ani klikania na prawdziwej stronie.
+
+| Usunięte pliki (`tests/e2e/….spec.mjs`) | Co sprawdza ten obszar dziś (`tests/unit/….test.mjs`, o ile nie podano inaczej) |
+|---|---|
+| `otylosc-cykle-rata-1`, `otylosc-cykle-rata-2`, `otylosc-cykle-rata-4`, `otylosc-cykle-rata-4-modul`, `otylosc-edycja-punktu`, `otylosc-monitor-siatka`, `otylosc-dziennik-monitor`, `otylosc-monitor-lek` | `cykle-leczenia`, `otylosc-edycja-punktu`, `monitor-otylosci-dziennik`, `monitor-otylosci-lek`, `monitor-otylosci-r6`, `otylosc-wpisy-roznicowy` (na wzorcach dawnych siatek); e2e `otylosc-monitor-dziennik-siatka` (4 przypadki) |
+| `otylosc-dawka`, `otylosc-kryteria-chpl`, `otylosc-zalecenia-siatka`, `otylosc-zgoda-poza-chpl` | `otylosc-dawka`, `otylosc-leki-dane`, `kryteria-odpowiedzi-chpl`, `otylosc-zalecenia`, `otylosc-zgoda-poza-chpl` (dopisane progi 45 kg, 60 kg i BMI 27 oraz pominięta dawka) |
+| `otylosc-ocena-od-dawki`, `otylosc-ocena-od-dawki-mobile`, `kotwica-okna-chpl`, `karta-otylosc-cykle-rata-3`, `karta-otylosc-cykle-rata-4`, `karta-otylosc-bez-punktu-wlaczenia`, `otylosc-wzrost-etap-1`, `otylosc-wzrost-etap-1-mobile`, `karta-leczenie-etap2-mobile` | e2e `karta-leczenie-etap2` (KO-6, dwa cykle), `otylosc-ocena-od-dawki`, `karta-ocena-od-dawki`, `kotwica-okna-chpl`, `karta-leczenie`, `karta-otylosc-r6`, `otylosc-punkt-oceny`, `otylosc-ocenia-lekarz`, `otylosc-zdania-oceny`; e2e `status-dziennik` (SD-4) |
+| `otylosc-dziennik-karta`, `otylosc-dziennik-karta-mobile`, `otylosc-wpisy-widok`, `status-dziennik-mobile` | `dziennik-otylosci`, `dziennik-otylosci-porzadek`, `otylosc-wpisy-widok`, `otylosc-karta-zapis`, `status-dziennik`; e2e `status-dziennik` (SD-4) |
+| `otylosc-sds-populacja` | `otylosc-sds-populacja`; e2e `karta-populacja` (poza zestawem PR) |
+| `otylosc-siatki`, `otylosc-strona` | `otylosc-siatki`, `otylosc-strona` |
+| `postepy-dziennik`, `postepy-doroslego-cykle`, `kursy-otylosci-cykle` | `postepy-listy-dziennik`, `postepy-doroslego-cykle`, `kursy-otylosci-cykle`, `trajektoria-dziennik`; e2e `trajektoria-dziennik` (TR-1) |
+| `otylosc-skok-docpro`, `otylosc-skok-lifetime`, `otylosc-docpro-powloka`, `home-workspace-b1-obesity-point` | `otylosc-skok`, `otylosc-skok-lifetime`, `skok-docpro-odbiornik`, `gh-obesity-owned-import`; e2e `home-otylosc-sekcja-przejscia` |
+| `otylosc-formularz-pacjent`, `otylosc-formularz-pacjent-mobile` | `otylosc-formularz-kopia`, `monitor-otylosci-dziennik`; e2e `wyczysc-punkty-terapii` |
+| `home-otylosc-sekcja`, `home-otylosc-sekcja-mobile`, `home-otylosc-sekcja-odczyt` | `otylosc-sekcja-karty`; e2e `home-otylosc-sekcja-przejscia` |
+| `home-otylosc-lustro`, `home-otylosc-lustro-docpro`, `home-otylosc-lustro-mobile` | `otylosc-lustro`, `otylosc-lista-wizyty`, `otylosc-linia-karty`, `otylosc-fakty-list`, `otylosc-karta-odswiezanie` |
+| `otylosc-kontynuacja-wizyta-mobile`, `otylosc-kontynuacja-wizyta-offline` | `otylosc-wizyta-reguly`, `otylosc-karta-teksty`, `otylosc-karta-zapis`; e2e `otylosc-kontynuacja-wizyta` |
+| `otylosc-zdarzenia-zapis` | `otylosc-zdarzenia-zapis`, `otylosc-zdarzenia-plan`, `otylosc-zdarzenia-dostep`; nowy e2e potrzebny po włączeniu tej drogi |
+
+**Czego nie sprawdza już żaden test.**
+
+1. „Porównanie z poprzednim pomiarem” na Start, gdy koniec leczenia jest zapisany tylko w dzienniku.
+2. Leczenie otyłości na telefonie, układ, klawiatura i czytnik ekranu.
+3. Oznaczenia „od pacjenta” na rysunkach siatek i w PDF oraz „Porównaj 2 pomiary” z masą od pacjenta.
+4. Zdania „Wpisy są w najnowszej wizycie… Nie dodawaj drugiego Włączenia” i „Wpisy są w wizycie z …”.
+5. „Edytuj w DocPro →” u jednego pacjenta, gdy w DocPro stoi niedodany wpis innego; „Dodaj ponownie” i Włączenie po zakończonym cyklu,
+   klikane na prawdziwej stronie.
+6. „+ Kontynuacja” bez sieci po aktualizacji aplikacji.
+7. W „Zaleceniach”: pozostałe kombinacje danych, okna „Informacje o dawkowaniu” i „Źródła”, przycisk „Kopiuj”.
+8. „Zakończ wizytę” po odświeżeniu strony na prawdziwym formularzu, opis wpisu w „Historii”, zapis Orlistatu przez „+ Kontynuacja”.
+
 ## Pomiary z dziennika leczenia na siatkach i w analizie trajektorii Karty pacjenta (P-OTYLOSC-SIATKI, SW 1.1.559, `vilda_cykle_leczenia.js` 11, `vilda_trajectory_analysis.js` 46, `vilda_auth_ui.js` 574, `vilda_auth_ui.css` 86, 2026-11-19)
 
 **Decyzje właściciela** (2026-11-19, temat C, makieta „Leczenie otyłości — wpisy z dziennika na siatkach”):
@@ -64508,9 +64607,9 @@ i treść nowego raportu.
     a jego tabela powstaje z jego zapisu. „Wyczyść”, blokada sejfu i inne konto
     zostawiają pustą tabelę.
   - Jak dotąd tabelę opróżnia okno wyboru zamknięte bez decyzji, wiek wpisany ręcznie
-    (bez daty urodzenia w kartotece, także w „Nowym pomiarze”), brak wieku, zmiana płci
-    i osoba dorosła, także gdy 18 lat kończy przy tym przeliczeniu. Gość, osoba jeszcze
-    niezapisana i PRO działają bez zmian. Free nie dostaje nowego dostępu do historii
+    (bez daty urodzenia w kartotece, także w „Nowym pomiarze”), brak wieku i zmiana płci.
+    Dorosłych opisuje następne uzupełnienie. Gość, osoba jeszcze niezapisana poniżej
+    18 lat i PRO działają bez zmian. Free nie dostaje nowego dostępu do historii
     „Wzrastania” PRO. Tak samo działa wpis w pierwszym ułamku sekundy po wyborze
     „Nowy pomiar”, zanim skończy się odtwarzanie: tabela i wynik są puste.
   - Poprawka daty urodzenia w Karcie pacjenta też zostawia pomiary, z zapisanym przy
@@ -64540,6 +64639,54 @@ i treść nowego raportu.
     druga tabela niżej.
   - Testy: `tests/unit/intake-input-replay.test.mjs`,
     `tests/e2e/free-spozycie-po-zmianie-masy.spec.mjs`.
+- Uzupełnienie P-FREE-DOROSLY-HISTORIA (30.12.2026, etap 1 projektu „Szacowane spożycie
+  energii” tylko do odczytu, przyjętego przez właściciela 30.12.2026). Konto Free, osoba
+  od 18 lat. Wcześniejsze pomiary zostają w „Szacowanym spożyciu energii” i w historii
+  „Wzrastania”, także w zapisie wizyty i po odświeżeniu strony. Dotąd nowa wizyta
+  zapisywała się bez historii „Wzrastania”, a po zmianie masy, wzrostu lub wieku często
+  także bez wcześniejszych pomiarów spożycia.
+  - Pacjent wczytany z kartoteki: pomiary zostają po zmianie masy, wzrostu i wieku
+    liczonego z daty urodzenia, także gdy kończy wtedy 18 lat, oraz po wpisaniu wieku
+    ręcznie w „Nowym pomiarze”, gdy w kartotece nie ma daty urodzenia.
+  - Osoba bez karty: poprawka masy albo wzrostu zostawia pomiary, a także wpisanie „0”
+    w puste pole miesięcy, bo wiek się nie zmienia. Zmiana wieku (także samych miesięcy)
+    lub płci usuwa je z obu miejsc, także przy rozwiniętej karcie spożycia, bo może to
+    być inna osoba. Pomiary dziecka wpisane we „Wzrastaniu” przestają się wtedy liczyć, także po zapisaniu dorosłego i kolejnej poprawce jego
+    wieku, a wracają po poprawieniu wieku na wiek dziecka. „Wyczyść” i otwarcie innego
+    pacjenta usuwają pomiary jak dotąd.
+  - Jak dotąd tabelę spożycia opróżnia okno wyboru zamknięte bez decyzji i ręczna zmiana
+    wieku po „Odtwórz zapis” bez daty urodzenia. Tak samo jest, gdy przy ręcznym wpisywaniu
+    wieku 18 lat kończy osoba, której wszystkie pomiary są sprzed 18. urodzin.
+  - Karta „Wzrastanie” jest od 18 lat nadal ukryta i niczego nie liczy. Zapisane wcześniej
+    wizyty się nie zmieniają. Osoba poniżej 18 lat i PRO działają bez zmian.
+  - Wzory, progi i zasady ostrzeżeń się nie zmieniają. Bez wcześniejszego pomiaru karta
+    nie miała wyniku. Teraz pokazuje kcal na dobę i może pokazać ostrzeżenie z korektą
+    zapotrzebowania × 0,85. Dotąd zależało to od tego, czy karta spożycia była rozwinięta
+    i jak wpisano liczby: rozwinięta karta zwykle zachowywała pomiary i dawała te same
+    wyniki, co teraz.
+  - Wynik liczy się od ostatniego wcześniejszego pomiaru, także z dzieciństwa (trzeci
+    przykład niżej). Tak samo działa rozwinięta karta i PRO.
+  - Po przejściu na PRO dorosły z historią „Wzrastania” z konta Free dostaje przed zapisem
+    „Sprawdź pomiary”, tak jak dziecko. Pomiary nie przechodzą same między PRO i Free.
+  - Testy: `tests/unit/intake-input-replay.test.mjs`,
+    `tests/unit/basic-history-accepted-hydration.test.mjs`,
+    `tests/unit/spozycie-dwa-pomiary-w-miesiacu.test.mjs`,
+    `tests/e2e/free-historia-doroslego.spec.mjs`.
+
+Przykłady fikcyjne dla P-FREE-DOROSLY-HISTORIA, policzone kodem aplikacji. Kobieta, 40 lat
+i 6 miesięcy, PAL 1,6, karta spożycia zwinięta przed wpisaniem pomiaru:
+
+| Wcześniejsze pomiary i sposób wpisania | Dziś | Dotąd | Teraz |
+| --- | --- | --- | --- |
+| 165 cm: 60 (38;0), 62 (39;0), zapis 64 kg (40;0), „Odtwórz zapis” | 66 kg | brak wyniku | 2201 kcal/d |
+| to samo, „Nowy pomiar” | 66 kg | brak wyniku | 2242 kcal/d |
+| 141 cm, 33 kg (10;0), zapis 165 cm, 64 kg (40;0), „Odtwórz zapis” | 66 kg | brak wyniku | 2016 kcal/d |
+| 165 cm: 66 (38;0), 65 (39;0), 63 kg (40;0), „Nowy pomiar” | 58 kg | brak wyniku | 1888 kcal/d |
+| 170 cm: 70 (38;0), 70 kg (40;0), „Nowy pomiar”, wiek wpisany ręcznie | 58 kg | brak wyniku | 1351 kcal/d |
+
+W ostatnim przykładzie pojawia się też ostrzeżenie: „Szybki spadek masy: 0,7%/tydz. lub
+2,9%/mies.” i korekta zapotrzebowania z 2106 na 1790 kcal na dobę. W pozostałych
+ostrzeżenia nie ma.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
@@ -65310,7 +65457,8 @@ bezpośrednio.
   okno czeka, aż dane trafią do chmury. Dotyczy to zapisu z okna i zwykłego zapisu,
   który kończy się już po wybraniu „Wyloguj się”. Bez internetu okno mówi,
   że wylogowanie usunie dane. Po „Wróć” kolejne „Wyloguj się” znowu wysyła je
-  i pyta, dopóki nie dotrą do chmury.
+  i pyta, dopóki nie dotrą do chmury. Zapis zakończony wcześniej i zapis z innego
+  panelu opisuje P-WYSLANIE-POTWIERDZONE.
 - Otwarte okno edycji liczy się od pierwszej zmiany: wpisanego lub skasowanego
   tekstu, wyboru z listy, daty, godziny albo pola wyboru. Okno, w którym lekarz
   niczego nie dotknął, nie jest pracą, także gdy aplikacja sama wypełniła jego
@@ -65341,10 +65489,10 @@ bezpośrednio.
   i widocznym formularzu, także w panelu Klirensu. Pusty formularz nie jest
   odpowiedzią, dopóki panel otwiera konto i odtwarza pracę. Gdy odtwarzanie się
   nie kończy, „Wyloguj się mimo to” działa.
-- Granica: wpis na Starcie, od razu odświeżenie strony i zaraz potem przejście do
-  panelu bez formularza pacjenta (np. Terminarza), zanim Start się wczyta.
-  „Wyloguj się” może wtedy nie zapytać, bo nie ma jeszcze formularza, z którym
-  można porównać wpis.
+- Wpis i od razu odświeżenie strony: aplikacja porównuje ostatni wpis z zapisaną
+  wizytą jeszcze przed zamknięciem strony, a przy przejściu do innego panelu przed
+  tym przejściem. „Wyloguj się” pyta więc także w panelu
+  bez formularza pacjenta (np. w Terminarzu), zanim Start się wczyta.
 - Poza tymi oknami zmiana zrobiona samym przyciskiem, bez pola, nie jest
   wykrywana. Wartości wpisane tylko do kalkulatora, który nie należy do karty
   pacjenta (np. dawkowanie antybiotyku), nie są niezapisaną zmianą.
@@ -65387,6 +65535,74 @@ z drugiego okna), `tests/unit/native-save-owned-carry.test.mjs` i, dla telefonu,
 29,5 kg, wpisana 31,5 kg. Zapis daje w kartotece 31,5 kg, odrzucenie i blokada po
 bezczynności 29,5 kg. W „Komputer w pracy” 31,5 kg jest po ponownym zalogowaniu
 w danych pobranych z chmury.
+
+### P-WYSLANIE-POTWIERDZONE • Zapis czeka na potwierdzenie serwera („Komputer w pracy”, „Zaloguj jednorazowo”) (2026-12-28)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, normy, treść wizyty i zapis do sejfu
+bez zmian.
+
+**Zasada.** W obu trybach dane są tylko w tej karcie przeglądarki, więc zapis
+liczy się dopiero wtedy, gdy przyjmie go serwer. Aplikacja pamięta każdą taką
+zmianę do potwierdzenia: zapis i korektę wizyty, usunięcie wizyty, pacjenta lub
+wpisu, notatkę, termin, wynik badania i zmianę na liście pacjentów. Należą do nich też
+listy oczekujących na procedury i ich terminy, zmieniane w Terminarzu. „Komputer
+prywatny” działa jak dotąd.
+
+**Tylko PRO (decyzja właściciela z 28.12.2026).** Na koncie bez PRO nic się nie
+zmienia: zwykły termin wysyłki, bez dołączania synchronizacji do paneli, bez
+dodatkowego okna i ostrzeżenia. Decyduje plan w chwili zmiany. Gdy plan
+potwierdzi się chwilę później, obejmuje też tę zmianę, a gdy się skończy, zapis
+zrobiony w PRO nadal czeka na wysłanie. „Jednostki lab.”, Steroidy i Cukrzyca mają znacznik
+`vilda-sync-on-demand`: łączą się z serwerem tylko w takiej sesji PRO. W innej sesji i bez
+zalogowania mostek odrzuca każde ich zapytanie do serwera, tak jak dotąd reguła strony.
+
+| Sytuacja | Co robi aplikacja |
+|---|---|
+| Zmiana w dowolnym panelu | Wysyła ją po kilku sekundach, w „Zaloguj jednorazowo” także bez włączonego przełącznika synchronizacji, który dotyczy całej przeglądarki. Panel bez własnej synchronizacji („Jednostki lab.”, Steroidy, HOMA-IR, Cukrzyca, kalkulator GH) dołącza ją przy pierwszej zmianie |
+| „Wyloguj się”, wszystko potwierdzone | Wylogowuje od razu, bez okna |
+| „Wyloguj się”, zmiana czeka | Okno „Dane czekają na wysłanie do chmury” wysyła ją samo i potem wylogowuje |
+| „Odrzuć zmiany i wyloguj się”, wcześniejszy zapis czeka | Odrzuca tylko wpis z formularza, a wcześniejszy zapis najpierw wysyła |
+| Brak internetu, błąd serwera, odmowa albo 15 s bez odpowiedzi | To samo okno: „Wyślij ponownie i wyloguj się”, „Wyloguj się mimo to”, „Wróć” |
+| Powrót internetu albo koniec ograniczenia liczby zapytań | Gdy strona główna znów pobierze dane z serwera, wznawia wysyłkę u siebie i w otwartych panelach |
+| Odświeżenie strony | Pamięta, że coś czeka, i wysyła to po kilku sekundach |
+| Zamykanie lub odświeżanie karty, zmiana czeka | Przeglądarka pokazuje własne pytanie, czy opuścić stronę. Jego treść ustala przeglądarka; niektóre, zwłaszcza na telefonach i tabletach, go nie pokazują |
+
+**Zasady.**
+
+- Każda otwarta strona i każdy panel ma własną kopię danych, więc wysyła swoje
+  zmiany sam. Okno wysyła je po kolei.
+- Potwierdza tylko odpowiedź serwera na pełną wysyłkę. Szybkie powiadomienie
+  o zmianie nie jest potwierdzeniem. Zmiana zapisana w trakcie wysyłania czeka na
+  następne.
+- W pamięci karty przeglądarki zostaje tylko nazwa strony i identyfikator konta,
+  bez danych pacjenta. Potwierdzenie, blokada i wylogowanie je usuwają, także
+  po panelu, który jest już zamknięty.
+- Powłoka nie odłącza Klirensu ani DocPro przed aktualizacją aplikacji, dopóki
+  czeka w nich zapis.
+- „Wyloguj się mimo to” zawsze kończy sesję.
+- Pytanie przeglądarki zadaje tylko strona główna karty, także za panele. Nie ma go
+  po wyborze w oknie wylogowania i po blokadzie. Gdy czeka jedna strona, nie ma go też
+  przy aktualizacji w powłoce i przy przejściu na inną stronę aplikacji. Gdy czekają
+  co najmniej dwie, przejście pyta, a propozycja aktualizacji pojawia się dopiero po
+  ich wysłaniu.
+
+**Granice.** W „Komputer w pracy” z wyłączonym przełącznikiem synchronizacji aplikacja
+nie wysyła zmian w tle; robi to dopiero „Wyloguj się”. To nie jest pełne zabezpieczenie i nie zastępuje sprawdzenia, że
+zapis dotarł do chmury.
+
+**Pliki.** `vilda_session_bridge.js` (pamięć o zmianie, `hasUnsentChanges`,
+`getUnsentWindows`, `ensureSyncLoaded`, ostrzeżenie `warnBeforeExit`, `guardServerAccess`), `vilda_sync_integration.js`
+(potwierdzenie i termin wysyłki), `vilda_unsaved_guard.js`
+(`VildaGuardSendSaved`), `vilda_chrome.js` (`Cm_signOut`), `vilda_shell.js`
+(`Su_discardSavedPane`), `vilda_terminarz.js` (`waitlistStored`). `przelicznik-jednostek.html`,
+`steroidy.html` i `cukrzyca.html` mogą łączyć się z serwerem synchronizacji, tak
+jak pozostałe strony z danymi pacjenta.
+
+**Testy.** `tests/unit/wyslanie-potwierdzone.test.mjs`,
+`tests/unit/sidebar-navigation-presentation.test.mjs`,
+`tests/e2e/wyslanie-potwierdzone.spec.mjs`. Przypadek: fikcyjna Lena, zapisana masa
+29,5 kg, korekta na 31,5 kg i od razu „Wyloguj się”. Po ponownym zalogowaniu
+w danych z serwera jest 31,5 kg.
 
 ### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
 

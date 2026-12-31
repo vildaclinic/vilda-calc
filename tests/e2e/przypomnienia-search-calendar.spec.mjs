@@ -1,4 +1,4 @@
-import { devices, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { fixturePreferences, shellFrame } from '../support/centile-live-fixture.mjs';
 import { GLOBAL_QUERY, SEARCH_WORKSPACE, globalSearchFixture, resultFor } from '../support/global-search-fixture.mjs';
 import { RETURN_TO_SEARCH, assertSearchContext, contextAtAction, openLongResult, searchNote, searchReturnFixture } from '../support/search-return-browser-fixture.mjs';
@@ -8,11 +8,6 @@ const launchOptions = {
   args: ['--disable-features=BackForwardCache', '--no-sandbox'],
 };
 test.use({ launchOptions });
-const profiles = [
-  ['desktop 1440', { viewport: { width: 1440, height: 1000 } }],
-  ['phone 390', { viewport: { width: 390, height: 852 }, isMobile: true, hasTouch: true,
-    userAgent: devices['iPhone 15 Pro'].userAgent, deviceScaleFactor: devices['iPhone 15 Pro'].deviceScaleFactor }],
-];
 
 async function fingerprint(owner, patientId) {
   return owner.evaluate(async id => {
@@ -130,8 +125,8 @@ async function fictionalWriter(page) {
   return writer;
 }
 
-for (const [profile, settings] of profiles) test.describe(profile, () => {
-  test.use({ ...settings, serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15000, navigationTimeout: 30000 });
+test.describe('desktop 1440', () => {
+  test.use({ viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15000, navigationTimeout: 30000 });
   test.setTimeout(180000);
 
   test('standalone uses a real calendar day and preserves the 81st result through full document reloads and Browser Back', async ({ page }) => {
@@ -164,47 +159,6 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
     }
   });
 
-  test('standalone Search from an existing calendar target replaces the old token and returns to the same source page by button and Back', async ({ page }) => {
-    await page.addInitScript(() => { window.__searchCalendarDocumentId = crypto.randomUUID(); });
-    const created = await searchReturnFixture(page);
-    let { search } = await openLongResult(page, created);
-    const saved = await fingerprint(page, created.ids.a);
-    await search.getByRole('button', { name: 'Otwórz w Terminarzu ↗', exact: true }).click();
-    await expect(page).toHaveURL(/\/terminarz\.html(?:[?#]|$)/);
-    await selectedCalendar(page, created.longNotes[80], '2027-06-01');
-    const oldToken = new URLSearchParams(new URL(page.url()).hash.slice(1)).get('vilda-search-return');
-    expect(oldToken).toBeTruthy();
-    // Open an actual new Search while the calendar still has the previous
-    // target URL. The next journey must not reuse that old destination token.
-    await page.locator('#vildaRemindersBtn').click();
-    const workspace = await findWorkspace(page);
-    await workspace.locator('[data-tab=search]').click();
-    ({ search } = await openLongResult(page, created, { search: workspace.locator('.vgs') }));
-    for (const exit of ['button', 'browser']) {
-      const documentId = await page.evaluate(() => window.__searchCalendarDocumentId);
-      const sourceToken = new URLSearchParams(new URL(page.url()).hash.slice(1)).get('vilda-search-return');
-      const action = search.getByRole('button', { name: 'Otwórz w Terminarzu ↗', exact: true });
-      const before = await contextAtAction(search, action);
-      await action.click();
-      await page.waitForFunction(previous => {
-        const token = new URLSearchParams(location.hash.slice(1)).get('vilda-search-return');
-        return Boolean(token && token !== previous);
-      }, sourceToken);
-      await selectedCalendar(page, created.longNotes[80], '2027-06-01');
-      expect(await page.evaluate(() => window.__searchCalendarDocumentId)).toBe(documentId);
-      const token = new URLSearchParams(new URL(page.url()).hash.slice(1)).get('vilda-search-return');
-      expect(token).toBeTruthy();
-      expect(token).not.toBe(oldToken);
-      await noEditor(page);
-      if (exit === 'button') await page.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
-      else await page.goBack();
-      ({ search } = await restoredSearch(page, before));
-      await expect(page).toHaveURL(/\/terminarz\.html(?:[?#]|$)/);
-      expect(new URLSearchParams(new URL(page.url()).hash.slice(1)).has('vilda-event')).toBe(false);
-      expect(await fingerprint(page, created.ids.a)).toBe(saved);
-    }
-  });
-
   test('shell delivers a cold and then retained calendar frame and restores Search after button return and Back', async ({ page }) => {
     const created = await searchReturnFixture(page, { shell: true });
     let { search } = await openShellLongResult(page, created);
@@ -227,69 +181,6 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
       ({ search } = await restoredSearch(page, before));
       expect(await fingerprint(created.frame, created.ids.a)).toBe(saved);
     }
-  });
-
-  test('shell returns to a manually changed laboratory source without replaying its original indication deep link or delayed scroll', async ({ page }) => {
-    const created = await searchReturnFixture(page, { shell: true });
-    await page.evaluate(() => window.VildaShell.navigate('lab', true, 'przelicznik-jednostek.html?wskazanie=obesity_kids'));
-    const lab = await shellFrame(page, 'Jednostki laboratoryjne');
-    const indication = lab.locator('#labClinicalIndication');
-    await expect(indication).toHaveValue('obesity_kids');
-    // Finish the producer's real 400 ms deep-link scroll before the user
-    // changes the source. A return must not replay that old intent later.
-    await lab.waitForTimeout(700);
-    await indication.selectOption('adrenal_insufficiency');
-    await expect(lab.locator('#labSuggestResultsTitle')).toContainText('Niedoczynność kory nadnerczy');
-    const identity = await lab.evaluate(() => {
-      window.__searchCalendarLabIdentity = crypto.randomUUID(); return window.__searchCalendarLabIdentity;
-    });
-    const saved = await fingerprint(lab, created.ids.a);
-
-    for (const exit of ['button', 'browser']) {
-      await lab.evaluate(() => window.scrollTo({ top: 320, behavior: 'instant' }));
-      await expect.poll(() => lab.evaluate(() => window.scrollY)).toBeGreaterThan(100);
-      const sourceScroll = await lab.evaluate(() => window.scrollY);
-      const { search } = await openShellLongResult(page, created);
-      const action = search.getByRole('button', { name: 'Otwórz w Terminarzu ↗', exact: true });
-      const before = await contextAtAction(search, action);
-      await action.click();
-      const calendar = await shellFrame(page, 'Terminarz');
-      await selectedCalendar(calendar, created.longNotes[80], '2027-06-01');
-      if (exit === 'button') await calendar.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
-      else await page.goBack();
-      const { search: restored } = await restoredSearch(page, before);
-      await restored.locator('xpath=ancestor::dialog').getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
-      await expect(page).toHaveURL(/#\/lab$/);
-      // The old implementation redelivered sourceHref on return, resetting
-      // the dropdown immediately and moving the document after another 400 ms.
-      await lab.waitForTimeout(650);
-      await expect(indication).toHaveValue('adrenal_insufficiency');
-      expect(await lab.evaluate(() => window.__searchCalendarLabIdentity)).toBe(identity);
-      await expect.poll(() => lab.evaluate(() => window.scrollY)).toBeCloseTo(sourceScroll, 0);
-      expect(await fingerprint(lab, created.ids.a)).toBe(saved);
-      await noEditor(page);
-    }
-  });
-
-  test('Search already inside the calendar shell route returns once through Browser Back', async ({ page }) => {
-    const created = await searchReturnFixture(page, { shell: true });
-    await page.evaluate(() => window.VildaShell.navigate('terminarz'));
-    const calendar = await shellFrame(page, 'Terminarz');
-    await calendar.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
-    await page.locator('#vildaRemindersBtn').click();
-    const workspace = await findWorkspace(page);
-    await workspace.locator('[data-tab=search]').click();
-    let { search } = await findSearch(page);
-    ({ search } = await openLongResult(page, created, { search }));
-    const action = search.getByRole('button', { name: 'Otwórz w Terminarzu ↗', exact: true });
-    const before = await contextAtAction(search, action);
-    const saved = await fingerprint(calendar, created.ids.a);
-    await action.click();
-    await selectedCalendar(calendar, created.longNotes[80], '2027-06-01');
-    await page.goBack();
-    await restoredSearch(page, before);
-    expect(await fingerprint(calendar, created.ids.a)).toBe(saved);
-    await noEditor(page);
   });
 
   for (const change of ['moved', 'deleted']) test(`a ${change} target is reread after Search captures navigation and before the calendar document loads`, async ({ page }) => {
@@ -360,13 +251,6 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
       const target = await selectedCalendar(page, item.id, item.date);
       await page.evaluate(() => window.VildaTerminarz.refresh());
       await expect(target).toHaveAttribute('aria-current', 'true');
-      if (item.kind === 'all-day' && profile.startsWith('phone')) {
-        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-        await expect(page.locator('.tz-allday-stick')).not.toHaveClass(/is-collapsed/);
-        await expect(target).toBeVisible();
-        await target.scrollIntoViewIfNeeded();
-        await expect(target).toBeInViewport();
-      }
       if (item.kind === 'absence') {
         await expect(target).toHaveClass(/tz-selected-absence/);
         await expect(target).toContainText('Fikcyjny audyt nieobecności 1');

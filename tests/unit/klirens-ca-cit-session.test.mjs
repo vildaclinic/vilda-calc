@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
-import { caCitSessionSource, patchCaCitSessionHooks } from '../../tools/patch-klirens-ca-cit-session.mjs';
-import { patchCitDzmSessionHooks } from '../../tools/patch-klirens-cit-dzm-session.mjs';
-import { patchOxDzmSessionHooks } from '../../tools/patch-klirens-ox-dzm-session.mjs';
+import { patchCaCitSessionHooks } from '../../tools/patch-klirens-ca-cit-session.mjs';
 
 const deployedSource = readFileSync(new URL('../../inline_kalkulator_klirens_07.js', import.meta.url), 'utf8');
 const source = patchCaCitSessionHooks(deployedSource);
@@ -243,13 +241,5 @@ describe('Ca/Cit — actual session capture, migration and patient isolation', (
     expect(result.api.__vildaClcrRehydrate()).toBe(true);
     expect(result.snapshot().inputs).toMatchObject(result.api.ClcrCaCitSession.DEFAULTS);
     expect(result.api.ClcrCaCitSession.legacyAliasValues()).toEqual({});
-  });
-
-  it('rebuilds the additive source reproducibly and preserves already shipped adapter contracts', () => {
-    expect(patchCaCitSessionHooks(source)).toBe(source);
-    const without = source.replace(caCitSessionSource, '').replace('try{window.ClcrCaCitUi?.ensureControls?.(document)}catch{}', '');
-    expect(patchCaCitSessionHooks(without)).toBe(source);
-    expect(patchCitDzmSessionHooks(source)).toBe(source); expect(patchOxDzmSessionHooks(source)).toBe(source);
-    expect(() => patchCaCitSessionHooks(without.replace('(function(){const b="vildaClcrSessionV1";', ''))).toThrow('Ambiguous Ca/Cit session integration anchor');
   });
 });

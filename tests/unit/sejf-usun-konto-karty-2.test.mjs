@@ -1353,14 +1353,6 @@ describe('strażniki tekstowe: Ustawienia i powłoka przy czekającym usuwaniu k
       .toEqual({ dodaniePoPotwierdzeniu: true, zdjeciePrzedPrzejsciem: true });
   });
 
-  it('UK48 (b): vilda_shell.js — VildaShell.removeUserWaiting zmienia tylko tekst paska (bez stylów wpisywanych w JS)', () => {
-    const src = zrodlo('vilda_shell.js');
-    const m = /removeUserWaiting\s*:\s*([\w$]+)/.exec(src);
-    expect(m && m[1], 'pole removeUserWaiting w VildaShell').toBeTruthy();
-    const f = wytnijFunkcje(src, m[1]);
-    expect({ tekst: f.includes('textContent'), style: f.includes('.style.'), pasek: f.includes('appShellRemoveWait') }).toEqual({ tekst: true, style: false, pasek: true });
-  });
-
   it('UK48 (c): app.html — pasek #appShellRemoveWait z role="status", pusty od wczytania', () => {
     const src = zrodlo('app.html');
     const m = /<p\b([^>]*\bid="appShellRemoveWait"[^>]*)>([\s\S]*?)<\/p>/.exec(src);

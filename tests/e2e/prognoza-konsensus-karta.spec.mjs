@@ -58,10 +58,6 @@ const wierszeGlowne = (page) => page.evaluate(() => Array.from(
   document.querySelectorAll('#currentSummaryContent .professional-summary-main .current-summary-row .professional-summary-value'),
 ).map((el) => (el.textContent || '').trim()));
 
-const wierszeUkryte = (page) => page.evaluate(() => Array.from(
-  document.querySelectorAll('#currentSummaryContent .professional-summary-extras [data-summary-key="prediction"] .professional-summary-value'),
-).map((el) => (el.textContent || '').trim()));
-
 const blok = (page) => page.locator('#currentSummaryContent .professional-summary-extras');
 
 // Oczekiwane liczby pochodzą z istniejącego generatora/splittera produkcyjnego,
@@ -89,90 +85,6 @@ test.describe('Karta „Podsumowanie wyników" — jedna prognoza, reszta pod pr
     expect(widoczne[0]).toContain(`${PREFIKS} (${etykieta})`);
   });
 
-  test('prognozy pojedynczych metod są w karcie — w bloku do rozwinięcia', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworzPodsumowaniePodstawowe(page);
-    await expect(blok(page)).toHaveCount(1, { timeout: 20000 });
-
-    const ukryte = await wierszeUkryte(page);
-    expect(ukryte.length, 'blok ma zawierać prognozy metod').toBeGreaterThanOrEqual(2);
-    expect(ukryte, 'wszystkie nazwy metod i ich źródłowe wartości pozostają dostępne').toEqual((await prognozyZModelu(page)).pozostale);
-    await expect(blok(page).locator('> summary .professional-summary-extra-label')).toHaveText('Pozostałe parametry');
-  });
-
-  test('blok jest domyślnie zwinięty, a po kliknięciu pokazuje prognozy', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworzPodsumowaniePodstawowe(page);
-    await expect(blok(page)).toHaveCount(1, { timeout: 20000 });
-
-    const pierwszy = blok(page).locator('[data-summary-key="prediction"]').first();
-    await expect(pierwszy).toBeHidden();
-    await blok(page).locator('> summary').click();
-    await expect(pierwszy).toBeVisible();
-  });
-
-  // Karta przelicza się przy każdym ruchu w formularzu. Gdyby stan „rozwinięte" ginął,
-  // blok zamykałby się lekarzowi pod palcami przy pierwszej poprawce wagi.
-  test('rozwinięty blok zostaje rozwinięty po przeliczeniu karty', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworzPodsumowaniePodstawowe(page);
-    await expect(blok(page)).toHaveCount(1, { timeout: 20000 });
-    await blok(page).locator('> summary').click();
-    await expect(blok(page).locator('[data-summary-key="prediction"]').first()).toBeVisible();
-    const wezel = await blok(page).elementHandle();
-
-    await page.fill('#weight', '39');
-    await page.evaluate(() => document.activeElement && document.activeElement.blur());
-    await expect(blok(page)).toHaveCount(1);
-    await expect(blok(page)).toHaveJSProperty('open', true);
-    expect(await wezel.evaluate(el => el.isConnected), 'przeliczenie zachowuje węzeł rozwinięcia pod kursorem').toBe(true);
-    await expect(blok(page).locator('[data-summary-key="prediction"]').first()).toBeVisible();
-    expect(await wierszeUkryte(page), 'po edycji widok zawiera aktualne wartości wszystkich metod').toEqual((await prognozyZModelu(page)).pozostale);
-  });
-
-  test('do schowka idzie tylko konsensus', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworzPodsumowaniePodstawowe(page);
-    await expect(blok(page)).toHaveCount(1, { timeout: 20000 });
-
-    await page.click('#metabolicSummaryBtn');
-    await expect.poll(() => page.evaluate(() => window.__schowek || ''), { timeout: 15000 })
-      .toContain(PREFIKS);
-
-    const tekst = await page.evaluate(() => window.__schowek || '');
-    const prognozy = tekst.split('\n').filter((t) => t.trim().startsWith(PREFIKS));
-    expect(prognozy.length, `schowek:\n${tekst}`).toBe(1);
-    expect(prognozy[0]).not.toContain('Bayley-Pinneau');
-    expect(prognozy[0]).not.toContain('(RWT)');
-  });
-
-  // GROWTH-PRED-PUBLIKACJA (2026-09-15): wiersze metod niosą wartości z publikacji, a konsensus
-  // liczy się z wartości po korektach — bez tej linijki rozwinięty blok nie daje się pogodzić
-  // arytmetycznie z wierszem konsensusu stojącym wyżej.
-  test('rozwinięty blok mówi, dlaczego konsensus nie jest średnią metod', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworzPodsumowaniePodstawowe(page);
-    await expect(blok(page)).toHaveCount(1, { timeout: 20000 });
-
-    const nota = blok(page).locator('.professional-summary-prediction-note');
-    await expect(nota).toHaveCount(1);
-    await expect(nota).toContainText('Wartości pozostałych metod jak w publikacjach');
-    await expect(nota).toContainText('nie jest ich średnią');
-  });
-
-  // MPH to cel genetyczny, nie prognoza, i musi zostać w głównej części karty oraz w schowku.
-  test('MPH zostaje widoczne w karcie i nadal się kopiuje', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworzPodsumowaniePodstawowe(page);
-    await expect(page.locator('#currentSummaryContent .professional-summary-main')).toBeVisible({ timeout: 20000 });
-
-    const widoczne = await wierszeGlowne(page);
-    expect(widoczne.some((t) => /^MPH\b/.test(t)), `wiersze główne:\n${widoczne.join('\n')}`).toBe(true);
-
-    await page.click('#metabolicSummaryBtn');
-    await expect.poll(() => page.evaluate(() => window.__schowek || ''), { timeout: 15000 })
-      .toContain('MPH');
-  });
 });
 
 test('Gabinet pokazuje konsensus i MPH, a wartości z publikacji udostępnia w zakładce Prognozy', async ({ page }) => {

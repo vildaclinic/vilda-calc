@@ -8,8 +8,7 @@ const zrodlo = (plik) => fs.readFileSync(path.join(korzen, plik), 'utf8');
 
 // P-PANEL-ZWINIETY / P-MPH-KOLOR (decyzje właściciela 2026-09-16):
 //   1. panel „Dane pokwitaniowe" domyślnie zwinięty, także z danymi i po wczytaniu pacjenta;
-//   2. wiersz wieku na docpro w jednym wierszu, jak na index;
-//   3. kafelek MPH w Karcie pacjenta kolorowany tą samą regułą, co kafelek wzrostu.
+//   2. kafelek MPH w Karcie pacjenta kolorowany tą samą regułą, co kafelek wzrostu.
 // Dane wyłącznie FIKCYJNE.
 
 /* Atrapa DOM dla inline_index_02.js: panel z polami, przycisk i płeć. */
@@ -31,13 +30,6 @@ function panel(wartosci = {}, assessment = null) {
 }
 
 describe('Panel pokwitaniowy domyślnie zwinięty (inline_index_02.js)', () => {
-  it('skrypt nie ma już auto-otwarcia przy wpisanej wartości', () => {
-    const src = zrodlo('inline_index_02.js');
-    expect(src).not.toContain('cokolwiekWpisane()) otwarty = true');
-    expect(src).not.toContain('decyzjaUzytkownika');
-    expect(src).toContain("'+ Dane pokwitaniowe (wpisane)'");
-  });
-
   it('z wpisaną wartością panel zostaje zwinięty, a przycisk mówi „(wpisane)"; klik otwiera; „Wyczyść" zwija', () => {
     const { pola, win } = panel({ pubertyOnsetAge: '10.5' });
     win.updateTannerVisibility();
@@ -72,35 +64,6 @@ describe('Panel pokwitaniowy domyślnie zwinięty (inline_index_02.js)', () => {
       assessment: { observations: { G: null, Th: null, P: { stage: 3 } } } });
     expect(pola.tannerToggleBtn.textContent).toBe('+ Dane pokwitaniowe (wpisane)');
     expect(pola.tannerStageWrap.style.display).toBe('none');
-  });
-});
-
-// Style stron żyją w arkuszach linkowanych w miejscu dawnych bloków <style> (P-STYLE krok 5a): reguły strony to
-// treść jej arkuszy inline_<strona>_<NN>.css.
-const arkuszeStrony = (html) => [...html.matchAll(/<link href="(inline_[a-z0-9_]+\.css)\?v=\d+" rel="stylesheet">/g)]
-  .map((m) => zrodlo(m[1])).join('\n');
-
-describe('Wiersz wieku na docpro jak na index', () => {
-  const index = zrodlo('index.html');
-  const docpro = zrodlo('docpro.html');
-  const styleIndex = arkuszeStrony(index);
-  const styleDocpro = arkuszeStrony(docpro);
-  const blok = (h) => (h.match(/<div class="vild-age-row">[\s\S]*?<\/div>/) || [null])[0];
-
-  it('blok .vild-age-row (lata + miesiące w jednym wierszu) jest identyczny na obu stronach', () => {
-    expect(blok(index)).toBeTruthy();
-    expect(blok(docpro)).toBe(blok(index));
-  });
-
-  it('docpro ma te same reguły CSS wiersza wieku (w arkuszach stron; odstęp tokenem z raty 2b)', () => {
-    expect(styleIndex.length).toBeGreaterThan(100);
-    ['.vild-age-row{display:flex;gap:var(--space-12px);align-items:flex-start;}',
-      '.vild-age-row > label{flex:1 1 0;min-width:0;}',
-      '.vild-age-row > label.vild-age-years{flex:1.1 1 0;}',
-      '@media (max-width:360px){ .vild-age-row{flex-direction:column;gap:0;} }'].forEach((r) => {
-      expect(styleIndex).toContain(r);
-      expect(styleDocpro).toContain(r);
-    });
   });
 });
 

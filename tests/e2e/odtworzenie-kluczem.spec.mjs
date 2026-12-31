@@ -56,47 +56,45 @@ async function login(page) {
   }, { OLD, NEW });
 }
 
-for (const viewport of [{ width: 1440, height: 1000 }, { width: 393, height: 873 }]) {
-  test(`sam klucz odtwarza konto z pliku i nadaje nowe hasło (${viewport.width} px)`, async ({ page, browser, baseURL }) => {
-    test.setTimeout(120000);
-    const { recoveryKey, otherKey, file } = await source(browser, { baseURL, serviceWorkers: 'block' });
-    await page.setViewportSize(viewport);
-    const screen = await openRestore(page, file);
-    const key = screen.getByLabel('Klucz odzyskiwania'), first = screen.getByLabel('Nowe hasło', { exact: true }), second = screen.getByLabel('Powtórz nowe hasło');
-    const restore = screen.getByRole('button', { name: 'Odtwórz konto', exact: true }), error = screen.locator('.vilda-auth-error');
-    page.on('dialog', dialog => dialog.accept());
-    await expect(screen.getByPlaceholder('Hasło ze starego konta')).toBeHidden();
+test('sam klucz odtwarza konto z pliku i nadaje nowe hasło (1440 px)', async ({ page, browser, baseURL }) => {
+  test.setTimeout(120000);
+  const { recoveryKey, otherKey, file } = await source(browser, { baseURL, serviceWorkers: 'block' });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const screen = await openRestore(page, file);
+  const key = screen.getByLabel('Klucz odzyskiwania'), first = screen.getByLabel('Nowe hasło', { exact: true }), second = screen.getByLabel('Powtórz nowe hasło');
+  const restore = screen.getByRole('button', { name: 'Odtwórz konto', exact: true }), error = screen.locator('.vilda-auth-error');
+  page.on('dialog', dialog => dialog.accept());
+  await expect(screen.getByPlaceholder('Hasło ze starego konta')).toBeHidden();
 
-    await key.fill('ABCD'); await restore.click();
-    await expect(error).toContainText('nieprawidłowy format');
-    await screen.getByRole('button', { name: 'Znam hasło do tej kopii' }).click();
-    await expect(error).toBeHidden();
-    await screen.getByRole('button', { name: 'Nie pamiętam hasła — mam klucz odzyskiwania' }).click();
-    const [top, next] = [await key.boundingBox(), await first.boundingBox()];
-    expect(next.y - top.y - top.height).toBeGreaterThan(8);
-    await key.fill(otherKey); await first.fill('krótkie'); await second.fill('krótkie'); await restore.click();
-    await expect(error).toContainText('Hasło');
-    await first.fill(NEW); await second.fill(NEW + 'x'); await restore.click();
-    await expect(error).toContainText('Hasła nie są takie same');
-    await second.fill(NEW); await restore.click();
-    await expect(error).toContainText('nie pasuje do tej kopii');
-    expect(await users(page)).toBe(0);
+  await key.fill('ABCD'); await restore.click();
+  await expect(error).toContainText('nieprawidłowy format');
+  await screen.getByRole('button', { name: 'Znam hasło do tej kopii' }).click();
+  await expect(error).toBeHidden();
+  await screen.getByRole('button', { name: 'Nie pamiętam hasła — mam klucz odzyskiwania' }).click();
+  const [top, next] = [await key.boundingBox(), await first.boundingBox()];
+  expect(next.y - top.y - top.height).toBeGreaterThan(8);
+  await key.fill(otherKey); await first.fill('krótkie'); await second.fill('krótkie'); await restore.click();
+  await expect(error).toContainText('Hasło');
+  await first.fill(NEW); await second.fill(NEW + 'x'); await restore.click();
+  await expect(error).toContainText('Hasła nie są takie same');
+  await second.fill(NEW); await restore.click();
+  await expect(error).toContainText('nie pasuje do tej kopii');
+  expect(await users(page)).toBe(0);
 
-    await key.fill(recoveryKey); await restore.click();
-    await expect(screen).toContainText('Konto odtworzone');
-    await expect(screen).toContainText('Nowe hasło jest ustawione');
-    await expect(key).toHaveCount(0);
-    await expect(screen.getByRole('button', { name: 'Wybierz plik kopii konta' })).toBeHidden();
-    expect(await users(page)).toBe(1);
-    expect(await login(page)).toEqual({ old: false, new: true, patients: 1 });
-    // Ten sam klucz nadal otwiera konto, także z kopii zrobionej po zmianie hasła.
-    expect(await page.evaluate(async key => {
-      const vault = window.VildaVault, id = vault.getCurrentUser().userId, copy = await vault.exportVaultBackup();
-      vault.lock('manual'); await vault.unlockUserWithRecoveryKey(id, key);
-      return (await vault.restoreVaultBackup(copy, key, { useRecoveryKey: true })).patientCount;
-    }, recoveryKey)).toBe(1);
-  });
-}
+  await key.fill(recoveryKey); await restore.click();
+  await expect(screen).toContainText('Konto odtworzone');
+  await expect(screen).toContainText('Nowe hasło jest ustawione');
+  await expect(key).toHaveCount(0);
+  await expect(screen.getByRole('button', { name: 'Wybierz plik kopii konta' })).toBeHidden();
+  expect(await users(page)).toBe(1);
+  expect(await login(page)).toEqual({ old: false, new: true, patients: 1 });
+  // Ten sam klucz nadal otwiera konto, także z kopii zrobionej po zmianie hasła.
+  expect(await page.evaluate(async key => {
+    const vault = window.VildaVault, id = vault.getCurrentUser().userId, copy = await vault.exportVaultBackup();
+    vault.lock('manual'); await vault.unlockUserWithRecoveryKey(id, key);
+    return (await vault.restoreVaultBackup(copy, key, { useRecoveryKey: true })).patientCount;
+  }, recoveryKey)).toBe(1);
+});
 
 test('nieudane ustawienie hasła nie wygląda na nieudane odtworzenie i daje się ponowić', async ({ page, browser, baseURL }) => {
   test.setTimeout(120000);

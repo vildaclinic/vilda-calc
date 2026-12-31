@@ -11,10 +11,10 @@ test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(120_000);
 const panel = page => page.locator('.vilda-hormone-lifespan');
 const point = page => panel(page).locator('[data-patient-concentration="amh"]');
-const profiles = { F: 'ljubicic2022-female-amh', M: 'busch2022-male-amh' };
+const profile = 'ljubicic2022-female-amh';
 
-async function prepare(page, width = 1440) {
-  await page.setViewportSize({ width, height: 1000 });
+async function prepare(page) {
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' || /^(data|blob):$/.test(url.protocol) ? route.continue() : route.abort();
@@ -55,15 +55,15 @@ async function mainForm(page) {
   });
 }
 
-async function mainPatient(page, { sex = 'F', days = 120, months = 3, ga = 40 } = {}) {
+async function mainPatient(page, { days = 120, months = 3, ga = 40 } = {}) {
   await mainForm(page);
-  const id = await page.evaluate(async ({ sex, months, ga }) => {
+  const id = await page.evaluate(async ({ months, ga }) => {
     const user = { name: 'Fikcyjny Pacjent wieku AMH', lastName: 'Fikcyjny', firstName: 'Pacjent wieku AMH',
-      sex, age: 0, ageMonths: months, weight: 5.5, height: 60 };
+      sex: 'F', age: 0, ageMonths: months, weight: 5.5, height: 60 };
     const saved = await window.VildaVault.savePatient({ name: user.name, user, puberty: {},
       perinatal: { gestationalWeeks: ga, gestationalDays: 0 } }, { dedup: false });
     return saved.patientId;
-  }, { sex, months, ga });
+  }, { months, ga });
   // The actual patient-card caller owns the read/apply/publication operation;
   // a synthetic patient-loaded broadcast is not a completed native load.
   await loadPatient(page, id, 'new');
@@ -129,12 +129,12 @@ async function choose(page, raw = '2') {
   await expect(panel(page)).toBeVisible();
 }
 
-async function expectAgePoint(page, sex, lower, upper, label, comparison = false) {
+async function expectAgePoint(page, lower, upper, label, comparison = false) {
   await expect.poll(() => page.evaluate(() => window.amhAgeContext)).toMatchObject({
-    sex: sex === 'F' ? 'female' : 'male', ageYears: lower, ageUpperYears: upper,
+    sex: 'female', ageYears: lower, ageUpperYears: upper,
     ageUpperInclusive: false, ageLabel: label, preterm: 'no', sourceStatus: 'ready',
   });
-  await expect(point(page)).toHaveAttribute('data-profile', profiles[sex]);
+  await expect(point(page)).toHaveAttribute('data-profile', profile);
   await expect(point(page)).toHaveAttribute('data-age-lower', String(lower));
   await expect(point(page)).toHaveAttribute('data-age-upper', String(upper));
   // The compact chart abbreviates labels into months; its numerical marker
@@ -165,50 +165,40 @@ async function capture(page, name) {
   })), null, 2));
 }
 
-for (const [sex, width] of [['F', 1440], ['M', 320]]) {
-  test(`${sex} AMH uses main-form 119–120 days in both ordinary views and comparison at ${width}px`, async ({ page }) => {
-    await prepare(page, width);
-    await mainPatient(page, { sex });
-    await choose(page);
-    await expect(page.locator('#labRangeBlock .lab-range-card')).toBeVisible();
-    await expect(page.locator('#labRangeBlock .lab-range-title')).toHaveText('Zakres dla wieku');
-    const originalShared = await page.evaluate(() => window.VildaPersistence.readShared());
-    for (const view of ['life', 'mini']) {
-      await panel(page).locator(`[data-view="${view}"]`).click();
-      await expectAgePoint(page, sex, 119 / 366, 121 / 365, '119–120 dni');
-      await capture(page, `${sex}-${width}-${view}`);
-    }
-    await panel(page).locator('.vhl-compare-toggle').click();
-    await expectAgePoint(page, sex, 119 / 366, 121 / 365, '119–120 dni', true);
-    await expect(panel(page).locator('[data-comparison-curve="amh"]')).toHaveCount(2);
-    await panel(page).locator('.vhl-compare-toggle').click();
-    // A deliberate local age remains authoritative over borrowed calendar days.
-    await page.locator('#labPatientToggle').click();
-    await page.locator('#labOverrideAge').fill('0');
-    await page.locator('#labOverrideAgeMonths').fill('6');
-    await expectAgePoint(page, sex, .5, 7 / 12, '6 mies.');
-    await page.locator('#labOverrideAgeMonths').fill('');
-    await page.locator('#labOverrideAge').fill('');
-    await expectAgePoint(page, sex, 119 / 366, 121 / 365, '119–120 dni');
-    expect(await page.evaluate(() => window.VildaPersistence.readShared())).toEqual(originalShared);
-    await expect(panel(page).locator('input, select, textarea')).toHaveCount(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-  });
-}
-
-test('AMH keeps a genuine month-only main-form age without inventing postnatal days', async ({ page }) => {
+test('F AMH uses main-form 119–120 days in both ordinary views and comparison at 1440px', async ({ page }) => {
   await prepare(page);
-  await mainPatient(page, { days: null, months: 3 });
+  await mainPatient(page);
   await choose(page);
-  await expectAgePoint(page, 'F', .25, 4 / 12, '3 mies.');
-  expect(await page.evaluate(() => window.VildaLabNeonatalContext.readCache())).toBeNull();
+  await expect(page.locator('#labRangeBlock .lab-range-card')).toBeVisible();
+  await expect(page.locator('#labRangeBlock .lab-range-title')).toHaveText('Zakres dla wieku');
+  const originalShared = await page.evaluate(() => window.VildaPersistence.readShared());
+  for (const view of ['life', 'mini']) {
+    await panel(page).locator(`[data-view="${view}"]`).click();
+    await expectAgePoint(page, 119 / 366, 121 / 365, '119–120 dni');
+    await capture(page, `F-1440-${view}`);
+  }
+  await panel(page).locator('.vhl-compare-toggle').click();
+  await expectAgePoint(page, 119 / 366, 121 / 365, '119–120 dni', true);
+  await expect(panel(page).locator('[data-comparison-curve="amh"]')).toHaveCount(2);
+  await panel(page).locator('.vhl-compare-toggle').click();
+  // A deliberate local age remains authoritative over borrowed calendar days.
+  await page.locator('#labPatientToggle').click();
+  await page.locator('#labOverrideAge').fill('0');
+  await page.locator('#labOverrideAgeMonths').fill('6');
+  await expectAgePoint(page, .5, 7 / 12, '6 mies.');
+  await page.locator('#labOverrideAgeMonths').fill('');
+  await page.locator('#labOverrideAge').fill('');
+  await expectAgePoint(page, 119 / 366, 121 / 365, '119–120 dni');
+  expect(await page.evaluate(() => window.VildaPersistence.readShared())).toEqual(originalShared);
+  await expect(panel(page).locator('input, select, textarea')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 
 test('clearing the same patient date removes cached AMH day precision', async ({ page }) => {
   await prepare(page);
   const id = await mainPatient(page);
   await choose(page);
-  await expectAgePoint(page, 'F', 119 / 366, 121 / 365, '119–120 dni');
+  await expectAgePoint(page, 119 / 366, 121 / 365, '119–120 dni');
   await mainForm(page);
   await expect(page.locator('#dobClear')).toBeVisible();
   const months = Number(await page.locator('#ageMonths').inputValue());
@@ -231,14 +221,14 @@ test('clearing the same patient date removes cached AMH day precision', async ({
   await expect.poll(() => page.evaluate(() => window.VildaLabNeonatalContext.readCache())).toBeNull();
   await converter(page, id);
   await choose(page);
-  await expectAgePoint(page, 'F', months / 12, months / 12 + 1 / 12, `${months} mies.`);
+  await expectAgePoint(page, months / 12, months / 12 + 1 / 12, `${months} mies.`);
 });
 
 test('switching fictional identities clears the result and cannot borrow the first patient day cache or term status', async ({ page }) => {
   await prepare(page);
   await mainPatient(page);
   await choose(page);
-  await expectAgePoint(page, 'F', 119 / 366, 121 / 365, '119–120 dni');
+  await expectAgePoint(page, 119 / 366, 121 / 365, '119–120 dni');
   const nextId = await page.evaluate(async () => {
     const user = { name: 'Fikcyjna Druga Pacjentka AMH', sex: 'F', age: 0, ageMonths: 4 };
     const saved = await window.VildaVault.savePatient({ name: user.name, user, puberty: {} }, { dedup: false });

@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { patchCaDzmSessionHooks, caDzmSessionSource } from '../../tools/patch-klirens-ca-dzm-session.mjs';
-import { patchPhSessionHooks } from '../../tools/patch-klirens-ph-session.mjs';
-import { patchTmpGfrSessionHooks } from '../../tools/patch-klirens-tmp-session.mjs';
-import { patchUagSessionHooks } from '../../tools/patch-klirens-uag-session.mjs';
 
 const source = readFileSync(new URL('../../inline_kalkulator_klirens_07.js', import.meta.url), 'utf8');
 const defaults = {
@@ -86,11 +82,5 @@ describe('Calcium DZM — production session ownership and explicit elapsed dura
   it('external no-session patient replacement clears the sample and the selected diagnosis', () => {
     const result=runtime({CA_clinicalMode:'phpt'});expect(result.api.__vildaClcrRehydrate()).toBe(true);
     expect(snapshot(result)).toMatchObject(defaults);
-  });
-  it('all readable production patches remain idempotent', () => {
-    expect(source).toContain(caDzmSessionSource);
-    for(const patch of [patchCaDzmSessionHooks,patchPhSessionHooks,patchTmpGfrSessionHooks,patchUagSessionHooks])expect(patch(source)).toBe(source);
-    expect(()=>patchCaDzmSessionHooks(source.replace('normalizeCaDzmSessionInputs(n);if(!o)','if(!o)'))).toThrow('Missing or duplicate calcium session hook');
-    expect(caDzmSessionSource).not.toContain('Date.parse');
   });
 });

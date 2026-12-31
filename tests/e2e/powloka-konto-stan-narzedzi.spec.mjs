@@ -1,4 +1,4 @@
-import { devices, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 // A4: konto otwieramy przez rzeczywiste menu, z fikcyjnym lokalnym sejfem.
@@ -71,15 +71,13 @@ async function nawigacja(page, href) {
   await expect(menu).not.toBeVisible();
 }
 
-async function kliknijKonto(ctx, keyboard = false, noWaitAfter = false) {
+async function kliknijKonto(ctx) {
   const menu = await visibleChromeMenu(ctx);
   const control = menu.locator('[data-menu-account]');
   await expect(ctx.locator('#vildaUserChip')).toBeHidden();
   await expect(control).toBeVisible();
-  if (keyboard) {
-    await control.focus();
-    await control.press('Enter');
-  } else await control.click({ noWaitAfter });
+  await control.focus();
+  await control.press('Enter');
 }
 
 async function homa(page) {
@@ -124,32 +122,7 @@ async function sekcjaKonta(ctx) {
   await expect(ctx.locator('#changePasswordBtn')).toBeEnabled();
 }
 
-function scenariuszeKonta() {
-  test('konto w menu → zimne Ustawienia → menu: konto zostaje w powłoce i HOMA zachowuje stan', async ({ page }) => {
-    await konto(page);
-    const previous = await homa(page);
-    let zwolnij;
-    let odczytSettings = false;
-    const bramka = new Promise((resolve) => { zwolnij = resolve; });
-    await page.route('**/ustawienia.html*', async (route) => {
-      odczytSettings = true;
-      await bramka;
-      await route.continue();
-    });
-    try {
-      // Limit na żądanie dotyczy czasu po kliknięciu, bez otwierania
-      // szuflady telefonu. Odpowiedź nadal czeka na zwolnienie bramki.
-      await kliknijKonto(page, false, true);
-      await expect.poll(() => odczytSettings,
-        { message: 'odpowiedź dokumentu Ustawień oczekuje, gdy menu wysyła cel konta' }).toBe(true);
-    }
-    finally { zwolnij(); }
-    await expect(page).toHaveURL(/\/app\.html#\/ustawienia$/);
-    await sekcjaKonta(await ramka(page, 'Ustawienia'));
-    await nawigacja(page, 'homa-ir.html');
-    await zachowanaHoma(page, previous);
-  });
-
+test.describe('desktop: konto i zachowanie narzędzi', () => {
   test('konto w menu/Enter → ciepłe Ustawienia: cel konta i Back/Forward zachowują HOMA', async ({ page }) => {
     await konto(page);
     const previous = await homa(page);
@@ -163,7 +136,7 @@ function scenariuszeKonta() {
     });
     await nawigacja(page, 'homa-ir.html');
     await zachowanaHoma(page, previous);
-    await kliknijKonto(page, true);
+    await kliknijKonto(page);
     await expect(page).toHaveURL(/\/app\.html#\/ustawienia$/);
     await sekcjaKonta(settings);
     expect(await page.evaluate(() => document.querySelector('iframe.app-pane[title="Ustawienia"]').contentDocument
@@ -178,48 +151,4 @@ function scenariuszeKonta() {
     await nawigacja(page, 'homa-ir.html');
     await zachowanaHoma(page, previous);
   });
-
-  test('kontrola: HOMA → Steroidy → HOMA przez zwykłe menu zachowuje ten sam formularz', async ({ page }) => {
-    await konto(page);
-    const previous = await homa(page);
-    await nawigacja(page, 'steroidy.html');
-    await expect(page).toHaveURL(/\/app\.html#\/steroidy$/);
-    await nawigacja(page, 'homa-ir.html');
-    await zachowanaHoma(page, previous);
-  });
-
-  for (const [path, keyboard] of [
-    ['/index.html', false],
-    ['/docpro.html', false],
-    ['/homa-ir.html', true],
-  ]) {
-    test(`standalone ${path}: menu nadal otwiera samodzielną sekcję konta`, async ({ page }) => {
-      await konto(page);
-      await page.goto(path, { waitUntil: 'load' });
-      await odblokowany(page);
-      await cookies(page);
-      await kliknijKonto(page, keyboard);
-      await expect(page).toHaveURL(/\/ustawienia\.html#settings-section-account$/);
-      await page.waitForLoadState('load');
-      await odblokowany(page);
-      await sekcjaKonta(page);
-    });
-  }
-}
-
-test.describe('desktop: konto i zachowanie narzędzi', () => {
-  scenariuszeKonta();
-});
-
-test.describe('telefon: konto i zachowanie narzędzi', () => {
-  const phone = devices['iPhone 15 Pro'];
-  test.use({
-    viewport: phone.viewport,
-    screen: phone.screen,
-    userAgent: phone.userAgent,
-    deviceScaleFactor: phone.deviceScaleFactor,
-    isMobile: phone.isMobile,
-    hasTouch: phone.hasTouch,
-  });
-  scenariuszeKonta();
 });

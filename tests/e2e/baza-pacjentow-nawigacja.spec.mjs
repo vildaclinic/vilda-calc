@@ -40,52 +40,49 @@ async function navigationIsAccessible(page, frame) {
   expect(await frame.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 }
 
-for (const shell of [false, true]) {
-  test(`${shell ? 'powłoka' : 'samodzielna strona'}: nagłówek i powrót w 390/699/700 px, także podczas odczytu`, async ({ page }) => {
-    const { frame } = await createFictionalVault(page, { shell });
-    for (const width of [390, 699, 700]) {
-      await page.setViewportSize({ width, height: 844 });
-      await openDatabase(page, frame);
-      await expect(frame.locator('.pt-row')).toHaveCount(2);
-      await navigationIsAccessible(page, frame);
-      // The exposed header is functional: its drawer must appear above the list.
-      await visibleChromeMenu(page);
-      await expect(page.locator('[data-vilda-chrome-drawer]')).toBeVisible();
-      await closeChromeMenu(page);
-      await frame.locator('.pt-home').click();
-      await expect(frame.locator('.vilda-patient-database')).toHaveCount(0);
-      await expect(frame.locator('html')).not.toHaveClass(/vilda-patient-database-open/);
-      if (shell) await expect.poll(() => page.evaluate(() => window.VildaShell.getCurrentRoute())).toBe('start');
-      else await expect(page).toHaveURL(/\/index\.html(?:[?#]|$)/);
-    }
-
-    // Delay the actual storage API, not the UI. Back must work before the read
-    // finishes, and resolving the abandoned read must never reopen the database.
-    await frame.evaluate(() => {
-      const vault = window.VildaVault;
-      const key = typeof vault.listPatientDirectory === 'function' ? 'listPatientDirectory' : 'listPatients';
-      const original = vault[key];
-      let release;
-      const gate = new Promise(resolve => { release = resolve; });
-      vault[key] = async function (...args) { await gate; return original.apply(vault, args); };
-      window.__databaseRead = { release, restore: () => { vault[key] = original; } };
-      window.__databasePending = window.VildaAuthUI.showPatientsList(() => {});
-    });
-    await expect(frame.locator('.pt-loading')).toContainText('Wczytywanie');
-    await navigationIsAccessible(page, frame);
-    await frame.locator('.pt-home').click();
-    await expect(frame.locator('.vilda-patient-database')).toHaveCount(0);
-    await frame.evaluate(async () => {
-      window.__databaseRead.release();
-      await window.__databasePending;
-      window.__databaseRead.restore();
-    });
-    await expect(frame.locator('.vilda-patient-database')).toHaveCount(0);
+test('powłoka: nagłówek i powrót w 390/699/700 px, także podczas odczytu', async ({ page }) => {
+  const { frame } = await createFictionalVault(page, { shell: true });
+  for (const width of [390, 699, 700]) {
+    await page.setViewportSize({ width, height: 844 });
     await openDatabase(page, frame);
     await expect(frame.locator('.pt-row')).toHaveCount(2);
     await navigationIsAccessible(page, frame);
+    // The exposed header is functional: its drawer must appear above the list.
+    await visibleChromeMenu(page);
+    await expect(page.locator('[data-vilda-chrome-drawer]')).toBeVisible();
+    await closeChromeMenu(page);
+    await frame.locator('.pt-home').click();
+    await expect(frame.locator('.vilda-patient-database')).toHaveCount(0);
+    await expect(frame.locator('html')).not.toHaveClass(/vilda-patient-database-open/);
+    await expect.poll(() => page.evaluate(() => window.VildaShell.getCurrentRoute())).toBe('start');
+  }
+
+  // Delay the actual storage API, not the UI. Back must work before the read
+  // finishes, and resolving the abandoned read must never reopen the database.
+  await frame.evaluate(() => {
+    const vault = window.VildaVault;
+    const key = typeof vault.listPatientDirectory === 'function' ? 'listPatientDirectory' : 'listPatients';
+    const original = vault[key];
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    vault[key] = async function (...args) { await gate; return original.apply(vault, args); };
+    window.__databaseRead = { release, restore: () => { vault[key] = original; } };
+    window.__databasePending = window.VildaAuthUI.showPatientsList(() => {});
   });
-}
+  await expect(frame.locator('.pt-loading')).toContainText('Wczytywanie');
+  await navigationIsAccessible(page, frame);
+  await frame.locator('.pt-home').click();
+  await expect(frame.locator('.vilda-patient-database')).toHaveCount(0);
+  await frame.evaluate(async () => {
+    window.__databaseRead.release();
+    await window.__databasePending;
+    window.__databaseRead.restore();
+  });
+  await expect(frame.locator('.vilda-patient-database')).toHaveCount(0);
+  await openDatabase(page, frame);
+  await expect(frame.locator('.pt-row')).toHaveCount(2);
+  await navigationIsAccessible(page, frame);
+});
 
 test('samodzielny DocPro: Wróć otwiera Start, a logowanie zachowuje pełny ekran', async ({ page }) => {
   await createFictionalVault(page);

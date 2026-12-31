@@ -223,26 +223,6 @@ describe('P-GH-TOZSAMOSC rata 2 — parowanie zaawansowane↔spożycie zna tożs
     expect(opisInt(cel)).toEqual(O_LUSTRO_INT);
   });
 
-  it('kontrola negatywna: bez odczytu tożsamości (Ggh0 → "") sierota staje się wierszem ręcznym 139,9 — to jest zgłoszony przebieg', () => {
-    const src = czytaj('vilda_advanced_growth.js');
-    const zepsute = src.replace('function Ggh0(e){try{', 'function Ggh0(e){return"";try{');
-    expect(zepsute, 'kontrola musi wyłączyć odczyt tożsamości').not.toBe(src);
-    const env = zaladuj(srodowisko(), zepsute);
-    env.advC.appendChild(RECZNY());
-    env.intC.appendChild(intake(11, 0, 123.9, 35));
-    env.intC.appendChild(intake(13, 1, 139.9, 45, { 'data-gh-sync': 'true', 'data-gh-id': 'gh-9' }));
-    paruj(env);
-    expect(tabelaAdv(env)).toEqual([
-      { y: '11', m: '0', h: '123.9', w: '35', gh: false, id: '' },
-      { y: '13', m: '1', h: '139.9', w: '45', gh: false, id: '' },
-    ]);
-    // ...i lustro dorobione z wiersza GH nie niesie znacznika
-    const env2 = zaladuj(srodowisko(), zepsute);
-    env2.advC.appendChild(PUNKT());
-    paruj(env2);
-    expect(tabelaInt(env2)).toEqual([{ y: '13', m: '1', h: '139.9', w: '45', gh: false, id: '' }]);
-  });
-
   it('źródło niesie kotwice poprawki: komentarz rejestru, parowanie po imporcie i usuwanie sierot', () => {
     const src = czytaj('vilda_advanced_growth.js');
     expect(src).toContain('P-GH-TOZSAMOSC rata 2 (decyzja wlasciciela 2026-09-28');

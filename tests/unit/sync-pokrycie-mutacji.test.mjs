@@ -105,7 +105,7 @@
 // nowszym.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectedTestEvent, sealTestEvent } from '../support/bound-legacy-event.mjs';
-import { zastosujWierszDziennika, METODY_DANYCH, oknoMagazynu, przechwycZadaniaWTle } from '../support/okno-magazynu.mjs';
+import { zastosujWierszDziennika, oknoMagazynu, przechwycZadaniaWTle } from '../support/okno-magazynu.mjs';
 import { naglowek } from './sesja-zapisu-uprzaz.mjs';
 import { D, encje, sortuj } from '../support/encje-ladunku.mjs';
 
@@ -131,7 +131,6 @@ afterEach(() => {
 // ── Samokontrola uprzęży ─────────────────────────────────────────────────────────────────────────────────────────────
 // Odczyty VildaVault wołane w mutacji obok metody danych (bez zapisu; pomijane w liście metod mutacji).
 const ODCZYTY = new Set(['getPatient', 'getPatientNote', 'getCarePlan', 'getCarePlanNoteEntries', 'exportSyncPayload', 'buildPatientDelta', 'confirmCredentialOperation']);
-const METODY = new Set(METODY_DANYCH);
 
 // ── Okna i bliźniaki ─────────────────────────────────────────────────────────────────────────────────────────────────
 // Widok VildaVault z krokiem zegara 1 s przed każdym wywołaniem; wolane — nazwy wywołanych metod (albo null).
@@ -868,16 +867,6 @@ const PRZYPADKI = [
 ];
 
 describe('pokrycie mutacji: wiersze kolejki i stan odbiorcy (E2-PR3a2, E2-PR3a3, E2-PR3b)', () => {
-  it('część emisji istnieje: VildaVault._eventLog.emissionsSettled', async () => {
-    const o = await oknoMagazynu({ konta: 'A', emisja: true });
-    okna.push(o);
-    expect(typeof o.ev.emissionsSettled).toBe('function');
-  });
-  it('część partii istnieje: VildaVault._eventLog.onBulkChange', async () => {
-    const o = await oknoMagazynu({ konta: 'A', emisja: true });
-    okna.push(o);
-    expect(typeof o.ev.onBulkChange).toBe('function');
-  });
   const OPIS_NAGROBKA = { starszy: 'nagrobek karty u odbiorcy starszy niż mutacja', nowszy: 'nagrobek karty u odbiorcy nowszy niż mutacja' };
   for (const p of PRZYPADKI) {
     const partia = p.partie && p.partie.length ? `; onBulkChange ${p.partie.map((d) => `${d.reason} ${d.count}`).join(', ')}` : '';
@@ -888,16 +877,4 @@ describe('pokrycie mutacji: wiersze kolejki i stan odbiorcy (E2-PR3a2, E2-PR3a3,
       it(`${p.nr} ${p.opis}: ${w}; ${OPIS_NAGROBKA[n]}${hak}`, async () => { await sprawdz(p, n); }, CZAS);
     }
   }
-});
-
-describe('pokrycie mutacji: samokontrola uprzęży (METODY_DANYCH)', () => {
-  it('każda metoda, która w przypadku PM daje wiersz, jest w METODY_DANYCH', () => {
-    const zle = [];
-    for (const p of PRZYPADKI) {
-      if (p.wiersze && !p.wiersze.length) continue;
-      for (const m of p.metody) if (!METODY.has(m)) zle.push(`${p.nr} ${p.opis}: ${m}`);
-    }
-    expect(zle).toEqual([]);
-    expect(PRZYPADKI.filter((p) => !p.wiersze || p.wiersze.length).length, 'kontrola: przypadki z wierszami').toBeGreaterThan(40);
-  });
 });

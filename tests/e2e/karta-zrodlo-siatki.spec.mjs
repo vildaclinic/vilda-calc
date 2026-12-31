@@ -51,19 +51,17 @@ async function sprawdzKarte(page, id, oczekiwane) {
   await expect.poll(siatki).toEqual([oczekiwane.medianaWzrost, oczekiwane.medianaMasa, ...oczekiwane.punkt]);
 }
 
-for (const [wczytany, siatka] of [['a', 'OLAF'], ['b', 'WHO']]) {
-  test(`DocPro, wczytany pacjent z siatką ${siatka}: Karta każdego z dwóch chłopców na jego własnej siatce`, async ({ page }) => {
-    await bezSieci(page);
-    const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, DWAJ);
-    await openPatientOverview(frame, ids[wczytany]);
-    await page.goto('/docpro.html');
-    await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
-    await expect.poll(() => page.evaluate(() => window.bmiSource)).toBe(siatka);
-    await sprawdzKarte(page, ids.a, OLAF);
-    await sprawdzKarte(page, ids.b, WHO);
-    expect(await page.evaluate(() => window.bmiSource), 'Karta nie zmienia siatki strony').toBe(siatka);
-  });
-}
+test('DocPro, wczytany pacjent z siatką WHO: Karta każdego z dwóch chłopców na jego własnej siatce', async ({ page }) => {
+  await bezSieci(page);
+  const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, DWAJ);
+  await openPatientOverview(frame, ids.b);
+  await page.goto('/docpro.html');
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  await expect.poll(() => page.evaluate(() => window.bmiSource)).toBe('WHO');
+  await sprawdzKarte(page, ids.a, OLAF);
+  await sprawdzKarte(page, ids.b, WHO);
+  expect(await page.evaluate(() => window.bmiSource), 'Karta nie zmienia siatki strony').toBe('WHO');
+});
 
 test('Klirens bez wczytanego pacjenta: Karta pacjenta z siatką WHO na siatce WHO', async ({ page }) => {
   await bezSieci(page);

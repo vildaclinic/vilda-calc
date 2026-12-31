@@ -4,7 +4,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PLIKI as PLIKI_KALKULATORA_GH } from './gh-kalkulator-siatka.mjs';
 import { PLIKI as PLIKI_MONITORA_OTYLOSCI } from './otylosc-monitor-siatka.mjs';
-import { PLIKI as PLIKI_ZALECEN_OTYLOSCI } from './otylosc-zalecenia-siatka.mjs';
 
 // E2E-ODŁAMKI (zlecenie właściciela 2026-10-08: „lepszy podział testów między odłamki”).
 //
@@ -83,86 +82,51 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
     'tests/fixtures/gh-kalkulator-wzorzec.json']),
 });
 
-// P-OTYLOSC-DO-KARTY, etap 0 (docs/OTYLOSC_DO_KARTY_PLAN.md — plan w szkicu PR #1288): PR, który zmienia kod leczenia
-// otyłości albo jego otoczenie, uruchamia scenariusze otyłości. Żaden plik PODSTAWOWE_E2E otyłości nie dotyczy.
-// Trzy reguły:
-// - SIATKA_ZALECEN_OTYLOSCI (siatka „Zaleceń”) i SIATKI_MONITORA_OTYLOSCI (siatki monitora w formularzu i w dzienniku
-//   leczenia) idą, jak siatka GH, gdy PR zmienia plik z listy PLIKI pomocnika siatki (pliki, które liczą albo
-//   rozstrzygają jej wynik), docpro.html, pomocnik albo wzorzec. Siatka „Zaleceń” liczy na stronie minimalnej złożonej
-//   z plików PLIKI (skrypty i wycinek docpro.html); od innych skryptów strony zależy tylko jej test porównania z pełnym
-//   docpro.html. Siatki monitora działają na pełnym docpro.html (ok. 220 skryptów), a PLIKI to wybrane z nich: monitor
+// P-OTYLOSC-DO-KARTY, etap 0 (docs/OTYLOSC_DO_KARTY_PLAN.md): PR, który zmienia kod leczenia otyłości albo jego
+// otoczenie, uruchamia scenariusze otyłości. Żaden plik PODSTAWOWE_E2E otyłości nie dotyczy.
+// Decyzja właściciela 2026-12-30 („wywal tyle testów ile się da”): grupa trwała 87 min, więc 46 plików e2e otyłości
+// usunięto, a pięć skrócono do 6 testów. Zostaje test, którego usterki nie łapie żaden test jednostkowy, a która daje
+// błędny wynik kliniczny, miesza dane pacjentów albo blokuje główną czynność lekarza. Nowy spec otyłości musi spełnić
+// ten sam warunek. Spis usuniętych plików i tego, co je zastępuje: docs/clinical/ALGORITHMS.md, P-OTYLOSC-MNIEJ-TESTOW.
+// Dwie reguły:
+// - SIATKI_MONITORA_OTYLOSCI (cztery przypadki siatki monitora w formularzu i w dzienniku leczenia) idą, jak siatka GH,
+//   gdy PR zmienia plik z listy PLIKI pomocnika siatki (pliki, które liczą albo rozstrzygają jej wynik), docpro.html,
+//   pomocnik albo wzorzec. Siatka działa na pełnym docpro.html (ok. 220 skryptów), a PLIKI to wybrane z nich: monitor
 //   i moduły, z których korzysta, formularz (app.js), sejf (vilda_vault.js) i odtworzenie zapisu
-//   (vilda_data_import_export.js, custom-fixes.js). Błąd strony z innego skryptu docpro.html też czerwieni siatki
-//   monitora, ale takiego PR-a reguła nie wybiera — wykrywa go nocna regresja albo pelny_e2e. Właściciel przyjął to
-//   2026-12-16, z naprawą nocnej regresji jako pilnym zadaniem (jak pominięcie vilda_auth_ui.js niżej).
-// - SCENARIUSZE_OTYLOSCI (trzy siatki i wybrane scenariusze monitora DocPro, „Zaleceń”, Karty otyłości z dziennikiem
-//   i skoku Karta → monitor) idą, gdy PR zmienia kod otyłości (obesity_therapy_monitor.js, obesity_therapy.js,
-//   obesity_response_criteria.js, vilda_cykle_leczenia.js, od 2026-12-22 także odbiornik skoku vilda_skok_docpro.js,
-//   a od kroku 2b etapu 3 tabela leków vilda_otylosc_leki_dane.js, od etapu 4 żółta linia vilda_otylosc_karta_ui.js,
-//   od etapu 7 tabela wpisów vilda_otylosc_wpisy.js)
-//   albo docpro.html. Wspólne pliki aplikacji z PLIKI
-//   siatek tej grupy nie uruchamiają: sam sejf zmienia się w 14,2% i 20,8% commitów audyt (od 2026-12-01 i od
-//   2026-11-01), a wspólne pliki sprawdza lista podstawowa i nocna regresja.
-// Częstość na commitach audyt (pierwszy rodzic, do 404d8c1d; od 2026-12-01: 155 commitów, od 2026-11-01: 371): siatki
-// monitora idą w 30,3% i 39,6% commitów (bez vilda_data_import_export.js i custom-fixes.js byłoby 23,2% i 33,2%), cała
-// grupa w 9,7% i 12,4%, siatka „Zaleceń” w 9,7% i 10,0%.
+//   (vilda_data_import_export.js, custom-fixes.js). Błąd strony z innego skryptu docpro.html też ją czerwieni, ale
+//   takiego PR-a reguła nie wybiera — wykrywa go nocna regresja albo pelny_e2e (przyjęte przez właściciela 2026-12-16).
+// - SCENARIUSZE_OTYLOSCI (cała grupa) idą, gdy PR zmienia kod otyłości (obesity_therapy_monitor.js, obesity_therapy.js,
+//   obesity_response_criteria.js, vilda_cykle_leczenia.js, odbiornik skoku vilda_skok_docpro.js, tabela leków
+//   vilda_otylosc_leki_dane.js, żółta linia vilda_otylosc_karta_ui.js, tabela wpisów vilda_otylosc_wpisy.js) albo
+//   docpro.html. Wspólne pliki aplikacji z PLIKI siatki tej grupy nie uruchamiają: sprawdza je lista podstawowa
+//   i nocna regresja.
 // docpro.html liczy się w regułach otyłości tylko przy zmianie poza numerami ?v= (dokumentyBezWersji). Plik dodany albo
 // usunięty to zmiana; zniknięcie albo pojawienie się ?v= przy pliku też. docpro.html zmienia się w ok. 70% PR-ów do
 // audyt, prawie zawsze przez samo podbicie ?v=, a to idzie razem ze zmianą ładowanego pliku, którą reguła i tak widzi
-// po nazwie. Serwer testów podaje plik po ścieżce bez ?v=, a service worker jest w tych scenariuszach zablokowany (poza
-// otylosc-skok-lifetime, który go włącza), więc sam numer w praktyce nie zmienia ich wyniku. Siatka GH liczy docpro.html
-// w całości, jak dotąd.
-// Poza źródłami: vilda_auth_ui.js (karta otyłości w klasycznej Karcie, także tryb dziennika siatki monitora)
-// i vilda_patient_treatment_ui.js (rejestr leczeń). Rozstrzygnięcie wykonawcy przyjęte przez właściciela
-// 2026-12-16: oba pliki zmieniają się często (vilda_auth_ui.js w 15,5% i 24,8% commitów audyt od 2026-12-01 i od
-// 2026-11-01; z nim siatki monitora szłyby w 40,6% i 52,6% commitów), a scenariusz zmieniony razem z nimi i tak wchodzi
-// do PR-a jako zmieniony plik. Skutek: PR, który zmienia tylko vilda_auth_ui.js, nie uruchomi siatki monitora w trybie
-// dziennika, choć jej wynik od niego zależy.
-// Poza scenariuszami (lista z powodami dla plików z „otylo”/„obesity” w nazwie: POZA_REGULA w
-// tests/unit/odlamki-e2e.test.mjs):
-// - chwiejne albo czerwone w nocnej regresji: kursy-otylosci-cykle, home-workspace-b1-obesity-point,
-//   powloka-moduly-przejecie (z otyłością wiąże się 1 z 4 testów: punkty i podpowiedź leku w monitorze po przejęciu
-//   innego pacjenta; test epikryzy czerwony w nocach od 2026-12-04, a od #1290 czerwone lokalnie wszystkie 4 testy —
-//   dopisać do grupy, gdy będzie zielony na audyt);
-// - konsumenci dziennika, którzy sprawdzają inne moduły (strona główna, siatki centylowe Karty, postępy, trajektoria,
-//   werdykty, porównanie): otylosc-siatki, postepy-*, trajektoria-dziennik, werdykt-*, porownanie-*, a ponad 150 s
-//   na plik także home-workspace-patient-b1 i home-workspace-native-diary-lifetime. Wyjątek: otylosc-strona (strona
-//   główna z pomiarami od pacjenta, 135 s w tabeli czasów) jest w grupie decyzją właściciela z 2026-12-16;
-// - bez kodu otyłości w wyniku: docpro-blokada-przed-odtworzeniem (blokada wizyty z vilda_docpro_visit_guard.js,
-//   wspólna dla GH, otyłości i bisfosfonianów), farmakoterapia-modul (osobny silnik vilda_farmakoterapia.js), Karta
-//   leczenia — zakładki, paski i wybór rodzaju (karta-leczenie, karta-leczenie-etap3, home-leczenie-*: vilda_auth_ui.js
-//   i vilda_patient_treatment_ui.js spoza źródeł) — i jej warianty na telefon (karta-leczenie-*-mobile,
-//   status-dziennik-mobile: układ, nie wynik), dieta-dziecko-otylosc (index.html);
-// - sekcja „Leczenie otyłości” w Karcie (home-otylosc-sekcja*, P-OTYLOSC-SEKCJA): lista leczeń, nagłówek i fokus
-//   z vilda_patient_treatment_ui.js spoza źródeł. W CI z 2026-12-23 179–430 s na plik, czyli ponad limity grupy (150 s na plik,
-//   15 min razem). Skrót leczenia z vilda_cykle_leczenia.js sprawdza w każdym PR otylosc-sekcja-karty.test.mjs.
-// - żółta linia i lista leczenia w wizycie na Start (home-otylosc-lustro, home-otylosc-lustro-mobile, P-OTYLOSC-LISTY):
-//   z nimi grupa przekroczyłaby 15 min. Te same reguły na prawdziwym sejfie sprawdzają w każdym PR otylosc-lustro,
-//   otylosc-lista-wizyty i otylosc-linia-karty (testy jednostkowe). Część z DocPro jest w grupie.
-// - „+ Kontynuacja” z pomiarem wizyty na Start (otylosc-kontynuacja-wizyta, -mobile, -offline, P-OTYLOSC-KONTYNUACJA): powód ten sam. Reguły,
-//   teksty i zapis na prawdziwym sejfie sprawdzają otylosc-wizyta-reguly, otylosc-karta-teksty i otylosc-karta-zapis.
-// - widok „Wpisy” na Start (otylosc-wpisy-widok, P-OTYLOSC-WPISY-WIDOK): powód ten sam; wiersz, rozwinięcie i liczby sprawdza w każdym PR
-//   otylosc-wpisy-widok.test.mjs.
+// po nazwie. Serwer testów podaje plik po ścieżce bez ?v=, więc sam numer nie zmienia wyniku scenariuszy. Siatka GH liczy
+// docpro.html w całości, jak dotąd.
+// Poza źródłami: vilda_auth_ui.js (Karta pacjenta) i vilda_patient_treatment_ui.js (rejestr leczeń), bo zmieniają się
+// często (rozstrzygnięcie przyjęte przez właściciela 2026-12-16). Skutek: PR, który zmienia tylko te pliki, nie uruchomi
+// trajektoria-dziennik, home-otylosc-sekcja-przejscia ani status-dziennik, choć ich wynik od nich zależy; robi to nocna
+// regresja i pelny_e2e.
+// Poza grupą, w pełnym przebiegu i w nocy: karta-populacja (124 s) i home-docpro-readonly (67 s) — wyłączone z powodu
+// czasu; powloka-moduly-przejecie; karta-leczenie*, home-leczenie-* i werdykt-*, porownanie-* (inne moduły);
+// dieta-dziecko-otylosc (index.html). Plik z „otylo”/„obesity” w nazwie musi być w grupie albo na liście POZA_REGULA
+// w tests/unit/odlamki-e2e.test.mjs.
 // Reguły nie zastępują pełnej regresji: nocna regresja Chromium i pelny_e2e przed scaleniem zostają.
 export const POZA_ZRODLAMI_OTYLOSCI = Object.freeze(['vilda_auth_ui.js', 'vilda_patient_treatment_ui.js']);
 const zrodlaOtylosci = (...listy) => Object.freeze([...new Set(listy.flat())]
   .filter((plik) => !POZA_ZRODLAMI_OTYLOSCI.includes(plik)));
 
-export const SIATKA_ZALECEN_OTYLOSCI = Object.freeze({
-  plik: 'otylosc-zalecenia-siatka.spec.mjs',
-  zrodla: zrodlaOtylosci(PLIKI_ZALECEN_OTYLOSCI, 'docpro.html', 'tests/support/otylosc-zalecenia-siatka.mjs',
-    'tests/fixtures/otylosc-zalecenia-wzorzec.json'),
-  dokumentyBezWersji: Object.freeze(['docpro.html']),
-});
-
 export const SIATKI_MONITORA_OTYLOSCI = Object.freeze({
-  pliki: Object.freeze(['otylosc-monitor-siatka.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs']),
+  pliki: Object.freeze(['otylosc-monitor-dziennik-siatka.spec.mjs']),
   zrodla: zrodlaOtylosci(PLIKI_MONITORA_OTYLOSCI, 'docpro.html', 'tests/support/otylosc-monitor-siatka.mjs',
     'tests/fixtures/otylosc-monitor-wzorzec.json', 'tests/fixtures/otylosc-monitor-dziennik-wzorzec.json'),
   dokumentyBezWersji: Object.freeze(['docpro.html']),
 });
 
-// Pliki ciężkie dla planera: siatki zamrażające. Każda otwiera 4 konteksty przeglądarki naraz (4 równoległych
+// Pliki ciężkie dla planera: siatki zamrażające (dziś siatka GH i cztery przypadki monitora otyłości; w opisie niżej są
+// jeszcze trzy siatki otyłości sprzed 2026-12-30). Każda otwiera 4 konteksty przeglądarki naraz (4 równoległych
 // pracowników), czyli obciąża do 4 rdzeni runnera odłamka (4 vCPU). Model kolejki liczył każdy plik jako
 // jednego workera, więc siatka obok trzech innych plików nic w nim nie kosztowała. Przebieg 49673376148 (PR #1295,
 // 1e68424b): po wpisaniu czasów siatek otyłości do tabeli poprawa przydziału zebrała wszystkie trzy w jednym odłamku
@@ -179,46 +143,26 @@ export const SIATKI_MONITORA_OTYLOSCI = Object.freeze({
 // siatkami (dla przydziału z przebiegu 49673376148 liczy 29,4 min wobec zmierzonych 19,2 min). Wystarcza to, żeby planer
 // nie stawiał siatek obok siebie ani obok długich plików. Reguła nie naprawia tabeli czasów: home-gabinet-overview
 // i home-gabinet-rapid mają w niej 405 i 90,4 s, a na CI trwają ok. 12 min i 4–6 min (6 min w odłamku z overview).
-export const PLIKI_CIEZKIE = Object.freeze([SIATKA_KALKULATORA_GH.plik, ...SIATKI_MONITORA_OTYLOSCI.pliki,
-  SIATKA_ZALECEN_OTYLOSCI.plik]);
+export const PLIKI_CIEZKIE = Object.freeze([SIATKA_KALKULATORA_GH.plik, ...SIATKI_MONITORA_OTYLOSCI.pliki]);
 
 export const SCENARIUSZE_OTYLOSCI = Object.freeze({
   pliki: Object.freeze([
-    // Siatki zamrażające (etap 3, krok 1): monitor w formularzu i w dzienniku leczenia, „Zalecenia”.
-    ...SIATKI_MONITORA_OTYLOSCI.pliki, SIATKA_ZALECEN_OTYLOSCI.plik,
-    // Monitor DocPro i „Zalecenia”.
-    'otylosc-cykle-rata-1.spec.mjs', 'otylosc-cykle-rata-2.spec.mjs', 'otylosc-cykle-rata-4.spec.mjs',
-    'otylosc-cykle-rata-4-modul.spec.mjs', 'otylosc-edycja-punktu.spec.mjs', 'otylosc-dziennik-monitor.spec.mjs',
-    'otylosc-dawka.spec.mjs', 'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-wzrost-etap-1-mobile.spec.mjs',
-    'otylosc-kryteria-chpl.spec.mjs', 'karta-otylosc-bez-punktu-wlaczenia.spec.mjs', 'home-docpro-readonly.spec.mjs',
-    // Zapasowy odczyt punktów z sejfu w monitorze po „Wyczyść” na Start (poprawka w obesity_therapy_monitor.js, #553).
-    'wyczysc-punkty-terapii.spec.mjs',
-    // Karta otyłości i dziennik leczenia; okno oceny ChPL od dawki podtrzymującej (obesity_response_criteria.js).
-    'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs', 'karta-otylosc-cykle-rata-3.spec.mjs',
-    'karta-otylosc-cykle-rata-4.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'status-dziennik.spec.mjs',
-    // „Status” po wizycie bez pomiaru, z masą z dziennika i bez niej (P-STATUS-OSTATNI-POMIAR).
+    // Monitor DocPro na prawdziwym sejfie: źródło masy, data pomiaru, płeć poprzedniej pacjentki, dawka z podpowiedzi.
+    ...SIATKI_MONITORA_OTYLOSCI.pliki,
+    // Droga Karta – DocPro: pierwsze Włączenie i jego edycja; nieczytelne wpisy nie wyglądają jak ich brak.
+    'home-otylosc-sekcja-przejscia.spec.mjs',
+    // „+ Kontynuacja” z masą i wzrostem z formularza nowej wizyty na Start.
+    'otylosc-kontynuacja-wizyta.spec.mjs',
+    // Wpis dodany w Karcie: „Status”, „Przegląd” i zdanie oceny.
+    'status-dziennik.spec.mjs',
+    // „Status” po wizycie bez pomiaru, z masą z dziennika i bez niej; puste pola i brak dawki GH (P-STATUS-OSTATNI-POMIAR).
     'status-ostatni-pomiar.spec.mjs',
-    'kotwica-okna-chpl.spec.mjs',
-    // BMI-SDS na siatce pacjenta, którego Karta jest otwarta, przy innym pacjencie wczytanym w DocPro (P-OTYLOSC-SDS-POPULACJA).
-    'otylosc-sds-populacja.spec.mjs',
-    // To samo dla reszty Karty: Status, leczenie GH, siatki, „Skopiuj podsumowanie” (P-KARTA-POPULACJA).
-    'karta-populacja.spec.mjs',
-    // Ocena od dawki we wpisach: ten sam termin w Karcie, w „+ Kontynuacja” i w „Postępach” (P-OTYLOSC-OCENA-DAWKA).
-    'otylosc-ocena-od-dawki.spec.mjs', 'otylosc-ocena-od-dawki-mobile.spec.mjs',
-    // Strona główna z pomiarami od pacjenta — konsument dziennika (decyzja właściciela 2026-12-16).
-    'otylosc-strona.spec.mjs',
-    // Skok Karta → monitor DocPro i monitor w powłoce, gdy pacjent wraca do DocPro inną drogą (P-OTYLOSC-PORZADEK).
-    'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-docpro-powloka.spec.mjs',
-    // Formularz punktu po zmianie pacjenta na samodzielnej stronie DocPro (P-OTYLOSC-FORMULARZ-PACJENT).
-    'otylosc-formularz-pacjent.spec.mjs', 'otylosc-formularz-pacjent-mobile.spec.mjs',
-    // Lek wpisu w monitorze: poprawka i „Dodaj ponownie” bez leku albo z lekiem spoza listy (P-OTYLOSC-MONITOR-LEK).
-    'otylosc-monitor-lek.spec.mjs',
-    // Zgoda na lek poza ChPL w „Zaleceniach” przy zmianie pacjenta (P-OTYLOSC-ZGODA-CHPL).
-    'otylosc-zgoda-poza-chpl.spec.mjs',
-    // Lek z „Ustaw” i zapis starszej wizyty z DocPro wobec listy z dziennika na Start (P-OTYLOSC-LISTY).
-    'home-otylosc-lustro-docpro.spec.mjs',
-    // Włączenie, Zakończenie i zmiana leku: dziennik, zapis wizyty i listy pacjentów na prawdziwej stronie (P-OTYLOSC-ZDARZENIA, etap 5).
-    'otylosc-zdarzenia-zapis.spec.mjs',
+    // Dwa cykle: „Przegląd” i ocena z bieżącego, nie z zakończonego.
+    'karta-leczenie-etap2.spec.mjs',
+    // Zakończone leczenie w „Analizie trajektorii” nie jest pokazane jako trwające.
+    'trajektoria-dziennik.spec.mjs',
+    // Zapasowy odczyt punktów z sejfu w monitorze po „Wyczyść” na Start (dane poprzedniego pacjenta, #553).
+    'wyczysc-punkty-terapii.spec.mjs',
   ]),
   zrodla: zrodlaOtylosci('obesity_therapy_monitor.js', 'obesity_therapy.js', 'obesity_response_criteria.js',
     'vilda_otylosc_leki_dane.js', 'vilda_cykle_leczenia.js', 'vilda_otylosc_wpisy.js', 'vilda_otylosc_karta_ui.js',
@@ -248,7 +192,7 @@ const BUFOR_TRESCI_PLIKU = 16 * 1024 * 1024;
 /**
  * Czy plik różni się między bazą a HEAD czymś więcej niż numerami wersji `?v=<cyfry>`. Porównanie zamienia sam numer na
  * pusty (`?v=`), a nie usuwa całego `?v=`: podbicie numeru nie jest zmianą, ale zniknięcie albo pojawienie się `?v=`
- * przy pliku — jest (siatka „Zaleceń” sprawdza postać `obesity_therapy.js?v=<cyfry>`). Plik dodany albo usunięty to
+ * przy pliku — jest. Plik dodany albo usunięty to
  * zmiana; błąd odczytu (np. przekroczony bufor) też liczy się jako zmiana, żeby reguła raczej uruchomiła scenariusze, niż
  * je po cichu pominęła.
  */
@@ -289,7 +233,6 @@ export function zaleznePlikiE2E(baza, katalogRepozytorium = korzen) {
     if (!pozaWersjami.has(plik)) pozaWersjami.set(plik, zmianaPozaWersjami(plik, commit, katalogRepozytorium));
     return pozaWersjami.get(plik);
   });
-  if (wyzwala(SIATKA_ZALECEN_OTYLOSCI)) zalezne.push(SIATKA_ZALECEN_OTYLOSCI.plik);
   if (wyzwala(SIATKI_MONITORA_OTYLOSCI)) zalezne.push(...SIATKI_MONITORA_OTYLOSCI.pliki);
   if (wyzwala(SCENARIUSZE_OTYLOSCI)) zalezne.push(...SCENARIUSZE_OTYLOSCI.pliki);
   if (zmienione.some((plik) => SCENARIUSZE_OKNA_SPOZYCIA.zrodla.includes(plik))) zalezne.push(...SCENARIUSZE_OKNA_SPOZYCIA.pliki);

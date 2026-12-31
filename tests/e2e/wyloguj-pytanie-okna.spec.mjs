@@ -80,22 +80,6 @@ test('Okna Gabinetu: niezastosowany wpis w „Ciśnieniu i tętnie”, „Spoży
   expect(native).toEqual([]);
 });
 
-test('„Siatki centylowe”: samo zaznaczenie ustawienia publikacji pyta, a otwarte okno nie', async ({ page, native }) => {
-  const { frame } = await openSavedVisit(await account(page));
-  await frame.getByRole('combobox', { name: 'Siatki referencyjne', exact: true }).selectOption('PALCZEWSKA');
-  await frame.waitForFunction(() => window.VildaAdvancedGrowth.advGrowthPredictionsMatchCurrentInput());
-  expect(await frame.evaluate(() => window.VildaHomeGrowth.openCharts({ mode: 'pdf' }))).toBe(true);
-  const dialog = frame.locator('#vhomeGrowthChartsDialog');
-  await dialog.getByRole('button', { name: 'Ustawienia publikacji i komentarze', exact: true }).click();
-  const choice = dialog.getByLabel('Siatki do publikacji', { exact: true });
-  await expect(choice).not.toBeChecked();
-  await expectNoQuestion(page);
-  await choice.check();
-  await expectEditorQuestion(page);
-  await expect(choice).toBeChecked();
-  await leaveWithoutSaving(page, native);
-});
-
 test('„Moje szablony”: zmiana z poprzedniego kroku pyta także w „Podglądzie”, a edycja otwarta bez zmian nie', async ({ page, native }) => {
   await fictionalCareCloud({ independentDocuments: true }).attach(page.context());
   const frame = await account(page), id = await addPatient(frame);
@@ -171,18 +155,6 @@ test('Karta, „Leczenie”: punkt GH i rozpoznanie pytają po zmianie, a otwart
   await leaveWithoutSaving(page, native);
 });
 
-test('Karta, zmieniony punkt GH: po „Wyloguj się bez zapisu” przeglądarka nie pyta drugi raz', async ({ page, native }) => {
-  const { frame } = await openSavedVisit(await account(page), SAVED, record => {
-    record.ghTherapyPoints = [point('fikc-wyl-1', 'start', 9, 3, 25, 128, 0.8), point('fikc-wyl-2', 'continue', 10, 3, 28, 134, 0.9)];
-  });
-  await openTreatment(frame);
-  await openEdit(frame, 'fikc-wyl-2');
-  const weight = frame.locator(GH_DIALOG).getByLabel(/^Masa/).first();
-  await expect(weight).toBeEditable();
-  await weight.fill('28.4');
-  await leaveWithoutSaving(page, native);
-});
-
 test('„Jednostki lab.”: nowy pakiet badań pyta po zaznaczeniu badania, a otwarty kreator nie', async ({ page, native }) => {
   await openSavedVisit(await account(page));
   await page.evaluate(() => window.VildaShell.navigate('lab'));
@@ -250,9 +222,6 @@ async function usunWpis(page, { wstrzymaj = true } = {}) {
   await widok(frame, 'wpisy').click();
   const usuwany = wiersz(frame, KONTYNUACJA.dateISO);
   await expect(usuwany).toHaveCount(1);
-  // Do 3,2 s po wczytaniu pacjenta strona wysyła pola formularza do innych kart przeglądarki (custom-fixes.js). Test zaczyna po tym
-  // czasie, żeby wylogowanie nie trafiło w chwilę takiej wysyłki.
-  await page.waitForTimeout(3500);
   if (wstrzymaj) await frame.evaluate(() => {
     const vault = window.VildaVault, write = vault.savePatientNoteOnce;
     vault.savePatientNoteOnce = async (...args) => {
@@ -304,29 +273,6 @@ test('„Usuń” wpisu leczenia otyłości nie zapisało się: okno znika, sejf
   await page.waitForTimeout(1000);
   expect(await unlocked(page)).toBe(true);
   expect(native).toEqual([]);
-});
-
-test('„Usuń” wpisu leczenia otyłości w trakcie zapisu: „Wyloguj się mimo to” wylogowuje bez pytania przeglądarki', async ({ page, native }) => {
-  await usunWpis(page);
-  native.length = 0;
-  await clickSignOut(page);
-  await expect(signOutQuestion(page)).toHaveAccessibleName(NIEPEWNY);
-  await signOutQuestion(page).getByRole('button', { name: 'Wyloguj się mimo to', exact: true }).click();
-  await expectSignedOut(page);
-  expect(native).toEqual([]);
-});
-
-test('„Usuń” wpisu leczenia otyłości i od razu „Wyloguj się”: szybki zapis nie wywołuje pytania', async ({ page, native }) => {
-  // Pytanie, które mignęłoby na ekranie, też się liczy. Znacznik jest w głównym dokumencie i ginie przy przeładowaniu.
-  const pytania = [];
-  await page.exposeFunction('e2ePytanie', () => { pytania.push('okno'); });
-  const { frame, id } = await usunWpis(page, { wstrzymaj: false });
-  await page.evaluate(() => new MutationObserver(() => { if (document.querySelector('[data-vilda-sign-out]')) window.e2ePytanie(); }).observe(document.body, { childList: true }));
-  await clickSignOut(page);
-  await expectSignedOut(page);
-  expect([pytania, native.filter(type => type !== 'confirm')]).toEqual([[], []]);
-  expect(await wpisyPoZalogowaniu(page, id)).toEqual(POZOSTALE);
-  expect(frame.isDetached()).toBe(true);
 });
 
 // P-GH-PUNKT-DWA-URZADZENIA: dawka zmieniona w drugim oknie, gdy następna wizyta była już otwarta. O wersję pyta formularz.

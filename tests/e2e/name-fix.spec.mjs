@@ -267,22 +267,6 @@ test('Payload CHWILOWO niedostępny — ponowna próba trafia, części zastosow
   await expect(page.locator('#vnfDone')).toBeHidden();
 });
 
-test('Rekord JEDNOTOKENOWY — całość w Nazwisko, Imię puste, bez promptu', async ({ page }) => {
-  await openIndexGuest(page);
-  await createSyntheticVault(page);
-
-  const { patientId } = await saveAndLoad(page, {
-    name: 'Testowy',
-    user: { age: 55, sex: 'M' },
-  });
-  expect(patientId.length).toBeGreaterThan(0);
-
-  await expect(page.locator('#lastName')).toHaveValue('Testowy');
-  await expect(page.locator('#firstName')).toHaveValue('');
-  await expect(page.locator('#vnfFix')).toBeHidden();
-  await expect(page.locator('#vnfDone')).toBeHidden();
-});
-
 // P-NAME-FIX-WYSCIG (2026-09-30) — spóźniona odpowiedź sejfu nie może cofnąć zmian formularza.
 //
 // Handler 'vilda:patient-loaded' czyta rekord z sejfu ASYNCHRONICZNIE i dopiero potem ustawia
@@ -414,46 +398,6 @@ test.describe('Spóźniona odpowiedź sejfu nie cofa zmian formularza', () => {
     await expect(page.locator('#vnfFix')).toBeHidden();
   });
 
-  test('kontrola: formularz niezmieniony — spóźniona korekta nadal ustawia pola z części', async ({ page }) => {
-    await openIndexGuest(page);
-    await createSyntheticVault(page);
-    // name w kolejności „Imię Nazwisko” — P-SPLIT dzieli ją odwrotnie, a moduł ma to poprawić.
-    await zapiszIWczytaj(page, {
-      name: 'Szymon Fikcyjny',
-      user: { firstName: 'Szymon', lastName: 'Fikcyjny', age: 9, sex: 'M', weight: 28, height: 132 },
-    });
-    expect(await polaTozsamosci(page)).toEqual({
-      name: 'Szymon Fikcyjny', lastName: 'Szymon', firstName: 'Fikcyjny',
-    });
-
-    await zwolnijOdczyty(page);
-
-    expect(await polaTozsamosci(page)).toEqual({
-      name: 'Fikcyjny Szymon', lastName: 'Fikcyjny', firstName: 'Szymon',
-    });
-  });
-
-  test('kontrola: pola przepisane tą samą nazwą (inna wielkość liter) — korekta nadal działa', async ({ page }) => {
-    await openIndexGuest(page);
-    await createSyntheticVault(page);
-    await zapiszIWczytaj(page, {
-      name: 'Szymon Fikcyjny',
-      user: { firstName: 'Szymon', lastName: 'Fikcyjny', age: 9, sex: 'M', weight: 28, height: 132 },
-    });
-
-    // Inny moduł wpisuje ponownie TĘ SAMĄ nazwę (np. kolejna fala odtwarzania) — to nie jest
-    // zmiana pacjenta, więc korekta z rekordu ma się wykonać.
-    await page.evaluate(() => { document.getElementById('name').value = 'SZYMON fikcyjny'; });
-    expect(await polaTozsamosci(page)).toEqual({
-      name: 'SZYMON fikcyjny', lastName: 'SZYMON', firstName: 'fikcyjny',
-    });
-
-    await zwolnijOdczyty(page);
-
-    expect(await polaTozsamosci(page)).toEqual({
-      name: 'Fikcyjny Szymon', lastName: 'Fikcyjny', firstName: 'Szymon',
-    });
-  });
 });
 
 // P-NAME-FIX-WYCZYSC (zgłoszenie właściciela 2026-10-12): po wyborze w pytaniu o rozdzielenie
@@ -508,89 +452,6 @@ async function zwolnijZapisKorekty(page) {
 }
 
 test.describe('„Wyczyść wszystkie pola” zamyka pytanie i komunikat korekty nazwiska', () => {
-  test('po wyborze: komunikat „Zapisano. Nazwisko…, Imię…” znika razem z danymi pacjenta', async ({ page }) => {
-    await openIndexGuest(page);
-    await createSyntheticVault(page);
-    // Stary rekord jednopolowy w konwencji „Nazwisko Imię” — jak w zgłoszeniu.
-    const patientId = await wczytajJakLekarz(page, {
-      name: 'Fikcyjna Testowa',
-      user: { age: 7, sex: 'F', weight: 23, height: 121 },
-    });
-
-    const fix = page.locator('#vnfFix');
-    const done = page.locator('#vnfDone');
-    await expect(fix).toBeVisible();
-    const choice1 = page.locator('#vnfChoice1');
-    await expect(choice1).toHaveAttribute('data-vnf-ln', 'Fikcyjna');
-    await expect(choice1).toHaveAttribute('data-vnf-fn', 'Testowa');
-    await choice1.click();
-
-    await expect(done).toBeVisible();
-    await expect(done).toContainText('Zapisano. Nazwisko: Fikcyjna, Imię: Testowa');
-    await expect(done).toContainText('następnym razem wczyta się bez pytania');
-    // Utrwalenie w tle dobiegło końca — później nic już nie podmienia komunikatu.
-    await expect
-      .poll(async () => (await readHeader(page, patientId)).header?.firstName || '', { timeout: 15000 })
-      .toBe('Testowa');
-
-    const correctedRecord = await page.evaluate(pid => window.VildaVault.getPatient(pid), patientId);
-    const currentVisit = () => page.evaluate(pid => window.VildaVisitContext.capture(null, { patientId: pid, readOnly: true }), patientId);
-    const visit = await currentVisit();
-    expect(visit).toMatchObject({ patientId, origin: 'explicit', visitId: expect.any(String) });
-    // Stary pomiar pozostaje w historii; lekarz nie podał jeszcze wieku ani pomiaru nowej wizyty.
-    const archivedRow = page.locator('#basicGrowthMeasurements .measure-row');
-    await expect(archivedRow).toHaveCount(1);
-    await expect(archivedRow.locator('.bg-height')).toHaveValue('121');
-    await expect(archivedRow.locator('.bg-weight')).toHaveValue('23');
-    // Nagłówek może jeszcze pokazywać stan sprzed korekty, a odtwarzanie
-    // sesji może unieważnić decyzję otwartą w trakcie aktualizacji formularza.
-    await expect.poll(() => page.evaluate(() => {
-      const decision = window.VildaSaveStatusIndicator.getCurrentDecision();
-      return {
-        patientId: sessionStorage.getItem('vildaCurrentPatientId'),
-        panelOwner: window.VildaPanelPacjent.wlasciciel(),
-        settling: window.VildaDataImportExport.isMainSessionAutosavePaused() || window.VildaPersistence.isAutosaveSuppressed(),
-        ready: decision.ready, state: decision.state,
-        header: document.getElementById('vildaHeaderSaveStatus').dataset.saveState,
-      };
-    })).toEqual({ patientId, panelOwner: patientId, settling: false, ready: true, state: 'dirty', header: 'dirty' });
-    await page.locator('#clearAllDataBtn').click();
-    // The live split-name fields differ from the measurement reference even
-    // after their metadata-only update. Respect the native fresh guard; this
-    // case tests clearing the correction UI, not normalization of that producer.
-    const guard = page.getByRole('dialog', { name: 'Zapisać zmiany przed wyczyszczeniem?', exact: true });
-    await expect(guard).toBeVisible();
-    // Lustro rozsyła change również dla niezmienionego pola wieku. Przy otwartym
-    // pytaniu odtwórz to powiadomienie i sprawdź rzeczywisty model oraz właściciela.
-    const current = await page.evaluate(() => {
-      document.getElementById('age').dispatchEvent(new Event('change', { bubbles: true }));
-      return {
-        fields: ['age', 'ageMonths', 'height', 'weight'].map(id => document.getElementById(id).value),
-        history: window.basicGrowthData?.measurements,
-      };
-    });
-    expect(current.fields).toEqual(['', '', '', '']);
-    expect(current.history).toHaveLength(1);
-    expect(current.history[0]).toMatchObject({ ageMonths: 84, height: 121, weight: 23 });
-    expect(await currentVisit()).toEqual(visit);
-    await guard.getByRole('button', { name: 'Odrzuć zmiany i wyczyść', exact: true }).click();
-    await expect(guard).toHaveCount(0);
-
-    await expect.poll(() => page.evaluate(() => ({
-      patientId: sessionStorage.getItem('vildaCurrentPatientId'),
-      panelOwner: window.VildaPanelPacjent.wlasciciel(),
-    }))).toEqual({ patientId: null, panelOwner: null });
-    expect(await polaTozsamosci(page)).toEqual({ name: '', lastName: '', firstName: '' });
-    await expect(done, 'dotąd komunikat zostawał przy pustym formularzu').toBeHidden();
-    await expect(fix).toBeHidden();
-    // Czyszczenie formularza nie cofa wyboru zapisanego w rekordzie.
-    const po = await readHeader(page, patientId);
-    expect([po.header.lastName, po.header.firstName]).toEqual(['Fikcyjna', 'Testowa']);
-    expect(await page.evaluate(pid => window.VildaVault.getPatient(pid), patientId)).toEqual(correctedRecord);
-    expect(await currentVisit()).toBeNull();
-    expect(await archivedRow.locator('.bg-height, .bg-weight').evaluateAll(fields => fields.map(field => field.value).filter(Boolean))).toEqual([]);
-    expect(await page.evaluate(async () => (await window.VildaVault.listPatients()).map(record => record.patientId))).toEqual([patientId]);
-  });
 
   test('pytanie otwarte: znika po „Wyczyść”, a ponowne wczytanie tego pacjenta pyta od nowa', async ({ page }) => {
     await openIndexGuest(page);

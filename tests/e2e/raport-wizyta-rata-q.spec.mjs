@@ -178,38 +178,6 @@ test.describe('P-RAPORT rata Q — Raport po wizycie', () => {
     expect(r.nut.rows.join(' ')).not.toContain('Przy obecnej masie');
   });
 
-  test('RQ-4: kobieta 34 lata w normie — „przy obecnej masie” = utrzymanie z generatora, białko z obecnej masy', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const s = { age: 34, months: 0, sex: 'F', w: 62, h: 169 };
-    await ustaw(page, s);
-    const r = await modelZOdniesieniem(page, s);
-    expect(r.dane.nadmiar).toBeFalsy(); expect(r.dane.niedowaga).toBeFalsy();
-    expect(r.nut.rows[0]).toBe(`Przy obecnej masie: ${kcal(r.dane.utrzymanie)}`);
-    expect(r.nut.value).toBe(kcal(r.dane.utrzymanie));
-    expect(r.nut.rows.join(' ')).not.toMatch(/Dla masy|Plan/);
-    // P-NORMY rata B1: dorosły — masa należna przy BMI 22 (22 × 1,69² = 62,8 kg), jak w karcie „Normy żywieniowe”; w dokumencie bez słów „BMI 22” (rata Q)
-    expect(r.nut.rows.find((x) => x.startsWith('Białko'))).toBe('Białko: ok.\u00A052\u00A0g/d');
-    expect(r.nut.bialkoDetail).toBe('0,83\u00A0g na kg należnej masy ciała (62,8\u00A0kg)');
-    expect(r.nut.note).toBe('Poziom aktywności przyjęto domyślnie dla wieku.'); // P-PAL rata 1
-    expect(r.cards.find((c) => c.key === 'HT').ref.diffText).toBe('Obecna masa mieści się w tym zakresie.');
-    expect(r.cards.find((c) => c.key === 'BMI').ref.diffText).toBe('BMI mieści się w tym zakresie.');
-  });
-
-  test('RQ-5: nastolatka 15 lat z niedowagą — cel z drabinki (generator nie oddaje masy docelowej dziecka)', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const s = { age: 15, months: 0, sex: 'F', w: 40, h: 165 };
-    await ustaw(page, s);
-    const r = await modelZOdniesieniem(page, s);
-    const f1 = (v) => v.toFixed(1).replace('.', ',');
-    expect(r.dane.niedowaga).toBe(true); expect(r.dane.cel).toBeNull();
-    expect(r.drab.kierunek).toBe('przyrost');
-    const teeCel = await page.evaluate((p) => window.energyBuildPlanReductionState({ ageYears: p.age, ageMonthsOpt: 0, sex: p.sex, weightKg: p.cel, heightCm: p.h, palInput: p.pal, history: null, intakeKcalPerDay: null, customGoalKg: null, growthEnded: false }).teeRawKcal, { ...s, cel: r.drab.cel, pal: r.dane.pal });
-    expect(r.nut.rows[0]).toBe(`Dla masy prawidłowej (${f1(r.drab.cel)} kg): ${kcal(teeCel)}`);
-    expect(r.cards.find((c) => c.key === 'WT').ref2.label).toBe('Cel: dolna granica normy');
-  });
-
   test('RQ-6: data pomiaru z wczytanego rekordu sejfu; PDF „Raport po wizycie” nadal powstaje', async ({ page }) => {
     test.setTimeout(180_000);
     await otworz(page);

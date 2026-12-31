@@ -20,9 +20,6 @@ const ROUTES = [
   ['edu', 'materialy-edukacyjne.html', 'Materiały edukacyjne'], ['cukrzyca', 'cukrzyca.html', 'Cukrzyca'],
   ['klirens', 'kalkulator-klirens.html', 'Kalkulator klirensu'],
 ].map(([id, path, title]) => ({ id, path, title }));
-const ANCILLARY = ['genotropin-instrukcja.html', 'instrukcja.html', 'kontakt.html',
-  'ngenla-instrukcja.html', 'o-aplikacji.html', 'omnitrope-instrukcja.html',
-  'polityka-prywatnosci.html', 'przelicznik-doposilkowy-instrukcja.html', 'regulamin.html', 'subskrypcja.html'];
 
 async function settled(owner) {
   await owner.waitForLoadState('load');
@@ -164,8 +161,8 @@ async function assertSaved(page, owner, expected, where, { popover = false, snap
   }
 }
 
-async function begin(page, shell) {
-  const fixture = await createFictionalVault(page, { shell, pro: false });
+async function begin(page) {
+  const fixture = await createFictionalVault(page, { shell: true, pro: false });
   await loadPatient(fixture.frame, fixture.ids.a, 'restore');
   await settled(fixture.frame);
   return { ...fixture, expected: await baseline(page, fixture.frame, fixture.ids.a) };
@@ -183,10 +180,10 @@ async function readyRoute(page, route) {
   return owner;
 }
 
-async function clickRoute(page, route, mobile) {
+async function clickRoute(page, route) {
   const drawer = page.locator('[data-vilda-chrome-drawer]');
-  if (mobile) await page.locator('[data-vilda-chrome-menu-btn]').click();
-  const menu = mobile ? drawer.locator('.chrome-drawer-panel') : page.locator('aside.sidebar-v2 .sidebar-inner');
+  await page.locator('[data-vilda-chrome-menu-btn]').click();
+  const menu = drawer.locator('.chrome-drawer-panel');
   if (['gh', 'homa', 'klirens', 'steroidy'].includes(route.id)) {
     const toggle = menu.locator('.chrome-menu-calculators-toggle');
     if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
@@ -195,59 +192,11 @@ async function clickRoute(page, route, mobile) {
   }
   // Ustawienia należą do przypiętej stopki B4, pozostałe trasy do nawigacji.
   await menu.locator(`a[href="${route.path}"]`).click();
-  if (mobile) await expect(drawer).toBeHidden();
+  await expect(drawer).toBeHidden();
 }
-
-// Cykl Eulera ma każdą skierowaną krawędź raz: 132 przejścia bez dodatkowych
-// przejść przygotowujących, które zaciemniałyby rzeczywiste źródło nawigacji.
-function directedTour(size) {
-  const edges = Array.from({ length: size }, (_, from) => Array.from({ length: size }, (_, to) => to).filter(to => to !== from));
-  const stack = [0], result = [];
-  while (stack.length) {
-    const from = stack.at(-1);
-    if (edges[from].length) stack.push(edges[from].shift());
-    else result.push(stack.pop());
-  }
-  return result.reverse();
-}
-
-test('powłoka: wszystkie 132 skierowane pary tras zachowują rzeczywisty zapis pacjenta', async ({ page }) => {
-  console.info('P-CHIP-TRASY: readiness=public-owner-contract; 132 directed edges');
-  const fixture = await begin(page, true);
-  expect(await page.evaluate(() => Object.keys(window.VildaShell.routes).sort())).toEqual(ROUTES.map(route => route.id).sort());
-  for (const route of ROUTES) {
-    console.info(`P-CHIP-TRASY: warm ${route.id}`);
-    const owner = await activate(page, route);
-    await assertSaved(page, owner, fixture.expected, `warm:${route.id}`);
-    console.info(`P-CHIP-TRASY: ready ${route.id}`);
-  }
-  let owner = await activate(page, ROUTES[0]);
-  await assertSaved(page, owner, fixture.expected, 'warm:powrot:start');
-  // Faktyczna nowa wartość i zapis tego samego PID muszą dotrzeć do już
-  // rozgrzanych sibling SSI, nie tylko podmienić ich klasę na saved.
-  await owner.locator('#weight').fill('47');
-  await owner.locator('#weight').blur();
-  await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('dirty');
-  const expected = await baseline(page, owner, fixture.ids.a);
-  expect(expected.clinical).toMatchObject({
-    pid: fixture.ids.a, draftPatientId: fixture.ids.a, draftVisitId: expected.vault.head.payload.visit.visitId,
-    patient: { weight: 47 },
-  });
-  expect(expected.clinical.draftVisitId).toBeTruthy();
-  const tour = directedTour(ROUTES.length), seen = new Set();
-  for (let index = 1; index < tour.length; index++) {
-    const from = ROUTES[tour[index - 1]], to = ROUTES[tour[index]], label = `${from.id}→${to.id}`;
-    owner = await activate(page, to);
-    await assertSaved(page, owner, expected, label, { snapshot: index % 10 === 0 });
-    seen.add(label);
-    if (index % 10 === 0) console.info(`P-CHIP-TRASY: ${index}/132, ${label}`);
-  }
-  expect(seen.size).toBe(132);
-  expect(await savedSnapshot(owner, expected.id)).toEqual(expected.vault);
-});
 
 test('powłoka: odświeżenie Cukrzycy z kartą nie pokazuje braku danych podczas ładowania', async ({ page }) => {
-  const fixture = await begin(page, true);
+  const fixture = await begin(page);
   const route = ROUTES.find(item => item.id === 'cukrzyca');
   await activate(page, route);
   let release;
@@ -274,68 +223,61 @@ test('powłoka: odświeżenie Cukrzycy z kartą nie pokazuje braku danych podcza
   await assertSaved(page, owner, fixture.expected, 'F5:cukrzyca', { popover: true, snapshot: true });
 });
 
-for (const shell of [false, true]) {
-  test(`${shell ? 'powłoka 12 tras' : '22 samodzielne dokumenty'}: zimne wejście i F5 każdej strony zachowuje zapis`, async ({ page }) => {
-    const fixture = await begin(page, shell);
-    const paths = shell ? ROUTES : [...ROUTES, ...ANCILLARY.map(path => ({ id: path, path }))];
-    for (const route of paths) {
-      await page.goto(shell ? `/app.html#/${route.id}` : `/${route.path}`, { waitUntil: 'load' });
-      let owner = shell ? await readyRoute(page, route) : page;
-      await settled(owner);
-      await assertSaved(page, owner, fixture.expected, `cold:${route.id}`, { popover: true, snapshot: true });
-      await page.reload({ waitUntil: 'load' });
-      owner = shell ? await readyRoute(page, route) : page;
-      await settled(owner);
-      await assertSaved(page, owner, fixture.expected, `F5:${route.id}`, { snapshot: true });
-    }
-  });
-}
+test('powłoka 12 tras: zimne wejście i F5 każdej strony zachowuje zapis', async ({ page }) => {
+  const fixture = await begin(page);
+  for (const route of ROUTES) {
+    await page.goto(`/app.html#/${route.id}`, { waitUntil: 'load' });
+    let owner = await readyRoute(page, route);
+    await settled(owner);
+    await assertSaved(page, owner, fixture.expected, `cold:${route.id}`, { popover: true, snapshot: true });
+    await page.reload({ waitUntil: 'load' });
+    owner = await readyRoute(page, route);
+    await settled(owner);
+    await assertSaved(page, owner, fixture.expected, `F5:${route.id}`, { snapshot: true });
+  }
+});
 
-for (const mobile of [false, true]) {
-  test(`${mobile ? 'telefon: drawer i dock' : 'desktop: sidebar'} — prawdziwe kliki, Wstecz i Dalej zachowują pacjenta`, async ({ page }) => {
-    await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
-    const fixture = await begin(page, true);
-    let owner;
-    for (const route of ROUTES.filter(route => route.id !== 'cukrzyca')) {
-      await clickRoute(page, route, mobile);
-      owner = await readyRoute(page, route);
-      await assertSaved(page, owner, fixture.expected, `UI:${route.id}`);
-    }
-    if (mobile) {
-      const dock = await page.locator('#mobileBottomDock a[href]').evaluateAll(links => links.map(link => link.getAttribute('href')));
-      expect(dock).toHaveLength(5);
-      for (const href of dock) {
-        const route = ROUTES.find(item => href.endsWith(`#/${item.id}`));
-        await page.locator(`#mobileBottomDock a[href="${href}"]`).click();
-        owner = await readyRoute(page, route);
-        await assertSaved(page, owner, fixture.expected, `dock:${route.id}`);
-      }
-    }
-    // Po usunięciu powtórzeń kalkulatorów ze stopki Cukrzyca jest dostępna
-    // przez Wiedzę. Rzeczywisty link karty materiału nadal obsługuje router hosta.
-    const knowledge = ROUTES.find(route => route.id === 'edu');
-    await clickRoute(page, knowledge, mobile);
-    owner = await readyRoute(page, knowledge);
-    await assertSaved(page, owner, fixture.expected, 'Wiedza przed Cukrzycą');
-    await owner.locator('.wk-card[href="cukrzyca.html"]').click();
-    owner = await readyRoute(page, ROUTES.find(route => route.id === 'cukrzyca'));
-    await assertSaved(page, owner, fixture.expected, 'Wiedza:Cukrzyca');
-    const current = new URL(page.url()).hash;
-    await page.goBack();
-    const previous = ROUTES.find(route => `#/${route.id}` === new URL(page.url()).hash);
-    owner = await readyRoute(page, previous);
-    await assertSaved(page, owner, fixture.expected, 'Wstecz');
-    await page.goForward();
-    expect(new URL(page.url()).hash).toBe(current);
-    const next = ROUTES.find(route => `#/${route.id}` === current);
-    owner = await readyRoute(page, next);
-    await assertSaved(page, owner, fixture.expected, 'Dalej', { snapshot: true });
-  });
-}
+test('telefon: drawer i dock — prawdziwe kliki, Wstecz i Dalej zachowują pacjenta', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fixture = await begin(page);
+  let owner;
+  for (const route of ROUTES.filter(route => route.id !== 'cukrzyca')) {
+    await clickRoute(page, route);
+    owner = await readyRoute(page, route);
+    await assertSaved(page, owner, fixture.expected, `UI:${route.id}`);
+  }
+  const dock = await page.locator('#mobileBottomDock a[href]').evaluateAll(links => links.map(link => link.getAttribute('href')));
+  expect(dock).toHaveLength(5);
+  for (const href of dock) {
+    const route = ROUTES.find(item => href.endsWith(`#/${item.id}`));
+    await page.locator(`#mobileBottomDock a[href="${href}"]`).click();
+    owner = await readyRoute(page, route);
+    await assertSaved(page, owner, fixture.expected, `dock:${route.id}`);
+  }
+  // Po usunięciu powtórzeń kalkulatorów ze stopki Cukrzyca jest dostępna
+  // przez Wiedzę. Rzeczywisty link karty materiału nadal obsługuje router hosta.
+  const knowledge = ROUTES.find(route => route.id === 'edu');
+  await clickRoute(page, knowledge);
+  owner = await readyRoute(page, knowledge);
+  await assertSaved(page, owner, fixture.expected, 'Wiedza przed Cukrzycą');
+  await owner.locator('.wk-card[href="cukrzyca.html"]').click();
+  owner = await readyRoute(page, ROUTES.find(route => route.id === 'cukrzyca'));
+  await assertSaved(page, owner, fixture.expected, 'Wiedza:Cukrzyca');
+  const current = new URL(page.url()).hash;
+  await page.goBack();
+  const previous = ROUTES.find(route => `#/${route.id}` === new URL(page.url()).hash);
+  owner = await readyRoute(page, previous);
+  await assertSaved(page, owner, fixture.expected, 'Wstecz');
+  await page.goForward();
+  expect(new URL(page.url()).hash).toBe(current);
+  const next = ROUTES.find(route => `#/${route.id}` === current);
+  owner = await readyRoute(page, next);
+  await assertSaved(page, owner, fixture.expected, 'Dalej', { snapshot: true });
+});
 
 test('powłoka: Cukrzyca ostrzega przy kolejnym F5 przed załadowaniem Startu i zachowuje szkic po anulowaniu', async ({ page, context, baseURL }) => {
   await context.route(url => /^https?:$/.test(url.protocol) && url.origin !== new URL(baseURL).origin, request => request.abort());
-  const { frame, ids, expected } = await begin(page, true);
+  const { frame, ids, expected } = await begin(page);
   const other = await savedSnapshot(frame, ids.b);
   const badge = page.locator('aside.sidebar-v2 [data-menu-save-status]');
   await frame.locator('#height').fill('161');

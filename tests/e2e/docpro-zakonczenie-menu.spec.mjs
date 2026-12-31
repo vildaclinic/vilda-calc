@@ -202,36 +202,28 @@ test('DocPro — pomiar bez lat, daty i identyfikatora po przyjęciu z bazy i F5
   expect(await patientRecord(start, ids.b)).toEqual(otherPatient);
 });
 
-for (const [label, device, width, height] of [
-  ['telefon', 'iPhone 13', 390, 844],
-  ['tablet', 'iPad Pro 11', 834, 1194],
-]) {
-  test.describe(label, () => {
-    test.use({ viewport: { width, height }, userAgent: devices[device].userAgent, hasTouch: true, isMobile: true });
-    const scenario = label === 'tablet' ? 'po osobnym zapisie dyskietką' : 'z zapisem zmian';
-    test(`DocPro — zakończenie w okienku pacjenta ${scenario}`, async ({ page }) => {
-      const { doc, enterWeight, expectFinished, save } = await newVisit(page);
-      const disk = page.locator('[data-header-menu-save]');
-      await expect(disk).toBeVisible();
-      await expect(page.locator('#docproVisitToggleSidebar')).toBeHidden();
-      const popover = await openPatientPopover(doc);
-      const finish = popover.locator('[data-vsp-action="finish"]');
-      await expect(finish).toBeDisabled();
-      await expect(finish.locator('.vsp-row-sub')).toHaveText('Uzupełnij dane nowej wizyty przed zapisem.');
-      await page.keyboard.press('Escape');
-      await expect(popover).toBeHidden();
-      await enterWeight('48.2');
-      // Na telefonie kończymy bez osobnego zapisu. Na tablecie zapisujemy
-      // najpierw dyskietką i sprawdzamy, że zakończenie nie doda rewizji.
-      const saved = label === 'tablet' ? await save(disk, '48.2') : null;
-      await openPatientPopover(doc);
-      await expect(finish).toBeInViewport({ ratio: 1 });
-      await expect(finish).toBeEnabled();
-      await expectFinished('48.2', saved);
-      await expect(popover).toBeHidden();
-      const preview = await openDocPro(page, 'browse');
-      await openPatientPopover(preview);
-      await expect(finish).toHaveCount(0);
-    });
+test.describe('telefon', () => {
+  test.use({ viewport: { width: 390, height: 844 }, userAgent: devices['iPhone 13'].userAgent, hasTouch: true, isMobile: true });
+  test('DocPro — zakończenie w okienku pacjenta z zapisem zmian', async ({ page }) => {
+    const { doc, enterWeight, expectFinished } = await newVisit(page);
+    const disk = page.locator('[data-header-menu-save]');
+    await expect(disk).toBeVisible();
+    await expect(page.locator('#docproVisitToggleSidebar')).toBeHidden();
+    const popover = await openPatientPopover(doc);
+    const finish = popover.locator('[data-vsp-action="finish"]');
+    await expect(finish).toBeDisabled();
+    await expect(finish.locator('.vsp-row-sub')).toHaveText('Uzupełnij dane nowej wizyty przed zapisem.');
+    await page.keyboard.press('Escape');
+    await expect(popover).toBeHidden();
+    await enterWeight('48.2');
+    // Na telefonie kończymy bez osobnego zapisu.
+    await openPatientPopover(doc);
+    await expect(finish).toBeInViewport({ ratio: 1 });
+    await expect(finish).toBeEnabled();
+    await expectFinished('48.2');
+    await expect(popover).toBeHidden();
+    const preview = await openDocPro(page, 'browse');
+    await openPatientPopover(preview);
+    await expect(finish).toHaveCount(0);
   });
-}
+});

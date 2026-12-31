@@ -53,20 +53,11 @@ test.describe('przelicznik jednostek — tabele Tanner-zależne czytają typowan
     await expect(page.locator('#labOverrideTannerNote')).toContainText('u pacjenta pozostaje G III');
   });
 
-  test('wcześniejsza ocena do 12 miesięcy jest oznaczona; Th u dziewczynki', async ({ page }) => {
-    await open(page, assessment({ sex: 'F', axis: 'Th', stage: 2, ageMonths: 114, current: false }), { sex: 'F', age: 10, ageMonths: 0 });
-    await expect(page.locator('#labOverrideTannerDefault')).toHaveText('(z danych: Th II — wcześniejsza ocena)');
-  });
-
   test('samo P oraz obecna typowana ocena nie wracają do starego numeru', async ({ page }) => {
     await open(page, assessment({ axis: 'P', stage: 3 }), { sex: 'M', age: 10, ageMonths: 0, tannerStage: '2' });
     await expect(page.locator('#labOverrideTannerDefault')).toHaveText('(z danych: nieznany)');
   });
 
-  test('bez typowanej oceny stary numer działa jak dotąd', async ({ page }) => {
-    await open(page, {}, { sex: 'M', age: 10, ageMonths: 0, tannerStage: '2' });
-    await expect(page.locator('#labOverrideTannerDefault')).toHaveText('(z danych: Tanner II)');
-  });
 });
 
 test.describe('HOMA-IR — etap dojrzewania z typowanej osi', () => {

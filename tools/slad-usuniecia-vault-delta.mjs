@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 // P-SLAD-USUNIECIA. The outermost public vault layer, applied after P-BRAMA-DWA-OKNA.
 // Deleting a measurement leaves a trace in the record. The save gate asks about a measurement
 // deleted elsewhere only on such a trace. Reviewed in the readable fragment.
-const base = '1351697ad33d65e9490c370060dc71c04cd2df73fb207fbcd37adb7e028a0a45';
-const integrated = '510b2d0dde4cf3efa34ff207b49dfba5dc97717df5ba11976d0b1095ac33a49f';
+const base = '0e6d543c4cb173d3f4f26c74eaf91aa751839da3f6cdc3372656ffcea54e14b9';
+const integrated = '37eb637f519c9dd1aa36cbefa92dae9d72b0503ad3fc0c61515d9111c958fce2';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./slad-usuniecia-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-SLAD-USUNIECIA';

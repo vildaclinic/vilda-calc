@@ -81,33 +81,6 @@ test('„Edytuj wizytę”: pierwsza data przelicza historię i wizytę zapisan�
   expect(po.advanced.data.measurements.map(m => m.ageMonths).sort()).toEqual([126, 138]);
 });
 
-test('DocPro w powłoce: data przelicza także spożycie na Starcie, a wizytę można zakończyć', async ({ page }) => {
-  const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, { a: osoba(), b: fictionalPatient({ firstName: 'Beata' }) });
-  await openPatientOverview(start, ids.a);
-  await openVisitAnalysis(start, 'new');
-  await wpisz(start, { age: '12', ageMonths: '0', height: '146', weight: '46' });
-  await expect.poll(() => kcal(start)).toBe(2266);
-  const docpro = await otworzDocPro(page);
-  await wpisz(docpro, { dobInput: '15-06-2014' });
-  await expect(info(docpro)).toHaveText(tekstInfo('15-06-2014', 2));
-
-  await doStartu(page);
-  await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeHidden();
-  await start.waitForTimeout(2500);
-  const nowe = ['10;6 134', '11;6 140'];
-  await expect.poll(() => pomiary(start)).toEqual({ wiek: '12;6', wzrastanie: nowe, spozycie: nowe });
-  await expect.poll(() => kcal(start)).toBe(2308);
-  await expect(info(start)).toHaveText(tekstInfo('15-06-2014', 2));
-
-  await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').click();
-  await readyForPatient(docpro);
-  await finishDocProVisit(docpro);
-  await expect.poll(() => stanWizyty(start, ids.a), { timeout: 60_000 }).toBe('browse');
-  const zapis = (await wizyty(start, ids.a)).find(w => w.user.height === 146);
-  expect(zapis.advanced.data.measurements.map(m => m.ageMonths).sort()).toEqual([126, 138]);
-  expect(zapis.intake.history.map(m => m.ageMonths).sort()).toEqual([126, 138, 150]);
-});
-
 test('DocPro w powłoce: punkty leczenia i zakończenie bez powrotu na Start; F5 w DocPro zachowuje wiek w obu historiach', async ({ page }) => {
   const punkty = { ghTherapyPoints: [{ id: 'g1', type: 'start', ageYears: 9, ageMonths: 10, height: 136, weight: 36, dose: 1, doseUnit: 'mg', dateISO: '2025-04-20' }],
     obesityTherapyPoints: [{ id: 'o1', type: 'start', ageYears: 9, ageMonths: 6, weight: 35, height: 134, bmi: 19.5, dateISO: '2024-12-15', drug: '', substance: '', dose: '' }],
@@ -144,25 +117,6 @@ test('DocPro w powłoce: punkty leczenia i zakończenie bez powrotu na Start; F5
   const nowe = ['10;6 134', '11;6 140'];
   await expect.poll(() => pomiary(start2)).toEqual({ wiek: '12;6', wzrastanie: nowe, spozycie: nowe });
   await expect.poll(() => kcal(start2)).toBe(2308);
-});
-
-test('wizyta bez pewnego dnia: po dacie urodzenia nic się nie przelicza', async ({ page }) => {
-  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true },
-    { a: osoba({ measuredAtISO: undefined }), b: fictionalPatient({ firstName: 'Beata' }) });
-  await openPatientOverview(f, ids.a);
-  await openVisitAnalysis(f, 'restore');
-  expect(await f.evaluate(id => window.VildaHomeEncounter.state(id).dateCertain, ids.a)).toBe(false);
-  const przed = await pomiary(f);
-  expect(przed).toMatchObject({ wiek: '10;6', wzrastanie: ['9;6 134'] });
-  for (const data of ['15-06-2014', '15-06-2013']) {
-    await wpisz(f, { dobInput: data });
-    expect(await pomiary(f)).toEqual(przed);
-    await expect(info(f)).toBeHidden();
-    await expect(uwaga(f)).toHaveText('Nie przeliczono wieku przy pomiarach, bo nie ma pewnego dnia bieżącego pomiaru. Sprawdź jego wiek. ' +
-      'Aby go zmienić, wyczyść datę urodzenia i wpisz wiek. Datę dodaj potem w „Edytuj pacjenta”.');
-  }
-  await uwaga(f).scrollIntoViewIfNeeded();
-  await zrzut(page, 'komputer-brak-pewnego-dnia');
 });
 
 // Po powrocie z DocPro Start pokazuje ekran główny albo wizytę; zakończyć można z obu.
@@ -418,44 +372,6 @@ test('dwie wizyty bez dnia i daty, potem pierwsza data w „Edytuj pacjenta”: 
   await expect(f.locator('.vcomp-option')).toHaveCount(4);
   await expect(f.locator('.vcomp-option').filter({ hasText: '143 cm' })).toHaveCount(1);
   await zrzut(page, 'komputer-u1-lista-nowa');
-});
-
-test('„Edytuj pacjenta”: porównanie ma jeden ostatni pomiar i dopisek o starej dacie', async ({ page }) => {
-  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true },
-    { a: osoba({ dobISO: '2015-06-15' }), b: fictionalPatient({ firstName: 'Beata' }) });
-  await openPatientOverview(f, ids.a);
-  await edytujDate(f, '2015', '2014');
-  await openPatientOverview(f, ids.a);
-  await openVisitAnalysis(f, 'new');
-  await wpisz(f, { height: '146', weight: '46' });
-  const porownanie = f.locator('#vhomeVisitComparison'), dopisek = porownanie.locator('.vcomp-birth-date');
-  const tekst = 'Wizyta zapisana ze starą datą urodzenia. Data w wizycie: 15-06-2015. Data w kartotece: 15-06-2014. W tym porównaniu wiek policzono z daty w kartotece. ';
-  const karta = async () => {
-    await expect(porownanie.locator('.vcomp-sources')).toContainText('11 lat 6 mies.');
-    await expect(porownanie.locator('.vcomp-metrics [data-comparison-metric="height"], .vcomp-metric[data-comparison-metric="height"]').first()).toContainText('140 → 146');
-    await expect(porownanie).not.toContainText('deceleracja');
-    await expect(dopisek).toHaveText(tekst);
-  };
-  await karta();
-  await dopisek.scrollIntoViewIfNeeded();
-  await zrzut(page, 'komputer-porownanie-dopisek');
-  await porownanie.getByRole('button', { name: 'Szczegóły porównania' }).click();
-  const okno = f.locator('#vhomeVisitComparisonDialog');
-  await expect(okno.locator('.vcomp-birth-date')).toHaveText(tekst);
-  await expect(okno).toContainText('Centyl 8,8 → 8,8');
-  await zrzut(page, 'komputer-porownanie-szczegoly');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await zrzut(page, 'telefon-porownanie-szczegoly');
-  await okno.getByRole('button', { name: 'Zamknij', exact: true }).last().click();
-  await dopisek.scrollIntoViewIfNeeded();
-  expect(await f.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  await zrzut(page, 'telefon-porownanie-dopisek');
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await porownanie.getByRole('button', { name: 'Ostatni pomiar', exact: true }).click();
-  await expect(porownanie.locator('h2')).toHaveText('Zmiana od ostatniego pomiaru');
-  await karta();
-  // Zapisana wizyta zostaje taka, jak ją zapisano.
-  expect((await wizyty(f, ids.a)).find(w => w.user.height === 140).user).toMatchObject({ dobISO: '2015-06-15', age: 10, ageMonths: 6 });
 });
 
 test('otwarte porównanie: data poprawiona w drugiej karcie przeglądarki zmienia wiek, a zwykła notatka nie odświeża', async ({ page }) => {

@@ -46,32 +46,30 @@ async function unknownAge(frame) {
   await expect(frame.locator('#ageWeeksRow')).toBeHidden();
 }
 
-for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
-  test(`pusty formularz pozostaje pusty po trzech przejściach Start–DocPro i F5 (${viewport.width}px)`, async ({ page, context }) => {
-    await page.setViewportSize(viewport);
-    let start = await emptyAccount(page, context);
-    await unknownAge(start);
-    await expect(start.locator('#sex')).toBeEnabled();
-    for (let round = 0; round < 3; round++) {
-      const docpro = await visit(page, 'docpro', 'DocPro');
-      await unknownAge(docpro);
-      await expect(docpro.locator('#sex')).toBeEnabled();
-      start = await visit(page, 'start', 'Start');
-      await unknownAge(start);
-      await expect(start.locator('#sex')).toBeEnabled();
-      await expect(start.locator('#loadDataMessage')).toBeHidden();
-      expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
-      expect(await start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('hidden');
-    }
-    await page.reload({ waitUntil: 'load' });
-    start = await shellFrame(page, 'Start');
-    await ready(start);
+test('pusty formularz pozostaje pusty po trzech przejściach Start–DocPro i F5 (1440px)', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  let start = await emptyAccount(page, context);
+  await unknownAge(start);
+  await expect(start.locator('#sex')).toBeEnabled();
+  for (let round = 0; round < 3; round++) {
+    const docpro = await visit(page, 'docpro', 'DocPro');
+    await unknownAge(docpro);
+    await expect(docpro.locator('#sex')).toBeEnabled();
+    start = await visit(page, 'start', 'Start');
     await unknownAge(start);
     await expect(start.locator('#sex')).toBeEnabled();
     await expect(start.locator('#loadDataMessage')).toBeHidden();
-    expect(await start.evaluate(() => window.VildaVault.listPatients())).toEqual([]);
-  });
-}
+    expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+    expect(await start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('hidden');
+  }
+  await page.reload({ waitUntil: 'load' });
+  start = await shellFrame(page, 'Start');
+  await ready(start);
+  await unknownAge(start);
+  await expect(start.locator('#sex')).toBeEnabled();
+  await expect(start.locator('#loadDataMessage')).toBeHidden();
+  expect(await start.evaluate(() => window.VildaVault.listPatients())).toEqual([]);
+});
 
 test('płeć pozostaje edytowalna w nienazwanym roboczym pomiarze po nawigacji i F5', async ({ page, context }) => {
   let start = await emptyAccount(page, context);

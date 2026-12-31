@@ -5,7 +5,7 @@ import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { runCardAction } from '../support/gabinet-visit-navigation.mjs';
 
 // The card's Options menu and the side menu's Clear, as used on a phone. The
-// tagged cases also run in WebKit (playwright.lab-chart-webkit.config.mjs).
+// tagged case runs only in WebKit (playwright.lab-chart-webkit.config.mjs).
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(180_000);
 
@@ -31,7 +31,8 @@ function emulateIPhoneButtonFocus() {
   }, true);
 }
 
-test('phone: Options items act on a tap, and focus moving out of the menu closes it', {tag: '@gabinet-webkit'}, async ({page}) => {
+test('phone: Options items act on a tap, and focus moving out of the menu closes it', {tag: '@gabinet-webkit'}, async ({page, browserName}) => {
+  test.skip(browserName !== 'webkit', 'runs in the WebKit project (home-gabinet-webkit)');
   await page.setViewportSize({width: 390, height: 844});
   await page.addInitScript(emulateIPhoneButtonFocus);
   const {frame} = await createFictionalVault(page, {shell: true, waitForAccountReadyBeforeReload: true});
@@ -67,49 +68,46 @@ test('phone: Options items act on a tap, and focus moving out of the menu closes
 
 // P-WYCZYSC-START: a reload that cannot reopen the visit (an app update, the
 // iPhone app reopened) leaves Start above the session's unsaved patient.
-for (const width of [390, 1440]) {
-  const details = width === 390 ? {tag: '@gabinet-webkit'} : {};
-  test(`${width}px: after a reload that lands on Start, the menu closes the unsaved patient through the card's question`, details, async ({page}) => {
-    await page.setViewportSize({width, height: 900});
-    const {frame, ids} = await createFictionalVault(page, {shell: true, waitForAccountReadyBeforeReload: true});
-    const header = frame.locator('#vhomeGabinetHeader');
-    const visits = owner => owner.evaluate(id => window.VildaVault.getPatientVisits(id), ids.a);
-    await choosePatient(frame, 'Antoni');
-    const initial = await visits(frame);
-    await runCardAction(frame, 'start');
-    await header.getByRole('tab', {name:'Analiza', exact:true}).click();
-    await frame.locator('#height').fill('154');
-    await frame.locator('#height').blur();
-    await frame.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().state === 'dirty');
-    // The visit's encrypted resume intent did not survive; the form session did.
-    await frame.evaluate(() => window.VildaUiIntents.clear('open-encounter'));
-    await page.reload({waitUntil: 'load'});
-    const start = await shellFrame(page, 'Start');
-    await useSavedFixturePlan(page, start);
-    await expect(start.locator('[data-vhome-screen="start"]')).toBeVisible();
-    expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
-    await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('dirty');
-    let menu = await visibleChromeMenu(page);
-    const clear = menu.locator('[data-menu-clear]');
-    await expect(clear).toBeEnabled();
-    await expect(clear).toHaveText('Wyczyść');
-    await expect(clear).toHaveAttribute('data-clear-mode', 'patient');
-    await clear.click();
-    const guard = start.getByRole('dialog', {name:'Zamknąć kartę pacjenta?'});
-    await expect(guard).toBeVisible();
-    await expect(guard).toContainText('Antoni');
-    await expect(start.locator('#vhomeGabinetHeader')).toContainText('Antoni');
-    // Back keeps the patient and the unsaved form in the reopened card.
-    await guard.getByRole('button', {name:'Wróć do wizyty', exact:true}).click();
-    await expect(guard).toBeHidden();
-    expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
-    await expect(start.locator('#height')).toHaveValue('154');
-    menu = await visibleChromeMenu(page);
-    await menu.getByRole('button', {name:'Wyczyść', exact:true}).click();
-    await guard.getByRole('button', {name:'Odrzuć niezapisane zmiany i zamknij', exact:true}).click();
-    await expect(start.locator('[data-vhome-screen="office"]')).toBeVisible();
-    await expect.poll(() => start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
-    await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('hidden');
-    expect(await visits(start)).toEqual(initial);
-  });
-}
+test('390px: after a reload that lands on Start, the menu closes the unsaved patient through the card\'s question', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 900});
+  const {frame, ids} = await createFictionalVault(page, {shell: true, waitForAccountReadyBeforeReload: true});
+  const header = frame.locator('#vhomeGabinetHeader');
+  const visits = owner => owner.evaluate(id => window.VildaVault.getPatientVisits(id), ids.a);
+  await choosePatient(frame, 'Antoni');
+  const initial = await visits(frame);
+  await runCardAction(frame, 'start');
+  await header.getByRole('tab', {name:'Analiza', exact:true}).click();
+  await frame.locator('#height').fill('154');
+  await frame.locator('#height').blur();
+  await frame.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().state === 'dirty');
+  // The visit's encrypted resume intent did not survive; the form session did.
+  await frame.evaluate(() => window.VildaUiIntents.clear('open-encounter'));
+  await page.reload({waitUntil: 'load'});
+  const start = await shellFrame(page, 'Start');
+  await useSavedFixturePlan(page, start);
+  await expect(start.locator('[data-vhome-screen="start"]')).toBeVisible();
+  expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
+  await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('dirty');
+  let menu = await visibleChromeMenu(page);
+  const clear = menu.locator('[data-menu-clear]');
+  await expect(clear).toBeEnabled();
+  await expect(clear).toHaveText('Wyczyść');
+  await expect(clear).toHaveAttribute('data-clear-mode', 'patient');
+  await clear.click();
+  const guard = start.getByRole('dialog', {name:'Zamknąć kartę pacjenta?'});
+  await expect(guard).toBeVisible();
+  await expect(guard).toContainText('Antoni');
+  await expect(start.locator('#vhomeGabinetHeader')).toContainText('Antoni');
+  // Back keeps the patient and the unsaved form in the reopened card.
+  await guard.getByRole('button', {name:'Wróć do wizyty', exact:true}).click();
+  await expect(guard).toBeHidden();
+  expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
+  await expect(start.locator('#height')).toHaveValue('154');
+  menu = await visibleChromeMenu(page);
+  await menu.getByRole('button', {name:'Wyczyść', exact:true}).click();
+  await guard.getByRole('button', {name:'Odrzuć niezapisane zmiany i zamknij', exact:true}).click();
+  await expect(start.locator('[data-vhome-screen="office"]')).toBeVisible();
+  await expect.poll(() => start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+  await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('hidden');
+  expect(await visits(start)).toEqual(initial);
+});

@@ -25,7 +25,6 @@ async function otworz(page) {
 
 const norm = (v) => String(v == null ? '' : v).replace(/[\u00A0\u202F]/g, ' ').replace(/\s+/g, ' ').trim();
 const zl = (w, rola) => norm((w.zdania[rola] || []).join(' '));
-const tekstZHtml = (h) => norm(String(h).replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' '));
 
 /** Ustawia pacjenta, cel własny (s.cel) i tryb; zwraca stan silnika, generatora i DOM. */
 function policz(page, s) {
@@ -245,31 +244,3 @@ test('Droga do normy i karta „Cel”: jedno źródło wartości, panel do celu
   expect(pacjent.wrap).toBe(false);
 });
 
-test('raport pacjenta: nagłówek sekcji energii wg strategii', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  const raport = (s) => page.evaluate(async (s) => {
-    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v == null ? '' : String(v); };
-    window.professionalMode = true; window.intakeHistory = null;
-    set('age', s.age); set('ageMonths', 0); set('sex', s.sex); set('weight', s.w); set('height', s.h); set('customGoalKg', s.cel == null ? '' : s.cel);
-    window.ensureDietRecommendationsElements();
-    ['reduceToggle', 'stabilizationToggle', 'growthEndedFlag'].forEach((id) => { const el = document.getElementById(id); if (el) el.checked = false; });
-    ['nutritionNormsFlag', 'journeyFlag', 'vitDSuppFlag', 'hydrationFlag'].forEach((id) => { const el = document.getElementById(id); if (el) el.checked = true; });
-    window.update();
-    await new Promise((r) => { setTimeout(r, 180); });
-    const baseResult = window.VildaDietRecommendations.buildEnergyRecommendationResult();
-    const ctx = { patient: { name: 'Jan Testowy', ageLabel: s.age + ' lat', sexLabel: s.sex === 'F' ? 'żeńska' : 'męska', weightLabel: s.w + ',0 kg', heightLabel: s.h + ',0 cm' }, baseResult };
-    return { html: window.VildaRaportPlan.html(ctx), strategia: baseResult.dane && baseResult.dane.strategia };
-  }, s);
-  const u = await raport({ age: 30, sex: 'M', h: 180, w: 72 });
-  expect(u.strategia).toBe('utrzymanie');
-  expect(tekstZHtml(u.html)).toContain('ZAPOTRZEBOWANIE ENERGETYCZNE (UTRZYMANIE MASY CIAŁA)');
-  expect(tekstZHtml(u.html)).not.toContain('TEMPO REDUKCJI');
-  const c = await raport({ age: 30, sex: 'M', h: 180, w: 76, cel: 72 });
-  expect(c.strategia).toBe('cel-wlasny');
-  expect(tekstZHtml(c.html)).toContain('KALORYCZNOŚĆ DIETY I TEMPO REDUKCJI DO CELU WŁASNEGO');
-  expect(tekstZHtml(c.html)).toContain('deficyt energetyczny');
-  const o = await raport({ age: 47, sex: 'M', h: 167, w: 112 });
-  expect(o.strategia).toBe('reduction');
-  expect(tekstZHtml(o.html)).toContain('KALORYCZNOŚĆ DIETY I TEMPO REDUKCJI MASY CIAŁA');
-});

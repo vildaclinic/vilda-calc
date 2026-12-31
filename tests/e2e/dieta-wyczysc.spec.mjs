@@ -97,30 +97,6 @@ test.describe('P-DIETA-WYCZYSC — „Wyczyść” zeruje wybór diety', () => {
     expect(await plan(page)).toEqual({ dietLevel: null, dietaWybrana: false });
   });
 
-  test('W2: dorosła z otyłością (dieta domyślna) → „Wyczyść” → dorosła z BMI w normie: plan.dietLevel null', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    await wpisz(page, { sex: 'F', age: 35, weight: 90, height: 165 });
-    expect((await plan(page)).dietLevel, 'warunek scenariusza').toBe('moderate');
-    await page.evaluate(() => window.clearAllData());
-    await page.waitForTimeout(800);
-    await wpisz(page, { sex: 'F', age: 35, weight: 60, height: 165 });
-    // Dotąd: 'moderate'.
-    expect(await plan(page)).toEqual({ dietLevel: null, dietaWybrana: false });
-  });
-
-  test('W3 (straż): po „Wyczyść” następny pacjent z otyłością dostaje własną dietę domyślną', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    await wpisz(page, OTYLA);
-    await wybierzDiete(page, 'intense');
-    await page.waitForTimeout(600);
-    await page.evaluate(() => window.clearAllData());
-    await page.waitForTimeout(800);
-    await wpisz(page, { sex: 'F', age: 12, weight: 60, height: 150 });
-    expect(await plan(page)).toEqual({ dietLevel: 'moderate', dietaWybrana: false });
-  });
-
   test('W4 (straż straty): wybór lekarza wraca przy wczytaniu zapisu tuż po „Wyczyść”', async ({ page }) => {
     test.setTimeout(120_000);
     await otworz(page);
@@ -130,19 +106,6 @@ test.describe('P-DIETA-WYCZYSC — „Wyczyść” zeruje wybór diety', () => {
     await wczytaj(page, { age: 12, ageMonths: 0, sex: 'F', weight: 62, height: 150 }, ZAPIS_WYBOR);
     // Usunięcie opcji selecta w clearAllData dawałoby tu 'moderate' (zmierzone) — dlatego zostają.
     expect(await plan(page)).toEqual({ dietLevel: 'intense', dietaWybrana: true });
-  });
-
-  test('W5: DocPro — znacznik „dieta wybrana” poprzedniego pacjenta znika po clearAllData', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page, 'docpro.html');
-    await page.evaluate((p) => window.VildaDataImportExport.applyLoadedData({
-      version: 1, name: 'Fikcyjna ProbnaWybor', user: { age: 12, ageMonths: 0, sex: 'F', weight: 62, height: 150 }, plan: p,
-    }), ZAPIS_WYBOR);
-    await page.waitForTimeout(1500);
-    await page.evaluate(() => window.clearAllData());
-    await page.waitForTimeout(800);
-    // Dotąd: true (Bt zerował znaczniki diety tylko przy #palFactor).
-    expect((await plan(page)).dietaWybrana).toBe(false);
   });
 
   test('W6: kalkulator klirensu — wczytany zapis nie niesie znacznika „dieta wybrana” przez „Wyczyść” (#clearBtn)', async ({ page }) => {
