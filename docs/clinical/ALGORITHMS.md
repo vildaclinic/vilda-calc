@@ -54703,7 +54703,7 @@ z których liczą się oceny. Każde działanie dopisuje wersję; poprzednie zos
 - *Dawka w dopisywanym Zakończeniu.* Ostatnia zapisana w tym leczeniu przy kończonym leku. Wpis bez nazwy leku należy do leku wpisu przed nim. Gdy tego leku nie zapisano z dawką, pole zostaje puste.
 - *Próba bez wzrostu.* Gdy dziecko nie ma wzrostu we wpisie, do samej próby reguł wstawiany jest wzrost zastępczy. Nie trafia do okna ani do zapisu.
 - *Wpływ na wyświetlaną ocenę.* Przy pasku pole oceny mówi tylko „Ocena wg ChPL wstrzymana. Policzy się po uporządkowaniu zapisu.” **Nowe:** obejmuje to także leczenie, w którym Włączenie
-  albo Zakończenie nie ma daty (dotąd ocena liczyła się z wieku), i zmianę leku zapisaną w połowie. Szczegóły niezgodności („Ponadto…”, `Ob_bp` z raty 4) zniknęły z werdyktu; mówi o nich pasek.
+  albo Zakończenie nie ma daty (dotąd ocena liczyła się z wieku), i zmianę leku zapisaną w połowie. Czeka ocena każdego leczenia z problemem, także gdy pasek pokazuje najpierw inne. Szczegóły niezgodności („Ponadto…”, `Ob_bp` z raty 4) zniknęły z werdyktu; mówi o nich pasek.
 - *Nazwa leczenia.* Nagłówek cyklu i Karty bierze ostatni znany lek, nie lek Włączenia. Oceny to nie dotyczy.
 - *Dwie wersje wpisu.* Mają pierwszeństwo przed porządkowaniem. Monitor DocPro nie pozwala zmienić takiego wpisu (M13).
 

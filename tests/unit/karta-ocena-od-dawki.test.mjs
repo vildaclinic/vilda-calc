@@ -891,3 +891,15 @@ describe('P-OCENA-OD-DAWKI: okno „+ Kontynuacja”', () => {
     expect(o.podpowiedz()).toBeNull();
   });
 });
+
+// Etap 6, PR 6c (docs/clinical/ALGORITHMS.md, „Porządkowanie zapisu w Karcie”): pasek pokazuje jeden problem, ale czeka ocena każdego leczenia z problemem.
+it('brak dat w dwóch leczeniach: ocena bieżącego czeka, choć pasek pokazuje starsze; problem tylko w starszym jej nie wstrzymuje', () => {
+  const bezDaty = (p) => ({ ...p, dateISO: '' });
+  const wiek = (p, ageMonths) => ({ ...p, ageYears: 39, ageMonths });
+  const cykle = (koniec, wlaczenie) => [wiek(S('start', '2025-01-05', '0,6 mg / dobę', 120), 0), koniec(wiek(S('end', '2025-08-05', '3,0 mg / dobę', 118), 7)),
+    wlaczenie(S('start', '2026-01-05', '0,6 mg / dobę', 112)), S('continue', '2026-02-02', '3,0 mg / dobę', 111), S('continue', '2026-06-25', '3,0 mg / dobę', 100)];
+  const oba = karta(cykle(bezDaty, bezDaty), '2026-07-01'), stare = karta(cykle(bezDaty, (p) => p), '2026-07-01');
+  for (const k of [oba, stare]) expect(tekst(k.r.tresc.querySelector('.vdo-porzadek'))).toContain('Zakończenie nie ma daty.');
+  expect([oba.tytul, oba.opis]).toEqual(['Ocena wg ChPL wstrzymana', 'Policzy się po uporządkowaniu zapisu.']);
+  expect(stare.tytul).toBe('Odpowiedź wystarczająca — kontynuować leczenie');
+});

@@ -1177,7 +1177,7 @@
  },
  "vilda_auth_ui.css": {
   "v": 128,
-  "sha256": "b1ca7ccf51730d5d3e80cc8463d809d1d79bc457bb12676b15fa4b2f32363fc8"
+  "sha256": "0ce01e50a429b37898fe96390a98d45d9acdccbdf4fe90c936e3fa5b33760c20"
  },
  "vilda_auth_ui.js": {
   "v": 678,
@@ -1329,7 +1329,7 @@
  },
  "vilda_cykle_leczenia.js": {
   "v": 36,
-  "sha256": "705daa59d1cf8f30d1f27a0f8911b8f51a77358b37ef39a9dff29a894c004a54"
+  "sha256": "ad70ffd92b4fdaa2441550cce4fea54e279c6103de63cbed4fe6089cc1cb69ee"
  },
  "vilda_data_import_export.js": {
   "v": 203,

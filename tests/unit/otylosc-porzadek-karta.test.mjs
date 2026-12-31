@@ -468,3 +468,63 @@ describe('kilka problemów i nieudane zapisy', () => {
     expect([Y.komunikat(), Y.pasek(), await Y.wpisy()]).toEqual(['Unieważniono Zakończenie z 10.01.2026.', null, ['start 2026-03-10 80']]);
   });
 });
+
+describe('usterki z drugiej kontroli PR 6c', () => {
+  const zapiszDo = async (X, stan, dane, wizyta = {}) => {
+    const plan = X.D.planNowego(stan, X.pid, X.D.normalizuj(dane).dane, wizyta);
+    await X.U.D.zapisz(X.pid, plan.wersje, { vault: X.prawdziwy }); krok();
+  };
+  /** Wegovy, zmiana leku na Saxendę z dnia `d`, a potem z innego urządzenia wcześniejsze Zakończenie Wegovy. */
+  async function osierocona(inne, d, { wTejWizycie, dalej }) {
+    const X = await karta([W1], inne), wizyta = wTejWizycie ? { wizyta: { ...X.wiazanie().visitContext, pomiar: false } } : {};
+    await zapiszDo(X, await X.stan(), punkt('', 'end', d, 74), wizyta);
+    await zapiszDo(X, await X.stan(), punkt('', 'start', d, 74, SAX), wizyta);
+    if (dalej) await zapiszDo(X, await X.stan(), punkt('', 'continue', d, 73, SAX), wizyta);
+    await zapiszDo(X, await X.stan(), punkt('', 'end', '2026-08-09', 77));
+    await X.rysuj();
+    return X;
+  }
+
+  it.each([['bez dalszych wpisów', false], ['z dalszym wpisem nowego leku', true]])('Zakończenie bez leczenia ze zmiany leku, %s: „Usuń” zostawia Włączenie nowego leku', async (_n, dalej) => {
+    const X = await osierocona({}, DZIEN, { wTejWizycie: true, dalej });
+    expect(X.pasek()).toEqual(['Zakończenie z 28.10.2026 nie należy do żadnego leczenia.', 'Usuń']);
+    const przed = await X.wpisy(), okno = X.napraw('Usuń');
+    expect(okno[0]).toBe('Usunąć Zakończenie z 28.10.2026?');
+    expect(okno.join(' ')).not.toContain('Saxend');
+    X.wOknie('Usuń').click(); await X.koniec();
+    expect(await X.wpisy()).toEqual(przed.filter((x) => x !== `end ${DZIEN} 74`));
+    expect([X.komunikat(), X.pasek(), await X.leczony('saxenda')]).toEqual(['Usunięto Zakończenie z 28.10.2026.', null, true]);
+  });
+
+  it('to samo przy „Unieważnij”: unieważnia się tylko Zakończenie', async () => {
+    const X = await osierocona({ uniewaznianie: true }, '2026-09-20', { wTejWizycie: false });
+    expect(X.pasek()).toEqual(['Zakończenie z 20.09.2026 nie należy do żadnego leczenia.', 'Unieważnij']);
+    const okno = X.napraw('Unieważnij');
+    expect(okno[0]).toBe('Unieważnić Zakończenie z 20.09.2026?');
+    expect(okno.join(' ')).not.toContain('Saxend');
+  });
+
+  it('brak dat w dwóch leczeniach: ocena czeka w obu, choć pasek pokazuje jedno; leczenie bez problemu liczy się dalej', async () => {
+    const stare = [punkt('fikc-a', 'start', '2025-01-05', 90, { ageYears: 12 }), { ...punkt('fikc-b', 'end', '2025-08-05', 84, { ageYears: 12 }), dateISO: '' }];
+    const nowe = [{ ...punkt('fikc-c', 'start', '2026-03-10', 80, SAX), dateISO: '' }, punkt('fikc-d', 'continue', '2026-06-09', 78, SAX)];
+    const X = await karta([...stare, ...nowe]), maja = async (Y, dni) => { const ps = (await Y.stan()).punkty; return dni.map((kg) => Y.karta.porzadek.wpisy.includes(ps.find((p) => p.weight === kg).id)); };
+    expect(X.pasek()).toEqual(['Zakończenie nie ma daty.', 'Uzupełnij datę']);
+    expect(await maja(X, [90, 84, 80, 78])).toEqual([true, true, true, true]);
+    const Y = await karta([...stare, punkt('fikc-c', 'start', '2026-03-10', 80, SAX), nowe[1]]);
+    expect(await maja(Y, [90, 84, 80, 78])).toEqual([true, true, false, false]);
+  });
+
+  it('masa wizyty zmieniona podczas ostatniego odczytu dziennika: nic się nie zapisuje', async () => {
+    const X = await karta([W1]);
+    await zapiszDo(X, await X.stan(), punkt('', 'start', DZIEN, 74, SAX), { wizyta: { ...X.wiazanie().visitContext, pomiar: true } });
+    await X.rysuj();
+    const przed = await X.wpisy();
+    X.napraw('Dopisz Zakończenie Wegovy');
+    let n = 0;
+    X.awaria.listPatientNotesForPatient = async (f, ...a) => { const r = await f(...a); if ((n += 1) === 2) X.pomiar(70); return r; };
+    await zapisz(X);
+    expect(n).toBeGreaterThanOrEqual(2);
+    expect(await X.wpisy()).toEqual(przed);
+    expect(X.okno()).not.toBe(null);
+  });
+});

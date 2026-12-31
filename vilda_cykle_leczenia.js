@@ -4573,6 +4573,8 @@
       r = await odczyt(true); // między odczytami drugie okno mogło zapisać wpis albo wizytę
       sprawdzWizyte();
       wizyta = sprawdz(r);
+      await sprawdzPomiar(wizyta); // także masa zmieniona podczas tego odczytu
+      sprawdzWizyte();
       visitId = wizyta.visitId;
       if (!plan) plan = Dz().planZmian(r.stan, pid, kroki, { wizyta: oznaczenie(wizyta) });
       try {
@@ -5339,6 +5341,8 @@
     var nie = function (powod) { return { ok: false, para: para, powod: powod }; };
     var sporny = para && [para.zakonczenie, para.wlaczenie].filter(function (x) { return x.stan === 'konflikt'; })[0];
     if (sporny) return nie(najpierwWersja(sporny));
+    // Zakończenie, przed którym nie ma już żadnego wpisu jego leczenia, usuwa się samo: Włączenie nowego leku jest dobre.
+    if (para && p.type === 'end' && s.cykl.punkty[0].id === p.id) para = null;
     if (para && sasiedzi(stan.punkty, para.wlaczenie.punkt.id).cykl.punkty.length > 1) {
       if (!uniewaznia) return nie('Najpierw usuń późniejsze wpisy ' + lekaDopelniacz(para.wlaczenie.punkt) + '.');
       para = null;
@@ -6783,8 +6787,8 @@
     }
     odswiez();
     return { wezel: el('div', { class: 'vdo-msg vdo-zewn vdo-porzadek', role: 'status' }, [el('p', { text: zdanieProblemu(x) }), dalej]), odswiez: odswiez,
-      // Leczenie, którego dotyczy: jego ocena czeka, a dawny baner i ramka o brakującym Włączeniu radziłyby co innego.
-      wpisy: cykle(ctx.stan)[x.cykl - 1].punkty.map(function (p) { return p.id; }) };
+      // Leczenia z problemem, także tym, którego pasek jeszcze nie pokazuje: ich ocena czeka, a dawny baner i ramka o brakującym Włączeniu radziłyby co innego.
+      wpisy: Dz().problemyZapisu(ctx.stan).reduce(function (ids, y) { return ids.concat(cykle(ctx.stan)[y.cykl - 1].punkty.map(function (p) { return p.id; })); }, []) };
   }
 
   /** Dostęp do naprawy przy otwieraniu okna: wizyta albo null. */
