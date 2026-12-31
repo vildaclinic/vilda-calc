@@ -691,6 +691,57 @@ describe('Starsza wersja kartoteki', () => {
     for (const v of [a, b]) expect(await osoba(v, id)).toEqual(['Nowe Testowy', 'F']);
   });
 
+  it.each([['a', 'wizyta'], ['b', 'wizyta'], ['a', 'karta']])('po synchronizacji przywrócona wizyta jest zwykłą wizytą (Kosz na %s, %s)', async (gdzie, co) => {
+    const { a, b } = await para();
+    const id = await karta(a), dawna = await kopia(a);
+    await wymien(a, b); await usunWizyte(gdzie === 'a' ? a : b, id, '2026-12-14'); await wymien(a, b);
+    if (co === 'karta') { await usunWizyte(a, id, '2026-11-14'); await a.removePatient(id); await wymien(a, b); await a.restoreOlderVersion(dawna, { cards: [id] }); }
+    else { const { visits } = await a.compareOlderVersion(dawna); await a.restoreOlderVersion(dawna, { visits }); }
+    await wymien(a, b); await wymien(a, b);
+    for (const v of [a, b]) {
+      const zapisy = await v.getPatientVisits(id);
+      expect(zapisy).toHaveLength(2);
+      expect(JSON.stringify(zapisy)).not.toContain('_visitTrashGroup');
+    }
+  });
+
+  it.each([['przed', 'wizyta'], ['po', 'wizyta'], ['przed', 'karta'], ['przed', 'sama karta']])('starsza treść z Kosza drugiego urządzenia nie wypiera przywróconej (Kosz na B %s, %s)', async (kiedy, co) => {
+    const { a, b } = await para();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    const d = () => vi.setSystemTime(Date.now() + 5000);
+    try {
+      const { patientId: id } = await a.savePatient(formularz('Dawne', '2026-11-14', 19), { dedup: false }); d();
+      await a.savePatient(formularz('Dawne', '2026-12-14', 20), { patientId: id, dedup: false }); d(); await wymien(a, b); d();
+      await poprawMase(a, id, '2026-12-14', 33); d();
+      const dawna = await kopia(a);
+      if (kiedy === 'przed') { await usunWizyte(b, id, '2026-12-14'); d(); }
+      if (co !== 'sama karta') { await usunWizyte(a, id, '2026-12-14'); d(); }
+      if (kiedy === 'po') { await usunWizyte(b, id, '2026-12-14'); d(); }
+      if (co !== 'wizyta') { await a.removePatient(id); d(); await a.restoreOlderVersion(dawna, { cards: [id] }); }
+      else { const { visits } = await a.compareOlderVersion(dawna); await a.restoreOlderVersion(dawna, { visits }); }
+      d(); await wymien(a, b); d(); await wymien(a, b);
+      for (const v of [a, b]) {
+        expect((await wizyty(v, id)).sort()).toEqual([['2026-11-14', 19], ['2026-12-14', 33]]);
+        expect(JSON.stringify(await v.getPatientVisits(id))).not.toContain('_visitTrashGroup');
+      }
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('zwykłe przywrócenie z Kosza nie wypiera poprawki, której to urządzenie jeszcze nie zna', async () => {
+    const { a, b } = await para();
+    const id = await karta(a); await wymien(a, b);
+    await poprawMase(b, id, '2026-12-14', 44); await chwila();
+    await usunWizyte(a, id, '2026-12-14');
+    const [w] = await a.listTrashedVisits(id);
+    await a.restoreTrashedVisit(id, w.visitId, { trashId: w.trashId }); await chwila();
+    await wymien(a, b); await wymien(a, b);
+    for (const v of [a, b]) {
+      expect((await wizyty(v, id)).sort()).toEqual([['2026-11-14', 19], ['2026-12-14', 44]]);
+      expect(await v.listTrashedVisits(id)).toEqual([]);
+      expect(JSON.stringify(await v.getPatientVisits(id))).not.toContain('_visitTrashGroup');
+    }
+  });
+
   it('wizyta po wygaśnięciu Kosza nie wypiera nowszej poprawki z drugiego urządzenia', async () => {
     const { a, b } = await para();
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });

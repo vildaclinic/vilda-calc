@@ -179,21 +179,11 @@ async function OlderVersionTrash(scope) {
   return new Map((await Bkz_listaMetadanych(meta,scope.check)).map(row=>[row.snapshotId,row]));
 }
 // What the trash keeps of one visit: the whole deleted visit, or single copies of it. Restoring must not lose any of them.
-async function OlderVersionInTrash(scope,patientId,group,trash,rows) {
+async function OlderVersionInTrash(scope,patientId,group,trash) {
   for(const items of await VisitTrashGroups([...trash.values()],patientId,scope.check)) {
     if(items[0].payload.visit.visitId!==group.visitId) continue;
     const head=items.find(item=>item.entry.snapshotId===items[0].marker.head) || items[0];
-    // Moving to the trash gives the content the time of that moment. Where it is still the content of the older version, its own time is known:
-    // with it a correction made on another device, which this one has not seen yet, stays newer.
-    const times=new Map();
-    for(const {entry,payload} of items) {
-      const row=rows?.find(item=>item.snapshotId===entry.snapshotId); if(!row) continue;
-      const kept=await Bvisit_read(payload,patientId,entry), lineage=item=>JSON.stringify(item._visitCorrection ?? null);
-      if(lineage(kept)===lineage(row.payload) && await OlderVersionDigest(kept,scope.check)===await OlderVersionDigest(row.payload,scope.check)) {
-        times.set(entry.snapshotId,Bgw_stan(row,row.payload).cz);
-      }
-    }
-    return {trashId:items[0].marker.trashId,payload:await Bvisit_read(head.payload,patientId,head.entry),copies:new Map(),times};
+    return {trashId:items[0].marker.trashId,payload:await Bvisit_read(head.payload,patientId,head.entry),copies:new Map()};
   }
   const copies=new Map();
   for(const snapshotId of group.sourceSnapshotIds) {
@@ -485,9 +475,9 @@ async function OlderVersionRestore(payload,choices,options) {
         for(const snapshotId of group.sourceSnapshotIds) if(await OlderVersionElsewhere(scope,id,snapshotId,trash))
           throw new Error('Te dane są już w innej karcie. Otwórz wersję ponownie.');
         // The trash may keep a later content of this visit. It comes back first, so that nothing of it is lost.
-        const kept=await OlderVersionInTrash(scope,id,group,trash,rows);
+        const kept=await OlderVersionInTrash(scope,id,group,trash);
         if(kept.trashId) {
-          whole.push({visitId:group.visitId,trashId:kept.trashId,times:kept.times}); continue;
+          whole.push({visitId:group.visitId,trashId:kept.trashId}); continue;
         }
         const from=own.length;
         for(const row of written(group,trash)) {
@@ -518,10 +508,10 @@ async function OlderVersionRestore(payload,choices,options) {
     const rank=new Map([...rows].sort(yr).map((row,index)=>[row.payload.visit.visitId,index]).reverse());
     whole.sort((a,c)=>rank.get(a.visitId)-rank.get(c.visitId));
     let broken=null;
-    for(const {visitId,trashId,times} of whole) {
+    for(const {visitId,trashId} of whole) {
       let back=null;
       try {
-        await VisitTrashChange(id,visitId,{trashId,chosen,times,older:row=>{ back=row; }},true); check(); restored=progress.any=true;
+        await VisitTrashChange(id,visitId,{trashId,chosen,older:row=>{ back=row; }},true); check(); restored=progress.any=true;
         expected.set(visitId,await OlderVersionDigest(await Bvisit_read(back.payload,id,back),check));
       } catch(error) {
         // The visits that are already back must not leave the card with the personal data of an earlier one.

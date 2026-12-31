@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // P-ODZYSKIWANIE-Z-OCZEKIWANIEM. The outermost public vault layer, applied after the growth recovery layer: signing in with
 // the written V4 code understands the server's waiting time and case number. Reviewed in the readable fragment.
 const base = '7f6819623b69b07c019ae551f122fccefbbdbe155143bfd4d71e00985aa4563e';
-const integrated = 'a2c386a0c3527b153d1717d726b60ad597b0ad55943e9b9351a52143fe587837';
+const integrated = 'c51a163b7c37ed924955b924b553c493678fb330175eead7418d43cb33b68319';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./recovery-wait-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'function SyncEpochCase(';
@@ -75,9 +75,14 @@ const edits = [
   ['async function restoredImportSnapshot(version, tombstone, check) {', 'async function restoredImportSnapshot(version, tombstone, check, older) {'],
   ['Bgw_ustaw(payload,changed,later && later.pin', 'Bgw_ustaw(payload,older ? current.cz : changed,later && later.pin'],
   ['version=await restoredImportSnapshot(version,deleted,check);', 'version=await restoredImportSnapshot(version,deleted,check,older);'],
+  // Moving a visit to the trash stamps the content with that moment. The marker keeps the content's own time as well, so that a trash copy
+  // does not replace a later content of a visit which is back in the record, and never leaves its marker there.
+  ['count: live.length, index, pinned: !!row.payload._pinned};', 'count: live.length, index, pinned: !!row.payload._pinned, own: Bgw_stan(row, row.payload).cz};'],
+  ["      if (c && typeof c === 'object') { zrodlo = c; cz = Bpk_cz(pk.t); }\n", "      if (c && typeof c === 'object') {\n        const kosz = c._visitTrashGroup, chwila = kosz && typeof kosz.own === 'string' && kosz.own || Bpk_cz(pk.t);\n        if (chwila > st.cz) { zrodlo = Object.assign({}, c); delete zrodlo._visitTrashGroup; cz = chwila; }\n      }\n"],
+  ["      if (t2 && typeof t2 === 'object') { const s2 = Bgw_stan(pk.t.o, t2); zr = { t: t2, o: pk.t.o, cz: Bpk_cz(pk.t), rej: { pin: s2.pin, at: s2.at } }; }\n", "      if (t2 && typeof t2 === 'object') {\n        const s2 = Bgw_stan(pk.t.o, t2), kosz = t2._visitTrashGroup, chwila = kosz && typeof kosz.own === 'string' && kosz.own || Bpk_cz(pk.t), t3 = Object.assign({}, t2);\n        delete t3._visitTrashGroup;\n        if (lepsza(chwila)) zr = { t: kosz ? Bgw_ustaw(t3, chwila, { pin: s2.pin, at: s2.at }) : t2, o: pk.t.o, cz: chwila, rej: { pin: s2.pin, at: s2.at } };\n      }\n"],
   // A visit coming back from the trash through an older version takes today's personal data in the same transaction.
   ['        const restored = [];\n        for (const {entry, payload, marker} of group) {', '        const restored = [], person = options.older ? await OlderVersionSource(rows, original, patientId, options.chosen) : null;\n        guard();\n        for (const {entry, payload, marker} of group) {'],
-  ['          const body = Object.assign({}, payload); delete body._visitTrashGroup;\n          const next = Bgw_ustaw(', '          let body = Object.assign({}, payload), own = options.older && options.times.get(entry.snapshotId); delete body._visitTrashGroup;\n          const renamed = person && person.leads(entry) ? await OlderVersionReturning(body, entry, person.payload) : null;\n          if (renamed) { body = renamed; own = null; }\n          const next = Bgw_ustaw('],
+  ['          const body = Object.assign({}, payload); delete body._visitTrashGroup;\n          const next = Bgw_ustaw(', '          let body = Object.assign({}, payload), own = marker.own; delete body._visitTrashGroup;\n          const renamed = person && person.leads(entry) ? await OlderVersionReturning(body, entry, person.payload) : null;\n          if (renamed) { body = renamed; own = null; }\n          const next = Bgw_ustaw('],
   ['Bgw_ustaw(Bvisit_owner(body, patientId), stamp, {pin: marker.pinned === true, at: stamp});', 'Bgw_ustaw(Bvisit_owner(body, patientId), own || stamp, {pin: marker.pinned === true, at: stamp});'],
   ['        updated = restored[0].updatedAtISO;\n', '        updated = restored[0].updatedAtISO;\n        if (options.older) options.older(restored.find(row => row.snapshotId === group[0].marker.head) || restored[0]);\n'],
   ['importPatientFromEnvelope:ns,', 'importPatientFromEnvelope:ns,compareOlderVersion:OlderVersionCompare,restoreOlderVersion:OlderVersionRestore,'],
