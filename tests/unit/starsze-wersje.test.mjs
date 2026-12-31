@@ -413,4 +413,80 @@ describe('Starsza wersja kartoteki', () => {
     expect([header.name, header.sex]).toEqual(['Nowe Testowy', 'F']);
     expect(await wizyty(a, id)).toHaveLength(2);
   });
+
+  const nowe = p => ({ ...p, name: 'Nowe Testowy', user: { ...p.user, lastName: 'Nowe', sex: 'F' } });
+  const dzien = async (v, id, d) => (await v.getPatientVisits(id)).find(x => x.clinicalDateISO === d);
+  const zmienDane = async (v, id, d) => { const w = await dzien(v, id, d); await v.updateSnapshotPayload(id, w.snapshotId, nowe(w.payload), { preserveSavedAt: true }); await chwila(); };
+  const osoba = async (v, id) => { const { header } = await v.getPatient(id); return [header.name, header.sex]; };
+
+  it('karta bez wizyt: przywrócona wizyta bierze dane z nagłówka, nie z dawnego zapisu technicznego', async () => {
+    const { a, b } = await para();
+    const { patientId: id } = await a.savePatient(formularz('Dawne', '2026-12-14', 20), { dedup: false });
+    await chwila();
+    const dawna = await kopia(a);
+    await usunWizyte(a, id, '2026-12-14');
+    const [w] = await a.listTrashedVisits(id);
+    await a.restoreTrashedVisit(id, w.visitId, { trashId: w.trashId }); await chwila();
+    await zmienDane(a, id, '2026-12-14');
+    await usunWizyte(a, id, '2026-12-14');
+    expect(await osoba(a, id)).toEqual(['Nowe Testowy', 'F']);
+    const { visits } = await a.compareOlderVersion(dawna);
+    expect(await a.restoreOlderVersion(dawna, { visits })).toMatchObject({ ...nic, visits: 1 });
+    await wymien(a, b);
+    for (const v of [a, b]) {
+      expect(await osoba(v, id)).toEqual(['Nowe Testowy', 'F']);
+      expect((await dzien(v, id, '2026-12-14')).payload.user).toMatchObject({ lastName: 'Nowe', weight: 20 });
+    }
+  });
+
+  it.each([['wygasły Kosz', true], ['wygasły Kosz', false], ['kopia w Koszu', true], ['kopia w Koszu', false], ['bez Kosza', true], ['bez Kosza', false]])(
+    'urządzenie, które nadal ma wizytę, nie widzi sporu po jej przywróceniu (%s, wcześniejsza poprawka: %s)', async (droga, poprawka) => {
+      const { a, b } = await para();
+      const id = await karta(a, 'Linia');
+      if (poprawka) await poprawMase(a, id, '2026-12-14', 22);
+      const dawna = await kopia(a);
+      await wymien(a, b);
+      const cel = await dzien(a, id, '2026-12-14');
+      if (droga === 'wygasły Kosz') await usunWizyte(a, id, '2026-12-14');
+      else if (droga === 'kopia w Koszu') await a.moveSnapshotToTrash(id, cel.snapshotId);
+      else await a.deleteSnapshot(id, cel.snapshotId);
+      await zmienDane(a, id, '2026-11-14');
+      if (droga === 'wygasły Kosz') vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 40 * 86400000 });
+      try {
+        const { visits } = await a.compareOlderVersion(dawna);
+        expect(await a.restoreOlderVersion(dawna, { visits })).toMatchObject({ ...nic, visits: 1 });
+        await wymien(a, b);
+        for (const v of [a, b]) {
+          const w = await dzien(v, id, '2026-12-14');
+          expect(w.payload._visitCorrection?.alternatives || []).toEqual([]);
+          expect([w.payload.name, w.payload.user.weight]).toEqual(['Nowe Testowy', poprawka ? 22 : 20]);
+          expect(await osoba(v, id)).toEqual(['Nowe Testowy', 'F']);
+        }
+      } finally { vi.useRealTimers(); }
+    });
+
+  it.each(['drugi zapis się nie udał', 'wizyta zmieniona zaraz po powrocie'])('przerwane przywracanie z Kosza nie cofa danych osobowych (%s)', async co => {
+    const { a } = await para();
+    const id = await karta(a, 'Stare');
+    await a.savePatient(formularz('Stare', '2026-12-20', 21), { patientId: id, dedup: false }); await chwila();
+    const dawna = await kopia(a), adapter = magazyny.get(a), konto = (await a.listUsers())[0].userId;
+    const jedna = await dzien(a, id, '2026-12-14');
+    await poprawMase(a, id, '2026-12-14', 63);
+    const obca = structuredClone(await adapter.getSnapshotForUser(konto, jedna.snapshotId));
+    await poprawMase(a, id, '2026-12-14', 20);
+    await usunWizyte(a, id, '2026-12-14'); await usunWizyte(a, id, '2026-12-20');
+    await zmienDane(a, id, '2026-11-14');
+    const { visits } = await a.compareOlderVersion(dawna), zapis = adapter.commitVisitTrashForUser;
+    let n = 0;
+    adapter.commitVisitTrashForUser = async function (...x) {
+      n++;
+      if (co.startsWith('drugi') && n === 2) throw new Error('Zapis przerwany');
+      const wynik = await zapis.apply(this, x);
+      if (!co.startsWith('drugi') && n === 2) await adapter.putSnapshotForUser(konto, obca);
+      return wynik;
+    };
+    const wynik = await a.restoreOlderVersion(dawna, { visits });
+    expect(wynik.failed).toMatchObject([{ patientId: id, partial: true }]);
+    expect(await osoba(a, id)).toEqual(['Nowe Testowy', 'F']);
+  });
 });
