@@ -237,7 +237,9 @@ test('„Stabilizacja masy” z zapisanej wizyty: po pacjencie z zablokowaną st
   await expect.poll(() => pole(page)).toBe('stabilization');
 });
 
-test('nowa wizyta rozpoczęta w samodzielnym Klirensie i DocPro nie dostaje strategii z poprzedniej', async ({ page }) => {
+// Osobne kartoteki: pusta wizyta z Klirensu nie może decydować o pytaniach przy wczytaniu w DocPro.
+for (const [strona, przycisk] of [['/kalkulator-klirens.html', ''], ['/docpro.html?standalone=1', '#vildaLcmNew']])
+test(`nowa wizyta rozpoczęta w samodzielnym ${przycisk ? 'DocPro' : 'Klirensie'} nie dostaje strategii z poprzedniej`, async ({ page }) => {
   const dane = fictionalPatient({ firstName: 'Bartosz' }), wybor = { strategia: 'reduction', wzrostZakonczony: true };
   dane.plan = { ...dane.plan, ...wybor };
   const { ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true }, { a: fictionalPatient(), b: dane });
@@ -248,27 +250,21 @@ test('nowa wizyta rozpoczęta w samodzielnym Klirensie i DocPro nie dostaje stra
   });
   const [poprzednia] = await wizyty();
   expect(poprzednia.plan).toMatchObject(wybor);
-  const otworz = async (strona, przycisk) => {
-    await page.goto(strona, { waitUntil: 'load' });
-    await readyForPatient(page);
-    if (przycisk) await prepareDocProUserFlow(page);
-    await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-    await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
-    await page.locator(`.pt-row[data-patient-id="${ids.b}"] .pt-row-open`).click();
-    await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
-    if (przycisk) {
-      // Pusta nowa wizyta z Klirensu nie jest tu potrzebna.
-      await page.getByRole('button', { name: 'Odrzuć dane i wczytaj', exact: true }).click();
-      await page.locator(przycisk).click();
-    }
-    await expect.poll(async () => (await sesja()).patientId, { timeout: 20_000 }).toBe(ids.b);
-    await expect.poll(async () => (await sesja()).visitId).not.toBe(poprzednia.visit.visitId);
-  };
+  await page.goto(strona, { waitUntil: 'load' });
+  await readyForPatient(page);
+  if (przycisk) await prepareDocProUserFlow(page);
+  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
+  await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+  await page.locator(`.pt-row[data-patient-id="${ids.b}"] .pt-row-open`).click();
+  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
+  if (przycisk) await page.locator(przycisk).click();
+  await expect.poll(async () => (await sesja()).patientId, { timeout: 20_000 }).toBe(ids.b);
+  await expect.poll(async () => (await sesja()).visitId).not.toBe(poprzednia.visit.visitId);
+  if (!przycisk) {
+    expect((await sesja()).wybor).toEqual([]);
+    return;
+  }
 
-  await otworz('/kalkulator-klirens.html');
-  expect((await sesja()).wybor).toEqual([]);
-
-  await otworz('/docpro.html?standalone=1', '#vildaLcmNew');
   await page.locator('#height').fill('169');
   await page.locator('#weight').fill('77');
   await page.locator('#weight').blur();
