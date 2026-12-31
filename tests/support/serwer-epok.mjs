@@ -12,7 +12,7 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
   const calls = [], heads = new Map(), blobs = new Map();
   // The written code waits, as in the worker's recovery_case.js: every request gets a number, one number admits one device,
   // an objection moves both dates once. `shift` moves the server's time forward.
-  const hour = 3_600_000, day = 24 * hour, cases = new Map(), waiting = { shift: 0, objectedAt: null, loseRecover: false, delayRecover: 0 };
+  const hour = 3_600_000, day = 24 * hour, cases = new Map(), waiting = { shift: 0, objectedAt: null, loseRecover: false, delayRecover: 0, codeChangeAt: null };
   function checkCase(headers, deviceHash) {
     const now = Date.now() + waiting.shift, given = headers['x-recovery-case'];
     const number = given || String(cases.size + 1).padStart(4, '0') + '-M2XD-9RTA-HC6P-W3EN-5VJB';
@@ -24,6 +24,25 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
     if (now >= expiresAt) return invalid;
     if (item.device) return item.device === deviceHash ? null : [409, { error: { code: 'recovery_case_used' } }];
     return now >= opensAt ? null : [425, { error: { code: 'recovery_waiting' }, case: { number, openedAt: item.openedAt, opensAt, expiresAt, objected, now } }];
+  }
+  // P-OSTRZEZENIE-KODU, as in the worker's recovery_device.js: a device added by the code alone waits 7 days for its full rights.
+  const added = new Map(), serverNow = () => Date.now() + waiting.shift;
+  function rights(hash) {
+    const item = added.get(hash);
+    if (!item) return null;
+    return { addedAt: item.at, fullAt: item.readOnly ? null : item.fullAt, restricted: item.readOnly || serverNow() < item.fullAt, readOnly: item.readOnly };
+  }
+  function requests() {
+    const opened = [...cases.values()].map(item => item.openedAt);
+    if (!opened.length) return null;
+    const usual = Math.min(...opened) + 72 * hour, stopped = waiting.objectedAt !== null && waiting.objectedAt < usual + 14 * day;
+    return { firstAt: Math.min(...opened), lastAt: Math.max(...opened), opensAt: stopped ? Math.max(usual, waiting.objectedAt + 14 * day) : usual };
+  }
+  function warning(hash) {
+    const own = rights(hash);
+    if (own?.restricted) return own.readOnly ? { restrictedUntil: null, readOnly: true } : { restrictedUntil: own.fullAt };
+    const devices = [...added.keys()].filter(x => rights(x).restricted).length;
+    return requests() || devices || waiting.objectedAt !== null ? { recoveryNotice: { requests: requests(), devices, objectedAt: waiting.objectedAt } } : {};
   }
   function store(head, data) {
     heads.set(head.sequence, head);
@@ -84,6 +103,7 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
       if (action === 'recover') {
         if (removed.has(deviceHash)) return json(409, { error: { code: 'checkpoint_conflict' } });
         active.devices.add(deviceHash);
+        if (wait && !added.has(deviceHash)) added.set(deviceHash, { at: serverNow(), fullAt: serverNow() + 7 * day, readOnly: waiting.objectedAt !== null });
         if (wait) cases.get(req.headers()['x-recovery-case']).device = deviceHash;
         if (waiting.delayRecover) await new Promise(done => { setTimeout(done, waiting.delayRecover); });
         if (waiting.loseRecover) { waiting.loseRecover = false; return route.abort(); }
@@ -94,11 +114,27 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
     if (action === 'state') {
       const current = presented || active.head;
       if (holdState) { const barrier = holdState; holdState = null; barrier.enter(); await barrier.wait; }
-      return json(200, { ...current, recoveryRecipients: [] });
+      return json(200, { ...current, recoveryRecipients: [], ...warning(sha(bearer)) });
     }
     if (action === 'blob') {
       if (digest !== active.head.digest || sequence !== active.head.sequence) return json(409, {});
       return route.fulfill({ status: 200, headers, contentType: 'application/octet-stream', body: blobs.get(digest) });
+    }
+    if (rights(sha(bearer))?.restricted && (action !== 'commit' || rights(sha(bearer)).readOnly)) return json(423, { error: { code: 'recovery_device_restricted' } });
+    if (action === 'recovery-devices') {
+      return json(200, { devices: [...added.keys()].map(x => ({ deviceHash: x, ...rights(x) })), requests: requests(), objectedAt: waiting.objectedAt, freeChangeAt: null, codeChangeAt: waiting.codeChangeAt });
+    }
+    if (action === 'object-recovery' && req.method() === 'POST') {
+      waiting.objectedAt ??= serverNow();
+      for (const [hash, item] of added) if (rights(hash).restricted) item.readOnly = true;
+      return json(200, { ok: true, objectedAt: waiting.objectedAt });
+    }
+    if (action === 'review-recovery-device' && req.method() === 'POST') {
+      const { deviceHash, decision } = req.postDataJSON();
+      if (!added.has(deviceHash)) return json(409, {});
+      if (decision === 'confirm') Object.assign(added.get(deviceHash), { readOnly: false, fullAt: Math.min(added.get(deviceHash).fullAt, serverNow()) });
+      else { added.delete(deviceHash); active.devices.delete(deviceHash); removed.add(deviceHash); waiting.objectedAt ??= serverNow(); }
+      return json(200, { ok: true, objectedAt: waiting.objectedAt });
     }
     if (action === 'commit') {
       if (!data || digest !== sha(data) || sequence !== active.head.sequence + 1 ||
@@ -108,7 +144,7 @@ function fictionalAuthority({ missing = false, wait = false } = {}) {
     }
     return json(404, {});
   }
-  return { handle, calls, waiting, objectNow() { waiting.objectedAt = Date.now() + waiting.shift; },
+  return { handle, calls, waiting, addCase() { const number = String(cases.size + 1).padStart(4, '0') + '-M2XD-9RTA-HC6P-W3EN-5VJB'; cases.set(number, { openedAt: serverNow() }); return number; }, objectNow() { waiting.objectedAt = Date.now() + waiting.shift; },
     removeCaseDevice() {
       for (const item of cases.values()) if (item.device) { active.devices.delete(item.device); removed.add(item.device); delete item.device; }
       waiting.objectedAt ??= Date.now() + waiting.shift;

@@ -70,7 +70,7 @@
       present: function (view) { return !!obesityState(view); },
       describe: function (view) {
         var state = obesityState(view);
-        if (!state) return 'Lek i kontrole masy · Włączenie na razie w DocPro';
+        if (!state) return 'Lek i kontrole masy · Włączenie ' + (slotEvents() ? 'leczenia w rozpoczętej wizycie' : 'na razie w DocPro');
         return (state.course ? (state.closed ? 'Zakończone' : 'Aktywne') + (state.notes ? ' wg notatek' : '') + ' · ' : '') + 'pokaż przebieg leczenia';
       },
       open: function (view) { openSlot(view, OBESITY_MODULE); } },
@@ -972,14 +972,17 @@
       : check.state === 'other' ? ['W tej wizycie nie ma wpisów leczenia.', 'Wpisy są w ' + (date ? 'wizycie z\u00a0' + date : 'innej wizycie') + '. Sprawdź je, zanim dodasz Włączenie. Dodaje się je na razie w DocPro, w rozpoczętej wizycie.']
       : ['Nie zapisano jeszcze wpisów leczenia.', 'Pierwszym wpisem jest Włączenie. Dodaje się je na razie w DocPro, w rozpoczętej wizycie. Kolejne wpisy dodasz już tutaj przyciskiem „+\u00a0Kontynuacja”.'];
   }
+  function slotRetry(view) {
+    return button(view, 'Spróbuj ponownie', 'slot-retry', null, function () {
+      view.slotCheck = null; slotReloads.delete(view.patientId); render(view); slotSection(view, OBESITY_MODULE)?.focus({ preventScroll: true });
+    }, true);
+  }
   function renderSlotEmpty(view) {
     var state = view.slotCheck.state, text = slotTexts(view.slotCheck)[1], box = node('div', 'vpt-slot-empty'), actions = node('div', 'vpt-slot-actions');
     if (text) box.appendChild(node('p', '', text));
     box.appendChild(actions);
     if (state === 'error' || state === 'hidden') {
-      actions.appendChild(button(view, 'Spróbuj ponownie', 'slot-retry', null, function () {
-        view.slotCheck = null; slotReloads.delete(view.patientId); render(view); slotSection(view, OBESITY_MODULE)?.focus({ preventScroll: true });
-      }, true));
+      actions.appendChild(slotRetry(view));
     } else if ((state === 'empty' || state === 'other') && slotEvents()) {
       renderSlotEvent(view, box, actions);
     } else if (state === 'empty' || state === 'other') {
@@ -998,15 +1001,16 @@
     return box;
   }
   // Leczenie znane tylko z notatek o lekach: „+ Włączenie” pod kartą „wg notatek”, gdy wiadomo już, że Karta nie ukrywa wpisów
-  // (decyzja właściciela 2026-12-31). Za przełącznikiem.
+  // (decyzja właściciela 2026-12-31). Gdy pacjent może mieć wpisy, których nie widać, zamiast przycisku stoi ostrzeżenie. Za przełącznikiem.
   function notesStart(view, state) {
-    return !!state && state.notes && slotEvents() && !!view.slotCheck && /^(empty|other)$/.test(view.slotCheck.state);
+    return !!state && state.notes && slotEvents() && !!view.slotCheck && view.slotCheck.state !== 'reading';
   }
   function renderSlotNotes(view) {
-    var box = node('div', 'vpt-slot-empty'), actions = node('div', 'vpt-slot-actions'), text = slotTexts(view.slotCheck)[1];
+    var state = view.slotCheck.state, box = node('div', 'vpt-slot-empty'), actions = node('div', 'vpt-slot-actions'), text = slotTexts(view.slotCheck)[1];
     if (text) box.appendChild(node('p', '', text));
+    if (state === 'newest') return box;
     box.appendChild(actions);
-    renderSlotEvent(view, box, actions);
+    if (state === 'error' || state === 'hidden') actions.appendChild(slotRetry(view)); else renderSlotEvent(view, box, actions);
     return box;
   }
   // „+ Włączenie”; nieaktywny przycisk zostaje w kolejności Tab, a powód stoi stale pod nim. Zmiana wizyty i pierwszy odczyt
@@ -1084,7 +1088,7 @@
     var visible = !section.hidden && section.getClientRects().length > 0, now = {}, reading = false;
     [[place, '.vdo-listy'], [place + '-wpis', '[data-po-dzialaniu]']].forEach(function (item) {
       var line = panel.querySelector(item[1] + ':not([hidden])');
-      if (line && item[1] === '[data-po-dzialaniu]' && visible && !line.getClientRects().length) return;
+      if (line && visible && !line.getClientRects().length) return; // także linia zasłonięta w CSS przez komunikat o zapisie
       // Nowa Karta dopiero czyta listy: ukryta linia to jeszcze nie jej brak. Wynik sprawdzamy po odczycie.
       if (!line && said[item[0]] && panel.querySelector(item[1] + '[data-odczyt]')) { reading = true; return; }
       if ((line ? line.textContent : '') !== (said[item[0]] || '')) now[item[0]] = line ? line.textContent : '';

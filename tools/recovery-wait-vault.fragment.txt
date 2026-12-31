@@ -39,3 +39,8 @@ async function SyncEpochAsk(code,number) {
   try { await SyncEpochRequest(slotId,'recovery',capability,undefined,assertCurrent,proof); return null; }
   catch(error) { if(error.recoveryCase) return error.recoveryCase; throw error; }
 }
+function SyncEpochFullDevice(ctx) {
+  if(ctx?.remoteState?.restrictedUntil!==undefined) SyncEpochFail('SYNC_DEVICE_RESTRICTED',ctx.remoteState.readOnly===true
+    ? 'To urządzenie tylko czyta kartotekę. Potwierdź je najpierw na innym swoim urządzeniu.'
+    : 'To urządzenie dodano samym kodem odzyskiwania. Pełne prawa dostanie '+new Date(ctx.remoteState.restrictedUntil).toLocaleString('pl-PL',{dateStyle:'long',timeStyle:'short'})+' albo od razu po potwierdzeniu na innym Twoim urządzeniu.');
+}

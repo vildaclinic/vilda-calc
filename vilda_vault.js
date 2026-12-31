@@ -21100,7 +21100,7 @@ async function SyncEpochPrepare(password) {
   if(localStatus.relinkRequired) SyncEpochFail('SYNC_EPOCH_REPAIR_REQUIRED','Najpierw potwierdź bieżący dostęp do konta kodem odzyskiwania lub QR.');
   if(localStatus.retirementPending) SyncEpochFail('SYNC_EPOCH_PENDING','Najpierw dokończ przenoszenie danych dotychczasowej synchronizacji.');
   if(SyncEpochRequired() && !localStatus.active && !localStatus.pending && !localStatus.erased) SyncEpochFail('SYNC_EPOCH_REPAIR_REQUIRED','Użyj kodu odzyskiwania lub zatwierdzonego QR.');
-  if(localStatus.active && !localStatus.started) await SyncEpochContext(); account.assertCurrent();
+  if(localStatus.active && !localStatus.started) SyncEpochFullDevice(await SyncEpochContext()); account.assertCurrent();
   const draft=await v.VildaSyncEpoch.prepare(account); account.assertCurrent();
   if(!SyncEpochMarker()) SyncEpochMark(account.userId,false,'draft');
   return {recoveryCode:draft.recoveryCode};
@@ -21228,6 +21228,7 @@ async function SyncEpochContext(options) {
 async function SyncEpochSecrets() {
   const ctx=await SyncEpochContext();
   if(!ctx) return null;
+  SyncEpochFullDevice(ctx);
   const account=await SyncEpochAccount(), state=await v.VildaSyncEpoch.read(account);
   if(!state.active || state.active.epoch!==ctx.epoch || state.draft?.started) SyncEpochFail('SYNC_EPOCH_CHANGED','Uprawnienia urządzenia zmieniły się podczas operacji.');
   return {...ctx,epochKey:v.VildaSyncEpoch.decodeKey(state.active.epochKey)};
@@ -21283,6 +21284,11 @@ async function SyncEpochAsk(code,number) {
   const proof=number ? {'X-Recovery-Case':number,'X-Recovery-Device':await v.VildaSyncEpoch.digest(deviceCapability)} : {}; assertCurrent();
   try { await SyncEpochRequest(slotId,'recovery',capability,undefined,assertCurrent,proof); return null; }
   catch(error) { if(error.recoveryCase) return error.recoveryCase; throw error; }
+}
+function SyncEpochFullDevice(ctx) {
+  if(ctx?.remoteState?.restrictedUntil!==undefined) SyncEpochFail('SYNC_DEVICE_RESTRICTED',ctx.remoteState.readOnly===true
+    ? 'To urządzenie tylko czyta kartotekę. Potwierdź je najpierw na innym swoim urządzeniu.'
+    : 'To urządzenie dodano samym kodem odzyskiwania. Pełne prawa dostanie '+new Date(ctx.remoteState.restrictedUntil).toLocaleString('pl-PL',{dateStyle:'long',timeStyle:'short'})+' albo od razu po potwierdzeniu na innym Twoim urządzeniu.');
 }
 async function SyncEpochRequest(slotId,path,capability,body,assertCurrent,proof) {
   const response=await dn('/v4/slots/'+slotId+'/'+path,{method:body===undefined?'GET':'POST',cache:'no-store',redirect:'error',credentials:'omit',headers:{'Content-Type':'application/json',Authorization:'Bearer '+capability,...proof},body:JSON.stringify(body)});

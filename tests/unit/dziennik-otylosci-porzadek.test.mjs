@@ -1325,6 +1325,14 @@ describe('co Karta mówi o wersjach i o możliwej powtórce', () => {
       const B = nowe(); dodaj(B, dane({ height: 162 })); dodaj(B, dane({ height: 162, ...inny }));
       expect(dopiski(stan(B)), JSON.stringify(inny)).toEqual([]);
     }
+    // Różne leki to nie powtórka (decyzja właściciela 2026-12-31); inny preparat tej samej substancji nadal może nią być.
+    for (const [lek, ile] of [[{ drug: 'Mounjaro', substance: 'tirzepatyd' }, 0], [{ drug: 'Ozempic', substance: 'semaglutyd' }, 1]]) {
+      for (const type of ['start', 'continue', 'end']) {
+        const B = nowe(); dodaj(B, dane({ type, height: 162 })); dodaj(B, dane({ type, height: 162, ...lek }));
+        expect(dopiski(stan(B)), `${type} ${lek.drug}`).toHaveLength(ile);
+        expect(stan(B).punkty, 'oba wpisy zostają').toHaveLength(2);
+      }
+    }
     // Dawne punkty bez daty: bez dnia nie wiadomo, czy to ten sam pomiar.
     const bezDaty = { ...PUNKT, dateISO: '' };
     expect(dopiski(D.zloz([], [bezDaty, { ...bezDaty, id: '1713000000001-cd34e' }]))).toEqual([]);

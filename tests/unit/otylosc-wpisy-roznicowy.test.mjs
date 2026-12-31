@@ -652,7 +652,7 @@ describe('nazwane różnice: sprawdzenie wpisu a okno „+ Kontynuacja” / „P
     const { m, k } = await obie(Z, { data: DATA }, 1);
     expect(m).toMatchObject({ ok: true, pytania: [{ kod: 'cykl' }] });
     expect(m.pytania[0].tekst).toContain('powstanie osobny cykl 2 bez Włączenia');
-    expect(k).toEqual({ bledy: {}, przyciski: [], komunikat: 'Ta data nie należy do aktywnego cyklu leczenia. Nowy cykl zaczyna się od Włączenia — dodaj je w DocPro przy wizycie.' });
+    expect(k).toEqual({ bledy: {}, przyciski: [], komunikat: 'Ta data nie należy do aktywnego cyklu leczenia. Nowy cykl zaczyna się od Włączenia.' });
   });
 
   test('F12. data z przyszłości: oba pytają, innymi słowami', async () => {

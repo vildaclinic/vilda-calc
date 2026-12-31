@@ -362,6 +362,7 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
       if (retirementPending) {
         byId("syncEpochDescription").textContent = "Nowa synchronizacja jest ju\u017c przygotowana. Sprawd\u017a poprzedni\u0105 kartotek\u0119 i zako\u0144cz przej\u015bcie.";
       }
+      openCodeChange();
     } catch {
       if (current === generation) panel.hidden = true;
     }
@@ -378,6 +379,7 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     if (/RECOVERY.*(INVALID|MISMATCH)|BAD_RECOVERY/.test(key)) return "Wklej ca\u0142y kod z zapisanej kopii i spr\u00f3buj ponownie.";
     if (/CONFLICT|STALE|CHANGED|NOT_CAUGHT_UP/.test(key)) return "Stan synchronizacji uleg\u0142 zmianie. Zsynchronizuj urz\u0105dzenia i pon\u00f3w pr\u00f3b\u0119.";
     if (key === 'PRO_REQUIRED' || key === 'SYNC_BILLING_IDENTITY_REQUIRED') return error.message;
+    if (key === 'SYNC_DEVICE_RESTRICTED') return error.message;
     if (/RELINK|REVOKED|REPAIR_REQUIRED|GRANT_REQUIRED/.test(key)) return "Aby wznowi\u0107 synchronizacj\u0119, powi\u0105\u017c to urz\u0105dzenie przez QR lub u\u017cyj aktualnego kodu odzyskiwania.";
     if (/TEMPLATE|CLINICAL|WORKSPACE|PROTECTED/.test(key)) return "To konto korzysta z osobnej synchronizacji dokumentacji lub szablon\u00f3w. Doko\u0144cz jej obs\u0142ug\u0119 przed prze\u0142\u0105czeniem konta.";
     return "Nie uda\u0142o si\u0119 doko\u0144czy\u0107 operacji. Sprawd\u017a po\u0142\u0105czenie, has\u0142o i zapisany kod, po czym pon\u00f3w pr\u00f3b\u0119.";
@@ -478,6 +480,25 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     panel.open = true;
     password.focus();
   });
+  // P-OSTRZEZENIE-KODU: the notice sends the doctor straight to the code change, also when this page is already open.
+  function openCodeChange() {
+    try {
+      const asked = Number(win.sessionStorage.getItem("vilda-zmiana-kodu-v1"));
+      if (!asked || !userId() || panel.hidden) return;
+      win.sessionStorage.removeItem("vilda-zmiana-kodu-v1");
+      if (Math.abs(Date.now() - asked) > 60000) return;
+    } catch { return; }
+    const section = panel.closest("details.settings-accordion");
+    if (section) section.open = true;
+    panel.open = true;
+    const show = () => panel.scrollIntoView({ block: "start" });
+    show();
+    // The browser goes to the address anchor once more when the page finishes loading.
+    if (doc.readyState !== "complete") win.addEventListener("load", () => win.requestAnimationFrame(() => win.requestAnimationFrame(show)), { once: true });
+    password.focus({ preventScroll: true });
+  }
+  win.addEventListener("storage", event => { if (event.key === "vilda-zmiana-kodu-v1") openCodeChange(); });
+  doc.addEventListener("vilda:zmiana-kodu", openCodeChange);
   const revoke = byId("revokeDevicesBtn");
   if (revoke) revoke.addEventListener("click", event => {
     if (!userId() || panel.hidden) return;
