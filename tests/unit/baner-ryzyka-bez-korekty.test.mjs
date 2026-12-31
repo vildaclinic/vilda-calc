@@ -17,19 +17,20 @@ function ocen([sex, wiekMies, heightCm, przed, teraz, mies = 2], win) {
 }
 
 describe('baner ryzyka mówi to, co robi plan', () => {
-  // [opis, dane, utrzymanie w planie]
+  // [opis, dane, utrzymanie w planie, para pomiarów, z której jest powód]
+  // P-SPOZYCIE-OKRES (2026-12-30): baner kończy się zdaniem „Porównano…”. Zdania z P-BANER-BEZ-KOREKTY bez zmian.
   it.each([
-    ['K 65 l. 0 mies., 84 → 80 kg w miesiąc', ['F', 780, 165, 84, 80, 1], 1942],
-    ['M 70 l., 175 cm, 85 → 80 kg', ['M', 840, 175, 85, 80], null],
-    ['M 70 l., BMI 17,0 (sama niedowaga)', ['M', 840, 175, 52.06, 52.06], null],
-    ['M 10 l., 140 cm, 62 → 55 kg', ['M', 120, 140, 62, 55], null],
-  ])('%s: ostrzeżenie zostaje, baner bez korekty i bez liczby „po”', (_, dane, utrzymanie) => {
+    ['K 65 l. 0 mies., 84 → 80 kg w miesiąc', ['F', 780, 165, 84, 80, 1], 1942, ' Porównano: 84,0 kg (64 l. 11 mies.) i 80,0 kg (65 l. 0 mies.).'],
+    ['M 70 l., 175 cm, 85 → 80 kg', ['M', 840, 175, 85, 80], null, ' Porównano: 85,0 kg (69 l. 10 mies.) i 80,0 kg (70 l. 0 mies.).'],
+    ['M 70 l., BMI 17,0 (sama niedowaga)', ['M', 840, 175, 52.06, 52.06], null, ''],
+    ['M 10 l., 140 cm, 62 → 55 kg', ['M', 120, 140, 62, 55], null, ' Porównano: 62,0 kg (9 l. 10 mies.) i 55,0 kg (10 l. 0 mies.).'],
+  ])('%s: ostrzeżenie zostaje, baner bez korekty i bez liczby „po”', (_, dane, utrzymanie, porownano) => {
     const { plan, spozycie, baner } = ocen(dane, karta.win);
     expect(plan.risk.any).toBe(true);
     expect([plan.riskBezKorekty, spozycie.riskBezKorekty]).toEqual([true, true]);
     expect(plan.teeBaselineKcal).toBe(plan.teeRawKcal);
     if (utrzymanie) expect(Math.round(plan.teeBaselineKcal)).toBe(utrzymanie);
-    expect(baner).toBe(`Wykryto ryzyko zaburzeń odżywiania – oceń przyczynę. ${tekst(plan.risk.reasons.join(' '))} Zapotrzebowania energetycznego nie obniżono.`);
+    expect(baner).toBe(`Wykryto ryzyko zaburzeń odżywiania – oceń przyczynę. ${tekst(plan.risk.reasons.join(' '))} Zapotrzebowania energetycznego nie obniżono.${porownano}`);
   });
 
   it.each([
