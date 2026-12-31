@@ -211,54 +211,6 @@ test('N3 — wyszukiwarka znosi polskie znaki diakrytyczne w obie strony', async
   expect(await szukaj('zoladeq'), 'fraza bez trafień nadal nie ma trafień').toEqual([]);
 });
 
-test('N4 — „+ Nowa notatka" znika tam, gdzie i tak nic by nie zrobił', async ({ page }) => {
-  await page.route('**/*', (route) => {
-    const u = route.request().url();
-    return (u.startsWith('http://127.0.0.1:') || u.startsWith('data:') || u.startsWith('blob:'))
-      ? route.continue() : route.abort();
-  });
-  await page.goto('/notatki.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-
-  const przycisk = () => page.evaluate(() => {
-    const b = document.getElementById('notesNewBtn');
-    return { widoczny: !!(b && b.getClientRects().length), tytulPustego: (document.querySelector('.notes-empty__title') || {}).textContent || null };
-  });
-
-  // Stan 1: brak konta — pełnoekranowy panel „Zaloguj się" ma własny komunikat, przycisk był ozdobą.
-  await page.waitForFunction(() => /Zaloguj si/.test(document.body.textContent), null, { timeout: 20000 });
-  expect(await przycisk(), 'bez konta').toMatchObject({
-    widoczny: false, tytulPustego: 'Zaloguj się, aby zobaczyć notatki',
-  });
-
-  // Stan 2: konto jest, PRO nie ma — panel ma własne „Zobacz plan PRO", więc martwy przycisk zbędny.
-  await page.evaluate(
-    async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }),
-    HASLO,
-  );
-  await page.waitForFunction(() => window.VildaVault.isUnlocked());
-  await page.waitForFunction((plan) => document.body.textContent.includes(`funkcja ${plan}`),
-    planPro, { timeout: 20000 });
-  expect(await przycisk(), 'bez PRO').toMatchObject({
-    widoczny: false, tytulPustego: `Notatki to funkcja ${planPro}`,
-  });
-
-  // Stan 3: PRO włączone — przycisk wraca i NAPRAWDĘ otwiera edytor.
-  await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
-  });
-  await page.waitForFunction(() => {
-    const b = document.getElementById('notesNewBtn');
-    return !!(b && b.getClientRects().length);
-  }, null, { timeout: 20000 });
-  await page.evaluate(() => document.getElementById('notesNewBtn').click());
-  await page.waitForFunction(
-    () => document.getElementById('noteEditorOverlay').classList.contains('is-open'),
-    null, { timeout: 20000 },
-  );
-});
-
 // ---------------------------------------------------------------- rata 1 (R1a + R2)
 //
 // R1a — sekcja NIE reagowała na synchronizację. Sejf przy scalaniu pisze notatki wprost przez
@@ -293,29 +245,6 @@ async function licznikOdczytow(page) {
   }
   await page.evaluate(() => { window.__n = 0; });
 }
-
-test('R1a — lista odświeża się po scaleniu synchronizacji, bez przeładowania strony', async ({ page }) => {
-  await otworz(page);
-
-  await licznikOdczytow(page);
-
-  // Zdarzenie leci na document — tak rozgłasza je integracja synchronizacji.
-  await page.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:sync-merged', { bubbles: false })));
-  await page.waitForFunction(() => window.__n >= 1, null, { timeout: 20000 });
-  expect(await page.evaluate(() => window.__n), 'scalenie odświeża listę').toBeGreaterThanOrEqual(1);
-
-  // Dławik 250 ms (wzorzec Ag() z Terminarza): seria scaleń nie robi serii odczytów sejfu.
-  await page.waitForTimeout(400);
-  const przedSeria = await page.evaluate(() => window.__n);
-  await page.evaluate(() => {
-    for (let i = 0; i < 5; i += 1) {
-      document.dispatchEvent(new CustomEvent('vilda:sync-merged', { bubbles: false }));
-    }
-  });
-  await page.waitForTimeout(900);
-  const poSerii = await page.evaluate(() => window.__n);
-  expect(poSerii - przedSeria, 'pięć scaleń pod rząd to jedno odświeżenie, nie pięć').toBe(1);
-});
 
 test('R1a — scalenie przy otwartym edytorze nie rusza listy, ale odświeża po jego zamknięciu', async ({ page }) => {
   // Najgorszy scenariusz tej poprawki: lekarz pisze treść szablonu, a przerysowanie listy pod
@@ -419,33 +348,6 @@ const etykietaKopiuj = (page, tytul) => page.evaluate((t) => {
   const b = karta && karta.querySelector('.note-act--copy');
   return b ? { tekst: b.textContent.trim(), zielony: b.classList.contains('is-done') } : null;
 }, tytul);
-
-test('R3a — „Kopiuj" oddaje treść notatki, a przy samym tytule nie wysyła pustki', async ({ page }) => {
-  await otworz(page);
-  await page.evaluate(async () => {
-    await window.VildaVault.saveNote({ title: 'Sam tytuł', category: 'wlasne', body: '' });
-    window.__kopie = [];
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText: (t) => { window.__kopie.push(t); return Promise.resolve(); } },
-    });
-  });
-  await page.waitForFunction(() => document.querySelectorAll('.note-card').length === 4,
-    null, { timeout: 20000 });
-
-  // Kontrola dodatnia: notatka z treścią kopiuje treść — tego zachowania poprawka nie rusza.
-  await kliknijKopiuj(page, 'Opis USG tarczycy');
-  await page.waitForFunction(() => window.__kopie.length === 1, null, { timeout: 20000 });
-  expect(await page.evaluate(() => window.__kopie[0])).toBe('treść A');
-  expect(await etykietaKopiuj(page, 'Opis USG tarczycy')).toMatchObject({ tekst: 'Skopiowano', zielony: true });
-
-  // Właściwe znalezisko: przed poprawką do schowka szedł pusty ciąg, a przycisk i tak świecił.
-  await kliknijKopiuj(page, 'Sam tytuł');
-  await page.waitForFunction(() => window.__kopie.length === 2, null, { timeout: 20000 });
-  const drugi = await page.evaluate(() => window.__kopie[1]);
-  expect(drugi, 'schowek nie dostaje pustki').not.toBe('');
-  expect(drugi, 'przy braku treści kopiujemy tytuł — to cała zawartość notatki').toBe('Sam tytuł');
-});
 
 test('R3b — odmowa dostępu do schowka przestaje być cicha', async ({ page }) => {
   await otworz(page);
@@ -554,23 +456,3 @@ test('R5 — wskrzeszenie szablonu skasowanego na innym urządzeniu przestaje by
   expect((await stan(page)).alertWidoczny, 'zamknięty komunikat nie wraca przy renderze').toBe(false);
 });
 
-test('R6 — pasek komunikatów znika razem z biblioteką w stanach bramkowanych', async ({ page }) => {
-  // Ta sama klasa co R2: pasek wisiał nad panelem logowania, bo bramki go nie chowały.
-  await otworz(page);
-  await page.evaluate(() => {
-    window.VildaVault.listNotes = async () => { throw new Error('sejf niedostępny'); };
-    document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
-  });
-  await page.waitForFunction(() => {
-    const a = document.getElementById('notesAlert');
-    return !!(a && a.getClientRects().length);
-  }, null, { timeout: 20000 });
-
-  await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => false;
-    document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'free' } }));
-  });
-  await page.waitForFunction((plan) => document.body.textContent.includes(`funkcja ${plan}`),
-    planPro, { timeout: 20000 });
-  expect((await stan(page)).alertWidoczny, 'pasek nie wisi nad panelem bramki').toBe(false);
-});

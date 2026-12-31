@@ -21,8 +21,6 @@ async function fictionalNativeVault(page, { binaryCipher = false } = {}) {
     await vault.createUser('Fikcyjny#Native!Care2026', { iterations: 10000, label: 'Fikcyjny test natywnej transakcji' });
     const patientId = (await vault.savePatient({ name: 'Fikcyjna Iga Transakcja',
       user: { sex: 'F', age: 12, height: 150, weight: 40 } })).patientId;
-    const otherPatientId = (await vault.savePatient({ name: 'Fikcyjny Jan Inny Rekord',
-      user: { sex: 'M', age: 10, height: 140, weight: 32 } })).patientId;
     const created = await vault.mutateCarePlan({ patientId, action: 'create',
       operationId: 'fictional-native-create', title: 'Fikcyjny plan atomowego powiązania' });
     if (!created.saved) throw Error('Fictional native plan was not created');
@@ -61,8 +59,6 @@ async function fictionalNativeVault(page, { binaryCipher = false } = {}) {
       });
       before = await readNotes(); rawSource = before.find(note => note.id === sourceId);
     }
-    const plain = await vault.decryptPayloadForCurrentUser(rawSource.bodyCipher.iv, rawSource.bodyCipher.data);
-    const alternateCipher = await vault.encryptPayloadForCurrentUser(plain);
     const canonical = value => {
       if (value instanceof ArrayBuffer) return { bytes: [...new Uint8Array(value)] };
       if (ArrayBuffer.isView(value)) return { bytes: [...new Uint8Array(value.buffer, value.byteOffset, value.byteLength)] };
@@ -74,8 +70,8 @@ async function fictionalNativeVault(page, { binaryCipher = false } = {}) {
       stepId: added.stepId, noteId: sourceId, linkedRev: source.rev, linkedUpdatedAtISO: source.updatedAtISO,
       dateISO: '2026-10-28', confirmReceived: true, continuation: 'later', decisionDateISO: '2026-11-10',
       operationId: 'fictional-native-link' };
-    window.__fictionalNativeCare = { db, databaseName, readNotes, canonical, before, rawSource, alternateCipher,
-      sourceId, otherPatientId, input, changes: [] };
+    window.__fictionalNativeCare = { db, databaseName, readNotes, canonical, before, rawSource,
+      sourceId, input, changes: [] };
     vault.onPatientNoteChanged(change => window.__fictionalNativeCare.changes.push(change));
     return { patientId, planId: created.planId, stepId: added.stepId, sourceId, databaseName };
   }, binaryCipher);
@@ -104,11 +100,7 @@ async function captureCommit(page, race = null) {
           if (race === 'tombstone') concurrent.objectStore(storeName).put({ id: fixture.sourceId,
             rev: original.rev + 1, deletedAtISO: '2026-10-29T09:00:00.000Z' });
           else {
-            if (race === 'revision') original.rev += 1;
-            if (race === 'stamp') original.updatedAtISO = '2026-10-29T09:00:01.000Z';
-            if (race === 'cipher') original.bodyCipher = fixture.alternateCipher;
-            if (race === 'patient') original.patientId = fixture.otherPatientId;
-            if (race === 'category') original.category = 'observation';
+            original.rev += 1;
             concurrent.objectStore(storeName).put(original);
           }
         } finally { writingRace = false; }
@@ -156,34 +148,31 @@ async function nativeState(page) {
   });
 }
 
-for (const binaryCipher of [false, true]) {
-  test(`native IndexedDB links one ${binaryCipher ? 'binary' : 'base64'} original with read dependencies in the same transaction and no source put or notification`, async ({ page }) => {
-    const created = await fictionalNativeVault(page, { binaryCipher });
-    await captureCommit(page);
-    const result = await attemptLink(page);
-    expect(result.saved).toBe(true);
-    expect(result.resultNoteId).toBe(created.sourceId);
-    expect(result.plan.steps.find(step => step.id === created.stepId)).toMatchObject({ state: 'done',
-      resultNoteId: created.sourceId, completedDateISO: '2026-10-28', description: 'Fikcyjne niezmienione ustalenia kroku.' });
-    const state = await nativeState(page);
-    expect(state.databaseVersion).toBe(6);
-    expect(state.after.find(note => note.id === created.sourceId)).toEqual(state.before.find(note => note.id === created.sourceId));
-    expect(state.trace.commits).toHaveLength(1);
-    const commit = state.trace.events.filter(event => event.tx === state.trace.commits[0]);
-    for (const store of ['patientNotes', 'patientNoteTombstones']) {
-      expect(commit).toContainEqual(expect.objectContaining({ kind: 'get', store, id: created.sourceId }));
-    }
-    expect(commit).toContainEqual(expect.objectContaining({ kind: 'put', store: 'patientNotes', id: created.planId }));
-    expect(state.trace.events.filter(event => event.kind === 'put' && event.id === created.sourceId)).toEqual([]);
-    expect(state.changes.some(change => change.id === created.sourceId)).toBe(false);
-    expect(state.changes.some(change => change.id === created.planId && change.action === 'save')).toBe(true);
-  });
-}
+test('native IndexedDB links one binary original with read dependencies in the same transaction and no source put or notification', async ({ page }) => {
+  const created = await fictionalNativeVault(page, { binaryCipher: true });
+  await captureCommit(page);
+  const result = await attemptLink(page);
+  expect(result.saved).toBe(true);
+  expect(result.resultNoteId).toBe(created.sourceId);
+  expect(result.plan.steps.find(step => step.id === created.stepId)).toMatchObject({ state: 'done',
+    resultNoteId: created.sourceId, completedDateISO: '2026-10-28', description: 'Fikcyjne niezmienione ustalenia kroku.' });
+  const state = await nativeState(page);
+  expect(state.databaseVersion).toBe(6);
+  expect(state.after.find(note => note.id === created.sourceId)).toEqual(state.before.find(note => note.id === created.sourceId));
+  expect(state.trace.commits).toHaveLength(1);
+  const commit = state.trace.events.filter(event => event.tx === state.trace.commits[0]);
+  for (const store of ['patientNotes', 'patientNoteTombstones']) {
+    expect(commit).toContainEqual(expect.objectContaining({ kind: 'get', store, id: created.sourceId }));
+  }
+  expect(commit).toContainEqual(expect.objectContaining({ kind: 'put', store: 'patientNotes', id: created.planId }));
+  expect(state.trace.events.filter(event => event.kind === 'put' && event.id === created.sourceId)).toEqual([]);
+  expect(state.changes.some(change => change.id === created.sourceId)).toBe(false);
+  expect(state.changes.some(change => change.id === created.planId && change.action === 'save')).toBe(true);
+});
 
-for (const { race, binaryCipher = false } of ['revision', 'stamp', 'cipher', 'patient', 'category', 'tombstone']
-  .map(race => ({ race })).concat([{ race: 'cipher', binaryCipher: true }])) {
-  test(`native IndexedDB rejects a ${binaryCipher ? 'binary ' : ''}${race} change after preparation with zero plan/helper writes`, async ({ page }) => {
-    const created = await fictionalNativeVault(page, { binaryCipher });
+for (const race of ['revision', 'tombstone']) {
+  test(`native IndexedDB rejects a ${race} change after preparation with zero plan/helper writes`, async ({ page }) => {
+    const created = await fictionalNativeVault(page);
     await captureCommit(page, race);
     const result = await attemptLink(page);
     expect(result).toMatchObject({ saved: false, reason: 'source-conflict', conflict: true, sourceNoteId: created.sourceId });

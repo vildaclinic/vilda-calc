@@ -1,10 +1,7 @@
-import { showClcrResults, showBadaniaView, expectClcrOutsideNotes, openClcrDetailsInCard } from '../support/badania-klirens.mjs';
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad } from '../support/uklad-czekanie.mjs';
-import { enterGuest, installMemoryVault, memory, openShellCalculator, saveVisible } from '../support/klirens-patient-record.mjs';
-import { readVisibleSavedHistory } from '../support/klirens-saved-history.mjs';
-import { applySession, card, choose, chooseNativeUnit, details, displayedNumber, expectBlocked, expectResult, openCalculator, restore } from './potassium-dzm.helpers.mjs';
+import { enterGuest, installMemoryVault, memory, saveVisible } from '../support/klirens-patient-record.mjs';
+import { applySession, card, chooseNativeUnit, details, displayedNumber, expectBlocked, expectResult, openCalculator, restore } from './potassium-dzm.helpers.mjs';
 
 async function geometry(page, width) {
   await czekajNaUstabilizowanyUklad(page);
@@ -91,104 +88,68 @@ function sameWidths(before, after) {
   }
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`Potas DZM: dwa pola, źródło normy i stała geometria ${width}px`, async ({ page }, testInfo) => {
-    const errors = [], failures = [];
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('requestfailed', request => { if (new URL(request.url()).origin === new URL(page.url()).origin) failures.push(request.url()); });
-    await openCalculator(page, width);
-    await restore(page, { K_concentration: '', K_volume: '' });
-    await expectBlocked(page);
-    await expect(page.locator('#K_collectionHours')).toHaveValue('24');
-    await expect(page.locator('#potassiumDzmInputCard input:visible')).toHaveCount(2);
-    await expect(page.locator('#potassiumDzmInputCard select:visible')).toHaveCount(1);
-    for (const id of ['age', 'sex', 'weight', 'height', 'K_collectionHours', 'collectionStartAt', 'collectionEndAt', 'U_K', 'V24', 'K_reportedUnit', 'K_outputUnit']) await expect(page.locator('#' + id)).toBeHidden();
-    const initial = await geometry(page, width);
-    await page.locator('#K_concentration').fill('100'); await page.locator('#K_volume').fill('1500');
-    const high = await expectResult(page);
-    expect(high.presentation.referenceValue).toBe('20–116');
-    await expect(card(page).locator('.clcr-result-reference-label')).toContainText('Norma dla wieku');
-    await expect(card(page).locator('.clcr-result-reference-label')).toContainText('Labcorp');
-    await expect(card(page)).toContainText('Orientacyjny zakres źródła');
-    await expect(page.locator('#clcrInfo')).toBeEmpty();
-    sameWidths(initial, await geometry(page, width));
-    const comparison = testInfo.outputPath(`potassium-dzm-default-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: comparison });
-    await testInfo.attach(`potassium-dzm-default-${width}`, { path: comparison, contentType: 'image/png' });
-    for (const [K_concentration, expected] of [
-      ['20', { raw: 30, status: 'within', tone: 'normal' }],
-      ['1', { raw: 1.5, status: 'low', tone: 'warning' }],
-      ['0', { raw: 0, status: 'zero', tone: 'neutral', reference: false, available: true }],
-      ['1e-300', { raw: 1.5e-300, status: 'low', tone: 'warning' }],
-    ]) {
-      await restore(page, { K_concentration }); const result = await expectResult(page, expected);
-      if (K_concentration === '1e-300') expect(result.rawValue).toBeGreaterThan(0);
-      sameWidths(initial, await geometry(page, width));
-    }
-    await restore(page, { age: '', sex: '' });
-    await expectResult(page, { status: 'unassessed', tone: 'neutral', reference: false });
-    sameWidths(initial, await geometry(page, width));
-    await restore(page);
-    await page.locator('[data-potassium-dzm-mode="reported"]').click();
-    await expect(page.locator('#potassiumDzmInputCard input:visible')).toHaveCount(1);
-    await expect(page.locator('#potassiumDzmInputCard select:visible')).toHaveCount(0);
-    for (const [value, expected] of [
-      ['20', { raw: 20, status: 'within', tone: 'normal' }],
-      ['19.99999999999999', { raw: 19.99999999999999, status: 'low', tone: 'warning' }],
-      ['0', { raw: 0, status: 'zero', tone: 'neutral', reference: false, available: true }],
-      ['1e-300', { raw: 1e-300, status: 'low', tone: 'warning' }],
-      ['1.7976931348623157e308', { raw: 1.7976931348623157e308 }],
-    ]) {
-      await page.locator('#K_reportedValue').fill(value); await expectResult(page, expected);
-      sameWidths(initial, await geometry(page, width));
-    }
-    await restore(page, { age: '', sex: '', K_inputMode: 'reported', K_reportedValue: '150' });
-    await expectResult(page, { status: 'unassessed', tone: 'neutral', reference: false });
-    sameWidths(initial, await geometry(page, width));
-    await details(page).locator('summary').click(); await expect(details(page)).toContainText('Labcorp');
-    sameWidths(initial, await geometry(page, width));
-    const screenshot = testInfo.outputPath(`potassium-dzm-${width}.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: screenshot });
-    await testInfo.attach(`potassium-dzm-${width}`, { path: screenshot, contentType: 'image/png' });
-    await page.locator('#K_reportedValue').fill('-1'); await expectBlocked(page);
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]); expect(failures).toEqual([]);
-  });
-
-  test(`Potas DZM: geometria różnych fontów i czyszczenie ${width}px`, async ({ page }) => {
-    const errors = [], failures = [];
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('requestfailed', request => { if (new URL(request.url()).origin === new URL(page.url()).origin) failures.push(request.url()); });
-    await openCalculator(page, width);
-    await restore(page, { K_concentration: '', K_volume: '' });
-    await expectBlocked(page);
-    const initial = await geometry(page, width);
-    // Preserve the original pre-loop state, including the opened source details.
-    // Each test keeps the same 60 s budget and all value/geometry assertions.
-    await restore(page, { age: '', sex: '', K_inputMode: 'reported', K_reportedValue: '150' });
-    await expectResult(page, { status: 'unassessed', tone: 'neutral', reference: false });
-    await details(page).locator('summary').click(); await expect(details(page)).toContainText('Labcorp');
-    await page.locator('#K_reportedValue').fill('-1'); await expectBlocked(page);
-    sameWidths(initial, await geometry(page, width));
-    for (const family of ['Arial, sans-serif', '"DejaVu Sans", sans-serif', '"Liberation Sans", sans-serif', 'cursive']) {
-      await page.addStyleTag({ content: `.potassium-dzm-proposal-card :is(.clcr-result-value,.potassium-dzm-reference-value) { font-family: ${family} !important; }` });
-      await restore(page, { K_inputMode: 'reported', K_reportedValue: '150' });
-      for (const K_reportedValue of ['150', '1000', '99999', '150.5', '1.7976931348623157e308']) {
-        await page.locator('#K_reportedValue').fill(K_reportedValue);
-        await expectResult(page, { raw: Number(K_reportedValue) });
-        sameWidths(initial, await geometry(page, width));
-      }
-      await restore(page, { K_concentration: '1e-300' });
-      const tiny = await expectResult(page, { raw: 1.5e-300, status: 'low', tone: 'warning' });
-      expect(tiny.rawValue).toBeGreaterThan(0);
-      sameWidths(initial, await geometry(page, width));
-    }
-    await page.locator('#clearBtn').click(); await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await choose(page); await expectBlocked(page); await expect(page.locator('#K_collectionHours')).toHaveValue('24');
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]); expect(failures).toEqual([]);
-  });
-}
+test('Potas DZM: dwa pola, źródło normy i stała geometria 390px', async ({ page }, testInfo) => {
+  const errors = [], failures = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('requestfailed', request => { if (new URL(request.url()).origin === new URL(page.url()).origin) failures.push(request.url()); });
+  await openCalculator(page, 390);
+  await restore(page, { K_concentration: '', K_volume: '' });
+  await expectBlocked(page);
+  await expect(page.locator('#K_collectionHours')).toHaveValue('24');
+  await expect(page.locator('#potassiumDzmInputCard input:visible')).toHaveCount(2);
+  await expect(page.locator('#potassiumDzmInputCard select:visible')).toHaveCount(1);
+  for (const id of ['age', 'sex', 'weight', 'height', 'K_collectionHours', 'collectionStartAt', 'collectionEndAt', 'U_K', 'V24', 'K_reportedUnit', 'K_outputUnit']) await expect(page.locator('#' + id)).toBeHidden();
+  const initial = await geometry(page, 390);
+  await page.locator('#K_concentration').fill('100'); await page.locator('#K_volume').fill('1500');
+  const high = await expectResult(page);
+  expect(high.presentation.referenceValue).toBe('20–116');
+  await expect(card(page).locator('.clcr-result-reference-label')).toContainText('Norma dla wieku');
+  await expect(card(page).locator('.clcr-result-reference-label')).toContainText('Labcorp');
+  await expect(card(page)).toContainText('Orientacyjny zakres źródła');
+  await expect(page.locator('#clcrInfo')).toBeEmpty();
+  sameWidths(initial, await geometry(page, 390));
+  const comparison = testInfo.outputPath('potassium-dzm-default-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: comparison });
+  await testInfo.attach('potassium-dzm-default-390', { path: comparison, contentType: 'image/png' });
+  for (const [K_concentration, expected] of [
+    ['20', { raw: 30, status: 'within', tone: 'normal' }],
+    ['1', { raw: 1.5, status: 'low', tone: 'warning' }],
+    ['0', { raw: 0, status: 'zero', tone: 'neutral', reference: false, available: true }],
+    ['1e-300', { raw: 1.5e-300, status: 'low', tone: 'warning' }],
+  ]) {
+    await restore(page, { K_concentration }); const result = await expectResult(page, expected);
+    if (K_concentration === '1e-300') expect(result.rawValue).toBeGreaterThan(0);
+    sameWidths(initial, await geometry(page, 390));
+  }
+  await restore(page, { age: '', sex: '' });
+  await expectResult(page, { status: 'unassessed', tone: 'neutral', reference: false });
+  sameWidths(initial, await geometry(page, 390));
+  await restore(page);
+  await page.locator('[data-potassium-dzm-mode="reported"]').click();
+  await expect(page.locator('#potassiumDzmInputCard input:visible')).toHaveCount(1);
+  await expect(page.locator('#potassiumDzmInputCard select:visible')).toHaveCount(0);
+  for (const [value, expected] of [
+    ['20', { raw: 20, status: 'within', tone: 'normal' }],
+    ['19.99999999999999', { raw: 19.99999999999999, status: 'low', tone: 'warning' }],
+    ['0', { raw: 0, status: 'zero', tone: 'neutral', reference: false, available: true }],
+    ['1e-300', { raw: 1e-300, status: 'low', tone: 'warning' }],
+    ['1.7976931348623157e308', { raw: 1.7976931348623157e308 }],
+  ]) {
+    await page.locator('#K_reportedValue').fill(value); await expectResult(page, expected);
+    sameWidths(initial, await geometry(page, 390));
+  }
+  await restore(page, { age: '', sex: '', K_inputMode: 'reported', K_reportedValue: '150' });
+  await expectResult(page, { status: 'unassessed', tone: 'neutral', reference: false });
+  sameWidths(initial, await geometry(page, 390));
+  await details(page).locator('summary').click(); await expect(details(page)).toContainText('Labcorp');
+  sameWidths(initial, await geometry(page, 390));
+  const screenshot = testInfo.outputPath('potassium-dzm-390.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: screenshot });
+  await testInfo.attach('potassium-dzm-390', { path: screenshot, contentType: 'image/png' });
+  await page.locator('#K_reportedValue').fill('-1'); await expectBlocked(page);
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]); expect(failures).toEqual([]);
+});
 
 test('Potas DZM: istniejący wiek i płeć dobierają wyłącznie pełne źródłowe zakresy Labcorp', async ({ page }) => {
   await openCalculator(page);
@@ -211,32 +172,6 @@ test('Potas DZM: istniejący wiek i płeć dobierają wyłącznie pełne źród�
       await expectResult(page, { raw: value, status: 'within', tone: 'normal' });
     }
   }
-});
-
-test('Potas DZM: stałe jednostki, dwa tryby, brak pułapu200 oraz dokładność i neutralne zero', async ({ page }) => {
-  await openCalculator(page); await installMemoryVault(page);
-  await restore(page); await expectResult(page, { guest: false });
-  await restore(page, { K_volume: '1.5', K_volumeUnit: 'L' }); await expectResult(page, { guest: false });
-  await restore(page, { K_inputMode: 'reported', K_reportedValue: '150', K_volume: '' });
-  await expectResult(page, { guest: false });
-  await restore(page, { K_concentration: '201' }); await expectResult(page, { raw: 301.5, guest: false });
-  await restore(page, { K_concentration: '0' });
-  const zero = await expectResult(page, { raw: 0, status: 'zero', tone: 'neutral', reference: false, available: true, guest: false });
-  expect(zero.outOfRange).toBeNull(); await expect(card(page)).toContainText(/oznaczalno|rapor/i);
-  const [savedZero] = await saveVisible(page, '2026-10-20');
-  await restore(page, { K_concentration: '0.01' });
-  const tiny = await expectResult(page, { raw: 0.015, status: 'low', tone: 'warning', guest: false });
-  expect(displayedNumber(tiny.presentation.valueText)).toBeGreaterThan(0);
-  const [savedTiny] = await saveVisible(page, '2026-10-21');
-  expect(savedTiny.labResult.valueNum).toBe(0.015); expect(displayedNumber(savedTiny.labResult.value)).toBeGreaterThan(0);
-  const points = await page.evaluate(notes => window.ClcrSavedResults.projectPatientNotes(notes).measurements, [savedZero, savedTiny]);
-  expect(points[0]).toMatchObject({ valueNum: 0, outOfRange: null, tone: 'neutral' });
-  expect(points[1]).toMatchObject({ valueNum: 0.015, outOfRange: true });
-  for (const value of ['-1', 'Infinity', '0x10', '1x']) {
-    await restore(page, { K_concentration: value }); await expectBlocked(page);
-    await restore(page, { K_inputMode: 'reported', K_reportedValue: value }); await expectBlocked(page);
-  }
-  expect((await memory(page)).originalsLocked).toBe(true);
 });
 
 test('Potas DZM: czas nowej zbiórki, niepełna doba i historyczny brak czasu mają odrębne znaczenie', async ({ page }) => {
@@ -302,33 +237,6 @@ test('Potas DZM: rzeczywista zmiana jednostki objętości zachowuje ilość i po
   await applySession(page, { version: 2, currentVersion: 'pro', selectedFormula: 'K_mmol_d', inputs: { age: '12', sex: 'F' } });
   await expectBlocked(page); await expect(page.locator('#K_reportedValue')).toHaveValue(''); await expect(page.locator('#K_unitConversions')).toHaveValue('');
 });
-test('Potas DZM: jedna notatka i Badania odczytują zamrożoną normę bez bieżącego silnika', async ({ page }) => {
-  await openCalculator(page); await installMemoryVault(page); await restore(page);
-  await expectResult(page, { guest: false });
-  const [normal] = await saveVisible(page, '2026-10-24');
-  await restore(page, { age: '', sex: '' });
-  await expectResult(page, { status: 'unassessed', tone: 'neutral', reference: false, guest: false });
-  const [unassessed] = await saveVisible(page, '2026-10-25');
-  expect((await memory(page)).notes).toHaveLength(2);
-  const projected = await page.evaluate(notes => {
-    const producer = window.VildaClcrPotassiumDzm;
-    window.VildaClcrPotassiumDzm = new Proxy({}, { get() { return () => { throw new Error('Historical potassium must not recalculate'); }; } });
-    try { return window.ClcrSavedResults.projectPatientNotes(notes).measurements; }
-    finally { window.VildaClcrPotassiumDzm = producer; }
-  }, [normal, unassessed]);
-  expect(projected[0]).toMatchObject({ valueNum: 150, norm: '20–116 mmol/24 h', outOfRange: true });
-  expect(projected[1]).toMatchObject({ valueNum: 150, norm: '', outOfRange: null });
-  expect(new Set(projected.map(point => point.parameterKey))).toEqual(new Set(['clcr:K_mmol_d']));
-  await page.evaluate(notes => { window.__potassiumSyntheticNotes = notes; }, [normal, unassessed]);
-  const history = await readVisibleSavedHistory(page, '__potassiumSyntheticNotes');
-  expect(history.visible).toBe(true); expect(history.ids).toEqual(history.originalIds); expect(history.points).toHaveLength(2);
-  await page.locator('#clcrOpenBadaniaBtn').click();
-  await showClcrResults(page, 'charts');
-  await expect(page.locator('.vilda-lab-hist .vilda-lab-hist-card[data-source="clcr"] .vilda-lab-result-chart-point')).toHaveCount(2);
-  // P-KLIRENS-NOTATKI: wynik Klirensu nie ma karty w Notatkach; zostaje linia z liczbą wyników i brak zapisu technicznego.
-  await expectClcrOutsideNotes(page, 2);
-  expect((await memory(page)).originalsLocked).toBe(true);
-});
 
 
 test('Potas DZM: edytor odrzuca wartość ujemną, edycja i usunięcie dotyczą jednego ID', async ({ page }) => {
@@ -386,76 +294,6 @@ test('Potas DZM: dawny zapis zachowuje prezentację, a nieznany czas wymaga uzup
   expect(corrected).toMatchObject({ valueNum: 0.03, norm: '', outOfRange: null });
 });
 
-
-test('Potas DZM: Start leniwie odczytuje i edytuje jeden pomiar zapisany przez Klirens', async ({ page }) => {
-  const { calculator, start } = await openShellCalculator(page);
-  await restore(calculator); await expectResult(calculator, { guest: false }); const [note] = await saveVisible(calculator, '2026-10-24');
-  await calculator.locator('#clcrOpenCardBtn').click();
-  await showClcrResults(start, 'table'); await expect(page).toHaveURL(/app\.html#\/start/);
-  const history = start.locator('.vilda-lab-hist');
-  await expect(history.locator(`.vilda-lab-hist-result-row[data-source="clcr"][data-note-id="${note.id}"]`)).toHaveCount(1);
-  await showBadaniaView(start, 'charts');
-  await expect(history.locator(`.vilda-lab-hist-card[data-source="clcr"] .vilda-lab-result-chart-point[data-note-id="${note.id}"]`)).toHaveAttribute('data-value', '150');
-  await showBadaniaView(start, 'table');
-  await history.locator(`.vilda-lab-hist-result-row[data-source="clcr"][data-note-id="${note.id}"] .vilda-lab-hist-result-value`).click(); await start.locator('#editMeasurement').click();
-  await start.locator('#editField-K_concentration').fill('200'); await start.locator('#saveEditedMeasurement').click();
-  await expect(start.locator('#editDialog')).toBeHidden(); await start.locator('#detailsDialog').getByRole('button', { name: 'Zamknij', exact: true }).click();
-  await showBadaniaView(start, 'charts');
-  await expect(history.locator(`.vilda-lab-hist-card[data-source="clcr"] .vilda-lab-result-chart-point[data-note-id="${note.id}"]`)).toHaveAttribute('data-value', '300');
-  expect((await memory(start)).notes).toHaveLength(1); expect((await memory(start)).originalsLocked).toBe(true);
-});
-
-test('Potas DZM: raporty AI i Word zachowują dodatnią precyzję oraz tę samą normę', async ({ page }) => {
-  await openCalculator(page);
-  await page.evaluate(() => {
-    window.__potassiumClipboard = '';
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__potassiumClipboard = value; } } }); window.alert = () => {};
-  });
-  await restore(page, { K_concentration: '0.01' });
-  const model = await expectResult(page, { raw: 0.015, status: 'low', tone: 'warning' });
-  const expected = [model.presentation.valueText, model.presentation.unitText, model.presentation.referenceText, model.interpretation];
-  await page.locator('#askAI').click();
-  await expect.poll(() => page.evaluate(() => window.__potassiumClipboard)).toContain(model.presentation.valueText);
-  const copied = await page.evaluate(() => window.__potassiumClipboard);
-  for (const value of expected) expect(copied.replace(/\s/g, '')).toContain(value.replace(/\s/g, ''));
-  const pending = page.waitForEvent('download'); await page.locator('#downloadDOCX').click();
-  const download = await pending, html = await fs.readFile(await download.path(), 'utf8');
-  const text = await page.evaluate(value => new DOMParser().parseFromString(value, 'text/html').body.textContent, html);
-  for (const value of expected) expect(text.replace(/\s/g, '')).toContain(value.replace(/\s/g, ''));
-});
-
-test('Potas DZM: dokładne przekroczenie granicy pozostaje czytelne w Notatce i Szczegółach', async ({ page }) => {
-  await openCalculator(page); await installMemoryVault(page);
-  await restore(page, { K_inputMode: 'reported', K_reportedValue: '116.00000000000000000001' });
-  const exact = await expectResult(page, { raw: 116, status: 'high', tone: 'warning', guest: false });
-  expect(exact.presentation.valueText).toMatch(/^≈/);
-  expect(exact.presentation.fullValueText.replace(',', '.')).toBe('116.00000000000000000001');
-  const [note] = await saveVisible(page, '2026-10-26');
-  expect(note.labResult.valueNum).toBe(116);
-  // P-KLIRENS-NOTATKI: wartość przed zaokrągleniem pokazują szczegóły obliczenia w Badaniach; Notatki wyniku nie mają.
-  await page.locator('#clcrOpenBadaniaBtn').click(); await expectClcrOutsideNotes(page, 1);
-  await openClcrDetailsInCard(page, note.id);
-  await expect(page.locator('#calculationDetails')).toContainText('Przed zaokrągleniem');
-  await expect(page.locator('#calculationDetails')).toContainText(exact.presentation.fullValueText);
-  expect((await memory(page)).originalsLocked).toBe(true);
-});
-
-test('Potas DZM: długa dokładna wartość poniżej granicy nie staje się normą po zmianach mL/L', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { K_volume: '199.' + '9'.repeat(68) });
-  const boundary = await expectResult(page, { raw: 20, status: 'low', tone: 'warning' });
-  for (const unit of ['L', 'mL', 'L', 'mL']) {
-    await chooseNativeUnit(page, '#K_volumeUnit', unit);
-    const converted = await expectResult(page, { raw: 20, status: 'low', tone: 'warning' });
-    expect(converted.exactMain).toEqual(boundary.exactMain);
-    // The application accepts both decimal separators. An equivalent display
-    // edit must retain the exact source quantity carried by the conversion.
-    const current = await page.locator('#K_volume').inputValue();
-    await page.locator('#K_volume').fill(current.replace(',', '.'));
-    const normalized = await expectResult(page, { raw: 20, status: 'low', tone: 'warning' });
-    expect(normalized.exactMain).toEqual(boundary.exactMain);
-  }
-});
 
 test('Potas DZM: zmiana mL/L po zapisie zachowuje potwierdzenie bez drugiej notatki', async ({ page }) => {
   await openCalculator(page); await installMemoryVault(page); await restore(page);

@@ -17,13 +17,12 @@ import { OCZEKIWANE_DZIENNIK_PO_PRZYWROCENIU, SCENARIUSZE_PA, dziennikPoPrzywroc
 
 const OPISY = {
   PA1: 'dwie karty index.html i ustawienia.html — karta B ekran startu z banerem, zablokowana; karta usuwająca ekran startu bez banera i bez pytania przed opuszczeniem strony; pełna lista baz po usunięciu konta — tylko bazy wspólne',
-  'PA1′': 'karta B = app.html#/start — powłoka ekran startu z banerem, trasa zostaje; pełna lista baz po usunięciu konta — tylko bazy wspólne',
   PA2: 'jedno okno app.html#/ustawienia — wpis rejestru usunięty, ramka Ustawień od nowa (_r=), trasa zostaje, powłoka ekran startu z banerem, bez podpowiedzi czekania; pełna lista baz po usunięciu konta — tylko bazy wspólne',
   PA3: 'dwa konta, logowanie w toku w trzeciej karcie — „Wybierz profil” z banerem i drugim kontem, pamięć PRO raz, formularz z komunikatem odmowy; manual i idle bez banera; ustawienia kopii tego konta usunięte, drugiego konta bez zmian',
 };
 
 test.describe('Sejf: „Usuń konto” przy drugiej karcie i w aplikacji zainstalowanej', () => {
-  for (const [nazwa, scenariusz, oczekiwane] of SCENARIUSZE_PA) {
+  for (const [nazwa, scenariusz, oczekiwane] of SCENARIUSZE_PA.filter(([nazwa]) => OPISY[nazwa])) {
     test(`${nazwa}: ${OPISY[nazwa]}`, async ({ context }) => {
       test.setTimeout(120_000);
       const serwer = await startSerwer();

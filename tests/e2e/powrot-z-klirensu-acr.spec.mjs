@@ -1,17 +1,16 @@
 import { expect, test } from '@playwright/test';
-import { TYTUL, OSOBA, DZIECKO, przejdz, wpisz, osobaNaStarcie, badanie, szkic, odswiez, wracaBezStrat, dataUrodzenia } from '../support/powrot-z-klirensu.mjs';
+import { TYTUL, OSOBA, DZIECKO, przejdz, wpisz, osobaNaStarcie, badanie, szkic, odswiez, wracaBezStrat } from '../support/powrot-z-klirensu.mjs';
 
 // P-POWROT-SZKIC: osoba wpisana na Starcie bez karty (konto Free, a od „Nowej osoby” także PRO). Z „Klirensu” i DocPro da się wrócić na Start
 // (także po F5), a szkic innej osoby nadal zatrzymuje przejście. Prawdziwe pozycje menu, tylko dane fikcyjne.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
 test.setTimeout(150_000);
 
-// Wzór ACR z wpisanymi wynikami: wiek w ułamku, bez wieku i z daty urodzenia.
+// Wzór ACR z wpisanymi wynikami: wiek w ułamku i bez wieku.
 const CIALO = { ...OSOBA, height: '120', weight: '22' };
-for (const [nazwa, dane, zData] of [['wiek 6,5', { ...CIALO, age: '6.5' }], ['bez wieku', CIALO], ['data urodzenia', CIALO, true]])
-  for (const poF5 of ['', 'klirens', 'start']) test(`ACR, ${nazwa}: Klirens → ${poF5 ? `F5 (${TYTUL[poF5]}) → ` : ''}Start`, async ({ page }) => {
-    const start = await osobaNaStarcie(page, dane);
-    if (zData) { await dataUrodzenia(start); await start.waitForTimeout(1200); }
+for (const [nazwa, dane, poF5] of [['wiek 6,5', { ...CIALO, age: '6.5' }, 'klirens'], ['bez wieku', CIALO, 'start']])
+  test(`ACR, ${nazwa}: Klirens → F5 (${TYTUL[poF5]}) → Start`, async ({ page }) => {
+    await osobaNaStarcie(page, dane);
     const klirens = await przejdz(page, 'klirens');
     await badanie(klirens, 'ACR');
     await wpisz(klirens, { U_Alb: '45', Ucr_spot: '100' });

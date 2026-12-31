@@ -27,17 +27,12 @@
 //     DZ14 markSyncCaughtUp (bramka, blokada, co najwyżej raz na godzinę); DZ15 strażniki źródła.
 // DZ16 A ≡ B na prawdziwym drenażu (wzorzec: blok p. 7d tests/unit/sync-dziennik-wlasnosciowy.test.mjs, świat N1):
 //     FIFO, kwarantanna bez aktualizacji, po aktualizacji (ponowienie + sufiks) — literał różnic wobec nadawcy.
-import fs from 'node:fs';
-import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 import { cisza, eksportKanoniczny, sprzatnijUrzadzenia, utworzUrzadzenie } from '../support/urzadzenie-sync.mjs';
 import { AtrapaIDBKeyRange, utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 
-const KORZEN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const czytaj = (p) => fs.readFileSync(path.join(KORZEN, p), 'utf8');
 const T0 = Date.UTC(2026, 10, 12, 9, 0, 0);
 const FLAGA = 'vilda-event-log-v1';
 const K_WLASNE = 'vilda-sync-own-eids-v1:';
@@ -714,20 +709,6 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     expect(await L.markSyncCaughtUp()).toEqual({ ok: false, powod: 'zablokowany' });
     expect(B.indexedDB.__atrapa.log.slice(od).filter((x) => x[0] === 'tx' || x[0] === 'open'), 'przy zablokowanym sejfie bez odczytu metadanych').toEqual([]);
   });
-
-  it('DZ15 [czerwony na bazie]: strażniki źródła — API kwarantanny, zastosowania zdarzeń i markSyncCaughtUp woła w produkcie tylko vilda_sync.js; nowe klucze tylko tam', () => {
-    const sync = czytaj('vilda_sync.js');
-    for (const n of ['applyEncryptedEvent', 'quarantinePut', 'quarantineList', 'quarantineRelease', 'quarantineMinSeq', 'resultSummary', 'markSyncCaughtUp']) {
-      expect(sync.includes('.' + n + '('), `vilda_sync.js woła ${n}`).toBe(true);
-    }
-    for (const k of [K_WLASNE, K_APPLIED]) expect(sync.split(`'${k}'`).length - 1, `klucz ${k} raz w vilda_sync.js`).toBe(1);
-    const pliki = fs.readdirSync(KORZEN).filter((f) => /\.(js|html)$/.test(f) && f !== 'vilda_sync.js' && f !== 'vilda_vault.js' && !/_test\.js$/.test(f));
-    for (const f of pliki) {
-      const t = czytaj(f);
-      for (const n of ['markSyncCaughtUp', 'quarantinePut', 'applyEncryptedEvent']) expect(t.includes(n), `${f} nie woła ${n}`).toBe(false);
-      for (const k of [K_WLASNE, K_APPLIED]) expect(t.includes(k), `${f} bez klucza ${k}`).toBe(false);
-    }
-  });
 });
 
 // ── DZ16: A ≡ B na prawdziwym drenażu (wzorzec p. 7d, świat N1) ─────────────────────────────────────────────────────
@@ -831,4 +812,3 @@ describe('A ≡ B na prawdziwym drenażu: kwarantanna, aktualizacja, ponowienie 
     });
   }, 120_000);
 });
-

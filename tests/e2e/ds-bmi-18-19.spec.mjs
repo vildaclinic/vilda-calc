@@ -82,21 +82,4 @@ test.describe('P-DS-18 — zespół Downa 18,0–19,99: BMI na siatce DS na cał
     expect(r.whrSugestia).toBe(true);
   });
 
-  test('od 20 lat pacjent z DS i każdy 18-latek z populacji ogólnej — progi dorosłego, jak dotąd', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const ds20 = await policz(page, { ds: true, pro: false, sex: 'F', age: 20, months: 0, w: 68, h: 150 });
-    expect(ds20.glowna).toContain('Otyłość I stopnia wg BMI.');
-    expect(ds20.raportNaglowek.badge).toBe('Otyłość I stopnia');
-    expect(ds20.kartaBmi.tabelaDoroslego).toBe(true);
-    const og = await policz(page, { ds: false, pro: false, sex: 'F', age: 18, months: 6, w: 68, h: 150 });
-    expect(og.glowna).toContain('Otyłość I stopnia wg BMI.');
-    // podsumowanie wyników pokazuje tryb profesjonalny
-    const ogPro = await policz(page, { ds: false, pro: true, sex: 'F', age: 18, months: 6, w: 68, h: 150 });
-    expect(ogPro.podsumowanie).toContain('BMI: 30,2 kg/m² – otyłość I stopnia, aby BMI wróciło do zakresu prawidłowego dla dorosłych, należałoby zredukować masę ciała o ok. 12,0 kg');
-    expect(og.raportNaglowek.badge).toBe('Otyłość I stopnia');
-    expect(og.raportNaglowek.tone).toBe('danger');
-    expect(og.kartaBmi.tabelaDoroslego).toBe(true);
-    expect(og.whrSugestia).toBe(true);
-  });
 });

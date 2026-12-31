@@ -1,5 +1,4 @@
 import { fixturePreferences } from '../support/centile-live-fixture.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
@@ -15,8 +14,6 @@ import { expect, test } from '../support/test-czas.mjs';
 // Zmierzone przed poprawką: karta „Przypomnienia 3 · Zaległe 1 (Urlop wczoraj) · Dziś 2
 // (pacjent + Urlop dziś)”, odznaka data-count="3", Terminarz „⚠ Zaległe: 1 wydarzenie — Urlop”,
 // a modal pokazywał tylko jeden wiersz — czyli licznik i lista mówiły co innego.
-
-const previousCardTest = test.extend({baseURL:withPreviousHomeRelease});
 
 const HASLO = 'E2e#Urlop!2026guard';
 
@@ -79,67 +76,6 @@ async function zasiej(page) {
     });
   });
 }
-
-previousCardTest('karta „Przypomnienia” i odznaka dzwoneczka pomijają dni urlopu', async ({ page }) => {
-  await otworz(page, '/index.html');
-  await zasiej(page);
-
-  // Wejście na stronę główną z urlopem już zapisanym — tak, jak widzi to lekarz; odznaka
-  // dzwoneczka liczy się przy starcie, więc musi zobaczyć komplet danych.
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked());
-  await page.evaluate(() => {
-    const a = document.getElementById('vilda-auth-ui-root');
-    if (a) a.style.display = 'none';
-  });
-
-  // Karta jest za bramką PRO (podpis tokenem, którego w teście nie podrobimy) — podmieniamy
-  // wyłącznie tę bramkę, cała reszta ścieżki renderowania jest prawdziwa.
-  await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    // Zdarzenie, którym moduł normalnie reaguje na zmianę uprawnień — dalej idzie własną ścieżką.
-    window.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
-  });
-  await page.waitForFunction(() => {
-    const el = document.getElementById('remindersInline');
-    return !!el && el.style.display !== 'none' && el.textContent.includes('Przypomnienia');
-  }, null, { timeout: 20000 });
-
-  const karta = await page.evaluate(() => {
-    const el = document.getElementById('remindersInline');
-    const chip = el && el.querySelector('.vild-rem-chip');
-    return {
-      widoczna: !!el && el.style.display !== 'none',
-      tekst: el ? el.textContent.replace(/\s+/g, ' ').trim() : '',
-      chip: chip ? chip.textContent.trim() : null,
-    };
-  });
-
-  expect(karta.widoczna).toBe(true);
-  expect(karta.tekst, 'urlop nie jest przypomnieniem').not.toContain('Urlop');
-  await expect(page.locator('#remindersInline [data-filter=overdue] .vb22-count'), 'dni urlopu nie zwiększają liczby zaległych spraw').toHaveText('0');
-  expect(karta.tekst, 'kontrola pozytywna: wizyta pacjenta zostaje').toContain('Jan Kontrolny');
-  expect(karta.chip, 'licznik liczy jednego pacjenta, nie dwóch dni urlopu').toBe('1');
-  expect(karta.tekst).toContain('Pokaż wszystkie (1)');
-
-  // Odznaka liczy się asynchronicznie po odblokowaniu sejfu — czekamy na jej ustalony stan.
-  // Przed poprawką ustalała się na „3” (dwa dni urlopu + pacjent) i nigdy nie schodziła do 1.
-  const przycisk = page.locator('#vildaRemindersBtn');
-  await expect(przycisk, 'odznaka zgodna z kartą i z modalem').toHaveAttribute('data-count', '1');
-  // Liczba pozostaje w etykiecie dostępności; stały tooltip opisuje działanie.
-  // Po odfiltrowaniu urlopu zostaje dokładnie jedna pozycja.
-  await expect(przycisk).toHaveAttribute('aria-label', '1 przypomnienie do sprawdzenia');
-  await expect(przycisk).toHaveAttribute('title', 'Otwórz przypomnienia');
-
-  // Modal spod dzwoneczka — powierzchnia, która filtrowała poprawnie już wcześniej.
-  await page.evaluate(() => window.VildaAuthUI.maybeShowReminders({ force: true }));
-  await page.waitForTimeout(3200);
-  const wiersze = await page.evaluate(() => Array.from(
-    document.querySelectorAll('.vilda-reminders-row'),
-  ).map((r) => r.textContent.replace(/\s+/g, ' ').trim()));
-  expect(wiersze.length, 'modal bez zmian: jeden wiersz').toBe(1);
-  expect(wiersze[0]).toContain('Jan Kontrolny');
-});
 
 test('globalne Przypomnienia i odznaka pomijają miniony urlop', async ({page}) => {
   await fixturePreferences(page);

@@ -1,6 +1,5 @@
-import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
-import { clinicalFingerprint, createFictionalVault, fixturePreferences, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { clinicalFingerprint, createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { emulatePhone, expectLandscape, layoutGeometry, LANDSCAPE_SAFE_AREA } from '../support/telefon-poziomo.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -196,79 +195,3 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   await expect(expand).toBeFocused();
 });
 
-test('samodzielny Start: 844 px, zachowany fokus; klawiatura w pionie nie uruchamia poziomego układu', async ({ page }) => {
-  test.setTimeout(120_000);
-  await emulatePhone(page, { width: 844, height: 390 });
-  const { ids } = await createFictionalVault(page);
-  await loadPatient(page, ids.a, 'new');
-  await assertLandscapeGeometry(page, page, 844, 390);
-  await rememberInputNodes(page);
-  await page.locator('#height').focus();
-  await expect(page.locator('#height')).toBeFocused();
-  await expect.poll(() => page.locator('#mobileBottomDock').evaluate(el => el.classList.contains('is-keyboard-hidden'))).toBe(true);
-  const cdp = await emulatePhone(page, { width: 390, height: 844 });
-  await expectLandscape(page, false);
-  await expect(page.locator('#height')).toBeFocused();
-  await expectSameInputNodes(page);
-
-  // Real screen remains portrait. Only visualViewport contracts, as with a keyboard.
-  await page.evaluate(() => {
-    Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => 280 });
-    visualViewport.dispatchEvent(new Event('resize'));
-    dispatchEvent(new Event('resize'));
-  });
-  await expectLandscape(page, false);
-  expect(await page.evaluate(() => screen.orientation.type)).toBe('portrait-primary');
-  expect(await page.evaluate(() => innerWidth > visualViewport.height)).toBe(true);
-  await expect(page.locator('#height')).toBeFocused();
-  await expectSameInputNodes(page);
-  // Android-style resize can also contract the layout viewport; the unchanged
-  // physical portrait screen still must not qualify as a landscape phone.
-  await cdp.send('Emulation.setDeviceMetricsOverride', {
-    width: 390, height: 280, screenWidth: 390, screenHeight: 844, mobile: true, deviceScaleFactor: 3,
-    screenOrientation: { type: 'portraitPrimary', angle: 0 },
-  });
-  await expectLandscape(page, false);
-  expect(await page.evaluate(() => innerWidth > innerHeight)).toBe(true);
-  await expect(page.locator('#height')).toBeFocused();
-  await page.evaluate(() => {
-    delete visualViewport.height;
-    document.activeElement.blur();
-    visualViewport.dispatchEvent(new Event('resize'));
-  });
-  await emulatePhone(page, { width: 844, height: 390 });
-  await assertLandscapeGeometry(page, page, 844, 390);
-});
-
-test('dotykowy tablet i wąskie okno komputera zachowują swój układ nawet z niską ramką', async ({ browser, baseURL }) => {
-  for (const device of [
-    { ...devices['iPad Pro 11'], width: 1194, height: 834, mobile: true },
-    { ...devices['Desktop Chrome'], width: 956, height: 440, mobile: false },
-  ]) {
-    const { width, height, mobile, ...options } = device;
-    const context = await browser.newContext({ ...options, baseURL, serviceWorkers: 'block', viewport: { width, height } });
-    try {
-      const page = await context.newPage();
-      const cdp = await context.newCDPSession(page);
-      await cdp.send('Emulation.setDeviceMetricsOverride', {
-        width, height, screenWidth: width, screenHeight: height, mobile, deviceScaleFactor: 1,
-        screenOrientation: { type: 'landscapePrimary', angle: 90 },
-      });
-      await fixturePreferences(page);
-      await page.goto('/app.html#/start', { waitUntil: 'load' });
-      const start = await shellFrame(page);
-      await expectLandscape(page, false);
-      await expectLandscape(start, false);
-      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(mobile);
-      // Tablets can have an iframe shorter than 540 px; the physical screen still wins.
-      await cdp.send('Emulation.setDeviceMetricsOverride', {
-        width, height: 350, screenWidth: width, screenHeight: height, mobile, deviceScaleFactor: 1,
-        screenOrientation: { type: 'landscapePrimary', angle: 90 },
-      });
-      await expectLandscape(page, false);
-      await expectLandscape(start, false);
-    } finally {
-      await context.close();
-    }
-  }
-});

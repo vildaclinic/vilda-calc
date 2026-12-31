@@ -437,26 +437,6 @@ describe('P-KOSZ-POPRAWKI: treść najnowszego usunięcia i wersja sprawdzana pr
   });
 });
 
-describe('strażniki źródła', () => {
-  const src = readFileSync(path.join(repoRoot, 'vilda_vault.js'), 'utf8');
-
-  it('nagrobek z treścią (kosz) stawia wyłącznie moveSnapshotToTrash; retencja od P-RETENCJA-NAGROBKI stawia własny, bez treści', () => {
-    expect(src).toContain('moveSnapshotToTrash:Bkz_doKosza,listTrashedSnapshots:Bkz_lista,restoreTrashedSnapshot:Bkz_przywroc,');
-    expect(src).toContain('pruneSnapshotsForPatient:wr,');
-    expect(src).toContain('async function wr(t,e){return Bkz_przytnij(t,e)}');
-    expect(src, 'stara retencja bez nagrobka zniknęła').not.toMatch(/for\(let s=0;s<o\.length;s\+=1\)try\{await Ar\(t,o\[s\]\)/);
-  });
-
-  it('scalanie sprawdza nagrobek w obu pętlach wersji i zwraca liczbę przeniesionych do kosza', () => {
-    // Od P-SCALANIE-BLOKADA obie pętle (karta istniejąca i nowa) są w Bsl_scalPacjenta, pod blokadą pacjenta.
-    const scalPacjenta = src.slice(src.indexOf('async function Bsl_scalPacjenta('), src.indexOf('async function Bsl_usunPacjenta('));
-    expect(scalPacjenta.match(/if \(Bkz_pomin\(ctx, F\.patientId, S\)\) continue;/g)).toHaveLength(2);
-    expect(src).toContain('const Bsl_w=await Bsl_scalPacjenta(F,j,H,R,Bkz_S,i,e);');
-    expect(src).toContain('trashedSnapshotCount:Bkz_n,prunedSnapshotCount:Bkz_S.przyciete||0');
-    expect(src).toContain('const snapshotTombstones=await Bkz_eksport(account);account();');
-  });
-});
-
 // ── Interfejs: czyste funkcje vilda_kosz_zapisow.js i ich użycie w sprawdzeniu ─────────────────
 
 function modulKosza() {

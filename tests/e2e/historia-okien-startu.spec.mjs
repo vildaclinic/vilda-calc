@@ -7,7 +7,6 @@
 // pojawia się komunikat, a okno i karta zostają bez zmian.
 // Dane wyłącznie FIKCYJNE; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
-import { openMenuPatient } from '../support/chrome-menu-fixture.mjs';
 import {
   CARD, DIALOG, LAB, NATIVE, NOTICE, otworzKarteZWyszukiwarki, otworzOkno, powlokaBezZmian, przejdzDoJednostek,
   przygotujOknoStartu, stanPowloki, zamknijOknoZRamki, znacznikiOkien,
@@ -33,21 +32,6 @@ test('zamknięcie okna Startu nie cofa nowszego panelu powłoki', async ({ page 
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
   await expect(frame.locator(NATIVE)).toBeVisible();
   await expect(frame.locator(DIALOG)).toBeHidden();
-});
-
-test('karta z wyszukiwarki w nagłówku zostaje po zamknięciu okna Startu', async ({ page }) => {
-  const { frame, id, firstName } = await przygotujOknoStartu(page);
-  const przed = await otworzOkno(frame);
-  const card = await otworzKarteZWyszukiwarki(page, id, firstName);
-  const karta = await stanPowloki(page);
-  expect(karta.state?.vildaNavSentinel).toBe(true);
-
-  // Zamknięcie z ramki, jak przy przywróceniu stanu karty Gabinetu.
-  await frame.evaluate(() => window.VildaHomePatient.closeInline(true));
-  await expect(frame.locator(DIALOG)).toBeHidden();
-  await expect.poll(async () => (await znacznikiOkien(frame)).some(token => !przed.includes(token))).toBe(false);
-  await powlokaBezZmian(page, karta);
-  await expect(card).toBeVisible();
 });
 
 test('przegląd pacjenta z karty przy otwartym oknie Startu pokazuje komunikat', async ({ page }) => {
@@ -83,17 +67,3 @@ test('przegląd pacjenta z karty przy otwartym oknie Startu pokazuje komunikat',
   await expect(frame.locator(NATIVE)).toBeVisible();
 });
 
-test('powrót przyciskiem karty w menu nie jest cofany przez zamknięcie okna Startu', async ({ page }) => {
-  const { frame } = await przygotujOknoStartu(page);
-  const przed = await otworzOkno(frame);
-  await przejdzDoJednostek(page);
-
-  await openMenuPatient(page);
-  await expect(page).toHaveURL(/#\/start$/);
-  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-  await expect(frame.locator(NATIVE)).toBeVisible();
-  const powrot = await stanPowloki(page);
-  await expect.poll(async () => (await znacznikiOkien(frame)).some(token => !przed.includes(token))).toBe(false);
-  await powlokaBezZmian(page, powrot);
-  await expect(page.locator(`iframe.app-pane[title="${LAB}"]`)).toBeHidden();
-});

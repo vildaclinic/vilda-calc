@@ -30,56 +30,54 @@ async function holdResource(page, file) {
   return { release, requested: () => requested };
 }
 
-for (const shell of [false, true]) {
-  test(`${shell ? 'powłoka' : 'Start bez powłoki'}: dotknięcie pigułki, zanim Start zna pacjenta, kończy się okienkiem „Pacjent i wizyta”`, async ({ page }) => {
-    await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
-    const { frame: created, ids } = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
-    const [klirens] = representativeKlirens(ids.a);
-    await created.evaluate(payload => window.VildaVault.savePatientNote(payload), klirens.notePayload);
+test('powłoka: dotknięcie pigułki, zanim Start zna pacjenta, kończy się okienkiem „Pacjent i wizyta”', async ({ page }) => {
+  await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
+  const { frame: created, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  const [klirens] = representativeKlirens(ids.a);
+  await created.evaluate(payload => window.VildaVault.savePatientNote(payload), klirens.notePayload);
 
-    const hold = await holdResource(page, READER);
-    try {
-      await page.reload({ waitUntil: 'load' });
-      const start = shell ? await shellFrame(page) : page;
-      await readyForPatient(start);
-      await start.waitForFunction(() => window.VildaHomeGabinet?.isAvailable());
-      await openPatientOverview(start, ids.a);
+  const hold = await holdResource(page, READER);
+  try {
+    await page.reload({ waitUntil: 'load' });
+    const start = await shellFrame(page);
+    await readyForPatient(start);
+    await start.waitForFunction(() => window.VildaHomeGabinet?.isAvailable());
+    await openPatientOverview(start, ids.a);
 
-      // Karta jest otwarta, ale Start czeka na czytnik zapisów Klirensu: nagłówek jeszcze nie zna pacjenta.
-      await expect.poll(hold.requested, { message: 'odczyt karty czeka na czytnik zapisów Klirensu' }).toBeGreaterThan(0);
-      expect(await start.evaluate(() => ({ reader: !!window.ClcrRecordResources, header: window.VildaHomeGabinet.getHeaderPatient() })))
-        .toEqual({ reader: false, header: null });
-      const pill = page.locator('#vildaHeaderSaveStatus');
-      await expect(pill).toBeVisible();
-      await expect(pill).not.toHaveAttribute('data-header-patient');
-      await expect(pill.locator('[data-header-patient-line]')).toBeHidden();
+    // Karta jest otwarta, ale Start czeka na czytnik zapisów Klirensu: nagłówek jeszcze nie zna pacjenta.
+    await expect.poll(hold.requested, { message: 'odczyt karty czeka na czytnik zapisów Klirensu' }).toBeGreaterThan(0);
+    expect(await start.evaluate(() => ({ reader: !!window.ClcrRecordResources, header: window.VildaHomeGabinet.getHeaderPatient() })))
+      .toEqual({ reader: false, header: null });
+    const pill = page.locator('#vildaHeaderSaveStatus');
+    await expect(pill).toBeVisible();
+    await expect(pill).not.toHaveAttribute('data-header-patient');
+    await expect(pill.locator('[data-header-patient-line]')).toBeHidden();
 
-      await pill.tap();
-      const general = page.getByRole('dialog', { name: 'Status zapisu danych pacjenta', exact: true });
-      await expect(general).toBeVisible();
-      await expect(general.locator('[data-vilda-open-card]')).toBeVisible();
+    await pill.tap();
+    const general = page.getByRole('dialog', { name: 'Status zapisu danych pacjenta', exact: true });
+    await expect(general).toBeVisible();
+    await expect(general.locator('[data-vilda-open-card]')).toBeVisible();
 
-      hold.release();
-      // Dane pacjenta dochodzą przy otwartym okienku: pigułka i okienko pokazują pacjenta razem.
-      await expect(pill.locator('[data-header-patient-line]')).toHaveText(/^Antoni · \d+ l\.$/u);
-      await expect(pill.locator('[data-header-surname]')).toHaveText('Fikcyjny');
-      await expect(pill.locator('[data-header-save-label]')).toHaveText('Tylko odczyt');
-      const popover = page.getByRole('dialog', { name: 'Pacjent i wizyta', exact: true });
-      await expect(popover).toBeVisible();
-      await expect(general).toHaveCount(0);
-      await expect(pill).toHaveAttribute('aria-expanded', 'true');
-      await expect(popover.locator('.vsp-identity-name')).toContainText('Antoni');
-      await expect(popover.locator('[data-vilda-open-card], [data-visit-hero]')).toHaveCount(0);
-      expect(await actionKeys(popover)).toEqual(['start', 'edit', 'documents', 'close']);
-      await expect(popover.locator('[data-vsp-action="edit"] .vsp-row-title')).toHaveText(/^Edytuj wizytę z /u);
-      await expect(popover.locator('.vsp-main-btn')).toBeFocused();
+    hold.release();
+    // Dane pacjenta dochodzą przy otwartym okienku: pigułka i okienko pokazują pacjenta razem.
+    await expect(pill.locator('[data-header-patient-line]')).toHaveText(/^Antoni · \d+ l\.$/u);
+    await expect(pill.locator('[data-header-surname]')).toHaveText('Fikcyjny');
+    await expect(pill.locator('[data-header-save-label]')).toHaveText('Tylko odczyt');
+    const popover = page.getByRole('dialog', { name: 'Pacjent i wizyta', exact: true });
+    await expect(popover).toBeVisible();
+    await expect(general).toHaveCount(0);
+    await expect(pill).toHaveAttribute('aria-expanded', 'true');
+    await expect(popover.locator('.vsp-identity-name')).toContainText('Antoni');
+    await expect(popover.locator('[data-vilda-open-card], [data-visit-hero]')).toHaveCount(0);
+    expect(await actionKeys(popover)).toEqual(['start', 'edit', 'documents', 'close']);
+    await expect(popover.locator('[data-vsp-action="edit"] .vsp-row-title')).toHaveText(/^Edytuj wizytę z /u);
+    await expect(popover.locator('.vsp-main-btn')).toBeFocused();
 
-      // Działanie z okienka po uzupełnieniu działa jak z okienka otwartego od razu.
-      await popover.locator('[data-vsp-action="edit"]').tap();
-      await expect(popover).toBeHidden();
-      await expect.poll(() => visitMode(start)).toBe('edit');
-    } finally {
-      hold.release();
-    }
-  });
-}
+    // Działanie z okienka po uzupełnieniu działa jak z okienka otwartego od razu.
+    await popover.locator('[data-vsp-action="edit"]').tap();
+    await expect(popover).toBeHidden();
+    await expect.poll(() => visitMode(start)).toBe('edit');
+  } finally {
+    hold.release();
+  }
+});

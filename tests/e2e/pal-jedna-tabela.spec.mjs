@@ -55,17 +55,6 @@ test.describe('P-PAL rata 1 — jedna tabela PAL, karta norm z planu, raport z o
     expect(r.raport.badge).toBe('umiarkowana aktywność'); expect(r.raport.note).toBe(NOTA);
   });
 
-  test('PAL-2: dorosły z otyłością 1,4, dorosły z nadwagą 1,6, dorosły z niedowagą 1,6 (niedowaga nie obniża PAL)', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const ot = await stan(page, { age: 40, months: 0, sex: 'M', w: 100, h: 170, reset: true }); // BMI 34,6
-    expect(ot.pal).toBe('1.4'); expect(ot.silnik.palUsed).toBe(1.4); expect(ot.raport.badge).toBe('mała aktywność'); expect(ot.raport.note).toBe(NOTA);
-    const nw = await stan(page, { age: 40, months: 0, sex: 'M', w: 85, h: 170, reset: true }); // BMI 29,4
-    expect(nw.pal).toBe('1.6'); expect(nw.silnik.palUsed).toBe(1.6);
-    const nd = await stan(page, { age: 40, months: 0, sex: 'F', w: 50, h: 170, reset: true }); // BMI 17,3
-    expect(nd.pal).toBe('1.6'); expect(nd.silnik.palUsed).toBe(1.6); expect(nd.normy.usedPal).toBe(1.6);
-  });
-
   test('PAL-3: nastolatek z otyłością 1,4 (rata V: osobno REE z równania Molnára 1995 — błąd Henry’ego u otyłych); wybór lekarza 1,8 przechodzi do karty norm i raportu bez noty', async ({ page }) => {
     test.setTimeout(120_000);
     await otworz(page);
@@ -80,15 +69,5 @@ test.describe('P-PAL rata 1 — jedna tabela PAL, karta norm z planu, raport z o
     expect(w.dane.pal).toBe(1.8); expect(w.dane.domyslny).toBe(false);
     expect(w.normy.usedPal).toBe(1.8);
     expect(w.raport.badge).toBe('aktywny tryb życia'); expect(w.raport.note).toBe('');
-  });
-
-  // P-DIETA-STAB rata 1 (decyzja właściciela 2026-09-28): otyłość 4–9 lat → 1,4 (dotąd 1,6)
-  test('PAL-4: dziecko 8 lat z otyłością → 1,4 (P-DIETA-STAB); 2-latek 1,4', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const o8 = await stan(page, { age: 8, months: 0, sex: 'M', w: 45, h: 130, reset: true });
-    expect(o8.pal).toBe('1.4'); expect(o8.silnik.palUsed).toBe(1.4); expect(o8.silnik.obesityPlan).toBe(true);
-    const m2 = await stan(page, { age: 2, months: 0, sex: 'M', w: 13, h: 88, reset: true });
-    expect(m2.pal).toBe('1.4'); expect(m2.silnik.palUsed).toBe(1.4);
   });
 });

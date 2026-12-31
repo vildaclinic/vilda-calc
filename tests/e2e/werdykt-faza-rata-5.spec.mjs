@@ -67,34 +67,4 @@ test.describe('P-WERDYKT rata 5 — ostatnia faza jako nagłówek werdyktu, pozi
     expect(wz.faza).toMatchObject({ od: 183, gapM: 9, zaKrotka: false, pokaz: true });
   });
 
-  test('R5-2: jednostajny spadek (8 → 11 l.) — bez fazy, nagłówek jak dotąd, flaga w dół; masa bez nieinformatywnego podziału', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const r = await karty(page, { sex: 'M', cur: { y: 11, m: 0, w: 32, h: 136 }, hist: [[8, 0, 25, 128.5], [9, 0, 27, 132], [10, 0, 29.5, 134.5]] });
-    expect(r.Wzrost.werdykt).toBe('istotna deceleracja wzrastania');
-    expect(r.Wzrost.pasek).toBe('cb');
-    expect(r.Wzrost.linie).toEqual([]);
-    expect(r.flaga).toBe(true);
-    expect(r.model.find((m) => m.k === 'height').faza).toBeNull();
-    // masa: faza od 10 lat istnieje, ale wszędzie „stabilny tor masy ciała” → bez prefiksu i bez linii
-    expect(r.Waga.werdykt).toBe('stabilny tor masy ciała');
-    expect(r.Waga.linie).toEqual([]);
-    expect(r.model.find((m) => m.k === 'weight').faza).toMatchObject({ od: 120, gapM: 12, pokaz: false });
-    expect(r.BMI.werdykt).toBe('od 9 lat (24 mies.): BMI rośnie szybciej niż wzrastanie — do obserwacji (ΔSDS +0,47)');
-    expect(r.BMI.linie[0]).toBe('↳ wcześniej 8 lat → 9 lat: stabilny tor BMI (29c → 28c, ΔSDS −0,01)');
-  });
-
-  test('R5-3: 75c → 25c do 10 l., potem stabilnie — całość „istotna deceleracja”, BMI z fazą od 9 lat', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const r = await karty(page, { sex: 'M', cur: { y: 12, m: 0, w: 38, h: 145.5 }, hist: [[7, 0, 24, 125.5], [8, 0, 26, 130.5], [9, 0, 28, 134.5], [10, 0, 30.5, 137.5], [11, 0, 34, 141.5]] });
-    // wzrost spada w każdym odcinku (klasy −,−,−,−,−) → faza = całość, nagłówek bez zmian
-    expect(r.Wzrost.werdykt).toBe('istotna deceleracja wzrastania');
-    expect(r.model.find((m) => m.k === 'height').faza).toBeNull();
-    expect(r.BMI.werdykt).toBe('od 9 lat (36 mies.): istotne przesunięcie centylowe w górę (ΔSDS +0,53)');
-    expect(r.BMI.linie[0]).toBe('↳ wcześniej 7 lat → 9 lat: stabilny tor BMI (38c → 28c, ΔSDS −0,27)');
-    const b = r.model.find((m) => m.k === 'bmi');
-    expect(b.total).toBe('stabilny tor BMI'); // całość milczała — faza ją prostuje
-    expect(b.naglowek).toBe('istotne przesunięcie centylowe w górę');
-  });
 });

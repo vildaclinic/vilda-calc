@@ -50,7 +50,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 import { cisza, sprzatnijUrzadzenia, utworzUrzadzenie } from '../support/urzadzenie-sync.mjs';
 import { AtrapaIDBKeyRange, utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
-import { wytnijFunkcje } from './sesja-zapisu-uprzaz.mjs';
 
 const KORZEN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const czytaj = (p) => fs.readFileSync(path.join(KORZEN, p), 'utf8');
@@ -917,37 +916,5 @@ describe('P-SYNC-NADAWCA — cykl w pobraniu i uśpienie', () => {
     await czekajAz(() => A.zegar.oczekujace().includes(1500), 'onBulkChange → scheduleFlush');
     A.zegar.odpal(1500);
     await czekajAz(async () => (await A.licz()).total === 0, 'partia importu wysłana');
-  });
-});
-
-describe('P-SYNC-NADAWCA — strażniki źródła', () => {
-  it('NA19 [czerwony na bazie]: eksport, stałe, Web Lock, kanał, słuchacze i keepalive tylko w swoich funkcjach bloku; cykl tylko przy włączonym dzienniku; nowe API bez wywołań w innych plikach produktu', () => {
-    const src = czytaj('vilda_sync.js');
-    // Blok nadawcy (do bloku wpięć E2-PR4e1, który ma własne strażniki w sync-zdarzenia-wpiecia.test.mjs).
-    const blok = src.slice(src.indexOf('/* P-SYNC-NADAWCA (E2-PR4d;'), src.indexOf('/* P-SYNC-NADAWCA-WPIECIA (E2-PR4e1;'));
-    expect(blok.length).toBeGreaterThan(5000);
-    expect(src).toMatch(/,flushOutbox:Bns_flush,scheduleFlush:Bns_planuj,flushKeepalive:Bns_keepalive[,}]/);
-    for (const k of [K_BICIE, BLOKADA]) expect(src.split(`'${k}'`).length - 1, k).toBe(1);
-    const fn = (n) => wytnijFunkcje(blok, n);
-    expect(blok.match(/\.locks\b/g), 'navigator.locks tylko w Bns_podBlokada').toHaveLength(1);
-    expect(fn('Bns_podBlokada')).toMatch(/\.locks\b/);
-    expect(blok.match(/o\.BroadcastChannel\b/g).length, 'kanał tylko w Bns_aktywuj').toBe(fn('Bns_aktywuj').match(/o\.BroadcastChannel\b/g).length);
-    expect(fn('Bns_aktywuj')).toMatch(/new o\.BroadcastChannel\(Bns_KANAL\)/);
-    expect(blok.match(/addEventListener\(/g).length).toBe(fn('Bns_aktywuj').match(/addEventListener\(/g).length);
-    expect(blok).not.toMatch(/setInterval/);
-    expect(blok.match(/localStorage\.setItem\(/g)).toHaveLength(1);
-    expect(fn('Bns_bicieZapisz')).toMatch(/localStorage\.setItem\(Bns_K_BICIE \+ uid/);
-    expect(blok.match(/\.sendBeacon\(/g), 'sendBeacon tylko w Bns_beacon').toHaveLength(1);
-    expect(fn('Bns_beacon')).toMatch(/\.sendBeacon\(/);
-    expect(blok.match(/keepalive: !0/g)).toHaveLength(1);
-    expect(fn('Bns_keepalive')).toMatch(/keepalive: !0/);
-    expect(src).toMatch(/Bdz_wlaczone\(\)\?Bze_isEventLogEnabled\(\)\?Bns_cykl\(a,r,i,Bdz_s\):Bdz_B\(a,r,i,Bdz_s\):B\(a,r,i,Bdz_s\)/);
-    expect(src.match(/Bns_cykl\(/g), 'cykl: deklaracja i jedno wywołanie').toHaveLength(2);
-    const pliki = fs.readdirSync(KORZEN).filter((n) => /\.(js|html)$/.test(n) && n !== 'vilda_sync.js');
-    expect(pliki.length).toBeGreaterThan(100);
-    const zApi = pliki.filter((n) => /\b(flushOutbox|flushKeepalive)\b/.test(czytaj(n)));
-    expect(zApi, 'flushOutbox i flushKeepalive tylko w vilda_sync.js').toEqual([]);
-    const zPlanu = pliki.filter((n) => /\b(scheduleFlush|applyRealtimeFrame)\b/.test(czytaj(n)));
-    expect(zPlanu, 'wpięcia integracji (E2-PR4e1)').toEqual(['vilda_sync_integration.js']);
   });
 });

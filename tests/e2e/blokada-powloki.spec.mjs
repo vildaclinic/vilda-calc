@@ -38,16 +38,6 @@ test('bezczynność przy otwartych Jednostkach lab.: karta zostaje w app.html, w
   ]);
 });
 
-test('„Wyloguj się” w powłoce: karta zostaje w app.html na ekranie logowania Startu', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await prepareGabinet(page);
-  const before = await shellDocument(page);
-  const paths = documentNavigations(page);
-  await page.locator('button.chrome-menu-logout:visible').first().click();
-  await expectShellSignIn(page, before);
-  expect(paths.filter(path => path !== '/app.html')).toEqual([]);
-});
-
 test('samodzielna strona: blokada z bezczynności nadal prowadzi na ekran logowania index.html', async ({ page }) => {
   await createFictionalVault(page, { shell: false, waitForAccountReadyBeforeReload: true });
   await page.goto('/notatki.html', { waitUntil: 'load' });

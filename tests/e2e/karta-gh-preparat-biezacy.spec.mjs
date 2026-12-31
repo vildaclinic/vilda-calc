@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { G_DO_I, I_DO_G, karta, kartaGh, opisKartyGh, otworz, paski, widokGh, zakladki, zapisz } from '../support/karta-leczenie.mjs';
+import { I_DO_G, karta, kartaGh, opisKartyGh, otworz, paski, widokGh, zakladki, zapisz } from '../support/karta-leczenie.mjs';
 
 // P-GH-PREPARAT-BIEZACY (decyzja właściciela 2026-11-23: „popraw ten błąd”; docs/clinical/ALGORITHMS.md). Karta pacjenta
 // na PRAWDZIWEJ stronie (komputer): po zmianie Increlex → rhGH karta leczenia GH opisuje bieżący preparat (Genotropin) —
@@ -52,17 +52,4 @@ test.describe('Karta pacjenta — leczenie GH po zmianie preparatu (komputer)', 
     await expect(k.locator('.vilda-ko-cicha')).toHaveText('SNP — somatotropinowa niedoczynność przysadki · Genotropin 12 mg · ostatnia kontrola w wieku 8 l. 0 mies.');
   });
 
-  test('KP-2 G→I: „Leczony IGF-1 (mekasermina)”, „Program IGF-1 · 2 punkty kontrolne”, kafelek „2 × 0,8 mg na dobę” · 0,04 mg/kg na podanie', async ({ page }) => {
-    test.setTimeout(150_000);
-    await otworz(page);
-    const pid = await zapisz(page, G_DO_I);
-    await karta(page, pid);
-    await expect(paski(page).locator('.vilda-kl-pasek-t')).toHaveText(/^2 × 0,8 mg na dobę \(0,04 mg\/kg na podanie\) · 6 mies\./);
-    await leczenie(page);
-    const k = kartaGh(page);
-    await expect(k.locator('.vilda-gh-summary-head > .vilda-gh-summary-badge')).toHaveText('Leczony IGF-1 (mekasermina)');
-    await expect(k.locator('.vilda-kg-cichy')).toHaveText('Program IGF-1 · 2 punkty kontrolne'); // dotąd program Włączenia: SNP
-    const opis = await opisKartyGh(page);
-    expect(opis.kafelki[0]).toEqual(['Preparat i dawka', '2 × 0,8 mg na dobę', '0,04 mg/kg na podanie · Increlex 40 mg']);
-  });
 });

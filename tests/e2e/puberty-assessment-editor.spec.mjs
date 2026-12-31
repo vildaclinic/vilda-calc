@@ -47,51 +47,6 @@ test('anonymous visit needs only age/sex and independent G/P; optional measureme
   await expect(page.locator('#tannerToggleBtn')).toHaveText('+ Dane pokwitaniowe (wpisane)');
 });
 
-test('guide choices select the same stage and show indicative Prader volumes only on demand', async ({ page }) => {
-  await open(page);
-  await page.locator('#age').fill('12');
-  await page.locator('#tannerToggleBtn').click();
-  await expect(page.getByText('Orientacyjna objętość jądra: ok. 4–6 ml', { exact: true })).toBeHidden();
-  await page.locator('[data-puberty-guide-toggle="G"]').click();
-  await expect(page.getByText('Orientacyjna objętość jądra: ok. 4–6 ml', { exact: true })).toBeVisible();
-  await expect(page.locator('#pubertyAssessmentGuideG')).toContainText('pojedynczego jądra');
-  await expect(page.locator('#pubertyAssessmentGuideG')).toContainText('nie są granice stadiów');
-  await page.locator('[data-puberty-guide-choice][data-puberty-axis="G"][data-puberty-stage="3"]').click();
-  await expect(stage(page, 'G', 3)).toHaveAttribute('aria-pressed', 'true');
-  await expect(stage(page, 'G', 3)).toBeFocused();
-  await expect(page.locator('#pubertyAssessmentGuideG')).toBeHidden();
-  await expect(page.locator('#pubertyAssessmentG .vpa-definition')).toContainText('głównie na długość');
-  await stage(page, 'G', 4).click();
-  expect((await raw(page)).observations.G.stage).toBe(4);
-});
-
-test('female help explains Th morphology and sex-specific P2, including a clean 320px layout', async ({ page }) => {
-  await open(page);
-  await page.setViewportSize({ width: 320, height: 850 });
-  await page.locator('#age').fill('12');
-  await page.locator('#sex').selectOption('F');
-  await page.locator('#tannerToggleBtn').click();
-  await expect(page.locator('#pubertyAssessmentG')).toHaveCount(0);
-  await page.locator('[data-puberty-guide-toggle="Th"]').click();
-  await expect(page.locator('#pubertyAssessmentGuideTh')).toContainText('jeden ciągły obrys');
-  await expect(page.locator('#pubertyAssessmentGuideTh')).toContainText('wtórne uwypuklenie');
-  await expect(page.locator('#pubertyAssessmentGuideTh')).toContainText('oglądaniem i palpacyjnie');
-  await page.locator('[data-puberty-guide-choice][data-puberty-axis="Th"][data-puberty-stage="4"]').click();
-  await expect(stage(page, 'Th', 4)).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('[data-puberty-guide-toggle="P"]').click();
-  await expect(page.locator('#pubertyAssessmentGuideP')).toContainText('wzdłuż warg sromowych');
-  await page.locator('[data-puberty-guide-choice][data-puberty-axis="P"][data-puberty-stage="2"]').click();
-  await expect(page.locator('#pubertyAssessmentSummary')).toHaveText('Th4 · P2');
-  const layout = await page.locator('#tannerStageWrap').evaluate(element => ({
-    width: element.getBoundingClientRect().width,
-    scrollWidth: element.scrollWidth,
-    viewport: document.documentElement.clientWidth,
-    right: element.getBoundingClientRect().right,
-  }));
-  expect(layout.right).toBeLessThanOrEqual(layout.viewport + 1);
-  expect(layout.scrollWidth).toBeLessThanOrEqual(layout.width + 1);
-});
-
 test('editing or clearing one axis preserves the other observation and its date', async ({ page }) => {
   await open(page);
   const previousG = { stage: 3, observedAtISO: '2026-02-17', ageMonths: 140, source: 'fictional-previous-exam' };

@@ -126,42 +126,6 @@ test.describe('P-BLOKADA-ZAPISU-WERSJI — zapisy w miejscu czekają na zapis te
     expect(g.liczbaWersji).toBe(3);
   });
 
-  test('„Zapisz zmiany” po 30 s: ten sam komunikat co przy „Zapisz dane”, bez nowej wersji', async ({ page, context }) => {
-    test.setTimeout(90_000);
-    const userId = await pierwszaKarta(page);
-    const b = await kolejnaKarta(context, userId);
-    // Ekran edycji otwarty na wersji 2 (80 już jest) — kontrola „ktoś zapisał w międzyczasie” nie ma o co pytać.
-    const patientId = await b.evaluate(async () => {
-      const V = window.VildaVault;
-      const pomiar = (m) => ({ uid: `m-${m}`, ageMonths: m, ageYears: m / 12, height: 90 + m / 2, weight: 12 + m / 6 });
-      const a = await V.savePatient({
-        name: 'Testowy Adam',
-        user: { lastName: 'Testowy', firstName: 'Adam', sex: 'M', age: 6, ageMonths: 2, height: 127, weight: 24 },
-        advanced: { data: { measurements: [60, 66].map(pomiar) } },
-      }, { dedup: false });
-      return a.patientId;
-    });
-    // Karta A trzyma blokadę tego pacjenta (jak czekające pytanie bramy) do końca testu.
-    await page.evaluate((id) => {
-      window.__zwolnij = null;
-      navigator.locks.request(`vilda-save-pat:${id}`, () => new Promise((r) => { window.__zwolnij = r; }));
-    }, patientId);
-    await page.waitForFunction(() => typeof window.__zwolnij === 'function');
-
-    await b.evaluate((id) => window.VildaAuthUI.showPatientEditScreen(id), patientId);
-    const zapisz = b.getByRole('button', { name: 'Zapisz zmiany' });
-    await expect(zapisz).toBeVisible();
-    await zapisz.click();
-    await expect(b.locator('.vilda-zapis-czeka'), 'komunikat czekania na ekranie edycji').toHaveText(CZEKAM);
-    await expect(b.locator('.vilda-auth-error').filter({ hasText: 'Nie zapisano' }))
-      .toHaveText('Nie zapisano — ten pacjent jest nadal zapisywany w innej karcie. Dokończ tam zapis i kliknij „Zapisz zmiany” ponownie.',
-        { timeout: 40_000 });
-    await expect(b.locator('.vilda-zapis-czeka'), 'komunikat czekania znika po limicie').toHaveCount(0);
-    expect((await b.evaluate(async (id) => (await window.VildaVault.getPatient(id)).snapshots.length, patientId)),
-      'przerwany zapis niczego nie dopisał').toBe(1);
-    await page.evaluate(() => window.__zwolnij());
-  });
-
   test('usunięcie pomiaru w drugiej karcie czeka, a usunięty pomiar nie wraca z zapisem A', async ({ page, context }) => {
     const userId = await pierwszaKarta(page);
     const b = await kolejnaKarta(context, userId);

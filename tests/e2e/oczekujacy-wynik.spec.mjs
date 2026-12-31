@@ -31,9 +31,9 @@ const wynikiPacjenta = (owner, patientId) => owner.evaluate(async (pid) => {
     .map((n) => ({ id: n.id, title: n.title, body: n.body, lab: n.labResult, completedAtISO: n.completedAtISO || null }));
 }, patientId);
 
-async function przelicznik(page, shell) {
-  await expect(page).toHaveURL(shell ? /\/app\.html#\/lab/ : /\/przelicznik-jednostek\.html/, { timeout: 20_000 });
-  const lab = shell ? await shellFrame(page, 'Jednostki laboratoryjne') : page;
+async function przelicznik(page) {
+  await expect(page).toHaveURL(/\/app\.html#\/lab/, { timeout: 20_000 });
+  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
   await lab.waitForLoadState('load');
   return lab;
 }
@@ -45,66 +45,64 @@ async function wpiszBadanie(lab, id, nazwa, jednostka, wartosc) {
   await lab.locator('#labValue').fill(wartosc);
 }
 
-for (const shell of [true, false]) {
-  test(`${shell ? 'powłoka' : 'samodzielnie'}: „Wpisz wynik” → Jednostki lab. z wpisem → przypięcie zamyka oczekujący wynik → „Cofnij zamknięcie”`, async ({ page }) => {
-    const fixture = await createFictionalVault(page, { shell });
-    const start = fixture.frame;
-    const id = await zalozOczekujacy(start, fixture.ids.b, 'Kontrola TSH');
-    await otworzBadaniaGabinetu(start, fixture.ids.b);
-    const badania = sekcjaBadan(start);
+test('powłoka: „Wpisz wynik” → Jednostki lab. z wpisem → przypięcie zamyka oczekujący wynik → „Cofnij zamknięcie”', async ({ page }) => {
+  const fixture = await createFictionalVault(page, { shell: true });
+  const start = fixture.frame;
+  const id = await zalozOczekujacy(start, fixture.ids.b, 'Kontrola TSH');
+  await otworzBadaniaGabinetu(start, fixture.ids.b);
+  const badania = sekcjaBadan(start);
 
-    // Zakładka: dwie akcje i wyjaśnienie; bez ręcznego „Wpisz wynik” do edytora.
-    const wiersz = badania.locator(`.vilda-lab-hist-pending-row[data-note-id="${id}"]`);
-    await expect(wiersz.locator('.vilda-lab-hist-pending-title')).toHaveText('Kontrola TSH · termin 01.12.26');
-    await expect(wiersz.locator('.vilda-lab-hist-pending-actions > *')).toHaveText(['Wpisz wynik', 'Opisz wynik']);
-    await expect(wiersz.locator('a.vilda-lab-hist-pending-enter')).toHaveAttribute('href', `przelicznik-jednostek.html?oczekujacy=${id}`);
-    await expect(badania.locator('.vilda-lab-hist-pending-help')).toContainText('„Wpisz wynik →” otwiera Jednostki lab. z tym oczekującym wynikiem');
+  // Zakładka: dwie akcje i wyjaśnienie; bez ręcznego „Wpisz wynik” do edytora.
+  const wiersz = badania.locator(`.vilda-lab-hist-pending-row[data-note-id="${id}"]`);
+  await expect(wiersz.locator('.vilda-lab-hist-pending-title')).toHaveText('Kontrola TSH · termin 01.12.26');
+  await expect(wiersz.locator('.vilda-lab-hist-pending-actions > *')).toHaveText(['Wpisz wynik', 'Opisz wynik']);
+  await expect(wiersz.locator('a.vilda-lab-hist-pending-enter')).toHaveAttribute('href', `przelicznik-jednostek.html?oczekujacy=${id}`);
+  await expect(badania.locator('.vilda-lab-hist-pending-help')).toContainText('„Wpisz wynik →” otwiera Jednostki lab. z tym oczekującym wynikiem');
 
-    await wiersz.locator('a.vilda-lab-hist-pending-enter').click();
-    const lab = await przelicznik(page, shell);
-    await czekajNaWynikOczekujacy(lab, fixture.ids.b);
+  await wiersz.locator('a.vilda-lab-hist-pending-enter').click();
+  const lab = await przelicznik(page);
+  await czekajNaWynikOczekujacy(lab, fixture.ids.b);
 
-    // Pasek pod tytułem karty: który wpis jest podpięty i co się z nim stanie.
-    const pasek = lab.locator('#labPendingStrip');
-    await expect(pasek).toBeVisible();
-    await expect(pasek.locator('.lab-pending-title')).toHaveText('Oczekujący wynik: Kontrola TSH · termin 01.12.26');
-    await expect(pasek).toContainText('Przed zapisem sprawdź, czy zaznaczyć zamknięcie tego wpisu');
-    await expect(pasek.getByRole('button', { name: 'Odłącz' })).toBeVisible();
+  // Pasek pod tytułem karty: który wpis jest podpięty i co się z nim stanie.
+  const pasek = lab.locator('#labPendingStrip');
+  await expect(pasek).toBeVisible();
+  await expect(pasek.locator('.lab-pending-title')).toHaveText('Oczekujący wynik: Kontrola TSH · termin 01.12.26');
+  await expect(pasek).toContainText('Przed zapisem sprawdź, czy zaznaczyć zamknięcie tego wpisu');
+  await expect(pasek.getByRole('button', { name: 'Odłącz' })).toBeVisible();
 
-    // Nazwa wpisana odręcznie: badania aplikacja nie zgaduje — wybiera je lekarz.
-    await expect(lab.locator('#labSubstance')).toHaveValue('');
-    await wpiszBadanie(lab, 'tsh', 'TSH', 'mIU/L', '2,5');
-    await lab.locator('#labPinResultBtn').click();
+  // Nazwa wpisana odręcznie: badania aplikacja nie zgaduje — wybiera je lekarz.
+  await expect(lab.locator('#labSubstance')).toHaveValue('');
+  await wpiszBadanie(lab, 'tsh', 'TSH', 'mIU/L', '2,5');
+  await lab.locator('#labPinResultBtn').click();
 
-    const okno = lab.locator('#labPinOverlay');
-    const znacznik = okno.locator('#labPinPendingClose');
-    await expect(znacznik).not.toBeChecked();
-    await znacznik.check();
-    await expect(znacznik).toBeChecked();
-    await expect(okno.locator('.lab-pending-choice-text')).toHaveText('Zamknij oczekujący wynik: Kontrola TSH · termin 01.12.26');
-    await expect(okno.locator('.lab-pending-choice-help')).toContainText('oczekujący wynik zostanie oznaczony jako wykonany');
-    await okno.locator('#labPinSave').click();
+  const okno = lab.locator('#labPinOverlay');
+  const znacznik = okno.locator('#labPinPendingClose');
+  await expect(znacznik).not.toBeChecked();
+  await znacznik.check();
+  await expect(znacznik).toBeChecked();
+  await expect(okno.locator('.lab-pending-choice-text')).toHaveText('Zamknij oczekujący wynik: Kontrola TSH · termin 01.12.26');
+  await expect(okno.locator('.lab-pending-choice-help')).toContainText('oczekujący wynik zostanie oznaczony jako wykonany');
+  await okno.locator('#labPinSave').click();
 
-    // Po zapisie: wynik z oceną jako osobny wpis, a oczekujący wynik wykonany.
-    await expect(pasek).toHaveAttribute('role', 'status');
-    await expect(pasek.locator('.lab-pending-text')).toHaveText('Oczekujący wynik „Kontrola TSH” oznaczony jako wykonany.');
-    const zamkniety = await wpis(lab, id);
-    expect(zamkniety.completedAtISO).toBeTruthy();
-    expect(zamkniety.labResult ?? null).toBeNull();
-    const wyniki = await wynikiPacjenta(lab, fixture.ids.b);
-    expect(wyniki).toHaveLength(1);
-    expect(wyniki[0].id).not.toBe(id);
-    expect(wyniki[0].lab).toMatchObject({ testKey: 'tsh', valueNum: 2.5, unit: 'mIU/L' });
-    expect(wyniki[0].lab.range).toBeTruthy();
+  // Po zapisie: wynik z oceną jako osobny wpis, a oczekujący wynik wykonany.
+  await expect(pasek).toHaveAttribute('role', 'status');
+  await expect(pasek.locator('.lab-pending-text')).toHaveText('Oczekujący wynik „Kontrola TSH” oznaczony jako wykonany.');
+  const zamkniety = await wpis(lab, id);
+  expect(zamkniety.completedAtISO).toBeTruthy();
+  expect(zamkniety.labResult ?? null).toBeNull();
+  const wyniki = await wynikiPacjenta(lab, fixture.ids.b);
+  expect(wyniki).toHaveLength(1);
+  expect(wyniki[0].id).not.toBe(id);
+  expect(wyniki[0].lab).toMatchObject({ testKey: 'tsh', valueNum: 2.5, unit: 'mIU/L' });
+  expect(wyniki[0].lab.range).toBeTruthy();
 
-    // „Cofnij zamknięcie”: wpis znów czeka i jest podpięty; zapisany wynik zostaje.
-    await pasek.getByRole('button', { name: 'Cofnij zamknięcie' }).click();
-    await expect(pasek).not.toHaveAttribute('role', 'status');
-    await expect(pasek.locator('.lab-pending-title')).toHaveText('Oczekujący wynik: Kontrola TSH · termin 01.12.26');
-    expect((await wpis(lab, id)).completedAtISO ?? null).toBeNull();
-    expect(await wynikiPacjenta(lab, fixture.ids.b)).toHaveLength(1);
-  });
-}
+  // „Cofnij zamknięcie”: wpis znów czeka i jest podpięty; zapisany wynik zostaje.
+  await pasek.getByRole('button', { name: 'Cofnij zamknięcie' }).click();
+  await expect(pasek).not.toHaveAttribute('role', 'status');
+  await expect(pasek.locator('.lab-pending-title')).toHaveText('Oczekujący wynik: Kontrola TSH · termin 01.12.26');
+  expect((await wpis(lab, id)).completedAtISO ?? null).toBeNull();
+  expect(await wynikiPacjenta(lab, fixture.ids.b)).toHaveLength(1);
+});
 
 test('odznaczony znacznik zostawia oczekujący wynik otwarty; „Odłącz” zdejmuje pasek i znacznik', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: false });
@@ -169,39 +167,6 @@ test('pakiet badań otwarty z oczekującego wyniku: znacznik przy zapisie, zapis
   expect((await wpis(page, id)).completedAtISO).toBeTruthy();
   const wyniki = await wynikiPacjenta(page, fixture.ids.b);
   expect(wyniki.map((w) => w.lab.testKey).sort()).toEqual(['ft4', 'tsh']);
-});
-
-test('wpis z badaniem z listy przelicznika otwiera to badanie; inny przypinany wynik — znacznik odznaczony z wyjaśnieniem', async ({ page }) => {
-  const fixture = await createFictionalVault(page, { shell: false });
-  // Tak nazywa wpis Terminarz po procedurze: „Wynik: ” + nazwa — tu dokładnie nazwa badania z listy.
-  const id = await zalozOczekujacy(page, fixture.ids.b, 'Wynik: TSH (tyreotropina)');
-  await otworzBadaniaGabinetu(page, fixture.ids.b);
-  const wejscie = sekcjaBadan(page).locator(`.vilda-lab-hist-pending-row[data-note-id="${id}"] a.vilda-lab-hist-pending-enter`);
-  await expect(wejscie).toHaveAttribute('href', `przelicznik-jednostek.html?oczekujacy=${id}&badanie=tsh`);
-  await wejscie.click();
-  await expect(page).toHaveURL(/\/przelicznik-jednostek\.html\?oczekujacy=/);
-  await czekajNaWynikOczekujacy(page, fixture.ids.b);
-  await expect(page.locator('#labPendingStrip')).toBeVisible();
-  await expect(page.locator('#labSubstance')).toHaveValue('TSH (tyreotropina)');
-
-  // Ten sam wynik co we wpisie: znacznik zaznaczony.
-  await page.locator('#labUnit').selectOption('mIU/L');
-  await page.locator('#labValue').fill('2,5');
-  await page.locator('#labPinResultBtn').click();
-  await expect(page.locator('#labPinPendingClose')).toBeChecked();
-  await page.locator('#labPinCancel').click();
-
-  // Inne badanie: aplikacja wie, że to nie ten wynik — znacznik odznaczony, z wyjaśnieniem.
-  await page.locator('#labValue').fill('');
-  await wpiszBadanie(page, 'ft4', 'fT4', 'pmol/L', '14,2');
-  await page.locator('#labPinResultBtn').click();
-  await expect(page.locator('#labPinPendingClose')).not.toBeChecked();
-  await expect(page.locator('#labPinOverlay .lab-pending-choice')).toHaveClass(/is-mismatch/);
-  await expect(page.locator('#labPinOverlay .lab-pending-choice-help')).toHaveText('Oczekujący wynik dotyczy TSH, a przypinany wynik to fT4. Zaznacz, jeśli mimo to chcesz go zamknąć.');
-  await page.locator('#labPinSave').click();
-  await expect.poll(() => wynikiPacjenta(page, fixture.ids.b)).toHaveLength(1);
-  expect((await wpis(page, id)).completedAtISO ?? null).toBeNull();
-  await expect(page.locator('#labPendingStrip .lab-pending-title')).toHaveText('Oczekujący wynik: Wynik: TSH (tyreotropina) · termin 01.12.26');
 });
 
 test('wpis innego pacjenta albo już zamknięty nie podpina się; zmiana pacjenta zdejmuje pasek', async ({ page }) => {

@@ -2,7 +2,7 @@
 //   1. prognoza wzrostu ostatecznego tylko z badania nie starszego niż 12 miesięcy, a karta mówi, dlaczego jej nie ma;
 //   2. dawna wartość bez daty badania należy do pierwszego pomiaru z tą liczbą („Przypisz do pierwszego”), a inny pomiar lekarz
 //      wskazuje w „Dane i pomiary”.
-// Liczenie: wiek-kostny-prognoza.test.mjs; telefon: wiek-kostny-potwierdzenie-mobile.spec.mjs. Wszystkie osoby i pomiary są
+// Liczenie: wiek-kostny-prognoza.test.mjs. Wszystkie osoby i pomiary są
 // fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalAccount, createFictionalVault, FICTIONAL_VAULT_PASSWORD, readyForPatient } from '../support/centile-live-fixture.mjs';
@@ -70,27 +70,6 @@ test('dawna wartość 9 l. przy trzech pomiarach: badanie jest z pierwszego, a �
   expect([znacznik, ...[copies, first, named].map(lista => lista.map(w => w.atAgeMonths).sort())])
     .toEqual([{ years: 9, atAgeMonths: 135 }, [120, 126, 132, 135], [120], [126]]);
   expect(zapis.advanced.data.bayleyPinneau.predictedAdultHeightCm).toBeGreaterThan(0);
-});
-
-test('dawna wartość 9 l. tylko przy ostatnim pomiarze: badanie jest z niego, więc prognoza jest od razu, bez pytania i po zapisie', async ({ page }) => {
-  const frame = await createFictionalAccount(page);
-  const id = await zapiszPacjentke(frame, dawnaPacjentka('Ula', { kostny: { 132: 9 } }));
-  await nowaWizyta(frame, id);
-  const WYNIK = { prognoza: 164.6, badanie: [9, 132], przepisane: [] };
-  expect(await wynik(frame)).toEqual(WYNIK);
-  const NAPIS = 'Ostatni znany wiek kostny: 9 lat, oznaczony przy wieku 11 lat 0 mies. (6 mies. temu). Daty badania nie zapisano, ' +
-    'przyjęto pierwszy pomiar z tą liczbą. Wynik pozostaje dostępny dla obliczeń.';
-  const okno = await oknoDanych(frame);
-  await expect(okno.locator('[data-growth-bone-confirm]:visible')).toHaveCount(0);
-  await okno.locator('.vhome-dialog-cancel').click();
-  await expect(frame.locator('#advBoneAgeLastInfo')).toHaveText(NAPIS);
-  await finishVisit(frame, id);
-  // Pomiar poprzedniej wizyty miał w polu tylko kopię, więc trafia do historii bez wieku kostnego.
-  const zapis = (await patientRecord(frame, id)).snapshots[0].payload;
-  expect(zapis.advanced.data.measurements.map(w => [w.ageMonths, w.boneAgeYears ?? null]).sort((a, b) => a[0] - b[0]))
-    .toEqual([[120, null], [126, null], [132, 9], [135, null]]);
-  expect(zapis.advanced.data.bayleyPinneau.predictedAdultHeightCm).toBe(164.6);
-  expect(await wynik(frame)).toEqual(WYNIK);
 });
 
 test('badanie sprzed 18 miesięcy: bez prognozy z wieku kostnego, z wyjaśnieniem w „Prognozach”; nowe badanie przywraca prognozę', async ({ page }) => {

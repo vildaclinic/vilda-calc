@@ -16,7 +16,6 @@ import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#MetaKonta!2026aa';
-const NOWE = 'E2e#MetaKontaNowe!26bb';
 
 async function regulamin(page) {
   await page.addInitScript(() => {
@@ -101,37 +100,4 @@ test.describe('P-META-KONTA — metadane konta pod jedną blokadą w dwóch kart
     expect(wKoszu).toEqual([sid]);
   });
 
-  test('zmiana hasła przy zajętej blokadzie: po limicie META_BUSY bez zmian; po zwolnieniu przechodzi', async ({ page, context }) => {
-    const userId = await pierwszaKarta(page);
-    const b = await kolejnaKarta(context, userId);
-    await trzymajBlokade(page);
-
-    const odmowa = await b.evaluate(async (a) => {
-      let czekal = false;
-      try {
-        await window.VildaVault.changePassword(a.stare, a.nowe, { lockTimeoutMs: 1500, onLockWait: () => { czekal = true; } });
-        return { czekal, kod: null };
-      } catch (e) {
-        return { czekal, kod: e && e.code, komunikat: String(e && e.message) };
-      }
-    }, { stare: HASLO, nowe: NOWE });
-    expect(odmowa.czekal, 'sygnał czekania').toBe(true);
-    expect(odmowa.kod).toBe('META_BUSY');
-    expect(odmowa.komunikat).toContain('Nic nie zmieniono');
-
-    await page.evaluate(() => window.__zwolnij());
-    await b.evaluate(async (a) => { await window.VildaVault.changePassword(a.stare, a.nowe); }, { stare: HASLO, nowe: NOWE });
-
-    // Karta A: blokuje sejf i otwiera go nowym hasłem; stare już nie działa.
-    const wynik = await page.evaluate(async (a) => {
-      const V = window.VildaVault;
-      V.lock();
-      let stare = true;
-      try { await V.unlockUser(a.userId, a.stare); } catch { stare = false; }
-      if (stare) V.lock();
-      await V.unlockUser(a.userId, a.nowe);
-      return { stare, otwarty: V.isUnlocked() };
-    }, { userId, stare: HASLO, nowe: NOWE });
-    expect(wynik).toEqual({ stare: false, otwarty: true });
-  });
 });

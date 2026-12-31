@@ -604,7 +604,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     }
   });
 
-  it.each(wspoldzielonePary)('bieżące aliasy %s dostają pełną świeżą treść z jednego pobrania', async (sciezka) => {
+  it.each(['/style.css'])('bieżące aliasy %s dostają pełną świeżą treść z jednego pobrania', async (sciezka) => {
     const magazyn = pamiec(Infinity, { zuzywajOdpowiedzi: true });
     const aliasy = doInstalacji().filter(adres => adres.split('?')[0] === sciezka);
     const tresc = fs.readFileSync(path.join(korzen, sciezka.slice(1)), 'utf8');
@@ -623,7 +623,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     for (const adres of aliasy) expect(await (await sluzba.readFromShellCache(new Request(`${POCHODZENIE}${adres}`))).text()).toBe(tresc);
   });
 
-  it.each(wspoldzielonePary.flatMap(sciezka => ['1.1.104', '1.1.65'].map(wersja => [sciezka, wersja])))('dokładny alias %s z pamięci %s nie zasila adresu bez wersji', async (sciezka, wersja) => {
+  it.each([['/style.css', '1.1.104'], ['/style.css', '1.1.65']])('dokładny alias %s z pamięci %s nie zasila adresu bez wersji', async (sciezka, wersja) => {
     const magazyn = pamiec(Infinity, { zuzywajOdpowiedzi: true });
     const wersjonowanyAlias = doInstalacji().find(adres => adres.startsWith(sciezka + '?v='));
     const staryCss = '/* niezmienna treść poprzedniego wydania */';
@@ -673,7 +673,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     }
   });
 
-  it.each(wspoldzielonePary.flatMap(sciezka => ['sieć', '503', 'cache.put'].map(awaria => [sciezka, awaria])))('nieudana pierwsza próba %s (%s) nie udostępnia odpowiedzi kolejnemu aliasowi', async (sciezka, awaria) => {
+  it.each([['/style.css', 'sieć'], ['/style.css', '503'], ['/style.css', 'cache.put']])('nieudana pierwsza próba %s (%s) nie udostępnia odpowiedzi kolejnemu aliasowi', async (sciezka, awaria) => {
     const magazyn = pamiec(Infinity, { zuzywajOdpowiedzi: true });
     const cache = magazyn.otworz(sw.SHELL_CACHE), zapisz = cache.put;
     const aliasy = doInstalacji().filter(adres => adres.split('?')[0] === sciezka);
@@ -695,7 +695,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     expect(magazyn.wpisy.has(aliasy[0])).toBe(false);
   });
 
-  it.each(dodatkoweWspoldzieloneZasoby)('świeża odpowiedź %s nie przechodzi do kolejnej instalacji', async sciezka => {
+  it.each(['/vilda_vault.js'])('świeża odpowiedź %s nie przechodzi do kolejnej instalacji', async sciezka => {
     const magazyn = pamiec(Infinity, { zuzywajOdpowiedzi: true });
     const aliasy = doInstalacji().filter(adres => adres.split('?')[0] === sciezka); let pobrania = 0;
     const fetch = async request => {

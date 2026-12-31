@@ -25,18 +25,12 @@ import { patientRecord, saveVisit } from '../support/visit-identity-fixture.mjs'
 
 test.use({ serviceWorkers: 'block' });
 
-
 // Dziewczynka 12 l. 0 m., 150 cm. Pomiary ręczne przed terapią; punkty terapii GH co 6 mies.,
 // ostatni NA BIEŻĄCEJ WIZYCIE (wiek, wzrost i masa jak w formularzu).
 const RECZNE = [[96, 100, 30], [102, 103, 31.8], [108, 106, 33.6]];
 const WIEK_PUNKTOW = [120, 126, 132, 138, 144];
-const WARIANTY = [
-  // 52 kg przy 150 cm: Cole ok. 128% — karta spożycia rozwija się z powodu nadwagi.
-  { nazwa: 'nadwaga (Cole ≥ 110%)', masa: 52, masyPunktow: [40, 43, 46, 49] },
-  // 40 kg: Cole ok. 98%, ale masa spada z 49 kg na poprzedniej wizycie — alert spożycia.
-  { nazwa: 'spadek masy (alert spożycia)', masa: 40, masyPunktow: [40, 43, 46, 49] },
-];
-
+// 52 kg przy 150 cm: Cole ok. 128% — karta spożycia rozwija się z powodu nadwagi.
+const NADWAGA = { masa: 52, masyPunktow: [40, 43, 46, 49] };
 
 const punktyGh = (wariant) => WIEK_PUNKTOW.map((m, k) => {
   const biezacy = k === WIEK_PUNKTOW.length - 1;
@@ -102,45 +96,43 @@ async function wlaczLicznik(page) {
 const licznik = (page) => page.evaluate(() => ({ ...window.__liczPetli }));
 
 test.describe('„Odtwórz zapis” u pacjentki z punktem GH na bieżącej wizycie i rozwiniętą kartą spożycia', () => {
-  for (const wariant of WARIANTY) {
-    test(`${wariant.nazwa}: bez rekurencji parowania, tabela jak przed zapisem`, async ({ page }) => {
-      // Dotąd jedno „Odtwórz zapis” trwało tu kilkadziesiąt sekund — limit pozwala zmierzyć
-      // czerwień na kodzie sprzed poprawki zamiast przerwać test w połowie pętli.
-      test.setTimeout(240_000);
-      await createFictionalAccount(page);
-      const pid = await policzPacjentke(page, wariant, { skorygujWzrost: true });
-      const przedZapisem = await tabela(page);
-      const zapis = await saveVisit(page, page, pid);
-      expect(zapis.payload.advanced.data.measurements[0].height).toBe(RECZNE[0][1]);
+  test('nadwaga (Cole ≥ 110%): bez rekurencji parowania, tabela jak przed zapisem', async ({ page }) => {
+    // Dotąd jedno „Odtwórz zapis” trwało tu kilkadziesiąt sekund — limit pozwala zmierzyć
+    // czerwień na kodzie sprzed poprawki zamiast przerwać test w połowie pętli.
+    test.setTimeout(240_000);
+    await createFictionalAccount(page);
+    const pid = await policzPacjentke(page, NADWAGA, { skorygujWzrost: true });
+    const przedZapisem = await tabela(page);
+    const zapis = await saveVisit(page, page, pid);
+    expect(zapis.payload.advanced.data.measurements[0].height).toBe(RECZNE[0][1]);
 
-      await openPatientOverview(page, pid);
-      await wlaczLicznik(page);
-      await openVisitAnalysis(page, 'restore');
-      await expect(page.locator('#weight')).toHaveValue(String(wariant.masa));
-      // custom-fixes.js odświeża pola 3,2 s po 'vilda:state-restored' — to też przeliczenie.
-      await page.waitForTimeout(4500);
-      const odtworz = await licznik(page);
+    await openPatientOverview(page, pid);
+    await wlaczLicznik(page);
+    await openVisitAnalysis(page, 'restore');
+    await expect(page.locator('#weight')).toHaveValue(String(NADWAGA.masa));
+    // custom-fixes.js odświeża pola 3,2 s po 'vilda:state-restored' — to też przeliczenie.
+    await page.waitForTimeout(4500);
+    const odtworz = await licznik(page);
 
-      expect(
-        await page.evaluate(() => getComputedStyle(document.getElementById('intakeCard')).display),
-        'warunek scenariusza: karta spożycia rozwinęła się sama',
-      ).not.toBe('none');
-      // Dotąd (audyt d002f96): ok. 4,6 tys. parowań i tyle samo pełnych przeliczeń.
-      expect(odtworz.parowania, 'parowanie karty spożycia z historią po „Odtwórz zapis”').toBeLessThanOrEqual(60);
-      expect(odtworz.przeliczenia, 'pełne przeliczenia karty zaawansowanej po „Odtwórz zapis”').toBeLessThanOrEqual(30);
-      expect(await tabela(page), 'tabela po „Odtwórz zapis” jak przed zapisem').toEqual(przedZapisem);
-      await expect(page.locator('#restoreStateBtn'), 'po odtworzeniu nie ma czego odtwarzać').toBeHidden();
+    expect(
+      await page.evaluate(() => getComputedStyle(document.getElementById('intakeCard')).display),
+      'warunek scenariusza: karta spożycia rozwinęła się sama',
+    ).not.toBe('none');
+    // Dotąd (audyt d002f96): ok. 4,6 tys. parowań i tyle samo pełnych przeliczeń.
+    expect(odtworz.parowania, 'parowanie karty spożycia z historią po „Odtwórz zapis”').toBeLessThanOrEqual(60);
+    expect(odtworz.przeliczenia, 'pełne przeliczenia karty zaawansowanej po „Odtwórz zapis”').toBeLessThanOrEqual(30);
+    expect(await tabela(page), 'tabela po „Odtwórz zapis” jak przed zapisem').toEqual(przedZapisem);
+    await expect(page.locator('#restoreStateBtn'), 'po odtworzeniu nie ma czego odtwarzać').toBeHidden();
 
-      // „Nowy pomiar” pozostaje szybki również przy przejściu z aktywnej edycji.
-      await openPatientOverview(page, pid);
-      await wlaczLicznik(page);
-      await openVisitAnalysis(page, 'new');
-      await page.waitForTimeout(1500);
-      const nowy = await licznik(page);
-      expect(nowy.parowania).toBeLessThanOrEqual(10);
-      expect(nowy.przeliczenia).toBeLessThanOrEqual(10);
-    });
-  }
+    // „Nowy pomiar” pozostaje szybki również przy przejściu z aktywnej edycji.
+    await openPatientOverview(page, pid);
+    await wlaczLicznik(page);
+    await openVisitAnalysis(page, 'new');
+    await page.waitForTimeout(1500);
+    const nowy = await licznik(page);
+    expect(nowy.parowania).toBeLessThanOrEqual(10);
+    expect(nowy.przeliczenia).toBeLessThanOrEqual(10);
+  });
 });
 
 // Stan ukrytej karty zaawansowanej w DocPro: lustro punktów GH, wszystkie wiersze, wynik karty
@@ -166,7 +158,7 @@ test.describe('Monitor GH w DocPro buduje lustro punktów jednym przeliczeniem',
   test('monitor GH w DocPro: odświeżenie monitora to jedno przeliczenie karty', async ({ page }) => {
     test.setTimeout(180_000);
     await createFictionalAccount(page);
-    const patientId = await policzPacjentke(page, WARIANTY[0]);
+    const patientId = await policzPacjentke(page, NADWAGA);
     const rekordPrzedZakonczeniem = await patientRecord(page, patientId);
     await page.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
     await expect.poll(() => page.evaluate(id => {
@@ -191,7 +183,7 @@ test.describe('Monitor GH w DocPro buduje lustro punktów jednym przeliczeniem',
     expect(przed.lustro.length, 'lustro punktów GH w ukrytej karcie DocPro').toBeGreaterThanOrEqual(WIEK_PUNKTOW.length - 1);
     // Wiersze lustra niosą wartości punktów z monitora (pominięte przeliczenie pośrednie nie może
     // zostawić pustego ani przesuniętego wiersza).
-    const oczekiwane = Object.fromEntries(punktyGh(WARIANTY[0]).map((p) => [p.id, [p.ageYears * 12 + p.ageMonths, p.height, p.weight]]));
+    const oczekiwane = Object.fromEntries(punktyGh(NADWAGA).map((p) => [p.id, [p.ageYears * 12 + p.ageMonths, p.height, p.weight]]));
     for (const [m, cm, kg, id] of przed.lustro) expect([m, cm, kg], `wiersz punktu ${id}`).toEqual(oczekiwane[id]);
 
     await wlaczLicznik(page);

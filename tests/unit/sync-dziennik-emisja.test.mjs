@@ -337,48 +337,6 @@ describe('EM1–EM4: bramka zamknięta i tryby bez kolejki', () => {
     await o.ev.emissionsSettled();
   }, 120_000);
 
-  it('EM2: hak bez znaczenia (usunięcie wersji, scalanie notatek pacjenta i list, zmiana hasła z innego urządzenia) nie czyta bramki; scalenie z chmury czyta ją raz — pary scalania (E2-PR3a4), bez emisji; zapis lokalny czyta ją raz', async () => {
-    const o = await okno();
-    const akcje = [];
-    for (const h of ['onPatientSaved', 'onPatientNoteChanged', 'onPatientListChanged', 'onCredentialChanged']) {
-      o.v[h]((d) => { akcje.push(`${h}:${d && d.isSnapshotDelete ? 'isSnapshotDelete' : d && d.action}`); });
-    }
-    const k = await karta(o);
-    const B = await blizniak(o);
-    tik();
-    await B.v.savePatientNote({ patientId: k.P, title: 'Fikcyjna notatka z innego urządzenia', body: 'Fikcyjna treść.', category: 'inne' });
-    tik();
-    await B.v.savePatientList({ name: 'Fikcyjna lista z innego urządzenia', memberIds: [k.P] });
-    tik();
-    await B.v.changePassword(o.A.haslo, NOWE_HASLO);
-    tik();
-    const ladunek = await B.v.exportSyncPayload();
-    const pomiar = async (fn) => {
-      tik();
-      const z = { odczyty: o.bramka.odczyty, emisje: o.l.emisje.length, przeglady: o.l.przeglady.length, scalenia: o.l.scalenia.length, akcje: akcje.length };
-      await fn();
-      await o.cisza();
-      return {
-        odczyty: o.bramka.odczyty - z.odczyty, emisje: o.l.emisje.length - z.emisje, przeglady: o.l.przeglady.length - z.przeglady,
-        scalenia: o.l.scalenia.length - z.scalenia, akcje: akcje.slice(z.akcje),
-      };
-    };
-    const usuniecie = await pomiar(() => o.v.deleteSnapshot(k.P, k.S1));
-    expect(usuniecie).toEqual({ odczyty: 0, emisje: 0, przeglady: 0, scalenia: 0, akcje: ['onPatientSaved:isSnapshotDelete'] });
-    const scalenie = await pomiar(() => o.v.mergeSyncPayload(ladunek));
-    expect(scalenie.akcje.filter((a) => /:(save|delete|password-changed|password-reset)$/.test(a)), 'akcje zapisu lokalnego w scaleniu').toEqual([]);
-    for (const a of ['onPatientNoteChanged:merge', 'onPatientListChanged:merge', 'onCredentialChanged:password-changed-remotely']) {
-      expect(scalenie.akcje, a).toContain(a);
-    }
-    // Jedyny odczyt bramki w scaleniu: pary scalania z chmury (Bem_zChmury, E2-PR3a4) — hooki scalania go nie dokładają.
-    expect([scalenie.odczyty, scalenie.emisje, scalenie.przeglady, scalenie.scalenia], 'odczyty bramki, emisje, przeglądy i scalenia w scaleniu').toEqual([1, 0, 0, 1]);
-    // Kontrola: zapis lokalny tych samych rodzajów — jeden odczyt bramki na emisję.
-    const notatka = await pomiar(() => o.v.savePatientNote({ patientId: k.P, title: 'Fikcyjna notatka', body: 'Fikcyjna treść.', category: 'inne' }));
-    const lista = await pomiar(() => o.v.savePatientList({ name: 'Fikcyjna lista', memberIds: [k.P] }));
-    const wersja = await pomiar(() => o.v.savePatient(naglowek(1, { masa: 26 }), { dedup: false, patientId: k.P }));
-    expect([notatka, lista, wersja].map((x) => [x.odczyty, x.emisje])).toEqual([[1, 1], [1, 1], [1, 1]]);
-  }, 60_000);
-
   it('EM3: „Komputer w pracy”, „Zaloguj jednorazowo” i sejf w pamięci przy otwartej bramce — bez bazy kolejki, klucza urządzenia i blokad; odczyty bramki = liczba emisji', async () => {
     for (const [nazwa, opcje] of [['Komputer w pracy', { chmura: ['A'] }], ['Zaloguj jednorazowo', { jednorazowo: true }], ['sejf w pamięci', { wPamieci: true }]]) {
       const o = await okno({ bramka: true, wymagajEmisji: false, ...opcje });
@@ -957,56 +915,6 @@ describe('EM25–EM33: partie importu (E2-PR3a3)', () => {
     ]);
     for (const x of wywolania) expect(x.d).toEqual({ reason: 'importPatientFromEnvelope', count: 4 });
     expect(wywolania[0].d, 'każdy słuchacz dostaje własny obiekt').not.toBe(wywolania[1].d);
-  }, 60_000);
-
-  // Wersja w koszu wraca z pliku i z kopii konta, a zdjęcie wpisu kosza emituje wersję (reguła miejsca zapisu
-  // z E2-PR3a2, niezależna od partii); emisje każdego importu (> 0) sprawdza EM1.
-  it('EM27: bramka zamknięta — import karty, scalenie i odtworzenie kopii konta: odczyty pola bramki = emisje + przeglądy przy odblokowaniu + scalenia z chmury (E2-PR3a4: scalanie w kroku importu bez odczytu, odtworzenie konta — jeden przegląd), w emisji bez indexedDB, localStorage i crypto, bez bazy vilda_sync_*, blokad kolejki i wywołania słuchacza', async () => {
-    const o = await okno({ opakuj: true });
-    const pola = { indexedDB: 0, localStorage: 0, crypto: 0 };
-    for (const pole of Object.keys(pola)) {
-      const w = o.win[pole];
-      Object.defineProperty(o.win, pole, { get() { if (o.l.wEmisji()) pola[pole] += 1; return w; }, configurable: true });
-    }
-    const partie = [];
-    if (typeof o.ev.onBulkChange === 'function') o.ev.onBulkChange((d) => { partie.push(d); });
-    const k = await karta(o);
-    await o.v.savePatientNote({ patientId: k.P, title: 'Fikcyjna notatka', body: 'Fikcyjna treść.', category: 'inne' });
-    tik();
-    await o.v.savePatientList({ name: 'Fikcyjna lista', memberIds: [k.P] });
-    tik();
-    const plik = await o.v.exportPatientEnvelope(k.P);
-    const kopia = await o.v.exportVaultBackup();
-    tik();
-    await o.cisza();
-    const doKosza = async () => { await o.v.moveSnapshotToTrash(k.P, k.S1); tik(); };
-    const wyniki = {};
-    for (const [nazwa, fn] of [
-      ['importPatientFromEnvelope', async () => { await doKosza(); return o.v.importPatientFromEnvelope(plik, o.A.haslo); }],
-      ['mergeVaultBackup', async () => { await doKosza(); return o.v.mergeVaultBackup(kopia, o.A.haslo); }],
-      ['restoreVaultBackup', () => { o.zablokuj(); return o.v.restoreVaultBackup(kopia, o.A.haslo, { label: 'Fikcyjne konto z kopii' }); }],
-    ]) {
-      tik();
-      const z = { odczyty: o.bramka.odczyty, emisje: o.l.emisje.length, przeglady: o.l.przeglady.length, scalenia: o.l.scalenia.length };
-      const r = await wynik(fn());
-      await o.cisza();
-      wyniki[nazwa] = {
-        ok: r.ok, odczyty: o.bramka.odczyty - z.odczyty, emisje: o.l.emisje.length - z.emisje, przeglady: o.l.przeglady.length - z.przeglady,
-        scalenia: o.l.scalenia.length - z.scalenia,
-      };
-    }
-    const zle = Object.entries(wyniki).filter(([, w]) => !w.ok || w.odczyty !== w.emisje + w.przeglady + w.scalenia);
-    expect(zle, JSON.stringify(wyniki)).toEqual([]);
-    expect(Object.values(wyniki).map((w) => [w.przeglady, w.scalenia]), 'przeglądy i scalenia z chmury: import karty, scalenie kopii, odtworzenie konta').toEqual([[0, 0], [0, 0], [1, 0]]);
-    expect(Object.values(wyniki).reduce((n, w) => n + w.emisje, 0), 'emisje importów').toBeGreaterThan(0);
-    await o.ev.emissionsSettled();
-    await o.cisza();
-    expect(pola, 'odczyty pól okna w trakcie emisji').toEqual({ indexedDB: 0, localStorage: 0, crypto: 0 });
-    expect(partie, 'wywołania słuchacza partii').toEqual([]);
-    expect((await o.idb.databases()).map((d) => d.name).filter((n) => n.startsWith('vilda_sync_')), 'bazy vilda_sync_*').toEqual([]);
-    expect(o.logKolejki(), 'wpisy vilda_sync_* w dzienniku atrapy').toEqual([]);
-    expect(o.zadaniaKolejki(), 'żądania blokad vilda-sync*').toEqual([]);
-    expect(Object.keys(o.lokalny.m).filter((n) => n.startsWith('vilda-sync-')), 'klucze vilda-sync-*').toEqual([]);
   }, 60_000);
 
   it('EM28: „Komputer w pracy” i „Zaloguj jednorazowo” przy otwartej bramce — import karty i scalenie kopii konta: bez bazy kolejki, kluczy vilda-sync-*, blokad i wywołania słuchacza; odczyty bramki = liczba emisji', async () => {

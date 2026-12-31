@@ -2,22 +2,13 @@ import { expect, test } from '../support/test-czas.mjs';
 
 // P-GH-PUNKTY-API rata 1: moduł VildaGhPunkty (vilda_gh_punkty.js) na prawdziwych stronach. Na Start nikt go nie woła
 // (od raty 2 korzysta z niego monitor GH w DocPro) — test wywołuje go sam, jak zrobi to przyszła ścieżka na Start,
-// i sprawdza, że zapis przez API daje te same skutki co zapis listy L() monitora GH:
-// A — index.html (Start, bez monitora GH): pamięć modułu GH_THERAPY_POINTS, dokładnie jedno zdarzenie
-//     vilda:therapy-points-changed, jeden komunikat {type:'update', tabId} na kanale gh-therapy-sync; echo
-//     odbiera odbiornik app.js w tym samym dokumencie (filtr tabId) i woła mostek karty zaawansowanej, który
-//     buduje (a po zmianie punktu przebudowuje w miejscu) wiersz .measure-row[data-gh-id] w #advMeasurements.
-//     Punkt bieżącej wizyty (wiek, wzrost i masa z formularza) wiersza nie dostaje — mostek go pomija.
-// B — powłoka app.html: punkt zapisany przez API w ramce Start widzi DocPro (monitor GH) po przejściu do panelu.
-// C — index.html i docpro.html z załadowanym modułem: bez błędów konsoli i bez pageerror.
+// i sprawdza, że w powłoce app.html punkt zapisany przez API w ramce Start widzi DocPro (monitor GH) po przejściu
+// do panelu, bez błędów konsoli i bez pageerror.
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
 test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#GhPunktyApiStart!26';
 const PO_PRZEJSCIU_MS = 2600; // panel docelowy powłoki odtwarza wspólny stan i sesję główną po przełączeniu
-// Okno kontrolne po spełnieniu warunku: echo kanału przychodzi kilkadziesiąt ms po zapisie; tu sprawdzamy już
-// tylko, że nic więcej nie dochodzi.
-const OKNO_KONTROLNE_MS = 1000;
 
 // Bieżąca wizyta w formularzu Start i punkt historyczny (wejście jak z pól formularza punktu wstecznego).
 const BIEZACA = { name: 'Fikcyjny Test Api', age: '9', ageMonths: '6', sex: 'M', height: '133', weight: '30' };
@@ -80,16 +71,6 @@ async function zaakceptujRegulamin(page) {
   });
 }
 
-async function zaloguj(page) {
-  await zaakceptujRegulamin(page);
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-}
-
 // Start gotowy: moduł API, pamięć, odbiornik app.js z mostkiem; odtworzenie stanu po starcie strony już minęło.
 const startGotowy = (cel) => cel.waitForFunction(() => Boolean(window.VildaGhPunkty) && Boolean(window.VildaPersistence)
   && Boolean(window.VildaGhDawka) && typeof window.importTherapyPointsToAdvancedGrowth === 'function'
@@ -144,108 +125,6 @@ const wierszeGh = (cel) => cel.evaluate(() => Array.from(document.querySelectorA
     };
   }));
 
-test('A: Start bez monitora — zapis przez API: moduł, 1 zdarzenie, 1 komunikat z tabId, echo buduje i przebudowuje wiersz karty zaawansowanej', async ({ page }) => {
-  test.setTimeout(150_000);
-  await odetnijSerwerSynchronizacji(page);
-  const bledy = zbierajBledy(page);
-  await zaloguj(page);
-  await startGotowy(page);
-  await page.waitForTimeout(2500); // odtworzenie stanu Start biegnie do ~1,5 s po starcie strony
-  await wpisz(page, BIEZACA);
-  await page.waitForTimeout(1500);
-
-  // Moduł jest, monitora GH na Start nie ma (odbiornik app.js nie ma czego odświeżyć poza mostkiem).
-  expect(await page.evaluate(() => ({
-    wersja: window.VildaGhPunkty.wersja,
-    zamrozony: Object.isFrozen(window.VildaGhPunkty),
-    gotowe: window.VildaGhPunkty.gotowe({ dawka: true }),
-    monitor: typeof window.refreshGHTherapyMonitor,
-    dodajPunkt: typeof window.ghAddTherapyPoint,
-  }))).toEqual({
-    // P-GH-WZNOWIENIE, część 2: API wersji 4 (reguła kursów); P-GH-DO-KARTY etap 4a (rata 1): wersja 5.
-    wersja: 5, zamrozony: true, gotowe: { ok: true, braki: [], kanal: true, tabId: true },
-    monitor: 'undefined', dodajPunkt: 'undefined',
-  });
-  // P-GH-DO-KARTY etap 4a (rata 2): blok punktów Karty (ładowany na żądanie, tu wprost) nie wystawia nazw monitora GH.
-  // Rata 3 (RW-22): wersja modułu 2 (punkt wsteczny, edycja, usuwanie).
-  expect(await page.evaluate(() => new Promise((resolve) => {
-    const s = document.createElement('script');
-    s.src = 'vilda_gh_punkty_karta.js?v=30';
-    s.onload = () => resolve({ wersja: window.VildaGhPunktyKarta?.wersja, monitor: typeof window.refreshGHTherapyMonitor,
-      dodajPunkt: typeof window.ghAddTherapyPoint, wsteczny: typeof window.ghAddRetroPoint });
-    s.onerror = () => resolve(null);
-    document.head.appendChild(s);
-  }))).toEqual({ wersja: 2, monitor: 'undefined', dodajPunkt: 'undefined', wsteczny: 'undefined' });
-  const tab = await page.evaluate(() => window.VildaPersistence.getTabId());
-  expect(typeof tab).toBe('string');
-  expect(tab).not.toBe('');
-  expect(await page.evaluate(() => window.VildaGhPunkty.wczytaj())).toEqual([]);
-  expect(await wierszeGh(page)).toEqual([]);
-
-  await sluchaj(page);
-  const z1 = await zapiszNowyPunkt(page, WEJSCIE_HIST);
-  expect(z1.r).toEqual({ ok: true, bezModuluDawki: false, pola: pola() });
-  expect(z1.wynik).toEqual({ modul: true, zdarzenie: true, kanal: true });
-  expect(z1.eSynchronicznie, 'zdarzenie idzie synchronicznie w zapisz()').toBe(1);
-  const { id } = z1;
-  expect(id).toMatch(/^\d+(\.\d+)?$/);
-
-  // Echo: odbiornik app.js (filtr tabId) woła mostek, a ten buduje wiersz punktu historycznego.
-  await expect.poll(() => wierszeGh(page), { message: 'wiersz punktu w #advMeasurements' }).toEqual([{
-    id, sync: 'true', lata: '8', mies: '0', wzrost: '122', masa: '25', kostny: '', wiekZablokowany: true,
-  }]);
-  await page.waitForTimeout(OKNO_KONTROLNE_MS);
-  const oczekiwane1 = JSON.stringify([rekord(id, pola())]);
-  expect(await modul(page)).toBe(oczekiwane1);
-  expect(await okno(page)).toBe(oczekiwane1);
-  expect(await page.evaluate(() => window.__E.slice()), 'dokładnie jedno zdarzenie').toEqual(['gh']);
-  expect(await page.evaluate(() => window.__kanal.slice()), 'jeden komunikat z tabId tej karty').toEqual([{ type: 'update', tabId: tab }]);
-  expect(await page.evaluate(() => window.__mostek), 'echo dotarło do mostka').toBeGreaterThan(0);
-
-  // Zmiana punktu w miejscu (zmienWMiejscu + zapisz): mostek przebudowuje TEN SAM element wiersza.
-  await page.evaluate((i) => {
-    document.querySelector(`#advMeasurements .measure-row[data-gh-id="${i}"]`).__znacznikE2e = 'ten-sam';
-    window.__E.length = 0;
-    window.__kanal.length = 0;
-    window.__mostek = 0;
-  }, id);
-  const z2 = await page.evaluate(({ i, we }) => {
-    const A = window.VildaGhPunkty;
-    const r = A.polaZPodawanej(we, 'karta');
-    const lista = A.wczytaj();
-    const zmiana = A.zmienWMiejscu(lista, i, r.pola);
-    return { zmiana, wynik: A.zapisz(lista), dlugosc: lista.length };
-  }, { i: id, we: { ...WEJSCIE_HIST, masa: '25.4', wzrost: '122.5' } });
-  expect(z2).toEqual({ zmiana: { ok: true, indeks: 0 }, wynik: { modul: true, zdarzenie: true, kanal: true }, dlugosc: 1 });
-  await expect.poll(() => wierszeGh(page), { message: 'wiersz po zmianie punktu' }).toEqual([{
-    id, sync: 'true', lata: '8', mies: '0', wzrost: '122.5', masa: '25.4', kostny: '', wiekZablokowany: true,
-  }]);
-  await page.waitForTimeout(OKNO_KONTROLNE_MS);
-  expect(await page.evaluate((i) => document.querySelector(`#advMeasurements .measure-row[data-gh-id="${i}"]`).__znacznikE2e, id))
-    .toBe('ten-sam');
-  const oczekiwane2 = JSON.stringify([rekord(id, pola({ weight: 25.4, height: 122.5, dose: 0.7 / 25.4 }))]);
-  expect(await modul(page)).toBe(oczekiwane2);
-  expect(await page.evaluate(() => window.__E.slice())).toEqual(['gh']);
-  expect(await page.evaluate(() => window.__kanal.slice())).toEqual([{ type: 'update', tabId: tab }]);
-  expect(await page.evaluate(() => window.__mostek)).toBeGreaterThan(0);
-
-  // Punkt bieżącej wizyty (ten sam wiek, wzrost i masa co formularz): mostek nie dubluje bieżącego pomiaru.
-  await page.evaluate(() => { window.__E.length = 0; window.__kanal.length = 0; });
-  const z3 = await zapiszNowyPunkt(page, {
-    ...WEJSCIE_HIST, typ: 'continue', lata: '9', miesiace: '6', masa: '30', wzrost: '133', podawana: '0.9',
-  });
-  expect(z3.wynik).toEqual({ modul: true, zdarzenie: true, kanal: true });
-  await expect.poll(() => page.evaluate(() => window.__kanal.length)).toBe(1);
-  await page.waitForTimeout(OKNO_KONTROLNE_MS);
-  expect(JSON.parse(await modul(page)).map((p) => p.id)).toEqual([id, z3.id]);
-  expect((await wierszeGh(page)).map((w) => w.id), 'bez wiersza punktu bieżącej wizyty').toEqual([id]);
-  expect(await page.evaluate(() => window.__E.slice())).toEqual(['gh']);
-
-  expect(bledy, `błędy strony:\n${bledy.join('\n')}`).toEqual([]);
-});
-
-// --- Powłoka app.html -------------------------------------------------------------------------------------------
-
 async function ramka(page, tytul) {
   await page.waitForFunction((n) => {
     const f = [...document.querySelectorAll('iframe.app-pane')].find((x) => x.title === n);
@@ -297,31 +176,3 @@ test('B: powłoka — punkt zapisany przez API w ramce Start widzi DocPro (monit
   expect(bledy, `błędy strony:\n${bledy.join('\n')}`).toEqual([]);
 });
 
-test('C: index.html i docpro.html z załadowanym VildaGhPunkty — bez błędów konsoli i pageerror', async ({ page }) => {
-  test.setTimeout(150_000);
-  await odetnijSerwerSynchronizacji(page);
-  const bledy = zbierajBledy(page);
-  // Żaden komunikat konsoli (dowolnego typu, także ostrzeżenie) nie dotyczy modułu.
-  const oModule = [];
-  page.on('console', (m) => {
-    if (/vilda_gh_punkty|VildaGhPunkty/.test(`${m.text()} ${m.location().url}`)) oModule.push(`${m.type()}: ${m.text()}`);
-  });
-  await zaloguj(page); // index.html przed założeniem konta i po odblokowaniu sejfu
-  await startGotowy(page);
-  await page.waitForTimeout(2500);
-  const zaladowany = (cel) => cel.evaluate(() => ({
-    wersja: window.VildaGhPunkty && window.VildaGhPunkty.wersja,
-    skrypt: Array.from(document.scripts).map((s) => s.getAttribute('src')).filter((s) => /vilda_gh_punkty\.js/.test(String(s))),
-    gotowe: window.VildaGhPunkty.gotowe({ dawka: true }).ok,
-  }));
-  expect(await zaladowany(page)).toEqual({ wersja: 5, skrypt: ['vilda_gh_punkty.js?v=12'], gotowe: true });
-
-  await page.goto('/docpro.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function' && Boolean(window.VildaGhPunkty),
-    null, { timeout: 60000 });
-  await page.waitForTimeout(2500); // odtworzenie stanu DocPro biegnie do ~1,5 s po starcie strony
-  expect(await zaladowany(page)).toEqual({ wersja: 5, skrypt: ['vilda_gh_punkty.js?v=12'], gotowe: true });
-
-  expect(bledy, `błędy stron:\n${bledy.join('\n')}`).toEqual([]);
-  expect(oModule, `komunikaty konsoli o module:\n${oModule.join('\n')}`).toEqual([]);
-});

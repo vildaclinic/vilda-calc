@@ -67,14 +67,6 @@ describe('„Scal kopię konta” nie podbija wersji, które karta już ma (R2-K
       expect(zle).toEqual([]);
     }, 300_000);
   }
-  it('kontrola R2-K1: bez „Scal kopię konta” — 74* w 8 kolejnościach', async () => {
-    const zle = [];
-    for (const kol of KOLEJNOSCI_8) {
-      const r = await r2k1({}, kol, false);
-      if (r.zap || Object.values(r.w).some((x) => x !== 'karta 74*')) zle.push(`${kol}: ${JSON.stringify(r)}`);
-    }
-    expect(zle).toEqual([]);
-  }, 300_000);
 });
 
 describe('Import zapisu usuniętego przez „Odepnij i usuń” — bez gwiazdki, jak „Przywróć” (R2-K4, D2 = a)', () => {

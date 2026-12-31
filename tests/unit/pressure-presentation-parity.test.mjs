@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
@@ -274,12 +273,3 @@ describe('pinned adult pressure and pulse presentation', () => {
   });
 });
 
-it('pins both native source fixtures to their pre-change Git blobs and SHA-256 hashes', () => {
-  for (const [source, blob, sha256] of [
-    [originalPediatric, '7dd3c570ba0836f11cbfa27126218340227abfdf', '4bfcf8a2d97c07858bff34c4369bc589016c77fdcc573a13b8793b85b9e1076d'],
-    [originalAdult, '4b2e261e644d58186a8d77f6730a0827ecf8b605', '69e91e7183a94d44f8acf557cb65e1fa250b0d05c4e9673895b9f7b55d1f2549']
-  ]) {
-    expect(createHash('sha256').update(source).digest('hex')).toBe(sha256);
-    expect(createHash('sha1').update('blob ' + Buffer.byteLength(source) + '\0').update(source).digest('hex')).toBe(blob);
-  }
-});

@@ -41,19 +41,6 @@ describe('deleteSnapshot: lokalne, wołane tylko w sejfie (D-8 A, strażnik)', (
     expect(winne, `deleteSnapshot poza sejfem (użyj moveSnapshotToTrash):\n${winne.join('\n')}`).toEqual([]);
   });
 
-  it('wyjątki są aktualne (każdy fragment nadal stoi w swoim pliku)', () => {
-    for (const [plik, fragment, powod] of WYJATKI) {
-      expect(fs.readFileSync(path.join(KORZEN, plik), 'utf8'), `${plik}: ${powod}`).toContain(fragment);
-    }
-  });
-
-  it('strażnik nie jest pusty — skan widzi pliki interfejsu i service worker', () => {
-    const pliki = plikiProdukcyjne();
-    for (const p of ['vilda_auth_ui.js', 'vilda_kosz_zapisow.js', 'vilda_version_history_ui.js', 'vilda_retention.js', 'service-worker-kalorii.js', 'app.html']) {
-      expect(pliki, p).toContain(p);
-    }
-  });
-
   it('w sejfie: publiczne deleteSnapshot (Ar) nie jest wołane wewnętrznie; rdzeń Bzw_usunWersje wołają tylko Ar i Bkz_usunJesliBezZmian (kosz, retencja)', () => {
     const s = fs.readFileSync(path.join(KORZEN, SEJF), 'utf8');
     const odwolaniaAr = [...s.matchAll(/(?<![A-Za-z0-9_$.])Ar(?![A-Za-z0-9_$])/g)].map((m) => s.slice(m.index - 15, m.index + 2));

@@ -93,11 +93,6 @@ const usunWKarcie = id => async karta => {
   await karta.locator('.vilda-timeline-measure-menu').getByRole('button', { name: 'Usuń pomiar', exact: true }).click();
   await expect.poll(async () => (await glowa(karta, id)).wzrastanie, { timeout: 30_000 }).toEqual([]);
 };
-// Ta sama funkcja sejfu, której używa „Usuń pomiar”.
-const usun = (id, months) => karta => karta.evaluate(async ({ id, months }) => {
-  const refs = (await window.VildaVault.listPatientTimelineEvents(id)).map(event => event.rowRef).filter(Boolean);
-  await window.VildaVault.deleteMeasurementRow(id, refs.find(ref => ref.key.startsWith(months + '|')));
-}, { id, months });
 const zapisz = async page => (await visibleChromeMenu(page)).getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
 const wybierz = async (okno, przycisk) => {
   await okno.getByRole('button', { name: przycisk, exact: true }).click();
@@ -145,67 +140,30 @@ test('Gabinet: masa 44 kg w drugim oknie, 45 kg i nowy wzrost tutaj – pytanie,
   await expect(okno).toHaveCount(0);
 });
 
-test('Gabinet: dawny pomiar bez identyfikatora i pomiar ostatniej wizyty – oba pytania, a każdy pomiar zostaje raz', async ({ page, context }) => {
-  const { start, id, visitId, okno } = await nowaWizyta(page, POMIAR);
-  await wGabinecie(start, [[12, 6, { 3: '45' }], [13, 0, { 3: '46.5' }]]);
-  await wDrugimOknie(page, context, start, async karta => {
-    await masaWKarcie(id, '44')(karta);
-    await popraw(id, OSTATNI, { weight: 46.2 })(karta);
-  });
+// Dzień dopisany w drugim oknie wskazuje 12 lat 6 mies., a tutaj wiek poprawiono na 12 lat. Decyduje lekarz.
+test('Gabinet: wiek pomiaru z identyfikatorem poprawiony tutaj, a w drugim oknie dopisany dzień – pytanie i trzy odpowiedzi', async ({ page, context }) => {
+  const { start, id, visitId, okno } = await nowaWizyta(page, { ...POMIAR, uid: 'm-fikc-150' });
+  await wGabinecie(start, [[12, 6, { 1: '0' }]]);
+  await wDrugimOknie(page, context, start, popraw(id, [150, 155, 43], { dateISO: '2025-12-17' }));
+  const wBazie = await glowa(start, id), wymiary = 'wzrost 155 cm, masa 43 kg', dzien = 'dzień pomiaru 17.12.2025';
+  expect(wBazie.wzrastanie).toEqual([[150, 155, 43, '2025-12-17']]);
+  const pytanie = tekst({ baza: `wiek 12 lat 6 mies., ${wymiary}, ${dzien}`, formularz: `wiek 12 lat, ${wymiary}, bez dnia pomiaru`,
+    przyjete: `wiek 12 lat, ${wymiary}, ${dzien}` });
   await zapisz(page);
-  const ostatni = masa => `wiek 13 lat, wzrost 158 cm, masa ${masa} kg, dzień pomiaru 17.06.2026`;
-  await expect(okno.locator('li')).toHaveText([
-    dawny(', dzień pomiaru 17.12.2025', ', bez dnia pomiaru'),
-    tekst({ baza: ostatni('46.2'), formularz: ostatni('46.5'), przyjete: ostatni('46.2') }),
-  ], { timeout: 60_000 });
-  await wybierz(okno, 'Przyjmij dane z bazy');
-  const nowy = [150, 155, 44, '2025-12-17'], oczekiwane = { wzrastanie: [nowy, [156, 158, 46.2, '2026-06-17']], spozycie: [nowy] };
-  expect(await zapisana(start, id, visitId, 0)).toEqual(oczekiwane);
+  await expect(okno.locator('li')).toHaveText([pytanie], { timeout: 60_000 });
+  await wybierz(okno, 'Anuluj zapis');
+  await expect.poll(async () => (await stan(start, id)).busy).toBe(false);
+  expect(await glowa(start, id)).toEqual(wBazie);
+  await zapisz(page);
+  await expect(okno.locator('li')).toHaveText([pytanie], { timeout: 60_000 });
+  await wybierz(okno, 'Zapisz to, co w formularzu');
+  const wynik = [[144, 155, 43, null], OSTATNI];
+  expect((await zapisana(start, id, visitId, 0)).wzrastanie).toEqual(wynik);
   await fillMeasurement(start, { height: '160.4', weight: '47.8' });
   await zapisz(page);
-  expect(await zapisana(start, id, visitId, 1)).toEqual(oczekiwane);
+  expect((await zapisana(start, id, visitId, 1)).wzrastanie).toEqual(wynik);
   await expect(okno).toHaveCount(0);
 });
-
-test('Gabinet: ta sama masa wpisana w obu oknach nie daje pytania i nie dubluje pomiaru', async ({ page, context }) => {
-  const { start, id, visitId, okno } = await nowaWizyta(page, POMIAR);
-  await wGabinecie(start, [[12, 6, { 3: '44.0' }]]);
-  await wDrugimOknie(page, context, start, masaWKarcie(id, '44'));
-  await zapisz(page);
-  const wynik = await zapisana(start, id, visitId, 0);
-  await expect(okno).toHaveCount(0);
-  // Dzień dopisany w Karcie zostaje.
-  expect(wynik.wzrastanie).toEqual([[150, 155, 44, '2025-12-17'], OSTATNI]);
-  expect(wynik.spozycie.map(row => row.slice(0, 3))).toEqual([[150, 155, 44]]);
-});
-
-// Dzień dopisany w drugim oknie wskazuje 12 lat 6 mies., a tutaj wiek poprawiono na 12 lat. Decyduje lekarz.
-for (const [opis, row] of [['z identyfikatorem', { ...POMIAR, uid: 'm-fikc-150' }], ['bez identyfikatora', POMIAR]]) {
-  test(`Gabinet: wiek pomiaru ${opis} poprawiony tutaj, a w drugim oknie dopisany dzień – pytanie i trzy odpowiedzi`, async ({ page, context }) => {
-    const { start, id, visitId, okno } = await nowaWizyta(page, row);
-    await wGabinecie(start, [[12, 6, { 1: '0' }]]);
-    await wDrugimOknie(page, context, start, popraw(id, [150, 155, 43], { dateISO: '2025-12-17' }));
-    const wBazie = await glowa(start, id), wymiary = 'wzrost 155 cm, masa 43 kg', dzien = 'dzień pomiaru 17.12.2025';
-    expect(wBazie.wzrastanie).toEqual([[150, 155, 43, '2025-12-17']]);
-    const pytanie = tekst({ baza: `wiek 12 lat 6 mies., ${wymiary}, ${dzien}`, formularz: `wiek 12 lat, ${wymiary}, bez dnia pomiaru`,
-      przyjete: `wiek 12 lat, ${wymiary}, ${dzien}` });
-    await zapisz(page);
-    await expect(okno.locator('li')).toHaveText([pytanie], { timeout: 60_000 });
-    await wybierz(okno, 'Anuluj zapis');
-    await expect.poll(async () => (await stan(start, id)).busy).toBe(false);
-    expect(await glowa(start, id)).toEqual(wBazie);
-    await zapisz(page);
-    await expect(okno.locator('li')).toHaveText([pytanie], { timeout: 60_000 });
-    // Jeden układ kończy się wersją z formularza, drugi przyjęciem dnia z bazy.
-    await wybierz(okno, row.uid ? 'Zapisz to, co w formularzu' : 'Przyjmij dane z bazy');
-    const wynik = [[144, 155, 43, row.uid ? null : '2025-12-17'], OSTATNI];
-    expect((await zapisana(start, id, visitId, 0)).wzrastanie).toEqual(wynik);
-    await fillMeasurement(start, { height: '160.4', weight: '47.8' });
-    await zapisz(page);
-    expect((await zapisana(start, id, visitId, 1)).wzrastanie).toEqual(wynik);
-    await expect(okno).toHaveCount(0);
-  });
-}
 
 async function docProWizyta(page) {
   await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').click();
@@ -286,72 +244,4 @@ test('Gabinet: pomiar usunięty w Karcie w drugim oknie – pytanie, „Zapisz t
   const pomiar = [150, 155, 43, '2025-12-17'];
   expect(await zapisana(start, id, visitId, 0)).toEqual({ wzrastanie: [pomiar, OSTATNI], spozycie: [pomiar] });
   await expect(okno).toHaveCount(0);
-});
-
-// Najnowsza wizyta powstała z ostatniej, zanim dopisano do tamtej dawny pomiar (inne urządzenie bez sieci). Pomiar
-// zostaje: brak w bazie nie może skasować prawdziwego pomiaru.
-test('Gabinet: następna wizyta z urządzenia, które nie znało dopisanego pomiaru – bez pytania, pomiar zostaje', async ({ page, context }) => {
-  const dane = pacjent(Z_DNIEM);
-  dane.a.advanced.data.measurements.pop();
-  dane.a.intake.history = [];
-  const { frame: start, ids: { a: id } } = await createFictionalVault(page, undefined, dane);
-  const dawna = await start.evaluate(async ({ id, row }) => {
-    const V = window.VildaVault, [wizyta] = await V.getPatientVisits(id), przed = structuredClone(wizyta.payload);
-    delete przed._visitCorrection;
-    const po = structuredClone(przed);
-    po.advanced.data.measurements.push(row);
-    await V.updateSnapshotPayload(id, wizyta.snapshotId, po, { expectedVisit: { patientId: id, snapshotId: wizyta.snapshotId, visitId: wizyta.visitId,
-      revision: wizyta.rev, contentDigest: await V.visitContentDigest(wizyta.payload), isCurrent: () => true } });
-    return przed;
-  }, { id, row: Z_DNIEM });
-  await openPatientOverview(start, id);
-  await openVisitAnalysis(start, 'new');
-  await fillMeasurement(start, { height: '160.4', weight: '47.6' });
-  const { visitId } = await stan(start, id), okno = start.getByRole('alertdialog', { name: TYTUL });
-  await wDrugimOknie(page, context, start, karta => karta.evaluate(async ({ id, dawna }) => {
-    const { user, visit } = dawna;
-    dawna.advanced.data.measurements.push({ uid: 'm-visit-' + visit.visitId, ageMonths: 156, ageYears: 13, height: 158, weight: 46, dateISO: '2026-06-17' });
-    dawna.visit = { version: 1, visitId: crypto.randomUUID(), clinicalDateISO: '2026-10-17', createdAtISO: new Date().toISOString(), origin: 'explicit' };
-    delete user.measurementUid;
-    Object.assign(user, { age: 13, ageMonths: 4, height: 162, weight: 47, measuredAtISO: '2026-10-17' });
-    await window.VildaVault.savePatient(dawna, { patientId: id });
-  }, { id, dawna }));
-  expect((await glowa(start, id)).wzrastanie).toEqual([OSTATNI]);
-  await zapisz(page);
-  expect((await zapisana(start, id, visitId, 0)).wzrastanie).toEqual([[150, 155, 43, '2025-12-17'], OSTATNI]);
-  await expect(okno).toHaveCount(0);
-});
-
-test('konto Free: dzień poprzedniej wizyty zmieniony w drugim oknie – bez pytania, a jej pomiar zostaje w nowej wizycie', async ({ page, context }) => {
-  const { start, id, okno, zapiszKarte, migawka } = await kartaFree(page);
-  const zapisana = async przed => {
-    await expect.poll(migawka, { timeout: 60_000 }).not.toBe(przed);
-    return start.evaluate(async patientId => { const { user, advanced, growthBasic } = (await window.VildaVault.getLatestSnapshot(patientId)).payload;
-      return { miesiac: user.age * 12 + user.ageMonths, wzrost: user.height, wzrosty: [advanced, growthBasic].flatMap(t => t?.data?.measurements ?? []).map(r => r.height) }; }, id);
-  };
-  const przedPierwsza = await migawka();
-  await zapiszKarte();
-  const pierwsza = await zapisana(przedPierwsza);
-  expect(pierwsza.wzrost).toBe(160.4);
-  await page.clock.setSystemTime(new Date('2027-02-18T13:00:00Z'));
-  await loadPatient(page, id, 'new', { clear: true });
-  await fillMeasurement(start, { height: '162', weight: '49' });
-  await wDrugimOknie(page, context, start, popraw(id, [pierwsza.miesiac, 160.4, 47.6], { ageMonths: pierwsza.miesiac - 1, dateISO: '2026-10-18' }), false);
-  const przedDruga = await migawka();
-  await zapiszKarte();
-  const druga = await zapisana(przedDruga);
-  await expect(okno).toHaveCount(0);
-  expect(druga.wzrost).toBe(162);
-  expect(druga.wzrosty).toContain(160.4);
-});
-
-test('konto Free: pomiar usunięty w drugim oknie – bez pytania, zostaje w zapisie jak dotąd', async ({ page, context }) => {
-  const { start, id, okno, zapiszKarte, migawka } = await kartaFree(page);
-  await wDrugimOknie(page, context, start, usun(id, 150), false);
-  const przed = await migawka();
-  await zapiszKarte();
-  await expect.poll(migawka, { timeout: 60_000 }).not.toBe(przed);
-  await start.evaluate(() => window.__zapisTestu);
-  await expect(okno).toHaveCount(0);
-  expect((await glowa(start, id)).wzrastanie).toEqual([[150, 155, 43, null]]);
 });

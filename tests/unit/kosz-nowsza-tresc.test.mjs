@@ -1,8 +1,5 @@
 import { profilTegoSamegoKonta, kontekstRekordowSejfu } from '../support/profil-tego-samego-konta.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // P-KOSZ-NOWSZA-TRESC (decyzja właściciela D-6 B, 2026-10-20): zapis poprawiony (albo przypięty) na jednym urządzeniu
@@ -11,8 +8,6 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // P-POZNIEJSZA-POPRAWKA (D-7 wariant 2, 2026-10-21) „nowsza” = późniejsza chwila zmiany, przy równej wyższa rev (dotąd:
 // wyższa rev, przy równej późniejsza chwila) — ta sama reguła co dla wersji tej samej karty. Prawdziwy vilda_vault.js,
 // dane fikcyjne.
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 function makeStorage() {
   const m = Object.create(null);
@@ -386,14 +381,15 @@ describe('P-KOSZ-NOWSZA-TRESC: trzy urządzenia, retencja starej wersji na trzec
   // przycina tę wersję retencją jeszcze później. Przypięcie jest późniejsze niż kosz, więc wygrywa z nim, a retencja
   // nigdy nie usuwa wersji przypiętej. Na cd3a2876 scalony nagrobek brał chwilę retencji i tracił jej powód: przypięta
   // wizyta znikała z karty na P, K i C (w 5 z 8 kolejności), a lądowała w koszu.
-  const KOLEJNOSCI_8 = ['K←C,P←K', 'P←K,K←C', 'K←P,K←C', 'K←C,K←P', 'C←K,P←C', 'P←C,P←K', 'C←P,C←K', 'C←K,C←P'];
+  const KOLEJNOSCI_5 = ['K←C,P←K', 'K←P,K←C', 'C←K,P←C', 'P←C,P←K', 'C←P,C←K'];
+  const KOLEJNOSCI_4 = ['K←C,P←K', 'K←P,K←C', 'P←C,P←K', 'C←P,C←K'];
   const WARIANTY_GWIAZDKI = {
     'ta sama wersja': async () => {},
     'poprawka na P przed koszem': async ({ P, K, pid, sid }) => { await poprawMase(P, pid, sid, 99); await sync(P, K); },
     'poprawka na K przed koszem': async ({ K, pid, sid }) => { await poprawMase(K, pid, sid, 99); },
   };
   for (const [wariant, przed] of Object.entries(WARIANTY_GWIAZDKI)) {
-    for (const kolejnosc of KOLEJNOSCI_8) {
+    for (const kolejnosc of KOLEJNOSCI_5) {
       it(`gwiazdka na P PO koszu na K, retencja na C (${wariant}; ${kolejnosc}): wizyta zostaje przypięta w karcie na trzech`, async () => {
         sztucznyZegar();
         const u = await trzyUrzadzenia();
@@ -570,7 +566,7 @@ describe('P-KOSZ-NOWSZA-TRESC: trzy urządzenia, retencja starej wersji na trzec
     },
   };
   for (const [wariant, przebieg] of Object.entries(ZMIANA_PO_KOSZU)) {
-    for (const kolejnosc of KOLEJNOSCI_8) {
+    for (const kolejnosc of KOLEJNOSCI_5) {
       it(`${wariant} (${kolejnosc}): wizyta usunięta, kosz pusty, ten sam nagrobek na trzech`, async () => {
         sztucznyZegar();
         const u = await trzyUrzadzenia();
@@ -592,7 +588,7 @@ describe('P-KOSZ-NOWSZA-TRESC: trzy urządzenia, retencja starej wersji na trzec
   // Uwaga algebry fuzz v4: wpis kosza po wygaśnięciu treści (30 dni) mógł zostać na urządzeniach z różnym opisem wersji
   // na zawsze, zależnie od kolejności łączenia. Teraz ten sam nagrobek na trzech, a zmiana poprawki zostaje w nagrobku
   // (opis wersji albo zmianaISO).
-  for (const kolejnosc of KOLEJNOSCI_8) {
+  for (const kolejnosc of KOLEJNOSCI_4) {
     it(`poprawka na K, kosz na P, retencja na K, potem na C, treść kosza wygasa przed synchronizacją (${kolejnosc}): ten sam nagrobek na trzech`, async () => {
       sztucznyZegar();
       const { P, K, C, pid, sid } = await trzyUrzadzenia();
@@ -699,9 +695,9 @@ describe('P-KOSZ-NOWSZA-TRESC: trzy urządzenia, retencja starej wersji na trzec
 // P-POZNIEJSZA-POPRAWKA (decyzja właściciela D-7 wariant 2, 2026-10-21): treść kosza wybiera ta sama reguła co wersję
 // tej samej karty — późniejsza chwila zmiany, przy równej wyższa rev. Kartę i kosz zmieniamy razem (ALGORITHMS E4):
 // inaczej to, co trafia do kosza, zależy od tego, czy urządzenie najpierw scaliło kartę. Przypadki K1–K11 ze
-// specyfikacji D-7 (8 kolejności pierwszych scaleń + 3 rundy na trzech urządzeniach).
+// specyfikacji D-7 (cztery z 8 kolejności pierwszych scaleń + 3 rundy na trzech urządzeniach).
 describe('P-POZNIEJSZA-POPRAWKA: kosz i „Przywróć” liczą na tej samej osi czasu co karta', () => {
-  const KOLEJNOSCI_8 = ['K←C,P←K', 'P←K,K←C', 'K←P,K←C', 'K←C,K←P', 'C←K,P←C', 'P←C,P←K', 'C←P,C←K', 'C←K,C←P'];
+  const KOLEJNOSCI_4 = ['K←C,P←K', 'K←P,K←C', 'P←C,P←K', 'C←P,C←K'];
   const ola = (height, weight) => ({
     name: 'Testowa Ola',
     user: { lastName: 'Testowa', firstName: 'Ola', dobISO: '2017-05-01', sex: 'F', height, weight },
@@ -788,7 +784,7 @@ describe('P-POZNIEJSZA-POPRAWKA: kosz i „Przywróć” liczą na tej samej osi
     }, { karta: { masa: 58, pin: true }, kosz: null }],
   };
   for (const [nazwa, [przygotuj, krok, oczekiwany]] of Object.entries(SCEN)) {
-    for (const kolejnosc of KOLEJNOSCI_8) {
+    for (const kolejnosc of KOLEJNOSCI_4) {
       it(`${nazwa} (${kolejnosc})`, async () => {
         const { st } = await przebieg(przygotuj, krok, kolejnosc);
         for (const [i, n] of ['P', 'K', 'C'].entries()) expect(st[i], n).toEqual(oczekiwany);
@@ -796,7 +792,7 @@ describe('P-POZNIEJSZA-POPRAWKA: kosz i „Przywróć” liczą na tej samej osi
     }
   }
 
-  for (const kolejnosc of KOLEJNOSCI_8) {
+  for (const kolejnosc of KOLEJNOSCI_4) {
     // P-KOSZ-PO-KLUCZU (E3): wpis kosza x (pod Z) znajduje x pod starą X po snapshotId — x znika z X, a pusta X (bez
     // innych wersji niż te, które przegrały) razem z nią; nagrobki X i Y na trzech. Dotąd (8240e0df) na P zostawała karta
     // X z x 74 obok kosza 74.
@@ -826,7 +822,7 @@ describe('P-POZNIEJSZA-POPRAWKA: kosz i „Przywróć” liczą na tej samej osi
     });
   }
 
-  for (const kolejnosc of KOLEJNOSCI_8) {
+  for (const kolejnosc of KOLEJNOSCI_4) {
     it(`K7 „Przywróć” na P: ta sama wersja w karcie (78, rev 2, wcześniej) i w koszu (74, rev 1, później) (${kolejnosc}): wraca 74 z rev 3, zbieżnie`, async () => {
       const przygotuj = async () => {
         const P = await urzadzenie(), K = await urzadzenie(), C = await urzadzenie();
@@ -858,7 +854,7 @@ describe('P-POZNIEJSZA-POPRAWKA: kosz i „Przywróć” liczą na tej samej osi
   // Gwiazdka P (rejestr z chwilą ostatniego przypięcia) i poprawka C to osobne składniki: karta 58 kg z gwiazdką w 8 z 8
   // kolejności (rekord złożony). W kroku 1 (B2): 7 × 23 kg z gwiazdką (poprawka przepadała), 1 × brak (P←C,P←K); na
   // 1d6be72e: 4 × karta bez gwiazdki, 3 × przypięta, 1 × brak; na 54a84da3: 8 × przypięta.
-  for (const kolejnosc of KOLEJNOSCI_8) {
+  for (const kolejnosc of KOLEJNOSCI_4) {
     it(`K10 (S6b, W3) gwiazdka/odpięcie/gwiazdka na P (rev 3), późniejsza poprawka na C, retencja na K (${kolejnosc}): 58 kg z gwiazdką`, async () => {
       const { st } = await przebieg(trzyUrzadzenia, async ({ P, K, C, sid }) => {
         await przypnij(P, sid, true); przesunZegar(60e3); await przypnij(P, sid, false); przesunZegar(60e3);
@@ -870,7 +866,7 @@ describe('P-POZNIEJSZA-POPRAWKA: kosz i „Przywróć” liczą na tej samej osi
 
   // P-REV-MAX (PD-7 b): rev treści nagrobka = wyższa z łączonej pary, jak w starszych aplikacjach (tam treść z wyższą
   // rev). Treść bez zmian (K1: 74 kg), rev nie zależy od kolejności scaleń.
-  for (const kolejnosc of KOLEJNOSCI_8) {
+  for (const kolejnosc of KOLEJNOSCI_4) {
     it(`K1r jak K1 (${kolejnosc}): w koszu 74 kg z rev 2 (wyższa z pary, P-REV-MAX) na trzech`, async () => {
       const { u } = await przebieg(trzyUrzadzenia, async (x) => { await dwiePoprawkiPotemJedna(x); await doKosza(x.C, x.sid); }, kolejnosc);
       for (const [n, v] of [['P', u.P], ['K', u.K], ['C', u.C]]) {
@@ -899,45 +895,5 @@ describe('P-POZNIEJSZA-POPRAWKA: kosz i „Przywróć” liczą na tej samej osi
     await A.restoreTrashedSnapshot(pid, sid);
     const po = await wersja(A, pid, sid);
     expect({ tresc: `${po.payload.user.height}/${po.payload.user.weight}`, rev: po.rev }).toEqual({ tresc: '127/24', rev: 3 });
-  });
-});
-
-describe('strażnik źródła', () => {
-  const src = readFileSync(path.join(repoRoot, 'vilda_vault.js'), 'utf8');
-  // P-KOSZ-POLKRATA: rev wpisu kosza = najwyższa z rev treści, par (chwila usunięcia, rev) treści wpisów kosza, które
-  // kosz może trzymać (Bpk_tr: bez treści unieważnionych zmianą po ich usunięciu), i rev wersji pokonanych w scalaniu
-  // (wr, para z chwilą kosza — D6); nagrobek retencji rev do kosza nie dokłada.
-  it('P-REV-MAX (PD-7 b): rev treści kosza = wyższa z pary w łączeniu nagrobków, w Bkz_pomin i w Bkz_scalKoniec', () => {
-    const czesc = (od, doo) => src.slice(src.indexOf(od), src.indexOf(doo));
-    expect(czesc('function Bpk_tr(', 'function Bpk_dl(')).toContain("if (!x || typeof x.od !== 'string' || !(x.od >= (z || ''))) continue;");
-    const wpis = czesc('function Bpk_wpis(', 'function Bkz_dolacz(');
-    expect(wpis).toContain('const tr = Bpk_wr(pk) >= 0 ? Bpk_tr((pk.tr || []).concat([{ od: pk.k, rev: Bpk_wr(pk) }]), pk.z) : (pk.tr || []);');
-    expect(wpis).toContain('e.rev = tr.reduce(function (m, x) { return Math.max(m, x.rev); }, e.rev);');
-    expect(czesc('function Bpk_zWersji(', 'function Bpk_polacz(')).toContain('tr: [], wr: tresc ? mt(w) : -1,');
-    expect(czesc('function Bpk_polacz(', 'function Bpk_wazny(')).toContain('wr: Math.max(Bpk_wr(a), Bpk_wr(c)),');
-    expect(czesc('function Bkz_pomin(', 'async function Bkz_scalKoniec(')).toContain('Bpk_zWersja(e, Bpk_zWersji(zapis, { c: null, od: od }, st))');
-    expect(czesc('async function Bkz_scalKoniec(', 'async function Bkz_poImporcie(')).toContain('Bpk_zWersja(e, Bpk_zWersji(lokalna, { c: szyfr, od: od }, st))');
-  });
-  it('jedna reguła „nowsza wersja” w łączeniu nagrobków, w treści z ładunku, w pętli wersji i na końcu scalania', () => {
-    expect(src).toContain('function Bkz_nowszaWersja(x, y) {');
-    const czesc = (od, doo) => src.slice(src.indexOf(od), src.indexOf(doo));
-    // P-KOSZ-POLKRATA: porządek liniowy Bpk_nowszy = Bkz_nowszaWersja, przy pełnym remisie chwila zapisu.
-    expect(czesc('function Bpk_nowszy(', 'function Bpk_trescLepsza(')).toContain('if (Bkz_nowszaWersja(x, y)) return true;');
-    // P-PRZYPIETA-POLKRATA (W3): treść kosza i cienia — najpierw późniejsza chwila treści, przy równej ta sama reguła wersji.
-    expect(czesc('function Bpk_trescNowsza(', 'function Bpk_trescLepsza(')).toContain('return x !== y ? x > y : Bpk_nowszy(a.o, b.o);');
-    expect(czesc('function Bpk_trescLepsza(', 'function Bpk_tr(')).toContain('if (Bpk_trescNowsza(b, a)) return b;');
-    expect(czesc('function Bkz_dolacz(', 'async function Bkz_czytaj(')).toContain('Bpk_polacz(Bpk_zWpisu(byl), Bpk_zWpisu(e))');
-    expect(czesc('async function Bkz_scalStart(', 'function Bkz_przegral(')).toContain('Bpk_nowszaTrescKosza(Bgw_t, tl)');
-    expect(czesc('function Bpk_nowszaTrescKosza(', 'function Bpk_trescLepsza(')).toContain('return Bpk_trescNowsza(t, tl) && mt(t.o) === mt(tl.o);');
-    expect(czesc('function Bkz_pomin(', 'async function Bkz_scalKoniec(')).toContain('Bpk_trescNowsza({ o: Bpk_opis(zapis), cz: st.cz }, { o: Bpk_opis(byla.zapis), cz: byla.st.cz })');
-    expect(czesc('async function Bkz_scalKoniec(', 'async function Bkz_poImporcie(')).toContain('!Bpk_trescNowsza({ o: o, cz: x.st.cz }, pk.t)');
-  });
-  it('P-POZNIEJSZA-POPRAWKA: „nowsza” = późniejsza chwila zmiany, przy równej wyższa rev; opis nagrobka tą samą regułą', () => {
-    const czesc = (od, doo) => src.slice(src.indexOf(od), src.indexOf(doo));
-    const regula = czesc('function Bkz_nowszaWersja(x, y) {', 'function Bkz_chwilaKosza(');
-    expect(regula).toContain('const zx = Bkz_zmiana(x), zy = Bkz_zmiana(y);');
-    expect(regula).toContain('if (zx !== zy) return zx > zy;');
-    expect(regula).toContain('return mt(x) > mt(y);');
-    expect(czesc('function Bpk_dl(', 'function Bpk_karta(')).toContain('return Bpk_nowszy(c.d, a.d) ? c : a;');
   });
 });

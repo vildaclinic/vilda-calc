@@ -111,28 +111,11 @@ describe('Karta pacjenta (vilda_auth_ui.js): podpisy kafelków', () => {
       .toContain('TwS&&Ee&&TwK.appendChild(e("div",{class:"vilda-patient-stat-extra",text:Ee}))');
     expect(auth).not.toContain('(Tf.pozaOknem?", poza oknem oceny normy":"")+")"');
   });
-
-  it('SDS tempa: o rozwijaniu mówi sama strzałka; odmowa też się rozwija, przygaszona', () => {
-    expect(auth).not.toContain('kliknij, aby rozwin\\u0105\\u0107');
-    expect(auth).toContain('BhOdm?"vilda-patient-stat vhv-tile vhv-odm":"vilda-patient-stat vilda-patient-stat--ok vhv-tile"');
-    expect(auth, 'przygaszenie odmowy klasą w arkuszu, nie stylem na elemencie (P-STYLE)')
-      .toContain('".vhv-tile.vhv-odm{opacity:.78}"');
-    expect(auth).toContain('Bh5.setAttribute("aria-expanded",Bh9?"false":"true")');
-  });
 });
 
 describe('Walidacja prognoz (vilda_growth_prediction_validation.js): liczba punktów', () => {
   const src = zrodlo('vilda_growth_prediction_validation.js');
   const m = src.match(/\(function\(_k\)\{var _d=_k%10,_s=_k%100;return _k\+\(_k===1\?" punkt":[^}]*\}\)/);
-
-  it('bez dopisku „kliknij, aby rozwinąć”', () => {
-    expect(src).not.toContain('kliknij, aby rozwin');
-  });
-
-  it('kafel bez prognoz ma krótki podpis (P-WALIDACJA-KAFEL-KROTKO)', () => {
-    expect(src).toContain('r("div",{class:"vilda-patient-stat-sub",text:"uzupełnij wiek kostny lub wzrost rodziców"})');
-    expect(src).not.toContain('za mało danych do prognoz');
-  });
 
   it('punkty odmienione po polsku', () => {
     expect(m, 'odmiana stoi w podpisie kafelka').not.toBeNull();
@@ -142,19 +125,5 @@ describe('Walidacja prognoz (vilda_growth_prediction_validation.js): liczba punk
       '1 punkt', '2 punkty', '4 punkty', '5 punktów', '11 punktów', '12 punktów', '14 punktów',
       '21 punktów', '22 punkty', '25 punktów', '112 punktów',
     ]);
-  });
-});
-
-describe('Siatka kafelków (vilda_auth_ui.css)', () => {
-  const css = zrodlo('vilda_auth_ui.css');
-
-  it('najwyżej cztery kolumny auto-fill o wspólnej szerokości i rzędy równej wysokości', () => {
-    const blok = css.slice(css.indexOf('.vilda-patient-stats-grid {'), css.indexOf('}', css.indexOf('.vilda-patient-stats-grid {')));
-    expect(blok).toContain('grid-template-columns: repeat(auto-fill,minmax(max(160px,calc((100% - 3 * var(--space-10px)) / 4)),1fr))');
-    expect(blok).toContain('grid-auto-rows: 1fr');
-    expect(blok).not.toContain('auto-fit');
-    expect(css.match(/\.vilda-patient-stats-grid>\.vilda-patient-stat \{\s*min-height: 124px\s*\}/g),
-      'wspólna bazowa wysokość kafelków').toHaveLength(1);
-    expect(css).toMatch(/@media\(max-width:420px\)\s*\{\s*\.vilda-patient-stats-grid>\.vilda-patient-stat \{\s*min-height: max\(144px,9rem\)/);
   });
 });

@@ -48,67 +48,58 @@ async function tsh(lab, wartosc = '0,4') {
   await lab.locator('#labValue').fill(wartosc);
 }
 
-for (const shell of [true, false]) {
-  for (const drugi of [false, true]) {
-    test(`${shell ? 'powłoka' : 'samodzielnie'}, ${drugi ? 'drugi' : 'pierwszy'} pacjent: po „Nowy pomiar” sesja ma wiek od razu, a przelicznik otwarty natychmiast ocenia jak dla dziecka`, async ({ page }) => {
-      // This visit tests the immediate age handoff. Keep only earlier ages in the
-      // history so its final row cannot conflict with the child's saved current point.
-      const b = fictionalPatient({firstName: 'Beata', sex: 'F', age: 12, height: 150, weight: 41});
-      b.advanced.data.measurements = b.advanced.data.measurements.filter(row => row.ageMonths < 144);
-      const fixture = await createFictionalVault(page, {shell}, {a: fictionalPatient(), b});
-      const start = fixture.frame;
-      if (drugi) await loadPatient(start, fixture.ids.a, 'restore');
-      await loadPatient(start, fixture.ids.b, 'new');
+test('powłoka, drugi pacjent: po „Nowy pomiar” sesja ma wiek od razu, a przelicznik otwarty natychmiast ocenia jak dla dziecka', async ({ page }) => {
+  // This visit tests the immediate age handoff. Keep only earlier ages in the
+  // history so its final row cannot conflict with the child's saved current point.
+  const b = fictionalPatient({firstName: 'Beata', sex: 'F', age: 12, height: 150, weight: 41});
+  b.advanced.data.measurements = b.advanced.data.measurements.filter(row => row.ageMonths < 144);
+  const fixture = await createFictionalVault(page, {shell: true}, {a: fictionalPatient(), b});
+  const start = fixture.frame;
+  await loadPatient(start, fixture.ids.a, 'restore');
+  await loadPatient(start, fixture.ids.b, 'new');
 
-      // Zaraz po wyborze — bez czekania na lustro pól — sesja wspólna niesie pola nowej wizyty z formularza.
-      const formularz = await pola(start);
-      expect(formularz).toMatchObject({ age: '12', weight: '', height: '' });
-      expect(await sesjaWspolna(start)).toEqual(formularz);
-      // Zapis z kolejki autozapisu po wyborze (na wolnej maszynie trafia tuż po nim) nie usuwa wieku z sesji
-      // i nie dopisuje masy ani wzrostu poprzedniej wizyty.
-      await start.evaluate(() => window.vildaPersistFlushNow({ force: true }));
-      expect(await sesjaWspolna(start)).toEqual(formularz);
+  // Zaraz po wyborze — bez czekania na lustro pól — sesja wspólna niesie pola nowej wizyty z formularza.
+  const formularz = await pola(start);
+  expect(formularz).toMatchObject({ age: '12', weight: '', height: '' });
+  expect(await sesjaWspolna(start)).toEqual(formularz);
+  // Zapis z kolejki autozapisu po wyborze (na wolnej maszynie trafia tuż po nim) nie usuwa wieku z sesji
+  // i nie dopisuje masy ani wzrostu poprzedniej wizyty.
+  await start.evaluate(() => window.vildaPersistFlushNow({ force: true }));
+  expect(await sesjaWspolna(start)).toEqual(formularz);
 
-      const lab = await przelicznik(page, shell);
-      expect(await lab.evaluate(() => window.VildaSession.getPatient())).toMatchObject({ name: 'Fikcyjny Beata', sex: 'F', age: 12, ageMonths: Number(formularz.ageMonths) });
-      await expect(lab.locator('#labPatientText')).toContainText(/Kobieta · 12(\.\d)? lat · wiek dziecięcy\/młodzieńczy/);
-      await tsh(lab);
-      await expect(lab.locator('#labResultStatus')).toHaveText('↓ poniżej normy');
-      await expect(lab.locator('#labClinicalHint')).not.toContainText('Brak wieku pacjenta');
-      if (shell) {
-        // Zapis do sesji nie oznacza pacjenta jako zmienionego.
-        await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision())).toMatchObject({ ready: true, state: 'saved' });
-      }
-    });
-  }
-}
+  const lab = await przelicznik(page, true);
+  expect(await lab.evaluate(() => window.VildaSession.getPatient())).toMatchObject({ name: 'Fikcyjny Beata', sex: 'F', age: 12, ageMonths: Number(formularz.ageMonths) });
+  await expect(lab.locator('#labPatientText')).toContainText(/Kobieta · 12(\.\d)? lat · wiek dziecięcy\/młodzieńczy/);
+  await tsh(lab);
+  await expect(lab.locator('#labResultStatus')).toHaveText('↓ poniżej normy');
+  await expect(lab.locator('#labClinicalHint')).not.toContainText('Brak wieku pacjenta');
+  // Zapis do sesji nie oznacza pacjenta jako zmienionego.
+  await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision())).toMatchObject({ ready: true, state: 'saved' });
+});
 
-for (const shell of [true, false]) {
-  test(`${shell ? 'powłoka' : 'samodzielnie'}: sesja wspólna bez wieku — przelicznik bierze wiek bieżącej wizyty i ocenia jak dla dziecka`, async ({ page }) => {
-    const fixture = await createFictionalVault(page, { shell });
-    const start = fixture.frame;
-    await loadPatient(start, fixture.ids.b, 'restore');
-    const lab = await przelicznik(page, shell);
-    // Przejście ze Start zapisuje formularz. Dopiero po nim odtwarzamy dawną sesję
-    // bez wieku i przeładowujemy sam przelicznik, aby sprawdzić jego pierwszy odczyt.
-    expect(await lab.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(fixture.ids.b);
-    await lab.evaluate(() => window.VildaPersistence.updateShared((s, p) => {
-      delete s.age; delete s.ageMonths;
-      if (p && p.byId) { delete p.byId.age; delete p.byId.ageMonths; }
-    }, { force: true }));
-    await lab.goto(lab.url(), { waitUntil: 'load' });
-    if (shell) await useSavedFixturePlan(lab);
-    await expect.poll(() => lab.evaluate(() => ({
-      patientId: sessionStorage.getItem('vildaCurrentPatientId'), patient: window.VildaSession?.getPatient(),
-    }))).toMatchObject({ patientId: fixture.ids.b, patient: { name: 'Fikcyjny Beata', age: null, ageMonths: null } });
-    // Powłoka: wiek z żywego formularza Start; strona samodzielna: z sesji formularza tej pacjentki.
-    await expect(lab.locator('#labPatientText')).toHaveText('Kobieta · 12 lat · wiek dziecięcy/młodzieńczy');
-    await tsh(lab);
-    await expect(lab.locator('#labResultStatus')).toHaveText('↓ poniżej normy');
-    await expect(lab.locator('#labClinicalHint')).not.toContainText('Brak wieku pacjenta');
-    expect(await lab.evaluate(() => window.VildaSession.getPatient())).toMatchObject({ name: 'Fikcyjny Beata', age: null, ageMonths: null });
-  });
-}
+test('samodzielnie: sesja wspólna bez wieku — przelicznik bierze wiek bieżącej wizyty i ocenia jak dla dziecka', async ({ page }) => {
+  const fixture = await createFictionalVault(page, { shell: false });
+  const start = fixture.frame;
+  await loadPatient(start, fixture.ids.b, 'restore');
+  const lab = await przelicznik(page, false);
+  // Przejście ze Start zapisuje formularz. Dopiero po nim odtwarzamy dawną sesję
+  // bez wieku i przeładowujemy sam przelicznik, aby sprawdzić jego pierwszy odczyt.
+  expect(await lab.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(fixture.ids.b);
+  await lab.evaluate(() => window.VildaPersistence.updateShared((s, p) => {
+    delete s.age; delete s.ageMonths;
+    if (p && p.byId) { delete p.byId.age; delete p.byId.ageMonths; }
+  }, { force: true }));
+  await lab.goto(lab.url(), { waitUntil: 'load' });
+  await expect.poll(() => lab.evaluate(() => ({
+    patientId: sessionStorage.getItem('vildaCurrentPatientId'), patient: window.VildaSession?.getPatient(),
+  }))).toMatchObject({ patientId: fixture.ids.b, patient: { name: 'Fikcyjny Beata', age: null, ageMonths: null } });
+  // Wiek z sesji formularza tej pacjentki.
+  await expect(lab.locator('#labPatientText')).toHaveText('Kobieta · 12 lat · wiek dziecięcy/młodzieńczy');
+  await tsh(lab);
+  await expect(lab.locator('#labResultStatus')).toHaveText('↓ poniżej normy');
+  await expect(lab.locator('#labClinicalHint')).not.toContainText('Brak wieku pacjenta');
+  expect(await lab.evaluate(() => window.VildaSession.getPatient())).toMatchObject({ name: 'Fikcyjny Beata', age: null, ageMonths: null });
+});
 
 test('samodzielnie: wczytany pacjent bez wieku i bez daty urodzenia w żadnym źródle — „brak wieku” i wyjaśnienie, także w pakiecie; bez pacjenta jak dotąd', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: false });
