@@ -1124,6 +1124,16 @@ Zakres (makieta przed kodem):
 
 ### Etap 6 — poprawianie, unieważnianie, naprawy
 
+**Makieta i sześć rekomendacji przyjęte 2026-12-31: „Przyjmuję etap 6”.** Dokładne okna, teksty, odmowy i podział na PR 6a–6d są w
+`docs/OTYLOSC_ETAP6_USTALENIA.md`; przy różnicy z opisem niżej obowiązuje tamten dokument.
+
+**Stan PR 6a (2026-12-31): kod i testy gotowe.** Dziennik umie zapisać i odczytać unieważnienie z przyczyną, liczy stan „unieważniony” ze wszystkich
+wersji, nie poprawia usuniętego wpisu i nie przywraca unieważnionego. Droga zapisu z etapu 5 obsługuje też poprawkę, usunięcie, przywrócenie i
+unieważnienie, także zmiany leku jako całości; żaden przycisk jeszcze z niej nie korzysta. Unieważnianie wyłącza przełącznik `UNIEWAZNIANIE_W_KARCIE`
+(`false` do PR 6d). Lekarz widzi: nowe zdanie przed Koszem, „Zamknij” zamiast „Anuluj” po niepewnym zapisie zdarzenia („Zmiany nie zapisano.” po zamknięciu, gdy wpisu nie ma), a przy wpisie unieważnionym
+(np. po włączeniu 6d na innym urządzeniu) dzień i przyczynę zamiast „Przywróć”. Czytnik ekranu ogłasza żółtą linię także po zmianie zakładki karty.
+Dopisek „(przywrócone)” przed Koszem właściciel przyjął 2026-12-31 („Dodaj dopisek”). Zostają PR 6b, 6c i 6d.
+
 - **„Popraw”** dla każdego rodzaju wpisu. Zdarzenie przebiegu i poprawka zmieniająca przebieg — tylko w nowej albo
   najpóźniej zapisanej wizycie (zasada 4). Zwykła Kontynuacja ze źródłem „Gabinet” — w otwartej wizycie (DO2 e), także w
   starszej edytowanej, gdy to Kontynuacja z pomiarem tej wizyty, bez odświeżania lustra (DO4 b, 2026-12-16). Kontynuacja
@@ -1137,7 +1147,7 @@ Zakres (makieta przed kodem):
   „wycofana” bez przyczyny, z „Cofnij”. Wcześniejsze dostaje unieważnienie — wersję „wycofaną” z wymaganą przyczyną
   (trzy przyczyny jak w GH), bez „Przywróć”. W obu przypadkach wpis zostaje na liście „Usunięte wpisy” (zasada 8).
   Zwykła Kontynuacja zachowuje „Usuń” z „Cofnij” i „Przywróć” (poza wizytą tylko ze źródłem „Pacjent” — DO2 e). Tabela
-  wyraźnie oznacza, który wiersz można cofnąć, a który tylko unieważnić.
+  wyraźnie oznacza, który wiersz można cofnąć, a który tylko unieważnić (zmienione 2026-12-31: bez osobnego oznaczenia, różnicę pokazuje nazwa przycisku).
 - **Zapis unieważnienia:** dzisiejsza wersja „wycofana” z dodatkowym polem przyczyny. Bez nowej wartości operacji, bo
   dzisiejszy czytnik odrzuca nieznaną (`odkoduj`, `vilda_cykle_leczenia.js:999–1000`) i notatka stałaby się
   nieczytelna dla starszej wersji aplikacji.
@@ -1249,6 +1259,9 @@ Opis etapu sprzed makiety:
   Osobny PR z sekcją EDM.
 
 ### Etap 7b — „Zalecenia” w Karcie
+
+**Kolejność (właściciel, 2026-12-31: „ok, zgadzam się”):** 7b zaraz po etapie 6, przed resztą etapu 7, zaczynając od prostej makiety. W tym czasie biegną co
+najmniej 2 tygodnie pracy w Karcie wymagane przed 8a.
 
 Właściciel wybrał 2026-12-16 drogę wzorowaną na GH (DO8 a), więc etap wchodzi do planu. W GH obliczenie dawki i „Kopiuj
 zalecenia” przeszły do Karty w etapie 3 planu GH (PR #1238, przyjęte 2026-12-09); decyzje E5 5–6 (krok 5a) dodały

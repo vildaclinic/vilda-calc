@@ -11,7 +11,7 @@ function fragment(od, doTekstu) {
   return PLIK.slice(i, j);
 }
 const KOD = [fragment('  function saySlot(', '  function slotHeading('), fragment('  function observeVault(', '  // F (decyzje właściciela 2026-12-10, F1–F4)'),
-  fragment('  function obesityBusy(', '  // Skok z Notatek')].join('\n');
+  fragment('  function obesityBusy(', '  // Skok z Notatek'), fragment('  function sayListsAfterClick(', '  function mount(')].join('\n');
 const LINIA = 'Listy pacjentów zobaczą zmianę po zapisie tej wizyty.', INNA = 'Zapis tej wizyty nie zmieni list pacjentów.';
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -42,7 +42,7 @@ function strona() {
     function requestRefresh() {}
     function keepPlace(znajdz, rysuj) { rysuj(); }
     ${KOD}
-    return { sayLists, saySlot, observeVault, drawPendingObesity };`)(w, d, S.widoki, Object.assign(S, { element }));
+    return { sayLists, sayListsAfterClick, saySlot, observeVault, drawPendingObesity };`)(w, d, S.widoki, Object.assign(S, { element }));
   /** Karta pacjenta; dialog — Karta w oknie. */
   S.karta = (patientId = 'p', { dialog = false } = {}) => {
     const sekcja = element({ hidden: false, getClientRects: () => (S.widoczna ? [1] : []), querySelector: () => sekcja.dzieci.find((x) => x.className === 'live') || sekcja.dzieci[0] || null });
@@ -204,6 +204,29 @@ describe('ogłoszenie żółtej linii czytnikowi ekranu', () => {
     expect(S.live(b)).toBe('');
     S.komunikat = DODANO; S.naLinii = INNA; po(S, b);
     expect(S.live(b)).toBe(`${INNA} ${DODANO}`);
+  });
+
+  it('linia zasłonięta przez zakładkę karty: ogłoszona raz, po kliknięciu, które ją odsłoni', () => {
+    const S = strona(), a = S.karta(), w = { target: { closest: (s) => (s === '.vilda-ko-karta' ? {} : null) } }, poza = { target: { closest: () => null } };
+    const klik = (ev) => { S.sayListsAfterClick(a, ev); vi.advanceTimersByTime(300); };
+    Object.assign(S, { naLinii: LINIA, liniaZaslonieta: true });
+    po(S, a); klik(w);
+    expect(S.live(a), 'nadal zasłonięta').toBeNull();
+    S.liniaZaslonieta = false;
+    klik(poza); klik({ target: {} });
+    expect(S.live(a), 'kliknięcie poza kartą').toBeNull();
+    klik(w);
+    expect(S.live(a)).toBe(LINIA);
+    vi.advanceTimersByTime(4000);
+    klik(w);
+    S.liniaZaslonieta = true; klik(w); S.liniaZaslonieta = false; klik(w);
+    expect(S.live(a), 'drugi raz').toBe('');
+    const b = S.karta('q');
+    b.disposed = true;
+    S.sayListsAfterClick(b, w); vi.advanceTimersByTime(300);
+    expect(S.live(b), 'zamknięta Karta').toBeNull();
+    // Słuchacz jest na korzeniu widoku i znika razem z nim.
+    expect(PLIK).toContain("root.addEventListener('click', function (event) { sayListsAfterClick(view, event); }, { signal: view.ownerAbort.signal });");
   });
 
   it('sekcja niewidoczna w chwili zmiany: bez ogłoszenia, także później', () => {
