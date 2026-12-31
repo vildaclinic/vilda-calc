@@ -134,7 +134,8 @@ describe('„+ Kontynuacja”, wiek nowego wpisu', () => {
     const { k, ile } = await wKarcie([{ ...START, ageYears: 0, ageMonths: 0 }]);
     k.wpisz({ vdoDate: '2026-11-05', vdoW: '71' });
     k.okno().dispatch('submit');
-    expect(k.bladOkna()).toBe('Nie wiadomo, ile lat miał pacjent w dniu pomiaru. Uzupełnij datę urodzenia.');
+    expect(k.pole('vdoLataErr').hidden).toBe(false);
+    expect(k.pole('vdoLataErr').textContent).toBe('Podaj wiek: lata i miesiące (0–11).');
     expect(await ile()).toBe(0);
     const z = await wKarcie([START]);
     z.k.wpisz({ vdoDate: '2026-11-05', vdoW: '71' });

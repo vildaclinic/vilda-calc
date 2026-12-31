@@ -157,6 +157,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'status-dziennik.spec.mjs',
     // „Status” po wizycie bez pomiaru, z masą z dziennika i bez niej; puste pola i brak dawki GH (P-STATUS-OSTATNI-POMIAR).
     'status-ostatni-pomiar.spec.mjs',
+    // Okna „Włączenie leczenia”, „Dopisz Włączenie” i „Zakończ leczenie” w Karcie: zapis, listy pacjentów (P-OTYLOSC-ZDARZENIA, etap 5).
+    'otylosc-zdarzenia-okna.spec.mjs',
     // Dwa cykle: „Przegląd” i ocena z bieżącego, nie z zakończonego.
     'karta-leczenie-etap2.spec.mjs',
     // Zakończone leczenie w „Analizie trajektorii” nie jest pokazane jako trwające.
