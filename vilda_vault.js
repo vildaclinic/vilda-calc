@@ -3718,17 +3718,6 @@ function Bgw_g(x) { const r = Bgw_rej(x); return r && (r.pin || r.at) ? r : null
 // porownuje skladniki (Bgw_scal) zamiast pominac wersje.
 function Bgw_zlozony(tresc) { return !!(tresc && typeof tresc === 'object' && tresc._pinnedState && tresc._pinnedState.zl === true); }
 // Stan W3 wersji (rekord rek z chwila zmiany, tresc — jej payload): cz — chwila tresci, pin/at — rejestr gwiazdki.
-// P-STARSZE-WERSJE: a returned version is newer than an earlier deletion (`u`, the time of the record), while its content and pin keep
-// their own times. Null for every other version. Joining it with another copy must not lose that time.
-function Bgw_powrot(rek, tresc) {
-  const u = tresc && tresc._pinnedState && tresc._pinnedState.u;
-  return typeof u === 'string' && u && u === Bkz_zmiana(rek) ? u : null;
-}
-function Bgw_zPowrotem(tresc, zmiana, u) {
-  if (!u || u <= (zmiana || '')) return zmiana;
-  tresc._pinnedState = Object.assign({}, tresc._pinnedState, { u: u });
-  return u;
-}
 function Bgw_stan(rek, tresc) {
   const u = (rek && Bkz_zmiana(rek)) || '';
   const t = tresc && typeof tresc === 'object' ? tresc : null;
@@ -3741,7 +3730,6 @@ function Bgw_stan(rek, tresc) {
   const h = typeof t._pinnedState.h === 'string' ? t._pinnedState.h : null;
   const zm = h ? Bgw_odcisk(t) !== h : null;
   if (r.pin !== pin) return { cz: zm ? u : c, pin: pin, at: u || null };
-  if (!zm && Bgw_powrot(rek, t)) return { cz: c, pin: pin, at: r.at };
   if (u > (Bkz_pozniejsza(c, r.at) || '')) return zm === false ? { cz: c, pin: pin, at: u } : { cz: u, pin: pin, at: r.at };
   return { cz: c, pin: pin, at: r.at };
 }
@@ -5200,7 +5188,7 @@ async function Bgw_zloz(ctx, patientId, lokalna, tresc, e, opcje) {const Patient
   const nowa = Bgw_ustaw(zrodlo, cz, rej, true);
   const rekord = Object.assign(Bm1(lokalna), lokalna, {
     rev: Bgw_revMax(pk, lokalna, rp) + 1,
-    updatedAtISO: Bgw_zPowrotem(nowa, Bkz_pozniejsza(cz, rej.at), Bgw_powrot(lokalna, t)),
+    updatedAtISO: Bkz_pozniejsza(cz, rej.at),
     payloadCipher: await PatientRecordSealSnapshot(patientId,lokalna.snapshotId,Bvisit_owner(nowa,patientId)),
   });
   Bses_pilnuj(opcje); // P-CHMURA-OPIS w S4: zapis tylko w sesji scalania, bez await przed nim
@@ -7445,12 +7433,11 @@ async function Bgw_scal(S, g, patientId, teraz, archiveOnly) {
   }
   const zT = tr > 0 ? S : g, st = tr > 0 ? a : c, rej = gw > 0 ? a : c;
   const tresc = Bgw_ustaw(tr > 0 ? S.payload : tg, st.cz, { pin: rej.pin, at: rej.at }, true);
-  const zmiana = Bgw_zPowrotem(tresc, Bkz_pozniejsza(st.cz, rej.at), Bkz_pozniejsza(Bgw_powrot(S, S.payload), Bgw_powrot(g, tg)));
   return {
     tresc: tresc,
     rekord: {
       snapshotId: S.snapshotId, patientId: patientId, savedAtISO: zT.savedAtISO || g.savedAtISO || S.savedAtISO || teraz,
-      rev: Math.max(mt(S), mt(g)) + 1, updatedAtISO: zmiana, payloadCipher: await PatientRecordSealSnapshot(patientId,S.snapshotId,tresc),
+      rev: Math.max(mt(S), mt(g)) + 1, updatedAtISO: Bkz_pozniejsza(st.cz, rej.at), payloadCipher: await PatientRecordSealSnapshot(patientId,S.snapshotId,tresc),
       ...Bsw_przypisanie(S, g),
     },
   };
@@ -11622,10 +11609,8 @@ async function VisitCorrectionMerge(incoming, local, plain, patientId) {
     (remoteState.cz !== localState.cz || Bgw_porownaj(remoteState, localState) !== 0);
   const joined = compositeTie || (main === left && Bgw_porownaj(pin, remoteState) > 0) ||
     (main === right && Bgw_porownaj(pin, localState) > 0);
-  const back = Bkz_pozniejsza(Bgw_powrot(incoming, remote), Bgw_powrot(local, plain));
-  if (back) tresc = {...tresc};
   const rekord = {patientId, snapshotId, savedAtISO:source.savedAtISO || local.savedAtISO,
-    updatedAtISO:Bgw_zPowrotem(tresc, Bkz_pozniejsza(main.atISO, pin.at), back), rev:Math.max(mt(incoming), mt(local)) + Number(joined),
+    updatedAtISO:Bkz_pozniejsza(main.atISO, pin.at), rev:Math.max(mt(incoming), mt(local)) + Number(joined),
     ...Bsw_przypisanie(incoming, local)};
   return {tresc, rekord};
 }
@@ -21392,31 +21377,6 @@ async function OlderVersionReturning(payload,row,person) {
   VisitCorrectionValidate(next);
   return next;
 }
-// What a removed card showed at the end, or null: then the older version decides. Only visits known to the older version count. Of any
-// other one it is not known whose it was: it could have been saved in this card by mistake. The newest visit that did not go to the trash
-// gave the card its personal data. If all had gone there, the last of them did. Pruned or single copies do not mean that the visit was gone.
-async function OlderVersionLastPerson(card,rows,trash,groups) {
-  const id=card.patientId, visitOf=row=>row.payload.visit.visitId, known=new Set(rows.map(visitOf)), kept=new Map();
-  for(const items of groups) if(known.has(visitOf(items[0]))) {
-    const head=items.find(item=>item.entry.snapshotId===items[0].marker.head) || items[0], old=kept.get(visitOf(head));
-    if(!old || head.entry.deletedAtISO>old.entry.deletedAtISO) kept.set(visitOf(head),head);
-  }
-  // After 30 days the trash keeps only the mark of a deleted visit.
-  const expired=visitId=>rows.filter(row=>visitOf(row)===visitId).every(row=>{
-    const entry=trash.get(row.snapshotId); return entry?.patientId===id && entry.powod!=='retencja' && !entry.payloadCipher;
-  });
-  const gone=new Set([...known].filter(visitId=>kept.has(visitId) || expired(visitId)));
-  if(!gone.size) return null;
-  const [live]=rows.filter(row=>!gone.has(visitOf(row))).sort(yr);
-  const [last]=[...kept.values()].sort((a,c)=>a.entry.deletedAtISO===c.entry.deletedAtISO ? yr(a.entry,c.entry) : a.entry.deletedAtISO>c.entry.deletedAtISO ? -1 : 1);
-  const payload=(live || last)?.payload;
-  return payload?.name ? payload : null;
-}
-function OlderVersionHeader(header,person) {
-  const {name,user}=OlderVersionPerson(VisitTrashIdentityPayload(header),person), next={...header,name};
-  for(const key of ['firstName','lastName','sex','dobISO']) if(user[key]!=null) next[key]=user[key]; else delete next[key];
-  return next;
-}
 const OlderVersionPersonKey = payload => JSON.stringify([payload.name,...['firstName','lastName','sex','dobISO'].map(key=>payload.user?.[key])].map(value=>value ?? null));
 const OlderVersionSame = async (then,now,check) => await OlderVersionDigest(OlderVersionContent(then,now),check)===await OlderVersionDigest(now,check);
 const OlderVersionNoteFields=['title','body','category','clinicalDateISO','dueDateISO','dueTime','durationMin','externalName','completedAtISO','noShowAtISO',
@@ -21713,8 +21673,11 @@ async function OlderVersionRestore(payload,choices,options) {
       if(!group) throw VisitChanged();
       return {then:group.payload,seen};
     });
-    const before=card.header || Bng_zJawnych(card.snapshots) || {name:'Karta pacjenta '+cn(id)};
-    let header=before;
+    const header=card.header || Bng_zJawnych(card.snapshots) || {name:'Karta pacjenta '+cn(id)};
+    const written=(group,trash)=>{
+      const all=rows.filter(row=>group.sourceSnapshotIds.includes(row.snapshotId)), needed=all.filter(row=>trash.get(row.snapshotId)?.powod!=='retencja');
+      return needed.length ? needed : all;
+    };
     const file=(snapshots,patientNotes)=>({patientId:id,patientHeader:header,createdAtISO:card.createdAtISO,snapshots,patientNotes});
     const whole=[], expected=new Map(), basis=()=>OlderVersionBasis(adapter,account,id);
     await again(async ()=>{
@@ -21724,12 +21687,12 @@ async function OlderVersionRestore(payload,choices,options) {
       const present=new Set(existing ? (await OlderVersionLocal(scope,id)).groups.map(group=>group.visitId) : []);
       const own=[]; let person;
       if(choice.card) {
-        const groups=await VisitTrashGroups([...trash.values()],id,check), last=await OlderVersionLastPerson(card,rows,trash,groups);
-        header=last ? OlderVersionHeader(before,last) : before;
-        // The first of the visits written now gives the card its data. Those from the trash follow and take them from the card.
-        const kept=new Set(groups.map(items=>items[0].payload.visit.visitId));
-        const [first]=rows.filter(row=>!kept.has(row.payload.visit.visitId)).sort(yr);
-        person=(last || card.header) && {payload:last || VisitTrashIdentityPayload(card.header),own:!last,leads:row=>row.snapshotId===first.snapshotId};
+        // A removed card comes back with the personal data of the chosen version, the ones shown to the doctor. What it was called just before
+        // it was removed is not recorded anywhere, and the trash may hold a visit of another patient saved here by mistake. The newest of the
+        // visits written now carries these data. Those from the trash follow and take them from the card.
+        const kept=new Set((await VisitTrashGroups([...trash.values()],id,check)).map(items=>items[0].payload.visit.visitId));
+        const [first]=back.filter(group=>!kept.has(group.visitId)).flatMap(group=>written(group,trash)).sort(yr);
+        person=card.header && {payload:VisitTrashIdentityPayload(card.header),leads:row=>row.snapshotId===first.snapshotId};
       } else person=await OlderVersionSource((await OlderVersionLocal(scope,id)).rows,existing,id);
       check();
       whole.length=0; expected.clear();
@@ -21743,18 +21706,13 @@ async function OlderVersionRestore(payload,choices,options) {
           whole.push({visitId:group.visitId,trashId:kept.trashId}); continue;
         }
         const from=own.length;
-        const live=rows.filter(row=>group.sourceSnapshotIds.includes(row.snapshotId)), needed=live.filter(row=>trash.get(row.snapshotId)?.powod!=='retencja');
-        for(const row of needed.length ? needed : live) {
+        for(const row of written(group,trash)) {
           const payload=kept.copies.get(row.snapshotId) || row.payload;
-          // A thrown away copy may bring its newer content, but not a name that the card no longer had.
-          const next=person?.leads(row) && (!person.own || kept.copies.has(row.snapshotId)) ? await OlderVersionReturning(payload,row,person.payload) : null; check();
+          const next=person?.leads(row) ? await OlderVersionReturning(payload,row,person.payload) : null; check();
           // Always a new version, also without a trace in this trash: another device may still keep the deletion. The content keeps its
-          // own time, so that it does not outrank a newer one there.
+          // own time, so that it does not outrank a newer one there. The pin comes back as it was in the version.
           const state=Bgw_stan(row,payload), at=Bpp_chwilaZmiany(row.updatedAtISO,row.savedAtISO);
-          const body=Bgw_ustaw(next || payload,next ? at : state.cz,state);
-          // The pin keeps its own time too. Without the mark `Bgw_stan` would take this new version for a change of the pin made now.
-          body._pinnedState.u=at;
-          own.push({...row,rev:mt(row)+1,updatedAtISO:at,payload:body});
+          own.push({...row,rev:mt(row)+1,updatedAtISO:at,payload:Bgw_ustaw(next || payload,next ? at : state.cz,state)});
         }
         const [mine]=(await OlderVersionVisits(own.slice(from),id,check)).groups;
         expected.set(group.visitId,await OlderVersionDigest(mine.payload,check));
