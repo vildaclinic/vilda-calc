@@ -6192,8 +6192,14 @@
         if (!r || !r.ok || Dz().wplywNaPrzebieg(stan, k) || Dz().skutekZmian(stan, [k]).klucz !== o.pokazany) { odmowa = { kod: 'wpis-zmieniony' }; return WPISY_ZMIENIONE; }
         var bylo = wpis.punkt, taki = o.powtorka || usuwa || (bylo.dateISO === k.dane.dateISO && Number(bylo.weight) === Number(k.dane.weight)) ? null : Dz().duplikat(stan, k.dane, [bylo.id]);
         if (taki) { odmowa = { kod: 'powtorka', odmowa: { kod: 'powtorka', punkt: taki.punkt } }; return 'powtórka'; }
-        zapisywane = true;
-        return null;
+        if (!k.zWizyty || usuwa) { zapisywane = true; return null; }
+        // Masa albo wzrost mogły się zmienić w formularzu podczas zapisu wizyty i odczytu dziennika.
+        return Wi().gotowyPomiar(o.otwarta).then(function (pomiar) {
+          if (!pomiar.gotowy) { odmowa = { kod: 'pomiar-niegotowy', tekst: Wi().POMIAR_NIEGOTOWY }; return odmowa.tekst; }
+          if (!Wi().tenSamPomiar(pomiar, { masa: k.dane.weight, wzrost: k.dane.height || null, dateISO: k.dane.dateISO })) { odmowa = { kod: 'pomiar-zmieniony' }; return Wi().POMIAR_NIEGOTOWY; }
+          zapisywane = true;
+          return null;
+        });
       }
       try {
         await zapiszWpis(ctx, p, function (wizyta) {
