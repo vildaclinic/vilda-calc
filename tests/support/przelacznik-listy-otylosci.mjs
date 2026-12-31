@@ -20,3 +20,13 @@ export function dziennikZWylaczonaLista(okno) {
   new Function('window', trescZWylaczonaLista())(win);
   return win.VildaDziennikOtylosci;
 }
+
+const UNIEWAZNIANIE = 'var UNIEWAZNIANIE_W_KARCIE = false;';
+/** Moduł dziennika z WŁĄCZONYM unieważnianiem w Karcie (etap 6; włączy je dopiero osobny PR). Modułów okna nie zmienia. */
+export function dziennikZUniewaznianiem(okno, zrodlo = readFileSync(PLIK, 'utf8')) {
+  const ile = zrodlo.split(UNIEWAZNIANIE).length - 1;
+  if (ile !== 1) throw new Error(`Linia „${UNIEWAZNIANIE}” występuje ${ile} razy, a ma być dokładnie raz.`);
+  const win = Object.create(okno);
+  new Function('window', zrodlo.replace(UNIEWAZNIANIE, UNIEWAZNIANIE.replace('false', 'true')))(win);
+  return win.VildaDziennikOtylosci;
+}

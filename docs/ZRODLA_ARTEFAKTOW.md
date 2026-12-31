@@ -7782,6 +7782,24 @@ Okno „Zmień lek” jest w całości w `vilda_cykle_leczenia.js`. `oknoZdarzen
 
 **Testy.** `tests/unit/otylosc-zmiana-leku.test.mjs` i jeden test w `tests/e2e/otylosc-zdarzenia-okna.spec.mjs`. **Granice** jak w PR 5c.
 
+## Unieważnienie, wspólny zapis zmian i zdanie przed Koszem (P-OTYLOSC-DO-KARTY, etap 6, PR 6a, 2026-12-31)
+
+Zakres i teksty: `docs/OTYLOSC_ETAP6_USTALENIA.md`; działanie i przypadki: `docs/clinical/ALGORITHMS.md`, „Unieważnienie i zmiana zapisanych wpisów”.
+Zmiana wprost w czytelnych źródłach; sejf, `vilda_auth_ui.js` i monitor DocPro bez zmian.
+
+- `vilda_cykle_leczenia.js`, przełącznik: `UNIEWAZNIANIE_W_KARCIE` (jedna linia, `false` do PR 6d). Wyłącza tylko zapis z Karty: `zdarzenie` zwraca
+  `uniewaznianie-wylaczone`, zanim cokolwiek przeczyta. Odczyt unieważnienia działa zawsze. Testy włączają go przez `dziennikZUniewaznianiem`
+  (`tests/support/przelacznik-listy-otylosci.mjs`), jak przełącznik listy;
+- `vilda_cykle_leczenia.js`, dziennik: pole `przyczyna` (`przyczynaZapisu`, `opisPrzyczyny`, `PRZYCZYNY`), `wpis.uniewaznienie`, `planUniewaznienia`, blokady w
+  `planPoprawki` i `planPrzywrocenia`. Kroki zmiany: `planZmian`, `sprawdzZmiany`, `skutekZmian`, `wplywNaPrzebieg`, `widzianeWersje`, `zmianaLeku`,
+  `zmianyNaLiscie`, `maWersje`, `wpisPunktu`; `czynnosciWizyty` i `poprawkaObowiazuje` dla Kosza. `planZdarzenia` i `sprawdzZdarzenie` z etapu 5 wołają je i zwracają to samo co dotąd;
+- `vilda_cykle_leczenia.js`, Karta: `zdarzenie(ctx, { kroki, pokazany, … })`; zapisane kroki rozpoznaje po numerze wersji, nie wpisu. „Usunięte wpisy”,
+  „Cofnij” i „Wybierz wersję” znają unieważnienie. „Zamknij” zamiast „Anuluj” także po niepewnym zapisie, a gdy zapisu nie było, „Zmiany nie zapisano.”;
+- `vilda_home_visit_history.js`: `wpisyDoKosza` zwraca `[{ entryId, typ, dateISO, zmiana }]` (dotąd gotowe opisy), a `confirmRemoval` składa z tego zdanie;
+- `vilda_home_gabinet.css`: żółte tło tego zdania; `vilda_patient_treatment_ui.js`: `sayListsAfterClick`.
+
+**Starsza wersja aplikacji** (wzorzec `tests/fixtures/otylosc-dziennik-przed-wizyta.js.txt`) czyta unieważniony wpis jako usunięty.
+
 ## Widok „Wpisy” leczenia otyłości (P-OTYLOSC-WPISY-WIDOK, etap 7, część pierwsza, 2026-12-29)
 
 Liczby i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-WPISY-WIDOK; ustalenia: `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Etap 7”. Czytelne źródła:

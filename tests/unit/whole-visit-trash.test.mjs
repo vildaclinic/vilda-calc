@@ -438,64 +438,142 @@ describe('wpis leczenia otyłości a Kosz wizyty', () => {
     const wpis = async (akcja, visit) => {
       advance();
       const stan = D.zloz(await d.v.listPatientNotesForPatient(pid), []);
-      const plan = D.planDzialania(stan, pid, akcja, { wizyta: visit && { visitId: visit.visitId, clinicalDateISO: visit.clinicalDateISO } });
+      const opcje = { wizyta: visit && { visitId: visit.visitId, clinicalDateISO: visit.clinicalDateISO } };
+      const plan = akcja.rodzaj === 'przywroc' ? D.planPrzywrocenia(stan, pid, akcja.id, opcje) : D.planDzialania(stan, pid, akcja, opcje);
       expect(plan.ok, JSON.stringify(plan.bledy)).toBe(true);
       await D.zapisz(pid, plan.wersje, { vault: d.v, isCurrent: () => true });
       return plan.entryId;
     };
-    return { v: d.v, baza: d.baza, userId: d.A.userId, win: d.win, D, H, pid, wizyta, inna, wpis };
+    /** Zmiany, które zostaną po Koszu, krótko: „continue 2025-11-03 dodano”; null zostaje null. */
+    const doKosza = async (visit) => (await H.wpisyDoKosza(pid, visit.visitId))?.map((x) => `${x.typ} ${x.dateISO} ${x.zmiana}`) ?? null;
+    return { v: d.v, baza: d.baza, userId: d.A.userId, win: d.win, D, H, pid, wizyta, inna, wpis, doKosza };
   }
 
-  it('ostrzega o żywych wpisach dodanych w tej wizycie; bez wpisów od pacjenta, usuniętych i tylko poprawionych', async () => {
-    const { H, pid, wizyta, inna, wpis } = await gabinet();
-    const doKosza = (visit) => H.wpisyDoKosza(pid, visit.visitId);
+  it('ostrzega o wpisach dodanych i zmienionych w tej wizycie; bez wpisów od pacjenta i bez dodanych, a potem usuniętych', async () => {
+    const { pid, H, wizyta, inna, wpis, doKosza } = await gabinet();
     expect(await doKosza(wizyta)).toEqual([]);
     const id = await wpis({ rodzaj: 'dodaj', dane: dane(firstDay) }, wizyta);
     await wpis({ rodzaj: 'dodaj', dane: dane('2025-10-20') }, wizyta);
     await wpis({ rodzaj: 'dodaj', dane: dane('2025-11-10', { weightSource: 'pacjent' }) }, null);
     await wpis({ rodzaj: 'popraw', id, dane: dane(firstDay, { weight: 91.2 }) }, inna);
-    expect(await doKosza(wizyta)).toEqual(['Kontynuacja z 20.10.2025', 'Kontynuacja z 03.11.2025']);
-    expect(await doKosza(inna)).toEqual([]);
+    expect(await doKosza(wizyta)).toEqual(['continue 2025-10-20 dodano', 'continue 2025-11-03 dodano']);
+    expect(await H.wpisyDoKosza(pid, inna.visitId)).toEqual([{ entryId: id, typ: 'continue', dateISO: firstDay, zmiana: 'poprawiono' }]);
     await wpis({ rodzaj: 'usun', id }, wizyta);
-    expect(await doKosza(wizyta)).toEqual(['Kontynuacja z 20.10.2025']);
+    expect([await doKosza(wizyta), await doKosza(inna)]).toEqual([['continue 2025-10-20 dodano'], []]);
+  });
+
+  it('wpis sprzed wizyty: poprawiony, usunięty, unieważniony, przywrócony; zmiany cofnięte są pominięte', async () => {
+    const { D, wizyta, inna, wpis, doKosza } = await gabinet();
+    const id = await wpis({ rodzaj: 'dodaj', dane: dane('2025-09-01', { type: 'start' }) }, null);
+    const lista = async () => [await doKosza(wizyta), await doKosza(inna)];
+    await wpis({ rodzaj: 'usun', id }, wizyta);
+    expect(await lista()).toEqual([['start 2025-09-01 usunieto'], []]);
+    await wpis({ rodzaj: 'przywroc', id }, wizyta);
+    expect(await lista(), 'usunięto i przywrócono w tej samej wizycie').toEqual([[], []]);
+    await wpis({ rodzaj: 'popraw', id, dane: dane('2025-09-02', { type: 'start' }) }, wizyta);
+    expect(await lista(), 'data po poprawce').toEqual([['start 2025-09-02 poprawiono'], []]);
+    await wpis({ rodzaj: 'usun', id }, wizyta);
+    await wpis({ rodzaj: 'przywroc', id }, inna);
+    expect(await lista(), 'poprawka obowiązuje nadal, usunięcie cofnęła druga wizyta').toEqual([['start 2025-09-02 poprawiono'], ['start 2025-09-02 przywrocono']]);
+    await wpis({ rodzaj: 'uniewaznij', id, przyczyna: { kod: 'inna', opis: 'Fikcyjny powód' } }, inna);
+    expect(await lista()).toEqual([[], ['start 2025-09-02 uniewazniono']]);
+    // Dodany i usunięty w tej samej wizycie: nic nie zostaje.
+    const nowy = await wpis({ rodzaj: 'dodaj', dane: dane(laterDay, { type: 'start' }) }, inna);
+    await wpis({ rodzaj: 'popraw', id: nowy, dane: dane(laterDay, { type: 'start', weight: 90 }) }, inna);
+    expect(await doKosza(inna)).toEqual(['start 2025-09-02 uniewazniono', `start ${laterDay} dodano`]);
+    await wpis({ rodzaj: 'usun', id: nowy }, inna);
+    expect(await doKosza(inna)).toEqual(['start 2025-09-02 uniewazniono']);
+    expect(D.UNIEWAZNIANIE_W_KARCIE).toBe(false);
+  });
+
+  it('zmiana leku i wpis z dwiema wersjami: Zakończenie przed Włączeniem, a zmiana z wizyty nie znika z listy', async () => {
+    const { v, D, pid, wizyta, inna, wpis, doKosza } = await gabinet();
+    await wpis({ rodzaj: 'dodaj', dane: dane('2025-09-01', { type: 'start' }) }, null);
+    const id = await wpis({ rodzaj: 'dodaj', dane: dane('2025-10-01') }, null);
+    await wpis({ rodzaj: 'dodaj', dane: dane(firstDay, { type: 'end' }) }, wizyta);
+    await wpis({ rodzaj: 'dodaj', dane: dane(firstDay, { type: 'start', drug: 'Mounjaro (tirzepatyd) – s.c. 1×/tydz.', dose: '2,5 mg / tydz.' }) }, wizyta);
+    expect(await doKosza(wizyta)).toEqual([`end ${firstDay} dodano`, `start ${firstDay} dodano`]);
+    // Równolegle: usunięcie w wizycie `wizyta`, poprawka w wizycie `inna`, obie z tego samego odczytu.
+    const stan = D.zloz(await v.listPatientNotesForPatient(pid), []), op = (x) => ({ wizyta: { visitId: x.visitId, clinicalDateISO: x.clinicalDateISO } });
+    advance();
+    const usun = D.planUsuniecia(stan, pid, id, op(wizyta)), popraw = D.planPoprawki(stan, pid, id, dane('2025-10-01', { weight: 90 }), op(inna));
+    for (const p of [usun, popraw]) await D.zapisz(pid, p.wersje, { vault: v, isCurrent: () => true });
+    expect(D.zloz(await v.listPatientNotesForPatient(pid), []).konflikty.length).toBe(1);
+    expect(await doKosza(wizyta)).toEqual(['continue 2025-10-01 usunieto', `end ${firstDay} dodano`, `start ${firstDay} dodano`]);
+    expect(await doKosza(inna)).toEqual(['continue 2025-10-01 poprawiono']);
+  });
+
+  it('poprawka odrzucona w „Wybierz wersję” albo wycofana w tej samej wizycie jest pominięta; późniejsza poprawka jej nie znosi', async () => {
+    const { v, D, pid, wizyta, inna, wpis, doKosza } = await gabinet(), op = (x) => ({ wizyta: { visitId: x.visitId, clinicalDateISO: x.clinicalDateISO } });
+    const lista = async () => [await doKosza(wizyta), await doKosza(inna)], P = 'continue 2025-10-01 poprawiono';
+    const stan = async () => D.zloz(await v.listPatientNotesForPatient(pid), []);
+    const zapisz = async (...plany) => { advance(); for (const p of plany) await D.zapisz(pid, p.wersje, { vault: v, isCurrent: () => true }); };
+    const id = await wpis({ rodzaj: 'dodaj', dane: dane('2025-10-01', { weight: 80 }) }, null), popraw = (weight, x) => wpis({ rodzaj: 'popraw', id, dane: dane('2025-10-01', { weight }) }, x);
+    await popraw(81, wizyta);
+    await popraw(80, wizyta);
+    expect(await lista(), 'powrót do 80 kg').toEqual([[], []]);
+    await popraw(81, wizyta);
+    // Na poprawce tej wizyty stoją dwie następne; wybór między nimi jej nie odrzuca.
+    advance();
+    const r = await stan(), dalsze = [82, 83].map((weight, i) => D.planPoprawki(r, pid, id, dane('2025-10-01', { weight }), i ? {} : op(inna)));
+    await zapisz(...dalsze);
+    await zapisz(D.planRozstrzygniecia(await stan(), pid, id, dalsze[0].wersje.at(-1).id));
+    expect(await lista(), 'druga poprawka mogła zmienić inne pole').toEqual([[P], [P]]);
+    await popraw(81, wizyta);
+    expect(await lista(), 'cofnięta poprawka drugiej wizyty').toEqual([[P], [P]]);
+    advance();
+    const s = await stan(), nowe = [[84, wizyta], [85, inna]].map(([weight, x]) => D.planPoprawki(s, pid, id, dane('2025-10-01', { weight }), op(x)));
+    await zapisz(...nowe);
+    expect(await lista(), 'dwie wersje').toEqual([[P], [P]]);
+    await zapisz(D.planRozstrzygniecia(await stan(), pid, id, nowe[1].wersje.at(-1).id, op(inna)));
+    expect(D.wpisPoId(await stan(), id).punkt.weight).toBe(85);
+    expect(await lista(), 'wybrano wersję drugiej wizyty').toEqual([[], [P]]);
+    // Unieważnienie stąd obowiązuje także po późniejszym zwykłym usunięciu w drugiej wizycie. Pomiędzy starsza wersja aplikacji,
+    // która przyczyny nie zna, wpis przywróciła.
+    await zapisz(D.planUniewaznienia(await stan(), pid, id, { kod: 'omylkowy' }, op(wizyta)));
+    const bezPrzyczyny = (await v.listPatientNotesForPatient(pid)).map((n) => ({ ...n, body: n.body.replace(/,"przyczyna":\{[^}]*\}/, '') }));
+    await zapisz(D.planPrzywrocenia(D.zloz(bezPrzyczyny, []), pid, id));
+    expect((await stan()).punkty).toHaveLength(1);
+    await zapisz(D.planUsuniecia(await stan(), pid, id, op(inna)));
+    expect(await lista()).toEqual([['continue 2025-10-01 uniewazniono'], ['continue 2025-10-01 usunieto']]);
   });
 
   it('gdy odczyt się nie uda, notatka z tej wizyty jest nieczytelna albo brakuje modułu — null, nigdy „nie ma wpisów”', async () => {
-    const { v, win, D, H, pid, wizyta, inna, wpis } = await gabinet();
+    const { v, win, D, pid, wizyta, inna, wpis, doKosza } = await gabinet();
     await wpis({ rodzaj: 'dodaj', dane: dane(firstDay) }, wizyta);
     const notatki = await v.listPatientNotesForPatient(pid);
     const odczyt = (listPatientNotesForPatient) => { win.VildaVault = { ...v, listPatientNotesForPatient }; };
     odczyt(async () => notatki.map((n) => ({ ...n, body: 'uszkodzona' })));
-    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toBeNull();
-    expect(await H.wpisyDoKosza(pid, inna.visitId)).toEqual([]);
+    expect(await doKosza(wizyta)).toBeNull();
+    expect(await doKosza(inna)).toEqual([]);
     odczyt(async () => { throw new Error('fikcyjny błąd'); });
-    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toBeNull();
+    expect(await doKosza(wizyta)).toBeNull();
     odczyt(async () => notatki);
     win.VildaDziennikOtylosci = undefined;
-    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toBeNull();
+    expect(await doKosza(wizyta)).toBeNull();
     win.VildaDziennikOtylosci = D;
-    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toEqual(['Kontynuacja z 03.11.2025']);
+    expect(await doKosza(wizyta)).toEqual(['continue 2025-11-03 dodano']);
   });
 
   it('nieczytelna notatka, o której nie wiadomo, z której jest wizyty — null, także przy drugim, czytelnym wpisie', async () => {
-    const { v, baza, userId, win, H, pid, wizyta, inna, wpis } = await gabinet();
+    const { v, baza, userId, win, pid, wizyta, inna, wpis, doKosza } = await gabinet();
     await wpis({ rodzaj: 'dodaj', dane: dane('2025-10-20') }, wizyta);
     const id = await wpis({ rodzaj: 'dodaj', dane: dane(firstDay) }, wizyta);
-    const obie = ['Kontynuacja z 20.10.2025', 'Kontynuacja z 03.11.2025'];
-    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toEqual(obie);
+    const obie = ['continue 2025-10-20 dodano', 'continue 2025-11-03 dodano'];
+    expect(await doKosza(wizyta)).toEqual(obie);
     const notatki = await v.listPatientNotesForPatient(pid);
     const odczyt = (zmien) => { win.VildaVault = { ...v, listPatientNotesForPatient: async () => notatki.map((n) => n.id === id ? zmien(n) : n) }; };
     // Uszkodzona treść, oznaczenie wizyty zachowane: drugi wpis jest czytelny, ale lista byłaby niepełna.
     odczyt((n) => ({ ...n, body: 'uszkodzona' }));
-    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toBeNull();
-    expect(await H.wpisyDoKosza(pid, inna.visitId)).toEqual([]);
+    expect(await doKosza(wizyta)).toBeNull();
+    expect(await doKosza(inna)).toEqual([]);
     // Uszkodzona treść, a starszy sejf zgubił visitContext.
     odczyt(({ visitContext: _zgubione, ...n }) => ({ ...n, body: n.body.replace('"op":', '"op') }));
-    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toBeNull();
+    expect(await doKosza(wizyta)).toBeNull();
     // Nieczytelny przeniesiony dawny punkt nie ma wizyty, więc nie budzi wątpliwości.
     win.VildaVault = { ...v, listPatientNotesForPatient: async () => [...notatki,
       { id: 'otylm-abcdefg-dawny', patientId: pid, category: 'leczenie-otylosci', title: '(błąd odczytu)', body: '' }] };
-    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toEqual(obie);
+    expect(await doKosza(wizyta)).toEqual(obie);
     // Prawdziwe nieudane odszyfrowanie: sejf nie zgłasza błędu, tylko oddaje notatkę bez treści i bez visitContext.
     win.VildaVault = v;
     const zepsuj = (o) => Object.fromEntries(Object.entries(o).map(([k, x]) => [k,
@@ -505,7 +583,7 @@ describe('wpis leczenia otyłości a Kosz wizyty', () => {
     const zepsuta = (await v.listPatientNotesForPatient(pid)).find((n) => n.id === id);
     expect(zepsuta).toMatchObject({ category: 'leczenie-otylosci', title: '(błąd odczytu)', body: '' });
     expect(zepsuta.visitContext).toBeUndefined();
-    expect(await H.wpisyDoKosza(pid, wizyta.visitId)).toBeNull();
+    expect(await doKosza(wizyta)).toBeNull();
   });
 
   it('Kosz i przywrócenie wizyty nie zmieniają wpisu; stan wizyty: jest → kosz → jest → kosz → usunięta po 30 dniach', async () => {

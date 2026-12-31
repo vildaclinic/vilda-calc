@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { krok, ustawZegar } from '../support/flota-dziennika.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { dziennikZUniewaznianiem } from '../support/przelacznik-listy-otylosci.mjs';
 import { BEZ_LEKU, dane, gabinet, najnowsza, notatki, opis, punkt, strona, wizyta } from '../support/wizyta-listy-otylosci.mjs';
 
 beforeEach(ustawZegar);
@@ -55,6 +56,18 @@ async function bezZapisu(X, zrob) {
   const przed = [await X.wizyty(), await X.liczba()], r = await zrob();
   expect([await X.wizyty(), await X.liczba()]).toEqual(przed);
   return r;
+}
+/** n-ty nowy wpis (bez przenoszonych punktów) kończy się błędem: przed zapisem albo zaraz po nim. */
+function psuj(X, ktory, kiedy) {
+  let ile = 0;
+  X.awaria.savePatientNoteOnce = async (f, n, ...a) => {
+    const nowy = !n.id.startsWith('otylm-') && ++ile === ktory;
+    if (nowy && kiedy === 'przed') throw new Error('fikcyjna awaria');
+    const r = await f(n, ...a);
+    if (nowy) throw new Error('fikcyjna awaria');
+    return r;
+  };
+  return () => { delete X.awaria.savePatientNoteOnce; };
 }
 const pelny = async (a) => { const r = await a.zapisz(); return r.stan === 'nic' ? r : a.zakoncz(); };
 
@@ -226,19 +239,6 @@ describe('odmowa niczego nie zapisuje, nawet nowej wizyty', () => {
 });
 
 describe('przerwany zapis dziennika', () => {
-  /** n-ty nowy wpis (bez przenoszonych punktów) kończy się błędem: przed zapisem albo zaraz po nim. */
-  const psuj = (X, ktory, kiedy) => {
-    let ile = 0;
-    X.awaria.savePatientNoteOnce = async (f, n, ...a) => {
-      const nowy = !n.id.startsWith('otylm-') && ++ile === ktory;
-      if (nowy && kiedy === 'przed') throw new Error('fikcyjna awaria');
-      const r = await f(n, ...a);
-      if (nowy) throw new Error('fikcyjna awaria');
-      return r;
-    };
-    return () => { delete X.awaria.savePatientNoteOnce; };
-  };
-
   it('wynik mówi dziennik, nie błąd: przed zapisem „nic”, po zapisie „wpis”; ponowienie bez powtórzeń', async () => {
     const X = await scena(), a = X.akcja([KONIEC]);
     let napraw = psuj(X, 1, 'przed');
@@ -418,5 +418,313 @@ describe('zapis wizyty po wpisie', () => {
     X.w.sessionStorage.setItem('vildaCurrentPatientId', 'inny-fikcyjny-pacjent');
     expect(await a.zakoncz()).toMatchObject({ stan: 'przerwano' });
     expect([await X.wizyty(), X.wyjscia.size]).toEqual([przed, 0]);
+  });
+});
+
+// Etap 6, PR 6a: poprawka, usunięcie, przywrócenie i unieważnienie tą samą drogą. Okna powstaną w 6b i 6c.
+describe('zmiana zapisanych wpisów (etap 6)', () => {
+  const stan = async (X) => X.w.VildaDziennikOtylosci.zloz(await X.prawdziwy.listPatientNotesForPatient(X.pid), (await X.prawdziwy.getNewestSnapshot(X.pid)).payload.obesityTherapyPoints);
+  const kroki = (X, lista, nad) => X.akcja(undefined, { kroki: lista, ...nad });
+  /** Krok na wpisie o rodzaju `typ` (ostatnim takim), z wersjami, które lekarz ma na ekranie. */
+  async function krokNa(X, rodzaj, typ, nad = {}, zmiany) {
+    const s = await stan(X), D = X.w.VildaDziennikOtylosci, d = (y) => y.punkt || y.biezaca.dane, pasuja = s.wpisy.filter((y) => d(y).type === typ).sort((a, b) => (d(a).dateISO < d(b).dateISO ? -1 : 1));
+    const usuniete = pasuja.filter((y) => y.stan === 'usuniety'), x = (rodzaj === 'przywroc' && usuniete.length ? usuniete : pasuja).at(-1);
+    return { rodzaj, id: x.punkt ? x.punkt.id : x.entryId, widziane: D.widzianeWersje(x), ...(zmiany ? { dane: { ...(x.punkt || x.biezaca.dane), weightSource: 'pacjent', heightSource: 'pacjent', ...zmiany } } : {}), ...nad };
+  }
+  /** Otwarta wizyta, w której zapisano już zmianę leku: Zakończenie i Włączenie. */
+  async function poZmianieLeku(gdzie = 'edycja') {
+    const X = await scena(gdzie);
+    expect(await pelny(X.akcja([KONIEC, NOWY_LEK]))).toMatchObject({ stan: 'calosc' });
+    krok();
+    return X;
+  }
+  const para = async (X, rodzaj, z = {}, w = z) => [await krokNa(X, rodzaj, 'end', {}, rodzaj === 'popraw' ? z : null), await krokNa(X, rodzaj, 'start', {}, rodzaj === 'popraw' ? w : null)];
+  const wlacz = (X) => { X.w.VildaDziennikOtylosci = dziennikZUniewaznianiem(X.w); return X; };
+  const listy = async (X) => [await X.leczony('mounjaro'), await X.leczony('wegovy')];
+  const wersje = async (X) => (await X.prawdziwy.listPatientNotesForPatient(X.pid)).map(X.w.VildaDziennikOtylosci.odkoduj);
+  /** Żadna notatka nie zniknęła ani nie zmieniła treści; przybyło dokładnie `ile`. */
+  async function dopisano(X, ile, zrob) {
+    const przed = await X.prawdziwy.listPatientNotesForPatient(X.pid), r = await zrob(), po = await X.prawdziwy.listPatientNotesForPatient(X.pid);
+    expect(po.length - przed.length).toBe(ile);
+    for (const n of przed) expect(po.find((y) => y.id === n.id)).toEqual(n);
+    return r;
+  }
+
+  it('usunięcie i przywrócenie Zakończenia: listy pacjentów od razu', async () => {
+    const X = await scena('edycja');
+    await pelny(X.akcja([KONIEC]));
+    expect(await X.leczony()).toBe(false);
+    krok();
+    const usun = [await krokNa(X, 'usun', 'end')];
+    expect(await dopisano(X, 1, () => pelny(kroki(X, usun)))).toMatchObject({ stan: 'calosc', kod: null, kroki: [{ ktory: 0, rodzaj: 'usun', zapisany: true }] });
+    expect([await X.leczony('wegovy'), await X.lista()]).toEqual([true, opis(DAWNE)]);
+    krok();
+    expect(await dopisano(X, 1, async () => pelny(kroki(X, [await krokNa(X, 'przywroc', 'end')])))).toMatchObject({ stan: 'calosc' });
+    expect([await X.leczony(), await X.lista()]).toEqual([false, [...opis(DAWNE), `end ${DZIEN} 74`]]);
+    expect((await wersje(X)).filter((v) => v.op !== 'migracja').every((v) => v.wizyta.visitId === X.S.H.state(X.pid).visitId)).toBe(true);
+  });
+
+  it('zmiana leku jako całość: usunięcie, przywrócenie, poprawka wspólnej daty wcześniej i później; kolejność ustala dziennik', async () => {
+    const X = await poZmianieLeku(), typy = (r) => r.kroki.map((k) => k.ktory); // 0 — Zakończenie, 1 — Włączenie
+    let r = await dopisano(X, 2, async () => pelny(kroki(X, await para(X, 'usun'))));
+    expect([r.stan, typy(r), await listy(X), await X.lista()]).toEqual(['calosc', [1, 0], [false, true], opis(DAWNE)]);
+    krok();
+    r = await dopisano(X, 2, async () => pelny(kroki(X, await para(X, 'przywroc'))));
+    expect([r.stan, typy(r), await listy(X), await X.lista()]).toEqual(['calosc', [0, 1], [true, false], gotowe]);
+    for (const [dateISO, kolejnosc] of [['2026-11-10', [0, 1]], ['2026-11-20', [1, 0]]]) {
+      krok();
+      r = await dopisano(X, 2, async () => pelny(kroki(X, await para(X, 'popraw', { dateISO, weight: 73.5 }))));
+      expect([r.stan, typy(r), await X.lista()]).toEqual(['calosc', kolejnosc, [...opis(DAWNE), `end ${dateISO} 73.5`, `start ${dateISO} 73.5`]]);
+    }
+  });
+
+  it('zmiana leku przerwana w połowie: dziennik bez niezgodności, ponowienie tym samym planem daje całość bez trzeciej wersji', async () => {
+    const zmiany = [['usun'], ['przywroc'], ['popraw', { dateISO: '2026-11-10' }], ['popraw', { dateISO: '2026-11-25', ageMonths: 10 }], ['uniewaznij']];
+    for (const [rodzaj, nowe] of zmiany) {
+      const X = wlacz(await poZmianieLeku()), C = X.w.VildaCykleLeczenia;
+      if (rodzaj === 'przywroc') { await pelny(kroki(X, await para(X, 'usun'))); krok(); }
+      if (rodzaj === 'uniewaznij') { await X.S.H.finish(X.pid); X.S.dzien = '2026-11-26'; await X.S.nowa(X.pid); krok(); }
+      const lista = (await para(X, rodzaj, nowe)).map((k) => (rodzaj === 'uniewaznij' ? { ...k, przyczyna: { kod: 'omylkowy' } } : k));
+      const a = kroki(X, lista), napraw = psuj(X, 2, 'przed'), r = await dopisano(X, 1, () => a.zapisz());
+      expect(r, rodzaj).toMatchObject({ stan: 'polowa', kod: 'blad-zapisu', pewne: true, kroki: [{ zapisany: true }, { zapisany: false }] });
+      const s = await stan(X);
+      expect(C.podziel(s.punkty).niezgodnosci, `${rodzaj}: po pierwszym kroku`).toEqual([]);
+      expect(s.konflikty).toEqual([]);
+      if (rodzaj !== 'przywroc') expect(X.w.VildaDziennikOtylosci.zmianaLeku(s, lista[r.kroki[1].ktory].id, X.S.H.state(X.pid).visitId)).toBeNull();
+      napraw();
+      expect(await dopisano(X, 1, () => a.zapisz()), rodzaj).toMatchObject({ stan: 'wpis', kroki: [{ zapisany: true }, { zapisany: true }] });
+      expect(await dopisano(X, 0, () => a.zapisz())).toMatchObject({ stan: 'wpis' });
+      expect(await a.zakoncz(), rodzaj).toMatchObject({ stan: 'calosc' });
+      expect(await listy(X), rodzaj).toEqual(rodzaj === 'usun' || rodzaj === 'uniewaznij' ? [false, true] : [true, false]);
+    }
+  });
+
+  it('połowa i zamknięte okno: wizyta zna to, co jest w dzienniku, a drugi wpis usuwa się osobno', async () => {
+    const X = await poZmianieLeku(), a = kroki(X, await para(X, 'usun')), napraw = psuj(X, 2, 'przed');
+    expect(await a.zapisz()).toMatchObject({ stan: 'polowa' });
+    expect(await a.zakoncz()).toMatchObject({ stan: 'calosc', kroki: [{ rodzaj: 'usun', zapisany: true }, { zapisany: false }] });
+    expect([await listy(X), await X.lista()]).toEqual([[false, false], [...opis(DAWNE), `end ${DZIEN} 74`]]);
+    napraw(); krok();
+    expect(await pelny(kroki(X, [await krokNa(X, 'usun', 'end')]))).toMatchObject({ stan: 'calosc' });
+    expect(await listy(X)).toEqual([false, true]);
+  });
+
+  it('połowa, a drugi wpis zmieniono gdzie indziej: bez nadpisania', async () => {
+    const X = await poZmianieLeku(), D = X.w.VildaDziennikOtylosci, lista = await para(X, 'usun'), a = kroki(X, lista), napraw = psuj(X, 2, 'przed');
+    await a.zapisz();
+    napraw(); krok();
+    for (const v of D.planPoprawki(await stan(X), X.pid, lista[0].id, dane('end', DZIEN, 73)).wersje) await X.prawdziwy.savePatientNoteOnce(D.zakoduj(X.pid, v));
+    expect(await dopisano(X, 0, () => a.zapisz())).toMatchObject({ stan: 'polowa', kod: 'wpis-zmieniony', ktory: 0, pewne: true });
+    expect(await a.zakoncz()).toMatchObject({ stan: 'calosc' });
+    expect(await X.lista()).toEqual([...opis(DAWNE), `end ${DZIEN} 73`]);
+  });
+
+  it('nieudany i niepewny zapis każdego działania: stan mówi numer wersji, a nie wpisu, który już tam był', async () => {
+    for (const rodzaj of ['popraw', 'usun', 'przywroc']) {
+      const X = await scena('edycja');
+      await pelny(X.akcja([KONIEC]));
+      krok();
+      if (rodzaj === 'przywroc') { await pelny(kroki(X, [await krokNa(X, 'usun', 'end')])); krok(); }
+      const a = kroki(X, [await krokNa(X, rodzaj, 'end', {}, rodzaj === 'popraw' ? { weight: 73 } : null)]), zakres = await X.liczba();
+      let napraw = psuj(X, 1, 'przed');
+      expect(await a.zapisz(), rodzaj).toMatchObject({ stan: 'nic', kod: 'blad-zapisu', pewne: true, kroki: [{ zapisany: false }] });
+      expect(X.wyjscia.size).toBe(0);
+      napraw(); napraw = psuj(X, 1, 'po');
+      const zapis = X.awaria.savePatientNoteOnce;
+      X.awaria.savePatientNoteOnce = async (...x) => { try { return await zapis(...x); } catch (e) { X.awaria.listPatientNotesForPatient = async () => { throw new Error('brak odczytu'); }; throw e; } };
+      expect(await a.zapisz(), rodzaj).toMatchObject({ stan: 'nic', pewne: false });
+      napraw(); delete X.awaria.listPatientNotesForPatient;
+      // Lekarz zamyka okno: rozstrzyga dziennik, wizyta się zapisuje.
+      expect(await a.zakoncz(), rodzaj).toMatchObject({ stan: 'calosc', kroki: [{ zapisany: true }] });
+      expect(await X.liczba()).toBe(zakres + 1);
+      expect(await X.leczony()).toBe(rodzaj === 'usun');
+    }
+  });
+
+  it('stara lista nie uchodzi za zapisaną: poprawka samej masy, zmiana rodzaju i usunięcie', async () => {
+    for (const [rodzaj, zmiany, lista] of [['popraw', { weight: 73 }, [...opis(DAWNE), `end ${DZIEN} 73`]], ['popraw', { type: 'continue' }, [...opis(DAWNE), `continue ${DZIEN} 74`]], ['usun', null, opis(DAWNE)]]) {
+      const X = await scena('edycja');
+      await pelny(X.akcja([KONIEC]));
+      krok();
+      const a = kroki(X, [await krokNa(X, rodzaj, 'end', { bezWlaczenia: true }, zmiany)]);
+      expect(await a.zapisz()).toMatchObject({ stan: 'wpis' });
+      X.S.bladZapisu = true;
+      expect(await a.zakoncz()).toMatchObject({ stan: 'bez-wizyty', kod: 'wizyta-odmowa' });
+      X.S.bladZapisu = false;
+      expect(await a.zakoncz()).toMatchObject({ stan: 'calosc' });
+      expect(await X.lista()).toEqual(lista);
+    }
+  });
+
+  it('poza wizytą, w starszej wizycie i w Karcie w oknie: odmowa każdego działania, zero zapisów', async () => {
+    const X = wlacz(await poZmianieLeku()), Wi = X.w.VildaOtyloscKartaUI, otwarta = Wi.stanWizyty({ ...X.ctx, najnowsza: null });
+    const jeden = async (rodzaj, nad) => [await krokNa(X, rodzaj, 'start', nad, rodzaj === 'popraw' ? { weight: 73 } : null)];
+    const dzialania = [await jeden('popraw'), await jeden('usun'), await jeden('uniewaznij', { przyczyna: { kod: 'omylkowy' } }), await para(X, 'usun'), await para(X, 'popraw', { dateISO: '2026-11-10' })];
+    const Y = await poZmianieLeku();
+    await pelny(kroki(Y, await para(Y, 'usun')));
+    dzialania.push(await para(Y, 'przywroc'));
+    const kazde = async (Z, zapisz, kod) => { for (const k of dzialania.slice(...(Z === Y ? [-1] : [0, -1]))) expect(await bezZapisu(Z, () => zapisz(k))).toMatchObject({ stan: 'nic', kod, pewne: true, wizytaZapisana: false }); };
+    const wOknie = (Z) => (k) => Z.w.VildaDziennikOtylosciUI.zdarzenie({ ...Z.ctx, prezentacja: 'okno' }, { otwarta: Z === X ? otwarta : Z.w.VildaOtyloscKartaUI.stanWizyty({ ...Z.ctx, najnowsza: null }), kroki: k }).zapisz();
+    await kazde(X, wOknie(X), 'okno'); await kazde(Y, wOknie(Y), 'okno');
+    for (const Z of [X, Y]) {
+      await Z.S.edytuj(Z.pid, '2026-10-20');
+      await kazde(Z, (k) => kroki(Z, k).zapisz(), 'starsza');
+      await Z.S.H.finish(Z.pid);
+      await kazde(Z, (k) => kroki(Z, k).zapisz(), 'poza-wizyta');
+      expect(Z.wyjscia.size).toBe(0);
+    }
+  });
+
+  it('zasady DO3: dodane w tej wizycie się usuwa, wcześniejsze unieważnia, a przywraca tylko usunięte teraz', async () => {
+    const X = wlacz(await scena('edycja')), z = async (...a) => bezZapisu(X, async () => kroki(X, [await krokNa(X, ...a)]).zapisz());
+    const przyczyna = { kod: 'omylkowy' };
+    expect(await z('usun', 'start')).toMatchObject({ kod: 'wczesniejszy' });
+    expect(await z('uniewaznij', 'start')).toMatchObject({ kod: 'przyczyna' });
+    expect(await z('uniewaznij', 'start', { przyczyna: { kod: 'inna', opis: ' ' } })).toMatchObject({ kod: 'opis' });
+    await pelny(X.akcja([KONIEC]));
+    krok();
+    expect(await z('uniewaznij', 'end', { przyczyna })).toMatchObject({ kod: 'z-tej-wizyty' });
+    expect(await z('przywroc', 'end')).toMatchObject({ kod: 'wpis-zmieniony' }); // wpis nie jest usunięty
+    await pelny(kroki(X, [await krokNa(X, 'usun', 'end')]));
+    krok();
+    expect(await z('popraw', 'end', {}, { weight: 70 })).toMatchObject({ kod: 'usuniety' });
+    await X.S.H.finish(X.pid);
+    X.S.dzien = '2026-11-26';
+    await X.S.nowa(X.pid);
+    expect(await z('przywroc', 'end')).toMatchObject({ kod: 'nie-z-tej-wizyty' });
+  });
+
+  it('unieważnienie wcześniejszego Zakończenia (przełącznik włączony): listy od razu, przywrócić nie można; wyłączony: zero odczytów i zapisów', async () => {
+    const X = await scena('edycja');
+    await pelny(X.akcja([KONIEC]));
+    await X.S.H.finish(X.pid);
+    X.S.dzien = '2026-11-26';
+    await X.S.nowa(X.pid);
+    krok();
+    const k = [await krokNa(X, 'uniewaznij', 'end', { przyczyna: { kod: 'inna', opis: 'Fikcyjny powód' } })];
+    let odczyty = 0;
+    X.awaria.listPatientNotesForPatient = (f, ...a) => { odczyty += 1; return f(...a); };
+    expect(await bezZapisu(X, () => kroki(X, k).zapisz())).toMatchObject({ stan: 'nic', kod: 'uniewaznianie-wylaczone', pewne: true });
+    expect(odczyty).toBe(0);
+    delete X.awaria.listPatientNotesForPatient;
+    wlacz(X);
+    expect(await dopisano(X, 1, () => pelny(kroki(X, k)))).toMatchObject({ stan: 'calosc' });
+    expect([await X.leczony('wegovy'), await X.lista()]).toEqual([true, opis(DAWNE)]);
+    expect((await stan(X)).wpisy.find((x) => x.stan === 'usuniety').uniewaznienie).toMatchObject({ kod: 'inna', opis: 'Fikcyjny powód' });
+    expect(await bezZapisu(X, async () => kroki(X, [await krokNa(X, 'przywroc', 'end')]).zapisz())).toMatchObject({ kod: 'uniewazniony' });
+  });
+
+  it('dawne punkty z listy: para przenosi się raz, a poprzednia treść zostaje w dzienniku', async () => {
+    const dawna = [...DAWNE, punkt('fikc-3', 'end', '2026-09-01', 75), punkt('fikc-4', 'start', '2026-09-01', 75, MOU)], X = await scena('edycja', { lista: dawna });
+    const lista = await para(X, 'popraw', { dateISO: '2026-09-05' }), a = kroki(X, lista), napraw = psuj(X, 2, 'przed');
+    expect(lista.map((k) => [k.id, k.widziane.length])).toEqual([['fikc-3', 1], ['fikc-4', 1]]);
+    expect(await dopisano(X, 5, () => a.zapisz())).toMatchObject({ stan: 'polowa' }); // cztery przeniesienia i jedna wersja
+    napraw();
+    expect(await dopisano(X, 1, () => a.zapisz())).toMatchObject({ stan: 'wpis' });
+    expect(await a.zakoncz()).toMatchObject({ stan: 'calosc' });
+    expect(await X.lista()).toEqual([...opis(DAWNE), 'end 2026-09-05 75', 'start 2026-09-05 75']);
+    expect((await wersje(X)).filter((v) => v.op === 'migracja' && v.dane.dateISO === '2026-09-01')).toHaveLength(2);
+  });
+
+  it('dawny punkt przeniesiony w tym czasie gdzie indziej: z tą samą treścią zapis przechodzi, z inną — „wpis-zmieniony”', async () => {
+    for (const [masa, kod] of [[80, null], [85, 'wpis-zmieniony']]) {
+      for (const [rodzaj, nad, zmiany] of [['popraw', {}, { comment: 'fikcyjny' }], ['uniewaznij', { przyczyna: { kod: 'omylkowy' } }]]) {
+        const X = wlacz(await scena('edycja')), D = X.w.VildaDziennikOtylosci, k = await krokNa(X, rodzaj, 'start', nad, zmiany);
+        const pokazany = D.skutekZmian(await stan(X), [k]).klucz;
+        for (const v of D.planMigracji(D.zloz([], [{ ...DAWNE[0], weight: masa }, DAWNE[1]]), X.pid)) await X.prawdziwy.savePatientNoteOnce(D.zakoduj(X.pid, v));
+        expect(await dopisano(X, kod ? 0 : 1, () => kroki(X, [k], { pokazany }).zapisz()), `${rodzaj} ${masa}`).toMatchObject({ stan: kod ? 'nic' : 'wpis', kod });
+      }
+    }
+  });
+
+  it('poprawka na dzień i masę innego wpisu: pytanie o powtórkę; bez zmiany treści i po zgodzie — zapis', async () => {
+    const X = await scena('edycja');
+    await X.prawdziwy.savePatientNoteOnce(X.w.VildaDziennikOtylosci.zakoduj(X.pid, X.w.VildaDziennikOtylosci.planNowego(await stan(X), X.pid, dane('continue', '2026-08-10', 75)).wersje.at(-1)));
+    krok();
+    const k = [await krokNa(X, 'popraw', 'continue', {}, { dateISO: '2026-06-10', weight: 76 })];
+    expect(k[0].id).not.toBe('fikc-2');
+    expect(await bezZapisu(X, () => kroki(X, k).zapisz())).toMatchObject({ stan: 'nic', kod: 'powtorka', ktory: 0, odmowa: { punkt: { dateISO: '2026-06-10', weight: 76 } } });
+    expect(await kroki(X, k, { powtorka: true }).zapisz()).toMatchObject({ stan: 'wpis' });
+    krok();
+    expect(await kroki(X, [await krokNa(X, 'popraw', 'continue', {}, { comment: 'fikcyjny' })]).zapisz()).toMatchObject({ stan: 'wpis' });
+  });
+
+  it('naprawa zmiany leku (6c): najpierw brakujące Zakończenie, potem Kontynuacja z nowym lekiem jako Włączenie', async () => {
+    const X = await scena('edycja', { lista: [DAWNE[0], punkt('fikc-2', 'continue', '2026-06-10', 76, MOU)] });
+    const zmien = await krokNa(X, 'popraw', 'continue', {}, { type: 'start' }), koniec = { dane: dane('end', '2026-06-10', 76) };
+    const r = await pelny(kroki(X, [zmien, koniec]));
+    expect([r.stan, r.kroki.map((k) => [k.ktory, k.rodzaj])]).toEqual(['calosc', [[1, 'dodaj'], [0, 'popraw']]]);
+    expect(await X.lista()).toEqual(['start 2026-03-10 80', 'end 2026-06-10 76', 'start 2026-06-10 76']);
+    expect(X.w.VildaCykleLeczenia.podziel((await stan(X)).punkty).niezgodnosci).toEqual([]);
+  });
+
+  it('drugie okno: zmieniony wpis i zmieniony skutek zatrzymują zapis, zwykła Kontynuacja dodana gdzie indziej nie', async () => {
+    const przerwa = (X, lista, pokazany, zrob) => {
+      const otwarta = X.w.VildaOtyloscKartaUI.stanWizyty({ ...X.ctx, najnowsza: null }), { wiazanie } = otwarta;
+      return kroki(X, lista, { pokazany, otwarta: { ...otwarta, wiazanie: { ...wiazanie, ensureRecorded: async () => { const r = await wiazanie.ensureRecorded(); await zrob(); return r; } } } });
+    };
+    const obok = async (X, zaplanuj) => { krok(); const D = X.w.VildaDziennikOtylosci, p = zaplanuj(D, await stan(X)); expect(p.ok).toBe(true); for (const v of p.wersje) await X.prawdziwy.savePatientNoteOnce(D.zakoduj(X.pid, v)); };
+    const nowaScena = async () => { const X = await scena('edycja'); await pelny(X.akcja([KONIEC])); krok(); const lista = [await krokNa(X, 'usun', 'end')]; return { X, lista, klucz: X.w.VildaDziennikOtylosci.skutekZmian(await stan(X), lista).klucz }; };
+    for (const zmien of [(D, s, id, pid) => D.planPoprawki(s, pid, id, dane('end', DZIEN, 72)), (D, s, id, pid) => D.planUsuniecia(s, pid, id), (D, s, id, pid) => D.planUniewaznienia(s, pid, id, { kod: 'omylkowy' })]) {
+      const { X, lista, klucz } = await nowaScena(), ile = await X.liczba();
+      expect(await przerwa(X, lista, klucz, () => obok(X, (D, s) => zmien(D, s, lista[0].id, X.pid))).zapisz()).toMatchObject({ stan: 'nic', kod: 'wpis-zmieniony', ktory: 0, pewne: true });
+      expect(await X.liczba()).toBe(ile + 1);
+    }
+    const S = await nowaScena();
+    // Drugie okno przesunęło Włączenie: to samo Zakończenie, ale inny cykl niż ten, o którym mówiło okno.
+    const wl = (await stan(S.X)).punkty[0].id;
+    expect(await przerwa(S.X, S.lista, S.klucz, () => obok(S.X, (D, s) => D.planPoprawki(s, S.X.pid, wl, dane('start', '2026-03-12', 80)))).zapisz()).toMatchObject({ stan: 'nic', kod: 'skutek-zmieniony' });
+    const K = await nowaScena();
+    expect(await przerwa(K.X, K.lista, K.klucz, () => obok(K.X, (D, s) => D.planNowego(s, K.X.pid, dane('continue', '2026-08-10', 75)))).zapisz()).toMatchObject({ stan: 'wpis' });
+  });
+
+  it('zmiana w chwili zapisu: obie wersje zostają, lista zna obie', async () => {
+    const X = await scena('edycja'), D = X.w.VildaDziennikOtylosci;
+    await pelny(X.akcja([KONIEC]));
+    krok();
+    const k = await krokNa(X, 'popraw', 'end', {}, { weight: 73 }), s = await stan(X);
+    X.awaria.savePatientNoteOnce = async (f, n, ...a) => {
+      delete X.awaria.savePatientNoteOnce;
+      for (const v of D.planPoprawki(s, X.pid, k.id, dane('end', DZIEN, 72)).wersje) await X.prawdziwy.savePatientNoteOnce(D.zakoduj(X.pid, v));
+      return f(n, ...a);
+    };
+    expect(await dopisano(X, 2, () => pelny(kroki(X, [k])))).toMatchObject({ stan: 'calosc' });
+    expect((await stan(X)).konflikty).toHaveLength(1);
+  });
+
+  it('blokada sejfu między krokami, inny pacjent, dwa kliknięcia, wizyta w Koszu', async () => {
+    const X = await poZmianieLeku(), a = kroki(X, await para(X, 'usun'));
+    X.awaria.savePatientNoteOnce = async (f, ...x) => { const r = await f(...x); X.awaria.isUnlocked = () => false; return r; };
+    expect(await dopisano(X, 1, () => a.zapisz())).toMatchObject({ stan: 'przerwano', kroki: [{ zapisany: true }, { zapisany: false }] });
+    const Y = await poZmianieLeku(), b = kroki(Y, await para(Y, 'usun'));
+    Y.w.sessionStorage.setItem('vildaCurrentPatientId', 'inny-fikcyjny-pacjent');
+    expect(await bezZapisu(Y, () => b.zapisz())).toMatchObject({ stan: 'przerwano' });
+    const Z = await poZmianieLeku(), c = kroki(Z, await para(Z, 'usun'));
+    expect((await dopisano(Z, 2, () => Promise.all([c.zapisz(), c.zapisz()]))).map((r) => r.kod)).toEqual([null, 'zapis-trwa']);
+    const V = await poZmianieLeku(), d = kroki(V, await para(V, 'usun'));
+    V.awaria.savePatientNoteOnce = async () => { throw Object.assign(new Error('x'), { code: 'VISIT_DOCUMENT_STALE' }); };
+    expect(await bezZapisu(V, () => d.zapisz())).toMatchObject({ stan: 'nic', kod: 'wizyta-zmieniona' });
+  });
+
+  it('poprawka daty dziecka bez wieku pyta o wiek, bez zmiany daty przechodzi; pola okna zmienione później nie zmieniają ponowienia', async () => {
+    const X = await scena('edycja'), brak = { ageYears: null, ageMonths: null };
+    await pelny(X.akcja([KONIEC]));
+    krok();
+    expect(await bezZapisu(X, async () => kroki(X, [await krokNa(X, 'popraw', 'end', {}, { dateISO: '2026-11-20', ...brak })]).zapisz())).toMatchObject({ kod: 'wiek', ktory: 0 });
+    const k = await krokNa(X, 'popraw', 'end', {}, { weight: 73, ...brak }), a = kroki(X, [k]);
+    k.dane.weight = 40;
+    expect(await a.zapisz()).toMatchObject({ stan: 'wpis' });
+    expect((await X.dziennik()).at(-1)).toBe(`end ${DZIEN} 73`);
+  });
+
+  it('okno odrzucenia zmian: usunięty wpis z tej wizyty znika ze znacznika i wraca po przywróceniu', async () => {
+    const X = await scena('edycja'), Wi = X.w.VildaOtyloscKartaUI, wolania = [];
+    X.w.VildaOtyloscKartaUI = { ...Wi, poUsunieciu: (...a) => { wolania.push(['usun', ...a]); Wi.poUsunieciu(...a); }, poPrzywroceniu: (...a) => { wolania.push(['przywroc', ...a]); Wi.poPrzywroceniu(...a); } };
+    const { wpisy } = await X.akcja([KONIEC]).zapisz();
+    krok();
+    await kroki(X, [await krokNa(X, 'usun', 'end')]).zapisz();
+    krok();
+    await kroki(X, [await krokNa(X, 'przywroc', 'end')]).zapisz();
+    expect(wolania).toEqual([['usun', X.pid, wpisy.zapisane[0]], ['przywroc', X.pid, wpisy.zapisane[0]]]);
   });
 });
