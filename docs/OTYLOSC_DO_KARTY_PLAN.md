@@ -1132,7 +1132,7 @@ wersji, nie poprawia usuniętego wpisu i nie przywraca unieważnionego. Droga za
 unieważnienie, także zmiany leku jako całości; żaden przycisk jeszcze z niej nie korzysta. Unieważnianie wyłącza przełącznik `UNIEWAZNIANIE_W_KARCIE`
 (`false` do PR 6d). Lekarz widzi: nowe zdanie przed Koszem, „Zamknij” zamiast „Anuluj” po niepewnym zapisie zdarzenia („Zmiany nie zapisano.” po zamknięciu, gdy wpisu nie ma), a przy wpisie unieważnionym
 (np. po włączeniu 6d na innym urządzeniu) dzień i przyczynę zamiast „Przywróć”. Czytnik ekranu ogłasza żółtą linię także po zmianie zakładki karty.
-Do potwierdzenia przy odbiorze: dopisek „(przywrócone)” przed Koszem, którego ustalenia nie wymieniają. Zostają PR 6b, 6c i 6d.
+Dopisek „(przywrócone)” przed Koszem właściciel przyjął 2026-12-31 („Dodaj dopisek”). Zostają PR 6b, 6c i 6d.
 
 - **„Popraw”** dla każdego rodzaju wpisu. Zdarzenie przebiegu i poprawka zmieniająca przebieg — tylko w nowej albo
   najpóźniej zapisanej wizycie (zasada 4). Zwykła Kontynuacja ze źródłem „Gabinet” — w otwartej wizycie (DO2 e), także w
