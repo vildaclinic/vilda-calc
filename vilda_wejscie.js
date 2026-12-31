@@ -469,6 +469,240 @@
     ]));
   }
 
+  // ---- Wejscie samym kodem, gdy serwer kaze czekac (P-ODZYSKIWANIE-Z-OCZEKIWANIEM) --------------------------------
+  // Numer zgloszenia nie otwiera konta bez kodu. Zapisujemy go w przegladarce razem ze skrotem kodu; samego kodu nigdy.
+  // O waznosci numeru decyduje tylko serwer: sprzeciw przesuwa oba terminy, a zegar urzadzenia moze sie mylic. Stad
+  // duzy zapas przed usunieciem wpisu (najdluzej numer zyje 45 dni) i brak zapisanej poprawki zegara.
+  const ZGLOSZENIA = 'vilda-zgloszenia-v1', MINUTA = 60000, TRZYMAJ = 60 * 24 * 60 * MINUTA;
+  const teraz = sprawa => Date.now() + (sprawa.skew || 0);
+  function zapiszZgloszenia(wpisy) { zapisz(ZGLOSZENIA, wpisy.length ? JSON.stringify(wpisy) : null); }
+  function zgloszenia() {
+    let wpisy;
+    try { wpisy = JSON.parse(w.localStorage.getItem(ZGLOSZENIA)); } catch { /* uszkodzony wpis */ }
+    if (!Array.isArray(wpisy)) return [];
+    const dobre = wpisy.filter(x => typeof x?.number === 'string' && Number.isFinite(x.opensAt) && Number.isFinite(x.expiresAt) && Math.abs(Date.now() - x.zapisano) < TRZYMAJ);
+    if (dobre.length !== wpisy.length) zapiszZgloszenia(dobre);
+    return dobre.sort((a, b) => a.opensAt - b.opensAt);
+  }
+  async function skrotKodu(kod) {
+    const bajty = new Uint8Array(await w.crypto.subtle.digest('SHA-256', new TextEncoder().encode(kod.trim())));
+    return Array.from(bajty.slice(0, 12), x => x.toString(16).padStart(2, '0')).join('');
+  }
+  /** Jeden kod moze miec kilka numerow, np. z dwoch komputerow. Zaden nie wypiera drugiego. */
+  function zapamietaj(skrot, { skew: _skew, ...sprawa }) {
+    zapiszZgloszenia([...zgloszenia().filter(x => x.number !== sprawa.number), { ...sprawa, kod: skrot, zapisano: Date.now() }]);
+  }
+  const zapomnij = ktore => zapiszZgloszenia(zgloszenia().filter(x => !ktore(x)));
+  /** Otwarcie w gore, koniec w dol do pelnej minuty: podany czas nigdy nie jest korzystniejszy niz prawdziwy. */
+  function termin(czas, zDniem) {
+    return new Date(czas).toLocaleDateString('pl-PL', { ...(zDniem ? { weekday: 'long' } : {}), day: 'numeric', month: 'long' }) + ', ' +
+      new Date(czas).toLocaleTimeString('pl-PL', { hour: 'numeric', minute: '2-digit' });
+  }
+  const otwarcie = sprawa => termin(Math.ceil(sprawa.opensAt / MINUTA) * MINUTA, true);
+  function odmiana(n, jeden, kilka, wiele) {
+    if (n === 1) return n + ' ' + jeden;
+    return n + ' ' + (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? kilka : wiele);
+  }
+  function zostalo(sprawa) {
+    // Serwer zaokragla termin w gore do sekundy: zaraz po wyslaniu maja byc 72 godziny, nie 73.
+    const minuty = Math.max(1, Math.ceil((sprawa.opensAt - teraz(sprawa)) / MINUTA));
+    return minuty < 60 ? odmiana(minuty, 'minuta', 'minuty', 'minut') : odmiana(Math.ceil((minuty - 1) / 60), 'godzina', 'godziny', 'godzin');
+  }
+  const wierszStanu = (nazwa, stan, wstrzymane) => el('div', {}, [el('dt', { text: nazwa }), el('dd', wstrzymane ? { class: 'vilda-wejscie-wstrzymane' } : {}, [stan])]);
+  function pole(nazwa, wezel) {
+    wezel.classList.add('vilda-auth-input');
+    return el('label', { class: 'vilda-wejscie-pole' }, [el('span', { text: nazwa }), wezel]);
+  }
+  const wazne = (mocne, reszta, ostrzezenie) => el('p', { class: 'vilda-wejscie-uwaga' + (ostrzezenie ? ' vilda-wejscie-uwaga--ostrzezenie' : '') }, [mocne ? el('strong', { text: mocne + ' ' }) : null, reszta]);
+  const ekranKodu = dzieci => el('div', { class: 'vilda-auth-screen vilda-auth-recovery vilda-wejscie-kod' }, dzieci);
+  const poleKodu = kod => { const x = el('textarea', { rows: '3', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }); x.value = kod || ''; return x; };
+  // Blad fetch i przekroczony czas maja tylko angielski opis przegladarki.
+  const bezOdpowiedzi = x => x?.name === 'AbortError' || x instanceof TypeError;
+  /** Klikniecie z jednym zadaniem naraz; blad na ekranie, a po przejsciu na inny ekran nic nie zmieniamy. */
+  function wykonaj(guzik, blad, wToku, zadanie) {
+    return async () => {
+      if (guzik.disabled) return;
+      const napis = guzik.textContent;
+      blad.textContent = '';
+      guzik.disabled = true;
+      guzik.textContent = wToku;
+      try { await zadanie(() => guzik.isConnected); } catch (x) { if (guzik.isConnected) blad.textContent = bezOdpowiedzi(x) ? 'Brak odpowiedzi serwera. Sprawdź internet i spróbuj ponownie.' : x?.message || 'Nie udało się. Spróbuj ponownie.'; }
+      guzik.disabled = false;
+      guzik.textContent = napis;
+    };
+  }
+  const poleBledu = () => el('div', { class: 'vilda-auth-error', role: 'alert' });
+
+  /** Karta „Uzyj zapasowego kodu”. Bez odpowiedzi serwera, ze trzeba czekac, dziala dotychczasowy ekran. */
+  async function kod() {
+    const ekran = d.querySelector('#vilda-auth-ui-root .vilda-auth-screen'), wpisy = zgloszenia();
+    if (wpisy.length === 1) return pokazSprawe(wpisy[0], { zPamieci: true });
+    // Kilka zgloszen: wlasciwe wskaze dopiero wpisany kod.
+    if (wpisy.length) return wyslijKod();
+    const czekac = await Promise.race([Promise.resolve(api.sejf()?.recoveryWaits?.()), new Promise(gotowe => { w.setTimeout(gotowe, 2500); })]);
+    if (ekran && !ekran.isConnected) return undefined;
+    return czekac === true ? wyslijKod() : api.zapasowyKod();
+  }
+  function wyslijKod(poczatkowy) {
+    const tresc = poleKodu(poczatkowy), blad = poleBledu();
+    const wyslij = przycisk('Wyślij zgłoszenie', () => dzialaj());
+    const dzialaj = wykonaj(wyslij, blad, 'Wysyłanie…', async aktualne => {
+      const wpisany = tresc.value.trim();
+      if (!wpisany) { tresc.focus(); throw new Error('Wklej kod odzyskiwania.'); }
+      // Starszy rodzaj kodu nie ma oczekiwania.
+      if (/^vsc\d/i.test(wpisany)) { api.zapasowyKod(wpisany); return; }
+      // Najpierw numery juz wydane dla tego kodu: nowy oznacza nowe czekanie. Usuwamy tylko te, ktore odrzucil serwer.
+      const skrot = await skrotKodu(wpisany), sejf = api.sejf();
+      for (const dawna of zgloszenia().filter(x => x.kod === skrot)) {
+        try {
+          const sprawa = await sejf.requestRecovery(wpisany, dawna.number);
+          if (sprawa) zapamietaj(skrot, sprawa);
+          // Serwer juz wpuszcza: zapisane daty (sprzed sprzeciwu albo wedlug zlego zegara) nie maja znaczenia.
+          if (aktualne()) { if (sprawa) pokazSprawe(sprawa, { kod: wpisany }); else wejdzZNumerem({ ...dawna, opensAt: 0, expiresAt: Infinity }, wpisany); }
+          return;
+        } catch (x) {
+          if (!['SYNC_RECOVERY_CASE_INVALID', 'SYNC_RECOVERY_CASE_USED'].includes(x?.code)) throw x;
+          zapomnij(y => y.number === dawna.number);
+        }
+      }
+      const sprawa = await sejf.requestRecovery(wpisany);
+      if (sprawa) zapamietaj(skrot, sprawa);
+      if (!aktualne()) return;
+      if (sprawa) pokazSprawe(sprawa, { kod: wpisany }); else api.zapasowyKod(wpisany);
+    });
+    api.pokaz(ekranKodu([
+      tytul('Odzyskaj dostęp', 'kodem'),
+      el('p', { class: 'vilda-auth-subtitle', text: 'Gdy nie masz przy sobie żadnego urządzenia z kartoteką.' }),
+      pole('Kod odzyskiwania', tresc),
+      wazne('Ze względów bezpieczeństwa kartoteka otworzy się po 72 godzinach.', 'Dzięki temu ktoś, kto znajdzie Twój kod, nie wejdzie od razu.'),
+      wazne('', 'Masz telefon lub komputer z kartoteką? Zaloguj się kodem QR. Bez czekania.'),
+      blad,
+      el('div', { class: 'vilda-auth-actions' }, [wyslij, przycisk('Zaloguj się kodem QR', () => api.kodQR(), 'ghost'), przycisk('Wstecz', () => api.inneUrzadzenie(), 'ghost')]),
+      przycisk('Mam już numer zgłoszenia', () => wejdzZNumerem(null, tresc.value), 'ghost vilda-auth-btn-subtle')
+    ]));
+  }
+  const ramkaNumeru = sprawa => el('div', { class: 'vilda-wejscie-numer' }, [
+    el('span', { text: 'Numer zgłoszenia' }), el('strong', {}, [sprawa.number.slice(0, 15), el('br'), sprawa.number.slice(15)])
+  ]);
+  function pobierzNumer(sprawa) {
+    const tresc = ['Numer zgłoszenia do odzyskania dostępu do kartoteki', '', sprawa.number, '',
+      'Kartoteka otworzy się: ' + otwarcie(sprawa), 'Numer działa do: ' + termin(sprawa.expiresAt), '',
+      'Do wejścia potrzebny będzie ten numer i kod odzyskiwania. Kod trzymaj osobno.', ''].join('\r\n');
+    const adres = w.URL.createObjectURL(new w.Blob(['\ufeff' + tresc], { type: 'text/plain;charset=utf-8' }));
+    const plik = el('a', { href: adres, download: 'numer-zgloszenia.txt' });
+    d.body.append(plik);
+    plik.click();
+    plik.remove();
+    w.setTimeout(() => w.URL.revokeObjectURL(adres), 10000);
+  }
+  function kopiujNumer(sprawa) {
+    const guzik = przycisk('Kopiuj numer', async () => {
+      let wynik = 'Skopiowano';
+      try { await w.navigator.clipboard.writeText(sprawa.number); } catch { wynik = 'Nie skopiowano. Przepisz numer.'; }
+      guzik.textContent = wynik;
+      w.setTimeout(() => { guzik.textContent = 'Kopiuj numer'; }, 3000);
+    }, 'ghost');
+    guzik.setAttribute('aria-live', 'polite');
+    return guzik;
+  }
+  function pokazSprawe(sprawa, { kod: wpisanyKod, zPamieci } = {}) {
+    if (teraz(sprawa) >= sprawa.opensAt) return wejdzZNumerem(sprawa, wpisanyKod, zPamieci);
+    // Zegar urzadzenia moze sie spozniac, a zapisany termin mogl sie zmienic: probe zawsze rozstrzyga serwer.
+    const inne = [zPamieci ? przycisk('Wejdź z tym numerem', () => wejdzZNumerem(sprawa, wpisanyKod, zPamieci), 'ghost vilda-auth-btn-subtle') : null,
+      przycisk('Mam inny numer zgłoszenia', () => wejdzZNumerem(null, wpisanyKod), 'ghost vilda-auth-btn-subtle'),
+      przycisk('Użyj innego kodu', () => wyslijKod(), 'ghost vilda-auth-btn-subtle')];
+    const zapisNumeru = rodzaj => [przycisk('Pobierz numer do pliku', () => pobierzNumer(sprawa), rodzaj), kopiujNumer(sprawa)];
+    const czyje = zPamieci ? skadZgloszenie(sprawa) : null, koniec = wierszStanu('Numer działa do', termin(sprawa.expiresAt));
+    const zamknij = przycisk('Zamknij', () => api.start(), 'ghost');
+    const ile = el('dd', { text: zostalo(sprawa) });
+    const ekran = ekranKodu(sprawa.objected ? [
+      tytul('Zgłoszenie', 'wstrzymane'), czyje,
+      el('p', { class: 'vilda-auth-subtitle', text: 'Na urządzeniu z dostępem do tej kartoteki wybrano „To nie ja”.' }),
+      el('dl', { class: 'vilda-wejscie-stan' }, [wierszStanu('Kartoteka otworzy się', otwarcie(sprawa)), wierszStanu('Dostęp', 'Tylko do odczytu', true), koniec]),
+      wazne('To Twoje konto?', 'Jeśli masz urządzenie z kartoteką, zaloguj się z niego kodem QR. Jeśli nie, zachowaj kod i numer: po tym terminie odczytasz wszystkie dane.', true),
+      ramkaNumeru(sprawa),
+      el('div', { class: 'vilda-auth-actions' }, [przycisk('Zaloguj się kodem QR', () => api.kodQR()), ...zapisNumeru('ghost'), zamknij]), ...inne
+    ] : [
+      tytul('Zgłoszenie', 'przyjęte'), czyje,
+      el('dl', { class: 'vilda-wejscie-stan' }, [
+        wierszStanu('Kartoteka otworzy się', otwarcie(sprawa)), el('div', {}, [el('dt', { text: 'Zostało' }), ile]), koniec
+      ]),
+      ramkaNumeru(sprawa),
+      wazne('Zapisz numer i zachowaj kod.', 'Do wejścia potrzebne będą oba. Bez numeru trzeba czekać od nowa, ale dane nie przepadną.', true),
+      el('div', { class: 'vilda-auth-actions' }, [...zapisNumeru(), zamknij]), ...inne
+    ]);
+    api.pokaz(ekran);
+    const zegar = w.setInterval(() => {
+      if (!ekran.isConnected) return w.clearInterval(zegar);
+      if (teraz(sprawa) < sprawa.opensAt) ile.textContent = zostalo(sprawa);
+      else { w.clearInterval(zegar); wejdzZNumerem(sprawa, wpisanyKod, zPamieci); }
+      return undefined;
+    }, 15000);
+    return true;
+  }
+  const skadZgloszenie = sprawa => el('p', { class: 'vilda-auth-subtitle', text: 'Zgłoszenie zapisane w tej przeglądarce: ' + termin(sprawa.openedAt) + '. Jeśli to nie Twoje, wybierz „Użyj innego kodu”.' });
+  function wejdzZNumerem(sprawa, wpisanyKod, zPamieci) {
+    const numer = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
+    numer.value = sprawa?.number || '';
+    const tresc = poleKodu(wpisanyKod), haslo = el('input', { type: 'password', autocomplete: 'new-password' }), powtorz = el('input', { type: 'password', autocomplete: 'new-password' });
+    const blad = poleBledu(), stop = (wezel, tekst) => { wezel.focus(); throw new Error(tekst); };
+    const otworz = przycisk('Otwórz kartotekę', () => dzialaj());
+    const dzialaj = wykonaj(otworz, blad, 'Otwieranie…', async aktualne => {
+      const sejf = api.sejf(), wpisany = tresc.value.trim();
+      let podany = sejf.recoveryCaseNumber(numer.value);
+      if (!podany) stop(numer, 'Numer zgłoszenia ma 24 znaki. Sprawdź, czy jest wpisany w całości.');
+      if (!wpisany) stop(tresc, 'Wklej kod odzyskiwania.');
+      const sila = sejf.validatePasswordStrength?.(haslo.value);
+      if (!haslo.value || sila?.ok === false) stop(haslo, sila?.message || 'Podaj nowe hasło.');
+      if (haslo.value !== powtorz.value) stop(powtorz, 'Hasła nie są takie same.');
+      const skrot = await skrotKodu(wpisany), wlasne = zgloszenia().filter(x => x.kod === skrot);
+      // Numer podpowiedziany z pamieci mogl nalezec do innego kodu z tej samej przegladarki.
+      if (podany === sprawa?.number && wlasne.length && !wlasne.some(x => x.number === podany)) podany = numer.value = wlasne[0].number;
+      try {
+        await sejf.importSyncCode(wpisany, haslo.value, { recoveryCase: podany });
+      } catch (x) {
+        const odrzucony = ['SYNC_RECOVERY_CASE_INVALID', 'SYNC_RECOVERY_CASE_USED'].includes(x?.code);
+        if (odrzucony) {
+          zapomnij(y => y.number === podany && y.kod === skrot);
+          nowe.textContent = 'Wyślij nowe zgłoszenie';
+        } else if (!x?.recoveryCase && !['SYNC_EPOCH_REPAIR_REQUIRED', 'SYNC_RECOVERY_INVALID'].includes(x?.code) && !wlasne.some(y => y.number === podany)) {
+          // Odpowiedz mogla zginac po przyjeciu urzadzenia: wpisany recznie numer zostaje, zeby nie prosic o nowy.
+          zapamietaj(skrot, { number: podany, openedAt: Date.now(), opensAt: Date.now(), expiresAt: Date.now() + 14 * 24 * 60 * MINUTA });
+        }
+        if (!x?.recoveryCase) throw x;
+        zapamietaj(skrot, x.recoveryCase);
+        if (aktualne()) pokazSprawe(x.recoveryCase, { kod: wpisany });
+        return;
+      }
+      zapomnij(x => x.kod === skrot);
+      // Takze po „Wstecz” w trakcie: konto jest juz otwarte, ekran logowania nie moze zostac nad nim.
+      api.zamknij();
+    });
+    powtorz.addEventListener('keydown', zdarzenie => { if (zdarzenie.key === 'Enter') dzialaj(); });
+    const nowe = przycisk(zPamieci ? 'Użyj innego kodu' : 'Wyślij nowe zgłoszenie', () => wyslijKod(tresc.value), 'ghost vilda-auth-btn-subtle');
+    const po = sprawa && teraz(sprawa) >= sprawa.opensAt, wygasl = sprawa && teraz(sprawa) >= sprawa.expiresAt;
+    const opis = !sprawa ? 'Podaj numer zgłoszenia i ten sam kod, którym je wysłano.'
+      : wygasl ? 'Zapisany termin ważności numeru już minął, ale numer może jeszcze działać.'
+        : !po ? 'Podaj kod, którym wysłano zgłoszenie. Jeśli jest za wcześnie, zobaczysz aktualny termin.'
+          : sprawa.objected ? 'Minął termin podany w zgłoszeniu. Kartoteka otworzy się tylko do odczytu.' : 'Minęły 72 godziny od zgłoszenia.';
+    api.pokaz(ekranKodu([
+      po && !wygasl ? tytul('Możesz już', 'wejść') : tytul('Wejdź', 'z numerem'),
+      el('p', { class: 'vilda-auth-subtitle', text: opis }),
+      zPamieci ? skadZgloszenie(sprawa) : null,
+      pole('Numer zgłoszenia', numer), pole('Kod odzyskiwania', tresc),
+      pole('Nowe hasło na tym urządzeniu', haslo), pole('Powtórz nowe hasło', powtorz), blad,
+      el('div', { class: 'vilda-auth-actions' }, [otworz, przycisk('Wstecz', () => api.inneUrzadzenie(), 'ghost')]),
+      nowe
+    ]));
+    return true;
+  }
+  /** Dotychczasowy ekran kodu dostal od serwera zgloszenie zamiast konta. */
+  function zgloszenie(sprawa, wpisanyKod, widoczny) {
+    if (!api) return false;
+    skrotKodu(wpisanyKod).then(skrot => zapamietaj(skrot, sprawa)).catch(() => {});
+    return widoczny ? pokazSprawe(sprawa, { kod: wpisanyKod }) : true;
+  }
+
   // ---- Oprawa wspolna dla ekranow wejscia ------------------------------------------------------------------------
   const EKRANY = ['startup', 'picker', 'setup', 'login', 'recovery', 'restore', 'import-kreator', 'pro'];
   function ozdoba(nakladka, ekran) {
@@ -516,7 +750,7 @@
 
   w.VildaWejscie = Object.freeze({
     on: () => true, podlacz(funkcje) { api = funkcje; dolaczRegulamin(); obserwujSejf(); goscZPowloki(); }, t: klucz => TEKSTY[klucz],
-    powitanie, gosc, zgodaKrok1, sprawdzZgode, krok3, tekst4, aktywujPro, ozdoba, pokazano
+    powitanie, gosc, zgodaKrok1, sprawdzZgode, krok3, tekst4, aktywujPro, ozdoba, pokazano, kod, zgloszenie
   });
   d.addEventListener('vildaProAccessChanged', poZmianiePlanu);
   d.addEventListener('vilda:sync-status-changed', zdarzenie => {

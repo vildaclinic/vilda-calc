@@ -21,10 +21,19 @@ w mg/kg, `o` odstęp w miesiącach, `a` etap leczenia, `e` wiek, `m` lek, `n` ws
 Wartości wzorcowe są w tabeli reguły P-ZOLEDRONIAN-PIERWSZY-ROK w `docs/clinical/ALGORITHMS.md`; nie odtwarzaj ich z kodu.
 Testy: `tests/unit/bisfosfoniany-dawka-roczna.test.mjs`, `tests/unit/bisfosfoniany-zoledronian-schemat.test.mjs`,
 `tests/e2e/bisfosfoniany-dawka-roczna.spec.mjs`.
+## Wejście kodem z oczekiwaniem w sejfie (31.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to `tools/recovery-wait-vault-delta.mjs` (P-ODZYSKIWANIE-Z-OCZEKIWANIEM).
+Działa po odzyskaniu pomiarów z wcześniejszej wizyty (baza `7f681962…`); nakłada ją i zdejmuje
+`tools/session-restore-vault-delta.mjs`. Czytelnym źródłem funkcji jest `tools/recovery-wait-vault.fragment.txt`.
+Zmienia tylko żądania `recovery` i `recover` oraz `importSyncCode`; dodaje `requestRecovery` i `recoveryWaits`.
+Po zmianie fragmentu trzeba policzyć `integrated` i uruchomić `node tools/update-clinical-workspace-base.mjs --write`.
+Blok natywny bez zmian. Opis działania: `docs/ARCHITECTURE.md`. Testy: `tests/unit/oczekiwanie-kodu-vault-boundary.test.mjs`
+i `tests/e2e/odzyskiwanie-z-oczekiwaniem.spec.mjs`.
 
 ## Odzyskanie pomiarów z wcześniejszej wizyty w sejfie (23.12.2026)
 
-Najbardziej zewnętrzna warstwa łańcucha to `tools/growth-recovery-vault-delta.mjs`. Działa po P-GH-PUNKT-DWA-URZADZENIA
+Warstwa `tools/growth-recovery-vault-delta.mjs` leży tuż pod wejściem kodem z oczekiwaniem. Działa po P-GH-PUNKT-DWA-URZADZENIA
 (baza `e3c2cbf8…`); nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`. Dodaje odczyt `getMissingGrowthHistory`, zapis
 `recoverGrowthHistory` i jedno wywołanie w `GrowthCorrection`, które dopisuje decyzję do dziennika. Czytelnym źródłem
 funkcji jest `tools/growth-recovery-vault.fragment.txt`. Warstwa odtwarza poprzedni obraz bajt w bajt. Po zmianie
