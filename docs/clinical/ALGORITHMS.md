@@ -41871,7 +41871,7 @@ medyczne: nie dotyczy.
 
 **Strażnicy.**
 - `tests/unit/spozycie-f5-dieta.test.mjs`, część P-STRATEGIA-ZAPIS; „+ Nowy pomiar” w `wiek-kostny-nowy-pomiar-i-scalanie.test.mjs`.
-- `tests/e2e/strategia-f5-wizyta.spec.mjs` (6): zapis, zakończenie, ponowne otwarcie i następna wizyta; stan zapisu; formularz
+- `tests/e2e/strategia-f5-wizyta.spec.mjs` (7): zapis, zakończenie, ponowne otwarcie i następna wizyta; stan zapisu; formularz
   tylko do odczytu; „Wzrost zakończony”; Klirens, DocPro i poprzedni pacjent z zablokowaną stabilizacją;
   nowa wizyta z samodzielnego Klirensu i DocPro.
 
