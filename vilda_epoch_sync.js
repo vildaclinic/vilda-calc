@@ -105,13 +105,22 @@
       notify('zmiana',{userId,krok:step || pendingNotices.get('zmiana')?.krok || ''});
     } catch { /* A notice must never stop work with the patient record. */ }
   }
+  // P-STARSZE-WERSJE: the list, the comparison and the restore open in the main window.
+  function noteOlderVersions(vault) {
+    try {
+      const userId = vault.getCurrentUser()?.userId, host = mainWindow(userId);
+      if (!userId || !root.document) return;
+      if (host !== root) { host.VildaEpochSync.noteOlderVersions(host.VildaVault); return; }
+      notify('starsze',{userId});
+    } catch { /* A notice must never stop work with the patient record. */ }
+  }
   function notify(name, value) {
     if (root.VildaOstrzezenieKodu) { root.VildaOstrzezenieKodu[name](value); return; }
     const loading = pendingNotices.size > 0;
     pendingNotices.set(name,value);
     if (loading) return;
     const script = root.document.createElement('script');
-    script.src = 'vilda_ostrzezenie_kodu.js?v=3';
+    script.src = 'vilda_ostrzezenie_kodu.js?v=4';
     script.onload = () => { const last = [...pendingNotices]; pendingNotices.clear(); for (const [key,item] of last) root.VildaOstrzezenieKodu?.[key](item); };
     script.onerror = () => { pendingNotices.clear(); script.remove(); }; // The next read tries again.
     root.document.head.append(script);
@@ -122,10 +131,44 @@
     if (!ctx) throw repair();
     const answer = await request(path(ctx.slotId,action),ctx.deviceCapability,check,body === undefined ? {} :
       {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    return {...answer,ownDevice:ctx.deviceId};
+    return {...answer,ownDevice:ctx.deviceId,currentEpoch:ctx.epoch};
   }
   const recoveryDevices = vault => deviceRequest(vault,'recovery-devices');
   const olderVersions = vault => deviceRequest(vault,'versions');
+  // Whether to offer older versions at all. After the server stops keeping new ones, those already kept can still be read.
+  async function olderVersionsKept(vault) {
+    try {
+      const response = await (root.fetch || fetch)(runtime.base() + '/v1/health',{cache:'no-store',credentials:'omit'});
+      const mode = response.ok && (await root.VildaNetworkBody.json(response,root.VildaNetworkBody.limits.control))?.v4Archive;
+      return mode === 'on' || mode === 'off' && (await olderVersions(vault)).versions?.some(item => item?.kind !== 'last') === true;
+    } catch { return false; }
+  }
+  // Reads one older version; nothing is written here or on the server. A version from before a change of the code is opened
+  // only by that code, on this device: `previous` = {code,capsule}. The server is not told about the attempt.
+  async function readOlderVersion(vault, version, previous) {
+    const session = vault.captureSyncOperationSession(), ctx = await vault.getEpochSyncContext({forTransport:true});
+    if (!ctx) throw repair();
+    const check = () => { vault.assertSyncOperationSession(session); ctx.assertCurrent(); }; check();
+    const {epoch,sequence,digest:expected} = version;
+    protocol(positive(epoch) && positive(sequence) && hex64.test(expected) && epoch <= ctx.epoch);
+    let key = ctx.syncEncKey;
+    if (epoch !== ctx.epoch) {
+      const service = root.VildaSyncEpoch;
+      let secrets;
+      if (!previous?.code) throw error('SYNC_PREVIOUS_CODE_REQUIRED','Tę wersję otworzy tylko poprzedni kod odzyskiwania.');
+      try { secrets = await service.decodeRecovery(previous.code,{slotId:ctx.slotId,epoch,sequence,digest:expected},previous.capsule); }
+      catch (failure) {
+        if (failure?.code === 'SYNC_RECOVERY_INVALID') throw failure;
+        throw error('SYNC_PREVIOUS_CODE_OTHER','Ten kod nie otwiera tej wersji. Potrzebny jest kod, który działał przed zmianą.');
+      }
+      try { key = await service.contentKey(secrets.epochKey); }
+      finally { for (const part of Object.values(secrets)) part.fill(0); }
+      check();
+    }
+    const bytes = await request(path(ctx.slotId,'version',{epoch,sequence,digest:expected}),ctx.deviceCapability,check,{format:'bytes'});
+    const payload = await open({slotId:ctx.slotId,epoch,sequence,digest:expected},key,bytes); check();
+    return payload;
+  }
   const objectRecovery = vault => deviceRequest(vault,'object-recovery',{});
   const reviewRecoveryDevice = (vault,deviceHash,decision) => deviceRequest(vault,'review-recovery-device',{deviceHash,decision});
   function hex(bytes) { return Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join(''); }
@@ -586,5 +629,5 @@
     });
   }
   root.VildaEpochSync = Object.freeze({configure(helpers) { runtime = helpers; },seal,readState,run,erase,activate,review,verifiedPasswordMerge,patientRecordSource,
-    publicationAllowed,noteState,noteRelink,noteCodeChange,recoveryDevices,olderVersions,objectRecovery,reviewRecoveryDevice});
+    publicationAllowed,noteState,noteRelink,noteCodeChange,noteOlderVersions,recoveryDevices,olderVersions,olderVersionsKept,readOlderVersion,objectRecovery,reviewRecoveryDevice});
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -71,7 +71,7 @@ describe('verified full-state transport',() => {
     d.ctx.deviceId='e'.repeat(64);
     d.vault.captureSyncOperationSession=()=>1; d.vault.assertSyncOperationSession=vi.fn();
     d.window.fetch=async(url,options)=>{asked.push([new URL(url).pathname.split('/').pop(),options.method,options.body]);return answer();};
-    expect(await d.api.recoveryDevices(d.vault)).toEqual({devices:[],ownDevice:'e'.repeat(64)});
+    expect(await d.api.recoveryDevices(d.vault)).toEqual({devices:[],currentEpoch:1,ownDevice:'e'.repeat(64)});
     await d.api.objectRecovery(d.vault); await d.api.reviewRecoveryDevice(d.vault,'f'.repeat(64),'remove');
     expect(asked).toEqual([['recovery-devices','GET',undefined],['object-recovery','POST','{}'],['review-recovery-device','POST',JSON.stringify({deviceHash:'f'.repeat(64),decision:'remove'})]]);
     expect(d.vault.assertSyncOperationSession).toHaveBeenCalled();
