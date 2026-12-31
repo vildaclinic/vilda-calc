@@ -27,5 +27,32 @@ export async function doLeczenia(frame) {
   await leczenie(frame);
   await expect(frame.locator(SEKCJA)).toBeVisible();
 }
+/** Karta gotowa na następne działanie (jak openVisitAnalysis): zakończona wizyta wczytuje pacjenta jeszcze raz. */
+export const gotowa = (frame, id) => frame.waitForFunction((i) => !window.VildaHomeEncounter.state(i).busy && window.VildaSaveStatusIndicator.getCurrentDecision()?.ready
+  && !window.VildaDataImportExport.getPatientLoadPresentation(), id);
+export async function otworzOstatnia(frame, id) { await gotowa(frame, id); await runCardAction(frame, 'edit'); await tryb(frame, id, 'edit'); }
+export async function otworzZDnia(frame, id, dzien) {
+  await gotowa(frame, id);
+  expect(await frame.evaluate(async ({ pid, d }) => window.VildaHomeEncounter.load(pid, 'edit',
+    (await window.VildaVault.getPatientVisits(pid)).find((w) => w.clinicalDateISO === d)), { pid: id, d: dzien })).toBe(true);
+  await tryb(frame, id, 'edit');
+}
+/** „Zapisz zmiany” bez zmian w formularzu — zawsze nowa rewizja. */
+export async function zapisz(frame, id) {
+  const przed = (await frame.evaluate((i) => window.VildaVault.getNewestSnapshot(i), id)).rev || 0;
+  await frame.waitForFunction((i) => !window.VildaHomeEncounter.state(i).busy && window.VildaSaveStatusIndicator.getCurrentDecision()?.ready && window.VildaDataImportExport.getSaveReadiness().ready, id);
+  const wynik = await frame.evaluate((i) => window.VildaHomeEncounter.save(i), id);
+  expect({ wynik, rev: (await frame.evaluate((i) => window.VildaVault.getNewestSnapshot(i), id)).rev }).toEqual({ wynik: true, rev: przed + 1 });
+}
+// Kliknięcie w chwili, gdy otwierana wizyta jeszcze się wczytuje, nie kończy jej (także przed etapem 4), więc najpierw gotowa Karta.
+export async function zakoncz(frame, id) { await gotowa(frame, id); await runCardAction(frame, 'finish'); await tryb(frame, id, 'browse'); }
+/** Starsza wizyta tego samego pacjenta (18.09.2026), zapisana przed ostatnią. */
+export const starszaWizyta = async (pid) => {
+  const V = window.VildaVault, n = await V.getNewestSnapshot(pid), p = n.payload;
+  const zapisz = (dzien, masa, lista) => V.savePatient({ ...p, visit: window.VildaVisitContext.create({ patientId: pid, clinicalDateISO: dzien }),
+    user: { ...p.user, weight: masa, measuredAtISO: dzien }, obesityTherapyPoints: lista }, { patientId: pid, dedup: false });
+  await zapisz('2026-09-18', 68.9, p.obesityTherapyPoints);
+  await zapisz('2026-12-02', 68.2, p.obesityTherapyPoints);
+};
 /** Widok karty: Przegląd | Wpisy | Analiza (kolejność zakładek wg data-widok). */
 export const widok = (frame, nazwa) => frame.locator(`${SEKCJA} .vilda-ko-seg [data-widok="${nazwa}"]`);
