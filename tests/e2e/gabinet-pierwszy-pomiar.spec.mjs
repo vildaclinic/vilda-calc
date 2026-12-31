@@ -46,10 +46,13 @@ async function wizytaBezPomiarow(page, luka = null) {
 async function odswiez(page, frame, id) {
   await page.reload({ waitUntil: 'load' });
   await readyForPatient(frame);
-  const wroc = frame.getByRole('button', { name: 'Wróć do wizyty', exact: true });
-  // Ukryty nagłówek wizyty jest na stronie także przy „Wróć do wizyty”.
-  await expect(wroc.or(frame.locator(HEADER)).filter({ visible: true })).toBeVisible();
-  if (await wroc.isVisible()) await wroc.click();
+  // „Wróć do wizyty” może mignąć, zanim aplikacja sama otworzy wizytę. Przycisk, który już zniknął, nie jest
+  // potrzebny: warunkiem jest otwarta wizyta (jej ukryty nagłówek jest na stronie także przy tym przycisku).
+  const wroc = frame.getByRole('button', { name: 'Wróć do wizyty', exact: true }), naglowek = frame.locator(HEADER);
+  await expect(async () => {
+    if (!await naglowek.isVisible()) await wroc.click({ timeout: 2_000 });
+    await expect(naglowek).toBeVisible();
+  }).toPass({ timeout: 60_000 });
   await quiet(frame, id);
 }
 const historie = (frame, id) => frame.evaluate(async pid => {
