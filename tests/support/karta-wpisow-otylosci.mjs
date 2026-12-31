@@ -71,6 +71,7 @@ export async function karta(U, pid, gdzie, wizyta, nad = {}) {
   if (nad.pomiar) w.VildaDataImportExport = { getSaveReadiness: () => ({ ready: nad.pomiar.gotowy !== false }),
     captureCurrentUserDataReadOnly: () => ({ visit: { visitId: wizyta.visitId }, user: { weight: nad.pomiar.weight, height: nad.pomiar.height, measuredAtISO: nad.pomiar.bezDaty ? null : nad.pomiar.dateISO || wizyta.clinicalDateISO } }) };
   if (nad.kryteria) loadBrowserScript('obesity_response_criteria.js', w); // z nimi okno podpowiada wzrost do oceny wg ChPL
+  loadBrowserScript('vilda_otylosc_leki_dane.js', w); // lista leków w „Popraw” jedynego wpisu cyklu
   loadBrowserScript('vilda_cykle_leczenia.js', w);
   loadBrowserScript('vilda_otylosc_karta_ui.js', w);
   if (otwarta()) w.VildaDziennikOtylosci = { ...w.VildaDziennikOtylosci, wlasciwa: () => !nad.starsza };
@@ -113,6 +114,17 @@ export async function karta(U, pid, gdzie, wizyta, nad = {}) {
     pole: (id) => doc.getElementById(id),
     wpisz(pola) { for (const [id, v] of Object.entries(pola)) { doc.getElementById(id).value = v; doc.getElementById(id).dispatch('input'); } },
     okno: () => doc.documentElement.querySelector('form'),
+    /** „Zapisz zmiany” w oknie „Popraw”: zapisuje sam przycisk, bez wysłania formularza. */
+    zapiszZmiany: () => k.okno().querySelector('.vilda-auth-btn-primary').click(),
+    /** „Usuń” w wierszu i, jeżeli małe okno się otworzyło, zgoda w nim. Pytanie okna trafia do `pytania` razem z jego zdaniami. */
+    usun(data, zgoda = true) {
+      k.przycisk('Usuń', data).click();
+      const okno = k.dialog();
+      if (!okno) return null;
+      pytania.push([okno.querySelector('.vdo-dialog-title').textContent, ...teksty(okno, '.vdo-male-t p')].join(' '));
+      k.wDialogu(zgoda ? 'Usuń' : 'Wróć').click();
+      return okno;
+    },
     bladOkna: () => { const m = doc.documentElement.querySelector('form')?.querySelector('.vdo-msg'); return m && !m.hidden ? m.textContent : null; },
   };
   await k.rysuj();

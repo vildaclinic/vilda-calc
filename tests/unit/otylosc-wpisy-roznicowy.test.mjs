@@ -635,24 +635,26 @@ describe('nazwane różnice: sprawdzenie wpisu a okno „+ Kontynuacja” / „P
     expect(k).toMatchObject({ komunikat: 'Możliwy duplikat — 09.06.2026 jest już wpis 96 kg (gabinet). Zapisać drugi?', przyciski: ['Nie zapisuj', 'Zapisz mimo to'] });
   });
 
-  test('F9. poprawka usuwa dawkę albo wzrost: moduł pyta, Karta zapisuje', async () => {
+  test('F9. poprawka usuwa dawkę albo wzrost: oba pytają, innymi słowami', async () => {
     const dawka = await obie(A, { dawka: '' }, 1), wzrost = await obie(A, { wzrost: '' }, 1);
     expect([dawka.m.pytania[0].czego, wzrost.m.pytania[0].czego]).toEqual([['dawka'], ['wzrost']]);
-    expect([dawka.k.zapis.dose, wzrost.k.zapis.height]).toEqual(['', null]);
+    const przyciski = ['Wróć', 'Zapisz mimo to'];
+    expect(dawka.k).toEqual({ bledy: {}, przyciski, komunikat: 'Bez dawki wpis zniknie z osi czasu, a ocena może się przesunąć albo wstrzymać.' });
+    expect(wzrost.k).toEqual({ bledy: {}, przyciski, komunikat: 'Bez wzrostu wpis nie będzie miał BMI.' });
   });
 
   test('F10. poprawka przenosi wpis do innego cyklu: oba pytają, innymi słowami', async () => {
     const dwa = lista(...Z, p('W', '2026-09-08', 486, 97, 170, inne('0.25 mg')), p('K', '2026-10-06', 487, 96, 170, inne('0.25 mg')));
     const { m, k } = await obie(dwa, { data: '2026-07-07' }, 4);
     expect(m.pytania.map((q) => q.tekst)).toEqual(['Nowa data przenosi punkt z cyklu 2 do cyklu 1. Zapisać zmiany?']);
-    expect(k.komunikat).toBe('Nowa data przenosi wpis z cyklu 2 do cyklu 1 (Wegovy, 10.03–04.08.2026). Zapisać poprawkę?');
+    expect(k.komunikat).toBe('Wpis przejdzie z cyklu 2 do cyklu 1.');
   });
 
-  test('F11. poprawka wyprowadza Kontynuację za Zakończenie: moduł pyta, Karta odmawia', async () => {
+  test('F11. poprawka wyprowadza Kontynuację za Zakończenie: oba pytają, innymi słowami', async () => {
     const { m, k } = await obie(Z, { data: DATA }, 1);
     expect(m).toMatchObject({ ok: true, pytania: [{ kod: 'cykl' }] });
     expect(m.pytania[0].tekst).toContain('powstanie osobny cykl 2 bez Włączenia');
-    expect(k).toEqual({ bledy: {}, przyciski: [], komunikat: 'Ta data nie należy do aktywnego cyklu leczenia. Nowy cykl zaczyna się od Włączenia.' });
+    expect(k).toEqual({ bledy: {}, przyciski: ['Wróć', 'Zapisz mimo to'], komunikat: 'Powstanie cykl 2 bez Włączenia. Jego ocena się wstrzyma.' });
   });
 
   test('F12. data z przyszłości: oba pytają, innymi słowami', async () => {

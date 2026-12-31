@@ -1,9 +1,10 @@
 // P-OTYLOSC-ZDARZENIA, etap 5: wspólne kroki testów okien „Włączenie leczenia”, „Dopisz Włączenie”, „Zmień lek” i „Zakończ leczenie”. Dane WYŁĄCZNIE fikcyjne.
 import { expect } from '@playwright/test';
+import { readyForPatient, shellFrame } from './centile-live-fixture.mjs';
 import { ROOT } from './leczenie-wariant-a.mjs';
 import { treatmentAdd } from './leczenie-dzialania.mjs';
 import { doAnalizy, okno, pomiar } from './otylosc-kontynuacja.mjs';
-import { runCardAction } from './gabinet-visit-navigation.mjs';
+import { openPatientOverview, runCardAction } from './gabinet-visit-navigation.mjs';
 import { tryb } from './otylosc-lustro.mjs';
 import { SEKCJA, leczenie, nastolatek, otworz, wOknie } from './otylosc-sekcja.mjs';
 
@@ -44,6 +45,16 @@ export async function pustaSekcja(frame) {
 /** Karta i wizyta gotowe na następne działanie. */
 export const spokojna = (frame, id) => frame.waitForFunction((i) => !window.VildaHomeEncounter.state(i).busy && !window.VildaOtyloscKartaUI.trwajacyZapis() && window.VildaSaveStatusIndicator.getCurrentDecision()?.ready
   && window.VildaDataImportExport.getSaveReadiness().ready, id);
+/** Ta sama Karta po odświeżeniu strony, na „Leczeniu”. */
+export async function poOdswiezeniu(page, id) {
+  await page.reload({ waitUntil: 'load' });
+  const frame = await shellFrame(page);
+  await readyForPatient(frame);
+  await openPatientOverview(frame, id);
+  await leczenie(frame);
+  await spokojna(frame, id);
+  return frame;
+}
 export const wiecej = (frame) => sekcja(frame).locator('.vdo-wiecej');
 export async function otworzOkno(frame, nazwa) {
   if (nazwa === '+ Włączenie') await sekcja(frame).getByRole('button', { name: /Włączenie$/ }).click();

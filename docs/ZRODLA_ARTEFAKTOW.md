@@ -7802,6 +7802,23 @@ Zmiana wprost w czytelnych źródłach; sejf, `vilda_auth_ui.js` i monitor DocPr
 
 **Starsza wersja aplikacji** (wzorzec `tests/fixtures/otylosc-dziennik-przed-wizyta.js.txt`) czyta unieważniony wpis jako usunięty.
 
+## „Popraw”, „Usuń”, „Cofnij” i „Przywróć” zdarzeń w Karcie (P-OTYLOSC-DO-KARTY, etap 6, PR 6b, 2026-12-31)
+
+Zakres i teksty: `docs/OTYLOSC_ETAP6_USTALENIA.md`; działanie i przypadki: `docs/clinical/ALGORITHMS.md`, „Poprawianie i usuwanie zdarzeń w Karcie”.
+Zmiana wprost w czytelnych źródłach; sejf, reguły cykli i monitor DocPro bez zmian.
+
+- `vilda_cykle_leczenia.js`, funkcje czyste: `pytaniaPoprawki` i `pytanieOPowtorke` (pytania z § 3), `odmowaPoprawki` (odmowy przy polu), `skutekUsuniecia` (zdania, powód
+  i odwracalność), `wierszeUsunietych` (zmiana leku jako jeden wiersz, z dziennika), `dostepWpisu`, `dostepWiersza` i `dostepPrzywrocenia` (§ 7);
+- okna: `oknoZdarzenia(ctx, 'popraw', wpis)` zastępuje tryb poprawki w `formularz` (zostaje w nim „+ Kontynuacja”); `oknoUsun` zastępuje `window.confirm`. Drogę zapisu wybiera
+  `wplywNaPrzebieg`: zmiana przebiegu idzie przez `zdarzenie` z PR 6a, zwykła Kontynuacja przez `zwyklaZmiana` → `zapiszWpis`. Obie prowadzi `prowadzZapis`;
+- `zdarzenie` sprawdza powtórkę także przy poprawce dwóch wpisów naraz (dotąd pomijało ją przy każdej parze; dla zmiany leku z etapu 5 nadal pomija);
+- „usunięto DD.MM.RRRR” na liście „Usunięte wpisy” bierze dzień zapisu wycofania;
+- `vilda_otylosc_karta_ui.js`: `zdaniePoprawki` z nową nazwą przycisku; `notka` tylko dla nowego wpisu; `otwartaWizyta` dostępna dla sekcji;
+- `vilda_auth_ui.css`: przyciski wiersza, pasek „Cofnij”, małe okno (tokeny).
+
+**`vilda_auth_ui.js`, zmiana w miejscu.** Jedno zdanie: „(przycisk „Edytuj w DocPro →”)” → „(przycisk „Popraw”)”. Warstwę odtwarza
+`node tools/clinical-audit-auth-delta.mjs --write`, także po `npm run podbij-wersje`.
+
 ## Widok „Wpisy” leczenia otyłości (P-OTYLOSC-WPISY-WIDOK, etap 7, część pierwsza, 2026-12-29)
 
 Liczby i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-WPISY-WIDOK; ustalenia: `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Etap 7”. Czytelne źródła:

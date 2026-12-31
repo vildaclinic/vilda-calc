@@ -323,8 +323,8 @@ describe('Karta: niepewna wersja wpisu a ocena wg ChPL (Ob_dzk)', () => {
     });
   });
 
-  it('wpis, którego nie poprawia się w Karcie (Włączenie, zmiana leku): zdanie wskazuje przycisk „Edytuj w DocPro →”', () => {
-    expect(karta(0, { weight: 82 }).wynik.desc).toContain('otwórz ten wpis we „Wpisy leczenia” (przycisk „Edytuj w DocPro →”), sprawdź go i zapisz');
+  it('wpis, od którego zależy przebieg leczenia (Włączenie, zmiana leku): zdanie wskazuje przycisk „Popraw”', () => {
+    expect(karta(0, { weight: 82 }).wynik.desc).toContain('otwórz ten wpis we „Wpisy leczenia” (przycisk „Popraw”), sprawdź go i zapisz');
     expect(karta(3, { weight: 78 }).wynik.desc).not.toContain('DocPro');
   });
 

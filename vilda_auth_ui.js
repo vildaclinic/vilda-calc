@@ -4524,7 +4524,7 @@ function Ob_dzk(stan, Ob_m, it) {
       ? "W zapisie wizyty jest inna wersja tego wpisu" + wNawiasie(D.roznice(znane, p)) + ", której nie ma na tym urządzeniu. Zwykle dociera"
       : "Gdy zapisywano wizytę, ten wpis miał dwie wersje, a na tym urządzeniu jest tylko jedna (" + qt(p.weight, 1) + " kg). Druga zwykle dociera") +
       " z synchronizacją. Jeżeli się nie pojawi, otwórz ten wpis we „Wpisy leczenia”" +
-      (D.zmianaPrzebiegu(stan, x) ? " (przycisk „Edytuj w DocPro →”)" : "") + ", sprawdź go i zapisz" + potem
+      (D.zmianaPrzebiegu(stan, x) ? " (przycisk „Popraw”)" : "") + ", sprawdź go i zapisz" + potem
   };
 }
 /** Brak Włączenia albo zapis cyklu do uporządkowania bywa tylko skutkiem niepewnej wersji wpisu (np. nowsza z dwóch jest

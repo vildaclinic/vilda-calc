@@ -6458,6 +6458,104 @@ html.vilda-home-workspace .vdo-dialog.vhome-b1-child-dialog.vdo-dialog-e5 {
   cursor: pointer;
 }
 
+/* Etap 6: przyciski wiersza „Popraw” i „Usuń”, pasek „Cofnij”, „Usunięte wpisy” i małe okno. */
+.vdo .vdo-cykl .vdo-row-actions.vdo-akcje {
+  gap: var(--space-8px);
+  margin: var(--space-10px) 0 var(--space-4px);
+}
+
+.vdo .vdo-cykl .vdo-row-actions.vdo-akcje .vdo-btn,
+.vdo .vdo-cykl .vdo-row-actions.vdo-akcje .vdo-btn:hover {
+  min-width: 118px !important;
+  padding: 0 var(--space-16px) !important;
+  justify-content: center;
+  border: var(--border-hairline) solid var(--line) !important;
+  border-radius: var(--radius-10) !important;
+  background: var(--bg) !important;
+}
+
+.vdo .vdo-cykl .vdo-row-actions.vdo-akcje .vdo-btn:hover {
+  border-color: var(--primary) !important;
+}
+
+.vdo .vdo-akcje .vdo-btn:is([aria-disabled="true"], :disabled) {
+  opacity: .5;
+  cursor: default;
+}
+
+.vdo .vdo-cykl .vdo-akcje > .vdo-row-docpro {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.vdo .vdo-cofnij {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12px);
+}
+
+.vdo .vdo-cofnij:is(:empty, [hidden]) {
+  display: none;
+}
+
+.vdo .vdo-cofnij .vdo-btn {
+  flex: none;
+  width: auto !important;
+  min-width: 88px;
+  min-height: 44px !important;
+  margin: 0 !important;
+}
+
+.vdo .vdo-list-deleted .vdo-btn {
+  min-height: 44px;
+}
+
+.vdo-male-t {
+  display: grid;
+  gap: var(--space-6px);
+  font-size: 16px;
+  color: var(--text-strong);
+}
+
+.vdo-e5 .vdo-male-t p,
+.vdo-e5 .vdo-razem {
+  margin: 0;
+  color: var(--text-strong);
+}
+
+.vdo-e5 .vdo-usun,
+.vdo-e5 .vdo-usun:hover {
+  border-color: var(--danger) !important;
+  background: var(--danger) !important;
+  color: var(--bg) !important;
+}
+
+.vdo-dialog.vdo-dialog-male {
+  width: min(460px, 100%);
+}
+
+html.vilda-home-workspace .vdo-dialog.vhome-b1-child-dialog.vdo-dialog-e5.vdo-dialog-male {
+  width: min(460px, calc(100vw - 32px));
+}
+
+/* Bez zdań i komunikatu przyciski stoją od razu pod linią nagłówka, bez pustego pasa i drugiej linii. */
+.vdo-dialog-male > .vdo-male:not(:has(> .vdo-male-t, > .vdo-msg:not([hidden]))) {
+  padding-top: 0 !important;
+}
+
+.vdo-dialog-male > .vdo-male:not(:has(> .vdo-male-t, > .vdo-msg:not([hidden]))) > .vdo-actions {
+  border-top: 0 !important;
+}
+
+/* Usunięto jedyny wpis: „Cofnij”, „+ Włączenie”, zwinięte objaśnienia i „Usunięte wpisy”, od lewej. */
+.vdo-pusta > .vdo-head-actions,
+.vdo-pusta > .vdo-head-actions > .vdo-head-buttons {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
 /* „Zapisywanie…” i „Wpis zapisano, ale wizyty nie…” zastępują żółtą linię o listach, dopóki je widać: w innym widoku karty niż „Wpisy”
    linia wraca. */
 .vilda-ko-karta:has(.vilda-ko-widok:not([hidden]) .vdo-msg[data-zamiast-linii]:not([hidden])) > .vdo-listy,
@@ -6475,9 +6573,41 @@ html.vilda-home-workspace .vdo-dialog.vhome-b1-child-dialog.vdo-dialog-e5 {
     border: 0;
     border-radius: 0;
   }
+
+  html.vilda-home-workspace .vdo-dialog.vhome-b1-child-dialog.vdo-dialog-e5.vdo-dialog-male {
+    inset: calc(var(--vhome-dialog-viewport-height, 100dvh) / 2) auto auto 50vw;
+    transform: translate(-50%, -50%);
+    height: auto;
+    max-height: calc(var(--vhome-dialog-viewport-height, 100dvh) - 32px);
+    border: var(--border-hairline) solid var(--line);
+    border-radius: var(--radius-14);
+  }
+
+  /* Karta w oknie, poza nową stroną główną: małe okno też stoi na środku, a nie na całym ekranie. */
+  .vdo-backdrop:has(> .vdo-dialog-male) {
+    align-items: center;
+    padding: var(--space-16px);
+  }
+
+  .vdo-dialog.vdo-dialog-male {
+    max-height: calc(100dvh - 32px);
+    border-radius: var(--radius-12);
+  }
+}
+
+@media (max-width: 480px) {
+  .vdo-e5 .vdo-lekidawka {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 560px) {
+  .vdo .vdo-cykl .vdo-row-actions.vdo-akcje .vdo-btn {
+    flex: 1 1 0;
+    min-width: 0 !important;
+    padding: 0 var(--space-6px) !important;
+  }
+
   .vdo-zdarzenia > .vdo-hint {
     max-width: none;
     text-align: left;
