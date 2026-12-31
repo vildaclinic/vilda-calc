@@ -1,0 +1,18 @@
+// P-FREE-PO-PRO. The Free form of an adult has no professional table and never knows the deletion traces.
+// A missing table is not a removal: the record keeps the one it had, for the account's return to PRO.
+// The table comes from the same visit, or from the latest one when a new visit follows it. An older visit saved again
+// takes its own table as opened, never the later measurements.
+function GrowthOpened(next, loaded, head, first) {
+  const visit = next.visit, day = payload => payload?.visit?.clinicalDateISO || '';
+  if (first || !visit?.visitId || visit.visitId === head?.visit?.visitId) return head;
+  return loaded?.visit?.visitId === visit.visitId ? loaded : day(next) >= day(head) ? head : null;
+}
+function GrowthKeepPro(next, head) {
+  if (MeasurementMode() !== 'free' || !head) return;
+  if (qe(head.advanced).length && !GrowthHasTable(next)) {
+    const kept = structuredClone(head.advanced);
+    next.advanced = fr(next.advanced) ? {...next.advanced,data:{...next.advanced.data,measurements:kept.data.measurements}} : kept;
+  }
+  if (head.removedMeasurements && !next.removedMeasurements) next.removedMeasurements = structuredClone(head.removedMeasurements);
+}
+

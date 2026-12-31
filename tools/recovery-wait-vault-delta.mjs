@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { applyFreeAfterProVaultDelta, restoreFreeAfterProVaultBaseline } from './free-po-pro-vault-delta.mjs';
 
-// P-ODZYSKIWANIE-Z-OCZEKIWANIEM. The outermost public vault layer, applied after the growth recovery layer: signing in with
+// P-ODZYSKIWANIE-Z-OCZEKIWANIEM. Applied after the growth recovery layer and under P-FREE-PO-PRO,
+// which this file applies and removes with it: signing in with
 // the written V4 code understands the server's waiting time and case number. Reviewed in the readable fragment.
 const base = '7f6819623b69b07c019ae551f122fccefbbdbe155143bfd4d71e00985aa4563e';
 const integrated = '164732705f00c70d7e6b5c190a0cba3ca894f2b077219fe25a4ac8c8780fff7f';
@@ -50,9 +52,9 @@ function transform(source, reverse) {
 }
 
 export function restoreRecoveryWaitVaultBaseline(source) {
-  return source.includes(marker) ? transform(source, true) : source;
+  return source.includes(marker) ? transform(restoreFreeAfterProVaultBaseline(source), true) : source;
 }
 
 export function applyRecoveryWaitVaultDelta(source) {
-  return transform(source, false);
+  return applyFreeAfterProVaultDelta(transform(source, false));
 }

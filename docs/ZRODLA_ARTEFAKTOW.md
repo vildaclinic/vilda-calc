@@ -2,9 +2,18 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## Karta z PRO zapisywana na koncie Free w sejfie (31.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to `tools/free-po-pro-vault-delta.mjs` (P-FREE-PO-PRO). Nakłada ją i zdejmuje
+`tools/recovery-wait-vault-delta.mjs`. Czytelnym źródłem funkcji (`GrowthOpened`, `GrowthKeepPro`) jest
+`tools/free-po-pro-vault.fragment.txt`. Podstawienia zmieniają warunek w `savePatient`, odczyt w `GrowthClinical`
+i zapis w miejscu w `GrowthCorrection`. Po zmianie policz na nowo `integrated` i uruchom
+`node tools/update-clinical-workspace-base.mjs --write`. Blok natywny bez zmian.
+Reguła: P-FREE-PO-PRO w `docs/clinical/ALGORITHMS.md`. Test: `tests/unit/free-pacjent-zapisany-na-pro.test.mjs`.
+
 ## Wejście kodem z oczekiwaniem w sejfie (31.12.2026)
 
-Najbardziej zewnętrzna warstwa łańcucha to `tools/recovery-wait-vault-delta.mjs` (P-ODZYSKIWANIE-Z-OCZEKIWANIEM).
+Warstwa `tools/recovery-wait-vault-delta.mjs` (P-ODZYSKIWANIE-Z-OCZEKIWANIEM) leży tuż pod P-FREE-PO-PRO.
 Działa po odzyskaniu pomiarów z wcześniejszej wizyty (baza `7f681962…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem funkcji jest `tools/recovery-wait-vault.fragment.txt`.
 Zmienia tylko żądania `recovery` i `recover` oraz `importSyncCode`; dodaje `requestRecovery` i `recoveryWaits`.
