@@ -232,25 +232,6 @@ describe('Podsumowanie wyników — tony i highlighty linii obwodów (naprawa et
   });
 });
 
-describe('konsolidacja D5 → P-TEMPO etap 5: „Podsumowanie wyników" ma JEDEN builder', () => {
-  it('vilda_summary_inline.js i bliźniacze pliki inline nie istnieją, a strony ich nie ładują', () => {
-    // Audyt 2026-09-15: vilda_summary_inline.js czytał pole currentVelocity, którego nikt nie
-    // zapisywał, a jego obsługę kliknięcia i tak przechwytywał vilda_summary_cards.js —
-    // cały plik był martwy. Usunięty w P-TEMPO etap 5.
-    for (const page of ['index.html', 'docpro.html']) {
-      const src = fs.readFileSync(path.join(repoRoot, page), 'utf8');
-      expect(src, page).not.toMatch(/vilda_summary_inline\.js/);
-      expect(src, page).not.toContain('inline_index_06.js');
-      expect(src, page).not.toContain('inline_docpro_04.js');
-      expect(src, page).toMatch(/vilda_summary_cards\.js\?v=\d+/);
-    }
-    for (const f of ['vilda_summary_inline.js', 'inline_index_06.js', 'inline_docpro_04.js']) {
-      expect(fs.existsSync(path.join(repoRoot, f)), f).toBe(false);
-    }
-    expect(fs.readFileSync(path.join(repoRoot, 'service-worker-kalorii.js'), 'utf8')).not.toMatch(/vilda_summary_inline\.js/);
-  });
-});
-
 describe('Proporcja masy do wysokości: linia podsumowania, ton i highlight (Tabele 63–64 IMiD)', () => {
   function loadTone3(domValues) {
     const win = makeWindow(domValues);

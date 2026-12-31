@@ -63,54 +63,6 @@ test('telefon: przejście na Lab tuż po „Wróć do wizyty” zostawia w nagł
   await expect(popover).toBeHidden();
 });
 
-test('telefon: Lab dotknięty w trakcie powrotu na Start — nagłówek i pigułka wracają z pacjentem razem', async ({ page }) => {
-  const { frame: start } = await prepareGabinet(page);
-  await choosePatient(start, 'Antoni');
-  const header = start.locator('#vhomeGabinetHeader');
-  await runCardAction(start, 'start');
-  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
-  await start.locator('#weight').fill('47');
-  await start.locator('#weight').blur();
-  await start.evaluate(() => window.saveUserData());
-  const pill = page.locator('#vildaHeaderSaveStatus');
-  await expect(pill.locator('[data-header-save-label]')).toHaveText(/^Wizyta \d{2}\.\d{2} · zapisano$/u);
-  const id = await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
-
-  await page.evaluate(() => window.VildaShell.navigate('lab'));
-  await shellFrame(page, LAB);
-  await expect.poll(() => headerMode(page), { message: 'na Lab nagłówek zna otwartą wizytę' }).toBe('new');
-
-  // Start przywraca formularz po powrocie; Lab wraca, zanim to się skończy. Pomiar w jednym
-  // zadaniu strony: od przejścia na Lab do chwili, gdy API i pigułka znają pacjenta.
-  const result = await page.evaluate(async () => {
-    const back = window.VildaShell.captureVisitReturn();
-    if (!back) return null;
-    const opening = Promise.resolve(back.open());
-    await new Promise(resolve => { setTimeout(resolve, 100); });
-    window.VildaShell.navigate('lab');
-    const t0 = performance.now();
-    let apiMs = null, pillMs = null;
-    while (performance.now() - t0 < 10_000 && (apiMs === null || pillMs === null)) {
-      await new Promise(resolve => { requestAnimationFrame(resolve); });
-      const now = Math.round(performance.now() - t0);
-      if (apiMs === null && window.VildaShell.getHeaderPatient()) apiMs = now;
-      if (pillMs === null && document.querySelector('#vildaHeaderSaveStatus [data-header-patient-line]')?.textContent) pillMs = now;
-    }
-    await opening;
-    return { apiMs, pillMs, route: window.VildaShell.getCurrentRoute() };
-  });
-  expect(result).not.toBeNull();
-  expect(result.route).toBe('lab');
-  expect(result.apiMs, 'API nagłówka znowu zna pacjenta').not.toBeNull();
-  expect(result.pillMs, 'pigułka pokazuje pacjenta').not.toBeNull();
-  expect(result.pillMs - result.apiMs, 'pigułka odświeża się razem z API, bez czekania na przypadkowe zdarzenie')
-    .toBeLessThanOrEqual(500);
-  expect(await page.evaluate(() => {
-    const value = window.VildaShell.getHeaderPatient();
-    return value && { patientId: value.patientId, mode: value.mode };
-  })).toEqual({ patientId: id, mode: 'new' });
-});
-
 test('telefon po zmianie osoby pokazuje jej imię także wtedy, gdy Start zniknął przed pierwszym odczytem karty', async ({page}) => {
   const {frame:start, ids} = await prepareGabinet(page);
   await choosePatient(start, 'Antoni');

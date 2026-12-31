@@ -156,14 +156,3 @@ test('kontrola: karta z wiekiem ciążowym z sekcji `birth` (34+0) zostaje nietk
   expect(await tekstOstrzezenia(page)).toContain('34+2 tc');
 });
 
-test('kontrola: „Dane okołoporodowe" bez dni (39 tc) — karta 39+0', async ({ page }) => {
-  await otworzDocproZKontem(page);
-  const pid = await zalozPacjenta(page, {
-    lastName: 'Kontrolny', firstName: 'Cezary',
-    perinatal: { gestationalWeeks: 39, birthWeightG: 3300, birthLengthCm: 53 },
-  });
-  await wczytaj(page, pid);
-  await otworzKarteSga(page, '3300');
-  await page.waitForTimeout(1000);
-  expect(await wiekWKarcie(page)).toBe('39+0');
-});

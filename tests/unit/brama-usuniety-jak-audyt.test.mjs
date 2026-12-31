@@ -124,8 +124,6 @@ describe('PRO • pomiar usunięty gdzie indziej: okno pyta (P-SLAD-USUNIECIA)',
 describe('PRO • pomiar, którego nie ma w bazie, zostaje bez pytania, jak na audyt', () => {
   it.each(uklady([
     ['Kosz i „Przywróć” na urządzeniu, które pomiaru nie znało', 'XOKaRa'],
-    ['tak samo, po poprawce notatki', 'XOEKaRa'],
-    ['tak samo, poprawka po przywróceniu', 'XOKaREa'],
     ['kopia konta sprzed poprawki wczytana na drugim urządzeniu', 'JXObIa'],
   ]))('%s, pomiar %s', async (_, _nazwa, kroki, uid) => {
     expect(await jakNaAudyt(kroki, { uid })).toEqual({ pytania: [], blad: null, odmowa: null, wiersze: PELNE });

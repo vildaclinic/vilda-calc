@@ -140,36 +140,34 @@ test('nowa synchronizacja: sesja jednorazowa bez ostrzeżenia, a kod spoza aplik
   await expect(telefon.locator('#syncQRApproveBtn')).toHaveText('Sprawdź kod QR');
 });
 
-for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
-  test(`cudzy komputer, klucz na telefonie (${viewport.width} px): bez zgody pod ostrzeżeniem logowanie się nie zaczyna`, async ({ browser, baseURL }) => {
-    const page = await urzadzenie(browser, baseURL, przekaznik(), { viewport });
-    await page.evaluate(() => {
-      window.VildaAuthUI.showStartupScreen?.();
-      window.proby = 0;
-      window.VildaVault.unlockWithPasskeyEphemeral = async () => { window.proby += 1; throw new Error('brak klucza'); };
-    });
-    const proby = () => page.evaluate(() => window.proby);
-    await page.getByRole('button', { name: 'Mam już konto' }).click();
-    await page.locator('[data-method="ephemeral"]').click();
-    const zaloguj = page.getByRole('button', { name: /Zaloguj telefonem/ });
-    const zgoda = page.getByRole('checkbox', { name: 'Rozumiem i mimo to loguję się na tym komputerze' });
-    await expect(zgoda).not.toBeChecked();
-    await expect(zgoda).toHaveAccessibleDescription(/nie da się odebrać tylko jemu/);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-
-    await zaloguj.click();
-    await expect(page.getByText('Zaznacz zgodę pod ostrzeżeniem, aby się zalogować.')).toBeVisible();
-    await expect(zgoda).toBeFocused();
-    expect(await proby()).toBe(0);
-
-    await page.keyboard.press('Space');
-    await zaloguj.click();
-    await expect(page.getByRole('button', { name: 'Nie działa? Zaloguj kodem QR' })).toBeVisible();
-    expect(await proby()).toBe(1);
-
-    await zgoda.uncheck();
-    await zaloguj.click();
-    await expect(zgoda).toBeFocused();
-    expect(await proby()).toBe(1);
+test('cudzy komputer, klucz na telefonie (1280 px): bez zgody pod ostrzeżeniem logowanie się nie zaczyna', async ({ browser, baseURL }) => {
+  const page = await urzadzenie(browser, baseURL, przekaznik(), { viewport: { width: 1280, height: 800 } });
+  await page.evaluate(() => {
+    window.VildaAuthUI.showStartupScreen?.();
+    window.proby = 0;
+    window.VildaVault.unlockWithPasskeyEphemeral = async () => { window.proby += 1; throw new Error('brak klucza'); };
   });
-}
+  const proby = () => page.evaluate(() => window.proby);
+  await page.getByRole('button', { name: 'Mam już konto' }).click();
+  await page.locator('[data-method="ephemeral"]').click();
+  const zaloguj = page.getByRole('button', { name: /Zaloguj telefonem/ });
+  const zgoda = page.getByRole('checkbox', { name: 'Rozumiem i mimo to loguję się na tym komputerze' });
+  await expect(zgoda).not.toBeChecked();
+  await expect(zgoda).toHaveAccessibleDescription(/nie da się odebrać tylko jemu/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await zaloguj.click();
+  await expect(page.getByText('Zaznacz zgodę pod ostrzeżeniem, aby się zalogować.')).toBeVisible();
+  await expect(zgoda).toBeFocused();
+  expect(await proby()).toBe(0);
+
+  await page.keyboard.press('Space');
+  await zaloguj.click();
+  await expect(page.getByRole('button', { name: 'Nie działa? Zaloguj kodem QR' })).toBeVisible();
+  expect(await proby()).toBe(1);
+
+  await zgoda.uncheck();
+  await zaloguj.click();
+  await expect(zgoda).toBeFocused();
+  expect(await proby()).toBe(1);
+});

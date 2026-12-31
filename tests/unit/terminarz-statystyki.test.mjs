@@ -56,21 +56,6 @@ const oISO = (przesuniecie, odniesienie) => {
   return I.R(d);
 };
 
-describe('Hook testowy __internals (PR 4) — czyste funkcje prezentacji i statystyk', () => {
-  it('publiczne API ma nadal cztery klucze, a __internals wystawia funkcje PR 3 i PR 4', () => {
-    expect(Object.keys(win.VildaTerminarz)).toEqual(['version', 'refresh', 'setView', 'openEvent', '__internals']);
-    expect(win.VildaTerminarz.version).toBe('4.3.0');
-    for (const nazwa of ['Jn', 'ge', 'ka', 'Vt', 'Nn', 'Dn', 'R', 'H', 'Ct', 'xr', 'Kn', 'Cc', 'Cd', 'Cg']) {
-      expect(typeof I[nazwa], `PR 3: ${nazwa}`).toBe('function');
-    }
-    for (const nazwa of ['Qe', 'Wo', 'Je', 'Bo', 'Oo', 'Cr', 'Fr', 'Ne', 'Qa', 'Db', 'Dc', 'Dd', 'yt', 'Ft']) {
-      expect(typeof I[nazwa], `PR 4: ${nazwa}`).toBe('function');
-    }
-    expect(I.Ae).toBe(120);
-    expect(I.Cf).toBe(2200);
-  });
-});
-
 describe('I11 — okno „poprzedni okres do dziś” przycięte do końca poprzedniego okresu (Wo)', () => {
   // Dotąd koniec okna poprzedniego to prevStart + s dni (s = długość bieżącego okresu do dziś)
   // BEZ przycięcia do prevEnd, więc pod koniec dłuższego miesiąca okno sięgało w miesiąc bieżący

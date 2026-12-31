@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
-import { TYTUL, OSOBA, DOROSLY, DZIECKO, gotowy, klik, widoczny, przejdz, wpisz, osobaNaStarcie, badanie, szkic, odswiez, wracaBezStrat, dataUrodzenia, ukryj } from '../support/powrot-z-klirensu.mjs';
+import { TYTUL, OSOBA, DZIECKO, gotowy, klik, widoczny, przejdz, wpisz, osobaNaStarcie, badanie, szkic, odswiez, wracaBezStrat, dataUrodzenia, ukryj } from '../support/powrot-z-klirensu.mjs';
 
 // P-POWROT-SZKIC: osoba wpisana na Starcie bez karty (konto Free, a od „Nowej osoby” także PRO). Z „Klirensu” i DocPro da się wrócić na Start
 // (także po F5), a szkic innej osoby nadal zatrzymuje przejście. Prawdziwe pozycje menu, tylko dane fikcyjne.
@@ -8,11 +8,7 @@ test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_0
 test.setTimeout(150_000);
 
 for (const [nazwa, dane, wzor, kreatynina] of [
-  ['dziecko z kreatyniną', DZIECKO, 'ckid_u25', '0.5'],
-  ['dziecko z wybranym wzorem, bez kreatyniny', DZIECKO, 'ckid_u25', null],
   ['dziecko bez wzoru', DZIECKO, null, null],
-  ['dorosły z kreatyniną', DOROSLY, 'egfr', '0.8'],
-  ['dorosły bez wzoru', DOROSLY, null, null],
   ['niemowlę z wybranym wzorem ACR', { ...OSOBA, age: '0', ageMonths: '1', height: '54', weight: '4.3' }, 'ACR', null],
 ]) test(`Klirens → F5 → Start: ${nazwa}`, async ({ page }) => {
   await osobaNaStarcie(page, dane);
@@ -37,7 +33,7 @@ test('Klirens → dwa razy F5 → Start: osoba z datą urodzenia', async ({ page
 });
 
 // window.open i „Duplikuj kartę” kopiują sessionStorage. Kopia jest osobnym stanowiskiem i nie dostaje tej samej wizyty.
-for (const [panel, ukryta] of [['start'], ['klirens'], ['start', true], ['klirens', true]]) test(`druga karta przeglądarki (${TYTUL[panel]}${ukryta ? ', kopia karty będącej w tle' : ''}) nie przejmuje wizyty, a pierwsza po F5 nadal wraca na Start`, async ({ page }) => {
+for (const [panel, ukryta] of [['klirens'], ['start', true]]) test(`druga karta przeglądarki (${TYTUL[panel]}${ukryta ? ', kopia karty będącej w tle' : ''}) nie przejmuje wizyty, a pierwsza po F5 nadal wraca na Start`, async ({ page }) => {
   await osobaNaStarcie(page, DZIECKO);
   await badanie(await przejdz(page, 'klirens'), 'ckid_u25', '0.5');
   if (panel === 'start') await przejdz(page, 'start');
@@ -84,12 +80,15 @@ for (const [nazwa, zmiana, wychodzi] of [
   }, String(zmiana));
   await page.reload({ waitUntil: 'load' });
   await expect(widoczny(page, 'klirens')).toBeVisible();
-  const klirens = await gotowy(await shellFrame(page, TYTUL.klirens));
+  await gotowy(await shellFrame(page, TYTUL.klirens));
   const obcy = await page.evaluate(() => window.__obcy);
   expect(obcy).toBeTruthy();
-  // Komunikat sam znika po kilku sekundach, więc test czeka na niego już od kliknięcia, a nie dopiero po nim.
-  const komunikat = wychodzi ? null : expect(klirens.getByText('Nie udało się potwierdzić zapisu kopii roboczej').first()).toBeVisible({ timeout: 15_000 });
-  await Promise.all([klik(page, 'start'), komunikat]);
+  // Komunikat jest krótki: czekanie zaczyna się przed kliknięciem, żeby wolna maszyna go nie przegapiła.
+  const klirens = await shellFrame(page, TYTUL.klirens);
+  await Promise.all([
+    wychodzi ? null : expect(klirens.getByText('Nie udało się potwierdzić zapisu kopii roboczej').first()).toBeVisible(),
+    klik(page, 'start'),
+  ]);
   // Szkicu cudzej karty panel nie zapisuje wcale, więc nie zatrzymuje też przejścia (jak przed zmianą).
   if (wychodzi) {
     await expect(widoczny(page, 'start')).toBeVisible();

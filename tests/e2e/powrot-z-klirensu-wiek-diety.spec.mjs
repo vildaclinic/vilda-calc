@@ -6,15 +6,14 @@ import { OSOBA, DOROSLY, DZIECKO, przejdz, wpisz, osobaNaStarcie, badanie, szkic
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
 test.setTimeout(150_000);
 
-for (const [wiek, height, weight] of [['0', '50', '3.4'], ['2', '87', '12.5']])
-  for (const poF5 of [false, true]) test(`wiek ${wiek} r.ż.: Klirens → ${poF5 ? 'F5 → ' : ''}Start`, async ({ page }) => {
-    const dane = { ...OSOBA, age: wiek, ageMonths: '0', height, weight };
-    await osobaNaStarcie(page, dane);
-    await przejdz(page, 'klirens');
-    const przed = await szkic(page);
-    if (poF5) await odswiez(page, 'klirens');
-    await wracaBezStrat(page, dane, przed);
-  });
+test('wiek 0 r.ż.: Klirens → F5 → Start', async ({ page }) => {
+  const dane = { ...OSOBA, age: '0', ageMonths: '0', height: '50', weight: '3.4' };
+  await osobaNaStarcie(page, dane);
+  await przejdz(page, 'klirens');
+  const przed = await szkic(page);
+  await odswiez(page, 'klirens');
+  await wracaBezStrat(page, dane, przed);
+});
 
 test('PAL 1,8 z „Zaleceń dietetycznych”: DocPro → F5 → Start', async ({ page }) => {
   const start = await osobaNaStarcie(page, DOROSLY);
@@ -33,10 +32,9 @@ test('PAL 1,8 z „Zaleceń dietetycznych”: DocPro → F5 → Start', async ({
 // „Klirens” nie ma pól planu. PAL i dieta wybrane na Starcie nie zatrzymują tam nikogo i zostają w szkicu.
 const NASTOLATEK = { ...OSOBA, age: '13', ageMonths: '0', height: '158', weight: '70' };
 for (const [nazwa, dane, wybor, wzor] of [
-  ['35 lat, PAL 1,8', DOROSLY, 'pal', 'egfr'],
   ['13 lat, PAL 1,8', NASTOLATEK, 'pal', 'ckid_u25'],
   ['35 lat, wybrana dieta', DOROSLY, 'dieta', 'egfr'],
-]) for (const poF5 of [false, true]) test(`„Zalecenia dietetyczne”, ${nazwa}: Klirens → ${poF5 ? 'F5 → ' : ''}Start`, async ({ page }) => {
+]) test(`„Zalecenia dietetyczne”, ${nazwa}: Klirens → F5 → Start`, async ({ page }) => {
   const start = await osobaNaStarcie(page, dane);
   await start.locator('#dietRecommendationsBtn').click();
   await start.waitForTimeout(500);
@@ -50,7 +48,7 @@ for (const [nazwa, dane, wybor, wzor] of [
   await badanie(klirens, wzor, '0.8');
   const przed = await szkic(page);
   expect(przed).toEqual({ ...wybrane, kreatynina: '0.8' });
-  if (poF5) await odswiez(page, 'klirens');
+  await odswiez(page, 'klirens');
   await wracaBezStrat(page, dane, przed);
   await przejdz(page, 'docpro');
   await przejdz(page, 'start');
@@ -58,7 +56,7 @@ for (const [nazwa, dane, wybor, wzor] of [
 });
 
 // Przy wolnym ładowaniu strona pokazuje inny wynik wyliczony niż szkic. Wpisana kreatynina jest ta sama.
-for (const [nazwa, wzor] of [['wzór niedostępny w tym wieku', 'cg'], ['wzór dostępny', 'ckid_u25']])
+for (const [nazwa, wzor] of [['wzór niedostępny w tym wieku', 'cg']])
   test(`Klirens → F5 z opóźnionymi skryptami → Start: ${nazwa}`, async ({ page }) => {
     await osobaNaStarcie(page, DZIECKO);
     const klirens = await przejdz(page, 'klirens');

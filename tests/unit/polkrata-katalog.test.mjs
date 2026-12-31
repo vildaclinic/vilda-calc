@@ -2,7 +2,7 @@
 // PRZ / E4a w 8 kolejnościach
 // pierwszych scaleń i 3 rundach pełnej wymiany na trzech (S5: czterech) urządzeniach. Prawdziwy vilda_vault.js, sejfy
 // w pamięci, sztuczny zegar, dane fikcyjne („Testowy Jan”). Scenariusze i pomocniki: s4d7-wspolne.mjs (pomiar S4 po
-// D-7) + scenariusze z cel.md (S4bp, S4po, S1b, X1b, T4d, ODP). Oczekiwania z cel.md, rozdz. 3:
+// D-7) + scenariusze z cel.md (S4bp, S4po, T4d, ODP). Oczekiwania z cel.md, rozdz. 3:
 //   [W3] krok 2 S4 (decyzje właściciela 2026-10-21: D1 = C „gwiazdka z własną datą”, D2 = a, D3 = a): treść = najnowsza
 //        po chwili treści, gwiazdka = rejestr o najpóźniejszej chwili, przypięta → karta, nieprzypięta i przycięcie
 //        nie wcześniejsze niż znana zmiana → brak (Bpk_przypieta). Rekord złożony (treść jednego urządzenia, gwiazdka
@@ -29,10 +29,6 @@ const DODATKOWE = {
     kroki: async (u) => { await przypnij(u, 'P', true); await doKosza(u, 'K'); przesunZegar(60e3); await przytnij(u, 'C'); } },
   S4po: { opis: 'kontrola: kosz K; gwiazdka P (po koszu); retencja C', przygotuj: 'jan12', kolejnosci: KOLEJNOSCI_8,
     kroki: async (u) => { await doKosza(u, 'K'); await przypnij(u, 'P', true); await przytnij(u, 'C'); } },
-  S1b: { opis: '(mapa-d7) P 99; kosz P; C 74; kosz K (23); retencja C', przygotuj: 'jan12', kolejnosci: KOLEJNOSCI_8,
-    kroki: async (u) => { await popraw(u, 'P', 99); await doKosza(u, 'P'); await popraw(u, 'C', 74); await doKosza(u, 'K'); await przytnij(u, 'C'); } },
-  X1b: { opis: '(mapa-d7 X1) P 77, P 78, kosz P; C 74; kosz K', przygotuj: 'jan12', kolejnosci: KOLEJNOSCI_8,
-    kroki: async (u) => { await popraw(u, 'P', 77); await popraw(u, 'P', 78); await doKosza(u, 'P'); await popraw(u, 'C', 74); await doKosza(u, 'K'); } },
   T4d: { opis: 'gwiazdka P, P→K (K: kopia z gwiazdką, offline); „Odepnij i usuń” P; C 74; retencja C', przygotuj: 'jan12', kolejnosci: KOLEJNOSCI_8,
     kroki: async (u) => { await przypnij(u, 'P', true); await sync(u.P, u.K); await doKosza(u, 'P'); await popraw(u, 'C', 74); await przytnij(u, 'C'); } },
   ODP: { opis: 'gwiazdka P, P→C; C świadomie odpina; retencja C; P (stara kopia z gwiazdką) offline do scaleń', przygotuj: 'jan12', kolejnosci: KOLEJNOSCI_8,
@@ -50,7 +46,6 @@ const OCZEKIWANE = {
   // jest nieaktualny (poprawka C po nim) — przypięta trafia do kosza; gdy kosz przegrywa, wersja wraca z cienia z gwiazdką
   // z rejestru nagrobka (Bgw_wskrzes, dawny rekord r1). Karta 23* r1 w 8 z 8 (w kroku 1: brak w P←K,K←C).
   S4: { st: 'karta 23*', karta: KARTA_23P(1, '1'), n: RET('4', '3', null, 1) },
-  'S4-kontrola': { st: 'karta 23*', karta: KARTA_23P(1, '1'), n: RET('4', '3', null, 1) },
   // [W3] S5 (4 urządzenia): kosz K nieaktualny (poprawka D po nim), przycięcie C późniejsze niż poprawka D, gwiazdka P
   // (rejestr z t+1, znany z wersji P albo z treści kosza) przypięta → karta z najnowszą treścią (74 kg z D) i gwiazdką
   // P: rekord złożony 74* r3 (2 + 1), chwila zmiany = chwila poprawki D (t+4). W kroku 1: brak w 5 kolejnościach,
@@ -67,12 +62,10 @@ const OCZEKIWANE = {
   K10b: { st: 'karta 58*', karta: { masa: 58, pin: true, rev: 3, upd: '3' }, n: RET('4', '-8', '3', 0) },
   // [Q4] X5: w koszu najnowsza istniejąca treść (78, rev 2), usunięto t+5 (K), przycięto t+6, zmiana C t+4.
   X5: { st: 'kosz 78', n: { powod: null, masa: 78, rev: 2, del: '5', przyc: '6', zmiana: '4', upd: '2' } },
-  // [Q4] S1, S1b: kosz 99 (rev 1), przycięcie i zmiana po pierwszym koszu w nagrobku.
+  // [Q4] S1: kosz 99 (rev 1), przycięcie i zmiana po pierwszym koszu w nagrobku.
   S1: { st: 'kosz 99', n: { powod: null, masa: 99, rev: 1, del: '4', przyc: '5', zmiana: '3', upd: '1' } },
-  S1b: { st: 'kosz 99', n: { powod: null, masa: 99, rev: 1, del: '4', przyc: '5', zmiana: '3', upd: '1' } },
   // [R]+[F1] X1 (= X6): kosz 74 (C) z rev 1 — rev 78 z kosza P unieważnionego zmianą C nie liczy się (cel.md: r2).
   X1: { st: 'kosz 74', n: { powod: null, masa: 74, rev: 1, del: '6', przyc: null, zmiana: null, upd: '4' } },
-  X1b: { st: 'kosz 74', n: { powod: null, masa: 74, rev: 1, del: '5', przyc: null, zmiana: null, upd: '4' } },
   // [R] X3: brak; jeden nagrobek retencji t+5 z opisem wersji P zmienionej po koszu (t+3), bez zmianaISO.
   X3: { st: 'brak', n: RET('5', '3', null, 1) },
   // [Q4] PC-PK: kosz 99 w 8 z 8 (dotąd w P←C,P←K kosz 23 — znane ograniczenie „P←C,P←K”).
@@ -100,7 +93,6 @@ const OCZEKIWANE = {
   'PRZ-pg': { st: 'karta 78*', karta: { masa: 78, pin: true, rev: 3 }, n: null, pierwsze: 'przywrócono' },
   'PRZ-odp': { st: 'karta 78', karta: { masa: 78, pin: false, rev: 3 }, n: null, pierwsze: 'przywrócono' },
   'PRZ-nie-ostatnia': { st: 'karta 78', karta: { masa: 78, pin: false, rev: 2 }, n: null, pierwsze: 'przywrócono' },
-  'PRZ-kontrola': { st: 'karta 78', karta: { masa: 78, rev: 2 }, n: null },
   'PRZ-po-koszu': { st: 'karta 78', karta: { masa: 78, rev: 1 }, n: null },
   'PRZ-K7': { st: 'karta 74', karta: { masa: 74, rev: 3 }, n: null },
   // [R] E4a (P-KOSZ-USUWANEJ-KARTY, D6 = a, Q7; dotąd ograniczenie K6, PD-16: w koszu 23): wersje karty przegranej

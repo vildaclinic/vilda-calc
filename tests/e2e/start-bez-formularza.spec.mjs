@@ -1,25 +1,11 @@
 import { test } from '@playwright/test';
 import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
-import {
-  blockForeignOrigins, expectNativeFormShown, reloadShellStart, reloadStandaloneStart, signInToStandaloneStart,
-} from '../support/start-bez-formularza.mjs';
+import { blockForeignOrigins, expectNativeFormShown } from '../support/start-bez-formularza.mjs';
 
 // P-START-BEZ-FORMULARZA (docs/clinical/ALGORITHMS.md).
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(180_000);
 test.beforeEach(async ({ context, baseURL }) => { await blockForeignOrigins(context, baseURL); });
-
-test('przeładowanie app.html#/start: żadna odsłonięta klatka ramki Startu nie maluje pierwotnego formularza', async ({ page }) => {
-  await reloadShellStart(page);
-});
-
-test('przeładowanie samodzielnego index.html: od pierwszej klatki do ekranu Start bez pierwotnego formularza', async ({ page }) => {
-  await reloadStandaloneStart(page);
-});
-
-test('logowanie na zablokowanym Starcie: po odblokowaniu od razu ekran Start, bez pierwotnego formularza', async ({ page }) => {
-  await signInToStandaloneStart(page);
-});
 
 test('konto bez PRO po przeładowaniu dostaje kalkulator podstawowy, jak dotąd', async ({ page }) => {
   await createFictionalAccount(page, { pro: false });

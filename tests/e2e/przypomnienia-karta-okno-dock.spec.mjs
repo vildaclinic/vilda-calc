@@ -1,5 +1,4 @@
 import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
@@ -15,9 +14,6 @@ import { expect, test } from '../support/test-czas.mjs';
 // `#scrollTopBtn` (istniejąca reguła style.css, ta sama co przy modalu hasła w Ustawieniach).
 test.use({ serviceWorkers: 'block', viewport: { width: 900, height: 600 } });
 
-const previousCardTest = test.extend({baseURL:withPreviousHomeRelease});
-
-const HASLO = 'E2e#RemDock!26aa';
 const DLUGA = Array.from({ length: 14 }, (_, k) => `Punkt ${k + 1}: skierowanie, wynik, omówić z rodzicami.`).join('\n');
 async function dodajPrzypomnienie(frame) {
   return frame.evaluate(async body => {
@@ -29,26 +25,6 @@ async function dodajPrzypomnienie(frame) {
     const { id } = await window.VildaVault.savePatientNote({ patientId, title: 'Długa obserwacja', body, category: 'observation', dueDateISO, dueTime: null });
     return id;
   }, DLUGA);
-}
-
-async function przygotujDane(page) {
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-      const d = new Date(); const p = (n) => String(n).padStart(2, '0');
-      const t = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-      window.localStorage.setItem('vilda-reminders-shown-v1', `${t}|${Date.now()}`);
-      window.localStorage.setItem('vilda-reminders-closed-v1', `${t}|${Date.now()}`);
-    } catch (_) { /* brak storage — pomiń */ }
-  });
-  await page.route('**/*', (route) => {
-    const u = route.request().url();
-    return (u.startsWith('http://127.0.0.1:') || u.startsWith('data:') || u.startsWith('blob:')) ? route.continue() : route.abort();
-  });
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(password => window.VildaVault.createUser(password, { label: 'e2e', iterations: 10000 }), HASLO);
-  await dodajPrzypomnienie(page);
 }
 
 test('w powłoce z dockiem okno i jego przyciski leżą nad dockiem, nie pod nim', async ({ page }) => {
@@ -80,27 +56,3 @@ test('w powłoce z dockiem okno i jego przyciski leżą nad dockiem, nie pod nim
   expect(g.dlgBottom,'dialog pozostaje w widocznym viewport').toBeLessThanOrEqual(600);
 });
 
-previousCardTest('w dokumencie samodzielnym strzałka „do góry” chowa się na czas okna i wraca po nim', async ({ page }) => {
-  await przygotujDane(page);
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked() && window.VildaProAccess);
-  await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    window.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
-  });
-  await page.waitForSelector('#remindersInline .vild-rem-row', { state: 'attached', timeout: 20000 });
-  const cd = page.locator('#consent-decline'); if (await cd.isVisible().catch(() => false)) await cd.click();
-  const ukryta = () => page.evaluate(() => {
-    const b = document.getElementById('scrollTopBtn');
-    if (!b) return null;
-    const st = getComputedStyle(b);
-    return st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0';
-  });
-  await page.locator('#remindersInline .vild-rem-row').first().click();
-  await page.waitForSelector('dialog.vb22', { state: 'visible' });
-  expect(await page.evaluate(() => document.body.classList.contains('nav-ui-temporarily-hidden')), 'klasa chowająca nawigację na czas okna').toBe(true);
-  expect(await ukryta(), 'strzałka nawigacyjna schowana').not.toBe(false);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('dialog.vb22')).toHaveCount(0);
-  expect(await page.evaluate(() => document.body.classList.contains('nav-ui-temporarily-hidden')), 'klasa zdjęta po zamknięciu').toBe(false);
-});

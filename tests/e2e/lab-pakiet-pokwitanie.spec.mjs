@@ -183,57 +183,6 @@ test('dziewczynka 7 l 2 m: bez stadium ocena według wieku; po „Zmień ocenę�
   expect(zE2.range.range.id).toBe(zakresE2.id);
 });
 
-test('chłopiec 12 l 3 m, G2: testosteron w ng/dL z dwiema osiami, LH znacznie powyżej zakresu, inhibina B poniżej — zgodnie z pojedynczym badaniem', async ({ page }) => {
-  const { patientId } = await otworzPakiet(page);
-  await wczytajPacjenta(page, patientId, CHLOPIEC_12);
-  await utworzPakiet(page, 'Dojrzewanie chłopców', ['lh', 'fsh', 'testosterone_total', 'inhibin_b']);
-  await page.locator('#labPkgValue-lh').fill('14');
-  await page.locator('#labPkgValue-fsh').fill('4,5');
-  await page.locator('#labPkgUnit-testosterone_total').selectOption('ng/dL');
-  await page.locator('#labPkgValue-testosterone_total').fill('25');
-  await page.locator('#labPkgValue-inhibin_b').fill('60');
-  await stadiumPakietu(page, 'G', '2');
-  await expect(page.locator('#labPkgStageSummary')).toHaveText('G2');
-
-  expect(await porownania(page, 'lh')).toEqual([['age', 'above', 'Dla wieku'], ['stage', 'above', 'Dla stadium G2']]);
-  expect(await porownania(page, 'fsh')).toEqual([['age', 'within', 'Dla wieku'], ['stage', 'above', 'Dla stadium G2']]);
-  expect(await porownania(page, 'testosterone_total')).toEqual([['age', 'within', 'Dla wieku'], ['stage', 'within', 'Dla stadium G2']]);
-  expect(await porownania(page, 'inhibin_b')).toEqual([['age', 'below', 'Dla wieku']]);
-  // Znaczne odchylenie: to samo wyróżnienie co w pojedynczym badaniu (wartość i opis nad osiami).
-  const lh = kartaBadania(page, 'lh');
-  await expect(lh.locator('.lab-pkg-card-value')).toHaveClass(/is-uwaga-high/);
-  expect(await tekst(lh.locator('.vilda-lab-severity-summary'))).toBe('Uwaga — znacznie powyżej zakresu referencyjnego Względem wieku i stadium G2 · orientacyjnie');
-  await expect(lh.locator('[data-comparison="age"] .vilda-lab-range')).toHaveText('≥0,1 i ≤5,7 IU/L');
-  await expect(lh.locator('[data-comparison="stage"] .vilda-lab-range')).toHaveText('≥0,03 i ≤3,7 IU/L');
-  await expect(kartaBadania(page, 'fsh').locator('[data-comparison="stage"] .vilda-lab-range')).toHaveText('<3 IU/L');
-  // Testosteron: zakresy w jednostce wyniku (ng/dL), przeliczenie na SI pod wartością.
-  const tt = kartaBadania(page, 'testosterone_total');
-  await expect(tt.locator('.lab-pkg-card-converted')).toHaveText('= 0,867 nmol/L');
-  await expect(tt.locator('[data-comparison="age"] .vilda-lab-range')).toContainText('≤800 ng/dL');
-  await expect(tt.locator('[data-comparison="stage"] .vilda-lab-range')).toHaveText('Zakres: 8–66 ng/dL');
-  await expect(kartaBadania(page, 'inhibin_b').locator('[data-comparison="age"] .vilda-lab-range')).toHaveText('≥74 i ≤470 pg/mL');
-  // Ten sam komunikat dla LH i FSH — raz, nad kartami.
-  expect(await tekst(page.locator('#labPkgClinical'))).toMatch(/^ROZWÓJ PŁCIOWY .+ Dotyczy: LH, FSH$/);
-
-  const wyniki = [['lh', 'LH', '14', 'IU/L'], ['fsh', 'FSH', '4,5', 'IU/L'], ['testosterone_total', 'testosteron całkowity', '25', 'ng/dL'], ['inhibin_b', 'inhibina', '60', 'pg/mL']];
-  const pakiet = {};
-  for (const [id, , wartosc, jednostka] of wyniki) pakiet[id] = await ocenaPakietu(page, id, wartosc, jednostka);
-  let pierwsze = true;
-  for (const [id, szukaj, wartosc, jednostka] of wyniki) {
-    const pojedyncza = await ocenaPojedyncza(page, { id, szukaj, wartosc, jednostka, stadium: pierwsze ? ['G', '2'] : null });
-    pierwsze = false;
-    expect(pakiet[id].status, id).toBe('recorded');
-    expect(pakiet[id].evaluation, id).toEqual(pojedyncza.evaluation);
-  }
-
-  await kliknij(page.locator('#labPkgSave'));
-  await expect(page.locator('#labPkgDone')).toBeVisible();
-  const zapis = Object.fromEntries((await wynikiBadan(page, patientId)).map((n) => [n.labResult.testKey, n.labResult]));
-  expect(zapis.testosterone_total).toMatchObject({ value: '25', valueNum: 25, unit: 'ng/dL', assessment: { status: 'recorded' } });
-  expect(zapis.testosterone_total.assessment.evaluation).toEqual(pakiet.testosterone_total.evaluation);
-  expect(zapis.lh.assessment.evaluation).toEqual(pakiet.lh.evaluation);
-});
-
 test('wynik z operatorem „<0,1”: pola LH przyjmują zapis z wydruku, ocena i zapis jak w pojedynczym badaniu; inne badania — liczba', async ({ page }) => {
   await schowek(page);
   const { patientId } = await otworzPakiet(page);

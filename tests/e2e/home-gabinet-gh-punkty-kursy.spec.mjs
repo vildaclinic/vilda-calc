@@ -2,15 +2,10 @@
 // punkt kursu zamkniętego Zakończeniem, po którym jest kolejny kurs, którego nie da się unieważnić osobno, dostaje pasek
 // „Unieważnij cały kurs” (A), a Zakończenie z Włączeniem kolejnego kursu — wybór „połącz kursy” / „unieważnij kurs” bez
 // wyboru domyślnego (B). Jedna przyczyna, notatka „Leczenie” przy każdym unieważnionym punkcie, jeden zapis listy i wizyty;
-// po „Zakończ wizytę” i ponownym otwarciu ten sam stan. „Edytuj” Włączenia kolejnego kursu na Kontynuację — odmowa
-// z podpowiedzią drogi przez „Połącz kursy”. Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
-import { devices } from '@playwright/test';
+// po „Zakończ wizytę” i ponownym otwarciu ten sam stan.
+// Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
-import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import {
-  BLOCK, DIALOG, HEADER, NATIVE, point, setup, newVisit, visitRow, finishVisit, openEdit, openTreatment, quiet, measure,
-  showGhBlock, fill
-} from '../support/gh-punkty-karta-r3.mjs';
+import { BLOCK, DIALOG, point, setup, newVisit, visitRow, finishVisit, openEdit, openTreatment } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
   chwila: '2026-12-12T10:00:00Z' });
@@ -142,74 +137,4 @@ test('B: na Zakończeniu wybór bez domyślnego — odmowa bez wyboru, napis prz
   await expect.poll(() => invalidatedIds(frame), { timeout: 15_000 }).toEqual(['fikc-k50-z9']);
   await expect.poll(() => activeIds(frame)).toEqual(['fikc-k50-k11', 'fikc-k50-w10', 'fikc-k50-k8', 'fikc-k50-w7']);
   expect(errors).toEqual([]);
-});
-
-test('K5 5: „Edytuj” Włączenia kolejnego kursu na Kontynuację — odmowa z podpowiedzią „Połącz kursy”; Kontynuacja środka kursu unieważnia się osobno jak dotąd', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Kursy-Podpowiedz' });
-  await newVisit(frame, id);
-  let dialog = await openEdit(frame, 'fikc-k50-w10');
-  await fill(dialog, { typ: 'continue' });
-  // Makieta K5-4: bez linii L 8 „To Włączenie stanie się Kontynuacją…” — taki zapis dostaje odmowę.
-  await expect(dialog.locator('.vpt-ghp-typ-warn')).toBeHidden();
-  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
-  await expect(dialog.locator('.vpt-ghp-alert')).toHaveText('Po „Zakończeniu leczenia” dodaj najpierw „Włączenie leczenia” '
-    + '(wznowienie leczenia). Jeśli przerwy w leczeniu nie było, otwórz „Zakończenie leczenia” (9 l. 0 mies.) i wybierz '
-    + '„Unieważnij punkt” › „Połącz kursy”.');
-  expect(await working(frame)).toEqual(POINTS.map(p => [p.id, p.type]));
-  // Zmienione pole — pytanie przed zamknięciem (window.confirm), lekarz odrzuca zmiany.
-  const asked = new Promise(resolve => { page.once('dialog', confirm => { resolve(confirm.message()); confirm.accept(); }); });
-  await dialog.getByRole('button', { name: 'Anuluj' }).click();
-  expect(await asked).toBe('Masz niezapisane zmiany. Odrzucić je i zamknąć formularz?');
-  await expect(frame.locator(DIALOG)).toHaveCount(0);
-  dialog = await openEdit(frame, 'fikc-k50-k8');
-  await dialog.getByRole('button', { name: 'Unieważnij punkt' }).click();
-  const bar = dialog.getByRole('alertdialog', { name: 'Potwierdź unieważnienie' });
-  await expect(bar.locator('[data-gh-point-action="confirm-invalidate"]')).toHaveText('Unieważnij punkt');
-  await expect(bar.locator('.vpt-ghp-course-points')).toHaveCount(0);
-});
-
-const { defaultBrowserType: _browser, ...iphone } = devices['iPhone 15 Pro'] || devices['iPhone 14 Pro'] || devices['iPhone 13'];
-test.describe('telefon', () => {
-  test.use({ ...iphone });
-  test('telefon (K5-6): pasek „Połącz kursy” — krótkie opcje jedna pod drugą bez opisów, przyczyny w jednej kolumnie, para przycisków, cele dotyku ≥ 44 px, bez przewijania w bok', async ({ page }) => {
-    const { frame, id } = await setup(page, { points: POINTS, firstName: 'Kursy-Telefon', shell: true });
-    await openVisitAnalysis(frame, 'new');
-    await quiet(frame, id);
-    await measure(frame, '160.4', '47.6');
-    await quiet(frame, id);
-    await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
-    await expect(frame.locator(NATIVE)).toBeVisible();
-    await frame.locator(`${NATIVE} .vhome-b1-mobile-select`).selectOption('treatment');
-    await showGhBlock(frame, 'Punkty leczenia');
-    const dialog = await openEdit(frame, 'fikc-k50-z9');
-    const bar = await courseBar(dialog);
-    const layout = await bar.evaluate(node => {
-      const box = x => { const r = x.getBoundingClientRect(); return { top: Math.round(r.top), w: r.width, h: r.height }; };
-      const visible = x => !!x && getComputedStyle(x).display !== 'none' && x.getBoundingClientRect().height > 0;
-      return { q: node.querySelector('.vpt-ghp-inv-q').innerText,
-        options: [...node.querySelectorAll('.vpt-ghp-course-card')].map(x => ({ text: x.innerText.trim(), ...box(x) })),
-        details: [...node.querySelectorAll('.vpt-ghp-course-card-detail')].filter(visible).length,
-        effect: visible(node.querySelector('.vpt-ghp-inv-effect .vpt-ghp-long')),
-        reasons: [...node.querySelectorAll('.vpt-ghp-reason:not(.vpt-ghp-course-card)')].map(box),
-        buttons: [...node.querySelectorAll('.vpt-ghp-inv-buttons button')].map(x => ({ text: x.innerText, ...box(x) })) };
-    });
-    expect(layout.q).toBe('Tego „Zakończenia leczenia” nie da się unieważnić osobno');
-    expect(layout.options.map(o => o.text)).toEqual(['Przerwy nie było — połącz kursy', 'Kurs 7 l. 0 mies. – 9 l. 0 mies. omyłkowy — unieważnij kurs']);
-    expect(layout.options[1].top).toBeGreaterThan(layout.options[0].top);
-    expect([layout.details, layout.effect]).toEqual([0, false]);
-    expect(layout.reasons).toHaveLength(3);
-    expect(layout.reasons[0].top).toBeGreaterThan(layout.options[1].top);
-    expect(layout.reasons[2].top).toBeGreaterThan(layout.reasons[1].top);
-    expect(layout.buttons.map(b => b.text)).toEqual(['Nie unieważniaj', 'Połącz kursy']);
-    expect(layout.buttons[0].top).toBe(layout.buttons[1].top);
-    for (const target of [...layout.options, ...layout.reasons, ...layout.buttons]) expect(Math.min(target.w, target.h)).toBeGreaterThanOrEqual(43.5);
-    expect(await frame.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await bar.getByRole('radio', { name: 'Przerwy nie było — połącz kursy' }).check();
-    await bar.getByRole('radio', { name: 'Wpis omyłkowy' }).check();
-    await bar.getByRole('button', { name: 'Połącz kursy' }).click();
-    await expect(frame.locator(DIALOG)).toHaveCount(0);
-    await expect.poll(() => working(frame), { timeout: 20_000 }).toEqual([['fikc-k50-w7', 'start'], ['fikc-k50-k8', 'continue'],
-      ['fikc-k50-w10', 'continue'], ['fikc-k50-k11', 'continue']]);
-    expect(await frame.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-  });
 });

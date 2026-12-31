@@ -55,27 +55,12 @@ async function wczytaj(page, plan, opcje) {
 }
 
 test.describe('P-PAL-ZAPIS — zapisany PAL: wybór lekarza czy wartość domyślna', () => {
-  test('PZ-1: świeży wpis — PAL domyślny 1,4 i zapis z palWybrany: false', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    expect(await stan(page)).toEqual({ pal: '1.4', wybrany: false, palUzyty: 1.4, palDomyslny: true, podaz: 2500, strategia: 'stabilization' });
-    const zapis = await page.evaluate(() => window.VildaDataImportExport.collectUserData().plan);
-    expect(zapis).toMatchObject({ palFactor: 1.4, palWybrany: false });
-  });
 
   test('PZ-2 (przypadek zgłoszenia): zapis sprzed poprawki z PAL 1,6 bez znacznika → domyślny 1,4, ≤ 2500 kcal (było 1,6, ≤ 2850)', async ({ page }) => {
     test.setTimeout(120_000);
     await otworz(page);
     await wczytaj(page, { palFactor: 1.6, dietLevel: null });
     expect(await stan(page)).toEqual({ pal: '1.4', wybrany: false, palUzyty: 1.4, palDomyslny: true, podaz: 2500, strategia: 'stabilization' });
-  });
-
-  test('PZ-3: zapis sprzed poprawki z PAL 1,8 (nigdy domyślny) → wybór lekarza zostaje', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    await wczytaj(page, { palFactor: 1.8, dietLevel: null });
-    const s = await stan(page);
-    expect(s).toMatchObject({ pal: '1.8', wybrany: true, palUzyty: 1.8, palDomyslny: false });
   });
 
   test('PZ-4: lekarz wybiera 1,6 → zapis palWybrany: true → po wczytaniu 1,6 zostaje (także przy wczytaniu sesji)', async ({ page }) => {

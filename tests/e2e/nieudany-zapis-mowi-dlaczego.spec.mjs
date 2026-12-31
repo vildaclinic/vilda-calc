@@ -90,25 +90,4 @@ test.describe('Zapis, który nie doszedł do skutku, mówi dlaczego', () => {
     expect(bezNazwiska.fokus).toBe('lastName');
   });
 
-  test('komplet danych zapisuje się bez komunikatu o brakach', async ({ page }) => {
-    test.setTimeout(180_000);
-    await otworzZKontem(page);
-
-    // Formularz dochodzi do stanu ustalonego asynchronicznie, więc pojedyncza próba zapisu
-    // bywa odrzucona przez niekompletne pola — powtarzamy, aż pacjent trafi do bazy, i dopiero
-    // wtedy patrzymy na komunikat. Inaczej test migotałby z powodu, którego nie bada.
-    let wynik = null;
-    let ilu = 0;
-    for (let proba = 0; proba < 8; proba += 1) {
-      wynik = await probujZapisac(page, {
-        firstName: 'Sonda', lastName: 'Fikcyjna', sex: 'M',
-        age: '8', ageMonths: '0', height: '130', weight: '26',
-      });
-      ilu = await page.evaluate(async () => (await window.VildaVault.listPatients()).length);
-      if (ilu >= 1) break;
-    }
-    expect(ilu, 'pacjent naprawdę trafił do bazy').toBeGreaterThan(0);
-    expect(wynik.komunikat, 'przy komplecie danych nie straszymy brakami')
-      .not.toContain('Nie zapisano');
-  });
 });

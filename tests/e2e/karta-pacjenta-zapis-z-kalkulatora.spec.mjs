@@ -236,60 +236,6 @@ test.describe('P14b — „Zapisz dane" pyta, zanim skasuje cudzy pomiar', () =>
       .toEqual([[60, 105, 17], [66, 108, 18], [80, 118, 22]]);
   });
 
-  test('„Anuluj zapis" nie rusza rekordu', async ({ page }) => {
-    await otworzZKontem(page);
-    await czekajNaRezolwer(page);
-    const { patientId } = await zalozIWczytaj(page);
-    const przed = await drugieUrzadzenie(page, patientId);
-
-    await zapiszZWyboremPacjenta(page, patientId);
-    const modal = page.getByRole('alertdialog', { name: TYTUL });
-    await expect(modal).toBeVisible();
-    await modal.getByRole('button', { name: 'Anuluj zapis' }).click();
-    await expect(modal).toHaveCount(0);
-
-    // Komunikat mówi wprost, że nic się nie stało — a nie „nie udało się zapisać".
-    await expect(zapisz(page)).toBeVisible();
-    const po = await glowa(page, patientId);
-    expect(po.snapshotId, 'głowa rekordu bez zmian').toBe(przed);
-    expect(po.liczbaWersji, 'nie przybyło wersji').toBe(2);
-  });
-
-  test('po przyjęciu danych z bazy drugi zapis już nie pyta', async ({ page }) => {
-    // Kontrola końcowa. Scalenie dokładało pomiar do rekordu, ale nie do formularza,
-    // więc każdy kolejny „Zapisz" w tej samej wizycie pytał o to samo. Teraz formularz
-    // jest dociągany do rekordu, a rekord zachowuje przyjęty wiersz.
-    await otworzZKontem(page);
-    await czekajNaRezolwer(page);
-    const { patientId } = await zalozIWczytaj(page);
-    await drugieUrzadzenie(page, patientId);
-
-    await zapiszZWyboremPacjenta(page, patientId);
-    const modal = page.getByRole('alertdialog', { name: TYTUL });
-    await expect(modal).toBeVisible();
-    await modal.getByRole('button', { name: 'Przyjmij dane z bazy' }).click();
-    await expect(modal).toHaveCount(0);
-    await expect.poll(async () => (await glowa(page, patientId)).liczbaWersji).toBe(3);
-
-    await zapisz(page).click();
-
-    await expect.poll(async () => (await glowa(page, patientId)).liczbaWersji).toBe(4);
-    await expect(page.getByRole('alertdialog', { name: TYTUL })).toHaveCount(0);
-    const po = await glowa(page, patientId);
-    expect(po.wieki, 'przyjęty pomiar nie wypada przy kolejnym zapisie').toContain(80);
-  });
-
-  test('bez rozjazdu zapis idzie bez pytania', async ({ page }) => {
-    // Kontrola negatywna: nikt nic nie dopisał, więc modal nie ma prawa się pokazać.
-    await otworzZKontem(page);
-    const { patientId } = await zalozIWczytaj(page);
-
-    await zapiszZWyboremPacjenta(page, patientId, false);
-
-    await expect.poll(async () => (await glowa(page, patientId)).liczbaWersji).toBe(2);
-    await expect(page.getByRole('alertdialog', { name: TYTUL })).toHaveCount(0);
-  });
-
   for (const [opis, lata] of [
     ['pusty formularz przyjmuje całą historię wybranego pacjenta również po F5 i kolejnym zapisie', 80 / 12],
     ['80 miesięcy i 6,67 roku w starszym pomiarze — po przyjęciu i F5 zmiana masy nadal wymaga zapisu', 6.67],

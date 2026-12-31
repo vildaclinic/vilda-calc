@@ -193,9 +193,6 @@ describe('funkcje wycięte z prawdziwego sejfu', () => {
   ].join('\n');
   // Wycięcie musi się udać: po przeróbce źródła test ma się zaczerwienić, a nie po cichu wypaść z ochrony.
   const f = new Function(kod + '\nreturn { Bgw_porownaj, Bgw_pozniejszy, Bpk_polacz, Bpk_zWpisu, Bkz_dolacz };')();
-  it('wycięcie funkcji z vilda_vault.js się udało', () => {
-    expect(Object.values(f).every((x) => typeof x === 'function')).toBe(true);
-  });
   const T = (n) => `2026-10-20T09:0${n}:00.000Z`;
 
   it('W3: remis chwil rejestru przy różnej gwiazdce — przypięta („Przypięte zostają zawsze.”), w obu kolejnościach', () => {

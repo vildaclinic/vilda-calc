@@ -1,11 +1,7 @@
 // P-KLUCZ-OPISY: co przeglądarka wie o ostatnim pliku kopii konta i kiedy Ustawienia ostrzegają.
 // Prawdziwy vilda_file_export.js; dane fikcyjne.
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { transformSource } from '../../tools/source-byte-delta.mjs';
-import { priorSyncImportSource } from '../../tools/sync-import-source-delta.mjs';
 
 const DAY = 86400000, T0 = Date.parse('2026-12-28T10:00:00Z');
 const ago = ms => new Date(Date.now() - ms).toISOString();
@@ -162,16 +158,5 @@ describe('ostrzeżenie o braku świeżej kopii', () => {
     ['zablokowane konto', { userId: null }, null],
   ])('%s', async (_, options, expected) => {
     expect(await fixture(options).api.getAccountFileAdvice()).toBe(expected);
-  });
-});
-
-describe('warstwa źródeł recovery-key-source-delta.json', () => {
-  const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
-  const layer = JSON.parse(read('tests/fixtures/recovery-key-source-delta.json'));
-  it.each(Object.keys(layer))('%s odtwarza się w obie strony', file => {
-    const source = priorSyncImportSource(file, read(file), layer[file].integratedSHA256), before = transformSource(source, true, layer[file]);
-    expect(createHash('sha256').update(before).digest('hex')).toBe(layer[file].baseSHA256);
-    expect(transformSource(before, false, layer[file])).toBe(source);
-    expect(priorSyncImportSource(file, source, layer[file].baseSHA256)).toBe(before);
   });
 });

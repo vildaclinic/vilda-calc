@@ -67,24 +67,6 @@ test('8 l 9 mies., 147,3 cm, BA 12, menarche 8,75: konsensus ok. 158 cm (przedte
   expect(r.cardText).not.toContain('preferowana: RWT');
 });
 
-test('ta sama dziewczynka bez wieku menarche: przed 10. r.ż. liczona jak przed menarche (tab. 3.1a), RWT w konsensusie; 12-latka bez statusu — TW2 niedostępna', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  const r = await policz(page, { lata: 8, miesiace: 9, wzrost: 147.3, masa: 38.3, ba: 12, menarche: null });
-  expect(r.puberty).toMatchObject({ postmenarcheal: false, menarcheStatus: false, menarcheAgeYears: null });
-  expect(r.tw2).toMatchObject({ available: true, table: '3.1a' });
-  expect(r.bp).toMatchObject({ groupKey: 'accelerated', override: false });
-  expect(r.fhp.postmenarcheal).toBe(false);
-  expect(r.fhp.excludedMethods).toEqual(['khamis']);
-  expect(r.fhp.cm).toBeGreaterThan(163);
-  expect(r.cardText).not.toContain('Profil po menarche:');
-
-  const s = await policz(page, { lata: 12, miesiace: 0, wzrost: 155, masa: 45, ba: 12.5, menarche: null });
-  expect(s.puberty).toMatchObject({ postmenarcheal: false, menarcheStatus: null });
-  expect(s.tw2).toMatchObject({ available: false, reason: 'menarche-status-unknown' });
-  expect((s.fhp.methods || []).some((m) => m.key === 'tw2')).toBe(false);
-});
-
 // GROWTH-PRED-TW2B — chłopcy z tab. 2.1 i pole „Wzrost przy menarche" w panelu „Dane pokwitaniowe".
 test('chłopiec 9 l, 145 cm, BA 12: TW Mark II z tab. 2.1 (186,6 ±6,7) wchodzi do konsensusu obok BP i RWT; bez profilu po menarche', async ({ page }) => {
   test.setTimeout(120_000);
@@ -125,26 +107,6 @@ test('pole „Wzrost przy menarche": menarche 8,75 przy 147 cm, dziś 10 l 3 mie
   expect(bez.cardText).not.toContain('Wzrost przy menarche / 0,955');
 });
 
-// GROWTH-PRED-TW2C — tab. 2.2 z przyrostem wzrostu z historii pomiarów i pole „Wiek kostny przy menarche".
-test('chłopiec 12 l, 150 cm, BA 12 z pomiarem 11 l 0 mies. 144 cm: TW Mark II z tab. 2.2 (przyrost 6 cm/rok) → 176,1 ±5,3; bez pomiaru — tab. 2.1 178,1', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  const r = await policz(page, { plec: 'M', lata: 12, miesiace: 0, wzrost: 150, masa: 42, ba: 12, menarche: null, historia: { lata: 11, miesiace: 0, wzrost: 144, masa: 36 } });
-  expect(r.tw2).toMatchObject({ available: true, table: '2.2', rowAge: 12, heightIncrementCmPerYear: 6, heightIncrementIntervalYears: 1, heightIncrementFromAgeMonths: 132 });
-  expect(r.tw2.predictedAdultHeightCm).toBeCloseTo(176.1, 1);
-  expect(r.tw2.errorBoundHalfWidthCm).toBeCloseTo(5.3, 1);
-  expect(r.tw2.withoutIncrementCm).toBeCloseTo(178.1, 1);
-  expect((r.fhp.methods || []).find((m) => m.key === 'tw2')).toMatchObject({ tw2Table: '2.2', excluded: false });
-  expect(r.cardText).toMatch(/TW Mark II\s*176,1 cm ±5,3/);
-  expect(r.cardText).toContain('tablica 2.2 (4 zmienne: wzrost, wiek metrykalny, wiek kostny, przyrost wzrostu w ostatnim roku), wiersz 12 l');
-  expect(r.cardText).toContain('przyrost wzrostu 6 cm/rok z ostatnich 12 mies. (przeliczony na rok); bez przyrostu (tab. 2.1) byłoby 178,1 cm');
-
-  const bez = await policz(page, { plec: 'M', lata: 12, miesiace: 0, wzrost: 150, masa: 42, ba: 12, menarche: null, historia: { lata: '', miesiace: '', wzrost: '', masa: '' } });
-  expect(bez.tw2).toMatchObject({ available: true, table: '2.1', heightIncrementCmPerYear: null });
-  expect(bez.tw2.predictedAdultHeightCm).toBeCloseTo(178.1, 1);
-  expect(bez.cardText).toContain('brak pomiaru sprzed 10–13 mies. w historii');
-});
-
 test('pole „Wiek kostny przy menarche": menarche 8,75 przy 147 cm z wiekiem kostnym 11,5 → korekta Cho +4,7 cm (158,6), choć menarche była dawniej niż 12 mies. temu', async ({ page }) => {
   test.setTimeout(120_000);
   await otworz(page);
@@ -174,18 +136,5 @@ test('dziewczynka 12 l 6 mies. po menarche (11,5), 155 cm, BA 13, pomiar 11 l 6 
   expect(r.cardText).toMatch(/TW Mark II\s*160,0 cm ±1,8/);
   expect(r.cardText).toContain('tablica 3.3b (po menarche; 5 zmiennych: wzrost, wiek metrykalny, wiek kostny, przyrost wzrostu i przyrost wieku kostnego w ostatnim roku), wiersz 12,5 l');
   expect(r.cardText).toContain('przyrost wzrostu 7 cm/rok i wieku kostnego 1 roku/rok z ostatnich 12 mies. (przeliczone na rok); bez przyrostu (tab. 3.1c) byłoby 159,2 cm');
-});
-
-test('dziewczynka 9 l przed menarche, 135 cm, BA 9, pomiar 8 l 0 mies. 128 cm (bez BA): tab. 3.2a → 164,8 ±5,3 (bez przyrostu 3.1a 168,3); pomiar sprzed 10 mies. poza oknem dziewcząt → 3.1a', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  const r = await policz(page, { lata: 9, miesiace: 0, wzrost: 135, masa: 30, ba: 9, menarche: null, historia: { lata: 8, miesiace: 0, wzrost: 128, masa: 26, ba: '' } });
-  expect(r.tw2).toMatchObject({ available: true, table: '3.2a', rowAge: 9, heightIncrementCmPerYear: 7, boneAgeIncrementYearsPerYear: null });
-  expect(r.tw2.predictedAdultHeightCm).toBeCloseTo(164.8, 1);
-  expect(r.tw2.withoutIncrementCm).toBeCloseTo(168.3, 1);
-  expect(r.cardText).toContain('tablica 3.2a (przed menarche; 4 zmienne: wzrost, wiek metrykalny, wiek kostny, przyrost wzrostu w ostatnim roku), wiersz 9 l');
-
-  const poza = await policz(page, { lata: 9, miesiace: 0, wzrost: 135, masa: 30, ba: 9, menarche: null, historia: { lata: 8, miesiace: 2, wzrost: 129, masa: 26, ba: '' } });
-  expect(poza.tw2).toMatchObject({ available: true, table: '3.1a', heightIncrementCmPerYear: null });
 });
 

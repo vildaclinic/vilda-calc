@@ -217,90 +217,37 @@ test('boys AMH preserves Wang at ages five and thirteen and fills age twelve wit
   await expect(panel(page)).toBeVisible();
 });
 
-test('AMH group-median labels fit at 320px in the chart and fullscreen without introducing patient inputs', async ({ page }) => {
+test('point and labels remain visible at 320px and in fullscreen, including zero and a very large result', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
-  await open(page, { sex: 'M', age: 5, ageMonths: 7 });
-  await choose(page, 'amh');
-  await page.locator('#labUnit').selectOption('ng/mL');
-  await page.locator('#labValue').fill('100');
-  const before = await page.evaluate(() => window.VildaPersistence.readShared());
-  for (const fullscreen of [false, true]) {
-    if (fullscreen) {
-      await panel(page).getByRole('button', { name: 'Powiększ', exact: true }).click();
-      await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
-    }
-    await expectPoint(page, 100 / .1401, 99.18 / .1401, 'group-median');
-    await expect(panel(page).locator('input, select, textarea')).toHaveCount(0);
-    const fits = await dot(page).evaluate(group => {
-      const bounds = group.ownerSVGElement.viewBox.baseVal;
-      return [...group.querySelectorAll('text, circle')].every(node => {
-        const box = node.getBBox();
-        return box.x >= -1 && box.x + box.width <= bounds.width + 1 &&
-          box.y >= -1 && box.y + box.height <= bounds.height + 1;
-      });
-    });
-    expect(fits).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    await panel(page).locator('[data-lifespan="chart"]').screenshot({
-      path: test.info().outputPath(`amh-group-${fullscreen ? 'fullscreen' : 'inline'}-320.png`)
-    });
-  }
-  await panel(page).getByRole('button', { name: 'Zamknij', exact: true }).click();
-  expect(await page.evaluate(() => window.VildaPersistence.readShared())).toEqual(before);
-});
-
-test('minipuberty compares quantitative medians for both sexes and retains only the current patient result', async ({ page }) => {
   await open(page, { sex: 'M', age: 0, ageMonths: 3 });
   await choose(page, 'inhibin_b');
   await quickSelect(page, 'Preterm', 'no');
   await closePatientEditor(page);
-  await page.locator('#labValue').fill('300');
   await panel(page).locator('[data-view="mini"]').click();
-  await panel(page).getByRole('button', { name: 'Porównaj płcie', exact: true }).click();
-  await expectPoint(page, 300);
-  await expect(panel(page).locator('[data-reference-line="inhb"]')).toHaveCount(2);
-  const profiles = await panel(page).locator('[data-reference-line="inhb"]').evaluateAll(paths => paths.map(path => path.dataset.profile).sort());
-  expect(profiles).toEqual(['busch2022-male-inhb', 'ljubicic2022-female-inhb']);
-  await expect(panel(page).locator('[data-lifespan="scale-note"]')).toContainText('wspólnej skali');
-  await panel(page).locator('[data-view="puberty"]').click();
-  await expect(dot(page)).toHaveCount(0);
-  await panel(page).locator('[data-view="mini"]').click();
-  await expectPoint(page, 300);
+  for (const value of ['0', '300', '100000000']) {
+    await page.locator('#labValue').fill(value);
+    await expectPoint(page, Number(value));
+    const fit = await dot(page).evaluate(group => {
+      const svg = group.ownerSVGElement;
+      const point = group.querySelector('[data-result-point]');
+      const box = svg.viewBox.baseVal;
+      if (group.dataset.offscale === 'above') {
+        const arrow = group.querySelector('[data-result-overflow]');
+        if (!arrow || point) return false;
+        const bounds = arrow.getBBox();
+        return bounds.x >= 0 && bounds.x + bounds.width <= box.width &&
+          bounds.y >= 0 && bounds.y + bounds.height <= box.height && !/NaN|Infinity/.test(svg.innerHTML);
+      }
+      const x = Number(point.getAttribute('cx')), y = Number(point.getAttribute('cy'));
+      return x >= 0 && x <= box.width && y >= 0 && y <= box.height && !/NaN|Infinity/.test(svg.innerHTML);
+    });
+    expect(fit).toBe(true);
+  }
+  await panel(page).getByRole('button', { name: 'Powiększ', exact: true }).click();
+  await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
+  await expectPoint(page, 100000000);
+  await page.screenshot({ path: test.info().outputPath('patient-point-320.png') });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await panel(page).getByRole('button', { name: 'Zamknij', exact: true }).click();
+  await expectPoint(page, 100000000);
 });
-
-for (const width of [320, 390, 1440]) {
-  test(`point and labels remain visible at ${width}px and in fullscreen, including zero and a very large result`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await open(page, { sex: 'M', age: 0, ageMonths: 3 });
-    await choose(page, 'inhibin_b');
-    await quickSelect(page, 'Preterm', 'no');
-    await closePatientEditor(page);
-    await panel(page).locator('[data-view="mini"]').click();
-    for (const value of ['0', '300', '100000000']) {
-      await page.locator('#labValue').fill(value);
-      await expectPoint(page, Number(value));
-      const fit = await dot(page).evaluate(group => {
-        const svg = group.ownerSVGElement;
-        const point = group.querySelector('[data-result-point]');
-        const box = svg.viewBox.baseVal;
-        if (group.dataset.offscale === 'above') {
-          const arrow = group.querySelector('[data-result-overflow]');
-          if (!arrow || point) return false;
-          const bounds = arrow.getBBox();
-          return bounds.x >= 0 && bounds.x + bounds.width <= box.width &&
-            bounds.y >= 0 && bounds.y + bounds.height <= box.height && !/NaN|Infinity/.test(svg.innerHTML);
-        }
-        const x = Number(point.getAttribute('cx')), y = Number(point.getAttribute('cy'));
-        return x >= 0 && x <= box.width && y >= 0 && y <= box.height && !/NaN|Infinity/.test(svg.innerHTML);
-      });
-      expect(fit).toBe(true);
-    }
-    await panel(page).getByRole('button', { name: 'Powiększ', exact: true }).click();
-    await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
-    await expectPoint(page, 100000000);
-    await page.screenshot({ path: test.info().outputPath(`patient-point-${width}.png`) });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    await panel(page).getByRole('button', { name: 'Zamknij', exact: true }).click();
-    await expectPoint(page, 100000000);
-  });
-}

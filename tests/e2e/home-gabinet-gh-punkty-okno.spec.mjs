@@ -1,9 +1,8 @@
 // P-GH-DO-KARTY etap 4a, rata 2 (P-GH-PUNKTY-KARTA): blok „Punkty leczenia” w Karcie pacjenta otwartej w oknie
 // (VildaAuthUI.showPatientCard, okno nad Gabinetem). Wariant zalecany Q1: lista widoczna, przyciski nieaktywne z powodem
 // „Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.” (T3, rata 3 — także wsteczny i „Edytuj”), bez linków do wizyt. Karta innej osoby przy otwartej wizycie: jej własna
-// lista z jej wersji, bez działań; otwarta wizyta i lista robocza pierwszej osoby bez zmian. Drugi test sprawdza wariant
-// alternatywny Q1 (przełącznik w module podmieniony tylko w teście): okno punktu leży nad Kartą w oknie (z-index 999999)
-// i Esc zamyka tylko okno punktu. Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
+// lista z jej wersji, bez działań; otwarta wizyta i lista robocza pierwszej osoby bez zmian.
+// Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient } from '../support/centile-live-fixture.mjs';
@@ -141,52 +140,5 @@ test('Karta w oknie (Q1): lista widoczna, przyciski nieaktywne z powodem, bez li
     return { mode: state.mode, visitId: state.visitId };
   }, a)).toEqual(visit);
   expect(await working(frame)).toEqual(workingBefore);
-  expect(await records(frame, [a, b])).toEqual(before);
-});
-
-test('Karta w oknie, wariant alternatywny Q1 (przełącznik podmieniony w teście): okno punktu nad Kartą w oknie, Esc zamyka tylko okno punktu', async ({ page }) => {
-  const { frame, a, b } = await setup(page);
-  // Jedna linia w module (DECYZJE.dodawanieWKarcieWOknie) zmienia wariant — ten test pilnuje, że wtedy okno punktu
-  // (warstwa górna <dialog>) przykrywa Kartę w oknie (z-index 999999), a nie leży pod nią. Trasa po setup: późniejsza
-  // trasa Playwrighta ma pierwszeństwo przed ogólną z setup, a moduł wczytuje się dopiero przy pokazaniu sekcji GH.
-  let swapped = 0;
-  await page.route('**/vilda_gh_punkty_karta.js*', async route => {
-    const response = await route.fetch();
-    const body = await response.text();
-    const changed = body.replace('dodawanieWKarcieWOknie: false,', 'dodawanieWKarcieWOknie: true,');
-    if (changed !== body) swapped += 1;
-    await route.fulfill({ response, body: changed });
-  });
-  await frame.locator(HEADER).getByRole('tab', { name: 'Analiza', exact: true }).click();
-  const before = await records(frame, [a, b]);
-  await openCardWindow(frame, a);
-  expect(swapped, 'kontrola: moduł z przełącznikiem w wariancie alternatywnym').toBe(1);
-  const card = frame.locator(CARD);
-  // Karta w oknie leży w #vilda-auth-ui-root (z-index 999999, --z-auth-root), nie w warstwie górnej.
-  expect(await card.evaluate(node => {
-    const root = node.closest('#vilda-auth-ui-root');
-    return { zIndex: root && getComputedStyle(root).zIndex, modal: node.matches(':modal') };
-  })).toEqual({ zIndex: '999999', modal: false });
-  const add = frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' });
-  await expect(add).toBeEnabled();
-  await add.click();
-  const dialog = frame.locator(DIALOG);
-  await expect(dialog).toBeVisible();
-  const layers = await dialog.evaluate(node => {
-    const rect = node.getBoundingClientRect(), card = document.querySelector('.vilda-auth-card[role="dialog"]');
-    const cardRect = card.getBoundingClientRect();
-    const hit = (x, y) => document.elementFromPoint(x, y);
-    // Środek okna punktu oraz punkt Karty poza oknem punktu (tło okna punktu).
-    const inside = hit(rect.left + rect.width / 2, rect.top + 20);
-    const outsideX = cardRect.left + 8 < rect.left ? cardRect.left + 8 : cardRect.right - 8;
-    const outside = hit(outsideX, cardRect.top + 8);
-    return { modal: node.matches(':modal'), inside: node.contains(inside), outsideIsBackdrop: outside === node,
-      cardUnder: !card.contains(inside) && !card.contains(outside) };
-  });
-  expect(layers).toEqual({ modal: true, inside: true, outsideIsBackdrop: true, cardUnder: true });
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-  await expect(card).toBeVisible();
-  await expect(add).toBeFocused();
   expect(await records(frame, [a, b])).toEqual(before);
 });

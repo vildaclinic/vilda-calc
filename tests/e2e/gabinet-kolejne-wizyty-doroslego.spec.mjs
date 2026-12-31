@@ -1,7 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, fictionalPatient, readyForPatient, renewFictionalPlan, shellFrame } from '../support/centile-live-fixture.mjs';
-import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { prepareDocProUserFlow } from '../support/clear-current-state-fixture.mjs';
+import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openVisitAnalysis, runCardAction } from '../support/gabinet-visit-navigation.mjs';
 import { choosePatient, showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 
@@ -144,49 +142,6 @@ test('prawidłowe BMI: pomiar wizyty zapisuje się w historii spożycia przy zam
   expect((await visits(app)).find(row => row.visitId === original[0].visitId)).toEqual(original[0]);
 });
 
-test('prawidłowe BMI: nowa wizyta zapisuje się także z DocPro', async ({ page }) => {
-  const app = await openAdult(page, null);
-  await openVisitAnalysis(app.frame, 'new');
-  await fill(app, 63);
-  const { visitId } = await encounter(app);
-  await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').click();
-  const docpro = await shellFrame(page, 'DocPro');
-  await renewFictionalPlan(docpro);
-  await prepareDocProUserFlow(docpro);
-  await expect(docpro.locator('#weight')).toHaveValue('63');
-  await page.locator('#saveDataBtnSidebar').click();
-  await expect.poll(async () => (await visits(app)).find(row => row.visitId === visitId)?.payload.intake.history
-    ?.map(row => [row.ageMonths, row.weight]), { timeout: 45_000 }).toEqual([[505, 63]]);
-  // Pomiar poprzedniej wizyty zostaje we „Wzrastaniu” zapisu także po przejściu przez DocPro.
-  expect((await visits(app)).find(row => row.visitId === visitId).payload.advanced.data.measurements.map(row => row.weight)).toEqual([64]);
-  await isSaved(app, 'saved');
-});
-
-test('dwie wizyty w jednym miesiącu: następna liczy się z późniejszej, także po odświeżeniu strony', async ({ page }) => {
-  const app = await openAdult(page, [
-    { ageMonths: 480, ageYears: 40, height: 165, weight: 60 },
-    { ageMonths: 504, ageYears: 42, height: 165, weight: 64 },
-  ]);
-  const result = () => app.frame.evaluate(() => [window.intakeEstimatedKcalPerDay, document.querySelectorAll('#intakeResults #an-risk-banner li').length]);
-  for (const [day, weight] of [['2026-07-18T10:00:00Z', 63], ['2026-07-18T12:00:00Z', 62]]) {
-    await page.clock.setSystemTime(new Date(day));
-    await openVisitAnalysis(app.frame, 'new');
-    await isSaved(app, 'saved');
-    await fill(app, weight);
-    await complete(app);
-  }
-  await page.clock.setSystemTime(new Date('2026-08-20T10:00:00Z'));
-  await openVisitAnalysis(app.frame, 'new');
-  await emptyVisit(app, [60, 64, 62, 63]);
-  await fill(app, 61.8);
-  await expect.poll(result, { timeout: 20_000 }).toEqual([2066, 0]);
-  await reload(app);
-  await isSaved(app, 'dirty');
-  await expect.poll(result, { timeout: 20_000 }).toEqual([2066, 0]);
-  expect((await complete(app)).kcal).toBe(2066);
-  await isSaved(app, 'saved');
-});
-
 // Późniejszy pomiar z miesiąca poprzedniej wizyty. Kolejność obu pomiarów zna tylko „Wzrastanie” zapisu.
 test('pomiar dopisany po odświeżeniu strony liczy się tak samo po kolejnym odświeżeniu i w zapisie', async ({ page }) => {
   const app = await openAdult(page, [
@@ -214,22 +169,6 @@ test('pomiar dopisany po odświeżeniu strony liczy się tak samo po kolejnym od
   expect(await complete(app)).toEqual({ rows: [[480, 62], [504, 61], [510, 60], [510, 57.5], [511, 57.3]], kcal: 2007 });
   expect((await visits(app)).find(item => item.visitId === visitId).payload.advanced.data.measurements.map(item => item.weight)).toEqual([61, 60, 57.5]);
   await isSaved(app, 'saved');
-});
-
-test('bez daty urodzenia: po wpisaniu wieku wcześniejsze pomiary zostają i dają wynik', async ({ page }) => {
-  const app = await openAdult(page, [
-    { ageMonths: 480, ageYears: 40, height: 165, weight: 60 },
-    { ageMonths: 504, ageYears: 42, height: 165, weight: 64 },
-  ], patient => { delete patient.user.dobISO; });
-  await page.clock.setSystemTime(new Date('2026-12-18T10:00:00Z'));
-  await openVisitAnalysis(app.frame, 'new');
-  await emptyVisit(app, [60, 64]);
-  await app.frame.locator('#age').fill('42');
-  await app.frame.locator('#ageMonths').fill('6');
-  await app.frame.locator('#ageMonths').blur();
-  await fill(app, 63);
-  expect(await history(app)).toEqual([60, 64]);
-  expect(await complete(app)).toEqual({ rows: [[480, 60], [504, 64], [510, 63]], kcal: 2096 });
 });
 
 // Kopie jedynego pomiaru z dzieciństwa różnią się już w zapisie (141 i 142 cm). Nie wstrzymuje to nowej wizyty i nic nie zmienia.

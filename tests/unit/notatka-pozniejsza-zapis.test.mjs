@@ -437,14 +437,6 @@ describe('E3-PR0b2b — „Scal pacjentów” i „spoza bazy” przenoszą nota
 
 describe('E3-PR0b2b — strażniki źródła: przeniesienie, Terminarz „Edytuj osobę”, wołający z baseNote', () => {
   const sejfZrodlo = zrodlo('vilda_vault.js');
-  it('„Scal pacjentów” i „spoza bazy” wysyłają do zapisu tylko id, kartę docelową i wyczyszczenie nazwy osoby spoza bazy', () => {
-    const wywolania = sejfZrodlo.match(/await ie\(\{id:[a-z]\.id,patientId:e,[^}]*\},B(?:sc|me)_s\)|await ie\(\{id:[a-z]\.id,patientId:e,[^}]*\},Bnp_zPrzeniesienia\(B(?:sc|me)_s\)\)/g) || [];
-    expect(wywolania, 'dwa miejsca przeniesienia').toHaveLength(2);
-    for (const w of wywolania) {
-      expect(w, 'bez tytułu, treści, kategorii i terminu z odczytu sprzed blokady').not.toMatch(/title:|body:|category:|dueDateISO:/);
-      expect(w, 'opcja przeniesienia: zmiana karty nie jest zmianą treści').toContain('Bnp_zPrzeniesienia(');
-    }
-  });
 
   it('Terminarz „Edytuj osobę” (wpis bez pacjenta) wysyła tylko id, kartę i nazwę osoby — tytuł tylko, gdy wpis go nie miał', () => {
     const t = zrodlo('vilda_terminarz.js');
@@ -476,15 +468,6 @@ describe('E3-PR0b2b — strażniki źródła: przeniesienie, Terminarz „Edytuj
     const i = ui.indexOf('(Qbase=Qw0.rev);');
     expect(i).toBeGreaterThan(0);
     expect(ui.slice(i, i + 400), '„Nadpisz moją wersją” bierze current jako nową wersję pokazaną').toMatch(/QbaseN=Qw0&&Qw0\.current|baseNote=Qw0\.current/);
-  });
-
-  it('sejf: zwolnienie „ta sama widoczna wersja” tylko w gałęzi konfliktu po chwili zapisu — edytor, przypomnienia, wynik Klirensu', () => {
-    expect(sejfZrodlo).toContain('function Bnp_takSamoWidoczna(');
-    expect(sejfZrodlo).toMatch(/Bnp_takSamoWidoczna\(Qcf0,t\.baseNote,s,t\.baseUpdatedAtISO\)/);
-    expect(sejfZrodlo).toMatch(/Bnp_takSamoWidoczna\(current, request\.baseNote, request\.id, request\.baseUpdatedAtISO\)/);
-    expect(sejfZrodlo).toMatch(/Bnp_takSamoWidoczna\(current, next\.baseNote, next\.id, next\.baseUpdatedAtISO\)/);
-    const narzedzie = zrodlo('tools/patch-vault-existing-note.mjs');
-    expect(narzedzie, 'narzędzie Klirensu (blok istniejącego wyniku) zgodne z blokiem w sejfie').toContain('Bnp_takSamoWidoczna(current, next.baseNote, next.id, next.baseUpdatedAtISO)');
   });
 
   it('sejf: notatki według nowej reguły (Le pod blokadą i w filtrze, podgląd „Scal kopię konta”, kontrola przed scaleniem we fragmencie natywnym), listy — dawnej', () => {

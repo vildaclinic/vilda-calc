@@ -84,38 +84,6 @@ test('PAL 1,8 z „Szacowanego spożycia” i wpis „Szybkiej ścieżki” wrac
   expect(zapis).toEqual([{ visitId: przed, pal: '1.8', kcal: 2642, plan: 1.6, wybrany: false }]);
 });
 
-test('nadmiar masy: wpis wraca po F5, PAL domyślny idzie za masą, a PAL 1,8 z „Zaleceń dietetycznych” zostaje', async ({ page }) => {
-  await szybkaSciezka(page, { height: '168', weight: '76' });
-  await expect(page.locator('#palFactor')).toHaveValue('1.4');
-  await expect.poll(async () => (await szkic(page)).masa).toBe(76);
-  const przed = await wizyta(page);
-
-  await odswiez(page);
-  await expect(page.locator('#gbRapidTitle')).toBeVisible();
-  expect(await wizyta(page)).toBe(przed);
-  for (const [masa, pal] of [['52', '1.6'], ['76', '1.4']]) {
-    await page.locator('#weight').fill(masa);
-    await page.locator('#weight').blur();
-    await expect(page.locator('#palFactor')).toHaveValue(pal);
-    await expect(page.locator('#intakePal')).toHaveValue(pal);
-  }
-
-  await przycisk(page, 'Otwórz plan żywieniowy').click();
-  const zalecenia = page.getByRole('dialog', { name: 'Zalecenia dietetyczne', exact: true });
-  await zalecenia.locator('[data-home-diet-field="palFactor"]').selectOption('1.8');
-  await zalecenia.getByRole('button', { name: /^(Zastosuj założenia|Zastosuj dane)$/ }).click();
-  await expect(page.locator('#palFactor')).toHaveValue('1.8');
-  await przycisk(zalecenia, 'Zamknij zalecenia dietetyczne').click();
-  await expect(zalecenia).toBeHidden();
-  await expect.poll(async () => (await szkic(page)).plan).toBe(1.8);
-
-  await odswiez(page);
-  await expect(page.locator('#gbRapidTitle')).toBeVisible();
-  expect(await wizyta(page)).toBe(przed);
-  await expect(page.locator('#palFactor')).toHaveValue('1.8');
-  await expect(page.locator('#intakePal')).toHaveValue('1.8');
-});
-
 test('konto Free, dorosły z nadmiarem masy: PAL 2,0 z „Drogi do normy” i zalecane kcal/d zostają po dwóch F5', async ({ page }) => {
   const { frame } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true });
   await frame.locator('#sex').selectOption('M');

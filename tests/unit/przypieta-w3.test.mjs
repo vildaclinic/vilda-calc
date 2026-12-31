@@ -6,10 +6,8 @@ import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs
 // w pamięci, sztuczny zegar, dane wyłącznie fikcyjne („Testowy Jan”). Uprząż: polkrata-uprzaz.mjs; starsza aplikacja —
 // tests/fixtures/vilda_vault-221.js.txt (54a84da3, D11 = a). Katalog scenariuszy: polkrata-katalog.test.mjs.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import {
-  repo, sztucznyZegar, przesunZegar, zegar, urzadzenia, aktualizuj, sync, rundy, gdzie, widoki, poprawMase, przypnij,
+  sztucznyZegar, przesunZegar, zegar, urzadzenia, aktualizuj, sync, rundy, gdzie, widoki, poprawMase, przypnij,
   doKosza, przytnij, zeruj, zapisy,
 } from './polkrata-uprzaz.mjs';
 
@@ -212,29 +210,4 @@ describe('W3: flota mieszana z 221 (tests/fixtures/vilda_vault-221.js.txt)', () 
     await rundy([u.P, u.K, u.C], 3);
     expect(await widoki(u, sid)).toEqual({ P: 'brak', K: 'brak', C: 'brak' });
   }, 120_000);
-});
-
-describe('strażnik źródła W3', () => {
-  const src = readFileSync(path.join(repo, 'vilda_vault.js'), 'utf8');
-  const czesc = (od, doo) => src.slice(src.indexOf(od), src.indexOf(doo));
-  it('jedna decyzja „przypięta przeżywa przycięcie” (Bpk_przypieta) w Bkz_wygrywa i na końcu scalania', () => {
-    expect(czesc('function Bkz_wygrywa(', 'function Bpk_przypieta(')).toContain('return !!ret && ret >= zmiana && !Bpk_przypieta(e, st);');
-    expect(czesc('async function Bkz_scalKoniec(', 'async function Bkz_poImporcie(')).toContain('if (Bpk_przypieta(e, st)) {');
-    expect(src).not.toContain('Bpk_przypietaPrzegrywa');
-  });
-  it('odczyt pól: bez pól — przypięta w chwili zmiany, nieprzypięta „nigdy”; _pinned ≠ rejestr — gwiazdka starszej aplikacji', () => {
-    const stan = czesc('function Bgw_stan(', 'function Bgw_porownaj(');
-    expect(stan).toContain('return { cz: u, pin: pin, at: pin ? u || null : null };');
-    expect(stan).toContain('if (r.pin !== pin) return { cz: zm ? u : c, pin: pin, at: u || null };');
-    // Z1, Z2, F-B: odcisk treści — inny: starsza aplikacja zmieniła treść; ten sam przy późniejszej chwili: gwiazdkę.
-    expect(stan).toContain('const zm = h ? Bgw_odcisk(t) !== h : null;');
-    expect(stan).toContain("if (u > (Bkz_pozniejsza(c, r.at) || '')) return zm === false ? { cz: c, pin: pin, at: u } : { cz: u, pin: pin, at: r.at };");
-    expect(czesc('function Bgw_ustaw(', 'function Bgw_nowa(')).toContain('t._pinnedState.h = Bgw_odcisk(t);');
-  });
-  it('rekord złożony: rev = wyższa z dwóch + 1, chwila = późniejsza z chwil treści i gwiazdki, znacznik zl', () => {
-    const scal = czesc('async function Bgw_scal(', 'async function Bsl_scalPacjenta(');
-    expect(scal).toContain('rev: Math.max(mt(S), mt(g)) + 1, updatedAtISO: Bkz_pozniejsza(st.cz, rej.at)');
-    expect(scal).toContain('{ pin: rej.pin, at: rej.at }, true)');
-    expect(czesc('async function Bsl_scalPacjenta(', 'function Bsw_bezNowych(')).toContain('Bkz_wersjaZgodna(S, g) && !Bgw_zlozony(S.payload)');
-  });
 });

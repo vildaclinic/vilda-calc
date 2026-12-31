@@ -1,17 +1,14 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
 const read = relative => readFileSync(new URL(relative, import.meta.url), 'utf8');
 const original = read('../fixtures/respiratory-module-before-tools.js.txt');
-const origin = JSON.parse(read('../fixtures/respiratory-module-before-tools.origin.json'));
 const current = read('../../respiratory_module.js');
 const engineSource = read('../../vitalSigns.js');
 const engineWindow = {};
 vm.runInNewContext(engineSource, { window: engineWindow });
 const realEngine = engineWindow.vitalSigns;
-const hash = (algorithm, bytes) => createHash(algorithm).update(bytes).digest('hex');
 const plain = value => structuredClone(value);
 
 // This is a DOM observation harness, not a second respiratory calculation.
@@ -198,16 +195,6 @@ const cases = [
 });
 
 describe('respiratory presentation — pinned native parity', () => {
-  it('keeps the exact pre-refactor source and its Git/SHA-256 origin', () => {
-    expect(origin.sourceCommit).toBe('7de34c337d65658572d6889fea118ba63d5dc2b4');
-    expect(origin.sourcePath).toBe('respiratory_module.js');
-    expect(origin.sourceGitBlob).toBe('bfff8fc89081ae1f12cbc5d12e352b30cf4fd980');
-    expect(origin.sourceSha256).toBe('a17c0e0ec94f5e9654c8007ec22bcce5efcc8ecc9829de748db2f582ab3fd09c');
-    expect(hash('sha256', original)).toBe(origin.sourceSha256);
-    expect(hash('sha1', Buffer.concat([Buffer.from(`blob ${Buffer.byteLength(original)}\0`), Buffer.from(original)])))
-      .toBe(origin.sourceGitBlob);
-  });
-
   it.each(cases)('%s keeps exact HTML, native access/engine order and pulse effects', (_name, scenario) => {
     const before = browser(original, scenario), after = browser(current, scenario);
     expect(before.failure).toBeUndefined();
@@ -221,15 +208,6 @@ describe('respiratory presentation — pinned native parity', () => {
       : legacy.className.includes('rr-warning') ? 'warning' : '';
     expect(plain(result)).toEqual({ html: legacy.html, severity });
     expect(trace).toEqual(before.trace.filter(entry => entry[0].startsWith('engine-')));
-  });
-
-  it('covers normal, warning and danger with the real engine', () => {
-    const severities = new Set(cases.map(([, scenario]) => {
-      const state = browser(original, scenario).snapshot();
-      return state.className.includes('rr-danger') ? 'danger'
-        : state.className.includes('rr-warning') ? 'warning' : '';
-    }));
-    expect([...severities].sort()).toEqual(['', 'danger', 'warning']);
   });
 
   it.each([

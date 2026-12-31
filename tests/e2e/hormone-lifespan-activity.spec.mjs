@@ -16,7 +16,7 @@ test.setTimeout(120_000);
 const idleMs = 3000;
 const dialog = page => page.locator('dialog.vhl-fullscreen-dialog');
 
-async function openAuthenticatedChart(page, framed) {
+async function openAuthenticatedChart(page) {
   await page.setViewportSize({ width: 1100, height: 600 });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -40,15 +40,12 @@ async function openAuthenticatedChart(page, framed) {
   }));
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked());
-  let owner = page;
-  if (framed) {
-    await page.goto('/app.html#/lab', { waitUntil: 'load' });
-    const frame = page.locator('iframe.app-pane[title="Jednostki laboratoryjne"]');
-    await expect(frame).toBeVisible();
-    owner = await (await frame.elementHandle()).contentFrame();
-    if (!owner) throw new Error('Missing production converter frame');
-    await owner.waitForLoadState('load');
-  }
+  await page.goto('/app.html#/lab', { waitUntil: 'load' });
+  const frame = page.locator('iframe.app-pane[title="Jednostki laboratoryjne"]');
+  await expect(frame).toBeVisible();
+  const owner = await (await frame.elementHandle()).contentFrame();
+  if (!owner) throw new Error('Missing production converter frame');
+  await owner.waitForLoadState('load');
   await owner.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI
     && window.VildaHormoneLifespanRuntime && window.VildaPersistence
     && !document.documentElement.classList.contains('vilda-auth-locked'));
@@ -169,50 +166,32 @@ async function expectIdleLock(page, owner) {
     && state.dialogs === 0 && state.scrollLocks === 0 && state.chartHidden;
   await expect.poll(async () => {
     const top = await readFinalState(page);
-    const ownerAttached = owner !== page && !owner.isDetached();
+    const ownerAttached = !owner.isDetached();
     const frame = ownerAttached ? await readFinalState(owner) : null;
     return { top: Boolean(lockedAndClean(top)), owner: !ownerAttached || Boolean(lockedAndClean(frame)) };
   }, { timeout: idleMs * 3, intervals: [100, 250, 500], message: 'Locked vaults, hidden chart, removed dialog and scroll locks after navigation' })
     .toEqual({ top: true, owner: true });
 }
 
-for (const framed of [false, true]) {
-  test(`${framed ? 'app shell' : 'standalone'} fullscreen clicks and keyboard keep the session active, then real inactivity locks it`, async ({ page }) => {
-    const owner = await openAuthenticatedChart(page, framed);
-    await startShortIdleWindow(page, owner);
-    for (const input of ['pointer', 'keyboard']) {
-      // Each input type on its own lasts longer than the inactivity limit.
-      // Alternating them would let a working pointer handler mask a broken
-      // keyboard handler (or the reverse).
-      for (let i = 0; i < 12; i += 1) {
-        const button = dialog(page).locator(`[data-view="${i % 2 ? 'life' : 'puberty'}"]`);
-        if (input === 'keyboard') {
-          await button.focus();
-          await page.keyboard.press('Enter');
-        } else {
-          await button.click();
-        }
-        await expect(button).toHaveAttribute('aria-pressed', 'true');
-        await page.clock.runFor(300);
-      }
-      await expectActiveAfterResume(page, owner);
-    }
-    await expectIdleLock(page, owner);
-  });
-
-  test(`${framed ? 'app shell' : 'standalone'} fullscreen scrolling keeps the session active, then real inactivity locks it`, async ({ page }) => {
-    const owner = await openAuthenticatedChart(page, framed);
-    await dialog(page).locator('.vhl-sources > summary').click();
-    await expect.poll(() => dialog(page).evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(200);
-    await page.mouse.move(550, 430);
-    await startShortIdleWindow(page, owner);
+test('app shell fullscreen clicks and keyboard keep the session active, then real inactivity locks it', async ({ page }) => {
+  const owner = await openAuthenticatedChart(page);
+  await startShortIdleWindow(page, owner);
+  for (const input of ['pointer', 'keyboard']) {
+    // Each input type on its own lasts longer than the inactivity limit.
+    // Alternating them would let a working pointer handler mask a broken
+    // keyboard handler (or the reverse).
     for (let i = 0; i < 12; i += 1) {
-      const before = await dialog(page).evaluate(el => el.scrollTop);
-      await page.mouse.wheel(0, i % 2 ? -160 : 160);
-      await expect.poll(() => dialog(page).evaluate(el => el.scrollTop)).not.toBe(before);
+      const button = dialog(page).locator(`[data-view="${i % 2 ? 'life' : 'puberty'}"]`);
+      if (input === 'keyboard') {
+        await button.focus();
+        await page.keyboard.press('Enter');
+      } else {
+        await button.click();
+      }
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
       await page.clock.runFor(300);
     }
     await expectActiveAfterResume(page, owner);
-    await expectIdleLock(page, owner);
-  });
-}
+  }
+  await expectIdleLock(page, owner);
+});

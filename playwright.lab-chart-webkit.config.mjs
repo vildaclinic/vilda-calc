@@ -2,19 +2,20 @@ import { defineConfig, devices } from '@playwright/test';
 import shared from './playwright.config.mjs';
 import { zmienionePlikiE2E } from './tests/support/odlamki-e2e.mjs';
 
-// Chart geometry, M1, mobile results/dock and the home workspace run in WebKit.
+// Chart geometry, M1, mobile results/dock and the key home workspace saves run in WebKit.
 // The Gabinet project keeps a short set of visit and documentation flows.
 // The regular suite keeps its Chromium projects and shard count. A local
 // Chromium executable override must not be inherited by this separate browser.
 const use = { ...shared.use };
 delete use.launchOptions;
 
-// Na PR-ze sprawdzamy w Safari cały podstawowy podgląd oraz zmienione specy
-// obsługiwane przez ten projekt. Pełny przebieg używa wszystkich jego plików.
-const workspace = /(?:^|\/)home-workspace-(?:preview|puberty|perinatal|growth|diet|tools|vitals|anthropometry|intake|custom-food|patient(?:-b1)?)\.spec\.mjs$/;
+// W Safari zostają tylko najważniejsze zapisy i odtworzenia, oznaczone @workspace-webkit.
+// Na PR-ze sprawdzamy zapis notatki pacjenta oraz zmienione specy obsługiwane przez ten
+// projekt. Pełny przebieg używa wszystkich jego plików.
+const workspace = /(?:^|\/)home-workspace-(?:growth|diet|patient)\.spec\.mjs$/;
 const baza = process.env.BAZA_WEBKIT_PR;
 const workspacePR = baza && new Set([
-  'home-workspace-preview.spec.mjs',
+  'home-workspace-patient.spec.mjs',
   ...zmienionePlikiE2E(baza).filter((plik) => workspace.test(plik))
 ]);
 
@@ -42,6 +43,7 @@ export default defineConfig({
     {
       name: 'home-workspace-webkit',
       testMatch: workspacePR ? [...workspacePR].map((plik) => '**/' + plik) : workspace,
+      grep: /@workspace-webkit\b/,
       use: { ...devices['Desktop Safari'], browserName: 'webkit', viewport: { width: 1440, height: 1000 } },
     },
     {

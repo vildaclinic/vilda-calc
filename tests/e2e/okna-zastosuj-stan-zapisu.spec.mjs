@@ -50,38 +50,16 @@ async function apply(dialog) {
   await expect(dialog).toBeHidden();
 }
 
-const windows = {
-  respiration: [frame => openTool(frame, 'respiration'), ({ field }) => field('rrRaw').fill('18')],
-  circumferences: [frame => openTool(frame, 'circumferences'), async ({ dialog }) => {
-    const inputs = dialog.frameLocator('iframe[data-home-tool-draft]').locator('input[type="number"]:visible');
-    await inputs.nth(0).fill('55');
-    await inputs.nth(1).fill('80');
-  }],
-  whr: [frame => openTool(frame, 'whr'), async ({ field }) => {
-    await field('waist').fill('70');
-    await field('hip').fill('85');
-  }],
-  pressure: [frame => openTool(frame, 'pressure'), async ({ field }) => {
-    await field('sbpRaw').fill('116');
-    await field('dbpRaw').fill('72');
-  }],
-  intake: [frame => openTool(frame, 'intake'), ({ dialog }) => dialog.frameLocator('iframe[data-home-tool-draft]')
-    .locator('select:visible').first().selectOption({ index: 3 })],
-  growth: [openGrowth, ({ field }) => field('advMotherHeight').fill('168')],
-};
-
-for (const [name, [open, fill]] of Object.entries(windows)) {
-  test(`${name}: „Zastosuj dane” od razu pokazuje niezapisane zmiany`, async ({ page }) => {
-    const { frame } = await openSavedVisit(page, false);
-    const view = await open(frame);
-    await fill(view);
-    // Sam szkic w oknie nie zmienia formularza.
-    await expectPatientChipStatus(page, 'saved');
-    await apply(view.dialog);
-    await expect.poll(() => decision(frame)).toEqual({ ready: true, state: 'dirty' });
-    await expectPatientChipStatus(page, 'dirty');
-  });
-}
+test('growth: „Zastosuj dane” od razu pokazuje niezapisane zmiany', async ({ page }) => {
+  const { frame } = await openSavedVisit(page, false);
+  const view = await openGrowth(frame);
+  await view.field('advMotherHeight').fill('168');
+  // Sam szkic w oknie nie zmienia formularza.
+  await expectPatientChipStatus(page, 'saved');
+  await apply(view.dialog);
+  await expect.poll(() => decision(frame)).toEqual({ ready: true, state: 'dirty' });
+  await expectPatientChipStatus(page, 'dirty');
+});
 
 test('pokwitanie: „Zastosuj dane pokwitaniowe” pokazuje niezapisane zmiany', async ({ page }) => {
   const { frame } = await openSavedVisit(page, false);

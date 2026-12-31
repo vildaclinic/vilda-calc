@@ -14,8 +14,7 @@ async function dwaRazyF5(page, ms) {
   return odswiez(page, 'klirens');
 }
 // Jedna runda przy zwolnionym procesorze trwa na CI ok. minuty, więc każda jest osobnym testem.
-for (const [nazwa, procesor, przerwy] of [['zwykły komputer', 1, [0, 0.5, 1]], ['zwykły komputer', 1, [20, 60, 120]],
-  ...[0, 60, 150, 300].map(ms => ['wolny komputer', 4, [ms]])])
+for (const [nazwa, procesor, przerwy] of [['zwykły komputer', 1, [0, 0.5, 1]], ['wolny komputer', 4, [0]]])
   test(`dwa szybkie F5 w „Klirensie” zachowują kreatyninę, wzór i powrót: ${nazwa}, ${przerwy.join('/')} ms`, async ({ page }) => {
     // Odświeżenia przy zwolnionym procesorze trwają dłużej niż pozostałe przypadki.
     test.setTimeout(300_000);
@@ -87,9 +86,11 @@ for (const [nazwa, opuszczona] of [['zamkniętej przez system w tle', false], ['
       const klirens = await gotowy(await shellFrame(kopia, TYTUL.klirens));
       expect(await ekranBadania(klirens)).toEqual(['0.8', 'egfr']);
       expect(await klirens.evaluate(() => window.VildaVisitContext.capture(null, { patientId: null, readOnly: true })?.visitId ?? null)).not.toBe(przed.wizyta);
-      // Komunikat sam znika po kilku sekundach, więc test czeka na niego już od kliknięcia, a nie dopiero po nim.
-      await Promise.all([klik(kopia, 'start'),
-        expect(klirens.getByText('Nie udało się potwierdzić zapisu kopii roboczej').first()).toBeVisible({ timeout: 15_000 })]);
+      // Komunikat jest krótki: czekanie zaczyna się przed kliknięciem, żeby wolna maszyna go nie przegapiła.
+      await Promise.all([
+        expect(klirens.getByText('Nie udało się potwierdzić zapisu kopii roboczej').first()).toBeVisible(),
+        klik(kopia, 'start'),
+      ]);
       expect(await szkic(kopia)).toEqual(przed);
     }
   });

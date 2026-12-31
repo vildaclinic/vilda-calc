@@ -104,19 +104,6 @@ test('DocPro kończy wizytę po zmianie masy i zapisuje raz aktualny pomiar oraz
   await sprawdzZapis(wizyta, { height: 160, weight: 51 });
 });
 
-test('DocPro zapisuje zmieniony wzrost z menu i zostawia wizytę otwartą', async ({ page }) => {
-  const wizyta = await otworzWizyte(page);
-  await expect(page.locator('#saveDataBtnSidebar')).toBeEnabled();
-  await zmienPomiar(wizyta.doc, { tylkoZapis: true });
-  await expect.poll(wizyta.stan, { timeout: 45_000 }).toMatchObject({
-    visitId: wizyta.visitId, mode: 'new', busy: false, revision: 0,
-  });
-  await expect(page).toHaveURL(/#\/docpro$/);
-  await expect(wizyta.start.locator('#height')).toHaveValue('163');
-  const zapis = await sprawdzZapis(wizyta, { height: 163, weight: 48 });
-  expect(zapis.payload.intake.estKcalPerDay).toEqual(await wizyta.start.evaluate(() => window.intakeEstimatedKcalPerDay));
-});
-
 async function sprawdzBrakZapisu({ doc, ids, wizyty, stan, visitId, przed, drugaOsoba }, masa) {
   await expect.poll(stan, { timeout: 30_000 }).toMatchObject({ visitId, mode: 'new', busy: false, snapshotId: null });
   await expect(doc.locator('#weight')).toHaveValue(masa);

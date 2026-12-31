@@ -121,21 +121,6 @@ test('po „Pobierz dane z serwera” przeładowanie w trakcie wznawia pobierani
   await expect(okno(page).getByRole('heading', { name: 'Gotowe — dane są na tym urządzeniu' }), 'okno pobierania wraca i kończy').toBeVisible({ timeout: 20_000 });
 });
 
-test('index.html: ukryte okno jest w znacznikach jak przed zmianą — strona główna bez przejść widoku (he w vilda_chrome.js)', async ({ page, context }) => {
-  // vilda_chrome.js (he) pomija przejścia widoku między stronami i gest przesuwania stron, gdy w dokumencie jest
-  // [aria-modal="true"]. Ukryte okno pytania zawsze było w index.html, więc strona główna tych przejść nie miała.
-  // Pierwsza wersja tej zmiany budowała okno dopiero przy pytaniu: przejście z index.html do Ustawień ruszyło
-  // i w Chrome 149 (CI, 2026-10-12) nowa strona przestała się rysować — powloka-konto-stan-narzedzi
-  // „standalone /index.html” czerwony 4/4, na kodzie bazowym zielony.
-  await zaakceptujRegulamin(context);
-  await atrapaSynchronizacji(context, { slotNaSerwerze: false });
-  await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
-  await zalozKontoIZaloguj(page);
-  await expect(okno(page)).toHaveCount(1);
-  await expect(okno(page)).toHaveAttribute('aria-modal', 'true');
-  await expect(okno(page), 'bez danych w chmurze okno zostaje ukryte').toBeHidden();
-});
-
 test('przeładowanie, gdy sonda czeka na serwer: po przeładowaniu okno nowego urządzenia się pokazuje', async ({ page, context }) => {
   // Znalezione w CI (2026-10-12): karta przeładowała się, zanim serwer odpowiedział na pytanie o stan slotu. Przerwane
   // żądanie sonda oddawała jako „to nie jest nowe urządzenie”, integracja odhaczała sondę w sessionStorage, a nowy

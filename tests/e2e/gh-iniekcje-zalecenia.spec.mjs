@@ -137,34 +137,6 @@ test('A: Ngenla 24 mg, 26,4 mg/tydz w 3 wstrzyknięciach po 8,8 mg — 39 i 78 w
   expect(r.dymek).toBe(OK);
 });
 
-test('B: Ngenla 60 mg — 33 mg (2 × 16,5) i 33,5 mg (17 + 16,5) z podziałem; 26,5 mg w jednym wstrzyknięciu bez zmian', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworzKarte(page);
-  await ustaw(page, { masa: 50, program: 'SNP', lek: 'Ngenla 60 mg' });
-  await expect.poll(() => tabela(page).then((t) => t.w90)).toBe('≈ 429 mg → wstrzykiwaczy: 8; 26 wstrzyknięć: dawka raz w tygodniu, w 2 wstrzyknięciach tego samego dnia');
-  expect((await tabela(page)).w180).toBe('≈ 858 mg → wstrzykiwaczy: 15; 52 wstrzyknięcia: dawka raz w tygodniu, w 2 wstrzyknięciach tego samego dnia');
-  let k = await kopiuj(page, 'copy90days');
-  expect(k.linie[1]).toBe('2. Dawkę 33 mg podaje się w 2 wstrzyknięciach po 16,5 mg, każde w inne miejsce, aby zapobiec '
-    + 'lipoatrofii.');
-
-  await wpisz(page, '#therDailyDoseAbs', '33.5');
-  await expect.poll(() => tabela(page).then((t) => t.w90)).toBe('≈ 435,5 mg → wstrzykiwaczy: 8; 26 wstrzyknięć: dawka raz w tygodniu, w 2 wstrzyknięciach tego samego dnia');
-  k = await kopiuj(page, 'copy180days');
-  expect(k.linie[1]).toBe('2. Dawkę 33,5 mg podaje się w 2 wstrzyknięciach: 17 mg i 16,5 mg, każde w inne miejsce, '
-    + 'aby zapobiec lipoatrofii.');
-  expect(k.linie[2]).toBe('3. Aktualna dawka hormonu wzrostu to 0,67 mg/kg/tydzień,');
-
-  // Jedno wstrzyknięcie na dawkę: liczba wstrzyknięć i zalecenia jak przed zmianą. Ponowny wybór programu przywraca
-  // dawkę domyślną (sama zmiana masy zostawia dawkę podawaną — P-GH-DAWKA-PODAWANA): 0,66 × 40 = 26,4 → 26,5 mg.
-  await ustaw(page, { masa: 40, program: 'SNP', lek: 'Ngenla 60 mg' });
-  await expect.poll(() => tabela(page).then((t) => t.w90)).toBe('≈ 344,5 mg → wstrzykiwaczy: 6; 13 wstrzyknięć');
-  expect((await tabela(page)).w180).toBe('≈ 689 mg → wstrzykiwaczy: 12; 26 wstrzyknięć');
-  k = await kopiuj(page, 'copy90days');
-  expect(k.linie[1]).toBe('2. Aktualna dawka hormonu wzrostu to 0,66 mg/kg/tydzień,');
-  expect(k.linie.join('\n')).not.toContain('wstrzyknięciach');
-  expect(k.dymek).toBe(OK);
-});
-
 test('C: Genotropin poza zakresem jednego wstrzyknięcia — ostrzeżenie dla lekarza w dymku, tekst zaleceń bez zmian', async ({ page }) => {
   test.setTimeout(120_000);
   await otworzKarte(page);

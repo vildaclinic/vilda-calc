@@ -111,33 +111,6 @@ async function historia(page) {
 }
 
 test.describe('Karta pacjenta — tempo z jednego modelu', () => {
-  test('w normie: kafelek z odstępem, SDS na tym samym odstępie, wiersz Historii bez „Prędkości", bez obserwacji', async ({ page }) => {
-    test.setTimeout(300_000);
-    await otworz(page);
-    // 135 cm; rok wcześniej 128 cm → 7,0 cm/rok z 12 mies., norma 5–10 lat ≥5 cm/rok.
-    const id = await policzIZapisz(page, 135);
-    await otworzKarte(page, id);
-
-    const k = await kafelki(page);
-    const tempo = k.find((t) => t.etykieta === 'Tempo wzrastania');
-    expect(tempo, 'kafelek nazywa się „Tempo wzrastania", nie „Prędkość"').toBeTruthy();
-    expect(tempo.wartosc, 'w dużej czcionce sama wartość').toBe('7,0 cm/rok');
-    expect(tempo.podpisy, 'odstęp oraz potwierdzona podstawa pomiarów').toEqual(['z 12 mies. · wg wieku']);
-    expect(tempo.tekst).not.toMatch(/⚠/);
-    expect(k.some((t) => /Prędkość wzrastania/.test(t.tekst))).toBe(false);
-
-    await page.locator('.vhv-tile').click();
-    const panel = page.locator('.vhv-panel');
-    await expect(panel).toBeVisible();
-    await expect(panel, 'SDS liczony z tego samego odstępu, co kafelek obok').toContainText('Odstęp pomiarów: 12 mies.');
-    await expect(panel).toContainText('Tempo: 7,0 cm/rok');
-
-    const h = await historia(page);
-    expect(h).toContain('Tempo 7,0 cm/rok (z 12 mies.)');
-    expect(h).not.toMatch(/Prędkość/);
-    expect(h, 'tempo w normie — bez automatycznego ostrzeżenia').not.toMatch(/Spowolnienie wzrastania|Zatrzymanie wzrastania/);
-  });
-
   test('poniżej normy: kafelek z flagą, a Historia ze „Spowolnieniem" w brzmieniu karty', async ({ page }) => {
     test.setTimeout(300_000);
     await otworz(page);

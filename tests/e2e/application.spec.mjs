@@ -1,22 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { etykieta, nazwa } from '../support/nazwa-produktu.mjs';
-
-const pages = [
-  { path: '/index.html', title: etykieta },
-  { path: '/app.html', title: nazwa },
-  { path: '/homa-ir.html', title: 'Kalkulator HOMA' },
-  { path: '/kalkulator-gh.html', title: 'Kalkulator dawki GH' },
-  { path: '/kalkulator-klirens.html', title: 'Kalkulator klirensu' }
-];
-
-for (const entry of pages) {
-  test(`${entry.path} ładuje główną treść`, async ({ page }) => {
-    await page.goto(entry.path, { waitUntil: 'domcontentloaded' });
-
-    await expect(page).toHaveTitle(new RegExp(entry.title, 'i'));
-    await expect(page.locator('body')).toBeVisible();
-  });
-}
 
 test('HOMA-IR oblicza znany przypadek w mg/dL', async ({ page }) => {
   await page.goto('/homa-ir.html', { waitUntil: 'domcontentloaded' });

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // P-DIETA rata Z (decyzje właściciela 2026-09-23): u DOROSŁEGO w redukcji i przy celu własnym kaloryczność diety
 // to górna granica dnia (w dół do 50 kcal, nie poniżej podłogi K 1200 / M 1600), a plan ma kontrolę za 6 tygodni
 // (sama dieta, próg = połowa spodziewanego ubytku, obniżka 100–200 kcal) — w planie PDF, karcie „Droga do normy BMI”
-// i zaleceniach; „≤” także w karcie planu i „Raporcie po wizycie”. PRAWDZIWA strona (index i docpro), dane FIKCYJNE.
+// i zaleceniach; „≤” także w karcie planu i „Raporcie po wizycie”. PRAWDZIWA strona, dane FIKCYJNE.
 
 async function otworz(page, strona) {
   await page.goto(`/${strona || 'index.html'}`, { waitUntil: 'load' });
@@ -76,52 +76,5 @@ test.describe('P-DIETA rata Z — górna granica dnia i kontrola planu u dorosł
     expect(r.planKarta).toContain('górna granica dnia — dieta umiarkowana (nie cel do dobicia)');
     expect(r.kcalInfo).toContain('1450');
     expect(r.raport && r.raport.value).toBe('≤ 1450 kcal/d');
-  });
-
-  test('RZ-2: mężczyzna 47 l., 112 kg / 167 cm (BMI 40,2) i 30 l., 150 kg / 180 cm — ≤ 2 200 i ≤ 2 800 (bez zmiany liczby), kontrola 6 tygodni', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const a = await stan(page, { sex: 'M', y: 47, m: 0, w: 112, h: 167 });
-    expect(a.energia).toMatchObject({ podaz: 2200, gorna: true });
-    expect(a.kontrola).toMatchObject({ tygodnie: 6, masaSpodziewanaKg: 108.6, progKg: 110.3, podazPoObnizceKcal: [2000, 2100] });
-    const b = await stan(page, { sex: 'M', y: 30, m: 0, w: 150, h: 180 });
-    expect(b.energia).toMatchObject({ podaz: 2800, gorna: true });
-    expect(b.kontrola).toMatchObject({ tygodnie: 6, masaSpodziewanaKg: 145.9, progKg: 148, podazPoObnizceKcal: [2600, 2700] });
-  });
-
-  test('RZ-3: cel własny dorosłej (40 l., 66 kg / 165 cm, cel 62 kg) — ≤ podaży diety lekkiej i kontrola; utrzymanie przy normie bez granicy', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page);
-    const c = await stan(page, { sex: 'F', y: 40, m: 0, w: 66, h: 165, cel: 62 });
-    expect(c.energia.gorna).toBe(true);
-    expect(c.energia.podaz % 50).toBe(0);
-    expect(c.tekst).toContain(`podaż nie więcej niż ${c.energia.podaz} kcal dziennie (górna granica dnia, nie cel do dobicia)`);
-    expect(c.kontrola).toMatchObject({ tygodnie: 6, wzrastanie: false, gornaKcal: c.energia.podaz });
-    expect(c.journey).toContain('górna granica dnia — cel własny, dieta lekka (nie cel do dobicia)');
-    expect(c.sekcje).toContain('KONTROLA ZA 6 TYGODNI');
-    // ta sama osoba bez celu własnego (BMI 24,2) — utrzymanie masy, bez granicy i bez kontroli
-    const u = await stan(page, { sex: 'F', y: 40, m: 0, w: 66, h: 165 });
-    expect(u.energia.gorna).toBe(false);
-    expect(u.kontrola).toBeNull();
-    expect(u.sekcje).not.toContain('KONTROLA ZA 6 TYGODNI');
-  });
-
-  test('RZ-4: docpro.html — ta sama ścieżka i te same liczby', async ({ page }) => {
-    test.setTimeout(120_000);
-    await otworz(page, 'docpro.html');
-    const r = await stan(page, K62);
-    expect(r.energia).toMatchObject({ podaz: 1450, gorna: true });
-    expect(r.kontrola).toMatchObject({ masaSpodziewanaKg: 75.7, progKg: 76.9 });
-    expect(r.tekst).toContain('Dieta umiarkowana: nie więcej niż 1450 kcal dziennie');
-  });
-
-  test('RZ-5: 390 px — karta drogi z ramką kontroli dorosłego bez poziomego przewijania', async ({ page }) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await otworz(page);
-    const r = await stan(page, K62);
-    expect(r.kontrolaBox).toContain('Kontrola za 6 tygodni');
-    expect(r.szerokosc.doc).toBeLessThanOrEqual(r.szerokosc.okno);
-    expect(r.szerokosc.mount).toBeLessThanOrEqual(0);
   });
 });

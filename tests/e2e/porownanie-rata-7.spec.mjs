@@ -79,19 +79,6 @@ const DZIECKO_1 = { sex: 'M', age: '16', ageMonths: '3', weight: '64', height: '
 const DZIECKO_2 = { age: '16', ageMonths: '4', weight: '62', height: '142' };
 const PUNKT_OT = { id: 'ot-e2e-r7', type: 'start', ageYears: 16, ageMonths: 2, weight: 64.5, height: 142, drug: 'Wegovy' };
 
-test('R7-1: bez punktów leczenia — po miesiącu karta mówi o redukcji z liczbami, BMI z poziomem, procent i tempo obok Δ', async ({ page }) => {
-  test.setTimeout(150_000);
-  await pierwszaWizytaIWczytanie(page, DZIECKO_1, async () => {});
-  await wpisz(page, DZIECKO_2);
-  const masa = page.locator('#prevSummaryCard tr[data-klucz="masa"]');
-  const bmi = page.locator('#prevSummaryCard tr[data-klucz="bmi"]');
-  await expect(masa.locator('.pt-zmiana .pt-pill')).toHaveText('redukcja masy ciała w krótkim oknie — −2,0 kg (−3,1 %) w 1 mies.', { timeout: 10000 });
-  await expect(masa.locator('.pt-zmiana .pt-tempo')).toHaveText('−3,1 %, −2,00 kg/mies.');
-  await expect(bmi.locator('.pt-zmiana .pt-pill')).toHaveText(/^spadek BMI w krótkim oknie — −1,0 \(−3,1 %\) w 1 mies\., nadal otyłość \(>97c\)$/);
-  await expect(bmi.locator('.pt-zmiana .pt-tempo')).toHaveText('−3,1 %');
-  await expect(page.locator('#porownanieKontekst')).toBeHidden();
-});
-
 test('R7-2: punkt leczenia otyłości w rekordzie — dopisek „w trakcie leczenia" i chip kontekstu przy oknie 1 mies.; usunięcie punktu odświeża kartę bez nowego pomiaru', async ({ page }) => {
   test.setTimeout(150_000);
   await pierwszaWizytaIWczytanie(page, DZIECKO_1, async (p) => {

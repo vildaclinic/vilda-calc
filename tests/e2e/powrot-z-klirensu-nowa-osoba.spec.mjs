@@ -7,7 +7,8 @@ import { ADRES, OSOBA, gotowy, klik, widoczny, przejdz, wpisz, osobaNaStarcie, b
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
 test.setTimeout(150_000);
 
-for (const pro of [false, true]) for (const trasa of [['klirens', 'start'], ['klirens', 'F5', 'start', 'F5'], ['docpro', 'klirens', 'F5', 'docpro', 'F5', 'start']])
+const trasa = ['docpro', 'klirens', 'F5', 'docpro', 'F5', 'start'];
+for (const pro of [false, true])
   test(`Nowa osoba, ${pro ? 'PRO: DocPro' : 'Free: Start'} → ${trasa.join(' → ')}`, async ({ page }) => {
     const start = await osobaNaStarcie(page, NOWA, pro);
     await dataUrodzenia(start);

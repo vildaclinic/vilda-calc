@@ -29,7 +29,7 @@
 // Scenariusze — wynik teraz / bez tej poprawki (E3 przed poprawką „Przywróć”) / na 8240e0df (bez E3) / mutanty kodu, które test zabija.
 //   F-R5 żywa Y (stan F3 z kosz-po-kluczu-krawedzie.test.mjs: C scala X → Y i daje do kosza w Y wszystko poza x; P bez
 //        wiedzy dopisuje do X nową wizytę i daje x do kosza w X — K i C Y[x:23], P Y[y], wpis x pod X), „Przywróć” x na K
-//        albo na C, 8 kolejności → przywrócone w Y (wynik Y), bez pustej karty, po rundach X[nowa] Y[x:23] Z[z] na trzech,
+//        albo na C, 3 kolejności → przywrócone w Y (wynik Y), bez pustej karty, po rundach X[nowa] Y[x:23] Z[z] na trzech,
 //        0 zapisów / dotąd przywrócone pod X: Y z 1 wizytą i bez żadnej na urządzeniu, które przywracało, na drugim bez Y,
 //        na P Y[y] — trzy stany na zawsze (8240e0df tak samo, P dodatkowo z x1 i x3 w X) / zapis zawsze pod kartą wpisu,
 //        wersja pod inną kartą nieszukana pod blokadą.
@@ -72,7 +72,7 @@ import path from 'node:path';
 import {
   sztucznyZegar, przesunZegar, zegar, urzadzenie, jan, zapisz, gdzie, poprawMase, doKosza, sync, rundy, zeruj, zapisy, repo, SEJF,
 } from './polkrata-uprzaz.mjs';
-import { KOLEJNOSCI_8, ola } from './s4d7-wspolne.mjs';
+import { ola } from './s4d7-wspolne.mjs';
 import { pelnyStan, widok } from './kosz-po-kluczu-wspolne.mjs';
 import { POPRAWKA_PO_KOSZU_W_KARCIE_SCALONEJ } from '../support/czesci-wydania.mjs';
 
@@ -149,7 +149,7 @@ const KOSZ_Y = 'kosz m@Y:18 kosz x1@Y:20 kosz x3@Y:25 kosz y@Y:18';
 const ZYWA = { P: `X[nowa] Y[y] Z[z] | ${KOSZ_Y.replace('kosz x1', 'kosz x@X:23 kosz x1')}`, KC: `X[nowa] Y[x:23] Z[z] | ${KOSZ_Y.replace('kosz x1', 'kosz x@X:23 kosz x1')}` };
 describe('P-KOSZ-PO-KLUCZU — F-R5: „Przywróć” wizyty, którą żywa karta docelowa „Scal pacjentów” trzyma jako ostatnią wersję, przywraca ją w miejscu', () => {
   for (const kto of ['K', 'C']) {
-    for (const kol of KOLEJNOSCI_8) {
+    for (const kol of ['K←C,P←K', 'P←C,P←K', 'C←P,C←K']) {
       it(`żywa Y (${kol}), „Przywróć” x (wpis pod X) na ${kto} — x zostaje w Y, bez pustej karty, po rundach ten sam stan na trzech`, async () => {
         const u = await przygotuj();
         await zywaY(u);

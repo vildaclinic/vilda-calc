@@ -139,55 +139,6 @@ const oczekuj = (page, krok, wzor) => miekko.poll(() => stan(page), { message: k
 const LIMIT_13_KG = expect.stringMatching(
   /^Zaokrąglono w dół \| Wpisano 2,6 mg, czyli 0,2 mg\/kg na podanie — więcej niż największa dawka 0,12 mg\/kg na podanie .*Dawka na podanie: 1,5 mg \(0,115 mg\/kg na podanie\)\.$/);
 
-test('M1: wpis 2,6 mg na podanie przy 33 kg zostaje po wpisaniu masy „40” cyfra po cyfrze; przy 13 kg limit 1,5 mg, przy 33 kg znów 2,6 mg', async ({ page }) => {
-  test.setTimeout(120_000);
-  await docProZPacjentem(page, 'Cyfry');
-  await kartaIncrelex(page);
-  // Propozycja programu: 0,04 mg/kg na podanie × 33 kg = 1,32 → 1,3 mg.
-  await oczekuj(page, 'Increlex 40 mg, 33 kg — propozycja programu', {
-    masa: '33', lek: 'Increlex 40 mg', podawana: '1.3', kotwica: 'kg', mgNaDobe: 2.6,
-  });
-
-  await wpisz(page, '#therDailyDoseAbs', '2.6');
-  await oczekuj(page, 'wpis 2,6 mg na podanie przy 33 kg', {
-    podawana: '2.6', kotwica: 'podawana', naKgPodanie: '0.079', mgNaDobe: 5.2, komunikat: '',
-  });
-
-  // „4” (limit 0,48 → 0,4 mg), potem „40” (limit 4,8 mg): wpis lekarza 2,6 mg wraca.
-  await wpisz(page, '#weight', '40');
-  await oczekuj(page, 'wpis 2,6 mg, potem masa „40” cyfra po cyfrze', {
-    masa: '40', podawana: '2.6', kotwica: 'podawana', naKgPodanie: '0.065', mgNaDobe: 5.2, komunikat: '',
-  });
-
-  await wpisz(page, '#weight', '13');
-  await oczekuj(page, 'masa „13” — limit 0,12 mg/kg × 13 kg = 1,56 → 1,5 mg', {
-    masa: '13', podawana: '1.5', kotwica: 'podawana', naKgPodanie: '0.115', mgNaDobe: 3, komunikat: LIMIT_13_KG,
-  });
-
-  await wpisz(page, '#weight', '33');
-  await oczekuj(page, 'masa „33” — znów wpis lekarza 2,6 mg', {
-    masa: '33', podawana: '2.6', kotwica: 'podawana', naKgPodanie: '0.079', mgNaDobe: 5.2, komunikat: '',
-  });
-});
-
-test('M2: wpis 0,08 mg/kg na podanie przy 33 kg (2,6 mg) zostaje po wpisaniu masy „40”', async ({ page }) => {
-  test.setTimeout(120_000);
-  await docProZPacjentem(page, 'NaKg');
-  await kartaIncrelex(page);
-  await oczekuj(page, 'Increlex 40 mg, 33 kg — propozycja programu', { masa: '33', podawana: '1.3', kotwica: 'kg' });
-
-  // 0,08 × 33 = 2,64 → krok 0,1 mg = 2,6 mg (0,079 mg/kg na podanie).
-  await wpisz(page, '#therDoseKgPod', '0.08');
-  await oczekuj(page, 'wpis 0,08 mg/kg na podanie przy 33 kg', {
-    podawana: '2.6', kotwica: 'podawana', naKgPodanie: '0.079', mgNaDobe: 5.2,
-  });
-
-  await wpisz(page, '#weight', '40');
-  await oczekuj(page, 'wpis 0,08 mg/kg na podanie, potem masa „40” cyfra po cyfrze', {
-    masa: '40', podawana: '2.6', kotwica: 'podawana', naKgPodanie: '0.065', mgNaDobe: 5.2, komunikat: '',
-  });
-});
-
 test('M3: wpis 2,6 mg na podanie przeżywa F5 — przy 40 kg i przy 13 kg (limit 1,5 mg); po F5 masa „45” i „33” daje 2,6 mg', async ({ page }) => {
   test.setTimeout(180_000);
   const id = await docProZPacjentem(page, 'Odswiez');

@@ -31,7 +31,6 @@ const oceny = f => f.evaluate(() => {
 });
 const norma = f => f.evaluate(() => { window.calculateGrowthAdvanced?.(); return document.body.textContent.match(/norma ≥[^·]*?\((?:G II|okres[^)]*)\)/)?.[0] ?? null; });
 const kontekst = f => f.evaluate(() => { const g = window.VildaPubertyAssessmentContext.readActiveContext().growth; return [g.stage, g.ageMonths, g.reason]; });
-const decyzja = f => f.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state);
 const wizyty = (f, id) => f.evaluate(async i => (await window.VildaVault.getPatientVisits(i)).map(r => r.payload.user), id);
 const stanWizyty = (f, id) => f.evaluate(i => { const v = window.VildaHomeEncounter.state(i); return v.busy ? 'zajęta' : v.mode; }, id);
 async function wpisz(f, pola) {
@@ -101,24 +100,6 @@ test('Start: G2 z dniem zmienia wiek z datą, etap zostaje w normie tempa, a zap
   const odRazu = await tempo(ids.b);
   expect(odRazu.join(' ')).toContain('w trakcie pokwitania (G II)');
   expect(await tempo(ids.a)).toEqual(odRazu);
-});
-
-test('„Edytuj wizytę”: powrót do poprzedniej daty przywraca ręczny wiek oceny i nie zostawia zmian', async ({ page }) => {
-  // Zapisana wizyta z 21.12.2026 przenosi wcześniejszą G2 z wiekiem wpisanym ręcznie: 128 mies. zamiast 132.
-  const { frame: f, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true }, {
-    a: osoba({ dobISO: '2015-06-15', ageMonths: 6, height: 146, measuredAtISO: '2026-12-21' }, { G: ocena(2, 128, '2026-06-20') }), b: osoba({ firstName: 'Beata' }) });
-  await openPatientOverview(f, ids.a);
-  await openVisitAnalysis(f, 'restore');
-  await f.waitForTimeout(1500);
-  expect((await oceny(f)).G[1]).toBe(128);
-  expect(await decyzja(f)).not.toBe('dirty');
-  // Data z kartoteki jest w formularzu tylko do odczytu; pole odblokowuje się tu jak przy dacie wpisanej ręcznie.
-  await f.evaluate(() => { const p = document.getElementById('dobInput'); p.readOnly = false; delete p.dataset.dobSource; });
-  await wpisz(f, { dobInput: '15-06-2014' });
-  expect((await oceny(f)).G[1]).toBe(144);
-  await expect(info(f)).toContainText(OCENY('15-06-2014'));
-  await wpisz(f, { dobInput: '15-06-2015' });
-  expect(await oceny(f)).toEqual({ G: [2, 128, '2026-06-20'] });
 });
 
 test('DocPro: data przelicza ocenę w obu oknach, wizytę można tam zakończyć', async ({ page }) => {

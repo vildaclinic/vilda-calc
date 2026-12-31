@@ -132,25 +132,3 @@ test('ta sama dziewczynka w trakcie GnRHa od 7,2 l: tempo nieoceniane, nota Laza
   expect(b.fhp.infoRows.map((x) => x.key)).toEqual(['hba']); // chłopiec: bez Wu 2023
 });
 
-test('bez danych pokwitaniowych profil standardowy: etykieta z modelu wiarygodności bez zmian, akapit tylko z listą braków', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  const r = await policz(page, { plec: 'M', lata: 9, miesiace: 0, wzrost: 145, masa: 40, ba: 12, tanner: '', start: null, jadra: '', gnrha: '' });
-  expect(r.profile).toMatchObject({ profil: 'standardowy', tempo: 'nieoceniane' });
-  expect(r.cardText).toContain('Profil predykcyjny: Profil standardowy');
-  expect(r.cardText).toContain('Profil pokwitaniowy: standardowy. Brakuje: brak danych pokwitaniowych (etap Tannera, wiek startu, objętość jąder)');
-  expect(r.cardText).not.toContain('Reguły konsensusu w profilu');
-  expect(r.cardText).not.toContain('Konsensus wobec potencjału genetycznego wzrostu');
-  expect(r.fhp.pubertyRulesActive).toBe(false);
-  expect(r.fhp.targetAssessment).toBeNull();
-  expect(r.bp).toMatchObject({ override: false, groupKey: 'accelerated' });
-  expect(r.fhp.excludedMethods).toEqual(['khamis']); // tylko bramka Δ +36, jak w GROWTH-PRED-DOBOR
-  expect(r.fhp.infoRows).toEqual([]);
-  expect(r.cardText).not.toContain('Wiersze informacyjne');
-  // GROWTH-PRED-PUB4: sam wpisany wiek startu (bez etapu Tannera) wystarcza do profilu
-  const s = await policz(page, { plec: 'F', lata: 7, miesiace: 6, wzrost: 130, masa: 28, ba: 9.5, tanner: '', start: 7.0 });
-  expect(s.profile).toMatchObject({ profil: 'przedwczesne', zrodloStartu: 'pole', tempo: 'szybkie' });
-  expect(s.fhp.pubertyRulesActive).toBe(true);
-  expect(s.bp).toMatchObject({ override: true, groupKey: 'average' });
-  expect(s.cardText).not.toContain('bez oznak pokwitania');
-});

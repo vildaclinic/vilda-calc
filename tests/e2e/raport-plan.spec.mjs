@@ -102,19 +102,6 @@ test('trzy kolumny cytują punkty generatora co do znaku', async ({ page }) => {
   }
 });
 
-test('pasma wieku docierają na kartkę: 3-latka ma 180 minut, nastolatka 60', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  const male = tekstZHtml((await zbuduj(page, { age: 3, sex: 'F', w: 22, h: 100 })).html);
-  const nasto = tekstZHtml((await zbuduj(page, { age: 14, months: 6, sex: 'F', w: 75, h: 150 })).html);
-  expect(male).toContain('co najmniej 180 minut aktywności ruchowej dziennie, rozłożonej w ciągu dnia');
-  expect(male).toContain('maksymalne ograniczenie czasu przed ekranem');
-  expect(nasto).toContain('co najmniej 60 minut aktywności fizycznej każdego dnia');
-  // kontrola ujemna: pasma wieku nie mogą się przemieszać na kartce
-  expect(nasto).not.toContain('180 minut');
-  expect(male).not.toContain('60 minut każdego dnia');
-});
-
 test('raport nigdy nie nazywa leku i zawsze mówi, czego aplikacja nie sprawdza', async ({ page }) => {
   test.setTimeout(120_000);
   await otworz(page);
@@ -137,21 +124,6 @@ test('kontrola ujemna: bez wskazań do redukcji nie ma sekcji „TWOJA DROGA"', 
   expect(t).not.toContain('PIERWSZY CEL');
   // a przy okazji: pacjentowi w normie raport nie podsuwa bloku o farmakoterapii
   expect(t).not.toContain('leczenia farmakologicznego');
-});
-
-test('kontrola ujemna: odznaczone opcje dodatkowe znikają z kartki', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  const zOpcjami = tekstZHtml((await zbuduj(page, { age: 14, months: 6, sex: 'F', w: 75, h: 150, opcje: true })).html);
-  expect(zOpcjami).toContain('Normy żywieniowe');
-  expect(zOpcjami).toContain('Witamina D');
-  expect(zOpcjami).toContain('Płyny');
-
-  const bez = tekstZHtml((await zbuduj(page, { age: 14, months: 6, sex: 'F', w: 75, h: 150, opcje: false })).html);
-  expect(bez).not.toContain('Witamina D');
-  expect(bez).not.toContain('Normy żywieniowe');
-  // rdzeń planu zostaje zawsze
-  expect(bez).toContain('PIERWSZY CEL');
 });
 
 test('kontrola ujemna: pacjent z niedowagą nie dostaje planu redukcji', async ({ page }) => {

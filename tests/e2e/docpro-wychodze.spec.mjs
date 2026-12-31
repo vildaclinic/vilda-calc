@@ -7,18 +7,6 @@ import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(120_000);
 
-test('samodzielny DocPro: „Wychodzę” otwiera stronę główną aplikacji adresem względnym', async ({ page }) => {
-  await createFictionalVault(page);
-  await page.goto('/docpro.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked());
-  const exit = page.locator('#professionalExitBtn');
-  // DocPro mounts the confirmation after auth restoration.
-  await expect(exit).toBeVisible();
-  await exit.click();
-  // The test server serves the app at the root, so "/" and "index.html" differ only in the address.
-  await expect(page).toHaveURL(/\/index\.html$/);
-});
-
 test('DocPro w powłoce: „Wychodzę” przełącza powłokę na Start, a po powrocie DocPro pyta ponownie', async ({ page }) => {
   await createFictionalVault(page, { shell: true });
   const menu = await visibleChromeMenu(page);

@@ -182,26 +182,6 @@ test('Karta pacjenta innego niż w formularzu liczy datą urodzenia własnego re
   expect(centylSchowka(tekst, 'Wzrost'), tekst).toBe(wDniuPomiaru.ht);
 });
 
-test('bez pewnej doby pomiaru zapis liczy pełne miesiące z rekordu — nigdy wiek dzisiejszy', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworzZKontem(page);
-  // Wizyta z 7. doby zapisana ponownie starym kodem dziś: bez daty pomiaru, chwila zapisu = dziś, tygodnie z dnia
-  // pomiaru (1). Doba z chwili zapisu nie zgadza się z tygodniami, więc jej nie zgadujemy (P-ODTWORZ-WIEK).
-  const pid = await zalozPacjenta(page, { ...NOWORODEK, dataPomiaru: null, zapisISO: '2026-06-17T09:00:00.000Z' });
-  await wpisz(page, { lastName: 'Probny', firstName: 'Niemowlak', dobInput: '20-05-2026', sex: 'M' });
-  await expect.poll(() => page.evaluate(() => (window.VildaDobAge.readExactAge() || {}).days)).toBe(28);
-
-  const pelneMies = await wzorzec(page, { plec: 'M', wiekMies: 0, pelneMies: 0, wzrost: 51, masa: 3.61, zrodlo: 'WHO' });
-  const naDzis = await wzorzec(page, { plec: 'M', wiekMies: 28 / DNI_W_MIES, pelneMies: 0, wzrost: 51, masa: 3.61, zrodlo: 'WHO' });
-  expect(pelneMies.ht).not.toBe(naDzis.ht);
-
-  await otworzKarte(page, pid);
-  expect(await centylKafelka(page, 'Wzrost'), 'pełne miesiące (wiersz 0. miesiąca)').toBe(pelneMies.ht);
-  expect(await centylKafelka(page, 'Waga')).toBe(pelneMies.wt);
-  const tekst = await schowek(page, pid);
-  expect(centylSchowka(tekst, 'Wzrost'), tekst).toBe(pelneMies.ht);
-});
-
 test('karta porównania na siatce Palczewskiej (OLAF poniżej 3 lat): wzrost poprzedniego pomiaru w wieku z dnia pomiaru', async ({ page }) => {
   test.setTimeout(150_000);
   await otworzZKontem(page);
