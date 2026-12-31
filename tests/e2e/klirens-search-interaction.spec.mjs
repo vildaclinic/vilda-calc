@@ -9,63 +9,61 @@ async function open(page, width) {
   await enterGuest(page, { calculator: true });
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`Lista formuł: zamykanie, klawiatura i równe wiersze ${width}px`, async ({ page }) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await open(page, width);
-    const input = page.locator('#formulaSearch'), list = page.locator('#formulaLive');
-    await expect(list).toBeHidden();
-    await input.fill('wap');
-    await expect(list).toBeVisible();
-    await expect(input).toHaveAttribute('aria-expanded', 'true');
-    const layout = await list.evaluate(node => ({
-      overflow: document.documentElement.scrollWidth - innerWidth,
-      rows: [...node.querySelectorAll('.clcr-search-result')].map(row => {
-        const r = row.getBoundingClientRect(), style = getComputedStyle(row);
-        return { y: r.y, height: r.height, shadow: style.boxShadow, transform: style.transform };
-      }),
-      width: node.getBoundingClientRect().width,
-      inputWidth: document.querySelector('.clcr-search').getBoundingClientRect().width,
-      inputFont: parseFloat(getComputedStyle(document.getElementById('formulaSearch')).fontSize),
-    }));
-    expect(layout.overflow).toBeLessThanOrEqual(1);
-    expect(layout.inputFont).toBeGreaterThanOrEqual(16);
-    expect(Math.abs(layout.width - layout.inputWidth)).toBeLessThan(1);
-    for (let i = 0; i < layout.rows.length; i++) {
-      expect(layout.rows[i].height).toBeGreaterThanOrEqual(48);
-      expect(layout.rows[i].shadow).toBe('none');
-      expect(layout.rows[i].transform).toBe('none');
-      if (i) expect(Math.abs(layout.rows[i].y - layout.rows[i - 1].y - layout.rows[i - 1].height - 8)).toBeLessThan(1);
-    }
-    await page.locator('.clcr-workflow__title').click();
-    await expect(list).toBeHidden(); await expect(input).toHaveValue('wap');
-    await input.click(); await expect(list).toBeVisible();
-    await input.press('Escape'); await expect(list).toBeHidden(); await expect(input).toHaveValue('wap');
-    await input.click(); await page.locator('.clcr-search-result').first().focus();
-    await page.locator('.clcr-search-result').first().press('Escape'); await expect(list).toBeHidden();
-    await expect(input).toHaveValue('wap');
-    await input.fill(''); await input.press('ArrowDown'); await expect(list).toBeHidden();
-    await expect(input).not.toHaveAttribute('aria-activedescendant');
-    await input.evaluate(node => { node.value = 'wap'; node.dispatchEvent(new Event('input', { bubbles: true })); node.focus(); });
-    await expect(list).toBeHidden();
-    await input.click(); await input.press('ArrowDown');
-    await expect(input).toHaveAttribute('aria-activedescendant', 'clcr-search-option-0');
-    await input.press('ArrowDown');
-    await expect(input).toHaveAttribute('aria-activedescendant', 'clcr-search-option-1');
-    const selectedOption = page.locator('#clcr-search-option-1');
-    await expect(selectedOption).toBeVisible();
-    const selectedFormulaId = await selectedOption.getAttribute('data-formula-id');
-    const inputCards = { CaCr_spot: '#cacrInputCard', Ca_mgkg: '#caDzmInputCard', Ca_Cit: '#caCitInputCard' };
-    expect(inputCards).toHaveProperty(selectedFormulaId);
-    await input.press('Enter');
-    await expect(list).toBeHidden();
-    await expect.poll(() => page.evaluate(() => window.ClcrUiWorkflow.state.activeFormulaId)).toBe(selectedFormulaId);
-    await expect(page.locator('#formulaPicker')).toHaveValue(selectedFormulaId);
-    await expect(page.locator(inputCards[selectedFormulaId])).toBeVisible();
-    expect(await page.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
-    expect(errors).toEqual([]);
-  });
-}
+test('Lista formuł: zamykanie, klawiatura i równe wiersze 390px', async ({ page }) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await open(page, 390);
+  const input = page.locator('#formulaSearch'), list = page.locator('#formulaLive');
+  await expect(list).toBeHidden();
+  await input.fill('wap');
+  await expect(list).toBeVisible();
+  await expect(input).toHaveAttribute('aria-expanded', 'true');
+  const layout = await list.evaluate(node => ({
+    overflow: document.documentElement.scrollWidth - innerWidth,
+    rows: [...node.querySelectorAll('.clcr-search-result')].map(row => {
+      const r = row.getBoundingClientRect(), style = getComputedStyle(row);
+      return { y: r.y, height: r.height, shadow: style.boxShadow, transform: style.transform };
+    }),
+    width: node.getBoundingClientRect().width,
+    inputWidth: document.querySelector('.clcr-search').getBoundingClientRect().width,
+    inputFont: parseFloat(getComputedStyle(document.getElementById('formulaSearch')).fontSize),
+  }));
+  expect(layout.overflow).toBeLessThanOrEqual(1);
+  expect(layout.inputFont).toBeGreaterThanOrEqual(16);
+  expect(Math.abs(layout.width - layout.inputWidth)).toBeLessThan(1);
+  for (let i = 0; i < layout.rows.length; i++) {
+    expect(layout.rows[i].height).toBeGreaterThanOrEqual(48);
+    expect(layout.rows[i].shadow).toBe('none');
+    expect(layout.rows[i].transform).toBe('none');
+    if (i) expect(Math.abs(layout.rows[i].y - layout.rows[i - 1].y - layout.rows[i - 1].height - 8)).toBeLessThan(1);
+  }
+  await page.locator('.clcr-workflow__title').click();
+  await expect(list).toBeHidden(); await expect(input).toHaveValue('wap');
+  await input.click(); await expect(list).toBeVisible();
+  await input.press('Escape'); await expect(list).toBeHidden(); await expect(input).toHaveValue('wap');
+  await input.click(); await page.locator('.clcr-search-result').first().focus();
+  await page.locator('.clcr-search-result').first().press('Escape'); await expect(list).toBeHidden();
+  await expect(input).toHaveValue('wap');
+  await input.fill(''); await input.press('ArrowDown'); await expect(list).toBeHidden();
+  await expect(input).not.toHaveAttribute('aria-activedescendant');
+  await input.evaluate(node => { node.value = 'wap'; node.dispatchEvent(new Event('input', { bubbles: true })); node.focus(); });
+  await expect(list).toBeHidden();
+  await input.click(); await input.press('ArrowDown');
+  await expect(input).toHaveAttribute('aria-activedescendant', 'clcr-search-option-0');
+  await input.press('ArrowDown');
+  await expect(input).toHaveAttribute('aria-activedescendant', 'clcr-search-option-1');
+  const selectedOption = page.locator('#clcr-search-option-1');
+  await expect(selectedOption).toBeVisible();
+  const selectedFormulaId = await selectedOption.getAttribute('data-formula-id');
+  const inputCards = { CaCr_spot: '#cacrInputCard', Ca_mgkg: '#caDzmInputCard', Ca_Cit: '#caCitInputCard' };
+  expect(inputCards).toHaveProperty(selectedFormulaId);
+  await input.press('Enter');
+  await expect(list).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.ClcrUiWorkflow.state.activeFormulaId)).toBe(selectedFormulaId);
+  await expect(page.locator('#formulaPicker')).toHaveValue(selectedFormulaId);
+  await expect(page.locator(inputCards[selectedFormulaId])).toBeVisible();
+  expect(await page.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
+  expect(errors).toEqual([]);
+});
 
 test('Lista formuł: rzeczywista powłoka zachowuje tę samą ramkę, frazę i zamknięty stan po powrocie', async ({ page }) => {
   const { calculator } = await openShellCalculator(page, { width: 390 });

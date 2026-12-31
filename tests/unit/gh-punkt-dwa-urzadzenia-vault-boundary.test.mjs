@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyTreatmentPointVaultDelta, restoreTreatmentPointVaultBaseline } from '../../tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs';
 import { restoreGrowthRecoveryVaultBaseline } from '../../tools/growth-recovery-vault-delta.mjs';
+import { restoreRecoveryWaitVaultBaseline } from '../../tools/recovery-wait-vault-delta.mjs';
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const published = read('vilda_vault.js');
 // Nad tą warstwą leży odzyskanie pomiarów z wcześniejszej wizyty.
-const vault = restoreGrowthRecoveryVaultBaseline(published);
+const vault = restoreGrowthRecoveryVaultBaseline(restoreRecoveryWaitVaultBaseline(published));
 const between = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
 
 describe('P-GH-PUNKT-DWA-URZADZENIA • warstwa sejfu nad P-SLAD-USUNIECIA', () => {

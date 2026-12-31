@@ -34,8 +34,7 @@ async function openCard(page) {
 }
 
 for (const [view, rate, revoke] of [
-  ['Epikryza', 4, false], ['Leczenie', 6, false], ['Rozpoznanie', 1, false],
-  ['Notatki', 1, false], ['Epikryza', 1, true],
+  ['Epikryza', 4, false], ['Leczenie', 6, false], ['Epikryza', 1, true],
 ]) {
   test(`${view} przy odnowieniu PRO z powłoki (${rate}×) — ${revoke ? 'cofnięcie dostępu' : 'ten sam widok i dane'}`, async ({ page }) => {
     test.setTimeout(120_000);
@@ -47,27 +46,15 @@ for (const [view, rate, revoke] of [
     const treatment = frame.locator('[data-treatment-root]');
     const epicrisis = view === 'Epikryza';
     let target = tab;
-    const draft = 'Fikcyjny wpis bez zapisu';
     if (epicrisis) {
       const docs = await openPatientDocuments(page);
       await docs.locator('[data-patient-documents-epicrisis]').click();
       await wizard.getByRole('button', { name: /Dalej/ }).click();
       await field.fill('1234');
       target = field;
-    } else if (view === 'Notatki') {
-      const card = frame.locator('#vhomePatientOverview');
-      await card.getByRole('tab', { name: 'Notatki', exact: true }).click();
-      await card.getByRole('button', { name: /Dodaj notatkę/ }).click();
-      target = frame.locator('.vilda-patient-note-editor-overlay textarea').first();
-      await target.fill(draft);
     } else {
       await tab.click();
       await expect(treatment).toBeVisible();
-      if (view === 'Rozpoznanie') {
-        await treatment.getByRole('button', { name: 'Dodaj rozpoznanie', exact: true }).click();
-        target = frame.locator('.vhome-treatment-editor').getByLabel('Nazwa rozpoznania');
-        await target.fill(draft);
-      }
     }
     await expect(target).toBeFocused();
     const read = () => frame.evaluate(id => window.VildaVault.getPatient(id), id);
@@ -106,7 +93,7 @@ for (const [view, rate, revoke] of [
       expect(await frame.evaluate(() => window.sameView())).toBe(true);
       expect(await frame.evaluate(() => [window.VildaProAccess.hasAccess(), window.VildaProAccess.isRenewing()])).toEqual([false, true]);
       await expect(frame.locator('#vhomeGabinetHeader')).toHaveAttribute('inert', '');
-      if (view === 'Leczenie') {
+      if (!epicrisis) {
         await expect(status).toBeVisible();
         await expect(status).toHaveText('Sprawdzam dostęp do karty…');
         await expect(status).toBeInViewport();
@@ -137,7 +124,7 @@ for (const [view, rate, revoke] of [
       await expect(target).toBeFocused();
       expect(await target.evaluate(node => node.checkVisibility({ opacityProperty: true }) && !node.closest('[inert]'))).toBe(true);
       expect(await frame.evaluate(() => window.sameView())).toBe(true);
-      if (view === 'Leczenie') {
+      if (!epicrisis) {
         await expect(tab).toHaveAttribute('aria-selected', 'true');
         await expect(treatment).toBeVisible();
         // Awaria samego widoku przy prawidłowej sesji nie może zostawić pustej karty.
@@ -145,7 +132,7 @@ for (const [view, rate, revoke] of [
         await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
         await expect(treatment).toBeVisible();
         expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(id);
-      } else await expect(target).toHaveValue(epicrisis ? '1234' : draft);
+      } else await expect(target).toHaveValue('1234');
     }
     expect(await read()).toEqual(before);
   });

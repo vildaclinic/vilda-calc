@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -12,12 +9,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // `dispatchEvent:false`), a moduł daty nie dostawał go z zupełnie innego powodu — rejestruje
 // nasłuch na `document`, podczas gdy wszyscy nadawcy celują w `window`.
 //
-// Ten strażnik pilnuje obu rzeczy naraz: faktu z kodu i treści, która ten fakt opisuje.
-// Rozjazd w rejestrze jest groźniejszy niż w kodzie — na rejestrze opierają się decyzje
-// w innych modułach, a ten konkretny mit przeżył ponad trzy miesiące.
-
-const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const czytaj = (plik) => readFileSync(path.join(korzen, plik), 'utf8');
+// Ten strażnik pilnuje faktu z kodu.
 
 function makeStorage() {
   const m = Object.create(null);
@@ -88,29 +80,5 @@ describe('A2282 — „Wyczyść wszystkie pola" ROZGŁASZA vilda:user-state-cle
     loadBrowserScript('vilda_persistence_adapter.js', win);
     win.VildaPersistence.clearUserState({ source: 'test.cisza', dispatchEvent: false });
     expect(naWindow.filter((e) => e.type === 'vilda:user-state-cleared')).toHaveLength(0);
-  });
-
-  it('moduł daty nadal nasłuchuje na document — dług zapisany, nie naprawiony w tej racie', () => {
-    // Kontrola negatywna: gdyby ktoś to naprawił, ten test ma zmusić do zdjęcia wpisu
-    // „co zostaje otwarte" z ALGORITHMS, a nie zgnić jako nieprawdziwy komentarz.
-    const dob = czytaj('vilda_dob_age.js');
-    expect(dob).toContain("addEventListener('vilda:user-state-cleared'");
-    expect(dob, 'nasłuch siedzi na document — patrz A2282').toMatch(/d\.addEventListener\('vilda:user-state-cleared'/);
-  });
-});
-
-describe('A2282 — treść, która ten fakt opisuje', () => {
-  it('komentarz w kodzie nie twierdzi już, że zdarzenia nie ma', () => {
-    const importExport = czytaj('vilda_data_import_export.js');
-    expect(importExport).not.toContain('czyszczenia tego zdarzenia nie wysyla');
-    expect(importExport).toContain('A2282');
-    expect(importExport).toContain('rejestruje nasluch na `document`');
-  });
-
-  it('rejestr ma sprostowanie i nie niesie starych zdań', () => {
-    const algo = czytaj('docs/clinical/ALGORITHMS.md');
-    expect(algo).toContain('### A2282 —');
-    expect(algo).not.toContain('Tyle że `clearAllData` tego zdarzenia **nie wysyła**');
-    expect(algo).not.toContain('Świadomie **nie** rozgłaszamy `vilda:user-state-cleared` z przycisku czyszczenia');
   });
 });

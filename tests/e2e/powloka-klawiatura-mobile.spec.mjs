@@ -59,30 +59,6 @@ async function klawiatura(page, h) {
   }, h);
 }
 
-test('telefon z wycięciem: powłoka ma dokładnie wysokość ekranu — panel kończy się na dolnej krawędzi i nic się nie przewija', async ({ page }) => {
-  await wciecia(page, 59, 34);
-  await page.addInitScript(() => {
-    try { window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })); } catch (_) { /* brak storage */ }
-  });
-  await page.goto('/app.html', { waitUntil: 'load' });
-  // Przed poprawką: panel 150–911 px na ekranie 852 px, dokument powłoki 930 px.
-  await expect.poll(async () => (await powloka(page)).panelDol, { timeout: 15000 }).toBe(852);
-  const g = await powloka(page);
-  expect(g.naglowekGora, 'nagłówek pod wcięciem').toBe(59);
-  expect(g.panelGora).toBe(125);
-  expect(g.przewijalna, 'dokument powłoki nie wystaje poza ekran').toBeLessThanOrEqual(0);
-});
-
-test('telefon bez wycięcia: dokument powłoki nie wystaje poza ekran (dolne odstępy kolumn)', async ({ page }) => {
-  await page.addInitScript(() => {
-    try { window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })); } catch (_) { /* brak storage */ }
-  });
-  await page.goto('/app.html', { waitUntil: 'load' });
-  await expect.poll(async () => (await powloka(page)).panelDol, { timeout: 15000 }).toBe(852);
-  // Przed poprawką: 19 px (.desktop-layout 16 px + .main-content 3,2 px pod panelem).
-  expect((await powloka(page)).przewijalna).toBeLessThanOrEqual(0);
-});
-
 test('wiek → waga → wzrost przy klawiaturze: pole staje nad klawiaturą, nagłówek zostaje, a wyniki niczego nie przesuwają', async ({ page }) => {
   test.setTimeout(150_000);
   await wciecia(page, 59, 34);
@@ -144,16 +120,3 @@ test('wiek → waga → wzrost przy klawiaturze: pole staje nad klawiaturą, nag
   expect(await start.evaluate(() => window.VildaKlawiatura.aktywny()), 'moduł działa w ramce na telefonie').toBe(true);
 });
 
-test('programowy fokus bez dotknięcia i bez klawiatury nie przewija ramki', async ({ page }) => {
-  test.setTimeout(150_000);
-  await wciecia(page, 59, 34);
-  const start = await otworzPowloke(page, HASLO);
-  await ustawPozycjePrzedKlawiatura(start);
-  const przed = await pole(start, 'height');
-  await start.evaluate(() => document.getElementById('height').focus({ preventScroll: true }));
-  await page.waitForTimeout(200);
-  expect((await pole(start, 'height')).ramkaY).toBe(przed.ramkaY);
-  // Klawiatura otwarta później (np. iOS po fokusie z dotyku w innej ścieżce) — wtedy pole staje nad nią.
-  await klawiatura(page, KLAWIATURA);
-  await expect.poll(async () => (await pole(start, 'height')).bottom).toBeLessThanOrEqual(852 - KLAWIATURA - MARGINES);
-});

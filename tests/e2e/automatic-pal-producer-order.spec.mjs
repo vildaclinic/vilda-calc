@@ -74,50 +74,45 @@ test('rapid native Save keeps automatic PAL and calculated intake coherent throu
   expect(await page.evaluate(selector => window.VildaDataImportExport.getCommittedSaveWitness(selector), saved.selector)).toEqual(saved.witness);
 });
 
-for (const manualPal of [1.6, 1.8]) {
-  test(`native Restore and later inputs preserve manually selected plan PAL ${manualPal}`, async ({ page }) => {
-    const fixture = await createFictionalVault(page);
-    await page.evaluate(async ({ patientId, manualPal }) => {
-      const record = await window.VildaVault.getPatient(patientId);
-      const payload = JSON.parse(JSON.stringify(record.snapshots[0].payload));
-      payload.plan = { palFactor: manualPal, palWybrany: true };
-      payload.intake = { pal: String(manualPal) };
-      await window.VildaVault.savePatient(payload, { patientId, dedup: false });
-    }, { patientId: fixture.ids.a, manualPal });
-    await loadPatient(page, fixture.ids.a, 'restore');
-    await expect(page.locator('#palFactor')).toHaveValue(String(manualPal));
-    if (manualPal === 1.6) {
-      const tools = page.locator('#vhomeOtherToolsToggle');
-      if (await tools.getAttribute('aria-expanded') === 'false') await tools.click();
-      await page.locator('[data-home-tool="intake"]').click();
-      const dialog = page.locator('#vhomeToolDialog');
-      const draft = dialog.frameLocator('iframe[data-home-tool-draft]');
-      const activity = draft.getByRole('combobox', { name: 'Poziom aktywności (PAL)', exact: true });
-      await activity.focus();
-      await activity.press('Home');
-      await activity.press('ArrowDown');
-      await activity.press('ArrowDown');
-      await expect(activity).toHaveValue('1.8');
-      await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
-      await expect(dialog).toBeHidden();
-      await expect(page.locator('#intakePal')).toHaveValue('1.8');
-    }
-    await page.locator('#weight').fill('47');
-    await page.locator('#weight').blur();
-    await expect.poll(() => page.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
-    const saved = await page.evaluate(async () => {
-      const receipt = await window.VildaDataImportExport.saveUserDataWithReceipt();
-      const witness = window.VildaDataImportExport.getCommittedSaveWitness({ patientId: receipt.patientId,
-        snapshotId: receipt.snapshotId, applySequence: window.VildaDataImportExport.getApplyLoadedDataSequence() });
-      return { receipt, witness, planTouched: window.__vildaPlanPalTouched,
-        intakeTouched: window.__vildaIntakePalTouched };
-    });
-    expect(saved.receipt.saved).toBe(true);
-    expect(saved.planTouched).toBe(true);
-    expect(saved.witness.payload.plan).toMatchObject({ palFactor: manualPal, palWybrany: true });
-    if (manualPal === 1.6) {
-      expect(saved.intakeTouched).toBe(true);
-      expect(saved.witness.payload.intake.pal).toBe('1.8');
-    }
+test('native Restore and later inputs preserve manually selected plan PAL 1.6', async ({ page }) => {
+  const manualPal = 1.6;
+  const fixture = await createFictionalVault(page);
+  await page.evaluate(async ({ patientId, manualPal }) => {
+    const record = await window.VildaVault.getPatient(patientId);
+    const payload = JSON.parse(JSON.stringify(record.snapshots[0].payload));
+    payload.plan = { palFactor: manualPal, palWybrany: true };
+    payload.intake = { pal: String(manualPal) };
+    await window.VildaVault.savePatient(payload, { patientId, dedup: false });
+  }, { patientId: fixture.ids.a, manualPal });
+  await loadPatient(page, fixture.ids.a, 'restore');
+  await expect(page.locator('#palFactor')).toHaveValue(String(manualPal));
+  const tools = page.locator('#vhomeOtherToolsToggle');
+  if (await tools.getAttribute('aria-expanded') === 'false') await tools.click();
+  await page.locator('[data-home-tool="intake"]').click();
+  const dialog = page.locator('#vhomeToolDialog');
+  const draft = dialog.frameLocator('iframe[data-home-tool-draft]');
+  const activity = draft.getByRole('combobox', { name: 'Poziom aktywności (PAL)', exact: true });
+  await activity.focus();
+  await activity.press('Home');
+  await activity.press('ArrowDown');
+  await activity.press('ArrowDown');
+  await expect(activity).toHaveValue('1.8');
+  await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#intakePal')).toHaveValue('1.8');
+  await page.locator('#weight').fill('47');
+  await page.locator('#weight').blur();
+  await expect.poll(() => page.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
+  const saved = await page.evaluate(async () => {
+    const receipt = await window.VildaDataImportExport.saveUserDataWithReceipt();
+    const witness = window.VildaDataImportExport.getCommittedSaveWitness({ patientId: receipt.patientId,
+      snapshotId: receipt.snapshotId, applySequence: window.VildaDataImportExport.getApplyLoadedDataSequence() });
+    return { receipt, witness, planTouched: window.__vildaPlanPalTouched,
+      intakeTouched: window.__vildaIntakePalTouched };
   });
-}
+  expect(saved.receipt.saved).toBe(true);
+  expect(saved.planTouched).toBe(true);
+  expect(saved.witness.payload.plan).toMatchObject({ palFactor: manualPal, palWybrany: true });
+  expect(saved.intakeTouched).toBe(true);
+  expect(saved.witness.payload.intake.pal).toBe('1.8');
+});

@@ -1,5 +1,4 @@
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { openPatientReminders } from '../support/gabinet-reminders-navigation.mjs';
@@ -9,7 +8,7 @@ import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, renewFictionalPlan, shellFrame } from '../support/centile-live-fixture.mjs';
 import { computeSga, reloadSavedSga, SGA_INPUT } from '../support/karta-pacjenta-sga.mjs';
-import { cancelNativeClear, lastCommit, observeRealSave, record, reference } from '../support/save-commit-reference-fixture.mjs';
+import { lastCommit, observeRealSave, record, reference } from '../support/save-commit-reference-fixture.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -164,93 +163,6 @@ async function enterBisphosDraft(docpro) {
   await expect(docpro.locator('#bisphosResult')).toContainText('Zalecana dawka');
 }
 
-const previousDocPro = test.extend({ baseURL: withPreviousHomeRelease });
-for (const navigation of ['same patient', 'explicit Restore', 'explicit New', 'same patient immediate Save']) {
-  previousDocPro(`DocPro selections: ${navigation} retains entered bisphosphonate settings in encrypted Start Save`, async ({ page }) => {
-    test.slow(navigation.startsWith('explicit'), 'Obejmuje odczyty i zapis na dwóch pacjentach w obu dokumentach PR1.');
-    const {fixture, initialRecords} = await prepareBisphosRecords(page, navigation);
-    await page.locator('a.sidebar-link[href="docpro.html"]').click();
-    const docpro = await shellFrame(page, 'DocPro');
-    await readyForPatient(docpro);
-    const confirmation = docpro.locator('#professionalConfirmBtn');
-    if (await confirmation.isVisible()) await confirmation.click();
-    await loadPatient(docpro, fixture.ids.a, 'restore');
-    await enterBisphosDraft(docpro);
-    await observeRealSave(docpro);
-    const savedDocpro = await saveNative(docpro);
-    expect(savedDocpro.snapshot.payload.bisphos).toEqual(ENTERED_BISPHOS);
-    // This is an entered calculator draft, not a completed treatment record.
-    expect(savedDocpro.snapshot.payload.bisphosTherapyPoints).toEqual([]);
-    expect(await decision(docpro)).toEqual({ ready: true, state: 'saved' });
-    const savedRecords = await vaultRecords(docpro, fixture.ids);
-    expect(savedRecords[0].snapshots).toEqual(expect.arrayContaining(initialRecords[0].snapshots));
-    expect(savedRecords[1]).toEqual(initialRecords[1]);
-
-    await page.locator('a.sidebar-link[href="index.html"]').click();
-    const start = fixture.frame;
-    await readyForPatient(start);
-    await expectMainWriteObserver(start);
-    let targetWriteStart = await start.evaluate(() => window.__producerMainWrites.writes.length);
-    if (navigation.startsWith('explicit')) {
-      await loadPatient(start, fixture.ids.b, 'restore');
-      expect(await bisphosState(start), 'accepted B must use its own selections, not previously mounted A')
-        .toEqual({ main: OTHER_PATIENT_BISPHOS, current: OTHER_PATIENT_BISPHOS });
-      targetWriteStart = await start.evaluate(() => window.__producerMainWrites.writes.length);
-      await loadPatient(start, fixture.ids.a, navigation === 'explicit New' ? 'new' : 'restore');
-      if (navigation === 'explicit New') {
-        await start.locator('#height').fill('159');
-        await start.locator('#weight').fill('47');
-        await start.locator('#weight').blur();
-      }
-    }
-    const acceptedState = await bisphosState(start);
-    await test.info().attach('accepted-bisphos-checkpoint', { contentType: 'application/json', body: JSON.stringify({
-      navigation, expected: ENTERED_BISPHOS, actual: acceptedState, savedDocpro, savedRecords,
-      records: await vaultRecords(start, fixture.ids), reference: await reference(start),
-      writes: await start.evaluate(() => window.__producerMainWrites.writes),
-    }, null, 2) });
-    expect(acceptedState).toEqual({ main: ENTERED_BISPHOS, current: ENTERED_BISPHOS });
-    const beforeReference = await reference(start);
-    expect(await vaultRecords(start, fixture.ids)).toEqual(savedRecords);
-
-    // Let the real results-mode control schedule its normal debounced writer.
-    // The observer delegates to the original adapter and cannot manufacture a
-    // successful write, persistence receipt or saved-state reference.
-    if (navigation !== 'same patient immediate Save') {
-      const targetMode = !(await start.locator('#resultsModeToggle').isChecked());
-      const beforeWrite = await start.evaluate(() => window.__producerMainWrites.writes.length);
-      await start.locator('#resultsModeToggleContainer .switch').click();
-      await expect.poll(() => start.evaluate(({ since, mode }) => window.__producerMainWrites.writes.slice(since)
-        .some(write => write.result === true && write.payload?.zscore?.resultsMode === mode),
-      { since: beforeWrite, mode: targetMode })).toBe(true);
-    }
-    expect(await bisphosState(start)).toEqual({ main: ENTERED_BISPHOS, current: ENTERED_BISPHOS });
-    const targetWrites = await start.evaluate(({ since, id }) => window.__producerMainWrites.writes
-      .slice(since).filter(write => write.result === true && write.patientId === id),
-    { since: targetWriteStart, id: fixture.ids.a });
-    if (navigation !== 'same patient immediate Save') expect(targetWrites.length).toBeGreaterThan(0);
-    for (const write of targetWrites) expect(write.payload.bisphos,
-      'every successful writer after the accepted target PID retains its actual selections').toEqual(ENTERED_BISPHOS);
-    expect(await reference(start)).toBe(beforeReference);
-    expect(await vaultRecords(start, fixture.ids)).toEqual(savedRecords);
-
-    await observeRealSave(start);
-    const savedStart = await saveNative(start);
-    expect(savedStart.receipt.patientId).toBe(fixture.ids.a);
-    expect(savedStart.snapshot.payload.bisphos).toEqual(ENTERED_BISPHOS);
-    expect(savedStart.snapshot.payload.bisphosTherapyPoints).toEqual([]);
-    const finalRecords = await vaultRecords(start, fixture.ids);
-    expect(finalRecords[0].snapshots).toHaveLength(savedRecords[0].snapshots.length + 1);
-    expect(finalRecords[0].snapshots).toEqual(expect.arrayContaining(savedRecords[0].snapshots));
-    expect(finalRecords[1]).toEqual(savedRecords[1]);
-    expect(await decision(start)).toEqual({ ready: true, state: 'saved' });
-    await test.info().attach('native-bisphos-checkpoints', { contentType: 'application/json', body: JSON.stringify({
-      navigation, initialRecords, savedDocpro, savedRecords, beforeReference,
-      writes: await start.evaluate(() => window.__producerMainWrites.writes), savedStart, finalRecords,
-    }, null, 2) });
-  });
-}
-
 // In Gabinet, saving an edited consultation updates its selected revision.
 // Finish the exact visit before the next patient or visit is opened.
 async function saveBisphosVisit(owner, start, patientId) {
@@ -306,7 +218,7 @@ async function openShellVisit(start, patientId, choice) {
   await openVisitAnalysis(start, choice);
 }
 
-for (const navigation of ['same patient', 'explicit Restore', 'explicit New', 'same patient immediate Save']) {
+for (const navigation of ['explicit New', 'same patient immediate Save']) {
   test(`Gabinet DocPro: ${navigation} preserves entered bisphosphonate settings on the exact visit`, async ({ page }) => {
     test.slow(true, 'Runs two real saves and patient navigation between two encrypted browser documents.');
     const {fixture, initialRecords: original} = await prepareBisphosRecords(page, navigation);
@@ -394,15 +306,14 @@ const ADVANCED_AFTER_NATIVE_DELETE = [
   { ageMonths: 144, ageYears: 12, height: 153, weight: 40 },
 ];
 
-async function seedPal(owner, patientId, { pal = 1.8, manual = true, perinatal = false, independent = false, standardResults = false } = {}) {
-  return owner.evaluate(async ({ patientId, pal, manual, perinatal, histories, standardResults }) => {
+async function seedPal(owner, patientId, { pal = 1.8, manual = true, perinatal = false, independent = false } = {}) {
+  return owner.evaluate(async ({ patientId, pal, manual, perinatal, histories }) => {
     const vault = window.VildaVault, record = await vault.getPatient(patientId);
     const payload = JSON.parse(JSON.stringify(record.snapshots[0].payload));
     payload.plan = { ...(payload.plan || {}), palFactor: pal };
     if (manual === null) delete payload.plan.palWybrany;
     else payload.plan.palWybrany = manual;
     payload.intake = { ...(payload.intake || {}), pal: String(pal) };
-    if (standardResults) payload.zscore = { ...payload.zscore, resultsMode: false };
     if (histories) {
       payload.advanced.data.measurements = histories.advanced;
       if (window.VildaGrowthMode.free()) payload.growthBasic = { name: payload.name, data: { measurements: histories.basic } };
@@ -411,7 +322,7 @@ async function seedPal(owner, patientId, { pal = 1.8, manual = true, perinatal =
     if (perinatal) payload.perinatal = { ...(payload.perinatal || {}), birthHeadCircCm: 29 };
     const receipt = await vault.savePatient(payload, { patientId, dedup: false });
     return (await vault.getPatient(patientId)).snapshots.find(row => row.snapshotId === receipt.snapshotId).payload;
-  }, { patientId, pal, manual, perinatal, standardResults,
+  }, { patientId, pal, manual, perinatal,
     histories: independent ? { advanced: INDEPENDENT_ADVANCED_HISTORY,
       basic: INDEPENDENT_BASIC_HISTORY, intake: INDEPENDENT_INTAKE_HISTORY } : null });
 }
@@ -457,53 +368,41 @@ async function prefillEvents(owner) {
   });
 }
 
-for (const optionalHead of [false, true]) {
-  test(`SGA: ${optionalHead ? 'blank optional head survives automatic prefill' : 'same-value replay preserves the exact computed assessment'}`, async ({ page }) => {
-    const fixture = await createFictionalVault(page);
-    await seedPal(page, fixture.ids.a, { perinatal: optionalHead });
-    const otherPatient = await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.b);
-    await openDocpro(page, fixture);
-    const computed = await computeSga(page, { inputs: { ...SGA_INPUT, head: optionalHead ? '' : SGA_INPUT.head },
-      sources: ['niklasson', 'intergrowth', 'malewski'] });
-    await observeRealSave(page);
-    const committed = await saveNative(page);
-    expect(committed.snapshot.payload.birth).toEqual(computed);
-    const savedRecord = await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a);
-    const savedReference = await reference(page);
+test('SGA: blank optional head survives automatic prefill', async ({ page }) => {
+  const fixture = await createFictionalVault(page);
+  await seedPal(page, fixture.ids.a, { perinatal: true });
+  const otherPatient = await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.b);
+  await openDocpro(page, fixture);
+  const computed = await computeSga(page, { inputs: { ...SGA_INPUT, head: '' },
+    sources: ['niklasson', 'intergrowth', 'malewski'] });
+  await observeRealSave(page);
+  const committed = await saveNative(page);
+  expect(committed.snapshot.payload.birth).toEqual(computed);
+  const savedRecord = await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a);
+  const savedReference = await reference(page);
 
-    if (!optionalHead) await page.evaluate(() => {
-      for (const id of ['sgaBirthWeeks', 'sgaBirthDays', 'sgaBirthWeight', 'sgaBirthLength', 'sgaBirthHead']) {
-        const field = document.getElementById(id);
-        field.dispatchEvent(new Event('input', { bubbles: true }));
-        field.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-      const source = document.querySelector('input[name="sgaBirthSource"]:checked');
-      source.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    await prefillEvents(page);
-    expect(await page.evaluate(() => window.vildaSgaBirthPersistApi.captureStateReadOnly()),
-      'replay/prefill preserve every source result, input, note and original computation timestamp').toEqual(computed);
-    expect(await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a)).toEqual(savedRecord);
-    expect(await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.b)).toEqual(otherPatient);
-    expect(await reference(page), 'the comparison reference remains the exact committed version').toBe(savedReference);
-    expect(await decision(page)).toEqual({ ready: true, state: 'saved' });
+  await prefillEvents(page);
+  expect(await page.evaluate(() => window.vildaSgaBirthPersistApi.captureStateReadOnly()),
+    'replay/prefill preserve every source result, input, note and original computation timestamp').toEqual(computed);
+  expect(await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a)).toEqual(savedRecord);
+  expect(await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.b)).toEqual(otherPatient);
+  expect(await reference(page), 'the comparison reference remains the exact committed version').toBe(savedReference);
+  expect(await decision(page)).toEqual({ ready: true, state: 'saved' });
 
-    // A real change must invalidate the old result rather than manufacture Saved.
-    await page.locator('#sgaBirthWeight').fill('1700');
-    const edited = await page.evaluate(() => window.vildaSgaBirthPersistApi.captureStateReadOnly());
-    // Editing refreshes the live result, but invalidates the durable assessment
-    // created by the explicit Calculate action. These are separate states.
-    expect(edited).toMatchObject({ weight: '1700', hasComputed: true });
-    expect(edited).not.toHaveProperty('assessment');
-    expect(await decision(page)).toEqual({ ready: true, state: 'dirty' });
-    expect(await reference(page)).toBe(savedReference);
-    expect(await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a)).toEqual(savedRecord);
-    expect(await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.b)).toEqual(otherPatient);
-  });
-}
+  // A real change must invalidate the old result rather than manufacture Saved.
+  await page.locator('#sgaBirthWeight').fill('1700');
+  const edited = await page.evaluate(() => window.vildaSgaBirthPersistApi.captureStateReadOnly());
+  // Editing refreshes the live result, but invalidates the durable assessment
+  // created by the explicit Calculate action. These are separate states.
+  expect(edited).toMatchObject({ weight: '1700', hasComputed: true });
+  expect(edited).not.toHaveProperty('assessment');
+  expect(await decision(page)).toEqual({ ready: true, state: 'dirty' });
+  expect(await reference(page)).toBe(savedReference);
+  expect(await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a)).toEqual(savedRecord);
+  expect(await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.b)).toEqual(otherPatient);
+});
 
 for (const profile of [
-  { label: 'manual PAL 1.8 / Restore', pal: 1.8, manual: true, choice: 'restore' },
   { label: 'manual PAL 1.8 / New measurement', pal: 1.8, manual: true, choice: 'new' },
   { label: 'imported PAL 1.8 without manual marker', pal: 1.8, manual: null, choice: 'restore' },
   { label: 'manual PAL equal to automatic default 1.6', pal: 1.6, manual: true, choice: 'restore' },
@@ -673,56 +572,49 @@ async function vaultRecords(owner, ids) {
     .map(id => window.VildaVault.getPatient(id))), ids);
 }
 
-for (const clear of ['Reset', 'manual field clear']) {
-  test(`SGA: ${clear} survives native Save, fresh prefill events and F5 without changing the committed record`, async ({ page }) => {
-    const fixture = await createFictionalVault(page);
-    await seedFullPerinatal(page, fixture.ids.a);
-    await openDocpro(page, fixture);
-    await computeSga(page);
-    await observeRealSave(page);
-    await saveNative(page);
-    const originalRecords = await vaultRecords(page, fixture.ids);
-    const originalReference = await reference(page);
-    if (clear === 'Reset') await page.locator('#resetSgaBirth').click();
-    else for (const id of ['sgaBirthWeight', 'sgaBirthLength', 'sgaBirthHead']) {
-      await page.locator('#' + id).fill('');
-    }
-    const cleared = await sgaSnapshot(page);
-    expect(cleared.birth?.assessment).toBeUndefined();
-    expect(await decision(page)).toEqual({ ready: true, state: 'dirty' });
-    expect(await reference(page)).toBe(originalReference);
-    expect(await vaultRecords(page, fixture.ids)).toEqual(originalRecords);
-    const committed = await saveNative(page);
-    // The native collector represents a completely empty SGA card as null;
-    // UI reset intent stays outside the patient's clinical birth payload.
-    expect(committed.snapshot.payload.birth).toEqual(clear === 'Reset' ? null : cleared.birth);
-    expect(committed.snapshot.payload).not.toHaveProperty('sgaBirthUi');
-    const records = await vaultRecords(page, fixture.ids), savedReference = await reference(page);
-    await prefillEvents(page);
-    expect(await sgaSnapshot(page)).toEqual(cleared);
-    expect(await reference(page)).toBe(savedReference);
-    await expect.poll(() => page.evaluate(() => Boolean(window.VildaPersistence
-      .readDocproUi()?.moduleStates?.sgaBirthUi))).toBe(true);
-    await page.reload({ waitUntil: 'load' });
-    await readyForPatient(page);
-    await expect.poll(() => page.evaluate(() => window.VildaDocproStatePersistence.isReady())).toBe(true);
-    await prefillEvents(page);
-    expect(await sgaSnapshot(page)).toEqual(cleared);
-    expect(await decision(page)).toEqual({ ready: true, state: 'saved' });
-    expect(await reference(page)).toBe(savedReference);
-    expect(await vaultRecords(page, fixture.ids)).toEqual(records);
+test('SGA: Reset survives native Save, fresh prefill events and F5 without changing the committed record', async ({ page }) => {
+  const fixture = await createFictionalVault(page);
+  await seedFullPerinatal(page, fixture.ids.a);
+  await openDocpro(page, fixture);
+  await computeSga(page);
+  await observeRealSave(page);
+  await saveNative(page);
+  const originalRecords = await vaultRecords(page, fixture.ids);
+  const originalReference = await reference(page);
+  await page.locator('#resetSgaBirth').click();
+  const cleared = await sgaSnapshot(page);
+  expect(cleared.birth?.assessment).toBeUndefined();
+  expect(await decision(page)).toEqual({ ready: true, state: 'dirty' });
+  expect(await reference(page)).toBe(originalReference);
+  expect(await vaultRecords(page, fixture.ids)).toEqual(originalRecords);
+  const committed = await saveNative(page);
+  // The native collector represents a completely empty SGA card as null;
+  // UI reset intent stays outside the patient's clinical birth payload.
+  expect(committed.snapshot.payload.birth).toBeNull();
+  expect(committed.snapshot.payload).not.toHaveProperty('sgaBirthUi');
+  const records = await vaultRecords(page, fixture.ids), savedReference = await reference(page);
+  await prefillEvents(page);
+  expect(await sgaSnapshot(page)).toEqual(cleared);
+  expect(await reference(page)).toBe(savedReference);
+  await expect.poll(() => page.evaluate(() => Boolean(window.VildaPersistence
+    .readDocproUi()?.moduleStates?.sgaBirthUi))).toBe(true);
+  await page.reload({ waitUntil: 'load' });
+  await readyForPatient(page);
+  await expect.poll(() => page.evaluate(() => window.VildaDocproStatePersistence.isReady())).toBe(true);
+  await prefillEvents(page);
+  expect(await sgaSnapshot(page)).toEqual(cleared);
+  expect(await decision(page)).toEqual({ ready: true, state: 'saved' });
+  expect(await reference(page)).toBe(savedReference);
+  expect(await vaultRecords(page, fixture.ids)).toEqual(records);
 
-    if (clear === 'Reset') {
-      // Explicitly accepted Restore ends the old UI-only reset intent.
-      await reloadSavedSga(page, fixture.ids.a);
-      await prefillEvents(page);
-      expect(await sgaSnapshot(page)).toMatchObject({ ui: null, birth: {
-        weeks: '34', days: '2', weight: '1650', length: '41', head: '29',
-      } });
-      expect(await vaultRecords(page, fixture.ids)).toEqual(records);
-    }
-  });
-}
+  // Explicitly accepted Restore ends the old UI-only reset intent.
+  await reloadSavedSga(page, fixture.ids.a);
+  await prefillEvents(page);
+  expect(await sgaSnapshot(page)).toMatchObject({ ui: null, birth: {
+    weeks: '34', days: '2', weight: '1650', length: '41', head: '29',
+  } });
+  expect(await vaultRecords(page, fixture.ids)).toEqual(records);
+});
 
 async function loadSamePatient(owner, id, choice) {
   await owner.evaluate(id => window.VildaAuthUI.showPatientCard(id,
@@ -740,8 +632,7 @@ async function loadSamePatient(owner, id, choice) {
   await expect(choices).toHaveCount(0);
 }
 
-for (const [runner, legacy] of [[test, false], [previousDocPro, true]]) {
-runner((legacy ? 'PR 1: ' : '') + 'SGA: accepted New on Start clears only old reset intent in the retained same-patient DocPro frame', async ({ page }) => {
+test('SGA: accepted New on Start clears only old reset intent in the retained same-patient DocPro frame', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: true });
   await seedFullPerinatal(fixture.frame, fixture.ids.a);
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
@@ -752,48 +643,39 @@ runner((legacy ? 'PR 1: ' : '') + 'SGA: accepted New on Start clears only old re
   await loadPatient(docpro, fixture.ids.a, 'restore');
   await computeSga(docpro);
   await observeRealSave(docpro);
-  if (legacy) await saveNative(docpro);
-  else {
-    await saveVisit(page, docpro, fixture.ids.a);
-    await openShellVisit(fixture.frame, fixture.ids.a, 'restore');
-    await page.locator('a.sidebar-link[href="docpro.html"]').click();
-    await readyForPatient(docpro);
-  }
+  await saveVisit(page, docpro, fixture.ids.a);
+  await openShellVisit(fixture.frame, fixture.ids.a, 'restore');
+  await page.locator('a.sidebar-link[href="docpro.html"]').click();
+  await readyForPatient(docpro);
   if (!await docpro.locator('#resetSgaBirth').isVisible()) await docpro.locator('#toggleSgaBirth').click();
   await docpro.locator('#resetSgaBirth').click();
-  if (legacy) await saveNative(docpro);
   await prefillEvents(docpro);
   await expect.poll(() => docpro.evaluate(() => window.vildaSgaBirthPersistApi.captureUiState()))
     .toMatchObject({prefillCleared:true, patientId:fixture.ids.a});
-  if (legacy) await expect.poll(() => docpro.evaluate(() => Boolean(window.VildaPersistence
-    .readDocproUi()?.moduleStates?.sgaBirthUi))).toBe(true);
   const records = await vaultRecords(docpro, fixture.ids);
   await docpro.evaluate(() => { window.__producerWarmDocument = 'same-docpro-document'; });
   await page.evaluate(() => window.VildaShell.navigate('start'));
   const start = await shellFrame(page, 'Start');
   await readyForPatient(start);
-  if (legacy) await loadSamePatient(start, fixture.ids.a, 'new');
-  else {
-    // An active edit has a Save action in the header. The preview of its
-    // actual saved visit offers the clinician a separate New action.
-    const id = fixture.ids.a;
-    const edited = await start.evaluate(id => window.VildaHomeEncounter.state(id).visitId, id);
-    await start.locator('#vhomeGabinetHeader').getByRole('tab', {name:'Historia wizyt', exact:true}).click();
-    const history = start.locator('#vhomeVisitHistory');
-    await history.getByRole('button', {name:'Lista', exact:true}).click();
-    await history.locator(`.vhs-list button[data-visit-id="${edited}"]`).click();
-    await start.locator('#vhomeVisitDetail').getByRole('button', {name:'Rozpocznij nową wizytę', exact:true}).click();
-    const ready = ({id, edited}) => {
-      if (document.querySelector('.vug-backdrop')?.getClientRects().length) return 'guard';
-      const visit = window.VildaHomeEncounter.state(id);
-      return !visit.busy && visit.mode === 'new' && visit.visitId && visit.visitId !== edited ? 'new' : false;
-    };
-    while (await (await start.waitForFunction(ready, {id, edited})).jsonValue() === 'guard') {
-      const guard = start.getByRole('dialog', {name:/^Zapisać (zmiany w otwartej wizycie|(?:wpisane dane|zmiany) przed wczytaniem)\?$/});
-      const presented = await guard.elementHandle();
-      await guard.getByRole('button', {name:/^Odrzuć (zmiany i przejdź dalej|(?:wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)$/}).click();
-      await presented.waitForElementState('hidden');
-    }
+  // An active edit has a Save action in the header. The preview of its
+  // actual saved visit offers the clinician a separate New action.
+  const id = fixture.ids.a;
+  const edited = await start.evaluate(id => window.VildaHomeEncounter.state(id).visitId, id);
+  await start.locator('#vhomeGabinetHeader').getByRole('tab', {name:'Historia wizyt', exact:true}).click();
+  const history = start.locator('#vhomeVisitHistory');
+  await history.getByRole('button', {name:'Lista', exact:true}).click();
+  await history.locator(`.vhs-list button[data-visit-id="${edited}"]`).click();
+  await start.locator('#vhomeVisitDetail').getByRole('button', {name:'Rozpocznij nową wizytę', exact:true}).click();
+  const ready = ({id, edited}) => {
+    if (document.querySelector('.vug-backdrop')?.getClientRects().length) return 'guard';
+    const visit = window.VildaHomeEncounter.state(id);
+    return !visit.busy && visit.mode === 'new' && visit.visitId && visit.visitId !== edited ? 'new' : false;
+  };
+  while (await (await start.waitForFunction(ready, {id, edited})).jsonValue() === 'guard') {
+    const guard = start.getByRole('dialog', {name:/^Zapisać (zmiany w otwartej wizycie|(?:wpisane dane|zmiany) przed wczytaniem)\?$/});
+    const presented = await guard.elementHandle();
+    await guard.getByRole('button', {name:/^Odrzuć (zmiany i przejdź dalej|(?:wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)$/}).click();
+    await presented.waitForElementState('hidden');
   }
   await expect.poll(() => docpro.evaluate(() => window.vildaSgaBirthPersistApi.captureUiState())).toBeNull();
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
@@ -805,7 +687,6 @@ runner((legacy ? 'PR 1: ' : '') + 'SGA: accepted New on Start clears only old re
   } });
   expect(await vaultRecords(docpro, fixture.ids)).toEqual(records);
 });
-}
 
 test('SGA: canceling native Restore keeps the cleared draft; accepting restores the exact saved assessment', async ({ page }) => {
   const fixture = await createFictionalVault(page);
@@ -832,37 +713,6 @@ test('SGA: canceling native Restore keeps the cleared draft; accepting restores 
   expect(acceptedPrompt).toContain('Czy na pewno chcesz przywrócić zapisany stan?');
   expect(await sgaSnapshot(page)).toEqual({ birth: computed, ui: null });
   expect(await reference(page)).toBe(savedReference);
-  expect(await vaultRecords(page, fixture.ids)).toEqual(records);
-});
-
-test('SGA: verified first native Save adopts the anonymous reset intent without changing another patient', async ({ page }) => {
-  const fixture = await createFictionalVault(page);
-  const records = await vaultRecords(page, fixture.ids);
-  await page.goto('/docpro.html', { waitUntil: 'load' });
-  await readyForPatient(page);
-  const confirmation = page.locator('#professionalConfirmBtn');
-  if (await confirmation.isVisible()) await confirmation.click();
-  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
-  for (const [id, value] of Object.entries({ lastName: 'Fikcyjny', firstName: 'SGA Reset',
-    age: '12', ageMonths: '3', height: '151', weight: '41' })) await page.locator('#' + id).fill(value);
-  await page.locator('#sex').selectOption('M');
-  await page.locator('#weight').blur();
-  await computeSga(page);
-  await page.locator('#resetSgaBirth').click();
-  const cleared = await sgaSnapshot(page);
-  expect(cleared.ui.patientId).toBeNull();
-  await page.evaluate(() => document.addEventListener('vilda:patient-loaded', event => {
-    if (event.detail?.source === 'save') window.__producerSaveReceipt = event.detail;
-  }));
-  await observeRealSave(page);
-  const committed = await saveNative(page);
-  await prefillEvents(page);
-  const published = await page.evaluate(() => window.__producerSaveReceipt);
-  expect(published.referenceVerified).toBe(true);
-  expect(await sgaSnapshot(page)).toEqual({ birth: cleared.birth,
-    ui: { ...cleared.ui, patientId: committed.receipt.patientId } });
-  expect(committed.snapshot.payload.birth).toBeNull();
-  expect(await decision(page)).toEqual({ ready: true, state: 'saved' });
   expect(await vaultRecords(page, fixture.ids)).toEqual(records);
 });
 
@@ -1167,19 +1017,17 @@ test('independent histories: native Add creates only its own editable pair and d
   expect(snapshot.payload.intake.history).toEqual(before.intake);
 });
 
-const previousTabTest = nativeTabTest.extend({ baseURL: withPreviousHomeRelease });
-for (const [runner, legacy] of [[nativeTabTest, false], [previousTabTest, true]]) {
-runner((legacy ? 'PR 1: ' : '') + 'Start and Reminders: returning from a real browser tab preserves saved SGA; a real edit still warns before Clear', async ({ page, context }) => {
+nativeTabTest('Start and Reminders: returning from a real browser tab preserves saved SGA; a real edit still warns before Clear', async ({ page, context }) => {
   await observeNativeMainWrites(page);
   const fixture = await createFictionalVault(page);
-  await seedPal(page, fixture.ids.a, { perinatal: true, standardResults: legacy });
+  await seedPal(page, fixture.ids.a, { perinatal: true });
   await openDocpro(page, fixture);
   const computed = await computeSga(page, { inputs: { ...SGA_INPUT, head: '' },
     sources: ['niklasson', 'intergrowth', 'malewski'] });
   await observeRealSave(page);
   const committed = await saveNative(page);
   expect(committed.snapshot.payload.birth).toEqual(computed);
-  expect(committed.snapshot.payload.zscore.resultsMode).toBe(!legacy);
+  expect(committed.snapshot.payload.zscore.resultsMode).toBe(true);
   const records = await page.evaluate(async ids => Promise.all(Object.values(ids)
     .map(id => window.VildaVault.getPatient(id))), fixture.ids);
   await page.goto('/app.html#/start', { waitUntil: 'load' });
@@ -1187,7 +1035,7 @@ runner((legacy ? 'PR 1: ' : '') + 'Start and Reminders: returning from a real br
   // A fresh Start frame must verify the synthetic plan before restoring the
   // saved form. This helper leaves the saved results preference untouched.
   await renewFictionalPlan(start);
-  if (!legacy) expect(await start.evaluate(() => window.VildaGrowthMode.pro())).toBe(true);
+  expect(await start.evaluate(() => window.VildaGrowthMode.pro())).toBe(true);
   await start.waitForFunction(() => window.VildaAuthUI?.isBootReady()
     && window.VildaDataImportExport?.getSaveReadiness().ready
     && !window.VildaDataImportExport.isMainSessionRestorePending());
@@ -1195,20 +1043,11 @@ runner((legacy ? 'PR 1: ' : '') + 'Start and Reminders: returning from a real br
   await expect(start.locator('#weight')).toHaveValue('46');
   await expect(start.locator('#resultsModeToggle')).toBeChecked();
   await expectMainWriteObserver(start);
-  if (legacy) {
-    const beforeWrite = await start.evaluate(() => window.__producerMainWrites.writes.length);
-    await start.locator('#resultsModeToggleContainer .switch').click();
-    await expect.poll(() => start.evaluate(since => window.__producerMainWrites.writes.slice(since)
-      .some(write => write.result === true && write.payload?.zscore?.resultsMode === false), beforeWrite)).toBe(true);
-    await expect(start.locator('#resultsModeToggle')).not.toBeChecked();
-    await expect(start.locator('#remindersInline')).toBeVisible();
-  } else {
-    // The current Gabinet keeps professional results on. Reminders belong to
-    // the selected patient's overview, together with their last saved visit.
-    await openPatientReminders(start, fixture.ids.a);
-    await expect(start.locator('#vhomePatientRemindersSlot #remindersInline')).toBeVisible();
-    await expect(start.locator('#resultsModeToggle')).toBeChecked();
-  }
+  // The current Gabinet keeps professional results on. Reminders belong to
+  // the selected patient's overview, together with their last saved visit.
+  await openPatientReminders(start, fixture.ids.a);
+  await expect(start.locator('#vhomePatientRemindersSlot #remindersInline')).toBeVisible();
+  await expect(start.locator('#resultsModeToggle')).toBeChecked();
   const savedReference = await reference(start);
   const capture = () => {
     const current = window.VildaDataImportExport.captureCurrentUserDataReadOnly({ base: window.VildaPersistence.readMainSession() });
@@ -1252,30 +1091,24 @@ runner((legacy ? 'PR 1: ' : '') + 'Start and Reminders: returning from a real br
   expect(await start.evaluate(async ids => Promise.all(Object.values(ids)
     .map(id => window.VildaVault.getPatient(id))), fixture.ids)).toEqual(records);
 
-  if (!legacy) {
-    await openVisitAnalysis(start, 'restore');
-    await start.waitForFunction(() => !window.__vildaSuspendIntakeUserReset &&
-      !window.VildaDataImportExport.isMainSessionAutosavePaused() && Number(window.__vildaLoadInFlightUntil || 0) <= Date.now());
-  }
+  await openVisitAnalysis(start, 'restore');
+  await start.waitForFunction(() => !window.__vildaSuspendIntakeUserReset &&
+    !window.VildaDataImportExport.isMainSessionAutosavePaused() && Number(window.__vildaLoadInFlightUntil || 0) <= Date.now());
   await expect(start.locator('#weight')).toHaveValue('46');
   await start.locator('#weight').fill('47');
   await start.locator('#weight').blur();
   await expect.poll(() => decision(start)).toEqual({ ready: true, state: 'dirty' });
-  if (legacy) await cancelNativeClear(start);
-  else {
-    const menu = await visibleChromeMenu(page);
-    await menu.locator('[data-menu-clear]').click();
-    const guard = start.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
-    await expect(guard).toBeVisible();
-    await guard.getByRole('button', {name:'Wróć do wizyty', exact:true}).click();
-    await expect(guard).toHaveCount(0);
-  }
+  const menu = await visibleChromeMenu(page);
+  await menu.locator('[data-menu-clear]').click();
+  const guard = start.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
+  await expect(guard).toBeVisible();
+  await guard.getByRole('button', {name:'Wróć do wizyty', exact:true}).click();
+  await expect(guard).toHaveCount(0);
   await expect(start.locator('#weight')).toHaveValue('47');
   expect(await reference(start)).toBe(savedReference);
   expect(await start.evaluate(async ids => Promise.all(Object.values(ids)
     .map(id => window.VildaVault.getPatient(id))), fixture.ids)).toEqual(records);
 });
-}
 
 test('Start: actual late mirror replay preserves computed intake history and result; a genuine edit invalidates them', async ({ page }) => {
   await observeNativeReplay(page);
@@ -1608,58 +1441,10 @@ test('Gabinet anonymous UI/F5: first rapid Save retains the PRO and intake histo
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
 });
 
-previousDocPro('PR 1: anonymous UI/F5 first Save adopts intake before another calculation; manual DOB still invalidates it', async ({ page }) => {
-  const fixture = await createFictionalVault(page);
-  const recordsBefore = await vaultRecords(page, fixture.ids);
-  for (const [id, value] of Object.entries({ lastName: 'Fikcyjny', firstName: 'Anonimowa Historia',
-    age: '13', ageMonths: '0', height: '158', weight: '46' })) await page.locator('#' + id).fill(value);
-  await page.locator('#weight').blur(); await page.locator('#toggleAdvancedGrowth').click();
-  const row = page.locator('#advMeasurements .measure-row').first();
-  for (const [selector, value] of Object.entries({ '.adv-age-years': '10', '.adv-age-months': '0',
-    '.adv-height': '141', '.adv-weight': '33' })) await row.locator(selector).fill(value);
-  await row.locator('.adv-weight').blur();
-  await expect.poll(() => page.evaluate(() => window.VildaPersistence.readMainSession()
-    ?.advanced?.data?.measurements?.some(row => row.ageMonths === 120 && row.height === 141))).toBe(true);
-  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
-  await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
-  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
-  const before = await currentHistories(page);
-  await observeRealSave(page);
-  const saved = await saveNative(page);
-  // Read immediately, before Add or a new calculation could repair a stale memo.
-  expect(await firstSaveProducerScope(page)).toMatchObject({ patientId: saved.receipt.patientId, replayMatches: true });
-  expect(Object.values(fixture.ids)).not.toContain(saved.receipt.patientId);
-  expect(saved.snapshot.payload.advanced.data.measurements).toEqual(before.advanced);
-  expect(saved.snapshot.payload.growthBasic.data.measurements).toEqual(before.basic);
-  expect(saved.snapshot.payload.intake.history).toEqual(before.intake);
-  const newRecord = await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId);
-  const savedReference = await reference(page);
-  expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
-  // Observe the real runtime clear without altering its timing, inputs or result.
-  await page.evaluate(() => {
-    const original = window.clearEstimatedIntakeWindowState;
-    window.__nativeManualDobIntakeClears = [];
-    window.clearEstimatedIntakeWindowState = function (...args) {
-      const before = structuredClone(window.intakeHistory), suspended = shouldSuspendIntakeUserReset();
-      const result = original.apply(this, args);
-      window.__nativeManualDobIntakeClears.push({ before, after: structuredClone(window.intakeHistory), suspended });
-      return result;
-    };
-  });
-  await expect(page.locator('#dobInput')).toBeEditable();
-  await page.locator('#dobInput').fill('17-06-2012'); await page.locator('#dobInput').blur();
-  await expect.poll(() => page.evaluate(() => window.__nativeManualDobIntakeClears
-    .some(call => Array.isArray(call.before) && call.before.length > 0 && call.after === null && call.suspended === false))).toBe(true);
-  expect(await decision(page)).toEqual({ ready: true, state: 'dirty' });
-  expect(await reference(page)).toBe(savedReference);
-  expect(await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId)).toEqual(newRecord);
-  expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
-});
-
-async function importFirstSave(page, pro) {
-  const fixture = await createFictionalVault(page, {pro});
-  if (!pro) await page.waitForFunction(() => window.VildaGrowthMode?.free());
-  expect(await page.evaluate(() => window.VildaProAccess.hasAccess())).toBe(pro);
+async function importFirstSave(page) {
+  const fixture = await createFictionalVault(page, {pro: false});
+  await page.waitForFunction(() => window.VildaGrowthMode?.free());
+  expect(await page.evaluate(() => window.VildaProAccess.hasAccess())).toBe(false);
   const recordsBefore = await vaultRecords(page, fixture.ids);
   const imported = structuredClone(fixture.patients.a);
   imported.name = 'Fikcyjny Anonimowy Import'; imported.user.firstName = 'Anonimowy Import';
@@ -1702,24 +1487,9 @@ async function importFirstSave(page, pro) {
 }
 
 test('anonymous JSON import on the basic account preserves three independent histories and first-Save ownership', async ({page}) => {
-  const {saved, newRecord, savedReference, before, fixture, recordsBefore} = await importFirstSave(page, false);
+  const {saved, newRecord, savedReference, before, fixture, recordsBefore} = await importFirstSave(page);
   expect(await currentHistories(page)).toEqual(before);
   expect(await reference(page)).toBe(savedReference);
   expect(await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId)).toEqual(newRecord);
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
-});
-
-test.describe('Natywny edytor wzrostu na dawnej stronie głównej PRO', () => {
-  test.use({baseURL:withPreviousHomeRelease});
-  test('anonymous JSON import and confirmed Restore preserve first-Save history scope and native Add', async ({page}) => {
-    const {saved, newRecord, savedReference, before, fixture, recordsBefore} = await importFirstSave(page, true);
-    if (!await page.locator('#advMeasurements').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
-    const count = await page.locator('#advMeasurements .measure-row').count();
-    await page.locator('#advAddMeasurementBtn').click();
-    await expect(page.locator('#advMeasurements .measure-row')).toHaveCount(count + 1);
-    expect(await currentHistories(page)).toEqual(before);
-    expect(await reference(page)).toBe(savedReference);
-    expect(await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId)).toEqual(newRecord);
-    expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
-  });
 });

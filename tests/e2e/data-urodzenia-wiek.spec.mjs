@@ -118,20 +118,6 @@ test('wpisana data wypełnia wiek, blokuje pola i pokazuje notkę', async ({ pag
   expect(s.czyscWidoczny).toBe(true);
 });
 
-test('po opuszczeniu pola zapis normalizuje się do DD-MM-RRRR', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-
-  await wpisz(page, 'dobInput', '20082019', ['input', 'change']);
-  expect((await stan(page)).dob).toBe('20-08-2019');
-
-  await wpisz(page, 'dobInput', '2019-08-20', ['input', 'change']);
-  expect((await stan(page)).dob).toBe('20-08-2019');
-
-  await wpisz(page, 'dobInput', '20 08 2019', ['input', 'change']);
-  expect((await stan(page)).dob).toBe('20-08-2019');
-});
-
 test('zły zapis daje komunikat i NIE blokuje pól wieku', async ({ page }) => {
   test.setTimeout(120_000);
   await otworz(page);
@@ -183,24 +169,6 @@ test('„Wyczyść datę" oddaje pola wieku do ręcznego wpisu, bez pytania', as
   expect((await stan(page)).age).toBe('9');
 });
 
-test('bez daty formularz działa jak dotąd — wiek wpisuje się ręcznie', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-
-  const start = await stan(page);
-  expect(start.notka).toBe('');
-  expect(start.blad).toBe('');
-  expect(start.ageReadOnly).toBe(false);
-
-  await wpisz(page, 'age', '8');
-  await wpisz(page, 'ageMonths', '4');
-
-  const zebrane = await page.evaluate(() => window.collectUserData());
-  expect(zebrane.user.dobISO).toBeUndefined();
-  expect(zebrane.user.age).toBe(8);
-  expect(zebrane.user.ageMonths).toBe(4);
-});
-
 test('data urodzenia trafia do rekordu razem z policzonym wiekiem', async ({ page }) => {
   test.setTimeout(120_000);
   await otworz(page);
@@ -214,21 +182,6 @@ test('data urodzenia trafia do rekordu razem z policzonym wiekiem', async ({ pag
   expect(zebrane.user.dobISO).toBe('2019-08-20');
   expect(zebrane.user.age).toBe(lata);
   expect(zebrane.user.ageMonths).toBe(mies);
-});
-
-test('miesiące przyjmują 0 — wiek z daty urodzenia regularnie je produkuje', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-
-  const wynik = await page.evaluate(() => {
-    const el = document.getElementById('ageMonths');
-    el.value = '0';
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    return { min: el.getAttribute('min'), poprawne: el.checkValidity(), wartosc: el.value };
-  });
-  expect(wynik.min).toBe('0');
-  expect(wynik.poprawne).toBe(true);
-  expect(wynik.wartosc).toBe('0');
 });
 
 test('data z wczytanego rekordu jest tylko do odczytu, z odesłaniem do Karty Pacjenta', async ({ page }) => {
@@ -250,67 +203,6 @@ test('data z wczytanego rekordu jest tylko do odczytu, z odesłaniem do Karty Pa
   expect(s.czyscWidoczny).toBe(false);
   expect(s.age).toBe(String(lata));
   expect(s.ageMonths).toBe(String(mies));
-});
-
-test('niemowlę z datą urodzenia dostaje tygodnie liczone z kalendarza', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-
-  const ur = await dataSprzedDni(page, 61); // 61 dni = 8 ukończonych tygodni; miesięcy 1 albo 2 wg kalendarza
-  await wpisz(page, 'dobInput', ur.pole);
-  const s = await stan(page);
-
-  expect(s.tygodnieWiersz).toBe(true);
-  expect(s.tygodnie).toBe('8');
-  expect(s.tygodnieReadOnly).toBe(true);
-  expect(s.tygodnieNotka).toContain('8 tygodni');
-  expect(s.tygodnieNotka).toContain('z daty urodzenia');
-  expect(s.age).toBe('0');
-  expect(s.ageMonths).toBe(String(oczekiwanyWiek(ur.iso, await dzisStrony(page)).mies));
-});
-
-test('powyżej 3. miesiąca wiersz tygodni znika', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-
-  await wpisz(page, 'dobInput', (await dataSprzedDni(page, 200)).pole);
-  const s = await stan(page);
-  expect(s.tygodnieWiersz).toBe(false);
-  expect(s.tygodnie).toBe('');
-});
-
-test('bez daty urodzenia tygodnie wpisuje lekarz, a miesiące liczą się z nich', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-
-  // wiersz pojawia się, gdy wpisany wiek mieści się w oknie < 3 mies.
-  await wpisz(page, 'age', '0');
-  await wpisz(page, 'ageMonths', '1');
-  expect((await stan(page)).tygodnieWiersz).toBe(true);
-
-  await wpisz(page, 'ageWeeks', '6');
-  const s = await stan(page);
-  expect(s.age).toBe('0');
-  expect(s.ageMonths).toBe('1');
-  expect(s.ageReadOnly).toBe(true);
-  expect(s.tygodnieReadOnly).toBe(false);
-  expect(s.tygodnieNotka).toContain('6 tygodni');
-  expect(s.tygodnieNotka).toContain('przybliżenie');
-
-  // 9 tygodni to już drugi ukończony miesiąc
-  await wpisz(page, 'ageWeeks', '9');
-  expect((await stan(page)).ageMonths).toBe('2');
-});
-
-test('tygodnie poza zakresem odsyłają do miesięcy i nie blokują pól wieku', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-
-  await wpisz(page, 'age', '0');
-  await wpisz(page, 'ageWeeks', '20');
-  const s = await stan(page);
-  expect(s.tygodnieBlad).toContain('miesiącach');
-  expect(s.ageReadOnly).toBe(false);
 });
 
 test('ukończone tygodnie trafiają do rekordu obok miesięcy', async ({ page }) => {

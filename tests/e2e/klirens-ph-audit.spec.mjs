@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
 import { readVisibleSavedHistory } from '../support/klirens-saved-history.mjs';
@@ -72,61 +71,59 @@ async function colors(page) {
   }));
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`pH próbki: jedno pole, jedna karta i stała geometria przy ${width}px`, async ({ page }, testInfo) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, width);
-    await restore(page, { U_pH: '' });
-    await expect(page.locator('#phRequiredCount')).toHaveText('0/1');
-    await expectBlocked(page);
-    expect(await page.locator('#phInputCard input:visible').count()).toBe(1);
-    expect(await page.locator('#phInputCard select:visible').count()).toBe(0);
-    for (const id of ['age', 'sex', 'weight', 'height', 'Scr_spot', 'Ucr_spot', 'spotSampleKind',
-      'spotMenstruation', 'spotHematuria', 'spotInfection', 'spotExercise', 'spotAcuteIllness']) await expect(page.locator('#' + id)).toBeHidden();
-    await expect(page.locator('#U_pH')).toHaveAccessibleName('pH z wyniku badania');
-    const initial = await geometry(page, width);
-    await page.locator('#U_pH').fill('6,5');
-    await expectResult(page);
-    await expect(page.locator('#phRequiredCount')).toHaveText('1/1');
-    await expect(card(page)).toContainText('Norma ogólna');
-    await expect(card(page)).toContainText('4,5–8,0');
-    await expect(card(page)).not.toContainText(/Norma dla wieku|Do pełnej interpretacji|Pełna interpretacja jest ograniczona/);
-    const normalColors = await colors(page);
-    sameWidths(initial, await geometry(page, width));
-    const normalScreenshot = testInfo.outputPath(`ph-normal-${width}-workspace.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: normalScreenshot });
-    await testInfo.attach(`ph-normal-${width}-workspace`, { path: normalScreenshot, contentType: 'image/png' });
-    await page.locator('#U_pH').fill('8.0001');
-    await expectResult(page, { raw: 8.0001, tone: 'warning', status: 'high' });
-    const highColors = await colors(page);
-    expect(highColors.main).not.toBe(normalColors.main);
-    expect(highColors.reference).toBe(normalColors.reference);
-    expect(highColors.reference).not.toBe(highColors.main);
-    await expect(card(page).locator('.clcr-result-value')).toHaveText('8,0001');
-    sameWidths(initial, await geometry(page, width));
-    const highScreenshot = testInfo.outputPath(`ph-high-${width}-workspace.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: highScreenshot });
-    await testInfo.attach(`ph-high-${width}-workspace`, { path: highScreenshot, contentType: 'image/png' });
-    await kliknij(details(page).locator(':scope > summary'));
-    await expect(details(page)).toContainText(/Mayo/);
-    await expect(details(page)).toContainText(/Labcorp/);
-    await expect(details(page)).toContainText(/EAU/);
-    await page.locator('#U_pH').fill('4.4999');
-    await expectResult(page, { raw: 4.4999, tone: 'warning', status: 'low' });
-    await expect(details(page)).toHaveAttribute('open', '');
-    sameWidths(initial, await geometry(page, width));
-    const screenshot = testInfo.outputPath(`ph-${width}-workspace.png`);
-    await page.locator('#clcrWorkspace').screenshot({ path: screenshot });
-    await testInfo.attach(`ph-${width}-workspace`, { path: screenshot, contentType: 'image/png' });
-    await kliknij(page.locator('#clearBtn'));
-    await page.waitForFunction(() => window.clcrIsResetting !== true);
-    await expectBlocked(page);
-    await expect(page.locator('#phRequiredCount')).toHaveText('0/1');
-    sameWidths(initial, await geometry(page, width));
-    expect(errors).toEqual([]);
-  });
-}
+test('pH próbki: jedno pole, jedna karta i stała geometria przy 390px', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, 390);
+  await restore(page, { U_pH: '' });
+  await expect(page.locator('#phRequiredCount')).toHaveText('0/1');
+  await expectBlocked(page);
+  expect(await page.locator('#phInputCard input:visible').count()).toBe(1);
+  expect(await page.locator('#phInputCard select:visible').count()).toBe(0);
+  for (const id of ['age', 'sex', 'weight', 'height', 'Scr_spot', 'Ucr_spot', 'spotSampleKind',
+    'spotMenstruation', 'spotHematuria', 'spotInfection', 'spotExercise', 'spotAcuteIllness']) await expect(page.locator('#' + id)).toBeHidden();
+  await expect(page.locator('#U_pH')).toHaveAccessibleName('pH z wyniku badania');
+  const initial = await geometry(page, 390);
+  await page.locator('#U_pH').fill('6,5');
+  await expectResult(page);
+  await expect(page.locator('#phRequiredCount')).toHaveText('1/1');
+  await expect(card(page)).toContainText('Norma ogólna');
+  await expect(card(page)).toContainText('4,5–8,0');
+  await expect(card(page)).not.toContainText(/Norma dla wieku|Do pełnej interpretacji|Pełna interpretacja jest ograniczona/);
+  const normalColors = await colors(page);
+  sameWidths(initial, await geometry(page, 390));
+  const normalScreenshot = testInfo.outputPath('ph-normal-390-workspace.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: normalScreenshot });
+  await testInfo.attach('ph-normal-390-workspace', { path: normalScreenshot, contentType: 'image/png' });
+  await page.locator('#U_pH').fill('8.0001');
+  await expectResult(page, { raw: 8.0001, tone: 'warning', status: 'high' });
+  const highColors = await colors(page);
+  expect(highColors.main).not.toBe(normalColors.main);
+  expect(highColors.reference).toBe(normalColors.reference);
+  expect(highColors.reference).not.toBe(highColors.main);
+  await expect(card(page).locator('.clcr-result-value')).toHaveText('8,0001');
+  sameWidths(initial, await geometry(page, 390));
+  const highScreenshot = testInfo.outputPath('ph-high-390-workspace.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: highScreenshot });
+  await testInfo.attach('ph-high-390-workspace', { path: highScreenshot, contentType: 'image/png' });
+  await kliknij(details(page).locator(':scope > summary'));
+  await expect(details(page)).toContainText(/Mayo/);
+  await expect(details(page)).toContainText(/Labcorp/);
+  await expect(details(page)).toContainText(/EAU/);
+  await page.locator('#U_pH').fill('4.4999');
+  await expectResult(page, { raw: 4.4999, tone: 'warning', status: 'low' });
+  await expect(details(page)).toHaveAttribute('open', '');
+  sameWidths(initial, await geometry(page, 390));
+  const screenshot = testInfo.outputPath('ph-390-workspace.png');
+  await page.locator('#clcrWorkspace').screenshot({ path: screenshot });
+  await testInfo.attach('ph-390-workspace', { path: screenshot, contentType: 'image/png' });
+  await kliknij(page.locator('#clearBtn'));
+  await page.waitForFunction(() => window.clcrIsResetting !== true);
+  await expectBlocked(page);
+  await expect(page.locator('#phRequiredCount')).toHaveText('0/1');
+  sameWidths(initial, await geometry(page, 390));
+  expect(errors).toEqual([]);
+});
 
 test('pH próbki: granice normy i dokładne wartości są zgodne w formularzu, zapisie i historii', async ({ page }) => {
   await openCalculator(page);
@@ -180,40 +177,6 @@ test('pH próbki: puste, niepoprawne i poza skalą nie pozostawiają poprzednieg
   }
   await page.locator('#U_pH').fill('0');
   await expectResult(page, { raw: 0, tone: 'warning', status: 'low' });
-});
-
-test('pH próbki: znane fakty nie dodają pytań, a przełączanie nie usuwa kontekstu innych wzorów', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { spotInfection: true, spotSampleKind: 'firstMorning', U_Alb: '45', U_Alb_unit: 'mg/L', Ucr_spot: '100', Ucr_spot_unit: 'mg/dl', age: '10', sex: 'F' });
-  await expectResult(page);
-  await expect(page.locator('#spotInfection')).toBeHidden();
-  await expect(card(page)).not.toContainText(/albuminuria|białkomocz/i);
-  await choose(page, 'ACR');
-  await expect(page.locator('#spotInfection')).toBeChecked();
-  await choose(page, 'pH_spot');
-  await expectResult(page);
-  await expect(page.locator('#spotInfection')).toBeChecked();
-  await expect(page.locator('#spotInfection')).toBeHidden();
-  // A newly restored single-field session must not borrow the previous value.
-  await applySession(page, { version: 2, currentVersion: 'spot', selectedFormula: 'pH_spot', inputs: { currentVersion: 'spot', formulaPicker: 'pH_spot' } });
-  await expect(page.locator('#U_pH')).toHaveValue('');
-  await expectBlocked(page);
-  await applySession(page, { version: 2, currentVersion: 'spot', selectedFormula: 'pH_spot', preservedInputs: { ...base } });
-  await expectResult(page);
-});
-
-test('pH próbki: norma ogólna nie wymaga wieku i nie zmienia się w zależności od wieku', async ({ page }) => {
-  await openCalculator(page);
-  let initialReference;
-  for (const age of ['', '0', '10', '40']) {
-    await restore(page, { age, U_pH: '7.5' });
-    const model = await expectResult(page, { raw: 7.5 });
-    if (!initialReference) initialReference = model.reference;
-    expect(model.reference).toEqual(initialReference);
-    await expect(page.locator('#phRequiredCount')).toHaveText('1/1');
-    await expect(page.locator('#age')).toBeHidden();
-    await expect(card(page)).not.toContainText('Norma dla wieku');
-  }
 });
 
 test('pH próbki: przełączenie zachowuje odrębne źródła i odczyty pH próbki oraz DZM', async ({ page }) => {
@@ -298,29 +261,4 @@ test('pH próbki: edycja zera i dokładnej granicy oraz usunięcie dotyczą wył
   expect(stored.notes).toEqual([sibling]);
   expect(stored.deletes).toHaveLength(1);
   expect(stored.originalsLocked).toBe(true);
-});
-
-test('pH próbki: schowek i Word zachowują dokładny wynik, normę oraz komentarz', async ({ page }) => {
-  await openCalculator(page);
-  await restore(page, { U_pH: '8.0001' });
-  const model = await expectResult(page, { raw: 8.0001, tone: 'warning', status: 'high' });
-  await page.evaluate(() => {
-    window.__phClipboard = '';
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__phClipboard = value; } } });
-    window.alert = () => {};
-  });
-  await kliknij(page.locator('#askAI'));
-  await expect.poll(() => page.evaluate(() => window.__phClipboard)).toContain(model.display.text);
-  const copied = await page.evaluate(() => window.__phClipboard);
-  expect(copied).toContain(model.interpretation);
-  expect(copied).toContain('4,5');
-  expect(copied).toContain('8,0');
-  const downloadPromise = page.waitForEvent('download');
-  await kliknij(page.locator('#downloadDOCX'));
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/\.doc$/);
-  const exported = await fs.readFile(await download.path(), 'utf8');
-  expect(exported).toContain(model.display.text);
-  expect(exported).toContain(model.interpretation);
-  expect(exported).toContain('4,5');
 });

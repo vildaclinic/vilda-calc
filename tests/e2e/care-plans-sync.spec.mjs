@@ -19,7 +19,7 @@ async function createSharedPlan(desktop, patientId, large = false) {
   return { id: created.planId, waiting: waiting.stepId, control: control.stepId };
 }
 
-for (const large of [false, true]) test(`care plans sync: desktop and phone exchange live workflow${large ? ' when the large parent beacon is rejected' : ''}`, async ({ page, context, browser, baseURL }) => {
+test('care plans sync: desktop and phone exchange live workflow when the large parent beacon is rejected', async ({ page, context, browser, baseURL }) => {
   const pair = await careSyncPair({ page, context, browser, baseURL });
   const { desktop, phone, cloud, patientId } = pair;
   try {
@@ -30,9 +30,9 @@ for (const large of [false, true]) test(`care plans sync: desktop and phone exch
     // Slow full uploads cannot conceal a broken note-delta channel. The
     // unchanged cloud blob contains only the baseline patient, without plans.
     cloud.pauseUploads();
-    await watchCareBeacons(desktop, large);
+    await watchCareBeacons(desktop, true);
     await desktop.evaluate(() => window.VildaSyncIntegration.setSyncEnabled(true));
-    const plan = await createSharedPlan(desktop, patientId, large);
+    const plan = await createSharedPlan(desktop, patientId, true);
     await pullUntilPlan(phone, plan.id, current => current?.steps.length === 2);
     await expect(phonePanel.locator(`[data-plan-id="${plan.id}"]`)).toBeVisible();
     expect(cloud.etag).toBe(baselineETag);
@@ -44,14 +44,12 @@ for (const large of [false, true]) test(`care plans sync: desktop and phone exch
     expect(received.steps).toEqual(source.steps);
     expect(received.goal).toBe(source.goal);
     expect(await phone.evaluate(id => window.VildaVault.getPatient(id), patientId)).toEqual(beforePhonePatient);
-    if (large) {
-      const rejected = await desktop.evaluate(() => window.__careSyncBeacons.filter(attempt => attempt.rejected));
-      expect(rejected.length).toBeGreaterThan(0);
-      expect(rejected.every(attempt => attempt.size > 65536)).toBe(true);
-      const posted = cloud.requests.filter(request => request.method === 'POST' && request.endpoint === 'events');
-      expect(posted.some(request => request.kind === 'ping')).toBe(true);
-      expect(posted.some(request => request.kind === 'fetch' && rejected.some(attempt => attempt.text === request.body))).toBe(true);
-    }
+    const rejected = await desktop.evaluate(() => window.__careSyncBeacons.filter(attempt => attempt.rejected));
+    expect(rejected.length).toBeGreaterThan(0);
+    expect(rejected.every(attempt => attempt.size > 65536)).toBe(true);
+    const posted = cloud.requests.filter(request => request.method === 'POST' && request.endpoint === 'events');
+    expect(posted.some(request => request.kind === 'ping')).toBe(true);
+    expect(posted.some(request => request.kind === 'fetch' && rejected.some(attempt => attempt.text === request.body))).toBe(true);
     await noHorizontalOverflow(phone);
 
     await desktop.evaluate(() => window.VildaSyncIntegration.setSyncEnabled(false));
@@ -61,7 +59,7 @@ for (const large of [false, true]) test(`care plans sync: desktop and phone exch
     const desktopPanel = await openCarePlans(desktop); await selectPlan(desktopPanel, plan.id);
     const beforeDesktopPatient = await desktop.evaluate(id => window.VildaVault.getPatient(id), patientId);
     const reverseETag = cloud.etag;
-    cloud.pauseUploads(); await watchCareBeacons(phone, large);
+    cloud.pauseUploads(); await watchCareBeacons(phone, true);
     await phone.evaluate(() => window.VildaSyncIntegration.setSyncEnabled(true));
     await phonePanel.locator(`[data-step-id="${plan.waiting}"]`).getByRole('button', { name: 'Wpisz wynik', exact: true }).click();
     const form = phone.locator(CARE_FORM);

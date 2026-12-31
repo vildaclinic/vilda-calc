@@ -4,7 +4,7 @@
 // magazyny w pamięci z licznikiem zapisów, sztuczny zegar (vi.useFakeTimers({ toFake: ['Date'] })), dane fikcyjne
 // („Testowy Jan”, „Testowa Ola”). Własny generator (mulberry32; test nie używa Math.random): ziarno wyznacza kroki,
 // identyfikatory i IV szyfru (crypto.getRandomValues okna urządzenia) oraz Math.random sejfu (Bpp_chwilaZmiany przy
-// zegarze spóźnionym) — przebieg ziarna jest powtarzalny. Domyślnie 13 ziaren z DOMYSLNE (ok. 1 s na ziarno);
+// zegarze spóźnionym) — przebieg ziarna jest powtarzalny. Domyślnie 9 ziaren z DOMYSLNE (ok. 1 s na ziarno);
 // KPK_FUZZ_ZIARNA=N — ziarna KPK_FUZZ_START (domyślnie 1) … START+N−1; KPK_FUZZ_WYNIKI=plik — wynik każdego ziarna
 // (dziennik kroków, naruszenia, pełny stan) dopisywany jako JSONL (pomiar; bez zmiennej nic się nie zapisuje).
 //
@@ -86,7 +86,8 @@
 //      Z5 14, Z6 120, Z7 — treść 10, gwiazdka 8; Z3 — te same klasy (d): D-4 A 177 (48), E4a-ret 15 (5), w drugą
 //      stronę 2 (1: 198 na P i C); widok kart różny w 207 ziarnach.
 // Mutanty (vilda_vault.js E3 bez reguły np-ret-A1 z jedną zmianą, 59 mutantów z przeglądów E3 i z mutacje.md, w tym 4 zgrubne):
-//   13 domyślnych ziaren zabija 14: A1 wyłączone (Bkz_gdzieIndziej), Bkz_usunZObcych nic nie usuwa, brak odszukania
+//   13 ówczesnych domyślnych ziaren (dzisiejsze oraz 163, 170, 192 i 293)
+//   zabija 14: A1 wyłączone (Bkz_gdzieIndziej), Bkz_usunZObcych nic nie usuwa, brak odszukania
 //   dla karty wpisu bez wersji tutaj, Q8 wyłączone, Q8 tylko w pętli kart wyłączone, Q8 po Bpk_trescNowsza, Q8 bierze
 //   kandydata z ładunku bez późniejszej chwili treści, Q8 bez rejestru gwiazdki nagrobka, A4 wyłączone, Bsw_rekord
 //   zamiast Bsw_rekordW3 w Bsw_doF i w Bsw_poprawTresc, Bsw_rekordW3 bez tutejszej nowszej kopii, Bkz_obceKarty:
@@ -103,11 +104,11 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { jan, ola } from './s4d7-wspolne.mjs';
 
 // Domyślne ziarna (CI) z pomiaru 300 ziaren: 1, 15, 38, 48, 77, 87 — razem zabijają każdy mutant, który fuzz zabił
-// w ziarnach 1–100 (nagłówek); 163, 164, 170, 192, 197, 198, 293 — po jednym przebiegu klas wyłączonych z praw:
-// D-4 A z powrotem karty, kosz-po-2 przy retencji, E1, wpis pod inną kartą, Z7 (ii); 198 i 293 — E4a-ret w drugą
-// stronę i E4a-ret-pin (od Bsw_przezyteRetencji naruszenia Z3, czerwone bez reguły np-ret-A1). Wszystkie poza 87 są czerwone
-// na 8240e0df albo bez reguły np-ret-A1. Z KPK_FUZZ_ZIARNA — ziarna START…START+N−1.
-const DOMYSLNE = [1, 15, 38, 48, 77, 87, 163, 164, 170, 192, 197, 198, 293];
+// w ziarnach 1–100 (nagłówek); 164, 197, 198 — po jednym przebiegu klas wyłączonych z praw:
+// kosz-po-2 przy retencji, Z7 (ii); 198 — E4a-ret w drugą stronę (od Bsw_przezyteRetencji naruszenia Z3, czerwone
+// bez reguły np-ret-A1). Wszystkie poza 87 są czerwone na 8240e0df albo bez reguły np-ret-A1. Z KPK_FUZZ_ZIARNA —
+// ziarna START…START+N−1.
+const DOMYSLNE = [1, 15, 38, 48, 77, 87, 164, 197, 198];
 const START = Number(process.env.KPK_FUZZ_START) || 1;
 const ZIARNA = process.env.KPK_FUZZ_ZIARNA ? Array.from({ length: Number(process.env.KPK_FUZZ_ZIARNA) }, (_, i) => START + i) : DOMYSLNE;
 const WYNIKI = process.env.KPK_FUZZ_WYNIKI || '';

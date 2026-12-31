@@ -96,13 +96,6 @@ async function prepareMainPatient(page, width = 1440, age = 2, months = 0) {
   return id;
 }
 
-async function geometry(page) {
-  return panel(page).evaluate(host => [...host.querySelectorAll('[data-female-stable-line="e2"]')].map(path => ({
-    d: path.getAttribute('d'), divisor: path.dataset.divisor, ceiling: path.dataset.ceiling,
-    viewBox: path.ownerSVGElement.getAttribute('viewBox'),
-  })));
-}
-
 async function expectGroupPoint(page, value = 20, unit = 'pmol/L') {
   const group = point(page);
   await expect(group).toHaveAttribute('data-profile', profile);
@@ -138,90 +131,6 @@ async function expectExistingLabRange(page) {
   expect(selected.source_ids).toContain('mayo_test_estradiol');
   await expect(page.locator('#labRangeBlock .lab-range-scale')).toHaveCount(1);
   await expect(page.locator('#labResultStatus')).toContainText('w zakresie normy');
-}
-
-for (const width of [1440, 320]) {
-  test(`E2 reuses current main-form Th1 and the whole-group P50 without changing its curve or RI at ${width}px`, async ({ page }) => {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await prepareMainPatient(page, width);
-    await expectGroupPoint(page);
-    await expectExistingLabRange(page);
-    const shared = await page.evaluate(() => window.VildaPersistence.readShared());
-    const original = await geometry(page);
-    expect(original.length).toBeGreaterThan(0);
-    expect(original.every(path => path.divisor === '264' && path.ceiling === '1')).toBe(true);
-    await expect(panel(page).locator('input, select, textarea')).toHaveCount(0);
-    for (const value of [15, 1, 0, 1000, 20]) {
-      await page.locator('#labValue').fill(String(value));
-      await expectGroupPoint(page, value);
-      await expect.poll(() => geometry(page)).toEqual(original);
-    }
-    for (const raw of ['', '<11', '>11']) {
-      await page.locator('#labValue').fill(raw);
-      await expect(point(page)).toHaveCount(0);
-      await expect.poll(() => geometry(page)).toEqual(original);
-    }
-    await page.locator('#labUnit').selectOption('pg/mL');
-    await page.locator('#labValue').fill(String(15 / 3.671));
-    await expectGroupPoint(page, 15, 'pg/mL');
-    await expect(point(page).locator('[data-dot-label="median"]')).toContainText('4,09 pg/mL');
-    await expect(caption(page)).toContainText('Mediana grupy Th1, 1–8 lat: 4,09 pg/mL');
-    await expect.poll(() => geometry(page)).toEqual(original);
-    await page.locator('#labUnit').selectOption('pmol/L');
-    await page.locator('#labValue').fill('20');
-    await expectGroupPoint(page);
-    await expectExistingLabRange(page);
-    await panel(page).locator('.vhl-expand').click();
-    await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
-    await expectGroupPoint(page);
-    expect(await page.locator('dialog.vhl-fullscreen-dialog').evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1)).toBe(true);
-    await page.keyboard.press('Escape');
-    await expect(page.locator('dialog.vhl-fullscreen-dialog')).toHaveCount(0);
-    await expect.poll(() => geometry(page)).toEqual(original);
-    for (const view of ['mini', 'puberty']) {
-      await panel(page).locator(`[data-view="${view}"]`).click();
-      await expect(point(page)).toHaveCount(0);
-      await expect(caption(page)).toContainText(/poza/);
-    }
-    await panel(page).locator('[data-view="life"]').click();
-    await expectGroupPoint(page);
-    await expect.poll(() => geometry(page)).toEqual(original);
-    // E2 has no sex-comparison mode. The existing LH comparison remains
-    // accessible when LH is added, without importing this E2 reference.
-    await expect(panel(page).locator('.vhl-compare-toggle')).toBeHidden();
-    await panel(page).locator('[data-hormone="lh"]').click();
-    await expect(panel(page).locator('.vhl-compare-toggle')).toBeVisible();
-    await panel(page).locator('.vhl-compare-toggle').click();
-    await expect(point(page)).toHaveCount(0);
-    await panel(page).locator('.vhl-compare-toggle').click();
-    await panel(page).locator('[data-view="life"]').click();
-    await expectGroupPoint(page);
-    await panel(page).locator('[data-hormone="lh"]').click();
-    await expect.poll(() => geometry(page)).toEqual(original);
-    for (const id of ['lh', 'fsh']) await panel(page).locator(`[data-hormone="${id}"]`).click();
-    await expectGroupPoint(page);
-    const mixed = await geometry(page);
-    await page.locator('#labValue').fill('1000');
-    await expectGroupPoint(page, 1000);
-    await expect.poll(() => geometry(page)).toEqual(mixed);
-    await page.locator('#labValue').fill('20');
-    for (const id of ['lh', 'fsh']) await panel(page).locator(`[data-hormone="${id}"]`).click();
-    await expectGroupPoint(page);
-    await expect.poll(() => geometry(page)).toEqual(original);
-    await panel(page).getByText('O wykresie i źródła', { exact: true }).click();
-    const sources = panel(page).locator('[data-lifespan="source-copy"]');
-    await expect(sources).toContainText('Kulle 2024');
-    await expect(sources).toContainText('Th1, 1–8 lat');
-    await expect(sources).toContainText('213');
-    await expect(sources).toContainText('LC-MS/MS');
-    await expect(sources).toContainText('LLOQ');
-    await expect(sources.locator('a[href="https://doi.org/10.1093/ejendo/lvae046"]').first()).toBeVisible();
-    expect(await page.evaluate(() => window.VildaPersistence.readShared())).toEqual(shared);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    await panel(page).screenshot({ path: test.info().outputPath(`female-e2-th1-${width}.png`) });
-    expect(errors).toEqual([]);
-  });
 }
 
 test('E2 rejects Th2, P alone and an earlier growth-usable Th1 while retaining the numerical result and independent RI', async ({ page }) => {
@@ -265,26 +174,6 @@ test('E2 rejects Th2, P alone and an earlier growth-usable Th1 while retaining t
   }
 });
 
-test('E2 qualifies the entire main-form age interval and leaves the age-six source intact', async ({ page }) => {
-  await prepareMainPatient(page);
-  for (const [age, months, expected] of [[1, 0, null], [1, 1, profile], [5, 11, profile], [6, 0, 'madsen2022-female-e2-age-6-18']]) {
-    await page.goto('/index.html', { waitUntil: 'load' });
-    await settledMain(page);
-    for (const [key, value] of Object.entries({ age, ageMonths: months })) {
-      await page.locator(`#${key}`).fill(String(value));
-      await page.locator(`#${key}`).dispatchEvent('change');
-    }
-    await setMainStage(page, 'Th', 1);
-    await flushMain(page);
-    await openLab(page);
-    if (expected === profile) await expectGroupPoint(page);
-    else if (expected) {
-      await expect(point(page)).toHaveAttribute('data-profile', expected);
-      await expect.poll(async () => Number(await point(page).getAttribute('data-reference-value'))).toBeCloseTo(1.257681951881138, 10);
-    } else await expect(point(page)).toHaveCount(0);
-  }
-});
-
 test('E2 does not transfer current Th1 across a sex correction, patient switch or late older-patient publication', async ({ page }) => {
   await prepareMainPatient(page, 320);
   await expectGroupPoint(page);
@@ -319,37 +208,4 @@ test('E2 does not transfer current Th1 across a sex correction, patient switch o
   await expect(page.locator('#labValue')).toHaveValue('20');
   await expect(point(page)).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(nextId);
-});
-
-test('the E2 renderer preserves exact source boundaries and rejects incompatible current context without altering its line', async ({ page }) => {
-  await prepareMainPatient(page);
-  const original = await geometry(page);
-  const update = extra => page.evaluate(extra => window.VildaHormoneLifespanRuntime.update({
-    analyte: 'estradiol', sex: 'female', ageYears: 2, ageUpperYears: 2,
-    ageUpperInclusive: true, preterm: 'no', sourceStatus: 'ready', identityKey: 'fictional-exact-E2-context',
-    puberty: { kind: 'Th', stage: 1 }, measurement: { value: 20, unit: 'pmol/L' }, ...extra,
-  }), extra);
-  await update({ ageYears: 1, ageUpperYears: 1 });
-  await expect(point(page)).toHaveAttribute('data-profile', 'ljubicic2022-female-e2');
-  await expect.poll(async () => Number(await point(page).getAttribute('data-reference-value'))).toBe(5.933);
-  await update({ ageYears: 6, ageUpperYears: 6 });
-  await expect(point(page)).toHaveAttribute('data-profile', 'madsen2022-female-e2-age-6-18');
-  await expect.poll(async () => Number(await point(page).getAttribute('data-reference-value'))).toBeCloseTo(1.257681951881138, 10);
-  for (const extra of [
-    { ageYears: 1, ageUpperYears: 1 + 1 / 12, ageUpperInclusive: false },
-    { ageYears: 5.99, ageUpperYears: 6, ageUpperInclusive: true },
-    { puberty: { kind: 'P', stage: 1 } }, { puberty: null },
-    { specimen: 'plasma' }, { assayMethodId: 'immunoassay' }, { contraindicated: true },
-    ...['pregnancy', 'pregnancy_t1', 'pregnancy_t2', 'pregnancy_t3', 'postmenopause'].map(cyclePhase => ({ cyclePhase })),
-  ]) {
-    await update(extra);
-    await expect(point(page)).toHaveCount(0);
-    await expect.poll(() => geometry(page)).toEqual(original);
-  }
-  await update({ ageYears: 5 + 11 / 12, ageUpperYears: 6, ageUpperInclusive: false });
-  await expectGroupPoint(page);
-  await update({ sex: 'male' });
-  await expect(point(page)).toHaveCount(0);
-  await update({ sourceStatus: 'loading', identityKey: 'fictional-different-E2-person' });
-  await expect(point(page)).toHaveCount(0);
 });

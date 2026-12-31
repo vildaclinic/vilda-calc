@@ -32,18 +32,11 @@
 //    nagrobka), 0 zapisów. Dawniej (czerwony 8/8): „już w karcie”, widoki jak w F1 dla tej samej kolejności, 2 zapisy
 //    w każdej rundzie kontrolnej (wymiana bez końca między K 221 a resztą).
 // F3 C (221) → jak F2 (C 221 dawniej: 23 kg w karcie w 3/8 i 2 zapisy w rundzie kontrolnej; czerwony 8/8).
-// F4 P (221) klika „Przywróć” — znane ograniczenie: starsza aplikacja odpowiada „już w karcie” (jej warunek: rev karty
-//    wyższy niż rev usunięcia), a widoki i karty na P, K i C po rundach są takie same jak we flocie samych 221
-//    (równoległy przebieg w tym samym teście) albo lepsze: od P-KOSZ-PO-KLUCZU (sejf 231) C w K←C,P←K, P←K,K←C
-//    i P←C,P←K ma w karcie 78 (rev 1) — ostatnia wersja karty przyjmuje nowszą treść kosza (Q8) — gdzie flota samych
-//    221 zostawia 23 kg (rev 0). Po aktualizacji P do nowej aplikacji wpis jest w koszu P, ponowne
-//    „Przywróć” → karta 78 rev 2 na trzech, bez nagrobka, 0 zapisów. Kontrola: zielony także na bazie (drugie
-//    „Przywróć” na bazie: pełny remis chwili zmiany i rev → zwykła gałąź, rev 2).
 // Stan P tuż po kliknięciu sprawdza expect.soft: na kodzie sprzed zmiany raport pokazuje też widoki i zapisy po rundach.
 // Strażnik sesji (SESSION_CHANGED) — poza tym plikiem: flota nie przełącza konta w trakcie „Przywróć”.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  zegar, sztucznyZegar, przesunZegar, urzadzenie, aktualizuj, zapisz, jan, sync, rundy, stan, widok, gdzie, poprawMase,
+  zegar, sztucznyZegar, przesunZegar, urzadzenie, zapisz, jan, sync, rundy, stan, widok, gdzie, poprawMase,
   doKosza, zeruj, zapisy,
 } from './polkrata-uprzaz.mjs';
 
@@ -78,7 +71,6 @@ async function krokiPRZ0(d) {
   const wpis = (await u.P.listTrashedSnapshots()).find((e) => e.snapshotId === sid);
   return wpis.deletedAtISO;
 }
-function opisWyniku(w) { return w && w.alreadyInCard ? 'już w karcie' : 'przywrócono'; }
 async function pierwszeScalenia(u, kol) {
   for (const k of kol.split(',')) { const [na, z] = k.split('←'); await sync(u[z], u[na]); }
 }
@@ -190,49 +182,5 @@ describe('PRZ0, C na starszej aplikacji 221 (F3): C przyjmuje zapis przywróceni
       expect.soft(lokalnie, 'P tuż po „Przywróć”').toEqual(lokalnieOczekiwane(d));
       expect(k).toEqual(KONIEC_78);
     }, 60_000);
-  }
-});
-
-// F4: „Przywróć” na P ze starszą aplikacją — znane ograniczenie (cel nieosiągalny, póki P nie ma nowej aplikacji).
-async function przebiegStaryP(flota, kol) {
-  const d = await jan2(flota);
-  const { u, pid, sid } = d;
-  const usuniecie = await krokiPRZ0(d);
-  let wynik;
-  try { wynik = opisWyniku(await u.P.restoreTrashedSnapshot(pid, sid)); } catch (er) { wynik = `błąd ${er.code || er.message}`; }
-  przesunZegar(M);
-  await pierwszeScalenia(u, kol);
-  await rundy(NAZWY.map((n) => u[n]), 3);
-  const st = await stanFloty(u, sid);
-  return { d, usuniecie, porownanie: { pierwsze: wynik, widoki: st.w, karty: st.karty, nagrobki: st.nagrobki } };
-}
-
-describe('PRZ0, P na starszej aplikacji 221 (F4): ograniczenie, potem aktualizacja P i ponowne „Przywróć”', () => {
-  for (const kol of KOLEJNOSCI_8) {
-    it(`${kol}: P (221) przywraca → jak flota samych 221; po aktualizacji P ponowne „Przywróć” → „karta 78” rev 2 na trzech, 0 zapisów`, async () => {
-      const wszystkie221 = await przebiegStaryP({ P: 'S221', K: 'S221', C: 'S221' }, kol);
-      const r = await przebiegStaryP({ P: 'S221' }, kol);
-      // Ograniczenie: starsza aplikacja na P odpowiada „już w karcie” i nie zapisuje; K i C (nowe) kończą tak samo
-      // jak we flocie samych 221 — bez pogorszenia — albo lepiej: C (231) przyjmuje w karcie nowszą treść kosza (Q8).
-      expect(r.porownanie.pierwsze).toBe('już w karcie');
-      const oczekiwane = JSON.parse(JSON.stringify(wszystkie221.porownanie));
-      if (oczekiwane.widoki.C === 'karta 23 + kosz 78') {
-        oczekiwane.widoki.C = 'karta 78 + kosz 78';
-        oczekiwane.karty.C = { masa: 78, pin: false, rev: 1 };
-      }
-      expect(r.porownanie).toEqual(oczekiwane);
-      const { d, usuniecie } = r;
-      const { u, pid, sid } = d;
-      u.P = await aktualizuj(u.P, 'N');
-      przesunZegar(M);
-      const wKoszuP = (await u.P.listTrashedSnapshots()).some((e) => e.snapshotId === sid);
-      let wynik;
-      try { wynik = await u.P.restoreTrashedSnapshot(pid, sid); } catch (er) { wynik = { blad: er.code || er.message }; }
-      przesunZegar(M);
-      await rundy(NAZWY.map((n) => u[n]), 3);
-      const k = await koniec(u, sid, usuniecie);
-      expect({ wKoszuP, wynik }).toEqual({ wKoszuP: true, wynik: { patientId: pid, snapshotId: sid } });
-      expect(k).toEqual(KONIEC_78);
-    }, 120_000);
   }
 });

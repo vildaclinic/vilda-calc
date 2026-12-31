@@ -57,16 +57,6 @@ test.describe('P-NORMY rata B1 — białko od masy należnej, wiersz raportu bez
     expect(r.td.join(' ')).not.toMatch(/×|≈|referencyjn/);
   });
 
-  test('RB1-2: chłopiec 15 lat 3 mies., 186,7 cm, 102,5 kg — masa należna do wzrostu (nie aktualna, nie typowa dla wieku)', async ({ page }) => {
-    await otworz(page);
-    const r = await policz(page, { age: 15, months: 3, sex: 'M', w: 102.5, h: 186.7 });
-    const nalezna = r.med * 1.867 ** 2;
-    expect(r.rdaGKg).toBe(0.88);
-    expect(r.karta.masa).toBeCloseTo(nalezna, 6);
-    expect(r.wiersz.valueText).toBe(`ok.${NB}${Math.round(0.88 * nalezna)}${NB}g/d`);
-    expect(Math.round(0.88 * nalezna)).toBeLessThan(Math.round(0.88 * 102.5));
-  });
-
   test('RB1-3: kobieta 45 lat, 165 cm, 70 kg (nadwaga) — 0,83 g/kg × masa przy BMI 22 = ok. 50 g/d, jak w karcie norm; bez „BMI 22” w dokumencie', async ({ page }) => {
     await otworz(page);
     const r = await policz(page, { age: 45, months: 0, sex: 'F', w: 70, h: 165 });

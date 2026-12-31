@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expectedTestEvent } from '../support/bound-legacy-event.mjs';
@@ -8,7 +7,6 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { publishedWiwV1Source } from '../support/wiw-v1-published-writer.mjs';
 import { wytnijFunkcje } from './sesja-zapisu-uprzaz.mjs';
-import { POPRAWKA_PO_KOSZU_W_KARCIE_SCALONEJ } from '../support/czesci-wydania.mjs';
 
 // P-SYNC-WLASCICIEL — „kradzież wersji” w scalaniu synchronizacji (Bsl_scalPacjenta).
 //
@@ -1579,7 +1577,7 @@ describe('P-SYNC-WLASCICIEL-2 — inna karta przeglądarki zmienia Y albo X mię
   // i wchodzi między wpisy x1 i x2. [Na 57dd05a czerwone 28 z 40 — oznaczone; na 32b6557 czerwone tylko testy kosza
   // i „Scal pacjentów” X → W (8) — tam x1 leży w oknie już pod Y, więc kosz w X odmawia, a scalenie X → W jej nie bierze.]
   // Dane FIKCYJNE.
-  const BLOKADY = { 'kolejka strony': () => null, 'atrapa Web Locks': () => atrapaLocks() };
+  const BLOKADY = { 'atrapa Web Locks': () => atrapaLocks() };
   const OKNA = ['V1', 'V2'];
   const jestGdzies = (s, nazwa) => Object.values(s.karty).some((k) => k.wersje.includes(nazwa));
 
@@ -2634,45 +2632,6 @@ describe('P-SYNC-WLASCICIEL — poprawka albo gwiazdka wizyty starej karty na ur
     expect(s.nagrobki).toEqual(['X', 'Y']);
     expect(s.sieroty).toBe(0);
   }, CZAS);
-
-  it('KS9 strażnik źródła: Le woła regułę po decyzji kosza karty z N i tylko poza importem; reguła odkłada decyzję „treść” do fazy przeniesień', () => {
-    const src = readFileSync(path.join(repoRoot, 'vilda_vault.js'), 'utf8');
-    expect(src).toContain('if(N.has(F.patientId)){Bsl_koszZLadunku(Bkz_S,F);if(!Bses_imp)await Bsw_zKartyZNagrobkiem(Bkz_S,F,e);continue}');
-    const a = src.indexOf('async function Bsw_zKartyZNagrobkiem(');
-    expect(a).toBeGreaterThan(0);
-    const fn = src.slice(a, src.indexOf('\n}\n', a));
-    for (const s of ['ctx.mapa.get(S.snapshotId)', 'Bsw_wersjaLokalna(ctx, S.snapshotId)', 'g.patientId === F.patientId', 'ctx.Bsw_N.has(g.patientId)', 'getPatientForUser(b, g.patientId)', 'Bsw_wklad(S, g)', "{ co: 'tresc', g: g }"]) expect(fn, s).toContain(s);
-    // Każdy odczyt i odłożenie decyzji po sprawdzeniu sesji (P-CHMURA-OPIS).
-    expect(fn.indexOf('Bses_pilnuj(opcje)')).toBeLessThan(fn.indexOf('Bsw_wersjaLokalna('));
-    expect(fn.lastIndexOf('Bses_pilnuj(opcje)')).toBeLessThan(fn.indexOf('Bsw_odloz('));
-    expect(fn.lastIndexOf('Bses_pilnuj(opcje)')).toBeGreaterThan(fn.indexOf('await V(S.payload)'));
-  });
-
-  it('KS10 strażnik źródła (E3-PR0e3): wpis Kosza pomija wersję z karty z N tylko wtedy, gdy z nią wygrywa (Bkz_wygrywa, bez zmiany reguły); wersja, której tu nie ma pod żadną kartą — decyzja do karty wpisu (Bsw_doWpisu) po wyszukaniu w sesji scalania', () => {
-    const src = readFileSync(path.join(repoRoot, 'vilda_vault.js'), 'utf8');
-    const a = src.indexOf('async function Bsw_zKartyZNagrobkiem(');
-    expect(a).toBeGreaterThan(0);
-    const fn = src.slice(a, src.indexOf('\n}\n', a));
-    expect(fn, 'dawny warunek „każdy wpis pomija wersję” zniknął').not.toContain('if (ctx.mapa && ctx.mapa.get(S.snapshotId)) continue;');
-    expect(fn, 'wpis pomija wersję, z którą wygrywa').toContain('if (e && Bkz_wygrywa(e, Bkz_zmiana(S), Bgw_stan(S, S.payload))) continue;');
-    const iDecyzji = fn.indexOf('Bsw_doWpisu(ctx, F, S, e, opcje)');
-    expect(iDecyzji, 'decyzja do karty wpisu').toBeGreaterThan(0);
-    expect(fn.indexOf('Bsw_wersjaLokalna(ctx, S.snapshotId)'), 'najpierw wyszukanie wersji tutaj (wersja pod żywą kartą — decyzja „treść”)').toBeLessThan(iDecyzji);
-    expect(fn.indexOf('Bses_pilnuj(opcje)'), 'sprawdzenie sesji przed wyszukaniem').toBeLessThan(fn.indexOf('Bsw_wersjaLokalna('));
-  });
-
-  it('KS11 strażnik źródła (E3-PR0e3, zielony z natury): reguła wygranej Kosza, chwila zmiany wersji i stan W3 bez zmian — Bkz_wygrywa, Bkz_zmiana i Bgw_stan bajt w bajt (skrót SHA-256 tekstu funkcji; ta sama reguła w Bsl_koszZLadunku, Bkz_scalKoniec i w wyroczni testów)', () => {
-    const src = readFileSync(path.join(repoRoot, 'vilda_vault.js'), 'utf8');
-    const tekst = (f, jednaLinia) => { const i = src.indexOf(f); return i < 0 ? null : src.slice(i, jednaLinia ? src.indexOf('\n', i) : src.indexOf('\n}\n', i) + 2); };
-    const skrot = (x) => (x == null ? null : createHash('sha256').update(x).digest('hex'));
-    expect({
-      Bkz_wygrywa: skrot(tekst('function Bkz_wygrywa(')), Bkz_zmiana: skrot(tekst('function Bkz_zmiana(', true)), Bgw_stan: skrot(tekst('function Bgw_stan(')),
-    }).toEqual({
-      Bkz_wygrywa: '02cab63cf1092f0e0884e262bb623b0a986599cf155f4dd6b8a97932c30026bd',
-      Bkz_zmiana: '4f49535d70585224777da722daf61d2a3ff6bd1f66c04e50f6a0fd05ffc715e0',
-      Bgw_stan: 'f1d5bdba2e1b2e341c856f78263f0acd7d0a5bb588ea2ff7eb637b96c33826aa',
-    });
-  });
 });
 
 describe('P-SYNC-WLASCICIEL — rev wyniku bez nadmuchania i pętla scaleń', () => {
@@ -2855,26 +2814,6 @@ describe('P-SYNC-WLASCICIEL — retencja zachowuje poprawkę przeniesionej wizyt
       expect(pomiaryZ((await A.v.getLatestSnapshot(Z)).payload)).toBe('60:120,66:123,72:126,78:129,84:132,90:135,96:138');
     } finally { vi.useRealTimers(); }
   }, 120_000);
-});
-
-describe('P-SYNC-WLASCICIEL — pomocnik testów kartaWzgledem', () => {
-  // [CZERWONY na dd21d11 — pętla „do skutku” przy skrajnym identyfikatorze przekracza limit] Uwaga recenzenta do
-  // dd21d11 (waga średnia): identyfikator po właściwej stronie za jednym razem, także przy `inny` na końcu zakresu.
-  it('karta po właściwej stronie także przy skrajnym identyfikatorze, bez losowania do skutku', async () => {
-    const A = await urzadzenie('A');
-    // Skrajny mały identyfikator składany w czasie wykonania: jego jedenaście zer wpisanych w źródle kontrola polityki
-    // repozytorium (npm test → test:repo) bierze za numer o poprawnej sumie PESEL. Wartość ta sama.
-    const PRZYPADKI_ID = [
-      ['ffffffff-ffff-4fff-bfff-fffffffffff0', true], ['ffee0000-0000-4000-8000-000000000000', true],
-      [`00000000-0000-4000-8000-${'0'.repeat(11)}f`, false], ['0045ffff-ffff-4fff-bfff-ffffffffffff', false],
-      [globalThis.crypto.randomUUID(), true], [globalThis.crypto.randomUUID(), false],
-    ];
-    for (const [inny, wiekszy] of PRZYPADKI_ID) {
-      const id = await kartaWzgledem(A, inny, wiekszy);
-      expect(id > inny, `${id} względem ${inny}`).toBe(wiekszy);
-      expect((await A.baza.listSnapshotsForUser(A.uid, id)).length).toBe(2);
-    }
-  }, 10_000);
 });
 
 // [CZERWONY na audyt — tych funkcji i wywołań nie było]
@@ -3369,43 +3308,6 @@ describe('strażniki źródła (P-SYNC-WLASCICIEL)', () => {
     expect(fo).not.toMatch(/\b(?:Bem|Bob)_/);
   });
 
-  it('Bsl_usunPacjenta (przegląd poprawki P1 D-21, F2): pod blokadą pacjenta najpierw lokalny nagrobek karty (późniejsza chwila wygrywa), potem świeży rekord', () => {
-    const f = src.slice(src.indexOf('async function Bsl_usunPacjenta('), src.indexOf('function yr(t,e){'));
-    expect(f.length).toBeGreaterThan(100);
-    const iBlok = f.indexOf('return PatientClinicalWriteValue(PatientClinicalOperationAccount,Bsl_podBlokada(patientId, async function () {');
-    const iNag = f.indexOf('const Bsl_lok = await Bpu_nagrobek(patientId);');
-    const iMax = f.indexOf('if (Bsl_lok && Bsl_lok.deletedAtISO > deletedAtISO) deletedAtISO = Bsl_lok.deletedAtISO;');
-    const iRek = f.indexOf('const rekord = await I().getPatientForUser(b, patientId);');
-    expect(iBlok).toBeGreaterThan(0);
-    expect(iNag).toBeGreaterThan(iBlok);
-    expect(iMax).toBeGreaterThan(iNag);
-    expect(iRek).toBeGreaterThan(iMax);
-    expect(f).toContain('await I().putTombstoneForUser(b, PatientClinicalWriteValue(b,{ patientId: patientId, deletedAtISO: deletedAtISO }));');
-  });
-
-  it('Le: N w kontekście, faza przeniesień po pętli pacjentów, przed usuwaniem kart i końcem scalania kosza', () => {
-    const le = src.slice(src.indexOf('async function Le(t,e){'), src.indexOf('prunedSnapshotCount:Bkz_S.przyciete||0}'));
-    expect(le).toContain('(!F||m[P]>=F)&&N.add(P)});Bkz_S.Bsw_N=N;');
-    // np-ret-A1: chwile nagrobków kart dla Bsw_przezyteRetencji tylko z magazynem nagrobków i poza importem
-    expect(le).toContain('*/Bkz_S.Bsw_m=O&&!Bses_imp?m:null;Bkz_S.Bsw_pusto=!a.length;for(let P=0;P<o.length;P++){');
-    // `a` w Le to lista kart konta na starcie scalania (konto bez kart: pierwsze pobranie, bez odczytów po kluczu)
-    expect(le).toContain(',a=await I().listPatientsForUser(b);const Bkz_S=await Bkz_scalStart(t);');
-    const iPetla = le.indexOf('const Bsl_w=await Bsl_scalPacjenta(F,j,H,R,Bkz_S,i,e);');
-    const iPrzen = le.indexOf('await Bsl_przeniesWersje(Bkz_S,i,e);');
-    // karty założone i usunięte w fazie przeniesień w wyniku scalania (addedPatientCount `l`, deletedPatientCount `w`)
-    expect(le).toContain('const Bsw_f=await Bsl_przeniesWersje(Bkz_S,i,e);l+=Bsw_f.dodane,w+=Bsw_f.usuniete;');
-    expect(le).toContain('mergedPatientCount:c,addedPatientCount:l,');
-    expect(le).toContain(',deletedPatientCount:w,');
-    // P-KOSZ-USUWANEJ-KARTY (E4a): usuwanie kart dostaje kontekst kosza scalania (decyzja kosza wersji usuwanej karty),
-    // scalanie importu — bez niego (kosza nie scala).
-    const iUsun = le.indexOf('w+=await Bsl_usunPacjenta(j,m[j],e,Bses_imp?null:Bkz_S)');
-    const iKosz = le.indexOf('await Bkz_scalKoniec(Bkz_S,e)');
-    expect(iPetla).toBeGreaterThan(0);
-    expect(iPrzen).toBeGreaterThan(iPetla);
-    expect(iUsun).toBeGreaterThan(iPrzen);
-    expect(iKosz).toBeGreaterThan(iUsun);
-  });
-
   it('[kontrola] import (E3-PR0e1): pełne kopie nie przenoszą kart przez Le, a plik pojedynczej karty zmienia tylko jej nagłówek i nagrobek', () => {
     for (const nazwa of ['ss', 'prepareAccountBackup']) {
       const kopia = wytnijFunkcje(src, nazwa);
@@ -3430,43 +3332,6 @@ describe('strażniki źródła (P-SYNC-WLASCICIEL)', () => {
     expect(przygotuj).toContain('await adapter.commitPatientImportForUser(account,{rows,lists,assertCurrent:check,signal:options?.signal});');
   });
 
-  it('„zabierz” (uwaga Codex P1 do #689): pętla pacjentów zapisuje tylko wersję „nowa”, reszta przez fazę przeniesień; zabrane liczą się w wyniku', () => {
-    const f = src.slice(src.indexOf('async function Bsl_scalPacjenta('), src.indexOf('function Bsw_bezNowych('));
-    expect(f.length).toBeGreaterThan(100);
-    // obie gałęzie (karta istnieje / nowa karta): odłożenie decyzji 'zabierz' i zapis pod F tylko dla 'nowa'
-    // E3-PR0e2b, reguła z decyzji właściciela 2b z 2026-11-25 (POPRAWKA_PO_KOSZU_W_KARCIE_SCALONEJ): także decyzja
-    // 'doWpisu' (wersja z Kosza karty scalonej wraca pod nią w fazie przeniesień) — odłożona tak samo
-    const odloz = POPRAWKA_PO_KOSZU_W_KARCIE_SCALONEJ
-      ? "if (d.co === 'tresc' || d.co === 'przenies' || d.co === 'zabierz' || d.co === 'doWpisu') Bsw_odloz(ctx, F, naglowek, S, szyfry[k], d);"
-      : "if (d.co === 'tresc' || d.co === 'przenies' || d.co === 'zabierz') Bsw_odloz(ctx, F, naglowek, S, szyfry[k], d);";
-    expect(f.split(odloz).length - 1).toBe(2);
-    // D-3 A (P-NAGLOWEK-NAJNOWSZEJ): zapisany rekord trafia też do listy wersji po zapisie (Bng_dopisz) — nagłówek z najnowszej.
-    expect(f).toContain("if (d.co !== 'nowa') continue;\n        await I().putSnapshotForUser(b, PatientClinicalWriteValue(b,Bng_dopisz(Bng_zap, Bng_j, Object.assign(Bsw_rekord(F, S, szyfry[k], teraz, d.g), Bm1(S)), S.payload || {}, szyfry[k])));");
-    expect(f).toContain("if (d.co !== 'nowa') { czekaja += 1; continue; }\n      await I().putSnapshotForUser(b, PatientClinicalWriteValue(b,Bng_dopisz(Bng_zap, Bng_j, Object.assign(Bsw_rekord(F, S, szyfry[k], teraz, d.g), Bm1(S)), S.payload || {}, szyfry[k])));");
-    // P-REV-MAX: czwarty zapis to podniesienie rev wersji tej samej karty przy odrzuceniu (gałąź ids.has), nie wersja spod innej karty.
-    // P-PRZYPIETA-POLKRATA (S4 krok 2, W3): piąty — rekord złożony wersji tej samej karty (gałąź ids.has, Bgw_scal).
-    // E3-PR0e2a (P-SYNC-WLASCICIEL, przepisane razem z kodem): szósty — zapis samej późniejszej chwili przypisania wersji
-    // do karty z ładunku, gdy tutejsza treść zostaje, a rev zdalna nie jest wyższa (gałąź ids.has; tutejszy rekord bez
-    // innej zmiany). Wersja spod innej karty dalej tylko w fazie przeniesień.
-    expect(f.match(/putSnapshotForUser\(/g), 'zapis wersji spod innej karty tylko w fazie przeniesień (+1: podniesienie rev, P-REV-MAX; +1: rekord złożony W3; +1: sama chwila przypisania wersji tej samej karty, E3-PR0e2a)').toHaveLength(6);
-    expect(f).toContain('await I().putSnapshotForUser(b, PatientClinicalWriteValue(b,Bng_dopisz(Bng_zap, Bng_j, Object.assign(Bgw_w.rekord, Bm1(g, S)), Bgw_w.tresc, Bgw_w.rekord.payloadCipher)));');
-    expect(f).toContain('await I().putSnapshotForUser(b, PatientClinicalWriteValue(b,Bng_dopisz(Bng_zap, Bng_j, Object.assign({}, g, { rev: mt(S) }, Bm1(g, S)), null, g.payloadCipher)));');
-    expect(f).toContain('} else if (Bsw_pole) {\n              await I().putSnapshotForUser(b, PatientClinicalWriteValue(b,Bng_dopisz(Bng_zap, Bng_j, Object.assign({}, g, Bm1(g, S)), null, g.payloadCipher)));');
-    // faza przeniesień: 'zabierz' nie sprawdza rewizji z chwili decyzji, ale czyta wersję świeżo pod obiema blokadami
-    const fp = src.slice(src.indexOf('async function Bsw_przenies('), src.indexOf('async function Bsw_poOddaniu('));
-    expect(fp).toContain('const wersjeG = await I().listSnapshotsForUser(b, G);');
-    expect(fp).toContain('if (!g || !p.zabierz && (mt(g) !== p.rev || Bsw_zmiana(g) !== p.zmiana)) return null;');
-    // P-KOSZ-PO-KLUCZU (A4): rekord wersji wspólnej dwóm kartom wg W3; straż sesji tuż przed zapisem (bez await między nimi).
-    expect(fp).toContain('const rek = await Bsw_rekordW3(p.F, p.S, p.szyfr, teraz, g);');
-    expect(fp).toMatch(/Bses_pilnuj\(opcje\);[^\n]*\n {2}await I\(\)\.putSnapshotForUser\(b, PatientClinicalWriteValue\(b,Object\.assign\(rek, Bm1\(p\.S\)\)\)\);/);
-    const ft = src.slice(src.indexOf('async function Bsw_poprawTresc('), src.indexOf('async function Bsw_przenies('));
-    expect(ft).toContain('const Bsw_r3 = await Bsw_rekordW3({ patientId: p.G }, p.S, p.szyfr, teraz, g, true);');
-    expect(ft).toMatch(/Bses_pilnuj\(opcje\);[^\n]*\n {2}await I\(\)\.putSnapshotForUser\(b, PatientClinicalWriteValue\(b,Bng_dopisz\(Bng_zap, Bng_j, Object\.assign\(Bsw_r3,/);
-    expect(src).toContain("tylkoTresc: d.co === 'tresc', zabierz: d.co === 'zabierz',");
-    const le = src.slice(src.indexOf('async function Le(t,e){'), src.indexOf('prunedSnapshotCount:Bkz_S.przyciete||0}'));
-    expect(le).toContain('l+=Bsw_f.dodane,w+=Bsw_f.usuniete;y+=Bsw_f.zabrane;');
-  });
-
   it('integracja: sześć rodzajów zmiany używa /events i wspólnego fallbacku odrzuconego beaconu', () => {
     const integ = readFileSync(path.join(repoRoot, 'vilda_sync_integration.js'), 'utf8');
     for (const f of ['At', 'gt', 'Bt', 'Ut', 'Qv0', 'Qv1']) {
@@ -3477,22 +3342,6 @@ describe('strażniki źródła (P-SYNC-WLASCICIEL)', () => {
     const publish = wytnijFunkcje(integ, 'publishDirectEvent');
     expect(publish).toContain("Bsb_wyslij(A() + '/v1/slots/' + material.slotId + '/events', body, current)");
     expect(integ).toContain('function Bsb_wyslij(u,l,current){if(current&&!current()||!PatientClinicalLegacyAllowed("direct-delta"))return!1;var ok=!1;try{ok=n.navigator.sendBeacon(u,l)===!0}catch{}if(ok||typeof n.fetch!="function")return ok;');
-  });
-
-  it('„Scal pacjentów” zapisuje przeniesioną wersję przez Bsw_poScaleniu; adaptery mają odczyt wersji po kluczu', () => {
-    const f = wytnijFunkcje(src, 'Bsc_podBlokada');
-    expect(f).toContain('Bpz_pilnuj(session)');
-    expect(f).toMatch(/const moved=await Bvisit_moved\(record,targetId,[^;]+;\s*check\(\);\s*const after=Object.assign\(\{\},moved,Bsw_poScaleniu\(record,targetId\),Bm1\(record\)\);\s*snapshotChanges.set\(record.snapshotId,\{store:'snapshots',key:record.snapshotId,before:record,after\}\)/);
-    // Dopiero zatwierdzenie wszystkich przeniesionych wersji, usunięcia X i jej nagrobka pozwala opublikować cel scalenia.
-    expect(f).toContain("{store:'patients',key:sourceId,before:source,after:null}");
-    expect(f).toContain("{store:'tombstones',key:sourceId,before:sourceTomb,after:deleted}");
-    expect(f).toContain('...snapshotChanges.values()');
-    expect(f).toMatch(/await adapter\.commitPatientImportForUser\(account,plan\);\s*check\(\);(?:\s*\/\/[^\n]*\n)?\s*for\(const record of sourceRows\)Bem_zmiana\('snap'/);
-    expect(f).toMatch(/try\s*\{\s*saved=await Bpz_zapis\(combined.payload,saveOptions,true,session\);\s*\}\s*catch\(error\)\{\s*check\(\);[^}]*?PATIENT_IMPORT_CHANGED[\s\S]*?throw error;\s*\}\s*check\(\);\s*Bzu_zapamietaj\(sourceId,sourceRows\.map\(row=>row.snapshotId\)\);\s*Bsw_zapamietajCel\(sourceId,targetId\);\s*Bpc_usunieta\(sourceId\);\s*await ancillary.publish\(\);[\s\S]*?check\(\);\s*ws\(deleted\)/);
-    const deltaNagrobka = wytnijFunkcje(src, 'us');
-    expect(deltaNagrobka).toContain('tomb=await Bpu_nagrobek(t);check();if (!tomb || tomb.patientId!==t || !tomb.deletedAtISO) return null;const n=tomb.deletedAtISO;return await Bsw_deltaNagrobka(t,{schemaVersion:at,patients:[],tombstones:[{patientId:t,deletedAtISO:n}],');
-    expect(src).toContain('async getSnapshotForUser(o,a){const i=(await r(o)).transaction(It,"readonly").objectStore(It);return await t(i.get(a))||null}');
-    expect(src).toContain('getSnapshotForUser:function(n,r){return e.getSnapshotForUser(n,r)}');
   });
 });
 

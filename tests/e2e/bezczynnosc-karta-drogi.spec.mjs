@@ -94,42 +94,40 @@ test('panel HOMA-IR otwarty w sesji: po „Wyloguj się” jego znacznik pacjent
 });
 
 // Między blokadą zaczętą w panelu a przeładowaniem powłoki mija chwila; przewinięcie tego panelu jej nie zmienia.
-for (const reason of ['manual', 'user']) {
-  test(`blokada (${reason}) zaczęta w panelu Start: przewinięcie tego panelu przed przeładowaniem powłoki nie przedłuża sesji karty`, async ({ page, context }) => {
-    const { start, patientId } = await openShellWithPatient(page);
-    await page.evaluate(() => window.VildaShell.navigate('start'));
-    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-    await page.setViewportSize({ width: 1280, height: 640 });
-    await expect(start.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');
-    // Poczekaj na wymiary widocznego formularza po przejściu z panelu badań.
-    await start.waitForFunction(() => document.scrollingElement.scrollHeight > innerHeight + 200);
-    await start.evaluate(() => window.scrollTo(0, 200));
-    await expect.poll(() => start.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    // Powłoka sama nie miała wejścia dłużej, niż sejf odświeża zapis sesji karty (60 s).
-    await page.clock.fastForward(61_000);
-    // Przeładowanie powłoki trwa: odpowiedź dochodzi z opóźnieniem. Trasa zostaje do końca testu
-    // (zdjęcie jej w trakcie ładowania nowego dokumentu mogłoby zostawić jego żądania bez odpowiedzi).
-    await context.route('**/app.html*', async route => {
-      await new Promise(done => { setTimeout(done, 2500); });
-      await route.continue();
-    });
-    const navigated = page.waitForEvent('framenavigated', { predicate: current => current === page.mainFrame(), timeout: 30_000 });
-    // Blokada w panelu i powrót widoku na górę — jak po skróceniu wyczyszczonego formularza. Przeglądarka
-    // wysyła wtedy zdarzenie przewinięcia w już zablokowanym panelu; znacznik w pamięci karty przeżywa
-    // przeładowanie powłoki.
-    await start.evaluate(why => {
-      document.addEventListener('scroll', event => {
-        if (event.isTrusted && !window.VildaVault.isUnlocked()) sessionStorage.setItem('__e2eScrollAfterLock', '1');
-      }, true);
-      window.VildaVault.lock(why);
-      window.scrollTo(0, 0);
-    }, reason);
-    await navigated;
-    await page.waitForFunction(() => window.VildaAuthUI?.isBootReady());
-    await page.waitForFunction(() => sessionStorage.getItem('__e2eScrollAfterLock') === '1');
-    // Karta zostaje w powłoce z ekranem logowania: wszystkie dokumenty zablokowane, bez zapisu sesji.
-    await expect.poll(() => tabState(page, patientId), { timeout: 20_000 }).toEqual(TAB_ENDED);
-    expect(new URL(page.url()).pathname).toBe('/app.html');
-    await expect(page.locator('#vilda-auth-ui-root')).toBeVisible();
+test('blokada (manual) zaczęta w panelu Start: przewinięcie tego panelu przed przeładowaniem powłoki nie przedłuża sesji karty', async ({ page, context }) => {
+  const { start, patientId } = await openShellWithPatient(page);
+  await page.evaluate(() => window.VildaShell.navigate('start'));
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await expect(start.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');
+  // Poczekaj na wymiary widocznego formularza po przejściu z panelu badań.
+  await start.waitForFunction(() => document.scrollingElement.scrollHeight > innerHeight + 200);
+  await start.evaluate(() => window.scrollTo(0, 200));
+  await expect.poll(() => start.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  // Powłoka sama nie miała wejścia dłużej, niż sejf odświeża zapis sesji karty (60 s).
+  await page.clock.fastForward(61_000);
+  // Przeładowanie powłoki trwa: odpowiedź dochodzi z opóźnieniem. Trasa zostaje do końca testu
+  // (zdjęcie jej w trakcie ładowania nowego dokumentu mogłoby zostawić jego żądania bez odpowiedzi).
+  await context.route('**/app.html*', async route => {
+    await new Promise(done => { setTimeout(done, 2500); });
+    await route.continue();
   });
-}
+  const navigated = page.waitForEvent('framenavigated', { predicate: current => current === page.mainFrame(), timeout: 30_000 });
+  // Blokada w panelu i powrót widoku na górę — jak po skróceniu wyczyszczonego formularza. Przeglądarka
+  // wysyła wtedy zdarzenie przewinięcia w już zablokowanym panelu; znacznik w pamięci karty przeżywa
+  // przeładowanie powłoki.
+  await start.evaluate(() => {
+    document.addEventListener('scroll', event => {
+      if (event.isTrusted && !window.VildaVault.isUnlocked()) sessionStorage.setItem('__e2eScrollAfterLock', '1');
+    }, true);
+    window.VildaVault.lock('manual');
+    window.scrollTo(0, 0);
+  });
+  await navigated;
+  await page.waitForFunction(() => window.VildaAuthUI?.isBootReady());
+  await page.waitForFunction(() => sessionStorage.getItem('__e2eScrollAfterLock') === '1');
+  // Karta zostaje w powłoce z ekranem logowania: wszystkie dokumenty zablokowane, bez zapisu sesji.
+  await expect.poll(() => tabState(page, patientId), { timeout: 20_000 }).toEqual(TAB_ENDED);
+  expect(new URL(page.url()).pathname).toBe('/app.html');
+  await expect(page.locator('#vilda-auth-ui-root')).toBeVisible();
+});

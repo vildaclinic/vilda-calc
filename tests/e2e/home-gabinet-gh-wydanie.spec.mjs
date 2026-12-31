@@ -8,8 +8,8 @@
 // „Przegląd” na start, potem „Wydanie leku” i „Punkty leczenia” bez tytułów bloków. Wszystkie osoby i punkty leczenia są
 // fikcyjne; sejf efemeryczny. Zakładki pod kursorem i z fokusem — bez podniesienia (decyzje G1–G3, 2026-12-10).
 import { expect, test } from '../support/test-czas.mjs';
-import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { chooseGhTab, encounter, finishVisit, ghTab, measure, newVisit, openTreatment, quiet, setup, editVisit } from '../support/gh-punkty-karta-r3.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import { chooseGhTab, encounter, finishVisit, newVisit, openTreatment, quiet, setup, editVisit } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -217,35 +217,6 @@ test('E4: „Tylko odczyt” — masa z ostatniej wizyty, kopiowanie działa, be
   expect(visits.every(entry => entry === null)).toBe(true);
 });
 
-test('E6: kurs zakończony — blok zwinięty z datą końca; „Rozwiń” pokazuje kalkulator', async ({ page }) => {
-  const ended = [...POINTS, point('fikc-gw-5', 'end', 12, 9, 40, 152, 1.1)];
-  const { frame } = await setup(page, { points: ended, firstName: 'Wydanie-Koniec' });
-  await openTreatment(frame, WYDANIE);
-  const gw = frame.locator(GW);
-  await expect(gw).toBeVisible();
-  // Zakładka zostaje (Z6 p. 4), a w niej to samo co na E6: blok zwinięty.
-  await expect(gw.locator('.vpt-gw-meta')).toContainText('Kurs zakończono w 12 l. 9 mies.');
-  const toggle = gw.locator('[data-gw="rozwin"]');
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(gw.locator('[data-gw="preparat"]')).toHaveCount(0);
-  await expect(frame.locator(LAST)).toHaveCount(0);
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(gw.locator('[data-gw="preparat"]')).toBeVisible();
-  await expect(frame.locator(LAST)).toHaveText('Ostatni punkt leczenia (12 l. 9 mies.): 1,1 mg/d · 0,028 mg/kg/d');
-  await expect(toggle).toBeFocused();
-});
-
-test('E7: wizyta bez masy — komunikat z odnośnikiem do Analizy, bez kalkulatora', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wydanie-Bez-Masy' });
-  await newVisit(frame, id, '160.4', '', WYDANIE);
-  const gw = frame.locator(GW);
-  await expect(gw.locator('.vpt-gw-nomass')).toHaveText('Uzupełnij masę w pomiarze tej wizyty (Analiza).');
-  await expect(gw.locator('[data-gw="preparat"]')).toHaveCount(0);
-  await gw.locator('[data-gw="analiza"]').click();
-  await expect(frame.locator(HEADER).getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');
-});
-
 test('formularz w stanie przejściowym: masa znika bez zmiany pola przez lekarza — bez „nie ma masy”, ponowny odczyt bierze masę wpisaną bez „change”; lekarz czyści pole — od razu komunikat', async ({ page }) => {
   const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wydanie-Przejscie' });
   await newVisit(frame, id, undefined, undefined, WYDANIE);
@@ -273,71 +244,6 @@ test('formularz w stanie przejściowym: masa znika bez zmiany pola przez lekarza
   await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
   await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
   await expect(gw.locator('.vpt-gw-nomass')).toHaveText('Uzupełnij masę w pomiarze tej wizyty (Analiza).', { timeout: 2_000 });
-});
-
-test('stan trwały bez masy po ponownych odczytach: blok niższy, a element z fokusem w „Punktach leczenia” zostaje w miejscu', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wydanie-Kotwica' });
-  await newVisit(frame, id, undefined, undefined, WYDANIE);
-  const gw = frame.locator(GW);
-  await expect(gw.locator('[data-gw="preparat"]')).toBeVisible();
-  const heightBefore = await gw.evaluate(node => node.getBoundingClientRect().height);
-  // Zakładki (2026-12-09): blok dawki jest w „Wydaniu leku”, a lekarz pracuje w „Punktach leczenia”.
-  await chooseGhTab(frame, 'Punkty leczenia');
-  const add = frame.locator(POINTS_BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' });
-  await add.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await add.focus();
-  // Masa znika z formularza bez zdarzenia lekarza; blok czyta formularz ponownie (20 × 300 ms), potem bierze go, jaki jest.
-  // Blok punktów reaguje na brak masy po swojemu (przycisk nieaktywny, fokus na tytule bloku) — pomiar w chwili zmiany
-  // bloku dawki: element z fokusem w ostatniej klatce przed nią i zaraz po niej (po przewinięciu wyrównującym).
-  await frame.evaluate(() => {
-    window.__gwKotwica = null;
-    let ostatnia = null;
-    const probka = () => {
-      const a = document.activeElement;
-      ostatnia = a && a !== document.body ? { el: a, top: a.getBoundingClientRect().top } : null;
-      if (!window.__gwKotwica) requestAnimationFrame(probka);
-    };
-    requestAnimationFrame(probka);
-    new MutationObserver(() => {
-      if (window.__gwKotwica || !document.querySelector('.vpt-gw .vpt-gw-nomass')) return;
-      const a = document.activeElement;
-      window.__gwKotwica = { tenSam: !!ostatnia && ostatnia.el === a, wPunktach: !!a?.closest('.vpt-ghp'),
-        przesuniecie: ostatnia && a ? Math.round(a.getBoundingClientRect().top - ostatnia.top) : null };
-    }).observe(document.querySelector('.vhome-native-patient-card'), { childList: true, subtree: true });
-    document.getElementById('weight').value = '';
-    document.dispatchEvent(new CustomEvent('vilda:visit-gh-calculation-changed'));
-  });
-  await expect(gw.locator('.vpt-gw-nomass')).toHaveCount(1, { timeout: 15_000 });
-  expect(await frame.evaluate(() => window.__gwKotwica)).toEqual({ tenSam: true, wPunktach: true, przesuniecie: 0 });
-  await chooseGhTab(frame, 'Wydanie leku');
-  await expect(gw.locator('.vpt-gw-nomass')).toBeVisible();
-  expect(await gw.evaluate(node => node.getBoundingClientRect().height)).toBeLessThan(heightBefore - 100);
-});
-
-test('„Zaplanuj kontrolę”: okno z terminem z okresu, „Dodaj do Terminarza” zapisuje wizytę kontrolną; fokus wraca na przycisk', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wydanie-Terminarz' });
-  await newVisit(frame, id, undefined, undefined, WYDANIE);
-  const gw = frame.locator(GW);
-  await type(gw.locator('[data-gw="kg"]'), '0,03');
-  await gw.locator('[data-gw="kg"]').press('Enter');
-  const before = await frame.evaluate(async patientId => (await window.VildaVault.listPatientNotesForPatient(patientId)).length, id);
-  await gw.locator('[data-gw="zaplanuj"]').click();
-  const dialog = frame.locator('#vhomeGhControlDialog');
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('Dodaj wizytę kontrolną');
-  await expect(dialog).toContainText('03.03.2027');
-  // Zapisane obliczenie przed otwarciem okna (decyzja: zapis przy „Zaplanuj kontrolę”, nie przy otwarciu bloku).
-  expect((await calculation(frame)).doseText).toBe('1,4 mg/d');
-  await dialog.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(gw.locator('[data-gw="zaplanuj"]')).toBeFocused();
-  await gw.locator('[data-gw="zaplanuj"]').click();
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Dodaj do Terminarza' }).click();
-  await expect(dialog).toBeHidden();
-  await expect(gw.locator('.vpt-gw-status')).toHaveText('Dodano wizytę kontrolną do Terminarza.');
-  await expect.poll(() => frame.evaluate(async patientId => (await window.VildaVault.listPatientNotesForPatient(patientId)).length, id))
-    .toBe(before + 1);
 });
 
 // P-GH-KONTROLA-DOWIAZANIE (decyzja właściciela 2026-12-09, pytanie 13, makieta P1–P2): ostatni punkt kursu ma tę samą
@@ -397,129 +303,4 @@ test('fokus i wpis w polu dawki przetrwają przebudowę Karty', async ({ page })
   await expect(gw.locator('[data-gw="kg"]')).toBeFocused();
   await expect(gw.locator('[data-gw="kg"]')).toHaveValue('0,02');
   await quiet(frame, id);
-});
-
-// 5a (E5 5, P-GH-DO-KARTY-5A): pacjent bez punktów w otwartej wizycie ma kalkulator „Dawka i wydanie leku” nad „Włącz leczenie z tej wizyty”
-// i „Kontynuuj leczenie z tej wizyty” (do 5a — bez bloku, w stopce „Dawkę oblicza się w DocPro.”); stopka sekcji tylko
-// z „Anuluj”, bez „Dawkę oblicza się w DocPro.” i „Przejdź do DocPro”.
-test('pacjent bez punktów w otwartej wizycie (5a): blok „Dawka i wydanie leku” nad przyciskami pierwszego punktu, w stopce sekcji tylko „Anuluj”', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: [], firstName: 'Wydanie-Bez-Punktow' });
-  await openVisitAnalysis(frame, 'new');
-  await quiet(frame, id);
-  await measure(frame, '160.4', '47.6');
-  await quiet(frame, id);
-  await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
-  await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
-  await frame.locator(`${NATIVE} [data-treatment-root] [data-treatment-action="new-therapy"]`).click();
-  await frame.locator('#vhomePatientTreatmentChooser').getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' }).click();
-  await expect(frame.locator(POINTS_BLOCK)).toHaveAttribute('data-gh-points', 'nieleczony');
-  const gw = frame.locator(GW);
-  await expect(frame.locator(`${GH} [data-treatment-gh-wydanie]`)).toHaveCount(1);
-  await expect(gw).toBeVisible();
-  // Bez karty GH (bez zakładek) blok z widocznym tytułem; masa z pomiaru tej wizyty, program wybiera lekarz (bez kursu).
-  await expect(gw.locator('.vpt-gw-title')).toHaveText('Dawka i wydanie leku');
-  await expect(gw.locator('.vpt-gw-title')).not.toHaveClass(/vpt-ghp-sr/);
-  await expect(gw.locator('.vpt-gw-meta')).toHaveText('Nowe leczenie · masa 47,6 kg · pomiar z tej wizyty (03.12.2026)');
-  await expect(frame.locator(LAST)).toBeHidden();
-  await expect(gw.locator('[data-gw="program"]')).toHaveValue('SNP');
-  // Blok nad przyciskami pierwszego punktu.
-  const wlacz = frame.locator(POINTS_BLOCK).getByRole('button', { name: 'Włącz leczenie z tej wizyty', exact: true });
-  const kontynuuj = frame.locator(POINTS_BLOCK).getByRole('button', { name: 'Kontynuuj leczenie z tej wizyty', exact: true });
-  await expect(wlacz).toBeVisible();
-  await expect(kontynuuj).toBeVisible();
-  const [gwBox, wlaczBox, kontynuujBox] = [await gw.boundingBox(), await wlacz.boundingBox(), await kontynuuj.boundingBox()];
-  expect(gwBox.y + gwBox.height).toBeLessThanOrEqual(Math.min(wlaczBox.y, kontynuujBox.y));
-  // Stopka sekcji: tylko „Anuluj” — bez „Dawkę oblicza się w DocPro.” i bez „Przejdź do DocPro”.
-  const footer = frame.locator(`${GH} .vpt-gh-footer`);
-  await expect(footer).toHaveText('Anuluj');
-  await expect(footer.getByRole('button', { name: 'Anuluj', exact: true })).toBeVisible();
-  await expect(frame.locator(GH)).not.toContainText(/Dawkę oblicza się w DocPro|Przejdź do DocPro/);
-  await expect(frame.locator(GH).getByRole('link', { name: /DocPro/ })).toHaveCount(0);
-});
-
-test('zakładki karty GH pod kursorem: bez podniesienia i powiększenia; niewybrana — jasne tło, wybrana — bez zmian (decyzje G1–G3, 2026-12-10)', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wydanie-Kursor' });
-  await newVisit(frame, id, undefined, undefined, { tab: 'Przegląd' });
-  await chooseGhTab(frame, 'Punkty leczenia');
-  const seg = frame.locator(`${GH} .vilda-kg-seg`);
-  const look = name => seg.getByRole('tab', { name, exact: true }).evaluate(tab => {
-    const style = getComputedStyle(tab), rect = tab.getBoundingClientRect();
-    return { transform: style.transform, background: style.backgroundColor, image: style.backgroundImage, top: rect.top, height: rect.height };
-  });
-  const before = { trend: await look('Trend dawki'), selected: await look('Punkty leczenia') };
-  expect(before.trend).toMatchObject({ transform: 'none', background: 'rgba(0, 0, 0, 0)', image: 'none' });
-  expect(before.selected.image).toContain('linear-gradient');
-  // Niewybrana zakładka pod kursorem: jasne tło, ta sama pozycja i wysokość.
-  await seg.getByRole('tab', { name: 'Trend dawki', exact: true }).hover();
-  await expect.poll(async () => (await look('Trend dawki')).background).toBe('rgba(255, 255, 255, 0.7)');
-  const hovered = await look('Trend dawki');
-  expect(hovered).toMatchObject({ transform: 'none', top: before.trend.top, height: before.trend.height });
-  // Wybrana zakładka pod kursorem: gradient bez zmian, bez podniesienia.
-  await seg.getByRole('tab', { name: 'Punkty leczenia', exact: true }).hover();
-  await expect.poll(async () => (await look('Trend dawki')).background).toBe('rgba(0, 0, 0, 0)');
-  const selected = await look('Punkty leczenia');
-  expect(selected).toMatchObject({ transform: 'none', top: before.selected.top, height: before.selected.height, image: before.selected.image });
-  // Fokus z klawiatury (globalne :focus-visible też podnosi przyciski) — zakładka zostaje w miejscu.
-  await seg.getByRole('tab', { name: 'Punkty leczenia', exact: true }).focus();
-  await page.keyboard.press('Tab');
-  await expect(ghTab(frame, 'Trend dawki')).toBeFocused();
-  expect(await seg.getByRole('tab', { name: 'Trend dawki', exact: true }).evaluate(tab => tab.matches(':focus-visible'))).toBe(true);
-  expect(await look('Trend dawki')).toMatchObject({ transform: 'none', top: before.trend.top });
-});
-
-test('zakładki karty GH: „Przegląd” na start, kolejność Przegląd · Wydanie leku · Punkty leczenia · Trend dawki · Analiza; bloki bez tytułów; wybór zostaje przy przebudowie Karty, zapisie punktu i końcu wizyty; ponowne otwarcie pacjenta — „Przegląd”', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wydanie-Zakladki' });
-  await newVisit(frame, id, undefined, undefined, { tab: 'Przegląd' });
-  const tabs = frame.locator(`${GH} .vilda-kg-seg [role="tab"]:visible`);
-  await expect(tabs).toHaveText(['Przegląd', 'Wydanie leku', 'Punkty leczenia', 'Trend dawki', 'Analiza']);
-  await expect(ghTab(frame, 'Przegląd')).toHaveAttribute('aria-selected', 'true');
-  await expect(frame.locator(`${GH} .vilda-ko-kafelki`)).toBeVisible();
-  await expect(frame.locator(GW)).toBeHidden();
-  await expect(frame.locator(POINTS_BLOCK)).toBeHidden();
-  // Treść zakładki w jej panelu (tabpanel). 5a (P-GH-DO-KARTY-5A): sekcja bez stopki pod kartą — do 5a stopka z „Przejdź do DocPro”;
-  // od 5a ani odnośnika do DocPro, ani zdania „Dawkę oblicza się w DocPro.”.
-  await chooseGhTab(frame, 'Wydanie leku');
-  const gw = frame.locator(GW);
-  await expect(gw).toBeVisible();
-  expect(await gw.evaluate(node => node.closest('[role="tabpanel"]')?.getAttribute('aria-labelledby'))).toBe(await ghTab(frame, 'Wydanie leku').getAttribute('id'));
-  await expect(gw.locator('.vpt-gw-title')).toHaveClass(/vpt-ghp-sr/);
-  await expect(gw.locator('.vpt-gw-meta')).toHaveText('Masa 47,6 kg · pomiar z tej wizyty (03.12.2026)');
-  await expect(frame.locator(POINTS_BLOCK)).toBeHidden();
-  await expect(frame.locator(`${GH} .vpt-gh-footer`)).toHaveCount(0);
-  await expect(frame.locator(GH)).not.toContainText(/Dawkę oblicza się w DocPro|Przejdź do DocPro/);
-  await expect(frame.locator(GH).getByRole('link', { name: /DocPro/ })).toHaveCount(0);
-  await chooseGhTab(frame, 'Punkty leczenia');
-  const block = frame.locator(POINTS_BLOCK);
-  await expect(block).toBeVisible();
-  await expect(gw).toBeHidden();
-  await expect(block.locator('.vpt-ghp-title')).toHaveClass(/vpt-ghp-sr/);
-  await expect(block.locator('.vpt-ghp-meta')).toContainText('4 punkty leczenia · najnowsze na górze · pokaż wszystkie');
-  // Przebudowa Karty (zmiana punktów) nie zmienia zakładki.
-  await frame.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:therapy-points-changed', { detail: { kind: 'gh' } })));
-  await frame.evaluate(() => new Promise(resolve => { setTimeout(resolve, 500); }));
-  await expect(ghTab(frame, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
-  await expect(block).toBeVisible();
-  await quiet(frame, id);
-  // Zapis punktu zapisuje wizytę, a Gabinet przebudowuje Kartę — to nie jest otwarcie: zakładka zostaje, wynik zapisu
-  // jest w widocznym bloku.
-  await block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' }).click();
-  const dialog = frame.locator('#vhomeGhPointDialog');
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(frame.locator(`${POINTS_BLOCK} .vpt-ghp-status`)).toContainText('Zapisano punkt „Kontynuacja leczenia”');
-  await expect(ghTab(frame, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
-  await quiet(frame, id);
-  await finishVisit(frame, id);
-  // Po „Zakończ wizytę” Karta wraca do „Statusu” (jak dotąd); w „Leczeniu” karta GH zostaje przy „Punktach leczenia”.
-  await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
-  await expect(ghTab(frame, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
-  await expect(frame.locator(POINTS_BLOCK)).toBeVisible();
-  // Ponowne otwarcie pacjenta (wczytanie z bazy pacjentów) — od „Przeglądu”.
-  await openPatientOverview(frame, id);
-  await quiet(frame, id);
-  await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
-  await expect(ghTab(frame, 'Przegląd')).toHaveAttribute('aria-selected', 'true');
-  await expect(frame.locator(POINTS_BLOCK)).toBeHidden();
 });

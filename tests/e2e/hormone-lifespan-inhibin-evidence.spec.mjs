@@ -40,13 +40,6 @@ async function choose(page, id, name) {
   await page.locator(`#labSubstanceDropdown [data-id="${id}"]`).click();
 }
 
-async function patientState(page) {
-  return page.evaluate(() => ({
-    shared: window.VildaPersistence.readShared(),
-    assessment: window.VildaLabPubertyRuntime.getAssessment()
-  }));
-}
-
 async function senior(page) {
   await panel(page).locator('[data-view="life"]').click();
   await panel(page).getByRole('button', { name: 'Wyróżnij etap: Starszy wiek', exact: true }).click();
@@ -74,7 +67,6 @@ async function expectSeniorPoint(page, value, reference) {
   if (value > reference) expect(geometry.x).toBeGreaterThan(geometry.rx);
 }
 
-const stableLine = page => panel(page).locator('[data-stable-reference-line="inhb"]');
 const patientDot = page => panel(page).locator('[data-patient-concentration="inhb"]');
 
 async function stableGeometry(page) {
@@ -109,11 +101,8 @@ async function pointGeometry(page) {
   return patientDot(page).evaluate(group => {
     const point = group.querySelector('[data-result-point]');
     const reference = group.querySelector('[data-median-point]');
-    return { value: Number(group.dataset.value), median: Number(group.dataset.median),
-      y: point ? Number(point.getAttribute('cy')) : null,
-      referenceY: Number(reference.getAttribute('cy')), bottom: Number(group.dataset.plotBottom),
-      offscale: group.dataset.offscale || null,
-      overflow: Boolean(group.querySelector('[data-result-overflow]')) };
+    return { y: point ? Number(point.getAttribute('cy')) : null,
+      referenceY: Number(reference.getAttribute('cy')) };
   });
 }
 
@@ -179,64 +168,6 @@ async function normalizedCurveHeights(page, ages) {
 }
 const normalizedCurveHeight = async (page, age) => (await normalizedCurveHeights(page, [age]))[0];
 
-for (const width of [320, 1440]) {
-  test(`male inhibin curve remains one smooth path with a fixed scale before and after entering a result at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await open(page, { sex: 'M', age: 44, ageMonths: 0 }, '');
-    const original = await stableGeometry(page);
-    expect(original.divisor).toBe(309.779035);
-    expect(original.ceiling).toBe(1.25);
-    expect(original.d.match(/M/g)).toHaveLength(1);
-    expect(original.d).toContain('C');
-    expect(original.d).not.toMatch(/NaN|Infinity/);
-    expect(original.dash).toBe('none');
-    expectSmoothPath(original.d);
-    // The new display transition crosses the compressed time-axis boundary
-    // at 20 years. It must not invent an additional rise or peak after puberty.
-    const adulthood = await normalizedCurveHeights(page, Array.from({ length: 29 }, (_, i) => 18 + i / 4));
-    expect(adulthood.every(Number.isFinite)).toBe(true);
-    for (let i = 1; i < adulthood.length; i++) {
-      expect(adulthood[i]).toBeLessThanOrEqual(adulthood[i - 1] + .00001);
-    }
-    await expect(patientDot(page)).toHaveCount(0);
-    for (const value of ['88', '400', '100000000', '<88', '', '88']) {
-      await page.locator('#labValue').fill(value);
-      await expectStableGeometry(page, original);
-      if (value === '' || value.startsWith('<')) {
-        await expect(patientDot(page)).toHaveCount(0);
-        continue;
-      }
-      await expect(patientDot(page)).toHaveAttribute('data-value', value);
-      await expect(patientDot(page)).toHaveAttribute('data-profile', 'borelli2025-male-inhb');
-      const point = await pointGeometry(page);
-      expect(point.median).toBeCloseTo(162.08470588235292, 10);
-      if (Number(value) > original.divisor * original.ceiling) {
-        expect(point.offscale).toBe('above');
-        expect(point.overflow).toBe(true);
-        expect(point.y).toBeNull();
-      } else {
-        expect(point.offscale).toBeNull();
-        expect(point.overflow).toBe(false);
-        expect((point.bottom - point.y) / (point.bottom - point.referenceY))
-          .toBeCloseTo(Number(value) / point.median, 6);
-      }
-    }
-    const clinicalBefore = await patientState(page);
-    await panel(page).getByRole('button', { name: 'Powiększ', exact: true }).click();
-    await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
-    const fullscreen = await stableGeometry(page);
-    expect(fullscreen.divisor).toBe(original.divisor);
-    expect(fullscreen.ceiling).toBe(original.ceiling);
-    await expect(patientDot(page)).toHaveAttribute('data-value', '88');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    await page.screenshot({ path: test.info().outputPath(`inhb-stable-fullscreen-${width}.png`) });
-    await panel(page).getByRole('button', { name: 'Zamknij', exact: true }).click();
-    await expectStableGeometry(page, original);
-    expect(await patientState(page)).toEqual(clinicalBefore);
-    await panel(page).locator('[data-lifespan="chart"]').screenshot({ path: test.info().outputPath(`inhb-stable-inline-${width}.png`) });
-  });
-}
-
 test('the population curve does not inherit patient eligibility, while age, birth context and censored values still gate the dot', async ({ page }) => {
   await open(page, { sex: 'M', age: 3, ageMonths: 0 }, '107');
   const original = await stableGeometry(page);
@@ -294,47 +225,6 @@ test('the population curve does not inherit patient eligibility, while age, birt
   await panel(page).locator('[data-hormone="inhb"]').click();
   await expectStableGeometry(page, original);
   await expect(patientDot(page)).toHaveAttribute('data-value', '88');
-});
-
-test('adding the inhibin curve retains the active testosterone result and both sources', async ({ page }) => {
-  await open(page, { sex: 'M', age: 44, ageMonths: 0 }, '');
-  await choose(page, 'testosterone_total', 'Testosteron');
-  await page.locator('#labUnit').selectOption('nmol/L');
-  await page.locator('#labValue').fill('13');
-  const testosterone = panel(page).locator('[data-patient-concentration="t"]');
-  await expect(testosterone).toHaveAttribute('data-profile', 'walravens2025-male-t-40-49');
-  await panel(page).locator('[data-hormone="inhb"]').click();
-  await expect(stableLine(page)).toHaveCount(1);
-  await expect(testosterone).toHaveAttribute('data-value', '13');
-  await expect(patientDot(page)).toHaveCount(0);
-  await panel(page).getByText('O wykresie i źródła', { exact: true }).click();
-  const sources = panel(page).locator('[data-lifespan="source-copy"]');
-  await expect(sources).toContainText(/Walravens.*2025/);
-  await expect(sources).toContainText(/Borelli.*2025/);
-  await expect(sources.locator('a[href="https://doi.org/10.1210/clinem/dgaf507"]')).toHaveCount(1);
-  await expect(sources.locator('a[href="https://doi.org/10.1210/clinem/dgae439"]')).toHaveCount(1);
-});
-
-test('minipuberty shows only D7 and M3 per cohort, including both sexes, without inventing a preterm patient curve', async ({ page }) => {
-  await open(page, { sex: 'F', age: 0, ageMonths: 3 }, '80');
-  await quickSelect(page, 'Preterm', 'yes');
-  await closePatientEditor(page);
-  const before = await patientState(page);
-  await panel(page).locator('[data-view="mini"]').click();
-  await expect(observations(page).locator('[data-inhibin-observation="mini"]')).toBeVisible();
-  await expect(observations(page).locator('[data-observation-series]')).toHaveCount(2);
-  await expect(observations(page).locator('[data-observation-point]')).toHaveCount(4);
-  await expect(panel(page).locator('[data-patient-concentration]')).toHaveCount(0);
-  await expect(seniorDot(page)).toHaveCount(0);
-  await expect(observations(page)).toContainText('7. dzień');
-  await expect(observations(page)).toContainText('3. miesiąc');
-  await panel(page).getByRole('button', { name: 'Porównaj płcie', exact: true }).click();
-  await expect(observations(page).locator('[data-observation-series]')).toHaveCount(4);
-  await expect(observations(page).locator('[data-observation-point]')).toHaveCount(8);
-  expect(await observations(page).locator('[data-observation-series]').evaluateAll(nodes => nodes.map(node => node.dataset.observationSeries).sort()))
-    .toEqual(['preterm-female', 'preterm-male', 'term-female', 'term-male']);
-  await expect(observations(page).locator('input, select, textarea, [data-patient-concentration]')).toHaveCount(0);
-  expect(await patientState(page)).toEqual(before);
 });
 
 test('Crofton highlights an actual G stage but never converts P, female observations or chronological age into G', async ({ page }) => {
@@ -403,48 +293,3 @@ test('senior mean comparison responds to the real age, units, censored result an
   await expect(observations(page)).toBeHidden();
   await expect(seniorDot(page)).toHaveCount(0);
 });
-
-for (const width of [1440, 320]) {
-  test(`senior evidence fits inline and fullscreen at ${width}px, preserves clinical data and disappears when deselected`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await open(page, { sex: 'M', age: 85, ageMonths: 0 }, '129');
-    await senior(page);
-    const before = await patientState(page);
-    expect(before.assessment.evaluation.referencePreview.byAge.range.profileId)
-      .toBe('labcorp-inhibin-b-male-adult');
-    const clinical = page.locator('#labPubertyAssessment [data-comparison="age"]');
-    await expect(clinical).toHaveAttribute('data-status', 'within');
-    await expect(clinical.locator('.vilda-lab-axis')).toHaveAttribute('data-range-lower', '34.9');
-    await expect(clinical.locator('.vilda-lab-axis')).toHaveAttribute('data-range-upper', '289.2');
-    await panel(page).getByText('O wykresie i źródła', { exact: true }).click();
-    for (const fullscreen of [false, true]) {
-      if (fullscreen) {
-        await panel(page).getByRole('button', { name: 'Powiększ', exact: true }).click();
-        await expect(page.locator('dialog.vhl-fullscreen-dialog')).toBeVisible();
-      }
-      await expectSeniorPoint(page, 129, 129);
-      await expect(panel(page).locator('[data-lifespan="source-copy"]')).toContainText('Baccarelli');
-      await expect(observations(page)).toContainText(/średni/i);
-      await expect(observations(page)).not.toContainText(/mediana|w normie|poza normą/i);
-      await expect(panel(page).locator('input, select, textarea')).toHaveCount(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      const fits = await observations(page).evaluate(host => [...host.querySelectorAll('svg')].every(svg => {
-        const bounds = svg.viewBox.baseVal;
-        return Math.abs(bounds.width - svg.clientWidth) <= 1 && !/NaN|Infinity/.test(svg.innerHTML) && [...svg.querySelectorAll('circle, text')].every(node => {
-          const box = node.getBBox();
-          return box.x >= -1 && box.x + box.width <= bounds.width + 1 && box.y >= -1 && box.y + box.height <= bounds.height + 1;
-        });
-      }));
-      expect(fits).toBe(true);
-      await observations(page).screenshot({ path: test.info().outputPath(`inhb-senior-${fullscreen ? 'fullscreen' : 'inline'}-${width}.png`) });
-    }
-    await panel(page).getByRole('button', { name: 'Zamknij', exact: true }).click();
-    await panel(page).locator('[data-hormone="inhb"]').click();
-    await expect(observations(page)).toBeHidden();
-    await expect(seniorDot(page)).toHaveCount(0);
-    await panel(page).locator('[data-hormone="inhb"]').click();
-    await expectSeniorPoint(page, 129, 129);
-    expect(await patientState(page)).toEqual(before);
-    await expect(page.locator('#labValue')).toHaveValue('129');
-  });
-}

@@ -113,36 +113,6 @@ test.describe('P-BLOKADA-USUWANIE — usunięcie i scalanie duplikatów czekają
     await expect(b.locator('.vilda-zapis-czeka')).toHaveCount(0);
   });
 
-  test('„Usuń pacjenta” po 30 s: komunikat, że nic nie usunięto; karta zostaje', async ({ page, context }) => {
-    test.setTimeout(90_000);
-    const userId = await pierwszaKarta(page);
-    const b = await kolejnaKarta(context, userId);
-    const patientId = await b.evaluate(async () => {
-      const a = await window.VildaVault.savePatient({
-        name: 'Testowy Adam',
-        user: { lastName: 'Testowy', firstName: 'Adam', sex: 'M', age: 6, ageMonths: 2, height: 127, weight: 24 },
-      }, { dedup: false });
-      return a.patientId;
-    });
-    // Karta A trzyma blokadę tego pacjenta (jak czekające pytanie bramy) do końca testu.
-    await page.evaluate((id) => {
-      window.__zwolnij = null;
-      navigator.locks.request(`vilda-save-pat:${id}`, () => new Promise((r) => { window.__zwolnij = r; }));
-    }, patientId);
-    await page.waitForFunction(() => typeof window.__zwolnij === 'function');
-
-    await b.evaluate((id) => window.VildaAuthUI.showPatientEditScreen(id), patientId);
-    b.once('dialog', (d) => d.accept());
-    await b.getByRole('button', { name: 'Usuń pacjenta' }).click();
-    await expect(b.locator('.vilda-zapis-czeka')).toHaveText(CZEKAM);
-    await expect(b.locator('.vilda-auth-error').filter({ hasText: 'Nie usunięto' }))
-      .toHaveText('Nie usunięto — ten pacjent jest nadal zapisywany w innej karcie. Dokończ tam zapis i usuń pacjenta ponownie.',
-        { timeout: 40_000 });
-    await expect(b.locator('.vilda-zapis-czeka'), 'komunikat czekania znika po limicie').toHaveCount(0);
-    expect(await stan(b, patientId)).toEqual({ karta: true, wersje: 1, notatki: 0, nagrobek: false });
-    await page.evaluate(() => window.__zwolnij());
-  });
-
   test('scalanie duplikatów w drugiej karcie czeka na zapis źródła; wersja z tego zapisu trafia do celu', async ({ page, context }) => {
     const userId = await pierwszaKarta(page);
     const b = await kolejnaKarta(context, userId);

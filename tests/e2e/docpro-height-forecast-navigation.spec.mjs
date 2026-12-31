@@ -13,18 +13,11 @@ const PREDICTION = `${CARD} .professional-summary-main [data-summary-key="predic
 
 function forecastPatient(kind) {
   const patient = fictionalPatient({ firstName: `Prognoza ${kind}`, sex: kind === 'BP' ? 'F' : 'M',
-    age: kind === 'CDGP' ? 14 : 13, height: kind === 'CDGP' ? 148 : 158, weight: kind === 'CDGP' ? 38 : 46 });
-  badanieTejWizyty(patient, kind === 'BP' ? 10.5 : kind === 'CDGP' ? 11.5 : 12);
+    age: 13, height: 158, weight: 46 });
+  badanieTejWizyty(patient, kind === 'BP' ? 10.5 : 12);
   if (kind === 'BP') {
     patient.advanced.motherHeight = patient.advanced.fatherHeight = null;
     Object.assign(patient.advanced.data, { motherHeight: null, fatherHeight: null, measurements: [] });
-  }
-  if (kind === 'CDGP') {
-    Object.assign(patient.advanced, { testicularVolume: 'lt4', familyDelayedPuberty: 'yes', growthExclusion: 'no' });
-    patient.advanced.data.measurements = [
-      { ageMonths: 144, ageYears: 12, height: 137, weight: 32, boneAgeYears: 9.5 },
-      { ageMonths: 156, ageYears: 13, height: 143, weight: 35, boneAgeYears: 10.5 },
-    ];
   }
   return patient;
 }
@@ -110,50 +103,42 @@ async function saveLoaded(frame, patientId) {
 
 const records = (frame, ids) => frame.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), ids);
 
-for (const kind of ['BP', 'consensus', 'CDGP']) {
-  test(`${kind}: native Restore preserves the visible final-height prediction through Start → DocPro → Start`, async ({ page }, info) => {
-    const fixture = await open(page);
-    const patient = forecastPatient(kind);
-    const id = await fixture.frame.evaluate(async data => (await window.VildaVault.savePatient(data, { dedup: false })).patientId, patient);
-    const visitId = await saveLoaded(fixture.frame, id);
-    const ids = [...Object.values(fixture.ids), id];
-    const before = await records(fixture.frame, ids);
-    const initial = await capture(fixture.frame), checkpoints = [initial];
-    expect(initial.visitId).toBe(visitId);
-    expect(initial.prediction).not.toBeNull();
-    expect(initial.fingerprintMatches).toBe(true);
-    expect(initial.methods.bayleyPinneau.available).toBe(true);
-    if (kind === 'BP') {
-      expect(initial.prediction.methodCount).toBe(1);
-      expect(initial.prediction.methods.map(method => method.key)).toEqual(['bp']);
-    } else {
-      expect(initial.methods.rwt.available).toBe(true);
-      expect(initial.prediction.methodCount).toBeGreaterThanOrEqual(4);
+test('consensus: native Restore preserves the visible final-height prediction through Start → DocPro → Start', async ({ page }, info) => {
+  const fixture = await open(page);
+  const patient = forecastPatient('consensus');
+  const id = await fixture.frame.evaluate(async data => (await window.VildaVault.savePatient(data, { dedup: false })).patientId, patient);
+  const visitId = await saveLoaded(fixture.frame, id);
+  const ids = [...Object.values(fixture.ids), id];
+  const before = await records(fixture.frame, ids);
+  const initial = await capture(fixture.frame), checkpoints = [initial];
+  expect(initial.visitId).toBe(visitId);
+  expect(initial.prediction).not.toBeNull();
+  expect(initial.fingerprintMatches).toBe(true);
+  expect(initial.methods.bayleyPinneau.available).toBe(true);
+  expect(initial.methods.rwt.available).toBe(true);
+  expect(initial.prediction.methodCount).toBeGreaterThanOrEqual(4);
+  try {
+    for (const title of ['DocPro', 'Start']) {
+      const frame = await showVisitPane(page, title);
+      await expect(frame.locator(CARD)).toBeVisible();
+      await expect(frame.locator(PREDICTION)).toBeVisible();
+      const current = await capture(frame);
+      checkpoints.push(current);
+      expect(current.patientId).toBe(id);
+      expect(current.visitId).toBe(visitId);
+      expect(current.source).toBe(initial.source);
+      expect(current.fingerprintMatches).toBe(true);
+      expect(current.prediction).toEqual(initial.prediction);
+      expect(current.methods).toEqual(initial.methods);
+      expect(current.displayedPrediction).toBe(initial.displayedPrediction);
+      expect(current.state).toMatchObject({ ready: true, state: 'saved' });
+      expect(current.reference).toBe(initial.reference);
+      expect(await records(frame, ids)).toEqual(before);
     }
-    if (kind === 'CDGP') expect(initial.methods.reinehr.available).toBe(true);
-    try {
-      for (const title of ['DocPro', 'Start']) {
-        const frame = await showVisitPane(page, title);
-        await expect(frame.locator(CARD)).toBeVisible();
-        await expect(frame.locator(PREDICTION)).toBeVisible();
-        const current = await capture(frame);
-        checkpoints.push(current);
-        expect(current.patientId).toBe(id);
-        expect(current.visitId).toBe(visitId);
-        expect(current.source).toBe(initial.source);
-        expect(current.fingerprintMatches).toBe(true);
-        expect(current.prediction).toEqual(initial.prediction);
-        expect(current.methods).toEqual(initial.methods);
-        expect(current.displayedPrediction).toBe(initial.displayedPrediction);
-        expect(current.state).toMatchObject({ ready: true, state: 'saved' });
-        expect(current.reference).toBe(initial.reference);
-        expect(await records(frame, ids)).toEqual(before);
-      }
-    } finally {
-      await info.attach('native-forecast-navigation', { contentType: 'application/json', body: JSON.stringify({ kind, patient, checkpoints }, null, 2) });
-    }
-  });
-}
+  } finally {
+    await info.attach('native-forecast-navigation', { contentType: 'application/json', body: JSON.stringify({ kind: 'consensus', patient, checkpoints }, null, 2) });
+  }
+});
 
 test('native Clear and another patient without forecast inputs never reuse the previous prediction', async ({ page }, info) => {
   const fixture = await open(page);

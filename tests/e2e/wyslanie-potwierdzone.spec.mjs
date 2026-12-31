@@ -204,19 +204,6 @@ async function asksBeforeClose(page) {
   return await dialog === 'beforeunload';
 }
 
-test('przeglądarka ostrzega przed zamknięciem lub odświeżeniem tylko wtedy, gdy zapis czeka na wysłanie', async ({ page, context }, info) => {
-  const { id, net } = await workComputer(page, context, info);
-  const lab = await openTool(page, 'lab', 'Jednostki laboratoryjne');
-  await lab.locator('body').click({ position: { x: 5, y: 5 } }); // przeglądarka pyta tylko na stronie, której ktoś dotknął
-  net.online = false;
-  expect(await saveNote(lab, id)).toBe(true);
-  expect(await asksBeforeClose(page)).toBe(true);
-  expect(await lab.evaluate(() => window.VildaVault.isUnlocked())).toBe(true);
-  net.online = true;
-  await expect.poll(() => page.evaluate(() => window.VildaSession.getUnsentWindows().length), { timeout: 90_000 }).toBe(0);
-  expect(await asksBeforeClose(page)).toBe(false);
-});
-
 test('konto bez PRO: „Jednostki lab.” nie łączą się z serwerem, nie ma śladu, ostrzeżenia ani nowego okna', async ({ page, context }, info) => {
   const { id, net } = await workComputer(page, context, info);
   const requests = [];

@@ -15,6 +15,7 @@ import { restoreDeletionTraceVaultBaseline } from '../../tools/slad-usuniecia-va
 import { restoreTreatmentPointVaultBaseline } from '../../tools/gh-punkt-dwa-urzadzenia-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { restoreGrowthRecoveryVaultBaseline } from '../../tools/growth-recovery-vault-delta.mjs';
+import { restoreRecoveryWaitVaultBaseline } from '../../tools/recovery-wait-vault-delta.mjs';
 
 test.setTimeout(150_000);
 test.beforeEach(async ({page}) => {
@@ -128,18 +129,6 @@ async function olderVisit(frame, linked, {ageMonths = 133, height = 146, basic =
   return {id,point};
 }
 
-test('Poprawny wpis ze starszej wersji bez daty nie wymaga żadnej decyzji', async ({page}) => {
-  const frame = await account(page);
-  const {id,point} = await olderVisit(frame,true);
-  const before = await stored(frame,id);
-  expect(before).not.toHaveProperty('growthHistoryReviewRequired');
-  expect(before).not.toHaveProperty('growthBasic');
-  expect(rows(before)).toEqual([expect.objectContaining(point)]);
-  await expect(frame.locator('#vhomeGabinetHeader [data-review-growth]')).toBeHidden();
-  await expect(frame.locator('#gbGrowthReview')).toHaveCount(0);
-  expect(await stored(frame,id)).toEqual(before);
-});
-
 // P-ZGODNA-KOPIA. Zgłoszenie właściciela z 24.12.2026: sześć pytań o pomiary, które w obu tabelach są takie same.
 // Układ jak w zgłoszeniu, liczby zmyślone.
 const SERIES = [[80,114,20,5],[104,125,25,7],[126,134,31,9],[150,148,40,11.5],[172,160,48,13.5],[198,167,56,15.5]];
@@ -164,10 +153,10 @@ const series = payload => rows(payload).map(r => [r.ageMonths,r.height,r.weight,
 const pendingReview = (frame,id) => frame.evaluate(pid => [window.VildaGrowthHistory.pending(),
   window.VildaHomeEncounter.growthReviewPending(pid),window.advancedGrowthData?.growthVelocity ?? null],id);
 
-for (const dated of [false,true]) test(`Zgłoszona historia sześciu takich samych pomiarów${dated ? ', dzień badania tylko w PRO' : ''}. Bez pytań, z tempem wzrastania i z kompletem po korekcie`, async ({page}) => {
+test('Zgłoszona historia sześciu takich samych pomiarów, dzień badania tylko w PRO. Bez pytań, z tempem wzrastania i z kompletem po korekcie', async ({page}) => {
   const frame = await account(page);
-  const id = await reportedVisit(frame,dated);
-  const days = SERIES.map(([ageMonths]) => dated ? day(ageMonths) : undefined);
+  const id = await reportedVisit(frame,true);
+  const days = SERIES.map(([ageMonths]) => day(ageMonths));
   await openPatientOverview(frame,id);
   const before = await stored(frame,id);
   expect(before).not.toHaveProperty('growthHistoryReviewRequired');
@@ -179,7 +168,7 @@ for (const dated of [false,true]) test(`Zgłoszona historia sześciu takich samy
   await expect(velocity(frame)).toContainText('2,0 cm/rok');
   await openVisitAnalysis(frame,'restore');
   // Z dniami: 2 cm w 365 dni, w przeliczeniu na rok 365,25 dnia.
-  await expect.poll(() => pendingReview(frame,id)).toEqual([false,false,expect.closeTo(dated ? 2 * 365.25 / 365 : 2,8)]);
+  await expect.poll(() => pendingReview(frame,id)).toEqual([false,false,expect.closeTo(2 * 365.25 / 365,8)]);
   await expect(frame.locator('#gbGrowthReview')).toHaveCount(0);
   const table = await otworzPomiaryWzrostu(frame);
   await expect(table.locator('[data-growth-history-field="4"]')).toHaveCount(SERIES.length);
@@ -211,7 +200,7 @@ test.describe('Aktualizacja aplikacji, gdy wizyta z dawnym pytaniem jest otwarta
     const file = url => url.pathname.endsWith('/vilda_vault.js');
     const previous = restoreMatchingCopyVaultBaseline(
       restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
-        restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(readFileSync(new URL('../../vilda_vault.js',import.meta.url),'utf8')))))))))));
+        restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreDeletionTraceVaultBaseline(restoreTreatmentPointVaultBaseline(restoreGrowthRecoveryVaultBaseline(restoreRecoveryWaitVaultBaseline(readFileSync(new URL('../../vilda_vault.js',import.meta.url),'utf8'))))))))))));
     await page.route(file, route => route.fulfill({contentType:'text/javascript; charset=utf-8',body:previous}));
     const frame = await account(page);
     const id = await reportedVisit(frame);

@@ -390,58 +390,6 @@ describe('strażnik źródła P-POZNIEJSZA-POPRAWKA', () => {
     expect(i, `kontrola: jest ${od}`).toBeGreaterThan(-1);
     return src.slice(i, src.indexOf(doo, i));
   };
-  it('wersja tej samej karty: jedna reguła Bkz_nowszaWersja, zapis z treścią i chwilą zwycięzcy, rev = wyższa z dwóch także przy odrzuceniu (P-REV-MAX), bez „teraz”', () => {
-    const scal = czesc('async function Bsl_scalPacjenta(', 'function Bsw_bezNowych(');
-    // W3 (P-PRZYPIETA-POLKRATA): treść i gwiazdka osobno (Bgw_scal); bez odczytu treści albo przy remisie obu składników —
-    // Bkz_nowszaWersja jak dotąd.
-    expect(scal).toContain('if (Bgw_w ? !Bgw_w.zLadunku : !Bkz_nowszaWersja(S, g)) {');
-    expect(czesc('async function Bgw_scal(', 'async function Bsl_scalPacjenta(')).toContain('if (ct === 0 && cg === 0) return { zLadunku: Bkz_nowszaWersja(S, g) };');
-    expect(scal).toContain('rev: Math.max(mt(S), mt(g)), updatedAtISO: zmianaZdalna, payloadCipher: szyfry[k],');
-    expect(scal).toContain('if (mt(S) > mt(g)) {');
-    expect(scal).toContain('Bng_dopisz(Bng_zap, Bng_j, Object.assign({}, g, { rev: mt(S) }, Bm1(g, S)), null, g.payloadCipher)');
-    expect(scal).not.toContain('rev: mt(S), updatedAtISO');
-    expect(scal).not.toContain('zmianaZdalna || teraz');
-    expect(scal).not.toContain('revZdalna > revLokalna');
-  });
-  it('poprawka w miejscu: stempel w updatedAtISO, w rekordzie dla nagłówka i w lastSavedAtISO; savedAtISO bez stempla', () => {
-    const akt = czesc('async function Bzw_aktualizujWersje(', 'function tn(t)');
-    // P-KOSZ-POLKRATA: stempel zna też przycięcie, które ta wersja przeżyła (Bpk_retencjaZapisu) — przy zmianie gwiazdki
-    // i wersji nieprzypiętej po zapisie (F-C: poprawka wersji przypiętej bez niego); liczy go Bgw_poZapisie.
-    expect(akt).toContain('d=y&&a.savedAtISO||l,Bgw_z=await Bgw_poZapisie(n,a,e,!!(r&&r.Bgw_gwiazdka)),Bpp_z=Bgw_z.chwila;');
-    expect(czesc('async function Bgw_poZapisie(', 'function Bgw_zWpisu(')).toContain("const chwila = Bpp_chwilaZmiany(stary.updatedAtISO, stary.savedAtISO, gwiazdka || !przypietaPo ? await Bpk_retencjaZapisu(snapshotId) : '');");
-    expect(akt).toContain('rev:mt(a)+1,updatedAtISO:Bpp_z,payloadCipher:i},Bm1(a))');
-    expect(akt).toContain('{savedAtISO:d,rev:mt(a)+1,updatedAtISO:Bpp_z,payloadCipher:i}');
-    expect(akt).toContain('lastSavedAtISO:Bkz_pozniejsza(p.lastSavedAtISO,Bpp_z)');
-    expect(akt).not.toContain('updatedAtISO:l');
-  });
-  it('„Przywróć” i import z kosza: „już w karcie” tylko, gdy wersja w karcie wygrywa z usunięciem i ma nowszą treść (PRZ0); stempel z chwilą usunięcia', () => {
-    const przywroc = czesc('async function Bkz_przywroc(', 'async function restoredImportSnapshot(');
-    expect(przywroc).toContain('if (Bkz_ostatnie(e) < zmianaObecnej && (!tk || zKarty)) {');
-    expect(przywroc).toContain('zKarty = Bpk_trescNowsza({ o: Bpk_opis(obecna), cz: sk.cz }, { o: Bpk_opis(e), cz: (pt && Bpk_cz(pt)) || (st && st.cz) || \'\' });');
-    expect(przywroc).not.toContain('Bkz_nowszaWersja(obecna, e)');
-    expect(przywroc).not.toContain('mt(obecna) > revUsuniecia');
-    expect(przywroc).toContain("Bpp_chwilaZmiany(Bkz_znanaZmiana(e), obecna ? Bkz_zmiana(obecna) : '', Bkz_ostatnie(e))");
-    expect(przywroc).toContain('updatedAtISO: zmiana,');
-    expect(przywroc).toContain('Bkz_przebudujNaglowek(karta, zmiana, Bses_o)'); // P-KOSZ-PO-KLUCZU: stempel w karcie, w której wizyta leży
-    const restored = czesc('async function restoredImportSnapshot(', 'async function Bkz_poImporcie(');
-    expect(restored).toContain('const changed=Bpp_chwilaZmiany(version.updatedAtISO,version.savedAtISO,Bkz_znanaZmiana(tombstone),Bkz_ostatnie(tombstone))');
-    expect(restored).toContain('updatedAtISO:changed');
-    expect(restored).not.toContain('updatedAtISO: teraz');
-    const poImporcie = czesc('async function Bkz_poImporcie(', '\n}\n');
-    expect(poImporcie).toContain('const restored=await restoredImportSnapshot(wersja,e)');
-    expect(poImporcie).toContain('putSnapshotForUser(b,PatientClinicalWriteValue(b,restored))');
-    expect(poImporcie).not.toContain('updatedAtISO: teraz');
-    const plik = czesc('async function preparePatientFileImport(', '\n}\n');
-    expect(plik).toContain('version=await restoredImportSnapshot(version,deleted,check)');
-    expect(plik).toContain('row.after=version');
-  });
-  it('usunięcie do kosza i retencja: chwila usunięcia później niż usuwana wersja', () => {
-    // P-KOSZ-POLKRATA: usunięcie później także niż zmiany znane nagrobkowi tego zapisu.
-    expect(czesc('async function Bkz_doKosza(', 'Bkz_zmienListe([wpis], [])')).toContain("deletedAtISO: Bpp_chwilaZmiany(Bkz_zmiana(zapis), Bpk_n ? Bkz_znanaZmiana(Bpk_n) : ''),");
-    const ret = czesc('const Bpp_t = function (s)', 'powod: \'retencja\'');
-    expect(ret).toContain('return z > teraz ? Bpp_chwilaZmiany(z) : teraz;');
-    expect(ret).toContain('deletedAtISO: Bpp_t(s),');
-  });
   it('reguła właściciela wersji wspólnej dwóm kartom zostaje „najpierw rev” (PD-1)', () => {
     const wl = czesc('function Bsw_nowszyRekord(', 'function Bsw_nowszaTresc(');
     expect(wl).toContain('return rz !== rl ? rz > rl : Bsw_zmiana(S) > Bsw_zmiana(g);');

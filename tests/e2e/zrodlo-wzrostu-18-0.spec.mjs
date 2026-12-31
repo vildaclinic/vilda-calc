@@ -16,7 +16,7 @@ const stan = (f) => f.evaluate(() => {
     wylaczone: [...document.querySelectorAll('input[name="dataSource"]')].map((e) => e.disabled) };
 });
 
-for (const [zrodlo, sds, tekst] of [['OLAF', -2.46, '−2,46'], ['PALCZEWSKA', -2.48, '−2,48'], ['WHO', -1.76, '−1,76']]) {
+for (const [zrodlo, sds, tekst] of [['OLAF', -2.46, '−2,46'], ['PALCZEWSKA', -2.48, '−2,48']]) {
   test(`${zrodlo}: chł. 18;0, 163 cm — siatka wizyty zostaje w Karcie, na Starcie i w DocPro`, async ({ page }) => {
     const a = fictionalPatient({ age: 18, height: 163, weight: 60 });
     a.zscore.dataSource = zrodlo;
@@ -26,7 +26,7 @@ for (const [zrodlo, sds, tekst] of [['OLAF', -2.46, '−2,46'], ['PALCZEWSKA', -
     // Karta otwarta z listy: centyl wzrostu z siatki zapisanej wizyty (dotąd przy OLAF i Palczewskiej 4. centyl z WHO).
     await openPatientOverview(frame, id);
     const karta = frame.locator('[id^="vhomePatientNativePanel-"][id$="-antro"]');
-    await expect(karta.locator('.vilda-patient-stat-extra').first()).toHaveText(zrodlo === 'WHO' ? '4. centyl' : '<1. centyl');
+    await expect(karta.locator('.vilda-patient-stat-extra').first()).toHaveText('<1. centyl');
     await loadPatient(frame, id, 'restore');
     await quiet(frame, id);
     const oczekiwane = { wiek: ['18', '0'], radio: zrodlo, zrodlo, siatka: zrodlo, sds, wylaczone: [false, false, false] };

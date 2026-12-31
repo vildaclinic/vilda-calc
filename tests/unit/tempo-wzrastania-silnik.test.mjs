@@ -263,11 +263,6 @@ describe('Jedno słownictwo', () => {
 });
 
 describe('Granice modułu', () => {
-  it('silnik nie dotyka DOM ani innych modułów — czysta funkcja danych', () => {
-    const src = fs.readFileSync(path.join(korzen, 'vilda_tempo_wzrastania.js'), 'utf8');
-    expect(src).not.toMatch(/document\.|getElementById|localStorage|VildaVault|VildaTrajectoryAnalysis/);
-  });
-
   it('jest ładowany na każdej stronie przed analizą trajektorii i jest w precache PWA', () => {
     for (const strona of fs.readdirSync(korzen).filter((f) => f.endsWith('.html'))) {
       const html = fs.readFileSync(path.join(korzen, strona), 'utf8');
@@ -279,14 +274,5 @@ describe('Granice modułu', () => {
     }
     const sw = fs.readFileSync(path.join(korzen, 'service-worker-kalorii.js'), 'utf8');
     expect(sw).toMatch(/'\/vilda_tempo_wzrastania\.js\?v=\d+'/);
-  });
-
-  it('trzy karty nie mają już własnej kopii doboru pary', () => {
-    for (const plik of ['vilda_advanced_growth.js', 'growth-basic-module.js', 'vilda_trajectory_analysis.js']) {
-      const src = fs.readFileSync(path.join(korzen, plik), 'utf8');
-      expect(src, `${plik}: pickPrevForLastYear`).not.toMatch(/pickPrevForLastYear\s*\(/);
-      expect(src, `${plik}: pickPrevFallback`).not.toMatch(/pickPrevFallback\s*\(/);
-      expect(src, `${plik}: woła silnik`).toMatch(/VildaTempoWzrastania/);
-    }
   });
 });

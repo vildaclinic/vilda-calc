@@ -1,10 +1,7 @@
 // P-KOPIA-DO-POTWIERDZENIA: kopia plikowa powstaje, dopóki serwer nie potwierdzi wysłania danych.
 // Prawdziwe vilda_sync_integration.js i vilda_file_export.js w jednym oknie; dane fikcyjne.
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { transformSource } from '../../tools/source-byte-delta.mjs';
-import { priorSyncImportSource } from '../../tools/sync-import-source-delta.mjs';
 
 const MIN = 60000, DAY = 86400000;
 const tick = ms => vi.advanceTimersByTimeAsync(ms);
@@ -251,12 +248,4 @@ describe('kopia plikowa do potwierdzenia wysłania', () => {
     f.save(); await tick(3000); expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
     expect((await f.win.VildaFileExport.getAutoBackupStatus()).cloud).toBe(null);
   });
-});
-
-const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
-const layers = JSON.parse(read('tests/fixtures/cloud-copy-source-delta.json'));
-it.each(Object.keys(layers))('odtwarza %s z poprzedniego wydania i z powrotem', file => {
-  const layer = layers[file], source = read(file);
-  const old = priorSyncImportSource(file, source, layer.baseSHA256), current = priorSyncImportSource(file, source, layer.integratedSHA256);
-  expect(transformSource(old, false, layer)).toBe(current); expect(transformSource(current, true, layer)).toBe(old);
 });

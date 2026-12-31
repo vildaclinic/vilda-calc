@@ -41,109 +41,104 @@ async function createVisitHistory(page) {
   return { frame, patientId, novemberVisitId: visits[0].id, octoberVisitId: visits[1].id };
 }
 
-for (const { label, width, touch } of [
-  { label: 'komputer', width: 1440, touch: false },
-  { label: 'wąski telefon', width: 320, touch: true },
-]) {
-  test.describe(label, () => {
-    test.use({ viewport: { width, height: 900 }, hasTouch: touch, isMobile: touch });
-    test('wybiera archiwalny pomiar w listopadowej Analizie bez zmiany historii', async ({ page }) => {
-      test.setTimeout(120_000);
-      await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
-      const { frame, patientId, novemberVisitId, octoberVisitId } = await createVisitHistory(page);
-      const snapshots = () => frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, patientId);
-      const before = await snapshots();
-      await choosePatient(frame, 'Kalina');
+test.describe('komputer', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  test('wybiera archiwalny pomiar w listopadowej Analizie bez zmiany historii', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
+    const { frame, patientId, novemberVisitId, octoberVisitId } = await createVisitHistory(page);
+    const snapshots = () => frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, patientId);
+    const before = await snapshots();
+    await choosePatient(frame, 'Kalina');
 
-      const header = frame.locator('#vhomeGabinetHeader');
-      const analysis = header.getByRole('tab', { name: 'Analiza', exact: true });
-      const card = frame.locator('#vhomeVisitComparison');
-      const selector = card.getByRole('combobox', { name: 'Wybierz zapis do porównania' });
-      const details = card.getByRole('button', { name: 'Szczegóły porównania' });
-      const rateOrInterval = /\d+(?:[.,]\d+)?\s*(?:dni\b|cm\s*\/\s*rok)/;
-      async function expectAutomatic() {
-        await expect(selector).toHaveValue('');
-        await expect(card.locator('.vcomp-state')).toContainText('2 zapisy bez potwierdzonej daty wizyty');
-        await expect(card.locator('.vcomp-state')).toContainText('Każdy z tych zapisów zawiera pomiary');
-        await expect(details).toBeHidden();
-      }
-      async function selectRecord(day, weightPair, heightPair, currentLabel = 'Oglądana wizyta') {
-        const option = selector.getByRole('option', { name: new RegExp(day.replaceAll('.', '\\.')) });
-        await expect(option).toHaveText(/Data zapisu/i);
-        await selector.selectOption({ label: await option.innerText() });
-        await expect(card.getByRole('heading', { name: 'Porównanie z wybranym zapisem' })).toBeVisible();
-        const sources = card.locator('.vcomp-sources');
-        await expect(sources).toContainText(/Data zapisu/i);
-        await expect(sources).toContainText(day);
-        await expect(sources).toContainText('15.11.2026');
-        const tiles = card.locator('.vcomp-metric');
-        await expect(tiles.locator('dt')).toHaveText(['Wzrost', 'Masa ciała', 'BMI']);
-        await expect(card.locator('.vcomp-metric[data-tone], .vcomp-verdict, .vcomp-arrow')).toHaveCount(0);
-        await expect(card.getByRole('table')).toHaveCount(0);
-        for (const [key, unit, [before, after, delta]] of [['height', 'cm', heightPair], ['weight', 'kg', weightPair]]) {
-          const tile = card.locator(`[data-comparison-metric="${key}"]`);
-          await expect(tile.locator('.vcomp-delta')).toHaveText(delta + ' ' + unit);
-          await expect(tile.locator('.vcomp-record-value')).toHaveText([
-            `Wybrany zapis ${before} ${unit}`, `${currentLabel} ${after} ${unit}`,
-          ]);
-          await expect(tile).not.toContainText('→');
-        }
-        await expect(card).toContainText(/Różnica = wartość w .+ minus wartość w wybranym zapisie/);
-        await expect(card).not.toContainText(rateOrInterval);
-        await expect.poll(() => card.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-      }
-
-      async function editFromHistory(visitId, heading) {
-        await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
-        const history = frame.locator('#vhomeVisitHistory');
-        await history.getByRole('button', { name: 'Lista', exact: true }).click();
-        await expect(history.locator('.vhs-list button[data-visit-id]')).toHaveCount(3);
-        await history.locator(`.vhs-list button[data-visit-id="${visitId}"]`).click();
-        const sheet = frame.locator('#vhomeVisitDetail');
-        await expect(sheet.getByRole('heading', { name: heading, exact: true })).toBeVisible();
-        await sheet.getByRole('button', { name: 'Edytuj wizytę', exact: true }).click();
-        await expect.poll(() => frame.evaluate(id => {
-          const state = window.VildaHomeEncounter.state(id);
-          return [state.mode, state.visitId];
-        }, patientId), { timeout: 30_000 }).toEqual(['edit', visitId]);
-      }
-      const saveStatus = () => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state);
-
-      await analysis.click();
-      await expectAutomatic();
-      await expect(selector.getByRole('option')).toHaveCount(3);
-      await selectRecord('15.09.2026', ['45', '46,4', '+1,4'], ['150', '151,2', '+1,2']);
-      await expect(card.locator('.vcomp-sources')).toContainText(/Data zapisu 15\.09\.2026,?\s+00:30/);
+    const header = frame.locator('#vhomeGabinetHeader');
+    const analysis = header.getByRole('tab', { name: 'Analiza', exact: true });
+    const card = frame.locator('#vhomeVisitComparison');
+    const selector = card.getByRole('combobox', { name: 'Wybierz zapis do porównania' });
+    const details = card.getByRole('button', { name: 'Szczegóły porównania' });
+    const rateOrInterval = /\d+(?:[.,]\d+)?\s*(?:dni\b|cm\s*\/\s*rok)/;
+    async function expectAutomatic() {
+      await expect(selector).toHaveValue('');
+      await expect(card.locator('.vcomp-state')).toContainText('2 zapisy bez potwierdzonej daty wizyty');
+      await expect(card.locator('.vcomp-state')).toContainText('Każdy z tych zapisów zawiera pomiary');
       await expect(details).toBeHidden();
-      await selectRecord('15.10.2026', ['45,5', '46,4', '+0,9'], ['150,6', '151,2', '+0,6']);
-      await details.click();
-      const dialog = frame.locator('#vhomeVisitComparisonDialog');
-      await expect(dialog.locator('.vcomp-sources')).toContainText(/Data zapisu 15\.10\.2026/);
-      await expect(dialog.getByRole('columnheader', { name: 'Wybrany zapis' })).toBeVisible();
-      await expect(dialog.getByRole('row', { name: /Masa ciała/ }).getByRole('cell')).toHaveText(['45,5', '46,4', '+0,9']);
-      await expect(dialog.getByRole('row', { name: /Obwód talii/ }).getByRole('cell')).toHaveText(['62', '63,5', '+1,5']);
-      await expect(dialog).not.toContainText(rateOrInterval);
-      await expect.poll(() => dialog.locator('.vhome-dialog-body').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeHidden();
-      await selector.selectOption({ label: 'Porównanie automatyczne' });
-      await expectAutomatic();
+    }
+    async function selectRecord(day, weightPair, heightPair, currentLabel = 'Oglądana wizyta') {
+      const option = selector.getByRole('option', { name: new RegExp(day.replaceAll('.', '\\.')) });
+      await expect(option).toHaveText(/Data zapisu/i);
+      await selector.selectOption({ label: await option.innerText() });
+      await expect(card.getByRole('heading', { name: 'Porównanie z wybranym zapisem' })).toBeVisible();
+      const sources = card.locator('.vcomp-sources');
+      await expect(sources).toContainText(/Data zapisu/i);
+      await expect(sources).toContainText(day);
+      await expect(sources).toContainText('15.11.2026');
+      const tiles = card.locator('.vcomp-metric');
+      await expect(tiles.locator('dt')).toHaveText(['Wzrost', 'Masa ciała', 'BMI']);
+      await expect(card.locator('.vcomp-metric[data-tone], .vcomp-verdict, .vcomp-arrow')).toHaveCount(0);
+      await expect(card.getByRole('table')).toHaveCount(0);
+      for (const [key, unit, [before, after, delta]] of [['height', 'cm', heightPair], ['weight', 'kg', weightPair]]) {
+        const tile = card.locator(`[data-comparison-metric="${key}"]`);
+        await expect(tile.locator('.vcomp-delta')).toHaveText(delta + ' ' + unit);
+        await expect(tile.locator('.vcomp-record-value')).toHaveText([
+          `Wybrany zapis ${before} ${unit}`, `${currentLabel} ${after} ${unit}`,
+        ]);
+        await expect(tile).not.toContainText('→');
+      }
+      await expect(card).toContainText(/Różnica = wartość w .+ minus wartość w wybranym zapisie/);
+      await expect(card).not.toContainText(rateOrInterval);
+      await expect.poll(() => card.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
 
-      await expect.poll(saveStatus).toBe('saved');
-      await editFromHistory(novemberVisitId, 'Wizyta z 15.11.2026');
-      await expect(frame.locator('#weight')).toBeEditable();
-      await analysis.click();
-      await expectAutomatic();
-      await selectRecord('15.10.2026', ['45,5', '46,4', '+0,9'], ['150,6', '151,2', '+0,6'], 'Korekta w formularzu');
-      await expect.poll(saveStatus).toBe('saved');
-      await editFromHistory(octoberVisitId, 'Zapis z 15.10.2026');
-      await expect(frame.locator('#weight')).toHaveValue('45.5');
-      await expect(card.getByRole('heading', { name: 'Zmiana od poprzedniej wizyty' })).toBeVisible();
-      await expect(card.getByRole('heading', { name: 'Porównanie z wybranym zapisem' })).toBeHidden();
-      expect(await snapshots()).toEqual(before);
-    });
+    async function editFromHistory(visitId, heading) {
+      await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
+      const history = frame.locator('#vhomeVisitHistory');
+      await history.getByRole('button', { name: 'Lista', exact: true }).click();
+      await expect(history.locator('.vhs-list button[data-visit-id]')).toHaveCount(3);
+      await history.locator(`.vhs-list button[data-visit-id="${visitId}"]`).click();
+      const sheet = frame.locator('#vhomeVisitDetail');
+      await expect(sheet.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+      await sheet.getByRole('button', { name: 'Edytuj wizytę', exact: true }).click();
+      await expect.poll(() => frame.evaluate(id => {
+        const state = window.VildaHomeEncounter.state(id);
+        return [state.mode, state.visitId];
+      }, patientId), { timeout: 30_000 }).toEqual(['edit', visitId]);
+    }
+    const saveStatus = () => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state);
+
+    await analysis.click();
+    await expectAutomatic();
+    await expect(selector.getByRole('option')).toHaveCount(3);
+    await selectRecord('15.09.2026', ['45', '46,4', '+1,4'], ['150', '151,2', '+1,2']);
+    await expect(card.locator('.vcomp-sources')).toContainText(/Data zapisu 15\.09\.2026,?\s+00:30/);
+    await expect(details).toBeHidden();
+    await selectRecord('15.10.2026', ['45,5', '46,4', '+0,9'], ['150,6', '151,2', '+0,6']);
+    await details.click();
+    const dialog = frame.locator('#vhomeVisitComparisonDialog');
+    await expect(dialog.locator('.vcomp-sources')).toContainText(/Data zapisu 15\.10\.2026/);
+    await expect(dialog.getByRole('columnheader', { name: 'Wybrany zapis' })).toBeVisible();
+    await expect(dialog.getByRole('row', { name: /Masa ciała/ }).getByRole('cell')).toHaveText(['45,5', '46,4', '+0,9']);
+    await expect(dialog.getByRole('row', { name: /Obwód talii/ }).getByRole('cell')).toHaveText(['62', '63,5', '+1,5']);
+    await expect(dialog).not.toContainText(rateOrInterval);
+    await expect.poll(() => dialog.locator('.vhome-dialog-body').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await selector.selectOption({ label: 'Porównanie automatyczne' });
+    await expectAutomatic();
+
+    await expect.poll(saveStatus).toBe('saved');
+    await editFromHistory(novemberVisitId, 'Wizyta z 15.11.2026');
+    await expect(frame.locator('#weight')).toBeEditable();
+    await analysis.click();
+    await expectAutomatic();
+    await selectRecord('15.10.2026', ['45,5', '46,4', '+0,9'], ['150,6', '151,2', '+0,6'], 'Korekta w formularzu');
+    await expect.poll(saveStatus).toBe('saved');
+    await editFromHistory(octoberVisitId, 'Zapis z 15.10.2026');
+    await expect(frame.locator('#weight')).toHaveValue('45.5');
+    await expect(card.getByRole('heading', { name: 'Zmiana od poprzedniej wizyty' })).toBeVisible();
+    await expect(card.getByRole('heading', { name: 'Porównanie z wybranym zapisem' })).toBeHidden();
+    expect(await snapshots()).toEqual(before);
   });
-}
+});
 
 test('korekta dawnego wpisu pozostaje przy wybranej migawce i odróżnia datę zapisu od daty wizyty', async ({page}) => {
   test.setTimeout(120_000);

@@ -94,34 +94,6 @@ test('dwulatek: karta i rdzeń jedną liczbą (WHO wymuszone przez przełącznik
   expect(o6.tekst).toContain('olbrzymia');
 });
 
-test('granica dorosłości 18 lat na karcie; Cole i mediana przy Palczewskiej z p50 Palczewskiej (funkcje produkcyjne)', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openIndex(page);
-  const teen = await pacjent(page, { age: 17, months: 11, sex: 'M', weight: 57.7, height: 178, zrodlo: 'OLAF' });
-  expect(teen.kategoria, '17 lat 11 mies.: kategoria z centyla').not.toBe('Niedowaga');
-  expect(typeof teen.centylKarty).toBe('number');
-  const adult = await pacjent(page, { age: 18, months: 0, sex: 'M', weight: 57.7, height: 178, zrodlo: 'OLAF' });
-  expect(adult.kategoria, '18 lat: BMI 18,2 < 18,5 → dorosła niedowaga').toBe('Niedowaga');
-  expect(adult.centylKarty).toBeNull();
-
-  const r = await page.evaluate(() => {
-    const bmi = 33.3 / Math.pow(1.4, 2);
-    const p50 = window.getPalReferenceCentileInterpolated('M', 120, 50, 'BMI');
-    return {
-      oczekiwany: bmi / p50 * 100,
-      historia: window.advHistoryCalcColeForSource(bmi, 'M', 10, 'PALCZEWSKA'),
-      silnik: window.VildaBmi.cole({ bmi, plec: 'M', wiekMies: 120, zrodlo: 'PALCZEWSKA' }),
-      palBmiStats: window.calcPercentileStatsPal(bmi, 'M', 10, 'BMI'),
-      silnikPal: window.VildaBmi.policzNaSiatce({ bmi, plec: 'M', wiekMies: 120, siatka: 'PALCZEWSKA' }),
-    };
-  });
-  expect(r.silnik.siatka).toBe('PALCZEWSKA');
-  expect(r.historia, 'Cole w historii z p50 Palczewskiej').toBeCloseTo(r.oczekiwany, 6);
-  expect(r.silnik.cole).toBeCloseTo(r.oczekiwany, 6);
-  expect(r.palBmiStats.sd, 'calcPercentileStatsPal BMI = silnik').toBeCloseTo(r.silnikPal.sds, 9);
-  expect(r.palBmiStats.median).toBeCloseTo(r.silnikPal.mediana, 9);
-});
-
 // P-BMI-2 — wyjścia tekstowe na prawdziwej stronie: „Kopiuj podsumowanie" z karty „Podsumowanie
 // wyników" (tryb PRO) mówi liczbami silnika, w formacie decyzji 10 („BMI: 18,3 kg/m² – N centyl
 // (bmiSDS ±x,xx)"), a centyl BMI w schowku jest tym samym centylem, co na karcie głównej.

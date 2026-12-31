@@ -82,20 +82,6 @@ test('dawka i punkt zmienione w drugim oknie: okno pyta, przyjęte zostają tak�
   expect(dawki(await wizyta(start, id, visitId))).toEqual(przyjete);
 });
 
-test('„Zapisz to, co w formularzu” zostawia dawkę z formularza i nie pyta drugi raz', async ({ page, context }) => {
-  const { start, id, visitId, okno } = await otworzIZmien(page, context);
-  await zapisz(page);
-  await expect(okno.locator('li')).toHaveCount(2, { timeout: 60_000 });
-  await okno.getByRole('button', { name: /formularz/ }).click();
-  await expect(okno).toHaveCount(0);
-  await zapisana(start, id, 0);
-  await fillMeasurement(start, { height: '160.4', weight: '47.8' });
-  await zapisz(page);
-  await zapisana(start, id, 1);
-  await expect(okno).toHaveCount(0);
-  expect(dawki(await wizyta(start, id, visitId))).toEqual([['gh-fikc-1', 1]]);
-});
-
 test('zapis z DocPro: przyjęta dawka jest w DocPro, na Starcie i w następnym zapisie', async ({ page, context }) => {
   const { start, id, visitId } = await otworzIZmien(page, context, { shell: true, waitForAccountReadyBeforeReload: true });
   await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').click();

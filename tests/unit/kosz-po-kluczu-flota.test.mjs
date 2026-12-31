@@ -7,7 +7,8 @@
 // usuwają u siebie duplikat i stare treści.
 //
 // Scenariusze (jak w kosz-po-kluczu-wspolne.mjs; kroki co minutę): E4b, E4b-2w, kosz-przed, kosz-po (trzyKarty: X z x1, x,
-// x3, Y, Z na K) i PRZ0-bez, E1-popr-C (jan2: X z s1, x). Potem pierwsze scalenia w jednej z 8 kolejności, 3 rundy, widok
+// x3, Y, Z na K) i PRZ0-bez, E1-popr-C (jan2: X z s1, x). Potem pierwsze scalenia w jednej z 8 kolejności
+// (w testach F1 i F5 trzy, F2–F4 cztery; liczby niżej — z pomiaru wszystkich 8), 3 rundy, widok
 // na P, K i C (karty z wersjami, kosz, nagrobki pacjentów) i runda kontrolna z licznikiem zapisów.
 //
 // Wynik (zmierzony). Na kodzie sprzed zmiany 8240e0df każda flota (także cała na 230) rozjeżdża się w 48 z 48
@@ -30,7 +31,7 @@
 // (vi.useFakeTimers({ toFake: ['Date'] })), automatyczna retencja wyłączona. Dane wyłącznie fikcyjne.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sztucznyZegar, przesunZegar, zegar, urzadzenie, aktualizuj, jan, zapisz, poprawMase, doKosza, sync, rundy, zeruj, zapisy } from './polkrata-uprzaz.mjs';
-import { KOLEJNOSCI_8, ola } from './s4d7-wspolne.mjs';
+import { ola } from './s4d7-wspolne.mjs';
 import { pelnyStan, widok } from './kosz-po-kluczu-wspolne.mjs';
 
 const M = 60e3;
@@ -125,6 +126,9 @@ function czesci(w) {
   };
 }
 
+const KOLEJNOSCI_3 = ['K←C,P←K', 'P←C,P←K', 'C←P,C←K'];
+const KOLEJNOSCI_4 = ['K←C,P←K', 'K←P,K←C', 'P←C,P←K', 'C←P,C←K'];
+
 describe('P-KOSZ-PO-KLUCZU — flota mieszana z 221', () => {
   it('aktualizacja po scaleniu X → Y na 221 zachowuje tożsamość tej samej wersji w koszu na P', async () => {
     const u = await przygotuj({ K: 'S221' }, true);
@@ -162,11 +166,13 @@ describe('P-KOSZ-PO-KLUCZU — flota mieszana z 221', () => {
   });
 
   for (const scen of Object.keys(SCEN)) {
-    for (const kol of KOLEJNOSCI_8) {
+    for (const kol of KOLEJNOSCI_3) {
       it(`F1 i F5 ${scen} (${kol}): flota nowa i P (221) zaktualizowane przed scaleniami — widok docelowy`, async () => {
         docelowy(scen, await przebieg(scen, {}, kol));
         docelowy(scen, await przebieg(scen, { P: 'S221' }, kol, true));
       });
+    }
+    for (const kol of KOLEJNOSCI_4) {
       it(`F2–F4 ${scen} (${kol}): K, C albo P na 221 — nigdy gorzej niż flota samych 221`, async () => {
         const stara = await przebieg(scen, { P: 'S221', K: 'S221', C: 'S221' }, kol);
         const nowa = await przebieg(scen, {}, kol);

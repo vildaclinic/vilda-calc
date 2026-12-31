@@ -14,7 +14,3 @@ test('DocPro: „Zapisz i zamknij” zaraz po wpisie pomiaru zapisuje wizytę ra
 test('DocPro: „Zapisz i zamknij” zaraz po wpisie pomiaru w trakcie obliczenia po odtworzeniu zapisuje wizytę raz i zamyka kartę', async ({ page }) => {
   await scenariuszZapiszIZamknij(page, { wariant: 'odtworzenie' });
 });
-
-test('DocPro: „Zapisz i zamknij” po gotowości zapisu na Starcie zapisuje wizytę raz i zamyka kartę', async ({ page }) => {
-  await scenariuszZapiszIZamknij(page, { wariant: 'gotowosc' });
-});

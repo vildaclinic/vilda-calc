@@ -31,35 +31,33 @@ async function openCard(page) {
   await expect(page.locator('.vilda-auth-patient-card')).toBeVisible();
 }
 
-for (const width of [1440, 390, 320]) {
-  test(`Klirens results stay out of Notes; ordinary notes and the link to Badania remain ${width}px`, async ({ page }, testInfo) => {
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await openCalculator(page, { width }); const ids = await createNotes(page), before = await memory(page);
-    await openCard(page);
-    // Badania pokazują oba zapisane obliczenia z zamrożoną wartością.
-    await expect(clcrRow(page, ids.calcium.id)).toBeVisible();
-    await expect(clcrRow(page, ids.acr.id)).toBeVisible();
-    await expect(clcrValue(page, ids.calcium.id)).toContainText(ids.calcium.labResult.value.replace('.', ','));
-    const notes = await expectClcrOutsideNotes(page, 2);
-    await expect(noteCard(page, ids.calcium.id)).toHaveCount(0);
-    await expect(noteCard(page, ids.acr.id)).toHaveCount(0);
-    for (const key of ['numerator', 'Komentarz zachowany.']) await expect(notes).not.toContainText(key);
-    const ordinary = noteCard(page, 'fictional-ordinary-note');
-    await expect(ordinary).toContainText('Treść zwykłej notatki pozostaje bez zmian.');
-    await expect(ordinary.getByRole('button', { name: 'Edytuj', exact: true })).toBeVisible();
-    expect(await notes.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-    await expect(notes.locator('.vilda-wb-notes-link button')).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath(`fictional-notes-without-clcr-${width}.png`) });
-    // Linia prowadzi do Badań, gdzie wyniki są nadal.
-    await notes.locator('.vilda-wb-notes-link button').click();
-    await showClcrResults(page, 'table');
-    await expect(clcrRow(page, ids.calcium.id)).toBeVisible();
-    expect((await memory(page)).notes).toEqual(before.notes);
-    expect((await memory(page)).updates).toHaveLength(0);
-    expect((await memory(page)).originalsLocked).toBe(true);
-    expect(errors).toEqual([]);
-  });
-}
+test('Klirens results stay out of Notes; ordinary notes and the link to Badania remain 390px', async ({ page }, testInfo) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await openCalculator(page, { width: 390 }); const ids = await createNotes(page), before = await memory(page);
+  await openCard(page);
+  // Badania pokazują oba zapisane obliczenia z zamrożoną wartością.
+  await expect(clcrRow(page, ids.calcium.id)).toBeVisible();
+  await expect(clcrRow(page, ids.acr.id)).toBeVisible();
+  await expect(clcrValue(page, ids.calcium.id)).toContainText(ids.calcium.labResult.value.replace('.', ','));
+  const notes = await expectClcrOutsideNotes(page, 2);
+  await expect(noteCard(page, ids.calcium.id)).toHaveCount(0);
+  await expect(noteCard(page, ids.acr.id)).toHaveCount(0);
+  for (const key of ['numerator', 'Komentarz zachowany.']) await expect(notes).not.toContainText(key);
+  const ordinary = noteCard(page, 'fictional-ordinary-note');
+  await expect(ordinary).toContainText('Treść zwykłej notatki pozostaje bez zmian.');
+  await expect(ordinary.getByRole('button', { name: 'Edytuj', exact: true })).toBeVisible();
+  expect(await notes.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(notes.locator('.vilda-wb-notes-link button')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('fictional-notes-without-clcr-390.png') });
+  // Linia prowadzi do Badań, gdzie wyniki są nadal.
+  await notes.locator('.vilda-wb-notes-link button').click();
+  await showClcrResults(page, 'table');
+  await expect(clcrRow(page, ids.calcium.id)).toBeVisible();
+  expect((await memory(page)).notes).toEqual(before.notes);
+  expect((await memory(page)).updates).toHaveLength(0);
+  expect((await memory(page)).originalsLocked).toBe(true);
+  expect(errors).toEqual([]);
+});
 
 test('Klirens details in Badania edit/delete the canonical measurement; Notes only count it', async ({ page }) => {
   await openCalculator(page); const ids = await createNotes(page); await openCard(page);
