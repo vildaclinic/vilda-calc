@@ -393,8 +393,8 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     expect(wpisy.has('/vilda_skok_docpro.js?v=2')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_otylosc_leki_dane.js?v=2')).toBe(true);
     expect(wpisy.has('/vilda_otylosc_leki_dane.js?v=2')).toBe(true);
-    expect(ZASOBY_WIZYT.has('/vilda_otylosc_karta_ui.js?v=7')).toBe(true);
-    expect(wpisy.has('/vilda_otylosc_karta_ui.js?v=7')).toBe(true);
+    expect(ZASOBY_WIZYT.has('/vilda_otylosc_karta_ui.js?v=8')).toBe(true);
+    expect(wpisy.has('/vilda_otylosc_karta_ui.js?v=8')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_otylosc_wpisy.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_otylosc_wpisy.js?v=1')).toBe(true);
     for (const plik of ['/vilda_gh_kalkulator.js?v=1', '/vilda_gh_kalkulator.css?v=2', '/vilda_gh_programy_dane.js?v=4']) {
@@ -404,7 +404,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     expect(ZASOBY_WIZYT.has('/vilda_patient_sga_ui.css?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
-    for (const script of ['/vilda_spreadsheet_export.js?v=1', '/vilda_patient_record_crypto.js?v=1', '/vilda_patient_record_history.js?v=1', '/vilda_sync_epoch.js?v=6', '/vilda_epoch_sync.js?v=8']) {
+    for (const script of ['/vilda_spreadsheet_export.js?v=1', '/vilda_patient_record_crypto.js?v=1', '/vilda_patient_record_history.js?v=1', '/vilda_sync_epoch.js?v=7', '/vilda_epoch_sync.js?v=9']) {
       expect(ZASOBY_WIZYT.has(script)).toBe(true);
       expect(wpisy.has(script)).toBe(true);
     }

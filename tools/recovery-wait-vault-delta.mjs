@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // P-ODZYSKIWANIE-Z-OCZEKIWANIEM. The outermost public vault layer, applied after the growth recovery layer: signing in with
 // the written V4 code understands the server's waiting time and case number. Reviewed in the readable fragment.
 const base = '7f6819623b69b07c019ae551f122fccefbbdbe155143bfd4d71e00985aa4563e';
-const integrated = '8351c14d8f48f757745e2220e5841e622a7c939d0516a57954eb6c0951faa50e';
+const integrated = '0286308d563b68d05324c622b30fd7905506df6d5f9dc30d67e63fba77c77a76';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./recovery-wait-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'function SyncEpochCase(';
@@ -48,7 +48,17 @@ const edits = [
   ['const ephemeral=options?.ephemeral===true;', 'const ephemeral=relink ? !!yt : options?.ephemeral===true;'],
   ['privateKey: pair.privateKey, assertCurrent, timer };', 'privateKey: pair.privateKey, assertCurrent, timer, relink };'],
   ['completeQRLogin:QrContinuityComplete,', 'completeQRLogin:QrContinuityComplete,relinkQRLogin:QrContinuityRelink,'],
-  ['importSyncCode:SyncEpochImport,', 'importSyncCode:SyncEpochImport,requestRecovery:SyncEpochAsk,recoveryWaits:SyncEpochWaits,recoveryCaseNumber:SyncEpochCaseNumber,'],
+  ['importSyncCode:SyncEpochImport,', 'importSyncCode:SyncEpochImport,requestRecovery:SyncEpochAsk,recoveryWaits:SyncEpochWaits,recoveryCaseNumber:SyncEpochCaseNumber,checkRecoveryCode:SyncEpochCheckCode,'],
+  // Changing the code: a refused change goes back to the ordinary synchronization, an interrupted one keeps the doctor's choice.
+  ['async function SyncEpochBegin(password,code) {', 'async function SyncEpochBegin(password,code,keep) {'],
+  ['const state=await service.begin(account,code), draft=state.draft;', 'const state=await service.begin(account,code,keep), draft=state.draft;'],
+  ['    operationId:draft.operationId,syncEncKey,', '    operationId:draft.operationId,keepRecoveryPasskeys:draft.keepRecoveryPasskeys===true,syncEncKey,'],
+  ['    async retryRotation() {', '    // `unsent`: nothing has left this device, so there is nothing to ask the server about.\n    async retryRotation(unsent) {'],
+  ['      const current=await v.VildaEpochSync.readState(state.active.slotId,', '      const current=unsent ? state.active : await v.VildaEpochSync.readState(state.active.slotId,'],
+  ['started:!!state.draft?.started,retirementPending:!!state.active?.retirement};', 'started:!!state.draft?.started,retirementPending:!!state.active?.retirement,codeKnown:!!state.active?.recoveryHash,codeTag:state.active?.recoveryHash || null,startedCode:state.draft?.started ? state.draft.recoveryHash : null};'],
+  // `resume`: finishing an interrupted change must never make another code, even when that change has just been settled.
+  ['async function SyncEpochPrepare(password) {', 'async function SyncEpochPrepare(password,resume) {'],
+  ["  const localStatus=await SyncEpochStatus(); account.assertCurrent();\n", "  if(resume) {\n    const {draft}=await v.VildaSyncEpoch.read(account); account.assertCurrent();\n    if(!draft?.started) SyncEpochFail('SYNC_EPOCH_SETTLED','Ta zmiana kodu nie czeka już na dokończenie.');\n    return {recoveryCode:draft.recoveryCode};\n  }\n  const localStatus=await SyncEpochStatus(); account.assertCurrent();\n"],
 ];
 
 function transform(source, reverse) {

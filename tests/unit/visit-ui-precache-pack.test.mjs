@@ -78,8 +78,8 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_patient_record_crypto.js?v=1');
     expect(urls).toContain('/vilda_patient_record_history.js?v=1');
     expect(urls).toContain('/vilda_przerwana_praca.js?v=1');
-    expect(urls).toContain('/vilda_sync_epoch.js?v=6');
-    expect(urls).toContain('/vilda_epoch_sync.js?v=8');
+    expect(urls).toContain('/vilda_sync_epoch.js?v=7');
+    expect(urls).toContain('/vilda_epoch_sync.js?v=9');
     // P-GH-DO-KARTY etap 4a (rata 2): blok punktów leczenia ładowany na żądanie z vilda_patient_treatment_ui.js.
     expect(urls).toContain('/vilda_gh_punkty_karta.js?v=30');
     expect(urls).toContain('/vilda_docpro_visit_guard.js?v=11');
@@ -87,7 +87,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_skok_docpro.js?v=2');
     // P-OTYLOSC-LEKI-DANE: tabela leków, którą w DocPro czyta obesity_therapy.js.
     expect(urls).toContain('/vilda_otylosc_leki_dane.js?v=2');
-    expect(urls).toContain('/vilda_otylosc_karta_ui.js?v=7');
+    expect(urls).toContain('/vilda_otylosc_karta_ui.js?v=8');
     expect(urls).toContain('/vilda_otylosc_wpisy.js?v=1');
     // P-GH-KALKULATOR: kalkulator dawki GH z menu (skrypt, arkusz) i dane programów GH.
     expect(urls).toContain('/vilda_gh_kalkulator.js?v=1');

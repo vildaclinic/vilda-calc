@@ -39,8 +39,8 @@
       "sha256": "1ac8212724ea30b03679063c6c24c9d2c393e8bc0ca53781e25f5bdbb4313ea8"
     },
     {
-      "path": "vilda_otylosc_karta_ui.js?v=7",
-      "sha256": "d8d87ecfef6d1cf2077ace8a00a2dc37a81dd3b5fcbbe68149c7cf466cce9797"
+      "path": "vilda_otylosc_karta_ui.js?v=8",
+      "sha256": "cba886b0f58552c7aa76074427e72fd01e8c983c91e494f1cf00e28155318d88"
     },
     {
       "path": "vilda_otylosc_wpisy.js?v=1",
@@ -295,12 +295,12 @@
       "sha256": "1718be726e3b40a677e3fe4c5cce751b45b0577b8d67d91fc4f936c84ec7c5f4"
     },
     {
-      "path": "vilda_sync_epoch.js?v=6",
-      "sha256": "c92f4a431aa0171b2f2ed6772d9f2b9eb6b4f4eb61f346fa09ec6341a027dc8c"
+      "path": "vilda_sync_epoch.js?v=7",
+      "sha256": "1c16c1785b3fa0203ed63155070315134ab0ed974234109fab7a52bcd3c55c2f"
     },
     {
-      "path": "vilda_epoch_sync.js?v=8",
-      "sha256": "6a00224e370a4dd303b70d57f72e7b3a5c5b2693898f8dfaec76111783343920"
+      "path": "vilda_epoch_sync.js?v=9",
+      "sha256": "736796a91c2ef331224603dd4588d5146f799f6040dd646949ac4d431f43bea1"
     },
     {
       "path": "vilda_spreadsheet_export.js?v=1",
@@ -336,9 +336,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-954b042310a8.json",
-    "sha256": "954b042310a80899e9ea0ebd3f897a40a71352f3b9aa14e0c3344d800b68770d",
-    "byteLength": 4178892
+    "path": "runtime/visit-ui-precache/precache-6ed7a16d72e2.json",
+    "sha256": "6ed7a16d72e24dfba9129015b8bc927a40a96aa032c694618f9e3233af3093b9",
+    "byteLength": 4181819
   },
   "historicalPacks": [
     {
@@ -1285,6 +1285,16 @@
       "path": "runtime/visit-ui-precache/precache-bdba2334641a.json",
       "sha256": "bdba2334641a21391d48d6cb2e29cd23d94af393df93e205089ecea9e682f707",
       "byteLength": 4175050
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-954b042310a8.json",
+      "sha256": "954b042310a80899e9ea0ebd3f897a40a71352f3b9aa14e0c3344d800b68770d",
+      "byteLength": 4178892
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-c05a16578a08.json",
+      "sha256": "c05a16578a08967f49fcdcc9ba702f4ae4d728cb2142a1c741b56230a8491806",
+      "byteLength": 4182272
     }
   ]
 }

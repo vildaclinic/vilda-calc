@@ -1,0 +1,150 @@
+{
+  "vilda_sync_integration.js": {
+    "baseSHA256": "7baaa96f702aba3e372cfd0e04459d41b667991e562f5791362e88247d8cf097",
+    "integratedSHA256": "5d642bd6fd6e14500e885e1287e77012b198b291c868df9dd44ef6fc8b5c1774",
+    "changes": [
+      {
+        "offset": 38644,
+        "before": "    if (!status?.active || status.started || status.retirementPending || status.erased || status.relinkRequired) return;\n",
+        "after": "    else if (status?.active && status.started) n.VildaEpochSync?.noteCodeChange?.(state.vault);\n    if (!status?.active || status.started || status.retirementPending || status.erased || status.relinkRequired) return;\n"
+      }
+    ]
+  },
+  "inline_ustawienia_04.js": {
+    "baseSHA256": "3c6067be8832abf7490c687e1d867c02d5df3ac6b582804c51023bf97d6d88a9",
+    "integratedSHA256": "e3c06d4bf6b37666b074ce90c4b434fa2ad7aa76eafd07a82fc75071b427f990",
+    "changes": [
+      {
+        "offset": 70981,
+        "before": "    code.value = \"\";\n",
+        "after": "    // The password typed next to \"Wyloguj wszystkie urządzenia\" must not outlive the session either.\n    const typed = byId(\"revokeDevicesPwInput\");\n    if (typed) typed.value = \"\";\n    code.value = \"\";\n"
+      },
+      {
+        "offset": 71304,
+        "before": "    byId(\"syncEpochKeepPasskeys\").checked = false;\n",
+        "after": ""
+      },
+      {
+        "offset": 72375,
+        "before": "      byId(\"syncEpochKeepPasskeysRow\").hidden = !active || retirementPending;\n",
+        "after": ""
+      },
+      {
+        "offset": 72619,
+        "before": "        ? \"To urz\\u0105dzenie jest powi\\u0105zane. Je\\u015bli chcesz od\\u0142\\u0105czy\\u0107 pozosta\\u0142e urz\\u0105dzenia, przygotuj nowy kod. B\\u0119d\\u0105 mog\\u0142y wr\\u00f3ci\\u0107 do synchronizacji po ponownym powi\\u0105zaniu.\"\n",
+        "after": "        ? (status.started\n          ? \"Zmiana kodu odzyskiwania nie jest doko\\u0144czona. Wysy\\u0142anie i pobieranie s\\u0105 wstrzymane.\"\n          : \"To urz\\u0105dzenie jest powi\\u0105zane. Nowy kod od\\u0142\\u0105cza pozosta\\u0142e urz\\u0105dzenia. Po\\u0142\\u0105czysz je ponownie kodem QR.\")\n"
+      },
+      {
+        "offset": 73168,
+        "before": "      activate.textContent = active ? \"Od\\u0142\\u0105cz pozosta\\u0142e urz\\u0105dzenia\" : \"W\\u0142\\u0105cz zabezpieczenie\";\n",
+        "after": "      const ready = active && !retirementPending;\n      form.hidden = ready;\n      change.hidden = !ready;\n      if (ready) {\n        byId(\"syncEpochChangeBtn\").textContent = status.started ? \"Doko\\u0144cz zmian\\u0119 kodu\" : \"Zmie\\u0144 kod odzyskiwania\";\n        byId(\"syncEpochCheckBtn\").hidden = !status.codeKnown || status.started;\n      }\n"
+      },
+      {
+        "offset": 73508,
+        "before": "      openCodeChange();\n",
+        "after": ""
+      },
+      {
+        "offset": 77739,
+        "before": "        const options = { keepRecoveryPasskeys: active && byId(\"syncEpochKeepPasskeys\").checked };\n",
+        "after": "        const options = {};\n"
+      },
+      {
+        "offset": 80067,
+        "before": "  // P-OSTRZEZENIE-KODU: the notice sends the doctor straight to the code change, also when this page is already open.\n  function openCodeChange() {\n    try {\n      const asked = Number(win.sessionStorage.getItem(\"vilda-zmiana-kodu-v1\"));\n      if (!asked || !userId() || panel.hidden) return;\n      win.sessionStorage.removeItem(\"vilda-zmiana-kodu-v1\");\n      if (Math.abs(Date.now() - asked) > 60000) return;\n    } catch { return; }\n    const section = panel.closest(\"details.settings-accordion\");\n    if (section) section.open = true;\n    panel.open = true;\n    const show = () => panel.scrollIntoView({ block: \"start\" });\n    show();\n    // The browser goes to the address anchor once more when the page finishes loading.\n    if (doc.readyState !== \"complete\") win.addEventListener(\"load\", () => win.requestAnimationFrame(() => win.requestAnimationFrame(show)), { once: true });\n    password.focus({ preventScroll: true });\n  }\n  win.addEventListener(\"storage\", event => { if (event.key === \"vilda-zmiana-kodu-v1\") openCodeChange(); });\n  doc.addEventListener(\"vilda:zmiana-kodu\", openCodeChange);\n",
+        "after": "  // P-ZMIANA-KODU: a protected account changes and checks its code on the screens of the main window.\n  const change = byId(\"syncEpochChange\");\n  byId(\"syncEpochChangeBtn\").addEventListener(\"click\", () => win.VildaEpochSync?.noteCodeChange?.(vault, \"zmien\"));\n  byId(\"syncEpochCheckBtn\").addEventListener(\"click\", () => win.VildaEpochSync?.noteCodeChange?.(vault, \"sprawdz\"));\n"
+      },
+      {
+        "offset": 81561,
+        "before": "    if (priorPassword && priorPassword.value) {\n",
+        "after": "    if (!change.hidden) {\n      if (priorPassword) priorPassword.value = \"\";\n      byId(\"syncEpochChangeBtn\").click();\n      return;\n    }\n    if (priorPassword && priorPassword.value) {\n"
+      },
+      {
+        "offset": 82256,
+        "before": "  // The link may come back in the main window or in another tab.\n",
+        "after": "  win.addEventListener(\"vilda:sync-epoch-required\", () => {\n    if (!busy && verification.hidden) void refresh();\n  });\n  // The link or the code may change in the main window or in another tab.\n"
+      },
+      {
+        "offset": 82367,
+        "before": "    if (event.key === \"vilda-sync-v4-relink:\" + userId() && !busy && verification.hidden) void refresh();\n",
+        "after": "    if ([\"vilda-sync-v4-relink:\" + userId(), \"vilda-sync-v4:\" + userId()].includes(event.key) && !busy && verification.hidden) void refresh();\n"
+      }
+    ]
+  },
+  "vilda_epoch_sync.js": {
+    "baseSHA256": "6a00224e370a4dd303b70d57f72e7b3a5c5b2693898f8dfaec76111783343920",
+    "integratedSHA256": "736796a91c2ef331224603dd4588d5146f799f6040dd646949ac4d431f43bea1",
+    "changes": [
+      {
+        "offset": 5027,
+        "before": "  function notify(name, value) {\n",
+        "after": "  // P-ZMIANA-KODU. The change runs in the main window, also when Settings are open in a pane. Without `step` it only reports\n  // that a change started earlier has not been finished: until then this account neither sends nor receives.\n  function noteCodeChange(vault, step) {\n    try {\n      const userId = vault.getCurrentUser()?.userId, host = mainWindow(userId);\n      if (!userId || !root.document) return;\n      if (host !== root) { host.VildaEpochSync.noteCodeChange(host.VildaVault,step); return; }\n      notify('zmiana',{userId,krok:step || pendingNotices.get('zmiana')?.krok || ''});\n    } catch { /* A notice must never stop work with the patient record. */ }\n  }\n  function notify(name, value) {\n"
+      },
+      {
+        "offset": 5311,
+        "before": "    script.src = 'vilda_ostrzezenie_kodu.js?v=2';\n",
+        "after": "    script.src = 'vilda_ostrzezenie_kodu.js?v=3';\n"
+      },
+      {
+        "offset": 6292,
+        "before": "  const objectRecovery = vault => deviceRequest(vault,'object-recovery',{});\n",
+        "after": "  const olderVersions = vault => deviceRequest(vault,'versions');\n  const objectRecovery = vault => deviceRequest(vault,'object-recovery',{});\n"
+      },
+      {
+        "offset": 10958,
+        "before": "        throw error(response.status === 429 ? 'RATE_LIMITED' : 'SYNC_EPOCH_HTTP',\n          'Nie udało się uzyskać potwierdzenia synchronizacji (' + response.status + ').', response.status);\n",
+        "after": "        let remoteCode;\n        if ([429,503,507].includes(response.status)) {\n          try { remoteCode = (await network.json(response,network.limits.control))?.error?.code; } catch { /* The status is enough. */ }\n          check();\n        }\n        throw Object.assign(error(response.status === 429 ? 'RATE_LIMITED' : 'SYNC_EPOCH_HTTP',\n          'Nie udało się uzyskać potwierdzenia synchronizacji (' + response.status + ').', response.status),{remoteCode});\n"
+      },
+      {
+        "offset": 28015,
+        "before": "  async function activate(vault,password,code,session,options = {}) {\n",
+        "after": "  // Answers after which the server surely keeps the old code. 503 counts only with a reason given before anything is written.\n  function refusedChange(failure) {\n    return ['SYNC_EPOCH_CONFLICT','PRO_REQUIRED','SYNC_BILLING_IDENTITY_REQUIRED','SYNC_DEVICE_RESTRICTED','RATE_LIMITED'].includes(failure?.code)\n      || [400,413,507].includes(failure?.httpStatus) || ['archive_unavailable','quota_freeze','quota_inventory_required','billing_unavailable'].includes(failure?.remoteCode);\n  }\n  async function activate(vault,password,code,session,options = {}) {\n"
+      },
+      {
+        "offset": 29393,
+        "before": "    const draft = await vault.beginSyncEpochTransition(password,code); session();\n",
+        "after": "    const draft = await vault.beginSyncEpochTransition(password,code,options.keepRecoveryPasskeys); session();\n"
+      },
+      {
+        "offset": 29696,
+        "before": "      let old, ack;\n      if (staged) {\n        // Lost response: accept only the new credential and the exact durable candidate.\n        try { ack = await readState(draft.slotId,draft.deviceCapability,check,{quiet:true}); }\n",
+        "after": "      let old, ack, sent = !!staged, taken = false;\n      // Lost response: accept only the new credential and the exact durable candidate.\n      const accepted = async () => {\n        let head;\n        try { head = await readState(draft.slotId,draft.deviceCapability,check,{quiet:true}); }\n"
+      },
+      {
+        "offset": 30034,
+        "before": "        if (ack) protocol(stagedHead(ack,draft,staged));\n      }\n      if (!ack && rotate) {\n        old = await readState(draft.slotId,draft.previousDeviceCapability,check);\n        if (old.epoch !== draft.previousEpoch) throw repair();\n        if (staged ? old.digest !== staged.previous || old.sequence + 1 !== staged.sequence : !same(old,previous)) {\n          await draft.retryRotation(); check(); throw conflict();\n",
+        "after": "        if (head) protocol(stagedHead(head,draft,staged));\n        return head;\n      };\n      if (staged) ack = await accepted();\n      if (!ack) try {\n        if (rotate) {\n          old = await readState(draft.slotId,draft.previousDeviceCapability,check);\n          if (old.epoch !== draft.previousEpoch) throw repair();\n          if (staged ? old.digest !== staged.previous || old.sequence + 1 !== staged.sequence : !same(old,previous)) throw conflict();\n"
+      },
+      {
+        "offset": 30465,
+        "before": "      }\n      if (!ack) {\n",
+        "after": ""
+      },
+      {
+        "offset": 30928,
+        "before": "          staged = await draft.stageSubmission({...source,...sealed,sequence,previous:rotate ? old.digest : null,keepRecoveryPasskeys:options.keepRecoveryPasskeys === true}); check();\n",
+        "after": "          staged = await draft.stageSubmission({...source,...sealed,sequence,previous:rotate ? old.digest : null,\n            keepRecoveryPasskeys:options.keepRecoveryPasskeys === true || options.keepRecoveryPasskeys === undefined && draft.keepRecoveryPasskeys === true}); check();\n"
+      },
+      {
+        "offset": 32093,
+        "before": "        const post = await request(path(draft.slotId,endpoint,query),credential,check,{method:'POST',body:staged.bytes,\n",
+        "after": "        sent = true;\n        const post = await request(path(draft.slotId,endpoint,query),credential,check,{method:'POST',body:staged.bytes,\n"
+      },
+      {
+        "offset": 32384,
+        "before": "        protocol(same(checkpoint(post,draft.slotId),{epoch:draft.epoch,sequence:staged.sequence,digest:staged.digest}));\n",
+        "after": "        taken = true;\n        protocol(same(checkpoint(post,draft.slotId),{epoch:draft.epoch,sequence:staged.sequence,digest:staged.digest}));\n"
+      },
+      {
+        "offset": 32627,
+        "before": "      }\n",
+        "after": "      } catch (failure) {\n        check();\n        // A started change stops the ordinary synchronization, so one that surely did not happen is taken back.\n        // Without a clear answer it stays started: only finishing it tells which code works.\n        if (!rotate || taken || sent && !refusedChange(failure)) throw failure;\n        // An earlier request of the same change may have arrived in the meantime.\n        if (sent) try { ack = await accepted(); } catch { check(); throw failure; }\n        check();\n        if (!ack) { await draft.retryRotation(!sent).catch(() => {}); check(); throw failure; }\n      }\n"
+      },
+      {
+        "offset": 33204,
+        "before": "    publicationAllowed,noteState,noteRelink,recoveryDevices,objectRecovery,reviewRecoveryDevice});\n",
+        "after": "    publicationAllowed,noteState,noteRelink,noteCodeChange,recoveryDevices,olderVersions,objectRecovery,reviewRecoveryDevice});\n"
+      }
+    ]
+  }
+}
