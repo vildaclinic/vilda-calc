@@ -47,6 +47,15 @@ describe('małe dziecko (od 1. do 6. urodzin)', () => {
     expect(karta([42, 101.3, 19.8], [[41, 100.7, 21]]).klasa).toBe(CZERWONE);
   });
 
+  // Taką listę dostaje plan diety, gdy nie ma wcześniejszych pomiarów albo zapis jest niepełny.
+  it('dziecko z nadmiarem masy i lista bez pełnego pomiaru: brak ubytku, reszta oceny działa', () => {
+    const dziecko = { ageYears: 4, ageMonthsOpt: 0, sex: 'M', heightCm: 100, weightKg: 22 };
+    for (const history of [[], [{ ageMonths: 40, weight: null }], [{ ageMonths: null, weight: 21 }], [{ ageMonths: 40, weight: 21 }]]) {
+      expect(win.detectAnRisk(dziecko, { history })).toMatchObject({ massDrop: null, level: 'none' });
+      expect(win.detectAnRisk(dziecko, { history, intakeKcalPerDay: 700, bmr: 900 }).reasons).toEqual(['Spożycie < BMR (bardzo niskie).']);
+    }
+  });
+
   it('niska masa bez spadku: ostrzeżenie zostaje, bez −15%', () => {
     const k = karta([48, 104.9, 13.1], [[46, 103.7, 13]]);
     expect(k).toMatchObject({ klasa: CZERWONE, korekta: 1 });

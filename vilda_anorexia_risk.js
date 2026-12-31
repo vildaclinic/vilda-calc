@@ -62,8 +62,11 @@ function dropInList(user,months,rows){
   if(bmiClass?.overweight){
     const pace=S(rows);
     if(!pace||!lossPacePoints(pace)){
-      const last=rows.reduce((best,row)=>rowTime(row)>=rowTime(best)?row:best);
-      const fast=rows.filter(row=>rowTime(row)<rowTime(last)&&lossPacePoints(S([row,last])));
+      // Bez masy albo wieku pomiaru nie ma tempa; pusta lista nie daje ubytku.
+      const valid=rows.filter(row=>Number(row?.weight)>0&&Number.isFinite(rowTime(row)));
+      if(!valid.length)return null;
+      const last=valid.reduce((best,row)=>rowTime(row)>=rowTime(best)?row:best);
+      const fast=valid.filter(row=>rowTime(row)<rowTime(last)&&lossPacePoints(S([row,last])??{}));
       return fast.length?dropFromPeak(rows,fast):null;
     }
   }
