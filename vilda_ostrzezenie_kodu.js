@@ -820,12 +820,14 @@
     ['user.waist', 'Obwód talii'], ['user.hip', 'Obwód bioder'], ['user.tannerStage', 'Stopień Tannera'], ['bp.systolic', 'Ciśnienie skurczowe'], ['bp.diastolic', 'Ciśnienie rozkurczowe'], ['bp.heartRate', 'Tętno'],
     ['advanced.boneAgeYears', 'Wiek kostny, lata'], ['advanced.motherHeight', 'Wzrost matki'], ['advanced.fatherHeight', 'Wzrost ojca'],
     // Notatka.
-    ['medication.name', 'Lek'], ['medication.action', 'Leczenie'], ['medication.dose', 'Dawka'], ['medication.doseNum', 'Dawka, liczba'], ['medication.doseUnit', 'Dawka, jednostka'], ['medication.freq', 'Jak często'], ['medication.previousDose', 'Poprzednia dawka'],
+    ['category', 'Rodzaj'], ['medication.name', 'Lek'], ['medication.action', 'Leczenie'], ['medication.dose', 'Dawka'], ['medication.doseNum', 'Dawka, liczba'], ['medication.doseUnit', 'Dawka, jednostka'], ['medication.freq', 'Jak często'], ['medication.previousDose', 'Poprzednia dawka'],
     ['labResult.test', 'Badanie'], ['labResult.value', 'Wynik'], ['labResult.valueNum', 'Wynik, liczba'], ['labResult.unit', 'Jednostka'], ['labResult.norm', 'Norma'], ['igf1.value', 'IGF-1'], ['igf1.unit', 'IGF-1, jednostka'],
-    ['dueDateISO', 'Termin'], ['dueTime', 'Godzina'], ['durationMin', 'Czas trwania'], ['completedAtISO', 'Wykonano'], ['noShowAtISO', 'Nieobecność'], ['externalName', 'Osoba spoza bazy'], ['procedureType', 'Procedura'], ['waitlistPriority', 'Pilność'], ['recheckDays', 'Kontrola za']]);
-  const JEDNOSTKI = { 'user.weight': 'kg', 'user.height': 'cm', 'user.waist': 'cm', 'user.hip': 'cm', 'advanced.motherHeight': 'cm', 'advanced.fatherHeight': 'cm', 'bp.systolic': 'mmHg', 'bp.diastolic': 'mmHg', 'bp.heartRate': '/min', durationMin: 'min', recheckDays: 'dni' };
-  const ZNACZENIA = { 'medication.action': { start: 'rozpoczęcie', change: 'zmiana', stop: 'zakończenie' }, waitlistPriority: { urgent: 'pilne', normal: 'zwykłe' } };
-  const TECHNICZNE = /^(_|timestampISO|removedMeasurements|labResult\.testKey$|visit\.(?!clinicalDateISO)|.*easurementUid$)/;
+    ['dueDateISO', 'Termin'], ['dueTime', 'Godzina'], ['durationMin', 'Czas trwania'], ['completedAtISO', 'Wykonano'], ['noShowAtISO', 'Nieobecność'], ['externalName', 'Osoba spoza bazy'], ['procedureType', 'Procedura'], ['waitlistPriority', 'Pilność'], ['recheckDays', 'Kontrola za, dni'],
+    ['seriesRule.stepDays', 'Powtarzanie co, dni'], ['seriesRule.horizonMonths', 'Powtarzanie przez, miesiące'], ['seriesRule.anchorISO', 'Powtarzanie od'], ['seriesRule.time', 'Powtarzanie, godzina'], ['seriesRule.durationMin', 'Powtarzanie, czas trwania']]);
+  const JEDNOSTKI = { 'user.weight': 'kg', 'user.height': 'cm', 'user.waist': 'cm', 'user.hip': 'cm', 'advanced.motherHeight': 'cm', 'advanced.fatherHeight': 'cm', 'bp.systolic': 'mmHg', 'bp.diastolic': 'mmHg', 'bp.heartRate': '/min', durationMin: 'min', 'seriesRule.durationMin': 'min' };
+  const ZNACZENIA = { category: { followup: 'Kontrola', observation: 'Obserwacja', treatment: 'Leczenie', 'wynik-badania': 'Badanie', 'wynik-klirens': 'Klirens', procedura: 'Procedura', absence: 'Nieobecność', 'gh-therapy': 'Terapia GH', 'reminder-contact': 'Kontakt z pacjentem', 'reminder-exam': 'Organizacja badania', 'reminder-task': 'Sprawa do wykonania', 'reminder-other': 'Inne' },
+    'medication.action': { start: 'rozpoczęcie', change: 'zmiana', stop: 'zakończenie' }, waitlistPriority: { urgent: 'pilne', normal: 'zwykłe' } };
+  const TECHNICZNE = /^(_|timestampISO|removedMeasurements|visitContext\.|treatmentContext\.(schemaVersion|version|kind|id)$|treatmentContext\..*(\.id|diagnosisIds\[\d+\])$|treatmentContext\..*visitContext\.|labResult\.\w+\.(schemaVersion|kind)$|visit\.(?!clinicalDateISO)|.*easurementUid$)/;
   function tresc(payload) {
     const pola = new Map();
     const dodaj = (sciezka, x) => {
@@ -843,7 +845,7 @@
     if (typeof x === 'boolean') return x ? 'tak' : 'nie';
     if (/ISO$/.test(sciezka) && /^\d{4}-\d\d-\d\d$/.test(x)) return x.split('-').reverse().join('.');
     if (sciezka === 'dueDateISO') return x.slice(0, 10).split('-').reverse().join('.');
-    if (sciezka === 'completedAtISO' || sciezka === 'noShowAtISO') return kalendarz(Date.parse(x)).split('-').reverse().join('.');
+    if (sciezka === 'completedAtISO' || sciezka === 'noShowAtISO') return kalendarz(Date.parse(x)).split('-').reverse().join('.') + ', ' + godzina(Date.parse(x));
     if (ZNACZENIA[sciezka]?.[x]) return ZNACZENIA[sciezka][x];
     if (sciezka === 'user.sex') return x === 'M' ? 'męska' : x === 'F' || x === 'K' ? 'żeńska' : String(x);
     return (typeof x === 'number' ? String(x).replace('.', ',') : String(x)) + (JEDNOSTKI[sciezka] ? ' ' + JEDNOSTKI[sciezka] : '');
@@ -958,6 +960,7 @@
       const glowne = nazwane(pola), reszta = pozostale(pola);
       pokaz([tytul(x.name, 'notatka'),
         ...(inne ? [opis('Tytuł, treść i data są takie same.'), ...strona('Notatka', x.now)] : [...strona('Obecna', x.now), ...strona('Z tej wersji', x.then)]),
+        inne && !pola.size ? opis('Różnią się tylko powiązania tej notatki, na przykład z wizytą.') : null,
         glowne.length ? dzial('Różnice') : null, glowne.length ? tabela(glowne, ...dane) : null,
         reszta.length ? zwiniete('Pozostałe różnice (' + reszta.length + ')', () => tabela(reszta, ...dane)) : null,
         uwaga('', 'Notatek nie da się tędy podmienić. Potrzebny fragment możesz skopiować do nowej notatki.'),

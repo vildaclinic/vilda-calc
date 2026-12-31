@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // P-STARSZE-WERSJE: porównanie starszej wersji kartoteki z obecną i przywracanie wybranych danych. Prawdziwy vilda_vault.js
@@ -34,8 +34,6 @@ async function para() {
   return { a, b };
 }
 const chwila = () => new Promise(r => { setTimeout(r, 5); });
-/** Chwila usunięcia do Kosza bywa zapisana do sekundy naprzód, więc następna zmiana musi być wyraźnie późniejsza. */
-const poKoszu = () => new Promise(r => { setTimeout(r, 1100); });
 const kopia = async v => JSON.parse(JSON.stringify(await v.exportSyncPayload()));
 const formularz = (nazwisko, dzien, masa) => ({
   name: nazwisko + ' Testowy', user: { lastName: nazwisko, firstName: 'Testowy', sex: 'M', age: 5, ageMonths: 6, height: 110, weight: masa, measuredAtISO: dzien },
@@ -67,6 +65,9 @@ async function wymien(a, b) {
 const nic = { failed: [] };
 
 describe('Starsza wersja kartoteki', () => {
+  // Sejf dodaje do chwili usunięcia losowo do 1 s. Tu stale 1 ms, żeby kolejność zmian na dwóch urządzeniach była pewna.
+  beforeEach(() => { vi.spyOn(Math, 'random').mockReturnValue(0); });
+  afterEach(() => { vi.restoreAllMocks(); });
   it('bez zmian niczego nie zgłasza, a nowa karta jest tylko „dodana później”', async () => {
     const { a } = await para();
     await karta(a, 'Pierwszy');
@@ -206,6 +207,18 @@ describe('Starsza wersja kartoteki', () => {
     await a.savePatientNote({ ...notatka, medication: lek('20 mg') });
     const [zmiana] = (await a.compareOlderVersion(dawna)).changedNotes;
     expect([zmiana.then.data.medication.dose, zmiana.now.data.medication.dose]).toEqual(['10 mg', '20 mg']);
+  });
+
+  it('widzi zmianę odstępu powtarzanej notatki, a nie sam klucz badania', async () => {
+    const { a } = await para();
+    const id = await karta(a, 'Seria'), wynik = { test: 'TSH', value: '2 mIU/l' };
+    const seria = await a.savePatientNote({ patientId: id, title: 'Seria', body: 'Podanie.', category: 'followup', dueDateISO: '2027-01-10', seriesId: 'seria-1', seriesRule: { stepDays: 7, horizonMonths: 3 } });
+    const badanie = await a.savePatientNote({ patientId: id, title: 'TSH', body: 'Norma.', category: 'wynik-badania', labResult: wynik });
+    const dawna = await kopia(a), notatki = await a.listPatientNotesForPatient(id), po = x => notatki.find(y => y.id === x.id);
+    await a.savePatientNote({ ...po(seria), seriesRule: { stepDays: 28, horizonMonths: 3 } });
+    await a.savePatientNote({ ...po(badanie), labResult: { ...wynik, testKey: 'tsh' } });
+    const { changedNotes } = await a.compareOlderVersion(dawna);
+    expect(changedNotes.map(x => [x.then.title, x.then.data.seriesRule.stepDays, x.now.data.seriesRule.stepDays])).toEqual([['Seria', 7, 28]]);
   });
 
   it('pokazuje notatkę ze zmienionym wiekiem pacjenta', async () => {
@@ -774,7 +787,7 @@ describe('Starsza wersja kartoteki', () => {
     const { a, b } = await para();
     const znika = await karta(a, 'Znika'), zostaje = await karta(a, 'Zostaje'); await wymien(a, b);
     await poprawMase(a, znika, '2026-12-14', 22); await chwila();
-    await poprawMase(b, znika, '2026-12-14', 33); await chwila(); await usunWizyte(b, znika, '2026-12-14'); await poKoszu();
+    await poprawMase(b, znika, '2026-12-14', 33); await chwila(); await usunWizyte(b, znika, '2026-12-14');
     await a.mergePatients(znika, zostaje); await chwila();
     const poprawiona = (await a.getPatientVisits(zostaje)).find(x => x.payload.user.weight === 22);
     await a.setSnapshotPinned(zostaje, poprawiona.snapshotId, true); await chwila();
@@ -789,12 +802,27 @@ describe('Starsza wersja kartoteki', () => {
     const { a, b } = await para();
     const id = await karta(a); await wymien(a, b);
     await poprawMase(a, id, '2026-12-14', 33); await chwila(); await poprawMase(a, id, '2026-12-14', 44); await chwila();
-    await poprawMase(b, id, '2026-12-14', 33); await chwila(); await usunWizyte(b, id, '2026-12-14'); await usunWizyte(a, id, '2026-12-14'); await poKoszu();
+    await poprawMase(b, id, '2026-12-14', 33); await chwila(); await usunWizyte(b, id, '2026-12-14'); await usunWizyte(a, id, '2026-12-14');
     const [w] = await a.listTrashedVisits(id);
     await a.restoreTrashedVisit(id, w.visitId, { trashId: w.trashId }); await chwila();
     if (najpierwB) await wymien(b, a); else await wymien(a, b);
     await wymien(a, b);
     for (const v of [a, b]) expect((await wizyty(v, id)).sort()).toEqual([['2026-11-14', 19], ['2026-12-14', 44]]);
+  });
+
+  it.each([['taka sama', 33, [44, []]], ['inna', 35, [35, [44]]]])('późniejsza %s poprawka z przypięciem nie gubi poprawki z Kosza', async (opis, masa, wynik) => {
+    const { a, b } = await para();
+    const id = await karta(a); await wymien(a, b);
+    await poprawMase(a, id, '2026-12-14', 33); await poprawMase(a, id, '2026-12-14', 44);
+    await poprawMase(b, id, '2026-12-14', masa); await usunWizyte(a, id, '2026-12-14');
+    const cel = (await b.getPatientVisits(id)).find(x => x.clinicalDateISO === '2026-12-14');
+    await b.setSnapshotPinned(id, cel.snapshotId, true); await chwila();
+    await wymien(a, b); await wymien(b, a);
+    for (const v of [a, b]) {
+      const wizyta = (await v.getPatientVisits(id)).find(x => x.clinicalDateISO === '2026-12-14');
+      expect([wizyta.payload.user.weight, (wizyta.payload._visitCorrection.alternatives || []).map(x => x.payload.user.weight)]).toEqual(wynik);
+      expect(wizyta.payload._visitTrashGroup).toBeUndefined();
+    }
   });
 
   it('zwykłe przywrócenie z Kosza nie wypiera poprawki, której to urządzenie jeszcze nie zna', async () => {

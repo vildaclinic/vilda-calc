@@ -148,10 +148,12 @@ const OlderVersionPersonKey = payload => { const header=Nn(payload);
   return JSON.stringify(['name','firstName','lastName','sex','dobISO','external','birthYear','contact'].map(key=>header[key] ?? null)); };
 const OlderVersionSame = async (then,now,check) => await OlderVersionDigest(OlderVersionContent(then,now),check)===await OlderVersionDigest(now,check);
 const OlderVersionNoteFields=['title','body','category','clinicalDateISO','dueDateISO','dueTime','durationMin','externalName','completedAtISO','noShowAtISO',
-  'medication','labResult','igf1','procedureType','waitlistPriority','recheckDays','reminderContext','treatmentContext','visitContext'];
+  'medication','labResult','igf1','procedureType','waitlistPriority','recheckDays','seriesRule','treatmentContext','visitContext'];
+// `testKey` is only the catalogue name of the same test. `reminderContext` only links the steps of a reminder.
+const OlderVersionNoteField = (note,key) => key==='labResult' && note.labResult ? {...note.labResult,testKey:undefined} : note[key];
 const OlderVersionNote = note => ({title:note.title || '',body:note.body || '',category:note.category || null,date:note.clinicalDateISO || null,age:ye(note.linkedAgeMonths),
-  data:OlderVersionClean(Object.fromEntries(OlderVersionNoteFields.filter(key=>!['title','body','category','clinicalDateISO'].includes(key)).map(key=>[key,note[key]]))) || {}});
-const OlderVersionNoteDigest = (note,check) => CareMvpValueDigest(OlderVersionClean({...Object.fromEntries(OlderVersionNoteFields.map(key=>[key,note[key]])),age:ye(note.linkedAgeMonths)}) || {},check);
+  data:OlderVersionClean(Object.fromEntries(OlderVersionNoteFields.filter(key=>!['title','body','category','clinicalDateISO'].includes(key)).map(key=>[key,OlderVersionNoteField(note,key)]))) || {}});
+const OlderVersionNoteDigest = (note,check) => CareMvpValueDigest(OlderVersionClean({...Object.fromEntries(OlderVersionNoteFields.map(key=>[key,OlderVersionNoteField(note,key)])),age:ye(note.linkedAgeMonths)}) || {},check);
 async function OlderVersionVisits(rows,patientId,check) {
   const read=[];
   for(const row of rows) {

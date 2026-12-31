@@ -36,7 +36,7 @@ async function lekarz(page, context, opcje) {
   const id = { anna: await karta(page, 'Anna', [['2026-11-14', 25], ['2026-12-14', 26]]), ewa: await karta(page, 'Ewa', [['2026-11-20', 30], ['2026-12-20', 31]]), iga: await karta(page, 'Iga', [['2026-12-21', 26.4]]) };
   await page.evaluate(x => window.VildaVault.savePatientNote({ patientId: x, title: 'Morfologia', body: 'Bez odchyleń.', category: 'wynik-badania' }), id.anna);
   await page.evaluate(x => window.VildaVault.savePatientNote({ patientId: x, title: 'IGF-1', body: 'W normie.', category: 'wynik-badania', linkedAgeMonths: 66 }), id.iga);
-  await page.evaluate(x => window.VildaVault.savePatientNote({ patientId: x, title: 'Leczenie', body: 'Start leczenia.', category: 'treatment', dueDateISO: '2027-02-10', medication: { name: 'Fikcyjny lek', action: 'start', dose: '10 mg' } }), id.iga);
+  await page.evaluate(x => window.VildaVault.savePatientNote({ patientId: x, title: 'Leczenie', body: 'Start leczenia.', category: 'treatment', dueDateISO: '2027-02-10', medication: { name: 'Fikcyjny lek', action: 'start', dose: '10 mg' }, seriesId: 'seria-1', seriesRule: { stepDays: 7 } }), id.iga);
   expect(await wyslij(page)).toBe('ok');
   const dobra = konto.authority.current().sequence;
   await page.evaluate(async x => {
@@ -249,13 +249,15 @@ test('notatka ze zmienioną dawką pokazuje obie dawki', async ({ page, context 
   const { id } = await lekarz(page, context);
   await page.evaluate(async x => {
     const notatka = (await window.VildaVault.listPatientNotesForPatient(x)).find(y => y.title === 'Leczenie');
-    await window.VildaVault.savePatientNote({ ...notatka, dueDateISO: '2027-03-15', medication: { ...notatka.medication, action: 'change', dose: '20 mg' } });
+    await window.VildaVault.savePatientNote({ ...notatka, dueDateISO: '2027-03-15', category: 'followup', seriesRule: { stepDays: 28 }, medication: { ...notatka.medication, action: 'change', dose: '20 mg' } });
   }, id.iga);
   await doPorownania(page);
   await pozycja(page, 'Notatka „Leczenie”').getByRole('button').click();
   await tytul(page, 'Iga Testowa notatka');
   await expect(okno(page).getByRole('row', { name: /^Dawka/ })).toContainText('20 mg10 mg');
   await expect(okno(page).getByRole('row', { name: /^Leczenie/ })).toContainText('zmianarozpoczęcie');
+  await expect(okno(page).getByRole('row', { name: /^Rodzaj/ })).toContainText('KontrolaLeczenie');
+  await expect(okno(page).getByRole('row', { name: /^Powtarzanie co, dni/ })).toContainText('287');
   await expect(okno(page).getByRole('row', { name: /^Termin/ })).toContainText('15.03.202710.02.2027');
   await expect(okno(page).getByText('Start leczenia.')).toHaveCount(1);
   await bezPoziomego(page);

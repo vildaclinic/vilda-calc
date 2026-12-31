@@ -5180,16 +5180,15 @@ async function Bgw_zloz(ctx, patientId, lokalna, tresc, e, opcje) {const Patient
       const c = Bpc_c ? await PatientRecordOpen('snapshot',e.patientId,e.snapshotId,Bpc_c) : null;
       if (c && typeof c === 'object') {
         const kosz = c._visitTrashGroup, chwila = kosz && typeof kosz.own === 'string' && kosz.own || Bpk_cz(pk.t);
-        if (chwila > st.cz) {
-          zrodlo = Object.assign({}, c); delete zrodlo._visitTrashGroup; cz = chwila;
-          // Dwie niezalezne poprawki: jak bez Kosza, obie zostaja do porownania.
-          if (kosz && VisitCorrectionPair(zrodlo, t)) {
-            let razem = null;
-            try { razem = await VisitCorrectionMerge({ snapshotId: e.snapshotId, patientId: patientId, rev: mt(pk.t.o), updatedAtISO: chwila, savedAtISO: lokalna.savedAtISO, payload: Bgw_ustaw(Bvisit_owner(zrodlo, patientId), chwila, null) }, lokalna, t, patientId); }
-            catch (blad) { if (!blad || blad.code !== 'PATIENT_RECORD_INVALID') throw blad; /* bez porownania, jak dotad pozniejsza tresc */ }
-            if (razem && razem.localCorrection) { zrodlo = t; cz = st.cz; }
-            else if (razem && razem.tresc) { zrodlo = razem.tresc; cz = Bgw_stan(razem.rekord, zrodlo).cz; }
-          }
+        const zKosza = Object.assign({}, c); delete zKosza._visitTrashGroup;
+        if (chwila > st.cz) { zrodlo = zKosza; cz = chwila; }
+        // Dwie poprawki tej samej wizyty: jak bez Kosza decyduje ich pochodzenie, a nie sam czas; niezalezne zostaja obie.
+        if (kosz && VisitCorrectionPair(zKosza, t)) {
+          let razem = null;
+          try { razem = await VisitCorrectionMerge({ snapshotId: e.snapshotId, patientId: patientId, rev: mt(pk.t.o), updatedAtISO: chwila, savedAtISO: lokalna.savedAtISO, payload: Bgw_ustaw(Bvisit_owner(zKosza, patientId), chwila, null) }, lokalna, t, patientId); }
+          catch (blad) { if (!blad || blad.code !== 'PATIENT_RECORD_INVALID') throw blad; /* bez porownania, jak dotad pozniejsza tresc */ }
+          if (razem && razem.localCorrection) { zrodlo = t; cz = st.cz; }
+          else if (razem && razem.tresc) { zrodlo = razem.tresc; cz = Bgw_stan(razem.rekord, zrodlo).cz; }
         }
       }
     } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); /* tresc tutejsza */ }
@@ -21402,10 +21401,12 @@ const OlderVersionPersonKey = payload => { const header=Nn(payload);
   return JSON.stringify(['name','firstName','lastName','sex','dobISO','external','birthYear','contact'].map(key=>header[key] ?? null)); };
 const OlderVersionSame = async (then,now,check) => await OlderVersionDigest(OlderVersionContent(then,now),check)===await OlderVersionDigest(now,check);
 const OlderVersionNoteFields=['title','body','category','clinicalDateISO','dueDateISO','dueTime','durationMin','externalName','completedAtISO','noShowAtISO',
-  'medication','labResult','igf1','procedureType','waitlistPriority','recheckDays','reminderContext','treatmentContext','visitContext'];
+  'medication','labResult','igf1','procedureType','waitlistPriority','recheckDays','seriesRule','treatmentContext','visitContext'];
+// `testKey` is only the catalogue name of the same test. `reminderContext` only links the steps of a reminder.
+const OlderVersionNoteField = (note,key) => key==='labResult' && note.labResult ? {...note.labResult,testKey:undefined} : note[key];
 const OlderVersionNote = note => ({title:note.title || '',body:note.body || '',category:note.category || null,date:note.clinicalDateISO || null,age:ye(note.linkedAgeMonths),
-  data:OlderVersionClean(Object.fromEntries(OlderVersionNoteFields.filter(key=>!['title','body','category','clinicalDateISO'].includes(key)).map(key=>[key,note[key]]))) || {}});
-const OlderVersionNoteDigest = (note,check) => CareMvpValueDigest(OlderVersionClean({...Object.fromEntries(OlderVersionNoteFields.map(key=>[key,note[key]])),age:ye(note.linkedAgeMonths)}) || {},check);
+  data:OlderVersionClean(Object.fromEntries(OlderVersionNoteFields.filter(key=>!['title','body','category','clinicalDateISO'].includes(key)).map(key=>[key,OlderVersionNoteField(note,key)]))) || {}});
+const OlderVersionNoteDigest = (note,check) => CareMvpValueDigest(OlderVersionClean({...Object.fromEntries(OlderVersionNoteFields.map(key=>[key,OlderVersionNoteField(note,key)])),age:ye(note.linkedAgeMonths)}) || {},check);
 async function OlderVersionVisits(rows,patientId,check) {
   const read=[];
   for(const row of rows) {
