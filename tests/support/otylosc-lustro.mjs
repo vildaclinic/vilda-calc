@@ -2,6 +2,7 @@
 // Sejf efemeryczny, osoby i wpisy WYŁĄCZNIE fikcyjne.
 import { expect } from '@playwright/test';
 import { SEKCJA, WEGOVY, leczenie } from './otylosc-sekcja.mjs';
+import { runCardAction } from './gabinet-visit-navigation.mjs';
 
 export const KONTYNUACJA = { type: 'continue', dateISO: '2026-12-01', weightSource: 'pacjent', heightSource: 'pacjent' };
 

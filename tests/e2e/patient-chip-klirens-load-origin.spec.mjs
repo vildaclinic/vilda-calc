@@ -134,7 +134,9 @@ async function expectSaved(page, owner, { original, patientId, choice, reference
       const previous = { ageMonths: original.user.age * 12 + (original.user.ageMonths || 0),
         ageYears: original.user.age + (original.user.ageMonths || 0) / 12,
         height: original.user.height, weight: original.user.weight };
-      expect(state.main.intake, `${label}: pełna sekcja spożycia pozostaje w sesji`).toEqual(original.intake);
+      // P-SPOZYCIE-OKRES: pomiary dzielą 42 miesiące, więc kcal/d zapisane przez poprzednie wydanie znika z obliczenia.
+      const intake = { ...original.intake, estKcalPerDay: null };
+      expect(state.main.intake, `${label}: pełna sekcja spożycia pozostaje w sesji`).toEqual(intake);
       expect(JSON.parse(state.reference).core.intake.history, `${label}: dokładna baza nadal chroni archiwalny pomiar`).toEqual([previous]);
       const live = await owner.evaluate(() => {
         const api = window.VildaDataImportExport, indicator = window.VildaSaveStatusIndicator;
@@ -151,7 +153,7 @@ async function expectSaved(page, owner, { original, patientId, choice, reference
             })) };
       });
       expect(live.owner, `${label}: odczyt pochodzi z rzeczywistego właściciela tabeli`).toBe(true);
-      expect(live.intake, `${label}: pełny odczyt zachowuje zapisane wejścia i historię`).toEqual(original.intake);
+      expect(live.intake, `${label}: pełny odczyt zachowuje zapisane wejścia i historię`).toEqual(intake);
       expect(live.global, `${label}: rzeczywisty model zachowuje całą zapisaną historię`).toEqual(original.intake.history);
       expect(live.rows, `${label}: wszystkie widoczne wiersze odpowiadają zapisanej historii`).toEqual(
         original.intake.history.map(row => ({ ageY: String(Math.floor(row.ageMonths / 12)), ageM: String(row.ageMonths % 12),

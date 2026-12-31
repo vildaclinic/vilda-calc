@@ -6,6 +6,7 @@ import { encounter, finishVisit, measure, quiet } from '../support/gh-punkty-kar
 // P-SPOZYCIE-MIESIAC: dwie wizyty w tym samym miesiącu wieku. „Szacowane spożycie energii” i ostrzeżenie liczą się
 // z najpóźniejszego pomiaru z miesiąca, a nie z masy poprzedniej wizyty. Tabela i zapis wizyty zachowują wszystkie pomiary.
 // Oczekiwane kcal/d policzono ręcznie (docs/clinical/ALGORITHMS.md, tests/unit/spozycie-dwa-pomiary-w-miesiacu.test.mjs).
+// Od P-SPOZYCIE-OKRES (2026-12-30) okres ma co najmniej 3 miesiące: w 13;7 liczy się od 13;0, a ostrzeżenie sprawdza też tę parę.
 // Osoby w całości fikcyjne.
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 test.setTimeout(240_000);
@@ -99,13 +100,13 @@ test.describe('druga wizyta w tym samym miesiącu wieku (13;6)', () => {
 test.describe('następna wizyta, miesiąc później (13;7)', () => {
   test.use({ chwila: '2026-12-22T10:00:00Z' });
 
-  test('po wizytach 46 i 38 kg waga 37,5 kg: 1536 kcal/d zamiast −436', async ({ page }) => {
-    const scena = await nowaWizyta(page, poWizycie(38, '2026-11-28', [pomiar(162, 46, '2026-11-12')]), '37.5'), powody = [NALEZNA, MEDIANA];
-    await karta(scena.frame, 1536, powody);
+  test('po wizytach 46 i 38 kg waga 37,5 kg: 1407 kcal/d zamiast −436', async ({ page }) => {
+    const scena = await nowaWizyta(page, poWizycie(38, '2026-11-28', [pomiar(162, 46, '2026-11-12')]), '37.5'), powody = [NALEZNA, MEDIANA, 'Szybki spadek masy: 0,6%/tydz. lub 2,6%/mies.'];
+    await karta(scena.frame, 1407, powody);
     // Dawny pomiar (10;0) dopisany w narzędziu nie zmienia ostatniego okresu ani po „Zastosuj dane”.
-    await narzedzie(scena.frame, { kcal: 1536, powody }, [10, 0, 141, 33]);
-    await karta(scena.frame, 1536, powody);
-    await zapisIPowrot(scena, 1536, powody, ['120|33', '132|36', '156|46', '162|38', '162|46', '163|37.5']);
+    await narzedzie(scena.frame, { kcal: 1407, powody }, [10, 0, 141, 33]);
+    await karta(scena.frame, 1407, powody);
+    await zapisIPowrot(scena, 1407, powody, ['120|33', '132|36', '156|46', '162|38', '162|46', '163|37.5']);
   });
 
 });
