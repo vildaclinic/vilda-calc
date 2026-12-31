@@ -493,6 +493,9 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     ze „Spożycia”. Odzyskany pomiar musi dać się potem poprawić i usunąć w Karcie razem z kopią. Listę czytaj przy
     każdym otwarciu karty; po blokadzie sejfu albo zmianie konta usuń ją z pamięci.
     Poza tym obowiązują pkt 6, 10, 33, 34 i 38 oraz P-PRO-HISTORY.
+52. **Strategia żywieniowa w zapisie wizyty (30.12.2026, P-STRATEGIA-ZAPIS).** Zapis ma `plan.strategia` tylko, gdy strategię
+    wybrał lekarz, i `plan.wzrostZakonczony: true` tylko przy zaznaczonym polu. Brak pola znaczy „nie wybrano” albo starszy
+    zapis: pokaż wartość domyślną i nie dopisuj wyboru. Wcześniejszych wizyt nie uzupełniaj.
 50. **„Wyloguj się” pyta o niezapisane zmiany (23.12.2026).**
     Właściciel zdecydował, że wylogowanie wybrane przez lekarza pyta
     o niezapisane zmiany, a automatyczna blokada po bezczynności nie pyta.

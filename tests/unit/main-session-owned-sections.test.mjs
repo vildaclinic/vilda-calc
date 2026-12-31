@@ -94,6 +94,18 @@ describe('main-session persistence respects partial-page ownership and the actua
     expect(source).toEqual(record());
   });
 
+  // P-STRATEGIA-ZAPIS: this page has no strategy controls. A new visit starts from the default; the same saved visit keeps its own.
+  it('drops the doctor\'s strategy for a new visit and keeps it for the restored one', () => {
+    const source = record(), chosen = { strategia: 'reduction', wzrostZakonczony: true };
+    Object.assign(source.plan, chosen);
+    const h = harness(); h.load(source);
+    expect(h.main().plan.palFactor).toBe(1.8);
+    expect(h.main().plan).not.toHaveProperty('strategia');
+    expect(h.main().plan).not.toHaveProperty('wzrostZakonczony');
+    h.restore(source); h.save();
+    expect(h.main().plan).toMatchObject(chosen);
+  });
+
   // P-POWROT-SZKIC: Klirens does not know the day of a measurement it continues.
   it.each(['same measurement', 'other visit', 'other weight', 'other height', 'other age', 'day known here'])(
     'keeps the day of the source only for the same unassigned measurement (%s)', cause => {
