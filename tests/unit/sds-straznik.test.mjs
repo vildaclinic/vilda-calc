@@ -99,10 +99,10 @@ describe('Strażnik P-SDS: jedno miejsce liczenia SDS wzrostu', () => {
   });
 
   // P-RR-CDC (decyzja właściciela 2026-12-30): wielomian NHBPEP wymaga SDS wzrostu z CDC 2000, więc moduł ciśnienia
-  // świadomie nie jest już konsumentem silnika oceny wzrastania. Tablica i wzór CDC mają jedno miejsce.
-  it('moduł ciśnienia liczy SDS wzrostu tylko z CDC 2000, a tablica CDC jest wyłącznie w nim', () => {
-    const zTablica = plikiProdukcyjne().filter((f) => /CDC_2000_(STATURE|LENGTH)|function heightSdsCdc2000/.test(fs.readFileSync(path.join(korzen, f), 'utf8')));
-    expect(zTablica).toEqual(['bp_module.js']);
+  // świadomie nie jest już konsumentem silnika oceny wzrastania. Tablice CDC są w pliku danych, a wzór ma jedno miejsce.
+  it('moduł ciśnienia liczy SDS wzrostu tylko z CDC 2000, a tablice CDC są w pliku danych i używa ich tylko on', () => {
+    const zTablica = plikiProdukcyjne().filter((f) => /VildaCdc2000Data|function heightSdsCdc2000/.test(fs.readFileSync(path.join(korzen, f), 'utf8')));
+    expect(zTablica.sort()).toEqual(['bp_module.js', 'vilda_growth_reference_data.js']);
     const src = fs.readFileSync(path.join(korzen, 'bp_module.js'), 'utf8');
     expect(src).not.toMatch(/VildaSdsWzrostu|calcPercentileStats\(|advHistoryGetPreferredSource|bmiSource/);
     expect(fs.readFileSync(path.join(korzen, 'hypertension_therapy.js'), 'utf8')).toContain('window.bpModuleApi.heightSdsCdc2000(');

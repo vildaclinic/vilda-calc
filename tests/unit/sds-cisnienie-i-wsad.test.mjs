@@ -31,7 +31,7 @@ describe('Moduł ciśnienia (bp_module.js)', () => {
   it('re(): SDS wzrostu z CDC 2000; wybór siatek i silnik aplikacji nie mają znaczenia, złe dane bez wyniku', () => {
     const i = src.indexOf('function re(t,n,e)');
     expect(i).toBeGreaterThan(-1);
-    const zrodloRe = `${src.slice(src.indexOf('const CDC_2000_STATURE'), i)}${wytnij(src, i)}return re;`;
+    const zrodloRe = `${zrodlo('vilda_growth_reference_data.js')}\n${src.slice(src.indexOf('function heightSdsCdc2000('), i)}${wytnij(src, i)}return re;`;
     const zSilnikiem = new Function('window', 'advHistoryGetPreferredSource', zrodloRe)(
       { VildaSdsWzrostu: { policz() { throw new Error('silnik oceny wzrastania nie służy do norm NHBPEP'); } } },
       () => { throw new Error('wybór siatek nie służy do norm NHBPEP'); },

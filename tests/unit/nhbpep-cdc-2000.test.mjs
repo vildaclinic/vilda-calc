@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 // Downa od siatki Zemel. Wszystkie osoby w teście są fikcyjne.
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const zrodlo = (plik) => fs.readFileSync(path.join(korzen, plik), 'utf8');
-const BP = zrodlo('bp_module.js'), HTN = zrodlo('hypertension_therapy.js');
+const BP = zrodlo('bp_module.js'), DANE = zrodlo('vilda_growth_reference_data.js'), HTN = zrodlo('hypertension_therapy.js');
 
 // Wiersze pliku https://www.cdc.gov/growthcharts/data/zscore/statage.csv przepisane bez zmian:
 // Sex, Agemos, L, M, S, P3, P5, P10, P25, P50, P75, P90, P95, P97.
@@ -56,11 +56,12 @@ const CDC_DLUGOSC = [
   [2, 24.5, 1.051272912, 86.1973169, 0.040859727, 79.55974326, 80.39390918, 81.67751732, 83.82006698, 86.1973169, 88.57120953, 90.70499153, 91.98074369, 92.80875921],
 ];
 const CENTYLE_Z = [-1.880794, -1.644854, -1.281552, -0.674490, 0, 0.674490, 1.281552, 1.644854, 1.880794];
+const tabliceCdc = () => { const okno = {}; new Function('window', DANE)(okno); return okno.VildaCdc2000Data; };
 const plec = (sex) => (sex === 1 ? 'M' : 'F');
 
 // Strona z polami formularza. `siatka` i `sds` udają wybór siatek i silnik oceny wzrastania (także populację pacjenta):
 // po zmianie nie mogą mieć wpływu na normy NHBPEP.
-function strona({ siatka = 'OLAF', sds = 0, pola = {}, nhbpep = true } = {}) {
+function strona({ siatka = 'OLAF', sds = 0, pola = {}, nhbpep = true, tablice = true } = {}) {
   const wartosci = { age: '10', ageMonths: '0', sex: 'F', height: '132', bpSystolic: '116', bpDiastolic: '65', heartRate: '', ...pola };
   const wezly = {};
   for (const [id, value] of Object.entries(wartosci)) wezly[id] = { value, style: {}, dataset: {}, addEventListener() {} };
@@ -74,7 +75,9 @@ function strona({ siatka = 'OLAF', sds = 0, pola = {}, nhbpep = true } = {}) {
     vildaOnReady: (_nazwa, f) => start.push(f), VildaSdsWzrostu: { policz: () => ({ sds }) },
   };
   okno.window = okno;
-  vm.runInNewContext(BP, okno);
+  vm.createContext(okno);
+  if (tablice) vm.runInContext(DANE, okno);
+  vm.runInContext(BP, okno);
   start.forEach((f) => f());
   return { okno, api: okno.bpModuleApi, wynik: () => wezly.bpResult.textContent };
 }
@@ -91,8 +94,7 @@ describe('Tablica CDC 2000 stature-for-age', () => {
   });
 
   it('każda liczba L, M, S jest równa liczbie z pliku CDC (skrót 388 wierszy, 24-216,5 mies.)', () => {
-    const od = BP.indexOf('const CDC_2000_STATURE'), kon = BP.indexOf('\n};', od) + 3;
-    const T = new Function(`${BP.slice(od, kon)}return CDC_2000_STATURE;`)();
+    const T = tabliceCdc().stature;
     const wiersze = ['M', 'F'].flatMap((p) => T[p].L.map((L, i) => [L, T[p].M[i], T[p].S[i]]));
     expect(wiersze).toHaveLength(388);
     for (const [sex, wiek, L, M, S] of CDC) {
@@ -130,6 +132,32 @@ describe('Tablica CDC 2000 stature-for-age', () => {
   });
 });
 
+describe('Tablice CDC 2000 są danymi, nie częścią silnika', () => {
+  it('silnik bierze źródło z argumentu, a domyślnie z pliku danych; źródło niesie nazwę, populację i zakres wieku', () => {
+    const zrodloCdc = tabliceCdc();
+    expect(zrodloCdc).toMatchObject({ id: 'CDC_2000', population: 'USA', method: 'LMS', ageRangeMonths: [12, 216] });
+    const bez = strona({ tablice: false }).api;
+    expect(bez.heightSdsCdc2000('M', 120, 138, zrodloCdc)).toBe(api.heightSdsCdc2000('M', 120, 138));
+    expect(bez.heightSdsCdc2000('F', 18, 80, zrodloCdc)).toBe(api.heightSdsCdc2000('F', 18, 80));
+  });
+
+  it('bez pliku danych nie ma centyla ani SDS, nigdy z = 0, a ekran mówi dlaczego', () => {
+    const { api: bez, wynik } = strona({ tablice: false });
+    expect(bez.heightSdsCdc2000('M', 120, 138)).toBeNull();
+    expect(wynik()).toContain('Nie policzono SDS wzrostu');
+  });
+
+  it('każda strona z modułem ciśnienia wczytuje wcześniej plik danych', () => {
+    for (const plik of ['index.html', 'docpro.html']) {
+      const html = zrodlo(plik), dane = html.search(/<script[^>]+src="vilda_growth_reference_data\.js/);
+      expect(dane, plik).toBeGreaterThan(-1);
+      expect(html.search(/<script[^>]+src="bp_module\.js/), plik).toBeGreaterThan(dane);
+    }
+    const strony = fs.readdirSync(korzen).filter((p) => p.endsWith('.html') && /src="bp_module\.js/.test(zrodlo(p)));
+    expect(strony.sort()).toEqual(['docpro.html', 'index.html']);
+  });
+});
+
 describe('Tablica CDC 2000 length-for-age (12-24 mies.)', () => {
   const lms = (tablica, sex, wiek) => {
     const w = tablica.filter((r) => r[0] === sex), b = w.findIndex((r) => r[1] >= wiek), [a, c] = [w[b - 1] ?? w[b], w[b]];
@@ -148,9 +176,7 @@ describe('Tablica CDC 2000 length-for-age (12-24 mies.)', () => {
   });
 
   it('każda liczba L, M, S jest równa liczbie z pliku CDC (skrót 28 wierszy, 11,5-24,5 mies.)', () => {
-    const od = BP.indexOf('const CDC_2000_LENGTH');
-    expect(od).toBeGreaterThan(-1);
-    const T = new Function(`${BP.slice(od, BP.indexOf('\n};', od) + 3)}return CDC_2000_LENGTH;`)();
+    const T = tabliceCdc().length;
     const wiersze = ['M', 'F'].flatMap((p) => T[p].L.map((L, i) => [L, T[p].M[i], T[p].S[i]]));
     expect(wiersze).toHaveLength(28);
     for (const [sex, wiek, L, M, S] of CDC_DLUGOSC) expect(wiersze[(sex - 1) * 14 + wiek - 11.5]).toEqual([L, M, S]);

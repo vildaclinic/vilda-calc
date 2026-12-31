@@ -20259,7 +20259,7 @@ wysokie, a centyl ciśnienia wychodził za niski.
 - SDS wzrostu liczy `heightSdsCdc2000(sex, ageMonths, heightCm)` w `bp_module.js`, udostępnione w
   `window.bpModuleApi`. To jedyne miejsce tablic i wzoru. Wynik nie zależy od wybranych siatek, rozpoznania ani
   silnika `VildaSdsWzrostu`.
-- Dwie tablice CDC 2000. Od 12 do mniej niż 24 miesięcy: długość ciała (length-for-age), punkty 11,5; 12,5; …; 24,5.
+- Dwie tablice CDC 2000, w pliku danych `vilda_growth_reference_data.js` (`VildaCdc2000Data`), osobno od silnika. Od 12 do mniej niż 24 miesięcy: długość ciała (length-for-age), punkty 11,5; 12,5; …; 24,5.
   Od 24 do 216 miesięcy: wzrost (stature-for-age), punkty 24; 24,5; 25,5; …; 216,5. O tablicy decyduje sam wiek.
 - Wzór: z = ((h/M)^L − 1)/(L·S), a dla L bliskiego 0 z = ln(h/M)/S. L, M i S są interpolowane liniowo dla ułamkowego
   wieku w miesiącach między punktami pliku CDC. Liczby są przepisane bez zaokrągleń.

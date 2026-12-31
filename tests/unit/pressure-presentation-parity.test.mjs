@@ -3,7 +3,8 @@ import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
-const pediatric = read('../../bp_module.js');
+// Moduł z plikiem danych CDC 2000, w kolejności wczytywania na stronie.
+const pediatric = `${read('../../vilda_growth_reference_data.js')}\n${read('../../bp_module.js')}`;
 const adult = read('../../adult_vitals.js');
 // Native deployment artifacts at b48a7361cd7bd34289f5aa6a7afeb46fabb6c877.
 const originalPediatric = read('../fixtures/bp-module-before-tools.js.txt');
