@@ -3662,6 +3662,7 @@ const CORE_SHELL_URLS = [
   '/vilda_estimated_intake.js?v=7',
   '/vilda_growth_reference_data.js',
   '/vilda_growth_reference_data.js?v=1',
+  '/vilda_growth_reference_data.js?v=2',
   '/vilda_professional_module.js',
   '/vilda_professional_module.js?v=2',
   '/vilda_professional_module.js?v=3',

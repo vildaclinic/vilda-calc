@@ -25,7 +25,7 @@
  },
  "bp_module.js": {
   "v": 14,
-  "sha256": "e729bf9f4120ee31f8e5de2bc53598d4e82a2bc108520cffeb510ff137e11c5e"
+  "sha256": "1d14deda46b923caf74ee802d1fe4e4d94d11da51fd891c900af2514c7de104f"
  },
  "circumference_module.js": {
   "v": 17,
@@ -1600,8 +1600,8 @@
   "sha256": "1674dcd66a715676ee61ecc1b99e122320649fef87dfacc950f099ff270d6822"
  },
  "vilda_growth_reference_data.js": {
-  "v": 1,
-  "sha256": "4ea4fcaef2dc4bf5bf7d934f8d65edad94ee8cf0b56125df500afe41d3a200ed"
+  "v": 2,
+  "sha256": "c9b7a76b04535ec793dab6733786d828d52a3936800127a13be0c3c1819eaea8"
  },
  "vilda_height_velocity.js": {
   "v": 4,
