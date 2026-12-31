@@ -6,9 +6,12 @@ test.use({ serviceWorkers: 'block' });
 
 const norm = (t) => String(t || '').replace(/[\u00A0\u202F]/g, ' ').replace(/\s+/g, ' ').trim();
 
-for (const [opis, { sex, age, height, przed, teraz, korekta, spadek }] of Object.entries({
+for (const [opis, { sex, age, height, przed, teraz, korekta, utrzymanie, spadek, powod = /spadek masy/, planBezBanera = korekta }] of Object.entries({
   'M 10 l., 62 → 55 kg': { sex: 'M', age: 10, height: 140, przed: 62, teraz: 55, korekta: false, spadek: 'Szybka utrata masy: 11,3% w 2 miesiące.' },
   'M 40 l., 81,2 → 76,2 kg': { sex: 'M', age: 40, height: 175, przed: 81.2, teraz: 76.2, korekta: true },
+  // P-RYZYKO-SZCZUPLE-DZIECKO: jedynym powodem jest łagodna niska masa, więc ostrzeżenie zostaje, a plan ma 1766 kcal/d (dotąd 1501).
+  'M 10 l., 25,6 → 27 kg, szczupły': { sex: 'M', age: 10, height: 140, przed: 25.6, teraz: 27, korekta: false, utrzymanie: 1766,
+    powod: /Łagodne niedożywienie: 75–84% median BMI/, planBezBanera: true },
 })) test(`${opis}: baner zgodny z planem`, async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })));
@@ -27,14 +30,16 @@ for (const [opis, { sex, age, height, przed, teraz, korekta, spadek }] of Object
     const plan = window.energyBuildPlanReductionState(dane);
     const wPlanie = document.querySelector('#planResults #an-risk-banner')?.textContent ?? null;
     const karta = window.energyBuildIntakeObservedState({ ...dane, applyRiskAdjust: true, renderRisk: false });
-    return { wPlanie, wKarcie: karta.riskHtml.replace(/<\/?[a-z][^>]*>/g, ' '), obnizone: plan.teeBaselineKcal < plan.teeRawKcal };
+    return { wPlanie, wKarcie: karta.riskHtml.replace(/<\/?[a-z][^>]*>/g, ' '), obnizone: plan.teeBaselineKcal < plan.teeRawKcal,
+      utrzymanie: Math.round(plan.teeBaselineKcal) };
   }, { przed, teraz, wiek: age });
   expect(stan.obnizone).toBe(korekta);
-  // Dorosły z BMI poniżej 25 nie ma planu redukcji, więc karta planu nie pokazuje banera.
-  if (korekta) expect(stan.wPlanie).toBeNull();
-  for (const baner of (korekta ? [stan.wKarcie] : [stan.wPlanie, stan.wKarcie]).map(norm)) {
+  if (utrzymanie) expect(stan.utrzymanie).toBe(utrzymanie);
+  // Bez nadmiaru masy nie ma planu redukcji, więc karta planu nie pokazuje banera.
+  if (planBezBanera) expect(stan.wPlanie).toBeNull();
+  for (const baner of (planBezBanera ? [stan.wKarcie] : [stan.wPlanie, stan.wKarcie]).map(norm)) {
     expect(baner).toContain('Wykryto ryzyko zaburzeń odżywiania');
-    expect(baner).toMatch(/spadek masy/);
+    expect(baner).toMatch(powod);
     // P-BANER-RZECZYWISTY-SPADEK: zmierzony ubytek i czas, nie „≥ 20% w 6 mies.” z przeliczenia tempa.
     if (spadek) expect(baner).toContain(spadek);
     expect(baner).not.toMatch(/w [36] mies\./);

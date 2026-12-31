@@ -24295,6 +24295,68 @@ rozpoznaje powód po słowie „utrata” i nadal pisze „szybka utrata masy ci
 
 **Wpływ kliniczny.** Lekarz widzi zmierzony ubytek zamiast prognozy na pół roku. Czułość ostrzeżenia bez zmian.
 
+## Szczupłe dziecko: łagodna niska masa jako jedyny powód nie obniża zapotrzebowania (P-RYZYKO-SZCZUPLE-DZIECKO, 2026-12-31)
+
+**Klasyfikacja: zmiana kliniczna przyjęta przez właściciela (decyzja z 2026-12-31).** Gdy jedynym powodem ostrzeżenia
+u dziecka jest „Łagodne niedożywienie: 75–84% median BMI”, ostrzeżenie zostaje, a zapotrzebowanie nie jest obniżane o 15%.
+Przy każdym innym powodzie, także dodatkowym, przy cięższym niedożywieniu i u dorosłych zasady są bez zmian.
+
+| Powody ostrzeżenia | Dotąd | Teraz |
+|---|---|---|
+| tylko „Łagodne niedożywienie: 75–84% median BMI” | × 0,85 | **bez obniżki** |
+| ten powód i jakikolwiek inny (spadek masy, brak przyrostu, BMI < 2. centyla, masa < 85% należnej, niska podaż) | × 0,85 | × 0,85 |
+| niedożywienie umiarkowane lub ciężkie (poniżej 75% mediany) | × 0,85 | × 0,85 |
+| dziecko od 1. do 6. urodzin (P-RYZYKO-MALE-DZIECI) | bez obniżki | bez zmian |
+
+**Gdzie jest reguła.** Tylko w `vilda_anorexia_risk.js`: `detectAnRisk` zwraca `mildThinnessOnly`, a współczynnik jest daną
+`correction.mildThinnessOnlyTeeFactor` (1). Plan diety, karta i okno „Szacowane spożycie energii”, zalecenia, „Droga do
+normy”, strategia i wydruki biorą gotowy wynik. Baner ma wtedy tekst z P-BANER-BEZ-KOREKTY: „Wykryto ryzyko zaburzeń
+odżywiania – oceń przyczynę.”, powód, „Zapotrzebowania energetycznego nie obniżono.” Pod „Utrzymaniem masy” nie ma
+wzmianki o −15%.
+
+**Skutek dla szacowanego spożycia.** Liczba kcal/d z okresu używa tego samego współczynnika co utrzymanie, więc też
+jest bez −15%. Powodem dodatkowym może być samo spożycie („Spożycie < BMR”), które zna się dopiero po obliczeniu. Dlatego
+`periodsForToday` w `vilda_estimated_intake.js` najpierw liczy je z korektą, jak dotąd. Gdy pojawia się drugi powód,
+zostaje dotychczasowy wynik. Żadne ostrzeżenie przez tę zmianę nie znika.
+
+**Źródło.** Zakres braku obniżki to decyzja właściciela, bez nowego źródła medycznego. Progi, wzory i współczynnik 0,85
+są bez zmian.
+
+**Populacja i jednostki.** Dzieci od 6. do 13. urodzin z co najmniej dwoma pomiarami w historii. Niska masa: BMI / mediana
+BMI dla wieku i płci od 0,75 do poniżej 0,85. Zapotrzebowanie w kcal/d.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne, PAL 1,6 lub podany; `tests/unit/ryzyko-szczuple-dziecko.test.mjs`)
+
+| Osoba | % mediany | Powody | Plan przed → po | Spożycie przed → po |
+|---|---|---|---|---|
+| X3: chł. 10;0, 140 cm, 27 kg (24,2 i 25,6 kg wcześniej) | 80,6 | 1 | 1501 → **1766** | 1580 → **1848** |
+| X3b: dz. 8;0, 128 cm, 21,8 kg (20 i 20,9 kg wcześniej) | 83,2 | 1 | 1325 → **1559** | 1349 → **1580** |
+| chł. 10;0, 140 cm, 24,8 kg | 74,0 | umiarkowane, BMI < 2. centyla | 1454 bez zmian | 1531 bez zmian |
+| chł. 10;0, 140 cm, 25,1 kg | 75,01 | łagodne, BMI < 2. centyla | 1461 bez zmian | 1539 bez zmian |
+| chł. 10;0, 140 cm, 28,5 kg | 84,99 | 1 | 1533 → **1803** | 1615 → **1889** |
+| chł. 10;0, 140 cm, 28,5 kg | 85,01 | brak | 1803 bez zmian | 1889 bez zmian |
+| X3, ale 28,5 → 27 kg w 2 miesiące | 80,6 | łagodne, szybki spadek masy | 1501 bez zmian | 1559 bez zmian |
+| X3, ale 27 kg od dwóch lat | 80,6 | łagodne, brak przyrostu | 1501 bez zmian | 1516 bez zmian |
+| dz. 12;9, 140 cm, 41 → 30,5 kg w rok, PAL 1,4 | 83,7 | łagodne, spożycie < BMR | 1319 bez zmian | 1092 bez zmian |
+| chł. 12;11, 155 cm, 36,6 kg | 82,0 | 1 | 1762 → **2073** | 1791 → **2093** |
+| chł. 13;0, 155 cm, 36,6 kg | 82,0 | łagodne, masa < 85% należnej | 1762 bez zmian | 1790 bez zmian |
+
+Rachunek ręczny X3: REE = 15,6 × 27 + 266 × 1,40 + 299 = 1092,6; × 1,6 × 1,01 = 1766 kcal/d.
+
+**Kontrola losowa.** 40 000 fikcyjnych osób przed i po, w tym 22 123 z ostrzeżeniem. Wynik zmienił się u 4273 i byli to
+dokładnie ci, u których łagodna niska masa jest jedynym powodem. Powody, poziom ostrzeżenia i zapis wizyty były takie
+same u wszystkich. Losowanie nie mówi, jak częste są te sytuacje.
+
+**Ograniczenia.**
+
+- Od 13. urodzin łagodna niska masa zawsze daje też powód „Masa < 85% należnej dla wieku/wzrostu (EBW)”, bo oba liczą się
+  z tej samej mediany BMI. Obniżka tam zostaje, więc przy 13. urodzinach plan może się zmniejszyć o 15%.
+- „Jedyny powód” ustala moduł według swoich progów. Spadek masy wolniejszy niż próg (do ok. 2,1% na miesiąc) i brak
+  przyrostu w ciągu roku nie są powodem, więc obniżka wtedy też znika. Skrajny przykład: dz. 12;9, 41 → 30,5 kg w rok,
+  PAL 1,6: 1507 → 1773 kcal/d.
+- Zapisane wizyty nie są przepisywane. Po otwarciu pokazują nową liczbę, a w zapisie zostaje dawna, dopóki lekarz nie zapisze
+  korekty.
+
 ## Audyt zaleceń dietetycznych — rata 2: bezpieczeństwo i teksty, bez obniżania kcal (P-DIETA-AUDYT2 rata 2, SW 1.1.126, 2026-09-30)
 
 **Zlecenie właściciela (2026-09-30).** Po przeglądzie części B audytu (rekomendacje dla progów B1–B9) właściciel zlecił

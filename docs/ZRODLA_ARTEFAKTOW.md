@@ -7193,6 +7193,16 @@ Reguły i testy: `docs/clinical/ALGORITHMS.md`, „P-GH-TREND-TELEFON”. Nowy b
 **Granice.** Punkty, procenty, sejf, zapis i synchronizacja bez zmian. Wersje `?v=`, precache i `SW_VERSION` ustawił
 `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
 
+## Łatka P-RYZYKO-SZCZUPLE-DZIECKO (2026-12-31)
+
+Zmiana wprost w artefaktach, bez generatora. Reguła i przykłady: `docs/clinical/ALGORITHMS.md`, sekcja P-RYZYKO-SZCZUPLE-DZIECKO.
+
+| Plik | Zmiana |
+|---|---|
+| `vilda_anorexia_risk.js` | próg `correction.mildThinnessOnlyTeeFactor`, pole wyniku `mildThinnessOnly`, funkcja `energyFactor`; baner bez korekty także przy tym polu |
+| `vilda_diet_plan_ui.js` | `riskAdjusted` jest fałszem przy `mildThinnessOnly`; `riskBezKorekty` czyta `risk.any` (wynik bez zmian) |
+| `vilda_estimated_intake.js` | funkcja `periodsForToday` przed wyborem współczynnika dla kcal/d z okresu |
+
 ## Łatka P-RYZYKO-DOROSLY-BMI25 (2026-12-22)
 
 Zmiana wprost w artefakcie `vilda_anorexia_risk.js`, w jednym wierszu, bez generatora. Miejsce ma komentarz z tym kodem.
