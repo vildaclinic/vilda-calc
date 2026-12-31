@@ -2,6 +2,26 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-BISFO-DAWKA-ROCZNA i P-ZOLEDRONIAN-PIERWSZY-ROK w DocPro (30.12.2026)
+
+**`bisphos_therapy_monitor.js` (wersja 10).** Zmiana wprost w pliku; czytelnym źródłem jest sam plik, bez kroku budowania.
+Funkcje są zapisane czytelnie i z komentarzami: `rocznaDawka` (limity leku i wskazania, na początku
+pliku) oraz blok `P-BISFO-DAWKA-ROCZNA`: `numerDnia`, `sumaRoczna` (okno 365 dni, podania niepełne,
+drugi lek) i `ocenaRoczna` (tekst, ostrzeżenie, uwagi). Tabela wywołuje tylko `ocenaRoczna`. Pozostała, zminifikowana część
+pliku daje im `Lb` (pole niepuste i liczbowe), `b` (poprawna data), `A` (data DD.MM.RRRR), `w` (liczba z przecinkiem)
+i `k` (nazwy leków). Dalsze zmiany dawek rocznych wprowadzaj w tych funkcjach.
+
+**`bisphos_therapy.js` (wersja 9).** Bez nowego algorytmu: zmienione wartości i teksty w istniejących gałęziach. Zmienna `i` to dawka
+w mg/kg, `o` odstęp w miesiącach, `a` etap leczenia, `e` wiek, `m` lek, `n` wskazanie. Miejsca zmian:
+
+- OI i osteoporoza: `a==="first"?(i=…,o=…)` w gałęziach wieku (`e<2`, `e<5`, od 5 lat); osteoporoza bez wieku prosi o wiek;
+- CRMO: etap `a==="second"?(i=.025,o=3)`; opcję „Druga dawka” (`value="second"` w `docpro.html`) włącza `$()`;
+- opis wyniku: `f.push(…)` z uwagą dla wieku 2–3 lata i ze „Zwykłą pełną dawką roczną” oraz lista źródeł.
+
+Wartości wzorcowe są w tabeli reguły P-ZOLEDRONIAN-PIERWSZY-ROK w `docs/clinical/ALGORITHMS.md`; nie odtwarzaj ich z kodu.
+Testy: `tests/unit/bisfosfoniany-dawka-roczna.test.mjs`, `tests/unit/bisfosfoniany-zoledronian-schemat.test.mjs`,
+`tests/e2e/bisfosfoniany-dawka-roczna.spec.mjs`.
+
 ## Odzyskanie pomiarów z wcześniejszej wizyty w sejfie (23.12.2026)
 
 Najbardziej zewnętrzna warstwa łańcucha to `tools/growth-recovery-vault-delta.mjs`. Działa po P-GH-PUNKT-DWA-URZADZENIA

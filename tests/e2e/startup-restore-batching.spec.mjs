@@ -9,7 +9,8 @@ test.beforeEach(prepareFictionalPlan);
 // Wyłącznie fikcyjny sejf w efemerycznym profilu. Natywny zegar: sprawdzamy
 // prawdziwe granice odtwarzania, nie upływ arbitralnej liczby milisekund.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-test.setTimeout(120_000);
+// Test w DocPro trwa na CI zwykle 77–94 s, a na wolnej maszynie ponad 125 s, mimo że każdy krok przechodzi.
+test.setTimeout(240_000);
 
 const PUBERTY = {
   version: 1, sex: 'M', observations: {
