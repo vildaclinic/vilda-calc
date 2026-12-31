@@ -363,20 +363,22 @@ describe('kontrakt ładunków hooków: sejf = sejf bez wstawek', () => {
     // karty notatki w Le (gałąź „ładunek wygrywa”). Atomowe listy/terminy: po dwie emisje pref po zatwierdzeniu
     // metadanych w Jo i completeWaitlistBooking; dokładnych warunków i kolejności pilnuje sync-dziennik-uspienie.
     // Kosz wizyt zachowuje dodatkową parę kroku oraz emisje stomb i snap. Import emituje
-    // ratunek notatki po zatwierdzeniu karty. Scalanie chmurowe nadal robi to w Bnp_ratuj.
+    // ratunek notatki po zatwierdzeniu karty. Przywracanie starszej wersji: te same emisje i drugi krok wokół wszystkich kart.
+    // Scalanie chmurowe nadal robi to w Bnp_ratuj.
     expect([ile('Bem_hak'), ile('Bem_zmiana'), ile('Bem_krokStart'), ile('Bem_krokKoniec'), ile('Bem_sekcje'), ile('Bem_partia'), ile('Bem_przeglad'),
-      ile('Bem_zChmury'), ile('Bem_przegrane'), ile('Bem_przegrany'), ile('Bem_ratunek'), ile('Bem_wlasciciel')], 'wstawki emisji w sejfie').toEqual([7, 20, 10, 10, 3, 3, 1, 1, 1, 1, 2, 1]);
+      ile('Bem_zChmury'), ile('Bem_przegrane'), ile('Bem_przegrany'), ile('Bem_ratunek'), ile('Bem_wlasciciel')], 'wstawki emisji w sejfie').toEqual([7, 21, 12, 12, 4, 4, 1, 1, 1, 1, 3, 1]);
     const expectedHooks = {
       Jo: ['Bem_zmiana', 'Bem_zmiana'], completeWaitlistBooking: ['Bem_zmiana', 'Bem_zmiana'],
       Bnp_ratuj: ['Bem_ratunek'],
       ns: ['Bem_krokStart', 'Bem_zmiana', 'Bem_ratunek', 'Bem_sekcje', 'Bem_partia', 'Bem_krokKoniec'],
+      OlderVersionWrite: ['Bem_krokStart', 'Bem_zmiana', 'Bem_ratunek', 'Bem_sekcje', 'Bem_partia', 'Bem_krokKoniec'],
     };
     for (const [name, hooks] of Object.entries(expectedHooks)) {
       const source = wytnijFunkcje(ZRODLO_SEJFU, name), start = ZRODLO_SEJFU.indexOf(source);
       expect(wstawki.filter(w => w.start >= start && w.end <= start + source.length).map(w => w.nazwa), `${name}: dokładne miejsca emisji`)
         .toEqual(hooks);
     }
-    expect(wstawki.filter((w) => w.nazwa.startsWith('Bem_')).length, 'wszystkie wstawki Bem_ (bez innych nazw)').toBe(60);
+    expect(wstawki.filter((w) => w.nazwa.startsWith('Bem_')).length, 'wszystkie wstawki Bem_ (bez innych nazw)').toBe(68);
     const bez = bezWstawek(ZRODLO_SEJFU);
     expect(wywolaniaPozaBlokiem(bez)).toEqual([]);
     const { a: a2, z: z2 } = granicaBloku(bez);

@@ -21584,29 +21584,33 @@ async function OlderVersionRestore(payload,choices,options) {
   let restored=false;
   // One transaction. Something else may be saved in the meantime, for example the date of the backup made a moment ago: then nothing
   // of this was written, and everything is read again, including the check that the visit is still the one the doctor compared.
-  async function write(id,header,file,create,changes) {
+  async function OlderVersionWrite(id,header,file,create,changes) {
     CareMvpPreflightPayload(file);
     const portable=PatientPortablePayload(file);
     if(portable) await PatientPortableModules();
-    for(let attempt=1;;attempt++) try {
-      // The doctor has already seen that a card with the same name exists.
-      const target=create ? await checkSeparateBackupCard(id,header,file,{confirmSeparatePatient:()=>true},session) : {}; check();
-      if(create && !target.create) throw new Error('Ta karta jest już w kartotece. Otwórz wersję ponownie.');
-      const cipher=await PatientRecordSealHeader(id,header); check();
-      const done=await PatientPortableMutationLock(state.account,()=>Bzw_podBlokada(id,()=>
-        preparePatientFileImport(file,id,header,cipher,target,options,session,state,{changes})),portable ? 'exclusive' : 'shared');
-      restored=true;
-      if(Bses_zmieniona(session)) return done;
-      for(const key of done.shadowKeys) Bpc_pamiec().delete(key);
-      const touched=[...done.additions,...done.replaced];
-      if(touched.length) Bem_zmiana('snap',touched.map(row=>({patientId:id,snapshotId:row.snapshotId})),session);
-      for(const note of done.rescued) Bem_ratunek(note.id,note.updatedAtISO,session);
-      for(const change of done.changes) qr(change);
-      if(done.notes.length) Bem_sekcje({patientNotes:done.notes},session);
-      Bem_partia('restoreOlderVersion');
-      return done;
-    } catch(error) {
-      if(error?.code!=='PATIENT_IMPORT_CHANGED' || attempt>3 || Bses_zmieniona(session)) throw error;
+    for(let attempt=1;;attempt++) {
+      Bem_krokStart();
+      try {
+        // The doctor has already seen that a card with the same name exists.
+        const target=create ? await checkSeparateBackupCard(id,header,file,{confirmSeparatePatient:()=>true},session) : {}; check();
+        if(create && !target.create) throw new Error('Ta karta jest już w kartotece. Otwórz wersję ponownie.');
+        const cipher=await PatientRecordSealHeader(id,header); check();
+        const result=await PatientPortableMutationLock(state.account,()=>Bzw_podBlokada(id,()=>
+          preparePatientFileImport(file,id,header,cipher,target,options,session,state,{changes})),portable ? 'exclusive' : 'shared');
+        restored=true;
+        if(!Bses_zmieniona(session)) {
+          for(const key of result.shadowKeys) Bpc_pamiec().delete(key);
+          const touched=[...result.additions,...result.replaced];
+          if(touched.length) Bem_zmiana('snap',touched.map(row=>({patientId:id,snapshotId:row.snapshotId})),session);
+          for(const note of result.rescued) Bem_ratunek(note.id,note.updatedAtISO,session);
+          for(const change of result.changes) qr(change);
+          if(result.notes.length) Bem_sekcje({patientNotes:result.notes},session);
+          Bem_partia('restoreOlderVersion');
+        }
+        return;
+      } catch(error) {
+        if(error?.code!=='PATIENT_IMPORT_CHANGED' || attempt>3 || Bses_zmieniona(session)) throw error;
+      } finally { Bem_krokKoniec(); }
     }
   }
   async function one(id,choice,card,progress) {
@@ -21639,7 +21643,7 @@ async function OlderVersionRestore(payload,choices,options) {
     });
     const header=card.header || Bng_zJawnych(card.snapshots) || {name:'Karta pacjenta '+cn(id)};
     const file=(snapshots,patientNotes)=>({patientId:id,patientHeader:header,createdAtISO:card.createdAtISO,snapshots,patientNotes});
-    if(choice.card || own.length || notes.length || changes.length) { await write(id,header,file(own,notes),choice.card,changes); progress.any=true; }
+    if(choice.card || own.length || notes.length || changes.length) { await OlderVersionWrite(id,header,file(own,notes),choice.card,changes); progress.any=true; }
     for(const {visitId,trashId} of whole) { await VisitTrashChange(id,visitId,{trashId},true); check(); restored=progress.any=true; }
     // The doctor chose the content of the older version. A later one stays in the archive of the same visit.
     if(back.length) {
@@ -21650,28 +21654,30 @@ async function OlderVersionRestore(payload,choices,options) {
         const seen=await OlderVersionDigest(live.payload,check);
         if(!await OlderVersionSame(group.payload,live.payload,check) && !OlderVersionFixed(group.payload,live.payload)) later.push({then:group.payload,seen});
       }
-      if(later.length) await write(id,header,file([],[]),false,later);
+      if(later.length) await OlderVersionWrite(id,header,file([],[]),false,later);
     }
     if(choice.card) result.cards++;
     else { result.visits+=back.length; result.notes+=choice.notes.size; }
     result.changed+=changes.length;
   }
-  Bem_krokStart();
   try {
-    for(const [id,choice] of wanted) {
-      const card=payload.patients.find(item=>item?.patientId===id), progress={any:false};
-      try {
-        if(!card) throw new Error('Tej karty nie ma w wybranej wersji.');
-        await one(id,choice,card,progress);
-      } catch(error) {
-        // Another account or a locked one: nothing more may be written, and what was written stays.
-        if(Bses_zmieniona(session)) throw Bpz_przerwany();
-        result.failed.push({patientId:id,name:card?.header?.name || '',partial:progress.any,message:error?.message || 'Nie udało się zapisać.'});
+    Bem_krokStart();
+    try {
+      for(const [id,choice] of wanted) {
+        const card=payload.patients.find(item=>item?.patientId===id), progress={any:false};
+        try {
+          if(!card) throw new Error('Tej karty nie ma w wybranej wersji.');
+          await one(id,choice,card,progress);
+        } catch(error) {
+          // Another account or a locked one: nothing more may be written, and what was written stays.
+          if(Bses_zmieniona(session)) throw Bpz_przerwany();
+          result.failed.push({patientId:id,name:card?.header?.name || '',partial:progress.any,message:error?.message || 'Nie udało się zapisać.'});
+        }
+        options?.onProgress?.(result);
       }
-      options?.onProgress?.(result);
-    }
-    return result;
-  } finally { Bem_krokKoniec(); if(restored && !Bses_zmieniona(session)) PatientDirectoryChanged(); }
+      return result;
+    } finally { Bem_krokKoniec(); }
+  } finally { if(restored && !Bses_zmieniona(session)) PatientDirectoryChanged(); }
 }
 async function SyncEpochRequest(slotId,path,capability,body,assertCurrent,proof) {
   const response=await dn('/v4/slots/'+slotId+'/'+path,{method:body===undefined?'GET':'POST',cache:'no-store',redirect:'error',credentials:'omit',headers:{'Content-Type':'application/json',Authorization:'Bearer '+capability,...proof},body:JSON.stringify(body)});
