@@ -127,8 +127,8 @@ describe('vildaUnsaved: o co pyta „Wyloguj się”', () => {
     await vi.waitFor(() => expect(k.bladOkna()).toBe(ZMIENIONA));
     expect(await k.ile()).toBe(1);
     k.wDialogu('Anuluj').click();
-    k.przycisk('Usuń', '2026-11-05').click();
-    await vi.waitFor(() => expect(k.komunikat()).toBe(ZMIENIONA));
+    k.usun('2026-11-05');
+    await vi.waitFor(() => expect(k.dialog().querySelector('.vdo-msg-t')?.textContent).toBe(ZMIENIONA));
     expect(await k.ile()).toBe(1);
   });
 
@@ -202,9 +202,9 @@ describe('okno otwarte, zanim formularz wizyty się wczytał', () => {
     k.wDialogu('Anuluj').click();
     pomiar.gotowy = false;
     k.przycisk('Popraw', DATY.gabinet).click();
-    expect(k.teksty('vdo-skad-pomiar')).toEqual([]);
+    expect(k.teksty('vdo-krotka')).toEqual([]);
     pomiar.gotowy = true;
-    await vi.waitFor(() => expect(k.teksty('vdo-skad-pomiar')).toEqual(['10.11.2026 · 75,2 kg · 163 cm']));
+    await vi.waitFor(() => expect(k.teksty('vdo-krotka')).toEqual(['10.11.2026', '75,2 kg · 163 cm']));
     expect(k.dialog().vildaUnsaved()).toBe(false);
   });
 });
@@ -255,8 +255,9 @@ describe('pomiar wizyty w chwili zapisu', () => {
   it('„Popraw”, gdy z wizyty zniknęła masa: wracają pola z wartościami wpisu', async () => {
     const pomiar = POMIAR(), { U, w } = await pacjent(), k = await karta(U, w.pid, 'wizyta', w.wizyta, { pomiar });
     k.przycisk('Popraw', DATY.gabinet).click();
-    pomiar.weight = null; zapisz(k);
-    expect([k.bladOkna(), k.pole('vdoW').value, k.pole('vdoH').value, k.teksty('vdo-hint')[0]]).toEqual([INNY, '74,6', '163', 'Źródło pomiaru zostaje bez zmian: gabinet.']);
+    expect(k.teksty('vdo-krotka')).toHaveLength(2);
+    pomiar.weight = null; k.zapiszZmiany();
+    expect([k.bladOkna(), k.pole('vdoW').value, k.pole('vdoH').value, k.teksty('vdo-krotka')]).toEqual([INNY, '74,6', '163', []]);
   });
 });
 
@@ -284,25 +285,33 @@ describe('źródła i leki', () => {
   });
 });
 
-describe('„Usuń” bez okna', () => {
+describe('„Usuń”: małe okno', () => {
   it('na czas zapisu wstrzymuje przebudowę Karty i zwalnia ją po wyniku', async () => {
     const { U, w } = await pacjent(), h = gospodarz(), zapis = wstrzymany();
     const k = await karta(U, w.pid, 'nowa', w.wizyta, { pomiar: POMIAR(), homeContext: h, zapisWizyty: () => zapis.p });
-    k.przycisk('Usuń', DATY.gabinet).click();
-    await vi.waitFor(() => expect(h.okna.map((x) => [x.kind, x.isOpen()])).toEqual([['obesity-diary-save', true]]));
+    k.usun(DATY.gabinet);
+    await vi.waitFor(() => expect(h.okna.map((x) => [x.kind, x.isOpen()])).toEqual([['obesity-diary', true]]));
+    h.okna[0].requestClose(); // w trakcie zapisu okna nie da się zamknąć
+    expect([!!k.dialog(), k.dialog().vildaUnsaved()]).toEqual([true, true]);
     zapis.ok(true);
     await vi.waitFor(() => expect(h.okna).toEqual([]));
     expect(D.zloz(await notatki(U, w.pid), [START]).wpisy.filter((x) => x.stan === 'usuniety')).toHaveLength(1);
   });
 
-  it('nieudany zapis: komunikat jest w Karcie także po jej przebudowie, a następne działanie go zdejmuje', async () => {
-    const { U, w } = await pacjent(), k = await karta(U, w.pid, 'nowa', w.wizyta, { pomiar: POMIAR(), homeContext: gospodarz(), zapisWizyty: () => k.rysuj().then(() => false) });
-    k.przycisk('Usuń', DATY.gabinet).click();
-    await vi.waitFor(() => expect(k.komunikat()).toContain('Nie udało się zapisać wizyty. Spróbuj ponownie.'));
+  it('nieudany zapis: zdanie jest w oknie także po przebudowie Karty, a gdy okno zniknęło razem z Kartą — w niej, do następnego działania', async () => {
+    let znika = false;
+    const { U, w } = await pacjent(), h = gospodarz(), k = await karta(U, w.pid, 'nowa', w.wizyta, { pomiar: POMIAR(), homeContext: h, zapisWizyty: () => k.rysuj().then(() => { if (znika) h.okna[0].dispose(); return false; }) });
+    k.usun(DATY.gabinet);
+    await vi.waitFor(() => expect(k.dialog().querySelector('.vdo-msg-t')?.textContent).toBe('Nie zapisano. Spróbuj ponownie.'));
+    expect([k.wDialogu('Usuń').disabled, k.wDialogu('Wróć').disabled]).toEqual([false, false]);
+    znika = true;
+    k.wDialogu('Usuń').click();
+    await vi.waitFor(() => expect(k.komunikat()).toContain('Nie zapisano. Spróbuj ponownie.'));
+    expect(k.dialog()).toBe(null);
     await k.rysuj();
-    expect(k.komunikat()).toContain('Nie udało się zapisać wizyty. Spróbuj ponownie.');
+    expect(k.komunikat()).toContain('Nie zapisano. Spróbuj ponownie.');
     otworz(k);
-    expect(k.komunikat()).not.toContain('Nie udało się zapisać wizyty.');
+    expect(k.komunikat()).not.toContain('Nie zapisano.');
   });
 });
 
@@ -312,13 +321,15 @@ describe('podwójne kliknięcie i działania w trakcie „Usuń”', () => {
     const k = await karta(U, w.pid, 'nowa', w.wizyta, { pomiar: POMIAR(), homeContext: h, zapisWizyty: () => zapis.p }), przed = await ile(), K = k.w.VildaOtyloscKartaUI;
     const usun = k.przycisk('Usuń', DATY.gabinet), stany = () => ['Usuń', 'Popraw'].map((t) => k.przycisk(t, DATY.gabinet).disabled).concat(k.przycisk('+\u00a0Kontynuacja').disabled);
     usun.focus();
-    usun.click(); usun.click(); k.przycisk('Popraw', DATY.gabinet).click(); k.przycisk('+\u00a0Kontynuacja').click();
-    expect([k.pytania.length, k.dialog(), stany(), k.wyjscie(), !!K.zapisBezOkna(w.pid), K.zapisBezOkna('inny')]).toEqual([1, null, [true, true, true], true, true, null]);
+    k.usun(DATY.gabinet);
+    const okno = k.dialog();
+    k.wDialogu('Zapisywanie…').click(); usun.click(); k.przycisk('Popraw', DATY.gabinet).click(); k.przycisk('+\u00a0Kontynuacja').click();
+    expect([k.pytania.length, k.dialog() === okno, k.doc.documentElement.querySelectorAll('.vdo-dialog').length, stany(), k.wyjscie(), K.trwaZdarzenie(w.pid), K.trwaZdarzenie('inny')]).toEqual([1, true, 1, [true, true, true], true, true, false]);
     await k.rysuj(); // np. rozwinięcie listy w trakcie zapisu
     expect(stany()).toEqual([true, true, true]);
     zapis.ok(true);
-    expect(await K.zapisBezOkna(w.pid)).toBe(true);
-    expect([await ile(), k.wyjscie(), K.zapisBezOkna(w.pid)]).toEqual([przed + 1, false, null]);
+    await vi.waitFor(() => expect(K.trwaZdarzenie(w.pid)).toBe(false));
+    expect([await ile(), k.wyjscie(), k.dialog()]).toEqual([przed + 1, false, null]);
     await k.rysuj();
     const cofnij = k.przycisk('Cofnij');
     cofnij.click(); cofnij.click();
@@ -326,14 +337,15 @@ describe('podwójne kliknięcie i działania w trakcie „Usuń”', () => {
     expect(await ile()).toBe(przed + 2);
   });
 
-  it('nieudane „Usuń”: przyciski i fokus wracają, a czekający („Zakończ wizytę”) dowiaduje się, że wpis się nie zmienił', async () => {
+  it('nieudane „Usuń”: przyciski i fokus wracają, a czekający („Wyloguj się”) dowiaduje się, że wpis się nie zmienił', async () => {
     const { U, w } = await pacjent(), zapis = wstrzymany();
     const k = await karta(U, w.pid, 'nowa', w.wizyta, { pomiar: POMIAR(), homeContext: gospodarz(), zapisWizyty: () => zapis.p }), usun = k.przycisk('Usuń', DATY.gabinet);
-    usun.focus(); usun.click();
-    const wynik = k.w.VildaOtyloscKartaUI.zapisBezOkna(w.pid);
-    k.doc.activeElement = k.doc.body; // przeglądarka zabiera fokus nieaktywnemu przyciskowi
+    usun.focus(); k.usun(DATY.gabinet);
+    const wynik = k.w.VildaOtyloscKartaUI.trwajacyZapis();
     zapis.ok(false);
     expect(await wynik).toBe(false);
+    await vi.waitFor(() => expect(k.wDialogu('Usuń').disabled).toBe(false));
+    k.wDialogu('Wróć').click();
     await vi.waitFor(() => expect([usun.disabled, k.doc.activeElement === usun]).toEqual([false, true]));
   });
 });
@@ -374,7 +386,7 @@ describe('znacznik okna odrzucenia i komunikat', () => {
       await vi.waitFor(() => expect([k.bladOkna(), !!k.dialog()]).toEqual([null, false]));
       await k.rysuj();
     }
-    const kliknij = async (napis, data) => { k.przycisk(napis, data).click(); await vi.waitFor(() => expect(K.zapisBezOkna(k.pid)).toBe(null)); await k.rysuj(); stan.push(K.dodanyPoZapisie()); };
+    const kliknij = async (napis, data) => { if (napis === 'Usuń') k.usun(data); else k.przycisk(napis, data).click(); await vi.waitFor(() => expect([K.zapisBezOkna(k.pid), K.trwaZdarzenie(k.pid)]).toEqual([null, false])); await k.rysuj(); stan.push(K.dodanyPoZapisie()); };
     await kliknij('Usuń', '2026-11-08');
     await kliknij('Usuń', '2026-11-07');
     await kliknij('Cofnij');
@@ -394,7 +406,7 @@ describe('znacznik okna odrzucenia i komunikat', () => {
 
   it('zapis wizyty, usunięcie tego wpisu i wyczyszczenie danych go zdejmują', async () => {
     const { k, K } = await dodany();
-    k.przycisk('Usuń', '2026-11-10').click();
+    k.usun('2026-11-10');
     await vi.waitFor(() => expect(K.dodanyPoZapisie()).toBe(false));
     const drugi = await dodany();
     await nowaWizyta(drugi.k.U, '2026-11-12', drugi.k.pid);

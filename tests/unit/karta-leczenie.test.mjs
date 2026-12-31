@@ -854,7 +854,7 @@ describe('P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości: nagłówek, pr
     expect([jak.getAttribute('aria-expanded'), jak.getAttribute('aria-controls'), tresc.hidden]).toEqual(['false', tresc.id, true]);
     expect(tresc.children.map(tekst)).toEqual([
       'Wpis z pomiarem z gabinetu dodajesz w otwartej wizycie i jest z nią powiązany. Wpis z masą od pacjenta nie tworzy wizyty i nie zmienia jej pomiarów.',
-      'Włączenie, Zakończenie i zmianę leku dodajesz w Gabinecie, w otwartej wizycie: „+\u00a0Włączenie” albo „Więcej”. Edytujesz je w monitorze DocPro — „Edytuj w DocPro →” przy wpisie otwiera go od razu na tym wpisie. Tu — Kontynuacje z pomiarem od pacjenta.',
+      'Włączenie, Zakończenie i zmianę leku dodajesz w Gabinecie, w otwartej wizycie: „+\u00a0Włączenie” albo „Więcej”. Każdy wpis poprawisz i usuniesz po dotknięciu jego wiersza.',
       'Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.',
       'Wpisy z dawnych wizyt przeniesione ze źródłem „gabinet”.',
     ]);
@@ -1129,9 +1129,9 @@ describe('P-KARTA-LECZENIE, etap 2 — sekcja „Wpisy leczenia” bez opcji uk�
     const s = w.VildaDziennikOtylosciUI.sekcja({ patientId: 'pacjent-fikcyjny', stan, migawka: O1, wyjscie });
     expect(s.className).toBe('vdo');
     expect(s.getAttribute('aria-labelledby')).toBe('vdoTytul-pacjent-fikcyjny');
-    expect(s.children.map((c) => c.className)).toEqual(['vdo-head', 'vdo-hint', 'vdo-msg', 'vdo-msg', 'vdo-hint', 'vdo-cykle', 'vdo-hint']);
+    expect(s.children.map((c) => c.className)).toEqual(['vdo-head', 'vdo-hint', 'vdo-cofnij', 'vdo-msg', 'vdo-msg', 'vdo-hint', 'vdo-cykle', 'vdo-hint']);
     expect(s.children.filter((c) => c.className === 'vdo-msg').map((c) => c.hidden || c.hasAttribute('hidden'))).toEqual([true, true]); // komunikat i ostrzeżenie o pomiarze wizyty
-    expect(tekst(s.children[4])).toBe('Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
+    expect(tekst(s.children[5])).toBe('Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
     const glowa = s.children[0];
     expect(glowa.children[0].children.map((c) => c.className)).toEqual(['vdo-title', 'vdo-intro']);
     expect(glowa.children[1].className).toBe('vdo-head-actions');
@@ -2719,7 +2719,7 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
       ['masa', 2, { weight: 78 }, `2026-11-16: ${POCZATEK} (78 kg w zapisie wizyty). ${KONIEC}, nawet bez zmian. Wtedy ocena policzy się sama.`],
       ['inne pole', 2, { height: 158 }, `2026-11-16: ${POCZATEK} (w zapisie wizyty — wzrost: 158 cm). ${KONIEC}, nawet bez zmian. Wtedy ocena policzy się sama.`],
       ['ta sama dawka inaczej zapisana', 2, { dose: '2.4 mg' }, `2026-11-16: ${POCZATEK} (w zapisie wizyty — różny sposób zapisu). ${KONIEC}, nawet bez zmian. Wtedy ocena policzy się sama.`],
-      ['Włączenie poprawia się w DocPro', 0, { weight: 82 }, `2026-04-06: ${POCZATEK} (82 kg w zapisie wizyty). ${KONIEC} w DocPro, nawet bez zmian. Wtedy ocena policzy się sama.`],
+      ['Włączenie poprawia się tak samo', 0, { weight: 82 }, `2026-04-06: ${POCZATEK} (82 kg w zapisie wizyty). ${KONIEC}, nawet bez zmian. Wtedy ocena policzy się sama.`],
       ['wpis sprzed okna — ocena nie czeka', 1, { weight: 76.8 }, `2026-08-10: ${POCZATEK} (76,8 kg w zapisie wizyty). ${KONIEC}, nawet bez zmian.`],
     ])('%s', (_nazwa, ktory, zmiana, oczekiwane) => {
       const k = kartaZ(LECZENIE, ktory, zmiana);
@@ -3069,7 +3069,7 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
       return [tekst(x.querySelector('span')), tekst(b), b.hasAttribute('disabled') ? 'nieaktywny' : 'aktywny', p && tekst(p)];
     });
   }
-  const START = W('start', '2026-04-14', 4, 81.2), WIZYTA = W('continue', '2026-07-14', 7, 77.4), OPIS = '14.07.2026 · Kontynuacja · 77,4 kg';
+  const START = W('start', '2026-04-14', 4, 81.2), WIZYTA = W('continue', '2026-07-14', 7, 77.4), OPIS = '14.07.2026 · Kontynuacja · 77,4 kg — usunięto 08.12.2026';
 
   // Przebieg zmienił się po usunięciu wpisu (np. w DocPro), więc wpis nie ma już swojego miejsca w cyklu.
   it.each([
@@ -3114,7 +3114,7 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
     d.usun('2026-07-14');
     d.usun('2026-09-01');
     const k = d.rysuj();
-    expect(usuniete(k)).toEqual([[OPIS, 'Przywróć', 'aktywny', null], ['01.09.2026 · Zakończenie · 75 kg', 'Dodaj ponownie w DocPro →', 'aktywny', null]]);
+    expect(usuniete(k)).toEqual([[OPIS, 'Przywróć', 'aktywny', null], ['01.09.2026 · Zakończenie · 75 kg — usunięto 08.12.2026', 'Dodaj ponownie w DocPro →', 'aktywny', null]]);
     wKarcie(k, '.vdo-list-deleted button')[0].click();
     await poczekaj();
     expect(d.stan().punkty.map((p) => [p.type, p.dateISO, p.weight])).toEqual([['start', '2026-04-14', 81.2], ['continue', '2026-07-14', 77.4]]);
@@ -3144,9 +3144,9 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
 
   it('„Cofnij” oddaje wpis od razu po usunięciu; gdy potem leczenie zakończono przed tą datą, „Cofnij” znika', async () => {
     const d = dziennik([START, WIZYTA]);
-    d.K.okno.confirm = () => true;
-    const cofnij = () => wKarcie(d.rysuj(), '.vdo-msg-info button');
-    const usunWKarcie = async () => { wKarcie(d.rysuj(), '.vdo-row-actions button').find((b) => tekst(b) === 'Usuń').click(); await poczekaj(); };
+    d.K.okno.confirm = () => { throw new Error('przeglądarka o nic nie pyta'); };
+    const cofnij = () => wKarcie(d.rysuj(), '.vdo-cofnij button');
+    const usunWKarcie = async () => { wKarcie(d.rysuj(), '.vdo-row-actions button').find((b) => tekst(b) === 'Usuń').click(); d.K.okno.document.body.querySelector('.vdo-usun').click(); await poczekaj(); };
     await usunWKarcie();
     expect([d.stan().punkty.length, cofnij().map(tekst)]).toEqual([1, ['Cofnij']]);
     cofnij()[0].click();
@@ -3165,29 +3165,30 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
       const wiersz = wKarcie(d.rysuj(user), '.vdo-item').find((x) => x.getAttribute('data-date') === dateISO);
       wiersz.querySelectorAll('button').find((b) => tekst(b) === 'Popraw').click();
       const el = d.K.okno.document.body.querySelector('.vdo-dialog'), forma = el.querySelector('form'), msg = forma.querySelector('.vdo-msg');
-      return { el, pole: (id) => el.querySelector(`#${id}`), zapisz: async () => { forma.dispatch('submit'); await poczekaj(); },
+      return { el, pole: (id) => el.querySelector(`#${id}`), zapisz: async () => { forma.querySelector('.vilda-auth-btn-primary').click(); await poczekaj(); },
         msg: () => (msg.hidden ? null : [msg.className.replace('vdo-msg vdo-msg-', ''), tekst(msg.querySelector('span')), ...msg.querySelectorAll('button').map(tekst)]),
         klik: async (nazwa) => { msg.querySelectorAll('button').find((b) => tekst(b) === nazwa).click(); await poczekaj(); } };
     }
     const dni = (d) => d.stan().punkty.map((p) => p.dateISO);
 
-    it('data z innego cyklu: pyta; „Popraw datę” wraca do pola, „Zapisz mimo to” zapisuje', async () => {
+    it('data z innego cyklu: pyta; „Wróć” zostawia okno bez zapisu, „Zapisz mimo to” zapisuje', async () => {
       const d = dziennik(DWA), o = okno(d, '2026-07-14');
       o.pole('vdoDate').value = '2026-02-14';
       await o.zapisz();
-      expect(o.msg()).toEqual(['warn', 'Nowa data przenosi wpis z cyklu 2 do cyklu 1 (Wegovy, 10.01–01.03.2026). Zapisać poprawkę?', 'Popraw datę', 'Zapisz mimo to']);
-      await o.klik('Popraw datę');
-      expect([o.msg(), d.K.okno.document.activeElement === o.pole('vdoDate'), dni(d)]).toEqual([null, true, DWA.map((x) => x.dateISO)]);
+      expect(o.msg()).toEqual(['warn', 'Wpis przejdzie z cyklu 2 do cyklu 1.', 'Wróć', 'Zapisz mimo to']);
+      expect(tekst(d.K.okno.document.activeElement)).toBe('Wróć');
+      await o.klik('Wróć');
+      expect([o.msg(), tekst(d.K.okno.document.activeElement) === 'Zapisz zmiany', dni(d)]).toEqual([null, true, DWA.map((x) => x.dateISO)]);
       await o.zapisz();
       await o.klik('Zapisz mimo to');
       expect([o.el.isConnected, dni(d)]).toEqual([false, ['2026-01-10', '2026-02-07', '2026-02-14', '2026-03-01', '2026-04-14', '2026-11-16']]);
     });
 
-    it('do trwającego cyklu: pytanie podaje, od kiedy trwa', async () => {
+    it('do trwającego cyklu: to samo zdanie z numerami cykli', async () => {
       const o = okno(dziennik(DWA), '2026-02-07');
       o.pole('vdoDate').value = '2026-08-10';
       await o.zapisz();
-      expect(o.msg()[1]).toBe('Nowa data przenosi wpis z cyklu 1 do cyklu 2 (Wegovy, od 14.04.2026). Zapisać poprawkę?');
+      expect(o.msg()[1]).toBe('Wpis przejdzie z cyklu 1 do cyklu 2.');
     });
 
     it('data w tym samym cyklu i poprawka samej masy: bez pytania', async () => {
@@ -3199,22 +3200,22 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
     });
 
     // Wpis bez daty ustawia wszystkie według wieku, a okno liczy wiek od nowa z daty urodzenia.
-    it('poprawka samej masy nie pyta o datę ani jej nie odrzuca, choć przeliczony wiek przesuwa wpis', async () => {
+    it('poprawka samej masy nie pyta o datę ani jej nie odrzuca, a wiek zostaje z wpisu', async () => {
       for (const dalej of [[], [W('start', '2026-03-02', 2, 81)]]) {
         const d = dziennik([W('start', '2026-01-10', 0, 82), W('continue', '2026-03-07', 0, 80), W('end', '', 1, 79), ...dalej]);
         const o = okno(d, '2026-03-07', { dobISO: '2012-12-01' });
         o.pole('vdoW').value = '80,4';
         await o.zapisz();
-        expect([o.msg(), o.el.isConnected, d.stan().punkty.find((p) => p.dateISO === '2026-03-07').weight]).toEqual([null, false, 80.4]);
+        expect([o.msg(), o.el.isConnected, d.stan().punkty.filter((p) => p.dateISO === '2026-03-07').map((p) => [p.weight, p.ageYears, p.ageMonths])]).toEqual([null, false, [[80.4, 13, 0]]]);
       }
     });
 
-    it('dawny cykl bez nazwy leku albo z Zakończeniem bez daty: pytanie podaje tylko to, co wiadomo', async () => {
-      for (const [wlaczenie, koniec, opis] of [[{ drug: '– wybierz –', substance: '' }, {}, ' (10.01–01.03.2026)'], [{}, { dateISO: '' }, ' (Wegovy)']]) {
+    it('dawny cykl bez nazwy leku albo z Zakończeniem bez daty: pytanie bez zmian', async () => {
+      for (const [wlaczenie, koniec] of [[{ drug: '– wybierz –', substance: '' }, {}], [{}, { dateISO: '' }]]) {
         const o = okno(dziennik([{ ...DWA[0], ...wlaczenie }, { ...DWA[2], ...wlaczenie, ...koniec }, START, WIZYTA]), '2026-07-14');
         o.pole('vdoDate').value = '2026-02-14';
         await o.zapisz();
-        expect(o.msg()[1]).toBe(`Nowa data przenosi wpis z cyklu 2 do cyklu 1${opis}. Zapisać poprawkę?`);
+        expect(o.msg()[1]).toBe('Wpis przejdzie z cyklu 2 do cyklu 1.');
       }
     });
 
@@ -3222,20 +3223,21 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
       const d = dziennik([...DWA, W('end', '2026-11-20', 11, 74.8), W('start', '2026-12-01', 11, 75.4)]), o = okno(d, '2026-07-14');
       o.pole('vdoDate').value = '2026-02-14';
       await o.zapisz();
-      expect(o.msg()[1]).toContain('do cyklu 1 (Wegovy, 10.01–01.03.2026)');
+      expect(o.msg()[1]).toBe('Wpis przejdzie z cyklu 2 do cyklu 1.');
       d.K.okno.VildaVault.savePatientNoteOnce = async () => { throw new Error('Fikcyjna przerwa.'); };
       await o.klik('Zapisz mimo to');
       expect(o.msg()[0]).toBe('err');
       o.pole('vdoDate').value = '2026-12-05';
       await o.zapisz();
-      expect(o.msg()[1]).toBe('Nowa data przenosi wpis z cyklu 2 do cyklu 3 (Wegovy, od 01.12.2026). Zapisać poprawkę?');
+      expect(o.msg()[1]).toBe('Wpis przejdzie z cyklu 2 do cyklu 3.');
     });
 
-    it('data po Zakończeniu leczenia: odmowa jak przy „+ Kontynuacja” — nowy cykl zaczyna Włączenie', async () => {
+    it('data po Zakończeniu leczenia: pytanie o cykl bez Włączenia; „Wróć” niczego nie zapisuje', async () => {
       const d = dziennik([START, WIZYTA, W('end', '2026-09-01', 8, 75)]), o = okno(d, '2026-07-14');
       o.pole('vdoDate').value = '2026-10-05';
       await o.zapisz();
-      expect(o.msg()).toEqual(['err', 'Ta data nie należy do aktywnego cyklu leczenia. Nowy cykl zaczyna się od Włączenia.']);
+      expect(o.msg()).toEqual(['warn', 'Powstanie cykl 2 bez Włączenia. Jego ocena się wstrzyma.', 'Wróć', 'Zapisz mimo to']);
+      await o.klik('Wróć');
       expect(dni(d)).toEqual(['2026-04-14', '2026-07-14', '2026-09-01']);
     });
   });

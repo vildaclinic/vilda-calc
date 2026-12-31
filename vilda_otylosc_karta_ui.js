@@ -201,26 +201,19 @@
     return 'Pomiar podany przez pacjenta. Pomiar z gabinetu wpiszesz ' + (prezentacja === 'gabinet' ? 'w otwartej wizycie.' : 'w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
   }
 
-  /** Zdanie nad polami w „Popraw”: źródła zostają te, które wpis ma zapisane. */
-  function zdanieZrodla(p) {
-    var masa = p.weightSource || 'gabinet', wzrost = p.height > 0 ? p.heightSource || masa : masa;
-    return 'Źródło pomiaru zostaje bez zmian: ' + (masa === wzrost ? masa : 'masa – ' + masa + ', wzrost – ' + wzrost) + '.';
-  }
-
-  /** Zdanie pod pomiarem wizyty w „Popraw” (`p` — wpis zapisany): czym wpis się od niego różni. */
+  /** Zdanie pod pomiarem wizyty w „Popraw” (`p` — wpis zapisany): czym wpis się od niego różni; '' — niczym. */
   function zdaniePoprawki(p, pomiar) {
     var masa = tyleSamo(p.weight, pomiar.masa), wzrost = tyleSamo(p.height, pomiar.wzrost), data = p.dateISO === pomiar.dateISO;
-    if (masa && wzrost && data) return 'Pomiar poprawisz w Analizie.';
+    if (masa && wzrost && data) return '';
     var inne = wzrost ? kg(p.weight) : masa && p.height > 0 ? cm(p.height) : wartosci(p.weight, p.height);
-    return 'We wpisie jest jeszcze ' + inne + (data ? '' : ' z ' + Dz().dataPL(p.dateISO)) + '. „Zapisz poprawkę” wstawi pomiar z wizyty.';
+    return 'We wpisie jest jeszcze ' + inne + (data ? '' : ' z ' + Dz().dataPL(p.dateISO)) + '. „Zapisz zmiany” wstawi pomiar z wizyty.';
   }
 
   /** Notka na dole okna przy wpisie z gabinetu; o wpisie od pacjenta mówi stały tekst okna. `pomiar` — tylko przy nowym wpisie. */
   function notka(wizyta, pomiar) {
-    var tekst = (pomiar ? 'Wpis' : 'Poprawka') + ' zapisuje się od razu, także na innych Twoich urządzeniach.';
+    var tekst = 'Wpis zapisuje się od razu, także na innych Twoich urządzeniach.';
     if (!wizyta.nowa) return tekst;
-    return tekst + ' Razem z ' + (pomiar ? 'nim' : 'nią') + ' zapisze się ta wizyta' +
-      (pomiar && pomiar.gotowy && !(pomiar.masa > 0) ? ', choć nie ma w niej jeszcze masy.' : ' ze wszystkim, co jest już w formularzu.');
+    return tekst + ' Razem z nim zapisze się ta wizyta' + (pomiar.gotowy && !(pomiar.masa > 0) ? ', choć nie ma w niej jeszcze masy.' : ' ze wszystkim, co jest już w formularzu.');
   }
 
   /**
@@ -514,9 +507,9 @@
     });
   }
 
-  w.VildaOtyloscKartaUI = Object.freeze({ VERSION: 1, linia: linia, stanWizyty: stanWizyty, nadalNowa: nadalNowa, wolno: wolno, wolnoZdarzenie: wolnoZdarzenie, dostepZdarzen: dostepZdarzen, dataWizyty: dataWizyty,
+  w.VildaOtyloscKartaUI = Object.freeze({ VERSION: 1, linia: linia, otwartaWizyta: otwartaWizyta, stanWizyty: stanWizyty, nadalNowa: nadalNowa, wolno: wolno, wolnoZdarzenie: wolnoZdarzenie, dostepZdarzen: dostepZdarzen, dataWizyty: dataWizyty,
     POMIAR_NIEGOTOWY: POMIAR_NIEGOTOWY, pomiarWizyty: pomiarWizyty, gotowyPomiar: gotowyPomiar, tenSamPomiar: tenSamPomiar, maPomiar: maPomiar, opisPomiaru: opisPomiaru, wyborPomiaru: wyborPomiaru, pozaZakresem: pozaZakresem,
-    zdanieBezWizyty: zdanieBezWizyty, zdanieZrodla: zdanieZrodla, zdaniePoprawki: zdaniePoprawki, notka: notka, wpisZInnymPomiarem: wpisZInnymPomiarem, ostrzezeniePomiaru: ostrzezeniePomiaru,
+    zdanieBezWizyty: zdanieBezWizyty, zdaniePoprawki: zdaniePoprawki, notka: notka, wpisZInnymPomiarem: wpisZInnymPomiarem, ostrzezeniePomiaru: ostrzezeniePomiaru,
     naCzasZdarzenia: naCzasZdarzenia, trwaZdarzenie: trwaZdarzenie, naOdczyt: naOdczyt, poznajNajnowsza: poznajNajnowsza,
     naCzasZapisu: naCzasZapisu, zapisBezOkna: zapisBezOkna, trwajacyZapis: trwajacyZapis, zapamietaj: zapamietaj, komunikat: komunikat, zapomnij: zapomnij, komunikatPoDodaniu: komunikatPoDodaniu,
     poDodaniu: poDodaniu, poUsunieciu: poUsunieciu, poPrzywroceniu: poPrzywroceniu, dodanyPoZapisie: dodanyPoZapisie });

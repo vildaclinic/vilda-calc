@@ -1,4 +1,4 @@
-import { rozwin } from '../support/otylosc-wiersz.mjs';
+import { dodajPonownie, usunZakonczenie } from '../support/otylosc-wiersz.mjs';
 import { test as currentTest } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalAccount, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
@@ -189,10 +189,10 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
     expect(cele, 'rekord Beaty bez celu Celiny').toEqual([null, null]);
   });
 
-  test('docpro: skok z Karty do leczenia otyłości Beaty („Edytuj w DocPro →”) przy niezapisanej Celinie z celem — po F5 i „Zapisz” Beata bez celu Celiny', async ({ page }) => {
+  test('docpro: skok z Karty do leczenia otyłości Beaty („Dodaj ponownie w DocPro →”) przy niezapisanej Celinie z celem — po F5 i „Zapisz” Beata bez celu Celiny', async ({ page }) => {
     // 5a: wczytanie bez „Wyczyść” drogą dawnego skoku z notatki do punktu GH („vilda:gh-jump”, strażnik niezapisanych
     // zmian, applyLoadedData + vilda:patient-loaded) zostaje w DocPro dla skoku z Karty do leczenia otyłości
-    // (P-OTYLOSC-SKOK). „Edytuj w DocPro →” otwiera istniejący wpis, bez okna „Co chcesz zrobić?”.
+    // (P-OTYLOSC-SKOK). „Dodaj ponownie w DocPro →” wypełnia wpis w monitorze, bez okna „Co chcesz zrobić?”.
     test.setTimeout(180_000);
     await kontoProDocPro(page);
     const WEGOVY = 'Wegovy (semaglutyd) – s.c. 1×/tydz.';
@@ -204,6 +204,7 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
       obesityTherapyPoints: pts,
     }, { dedup: false })).patientId, [punkt('ob-b1', 'start', '2025-03-10', 72), punkt('ob-b2', 'continue', '2025-09-09', 68),
       punkt('ob-b3', 'end', '2025-11-04', 65)]);
+    await usunZakonczenie(page, beataId);
 
     await wpiszPacjentke(page, { nazwisko: 'Testowa', imie: 'Celina', wiek: '35', masa: '66' });
     await page.evaluate(() => {
@@ -222,12 +223,12 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
     // Karta ma już wpis nawigacji, a monitor DocPro przyjmuje skok.
     await page.waitForFunction(() => history.state?.vildaNavSentinel === true
       && typeof window.obesityTherapyMonitorSkok === 'function' && Boolean(window.VildaDziennikOtylosciUI));
-    await (await rozwin(page.locator('.vdo-item[data-date="2025-11-04"]'))).getByRole('button', { name: 'Edytuj w DocPro →' }).click();
+    await dodajPonownie(page);
     const ochrona = page.getByRole('dialog', { name: /Zapisać .* przed wczytaniem/ });
     await expect(ochrona, 'strażnik niezapisanych danych Celiny').toBeVisible({ timeout: 15000 });
     await ochrona.getByRole('button', { name: /^Odrzuć .* i wczytaj/ }).click();
     await expect(page.locator('#firstName'), 'skok wczytał Beatę').toHaveValue('Beata', { timeout: 15000 });
-    await expect(page.locator('#obesityEditBar'), 'monitor otworzył Zakończenie Beaty').toContainText('Zakończenie', { timeout: 20000 });
+    await expect(page.locator('#obesityDate'), 'monitor wypełnił wpis usuniętym Zakończeniem Beaty').toHaveValue('2025-11-04', { timeout: 20000 });
     await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
     await page.waitForTimeout(2500);
     await expect(page.locator('#customGoalKg'), 'po skoku Beata bez celu Celiny').toHaveValue('');

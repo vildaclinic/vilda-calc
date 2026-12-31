@@ -1132,7 +1132,24 @@ wersji, nie poprawia usuniętego wpisu i nie przywraca unieważnionego. Droga za
 unieważnienie, także zmiany leku jako całości; żaden przycisk jeszcze z niej nie korzysta. Unieważnianie wyłącza przełącznik `UNIEWAZNIANIE_W_KARCIE`
 (`false` do PR 6d). Lekarz widzi: nowe zdanie przed Koszem, „Zamknij” zamiast „Anuluj” po niepewnym zapisie zdarzenia („Zmiany nie zapisano.” po zamknięciu, gdy wpisu nie ma), a przy wpisie unieważnionym
 (np. po włączeniu 6d na innym urządzeniu) dzień i przyczynę zamiast „Przywróć”. Czytnik ekranu ogłasza żółtą linię także po zmianie zakładki karty.
-Dopisek „(przywrócone)” przed Koszem właściciel przyjął 2026-12-31 („Dodaj dopisek”). Zostają PR 6b, 6c i 6d.
+Dopisek „(przywrócone)” przed Koszem właściciel przyjął 2026-12-31 („Dodaj dopisek”). Scalone jako PR #1542.
+
+**Stan PR 6b (2026-12-31): kod i testy gotowe.** „Popraw” to jedno okno dla Włączenia, Zakończenia i Kontynuacji, z polami z wpisu. Pytania stoją w jednej
+ramce, odmowy przy polu. „Usuń” to małe okno; „Cofnij” i „Przywróć” działają dla zdarzeń dodanych i usuniętych w tej wizycie, także po odświeżeniu strony.
+Zmiana leku usuwa się, wraca i zmienia datę lub pomiar jako całość. Zmiana przebiegu zapisuje od razu całą wizytę, więc listy pacjentów są aktualne.
+Wcześniejsze zdarzenie ma „Popraw” i „Edytuj w DocPro →” (unieważnianie nadal wyłączone); poza nową albo najpóźniej zapisaną wizytą stoi jedno zdanie zamiast przycisków.
+
+Dopowiedzenia do ustaleń, przyjęte przez właściciela 2026-12-31:
+
+- „We wpisie jest jeszcze 74,6 kg. „Zapisz zmiany” wstawi pomiar z wizyty.” — gdy wpis z tej wizyty ma inny pomiar niż formularz (dzisiejsze zdanie);
+- „Zapisze się też cała ta wizyta.” także w oknie „Usuń”; „Wpis przejdzie do innego leczenia.”, gdy numer cyklu się nie zmienia; „Powstanie cykl 2.”, gdy nowy cykl ma Włączenie;
+- „Poprawiono tylko … . … jeszcze nie.” i „Przywrócono tylko …”, gdy zapisał się jeden z dwóch wpisów; „Nie wiadomo, czy zmiana się zapisała. Spróbuj ponownie.”;
+- lista leku także przy dawnym wpisie bez zapisanego leku (DO8 d);
+- „Najpierw wybierz wersję wpisu Włączenie Mounjaro.”, gdy drugi wpis zmiany leku ma dwie wersje; po niepewnym „Cofnij” albo „Przywróć” ten sam przycisk ponawia,
+  a gdy Karta narysuje się od nowa i wpis już w niej jest, zostaje „Zmianę zapisano, ale wizyty nie. Użyj „Zapisz zmiany”…”;
+- zdanie Analizy o brakującym leku wskazuje „Popraw” zamiast DocPro już teraz; pozostałe teksty Analizy zmienia PR 6c.
+
+Zostają PR 6c i 6d.
 
 - **„Popraw”** dla każdego rodzaju wpisu. Zdarzenie przebiegu i poprawka zmieniająca przebieg — tylko w nowej albo
   najpóźniej zapisanej wizycie (zasada 4). Zwykła Kontynuacja ze źródłem „Gabinet” — w otwartej wizycie (DO2 e), także w

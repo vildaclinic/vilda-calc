@@ -142,7 +142,10 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   najpóźniej zapisanej wizycie, także dla pomiaru od pacjenta, a każdy wpis dostaje oznaczenie wizyty. Dziennik odmawia nowego wpisu bez wieku,
   także z „+ Kontynuacja”. Dawne wpisy bez wieku czytają się jak dotąd. Poprawianie i usuwanie tych zdarzeń zostaje w DocPro do etapu 6.
   **Przygotowane (etap 6, PR 6a):** droga zapisu poprawki, usunięcia, przywrócenia i unieważnienia zdarzeń tylko w tej samej wizycie co wyżej, z jej
-  oznaczeniem i zapisem od razu. Przyciski dojdą w PR 6b i 6c.
+  oznaczeniem i zapisem od razu.
+  **Wdrożone w Karcie (etap 6, PR 6b, 2026-12-31):** Włączenie i Zakończenie poprawia się w Karcie tylko w otwartej nowej albo najpóźniej zapisanej
+  wizycie; dodane w niej można też usunąć i przywrócić. Wersje mają oznaczenie tej wizyty, a wizyta zapisuje się od razu. **Zostaje:** monitor DocPro
+  (etapy 7–8b), do którego do PR 6d prowadzi „Edytuj w DocPro →” przy wcześniejszych zdarzeniach.
   Decyzja właściciela z 2026-12-16 (DO2 i DO4 w `docs/OTYLOSC_DO_KARTY_PLAN.md`; instrukcja
   § 2 pkt 29): zdarzenia przebiegu tylko w otwartej wizycie, z jej oznaczeniem; poza wizytą zostaje zapisany wyjątek dla
   pomiaru od pacjenta (Kontynuacja ze źródłem „Pacjent”, także ze zmianą dawki tego samego leku, z jej poprawką,
@@ -166,6 +169,8 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   Wpis jest unieważniony, gdy ma ją którakolwiek z jego wersji, a wtedy nie można go przywrócić; „Usunięte wpisy” pokazują dzień i przyczynę. Wyjątek:
   wybór żywej wersji w „Wybierz wersję” (DO2 f). Usuniętego wpisu nie ożywia już poprawka. Urządzenie ze starszą wersją aplikacji pokazuje taki wpis
   jako zwykle usunięty i może go przywrócić, dlatego unieważnianie włącza się dopiero, gdy wszystkie urządzenia mają nową wersję (DO11 a).
+  **Wdrożone (PR 6b):** zdarzenie dodane w bieżącej wizycie usuwa się bez przyczyny, z „Cofnij” i „Przywróć” do końca tej wizyty; zmiana leku jako całość.
+  Wcześniejszego zdarzenia Karta nie usuwa. Unieważnienie z przyczyną (PR 6c i 6d) nadal czeka; do tego czasu wcześniejszy wpis usuwa bez przyczyny monitor DocPro.
 
 ## R-13. Monitor leczenia otyłości w DocPro zapisuje poza zapisem wizyty
 

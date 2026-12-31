@@ -88,17 +88,17 @@ for(const action of ['edit','delete','restore','conflict'])test('real journal re
  let target;
  if(action==='restore'){
    await page.getByRole('button',{name:/^Usunięte wpisy/}).click();
-   target=await page.getByRole('button',{name:'Przywróć',exact:true}).elementHandle();
+   target=await page.getByRole('button',{name:/^Przywróć: 10.11.2026/}).elementHandle();
  }else if(action==='conflict'){
    await openRow(page,'2026-11-10');await page.getByRole('button',{name:'Wybierz wersję',exact:true}).click();
    target=await page.getByRole('button',{name:'Zostaw tę wersję',exact:true}).first().elementHandle();
  }else if(action==='edit'){
-   await openRow(page,'2026-11-10');await page.getByRole('button',{name:/Popraw wpis z 10.11.2026/}).click();
+   await openRow(page,'2026-11-10');await page.getByRole('button',{name:/Popraw Kontynuację z 10.11.2026/}).click();
    await page.locator('#vdoW').fill('74.2');
-   target=await page.locator('.vdo-dialog form').elementHandle();
- }else{await openRow(page,'2026-11-10');target=await page.getByRole('button',{name:/Usuń wpis z 10.11.2026/}).elementHandle();}
+   target=await page.locator('.vdo-dialog').getByRole('button',{name:'Zapisz zmiany',exact:true}).elementHandle();
+ }else{await openRow(page,'2026-11-10');target=await page.getByRole('button',{name:/Usuń Kontynuację z 10.11.2026/}).elementHandle();}
  await page.evaluate(()=>{probe.current=false;document.querySelector('#owner').remove();});
- await target.evaluate((n,action)=>n.dispatchEvent(new Event(action==='edit'?'submit':'click',{cancelable:true,bubbles:true})),action);
+ await target.evaluate(n=>n.dispatchEvent(new Event('click',{cancelable:true,bubbles:true})));
  await expect.poll(()=>page.evaluate(()=>probe.writes.length)).toBe(0);
  expect((await summary(page)).changes).toBe(0);
 });
@@ -106,13 +106,15 @@ for(const action of ['edit','delete','restore','conflict'])test('real journal re
 // w całości, jak przy „+ Kontynuacja”. Dotąd po zmianie pacjenta zostawało samo przeniesienie, a poprawka przepadała bez słowa.
 test('real journal edit already submitted completes its whole A batch, correction included, without callbacks after owner expiry',async({page})=>{
  // An entry reported by the patient, next to old points not moved to the diary yet: an entry from the clinic changes only in an open visit.
- await setup(page,{pending:true,scenario:'legacy'});await openRow(page,'2026-11-10');await page.getByRole('button',{name:/Popraw wpis z 10.11.2026/}).click();
+ await setup(page,{pending:true,scenario:'legacy'});await openRow(page,'2026-11-10');await page.getByRole('button',{name:/Popraw Kontynuację z 10.11.2026/}).click();
  await page.locator('#vdoW').fill('74.9');
- await page.evaluate(()=>{probe.form=document.querySelector('.vdo-dialog form');});await submit(page);
+ await page.locator('.vdo-dialog').getByRole('button',{name:'Zapisz zmiany',exact:true}).click();
  await page.waitForFunction(()=>probe.writes.length===1);
+ // The one fresh read that every correction does before writing (stage 6): another device may have changed the entry. None later.
+ expect((await summary(page)).reads).toBe(1);
  await page.evaluate(()=>{probe.current=false;probe.release();});
  await page.waitForFunction(()=>probe.notes.length===4);await page.waitForTimeout(80);
- const s=await summary(page);expect(s.changes).toBe(0);expect(s.reads).toBe(0);expect(s.writes).toHaveLength(3);
+ const s=await summary(page);expect(s.changes).toBe(0);expect(s.reads).toBe(1);expect(s.writes).toHaveLength(3);
  expect(s.writes.every(n=>n.patientId==='fictional-A')).toBe(true);
  expect(await page.evaluate(()=>VildaDziennikOtylosci.zloz(probe.notes,probe.points).wpisy.map(x=>[x.stan,x.punkt.weight,x.wersje.length]))).toEqual([['ok',74.9,2],['ok',80,1],['ok',75.2,1]]);
 });

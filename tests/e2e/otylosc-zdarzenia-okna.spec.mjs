@@ -1,11 +1,12 @@
 // P-OTYLOSC-ZDARZENIA, etap 5, PR 5c: okna „Włączenie leczenia”, „Dopisz Włączenie”, „Zmień lek” (PR 5d) i „Zakończ leczenie” na prawdziwej stronie, klikane
-// jak przez lekarza (docs/OTYLOSC_ETAP5_USTALENIA.md, § 8 „Testy”). Tu cztery główne drogi (zasada P-OTYLOSC-MNIEJ-TESTOW). Pozostałe przypadki, teksty i kody: tests/unit/otylosc-zdarzenia-okna i otylosc-zmiana-leku.
+// jak przez lekarza (docs/OTYLOSC_ETAP5_USTALENIA.md, § 8 „Testy”). Etap 6, PR 6b: poprawienie, usunięcie i przywrócenie wpisu. Tu pięć głównych dróg (zasada P-OTYLOSC-MNIEJ-TESTOW). Pozostałe przypadki, teksty i kody: tests/unit/otylosc-zdarzenia-okna, otylosc-zmiana-leku, otylosc-poprawianie i otylosc-usuwanie.
 // Sejf efemeryczny, osoby i wpisy WYŁĄCZNIE fikcyjne.
 import { expect, test } from '../support/test-czas.mjs';
 import { doAnalizy, okno, wiersz } from '../support/otylosc-kontynuacja.mjs';
 import { widok } from '../support/otylosc-lustro.mjs';
 import { LEK_Z_NOTATKI, CHWILA, OTYLOSC, leczenie } from '../support/otylosc-sekcja.mjs';
-import { DZIS, dorosly, fokus, klik, listy, nowaBezWpisow, odmowa, otworzOkno, poZapisie, przyciski, pustaSekcja, sekcja, strona, uklad, W_UKLADZIE, wiecej, wypelnij, zapisane } from '../support/otylosc-zdarzenia-okna.mjs';
+import { rozwin } from '../support/otylosc-wiersz.mjs';
+import { DZIS, dorosly, fokus, klik, listy, nowaBezWpisow, odmowa, otworzOkno, poOdswiezeniu, poZapisie, przyciski, pustaSekcja, sekcja, spokojna, strona, uklad, W_UKLADZIE, wiecej, wypelnij, zapisane } from '../support/otylosc-zdarzenia-okna.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: CHWILA });
 test.setTimeout(180_000);
@@ -155,5 +156,52 @@ test('zmiana leku jednym zapisem na telefonie: dwa wpisy z jednego dnia, a na li
   expect([po.dziennik, po.wizyta]).toEqual([wpisy, wpisy]);
   expect(po.ostatni).toMatchObject({ masa: 124.6, wzrost: 178, dawka: '2,5 mg / tydz.', komentarz: 'fikcyjny powód zmiany' });
   expect(await przyciski(frame)).toEqual(['+ Kontynuacja', 'Więcej']);
+  expect(bledy).toEqual([]);
+});
+
+test('na telefonie: poprawione Włączenie, zmiana leku usunięta i — po odświeżeniu strony — przywrócona jednym przyciskiem', async ({ page }) => {
+  const punkt = (id, type, dateISO, weight) => ({ id, type, dateISO, ageYears: 47, ageMonths: 1, weight, height: 178, bmi: +(weight / 1.78 ** 2).toFixed(1), drug: 'Wegovy (semaglutyd) – s.c. 1×/tydz.', substance: '', dose: '1,7 mg / tydz.' });
+  const { frame, id, bledy } = await strona(page, dorosly([punkt('fikc-w', 'start', '2026-06-10', 131), punkt('fikc-k', 'continue', '2026-09-15', 126.4)]));
+  await nowaBezWpisow(frame, id, '124.6', '178');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await widok(frame, 'wpisy').click();
+  await (await rozwin(wiersz(frame, '2026-06-10'))).getByRole('button', { name: 'Popraw Włączenie z 10.06.2026' }).click();
+  await expect.poll(() => fokus(frame)).toBe('Popraw Włączenie');
+  expect(await uklad(frame, '.vdo-dialog')).toEqual(W_UKLADZIE);
+  await wypelnij(frame, { masa: '130,2' });
+  await klik(frame, 'Zapisz zmiany');
+  await expect(odmowa(frame)).toContainText('Ocena całego leczenia policzy się od nowa.');
+  await expect.poll(() => fokus(frame)).toBe('Wróć');
+  await klik(frame, 'Zapisz mimo to');
+  await poZapisie(frame, id, 'Poprawiono Włączenie z 10.06.2026.');
+  await expect.poll(() => fokus(frame)).toBe('Poprawiono Włączenie z 10.06.2026.');
+
+  await otworzOkno(frame, 'Zmień lek');
+  await wypelnij(frame, { lek: 'Mounjaro', dawka: '2,5 mg / tydz.' });
+  await klik(frame, 'Zmień lek');
+  await poZapisie(frame, id, 'Zmieniono lek: Wegovy → Mounjaro.');
+  const usun = (await rozwin(sekcja(frame).locator(`.vdo-item[data-date="${DZIS}"]`).first())).getByRole('button', { name: /^Usuń/ });
+  await usun.click();
+  await expect(okno(frame)).toContainText('Usunąć zmianę leku z 10.12.2026?');
+  await expect.poll(() => fokus(frame)).toBe('Wróć');
+  await page.keyboard.press('Escape');
+  await expect(okno(frame)).toHaveCount(0);
+  await expect(usun).toBeFocused();
+  await usun.click();
+  expect(await uklad(frame, '.vdo-dialog')).toEqual(W_UKLADZIE);
+  await klik(frame, 'Usuń');
+  await expect(sekcja(frame).locator('.vdo-cofnij')).toHaveText('Usunięto zmianę leku z 10.12.2026.Cofnij', { timeout: 40_000 });
+  await spokojna(frame, id);
+  await expect.poll(() => fokus(frame)).toBe('Cofnij');
+  expect(await listy(frame, id)).toEqual(['leczeni', 'wegovy']);
+
+  const po = await poOdswiezeniu(page, id);
+  await widok(po, 'wpisy').click();
+  await sekcja(po).getByRole('button', { name: /^Usunięte wpisy \(1\)/ }).click();
+  await expect(sekcja(po).locator('.vdo-list-deleted .vdo-item')).toHaveText(/^10\.12\.2026 · Zmiana leku: Wegovy → Mounjaro — usunięto \d\d\.\d\d\.\d{4}Przywróć$/);
+  await sekcja(po).getByRole('button', { name: /^Przywróć: / }).click();
+  await poZapisie(po, id, 'Przywrócono zmianę leku z 10.12.2026.');
+  expect(await listy(po, id)).toEqual(['leczeni', 'mounjaro']);
+  expect((await zapisane(po, id)).wizyta).toEqual(['start 2026-06-10', 'continue 2026-09-15', `end ${DZIS}`, `start ${DZIS}`]);
   expect(bledy).toEqual([]);
 });
