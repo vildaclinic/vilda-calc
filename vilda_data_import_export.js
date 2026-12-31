@@ -2214,6 +2214,8 @@ function carryUndoneDocProIntake(payload){
 // measurement is the one of that draft. Before Start receives a new entry, the draft must not combine it with the new
 // weight, height or age: Start would then restore the former value as a separate measurement. Today's row is the one
 // generated from `formerUser`, the form saved in the same draft. A row with any identifier, day or note is never it.
+// The first weight or height typed on such a page has no row yet. When an earlier visit of the same month left an equal
+// plain row, add today's one next to it: the next entry then replaces today's row and the earlier measurement stays.
 function moveCurrentIntakeRow(payload,formerUser){
   const history=payload.intake?.history;
   if(!Array.isArray(history))return false;
@@ -2222,14 +2224,15 @@ function moveCurrentIntakeRow(payload,formerUser){
     return years===null&&months===null?null:Ae({ageMonths:(years||0)*12+(months||0),height:user.height,weight:user.weight});
   };
   const former=today(formerUser),current=today(payload.user);
-  if(!former||JSON.stringify(former)===JSON.stringify(current))return false;
-  const at=history.findIndex(row=>plainIntakeRow(row)&&ze(row.ageMonths??row.months,row.ageYears)===former.ageMonths&&
-    J(row.height)===former.height&&J(row.weight)===former.weight);
-  if(at<0)return false;
+  if(JSON.stringify(former)===JSON.stringify(current))return false;
+  const plainIndex=point=>point?history.findIndex(row=>plainIntakeRow(row)&&J(row.height)===point.height&&
+    J(row.weight)===point.weight&&ze(row.ageMonths??row.months,row.ageYears)===point.ageMonths):-1;
+  const at=plainIndex(former);
+  if(at<0&&plainIndex(current)<0)return false;
   const rows=history.filter((_,index)=>index!==at);
   if(current)rows.unshift({ageMonths:current.ageMonths,ageYears:current.ageMonths/12,height:current.height,weight:current.weight});
   rows.sort((a,b)=>ze(a?.ageMonths??a?.months,a?.ageYears)-ze(b?.ageMonths??b?.months,b?.ageYears));
-  // The energy intake was calculated from the former measurement.
+  // The energy intake was calculated without this measurement.
   payload.intake=Object.assign({},payload.intake,{history:rows.length?rows:null,estKcalPerDay:null});
   return true;
 }

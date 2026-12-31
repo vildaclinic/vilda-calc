@@ -41290,12 +41290,19 @@ w tym samym poprzednim szkicu. Wynik kcal/d czeka na obliczenie. Wiersz z identy
 leczenia GH nigdy nie jest dzisiejszym, więc zostaje, także przy równych wartościach. Zostają też wszystkie wcześniejsze
 pomiary, w tym pomiary osoby dorosłej z dzieciństwa. Nie ma opóźnienia ani czekania.
 
+**Równy pomiar z wcześniejszej wizyty.** Wizyta z tego samego miesiąca życia zostawia w historii zwykły wiersz, bez identyfikatora
+i dnia. Gdy pierwszą masę nowej wizyty wpisano na stronie bez kalkulatora (Klirens, DocPro), poprzedni szkic nie ma dzisiejszego
+wiersza. Jeżeli wpis jest równy takiemu wierszowi, dzisiejszy jest dopisywany obok niego. Następna zmiana dotyczy tylko
+dzisiejszego, a wcześniejszy pomiar zostaje. Tak samo po wyczyszczeniu masy i wpisaniu jej od nowa. Przykład: poprzednia wizyta
+170 cm i 58 kg, w Klirensie wpisano 58, potem 59 kg. W historii są 58 i 59 kg. Free i PRO tak samo.
+
 | Wizyta (osoba fikcyjna) | Wpis w DocPro i natychmiastowy powrót | Dotąd | Teraz |
 |---|---|---|---|
 | 40 l. 1 mies., 64 kg | 65 kg | 64 i 65 kg | 65 kg |
 | 10 l. 1 mies., 33 kg | 34 kg | 33 i 34 kg | 34 kg |
 
-**Granice.** Reguła dotyczy wizyty pacjenta z karty. Wizyt zapisanych wcześniej z dodatkowym pomiarem nie poprawia. Wzory, progi,
+**Granice.** Reguła dotyczy wizyty pacjenta z karty. Wizyt zapisanych wcześniej z dodatkowym pomiarem nie poprawia. Zapis
+z jednym zwykłym wierszem równym formularzowi nie mówi, czy to pomiar dzisiejszy, czy wcześniejszy: wiersz jest wtedy dzisiejszym. Wzory, progi,
 PAL, jednostki i zaokrąglenia bez zmian. Źródło medyczne: nie dotyczy. Test: `tests/unit/docpro-cofniety-wpis.test.mjs`.
 
 ## Start: sesja główna dostaje wynik obliczenia spożycia także przy szybkim przejściu do innego panelu (P-SPOZYCIE-SESJA, SW 1.1.759, `app.js` 246, `vilda_shell.js` 107, 2026-12-14)

@@ -7993,6 +7993,8 @@ Decyzja właściciela z 2026-12-29: zapisujemy tylko ostateczną wartość. Przy
 
 P-DOCPRO-SZYBKI-POWROT (2026-12-31) dodaje przed `growthPairProblem` funkcję `moveCurrentIntakeRow`, wołaną w tym samym miejscu
 `mergeMainSessionOwnedFields` przed `applyDocProVisitIntake`. Lokalne `plain` z `retainIntakeObservations` jest teraz funkcją `plainIntakeRow`.
+Gdy w poprzednim szkicu nie było dzisiejszego wiersza, a wpis jest równy zwykłemu wierszowi wcześniejszej wizyty, funkcja dopisuje
+dzisiejszy obok niego.
 
 Testy: `tests/unit/docpro-cofniety-wpis.test.mjs`, `tests/e2e/docpro-cofniety-wpis.spec.mjs`
 (pomocnik `tests/support/docpro-cofniety-wpis.mjs`). Wersje ustawia `npm run podbij-wersje`.
