@@ -1176,12 +1176,12 @@
   "sha256": "e3951f82e5a9948064e47ca332bae00c33da67699cebf302ade8afe9cc549b31"
  },
  "vilda_auth_ui.css": {
-  "v": 126,
-  "sha256": "cc1c320e3f0fb27b9c397b54f4bad26a542ab7f0813011f300d4a8be21a9bfe3"
+  "v": 127,
+  "sha256": "712b17f10a49584e7500cfa04e1078c6d30b0975cd0c81dfb30ec5270cbb0e34"
  },
  "vilda_auth_ui.js": {
-  "v": 676,
-  "sha256": "b320e53842858a663a0ffe7a7a30ea8e1aec214c8391a60afd5be22b3c8dd2ef"
+  "v": 677,
+  "sha256": "ca10475e9229d1e7d2e5a48c2f12eaf24de1ebf1b6518c5d85d0f627cd61a371"
  },
  "vilda_b64_checklist.js": {
   "v": 4,
@@ -1304,8 +1304,8 @@
   "sha256": "58e215b9e686db4e5df684e1ad73b5a85c9be1d0900dafce6cc54fa41a11b0e3"
  },
  "vilda_chrome.js": {
-  "v": 521,
-  "sha256": "15bcb8779b2af9943c7b9cfe4eb7b5a9f8ac4f515b2dd734135734f3a1d1f735"
+  "v": 522,
+  "sha256": "ce8abeceb4d50b342ce5fde2e41a37c810f114c78d8cb855d46f21ad00d31a07"
  },
  "vilda_clear_recovery.js": {
   "v": 2,
@@ -1328,8 +1328,8 @@
   "sha256": "326ea4b7ce7710cc24181edcdff104a4d67d83ae56878a552448c30dff0b7e2b"
  },
  "vilda_cykle_leczenia.js": {
-  "v": 34,
-  "sha256": "0672eab35e15b75a420c08bccf308c578c54e4f98bc952e46a62033c32b5d3a1"
+  "v": 35,
+  "sha256": "1efdfdd1546d456389cd31c43824975fab59d31656c652161a101d82baaf2e47"
  },
  "vilda_data_import_export.js": {
   "v": 203,
@@ -2000,8 +2000,8 @@
   "sha256": "b9b48b4e69bb4da1c9e95bafeaeb69a50abf1a624eaa4f1b6aeb49c41391a34a"
  },
  "vilda_otylosc_karta_ui.js": {
-  "v": 7,
-  "sha256": "d8d87ecfef6d1cf2077ace8a00a2dc37a81dd3b5fcbbe68149c7cf466cce9797"
+  "v": 8,
+  "sha256": "cba886b0f58552c7aa76074427e72fd01e8c983c91e494f1cf00e28155318d88"
  },
  "vilda_otylosc_leki_dane.js": {
   "v": 2,
@@ -2264,8 +2264,8 @@
   "sha256": "61fecedd9b2f6ac3d4ee277679b1e6b15e17abf545196657c628d031253d7431"
  },
  "vilda_session_bridge.js": {
-  "v": 427,
-  "sha256": "fc5c247e9a0ca41b25a356301274a0b6795f061f977c322de6e84681d079a7e9"
+  "v": 428,
+  "sha256": "e038cd9e95eae3e0d469c5447ce4c8b5d6dcd69d4da46824a219067bb1adcf6a"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,

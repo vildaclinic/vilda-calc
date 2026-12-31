@@ -70,8 +70,8 @@ it('„Popraw” wpisu bez leku w otwartej wizycie: okno też nie ma leku i popr
   await dopisz(U, w.pid, { drug: '', dose: '' }, { ...w.wizyta, pomiar: true }, lista);
   const k = await karta(U, w.pid, 'wizyta', w.wizyta, { lista0: lista, pomiar: { weight: 74.1, height: 163 } });
   k.przycisk('Popraw', '2026-11-10').click();
-  expect(k.okno().querySelectorAll('.vdo-field').some((x) => x.textContent.startsWith('Lek—'))).toBe(true);
-  k.okno().dispatch('submit');
+  expect([k.pole('vdoLek').value, k.pole('vdoLek').children[0].textContent]).toEqual(['', 'Wybierz lek']); // można uzupełnić, ale nie trzeba
+  k.zapiszZmiany();
   const ostatni = async () => D.zloz(await notatki(U, w.pid), lista).punkty.at(-1);
   await vi.waitFor(async () => expect((await ostatni()).weight).toBe(74.1));
   expect((await ostatni()).drug || '').toBe('');

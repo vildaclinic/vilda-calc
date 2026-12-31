@@ -15,12 +15,12 @@ export const widoczny = (x) => { for (let y = x; y; y = y.parentNode) if (y.hidd
  * otwartej wizyty (null: bez pomiaru); `urodzenie` — data urodzenia w Karcie; `prezentacja`; `leki` — inne dane leków.
  * `bezOdczytu` — pierwszy odczyt najpóźniej zapisanej wizyty się nie udaje. `awaria[nazwa]` — funkcja sejfu podstawiona zamiast prawdziwej: (prawdziwa, ...argumenty).
  */
-export async function kartaZdarzen(gdzie, { lista = [], masa = 74, wzrost = 163, urodzenie = '2013-01-05', prezentacja = 'gabinet', leki, bezOdczytu } = {}) {
-  const U = await gabinet(), pid = await wizyta(U, POPRZEDNIA, lista), awaria = {}, prawdziwy = U.vault;
-  if (gdzie !== 'nowa') await wizyta(U, DZIEN, lista, pid);
-  U.win.VildaVault = U.vault = { ...prawdziwy };
-  for (const nazwa of ['savePatientNoteOnce', 'listPatientNotesForPatient', 'getNewestSnapshot']) U.vault[nazwa] = (...a) => (awaria[nazwa] ? awaria[nazwa](prawdziwy[nazwa], ...a) : prawdziwy[nazwa](...a));
-  const S = await strona(U); S.dzien = DZIEN;
+export async function kartaZdarzen(gdzie, { lista = [], masa = 74, wzrost = 163, urodzenie = '2013-01-05', prezentacja = 'gabinet', leki, bezOdczytu, przedF5 } = {}) {
+  const U = przedF5 ? przedF5.U : await gabinet(), pid = przedF5 ? przedF5.pid : await wizyta(U, POPRZEDNIA, lista), awaria = przedF5 ? przedF5.awaria : {}, prawdziwy = przedF5 ? przedF5.prawdziwy : U.vault;
+  if (gdzie !== 'nowa' && !przedF5) await wizyta(U, DZIEN, lista, pid);
+  if (!przedF5) U.win.VildaVault = U.vault = { ...prawdziwy };
+  if (!przedF5) for (const nazwa of ['savePatientNoteOnce', 'listPatientNotesForPatient', 'getNewestSnapshot']) U.vault[nazwa] = (...a) => (awaria[nazwa] ? awaria[nazwa](prawdziwy[nazwa], ...a) : prawdziwy[nazwa](...a));
+  const S = przedF5 ? await przedF5.S.f5() : await strona(U); S.dzien = DZIEN;
   const w = S.win, d = w.document, dom = atrapaDokumentu(), tworz = dom.createElement;
   dom.createElement = (...a) => Object.assign(tworz(...a), { value: '', style: {}, disabled: false, matches: () => false });
   Object.assign(d, { createElement: dom.createElement, createTextNode: (t) => Object.assign(dom.createElement('#text'), { textContent: t }), documentElement: dom.documentElement, body: dom.body,
@@ -34,9 +34,9 @@ export async function kartaZdarzen(gdzie, { lista = [], masa = 74, wzrost = 163,
   let gotowy = true;
   w.VildaDataImportExport.getSaveReadiness = () => ({ ready: gotowy });
   w.VildaDataImportExport.captureCurrentUserDataReadOnly = () => ({ visit: w.VildaVisitContext.capture(null, { patientId: pid, readOnly: true }), user: S.formularz.user });
-  if (gdzie === 'nowa') await S.nowa(pid); else if (gdzie !== 'bez') await S.edytuj(pid, gdzie === 'starsza' ? POPRZEDNIA : DZIEN);
+  if (gdzie === 'nowa' && !przedF5) await S.nowa(pid); else if (gdzie !== 'bez' && !przedF5) await S.edytuj(pid, gdzie === 'starsza' ? POPRZEDNIA : DZIEN);
   const pomiar = (kg, cm = wzrost) => { if (S.formularz) Object.assign(S.formularz.user, { weight: kg, height: cm, measuredAtISO: DZIEN }); };
-  pomiar(masa);
+  if (!przedF5) pomiar(masa);
   krok();
   const Wi = w.VildaOtyloscKartaUI, D = w.VildaDziennikOtylosci, X = { U, S, w, pid, awaria, wyjscia, prawdziwy, dom, Wi, D, pomiar, urodzenie, prezentacja,
     formularzGotowy: (tak) => { gotowy = tak; }, karta: { sekcja: null }, zmiany: [], odmowy: [],
@@ -72,6 +72,42 @@ export async function kartaZdarzen(gdzie, { lista = [], masa = 74, wzrost = 163,
     komunikat: () => X.karta.sekcja.querySelectorAll('.vdo-msg-t').filter(widoczny).map((x) => czysty(x.textContent)).join('|'),
     /** Czeka, aż skończy się cały zapis: dziennik, wizyta i odświeżenie Karty. */
     async koniec() { await vi.waitFor(() => { if (Wi.trwaZdarzenie(pid)) throw new Error('trwa zapis'); }, { timeout: 5000 }); await X.rysowanie; },
+    /** Przyciski przy wpisach po nazwie dostępnej, np. „Usuń Włączenie z 28.10.2026”; działają też w zwiniętym wierszu. */
+    przyWpisie: (nazwa) => X.karta.sekcja.querySelectorAll('.vdo-item button').find((b) => b.getAttribute('aria-label') === nazwa),
+    /** Co stoi w wierszu wpisu: przyciski (nieaktywny z powodem) albo zdanie zamiast nich. `rodzaj` — gdy tego dnia są dwa wpisy. */
+    akcje(dateISO, rodzaj = '') {
+      const w0 = X.karta.sekcja.querySelectorAll('.vdo-item').filter((x) => x.getAttribute('data-date') === dateISO && (!rodzaj || x.querySelectorAll('button').some((b) => (b.getAttribute('aria-label') || '').includes(rodzaj))));
+      if (w0.length !== 1) throw new Error(`wierszy ${dateISO} ${rodzaj}: ${w0.length}`);
+      return [...w0[0].querySelectorAll('.vdo-row-actions button').map((b) => czysty(b.textContent) + (b.disabled || b.getAttribute('aria-disabled') === 'true' ? ' (nieaktywny)' : '')), ...w0[0].querySelectorAll('.vdo-row-docpro').map((x) => czysty(x.textContent))];
+    },
+    /** Małe okno „Usuń”: [tytuł, podtytuł, …zdania]. */
+    usun(nazwa) {
+      X.przyWpisie(`Usuń ${nazwa}`).click();
+      return [...X.teksty('vdo-dialog-title'), ...X.teksty('vdo-dialog-sub'), ...X.okno().querySelectorAll('.vdo-male-t p').map((x) => czysty(x.textContent))];
+    },
+    async popraw(nazwa) { X.przyWpisie(`Popraw ${nazwa}`).click(); return X.okno(); },
+    pytanie: () => { const m = X.okno().querySelector('.vdo-msg-warn'); return m && widoczny(m) ? czysty(m.querySelector('.vdo-msg-t').textContent) : null; },
+    cofnij: () => X.karta.sekcja.querySelector('.vdo-cofnij button'),
+    /** Rozwinięta lista „Usunięte wpisy”: [opis, przycisk, powód?]. */
+    async usuniete() {
+      if (!X.karta.sekcja.querySelector('.vdo-list-deleted')) { X.karta.sekcja.querySelectorAll('.vdo-more').find((b) => b.textContent.startsWith('Usunięte wpisy'))?.click(); await X.rysuj(); }
+      return X.karta.sekcja.querySelectorAll('.vdo-list-deleted .vdo-item').map((x) => [x.querySelector('span'), ...x.querySelectorAll('button'), ...x.querySelectorAll('.vdo-dop')].map((y) => czysty(y.textContent) + (y.disabled || y.hasAttribute('disabled') ? ' (nieaktywny)' : '')));
+    },
+    przywroc: () => X.przycisk('Przywróć', X.karta.sekcja.querySelector('.vdo-list-deleted')).click(),
+    /** Ta sama karta po odświeżeniu strony (F5): nowe moduły, ten sam sejf i ta sama otwarta wizyta. */
+    f5: () => kartaZdarzen(gdzie, { lista, urodzenie, prezentacja, leki, przedF5: X }),
+    stan: async () => D.zloz(await notatki({ vault: prawdziwy }, pid), (await prawdziwy.getNewestSnapshot(pid)).payload.obesityTherapyPoints),
+    wpisy: async () => opis((await X.stan()).punkty),
+    /** Wpis dodany poza oknami: w otwartej wizycie (`teraz`) albo jak dawniej, w DocPro. */
+    async dopisz(d, teraz = true) {
+      const plan = D.planNowego(await X.stan(), pid, d, teraz ? { wizyta: { ...X.wiazanie().visitContext, pomiar: false } } : {});
+      if (!plan.ok) throw new Error(JSON.stringify(plan.bledy));
+      krok();
+      await U.D.zapisz(pid, plan.wersje, { vault: prawdziwy });
+      krok();
+      await X.rysuj();
+      return plan.entryId;
+    },
     wersje: async () => (await notatki({ vault: prawdziwy }, pid)).map(D.odkoduj).filter((v) => v?.op === 'zapis'),
     lista: async () => opis((await prawdziwy.getNewestSnapshot(pid)).payload.obesityTherapyPoints),
     leczony: async (drugKey = '') => (await prawdziwy.previewPatientListRule({ type: 'obesity', drugKey, scope: 'active' })).patientIds.includes(pid) };

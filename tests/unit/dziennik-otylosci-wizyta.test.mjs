@@ -346,13 +346,17 @@ describe('stanyWizyt i znaki w Karcie', () => {
     // Od PR C etapu 4 w otwartej wizycie (tylko w niej zmienia się wpisy z gabinetu) inne są trzy rzeczy: dwa zdania „Jak działa
     // dziennik leczenia” (drugie od PR 5d), pusty, ukryty element na ostrzeżenie o pomiarze i pusty komunikat, który ogłasza sekcja leczenia (bez role). Reszta porównuje się bez wyjątków.
     const zdanie = (t) => t.replace('Wpis z pomiarem z gabinetu dodajesz w otwartej wizycie i jest z nią powiązany.', 'Dziennik leczenia jest oddzielony od wizyt w gabinecie.')
-      .replace('Włączenie, Zakończenie i zmianę leku dodajesz w Gabinecie, w otwartej wizycie: „+\u00a0Włączenie” albo „Więcej”. Edytujesz je w', 'Włączenie, Zakończenie i zmianę leku edytujesz w');
+      .replace('Włączenie, Zakończenie i zmianę leku dodajesz w Gabinecie, w otwartej wizycie: „+\u00a0Włączenie” albo „Więcej”. Każdy wpis poprawisz i usuniesz po dotknięciu jego wiersza.', 'Włączenie, Zakończenie i zmianę leku edytujesz w monitorze DocPro — „Edytuj w DocPro →” przy wpisie otwiera go od razu na tym wpisie. Tu — Kontynuacje.');
     const html = (x) => [x.tagName, x.className, [...x.atrybuty].map(String), zdanie(x.wlasnyTekst), x.hidden, x.children.map(html)];
     const n = [notatka(1, null), notatka(2, null, { dateISO: '2026-11-02', weightSource: 'pacjent', comment: 'Fikcyjny komentarz' })];
     const nowa = nowaKarta(), dawna = karta((okno) => { loadBrowserScript('obesity_response_criteria.js', okno); new Function('window', DAWNY)(okno); });
     Object.assign(nowa.okno, { addEventListener() {}, VildaHomeEncounter: { state: () => ({ mode: 'edit', snapshotId: 'fikcyjny-zapis', visitId: V1 }) } });
     loadBrowserScript('vilda_otylosc_karta_ui.js', nowa.okno);
     const sekcja = nowa.okno.VildaDziennikOtylosciUI.sekcja({ patientId: PID, stan: D.zloz(n, LISTA), uklad: 'karta', prezentacja: 'gabinet', captureVisitBinding: () => ({}) });
+    // Od etapu 6 (PR 6b) stoi tam też pusty pasek „Cofnij”; pusty jest niewidoczny (vilda_auth_ui.css, `.vdo-cofnij:empty`).
+    const pasek = sekcja.children[1];
+    expect([pasek.className, pasek.textContent, pasek.children.length]).toEqual(['vdo-cofnij', '', 0]);
+    pasek.remove();
     const ostrzezenie = sekcja.children[2];
     expect([ostrzezenie.className, ostrzezenie.hidden, ostrzezenie.textContent]).toEqual(['vdo-msg', true, '']);
     ostrzezenie.remove();
@@ -373,7 +377,10 @@ describe('stanyWizyt i znaki w Karcie', () => {
       masa: twarda(masa.children[0].textContent), wzrost: twarda(wzrost.children[0].textContent), bmi: twarda(jeden(x, '.vdo-bmi')),
       zrodla: [masa, wzrost].map((m) => jeden(m, '.vdo-src')), komentarz: jeden(x, '.vdo-comment'), przyciski: teksty(x, 'button'), etykiety: x.querySelectorAll('button').map((b) => b.getAttribute('aria-label')) }; });
     expect(wierszeNowe).toHaveLength(3);
-    expect(wierszeNowe).toEqual(wierszeDawne);
+    // Etap 6 (PR 6b): nazwa przycisku mówi, jaki to wpis, a Włączenie ma w otwartej wizycie także „Popraw”.
+    const zPopraw = (x) => (x.rodzaj === 'Włączenie' ? { ...x, przyciski: ['Popraw', ...x.przyciski], etykiety: [`Popraw Włączenie z ${x.data}`, ...x.etykiety] }
+      : { ...x, etykiety: x.etykiety.map((e) => e && e.replace(' wpis z ', ' Kontynuację z ')) });
+    expect(wierszeNowe).toEqual(wierszeDawne.map(zPopraw));
     lista.remove(); dawnaLista.remove();
     expect(html(sekcja)).toEqual(html(przed));
     expect(nowa.vault.getPatientVisits).not.toHaveBeenCalled();

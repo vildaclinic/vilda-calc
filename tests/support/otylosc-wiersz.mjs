@@ -12,3 +12,24 @@ export async function rozwin(wiersz) {
   await expect(szczegoly).toBeVisible();
   return szczegoly;
 }
+
+/**
+ * Zakończenie leczenia pacjenta usunięte w dzienniku. Przy nim Karta w oknie ma jeszcze przejście do monitora DocPro
+ * („Dodaj ponownie w DocPro →”); przy zapisanych wpisach poza otwartą wizytą nie ma już żadnych przycisków (etap 6, PR 6b).
+ */
+export const usunZakonczenie = (page, patientId) => page.evaluate(async (id) => {
+  const D = window.VildaDziennikOtylosci, V = window.VildaVault;
+  const stan = async () => D.zloz(await V.listPatientNotesForPatient(id), (await V.getNewestSnapshot(id)).payload.obesityTherapyPoints);
+  await D.zapisz(id, D.planMigracji(await stan(), id));
+  const s = await stan(), plan = D.planUsuniecia(s, id, s.wpisy.find((x) => x.punkt.type === 'end').entryId, {});
+  if (!plan.ok) throw new Error(plan.bledy.join());
+  await D.zapisz(id, plan.wersje);
+  // Jak „Usuń” w Karcie: zapisana wizyta też nie ma już tego wpisu (inaczej następny zapis pyta o zmianę „gdzie indziej”).
+  const w = await V.getNewestSnapshot(id);
+  await V.updateSnapshotPayload(id, w.snapshotId, { ...w.payload, obesityTherapyPoints: w.payload.obesityTherapyPoints.filter((x) => x.type !== 'end') }, { preserveSavedAt: true });
+}, patientId);
+/** Karta na „Wpisach”: „Dodaj ponownie w DocPro →” przy usuniętym Zakończeniu. */
+export async function dodajPonownie(page) {
+  await page.getByRole('button', { name: /^Usunięte wpisy/ }).click();
+  await page.locator('.vdo-list-deleted').getByRole('button', { name: 'Dodaj ponownie w DocPro →' }).click();
+}

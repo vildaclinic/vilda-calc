@@ -123,14 +123,14 @@ const POWOD = { [ZDANIE.bez]: 'Wpis poprawisz lub usuniesz w otwartej wizycie.',
 const ZMIENIONA = 'Wpisu nie zapisano, bo wizyta została usunięta lub zmieniła się. Otwórz ją ponownie i zapisz wpis jeszcze raz.';
 
 describe('gdzie wolno zmieniać wpisy', () => {
-  it.each([['wizyta', true, null, '.'], ['nowa', true, null, '.'], ['zajeta', true, null, '.'], 
-    [null, false, ZDANIE.okno, ' z pomiarem od pacjenta.'],    ['bez', false, ZDANIE.bez, ' z pomiarem od pacjenta.'], ['okno', false, ZDANIE.okno, ' z pomiarem od pacjenta.']])('%s', async (gdzie, gabinet, zdanie, koniec) => {
+  it.each([['wizyta', true, null], ['nowa', true, null], ['zajeta', true, null],
+    [null, false, ZDANIE.okno], ['bez', false, ZDANIE.bez], ['okno', false, ZDANIE.okno]])('%s', async (gdzie, gabinet, zdanie) => {
     const { U, w } = await pacjent(), k = await karta(U, w.pid, gdzie, w.wizyta);
     expect(k.przyciski(DATY.gabinet)).toEqual(gabinet ? ['Popraw', 'Usuń'] : []);
     expect(k.powod(DATY.gabinet)).toBe(zdanie ? POWOD[zdanie] : null);
     for (const z of ['pacjent', 'mieszany', 'odwrotny']) expect([k.przyciski(DATY[z]), k.powod(DATY[z])], z).toEqual([['Popraw', 'Usuń'], null]);
     expect(k.podpowiedzi().filter((t) => t.startsWith('Wpisy z pomiarem'))).toEqual(zdanie ? [zdanie] : []);
-    expect(k.podpowiedzi().some((t) => t.endsWith('Tu — Kontynuacje' + koniec))).toBe(true);
+    expect(k.podpowiedzi().some((t) => t.endsWith('Każdy wpis poprawisz i usuniesz po dotknięciu jego wiersza.'))).toBe(true);
     expect(k.tekst()).toContain('Wpis z pomiarem z gabinetu dodajesz w otwartej wizycie i jest z nią powiązany. Wpis z masą od pacjenta nie tworzy wizyty i nie zmienia jej pomiarów.');
   });
 
@@ -157,19 +157,19 @@ describe('zapis w wizycie i poza nią', () => {
   it.each(['pacjent', 'mieszany', 'odwrotny'])('wpis „%s” w nowej wizycie: „Popraw”, „Usuń” i „Cofnij” nie dotykają wizyty', async (z) => {
     const { U, w, id, wersje } = await pacjent(), k = await karta(U, w.pid, 'nowa', w.wizyta);
     k.przycisk('Popraw', DATY[z]).click();
-    expect(k.okno().textContent).toContain('Nie tworzy wizyty i nie zmienia pomiarów z gabinetu.');
+    expect(k.teksty('vdo-note')).toEqual([]); // „Zapisze się też cała ta wizyta.” tu nie ma
     k.wpisz({ vdoW: '73,3' });
-    k.okno().dispatch('submit');
+    k.zapiszZmiany();
     await koniec(k);
     await k.rysuj();
-    k.przycisk('Usuń', DATY[z]).click();
+    k.usun(DATY[z]);
     await vi.waitFor(() => expect(k.slad).toHaveLength(2));
     await k.rysuj();
     k.przycisk('Cofnij').click();
     await vi.waitFor(() => expect(k.slad).toHaveLength(3));
     expect(k.slad).toEqual([['odśwież'], ['odśwież'], ['odśwież']]);
     expect(k.pytania).toHaveLength(1);
-    expect(k.pytania[0]).toMatch(/^Usunąć wpis z \d\d\.10\.2026\? Usunięcie można cofnąć\.$/);
+    expect(k.pytania[0]).toMatch(/^Usunąć Kontynuację z \d\d\.10\.2026\?$/);
     const v = await wersje(id[z]);
     expect(v.map((x) => [x.op, x.wizyta]).sort()).toEqual([['poprawka', null], ['przywrocenie', null], ['wycofanie', null], ['zapis', null]]);
     v.forEach((x) => expect(D.odPacjenta(x.dane)).toBe(true));
@@ -177,30 +177,30 @@ describe('zapis w wizycie i poza nią', () => {
 
   it('wpis z gabinetu w nowej wizycie: pytanie, zapis wizyty, oznaczona wersja, lista formularza; „Cofnij” tak samo', async () => {
     const { U, w, id, wersje } = await pacjent(), k = await karta(U, w.pid, 'nowa', w.wizyta);
-    k.przycisk('Usuń', DATY.gabinet).click();
+    k.usun(DATY.gabinet);
     await koniec(k);
     await k.rysuj();
     k.przycisk('Cofnij').click();
     await vi.waitFor(() => expect(k.slad).toHaveLength(6));
     const raz = [['wizyta'], ['lista', w.pid, w.visitId], ['odśwież']];
     expect(k.slad).toEqual([...raz, ...raz]);
-    expect(k.pytania).toEqual(['Usunąć wpis z 10.11.2026? Usunięcie można cofnąć. Razem z tym zapisze się ta wizyta.', 'Przywrócić wpis z 10.11.2026? Razem z tym zapisze się ta wizyta.']);
+    expect(k.pytania).toEqual(['Usunąć Kontynuację z 10.11.2026? Zapisze się też cała ta wizyta.', 'Przywrócić wpis z 10.11.2026? Razem z tym zapisze się ta wizyta.']);
     const v = await wersje(id.gabinet);
     expect(v.filter((x) => x.op !== 'zapis').map((x) => x.wizyta)).toEqual([w.wizyta, w.wizyta]);
   });
 
   it('w zapisanej wizycie bez dodatkowego zdania; bez zgody nic się nie dzieje', async () => {
-    const { U, w } = await pacjent(), k = await karta(U, w.pid, 'wizyta', w.wizyta, { zgoda: false });
-    k.przycisk('Usuń', DATY.gabinet).click();
+    const { U, w } = await pacjent(), k = await karta(U, w.pid, 'wizyta', w.wizyta);
+    k.usun(DATY.gabinet, false);
     await Promise.resolve();
-    expect([k.pytania, k.slad]).toEqual([['Usunąć wpis z 10.11.2026? Usunięcie można cofnąć.'], []]);
+    expect([k.pytania, k.slad]).toEqual([['Usunąć Kontynuację z 10.11.2026?'], []]);
   });
 
   it('„Popraw” wpisu z gabinetu: wersja z wizytą', async () => {
-    const { U, w, id, wersje } = await pacjent(), k = await karta(U, w.pid, 'wizyta', w.wizyta);
+    const { U, w, id, wersje } = await pacjent(), k = await karta(U, w.pid, 'wizyta', w.wizyta, { pomiar: { weight: null } });
     k.przycisk('Popraw', DATY.gabinet).click();
     k.wpisz({ vdoW: '73,9' });
-    k.okno().dispatch('submit');
+    k.zapiszZmiany();
     await koniec(k);
     expect(k.okno()).toBe(null);
     const p = (await wersje(id.gabinet)).find((x) => x.op === 'poprawka');
@@ -212,14 +212,14 @@ describe('zapis w wizycie i poza nią', () => {
     const ile = async () => (await notatki(U, w.pid)).length, przed = await ile();
     let aktualna = true;
     for (const [nad, tekst] of [
-      [{ zapisWizyty: () => false }, 'Nie udało się zapisać wizyty. Spróbuj ponownie.'],
+      [{ zapisWizyty: () => false }, 'Nie zapisano. Spróbuj ponownie.'],
       [{ zapisWizyty: () => { throw Object.assign(new Error('Fikcyjna odmowa wizyty.'), { forUser: true }); } }, 'Fikcyjna odmowa wizyty.'],
       [{ aktualna: () => aktualna, zapisWizyty: () => { aktualna = false; return false; } }, ZMIENIONA],
     ]) {
-      const k = await karta(U, w.pid, 'nowa', w.wizyta, nad);
+      const k = await karta(U, w.pid, 'nowa', w.wizyta, { pomiar: { weight: null }, ...nad });
       k.przycisk('Popraw', DATY.gabinet).click();
       k.wpisz({ vdoW: '73,9' });
-      k.okno().dispatch('submit');
+      k.zapiszZmiany();
       await vi.waitFor(() => expect(k.bladOkna()).toBe(tekst));
       expect(k.pole('vdoW').value).toBe('73,9');
       expect(await ile()).toBe(przed);
@@ -228,8 +228,8 @@ describe('zapis w wizycie i poza nią', () => {
     // Wizyta w Koszu: odmawia sejf, choć wiązanie jeszcze o tym nie wie. „Cofnij” się nie pojawia.
     await doKosza(U, w);
     const k = await karta(U, w.pid, 'wizyta', w.wizyta);
-    k.przycisk('Usuń', DATY.gabinet).click();
-    await vi.waitFor(() => expect(k.komunikat()).toBe(ZMIENIONA));
+    k.usun(DATY.gabinet);
+    await vi.waitFor(() => expect(k.dialog().querySelector('.vdo-msg-t')?.textContent).toBe(ZMIENIONA));
     expect(await ile()).toBe(przed);
     await k.rysuj();
     expect(k.przycisk('Cofnij')).toBe(undefined);
@@ -244,9 +244,9 @@ describe('zapis w wizycie i poza nią', () => {
 
   it('wpis zapisany, a lista nie dołączyła do formularza — to nie jest błąd wpisu', async () => {
     const { U, w, id, wersje } = await pacjent(), k = await karta(U, w.pid, 'wizyta', w.wizyta, { lista: new Error('fikcyjny') });
-    k.przycisk('Usuń', DATY.gabinet).click();
+    k.usun(DATY.gabinet);
     await koniec(k);
-    expect(k.komunikat()).toBe('');
+    expect([k.komunikat(), k.dialog()]).toEqual(['', null]);
     expect(await wersje(id.gabinet)).toHaveLength(2);
   });
 

@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.987';
+const SW_VERSION = '1.1.988';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2542,6 +2542,7 @@ const CORE_SHELL_URLS = [
   '/vilda_otylosc_karta_ui.js?v=5',
   '/vilda_otylosc_karta_ui.js?v=6',
   '/vilda_otylosc_karta_ui.js?v=7',
+  '/vilda_otylosc_karta_ui.js?v=8',
   '/vilda_otylosc_wpisy.js?v=1',
   '/vilda_home_growth.js?v=1',
   '/vilda_home_growth.js?v=2',
@@ -3201,6 +3202,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=519',
   '/vilda_chrome.js?v=520',
   '/vilda_chrome.js?v=521',
+  '/vilda_chrome.js?v=522',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -3563,6 +3565,7 @@ const CORE_SHELL_URLS = [
   '/vilda_auth_ui.css?v=124',
   '/vilda_auth_ui.css?v=125',
   '/vilda_auth_ui.css?v=126',
+  '/vilda_auth_ui.css?v=127',
   '/vilda_urodzeniowe_rozbieznosc.css?v=1',
   '/vilda_file_export.js',
   '/vilda_file_export.js?v=4',
@@ -4773,6 +4776,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=674',
   '/vilda_auth_ui.js?v=675',
   '/vilda_auth_ui.js?v=676',
+  '/vilda_auth_ui.js?v=677',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -5053,6 +5057,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=425',
   '/vilda_session_bridge.js?v=426',
   '/vilda_session_bridge.js?v=427',
+  '/vilda_session_bridge.js?v=428',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -6146,6 +6151,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_cykle_leczenia.js?v=32',
   '/vilda_cykle_leczenia.js?v=33',
   '/vilda_cykle_leczenia.js?v=34',
+  '/vilda_cykle_leczenia.js?v=35',
   '/growth-basic-module.js?v=14',
   '/vilda_advanced_growth.js?v=35',
   '/vilda_auth_ui.js?v=414',
@@ -9728,8 +9734,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-c05a16578a08.json",
-  "sha256": "c05a16578a08967f49fcdcc9ba702f4ae4d728cb2142a1c741b56230a8491806",
+  "url": "/runtime/visit-ui-precache/precache-6ed7a16d72e2.json",
+  "sha256": "6ed7a16d72e24dfba9129015b8bc927a40a96aa032c694618f9e3233af3093b9",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9768,8 +9774,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "1ac8212724ea30b03679063c6c24c9d2c393e8bc0ca53781e25f5bdbb4313ea8"
     },
     {
-      "url": "/vilda_otylosc_karta_ui.js?v=7",
-      "sha256": "d8d87ecfef6d1cf2077ace8a00a2dc37a81dd3b5fcbbe68149c7cf466cce9797"
+      "url": "/vilda_otylosc_karta_ui.js?v=8",
+      "sha256": "cba886b0f58552c7aa76074427e72fd01e8c983c91e494f1cf00e28155318d88"
     },
     {
       "url": "/vilda_otylosc_wpisy.js?v=1",

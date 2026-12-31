@@ -1,14 +1,14 @@
-// P-OTYLOSC-DO-KARTY: pierwsze Włączenie w Karcie i jego edycja w DocPro oraz wpisy nie do odczytania.
+// P-OTYLOSC-DO-KARTY: edycja wcześniejszego Włączenia w DocPro oraz wpisy nie do odczytania.
 // Do tego komunikat żółtej linii dla czytnika ekranu: pada raz, także gdy Karta przebudowuje się tuż po nim.
 // Pozostałe stany sekcji nie mają testów w przeglądarce (decyzja właściciela 2026-12-30). Dane WYŁĄCZNIE fikcyjne.
 import { expect, test } from '../support/test-czas.mjs';
 import { GH, ROOT, showCardTab } from '../support/leczenie-wariant-a.mjs';
 import { shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
-import { klik, nowaBezWpisow, otworzOkno, poZapisie, wypelnij } from '../support/otylosc-zdarzenia-okna.mjs';
+import { nowaBezWpisow } from '../support/otylosc-zdarzenia-okna.mjs';
 import { rozwin } from '../support/otylosc-wiersz.mjs';
 import { treatmentAdd } from '../support/leczenie-dzialania.mjs';
 import { BLAD_DOKUMENTACJI, CHOOSER, CHWILA, NAGLOWEK, NIECZYTELNY_WPIS, OTYLOSC, SEKCJA, USUNIETY_WPIS, leczenie, lista, naLiscie, nastolatek, otworz, wOknie, wSejfie } from '../support/otylosc-sekcja.mjs';
-import { wpis } from '../support/otylosc-lustro.mjs';
+import { widok, wpis } from '../support/otylosc-lustro.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: CHWILA });
 test.setTimeout(240_000);
@@ -21,25 +21,21 @@ async function pustaSekcja(frame) {
   return frame.locator(SEKCJA);
 }
 
-test('Włączenie zapisane w Karcie: „Edytuj w DocPro →” otwiera ten wpis w monitorze', async ({ page }) => {
+test('Włączenie z wcześniejszej wizyty: „Edytuj w DocPro →” otwiera ten wpis w monitorze', async ({ page }) => {
   page.on('dialog', okno => okno.accept());
-  const { frame, id } = await otworz(page, nastolatek());
+  const { frame, id } = await otworz(page, nastolatek({ otylosc: OTYLOSC }));
   await nowaBezWpisow(frame, id, '68.5', '151');
-  await pustaSekcja(frame);
-  await otworzOkno(frame, '+ Włączenie');
-  await wypelnij(frame, { lek: 'Wegovy', dawka: '0,25 mg / tydz.' });
-  await klik(frame, 'Zapisz Włączenie');
-  await poZapisie(frame, id, 'Zapisano Włączenie: Wegovy.');
+  await widok(frame, 'wpisy').click();
   await expect(frame.locator(`${NAGLOWEK} .vpt-badge`)).toHaveText('Aktywne');
-  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toContainText('od 10.12.2026');
-  await (await rozwin(frame.locator(`${SEKCJA} .vdo-item[data-date="2026-12-10"]`))).getByRole('button', { name: 'Edytuj w DocPro →' }).click();
+  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toContainText('od 17.01.2026');
+  await (await rozwin(frame.locator(`${SEKCJA} .vdo-item[data-date="2026-01-17"]`))).getByRole('button', { name: 'Edytuj w DocPro →' }).click();
   await expect(page).toHaveURL(/#\/docpro$/, { timeout: 30_000 });
   const docpro = await shellFrame(page, 'DocPro');
   await useSavedFixturePlan(docpro);
   const zgoda = docpro.locator('#professionalConfirmBtn');
   if (await zgoda.isVisible()) await zgoda.click();
   await expect(docpro.locator('#obesityEditBar')).toContainText('Edytujesz punkt: Włączenie', { timeout: 30_000 });
-  await expect(docpro.locator('#obesityWeight')).toHaveValue('68.5');
+  await expect(docpro.locator('#obesityWeight')).toHaveValue('72');
 });
 
 test('wpisów nie da się odczytać: sekcja nie twierdzi, że ich nie ma, i nie prowadzi do Włączenia', async ({ page }) => {
