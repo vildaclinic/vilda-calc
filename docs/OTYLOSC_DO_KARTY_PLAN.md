@@ -1139,7 +1139,7 @@ ramce, odmowy przy polu. „Usuń” to małe okno; „Cofnij” i „Przywróć
 Zmiana leku usuwa się, wraca i zmienia datę lub pomiar jako całość. Zmiana przebiegu zapisuje od razu całą wizytę, więc listy pacjentów są aktualne.
 Wcześniejsze zdarzenie ma „Popraw” i „Edytuj w DocPro →” (unieważnianie nadal wyłączone); poza nową albo najpóźniej zapisaną wizytą stoi jedno zdanie zamiast przycisków.
 
-Dopowiedzenia do ustaleń, do potwierdzenia przy odbiorze:
+Dopowiedzenia do ustaleń, przyjęte przez właściciela 2026-12-31:
 
 - „We wpisie jest jeszcze 74,6 kg. „Zapisz zmiany” wstawi pomiar z wizyty.” — gdy wpis z tej wizyty ma inny pomiar niż formularz (dzisiejsze zdanie);
 - „Zapisze się też cała ta wizyta.” także w oknie „Usuń”; „Wpis przejdzie do innego leczenia.”, gdy numer cyklu się nie zmienia; „Powstanie cykl 2.”, gdy nowy cykl ma Włączenie;

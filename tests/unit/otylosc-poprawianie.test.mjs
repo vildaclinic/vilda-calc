@@ -288,6 +288,21 @@ describe('masa poprawiona ręcznie we wpisie z tej wizyty', () => {
     await zapisz(X);
     expect((await X.wpisy()).at(-1)).toBe(`end ${DZIEN} 73.5`);
   });
+
+  it('Kontynuacja z pomiarem wizyty: masa zmieniona podczas odczytu dziennika zatrzymuje zapis, okno pokazuje nową i dopiero ją zapisuje', async () => {
+    const X = await kartaZdarzen('edycja', { lista: TRWA });
+    const plan = X.D.planNowego(await X.stan(), X.pid, dane('continue', DZIEN, 74), { wizyta: { ...X.wiazanie().visitContext, pomiar: true } });
+    expect(plan.ok).toBe(true);
+    krok(); await X.U.D.zapisz(X.pid, plan.wersje, { vault: X.prawdziwy }); krok(); await X.rysuj();
+    await X.popraw(`Kontynuację z ${D28}`);
+    X.wpisz({ vdoNote: 'fikcyjny' });
+    let raz = true;
+    X.awaria.listPatientNotesForPatient = async (f, ...a) => { const r = await f(...a); if (raz) { raz = false; X.pomiar(70); } return r; };
+    await zapisz(X);
+    expect([raz, X.teksty('vdo-krotka')[1], X.bledy() !== '', (await wersje(X)).filter((v) => v.op === 'poprawka')]).toEqual([false, '70 kg · 163 cm', true, []]);
+    await zapisz(X);
+    expect([X.okno(), (await X.wpisy()).at(-1), (await ostatnia(X, 'poprawka')).dane.comment]).toEqual([null, `continue ${DZIEN} 70`, 'fikcyjny']);
+  });
 });
 
 /** Dwie równoległe poprawki tego samego wpisu z dwóch urządzeń: wpis z dwiema wersjami. */
