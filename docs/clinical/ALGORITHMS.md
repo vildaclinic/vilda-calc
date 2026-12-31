@@ -63791,8 +63791,7 @@ wzrostem dostaje BMI i jego kolor zamiast turkusowego kafelka masy. Decyzja klin
 
 **Testy.** `tests/unit/status-ostatni-pomiar.test.mjs` (wybór źródła, granice 3 miesięcy i 18 lat, Kosz i korekta, brak daty, brak
 daty urodzenia, brak płci, kafelki i zdania, siatki, granice zmiany), `tests/e2e/status-ostatni-pomiar.spec.mjs` (w przeglądarce,
-Gabinet i DocPro: wiersze tabeli, brak daty urodzenia, puste pola, brak dawki GH i pusty schowek, trwająca i starsza wizyta, Kosz,
-odświeżenie po wpisie leczenia, 390 px) i `tests/unit/centile-live-data.test.mjs` (siatka Gabinetu). Opis łatek:
+Gabinet i DocPro: wybrane wiersze tabeli, brak daty urodzenia, puste pola, brak dawki GH i pusty schowek) i `tests/unit/centile-live-data.test.mjs` (siatka Gabinetu). Opis łatek:
 `docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-STATUS-OSTATNI-POMIAR”. Sejf bez zmian.
 
 ## Uzupełnianie dokumentacji leczenia po synchronizacji z wcześniejszej wersji
