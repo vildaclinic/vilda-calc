@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.973';
+const SW_VERSION = '1.1.975';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3663,6 +3663,7 @@ const CORE_SHELL_URLS = [
   '/vilda_estimated_intake.js?v=7',
   '/vilda_growth_reference_data.js',
   '/vilda_growth_reference_data.js?v=1',
+  '/vilda_growth_reference_data.js?v=2',
   '/vilda_professional_module.js',
   '/vilda_professional_module.js?v=2',
   '/vilda_professional_module.js?v=3',
@@ -5312,6 +5313,7 @@ const OPTIONAL_ASSETS = [
   '/bisphos_therapy.js?v=6',
   '/bisphos_therapy.js?v=7',
   '/bisphos_therapy.js?v=8',
+  '/bisphos_therapy.js?v=9',
   '/bisphos_therapy_monitor.js',
   '/bisphos_therapy_monitor.js?v=1',
   '/bisphos_therapy_monitor.js?v=2',
@@ -5330,6 +5332,7 @@ const OPTIONAL_ASSETS = [
   '/hypertension_therapy.js?v=9',
   '/hypertension_therapy.js?v=10',
   '/hypertension_therapy.js?v=11',
+  '/hypertension_therapy.js?v=12',
   '/obesity_therapy.js',
   '/obesity_therapy.js?v=4',
   '/obesity_therapy.js?v=5',
@@ -5967,6 +5970,7 @@ const OPTIONAL_ASSETS = [
   '/bp_module.js?v=11',
   '/bp_module.js?v=12',
   '/bp_module.js?v=13',
+  '/bp_module.js?v=14',
   '/vilda_patient_report.js?v=11',
   '/vilda_patient_report.js?v=12',
   '/vilda_patient_narrative.js?v=1',
@@ -6007,6 +6011,7 @@ const OPTIONAL_ASSETS = [
   '/bisphos_therapy_monitor.js?v=7',
   '/bisphos_therapy_monitor.js?v=8',
   '/bisphos_therapy_monitor.js?v=9',
+  '/bisphos_therapy_monitor.js?v=10',
   '/obesity_therapy_monitor.js?v=15',
   '/obesity_therapy_monitor.js?v=16',
   '/obesity_therapy_monitor.js?v=17',
@@ -6651,6 +6656,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_patient_summary_copy.js?v=18',
   '/vilda_patient_summary_copy.js?v=19',
   '/vilda_patient_summary_copy.js?v=20',
+  '/vilda_patient_summary_copy.js?v=21',
   '/vilda_epicrisis.js?v=18',
   '/vilda_epicrisis.js?v=19',
   '/vilda_epicrisis.js?v=20',
@@ -7444,6 +7450,7 @@ const OPTIONAL_ASSETS = [
   '/inline_docpro_01.css?v=6',
   '/inline_docpro_01.css?v=7',
   '/inline_docpro_01.css?v=8',
+  '/inline_docpro_01.css?v=9',
   '/inline_homa_ir_00.css?v=1',
   '/inline_index_00.css?v=1',
   '/inline_index_00.css?v=2',
