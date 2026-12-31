@@ -874,7 +874,7 @@
     var check = view.slotCheck || { state: 'reading', date: '' };
     return slots.map(function (slot) {
       var state = slot.state;
-      return slot.key + (state ? [state.course, state.own, state.closed, state.notes, state.warn, state.drug, state.last, state.meta].join('|') : [check.state, check.date].join('|'));
+      return slot.key + (state ? [state.course, state.own, state.closed, state.notes, state.warn, state.drug, state.last, state.meta, notesStart(view, state)].join('|') : [check.state, check.date].join('|'));
     }).join('\n');
   }
   function forgetSlot(view) { slotOpened.delete(view.patientId); slotReloads.delete(view.patientId); view.slotCheck = null; }
@@ -934,9 +934,37 @@
       return mode !== 'new' && mode !== 'edit';
     } catch (_) { return false; }
   }
+  // Etap 5 (docs/OTYLOSC_ETAP5_USTALENIA.md): „+ Włączenie” w pustej sekcji zamiast przejścia do DocPro. Za przełącznikiem.
+  function slotEvents() {
+    var api = obesityApi();
+    return !!api && !!w.VildaOtyloscKartaUI && w.VildaDziennikOtylosci?.ZDARZENIA_W_KARCIE === true && typeof api.wlaczenie === 'function';
+  }
+  function slotHost(view) {
+    return {
+      patientId: view.patientId, prezentacja: view.options.cardPresentation === 'gabinet' ? 'gabinet' : 'okno',
+      captureVisitBinding: function (id) { return current(view) && typeof view.options.captureVisitBinding === 'function' ? view.options.captureVisitBinding(id) || null : null; },
+      homeContext: {
+        actorLifetimeVersion: 1, isCurrent: function () { return current(view); },
+        // Gospodarz pilnuje okna, a „Wstecz” zgłasza się osobno, jak w pozostałych oknach tego modułu.
+        onDialog: function (dialog, metadata) {
+          var release = view.options.onDialog(dialog, metadata);
+          var back = typeof view.options.registerBack === 'function' ? view.options.registerBack(metadata.requestClose) : null;
+          var both = function () { if (typeof back === 'function') back(); if (typeof release === 'function') release(); };
+          both.actorLifetimeVersion = release && release.actorLifetimeVersion;
+          return both;
+        }
+      },
+      onZmiana: function (change) {
+        if (change && change.nowy) w.VildaKartaOtylosci?.pokazWpisy?.(view.patientId, view.options.cardPresentation === 'gabinet');
+        if (typeof view.options.onReload === 'function') view.options.onReload();
+      }
+    };
+  }
   // [nagłówek, tekst] pustej sekcji.
   function slotTexts(check) {
     var date = check.date ? dateLabel(check.date) : '';
+    if (slotEvents() && check.state === 'empty') return ['Nie zapisano jeszcze wpisów leczenia.', ''];
+    if (slotEvents() && check.state === 'other') return ['W tej wizycie nie ma wpisów leczenia.', 'Wpisy są w ' + (date ? 'wizycie z\u00a0' + date : 'innej wizycie') + '. Sprawdź je, zanim dodasz Włączenie.'];
     return check.state === 'reading' ? ['Wczytywanie wpisów leczenia…', '']
       : check.state === 'error' ? ['Nie udało się odczytać wpisów leczenia.', 'Ten pacjent może mieć wpisy, których teraz nie widać. Nie dodawaj Włączenia, dopóki się nie wczytają.']
       : check.state === 'hidden' ? ['Karta nie pokazuje teraz wpisów leczenia.', 'Wpisy tego pacjenta są zapisane. Nie dodawaj Włączenia, dopóki się nie pokażą.']
@@ -952,6 +980,8 @@
       actions.appendChild(button(view, 'Spróbuj ponownie', 'slot-retry', null, function () {
         view.slotCheck = null; slotReloads.delete(view.patientId); render(view); slotSection(view, OBESITY_MODULE)?.focus({ preventScroll: true });
       }, true));
+    } else if ((state === 'empty' || state === 'other') && slotEvents()) {
+      renderSlotEvent(view, box, actions);
     } else if (state === 'empty' || state === 'other') {
       var closed = visitClosed(view), message = node('p', 'vpt-meta vpt-slot-why', closed ? SLOT_WHY : '');
       message.id = 'vptSlotWhy-' + view.serial; message.hidden = !closed; message.setAttribute('role', 'status');
@@ -967,6 +997,49 @@
     actions.appendChild(button(view, 'Anuluj', 'slot-cancel', null, function () { cancelSlot(view); }));
     return box;
   }
+  // Leczenie znane tylko z notatek o lekach: „+ Włączenie” pod kartą „wg notatek”, gdy wiadomo już, że Karta nie ukrywa wpisów
+  // (decyzja właściciela 2026-12-31). Za przełącznikiem.
+  function notesStart(view, state) {
+    return !!state && state.notes && slotEvents() && !!view.slotCheck && /^(empty|other)$/.test(view.slotCheck.state);
+  }
+  function renderSlotNotes(view) {
+    var box = node('div', 'vpt-slot-empty'), actions = node('div', 'vpt-slot-actions'), text = slotTexts(view.slotCheck)[1];
+    if (text) box.appendChild(node('p', '', text));
+    box.appendChild(actions);
+    renderSlotEvent(view, box, actions);
+    return box;
+  }
+  // „+ Włączenie”; nieaktywny przycisk zostaje w kolejności Tab, a powód stoi stale pod nim. Zmiana wizyty i pierwszy odczyt
+  // zapisanych wizyt zmieniają go w miejscu (view.slotMain), bez rysowania sekcji od nowa.
+  function renderSlotEvent(view, box, actions) {
+    var api = obesityApi(), host = slotHost(view), access = w.VildaOtyloscKartaUI, error = '';
+    var message = node('p', 'vpt-meta vpt-slot-why'), go = button(view, '+\u00a0Włączenie', 'slot-wlaczenie', null, function () {
+      var why = api.powodWlaczenia(host);
+      error = '';
+      update();
+      if (why.blokada === 'nie-wiadomo') access.poznajNajnowsza(view.patientId);
+      if (!why.blokada || why.blokada === 'zajeta') api.wlaczenie(host);
+    }, true);
+    host.blad = function (text) { error = text; update(); };
+    message.id = 'vptSlotWhy-' + view.serial; message.setAttribute('role', 'status');
+    go.classList.add('vpt-slot-glowny');
+    function update() {
+      var why = api.powodWlaczenia(host), off = !!why.blokada && why.blokada !== 'zajeta', text = off ? why.tekst : error;
+      if (message.textContent !== text) message.textContent = text;
+      message.hidden = !text;
+      if (off) go.setAttribute('aria-disabled', 'true'); else go.removeAttribute('aria-disabled');
+      if (text) go.setAttribute('aria-describedby', message.id); else go.removeAttribute('aria-describedby');
+      return why.blokada;
+    }
+    view.slotMain = function () { if (go.isConnected) update(); };
+    access.naOdczyt(view.patientId, 'pusta', function () { if (view.slotMain) view.slotMain(); });
+    if (update() === 'nie-wiadomo') access.poznajNajnowsza(view.patientId);
+    actions.appendChild(go); box.appendChild(message);
+  }
+  function slotWhy(view) {
+    if (slotEvents()) return obesityApi().powodWlaczenia(slotHost(view)).tekst;
+    return visitClosed(view) ? SLOT_WHY : '';
+  }
   // Wynik sprawdzenia przychodzi, gdy fokus jest już na sekcji, więc czytnik ekranu dostaje go w stałym elemencie role=status.
   // Po chwili element pustoszeje — ten sam tekst stoi w treści sekcji.
   function saySlot(view, section, slot) {
@@ -977,7 +1050,8 @@
       return;
     }
     delete live.dataset.lists;
-    var text = check.state === 'reading' ? '' : slotTexts(check).join(' ') + (/^(empty|other)$/.test(check.state) && visitClosed(view) ? ' ' + SLOT_WHY : '');
+    var why = /^(empty|other)$/.test(check.state) ? slotWhy(view) : '';
+    var text = check.state === 'reading' ? '' : slotTexts(check).join(' ') + (why ? ' ' + why : '');
     if (view.slotSaid === text) return;
     view.slotSaid = text; live.textContent = text;
     if (text) w.setTimeout(function () { if (live.textContent === text) live.textContent = ''; }, SLOT_WAIT_MS);
@@ -1059,6 +1133,7 @@
       if (slot.state) {
         if (view.legacy.parentNode !== section) moveNode(section, view.legacy, null);
         view.legacy.removeAttribute('aria-label');
+        if (notesStart(view, slot.state)) section.appendChild(renderSlotNotes(view));
       } else section.appendChild(body = renderSlotEmpty(view));
       saySlot(view, section, slot);
       var head = slotHeading(slot);
@@ -2326,6 +2401,7 @@
   }
   function obesityVisitChanged() {
     Array.from(instances).forEach(function (view) {
+      if (view.slotMain) view.slotMain();
       var panel = !view.parked && w.VildaKartaOtylosci && obesityPanel(view);
       if (panel && current(view)) w.VildaKartaOtylosci.przerysuj(panel, obesityDraw(view, panel));
     });
