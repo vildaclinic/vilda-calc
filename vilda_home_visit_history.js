@@ -107,10 +107,12 @@
   }
   function ostrzezenieOWpisach(wpisy) {
     if (!wpisy) return 'Nie udało się sprawdzić, czy w tej wizycie dodano wpis leczenia otyłości. Jeśli tak, wpis zostanie i nadal będzie się liczył.';
+    // Włączenia i Zakończenia Karta nie usuwa sama: przy wpisie jest „Edytuj w DocPro →”.
+    const rada = wpisy.every(wpis => wpis.startsWith('Kontynuacja')) ? 'usuń go w tej wizycie' : 'popraw go albo usuń w sekcji „Leczenie otyłości”';
     if (wpisy.length === 1) return 'W tej wizycie dodano wpis leczenia otyłości: ' + wpisy[0] +
-      '. Wpis zostanie i nadal będzie się liczył. Jeśli jest błędny, najpierw usuń go w tej wizycie.';
+      '. Wpis zostanie i nadal będzie się liczył. Jeśli jest błędny, najpierw ' + rada + '.';
     return 'W tej wizycie dodano wpisy leczenia otyłości: ' + wpisy.slice(0, -1).join(', ') + ' i ' + wpisy.at(-1) +
-      '. Wpisy zostaną i nadal będą się liczyły. Jeśli któryś jest błędny, najpierw usuń go w tej wizycie.';
+      '. Wpisy zostaną i nadal będą się liczyły. Jeśli któryś jest błędny, najpierw ' + rada + '.';
   }
   // `wpisy` — wynik wpisyDoKosza; bez niego (albo gdy lista jest pusta) okno wygląda jak dotąd.
   function confirmRemoval(capture, isCurrent, opener, {wpisy = []} = {}) {

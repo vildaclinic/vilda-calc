@@ -6104,8 +6104,8 @@ textarea.vdo-input {
   margin: 0
 }
 
-/* P-OTYLOSC-ZDARZENIA (docs/OTYLOSC_ETAP5_USTALENIA.md): „Więcej ▾”, „+ Włączenie” i okna „Włączenie leczenia”, „Dopisz Włączenie”
-   i „Zakończ leczenie”. Klasy powstają tylko przy włączonym przełączniku ZDARZENIA_W_KARCIE. */
+/* P-OTYLOSC-ZDARZENIA (docs/OTYLOSC_ETAP5_USTALENIA.md): „Więcej ▾”, „+ Włączenie” i okna „Włączenie leczenia”, „Dopisz Włączenie”,
+   „Zmień lek” i „Zakończ leczenie”. Klasy powstają tylko przy włączonym przełączniku ZDARZENIA_W_KARCIE. */
 .vdo-zdarzenia[hidden],
 .vdo-e5 [hidden],
 .vdo-wiecej-lista[hidden] {

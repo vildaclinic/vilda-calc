@@ -1,10 +1,9 @@
-// Karta leczenia otyłości z włączonym przełącznikiem ZDARZENIA_W_KARCIE (P-OTYLOSC-DO-KARTY, etap 5, PR 5c): PRAWDZIWY sejf, wizyta,
+// Karta leczenia otyłości ze zdarzeniami przebiegu (P-OTYLOSC-DO-KARTY, etap 5): PRAWDZIWY sejf, wizyta,
 // dziennik, reguły i dane leków; atrapą są DOM i formularz strony (wizyta-listy-otylosci.mjs). Dane wyłącznie FIKCYJNE.
 import { vi } from 'vitest';
 import { atrapaDokumentu } from './atrapa-dom-lekka.mjs';
 import { krok } from './flota-dziennika.mjs';
 import { loadBrowserScript } from './load-browser-script.mjs';
-import { wlaczZdarzenia } from './przelacznik-zdarzen-otylosci.mjs';
 import { gabinet, notatki, opis, strona, wizyta } from './wizyta-listy-otylosci.mjs';
 
 export const DZIEN = '2026-10-28', POPRZEDNIA = '2026-10-20';
@@ -28,7 +27,7 @@ export async function kartaZdarzen(gdzie, { lista = [], masa = 74, wzrost = 163,
     getElementById: dom.getElementById, querySelector: (s) => dom.documentElement.querySelector(s), querySelectorAll: (s) => dom.documentElement.querySelectorAll(s) });
   Object.defineProperty(d, 'activeElement', { configurable: true, get: () => dom.activeElement, set: (x) => { dom.activeElement = x; } });
   if (leki) w.VildaOtyloscLekiDane = leki; else loadBrowserScript('vilda_otylosc_leki_dane.js', w);
-  wlaczZdarzenia(w);
+  loadBrowserScript('vilda_cykle_leczenia.js', w);
   loadBrowserScript('vilda_otylosc_karta_ui.js', w);
   const wyjscia = new Set();
   Object.assign(w, { addEventListener: (t, f) => t === 'beforeunload' && wyjscia.add(f), removeEventListener: (t, f) => t === 'beforeunload' && wyjscia.delete(f) });

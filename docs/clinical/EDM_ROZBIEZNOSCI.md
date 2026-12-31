@@ -137,10 +137,10 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
 - **Status.** Część wdrożona, reszta do wdrożenia. **Wdrożone w Karcie (etap 4, PR C):** Kontynuację z pomiarem z gabinetu dodaje się,
   poprawia, usuwa i przywraca tylko w otwartej wizycie. Jej wersje mają oznaczenie tej wizyty, a niezapisana wizyta zapisuje się razem z nimi. Poza
   wizytą zostaje wpis z pomiarem od pacjenta (wystarczy jedna taka wartość) i „Wybierz wersję”, bez oznaczenia także w otwartej wizycie. **Zostaje:**
-  Włączenie, Zakończenie i zmiana leku w Karcie (etap 5) oraz monitor DocPro, który zapisuje wpisy bez oznaczenia wizyty (etapy 5–8b).
-  **Przygotowane, wyłączone (etap 5, PR 5a, 2026-12-30):** droga zapisu tych zdarzeń działa tylko w Gabinecie, w otwartej nowej albo najpóźniej
-  zapisanej wizycie, także dla pomiaru od pacjenta, a każdy wpis dostaje oznaczenie wizyty. Lekarz zacznie z niej korzystać po PR 5d. Dziennik
-  już teraz odmawia nowego wpisu bez wieku; wyjątkiem do PR 5d jest „+ Kontynuacja”. Dawne wpisy bez wieku czytają się jak dotąd.
+  poprawianie Włączeń i Zakończeń w Karcie (etap 6) oraz monitor DocPro, który zapisuje wpisy bez oznaczenia wizyty (etapy 6–8b).
+  **Wdrożone w Karcie (etap 5, PR 5d, 2026-12-31):** Włączenie, Zakończenie i zmianę leku zapisuje się tylko w Gabinecie, w otwartej nowej albo
+  najpóźniej zapisanej wizycie, także dla pomiaru od pacjenta, a każdy wpis dostaje oznaczenie wizyty. Dziennik odmawia nowego wpisu bez wieku,
+  także z „+ Kontynuacja”. Dawne wpisy bez wieku czytają się jak dotąd. Poprawianie i usuwanie tych zdarzeń zostaje w DocPro do etapu 6.
   Decyzja właściciela z 2026-12-16 (DO2 i DO4 w `docs/OTYLOSC_DO_KARTY_PLAN.md`; instrukcja
   § 2 pkt 29): zdarzenia przebiegu tylko w otwartej wizycie, z jej oznaczeniem; poza wizytą zostaje zapisany wyjątek dla
   pomiaru od pacjenta (Kontynuacja ze źródłem „Pacjent”, także ze zmianą dawki tego samego leku, z jej poprawką,

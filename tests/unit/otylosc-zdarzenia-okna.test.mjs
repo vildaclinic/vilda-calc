@@ -1,14 +1,12 @@
 // Włączenie, dopisane Włączenie i Zakończenie z Karty (P-OTYLOSC-DO-KARTY, etap 5, PR 5c; teksty i układ: docs/OTYLOSC_ETAP5_USTALENIA.md).
 // PRODUKCYJNE moduły i prawdziwy sejf (karta-zdarzen-otylosci.mjs). Układ i zachowanie w przeglądarce — testy e2e. Dane wyłącznie FIKCYJNE.
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
 import { krok, urzadzenie, ustawZegar } from '../support/flota-dziennika.mjs';
 import { karta, nowaWizyta, punkt as punktKarty } from '../support/karta-wpisow-otylosci.mjs';
 import { DZIEN, POPRZEDNIA, kartaZdarzen, widoczny } from '../support/karta-zdarzen-otylosci.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { wlaczZdarzenia } from '../support/przelacznik-zdarzen-otylosci.mjs';
-import { rysunki } from '../support/rysunek-karty-otylosci.mjs';
 import { BEZ_LEKU, WEGOVY, dane, opis, punkt } from '../support/wizyta-listy-otylosci.mjs';
 
 beforeEach(ustawZegar);
@@ -21,20 +19,6 @@ const BEZ_WLACZENIA = [punkt('fikc-2', 'continue', '2026-06-10', 76)];
 const DRUGI_BEZ_WLACZENIA = [...KONIEC, punkt('fikc-4', 'continue', '2026-09-10', 78)];
 const MOUNJARO = 'Mounjaro (tirzepatyd) – s.c. 1×/tydz.';
 const zeruj = (l) => l.map((p) => ({ ...p, ageYears: 0, ageMonths: 0 }));
-
-describe('przełącznik wyłączony: lekarz widzi to samo co przed PR 5c', () => {
-  it('Karta w każdym miejscu i stanie leczenia oraz okna „+ Kontynuacja” i „Popraw”', async () => {
-    // Suma rysunku z kodu sprzed PR 5c. Przy różnicy: porównaj pełny tekst z rysunki() uruchomionym na obu wersjach pliku.
-    const wzorzec = JSON.parse(readFileSync(new URL('../fixtures/otylosc-zdarzenia-wylaczone.json', import.meta.url), 'utf8')), teraz = await rysunki();
-    expect(Object.keys(wzorzec)).toHaveLength(47);
-    expect(Object.fromEntries(Object.entries(teraz).map(([k, v]) => [k, createHash('sha256').update(v).digest('hex').slice(0, 16)]))).toEqual(wzorzec);
-  });
-  it('okno Włączenia z pustej sekcji nie powstaje', async () => {
-    const w = {};
-    loadBrowserScript('vilda_cykle_leczenia.js', w);
-    expect(await w.VildaDziennikOtylosciUI.wlaczenie({ patientId: 'fikcyjny' })).toBeNull();
-  });
-});
 
 describe('przyciski w nagłówku', () => {
   it.each([
@@ -61,8 +45,8 @@ describe('przyciski w nagłówku', () => {
   it('„Więcej”: bez Włączenia dochodzi „Dopisz Włączenie”; Esc zwija i oddaje fokus, zmiana wizyty przebudowuje', async () => {
     const X = await kartaZdarzen('nowa', { lista: BEZ_WLACZENIA }), guzik = X.przycisk('Więcej');
     guzik.click();
-    expect([X.przyciski(), guzik.getAttribute('aria-expanded')]).toEqual([['+ Kontynuacja', 'Więcej', 'Dopisz Włączenie', 'Zakończ leczenie'], 'true']);
-    expect(X.dom.getElementById(guzik.getAttribute('aria-controls')).children).toHaveLength(2);
+    expect([X.przyciski(), guzik.getAttribute('aria-expanded')]).toEqual([['+ Kontynuacja', 'Więcej', 'Dopisz Włączenie', 'Zmień lek', 'Zakończ leczenie'], 'true']);
+    expect(X.dom.getElementById(guzik.getAttribute('aria-controls')).children).toHaveLength(3);
     const esc = Object.assign(new Event('keydown', { cancelable: true }), { key: 'Escape' });
     X.w.document.dispatchEvent(esc);
     expect([esc.defaultPrevented, guzik.getAttribute('aria-expanded'), X.dom.activeElement === guzik, X.przyciski()]).toEqual([true, 'false', true, ['+ Kontynuacja', 'Więcej']]);
@@ -76,6 +60,22 @@ describe('przyciski w nagłówku', () => {
     X.Wi.poznajNajnowsza(X.pid);
     await vi.waitFor(() => expect(X.przyciski()).toEqual(['+ Kontynuacja', 'Więcej (nieaktywny)']));
     expect(X.powod()).toBe('Ostatnia wizyta ma późniejszą godzinę zapisu niż ten komputer. Sprawdź datę i godzinę.');
+  });
+
+  it.each([['nowa', 'Z ostatniego wpisu. Zmiana leku: przycisk „Więcej”.'], ['starsza', 'Z ostatniego wpisu.'], ['bez', 'Z ostatniego wpisu.']])('okno „+ Kontynuacja” mówi o „Więcej” tylko tam, gdzie działa: %s', async (gdzie, zdanie) => {
+    const X = await kartaZdarzen(gdzie, { lista: TRWA });
+    X.przycisk('+ Kontynuacja').click();
+    expect(X.teksty('vdo-hint').filter((t) => t.startsWith('Z ostatniego'))).toEqual([zdanie]);
+  });
+
+  it.each([['nowa', 'Użyj „Więcej” albo „+ Włączenie”.'], ['starsza', 'Dodasz go w nowej albo ostatnio założonej wizycie.'], ['bez', 'Dodasz go w Gabinecie, w otwartej wizycie.']])('„+ Kontynuacja” od pacjenta sprzed pierwszego wpisu: odmowa mówi, gdzie to zrobić; wizyta: %s', async (gdzie, rada) => {
+    const X = await kartaZdarzen(gdzie, { lista: BEZ_WLACZENIA });
+    X.przycisk('+ Kontynuacja').click();
+    X.wOknie('Od pacjenta')?.click();
+    X.wpisz({ vdoDate: '2026-06-01', vdoW: '77' });
+    X.okno().querySelector('form').dispatch('submit');
+    await vi.waitFor(() => expect(X.bledy()).toBe(`Ten wpis zaczyna leczenie albo zmienia lek. ${rada}`));
+    expect(await X.wersje()).toEqual([]);
   });
 
   it('nieudany pierwszy odczyt: przycisk nieaktywny bez powodu, kliknięcie czyta jeszcze raz', async () => {
@@ -367,7 +367,7 @@ describe('okno „Zakończ leczenie”', () => {
     const listaWiecej = X.karta.sekcja.querySelector('.vdo-wiecej-lista');
     listaWiecej.sluchacze.get('focusin').forEach((f) => f({ target: X.przycisk('Zakończ leczenie') })); // atrapa DOM sama go nie wysyła
     await X.rysuj();
-    expect([X.przycisk('Więcej') === dawny, otwarta(), X.przyciski()]).toEqual([false, 'true', ['+ Kontynuacja', 'Więcej', 'Zakończ leczenie']]);
+    expect([X.przycisk('Więcej') === dawny, otwarta(), X.przyciski()]).toEqual([false, 'true', ['+ Kontynuacja', 'Więcej', 'Zmień lek', 'Zakończ leczenie']]);
     await vi.waitFor(() => expect(X.dom.activeElement).toBe(X.przycisk('Zakończ leczenie')));
     X.przycisk('Więcej').click();
     await X.rysuj();
@@ -432,6 +432,8 @@ describe('odmowa reguł → zdanie: rozstrzyga porównanie dat', () => {
     ['wlacz', 'inny-kod', { dateISO: '2026-09-01', komunikat: 'Zdanie reguł.' }, null, 'Zdanie reguł.'],
     ['zakoncz', 'zakonczenie-bez-wizyt', { dateISO: '2026-05-01' }, 'data', 'Ostatni wpis jest z 10.06.2026. Podaj tę datę albo późniejszą.'],
     ['zakoncz', 'brak-wzrostu', { dateISO: '2026-07-01' }, 'wzrost', 'Zakończenie u dziecka wymaga wzrostu. Wpisz go w cm, np. 163,5.'],
+    ['zmien', 'zakonczenie-nie-ostatnie', { dateISO: '2026-05-01' }, 'data', 'Ostatni wpis jest z 10.06.2026. Podaj tę datę albo późniejszą.'],
+    ['zmien', 'brak-wzrostu', { dateISO: '2026-07-01', zWizyty: true }, 'wzrost', 'Zmiana leku wymaga wzrostu. Wpisz go w Analizie.'],
     ['dopisz', 'wlaczenie-w-trakcie', { dateISO: '2026-06-20' }, 'data', 'Podaj datę od 10.08.2026 do 10.03.2026.'],
   ])('%s, %s', (co, kod, nad, pole, tekst) => {
     const w = {};
@@ -508,6 +510,36 @@ describe('zapis: co widać, gdy coś się nie uda', () => {
     expect([X.komunikat(), (await X.wersje()).filter((v) => v.dane.type === 'end').length]).toEqual(['Zakończono leczenie: Wegovy.', 1]);
   });
 
+  it('nie wiadomo, czy się zapisało, a lekarz zamyka okno: rozstrzyga dziennik', async () => {
+    for (const jest of [true, false]) {
+      const X = await kartaZdarzen('edycja', { lista: TRWA });
+      X.awaria.savePatientNoteOnce = async (f, nota, ...a) => { if (X.D.odkoduj(nota).dane?.type !== 'end') return f(nota, ...a); if (jest) await f(nota, ...a); X.awaria.listPatientNotesForPatient = async () => { throw new Error('odczyt'); }; throw new Error('połączenie'); };
+      await doZapisu(X);
+      await vi.waitFor(() => expect(X.bledy()).toBe('Nie wiadomo, czy wpis się zapisał. Spróbuj ponownie.'));
+      Object.keys(X.awaria).forEach((k) => delete X.awaria[k]);
+      krok();
+      X.wOknie('Anuluj').click();
+      await X.koniec();
+      expect([X.okno(), X.komunikat(), await X.leczony(), X.przyciski(), X.wyjscia.size]).toEqual(jest ? [null, 'Zakończono leczenie: Wegovy.', false, ['+ Włączenie'], 0]
+        : [null, '', true, ['+ Kontynuacja', 'Więcej'], 0]);
+    }
+  });
+
+  it('drugie okno zmieniło dawkę: okno pokazuje nową i prosi o ponowny zapis', async () => {
+    const X = await kartaZdarzen('edycja', { lista: TRWA });
+    await X.otworz('Zakończ leczenie');
+    const stan = X.D.zloz(await X.prawdziwy.listPatientNotesForPatient(X.pid), TRWA);
+    for (const v of X.D.planNowego(stan, X.pid, dane('continue', '2026-08-01', 75, { dose: '2,4 mg / tydz.' })).wersje) await X.prawdziwy.savePatientNoteOnce(X.D.zakoduj(X.pid, v));
+    krok();
+    X.zapisz();
+    await X.koniec();
+    await vi.waitFor(() => expect(X.bledy()).toBe('Lek albo dawka się zmieniły. Sprawdź dane w oknie i zapisz ponownie.'));
+    expect([X.teksty('vdo-krotka')[0], (await X.wersje()).some((v) => v.dane.type === 'end')]).toEqual(['Wegovy · 2,4 mg / tydz.', false]);
+    X.zapisz();
+    await X.koniec();
+    expect([X.komunikat(), (await X.wersje()).find((v) => v.dane.type === 'end').dane.dose]).toEqual(['Zakończono leczenie: Wegovy.', '2,4 mg / tydz.']);
+  });
+
   it('drugie okno zakończyło leczenie: zdanie z dzisiejszych dat, bez zapisu', async () => {
     const X = await kartaZdarzen('nowa', { lista: TRWA });
     await X.otworz('Zakończ leczenie');
@@ -532,7 +564,7 @@ describe('zapis: co widać, gdy coś się nie uda', () => {
     await X.koniec();
     expect([X.komunikat(), await X.lista()]).toEqual(['Zapisano Kontynuację.', ['start 2026-10-25 74.5', `continue ${DZIEN} 74`]]);
     X.przycisk('Więcej').click();
-    expect(X.przyciski()).toEqual(['+ Kontynuacja', 'Więcej', 'Zakończ leczenie']);
+    expect(X.przyciski()).toEqual(['+ Kontynuacja', 'Więcej', 'Zmień lek', 'Zakończ leczenie']);
   });
 
   it('nowa wizyta się nie zapisała: „Nie zapisano.”, bo nie ma ani wizyty, ani wpisu', async () => {
@@ -602,14 +634,9 @@ describe('wiek, gdy nie ma daty urodzenia', () => {
     expect((await X.wersje()).at(-1).dane).toMatchObject({ ageYears: 11, ageMonths: 4 });
   });
 
-  it('„+ Kontynuacja”: to samo pole tylko przy włączonym przełączniku', async () => {
+  it('„+ Kontynuacja”: to samo pole', async () => {
     const start = { ...punktKarty('fikcyjny-1', '2026-05-10', { type: 'start' }), ageYears: 0, ageMonths: 0 }, U = await urzadzenie('A'), w = await nowaWizyta(U, '2026-11-10', undefined, undefined, [start]);
     const k = await karta(U, w.pid, 'bez', w.wizyta, { lista0: [start] });
-    k.przycisk('+\u00a0Kontynuacja').click();
-    expect(k.pole('vdoLata')).toBeNull();
-    k.wDialogu('Anuluj').click();
-    wlaczZdarzenia(k.w);
-    await k.rysuj();
     k.przycisk('+\u00a0Kontynuacja').click();
     k.wpisz({ vdoDate: '2026-11-05', vdoW: '71' });
     expect([widoczny(k.pole('vdoLata')), k.teksty('vdo-label')]).toEqual([true, expect.arrayContaining(['Wiek w dniu pomiaru'])]);
@@ -688,26 +715,34 @@ describe('pusta sekcja', () => {
     expect([stany.includes('nie-wiadomo'), stany.includes('starsza'), powod()]).toEqual([true, false, null]);
   });
 
+  it('leczenie tylko z notatek: „+ Włączenie”, gdy wiadomo, że wpisów nie ma; inaczej ostrzeżenie, a po błędzie „Spróbuj ponownie”', () => {
+    const dom = atrapaDokumentu(), node = (tag, klasa, tekst) => Object.assign(dom.createElement(tag), { className: klasa || '', textContent: tekst || '' });
+    const sekcja = new Function('node', 'button', 'slotEvents', 'slotTexts', 'renderSlotEvent', `${fragment('  function slotRetry(', '  function renderSlotEmpty(')} ${fragment('  function notesStart(', '  // „+ Włączenie”; nieaktywny')}
+      return (state) => { const view = { slotCheck: { state } }; return notesStart(view, { notes: true }) ? renderSlotNotes(view) : null; };`)(
+      node, (_v, tekst) => node('button', '', tekst), () => true, teksty(), (_v, _b, actions) => actions.appendChild(node('button', '', '+ Włączenie')));
+    const widac = (state) => { const s = sekcja(state); return s && [s.querySelectorAll('button').map((b) => b.textContent), /Nie dodawaj/.test(s.textContent)]; };
+    expect(['reading', 'empty', 'other', 'error', 'hidden', 'newest'].map(widac)).toEqual([null, [['+ Włączenie'], false], [['+ Włączenie'], false],
+      [['Spróbuj ponownie'], true], [['Spróbuj ponownie'], true], [[], true]]);
+  });
+
   const KARTA = plik('vilda_patient_treatment_ui.js');
   const fragment = (od, doTekstu) => { const i = KARTA.indexOf(od), j = KARTA.indexOf(doTekstu, i); if (i < 0 || j < 0) throw new Error(`nie znaleziono ${od}`); return KARTA.slice(i, j); };
-  function teksty(wlaczony) {
-    const w = { VildaOtyloscKartaUI: {}, VildaDziennikOtylosci: { ZDARZENIA_W_KARCIE: wlaczony } };
+  function teksty() {
+    const w = { VildaOtyloscKartaUI: {}, VildaDziennikOtylosci: { ZDARZENIA_W_KARCIE: true } };
     return new Function('w', `var dateLabel = (d) => d.split('-').reverse().join('.'), obesityApi = () => ({ wlaczenie() {} }); ${fragment('  function slotEvents(', '  function slotHost(')} ${fragment('  function slotTexts(', '  function renderSlotEmpty(')} return slotTexts;`)(w);
   }
-  it('siedem stanów sprawdzenia: przełącznik zmienia tylko „bez wpisów” i „wpisy w innej wizycie”', () => {
-    const nowe = teksty(true), dawne = teksty(false), stany = ['reading', 'empty', 'other', 'here', 'damaged', 'error', 'inny'];
-    const zmienione = stany.filter((state) => JSON.stringify(nowe({ state, date: '2026-10-20' })) !== JSON.stringify(dawne({ state, date: '2026-10-20' })));
-    expect(zmienione).toEqual(['empty', 'other']);
+  it('bez wpisów zostaje sam nagłówek; wpisy w innej wizycie: najpierw je sprawdź', () => {
+    const nowe = teksty();
     expect(nowe({ state: 'empty' })).toEqual(['Nie zapisano jeszcze wpisów leczenia.', '']);
     expect(nowe({ state: 'other', date: '2026-10-20' })[1]).toBe('Wpisy są w wizycie z\u00a020.10.2026. Sprawdź je, zanim dodasz Włączenie.');
   });
 });
 
 describe('„Ostatnia dawka” po zakończonym leczeniu', () => {
-  it('kafel zmienia nazwę tylko przy włączonym przełączniku', () => {
+  it('kafel zmienia nazwę tylko po Zakończeniu', () => {
     const auth = plik('vilda_auth_ui.js'), i = auth.indexOf('Ko_kafel(pods.zakonczone && '), wyrazenie = auth.slice(i + 'Ko_kafel('.length, auth.indexOf(',', i));
     expect(auth.split('Ko_kafel(pods.zakonczone && ')).toHaveLength(2);
-    const nazwa = (zakonczone, ZDARZENIA_W_KARCIE) => new Function('pods', 'i', `return ${wyrazenie};`)({ zakonczone }, { VildaDziennikOtylosci: { ZDARZENIA_W_KARCIE } });
-    expect([nazwa(true, true), nazwa(false, true), nazwa(true, false), nazwa(false, false)]).toEqual(['Ostatnia dawka', 'Aktualna dawka', 'Aktualna dawka', 'Aktualna dawka']);
+    const nazwa = (zakonczone) => new Function('pods', 'i', `return ${wyrazenie};`)({ zakonczone }, { VildaDziennikOtylosci: { ZDARZENIA_W_KARCIE: true } });
+    expect([nazwa(true), nazwa(false)]).toEqual(['Ostatnia dawka', 'Aktualna dawka']);
   });
 });

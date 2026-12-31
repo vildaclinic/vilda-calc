@@ -458,6 +458,8 @@ describe('Potwierdzenie przeniesienia wizyty do Kosza', () => {
     ['jeden wpis', { wpisy: ['Kontynuacja z 24.11.2026'] }, 'W tej wizycie dodano wpis leczenia otyłości: Kontynuacja z 24.11.2026. Wpis zostanie i nadal będzie się liczył. Jeśli jest błędny, najpierw usuń go w tej wizycie.'],
     ['trzy wpisy', { wpisy: ['Kontynuacja z 17.09.2026', 'Kontynuacja z 20.10.2026', 'Kontynuacja z 24.11.2026'] },
       'W tej wizycie dodano wpisy leczenia otyłości: Kontynuacja z 17.09.2026, Kontynuacja z 20.10.2026 i Kontynuacja z 24.11.2026. Wpisy zostaną i nadal będą się liczyły. Jeśli któryś jest błędny, najpierw usuń go w tej wizycie.'],
+    ['zmiana leku: tych wpisów nie usuwa się w wizycie', { wpisy: ['Zakończenie z 24.11.2026', 'Włączenie z 24.11.2026'] },
+      'W tej wizycie dodano wpisy leczenia otyłości: Zakończenie z 24.11.2026 i Włączenie z 24.11.2026. Wpisy zostaną i nadal będą się liczyły. Jeśli któryś jest błędny, najpierw popraw go albo usuń w sekcji „Leczenie otyłości”.'],
     ['wpisów nie da się odczytać', { wpisy: null }, 'Nie udało się sprawdzić, czy w tej wizycie dodano wpis leczenia otyłości. Jeśli tak, wpis zostanie i nadal będzie się liczył.'],
   ])('ostatni akapit: %s', async (_nazwa, dodatek, ostatni) => {
     const { doc, win } = okno();

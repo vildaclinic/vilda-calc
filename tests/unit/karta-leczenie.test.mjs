@@ -347,8 +347,8 @@ describe('P-KARTA-LECZENIE — wartości paska otyłości z tego samego rysunku 
   it('leczenie zakończone: stan „leczenie zakończone”, wartości na koniec (dawka punktu „Zakończenie” pusta → pominięta), bez pigułki', () => {
     const k = zbuduj({ obesityTherapyPoints: O_ZAKONCZONE });
     expect(k.paski[0]).toEqual(expect.objectContaining({ stan: 'leczenie zakończone', czesci: ['39 tyg.', 'BMI −13,8%'], pigulka: null }));
-    // Etap 2: „Aktualna dawka” — kafelek „Przeglądu” (dotąd pole siatki podsumowania), ta sama wartość „—”.
-    expect(k.karta.kafelki[0]).toEqual(expect.objectContaining({ k: 'Aktualna dawka', v: '—', sub: null }));
+    // Kafelek „Przeglądu”; po Zakończeniu nazywa się „Ostatnia dawka” (P-OTYLOSC-ZDARZENIA).
+    expect(k.karta.kafelki[0]).toEqual(expect.objectContaining({ k: 'Ostatnia dawka', v: '—', sub: null }));
     expect(k.tytul).toBe('Cykl zakończony — odpowiedź była wystarczająca wg ChPL');
   });
 });
@@ -854,7 +854,7 @@ describe('P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości: nagłówek, pr
     expect([jak.getAttribute('aria-expanded'), jak.getAttribute('aria-controls'), tresc.hidden]).toEqual(['false', tresc.id, true]);
     expect(tresc.children.map(tekst)).toEqual([
       'Wpis z pomiarem z gabinetu dodajesz w otwartej wizycie i jest z nią powiązany. Wpis z masą od pacjenta nie tworzy wizyty i nie zmienia jej pomiarów.',
-      'Włączenie, Zakończenie i zmianę leku edytujesz w monitorze DocPro — „Edytuj w DocPro →” przy wpisie otwiera go od razu na tym wpisie. Tu — Kontynuacje z pomiarem od pacjenta.',
+      'Włączenie, Zakończenie i zmianę leku dodajesz w Gabinecie, w otwartej wizycie: „+\u00a0Włączenie” albo „Więcej”. Edytujesz je w monitorze DocPro — „Edytuj w DocPro →” przy wpisie otwiera go od razu na tym wpisie. Tu — Kontynuacje z pomiarem od pacjenta.',
       'Wpisy z pomiarem z gabinetu poprawisz i usuniesz w Karcie pacjenta w Gabinecie, w otwartej wizycie.',
       'Wpisy z dawnych wizyt przeniesione ze źródłem „gabinet”.',
     ]);
@@ -941,25 +941,24 @@ describe('P-KARTA-LECZENIE, etap 2 — przypadki „Przeglądu” (wartości z t
     expect(k.karta.el.children.indexOf(ostrzezenie)).toBeLessThan(k.karta.el.children.indexOf(k.karta.el.querySelector('.vilda-ko-seg')));
   });
 
-  it('zakończone: ta sama karta i przełącznik; „+ Kontynuacja” (aria-disabled) z wyjaśnieniem DZ-5 nad przełącznikiem — w każdym widoku', () => {
-    const k = zbuduj({ obesityTherapyPoints: O_ZAKONCZONE });
+  it('zakończone: ta sama karta i przełącznik; poza Gabinetem „+ Włączenie” nieaktywne, z powodem nad przełącznikiem — w każdym widoku', () => {
+    const K = karta({});
+    K.okno.addEventListener = () => {};
+    loadBrowserScript('vilda_otylosc_karta_ui.js', K.okno);
+    const k = zbuduj({ obesityTherapyPoints: O_ZAKONCZONE }, [], { K });
     const c = k.karta;
     expect(tekst(c.el.querySelector('.vilda-gh-summary-chip'))).toBe('leczenie zakończone');
     expect(c.przelacznik).toEqual(['Przegląd', 'Wpisy (3)', 'Analiza']);
     const glowa = c.el.children[0];
-    const dodaj = glowa.querySelector('.vdo-add');
-    expect(dodaj.getAttribute('aria-disabled')).toBe('true');
-    expect(dodaj.getAttribute('aria-describedby')).toBe('vdoAddWhy');
-    expect(tekst(glowa.querySelector('#vdoAddWhy'))).toBe('Brak aktywnego cyklu — nowy cykl zaczyna się od Włączenia przy wizycie.');
-    expect(glowa.querySelectorAll('.vdo-btn-docpro').map(tekst)).toEqual(['Włączenie w DocPro →']);
+    const wlacz = glowa.querySelector('[data-zdarzenie="wlacz"]');
+    expect([glowa.querySelector('.vdo-add'), wlacz.getAttribute('aria-disabled')]).toEqual([null, 'true']);
+    expect(tekst(glowa.querySelector(`#${wlacz.getAttribute('aria-describedby')}`))).toBe('Włączenie dodasz w Gabinecie, w otwartej wizycie.');
+    expect(glowa.querySelectorAll('.vdo-btn-docpro')).toHaveLength(0);
     const komunikat = c.el.children[1];
     expect([komunikat.className, komunikat.getAttribute('hidden')]).toEqual(['vdo-msg', '']);
-    dodaj.click(); // w „Przeglądzie”
-    expect([komunikat.className, komunikat.hidden]).toEqual(['vdo-msg vdo-msg-warn', false]);
-    expect(tekst(komunikat)).toBe('Brak aktywnego cyklu leczenia — nowy cykl zaczyna się od Włączenia, które dodajesz w DocPro przy wizycie („Włączenie w DocPro →”).');
+    wlacz.click();
     expect(k.r.tresc.ownerDocument.body.querySelectorAll('.vdo-dialog')).toHaveLength(0);
-    expect(c.widok('wpisy').querySelector('.vdo-msg-warn')).toBeNull(); // nie w ukrytym widoku „Wpisy”
-    expect(c.kafelki[0]).toEqual({ k: 'Aktualna dawka', v: '—', sub: null, kolor: null });
+    expect(c.kafelki[0]).toEqual({ k: 'Ostatnia dawka', v: '—', sub: null, kolor: null });
     expect(c.linia).toBe('✓Cykl zakończony — odpowiedź była wystarczająca wg ChPLCykl zakończony 17.11.2026 — ocena na dzień Zakończenia, bez zaleceń na dziś.Szczegóły oceny');
   });
 
@@ -2590,7 +2589,7 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
   });
 
   describe('Włączenia brakuje przez dwie wersje wpisu — Karta nie radzi go dopisać', () => {
-    const RADA = 'Dodaj go w monitorze DocPro';
+    const RADA = 'Dopisz je w otwartej wizycie: „Więcej” › „Dopisz Włączenie” — tylko z udokumentowaną masą i datą';
     it.each([
       ['nowsza wersja Kontynuacji jest Zakończeniem', [...LECZENIE, W('continue', '2026-11-30', 7, 73.6, 162)], 1, { weight: 77.4 }, { type: 'end' }, '10.08.2026'],
       ['nowsza wersja Włączenia ma rodzaj Kontynuacja', LECZENIE, 0, { weight: 80.4 }, { type: 'continue' }, '06.04.2026'],
@@ -2601,7 +2600,8 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
       expect(k.karta.el.textContent).toContain(`Punktu „Włączenie” może brakować tylko dlatego, że wpis z ${data} ma dwie wersje. `
         + 'Najpierw wybierz prawidłową (przycisk „Wybierz wersję”)');
       expect(k.karta.el.textContent).not.toContain(RADA);
-      expect(k.karta.el.textContent).not.toContain('dodaj w monitorze DocPro „Włączenie”');
+      expect(k.karta.el.textContent).not.toContain('„Dopisz Włączenie” (tylko');
+      expect(k.karta.el.textContent).toContain('a dopiero potem dopisuj Włączenie.');
       expect(opis(k)).toMatch(/\(przycisk „Wybierz wersję”\)\.$/); // bez obietnicy oceny — nie wiadomo, czy wróci
     });
 
@@ -2617,6 +2617,9 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
     it('Włączenia naprawdę brakuje: rada zostaje, także przy dwóch wersjach innego wpisu', () => {
       const bez = [LECZENIE[1], LECZENIE[2]];
       expect(kartaZ(bez).karta.el.textContent).toContain(RADA);
+      // Zakończonego leczenia w Karcie nie da się uzupełnić: rada prowadzi do DocPro.
+      const zakonczone = kartaZ([...bez, W('end', '2026-12-01', 7, 74, 162)]).karta.el.textContent;
+      expect([zakonczone.includes('Dodaj go w monitorze DocPro (także wstecznie)'), zakonczone.includes('„Dopisz Włączenie”')]).toEqual([true, false]);
       const k = kartaZ(bez, 0, { weight: 77.4 }, { weight: 76.8 });
       expect(k.tytul).toBe('Ocena wstrzymana — dwie wersje wpisu z 10.08.2026');
       expect(k.karta.el.textContent).toContain(RADA);
@@ -3045,6 +3048,7 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
     // Od PR C etapu 4 wpisy z gabinetu zmienia się tylko w Gabinecie, w otwartej wizycie; tu trwa fikcyjna, zapisana wizyta.
     const wizyta = { version: 1, visitId: '11111111-1111-4111-8111-111111111111', clinicalDateISO: '2026-12-08' };
     K.okno.addEventListener = () => {};
+    K.okno.setTimeout = () => 0; // pierwszy odczyt najnowszej wizyty nie ma tu znaczenia
     K.okno.VildaHomeEncounter = { state: () => ({ mode: 'edit', snapshotId: 'fikcyjny-zapis', visitId: wizyta.visitId }), applyObesityEntry: async () => true };
     loadBrowserScript('vilda_otylosc_karta_ui.js', K.okno);
     const wWizycie = { prezentacja: 'gabinet', captureVisitBinding: () => ({ visitContext: wizyta, isCurrent: () => true, ensureRecorded: async () => true }) };
@@ -3231,7 +3235,7 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
       const d = dziennik([START, WIZYTA, W('end', '2026-09-01', 8, 75)]), o = okno(d, '2026-07-14');
       o.pole('vdoDate').value = '2026-10-05';
       await o.zapisz();
-      expect(o.msg()).toEqual(['err', 'Ta data nie należy do aktywnego cyklu leczenia. Nowy cykl zaczyna się od Włączenia — dodaj je w DocPro przy wizycie.']);
+      expect(o.msg()).toEqual(['err', 'Ta data nie należy do aktywnego cyklu leczenia. Nowy cykl zaczyna się od Włączenia.']);
       expect(dni(d)).toEqual(['2026-04-14', '2026-07-14', '2026-09-01']);
     });
   });
