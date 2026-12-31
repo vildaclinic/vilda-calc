@@ -66023,7 +66023,8 @@ PRO, których formularz Free nie zna. Teraz sejf je zachowuje, zamiast odmawiać
 - Nowa wizyta i poprawka z formularza Free to nowa wersja. Wersje zapisane na PRO zostają bez zmian.
 - Formularz Free osoby dorosłej nie ma tabeli pomiarów PRO (`advanced.data.measurements`). Jej brak nie
   oznacza usunięcia: zapis przejmuje tabelę z tej samej wizyty albo, w nowej wizycie, z ostatniego
-  zapisu. Tak samo zostają ślady usunięcia (`removedMeasurements`). Dotyczy to każdej karty z taką tabelą.
+  zapisu (z wizyty, z której ją otwarto, gdy jest późniejsza). Przejmuje samą tabelę: wiek kostny i
+  pozostałe pola pochodzą z formularza, więc dawny wiek kostny nie staje się wynikiem nowej wizyty. Tak samo zostają ślady usunięcia (`removedMeasurements`). Dotyczy to każdej karty z taką tabelą.
 - Zapis w miejscu (korekta pomiaru w Karcie) zachowuje też dziennik PRO razem z oryginałami.
 - Pomiary nie przechodzą same między PRO i Free. Tabela PRO nie zasila obliczeń Free, a pomiary z Free
   zostają w `growthBasic`. Po powrocie na PRO „Sprawdź pomiary” pyta tylko o te z Free.

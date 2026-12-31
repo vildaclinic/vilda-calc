@@ -80,6 +80,39 @@ describe('Free • karta zapisana na PRO', () => {
     expect((await glowa()).payload.advanced.data.measurements).toEqual([]);
   });
 
+  it('formularz bez wieku kostnego i rodziców: z karty wraca tylko tabela, a dawny wiek kostny nie staje się wynikiem nowej wizyty', async () => {
+    const d = await urzadzenieKonta(), { v } = d, kosc = (years, atAgeMonths) => ({ years, atAgeMonths });
+    const badanie = (current, last) => ({ version: 1, current, last });
+    const pola = (kontekst, rows) => ({ advanced: { motherHeight: null, fatherHeight: null, boneAgeYears: kontekst.current?.years ?? null,
+      boneAgeContext: kontekst, data: { ...(rows ? { measurements: rows } : {}), boneAgeContext: kontekst } } });
+    const { patientId: id } = await v.savePatient(karta(wizyta('2026-10-17'), 41, 4, 72, pola(badanie(kosc(12.5, 496), kosc(11.5, 480)), kopia(PRO))), { dedup: false });
+    d.win.VildaGrowthMode = plan('free');
+    const { payload } = (await v.getPatient(id)).snapshots[0];
+    await v.savePatient(karta(wizyta('2026-12-17'), 41, 6, 73, pola(badanie(null, kosc(12.5, 496)))), { patientId: id, baselinePayload: payload });
+    const { snapshotId, payload: nowa } = (await v.getPatient(id)).snapshots[0];
+    expect(nowa.advanced.data.measurements).toEqual(PRO);
+    expect(nowa.advanced.boneAgeYears).toBeNull();
+    expect(nowa.advanced.boneAgeContext).toMatchObject({ current: null, last: { years: 12.5, atAgeMonths: 496 } });
+    // Poprawka tej wizyty w miejscu: zostaje to, co lekarz wpisał, a tabela PRO nie ginie.
+    const poprawka = { ...kopia(nowa), advanced: { motherHeight: null, testicularVolume: '20', data: {} } };
+    await v.updateSnapshotPayload(id, snapshotId, poprawka);
+    expect((await v.getPatient(id)).snapshots[0].payload.advanced).toEqual({ motherHeight: null, testicularVolume: '20', data: { measurements: PRO } });
+  });
+
+  it('po ponownym zapisie dawnej wizyty nowa wizyta bierze tabelę i ślady z późniejszej, z której ją otwarto', async () => {
+    const { v, id, pierwszy, drugi, dawna, glowa } = await zPro(), karty = (await v.getPatient(id)).snapshots;
+    const z = klucz => kopia(karty.find(row => row.snapshotId === klucz).payload);
+    v.setSaveConflictResolver(async () => 'nadpisz');
+    await v.savePatient(karta(dawna, 41, 0, 71.5), { patientId: id, baselinePayload: z(pierwszy), skipAdvancedAntiClobber: true });
+    expect((await glowa()).payload.advanced.data.measurements).toEqual([PRO[0]]);
+    await new Promise(resolve => { setTimeout(resolve, 5); });
+    await v.savePatient(karta(wizyta('2026-12-17'), 41, 6, 73), { patientId: id, baselinePayload: z(drugi) });
+    const { payload } = await glowa();
+    expect(payload.user.weight).toBe(73);
+    expect(payload.advanced.data.measurements).toEqual(PRO);
+    expect(payload.removedMeasurements).toEqual(usuniete);
+  });
+
   it('poprawka w miejscu zachowuje dziennik i tabelę PRO, a Free widzi potem także swoje pomiary', async () => {
     const { d, v, id, drugi, sejf } = await zPro(), przed = (await sejf())[drugi];
     const read = async () => (await v.getPatient(id)).snapshots.find(row => row.snapshotId === drugi);

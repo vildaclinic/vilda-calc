@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // P-FREE-PO-PRO. The outermost public vault layer: a Free account saves a patient whose chart was saved on PRO, and the
 // chart keeps its PRO measurements and log. recovery-wait-vault-delta.mjs removes it first and applies it last.
 const base = '164732705f00c70d7e6b5c190a0cba3ca894f2b077219fe25a4ac8c8780fff7f';
-const integrated = '6a1eaf4712c81713b064a446933e0f9849c66cb0943aa214d5b37862cdae01e4';
+const integrated = '92bce6c51ea09e9352958e13268f4770ce37bdd9330663f9a0821e83cf9d4723';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./free-po-pro-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'function GrowthKeepPro(';
