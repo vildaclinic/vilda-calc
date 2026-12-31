@@ -107,8 +107,8 @@
       "sha256": "17149156e6dc761d03702aafc88fda669a7cac2c8fce40a3381c4febbd8deb72"
     },
     {
-      "path": "vilda_home_diet.js?v=13",
-      "sha256": "9ca3d427b95cbd4ad4c4194cc10ccacca06d6d09efe782c00fe2cad597f8c741"
+      "path": "vilda_home_diet.js?v=14",
+      "sha256": "1ec2d6e5f296ecfa52dc522e648f30c4d9d4fbd5514b16b15b5484639c30c6e5"
     },
     {
       "path": "vilda_home_diet_bmi.css?v=1",
@@ -336,9 +336,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-6c2bc48d16b2.json",
-    "sha256": "6c2bc48d16b26ad081c43f566f1f2c19d90decffc7d3aeb63178ba4e410b49e1",
-    "byteLength": 4158125
+    "path": "runtime/visit-ui-precache/precache-9f8f97b5dd8e.json",
+    "sha256": "9f8f97b5dd8e0e6e5e5e967914d0964c0f2e36bb88df02d0d59568e906a1eda9",
+    "byteLength": 4158349
   },
   "historicalPacks": [
     {
@@ -1250,6 +1250,11 @@
       "path": "runtime/visit-ui-precache/precache-baa00186cf33.json",
       "sha256": "baa00186cf3370b6ecd39a7e5745027b9fdc48c4f98a06101f039a5068f8ad26",
       "byteLength": 4157513
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-6c2bc48d16b2.json",
+      "sha256": "6c2bc48d16b26ad081c43f566f1f2c19d90decffc7d3aeb63178ba4e410b49e1",
+      "byteLength": 4158125
     }
   ]
 }
