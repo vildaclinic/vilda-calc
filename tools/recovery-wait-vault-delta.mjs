@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // P-ODZYSKIWANIE-Z-OCZEKIWANIEM. The outermost public vault layer, applied after the growth recovery layer: signing in with
 // the written V4 code understands the server's waiting time and case number. Reviewed in the readable fragment.
 const base = '7f6819623b69b07c019ae551f122fccefbbdbe155143bfd4d71e00985aa4563e';
-const integrated = 'c51a163b7c37ed924955b924b553c493678fb330175eead7418d43cb33b68319';
+const integrated = '3b5828282bd545b3ae8e81bc41a02a04a28b1a9aae5a43e24eb745dbc735bfe1';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./recovery-wait-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'function SyncEpochCase(';
@@ -78,7 +78,7 @@ const edits = [
   // Moving a visit to the trash stamps the content with that moment. The marker keeps the content's own time as well, so that a trash copy
   // does not replace a later content of a visit which is back in the record, and never leaves its marker there.
   ['count: live.length, index, pinned: !!row.payload._pinned};', 'count: live.length, index, pinned: !!row.payload._pinned, own: Bgw_stan(row, row.payload).cz};'],
-  ["      if (c && typeof c === 'object') { zrodlo = c; cz = Bpk_cz(pk.t); }\n", "      if (c && typeof c === 'object') {\n        const kosz = c._visitTrashGroup, chwila = kosz && typeof kosz.own === 'string' && kosz.own || Bpk_cz(pk.t);\n        if (chwila > st.cz) { zrodlo = Object.assign({}, c); delete zrodlo._visitTrashGroup; cz = chwila; }\n      }\n"],
+  ["      if (c && typeof c === 'object') { zrodlo = c; cz = Bpk_cz(pk.t); }\n", "      if (c && typeof c === 'object') {\n        const kosz = c._visitTrashGroup, chwila = kosz && typeof kosz.own === 'string' && kosz.own || Bpk_cz(pk.t);\n        if (chwila > st.cz) {\n          zrodlo = Object.assign({}, c); delete zrodlo._visitTrashGroup; cz = chwila;\n          // Dwie niezalezne poprawki: jak bez Kosza, obie zostaja do porownania.\n          if (kosz && VisitCorrectionPair(zrodlo, t)) {\n            const razem = await VisitCorrectionMerge({ snapshotId: e.snapshotId, patientId: patientId, rev: mt(pk.t.o), updatedAtISO: chwila, savedAtISO: lokalna.savedAtISO, payload: Bgw_ustaw(zrodlo, chwila, null) }, lokalna, t, patientId);\n            if (razem && razem.tresc && razem.tresc._visitCorrection.alternatives.length) { zrodlo = razem.tresc; cz = Bgw_stan(razem.rekord, zrodlo).cz; }\n          }\n        }\n      }\n"],
   ["      if (t2 && typeof t2 === 'object') { const s2 = Bgw_stan(pk.t.o, t2); zr = { t: t2, o: pk.t.o, cz: Bpk_cz(pk.t), rej: { pin: s2.pin, at: s2.at } }; }\n", "      if (t2 && typeof t2 === 'object') {\n        const s2 = Bgw_stan(pk.t.o, t2), kosz = t2._visitTrashGroup, chwila = kosz && typeof kosz.own === 'string' && kosz.own || Bpk_cz(pk.t), t3 = Object.assign({}, t2);\n        delete t3._visitTrashGroup;\n        if (lepsza(chwila)) zr = { t: kosz ? Bgw_ustaw(t3, chwila, { pin: s2.pin, at: s2.at }) : t2, o: pk.t.o, cz: chwila, rej: { pin: s2.pin, at: s2.at } };\n      }\n"],
   // A visit coming back from the trash through an older version takes today's personal data in the same transaction.
   ['        const restored = [];\n        for (const {entry, payload, marker} of group) {', '        const restored = [], person = options.older ? await OlderVersionSource(rows, original, patientId, options.chosen) : null;\n        guard();\n        for (const {entry, payload, marker} of group) {'],

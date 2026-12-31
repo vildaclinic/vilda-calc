@@ -678,7 +678,7 @@
   // ---- Starsze wersje kartoteki ----------------------------------------------------------------------------------
   /* P-STARSZE-WERSJE. Oglądanie i porównanie niczego nie zapisują. Wybrane dane wracają jako nowe zmiany, po zapisaniu kopii obecnej
      kartoteki. Odszyfrowana wersja jest tylko w pamięci otwartego okna i znika z jego zamknięciem albo z blokadą konta. */
-  const ODMIANY = { karta: ['karta', 'karty', 'kart'], wizyta: ['wizyta', 'wizyty', 'wizyt'], notatka: ['notatka', 'notatki', 'notatek'] };
+  const ODMIANY = { karta: ['karta', 'karty', 'kart'], wizyta: ['wizyta', 'wizyty', 'wizyt'], notatka: ['notatka', 'notatki', 'notatek'], rok: ['rok', 'lata', 'lat'], miesiac: ['miesiąc', 'miesiące', 'miesięcy'] };
   function ile(n, slowo) {
     const [jedna, kilka, wiele] = ODMIANY[slowo];
     return n + ' ' + (n === 1 ? jedna : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? kilka : wiele);
@@ -942,8 +942,9 @@
   function ekranRoznicy(p) {
     const { x, klucz } = p, wstecz = przycisk('Wstecz', () => wrocDoPorownania(klucz), 'ghost');
     if (p.rodzaj === 'changedNotes') {
-      const inne = ['title', 'body', 'date'].every(y => x.now[y] === x.then[y]);
-      const strona = (nazwa, n) => [dzial(nazwa), n.date ? opis('Data: ' + dataWizyty(n.date)) : null, n.title ? el('p', { class: 'vilda-kod-tresc' }, [el('strong', { text: n.title })]) : null, el('p', { class: 'vilda-kod-tresc', text: n.body || 'Bez treści.' })];
+      const inne = ['title', 'body', 'date', 'age'].every(y => x.now[y] === x.then[y]), innyWiek = x.now.age !== x.then.age;
+      const wiek = n => typeof n !== 'number' ? 'nie podano' : [n >= 12 ? ile(Math.floor(n / 12), 'rok') : '', n % 12 || !n ? ile(n % 12, 'miesiac') : ''].filter(Boolean).join(' i ');
+      const strona = (nazwa, n) => [dzial(nazwa), n.date ? opis('Data: ' + dataWizyty(n.date)) : null, innyWiek ? opis('Wiek pacjenta: ' + wiek(n.age)) : null, n.title ? el('p', { class: 'vilda-kod-tresc' }, [el('strong', { text: n.title })]) : null, el('p', { class: 'vilda-kod-tresc', text: n.body || 'Bez treści.' })];
       pokaz([tytul(x.name, 'notatka'), ...strona('Obecna', x.now), ...strona('Z tej wersji', x.then), inne ? uwaga('', 'Tytuł, treść i data są takie same. Różnią się pozostałe dane tej notatki, na przykład wynik, lek albo termin.') : null, uwaga('', 'Notatek nie da się tędy podmienić. Potrzebny fragment możesz skopiować do nowej notatki.'),
         el('div', { class: 'vilda-auth-actions' }, [wstecz])], 'starsze');
       return;
