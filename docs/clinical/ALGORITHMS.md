@@ -25190,7 +25190,7 @@ Ta część raty:
   kafelki zależne od kryterium — „Redukcja do oceny” i „Próg ChPL”. Liczby przebiegu (masa, redukcja masy i BMI, tempo,
   czas leczenia) zostają — to pomiary, nie ocena wg ChPL;
 - gdy pierwsza niezgodność cyklu jest innego rodzaju (dwa Włączenia, wizyta przed Włączeniem), a `zmiana-substancji` stoi
-  dalej na liście, opis werdyktu dokłada po opisie pierwszej niezgodności „Ponadto: zmiana substancji czynnej w trakcie
+  dalej na liście, opis werdyktu dokładał (do etapu 6, PR 6c; dziś mówi o tym pasek porządkowania) po opisie pierwszej niezgodności „Ponadto: zmiana substancji czynnej w trakcie
   cyklu ({Z} do {dZ} → {NA} od {dNa}) bez Zakończenia między nimi.” (pierwsze przejście, `Ob_bp`) — bez tego zdanie
   o progach różnych dla każdej substancji nie miałoby w tekście podstawy (nie padała nazwa żadnego leku). Nota na karcie
   zostaje przy pierwszej niezgodności — po jej poprawieniu pokaże przejście substancji;
@@ -54759,8 +54759,31 @@ z których liczą się oceny. Każde działanie dopisuje wersję; poprzednie zos
 | usunięte Zakończenie z dnia Włączenia, które rozdziela jedno leczenie | jedno leczenie; powrotu nie ma i okno to mówi |
 | usunięta zmiana leku, odświeżona strona, „Przywróć” | oba wpisy wracają, lista „lek X” z nowym lekiem |
 
+**Porządkowanie zapisu w Karcie** (etap 6, PR 6c, 2026-12-31; akceptacja kliniczna właściciela 2027-01-01). Wzory, progi i reguły cykli bez zmian. Karta niczego nie naprawia sama: pasek otwiera okno, a zapisuje lekarz.
+
+- *Wybór.* Problemy idą w stałej kolejności: brak daty, potem niezgodności `podziel`, potem zmiana leku zapisana w połowie. Przycisk ma tylko naprawa, którą przyjmują reguły.
+  Różny lek nigdy nie daje „Zmień na Kontynuację”; lek, który później wraca, daje „Popraw lek”. Po zmianie leku dawka jest pusta.
+  Naprawa, po której ten sam problem by został, nie jest zapisywana.
+- *Dawka w dopisywanym Zakończeniu.* Ostatnia zapisana w tym leczeniu przy kończonym leku. Wpis bez nazwy leku należy do leku wpisu przed nim. Gdy tego leku nie zapisano z dawką, pole zostaje puste.
+- *Próba bez wzrostu.* Gdy dziecko nie ma wzrostu we wpisie, do samej próby reguł wstawiany jest wzrost zastępczy. Nie trafia do okna ani do zapisu.
+- *Wpływ na wyświetlaną ocenę.* Przy pasku pole oceny mówi tylko „Ocena wg ChPL wstrzymana. Policzy się po uporządkowaniu zapisu.” **Nowe:** obejmuje to także leczenie, w którym Włączenie
+  albo Zakończenie nie ma daty (dotąd ocena liczyła się z wieku), i zmianę leku zapisaną w połowie. Czeka ocena każdego leczenia z problemem, także gdy pasek pokazuje najpierw inne. Szczegóły niezgodności („Ponadto…”, `Ob_bp` z raty 4) zniknęły z werdyktu; mówi o nich pasek.
+- *Nazwa leczenia.* Nagłówek cyklu i Karty bierze ostatni znany lek, nie lek Włączenia. Oceny to nie dotyczy.
+- *Dwie wersje wpisu.* Mają pierwszeństwo przed porządkowaniem. Monitor DocPro nie pozwala zmienić takiego wpisu (M13).
+
+| Przypadek (dane fikcyjne) | Oczekiwany wynik |
+|---|---|
+| Włączenie Wegovy 10.03, Włączenie Saxendy 14.07 | „Dopisz Zakończenie Wegovy” z datą i pomiarem 14.07; potem dwa leczenia, ocena Saxendy od 14.07 |
+| Włączenie Wegovy 10.03 i 14.07 | „Zmień drugie na Kontynuację”: jedno leczenie od 10.03; „Była przerwa w leczeniu”: dwa leczenia |
+| Włączenie Wegovy, Kontynuacja Saxendy 14.07 | „Zapisz zmianę leku”: Zakończenie Wegovy i Włączenie Saxendy 14.07 |
+| to samo, zapis przerwany po pierwszym wpisie | „14.07.2026 zakończono Wegovy, a Włączenia Saxendy nie zapisano.” → „Zmień wpis na Włączenie” |
+| Wegovy, Saxenda, Wegovy bez zmian leku | „Popraw lek” na wpisie z Saxendą |
+| Włączenie Wegovy 1 mg, Kontynuacja Saxendy bez dawki, Włączenie Mounjaro | „Dopisz Zakończenie Saxendy” bez dawki, nie „1 mg” |
+| Kontynuacje 10.01 i 10.02, Włączenie 10.03; druga poprawiona na 10.03 | zapis przyjęty; pasek przechodzi do wpisu z 10.01 |
+| trzy Włączenia w jednym leczeniu | samo zdanie, bez przycisku |
+
 **Testy.** Etap 6: `otylosc-uniewaznienie`, `otylosc-zdarzenia-zapis`, `otylosc-zdarzenia-plan`, `whole-visit-trash`, `otylosc-poprawianie`, `otylosc-usuwanie`, `otylosc-pytania-roznicowy` (Karta wobec produkcyjnego monitora, także 1500 losowych poprawek), e2e `otylosc-zdarzenia-okna`. Jednostkowe na prawdziwym sejfie i dzienniku: `otylosc-podpowiedz-leku`, `otylosc-wizyta-reguly`, `otylosc-karta-teksty`,
-`otylosc-karta-zapis`. W przeglądarce: `otylosc-kontynuacja-wizyta.spec.mjs`, `otylosc-kontynuacja-wizyta-mobile.spec.mjs` i
+`otylosc-karta-zapis`; PR 6c: `otylosc-porzadek-zapisu`, `otylosc-porzadek-karta`, `monitor-otylosci-dziennik`. W przeglądarce: `otylosc-kontynuacja-wizyta.spec.mjs`, `otylosc-kontynuacja-wizyta-mobile.spec.mjs` i
 `otylosc-kontynuacja-wizyta-offline.spec.mjs`. Testy nie są dowodem poprawności medycznej.
 
 ## Leczenie otyłości — mniej testów w przeglądarce (P-OTYLOSC-MNIEJ-TESTOW, tylko testy, 2026-12-30)
