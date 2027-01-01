@@ -1663,3 +1663,59 @@ describe('zabezpieczenia kolejki i niezapisanych zmian', () => {
     expect(h.lista()).toEqual(CZTERY);
   });
 });
+
+// M13 (P-OTYLOSC-DO-KARTY, etap 6, PR 6c): monitor zna dwie wersje wpisu, zanim lekarz zacznie go zmieniać.
+describe('wpis z dwiema wersjami (M13)', () => {
+  const DWIE = 'Ten wpis ma dwie wersje (poprawiony na dwóch urządzeniach albo w dwóch kartach) — wybierz prawidłową w Karcie pacjenta, „Wpisy leczenia”. W dzienniku nic nie zapisano.';
+  /** Dwie poprawki wpisu z 04.08.2026 z dwóch urządzeń; `wczytaj` — monitor już o nich wie. */
+  async function dwieWersje(wczytaj = true, przed = async () => {}) {
+    const h = strona(); await h.gotowe;
+    await h.popraw('p-sie', { obesityWeight: '77,1' });
+    const id = h.id('2026-08-04'), stan = await h.D.wczytaj(PID, [], { vault: h.V });
+    await przed(h, id);
+    for (const weight of [76.8, 76.2]) {
+      await h.V.savePatientNoteOnce(h.D.zakoduj(PID, h.D.planDzialania(stan, PID, { rodzaj: 'popraw', id, dane: { ...stan.punkty[1], weight } }).wersje.at(-1)));
+    }
+    if (wczytaj) await h.wczytaj(null);
+    const slad = { pytania: 0, zmiany: [], notatek: h.s.notatki.length, lista: h.lista() };
+    h.window.confirm = () => { slad.pytania += 1; return true; };
+    h.window.VildaSaveStatusIndicator = { notifyExternalChange: (t) => { slad.zmiany.push(t); } }; // tak monitor oznacza wizytę jako zmienioną
+    return { h, id, slad };
+  }
+  const bezZmian = ({ h, slad }) => expect([h.komunikat(), slad.pytania, slad.zmiany, h.s.notatki.length, h.lista()]).toEqual([DWIE, 0, [], slad.notatek, slad.lista]);
+
+  it('tabela oznacza wpis pod datą; inne wpisy bez oznaczenia', async () => {
+    const { h } = await dwieWersje();
+    const daty = h.document.getElementById('obesityTherapyTableWrap').wszystkie().filter((e) => e.className === 'obm-date').map((e) => e.textContent);
+    expect(daty.filter((t) => t === 'dwie wersje wpisu')).toHaveLength(1);
+    expect(daty[daty.indexOf('dwie wersje wpisu') - 1]).toBe('04.08.2026');
+  });
+
+  it('✕ i ✎: odmowa od razu, bez pytania, bez pól edycji i bez oznaczania wizyty jako zmienionej', async () => {
+    const x = await dwieWersje();
+    await x.h.usun(x.id);
+    bezZmian(x);
+    x.h.window.obesityEditTherapyPoint(x.id);
+    expect(x.h.window.obesityTherapyPointEditingId()).toBeFalsy();
+    bezZmian(x);
+  });
+
+  it('druga wersja dotarła w trakcie edycji: „Zapisz” odmawia, a wpisane pola zostają', async () => {
+    const x = await dwieWersje(false, async (h, id) => { h.window.obesityEditTherapyPoint(id); h.document.getElementById('obesityWeight').value = '70'; });
+    await x.h.wczytaj(null);
+    x.h.window.obesitySaveTherapyPointEdit('continue'); await chwila(5);
+    bezZmian(x);
+    expect(x.h.document.getElementById('obesityWeight').value).toBe('70');
+  });
+
+  it('po wyborze wersji w Karcie monitor znów pozwala poprawić wpis', async () => {
+    const { h, id, slad } = await dwieWersje();
+    const stan = await h.D.wczytaj(PID, [], { vault: h.V }), wpis = h.D.wpisPoId(stan, id);
+    const plan = h.D.planRozstrzygniecia(stan, PID, id, wpis.liscie[0].id);
+    for (const v of plan.wersje) await h.V.savePatientNoteOnce(h.D.zakoduj(PID, v));
+    await h.wczytaj(null);
+    await h.popraw(id, { obesityWeight: '76,5' });
+    expect([h.komunikat(), slad.zmiany]).toEqual([ZAPISANO, ['obesity-point-edited']]);
+    expect(h.lista()).toContain('continue 2026-08-04 76.5');
+  });
+});

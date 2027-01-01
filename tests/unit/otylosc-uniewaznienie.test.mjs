@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { krok, ustawZegar, urzadzenie, wymiana } from '../support/flota-dziennika.mjs';
+import { DZIEN, kartaZdarzen } from '../support/karta-zdarzen-otylosci.mjs';
+import { punkt } from '../support/wizyta-listy-otylosci.mjs';
 import { D, START, V1, dane, karta, notatki, nowaWizyta, pacjent, wizytaZ } from '../support/karta-wpisow-otylosci.mjs';
 
 // P-OTYLOSC-DO-KARTY, etap 6, PR 6a (docs/OTYLOSC_ETAP6_USTALENIA.md): unieważnienie wpisu w dzienniku i w Karcie oraz blokady.
@@ -283,5 +285,120 @@ describe('Karta', () => {
     expect(t.match(/Przyczyna/g)).toHaveLength(2);
     expect(t).toMatch(/Przyczyna:?\s*—/);
     expect(t).toMatch(/Przyczyna:?\s*Fikcyjny powód/);
+  });
+});
+
+// PR 6c: małe okno „Unieważnij” za przełącznikiem UNIEWAZNIANIE_W_KARCIE. Tu przełącznik jest włączony tylko w module testu; w aplikacji
+// zostaje wyłączony do osobnego PR (6d), a lekarz widzi „Edytuj w DocPro →”.
+describe('okno „Unieważnij” w Karcie', () => {
+  const SAX = { drug: 'Saxenda (liraglutyd) – s.c. 1×/dobę', substance: 'Liraglutyd (agonista receptora GLP‑1)', dose: '3,0 mg / dobę' };
+  const WL = punkt('fikc-1', 'start', '2026-03-10', 80), KO = punkt('fikc-2', 'continue', '2026-06-10', 76), ZA = punkt('fikc-3', 'end', '2026-09-08', 75);
+  const ZMIANA = [WL, { ...ZA, dateISO: '2026-06-10' }, punkt('fikc-4', 'start', '2026-06-10', 75, SAX)], KTO = 'Fikcyjna Lustrzana · Wegovy';
+  const wlaczone = (lista, gdzie = 'edycja', inne = {}) => kartaZdarzen(gdzie, { lista, uniewaznianie: true, ...inne });
+  const otworz = (X, nazwa) => {
+    X.przyWpisie(`Unieważnij ${nazwa}`).click();
+    return [...X.teksty('vdo-dialog-title'), ...X.teksty('vdo-dialog-sub'), ...X.okno().querySelectorAll('.vdo-male-t p').map((x) => x.textContent)];
+  };
+  const zaznacz = (X, kod) => { const r = X.pole(`vdoPrzyczyna-${kod}`); r.checked = true; r.dispatch('change'); };
+  const zatwierdz = async (X) => { X.wOknie('Unieważnij').click(); await X.koniec(); };
+
+  it('przełącznik wyłączony (tak jest w aplikacji): „Edytuj w DocPro →” i żadnego okna; dziennik odmawia zapisu', async () => {
+    const X = await kartaZdarzen('edycja', { lista: [WL, KO] });
+    expect(X.D.UNIEWAZNIANIE_W_KARCIE).toBe(false);
+    expect([X.akcje('2026-03-10').slice(0, 2), X.przyWpisie('Unieważnij Włączenie z 10.03.2026')]).toEqual([['Popraw', 'Edytuj w DocPro →'], undefined]);
+    expect(X.karta.sekcja.textContent).not.toContain('Unieważnij');
+  });
+
+  it('nic niezaznaczone, fokus na tytule; bez przyczyny i bez opisu odmowa przy polu; „Wróć” niczego nie zapisuje', async () => {
+    const X = await wlaczone([WL, KO]);
+    expect(X.akcje('2026-03-10').slice(0, 2)).toEqual(['Popraw', 'Unieważnij']);
+    expect(otworz(X, 'Włączenie z 10.03.2026')).toEqual(['Unieważnić Włączenie z 10.03.2026?', KTO, 'Bez Włączenia ocena leczenia się wstrzyma.', 'Tego nie można cofnąć.']);
+    await vi.waitFor(() => expect(X.dom.activeElement.classList.contains('vdo-dialog-title')).toBe(true));
+    expect([X.okno().querySelectorAll('.vdo-check').map((x) => x.textContent), X.okno().querySelectorAll('input').some((x) => x.checked), X.pola().includes('vdoPrzyczynaOpis')]).toEqual([['Wpis omyłkowy', 'Wpis zdublowany', 'Inna przyczyna'], false, false]);
+    X.wOknie('Unieważnij').click();
+    expect([X.bledy(), X.dom.activeElement.id]).toEqual(['Zaznacz przyczynę.', 'vdoPrzyczyna-omylkowy']);
+    zaznacz(X, 'inna');
+    expect([X.bledy(), X.pola().includes('vdoPrzyczynaOpis')]).toEqual(['', true]);
+    X.wOknie('Unieważnij').click();
+    expect([X.bledy(), X.dom.activeElement.id]).toEqual(['Opisz przyczynę.', 'vdoPrzyczynaOpis']);
+    X.wOknie('Wróć').click();
+    expect([X.okno(), (await notatki({ vault: X.prawdziwy }, X.pid)).map(X.D.odkoduj).filter((v) => v?.op === 'wycofanie').length]).toEqual([null, 0]);
+  });
+
+  it('przyczyna z opisem trafia do dziennika; bez „Cofnij” i „Przywróć”, listy pacjentów od razu', async () => {
+    const X = await wlaczone([WL, KO, ZA]);
+    expect(await X.leczony()).toBe(false);
+    expect(otworz(X, 'Zakończenie z 08.09.2026')).toEqual(['Unieważnić Zakończenie z 08.09.2026?', KTO, 'Leczenie Wegovy będzie znowu aktywne.', 'Tego nie można cofnąć.']);
+    zaznacz(X, 'inna'); X.wpisz({ vdoPrzyczynaOpis: '  Fikcyjny powód ' }); await zatwierdz(X);
+    expect([X.okno(), X.komunikat(), X.cofnij(), await X.leczony()]).toEqual([null, 'Unieważniono Zakończenie z 08.09.2026.', null, true]);
+    const wpis = (await X.stan()).wpisy.find((x) => x.uniewaznienie);
+    expect(wpis.uniewaznienie).toMatchObject({ kod: 'inna', opis: 'Fikcyjny powód' });
+    const [usuniety] = await X.usuniete();
+    expect([usuniety[0].includes('unieważniono'), usuniety.join(' ').includes('Fikcyjny powód'), usuniety.includes('Przywróć')]).toEqual([true, true, false]);
+  });
+
+  it('Włączenie w zakończonym leczeniu: zdanie, że pomyłkę zmienia się przez „Popraw”', async () => {
+    const X = await wlaczone([WL, KO, ZA]);
+    expect(otworz(X, 'Włączenie z 10.03.2026').slice(2)).toEqual(['Bez Włączenia ocena leczenia się wstrzyma.', 'Błędną datę, masę lub dawkę zmień przez „Popraw”.', 'Tego nie można cofnąć.']);
+  });
+
+  it('zmiana leku bez dalszych wpisów: oba wpisy naraz; z dalszymi — samo Włączenie, a Zakończenie nieaktywne z powodem', async () => {
+    const X = await wlaczone(ZMIANA);
+    expect(otworz(X, 'Zakończenie z 10.06.2026')).toEqual(['Unieważnić zmianę leku z 10.06.2026?', 'Fikcyjna Lustrzana', 'Unieważni się Zakończenie Wegovy i Włączenie Saxendy.', 'Leczenie Wegovy będzie znowu aktywne.', 'Tego nie można cofnąć.']);
+    zaznacz(X, 'omylkowy'); await zatwierdz(X);
+    expect([X.komunikat(), await X.wpisy(), await X.leczony('wegovy'), await X.leczony('saxenda')]).toEqual(['Unieważniono zmianę leku z 10.06.2026.', ['start 2026-03-10 80'], true, false]);
+    const Y = await wlaczone([...ZMIANA, punkt('fikc-5', 'continue', '2026-09-08', 74, SAX)]);
+    expect(otworz(Y, 'Włączenie z 10.06.2026')[0]).toBe('Unieważnić Włączenie z 10.06.2026?');
+    Y.wOknie('Wróć').click();
+    const zak = Y.przyWpisie('Unieważnij Zakończenie z 10.06.2026');
+    expect(zak.getAttribute('aria-disabled')).toBe('true');
+    zak.click();
+    expect(Y.okno()).toBe(null);
+  });
+
+  it('rada „Najpierw unieważnij Włączenie…” tylko wtedy, gdy potem Zakończenie naprawdę da się unieważnić', async () => {
+    const powod = (X, dzien) => {
+      const b = X.przyWpisie(`Unieważnij Zakończenie z ${dzien}`);
+      return [b.getAttribute('aria-disabled') === 'true', X.karta.sekcja.textContent.match(/Najpierw unieważnij [^.]*\.|Po tym Zakończeniu jest następne leczenie[^.]*\./)?.[0]];
+    };
+    const NIE = [true, 'Po tym Zakończeniu jest następne leczenie, dlatego nie można go unieważnić.'];
+    // Ten sam lek włączony ponownie tego samego dnia: to nie zmiana leku, więc wpisy unieważnia się po kolei.
+    const X = await wlaczone([WL, { ...ZA, dateISO: '2026-06-10' }, punkt('fikc-4', 'start', '2026-06-10', 75)]);
+    expect(powod(X, '10.06.2026')).toEqual([true, 'Najpierw unieważnij Włączenie Wegovy z tego dnia.']);
+    otworz(X, 'Włączenie z 10.06.2026'); zaznacz(X, 'omylkowy'); await zatwierdz(X);
+    otworz(X, 'Zakończenie z 10.06.2026'); zaznacz(X, 'omylkowy'); await zatwierdz(X);
+    expect(await X.wpisy()).toEqual(['start 2026-03-10 80']);
+    // Dalsze wpisy nowego leku: samo unieważnienie Włączenia nie pomoże.
+    expect(powod(await wlaczone([...ZMIANA, punkt('fikc-5', 'continue', '2026-09-08', 74, SAX)]), '10.06.2026')).toEqual(NIE);
+    // Włączenie dodane w tej wizycie się usuwa, a nie unieważnia, więc rada „unieważnij” byłaby błędna.
+    const Y = await wlaczone([WL, { ...ZA, dateISO: DZIEN }]);
+    await Y.dopisz({ ...Y.D.normalizuj(punkt('fikc-4', 'start', DZIEN, 75, SAX)).dane, weightSource: 'gabinet', heightSource: 'gabinet' });
+    expect(powod(Y, DZIEN.split('-').reverse().join('.'))).toEqual(NIE);
+  });
+
+  it('po niepewnym zapisie przyczyna zostaje zablokowana, a ponowienie niczego nie dubluje', async () => {
+    const X = await wlaczone([WL, KO, ZA]);
+    otworz(X, 'Zakończenie z 08.09.2026'); zaznacz(X, 'omylkowy');
+    X.awaria.savePatientNoteOnce = async (f, ...a) => {
+      await f(...a);
+      X.awaria.listPatientNotesForPatient = async () => { throw new Error('fikcyjna awaria'); };
+      throw new Error('fikcyjna awaria');
+    };
+    await zatwierdz(X);
+    expect([X.pole('vdoPrzyczyna-omylkowy').disabled, X.wOknie('Spróbuj ponownie') !== undefined, X.wOknie('Zamknij') !== undefined]).toEqual([true, true, true]);
+    delete X.awaria.savePatientNoteOnce; delete X.awaria.listPatientNotesForPatient;
+    X.wOknie('Spróbuj ponownie').click(); await X.koniec();
+    const wycofania = (await notatki({ vault: X.prawdziwy }, X.pid)).map(X.D.odkoduj).filter((v) => v?.op === 'wycofanie');
+    expect([X.okno(), X.komunikat(), wycofania.length]).toEqual([null, 'Unieważniono Zakończenie z 08.09.2026.', 1]);
+  });
+
+  it('dodane w tej wizycie — „Usuń”, w starszej wizycie i w Karcie w oknie — bez przycisku', async () => {
+    const X = await wlaczone([WL, KO]);
+    await X.otworz('Zakończ leczenie'); X.zapisz(); await X.koniec();
+    expect(X.akcje(DZIEN)).toEqual(['Popraw', 'Usuń']);
+    for (const [gdzie, prezentacja] of [['starsza', 'gabinet'], ['edycja', 'okno']]) {
+      const Y = await wlaczone([WL, KO], gdzie, { prezentacja });
+      expect(Y.karta.sekcja.textContent).not.toContain('Unieważnij');
+    }
   });
 });

@@ -1,5 +1,5 @@
 // P-OTYLOSC-ZDARZENIA, etap 5, PR 5c: okna „Włączenie leczenia”, „Dopisz Włączenie”, „Zmień lek” (PR 5d) i „Zakończ leczenie” na prawdziwej stronie, klikane
-// jak przez lekarza (docs/OTYLOSC_ETAP5_USTALENIA.md, § 8 „Testy”). Etap 6, PR 6b: poprawienie, usunięcie i przywrócenie wpisu. Tu pięć głównych dróg (zasada P-OTYLOSC-MNIEJ-TESTOW). Pozostałe przypadki, teksty i kody: tests/unit/otylosc-zdarzenia-okna, otylosc-zmiana-leku, otylosc-poprawianie i otylosc-usuwanie.
+// jak przez lekarza (docs/OTYLOSC_ETAP5_USTALENIA.md, § 8 „Testy”). Etap 6, PR 6b: poprawienie, usunięcie i przywrócenie wpisu; PR 6c: porządkowanie zapisu. Tu sześć głównych dróg (zasada P-OTYLOSC-MNIEJ-TESTOW). Pozostałe przypadki, teksty i kody: tests/unit/otylosc-zdarzenia-okna, otylosc-zmiana-leku, otylosc-poprawianie, otylosc-usuwanie i otylosc-porzadek-karta.
 // Sejf efemeryczny, osoby i wpisy WYŁĄCZNIE fikcyjne.
 import { expect, test } from '../support/test-czas.mjs';
 import { doAnalizy, okno, wiersz } from '../support/otylosc-kontynuacja.mjs';
@@ -203,5 +203,34 @@ test('na telefonie: poprawione Włączenie, zmiana leku usunięta i — po odśw
   await poZapisie(po, id, 'Przywrócono zmianę leku z 10.12.2026.');
   expect(await listy(po, id)).toEqual(['leczeni', 'mounjaro']);
   expect((await zapisane(po, id)).wizyta).toEqual(['start 2026-06-10', 'continue 2026-09-15', `end ${DZIS}`, `start ${DZIS}`]);
+  expect(bledy).toEqual([]);
+});
+
+test('na telefonie: dwa leki bez Zakończenia — pasek w każdej zakładce, naprawa jednym oknem i nowy lek na listach pacjentów', async ({ page }) => {
+  const punkt = (id, type, dateISO, weight, drug, dose) => ({ id, type, dateISO, ageYears: 47, ageMonths: 1, weight, height: 178, bmi: +(weight / 1.78 ** 2).toFixed(1), drug, substance: '', dose });
+  const { frame, id, bledy } = await strona(page, dorosly([punkt('fikc-w', 'start', '2026-03-10', 131, 'Wegovy (semaglutyd) – s.c. 1×/tydz.', '1,7 mg / tydz.'), punkt('fikc-s', 'start', '2026-07-14', 126.4, 'Saxenda (liraglutyd) – s.c. 1×/dobę', '3,0 mg / dobę')]));
+  await nowaBezWpisow(frame, id, '124.6', '178');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pasek = sekcja(frame).locator('.vdo-porzadek'), dopisz = pasek.getByRole('button');
+  for (const zakladka of ['wpisy', 'analiza', 'przeglad']) {
+    await widok(frame, zakladka).click();
+    await expect(pasek).toHaveText('14.07.2026 włączono Saxendę, a Wegovy nie zakończono.Dopisz Zakończenie Wegovy');
+    await expect(pasek).toBeVisible();
+  }
+  await expect(sekcja(frame)).not.toContainText('monitorze DocPro');
+  await expect(sekcja(frame).locator('.vpt-heading')).not.toContainText('10.03.2026'); // sam aktualny lek, bez daty innego leku
+  await expect(dopisz).toBeEnabled();
+  expect(await dopisz.evaluate((b) => Math.round(b.getBoundingClientRect().height))).toBeGreaterThanOrEqual(44);
+  await dopisz.click();
+  await expect(okno(frame)).toContainText('126,4 kg');
+  expect(await uklad(frame, '.vdo-dialog')).toEqual(W_UKLADZIE);
+  await page.keyboard.press('Escape');
+  await expect(dopisz).toBeFocused();
+  await dopisz.click();
+  await klik(frame, 'Dopisz Zakończenie');
+  await poZapisie(frame, id, 'Zapis uporządkowany.');
+  await expect(pasek).toHaveCount(0);
+  expect(await listy(frame, id)).toEqual(['leczeni', 'saxenda']);
+  expect((await zapisane(frame, id)).wizyta).toEqual(['start 2026-03-10', 'end 2026-07-14', 'start 2026-07-14']);
   expect(bledy).toEqual([]);
 });

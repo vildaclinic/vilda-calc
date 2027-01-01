@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import { atrapaDokumentu } from './atrapa-dom-lekka.mjs';
 import { krok } from './flota-dziennika.mjs';
 import { loadBrowserScript } from './load-browser-script.mjs';
+import { dziennikZUniewaznianiem } from './przelacznik-listy-otylosci.mjs';
 import { gabinet, notatki, opis, strona, wizyta } from './wizyta-listy-otylosci.mjs';
 
 export const DZIEN = '2026-10-28', POPRZEDNIA = '2026-10-20';
@@ -13,9 +14,10 @@ export const widoczny = (x) => { for (let y = x; y; y = y.parentNode) if (y.hidd
 /**
  * `gdzie`: 'nowa' | 'edycja' (ostatnia zapisana) | 'starsza' | 'bez'. `lista` — wpisy sprzed dziennika; `masa`, `wzrost` — formularz
  * otwartej wizyty (null: bez pomiaru); `urodzenie` — data urodzenia w Karcie; `prezentacja`; `leki` — inne dane leków.
+ * `naKarcie` — układ „karta” ze strony: przyciski, komunikat i pasek nad sekcją (Ko_karta); `uniewaznianie` — włączony przełącznik 6d.
  * `bezOdczytu` — pierwszy odczyt najpóźniej zapisanej wizyty się nie udaje. `awaria[nazwa]` — funkcja sejfu podstawiona zamiast prawdziwej: (prawdziwa, ...argumenty).
  */
-export async function kartaZdarzen(gdzie, { lista = [], masa = 74, wzrost = 163, urodzenie = '2013-01-05', prezentacja = 'gabinet', leki, bezOdczytu, przedF5 } = {}) {
+export async function kartaZdarzen(gdzie, { lista = [], masa = 74, wzrost = 163, urodzenie = '2013-01-05', prezentacja = 'gabinet', leki, bezOdczytu, naKarcie = false, uniewaznianie = false, przedF5 } = {}) {
   const U = przedF5 ? przedF5.U : await gabinet(), pid = przedF5 ? przedF5.pid : await wizyta(U, POPRZEDNIA, lista), awaria = przedF5 ? przedF5.awaria : {}, prawdziwy = przedF5 ? przedF5.prawdziwy : U.vault;
   if (gdzie !== 'nowa' && !przedF5) await wizyta(U, DZIEN, lista, pid);
   if (!przedF5) U.win.VildaVault = U.vault = { ...prawdziwy };
@@ -29,6 +31,7 @@ export async function kartaZdarzen(gdzie, { lista = [], masa = 74, wzrost = 163,
   if (leki) w.VildaOtyloscLekiDane = leki; else loadBrowserScript('vilda_otylosc_leki_dane.js', w);
   loadBrowserScript('vilda_cykle_leczenia.js', w);
   loadBrowserScript('vilda_otylosc_karta_ui.js', w);
+  if (uniewaznianie) w.VildaDziennikOtylosci = dziennikZUniewaznianiem(w);
   const wyjscia = new Set();
   Object.assign(w, { addEventListener: (t, f) => t === 'beforeunload' && wyjscia.add(f), removeEventListener: (t, f) => t === 'beforeunload' && wyjscia.delete(f) });
   let gotowy = true;
@@ -44,10 +47,21 @@ export async function kartaZdarzen(gdzie, { lista = [], masa = 74, wzrost = 163,
     async rysuj() {
       X.karta.sekcja?.remove();
       const lista0 = (await prawdziwy.getNewestSnapshot(pid)).payload.obesityTherapyPoints;
-      X.karta.sekcja = w.VildaDziennikOtylosciUI.sekcja({ patientId: pid, stan: D.zloz(await notatki({ vault: prawdziwy }, pid), lista0), migawka: lista0, urodzenieISO: X.urodzenie, nazwa: 'Fikcyjna Lustrzana',
+      const wyjscie = {};
+      X.karta.sekcja = w.VildaDziennikOtylosciUI.sekcja({ ...(naKarcie ? { uklad: 'karta', wyjscie } : {}), patientId: pid, stan: D.zloz(await notatki({ vault: prawdziwy }, pid), lista0), migawka: lista0, urodzenieISO: X.urodzenie, nazwa: 'Fikcyjna Lustrzana',
         homeContext: null, prezentacja: X.prezentacja, captureVisitBinding: () => X.wiazanie(), onRysuj() {}, onZmiana: (z) => { X.zmiany.push(z); X.rysowanie = X.rysuj(); } });
+      X.karta.porzadek = wyjscie.porzadek || null;
+      if (naKarcie && X.karta.sekcja) {
+        const karta = dom.createElement('div');
+        for (const x of [wyjscie.akcje, wyjscie.komunikat, wyjscie.pasek, X.karta.sekcja]) if (x) karta.appendChild(x);
+        X.karta.sekcja = karta;
+      }
       if (X.karta.sekcja) dom.body.appendChild(X.karta.sekcja); // bez wpisów nie ma karty, jest pusta sekcja
     },
+    /** Pasek porządkowania: [zdanie, …przyciski albo drugie zdanie]; null — nie ma go. */
+    pasek: () => { const p = X.karta.sekcja.querySelector('.vdo-porzadek'); return p && p.querySelectorAll('p,button').filter(widoczny).map((x) => czysty(x.textContent) + (x.disabled ? ' (nieaktywny)' : '')); },
+    /** Przycisk paska; oddaje treść okna: [tytuł, podtytuł, …zdania]. */
+    napraw(napis) { X.przycisk(napis, X.karta.sekcja.querySelector('.vdo-porzadek')).click(); return X.okno() && [...X.teksty('vdo-dialog-title'), ...X.teksty('vdo-dialog-sub'), ...X.okno().querySelectorAll('.vdo-male-t p').map((x) => czysty(x.textContent))]; },
     przyciski: () => X.karta.sekcja.querySelector('.vdo-zdarzenia').querySelectorAll('button').filter(widoczny).map((b) => `${czysty(b.textContent)}${b.getAttribute('aria-disabled') === 'true' ? ' (nieaktywny)' : ''}`),
     powod: () => X.karta.sekcja.querySelector('.vdo-zdarzenia').querySelector('.vdo-hint')?.textContent ?? '',
     przycisk: (napis, gdzieSzukac = X.karta.sekcja) => gdzieSzukac.querySelectorAll('button').find((b) => czysty(b.textContent) === napis),
@@ -95,7 +109,7 @@ export async function kartaZdarzen(gdzie, { lista = [], masa = 74, wzrost = 163,
     },
     przywroc: () => X.przycisk('Przywróć', X.karta.sekcja.querySelector('.vdo-list-deleted')).click(),
     /** Ta sama karta po odświeżeniu strony (F5): nowe moduły, ten sam sejf i ta sama otwarta wizyta. */
-    f5: () => kartaZdarzen(gdzie, { lista, urodzenie, prezentacja, leki, przedF5: X }),
+    f5: () => kartaZdarzen(gdzie, { lista, urodzenie, prezentacja, leki, naKarcie, uniewaznianie, przedF5: X }),
     stan: async () => D.zloz(await notatki({ vault: prawdziwy }, pid), (await prawdziwy.getNewestSnapshot(pid)).payload.obesityTherapyPoints),
     wpisy: async () => opis((await X.stan()).punkty),
     /** Wpis dodany poza oknami: w otwartej wizycie (`teraz`) albo jak dawniej, w DocPro. */

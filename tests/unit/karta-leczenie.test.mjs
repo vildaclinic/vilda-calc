@@ -436,7 +436,7 @@ describe('P-KARTA-LECZENIE — pigułka oceny (D1): tylko trzy stany, z tytułu 
     ['ocena kliniczna (dorosły, Wegovy)', A_WEG, 'Ocena kliniczna — brak twardego progu SmPC'],
     ['potrzebny pomiar wzrostu', O_BEZ_WZROSTU, 'Potrzebny pomiar wzrostu do oceny ChPL'],
     ['brak punktu „Włączenie”', O_BEZ_STARTU, 'Brak punktu „Włączenie” — ocena wg ChPL niedostępna'],
-    ['zapis cyklu do uporządkowania (dwa Włączenia)', O_DWA_WLACZENIA, 'Zapis cyklu wymaga uporządkowania — ocena wg ChPL wstrzymana'],
+    ['zapis cyklu do uporządkowania (dwa Włączenia)', O_DWA_WLACZENIA, 'Ocena wg ChPL wstrzymana'],
     ['cykl zakończony (odpowiedź była wystarczająca)', O_ZAKONCZONE, 'Cykl zakończony — odpowiedź była wystarczająca wg ChPL'],
     ['nierozpoznany lek', O_NIEZNANY_LEK, 'Brak dopasowania do progów ChPL'],
   ];
@@ -982,7 +982,7 @@ describe('P-KARTA-LECZENIE, etap 2 — przypadki „Przeglądu” (wartości z t
   it('linia oceny dla każdego stanu = ikona, tytuł pola oceny i jego 1. zdanie (bez zmiany tekstu); kolor jak pole oceny', () => {
     const stany = [
       [O_BEZ_WZROSTU, 'Potrzebny pomiar wzrostu do oceny ChPL', 'Wegovy 12–17 l. ocenia odpowiedź z BMI.'],
-      [O_DWA_WLACZENIA, 'Zapis cyklu wymaga uporządkowania — ocena wg ChPL wstrzymana', null],
+      [O_DWA_WLACZENIA, 'Ocena wg ChPL wstrzymana', null],
       [O_NIEZNANY_LEK, 'Brak dopasowania do progów ChPL', 'Nie rozpoznano leku (Wegovy/Saxenda/Mysimba/Mounjaro) albo wiek przy włączeniu jest poza wskazaniem — ocena automatyczna niedostępna.'],
     ];
     for (const pts of [O1, O_PASS, O_FAIL, A_SAX, A_WEG, O_BEZ_STARTU, O_ZAKONCZONE, O_DWA_CYKLE, ...stany.map((x) => x[0])]) {
@@ -2521,7 +2521,7 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
   // Obietnica musi być prawdziwa przy każdym wyborze, nie tylko przy wersji pokazanej na liście.
   it.each([
     ['jedna wersja usuwa Włączenie', 0, null, { weight: 80.4 }, 'Brak punktu „Włączenie” — ocena wg ChPL niedostępna'],
-    ['jedna wersja ma rodzaj Włączenie', 1, { type: 'start' }, { weight: 77.4 }, 'Zapis cyklu wymaga uporządkowania — ocena wg ChPL wstrzymana'],
+    ['jedna wersja ma rodzaj Włączenie', 1, { type: 'start' }, { weight: 77.4 }, 'Ocena wg ChPL wstrzymana'],
     ['jedna wersja w oknie jest bez wzrostu', 2, { height: null }, { weight: 73.2 }, 'Potrzebny pomiar wzrostu do oceny ChPL'],
   ])('%s: bez obietnicy „policzy się sama”', (_nazwa, ktory, a, b, poWyborzeA) => {
     const po = (z) => kartaZ(z ? LECZENIE.map((d, i) => (i === ktory ? { ...d, ...z } : d)) : LECZENIE.filter((_d, i) => i !== ktory)).tytul;
@@ -2635,7 +2635,13 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
     const trzy = zbuduj({}, [...n, ...rownolegle(n, LECZENIE, 1, { weight: 77.4 }, { weight: 76.8 }, { type: 'start' }).flat()], { K });
     expect(tekst(trzy.karta.el.querySelector('.vilda-ob-note'))).toMatch(/^Zapis cyklu może wymagać uporządkowania tylko dlatego, że wpis z 10\.08\.2026 ma kilka wersji\. Najpierw/);
     const dwa = kartaZ([LECZENIE[0], { ...LECZENIE[1], type: 'start' }, LECZENIE[2]]);
-    expect(tekst(dwa.karta.el.querySelector('.vilda-ob-note'))).toContain('Popraw go w monitorze DocPro');
+    // Etap 6c: naprawdę dwa Włączenia — zamiast baneru stoi pasek porządkowania, a pole oceny na niego czeka.
+    expect(dwa.karta.el.querySelector('.vilda-ob-note')).toBeNull();
+    expect(tekst(dwa.karta.el.querySelector('.vdo-porzadek'))).toMatch(/^Wegovy włączono dwa razy: 06\.04\.2026 i 10\.08\.2026\./);
+    expect([dwa.tytul, opis(dwa)]).toEqual(['Ocena wg ChPL wstrzymana', 'Policzy się po uporządkowaniu zapisu.']);
+    // Do tego dwie wersje innego wpisu: stoi sam pasek „Wybierz wersję”, bez drugiego komunikatu.
+    const oba = kartaZ([LECZENIE[0], LECZENIE[1], { ...LECZENIE[2], type: 'start' }], 1, { weight: 77.4 }, { weight: 76.8 });
+    expect([pasek(oba).length, oba.karta.el.querySelector('.vilda-ob-note'), oba.karta.el.querySelector('.vdo-porzadek')]).toEqual([1, null, null]);
   });
 
   it('pasek stoi między nagłówkiem a zakładkami, więc widać go w każdym widoku; przycisk otwiera to samo okno, a po wyborze paska nie ma', () => {
@@ -2804,7 +2810,7 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
       const { K, D, notatki, entryId } = zPowtorka(LECZENIE, 2, { dateISO: '2026-11-17' });
       const k = zbuduj({}, notatki, { K });
       expect(k.karta.przelacznik[1]).toBe('Wpisy (4)');
-      expect(dopiski(k)).toEqual(['2026-11-17: Możliwa powtórka wpisu z 16.11.2026. Jeżeli to ten sam pomiar, usuń jeden z nich.']);
+      expect(dopiski(k)).toEqual(['2026-11-17: Możliwa powtórka wpisu z 16.11.2026. Jeśli to ten sam wpis, zostaw tylko jeden.']);
       expect(dol(k), 'nic nie połączono').toEqual([]);
       const s = D.zloz(notatki, []);
       for (const id of [entryId, s.wpisy[2].entryId]) {
@@ -2815,9 +2821,9 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
       }
     });
 
-    it('możliwa powtórka Włączenia: usuwa się ją w DocPro, więc tak mówi dopisek', () => {
+    it('możliwa powtórka Włączenia: ten sam dopisek co przy Kontynuacji, bez odsyłania do DocPro', () => {
       const { K, notatki } = zPowtorka(LECZENIE, 0, { dateISO: '2026-04-07' });
-      expect(dopiski(zbuduj({}, notatki, { K }))).toEqual(['2026-04-07: Możliwa powtórka wpisu z 06.04.2026. Jeżeli to ten sam pomiar, usuń jeden z nich w DocPro.']);
+      expect(dopiski(zbuduj({}, notatki, { K }))).toEqual(['2026-04-07: Możliwa powtórka wpisu z 06.04.2026. Jeśli to ten sam wpis, zostaw tylko jeden.']);
     });
 
     // Punkt dodany w DocPro, gdy dawna wersja aplikacji zapisała go dwa razy pod różnymi numerami: aplikacja nie wie, że to jedno.
@@ -2825,7 +2831,7 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
       const dwa = [...LECZENIE, { ...LECZENIE[2], comment: 'drugi zapis' }];
       const k = kartaZ(dwa);
       expect(k.karta.przelacznik[1]).toBe('Wpisy (4)');
-      expect(dopiski(k)).toEqual(['2026-11-16: Możliwa powtórka wpisu z 16.11.2026. Jeżeli to ten sam pomiar, usuń jeden z nich.']);
+      expect(dopiski(k)).toEqual(['2026-11-16: Możliwa powtórka wpisu z 16.11.2026. Jeśli to ten sam wpis, zostaw tylko jeden.']);
       expect(k.karta.linia).toBe(kartaZ(LECZENIE).karta.linia);
       for (const inny of [{ weight: 74.1 }, { height: 161.9 }, { type: 'end' }, { dateISO: '2026-11-17' }]) expect(dopiski(kartaZ([...LECZENIE, { ...LECZENIE[2], ...inny }])), JSON.stringify(inny)).toEqual([]);
     });
@@ -3650,8 +3656,8 @@ describe('P-OTYLOSC-JEDEN-DZIEN — wpisy z jedną datą: wejście → wynik w K
 
   it('dwa Zakończenia z jednego dnia o różnej masie: dopisek w Karcie; różne leki i Kontynuacje — bez dopisku', () => {
     const dopiski = (w) => w.k.r.tresc.querySelectorAll('.vdo-dop').map(tekst);
-    expect(dopiski(kartaPo([...WEG, ZMIANA[0], { ...ZMIANA[0], weight: 103.8 }]))).toEqual(['Drugie Zakończenie z 08.04.2026. Jeżeli to ten sam zapis z innego urządzenia, usuń jeden z nich w DocPro.']);
-    expect(dopiski(kartaPo([...WEG, ...ZMIANA, { ...ZMIANA[1], weight: 103.8 }]))).toEqual(['Drugie Włączenie z 08.04.2026. Jeżeli to ten sam zapis z innego urządzenia, usuń jeden z nich w DocPro.']);
+    expect(dopiski(kartaPo([...WEG, ZMIANA[0], { ...ZMIANA[0], weight: 103.8 }]))).toEqual(['Drugie Zakończenie z 08.04.2026. Jeśli to ten sam wpis, zostaw tylko jeden.']);
+    expect(dopiski(kartaPo([...WEG, ...ZMIANA, { ...ZMIANA[1], weight: 103.8 }]))).toEqual(['Drugie Włączenie z 08.04.2026. Jeśli to ten sam wpis, zostaw tylko jeden.']);
     expect(dopiski(kartaPo([...WEG, ...ZMIANA, { ...ZMIANA[0], ...SAXENDA, weight: 103.8 }]))).toEqual([]);
     expect(dopiski(kartaPo([...LETNI, GABINET, DOMOWY]))).toEqual([]);
   });
@@ -3707,7 +3713,7 @@ describe('P-OTYLOSC-JEDEN-DZIEN — wpisy z jedną datą: wejście → wynik w K
     const potem = (lek) => { const s = w.D.zloz([...zak, ...powtorka, ...w.notatki], []); return w.D.planNowego(s, PID, p('continue', '2026-08-10', 95, lek), { teraz: new Date('2026-12-04T08:00:00Z'), bezWlaczenia: true }).wersje.map((v) => ({ ...w.D.zakoduj(PID, v), createdAtISO: '2026-12-04T08:00:00.000Z', updatedAtISO: '2026-12-04T08:00:00.000Z' })); };
     expect(zbedne([...potem(SAXENDA), ...zak, ...powtorka, ...w.notatki]).filter(Boolean)).toHaveLength(1);
     expect(zbedne([...potem(WEGOVY), ...zak, ...powtorka, ...w.notatki]).filter(Boolean)).toHaveLength(0);
-    expect(tekst(zbuduj({}, [...zak, ...powtorka, ...w.notatki], { K: karta({}) }).r.tresc)).toContain('Jeżeli dopisano je, żeby rozdzielić powtórzone wpisy, usuń je w DocPro.');
+    expect(tekst(zbuduj({}, [...zak, ...powtorka, ...w.notatki], { K: karta({}) }).r.tresc)).toContain('Jeśli dopisano je, żeby rozdzielić powtórzone wpisy, usuń je.');
   });
 
   it('zbędne Zakończenie da się usunąć także wtedy, gdy są po nim wizyty — cykl i ocena wracają', () => {

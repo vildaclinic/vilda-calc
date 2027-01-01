@@ -7833,6 +7833,23 @@ Zmiana wprost w czytelnych źródłach; sejf, reguły cykli i monitor DocPro bez
 **`vilda_auth_ui.js`, zmiana w miejscu.** Jedno zdanie: „(przycisk „Edytuj w DocPro →”)” → „(przycisk „Popraw”)”. Warstwę odtwarza
 `node tools/clinical-audit-auth-delta.mjs --write`, także po `npm run podbij-wersje`.
 
+## Pasek porządkowania, „Unieważnij” i dwie wersje w monitorze (P-OTYLOSC-DO-KARTY, etap 6, PR 6c, 2026-12-31)
+
+Zakres i teksty: `docs/OTYLOSC_ETAP6_USTALENIA.md`, § 4 i § 12; działanie i przypadki: `docs/clinical/ALGORITHMS.md`, „Porządkowanie zapisu w Karcie”.
+Zmiana wprost w źródłach; sejf, reguły cykli i zapis dziennika bez zmian.
+
+- `vilda_cykle_leczenia.js`, funkcje czyste: `problemyZapisu` (problemy z krokami naprawy), `porzadekZapisu` (pierwszy problem i jego naprawa przyjęta przez `sprawdzZmiany`),
+  `zapisUporzadkowany`; `skutekUsuniecia` także dla unieważnienia;
+- widok: `pasekPorzadku`, `oknoZmienRodzaj`, `oknoDopiszZakonczenie`, `oknoZapiszZmiane`, `oknoUniewaznij`; `oknoZdarzenia` przyjmuje czwarty argument z wartościami naprawy.
+  `maleOkno` wydzielono z `oknoUsun`; korzystają z niego trzy małe okna;
+- nagłówek cyklu i `lekKarty`: ostatni znany lek; `dopisekPowtorka` bez „w DocPro”;
+- `obesity_therapy_monitor.js`: `Dzdwie` (M13) w ✕, ✎, zapisie edycji i zmianie rodzaju wpisu;
+- `vilda_patient_treatment_ui.js`: przy różnych lekach w leczeniu sam lek, bez dat;
+- `vilda_auth_ui.css`: `.vdo-porzadek`, `.vdo-stale`, `.vdo-przyczyny` (tokeny).
+
+**`vilda_auth_ui.js`, zmiany w miejscu.** `Ob_lk` (lek cyklu), `Ob_bn`, `Ob_dzCykl`, `Ob_b`, `Cl` i teksty Analizy o poprawianiu; usunięte `Ob_bp` — od paska werdykt nie wylicza niezgodności.
+Warstwę odtwarza `node tools/clinical-audit-auth-delta.mjs --write`, także po `npm run podbij-wersje`.
+
 ## Widok „Wpisy” leczenia otyłości (P-OTYLOSC-WPISY-WIDOK, etap 7, część pierwsza, 2026-12-29)
 
 Liczby i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-WPISY-WIDOK; ustalenia: `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Etap 7”. Czytelne źródła:

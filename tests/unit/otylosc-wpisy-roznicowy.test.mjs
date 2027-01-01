@@ -476,7 +476,14 @@ describe('nazwane różnice: tabela a nagłówek cyklu i „Analiza” w Karcie'
     expect(r.naglowek).toBe('Cykl 1 · Wegovy · od 06.02.2024');
   });
 
-  // Spis T1–T11 ma być pełny: na losowych listach każda różnica musi pasować do którejś z nazw.
+  test('T12. różne leki w jednym leczeniu: tabela nazywa lek Włączenia, Karta aktualny (etap 6)', () => {
+    const S = { drug: 'Saxenda (liraglutyd) – s.c. 1×/dobę', substance: 'Liraglutyd (agonista receptora GLP‑1)' };
+    const r = obie(lista(p('W', '2024-02-06', 480, 100), p('K', '2024-05-07', 483, 96, 170, S), p('K', '2024-08-06', 486, 95, 170, { drug: '', substance: '' })));
+    expect(r.tabela.lek).toBe('Wegovy (semaglutyd)');
+    expect(r.naglowek).toContain('Cykl 1 · Saxenda · ');
+  });
+
+  // Spis T1–T12 ma być pełny: na losowych listach każda różnica musi pasować do którejś z nazw.
   test('losowe listy: nie ma różnicy bez nazwy', { timeout: 60_000 }, () => {
     const r = W.losownik(1123), spis = {}, bezNazwy = [];
     const nazwij = (co, tab, karta, nazwa) => {
@@ -489,11 +496,12 @@ describe('nazwane różnice: tabela a nagłówek cyklu i „Analiza” w Karcie'
       if (!cykle.length) continue;
       cykle.forEach((c, nr) => {
         const [, lekKarty, ...reszta] = naglowki[nr].split(' · '), ost = c.wiersze.at(-1);
+        const aktualny = c.wiersze.map((w) => bezWyboru(w.punkt.drug).split(' (')[0].split(' –')[0].trim()).filter(Boolean).at(-1);
         const masy = (reszta.find((x) => / masy/.test(x)) || '').split(' masy')[0];
         nazwij('wynik', c.wynik ? c.wynik.zmiana.tekst : '', masy, nazwaZmiany(c, c.wynik && c.wynik.zmiana.pct));
         nazwij('czas nagłówka', c.czas ? c.czas.tekst : '', reszta.find((x) => /^-?[\d,]+ (tyg|mies)\.$/.test(x)) || '', null);
         nazwij('daty', c.daty, reszta[0], null);
-        nazwij('lek', c.lek, lekKarty, c.lek.startsWith(lekKarty + ' (') ? 'T11' : c.wiersze.some((w) => !bezWyboru(w.punkt.drug) && w.punkt.substance === c.lek) ? 'T10' : null);
+        nazwij('lek', c.lek, lekKarty, c.lek.startsWith(lekKarty + ' (') ? 'T11' : c.wiersze.some((w) => !bezWyboru(w.punkt.drug) && w.punkt.substance === c.lek) ? 'T10' : lekKarty === aktualny ? 'T12' : null);
         if (nr < cykle.length - 1) return;
         const a = Karta.analiza(MONITOR.punkty(), kto.plec, kto.siatka), procent = (kafel) => (/^[−+]?[\d,]+%/.exec(a[kafel].opis) || ['—'])[0];
         const odniesienie = c.wiersze.find((w) => w.odniesienie), samoBmi = [ost, odniesienie].some((w) => w.bmi.wartosc === null && w.punkt.bmi > 0);
@@ -506,7 +514,7 @@ describe('nazwane różnice: tabela a nagłówek cyklu i „Analiza” w Karcie'
       });
     }
     expect(bezNazwy.slice(0, 3)).toEqual([]);
-    expect(Object.keys(spis).sort()).toEqual(['T1', 'T10', 'T11', 'T2', 'T2b', 'T3', 'T4', 'T4b', 'T5', 'T6', 'T7']); // T8 i T9 — inne wejście
+    expect(Object.keys(spis).sort()).toEqual(['T1', 'T10', 'T11', 'T12', 'T2', 'T2b', 'T3', 'T4', 'T4b', 'T5', 'T6', 'T7']); // T8 i T9 — inne wejście
 
     function nazwaZmiany(c, pct) {
       if (pct !== null) return Math.abs(Math.abs(pct) - 0.05) < 1e-9 && 'T7';
