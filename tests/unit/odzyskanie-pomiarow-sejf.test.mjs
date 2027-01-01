@@ -32,6 +32,8 @@ const utrata = (v, id) => zmien(v, id, p => { p.advanced.data = null; });
 async function karta({ strata = true, wiersze = HIST, kopie, pierwsza = () => {}, druga = () => {} } = {}) {
   const v1 = zapis(osoba(17, 11), '2026-05-17', wiersze, kopie), v2 = zapis(osoba(18, 6, { weight: 60 }), '2026-12-17', wiersze, kopie); pierwsza(v1); druga(v2);
   const d = await konto(), v = d.v, { patientId: id } = await v.savePatient(v1, { dedup: false });
+  // Dwa zapisy w tej samej milisekundzie nie mają kolejności: po przypięciu starszego to on byłby ostatni.
+  const pierwszy = Date.now(); while (Date.now() === pierwszy) await new Promise(resolve => { setTimeout(resolve, 1); });
   await v.savePatient(v2, { patientId: id, dedup: false });
   if (strata) await utrata(v, id);
   return { d, v, id, szukaj: () => v.getMissingGrowthHistory(id, teraz), odzyskaj: (found, choices) => v.recoverGrowthHistory(id, found.ref, choices, teraz) };

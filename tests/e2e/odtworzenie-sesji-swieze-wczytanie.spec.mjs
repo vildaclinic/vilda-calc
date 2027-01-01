@@ -123,7 +123,9 @@ test('pacjent wczytany przed startowym odtworzeniem sesji nie dostaje migawki po
   await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.applyLoadedData === 'function'
-    && window.VildaInit && window.VildaInit.isInitialized('app:main-session-restore-init'),
+    && window.VildaInit && window.VildaInit.isInitialized('app:main-session-restore-init')
+    // Przy nieustalonym planie konta aplikacja odmawia wczytania. czekajNaPlanKonta sprawdza w klatkach, a te stoją.
+    && !window.VildaGrowthMode.pending(),
   null, { polling: 100, timeout: 30_000 });
 
   // Skok do punktu GH: zamiar przed odczytem, przyjęte applyLoadedData, identyfikator i powiązane zdarzenie.
