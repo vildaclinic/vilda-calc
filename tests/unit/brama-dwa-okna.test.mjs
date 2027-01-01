@@ -97,7 +97,7 @@ const ZMIANY = [
 ];
 const POMIARY = [
   ['pomiar z identyfikatorem', { uid: UID, dateISO: DZIEN }],
-  ['dawny pomiar, formularz nadał mu identyfikator', { dateISO: DZIEN }, 'm-nadany-w-formularzu'],
+  ['dawny pomiar, formularz nadał mu identyfikator', { dateISO: DZIEN }, 'm-earlier-nadany-w-formularzu'],
   ['dawny pomiar bez identyfikatora', { dateISO: DZIEN }],
 ];
 const przypadki = POMIARY.flatMap(([jaki, pola, nadany]) => ZMIANY.map(([nazwa, tam, tu]) => ({ jaki, pola, nadany, nazwa, tam, tu })));
@@ -168,11 +168,11 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
 
   it('dawny pomiar z wiekiem kostnym poprawionym tutaj: masa z bazy, jeden pomiar i jego kopia pod jednym identyfikatorem', async () => {
     const row = wiersz({ dateISO: DZIEN });
-    const { pytania, zapisane } = await zapisz({ zapis: karta([inny, row]), drugie: popraw(row, { weight: 44 }), formularz: wpisz({ boneAgeYears: 12.5 }, 'm-nadany-w-formularzu') });
+    const { pytania, zapisane } = await zapisz({ zapis: karta([inny, row]), drugie: popraw(row, { weight: 44 }), formularz: wpisz({ boneAgeYears: 12.5 }, 'm-earlier-nadany-w-formularzu') });
     expect(pytania.flat().map(item => item.wBazie.weight)).toEqual([44]);
     // Zostaje identyfikator z bazy: ma go już drugie okno.
     const { uid } = pytania[0][0].wBazie;
-    expect(uid).toMatch(/^m-(?!nadany)/);
+    expect(uid).toMatch(/^m-(?!earlier-nadany)/);
     expect(zapisane.advanced.data.measurements.slice(1)).toEqual([{ ...row, uid, weight: 44, boneAgeYears: 12.5 }]);
     expect(zapisane.intake.history.slice(1)).toEqual([expect.objectContaining({ uid, weight: 44 })]);
   });
@@ -184,7 +184,7 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
   });
 
   // „Edytuj” w Karcie wymaga dnia, więc poprawka masy pomiaru bez dnia zawsze go dopisuje.
-  it.each([['m-nadany-w-formularzu'], [undefined]])('pomiar bez dnia: poprawka z Karty z dopisanym dniem (identyfikator nadany w formularzu: %s)', async nadany => {
+  it.each([['m-earlier-nadany-w-formularzu'], [undefined]])('pomiar bez dnia: poprawka z Karty z dopisanym dniem (identyfikator nadany w formularzu: %s)', async nadany => {
     const bezDnia = wiersz(), dane = { zapis: karta([inny, bezDnia]), drugie: popraw(bezDnia, { weight: 44, dateISO: DZIEN }), formularz: wpisz({ weight: 45 }, nadany) };
     const przyjete = await zapisz(dane);
     expect(przyjete.pytania).toHaveLength(1);
@@ -213,7 +213,7 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
     ['wiek', { ageMonths: 152, ageYears: 152 / 12 }, {}],
     ['wiek, a drugi pomiar poprawiony tutaj', { ageMonths: 152, ageYears: 152 / 12 }, { weight: 40 }],
   ])('dwa dawne pomiary z jednego miesiąca, jeden usunięty tutaj, a poprawiony tam: %s', async (_, tam, tutaj) => {
-    const drugi = wiersz({ height: 151, weight: 39 }), row = wiersz(), poprawiony = { ...row, ...tam, uid: 'm-tam' };
+    const drugi = wiersz({ height: 151, weight: 39 }), row = wiersz(), poprawiony = { ...row, ...tam, uid: 'm-earlier-tam' };
     const { pytania, wiersze } = await zapisz({ zapis: karta([drugi, row], [inny]), drugie: wersja(rows => { rows.splice(0, 2, poprawiony); }),
       formularz: dane => { dane.advanced.data.measurements.splice(0, 2, { ...drugi, ...tutaj }); return dane; } });
     // Drugiego pomiaru w rekordzie już nie ma, ale o to okno nie pyta: zostaje z formularza.
@@ -226,7 +226,7 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
     ['dwa różne dni', { weight: 44, dateISO: DZIEN }, { height: 156, dateISO: '2025-12-29' }]])(
     'dawny pomiar bez dnia, %s: żaden nie znika', async (_, tam, tutaj) => {
       const row = wiersz(), { pytania, wiersze } = await zapisz({ zapis: karta([inny, row], [inny]),
-        drugie: wersja(rows => { Object.assign(rows[1], tam, { uid: 'm-tam' }); }), formularz: dane => { Object.assign(dane.advanced.data.measurements[1], tutaj, { uid: 'm-tutaj' }); return dane; } });
+        drugie: wersja(rows => { Object.assign(rows[1], tam, { uid: 'm-earlier-tam' }); }), formularz: dane => { Object.assign(dane.advanced.data.measurements[1], tutaj, { uid: 'm-earlier-tutaj' }); return dane; } });
       expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
       expect(wiersze.map(String).sort()).toEqual(widok([inny, { ...row, ...tam }, { ...row, ...tutaj }]).map(String).sort());
     });
@@ -310,7 +310,7 @@ describe('P-BRAMA-DWA-OKNA • bez fałszywych pytań', () => {
   it('dawny pomiar z tą samą nową masą w obu oknach zostaje raz', async () => {
     for (const pola of [{}, { dateISO: DZIEN }]) {
       const dawny = wiersz(pola);
-      const { pytania, wiersze } = await zapisz({ zapis: karta([inny, dawny]), drugie: popraw(dawny, { weight: 44 }), formularz: wpisz({ weight: 44 }, 'm-tutaj') });
+      const { pytania, wiersze } = await zapisz({ zapis: karta([inny, dawny]), drugie: popraw(dawny, { weight: 44 }), formularz: wpisz({ weight: 44 }, 'm-earlier-tutaj') });
       expect(pytania).toEqual([]);
       expect(wiersze).toEqual(widok([inny, { ...dawny, weight: 44 }]));
     }
@@ -362,7 +362,7 @@ describe('P-BRAMA-DWA-OKNA • bez fałszywych pytań', () => {
 
   it('ta sama masa w obu oknach, a w drugim także dopisany dzień: dzień zostaje bez pytania', async () => {
     const bezDnia = wiersz();
-    for (const nadany of [undefined, 'm-nadany-w-formularzu']) {
+    for (const nadany of [undefined, 'm-earlier-nadany-w-formularzu']) {
       const { pytania, wiersze } = await zapisz({ zapis: karta([inny, bezDnia]), drugie: popraw(bezDnia, { weight: 44, dateISO: DZIEN }), formularz: wpisz({ weight: 44 }, nadany) });
       expect(pytania).toEqual([]);
       expect(wiersze).toEqual(widok([inny, { ...row, weight: 44 }]));
@@ -397,7 +397,7 @@ describe('P-BRAMA-DWA-OKNA • bez fałszywych pytań', () => {
   });
 
   it('jeden pomiar w formularzu pasuje do dwóch dawnych: poprawiony gdzie indziej dochodzi, bez zgadywania', async () => {
-    const dawny = wiersz(), drugi = wiersz({ ageMonths: 149, dateISO: '2025-11-20' }), tutaj = wiersz({ uid: 'm-tutaj', dateISO: '2025-12-29' });
+    const dawny = wiersz(), drugi = wiersz({ ageMonths: 149, dateISO: '2025-11-20' }), tutaj = wiersz({ uid: 'm-earlier-tutaj', dateISO: '2025-12-29' });
     const { pytania, wiersze } = await zapisz({ zapis: karta([inny, dawny, drugi]), drugie: popraw(dawny, { weight: 44 }),
       formularz: dane => { dane.advanced.data.measurements.splice(1, 2, copy(tutaj)); return dane; } });
     expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
@@ -443,7 +443,7 @@ describe('P-BRAMA-DWA-OKNA • bez fałszywych pytań', () => {
 
   it('w bazie dwa możliwe następniki dawnego pomiaru: oba dochodzą, a poprawka z formularza zostaje', async () => {
     const dawny = wiersz(), wBazie = [wiersz({ uid: 'm-a', weight: 44 }), wiersz({ uid: 'm-b', weight: 46 })];
-    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, dawny]), drugie: wersja(rows => { rows.splice(1, 1, ...copy(wBazie)); }), formularz: wpisz({ weight: 45 }, 'm-tutaj') });
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, dawny]), drugie: wersja(rows => { rows.splice(1, 1, ...copy(wBazie)); }), formularz: wpisz({ weight: 45 }, 'm-earlier-tutaj') });
     expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany', 'dodany']);
     expect(wiersze).toHaveLength(4);
     expect(wiersze).toEqual(expect.arrayContaining(widok([inny, ...wBazie, wiersz({ weight: 45 })])));
@@ -609,7 +609,7 @@ describe('P-BRAMA-DWA-OKNA • wiek poprawiony tutaj, a gdzie indziej dopisany s
     ['z identyfikatorem', { uid: UID }, undefined, zDniem, { scal: [zDniem], nadpisz: [bez], anuluj: [dopisany], 'bez okna': [zDniem] }],
     // Bez wspólnego identyfikatora i bez odpowiedzi lekarza zostają oba.
     ['bez identyfikatora', {}, undefined, zDniem, { scal: [zDniem], nadpisz: [bez], anuluj: [dopisany], 'bez okna': [bez, dopisany] }],
-    ['z identyfikatorem nadanym w formularzu', {}, 'm-tutaj', zDniem, { scal: [zDniem], nadpisz: [bez], anuluj: [dopisany], 'bez okna': [bez, dopisany] }],
+    ['z identyfikatorem nadanym w formularzu', {}, 'm-earlier-tutaj', zDniem, { scal: [zDniem], nadpisz: [bez], anuluj: [dopisany], 'bez okna': [bez, dopisany] }],
   ])('pomiar %s: okno pyta i każda odpowiedź działa', async (_, pola, nadany, przyjete, wyniki) => {
     const row = wiersz(pola), dane = { zapis: karta([inny, row], [inny]), drugie: popraw(row, { dateISO: DZIEN }),
       formularz: item => { Object.assign(item.advanced.data.measurements[1], { ageMonths: 144, ageYears: 12 }, nadany && { uid: nadany }); return item; } };
@@ -643,7 +643,7 @@ describe('P-BRAMA-DWA-OKNA • dawny pomiar bez identyfikatora i inny z tego sam
     ['masa tutaj, równa masa tam', { height: 129 }, { weight: 24.3 }],
   ];
   // Identyfikator z formularza i dzień tylko przy pierwszym układzie: przy pozostałych idą tą samą ścieżką.
-  const PELNE = UKLADY.flatMap(([opis, tam, tu], i) => [[undefined, {}], ['m-tutaj', {}], [undefined, { dateISO: DZIEN }]].slice(0, i ? 1 : 3).map(([nadany, pola]) =>
+  const PELNE = UKLADY.flatMap(([opis, tam, tu], i) => [[undefined, {}], ['m-earlier-tutaj', {}], [undefined, { dateISO: DZIEN }]].slice(0, i ? 1 : 3).map(([nadany, pola]) =>
     [`${opis}${nadany ? ', identyfikator nadany w formularzu' : ''}${pola.dateISO ? ', z dniem' : ''}`, tam, tu, nadany, pola]));
 
   it.each(PELNE)('bez odpowiedzi okna zostają oba, jak na audyt: %s', async (_, tam, tu, nadany, pola) => {
@@ -775,5 +775,67 @@ describe('P-BRAMA-DWA-OKNA • treść okna', () => {
     const wBazie = wiersz({ weight: 44 }), wZapisie = wiersz({ weight: 45 });
     expect(ramka([obie(wBazie, wZapisie, wBazie)])).toEqual([expect.stringContaining(`poprawione zastępują wersję z formularza. ${zdanie} „Zapisz to`), 'white-space:pre-line']);
     expect(ramka([{ gdzie: 'advanced', rodzaj: 'zmieniony', pomiar: wBazie, wZapisie }])[0]).not.toContain(zdanie);
+  });
+});
+
+// P-POMIAR-NOWY-W-MIESIACU: dawny pomiar bez identyfikatora usunięto w jednym oknie i wpisano tam nowy z tego samego miesiąca,
+// a w drugim poprawiono dawny. Równy miesiąc i wzrost nie dowodzą, że to jeden pomiar, więc zostają oba.
+describe('P-POMIAR-NOWY-W-MIESIACU • usunięty dawny pomiar i nowy z tego samego miesiąca', () => {
+  const OSOBY = [['dziecko', 150, 155, 43, 38, 157], ['dorosły', 474, 170, 61.5, 55, 172]];
+  const nowyWiersz = (row, weight, uid = 'm-nowy') => tidy({ ...row, weight, uid });
+  const zastap = nowy => dane => {
+    dane.advanced.data.measurements.splice(1, 1, copy(nowy));
+    dane.intake.history.splice(1, 1, copy(nowy));
+    return dane;
+  };
+  const uklady = OSOBY.flatMap(([kto, ageMonths, height, weight, inna, wyzszy]) => [
+    ['dopisany dzień badania', { dateISO: DZIEN }], ['poprawiony wzrost', { height: wyzszy }], ['poprawiona masa', { weight: weight + 1 }],
+  ].map(([co, tam]) => [`${kto}, ${co}`, wiersz({ ageMonths, height, weight }), tam, inna]));
+
+  it.each(uklady)('dawny poprawiony w drugim oknie (%s): okno nazywa go dodanym, a po przyjęciu zostają oba', async (_, dawny, tam, inna) => {
+    const nowy = nowyWiersz(dawny, inna), wBazie = { ...dawny, ...tam };
+    const dane = { zapis: karta([inny, dawny]), drugie: wersja((rows, payload) => {
+      Object.assign(rows[1], tam);
+      Object.assign(payload.intake.history[1], tam);
+    }), formularz: zastap(nowy) };
+    const posortowane = rows => widok(rows).map(row => JSON.stringify(row)).sort();
+    const { pytania, zapisane, spozycie } = await zapisz(dane);
+    expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual([['dodany', ...widok([wBazie])]]);
+    const lista = zapisane.advanced.data.measurements;
+    expect(posortowane(lista)).toEqual(posortowane([inny, nowy, wBazie]));
+    expect(lista.find(row => row.weight === inna)).toMatchObject({ uid: 'm-nowy' });
+    // W „Szacowanym spożyciu” nowy pomiar ma swoje wartości, bez dnia, wzrostu ani masy dawnego.
+    expect(spozycie).toEqual(widok([inny, nowy]));
+    expect((await zapisz({ ...dane, decyzja: 'nadpisz' })).wiersze).toEqual(widok([inny, nowy]));
+    expect((await zapisz({ ...dane, decyzja: 'bez okna' })).wiersze.map(row => JSON.stringify(row)).sort()).toEqual(posortowane([inny, nowy, wBazie]));
+    const anulowany = await zapisz({ ...dane, decyzja: 'anuluj' });
+    expect(anulowany.wiersze).toEqual(widok([inny, wBazie]));
+  });
+
+  it.each(OSOBY)('odwrotnie, %s: tam usunięty i wpisany nowy, tutaj poprawiony dawny – zostają oba', async (_, ageMonths, height, weight, inna, wyzszy) => {
+    const dawny = wiersz({ ageMonths, height, weight }), nowy = nowyWiersz(dawny, inna);
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, dawny]), drugie: wersja((rows, payload) => { zastap(nowy)(payload); }),
+      formularz: wpisz({ height: wyzszy }, 'm-earlier-tutaj') });
+    expect(pytania.flat().filter(item => item.rodzaj === 'zmieniony')).toEqual([]);
+    for (const row of widok([nowy, { ...dawny, height: wyzszy }])) expect(wiersze).toContainEqual(row);
+  });
+
+  // Pomiar z identyfikatorem, także nadanym przy odczycie, rozpoznaje identyfikator: usunięty tutaj nie wraca i nie miesza się z nowym.
+  it.each([[UID], ['m-para-dawny']])('dawny z identyfikatorem %s: bez zmian – zostaje sam nowy, bez pytania', async uid => {
+    const dawny = wiersz({ uid }), nowy = nowyWiersz(dawny, 38);
+    const { pytania, wiersze, spozycie } = await zapisz({ zapis: karta([inny, dawny]), formularz: zastap(nowy),
+      drugie: wersja((rows, payload) => { rows[1].height = 157; payload.intake.history[1].height = 157; }) });
+    expect([pytania, wiersze, spozycie]).toEqual([[], widok([inny, nowy]), widok([inny, nowy])]);
+  });
+
+  it('„Edytuj” w Karcie nadaje dawnemu pomiarowi identyfikator poprawionego pomiaru', async () => {
+    const dawny = wiersz({ dateISO: DZIEN });
+    let poKarcie;
+    await zapisz({ zapis: karta([inny, dawny]), drugie: async (v, id) => {
+      await popraw(dawny, { weight: 44 })(v, id);
+      poKarcie = (await v.getLatestSnapshot(id)).payload;
+    } });
+    const [{ uid }] = poKarcie.advanced.data.measurements.filter(row => row.weight === 44);
+    expect(uid).toMatch(/^m-earlier-/);
   });
 });

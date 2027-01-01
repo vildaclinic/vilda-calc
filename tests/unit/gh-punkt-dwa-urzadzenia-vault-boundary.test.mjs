@@ -17,7 +17,7 @@ describe('P-GH-PUNKT-DWA-URZADZENIA • warstwa sejfu nad P-SLAD-USUNIECIA', () 
   it('odtwarza poprzedni obraz bajt w bajt', () => {
     const base = restoreTreatmentPointVaultBaseline(vault);
     expect(digest(published)).toBe(JSON.parse(read('runtime/clinical-workspace-v1/manifest.json')).publicVaultSHA256);
-    expect(digest(base)).toBe('37eb637f519c9dd1aa36cbefa92dae9d72b0503ad3fc0c61515d9111c958fce2');
+    expect(digest(base)).toBe('d7bc0919ed2953f5f981dc392e34f4ecb77d2de5796083b829e118ccc2dbd939');
     expect(base).not.toContain('P-GH-PUNKT-DWA-URZADZENIA');
     expect(restoreTreatmentPointVaultBaseline(base)).toBe(base);
     expect(applyTreatmentPointVaultDelta(base)).toBe(vault);

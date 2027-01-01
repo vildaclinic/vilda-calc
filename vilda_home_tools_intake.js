@@ -272,7 +272,9 @@
     const live = copyRow(node);
     if (!node.isConnected || live.locked || live.gh) return false;
     if (!live.uid && w.VildaGrowthMode?.pro()) {
-      const uid = w.VildaDataImportExport.newMeasurementUid?.();
+      // P-POMIAR-NOWY-W-MIESIACU: the identifier tells a corrected older measurement from a newly typed one.
+      const corrected = live.values.height !== '' || live.values.weight !== '';
+      const uid = w.VildaDataImportExport.newMeasurementUid?.(corrected ? 'm-earlier-' : undefined);
       if (!uid) return false;
       node.dataset.measurementUid = uid;
     }
