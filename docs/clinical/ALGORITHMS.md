@@ -24318,7 +24318,7 @@ i poziom ostrzeżenia są bez zmian. Baner podaje wtedy największy spadek: „O
 Porównano: 41,0 kg (11 l. 9 mies.) i 30,5 kg (12 l. 9 mies.).”
 
 **Gdzie jest reguła.** Tylko w `vilda_anorexia_risk.js`: `detectAnRisk` zwraca `mildThinnessOnly` (jedyny powód i brak spadku), a współczynnik jest daną
-`correction.mildThinnessOnlyTeeFactor` (1). Plan diety, karta i okno „Szacowane spożycie energii”, zalecenia, „Droga do
+`correction.mildThinnessOnlyTeeFactor` (1). Plan diety, karta i okno „Szacowane spożycie energii”, zalecenia (poza wyjątkiem w ograniczeniach), „Droga do
 normy”, strategia i wydruki biorą gotowy wynik. Baner ma wtedy tekst z P-BANER-BEZ-KOREKTY: „Wykryto ryzyko zaburzeń
 odżywiania – oceń przyczynę.”, powód, „Zapotrzebowania energetycznego nie obniżono.” Pod „Utrzymaniem masy” nie ma
 wzmianki o −15%.
@@ -24364,6 +24364,9 @@ BMI dla wieku i płci od 0,75 do poniżej 0,85. Zapotrzebowanie w kcal/d.
 | chł. 12;11, 155 cm, 36,6 kg | 82,0 | 1 | 1762 → **2073** | 1791 → **2093** |
 | chł. 13;0, 155 cm, 36,6 kg | 82,0 | łagodne, masa < 85% należnej | 1762 bez zmian | 1790 bez zmian |
 
+Wiersze z procentem mediany bez podanej historii: dziecko miało wcześniej ten sam procent mediany BMI. Chłopiec 10;0: 134 cm
+w 9;0 i 137 cm w 9;6. Chłopiec 12;11 i 13;0: 149 cm rok wcześniej. Masa w tabeli jest zaokrąglona, obliczenie używa dokładnej.
+
 Rachunek ręczny X3: REE = 15,6 × 27 + 266 × 1,40 + 299 = 1092,6; × 1,6 × 1,01 = 1766 kcal/d.
 
 **Kontrola losowa.** 40 000 różnych fikcyjnych osób przed i po, w tym 21 469 z ostrzeżeniem. Wynik zmienił się u 3795 i byli
@@ -24383,8 +24386,13 @@ u 1314 został z powodu spadku masy, a powody w karcie i w planie były takie sa
 - Spadek nie ma granicy czasu. Liczy się też wyższa masa sprzed kilku lat, nawet gdy dziecko ostatnio przybiera. W siatce
   próbnych układów dotyczyło to głównie dzieci do ok. 9 lat. U starszych po dwóch latach od takiego pomiaru działał już
   osobny powód „Brak spodziewanego przyrostu…”.
-- Gdy PAL karty jest wyższy niż PAL planu, powód „Spożycie < 60% TEE” może być tylko w karcie. Karta ma wtedy obniżkę,
-  a plan ocenia się według własnych powodów, więc przy jednym powodzie jej nie ma.
+- Dwie masy z miesiąca wizyty (z formularza i z innego dnia): karta i plan mogą oceniać inną z nich, więc dodatkowy powód
+  bywa tylko w jednym miejscu i tylko tam zostaje obniżka. Przykład: dz. 11;5, 28,3 kg w formularzu i 27,4 kg z późniejszego
+  dnia. Karta ma też „BMI < 2. centyla” i −15%, a plan jest bez obniżki: 2190 zamiast 1862 kcal/d. W próbie 20 000 losowych
+  osób dotyczyło to 39.
+- Gdy drugi powód widzi tylko plan (inny PAL), karta pokazuje obniżkę z jednym powodem, bez wyjaśnienia. Tak było wcześniej.
+- Dziecko z niedowagą według centyla BMI (np. X3): zalecenia biorą zapotrzebowanie bez obniżki także przy spadku masy. Tak
+  było wcześniej, a ekran zaleceń tej liczby nie pokazuje.
 - Zapasowe obliczenie w `app.js`, używane tylko po awarii modułu spożycia, nie sprawdza najpierw spożycia z korektą.
   Powód ze spożycia może wtedy zniknąć (odczytane w kodzie, nieodtworzone).
 - Zapisane wizyty nie są przepisywane. Po otwarciu pokazują nową liczbę, a w zapisie zostaje dawna, dopóki lekarz nie zapisze
