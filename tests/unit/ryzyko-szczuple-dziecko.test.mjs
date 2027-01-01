@@ -234,6 +234,7 @@ const losowe = (ziarno) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
+// Trzy tysiące osób na prawdziwych modułach trwa kilka sekund, a na wolnej maszynie CI dłużej niż domyślne 10 s.
 it('losowe osoby: korekta nie działa wyłącznie wtedy, gdy łagodna niska masa jest jedynym powodem, a dziecko przybiera', () => {
   const los = losowe(31122026);
   let szczuple = 0, zeSpadkiem = 0, bezPrzyrostu = 0, zKorekta = 0;
@@ -254,7 +255,7 @@ it('losowe osoby: korekta nie działa wyłącznie wtedy, gdy łagodna niska masa
   expect(Math.min(szczuple, zKorekta)).toBeGreaterThan(200);
   expect(zeSpadkiem).toBeGreaterThan(20);
   expect(bezPrzyrostu).toBeGreaterThan(20);
-});
+}, 30_000);
 
 it('losowe osoby z różnym PAL karty i planu: względem dotychczasowych zasad powody zostają, a plan zmienia się tylko w tym układzie', () => {
   const los = losowe(20261231), z = (lista) => lista[Math.floor(los() * lista.length)];
@@ -288,4 +289,4 @@ it('losowe osoby z różnym PAL karty i planu: względem dotychczasowych zasad p
   expect(zeSpadkiem).toBeGreaterThan(200);
   expect(bezPrzyrostu).toBeGreaterThan(100);
   expect(tylkoSpozycie).toBeGreaterThan(10);
-});
+}, 30_000);
