@@ -198,6 +198,7 @@
         palInput: plan.pal,
         history: w.VildaEstimatedIntakeRuntime.buildEstimatedIntakeWindowHistory(model.commitPlan.rows),
         intakeKcalPerDay: plan.intakeKcalPerDay,
+        otherReasonInPlan: plan.otherReasonInPlan,
         applyRiskAdjust: true,
       });
       if (risk.riskHtml) {

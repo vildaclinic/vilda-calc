@@ -76,9 +76,10 @@ const pomiar = ({ m, h, w, d, uid, gh }) => ({ ageYears: m / 12, ageMonths: m, h
 
 /**
  * Okno z kartą. `pro`: plan konta; `bezReguly`: wersja sprzed P-SPOZYCIE-MIESIAC (wzorzec „jak dotąd”).
- * Zwraca policz(przypadek), gdzie przypadek = { teraz, historia, wzrastanie, dzien, plec, pal, cel }:
+ * Zwraca policz(przypadek), gdzie przypadek = { teraz, historia, wzrastanie, dzien, plec, pal, palPlanu, cel }:
  *   teraz — bieżąca wizyta {m: wiek w miesiącach, h: wzrost, w: masa}; historia — pozostałe wiersze tabeli „Spożycia”
  *   w kolejności na stronie; wzrastanie — historia „Wzrastania” w kolejności dopisywania; dzien — dzień bieżącej wizyty;
+ *   pal — PAL karty; palPlanu — PAL planu diety, gdy lekarz wybrał inny;
  *   bezBiezacego — tabela bez wiersza bieżącej wizyty (tylko do budowania wzorca).
  */
 export function kartaSpozycia({ pro = true, bezReguly = false } = {}) {
@@ -110,10 +111,10 @@ export function kartaSpozycia({ pro = true, bezReguly = false } = {}) {
 
   // P-SPOZYCIE-OKRES: przy różnych parach powód w banerze kończy się zdaniem „Porównano…”. Sam powód jest taki jak w planie.
   const lista = (el) => [...(el.children.find((x) => x.id === 'an-risk-banner')?.innerHTML || '').matchAll(/<li>(.*?)<\/li>/g)].map((x) => x[1].replace(/ Porównano: .*$/, ''));
-  function policz({ teraz, historia = [], wzrastanie = null, dzien: dzienWizyty = null, plec = 'F', pal = 1.6, cel = null, bezBiezacego = false }) {
+  function policz({ teraz, historia = [], wzrastanie = null, dzien: dzienWizyty = null, plec = 'F', pal = 1.6, palPlanu = pal, cel = null, bezBiezacego = false }) {
     ustawGlobal('document', doc);
     dzien = dzienWizyty;
-    formularz = { sex: pole(plec), age: pole(Math.floor(teraz.m / 12)), ageMonths: pole(teraz.m % 12), weight: pole(teraz.w), height: pole(teraz.h), intakePal: pole(pal), palFactor: pole(pal) };
+    formularz = { sex: pole(plec), age: pole(Math.floor(teraz.m / 12)), ageMonths: pole(teraz.m % 12), weight: pole(teraz.w), height: pole(teraz.h), intakePal: pole(pal), palFactor: pole(palPlanu) };
     wiersze = [...(bezBiezacego ? [] : [wiersz(teraz, true)]), ...historia.map((x) => wiersz(x))];
     miejsce = Object.fromEntries(miejsca.map((id) => [id, element(id)]));
     // Stan w pamięci mają dzieci w PRO (advancedGrowthData) i wszyscy we Free (basicGrowthData). U dorosłego w PRO zostają wiersze na stronie.
@@ -124,7 +125,7 @@ export function kartaSpozycia({ pro = true, bezReguly = false } = {}) {
     const wejscie = app.buildEstimatedIntakeCalcInputModel({}), ostatni = app.buildEstimatedIntakeLastObservedModel(wejscie), zapas = app.buildEstimatedIntakeLastObservedModelFallback(wejscie);
     const model = app.buildEstimatedIntakeCalculationModel(wejscie, ostatni);
     miejsce.anorexiaTmpMount = element('anorexiaTmpMount');
-    const plan = win.energyBuildPlanReductionState({ ageYears: teraz.m / 12, ageMonthsOpt: teraz.m % 12, sex: plec, weightKg: teraz.w, heightCm: teraz.h, palInput: pal,
+    const plan = win.energyBuildPlanReductionState({ ageYears: teraz.m / 12, ageMonthsOpt: teraz.m % 12, sex: plec, weightKg: teraz.w, heightCm: teraz.h, palInput: palPlanu,
       history: win.intakeHistory, intakeKcalPerDay: win.intakeEstimatedKcalPerDay, customGoalKg: cel, growthEnded: true });
     return {
       kcal: win.intakeEstimatedKcalPerDay, oceniana: model.postRenderRiskPlan?.row.weight ?? null, korekta: Number(ostatni.teeFactor.toFixed(4)),

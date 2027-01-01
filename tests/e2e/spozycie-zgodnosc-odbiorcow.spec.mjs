@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 
 // P-SPOZYCIE-OKRES (2026-12-30): karta „Szacowane spożycie energii”, plan diety, zalecenia i „Droga do normy” biorą tę samą
 // liczbę i te same powody, a karta podaje liczbę z planu także po zmianie PAL planu. Dane wyłącznie fikcyjne.
@@ -75,4 +75,43 @@ test('karta, plan, zalecenia i „Droga do normy” podają to samo, a zmiana PA
   await wybierz(page, 'palFactor', '1.4');
   await karta('1.6', 'Po korekcie: 1742 kcal/d.');
   expect(await wynik(page)).not.toContain('W planie diety przyjęto');
+});
+
+// P-RYZYKO-SZCZUPLE-DZIECKO: przy PAL karty 1,4 łagodna niska masa jest jedynym powodem, ale przy PAL planu 2,0 dochodzi
+// „Spożycie < 60% TEE”. Plan musi dostać liczbę przeliczoną dla swojego PAL, także przy zwiniętej karcie i po F5.
+test('szczupłe dziecko: zmiana PAL planu od razu daje planowi powód ze spożycia, także przy zwiniętej karcie i po F5', async ({ page }) => {
+  const record = fictionalPatient({ firstName: 'Próbna', sex: 'F', age: 11, height: 135.6, weight: 27 });
+  Object.assign(record.user, { ageMonths: 3, dobISO: '2015-03-17' });
+  record.advanced.data = null;
+  const wiersz = (ageMonths, height, weight) => ({ ageMonths, ageYears: ageMonths / 12, height, weight });
+  record.intake = { pal: '1.4', history: [wiersz(121, 127.8, 26.9), wiersz(135, 135.6, 27)] };
+  const { ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true }, { a: record, b: osoba([]) });
+  await loadPatient(page, ids.a, 'restore', { clear: true });
+  await wybierz(page, 'intakePal', '1.4');
+  const kcal = () => page.evaluate(() => window.intakeEstimatedKcalPerDay);
+  // Zmiana PAL i odczyt planu w jednym kroku: plan nie może zdążyć policzyć się z dawnej liczby.
+  const planPoZmianie = pal => page.evaluate(next => {
+    const select = document.getElementById('palFactor');
+    select.value = next;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const energia = window.buildDietEnergyRecommendationResult().dane.energia;
+    return [document.getElementById('intakePal').value, window.intakeEstimatedKcalPerDay, Math.round(energia.utrzymanieKcal)];
+  }, pal);
+  const naPoczatku = await planPoZmianie('1.4');
+  expect(naPoczatku.slice(0, 2)).toEqual(['1.4', 1477]);
+  expect(await planPoZmianie('2.0')).toEqual(['1.4', 1256, 1809]);
+  await expect.poll(() => wynik(page)).toContain('Szacowane spożycie (kcal/d): 1256');
+  await expect(page.locator('#intakeResults #an-risk-banner')).toContainText('zastosowano korektę zapotrzebowania (−15%)');
+
+  await planPoZmianie('1.4');
+  await page.evaluate(() => { const karta = document.getElementById('intakeCard'); if (karta.style.display !== 'none') document.getElementById('toggleIntakeCard').click(); });
+  await expect(page.locator('#intakeCard')).toBeHidden();
+  expect(await planPoZmianie('2.0')).toEqual(['1.4', 1256, 1809]);
+
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await readyForPatient(page, { pro: false });
+  await expect(page.locator('#palFactor')).toHaveValue('2.0');
+  await expect.poll(kcal).toBe(1256);
+  expect(await page.evaluate(() => Math.round(window.buildDietEnergyRecommendationResult().dane.energia.utrzymanieKcal))).toBe(1809);
 });
