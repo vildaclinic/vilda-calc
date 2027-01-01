@@ -137,7 +137,7 @@ test('włączone oczekiwanie i archiwum: ekran mówi o 72 godzinach i o poprzedn
   await zmien(page, true);
   await tytul(page, 'Kod jest zmieniony');
   await expect(okno(page)).toContainText('72 godziny czekania');
-  await expect(okno(page)).toContainText('Poprzedni kod zachowaj do ' + new Date(Date.now() + 30 * DOBA).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' }) + '.');
+  await expect(okno(page)).toContainText('Poprzedni kod zachowaj do ' + new Date(Date.now() + 30 * DOBA).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', timeZone: 'Europe/Warsaw' }) + '.');
   expect(authority.waiting.rotated).toEqual([{ epoch: 2, keep: true }]);
   await guzik(page, 'Połącz inne urządzenie').click();
   await page.waitForURL(/ustawienia\.html#settings-section-login/);

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 // i vilda_estimated_intake_runtime.js. Udawane są pola formularzy, tabela Startu i sesja główna: każdy
 // zapis roboczy DocPro oddaje jej swoje spożycie, a następny je z niej dostaje. Dane są fikcyjne.
 // Prawdziwy zapis do sejfu: tests/e2e/docpro-cofniety-wpis.spec.mjs.
+// P-DOCPRO-SZYBKI-POWROT: szkic z nową masą nie zostawia dawnej jako osobnego pomiaru.
 const SOURCE = fs.readFileSync('vilda_data_import_export.js', 'utf8')
   .replace('function applyDocProVisitIntake(', 'window.applyDocProVisitIntake=applyDocProVisitIntake;function applyDocProVisitIntake(')
   .replace('function prepareWorkingVisitIntake(', 'window.prepareWorkingVisitIntake=prepareWorkingVisitIntake;function prepareWorkingVisitIntake(')
@@ -20,8 +21,11 @@ const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringi
 const row = (ageMonths, height, weight, more = {}) => ({ ageMonths, ageYears: ageMonths / 12, height, weight, ...more });
 const own = user => row(user.age * 12 + user.ageMonths, user.height, user.weight);
 const OLD = row(144, 153, 40);
+// Dzisiejszy wiersz szkicu ma pomiar z formularza, a energia czeka na obliczenie. Pozostałe wiersze bez zmian.
+const moved = (intake, former, today) => ({ ...intake, estKcalPerDay: null,
+  history: intake.history.map(item => JSON.stringify(item) === JSON.stringify(former) ? today : item).sort((a, b) => a.ageMonths - b.ageMonths) });
 
-function panel(fields) {
+function panel(fields, pro = true) {
   return {
     document: { readyState: 'loading', getElementById: id => id in fields ? { value: String(fields[id] ?? '') } : null,
       querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, dispatchEvent() { return true; } },
@@ -30,15 +34,15 @@ function panel(fields) {
     location: { pathname: '/docpro.html' },
     Event: class { constructor(type) { this.type = type; } },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options?.detail; } },
-    VildaGrowthMode: { pro: () => true, free: () => false, pending: () => false },
+    VildaGrowthMode: { pro: () => pro, free: () => !pro, pending: () => false },
   };
 }
 
 // history: wcześniejsze pomiary, saved: pomiary w sejfie. Wynik kcal/d jest umowny, inny dla każdej masy i wzrostu.
-function open(user, { history = [OLD], mode = 'edit', archive, points = [] } = {}) {
+function open(user, { history = [OLD], mode = 'edit', archive, points = [], pro = true } = {}) {
   const visit = { patientId: 'fikc-pacjent', visitId: 'fikc-wizyta-1' };
   const form = { ...user }, start = { ...user, intakePal: '1.6', intakeMeasurements: '', intakeResults: '' };
-  const docpro = panel(form), home = panel(start);
+  const docpro = panel(form, pro), home = panel(start, pro);
   new Function('window', 'globalThis', 'setTimeout', 'clearTimeout', SOURCE)(docpro, docpro, docpro.setTimeout, docpro.clearTimeout);
   new Function('window', 'globalThis', RUNTIME)(home, home);
   const rows = () => [...history, own(start)].filter(item => item.height !== null && item.weight !== null);
@@ -216,19 +220,136 @@ describe('P-DOCPRO-COFNIETY-WPIS: odświeżenie strony, zanim Start dostanie wpi
     const visit = interim({ history, points });
     visit.docpro.ghTherapyPoints = live;
     const before = clone(visit.session());
-    expect(visit.reload({ weight: 46 })).toEqual(before);
+    expect(visit.reload({ weight: 46 })).toEqual(moved(before, row(156, 158, 47), row(156, 158, 46)));
   });
 
   it('inny pomiar niż przy otwarciu: szkic nie dostaje spożycia z otwarcia', () => {
     const visit = interim();
     const before = clone(visit.session());
-    expect(visit.reload({ weight: 46.5 })).toEqual(before);
+    expect(visit.reload({ weight: 46.5 })).toEqual(moved(before, row(156, 158, 47), row(156, 158, 46.5)));
   });
 
   it('korekta pomiaru z Historii ma pierwszeństwo przed spożyciem z otwarcia', () => {
     const visit = interim();
     visit.docpro.setCorrected({ dates: new Map() });
     const before = clone(visit.session());
-    expect(visit.reload({ weight: 46 })).toEqual(before);
+    expect(visit.reload({ weight: 46 })).toEqual(moved(before, row(156, 158, 47), row(156, 158, 46)));
+  });
+});
+
+// Szkic DocPro zapisany, zanim Start dostanie wpis, łączył nową masę z historią poprzedniego szkicu. Start odtwarzał z niego
+// dawną masę jako osobny pomiar, bo pomija tylko wiersz równy pomiarowi z formularza.
+describe('P-DOCPRO-SZYBKI-POWROT: powrót na Start albo F5, zanim Start dostanie wpis', () => {
+  const PEOPLE = [['dziecko', CHILD, [OLD]], ['dorosły z pomiarami z dzieciństwa', ADULT, [row(120, 140, 33), row(192, 165, 58), row(372, 168, 60)]]];
+  const withToday = (user, history, values) => [...history, own({ ...user, ...values })];
+  const quick = (user, options, values) => {
+    const visit = open(user, options);
+    visit.opened();
+    return { visit, intake: visit.reload(values) };
+  };
+
+  it.each(PEOPLE)('%s, pierwsza zmiana masy: jeden dzisiejszy pomiar, energia czeka na obliczenie', (_name, user, history) => {
+    const { intake } = quick(user, { history }, { weight: user.weight + 1 });
+    expect(intake).toEqual({ history: withToday(user, history, { weight: user.weight + 1 }), estKcalPerDay: null, pal: '1.6' });
+  });
+
+  it.each(PEOPLE)('%s, kolejna zmiana masy, wzrost i wiek: dawna wartość nie zostaje', (_name, user, history) => {
+    for (const values of [{ weight: user.weight + 2 }, { height: user.height + 1 }, { ageMonths: 1 }]) {
+      const visit = open(user, { history });
+      visit.opened();
+      visit.type({ weight: user.weight + 1 });
+      expect(visit.reload(values).history).toEqual(withToday(user, history, { weight: user.weight + 1, ...values }));
+    }
+  });
+
+  it('nowa wizyta: tak samo', () => {
+    const { intake } = quick(CHILD, { mode: 'new', archive: [] }, { weight: 47 });
+    expect(intake.history).toEqual(withToday(CHILD, [OLD], { weight: 47 }));
+  });
+
+  it('równy pomiar z identyfikatorem, dniem albo z punktu GH nie jest dzisiejszym wierszem', () => {
+    for (const more of [{ uid: 'fikc-a' }, { dateISO: '2026-06-24' }, { ghId: 'fikc-gh' }]) {
+      const equal = row(156, 158, 46, more), { visit, intake } = quick(CHILD, { history: [OLD, equal] }, { weight: 47 });
+      expect(visit.initial.history).toContainEqual(expect.objectContaining(more));
+      expect(intake.history.filter(item => Object.keys(more).every(key => item[key] === more[key]))).toHaveLength(1);
+      expect(intake.history.filter(item => item.weight === 47)).toEqual([row(156, 158, 47)]);
+      expect(intake.history).toHaveLength(3);
+    }
+  });
+
+  it('dawna masa we wcześniejszym miesiącu zostaje', () => {
+    const history = [OLD, row(155, 158, 46)];
+    expect(quick(CHILD, { history }, { weight: 47 }).intake.history).toEqual(withToday(CHILD, history, { weight: 47 }));
+  });
+
+  it('wyczyszczona masa: dzisiejszego pomiaru nie ma, wcześniejsze zostają', () => {
+    expect(quick(CHILD, {}, { weight: null }).intake.history).toEqual([OLD]);
+  });
+
+  it('bez zmiany pomiaru historia i energia zostają', () => {
+    const { visit, intake } = quick(CHILD, {}, {});
+    expect(intake).toEqual(visit.initial);
+  });
+});
+
+// Klirens nie ma kalkulatora i nie bierze wyniku ze Startu, więc każdy szkic powstaje tylko z poprzedniego. Wcześniejsza
+// wizyta z tego samego miesiąca zostawia w historii zwykły wiersz, bez identyfikatora i dnia, taki sam jak dzisiejszy.
+describe('P-DOCPRO-SZYBKI-POWROT: kolejne szkice na stronie bez kalkulatora (Klirens)', () => {
+  const EARLIER = [
+    ['dziecko', CHILD, [OLD, row(156, 158, 46)]],
+    ['dorosły z pomiarem z dzieciństwa', ADULT, [row(120, 140, 33), row(384, 168, 61)]],
+  ];
+  const CASES = [true, false].flatMap(pro => EARLIER.map(([name, user, history]) => [`${name}, ${pro ? 'PRO' : 'Free'}`, pro, user, history]));
+  function drafts(user, history, pro, first) {
+    const visit = open({ ...user, ...first }, { mode: 'new', archive: [], history, pro });
+    visit.docpro.parent = visit.docpro;
+    let draft = { user: { ...user, ...first }, intake: clone(visit.initial) };
+    return values => {
+      const target = { visit: clone(visit.docpro.lastLoadedData.visit), user: { ...draft.user, ...values }, ghTherapyPoints: [], advanced: { data: { measurements: [] } } };
+      visit.docpro.mergeMainSessionOwnedFields(target, { ...clone(draft), visit: clone(target.visit) }, null);
+      draft = { user: target.user, intake: target.intake };
+      return target.intake;
+    };
+  }
+
+  it.each(CASES)('%s: pusta masa, potem równa wcześniejszej i inna – wcześniejszy pomiar zostaje', (_name, pro, user, history) => {
+    const type = drafts(user, history, pro, { weight: null });
+    expect(type({ weight: user.weight }).history).toEqual([...history, own(user)]);
+    for (const weight of [user.weight + 1, user.weight + 0.5, user.weight]) expect(type({ weight }).history.map(clone).sort((a, b) => a.ageMonths - b.ageMonths || a.weight - b.weight))
+      .toEqual([...history, own({ ...user, weight })]);
+  });
+
+  it.each(CASES)('%s: masa wyczyszczona i wpisana od nowa – wcześniejszy pomiar zostaje', (_name, pro, user, history) => {
+    const type = drafts(user, history, pro, {});
+    expect(type({ weight: null }).history).toEqual(history);
+    expect(type({ weight: user.weight }).history).toEqual([...history, own(user)]);
+    expect(type({ weight: null }).history).toEqual(history);
+  });
+
+  it.each(CASES)('%s: po drodze wpisana masa bez równego pomiaru – wcześniejszy pomiar zostaje', (_name, pro, user, history) => {
+    const type = drafts(user, history, pro, { weight: null });
+    for (const weight of [user.weight - 1, user.weight, user.weight + 1]) type({ weight });
+    expect(type({ weight: user.weight + 2 }).history).toEqual(expect.arrayContaining([...history, own({ ...user, weight: user.weight + 2 })]));
+    expect(type({}).history).toHaveLength(history.length + 1);
+  });
+
+  it('dopisany dzisiejszy pomiar: energia czeka na obliczenie, a powtórny szkic niczego nie dodaje', () => {
+    const type = drafts(CHILD, [OLD, row(156, 158, 46)], true, { height: null, weight: null });
+    expect(type({ height: 158 }).history).toEqual([OLD, row(156, 158, 46)]);
+    const complete = type({ weight: 46 });
+    expect(complete).toEqual({ history: [OLD, own(CHILD), own(CHILD)], estKcalPerDay: null, pal: '1.6' });
+    expect(type({})).toEqual(complete);
+  });
+
+  it('bez równego wcześniejszego pomiaru historia czeka na obliczenie na Starcie', () => {
+    const type = drafts(CHILD, [OLD], true, { weight: null });
+    expect(type({ weight: 46 }).history).toEqual([OLD]);
+    expect(type({ weight: 47 }).history).toEqual([OLD]);
+  });
+
+  it('bez historii spożycia szkic jej nie tworzy', () => {
+    const type = drafts(CHILD, [], true, { weight: null });
+    expect(type({ weight: 46 }).history ?? []).toEqual([]);
+    expect(type({ weight: 47 }).history ?? []).toEqual([]);
   });
 });

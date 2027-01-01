@@ -1994,12 +1994,15 @@ function withIntakeIdentity(observation,row){
   }
   return observation;
 }
+// The calculator writes today's measurement with its numbers only.
+function plainIntakeRow(row){
+  return !!row&&typeof row==="object"&&Object.keys(row).every(key=>["ageMonths","ageYears","months","height","weight"].includes(key));
+}
 function retainIntakeObservations(calculated,source,removedGhPoints=[]){
   const original=source.intake?.history;
   if(!Array.isArray(original)||!original.length)return calculated;
   const result=calculated?de(calculated):[],used=new Set();
   const [,years,months,height,weight]=intakeMeasurements(source.user);
-  const plain=row=>Object.keys(row).every(key=>["ageMonths","ageYears","months","height","weight"].includes(key));
   const removed=[...removedGhPoints],mirrors=[];
   // In PRO a mirror names its point and has the UID and day of that point only.
   // Without any annotation the numbers alone tell which point the row copies.
@@ -2007,7 +2010,7 @@ function retainIntakeObservations(calculated,source,removedGhPoints=[]){
     const key=JSON.stringify([age,J(row.height),J(row.weight)]);
     return removed.findIndex(point=>intakeKeepsIdentity()&&row.ghId
       ?point.id===String(row.ghId)&&(!row.uid||row.uid===point.uid)&&(!row.dateISO||row.dateISO===point.dateISO)
-      :plain(row)&&point.key===key);
+      :plainIntakeRow(row)&&point.key===key);
   };
   const retain=(row,age)=>{
     const equal=[...result.keys()].filter(i=>!used.has(i)&&result[i].ageMonths===age&&
@@ -2025,7 +2028,7 @@ function retainIntakeObservations(calculated,source,removedGhPoints=[]){
     // The collector can include one unannotated copy of the old current row.
     // Two observations at the same age are still independent measurements.
     if(!current&&age===(years||0)*12+months&&height!==null&&weight!==null&&J(row.height)===height&&J(row.weight)===weight&&
-      plain(row)){
+      plainIntakeRow(row)){
       current=true;continue;
     }
     // A mirror of a deleted point is matched last, so an independent
@@ -2206,6 +2209,32 @@ function carryUndoneDocProIntake(payload){
   // The opened history can still have the row of a treatment point deleted since then.
   if(intake&&!ghPointMeasurementsChanged(payload.ghTherapyPoints,applied)&&JSON.stringify(intakeMeasurements(user))===JSON.stringify(intakeMeasurements(payload.user)))
     payload.intake=Object.assign({},payload.intake,intake);
+}
+// P-DOCPRO-SZYBKI-POWROT: a page without the calculator carries the history of the previous draft, in which today's
+// measurement is the one of that draft. Before Start receives a new entry, the draft must not combine it with the new
+// weight, height or age: Start would then restore the former value as a separate measurement. Today's row is the one
+// generated from `formerUser`, the form saved in the same draft. A row with any identifier, day or note is never it.
+// The first weight or height typed on such a page has no row yet. When an earlier visit of the same month left an equal
+// plain row, add today's one next to it: the next entry then replaces today's row and the earlier measurement stays.
+function moveCurrentIntakeRow(payload,formerUser){
+  const history=payload.intake?.history;
+  if(!Array.isArray(history))return false;
+  const today=user=>{
+    const years=J(user?.age),months=J(user?.ageMonths);
+    return years===null&&months===null?null:Ae({ageMonths:(years||0)*12+(months||0),height:user.height,weight:user.weight});
+  };
+  const former=today(formerUser),current=today(payload.user);
+  if(JSON.stringify(former)===JSON.stringify(current))return false;
+  const plainIndex=point=>point?history.findIndex(row=>plainIntakeRow(row)&&J(row.height)===point.height&&
+    J(row.weight)===point.weight&&ze(row.ageMonths??row.months,row.ageYears)===point.ageMonths):-1;
+  const at=plainIndex(former);
+  if(at<0&&plainIndex(current)<0)return false;
+  const rows=history.filter((_,index)=>index!==at);
+  if(current)rows.unshift({ageMonths:current.ageMonths,ageYears:current.ageMonths/12,height:current.height,weight:current.weight});
+  rows.sort((a,b)=>ze(a?.ageMonths??a?.months,a?.ageYears)-ze(b?.ageMonths??b?.months,b?.ageYears));
+  // The energy intake was calculated without this measurement.
+  payload.intake=Object.assign({},payload.intake,{history:rows.length?rows:null,estKcalPerDay:null});
+  return true;
 }
 const growthPairProblem="Dane tego samego pomiaru różnią się. W Gabinecie sprawdź „Pomiary i obliczenia” oraz „Szacowane spożycie energii”, popraw dane i zapisz ponownie.";
 // A detached document may be saved by another pane. Only the native editor
@@ -3466,7 +3495,10 @@ function mergeMainSessionOwnedFields(target,source,previous,previousWriter,scope
   field("foods.snacks",foods);field("foods.meals",foods);field("foods.custom",foods);
   if(r.VildaPubertyAssessmentState)r.VildaPubertyAssessmentState.mergeSession(target,incoming,Et);
   else Et(target,incoming);
-  if(sameIdentifiedVisit(target.visit,source.visit)&&!applyDocProVisitIntake(target))carryUndoneDocProIntake(target);
+  if(sameIdentifiedVisit(target.visit,source.visit)){
+    if(!ownsIntake)moveCurrentIntakeRow(target,source.user);
+    if(!applyDocProVisitIntake(target))carryUndoneDocProIntake(target);
+  }
   carryCorrectedHistoryDates(target);
 }
 // P-CHIP-KLIRENS: the dedicated draft is the current renal form, including

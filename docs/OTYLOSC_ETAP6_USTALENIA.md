@@ -331,7 +331,9 @@ Głównie jednostkowe, na prawdziwych modułach. Jeden przebieg w przeglądarce:
 
 Prawdziwe odświeżenie strony i „Przywróć” po nim, dwa urządzenia naraz, starsza wizyta, Karta w oknie, dopiski w oknie Kosza, stan przed włączeniem unieważniania, prawdziwy telefon, Safari i czytnik ekranu.
 
-## 12. Dopowiedzenia z PR 6c — do potwierdzenia przy odbiorze
+## 12. Dopowiedzenia z PR 6c — przyjęte przez właściciela 2027-01-01
+
+Właściciel przyjął wszystkie trzy rekomendacje: wstrzymanie oceny przy braku daty lub niepełnej zmianie leku, samą informację przy trzech i więcej Włączeniach (naprawa w osobnym PR do reguł) oraz dopowiedzenia poniżej.
 
 **Pytanie:** co pokazać, gdy w jednym leczeniu są trzy Włączenia albo więcej? Reguły odrzucają wtedy każdą pojedynczą naprawę, także w monitorze DocPro, bo po niej zostają jeszcze dwa.
 **Dziś:** samo zdanie „Wegovy włączono 3 razy: 10.03.2026, 09.06.2026 i 14.07.2026.”, bez przycisku. **Rekomendacja:** osobny mały PR do reguł, po którym pasek poprowadzi po jednym.

@@ -1154,7 +1154,7 @@ Dopowiedzenia do ustaleń, przyjęte przez właściciela 2026-12-31:
 prowadzi do drugiej części. Przy pasku nie ma dawnego baneru ani ramki o brakującym Włączeniu. Nagłówek cyklu pokazuje aktualny lek (M14). Monitor DocPro oznacza
 wpis z dwiema wersjami i odmawia zmiany przed pytaniem (M13). Okno „Unieważnij” jest gotowe, ale wyłączone (`UNIEWAZNIANIE_W_KARCIE = false`) do PR 6d.
 
-Dopowiedzenia do potwierdzenia przy odbiorze: `docs/OTYLOSC_ETAP6_USTALENIA.md`, § 12.
+Dopowiedzenia (`docs/OTYLOSC_ETAP6_USTALENIA.md`, § 12): przyjęte przez właściciela 2027-01-01.
 
 Zostaje PR 6d.
 

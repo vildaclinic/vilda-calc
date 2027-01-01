@@ -85,6 +85,8 @@ Czytelnym źródłem jest `tools/measurement-two-windows-vault.fragment.txt`: `M
 wskazuje trzy wersje pomiaru (rekord, wczytana, formularz), a `MeasurementCertain` mówi, czy to na
 pewno jeden pomiar. `MeasurementUnanswered` pilnuje wartości lekarza, gdy okno nie dało odpowiedzi: bez wspólnego
 identyfikatora zostawia oba pomiary. `MeasurementStudyBoth` rozpoznaje wiek kostny poprawiony inaczej w obu oknach (30.12.2026).
+`MeasurementTyped` rozpoznaje po identyfikatorze nowy wpis z tego samego miesiąca, a trzy podstawienia nadają poprawianemu
+dawnemu pomiarowi `m-earlier-…` (P-POMIAR-NOWY-W-MIESIACU, 31.12.2026).
 Fragment używa funkcji warstwy P-BRAMA-WIEK-DZIEN i żadnej nie zmienia. Podstawienia w `Bb6`
 i `MeasurementStudyAccept` (badanie idzie za wierszem, który okno nazwało) są zapisane wprost
 w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same
@@ -8005,6 +8007,11 @@ Decyzja właściciela z 2026-12-29: zapisujemy tylko ostateczną wartość. Przy
 | `docProIntakeForVisit`, warunek „pomiar bez zmian” | Dodatkowe `!borrowed`; przed zwróceniem wyniku kalkulatora zapamiętanie osoby i wizyty |
 | przed `growthPairProblem` | Nowa funkcja `carryUndoneDocProIntake` |
 | `mergeMainSessionOwnedFields`, wywołanie `applyDocProVisitIntake` | Gdy Start nie ma jeszcze cofniętego wpisu, szkic dostaje spożycie, z którym DocPro otworzył wizytę |
+
+P-DOCPRO-SZYBKI-POWROT (2026-12-31) dodaje przed `growthPairProblem` funkcję `moveCurrentIntakeRow`, wołaną w tym samym miejscu
+`mergeMainSessionOwnedFields` przed `applyDocProVisitIntake`. Lokalne `plain` z `retainIntakeObservations` jest teraz funkcją `plainIntakeRow`.
+Gdy w poprzednim szkicu nie było dzisiejszego wiersza, a wpis jest równy zwykłemu wierszowi wcześniejszej wizyty, funkcja dopisuje
+dzisiejszy obok niego.
 
 Testy: `tests/unit/docpro-cofniety-wpis.test.mjs`, `tests/e2e/docpro-cofniety-wpis.spec.mjs`
 (pomocnik `tests/support/docpro-cofniety-wpis.mjs`). Wersje ustawia `npm run podbij-wersje`.
