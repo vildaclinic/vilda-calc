@@ -836,8 +836,8 @@
     if (data && data.stan) {
       var closed = data.stan === 'zakonczony', from = data.wlaczenieISO ? dateLabel(data.wlaczenieISO) : '', to = closed && data.zakonczenieISO ? dateLabel(data.zakonczenieISO) : '';
       var many = data.zCykli > 1;
-      // Dawny zapis ze zmianą leku w cyklu: data Włączenia nie jest datą leku z nagłówka, więc stoi z nazwą zdarzenia.
-      var period = data.zmianaLeku ? [from && 'Włączenie\u00a0' + from, to && 'Zakończenie\u00a0' + to].filter(Boolean).join(' · ')
+      // Różne leki w jednym leczeniu: data Włączenia dotyczyłaby innego leku niż ten z nagłówka, więc stoi sam lek (etap 6).
+      var period = data.zmianaLeku ? ''
         : from && to ? from + ' –\u00a0' + to : from ? 'od\u00a0' + from : to ? 'do\u00a0' + to : '';
       return { course: true, own: true, closed: closed, notes: false, warn: data.konflikty > 0, drug: data.lek, short: data.lek, from: from, started: data.wlaczenie,
         last: data.ostatniISO ? dateLabel(data.ostatniISO) : '',

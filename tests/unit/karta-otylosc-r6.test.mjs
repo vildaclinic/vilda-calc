@@ -10,12 +10,12 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // `zmiana-substancji` { punkty: [ostatni punkt starej substancji, pierwszy punkt nowej] }. Karta pacjenta:
 //  - nota „Zapis … wymaga uporządkowania” opisuje to przejście (lek i data po obu stronach), zamiast ogólnego
 //    „zapis nie spełnia reguł cykli leczenia”;
-//  - przy wstrzymanym werdykcie zdanie o przyczynie mówi o różnych progach i oknach ChPL dla każdej substancji,
-//    a zdjęte są OBA kafelki zależne od kryterium („Redukcja do oceny” i „Próg ChPL”) — kryterium wybrane po leku
+//  - przy wstrzymanej ocenie zdjęte są OBA kafelki zależne od kryterium („Redukcja do oceny” i „Próg ChPL”) — kryterium wybrane po leku
 //    ostatniego punktu nie jest kryterium tego cyklu;
 //  - gdy pierwsza niezgodność cyklu jest innego rodzaju (dwa Włączenia, wizyta przed Włączeniem), nota opisuje ją jak
-//    dotąd, a opis werdyktu dokłada „Ponadto: zmiana substancji czynnej …” — bez tego zdanie o progach różnych dla
-//    każdej substancji nie miałoby w tekście podstawy. Przy kilku przejściach w cyklu opisywane jest pierwsze.
+//    dotąd. Przy kilku przejściach w cyklu opisywane jest pierwsze;
+//  - etap 6c: pole oceny ma tylko „Ocena wg ChPL wstrzymana. Policzy się po uporządkowaniu zapisu.” — co poprawić, mówi
+//    pasek porządkowania pod nagłówkiem karty (otylosc-porzadek-karta.test.mjs).
 //
 // Testy wołają PRAWDZIWE funkcje Karty wycięte z produkcyjnego vilda_auth_ui.js (konwencja format-sds-zero.test.mjs
 // i kursy-otylosci-cykle.test.mjs) z PRAWDZIWYM modułem cykli i PRAWDZIWYMI kryteriami ChPL (loader, `ZALEZNOSCI`).
@@ -44,11 +44,11 @@ const FUNKCJE_KARTY = [
   fragment('function Ob_ks(', 'function Ob_css('),
 ].join('\n');
 
-// Pomocnicy R6 (Ob_bz, Ob_bp, Ob_ln, Ob_md) są zwracani tylko wtedy, gdy istnieją. Testy kontrolne wołają wyłącznie
+// Pomocnicy R6 (Ob_bz, Ob_ln, Ob_md) są zwracani tylko wtedy, gdy istnieją. Testy kontrolne wołają wyłącznie
 // funkcje sprzed tej części (Kr, Ob_cy, Ob_bd, Ob_bn i blok wstrzymania), więc przechodzą także na kodzie sprzed niej —
 // to dowód niezmienności dla innych kodów, a nie tylko brak ReferenceError.
 function karta(okno) {
-  const opcjonalne = ['Ob_bz', 'Ob_bp', 'Ob_ln', 'Ob_md'].map((n) => `${n}: typeof ${n} === 'function' ? ${n} : undefined`).join(', ');
+  const opcjonalne = ['Ob_bz', 'Ob_ln', 'Ob_md'].map((n) => `${n}: typeof ${n} === 'function' ? ${n} : undefined`).join(', ');
   return new Function('i', `${FUNKCJE_KARTY}\nreturn { Kr, Ob_cy, Ob_bd, Ob_bn, ${opcjonalne} };`)(okno);
 }
 
@@ -65,11 +65,11 @@ function okno(opcje = {}) {
 }
 
 // Blok wstrzymania werdyktu (D5) z wnętrza Ob_b — od warunku do komentarza „Zakonczony cykl”.
-const BLOK_WSTRZYMANIA = fragment('if(Ob_m.bad&&Ob_m.bad.length){', '/* Zakonczony cykl');
+const BLOK_WSTRZYMANIA = fragment('if(Ob_porz(Ob_m)||Ob_m.bad&&Ob_m.bad.length){', '/* Zakonczony cykl');
 
-function wstrzymanie(K, Ob_m, { it = { group: {} }, Ob_g = true, ot = ['Redukcja do oceny', 'Próg ChPL'], gt = null } = {}) {
-  return new Function('Ob_m', 'it', 'Ob_g', 'ot', 'gt', 'Ob_bd', 'Ob_bz', 'Ob_bp', `${BLOK_WSTRZYMANIA}\nreturn { ot: ot, gt: gt };`)(
-    Ob_m, it, Ob_g, ot.slice(), gt, K.Ob_bd, K.Ob_bz, K.Ob_bp);
+function wstrzymanie(K, Ob_m, { it = { group: {} }, Ob_g = true, ot = ['Redukcja do oceny', 'Próg ChPL'], gt = null, pasek = false } = {}) {
+  return new Function('Ob_m', 'it', 'Ob_g', 'ot', 'gt', 'Ob_bz', 'Ob_porz', `${BLOK_WSTRZYMANIA}\nreturn { ot: ot, gt: gt };`)(
+    Ob_m, it, Ob_g, ot.slice(), gt, K.Ob_bz, () => pasek);
 }
 
 // Leki zapisane jak w monitorze: tekst opcji leku i etykieta substancji (z U+2011).
@@ -105,12 +105,10 @@ const DWA_PRZEJSCIA = Object.freeze([
 ]);
 
 const OPIS_R6 = 'zmiana substancji czynnej w trakcie cyklu (Saxenda do 12.04.2024 → Wegovy od 12.07.2024) bez Zakończenia między nimi.';
-const NOTA_R6 = `Zapis bieżącego cyklu wymaga uporządkowania: ${OPIS_R6} Popraw go w monitorze DocPro — do tego czasu ocena `
+const NOTA_R6 = `Zapis bieżącego cyklu wymaga uporządkowania: ${OPIS_R6} Do tego czasu ocena `
   + 'odpowiedzi wg ChPL jest wstrzymana.';
-const ZDANIE_R6 = 'Progi i okna oceny wg ChPL są różne dla każdej substancji, więc nie wiadomo, według którego leku i od którego '
-  + 'punktu liczyć odpowiedź.';
-const ZDANIE_D5 = 'Nie wiadomo, od którego punktu liczyć odpowiedź.';
-const ODESLANIE = 'Popraw zapis w monitorze DocPro (baner „Zapis wymaga uporządkowania”).';
+// Etap 6c: co jest nie tak, mówi pasek porządkowania i nota (Ob_bn, Ob_bd); pole oceny ma tylko to jedno zdanie, także po Zakończeniu.
+const WSTRZYMANA = { cls: 'wait', ic: '\u26A0\uFE0F', title: 'Ocena wg ChPL wstrzymana', desc: 'Policzy się po uporządkowaniu zapisu.', gotowe: true };
 
 describe('Karta pacjenta — nota cyklu przy zmianie substancji czynnej (Ob_bd, Ob_bn)', () => {
   it('stary zapis W, K Saxenda + K, K Wegovy: jeden cykl z niezgodnością R6 i nota opisująca przejście', () => {
@@ -158,7 +156,7 @@ describe('Karta pacjenta — nota cyklu przy zmianie substancji czynnej (Ob_bd, 
     const cykle = K.Ob_cy(K.Kr(pts));
     expect(cykle.map((c) => c.bad.map((b) => b.kod))).toEqual([['zmiana-substancji'], []]);
     expect(K.Ob_bn(cykle[0])).toBe('Zapis cyklu 1 wymaga uporządkowania: zmiana substancji czynnej w trakcie cyklu (Saxenda do '
-      + '12.04.2024 → Wegovy od 12.07.2024) bez Zakończenia między nimi. Popraw go w monitorze DocPro — do tego czasu ocena '
+      + '12.04.2024 → Wegovy od 12.07.2024) bez Zakończenia między nimi. Do tego czasu ocena '
       + 'odpowiedzi wg ChPL jest wstrzymana.');
   });
 
@@ -192,14 +190,14 @@ describe('Karta pacjenta — nota cyklu przy zmianie substancji czynnej (Ob_bd, 
     const przed = K.Ob_cy(K.Kr(WIZYTA_PRZED_WLACZENIEM.map((p) => ({ ...p, ...SAXENDA }))))[0];
     expect(przed.bad.map((q) => q.kod)).toEqual(['wlaczenie-nie-pierwsze']);
     expect(K.Ob_bn(przed)).toBe('Zapis bieżącego cyklu wymaga uporządkowania: wizyta (12.01.2024) przed Włączeniem (12.04.2024). '
-      + 'Popraw go w monitorze DocPro — do tego czasu ocena odpowiedzi wg ChPL jest wstrzymana.');
+      + 'Do tego czasu ocena odpowiedzi wg ChPL jest wstrzymana.');
     const samoZ = K.Ob_cy(K.Kr([
       P('w', 'start', '2024-01-12', 40, 1, 104, SAXENDA), P('z1', 'end', '2024-04-12', 40, 4, 99, SAXENDA),
       P('z2', 'end', '2024-05-12', 40, 5, 99, SAXENDA),
     ]));
     expect(samoZ.map((c) => c.bad.map((q) => q.kod))).toEqual([[], ['zakonczenie-bez-wizyt']]);
     expect(K.Ob_bn(samoZ[1])).toBe('Zapis bieżącego cyklu wymaga uporządkowania: Zakończenie (12.05.2024) bez wizyt w cyklu. '
-      + 'Popraw go w monitorze DocPro — do tego czasu ocena odpowiedzi wg ChPL jest wstrzymana.');
+      + 'Do tego czasu ocena odpowiedzi wg ChPL jest wstrzymana.');
   });
 
   it('Ob_bz: niezgodność R6 na dowolnej pozycji listy cyklu; inne kody i brak listy — false', () => {
@@ -241,16 +239,14 @@ describe('Karta pacjenta — nota cyklu przy zmianie substancji czynnej (Ob_bd, 
 });
 
 describe('Karta pacjenta — wstrzymanie werdyktu ChPL (D5) przy zmianie substancji (blok z Ob_b)', () => {
-  it('R6: zdanie o progach i oknach różnych dla każdej substancji; zdjęte OBA kafelki kryterium', () => {
+  it('R6: ocena wstrzymana; zdjęte OBA kafelki kryterium, a przejście nazywa nota', () => {
     const K = karta(okno());
     const c = K.Ob_cy(K.Kr(STARY_ZAPIS))[0];
     const r = wstrzymanie(K, c);
     expect(r.ot).toEqual([]);
-    expect(r.gt.cls).toBe('wait');
-    expect(r.gt.title).toBe('Zapis cyklu wymaga uporządkowania — ocena wg ChPL wstrzymana');
-    expect(r.gt.desc).toBe('W tym cyklu: zmiana substancji czynnej w trakcie cyklu (Saxenda do 12.04.2024 → Wegovy od 12.07.2024) '
-      + `bez Zakończenia między nimi. ${ZDANIE_R6} ${ODESLANIE}`);
-    expect(r.gt.desc).not.toContain(ZDANIE_D5);
+    expect(r.gt).toEqual(WSTRZYMANA);
+    expect(K.Ob_bd(c)).toBe(OPIS_R6);
+    expect(K.Ob_bd(c)).toBe(OPIS_R6);
   });
 
   it('R6 w cyklu bez Włączenia (kafelek „Redukcja do oceny” zdjęty już wcześniej): zdjęty także „Próg ChPL”', () => {
@@ -261,18 +257,17 @@ describe('Karta pacjenta — wstrzymanie werdyktu ChPL (D5) przy zmianie substan
     expect(wstrzymanie(K, c, { Ob_g: false, ot: ['Próg ChPL'] }).ot).toEqual([]);
   });
 
-  // Gdy pierwsza niezgodność cyklu jest innego rodzaju, nota i początek opisu werdyktu mówią o niej (Ob_bd), a zdanie
-  // o progach różnych dla każdej substancji nie miałoby w tekście podstawy — opis przejścia dochodzi po „Ponadto:”.
-  it('R6 obok dwóch Włączeń: opis werdyktu mówi o dwóch Włączeniach i — po „Ponadto:” — o zmianie substancji; bez kafelków', () => {
+  // Gdy pierwsza niezgodność cyklu jest innego rodzaju, nota (Ob_bd) mówi o niej; oba kafelki znikają i tak.
+  it('R6 obok dwóch Włączeń: ocena wstrzymana, bez kafelków; nota mówi o dwóch Włączeniach', () => {
     const K = karta(okno());
     const c = K.Ob_cy(K.Kr(DWA_WLACZENIA))[0];
     const r = wstrzymanie(K, c);
     expect(r.ot).toEqual([]);
-    expect(r.gt.desc).toBe('W tym cyklu: dwa punkty „Włączenie” (12.01.2024 i 12.07.2024) bez Zakończenia między nimi. '
-      + `Ponadto: ${OPIS_R6} ${ZDANIE_R6} ${ODESLANIE}`);
+    expect(r.gt).toEqual(WSTRZYMANA);
+    expect(K.Ob_bd(c)).toBe('dwa punkty „Włączenie” (12.01.2024 i 12.07.2024) bez Zakończenia między nimi.');
   });
 
-  it('R6 za wizytą przed Włączeniem: opis werdyktu nazywa oba leki przejścia (dotąd padało samo zdanie o progach)', () => {
+  it('R6 za wizytą przed Włączeniem: ocena wstrzymana, bez kafelków; nota mówi o wizycie przed Włączeniem', () => {
     const K = karta(okno());
     const c = K.Ob_cy(K.Kr(WIZYTA_PRZED_WLACZENIEM))[0];
     expect(c.bad.map((b) => [b.kod, b.punkty.map((p) => p.id)])).toEqual([
@@ -280,23 +275,21 @@ describe('Karta pacjenta — wstrzymanie werdyktu ChPL (D5) przy zmianie substan
     ]);
     // Nota (Ob_bn) — jak dotąd pierwsza niezgodność.
     expect(K.Ob_bn(c)).toBe('Zapis bieżącego cyklu wymaga uporządkowania: wizyta (12.01.2024) przed Włączeniem (12.04.2024). '
-      + 'Popraw go w monitorze DocPro — do tego czasu ocena odpowiedzi wg ChPL jest wstrzymana.');
+      + 'Do tego czasu ocena odpowiedzi wg ChPL jest wstrzymana.');
     const r = wstrzymanie(K, c);
     expect(r.ot).toEqual([]);
-    expect(r.gt.desc).toBe('W tym cyklu: wizyta (12.01.2024) przed Włączeniem (12.04.2024). '
-      + `Ponadto: ${OPIS_R6} ${ZDANIE_R6} ${ODESLANIE}`);
+    expect(r.gt).toEqual(WSTRZYMANA);
   });
 
-  it('dwa przejścia w cyklu (Saxenda → Wegovy → Saxenda): opis pierwszego, bez „Ponadto:”, zdanie R6, bez kafelków', () => {
+  it('dwa przejścia w cyklu (Saxenda → Wegovy → Saxenda): ocena wstrzymana, bez kafelków; nota opisuje pierwsze przejście', () => {
     const K = karta(okno());
     const c = K.Ob_cy(K.Kr(DWA_PRZEJSCIA))[0];
     const r = wstrzymanie(K, c);
     expect(r.ot).toEqual([]);
-    expect(r.gt.desc).toBe(`W tym cyklu: ${OPIS_R6} ${ZDANIE_R6} ${ODESLANIE}`);
-    expect(r.gt.desc).not.toContain('Ponadto');
+    expect(r.gt).toEqual(WSTRZYMANA);
   });
 
-  it('inne kody (dwa Włączenia z tym samym lekiem) — bez zmian: zdanie D5 i zdjęty tylko kafelek „Redukcja do oceny”', () => {
+  it('inne kody (dwa Włączenia z tym samym lekiem) — ocena wstrzymana, zdjęty tylko kafelek „Redukcja do oceny”', () => {
     const K = karta(okno());
     const c = K.Ob_cy(K.Kr([
       P('w', 'start', '2024-01-12', 40, 1, 104, SAXENDA), P('k1', 'continue', '2024-04-12', 40, 4, 99, SAXENDA),
@@ -305,18 +298,27 @@ describe('Karta pacjenta — wstrzymanie werdyktu ChPL (D5) przy zmianie substan
     expect(c.bad.map((b) => b.kod)).toEqual(['dwa-wlaczenia']);
     const r = wstrzymanie(K, c);
     expect(r.ot).toEqual(['Próg ChPL']);
-    expect(r.gt.desc).toBe(`W tym cyklu: dwa punkty „Włączenie” (12.01.2024 i 03.05.2024) bez Zakończenia między nimi. ${ZDANIE_D5} ${ODESLANIE}`);
+    expect(r.gt).toEqual(WSTRZYMANA);
+    expect(K.Ob_bd(c)).toBe('dwa punkty „Włączenie” (12.01.2024 i 03.05.2024) bez Zakończenia między nimi.');
     // Bez Włączenia (kafelek „Redukcja do oceny” zdjęty wcześniej) — „Próg ChPL” zostaje, jak dotąd.
     expect(wstrzymanie(K, c, { Ob_g: false, ot: ['Próg ChPL'] }).ot).toEqual(['Próg ChPL']);
   });
 
-  it('inne kody (wizyta przed Włączeniem, jeden lek) — bez zmian: zdanie D5, bez „Ponadto:”', () => {
+  it('inne kody (wizyta przed Włączeniem, jeden lek) — ocena wstrzymana, zdjęty tylko kafelek „Redukcja do oceny”', () => {
     const K = karta(okno());
     const c = K.Ob_cy(K.Kr(WIZYTA_PRZED_WLACZENIEM.map((p) => ({ ...p, ...SAXENDA }))))[0];
     expect(c.bad.map((b) => b.kod)).toEqual(['wlaczenie-nie-pierwsze']);
     const r = wstrzymanie(K, c);
     expect(r.ot).toEqual(['Próg ChPL']);
-    expect(r.gt.desc).toBe(`W tym cyklu: wizyta (12.01.2024) przed Włączeniem (12.04.2024). ${ZDANIE_D5} ${ODESLANIE}`);
+    expect(r.gt).toEqual(WSTRZYMANA);
+    expect(K.Ob_bd(c)).toBe('wizyta (12.01.2024) przed Włączeniem (12.04.2024).');
+  });
+
+  it('sam pasek porządkowania (niedokończona zmiana leku, Włączenie bez daty): reguły nie widzą niezgodności, a ocena też czeka', () => {
+    const K = karta(okno());
+    const c = K.Ob_cy(K.Kr(STARY_ZAPIS.map((p) => ({ ...p, ...SAXENDA }))))[0], gt = { cls: 'good', title: 'Odpowiedź wystarczająca — kontynuować leczenie', desc: '' };
+    expect(c.bad).toEqual([]);
+    expect(wstrzymanie(K, c, { gt, pasek: true })).toEqual({ ot: ['Próg ChPL'], gt: WSTRZYMANA });
   });
 
   it('zapis bez niezgodności — blok nie zmienia ani kafelków, ani werdyktu', () => {
@@ -337,12 +339,10 @@ describe('Karta pacjenta — strażnicy źródła R6', () => {
     expect(kod).toContain('return"zmiana substancji czynnej w trakcie cyklu ("+Ob_ln(q[0])+" "+Ob_md(q[0],"do")+" → "+Ob_ln(q[1])+" "+Ob_md(q[1],"od")+") bez Zakończenia między nimi."');
   });
 
-  it('Ob_b: przy R6 zdjęte oba kafelki, inne kody jak dotąd; zdanie R6 w sekwencjach \\uXXXX jak reszta miejsca', () => {
+  it('Ob_b: przy R6 zdjęte oba kafelki, inne kody jak dotąd; jedno zdanie w sekwencjach \\uXXXX jak reszta miejsca', () => {
     expect(kod).toContain('var Ob_r6=Ob_bz(Ob_m);Ob_r6?ot=[]:it&&Ob_g&&(ot=ot.slice(1));');
-    expect(kod).toContain('(Ob_r6?Ob_bp(Ob_m)+" Progi i okna oceny wg ChPL s\\u0105 r\\u00F3\\u017Cne dla ka\\u017Cdej substancji, wi\\u0119c nie wiadomo, wed\\u0142ug kt\\u00F3rego leku i od kt\\u00F3rego punktu liczy\\u0107 odpowied\\u017A."');
-    // Opis przejścia po „Ponadto:” trafia tylko do werdyktu (definicja + jedno użycie), nie do noty karty.
-    expect(kod.match(/Ob_bp\(/g)).toHaveLength(2);
-    expect(kod).toContain('" Nie wiadomo, od kt\\u00F3rego punktu liczy\\u0107 odpowied\\u017A."');
+    expect(kod).toContain('gt={cls:"wait",ic:"\\u26A0\\uFE0F",title:"Ocena wg ChPL wstrzymana",desc:"Policzy si\\u0119 po uporz\\u0105dkowaniu zapisu.",gotowe:!0}');
+    expect(kod).not.toMatch(/Popraw (?:zapis|go) w monitorze DocPro/);
     // Kafelki zależne od kryterium: dokładnie dwa (gdyby doszedł trzeci, `ot=[]` zdejmowałby i jego — do przeglądu).
     expect(kod.match(/ot\.push\(fe\(/g)).toHaveLength(2);
     expect(kod).toContain('ot.push(fe(z(K),"Redukcja do oceny",');

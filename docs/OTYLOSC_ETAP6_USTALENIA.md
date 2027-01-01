@@ -330,3 +330,38 @@ Głównie jednostkowe, na prawdziwych modułach. Jeden przebieg w przeglądarce:
 ### Niesprawdzone w prototypie
 
 Prawdziwe odświeżenie strony i „Przywróć” po nim, dwa urządzenia naraz, starsza wizyta, Karta w oknie, dopiski w oknie Kosza, stan przed włączeniem unieważniania, prawdziwy telefon, Safari i czytnik ekranu.
+
+## 12. Dopowiedzenia z PR 6c — przyjęte przez właściciela 2027-01-01
+
+Właściciel przyjął wszystkie trzy rekomendacje: wstrzymanie oceny przy braku daty lub niepełnej zmianie leku, samą informację przy trzech i więcej Włączeniach (naprawa w osobnym PR do reguł) oraz dopowiedzenia poniżej.
+
+**Pytanie:** co pokazać, gdy w jednym leczeniu są trzy Włączenia albo więcej? Reguły odrzucają wtedy każdą pojedynczą naprawę, także w monitorze DocPro, bo po niej zostają jeszcze dwa.
+**Dziś:** samo zdanie „Wegovy włączono 3 razy: 10.03.2026, 09.06.2026 i 14.07.2026.”, bez przycisku. **Rekomendacja:** osobny mały PR do reguł, po którym pasek poprowadzi po jednym.
+
+Teksty, których § 4 nie podaje:
+
+- gdy po naprawie zostaje następny problem: „Zapisano zmianę leku.”, „Zmieniono Włączenie z … na Kontynuację.”, „Zmieniono Kontynuację z … na Włączenie.”, „Dopisano Zakończenie Wegovy.”;
+- „Zmienić Kontynuację z … na Włączenie?” ma zdanie „Leczenie policzy się od 14.07.2026.”;
+- wcześniejsze „Zakończenie bez leczenia” do PR 6d: „Edytuj w DocPro →”;
+- bez zapisu w tej wizycie: zdanie problemu i „Zapis uporządkujesz w nowej albo ostatnio założonej wizycie.”;
+- przy dwóch Zakończeniach z jednego dnia: „Drugie Zakończenie z 10.03.2026. Jeśli to ten sam wpis, zostaw tylko jeden.”;
+- w tabeli monitora DocPro: „dwie wersje wpisu”;
+- odmowy w oknach naprawy: „Wpis Saxendy jest z 14.07.2026. Podaj tę datę albo wcześniejszą.” („Zapisz zmianę leku” z późniejszą datą), „Wybierz Wegovy.” („Popraw lek” z innym lekiem niż w leczeniu),
+  „Po tym Zakończeniu stoi już wpis z 09.06.2026, dlatego nie można zapisać późniejszej daty.” i „Najpierw uzupełnij datę wpisu, który jej nie ma.”
+
+Zachowanie, którego ustalenia nie opisują:
+
+- Włączenie albo Zakończenie bez daty wstrzymuje ocenę wg ChPL do uzupełnienia daty; dotąd ocena liczyła się z wieku;
+- naprawa, która przepisuje pomiar, lek albo dawkę z innego wpisu, sprawdza go jeszcze raz przed zapisem; gdy w międzyczasie zmieniło go drugie urządzenie, nic się nie zapisuje, a okno prosi o ponowne otwarcie;
+- gdy problem mają dwa leczenia, pasek pokazuje jeden, a ocena czeka w obu; problem w starszym leczeniu nie wstrzymuje oceny bieżącego;
+- Zakończenie bez leczenia usuwa się (albo unieważnia) samo, także gdy zapisano je w zmianie leku: Włączenie nowego leku zostaje;
+- wpis z niepewną wersją (na liście wizyty jest inna niż w dzienniku) nie ma paska: naprawa mogłaby poprawić starszą treść;
+- leki kolejno Wegovy, Saxenda, Mounjaro, Wegovy: pasek proponuje „Zapisz zmianę leku”, bo „Popraw lek” reguły odrzucają;
+- dopisywane Zakończenie ma dawkę tylko kończonego leku; gdy tego leku nie zapisano z dawką, dawka jest pusta;
+- wpis przed Włączeniem: data z dnia Włączenia jest przyjmowana, także gdy wcześniej stoją jeszcze inne wpisy; pasek przechodzi wtedy do nich. Wpisu z dnia Włączenia pasek nie każe poprawiać;
+- naprawy, po której ten sam problem by został, okno nie zapisuje;
+- gdy reguły przyjmą tylko drugie wyjście, stoi samo drugie wyjście; gdy przy kilku wpisach z jednego dnia nie przyjmą żadnego, stoi samo zdanie;
+- **ograniczenie:** Zakończenie bez daty, w którym zapisano za niski wiek, może stać przed późniejszą Kontynuacją. Reguły nie przyjmują wtedy prawdziwej daty.
+  Okno mówi dlaczego. Do rozwiązania razem z trzema Włączeniami, w tym samym osobnym PR do reguł;
+- dwie wersje wpisu i do tego inny problem: stoi tylko „Wybierz wersję”, a pasek porządkowania pojawia się po wyborze;
+- brak Włączenia w zakończonym leczeniu nadal prowadzi do monitora DocPro; Karta nie dopisuje Włączenia do zakończonego leczenia.
