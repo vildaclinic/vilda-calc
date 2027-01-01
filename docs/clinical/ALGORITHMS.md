@@ -21289,6 +21289,23 @@ z formularza.”
   z tego miesiąca, dotąd pomiar z bazy ginął bez pytania, a teraz okno pyta. Nowe wiersze dostają identyfikator, więc
   chodzi o dawne.
 - Kolejne zapisy i korekty wizyty, która jest już zapisana, mają własną kontrolę wersji i tej reguły nie używają.
+- Pacjent z punktem leczenia GH w tabeli: gdy ten sam pomiar poprawiono w obu oknach, a w formularzu usunięto też inny,
+  po „Przyjmij dane z bazy” usunięty tutaj pomiar wraca. Dla pomiaru bez identyfikatora zostają wtedy także dwie wersje
+  poprawionego pomiaru, choć okno zapowiada jedną. Robi to dawna ochrona historii, która dokłada wiersze rekordu, gdy
+  formularz ma ich mniej. Bez zmian.
+- Gabinet: zapis nowej wizyty z formularza karty, którą w drugim oknie scalono z inną, kończy się odmową, także po
+  ponowieniu. W karcie docelowej nic się nie zmienia, a wpis zostaje w formularzu. Bez zmian.
+- Poza wizytą w Gabinecie („Zapisz dane”) pierwszy zapis z takiego formularza kończy się odmową, a ponowiony dołącza do
+  karty docelowej bez okna, jak dotąd (P-LACZENIE-POMIAROW). Przy różnym wzroście, masie, wieku lub dniu zostają obie
+  wersje pomiaru. Mogą zginąć bez pytania wiek kostny i komentarz zmienione w karcie docelowej, gdy ten sam pomiar bez
+  wspólnego identyfikatora poprawiono też w formularzu. Zapis z formularza karty docelowej pyta według tej reguły.
+- Przy dwóch dawnych pomiarach z jednego miesiąca, bez identyfikatora i bez dnia, sam komentarz zmieniony gdzie indziej
+  albo inny wiek kostny nie daje pytania, gdy jeden z nich poprawiono tutaj. Dotąd okno pytało, ale po przyjęciu ginęła
+  poprawiona tutaj masa.
+- Komentarz zmieniony tylko gdzie indziej, bez zmiany wzrostu, masy, wieku lub dnia, nie daje pytania. Bez zmian. Wyjątek:
+  w dawnym pomiarze bez identyfikatora zmieniono tutaj naraz wiek i wzrost lub masę, a gdzie indziej sam komentarz albo sam
+  wiek kostny. Nie da się wtedy na pewno rozpoznać pomiaru, więc okno nazywa ten z bazy dopisanym, a po przyjęciu zostają
+  oba.
 
 **Aktualizacja 2026-12-31 — PRO: usunięty dawny pomiar i nowy z tego samego miesiąca (P-POMIAR-NOWY-W-MIESIACU).**
 
@@ -21323,23 +21340,6 @@ inaczej w dwóch oknach, okno nazywa go wtedy dopisanym i po przyjęciu zostają
 Kopia dopisanego pomiaru nie trafia do „Szacowanego spożycia energii”, jak dotąd. Wzory, progi, jednostki i zaokrąglenia bez
 zmian. Źródło medyczne: nie dotyczy. Testy: `tests/unit/brama-dwa-okna.test.mjs`,
 `tests/unit/wiek-kostny-ostrzezenie-okno.test.mjs`, `tests/unit/spozycie-okno-dodane-pomiary.test.mjs`.
-- Pacjent z punktem leczenia GH w tabeli: gdy ten sam pomiar poprawiono w obu oknach, a w formularzu usunięto też inny,
-  po „Przyjmij dane z bazy” usunięty tutaj pomiar wraca. Dla pomiaru bez identyfikatora zostają wtedy także dwie wersje
-  poprawionego pomiaru, choć okno zapowiada jedną. Robi to dawna ochrona historii, która dokłada wiersze rekordu, gdy
-  formularz ma ich mniej. Bez zmian.
-- Gabinet: zapis nowej wizyty z formularza karty, którą w drugim oknie scalono z inną, kończy się odmową, także po
-  ponowieniu. W karcie docelowej nic się nie zmienia, a wpis zostaje w formularzu. Bez zmian.
-- Poza wizytą w Gabinecie („Zapisz dane”) pierwszy zapis z takiego formularza kończy się odmową, a ponowiony dołącza do
-  karty docelowej bez okna, jak dotąd (P-LACZENIE-POMIAROW). Przy różnym wzroście, masie, wieku lub dniu zostają obie
-  wersje pomiaru. Mogą zginąć bez pytania wiek kostny i komentarz zmienione w karcie docelowej, gdy ten sam pomiar bez
-  wspólnego identyfikatora poprawiono też w formularzu. Zapis z formularza karty docelowej pyta według tej reguły.
-- Przy dwóch dawnych pomiarach z jednego miesiąca, bez identyfikatora i bez dnia, sam komentarz zmieniony gdzie indziej
-  albo inny wiek kostny nie daje pytania, gdy jeden z nich poprawiono tutaj. Dotąd okno pytało, ale po przyjęciu ginęła
-  poprawiona tutaj masa.
-- Komentarz zmieniony tylko gdzie indziej, bez zmiany wzrostu, masy, wieku lub dnia, nie daje pytania. Bez zmian. Wyjątek:
-  w dawnym pomiarze bez identyfikatora zmieniono tutaj naraz wiek i wzrost lub masę, a gdzie indziej sam komentarz albo sam
-  wiek kostny. Nie da się wtedy na pewno rozpoznać pomiaru, więc okno nazywa ten z bazy dopisanym, a po przyjęciu zostają
-  oba.
 
 **Razem z P-GH-KOREKTA-WIZYTY.** Poprawiony pomiar poprzedniej wizyty, który formularz zna tylko z punktu GH, ma w oknie
 opis „poprawiony gdzie indziej … — w formularzu, w punkcie leczenia GH: …”. Może stać obok pozycji „poprawiony w obu
@@ -41277,8 +41277,10 @@ historii mogły opierać się na wartości, której lekarz nie zostawił. Źród
 
 ## DocPro: szybki powrót na Start nie zostawia dawnej masy jako osobnego pomiaru (P-DOCPRO-SZYBKI-POWROT, 2026-12-31)
 
-**Usterka (PRO).** Lekarz zmienia masę w DocPro i od razu (do ok. 0,1 s) wraca na Start albo odświeża stronę. W „Szacowanym
+**Usterka.** Lekarz zmienia masę w DocPro i od razu (do ok. 0,1 s) wraca na Start albo odświeża stronę. W „Szacowanym
 spożyciu energii” zostawały dwa pomiary z tego samego wieku, na przykład 62 i 63 kg, i oba trafiały do zapisanej wizyty.
+We Free to samo zdarzało się po szybkim powrocie z „Klirensu”. Poprawka działa na obu planach: usuwa błąd zapisu, nie dodaje
+kontu Free żadnej ochrony.
 
 **Przyczyna.** DocPro nie ma kalkulatora spożycia. Szkic zapisany, zanim Start dostanie wpis, miał nową masę i historię
 z poprzedniego szkicu, w której dzisiejszy pomiar był jeszcze stary. Start przy odtwarzaniu pomija wiersz równy pomiarowi
