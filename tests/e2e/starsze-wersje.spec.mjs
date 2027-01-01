@@ -22,6 +22,7 @@ const karta = (strona, imie, wizyty) => strona.evaluate(async ({ imie, wizyty })
 const pro = (strona, ma) => strona.evaluate(x => { window.useFictionalPlan().setPlan(x ? 'pro' : null, x ? '2099-12-31T23:59:59.000Z' : undefined); }, ma);
 const masy = (strona, id) => strona.evaluate(async x => (await window.VildaVault.getPatientVisits(x)).map(y => [y.clinicalDateISO, y.payload.user.weight]), id);
 
+// Daty wizyt są stałe, a aplikacja dopisuje rok tylko do dat spoza bieżącego roku: od 2027 zawsze „20 listopada 2026”.
 /** Trzy karty na serwerze; potem jedna skasowana, w drugiej skasowana wizyta, w trzeciej zmieniona masa. */
 async function lekarz(page, context, opcje) {
   await page.addInitScript(() => sessionStorage.setItem('vilda-probe-done-v1', '1'));
@@ -74,8 +75,8 @@ test('usunięta karta, usunięta wizyta i zmieniona wizyta wracają, a nowsze da
   await okno(page).getByRole('button', { name: 'Zobacz' }).first().click();
   await expect(okno(page).getByText('Usunięte później')).toBeVisible({ timeout: 15_000 });
   await expect(pozycja(page, 'Anna Testowa')).toContainText('Cała karta: 2 wizyty, 1 notatka');
-  await expect(pozycja(page, 'Ewa Testowa')).toContainText('1 wizyta, 20 listopada');
-  await expect(pozycja(page, 'Iga Testowa')).toContainText('1 wizyta, 21 grudnia');
+  await expect(pozycja(page, 'Ewa Testowa')).toContainText('1 wizyta, 20 listopada 2026');
+  await expect(pozycja(page, 'Iga Testowa')).toContainText('1 wizyta, 21 grudnia 2026');
   await expect(okno(page)).toContainText('1 karta, zostanie');
   await expect(guzik(page, 'Zaznacz, co ma wrócić')).toBeDisabled();
   await bezPoziomego(page);
@@ -84,7 +85,7 @@ test('usunięta karta, usunięta wizyta i zmieniona wizyta wracają, a nowsze da
 
   await pozycja(page, 'Anna Testowa').getByRole('button').click();
   await tytul(page, 'Anna Testowa cała karta');
-  await okno(page).getByText('Wizyta, 14 grudnia').click();
+  await okno(page).getByText('Wizyta, 14 grudnia 2026').click();
   await expect(okno(page).getByText('26 kg')).toBeVisible();
   await page.screenshot({ path: info.outputPath('karta.png') });
   await guzik(page, 'Wstecz').click();
@@ -93,7 +94,7 @@ test('usunięta karta, usunięta wizyta i zmieniona wizyta wracają, a nowsze da
 
   // Zaznaczenie zmienionej wizyty najpierw pokazuje obie treści.
   await pozycja(page, 'Iga Testowa').getByRole('checkbox').click();
-  await tytul(page, 'Iga Testowa 21 grudnia');
+  await tytul(page, 'Iga Testowa 21 grudnia 2026');
   await expect(okno(page).getByRole('row', { name: /Masa ciała/ })).toContainText('62,4 kg26,4 kg');
   await expect(okno(page).getByRole('radio', { name: /^Obecna/ })).toBeChecked();
   await bezPoziomego(page);
@@ -271,7 +272,7 @@ test('na telefonie długie nazwy pól nie rozpychają ekranu', async ({ page, co
   await page.screenshot({ path: info.outputPath('telefon-porownanie.png'), fullPage: false });
   await bezPoziomego(page);
   await pozycja(page, 'Ewa Testowa').getByRole('button').click();
-  await tytul(page, 'Ewa Testowa 20 listopada');
+  await tytul(page, 'Ewa Testowa 20 listopada 2026');
   await okno(page).locator('.vilda-wejscie-stan dt').first().evaluate(x => { x.textContent = 'advanced.data.measurements[1].treatmentMeasurement'; x.nextElementSibling.textContent = crypto.randomUUID(); });
   await bezPoziomego(page);
 });
