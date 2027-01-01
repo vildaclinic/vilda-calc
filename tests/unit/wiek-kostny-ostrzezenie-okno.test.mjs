@@ -146,7 +146,7 @@ function okno({wiersze = [], punkty = [], pole = null, ostatni = null, free = fa
     VildaGrowthHistory:{pending:() => doSprawdzenia()}, VildaGrowthMode:{free:() => free, pro:() => !free, pending:nie},
     VildaDobAge:{readMeasuredAtISO:() => '2026-06-17', measurementDayForVelocity:() => '2026-06-17', readISO:() => '', localToday:() => new Date('2026-06-17T12:00:00'), formatDobDisplay:x => x || '', parseDobInput:iso => ({iso})},
     VildaDataImportExport:{isMainSessionRestorePending:nie, getApplyLoadedDataSequence:() => 1, currentMeasurementUid:() => VID, saveMainSessionNow:tak, confirmManualMeasurementDay() {},
-      manualMeasurementMetadata:x => ({...(x.dataset.measurementUid ? {uid:x.dataset.measurementUid} : {}), ...(x.dataset.measurementDate ? {dateISO:x.dataset.measurementDate} : {})}), newMeasurementUid:() => 'm-nowy'},
+      manualMeasurementMetadata:x => ({...(x.dataset.measurementUid ? {uid:x.dataset.measurementUid} : {}), ...(x.dataset.measurementDate ? {dateISO:x.dataset.measurementDate} : {})}), newMeasurementUid:(prefiks = 'm-') => prefiks + 'nowy'},
     VildaHomeWorkspace:{fitDialog() {}, createDialog({id, onApply, onClose}) {
       const x = nowy('dialog', id), przycisk = (klasa, fn) => { const y = x.appendChild(new El('button')); y.className = klasa; y.addEventListener('click', fn); };
       x.appendChild(new El('div')).className = 'vhome-dialog-body'; przycisk('vhome-dialog-cancel', onClose); przycisk('vhome-dialog-apply', onApply); return x;
@@ -621,5 +621,19 @@ describe('„To badanie jest z tego pomiaru” w „Danych i pomiarach”', () =
     expect([noty(o), o.teksty()]).toEqual([[], []]);
     o.zastosuj(); o.otworz();
     expect([noty(o), o.teksty()]).toEqual([[], []]);
+  });
+});
+
+// P-POMIAR-NOWY-W-MIESIACU: zapis wizyty rozpoznaje po identyfikatorze, czy to poprawka dawnego pomiaru, czy nowy wpis.
+describe('Identyfikator nadany w „Dane i pomiary”', () => {
+  it.each([
+    ['dawny pomiar poprawiony', w('', bezUid), 'm-earlier-nowy'],
+    ['wpis w pustym wierszu', {lata:'', mies:'', wzrost:'', masa:'', kostny:'', ...bezUid}, 'm-nowy'],
+    ['pomiar z identyfikatorem', w(''), w('').uid]
+  ])('%s', (_opis, wiersz, uid) => {
+    const o = okno({wiersze:[wiersz]});
+    ['11', '2', '150', '41'].forEach((v, i) => o.wpisz(o.poleWiersza(i), v));
+    o.zastosuj();
+    expect(o.tabela.querySelector('.measure-row').dataset.measurementUid).toBe(uid);
   });
 });

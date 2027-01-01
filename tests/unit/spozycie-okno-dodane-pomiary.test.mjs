@@ -38,7 +38,7 @@ function formularz({ wzrastanie = [], polaczone = false, wizyta = null, pro = tr
   const win = { document, WeakMap, Event: class { constructor(type) { this.type = type; } }, VildaHomeTools: { register: (_id, wpis) => { adapter = wpis; } },
     VildaAnorexiaRisk: { previewRiskAdjustment() {} }, VildaEstimatedIntakeInputModel: {}, VildaEstimatedIntakeUI: {}, VildaEstimatedIntakeDomMount: {},
     VildaEstimatedIntakeRuntime: {}, VildaEstimatedIntake: {}, VildaGrowthMode: { pro: () => pro },
-    VildaDataImportExport: { scheduleMainSessionSave: vi.fn(), newMeasurementUid: () => `fikcyjny-${++uid}` },
+    VildaDataImportExport: { scheduleMainSessionSave: vi.fn(), newMeasurementUid: (prefiks = '') => `${prefiks}fikcyjny-${++uid}` },
     getUserBasics: () => ({}), vildaPersistScheduleSave: vi.fn(), calcEstimatedIntake: vi.fn(), update: vi.fn(), calculateGrowthAdvanced: vi.fn(),
     debouncedIntakeCalc: vi.fn(), updateIntakeRemoveButtons() {}, _lockIntakeFirstRow() {}, _refreshAdvIntakeRowUi() {},
     _syncAdvancedGrowthMeasurementsFromDom() {}, _notifyAdvIntakeHistoryMutated() {} };
@@ -359,6 +359,16 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
         expect(wartosci(test, 'wzrastanie')).toEqual(tekst(zostaje));
         expect(test.wiersze('wzrastanie')).toBe(1);
       });
+
+    // P-POMIAR-NOWY-W-MIESIACU: zapis wizyty rozpoznaje po identyfikatorze, czy to poprawka dawnego pomiaru, czy nowy wpis.
+    it('poprawka dawnego pomiaru bez identyfikatora i nowy wpis dostają różne identyfikatory', () => {
+      const poprawka = formularz({ wizyta: [[L10, null], [L12, null]] });
+      expect(poprawka.zastosuj(rows => rows.map(row => row.values.weight === '33' ? { ...row, values: { ...row.values, weight: '34' } } : row))).toBe(true);
+      expect(poprawka.stan('spozycie').map(row => row.uid)).toEqual([expect.stringMatching(/^m-earlier-/), undefined]);
+      const wpis = formularz({ wizyta: [[L12, null]] });
+      expect(wpis.zastosuj(nowy(L10))).toBe(true);
+      expect(wpis.stan('spozycie').map(row => row.uid)).toEqual([expect.stringMatching(/^fikcyjny-/), undefined]);
+    });
 
     it('inne wartości w tym samym miesiącu wieku to osobny pomiar: zostają oba, bez pustego wiersza', () => {
       const inny = ['10', '0', '142', '34'], test = formularz({ wzrastanie: [L10], wizyta: [pusta] });

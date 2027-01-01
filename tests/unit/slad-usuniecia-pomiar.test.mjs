@@ -71,7 +71,7 @@ describe('P-SLAD-USUNIECIA • pomiar usunięty w drugim oknie', () => {
   it.each([
     ['masa', { dateISO: DZIEN }, DZIEN, { weight: 45 }],
     ['wiek', { dateISO: DZIEN }, DZIEN, { ageMonths: 151, ageYears: 151 / 12 }],
-    ['masa i nadany identyfikator, pomiar bez dnia', {}, '2025-12-28', { weight: 45, uid: 'm-fikcyjny-nadany' }]
+    ['masa i nadany identyfikator, pomiar bez dnia', {}, '2025-12-28', { weight: 45, uid: 'm-earlier-nadany' }]
   ])('usunięty, a potem wpisany tam podobny nowy; tutaj poprawiono usunięty (%s): dwa pomiary, nigdy jeden z wartościami obu', async (_, pola, dzien, poprawka) => {
     const dawny = wiersz(pola), nowy = wiersz({ height: 150, uid: 'm-fikcyjny-nowy', dateISO: dzien }), tutaj = { ...dawny, ...poprawka };
     const dane = { zapis: karta([inny, dawny]), formularz: p => { Object.assign(p.advanced.data.measurements[1], poprawka); return p; },
@@ -86,7 +86,7 @@ describe('P-SLAD-USUNIECIA • pomiar usunięty w drugim oknie', () => {
 
   it.each([
     ['z dniem', { dateISO: DZIEN }, {}, {}], ['bez dnia, tam wpisany z dniem', {}, {}, {}],
-    ['z dniem, tutaj nadany identyfikator', { dateISO: DZIEN }, { uid: 'm-fikcyjny-nadany' }, {}],
+    ['z dniem, tutaj nadany identyfikator', { dateISO: DZIEN }, { uid: 'm-earlier-nadany' }, {}],
     ['z dniem, tam z wiekiem kostnym', { dateISO: DZIEN }, {}, { boneAgeYears: 11 }]
   ])('usunięty i wpisany tam poprawnie, a tutaj poprawiony tak samo (%s): zostaje raz', async (_, pola, tutaj, tam) => {
     const dawny = wiersz(pola), dane = { zapis: karta([inny, dawny]),
@@ -183,12 +183,12 @@ describe('P-SLAD-USUNIECIA • pomiar usunięty w drugim oknie', () => {
     'nowy pomiar tam (inny: %s), a tutaj poprawiony dzień usuniętego: nowy zostaje cały', async (_, pola) => {
       const dawny = wiersz({ dateISO: DZIEN }), tam = wiersz({ dateISO: DZIEN, uid: 'm-fikcyjny-tam', ...pola });
       const x = await zapisz({ zapis: karta([inny, dawny]), drugie: async (v, id) => { await usun(dawny)(v, id); await chwila(); await wersja(rows => { rows.push(copy(tam)); })(v, id); },
-        formularz: p => { Object.assign(p.advanced.data.measurements[1], { dateISO: '2025-12-28', uid: 'm-fikcyjny-nadany' }); return p; } });
+        formularz: p => { Object.assign(p.advanced.data.measurements[1], { dateISO: '2025-12-28', uid: 'm-earlier-nadany' }); return p; } });
       expect([rodzaje(x.pytania), x.wiersze]).toEqual([['dodany', 'usuniety'], widok([inny, tam])]);
     });
 
   it('usunięty tam, a tutaj poprawiony tylko dzień: okno pyta, a odpowiedź działa', async () => {
-    const dawny = wiersz({ dateISO: DZIEN }), tutaj = { ...dawny, dateISO: '2025-12-28', uid: 'm-fikcyjny-nadany' };
+    const dawny = wiersz({ dateISO: DZIEN }), tutaj = { ...dawny, dateISO: '2025-12-28', uid: 'm-earlier-nadany' };
     const dane = { zapis: karta([inny, dawny]), drugie: usun(dawny), formularz: p => { Object.assign(p.advanced.data.measurements[1], tutaj); return p; } };
     for (const [decyzja, zostaje, krok] of [['scal', [inny], 1], ['nadpisz', [inny, tutaj], 0]]) {
       const x = await zapisz({ ...dane, decyzja });
@@ -200,7 +200,7 @@ describe('P-SLAD-USUNIECIA • pomiar usunięty w drugim oknie', () => {
   it.each([['bez dnia', {}], ['z dniem', { dateISO: DZIEN }]])('dwa takie same dawne pomiary usunięte tam, jeden ma tu nadany identyfikator (%s): przyjęcie usuwa oba', async (_, pola) => {
     const dawny = wiersz(pola);
     const x = await zapisz({ zapis: karta([inny, dawny, copy(dawny)]), drugie: wersja(rows => { rows.splice(1, 2); }),
-      formularz: p => { Object.assign(p.advanced.data.measurements[2], { uid: 'm-fikcyjny-nadany', boneAgeYears: 11 }); return p; } });
+      formularz: p => { Object.assign(p.advanced.data.measurements[2], { uid: 'm-earlier-nadany', boneAgeYears: 11 }); return p; } });
     expect([rodzaje(x.pytania), x.wiersze, x.zapisane.removedMeasurements.map(s => s.step % 2)]).toEqual([['usuniety', 'usuniety'], widok([inny]), [1]]);
   });
 
@@ -271,7 +271,7 @@ describe('P-SLAD-USUNIECIA • który pomiar usunięto', () => {
     });
 
   it.each([
-    ['identyfikator nadany tutaj', { uid: 'm-tutaj', weight: 45 }],
+    ['identyfikator nadany tutaj', { uid: 'm-earlier-tutaj', weight: 45 }],
     ['masa zmieniona tutaj', { weight: 45 }],
   ])('dawny pomiar poprawiony tutaj także w kluczu: %s', async (_, tutaj) => {
     const wczytany = wiersz({ dateISO: DZIEN }), dane = { zapis: karta([inny, wczytany], [inny]), drugie: wersja(rows => { rows.splice(1, 1); }),
