@@ -158,6 +158,22 @@ describe('łagodna niska masa jako jedyny powód i brak przyrostu masy: korekta 
     expect(tekst(baner())).toContain('zastosowano korektę zapotrzebowania (−15%)');
   });
 
+  // Bez pomiaru sprzed 2–24 miesięcy nie ma liczby kcal/d, ale karta nadal musi sprawdzić, co liczy plan.
+  // 22,1 kg z późniejszego dnia ocenia karta, 21,8 kg z formularza liczy plan. Razem z kcal/d ginęło dotąd także to sprawdzenie.
+  it.each([
+    ['brak przyrostu do masy z formularza', 21.8, [LAGODNE], true],
+    ['spadek do masy z formularza', 21.9, [LAGODNE], true],
+    ['drugi powód tylko w planie', 20, [LAGODNE, 'BMI < 2. centyla dla wieku/płci.'], true, { plec: 'M', teraz: p(120, 140, masa(0.7501, 120, 140, 'M')), pozniejsza: 27 }],
+    ['przyrost od obu mas', 21.7, [LAGODNE], false],
+  ])('dwie masy z miesiąca wizyty bez liczby kcal/d, %s: karta pisze to samo co plan', (_, dawna, powodyPlanu, obnizone, inna) => {
+    const { plec, teraz, pozniejsza } = inna ?? { plec: 'F', teraz: X3B.teraz, pozniejsza: 22.1 };
+    const historia = [p(60, 110, dawna), { ...p(teraz.m, teraz.h, pozniejsza), d: '2026-05-20', uid: 'p-pozniejszy' }];
+    const w = policz({ plec, teraz, historia, wzrastanie: historia, dzien: '2026-05-04' });
+    expect([w.oceniana, w.kcal, w.powody, w.plan.powody]).toEqual([pozniejsza, null, [LAGODNE], powodyPlanu]);
+    if (!inna) expect(Math.round(w.plan.utrzymanie)).toBe(obnizone ? 1325 : 1559);
+    expect(tekst(baner())).toContain(obnizone ? 'zastosowano korektę zapotrzebowania (−15%)' : 'Zapotrzebowania energetycznego nie obniżono.');
+  });
+
   it('okres 12 miesięcy jest daną modułu, także w tekście banera', () => {
     const progi = win.VildaAnorexiaRisk.thresholds.correction;
     expect(progi.noGainMonths).toBe(12);

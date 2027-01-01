@@ -63,7 +63,9 @@ function periodsForToday(observed,factor,intervalsFor,energyFor,plan){
   if(!(corrected>0))return calculate(factor);
   const checked=calculate(corrected);
   if(!checked.today?.risk?.mildThinnessOnly)return checked;
-  const last=checked.intervals[checked.intervals.length-1],kcal=last?.intakePerDay,planRisk=plan&&last?energyFor(kcal,plan)?.risk:null;
+  const last=checked.intervals[checked.intervals.length-1],kcal=last?.intakePerDay??null;
+  // Plan sprawdza się także bez liczby kcal/d (brak pomiaru z okresu): ma własne porównania mas i może obniżać.
+  const planRisk=plan?energyFor(kcal,plan)?.risk:null;
   if(!planRisk?.any||planRisk.mildThinnessOnly)return calculate(factor);
   return {...checked,today:energyFor(kcal,{otherReasonInPlan:true}),otherReasonInPlan:true};
 }

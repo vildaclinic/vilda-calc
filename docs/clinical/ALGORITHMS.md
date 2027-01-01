@@ -24367,6 +24367,9 @@ obniżki nie zostawia. Przyrost nie ma progu: 0,1 kg to przyrost. Pomiary pomię
 „Obniżono, bo masa ciała nie wzrosła przez co najmniej 12 miesięcy. Porównano: 27,0 kg (9 l. 0 mies.) i 27,0 kg
 (10 l. 0 mies.).” Gdy jest i spadek, i brak przyrostu, baner podaje spadek.
 
+**Kilka pomiarów z tego samego dawnego miesiąca.** Gdy ich kolejność jest znana, liczy się tylko najpóźniejszy
+(P-SPOZYCIE-MIESIAC), tak samo jak przy powodach. Równa albo większa masa z pozostałych nie zostawia wtedy obniżki.
+
 **Gdzie jest reguła.** Tylko w `vilda_anorexia_risk.js`: `detectAnRisk` zwraca `mildThinnessOnly` (jedyny powód, bez spadku i bez rocznego braku przyrostu), a współczynnik jest daną
 `correction.mildThinnessOnlyTeeFactor` (1). Plan diety, karta i okno „Szacowane spożycie energii”, zalecenia (poza wyjątkiem w ograniczeniach), „Droga do
 normy”, strategia i wydruki biorą gotowy wynik. Baner ma wtedy tekst z P-BANER-BEZ-KOREKTY: „Wykryto ryzyko zaburzeń
@@ -24381,6 +24384,7 @@ zostaje dotychczasowy wynik.
 **Inny PAL w planie niż w karcie.** Tę samą liczbę kcal/d dostaje plan, który porównuje ją z zapotrzebowaniem dla własnego
 PAL i masy z formularza. Dlatego `periodsForToday` sprawdza spożycie z korektą także dla tych danych. Gdy plan ma drugi
 powód, spadek albo brak przyrostu masy, plan, karta i okno zostają takie jak dotąd, z obniżką i tekstem o −15% (`otherReasonInPlan` w `detectAnRisk`).
+To sprawdzenie działa także wtedy, gdy liczby kcal/d nie ma, bo brakuje pomiaru sprzed 2–24 miesięcy.
 Zmiana PAL planu przelicza spożycie od razu, przed planem, także w zwiniętej karcie. Powody ostrzeżeń w karcie i w planie
 są takie same jak przed zmianą (kontrola losowa niżej).
 
@@ -24411,6 +24415,7 @@ BMI dla wieku i płci od 0,75 do poniżej 0,85. Zapotrzebowanie w kcal/d.
 | X3, ale 28 kg w 9;0 i 26 kg w 9;6 | 80,6 | 1, dawniej 28 kg | 1501 bez zmian | 1567 bez zmian |
 | dz. 8;0, 128 cm, 21,8 kg, 22 kg trzy lata wcześniej | 83,2 | 1, spadek 0,2 kg | 1325 bez zmian | brak liczby |
 | dz. 12;9, 140 cm, 41 → 30,5 kg w rok, PAL 1,6 | 83,7 | 1, spadek 10,5 kg | 1507 bez zmian | 1280 bez zmian |
+| dz. 8;0, 128 cm, 21,8 kg w formularzu i 22,1 kg z późniejszego dnia, 21,8 kg trzy lata wcześniej | 83,2 | 1, brak przyrostu do masy z formularza | 1325 bez zmian | brak liczby |
 | X3, ale 27 kg od dwóch lat | 80,6 | łagodne, brak przyrostu | 1501 bez zmian | 1516 bez zmian |
 | dz. 12;9, 140 cm, 41 → 30,5 kg w rok, PAL 1,4 | 83,7 | łagodne, spożycie < BMR | 1319 bez zmian | 1092 bez zmian |
 | dz. 11;3, 135,6 cm, 28,7 → 27 kg w 14 miesięcy, PAL 1,4 | 83,4 | 1, spadek 1,7 kg | 1266 bez zmian | 1233 bez zmian |
@@ -24431,6 +24436,8 @@ dotąd. Powody, poziom ostrzeżenia i zapis wizyty były takie same u wszystkich
 PAL karty i planu, w PRO i we Free: plan zmienił się u 731, wyłącznie w tym układzie, u 1296 został z powodu spadku masy,
 u 136 z powodu braku przyrostu, a powody w karcie i w planie były takie same u wszystkich. Równe masy losowano celowo
 częściej. Losowanie nie mówi, jak częste są te sytuacje.
+Trzecia próba (20 000 osób, połowa z pomiarem starszym niż 24 miesiące, często z dwiema masami z miesiąca wizyty): u 9101 osób
+karta miała tylko ten jeden powód i u wszystkich pisała o obniżce to samo, co liczył plan.
 
 **Ograniczenia.**
 
