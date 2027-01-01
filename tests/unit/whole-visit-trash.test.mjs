@@ -483,7 +483,6 @@ describe('wpis leczenia otyłości a Kosz wizyty', () => {
     expect(await doKosza(inna)).toEqual(['start 2025-09-02 uniewazniono', `start ${laterDay} dodano`]);
     await wpis({ rodzaj: 'usun', id: nowy }, inna);
     expect(await doKosza(inna)).toEqual(['start 2025-09-02 uniewazniono']);
-    expect(D.UNIEWAZNIANIE_W_KARCIE).toBe(false);
   });
 
   it('zmiana leku i wpis z dwiema wersjami: Zakończenie przed Włączeniem, a zmiana z wizyty nie znika z listy', async () => {

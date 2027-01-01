@@ -36,12 +36,13 @@ describe('pasek: jedno zdanie i jeden przycisk', () => {
     ['inny lek, potem znów poprzedni', [...ZMIANA, punkt('fikc-4', 'continue', '2026-08-11', 76)], ['Wpis z 14.07.2026 ma inny lek: Saxenda zamiast Wegovy.', 'Popraw lek']],
     ['Zakończenie z innym lekiem', [W1, z('2026-08-11', 77, SAX)], ['Zakończenie z 11.08.2026 ma inny lek: Saxenda zamiast Wegovy.', 'Popraw lek']],
     ['wpis przed Włączeniem', [punkt('fikc-0', 'continue', '2026-02-10', 81), W1], ['Przed Włączeniem z 10.03.2026 jest wpis z 10.02.2026.', 'Popraw wpis z 10.02.2026']],
-    ['wcześniejsze Zakończenie bez leczenia, unieważnianie wyłączone', [z('2026-01-10', 82), W1], ['Zakończenie z 10.01.2026 nie należy do żadnego leczenia.', 'Edytuj w DocPro →']],
+    ['wcześniejsze Zakończenie bez leczenia', [z('2026-01-10', 82), W1], ['Zakończenie z 10.01.2026 nie należy do żadnego leczenia.', 'Unieważnij']],
+    ['to samo przy wyłączonym unieważnianiu', [z('2026-01-10', 82), W1], ['Zakończenie z 10.01.2026 nie należy do żadnego leczenia.', 'Edytuj w DocPro →'], { uniewaznianie: false }],
     ['Włączenie bez daty', [{ ...W1, dateISO: '' }, K1], ['Włączenie nie ma daty.', 'Uzupełnij datę']],
     ['trzy Włączenia: żadnej naprawy reguły nie przyjmą', [W1, w('2026-06-09', 78), punkt('fikc-4', 'start', '2026-07-14', 77)], ['Wegovy włączono 3 razy: 10.03.2026, 09.06.2026 i 14.07.2026.']],
     ['trzy Włączenia różnych leków', [W1, w('2026-06-09', 78, SAX), punkt('fikc-4', 'start', '2026-07-14', 77)], ['Leczenie włączono 3 razy: 10.03.2026, 09.06.2026 i 14.07.2026.']],
-  ])('%s', async (_n, lista, oczekiwany) => {
-    const X = await karta(lista);
+  ])('%s', async (_n, lista, oczekiwany, inne) => {
+    const X = await karta(lista, inne);
     expect(X.pasek()).toEqual(oczekiwany);
     expect(X.karta.porzadek.wpisy.length).toBeGreaterThan(0);
     expect((await X.wersje()).length).toBe(0); // samo pokazanie niczego nie zapisuje
@@ -452,7 +453,7 @@ describe('kilka problemów i nieudane zapisy', () => {
     expect(X.napraw('Zmień drugie na Kontynuację')).toContain(ZAPIS);
   });
 
-  it('Zakończenie bez leczenia: dodane w tej wizycie — „Usuń”, wcześniejsze przy włączonym przełączniku — „Unieważnij”', async () => {
+  it('Zakończenie bez leczenia: dodane w tej wizycie — „Usuń”, wcześniejsze — „Unieważnij”', async () => {
     const X = await karta([W1, z('2026-06-09', 78)]);
     // Reguły nie dopuszczają takiego wpisu w Karcie; powstaje, gdy drugie urządzenie dopisze swoje Zakończenie.
     const s = await X.stan(), plan = X.D.planNowego({ ...s, punkty: s.punkty.slice(0, 1) }, X.pid, { ...X.D.normalizuj(z(DZIEN, 74)).dane, weightSource: 'gabinet', heightSource: 'gabinet' }, { wizyta: { ...X.wiazanie().visitContext, pomiar: false } });
@@ -462,7 +463,7 @@ describe('kilka problemów i nieudane zapisy', () => {
     expect(X.napraw('Usuń')).toEqual(['Usunąć Zakończenie z 28.10.2026?', `${KTO} · Wegovy`, 'Tego nie można cofnąć.']); // reguły nie przyjęłyby go z powrotem
     X.wOknie('Usuń').click(); await X.koniec();
     expect([X.komunikat(), X.pasek(), X.cofnij()]).toEqual(['Usunięto Zakończenie z 28.10.2026.', null, null]);
-    const Y = await karta([z('2026-01-10', 82), W1], { uniewaznianie: true });
+    const Y = await karta([z('2026-01-10', 82), W1]);
     expect(Y.pasek()).toEqual(['Zakończenie z 10.01.2026 nie należy do żadnego leczenia.', 'Unieważnij']);
     Y.napraw('Unieważnij'); Y.pole('vdoPrzyczyna-omylkowy').dispatch('change'); Y.wOknie('Unieważnij').click(); await Y.koniec();
     expect([Y.komunikat(), Y.pasek(), await Y.wpisy()]).toEqual(['Unieważniono Zakończenie z 10.01.2026.', null, ['start 2026-03-10 80']]);
@@ -497,7 +498,7 @@ describe('usterki z drugiej kontroli PR 6c', () => {
   });
 
   it('to samo przy „Unieważnij”: unieważnia się tylko Zakończenie', async () => {
-    const X = await osierocona({ uniewaznianie: true }, '2026-09-20', { wTejWizycie: false });
+    const X = await osierocona({}, '2026-09-20', { wTejWizycie: false });
     expect(X.pasek()).toEqual(['Zakończenie z 20.09.2026 nie należy do żadnego leczenia.', 'Unieważnij']);
     const okno = X.napraw('Unieważnij');
     expect(okno[0]).toBe('Unieważnić Zakończenie z 20.09.2026?');

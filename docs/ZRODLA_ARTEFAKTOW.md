@@ -7791,8 +7791,8 @@ Okno „Zmień lek” jest w całości w `vilda_cykle_leczenia.js`. `oknoZdarzen
 Zakres i teksty: `docs/OTYLOSC_ETAP6_USTALENIA.md`; działanie i przypadki: `docs/clinical/ALGORITHMS.md`, „Unieważnienie i zmiana zapisanych wpisów”.
 Zmiana wprost w czytelnych źródłach; sejf, `vilda_auth_ui.js` i monitor DocPro bez zmian.
 
-- `vilda_cykle_leczenia.js`, przełącznik: `UNIEWAZNIANIE_W_KARCIE` (jedna linia, `false` do PR 6d). Wyłącza tylko zapis z Karty: `zdarzenie` zwraca
-  `uniewaznianie-wylaczone`, zanim cokolwiek przeczyta. Odczyt unieważnienia działa zawsze. Testy włączają go przez `dziennikZUniewaznianiem`
+- `vilda_cykle_leczenia.js`, przełącznik: `UNIEWAZNIANIE_W_KARCIE` (jedna linia, od PR 6d `true`). Wartość `false` wyłącza tylko zapis z Karty: `zdarzenie` zwraca
+  `uniewaznianie-wylaczone`, zanim cokolwiek przeczyta. Odczyt unieważnienia działa zawsze. Testy wyłączają go przez `dziennikBezUniewazniania`
   (`tests/support/przelacznik-listy-otylosci.mjs`), jak przełącznik listy;
 - `vilda_cykle_leczenia.js`, dziennik: pole `przyczyna` (`przyczynaZapisu`, `opisPrzyczyny`, `PRZYCZYNY`), `wpis.uniewaznienie`, `planUniewaznienia`, blokady w
   `planPoprawki` i `planPrzywrocenia`. Kroki zmiany: `planZmian`, `sprawdzZmiany`, `skutekZmian`, `wplywNaPrzebieg`, `widzianeWersje`, `zmianaLeku`,

@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.991';
+const SW_VERSION = '1.1.992';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -6171,6 +6171,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_cykle_leczenia.js?v=34',
   '/vilda_cykle_leczenia.js?v=35',
   '/vilda_cykle_leczenia.js?v=36',
+  '/vilda_cykle_leczenia.js?v=37',
   '/growth-basic-module.js?v=14',
   '/vilda_advanced_growth.js?v=35',
   '/vilda_auth_ui.js?v=414',

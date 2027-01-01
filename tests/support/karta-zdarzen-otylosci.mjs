@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 import { atrapaDokumentu } from './atrapa-dom-lekka.mjs';
 import { krok } from './flota-dziennika.mjs';
 import { loadBrowserScript } from './load-browser-script.mjs';
-import { dziennikZUniewaznianiem } from './przelacznik-listy-otylosci.mjs';
+import { dziennikBezUniewazniania } from './przelacznik-listy-otylosci.mjs';
 import { gabinet, notatki, opis, strona, wizyta } from './wizyta-listy-otylosci.mjs';
 
 export const DZIEN = '2026-10-28', POPRZEDNIA = '2026-10-20';
@@ -14,10 +14,10 @@ export const widoczny = (x) => { for (let y = x; y; y = y.parentNode) if (y.hidd
 /**
  * `gdzie`: 'nowa' | 'edycja' (ostatnia zapisana) | 'starsza' | 'bez'. `lista` — wpisy sprzed dziennika; `masa`, `wzrost` — formularz
  * otwartej wizyty (null: bez pomiaru); `urodzenie` — data urodzenia w Karcie; `prezentacja`; `leki` — inne dane leków.
- * `naKarcie` — układ „karta” ze strony: przyciski, komunikat i pasek nad sekcją (Ko_karta); `uniewaznianie` — włączony przełącznik 6d.
+ * `naKarcie` — układ „karta” ze strony: przyciski, komunikat i pasek nad sekcją (Ko_karta); `uniewaznianie: false` — wyłączony przełącznik 6d.
  * `bezOdczytu` — pierwszy odczyt najpóźniej zapisanej wizyty się nie udaje. `awaria[nazwa]` — funkcja sejfu podstawiona zamiast prawdziwej: (prawdziwa, ...argumenty).
  */
-export async function kartaZdarzen(gdzie, { lista = [], masa = 74, wzrost = 163, urodzenie = '2013-01-05', prezentacja = 'gabinet', leki, bezOdczytu, naKarcie = false, uniewaznianie = false, przedF5 } = {}) {
+export async function kartaZdarzen(gdzie, { lista = [], masa = 74, wzrost = 163, urodzenie = '2013-01-05', prezentacja = 'gabinet', leki, bezOdczytu, naKarcie = false, uniewaznianie = true, przedF5 } = {}) {
   const U = przedF5 ? przedF5.U : await gabinet(), pid = przedF5 ? przedF5.pid : await wizyta(U, POPRZEDNIA, lista), awaria = przedF5 ? przedF5.awaria : {}, prawdziwy = przedF5 ? przedF5.prawdziwy : U.vault;
   if (gdzie !== 'nowa' && !przedF5) await wizyta(U, DZIEN, lista, pid);
   if (!przedF5) U.win.VildaVault = U.vault = { ...prawdziwy };
@@ -31,7 +31,7 @@ export async function kartaZdarzen(gdzie, { lista = [], masa = 74, wzrost = 163,
   if (leki) w.VildaOtyloscLekiDane = leki; else loadBrowserScript('vilda_otylosc_leki_dane.js', w);
   loadBrowserScript('vilda_cykle_leczenia.js', w);
   loadBrowserScript('vilda_otylosc_karta_ui.js', w);
-  if (uniewaznianie) w.VildaDziennikOtylosci = dziennikZUniewaznianiem(w);
+  if (!uniewaznianie) w.VildaDziennikOtylosci = dziennikBezUniewazniania(w);
   const wyjscia = new Set();
   Object.assign(w, { addEventListener: (t, f) => t === 'beforeunload' && wyjscia.add(f), removeEventListener: (t, f) => t === 'beforeunload' && wyjscia.delete(f) });
   let gotowy = true;

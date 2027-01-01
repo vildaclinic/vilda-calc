@@ -429,11 +429,11 @@ describe('zapis: drogi, awarie i drugie urządzenie', () => {
 
 describe('przyciski w wierszu (§ 7)', () => {
   const DOCPRO = 'Edytuj w DocPro →', W_WIZYCIE = 'Zmienisz w nowej albo ostatnio założonej wizycie.', W_GABINECIE = 'Zmienisz w Gabinecie, w otwartej wizycie.';
-  it.each(['nowa', 'edycja'])('%s wizyta: wcześniejsze zdarzenie — Popraw i DocPro, bez „Unieważnij”; dodane teraz i Kontynuacja — Popraw i Usuń', async (gdzie) => {
+  it.each(['nowa', 'edycja'])('%s wizyta: wcześniejsze zdarzenie — Popraw i Unieważnij; dodane teraz i Kontynuacja — Popraw i Usuń', async (gdzie) => {
     const X = await kartaZdarzen(gdzie, { lista: TRWA });
     await X.otworz('Zakończ leczenie'); await zapisz(X);
-    expect([X.akcje('2026-03-10').slice(0, 2), X.akcje('2026-06-10'), X.akcje(DZIEN)]).toEqual([['Popraw', DOCPRO], ['Popraw', 'Usuń'], ['Popraw', 'Usuń']]);
-    expect(X.karta.sekcja.textContent).not.toContain('Unieważnij');
+    expect([X.akcje('2026-03-10').slice(0, 2), X.akcje('2026-06-10'), X.akcje(DZIEN)]).toEqual([['Popraw', 'Unieważnij'], ['Popraw', 'Usuń'], ['Popraw', 'Usuń']]);
+    expect(X.karta.sekcja.textContent).not.toContain(DOCPRO);
   });
 
   it.each([['starsza', 'gabinet', W_WIZYCIE], ['bez', 'gabinet', W_WIZYCIE], ['edycja', 'okno', W_GABINECIE]])('%s wizyta, %s: zdanie zamiast przycisków zdarzenia; stary przycisk niczego nie otwiera', async (gdzie, prezentacja, zdanie) => {
@@ -454,12 +454,12 @@ describe('przyciski w wierszu (§ 7)', () => {
 
   it('nie wiadomo jeszcze, która wizyta jest ostatnia: przyciski nieaktywne, po odczycie działają, a otwarty wiersz zostaje', async () => {
     const X = await kartaZdarzen('edycja', { lista: TRWA, bezOdczytu: true });
-    expect(X.akcje('2026-03-10').slice(0, 2)).toEqual(['Popraw (nieaktywny)', `${DOCPRO} (nieaktywny)`]);
+    expect(X.akcje('2026-03-10').slice(0, 2)).toEqual(['Popraw (nieaktywny)', 'Unieważnij (nieaktywny)']);
     const wiersz = X.karta.sekcja.querySelectorAll('.vdo-item').find((x) => x.getAttribute('data-date') === '2026-03-10');
     wiersz.querySelector('.vdo-rozwin').click();
     delete X.awaria.getNewestSnapshot;
     X.Wi.poznajNajnowsza(X.pid);
-    await vi.waitFor(() => expect(X.akcje('2026-03-10').slice(0, 2)).toEqual(['Popraw', DOCPRO]));
+    await vi.waitFor(() => expect(X.akcje('2026-03-10').slice(0, 2)).toEqual(['Popraw', 'Unieważnij']));
     expect([wiersz.isConnected, wiersz.querySelector('.vdo-rozwin').getAttribute('aria-expanded')]).toEqual([true, 'true']);
   });
 });

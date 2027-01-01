@@ -3361,9 +3361,9 @@
   // false: nowa droga jest niedostępna, a Karta działa jak po etapie 4.
   var ZDARZENIA_W_KARCIE = true;
 
-  // P-OTYLOSC-DO-KARTY, etap 6 (DO11 a): unieważnianie wpisów w Karcie. Włączy je osobny PR (6d), gdy wszystkie urządzenia Gabinetu
-  // będą znały ten zapis: starsza wersja aplikacji pokazuje unieważniony wpis jako usunięty, z przyciskiem „Przywróć”.
-  var UNIEWAZNIANIE_W_KARCIE = false;
+  // P-OTYLOSC-DO-KARTY, etap 6 (DO11 a): unieważnianie wpisów w Karcie. Włączone w PR 6d, gdy wszystkie urządzenia Gabinetu znały
+  // już ten zapis: starsza wersja aplikacji pokazuje unieważniony wpis jako usunięty, z przyciskiem „Przywróć”. false: „Edytuj w DocPro →”.
+  var UNIEWAZNIANIE_W_KARCIE = true;
 
   var LISTA_OKNA = 'OBESITY_THERAPY_POINTS';
 

@@ -268,7 +268,7 @@ Pozostałe stany (pytanie w oknie, lista „Usunięte wpisy”, starsza wizyta, 
 | 6a | Odczyt i zapis przyczyny, stan „unieważniony”, dwie blokady, wspólny zapis zdarzeń, kontrola list, Kosz, dwie drobne sprawy; przełącznik unieważniania wyłączony | nowe zdanie przy Koszu, „Zamknij” |
 | 6b | „Popraw” każdego wpisu z pytaniami, „Usuń”/„Cofnij”/„Przywróć” zdarzeń z tej wizyty i zmiany leku | poprawianie i usuwanie w Karcie |
 | 6c | Pasek porządkowania, M14, teksty Analizy i powtórek, M13; okno unieważnienia za przełącznikiem | porządkowanie |
-| 6d | Sam przełącznik, po potwierdzeniu urządzeń przez właściciela (co najmniej 6a, najprościej 6c) | „Unieważnij” zamiast „Edytuj w DocPro →” |
+| 6d | Sam przełącznik, po potwierdzeniu urządzeń przez właściciela (potwierdzone 2027-01-01, wersja z 6c) | „Unieważnij” zamiast „Edytuj w DocPro →” |
 
 ### 6a
 
@@ -342,7 +342,7 @@ Teksty, których § 4 nie podaje:
 
 - gdy po naprawie zostaje następny problem: „Zapisano zmianę leku.”, „Zmieniono Włączenie z … na Kontynuację.”, „Zmieniono Kontynuację z … na Włączenie.”, „Dopisano Zakończenie Wegovy.”;
 - „Zmienić Kontynuację z … na Włączenie?” ma zdanie „Leczenie policzy się od 14.07.2026.”;
-- wcześniejsze „Zakończenie bez leczenia” do PR 6d: „Edytuj w DocPro →”;
+- wcześniejsze „Zakończenie bez leczenia”: od PR 6d „Unieważnij”, wcześniej „Edytuj w DocPro →”;
 - bez zapisu w tej wizycie: zdanie problemu i „Zapis uporządkujesz w nowej albo ostatnio założonej wizycie.”;
 - przy dwóch Zakończeniach z jednego dnia: „Drugie Zakończenie z 10.03.2026. Jeśli to ten sam wpis, zostaw tylko jeden.”;
 - w tabeli monitora DocPro: „dwie wersje wpisu”;
