@@ -527,4 +527,34 @@ describe('usterki z drugiej kontroli PR 6c', () => {
     expect(await X.wpisy()).toEqual(przed);
     expect(X.okno()).not.toBe(null);
   });
+
+  // Zakończenie przepisuje pomiar z drugiego Włączenia, a lek i dawkę z wcześniejszych wpisów. Nowy wpis nie ma własnych „widzianych” wersji.
+  const poprawObok = async (X, kg, inne) => {
+    const s = await X.stan(), wpis = s.wpisy.find((x) => (x.punkt || {}).weight === kg);
+    const plan = X.D.planZmian(s, X.pid, [{ rodzaj: 'popraw', id: wpis.entryId || wpis.punkt.id, dane: { ...wpis.punkt, ...inne } }]);
+    expect(plan.ok).toBe(true);
+    await X.U.D.zapisz(X.pid, plan.wersje, { vault: X.prawdziwy }); krok();
+  };
+  it.each([
+    ['„Dopisz Zakończenie”: masa drugiego Włączenia', 'Dopisz Zakończenie Wegovy', () => M14, 77, { weight: 76.1 }],
+    ['„Dopisz Zakończenie”: dawka kończonego leku', 'Dopisz Zakończenie Wegovy', () => M14, 78, { dose: '1,7 mg / tydz.' }],
+    ['„Zapisz zmianę leku”: dawka dotychczasowego leku', 'Zapisz zmianę leku', () => [W1, K1, k('2026-07-14', 77, SAX)], 78, { dose: '1,7 mg / tydz.' }],
+  ])('drugie urządzenie poprawiło wpis, z którego przepisuje naprawa — %s: niczego nie zapisano', async (_n, napis, lista, kg, inne) => {
+    const X = await karta(lista());
+    X.napraw(napis);
+    await poprawObok(X, kg, inne);
+    const ile = (await X.wersje()).length;
+    await zapisz(X);
+    expect([(await X.wersje()).length, X.bledy()]).toEqual([ile, ZMIENIONE]);
+  });
+
+  it('drugie urządzenie poprawiło wzrost w Zakończeniu, z którego bierze go „Zmień wpis na Włączenie”: niczego nie zapisano', async () => {
+    const X = await karta([W1, z('2026-07-14', 77), k('2026-07-14', 77.5, { ...SAX, height: null })]);
+    X.napraw('Zmień wpis na Włączenie');
+    await poprawObok(X, 77, { height: 165 });
+    const ile = (await X.wersje()).length;
+    X.wOknie('Zmień').click(); await X.koniec();
+    expect((await X.wersje()).length).toBe(ile);
+    expect(X.okno().textContent).toContain(ZMIENIONE);
+  });
 });

@@ -4508,6 +4508,8 @@
         // Zakończone albo inne leczenie rozpoznają reguły i numer cyklu niżej.
         if (teraz.cykl && teraz.numer === kroki[0].cykl && (teraz.nazwa !== o.dotychczasowy.nazwa || teraz.dawka !== o.dotychczasowy.dawka)) throw stop('leczenie-zmienione');
       }
+      // Drugie okno mogło poprawić wpis, z którego naprawa przepisuje pomiar, lek albo dawkę.
+      if (o.zrodlo && !zapisane.length && o.zrodlo.teraz(r.stan) !== o.zrodlo.pokazane) throw stop('wpis-zmieniony', { ktory: 0 });
       var reguly = Dz().sprawdzZmiany(r.stan, kroki, plan);
       if (!reguly.ok) throw stop(reguly.kod, { ktory: reguly.ktory, odmowa: reguly.odmowa, tekst: reguly.odmowa.komunikat || '' });
       // Po zapisanej połowie skutek jest z natury inny: resztę pilnują `widziane` i reguły.
@@ -5586,7 +5588,8 @@
    *   bezSkutku(dane, r) — odmowa, gdy reguły przyjmą zmianę, ale problem z paska zostanie; bez niej pasek wracałby bez końca.
    *   nowy — dane wpisu, który naprawa dopisuje przed `wpis`, albo typ — rodzaj, który `wpis` dostaje. Data i pomiar stoją wtedy jako
    *   tekst z zapisanego wpisu, a nie z otwartej wizyty; z nimi: tytul, zapisz, data, stale — [[napis, tekst]] zamiast leku i dawki,
-   *   kroki(dane, zWizyty, widziane), odmowa(dane, r), zdanie(dane), polowa(), podData, przerwa — datę i pomiar podaje lekarz.
+   *   kroki(dane, zWizyty, widziane), odmowa(dane, r), zdanie(dane), polowa(), podData, przerwa — datę i pomiar podaje lekarz;
+   *   zrodlo — to, co naprawa przepisuje z innych wpisów (zrodloNaprawy).
    */
   function oknoZdarzenia(ctx, co, wpis, porzadek) {
     var popraw = co === 'popraw', pid = ctx.patientId, C = Cy(), por = popraw && porzadek || {}, naprawa = !!(por.nowy || por.typ);
@@ -6182,7 +6185,7 @@
         if (!wizyta || (otwarta && wizyta.visitId && wizyta.visitId !== otwarta.visitId)) { pokazOdmowe({ pole: null, tekst: WIZYTA_ZMIENIONA }); return; }
         if (wizyta.blokada) { pokazOdmowe({ pole: null, tekst: WIZYTA_ZAJETA }); return; }
         otwarta = wizyta;
-        akcja = zdarzenie(ctx, { otwarta: wizyta, kroki: lista, powtorka: powtorka, pokazany: pokazany });
+        akcja = zdarzenie(ctx, { otwarta: wizyta, kroki: lista, powtorka: powtorka, pokazany: pokazany, zrodlo: por.zrodlo });
       } else {
         if (otwarta) otwarta.nowa = Wi().nadalNowa(ctx, otwarta);
         akcja = zwyklaZmiana(ctx, { wpis: wpis, krok: lista[0], otwarta: otwarta, powtorka: powtorka, pokazany: pokazany });
@@ -6811,12 +6814,13 @@
     }
     function zmienionoRodzaj(d) { return 'Zmieniono ' + wpisZDnia(Object.assign({}, p, { dateISO: d.dateISO })) + ' na ' + (na === 'start' ? 'Włączenie' : 'Kontynuację') + '.'; }
     var kroki = [{ rodzaj: 'popraw', id: numerWpisu(wpis), dane: dane, widziane: Dz().widzianeWersje(wpis) }], pokazany = Dz().skutekZmian(ctx.stan, kroki).klucz;
+    var zrodlo = dane.height === p.height ? null : zrodloNaprawy(ctx, [x.a.id], function (_c, z) { return [z.height, z.heightSource || z.weightSource || 'gabinet']; });
     zapomnijKomunikat(ctx);
     return maleOkno(ctx, { tytul: 'Zmienić ' + wpisZDnia(p) + ' na ' + (na === 'start' ? 'Włączenie' : 'Kontynuację') + '?', pod: podTytulem(ctx, p), tak: 'Zmień',
       zdania: ['Leczenie policzy się od ' + dzienPL(na === 'start' ? p : sasiedzi(ctx.stan.punkty, p.id).cykl.wlaczenie) + '.'].concat(zapiszeSieWizyta(wizyta, true)),
       opis: { zdanie: zmienionoRodzaj(p), porzadek: true },
       // Rodzaj zmienia się w zapisanym wpisie, nowy nie powstaje, więc o powtórkę nie ma co pytać; dopisek o niej zostaje na liście.
-      przygotuj: function () { return akcjaZdarzenia(ctx, wizyta.visitId, { kroki: kroki, pokazany: pokazany, powtorka: true }); } });
+      przygotuj: function () { return akcjaZdarzenia(ctx, wizyta.visitId, { kroki: kroki, pokazany: pokazany, powtorka: true, zrodlo: zrodlo }); } });
   }
 
   /**
@@ -6830,6 +6834,17 @@
   }
   /** Zakończenie leku `stary` z datą, pomiarem i jego źródłami z danych `d`. Komentarz opisuje tamten wpis, więc zostaje przy nim. */
   function daneZakonczenia(d, stary, dawka) { return Object.assign({}, d, { type: 'end', drug: stary.drug || '', substance: stary.substance || '', dose: dawka, comment: '' }); }
+  /**
+   * Co naprawa przepisuje z innych wpisów: { pokazane, teraz(stan) }. Zapis porównuje to na świeżym dzienniku, bo nowy wpis nie ma
+   * własnych `widziane`, a tamte wpisy mogło w międzyczasie poprawić drugie urządzenie. `licz` dostaje { stan } i punkty wpisów `ids`.
+   */
+  function zrodloNaprawy(ctx, ids, licz) {
+    var teraz = function (stan) {
+      var punkty = ids.map(function (id) { var x = Dz().wpisPunktu(stan, id); return x && x.punkt; });
+      return punkty.every(Boolean) ? JSON.stringify(licz.apply(null, [{ stan: stan }].concat(punkty))) : '';
+    };
+    return { pokazane: teraz(ctx.stan), teraz: teraz };
+  }
   function lekIDawka(p, dawka) { return [nazwaLeku(p) || 'lek nie zapisany', Dz().dawkaPL(dawka)].filter(Boolean).join(' · '); }
 
   /**
@@ -6841,6 +6856,10 @@
     delete dane.id;
     if (przerwa) Object.assign(dane, { dateISO: '', weight: null, height: null, ageYears: null, ageMonths: null });
     return oknoZdarzenia(ctx, 'popraw', wpis, { nowy: dane, przerwa: przerwa, tytul: 'Dopisz Zakończenie ' + lekaDopelniacz(stary), zapisz: 'Dopisz Zakończenie', data: 'zakończenia',
+      zrodlo: zrodloNaprawy(ctx, [b.id, stary.id], function (c, q, s) {
+        var kopia = daneZakonczenia(przerwa ? {} : q, s, ostatniaDawka(c, q, s));
+        return przerwa ? kopia : Dz().normalizuj(kopia).dane;
+      }),
       stale: [['Lek', lekIDawka(stary, dawka)]], podData: przerwa ? 'Między ' + dzienPL(od) + ' a ' + dzienPL(b) + '.' : '', fokus: przerwa ? 'data' : '',
       kroki: function (d, zWizyty) { return [{ rodzaj: 'dodaj', dane: d, zWizyty: zWizyty }]; },
       zdanie: function () { return 'Dopisano Zakończenie ' + lekaDopelniacz(stary) + '.'; },
@@ -6855,6 +6874,7 @@
   function oknoZapiszZmiane(ctx, wpis, stary) {
     var b = wpis.punkt, od = sasiedzi(ctx.stan.punkty, b.id).poprzedni, dawka = ostatniaDawka(ctx, b, stary);
     return oknoZdarzenia(ctx, 'popraw', wpis, { typ: 'start', tytul: 'Zmień lek', zapisz: 'Zapisz zmianę leku', data: 'zmiany leku', linia: true,
+      zrodlo: zrodloNaprawy(ctx, [b.id, stary.id], function (c, q, s) { return [s.drug, s.substance, ostatniaDawka(c, q, s)]; }),
       stale: [['Dotychczasowy lek', lekIDawka(stary, dawka)], ['Nowy lek', lekIDawka(b, b.dose)]],
       kroki: function (d, zWizyty, widziane) {
         var koniec = daneZakonczenia(d, stary, dawka);

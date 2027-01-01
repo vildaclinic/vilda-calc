@@ -352,6 +352,7 @@ Teksty, których § 4 nie podaje:
 Zachowanie, którego ustalenia nie opisują:
 
 - Włączenie albo Zakończenie bez daty wstrzymuje ocenę wg ChPL do uzupełnienia daty; dotąd ocena liczyła się z wieku;
+- naprawa, która przepisuje pomiar, lek albo dawkę z innego wpisu, sprawdza go jeszcze raz przed zapisem; gdy w międzyczasie zmieniło go drugie urządzenie, nic się nie zapisuje, a okno prosi o ponowne otwarcie;
 - gdy problem mają dwa leczenia, pasek pokazuje jeden, a ocena czeka w obu; problem w starszym leczeniu nie wstrzymuje oceny bieżącego;
 - Zakończenie bez leczenia usuwa się (albo unieważnia) samo, także gdy zapisano je w zmianie leku: Włączenie nowego leku zostaje;
 - wpis z niepewną wersją (na liście wizyty jest inna niż w dzienniku) nie ma paska: naprawa mogłaby poprawić starszą treść;
