@@ -48,11 +48,12 @@ function rowsForIntakePeriods(rows,hasEnergy=()=>true){
   const start=chain.length===1&&!infant?earlier.find(row=>now-monthOf(row)===PERIOD.shortMonths):null;
   return start?{rows:[start,...chain],short:true}:{rows:chain,short:false};
 }
-// P-RYZYKO-SZCZUPLE-DZIECKO: gdy jedynym powodem ostrzeżenia jest łagodna niska masa i masa nie spadła, kcal/d liczy się bez korekty −15%.
+// P-RYZYKO-SZCZUPLE-DZIECKO: gdy jedynym powodem ostrzeżenia jest łagodna niska masa, a masa nie spadła ani nie stoi
+// od co najmniej 12 miesięcy, kcal/d liczy się bez korekty −15% (rozstrzyga moduł ryzyka: mildThinnessOnly).
 // Powodem dodatkowym może być jednak samo spożycie, które zna się dopiero po obliczeniu. Dlatego najpierw liczy się je
 // z korektą, tak jak przy każdym innym powodzie, i korekta znika dopiero wtedy, gdy powód nadal jest jeden.
 // Tę samą liczbę kcal/d dostaje plan diety, który porównuje ją z własnym PAL i masą z formularza. Jeśli tam pojawia się
-// drugi powód albo spadek od masy z formularza, liczba też zostaje z korektą, a karta jak dotąd pokazuje tę korektę (otherReasonInPlan).
+// drugi powód, spadek albo brak przyrostu do masy z formularza, liczba też zostaje z korektą, a karta jak dotąd pokazuje tę korektę (otherReasonInPlan).
 function periodsForToday(observed,factor,intervalsFor,energyFor,plan){
   const calculate=teeFactor=>{
     const intervals=intervalsFor(teeFactor),last=intervals[intervals.length-1];

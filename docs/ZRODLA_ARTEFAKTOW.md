@@ -7195,13 +7195,13 @@ Reguły i testy: `docs/clinical/ALGORITHMS.md`, „P-GH-TREND-TELEFON”. Nowy b
 **Granice.** Punkty, procenty, sejf, zapis i synchronizacja bez zmian. Wersje `?v=`, precache i `SW_VERSION` ustawił
 `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
 
-## Łatka P-RYZYKO-SZCZUPLE-DZIECKO (2026-12-31)
+## Łatka P-RYZYKO-SZCZUPLE-DZIECKO (2026-12-31, 2027-01-01)
 
 Zmiana wprost w artefaktach, bez generatora. Reguła i przykłady: `docs/clinical/ALGORITHMS.md`, sekcja P-RYZYKO-SZCZUPLE-DZIECKO.
 
 | Plik | Zmiana |
 |---|---|
-| `vilda_anorexia_risk.js` | próg `correction.mildThinnessOnlyTeeFactor`, pola wyniku `mildThinnessOnly` i `massFall`, funkcje `energyFactor` i `massFallToday` (spadek masy zostawia korektę); baner bez korekty przy `mildThinnessOnly`, a przy `massFall` zdanie z porównanymi pomiarami |
+| `vilda_anorexia_risk.js` | dane `correction.mildThinnessOnlyTeeFactor` i `correction.noGainMonths`, pola wyniku `mildThinnessOnly` i `massNotRising`, funkcje `energyFactor`, `massNotRisingToday` (spadek masy i brak przyrostu przez co najmniej 12 miesięcy zostawiają korektę) i `notRisingText`; baner bez korekty przy `mildThinnessOnly`, a przy `massNotRising` zdanie z porównanymi pomiarami |
 | `vilda_diet_plan_ui.js` | `riskAdjusted` jest fałszem przy `mildThinnessOnly`; `riskBezKorekty` czyta `risk.any` (wynik bez zmian) |
 | `vilda_estimated_intake.js` | funkcje `periodsForToday` i `planInput` przed wyborem współczynnika dla kcal/d z okresu, także dla PAL i masy planu |
 | `vilda_estimated_intake_runtime.js`, `vilda_home_tools_intake.js`, `app.js`, `vilda_diet_plan_ui.js` | przekazują `otherReasonInPlan` do modułu ryzyka |
