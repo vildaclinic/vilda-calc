@@ -1209,7 +1209,9 @@
         }
       }
       if (!error && !row.uid && (measured || dateChanged)) {
-        row.uid = w.VildaDataImportExport.newMeasurementUid();
+        // P-POMIAR-NOWY-W-MIESIACU: the identifier tells a corrected older measurement from a newly typed one.
+        var corrected = !!source && rowValues(source).slice(2).some(function (v) { return v !== ''; });
+        row.uid = w.VildaDataImportExport.newMeasurementUid(corrected ? 'm-earlier-' : undefined);
         if (!row.uid) error = 'Nie udało się nadać identyfikatora pomiaru. Spróbuj ponownie.';
       }
       if (error) {

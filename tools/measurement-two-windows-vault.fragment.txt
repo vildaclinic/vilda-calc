@@ -68,10 +68,21 @@ function MeasurementStated(row, payload) {
 function MeasurementAt(list, row) {
   return list.filter(item => Bb7(item) === Bb7(row));
 }
+// P-POMIAR-NOWY-W-MIESIACU: a corrected older measurement gets an identifier with this prefix, a newly typed one without it.
+const MeasurementEarlierUid = 'm-earlier-';
+// `row` was typed as a new measurement, so it is not a correction of `was`, which had no identifier: the month or a size
+// they share proves nothing. The same size in the same month is still the same entry. Identifiers of a visit, a copy or
+// the review were given to measurements that already existed.
+function MeasurementTyped(row, was) {
+  return !MeasurementOwnUid(was).uid && /^m-(?!earlier-|para-|review-|visit-|archive-)/.test(row.uid || '') &&
+    MeasurementDifferences(row, was).some(key => key !== 'day');
+}
 // An undated measurement can get a different day in each version. With new sizes in both, these can be two.
 // The identifier of a visit names the measurement of that visit. A correction never gives it to an older row. Only a
 // row with the day of that visit can be the same measurement, kept without its identifier.
 function MeasurementCertain(was, head, form, opened, rows, submitted) {
+  // The same values on both sides: one row of them loses nothing.
+  if (MeasurementDifferences(head, form).some(key => key !== 'day') && (MeasurementTyped(head, was) || MeasurementTyped(form, was))) return false;
   const day = MeasurementRowDay, two = !MeasurementOwnUid(was).uid && !day(was) && day(head) && day(form) &&
     day(head) !== day(form) && !Bb4(head, was) && !Bb4(form, was);
   const visit = !MeasurementOwnUid(was).uid && String(head.uid).startsWith('m-visit-') &&
