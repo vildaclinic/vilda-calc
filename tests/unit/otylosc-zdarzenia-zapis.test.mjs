@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { krok, ustawZegar } from '../support/flota-dziennika.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { dziennikZUniewaznianiem } from '../support/przelacznik-listy-otylosci.mjs';
+import { dziennikBezUniewazniania } from '../support/przelacznik-listy-otylosci.mjs';
 import { BEZ_LEKU, dane, gabinet, najnowsza, notatki, opis, punkt, strona, wizyta } from '../support/wizyta-listy-otylosci.mjs';
 
 beforeEach(ustawZegar);
@@ -439,7 +439,6 @@ describe('zmiana zapisanych wpisów (etap 6)', () => {
     return X;
   }
   const para = async (X, rodzaj, z = {}, w = z) => [await krokNa(X, rodzaj, 'end', {}, rodzaj === 'popraw' ? z : null), await krokNa(X, rodzaj, 'start', {}, rodzaj === 'popraw' ? w : null)];
-  const wlacz = (X) => { X.w.VildaDziennikOtylosci = dziennikZUniewaznianiem(X.w); return X; };
   const listy = async (X) => [await X.leczony('mounjaro'), await X.leczony('wegovy')];
   const wersje = async (X) => (await X.prawdziwy.listPatientNotesForPatient(X.pid)).map(X.w.VildaDziennikOtylosci.odkoduj);
   /** Żadna notatka nie zniknęła ani nie zmieniła treści; przybyło dokładnie `ile`. */
@@ -481,7 +480,7 @@ describe('zmiana zapisanych wpisów (etap 6)', () => {
   it('zmiana leku przerwana w połowie: dziennik bez niezgodności, ponowienie tym samym planem daje całość bez trzeciej wersji', async () => {
     const zmiany = [['usun'], ['przywroc'], ['popraw', { dateISO: '2026-11-10' }], ['popraw', { dateISO: '2026-11-25', ageMonths: 10 }], ['uniewaznij']];
     for (const [rodzaj, nowe] of zmiany) {
-      const X = wlacz(await poZmianieLeku()), C = X.w.VildaCykleLeczenia;
+      const X = await poZmianieLeku(), C = X.w.VildaCykleLeczenia;
       if (rodzaj === 'przywroc') { await pelny(kroki(X, await para(X, 'usun'))); krok(); }
       if (rodzaj === 'uniewaznij') { await X.S.H.finish(X.pid); X.S.dzien = '2026-11-26'; await X.S.nowa(X.pid); krok(); }
       const lista = (await para(X, rodzaj, nowe)).map((k) => (rodzaj === 'uniewaznij' ? { ...k, przyczyna: { kod: 'omylkowy' } } : k));
@@ -557,7 +556,7 @@ describe('zmiana zapisanych wpisów (etap 6)', () => {
   });
 
   it('poza wizytą, w starszej wizycie i w Karcie w oknie: odmowa każdego działania, zero zapisów', async () => {
-    const X = wlacz(await poZmianieLeku()), Wi = X.w.VildaOtyloscKartaUI, otwarta = Wi.stanWizyty({ ...X.ctx, najnowsza: null });
+    const X = await poZmianieLeku(), Wi = X.w.VildaOtyloscKartaUI, otwarta = Wi.stanWizyty({ ...X.ctx, najnowsza: null });
     const jeden = async (rodzaj, nad) => [await krokNa(X, rodzaj, 'start', nad, rodzaj === 'popraw' ? { weight: 73 } : null)];
     const dzialania = [await jeden('popraw'), await jeden('usun'), await jeden('uniewaznij', { przyczyna: { kod: 'omylkowy' } }), await para(X, 'usun'), await para(X, 'popraw', { dateISO: '2026-11-10' })];
     const Y = await poZmianieLeku();
@@ -576,7 +575,7 @@ describe('zmiana zapisanych wpisów (etap 6)', () => {
   });
 
   it('zasady DO3: dodane w tej wizycie się usuwa, wcześniejsze unieważnia, a przywraca tylko usunięte teraz', async () => {
-    const X = wlacz(await scena('edycja')), z = async (...a) => bezZapisu(X, async () => kroki(X, [await krokNa(X, ...a)]).zapisz());
+    const X = await scena('edycja'), z = async (...a) => bezZapisu(X, async () => kroki(X, [await krokNa(X, ...a)]).zapisz());
     const przyczyna = { kod: 'omylkowy' };
     expect(await z('usun', 'start')).toMatchObject({ kod: 'wczesniejszy' });
     expect(await z('uniewaznij', 'start')).toMatchObject({ kod: 'przyczyna' });
@@ -602,6 +601,8 @@ describe('zmiana zapisanych wpisów (etap 6)', () => {
     await X.S.nowa(X.pid);
     krok();
     const k = [await krokNa(X, 'uniewaznij', 'end', { przyczyna: { kod: 'inna', opis: 'Fikcyjny powód' } })];
+    const wlaczony = X.w.VildaDziennikOtylosci;
+    X.w.VildaDziennikOtylosci = dziennikBezUniewazniania(X.w);
     // Odświeżanie strony w tle (odswiezWczytanego) też czyta dziennik, więc odczyty liczy osobny sejf, podany tylko tej akcji.
     const sejf = X.w.VildaVault, odczyt = vi.fn(sejf.listPatientNotesForPatient), migawka = vi.fn(sejf.getNewestSnapshot);
     let wAkcji = null;
@@ -613,7 +614,7 @@ describe('zmiana zapisanych wpisów (etap 6)', () => {
       return r;
     })).toMatchObject({ stan: 'nic', kod: 'uniewaznianie-wylaczone', pewne: true });
     expect(wAkcji).toEqual([0, 0]);
-    wlacz(X);
+    X.w.VildaDziennikOtylosci = wlaczony;
     expect(await dopisano(X, 1, () => pelny(kroki(X, k)))).toMatchObject({ stan: 'calosc' });
     expect([await X.leczony('wegovy'), await X.lista()]).toEqual([true, opis(DAWNE)]);
     expect((await stan(X)).wpisy.find((x) => x.stan === 'usuniety').uniewaznienie).toMatchObject({ kod: 'inna', opis: 'Fikcyjny powód' });
@@ -635,7 +636,7 @@ describe('zmiana zapisanych wpisów (etap 6)', () => {
   it('dawny punkt przeniesiony w tym czasie gdzie indziej: z tą samą treścią zapis przechodzi, z inną — „wpis-zmieniony”', async () => {
     for (const [masa, kod] of [[80, null], [85, 'wpis-zmieniony']]) {
       for (const [rodzaj, nad, zmiany] of [['popraw', {}, { comment: 'fikcyjny' }], ['uniewaznij', { przyczyna: { kod: 'omylkowy' } }]]) {
-        const X = wlacz(await scena('edycja')), D = X.w.VildaDziennikOtylosci, k = await krokNa(X, rodzaj, 'start', nad, zmiany);
+        const X = await scena('edycja'), D = X.w.VildaDziennikOtylosci, k = await krokNa(X, rodzaj, 'start', nad, zmiany);
         const pokazany = D.skutekZmian(await stan(X), [k]).klucz;
         for (const v of D.planMigracji(D.zloz([], [{ ...DAWNE[0], weight: masa }, DAWNE[1]]), X.pid)) await X.prawdziwy.savePatientNoteOnce(D.zakoduj(X.pid, v));
         expect(await dopisano(X, kod ? 0 : 1, () => kroki(X, [k], { pokazany }).zapisz()), `${rodzaj} ${masa}`).toMatchObject({ stan: kod ? 'nic' : 'wpis', kod });

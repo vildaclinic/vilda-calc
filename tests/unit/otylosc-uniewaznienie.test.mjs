@@ -288,13 +288,12 @@ describe('Karta', () => {
   });
 });
 
-// PR 6c: małe okno „Unieważnij” za przełącznikiem UNIEWAZNIANIE_W_KARCIE. Tu przełącznik jest włączony tylko w module testu; w aplikacji
-// zostaje wyłączony do osobnego PR (6d), a lekarz widzi „Edytuj w DocPro →”.
+// Małe okno „Unieważnij” (PR 6c), włączone w PR 6d. Przełącznik UNIEWAZNIANIE_W_KARCIE = false przywraca „Edytuj w DocPro →”.
 describe('okno „Unieważnij” w Karcie', () => {
   const SAX = { drug: 'Saxenda (liraglutyd) – s.c. 1×/dobę', substance: 'Liraglutyd (agonista receptora GLP‑1)', dose: '3,0 mg / dobę' };
   const WL = punkt('fikc-1', 'start', '2026-03-10', 80), KO = punkt('fikc-2', 'continue', '2026-06-10', 76), ZA = punkt('fikc-3', 'end', '2026-09-08', 75);
   const ZMIANA = [WL, { ...ZA, dateISO: '2026-06-10' }, punkt('fikc-4', 'start', '2026-06-10', 75, SAX)], KTO = 'Fikcyjna Lustrzana · Wegovy';
-  const wlaczone = (lista, gdzie = 'edycja', inne = {}) => kartaZdarzen(gdzie, { lista, uniewaznianie: true, ...inne });
+  const wlaczone = (lista, gdzie = 'edycja', inne = {}) => kartaZdarzen(gdzie, { lista, ...inne });
   const otworz = (X, nazwa) => {
     X.przyWpisie(`Unieważnij ${nazwa}`).click();
     return [...X.teksty('vdo-dialog-title'), ...X.teksty('vdo-dialog-sub'), ...X.okno().querySelectorAll('.vdo-male-t p').map((x) => x.textContent)];
@@ -302,8 +301,9 @@ describe('okno „Unieważnij” w Karcie', () => {
   const zaznacz = (X, kod) => { const r = X.pole(`vdoPrzyczyna-${kod}`); r.checked = true; r.dispatch('change'); };
   const zatwierdz = async (X) => { X.wOknie('Unieważnij').click(); await X.koniec(); };
 
-  it('przełącznik wyłączony (tak jest w aplikacji): „Edytuj w DocPro →” i żadnego okna; dziennik odmawia zapisu', async () => {
-    const X = await kartaZdarzen('edycja', { lista: [WL, KO] });
+  it('przełącznik wyłączony: „Edytuj w DocPro →” i żadnego okna; dziennik odmawia zapisu', async () => {
+    expect((await kartaZdarzen('edycja', { lista: [WL] })).D.UNIEWAZNIANIE_W_KARCIE).toBe(true); // tak jest w aplikacji
+    const X = await kartaZdarzen('edycja', { lista: [WL, KO], uniewaznianie: false });
     expect(X.D.UNIEWAZNIANIE_W_KARCIE).toBe(false);
     expect([X.akcje('2026-03-10').slice(0, 2), X.przyWpisie('Unieważnij Włączenie z 10.03.2026')]).toEqual([['Popraw', 'Edytuj w DocPro →'], undefined]);
     expect(X.karta.sekcja.textContent).not.toContain('Unieważnij');

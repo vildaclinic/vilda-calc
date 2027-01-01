@@ -206,6 +206,34 @@ test('na telefonie: poprawione Włączenie, zmiana leku usunięta i — po odśw
   expect(bledy).toEqual([]);
 });
 
+test('na telefonie: Zakończenie z wcześniejszej wizyty unieważnione z przyczyną — leczenie trwa na listach, a po odświeżeniu nie ma „Przywróć”', async ({ page }) => {
+  const punkt = (id, type, dateISO, weight) => ({ id, type, dateISO, ageYears: 47, ageMonths: 1, weight, height: 178, bmi: +(weight / 1.78 ** 2).toFixed(1), drug: 'Wegovy (semaglutyd) – s.c. 1×/tydz.', substance: '', dose: '1,7 mg / tydz.' });
+  const { frame, id, bledy } = await strona(page, dorosly([punkt('fikc-w', 'start', '2026-06-10', 131), punkt('fikc-z', 'end', '2026-09-15', 126.4)]));
+  await nowaBezWpisow(frame, id, '124.6', '178');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await widok(frame, 'wpisy').click();
+  await (await rozwin(wiersz(frame, '2026-09-15'))).getByRole('button', { name: 'Unieważnij Zakończenie z 15.09.2026' }).click();
+  await expect(okno(frame)).toContainText('Unieważnić Zakończenie z 15.09.2026?');
+  await expect(okno(frame)).toContainText('Tego nie można cofnąć.');
+  expect(await uklad(frame, '.vdo-dialog')).toEqual(W_UKLADZIE);
+  await klik(frame, 'Unieważnij');
+  await expect(okno(frame)).toContainText('Zaznacz przyczynę.');
+  await okno(frame).getByLabel('Wpis omyłkowy').check();
+  await klik(frame, 'Unieważnij');
+  await poZapisie(frame, id, 'Unieważniono Zakończenie z 15.09.2026.');
+  expect(await listy(frame, id)).toEqual(['leczeni', 'wegovy']);
+
+  const po = await poOdswiezeniu(page, id);
+  await widok(po, 'wpisy').click();
+  await sekcja(po).getByRole('button', { name: /^Usunięte wpisy \(1\)/ }).click();
+  const dawny = sekcja(po).locator('.vdo-list-deleted .vdo-item');
+  await expect(dawny).toContainText('unieważnion');
+  await expect(dawny).toContainText(/omyłkow/i);
+  await expect(dawny.getByRole('button', { name: /^Przywróć/ })).toHaveCount(0);
+  expect((await zapisane(po, id)).wizyta).toEqual(['start 2026-06-10']);
+  expect(bledy).toEqual([]);
+});
+
 test('na telefonie: dwa leki bez Zakończenia — pasek w każdej zakładce, naprawa jednym oknem i nowy lek na listach pacjentów', async ({ page }) => {
   const punkt = (id, type, dateISO, weight, drug, dose) => ({ id, type, dateISO, ageYears: 47, ageMonths: 1, weight, height: 178, bmi: +(weight / 1.78 ** 2).toFixed(1), drug, substance: '', dose });
   const { frame, id, bledy } = await strona(page, dorosly([punkt('fikc-w', 'start', '2026-03-10', 131, 'Wegovy (semaglutyd) – s.c. 1×/tydz.', '1,7 mg / tydz.'), punkt('fikc-s', 'start', '2026-07-14', 126.4, 'Saxenda (liraglutyd) – s.c. 1×/dobę', '3,0 mg / dobę')]));

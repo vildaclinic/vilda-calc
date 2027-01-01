@@ -1,4 +1,4 @@
-// P-OTYLOSC-DO-KARTY: edycja wcześniejszego Włączenia w DocPro oraz wpisy nie do odczytania.
+// P-OTYLOSC-DO-KARTY: wpisy nie do odczytania.
 // Do tego komunikat żółtej linii dla czytnika ekranu: pada raz, także gdy Karta przebudowuje się tuż po nim.
 // Pozostałe stany sekcji nie mają testów w przeglądarce (decyzja właściciela 2026-12-30). Dane WYŁĄCZNIE fikcyjne.
 import { expect, test } from '../support/test-czas.mjs';
@@ -20,23 +20,6 @@ async function pustaSekcja(frame) {
   await expect(frame.locator(CHOOSER)).toHaveCount(0);
   return frame.locator(SEKCJA);
 }
-
-test('Włączenie z wcześniejszej wizyty: „Edytuj w DocPro →” otwiera ten wpis w monitorze', async ({ page }) => {
-  page.on('dialog', okno => okno.accept());
-  const { frame, id } = await otworz(page, nastolatek({ otylosc: OTYLOSC }));
-  await nowaBezWpisow(frame, id, '68.5', '151');
-  await widok(frame, 'wpisy').click();
-  await expect(frame.locator(`${NAGLOWEK} .vpt-badge`)).toHaveText('Aktywne');
-  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toContainText('od 17.01.2026');
-  await (await rozwin(frame.locator(`${SEKCJA} .vdo-item[data-date="2026-01-17"]`))).getByRole('button', { name: 'Edytuj w DocPro →' }).click();
-  await expect(page).toHaveURL(/#\/docpro$/, { timeout: 30_000 });
-  const docpro = await shellFrame(page, 'DocPro');
-  await useSavedFixturePlan(docpro);
-  const zgoda = docpro.locator('#professionalConfirmBtn');
-  if (await zgoda.isVisible()) await zgoda.click();
-  await expect(docpro.locator('#obesityEditBar')).toContainText('Edytujesz punkt: Włączenie', { timeout: 30_000 });
-  await expect(docpro.locator('#obesityWeight')).toHaveValue('72');
-});
 
 test('wpisów nie da się odczytać: sekcja nie twierdzi, że ich nie ma, i nie prowadzi do Włączenia', async ({ page }) => {
   const { frame } = await otworz(page, nastolatek(), { przed: NIECZYTELNY_WPIS });

@@ -377,8 +377,8 @@ describe('stanyWizyt i znaki w Karcie', () => {
       masa: twarda(masa.children[0].textContent), wzrost: twarda(wzrost.children[0].textContent), bmi: twarda(jeden(x, '.vdo-bmi')),
       zrodla: [masa, wzrost].map((m) => jeden(m, '.vdo-src')), komentarz: jeden(x, '.vdo-comment'), przyciski: teksty(x, 'button'), etykiety: x.querySelectorAll('button').map((b) => b.getAttribute('aria-label')) }; });
     expect(wierszeNowe).toHaveLength(3);
-    // Etap 6 (PR 6b): nazwa przycisku mówi, jaki to wpis, a Włączenie ma w otwartej wizycie także „Popraw”.
-    const zPopraw = (x) => (x.rodzaj === 'Włączenie' ? { ...x, przyciski: ['Popraw', ...x.przyciski], etykiety: [`Popraw Włączenie z ${x.data}`, ...x.etykiety] }
+    // Etap 6: nazwa przycisku mówi, jaki to wpis, a wcześniejsze Włączenie ma w otwartej wizycie „Popraw” i „Unieważnij” zamiast DocPro.
+    const zPopraw = (x) => (x.rodzaj === 'Włączenie' ? { ...x, przyciski: ['Popraw', ...x.przyciski.map((b) => (b === 'Edytuj w DocPro →' ? 'Unieważnij' : b))], etykiety: [`Popraw Włączenie z ${x.data}`, `Unieważnij Włączenie z ${x.data}`] }
       : { ...x, etykiety: x.etykiety.map((e) => e && e.replace(' wpis z ', ' Kontynuację z ')) });
     expect(wierszeNowe).toEqual(wierszeDawne.map(zPopraw));
     lista.remove(); dawnaLista.remove();

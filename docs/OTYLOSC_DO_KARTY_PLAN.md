@@ -1156,7 +1156,9 @@ wpis z dwiema wersjami i odmawia zmiany przed pytaniem (M13). Okno „Unieważni
 
 Dopowiedzenia (`docs/OTYLOSC_ETAP6_USTALENIA.md`, § 12): przyjęte przez właściciela 2027-01-01.
 
-Zostaje PR 6d.
+**Stan PR 6d (2027-01-01): unieważnianie włączone.** `UNIEWAZNIANIE_W_KARCIE = true`. Przy zdarzeniu z wcześniejszej wizyty stoi „Unieważnij” z wymaganą
+przyczyną zamiast „Edytuj w DocPro →”, także w pasku porządkowania przy Zakończeniu bez leczenia. Właściciel potwierdził 2027-01-01, że wszystkie urządzenia
+Gabinetu mają wersję z PR 6c. Na tym kończy się etap 6. Zostają osobno: trzy i więcej Włączeń oraz Zakończenie bez daty z za niskim wiekiem (mały PR do reguł).
 
 - **„Popraw”** dla każdego rodzaju wpisu. Zdarzenie przebiegu i poprawka zmieniająca przebieg — tylko w nowej albo
   najpóźniej zapisanej wizycie (zasada 4). Zwykła Kontynuacja ze źródłem „Gabinet” — w otwartej wizycie (DO2 e), także w

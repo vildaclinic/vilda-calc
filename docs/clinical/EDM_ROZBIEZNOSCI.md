@@ -145,7 +145,7 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   oznaczeniem i zapisem od razu.
   **Wdrożone w Karcie (etap 6, PR 6b, 2026-12-31):** Włączenie i Zakończenie poprawia się w Karcie tylko w otwartej nowej albo najpóźniej zapisanej
   wizycie; dodane w niej można też usunąć i przywrócić. Wersje mają oznaczenie tej wizyty, a wizyta zapisuje się od razu. **Zostaje:** monitor DocPro
-  (etapy 7–8b), do którego do PR 6d prowadzi „Edytuj w DocPro →” przy wcześniejszych zdarzeniach.
+  (etapy 7–8b), do którego Karta od PR 6d (2027-01-01) nie odsyła już przy wcześniejszych zdarzeniach.
   **Wdrożone w Karcie (etap 6, PR 6c, 2026-12-31):** naprawy z paska „Zapis wymaga uporządkowania” idą tą samą drogą: tylko w takiej wizycie, z jej oznaczeniem, jako nowe wersje.
   Decyzja właściciela z 2026-12-16 (DO2 i DO4 w `docs/OTYLOSC_DO_KARTY_PLAN.md`; instrukcja
   § 2 pkt 29): zdarzenia przebiegu tylko w otwartej wizycie, z jej oznaczeniem; poza wizytą zostaje zapisany wyjątek dla
@@ -166,12 +166,12 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
 - **Status.** Do wdrożenia. Decyzja właściciela z 2026-12-16 (DO3 w `docs/OTYLOSC_DO_KARTY_PLAN.md`; instrukcja § 2
   pkt 29): zdarzenia przebiegu z wcześniejszej wizyty dostają unieważnienie z przyczyną, a dodane w bieżącej wizycie
   usuwa się z możliwością cofnięcia; zwykła Kontynuacja — jak dziś. Wchodzi w etapie 6 planu.
-  **Przygotowane (PR 6a), unieważnianie wyłączone do PR 6d:** wersja wycofana może mieć przyczynę („Wpis omyłkowy”, „Wpis zdublowany” albo opis).
+  **Włączone w PR 6d (2027-01-01):** wersja wycofana może mieć przyczynę („Wpis omyłkowy”, „Wpis zdublowany” albo opis).
   Wpis jest unieważniony, gdy ma ją którakolwiek z jego wersji, a wtedy nie można go przywrócić; „Usunięte wpisy” pokazują dzień i przyczynę. Wyjątek:
   wybór żywej wersji w „Wybierz wersję” (DO2 f). Usuniętego wpisu nie ożywia już poprawka. Urządzenie ze starszą wersją aplikacji pokazuje taki wpis
   jako zwykle usunięty i może go przywrócić, dlatego unieważnianie włącza się dopiero, gdy wszystkie urządzenia mają nową wersję (DO11 a).
   **Wdrożone (PR 6b):** zdarzenie dodane w bieżącej wizycie usuwa się bez przyczyny, z „Cofnij” i „Przywróć” do końca tej wizyty; zmiana leku jako całość.
-  Wcześniejszego zdarzenia Karta nie usuwa. Okno „Unieważnij” z przyczyną jest gotowe (PR 6c), ale nadal wyłączone do PR 6d; do tego czasu wcześniejszy wpis usuwa bez przyczyny monitor DocPro.
+  Wcześniejszego zdarzenia Karta nie usuwa. Od PR 6d unieważnia je okno „Unieważnij” z wymaganą przyczyną. Monitor DocPro nadal usuwa wpis bez przyczyny (do etapu 8a).
 
 ## R-13. Monitor leczenia otyłości w DocPro zapisuje poza zapisem wizyty
 
